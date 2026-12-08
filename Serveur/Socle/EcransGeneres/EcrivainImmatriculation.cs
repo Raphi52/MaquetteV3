@@ -140,11 +140,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
 /// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
 ///
-/// HORS DU PERIMETRE, nommes par leur refus au geste, a relire dans RIG_DEV (lot 29, 05/12/2026). L'immatriculation par transfert (B1_T) :
-/// son titre de facture RCSIMPMT1 (dans la documentation de RIG v2, Documentation\artifacts\data-config\modele-etape.md:2224, sans son tarif) et
-/// l'annonce BODACC de son evenement ITRCB (son texte est dans Source\VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:622 et 1295-1298, son type
-/// d'annonce n'y est pas). L'immatriculation d'un commercant (A1_C) : sa configuration d'etapes, sa facture et son annonce (sa definition seule
-/// est dans Documentation\artifacts\data-config\modele-processus.md:378). Sans ces valeurs, la V3 refuse ces demandes en rouge et n'ecrit rien.
+/// LE TRANSFERT (B1_T, lot 29, 07/12/2026) : la meme formalite que B1_C, a l'evenement ITRCB (« transfert du siege hors ressort ») :
+///   - sa facture : le titre RCSIMPMT1 (modele-etape.md:2224), dont l'emolument est le 202 (ADD_ART, 21-40 : 26-40, 44,27 HT) et le depot 211
+///     (21-52), comme son refus, son miroir (refus-facturation.md:130 : RCSIMPMTR1 = 26-40 + 26-52 = 50,32 € ; « miroir » de la validation, :8-18) ;
+///   - son annonce BODACC : le type de l'evenement ITRCB (CODE_EVENEMENT_RCS, lu en base au moment d'ecrire, BodaccV2.EvenementAsync) et
+///     son texte, comme RIG v2 le publie pour ITRCB (ULT_GERBODIMR.cls:1295-1298) : le descriptif du transfert, la denomination, la forme et
+///     le siege -- ni capital, ni activite, ni dirigeants (ces details ne sont publies que pour CCREB et les autres creations) ;
+///   - son origine hors ressort (v2.HORS_RESSORT : greffe d'origine, numero de gestion hors ressort, comme CreationPcV2.cs:479-488 les relit) ;
+///   - sa date d'effet (TEPMH) : l'evenement ITRCB a cette date ; son texte : « Immatriculation d'une société commerciale par transfert du ... ».
+///   Non repris, nomme par le message du geste : l'ancien siege et l'ancien etablissement principal (leurs adresses ne s'ecrivent pas : un
+///   ETABLISSEMENT « HRM » est lu comme siege par BodaccV2 et LecteurKbisInterne, l'ecrire changerait le siege) et la date d'immatriculation
+///   d'origine (aucune colonne lue dans les sources exportees). Le texte de l'evenement, le titre de la facture d'en-tete (21-RCIPM), les
+///   editions et la categorie BODACC du transfert suivent le modele de B1_C : non compares a RIG_DEV.
+///
+/// LE COMMERÇANT (A1_C) : non ecrit. Sa definition seule est dans Documentation\artifacts\data-config\modele-processus.md:378 (875) ; ses 35 etapes
+/// (adaptateur-etape.md:359) ne sont pas exportees, et son modele (personne physique, sans dirigeants ni capital, evenement ICRE qui publie une
+/// annonce BODACC PP si un etablissement existe : ULT_GERBODIMR.cls:1551-1570) suppose un ecran et un descripteur propres. La V3 le refuse en rouge.
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -203,16 +214,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         [ChampGreffeOrigine, ChampGestionOrigine, ChampImmatOrigine, ChampEffetTransfert, ChampAncienVoie, ChampAncienCp, ChampAncienCommune,
          ChampAutreAdresse, ChampPrincipalVoie, ChampPrincipalCp, ChampPrincipalCommune];
 
-    /// <summary>Le refus d'une validation B1_T : son titre de facture et son annonce BODACC ne sont pas lus par la V3. Le message les nomme
-    /// et renvoie à RIG_DEV ; il part avant toute écriture, rien n'est enregistré (lot 29, 05/12/2026).</summary>
-    internal const string MessageTransfert = "Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son " +
-                                             "évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.";
+    /// <summary>Le transfert (B1_T) : son évènement RCS (ITRCB), son texte d'évènement et le descriptif de son annonce BODACC (ULT_GERBODIMR.cls:622 et
+    /// 1295-1298 : « Immatriculation d'une personne morale suite au transfert du siège hors ressort. »).</summary>
+    internal const string EvenementTransfert = "ITRCB", DescriptifTransfert = "Immatriculation d'une personne morale suite au transfert du siège hors ressort.";
 
-    /// <summary>Le refus d'une réclamation, d'une mise en attente ou d'un refus d'un transfert : même raison, la facture de décision et le code
-    /// processus restent à relire dans RIG_DEV (DeciderAsync écrit le code B1_C de la demande).</summary>
-    internal const string MessageDecisionTransfert = "Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture " +
-                                                     "de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas " +
-                                                     "encore : rien n'est enregistré.";
+    /// <summary>Ce que le transfert ne reprend pas encore, nommé par le message de chaque geste (voir l'en-tête, « LE TRANSFERT »).</summary>
+    internal const string NonReprisTransfert = "Non repris par la V3 pour le transfert : l'ancien siège, l'ancien établissement principal et la " +
+                                               "date d'immatriculation d'origine (leur écriture n'est pas établie dans les exports de RIG v2).";
 
     /// <summary>Les cases de l'etape « Éditions ».</summary>
     internal const string SansLettre = "Sans lettre d'envoi", SansFacture = "Sans facture", SansKbis = "Sans Kbis", SansCertificat = "Sans certificat de dépôt";
@@ -317,11 +325,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // Le type de la demande vient de son code : une B1_T, ou une formalite neuve dont la case « transfert » est cochee.
         var transfert = demande?.Code == CodeTransfert || (demande is null && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)));
         // La decision de l'etape « Réclamation ou refus » (GNOVALID, les boutons Rejeter, Retourner, Attendre) : la formalite n'est pas validee.
-        // Une decision sur un transfert se refuse en rouge comme sa validation : DeciderAsync ecrirait le code B1_C de la demande.
+        // Un transfert (B1_T) s'y decide avec son code et sa facture (DeciderAsync, transfert).
         if (ReclamationRefusV2.Decision(geste).Length > 0)
-            return transfert
-                ? IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision, MessageDecisionTransfert))
-                : await DeciderAsync(geste, demande, ct);
+            return await DeciderAsync(geste, demande, transfert, ct);
         if (Saisi(geste, EtapeReclamation, ChampLettreRefus).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
                 $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
@@ -419,16 +425,22 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
         // 4 bis. Le transfert (B1_T) : son immatriculation d'origine (HORS_RESSORT : greffe, numéro, date), son ancien siège (ASM), son ancien
         //        établissement principal (AEPM) et sa date d'effet (ITRCB, TEPMH). Sans case cochée, aucun de ces champs n'est lu : une saisie refuse, en rouge.
+        // Le greffe d'origine, le numéro de gestion hors ressort (v2.HORS_RESSORT) et la date d'effet (l'évènement ITRCB) servent à l'écriture.
+        var greffeOrigine = "";
+        var gestionOrigine = "";
+        DateTime? effetTransfert = null;
         if (transfert)
         {
-            var greffeOrigine = Requis(EtapeTransfert, ChampGreffeOrigine);
+            greffeOrigine = Requis(EtapeTransfert, ChampGreffeOrigine);
             if (greffeOrigine.Length > 0 && !(greffeOrigine.Length == 4 && greffeOrigine.All(char.IsAsciiDigit)))
                 Rouge(EtapeTransfert, ChampGreffeOrigine, $"Le code greffe « {greffeOrigine} » doit compter quatre chiffres.");
-            if (Requis(EtapeTransfert, ChampGestionOrigine) is { Length: > 10 })
+            gestionOrigine = Requis(EtapeTransfert, ChampGestionOrigine);
+            if (gestionOrigine is { Length: > 10 })
                 Rouge(EtapeTransfert, ChampGestionOrigine, "Le numéro de gestion hors ressort compte au plus dix caractères.");
             if (LireDate(EtapeTransfert, ChampImmatOrigine, true) is { } immatOrigine && immatOrigine > jour)
                 Rouge(EtapeTransfert, ChampImmatOrigine, "La date d'immatriculation hors ressort doit être antérieure ou égale à la date du jour.");
-            if (LireDate(EtapeTransfert, ChampEffetTransfert, true) is { } effetTransfert && effetTransfert > jour)
+            effetTransfert = LireDate(EtapeTransfert, ChampEffetTransfert, true);
+            if (effetTransfert > jour)
                 Rouge(EtapeTransfert, ChampEffetTransfert, "La date d'effet du transfert doit être antérieure ou égale à la date du jour.");
             Requis(EtapeTransfert, ChampAncienVoie);
             var cpAncien = Requis(EtapeTransfert, ChampAncienCp);
@@ -702,9 +714,6 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
         // Un refus rend aussi ce que la demande porte (les champs vides que l'ecran remplit en quittant la premiere etape).
         if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
-        // Un transfert (B1_T) : son titre de facture et son annonce BODACC ne sont pas encore lus. Le refus part avant toute écriture, en rouge
-        // sur sa case, et nomme ce qui manque ; sans ces valeurs, la facture prendrait les articles d'une B1_C.
-        if (transfert) return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampTransfert, MessageTransfert));
         foreach (var (cle, valeur) in Propositions())
             if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
 
@@ -714,23 +723,33 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // des 933 B1_C validees apres une reclamation depuis le 01/06/2025 dans RIG_DEV). La declaration des beneficiaires effectifs jointe :
         // le titre BEIMM « Dépôt relatif au bénéficiaire effectif lors de l'immatriculation » et sa composition 84-1 (16,11 HT en 2026 : la
         // facture de 7029838 ; 3 355 des 3 361 B1_C validees depuis 2025).
-        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus,
+        // Le transfert (B1_T) : son emolument est le 202 (ADD_ART, 21-40), et non l'ADD_CREA 202;202BIS de la creation (21-42), comme son refus
+        // (refus-facturation.md:130). Son code (B1_T) et son evenement (ITRCB) remplacent ceux de la creation (B1_C, CCREB) partout ci-dessous.
+        var codeProcessus = transfert ? CodeTransfert : CodeProcessus;
+        var codeEvenement = transfert ? EvenementTransfert : "CCREB";
+        var emolument = new FacturationV2.ArticleDemande(transfert ? "21-40" : "21-42", 1);
+        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, codeProcessus,
         [
-            new FacturationV2.ArticleDemande("21-RCIPM", 1, $"PM {denomination}"), new FacturationV2.ArticleDemande("21-42", 1),
+            new FacturationV2.ArticleDemande("21-RCIPM", 1, $"PM {denomination}"), emolument,
             new FacturationV2.ArticleDemande("21-52", 1), new FacturationV2.ArticleDemande("21-BEIMM", 1),
             .. demande?.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande?.Inpi ?? false, ct);
         if (facturation is null) return refusFacturation!;
-        // 8. L'annonce BODACC de la creation (CCREB) : son type, avant toute ecriture.
-        var (annonce, refusBodacc) = await BodaccV2.EvenementAsync(geste, "CCREB", ct);
+        // 8. L'annonce BODACC de la creation (CCREB) ou du transfert (ITRCB) : son type, avant toute ecriture.
+        var (annonce, refusBodacc) = await BodaccV2.EvenementAsync(geste, codeEvenement, ct);
         if (annonce is null) return IssueGeste.Refuser(refusBodacc!);
+
+        // Le transfert ecrit son origine dans v2.HORS_RESSORT : une base qui ne l'a pas refuse avant toute ecriture, plutot que d'omettre l'origine.
+        if (transfert && await EditionsV2.ColonnesAsync(geste, "v2.HORS_RESSORT", ct) is { Count: 0 })
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampGreffeOrigine,
+                "La table v2.HORS_RESSORT (greffe d'origine du transfert) est absente de cette base : rien n'est enregistré."));
 
         // ------------------------------------------------ LES ECRITURES (9RMJ01, R9VSQ)
         // La demande d'une formalite neuve du guichet : numerotee DMD avec son affaire (CreationV2.CreerDemandeAsync, Demande.cs:493).
         var demandeNeuve = demande is null;
         if (demande is null)
         {
-            var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, "A", ct);
+            var (creee, refusCreation) = await CreerDemandeAsync(geste, codeProcessus, "A", ct);
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
             demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false);
         }
@@ -824,12 +843,16 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
-                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = codeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
             }, ct);
+        // L'evenement de la creation (CCREB) ou du transfert (ITRCB, a la date d'effet du transfert : TEPMH).
+        DateTime? dateEvenement = transfert ? effetTransfert : debut;
         await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
         {
-            ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = "CCREB", ["EVNRC_DATE_EFFET"] = debut,
-            ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
+            ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = codeEvenement, ["EVNRC_DATE_EFFET"] = dateEvenement,
+            ["EVNRC_OBJET_DEPOT"] = true,
+            ["EVNRC_TEXTE_EVENEMENT"] = transfert ? $"Immatriculation d'une société commerciale par transfert du {dateEvenement:dd/MM/yyyy}"
+                                                  : $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
         }, ct);
         var ordre = 0;
         foreach (var (piece, libelle, date) in new[] { ("STC", "Statuts constitutifs", statuts), ("BANQ", "Attestation de dépôt des fonds", fonds),
@@ -845,8 +868,17 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 new Dictionary<string, object?>
                 {
                     ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)1,
-                    ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = "CCREB", ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
+                    ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = codeEvenement, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
                     ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                }), ct);
+
+        // Le transfert : son origine hors ressort (v2.HORS_RESSORT : le greffe d'origine et son numero de gestion, lus par CreationPcV2.cs:479-488).
+        if (transfert)
+            await InsererAsync(geste, "v2.HORS_RESSORT", "HRRSS_ID_HRRSS", Present(await EditionsV2.ColonnesAsync(geste, "v2.HORS_RESSORT", ct),
+                new Dictionary<string, object?>
+                {
+                    ["HRRSS_ID_DSRCS"] = idDossier, ["HRRSS_NUM_ORDRE"] = (short)1, ["HRRSS_CODE_GREFFE"] = greffeOrigine,
+                    ["HRRSS_NUM_GESTION"] = gestionOrigine, ["HRRSS_ETAT_INFO"] = "1", ["HRRSS_SUPPRIME"] = false,
                 }), ct);
 
         // Le siege et l'etablissement principal (ETB_SIEGE, ETB_PCPEC), a l'adresse du siege.
@@ -967,7 +999,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var idActionBe = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
         {
             ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscriptionBe, ["NumeroArrivee"] = arriveeBe, ["DateArrivee"] = arrivee.Value,
-            ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+            ["CodeProcessus"] = codeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
         }, ct);
         await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
         {
@@ -1045,7 +1077,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", denomination),
             new SqlParameter("@action2", idActionBe), new SqlParameter("@id", demande.Id));
         // L'arrivee, la categorie et la ligne du rapport general de la demande (« V »).
-        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, "V", ct);
+        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, "V", codeProcessus, ct);
         if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
         // La reponse a la reclamation : sa date de reception, ses motifs survenus.
         if (evenementEnAttente is { } evenementRepondu)
@@ -1069,10 +1101,14 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             Etat = BodaccV2.AEnvoyer, StatutRcs = "B", Denomination = denomination.Length > 200 ? denomination[..200] : denomination, Forme = forme,
             Sigle = NulSiVide(S(EtapeEntreprise, ChampSigle)), AdresseSiege = siege, CodeGreffe = greffe,
         };
-        var idAnnonce = await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
-            new BodaccV2.Immatriculation(capital, monnaie, variable, activite, debut, administration), ct);
+        // L'annonce de la creation : capital, activite, debut et dirigeants (ULT_GERBODIMR CCREB) ; celle du transfert, sans eux : son descriptif,
+        // la denomination, la forme et le siege (ULT_GERBODIMR.cls:1295-1298, ITRCB).
+        var idAnnonce = transfert
+            ? await BodaccV2.EcrireAsync(geste, annonceEcrite, idAction, null, DescriptifTransfert, ct)
+            : await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
+                new BodaccV2.Immatriculation(capital, monnaie, variable, activite, debut, administration), ct);
 
-        var message = $"Immatriculation enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
+        var message = $"Immatriculation {(transfert ? "par transfert " : "")}enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
                       $"(SIREN {FormeLigne.Siren(siren)}), demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, dépôt {numDepot}, " +
                       $"{dirigeants.Count + dirigeantsPm.Count} dirigeant{(dirigeants.Count + dirigeantsPm.Count > 1 ? "s" : "")}" +
                       (dirigeantsPm.Count > 0 ? $" dont {dirigeantsPm.Count} personne{(dirigeantsPm.Count > 1 ? "s" : "")} morale{(dirigeantsPm.Count > 1 ? "s" : "")} " +
@@ -1081,12 +1117,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                       $", {beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")} effectif{(beneficiaires.Count > 1 ? "s" : "")} " +
                       $"(arrivée {arriveeBe}, inscription {chronoBe})" +
                       $" ; {facture.Message()} ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
-                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}";
+                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}" + (transfert ? $" {NonReprisTransfert}" : "");
         if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
             new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(gestion)}", idDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Gestion = gestion, Siren = siren, Denomination = denomination, Forme = forme, Demande = demande.Numero, Arrivee = numArrivee,
+                      Evenement = codeEvenement, Processus = codeProcessus,
                       Chrono = chrono, Depot = numDepot, Dirigeants = dirigeants.Select(d => $"{d.Fonction} {d.Nom} {d.Prenoms}").ToArray(),
                       DirigeantsPm = dirigeantsPm.Select(d => $"{d.Fonction} {d.Denomination} (représentant {d.Nom} {d.Prenoms})").ToArray(),
                       Beneficiaires = beneficiaires.Select(b => b.Dirigeant is { } k ? $"{dirigeants[k].Nom} {dirigeants[k].Prenoms}" : $"{b.Nom} {b.Prenoms}").ToArray(),
@@ -1102,10 +1139,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// n'est pas enregistree ; la demande passe reclamee (N), en attente (W) ou refusee (O), avec son evenement attendu, son motif, sa lettre
     /// et, pour un refus, sa facture et sa lettre recommandee.
     /// </summary>
-    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue? demande, CancellationToken ct)
+    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue? demande, bool transfert, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         var jour = geste.Maintenant.Date;
+        // Le code de la formalite : B1_T pour un transfert (sa demande, ou une formalite neuve dont la case est cochee), B1_C sinon.
+        var codeProcessus = transfert ? CodeTransfert : CodeProcessus;
         // Le motif (G5MTF1 : CODE_MOTIF ouvert aux reclamations RCS, R_CODEMOTIF_RCS_RECL, ou aux refus, R_CODEMOTIF_RCS_REF).
         var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_RCS_RECL", "R_CODEMOTIF_RCS_REF", ct, attenteAdmise: true);
         var erreurs = new List<ChampEnErreur>(erreursMotif);
@@ -1183,16 +1222,22 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         FacturationV2.ClientChoisi? clientLettre = null;
         if (refus)
         {
+            // Le titre du refus : RCREFUS (« Décision de refus de formalité », 0 €, sans composition) pour un transfert, selon la doc de refus de 2026
+            // (refus-facturation.md, mécanisme, étape 1) ; RCRET (décision et courrier, composition 26-1, 806, 26-9) pour une création, comme avant.
+            var titreRefus = transfert ? "21-RCREFUS" : "21-RCRET";
             List<FacturationV2.ArticleDemande> articles = reclamee
-                ? [new("21-RCREJ", 1, $"PM {denomination}"), new("21-RCRET", 1)]
-                : [new("21-RCRET", 1, $"PM {denomination}")];
-            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
+                ? [new("21-RCREJ", 1, $"PM {denomination}"), new(titreRefus, 1)]
+                : [new(titreRefus, 1, $"PM {denomination}")];
+            // Le refus d'un transfert reprend le miroir de sa validation : son emolument 202 (21-40) et son depot 211 (21-52), soit 50,32 € HT
+            // (RCSIMPMTR1, refus-facturation.md:130). La creation (B1_C) ne l'a pas encore : voir la note du lot 29 (« refus de B1_C »).
+            if (transfert) articles.AddRange([new("21-40", 1), new("21-52", 1)]);
+            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, codeProcessus, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
             if (preparee is null) return refusFacturation!;
             facturation = preparee;
         }
         else if (client.Length > 0)
         {
-            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, entite, CodeProcessus, ct);
+            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, entite, codeProcessus, ct);
             if (lu is null) return refusClient!;
             clientLettre = expedition ?? lu;
         }
@@ -1204,7 +1249,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var demandeNeuve = demande is null;
         if (demande is null)
         {
-            var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, etat, ct);
+            var (creee, refusCreation) = await CreerDemandeAsync(geste, codeProcessus, etat, ct);
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
             demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false);
         }
@@ -1217,7 +1262,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             numArrivee = numero;
             idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
             {
-                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1",
+                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = codeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1",
                 ["SurNotification"] = false,
             }, ct);
         }
@@ -1232,7 +1277,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@action", idAction), new SqlParameter("@nom", denomination),
             new SqlParameter("@expedition", (object?)idExpedition ?? DBNull.Value), new SqlParameter("@id", demande.Id));
         // L'arrivee, la categorie et la ligne du rapport general de la demande, close a son etat (N, W ou O).
-        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, etat, ct);
+        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, etat, codeProcessus, ct);
         if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
 
         // L'evenement attendu RINFO (cree a la premiere decision), son detail N, W ou O, le motif ; la date de reception sur le detail precedent.
@@ -1333,9 +1378,10 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// (formalite neuve du guichet), son arrivee, sa categorie B1_C et sa ligne du rapport general (CreationV2.EnregistrerDemandeAsync) ;
     /// pour une demande deja arrivee (guichet, flux INPI : arrivee et categorie posees -- 3 361 B1_C validees de RIG_DEV sur 3 361), la
     /// ligne de la session de l'agent (CreationV2.LigneRapportAsync). Close a <paramref name="etat"/>. Rend le refus de la numerotation.</summary>
-    private static async Task<string?> RapportAsync(GesteEnCours geste, int idDemande, bool demandeNeuve, string etat, CancellationToken ct)
+    private static async Task<string?> RapportAsync(GesteEnCours geste, int idDemande, bool demandeNeuve, string etat, string codeProcessus,
+                                                    CancellationToken ct)
     {
-        if (demandeNeuve) return (await EnregistrerDemandeAsync(geste, idDemande, CodeProcessus, etat, ct)).Refus;
+        if (demandeNeuve) return (await EnregistrerDemandeAsync(geste, idDemande, codeProcessus, etat, ct)).Refus;
         await LigneRapportAsync(geste, idDemande, etat, ct);
         return null;
     }
@@ -1364,8 +1410,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var dans = false;
         foreach (var a in articles)
         {
+            // Le titre RCREJ et sa composition, jusqu'au titre suivant : RCRET ou RCREFUS (un refus), RCIPM (une validation), ou tout autre titre.
             if (a.Code.EndsWith("-RCREJ", StringComparison.Ordinal)) dans = true;
-            else if (a.Code.EndsWith("-RCRET", StringComparison.Ordinal) || a.Code.EndsWith("-RCIPM", StringComparison.Ordinal)) dans = false;
+            else if (a.Titre) dans = false;
             if (dans) frais += a.Ttc;
         }
         if (frais == 0) return;
@@ -1428,15 +1475,15 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     }
 
     /// <summary>
-    /// Le refus d'une demande qui n'est ni une B1_C ni une B1_T, dit par son nom. Une immatriculation d'un commerçant (A1_C) reste à faire.
-    /// La documentation de RIG v2 n'en donne que le nombre d'étapes (35, Documentation\artifacts\data-config\adaptateur-etape.md:359) : ni leur
-    /// liste, ni la facture, ni l'annonce BODACC ne sont dans les sources. Rien n'est enregistré (lot 29, 05/12/2026).
+    /// Le refus d'une demande qui n'est ni une B1_C ni une B1_T, dit par son nom. Une immatriculation d'un commerçant (A1_C) n'est pas encore écrite :
+    /// la documentation de RIG v2 en donne le nombre d'étapes (35, adaptateur-etape.md, ligne A1_C), pas la liste ; ses étapes, sa facture et son
+    /// annonce BODACC ne figurent pas dans les exports (partiels). Rien n'est enregistré (lot 29).
     /// </summary>
     private static string RefusCode(string numero, string code) => code switch
     {
-        "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. " +
-                  "Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC " +
-                  "sont à relire dans RIG_DEV. Rien n'est enregistré.",
+        "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : la V3 ne l'écrit pas encore. La documentation de RIG v2 " +
+                  "en donne le nombre d'étapes (35), pas la liste : ses étapes, sa facture et son annonce BODACC ne figurent pas dans les exports " +
+                  "(partiels). À relire dans RIG_DEV. Rien n'est enregistré.",
         _ => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C ou B1_T).",
     };
 

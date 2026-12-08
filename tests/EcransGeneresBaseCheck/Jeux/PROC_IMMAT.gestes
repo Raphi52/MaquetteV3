@@ -72,57 +72,11 @@ erreur: Demande reçue › Date d'arrivée = « Demande reçue › Date d'arriv�
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001007
 resultat: refuse
-message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC sont à relire dans RIG_DEV. Rien n'est enregistré.
-erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC sont à relire dans RIG_DEV. Rien n'est enregistré.
----
-# 2 bis. Une demande de transfert (B1_T, « IMMAT11 UN TRANSFERT ») : toute la saisie d'une création (bloc 8) et sa case « transfert » avec ses champs
-#    d'origine, tous valides. La validation se refuse EN ROUGE sur la case, sans rien écrire : son titre de facture RCSIMPMT1 et l'annonce BODACC de
-#    ITRCB ne sont pas lus par la V3 (à relire dans RIG_DEV). Ses champs d'origine (greffe, numéro, dates, anciens sièges) sont lus et contrôlés avant.
-geste: Creer
-valeur: Demande reçue › N° de la demande = D2611001014
-valeur: Demande reçue › Date d'arrivée = 2026-11-30
-valeur: Dossier RCS › SIREN = 111 001 079
-valeur: Entreprise › Dénomination = IMMAT11 UN TRANSFERT
-valeur: Entreprise › Forme juridique = SAS
-valeur: Entreprise › Capital = 5000
-valeur: Siège et établissement › N° de voie = 4
-valeur: Siège et établissement › Type de voie = R
-valeur: Siège et établissement › Voie = des Transferts
-valeur: Siège et établissement › Code postal = 38000
-valeur: Siège et établissement › Commune = Grenoble
-valeur: Siège et établissement › Date de début d'activité = 2026-11-23
-valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
-valeur: Activité › Code NAF = 7022Z
-valeur: Dirigeants › Fonction = PRPM
-valeur: Dirigeants › Civilité = MR
-valeur: Dirigeants › Nom = Transfert
-valeur: Dirigeants › Prénoms = Léon
-valeur: Dirigeants › Date de naissance = 1970-05-05
-valeur: Dirigeants › Lieu de naissance = LYON
-valeur: Dirigeants › Domicile — voie = 4 rue des Transferts
-valeur: Dirigeants › Domicile — code postal = 38000
-valeur: Dirigeants › Domicile — commune = Grenoble
-valeur: Actes déposés › Date des statuts = 2026-11-23
-valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
-valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
-valeur: Premier exercice › Date de clôture = 2027-09-30
-valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
-valeur: Facturation › Client à facturer = L11DEPOT
-valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
-valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
-valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2019B00042
-valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2019-03-12
-valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
-valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Ancienne
-valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
-valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
-resultat: refuse
-message: Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
-erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
+message: La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne l'écrit pas encore. La documentation de RIG v2 en donne le nombre d'étapes (35), pas la liste : ses étapes, sa facture et son annonce BODACC ne figurent pas dans les exports (partiels). À relire dans RIG_DEV. Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = La demande D2611001007 est l'immatriculation d'un commerçant (A1_C) : la V3 ne l'écrit pas encore. La documentation de RIG v2 en donne le nombre d'étapes (35), pas la liste : ses étapes, sa facture et son annonce BODACC ne figurent pas dans les exports (partiels). À relire dans RIG_DEV. Rien n'est enregistré.
 ---
 # 2 ter. Un transfert (B1_T) au greffe d'origine à deux chiffres, sans date d'effet : deux champs en rouge, la validation n'va pas plus loin.
-#    Jumeau : bloc 2 bis, la même saisie complète.
+#    Jumeau : bloc 2 bis (la même saisie complète, sur D2611001015).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001014
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
@@ -167,7 +121,7 @@ erreur: Transfert depuis un autre ressort › Greffe d'origine = Le code greffe 
 erreur: Transfert depuis un autre ressort › Date d'effet du transfert = « Transfert depuis un autre ressort › Date d'effet du transfert » est obligatoire.
 ---
 # 2 quater. Un transfert avec un ancien siège au code postal faux, et l'ancien établissement principal à une autre adresse sans ses champs :
-#    quatre champs en rouge. Jumeau : bloc 2 bis (l'ancien siège à 69001, l'établissement principal à la même adresse).
+#    quatre champs en rouge. Jumeau : bloc 2 bis (le même transfert, son ancien siège au code postal juste, 69001).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2611001014
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
@@ -223,16 +177,8 @@ resultat: refuse
 message: La demande est une création (B1_C) : décochez « Immatriculation par transfert (B1_T) », ou validez une demande de transfert.
 erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = La demande est une création (B1_C) : décochez « Immatriculation par transfert (B1_T) », ou validez une demande de transfert.
 ---
-# 2 sexies. Une décision de refus sur un transfert (B1_T) : sa facture de décision et son code processus sont à relire dans RIG_DEV ; la décision n'est
-#    pas écrite (une B1_C se refuse par DeciderAsync, qui écrit son code). Rien n'est écrit.
-geste: Creer
-valeur: Demande reçue › N° de la demande = D2611001014
-valeur: Réclamation ou refus › Décision = Refuser
-resultat: refuse
-message: Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
-erreur: Réclamation ou refus › Décision = Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
----
-# 2 septies. « Vérifier » sur un transfert complet (jumeau : bloc 2 bis, « Valider ») : le refus de la case est le même, rien n'est écrit.
+# 2 septies. « Vérifier » sur un transfert complet (D2611001014, avant toute décision) : ses champs d'origine sont lus et contrôlés, la facture est calculée,
+#    rien n'est écrit (aucun numéro consommé). Jumeau : bloc 2 bis (même saisie, « Valider », sur D2611001015).
 geste: Creer
 verifier: oui
 valeur: Demande reçue › N° de la demande = D2611001014
@@ -273,9 +219,8 @@ valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-1
 valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Ancienne
 valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
 valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
-resultat: refuse
-message: Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
-erreur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 79,72 € TTC dont 13,29 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
 ---
 # 3. Une demande déjà validée (son dossier est immatriculé). Jumeau : bloc 8, une demande arrivée (A).
 geste: Creer

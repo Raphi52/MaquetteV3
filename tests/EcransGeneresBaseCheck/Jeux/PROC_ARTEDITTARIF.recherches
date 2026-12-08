@@ -38,6 +38,7 @@ L6TI01 | Inscription banc · titre · 25,50 € TTC | Titres | Validee | [] | va
 critere: Type = Titres
 critere: Filtre articles = 26-RCRE
 lignes:
+26-RCREFUS | Décision de refus de formalité · titre · 0,00 € TTC | Titres | Validee | [] | valeurs: 26-RCREFUS ; Décision de refus de formalité ; TI ; 0.00 ; 0.00 ; 0.00 ; 0
 26-RCREJ | Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) · titre · 1,24 € TTC | Titres | Validee | [] | valeurs: 26-RCREJ ; Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2) ; TI ; 0.00 ; 0.21 ; 1.24 ; 0
 26-RCRET | Décision de refus d'inscription (R 123-97 al 3) + courrier demande · titre · 10,66 € TTC | Titres | Validee | [] | valeurs: 26-RCRET ; Décision de refus d'inscription (R 123-97 al 3) + courrier demande ; TI ; 0.00 ; 1.78 ; 10.66 ; 0
 ---

@@ -2,11 +2,13 @@
 # l'interrompue ; la reclamation ; enfin les closes (refusee, validee). Refus de lecture et jumeaux :
 #   1101006 supprimee (X)        pas de ligne     jumeau 1101001 (A, meme guichet)
 #   1101007 formalite A1_C       pas de ligne     jumeau 1101001 (B1_C) ; son refus, nommé, se lit au numéro saisi (bloc 3)
-#   1101014 formalite B1_T       une ligne (transfert, lot 29) ; sa validation se refuse en rouge, rien n'est écrit (bloc 4)
+#   1101014 formalite B1_T       une ligne (transfert, lot 29) ; ses champs d'origine se refusent en rouge, puis sa réclamation et son refus s'écrivent
+#   1101015 formalite B1_T       une ligne (transfert validable, lot 29) ; sa validation écrit le dossier, sa facture, ses éditions et son annonce ITRCB
 # Une demande sans nom est nommee par son numero ; une validee, par la denomination de son dossier, avec son numero de gestion et son SIREN.
 Demande D2611001001 | Demande D2611001001 · reçue le {J-1} | Guichet | AFaire | []
 IMMAT11 DELTA VOYAGES J00261100002 | Demande D2611001002 · reçue le {J-2} | Guichet unique (INPI) | AFaire | []
 Demande D2611001009 | Demande D2611001009 · reçue le {J-3} | Guichet | AFaire | []
+IMMAT11 TRANSFERT VALIDE | Demande D2611001015 · transfert depuis un autre ressort · reçue le {J-4} | Guichet | AFaire | []
 IMMAT11 UN TRANSFERT | Demande D2611001014 · transfert depuis un autre ressort · reçue le {J-4} | Guichet | AFaire | []
 IMMAT11 THETA LOGISTIQUE J00261100010 | Demande D2611001010 · reçue le {J-4} | Guichet unique (INPI) | AFaire | []
 IMMAT11 IOTA TRANSPORTS J00261100011 | Demande D2611001011 · reçue le {J-5} | Guichet unique (INPI) | AFaire | []

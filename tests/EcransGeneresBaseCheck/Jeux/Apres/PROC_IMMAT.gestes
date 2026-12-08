@@ -176,3 +176,95 @@ controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DI
 # représentant », le représentant avec son nom d'usage (convention des personnes physiques : NOM_USAGE = le patronyme). Lu dans le code RIG v2 ; à confirmer dans RIG_DEV.
 controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => DIRI:Président : SAS IMMAT12 HOLDING BETA représenté(e) par LEMAIRE Paul Henri nom d'usage : LEMAIRE.
 controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_NUM_SIREN, '-'), ':', ISNULL(b.BENEF_SIEGE, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CONVERT(int, CASE WHEN b.BENEF_ID_DRGNT IS NULL THEN 1 ELSE 0 END), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', CAST(m.BENMC_CAP_DIRECT_plein AS int), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => IMMAT12 HOLDING BETA:111001210:4 rue des Fleurs, 38000 GRENOBLE:-:1:60/60/-1/-1:-:-:-,-:-:-:DUPONT:1:40/0/40/40:DUPONT PATRIMOINE:111001228:9 cours Vitton, 69006 LYON
+---
+# 2 bis. Une demande de transfert (B1_T, « IMMAT11 TRANSFERT VALIDE », D2611001015) : toute la saisie d'une création (bloc 8) et sa case « transfert »
+#    avec ses champs d'origine, tous valides. Elle s'immatricule : le dossier (numéro de gestion, établissements, dirigeant, bénéficiaire), sa facture
+#    (26-40 : le 202 de sa validation, comme son refus ; 26-52 : le dépôt ; 26-BEIMM et sa composition 26-84-1), ses éditions, et son annonce BODACC ITRCB,
+#    sans capital ni dirigeant (ULT_GERBODIMR.cls:1295-1298). Son origine hors ressort (greffe 2601, gestion 2019B00042) va dans v2.HORS_RESSORT. Les
+#    contrôles lisent des clés stables (dénomination, numéro de demande, code), jamais un numéro de séquence : le parcours les rejoue. VALEURS DE BANC, non
+#    comparées à RIG_DEV : le type BODACC A0020 et la catégorie CPMI de ITRCB (celles de CCREB). Le 202 (26-40, 44,27 €) : refus-facturation.md:107.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001015
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 087
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT VALIDE
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 4
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Transferts
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
+valeur: Activité › Code NAF = 7022Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Transfert
+valeur: Dirigeants › Prénoms = Léon
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 4 rue des Transferts
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2019B00042
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2019-03-12
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: fait
+message: Immatriculation par transfert enregistrée dans la base du greffe : dossier 2026 B 01106 de IMMAT11 TRANSFERT VALIDE (SIREN 111 001 087), demande D2611001015 validée, arrivée 2026000047, inscription F26/000011, dépôt 2026000012, 1 dirigeant (casier judiciaire à interroger : 2026CJ00006), 1 bénéficiaire effectif (arrivée 2026000048, inscription F26/000012) ; facture n°V3-26-000074 de 79,72 € TTC (dont TVA 13,29 €) pour le client L11DEPOT, articles 26-RCIPM, 26-40, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), les pièces d'identité des dirigeants et des représentants, les détentions en indivision ou en nue-propriété. Non repris par la V3 pour le transfert : l'ancien siège, l'ancien établissement principal et la date d'immatriculation d'origine (leur écriture n'est pas établie dans les exports de RIG v2).
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', CASE WHEN dm.DMND_NUM_INDICATIF = s.NumeroGestion THEN 'meme' ELSE 'autre' END, '|', s.TypeRcs, '|', s.MotifImmatriculation, '|', e.Civilite, '|', e.FormeJuridique, '|', e.Denomination) FROM v2.DEMANDE AS dm JOIN rec.DossierRcs AS s ON s.Id = dm.DMND_ID_DSRCS JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' => V|meme|B1|C|PM|SAS|IMMAT11 TRANSFERT VALIDE
+controle: SELECT CONCAT(h.HRRSS_CODE_GREFFE, '|', h.HRRSS_NUM_GESTION, '|', h.HRRSS_NUM_ORDRE, '|', h.HRRSS_ETAT_INFO, '|', CONVERT(int, ISNULL(h.HRRSS_SUPPRIME, 0))) FROM v2.HORS_RESSORT AS h JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DSRCS = h.HRRSS_ID_DSRCS WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' => 2601|2019B00042|1|1|0
+controle: SELECT CONCAT(ac.CodeProcessus, '|', ev.EVNRC_CODE_EVENEMENT_RCS, '|', CONVERT(char(10), ev.EVNRC_DATE_EFFET, 23), '|', CONVERT(int, ev.EVNRC_OBJET_DEPOT), '|', ev.EVNRC_TEXTE_EVENEMENT) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = ac.Id WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' AND ev.EVNRC_NUM_ORDRE = 1 => B1_T|ITRCB|2026-11-20|1|Immatriculation d'une société commerciale par transfert du 20/11/2026
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', CASE WHEN x.BDCRCX_MONTANT IS NULL THEN 'sans capital' ELSE 'avec capital' END, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF, '|', (SELECT COUNT(*) FROM v2.BODACC_RCS_XML_DET AS xd WHERE xd.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX)) FROM rec.ActionRegistre AS ac JOIN v2.DEMANDE AS dm ON dm.DMND_ID_ACTRC = ac.Id JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' => A0020|1|C|B|IMMAT11 TRANSFERT VALIDE|SAS|sans capital|siege|CPMI|Immatriculation d'une personne morale suite au transfert du siège hors ressort.|0
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001015' => 26-RCIPM:1:PM IMMAT11 TRANSFERT VALIDE,26-40:1:-,26-52:1:-,26-BEIMM:1:-,26-84-1:1:-
+controle: SELECT CASE WHEN CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)) = CAST(hx.HT + f.FACTU_MONTANT_TVA AS decimal(9,2)) THEN 'ttc = ht + tva' ELSE 'incoherent' END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS dm ON dm.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE CROSS APPLY (SELECT SUM(a.ARTUT_PRIX_UHT * a.ARTUT_QUANTITE) AS HT FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = dm.DMND_NUM_DEMANDE) AS hx WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' => ttc = ht + tva
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' => EFORMA1_1_IMP:1:1:signature:NORMAL:1,KBISXML_2_PDF:2:1:sceau-et-signature:SB:1,FACT_3_IMP:2:1:sceau-et-signature:NORMAL:1,KBISXML_1_PDF:4:4:sceau-et-signature:SB:1,CDAS_1_IMP:6:1:sceau-et-signature:SB:1
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.ETABLISSEMENT AS et JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DSRCS = et.ETBLS_ID_DSRCS WHERE dm.DMND_NUM_DEMANDE = 'D2611001015'), '|', (SELECT COUNT(*) FROM v2.DIRIGEANT AS g JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DSRCS = g.DRGNT_ID_DSRCS WHERE dm.DMND_NUM_DEMANDE = 'D2611001015'), '|', (SELECT COUNT(*) FROM v2.BENEFICIAIRE_EFFECTIF AS be JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DSRCS = be.BENEF_ID_DSRCS WHERE dm.DMND_NUM_DEMANDE = 'D2611001015'), '|', (SELECT COUNT(*) FROM v2.MENTION_OBSERVATION AS mo JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DSRCS = mo.MNTOB_ID_DSRCS WHERE dm.DMND_NUM_DEMANDE = 'D2611001015' AND mo.MNTOB_CODE_MENTION = 'ITRCB')) => 2|1|1|1
+---
+# 2 sexies. Le transfert (B1_T, D2611001014, « IMMAT11 UN TRANSFERT ») réclamé : la demande passe en réclamation (N), avec son évènement RINFO et son motif.
+#    Une réclamation ne se facture pas à sa saisie ; sa lettre ARECLAREJ_9_IMP entre dans la file. Ses champs d'origine ont été refusés au bloc 2 ter. Jumeau : bloc 15.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001014
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = ADECEC
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Réclamation de l'immatriculation de IMMAT11 UN TRANSFERT enregistrée dans la base du greffe : demande D2611001014 en réclamation, arrivée 2026000049, motif ADECEC : Extrait d'acte de décès du conjoint ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit) ; éditions mises dans la file : lettre de réclamation.
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', CASE WHEN ac.NumeroArrivee IS NULL THEN 'sans arrivée' ELSE 'arrivée' END, '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS dm JOIN rec.ActionRegistre AS ac ON ac.Id = dm.DMND_ID_ACTRC WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => N|B1_T|arrivée|0
+controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CAST(e.EVNAT_FRAIS_RECLAMATION AS decimal(9,2)), '|', d.EVATDT_ETAT_DEMANDE, '|', m.MTFEV_CODE_MOTIF, '|', m.MTFEV_TEXTE_MOTIF) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = e.EVNAT_ID_EVNAT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => RINFO|0.00|N|ADECEC|Extrait d'acte de décès du conjoint
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => ARECLAREJ_9_IMP:1:signature:NORMAL:0
+---
+# 2 sexies bis. Le refus du transfert réclamé (D2611001014) : sa facture de décision, 61,62 € TTC (26-RCREJ et son 26-1, la réclamation ; 26-RCREFUS, 0 € ; le
+#    202 de sa validation, 26-40 ; le dépôt, 26-52), sa lettre « Réclamation non régularisée » (ARECLARET_23_IMP, rang 1), la facture (FACT_3_IMP) et la lettre
+#    recommandée (ILRARRET_1_IMP, sa LETTRE_RECOMMANDEE liée à l'action). Miroir de refus : refus-facturation.md:130 (50,32 € HT) ; ses frais annexes (LRAR,
+#    acte de greffe) ne sont pas facturés, comme la grille de 2026 le dit (refus-facturation.md, mécanisme). Le titre RCREFUS vient de la même doc, étape 1.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001014
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Conformément à votre demande, nous refusons votre formalité.
+valeur: Réclamation ou refus › Date de réception = 2026-12-02
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+message: Refus de l'immatriculation de IMMAT11 UN TRANSFERT enregistré dans la base du greffe : demande D2611001014 refusée, motif 9LIB : Conformément à votre demande, nous refusons votre formalité. ; facture n°V3-26-000075 de 61,62 € TTC (dont TVA 10,27 €) pour le client L11DEPOT, articles 26-RCREJ, 26-1, 26-RCREFUS, 26-40, 26-52 ; éditions mises dans la file : lettre de refus, facture, lettre recommandée avec accusé de réception. Non repris par la V3 : la copie CFE de la notification de refus.
+controle: SELECT CONCAT(dm.DMND_ETAT_DEMANDE, '|', CONVERT(int, dm.DMND_EN_COURS), '|', CASE WHEN CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)) = CAST(hx.HT + f.FACTU_MONTANT_TVA AS decimal(9,2)) THEN 'ttc = ht + tva' ELSE 'incoherent' END) FROM v2.DEMANDE AS dm JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE CROSS APPLY (SELECT SUM(a.ARTUT_PRIX_UHT * a.ARTUT_QUANTITE) AS HT FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = dm.DMND_NUM_DEMANDE) AS hx WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => O|0|ttc = ht + tva
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001014' => 26-RCREJ:1:PM IMMAT11 UN TRANSFERT,26-1:1:-,26-RCREFUS:1:-,26-40:1:-,26-52:1:-
+controle: SELECT STRING_AGG(CONCAT(e.EVNAT_TYPE_EVENEMENT, ':', CASE WHEN ISNULL(e.EVNAT_FRAIS_RECLAMATION, 0) > 0 THEN 'reclamation' ELSE '-' END, ':', CASE WHEN ISNULL(e.EVNAT_FRAIS_REFUS, 0) > 0 THEN 'refus' ELSE '-' END), ',') WITHIN GROUP (ORDER BY e.EVNAT_ID_EVNAT) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => RINFO:reclamation:refus,RETOURNER:-:-
+controle: SELECT CASE WHEN ISNULL(e.EVNAT_FRAIS_RECLAMATION, 0) + ISNULL(e.EVNAT_FRAIS_REFUS, 0) = CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)) THEN 'frais = facture' ELSE 'frais <> facture' END FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = e.EVNAT_ID_DMND JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' AND e.EVNAT_TYPE_EVENEMENT = 'RINFO' => frais = facture
+controle: SELECT STRING_AGG(CONCAT(d.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(10), d.EVATDT_DATE_RECEPTION, 23), '-'), ':', CASE WHEN ISNULL(d.EVATDT_FRAIS_RECLAMATION, 0) > 0 THEN 'reclamation' ELSE '-' END), ',') WITHIN GROUP (ORDER BY d.EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL AS d JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = d.EVATDT_ID_EVNAT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => N:2026-12-02:reclamation,O:-:-
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => ARECLAREJ_9_IMP:1:signature:NORMAL:0,ARECLARET_23_IMP:1:sceau-et-signature:NORMAL:0,FACT_3_IMP:8:sceau-et-signature:NORMAL:0,ILRARRET_1_IMP:9:sceau-et-signature:SB3:0
+controle: SELECT CONCAT(l.LTREC_REFERENCES_1, '|', CONVERT(int, l.LTREC_AVEC_ACCUSE_RECEPTION), '|', l.LTREC_TAUX_RECOMMANDATION, '|', CONVERT(int, l.LTREC_LETTRE), '|', ISNULL(l.LTREC_NUM_RECOMMANDE, '-'), '|', CASE WHEN l.LTREC_DATE IS NULL THEN '-' ELSE 'date' END) FROM v2.LETTRE_RECOMMANDEE AS l JOIN rec.ActionRegistre AS ac ON ac.Id = l.LTREC_ID_ACTRC JOIN v2.DEMANDE AS dm ON dm.DMND_ID_ACTRC = ac.Id WHERE dm.DMND_NUM_DEMANDE = 'D2611001014' => D2611001014|1|R1|1|-|date
+---

@@ -10,7 +10,8 @@
 --   1101005 D2611001005  N  en reclamation                      « Réclamation »
 --   1101006 D2611001006  X  supprimee                           pas de ligne (filtre)
 --   1101007 D2611001007  A1_C (commercant, pas encore repris) pas de ligne ; refus « immatriculation de commercant (A1_C), pas encore reprise par la V3 »
---   1101014 D2611001014  B1_T (transfert, pas encore repris)  pas de ligne ; refus « immatriculation par transfert (B1_T), pas encore reprise par la V3 »
+--   1101014 D2611001014  B1_T (transfert)                      une ligne ; ses champs d'origine se refusent en rouge (blocs 2 ter, 2 quater), puis sa réclamation et son refus s'écrivent (blocs 2 sexies, 2 sexies bis)
+--   1101015 D2611001015  B1_T (transfert, validable)           une ligne ; sa validation écrit le dossier, sa facture, ses éditions et son annonce ITRCB (bloc 2 bis)
 --   1101008 D2611001008  I  interrompue                         « En cours »
 --   1101009 D2611001009  A  guichet (le lot de PROC_IMMAT.gestes) « À saisir »
 
@@ -126,6 +127,11 @@ UPDATE v2.FONCTION_DIRIGEANT SET R_FONCTIONDI_DEVELOPPE_EDIT = ''directeur gén�
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''CCREB'')
     INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''CCREB'', NULL);
 UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''A0020'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''CPMI'' WHERE R_CODEEVENEM_VALEUR = ''CCREB'';
+-- L''évènement du transfert (ITRCB, B1_T). Son type BODACC et sa catégorie sont des VALEURS DE BANC, celles de CCREB : RIG_DEV n''est pas lu ici et
+-- le type réel de ITRCB n''est pas exporté. Les contrôles du banc le disent ; le code, lui, lit la valeur en base (BodaccV2.EvenementAsync).
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''ITRCB'')
+    INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''ITRCB'', NULL);
+UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''A0020'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''CPMI'' WHERE R_CODEEVENEM_VALEUR = ''ITRCB'';
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''0'')
     INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''0'', ''Gratuit'', 0);
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0020'')
@@ -186,6 +192,7 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
     (1101007, ''D2611001007'', ''IMMAT11 UN COMMERCANT'', ''A'', ''A1_C'', DATEADD(day, -8, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101008, ''D2611001008'', ''IMMAT11 BETA NEGOCE'', ''I'', ''B1_C'', DATEADD(day, -9, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101009, ''D2611001009'', NULL, ''A'', ''B1_C'', DATEADD(day, -3, @aujourdhui), NULL, NULL, NULL, NULL, 0),
+    (1101015, ''D2611001015'', ''IMMAT11 TRANSFERT VALIDE'', ''A'', ''B1_T'', DATEADD(day, -4, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101014, ''D2611001014'', ''IMMAT11 UN TRANSFERT'', ''A'', ''B1_T'', DATEADD(day, -4, @aujourdhui), NULL, NULL, NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
 
 -- ---------------------------------------------------------------- LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS (lot 11, 2e passage)
@@ -312,6 +319,17 @@ INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
     (1103415, ''21-BEIMM'', ''24-BEIMM'', ''20240501'', ''R-16-BEIMM'', 5), (1103416, ''24-BEIMM'', ''26-BEIMM'', ''20260302'', ''R-16-BEIMM'', 6),
     (1103417, ''21-84-1'', ''24-84-1'', ''20240501'', ''R-16-40-1'', 5), (1103418, ''24-84-1'', ''26-84-1'', ''20260302'', ''R-16-40-1'', 6);
+
+-- Le transfert (B1_T) : son émolument 202 (ADD_ART : 26-40, 44,27 € HT, refus-facturation.md:107) et son titre de refus RCREFUS (0 €, sans
+-- composition, mécanisme de refus-facturation.md, étape 1). Correspondances 21 -> 24 -> 26 comme les autres (21-40 : code déduit de 21-42 -> 26-42 ;
+-- non comparé à RIG_DEV).
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (1103121, ''26-40'', ''Immatriculation ou modification d''''un inscrit au commerce (personne morale)'', 44.27, ''PR'', ''20260302'', ''A'', ''26-40'', 2300191),
+    (1103122, ''26-RCREFUS'', ''Décision de refus de formalité'', 0, ''TI'', ''20260302'', ''A'', ''26-RCREFUS'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (1103421, ''21-40'', ''24-40'', ''20240501'', ''R-202'', 5), (1103422, ''24-40'', ''26-40'', ''20260302'', ''R-202'', 6),
+    (1103423, ''21-RCREFUS'', ''24-RCREFUS'', ''20240501'', ''R-RCREFUS'', 5), (1103424, ''24-RCREFUS'', ''26-RCREFUS'', ''20260302'', ''R-RCREFUS'', 6);
 
 -- Ce que le flux du guichet unique a pose dans la saisie de la demande D2611001002 (IMMAT11 DELTA VOYAGES), a la forme de la demande 7035482
 -- de RIG_DEV : etapes 1RBC (arrivee, SIREN), 2RIPM_1 (inscrit PM, capital), ETB_SIEGE et ETB_PCPEC (siege et etablissement), 2RPAC_2

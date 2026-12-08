@@ -158,8 +158,9 @@ internal static class FacturationV2
     /// <summary>La demande du dépôt, écrite par l'écrivain : son identifiant, son numéro, son affaire.</summary>
     internal sealed record DemandeAFacturer(int IdDemande, string Numero, int IdAffaire);
 
-    /// <summary>Un article écrit : son code (après correspondance), sa quantité, son TTC.</summary>
-    internal sealed record ArticleEcrit(int Id, string Code, int Quantite, decimal Ttc);
+    /// <summary>Un article écrit : son code (après correspondance), sa quantité, son TTC, et s'il est un TITRE (TI) : un titre clôt la composition du
+    /// titre qui le précède (les frais d'une réclamation facturée, EcrivainImmatriculation.FraisReclamationAsync, s'arrêtent au titre suivant).</summary>
+    internal sealed record ArticleEcrit(int Id, string Code, int Quantite, decimal Ttc, bool Titre = false);
 
     /// <summary>Ce que la facturation a écrit.</summary>
     internal sealed record Facturation(EcritureFactures.FactureEcrite Facture, IReadOnlyList<ArticleEcrit> Articles, int? Encaissement,
@@ -1004,7 +1005,7 @@ internal static class FacturationV2
             if (colonnes.Contains("ARTUT_ID_TITRE_LIE") && l.Type != "TI" && titre is { } lie) valeurs["ARTUT_ID_TITRE_LIE"] = lie;
             var id = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
             if (l.Type == "TI") titre = id;
-            ecrits.Add(new ArticleEcrit(id, l.Code, l.Quantite, l.Ttc));
+            ecrits.Add(new ArticleEcrit(id, l.Code, l.Quantite, l.Ttc, l.Type == "TI"));
         }
         return ecrits;
     }
