@@ -266,6 +266,9 @@ public static class EcritureClients
             if (!estPc && utilisateur is null)
                 return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : le premier solde du client porte son utilisateur. Rien n'est enregistré.");
             ecrites["EstCompteWeb"] = false;
+            // frmClient.frm:5355 (« Nouveau Client SEULEMENT ») : un client neuf est assujetti à la TVA (chkAssujetiTva = Checked). CreationPcV2
+            // et FacturationV2 le posent aussi. Sans cette ligne, rec.Client.AssujettiTva restait NULL (mesuré : client C21R9A, base de dev, 08/12/2026).
+            ecrites["AssujettiTva"] = true;
             id = await geste.InsererAsync("rec.Client", "Id", ecrites, ct);
             if (utilisateur is { } utilisateurV2)
                 await geste.InsererAsync("v2.CLIENT_SOLDE", "CLISO_ID_CLISO", new Dictionary<string, object?>

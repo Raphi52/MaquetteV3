@@ -215,10 +215,11 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Marche("Critères", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
                     "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client, utilisateur qui a créé la facture. " +
                     "« INPI » et « Autres » filtrent les affaires en attente de paiement INPI : vide ou « oui » = coché, « non » = décoché. Un numéro de " +
-                    "moins de 9 caractères se complète (« 650 » devient 26-000650). Une recherche par numéro ignore la période, le niveau, le client et " +
-                    "les montants ; les types et l'utilisateur s'y appliquent. Rien n'est lu avant Rechercher.", true,
+                    "moins de 9 caractères se complète (« 650 » devient 26-000650). Une recherche par numéro ignore seulement la période ; le niveau, " +
+                    "le client, les montants, les types et l'utilisateur s'y appliquent. Rien n'est lu avant Rechercher.", true,
                     "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
-                Marche("Sélection", "Les factures à abaisser se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
+                Marche("Sélection", "Les factures à abaisser se cochent. Une nouvelle recherche remet la sélection à zéro. Les listes imprimées " +
+                    "de frmRelFacImp (liste totale, INPI, PE, récapitulatifs) ne sont pas encore portées.", true,
                     "Case à cocher", "Facture", "Restant dû"),
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
                     "en rouge ; tant qu'une ligne est refusée, rien n'est écrit. Les lettres de relance ne sont pas produites par cet écran.", false, "Niveau"),
