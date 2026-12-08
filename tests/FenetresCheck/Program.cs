@@ -117,6 +117,30 @@ try
         "aucun ecran detecte : aucune place imposee, la fenetre garde la sienne");
     Exiger(PlacementDocument.Calculer(un, -1, 1, 900, 800) is not null,
         "ecran de l'affaire inconnu : une place est quand meme rendue");
+
+    // --- 6. AGRANDIE (demande du 08/12/2026) : la place normale retenue est ramenee sur l'ecran ou la
+    // fenetre etait agrandie, sinon elle se rouvrirait agrandie sur l'AUTRE ecran.
+    // Tiree en haut du second ecran pour l'agrandir : sa place normale deborde sur le premier (1500 < 1920).
+    var aCheval = new PoseFenetre { Gauche = 1500, Haut = 0, Largeur = 800, Hauteur = 900, Agrandie = true };
+    var ramenee = PlacementDocument.RamenerSur(aCheval, droite);
+    Exiger(ramenee.Gauche == 1920 && ramenee.Haut == 0 && ramenee.Largeur == 800 && ramenee.Hauteur == 900,
+        "agrandie sur le second ecran : sa place normale y est ramenee, a la meme taille");
+    Exiger(ramenee.Agrandie, "elle reste marquee agrandie");
+    var dedans = new PoseFenetre { Gauche = 2000, Haut = 50, Largeur = 800, Hauteur = 600, Agrandie = true };
+    var inchangee = PlacementDocument.RamenerSur(dedans, droite);
+    Exiger(inchangee.Gauche == 2000 && inchangee.Haut == 50 && inchangee.Largeur == 800 && inchangee.Hauteur == 600,
+        "deja sur cet ecran : la place normale ne bouge pas");
+    var tropGrande = PlacementDocument.RamenerSur(
+        new PoseFenetre { Gauche = 0, Haut = 0, Largeur = 1920, Hauteur = 1040, Agrandie = true }, droite);
+    Exiger(tropGrande.Largeur == 1600 && tropGrande.Hauteur == 900 && tropGrande.Gauche == 1920,
+        "plus grande que l'ecran d'arrivee : elle est retaillee a sa zone de travail");
+
+    // L'aller-retour par le fichier de reglages garde l'etat agrandi.
+    AccueilEtat.MemoriserDocument(3, ramenee);
+    Exiger(AccueilEtat.PoseDocument(3) is { Agrandie: true, Gauche: 1920 },
+        "l'etat agrandi est ecrit dans le fichier de reglages et relu");
+    Exiger(AccueilEtat.PoseDocument(1) is { Agrandie: false },
+        "une fenetre fermee a sa taille normale ne se rouvre pas agrandie");
 }
 finally
 {

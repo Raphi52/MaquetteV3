@@ -62,6 +62,14 @@ public sealed class PoseFenetre
     public double Haut { get; set; }
     public double Largeur { get; set; }
     public double Hauteur { get; set; }
+
+    /// <summary>
+    /// La fenetre etait AGRANDIE quand on l'a fermee (demande du 08/12/2026 : « faut que ca se souvienne si je
+    /// l'ai maximisee »). Gauche/Haut/Largeur/Hauteur gardent alors sa place NORMALE, posee sur l'ecran ou elle
+    /// etait agrandie : elle s'y rouvre agrandie, et y revient a sa taille normale quand on la restaure.
+    /// Absent d'un accueil.json plus ancien : faux, la fenetre se rouvre a sa taille normale comme avant.
+    /// </summary>
+    public bool Agrandie { get; set; }
 }
 
 /// <summary>Une ouverture d affaire, horodatee a l instant du clic.</summary>

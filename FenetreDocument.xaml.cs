@@ -85,6 +85,8 @@ public partial class FenetreDocument : Window
         Top = pose.Haut;
         Width = pose.Largeur;
         Height = pose.Hauteur;
+        // Agrandie APRES la place normale : Windows l'agrandit sur l'ecran qui porte cette place.
+        if (pose.Agrandie) WindowState = WindowState.Maximized;
         return true;
     }
 
@@ -112,7 +114,8 @@ public partial class FenetreDocument : Window
 
     /// <summary>
     /// A la fermeture, la place occupee est retenue POUR CE RANG : la
-    /// prochaine fenetre de meme rang reviendra exactement la.
+    /// prochaine fenetre de meme rang reviendra exactement la, agrandie si
+    /// elle l'etait, sur l'ecran ou elle l'etait.
     /// </summary>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
@@ -124,8 +127,36 @@ public partial class FenetreDocument : Window
                 Gauche = RestoreBounds.Left, Haut = RestoreBounds.Top,
                 Largeur = RestoreBounds.Width, Hauteur = RestoreBounds.Height
             };
+        pose.Agrandie = EstAgrandie();
+        if (pose.Agrandie && EcranDeLaFenetre() is { } ecran)
+            pose = PlacementDocument.RamenerSur(pose, ecran);
         if (pose.Largeur >= 200 && pose.Hauteur >= 150)
             AccueilEtat.MemoriserDocument(Rang, pose);
+    }
+
+    /// <summary>Agrandie, ou reduite dans la barre des taches depuis l'etat agrandi : c'est Windows qui
+    /// sait si une fenetre reduite se rouvrira agrandie (WPF_RESTORETOMAXIMIZED).</summary>
+    private bool EstAgrandie()
+    {
+        if (WindowState != WindowState.Minimized) return WindowState == WindowState.Maximized;
+        var handle = new WindowInteropHelper(this).Handle;
+        var place = new WINDOWPLACEMENT { length = Marshal.SizeOf<WINDOWPLACEMENT>() };
+        return handle != IntPtr.Zero && GetWindowPlacement(handle, ref place)
+               && (place.flags & WPF_RESTORETOMAXIMIZED) != 0;
+    }
+
+    /// <summary>La zone de travail de l'ecran qui porte la fenetre, en unites WPF ; null sans handle.</summary>
+    private PlacementDocument.Zone? EcranDeLaFenetre()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return null;
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST), ref info)) return null;
+        var versUnitesWpf = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice
+                            ?? System.Windows.Media.Matrix.Identity;
+        var coin = versUnitesWpf.Transform(new Point(info.rcWork.left, info.rcWork.top));
+        var bas = versUnitesWpf.Transform(new Point(info.rcWork.right, info.rcWork.bottom));
+        return new PlacementDocument.Zone(coin.X, coin.Y, bas.X - coin.X, bas.Y - coin.Y);
     }
 
     /// <summary>
@@ -180,6 +211,20 @@ public partial class FenetreDocument : Window
     }
 
     private const int MONITOR_DEFAULTTONEAREST = 2;
+    private const int WPF_RESTORETOMAXIMIZED = 2;
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowPlacement(IntPtr hwnd, ref WINDOWPLACEMENT place);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWPLACEMENT
+    {
+        public int length;
+        public int flags;
+        public int showCmd;
+        public int ptMinX, ptMinY, ptMaxX, ptMaxY;
+        public RECT rcNormalPosition;
+    }
 
     private delegate bool MonitorEnumProc(IntPtr moniteur, IntPtr hdc, ref RECT rect, IntPtr donnee);
 
