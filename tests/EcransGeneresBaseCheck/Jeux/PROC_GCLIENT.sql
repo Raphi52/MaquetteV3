@@ -52,8 +52,8 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, S
     (2208107, 'BCLIPC9', '41100109', 'PC SANS LIEN', NULL, 'C', 'PM', 'A', 'PC', 'VIR', NULL, 0, 1, 0, NULL, NULL, NULL, NULL, NULL, '2026-11-07');
 SET IDENTITY_INSERT rec.Client OFF;
 
--- Compte PC : deux procedures collectives SANS CLIENT, fermees (solution S14 et evenement 4CLO, comme les CLOT de Program.cs) : la liste
--- MPC ne les rend pas (PROC_MPC.attendu ne les nomme pas). 1990P19501 : le numero d'un compte PC cree au banc ; 1990P19502 : le numero
+-- Compte PC : deux procedures collectives SANS CLIENT (solution S14, evenement 4CLO) : la liste MPC les rend (PROC_MPC.attendu et
+-- PROC_MPC.gestes les nomment). 1990P19501 : le numero d'un compte PC cree au banc ; 1990P19502 : le numero
 -- du compte BCLI04, passe en compte PC. Le rattachement (frmClient.frm, m_MAJ_PC :6291-6312) les prend tant qu'elles n'ont pas de client.
 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
 INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
@@ -63,3 +63,34 @@ INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFF
 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI)
     VALUES (1521011, 1521001, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE())), (1521012, 1521002, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE()));
+
+-- BCLIPAY (lot 21, 07/12/2026) : un compte STANDARD avec une adresse principale, un contact principal et deux factures ; sa procédure
+-- 1990P19503 est fermée (solution S14, 4CLO) ; la liste MPC la rend, comme les deux autres (PROC_MPC.attendu). Quand BCLIPAY passe en compte PC, ses factures SANS tiers payeur
+-- prennent le payeur par défaut du greffe (GRPAR_ID_PAYEUR_DEFAUT, frmClient.frm:6309-6311) ; PAYDEF2 en a déjà un et le garde (jumeau).
+-- Le payeur 2100990 n'a AUCUNE ligne v2.PAYEUR : EcritureFactures.ExisteAsync le rend absent, donc les factures d'un autre jeu ne le prennent pas.
+-- Les colonnes ajoutées par ALTER passent par sp_executesql : le fichier entier est un seul lot, compilé avant son exécution.
+IF OBJECT_ID(N'v2.FACTURE') IS NULL
+    CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL);
+IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
+IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_PYEUR') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_PYEUR int NULL;
+IF NOT EXISTS (SELECT 1 FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_ID_PAYEUR_DEFAUT')
+    INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES ('GRPAR_ID_PAYEUR_DEFAUT', CAST(CAST(2100990 AS int) AS sql_variant), 'int');
+SET IDENTITY_INSERT rec.Client ON;
+INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture,
+                        EstComptePc, EstCompteWeb, Siren, Email, BlocNotes, EtatEdi, CodeGreffe, DateDerniereModification) VALUES
+    (2208110, 'BCLIPAY', '41100111', 'PAYEUR DEFAUT BANC', NULL, 'C', 'PM', 'A', 'STD', 'CH', NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, '2026-11-08');
+SET IDENTITY_INSERT rec.Client OFF;
+INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+    (2208110, '12 RUE DU BANC', NULL, '75001', 'PARIS', 1, 'P', NULL, NULL);
+INSERT INTO rec.ClientContact (IdClient, Nom, Prenom, Telephone) VALUES (2208110, 'DUPONT', 'Marc', '0102030405');
+SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
+INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
+    PRCLL_CODE_SOLUTION, PRCLL_DATE_SOLUTION, PRCLL_CODE_CLOTURE) VALUES
+    (1521003, '1990P19503', 'PC BANC PAYEUR DEFAUT', 0, 0, NULL, 'S14', '20260115', NULL);
+SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
+INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI)
+    VALUES (1521013, 1521003, '4CLO', '20260115', 0, 0, DATEADD(DAY, 10, GETDATE()));
+EXEC sp_executesql N'
+INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_ID_PYEUR) VALUES
+    (''PAYDEF1'', ''PAYDEF1'', 2208110, NULL),
+    (''PAYDEF2'', ''PAYDEF2'', 2208110, 2100999);';

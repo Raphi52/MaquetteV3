@@ -25,6 +25,7 @@ BETA INDUSTRIE | compte 41100102 · abrégé BCLI02 · En compte · bloqué | St
 GAMMA PC | compte 41100103 · abrégé BCLI03 · PC · actif | Compte PC | Validee | []
 BCLI04 | compte 41100104 · abrégé BCLI04 · En compte · actif | Standard | AFaire | []
 DELTA SARL | compte 41100105 · abrégé BCLI05 · En compte · actif | Standard | Validee | []
+PAYEUR DEFAUT BANC | compte 41100111 · abrégé BCLIPAY · En compte · actif | Standard | Validee | []
 PC SANS LIEN | compte 41100109 · abrégé BCLIPC9 · PC · actif | Compte PC | Validee | []
 CLIENT EN COMPTE CHM | compte 1400601 · abrégé CHMCPT · actif | Compte PC | Validee | []
 CLIENT EN SOMMEIL CHM | compte 1400603 · abrégé CHMSOM · en sommeil | Compte PC | EnCours | []

@@ -30,10 +30,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // fix-ok: cause MESUREE (revue du lot 21 : « la saisie par lot n'existe pas pour la fiche client ») : un Référentiel n'avait aucun mode par
 // lot. ReferentielParLot.tsx le donne (ReferentielParLot.test.tsx : 4 tests verts ; FormeReferentiel sans le mode, 3 tests sur 4 rouges).
 //
-// FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs).
-// NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
-// et l'indicateur « client WEB » qui le conditionne ; les adresses et les contacts (lvwAdresse, lvwContacts : un écran dédié, à confier au chef) ;
-// la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006).
+// FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs) ; l'adresse
+// PRINCIPALE et le contact PRINCIPAL (sections « Adresse » et « Contact ») ; « Compléter » (frmClient.frm:2006, proposé à la création).
+// RESTE, nommé : les autres adresses et les autres contacts (une liste à éditer, hors d'une fiche) ; la ville déduite du code postal (base
+// postale absente de la V3) ; « Générer les mots de passe » (frmListeClients.frm:709) et l'indicateur « client WEB » : un secret, décision de
+// l'utilisateur (voir EcritureClients.cs).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 
@@ -45,7 +46,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer];
 
     private const string SectionIdentite = "Identité", SectionCommunication = "Communication", SectionParametrage = "Paramétrage",
-        SectionInformations = "Informations", SectionProcedure = "Procédure";
+        SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse", SectionContact = "Contact";
 
     /// <summary>Chaque libellé de la fiche et la clé d'écran qui le porte : une colonne a sa clé nue, un champ de section « Section › libellé ».</summary>
     internal static readonly IReadOnlyDictionary<string, string> ClesFiche = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -66,6 +67,19 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampNotes] = GesteEcran.Cle(SectionInformations, RoutesClients.ChampNotes),
         [RoutesClients.ChampComptePc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampComptePc),
         [RoutesClients.ChampNumeroPc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampNumeroPc),
+        [RoutesClients.ChampAdresse] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampAdresse),
+        [RoutesClients.ChampComplement] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampComplement),
+        [RoutesClients.ChampCodePostal] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampCodePostal),
+        [RoutesClients.ChampVille] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampVille),
+        [RoutesClients.ChampPays] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampPays),
+        [RoutesClients.ChampNomContact] = GesteEcran.Cle(SectionContact, RoutesClients.ChampNomContact),
+        [RoutesClients.ChampPrenomContact] = GesteEcran.Cle(SectionContact, RoutesClients.ChampPrenomContact),
+        [RoutesClients.ChampFonction] = GesteEcran.Cle(SectionContact, RoutesClients.ChampFonction),
+        [RoutesClients.ChampService] = GesteEcran.Cle(SectionContact, RoutesClients.ChampService),
+        [RoutesClients.ChampTelephoneContact] = GesteEcran.Cle(SectionContact, RoutesClients.ChampTelephoneContact),
+        [RoutesClients.ChampFax] = GesteEcran.Cle(SectionContact, RoutesClients.ChampFax),
+        [RoutesClients.ChampCourrielContact] = GesteEcran.Cle(SectionContact, RoutesClients.ChampCourrielContact),
+        [RoutesClients.ChampPortableContact] = GesteEcran.Cle(SectionContact, RoutesClients.ChampPortableContact),
     };
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch

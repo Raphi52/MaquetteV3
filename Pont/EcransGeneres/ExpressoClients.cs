@@ -31,7 +31,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 public sealed class DomaineExpressoClients : IDomaineEcrans
 {
     /// <summary>Les sections de la fiche d'un client en compte (EcritureClients.cs lit ses champs par libellé ; ClesFiche les range ici).</summary>
-    private static readonly string[] SectionsFiche = ["Identité", "Procédure", "Communication", "Paramétrage", "Informations"];
+    private static readonly string[] SectionsFiche = ["Identité", "Procédure", "Adresse", "Contact", "Communication", "Paramétrage", "Informations"];
 
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
@@ -67,6 +67,15 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +
                     "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard.", false,
                     Champ.Case("Compte PC"), Champ.Texte("N° de PC")),
+                // L'adresse PRINCIPALE (frmClient.frm, lvwAdresse « Pr ») et le contact PRINCIPAL (lvwContacts, le premier). Le code postal ne
+                // remplit pas la ville : la base postale n'est pas dans la V3. Les autres adresses et contacts ne se modifient pas ici.
+                Marche("Adresse", "L'adresse principale : la rue, le complément, le code postal (32 caractères au plus) et la ville, saisie à la main. " +
+                    "Le pays se laisse vide pour la France. Les autres adresses du client ne se modifient pas ici.", false,
+                    Champ.Texte("Adresse"), Champ.Texte("Complément"), Champ.Texte("Code postal"), Champ.Texte("Ville"), Champ.Texte("Pays")),
+                Marche("Contact", "Le contact principal : nom, prénom, fonction, service, téléphone, fax (20 caractères au plus), courriel et portable. " +
+                    "Les autres contacts du client ne se modifient pas ici.", false,
+                    Champ.Texte("Nom du contact"), Champ.Texte("Prénom du contact"), Champ.Texte("Fonction"), Champ.Texte("Service"),
+                    Champ.Texte("Téléphone du contact"), Champ.Texte("Fax"), Champ.Texte("Courriel du contact"), Champ.Texte("Portable du contact")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
                 Marche("Paramétrage", "Le mode de paiement (CH si vide), la provision du compte (un montant : « 1500,00 » ou « 1500.00 ») et le relevé de factures.",

@@ -38,10 +38,14 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// la montre en rouge ; (c) le numéro se saisit tel quel : la mise en forme automatique (ModGeneral.bas:1267, m_AutoCreeNumPC) n'est pas
 /// portée ; (d) le groupe PR désigne une prévention : VB6 le teste à l'ouverture (frmClient.frm:2973) et à la sauvegarde (m_MAJ_PC), la V3 le
 /// teste partout.
-/// NON REPRIS (décisions à prendre, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ;
-/// aucune colonne de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les adresses et les contacts de la fiche (lvwAdresse, lvwContacts :
-/// une sous-liste de fiche n'est que lue, Pont/EcransGeneres/Descripteur.cs, TypeChamp.Tableau : un écran dédié, à confier au chef) ; la
-/// proposition d'un numéro de compte (« Compléter », cmdCompleteCompte :2006 : le socle n'a pas d'action propre à un champ).
+/// ADRESSE ET CONTACT PRINCIPAUX (lot 21, 07/12/2026) : FAITS. L'adresse « Pr » de lvwAdresse et le premier contact de lvwContacts, écrits dans
+/// rec.ClientAdresse (ParDefaut, type P) et rec.ClientContact, lus par la facturation (FacturationV2.AdresseClientAsync). « Compléter »
+/// (cmdCompleteCompte :2006) : FAIT, à la création (NumeroSuivantAsync, proposé dans le champ vide).
+/// RESTE, nommé : (a) les AUTRES adresses (types T, B et les autres lignes de lvwAdresse) et les autres contacts : une liste à éditer, que le
+/// socle ne sait pas faire dans une fiche (TypeChamp.Tableau est lu seul) ; (b) le lien au référentiel postal rec.Adresse, et la ville déduite du
+/// code postal : la base postale MediaPoste (FIC_HEXCOM) n'est pas dans la base V3 (EcrivainIntegrationCreances.cs:62), la ville reste saisie.
+/// NON REPRIS (décision à prendre) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086) : aucune colonne de
+/// mot de passe dans la V3 (SOC-001 CA08) ; un secret, qui exige le signal de l'utilisateur.
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
@@ -128,6 +132,26 @@ public static class EcritureClients
             else erreurs.Add(new ChampEnErreur(RoutesClients.ChampProvision, $"« {RoutesClients.ChampProvision} » n'est pas un montant : {provision}."));
         }
         if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampReleveFacture) is { } releve) apres["ReleveFacture"] = releve is "1" or "true" or "True" or "oui";
+        // L'ADRESSE et le CONTACT PRINCIPAUX (frmClient.frm, lvwAdresse « Pr » et le premier de lvwContacts) : la fiche ne renvoie que ce qui change
+        // (une valeur absente garde la sienne). Leurs contrôles de longueur rejoignent ceux du client : chaque champ fautif passe en rouge.
+        var adresseAvant = await LireAdresseAsync(geste, id, ct);
+        var contactAvant = await LireContactAsync(geste, id, ct);
+        string Saisie(string champ, string actuelle, int longueur)
+        {
+            if (DemandeClotureeV2.Saisi(geste, champ) is not { } saisi) return actuelle;
+            var v = saisi.Trim();
+            if (v.Length > longueur) erreurs.Add(new ChampEnErreur(champ, $"« {champ} » : {longueur} caractères au plus."));
+            return v;
+        }
+        var adresseApres = new AdressePrincipale(adresseAvant.Id,
+            Saisie(RoutesClients.ChampAdresse, adresseAvant.Ligne, 255), Saisie(RoutesClients.ChampComplement, adresseAvant.Suite, 255),
+            Saisie(RoutesClients.ChampCodePostal, adresseAvant.CodePostal, 32), Saisie(RoutesClients.ChampVille, adresseAvant.Ville, 255),
+            Saisie(RoutesClients.ChampPays, adresseAvant.Pays, 32));
+        var contactApres = new ContactPrincipal(contactAvant.Id,
+            Saisie(RoutesClients.ChampNomContact, contactAvant.Nom, 100), Saisie(RoutesClients.ChampPrenomContact, contactAvant.Prenom, 100),
+            Saisie(RoutesClients.ChampFonction, contactAvant.Fonction, 50), Saisie(RoutesClients.ChampService, contactAvant.Service, 50),
+            Saisie(RoutesClients.ChampTelephoneContact, contactAvant.Telephone, 20), Saisie(RoutesClients.ChampFax, contactAvant.Fax, 20),
+            Saisie(RoutesClients.ChampCourrielContact, contactAvant.Email, 100), Saisie(RoutesClients.ChampPortableContact, contactAvant.Portable, 20));
         string Texte(string c) => apres.GetValueOrDefault(c) as string ?? "";
 
         // OPE_IDENTIFICATION : les obligatoires, l'état parmi A, B, S (OPE_CRITERES.cs:53-63), le compte et l'abrégé figés. Chaque contrôle qui
@@ -182,7 +206,15 @@ public static class EcritureClients
             if (!string.Equals(huit, Texte("Abrege"), StringComparison.OrdinalIgnoreCase))
                 erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, $"Le nom abrégé d'un compte PC est les 8 derniers caractères de son numéro de PC : « {huit} »."));
         }
-        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+        if (erreurs.Count > 0)
+        {
+            var refusDeChamps = (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]);
+            // « Compléter » (frmClient.frm:2006-2044, cmdCompleteCompte) : un compte neuf SANS numéro reçoit le suivant de la série. Le refus rend la
+            // proposition, que la fiche pose dans le champ vide, avec le motif en rouge (même forme que EcrivainImmatriculation).
+            if (id is null && Texte("NumeroCompte").Length == 0)
+                return refusDeChamps with { Propositions = new Dictionary<string, string> { [RoutesClients.ChampCompte] = await NumeroSuivantAsync(geste, ct) } };
+            return refusDeChamps;
+        }
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
         // fix-ok: mesure au banc le 28/11/2026 (sonde PROC_GCLIENT, exception remontee) : « KeyNotFoundException : The given key 'ModePaiement'
@@ -190,7 +222,9 @@ public static class EcritureClients
         if (apres.GetValueOrDefault("ModePaiement") is null) apres["ModePaiement"] = "CH";
         if (apres.GetValueOrDefault("Civilite") is null) apres["Civilite"] = "PM";
         var changees = colonnes.Where(c => !Equals(apres.GetValueOrDefault(c), avant.GetValueOrDefault(c))).ToList();
-        if (id is not null && changees.Count == 0) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
+        // Une adresse ou un contact modifiés comptent comme la fiche : « Aucune modification » ne vaut que si rien ne change, client compris.
+        if (id is not null && changees.Count == 0 && adresseApres == adresseAvant && contactApres == contactAvant)
+            return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
         if ((id is null || changees.Contains("Nom") || changees.Contains("Statut")) && apres["EstComptePc"] is false && Texte("Groupe") != "GR")
             apres["EtatEdi"] = "1";
 
@@ -223,6 +257,10 @@ public static class EcritureClients
                 [.. modifiees.Select(c => new SqlParameter("@" + c, ecrites[c] ?? DBNull.Value)), new SqlParameter("@id", id.Value)]);
             verbe = "a modifie";
         }
+
+        // L'adresse et le contact PRINCIPAUX : écrits seulement s'ils changent (le client neuf a son identifiant depuis son insertion).
+        await EcrireAdresseAsync(geste, id.Value, adresseAvant, adresseApres, ct);
+        await EcrireContactAsync(geste, id.Value, contactAvant, contactApres, ct);
 
         // m_MAJ_PC (frmClient.frm:6291-6312) : la procédure ou la prévention saisie se relie au client, une fois, à la création ou au passage en compte PC.
         if (estPc && pcLie is null && numeroPc.Length > 0 && numeroPc != SansProcedure)
@@ -288,4 +326,120 @@ public static class EcritureClients
 
     /// <summary>La procédure ou la prévention d'un numéro de PC et son client : IdClient null = libre ; CompteClient = le compte d'attente est libre aussi.</summary>
     internal sealed record ProcedureDuClient(int? IdClient, string AbregeClient, string CompteClient);
+
+    /// <summary>Le numéro que « Compléter » propose à un compte neuf SANS numéro (frmClient.frm:2006-2044, cmdCompleteCompte) : le plus grand numéro de
+    /// client, plus un ; « 00000 » s'il n'en existe aucun. ÉCARTS À LA VB6, nommés : (a) la VB6 complète la saisie tapée (LIKE saisie%) ; la fiche ne
+    /// pose une valeur que dans un champ VIDE, donc la V3 propose sans préfixe ; (b) le compte d'attente (CompteClientAttente, 99999999) n'entre pas
+    /// dans le calcul : la VB6 proposerait 100000000 dans une base qui le porte. VB6 trie les numéros en texte puis les convertit (CLng) : la V3 les
+    /// trie en nombre et ignore ceux qui ne sont pas numériques (même résultat pour des numéros de même longueur).</summary>
+    internal static async Task<string> NumeroSuivantAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) LTRIM(RTRIM(NumeroCompte)) FROM rec.Client
+            WHERE Type = 'C' AND LEN(LTRIM(RTRIM(NumeroCompte))) BETWEEN 1 AND 18 AND LTRIM(RTRIM(NumeroCompte)) NOT LIKE '%[^0-9]%'
+              AND LTRIM(RTRIM(NumeroCompte)) <> @attente
+            ORDER BY CAST(LTRIM(RTRIM(NumeroCompte)) AS bigint) DESC
+            """, ct, new SqlParameter("@attente", CompteClientAttente));
+        if (!await r.ReadAsync(ct)) return "00000";
+        return (long.Parse(r.GetString(0), CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>L'adresse principale d'un client : sa ligne dans rec.ClientAdresse, la première par ParDefaut puis Id, comme la facturation la lit
+    /// (FacturationV2.AdresseClientAsync). Id nul et champs vides : le client n'a pas d'adresse.</summary>
+    internal sealed record AdressePrincipale(int? Id, string Ligne, string Suite, string CodePostal, string Ville, string Pays)
+    {
+        /// <summary>Vrai si une de ses valeurs est saisie : une adresse neuve ne s'écrit qu'à ce prix.</summary>
+        public bool Renseignee => Ligne.Length + Suite.Length + CodePostal.Length + Ville.Length + Pays.Length > 0;
+    }
+
+    /// <summary>Le contact principal d'un client : sa ligne dans rec.ClientContact, la première par Id (CLICO_*).</summary>
+    internal sealed record ContactPrincipal(int? Id, string Nom, string Prenom, string Fonction, string Service, string Telephone, string Fax,
+        string Email, string Portable)
+    {
+        /// <summary>Vrai si une de ses valeurs est saisie : un contact neuf ne s'écrit qu'à ce prix.</summary>
+        public bool Renseigne => new[] { Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable }.Any(v => v.Length > 0);
+    }
+
+    private static async Task<AdressePrincipale> LireAdresseAsync(GesteEnCours geste, int? idClient, CancellationToken ct)
+    {
+        if (idClient is not { } id) return new AdressePrincipale(null, "", "", "", "", "");
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) Id, LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays FROM rec.ClientAdresse
+            WHERE IdClient = @id ORDER BY ParDefaut DESC, Id
+            """, ct, new SqlParameter("@id", id));
+        if (!await r.ReadAsync(ct)) return new AdressePrincipale(null, "", "", "", "", "");
+        return new AdressePrincipale(r.GetInt32(0), TexteLu(r, 1), TexteLu(r, 2), TexteLu(r, 3), TexteLu(r, 4), TexteLu(r, 5));
+    }
+
+    private static async Task<ContactPrincipal> LireContactAsync(GesteEnCours geste, int? idClient, CancellationToken ct)
+    {
+        if (idClient is not { } id) return new ContactPrincipal(null, "", "", "", "", "", "", "", "");
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM rec.ClientContact
+            WHERE IdClient = @id ORDER BY Id
+            """, ct, new SqlParameter("@id", id));
+        if (!await r.ReadAsync(ct)) return new ContactPrincipal(null, "", "", "", "", "", "", "", "");
+        return new ContactPrincipal(r.GetInt32(0), TexteLu(r, 1), TexteLu(r, 2), TexteLu(r, 3), TexteLu(r, 4), TexteLu(r, 5), TexteLu(r, 6),
+            TexteLu(r, 7), TexteLu(r, 8));
+    }
+
+    /// <summary>Une colonne texte lue, sans blancs de fin ; NULL se lit vide.</summary>
+    private static string TexteLu(SqlDataReader r, int i) => r.IsDBNull(i) ? "" : r.GetString(i).Trim();
+
+    /// <summary>L'adresse principale : une ligne mise à jour, ou créée (ParDefaut, type P) pour un client qui n'en a pas. Rien ne s'écrit si rien ne change.</summary>
+    private static async Task EcrireAdresseAsync(GesteEnCours geste, int idClient, AdressePrincipale avant, AdressePrincipale apres, CancellationToken ct)
+    {
+        if (apres == avant) return;
+        if (avant.Id is { } idAdresse)
+        {
+            await geste.EcrireAsync("""
+                UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @suite, CodePostal = @codePostal, Localite = @ville, Pays = @pays
+                WHERE Id = @id
+                """, ct, new SqlParameter("@ligne", apres.Ligne), new SqlParameter("@suite", SansVide(apres.Suite)),
+                new SqlParameter("@codePostal", SansVide(apres.CodePostal)), new SqlParameter("@ville", SansVide(apres.Ville)),
+                new SqlParameter("@pays", SansVide(apres.Pays)), new SqlParameter("@id", idAdresse));
+        }
+        else if (apres.Renseignee)
+        {
+            await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+            {
+                ["IdClient"] = idClient, ["LigneAdresse"] = apres.Ligne, ["SuiteAdresse"] = NullSiVide(apres.Suite),
+                ["CodePostal"] = NullSiVide(apres.CodePostal), ["Localite"] = NullSiVide(apres.Ville), ["ParDefaut"] = true,
+                ["TypeAdresse"] = "P", ["Pays"] = NullSiVide(apres.Pays),
+            }, ct);
+        }
+    }
+
+    /// <summary>Le contact principal : une ligne mise à jour, ou créée pour un client qui n'en a pas. Rien ne s'écrit si rien ne change.</summary>
+    private static async Task EcrireContactAsync(GesteEnCours geste, int idClient, ContactPrincipal avant, ContactPrincipal apres, CancellationToken ct)
+    {
+        if (apres == avant) return;
+        if (avant.Id is { } idContact)
+        {
+            await geste.EcrireAsync("""
+                UPDATE rec.ClientContact SET Nom = @nom, Prenom = @prenom, Fonction = @fonction, Service = @service, Telephone = @telephone,
+                       Fax = @fax, Email = @email, Portable = @portable
+                WHERE Id = @id
+                """, ct, new SqlParameter("@nom", SansVide(apres.Nom)), new SqlParameter("@prenom", SansVide(apres.Prenom)),
+                new SqlParameter("@fonction", SansVide(apres.Fonction)), new SqlParameter("@service", SansVide(apres.Service)),
+                new SqlParameter("@telephone", SansVide(apres.Telephone)), new SqlParameter("@fax", SansVide(apres.Fax)),
+                new SqlParameter("@email", SansVide(apres.Email)), new SqlParameter("@portable", SansVide(apres.Portable)),
+                new SqlParameter("@id", idContact));
+        }
+        else if (apres.Renseigne)
+        {
+            await geste.InsererAsync("rec.ClientContact", "Id", new Dictionary<string, object?>
+            {
+                ["IdClient"] = idClient, ["Nom"] = NullSiVide(apres.Nom), ["Prenom"] = NullSiVide(apres.Prenom),
+                ["Fonction"] = NullSiVide(apres.Fonction), ["Service"] = NullSiVide(apres.Service), ["Telephone"] = NullSiVide(apres.Telephone),
+                ["Fax"] = NullSiVide(apres.Fax), ["Email"] = NullSiVide(apres.Email), ["Portable"] = NullSiVide(apres.Portable),
+            }, ct);
+        }
+    }
+
+    /// <summary>Une valeur de colonne : NULL pour un texte vide (la colonne est NULL, comme la V2 la laisse).</summary>
+    private static string? NullSiVide(string valeur) => valeur.Length == 0 ? null : valeur;
+
+    /// <summary>Le paramètre SQL d'un texte vide : DBNull, pour une mise à jour qui efface la valeur.</summary>
+    private static object SansVide(string valeur) => valeur.Length == 0 ? DBNull.Value : valeur;
 }

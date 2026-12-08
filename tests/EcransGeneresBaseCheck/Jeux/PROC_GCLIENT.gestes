@@ -190,3 +190,59 @@ valeur: Procédure › N° de PC = 1990P19501
 resultat: refuse
 message: Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
 erreur: Procédure › N° de PC = Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
+---
+# Compléter (frmClient.frm:2006-2044, cmdCompleteCompte) : un compte neuf SANS numéro reçoit la proposition « le plus grand numéro de client, plus
+# un ». Le plus grand numéro numérique des jeux est 41973013 (la série 4197300x de la balance, voir PROC_GCLIENT.attendu) : la proposition est 41973014.
+# Le compte d'attente 99999999 (« THETA ATTENTE », un client de type C) n'entre pas dans le calcul : sans cela la proposition serait 100000000.
+# Le refus rend cette proposition, que la fiche pose dans le champ vide, en plus du motif en rouge sur « N° de compte ».
+geste: Ajouter
+valeur: Abrégé = BCLI09
+valeur: Nom = COMPLETE BANC
+valeur: Groupe = STD
+resultat: refuse
+message: Le numéro du compte est obligatoire
+erreur: N° de compte = Le numéro du compte est obligatoire
+proposition: N° de compte = 41973014
+---
+# Jumeau de Compléter : un numéro SAISI n'est jamais remplacé par une proposition. Ici le refus porte sur le nom seul : aucune proposition.
+geste: Ajouter
+valeur: Abrégé = BCLI09
+valeur: Groupe = STD
+valeur: N° de compte = 41100110
+resultat: refuse
+message: « Nom » est obligatoire.
+erreur: Nom = « Nom » est obligatoire.
+proposition: aucune
+---
+# Adresse (frmClient.frm, lvwAdresse « Pr ») : le code postal tient en 32 caractères (CLIAD_CODE_POSTAL) ; au-delà, il est rouge dans « Adresse ».
+# Jumeau accepté : Apres/PROC_GCLIENT.gestes, BCLI09 (adresse de 5 lignes, code postal 69001).
+geste: Ajouter
+valeur: Abrégé = BCLI09
+valeur: Nom = ADRESSE BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100110
+valeur: Adresse › Code postal = 123456789012345678901234567890123
+resultat: refuse
+message: « Code postal » : 32 caractères au plus.
+erreur: Adresse › Code postal = « Code postal » : 32 caractères au plus.
+proposition: aucune
+---
+# Contact (frmClient.frm, lvwContacts) : le fax tient en 20 caractères (CLICO_FAX) ; au-delà, il est rouge dans « Contact ».
+geste: Ajouter
+valeur: Abrégé = BCLI09
+valeur: Nom = CONTACT BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100110
+valeur: Contact › Fax = 123456789012345678901
+resultat: refuse
+message: « Fax » : 20 caractères au plus.
+erreur: Contact › Fax = « Fax » : 20 caractères au plus.
+---
+# Modification sans changement : l'adresse et le contact de BCLIPAY restent ceux de la base (rue, téléphone du contact). Les deux comptent
+# comme la fiche : « Aucune modification » est le refus. Jumeau accepté : Apres/PROC_GCLIENT.gestes, BCLIPAY (ville et téléphone changés).
+geste: Modifier
+ids: 2208110
+valeur: Adresse › Adresse = 12 RUE DU BANC
+valeur: Contact › Téléphone du contact = 0102030405
+resultat: refuse
+message: Aucune modification : rien n'est enregistré.

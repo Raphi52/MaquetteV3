@@ -41,6 +41,38 @@ public static class RoutesClients
     /// <summary>Le numéro de la procédure collective (groupe autre que PR) ou de la prévention (groupe PR) reliée au compte (frmClient.frm, txtNumPC) ;
     /// « *NA* » : compte PC sans numéro de procédure (VB6).</summary>
     public const string ChampNumeroPc = "N° de PC";
+
+    // L'ADRESSE PRINCIPALE (frmClient.frm, lvwAdresse, la ligne « Pr ») : rec.ClientAdresse (ParDefaut, TypeAdresse « P ») ; la facturation
+    // la lit telle quelle (FacturationV2.AdresseClientAsync). Le référentiel postal (rec.Adresse) n'est pas rattaché (base MediaPoste absente).
+    /// <summary>La rue ou la ligne d'adresse (CLIAD_LIGNE_ADRESSE, 255 caractères).</summary>
+    public const string ChampAdresse = "Adresse";
+    /// <summary>Le complément d'adresse (CLIAD_SUITE_ADRESSE, 255 caractères).</summary>
+    public const string ChampComplement = "Complément";
+    /// <summary>Le code postal (CLIAD_CODE_POSTAL, 32 caractères).</summary>
+    public const string ChampCodePostal = "Code postal";
+    /// <summary>La localité, saisie à la main : la ville ne se déduit pas du code postal (CLIAD_LOCALITE_POSTALE, 255 caractères).</summary>
+    public const string ChampVille = "Ville";
+    /// <summary>Le pays (CLIAD_PAYS, 32 caractères) : vide pour la France, comme la facturation le lit.</summary>
+    public const string ChampPays = "Pays";
+
+    // LE CONTACT PRINCIPAL (frmClient.frm, lvwContacts, le premier) : rec.ClientContact (CLICO_*). Les libellés portent « du contact » : les
+    // coordonnées du CLIENT (Courriel, Téléphone, Portable) gardent les leurs, la fiche les lit par libellé nu.
+    /// <summary>Le nom du contact (CLICO_NOM, 100 caractères).</summary>
+    public const string ChampNomContact = "Nom du contact";
+    /// <summary>Le prénom du contact (CLICO_PRENOM, 100 caractères).</summary>
+    public const string ChampPrenomContact = "Prénom du contact";
+    /// <summary>La fonction du contact (CLICO_FONCTION, 50 caractères).</summary>
+    public const string ChampFonction = "Fonction";
+    /// <summary>Le service du contact (CLICO_SERVICE, 50 caractères).</summary>
+    public const string ChampService = "Service";
+    /// <summary>Le téléphone du contact (CLICO_TELEPHONE, 20 caractères).</summary>
+    public const string ChampTelephoneContact = "Téléphone du contact";
+    /// <summary>Le fax du contact (CLICO_FAX, 20 caractères).</summary>
+    public const string ChampFax = "Fax";
+    /// <summary>Le courriel du contact (CLICO_EMAIL, 100 caractères).</summary>
+    public const string ChampCourrielContact = "Courriel du contact";
+    /// <summary>Le portable du contact (CLICO_PORTABLE, 20 caractères).</summary>
+    public const string ChampPortableContact = "Portable du contact";
 }
 
 /// <summary>Un client en compte (la grille d'OPE_RESULTAT de PROC_GCLIENT) : id, compte, abrégé, nom, groupe, statut (A, B, S) et type.</summary>

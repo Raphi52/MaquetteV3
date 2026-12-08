@@ -16,9 +16,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le CODE du groupe, celui que la fiche écrit ; le libellé de CLIENT_GROUPE_REF n'est pas encore affiché (écart à noter au compte rendu).
 /// GROUPES : « Standard » et « Compte PC » (EstComptePc), comme les deux options de la liste (optStd / optPC).
 /// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
-/// LA FICHE : les champs hors colonnes, par section (Identité, Procédure, Communication, Paramétrage, Informations) ; les colonnes (abrégé,
-/// nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée. Adresses et
-/// contacts : NON REPRIS (voir EcrivainClientsExpresso.cs).
+/// LA FICHE : les champs hors colonnes, par section (Identité, Procédure, Adresse, Contact, Communication, Paramétrage, Informations) ; les
+/// colonnes (abrégé, nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée.
+/// Adresse et Contact : l'adresse PRINCIPALE et le contact PRINCIPAL seulement (voir EcritureClients.cs, pour ce qui reste).
 /// </summary>
 internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
 {
@@ -82,8 +82,15 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
                    c.BlocNotes, c.EstComptePc, c.Groupe,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.PRCLL_NUM_PC)), ''), '*NA*') FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = c.Id) AS NumeroProcedure,
-                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention
+                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention,
+                   a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.Pays,
+                   k.Nom AS ContactNom, k.Prenom AS ContactPrenom, k.Fonction, k.Service, k.Telephone AS ContactTelephone, k.Fax,
+                   k.Email AS ContactEmail, k.Portable AS ContactPortable
             FROM rec.Client AS c
+            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays FROM rec.ClientAdresse AS ca
+                         WHERE ca.IdClient = c.Id ORDER BY ca.ParDefaut DESC, ca.Id) AS a
+            OUTER APPLY (SELECT TOP (1) ct.Nom, ct.Prenom, ct.Fonction, ct.Service, ct.Telephone, ct.Fax, ct.Email, ct.Portable FROM rec.ClientContact AS ct
+                         WHERE ct.IdClient = c.Id ORDER BY ct.Id) AS k
             WHERE c.Id = @id AND c.Type = 'C'
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
@@ -98,6 +105,14 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         [
             new("Identité", [M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
             new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampNumeroPc, numeroPc)]),
+            // L'adresse principale et le contact principal (EcritureClients : rec.ClientAdresse « P », rec.ClientContact le premier).
+            new("Adresse", [M(RoutesClients.ChampAdresse, FormeLigne.Texte(r, "LigneAdresse")), M(RoutesClients.ChampComplement, FormeLigne.Texte(r, "SuiteAdresse")),
+                            M(RoutesClients.ChampCodePostal, FormeLigne.Texte(r, "CodePostal")), M(RoutesClients.ChampVille, FormeLigne.Texte(r, "Localite")),
+                            M(RoutesClients.ChampPays, FormeLigne.Texte(r, "Pays"))]),
+            new("Contact", [M(RoutesClients.ChampNomContact, FormeLigne.Texte(r, "ContactNom")), M(RoutesClients.ChampPrenomContact, FormeLigne.Texte(r, "ContactPrenom")),
+                            M(RoutesClients.ChampFonction, FormeLigne.Texte(r, "Fonction")), M(RoutesClients.ChampService, FormeLigne.Texte(r, "Service")),
+                            M(RoutesClients.ChampTelephoneContact, FormeLigne.Texte(r, "ContactTelephone")), M(RoutesClients.ChampFax, FormeLigne.Texte(r, "Fax")),
+                            M(RoutesClients.ChampCourrielContact, FormeLigne.Texte(r, "ContactEmail")), M(RoutesClients.ChampPortableContact, FormeLigne.Texte(r, "ContactPortable"))]),
             new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
                                   M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),
             new("Paramétrage", [M(RoutesClients.ChampModePaiement, FormeLigne.Texte(r, "ModePaiement")), M(RoutesClients.ChampProvision, provision),

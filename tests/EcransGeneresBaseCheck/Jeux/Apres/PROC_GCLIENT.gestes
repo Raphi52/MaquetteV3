@@ -120,3 +120,56 @@ ids: 2208104
 valeur: Procédure › Compte PC = non
 resultat: refuse
 erreur: Procédure › Compte PC = Vous ne pouvez changer un compte PC vers un compte standard.
+---
+# Adresse et contact seuls (aucun champ du client ne change) : la ville de l'adresse principale et le téléphone du contact de BCLIPAY sont écrits.
+# Avant ce geste, « Aucune modification » ne voyait que les colonnes du client ; l'adresse et le contact comptent désormais (EcritureClients).
+geste: Modifier
+ids: 2208110
+valeur: Adresse › Ville = LYON
+valeur: Contact › Téléphone du contact = 0499999999
+resultat: fait
+contient: Client BCLIPAY modifié
+controle: SELECT Localite FROM rec.ClientAdresse WHERE IdClient = 2208110 AND ParDefaut = 1 => LYON
+controle: SELECT Telephone FROM rec.ClientContact WHERE IdClient = 2208110 => 0499999999
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM rec.ClientAdresse WHERE IdClient = 2208110 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Modification du client BCLIPAY' => 1
+---
+# Passage de BCLIPAY en compte PC (procédure 1990P19503, fermée) : sa facture PAYDEF1, SANS tiers payeur, prend le payeur par défaut du greffe
+# (2100990, GRPAR_ID_PAYEUR_DEFAUT, frmClient.frm:6309-6311). PAYDEF2 a déjà le payeur 2100999 : il le garde (jumeau).
+geste: Modifier
+ids: 2208110
+valeur: Abrégé = 90P19503
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › N° de PC = 1990P19503
+resultat: fait
+contient: Client 90P19503 modifié
+controle: SELECT CAST(EstComptePc AS varchar(1)) FROM rec.Client WHERE Id = 2208110 => 1
+controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '1990P19503' AND PRCLL_ID_CLIEN = 2208110 => 1
+controle: SELECT CAST(FACTU_ID_PYEUR AS varchar(10)) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'PAYDEF1' => 2100990
+controle: SELECT CAST(FACTU_ID_PYEUR AS varchar(10)) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'PAYDEF2' => 2100999
+---
+# Création d'un client avec son adresse et son contact principaux (frmClient.frm, lvwAdresse « Pr » et lvwContacts) : rec.ClientAdresse (ParDefaut 1,
+# type P, la ligne que lit la facturation) et rec.ClientContact. Le numéro saisi reste celui de la fiche.
+geste: Ajouter
+valeur: Abrégé = BCLI09
+valeur: Nom = ADRESSE BANC
+valeur: Groupe = STD
+valeur: N° de compte = 41100110
+valeur: Adresse › Adresse = 5 RUE DU BANC
+valeur: Adresse › Complément = BÂT B
+valeur: Adresse › Code postal = 69001
+valeur: Adresse › Ville = LYON
+valeur: Adresse › Pays = FRA
+valeur: Contact › Nom du contact = MARTIN
+valeur: Contact › Prénom du contact = Léa
+valeur: Contact › Fonction = GERANTE
+valeur: Contact › Service = COMPTA
+valeur: Contact › Téléphone du contact = 0411111111
+valeur: Contact › Fax = 0411111112
+valeur: Contact › Courriel du contact = martin@exemple.test
+valeur: Contact › Portable du contact = 0611111111
+resultat: fait
+contient: Client BCLI09 créé
+controle: SELECT CONCAT(LigneAdresse, '/', SuiteAdresse, '/', CodePostal, '/', Localite, '/', Pays, '/', CAST(ParDefaut AS varchar(1)), '/', TypeAdresse) FROM rec.ClientAdresse WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI09') => 5 RUE DU BANC/BÂT B/69001/LYON/FRA/1/P
+controle: SELECT CONCAT(Nom, '/', Prenom, '/', Fonction, '/', Service, '/', Telephone, '/', Fax, '/', Email, '/', Portable) FROM rec.ClientContact WHERE IdClient = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI09') => MARTIN/Léa/GERANTE/COMPTA/0411111111/0411111112/martin@exemple.test/0611111111
+controle: SELECT NumeroCompte FROM rec.Client WHERE Abrege = 'BCLI09' => 41100110
