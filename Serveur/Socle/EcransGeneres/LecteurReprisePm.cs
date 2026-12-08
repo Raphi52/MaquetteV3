@@ -96,8 +96,8 @@ internal sealed class LecteurReprisePm : IRechercheEcran
 /// <summary>
 /// Le COMPTE RÉEL de l'alerte 223 de RIG v2, « RBE reprise d'historique - REPRIPM à valider » (Metier/AlertesGreffe.cs, CatalogueAlertes.Types) :
 /// le nombre de demandes REPRIPM à valider, état Q, c'est-à-dire la liste « À valider » de LecteurReprisePm. Valider une reprise (état V) la
-/// sort de l'alerte. La tuile de l'accueil affiche encore le compte de démonstration de toutes les alertes (CatalogueAlertes.NombreDemo) : son
-/// branchement par code alerte est commun à toutes, il reste à faire. Plan-0b5d53ce, lot 35 (08/12/2026).
+/// sort de l'alerte. L'accueil lit ce compte au serveur (RoutesEcransGeneres.ReprisesAValider, Pont/CompteReprisesPm.cs) et l'affiche à la place de
+/// la démonstration (CatalogueAlertes.NombreDemo) ; les autres alertes gardent la démonstration, leur branchement reste commun. Plan-0b5d53ce, lot 35 (08/12/2026).
 /// </summary>
 public static class AlerteReprisePm
 {

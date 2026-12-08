@@ -21,6 +21,13 @@ public static class RoutesEcransGeneres
     /// de la fiche RIG v2, au libelle du descripteur).</summary>
     public const string Lignes = "/ecrans-generes/{greffe}/{procedure}/lignes";
 
+    /// <summary>GET : le compte des reprises de personne morale à valider du greffe (l'alerte 223 de RIG v2, « RBE reprise d'historique -
+    /// REPRIPM à valider »), lu par l'accueil (<see cref="AlerteReprisesAValider"/>).</summary>
+    public const string ReprisesAValider = "/ecrans-generes/{greffe}/alertes/reprises-a-valider";
+
+    /// <summary>L'adresse du compte des reprises à valider du greffe <paramref name="greffe"/>.</summary>
+    public static string ReprisesAValiderPour(string greffe) => ReprisesAValider.Replace("{greffe}", Uri.EscapeDataString(greffe), StringComparison.Ordinal);
+
     /// <summary>GET : UNE fiche de la procedure (<see cref="FicheEcran"/>), {id} = <see cref="LigneLue.Id"/>. 404 : la
     /// procedure ne lit pas de fiche, ou rien ne porte cet identifiant.</summary>
     public const string Fiche = "/ecrans-generes/{greffe}/{procedure}/fiches/{id}";
@@ -161,3 +168,7 @@ public sealed record LignesEcran(string Procedure, bool Branchee, LigneLue[] Lig
     /// <see cref="Total"/> en est la somme. Null : un plafond pour toute la procedure.</summary>
     public Dictionary<string, int>? TotalParGroupe { get; init; }
 }
+
+/// <summary>Le compte des reprises de personne morale à valider du greffe (<see cref="RoutesEcransGeneres.ReprisesAValider"/>) : les
+/// demandes REPRIPM à l'état Q, l'alerte 223 de RIG v2.</summary>
+public sealed record AlerteReprisesAValider(int Nombre);

@@ -58,6 +58,17 @@ Exiger(catalogue.Where(x => x.Nombre == 0)
     "seules les alertes « a creer » affichent zero");
 Exiger(catalogue.Zip(sonde.Relever()).All(c => c.First.Nombre == c.Second.Nombre),
     "le compte d'une ligne ne change pas d'un affichage a l'autre");
+
+// L'ALERTE 223 (RBE reprise d'historique - REPRIPM à valider) porte son COMPTE RÉEL (les reprises à l'état Q, lues au serveur) : il remplace
+// la démonstration, son statut suit ce compte (zéro = ok), et les autres alertes gardent leur démonstration.
+var id223 = CatalogueAlertes.IdentifiantDe(CatalogueAlertes.Types.Single(t => t.Code == CatalogueAlertes.CodeReprisesAValider));
+var avecDeux = sonde.Relever(new Dictionary<int, int> { [CatalogueAlertes.CodeReprisesAValider] = 2 });
+var avecZero = sonde.Relever(new Dictionary<int, int> { [CatalogueAlertes.CodeReprisesAValider] = 0 });
+Exiger(avecDeux.Single(x => x.Id == id223).Nombre == 2, "l'alerte 223 affiche son compte réel (2), pas la démonstration");
+Exiger(avecDeux.Single(x => x.Id == id223).Statut != "ok", "une reprise à valider rend l'alerte 223 active (pas ok)");
+Exiger(avecZero.Single(x => x.Id == id223).Statut == "ok", "zéro reprise à valider : l'alerte 223 est ok");
+Exiger(avecDeux.Where(x => x.Id != id223).Zip(catalogue.Where(x => x.Id != id223)).All(c => c.First.Nombre == c.Second.Nombre),
+    "les autres alertes gardent leur compte de démonstration");
 Exiger(!vue.Contains("rig-filet-v--@a.Statut") && !balisage.Contains("rig-alerte") && corpsAlertes.Length > 0 && !corpsAlertes.Contains("rig-filet-v"),
     "la barre verticale a disparu des lignes de « A traiter »");
 // Depuis le 17/09/2026 la pastille est coloree par le PALIER de charge
@@ -457,7 +468,9 @@ Exiger(vue.Contains("OuvrirAlerte(") && vue.Contains("case Pont.DemandeAccueil.O
        && pont.Contains("case \"alerte\": return new(DemandeAccueil.OuvrirAlerte, Alerte: Trouver(Alertes, Exiger(valeur)));")
        && corpsAlertes.Contains("onClick={() => geste('alerte', a.id)}"),
     "le plan de travail branche le clic d'une alerte");
-Exiger(pont.Contains("SondeAlertes.Relever()"), "la session de l'accueil releve les alertes par la sonde");
+Exiger(pont.Contains("SondeAlertes.Relever(ComptesReels())") && pont.Contains("ReleveReprises = RelireReprisesAsync();")
+       && pont.Contains("SourceReprisesAValider { get; init; } = CompteReprisesPm.Lire;"),
+    "la session de l'accueil releve les alertes par la sonde, et l'alerte 223 avec son compte réel lu au serveur (chaque minute)");
 Exiger(!Regex.IsMatch(vue + pont + balisage, @"new\(""delai"",\s*""3 demandes"),
     "plus d'alertes ecrites en dur dans la vue");
 

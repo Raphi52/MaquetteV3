@@ -1,5 +1,5 @@
 # « Reprise d'une personne morale » (EcrivainReprisePm), lot 35 du plan-0b5d53ce. Ce jeu joue APRES tous les autres .gestes : son geste cree une
-# demande DMD (EditionsV2.DemandeProcessusValideeAsync), et joue plus tot il decalerait les numeros que PROC_XAFF attend (mesure au banc du
+# demande DMD (CreationV2.CreerDemandeAvecArriveeAsync, a l'etat Q, puis validee), et joue plus tot il decalerait les numeros que PROC_XAFF attend (mesure au banc du
 # 08/12/2026 : D{QUANTIEME}00225 devient D...00226). Formalite neuve, sans demande recue : le dossier B1 2018B70005 est repris (une demande DMD
 # validee est creee avec le dossier). Jumeau du refus 4 de PROC_REPRIPM.gestes (un dossier A1) : un dossier B1 est accepte.
 geste: Creer
@@ -7,3 +7,5 @@ valeur: Dossier RCS › Numéro de gestion = 2018B70005
 resultat: fait
 contient: Reprise du dossier 2018B70005 validée
 controle: SELECT CONCAT(COUNT(*), '|', MIN(DMND_ETAT_DEMANDE)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REPRIPM' AND DMND_ID_DSRCS = 2300705 => 1|V
+controle: SELECT CASE WHEN DMND_NOM IS NULL OR DMND_NOM = '' THEN 'non' ELSE 'oui' END FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REPRIPM' AND DMND_ID_DSRCS = 2300705 => oui
+controle: SELECT CONCAT(COUNT(*), '|', MIN(Etat)) FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 2300705' => 1|en attente

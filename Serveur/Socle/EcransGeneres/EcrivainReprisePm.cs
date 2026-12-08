@@ -43,15 +43,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   3. la radiation : signalée en avertissement, pas refusée (voir la mesure ci-dessus).
 ///
 /// CE QUE LA VALIDATION ÉCRIT (lu sur les reprises validées de RIG_DEV, et les écrivains existants) :
-///   - la DEMANDE : reçue, elle passe à l'état V, avec sa date de validation et sa date de modification (les deux égales), son dossier
-///     (DMND_ID_DSRCS), son numéro de gestion (DMND_NUM_INDICATIF) et sa ligne du rapport général close à V (CreationV2.LigneRapportAsync).
-///     Elle ne reçoit pas d'action : son lien vers l'action du dossier n'est pas touché. Saisie sans demande, elle est créée validée,
-///     numérotée DMD, avec son arrivée et sa ligne (EditionsV2.DemandeProcessusValideeAsync), puis rattachée à son dossier ;
+///   - la DEMANDE : reçue (état Q), elle passe à l'état V, avec sa date de validation et sa date de modification (les deux égales), son
+///     dossier (DMND_ID_DSRCS), son numéro de gestion (DMND_NUM_INDICATIF). Sa ligne du rapport général se ferme à V si elle a été créée
+///     ici (CreationV2.ClorreSessionAsync), sinon une session V s'y ajoute (CreationV2.LigneRapportAsync). Elle garde son nom. Elle ne reçoit
+///     pas d'action : son lien vers l'action du dossier n'est pas touché (RIG_DEV, D2608301388 : DMND_ID_ACTRC, non repris ici).
+///     SANS numéro saisie, la demande est CRÉÉE À L'ÉTAT Q (« qualifiée, en cours »), numérotée DMD, avec son arrivée et sa ligne ouverte
+///     (CreationV2.CreerDemandeAvecArriveeAsync), puis VALIDÉE dans le même geste, son nom étant la dénomination du dossier : c'est ce que fait
+///     le moteur de RIG v2 pour un processus lancé sur un dossier (Demande.CreateDemandeAutomate, Demande.cs:648-660, état Q) ; RIG_DEV :
+///     D2608301388 créée le 24/03/2026 à 15:59:29, validée à 16:00:08 ;
 ///   - le DOSSIER (rec.DossierRcs = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation
 ///     (la règle que suivent 2 110 reprises sur 3 238) ;
 ///   - les éditions « lot un » (v2.LIGNE_EDITION, LignesEditionV2.AjouterAsync) : la lettre EFORMA1_1_IMP (rang 1) d'abord, sauf case
 ///     « Sans lettre d'envoi » cochée à l'étape « Éditions » (la même case que l'immatriculation), puis KBISXML_2_PDF rang 1 et KBISXML_1_PDF
 ///     rang 2 ; un exemplaire, bac SB (la lettre : NORMAL), recto verso, sceau « sceau-et-signature » (la lettre : « signature »), non différées ;
+///   - le Kbis XML : le message batch « Regeneration KBIS de &lt;dossier&gt; » part dans la file du greffe (MessagesBatchV2.EnfilerKbisAsync,
+///     lot 18) que RIG v2 relit pour recomposer le Kbis XML du dossier, bloc &lt;rbe&gt; compris (RIG_DEV : généré 11 s après la validation).
+///     La V3 ne compose pas ce XML : 3 039 reprises depuis 2025 en ont un ;
 ///   - la trace du journal : famille « dossier », « a créé », la demande et ses éditions.
 ///   - l'alerte 223 (demandes REPRIPM à valider, AlerteReprisePm) : la reprise validée n'y compte plus.
 ///
@@ -62,7 +69,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     flux entrant RBE_HISTO (Edi\DLL\EdiMetier\EdiRbeHisto\RBE_HISTOEdiEntrant.cs), qui n'existe pas dans la V3. RIG_DEV n'a aucune ligne RBE
 ///     pour les demandes depuis 2025 (2 367 lignes rattachées à 1 454 demandes d'avant 2025) : RIG v2 ne charge donc rien non plus pour elles.
 ///     Choix du chef en attente : porter ce flux, ou garder les bénéficiaires à la saisie ;
-///   - le KBIS XML (table KBIS_XML, généré à la validation) : la V3 n'a pas de générateur de ce XML ; 3 039 reprises depuis 2025 en ont un ;
 ///   - le BODACC, la réclamation et le refus : aucun dans RIG v2 pour cette procédure. Un refus de la V3 ne crée rien et met le champ en rouge ;
 ///   - les PDF des éditions : non produits ici ; les lignes restent à l'état « I » (à imprimer).
 /// </summary>
@@ -83,6 +89,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     internal const string PasPm = "Le dossier n'est pas de type B1, C1 ou D1.";
     internal const string PasREPRIPM = "Cette demande n'est pas une reprise de personne morale (REPRIPM).";
     internal const string SansDemande = "Aucune demande ne porte ce numéro.";
+    internal const string SansCodeGreffe = "Le code du greffe est introuvable dans la base du greffe : le Kbis XML ne peut pas être demandé à RIG v2. Rien n'est enregistré.";
 
     /// <summary>La lettre d'envoi d'une reprise (RIG_DEV : rang 1, un exemplaire, bac NORMAL, recto verso ; sceau « signature » pour 2 240 sur 2 241).</summary>
     internal const string CodeLettre = "EFORMA1_1_IMP", SceauLettre = "signature";
@@ -125,30 +132,27 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         else if (!EstPm(dossier.Type)) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, PasPm));
         if (erreurs.Count > 0 || dossier is null) return IssueGeste.Refuser(MessageRefus, erreurs);
 
-        // Première écriture : la demande (reçue, ou créée validée), puis le dossier et les éditions. Aucun contrôle après (EcrivainEcran.cs).
+        // Le Kbis XML se demande à RIG v2 avec le code du greffe (commun.Reprise, BodaccV2.CodeGreffeAsync) : sans lui, rien n'est écrit.
+        if (string.IsNullOrWhiteSpace(await BodaccV2.CodeGreffeAsync(geste, ct))) return IssueGeste.Refuser(SansCodeGreffe);
+
+        // Première écriture : la demande, puis le dossier et les éditions. Aucun contrôle après (EcrivainEcran.cs). Une demande reçue (Q) est
+        // validée telle quelle ; sans numéro, la demande est créée à l'état Q, comme le moteur de RIG v2 (Demande.CreateDemandeAutomate), puis
+        // validée dans le même geste : sa ligne du rapport, ouverte à la création, se ferme à V (une seule ligne, comme dans RIG_DEV).
         int idDemande;
         string numeroEcrit;
         if (recue is not null)
         {
             idDemande = recue.Id;
             numeroEcrit = recue.Numero;
-            await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant, DMND_EN_COURS = 0,
-                    DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif WHERE DMND_ID_DMND = @id
-                """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@dossier", dossier.Id),
-                new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)), new SqlParameter("@id", recue.Id));
-            await CreationV2.LigneRapportAsync(geste, recue.Id, "V", ct);
         }
         else
         {
-            var (id, numeroCree, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, dossier.Denomination, ct);
-            if (refus is not null) return IssueGeste.Refuser(refus);
-            idDemande = id;
-            numeroEcrit = numeroCree ?? "";
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif, DMND_DATE_MODIFICATION = @maintenant WHERE DMND_ID_DMND = @id", ct,
-                new SqlParameter("@dossier", dossier.Id), new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)),
-                new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", id));
+            var (creee, refusCreation) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, CreationV2.EtatQualifiee, ct);
+            if (creee is not { } demande) return IssueGeste.Refuser(refusCreation ?? MessageRefus);
+            idDemande = demande.Id;
+            numeroEcrit = demande.Numero;
         }
+        await ValiderDemandeAsync(geste, idDemande, dossier, creeeIci: recue is null, ct);
 
         // Le dossier : les trois dates de mise à jour au jour de la validation (RIG_DEV, 2 110 reprises sur 3 238 les portent toutes les trois).
         await geste.EcrireAsync("UPDATE rec.DossierRcs SET DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier",
@@ -169,9 +173,15 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             noms.Add(code);
         }
 
+        // Le Kbis XML du dossier : RIG v2 le recompose sur ce message batch (la file du greffe, lot 18). Le code du greffe a été vérifié avant
+        // la première écriture : aucun refus n'est possible ici (EcrivainEcran.cs : pas de contrôle après l'écriture).
+        var (idKbis, refusKbis) = await MessagesBatchV2.EnfilerKbisAsync(geste, dossier.Id, ct);
+        if (idKbis is not { } numeroKbis) throw new InvalidOperationException(refusKbis ?? "Message Kbis sans numéro.");
+
         var trace = new TraceGeste("dossier", $"la reprise du dossier {dossier.NumeroGestion}", dossier.Id.ToString(), "a cree", null,
-            new { Demande = numeroEcrit, Processus = CodeProcessus, Dossier = dossier.NumeroGestion, Editions = noms.ToArray() });
-        var message = $"Reprise du dossier {dossier.NumeroGestion} validée : demande {numeroEcrit}. Éditions : {string.Join(", ", noms)}.";
+            new { Demande = numeroEcrit, Processus = CodeProcessus, Dossier = dossier.NumeroGestion, Editions = noms.ToArray(), Kbis = numeroKbis });
+        var message = $"Reprise du dossier {dossier.NumeroGestion} validée : demande {numeroEcrit} ; {EcrivainBeneficiairesDossier.KbisDemande(numeroKbis)}. "
+            + $"Éditions : {string.Join(", ", noms)}.";
         var ids = new[] { idDemande.ToString() };
         if (dossier.Radie is { } radie)
             return new IssueGeste.Fait(message + $" Attention : ce dossier est radié depuis le {radie:dd/MM/yyyy}. La reprise est validée comme dans l'ancien RIG, qui ne la refuse pas pour un dossier radié : à vérifier.", [trace], ids)
@@ -201,6 +211,25 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         "A" => "arrivée",
         _ => $"dans l'état {etat}",
     };
+
+    /// <summary>
+    /// La validation de la demande de la reprise : état V, date de validation et date de modification (les deux au geste), dossier,
+    /// indicatif. Sa ligne du rapport général : celle de la demande créée ici (ouverte à la création) se ferme à V ; celle d'une demande
+    /// reçue garde sa ligne et y ajoute la session V. Le nom (la dénomination du dossier) n'est posé que sur une demande créée ici.
+    /// </summary>
+    private static async Task ValiderDemandeAsync(GesteEnCours geste, int idDemande, DossierReprise dossier, bool creeeIci, CancellationToken ct)
+    {
+        var nom = creeeIci ? dossier.Denomination : null;
+        var nomEcrit = nom is { Length: > 255 } trop ? trop[..255] : nom;
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant, DMND_EN_COURS = 0,
+                DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif, DMND_NOM = COALESCE(@nom, DMND_NOM) WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@dossier", dossier.Id),
+            new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)), new SqlParameter("@nom", (object?)nomEcrit ?? DBNull.Value),
+            new SqlParameter("@id", idDemande));
+        if (creeeIci) await CreationV2.ClorreSessionAsync(geste, idDemande, "V", ct);
+        else await CreationV2.LigneRapportAsync(geste, idDemande, "V", ct);
+    }
 
     private static async Task<DemandeReprise?> LireDemandeAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {

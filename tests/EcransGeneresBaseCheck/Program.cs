@@ -890,21 +890,24 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         return (await cmd.ExecuteScalarAsync())?.ToString();
     }
     const string Kbis = "Regeneration KBIS de 1314001";
+    // La file du greffe est PARTAGÉE par les autres jeux du banc (les messages Kbis des reprises REPRIPM y attendent aussi) : le passage
+    // envoie donc tout ce qui attend déjà, dans l'ordre, puis s'arrête sur le refus. On mesure ce qui attend AVANT d'ajouter les siens.
+    var attendaient = int.Parse(await Valeur("SELECT CAST(COUNT(*) AS varchar(10)) FROM rec.FileMessageBatch WHERE Etat = 'en attente'"));
     await Sql("""
         INSERT INTO rec.FileMessageBatch (CodeGreffe, Libelle, Programme, Parametres, Priorite, TimeOut, Auteur)
         VALUES ('9201', 'REFUSE banc', 'KBisXML2PDF', 'travail=KBIS', 1, 600, 'banc.ecrans'),
                ('9201', 'Regeneration KBIS de 1314002', 'KBisXML2PDF', 'CodeGreffe=9201;IdDossier=1314002;travail=KBIS', 1, 600, 'banc.ecrans');
         """);
     var passe1 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
-    Exiger(passe1.Envoyes == 2 && passe1.MisesDeCote == 0 && passe1.Erreur is not null,
-        $"acheminement, 1er passage : les 2 messages du Kbis de 1314001 partent, la base commune refuse « REFUSE banc » (envoyes {passe1.Envoyes}, mises de cote {passe1.MisesDeCote}, erreur {(passe1.Erreur is null ? "aucune" : "refus")})");
+    Exiger(passe1.Envoyes == attendaient && passe1.MisesDeCote == 0 && passe1.Erreur is not null,
+        $"acheminement, 1er passage : les {attendaient} messages en tête de file partent (dont les 2 du Kbis de 1314001), la base commune refuse « REFUSE banc » (envoyes {passe1.Envoyes}, mises de cote {passe1.MisesDeCote}, erreur {(passe1.Erreur is null ? "aucune" : "refus")})");
     var ligne = await ValeurDe(communRig.Connexion, $"SELECT CONCAT(AMIMS_CODEGREFFE, '|', AMIMS_TYPE, '|', AMIMS_ETAT, '|', AMIMS_LIBELLE, '|', AMIMS_PROGRAMME_EXEC, '|', AMIMS_PARAMETRES, '|', AMIMS_PRIORITE, '|', AMIMS_TIMEOUT, '|', AMIMS_UTILISATEUR, '|', AMIMS_SERVEUR_SOURCE, '|', AMIMS_CODE_DERNIERE_ERREUR, '|', CASE WHEN AMIMS_PROGRAMME_APPELANT LIKE 'RigV3:9201:%' THEN 'marque' ELSE 'sans marque' END) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}' ORDER BY AMIMS_ID_AMIMS");
     Exiger(ligne == "9201|BATCH|NonTraite|Regeneration KBIS de 1314001|KBisXML2PDF|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|1|600|banc.ecrans|RIG v3|0|marque",
         $"acheminement : le message du Kbis est dans COMMUN_RIG.dbo.AMIMESSAGE comme RIG v2 le pose (type BATCH, NonTraite, KBisXML2PDF, parametres, priorite 1, timeout 600, agent, marque) : « {ligne} »");
     Exiger(await ValeurDe(communRig.Connexion, $"SELECT CAST(COUNT(*) AS varchar(3)) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}'") == "2",
         "acheminement : les 2 messages du Kbis de 1314001 (ajout et suppression) sont recopies, un seul par geste");
-    Exiger(await Valeur("SELECT CAST(COUNT(*) AS varchar(3)) FROM rec.FileMessageBatch WHERE Etat = 'envoye' AND IdCommun IS NOT NULL") == "2",
-        "acheminement : les deux messages envoyes portent l'identifiant de leur ligne dans COMMUN_RIG (IdCommun)");
+    Exiger(await Valeur("SELECT CAST(COUNT(*) AS varchar(10)) FROM rec.FileMessageBatch WHERE Etat = 'envoye' AND IdCommun IS NOT NULL") == passe1.Envoyes.ToString(),
+        "acheminement : chaque message envoye porte l'identifiant de sa ligne dans COMMUN_RIG (IdCommun)");
     // La base commune refuse « REFUSE banc » : 1 essai au 1er passage (ci-dessus), 2 au 2e (il reste en tete, rien ne le depasse), le 3e le met
     // de cote et le message suivant part.
     var passe2 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);

@@ -542,6 +542,22 @@ internal static class CreationV2
         await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), lignes + 1, etatSortie, ct);
     }
 
+    /// <summary>
+    /// LA SESSION OUVERTE d'une demande créée à l'état Q (sa ligne 1, ouverte par EnregistrerDemandeAsync) se ferme à l'état de sortie : la
+    /// demande d'un processus lancé sur un dossier n'a qu'UNE ligne du rapport, ouverte à sa création et close à sa validation (RIG_DEV,
+    /// D2608301388 : ligne 1, de 15:59:29 à 16:08:25, sortie V). Une demande reçue garde sa ligne (flux EDI) et y ajoute la session
+    /// (LigneRapportAsync). Sans table de rapport, rien.
+    /// </summary>
+    internal static async Task ClorreSessionAsync(GesteEnCours geste, int idDemande, string etatSortie, CancellationToken ct)
+    {
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct)).Count == 0) return;
+        await geste.EcrireAsync("""
+            UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @etat
+            WHERE LRPGN_ID_DMND = @demande AND LRPGN_HEURE_FIN IS NULL
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatSortie),
+            new SqlParameter("@demande", idDemande));
+    }
+
     /// <summary>L'identifiant RIG v2 de l'agent du geste (soc.Compte.IdV2), null s'il n'en a pas.</summary>
     private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)
     {

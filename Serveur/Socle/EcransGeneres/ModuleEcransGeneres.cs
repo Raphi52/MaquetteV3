@@ -31,6 +31,11 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        // L'alerte 223 de RIG v2 : le compte réel des reprises REPRIPM à valider du greffe. L'accueil le lit à chaque minute (Pont/Accueil.cs).
+        routes.MapGet(RoutesEcransGeneres.ReprisesAValider, async (string greffe, CatalogueGreffes c, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn => Results.Ok(new AlerteReprisesAValider(await AlerteReprisePm.NombreAValiderAsync(cn, ct)))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         routes.MapGet(RoutesEcransGeneres.Lignes, async (string greffe, string procedure, string? texte, string[]? critere, HttpContext http,
                                                          CatalogueGreffes c, LecteursEcrans lecteurs, ServiceDroits droits, BaseRig commune,
                                                          CancellationToken ct) =>
