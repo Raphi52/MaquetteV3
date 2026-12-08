@@ -28,8 +28,10 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //     B2 « Immatriculation secondaire société commerciale » : 427 (371) ; MB2B1 « Transformation d'un B2 en B1 » : 45 (35) -> lots a ajouter ;
 //   - RB1 « Radiation d'un dossier RCS de type B1 » : 1 410 (1 230) et RD1 : 548 (499) -- pas des codes releves au terrain
 //     (docs/reconstruction/operations-terrain.md), laisses de cote.
-// Un premier jet de RB1, MB1, MB2B1 et REPRIPM (moteur commun FormaliteDossierV2.cs, compile, gestes non verifies au banc) est garde sur la
-// branche lot12-brouillon-formalites-dossier (1ad51a15) pour les lots qui les reprendront.
+// MB1 BLOQUE le 07/12/2026 (lot 32) : la liste de ses etapes (ordre, codes, champs, tables ecrites) n'est ni dans ce depot ni dans les
+// exports de doc RIG v2 (Documentation/artifacts/data-config/adaptateur-etape.md:506 ne donne que le compte, 44). Les codes ne se devinent pas.
+// Un premier jet de RB1, MB1, MB2B1 et REPRIPM (FormaliteDossierV2.cs) etait annonce ici sur la branche lot12-brouillon-formalites-dossier
+// (1ad51a15) : il n'existe PAS dans ce depot (refs, historique, autres copies RIG-V3 verifies le 07/12/2026). Ne pas le chercher.
 public sealed class DomaineFormalites : IDomaineEcrans
 {
     public IEnumerable<DescripteurEcran> Ecrans() =>
