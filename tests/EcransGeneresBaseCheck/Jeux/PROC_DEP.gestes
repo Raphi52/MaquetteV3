@@ -347,5 +347,5 @@ valeur: Événement survenu › Code de l'événement = D15SAI
 valeur: Événement survenu › Date = 2026-11-02
 valeur: Événement survenu › Autres destinataires du certificat = XYZ
 resultat: refuse
-message: Aucun destinataire « XYZ » dans la liste de la procédure (ses destinataires : PC, JCT, INST_CC, INST_DDFP, INST_DESTPR, INST_H, INST_HB20, INST_OS20T, INST_PREFB20, INST_PROC, INST_RCS, INST_ZZB3).
-erreur: Événement survenu › Autres destinataires du certificat = Aucun destinataire « XYZ » dans la liste de la procédure (ses destinataires : PC, JCT, INST_CC, INST_DDFP, INST_DESTPR, INST_H, INST_HB20, INST_OS20T, INST_PREFB20, INST_PROC, INST_RCS, INST_ZZB3).
+message: Aucun destinataire « XYZ » dans la liste de la procédure (ses destinataires : PC, JCT, INST_CC, INST_DDFP, INST_DESTPR, INST_H, INST_HB20, INST_JAL, INST_OS20T, INST_PREFB20, INST_PROC, INST_RCS, INST_ZZB3).
+erreur: Événement survenu › Autres destinataires du certificat = Aucun destinataire « XYZ » dans la liste de la procédure (ses destinataires : PC, JCT, INST_CC, INST_DDFP, INST_DESTPR, INST_H, INST_HB20, INST_JAL, INST_OS20T, INST_PREFB20, INST_PROC, INST_RCS, INST_ZZB3).

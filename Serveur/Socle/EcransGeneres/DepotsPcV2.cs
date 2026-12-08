@@ -75,10 +75,12 @@ internal static class DepotsPcV2
     }
 
     /// <summary>Le code d'evenement avec depot PC : son type, sa categorie et la serie de son numero de depot, sa piece numerisee ; son
-    /// developpe pour edition (le texte de l'evenement, EvenementProcedure.ConstructionTexte) et son annonce BODACC (AVEC_BODACC, TYPE_BODACC).</summary>
+    /// developpe pour edition (le texte de l'evenement, EvenementProcedure.ConstructionTexte) et son annonce BODACC (AVEC_BODACC, TYPE_BODACC) ;
+    /// sa publicite JAL (AVEC_PUB_RESSORT, TYPE_PUB_RESSORT, TYPE_JAL : OPE_PUBLICITE, lot 37 du plan-0b5d53ce).</summary>
     internal sealed record CodeAvecDepot(string Code, string TypeEvePro, string Categorie, string? SerieDepot, bool PieceNumerisee,
                                          string? NatureDocGed, string? TypeDeposantGed, string Developpe = "", bool AvecBodacc = false,
-                                         string? TypeBodacc = null, bool AvecDepot = true);
+                                         string? TypeBodacc = null, bool AvecDepot = true, bool AvecPub = false, string? TypePub = null,
+                                         string? TypeJal = null);
 
     /// <summary>Le code <paramref name="code"/> s'il est propose (AVEC_DEPOT_PC = 1) ; null sinon. Une colonne absente (un banc) : vide.</summary>
     // fix-ok: ajout, pas un correctif (lot 8, plan-0b5d53ce, 03/12/2026) -- le developpe et le BODACC du code, lus pour le texte de
@@ -94,7 +96,9 @@ internal static class DepotsPcV2
                    CONVERT(bit, ISNULL(c.R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, 0)) AS PieceNumerisee,
                    c.R_CODEEVEPRO_NATURE_DOC_GED, c.R_CODEEVEPRO_TYPE_DEPOSANT_GED, {C("R_CODEEVEPRO_DEVELOPPE_EDIT", "CAST(NULL AS varchar(1))")},
                    {C("R_CODEEVEPRO_AVEC_BODACC", "CAST(0 AS bit)")}, {C("R_CODEEVEPRO_TYPE_BODACC", "CAST(NULL AS varchar(1))")},
-                   CONVERT(bit, ISNULL(c.R_CODEEVEPRO_AVEC_DEPOT_PC, 0)) AS AvecDepot
+                   CONVERT(bit, ISNULL(c.R_CODEEVEPRO_AVEC_DEPOT_PC, 0)) AS AvecDepot,
+                   {C("R_CODEEVEPRO_AVEC_PUB_RESSORT", "CAST(NULL AS varchar(1))")}, {C("R_CODEEVEPRO_TYPE_PUB_RESSORT", "CAST(NULL AS varchar(5))")},
+                   {C("R_CODEEVEPRO_TYPE_JAL", "CAST(NULL AS varchar(5))")}
             FROM v2.CODE_EVE_PRO AS c LEFT JOIN v2.CATEGORIE_DEPOT AS cd ON cd.R_CATEGORIED_VALEUR = c.R_CODEEVEPRO_CATEGORIE_DEPOT
             WHERE c.R_CODEEVEPRO_VALEUR = @c{(avecDepot ? " AND c.R_CODEEVEPRO_AVEC_DEPOT_PC = 1" : "")}
             """, ct, new SqlParameter("@c", code));
@@ -103,7 +107,9 @@ internal static class DepotsPcV2
         return new CodeAvecDepot(FormeLigne.Texte(r, "R_CODEEVEPRO_VALEUR"), FormeLigne.Texte(r, "R_CODEEVEPRO_TYPE_EVE_PRO"),
             FormeLigne.Texte(r, "R_CODEEVEPRO_CATEGORIE_DEPOT"), Opt("R_CATEGORIED_TYPE_NUM_DEPOT"), r["PieceNumerisee"] is true,
             Opt("R_CODEEVEPRO_NATURE_DOC_GED"), Opt("R_CODEEVEPRO_TYPE_DEPOSANT_GED"), r["R_CODEEVEPRO_DEVELOPPE_EDIT"] as string ?? "",
-            r["R_CODEEVEPRO_AVEC_BODACC"] is true, Opt("R_CODEEVEPRO_TYPE_BODACC"), r["AvecDepot"] is true);
+            r["R_CODEEVEPRO_AVEC_BODACC"] is true, Opt("R_CODEEVEPRO_TYPE_BODACC"), r["AvecDepot"] is true,
+            // AVEC_PUB_RESSORT est un varchar(1) : « 1 » quand le code porte une publicite (OPE_EVENEMENT.cs:592-603, MetierPubliciteVisible).
+            Opt("R_CODEEVEPRO_AVEC_PUB_RESSORT") == "1", Opt("R_CODEEVEPRO_TYPE_PUB_RESSORT"), Opt("R_CODEEVEPRO_TYPE_JAL"));
     }
 
     /// <summary>Le champ « Catégorie de dépôt » d'un depot (ULTCBCategorieDepot d'OPE_DEPOT).</summary>
@@ -383,7 +389,7 @@ internal static class DepotsPcV2
     /// v2 ne genere ni texte ni flux sans type, _GenererXMLBodacc :85-99).
     /// </summary>
     internal static async Task<(AnnoncePc? Annonce, IssueGeste? Refus)> AnnonceAsync(GesteEnCours geste, Pc pc, CodeAvecDepot code, string etape,
-        string champCode, CancellationToken ct)
+        string champCode, CancellationToken ct, string? nomJal = null, DateTime? envoiJal = null)
     {
         if (!code.AvecBodacc) return (null, null);
         var colonnesPc = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
@@ -434,7 +440,8 @@ internal static class DepotsPcV2
             if (await r.ReadAsync(ct) && r["CodeGreffe"] is string g && g.Trim().Length > 0) codeGreffe = g.Trim();
 
         var (cout, monnaie, valeurTarif) = tarif ?? (14.98, "EUR", "5");
-        return (new AnnoncePc(code.TypeBodacc, TexteJugement(masque, cessation),
+        // Le journal et la date d'envoi de la publicite JAL de l'evenement, s'il en a une (la meme depose dans ce depot) : NOMJAL, DATEENVJAL.
+        return (new AnnoncePc(code.TypeBodacc, TexteJugement(masque, cessation, nomJal, envoiJal),
             cout, monnaie, valeurTarif,
             famille.Length > 0 ? famille : "Type BODACC du CodeEvePro ne définit pas de FamilleJugement",
             nature.Length > 0 ? nature : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", codeGreffe), null);
@@ -443,12 +450,13 @@ internal static class DepotsPcV2
     /// <summary>
     /// IPubliciteJudiciaire.TexteJugement (IPubliciteJudiciaire.cs:39-98) sur le masque du type BODACC. Les balises que la V3 calcule : &lt;DATECP&gt;
     /// (date de cessation des paiements de la PC, « d MMMM yyyy », :112-121). Celles qu'un depot neuf ne peut pas remplir dans RIG v2 non plus :
-    /// &lt;NOMJAL&gt;, &lt;DATEPUBJAL&gt;, &lt;DATEENVJAL&gt; (la publicite JAL de l'evenement, GetLastPublicilteJAL, :653-657 -- un depot neuf n'en
-    /// a pas) et &lt;DENOMTGI&gt; (INFO_GREFFE.NOM_TGI, :340-353 -- INFO_GREFFE n'est pas dans la base V3, TRA-025) : retirees et nommees dans la
+    /// &lt;NOMJAL&gt; et &lt;DATEENVJAL&gt; (le journal et la date d'envoi de la publicite JAL de l'evenement, GetLastPublicilteJAL, :653-657 : lus quand
+    /// le depot en porte une, lot 37 ; <paramref name="nomJal"/>, <paramref name="envoiJal"/>), &lt;DATEPUBJAL&gt; (la parution, jamais a la creation) et
+    /// &lt;DENOMTGI&gt; (INFO_GREFFE.NOM_TGI, :340-353 -- INFO_GREFFE n'est pas dans la base V3, TRA-025) : retirees et nommees dans la
     /// phrase de tete, comme RIG v2 quand la valeur manque. Toute autre balise est nommee de meme (« la balise &lt;X&gt; ») : l'agent complete le
     /// texte dans « Gestion des BODACC » avant l'envoi.
     /// </summary>
-    internal static string TexteJugement(string masque, DateTime? cessation)
+    internal static string TexteJugement(string masque, DateTime? cessation, string? nomJal = null, DateTime? envoiJal = null)
     {
         if (string.IsNullOrWhiteSpace(masque)) return masque;
         var fr = CultureInfo.GetCultureInfo("fr-FR");
@@ -462,6 +470,10 @@ internal static class DepotsPcV2
             var valeur = balise.ToUpperInvariant() switch
             {
                 "<DATECP>" => cessation is { } d ? d.ToString("d MMMM yyyy", fr) : null,
+                // fix-ok: ajout, pas un correctif (lot 37, plan-0b5d53ce, 08/12/2026) -- les deux balises du JAL que le depot peut remplir : le
+                // journal et la date d'envoi de sa publicite (IPubliciteJudiciaire.cs:412-433) ; sans publicite, elles restent manquantes.
+                "<NOMJAL>" => nomJal,
+                "<DATEENVJAL>" => envoiJal is { } e ? e.ToString("d MMMM yyyy", fr) : null,
                 _ => null,
             };
             string? libelleManquant = valeur is not null ? null : balise.ToUpperInvariant() switch
@@ -528,6 +540,188 @@ internal static class DepotsPcV2
     internal static TraceGeste Trace(string objet, DepotEcrit d, Pc pc, CodeAvecDepot code, DateTime date) =>
         new("affaire", $"{objet} {d.NumeroDepot}", d.IdDepot.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new { Depot = d.NumeroDepot, Pc = pc.Numero, pc.Nom, CodeEvenement = code.Code, Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Demande = d.NumeroDemande });
+
+    // ------------------------------------------------------------ LA PUBLICITE JAL DU DEPOT (lot 37, plan-0b5d53ce, 08/12/2026)
+
+    /// <summary>Le champ « Journal d'annonces légales » de l'etape Événement survenu : le journal de la publicite (ultCBDestinataire d'OPE_PUBLICITE,
+    /// MetierParametres « JAL », OPE_PUBLICITE.Designer.cs:300).</summary>
+    internal const string ChampJournal = "Journal d'annonces légales";
+
+    /// <summary>Le champ « Texte de la publicité JAL » : le texte calcule (le masque du type JAL) remplace par celui que l'agent saisit
+    /// (ultTBTexteJAL, lie a PBLCT_TEXTE_JAL, OPE_PUBLICITE.cs:154).</summary>
+    internal const string ChampTexteJal = "Texte de la publicité JAL";
+
+    /// <summary>Le type JAL du code, lu dans la table des types : son masque de texte et ses codes EDI (famille, nature).</summary>
+    internal sealed record TypeJalLu(string Masque, string Famille, string Nature);
+
+    /// <summary>La publicite JAL d'un depot, preparee et controlee avant toute ecriture : son type de publicite, son type JAL, son journal (code et
+    /// nom au texte, NOMJAL), sa date d'envoi, son texte et son flux XML (sans type JAL : ni texte ni flux, comme RIG v2). Edi : le greffe envoie
+    /// par EDI (reglage « 1 ») ; sans envoi EDI, la publicite est enregistree et ne part pas.</summary>
+    internal sealed record PubliciteJal(string TypePublicite, string? TypeJal, string? Journal, string? Libelle, DateTime DateEnvoi, string Texte,
+                                        string? FluxXml, string? CodeGreffe, bool Edi);
+
+    /// <summary>
+    /// LA PUBLICITE JAL D'UN EVENEMENT SURVENU (PC OU PREVENTION), ses controles AVANT toute ecriture. RIG v2 la pose sur l'evenement quand
+    /// MetierPubliciteVisible (OPE_EVENEMENT.cs:592-603 : evenement survenu date, code a publicite R_CODEEVEPRO_AVEC_PUB_RESSORT = « 1 », PC ou
+    /// prevention). OPE_PUBLICITE la cree : type de publicite du code (« JAL » a defaut, PreparerSauvegarde), type JAL du code (MiseAJourJAL),
+    /// annonce « C », etat « 1 », etat XML « 1 » (:323-365), date d'envoi (la date de l'evenement si elle est a venir, sinon le jour, ChargerPublicite),
+    /// journal (celui de l'agent ; le seul journal JAL actif ; plusieurs sans choix : refuse, Verifier, OPE_PUBLICITE.cs:731-737), texte (le masque
+    /// du type JAL, IPubliciteJudiciaire.TexteJugement, corrigeable dans « Texte de la publicité JAL »). Avec le mode EDI du greffe
+    /// (JAL_ENVOIE_EDI = « 1 », CreationPcV2.ParametreAsync), le type JAL doit avoir ses codes EDI, le texte ne doit plus avoir de balise manquante
+    /// ni de « * », et le type JAL doit etre « P00.. » (Verifier, OPE_PUBLICITE.cs:739-786) : sinon le champ passe en rouge, rien n'est ecrit.
+    /// Reglage « 0 » (mode restreint) : ni type JAL, ni texte, ni flux, ni etat XML (retour anticipe de MiseAJourJAL, OPE_PUBLICITE.cs:260-276).
+    /// Une prevention a aussi sa publicite (MetierPubliciteVisible admet EntiteParente Prevention) : pas de date de cessation, pas de BODACC.
+    /// </summary>
+    internal static async Task<(PubliciteJal? Publicite, IssueGeste? Refus)> PubliciteJalAsync(GesteEnCours geste, Pc pc, CodeAvecDepot code,
+        bool surPrevention, DateTime date, string etape, string saisieJournal, string saisieTexte, CancellationToken ct)
+    {
+        if (!code.AvecPub) return (null, null);
+        static (PubliciteJal?, IssueGeste?) Rouge(string etape, string champ, string motif) =>
+            (null, IssueGeste.Refuser(motif, [IssueGeste.Champ(etape, champ, motif)]));
+
+        // Les journaux JAL actifs (la liste de la combo d'OPE_PUBLICITE) ; une base sans la table : aucun.
+        var journaux = new List<(string Code, string Libelle)>();
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Count > 0)
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT di.DTINS_CODE, di.DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL AS di
+                WHERE di.DTINS_TYPE = 'JAL' AND di.DTINS_ACTIF = 1 ORDER BY di.DTINS_CODE
+                """, ct);
+            while (await r.ReadAsync(ct)) journaux.Add((FormeLigne.Texte(r, "DTINS_CODE").Trim(), FormeLigne.Texte(r, "DTINS_LIBELLE").Trim()));
+        }
+        var liste = string.Join(", ", journaux.Select(j => j.Libelle.Length > 0 ? $"{j.Code} ({j.Libelle})" : j.Code));
+        (string Code, string Libelle)? journal = null;
+        if (saisieJournal.Length > 0)
+        {
+            var trouve = journaux.Cast<(string Code, string Libelle)?>().FirstOrDefault(j => string.Equals(j!.Value.Code, saisieJournal, StringComparison.OrdinalIgnoreCase));
+            if (trouve is null)
+                return Rouge(etape, ChampJournal, $"« {saisieJournal} » n'est pas un journal d'annonces légales actif dans la base du greffe" +
+                                                  (liste.Length > 0 ? $" (journaux JAL : {liste})." : " : aucun journal JAL n'est actif."));
+            journal = trouve;
+        }
+        else if (journaux.Count == 1) journal = journaux[0];
+        else if (journaux.Count > 1)
+            return Rouge(etape, ChampJournal, $"Veuillez saisir un destinataire pour la publicité : plusieurs journaux d'annonces légales sont actifs ({liste}).");
+
+        // Le type de publicite : celui du code, « JAL » a defaut (PreparerSauvegarde, OPE_PUBLICITE.cs:813-815).
+        var typePublicite = code.TypePub ?? "JAL";
+        // Le mode EDI du greffe (JAL_ENVOIE_EDI, lu comme OPE_PUBLICITE.cs:60). « 0 » : mode restreint, MiseAJourJAL sort tot (OPE_PUBLICITE.cs:260-276) :
+        // ni type JAL, ni texte, ni flux, ni etat XML ; la publicite est enregistree sans envoi. « 1 » : EDI, avec les controles (Verifier). Absent : ni
+        // retour anticipe ni controle (ParamModeEDI null) : le type, le texte et le flux sont poses comme RIG v2.
+        // fix-ok: mode restreint (lot 37, 08/12/2026) -- cause lue dans OPE_PUBLICITE.cs:260-276 : la V3 posait le type, le texte et le flux sous le reglage « 0 ».
+        var reglageEdi = await CreationPcV2.ParametreAsync(geste, "JAL_ENVOIE_EDI", ct);
+        var restreint = reglageEdi == "0";
+        var edi = reglageEdi == "1";
+        // Le type JAL du code : son masque et ses codes EDI. Sans type JAL : ni texte ni flux (MiseAJourJAL, qui ne genere rien sans PBLCT_TYPE_JAL).
+        TypeJalLu? typeJal = null;
+        if (!restreint && code.TypeJal is { } typeCode)
+        {
+            typeJal = await TypeJalAsync(geste, typeCode, ct);
+            if (typeJal is null && edi)
+                return Rouge(etape, ChampCodeJal, $"Le type JAL « {typeCode} » du code {code.Code} n'existe pas dans la base du greffe : la publicité ne peut ni être rédigée ni envoyée.");
+        }
+
+        // La date d'envoi : celle de l'evenement si elle est a venir, sinon le jour (ChargerPublicite).
+        var jour = geste.Maintenant.Date;
+        var dateEnvoi = date.Date > jour ? date.Date : jour;
+        var libelleJournal = journal is { } j && j.Libelle.Length > 0 ? MentionsOfficeV2.MajusculePremiereLettreMots(j.Libelle, false) : null;
+        var cessation = surPrevention ? null : await CessationAsync(geste, pc, ct);
+        var calcule = typeJal is null ? "" : TexteJugement(typeJal.Masque, cessation, libelleJournal, dateEnvoi);
+        // En mode restreint, RIG v2 cache le champ du texte (OPE_PUBLICITE.cs:260-276) : un texte saisi ici passe en rouge, au lieu d'être perdu sans rien dire.
+        if (restreint && saisieTexte.Length > 0)
+            return Rouge(etape, ChampTexteJal, "Ce greffe n'envoie pas ses JAL par EDI (réglage « JAL_ENVOIE_EDI » à 0) : le texte de la publicité n'est pas repris, effacez-le.");
+        var texte = restreint ? "" : (saisieTexte.Length > 0 ? saisieTexte : calcule);
+
+        // Le controle EDI (Verifier d'OPE_PUBLICITE) : un type JAL sans codes EDI, un texte vide, incomplet ou a « * », un type qui n'est pas une publication.
+        // ECART NOMME avec RIG v2 : sans ligne EDI pour le type JAL, RIG v2 ne refuse pas (son Verifier prend le libellé de repli « PROBLEME SAISIE GREFFE »,
+        // non vide : OPE_PUBLICITE.cs:748-758, contrôle :762-764) et son flux part avec « Type JAL du CodeEvePro ne définit pas de FamilleJugement »
+        // (Publicite.cs:403-409) ; la V3 refuse en rouge. A confirmer par le chef.
+        if (edi && typeJal is not null)
+        {
+            if (typeJal.Famille.Length == 0 || typeJal.Nature.Length == 0)
+                return Rouge(etape, ChampCodeJal, $"Informations manquantes pour le JAL du code {code.Code} : le type JAL « {code.TypeJal} » n'a pas de famille ou de nature EDI. Faites compléter le type JAL (tables de référence).");
+            if (texte.Length == 0) return Rouge(etape, ChampTexteJal, "Le texte de la publicité JAL ne peut pas être vide.");
+            if (texte.Contains("VEUILLEZ COMPLETER", StringComparison.Ordinal))
+                return Rouge(etape, ChampTexteJal, "Le texte de la publicité JAL est incomplet : complétez les informations manquantes dans « " + ChampTexteJal + " ».");
+            if (texte.Contains('*', StringComparison.Ordinal))
+                return Rouge(etape, ChampTexteJal, "Remplacez les * du texte de la publicité JAL par leurs valeurs.");
+            if (code.TypeJal == "P0000" || !(code.TypeJal ?? "").StartsWith("P00", StringComparison.Ordinal))
+                return Rouge(etape, ChampCodeJal, $"Le type JAL « {code.TypeJal} » du code {code.Code} n'est pas un type de publication (P00..) : la publicité ne pourra pas être validée.");
+        }
+
+        var flux = typeJal is null ? null : FluxJal(typeJal, date, texte);
+        string? codeGreffe = null;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
+            if (await r.ReadAsync(ct) && r["CodeGreffe"] is string g && g.Trim().Length > 0) codeGreffe = g.Trim();
+        return (new PubliciteJal(typePublicite, restreint ? null : code.TypeJal, journal?.Code, libelleJournal, dateEnvoi, texte, flux, codeGreffe, edi), null);
+    }
+
+    /// <summary>Le champ du code de l'evenement qui porte le type JAL refuse (le code passe en rouge, comme le Verifier d'OPE_PUBLICITE sur ultCBTypeJAL).</summary>
+    internal const string ChampCodeJal = "Code de l'événement";
+
+    /// <summary>Le type JAL <paramref name="type"/> (v2.TYPE_JAL) : son masque du texte et ses codes EDI (v2.CODE_EDI_JAL_JUDICIAIRE, CEJJU_LIBELLE) ; null si absent.</summary>
+    private static async Task<TypeJalLu?> TypeJalAsync(GesteEnCours geste, string type, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.TYPE_JAL", ct)).Count == 0) return null;
+        var avecEdi = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_JAL_JUDICIAIRE", ct)).Contains("CEJJU_LIBELLE");
+        await using var r = await geste.LireAsync($"""
+            SELECT t.R_TYPEJAL_TEXTE_JUGEMENT,
+                   {(avecEdi ? "(SELECT TOP (1) e.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS e WHERE e.CEJJU_CODE = t.R_TYPEJAL_FAMILLE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Famille,
+                   {(avecEdi ? "(SELECT TOP (1) e.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS e WHERE e.CEJJU_CODE = t.R_TYPEJAL_NATURE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Nature
+            FROM v2.TYPE_JAL AS t WHERE t.R_TYPEJAL_VALEUR = @t
+            """, ct, new SqlParameter("@t", type));
+        if (!await r.ReadAsync(ct)) return null;
+        return new TypeJalLu(FormeLigne.Texte(r, "R_TYPEJAL_TEXTE_JUGEMENT"), FormeLigne.Texte(r, "Famille").Trim(), FormeLigne.Texte(r, "Nature").Trim());
+    }
+
+    /// <summary>La date de cessation des paiements de la PC (la balise DATECP du texte JAL comme du BODACC) ; null sans la colonne ou la ligne.</summary>
+    private static async Task<DateTime?> CessationAsync(GesteEnCours geste, Pc pc, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_DATE_CESS_PAIEMENT")) return null;
+        await using var r = await geste.LireAsync("SELECT p.PRCLL_DATE_CESS_PAIEMENT FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc", ct,
+            new SqlParameter("@pc", pc.Id));
+        return await r.ReadAsync(ct) ? r[0] as DateTime? : null;
+    }
+
+    /// <summary>Le flux XML de la publicite JAL, comme Publicite.GetFluxXML (Publicite.cs:396-447) : famille, nature, date de l'evenement, texte.</summary>
+    private static string FluxJal(TypeJalLu typeJal, DateTime date, string texte)
+    {
+        var xml = new System.Xml.XmlDocument();
+        var racine = xml.AppendChild(xml.CreateElement("jugement"))!;
+        foreach (var (nom, valeur) in new[]
+                 {
+                     ("famille", typeJal.Famille.Length > 0 ? typeJal.Famille : "Type JAL du CodeEvePro ne définit pas de FamilleJugement"),
+                     ("nature", typeJal.Nature.Length > 0 ? typeJal.Nature : "Type JAL du CodeEvePro ne définit pas de NatureJugement"),
+                     ("date", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("complementJugement", texte),
+                 })
+            racine.AppendChild(xml.CreateElement(nom))!.InnerText = valeur;
+        return xml.InnerXml;
+    }
+
+    /// <summary>ECRIT la publicite JAL preparee sur l'evenement du depot <paramref name="d"/> : la ligne v2.PUBLICITE (PBLCT_ID_EVNPR), comme
+    /// OPE_PUBLICITE l'enregistre (PreparerSauvegarde, :800-895) : etat « 1 », etat XML « 1 », identifiant client = code greffe + numero de PC
+    /// + source (:824), le flux XML, la date d'envoi. Rend l'id de la publicite.</summary>
+    internal static async Task<int> EcrirePubliciteJalAsync(GesteEnCours geste, PubliciteJal p, Pc pc, DepotEcrit d, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
+        var source = Guid.NewGuid().ToString().ToUpperInvariant();
+        return await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", new Dictionary<string, object?>
+        {
+            ["PBLCT_ID_EVNPR"] = d.IdEvenement, ["PBLCT_TYPE_PUBLICITE"] = p.TypePublicite, ["PBLCT_TYPE_JAL"] = p.TypeJal,
+            ["PBLCT_TYPE_ANNONCE"] = "C", ["PBLCT_DESTINATAIRE"] = p.Journal, ["PBLCT_DATE_ENVOI"] = p.DateEnvoi,
+            ["PBLCT_ETAT_PUBLICITE"] = "1", ["PBLCT_ETAT_XML"] = p.FluxXml is null ? null : "1", ["PBLCT_TEXTE_JAL"] = string.IsNullOrEmpty(p.Texte) ? null : p.Texte,
+            ["PBLCT_NUMERO_SOURCE"] = source, ["PBLCT_IDENTIFIANT_CLIENT"] = p.CodeGreffe is null ? null : p.CodeGreffe + pc.Numero + source,
+            ["PBLCT_FLUX_XML"] = p.FluxXml, ["PBLCT_DATE_CREA_XML"] = p.FluxXml is null ? null : geste.Maintenant,
+            // PBLCT_CODE_GREFFE reste vide : RIG_DEV le laisse NULL sur ses publicites (Q4 du 08/12/2026, lu par le chef).
+            ["PBLCT_PUBLICITE_EXTERIEURE"] = false, ["PBLCT_GREFFE_EXTERIEUR"] = false, ["PBLCT_NUM_ORDRE"] = 1,
+        }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+    }
+
+    /// <summary>La trace de la publicite JAL ecrite (famille « demande », comme l'annonce BODACC).</summary>
+    internal static TraceGeste TraceJal(int id, PubliciteJal p, DepotEcrit d) =>
+        new("demande", $"la publicité JAL du dépôt {d.NumeroDepot}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+            new { Type = p.TypePublicite, TypeJal = p.TypeJal, Journal = p.Journal, p.Texte, Envoi = p.DateEnvoi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                  Depot = d.NumeroDepot, Demande = d.NumeroDemande });
 
     // ------------------------------------------------------------ LA FACTURE ET LE CERTIFICAT (lot 8, plan-0b5d53ce, 03/12/2026)
 
