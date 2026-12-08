@@ -1,0 +1,13 @@
+# « Créances clients » (LecteurCreancesClientsDivers, PROC_CREANCESCLI, lot 21 du plan-0b5d53ce, 07/12/2026) : le mode « Creances » de
+# frmRelFacImp (menu CREANCESCLI), sur les factures de PROC_FIMP.sql (la base de banc est commune à tous les jeux). Sans critère : les lignes du
+# bloc 1 de PROC_FIMP.recherches. Les ventilations ne comptent qu'à la date de fin ; ces factures n'ont aucun encaissement INPI.
+texte: FIMP
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF3 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 200,00 € · restant dû 100,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF4 | client FIMPB · DIVERS RELANCE B · du {J+0} · montant 800,00 € · restant dû 800,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+---
