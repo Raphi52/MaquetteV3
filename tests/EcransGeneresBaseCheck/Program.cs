@@ -1361,6 +1361,37 @@ File.Delete(supportVidiged);
             $"PROC_IMMAT, « Valider le lot » : trois refus, chacun nommé sur sa ligne, rien d'écrit (journal et factures inchangés) -- {Lignes(ecritImmat)}");
     }
 
+    // (f-bis) Le mode par lot de la REPRISE (PROC_REPRIPM, lot 35 du plan-0b5d53ce, 08/12/2026) : trois demandes de reprise jouees en lot.
+    // L1 (D2600731, a valider, dossier B1 2018B70006) passe : « Verifier » la rend sans rien ecrire, « Valider le lot » la reprend. L2 (D2600706,
+    // dossier A1) et L3 (D2600702, deja validee) sont refusees, chacune sur son champ rouge. Une transaction par ligne : seule L1 ecrit.
+    {
+        const string CleDemandeReprise = "Demande reçue › N° de la demande";
+        LigneLot LigneReprise(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeReprise] = numero });
+        var lotReprise = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+            [LigneReprise("L1", "D2600731"), LigneReprise("L2", "D2600706"), LigneReprise("L3", "D2600702")]);
+        var journalAvantReprise = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+        var (statutVerifReprise, verifReprise) = await JouerLot(lotReprise with { Verifier = true }, "PROC_REPRIPM");
+        Exiger(statutVerifReprise == HttpStatusCode.OK && verifReprise?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && verifReprise.Lignes[0].Resultat is { Fait: false, ControlesPasses: true }
+               && verifReprise.Lignes[1].Resultat is { Fait: false, ControlesPasses: false }
+               && verifReprise.Lignes[2].Resultat is { Fait: false, ControlesPasses: false }
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantReprise
+               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "Q",
+            $"PROC_REPRIPM par lot, « Vérifier » : {Lignes(verifReprise)} -- rien d'écrit");
+
+        var (statutEcritReprise, ecritReprise) = await JouerLot(lotReprise, "PROC_REPRIPM");
+        var refusL2 = ecritReprise?.Lignes[1].Resultat;
+        var refusL3 = ecritReprise?.Lignes[2].Resultat;
+        Exiger(statutEcritReprise == HttpStatusCode.OK && ecritReprise?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && ecritReprise.Lignes[0].Resultat is { Fait: true }
+               && refusL2 is { Fait: false } && refusL2.Erreurs.Any(e => e.Champ == "Dossier RCS › Numéro de gestion")
+               && refusL3 is { Fait: false } && refusL3.Erreurs.Any(e => e.Champ == "Demande reçue › N° de la demande")
+               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "V"
+               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600706'") == "Q"
+               && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) > int.Parse(journalAvantReprise),
+            $"PROC_REPRIPM par lot, « Valider le lot » : {Lignes(ecritReprise)} -- seule L1 ecrite, journal {journalAvantReprise} -> {await Valeur("SELECT COUNT(*) FROM soc.Journal")}");
+    }
+
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la
     // demonstration ; un ecran qui n'est pas une Saisie ne se traite pas par lot. Les lignes paires : ALPHA, facturable (son depot de (c) a
     // un client), sur un exercice 2022 qu'elle n'a pas -- pas DELTA, que la facture d'un depot (lot 3) refuse faute de client.

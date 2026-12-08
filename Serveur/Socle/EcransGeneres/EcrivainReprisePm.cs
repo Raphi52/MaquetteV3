@@ -1,0 +1,208 @@
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// « Reprise d'une personne morale » (PROC_REPRIPM, processus REPRIPM de RIG v2) : « Valider la reprise » valide la demande REPRIPM d'un
+/// dossier RCS existant, reçue (à valider, état Q) ou créée à la volée. Mode d'emploi : EcrivainEcran.cs ; lignes : LecteurReprisePm.cs.
+/// Plan-0b5d53ce, lot 35 (07/12/2026).
+///
+/// SOURCE (ancien RIG) : REPRIPM est une demande (v2.DEMANDE, DMND_CODE_PROSS = 'REPRIPM', MODELE_PROCESSUS 1321, « Reprendre un dossier
+/// personne morale 1 », MDPRC_FACTURATION = 0 dans RIG_DEV). Sa reprise, Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs:19 (une seule fois,
+/// pour REPRIPM) : le dossier est lu (29-32), puis les lignes RBE de la demande sont lues (41). Une ligne RBE porteuse d'anomalie arrête le
+/// chargement (48-55) et le message dit pourquoi : dossier radié (isRadie), pas de type B1, C1 ou D1 (isPM1), bénéficiaires déjà saisis
+/// (hasBenef), dépôt BEN postérieur (hasDasBen), demande en attente (hasQwin). Sans ligne RBE, la reprise ne charge aucun bénéficiaire.
+/// MESURE DANS RIG_DEV (demandes REPRIPM créées depuis le 01/01/2025 : 3 250, dont 3 238 validées ; lues le 08/12/2026) :
+///   - les 3 238 reprises validées portent un dossier (DMND_ID_DSRCS) et une arrivée (DMND_ID_ARRV) ; leur dossier a déjà au moins une
+///     action au registre (ACTION_RCS), et la V3 n'en écrit aucune (règle de RIG v2 non lue) ;
+///   - AUCUNE FACTURE : 0 facture liée à une demande depuis 2025 (FACTURE.FACTU_NUM_DEMANDE ; 5 factures à 0 € datent de 2007-2008),
+///     0 article utilisé (ARTICLE_UTILISE), DMND_FACTURE = 0 sur les 3 250, MDPRC_FACTURATION = 0 (MODELE_PROCESSUS, MDPRC_ID_MDPRC 1321) :
+///     la reprise n'est pas facturée dans RIG v2, la V3 ne la facture pas ; AUCUN BODACC (0) ; AUCUNE réclamation ni refus (0 état N
+///     ou O) : une anomalie de reprise demande de passer la demande à l'état « Terminé » (ULT_RBEHISTO.cs:55) ;
+///   - les deux lignes d'édition « lot un » de toutes les reprises validées : KBISXML_2_PDF (rang 1) et KBISXML_1_PDF (rang 2), bac SB,
+///     recto verso (LIGNE_EDITION : 3 238 et 3 238) ; une lettre d'envoi EFORMA1_1_IMP pour 2 241 d'entre elles
+///     (règle non lue, voir NON REPRIS) ;
+///   - le dossier reçoit la date du jour dans DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG (les trois égales au jour de
+///     validation pour 2 110 reprises sur 3 238) ; 287 reprises validées portent un dossier RADIÉ, que RIG v2 ne refuse pas dans cette
+///     procédure (la règle de radiation de ULT_RBEHISTO ne s'applique qu'aux lignes RBE_DATA) : la V3 les valide aussi, avec un avertissement.
+///
+/// CE QUE « Valider la reprise » CONTROLE (avant toute écriture ; chaque refus met son champ en rouge, toutes les erreurs à la fois) :
+///   1. la demande reçue, si elle est saisie : une demande REPRIPM (sinon refus), à valider (état Q, « qualifiée » : RIG v2 l'appelle en
+///      attente de validation, l'alerte 223 « RBE reprise d'historique - REPRIPM à valider ») ; un dossier saisi doit être le sien ;
+///   2. le dossier : son numéro de gestion (requis : ULT_RBEHISTO.cs:31-33 lit le dossier avant tout contrôle, et 3 238 reprises validées sur 3 238
+///      en portent un), un dossier RCS du
+///      greffe, de type B1, C1 ou D1 (ULT_RBEHISTO.cs:51, « Le dossier n'est pas de type B1, C1 ou D1. ») ;
+///   3. la radiation : signalée en avertissement, pas refusée (voir la mesure ci-dessus).
+///
+/// CE QUE LA VALIDATION ECRIT (lu sur les reprises validées de RIG_DEV, et les écrivains existants) :
+///   - la DEMANDE : reçue, elle passe à l'état V avec sa date de validation, son dossier (DMND_ID_DSRCS), son numéro de gestion
+///     (DMND_NUM_INDICATIF) et sa ligne du rapport général close à V (CreationV2.LigneRapportAsync) ; saisie sans demande, elle est créée
+///     validée, numérotée DMD, avec son arrivée et sa ligne (EditionsV2.DemandeProcessusValideeAsync), puis rattachée à son dossier ;
+///   - le DOSSIER (rec.DossierRcs = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation ;
+///   - les éditions « lot un » (v2.LIGNE_EDITION, LignesEditionV2.AjouterAsync) : KBISXML_2_PDF rang 1 puis KBISXML_1_PDF rang 2, un
+///     exemplaire, bac SB, recto verso, non différées, sans sceau, comme les reprises validées de RIG_DEV ;
+///   - la trace du journal : famille « dossier », « a créé », la demande et ses éditions.
+///
+/// NON REPRIS (nommés ; le message du geste les rappelle) :
+///   - la FACTURE : RIG v2 ne facture pas la reprise (MDPRC_FACTURATION = 0 ; 0 facture et 0 article pour les demandes depuis 2025).
+///     Choix à confirmer par le chef : le lot demandait « facturée » ; aucune reprise depuis 2025 n'est facturée dans RIG_DEV ;
+///   - le BODACC : aucun dans RIG v2 pour cette procédure (0 BODACC lié aux reprises validées) ;
+///   - la REPRISE DES BÉNÉFICIAIRES RBE (ULT_RBEHISTO.cs:41-96 pour le chargement, 98-120 pour l'affichage des documents) : elle charge les lignes RBE_DATA de la demande
+///     (RBE_DATA : 2 367 lignes rattachées à 1 454 demandes REPRIPM créées avant 2025, aucune depuis 2025 : une reprise de 2025 ne charge rien) ;
+///     la table RBE_DATA n'est ni copiée dans la base du greffe ni lue par la V3 ; l'étape bénéficiaires reste à la main, sans reprise ;
+///   - le KBIS XML (KBIS_XML : 3 039 demandes REPRIPM depuis 2025) : la V3 ne le pose pas ;
+///   - la LETTRE D'ENVOI EFORMA1_1_IMP (2 241 reprises validées) : sa règle n'est pas lue ; ni l'action du registre (ACTION_RCS), ni le
+///     compteur de mises à jour du dossier (DSSRC_COMPTEUR_MAJ) ne sont repris ;
+///   - la RÉCLAMATION et le REFUS : aucune reprise n'est en état N ou O dans RIG_DEV ; un refus de la V3 ne crée rien (il n'y a rien à
+///     défaire) et met le champ en rouge.
+/// </summary>
+internal sealed class EcrivainReprisePm : IEcrivainEcran
+{
+    public string Procedure => "PROC_REPRIPM";
+    public string Ecran => "Reprise d'une personne morale";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
+
+    /// <summary>Le code processus de RIG v2 (MODELE_PROCESSUS 1321).</summary>
+    internal const string CodeProcessus = "REPRIPM";
+    internal const string SectionDemande = "Demande reçue", ChampDemande = "N° de la demande";
+    internal const string SectionDossier = "Dossier RCS", ChampNumero = "Numéro de gestion";
+
+    internal const string MessageRefus = "Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.";
+    internal const string SansDossier = "Indiquez le numéro de gestion du dossier RCS : une reprise porte sur un dossier existant.";
+    internal const string DossierInconnu = "Aucun dossier RCS ne porte ce numéro de gestion dans le greffe.";
+    internal const string PasPm = "Le dossier n'est pas de type B1, C1 ou D1.";
+    internal const string PasREPRIPM = "Cette demande n'est pas une reprise de personne morale (REPRIPM).";
+    internal const string SansDemande = "Aucune demande ne porte ce numéro.";
+
+    /// <summary>Les éditions « lot un » d'une reprise validée (RIG_DEV, 3 238 sur 3 238) : code, rang. Un exemplaire, bac SB, recto verso.</summary>
+    internal static readonly (string Code, short Rang)[] Editions = [("KBISXML_2_PDF", 1), ("KBISXML_1_PDF", 2)];
+
+    /// <summary>Une demande REPRIPM lue dans la base : son identifiant, son numéro, son état et le dossier qu'elle porte.</summary>
+    internal sealed record DemandeReprise(int Id, string Numero, string Code, string Etat, string? NumeroGestion);
+
+    /// <summary>Un dossier RCS lu dans la base : son identifiant, son numéro, son type, sa radiation et la dénomination de l'entreprise.</summary>
+    internal sealed record DossierReprise(int Id, string NumeroGestion, string Type, DateTime? Radie, string? Denomination);
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var erreurs = new List<ChampEnErreur>();
+        var numeroSaisi = CriteresConsultation.Numero(CreationV2.Saisi(geste, SectionDossier, ChampNumero));
+        var numeroDemande = CreationV2.Saisi(geste, SectionDemande, ChampDemande);
+
+        // 1. La demande reçue : une REPRIPM à valider, et le dossier qu'elle porte (le dossier saisi doit être le sien).
+        DemandeReprise? recue = null;
+        if (numeroDemande.Length > 0)
+        {
+            recue = await LireDemandeAsync(geste, numeroDemande, ct);
+            if (recue is null) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, SansDemande));
+            else if (recue.Code != CodeProcessus) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, PasREPRIPM));
+            else if (recue.Etat != "Q") erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, $"Cette reprise n'est pas à valider : elle est {LibelleEtat(recue.Etat)}."));
+            else if (numeroSaisi.Length > 0 && recue.NumeroGestion is { } portee && portee != numeroSaisi)
+                erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, $"Ce n'est pas le dossier de cette demande ({portee})."));
+        }
+
+        // 2. Le dossier : son numéro (saisi, sinon celui de la demande), un dossier RCS du greffe, de type B1, C1 ou D1.
+        var numero = numeroSaisi.Length > 0 ? numeroSaisi : recue?.NumeroGestion ?? "";
+        DossierReprise? dossier = null;
+        if (numero.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, SansDossier));
+        else if ((dossier = await LireDossierAsync(geste, numero, ct)) is null) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, DossierInconnu));
+        else if (!EstPm(dossier.Type)) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, PasPm));
+        if (erreurs.Count > 0 || dossier is null) return IssueGeste.Refuser(MessageRefus, erreurs);
+
+        // Première écriture : la demande (reçue, ou créée validée), puis le dossier et les éditions. Aucun contrôle après (EcrivainEcran.cs).
+        int idDemande;
+        string numeroEcrit;
+        if (recue is not null)
+        {
+            idDemande = recue.Id;
+            numeroEcrit = recue.Numero;
+            await geste.EcrireAsync("""
+                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @maintenant, DMND_EN_COURS = 0,
+                    DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif WHERE DMND_ID_DMND = @id
+                """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@dossier", dossier.Id),
+                new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)), new SqlParameter("@id", recue.Id));
+            await CreationV2.LigneRapportAsync(geste, recue.Id, "V", ct);
+        }
+        else
+        {
+            var (id, numeroCree, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, dossier.Denomination, ct);
+            if (refus is not null) return IssueGeste.Refuser(refus);
+            idDemande = id;
+            numeroEcrit = numeroCree ?? "";
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif WHERE DMND_ID_DMND = @id", ct,
+                new SqlParameter("@dossier", dossier.Id), new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)),
+                new SqlParameter("@id", id));
+        }
+
+        // Le dossier : les trois dates de mise à jour au jour de la validation (RIG_DEV, 2 110 reprises sur 3 238 les portent toutes les trois).
+        await geste.EcrireAsync("UPDATE rec.DossierRcs SET DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier",
+            ct, new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@dossier", dossier.Id));
+
+        // Les éditions « lot un » de la reprise : les deux extraits Kbis, comme les reprises validées de RIG_DEV.
+        foreach (var (code, rang) in Editions)
+            await LignesEditionV2.AjouterAsync(geste, idDemande, code, rang, null, LignesEditionV2.SansSceau, ct, 1, "SB", true);
+
+        var noms = Editions.Select(e => e.Code).ToArray();
+        var trace = new TraceGeste("dossier", $"la reprise du dossier {dossier.NumeroGestion}", dossier.Id.ToString(), "a cree", null,
+            new { Demande = numeroEcrit, Processus = CodeProcessus, Dossier = dossier.NumeroGestion, Editions = noms });
+        var message = $"Reprise du dossier {dossier.NumeroGestion} validée : demande {numeroEcrit}. Éditions : {string.Join(", ", noms)}.";
+        var ids = new[] { idDemande.ToString() };
+        if (dossier.Radie is { } radie)
+            return new IssueGeste.Fait(message + $" Attention : ce dossier est radié depuis le {radie:dd/MM/yyyy}. La reprise est validée comme dans l'ancien RIG, qui ne la refuse pas pour un dossier radié : à vérifier.", [trace], ids)
+            {
+                Avertissement = true,
+            };
+        return IssueGeste.Ecrit(message, ids, trace);
+    }
+
+    /// <summary>Le type d'un dossier qui se reprend par une reprise de personne morale : B1, C1 ou D1 (ULT_RBEHISTO, isPM1).</summary>
+    internal static bool EstPm(string type) => type.Trim() is "B1" or "C1" or "D1";
+
+    /// <summary>Le numéro d'indicatif d'une demande : le numéro de gestion, tronqué comme la colonne (14 caractères).</summary>
+    internal static string Indicatif(string numeroGestion) => numeroGestion.Length > 14 ? numeroGestion[..14] : numeroGestion;
+
+    /// <summary>Le libellé d'un état de demande, pour le message de refus (la lettre de DMND_ETAT_DEMANDE, Demande.cs eEtatDemande).</summary>
+    internal static string LibelleEtat(string etat) => etat switch
+    {
+        "V" => "validée",
+        "T" => "terminée",
+        "X" => "supprimée",
+        "O" => "refusée",
+        "N" => "en réclamation",
+        "W" => "en attente",
+        "I" => "interrompue",
+        "R" => "réservée",
+        "A" => "arrivée",
+        _ => $"dans l'état {etat}",
+    };
+
+    private static async Task<DemandeReprise?> LireDemandeAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, s.NumeroGestion
+            FROM v2.DEMANDE AS d
+            LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+            WHERE d.DMND_NUM_DEMANDE = @numero
+            """, ct, new SqlParameter("@numero", numero));
+        if (!await r.ReadAsync(ct)) return null;
+        var gestion = FormeLigne.Texte(r, "NumeroGestion");
+        return new DemandeReprise(Convert.ToInt32(r["DMND_ID_DMND"]), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_CODE_PROSS"),
+            FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"), gestion.Length > 0 ? gestion : null);
+    }
+
+    private static async Task<DossierReprise?> LireDossierAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, e.Denomination
+            FROM rec.DossierRcs AS s
+            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            WHERE s.NumeroGestion = @numero
+            """, ct, new SqlParameter("@numero", numero));
+        if (!await r.ReadAsync(ct)) return null;
+        var denomination = FormeLigne.Texte(r, "Denomination");
+        return new DossierReprise(Convert.ToInt32(r["Id"]), FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.Texte(r, "TypeRcs"),
+            r["DateRadiation"] is DateTime radie ? radie : null, denomination.Length > 0 ? denomination : null);
+    }
+}

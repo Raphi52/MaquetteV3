@@ -1,0 +1,8 @@
+# « Reprise d'une personne morale » (LecteurReprisePm) sur PROC_REPRIPM.sql : les demandes REPRIPM a valider (Q) d'abord, la plus recente en
+# tete, puis les reprises validees (V). La demande MDIL 2300714 n'est pas une reprise : ecartee. La reprise radiee 2300713 est listee
+# (la radiation s'affiche dans la ligne et se signale au geste, sans refus).
+REPRISE ZETA SAS | Dossier 2018 B 70006 · Demande D2600731 · à valider depuis le 05/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE DELTA SCI | Dossier 2018 B 70004 · Demande D2600706 · à valider depuis le 03/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE GAMMA SARL | Dossier 2018 B 70003 · Demande D2600703 · radié le 30/06/2020 · à valider depuis le 02/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE ALPHA SARL | Dossier 2018 B 70001 · Demande D2600701 · à valider depuis le 01/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE BETA SAS | Dossier 2018 B 70002 · Demande D2600702 · validée le 20/11/2026 | Reprises de personnes morales | Validee | [1]

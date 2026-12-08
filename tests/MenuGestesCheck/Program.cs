@@ -242,6 +242,10 @@ sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PRO
 // fix-ok: cause mesurée au banc MenuGestesCheck (lot 21 du plan-0b5d53ce, 05/12/2026) : « Balance des clients » (PROC_CLIBALANCE) n'a pas de fiche
 // (D:\RigApplication\Documentation\reference\proc\proc_clibalance.md absente) ; son outil VB6 est CLIBALANCE, frmBalanceClients.frm. Même cas que les outils du lot 15.
 sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (lot 35 du plan-0b5d53ce, 08/12/2026) : « Reprise d'une personne morale » (PROC_REPRIPM,
+// MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
+// sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
+sansFiche = [.. sansFiche, "PROC_REPRIPM"];
 
 if (Directory.Exists(fiches))
 {

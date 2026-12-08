@@ -1,0 +1,86 @@
+# « Reprise d'une personne morale » (EcrivainReprisePm) sur PROC_REPRIPM.sql, lot 35 du plan-0b5d53ce. Chaque refus a son jumeau accepte :
+# le bloc 1 (demande a valider, dossier B1) pour les refus de la demande et du dossier. Le bloc de formalite neuve (dossier B1 sans demande,
+# jumeau du refus 4) est dans Jeux/Apres/PROC_REPRIPM.gestes. Les refus n'ecrivent rien (lignes et journal inchanges) : le banc le verifie seul.
+
+# Une reprise a valider (D2600701, dossier B1 2018B70001) : la demande recue porte son dossier, elle passe validee, son dossier recoit les
+# trois dates du jour (DSSRC_DATE_MAJ, _INFOG, _INTERG) et les deux extraits Kbis sont poses (KBISXML_2_PDF rang 1, KBISXML_1_PDF rang 2,
+# bac SB, recto verso, non differes). La liste relue : la reprise sort de « à valider ».
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2600701
+resultat: fait
+message: Reprise du dossier 2018B70001 validée : demande D2600701. Éditions : KBISXML_2_PDF, KBISXML_1_PDF.
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_ID_DSRCS, '|', DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600701' => V|2300701|2018B70001
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_IMP_BAC, '|', CONVERT(int, l.LGEDT_RECTO_VERSO), '|', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NUM_DEMANDE = 'D2600701' => KBISXML_2_PDF|1|SB|1|0,KBISXML_1_PDF|2|SB|1|0
+controle: SELECT CASE WHEN DateMaj = CAST(GETDATE() AS date) AND DateMajInfogreffe = CAST(GETDATE() AS date) AND DateMajIntergreffe = CAST(GETDATE() AS date) THEN 'oui' ELSE 'non' END FROM rec.DossierRcs WHERE Id = 2300701 => oui
+lignes:
+REPRISE ZETA SAS | Dossier 2018 B 70006 · Demande D2600731 · à valider depuis le 05/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE DELTA SCI | Dossier 2018 B 70004 · Demande D2600706 · à valider depuis le 03/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE GAMMA SARL | Dossier 2018 B 70003 · Demande D2600703 · radié le 30/06/2020 · à valider depuis le 02/12/2026 | Reprises de personnes morales | AFaire | []
+REPRISE ALPHA SARL | Dossier 2018 B 70001 · Demande D2600701 · validée le {J+0} | Reprises de personnes morales | Validee | [1]
+REPRISE BETA SAS | Dossier 2018 B 70002 · Demande D2600702 · validée le 20/11/2026 | Reprises de personnes morales | Validee | [1]
+---
+# Refus 1 : une demande qui n'existe pas, et rien au dossier : deux champs rouges (la demande, puis le dossier). Jumeau accepte : bloc 1.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2699999999
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = Aucune demande ne porte ce numéro.
+erreur: Dossier RCS › Numéro de gestion = Indiquez le numéro de gestion du dossier RCS : une reprise porte sur un dossier existant.
+---
+# Refus 2 : ni demande, ni dossier : un seul champ rouge, le dossier. Jumeau accepte : bloc 1.
+geste: Creer
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Dossier RCS › Numéro de gestion = Indiquez le numéro de gestion du dossier RCS : une reprise porte sur un dossier existant.
+---
+# Refus 3 : un numero de gestion qu'aucun dossier du greffe ne porte. Jumeau accepte : bloc 1.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2013B69999
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Dossier RCS › Numéro de gestion = Aucun dossier RCS ne porte ce numéro de gestion dans le greffe.
+---
+# Refus 4 : un dossier de type A1 (commercant), pas une personne morale. Jumeau accepte : bloc 1 (un dossier B1, sans demande : Jeux/Apres).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2018 B 70004
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Dossier RCS › Numéro de gestion = Le dossier n'est pas de type B1, C1 ou D1.
+---
+# Refus 5 : la demande saisie n'est pas une reprise de personne morale (une demande de diligences MDIL). Jumeau accepte : bloc 1.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2600704
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = Cette demande n'est pas une reprise de personne morale (REPRIPM).
+---
+# Refus 6 : la reprise est deja validee : elle n'est plus a valider. Jumeau accepte : bloc 1.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2600702
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Demande reçue › N° de la demande = Cette reprise n'est pas à valider : elle est validée.
+---
+# Refus 7 : la demande a valider porte un dossier A1 : le champ rouge est celui du dossier, repris de la demande. Jumeau accepte : bloc 1.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2600706
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Dossier RCS › Numéro de gestion = Le dossier n'est pas de type B1, C1 ou D1.
+---
+# Refus 8 : la demande a valider D2600703 porte le dossier 2018B70003 ; le dossier saisi (2018B70001) n'est pas le sien. Le champ rouge est
+# celui du dossier, avec le numero du dossier de la demande. Jumeau accepte : bloc 1. Ce bloc passe AVANT le bloc 10, qui valide D2600703.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2600703
+valeur: Dossier RCS › Numéro de gestion = 2018B70001
+resultat: refuse
+message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
+erreur: Dossier RCS › Numéro de gestion = Ce n'est pas le dossier de cette demande (2018B70003).
+---
+# Une reprise sur un dossier RADIE (C1, 30/06/2020) : elle est validee avec un avertissement qui le dit, comme l'ancien RIG qui ne refuse pas
+# une reprise sur un dossier radie dans cette procedure. Rien n'est refuse.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2600703
+resultat: fait
+contient: radié depuis le 30/06/2020
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600703' => V

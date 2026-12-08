@@ -83,7 +83,8 @@ public static class MenuAccueil
             [
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
-                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL")
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
+                new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM")
             ])
         ]),
         // DCA, DCADEMAT.

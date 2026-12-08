@@ -1,0 +1,13 @@
+# La recherche par numero de demande (le critere « N° de la demande ») : la demande a valider, son dossier et son nom.
+critere: N° de la demande = D2600701
+lignes:
+REPRISE ALPHA SARL | Dossier 2018 B 70001 · Demande D2600701 · à valider depuis le 01/12/2026 | Reprises de personnes morales | AFaire | []
+---
+# La recherche par numero de gestion (le blanc et la casse sont retires) : la reprise deja validee.
+critere: Numéro de gestion du dossier RCS = 2018 b 70002
+lignes:
+REPRISE BETA SAS | Dossier 2018 B 70002 · Demande D2600702 · validée le 20/11/2026 | Reprises de personnes morales | Validee | [1]
+---
+# Un numero de demande qu'aucune ligne ne porte, ni la demande B1_C 2300714 (un autre processus) : rien.
+critere: N° de la demande = D2699999
+lignes:

@@ -1,0 +1,50 @@
+-- Jeu de LecteurReprisePm / EcrivainReprisePm (« Reprise d'une personne morale », PROC_REPRIPM), lot 35 du plan-0b5d53ce. Identifiants
+-- 23007xx, numeros de gestion « 2018B7xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_REPRIPM.attendu, .recherches et .gestes.
+-- Les dossiers : rec.Entreprise et rec.DossierRcs (meme identifiant), comme PROC_XEX.sql ; les demandes : v2.DEMANDE du banc, aux colonnes
+-- que la V2 y ecrit (RIG_DEV, lu le 07/12/2026 : DMND_CODE_PROSS 'REPRIPM', etats Q a valider, V validee).
+IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
+IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
+-- Les colonnes de l'edition que la reprise ecrit et que le banc relit (RIG_DEV, lu le 08/12/2026 : LGEDT_RECTO_VERSO et LGEDT_DIFFERE bit NOT NULL,
+-- LGEDT_IMP_BAC varchar(10)). LignesEditionV2 n'ecrit un drapeau que si la base le porte : sans ces colonnes, la reprise n'a pas ses deux extraits.
+IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_RECTO_VERSO') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_RECTO_VERSO bit NOT NULL DEFAULT 0;
+IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_DIFFERE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_DIFFERE bit NOT NULL DEFAULT 0;
+IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_IMP_BAC') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_IMP_BAC varchar(10) NULL;
+SET IDENTITY_INSERT rec.Entreprise ON;
+INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
+    (2300701, '523007010', '', N'REPRISE ALPHA SARL', 'C', 0), (2300702, '523007020', '', N'REPRISE BETA SAS', 'C', 0),
+    (2300703, '523007030', '', N'REPRISE GAMMA SARL', 'C', 0), (2300704, '523007040', '', N'REPRISE DELTA SCI', 'C', 0),
+    (2300705, '523007050', '', N'REPRISE EPSILON SAS', 'C', 0),
+    (2300706, '523007060', '', N'REPRISE ZETA SAS', 'C', 0);
+SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
+    -- la reprise a valider de la demande D2600701 (B1) : le jumeau accepte de la liste et du geste
+    (2300701, 2300701, 'B1', '2018B70001', '523007010', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    -- une reprise deja validee (D2600702, historique) : sa ligne est validee dans la liste
+    (2300702, 2300702, 'B1', '2018B70002', '523007020', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    -- RADIE (C1, 30/06/2020) : la reprise est validee avec un avertissement, comme l'ancien RIG (ni refus ni blocage)
+    (2300703, 2300703, 'C1', '2018B70003', '523007030', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, '20200630'),
+    -- de type A1 (commercant, pas une personne morale) : refus de la reprise, sur le dossier saisi comme sur celui d'une demande
+    (2300704, 2300704, 'A1', '2018B70004', '523007040', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    -- un dossier B1 sans reprise : la formalite neuve le prend (aucune demande saisie)
+    (2300705, 2300705, 'B1', '2018B70005', '523007050', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
+    -- le dossier de la demande a valider D2600731 : le lot de trois demandes par lot (Program.cs, « PROC_REPRIPM par lot ») la valide
+    (2300706, 2300706, 'B1', '2018B70006', '523007060', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+EXEC sp_executesql N'
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_DSRCS, DMND_DATE_CREATION,
+    DMND_DATE_VALIDATION, DMND_NOM, DMND_NUM_INDICATIF) VALUES
+    -- a valider (Q) : la liste la range en tete, la plus recente d''abord
+    (2300717, ''D2600731'', ''Q'', ''REPRIPM'', 2300706, ''20261205 09:00'', NULL, ''REPRISE ZETA SAS'', ''2018B70006''),
+    (2300711, ''D2600701'', ''Q'', ''REPRIPM'', 2300701, ''20261201 09:00'', NULL, ''REPRISE ALPHA SARL'', ''2018B70001''),
+    (2300713, ''D2600703'', ''Q'', ''REPRIPM'', 2300703, ''20261202 09:00'', NULL, ''REPRISE GAMMA SARL'', ''2018B70003''),
+    (2300716, ''D2600706'', ''Q'', ''REPRIPM'', 2300704, ''20261203 09:00'', NULL, ''REPRISE DELTA SCI'', ''2018B70004''),
+    -- validee (V) : la liste la range apres les a valider ; le geste la refuse (« elle est validee »)
+    (2300712, ''D2600702'', ''V'', ''REPRIPM'', 2300702, ''20261110 09:00'', ''20261120 10:00'', ''REPRISE BETA SAS'', ''2018B70002''),
+    -- ECARTEE de la liste : une demande MDIL (diligences RCS, autre processus) qui porte le dossier 2018B70005 -- jumeau du refus « n''est pas une reprise ».
+    -- MDIL et non B1_C : PROC_IMMAT liste les creations B1_C de ce banc, et ce jeu ne doit pas s''y ajouter.
+    (2300714, ''D2600704'', ''Q'', ''MDIL'', 2300705, ''20261204 09:00'', NULL, ''REPRISE EPSILON SAS'', ''2018B70005'');';

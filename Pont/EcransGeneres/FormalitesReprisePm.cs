@@ -1,0 +1,50 @@
+namespace RigV3Desktop.Pont.EcransGeneres;
+
+// LA REPRISE D'UNE PERSONNE MORALE (plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 35, 07/12/2026) :
+// le processus REPRIPM de RIG v2 (MODELE_PROCESSUS 1321, « Reprendre un dossier personne morale 1 », non facturé), lancé depuis une demande
+// de reprise à valider (alerte 223). Ce fichier porte son descripteur : Formalites.cs est plein (huit écrans) et « Dossiers RCS » le range
+// (décision du lot 32). Le geste : Serveur/Socle/EcransGeneres/EcrivainReprisePm.cs ; les lignes : LecteurReprisePm.cs.
+//
+// Les lignes sont une démonstration ANONYME (noms fictifs).
+public sealed class DomaineReprisePm : IDomaineEcrans
+{
+    public IEnumerable<DescripteurEcran> Ecrans() =>
+    [
+        new DescripteurEcran
+        {
+            Code = "PROC_REPRIPM", Titre = "Reprise d'une personne morale", Sujet = "reprises de personnes morales",
+            Forme = FormeEcran.Saisie,
+            Recherche = "Rechercher une demande de reprise, un numéro de gestion…",
+            Criteres = ["N° de la demande", "Numéro de gestion du dossier RCS"],
+            Valider = "Valider la reprise",
+            Etats = EtatsEcran.Trois("À valider", "En cours", "Reprise validée"),
+            Groupes = ["Reprises de personnes morales"],
+            // Par lot : une ligne qui porte le numéro de sa demande reçue part sans ressaisir le dossier ; l'écrivain le prend de la demande.
+            RepriseParLigne = "Demande reçue › N° de la demande",
+            Marches =
+            [
+                Marche("Demande reçue", "La reprise part d'une demande de reprise à valider (qualifiée) : saisissez son numéro (D…). Elle porte son dossier. "
+                    + "Sans demande, la reprise se fait sur le dossier saisi ci-dessous.", false,
+                    "N° de la demande"),
+                Marche("Dossier RCS", "Le dossier à reprendre, par son numéro de gestion : un dossier de type B1, C1 ou D1 du greffe. Sa radiation est signalée, "
+                    + "pas refusée, comme dans l'ancien RIG.", true,
+                    "Numéro de gestion"),
+            ],
+            Lignes =
+            [
+                Ligne("Omicron Transports SARL", "Demande D2633900001 · dossier 2018 B 00101 · à valider depuis le 04/12/2026", "Reprises de personnes morales", "AFaire"),
+                Ligne("Pi Conseil SAS", "Demande D2633900002 · dossier 2019 B 00202 · validée le 05/12/2026", "Reprises de personnes morales", "Validee", 1),
+                Ligne("Sigma Holding SAS", "Demande D2633900003 · dossier 2017 B 00303 · à valider depuis le 03/12/2026", "Reprises de personnes morales", "AFaire"),
+                Ligne("Theta Immobilier SCI", "Demande D2633900004 · dossier 2016 B 00404 · radié le 30/06/2020 · à valider depuis le 02/12/2026", "Reprises de personnes morales", "AFaire"),
+                Ligne("Kappa Conseil SARL", "Demande D2633900005 · dossier 2015 B 00505 · demande reçue, dossier en cours", "Reprises de personnes morales", "EnCours", 0),
+                Ligne("Lambda Services SAS", "Demande D2633900006 · dossier 2014 B 00606 · validée le 28/11/2026", "Reprises de personnes morales", "Validee", 0, 1),
+            ],
+        },
+    ];
+
+    private static MarcheEcran Marche(string titre, string consigne, bool obligatoire, params ChampEcran[] champs) =>
+        new(titre, consigne, obligatoire, champs);
+
+    private static LigneEcran Ligne(string nom, string precisions, string groupe, string etat, params int[] faites) =>
+        new(nom, precisions, groupe, etat, faites);
+}
