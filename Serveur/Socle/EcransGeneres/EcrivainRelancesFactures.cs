@@ -19,6 +19,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // écrit : chaque refus est en rouge sur sa ligne (IssueGeste.Ligne). Refus : facture introuvable ; niveau déjà 0 (rien à abaisser).
 // La lecture se fait sous verrou (UPDLOCK) : le niveau abaissé est celui de la transaction.
 //
+// LIGNES (LecteurRelancesFactures, Ligne) : « numéro|affaire|rang », une ligne par rattachement de la facture à une affaire. Une facture cochée
+// sur plusieurs lignes ne s'abaisse qu'une fois (VB6 écrit par numéro : UPDATE ... WHERE numéro IN (...), m_MajNiveauLot). Une ligne refusée
+// (niveau 0, facture disparue) est refusée en rouge, chacune de ses lignes.
+//
 // ÉCART ASSUMÉ AU VB6 : le VB6 abaisse à partir du niveau affiché dans la liste ; la V3 le relit dans la transaction. Une facture relancée
 // par un autre poste entre la lecture et le geste est abaissée depuis son niveau actuel (RIG v2, lui, écarte la ligne périmée : non porté).
 //
@@ -60,48 +64,57 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 
     private static async Task<IssueGeste> AbaisserAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var numeros = geste.Demande.Ids;
-        if (numeros.Length == 0) return IssueGeste.Refuser(SelectionVide);
+        var lignes = geste.Demande.Ids;
+        if (lignes.Length == 0) return IssueGeste.Refuser(SelectionVide);
 
-        // Les contrôles de TOUTES les lignes d'abord : rien n'est écrit tant qu'une ligne est refusée.
+        // Une ligne = « numéro|affaire|rang » (LecteurRelancesFactures, Ligne). Une facture cochée sur plusieurs lignes ne s'abaisse qu'une
+        // fois : VB6 écrit par numéro (UPDATE ... WHERE numéro IN (...), m_MajNiveauLot), et une seconde écriture échouerait sous verrou.
+        var numeros = lignes.Select(NumeroDeLigne).Distinct().ToList();
+        var niveaux = new Dictionary<string, int?>();
+        foreach (var numero in numeros) niveaux[numero] = await NiveauAsync(geste, numero, ct);
+
+        // Les contrôles de TOUTES les lignes d'abord : rien n'est écrit tant qu'une ligne est refusée. Chaque ligne refusée est en rouge.
         var refus = new List<ChampEnErreur>();
-        var aAbaisser = new List<(string Numero, int Avant)>();
-        foreach (var numero in numeros)
+        foreach (var ligne in lignes)
         {
-            await using var r = await geste.LireAsync("SELECT ISNULL(FACTU_NIVEAU_RELANCE, 0) FROM v2.FACTURE WITH (UPDLOCK) WHERE FACTU_NUMERO_FACTURE = @n",
-                ct, new SqlParameter("@n", numero));
-            if (!await r.ReadAsync(ct))
-            {
-                refus.Add(IssueGeste.Ligne(numero, "Cette facture n'existe plus : elle ne peut pas être relancée."));
-                continue;
-            }
-            var niveau = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
-            if (niveau == 0)
-            {
-                refus.Add(IssueGeste.Ligne(numero, "Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser."));
-                continue;
-            }
-            aAbaisser.Add((numero, niveau));
+            var niveau = niveaux[NumeroDeLigne(ligne)];
+            if (niveau is null)
+                refus.Add(IssueGeste.Ligne(ligne, "Cette facture n'existe plus : elle ne peut pas être relancée."));
+            else if (niveau == 0)
+                refus.Add(IssueGeste.Ligne(ligne, "Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser."));
         }
         if (refus.Count > 0) return IssueGeste.Refuser(RienAbaisse, refus);
 
         var traces = new List<TraceGeste>();
-        foreach (var (numero, avant) in aAbaisser)
+        foreach (var numero in numeros)
         {
+            var avant = niveaux[numero]!.Value;
             var apres = NiveauAbaisse(avant);
-            var lignes = await geste.EcrireAsync(
+            var ecrites = await geste.EcrireAsync(
                 "UPDATE v2.FACTURE SET FACTU_NIVEAU_RELANCE = @apres WHERE FACTU_NUMERO_FACTURE = @n AND ISNULL(FACTU_NIVEAU_RELANCE, 0) = @avant",
                 ct, new SqlParameter("@apres", apres), new SqlParameter("@n", numero), new SqlParameter("@avant", avant));
             // Sous verrou, la ligne est toujours là au niveau lu : une autre valeur annule le geste (rien n'est gardé à moitié).
-            if (lignes != 1)
-                throw new InvalidOperationException($"Facture {numero} : niveau de relance modifié pendant l'abaissement ({lignes} ligne(s) touchée(s)).");
+            if (ecrites != 1)
+                throw new InvalidOperationException($"Facture {numero} : niveau de relance modifié pendant l'abaissement ({ecrites} ligne(s) touchée(s)).");
             traces.Add(new TraceGeste("facture", $"la facture {numero}", numero, "a modifie", new { NiveauRelance = avant }, new { NiveauRelance = apres }));
         }
 
-        var message = aAbaisser.Count == 1
-            ? $"Niveau de relance abaissé pour la facture {aAbaisser[0].Numero}."
-            : $"Niveau de relance abaissé pour {aAbaisser.Count} factures.";
-        return IssueGeste.Ecrit(message, aAbaisser.Select(a => a.Numero).ToArray(), traces.ToArray());
+        var message = numeros.Count == 1
+            ? $"Niveau de relance abaissé pour la facture {numeros[0]}."
+            : $"Niveau de relance abaissé pour {numeros.Count} factures.";
+        return IssueGeste.Ecrit(message, lignes, traces.ToArray());
+    }
+
+    /// <summary>Le numéro de facture d'une ligne : « numéro|affaire|rang » (un identifiant sans « | » est le numéro lui-même).</summary>
+    internal static string NumeroDeLigne(string ligne) => ligne.Split('|')[0];
+
+    /// <summary>Le niveau de relance, lu sous verrou (UPDLOCK) ; null si la facture n'existe plus.</summary>
+    private static async Task<int?> NiveauAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT ISNULL(FACTU_NIVEAU_RELANCE, 0) FROM v2.FACTURE WITH (UPDLOCK) WHERE FACTU_NUMERO_FACTURE = @n",
+            ct, new SqlParameter("@n", numero));
+        if (!await r.ReadAsync(ct)) return null;
+        return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
     }
 }
 

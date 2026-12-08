@@ -149,3 +149,94 @@ FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · re
 texte: FIMP
 critere: Utilisateur = BANC-INCONNU
 lignes:
+---
+# 18. « Numéros de facture = FIMPG00001 » : une facture rattachée à deux affaires a une ligne PAR RATTACHEMENT (VB6 #FD). Deux lignes sur 2100705
+#     (demande DFIMP0005, deux lignes de demande : 80 € dus, chacune de 40 €) et une sur 2100706 (40 €, moins la ventilation de 10 : 30 € dus).
+#     La période ne s'applique pas à une recherche par numéro (la facture est de mars 2025). Seuil par défaut : EXPRESSO_RELANCE (15 €).
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+lignes:
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 30,00 € · niveau 2 | Factures impayées | EnCours | []
+---
+# 19. « Numéros = FIMPG00001 ; Niveau = 1 » : le niveau vaut en recherche par numéro (VB6 #LA, FACTU_NIVEAU_RELANCE). La facture est au niveau 2 : aucune ligne.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Niveau de relance = 1
+lignes:
+---
+# 20. Jumeau du bloc 19 : « Niveau = 2 » : les trois lignes du bloc 18.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Niveau de relance = 2
+lignes:
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 30,00 € · niveau 2 | Factures impayées | EnCours | []
+---
+# 21. « Client = FIMPD » en recherche par numéro (VB6 #C, FACTU_ID_CLIEN) : la facture est du client FIMPE : aucune ligne.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Client = FIMPD
+lignes:
+---
+# 22. Jumeau du bloc 21 : « Client = FIMPE » : les trois lignes du bloc 18.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Client = FIMPE
+lignes:
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 30,00 € · niveau 2 | Factures impayées | EnCours | []
+---
+# 23. « Montant minimum = 100 » en recherche par numéro (VB6 #P, txtRompu) : le reste dû des deux couples (80 et 30) est sous 100 : aucune ligne.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Montant minimum = 100
+lignes:
+---
+# 24. Jumeau du bloc 23 : « Montant minimum = 40 » : le couple 2100705 (80) passe, et chacune de ses deux factures (40) atteint 40 ; le couple 2100706 (30) est sous 40.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Montant minimum = 40
+lignes:
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 40,00 € · niveau 2 | Factures impayées | EnCours | []
+---
+# 25. « Montant maximum = 50 » : le couple 2100705 (reste 80) sort ; le couple 2100706 (reste 30) reste : une seule ligne, 30 € dus.
+texte: FIMP
+critere: Numéros de facture = FIMPG00001
+critere: Montant maximum = 50
+lignes:
+FIMPG00001 | client FIMPE · DIVERS RELANCE E · du 10/03/2025 · montant 40,00 € · restant dû 30,00 € · niveau 2 | Factures impayées | EnCours | []
+---
+# 26. « Numéros = FIMPF10 ; FIMPF9 » (saisie de 9 caractères ou plus : pas de complétion) avec « Montant minimum = 500 » : le couple D (reste 180) est sous 500 : aucune ligne.
+texte: FIMP
+critere: Numéros de facture = FIMPF10; FIMPF9
+critere: Montant minimum = 500
+lignes:
+---
+# 27. Jumeau du bloc 26 : « Montant minimum = 50 » : les trois factures du couple D (70, 50, 60) passent : mêmes lignes qu'au bloc 1.
+texte: FIMP
+critere: Numéros de facture = FIMPF10; FIMPF9
+critere: Montant minimum = 50
+lignes:
+FIMPF10 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 70,00 € · restant dû 70,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF8 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 50,00 € · restant dû 50,00 € · niveau 3 | Factures impayées | Validee | []
+FIMPF9 | client FIMPD · DIVERS RELANCE D · du {J+0} · montant 60,00 € · restant dû 60,00 € · niveau 1 | Factures impayées | EnCours | []
+---
+# 28. « Numéros = FIMPF1 ; FIMPF6 » avec « Niveau = 1 » : ces factures sont au niveau 0 : aucune ligne.
+texte: FIMP
+critere: Numéros de facture = FIMPF1; FIMPF6
+critere: Niveau de relance = 1
+lignes:
+---
+# 29. Jumeau du bloc 28 : « Numéros = FIMPF2 ; FIMPF6 » avec « Niveau = 1 » : FIMPF2 est au niveau 1, donc toute l'affaire A (FIMPF1, FIMPF2, FIMPF6), comme au bloc 12.
+texte: FIMP
+critere: Numéros de facture = FIMPF2; FIMPF6
+critere: Niveau de relance = 1
+lignes:
+FIMPF1 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 900,00 € · restant dû 600,00 € · niveau 0 | Factures impayées | AFaire | []
+FIMPF2 | client FIMPA · DIVERS RELANCE A · du {J+0} · montant 500,00 € · restant dû 500,00 € · niveau 1 | Factures impayées | EnCours | []
+FIMPF6 | client FIMPA · DIVERS RELANCE A · du 15/06/2025 · montant 300,00 € · restant dû 300,00 € · niveau 0 | Factures impayées | AFaire | []

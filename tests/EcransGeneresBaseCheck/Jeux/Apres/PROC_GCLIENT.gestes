@@ -24,6 +24,7 @@ contient: Client BCLI06 créé
 controle: SELECT CONCAT(Nom, '/', Prenom, '/', Groupe, '/', Statut, '/', Siren, '/', Email, '/', Telephone, '/', TelephonePortable, '/', ModePaiement, '/', CAST(SeuilCompte AS varchar(20)), '/', CAST(ReleveFacture AS int), '/', BlocNotes) FROM rec.Client WHERE Abrege = 'BCLI06' => DELTA BANC/Léa/GR/A/987654321/delta@exemple.test/0102030405/0607080910/VIR/1500.00/1/Note du banc
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = (SELECT Id FROM rec.Client WHERE Abrege = 'BCLI06') => 1
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_NOM = 'Création de client BCLI06' => 1
+controle: SELECT CAST(AssujettiTva AS varchar(1)) FROM rec.Client WHERE Abrege = 'BCLI06' => 1
 ---
 # Jumeau accepte de la provision : un montant avec point (« 1500.50 ») est lu aussi, et sans mode de paiement la fiche prend CH (EcritureClients :
 # « ModePaiement » = CH).
