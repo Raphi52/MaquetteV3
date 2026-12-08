@@ -66,7 +66,7 @@ import {
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, type ChampEnErreurVue, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 interface LigneClot {
   role: string
@@ -186,6 +186,19 @@ export interface VueCloture {
 
 const Classements = ['Insuffisance d\'actif', 'Extinction du passif', 'Conversion en liquidation', 'Report']
 
+/** Les champs d'une PC de l'enrôlement sur requête (mode 2 de RIG v2). « cle » : le nom de la propriété envoyée au pont (LigneRequete) ; « libelle » :
+ *  le libellé du champ côté serveur (RoutesCloture.Champ…), que porte son refus en rouge (« n° de PC › libellé »). */
+const CHAMPS_REQUETE: { cle: 'requerant' | 'acte' | 'nature' | 'dateAudience' | 'heureAudience' | 'classement' | 'heureAppel'; libelle: string;
+                        etiquette: string; type?: string }[] = [
+  { cle: 'requerant', libelle: 'Requérant', etiquette: 'Requérant' },
+  { cle: 'acte', libelle: 'Acte de saisine', etiquette: 'Acte de saisine' },
+  { cle: 'nature', libelle: "Nature d'affaire", etiquette: "Nature d'affaire" },
+  { cle: 'dateAudience', libelle: "Date d'audience", etiquette: "Date d'audience", type: 'date' },
+  { cle: 'heureAudience', libelle: "Heure d'audience", etiquette: 'Heure' },
+  { cle: 'classement', libelle: 'Type de classement', etiquette: 'Classement' },
+  { cle: 'heureAppel', libelle: "Heure d'appel", etiquette: "Heure d'appel" },
+]
+
 const Lignes: LigneClot[] = [
   { role: '2024/00318', affaire: 'SARL BOULANGERIE DUVAL', demandeur: 'Me LEROY', defendeur: 'SARL BOULANGERIE DUVAL', chambre: '1re', audience: '2026-09-15', heureAppel: '09:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-12', aFacturer: true, dernierCourrier: '28/08/2026', dossier: '2024B00318', numPc: 'PC-2024-0118', heureDebut: '08:30', dirigeants: 'DUVAL Marc', liquidateurs: 'Me LEROY', forfait: '450,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2026-03-04', facturation: 'Facturee' },
   { role: '2024/00407', affaire: 'SAS TRANSPORTS MARNE', demandeur: 'Me BLANC', defendeur: 'SAS TRANSPORTS MARNE', chambre: '2e', audience: '2026-09-15', heureAppel: '09:30', classement: 'Extinction du passif', limiteExamen: '2026-09-05', aFacturer: false, dernierCourrier: '12/08/2026', dossier: '2024B00407', numPc: 'PC-2024-0207', heureDebut: '09:00', dirigeants: 'MARTIN Luc', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: '', codePostalVille: '51000 Chalons', acteSaisine: 'Requete', depot: '2026-05-19', facturation: 'A facturer' },
@@ -299,6 +312,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   // « A imprimer en convocation » (mode 3 de RIG v2, OPE_RESULTATS.cs:546-600) : les instances sur requête à convoquer, cochées pour l'impression.
   const [convocations, setConvocations] = useState(false)
   const [aConvoquer, setAConvoquer] = useState<VueEnrolements | null>(null)
+  // L'enrôlement sur requête (mode 2 de RIG v2) : une ligne par PC affichée (sa requête), ses champs saisis par n° interne de PC, ses refus en rouge.
+  const [requete, setRequete] = useState(false)
+  const [saisiesRequete, setSaisiesRequete] = useState<Record<string, Record<string, string>>>({})
+  const [facturerRequete, setFacturerRequete] = useState(false)
+  const [erreursRequete, setErreursRequete] = useState<ChampEnErreurVue[]>([])
   const [coches, setCoches] = useState<ReadonlySet<number>>(new Set())
 
   // Du / Au sont les dates de la recherche de RIG v2 : en base, chaque changement relit les procedures.
@@ -348,6 +366,34 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
       const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurSaisineOffice', ids, lignesGrille, false)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) { setRelecture((n) => n + 1); setEtapeSelection(false) }
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  /** « Enrôlement sur requête » (mode 2 de RIG v2) des PC affichées, UNE LIGNE PAR PC : écrit par le serveur. Un refus met en rouge le champ de
+   *  sa PC et n'enregistre rien ; fait, les procédures sont relues et l'onglet « Enrolement / requete » montre les instances. */
+  async function enrolerRequetes() {
+    setEnvoi(true)
+    try {
+      const ids = trouvees.map((l) => l.id).filter((id): id is number => typeof id === 'number')
+      const lignes = ids.map((id) => {
+        const s = saisiesRequete[String(id)] ?? {}
+        return { id: String(id), requerant: s.requerant ?? '', acte: s.acte ?? '', nature: s.nature ?? '', dateAudience: s.dateAudience ?? '',
+                 heureAudience: s.heureAudience ?? '', classement: s.classement ?? '', heureAppel: s.heureAppel ?? '' }
+      })
+      const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurRequete', ids, lignes, facturerRequete)
+      setErreursRequete(r.erreurs ?? [])
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) {
+        setRelecture((n) => n + 1)
+        setEtapeSelection(false)
+        setRequete(false)
+        setSaisiesRequete({})
+        setErreursRequete([])
+      }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -517,6 +563,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                     title="Mode de clôture « Liste préparatoire à l'enrôlement » de RIG v2 : une édition à imprimer par liquidateur, avec les PC de sa liste ; aucune procédure n'est modifiée"
                     onClick={() => void listePreparatoire()}>Liste préparatoire</button>
           )}
+          {enBase && etapeSelection && (
+            <button className={`rig-bouton${requete ? ' rig-bouton--fort' : ''}`} disabled={envoi || trouvees.length === 0} aria-pressed={requete}
+                    title="Mode de clôture « Enrôlement sur requête » de RIG v2 : une instance de clôture par PC affichée, avec sa requête (requérant, acte, nature, audience) ; les champs refusés sont en rouge"
+                    onClick={() => setRequete((v) => !v)}>Enrôlement sur requête</button>
+          )}
           {enBase && ongletEnrolementsEnBase && convocations && (
             <button className="rig-bouton rig-bouton--fort" disabled={envoi || coches.size === 0}
                     title="Mode de clôture « Convocations à imprimer » de RIG v2 : pour chaque instance cochée, sa convocation (évènement survenu à la date d'enrôlement, demande d'impression, éditions dans la file)"
@@ -547,6 +598,55 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                      filtre={{ valeur: critAffaire, changer: setCritAffaire, indication: 'Aller a une affaire…',
                                // Une instance relue ne porte pas son dossier : Entrée n'ouvre rien dans cet onglet.
                                valider: () => { if (!ongletEnrolementsEnBase && trouvees.length === 1) ouvrirDossier(trouvees[0]!.dossier) } }} />
+
+        {enBase && requete && etapeSelection && (
+          <section className="rig-criteres" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4) 0' }} aria-label="Enrôlement sur requête">
+            <p className="rig-saisie-champ__aide" style={{ margin: '0 0 var(--rig-esp-2)' }}>
+              Enrôlement sur requête, une ligne par PC affichée. Le requérant et l'audience sont requis ; l'acte et la nature ne se saisissent que
+              si le code affaire ne les porte pas. Un champ en rouge est refusé : rien n'est enregistré tant qu'une PC n'est pas corrigée.
+            </p>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="rig-table">
+                <thead><tr><th>PC</th>{CHAMPS_REQUETE.map((c) => <th key={c.cle}>{c.etiquette}</th>)}</tr></thead>
+                <tbody>
+                  {trouvees.filter((l) => typeof l.id === 'number').map((l) => {
+                    const id = String(l.id)
+                    const s = saisiesRequete[id] ?? {}
+                    const erreurLigne = erreursRequete.find((e) => e.id === id && !e.champ)
+                    return (
+                      <tr key={id}>
+                        <td className="rig-table__mono">
+                          {l.numPc}
+                          {erreurLigne && <div style={{ color: 'var(--rig-erreur)' }}>{erreurLigne.message}</div>}
+                        </td>
+                        {CHAMPS_REQUETE.map((c) => {
+                          const erreur = erreursRequete.find((e) => e.champ === `${id} › ${c.libelle}`)
+                          return (
+                            <td key={c.cle}>
+                              <input className="rig-saisie-champ__saisie" type={c.type ?? 'text'} aria-label={`${c.libelle} — PC ${l.numPc}`}
+                                     value={s[c.cle] ?? ''} title={erreur?.message}
+                                     style={erreur ? { borderColor: 'var(--rig-erreur)' } : undefined}
+                                     onChange={(e) => setSaisiesRequete((cur) => ({ ...cur, [id]: { ...(cur[id] ?? {}), [c.cle]: e.target.value } }))} />
+                              {erreur && <div style={{ color: 'var(--rig-erreur)' }}>{erreur.message}</div>}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="rig-criteres__actions" style={{ marginTop: 'var(--rig-esp-2)' }}>
+              <label>
+                <input type="checkbox" checked={facturerRequete} onChange={(e) => setFacturerRequete(e.target.checked)} /> Facturer l'enrôlement
+              </label>
+              <button className="rig-bouton rig-bouton--fort" disabled={envoi || trouvees.length === 0} onClick={() => void enrolerRequetes()}>
+                Enrôler sur requête
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Les cartes et les vues chiffrent la sélection de PC : absentes de l'onglet des instances relues en base. */}
         {!ongletEnrolementsEnBase && <CartesChiffrees cartes={[

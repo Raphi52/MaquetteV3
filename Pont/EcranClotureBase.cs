@@ -38,6 +38,11 @@ public sealed record LigneEnrolementCloture(int IdInstance, string Role, string 
 public sealed record LigneEnrolementSo(string Liquidateur, string? DateAudience, string? HeureAudience, string? Classement, string? HeureAppel,
                                        string? Huissier);
 
+/// <summary>Une ligne de l'enrôlement sur requête (mode 2 de RIG v2) : <paramref name="Id"/>, le n° interne de la PC (la clé de sa ligne) ; son
+/// requérant, son acte et sa nature (saisis quand le code affaire n'en porte pas), son audience (date, heure), son classement, son heure d'appel.</summary>
+public sealed record LigneRequete(string Id, string? Requerant, string? Acte, string? Nature, string? DateAudience, string? HeureAudience,
+                                  string? Classement, string? HeureAppel);
+
 /// <summary>Les instances de clôture enrôlées lues, et d'où (Pont/LectureEcranMain.cs) ; vide en démonstration.</summary>
 public sealed record VueEnrolementsCloture(string Mode, string? Message, LigneEnrolementCloture[] Lignes, int Total);
 
@@ -128,6 +133,30 @@ public static partial class EcranCloture
                 valeurs[GesteEcran.Cle(l.Liquidateur.Trim(), champ)] = valeur?.Trim() ?? "";
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCloture.EnrolementSo, greffe),
             new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur saisine d'office" });
+    }
+
+    /// <summary>« Enrôlement sur requête » (mode 2 de RIG v2) des PC <paramref name="ids"/>, UNE LIGNE PAR PC (<paramref name="lignes"/>) ;
+    /// <paramref name="facturer"/> : le bouton FACTURATION de RIG v2. Le résultat porte les instances créées (Ids) et les refus champ par champ
+    /// (Erreurs : chaque champ rouge de sa PC).</summary>
+    [JSInvokable("EcranCloture.EnrolerSurRequete")]
+    public static Task<ResultatGeste> EnrolerSurRequete(int[] ids, LigneRequete[] lignes, bool facturer)
+        => EnrolerRequetesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ids, lignes, facturer);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ». Chaque champ d'une
+    /// ligne part sous la clé « n° de PC › champ » (RoutesCloture.EnrolementRequete).</summary>
+    public static async Task<ResultatGeste> EnrolerRequetesAsync(ClientServeur? serveur, string? greffe, int[] ids, LigneRequete[] lignes, bool facturer)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        var valeurs = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" };
+        foreach (var l in lignes)
+            foreach (var (champ, valeur) in new[] { (RoutesCloture.ChampRequerant, l.Requerant), (RoutesCloture.ChampActe, l.Acte),
+                                                    (RoutesCloture.ChampNature, l.Nature), (RoutesCloture.ChampDateAudience, l.DateAudience),
+                                                    (RoutesCloture.ChampHeureAudience, l.HeureAudience), (RoutesCloture.ChampClassement, l.Classement),
+                                                    (RoutesCloture.ChampHeureAppel, l.HeureAppel) })
+                valeurs[GesteEcran.Cle(l.Id.Trim(), champ)] = valeur?.Trim() ?? "";
+        return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCloture.EnrolementRequete, greffe),
+            new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur requête" });
     }
 
     /// <summary>Les instances de clôture enrôlées (onglet « Enrolement / requete ») : <paramref name="du"/> et <paramref name="au"/> bornent

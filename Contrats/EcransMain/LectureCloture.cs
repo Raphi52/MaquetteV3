@@ -37,6 +37,25 @@ public static class RoutesCloture
     /// </summary>
     public const string EnrolementSo = "/ecrans-main/{greffe}/cloture/enrolement-so";
 
+    /// <summary>
+    /// POST un geste (<c>GesteEcran</c>, Type = Creer, Ids = les PC cochées, UNE LIGNE PAR PC) : le mode « Enrôlement sur requête » de RIG v2
+    /// (eModeCloture.ENROLEMENT_SUR_REQUETE, OPE_EXAMEN_CLOT.cs:76-80 ; la saisie de OPE_ENROLEMENT_REQUETE.cs). Valeurs : par PC, la clé
+    /// <c>GesteEcran.Cle(n° interne de la PC, champ)</c> et ses champs <see cref="ChampRequerant"/>, <see cref="ChampActe"/> (si le code affaire
+    /// n'en porte pas), <see cref="ChampNature"/> (idem), <see cref="ChampDateAudience"/>, <see cref="ChampHeureAudience"/>,
+    /// <see cref="ChampClassement"/>, <see cref="ChampHeureAppel"/> ; et <see cref="ChampFacturer"/>, seul. Rend un <c>ResultatGeste</c> dont Ids =
+    /// les instances créées, et les refus en champs rouges par PC. Écriture : Serveur/Socle/EcransMain/EcritureCloture.EnrolerRequetesAsync.
+    /// </summary>
+    public const string EnrolementRequete = "/ecrans-main/{greffe}/cloture/enrolement-requete";
+
+    /// <summary>Le champ « Requérant » d'une PC de l'enrôlement sur requête : la partie demanderesse de la requête (RIG v2 : ultDemandeur).</summary>
+    public const string ChampRequerant = "Requérant";
+
+    /// <summary>Le champ « Acte de saisine » d'une PC, saisi quand le code affaire n'en porte pas (RIG v2 : ActeSaisine).</summary>
+    public const string ChampActe = "Acte de saisine";
+
+    /// <summary>Le champ « Nature d'affaire » d'une PC, saisi quand le code affaire n'en porte pas (OPE_INSTANCE.cs:594-596 : l'agent la choisit).</summary>
+    public const string ChampNature = "Nature d'affaire";
+
     /// <summary>POST <see cref="RechercheCloture"/> : les instances de clôture enrôlées (<see cref="EnrolementsClotureLus"/>), l'onglet
     /// « Enrôlement / requête » de l'écran -- les colonnes de l'étape « Résultats » de RIG v2 (OPE_RESULTATS.cs:267-299).</summary>
     public const string Enrolements = "/ecrans-main/{greffe}/cloture/enrolements";
