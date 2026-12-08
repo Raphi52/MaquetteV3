@@ -121,13 +121,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// etapes RM0) ; les dirigeants personnes morales (RDPM_1C) ; les numeros de piece d'identite ; les beneficiaires personnes morales et les
 /// detentions indirectes, en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe en pleine propriete) ; au
 /// refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
-/// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
 /// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
-/// Lu dans les sources RIG v2 : la regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant identifie comme une formalite
-/// d'immatriculation : ShowKbis (EtapeRCS\Rig_Etape_Dossier_Rcs\ToolsRcs.cs:112) et AttenteImmatriculation (RCS\Exe,
-/// FrmAttenteImmatriculation.cs:188-216) ne font qu'afficher le Kbis. L'etape ULT « 3MAJKBIS » (ULT_3MAJKBIS.cs:19, regeneration si la demande
-/// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
-/// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
+/// Kbis XML (constat du 04/12/2026, source RIG v2) : l'immatriculation ne pose aucun message de regeneration du Kbis ; ce geste n'a rien a ecrire pour le Kbis.
+/// Le message "Regeneration KBIS" n'est pose que par les appels de DossierRCS.GenererKBisXml : PROC_RSURV.cs:203, PROC_ROFSURV.cs:555, et l'etape ULT 3MAJKBIS (ULT_3MAJKBIS.cs:19).
+/// Le Kbis se recompose a son affichage, si le reglage MiseAjourKBisXml est pose : ToolsRcs.ShowKbis et FrmAttenteImmatriculation.cs:213-216.
+/// Non relu ici : la configuration ULT 3MAJKBIS en base. Releve du chef sur RIG_DEV (04/12/2026, non verifie par moi) : 0 ligne dans M_ULT, ULT et MODELE_ULT.
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -196,9 +194,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// qu'un refus ajoute (158 refus sur 158).</summary>
     internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
-    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : « Kbis XML non repris » était une affirmation non vérifiée (la formalité
+    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : la mention Kbis de ce geste était une affirmation non vérifiée (la formalité
     // PROC_IMMAT n'est pas dans D:\RigApplication\Source, et aucun appel de régénération du Kbis n'y est une formalité d'immatriculation) ;
-    // elle sort de la liste des « non repris » et passe en « à qualifier » (lot 11). Le message du jeu PROC_IMMAT suit.
+    // elle sort de la liste des « non repris » ; la réserve restante (configuration ULT en base) est dite au-dessus. Le message du jeu PROC_IMMAT suit.
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
     internal const string NonRepris = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), " +
                                       "les dirigeants personnes morales, les pièces d'identité des dirigeants, les bénéficiaires personnes morales " +
