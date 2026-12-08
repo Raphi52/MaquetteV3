@@ -84,6 +84,14 @@ internal static class CreancesPcV2
         public string? Lieu { get; init; }
         public DateTime? DateActe { get; init; }
         public int? IdAdresseMand { get; init; }
+
+        /// <summary>La date de creation de la transitoire (CRTRA_DATE_CREATION, posee par l'import et par l'ajout).</summary>
+        public DateTime? DateCreation { get; init; }
+
+        /// <summary>CreanceTransitoire.DateActeIntroductif (Outils\DLL\RigMetier\JUDICIAIRE\Creances\CreanceTransitoire.cs:184-193) : la date
+        /// de l'acte, sinon la date de creation. Une creance importee n'a pas de date d'acte : RIG v2 ne la refuse donc pas
+        /// (OPE_CREANCES_CONTESTATION.cs:431 ne controle que cette propriete).</summary>
+        public DateTime? DateActeIntroductif => DateActe ?? DateCreation;
     }
 
     /// <summary>Les colonnes « en lignes » d'une transitoire (CREANCE_TRANSITOIRE.sql), vides si la base ne les a pas.</summary>
@@ -107,7 +115,7 @@ internal static class CreancesPcV2
         await using var r = await geste.LireAsync($"""
             SELECT CRTRA_ID_CRTRA, CRTRA_NUM_PC, CRTRA_NOM_CR, CRTRA_CIVILITE_CR, CRTRA_SIREN, CRTRA_REFERENCES_CR, CRTRA_ID_MNDTR, CRTRA_ID_ADRBS_CR,
                    CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE, CRTRA_ETAT_CREANCE, CRTRA_NOM_DEBITEUR, CRTRA_NATURE_CREANCE_ADM,
-                   CRTRA_OBSERVATIONS, {colonnes}, {lignes}, {audience}
+                   CRTRA_OBSERVATIONS, CRTRA_DATE_CREATION, {colonnes}, {lignes}, {audience}
             FROM v2.CREANCE_TRANSITOIRE WITH (UPDLOCK, HOLDLOCK)
             WHERE CRTRA_ID_CRTRA = @id AND CRTRA_DATE_INSERTION_RIG IS NULL
             """, ct, new SqlParameter("@id", id));
@@ -126,7 +134,7 @@ internal static class CreancesPcV2
                 T("CRTRA_REF_MAND")),
             IdCabinet = CriteresConsultation.EntierDe(r, "CRTRA_ID_CAB"), Classement = T("CRTRA_TYPE_CLASSEMENT"),
             Heure = T("CRTRA_HEURE_CONVOC"), Lieu = T("CRTRA_LIEU_CONTEST_CREANCE"), DateActe = FormeLigne.DateDe(r, "CRTRA_DATE_ACTE"),
-            IdAdresseMand = CriteresConsultation.EntierDe(r, "CRTRA_ID_ADRBS_MAND"),
+            IdAdresseMand = CriteresConsultation.EntierDe(r, "CRTRA_ID_ADRBS_MAND"), DateCreation = FormeLigne.DateDe(r, "CRTRA_DATE_CREATION"),
         };
     }
 

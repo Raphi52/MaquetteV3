@@ -287,14 +287,21 @@ internal static class CreationV2
             ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             ["INSTN_NOTE_AUDIENCE"] = string.IsNullOrWhiteSpace(i.Note) ? null : i.Note,
         }, ct);
+        // Le constructeur Partie(codeGreffe) de RIG v2 (Partie.cs:406-410) pose sur chaque partie le mode de presentation « A » et un numero
+        // source (GUID) ; mesure sur RIG_DEV (instance 497266 : « A » et un GUID sur ses deux parties). Une base de banc n'a pas toujours la colonne.
+        var avecSource = (await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_NUMERO_SOURCE");
         foreach (var (p, qualif) in new[] { (demandeur, qualifDemandeur), (defendeur, qualifDefendeur) })
-            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+        {
+            var partie = new Dictionary<string, object?>
             {
                 ["PRT_ID_INSTN"] = id, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = p.Civilite, ["PRT_DESIGNATION"] = p.Designation,
                 ["PRT_NOM"] = p.Designation, ["PRT_SIREN"] = p.Siren.Length > 0 ? p.Siren.Replace(" ", "", StringComparison.Ordinal) : null,
                 ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
-            }, ct);
+                ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_MODE_PRESENTATION"] = "A",
+            };
+            if (avecSource) partie["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
+            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", partie, ct);
+        }
         return (new InstanceCreee(id, role, repertoire, nom, code.TypeInstance), null);
     }
 

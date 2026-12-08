@@ -187,7 +187,8 @@ internal static class ContestationsCreancesV2
         if ((t.IdMandataire is not null || t.Lignes.NomMand.Length > 0) && t.IdAdresseMand is null
             && (t.Lignes.CpMand.Trim().Length == 0 || t.Lignes.VilleMand.Trim().Length == 0))
             Ligne("l'adresse du mandataire est manquante.");
-        if (!defaut && t.DateActe is null) Ligne("la date de l'acte introductif n'est pas renseignée.");
+        // DateActeIntroductif (date d'acte, sinon de creation), comme OPE_CREANCES_CONTESTATION.cs:431 : une creance importee n'a pas de date d'acte.
+        if (!defaut && t.DateActeIntroductif is null) Ligne("la date de l'acte introductif n'est pas renseignée.");
 
         // L'audience d'une CONTESTATION est celle de SA creance (transitoire : CRTRA_ID_CAB, CRTRA_HEURE_CONVOC, CRTRA_TYPE_CLASSEMENT,
         // CRTRA_LIEU_CONTEST_CREANCE), saisie par « Saisir l'audience » (AudienceControleeAsync) : l'integration la lit sur la creance, pas dans
