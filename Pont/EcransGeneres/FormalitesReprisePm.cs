@@ -29,6 +29,8 @@ public sealed class DomaineReprisePm : IDomaineEcrans
                 Marche("Dossier RCS", "Le dossier à reprendre, par son numéro de gestion : un dossier de type B1, C1 ou D1 du greffe. Sa radiation est signalée, "
                     + "pas refusée, comme dans l'ancien RIG.", true,
                     "Numéro de gestion"),
+                Marche("Éditions", "Les deux extraits Kbis partent avec la reprise, et la lettre d'envoi aussi, sauf si vous cochez « Sans lettre d'envoi ».",
+                    false, Champ.Case("Sans lettre d'envoi")),
             ],
             Lignes =
             [

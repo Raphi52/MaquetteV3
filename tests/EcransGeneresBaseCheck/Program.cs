@@ -555,6 +555,14 @@ async Task<string> Valeur(string sql)
     return Convert.ToString(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) ?? "";
 }
 
+// Le compte REEL de l'alerte 223 (REPRIPM a valider) : la fonction du serveur, pas une copie de sa requete.
+async Task<int> NombreAlerte223()
+{
+    await using var cn = new SqlConnection(greffe.Connexion);
+    await cn.OpenAsync();
+    return await AlerteReprisePm.NombreAValiderAsync(cn, CancellationToken.None);
+}
+
 // Les RECHERCHES (<PROCEDURE>.recherches), avant les gestes.
 foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(StringComparer.Ordinal))
 {
@@ -1367,7 +1375,7 @@ File.Delete(supportVidiged);
     {
         const string CleDemandeReprise = "Demande reçue › N° de la demande";
         LigneLot LigneReprise(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeReprise] = numero });
-        var lotReprise = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+        var lotReprise = new LotGestes(TypeGeste.Creer, new Dictionary<string, string> { ["Éditions › Sans lettre d'envoi"] = "true" },
             [LigneReprise("L1", "D2600731"), LigneReprise("L2", "D2600706"), LigneReprise("L3", "D2600702")]);
         var journalAvantReprise = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         var (statutVerifReprise, verifReprise) = await JouerLot(lotReprise with { Verifier = true }, "PROC_REPRIPM");
@@ -1379,6 +1387,7 @@ File.Delete(supportVidiged);
                && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "Q",
             $"PROC_REPRIPM par lot, « Vérifier » : {Lignes(verifReprise)} -- rien d'écrit");
 
+        var alerteAvantLot = await NombreAlerte223();
         var (statutEcritReprise, ecritReprise) = await JouerLot(lotReprise, "PROC_REPRIPM");
         var refusL2 = ecritReprise?.Lignes[1].Resultat;
         var refusL3 = ecritReprise?.Lignes[2].Resultat;
@@ -1390,6 +1399,13 @@ File.Delete(supportVidiged);
                && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600706'") == "Q"
                && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) > int.Parse(journalAvantReprise),
             $"PROC_REPRIPM par lot, « Valider le lot » : {Lignes(ecritReprise)} -- seule L1 ecrite, journal {journalAvantReprise} -> {await Valeur("SELECT COUNT(*) FROM soc.Journal")}");
+        // L'alerte 223 (REPRIPM a valider) : la seule reprise ecrite (D2600731) en sort ; et la case « Sans lettre d'envoi », cochee au lot,
+        // retire la lettre EFORMA1_1_IMP de cette reprise (le jeu PROC_REPRIPM.gestes, bloc 1, la garde avec sa lettre).
+        var alerteApresLot = await NombreAlerte223();
+        Exiger(alerteApresLot == alerteAvantLot - 1,
+            $"alerte 223 (REPRIPM à valider) : {alerteAvantLot} -> {alerteApresLot} ; la reprise écrite (D2600731) doit en sortir, et les refus n'y touchent pas");
+        Exiger(await Valeur("SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NUM_DEMANDE = 'D2600731' AND l.LGEDT_CODE_MODELE_DOC = 'EFORMA1_1_IMP'") == "0",
+            "la case « Sans lettre d'envoi » du lot retire la lettre EFORMA1_1_IMP de la reprise D2600731");
     }
 
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la

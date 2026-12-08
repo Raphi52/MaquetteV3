@@ -143,7 +143,7 @@ internal static class EditionsRcsV2
     /// <summary>Les saisies de l'etape « Éditions » que la procedure lit (une case par edition).</summary>
     internal static IEnumerable<string> Saisies(IEnumerable<string> cases) => cases.Select(c => GesteEcran.Cle(Etape, c));
 
-    private static bool Coche(string? valeur) => valeur is "true" or "1" or "oui" or "Oui";
+    internal static bool Coche(string? valeur) => valeur is "true" or "1" or "oui" or "Oui";
 
     /// <summary>Les editions que l'agent n'a pas decochees (case « Sans ... » de l'etape « Éditions »).</summary>
     internal static IEnumerable<EditionPrevue> Retenues(GesteEnCours geste, IEnumerable<EditionPrevue> prevues)

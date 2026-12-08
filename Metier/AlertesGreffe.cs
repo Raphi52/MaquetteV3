@@ -129,7 +129,7 @@ public static class CatalogueAlertes
         new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUD absent de la maquette
         new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUDINFOG absent de la maquette
         new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // cible approximative : ecran PROC_CORDJRCS absent de la maquette
-        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_BEN absent de la maquette
+        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_BEN absent de la maquette ; compte reel : Serveur AlerteReprisePm.NombreAValiderAsync (REPRIPM a valider, etat Q)
 
         new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
         new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette

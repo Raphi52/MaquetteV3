@@ -6,6 +6,8 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
+-- La date de modification : RIG_DEV, datetime, egale a la date de validation pour 3 238 reprises sur 3 238 (lu le 08/12/2026) ; la validation l'ecrit.
+IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_MODIFICATION') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_DATE_MODIFICATION datetime NULL;
 -- Les colonnes de l'edition que la reprise ecrit et que le banc relit (RIG_DEV, lu le 08/12/2026 : LGEDT_RECTO_VERSO et LGEDT_DIFFERE bit NOT NULL,
 -- LGEDT_IMP_BAC varchar(10)). LignesEditionV2 n'ecrit un drapeau que si la base le porte : sans ces colonnes, la reprise n'a pas ses deux extraits.
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_RECTO_VERSO') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_RECTO_VERSO bit NOT NULL DEFAULT 0;

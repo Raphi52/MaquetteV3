@@ -7,56 +7,64 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// « Reprise d'une personne morale » (PROC_REPRIPM, processus REPRIPM de RIG v2) : « Valider la reprise » valide la demande REPRIPM d'un
 /// dossier RCS existant, reçue (à valider, état Q) ou créée à la volée. Mode d'emploi : EcrivainEcran.cs ; lignes : LecteurReprisePm.cs.
-/// Plan-0b5d53ce, lot 35 (07/12/2026).
+/// Plan-0b5d53ce, lot 35 (07/12/2026 ; règles relues le 08/12/2026).
 ///
 /// SOURCE (ancien RIG) : REPRIPM est une demande (v2.DEMANDE, DMND_CODE_PROSS = 'REPRIPM', MODELE_PROCESSUS 1321, « Reprendre un dossier
 /// personne morale 1 », MDPRC_FACTURATION = 0 dans RIG_DEV). Sa reprise, Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs:19 (une seule fois,
 /// pour REPRIPM) : le dossier est lu (29-32), puis les lignes RBE de la demande sont lues (41). Une ligne RBE porteuse d'anomalie arrête le
 /// chargement (48-55) et le message dit pourquoi : dossier radié (isRadie), pas de type B1, C1 ou D1 (isPM1), bénéficiaires déjà saisis
 /// (hasBenef), dépôt BEN postérieur (hasDasBen), demande en attente (hasQwin). Sans ligne RBE, la reprise ne charge aucun bénéficiaire.
-/// MESURE DANS RIG_DEV (demandes REPRIPM créées depuis le 01/01/2025 : 3 250, dont 3 238 validées ; lues le 08/12/2026) :
-///   - les 3 238 reprises validées portent un dossier (DMND_ID_DSRCS) et une arrivée (DMND_ID_ARRV) ; leur dossier a déjà au moins une
-///     action au registre (ACTION_RCS), et la V3 n'en écrit aucune (règle de RIG v2 non lue) ;
-///   - AUCUNE FACTURE : 0 facture liée à une demande depuis 2025 (FACTURE.FACTU_NUM_DEMANDE ; 5 factures à 0 € datent de 2007-2008),
-///     0 article utilisé (ARTICLE_UTILISE), DMND_FACTURE = 0 sur les 3 250, MDPRC_FACTURATION = 0 (MODELE_PROCESSUS, MDPRC_ID_MDPRC 1321) :
-///     la reprise n'est pas facturée dans RIG v2, la V3 ne la facture pas ; AUCUN BODACC (0) ; AUCUNE réclamation ni refus (0 état N
-///     ou O) : une anomalie de reprise demande de passer la demande à l'état « Terminé » (ULT_RBEHISTO.cs:55) ;
-///   - les deux lignes d'édition « lot un » de toutes les reprises validées : KBISXML_2_PDF (rang 1) et KBISXML_1_PDF (rang 2), bac SB,
-///     recto verso (LIGNE_EDITION : 3 238 et 3 238) ; une lettre d'envoi EFORMA1_1_IMP pour 2 241 d'entre elles
-///     (règle non lue, voir NON REPRIS) ;
-///   - le dossier reçoit la date du jour dans DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG (les trois égales au jour de
-///     validation pour 2 110 reprises sur 3 238) ; 287 reprises validées portent un dossier RADIÉ, que RIG v2 ne refuse pas dans cette
-///     procédure (la règle de radiation de ULT_RBEHISTO ne s'applique qu'aux lignes RBE_DATA) : la V3 les valide aussi, avec un avertissement.
+/// MESURE DANS RIG_DEV (demandes REPRIPM validées depuis le 01/01/2025 : 3 238 ; lues le 08/12/2026, lecture seule) :
+///   - DMND_DATE_MODIFICATION = DMND_DATE_VALIDATION : 3 238 sur 3 238 ;
+///   - action au registre : RIG v2 n'en crée AUCUNE à la validation. 947 demandes n'ont pas de lien (DMND_ID_ACTRC vide), 2 288 pointent vers une
+///     action du dossier antérieure à la demande, 3 vers une autre action ;
+///   - compteur de mises à jour (DSSRC_COMPTEUR_MAJ) : aucune écriture dans la source ni dans les procédures et déclencheurs de RIG_DEV ; la
+///     référence reste à 0 ;
+///   - dates du dossier : DSSRC_DATE_MAJ, _INFOG et _INTERG valent le jour de la validation pour 2 110 reprises ; pour les 1 128 autres, une
+///     au moins diffère (cause non mesurée : une mise à jour postérieure ?) ;
+///   - FACTURE : 0 facture liée à une demande depuis 2025 (FACTURE.FACTU_NUM_DEMANDE ; 5 factures à 0 € datent de 2007-2008), 0 article utilisé
+///     (ARTICLE_UTILISE), DMND_FACTURE = 0 sur les 3 250, MDPRC_FACTURATION = 0 : la reprise n'est pas facturée dans RIG v2 ;
+///   - AUCUN BODACC (0) ; AUCUNE réclamation ni refus (0 état N ou O) : une anomalie de reprise demande de passer la demande à l'état
+///     « Terminé » (ULT_RBEHISTO.cs:55) ;
+///   - éditions « lot un » : KBISXML_2_PDF rang 1 et KBISXML_1_PDF rang 2, bac SB, recto verso, non différées, sceau « sceau-et-signature »
+///     (3 237 sur 3 238 au rang 1) ; un exemplaire pour 2 357 KBISXML_1_PDF sur 3 238, de 2 à 5 pour les autres (choix de l'agent) ;
+///   - lettre d'envoi EFORMA1_1_IMP (rang 1, un exemplaire, sceau « signature », bac NORMAL, recto verso) : 2 241 reprises sur 3 238. Son taux
+///     varie selon l'agent qui valide (de 30 % à 100 %) : un choix par demande, pas une règle automatique ;
+///   - KBIS_XML : une ligne par reprise, générée à la validation (référence : 16:00:19 pour une validation à 16:00:08), qui porte le XML du
+///     dossier, bloc &lt;rbe&gt; compris : 3 039 reprises depuis 2025 ;
+///   - radiation : 287 reprises validées portent un dossier RADIÉ ; RIG v2 ne la refuse pas dans cette procédure (la règle de radiation de
+///     ULT_RBEHISTO ne s'applique qu'aux lignes RBE_DATA) : la V3 la valide aussi, avec un avertissement.
 ///
-/// CE QUE « Valider la reprise » CONTROLE (avant toute écriture ; chaque refus met son champ en rouge, toutes les erreurs à la fois) :
+/// CE QU'« Valider la reprise » CONTRÔLE (avant toute écriture ; chaque refus met son champ en rouge, toutes les erreurs à la fois) :
 ///   1. la demande reçue, si elle est saisie : une demande REPRIPM (sinon refus), à valider (état Q, « qualifiée » : RIG v2 l'appelle en
 ///      attente de validation, l'alerte 223 « RBE reprise d'historique - REPRIPM à valider ») ; un dossier saisi doit être le sien ;
-///   2. le dossier : son numéro de gestion (requis : ULT_RBEHISTO.cs:31-33 lit le dossier avant tout contrôle, et 3 238 reprises validées sur 3 238
-///      en portent un), un dossier RCS du
-///      greffe, de type B1, C1 ou D1 (ULT_RBEHISTO.cs:51, « Le dossier n'est pas de type B1, C1 ou D1. ») ;
+///   2. le dossier : son numéro de gestion (requis : ULT_RBEHISTO.cs:31-33 lit le dossier avant tout contrôle, et 3 238 reprises validées sur
+///      3 238 en portent un), un dossier RCS du greffe, de type B1, C1 ou D1 (ULT_RBEHISTO.cs:51, « Le dossier n'est pas de type B1, C1 ou D1. ») ;
 ///   3. la radiation : signalée en avertissement, pas refusée (voir la mesure ci-dessus).
 ///
-/// CE QUE LA VALIDATION ECRIT (lu sur les reprises validées de RIG_DEV, et les écrivains existants) :
-///   - la DEMANDE : reçue, elle passe à l'état V avec sa date de validation, son dossier (DMND_ID_DSRCS), son numéro de gestion
-///     (DMND_NUM_INDICATIF) et sa ligne du rapport général close à V (CreationV2.LigneRapportAsync) ; saisie sans demande, elle est créée
-///     validée, numérotée DMD, avec son arrivée et sa ligne (EditionsV2.DemandeProcessusValideeAsync), puis rattachée à son dossier ;
-///   - le DOSSIER (rec.DossierRcs = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation ;
-///   - les éditions « lot un » (v2.LIGNE_EDITION, LignesEditionV2.AjouterAsync) : KBISXML_2_PDF rang 1 puis KBISXML_1_PDF rang 2, un
-///     exemplaire, bac SB, recto verso, non différées, sans sceau, comme les reprises validées de RIG_DEV ;
+/// CE QUE LA VALIDATION ÉCRIT (lu sur les reprises validées de RIG_DEV, et les écrivains existants) :
+///   - la DEMANDE : reçue, elle passe à l'état V, avec sa date de validation et sa date de modification (les deux égales), son dossier
+///     (DMND_ID_DSRCS), son numéro de gestion (DMND_NUM_INDICATIF) et sa ligne du rapport général close à V (CreationV2.LigneRapportAsync).
+///     Elle ne reçoit pas d'action : son lien vers l'action du dossier n'est pas touché. Saisie sans demande, elle est créée validée,
+///     numérotée DMD, avec son arrivée et sa ligne (EditionsV2.DemandeProcessusValideeAsync), puis rattachée à son dossier ;
+///   - le DOSSIER (rec.DossierRcs = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation
+///     (la règle que suivent 2 110 reprises sur 3 238) ;
+///   - les éditions « lot un » (v2.LIGNE_EDITION, LignesEditionV2.AjouterAsync) : la lettre EFORMA1_1_IMP (rang 1) d'abord, sauf case
+///     « Sans lettre d'envoi » cochée à l'étape « Éditions » (la même case que l'immatriculation), puis KBISXML_2_PDF rang 1 et KBISXML_1_PDF
+///     rang 2 ; un exemplaire, bac SB (la lettre : NORMAL), recto verso, sceau « sceau-et-signature » (la lettre : « signature »), non différées ;
 ///   - la trace du journal : famille « dossier », « a créé », la demande et ses éditions.
+///   - l'alerte 223 (demandes REPRIPM à valider, AlerteReprisePm) : la reprise validée n'y compte plus.
 ///
 /// NON REPRIS (nommés ; le message du geste les rappelle) :
-///   - la FACTURE : RIG v2 ne facture pas la reprise (MDPRC_FACTURATION = 0 ; 0 facture et 0 article pour les demandes depuis 2025).
-///     Choix à confirmer par le chef : le lot demandait « facturée » ; aucune reprise depuis 2025 n'est facturée dans RIG_DEV ;
-///   - le BODACC : aucun dans RIG v2 pour cette procédure (0 BODACC lié aux reprises validées) ;
-///   - la REPRISE DES BÉNÉFICIAIRES RBE (ULT_RBEHISTO.cs:41-96 pour le chargement, 98-120 pour l'affichage des documents) : elle charge les lignes RBE_DATA de la demande
-///     (RBE_DATA : 2 367 lignes rattachées à 1 454 demandes REPRIPM créées avant 2025, aucune depuis 2025 : une reprise de 2025 ne charge rien) ;
-///     la table RBE_DATA n'est ni copiée dans la base du greffe ni lue par la V3 ; l'étape bénéficiaires reste à la main, sans reprise ;
-///   - le KBIS XML (KBIS_XML : 3 039 demandes REPRIPM depuis 2025) : la V3 ne le pose pas ;
-///   - la LETTRE D'ENVOI EFORMA1_1_IMP (2 241 reprises validées) : sa règle n'est pas lue ; ni l'action du registre (ACTION_RCS), ni le
-///     compteur de mises à jour du dossier (DSSRC_COMPTEUR_MAJ) ne sont repris ;
-///   - la RÉCLAMATION et le REFUS : aucune reprise n'est en état N ou O dans RIG_DEV ; un refus de la V3 ne crée rien (il n'y a rien à
-///     défaire) et met le champ en rouge.
+///   - la FACTURE : RIG v2 ne facture pas la reprise (MDPRC_FACTURATION = 0 ; 0 facture et 0 article pour les demandes depuis 2025). Le lot
+///     demandait « facturée » : choix du chef, en attente ;
+///   - la REPRISE DES BÉNÉFICIAIRES RBE (ULT_RBEHISTO.cs:41-96) : elle charge les lignes RBE_DATA de la demande. RBE_DATA est alimentée par le
+///     flux entrant RBE_HISTO (Edi\DLL\EdiMetier\EdiRbeHisto\RBE_HISTOEdiEntrant.cs), qui n'existe pas dans la V3. RIG_DEV n'a aucune ligne RBE
+///     pour les demandes depuis 2025 (2 367 lignes rattachées à 1 454 demandes d'avant 2025) : RIG v2 ne charge donc rien non plus pour elles.
+///     Choix du chef en attente : porter ce flux, ou garder les bénéficiaires à la saisie ;
+///   - le KBIS XML (table KBIS_XML, généré à la validation) : la V3 n'a pas de générateur de ce XML ; 3 039 reprises depuis 2025 en ont un ;
+///   - le BODACC, la réclamation et le refus : aucun dans RIG v2 pour cette procédure. Un refus de la V3 ne crée rien et met le champ en rouge ;
+///   - les PDF des éditions : non produits ici ; les lignes restent à l'état « I » (à imprimer).
 /// </summary>
 internal sealed class EcrivainReprisePm : IEcrivainEcran
 {
@@ -76,7 +84,13 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     internal const string PasREPRIPM = "Cette demande n'est pas une reprise de personne morale (REPRIPM).";
     internal const string SansDemande = "Aucune demande ne porte ce numéro.";
 
-    /// <summary>Les éditions « lot un » d'une reprise validée (RIG_DEV, 3 238 sur 3 238) : code, rang. Un exemplaire, bac SB, recto verso.</summary>
+    /// <summary>La lettre d'envoi d'une reprise (RIG_DEV : rang 1, un exemplaire, bac NORMAL, recto verso ; sceau « signature » pour 2 240 sur 2 241).</summary>
+    internal const string CodeLettre = "EFORMA1_1_IMP", SceauLettre = "signature";
+
+    /// <summary>Le sceau des extraits Kbis (RIG_DEV : « sceau-et-signature » pour 3 237 sur 3 238 au rang 1).</summary>
+    internal const string SceauKbis = "sceau-et-signature";
+
+    /// <summary>Les extraits Kbis « lot un » d'une reprise validée (RIG_DEV, 3 238 sur 3 238) : code, rang. Un exemplaire, bac SB, recto verso.</summary>
     internal static readonly (string Code, short Rang)[] Editions = [("KBISXML_2_PDF", 1), ("KBISXML_1_PDF", 2)];
 
     /// <summary>Une demande REPRIPM lue dans la base : son identifiant, son numéro, son état et le dossier qu'elle porte.</summary>
@@ -119,7 +133,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             idDemande = recue.Id;
             numeroEcrit = recue.Numero;
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @maintenant, DMND_EN_COURS = 0,
+                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_DATE_VALIDATION = @maintenant, DMND_DATE_MODIFICATION = @maintenant, DMND_EN_COURS = 0,
                     DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif WHERE DMND_ID_DMND = @id
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@dossier", dossier.Id),
                 new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)), new SqlParameter("@id", recue.Id));
@@ -131,22 +145,32 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             if (refus is not null) return IssueGeste.Refuser(refus);
             idDemande = id;
             numeroEcrit = numeroCree ?? "";
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif WHERE DMND_ID_DMND = @id", ct,
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_DSRCS = @dossier, DMND_NUM_INDICATIF = @indicatif, DMND_DATE_MODIFICATION = @maintenant WHERE DMND_ID_DMND = @id", ct,
                 new SqlParameter("@dossier", dossier.Id), new SqlParameter("@indicatif", Indicatif(dossier.NumeroGestion)),
-                new SqlParameter("@id", id));
+                new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", id));
         }
 
         // Le dossier : les trois dates de mise à jour au jour de la validation (RIG_DEV, 2 110 reprises sur 3 238 les portent toutes les trois).
         await geste.EcrireAsync("UPDATE rec.DossierRcs SET DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier",
             ct, new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@dossier", dossier.Id));
 
-        // Les éditions « lot un » de la reprise : les deux extraits Kbis, comme les reprises validées de RIG_DEV.
+        // Les éditions « lot un » : la lettre d'envoi d'abord (RIG_DEV : son identifiant précède celui des extraits), sauf « Sans lettre
+        // d'envoi » ; puis les deux extraits Kbis.
+        var sansLettre = EditionsRcsV2.Coche(CreationV2.Saisi(geste, EditionsRcsV2.Etape, EcrivainImmatriculation.SansLettre));
+        var noms = new List<string>();
+        if (!sansLettre)
+        {
+            await LignesEditionV2.AjouterAsync(geste, idDemande, CodeLettre, 1, null, SceauLettre, ct, 1, "NORMAL", true);
+            noms.Add(CodeLettre);
+        }
         foreach (var (code, rang) in Editions)
-            await LignesEditionV2.AjouterAsync(geste, idDemande, code, rang, null, LignesEditionV2.SansSceau, ct, 1, "SB", true);
+        {
+            await LignesEditionV2.AjouterAsync(geste, idDemande, code, rang, null, SceauKbis, ct, 1, "SB", true);
+            noms.Add(code);
+        }
 
-        var noms = Editions.Select(e => e.Code).ToArray();
         var trace = new TraceGeste("dossier", $"la reprise du dossier {dossier.NumeroGestion}", dossier.Id.ToString(), "a cree", null,
-            new { Demande = numeroEcrit, Processus = CodeProcessus, Dossier = dossier.NumeroGestion, Editions = noms });
+            new { Demande = numeroEcrit, Processus = CodeProcessus, Dossier = dossier.NumeroGestion, Editions = noms.ToArray() });
         var message = $"Reprise du dossier {dossier.NumeroGestion} validée : demande {numeroEcrit}. Éditions : {string.Join(", ", noms)}.";
         var ids = new[] { idDemande.ToString() };
         if (dossier.Radie is { } radie)
