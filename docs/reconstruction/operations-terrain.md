@@ -34,7 +34,7 @@ Lecture de la colonne « Écran V3 » :
 
 | Opération | Codes du terrain | Écrans rangés (code V3) |
 |---|---|---|
-| Formalités | B1_T, B2, D1, MB1, REPRIPM | Demandes reçues (PROC_DEMANDE, fait main), Commandes web (PROC_COMMANDES_WEB, fait main, écran propre à NéoRIG), Ouvrir un dossier (OUVERTURE_DOSSIER, fait main), Dossier RCS (lit), Mentions en marge, Diligences RCS, Édition interne d'un Kbis (lit + écrit) |
+| Formalités | B1_T, B2, D1, MB1, REPRIPM | Demandes reçues (PROC_DEMANDE, fait main), Commandes web (PROC_COMMANDES_WEB, fait main, écran propre à NéoRIG), Ouvrir un dossier (OUVERTURE_DOSSIER, fait main), Dossier RCS (lit), Mentions en marge, Diligences RCS, Édition interne d'un Kbis (lit + écrit), Reprise d'une personne morale (REPRIPM, lit + écrit, ajoutée le 08/12/2026 ; pas de facture, comme RIG v2 ; historique RBE et alerte 223 non repris) |
 | DCA | DCA, DCADEMAT | Comptes annuels, Relances, Injonctions, Bilans en rejet (lit + écrit), Chiffres d'un dossier (lit) |
 | DBE | DBE | Dépôts bénéficiaires, Relances, Injonctions, Rappels RBE, Bénéficiaires d'un dossier (lit + écrit), Divergences BEN, Rechercher un bénéficiaire (lit) |
 | DAS | DAS | Dépôts d'actes RCS, Actes rejetés, Actes web non transmis (lit + écrit), Rétention d'actes (lit), Actes numérisés (fait main) |
@@ -45,7 +45,7 @@ Lecture de la colonne « Écran V3 » :
 | Injonctions de payer | IPE | Injonction de payer, Injonctions en attente, Suivi des préventions (lit + écrit) |
 | Suivis | SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, REQUETES | Suivi dématérialisation, Demandes FNIG, Retours LRAR, Requêtes métier (lit + écrit), Notifications (lit), Coffre-fort (fait main) |
 
-60 écrans, tous déjà présents dans la V3 : 49 génériques branchés sur la base, 11 faits main.
+61 écrans, tous déjà présents dans la V3 : 52 génériques branchés sur la base, 9 faits main.
 DCADEMAT n'a pas besoin d'écran à lui : « Comptes annuels » (PROC_DCA) lit les demandes `DCA` et `DCADEMAT`,
 les secondes dans le groupe « Dématérialisé (INPI, CREFO) » (`Serveur/Socle/EcransGeneres/LecteurComptesAnnuels.cs`).
 PRECAB et RETCAB n'ont pas d'écran propre dans RIG v2 : le cabinet du juge passe par
