@@ -66,7 +66,7 @@ PRECAB et RETCAB n'ont pas d'écran propre dans RIG v2 : le cabinet du juge pass
 
 | Code | Constat |
 |---|---|
-| A1_C, B1_C, MB2B1 | Introuvables dans le code mais **présents** dans le catalogue des processus (immatriculation commerçant, immatriculation société, transformation B2 en B1) : rangés avec les Formalités, comme B1_T et B2 |
+| A1_C, B1_C, MB2B1 | Introuvables dans le code mais **présents** dans le catalogue des processus (immatriculation commerçant, immatriculation société, transformation B2 en B1) : rangés avec les Formalités, comme B1_T et B2. **A1_C et B1_C ne sont pas douteux** : RIG v2 les traite par son moteur de formalités (étapes du catalogue et unités de traitement ULT, pas une classe PROC_), et ce sont les immatriculations les plus fréquentes : 5 648 A1_C et 3 582 B1_C dans RIG_DEV depuis 2025, contre 315 B1_T (`DEMANDE.DMND_CODE_PROSS`, lu le 08/12/2026). |
 | MBE, MSTA, PLEG | Ni dans le code, ni dans le catalogue des processus de RIG_DEV : à faire préciser au greffe |
 | MESIN, REDA, VJUD | Cités en retour positif, sans tâche : gardés dans leur opération |
 

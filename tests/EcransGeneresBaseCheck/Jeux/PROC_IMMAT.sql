@@ -10,7 +10,8 @@
 --   1101005 D2611001005  N  en reclamation                      « Réclamation »
 --   1101006 D2611001006  X  supprimee                           pas de ligne (filtre)
 --   1101007 D2611001007  A1_C (commercant, pas encore repris) pas de ligne ; refus « immatriculation de commercant (A1_C), pas encore reprise par la V3 »
---   1101014 D2611001014  B1_T (transfert, pas encore repris)  pas de ligne ; refus « immatriculation par transfert (B1_T), pas encore reprise par la V3 »
+--   1101014 D2611001014  B1_T (transfert)  une ligne ; validée par le jeu Apres (dossier B1 motif T, ITRCB et TEPMH, facture 26-40, 26-52, 834)
+--   1101015 D2611001015  B1_T (transfert)  une ligne ; sa décision (réclamation, refus) se refuse en rouge, rien n'est écrit (bloc 2 sexies)
 --   1101008 D2611001008  I  interrompue                         « En cours »
 --   1101009 D2611001009  A  guichet (le lot de PROC_IMMAT.gestes) « À saisir »
 
@@ -143,6 +144,23 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
     (1103403, ''21-42'', ''24-42'', ''20240501'', ''R-202bis'', 5), (1103404, ''24-42'', ''26-42'', ''20260302'', ''R-202bis'', 6),
     (1103405, ''21-52'', ''24-52'', ''20240501'', ''R-211'', 5), (1103406, ''24-52'', ''26-52'', ''20260302'', ''R-211'', 6);
 
+-- Le transfert (B1_T, RCSIMPMT1) : sa taxe BODACC et son annonce ITRCB, comme RIG_DEV (demande validee D2608300013, annonce 743814 : type A0024,
+-- tarif 4 = 143 EUR ; ITRCB : categorie IPMT, motif T), son immatriculation principale par transfert 26-40 (le 202 de RIG v2, 44,27 HT) et la
+-- correspondance 21 -> 24 -> 26 de 202 (periodes 5 et 6, regroupement R-202 comme la creation 202BIS). Le depot d''actes 26-52 est deja pose.
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''4'')
+    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''4'', ''Création, transfert RCS B/C/D, mutation, vente RCS B payant'', 143);
+IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0024'')
+    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0024'', ''4'');
+IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''ITRCB'')
+    INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''ITRCB'', NULL);
+UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''A0024'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''IPMT'' WHERE R_CODEEVENEM_VALEUR = ''ITRCB'';
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (1103104, ''26-40'', ''Immatriculation principale d''''une personne morale par transfert'', 44.27, ''PR'', ''20260302'', ''A'', ''26-40'', 2300191),
+    (1103105, ''834'', ''TAXES BODACC (Immatriculation Société)'', 0, ''PR'', ''20260302'', ''A'', ''834'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (1103407, ''21-40'', ''24-40'', ''20240501'', ''R-202'', 5), (1103408, ''24-40'', ''26-40'', ''20260302'', ''R-202'', 6);
+
 -- Les clients : L11DEPOT (client divers du deposant, adresse 1103501) et L11CPT (client en compte : refuse pour une demande INPI).
 SET IDENTITY_INSERT rec.Adresse ON;
 INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
@@ -186,7 +204,8 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMA
     (1101007, ''D2611001007'', ''IMMAT11 UN COMMERCANT'', ''A'', ''A1_C'', DATEADD(day, -8, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101008, ''D2611001008'', ''IMMAT11 BETA NEGOCE'', ''I'', ''B1_C'', DATEADD(day, -9, @aujourdhui), NULL, NULL, NULL, NULL, 0),
     (1101009, ''D2611001009'', NULL, ''A'', ''B1_C'', DATEADD(day, -3, @aujourdhui), NULL, NULL, NULL, NULL, 0),
-    (1101014, ''D2611001014'', ''IMMAT11 UN TRANSFERT'', ''A'', ''B1_T'', DATEADD(day, -4, @aujourdhui), NULL, NULL, NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
+    (1101014, ''D2611001014'', ''IMMAT11 UN TRANSFERT'', ''A'', ''B1_T'', DATEADD(day, -4, @aujourdhui), NULL, NULL, NULL, NULL, 0),
+    (1101015, ''D2611001015'', NULL, ''A'', ''B1_T'', DATEADD(day, -4, @aujourdhui), NULL, NULL, NULL, NULL, 0);', N'@aujourdhui datetime', @aujourdhui;
 
 -- ---------------------------------------------------------------- LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS (lot 11, 2e passage)
 -- Les demandes que PROC_IMMAT.gestes reclame, met en attente ou refuse (ReclamationRefusV2 et EcrivainImmatriculation.DeciderAsync) :
