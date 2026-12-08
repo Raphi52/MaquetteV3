@@ -155,6 +155,12 @@ const liquidateursDe = (l: LigneClot): string[] =>
 
 /** La grille d'enrôlement de RIG v2 (LoadDGVEnrolement, OPE_SELECT_PC.cs:760-858) : une ligne par liquidateur des PC affichées, par nom ;
  *  « Nombre d'affaires » = ses PC affichées / ses PC de la liste. */
+/** La requête saisie pour une PC (« Enrôlement sur requête », mode 2 de RIG v2) : les champs de sa ligne, nommés comme RoutesCloture les nomme. */
+interface ChampsRequete { dateSaisine: string; acte: string; demandeur: string; dateAudience: string; heureAudience: string; classement: string; heureAppel: string;
+                          articles: string }
+const CHAMPS_REQUETE_VIDES: ChampsRequete = { dateSaisine: '', acte: '', demandeur: '', dateAudience: '', heureAudience: '', classement: '', heureAppel: '',
+                                              articles: '' }
+
 function grilleEnrolement(affichees: LigneClot[], toutes: LigneClot[]): LigneGrilleEnrolement[] {
   return distinctsTries(affichees.flatMap(liquidateursDe)).map((liquidateur) => {
     const siennes = affichees.filter((l) => liquidateursDe(l).includes(liquidateur))
@@ -300,6 +306,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const [convocations, setConvocations] = useState(false)
   const [aConvoquer, setAConvoquer] = useState<VueEnrolements | null>(null)
   const [coches, setCoches] = useState<ReadonlySet<number>>(new Set())
+  // « Enrôlement sur requête » (mode 2 de RIG v2) : une requête par PC affichée ; un refus met en rouge chaque champ fautif de sa ligne.
+  const [requetesOuvertes, setRequetesOuvertes] = useState(false)
+  const [requetes, setRequetes] = useState<Record<string, ChampsRequete>>({})
+  const [erreursRequetes, setErreursRequetes] = useState<Record<string, string>>({})
+  const [facturerRequetes, setFacturerRequetes] = useState(false)
 
   // Du / Au sont les dates de la recherche de RIG v2 : en base, chaque changement relit les procedures.
   useEffect(() => {
@@ -348,6 +359,58 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
       const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurSaisineOffice', ids, lignesGrille, false)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) { setRelecture((n) => n + 1); setEtapeSelection(false) }
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  /** La requête d'une PC (lue dans l'état, vide par défaut). */
+  const champRequete = (id: string): ChampsRequete => requetes[id] ?? CHAMPS_REQUETE_VIDES
+
+  /** Modifie un champ de la requête d'une PC. */
+  function changerRequete(id: string, champ: keyof ChampsRequete, valeur: string) {
+    setRequetes((avant) => ({ ...avant, [id]: { ...(avant[id] ?? CHAMPS_REQUETE_VIDES), [champ]: valeur } }))
+  }
+
+  /** Une case de la requête d'une PC : sa saisie (« lignes » : une zone de plusieurs lignes, un article par ligne), et sous elle le message du
+   *  champ refusé (en rouge). */
+  function caseRequete(id: string, champ: keyof ChampsRequete, libelle: string, procedure: string, type: 'date' | 'text' | 'lignes', placeholder?: string) {
+    const message = erreursRequetes[`${id} › ${libelle}`]
+    const valeur = champRequete(id)[champ]
+    const saisie = type === 'lignes'
+      ? <textarea className="rig-saisie-champ__saisie" rows={2} placeholder={placeholder} aria-label={`${libelle} — ${procedure}`}
+                  aria-invalid={message ? true : undefined} value={valeur} onChange={(e) => changerRequete(id, champ, e.target.value)} />
+      : <input className="rig-saisie-champ__saisie" type={type} placeholder={placeholder} aria-label={`${libelle} — ${procedure}`}
+               aria-invalid={message ? true : undefined} value={valeur} onChange={(e) => changerRequete(id, champ, e.target.value)} />
+    return (
+      <div className={`rig-saisie-champ${message ? ' rig-saisie-champ--erreur' : ''}`}>
+        {saisie}
+        {message && <span className="rig-saisie-champ__erreur">{message}</span>}
+      </div>
+    )
+  }
+
+  /** « Enrôlement sur requête » (mode 2 de RIG v2) des PC affichées, une requête par PC : écrit par le serveur. Un refus met en rouge chaque
+   *  champ fautif de sa ligne ; fait, les procédures sont relues et la saisie se referme. */
+  async function enrolerRequetes() {
+    setEnvoi(true)
+    try {
+      const ids = trouvees.map((l) => l.id).filter((id): id is number => typeof id === 'number')
+      // Les articles ne partent que facture demandée : sinon le texte saisi serait envoyé sans être lu (RoutesCloture.ChampArticles).
+      const lignesRequete = ids.map((id) => ({ idPc: id, ...champRequete(String(id)), articles: facturerRequetes ? champRequete(String(id)).articles : '' }))
+      const r = await appeler<ResultatGesteVue>('EcranCloture.EnrolerSurRequete', ids, lignesRequete, facturerRequetes)
+      const erreurs: Record<string, string> = {}
+      for (const e of r.erreurs ?? []) erreurs[e.champ] = e.message
+      setErreursRequetes(erreurs)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) {
+        setRelecture((n) => n + 1)
+        setRequetes({})
+        setErreursRequetes({})
+        setRequetesOuvertes(false)
+      }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -506,6 +569,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
             <button className="rig-bouton rig-bouton--fort" disabled={envoi || trouvees.length === 0}
                     title="Mode de clôture « Enrôlement sur saisine d'office » de RIG v2 : une instance de clôture par PC affichée, appelée à l'audience de la ligne de son liquidateur (grille d'enrôlement), sa convocation, l'examen de clôture survenu, le récapitulatif"
                     onClick={() => void enroler()}>Enrôler sur saisine d'office</button>
+          )}
+          {enBase && (
+            <button className="rig-bouton" disabled={envoi || trouvees.length === 0}
+                    title="Mode de clôture « Enrôlement sur requête » de RIG v2 : une requête saisie par PC affichée (date de saisine, acte, demandeur, audience facultative) ; chaque PC reçoit son instance de clôture, sa facture et son examen de clôture survenu"
+                    onClick={() => setRequetesOuvertes((v) => !v)}>Enrôler sur requête</button>
           )}
           {enBase && (
             <button className="rig-bouton" disabled={envoi || trouvees.length === 0}
@@ -809,6 +877,59 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 })}
               </tbody>
             </table>
+          </section>
+        )}
+        {/* fix-ok: cause mesurée (captures run-598, 07/12/2026) : le formulaire « Enrôler sur requête » restait affiché sur l'onglet « Enrôlement / requête »
+            et sur « À imprimer en convocation » après avoir été ouvert depuis « Sélection PC » (OPE_SELECT_PC : il appartient à cette étape). */}
+        {enBase && etapeSelection && requetesOuvertes && trouvees.length > 0 && (
+          // L'« Enrôlement sur requête » de RIG v2 (2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs) : une requête saisie PAR PC, ligne par ligne.
+          <section aria-label="Enrolement sur requete" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
+            <div className="rig-kicker">Enrôlement sur requête : la requête de chaque procédure</div>
+            <table className="rig-table">
+              <thead>
+                <tr>
+                  <th>Procédure</th>
+                  <th>Date de saisine</th>
+                  <th>Acte de saisine</th>
+                  <th>Demandeur</th>
+                  <th>Date d'audience</th>
+                  <th>Heure d'audience</th>
+                  <th>Type de classement</th>
+                  <th>Heure d'appel</th>
+                  {facturerRequetes && <th>Articles de la facture</th>}
+                  <th>Facturation</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trouvees.filter((l) => typeof l.id === 'number').map((l) => {
+                  const id = String(l.id)
+                  const facturation = erreursRequetes[`${id} › Facturation`]
+                  return (
+                    <tr key={id}>
+                      <td title={l.affaire}>{l.numPc}</td>
+                      <td>{caseRequete(id, 'dateSaisine', 'Date de saisine', l.numPc, 'date')}</td>
+                      <td>{caseRequete(id, 'acte', 'Acte de saisine', l.numPc, 'text')}</td>
+                      <td>{caseRequete(id, 'demandeur', 'Demandeur', l.numPc, 'text', 'N° de gestion RCS')}</td>
+                      <td>{caseRequete(id, 'dateAudience', "Date d'audience", l.numPc, 'date')}</td>
+                      <td>{caseRequete(id, 'heureAudience', "Heure d'audience", l.numPc, 'text', '09:30')}</td>
+                      <td>{caseRequete(id, 'classement', 'Type de classement', l.numPc, 'text', 'par défaut')}</td>
+                      <td>{caseRequete(id, 'heureAppel', "Heure d'appel", l.numPc, 'text', '09:45')}</td>
+                      {facturerRequetes && <td>{caseRequete(id, 'articles', 'Articles', l.numPc, 'lignes', '801 x 2')}</td>}
+                      <td>{facturation ? <span className="rig-saisie-champ__erreur">{facturation}</span> : null}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <label style={{ display: 'inline-flex', gap: 'var(--rig-esp-2)', alignItems: 'center', margin: 'var(--rig-esp-2) 0' }}>
+              <input type="checkbox" checked={facturerRequetes} onChange={(e) => setFacturerRequetes(e.target.checked)} />
+              <span>Facturation : la facture de l'enrôlement, au compte de chaque PC hors forfait, avec les articles saisis par ligne</span>
+            </label>
+            <div>
+              <button className="rig-bouton rig-bouton--fort" disabled={envoi || trouvees.length === 0} onClick={() => void enrolerRequetes()}>
+                Enrôler les requêtes ({trouvees.length})
+              </button>
+            </div>
           </section>
         )}
       </ListeModerne>

@@ -37,6 +37,27 @@ public static class RoutesCloture
     /// </summary>
     public const string EnrolementSo = "/ecrans-main/{greffe}/cloture/enrolement-so";
 
+    /// <summary>
+    /// POST un geste (<c>GesteEcran</c>, Type = Creer, Ids = les PC cochées) : le mode « Enrôlement sur requête » de RIG v2
+    /// (eModeCloture.ENROLEMENT_SUR_REQUETE, 2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs) : PAR PC, une instance de clôture sur le code
+    /// CLOT_CODE_AFFAIRE (AV2006 avant 2006), saisie avec SA requête (date de saisine, acte, demandeur, audience facultative), sa demande « CLOT »
+    /// validée, les évènements de création de son code, la convocation pour une requête du débiteur, le 4CLO survenu, la facture de l'enrôlement au
+    /// compte de la PC. Valeurs : par PC, la clé <c>GesteEcran.Cle(id de la PC, champ)</c> (<see cref="ChampDateSaisine"/>,
+    /// <see cref="ChampActeSaisine"/>, <see cref="ChampDemandeur"/>, <see cref="ChampDateAudience"/>, <see cref="ChampHeureAudience"/>,
+    /// <see cref="ChampClassement"/>, <see cref="ChampHeureAppel"/>) et <see cref="ChampFacturer"/>, seul. Rend un <c>ResultatGeste</c> dont Ids =
+    /// les instances créées (422 : le refus de RIG v2, chaque champ fautif en rouge). Écriture : Serveur/Socle/EcransMain/EcritureClotureEnrolement.cs.
+    /// </summary>
+    public const string EnrolementRequete = "/ecrans-main/{greffe}/cloture/enrolement-requete";
+
+    /// <summary>Les champs d'une ligne de requête (clé « id de la PC › champ ») : la date de saisine de la requête (INSTN_DATE_SAISINE_GREFFE), son
+    /// acte de saisine (INSTN_CODE_ACTE_PROCE, à défaut celui du code affaire), son demandeur (le NUMÉRO DE GESTION du dossier RCS de la base : la
+    /// partie D en est ce dossier, comme RIG v2 lie le demandeur à une entité ; un numéro inconnu ou ambigu est rouge sur ce champ).</summary>
+    public const string ChampDateSaisine = "Date de saisine", ChampActeSaisine = "Acte de saisine", ChampDemandeur = "Demandeur";
+
+    /// <summary>Les articles de la FACTURE de la PC (case FACTURATION cochée), une ligne par article, comme l'étape Facturation : « code » ou
+    /// « code x quantité » (FacturationV2.LireLigneArticle). Ajoutés aux articles des évènements de l'instance ; sans aucun, un refus (rouge).</summary>
+    public const string ChampArticles = "Articles";
+
     /// <summary>POST <see cref="RechercheCloture"/> : les instances de clôture enrôlées (<see cref="EnrolementsClotureLus"/>), l'onglet
     /// « Enrôlement / requête » de l'écran -- les colonnes de l'étape « Résultats » de RIG v2 (OPE_RESULTATS.cs:267-299).</summary>
     public const string Enrolements = "/ecrans-main/{greffe}/cloture/enrolements";

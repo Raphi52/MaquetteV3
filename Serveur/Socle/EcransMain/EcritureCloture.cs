@@ -13,6 +13,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 // récapitulatif de RIG v2 (OPE_SELECT_PC.cs:1689-1726, :1841, :1926-1962, :2323-2349) ; retouches d'un même ajout.
 // fix-ok: pas un correctif -- lot 25 (plan-0b5d53ce, 04/12/2026) : AJOUT du mode 4 (ListePreparatoireAsync, OPE_SELECT_PC.cs:2099-2170) et de
 // l'aide PcSelectionneesAsync, EXTRAITE de JouerAsync sans changer sa lecture des PC ni son verrou (courrier : banc inchangé) ; aucun défaut corrigé.
+// fix-ok: pas un correctif -- lot 36 (plan-0b5d53ce, 07/12/2026) : l'enrôlement sur requête (mode 2) va dans EcritureClotureEnrolement.cs (partial) ;
+// les aides communes à l'enrôlement (code affaire, dépôt, autres débiteurs, civilités, audience, instance, 4CLO, récapitulatif, facture) sont EXTRAITES
+// d'EnrolerAsync sans changer sa lecture ; la facture de l'enrôlement remplace son NON REPRIS (FacturationV2.ArticlesEvenementDeAsync).
 // fix-ok: cause mesurée (lot 25, 04/12/2026, avant ce passage) : EnrolerAsync REFUSAIT une PC à d'autres débiteurs (DEBITEUR_AUTRE) et ne lisait que
 // le premier huissier de la PC ; RIG v2 pose une partie défenderesse par débiteur (Instance.cs:1465-1489) et ne remplace les « HUI » que par un
 // huissier répertorié (OPE_SELECT_PC.cs:1951-1984). Corrigé dans EnrolerAsync : parties des autres débiteurs, huissier résolu comme RIG v2.
@@ -46,21 +49,24 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// leurs conditions sur la PC), au client de la PC (son compte PC), référence le n° de PC, à la date de référence de la PC, et son tiers
 /// payeur -- DepotsPcV2.PreparerFactureAsync, le calcul du dépôt d'évènement PC, préparé pour TOUTES les PC avant toute écriture ; sans
 /// article, pas de facture (« ListeArticles.Count > 0 »). Relâché, RIG v2 ne facture pas (« if (!EtapeSelectionPC.MetierFacture) return; »).
-/// NON REPRIS (nommés, chacun placé par le chef du plan-0b5d53ce) : une édition à condition (CEPED_CONDITION) est refusée, et les
-/// destinataires de l'édition (LISTE_ENTITE_DESTINATION, les dirigeants « DIR » de CEP_EDITION) que le tableau des éditions de RIG v2 pose
-/// -- les éditions des évènements PC vont au lot 20 (msg-707bfd8e, 03/12/2026) ; les modes de clôture « Liste préparatoire » (4, une
-/// édition sans écriture) et « Enrôlement sur requête » (2 : étapes 2 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs, une requête saisie PC par
-/// PC) restent NON REPRIS, lot 25 (msg-707bfd8e), pas faits dans ce passage. Le mode 3 « Convocations à imprimer » est fait :
-/// <see cref="ConvoquerRequetesAsync"/> (OPE_RESULTATS.cs:546-700, banc EcransMainBaseCheck/Lot25.cs). Le mode 4 « Liste préparatoire » est
-/// fait : <see cref="ListePreparatoireAsync"/> (OPE_SELECT_PC.cs:2099-2170, banc Lot25.cs section 7), contenu compris (ListePreparatoireXmlV2) ;
-/// le courriel au liquidateur reste NON REPRIS (envoi vers l'extérieur, décision de l'utilisateur).
+/// NON REPRIS (nommés) : une édition à condition (CEPED_CONDITION) est refusée, et les destinataires de l'édition (LISTE_ENTITE_DESTINATION,
+/// les dirigeants « DIR » de CEP_EDITION) que le tableau des éditions de RIG v2 pose -- les éditions des évènements PC vont au lot 20 (msg-707bfd8e,
+/// 03/12/2026) ; le courriel au liquidateur reste NON REPRIS (envoi vers l'extérieur, décision de l'utilisateur).
+/// FAIT (lot 36, 07/12/2026) : le mode 2 « Enrôlement sur requête » PAR LOT (<see cref="EnrolerRequeteAsync"/>, EcritureClotureEnrolement.cs), sa facture
+/// au compte de la PC (ses articles, saisis par ligne dans « Articles », un nombre qui compte les parties compris) : son demandeur est une entité de la
+/// base (le dossier RCS de son numéro de gestion) ; son NON REPRIS propre est nommé dans EcritureClotureEnrolement.cs (le demandeur d'un acte à liste, le
+/// document numérisé). La facture de l'enrôlement sur saisine d'office (<see cref="EnrolerAsync"/>) ne prend que la
+/// convocation, comme RIG v2 (OPE_SELECT_PC.cs:2390, PCrow.evePro) ; ses autres NON REPRIS restent ceux de son en-tête.
+/// Le mode 3 « Convocations à imprimer » est fait : <see cref="ConvoquerRequetesAsync"/> (OPE_RESULTATS.cs:546-700, banc EcransMainBaseCheck/Lot25.cs).
+/// Le mode 4 « Liste préparatoire » est fait : <see cref="ListePreparatoireAsync"/> (OPE_SELECT_PC.cs:2099-2170, banc Lot25.cs section 7), contenu compris
+/// (ListePreparatoireXmlV2).
 /// FAIT dans l'enrôlement (lot 25, parcours PROC_CLOT, étapes 2 bis, 5 et 6 de Sondes/Cloture.cs) : les AUTRES DÉBITEURS de la PC (DEBITEUR_AUTRE :
 /// une partie défenderesse par débiteur, Instance.cs:1465-1489, au lieu du refus) et une PC à DEUX HUISSIERS hors répertoire (la convocation va à
 /// chacun, OPE_SELECT_PC.cs:1951-1984 : un huissier répertorié seul remplace les « HUI » ; un « NON_REPERTORIE » ne remplace rien).
-/// Reste NON REPRIS, lot 25 (facture de l'enrôlement, JAL et dirigeants au dépôt PC, mode 2 « Enrôlement sur requête ») : voir EnrolerAsync.
+/// Reste NON REPRIS, lot 37 (publicité JAL et dirigeants au dépôt PC) : voir EnrolerAsync et EnrolerRequeteAsync.
 /// TRACE : famille « affaire », « a cree », une par PC.
 /// </summary>
-public static class EcritureCloture
+public static partial class EcritureCloture
 {
     /// <summary>Le nom de l'écran au journal des gestes.</summary>
     public const string Ecran = "Clôture";
@@ -436,11 +442,8 @@ public static class EcritureCloture
     /// pas : civilité PM, la valeur de RIG v2 sans entreprise, :1443-1445) ; le courriel de l'huissier dans les destinataires
     /// (newHuissier.EMAIL, :1952 : la V3 n'envoie pas de courriel) ; le fichier de données du
     /// récapitulatif (son en-tête « Résumé des N enrôlements… » et son pied, :2328-2331 : EditionsV2.DemandeEditionWordAsync ne l'écrit
-    /// pas) ; la facture de l'enrôlement (les articles d'INSTANCE, CEP_ARTICLE type I, au client des parties : la facture JUDICIAIRE, déjà
-    /// dans le socle FacturationV2 par le lot 5 -- msg-8caca654 -- et que le lot 25 branche ici avec les manques de l'enrôlement,
-    /// msg-707bfd8e : refusée bouton enfoncé d'ici là) : NON REPRIS, le refus est posé AVANT la boucle d'écriture (lecture du code), donc rien
-    /// n'est écrit. Piste lue : RIG v2 facture au COMPTE PC (GenererFacture, OPE_SELECT_PC.cs:2379-2412 : client de la PC, référence = son n°),
-    /// pas au client des parties ; le modèle V3 est le dépôt PC (DepotsPcV2.PreparerFactureAsync, lot 8). Non encore écrit ni prouvé.
+    /// pas). La FACTURE de l'enrôlement (lot 36) : au compte de la PC (RIG v2 : client de la PC, référence = son n°, GenererFacture,
+    /// OPE_SELECT_PC.cs:2379-2412), avec les articles de la convocation (PreparerFactureEnrolementAsync) ; préparée avant toute écriture, écrite après la demande.
     /// TRACE : famille « affaire », « a cree » l'instance, et l'appel (InsererAppelAsync) ; famille « demande », le récapitulatif.
     /// </summary>
     public static async Task<IssueGeste> EnrolerAsync(GesteEnCours geste, CancellationToken ct)
@@ -457,32 +460,14 @@ public static class EcritureCloture
         const string Paramjud = "Veuillez vous rendre en PARAMJUD afin de finaliser les paramétrages du CLOT.";
 
         // Les paramétrages (:1640-1663).
-        var valeurCode = await ReglageAsync(geste, LectureCloture.CodeAffaireSo.Code, ct);
-        CodeAffaireSo? code = null;
-        if (valeurCode.Length > 0)
-            await using (var r = await geste.LireAsync("""
-                SELECT R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_CODE_ACTE_PRO,
-                       R_CODEAFFAIR_NAT_AFF_PART FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
-                """, ct, new SqlParameter("@c", valeurCode)))
-                if (await r.ReadAsync(ct))
-                {
-                    string? T(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } s ? s : null;
-                    code = new CodeAffaireSo(T("R_CODEAFFAIR_VALEUR")!, T("R_CODEAFFAIR_TYPE_NUM_ROLE") ?? "", T("R_CODEAFFAIR_TYPE_INSTANCE") ?? "",
-                                             T("R_CODEAFFAIR_NATURE_AFF"), T("R_CODEAFFAIR_CODE_ACTE_PRO"), T("R_CODEAFFAIR_NAT_AFF_PART") ?? "0A");
-                }
+        var code = await CodeAffaireAsync(geste, await ReglageAsync(geste, LectureCloture.CodeAffaireSo.Code, ct), ct);
         if (code is null) return IssueGeste.Refuser($"Le code affaire n'a pas été paramétré. {Paramjud}");
         if (code.Nature is null)
             return IssueGeste.Refuser($"La nature d'affaire n'a pas été paramétrée - ni dans les paramétrages CLOT, ni dans le Code Affaire '{code.Valeur}'. {Paramjud}");
         var mode = await ReglageAsync(geste, "CLOT_MODE_SO", ct);
         var parHuissier = mode.Length > 0 && !mode.Contains("LRAR", StringComparison.Ordinal);
         var codeEve = await ReglageAsync(geste, parHuissier ? "CLOT_EVE_PRO_CONVSO_HUI" : "CLOT_EVE_PRO_CONVSO_LRAR", ct);
-        bool? avecDepot = null;
-        if (codeEve.Length > 0)
-            await using (var r = await geste.LireAsync("""
-                SELECT CONVERT(bit, CASE WHEN ISNULL(R_CODEEVEPRO_AVEC_DEPOT, 0) = 1 AND R_CODEEVEPRO_CATEGORIE_DEPOT_INS IS NOT NULL THEN 1 ELSE 0 END) AS Depot
-                FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c
-                """, ct, new SqlParameter("@c", codeEve)))
-                if (await r.ReadAsync(ct)) avecDepot = r["Depot"] is true;
+        var avecDepot = codeEve.Length > 0 ? await AvecDepotAsync(geste, codeEve, ct) : null;
         if (avecDepot is null) return IssueGeste.Refuser($"L'évènement de procédure n'a pas été paramétré. {Paramjud}");
         if (avecDepot == true)
             return IssueGeste.Refuser($"Le dépôt de l'évènement {codeEve} (R_CODEEVEPRO_AVEC_DEPOT, OPE_SELECT_PC.cs:1873-1878) n'est pas repris par RIG v3 : " +
@@ -502,7 +487,6 @@ public static class EcritureCloture
         // fix-ok: mesure le 03/12/2026 (lot 8 du plan-0b5d53ce) -- la table des autres debiteurs s'appelle DEBITEUR_AUTRE dans RIG_DEV (et
         // EcrivainChangementJuge, EcrivainDebiteursMultiples) ; « v2.DEBITEUR_PC_AUTRE » n'existait nulle part : le refus ne partait jamais
         // (sonde Cloture, jumelle 2 bis : enrolement fait malgre l'autre debiteur, rouge ; vert avec ce nom).
-        var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEBITEUR_AUTRE')", ct) is int;
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "v2.CIVILITE" })
             foreach (var colonne in await RelancesRsurv.ColonnesAsync(geste, table, ct)) colonnes.Add($"{table}.{colonne}");
@@ -553,23 +537,7 @@ public static class EcritureCloture
         if (aEnroler.Count == 0) return IssueGeste.Refuser(string.Join(" ", [.. decochees, AucuneSelection]));
         // LES AUTRES DÉBITEURS DE CHAQUE PC (DEBITEUR_AUTRE, Instance.cs:1465-1489) : une partie défenderesse par débiteur, dans leur ordre
         // (DBTAT_NUM_ORDRE si la base le porte, puis DBTAT_ID_DBTAT, comme ListePcAsync). Une base sans la table : aucun autre débiteur.
-        var debiteursAutres = new Dictionary<int, List<DebiteurAutre>>();
-        if (autresDebiteurs)
-        {
-            var ordre = (await RelancesRsurv.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_NUM_ORDRE") ? "d.DBTAT_NUM_ORDRE, " : "";
-            foreach (var pc in aEnroler)
-            {
-                var liste = new List<DebiteurAutre>();
-                await using (var r = await geste.LireAsync($"""
-                    SELECT d.DBTAT_NOM_DEBITEUR, d.DBTAT_ID_ADRBS, d.DBTAT_ID_DSRCS, d.DBTAT_ID_NINSC, d.DBTAT_ID_RPRTR
-                    FROM v2.DEBITEUR_AUTRE AS d WHERE d.DBTAT_ID_PRCLL = @pc ORDER BY {ordre}d.DBTAT_ID_DBTAT
-                    """, ct, new SqlParameter("@pc", pc.Id)))
-                    while (await r.ReadAsync(ct))
-                        liste.Add(new DebiteurAutre(FormeLigne.Texte(r, "DBTAT_NOM_DEBITEUR").Trim(), EntierOuNul(r, "DBTAT_ID_ADRBS"),
-                                                    EntierOuNul(r, "DBTAT_ID_DSRCS"), EntierOuNul(r, "DBTAT_ID_NINSC"), EntierOuNul(r, "DBTAT_ID_RPRTR")));
-                debiteursAutres[pc.Id] = liste;
-            }
-        }
+        var debiteursAutres = await DebiteursAutresAsync(geste, aEnroler.Select(p => p.Id), ct);
         // Le répertoire des huissiers (la liste de colHuissier, :407 : INTERVENANT_PC_REPER de profession « HUI »), en mode huissier.
         var repertoireHuissiers = new Dictionary<int, (string Nom, int? Adresse)>();
         if (parHuissier && LectureCloture.RepertoireLisible(colonnes))
@@ -593,34 +561,14 @@ public static class EcritureCloture
         foreach (var liquidateur in aEnroler.Select(p => p.Liquidateur).Distinct().Order(StringComparer.Ordinal))
         {
             string Champ(string champ) => Saisi(GesteEcran.Cle(liquidateur, champ));
-            (int Id, string Libelle, int Compositions, int? Composition)? audience = null;
+            AudienceChoisie? audience = null;
             if (Champ(RoutesCloture.ChampDateAudience).Length == 0) erreurs.Add(SansAudience + liquidateur);
             else
             {
-                if (AudiencesV2.Date(Champ(RoutesCloture.ChampDateAudience)) is not { } dateAudience)
-                    return IssueGeste.Refuser($"« {RoutesCloture.ChampDateAudience} » du liquidateur {liquidateur} : date illisible ({Champ(RoutesCloture.ChampDateAudience)}).");
-                var heureAudience = Champ(RoutesCloture.ChampHeureAudience) is { Length: > 0 } ha ? ha : null;
-                var audiences = new List<(int Id, string Libelle, int Compositions, int? Composition)>();
-                await using (var r = await geste.LireAsync($"""
-                    SELECT a.AUDNC_ID_ADNC, {AudiencesV2.Libelle} AS Libelle,
-                           (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Compositions,
-                           (SELECT MIN(c.CMPST_ID_CMAUD) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Composition
-                    FROM v2.AUDIENCE_CABINET AS a {AudiencesV2.Jointures}
-                    WHERE a.AUDNC_DATE >= @jour AND a.AUDNC_DATE < DATEADD(day, 1, @jour) AND a.AUDNC_AUDIENCE = 1 AND (@heure IS NULL OR a.AUDNC_HEURE = @heure)
-                    ORDER BY a.AUDNC_HEURE, a.AUDNC_ID_ADNC
-                    """, ct, new SqlParameter("@jour", dateAudience), new SqlParameter("@heure", (object?)heureAudience ?? DBNull.Value)))
-                    while (await r.ReadAsync(ct))
-                        audiences.Add((Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle"),
-                                       Convert.ToInt32(r["Compositions"], CultureInfo.InvariantCulture),
-                                       r["Composition"] is DBNull ? null : Convert.ToInt32(r["Composition"], CultureInfo.InvariantCulture)));
-                var criteres = $"le {dateAudience:dd/MM/yyyy}{(heureAudience is null ? "" : $" à {heureAudience}")}";
-                if (audiences.Count == 0)
-                    return IssueGeste.Refuser($"Aucune audience {criteres} dans la base du greffe (liquidateur {liquidateur}) : RIG v2 ouvre alors la création " +
-                                              "d'audience (PROC_AUDIENCE, OPE_SELECT_PC.cs:1317-1344), un autre écran que la V3 ne reprend pas ici. Rien n'est enregistré.");
-                if (audiences.Count > 1)
-                    return IssueGeste.Refuser($"{audiences.Count} audiences correspondent au(x) critère(s), veuillez lancer la recherche. " +
-                                              $"Précisez « {RoutesCloture.ChampHeureAudience} » du liquidateur {liquidateur} ({criteres}).");
-                audience = audiences[0];
+                var (trouvee, erreur) = await AudienceDuJourAsync(geste, Champ(RoutesCloture.ChampDateAudience),
+                                                                  Champ(RoutesCloture.ChampHeureAudience) is { Length: > 0 } ha ? ha : null, "du liquidateur " + liquidateur, ct);
+                if (erreur is { } refus) return IssueGeste.Refuser(refus.Message);
+                audience = trouvee;
             }
             var classement = Champ(RoutesCloture.ChampClassement) is { Length: > 0 } tc ? tc : classementDefaut;
             if (classement.Length == 0)
@@ -640,7 +588,7 @@ public static class EcritureCloture
                                               $"(« {saisi} », liquidateur {liquidateur} : pas un huissier du répertoire du greffe.) Rien n'est enregistré.");
                 huissier = idHuissier;
             }
-            grille[liquidateur] = new LigneGrille(liquidateur, audience is { } a ? new AudienceChoisie(a.Id, a.Libelle, a.Compositions, a.Composition) : null,
+            grille[liquidateur] = new LigneGrille(liquidateur, audience,
                                                   classement, heureAppel, huissier);
         }
         // « Verif Huissier » (:1711-1726) : une ligne sans huissier dont une PC cochée n'en a pas.
@@ -649,69 +597,43 @@ public static class EcritureCloture
                 erreurs.Add($"Certaines affaires du liquidateur {ligne.Liquidateur} n'ont pas d'huissier renseigné. Vous devez renseigner le champ " +
                             $"'{RoutesCloture.ChampHuissier}' pour le liquidateur {ligne.Liquidateur}.");
         if (erreurs.Count > 0) return IssueGeste.Refuser($"{string.Join(" ", erreurs)} Rien n'est enregistré.");
-        if (string.Equals(Saisi(RoutesCloture.ChampFacturer), "oui", StringComparison.OrdinalIgnoreCase) && aEnroler.Any(p => !p.AuForfait)
-            && await EvenementsProcedureV2.FactureNonRepriseAsync(geste, new EditionsEvenementV2.Instance(0, "", null, code.Nature, code.NatAffPart, acte),
-                                                                   codeEve, "l'enrôlement sur saisine d'office", ct) is { } facture)
-            return IssueGeste.Refuser(facture);
+        // LA FACTURE DE L'ENRÔLEMENT, préparée pour chaque PC hors forfait AVANT toute écriture, au compte de la PC (ValidationUnitaire, :760-789) :
+        // ses articles sont ceux des évènements de l'instance (PreparerFactureEnrolementAsync). Écrite après la demande, plus bas.
+        var factures = new Dictionary<int, FacturationV2.Preparation>();
+        if (string.Equals(Saisi(RoutesCloture.ChampFacturer), "oui", StringComparison.OrdinalIgnoreCase))
+            foreach (var pc in aEnroler.Where(p => !p.AuForfait))
+            {
+                if (await DepotsPcV2.TrouverAsync(geste, pc.Numero, ct) is not { } compte || compte.Id != pc.Id)
+                    return IssueGeste.Refuser($"La PC n°{pc.Numero} : son numéro désigne plusieurs procédures collectives, la facture ne peut pas la retrouver. Rien n'est enregistré.");
+                // Seule la convocation est écrite à l'enrôlement sur SO (l'instance est créée sans ses évènements de création) : elle seule se facture
+                // (RIG v2 : un seul évènement, PCrow.evePro, OPE_SELECT_PC.cs:2390). Sans parties prévues (null), un nombre qui les compte est refusé ici.
+                var (preparation, refusFacture) = await PreparerFactureEnrolementAsync(geste, compte, code, acte, [codeEve], CodeProcessusEnrolement, null, [], ct);
+                if (preparation is null) return IssueGeste.Refuser($"La PC n°{pc.Numero}, facture : {refusFacture!.Motif} Rien n'est enregistré.");
+                factures[pc.Id] = preparation;
+            }
 
         // Les civilités, ôtées du début de la désignation du défendeur (Instance.cs:1451-1457).
-        var civilites = new List<string>();
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CIVILITE')", ct) is int)
-            await using (var r = await geste.LireAsync("SELECT R_CIVILITE_DEVELOPPE_EDIT, R_CIVILITE_SIMPLIFIE_EDIT FROM v2.CIVILITE ORDER BY R_CIVILITE_VALEUR", ct))
-                while (await r.ReadAsync(ct))
-                    foreach (var c in new[] { FormeLigne.Texte(r, "R_CIVILITE_DEVELOPPE_EDIT"), FormeLigne.Texte(r, "R_CIVILITE_SIMPLIFIE_EDIT") })
-                        if (c.Length > 0) civilites.Add(c);
+        var civilites = await CivilitesAsync(geste, ct);
 
         var jour = geste.Maintenant.Date;
         var traces = new List<TraceGeste>();
         var bilans = new List<EditionsEvenement.Bilan>();
         var faites = new List<string>();
         var instances = new List<string>();
+        var facturesFaites = new List<string>();
         foreach (var pc in aEnroler)
         {
             var (role, refusRole) = await CreationV2.NumeroAsync(geste, code.TypeNumRole, geste.Maintenant.Year, ct);
             if (role is null) return IssueGeste.Refuser($"{refusRole} Rien n'est enregistré.");
             var (repertoire, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", geste.Maintenant.Year, ct);
             if (repertoire is null) return IssueGeste.Refuser($"{refusRep} Rien n'est enregistré.");
-            // La désignation du défendeur PC (Instance.cs:1437-1463) : le nom du débiteur principal s'il y a d'autres débiteurs, sinon le nom de l'affaire.
-            var autres = debiteursAutres.GetValueOrDefault(pc.Id) ?? [];
-            var defendeur = autres.Count > 0 ? pc.DebiteurPrincipal ?? pc.Nom : pc.Nom;
-            foreach (var c in civilites)
-                if (defendeur.StartsWith(c, StringComparison.Ordinal)) defendeur = defendeur[c.Length..].Trim();
-            var nom = CreationV2.NomCourant(demandeur, defendeur);
-
-            var affaire = await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
-            var instance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
-            {
-                ["INSTN_ID_AFFRE"] = affaire, ["INSTN_ID_PRCLL"] = pc.Id, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = code.Nature,
-                ["INSTN_NAT_AFF_PART"] = code.NatAffPart, ["INSTN_CODE_ACTE_PROCE"] = acte, ["INSTN_DATE_ACTE"] = jour, ["INSTN_DATE_SAISINE_GREFFE"] = jour,
-                ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
-                ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom,
-                ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-            }, ct);
-            // Les parties (Instance.cs:1437-1489) : le demandeur ; le défendeur PC (ordre 1) ; un défendeur par autre débiteur (ordre 2, 3...),
-            // avec son adresse, son dossier, son non-inscrit et son répertoire (RIG v2 : une partie par débiteur, LiaisonEntiteOrigine = le débiteur).
-            var parties = new List<(string Civilite, string Designation, string Qualif, short Ordre, int? Adresse, int? Dossier, int? NonInscrit, int? Repertoire)>
-            {
-                (civiliteDemandeur, demandeur, "D", 1, null, null, null, null),
-                ("PM", defendeur, "F", 1, pc.Adresse, pc.Dossier, pc.NonInscrit, pc.Repertoire),
-            };
-            for (var i = 0; i < autres.Count; i++)
-            {
-                var nomAutre = autres[i].Nom;
-                foreach (var civ in civilites)
-                    if (nomAutre.StartsWith(civ, StringComparison.Ordinal)) nomAutre = nomAutre[civ.Length..].Trim();
-                parties.Add(("PM", nomAutre, "F", (short)(i + 2), autres[i].Adresse, autres[i].Dossier, autres[i].NonInscrit, autres[i].Repertoire));
-            }
-            foreach (var (civilite, designation, qualif, ordre, adresseP, dossierP, nonInscritP, repertoireP) in parties)
-                await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
-                {
-                    ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = ordre, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
-                    ["PRT_NOM"] = designation, ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                    ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_ID_ADRBS"] = adresseP, ["PRT_ID_DSRCS"] = dossierP,
-                    ["PRT_ID_NINSC"] = nonInscritP, ["PRT_ID_RPRTR"] = repertoireP,
-                }, ct);
-
+            var parties = PartiesDe(new PartieRequete(civiliteDemandeur, demandeur, "D", 1, null, null, null, null), pc.Nom,
+                                    new DonneesPc(null, pc.DebiteurPrincipal, pc.Adresse, pc.Dossier, pc.NonInscrit, pc.Repertoire),
+                                    debiteursAutres.GetValueOrDefault(pc.Id) ?? [], civilites);
+            var ecrite = await EcrireInstanceEnrolementAsync(geste, jour, jour, code, acte, pc.Id, parties, role, repertoire, ct);
+            var affaire = ecrite.Affaire;
+            var nom = ecrite.Nom;
+            var instance = ecrite.Instance;
             var idInstance = instance.ToString(CultureInfo.InvariantCulture);
             var (idDemande, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessusEnrolement,
                 new EditionsV2.ObjetDemande(affaire, nom, role, $"{role} {repertoire}", VerrouDemandeV2.SequenceurInstance, idInstance), ct);
@@ -743,14 +665,17 @@ public static class EcritureCloture
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numero, convocation.IdSurvenu, ct, huissier is null ? null : [huissier]));
 
             // Le 4CLO de la PC survenu (:1881-1886) : le premier évènement 4CLO futur seul.
-            var examen = await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
-                WHERE EVNPR_ID_PRCLL = @pc AND EVNPR_CODE_EVE_PRO LIKE '4CLO%' AND EVNPR_SURVENU = 0 AND EVNPR_DELAI_EXPIRE = 0
-                ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
-                """, ct, new SqlParameter("@pc", pc.Id)) as int?;
-            if (examen is { } idExamen)
-                await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DATE = @d, EVNPR_SURVENU = 1 WHERE EVNPR_ID_EVNPR = @e", ct,
-                    new SqlParameter("@d", jour), new SqlParameter("@e", idExamen));
+            var examen = await QuatreClotureSurvenuAsync(geste, pc.Id, jour, ct);
+
+            // La facture de l'enrôlement, préparée plus haut, écrite après la demande (FacturationV2.EcrireAsync, au compte de la PC).
+            if (factures.TryGetValue(pc.Id, out var preparation))
+            {
+                var (facturee, clientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
+                    new FacturationV2.DemandeAFacturer(idDemande, numero!, affaire), ct);
+                if (facturee is null) return IssueGeste.Refuser($"La PC n°{pc.Numero}, facture : {refusEcriture} Rien n'est enregistré.");
+                traces.AddRange(facturee.Traces(clientCree));
+                facturesFaites.Add($"PC {pc.Numero} : {facturee.Message()}");
+            }
 
             faites.Add($"{role} (PC {pc.Numero}, {pc.Liquidateur}) appelée à l'{audience.Libelle} (classement {ligne.Classement}" +
                        $"{(ligne.HeureAppel is null ? "" : $", appel à {ligne.HeureAppel}")}){(huissier is null ? "" : $", huissier {huissier.Designation}")}");
@@ -769,21 +694,12 @@ public static class EcritureCloture
         // lot 1). Sans paramètre, RIG v2 avertit et enrôle quand même (:2345-2347) ; un paramètre sans maquette le fait lever (refus).
         var (idProcessus, numeroProcessus, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, null, ct);
         if (refusProcessus is not null) return IssueGeste.Refuser($"{refusProcessus} Rien n'est enregistré.");
-        string recapitulatif;
-        if (await EditionsV2.ParametreAsync(geste, ParametreRecapitulatif, ct) is null)
-            recapitulatif = " Attention ! Impossible de générer le récapitulatif des enrôlements car aucun paramètre d'édition n'y est rattaché. " +
-                            $"Veuillez contacter Amitel. Code : {ParametreRecapitulatif}";
-        else
-        {
-            var (idRecapitulatif, refusRecapitulatif) = await EditionsV2.DemandeEditionWordAsync(geste, idProcessus, ParametreRecapitulatif, ct);
-            if (refusRecapitulatif is not null) return IssueGeste.Refuser($"{refusRecapitulatif} Rien n'est enregistré.");
-            recapitulatif = $" Récapitulatif des {faites.Count} enrôlement(s) ({ParametreRecapitulatif}) dans la file des éditions, demande {numeroProcessus}.";
-            traces.Add(new TraceGeste("demande", "le récapitulatif des enrôlements sur saisine d'office", EditionsV2.Texte(idRecapitulatif), "a cree", null,
-                new { Parametre = ParametreRecapitulatif, Demande = numeroProcessus, Enrolements = faites.Count }));
-        }
+        var recapitulatif = await RecapitulatifEnrolementsAsync(geste, faites.Count, traces, "le récapitulatif des enrôlements sur saisine d'office", ct);
+        if (recapitulatif.Refus is not null) return IssueGeste.Refuser($"{recapitulatif.Refus} Rien n'est enregistré.");
 
         var message = $"Enrôlement sur saisine d'office : {faites.Count} instance(s) de clôture créée(s) : {string.Join(" ; ", faites)}. Convocation " +
-                      $"{codeEve} du {jour:dd/MM/yyyy}, examen de clôture (4CLO) survenu.{EditionsEvenement.Message(bilans)}{recapitulatif}";
+                      $"{codeEve} du {jour:dd/MM/yyyy}, examen de clôture (4CLO) survenu.{EditionsEvenement.Message(bilans)}{recapitulatif.Texte}";
+        if (facturesFaites.Count > 0) message += $" {string.Join(" ; ", facturesFaites)}.";
         if (decochees.Count > 0) message += " " + string.Join(" ", decochees);
         return IssueGeste.Ecrit(message, [.. instances], [.. traces]);
     }
@@ -1018,19 +934,27 @@ public static class EcritureCloture
     }
 
     /// <summary>
+    /// L'entité du lien de l'acte (LIEN_CODEACTEPROCE_ENTITEPC, pris sur CODE_ACTE_PROCE.R_CODEACTEPR_ENTITEPC_DEMANDEUR) : PC, DIR, ADJ, MJ/LIQ... ;
+    /// null si l'acte n'a pas de lien, ou si la base ne le porte pas. RIG v2 ne tient compte du lien que s'il existe (Lien_CodeActeProce_EntitePC != null,
+    /// OPE_ENROLEMENT_REQUETE.cs:591).
+    /// </summary>
+    internal static async Task<string?> LienEntiteActeAsync(GesteEnCours geste, string acte, CancellationToken ct)
+    {
+        if (acte.Length == 0) return null;
+        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_ENTITEPC_DEMANDEUR")) return null;
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.LIEN_CODEACTEPROCE_ENTITEPC", ct)) return null;
+        return await RelancesRsurv.Scalaire(geste,
+            "SELECT l.LCAPE_CODE FROM v2.CODE_ACTE_PROCE AS ap JOIN v2.LIEN_CODEACTEPROCE_ENTITEPC AS l " +
+            "ON l.LCAPE_CODE = ap.R_CODEACTEPR_ENTITEPC_DEMANDEUR WHERE ap.R_CODEACTEPR_VALEUR = @a", ct, new SqlParameter("@a", acte)) is string e
+            ? e.Trim() : null;
+    }
+
+    /// <summary>
     /// La requête du débiteur (RIG v2 OPE_RESULTATS.cs:676-681) : le code d'acte de l'instance dont le lien d'entité
     /// (LIEN_CODEACTEPROCE_ENTITEPC, pris sur CODE_ACTE_PROCE.R_CODEACTEPR_ENTITEPC_DEMANDEUR) est PC ou DIR n'édite que sa convocation.
     /// </summary>
     private static async Task<bool> RequeteDuDebiteurAsync(GesteEnCours geste, string acte, CancellationToken ct)
-    {
-        if (acte.Length == 0) return false;
-        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_ACTE_PROCE", ct)).Contains("R_CODEACTEPR_ENTITEPC_DEMANDEUR")) return false;
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.LIEN_CODEACTEPROCE_ENTITEPC", ct)) return false;
-        var entite = await RelancesRsurv.Scalaire(geste,
-            "SELECT l.LCAPE_CODE FROM v2.CODE_ACTE_PROCE AS ap JOIN v2.LIEN_CODEACTEPROCE_ENTITEPC AS l " +
-            "ON l.LCAPE_CODE = ap.R_CODEACTEPR_ENTITEPC_DEMANDEUR WHERE ap.R_CODEACTEPR_VALEUR = @a", ct, new SqlParameter("@a", acte));
-        return entite is string e && (e.Trim() is "PC" or "DIR");
-    }
+        => await LienEntiteActeAsync(geste, acte, ct) is "PC" or "DIR";
 
     /// <summary>Le texte d'un réglage (soc.Reglage, reprise de PARAMETRAGE), lu dans la transaction du geste ; vide s'il manque.</summary>
     internal static async Task<string> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)

@@ -295,6 +295,10 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = 'CLOTREQ')
                 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO)
                 VALUES ('CLOTREQ', N'requête de la clôture (pièce numérisée)', 'I');
+            -- La pièce numérisée de la requête, comme NGFREQ dans RIG_DEV (pièce 1, nature REQUETE, déposant MANDATAIRE ; SELECT seul, 08/12/2026).
+            IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_NATURE_DOC_GED') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_NATURE_DOC_GED varchar(10) NULL;
+            UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES = 1, R_CODEEVEPRO_NATURE_DOC_GED = 'REQUETE', R_CODEEVEPRO_TYPE_DEPOSANT_GED = 'MANDATAIRE'
+                WHERE R_CODEEVEPRO_VALEUR = 'CLOTREQ';
             -- Le code affaire de la clôture sur requête crée l'évènement CLOTREQ : la pièce numérisée de la requête y est rattachée.
             IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'FCLOT25')
                 INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_CODE_EVE_PRO_CREA) VALUES ('FCLOT25', 'CLOTREQ');
@@ -635,7 +639,386 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             LigneAttendue("P3500306", "PC JOINTE", Date(20), "- M LIQUIDATEUR A", pcJointes: "* P3500305"));
         Exiger(ecartsC.Count == 0, $"Liste préparatoire, PC enrichies : principale et jointe, dirigeants (ordre NUM_ORDRE, adresse et sans adresse), " +
                                    $"juges JC puis JCT hors mission exclu, mandataire hors mission rendu dans Liquidateurs ({string.Join(" ; ", ecartsC)})");
+
+        // 8. L'ENRÔLEMENT SUR REQUÊTE (mode 2 de RIG v2) : une requête saisie PAR PC, par lot (EcritureClotureEnrolement.cs). Quatre PC neuves, ouvertes
+        // avant 2006 (le code FCLOT25, CLOT_CODE_AFFAIRE_AV2006 : PROC_CLOT.cs:94-107), au 4CLO futur, sans instance de clôture.
+        //    3500401, 3500402 : la requête de 3500402 est incomplète -> refus PAR LOT, la ligne fautive rouge, rien d'écrit.
+        //    3500401, 3500403 : les deux requêtes complètes -> deux instances, leurs parties, leur évènement CLOTREQ et leur 4CLO survenus.
+        //    3500404 : FACTURATION « oui » sans article à facturer (CLOTREQ n'en a pas) -> la ligne rouge sur « Facturation », rien d'écrit.
+        await Sql("""
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_DATE_OUVERTURE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_DATE_OUVERTURE datetime NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NOM_DEBITEUR_PRINCIPAL') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_DEBITEUR_PRINCIPAL varchar(255) NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_ADRBS') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_ADRBS int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
+            IF OBJECT_ID(N'v2.AFFAIRE') IS NULL CREATE TABLE v2.AFFAIRE (AFFRE_ID_AFFRE int IDENTITY(1,1) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_DATE_CREATION') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_DATE_CREATION datetime NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_AFFRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NATURE_AFFAIRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NATURE_AFFAIRE varchar(10) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NAT_AFF_PART') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NAT_AFF_PART varchar(10) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_ACTE_PROCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_ACTE_PROCE varchar(10) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_ACTE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_ACTE datetime NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_SAISINE_GREFFE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_ENROLEMENT') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_ENROLEMENT datetime NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TYPE_INSTANCE varchar(2) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ETAT_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ETAT_INSTANCE varchar(1) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ETAT_INFO') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ETAT_INFO varchar(1) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUM_ROLE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUM_ROLE varchar(20) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NOM_COURANT') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NOM_COURANT varchar(255) NULL;
+            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(40) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_CIVILITE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_CIVILITE varchar(5) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_NOM') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NOM varchar(255) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_EDITION_JUGEMENT varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_EDITION_JUGEMENT varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_ADRBS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_ADRBS int NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_RPRTR') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_RPRTR int NULL;
+            IF OBJECT_ID(N'v2.CIVILITE') IS NULL CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(5) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_DEVELOPPE_EDIT varchar(60) NULL;
+            IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_SIMPLIFIE_EDIT') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_SIMPLIFIE_EDIT varchar(20) NULL;
+            IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_DEPOT') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_AVEC_DEPOT bit NULL;
+            IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_CATEGORIE_DEPOT_INS') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_CATEGORIE_DEPOT_INS varchar(5) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NATURE_AFF') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NATURE_AFF varchar(10) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_INSTANCE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NAT_AFF_PART') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NAT_AFF_PART varchar(10) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_ACTE_PRO') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_ACTE_PRO varchar(10) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_NUM_ROLE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_NUM_ROLE varchar(5) NULL;
+            IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_CODE_EVE_PRO') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_CODE_EVE_PRO varchar(40) NULL;
+            IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_TYPE_EP') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_TYPE_EP varchar(1) NULL;
+            IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_CODE_ARTICLE') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_CODE_ARTICLE varchar(20) NULL;
+            IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_NOMBRE') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_NOMBRE varchar(20) NULL;
+            IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_CONDITION') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_CONDITION varchar(255) NULL;
+            IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_NUM_ORDRE') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_NUM_ORDRE smallint NULL;
+            """, []);
+        await Sql("""
+            UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_NATURE_AFF = 'CLOT', R_CODEAFFAIR_TYPE_INSTANCE = '08', R_CODEAFFAIR_NAT_AFF_PART = '0A',
+                   R_CODEAFFAIR_TYPE_NUM_ROLE = 'JRPC', R_CODEAFFAIR_CODE_ACTE_PRO = 'REQ' WHERE R_CODEAFFAIR_VALEUR = 'FCLOT25';
+            IF NOT EXISTS (SELECT 1 FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = 'REQ') INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR) VALUES ('REQ');
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JRPC')
+                INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JRPC', YEAR(@aujourdhui), 'LAQC', 2, 'J', 5, 1);
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JGAFF')
+                INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JGAFF', YEAR(@aujourdhui), 'LAQC', 2, 'R', 5, 1);
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
+                PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE) VALUES (3500401, 2700001, 'P3500401', 'REQUETE A', 0, NULL, 0, '2005-06-01'),
+                (3500402, 2700001, 'P3500402', 'REQUETE B', 0, NULL, 0, '2005-06-01'), (3500403, 2700001, 'P3500403', 'REQUETE C', 0, NULL, 0, '2005-06-01'),
+                (3500404, 2700001, 'P3500404', 'REQUETE D', 0, NULL, 0, '2005-06-01');
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                VALUES (3500911, 3500401, '4CLOT', @jour, 0, 0, @j10), (3500912, 3500402, '4CLOT', @jour, 0, 0, @j10),
+                       (3500913, 3500403, '4CLOT', @jour, 0, 0, @j10), (3500914, 3500404, '4CLOT', @jour, 0, 0, @j10);
+            """, [("@aujourdhui", Jour), ("@jour", Jour), ("@j10", Jour.AddDays(10))]);
+
+        // LA FICHE DE L'INSTANCE (RIG v2 : une édition de type I de l'évènement de création, CEP_EDITION ; RIG_DEV : NGFREQ, FICHE_INSTANCE, DI, id 1637).
+        // Son paramètre porte la maquette 3801_FICHE_INSTANCE (EDIT_INS, source INSTANCE), lue telle quelle dans RIG_DEV (PARAMETRE_EDITION). Le CLOTREQ du banc
+        // l'a comme NGFREQ. fix-ok: cause mesurée (RIG_DEV, SELECT seul, 08/12/2026 : DEMANDE_EDITION 4435294, demande CLOT 7036656, EDIT_INS 3801_FICHE_INSTANCE sur
+        // l'instance) : le banc ne prouvait pas cette édition ; il la seed comme RIG_DEV (CEP_EDITION 1637) et la vérifie (cas 8j).
+        await Sql("""
+            IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'CLOTREQ' AND CEPED_CODE_EDITION = 'FICHE_INSTANCE')
+                INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
+                VALUES (9500151, 'CLOTREQ', 'I', 'FICHE_INSTANCE', 'DI', '');
+            IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'FICHE_INSTANCE')
+                INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
+                    PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
+                VALUES ('FICHE_INSTANCE', 'Fiche instance', 'FUSION_RIG',
+                    '<PARAMETRES CODE_PROCESSUS="EDIT_INS" TYPE_GENERATION="FUSION_RIG" LIBELLE_DOCUMENT="fiche instance" CODE_MAQUETTE="3801_FICHE_INSTANCE" IMPRESSION="0" AFFICHER_AVANT_IMPRESSION="0" CODE_ENTITE_SOURCE="INSTANCE" NE_PAS_GENERER="1" RECTO_VERSO="1" NOMBRE_EXEMPLAIRES="1" READ_ONLY="0" AGRAFAGE="0" GROUPAGE_AUTOMATIQUE="0" NON_SUPPRESSIBLE="0" />',
+                    '3801_FICHE_INSTANCE', 'fiche instance', 'FICHE', 0);
+            """, []);
+
+        // 8a. LE REFUS PAR LOT : 3500402 n'a ni date de saisine ni demandeur ; 3500401 est complète. Rien n'est écrit ; la ligne fautive est rouge sur chaque champ.
+        var avant = await EcritsRequete();
+        var valeursA = new Dictionary<string, string>();
+        Saisir(valeursA, 3500401, "2026-12-07", "REQ", "2019B27001");
+        Saisir(valeursA, 3500402, "", "REQ", "");
+        var (statutA, rA) = await EnrolerRequetes([3500401, 3500402], valeursA);
+        var apresA = await EcritsRequete();
+        Exiger(statutA == HttpStatusCode.UnprocessableEntity && rA is { Fait: false }
+               && rA.Erreurs.Any(e => e.Champ == GesteEcran.Cle("3500402", RoutesCloture.ChampDateSaisine))
+               && rA.Erreurs.Any(e => e.Champ == GesteEcran.Cle("3500402", RoutesCloture.ChampDemandeur))
+               && !rA.Erreurs.Any(e => e.Champ.StartsWith("3500401 ", StringComparison.Ordinal)) && apresA == avant,
+            $"Requête, refus par lot : 3500402 rouge sur sa date de saisine et son demandeur, 3500401 saine, RIEN d'écrit " +
+            $"(rendu {(int)statutA}, erreurs {string.Join(" ; ", (rA?.Erreurs ?? []).Select(e => e.Champ))}, écrits {avant} -> {apresA})");
+
+        // 8b. LE GESTE ACCEPTÉ, par lot : 3500401 et 3500403. Deux instances (FCLOT25, acte REQ, saisine saisie), chacune avec deux parties (D, F), sa demande
+        // « CLOT » liée à l'instance (2J) et à la PC (2P), son évènement CLOTREQ survenu et le 4CLO de sa PC survenu.
+        var valeursB = new Dictionary<string, string>();
+        Saisir(valeursB, 3500401, "2026-12-07", "REQ", "2019B27001");
+        Saisir(valeursB, 3500403, "2026-12-06", "REQ", "2021B27002");
+        var (statutB, rB) = await EnrolerRequetes([3500401, 3500403], valeursB);
+        Exiger(statutB == HttpStatusCode.OK && rB is { Fait: true } && rB.Ids.Length == 2,
+            $"Requête, geste accepté par lot : 200 et deux instances (rendu {(int)statutB} « {rB?.Message} »)");
+        var instances = await Lire("SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL IN (3500401, 3500403) AND INSTN_CODE_AFFAIRE = 'FCLOT25' AND INSTN_CODE_ACTE_PROCE = 'REQ'");
+        var parties = await Lire("SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_PRCLL IN (3500401, 3500403)");
+        var clotreq = await Lire("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_PRCLL IN (3500401, 3500403) AND e.EVNPR_CODE_EVE_PRO = 'CLOTREQ' AND e.EVNPR_SURVENU = 1");
+        var examens = await Lire("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL IN (3500401, 3500403) AND EVNPR_CODE_EVE_PRO = '4CLOT' AND EVNPR_SURVENU = 1");
+        var liensPc = await Lire("SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2P' AND DSSDM_VALEUR_SEQUENCEUR IN ('3500401', '3500403')");
+        Exiger(instances == "2" && parties == "4" && clotreq == "2" && examens == "2" && liensPc == "2",
+            $"Requête, geste accepté : deux instances FCLOT25 (acte REQ), quatre parties (D et F), deux CLOTREQ survenus, deux 4CLO survenus, deux liens 2P " +
+            $"(instances {instances}, parties {parties}, CLOTREQ {clotreq}, 4CLO {examens}, 2P {liensPc})");
+
+        // 8c. LA FACTURE SANS ARTICLE : FACTURATION « oui » sur 3500404 (CLOTREQ n'a aucun article de type I) : la ligne est rouge sur « Facturation », rien d'écrit.
+        var avantC = await EcritsRequete();
+        var valeursC = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = "oui" };
+        Saisir(valeursC, 3500404, "2026-12-07", "REQ", "2021B27002");
+        var (statutC, rC) = await EnrolerRequetes([3500404], valeursC);
+        var apresC = await EcritsRequete();
+        Exiger(statutC == HttpStatusCode.UnprocessableEntity && rC is { Fait: false }
+               && rC.Erreurs.Any(e => e.Champ == GesteEcran.Cle("3500404", RoutesCloture.ChampFacturer) && e.Message.Contains("aucun article", StringComparison.Ordinal))
+               && apresC == avantC,
+            $"Requête, facture sans article : 3500404 rouge sur « Facturation », RIEN d'écrit (rendu {(int)statutC} « {rC?.Message} », écrits {avantC} -> {apresC})");
+
+        // 8d. LA NATURE ABSENTE N'EST PAS UN REFUS EN MODE 2 : RIG v2 ne la contrôle qu'en mode 1 (OPE_SELECT_PC.cs:1671) ; en mode 2 il ne pose la nature
+        // sur l'instance que si le code en a une (OPE_ENROLEMENT_REQUETE.cs:170). Le code FCLOT25 est mis sans nature le temps du geste, puis remis à « CLOT ».
+        // 3500402, complète, est acceptée : son instance a une nature VIDE (la colonne v2.INSTANCE.INSTN_NATURE_AFFAIRE est NOT NULL, comme RIG_DEV).
+        await Sql("UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_NATURE_AFF = NULL WHERE R_CODEAFFAIR_VALEUR = 'FCLOT25';", []);
+        // Le schéma réel (RIG_DEV, la copie de dev) refuse NULL dans v2.INSTANCE.INSTN_NATURE_AFFAIRE : le banc l'impose le temps du geste (sans quoi il masque le défaut).
+        await Sql("UPDATE v2.INSTANCE SET INSTN_NATURE_AFFAIRE = '' WHERE INSTN_NATURE_AFFAIRE IS NULL; ALTER TABLE v2.INSTANCE ALTER COLUMN INSTN_NATURE_AFFAIRE varchar(10) NOT NULL;", []);
+        var valeursD = new Dictionary<string, string>();
+        Saisir(valeursD, 3500402, "2026-12-08", "REQ", "2019B27001");
+        var (statutD, rD) = await EnrolerRequetes([3500402], valeursD);
+        await Sql("UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_NATURE_AFF = 'CLOT' WHERE R_CODEAFFAIR_VALEUR = 'FCLOT25';", []);
+        await Sql("ALTER TABLE v2.INSTANCE ALTER COLUMN INSTN_NATURE_AFFAIRE varchar(10) NULL;", []); // le schéma du banc (Program.cs:453) est rétabli
+        var sansNature = await Lire("SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL = 3500402 AND INSTN_CODE_AFFAIRE = 'FCLOT25' AND INSTN_NATURE_AFFAIRE = ''");
+        Exiger(statutD == HttpStatusCode.OK && rD is { Fait: true } && sansNature == "1",
+            $"Requête, nature absente du code : acceptée comme RIG v2 (rendu {(int)statutD} « {rD?.Message} », instances sans nature {sansNature})");
+
+        // 8e. LA FACTURE D'UNE REQUÊTE, avec ses articles, et le nombre qui compte les PARTIES (CEP_ARTICLE « F », RIG v2 GetNombreArticles,
+        // OPE_ENROLEMENT_REQUETE.cs:760-786). FIXTURE : RIG_DEV n'a AUCUN article pour NGFREQ ni CONVEXCLOT (CEP_ARTICLE vide, lu le 07/12/2026) ; l'article 212
+        // est posé ICI, dans le banc, pour prouver le chemin de la facture (préparée avant l'écriture, écrite après la demande, au compte de la PC).
+        // 3500405 : une PC et un autre débiteur (SARL AUTRE DEBITEUR) : F = 2 parties, donc 212 x 2. Le geste ajoute aussi la comparaison à RIG_DEV :
+        // 2026F00688 (instance 498349) porte FCLOT, acte QAD, type 08, nature d'affaire partie 0A, état 0, état d'info 1, et trois parties au plus.
+        await Sql(Colonnes("v2.ARTICLE_UTILISE", ("ARTUT_CODE_ARTICLE", "varchar(32)"), ("ARTUT_QUANTITE", "smallint"), ("ARTUT_PRIX_UHT", "money"),
+                           ("ARTUT_TAUX_TVA", "real"), ("ARTUT_NUMERO_FACTURE", "varchar(25)"), ("ARTUT_NUM_DEMANDE", "varchar(11)"), ("ARTUT_LIBELLE", "varchar(512)"),
+                           ("ARTUT_COMMENTAIRE", "varchar(8000)"), ("ARTUT_DATE_CREATION", "datetime"), ("ARTUT_ID_CLIEN", "int"), ("ARTUT_ID_UTLST", "int"),
+                           ("ARTUT_ID_TITRE_LIE", "int"), ("ARTUT_MONTANT_INPI", "money"), ("ARTUT_MONTANT_BODACC", "money"), ("ARTUT_MONTANT_AUTRE", "money"))
+                  + Colonnes("v2.FACTURE", ("FACTU_MONTANT_TTC", "money"), ("FACTU_DATE_CREATION", "datetime"), ("FACTU_ID_UTLST", "int"),
+                           ("FACTU_DESIGNATION_FACTURATION", "varchar(255)"), ("FACTU_LIGNE_ADRESSE_FACTURATION", "varchar(255)"),
+                           ("FACTU_SUITE_ADRESSE_FACTURATION", "varchar(255)"), ("FACTU_CODE_POSTAL_FACTURATION", "varchar(10)"),
+                           ("FACTU_LOCALITE_POSTALE_FACTURATION", "varchar(255)"), ("FACTU_PAYS_FACTURATION", "varchar(3)"), ("FACTU_MONTANT_TVA", "money"),
+                           ("FACTU_ALATTENTION", "varchar(255)"), ("FACTU_COMMENTAIRE", "varchar(8000)"), ("FACTU_RCS", "varchar(255)"),
+                           ("FACTU_REFERENCES_CLIENT", "varchar(255)"), ("FACTU_ENCAISS", "bit"), ("FACTU_GESTCOM", "bit"), ("FACTU_NIVEAU_RELANCE", "tinyint"),
+                           ("FACTU_ID_PYEUR", "int"), ("FACTU_ID_ADRBS", "int"), ("FACTU_GLOBAL", "bit"), ("FACTU_INS", "bit"), ("FACTU_MASSE", "bit"),
+                           ("FACTU_NUMERO_GED_DONNEES_XML", "varchar(40)"))
+                  + """
+            IF OBJECT_ID(N'v2.ARTICLE_TVA') IS NULL CREATE TABLE v2.ARTICLE_TVA (ARTTV_ID_ARTTV int NOT NULL PRIMARY KEY, ARTTV_CODE varchar(10) NOT NULL, ARTTV_TAUX_TVA real NULL, ARTTV_DATE_APPLICATION datetime NULL);
+            IF OBJECT_ID(N'v2.ARTICLE_GROUPE') IS NULL CREATE TABLE v2.ARTICLE_GROUPE (ARTGR_ID_ARTGR int NOT NULL PRIMARY KEY, ARTGR_TYPE_ARTICLE varchar(10) NOT NULL, ARTGR_ID_ARTTV int NOT NULL);
+            IF OBJECT_ID(N'v2.ARTICLE_COMPOSITION') IS NULL CREATE TABLE v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE int NOT NULL, X_ARTCP_ID_ARTCL_FILS int NOT NULL, X_ARTCP_QUANTITE int NULL);
+            IF OBJECT_ID(N'v2.PAYEUR') IS NULL CREATE TABLE v2.PAYEUR (PYEUR_ID_PYEUR int NOT NULL PRIMARY KEY, PYEUR_ID_CLIEN int NULL, PYEUR_ABREGE varchar(16) NULL, PYEUR_LIBELLE varchar(100) NULL,
+                PYEUR_LIGNE_ADRESSE varchar(255) NULL, PYEUR_SUITE_ADRESSE varchar(255) NULL, PYEUR_CODE_POSTAL varchar(32) NULL, PYEUR_LOCALITE_POSTALE varchar(255) NULL,
+                PYEUR_IS_PRINCIPAL bit NULL, PYEUR_IS_ACTIF bit NULL, PYEUR_DATE_CREATION datetime NULL);
+            IF OBJECT_ID(N'v2.ARTICLE') IS NULL CREATE TABLE v2.ARTICLE (ARTCL_ID_ARTCL int NOT NULL PRIMARY KEY, ARTCL_CODE_ARTICLE_RIG varchar(18) NOT NULL, ARTCL_LIBELLE varchar(512) NOT NULL, ARTCL_PRIX_UHT money NOT NULL, ARTCL_TYPE_ARTICLE varchar(10) NOT NULL, ARTCL_DATE_APPLICATION datetime NOT NULL, ARTCL_STATUT varchar(1) NULL, ARTCL_ID_ARTGR int NULL);
+            IF OBJECT_ID(N'v2.DEBITEUR_AUTRE') IS NULL CREATE TABLE v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT int NOT NULL PRIMARY KEY, DBTAT_ID_PRCLL int NULL, DBTAT_NOM_DEBITEUR varchar(255) NULL, DBTAT_ID_ADRBS int NULL, DBTAT_ID_DSRCS int NULL, DBTAT_ID_NINSC int NULL, DBTAT_ID_RPRTR int NULL);
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_CLIEN') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_CLIEN int NULL;
+            """ + Colonnes("v2.PROCEDURE_COLLECTIVE", ("PRCLL_ID_PYEUR", "int"), ("PRCLL_TYPE_PATRIMOINE_EI", "varchar(2)"),
+                           ("PRCLL_INSCRIT_REGISTRE_METIER", "bit"), ("PRCLL_DATE_CESS_PAIEMENT", "datetime")), []);
+        await Sql("""
+            -- Le compte PC de 3500405 (rec.Client, comme Program.cs:139-143) : la facture le lit actif (FacturationV2.ClientActifAsync).
+            SET IDENTITY_INSERT rec.Client ON;
+            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb)
+            VALUES (6500005, 'CPCE', '411650005', 'CABINET PC E', NULL, 'C', NULL, 1, 0);
+            INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES (6500005, '5 RUE DU BANC', '75001', 'PARIS', 1);
+            SET IDENTITY_INSERT rec.Client OFF;
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
+                PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE, PRCLL_ID_CLIEN) VALUES (3500405, 2700001, 'P3500405', 'REQUETE E', 0, NULL, 0, '2005-06-01', 6500005);
+            -- Le prochain identifiant libre : les requêtes écrites plus haut (8b, 8d) ont déjà pris 3500915 et au-delà (MAX + 1, comme le socle).
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) + 1, 3500405, '4CLOT', @jour, 0, 0, @j10 FROM v2.EVENEMENT_PROCEDURE;
+            INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_NOM_DEBITEUR) VALUES (9500501, 3500405, 'SARL AUTRE DEBITEUR');
+            INSERT INTO v2.ARTICLE_TVA (ARTTV_ID_ARTTV, ARTTV_CODE, ARTTV_TAUX_TVA, ARTTV_DATE_APPLICATION) VALUES (9500901, 'N20', 20, '20140101');
+            INSERT INTO v2.ARTICLE_GROUPE (ARTGR_ID_ARTGR, ARTGR_TYPE_ARTICLE, ARTGR_ID_ARTTV) VALUES (9500801, 'PR', 9500901);
+            INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_ID_ARTGR)
+                VALUES (9500001, '212', 'Certificat de non-inscription (banc)', 1.30, 'PR', '20070101', 'A', 9500801);
+            IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = 'CLOTREQ')
+                INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
+                VALUES (9500101, 'CLOTREQ', 'I', '212', 'F', '', 1);
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'FACV3')
+                INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('FACV3', YEAR(@aujourdhui), 'LAQC', 2, 'V', 6, 1);
+            """, [("@aujourdhui", Jour), ("@jour", Jour), ("@j10", Jour.AddDays(10))]);
+        var valeursE = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = "oui" };
+        Saisir(valeursE, 3500405, "2026-12-07", "REQ", "2019B27001");
+        var (statutE, rE) = await EnrolerRequetes([3500405], valeursE);
+        var partiesE = await Lire("SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_PRCLL = 3500405");
+        var quantiteE = await Lire("SELECT COALESCE(SUM(a.ARTUT_QUANTITE), 0) FROM v2.ARTICLE_UTILISE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = a.ARTUT_ID_AFFRE WHERE i.INSTN_ID_PRCLL = 3500405 AND a.ARTUT_CODE_ARTICLE = '212'");
+        var facturesE = await Lire("SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = 6500005 AND EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = a.ARTUT_ID_AFFRE WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE AND i.INSTN_ID_PRCLL = 3500405)");
+        var comparable = await Lire("SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL = 3500405 AND INSTN_CODE_AFFAIRE = 'FCLOT25' AND INSTN_CODE_ACTE_PROCE = 'REQ' AND INSTN_TYPE_INSTANCE = '08' AND INSTN_NAT_AFF_PART = '0A' AND INSTN_ETAT_INSTANCE = '0' AND INSTN_ETAT_INFO = '1'");
+        Exiger(statutE == HttpStatusCode.OK && rE is { Fait: true } && partiesE == "3" && quantiteE == "2" && facturesE == "1" && comparable == "1",
+            $"Requête, facture avec articles : 200, trois parties (D, F, F autre débiteur), article 212 x2 (F compté : PC et autre débiteur), une facture au compte " +
+            $"de la PC, instance comparable à RIG_DEV (type 08, nature partie 0A, état 0, info 1) (rendu {(int)statutE} « {rE?.Message} », parties {partiesE}, " +
+            $"quantité {quantiteE}, factures {facturesE}, comparable {comparable})");
+
+        // 8f. LA FACTURE SAISIE PAR LIGNE (« Articles » : le tableau de facturation de RIG v2, OPE_ENROLEMENT_REQUETE.cs:776-790, ouvert quand aucun article
+        // ne vient des évènements). RIG_DEV n'a AUCUN article pour CLOTREQ : le lien CLOTREQ -> 212 posé en 8e est retiré le temps de ce bloc (sans quoi son
+        // article s'ajouterait aux lignes saisies), puis rétabli. Deux PC neuves, un compte PC (CPCF) : 3500406 « 212 x 2 » (3,12 TTC), 3500407 « 212 »
+        // (1,56 TTC). Les refus suivants sont rouges sur « Articles », et rien n'est écrit.
+        await Sql("""
+            SET IDENTITY_INSERT rec.Client ON;
+            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb)
+            VALUES (6500006, 'CPCF', '411650006', 'CABINET PC F', NULL, 'C', NULL, 1, 0);
+            INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES (6500006, '6 RUE DU BANC', '75002', 'PARIS', 1);
+            SET IDENTITY_INSERT rec.Client OFF;
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
+                PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE, PRCLL_ID_CLIEN) VALUES (3500406, 2700001, 'P3500406', 'REQUETE F', 0, NULL, 0, '2005-06-01', 6500006),
+                (3500407, 2700001, 'P3500407', 'REQUETE G', 0, NULL, 0, '2005-06-01', 6500006);
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) + 1, 3500406, '4CLOT', @jour, 0, 0, @j10 FROM v2.EVENEMENT_PROCEDURE;
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) + 1, 3500407, '4CLOT', @jour, 0, 0, @j10 FROM v2.EVENEMENT_PROCEDURE;
+            DELETE FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = 'CLOTREQ';
+            """, [("@jour", Jour), ("@j10", Jour.AddDays(10))]);
+        async Task<string> EcritsSaisis() => await Lire("""
+            SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL IN (3500406, 3500407))) + '|' +
+                   CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_PRCLL IN (3500406, 3500407))) + '|' +
+                   CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 6500006))
+            """);
+        // Un refus de la ligne « Articles » : rouge sur CE champ de CETTE PC, et rien d'écrit (les demandes CLOT et les écritures comptées avant et après).
+        async Task RefusArticles(string quoi, int pc, string saisie, string attendu)
+        {
+            var id = pc.ToString(CultureInfo.InvariantCulture);
+            var avantRefus = await EcritsSaisis();
+            var avantGeste = await EcritsRequete();
+            var valeurs = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = "oui" };
+            Saisir(valeurs, pc, "2026-12-07", "REQ", "2021B27002");
+            valeurs[GesteEcran.Cle(id, RoutesCloture.ChampArticles)] = saisie;
+            var (statut, r) = await EnrolerRequetes([pc], valeurs);
+            Exiger(statut == HttpStatusCode.UnprocessableEntity && r is { Fait: false }
+                   && r.Erreurs.Any(e => e.Champ == GesteEcran.Cle(id, RoutesCloture.ChampArticles) && e.Message.Contains(attendu, StringComparison.Ordinal))
+                   && await EcritsSaisis() == avantRefus && await EcritsRequete() == avantGeste,
+                $"Requête, {quoi} : 422, rouge sur « Articles » de la PC {pc} (« {attendu} »), RIEN d'écrit (rendu {(int)statut} « {r?.Message} », " +
+                $"erreurs {string.Join(" ; ", (r?.Erreurs ?? []).Select(e => $"{e.Champ} : {e.Message}"))})");
+        }
+
+        // 8f-2 LES REFUS, chacun rouge sur « Articles » (ou « Facturation ») et sans rien d'écrit : un code absent des tarifs, une quantité nulle, une
+        // ligne illisible, une PC au forfait (jamais facturée, ses articles seraient perdus), et une facture sans article du tout.
+        await RefusArticles("code absent des tarifs", 3500406, "999999", "absent des tarifs");
+        await RefusArticles("quantité nulle", 3500406, "212 x 0", "au moins 1");
+        await RefusArticles("ligne illisible", 3500406, "212 x deux", "illisible");
+        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_FORFAIT_FACTURE = 1 WHERE PRCLL_ID_PRCLL = 3500406;", []);
+        await RefusArticles("PC au forfait", 3500406, "212", "au forfait");
+        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_FORFAIT_FACTURE = 0 WHERE PRCLL_ID_PRCLL = 3500406;", []);
+        var avantSansArticle = await EcritsSaisis();
+        var valeursH = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = "oui" };
+        Saisir(valeursH, 3500407, "2026-12-07", "REQ", "2019B27001");
+        var (statutH, rH) = await EnrolerRequetes([3500407], valeursH);
+        Exiger(statutH == HttpStatusCode.UnprocessableEntity && rH is { Fait: false }
+               && rH.Erreurs.Any(e => e.Champ == GesteEcran.Cle("3500407", RoutesCloture.ChampFacturer) && e.Message.Contains("aucun article", StringComparison.Ordinal))
+               && await EcritsSaisis() == avantSansArticle,
+            $"Requête, facture sans aucun article : 422, rouge sur « Facturation » de la PC 3500407, RIEN d'écrit (rendu {(int)statutH} « {rH?.Message} »)");
+
+        // 8f-3 LE GESTE ACCEPTÉ, par lot : deux PC, chacune avec SES articles (3500406 « 212 x 2 », 3500407 « 212 »), FACTURATION cochée. Les refus
+        // ci-dessus n'ont rien écrit : ces deux PC sont encore vierges.
+        var valeursF = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = "oui" };
+        Saisir(valeursF, 3500406, "2026-12-07", "REQ", "2021B27002");
+        Saisir(valeursF, 3500407, "2026-12-07", "REQ", "2019B27001");
+        valeursF[GesteEcran.Cle("3500406", RoutesCloture.ChampArticles)] = "212 x 2";
+        valeursF[GesteEcran.Cle("3500407", RoutesCloture.ChampArticles)] = "212";
+        var (statutF, rF) = await EnrolerRequetes([3500406, 3500407], valeursF);
+        var lignesFacture = await Lire("""
+            SELECT STRING_AGG(CONCAT(i.INSTN_ID_PRCLL, ':', a.ARTUT_QUANTITE, ':', CAST(f.FACTU_MONTANT_TTC AS decimal(10, 2)), ':', f.FACTU_ID_CLIEN), ' ; ')
+                   WITHIN GROUP (ORDER BY i.INSTN_ID_PRCLL)
+            FROM v2.ARTICLE_UTILISE AS a
+            JOIN v2.INSTANCE AS i ON i.INSTN_ID_AFFRE = a.ARTUT_ID_AFFRE
+            JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
+            WHERE i.INSTN_ID_PRCLL IN (3500406, 3500407) AND a.ARTUT_CODE_ARTICLE = '212'
+            """);
+        var apresSaisi = await EcritsSaisis();
+        Exiger(statutF == HttpStatusCode.OK && rF is { Fait: true } && rF.Ids.Length == 2
+               && lignesFacture == "3500406:2:3.12:6500006 ; 3500407:1:1.56:6500006" && apresSaisi == "2|4|2",
+            $"Requête, facture saisie par ligne : 200, deux instances, quatre parties, deux factures au compte CPCF, chacune à ses articles " +
+            $"(3500406 : 212 x2 = 3,12 TTC ; 3500407 : 212 x1 = 1,56 TTC) (rendu {(int)statutF} « {rF?.Message} », lignes « {lignesFacture} », écrits {apresSaisi})");
+
+        // Le lien CLOTREQ -> 212 rétabli (8e et les contrôles suivants s'appuient dessus).
+        await Sql("IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = 'CLOTREQ') INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES (9500101, 'CLOTREQ', 'I', '212', 'F', '', 1);", []);
+
+        // 8g. LE DÉPOSANT DE LA PIÈCE NUMÉRISÉE (OPE_ENROLEMENT_REQUETE.cs:588-601) : l'acte QAD a un lien d'entité (ADJ, sans liste : il n'est pas débiteur) et
+        // le demandeur saisi n'en a aucun : le CLOTREQ porte « AUTRE » et pour nom le demandeur. L'acte REQ n'a pas de lien : son CLOTREQ (3500405, 8e) garde le
+        // déposant du code. L'adresse du défendeur est celle de la PC (371686 : RIG_DEV, PARTIE F de 2026F00688 = PRCLL_ID_ADRBS de sa PC).
+        await Sql("""
+            IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_NATURE_DOC_GED') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_NATURE_DOC_GED varchar(10) NULL;
+            IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_NOM_DEPOSANT_GED') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_NOM_DEPOSANT_GED varchar(255) NULL;
+            IF NOT EXISTS (SELECT 1 FROM v2.CODE_ACTE_PROCE WHERE R_CODEACTEPR_VALEUR = 'QAD') INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR, R_CODEACTEPR_ENTITEPC_DEMANDEUR) VALUES ('QAD', 'ADJ');
+            IF NOT EXISTS (SELECT 1 FROM v2.LIEN_CODEACTEPROCE_ENTITEPC WHERE LCAPE_CODE = 'ADJ') INSERT INTO v2.LIEN_CODEACTEPROCE_ENTITEPC (LCAPE_CODE) VALUES ('ADJ');
+            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_ADRBS = 371686 WHERE PRCLL_ID_PRCLL = 3500404;
+            """, []);
+        var valeursG = new Dictionary<string, string>();
+        Saisir(valeursG, 3500404, "2026-12-07", "QAD", "2019B27001");
+        var (statutG, rG) = await EnrolerRequetes([3500404], valeursG);
+        var avecLien = await Lire("SELECT ISNULL(e.EVNPR_TYPE_DEPOSANT_GED, '-') + '|' + ISNULL(e.EVNPR_NOM_DEPOSANT_GED, '-') + '|' + ISNULL(e.EVNPR_NATURE_DOC_GED, '-') "
+                                  + "FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_PRCLL = 3500404 AND e.EVNPR_CODE_EVE_PRO = 'CLOTREQ'");
+        var sansLien = await Lire("SELECT ISNULL(e.EVNPR_TYPE_DEPOSANT_GED, '-') + '|' + ISNULL(e.EVNPR_NOM_DEPOSANT_GED, '-') + '|' + ISNULL(e.EVNPR_NATURE_DOC_GED, '-') "
+                                  + "FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_PRCLL = 3500405 AND i.INSTN_CODE_ACTE_PROCE = 'REQ' AND e.EVNPR_CODE_EVE_PRO = 'CLOTREQ'");
+        var adresse = await Lire("SELECT ISNULL(CONVERT(varchar(12), p.PRT_ID_ADRBS), '-') FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN "
+                                 + "WHERE i.INSTN_ID_PRCLL = 3500404 AND p.PRT_QUALIF_PARTIE = 'F' AND p.PRT_NUM_ORDRE = 1");
+        // Le nom du déposant est la désignation du DEMANDEUR tel que la base la porte (la partie D lue, 8i), non la saisie.
+        var designationD = await Lire("SELECT ISNULL(p.PRT_DESIGNATION, '-') FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN "
+                                      + "WHERE i.INSTN_ID_PRCLL = 3500404 AND p.PRT_QUALIF_PARTIE = 'D'");
+        Exiger(statutG == HttpStatusCode.OK && rG is { Fait: true } && avecLien == $"AUTRE|{designationD}|REQUETE" && designationD.Contains("ALPHA BASE", StringComparison.Ordinal)
+               && sansLien == "MANDATAIRE|-|REQUETE" && adresse == "371686",
+            $"Pièce numérisée : à l'acte QAD (lien ADJ), le CLOTREQ a pour déposant AUTRE et pour nom le demandeur de la base, « type|nom|nature » = « {avecLien} » ; " +
+            $"à l'acte REQ (sans lien), celui du code, « {sansLien} » ; adresse du défendeur = celle de la PC « {adresse} » (rendu {(int)statutG} « {rG?.Message} »)");
+
+        // 8h. LE DEMANDEUR EST UNE ENTITÉ DE LA BASE : un numéro de gestion qui ne désigne aucun dossier RCS est rouge sur « Demandeur », et RIEN n'est écrit.
+        // La PC 3500408 (un 4CLOT futur, sans instance) reçoit la requête : seul le demandeur est fautif.
+        await Sql("""
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
+                PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE) VALUES (3500408, 2700001, 'P3500408', 'REQUETE H', 0, NULL, 0, '2005-06-01');
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                SELECT ISNULL(MAX(EVNPR_ID_EVNPR), 0) + 1, 3500408, '4CLOT', @jour, 0, 0, @j10 FROM v2.EVENEMENT_PROCEDURE;
+            """, [("@jour", Jour), ("@j10", Jour.AddDays(10))]);
+        var avantH = await EcritsRequete();
+        var valeursH8 = new Dictionary<string, string>();
+        Saisir(valeursH8, 3500408, "2026-12-07", "REQ", "2099B99999");
+        var (statutH8, rH8) = await EnrolerRequetes([3500408], valeursH8);
+        var apresH8 = await EcritsRequete();
+        Exiger(statutH8 == HttpStatusCode.UnprocessableEntity && rH8 is { Fait: false }
+               && rH8.Erreurs.Any(e => e.Champ == GesteEcran.Cle("3500408", RoutesCloture.ChampDemandeur) && e.Message.Contains("ne désigne aucun dossier RCS", StringComparison.Ordinal))
+               && apresH8 == avantH,
+            $"Requête, demandeur inconnu : « 2099B99999 » ne désigne aucun dossier RCS, 3500408 rouge sur « Demandeur », RIEN d'écrit " +
+            $"(rendu {(int)statutH8} « {rH8?.Message} », écrits {avantH} -> {apresH8})");
+
+        // 8i. LA PARTIE D EST LIÉE AU DOSSIER DE LA BASE (et non à la saisie) : 3500404 a pour demandeur le dossier 2019B27001 (rec.DossierRcs 2700001, entreprise
+        // 2700001, personne morale) : la partie D porte ce dossier, cette entreprise et la civilité PM (OPE_ENROLEMENT_REQUETE.cs:309-353, InjonctionsIsurv.DossierAsync).
+        var lienD = await Lire("SELECT CONCAT(ISNULL(CONVERT(varchar(12), p.PRT_ID_DSRCS), '-'), '|', ISNULL(CONVERT(varchar(12), p.PRT_ID_RPRTR), '-'), '|', "
+                               + "ISNULL(p.PRT_CIVILITE, '-')) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN "
+                               + "WHERE i.INSTN_ID_PRCLL = 3500404 AND p.PRT_QUALIF_PARTIE = 'D'");
+        Exiger(lienD == "2700001|2700001|PM", $"Requête, demandeur lié à son dossier RCS : la partie D de 3500404 porte « dossier|entreprise|civilité » = « {lienD} » (attendu 2700001|2700001|PM)");
+
+        // 8j. LA FICHE DE L'INSTANCE : l'édition de l'évènement de création (CLOTREQ, CEP_EDITION « FICHE_INSTANCE », type I) est posée sur la demande « CLOT »
+        // de chaque instance (2J), comme RIG_DEV (3801_FICHE_INSTANCE, EDIT_INS, source INSTANCE). Les deux instances de 8b en ont une chacune.
+        var fiches = await Lire("SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMNED_ID_DMND "
+                                + "WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR IN (SELECT CONVERT(varchar(20), i.INSTN_ID_INSTN) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL IN (3500401, 3500403)) "
+                                + "AND d.DMNED_CODE_MAQUETTE = '3801_FICHE_INSTANCE' AND d.DMNED_CODE_PROCESSUS = 'EDIT_INS' AND d.DMNED_CODE_ENTITE_SOURCE = 'INSTANCE'");
+        Exiger(fiches == "2", $"Requête, fiche de l'instance : une édition 3801_FICHE_INSTANCE (EDIT_INS, source INSTANCE) sur la demande de chacune des deux instances de 8b (rendu {fiches})");
     }
+
+    /// <summary>« IF COL_LENGTH ... ALTER TABLE ... ADD » : une colonne NULLABLE par (nom, type) absente de la table (le schéma du banc reste minimal).</summary>
+    private static string Colonnes(string table, params (string Nom, string Type)[] colonnes)
+        => string.Concat(colonnes.Select(c => $"IF COL_LENGTH('{table}', '{c.Nom}') IS NULL ALTER TABLE {table} ADD {c.Nom} {c.Type} NULL;\n"));
+
+    /// <summary>L'« Enrôlement sur requête » (mode 2 de RIG v2) des PC <paramref name="ids"/>, une requête par PC : route POST, geste « Créer », comme l'écran.</summary>
+    private async Task<(HttpStatusCode Statut, ResultatGeste? R)> EnrolerRequetes(int[] ids, Dictionary<string, string> valeurs)
+    {
+        var reponse = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesCloture.EnrolementRequete, Greffe),
+            new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur requête" }, Json);
+        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ResultatGeste>(Json));
+    }
+
+    /// <summary>La requête d'une PC telle que l'écran l'envoie : chaque champ sous « n° de PC › champ » (RoutesCloture, lot 36).</summary>
+    private static void Saisir(Dictionary<string, string> valeurs, int pc, string saisine, string acte, string demandeur)
+    {
+        var id = pc.ToString(CultureInfo.InvariantCulture);
+        valeurs[GesteEcran.Cle(id, RoutesCloture.ChampDateSaisine)] = saisine;
+        valeurs[GesteEcran.Cle(id, RoutesCloture.ChampActeSaisine)] = acte;
+        valeurs[GesteEcran.Cle(id, RoutesCloture.ChampDemandeur)] = demandeur;
+    }
+
+    /// <summary>Les écritures de l'enrôlement sur requête : instances, parties, évènements CLOTREQ et demandes « CLOT » (comptés avant et après).</summary>
+    private async Task<string> EcritsRequete() => await Lire(
+        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL IN (3500401, 3500402, 3500403, 3500404))) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_PRCLL IN (3500401, 3500402, 3500403, 3500404))) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'CLOTREQ')) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CLOT'))");
 
     /// <summary>Le fichier de données d'une demande d'édition, tel que le service le relit : la GED (GDRG_FICHIER, un zip d'un seul XML, ISO-8859-1).</summary>
     private async Task<XDocument> DocumentDe(string numeroFlux)

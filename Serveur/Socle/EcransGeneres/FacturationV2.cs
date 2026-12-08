@@ -280,14 +280,9 @@ internal static class FacturationV2
                 // La composition d'un titre (« ↳ ») suit son titre : elle n'est pas relue. Sinon, le code et la quantité (ce qui précède le
                 // premier « · ») et le commentaire (ce qui suit « · commentaire : »).
                 if (ligne.StartsWith(Compose, StringComparison.Ordinal)) continue;
-                var m = CodeQuantite.Match(ligne.Split(" · ", 2)[0].Trim());
-                var quantite = 1;
-                if (!m.Success || (m.Groups["quantite"].Success
-                                   && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
+                if (LireLigneArticle(ligne) is not { } article)
                     return (null, Erreur(ChampArticles, $"la ligne « {ligne} » est illisible : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."));
-                var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
-                var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
-                saisis.Add(new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null));
+                saisis.Add(article);
             }
         }
 
@@ -412,6 +407,35 @@ internal static class FacturationV2
     /// entre deux blancs) ou « code×quantité ». Un X DANS le code n'est pas un séparateur : RIG_DEV a 61 codes actifs qui en portent un
     /// (26-REFX, 26-OPTAXE, 26-GREFEX...).</summary>
     private static readonly Regex CodeQuantite = new(@"^(?<code>[^\s×·]+)(?:(?:\s+[xX]\s+|\s*×\s*)(?<quantite>[+-]?\d+))?$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Une ligne de « Articles » lue : le code et la quantité (1 si absente), le commentaire (« · commentaire : »). Sert le tableau de facturation de
+    /// l'étape (PreparerAsync) et la saisie par ligne de l'enrôlement sur requête (EcritureClotureEnrolement). Null si la ligne est illisible.
+    /// </summary>
+    internal static ArticleDemande? LireLigneArticle(string ligne)
+    {
+        var m = CodeQuantite.Match(ligne.Split(" · ", 2)[0].Trim());
+        var quantite = 1;
+        if (!m.Success || (m.Groups["quantite"].Success
+                           && !int.TryParse(m.Groups["quantite"].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantite)))
+            return null;
+        var i = ligne.IndexOf(SeparateurCommentaire, StringComparison.Ordinal);
+        var commentaire = i < 0 ? "" : ligne[(i + SeparateurCommentaire.Length)..].Trim();
+        return new ArticleDemande(m.Groups["code"].Value, quantite, commentaire.Length > 0 ? commentaire : null);
+    }
+
+    /// <summary>
+    /// Le motif pour lequel un article ne se tarife pas (TarifierLignesAsync : même correspondance du code, même lecture de l'article), null s'il se
+    /// tarife : absent ou en sommeil dans les tarifs du greffe, ou ni PR ni TI (RIG v2 ne le facture pas). Lu avant toute écriture, pour que la
+    /// ligne fautive soit rouge sur son champ, et non ignorée en silence (« non facturés » de Preparation.Ignores).
+    /// </summary>
+    internal static async Task<string?> RefusArticleAsync(GesteEnCours geste, string code, DateTime dateReference, CancellationToken ct)
+    {
+        var correspondant = await CorrespondanceAsync(geste, code, dateReference, ct);
+        if (correspondant is null || await ArticlesTarifaires.ArticleAsync(geste, correspondant, ct) is not { } article)
+            return $"« {code} » est absent des tarifs du greffe, ou en sommeil.";
+        return article.Type is "PR" or "TI" ? null : $"« {code} » n'est ni un article PR ni un titre TI : il ne se facture pas.";
+    }
 
     /// <summary>Une ligne de « Facturation › Articles » proposée par « Vérifier » : « code [x quantité] · libellé · prix HT · TVA · TTC
     /// [· commentaire : texte] » -- relue telle quelle par « Créer » (code, quantité, commentaire).</summary>
@@ -1109,6 +1133,10 @@ internal static class FacturationV2
         }
     }
 
+    /// <summary>Une partie PRÉVUE d'une instance pas encore écrite (sa qualité D, F ou I, sa désignation, son adresse) : un nombre qui compte les
+    /// parties s'en sert à la place de la table PARTIE (enrôlement sur requête, lot 36 du plan-0b5d53ce : les parties s'écrivent après la facture préparée).</summary>
+    internal sealed record PartiePrevue(string Qualif, string? Designation, int? Adresse);
+
     /// <summary>
     /// EvenementProcedure.CreateArticles (RigMetier JUDICIAIRE\EvenementProcedure.cs:2443-2493) pour une instance : les articles CEP_ARTICLE
     /// de type « I » du code <paramref name="codeEve"/> (listTypeEP, :2392-2400) dont la condition est remplie (AnalyseCondition : la lecture
@@ -1131,6 +1159,18 @@ internal static class FacturationV2
                     Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE"));
             }
         if (inst is null) return (null, $"L'instance {idInstance} n'existe pas dans la base du greffe.");
+        return await ArticlesEvenementDeAsync(geste, inst, codeEve, dateApplication, commentaire, ct);
+    }
+
+    /// <summary>
+    /// Les articles de l'instance <paramref name="inst"/> pour l'évènement <paramref name="codeEve"/> (la lecture d'<see cref="ArticlesEvenementAsync"/>,
+    /// sur une instance donnée : l'enrôlement facture ses évènements AVANT d'écrire l'instance, lot 36 du plan-0b5d53ce, 07/12/2026). Son identifiant
+    /// 0 : aucune partie n'est lue ; un nombre qui compte les parties compte alors <paramref name="partiesPrevues"/> (les parties que l'instance
+    /// recevra), et refuse sans elles (<see cref="NombreArticlesAsync"/>).
+    /// </summary>
+    internal static async Task<(List<ArticleDemande>? Articles, string? Refus)> ArticlesEvenementDeAsync(GesteEnCours geste, EditionsEvenementV2.Instance inst,
+        string codeEve, DateTime? dateApplication, string? commentaire, CancellationToken ct, IReadOnlyList<PartiePrevue>? partiesPrevues = null)
+    {
         var ceps = new List<(string Article, string Nombre, string Condition)>();
         await using (var r = await geste.LireAsync("""
             SELECT CEPAR_CODE_ARTICLE, ISNULL(CEPAR_NOMBRE, '1') AS Nombre, ISNULL(CEPAR_CONDITION, '') AS Condition
@@ -1145,7 +1185,7 @@ internal static class FacturationV2
             if (!remplie) continue;
             var code = dateApplication is { } date ? await CorrespondanceAsync(geste, codeArticle, date, ct) : codeArticle;
             if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is null) continue;
-            var (quantite, refusNombre) = await NombreArticlesAsync(geste, idInstance, nombre, ct);
+            var (quantite, refusNombre) = await NombreArticlesAsync(geste, inst.Id, nombre, partiesPrevues, ct);
             if (quantite is null)
                 return (null, $"Le nombre « {nombre} » de l'article {codeArticle} de l'événement {codeEve} {refusNombre} : rien n'est enregistré.");
             articles.Add(new ArticleDemande(code, quantite.Value));
@@ -1156,7 +1196,8 @@ internal static class FacturationV2
 
     /// <summary>GetNombreArticles (EvenementProcedure.cs:2496-2580) : « + » et « - » deviennent « ;+ » et « ;- », chaque morceau est un nombre
     /// signe, ou une qualite de partie (D, F, I : les destinataires PART_x, une partie par nom et adresse) ; jamais moins de zero.</summary>
-    private static async Task<(int? Nombre, string? Refus)> NombreArticlesAsync(GesteEnCours geste, int idInstance, string nombre, CancellationToken ct)
+    private static async Task<(int? Nombre, string? Refus)> NombreArticlesAsync(GesteEnCours geste, int idInstance, string nombre,
+        IReadOnlyList<PartiePrevue>? partiesPrevues, CancellationToken ct)
     {
         var total = 0;
         foreach (var morceau in nombre.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
@@ -1166,6 +1207,16 @@ internal static class FacturationV2
             var valeur = morceau[0] is '+' or '-' ? morceau[1..] : morceau;
             if (int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
             if (valeur is not ("D" or "F" or "I")) return (null, $"nomme « {valeur} », un destinataire que la V3 ne compte pas pour une instance");
+            // fix-ok: cause mesurée (banc EcransMainBaseCheck, Lot25 8e : 422 « compte les parties « F » », l'instance n'a pas encore de PARTIE) : sur une
+            // instance pas écrite, le compte porte sur les parties PRÉVUES, avec le même DISTINCT (désignation, adresse) que la base après écriture ;
+            // sans elles, le refus reste dit, rien n'est facturé (compter zéro facturerait une quantité fausse).
+            if (idInstance == 0)
+            {
+                if (partiesPrevues is null)
+                    return (null, $"compte les parties « {valeur} » : l'instance n'est pas encore écrite, la V3 ne calcule pas ce nombre avant son écriture");
+                total += signe * partiesPrevues.Where(p => p.Qualif == valeur).Select(p => (Designation: p.Designation ?? "", Adresse: p.Adresse ?? 0)).Distinct().Count();
+                continue;
+            }
             await using var r = await geste.LireAsync("""
                 SELECT COUNT(*) FROM (SELECT DISTINCT ISNULL(PRT_DESIGNATION, ''), ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
                                       WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q) AS x

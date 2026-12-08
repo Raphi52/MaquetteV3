@@ -38,6 +38,15 @@ public sealed record LigneEnrolementCloture(int IdInstance, string Role, string 
 public sealed record LigneEnrolementSo(string Liquidateur, string? DateAudience, string? HeureAudience, string? Classement, string? HeureAppel,
                                        string? Huissier);
 
+/// <summary>
+/// Une ligne de l'« Enrôlement sur requête » (mode 2 de RIG v2) : la PC (<paramref name="IdPc"/>) et sa requête -- la date de saisine, l'acte de
+/// saisine (vide : celui du code affaire), le demandeur, l'audience facultative (date, heure), le type de classement (vide : CLOT_SO_TYPECLA)
+/// et l'heure d'appel. Les dates au format aaaa-mm-jj. <paramref name="Articles"/> : la facture de la PC, une ligne par article (« code » ou
+/// « code x quantité »), lue seulement case FACTURATION cochée.
+/// </summary>
+public sealed record LigneRequeteSo(int IdPc, string? DateSaisine, string? Acte, string? Demandeur, string? DateAudience, string? HeureAudience,
+                                    string? Classement, string? HeureAppel, string? Articles = null);
+
 /// <summary>Les instances de clôture enrôlées lues, et d'où (Pont/LectureEcranMain.cs) ; vide en démonstration.</summary>
 public sealed record VueEnrolementsCloture(string Mode, string? Message, LigneEnrolementCloture[] Lignes, int Total);
 
@@ -128,6 +137,30 @@ public static partial class EcranCloture
                 valeurs[GesteEcran.Cle(l.Liquidateur.Trim(), champ)] = valeur?.Trim() ?? "";
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCloture.EnrolementSo, greffe),
             new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur saisine d'office" });
+    }
+
+    /// <summary>« Enrôlement sur requête » (mode 2 de RIG v2) des PC <paramref name="ids"/>, une ligne de requête par PC (<paramref name="lignes"/>) ;
+    /// <paramref name="facturer"/> : le bouton FACTURATION de RIG v2. Le résultat porte les instances créées (Ids), ou, en refus, chaque champ
+    /// fautif par sa clé « id de la PC › champ » (Erreurs : mis en rouge par l'écran).</summary>
+    [JSInvokable("EcranCloture.EnrolerSurRequete")]
+    public static Task<ResultatGeste> EnrolerSurRequete(int[] ids, LigneRequeteSo[] lignes, bool facturer)
+        => CreerRequetesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ids, lignes, facturer);
+
+    /// <summary>Le geste sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration ». Chaque champ d'une
+    /// ligne part sous la clé « id de la PC › champ » (RoutesCloture.EnrolementRequete).</summary>
+    public static async Task<ResultatGeste> CreerRequetesAsync(ClientServeur? serveur, string? greffe, int[] ids, LigneRequeteSo[] lignes, bool facturer)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true };
+        var valeurs = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" };
+        foreach (var l in lignes)
+            foreach (var (champ, valeur) in new[] { (RoutesCloture.ChampDateSaisine, l.DateSaisine), (RoutesCloture.ChampActeSaisine, l.Acte),
+                                                    (RoutesCloture.ChampDemandeur, l.Demandeur), (RoutesCloture.ChampDateAudience, l.DateAudience),
+                                                    (RoutesCloture.ChampHeureAudience, l.HeureAudience), (RoutesCloture.ChampClassement, l.Classement),
+                                                    (RoutesCloture.ChampHeureAppel, l.HeureAppel), (RoutesCloture.ChampArticles, l.Articles) })
+                valeurs[GesteEcran.Cle(l.IdPc.ToString(CultureInfo.InvariantCulture), champ)] = valeur?.Trim() ?? "";
+        return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCloture.EnrolementRequete, greffe),
+            new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur requête" });
     }
 
     /// <summary>Les instances de clôture enrôlées (onglet « Enrolement / requete ») : <paramref name="du"/> et <paramref name="au"/> bornent
