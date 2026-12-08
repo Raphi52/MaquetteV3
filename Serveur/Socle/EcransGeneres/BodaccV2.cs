@@ -307,8 +307,10 @@ internal static class BodaccV2
     /// ecrit pour une B1_C (GERBODIMR « Gère le bodacc Immat-Modif-Rad » ; lu dans RIG_DEV le 03/12/2026, BODACC 743799 : statut B, denomination,
     /// forme, montant du capital et variable, activite declaree, adresse du siege, debut d'activite, categorie CPMI, code greffe, sans
     /// oppositions ni date de cloture). <paramref name="a"/> est complete par l'ecrivain (etat, statut, denomination, forme, sigle, siege).
+    /// <paramref name="descriptif"/> : le texte publie d'une annonce de transfert (ITRCB, RIG_DEV : BDCRCX_DESCRIPTIF) ; sans lui, aucun.
     /// </summary>
-    internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct)
+    internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct,
+        string? descriptif = null)
     {
         var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
         var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
@@ -326,7 +328,7 @@ internal static class BodaccV2
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
                 ["BDCRCX_MONTANT"] = i.Capital, ["BDCRCX_MONNAIE"] = i.Capital is null ? null : i.Monnaie, ["BDCRCX_VARIABLE"] = i.CapitalVariable,
                 ["BDCRCX_ACTIVITE_DECLAREE"] = i.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = i.DebutActivite, ["BDCRCX_RADIATION"] = false,
-                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_DESCRIPTIF"] = descriptif,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))

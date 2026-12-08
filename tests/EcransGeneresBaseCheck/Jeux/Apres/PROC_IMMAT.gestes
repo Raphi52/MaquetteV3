@@ -176,3 +176,74 @@ controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DI
 # représentant », le représentant avec son nom d'usage (convention des personnes physiques : NOM_USAGE = le patronyme). Lu dans le code RIG v2 ; à confirmer dans RIG_DEV.
 controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => DIRI:Président : SAS IMMAT12 HOLDING BETA représenté(e) par LEMAIRE Paul Henri nom d'usage : LEMAIRE.
 controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_NUM_SIREN, '-'), ':', ISNULL(b.BENEF_SIEGE, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CONVERT(int, CASE WHEN b.BENEF_ID_DRGNT IS NULL THEN 1 ELSE 0 END), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', CAST(m.BENMC_CAP_DIRECT_plein AS int), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => IMMAT12 HOLDING BETA:111001210:4 rue des Fleurs, 38000 GRENOBLE:-:1:60/60/-1/-1:-:-:-,-:-:-:DUPONT:1:40/0/40/40:DUPONT PATRIMOINE:111001228:9 cours Vitton, 69006 LYON
+---
+# 2 bis (Apres). Une demande de transfert (B1_T, « IMMAT11 UN TRANSFERT », D2611001014) dont la saisie est complète (la case, ses champs d'origine,
+#    une déclaration de bénéficiaires) est VALIDÉE. Ce que RIG v2 écrit pour un transfert, relu en base et comparé à la demande validée de RIG_DEV
+#    (demande D2608300013, dossier 214696, action 1549641) : le dossier naît de type B1 avec le motif T ; le siège et l'établissement principal du
+#    greffe, plus l'ancien siège (ASM) et l'ancien établissement principal (AEPM), supprimés et au greffe d'origine ; l'immatriculation hors ressort
+#    (HORS_RESSORT) ; les évènements ITRCB puis TEPMH ; les mentions ITRCB puis TEPPM ; la facture (26-RCIPM, 26-40, 26-52, la taxe 834 du tarif 4 de
+#    l'annonce ITRCB) ; l'annonce BODACC A0024 ; les éditions dont ANOTIF. Le jumeau refusé se joue au bloc « Vérifier » (2 septies).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001014
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 079
+valeur: Entreprise › Dénomination = IMMAT11 UN TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 4
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Transferts
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
+valeur: Activité › Code NAF = 7022Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Transfert
+valeur: Dirigeants › Prénoms = Léon
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 4 rue des Transferts
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2019B00042
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2019-03-12
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+resultat: fait
+contient: Immatriculation enregistrée dans la base du greffe : dossier
+contient: demande D2611001014 validée
+contient: notification de la formalité
+# Le dossier : type B1, motif T (transfert), relié à la demande (RIG_DEV : DSSRC_TYPE_RCS = B1, DSSRC_MOTIF_IMMAT = T).
+controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => B1|T
+# Les établissements : le siège et l'établissement principal du greffe, puis l'ancien siège (ASM) et l'ancien établissement principal (AEPM),
+# supprimés, au greffe d'origine (ordre 100001) : EPM, SPM (ordre 1), AEPM, ASM (ordre 100001).
+controle: SELECT STRING_AGG(x.ETBLS_TYPE_ADRESSE, ',') WITHIN GROUP (ORDER BY x.ETBLS_NUM_ORDRE, x.ETBLS_TYPE_ADRESSE) FROM (SELECT e.ETBLS_TYPE_ADRESSE, e.ETBLS_NUM_ORDRE FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014') AS x => EPM,SPM,AEPM,ASM
+# L'ancien siège : supprimé, au greffe d'origine 2601 (l'état CFE T de RIG_DEV, ETBLS_ETAT_ETBLS_CFE, n'est pas dans le schéma du banc : non contrôlé ici).
+controle: SELECT CONCAT(e.ETBLS_CODE_GREFFE, '|', CONVERT(int, e.ETBLS_SUPPRIME)) FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' AND e.ETBLS_TYPE_ADRESSE = 'ASM' => 2601|1
+# L'immatriculation hors ressort (HORS_RESSORT) : son greffe et son numéro d'origine.
+controle: SELECT COUNT(*) FROM v2.HORS_RESSORT AS h JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = h.HRRSS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' AND h.HRRSS_CODE_GREFFE = '2601' AND h.HRRSS_NUM_GESTION = '2019B00042' => 1
+# Les évènements : ITRCB (objet du dépôt) puis TEPMH (établissement principal hors ressort).
+controle: SELECT STRING_AGG(ev.EVNRC_CODE_EVENEMENT_RCS, ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ev.EVNRC_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPMH
+# Les mentions : ITRCB puis TEPPM (RIG_DEV : MENTION_OBSERVATION de l'action du transfert).
+controle: SELECT STRING_AGG(mo.MNTOB_CODE_MENTION, ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = mo.MNTOB_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPPM
+# L'annonce BODACC : type A0024 (ITRCB), liée à l'action (ACTRC_ID_BDCRC).
+controle: SELECT b.BDCCR_TYPE_BODACC FROM v2.BODACC AS b JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => A0024
+# La facture : 26-RCIPM (libellé), 26-40 (immatriculation principale par transfert, le 202 de RIG v2), 26-52 (dépôt d'actes), 834 (taxe BODACC, tarif 4).
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001014' => 26-RCIPM,26-40,26-52,834
+# Les éditions (RIG_DEV : LIGNE_EDITION de la demande validée, dans son ordre) : lettre d'envoi, Kbis, certificat, facture, notification ANOTIF.
+controle: SELECT STRING_AGG(l.LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => EFORMA1_1_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP,FACT_3_IMP,ANOTIF_1_IMP
+# Les bénéficiaires effectifs déclarés : un (dirigeant 1, 100 %). Le transfert n'exige pas la déclaration, mais l'écrit quand elle est saisie.
+controle: SELECT COUNT(*) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = b.BENEF_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 1
