@@ -41,13 +41,15 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// ADRESSE PAR DÉFAUT (lot 21, 07/12/2026) : la ligne, le complément, le code postal et la ville de rec.ClientAdresse ParDefaut = 1, celle que la
 /// facture prend (EcritureFactures.cs:141). Contrôlée en rouge AVANT toute écriture, écrite dans la transaction du client (type P, comme la
 /// principale de frmClient.frm). Pays : non saisi par cette fiche. Lien à rec.Adresse (IdAdresse, le dialogue oAdresse) : non fait, écart nommé.
-/// ADRESSES SECONDAIRES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de rec.ClientAdresse, ParDefaut = 0, une par type
-/// (lvwAdresse, frmClient.frm:1463 « Toq », :1525 « Bg ») : mêmes contrôles en rouge que l'adresse par défaut, écrites dans la transaction du client ;
-/// « Supprimer » retire l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.
-/// NON REPRIS (décisions, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ; aucune colonne
-/// de mot de passe dans la V3, SOC-001 CA08 : un secret) ; les CONTACTS (lvwContacts, frmClient.frm:699 : une sous-liste de fiche n'est que lue,
-/// Pont/EcransGeneres/Descripteur.cs, TypeChamp.Tableau : à ajouter au socle) ; la proposition d'un numéro de compte (« Compléter »,
-/// cmdCompleteCompte :2006 : le socle ne remplit qu'un champ vide, EcrivainEcran.cs:201, il ne remplace pas le préfixe tapé : à ajouter au socle).
+/// AUTRES ADRESSES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de rec.ClientAdresse, ParDefaut = 0, une par type, en LISTE
+/// (lvwAdresse, frmClient.frm:1463 « Toq », :1525 « Bg ») : ajout, modification, retrait ; contrôles en rouge, écriture dans la transaction du client.
+/// Retirer une ligne supprime l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.
+/// CONTACTS (lot 21, 07/12/2026) : la liste entière de rec.ClientContact, éditée dans la fiche (sous-liste SousListe, Pont/EcransGeneres/Descripteur.cs) :
+/// une ligne neuve s'ajoute, une ligne se réécrit, une ligne retirée supprime le contact (lvwContacts, frmClient.frm:699 ; ValideContact*, :4894-4975,
+/// :6096-6130). COMPLÉTER (lot 21) : le numéro de compte d'un nouveau client se propose à partir du préfixe tapé (cmdCompleteCompte, frmClient.frm:2006),
+/// par ICompleteurEcran (EcrivainClientsExpresso.cs) : rien n'est écrit.
+/// NON REPRIS (décision, pas un oubli) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ; aucune colonne de mot de
+/// passe dans la V3, SOC-001 CA08 : un secret, décision de l'utilisateur avant tout stockage).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
@@ -67,6 +69,27 @@ public static class EcritureClients
 
     /// <summary>Le groupe des comptes reliés à une PRÉVENTION (frmClient.frm:2974, groupe « Préventions » ; tout autre groupe relie une procédure collective).</summary>
     public const string GroupePrevention = "PR";
+
+    /// <summary>Les colonnes d'un contact (rec.ClientContact) : pour chaque libellé de la sous-liste (RoutesClients.ColonnesContacts), sa colonne et sa
+    /// longueur maximale. Le dépassement se refuse en rouge AVANT toute écriture (le SQL le refuserait sans dire quel champ). Lot 21 (07/12/2026).</summary>
+    public static readonly IReadOnlyDictionary<string, (string Colonne, int Longueur)> ColonnesContact =
+        new Dictionary<string, (string Colonne, int Longueur)>(StringComparer.Ordinal)
+        {
+            ["Nom"] = ("Nom", 100), ["Prénom"] = ("Prenom", 100), ["Fonction"] = ("Fonction", 50), ["Service"] = ("Service", 50),
+            ["Téléphone"] = ("Telephone", 20), ["Fax"] = ("Fax", 20), ["Courriel"] = ("Email", 100), ["Portable"] = ("Portable", 20),
+        };
+
+    /// <summary>La requête des contacts d'un client (rec.ClientContact) : « Id », puis une colonne par libellé de RoutesClients.ColonnesContacts.
+    /// verrou : la lecture précède une écriture de la même transaction (UPDLOCK). Lot 21 (07/12/2026).</summary>
+    internal static string SqlContacts(bool verrou)
+    {
+        var colonnes = string.Join(", ", RoutesClients.ColonnesContacts.Select(l => "c." + ColonnesContact[l].Colonne));
+        return $"SELECT c.Id, {colonnes} FROM rec.ClientContact AS c{(verrou ? " WITH (UPDLOCK)" : "")} WHERE c.IdClient = @id ORDER BY c.Id";
+    }
+
+    /// <summary>Une ligne de contact lue (SqlContacts) : son Id dans la base et ses cellules, par libellé de colonne.</summary>
+    internal static LigneSousListe LigneContact(SqlDataReader r) => new(r.GetInt32(0),
+        RoutesClients.ColonnesContacts.ToDictionary(l => l, l => FormeLigne.Texte(r, ColonnesContact[l].Colonne), StringComparer.Ordinal));
 
     /// <summary>Le message de VB6 pour un numéro de PC qui ne désigne ni une procédure ni une prévention (frmClient.frm:2987-3004).</summary>
     public const string PcIntrouvable = "Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.";
@@ -193,13 +216,17 @@ public static class EcritureClients
         var adresse = AdresseDemandee(geste, adresseAvant, erreurs);
         var adresseChangee = adresse is not null && (adresseAvant is null || adresse.Ligne != adresseAvant.Ligne
             || adresse.Complement != adresseAvant.Complement || adresse.CodePostal != adresseAvant.CodePostal || adresse.Ville != adresseAvant.Ville);
-        // fix-ok: cause MESUREE (fiche client) : la fiche n'écrit que l'adresse par défaut ; les types T (toque) et B (boîte greffe) de rec.ClientAdresse
-        // n'ont aucun écrivain (GuichetCommandesWeb.cs:643 les lit). Lues et contrôlées ici, une par type, AVANT toute écriture.
-        var toqueAvant = id is { } idToque ? await SecondaireAsync(geste, idToque, CasesToque, ct) : null;
-        var toque = SecondaireDemandee(geste, CasesToque, toqueAvant, erreurs);
-        var boiteAvant = id is { } idBoite ? await SecondaireAsync(geste, idBoite, CasesBoite, ct) : null;
-        var boite = SecondaireDemandee(geste, CasesBoite, boiteAvant, erreurs);
-        var secondairesChangees = toque?.Modifie is true || boite?.Modifie is true;
+        // Les AUTRES ADRESSES (la toque et la boîte greffe, rec.ClientAdresse ParDefaut = 0) : la liste entière, lue et contrôlée AVANT toute écriture
+        // (frmClient.frm, lvwAdresse : une par type). Lot 21 (07/12/2026) : des champs fixes avant, une liste maintenant (ordre du chef).
+        var autresEnBase = id is { } idAutres ? await AutresAdressesEnBaseAsync(geste, idAutres, ct) : new List<LigneSousListe>();
+        var autres = AutresAdressesDemandees(geste, autresEnBase, erreurs);
+        var autresChangees = autres is not null
+            && SousListeEcran.Ecrire(autres, RoutesClients.ColonnesAutresAdresses) != SousListeEcran.Ecrire(autresEnBase, RoutesClients.ColonnesAutresAdresses);
+        // Les contacts (rec.ClientContact, frmClient.frm lvwContacts) : la liste entière, lue et contrôlée AVANT toute écriture. Lot 21 (07/12/2026).
+        var contactsEnBase = id is { } idContacts ? await ContactsEnBaseAsync(geste, idContacts, ct) : new List<LigneSousListe>();
+        var contacts = ContactsDemandes(geste, contactsEnBase, erreurs);
+        var contactsChanges = contacts is not null
+            && SousListeEcran.Ecrire(contacts, RoutesClients.ColonnesContacts) != SousListeEcran.Ecrire(contactsEnBase, RoutesClients.ColonnesContacts);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
@@ -208,7 +235,7 @@ public static class EcritureClients
         if (apres.GetValueOrDefault("ModePaiement") is null) apres["ModePaiement"] = "CH";
         if (apres.GetValueOrDefault("Civilite") is null) apres["Civilite"] = "PM";
         var changees = colonnes.Where(c => !Equals(apres.GetValueOrDefault(c), avant.GetValueOrDefault(c))).ToList();
-        if (id is not null && changees.Count == 0 && !adresseChangee && !secondairesChangees) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
+        if (id is not null && changees.Count == 0 && !adresseChangee && !autresChangees && !contactsChanges) return IssueGeste.Refuser("Aucune modification : rien n'est enregistré.");
         if ((id is null || changees.Contains("Nom") || changees.Contains("Statut")) && apres["EstComptePc"] is false && Texte("Groupe") != "GR")
             apres["EtatEdi"] = "1";
 
@@ -264,9 +291,9 @@ public static class EcritureClients
                 }, ct);
         }
 
-        // Les adresses secondaires (toque, boîte greffe), une par type, dans la transaction du client (frmClient.frm, lvwAdresse).
-        if (toque?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesToque, toque, ct);
-        if (boite?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesBoite, boite, ct);
+        // Les autres adresses (toque, boîte greffe) et les contacts, dans la transaction du client : la liste demandée remplace celle de la base.
+        if (autres is not null) await EcrireAutresAdressesAsync(geste, id.Value, autres, autresEnBase, ct);
+        if (contacts is not null) await EcrireContactsAsync(geste, id.Value, contacts, contactsEnBase, ct);
 
         var abrege = Texte("Abrege");
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
@@ -275,8 +302,9 @@ public static class EcritureClients
 
         var idTexte = id.Value.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Client {abrege} {(verbe == "a cree" ? "créé" : "modifié")} (demande n°{demande.Numero}).", [idTexte],
-            new TraceGeste("client", $"le client {abrege}", idTexte, verbe, verbe == "a cree" ? null : AvecSecondaire(AvecSecondaire(AvecAdresse(avant, adresseAvant), CasesToque, toqueAvant), CasesBoite, boiteAvant),
-                AvecSecondaire(AvecSecondaire(AvecAdresse(ecrites, adresse), CasesToque, toque), CasesBoite, boite)));
+            new TraceGeste("client", $"le client {abrege}", idTexte, verbe,
+                verbe == "a cree" ? null : AvecContacts(AvecAutres(AvecAdresse(avant, adresseAvant), autres is null ? null : autresEnBase), contacts is null ? null : contactsEnBase),
+                AvecContacts(AvecAutres(AvecAdresse(ecrites, adresse), autres), contacts)));
     }
 
     /// <summary>Une case cochée : « oui », « 1 » ou « true » (la fiche de RIG v2 et la liste la passent ainsi).</summary>
@@ -369,95 +397,212 @@ public static class EcritureClients
         return new AdresseDefaut(avant?.Id, ligne, complement, codePostal, ville);
     }
 
-    /// <summary>Une adresse secondaire du client telle que la demande la porte : Id = sa ligne de rec.ClientAdresse (null : pas encore écrite) ;
-    /// Supprimer = la case « Supprimer » ; Modifie = à écrire ou à retirer (adresse neuve, champ changé, case cochée).</summary>
-    private sealed record AdresseSecondaire(int? Id, string Ligne, string Complement, string CodePostal, string Ville, bool Supprimer, bool Modifie);
-
-    /// <summary>Les libellés de la fiche d'une adresse secondaire, et son type dans rec.ClientAdresse (TypeAdresse, ParDefaut = 0).</summary>
-    private sealed record CasesSecondaire(string Type, string Nom, string Ligne, string Complement, string CodePostal, string Ville, string Supprimer);
-
-    /// <summary>La toque : TypeAdresse « T » (GuichetCommandesWeb.cs:74 et :643 ; frmClient.frm:1463, « Toq »).</summary>
-    private static readonly CasesSecondaire CasesToque = new("T", "toque", RoutesClients.ChampLigneToque, RoutesClients.ChampComplementToque,
-        RoutesClients.ChampCodePostalToque, RoutesClients.ChampVilleToque, RoutesClients.ChampSupprimerToque);
-
-    /// <summary>La boîte greffe : TypeAdresse « B » (GuichetCommandesWeb.cs:74 et :643 ; frmClient.frm:1525, « Bg »).</summary>
-    private static readonly CasesSecondaire CasesBoite = new("B", "boîte greffe", RoutesClients.ChampLigneBoite, RoutesClients.ChampComplementBoite,
-        RoutesClients.ChampCodePostalBoite, RoutesClients.ChampVilleBoite, RoutesClients.ChampSupprimerBoite);
-
-    /// <summary>L'adresse secondaire de ce type, lue (null : le client n'en a pas) ; ni à retirer ni à écrire.</summary>
-    private static async Task<AdresseSecondaire?> SecondaireAsync(GesteEnCours geste, int idClient, CasesSecondaire cases, CancellationToken ct)
+    /// <summary>Les contacts du client dans la base, verrouillés pour la transaction (SqlContacts) : ce que la liste demandée remplace. Lot 21 (07/12/2026).</summary>
+    private static async Task<List<LigneSousListe>> ContactsEnBaseAsync(GesteEnCours geste, int idClient, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rec.ClientAdresse AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse = @type ORDER BY a.Id
-            """, ct, new SqlParameter("@id", idClient), new SqlParameter("@type", cases.Type));
-        if (!await r.ReadAsync(ct)) return null;
-        return new AdresseSecondaire(r.GetInt32(0), FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"),
-            FormeLigne.Texte(r, "CodePostal"), FormeLigne.Texte(r, "Localite"), false, false);
+        await using var r = await geste.LireAsync(SqlContacts(verrou: true), ct, new SqlParameter("@id", idClient));
+        var lignes = new List<LigneSousListe>();
+        while (await r.ReadAsync(ct)) lignes.Add(LigneContact(r));
+        return lignes;
     }
 
-    /// <summary>L'adresse secondaire que la demande porte, champ par champ (un champ absent garde la base). Contrôles en rouge, avant toute écriture.
-    /// « Supprimer » retire une adresse existante ; sans adresse à retirer, c'est un refus. La ligne est obligatoire (rec.ClientAdresse.LigneAdresse,
-    /// NOT NULL) ; une adresse existante ne se vide pas sans « Supprimer ». Longueurs de la table : 255, 255, 32, 255.</summary>
-    private static AdresseSecondaire? SecondaireDemandee(GesteEnCours geste, CasesSecondaire cases, AdresseSecondaire? avant, List<ChampEnErreur> erreurs)
+    /// <summary>La liste des contacts que la fiche demande : null si le geste ne la porte pas (rien à faire). Sinon ses lignes, contrôlées en rouge AVANT
+    /// toute écriture : une ligne sans nom, prénom ni moyen de contact se refuse (frmClient.frm, cmdAddContact « Ajout impossible »), un Id qui n'est pas
+    /// un contact de CE client, une cellule plus longue que sa colonne. Une valeur illisible se refuse : rien ne se devine. Lot 21 (07/12/2026).</summary>
+    private static IReadOnlyList<LigneSousListe>? ContactsDemandes(GesteEnCours geste, IReadOnlyList<LigneSousListe> enBase, List<ChampEnErreur> erreurs)
     {
-        if (DemandeClotureeV2.Saisi(geste, cases.Supprimer) is { } coche && EstOui(coche))
+        // Lue par son libellé nu, comme les autres champs de la fiche (EcrivainClientsExpresso.FicheAsync ne transmet que les libellés nus).
+        if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampContacts) is not { } valeur) return null;
+        IReadOnlyList<LigneSousListe>? lignes = valeur.Trim().Length == 0
+            ? new List<LigneSousListe>()
+            : SousListeEcran.Lire(valeur, RoutesClients.ColonnesContacts);
+        if (lignes is null)
         {
-            if (avant is null)
-            {
-                erreurs.Add(new ChampEnErreur(cases.Supprimer, $"Il n'y a pas de {cases.Nom} à supprimer."));
-                return null;
-            }
-            return avant with { Supprimer = true, Modifie = true };
-        }
-        var ligne = DemandeClotureeV2.Saisi(geste, cases.Ligne) ?? avant?.Ligne ?? "";
-        var complement = DemandeClotureeV2.Saisi(geste, cases.Complement) ?? avant?.Complement ?? "";
-        var codePostal = DemandeClotureeV2.Saisi(geste, cases.CodePostal) ?? avant?.CodePostal ?? "";
-        var ville = DemandeClotureeV2.Saisi(geste, cases.Ville) ?? avant?.Ville ?? "";
-        if (ligne.Length == 0)
-        {
-            if (avant is not null)
-                erreurs.Add(new ChampEnErreur(cases.Ligne, $"« {cases.Ligne} » est obligatoire : pour retirer cette adresse, cochez « {cases.Supprimer} »."));
-            else if (complement.Length + codePostal.Length + ville.Length > 0)
-                erreurs.Add(new ChampEnErreur(cases.Ligne, $"« {cases.Ligne} » est obligatoire dès qu'une autre case de l'adresse est remplie."));
+            erreurs.Add(new ChampEnErreur(GesteEcran.Cle(RoutesClients.SectionContacts, RoutesClients.ChampContacts),
+                "La liste des contacts ne se lit pas : rien n'est enregistré."));
             return null;
         }
-        if (ligne.Length > 255) erreurs.Add(new ChampEnErreur(cases.Ligne, $"« {cases.Ligne} » : 255 caractères au plus."));
-        if (complement.Length > 255) erreurs.Add(new ChampEnErreur(cases.Complement, $"« {cases.Complement} » : 255 caractères au plus."));
-        if (codePostal.Length > 32) erreurs.Add(new ChampEnErreur(cases.CodePostal, $"« {cases.CodePostal} » : 32 caractères au plus."));
-        if (ville.Length > 255) erreurs.Add(new ChampEnErreur(cases.Ville, $"« {cases.Ville} » : 255 caractères au plus."));
-        var modifie = avant is null || ligne != avant.Ligne || complement != avant.Complement || codePostal != avant.CodePostal || ville != avant.Ville;
-        return new AdresseSecondaire(avant?.Id, ligne, complement, codePostal, ville, false, modifie);
-    }
-
-    /// <summary>Écrit une adresse secondaire dans la transaction du client : retirée si « Supprimer », corrigée si elle existe, sinon ajoutée
-    /// (ParDefaut = 0, le type de sa case).</summary>
-    private static async Task EcrireSecondaireAsync(GesteEnCours geste, int idClient, CasesSecondaire cases, AdresseSecondaire adresse, CancellationToken ct)
-    {
-        if (adresse.Supprimer)
-            await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE Id = @id", ct, new SqlParameter("@id", adresse.Id!.Value));
-        else if (adresse.Id is { } idLigne)
-            await geste.EcrireAsync("UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @complement, CodePostal = @cp, Localite = @ville WHERE Id = @id", ct,
-                new SqlParameter("@ligne", adresse.Ligne), new SqlParameter("@complement", (object?)Vide(adresse.Complement) ?? DBNull.Value),
-                new SqlParameter("@cp", (object?)Vide(adresse.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Vide(adresse.Ville) ?? DBNull.Value),
-                new SqlParameter("@id", idLigne));
-        else
-            await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+        var idsEnBase = enBase.Select(l => l.Id).ToHashSet();
+        string[] moyens = ["Nom", "Prénom", "Téléphone", "Fax", "Courriel", "Portable"];
+        for (var i = 0; i < lignes.Count; i++)
+        {
+            var ligne = lignes[i];
+            var rang = i + 1;
+            ChampEnErreur Cellule(string colonne, string message) =>
+                new(GesteEcran.Cle(RoutesClients.SectionContacts, $"{RoutesClients.ChampContacts} › {rang} › {colonne}"), message);
+            if (ligne.Id is { } idLigne && !idsEnBase.Contains(idLigne))
             {
-                ["IdClient"] = idClient, ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
-                ["CodePostal"] = Vide(adresse.CodePostal), ["Localite"] = Vide(adresse.Ville), ["ParDefaut"] = false, ["TypeAdresse"] = cases.Type,
-            }, ct);
+                erreurs.Add(Cellule("Nom", "Ce contact n'appartient pas à ce client."));
+                continue;
+            }
+            if (!moyens.Any(m => ligne.Cellule(m).Length > 0))
+                erreurs.Add(Cellule("Nom", "Aucune donnée obligatoire n'a été saisie pour ce contact : un nom, un prénom ou un moyen de le joindre."));
+            foreach (var colonne in RoutesClients.ColonnesContacts)
+                if (ligne.Cellule(colonne).Length > ColonnesContact[colonne].Longueur)
+                    erreurs.Add(Cellule(colonne, $"« {colonne} » ne doit pas dépasser {ColonnesContact[colonne].Longueur} caractères."));
+        }
+        return lignes;
     }
 
-    /// <summary>La trace porte l'adresse secondaire avec la fiche ; une adresse retirée y figure vide.</summary>
-    private static Dictionary<string, object?> AvecSecondaire(Dictionary<string, object?> fiche, CasesSecondaire cases, AdresseSecondaire? adresse)
+    /// <summary>Écrit les contacts du client dans la transaction du geste, comme frmClient.frm : une ligne existante se réécrit (ValideContactOldClt,
+    /// :4894-4915), une ligne neuve s'insère (ValideContactNewClt, :4955-4975), un contact absent de la liste se supprime (ValideContactOldClt_Suppr,
+    /// :6096-6130). Lot 21 (07/12/2026).</summary>
+    private static async Task EcrireContactsAsync(GesteEnCours geste, int idClient, IReadOnlyList<LigneSousListe> lignes,
+                                                  IReadOnlyList<LigneSousListe> enBase, CancellationToken ct)
+    {
+        foreach (var supprime in enBase.Where(b => lignes.All(l => l.Id != b.Id)))
+            await geste.EcrireAsync("DELETE FROM rec.ClientContact WHERE Id = @id AND IdClient = @client", ct,
+                new SqlParameter("@id", supprime.Id!.Value), new SqlParameter("@client", idClient));
+        foreach (var ligne in lignes)
+        {
+            var valeurs = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var colonne in RoutesClients.ColonnesContacts)
+                valeurs[ColonnesContact[colonne].Colonne] = (object?)Vide(ligne.Cellule(colonne)) ?? DBNull.Value;
+            if (ligne.Id is { } idLigne)
+            {
+                var colonnes = valeurs.Keys.ToArray();
+                await geste.EcrireAsync($"UPDATE rec.ClientContact SET {string.Join(", ", colonnes.Select(c => $"{c} = @{c}"))} " +
+                                        "WHERE Id = @id AND IdClient = @client", ct,
+                    [.. colonnes.Select(c => new SqlParameter("@" + c, valeurs[c])), new SqlParameter("@id", idLigne), new SqlParameter("@client", idClient)]);
+            }
+            else
+            {
+                var neuve = new Dictionary<string, object?>(valeurs, StringComparer.Ordinal) { ["IdClient"] = idClient };
+                await geste.InsererAsync("rec.ClientContact", "Id", neuve, ct);
+            }
+        }
+    }
+
+    /// <summary>La trace porte les contacts avec la fiche : chacun en une phrase (nom, prénom, téléphone) ; sans liste, la fiche seule. Lot 21 (07/12/2026).</summary>
+    private static Dictionary<string, object?> AvecContacts(Dictionary<string, object?> fiche, IReadOnlyList<LigneSousListe>? lignes)
     {
         var copie = new Dictionary<string, object?>(fiche, StringComparer.Ordinal);
-        if (adresse is null) return copie;
-        copie[cases.Ligne] = adresse.Supprimer ? null : adresse.Ligne;
-        copie[cases.Complement] = adresse.Supprimer ? null : Vide(adresse.Complement);
-        copie[cases.CodePostal] = adresse.Supprimer ? null : Vide(adresse.CodePostal);
-        copie[cases.Ville] = adresse.Supprimer ? null : Vide(adresse.Ville);
+        if (lignes is null) return copie;
+        copie[RoutesClients.ChampContacts] = string.Join(" ; ", lignes.Select(l => string.Join(" ", new[] { l.Cellule("Nom"), l.Cellule("Prénom"), l.Cellule("Téléphone") }
+            .Where(s => s.Length > 0))));
+        return copie;
+    }
+
+    /// <summary>Le code TypeAdresse d'une autre adresse, pour son libellé de liste : « Toque » = « T », « Boîte greffe » = « B » (GuichetCommandesWeb.cs:74
+    /// et :643) ; null pour un autre libellé. Lot 21 (07/12/2026).</summary>
+    private static string? CodeTypeAutreAdresse(string libelle) => libelle switch { "Toque" => "T", "Boîte greffe" => "B", _ => null };
+
+    /// <summary>La requête des autres adresses d'un client (rec.ClientAdresse, ParDefaut = 0) : « Id », le type, puis la ligne, le complément, le code
+    /// postal et la ville. verrou : la lecture précède une écriture de la même transaction (UPDLOCK). Lot 21 (07/12/2026).</summary>
+    internal static string SqlAutresAdresses(bool verrou) =>
+        "SELECT a.Id, a.TypeAdresse, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite " +
+        $"FROM rec.ClientAdresse AS a{(verrou ? " WITH (UPDLOCK)" : "")} WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse IN ('T', 'B') " +
+        "ORDER BY a.Id";
+
+    /// <summary>Une autre adresse lue (SqlAutresAdresses) : son Id et ses cellules, le type rendu en libellé de liste (« T » devient « Toque »).</summary>
+    internal static LigneSousListe LigneAutreAdresse(SqlDataReader r)
+    {
+        var code = FormeLigne.Texte(r, "TypeAdresse");
+        return new LigneSousListe(r.GetInt32(0), new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Type"] = code switch { "T" => "Toque", "B" => "Boîte greffe", _ => code },
+            ["Ligne"] = FormeLigne.Texte(r, "LigneAdresse"), ["Complément"] = FormeLigne.Texte(r, "SuiteAdresse"),
+            ["Code postal"] = FormeLigne.Texte(r, "CodePostal"), ["Ville"] = FormeLigne.Texte(r, "Localite"),
+        });
+    }
+
+    /// <summary>Les autres adresses d'un client dans la base, verrouillées pour la transaction : ce que la liste demandée remplace. Lot 21 (07/12/2026).</summary>
+    private static async Task<List<LigneSousListe>> AutresAdressesEnBaseAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync(SqlAutresAdresses(verrou: true), ct, new SqlParameter("@id", idClient));
+        var lignes = new List<LigneSousListe>();
+        while (await r.ReadAsync(ct)) lignes.Add(LigneAutreAdresse(r));
+        return lignes;
+    }
+
+    /// <summary>La liste des autres adresses que la fiche demande : null si le geste ne la porte pas. Sinon ses lignes, contrôlées en rouge AVANT toute
+    /// écriture : un type (toque ou boîte greffe), une seule adresse par type (frmClient.frm, lvwAdresse), une adresse enregistrée qui ne change pas de
+    /// type, une ligne obligatoire (rec.ClientAdresse.LigneAdresse, NOT NULL), des longueurs de la table (255, 255, 32, 255). Une valeur illisible se
+    /// refuse : rien ne se devine. Lot 21 (07/12/2026).</summary>
+    private static IReadOnlyList<LigneSousListe>? AutresAdressesDemandees(GesteEnCours geste, IReadOnlyList<LigneSousListe> enBase, List<ChampEnErreur> erreurs)
+    {
+        // Lue par son libellé nu, comme les autres champs de la fiche : EcrivainClientsExpresso.FicheAsync ne transmet que les libellés nus.
+        if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampAutresAdresses) is not { } valeur) return null;
+        IReadOnlyList<LigneSousListe>? lignes = valeur.Trim().Length == 0
+            ? new List<LigneSousListe>()
+            : SousListeEcran.Lire(valeur, RoutesClients.ColonnesAutresAdresses);
+        if (lignes is null)
+        {
+            erreurs.Add(new ChampEnErreur(GesteEcran.Cle(RoutesClients.SectionAutresAdresses, RoutesClients.ChampAutresAdresses),
+                "La liste des autres adresses ne se lit pas : rien n'est enregistré."));
+            return null;
+        }
+        var typeEnBase = enBase.ToDictionary(l => l.Id!.Value, l => l.Cellule("Type"));
+        var typesVus = new HashSet<string>(StringComparer.Ordinal);
+        (string Colonne, int Longueur)[] longueurs = [("Ligne", 255), ("Complément", 255), ("Code postal", 32), ("Ville", 255)];
+        for (var i = 0; i < lignes.Count; i++)
+        {
+            var ligne = lignes[i];
+            var rang = i + 1;
+            ChampEnErreur Cellule(string colonne, string message) =>
+                new(GesteEcran.Cle(RoutesClients.SectionAutresAdresses, $"{RoutesClients.ChampAutresAdresses} › {rang} › {colonne}"), message);
+            var type = ligne.Cellule("Type");
+            if (CodeTypeAutreAdresse(type) is null)
+            {
+                erreurs.Add(Cellule("Type", "Choisissez une toque ou une boîte greffe."));
+                continue;
+            }
+            if (ligne.Id is { } idLigne && !typeEnBase.ContainsKey(idLigne))
+            {
+                erreurs.Add(Cellule("Type", "Cette adresse n'appartient pas à ce client."));
+                continue;
+            }
+            if (ligne.Id is not null && typeEnBase[ligne.Id.Value] != type)
+            {
+                erreurs.Add(Cellule("Type", "Le type d'une adresse enregistrée ne se modifie pas : retirez-la, puis ajoutez l'autre type."));
+                continue;
+            }
+            if (!typesVus.Add(type))
+                erreurs.Add(Cellule("Type", $"Ce client a déjà une {type.ToLowerInvariant()} : une seule par type."));
+            if (ligne.Cellule("Ligne").Length == 0)
+                erreurs.Add(Cellule("Ligne", "« Ligne » est obligatoire : pour retirer une adresse, retirez sa ligne."));
+            foreach (var (colonne, longueur) in longueurs)
+                if (ligne.Cellule(colonne).Length > longueur)
+                    erreurs.Add(Cellule(colonne, $"« {colonne} » : {longueur} caractères au plus."));
+        }
+        return lignes;
+    }
+
+    /// <summary>Écrit les autres adresses du client dans la transaction du geste, comme frmClient.frm : une ligne retirée de la liste supprime son
+    /// adresse, une ligne existante se réécrit, une ligne neuve s'insère (ParDefaut = 0, son type). Lot 21 (07/12/2026).</summary>
+    private static async Task EcrireAutresAdressesAsync(GesteEnCours geste, int idClient, IReadOnlyList<LigneSousListe> lignes,
+                                                        IReadOnlyList<LigneSousListe> enBase, CancellationToken ct)
+    {
+        foreach (var retiree in enBase.Where(b => lignes.All(l => l.Id != b.Id)))
+            await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE Id = @id AND IdClient = @client AND ParDefaut = 0", ct,
+                new SqlParameter("@id", retiree.Id!.Value), new SqlParameter("@client", idClient));
+        foreach (var ligne in lignes)
+        {
+            if (ligne.Id is { } idLigne)
+                await geste.EcrireAsync("UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @complement, CodePostal = @cp, Localite = @ville " +
+                                        "WHERE Id = @id AND IdClient = @client AND ParDefaut = 0", ct,
+                    new SqlParameter("@ligne", ligne.Cellule("Ligne")), new SqlParameter("@complement", (object?)Vide(ligne.Cellule("Complément")) ?? DBNull.Value),
+                    new SqlParameter("@cp", (object?)Vide(ligne.Cellule("Code postal")) ?? DBNull.Value),
+                    new SqlParameter("@ville", (object?)Vide(ligne.Cellule("Ville")) ?? DBNull.Value),
+                    new SqlParameter("@id", idLigne), new SqlParameter("@client", idClient));
+            else
+                await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+                {
+                    ["IdClient"] = idClient, ["LigneAdresse"] = ligne.Cellule("Ligne"), ["SuiteAdresse"] = Vide(ligne.Cellule("Complément")),
+                    ["CodePostal"] = Vide(ligne.Cellule("Code postal")), ["Localite"] = Vide(ligne.Cellule("Ville")), ["ParDefaut"] = false,
+                    ["TypeAdresse"] = CodeTypeAutreAdresse(ligne.Cellule("Type")),
+                }, ct);
+        }
+    }
+
+    /// <summary>La trace porte les autres adresses avec la fiche : chacune en une phrase (type, ligne, code postal, ville) ; sans liste, la fiche seule.
+    /// Lot 21 (07/12/2026).</summary>
+    private static Dictionary<string, object?> AvecAutres(Dictionary<string, object?> fiche, IReadOnlyList<LigneSousListe>? lignes)
+    {
+        var copie = new Dictionary<string, object?>(fiche, StringComparer.Ordinal);
+        if (lignes is null) return copie;
+        copie[RoutesClients.ChampAutresAdresses] = string.Join(" ; ", lignes.Select(l => string.Join(" ", new[] { l.Cellule("Type"), l.Cellule("Ligne"), l.Cellule("Code postal"), l.Cellule("Ville") }
+            .Where(s => s.Length > 0))));
         return copie;
     }
 

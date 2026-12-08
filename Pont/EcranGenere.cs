@@ -88,6 +88,32 @@ public static partial class EcranGenere
         => LotAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe,
                     new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier, Identifiant = Guid.NewGuid().ToString("N") });
 
+    /// <summary>« Compléter » un champ (lot 21 du plan-0b5d53ce, 07/12/2026 ; frmClient.frm, cmdCompleteCompte) : la valeur que l'ecrivain calcule a partir
+    /// de ce qui est tape (<see cref="CompleterAsync"/>). Rien n'est ecrit.</summary>
+    [JSInvokable("EcranGenere.Completer")]
+    public static Task<ResultatCompletion> Completer(string code, string champ, string saisie)
+        => CompleterAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, champ, saisie);
+
+    /// <summary>La complétion du champ <paramref name="champ"/> de la procedure <paramref name="code"/>, sur <paramref name="serveur"/> pour le greffe
+    /// <paramref name="greffe"/>. Sans serveur ni greffe : rien n'est calcule, le motif le dit (la demonstration).</summary>
+    public static async Task<ResultatCompletion> CompleterAsync(ClientServeur? serveur, string? greffe, string code, string champ, string saisie)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new ResultatCompletion(null, $"{Demonstration} : RIG n'est pas branché sur la base d'un greffe.");
+        try
+        {
+            return await serveur.EnvoyerAsync<CompletionEcran, ResultatCompletion>(RoutesEcransGeneres.CompleterPour(greffe, code), new CompletionEcran(champ, saisie));
+        }
+        catch (ErreurServeur e)
+        {
+            return new ResultatCompletion(null, Motif(e, serveur, greffe));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return new ResultatCompletion(null, Motif(e, serveur, greffe));
+        }
+    }
+
     /// <summary>
     /// Joue <paramref name="lot"/> pour la procedure de l'ecran (lot 2 du plan-0b5d53ce) : le serveur joue l'ecrivain de la saisie unitaire
     /// ligne par ligne, chacune dans sa transaction (RoutesEcransGeneres.Lots). Envoye par paquets de <see cref="LotGestes.Plafond"/> lignes,

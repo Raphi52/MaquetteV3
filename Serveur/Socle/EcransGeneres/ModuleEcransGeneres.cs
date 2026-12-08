@@ -126,6 +126,16 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                     ct));
             });
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
+        // COMPLETER un champ (lot 21 du plan-0b5d53ce, 07/12/2026 ; frmClient.frm, cmdCompleteCompte) : la valeur que l'ecrivain calcule (ICompleteurEcran)
+        // a partir de ce qui est tape. Rien n'est ecrit ; une procedure sans complétion le dit dans le motif, sans erreur HTTP.
+        routes.MapPost(RoutesEcransGeneres.Completer, async (string greffe, string procedure, CompletionEcran demande, CatalogueGreffes c,
+                                                              EcrivainsEcrans ecrivains, CancellationToken ct) =>
+        {
+            if (!ecrivains.ParProcedure.TryGetValue(procedure, out var ecrivain) || ecrivain is not ICompleteurEcran completeur)
+                return Results.Ok(new ResultatCompletion(null, $"Le champ « {demande.Champ} » ne se complète pas dans {procedure}."));
+            return await SurLaBase(c, greffe, ct, async cn => Results.Ok(await completeur.CompleterAsync(cn, demande.Champ, demande.Saisie, ct)));
+        }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 
     /// <summary>

@@ -32,8 +32,16 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
 {
     /// <summary>Les sections de la fiche d'un client en compte (EcritureClients.cs lit ses champs par libellé ; ClesFiche les range ici).</summary>
     // fix-ok: cause MESUREE (EcransGeneresBaseCheck, section 4 : chaque champ de la fiche doit figurer au descripteur, cf. LecteurClientsExpresso.cs:113) :
-    // la fiche lit désormais les sections Toque et Boîte greffe (lot 21) ; le descripteur les déclare, ci-dessous.
-    private static readonly string[] SectionsFiche = ["Identité", "Adresse", "Toque", "Boîte greffe", "Procédure", "Communication", "Paramétrage", "Informations"];
+    // la fiche lit désormais la section Autres adresses, la toque et la boîte greffe en liste (lot 21) ; le descripteur la déclare, ci-dessous.
+    private static readonly string[] SectionsFiche = ["Identité", "Adresse", "Autres adresses", "Procédure", "Communication", "Contacts", "Paramétrage", "Informations"];
+
+    /// <summary>Les colonnes d'un contact (frmClient.frm, lvwContacts) : « Service » est une liste (cboSvcContacts), les autres des textes. Lot 21 (07/12/2026).</summary>
+    private static ChampEcran[] ColonnesContacts() =>
+        [.. RoutesClients.ColonnesContacts.Select(c => c == "Service" ? Champ.Liste(c, RoutesClients.ServicesContacts) : Champ.Texte(c))];
+
+    /// <summary>Les colonnes d'une autre adresse (frmClient.frm, lvwAdresse) : « Type » est une liste (la toque, la boîte greffe), les autres des textes.</summary>
+    private static ChampEcran[] ColonnesAutresAdresses() =>
+        [.. RoutesClients.ColonnesAutresAdresses.Select(c => c == "Type" ? Champ.Liste(c, RoutesClients.TypesAutresAdresses) : Champ.Texte(c))];
 
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
@@ -48,7 +56,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             // Clé de chaque colonne : son libellé (RoutesClients.Champ*), comme la fiche partagée la lit.
             Colonnes =
             [
-                Champ.Requis(RoutesClients.ChampAbrege), Champ.Requis(RoutesClients.ChampNom), Champ.Requis(RoutesClients.ChampCompte),
+                Champ.Requis(RoutesClients.ChampAbrege), Champ.Requis(RoutesClients.ChampNom), Champ.Requis(RoutesClients.ChampCompte).Completer(),
                 Champ.Requis(RoutesClients.ChampGroupe), Champ.Liste(RoutesClients.ChampEtat, "A", "B", "S").Requis(),
             ],
             Recherche = "Rechercher un client, un abrégé, un compte…",
@@ -69,14 +77,11 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     "l'adresse est remplie, et une adresse existante ne se vide pas.", false,
                     Champ.Texte(RoutesClients.ChampLigneAdresse), Champ.Texte(RoutesClients.ChampComplementAdresse),
                     Champ.Texte(RoutesClients.ChampCodePostal), Champ.Texte(RoutesClients.ChampVille)),
-                // La TOQUE et la BOÎTE GREFFE (rec.ClientAdresse, types T et B, ParDefaut = 0 ; frmClient.frm, lvwAdresse) : une par type, facultatives.
-                // « Supprimer » retire l'adresse (cmdAdresse(2)) ; sans adresse à retirer, c'est un refus en rouge.
-                Marche("Toque", "L'adresse de la toque, facultative. Si une case est remplie, la ligne l'est aussi. Cocher « Supprimer la toque » retire l'adresse.",
-                    false, Champ.Texte(RoutesClients.ChampLigneToque), Champ.Texte(RoutesClients.ChampComplementToque),
-                    Champ.Texte(RoutesClients.ChampCodePostalToque), Champ.Texte(RoutesClients.ChampVilleToque), Champ.Case(RoutesClients.ChampSupprimerToque)),
-                Marche("Boîte greffe", "L'adresse de la boîte greffe, facultative. Mêmes règles que la toque : cocher « Supprimer la boîte greffe » la retire.",
-                    false, Champ.Texte(RoutesClients.ChampLigneBoite), Champ.Texte(RoutesClients.ChampComplementBoite),
-                    Champ.Texte(RoutesClients.ChampCodePostalBoite), Champ.Texte(RoutesClients.ChampVilleBoite), Champ.Case(RoutesClients.ChampSupprimerBoite)),
+                // La TOQUE et la BOÎTE GREFFE (rec.ClientAdresse, types T et B, ParDefaut = 0 ; frmClient.frm, lvwAdresse) : une LISTE, une ligne par
+                // adresse, une seule par type (la VB6 a une ligne « Toq », une « Bg »). Retirer une ligne supprime l'adresse (cmdAdresse(2)).
+                Marche(RoutesClients.SectionAutresAdresses, "La toque et la boîte greffe du client, une ligne par adresse, une seule par type. " +
+                    "La ligne est obligatoire ; retirer une ligne supprime l'adresse.", false,
+                    Champ.SousListe(RoutesClients.ChampAutresAdresses, ColonnesAutresAdresses())),
                 // frmClient.frm : la case du compte PC et le numéro de la procédure (ou de la prévention, groupe PR) qu'il relie. Un compte PC
                 // n'a pas de solde ; son abrégé est les 8 derniers caractères du numéro. Relié, il ne repasse pas en compte standard.
                 Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +
@@ -84,6 +89,12 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     Champ.Case("Compte PC"), Champ.Texte("N° de PC")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
+                // frmClient.frm, lvwContacts (« Informations Contacts ») : les personnes à joindre chez le client, une ligne par contact (rec.ClientContact).
+                // La liste est éditée ENTIÈRE : une ligne neuve s'ajoute, une ligne modifiée se réécrit, une ligne retirée supprime le contact
+                // (EcritureClients.cs, EcrireContactsAsync, comme ValideContactOldClt_Suppr :6096-6130).
+                Marche(RoutesClients.SectionContacts, "Les personnes à joindre chez le client, une ligne par contact. Un contact porte au moins un nom, " +
+                    "un prénom ou un moyen de le joindre. Retirer une ligne supprime le contact.", false,
+                    Champ.SousListe(RoutesClients.ChampContacts, ColonnesContacts())),
                 Marche("Paramétrage", "Le mode de paiement (CH si vide), la provision du compte (un montant : « 1500,00 » ou « 1500.00 ») et le relevé de factures.",
                     false, Champ.Texte("Mode de paiement"), Champ.Montant("Provision"), Champ.Case("Relevé de factures")),
                 Marche("Informations", "Le bloc-notes du client.", false, Champ.Zone("Bloc-notes")),

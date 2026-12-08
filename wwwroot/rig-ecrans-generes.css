@@ -106,6 +106,8 @@
 /* Sous une ligne lue sans cellules mise en modification : ses precisions, en lecture, sur toute la largeur. */
 .rig-eg-grille tr.rig-eg-edition-lu td { white-space: normal; color: var(--rig-texte-2); font-size: 12px; }
 .rig-eg-edition-actions { display: flex; gap: 4px; justify-content: flex-end; }
+/* Une cellule qui se complète (« Compléter », lot 21) : le champ, puis son bouton dessous, sans déborder sur la colonne suivante. */
+.rig-eg-completion { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 
 /* Les totaux d'un etat, au pied : par groupe, puis le total general en gras. */
 .rig-eg-totaux { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }

@@ -38,11 +38,12 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
+import { appeler } from '../../pont'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, champLu, cleChamp, enExemple, Exemple, nombreDe,
   erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
-  type VueLignesEcran,
+  type ResultatCompletionVue, type VueLignesEcran,
 } from './commun'
 import { ReferentielParLot } from './ReferentielParLot'
 import { ChoixMode } from './SaisieParLot'
@@ -216,6 +217,17 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     annoncer(null)
   }
 
+  // « Compléter » (frmClient.frm, cmdCompleteCompte) : l'écrivain propose la valeur à partir de ce qui est tapé dans le champ ; rien n'est écrit.
+  // Un refus, ou un serveur muet, met le champ en rouge avec son motif (la valeur tapée reste dans le champ).
+  // fix-ok: cause MESUREE (lecture de la rangée d'ajout, ce fichier : aucune action par champ n'existait, un champ ne faisait que se saisir ; le
+  // descripteur porte maintenant completable, EcranGenere.Completer ouvre la route) : le bouton « Compléter » et son appel s'ajoutent ici seuls.
+  const completer = (k: number, c: ChampEcranVue, saisie: string) => {
+    appeler<ResultatCompletionVue>('EcranGenere.Completer', d.code, c.libelle, saisie).then((r) => {
+      if (r.valeur !== null) changer(k, r.valeur)
+      else rouges.poser({ [c.libelle]: r.motif ?? 'Ce champ ne se complète pas.' })
+    }, () => rouges.poser({ [c.libelle]: 'Le numéro ne peut pas être proposé : le serveur ne répond pas.' }))
+  }
+
   // fix-ok: modifier() ouvre une ligne sans cellules (sansValeurs) en cellules(d, l) = [nom, '', ...] ; rien ne se devine
   // de ses precisions, qui restent donc affichees en lecture sous les champs, avec la raison (sur « Mandataires », Abrege
   // et SIREN s'ouvraient vides et les precisions ne se voyaient plus nulle part ; test « garde ses precisions visibles »).
@@ -225,7 +237,14 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         {d.colonnes.map((c, k) => (
           <td key={c.libelle}>
             {cle === 'nouvelle' || modifiable(k)
-              ? <ChampSaisie champ={c} valeur={edition.valeurs[k] ?? ''} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact />
+              ? c.completable && cle === 'nouvelle'
+                ? (
+                  <div className="rig-eg-completion">
+                    <ChampSaisie champ={c} valeur={edition.valeurs[k] ?? ''} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact />
+                    <button type="button" className="rig-lm-outil" onClick={() => completer(k, c, edition.valeurs[k] ?? '')}>Compléter</button>
+                  </div>
+                )
+                : <ChampSaisie champ={c} valeur={edition.valeurs[k] ?? ''} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact />
               : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lisible(c, edition.valeurs[k] ?? '')}</span>}
           </td>
         ))}

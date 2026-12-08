@@ -92,6 +92,13 @@ public enum TypeChamp
     /// (web/src/ecrans/formes/commun.tsx, ChampSaisie). « Importer un nouveau fichier » de PROC_INTEGCREANCE (OPE_INTEGRER_INTEGCREANCE.cs:
     /// 254-260). Lot 8 du plan-0b5d53ce (03/12/2026).</summary>
     Fichier,
+    /// <summary>Une sous-liste SAISIE, editable dans la fiche : ses lignes s'ajoutent, se modifient et se retirent, une cellule par colonne
+    /// (<see cref="ChampEcran.Colonnes"/>). Sa valeur est le JSON de ses lignes (« Id » de la ligne en base, absent pour une ligne neuve, puis une
+    /// propriete par colonne) : Serveur/Socle/EcransGeneres/SousListeEcran.cs. Lot 21 du plan-0b5d53ce (07/12/2026) : les contacts d'un client
+    /// (frmClient.frm, lvwContacts), qu'une fiche ne faisait que lire.</summary>
+    // fix-ok: cause MESUREE (EcritureClients.cs:48, reprise du juge du lot 21) : une sous-liste ne se lisait qu'en Tableau, en lecture seule ; le contrat
+    // n'avait ni type editable ni colonnes. Le type SousListe, ses colonnes et le drapeau Completable (« Compléter ») s'ajoutent ici, seuls.
+    SousListe,
 }
 
 /// <summary>Un champ nomme par la fiche RIG v2 : son libelle, son type, et les valeurs d'une liste.
@@ -101,6 +108,16 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
 {
     /// <summary>Les valeurs d'une <see cref="TypeChamp.Liste"/>, dans l'ordre de la fiche ; vide sinon.</summary>
     public string[] Options { get; init; } = [];
+
+    /// <summary>Les colonnes d'une <see cref="TypeChamp.SousListe"/> : un champ par cellule d'une ligne, dans l'ordre de l'ecran ; vide sinon.</summary>
+    public ChampEcran[] Colonnes { get; init; } = [];
+
+    /// <summary>Vrai : ce champ se COMPLETE (« Compléter », frmClient.frm, cmdCompleteCompte :2006) : l'ecran demande a l'ecrivain la valeur qu'il
+    /// calcule a partir de ce qui est tape (<see cref="RoutesEcransGeneres.Completer"/>), sans rien ecrire. Lot 21 du plan-0b5d53ce (07/12/2026).</summary>
+    public bool Completable { get; init; }
+
+    /// <summary>Le meme champ, qui se complete (<see cref="Completable"/>).</summary>
+    public ChampEcran Completer() => this with { Completable = true };
 
     /// <summary>Un champ que la fiche RIG v2 ne MONTRE que quand une case de SA section est cochee : le libelle de cette case ;
     /// null sinon. La case decochee, le champ disparait et se vide, comme dans la V2. PROC_GTABREF, un etat de PC : « Résolution du
@@ -173,6 +190,8 @@ public static class Champ
     public static ChampEcran Case(string libelle) => new(libelle, TypeChamp.Case);
     public static ChampEcran Liste(string libelle, params string[] options) => new(libelle, TypeChamp.Liste) { Options = options };
     public static ChampEcran Tableau(string libelle) => new(libelle, TypeChamp.Tableau);
+    /// <summary>Une sous-liste saisie (<see cref="TypeChamp.SousListe"/>) : ses lignes s'editent dans la fiche, une cellule par colonne.</summary>
+    public static ChampEcran SousListe(string libelle, params ChampEcran[] colonnes) => new(libelle, TypeChamp.SousListe) { Colonnes = colonnes };
     public static ChampEcran Fichier(string libelle) => new(libelle, TypeChamp.Fichier);
     /// <summary>Un champ exige par la fiche RIG v2, du type que son libelle annonce (<see cref="ChampEcran.Deviner"/>).</summary>
     public static ChampEcran Requis(string libelle) => ((ChampEcran)libelle).Requis();

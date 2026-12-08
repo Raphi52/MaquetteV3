@@ -16,9 +16,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le CODE du groupe, celui que la fiche écrit ; le libellé de CLIENT_GROUPE_REF n'est pas encore affiché (écart à noter au compte rendu).
 /// GROUPES : « Standard » et « Compte PC » (EstComptePc), comme les deux options de la liste (optStd / optPC).
 /// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
-/// LA FICHE : les champs hors colonnes, par section (Identité, Adresse, Toque, Boîte greffe, Procédure, Communication, Paramétrage, Informations) ;
+/// LA FICHE : les champs hors colonnes, par section (Identité, Adresse, Autres adresses, Procédure, Communication, Contacts, Paramétrage, Informations) ;
 /// les colonnes (abrégé, nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée.
-/// Adresse : la PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 ; lot 21). Toque et boîte greffe : les types T et B (ParDefaut = 0). Contacts : NON REPRIS.
+/// Adresse : la PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 ; lot 21). Autres adresses : la toque et la boîte greffe, en liste (types T et B, ParDefaut = 0). Contacts : la liste
+/// entière de rec.ClientContact, éditée dans la fiche (lot 21, 07/12/2026 ; sous-liste SousListe, valeur JSON : SousListeEcran.cs).
 /// </summary>
 internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
 {
@@ -76,9 +77,11 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (CriteresConsultation.Entier(id) is not { } n) return null;
-        // fix-ok: cause MESUREE (fiche client) : la toque (type T) et la boîte greffe (type B) de rec.ClientAdresse n'étaient pas lues. Lues AVANT la
-        // fiche : une connexion n'ouvre qu'un lecteur à la fois.
-        var secondaires = await LireSecondairesAsync(baseGreffe, n, ct);
+        // Les autres adresses (la toque et la boîte greffe, rec.ClientAdresse types T et B) : lues AVANT la fiche, une connexion n'ouvre qu'un lecteur à
+        // la fois. Lot 21 (07/12/2026) : une liste dans la fiche, ajout, modification et retrait.
+        var autres = await LireAutresAdressesAsync(baseGreffe, n, ct);
+        // Les contacts (rec.ClientContact) : lus AVANT la fiche, pour la même raison (une connexion n'ouvre qu'un lecteur à la fois). Lot 21 (07/12/2026).
+        var contacts = await LireContactsAsync(baseGreffe, n, ct);
         // Les deux numéros sont la procédure (PC) et la prévention (groupe PR) reliées au client : « *NA* » si elle n'a pas de numéro, NULL si
         // aucune n'est reliée (frmClient.frm:5517-5528). Le commentaire reste hors de la requête : LectureV2 n'accepte qu'un SELECT pur.
         await using var r = await LectureV2.LireAsync(baseGreffe, """
@@ -95,15 +98,12 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         static ChampFiche M(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };
-        static ChampFiche Coche(string libelle) => new(libelle, FormeLigne.Case(false)) { Modifiable = true };
         var nom = FormeLigne.Texte(r, "Nom");
         var prenom = FormeLigne.Texte(r, "Prenom");
         var abrege = FormeLigne.Texte(r, "Abrege");
         var provision = r["SeuilCompte"] is decimal p ? p.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")) : "";
         // Le type et le numéro de PC : la procédure de la prévention (groupe PR) n'est pas celle d'une procédure collective (frmClient.frm:5517-5528).
         var numeroPc = FormeLigne.Texte(r, FormeLigne.Texte(r, "Groupe") == EcritureClients.GroupePrevention ? "NumeroPrevention" : "NumeroProcedure");
-        var toque = secondaires.GetValueOrDefault("T");
-        var boite = secondaires.GetValueOrDefault("B");
         return new FicheEcran(Procedure, id, $"{nom} {prenom}".Trim() is { Length: > 0 } titre ? titre : abrege,
         [
             new("Identité", [M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
@@ -111,15 +111,15 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             // rec.ClientAdresse) : l'adresse PAR DÉFAUT (ParDefaut = 1) est lue ici, comme EcritureClients l'écrit.
             new("Adresse", [M(RoutesClients.ChampLigneAdresse, FormeLigne.Texte(r, "AdresseLigne")), M(RoutesClients.ChampComplementAdresse, FormeLigne.Texte(r, "AdresseSuite")),
                             M(RoutesClients.ChampCodePostal, FormeLigne.Texte(r, "AdresseCodePostal")), M(RoutesClients.ChampVille, FormeLigne.Texte(r, "AdresseLocalite"))]),
-            new("Toque", [M(RoutesClients.ChampLigneToque, toque?.Ligne ?? ""), M(RoutesClients.ChampComplementToque, toque?.Complement ?? ""),
-                          M(RoutesClients.ChampCodePostalToque, toque?.CodePostal ?? ""), M(RoutesClients.ChampVilleToque, toque?.Ville ?? ""),
-                          Coche(RoutesClients.ChampSupprimerToque)]),
-            new("Boîte greffe", [M(RoutesClients.ChampLigneBoite, boite?.Ligne ?? ""), M(RoutesClients.ChampComplementBoite, boite?.Complement ?? ""),
-                                 M(RoutesClients.ChampCodePostalBoite, boite?.CodePostal ?? ""), M(RoutesClients.ChampVilleBoite, boite?.Ville ?? ""),
-                                 Coche(RoutesClients.ChampSupprimerBoite)]),
+            // frmClient.frm, lvwAdresse : les autres adresses (la toque, la boîte greffe) en LISTE (SousListeEcran.Ecrire) ; la fiche les édite, le geste les réécrit.
+            new(RoutesClients.SectionAutresAdresses, [new ChampFiche(RoutesClients.ChampAutresAdresses, SousListeEcran.Ecrire(autres, RoutesClients.ColonnesAutresAdresses))
+                { Modifiable = true }]),
             new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampNumeroPc, numeroPc)]),
             new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
                                   M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),
+            // frmClient.frm, lvwContacts : la liste entière, en JSON (SousListeEcran.Ecrire) ; la fiche l'édite et le geste la réécrit (EcritureClients).
+            new(RoutesClients.SectionContacts, [new ChampFiche(RoutesClients.ChampContacts, SousListeEcran.Ecrire(contacts, RoutesClients.ColonnesContacts))
+                { Modifiable = true }]),
             new("Paramétrage", [M(RoutesClients.ChampModePaiement, FormeLigne.Texte(r, "ModePaiement")), M(RoutesClients.ChampProvision, provision),
                                 M(RoutesClients.ChampReleveFacture, FormeLigne.Case(r["ReleveFacture"] is true))]),
             // fix-ok: cause MESURÉE au banc EcransGeneresBaseCheck (section 4, « fiche ... fautifs : Informations > Dernière modification » sur les
@@ -129,25 +129,22 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         ]);
     }
 
-    /// <summary>Une adresse secondaire lue : la ligne, le complément, le code postal et la ville de rec.ClientAdresse.</summary>
-    private sealed record Lue(string Ligne, string Complement, string CodePostal, string Ville);
-
-    /// <summary>La toque (« T ») et la boîte greffe (« B ») du client : la première ligne de chaque type (rec.ClientAdresse, ParDefaut = 0 ;
-    /// frmClient.frm, lvwAdresse). Une seule par type, comme la VB6 : une seconde ligne du même type n'est pas lue.</summary>
-    private static async Task<Dictionary<string, Lue>> LireSecondairesAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
+    /// <summary>Les contacts du client (rec.ClientContact, frmClient.frm lvwContacts), une ligne par contact, dans l'ordre de leur création. Lot 21 (07/12/2026).</summary>
+    private static async Task<List<LigneSousListe>> LireContactsAsync(SqlConnection baseGreffe, int idClient, CancellationToken ct)
     {
-        var lues = new Dictionary<string, Lue>(StringComparer.Ordinal);
-        await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT a.TypeAdresse, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rec.ClientAdresse AS a WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse IN ('T', 'B') ORDER BY a.Id
-            """, ct, new SqlParameter("@id", id));
-        while (await r.ReadAsync(ct))
-        {
-            var type = FormeLigne.Texte(r, "TypeAdresse");
-            if (!lues.ContainsKey(type))
-                lues[type] = new Lue(FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"), FormeLigne.Texte(r, "CodePostal"),
-                    FormeLigne.Texte(r, "Localite"));
-        }
-        return lues;
+        await using var r = await LectureV2.LireAsync(baseGreffe, EcritureClients.SqlContacts(verrou: false), ct, new SqlParameter("@id", idClient));
+        var lignes = new List<LigneSousListe>();
+        while (await r.ReadAsync(ct)) lignes.Add(EcritureClients.LigneContact(r));
+        return lignes;
+    }
+
+    /// <summary>Les autres adresses du client (la toque et la boîte greffe, rec.ClientAdresse ParDefaut = 0 ; frmClient.frm, lvwAdresse), une ligne par
+    /// adresse, dans l'ordre de leur création. La liste de la fiche (lot 21, 07/12/2026) ; une adresse d'un autre type n'y figure pas (ni lue, ni retirée).</summary>
+    private static async Task<List<LigneSousListe>> LireAutresAdressesAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
+    {
+        await using var r = await LectureV2.LireAsync(baseGreffe, EcritureClients.SqlAutresAdresses(verrou: false), ct, new SqlParameter("@id", id));
+        var lignes = new List<LigneSousListe>();
+        while (await r.ReadAsync(ct)) lignes.Add(EcritureClients.LigneAutreAdresse(r));
+        return lignes;
     }
 }

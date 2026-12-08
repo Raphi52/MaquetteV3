@@ -2657,6 +2657,124 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- {detailCins}");
 }
 
+// ============================================================ 10. LA FICHE CLIENT : LES CONTACTS ET LES AUTRES ADRESSES EN LISTE, LE NUMERO COMPLETE (lot 21, 07/12/2026)
+// Une liste de la fiche se crée, se relit, se modifie et se retire comme la base : un contact et une adresse (toque, boîte greffe) par le vrai chemin
+// HTTP. Les identifiants viennent de la fiche relue (rien n'est écrit en dur), et les refus portent leur champ rouge. Placé après tous les jeux : le
+// client créé ici ne décale le rang d'aucune demande des jeux précédents.
+const string l21Contacts = "Contacts › Liste des contacts", l21Autres = "Autres adresses › Liste des autres adresses";
+string l21Valeur(FicheEcran fiche, string section, string champ) =>
+    fiche.Sections.FirstOrDefault(s => s.Titre == section)?.Champs.FirstOrDefault(c => c.Libelle == champ)?.Valeur ?? "";
+List<JsonElement> l21Lignes(string json) { using var doc = JsonDocument.Parse(json); return doc.RootElement.EnumerateArray().Select(e => e.Clone()).ToList(); }
+async Task<ResultatGeste?> l21Geste(GesteEcran geste) =>
+    await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, "PROC_GCLIENT"), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json);
+
+var l21Cree = await l21Geste(new GesteEcran(TypeGeste.Ajouter, [], new Dictionary<string, string>
+{
+    ["Abrégé"] = "BCLI30", ["Nom"] = "CONTACTS BANC", ["Groupe"] = "STD", ["N° de compte"] = "41100130",
+    [l21Contacts] = "[{\"Nom\":\"DUPONT\",\"Prénom\":\"Jean\",\"Téléphone\":\"0102030405\"},{\"Courriel\":\"contact@banc.fr\"}]",
+    [l21Autres] = "[{\"Type\":\"Toque\",\"Ligne\":\"3 RUE DE LA TOQUE\",\"Ville\":\"BORDEAUX\"}]",
+}));
+var l21Id = l21Cree?.Ids.FirstOrDefault();
+var l21Fiche = l21Id is null ? null : await http.GetFromJsonAsync<FicheEcran>(RoutesEcransGeneres.FichePour(Greffe, "PROC_GCLIENT", l21Id), json);
+var l21ContactsLus = l21Fiche is null ? new List<JsonElement>() : l21Lignes(l21Valeur(l21Fiche, "Contacts", "Liste des contacts"));
+var l21AutresLues = l21Fiche is null ? new List<JsonElement>() : l21Lignes(l21Valeur(l21Fiche, "Autres adresses", "Liste des autres adresses"));
+var l21Ok = l21Cree is { Fait: true } && l21ContactsLus.Count == 2 && l21AutresLues.Count == 1;
+Exiger(l21Ok && l21ContactsLus[0].GetProperty("Nom").GetString() == "DUPONT" && l21ContactsLus[0].GetProperty("Téléphone").GetString() == "0102030405"
+       && l21ContactsLus[1].GetProperty("Courriel").GetString() == "contact@banc.fr" && l21AutresLues[0].GetProperty("Type").GetString() == "Toque"
+       && l21AutresLues[0].GetProperty("Ville").GetString() == "BORDEAUX",
+    $"création avec 2 contacts et une toque, relus dans la fiche : {(l21Cree is null ? "réponse illisible" : l21Cree.Message)}");
+
+if (l21Ok)
+{
+    var l21IdC1 = l21ContactsLus[0].GetProperty("Id").GetInt32();
+    var l21IdT = l21AutresLues[0].GetProperty("Id").GetInt32();
+    // Modification : le contact 1 change de téléphone, le contact 2 est retiré, un contact MARTIN est ajouté ; la toque change de ville, la boîte greffe s'ajoute.
+    var l21Modifie = await l21Geste(new GesteEcran(TypeGeste.Modifier, [l21Id!], new Dictionary<string, string>
+    {
+        [l21Contacts] = JsonSerializer.Serialize(new object[]
+        {
+            new Dictionary<string, object> { ["Id"] = l21IdC1, ["Nom"] = "DUPONT", ["Prénom"] = "Jean", ["Téléphone"] = "0699887766" },
+            new Dictionary<string, object> { ["Nom"] = "MARTIN", ["Fonction"] = "Juriste" },
+        }),
+        [l21Autres] = JsonSerializer.Serialize(new object[]
+        {
+            new Dictionary<string, object> { ["Id"] = l21IdT, ["Type"] = "Toque", ["Ligne"] = "3 RUE DE LA TOQUE", ["Ville"] = "MERIGNAC" },
+            new Dictionary<string, object> { ["Type"] = "Boîte greffe", ["Ligne"] = "BOITE 9", ["Ville"] = "PARIS" },
+        }),
+    }));
+    var l21FicheApres = await http.GetFromJsonAsync<FicheEcran>(RoutesEcransGeneres.FichePour(Greffe, "PROC_GCLIENT", l21Id!), json);
+    var l21ContactsApres = l21Lignes(l21Valeur(l21FicheApres!, "Contacts", "Liste des contacts"));
+    var l21AutresApres = l21Lignes(l21Valeur(l21FicheApres!, "Autres adresses", "Liste des autres adresses"));
+    Exiger(l21Modifie is { Fait: true } && l21ContactsApres.Count == 2 && l21AutresApres.Count == 2
+           && l21ContactsApres[0].GetProperty("Id").GetInt32() == l21IdC1 && l21ContactsApres[0].GetProperty("Téléphone").GetString() == "0699887766"
+           && l21ContactsApres[1].GetProperty("Nom").GetString() == "MARTIN" && l21ContactsApres[1].GetProperty("Fonction").GetString() == "Juriste"
+           && l21ContactsApres.All(c => c.GetProperty("Courriel").GetString() != "contact@banc.fr")
+           && l21AutresApres[0].GetProperty("Id").GetInt32() == l21IdT && l21AutresApres[0].GetProperty("Ville").GetString() == "MERIGNAC"
+           && l21AutresApres[1].GetProperty("Type").GetString() == "Boîte greffe" && l21AutresApres[1].GetProperty("Ville").GetString() == "PARIS",
+        $"modification : un contact changé, un retiré, un ajouté ; la toque changée, la boîte greffe ajoutée, relues : {(l21Modifie is null ? "réponse illisible" : l21Modifie.Message)}");
+    var l21ContactsBase = await Valeur($"SELECT COUNT(*) FROM rec.ClientContact WHERE IdClient = {l21Id}");
+    var l21AdressesBase = await Valeur($"SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = {l21Id} AND ParDefaut = 0");
+    Exiger(l21ContactsBase == "2" && l21AdressesBase == "2",
+        $"la base porte 2 contacts et 2 autres adresses après la modification (lu : {l21ContactsBase} contacts, {l21AdressesBase} adresses)");
+
+    // Suppression : le contact MARTIN et la boîte greffe sortent de la liste ; DUPONT et la toque restent. Les lignes disparaissent de la base.
+    var l21IdMartin = l21ContactsApres[1].GetProperty("Id").GetInt32();
+    var l21IdBoite = l21AutresApres[1].GetProperty("Id").GetInt32();
+    var l21Retire = await l21Geste(new GesteEcran(TypeGeste.Modifier, [l21Id!], new Dictionary<string, string>
+    {
+        [l21Contacts] = JsonSerializer.Serialize(new object[]
+        {
+            new Dictionary<string, object> { ["Id"] = l21IdC1, ["Nom"] = "DUPONT", ["Prénom"] = "Jean", ["Téléphone"] = "0699887766" },
+        }),
+        [l21Autres] = JsonSerializer.Serialize(new object[]
+        {
+            new Dictionary<string, object> { ["Id"] = l21IdT, ["Type"] = "Toque", ["Ligne"] = "3 RUE DE LA TOQUE", ["Ville"] = "MERIGNAC" },
+        }),
+    }));
+    var l21FicheRetiree = await http.GetFromJsonAsync<FicheEcran>(RoutesEcransGeneres.FichePour(Greffe, "PROC_GCLIENT", l21Id!), json);
+    var l21ContactsRetires = l21Lignes(l21Valeur(l21FicheRetiree!, "Contacts", "Liste des contacts"));
+    var l21AutresRetirees = l21Lignes(l21Valeur(l21FicheRetiree!, "Autres adresses", "Liste des autres adresses"));
+    Exiger(l21Retire is { Fait: true } && l21ContactsRetires.Count == 1 && l21AutresRetirees.Count == 1
+           && l21ContactsRetires[0].GetProperty("Id").GetInt32() == l21IdC1 && l21AutresRetirees[0].GetProperty("Id").GetInt32() == l21IdT,
+        $"suppression : le contact MARTIN et la boîte greffe sortent de la liste, DUPONT et la toque restent : {(l21Retire is null ? "réponse illisible" : l21Retire.Message)}");
+    var l21ContactRetireBase = await Valeur($"SELECT COUNT(*) FROM rec.ClientContact WHERE Id = {l21IdMartin}");
+    var l21AdresseRetireeBase = await Valeur($"SELECT COUNT(*) FROM rec.ClientAdresse WHERE Id = {l21IdBoite}");
+    Exiger(l21ContactRetireBase == "0" && l21AdresseRetireeBase == "0",
+        $"la base ne garde ni le contact retiré ni la boîte greffe retirée (lu : {l21ContactRetireBase}, {l21AdresseRetireeBase})");
+
+    // Les refus : chacun range son champ en rouge, sans rien écrire. Chaque geste part d'une modification qui n'écrit rien.
+    var l21Refus = new (string Quoi, Dictionary<string, string> Valeurs, string Champ, string Message)[]
+    {
+        ("deux toques", new Dictionary<string, string> { [l21Autres] = "[{\"Type\":\"Toque\",\"Ligne\":\"A\"},{\"Type\":\"Toque\",\"Ligne\":\"B\"}]" },
+            $"{l21Autres} › 2 › Type", "Ce client a déjà une toque : une seule par type."),
+        ("contact d'un autre client", new Dictionary<string, string> { [l21Contacts] = "[{\"Id\":999999,\"Nom\":\"X\"}]" },
+            $"{l21Contacts} › 1 › Nom", "Ce contact n'appartient pas à ce client."),
+        ("contact trop long", new Dictionary<string, string> { [l21Contacts] = "[{\"Nom\":\"" + new string('A', 101) + "\"}]" },
+            $"{l21Contacts} › 1 › Nom", "« Nom » ne doit pas dépasser 100 caractères."),
+        ("contact vide", new Dictionary<string, string> { [l21Contacts] = "[{\"Service\":\"Achat\"}]" },
+            $"{l21Contacts} › 1 › Nom", "Aucune donnée obligatoire n'a été saisie pour ce contact : un nom, un prénom ou un moyen de le joindre."),
+    };
+    foreach (var (quoi, valeurs, champ, message) in l21Refus)
+    {
+        var refus = await l21Geste(new GesteEcran(TypeGeste.Modifier, [l21Id!], valeurs));
+        Exiger(refus is { Fait: false } && refus.Erreurs.Any(e => e.Champ.EndsWith(champ, StringComparison.Ordinal) && e.Message == message),
+            $"refus ({quoi}) : le champ « {champ} » est rouge, « {message} » (lu : {(refus is null ? "illisible" : string.Join(" / ", refus.Erreurs.Select(e => $"{e.Champ} = {e.Message}")))})");
+    }
+}
+
+// La complétion du numéro de compte (« Compléter », frmClient.frm cmdCompleteCompte) : le plus grand compte qui commence par le préfixe, plus un ;
+// sans compte, le préfixe suivi de cinq zéros. Un autre champ ne se complète pas. Rien n'est écrit.
+var l21CompleteSuite = await (await http.PostAsJsonAsync(RoutesEcransGeneres.CompleterPour(Greffe, "PROC_GCLIENT"), new CompletionEcran("N° de compte", "41100130"), json))
+    .Content.ReadFromJsonAsync<ResultatCompletion>(json);
+var l21CompleteVide = await (await http.PostAsJsonAsync(RoutesEcransGeneres.CompleterPour(Greffe, "PROC_GCLIENT"), new CompletionEcran("N° de compte", "7777"), json))
+    .Content.ReadFromJsonAsync<ResultatCompletion>(json);
+var l21CompleteAutre = await (await http.PostAsJsonAsync(RoutesEcransGeneres.CompleterPour(Greffe, "PROC_GCLIENT"), new CompletionEcran("Nom", "ALPHA"), json))
+    .Content.ReadFromJsonAsync<ResultatCompletion>(json);
+Exiger(l21CompleteSuite is { Valeur: "41100131", Motif: null } && l21CompleteVide is { Valeur: "777700000", Motif: null }
+       && l21CompleteAutre is { Valeur: null, Motif: "Le champ « Nom » ne se complète pas." },
+    $"complétion : préfixe 41100130 -> « {l21CompleteSuite?.Valeur} » ; préfixe 7777 sans compte -> « {l21CompleteVide?.Valeur} » ; " +
+    $"champ Nom -> « {l21CompleteAutre?.Motif} »");
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");

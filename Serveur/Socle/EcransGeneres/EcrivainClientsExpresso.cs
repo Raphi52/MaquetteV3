@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -32,23 +33,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //
 // FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs) ; l'adresse PAR
 // DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs) ; la TOQUE
-// et la BOÎTE GREFFE, sections « Toque » et « Boîte greffe » (types T et B, ParDefaut = 0 ; « Supprimer » retire l'adresse).
-// NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
-// et l'indicateur « client WEB » qui le conditionne ; les contacts (lvwContacts : une sous-liste de fiche n'est que lue : à ajouter au socle, noté
-// (à ajouter au socle) ; la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006 : le socle ne remplit qu'un champ vide : à ajouter au socle).
+// et la BOÎTE GREFFE, en LISTE dans la section « Autres adresses » (types T et B, ParDefaut = 0 ; retirer une ligne supprime l'adresse) ; les CONTACTS, section
+// « Contacts » (sous-liste éditable, rec.ClientContact : EcritureClients.cs) ; « Compléter » le numéro de compte (ICompleteurEcran, ci-dessous).
+// NON REPRIS (décision à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
+// et l'indicateur « client WEB » qui le conditionne.
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
 // ============================================================
 
 /// <summary>L'écrivain de la liste des clients en compte : ajouter, modifier (la fiche partagée) et supprimer une ligne.</summary>
-internal sealed class EcrivainClientsExpresso : IEcrivainEcran
+internal sealed class EcrivainClientsExpresso : IEcrivainEcran, ICompleteurEcran
 {
     public string Procedure => "PROC_GCLIENT";
     public string Ecran => "Clients en compte";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Supprimer];
 
     private const string SectionIdentite = "Identité", SectionCommunication = "Communication", SectionParametrage = "Paramétrage",
-        SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse", SectionToque = "Toque",
-        SectionBoite = "Boîte greffe";
+        SectionInformations = "Informations", SectionProcedure = "Procédure", SectionAdresse = "Adresse";
 
     /// <summary>Chaque libellé de la fiche et la clé d'écran qui le porte : une colonne a sa clé nue, un champ de section « Section › libellé ».</summary>
     internal static readonly IReadOnlyDictionary<string, string> ClesFiche = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -75,17 +75,6 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampComplementAdresse] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampComplementAdresse),
         [RoutesClients.ChampCodePostal] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampCodePostal),
         [RoutesClients.ChampVille] = GesteEcran.Cle(SectionAdresse, RoutesClients.ChampVille),
-        // Les adresses secondaires (lot 21) : la toque (type T) et la boîte greffe (type B), chacune sous sa section.
-        [RoutesClients.ChampLigneToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampLigneToque),
-        [RoutesClients.ChampComplementToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampComplementToque),
-        [RoutesClients.ChampCodePostalToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampCodePostalToque),
-        [RoutesClients.ChampVilleToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampVilleToque),
-        [RoutesClients.ChampSupprimerToque] = GesteEcran.Cle(SectionToque, RoutesClients.ChampSupprimerToque),
-        [RoutesClients.ChampLigneBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampLigneBoite),
-        [RoutesClients.ChampComplementBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampComplementBoite),
-        [RoutesClients.ChampCodePostalBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampCodePostalBoite),
-        [RoutesClients.ChampVilleBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampVilleBoite),
-        [RoutesClients.ChampSupprimerBoite] = GesteEcran.Cle(SectionBoite, RoutesClients.ChampSupprimerBoite),
     };
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch
@@ -127,6 +116,32 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
 
     /// <summary>Un refus sur la ligne du client (rouge), avec son motif.</summary>
     private static IssueGeste Ligne(string id, string motif) => IssueGeste.Refuser(motif, new[] { IssueGeste.Ligne(id, motif) });
+
+    /// <summary>Le numéro de compte tient en 15 caractères (rec.Client.NumeroCompte, varchar(15)).</summary>
+    private const int LongueurCompte = 15;
+
+    /// <summary>« COMPLÉTER » le numéro de compte (frmClient.frm, cmdCompleteCompte :2006-2044) : le plus grand numéro de compte standard (type « C »)
+    /// qui commence par ce que l'agent a tapé, plus un ; sans numéro, le préfixe suivi de cinq zéros (VB6 n'ajoute pas un). Lecture seule. Lot 21 (07/12/2026).</summary>
+    public async Task<ResultatCompletion> CompleterAsync(SqlConnection baseGreffe, string champ, string saisie, CancellationToken ct)
+    {
+        if (champ != RoutesClients.ChampCompte) return new ResultatCompletion(null, $"Le champ « {champ} » ne se complète pas.");
+        var prefixe = saisie.Trim();
+        // Le préfixe est un TEXTE : ses jokers LIKE (% _ [) s'échappent, sinon « 4% » lirait tout autre numéro.
+        var motif = prefixe.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal).Replace("[", "\\[", StringComparison.Ordinal);
+        await using var commande = new SqlCommand(
+            "SELECT TOP (1) NumeroCompte FROM rec.Client WHERE Type = 'C' AND NumeroCompte LIKE @prefixe + '%' ESCAPE '\\' ORDER BY NumeroCompte DESC", baseGreffe);
+        commande.Parameters.AddWithValue("@prefixe", motif);
+        var dernier = await commande.ExecuteScalarAsync(ct) as string;
+        if (dernier is null) return Completee(prefixe + "00000");
+        if (!long.TryParse(dernier, NumberStyles.None, CultureInfo.InvariantCulture, out var numero))
+            return new ResultatCompletion(null, $"Le compte « {dernier} » n'est pas un numéro : le numéro suivant ne se calcule pas.");
+        return Completee((numero + 1).ToString(CultureInfo.InvariantCulture));
+    }
+
+    private static ResultatCompletion Completee(string numero) => numero.Length <= LongueurCompte
+        ? new ResultatCompletion(numero, null)
+        : new ResultatCompletion(null, $"Le numéro de compte « {numero} » dépasse {LongueurCompte} caractères.");
 
     private sealed record ClientEnCompte(int Id, string Abrege, string Nom, string Compte, bool EstComptePc);
 

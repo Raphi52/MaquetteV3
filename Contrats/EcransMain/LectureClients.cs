@@ -42,23 +42,33 @@ public static class RoutesClients
     public const string ChampComplementAdresse = "Complément d'adresse";
     public const string ChampCodePostal = "Code postal";
     public const string ChampVille = "Ville";
-    // Les ADRESSES SECONDAIRES du client (rec.ClientAdresse, ParDefaut = 0, une par type) : la TOQUE (TypeAdresse « T ») et la BOÎTE GREFFE (« B »),
-    // frmClient.frm, lvwAdresse (« Toq », « Bg »). « Supprimer » retire l'adresse (cmdAdresse(2)) ; elles se lisent et s'écrivent avec la fiche.
-    public const string ChampLigneToque = "Ligne de la toque";
-    public const string ChampComplementToque = "Complément de la toque";
-    public const string ChampCodePostalToque = "Code postal de la toque";
-    public const string ChampVilleToque = "Ville de la toque";
-    public const string ChampSupprimerToque = "Supprimer la toque";
-    public const string ChampLigneBoite = "Ligne de la boîte greffe";
-    public const string ChampComplementBoite = "Complément de la boîte greffe";
-    public const string ChampCodePostalBoite = "Code postal de la boîte greffe";
-    public const string ChampVilleBoite = "Ville de la boîte greffe";
-    public const string ChampSupprimerBoite = "Supprimer la boîte greffe";
+    // Les AUTRES ADRESSES du client (rec.ClientAdresse, ParDefaut = 0) : la TOQUE (TypeAdresse « T ») et la BOÎTE GREFFE (« B »), frmClient.frm, lvwAdresse
+    // (« Toq », « Bg »), une par type. Une LISTE dans la fiche (sous-liste SousListe, lot 21, 07/12/2026) : ajout, modification, retrait.
+    public const string SectionAutresAdresses = "Autres adresses";
+    public const string ChampAutresAdresses = "Liste des autres adresses";
+    /// <summary>Les colonnes d'une autre adresse, dans l'ordre de l'écran : son type (une liste), puis la ligne, le complément, le code postal et la ville.</summary>
+    public static readonly string[] ColonnesAutresAdresses = ["Type", "Ligne", "Complément", "Code postal", "Ville"];
+    /// <summary>Les types d'une autre adresse (frmClient.frm, lvwAdresse : une seule par type) : la toque (« T ») et la boîte greffe (« B »).</summary>
+    public static readonly string[] TypesAutresAdresses = ["Toque", "Boîte greffe"];
     /// <summary>Le type de compte : coché pour un compte PC (frmClient.frm, chkCptePC ; rec.Client.EstComptePc).</summary>
     public const string ChampComptePc = "Compte PC";
     /// <summary>Le numéro de la procédure collective (groupe autre que PR) ou de la prévention (groupe PR) reliée au compte (frmClient.frm, txtNumPC) ;
     /// « *NA* » : compte PC sans numéro de procédure (VB6).</summary>
     public const string ChampNumeroPc = "N° de PC";
+
+    /// <summary>La section des contacts de la fiche, et la sous-liste qu'elle porte : les personnes à joindre chez le client (frmClient.frm,
+    /// lvwContacts, rec.ClientContact). Lot 21 du plan-0b5d53ce (07/12/2026) : une SousListe saisie, editable dans la fiche.</summary>
+    public const string SectionContacts = "Contacts";
+    public const string ChampContacts = "Liste des contacts";
+
+    /// <summary>Les colonnes d'un contact, dans l'ordre de l'écran : leur libellé est la propriété de la ligne dans la sous-liste, et la colonne de
+    /// rec.ClientContact qu'il écrit (Serveur/Socle/EcransMain/EcritureClients.cs, EcrireContactsAsync). « Service » est une liste (cboSvcContacts).</summary>
+    public static readonly string[] ColonnesContacts = ["Nom", "Prénom", "Fonction", "Service", "Téléphone", "Fax", "Courriel", "Portable"];
+
+    /// <summary>Les services proposés pour un contact (frmClient.frm, cboSvcContacts : AddItem ; la première case, vide, est le choix par défaut, ListIndex = 0).</summary>
+    // fix-ok: cause MESUREE (grep ChampContacts / SectionContacts dans Contrats : aucune occurrence avant ce lot ; la fiche ne lisait pas les contacts) :
+    // les libellés partagés par le descripteur, le lecteur et l'écrivain des contacts s'ajoutent ici, une seule fois.
+    public static readonly string[] ServicesContacts = ["Direction", "Comptabilité", "Juridique", "Commercial", "Achat"];
 }
 
 /// <summary>Un client en compte (la grille d'OPE_RESULTAT de PROC_GCLIENT) : id, compte, abrégé, nom, groupe, statut (A, B, S) et type.</summary>

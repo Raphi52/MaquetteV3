@@ -232,7 +232,8 @@ export interface DescripteurEcranVue {
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
 export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
-export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier'
+/** SousListe : une sous-liste SAISIE (les contacts d'un client) ; sa valeur est le JSON de ses lignes (Serveur/Socle/EcransGeneres/SousListeEcran.cs). */
+export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier' | 'SousListe'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
 /** visibleSi : le champ ne se montre que quand cette case de sa section est cochee (decochee, il se vide) ; bloqueSi : cette
  * case cochee, il se montre sans se saisir -- les regles d'affichage de la fiche RIG v2 (ChampEcran.VisibleSi / BloqueSi).
@@ -243,6 +244,10 @@ export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'M
 export interface ChampEcranVue {
   libelle: string; type: TypeChampVue; options: string[]; visibleSi?: string | null; bloqueSi?: string | null; exclut?: string[] | null
   obligatoire?: boolean
+  /** Une SousListe : les champs d'une de ses lignes (une cellule par colonne), dans l'ordre de l'ecran. */
+  colonnes?: ChampEcranVue[]
+  /** Vrai : le champ se COMPLETE (« Compléter ») : l'ecrivain propose sa valeur a partir de ce qui est tape (EcranGenere.Completer). */
+  completable?: boolean
 }
 /** Une tuile : son code (AFaire, EnCours, Validee, EnAttente, Rejetee) et son icone de l'accueil. */
 export interface EtatEcranVue { code: string; libelle: string; icone: string }

@@ -35,6 +35,10 @@ public static class RoutesEcransGeneres
     /// <see cref="LotGestes.Plafond"/> lignes ou deux lignes de meme repere, rien n'est joue.</summary>
     public const string Lots = "/ecrans-generes/{greffe}/{procedure}/lots";
 
+    /// <summary>POST <see cref="CompletionEcran"/> : la valeur qu'un champ qui se complete doit prendre (<see cref="ResultatCompletion"/>), calculee par
+    /// l'ecrivain de la procedure a partir de ce que l'agent a tape ; rien n'est ecrit. Lot 21 du plan-0b5d53ce (07/12/2026).</summary>
+    public const string Completer = "/ecrans-generes/{greffe}/{procedure}/completer";
+
     /// <summary>GET : les editions de la demande {id} (<see cref="EditionGeste"/>[], le tableau des editions de RIG v2 d'une demande deja
     /// validee). Lot 5 du plan-0b5d53ce.</summary>
     public const string EditionsDemande = "/ecrans-generes/{greffe}/demandes/{id}/editions";
@@ -79,6 +83,9 @@ public static class RoutesEcransGeneres
 
     /// <summary>L'adresse des gestes par lot de la procedure.</summary>
     public static string LotsPour(string greffe, string procedure) => Remplir(Lots, greffe, procedure);
+
+    /// <summary>L'adresse de la complétion d'un champ de la procedure (<see cref="Completer"/>).</summary>
+    public static string CompleterPour(string greffe, string procedure) => Remplir(Completer, greffe, procedure);
 
     private static string Remplir(string route, string greffe, string procedure)
         => route.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{procedure}", Uri.EscapeDataString(procedure));

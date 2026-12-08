@@ -203,45 +203,47 @@ resultat: refuse
 message: « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
 erreur: Adresse › Ligne d'adresse = « Ligne d'adresse » est obligatoire dès qu'une autre case de l'adresse est remplie.
 ---
-# ADRESSE TOQUE saisie sans sa ligne (lot 21, EcritureClients : la ligne est obligatoire dès qu'une autre case de l'adresse est remplie), en champ
-# rouge de la section Toque, sans rien écrire. Jumeau accepté : Apres/PROC_GCLIENT.gestes, BCLI11 (toque complète à la création).
+# LISTE DES AUTRES ADRESSES (lot 21, « Autres adresses ») : une ligne sans sa ligne d'adresse est refusée, son champ Ligne passe en rouge. Rien n'est écrit.
+# Jumeau accepté : Apres/PROC_GCLIENT.gestes, la création BCLI11 (une liste complète, toque et boîte greffe).
 geste: Ajouter
-valeur: Abrégé = BCLI12
-valeur: Nom = TOQUE SANS LIGNE
+valeur: Abrégé = BCLI40
+valeur: Nom = AUTRE SANS LIGNE
 valeur: Groupe = STD
-valeur: N° de compte = 41100112
-valeur: Toque › Complément de la toque = BP 12
-valeur: Toque › Ville de la toque = NANTES
+valeur: N° de compte = 41100140
+valeur: Autres adresses › Liste des autres adresses = [{"Type":"Toque","Ville":"LYON"}]
 resultat: refuse
-message: « Ligne de la toque » est obligatoire dès qu'une autre case de l'adresse est remplie.
-erreur: Toque › Ligne de la toque = « Ligne de la toque » est obligatoire dès qu'une autre case de l'adresse est remplie.
+message: « Ligne » est obligatoire : pour retirer une adresse, retirez sa ligne.
+erreur: Autres adresses › Liste des autres adresses › 1 › Ligne = « Ligne » est obligatoire : pour retirer une adresse, retirez sa ligne.
 ---
-# BOÎTE GREFFE saisie sans sa ligne : même refus, en champ rouge de la section Boîte greffe. Rien n'est écrit.
+# DEUX TOQUES dans la liste : une seule par type ; le refus range la seconde ligne, son type, en rouge. Rien n'est écrit.
 geste: Ajouter
-valeur: Abrégé = BCLI12
-valeur: Nom = BOITE SANS LIGNE
+valeur: Abrégé = BCLI40
+valeur: Nom = AUTRE DEUX TOQUES
 valeur: Groupe = STD
-valeur: N° de compte = 41100112
-valeur: Boîte greffe › Code postal de la boîte greffe = 75008
+valeur: N° de compte = 41100140
+valeur: Autres adresses › Liste des autres adresses = [{"Type":"Toque","Ligne":"A RUE"},{"Type":"Toque","Ligne":"B RUE"}]
 resultat: refuse
-message: « Ligne de la boîte greffe » est obligatoire dès qu'une autre case de l'adresse est remplie.
-erreur: Boîte greffe › Ligne de la boîte greffe = « Ligne de la boîte greffe » est obligatoire dès qu'une autre case de l'adresse est remplie.
+message: Ce client a déjà une toque : une seule par type.
+erreur: Autres adresses › Liste des autres adresses › 2 › Type = Ce client a déjà une toque : une seule par type.
 ---
-# Refus : « Supprimer la boîte greffe » coché sur BCLI01, qui n'en a pas : rien à retirer, en champ rouge (rien n'est écrit).
-geste: Modifier
-ids: 2208101
-valeur: Boîte greffe › Supprimer la boîte greffe = oui
-resultat: refuse
-message: Il n'y a pas de boîte greffe à supprimer.
-erreur: Boîte greffe › Supprimer la boîte greffe = Il n'y a pas de boîte greffe à supprimer.
----
-# Refus : « Supprimer la toque » coché à la création : il n'y a aucune toque à retirer (champ rouge, rien n'est écrit).
+# UN TYPE INCONNU (« Siège ») : le refus range le type de la ligne en rouge. Rien n'est écrit.
 geste: Ajouter
-valeur: Abrégé = BCLI12
-valeur: Nom = TOQUE A SUPPRIMER
+valeur: Abrégé = BCLI40
+valeur: Nom = AUTRE TYPE INCONNU
 valeur: Groupe = STD
-valeur: N° de compte = 41100112
-valeur: Toque › Supprimer la toque = oui
+valeur: N° de compte = 41100140
+valeur: Autres adresses › Liste des autres adresses = [{"Type":"Siège","Ligne":"A RUE"}]
 resultat: refuse
-message: Il n'y a pas de toque à supprimer.
-erreur: Toque › Supprimer la toque = Il n'y a pas de toque à supprimer.
+message: Choisissez une toque ou une boîte greffe.
+erreur: Autres adresses › Liste des autres adresses › 1 › Type = Choisissez une toque ou une boîte greffe.
+---
+# UNE LISTE ILLISIBLE : rien ne se devine, le refus porte sur la liste entière, en rouge. Rien n'est écrit.
+geste: Ajouter
+valeur: Abrégé = BCLI40
+valeur: Nom = AUTRE ILLISIBLE
+valeur: Groupe = STD
+valeur: N° de compte = 41100140
+valeur: Autres adresses › Liste des autres adresses = pas une liste
+resultat: refuse
+message: La liste des autres adresses ne se lit pas : rien n'est enregistré.
+erreur: Autres adresses › Liste des autres adresses = La liste des autres adresses ne se lit pas : rien n'est enregistré.

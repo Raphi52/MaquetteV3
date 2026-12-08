@@ -88,6 +88,32 @@ describe('Referentiel par lot : les lignes cochees se modifient d’un coup, une
     expect(container.querySelector('section[aria-label="Champs communs du lot"] input[aria-label="Prénom"][aria-invalid="true"]')).not.toBeNull()
   })
 
+  it('une liste (contacts, autres adresses) ne se lote jamais : même modifiable chez chaque fiche lue, le lot ne l’offre pas (un remplacement par lot effacerait les contacts des autres clients)', async () => {
+    const ficheAvecListe = (_c: unknown, _g: unknown, id: unknown) => ({ mode: 'base', message: null, fiche: {
+      procedure: 'PROC_GCLIENT', id, nom: `Client ${String(id)}`, lectureSeule: false, motif: null,
+      sections: [
+        { titre: 'Clients', champs: [lu('Abrégé', 'ABRG'), lu('Nom', 'NOM')] },
+        { titre: 'Identité', champs: [lu('Prénom', '')] },
+        { titre: 'Contacts', champs: [lu('Liste des contacts', '[]')] },
+      ],
+    } })
+    installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Fiche': ficheAvecListe })
+    const descripteur = clients({ sections: [
+      { titre: 'Identité', consigne: '', obligatoire: false, champs: [champ('Prénom')] },
+      { titre: 'Contacts', consigne: '', obligatoire: false, champs: [champ('Liste des contacts', 'SousListe', { colonnes: [champ('Nom')] })] },
+    ] })
+    const { container } = render(<EcranGenere descripteur={descripteur} />)
+    await parLot(container)
+    cocher(container, 'Client Alpha')
+    cocher(container, 'Client Bêta')
+    // Jumeau : le prénom, champ simple et modifiable, est offert au lot ; la liste, non.
+    await prenomCommun(container)
+    const communs = container.querySelector<HTMLElement>('section[aria-label="Champs communs du lot"]')!
+    expect(communs.textContent).toContain('Prénom')
+    expect(communs.textContent).not.toContain('Liste des contacts')
+    expect([...communs.querySelectorAll('button')].some((b) => b.textContent === 'Ajouter une ligne')).toBe(false)
+  })
+
   it('supprimer le lot : un Supprimer par ligne cochée, sans champ', async () => {
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => base(),

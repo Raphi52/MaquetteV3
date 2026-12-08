@@ -127,6 +127,8 @@ export interface EditionGesteVue {
 export interface DocumentFicheVue { type: string; pages: string[]; motif: string | null }
 /** Le document produit d'une edition (Pont/EcranGenereEditions.cs) : « pdf » a l'ecran, « word » ouvert par Windows, « erreur ». */
 export interface VueDocumentEditionVue { mode: 'pdf' | 'word' | 'erreur'; message: string | null; document: DocumentFicheVue | null }
+/** Ce que l'ecrivain propose pour un champ « Compléter » (Contrats ResultatCompletion) : la valeur, ou le motif du refus. */
+export interface ResultatCompletionVue { valeur: string | null; motif: string | null }
 
 /** Un champ en erreur (Contrats/EcransGeneres/GesteEcran.cs, ChampEnErreur) : la cle du champ (« Section › Libelle », ou le libelle d'un
  *  parametre), le message de RIG v2 ; id : la ligne cochee visee (File), champ vide. */
@@ -452,8 +454,8 @@ export const refus = (geste: string, portee?: string) => `${DEMONSTRATION} — �
 export type Saisies = Readonly<Record<string, string>>
 export const cleChamp = (section: string, champ: string) => `${section} › ${champ}`
 
-/** Un champ se compte rempli : une saisie non blanche, une case cochee. Une sous-liste ne se saisit pas ici. */
-const rempli = (c: ChampEcranVue, valeur: string | undefined) => c.type !== 'Tableau' && (valeur ?? '').trim() !== ''
+/** Un champ se compte rempli : une saisie non blanche, une case cochee. Une sous-liste (lue ou saisie, les contacts) ne compte pas : elle est facultative. */
+const rempli = (c: ChampEcranVue, valeur: string | undefined) => c.type !== 'Tableau' && c.type !== 'SousListe' && (valeur ?? '').trim() !== ''
 
 /** Une section a au moins un champ qu'on saisit ici (pas une sous-liste seule). */
 export const saisissable = (s: MarcheEcranVue) => s.champs.some((c) => c.type !== 'Tableau')
@@ -542,7 +544,10 @@ export function formatFaux(c: ChampEcranVue, valeur: string): string | null {
 
 /** Le controle d'UN champ avant l'envoi : exige et vide, ou format faux (si la valeur est SAISIE) ; null s'il passe. */
 export function controleChamp(c: ChampEcranVue, valeur: string, saisie = true): string | null {
-  if (c.type === 'Tableau') return null
+  // Une sous-liste se contrôle ligne par ligne, par le serveur (ses cellules rouges arrivent avec le refus) : rien à contrôler ici.
+  // fix-ok: cause MESUREE (lecture de rempli et controleChamp, ce fichier : seul « Tableau » y est exclu, or SousListe est un type saisi ajouté ce lot) :
+  // une sous-liste n'a pas de contrôle client et ne compte pas comme un champ rempli ; les deux règles la excluent maintenant.
+  if (c.type === 'Tableau' || c.type === 'SousListe') return null
   if (vide(c, valeur)) return c.obligatoire && c.type !== 'Case' ? obligatoire(c.libelle) : null
   return saisie ? formatFaux(c, valeur) : null
 }
@@ -636,14 +641,26 @@ export function lireFichier(f: File): Promise<string> {
   })
 }
 
-export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur }: {
+export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur, cle, erreurs = {} }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
   erreur?: string | undefined
+  /** Une SousListe : la cle du champ (« Section › Libelle ») et ce qui est en rouge dans ses lignes (SousListeSaisie). */
+  cle?: string | undefined; erreurs?: Erreurs
 }) {
   const idErreur = useId()
   const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': compact ? undefined : idErreur, title: compact ? erreur : undefined } : {}
   const message = erreur && !compact ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
   const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
+  // Une sous-liste (les contacts) : un bloc à part, ses lignes éditées une à une ; son message d'ensemble dessous, ses cellules en rouge dedans.
+  if (champ.type === 'SousListe') {
+    return (
+      <div className={`rig-saisie-champ rig-saisie-champ--pleine${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+        <span className="rig-saisie-champ__libelle">{champ.libelle}</span>
+        <SousListeSaisie champ={champ} valeur={valeur} changer={changer} lecture={lecture} cle={cle} erreurs={erreurs} />
+        {erreur && <span className="rig-saisie-champ__erreur" role="alert">{erreur}</span>}
+      </div>
+    )
+  }
   let controle: ReactNode
   switch (champ.type) {
     case 'Zone':
@@ -715,6 +732,78 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
       {controle}
       {message}
     </label>
+  )
+}
+
+/** Les lignes d'une sous-liste saisie : le JSON de sa valeur (Serveur/Socle/EcransGeneres/SousListeEcran.cs) ; une valeur vide, aucune ligne ;
+ *  null si elle ne se lit pas (la liste se montre alors sans se modifier). */
+export function lignesDe(valeur: string): Record<string, unknown>[] | null {
+  if (valeur.trim() === '') return []
+  try {
+    const lues: unknown = JSON.parse(valeur)
+    if (!Array.isArray(lues)) return null
+    return lues.every((l) => typeof l === 'object' && l !== null && !Array.isArray(l)) ? (lues as Record<string, unknown>[]) : null
+  } catch {
+    return null
+  }
+}
+
+/** Une SOUS-LISTE SAISIE (lot 21 du plan-0b5d53ce, 07/12/2026 ; frmClient.frm, lvwContacts) : ses lignes s'éditent une à une, une cellule par colonne
+ *  (ChampSaisie compact), « Retirer » une ligne, « Ajouter une ligne ». Elle renvoie la liste ENTIÈRE, en JSON : l'écrivain la réécrit comme la base.
+ *  Un refus met la cellule en rouge (clé « section › libelle › rang › colonne ») et dit son message sous la liste. */
+export function SousListeSaisie({ champ, valeur, changer, lecture = false, cle, erreurs = {} }: {
+  champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean
+  cle: string | undefined; erreurs: Erreurs
+}) {
+  const lignes = lignesDe(valeur)
+  if (lignes === null) return <p className="rig-eg-tableau" role="note">Liste illisible dans la base : elle ne se modifie pas ici.</p>
+  const colonnes = champ.colonnes ?? []
+  const ecrire = (suite: Record<string, unknown>[]) => changer(JSON.stringify(suite))
+  const prefixe = cle === undefined ? null : `${cle} › `
+  // Les refus de cellule (clé « cle › rang › colonne ») se disent sous la liste, « Ligne 2 : … » : la cellule n'affiche qu'un repère.
+  const messages = prefixe === null ? [] : Object.entries(erreurs)
+    .filter(([k]) => k.startsWith(prefixe))
+    .map(([k, m]) => `Ligne ${k.slice(prefixe.length).split(' › ')[0]} : ${m}`)
+  return (
+    <div className="rig-eg-sousliste">
+      {lignes.length === 0 && <p className="rig-eg-tableau" role="note">Aucune ligne.</p>}
+      {lignes.length > 0 && (
+        <table className="rig-table rig-eg-sousliste__table" aria-label={champ.libelle}>
+          <thead>
+            <tr>
+              {colonnes.map((c) => <th key={c.libelle} scope="col">{c.libelle}</th>)}
+              {!lecture && <th scope="col" aria-label="Retirer"> </th>}
+            </tr>
+          </thead>
+          <tbody>
+            {lignes.map((ligne, i) => (
+              <tr key={ligne.Id !== undefined ? String(ligne.Id) : `neuve-${i}`}>
+                {colonnes.map((c) => {
+                  const texte = typeof ligne[c.libelle] === 'string' ? (ligne[c.libelle] as string) : ''
+                  return (
+                    <td key={c.libelle}>
+                      {lecture
+                        ? <span aria-label={`${c.libelle}, ligne ${i + 1}`}>{texte === '' ? '—' : texte}</span>
+                        : <ChampSaisie compact champ={{ ...c, libelle: `${c.libelle}, ligne ${i + 1}` }} valeur={texte}
+                                       erreur={erreurs[`${cle ?? ''} › ${i + 1} › ${c.libelle}`]}
+                                       changer={(v) => ecrire(lignes.map((l, k) => (k === i ? { ...l, [c.libelle]: v } : l)))} />}
+                    </td>
+                  )
+                })}
+                {!lecture && (
+                  <td>
+                    <button type="button" className="rig-lm-outil" aria-label={`Retirer la ligne ${i + 1}`}
+                            onClick={() => ecrire(lignes.filter((_, k) => k !== i))}>Retirer</button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {messages.map((m) => <p key={m} className="rig-saisie-champ__erreur" role="alert">{m}</p>)}
+      {!lecture && <button type="button" className="rig-lm-outil" onClick={() => ecrire([...lignes, {}])}>Ajouter une ligne</button>}
+    </div>
   )
 }
 
@@ -797,6 +886,13 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
                 if (masque(s, c)) return null
                 const lu = champLu(fiche, s.titre, c.libelle)
                 const cle = cleChamp(s.titre, c.libelle)
+                // Une sous-liste (les contacts) s'édite dans sa cellule, ou se lit là si la fiche ne la modifie pas (lecture, verrou RIG v2).
+                if (c.type === 'SousListe' && lu) {
+                  return (
+                    <ChampSaisie key={c.libelle} champ={c} valeur={saisies[cle] ?? lu.valeur} lecture={lecture || !lu.modifiable || bloque(s, c)}
+                                 cle={cle} erreurs={erreurs} erreur={erreurs[cle]} changer={(v) => changerSuivi(s, c.libelle, v)} />
+                  )
+                }
                 if (c.type === 'Tableau' || lecture || !lu?.modifiable) {
                   // Un champ en lecture que l'ecrivain refuse quand meme (il ne se corrige pas ici) : rouge, son message dessous.
                   return (
@@ -833,7 +929,7 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
               {s.champs.map((c) => (
                 <div key={c.libelle} className="rig-eg-lecture__champ">
                   <dt>{c.libelle}</dt>
-                  <dd>{c.type === 'Tableau' ? 'Liste lue avec l’objet' : '—'}</dd>
+                  <dd>{c.type === 'Tableau' || c.type === 'SousListe' ? 'Liste lue avec l’objet' : '—'}</dd>
                 </div>
               ))}
             </dl>
@@ -841,7 +937,8 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
             <div className="rig-champs rig-eg-champs">
               {s.champs.filter((c) => !masque(s, c)).map((c) => (
                 <ChampSaisie key={c.libelle} champ={c} valeur={saisies[cleChamp(s.titre, c.libelle)] ?? ''} lecture={bloque(s, c)}
-                             erreur={erreurs[cleChamp(s.titre, c.libelle)]} changer={(v) => changerSuivi(s, c.libelle, v)} />
+                             erreur={erreurs[cleChamp(s.titre, c.libelle)]} cle={cleChamp(s.titre, c.libelle)} erreurs={erreurs}
+                             changer={(v) => changerSuivi(s, c.libelle, v)} />
               ))}
             </div>
           ))}
