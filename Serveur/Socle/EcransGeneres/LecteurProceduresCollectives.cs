@@ -465,6 +465,22 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(IntervenantsPcV2.ChampNouvelleFonction, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null && p.Pc },
             ]),
+            // Les établissements de la PC (lot 30, 08/12/2026) : le tableau des établissements et la modification d'un établissement déjà saisi
+            // (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC). Une prévention n'a pas ce tableau dans la V3 : il reste vide pour elle.
+            new SectionFiche(EtablissementsPcV2.Section,
+            [
+                new(EtablissementsPcV2.ChampEtablissements, "") { Colonnes = ["N°", "Type d'adresse", "Date de début", "Date de fin", "Salariés", "NIC", "Enseigne", "Nom commercial"],
+                    Lignes = EtablissementsPcV2.Lignes(await EtablissementsPcV2.LireAsync(baseGreffe, null, p, ct)) },
+                new(EtablissementsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampDebut, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampFin, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampSalaries, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampNic, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampEnseigne, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampSigle, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampNomCommercial, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampActivite, "") { Modifiable = motif is null && p.Pc },
+            ]),
             // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
             new SectionFiche(SectionChiffres,
             [

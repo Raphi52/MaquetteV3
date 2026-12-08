@@ -399,3 +399,133 @@ valeur: Procédure › Date d'ouverture = 2026-01-12
 resultat: fait
 contient: cochée d'office
 controle: SELECT CAST(PRCLL_FORFAIT_FACTURE AS int) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316173 => 1
+---
+# 50. Le tiers payeur de la FACTURE se choisit a l'etape Facturation (RIG v2 : la liste « Tiers-payeur » d'OPE_FACTURE_INFOS.cs, :53-70, ne propose
+#     que les payeurs principaux et le debiteur, ULT_COMBO_PAYEUR.cs:16-17). Choisi TPG (principal, 2400206) : la facture le porte ; la PC garde L14A (2400201).
+#     Les articles et la demande sont ceux du bloc 16 (meme client 1316601, reglage « F »).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-05
+valeur: Facturation › Articles = 21-42 x 2
+valeur: Facturation › Articles = 21-52
+valeur: Facturation › Tiers-payeur de la facture = TPG
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe
+contient: facture n°
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 51. Jumeau refuse : « L14E » existe mais n'est pas un payeur principal (RIG v2 ne le propose pas, ULT_COMBO_PAYEUR.cs:16) : refus, le champ
+#     « Tiers-payeur de la facture » passe en rouge ; rien n'est ecrit : la date reste celle du bloc 50 et la derniere facture garde TPG.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-06
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = L14E
+resultat: refuse
+erreur: Facturation › Tiers-payeur de la facture = « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+message: « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 52. Jumeau refuse : « INCONNU » n'existe pas parmi les payeurs du greffe : refus au meme champ, meme message ; rien n'est ecrit (bloc 50 inchange).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-07
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = INCONNU
+resultat: refuse
+erreur: Facturation › Tiers-payeur de la facture = « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+message: « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 53. « DEBITEUR » (le « * DEBITEUR * » de RIG v2, valeur 0 du combo) : la facture n'a pas de tiers payeur (NULL : RIG_DEV n'a jamais FACTU_ID_PYEUR = 0) ;
+#     la PC garde L14A et sa date passe au 08/03/2026.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-08
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = DEBITEUR
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => NULL
+controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
+---
+# 54. Établissement n° 1 de la PC 2027P16106 (ETBPC 1316601) : sa date de fin passe au 31/12/2026, son nombre de salariés de 12 à 15, son NIC de 00011 à 00012.
+#     Sa date de début et son enseigne (saisies vides) ne changent pas : la modification n'écrit que les colonnes saisies (EtablissementsPcV2.EcrireAsync).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle date de fin = 2026-12-31
+valeur: Établissements de la PC › Nouveau nombre de salariés = 15
+valeur: Établissements de la PC › Nouveau NIC = 00012
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT CONVERT(varchar(10), ETBPC_DATE_DEBUT, 23) + '|' + CONVERT(varchar(10), ETBPC_DATE_FIN, 23) + '|' + CAST(ETBPC_NB_SALARIES AS varchar(5)) + '|' + ETBPC_NIC + '|' + ETBPC_ENSEIGNE FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 2024-01-01|2026-12-31|15|00012|ENSEIGNE BANC
+---
+# 55. Refus : la date de fin (31/12/2023) précède la date de début (01/01/2024, lue en base) : le champ « Nouvelle date de fin » passe en rouge, rien n'est écrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle date de fin = 2023-12-31
+resultat: refuse
+erreur: Établissements de la PC › Nouvelle date de fin = La date de fin est antérieure à la date de début.
+message: La date de fin est antérieure à la date de début.
+controle: SELECT CONVERT(varchar(10), ETBPC_DATE_FIN, 23) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 2026-12-31
+---
+# 56. Jumeau accepté, même borne, autre côté : une date de fin égale à la date de début (01/01/2024) est acceptée.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle date de fin = 2024-01-01
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT CONVERT(varchar(10), ETBPC_DATE_FIN, 23) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 2024-01-01
+---
+# 57. Refus : un NIC de 6 caractères (« 123456 ») dépasse sa colonne de 5 : le champ « Nouveau NIC » passe en rouge (RIG v2 tronquait en silence), rien n'est écrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouveau NIC = 123456
+resultat: refuse
+erreur: Établissements de la PC › Nouveau NIC = « Nouveau NIC » : 5 caractères au plus (6 saisis).
+message: « Nouveau NIC » : 5 caractères au plus (6 saisis).
+controle: SELECT ETBPC_NIC FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 00012
+---
+# 58. Jumeau accepté : un NIC de 5 caractères (« 12345 ») est accepté.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouveau NIC = 12345
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT ETBPC_NIC FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 12345
+---
+# 59. Refus : « douze » n'est pas un nombre de salariés : le champ passe en rouge, rien n'est écrit (les salariés restent à 15, bloc 54).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouveau nombre de salariés = douze
+resultat: refuse
+erreur: Établissements de la PC › Nouveau nombre de salariés = « Nouveau nombre de salariés » : un nombre entier est attendu (douze).
+message: « Nouveau nombre de salariés » : un nombre entier est attendu (douze).
+controle: SELECT CAST(ETBPC_NB_SALARIES AS varchar(5)) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 15
+---
+# 60. Refus : le n° 9 n'existe pas (la PC 2027P16106 a quatre établissements) : le champ « N° de l'établissement à modifier » passe en rouge, rien n'est écrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 9
+valeur: Établissements de la PC › Nouveau sigle = SIG
+resultat: refuse
+erreur: Établissements de la PC › N° de l'établissement à modifier = « N° de l'établissement à modifier » : la PC 2027P16106 n'a pas d'établissement n° 9.
+message: « N° de l'établissement à modifier » : la PC 2027P16106 n'a pas d'établissement n° 9.
+controle: SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 AND ETBPC_SIGLE IS NULL => 1
+---
+# 61. Refus : seul le n° 2 est saisi, sans rien à modifier : « Aucun champ n'est modifié » ; le n° 2 garde ses valeurs.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 2
+resultat: refuse
+message: Aucun champ n'est modifié : l'établissement n° 2 de la PC 2027P16106 garde ses valeurs.

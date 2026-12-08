@@ -55,8 +55,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (MAJActeSaisine, :2915-2920), compteur de mises a jour + 1, date de mise a jour, etat info ramene a 1 ou 2 ;
 ///   - PC FACTUREE (mode « Facturer ») : la demande de code MPC validee sur la PC (DMND_CODE_PROSS « MPC », DOSSIER_DEMANDE sur le
 ///     sequenceur 2P, CreationV2.CreerDemandeAsync et RattacherAsync, comme DepotsPcV2.EcrireAsync), puis sa facture au compte de la PC
-///     (FacturationV2.EcrireAsync : articles, facture, tiers payeur EcritureFactures.TiersPayeurPcAsync, encaissement, reçu s'il est
-///     demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture, source PROC_COLL et PRCLL_NUMERO_SOURCE ;
+///     (FacturationV2.EcrireAsync : articles, facture, son tiers payeur -- celui saisi « Tiers-payeur de la facture », OPE_FACTURE_INFOS.cs:53-70,
+///     ou celui de la PC par EcritureFactures.TiersPayeurPcAsync si rien n'est saisi --, encaissement, reçu s'il est demandé), puis son edition Facture (EditionsRcsV2.EcrireAsync : LOT2_FACTURE, generee maintenant, au client facture, source PROC_COLL et PRCLL_NUMERO_SOURCE ;
 ///     OPE_FACTU_GESTCOM.cs:1441 et :1555-1575), imprimee d'office, ou selon GRPAR_EDIT_FACT_COMPTE_PC au compte d'un client en compte (:1537-1548,
 ///     ImpressionFactureAsync) ; le tableau des editions de la demande (EditionsV2.DuGesteAsync) ;
 ///   - PC TARIFEE (mode « Tarifer ») : la demande MPC validee, puis les articles tarifés sans numéro de facture
@@ -94,6 +94,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     IntervenantsPcV2.cs ;
 ///   - LES INFORMATIONS DE DIFFUSION DE LA PC (lot 30, 07/12/2026) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
 ///     (PRCLL_NON_DIFFUSABLE, PRCLL_DIFFUSION_MINITEL, PRCLL_NOM_DEBITEUR_PRINCIPAL ; OPE_PROCEDURE_COLLECTIVE.cs:179-205) : DiffusionPcV2.cs ;
+///   - LES ÉTABLISSEMENTS MODIFIÉS (lot 30, 08/12/2026) : les seules colonnes saisies de ETABLISSEMENT_PC, par un UPDATE de l'établissement (EtablissementsPcV2.cs,
+///     comme EtablissementPC.Sauve, EtablissementPC.cs:248-257) ; une ligne par établissement, trace « a modifie » ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
@@ -120,9 +122,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - L'INTERVENANT DE LA PC HORS RÉPERTOIRE (ETP_INTERVENANT_PC, OPE_INTERVENANT_PC.cs, 703 lignes) : sa recherche par SIREN (NINSC, ENTRP, dossier RCS,
 ///     chez Infogreffe, un service externe que la V3 n'appelle pas) et sa saisie manuelle d'identité et d'adresse (la V3 ne crée pas d'adresse) ;
 ///   - UNE DATE D'ORGANE NE S'EFFACE PAS ici : une saisie vide laisse la date en place (RIG v2 la vide : champ lié, OPE_JUGE.cs:315-317) ;
-///   - LES ÉTABLISSEMENTS (ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs, 265 lignes ; ETABLISSEMENT_PC) : type d'adresse, activité, code NAF, origine
-///     des fonds, mode d'exploitation, dates, salariés, NIC, enseigne ; leur adresse (ADRESSE, copiée à la PC par le premier établissement,
-///     OPE_ETABLISSEMENT_PC.cs, UpdateAdressePC). Le nombre d'établissements reste recompté à la sauvegarde ;
+///   - LES ÉTABLISSEMENTS (ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs, 265 lignes ; ETABLISSEMENT_PC), repris en partie le 08/12/2026
+///     (EtablissementsPcV2.cs : dates, salariés, NIC, enseigne, sigle, nom commercial, activité d'un établissement déjà saisi). RESTE : le type d'adresse,
+///     le code NAF, l'origine des fonds, le mode d'exploitation et le code greffe (listes de référence non lues), la case « commercial », le numéro de
+///     gestion hors ressort, leur adresse (ADRESSE, copiée à la PC par le premier établissement, OPE_ETABLISSEMENT_PC.cs, UpdateAdressePC), l'AJOUT d'un
+///     établissement, l'effacement d'une date, et les avertissements BODACC d'activité. Le nombre d'établissements reste recompté à la sauvegarde ;
 ///   - LES DIRIGEANTS (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC.cs, 467 lignes, et OPE_DIRI_ENTOU_PC.cs ; DIRIGEANT_PC) : identité, naissance (commune),
 ///     nationalité, fonction, adresse ;
 ///   - LES ÉVÉNEMENTS DÉJÀ SAISIS : leur modification et leur suppression (OPE_EVENEMENT.cs, 2 538 lignes : dates fixe, mini et maxi, GED,
@@ -159,10 +163,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles), GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampMode),
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampMontant), GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampBanque),
         GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampPayeur), GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampRecu),
+        GesteEcran.Cle(FacturationV2.Etape, ChampTiersPayeurFacture),
     ];
 
     private static readonly string ClefModeFacturation = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation);
     private static readonly string ClefArticles = GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampArticles);
+
+    /// <summary>Le tiers payeur de la FACTURE (lot 30, 07/12/2026) : le choix de l'étape Facturation (RIG v2 : combo « Tiers-payeur »,
+    /// OPE_FACTURE_INFOS.cs:53-70, défaut = celui de la PC ; liste = payeurs principaux + « * DEBITEUR * », ULT_COMBO_PAYEUR.cs:16-17).
+    /// Un abrégé saisi ; vide : celui de la PC. Distinct du « Payeur » de l'encaissement (FacturationV2.ChampPayeur).</summary>
+    private const string ChampTiersPayeurFacture = "Tiers-payeur de la facture";
+    private static readonly string ClefTiersPayeurFacture = GesteEcran.Cle(FacturationV2.Etape, ChampTiersPayeurFacture);
 
     /// <summary>Les saisies de la section « Événements » (lot 30) : un évènement survenu (son code, sa date) et les évènements à venir.</summary>
     private static readonly string ClefCodeSurvenu = GesteEcran.Cle(SectionEvenements, ChampEvenementSurvenu);
@@ -378,7 +389,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (saisies.FirstOrDefault(c => c != cleModifiable && c != cleOuverture && c != cleForfait && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
                                         && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)
                                         && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c) && !IntervenantsPcV2.Saisies.Contains(c)
-                                        && !DiffusionPcV2.Saisies.Contains(c)) is { } nonLue)
+                                        && !DiffusionPcV2.Saisies.Contains(c) && !EtablissementsPcV2.Saisies.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == cleForfait
                 ? $"« {ChampForfait} » ne concerne que les procédures collectives : {p.EnMots} n'a pas de forfait."
                 // Le numéro de la PC et la cessation d'une prévention ne se modifient pas dans RIG v2 (ETP_PROCEDURE_COLLECTIVE : numéro en lecture seule ;
@@ -560,6 +571,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var (intervenantsPrevus, refusIntervenants) = await IntervenantsPcV2.PreparerAsync(geste, p, intervenantsLus, ct);
         if (refusIntervenants is not null) return refusIntervenants;
 
+        // 4 sexies quater. Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement déjà saisi (EtablissementsPcV2.cs ;
+        //    RIG v2 : ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs). Lus et contrôlés AVANT toute écriture : un refus n'écrit rien.
+        var etablissementsLus = await EtablissementsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
+        var (etablissementPrevu, refusEtablissement) = EtablissementsPcV2.Preparer(geste, p, etablissementsLus);
+        if (refusEtablissement is not null) return refusEtablissement;
+
         // 4 septies. Les informations de diffusion de la PC (lot 30) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
         //    (DiffusionPcV2.cs ; RIG v2 : OPE_PROCEDURE_COLLECTIVE.cs:179-205). Contrôlées ici ; une prévention ne les porte pas.
         var (diffusion, refusDiffusion) = DiffusionPcV2.Preparer(geste, p);
@@ -567,7 +584,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
         // fix-ok: la condition « aucun champ » ne comptait pas l'intervenant préparé (banc : bloc 72 refusé « Aucun champ n'est modifié »).
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
-            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null
+            && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null && etablissementPrevu is null
             && !ouvertureChange && !forfaitChange)
             // fix-ok: la condition « aucun champ » ne comptait ni l'ouverture ni le forfait recalcule (banc : 1316107, « Aucun champ » sur un forfait decoche).
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
@@ -576,6 +593,30 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (p.Facturable && (geste.Valeur(FacturationV2.Etape, FacturationV2.ChampArticles) ?? "").Trim().Length == 0)
             return Rouge(ClefArticles, "Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, " +
                                        "un par ligne (« 26-42 » ou « 801 x 2 »).");
+
+        // 5 bis. Le tiers payeur de la FACTURE, saisi comme RIG v2 (combo « Tiers-payeur », OPE_FACTURE_INFOS.cs:53-70) : un abrege de payeur
+        //    PRINCIPAL du greffe (ULT_COMBO_PAYEUR.cs:16), ou « DEBITEUR » (valeur 0 du combo : la facture n'a pas de payeur). Resolu AVANT toute
+        //    ecriture : un refus n'ecrit rien. Une tarification n'a pas de facture : le champ y est refuse, il ne s'y appliquerait pas.
+        int? payeurFacture = null;
+        var tiersSaisi = (geste.Valeur(FacturationV2.Etape, ChampTiersPayeurFacture) ?? "").Trim();
+        if (tiersSaisi.Length > 0)
+        {
+            if (tarifer)
+                return Rouge(ClefTiersPayeurFacture, "Une tarification n'a pas de facture : ce tiers payeur ne s'applique qu'à une facture. Videz-le.");
+            if (tiersSaisi is "DEBITEUR" or "* DEBITEUR *") payeurFacture = 0;
+            else
+            {
+                var principaux = new List<int>();
+                await using (var r = await geste.LireAsync("SELECT TOP (2) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_IS_PRINCIPAL = 1 AND PYEUR_ABREGE = @a ORDER BY PYEUR_ID_PYEUR",
+                                 ct, new SqlParameter("@a", tiersSaisi)))
+                    while (await r.ReadAsync(ct)) principaux.Add(r.GetInt32(0));
+                if (principaux.Count == 0)
+                    return Rouge(ClefTiersPayeurFacture, $"« {tiersSaisi} » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.");
+                if (principaux.Count > 1)
+                    return Rouge(ClefTiersPayeurFacture, $"« {tiersSaisi} » désigne plusieurs tiers payeurs principaux du greffe : leur abrégé doit être unique.");
+                payeurFacture = principaux[0];
+            }
+        }
 
         // 6. La facture (ou la tarification) preparee AVANT toute ecriture (comme DepotsPcV2.PreparerFactureAsync) : le client propose
         //    est le compte de la PC (PROC_MPC.cs:474-478), la date de reference celle de la PC (DateReferenceFacturation). Les articles sont
@@ -688,7 +729,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 }
                 else
                 {
-                    var (facturation, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct);
+                    var (facturation, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation, aFacturer, ct, payeurFacture: payeurFacture);
                     if (facturation is null) return IssueGeste.Refuser(refusEcriture!);
                     messageFacture = facturation.Message();
                     tracesFacture.AddRange(facturation.Traces(idClientCree));
@@ -850,6 +891,14 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             var (tracesIntervenant, messageIntervenant) = await IntervenantsPcV2.EcrireAsync(geste, p, prevuIntervenant, intervenantsLus, ct);
             tracesAjouts.AddRange(tracesIntervenant);
             messagesAjouts.Add(messageIntervenant);
+        }
+
+        // Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement, dans la transaction du geste (EtablissementsPcV2.EcrireAsync).
+        if (etablissementPrevu is { } prevuEtablissement)
+        {
+            var (tracesEtablissement, messageEtablissement) = await EtablissementsPcV2.EcrireAsync(geste, p, prevuEtablissement, ct);
+            tracesAjouts.AddRange(tracesEtablissement);
+            messagesAjouts.Add(messageEtablissement);
         }
 
         // Les organes (lot 30) : les ajouts et les fins de mission, écrits comme la grille de RIG v2 (DepotsPcV2.EcrireOrganesAsync : fin de mission,

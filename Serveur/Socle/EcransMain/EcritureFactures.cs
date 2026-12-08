@@ -74,7 +74,11 @@ public static class EcritureFactures
     /// </summary>
     // fix-ok: extraction, pas un correctif (lot 3, plan-0b5d53ce, 03/12/2026) -- le corps de JouerAsync et le calcul des montants sortis tels
     // quels pour la facture d'un dépôt ; mêmes refus, mêmes colonnes, mêmes arrondis (Sondes/Factures.cs et PROC_DCA.gestes, verts).
-    internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct)
+    // payeurChoisi (lot 30, plan-0b5d53ce, 07/12/2026) : le tiers payeur saisi à l'étape Facturation (RIG v2 : combo « Tiers-payeur »,
+    // OPE_FACTURE_INFOS.cs:53-70). Absent : celui de la PC (TiersPayeurPcAsync). 0 : débiteur, la facture n'a pas de payeur (RIG_DEV n'a jamais 0).
+    // Ne compte que pour un client en compte, comme la liste de RIG v2 (ult_combo_payeur.Visible = CLIEN_IS_COMPTE_PC).
+    internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct,
+        int? payeurChoisi = null)
     {
         int idDemande;
         int? affaire;
@@ -130,7 +134,9 @@ public static class EcritureFactures
             comptePc = r.GetBoolean(2);
         }
         int? payeur = null;
-        if (comptePc)
+        if (comptePc && payeurChoisi is 0) payeur = null;
+        else if (comptePc && payeurChoisi is { } choisi) payeur = choisi;
+        else if (comptePc)
         {
             var (p, refusPayeur) = await TiersPayeurPcAsync(geste, client, ct);
             if (p is null) return (null, refusPayeur);

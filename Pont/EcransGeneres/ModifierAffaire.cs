@@ -139,6 +139,13 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Origine et texte facultatifs ; une note vide ne s'enregistre pas (pour l'effacer, cochez « Supprimer la note »).", false,
                     Champ.Tableau("Notes existantes"), "N° de la note", Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note"),
                     Champ.Case("Supprimer la note")),
+                // Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement déjà saisi (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC).
+                Marche("Établissements de la PC", "Établissements de la procédure (PC seulement) : désignez un établissement par son n° dans le tableau, puis " +
+                    "saisissez ce qui change (dates, nombre de salariés, NIC, enseigne, sigle, nom commercial, activité) ; une saisie vide ne change rien. " +
+                    "Le type d'adresse, le code NAF, l'adresse et l'ajout d'un établissement se font dans RIG v2.", false,
+                    Champ.Tableau("Établissements de la procédure"), Champ.Texte("N° de l'établissement à modifier"), Champ.Date("Nouvelle date de début"),
+                    Champ.Date("Nouvelle date de fin"), Champ.Texte("Nouveau nombre de salariés"), Champ.Texte("Nouveau NIC"), Champ.Texte("Nouvelle enseigne"),
+                    Champ.Texte("Nouveau sigle"), Champ.Texte("Nouveau nom commercial"), Champ.Zone("Nouvelle activité")),
                 Marche("Établissement et chiffres", "Établissement et dirigeants (mode PC seulement). Les chiffres économiques ont leur étape.", false,
                     "Établissement", Champ.Tableau("Dirigeants")),
                 // Les éléments d'actif de la PC (lot 30 du plan-0b5d53ce, 07/12/2026) : une ligne à la fois, par son n° (ElementsActifsPcV2.cs ;
@@ -169,8 +176,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte
                 // de la PC, ses articles se saisissent ici (EcrivainProceduresCollectives.cs). Au forfait, ou au reglage « N », rien n'est facturé.
                 Marche("Facturation", "Une PC hors forfait au réglage « F » ou « T » passe au compte de la PC : au réglage « F » elle est facturée, au réglage « T » " +
-                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé.", false,
-                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition",
+                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé. " +
+                    "Le tiers payeur de la facture se choisit par son abrégé ; vide, c'est celui de la PC.", false,
+                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition", "Tiers-payeur de la facture",
                     Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"), "Banque", "Payeur", Champ.Case("Éditer un reçu")),
             ],
             Lignes =
