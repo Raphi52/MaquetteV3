@@ -563,6 +563,14 @@ async Task<string> Valeur(string sql)
     return Convert.ToString(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) ?? "";
 }
 
+// Le compte REEL de l'alerte 223 (REPRIPM a valider) : la fonction du serveur, pas une copie de sa requete.
+async Task<int> NombreAlerte223()
+{
+    await using var cn = new SqlConnection(greffe.Connexion);
+    await cn.OpenAsync();
+    return await AlerteReprisePm.NombreAValiderAsync(cn, CancellationToken.None);
+}
+
 // Les RECHERCHES (<PROCEDURE>.recherches), avant les gestes.
 foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(StringComparer.Ordinal))
 {
@@ -913,21 +921,24 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         return (await cmd.ExecuteScalarAsync())?.ToString();
     }
     const string Kbis = "Regeneration KBIS de 1314001";
+    // La file du greffe est PARTAGÉE par les autres jeux du banc (les messages Kbis des reprises REPRIPM y attendent aussi) : le passage
+    // envoie donc tout ce qui attend déjà, dans l'ordre, puis s'arrête sur le refus. On mesure ce qui attend AVANT d'ajouter les siens.
+    var attendaient = int.Parse(await Valeur("SELECT CAST(COUNT(*) AS varchar(10)) FROM rec.FileMessageBatch WHERE Etat = 'en attente'"));
     await Sql("""
         INSERT INTO rec.FileMessageBatch (CodeGreffe, Libelle, Programme, Parametres, Priorite, TimeOut, Auteur)
         VALUES ('9201', 'REFUSE banc', 'KBisXML2PDF', 'travail=KBIS', 1, 600, 'banc.ecrans'),
                ('9201', 'Regeneration KBIS de 1314002', 'KBisXML2PDF', 'CodeGreffe=9201;IdDossier=1314002;travail=KBIS', 1, 600, 'banc.ecrans');
         """);
     var passe1 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
-    Exiger(passe1.Envoyes == 2 && passe1.MisesDeCote == 0 && passe1.Erreur is not null,
-        $"acheminement, 1er passage : les 2 messages du Kbis de 1314001 partent, la base commune refuse « REFUSE banc » (envoyes {passe1.Envoyes}, mises de cote {passe1.MisesDeCote}, erreur {(passe1.Erreur is null ? "aucune" : "refus")})");
+    Exiger(passe1.Envoyes == attendaient && passe1.MisesDeCote == 0 && passe1.Erreur is not null,
+        $"acheminement, 1er passage : les {attendaient} messages en tête de file partent (dont les 2 du Kbis de 1314001), la base commune refuse « REFUSE banc » (envoyes {passe1.Envoyes}, mises de cote {passe1.MisesDeCote}, erreur {(passe1.Erreur is null ? "aucune" : "refus")})");
     var ligne = await ValeurDe(communRig.Connexion, $"SELECT CONCAT(AMIMS_CODEGREFFE, '|', AMIMS_TYPE, '|', AMIMS_ETAT, '|', AMIMS_LIBELLE, '|', AMIMS_PROGRAMME_EXEC, '|', AMIMS_PARAMETRES, '|', AMIMS_PRIORITE, '|', AMIMS_TIMEOUT, '|', AMIMS_UTILISATEUR, '|', AMIMS_SERVEUR_SOURCE, '|', AMIMS_CODE_DERNIERE_ERREUR, '|', CASE WHEN AMIMS_PROGRAMME_APPELANT LIKE 'RigV3:9201:%' THEN 'marque' ELSE 'sans marque' END) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}' ORDER BY AMIMS_ID_AMIMS");
     Exiger(ligne == "9201|BATCH|NonTraite|Regeneration KBIS de 1314001|KBisXML2PDF|CodeGreffe=9201;IdDossier=1314001;travail=KBIS|1|600|banc.ecrans|RIG v3|0|marque",
         $"acheminement : le message du Kbis est dans COMMUN_RIG.dbo.AMIMESSAGE comme RIG v2 le pose (type BATCH, NonTraite, KBisXML2PDF, parametres, priorite 1, timeout 600, agent, marque) : « {ligne} »");
     Exiger(await ValeurDe(communRig.Connexion, $"SELECT CAST(COUNT(*) AS varchar(3)) FROM dbo.AMIMESSAGE WHERE AMIMS_LIBELLE = '{Kbis}'") == "2",
         "acheminement : les 2 messages du Kbis de 1314001 (ajout et suppression) sont recopies, un seul par geste");
-    Exiger(await Valeur("SELECT CAST(COUNT(*) AS varchar(3)) FROM rec.FileMessageBatch WHERE Etat = 'envoye' AND IdCommun IS NOT NULL") == "2",
-        "acheminement : les deux messages envoyes portent l'identifiant de leur ligne dans COMMUN_RIG (IdCommun)");
+    Exiger(await Valeur("SELECT CAST(COUNT(*) AS varchar(10)) FROM rec.FileMessageBatch WHERE Etat = 'envoye' AND IdCommun IS NOT NULL") == passe1.Envoyes.ToString(),
+        "acheminement : chaque message envoye porte l'identifiant de sa ligne dans COMMUN_RIG (IdCommun)");
     // La base commune refuse « REFUSE banc » : 1 essai au 1er passage (ci-dessus), 2 au 2e (il reste en tete, rien ne le depasse), le 3e le met
     // de cote et le message suivant part.
     var passe2 = await MessagesBatchV2.AcheminerAsync(greffe.Connexion, communRig.Connexion, 100, CancellationToken.None);
@@ -1390,6 +1401,52 @@ File.Delete(supportVidiged);
                && ecritImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(verifImmat!.Lignes.Select(l => Resume(l.Resultat)))
                && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
             $"PROC_IMMAT, « Valider le lot » : trois refus, chacun nommé sur sa ligne, rien d'écrit (journal et factures inchangés) -- {Lignes(ecritImmat)}");
+    }
+
+    // (f-bis) Le mode par lot de la REPRISE (PROC_REPRIPM, lot 35 du plan-0b5d53ce, 08/12/2026) : trois demandes de reprise jouees en lot.
+    // L1 (D2600731, a valider, dossier B1 2018B70006) passe : « Verifier » la rend sans rien ecrire, « Valider le lot » la reprend. L2 (D2600706,
+    // dossier A1) et L3 (D2600702, deja validee) sont refusees, chacune sur son champ rouge. Une transaction par ligne : seule L1 ecrit.
+    {
+        const string CleDemandeReprise = "Demande reçue › N° de la demande";
+        LigneLot LigneReprise(string cle, string numero) => new(cle, [], new Dictionary<string, string> { [CleDemandeReprise] = numero });
+        var lotReprise = new LotGestes(TypeGeste.Creer, new Dictionary<string, string> { ["Éditions › Sans lettre d'envoi"] = "true" },
+            [LigneReprise("L1", "D2600731"), LigneReprise("L2", "D2600706"), LigneReprise("L3", "D2600702")]);
+        // Cochées dans la liste, les trois lignes apportent au lot le numéro de LEUR demande (LigneLue.Saisies, lot 19) : sans lui, la ligne du lot
+        // restait vide (l'écran ne reconnaît ni « D2600731 » ni « 2018 B 70006 » comme un numéro à reprendre).
+        var listeReprises = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, "PROC_REPRIPM"), json);
+        string Apporte(string demande) => listeReprises?.Lignes.SingleOrDefault(l => l.Precisions.Contains($"Demande {demande} ", StringComparison.Ordinal))
+            ?.Saisies.GetValueOrDefault(CleDemandeReprise) ?? "(rien)";
+        Exiger(Apporte("D2600731") == "D2600731" && Apporte("D2600706") == "D2600706" && Apporte("D2600702") == "D2600702",
+            $"PROC_REPRIPM : chaque ligne de la liste apporte au lot le numéro de sa demande (D2600731 -> {Apporte("D2600731")}, D2600706 -> {Apporte("D2600706")}, D2600702 -> {Apporte("D2600702")})");
+        var journalAvantReprise = await Valeur("SELECT COUNT(*) FROM soc.Journal");
+        var (statutVerifReprise, verifReprise) = await JouerLot(lotReprise with { Verifier = true }, "PROC_REPRIPM");
+        Exiger(statutVerifReprise == HttpStatusCode.OK && verifReprise?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && verifReprise.Lignes[0].Resultat is { Fait: false, ControlesPasses: true }
+               && verifReprise.Lignes[1].Resultat is { Fait: false, ControlesPasses: false }
+               && verifReprise.Lignes[2].Resultat is { Fait: false, ControlesPasses: false }
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantReprise
+               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "Q",
+            $"PROC_REPRIPM par lot, « Vérifier » : {Lignes(verifReprise)} -- rien d'écrit");
+
+        var alerteAvantLot = await NombreAlerte223();
+        var (statutEcritReprise, ecritReprise) = await JouerLot(lotReprise, "PROC_REPRIPM");
+        var refusL2 = ecritReprise?.Lignes[1].Resultat;
+        var refusL3 = ecritReprise?.Lignes[2].Resultat;
+        Exiger(statutEcritReprise == HttpStatusCode.OK && ecritReprise?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
+               && ecritReprise.Lignes[0].Resultat is { Fait: true }
+               && refusL2 is { Fait: false } && refusL2.Erreurs.Any(e => e.Champ == "Dossier RCS › Numéro de gestion")
+               && refusL3 is { Fait: false } && refusL3.Erreurs.Any(e => e.Champ == "Demande reçue › N° de la demande")
+               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600731'") == "V"
+               && await Valeur("SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE = 'D2600706'") == "Q"
+               && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) > int.Parse(journalAvantReprise),
+            $"PROC_REPRIPM par lot, « Valider le lot » : {Lignes(ecritReprise)} -- seule L1 ecrite, journal {journalAvantReprise} -> {await Valeur("SELECT COUNT(*) FROM soc.Journal")}");
+        // L'alerte 223 (REPRIPM a valider) : la seule reprise ecrite (D2600731) en sort ; et la case « Sans lettre d'envoi », cochee au lot,
+        // retire la lettre EFORMA1_1_IMP de cette reprise (le jeu PROC_REPRIPM.gestes, bloc 1, la garde avec sa lettre).
+        var alerteApresLot = await NombreAlerte223();
+        Exiger(alerteApresLot == alerteAvantLot - 1,
+            $"alerte 223 (REPRIPM à valider) : {alerteAvantLot} -> {alerteApresLot} ; la reprise écrite (D2600731) doit en sortir, et les refus n'y touchent pas");
+        Exiger(await Valeur("SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NUM_DEMANDE = 'D2600731' AND l.LGEDT_CODE_MODELE_DOC = 'EFORMA1_1_IMP'") == "0",
+            "la case « Sans lettre d'envoi » du lot retire la lettre EFORMA1_1_IMP de la reprise D2600731");
     }
 
     // (f) Le pont : un lot plus long que le plafond part par paquets, chaque ligne rendue dans l'ordre ; sans serveur, chaque ligne dit la

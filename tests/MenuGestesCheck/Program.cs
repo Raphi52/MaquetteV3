@@ -245,6 +245,10 @@ sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
 // fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 08/12/2026, travail du lot 21 en 118b9d5a) : « Créances clients »
 // (PROC_CREANCESCLI) n'a pas de fiche proc_creancescli.md ; c'est le menu Expresso CREANCESCLI (frmLeft.frm:919, :1319), frmRelFacImp.frm en mode « Creances ».
 sansFiche = [.. sansFiche, "PROC_CREANCESCLI"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (lot 35 du plan-0b5d53ce, 08/12/2026) : « Reprise d'une personne morale » (PROC_REPRIPM,
+// MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
+// sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
+sansFiche = [.. sansFiche, "PROC_REPRIPM"];
 
 if (Directory.Exists(fiches))
 {
