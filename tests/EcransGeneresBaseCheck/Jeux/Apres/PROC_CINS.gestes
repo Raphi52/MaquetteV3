@@ -403,8 +403,8 @@ controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP
 ---
 # Lot 39 (C1). LA FACTURE D'UNE COMMANDE D'ÉTAT avec le CERTIFICAT DE NON-FAILLITE (CommandeEtatEndettement.GetArticlesByCommande, :368-374, ajoutée par
 #     PROC_CINS.DoGetArticles, PROC_CINS.cs:1025-1028) : 26-REQUI (commenté du nom du dossier du premier débiteur), 26-1 et 26-2, à leur version du 12/06/2025
-#     -- au banc : 26-REQUI et 26-1 facturés, 26-2 (24-2 en 2025) et l'article du type de l'état (REQUI_INS_L, 21-PNLR) absents des tarifs du banc,
-#     sautés comme RIG v2 les saute (PROC_DCA.gestes bloc 13 attend aussi 24-2 absent). Le débiteur n'est pas bloqué. Jumeau du refus « Lot 39 (P1) » (une PC sur le débiteur). Écrit une demande : joué ici.
+#     -- au banc : 26-REQUI facturé ; 26-1 et 26-2 (24-1 et 24-2 en 2025) et l'article du type de l'état (REQUI_INS_L, 21-PNLR), absents des tarifs du
+#     banc, sautés comme RIG v2 les saute et nommés par le message (PROC_DCA.gestes bloc 13 attend aussi 24-2 absent). Le débiteur n'est pas bloqué. Jumeau du refus « Lot 39 (P1) » (une PC sur le débiteur). Écrit une demande : joué ici.
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = L · Location
@@ -418,7 +418,8 @@ valeur: Commande d'état › Certificat de non-faillite = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: certificat d'endettement commandé
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC / 26-1:
+contient: articles 24-PNLM, 24-121-1, 26-REQUI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 24-1, 24-2, 21-PNLR
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC
 controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', CASE WHEN LEN(c.CMDEND_NUMERO_FACTURE) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L|1|facturee
 ---
 # Lot 39 (P1). LE CERTIFICAT DE NON-FAILLITE BLOQUÉ PAR UNE PROCÉDURE COLLECTIVE (OPE_COMMANDE_ETAT.TesterNonFaillite, :172-200 ;
