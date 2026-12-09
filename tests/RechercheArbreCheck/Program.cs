@@ -52,6 +52,12 @@ Exiger(suite is not null && suite.Length == depot!.Length
 Exiger(RechercheArbre.Suivre(neuf, ["Branche inexistante"]) is null,
     "un chemin disparu rend null au lieu de planter");
 
+// --- 4 bis. Recherche assouplie (09/12/2026) : mots dans le desordre, accents ignores.
+Exiger(Cherche("greffe liasse") is { } l && l[^1].StartsWith("Liasse greffe"),
+    "les mots se cherchent dans n'importe quel ordre (« greffe liasse »)");
+Exiger(RechercheArbre.Correspond("URSSAF Rhône-Alpes", "rhone alpes"),
+    "les accents ne comptent pas (« rhone » trouve « Rhône »)");
+
 // --- 5. Une frappe trop courte ne deverse pas tout l'arbre.
 Exiger(RechercheArbre.Chemins(racine, "a").Count == 0,
     "moins de 2 caracteres utiles ne rend aucun element");

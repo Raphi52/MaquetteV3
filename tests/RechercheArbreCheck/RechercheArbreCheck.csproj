@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Metier/RechercheArbre.cs" Link="RechercheArbre.cs" />
+    <Compile Include="../../Metier/RecherchePalette.Texte.cs" Link="RecherchePalette.Texte.cs" />
     <Compile Include="../../Metier/ArbreGed.cs" Link="ArbreGed.cs" />
     <Compile Include="../../Metier/JeuDemo.cs" Link="JeuDemo.cs" />
     <Compile Include="../../Metier/SimulationEdi.cs" Link="SimulationEdi.cs" />

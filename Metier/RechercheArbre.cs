@@ -17,18 +17,11 @@ namespace RigV3Desktop;
 // ============================================================
 public static class RechercheArbre
 {
-    /// <summary>
-    /// Compare des numeros comme un humain : « 2024/0141 », « 2024 0141 »
-    /// et « 20240141 » sont le meme numero, et la casse ne compte pas.
-    /// </summary>
-    public static string Normaliser(string texte)
-        => new string([.. texte.Where(char.IsLetterOrDigit)]).ToUpperInvariant();
-
+    /// <summary>Compare comme la palette (RecherchePalette.Correspond) : « 2024/0141 », « 2024 0141 »
+    /// et « 20240141 » sont le meme numero ; accents et casse ignores ; chaque mot tape present dans
+    /// n'importe quel ordre (« greffe liasse » trouve « Liasse greffe »).</summary>
     public static bool Correspond(string libelle, string terme)
-    {
-        var t = Normaliser(terme);
-        return t.Length >= 2 && Normaliser(libelle).Contains(t, StringComparison.Ordinal);
-    }
+        => RecherchePalette.Correspond(terme, libelle);
 
     /// <summary>
     /// Les chemins (libelles, racine exclue) des noeuds dont le libelle
@@ -37,7 +30,7 @@ public static class RechercheArbre
     public static List<string[]> Chemins(NoeudGed racine, string terme, int max = 6)
     {
         var trouves = new List<string[]>();
-        if (Normaliser(terme).Length < 2) return trouves;
+        if (RecherchePalette.Plier(terme).Length < 2) return trouves;
         Descendre(racine, [], terme, max, trouves);
         return trouves;
     }
