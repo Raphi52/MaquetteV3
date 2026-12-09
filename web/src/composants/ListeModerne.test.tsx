@@ -679,11 +679,11 @@ describe('selection de plusieurs lignes', () => {
     expect(surClic).not.toHaveBeenCalled()
     expect(screen.getByRole('checkbox', { name: 'Cocher D1' }).getAttribute('aria-checked')).toBe('true')
     expect([...container.querySelectorAll('tr.rig-lm-cochee')]).toHaveLength(2)
-    expect(screen.getByRole('toolbar', { name: 'Actions sur la selection' }).textContent).toContain('2sélectionnées')
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
     // Dans l'ordre de la liste, pas dans l'ordre des clics.
     fireEvent.click(screen.getByRole('button', { name: 'Exporter la selection' }))
     expect(agir).toHaveBeenCalledWith(['D1', 'D3'])
-    fireEvent.click(screen.getByRole('button', { name: 'Vider la selection' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
@@ -698,6 +698,31 @@ describe('selection de plusieurs lignes', () => {
     expect(screen.getByRole('toolbar').textContent).toContain('2sélectionnées')
     fireEvent.click(tout)
     expect(tout.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('la barre des vues generees : geste fort en accent, raison d\'un geste grise au survol, note apres les gestes', () => {
+    render(<BarreSelection nombre={2} vider={() => {}} actions={[
+      { libelle: 'Valider', agir: () => {}, fort: true },
+      { libelle: 'Rejeter', agir: () => {}, desactive: true, titre: 'Aucune ligne cochée ne se rejette' },
+    ]}><span>Par lot : une ligne refusée n’arrête pas les autres.</span></BarreSelection>)
+    expect(screen.getByRole('button', { name: 'Valider' }).className).toBe('rig-lm-selection__action rig-lm-selection__action--fort')
+    const grise = screen.getByRole('button', { name: 'Rejeter' }) as HTMLButtonElement
+    expect([grise.disabled, grise.title]).toEqual([true, 'Aucune ligne cochée ne se rejette'])
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('Par lot : une ligne refusée')
+  })
+
+  it('une question a confirmer prend la place des gestes, meme sans ligne cochee (geste du menu « … »)', () => {
+    const oui = vi.fn()
+    const non = vi.fn()
+    render(<BarreSelection nombre={0} vider={() => {}} actions={[{ libelle: 'Valider', agir: () => {} }]}
+                           question={{ geste: 'Valider', texte: 'Valider 1 ligne ?', oui, non }} />)
+    const boite = screen.getByRole('alertdialog', { name: 'Confirmer « Valider »' })
+    expect(boite.className).toBe('rig-lm-selection')
+    expect(boite.textContent).toContain('Valider 1 ligne ?')
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Oui' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Non' }))
+    expect([oui.mock.calls.length, non.mock.calls.length]).toEqual([1, 1])
   })
 
   it('une ligne qui quitte la liste quitte la selection', () => {

@@ -632,6 +632,11 @@
   font: 600 12px var(--rig-font); color: inherit; cursor: pointer; white-space: nowrap;
 }
 .rig-lm-selection__action:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-surface) 16%, transparent); }
+/* Le geste principal (le premier d'une vue generee, « Oui » d'une question) : plein, a l'accent. */
+.rig-lm-selection__action--fort { background: var(--rig-or); color: var(--rig-or-texte); }
+.rig-lm-selection__action--fort:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-or) 85%, var(--rig-surface)); }
+.rig-lm-selection__question { padding: 0 6px 0 9px; font-weight: 600; }
+.rig-lm-selection__note { opacity: .7; white-space: normal; }
 .rig-lm-selection__action:disabled { opacity: .45; cursor: default; }
 .rig-lm-selection__action svg,
 .rig-lm-selection__vider svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

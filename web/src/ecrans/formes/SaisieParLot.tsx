@@ -14,7 +14,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { appeler } from '../../pont'
-import { EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
+import { BarreSelection, EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, Provenance, Sections, TableLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion, estSiren,
@@ -420,9 +420,10 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
                        basculer: (i) => poserCochees((avant) => { const s = new Set(avant); if (!s.delete(i)) s.add(i); return s }),
                        toutes: (cocher) => poserCochees(cocher ? new Set(lignes.map((l) => l.i)) : new Set()),
                      }} />
-        <PiedListe>
-          <button type="button" className="rig-lm-outil" disabled={cochees.size === 0} onClick={ajouterCochees}>Ajouter les lignes cochées au lot</button>
-        </PiedListe>
+        {/* La barre noire de selection sous la liste, a la place du bouton du pied (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
+            conv-2427). */}
+        <BarreSelection nombre={cochees.size} vider={() => poserCochees(new Set())}
+                        actions={[{ libelle: 'Ajouter les lignes cochées au lot', fort: true, agir: ajouterCochees }]} />
       </ListeModerne>
     </div>
   )

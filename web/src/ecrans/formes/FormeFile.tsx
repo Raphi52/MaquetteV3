@@ -30,7 +30,9 @@
 // 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
 
 import { useMemo, useState } from 'react'
-import { CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, type CarteChiffree, type Teinte } from '../../composants/ListeModerne'
+import {
+  BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, type CarteChiffree, type Teinte,
+} from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
@@ -101,9 +103,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat)
   const cochable = (l: LigneTenue) => gestes.some((g) => vaut(g, l))
   const portee = (geste: string) => choisies.filter((l) => vaut(geste, l))
-  // Pourquoi une action est grisee : rien de coche, ou des lignes dans un etat qu'elle ne vise pas.
+  // Pourquoi une action de la barre de selection est grisee : les lignes cochees sont dans un etat qu'elle ne vise pas.
   const pourquoiGrise = (geste: string) => {
-    if (choisies.length === 0) return 'Cochez au moins une ligne'
     const etats = d.etats.filter((e) => gesteVaut(d, geste, e.code)).map((e) => `« ${e.libelle} »`)
     return `« ${geste} » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes ${etats.join(', ')}`
   }
@@ -207,33 +208,6 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         <NoteRecherche enBase={enBase} />
         <CartesChiffrees cartes={cartes} />
 
-        {/* Les gestes en lot : sur les lignes cochees (une ligne qu'aucun geste ne vise ne se coche pas). La question d'un geste que
-            RIG v2 fait confirmer prend leur place jusqu'a la reponse. */}
-        {aConfirmer !== null ? (
-          <div className="rig-lm-outils rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${aConfirmer.geste} »`}>
-            <span className="rig-eg-lot__compte">{aConfirmer.question}</span>
-            <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={confirmer}>Oui</button>
-            <button type="button" className="rig-lm-outil" onClick={() => poserAConfirmer(null)}>Non</button>
-          </div>
-        ) : (
-          <div className="rig-lm-outils rig-eg-lot" role="toolbar" aria-label="Actions sur la sélection">
-            <span className="rig-eg-lot__compte"><b>{choisies.length}</b> sélectionnée{choisies.length > 1 ? 's' : ''}</span>
-            {gestes.map((g, k) => {
-              const visees = portee(g)
-              return (
-                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
-                        disabled={visees.length === 0} onClick={() => demander(g, visees)}
-                        title={visees.length === 0 ? pourquoiGrise(g) : undefined}>{g}</button>
-              )
-            })}
-            {choisies.length > 0 && (
-              <button type="button" className="rig-lm-outil" onClick={() => poserCochees(new Set())}>Décocher</button>
-            )}
-            {gesteAjout && (
-              <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>
-            )}
-          </div>
-        )}
         <Annonce texte={annonce} />
         <TableauEditionsGeste editions={editions} />
 
@@ -252,7 +226,19 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                        )
                      }}
                      actions={(l) => gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))} />
+        {/* Les gestes en lot, dans la barre noire de selection sous la liste (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
+            conv-2427 : elle remplace la barre d'actions en haut) : sur les lignes cochees -- une ligne qu'aucun geste ne vise ne se coche
+            pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}
+        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+                        question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAConfirmer(null) }}
+                        actions={gestes.map((g, k) => {
+                          const visees = portee(g)
+                          return { libelle: g, fort: k === 0, desactive: visees.length === 0, agir: () => demander(g, visees),
+                                   titre: visees.length === 0 ? pourquoiGrise(g) : undefined }
+                        })} />
         <PiedListe aide="Cochez des lignes, puis choisissez l’action.">
+          {/* Le geste qui ajoute a la file ne vise aucune ligne cochee : il reste au pied, sans selection. */}
+          {gesteAjout && <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>}
           <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>
           <span>Cochées <b>{choisies.length}</b></span>
         </PiedListe>

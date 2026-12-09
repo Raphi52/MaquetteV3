@@ -244,12 +244,12 @@ describe('EcranDemandes en liste moderne', () => {
     const ouvrir = vi.fn()
     const { container } = render(<EcranDemandes valides={[]} ouvrir={ouvrir} />)
     await screen.findByText('Demande D3')
-    expect(screen.queryByRole('toolbar', { name: 'Actions sur la selection' })).toBeNull()
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
     for (const n of ['D1', 'D2', 'D3']) fireEvent.click(screen.getByRole('checkbox', { name: `Cocher la demande ${n}` }))
     expect(ouvrir).not.toHaveBeenCalled()
     expect(rangees(container).map((r) => r.className.includes('rig-lm-cochee'))).toEqual([true, true, true])
     expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('true')
-    const barre = screen.getByRole('toolbar', { name: 'Actions sur la selection' })
+    const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
     expect(barre.textContent).toContain('3sélectionnées')
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer l’état en cours' }))
     expect((await screen.findByRole('status')).textContent).toBe('2 demandes ne sont plus en cours.')
@@ -257,8 +257,8 @@ describe('EcranDemandes en liste moderne', () => {
     await waitFor(() => expect(synthese(container)).toBe('3 affichee(s) sur 3 · 0 en cours · 3 en alerte'))
     // Plus aucune demande cochee n'est en cours : le geste se grise.
     expect((screen.getByRole('button', { name: 'Supprimer l’état en cours' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Vider la selection' }))
-    expect(screen.queryByRole('toolbar', { name: 'Actions sur la selection' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
   })
 
   it('une demande se lit par sa societe, son objet et son numero', () => {

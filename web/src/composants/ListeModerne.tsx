@@ -34,7 +34,7 @@
 //   <td className="rig-lm-cellule-actions"><div className="rig-lm-actions"><BoutonOuvrir/><MenuLigne/></div></td>
 //   <CelluleChevron aDroite />                       le chevron en bout de carte (bas / haut), comme la maquette
 //   useSelectionListe(cles) + <EnteteCase/> + <CelluleCase/> (rangee cochee : classe rig-lm-cochee)
-//   <BarreSelection nombre actions vider />           la barre noire des actions sur les lignes cochees
+//   <BarreSelection nombre actions vider question? /> la barre noire des actions sur les lignes cochees (vues generees aussi)
 //
 // Les outils communs, a prendre ICI plutot qu'a recopier dans l'ecran (lot 8 du plan : chaque ecran les recopiait) ;
 // fix-ok: chaque manque a ete mesure par un lot (civilite « Mme LEROY » -> ML au lot 2, 17 copies de normaliser, 6 de vues).
@@ -68,6 +68,8 @@ export interface ActionLigne {
   desactive?: boolean | undefined
   /** Un pictogramme devant le libelle, dans la barre de selection. */
   icone?: ReactNode
+  /** Au survol, dans la barre de selection : pourquoi l'action est grisee. */
+  titre?: string | undefined
 }
 
 // ---------------------------------------------------------------- le cadre
@@ -741,23 +743,49 @@ export function EnteteCase({ etat, basculer }: { etat: EtatSelection; basculer: 
   )
 }
 
+/** La question d'un geste que RIG v2 fait confirmer : elle prend la place des actions jusqu'a la reponse. */
+export interface QuestionSelection {
+  geste: string
+  texte: string
+  oui: () => void
+  non: () => void
+}
+
 /**
- * La barre noire des actions sur les lignes cochees, sous la liste : leur nombre, les actions de l'ecran, la croix
- * qui vide la selection. Rien quand aucune ligne n'est cochee.
+ * La barre noire des actions sur les lignes cochees, sous la liste : leur nombre, les actions de l'ecran (la forte en
+ * accent), la croix qui vide la selection, puis children (une note). Rien quand aucune ligne n'est cochee, sauf une
+ * question a confirmer : un geste du menu « … » d'une seule ligne la pose aussi, sans rien cocher.
  */
-export function BarreSelection({ nombre, actions, vider }: { nombre: number; actions: ActionLigne[]; vider: () => void }) {
+export function BarreSelection({ nombre, actions, vider, question, children }: {
+  nombre: number
+  actions: ActionLigne[]
+  vider: () => void
+  question?: QuestionSelection | null | undefined
+  children?: ReactNode
+}) {
+  if (question) {
+    return (
+      <div className="rig-lm-selection" role="alertdialog" aria-label={`Confirmer « ${question.geste} »`}>
+        <span className="rig-lm-selection__question">{question.texte}</span>
+        <button type="button" className="rig-lm-selection__action rig-lm-selection__action--fort" onClick={question.oui}>Oui</button>
+        <button type="button" className="rig-lm-selection__action" onClick={question.non}>Non</button>
+      </div>
+    )
+  }
   if (nombre === 0) return null
   return (
-    <div className="rig-lm-selection" role="toolbar" aria-label="Actions sur la selection">
+    <div className="rig-lm-selection" role="toolbar" aria-label="Actions sur la sélection">
       <span className="rig-lm-selection__nombre">{nombre}</span>
       <span>{nombre > 1 ? 'sélectionnées' : 'sélectionnée'}</span>
       <span className="rig-lm-selection__filet" aria-hidden="true" />
       {actions.map((a) => (
-        <button key={a.libelle} type="button" className="rig-lm-selection__action" disabled={a.desactive} onClick={a.agir}>
+        <button key={a.libelle} type="button" disabled={a.desactive} onClick={a.agir} title={a.titre}
+                className={a.fort ? 'rig-lm-selection__action rig-lm-selection__action--fort' : 'rig-lm-selection__action'}>
           {a.icone}{a.libelle}
         </button>
       ))}
-      <button type="button" className="rig-lm-selection__vider" aria-label="Vider la selection" title="Vider la selection" onClick={vider}>
+      {children && <span className="rig-lm-selection__note">{children}</span>}
+      <button type="button" className="rig-lm-selection__vider" aria-label="Vider la sélection" title="Vider la sélection" onClick={vider}>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
       </button>
     </div>

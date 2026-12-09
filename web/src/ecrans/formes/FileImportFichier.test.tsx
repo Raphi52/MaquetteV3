@@ -48,8 +48,8 @@ describe('File : importer un fichier sans ligne cochée', () => {
     const { container } = render(<EcranGenere descripteur={descripteur()} />)
     await choisir(container, 'cabinet.txt', 'CIP')
     expect(bouton(container, IMPORTER)!.disabled).toBe(false)
-    // Jumeau : sans ligne cochee, les gestes en lot restent grises.
-    expect(bouton(container, 'Intégrer les créances sélectionnées')!.disabled).toBe(true)
+    // Jumeau : sans ligne cochee, les gestes en lot ne s'offrent pas (pas de barre de selection) ; l'import, au pied, si.
+    expect(bouton(container, 'Intégrer les créances sélectionnées')).toBeUndefined()
     fireEvent.click(bouton(container, IMPORTER)!)
     await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Geste', 'PROC_TEST_IMPORT', 'Intégrer test', 'Ajouter', IMPORTER, [],
       { [CHAMP]: `cabinet.txt|${btoa('CIP')}` }))

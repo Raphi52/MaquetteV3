@@ -93,6 +93,14 @@ describe('EcranGenere : l’aiguilleur monte le composant de la forme', () => {
 })
 
 describe('Forme File : une file de travail', () => {
+  // Les gestes en lot sont dans la barre noire de selection sous la liste (ListeModerne.BarreSelection, conv-2427, 09/12/2026) : son
+  // compte, « 2 sélectionnées » ; null quand rien n'est coche -- la barre n'est pas la.
+  const selection = (c: HTMLElement) => {
+    const n = c.querySelector('.rig-lm-selection__nombre')
+    return n ? `${n.textContent} ${n.nextElementSibling!.textContent}` : null
+  }
+  const vider = (c: HTMLElement) => fireEvent.click(c.querySelector('button[aria-label="Vider la sélection"]')!)
+
   it('une tuile par etat compte et filtre ; la presser a nouveau la relache', async () => {
     const { tuiles, container, noms } = await monter()
     expect(tuiles()).toEqual([['À relancer', '1'], ['En cours', '1'], ['Relancé', '1']])
@@ -110,10 +118,10 @@ describe('Forme File : une file de travail', () => {
 
   it('cases a cocher + geste en lot : le geste dit « Demonstration » et ne change aucun etat (jamais un faux succes)', async () => {
     const { container, bouton, annonce, tuiles, ligne } = await monter()
-    expect(bouton('Relancer').disabled).toBe(true)
+    expect(selection(container)).toBeNull()
     fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
     fireEvent.click(ligne('Bêta SAS').querySelector('input[type=checkbox]')!)
-    expect(container.querySelector('.rig-eg-lot__compte')!.textContent).toBe('2 sélectionnées')
+    expect(selection(container)).toBe('2 sélectionnées')
     fireEvent.click(bouton('Relancer'))
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Relancer » sur 2 lignes : aucune n’est modifiée dans la base.')
     expect(tuiles()).toEqual([['À relancer', '1'], ['En cours', '1'], ['Relancé', '1']])
@@ -123,13 +131,13 @@ describe('Forme File : une file de travail', () => {
     const { container, ligne } = await monter()
     expect((ligne('Gamma SARL').querySelector('input[type=checkbox]') as HTMLInputElement).disabled).toBe(true)
     fireEvent.click(container.querySelector('input[aria-label="Tout cocher"]')!)
-    expect(container.querySelector('.rig-eg-lot__compte')!.textContent).toBe('2 sélectionnées')
+    expect(selection(container)).toBe('2 sélectionnées')
   })
 
-  it('une action grisee dit pourquoi : rien de coche, ou des lignes dans un etat qu’elle ne vise pas', async () => {
+  it('une action grisee dit pourquoi : des lignes dans un etat qu’elle ne vise pas ; rien de coche, aucune action (pas de barre)', async () => {
     const d = descripteur({ gestes: ['Désactiver', 'Relancer'], etatsGestes: { Désactiver: ['Validee'] } })
-    const { bouton, ligne } = await monter(d)
-    expect(bouton('Relancer').title).toBe('Cochez au moins une ligne')
+    const { bouton, ligne, container } = await monter(d)
+    expect(selection(container)).toBeNull()
     fireEvent.click(ligne('Gamma SARL').querySelector('input[type=checkbox]')!)
     expect(bouton('Relancer').disabled).toBe(true)
     expect(bouton('Relancer').title).toBe('« Relancer » ne s’applique pas aux lignes cochées : il ne vaut que pour les lignes « À relancer », « En cours »')
@@ -151,18 +159,18 @@ describe('Forme File : une file de travail', () => {
     fireEvent.click(bouton('Désactiver'))
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Désactiver » sur 1 ligne : aucune n’est modifiée dans la base.')
     // « Désactiver » ne vaut que pour « Relancé » : cochee avec Gamma, Alpha (« À relancer ») n'est pas visee.
-    fireEvent.click(bouton('Décocher'))
+    vider(container)
     fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
     fireEvent.click(gamma)
-    expect(container.querySelector('.rig-eg-lot__compte')!.textContent).toBe('2 sélectionnées')
+    expect(selection(container)).toBe('2 sélectionnées')
     fireEvent.click(bouton('Relancer'))
     expect(annonce()).toContain('« Relancer » sur 1 ligne')
     fireEvent.click(bouton('Désactiver'))
     expect(annonce()).toContain('« Désactiver » sur 1 ligne')
     // « Tout cocher » prend les trois lignes : chacune a un geste qui vaut pour son etat.
-    fireEvent.click(bouton('Décocher'))
+    vider(container)
     fireEvent.click(container.querySelector('input[aria-label="Tout cocher"]')!)
-    expect(container.querySelector('.rig-eg-lot__compte')!.textContent).toBe('3 sélectionnées')
+    expect(selection(container)).toBe('3 sélectionnées')
   })
 
   // Lot 8 (26/11/2026), mesure sur le bureau cache : une relance faite sortait des 200 lignes lues, et la recherche, qui ne

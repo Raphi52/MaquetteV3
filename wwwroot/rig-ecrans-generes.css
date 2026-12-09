@@ -38,7 +38,8 @@
 }
 .rig-eg-espace { flex: 1 1 auto; }
 
-/* La barre des gestes en lot (File, Audience) : le compte des cochees, puis les gestes de la fiche. */
+/* La question a confirmer d'un Etat (FormeEtat), a la place de ses gestes. Les gestes sur les lignes cochees (File, Audience, par lot)
+   sont dans la barre noire de selection du socle (.rig-lm-selection, rig-listes.css) depuis le 09/12/2026 (conv-2427). */
 .rig-eg-lot { padding: 6px 14px; flex-wrap: wrap; }
 .rig-eg-lot__compte { font-size: 12px; color: var(--rig-texte-3); margin-right: 4px; }
 .rig-eg-lot__compte b { color: var(--rig-texte); }
@@ -124,7 +125,7 @@
 
 /* LE MODE « PAR LOT » D'UNE SAISIE (lot 2 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/SaisieParLot.tsx) : le choix « Un dossier |
    Par lot » en tete, les champs communs saisis une fois, la liste a coller, puis la grille -- une ligne par dossier, son resultat. Bloc
-   distinct de .rig-eg-lot, la barre des gestes sur les lignes cochees d'une File. Le rouge d'une ligne : LES CHAMPS EN ROUGE, plus bas. */
+   distinct de .rig-lm-selection, la barre noire des gestes sur les lignes cochees. Le rouge d'une ligne : LES CHAMPS EN ROUGE, plus bas. */
 .rig-eg-mode { display: flex; gap: 4px; padding: 6px 14px; border-bottom: 1px solid var(--rig-bord-faible); }
 .rig-eg-mode .rig-lm-outil[aria-pressed="true"] { background: var(--rig-texte); color: var(--rig-surface); box-shadow: none; font-weight: 600; }
 .rig-eg-parlot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
