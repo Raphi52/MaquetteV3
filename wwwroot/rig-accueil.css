@@ -582,6 +582,13 @@
   transition: background .14s ease, color .14s ease;
 }
 .rig-tuiles-panneau__reset:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
+/* Le lien vers l'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026), au pied du panneau. */
+.rig-tuiles-panneau__parametres {
+  display: block; width: 100%; margin-top: var(--rig-esp-3); padding: 6px 8px;
+  background: none; border: 1px solid var(--rig-bord-faible); border-radius: var(--rig-radius-sm);
+  color: var(--rig-texte-2); font: inherit; text-align: left; cursor: pointer;
+}
+.rig-tuiles-panneau__parametres:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
 .rig-dispositions {
   display: flex; gap: var(--rig-esp-2); margin: var(--rig-esp-2) 0 var(--rig-esp-3);
 }
@@ -5596,3 +5603,33 @@ button.rig-int__tete:hover .rig-int__onglet,
   0%, 100% { transform: scale(1); }
   45% { transform: scale(1.18); box-shadow: 0 0 14px rgba(251, 191, 36, .48); }
 }
+
+/* L'ECRAN « PARAMETRES » (PROC_PARAMETRES, web/src/ecrans/EcranParametres.tsx ; demande du 09/12/2026) : le scanner de l'agent. Un
+   scanner par ligne, un temoin rond allume sur celui qui est choisi ; un scanner qui ne marchera pas (desactive, muet sur le reseau,
+   en panne, inconnu de RIG) a son nom en rouge et la raison en entier dessous, comme les imprimantes du panneau des editions. */
+.rig-parametres__actuel { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--rig-esp-3); }
+.rig-parametres__vide { color: var(--rig-texte-3); }
+.rig-parametres__liste { overflow: auto; min-height: 0; padding: 0 var(--rig-esp-3) var(--rig-esp-3); }
+.rig-parametres__groupe + .rig-parametres__groupe { margin-top: var(--rig-esp-3); }
+.rig-parametres__titre {
+  padding: 6px 10px; color: var(--rig-texte-3);
+  font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+}
+.rig-parametres__scanner {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px;
+  background: none; border: 0; border-radius: var(--rig-radius-sm);
+  color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer;
+}
+.rig-parametres__scanner:hover { background: var(--rig-survol-ligne); }
+.rig-parametres__scanner--alerte { cursor: default; }
+.rig-parametres__temoin {
+  flex: none; width: 14px; height: 14px; margin-top: 2px;
+  border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rig-bord);
+}
+.rig-parametres__scanner--choisi .rig-parametres__temoin { box-shadow: inset 0 0 0 4px var(--rig-accent); }
+.rig-parametres__textes { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rig-parametres__nom { font-weight: 600; }
+.rig-parametres__detail { color: var(--rig-texte-3); font-size: 11.5px; overflow-wrap: anywhere; }
+.rig-parametres__scanner--alerte .rig-parametres__nom, .rig-parametres__nom--alerte { color: var(--rig-erreur); }
+.rig-parametres__scanner--alerte .rig-parametres__temoin { box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
+.rig-parametres__alerte { color: var(--rig-erreur); font-size: 11.5px; line-height: 1.35; white-space: normal; }

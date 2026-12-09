@@ -100,7 +100,9 @@ public sealed record EnteteVue(string Date, string Utilisateur, string? Greffe, 
 public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int Arrivees, string? Traites);
 /// <param name="Theme">Le theme choisi ; <paramref name="Themes"/> ceux de ThemesRig. Le choix vit ICI
 /// depuis que la barre du haut ne porte plus que les onglets (19/11/2026).</param>
-public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
+/// <param name="EcranParametres">Le code de l'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026) que le panneau
+/// ouvre : il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
+public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles, string EcranParametres);
 public sealed record DispositionVue(string Id, string Titre, string Aide, bool Actif);
 
 
@@ -1300,7 +1302,8 @@ public sealed class SessionAccueil : IAsyncDisposable
                     Theme, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
                     Dispositions.Select(d => new DispositionVue(d.Id, d.Titre, d.Aide, Etat.Disposition == d.Id)).ToArray(),
                     Definitions.Where(TuileAutorisee)
-                               .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray())
+                               .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray(),
+                    EcranParametres.Code)
                 : null,
             ctx.Recouvert ? null : Profil());
 

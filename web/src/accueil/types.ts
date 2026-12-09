@@ -46,7 +46,11 @@ export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moment
 export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, arrivees: number, traites: string | null }
 export interface DispositionVue { id: string, titre: string, aide: string, actif: boolean }
 export interface BasculeVue { id: string, libelle: string, titre: string | null, actif: boolean }
-export interface PanneauTuilesVue { theme: string, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[] }
+export interface PanneauTuilesVue {
+  theme: string, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[]
+  /** Le code de l'ecran « Parametres » (le scanner de l'agent), que le panneau ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
+  ecranParametres: string
+}
 export interface EnteteVue {
   date: string
   utilisateur: string

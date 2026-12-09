@@ -280,7 +280,9 @@ public static class MenuAccueil
         new("Actualites",                        "les messages de l'accueil",               "PROC_ACTUALITES"),
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
-        new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL")
+        new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
+        // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par le reglage de l'entete de l'accueil.
+        new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES")
     ];
 
     /// <summary>Les ecrans RETIRES de la V3 le 03/12/2026 (conv-2336), a la demande de l'utilisateur : hors du menu depuis le

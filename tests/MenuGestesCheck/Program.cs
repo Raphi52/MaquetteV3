@@ -223,8 +223,10 @@ foreach (var (libelle, code) in toutesProcedures)
 // D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_CINS (et PROC_CINSM pour la saisie en masse, meme ecran).
 // PROC_MB1 (« Modification d'une société », plan-0b5d53ce lot 32) saisit le processus MB1, formalite du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS 1181
 // de RIG_DEV, 44 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
+// PROC_PARAMETRES (« Paramètres », demande du 09/12/2026) est NEUVE : RIG v2 reglait le scanner par defaut dans la fiche de l'agent
+// (UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329), pas dans un ecran a lui (Pont/EcranParametres.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
-                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1" };
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_PARAMETRES" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec

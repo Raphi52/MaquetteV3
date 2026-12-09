@@ -27,6 +27,8 @@
     <Compile Include="ParcoursLot7.cs" />
     <!-- Le banc du lot 16 du plan « parcours complet » (le certificat de depot) : un fichier a lui, appele a la fin de Program.cs. -->
     <Compile Include="ParcoursLot16.cs" />
+    <!-- Le banc de l'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026) : un fichier a lui, appele a la fin de Program.cs. -->
+    <Compile Include="Scanners.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

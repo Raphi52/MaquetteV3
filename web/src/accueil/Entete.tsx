@@ -111,6 +111,11 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
                   <span>{t.libelle}</span>
                 </button>
               ))}
+              {/* L'ecran « Parametres » (demande du 09/12/2026) : le scanner de l'agent ; il s'ouvre dans son onglet. */}
+              <button className="rig-tuiles-panneau__parametres"
+                      onClick={() => { geste('fermerPanneauTuiles'); geste('ouvrir', panneau.ecranParametres) }}>
+                Paramètres (scanner)…
+              </button>
             </div>
           </>
         )}

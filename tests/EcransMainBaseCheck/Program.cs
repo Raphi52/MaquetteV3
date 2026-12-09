@@ -1708,6 +1708,10 @@ await new BancParcoursLot7((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, cl
 // Apres la section 4 (INSTANCE, CODE_AFFAIRE, CODE_EVE_PRO) et la section 25 (DEMANDE) : une instance JROP a elle, gardee pour la capture.
 await new BancParcoursLot16((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, Greffe, jour).JouerAsync();
 
+// ============================================================ 27. PARAMETRES : le scanner de l'agent (Scanners.cs, demande du 09/12/2026)
+// Identifiants : a partir de 2 600 000 ; la table SCANNER est creee ici si la base ne l'a pas.
+await new BancScanners((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent).JouerAsync();
+
 // BASES GARDEES pour une preuve a l'ecran (meme regle que tests/EcransGeneresBaseCheck/Program.cs, lot 12) : avec RIGV3_BANC_GARDER =
 // <fichier>, le banc ecrit dans ce fichier sa base commune, son greffe et son agent, puis attend que ce fichier disparaisse. Un serveur
 // lance a part sur cette base commune (ConnectionStrings__RigV3) sert alors a l'application les lignes des sections ci-dessus (une

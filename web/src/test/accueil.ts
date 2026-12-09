@@ -25,6 +25,7 @@ export function panneauTuiles(partiel: Partial<PanneauTuilesVue> = {}): PanneauT
     themes: [{ code: 'clair', libelle: 'Clair' }, { code: 'sombre', libelle: 'Sombre' }],
     dispositions: [{ id: 'lateral', titre: 'Latéral', aide: 'A traiter a droite', actif: true }, { id: 'metiers', titre: 'Par métier', aide: 'un widget', actif: false }],
     tuiles: [{ id: 'alertes', libelle: 'A traiter', titre: null, actif: true }, { id: 'activite', libelle: 'Activite', titre: null, actif: false }],
+    ecranParametres: 'parametres',
     ...partiel,
   }
 }

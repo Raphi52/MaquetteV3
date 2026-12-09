@@ -612,6 +612,21 @@ public sealed class AccueilEtat
     }
 
     /// <summary>
+    /// Le scanner de l'agent (V2 : UTILISATEUR.UTLST_SCANNER_DEFAUT, son nom de pilote), choisi dans l'ecran « Parametres »
+    /// (Pont/EcranParametres.cs, demande du 09/12/2026). Vide : aucun choisi. Il fait partie des <see cref="Preferences"/>, comme
+    /// l'imprimante : les scanners des greffes sont en reseau, l'agent retrouve le sien sur un autre serveur RDS.
+    /// </summary>
+    public string Scanner { get; set; } = string.Empty;
+
+    /// <summary>Retient le scanner choisi (vide : plus aucun), en relisant le fichier comme les autres Memoriser*.</summary>
+    public static void MemoriserScanner(string scanner)
+    {
+        var etat = Charger();
+        etat.Scanner = (scanner ?? string.Empty).Trim();
+        etat.Ecrire();
+    }
+
+    /// <summary>
     /// L'aide de la premiere ouverture (SOC-026 CA06, ecran « Premiers pas », Pont/EcranAide.cs) a ete montree a l'agent :
     /// elle ne s'ouvre plus d'elle-meme, elle se rouvre depuis le menu. Elle fait partie des <see cref="Preferences"/> :
     /// vue sur un serveur RDS, elle ne revient pas sur un autre (decision du lot 4, SOC-013).
@@ -674,7 +689,7 @@ public sealed class AccueilEtat
     /// <summary>Les proprietes de cet etat qui sont des preferences de l'agent (nom = nom de la propriete).</summary>
     public static readonly IReadOnlyList<string> Preferences =
     [
-        nameof(Theme), nameof(Imprimante), nameof(VuesFavorites),
+        nameof(Theme), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
         nameof(OngletsVue), nameof(OngletActif), nameof(VuesDetachees), nameof(AffairesDesOnglets),
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),
@@ -790,6 +805,7 @@ public sealed class AccueilEtat
             FenetresDocument = fichier.FenetresDocument;
             TriClasseur = fichier.TriClasseur;
             Imprimante = fichier.Imprimante;
+            Scanner = fichier.Scanner;
             AideVue = fichier.AideVue;
             ValeursEditions = fichier.ValeursEditions;
             // Les dossiers ouverts n'appartiennent eux aussi qu'au fichier (MemoriserDossiersOuverts).

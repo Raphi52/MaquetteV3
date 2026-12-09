@@ -75,6 +75,10 @@ internal sealed class ModuleEcransMain : IModuleServeur
         routes.MapGet(RoutesVerrous.Verrous, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureVerrous.LireAsync(cn, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        // « Paramètres » (LectureScanners.cs, demande du 09/12/2026) : les scanners déclarés pour le greffe, activés ou non.
+        routes.MapGet(RoutesScanners.Scanners, (string greffe, CatalogueGreffes c, CancellationToken ct)
+            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureScanners.LireAsync(cn, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Lot 11 : « GED judiciaire » (LectureGedJud.cs) et « Documents dématérialisés » (LectureDocDemat.cs).
         routes.MapGet(RoutesGedJud.Documents, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureGedJud.LireAsync(cn, ct))))
