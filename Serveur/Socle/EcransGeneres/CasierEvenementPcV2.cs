@@ -93,7 +93,9 @@ internal static class CasierEvenementPcV2
         var sexe = Texte("CSRJD_SEXE").ToUpperInvariant();
         if (sexe.Length == 0) return (null, Rouge(ChampSexe, $"« {ChampSexe} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
         if (sexe is not ("M" or "F")) return (null, Rouge(ChampSexe, $"« {ChampSexe} » : « M » ou « F » (pas « {Texte("CSRJD_SEXE")} »)."));
-        valeurs["CSRJD_SEXE"] = sexe;
+        // La saisie de l'agent prend la valeur de la liste (« M », « F ») ; un sexe recopié d'un casier RCS reste tel quel (RecopierFromCasier, :294-325 :
+        // « m » et « f » dans des casiers d'évènement de RIG_DEV, 108133 et 107824).
+        if ((geste.Valeur(Section, ChampSexe) ?? "").Trim().Length > 0) valeurs["CSRJD_SEXE"] = sexe;
         if (Texte("CSRJD_PATRONYME").Length == 0) return (null, Rouge(ChampPatronyme, $"« {ChampPatronyme} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
         if (Texte("CSRJD_PRENOMS_ETAT_CIVIL").Length == 0) return (null, Rouge(ChampPrenoms, $"« {ChampPrenoms} » est obligatoire pour le casier judiciaire de l'évènement {code}."));
 
