@@ -143,7 +143,16 @@ internal static class EditionsEvenement
     /// <paramref name="porteur"/> : l'id de la PC (<paramref name="prevention"/> faux) ou de la prevention ; <paramref name="contexte"/> : ce
     /// que ses conditions lisent (DepotsPcV2.ContexteAsync / ContextePreventionAsync), lu apres l'ecriture de ses organes et evenements.
     /// </summary>
-    internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int porteur, bool prevention,
+    internal static Task<Bilan> CreerPcAsync(GesteEnCours geste, int idDemande, string? numeroDemande, int porteur, bool prevention,
+        DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct)
+        => CreerPcAsync(geste, () => Task.FromResult<(int Id, string? Numero)?>((idDemande, numeroDemande)), porteur, prevention, contexte, idEvenement, ct);
+
+    /// <summary>
+    /// La meme ecriture quand la demande n'existe pas encore : <paramref name="demande"/> n'est appelee que s'il y a une edition a poser (la modification
+    /// d'une PC, PROC_MPC, lot 30 du 09/12/2026 : sa demande ne se cree que pour une facture ou une edition, decision du chef). Elle rend null quand
+    /// la demande est refusee : rien n'est ecrit, le bilan est vide et l'appelant rend le refus.
+    /// </summary>
+    internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, Func<Task<(int Id, string? Numero)?>> demande, int porteur, bool prevention,
         DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
@@ -177,10 +186,15 @@ internal static class EditionsEvenement
             if (e.Destinataires.FirstOrDefault(d => d.EstDocumentInterne) is { } di) di.ParDefaut = "1";
             else e.Destinataires.Add(new EditionsEvenementV2.Destinataire { ParDefaut = "1" });
         var editions = new List<string>();
-        foreach (var e in EditionsEvenementV2.Decouper(calcul.Editions))
+        var decoupees = EditionsEvenementV2.Decouper(calcul.Editions);
+        if (decoupees.Count > 0)
         {
-            await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, role, e, ct);
-            editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
+            if (await demande() is not { } d) return Bilan.Vide;
+            foreach (var e in decoupees)
+            {
+                await EditionsEvenementV2.EcrireParDestinataireAsync(geste, d.Id, d.Numero, role, e, ct);
+                editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");
+            }
         }
         return editions.Count == 0 && calcul.Manques.Count == 0 ? Bilan.Vide : new Bilan(editions, [.. calcul.Manques.Select(m => m.Bilan)]);
     }
