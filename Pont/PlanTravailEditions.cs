@@ -116,6 +116,19 @@ public sealed partial class SessionPlanTravail
     /// (EditionsAttenteLues.Imprimantes) : le menu « Ajouter une imprimante » de la colonne Impression, pour une affaire de la base.</summary>
     private string[] ImprimantesDuGreffe = [];
 
+    /// <summary>Les imprimantes du greffe que la meme lecture ne propose pas, avec leur raison (EditionsAttenteLues.ImprimantesEcartees) :
+    /// le menu « Ajouter une imprimante » les montre en rouge sans les laisser choisir.</summary>
+    private ImprimanteEcartee[] ImprimantesEcarteesDuGreffe = [];
+
+    /// <summary>Lit les imprimantes installees sur le poste (ImprimantesDuPoste.LireAsync), branche par la fenetre (Racines.cs) ;
+    /// absente dans un banc, ou le menu ne montre que celles du greffe.</summary>
+    public Func<CancellationToken, Task<LecturePoste>>? LireImprimantesPoste { get; set; }
+
+    /// <summary>La derniere lecture des imprimantes du poste ; null tant qu'elle n'est pas revenue. Relancee a chaque lecture de la
+    /// file : une imprimante rebranchee ou remise en ligne entre deux affaires s'y voit.</summary>
+    private LecturePoste? ImprimantesPoste;
+    private bool LecturePosteLancee;
+
     /// <summary>Les coffres-forts que le greffe connait, rendus par la meme lecture (EditionsAttenteLues.CoffresForts) : le menu
     /// « Ajouter un coffre-fort » de la colonne Coffre-fort.</summary>
     private CoffreFortGreffe[] CoffresDuGreffe = [];
@@ -193,7 +206,9 @@ public sealed partial class SessionPlanTravail
             DestinatairesLus[numero] = file.DestinatairesProposables ?? [];
             DocumentsLus[numero] = file.DocumentsProposables ?? [];
             ImprimantesDuGreffe = file.Imprimantes ?? [];
+            ImprimantesEcarteesDuGreffe = file.ImprimantesEcartees ?? [];
             CoffresDuGreffe = file.CoffresForts ?? [];
+            LecturePosteLancee = false;
             lignes = [.. file.Lignes.Select(LigneDeLaFile)];
             vide = VideAttente;
         }
@@ -264,15 +279,20 @@ public sealed partial class SessionPlanTravail
     /// permettait de trouver notre imprimante ou notre coffre-fort existant ») : les imprimantes du greffe que RIG v2 accepte
     /// (EditionsAttenteLues.Imprimantes ; ArbreDemo.Imprimantes sur la demonstration) et ses coffres-forts (EditionsAttenteLues.CoffresForts ;
     /// ArbreDemo.CoffresForts). Elles ne sont plus dans la liste courte : on les y AJOUTE par ce menu.
+    /// Rien n'en est tu (demande du 09/12/2026 : « faut que l'utilisateur voie son imprimante dans la liste mais en rouge avec un
+    /// message qui dit pourquoi c'est pas joignable ») : apres celles que RIG accepte, les imprimantes du greffe qu'il ecarte, puis
+    /// celles du poste qu'il ne connait pas, chacune avec sa raison (CatalogueImprimantes).
     /// </summary>
     private SuggestionsEditions SuggestionsDesEditions(Dossier d)
     {
         string[] imprimantes;
+        ImprimanteEcartee[] ecartees = [];
         CoffreFortGreffe[] coffres;
         LigneEdition[] lues;
         if (EditionsDeLaBase)
         {
             imprimantes = ImprimantesDuGreffe;
+            ecartees = ImprimantesEcarteesDuGreffe;
             coffres = CoffresDuGreffe;
             lues = EditionsLues.TryGetValue(d.Numero, out var file) ? [.. file.Select(LigneDeLaFile)] : [];
         }
@@ -294,8 +314,55 @@ public sealed partial class SessionPlanTravail
             Valeurs(Triees(destinataires.Select(e => e.Detail?.Courriel).Concat(Ajoutees("mel")).SelectMany(c => (c ?? "").Split(';')))),
             Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Concat(Ajoutees("trib")).Where(t => t?.Trim() != AucunTribunal))),
             new CatalogueEditions(
-                [.. Valeurs(imprimantes).Select(i => new EntreeCatalogue(i, ""))],
+                CatalogueImprimantes(Valeurs(imprimantes), ecartees),
                 [.. coffres.Where(c => c.Nom.Trim().Length > 0).Select(c => new EntreeCatalogue(c.Nom.Trim(), string.Join(" · ", c.Titulaires)))]));
+    }
+
+    /// <summary>Le titre des imprimantes du greffe dans le menu « Ajouter une imprimante ».</summary>
+    internal const string GroupeGreffe = "Imprimantes du greffe";
+
+    /// <summary>Le titre des imprimantes du poste dans le meme menu.</summary>
+    internal const string GroupePoste = "Installées sur ce poste";
+
+    /// <summary>Pourquoi une imprimante du poste ne se choisit pas : c'est le serveur d'impression de RIG qui imprime, et il ne
+    /// connait que les imprimantes du greffe (note Brain rigapplication-imprimante-d-une-ligne-d-edition).</summary>
+    internal const string ImprimanteInconnueDeRig =
+        "Inconnue de RIG pour ce greffe : installée sur ce poste seulement, le serveur d'impression de RIG ne peut pas l'utiliser.";
+
+    /// <summary>
+    /// Le menu « Ajouter une imprimante » : celles que RIG accepte (<paramref name="proposees"/>), puis, en rouge et sans pouvoir les
+    /// choisir, celles du greffe qu'il ecarte (<paramref name="ecartees"/>, leur raison) et celles du poste qu'il ne connait pas (par
+    /// leur nom complet ou leur nom court), avec la panne que Windows leur voit. Une lecture du poste qui a echoue se dit sur une
+    /// entree rouge de son groupe. La lecture du poste part au premier menu construit, et le menu se redessine a son retour.
+    /// </summary>
+    private EntreeCatalogue[] CatalogueImprimantes(string[] proposees, ImprimanteEcartee[] ecartees)
+    {
+        LancerLecturePoste();
+        var greffe = proposees.Select(i => new EntreeCatalogue(i, "", GroupeGreffe))
+            .Concat(ecartees.Select(e => new EntreeCatalogue(e.Nom, "", GroupeGreffe, e.Motif)));
+        var connues = proposees.Concat(ecartees.Select(e => e.Nom)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var poste = ImprimantesPoste is { } lu
+            ? lu.Echec is { } echec
+                ? [new EntreeCatalogue("Imprimantes de ce poste", "", GroupePoste, echec)]
+                : lu.Imprimantes.Where(i => !connues.Contains(i.Nom) && !connues.Contains(i.NomCourt))
+                    .Select(i => new EntreeCatalogue(i.Nom, "", GroupePoste,
+                                                     ImprimanteInconnueDeRig + (i.Panne is { } p ? $" Windows la dit aussi : {p}." : "")))
+            : Enumerable.Empty<EntreeCatalogue>();
+        return [.. greffe, .. poste];
+    }
+
+    /// <summary>Lance la lecture des imprimantes du poste si elle n'est pas en cours ; son retour redessine la page.</summary>
+    private void LancerLecturePoste()
+    {
+        if (LecturePosteLancee || LireImprimantesPoste is not { } lire) return;
+        LecturePosteLancee = true;
+        _ = LirePosteAsync(lire);
+    }
+
+    private async Task LirePosteAsync(Func<CancellationToken, Task<LecturePoste>> lire)
+    {
+        var lu = await lire(CancellationToken.None);
+        Planifier(() => ImprimantesPoste = lu);
     }
 
     /// <summary>Les canaux du tableau des editions, tels que l'ecran les nomme (web/src/plan/Editions.tsx, CANAUX).</summary>
@@ -659,5 +726,6 @@ public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Me
 public sealed record CatalogueEditions(EntreeCatalogue[] Imp, EntreeCatalogue[] Cof);
 
 /// <summary>Une entree du menu « Ajouter » : la valeur qu'elle met dans le champ, et ce qui aide a la reconnaitre (les titulaires d'un
-/// coffre-fort ; vide pour une imprimante).</summary>
-public sealed record EntreeCatalogue(string Valeur, string Detail);
+/// coffre-fort ; vide pour une imprimante) ; le titre de son <paramref name="Groupe"/> (« Imprimantes du greffe », « Installées sur ce
+/// poste » ; null sans groupe) ; et, quand elle ne se choisit pas, pourquoi (<paramref name="Ecart"/>, montre en rouge).</summary>
+public sealed record EntreeCatalogue(string Valeur, string Detail, string? Groupe = null, string? Ecart = null);

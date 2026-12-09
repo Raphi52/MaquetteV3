@@ -4411,6 +4411,10 @@
 .rig-suggestions__groupe:first-child { padding-top: 4px; }
 .rig-suggestions__entree--inactive { cursor: default; }
 .rig-suggestions__entree--inactive .rig-suggestions__valeur { color: var(--rig-texte-3); }
+/* Une entree qui ne marchera pas (une imprimante desactivee, reservee a Amitel, inconnue de RIG, hors ligne : demande du 09/12/2026,
+   « en rouge avec un message qui dit pourquoi ») : son nom en rouge, la raison en entier dessous, sur plusieurs lignes s'il le faut. */
+.rig-suggestions__entree--alerte .rig-suggestions__valeur { color: var(--rig-erreur); }
+.rig-suggestions__alerte { color: var(--rig-erreur); font-size: 11.5px; line-height: 1.35; white-space: normal; }
 /* LA BARRE DE DEFILEMENT de la liste, du menu et du tableau des editions (demande du 05/12/2026 : « et une scroll bar ») : la
    regle commune (BARRES DE DEFILEMENT, plus haut) ne montre le filet qu'au survol ; ici il est TOUJOURS la des que la zone
    deborde, un peu plus large, pour qu'on voie qu'il reste des lignes. */

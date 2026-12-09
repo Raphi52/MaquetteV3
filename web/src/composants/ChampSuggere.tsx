@@ -22,6 +22,7 @@ import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
 import { Saisie } from '../session'
 import type { ProprietesSaisie } from '../session'
 import { contient, Libelle, MenuRecherche, phraseDabord, plat } from './MenuRecherche'
+import type { EntreeMenu } from './MenuRecherche'
 
 const pareil = (a: string, b: string) => plat(a.trim()) === plat(b.trim())
 
@@ -32,8 +33,21 @@ export function filtrerSuggestions(valeurs: readonly string[], texte: string): s
   return t === '' ? [...valeurs] : phraseDabord(valeurs.filter((v) => contient(v, t)), t, (v) => v)
 }
 
-/** Une entree du menu « Ajouter » : la valeur qu'elle met dans le champ, et ce qui aide a la reconnaitre (vide : rien). */
-export interface EntreeCatalogue { valeur: string, detail: string }
+/** Une entree du menu « Ajouter » : la valeur qu'elle met dans le champ, et ce qui aide a la reconnaitre (vide : rien) ; le titre
+ *  de son groupe ; et, quand elle ne se choisit pas, pourquoi (`ecart`) : elle se montre en rouge avec sa raison (demande du
+ *  09/12/2026, « faut que l'utilisateur voie son imprimante dans la liste mais en rouge avec un message qui dit pourquoi »). */
+export interface EntreeCatalogue { valeur: string, detail: string, groupe?: string | null, ecart?: string | null }
+
+/** L'entree du catalogue vue par le menu : groupee, et en rouge, inactive, avec sa raison quand elle s'ecarte ; « Dans la liste »
+ *  quand le champ la propose deja. */
+export function entreeDuMenu(e: EntreeCatalogue, dejaDansLaListe: boolean): EntreeMenu {
+  return {
+    cle: `${e.groupe ?? ''}
+${e.valeur}`, valeur: e.valeur, detail: e.detail,
+    ...(e.groupe ? { groupe: e.groupe } : {}),
+    ...(e.ecart ? { inactive: true, alerte: e.ecart } : dejaDansLaListe ? { marque: 'Dans la liste' } : {}),
+  }
+}
 
 /** La hauteur maximale de la liste, en pixels. */
 const HAUTEUR_MAX = 264
@@ -113,7 +127,7 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
     champ.current?.focus()
   }
   // Une entree du menu : dans le champ, comme une suggestion, puis retenue si la liste ne l'avait pas ; le focus revient au champ.
-  const choisirEntree = (e: EntreeCatalogue) => {
+  const choisirEntree = (e: EntreeMenu) => {
     const nouvelle = !suggestions.some((v) => pareil(v, e.valeur))
     prendre(e.valeur)
     champ.current?.focus()
@@ -243,7 +257,7 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
       {menuOuvert && (
         <MenuRecherche id={id} cadre={liste} ancre={ancre ?? champ} dessous={listeDessous.current}
                        titre={menu.titre} recherche={menu.recherche} rechercheDepart={ouverture!.filtre}
-                       entrees={menu.entrees.map((e) => ({ ...e, ...(suggestions.some((v) => pareil(v, e.valeur)) ? { marque: 'Dans la liste' } : {}) }))}
+                       entrees={menu.entrees.map((e) => entreeDuMenu(e, suggestions.some((v) => pareil(v, e.valeur))))}
                        choisir={choisirEntree} retour={revenirALaListe}
                        // Echap revient au champ ; Tab, ou le focus qui part ailleurs, referme tout.
                        fermer={(echap) => { fermer(); if (echap) champ.current?.focus() }}

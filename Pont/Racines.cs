@@ -122,6 +122,8 @@ public sealed class RacinePlanTravail(FenetreInterop? fenetre, DocumentPartage? 
         // Un changement venu d'ailleurs (fenetre WPF refermee, autre fenetre) se
         // rejoue sur le fil de la page, puis la page redessine.
         Plan.Planifier = action => Planifier(action);
+        // Les imprimantes du poste, montrees dans le menu « Ajouter une imprimante » des editions (Pont/ImprimantesDuPoste.cs).
+        Plan.LireImprimantesPoste = ImprimantesDuPoste.LireAsync;
         Plan.Change += Changer;
         Plan.Initialiser();
     }

@@ -60,6 +60,8 @@ export interface EntreeMenu {
   /** Ce qui s'affiche a sa droite : « Dans la liste ». */
   marque?: string
   inactive?: boolean
+  /** Pourquoi elle ne marchera pas (« Désactivée dans les imprimantes du greffe ») : l'entree est en rouge, la raison dessous. */
+  alerte?: string
 }
 
 /** Le menu reste du cote demande tant que ce cote lui laisse sa tete, sa recherche et une entree ou deux (elles defilent). */
@@ -215,11 +217,13 @@ function EntreeAvecGroupe({ entree: e, groupe, id, active, recherche, survol, pr
     <>
       {groupe && <div className="rig-suggestions__groupe" role="presentation">{e.groupe}</div>}
       <div id={id} role="option" aria-selected={active} aria-disabled={e.inactive || undefined}
-           className={'rig-suggestions__option rig-suggestions__entree' + (e.inactive ? ' rig-suggestions__entree--inactive' : '')}
+           className={'rig-suggestions__option rig-suggestions__entree' + (e.inactive ? ' rig-suggestions__entree--inactive' : '')
+                      + (e.alerte ? ' rig-suggestions__entree--alerte' : '')}
            onMouseEnter={survol} onClick={prendre}>
         <span className="rig-suggestions__textes">
           <span className="rig-suggestions__valeur"><Libelle valeur={e.valeur} texte={recherche} /></span>
           {e.detail && <span className="rig-suggestions__detail" title={e.detail}><Libelle valeur={e.detail} texte={recherche} /></span>}
+          {e.alerte && <span className="rig-suggestions__alerte">{e.alerte}</span>}
         </span>
         {e.marque && <span className="rig-suggestions__deja">{e.marque}</span>}
       </div>

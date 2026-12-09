@@ -1920,7 +1920,8 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
                 IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
         INSERT INTO v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ETAT, R_IMPRIMANTE_ACTIVATION) VALUES
             ('IMP-PS-EA-01', '0', 1), ('IMP-PS-EA-02', '0', 1), ('IMP-PS-EA-INACTIVE', '0', 0);
-        INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0);
+        INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0),
+            ('IMP-EDITION-EA-AMITEL', 'PHYS-EA', 1);
         """);
     // Les coffres-forts que le greffe connait (LecteurEditionsAttente.CoffresFortsAsync) : un coffre que DEUX destinataires institutionnels
     // et un mandataire designent (casse a part) n'est lu qu'une fois, avec ses trois titulaires ; un destinataire au nom de coffre blanc
@@ -1994,6 +1995,23 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && !imprimantesLues.Contains("IMP-PS-EA-INACTIVE")
            && imprimantesLues.Length == imprimantesLues.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
         $"editions en attente : les imprimantes du greffe, PostScript actives puis d'edition, sans l'inactive ni le doublon de casse ({string.Join(", ", imprimantesLues)})");
+    // Les ECARTEES (demande du 09/12/2026) : montrees en rouge avec leur raison au lieu d'etre tues -- la PostScript desactivee, et
+    // l'imprimante reservee a Amitel pour l'agent du banc, qui n'est pas d'Amitel ; aucune ne reste proposee. Puis le meme agent, marque
+    // d'Amitel : la reservee lui est proposee, plus ecartee (RIG v2 ne la cache qu'aux autres, TreeviewEditions.cs:646).
+    string Ecartees(EditionsAttenteLues? lues) => string.Join(" ; ", (lues?.ImprimantesEcartees ?? []).Select(e => $"{e.Nom} = {e.Motif}"));
+    var ecarteesLues = affaire?.ImprimantesEcartees ?? [];
+    Exiger(ecarteesLues.Any(e => e.Nom == "IMP-PS-EA-INACTIVE" && e.Motif.StartsWith("Désactivée dans les imprimantes du greffe", StringComparison.Ordinal))
+           && ecarteesLues.Any(e => e.Nom == "IMP-EDITION-EA-AMITEL" && e.Motif.StartsWith("Réservée aux postes Amitel", StringComparison.Ordinal))
+           && !imprimantesLues.Contains("IMP-EDITION-EA-AMITEL")
+           && !ecarteesLues.Any(e => imprimantesLues.Contains(e.Nom, StringComparer.OrdinalIgnoreCase)),
+        $"editions en attente : l'inactive et la reservee a Amitel sont montrees ecartees avec leur raison, pas proposees ({Ecartees(affaire)})");
+    await Sql("UPDATE soc.Compte SET EstAmitel = 1 WHERE CompteWindows = @a", ("@a", Agent));
+    var (_, affaireAmitel) = await EditionsAttente("2001B88001", "488000001");
+    await Sql("UPDATE soc.Compte SET EstAmitel = 0 WHERE CompteWindows = @a", ("@a", Agent));
+    Exiger((affaireAmitel?.Imprimantes ?? []).Contains("IMP-EDITION-EA-AMITEL")
+           && !(affaireAmitel?.ImprimantesEcartees ?? []).Any(e => e.Nom == "IMP-EDITION-EA-AMITEL")
+           && (affaireAmitel?.ImprimantesEcartees ?? []).Any(e => e.Nom == "IMP-PS-EA-INACTIVE"),
+        $"editions en attente : un agent d'Amitel se voit proposer l'imprimante reservee a Amitel, l'inactive reste ecartee ({Ecartees(affaireAmitel)})");
     var coffresLus = affaire?.CoffresForts ?? [];
     var coffreDdfip = coffresLus.Where(c => c.Nom.Equals("COFFRE-EA-DDFIP", StringComparison.OrdinalIgnoreCase)).ToArray();
     var coffreEtude = coffresLus.FirstOrDefault(c => c.Nom == "COFFRE-EA-ETUDE");

@@ -5,6 +5,7 @@
 import type { VuePlanAccueil } from '../accueil/types'
 import type { LigneArbreVue, TriClasseur } from '../composants/ClasseurArbre'
 import type { VueKbis } from '../composants/ApercuKbis'
+import type { EntreeCatalogue } from '../composants/ChampSuggere'
 
 /** Remonte un geste a SessionPlanTravail.Agir (le rappel « plan » de Home.razor). */
 export type GestePlan = (nom: string, valeur?: unknown) => void
@@ -358,10 +359,10 @@ export interface SuggestionsEditions {
   catalogue: CatalogueEditions
 }
 /** Ce que le greffe connait (CatalogueEditions du C#) : ses imprimantes et ses coffres-forts, chacun avec ce qui aide a le
- *  reconnaitre (les titulaires d'un coffre). */
+ *  reconnaitre (les titulaires d'un coffre), le titre de son groupe, et pourquoi il ne se choisit pas (ecart, montre en rouge). */
 export interface CatalogueEditions {
-  imp: { valeur: string, detail: string }[]
-  cof: { valeur: string, detail: string }[]
+  imp: EntreeCatalogue[]
+  cof: EntreeCatalogue[]
 }
 /** Une case du tableau des editions qu'on ne peut plus changer (Pont/PlanTravailEditions.cs, EditionFigee) : la ligne,
  *  le canal, `cibleSeule` quand seule sa cible l'est (l'imprimante d'une edition groupee), et pourquoi. */
