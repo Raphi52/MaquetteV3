@@ -83,7 +83,8 @@ public static class MenuAccueil
             [
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
-                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL")
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
+                new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM")
             ])
         ]),
         // DCA, DCADEMAT.
@@ -254,6 +255,7 @@ public static class MenuAccueil
                 new("Balance des clients",    "le solde de chaque client en compte","PROC_CLIBALANCE"),
                 new("Relevé de compte",       "les relevés des clients en compte",  "PROC_RELCLI"),
                 new("Factures impayées",      "relancer les factures par lot",      "PROC_FIMP"),
+                new("Créances clients",       "état des créances hors comptes",     "PROC_CREANCESCLI"),
                 new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
             ])
         ])

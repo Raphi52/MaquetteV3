@@ -70,8 +70,9 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// <summary>La marche « Transfert depuis un autre ressort » du descripteur (B1_T) : obligatoire pour un transfert, sans objet pour une création.</summary>
     internal const int MarcheTransfert = 4;
 
-    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert ».</summary>
-    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert », sans « Bénéficiaires effectifs » (7) : au modèle
+    /// B1_T, BEEFFECTIF est facultatif (RIG_DEV : 1 529 des 3 024 B1_T validées en portent une).</summary>
+    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
     internal const int MarcheReclamation = 12;
