@@ -167,23 +167,28 @@ internal static class BodaccV2
     /// en cours de ce type (ActionRcs.cs:262-275) -- la partie de <see cref="PreparerAsync"/> qui ne lit pas le dossier, seule possible avant
     /// qu'une immatriculation l'ait cree (EcrivainImmatriculation.cs). Rend le refus de RIG v2 sans type BODACC.
     /// </summary>
-    internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct)
+    internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct,
+        bool personnePhysique = false)
     {
         var evts = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
         var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
-        if (!evts.Contains("R_CODEEVENEM_BODACC_PM1") || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
+        // Une personne physique (l'immatriculation d'un commercant, lot 29) : le type et la categorie PP de l'evenement (ICRE et IRCRE de RIG_DEV :
+        // R_CODEEVENEM_BODACC_PP1 = A0010, R_CODEEVENEM_BODACC_CATEGORIE_PP = CPP ; leurs colonnes PM sont vides).
+        var (colonneType, colonneCategorie) = personnePhysique ? ("R_CODEEVENEM_BODACC_PP1", "R_CODEEVENEM_BODACC_CATEGORIE_PP")
+                                                               : ("R_CODEEVENEM_BODACC_PM1", "R_CODEEVENEM_BODACC_CATEGORIE_PM");
+        if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
             return (null, SansType(evenement));
         string T(HashSet<string> c, string alias, string nom) => c.Contains(nom) ? $"{alias}.{nom}" : "NULL";
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT RTRIM(e.R_CODEEVENEM_BODACC_PM1) AS Type, {T(evts, "e", "R_CODEEVENEM_BODACC_CATEGORIE_PM")} AS Categorie,
+            SELECT RTRIM(e.{colonneType}) AS Type, {T(evts, "e", colonneCategorie)} AS Categorie,
                    {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
                    {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONTANT") : "NULL")} AS Montant,
                    {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONNAIE") : "NULL")} AS Monnaie
             FROM v2.CODE_EVENEMENT_RCS AS e
             {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0
-                ? "LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.R_CODEEVENEM_BODACC_PM1 LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS"
+                ? $"LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.{colonneType} LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS"
                 : "")}
             WHERE e.R_CODEEVENEM_VALEUR = @e
             """, ct, new SqlParameter("@e", evenement)))
@@ -271,6 +276,12 @@ internal static class BodaccV2
     internal sealed record Immatriculation(decimal? Capital, string? Monnaie, bool CapitalVariable, string? Activite, DateTime? DebutActivite,
                                            IReadOnlyList<string> Administration);
 
+    /// <summary>Ce que l'annonce de l'immatriculation d'un COMMERCANT (A0010, A1_C ; lot 29 du plan-0b5d53ce) publie a la place du siege et de la
+    /// denomination : son identite, son nom commercial et l'adresse de son etablissement principal. Lu dans RIG_DEV le 08/12/2026 (BODACC 743901 de
+    /// la demande 7035488, relevé du chef conv-687) : statut A, BDCRCX_PATRONYME, _PRENOMS_ETAT_CIVIL, _NOM_USAGE (le patronyme), _NOM_COMMERCIAL,
+    /// _ID_ADRBS_EP, l'activite declaree et le debut d'activite, categorie CPP ; ni siege, ni denomination, ni capital, ni dirigeant.</summary>
+    internal sealed record Commercant(string Patronyme, string Prenoms, string NomUsage, string? NomCommercial, int AdresseEtablissement);
+
     /// <summary>
     /// La phrase BODACC d'un dirigeant personne morale, comme RIG v2 la publie (ULT_GERBODIMR.cls, PublierDirigeantPM, lu le 05/12/2026) :
     /// « Fonction : forme dénomination représenté(e) par <représentant> », majuscule initiale et point final. <paramref name="representant"/> :
@@ -304,20 +315,31 @@ internal static class BodaccV2
     /// <paramref name="descriptif"/> : le texte publie d'une annonce de transfert (ITRCB, RIG_DEV : BDCRCX_DESCRIPTIF) ; sans lui, aucun.
     /// </summary>
     internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct,
-        string? descriptif = null)
+        string? descriptif = null, Commercant? commercant = null)
     {
         var id = await EnteteAsync(geste, a, false, ct);
         var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
         if (detail.Count > 0)
         {
-            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            var valeurs = new Dictionary<string, object?>
             {
                 ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
                 ["BDCRCX_MONTANT"] = i.Capital, ["BDCRCX_MONNAIE"] = i.Capital is null ? null : i.Monnaie, ["BDCRCX_VARIABLE"] = i.CapitalVariable,
                 ["BDCRCX_ACTIVITE_DECLAREE"] = i.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = i.DebutActivite, ["BDCRCX_RADIATION"] = false,
                 ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_DESCRIPTIF"] = descriptif,
-            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            };
+            // Un commerçant (lot 29) : son identité, son nom commercial et l'adresse de son établissement principal, sans siège.
+            if (commercant is not null)
+            {
+                valeurs["BDCRCX_PATRONYME"] = commercant.Patronyme;
+                valeurs["BDCRCX_PRENOMS_ETAT_CIVIL"] = commercant.Prenoms;
+                valeurs["BDCRCX_NOM_USAGE"] = commercant.NomUsage;
+                valeurs["BDCRCX_NOM_COMMERCIAL"] = commercant.NomCommercial;
+                valeurs["BDCRCX_ID_ADRBS_EP"] = commercant.AdresseEtablissement;
+            }
+            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX",
+                valeurs.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))
                 foreach (var phrase in i.Administration.Where(p => p.Length > 0))

@@ -250,11 +250,10 @@ resultat: fait
 contient: PC 2027P16106 enregistrée dans la base du greffe ; l'évènement D15BOD du 10/03/2026, son dépôt n° DB15
 controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 0
 ---
-# 22 bis. Refus (lot 30b, 09/12/2026) : MPCCJ est un code « avec casier judiciaire » (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, PROC_MPC.sql) : sur une PC non
-#     exterieure, RIG v2 cree le casier de l'evenement (OPE_EVENEMENT.cs:606-617) dont le sexe, le patronyme et les prenoms sont obligatoires
-#     (OPE_CASIER_JUDICIAIRE.Designer.cs:121, :133, :156) ; la PC 1316103 n'a ni inscrit PP ni non-inscrit dont recopier l'identite (RefreshCasier
-#     :168-245) : rien n'est propose, « Sexe (M ou F) » passe en rouge, rien n'est ecrit. Jumeau accepte : le bloc « 131 » en fin de fichier
-#     (CasierEvenementPcV2.cs ; l'ancien refus « la V3 ne le redige pas encore » est retire avec la mention NON REPRIS).
+# 22 bis. LE CASIER JUDICIAIRE (lot 30b, 09/12/2026 ; CasierEvenementPcV2.cs) : MPCCJ est un code « avec casier judiciaire » (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE,
+#     PROC_MPC.sql) : sur une PC non exterieure, RIG v2 cree le casier de l'evenement (OPE_EVENEMENT.cs:606-617). Refus : P-1316103 n'a ni inscrit PP ni
+#     non-inscrit, rien n'est propose (RefreshCasier :168-245) et le sexe est obligatoire (OPE_CASIER_JUDICIAIRE.Designer.cs:121) : le champ passe en rouge,
+#     rien n'est ecrit. Jumeau accepte : bloc 133.
 geste: Enregistrer
 ids: P-1316103
 valeur: Événements › Code de l'évènement survenu = MPCCJ
@@ -1295,7 +1294,7 @@ contient: évènement n° 8 (MPCFU) au 30/06/2026
 controle: SELECT CONCAT(CONVERT(varchar(8), EVNPR_DATE_MAXI, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316884 => 20260630|Au plus tard le 30/06/2026, fin de période de banc
 ---
 # 122. LA SUPPRESSION, refusée comme ETP_EVENEMENT.CanDelete (:194-202) : n° 2 (MPCSV du 14/03) a une pièce numérisée (VIDIGED_INDEX). Rien n'est supprimé.
-#      Jumeau accepté : bloc 127.
+#      Jumeaux acceptés : blocs 127 et 134.
 geste: Enregistrer
 ids: P-1316108
 valeur: Événements › N° de l'évènement à modifier ou supprimer = 2
@@ -1379,40 +1378,47 @@ contient: 1 édition en file : « Avis de banc MPC »
 controle: SELECT TOP 1 CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR, '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' ORDER BY d.DMND_ID_DMND DESC => MPC|V|2P|1
 controle: SELECT TOP 1 CONCAT(de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE THEN 'source evenement' ELSE de.DMNED_VALEUR_ID_SOURCE END) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'MPCED' ORDER BY de.DMNED_ID_DMNED DESC => EVT_PROC|source evenement
 ---
-# 131. LE CASIER JUDICIAIRE de l'evenement (lot 30b du 09/12/2026, CasierEvenementPcV2.cs ; RIG v2 : OPE_CASIER_JUDICIAIRE, CasierJudiciaire.Sauve).
-#      Refus d'abord : un casier saisi SANS evenement qui en cree un (OPE_CASIER_JUDICIAIRE n'existe que sur un tel evenement), rien n'est ecrit.
+# 131. LE CASIER JUDICIAIRE (lot 30b, 09/12/2026 ; CasierEvenementPcV2.cs). Refus : un champ du casier saisi sans evenement qui en cree un (OPE_CASIER_JUDICIAIRE
+#      n'existe que sur un tel evenement, MetierCasierJudiciaireVisible, OPE_EVENEMENT.cs:606-617) : le champ passe en rouge, rien n'est ecrit.
 geste: Enregistrer
 ids: P-1316103
-valeur: Casier judiciaire › Patronyme = BANCCJ
+valeur: Casier judiciaire › Patronyme = DUPONT
 resultat: refuse
 erreur: Casier judiciaire › Patronyme = « Patronyme » : le casier judiciaire suit un évènement survenu dont le code le crée (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, sur une PC non extérieure ou une prévention). Saisissez cet évènement, ou videz ce champ.
-controle: SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_PATRONYME = 'BANCCJ' => 0
 ---
-# 131 bis. Jumeau accepte du bloc 22 bis : MPCCJ du 02/03/2026 sur P-1316103 avec son casier saisi (sexe, patronyme, prenoms, naissance, pere). Comme
-#      CasierJudiciaire.Sauve : v2.CASIER_JUDICIAIRE lie a l'evenement (CSRJD_ID_EVNPR), rang 1 (ChangementNumOrdre :370-381), etat info « 1 », date de
-#      naissance non forcee (0, comme les casiers d'evenement de RIG_DEV 141746, 146637, 152021), numero source neuf ; pas de FNIG (MPCCJ n'est ni 4ECJNS,
-#      ni 5IG*, ni 5FP*) : ni etat FNIG ni etat CJN.
+# 132. Refus : le sexe n'est ni « M » ni « F » (la liste de RIG v2, OPE_CASIER_JUDICIAIRE.Designer.cs:121) ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = MPCCJ
+valeur: Événements › Date de l'évènement survenu = 2026-03-02
+valeur: Casier judiciaire › Sexe (M ou F) = X
+valeur: Casier judiciaire › Patronyme = DUPONT
+valeur: Casier judiciaire › Prénoms de l'état civil = JEAN PIERRE
+resultat: refuse
+erreur: Casier judiciaire › Sexe (M ou F) = « Sexe (M ou F) » : « M » ou « F » (pas « X »).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'MPCCJ' => 0
+---
+# 133. Jumeau accepte des blocs 22 bis, 131 et 132 : l'evenement MPCCJ du 02/03/2026 et son casier (CasierJudiciaire.Sauve) : lie a l'evenement (CSRJD_ID_EVNPR),
+#      rang 1, sexe en majuscule, etat info « 1 », date de naissance non forcee, numero source neuf, date de creation ; hors FNIG (ni 4ECJNS, ni 5IG*, ni 5FP*).
 geste: Enregistrer
 ids: P-1316103
 valeur: Événements › Code de l'évènement survenu = MPCCJ
 valeur: Événements › Date de l'évènement survenu = 2026-03-02
 valeur: Casier judiciaire › Sexe (M ou F) = m
-valeur: Casier judiciaire › Patronyme = BANCCJ
-valeur: Casier judiciaire › Prénoms de l'état civil = Paul Henri
-valeur: Casier judiciaire › Date de naissance = 1970-05-04
-valeur: Casier judiciaire › Nom du père = BANCCJ
-valeur: Casier judiciaire › Prénoms du père = Louis
+valeur: Casier judiciaire › Patronyme = DUPONT
+valeur: Casier judiciaire › Prénoms de l'état civil = JEAN PIERRE
+valeur: Casier judiciaire › Date de naissance = 1970-05-01
 resultat: fait
 contient: l'évènement MPCCJ du 02/03/2026
-controle: SELECT CONCAT(c.CSRJD_NUM_ORDRE, '|', c.CSRJD_SEXE, '|', c.CSRJD_PATRONYME, '|', c.CSRJD_PRENOMS_ETAT_CIVIL, '|', CONVERT(varchar(8), c.CSRJD_DATE_NAISSANCE, 112), '|', c.CSRJD_ETAT_INFO, '|', CONVERT(int, c.CSRJD_DATE_NAISS_FORCEE), '|', c.CSRJD_NOM_PERE, '|', c.CSRJD_PRENOMS_PERE, '|', ISNULL(c.CSRJD_ETAT_FNIG, '-'), '|', CASE WHEN LEN(c.CSRJD_NUMERO_SOURCE) = 36 THEN 'source' ELSE 'sans source' END) FROM v2.CASIER_JUDICIAIRE AS c JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.CSRJD_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'MPCCJ' => 1|M|BANCCJ|Paul Henri|19700504|1|0|BANCCJ|Louis|-|source
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'MPCCJ' AND EVNPR_SURVENU = 1 => 1
+contient: , son casier judiciaire (DUPONT JEAN PIERRE)
+controle: SELECT CONCAT(c.CSRJD_NUM_ORDRE, '|', c.CSRJD_SEXE, '|', c.CSRJD_PATRONYME, '|', c.CSRJD_PRENOMS_ETAT_CIVIL, '|', CONVERT(varchar(10), c.CSRJD_DATE_NAISSANCE, 23), '|', c.CSRJD_ETAT_INFO, '|', CONVERT(varchar(1), c.CSRJD_DATE_NAISS_FORCEE), '|', CASE WHEN LEN(c.CSRJD_NUMERO_SOURCE) = 36 THEN 'source neuve' ELSE ISNULL(c.CSRJD_NUMERO_SOURCE, 'sans source') END, '|', CASE WHEN c.CSRJD_DATE_HEURE_CREATION IS NULL THEN 'sans date' ELSE 'date de creation' END, '|', ISNULL(c.CSRJD_ETAT_FNIG, 'hors FNIG')) FROM v2.CASIER_JUDICIAIRE AS c JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = c.CSRJD_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'MPCCJ' => 1|M|DUPONT|JEAN PIERRE|1970-05-01|1|0|source neuve|date de creation|hors FNIG
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND Objet LIKE 'le casier judiciaire de l%MPCCJ' AND Verbe = 'a cree' => 1
 ---
-# 132. L'ANNONCE DE SUPPRESSION d'une annonce BODACC DEJA ENVOYEE (lot 30b du 09/12/2026 ; EvenementsSaisisPcV2.cs ; RIG v2 : OPE_BODACC.cs:518-547 ; retourne
-#      l'ancien refus « que la V3 ne redige pas encore » du bloc 123). Apres le bloc 127, le tableau de P-1316108 est : 1 = 1316885 (14/03), 2 = 1316886
-#      (16/03, son annonce 1316892 envoyee, bordereau B1316892), 3 = 1316887 (SUPBOD 18/03), 4 = 1316888 (20/03), 5 = 1316881 (21/03), 6 = 1316882 (a venir).
-#      La suppression du n° 2 cree, comme RIG v2, un evenement survenu SUPBOD du jour, et sur lui l'annonce « S » : BDCCR_ID_PREC_BOD = l'annonce envoyee,
-#      son type recopie, le code et la date de l'evenement supprime, tarif « 7 », etat XML « 1 » ; l'annonce envoyee reste en base, detachee de
-#      l'evenement (BodaccJud.Delete :296-304). Compare a RIG_DEV : SUPBOD 1691191, BODACC 732637 « S » (tarif 7, PREC 651070 dont l'ID_EVNPR est vide).
+# 134. L'ANNONCE DE SUPPRESSION (lot 30b ; OPE_BODACC.cs:518-547, EvenementProcedure.Delete). Les n° de P-1316108 apres le bloc 127 : 1 = 1316885, 2 = 1316886,
+#      3 = 1316887 (SUPBOD), 4 = 1316888, 5 = 1316881, 6 = 1316882 (a venir). N° 2 (MPCSV du 16/03) a une annonce BODACC envoyee (bordereau B1316892) : sa
+#      suppression cree l'evenement SUPBOD survenu du jour et l'annonce « S » (son type recopie, l'evenement supprime, BDCCR_ID_PREC_BOD = l'annonce envoyee,
+#      tarif « 7 », etat et etat XML « 1 », flux <jugementAnnule>) ; l'annonce envoyee reste, detachee (BodaccJud.Delete :296-304). Jumeau du refus 124
+#      (un SUPBOD ne se supprime pas). Compare a RIG_DEV : SUPBOD 1691191, BODACC 732637 « S », tarif 7, 0 EUR, PREC 651070 sans evenement.
 geste: Enregistrer
 ids: P-1316108
 valeur: Événements › N° de l'évènement à modifier ou supprimer = 2
@@ -1420,96 +1426,124 @@ valeur: Événements › Supprimer l'évènement = oui
 resultat: fait
 contient: évènement n° 2 (MPCSV) supprimé, SUPBOD pour l'annonce BODACC déjà envoyée
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316886 => 0
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CASE WHEN CONVERT(date, EVNPR_DATE) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE CONVERT(varchar(10), EVNPR_DATE, 23) END), '|', MAX(CONVERT(int, EVNPR_SURVENU))) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 AND EVNPR_CODE_EVE_PRO = 'SUPBOD' AND EVNPR_ID_EVNPR <> 1316887 => 1|du jour|1
-controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ID_PREC_BOD, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_CODE_EP_SUPPR, '|', CONVERT(varchar(8), b.BDCCR_DATE_EP_SUPPR, 112), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', b.BDCCR_ETAT_XML) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316108 AND e.EVNPR_CODE_EVE_PRO = 'SUPBOD' AND e.EVNPR_ID_EVNPR <> 1316887 => S|1316892|MPCB|MPCSV|20260316|7|1
-controle: SELECT ISNULL(CONVERT(varchar(12), BDCCR_ID_EVNPR), 'detachee') FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316892 => detachee
+controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ID_PREC_BOD, '|', b.BDCCR_CODE_EP_SUPPR, '|', CONVERT(varchar(10), b.BDCCR_DATE_EP_SUPPR, 23), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', CASE WHEN b.BDCCR_FLUX_XML LIKE '<jugementAnnule>%' THEN 'jugementAnnule' ELSE ISNULL(b.BDCCR_FLUX_XML, 'sans flux') END, '|', e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CASE WHEN CONVERT(date, e.EVNPR_DATE) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE CONVERT(varchar(10), e.EVNPR_DATE, 23) END) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316108 AND b.BDCCR_TYPE_ANNONCE = 'S' => S|MPCB|1316892|MPCSV|2026-03-16|7|1|1|jugementAnnule|SUPBOD|1|du jour
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(CONVERT(varchar(12), MAX(BDCCR_ID_EVNPR)), 'detachee')) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316892 => 1|detachee
 ---
-# 133. LE PASSAGE D'UN A VENIR EN SURVENU OU EN EXPIRE (lot 30b du 09/12/2026 ; cases « Survenu » et « Expiré » d'OPE_EVENEMENT, :698-700). Refus : « Survenu le »
-#      sur un evenement deja survenu (le n° 1, 1316885).
+# 135. LE PASSAGE D'UN A VENIR EN SURVENU (lot 30b ; ULTCheckBSurvenu, OPE_EVENEMENT.cs:1119-1141 : la case n'est visible que sur un a venir enregistre,
+#      :698-700). Les n° apres le bloc 134 : 1 = 1316885, 2 = 1316887, 3 = 1316888, 4 = 1316881, 5 = le SUPBOD du jour, 6 = 1316882 (MPCFU a venir).
+#      Refus : n° 1 est deja survenu. Jumeau accepte : bloc 137.
 geste: Enregistrer
 ids: P-1316108
 valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
-valeur: Événements › Survenu le = 2026-04-01
+valeur: Événements › Survenu le = 2026-05-20
 resultat: refuse
 erreur: Événements › Survenu le = « Survenu le » ne vaut que pour un évènement à venir : l'évènement n° 1 (MPCSV) est déjà survenu.
 ---
-# 133 bis. « Délai expiré » sur l'a venir n° 6 (1316882, MPCFU au plus tard le 21/05/2026 ; apres le bloc 132 : 1 = 1316885, 2 = 1316887, 3 = 1316888,
-#      4 = 1316881, 5 = le SUPBOD du jour, 6 = 1316882). ULTCheckBExpiré_ChangementValeur (:1145-1162) : EVNPR_DELAI_EXPIRE, « , expiré » ajoute au texte ;
-#      MPCFU n'a pas de code d'expiration (R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE) : aucun survenu n'est cree.
+# 136. Refus : survenu ET expire (RIG v2 verrouille l'une des cases quand l'autre est cochee, :1131, :1149).
 geste: Enregistrer
 ids: P-1316108
 valeur: Événements › N° de l'évènement à modifier ou supprimer = 6
+valeur: Événements › Survenu le = 2026-05-20
+valeur: Événements › Délai expiré = oui
+resultat: refuse
+erreur: Événements › Délai expiré = Un évènement à venir passe survenu ou expiré, pas les deux (RIG v2 verrouille l'une quand l'autre est cochée) : videz « Survenu le » ou décochez « Délai expiré ».
+---
+# 137. Jumeau accepte des blocs 135 et 136 : n° 6 (1316882, MPCFU au plus tard le 21/05) survient le 20/05/2026 : survenu, ses dates d'a venir effacees, leur
+#      prefixe ote du texte et « Le 20/05/2026, » en tete (:1279-1393, :1170-1181) ; le meme evenement, mis a jour (trace « a modifie »).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 6
+valeur: Événements › Survenu le = 2026-05-20
+resultat: fait
+contient: l'évènement n° 6 (MPCFU) survenu le 20/05/2026
+controle: SELECT CONCAT(EVNPR_SURVENU, '|', CONVERT(varchar(8), EVNPR_DATE, 112), '|', ISNULL(CONVERT(varchar(8), EVNPR_DATE_MAXI, 112), '-'), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316882 => 1|20260520|-|Le 20/05/2026, fin de période de banc
+controle: SELECT COUNT(*) FROM soc.Journal WHERE IdObjet = '1316882' AND Famille = 'affaire' AND Verbe = 'a modifie' => 2
+---
+# 138. LE PASSAGE EN EXPIRE (lot 30b ; ULTCheckBExpiré, OPE_EVENEMENT.cs:1145-1162). Refus : n° 1 (MPCSV) est survenu. Jumeau accepte : bloc 140.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Délai expiré = oui
+resultat: refuse
+erreur: Événements › Délai expiré = « Délai expiré » ne vaut que pour un évènement à venir : l'évènement n° 1 (MPCSV) est déjà survenu.
+---
+# 139. Un a venir MPCFU au plus tard le 31/12/2026 sur P-1316108, que le bloc 140 fait expirer : il prend le n° 7 (six survenus avant lui).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › Évènements à venir = MPCFU 31/12/2026
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe ; 1 évènement à venir.
+---
+# 140. Jumeau accepte du bloc 138 : n° 7 (MPCFU a venir) expire : EVNPR_DELAI_EXPIRE, « , expiré » au texte, et le survenu de son code d'expiration
+#      (R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE = MPCXP, PROC_MPC.sql) date du jour et lie a l'expire (EVNPR_NUMERO_SOURCE_EP_LIE ; creationEvenementSurvenuDepuisExpire,
+#      EvenementProcedure.cs:1816-1846), enregistre comme l'ajout d'un survenu.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 7
 valeur: Événements › Délai expiré = oui
 resultat: fait
-controle: SELECT CONCAT(CONVERT(int, EVNPR_DELAI_EXPIRE), '|', CONVERT(int, EVNPR_SURVENU), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316882 => 1|0|Au plus tard le 21/05/2026, fin de période de banc, expiré
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 => 6
+contient: l'évènement n° 7 (MPCFU) expiré, l'évènement MPCXP du
+controle: SELECT CONCAT(f.EVNPR_DELAI_EXPIRE, '|', CASE WHEN f.EVNPR_TEXTE LIKE 'Au plus tard le 31/12/2026, %, expir_' THEN 'texte expire' ELSE f.EVNPR_TEXTE END, '|', x.EVNPR_SURVENU, '|', CASE WHEN x.EVNPR_NUMERO_SOURCE_EP_LIE = f.EVNPR_NUMERO_SOURCE THEN 'lie' ELSE 'non lie' END, '|', CASE WHEN CONVERT(date, x.EVNPR_DATE) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE 'autre' END) FROM v2.EVENEMENT_PROCEDURE AS f JOIN v2.EVENEMENT_PROCEDURE AS x ON x.EVNPR_ID_PRCLL = f.EVNPR_ID_PRCLL AND x.EVNPR_CODE_EVE_PRO = 'MPCXP' WHERE f.EVNPR_ID_PRCLL = 1316108 AND f.EVNPR_CODE_EVE_PRO = 'MPCFU' AND f.EVNPR_SURVENU = 0 => 1|texte expire|1|lie|du jour
 ---
-# 133 ter. Refus : l'expire n° 6 ne passe plus survenu (RIG v2 verrouille ses cases « Survenu » et « Expiré », :1131, :1149).
+# 141. LA REEDITION (lot 30b ; ULTCheckBReEditions, OPE_EVENEMENT.cs:704-705, :1263-1271). Refus : la reedition d'un evenement supprime dans le meme geste
+#      (n° 1 de P-1316106, MPCED du 04/03/2026, bloc 130). Jumeau accepte : bloc 142.
 geste: Enregistrer
-ids: P-1316108
-valeur: Événements › N° de l'évènement à modifier ou supprimer = 6
-valeur: Événements › Survenu le = 2026-04-01
-resultat: refuse
-erreur: Événements › Survenu le = L'évènement n° 6 (MPCFU) est déjà expiré : RIG v2 verrouille sa case « Survenu » et sa case « Expiré ».
----
-# 133 quater. Un a venir de plus (MPCFU au 30/06/2026, « Évènements à venir ») : il sera le n° 7 du tableau (apres l'expire du 21/05).
-geste: Enregistrer
-ids: P-1316108
-valeur: Événements › Évènements à venir = MPCFU 30/06/2026
-resultat: fait
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 AND EVNPR_CODE_EVE_PRO = 'MPCFU' AND ISNULL(EVNPR_SURVENU, 0) = 0 => 2
----
-# 133 quinquies. « Survenu le » 02/04/2026 sur l'a venir n° 7 (ULTCheckBSurvenu_ChangementValeur, :1119-1141) : ses dates fixe, au plus tot et au plus tard
-#      s'effacent, leur prefixe quitte le texte, la date du survenu le prefixe (« Le 02/04/2026, », :1170-1181) ; il recoit ce qu'un survenu neuf recoit
-#      (MPCFU : ni futur, ni BODACC, ni depot, ni casier, ni edition) ; l'evenement reste le meme (pas de nouvelle ligne).
-geste: Enregistrer
-ids: P-1316108
-valeur: Événements › N° de l'évènement à modifier ou supprimer = 7
-valeur: Événements › Survenu le = 2026-04-02
-resultat: fait
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CONVERT(varchar(8), EVNPR_DATE, 112)), '|', MAX(ISNULL(CONVERT(varchar(8), EVNPR_DATE_MAXI, 112), '-')), '|', MAX(EVNPR_TEXTE)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 AND EVNPR_CODE_EVE_PRO = 'MPCFU' AND EVNPR_SURVENU = 1 => 1|20260402|-|Le 02/04/2026, fin de période de banc
-controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 => 7
----
-# 134. LA REEDITION des editions d'un survenu deja enregistre (lot 30b du 09/12/2026 ; « Rééditer les éditions », ULTCheckBReEditions, OPE_EVENEMENT.cs:704-705,
-#      :1729). Refus d'abord : « Rééditer » sur l'a venir expire de P-1316108 : le n° 7 depuis le bloc 133 quinquies (le MPCFU survenu le 02/04 passe
-#      avant le SUPBOD du jour : 1 = 1316885, 2 = 1316887, 3 = 1316888, 4 = 1316881, 5 = le MPCFU du 02/04, 6 = le SUPBOD du jour, 7 = 1316882).
-geste: Enregistrer
-ids: P-1316108
-valeur: Événements › N° de l'évènement à modifier ou supprimer = 7
+ids: P-1316106
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Supprimer l'évènement = oui
 valeur: Événements › Rééditer les éditions de l'évènement = oui
 resultat: refuse
-erreur: Événements › Rééditer les éditions de l'évènement = « Rééditer les éditions de l'évènement » ne vaut que pour un évènement survenu : l'évènement n° 7 (MPCFU) est à venir.
+erreur: Événements › Rééditer les éditions de l'évènement = L'évènement n° 1 est supprimé : décochez « Rééditer les éditions de l'évènement ».
 ---
-# 134 bis. Jumeau accepte : l'evenement MPCED de P-1316106 (bloc 130 ; maquette « P » au document interne, sans depot) : son edition « Avis de banc MPC » est
-#      reposee sur une nouvelle demande MPC validee de la PC (DoGenererLesEditions, comme pour un survenu neuf).
+# 142. Jumeau accepte du bloc 141 : les editions de MPCED (« Avis de banc MPC », maquette « P ») sont refaites (DoGenererLesEditions, :1729) sur une nouvelle
+#      demande MPC de la modification ; MPCED n'a pas de depot, donc pas de certificat a reediter (:1263-1271).
 geste: Enregistrer
 ids: P-1316106
 valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
 valeur: Événements › Rééditer les éditions de l'évènement = oui
 resultat: fait
-contient: (MPCED) rééditées
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'MPCED' => 2
-controle: SELECT COUNT(DISTINCT de.DMNED_ID_DMND) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'MPCED' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 2
+contient: éditions de l'évènement n° 1 (MPCED) rééditées
+contient: 1 édition en file : « Avis de banc MPC »
+controle: SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT de.DMNED_ID_DMND)) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'MPCED' WHERE de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE AND de.DMNED_LIBELLE_DOCUMENT = 'Avis de banc MPC' => 2|2
 ---
-# 135. LE DESTINATAIRE « AUTRE » du courrier judiciaire (lot 30b du 09/12/2026 ; OPE_COURRIER_RECLAMATION.cs:196, :214-218, :331-358). Refus : sans adresse
-#      (« Adresse », obligatoire, Designer:94).
+# 143. LE DESTINATAIRE « AUTRE » DU COURRIER (lot 30b ; OPE_COURRIER_RECLAMATION.cs:196, :214-218, :331-358). Refus : sa designation est obligatoire (Designer:104).
 geste: Enregistrer
 ids: P-1316106
 valeur: Courrier › Courrier judiciaire = CDF
 valeur: Courrier › Destinataire du courrier = AUTRE
-valeur: Courrier › Désignation du destinataire = Banque du banc
+valeur: Courrier › Adresse du destinataire = 12 RUE DU BANC|38000 GRENOBLE
 resultat: refuse
-erreur: Courrier › Adresse du destinataire = « Adresse du destinataire » est obligatoire pour le destinataire « AUTRE » (RIG v2 : « Adresse ») : une ligne par ligne de l'adresse, le code postal et la localité sur la dernière.
+erreur: Courrier › Désignation du destinataire = « Désignation du destinataire » est obligatoire pour le destinataire « AUTRE » (RIG v2 : « Désignation »).
 ---
-# 135 bis. Jumeau accepte : CDF a « AUTRE » avec sa designation, son adresse (deux lignes) et un courriel : l'edition porte la designation, le bloc adresse
-#      (lignes separees par « | ») et le courriel ; elle part aussi par courriel (DMNED_ENVOI_PAR_MAIL, type DIVJUDN, sujet = le libelle du courrier, :346-361).
+# 144. Refus : la designation n'est visible que pour « AUTRE » (:214-218) ; saisie pour un autre destinataire, elle passe en rouge.
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = CDF
+valeur: Courrier › Destinataire du courrier = PC
+valeur: Courrier › Désignation du destinataire = SELARL BANC MPC
+resultat: refuse
+erreur: Courrier › Désignation du destinataire = « Désignation du destinataire » ne vaut que pour le destinataire « AUTRE » (RIG v2 : « Autre destinataire ») : videz-le, ou choisissez « AUTRE » dans « Destinataire du courrier ».
+---
+# 145. Jumeau accepte des blocs 143 et 144 : CDF a « AUTRE » avec un courriel : l'edition porte la designation (LIBELLE), le bloc adresse saisi et le courriel
+#      (CODE et VALEUR vides), et part aussi par courriel (:346-361 : DMNED_ENVOI_PAR_MAIL, type DIVJUDN, sujet = le libelle, corps « Bonjour, ... Le Greffier. »).
 geste: Enregistrer
 ids: P-1316106
 valeur: Courrier › Courrier judiciaire = CDF
 valeur: Courrier › Destinataire du courrier = AUTRE
-valeur: Courrier › Désignation du destinataire = Banque du banc
-valeur: Courrier › Adresse du destinataire = 3 rue du Banc | 38000 GRENOBLE
-valeur: Courrier › Courriel du destinataire = banc@exemple.fr
+valeur: Courrier › Désignation du destinataire = SELARL BANC MPC
+valeur: Courrier › Adresse du destinataire = 12 RUE DU BANC|38000 GRENOBLE
+valeur: Courrier › Courriel du destinataire = greffe.banc@exemple.fr
 resultat: fait
 contient: le courrier « Certif_FAillite » dans la liste des éditions.
-controle: SELECT TOP 1 CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(int, e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT = 'Certif_FAillite' ORDER BY e.DMNED_ID_DMNED DESC => Banque du banc|3 rue du Banc|38000 GRENOBLE|banc@exemple.fr|1|DIVJUDN|Certif_FAillite|-
+controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, ''), '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE 'Bonjour, %Le Greffier.%' THEN 'corps RIG v2' ELSE ISNULL(e.DMNED_EMAIL_CORPS, 'sans corps') END) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_DESIGNATION_DESTINATAIRE = 'SELARL BANC MPC' => SELARL BANC MPC|12 RUE DU BANC|38000 GRENOBLE|greffe.banc@exemple.fr|1|DIVJUDN|Certif_FAillite||corps RIG v2
+---
+# 146. LES SUITES EDI D'UNE SUPPRESSION (OPE_PROCEDURE_COLLECTIVE.cs:1013-1040, :1121-1172 : EDI_MOF.EDIMOF_EP_SUPPRIME, EDI_BDF action « A », edition PRCS_SUPM,
+#      SupprNotifEtbExt) : la V3 ne les ecrit pas encore (lot 30c). Refus : n° 4 de P-1316108 (1316881, MPCSV du 21/03) a une mention d'office (EDI_MOF 1316899,
+#      PROC_MPC.sql) ; rien n'est supprime. Les n° : 1 = 1316885, 2 = 1316887, 3 = 1316888, 4 = 1316881, 5 = 1316882, 6 = SUPBOD, 7 = MPCXP, 8 = l'a venir expire.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 4
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = L'évènement MPCSV du 21/03/2026 a une mention d'office (EDI_MOF) : RIG v2 en écrit la suppression avec celle de l'évènement, ce que la V3 ne fait pas encore. Rien n'est supprimé : faites cette suppression dans RIG v2.
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316881), '|', (SELECT CONVERT(int, EDIMOF_EP_SUPPRIME) FROM v2.EDI_MOF WHERE EDIMOF_ID_EDIMOF = 1316899)) => 1|0
