@@ -352,3 +352,89 @@ resultat: fait
 contient: Réclamation de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée
 controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rec.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
 ---
+# Lot 39 (E1). LES ÉDITIONS SUR DEMANDE d'une location validée (plan-0b5d53ce, 09/12/2026 ; OPEG_EDITIONS, PROC_INSCRIPTION_GENERIQUE.DoGenererEditions,
+#     :891-952) : le certificat INPI, le certificat de dépôt annexé au bordereau, la demande de provision et la réquisition de mention en marge, cochés --
+#     mis dans la file des éditions dans l'ordre du dictionnaire de RIG v2 (INPI, dépôt, récépissé, provision, réquisition), entre la lettre d'envoi et la
+#     facture ; facturés : le 16-98 du dépôt à sa version de 2025 (24-98) et le 801 « Demande de provision |N° » (PROC_CINS.cs:910-965 ; frais postaux
+#     décochés : sinon l'envoi 801 le remplacerait, FT 13429). Le CHOIX DES ÉDITIONS gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription,
+#     :844-857), sérialisé comme RIG v2 : les libellés cochés, et la forme de D2632300111 de RIG_DEV (CRLF ; 74 fins de ligne pour 3 éditions cochées et
+#     un débiteur, deux de plus par édition cochée : 82 ici, 7 cochées). Jumeau des refus « Lot 39 (R3) » et « (R4) » (PROC_CINS.gestes). Écrit une demande : joué ici.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Éditions › Certificat INPI = true
+valeur: Éditions › Certificat de dépôt annexé au bordereau = true
+valeur: Éditions › Demande de provision = true
+valeur: Éditions › Réquisition de mention en marge = true
+valeur: Facturation › Facturer les frais postaux = false
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => lettre d'envoi des endettements / Certificat d'inscription / certificat de dépôt annexé au bordereau / Récépissé d'inscription / lettre de réclamation sans rejet / réquisition de mention en marge / Facture / Bordereau de numérisation
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 24-98: / 801:Demande de provision |N°
+controle: SELECT STRING_AGG(x.s.value('.', 'varchar(100)'), ' / ') FROM (SELECT CAST(REPLACE(d.DMND_TEXTE_PARAMETRE, 'encoding="utf-8"', '') AS xml) AS c FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(y.DMND_ID_DMND) FROM v2.DEMANDE AS y WHERE y.DMND_CODE_PROSS = 'CINS')) AS t CROSS APPLY t.c.nodes('/EDITIONS_INSCRIPTION/EditionsChecked/string') AS x(s) => Certificat Inpi / Certificat de dépôt annexé au bordereau / Récépissé d'inscription / Lettre d'envoi / Demande de provision / Réquisition de mention en marge / Bordereau de numérisation
+controle: SELECT LEN(d.DMND_TEXTE_PARAMETRE) - LEN(REPLACE(d.DMND_TEXTE_PARAMETRE, CHAR(10), '')) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(y.DMND_ID_DMND) FROM v2.DEMANDE AS y WHERE y.DMND_CODE_PROSS = 'CINS') => 82
+---
+# Lot 39 (N1). LE NANTISSEMENT JUDICIAIRE d'un N (OPEG_INSCRIPTION.cs:486-494) : la case « Nantissement judiciaire » cochée, sans mention saisie -- la
+#     mention NJP posée d'office, à son texte par défaut de TYPE_MMA (OPE_MENTION_MARGINALE.cs:164-167), avec son numéro de registre EAR (de l'année de sa
+#     date, la date de travail, comme toute mention de la saisie) ; la péremption
+#     PROVISOIRE (NbAnneeDeValiditeProv, NbMoisDeValiditeProv du type N, Inscription.cs:458-465) n'est pas paramétrée dans la base (comme la copie de RIG_DEV) :
+#     la date reste vide et le message le dit, comme l'avertissement de RIG v2 (OPE_INSCRIPTION.cs:219-225) ; le certificat de mention en marge coché d'office
+#     (OPEG_EDITIONS.cs:119-131) : LOT2_CMMA_1_IMP et LOT2_ARECLAE_4_IMP dans la file. Jumeau des refus 28, « Lot 39 (R1) » et « (R2) ». Écrit une demande.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 15000
+valeur: Mention et commentaire › Nantissement judiciaire = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Péremption non calculée : la durée de validité provisoire d'un nantissement judiciaire
+controle: SELECT m.MNMRG_TYPE_MMA + '|' + m.MNMRG_TEXTE_MENTION + '|' + CASE WHEN m.MNMRG_NUM_REGISTRE LIKE '__e%' THEN 'registre EAR' ELSE ISNULL(m.MNMRG_NUM_REGISTRE, '-') END + '|' + CASE WHEN i.DatePeremption IS NULL THEN 'sans peremption' ELSE CONVERT(varchar(8), i.DatePeremption, 112) END FROM v2.MENTION_MARGINALE AS m JOIN rec.Inscription AS i ON i.Id = m.MNMRG_ID_INSCR WHERE i.Id = (SELECT MAX(x.Id) FROM rec.Inscription AS x) => NJP|Inscription de nantissement judiciaire provisoire|registre EAR|sans peremption
+controle: SELECT STRING_AGG(RTRIM(e.DMNED_LIBELLE_DOCUMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => lettre d'envoi des endettements / certificat de mention en marge / Récépissé d'inscription / lettre de réclamation sans rejet / Facture / Bordereau de numérisation
+---
+# Lot 39 (C1). LA FACTURE D'UNE COMMANDE D'ÉTAT avec le CERTIFICAT DE NON-FAILLITE (CommandeEtatEndettement.GetArticlesByCommande, :368-374, ajoutée par
+#     PROC_CINS.DoGetArticles, PROC_CINS.cs:1025-1028) : 26-REQUI (commenté du nom du dossier du premier débiteur), 26-1 et 26-2, à leur version du 12/06/2025
+#     -- au banc : 26-REQUI et 26-1 facturés, 26-2 (24-2 en 2025) et l'article du type de l'état (REQUI_INS_L, 21-PNLR) absents des tarifs du banc,
+#     sautés comme RIG v2 les saute (PROC_DCA.gestes bloc 13 attend aussi 24-2 absent). Le débiteur n'est pas bloqué. Jumeau du refus « Lot 39 (P1) » (une PC sur le débiteur). Écrit une demande : joué ici.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: certificat d'endettement commandé
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC / 26-1:
+controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_CERTIF_NON_FAILLITE), '|', CASE WHEN LEN(c.CMDEND_NUMERO_FACTURE) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => L|1|facturee
+---
+# Lot 39 (P1). LE CERTIFICAT DE NON-FAILLITE BLOQUÉ PAR UNE PROCÉDURE COLLECTIVE (OPE_COMMANDE_ETAT.TesterNonFaillite, :172-200 ;
+#     CommandeEtatEndettement.BlocageCNF) : le débiteur 1990B16101 porte les procédures collectives que les gestes de PROC_NPC viennent d'ouvrir (joués avant
+#     ce fichier ; ainsi PROC_MPC.attendu, qui liste toutes les PC, ne change pas) -- refusé en rouge sur « Certificat de non-faillite », rien d'écrit.
+#     Jumeau accepté : « Lot 39 (C1) », un débiteur sans PC.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 1990B16101
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Commande d'état › Commander un certificat d'endettement = true
+valeur: Commande d'état › Certificat de non-faillite = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Commande d'état › Certificat de non-faillite = Bloqué — procédure collective en cours et diffusable sur l'entreprise (ou plusieurs).

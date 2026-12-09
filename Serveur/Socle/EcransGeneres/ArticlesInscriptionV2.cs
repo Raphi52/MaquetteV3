@@ -1,0 +1,117 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// L'ARTICLE FACTURÉ D'UNE INSCRIPTION ET SON PALIER, calculés comme RIG v2 depuis la table commune RIG_PARAMETRE (reprise dans
+/// commun.RIG_PARAMETRE : Base/migrations/REC-016_rig-parametre.sql, Serveur/Recopie/RepriseCommune.cs). Lot 39 du plan-0b5d53ce, 09/12/2026.
+///
+/// SOURCE (D:\RigApplication\Source\Outils\DLL\RigMetier\Inscription) :
+///   - Inscription.GetCodeArticle(typeFormalite, dateReference, biensConcernes, avecCourrier), Inscription.cs:1220-1252 : le montant de la
+///     créance s'il est dans la monnaie du greffe (EUR, XPF à Papeete : DeviseParDefaut, :1216-1219), sinon 0 (« considéré comme de Palier 1 ») ;
+///     pour G et NP, le MEUBLE de l'unique bien concerné (incorporel ou corporel selon sa catégorie, un G sans catégorie corporel) ; puis
+///     « avecCourrier » ajoute « C » au code (l'article « par courrier » : la case « Ajout frais postaux », PROC_MMA.cs:383) ; enfin
+///     l'article de la période de la date de référence (Article.GetArticleCorrespondance : FacturationV2.PreparerAsync le fait) ;
+///   - RigParametreInscription (Inscription.parametre.cs:538-612, :1455-1530) : la CLÉ « TypeInscr=&lt;type&gt;;TypeForma=&lt;formalité&gt;
+///     [;TypeMeuble=&lt;meuble&gt;] » (_GetTypeCodeArticle, ListeParametre.ToString) ; SANS PALIER si une ligne INSCRIPTION_CODE_ARTICLE de cette
+///     clé a PARAM_VALEUR_INT 0 (_IsSansPalier, tous greffes) ; sinon le PALIER du montant aux BORNES 1 à 3 (INSCRIPTION_BORNE_PALIER,
+///     PARAM_NOM « BORNE_PALIER_&lt;n&gt; », celles du type si PARAM_VALEUR_STRING le nomme, celle du greffe sinon la commune, 0 sans ligne :
+///     GetBorne, :597-612) -- montant &lt; borne 1 : palier 1, &lt; borne 2 : 2, &lt; borne 3 : 3, sinon 4 ; le type Q compare par « &lt;= »
+///     (FDDA 17292, :1470-1479) ; l'ARTICLE de la clé et du palier, celui du greffe sinon le commun (_GetCodeArticle, :1511-1522), vide sans ligne.
+/// La V3 ne devine rien : sans la table, ou sans ligne pour la clé, elle le dit (le motif rendu) et l'écrivain met le champ des articles en rouge.
+/// </summary>
+internal static class ArticlesInscriptionV2
+{
+    /// <summary>La table commune lue (le schéma commun de la base du greffe).</summary>
+    internal const string Table = "commun.RIG_PARAMETRE";
+
+    /// <summary>L'article calculé : son code (avant la correspondance de période), le palier (0 = sans palier), la clé, les bornes lues
+    /// (vides sans palier) et le montant retenu.</summary>
+    internal sealed record ArticleCalcule(string Code, int Palier, string Cle, int[] Bornes, decimal Montant)
+    {
+        /// <summary>Ce que l'écran dit du calcul : la clé, le palier et ses bornes, le montant retenu.</summary>
+        public string Explication => $"article {Code} de RIG_PARAMETRE ({Cle}, " +
+            (Palier == 0 ? "sans palier" : $"palier {Palier} pour {Montant.ToString("N2", Format)} aux bornes " +
+                                           string.Join(" / ", Bornes.Select(b => b.ToString("N0", Format)))) + ")";
+
+        /// <summary>Les montants comme la fiche des mentions les montre (LecteurMentionsEnMarge.Creance) : espace des milliers, virgule décimale.</summary>
+        private static readonly NumberFormatInfo Format = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = ",", NumberGroupSizes = [3] };
+    }
+
+    /// <summary>La clé de RIG_PARAMETRE (_GetTypeCodeArticle, Inscription.parametre.cs:1503-1510) : le meuble seulement pour G et NP.</summary>
+    internal static string Cle(string typeInscription, string formalite, string? meuble) =>
+        $"TypeInscr={typeInscription};TypeForma={formalite}" + (string.IsNullOrEmpty(meuble) ? "" : $";TypeMeuble={meuble}");
+
+    /// <summary>Le palier du montant aux bornes (_GetPalier, Inscription.parametre.cs:1462-1494).</summary>
+    internal static int Palier(string typeInscription, decimal montant, int borne1, int borne2, int borne3) => typeInscription == "Q"
+        ? montant <= borne1 ? 1 : montant <= borne2 ? 2 : montant <= borne3 ? 3 : 4
+        : montant < borne1 ? 1 : montant < borne2 ? 2 : montant < borne3 ? 3 : 4;
+
+    /// <summary>
+    /// L'article d'une inscription de type <paramref name="typeInscription"/> pour la formalité <paramref name="formalite"/> (C, REN, MM, RP,
+    /// SUB, CO...), le meuble <paramref name="meuble"/> (Corporel, Incorporel ; null hors G et NP) et le montant de créance retenu
+    /// <paramref name="montant"/> (0 hors de la monnaie du greffe). <paramref name="avecCourrier"/> ajoute « C » (Inscription.cs:1248-1250).
+    /// Rend l'article, ou le motif pour lequel RIG v2 n'en trouverait aucun (table absente ou vide, clé sans ligne).
+    /// </summary>
+    internal static async Task<(ArticleCalcule? Article, string? Motif)> ArticleAsync(GesteEnCours geste, string typeInscription, string formalite,
+        string? meuble, decimal montant, bool avecCourrier, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, Table, ct)).Count == 0)
+            return (null, $"La table des paramètres communs de RIG v2 ({Table}, Base\\migrations\\REC-016_rig-parametre.sql) est absente de la base du greffe : " +
+                          "jouez ses migrations, puis la reprise des bases communes (RigV3.Transfert commun).");
+        var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
+        var cle = Cle(typeInscription, formalite, meuble);
+
+        // Les lignes de la clé et les bornes, lues une fois (RIG v2 les tient en cache, tous greffes : GetRigParametreByType).
+        var articles = new List<(string? Greffe, int? Palier, string? Code)>();
+        var bornes = new List<(string Nom, string? Greffe, string? Type, int? Valeur)>();
+        await using (var r = await geste.LireAsync($"""
+            SELECT PARAM_TYPE, PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_STRING, PARAM_VALEUR_INT FROM {Table}
+            WHERE (PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE' AND PARAM_VALEUR_TEXT = @cle) OR PARAM_TYPE = 'INSCRIPTION_BORNE_PALIER'
+            ORDER BY PARAM_ID
+            """, ct, new SqlParameter("@cle", cle)))
+            while (await r.ReadAsync(ct))
+            {
+                var greffeLigne = r.IsDBNull(2) ? null : r.GetString(2);
+                var valeur = r.IsDBNull(3) ? null : r.GetString(3);
+                int? entier = r.IsDBNull(4) ? null : r.GetInt32(4);
+                if (r.GetString(0) == "INSCRIPTION_CODE_ARTICLE") articles.Add((greffeLigne, entier, valeur ?? ""));
+                else bornes.Add((r.GetString(1), greffeLigne, valeur, entier));
+            }
+        if (articles.Count == 0)
+            return (null, $"RIG v2 ne trouve aucun article pour « {cle} » dans sa table commune RIG_PARAMETRE ({Table}" +
+                          (await TableVideAsync(geste, ct) ? ", vide dans la base du greffe : la reprise des bases communes n'a pas été faite" : "") + ").");
+
+        // Sans palier (_IsSansPalier : une ligne de la clé au palier 0, quel que soit son greffe) ; sinon le palier du montant.
+        int palier;
+        int[] valeursBornes = [];
+        if (articles.Any(a => a.Palier == 0)) palier = 0;
+        else
+        {
+            int Borne(int n)
+            {
+                var nom = $"BORNE_PALIER_{n}";
+                var lignes = bornes.Where(b => b.Nom == nom).ToList();
+                if (lignes.Any(b => b.Type == typeInscription)) lignes = lignes.Where(b => b.Type == typeInscription).ToList();
+                var retenue = lignes.FirstOrDefault(b => b.Greffe is not null && b.Greffe == greffe);
+                if (retenue.Nom is null) retenue = lignes.FirstOrDefault(b => b.Greffe is null);
+                return retenue.Nom is null ? 0 : retenue.Valeur ?? 0;
+            }
+            valeursBornes = [Borne(1), Borne(2), Borne(3)];
+            palier = Palier(typeInscription, montant, valeursBornes[0], valeursBornes[1], valeursBornes[2]);
+        }
+        var duPalier = articles.Where(a => a.Palier == palier).ToList();
+        var code = (duPalier.FirstOrDefault(a => a.Greffe is not null && a.Greffe == greffe).Code
+                    ?? duPalier.FirstOrDefault(a => a.Greffe is null).Code ?? "").Trim();
+        if (code.Length == 0)
+            return (null, $"RIG v2 ne trouve aucun article pour « {cle} » au palier {palier} dans sa table commune RIG_PARAMETRE ({Table}).");
+        return (new ArticleCalcule(avecCourrier ? code + "C" : code, palier, cle, valeursBornes, montant), null);
+    }
+
+    private static async Task<bool> TableVideAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {Table}", ct);
+        return !await r.ReadAsync(ct);
+    }
+}

@@ -48,26 +48,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (DesignationDebiteursSansCivilite : denomination ou designation, et « (SIREN) », separes par « / », Inscription.cs:571-578) ;
 ///     ses numeros = le SIREN du premier debiteur ; DMND_ID_FMEDT = la formalite de la derniere mention (PROC_MMA.cs:118-119, :134-138) ;
 ///     son affaire, creee si elle n'en a pas (DepotsRcsV2.ReprendreDemandeAsync) : la facture la porte ;
-///   - la FACTURE (FacturationV2, lot 3 ; lot 12 du plan-0b5d53ce, reprise du 04/12/2026) des articles de DoGetArticles (PROC_MMA.cs:229-276),
-///     a la date de travail des inscriptions : l'ARTICLE DE LA MENTION, commentaire « |N° <inscription> : <debiteurs sur 20 caracteres> »
-///     (_SIZE_DEBITEURS_FACT, PROC_CINSM.cs:20), titre suivi de sa composition (26-PNFCMMC : 802 et 26-101) ; puis, pour les types V, N, G,
-///     O, K et NP (FT 18092, :258-266), le certificat « 21-98 » a sa version de la date de travail (Article.GetArticleCorrespondance).
-///     L'ARTICLE DE LA MENTION : RIG v2 le lit dans la table commune RIG_PARAMETRE (INSCRIPTION_CODE_ARTICLE, cle « TypeInscr=<type>;
-///     TypeForma=<formalite>[;TypeMeuble=Corporel|Incorporel] » et palier, Inscription.cs:1206-1240, Inscription.parametre.cs:1456-1530 ; la
-///     formalite suit le type de mention : MM, sauf RP, SUB, CO, REN selon les cases de TYPE_MMA, OPE_MENTION_MARGINALE.cs:14-39 ; le meuble,
-///     pour G et NP, la categorie de l'unique bien concerne, TYPE_CATEGORIE_BIEN.cs:15-20 ; le palier, le montant de la creance aux BORNES de
-///     RIG_PARAMETRE, INSCRIPTION_BORNE_PALIER, Inscription.parametre.cs:599-612 -- les montants fixes 7 800 / 20 800 / 41 600 € sont
-///     obsoletes depuis le 06/09/2022, Inscription.cs:2188-2196). Cette table, la V3 ne la reprend pas (Serveur/Recopie/RepriseCommune.cs ne
-///     la copie pas, la base du greffe ne l'a pas) et l'agent ne peut pas la lire (COMMUN_RIG refusee, 04/12/2026) : ni l'article, ni le
-///     palier ne se CALCULENT. La V3 ne devine donc pas : sans articles saisis, elle PROPOSE les lignes que le greffe a le plus souvent
-///     facturees aux validations de meme type, formalite et meuble (hors composition et hors 98 ; le palier n'est pas connu), tarifees comme
-///     « Vérifier », DANS le champ « Facturation › Articles » en rouge avec leur base (combien de fois, la derniere demande) et le montant
-///     de la creance qui fixe le palier (montre aussi dans la fiche, « Créance ou endettement » ; LecteurMentionsEnMarge), et refuse : la
-///     validation suivante facture ce que l'agent a vu et confirme. Sans facture de meme cle : le champ en rouge, rien de propose. Mesure
-///     dans RIG_DEV le 04/12/2026 sur les 396 MMA validees depuis 2023 : la meme cle porte des factures differentes que seul l'agent tranche
-///     (N, MM : 99 fois 26-PNFCMMC, 7 fois PNFCRS2C, 4 sans facture ; C, MM : 117 ou PNCBMMC ; O, MM : « 24-98, 24-101, 802 » sans article
-///     de tete, d'ou 101 et 802 proposes puis le 98 une seule fois) ; G corporel 26-PNGDMMC, G incorporel et NP 26-PNSCMMC (le meuble
-///     les separe) ; ecart nomme : les 3 Y de RIG_DEV portent aussi le 98, que la source exclut (la V3 suit la source) ;
+///   - la FACTURE (FacturationV2, lot 3 ; lot 12 du plan-0b5d53ce, reprise du 04/12/2026 ; lot 39, 09/12/2026) des articles de DoGetArticles
+///     (PROC_MMA.cs:363-396), a la date de travail des inscriptions : l'ARTICLE DE LA MENTION, commentaire « |N° <inscription> : <debiteurs sur 20
+///     caracteres> » (_SIZE_DEBITEURS_FACT, PROC_CINSM.cs:20), titre suivi de sa composition (26-PNFCMMC : 802 et 26-101) ; puis, pour les types V,
+///     N, G, O, K et NP (FT 18092, :385-394), le certificat « 21-98 » a sa version de la date de travail (Article.GetArticleCorrespondance).
+///     L'ARTICLE DE LA MENTION (lot 39) est CALCULE comme RIG v2 (Inscription.GetCodeArticle, Inscription.cs:1220-1252 ; ArticlesInscriptionV2.cs) :
+///     la table commune RIG_PARAMETRE est reprise dans la base du greffe (commun.RIG_PARAMETRE, Base/migrations/REC-016_rig-parametre.sql,
+///     Serveur/Recopie/RepriseCommune.cs) ; la cle « TypeInscr=<type>;TypeForma=<formalite>[;TypeMeuble=Corporel|Incorporel] » -- la formalite
+///     suit le type de mention : MM, sauf RP, SUB, CO, REN selon les cases de TYPE_MMA, OPE_MENTION_MARGINALE.cs:14-39 ; le meuble, pour G et NP,
+///     la categorie de l'unique bien concerne, TYPE_CATEGORIE_BIEN.cs:15-20 -- ; le PALIER du montant total de la creance (dans la monnaie du
+///     greffe, sinon le premier) aux BORNES INSCRIPTION_BORNE_PALIER (Inscription.parametre.cs:597-612, :1462-1494), l'article de la cle et du
+///     palier, celui du greffe sinon le commun (:1511-1522). LES FRAIS POSTAUX (lot 39 ; le lot 28 ne les avait pas trouves) : la case « Ajout
+///     frais postaux » de l'etape facture, visible en MMA (PROC_MMA.cs:72) et COCHEE D'OFFICE (MetierValeurInitiale, RigAutomate\OPERATION\Facture\
+///     OPE_FACTU_GESTCOM.Designer.cs:165), passe a GetCodeArticle (PROC_MMA.cs:383) qui ajoute « C » au code (Inscription.cs:1248-1250) : l'article
+///     « par courrier » (24-PNVFMMC « Mention en marge de vendeur de fonds de commerce par courrier ») ; la case « Facturation › Sans frais
+///     postaux » la decoche. Des articles saisis par l'agent remplacent le calcul ; sans ligne pour la cle dans la table (ou sans la table), le
+///     champ « Facturation › Articles » est en rouge avec la cle cherchee, rien n'est ecrit ;
 ///   - le CLIENT (PROC_MMA.cs:90-97) : l'abrege saisi, sinon le PREMIER CREANCIER (numero d'ordre 1) en client divers de son nom et de son
 ///     adresse -- celui qui existe deja est repris (GetPseudoClientWithNameAndAdresse), sinon cree a l'ecriture (AddPseudoClient ;
 ///     FacturationV2.ClientDiversAsync). Le meme client recoit la lettre d'une reclamation, d'une attente ou d'un refus ;
@@ -101,10 +97,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// mention s'affichent sur SA ligne, avec son commentaire, et repartent pour elle seule quand l'agent rejoue le lot sans changer les champs
 /// communs.
 ///
-/// NON REPRIS (nommes ; le message le dit) : la date de peremption d'un nantissement judiciaire (mention NJD, PROC_MMA.cs:148-160) ; le verrou
-/// d'une demande en cours de saisie sur un autre poste (la V3 ne sait pas qui la tient) ; les frais postaux de la case « Facturer les frais
-/// postaux » de l'agent (FacturerFraisPostaux, l'article « C ») ; le CALCUL de l'article de la mention et de son palier (table commune
-/// RIG_PARAMETRE, en-tete) : la V3 propose, l'agent confirme.
+/// LA PEREMPTION D'UN NANTISSEMENT JUDICIAIRE DEFINITIF (lot 39) : une mention NJD validee sur une inscription N porte sa date de peremption a la
+/// date de travail plus la duree de validite du type N, si aucune NJD anterieure ne l'a deja fait (PROC_MMA.cs:272-286 ; Inscription.cs:476-508 ;
+/// PeremptionNjdAsync) ; l'inscription recoit aussi sa date de mise a jour, comme a toute validation (Inscription.Sauve, Inscription.cs:1748-1749).
+///
+/// NON REPRIS (nomme ; le message le dit) : le verrou d'une demande en cours de saisie sur un autre poste (la V3 ne sait pas qui la tient).
 /// </summary>
 internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 {
@@ -127,6 +124,10 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     /// <summary>La case de la section « Éditions » qui retire le certificat de mention en marge (LOT2_CMMA_1_IMP, PROC_MMA.cs:183-186).</summary>
     internal const string SansCertificat = "Sans certificat de mention en marge";
+
+    /// <summary>La case de l'étape « Facturation » qui décoche « Ajout frais postaux » de RIG v2, cochée d'office (OPE_FACTU_GESTCOM.Designer.cs:165) :
+    /// cochée, l'article de la mention est facturé sans son « C » (Inscription.cs:1248-1250).</summary>
+    internal const string SansFraisPostaux = "Sans frais postaux";
 
     /// <summary>Les types d'inscription dont la validation facture aussi le certificat « 21-98 » (FT 18092, PROC_MMA.cs:258-266).</summary>
     private static readonly string[] TypesAvecCertificat = ["V", "N", "G", "O", "K", "NP"];
@@ -241,21 +242,27 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         // editions (en-tete). 7. La facture et les editions de la validation, lues AVANT toute ecriture.
         var travail = await DateTravailAsync(geste, ct);
         var (debiteurs, siren) = await DebiteursAsync(geste, d.IdInscription, ct);
-        // L'article de la mention n'est pas calcule par la V3 (en-tete) : sans articles confirmes par l'agent, elle les PROPOSE dans le champ,
-        // tarifes comme « Vérifier », et refuse -- rien n'est facture sans que l'agent les ait vus.
-        var confirmes = CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length > 0;
-        var proposition = confirmes ? null : await PropositionAsync(geste, d, type, debiteurs, ct);
-        if (proposition is { Articles: null })
-            return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, proposition.Motif));
-        var (facturation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, proposition?.Articles ?? [], travail, false, ct,
+        // fix-ok: extension (lot 39 du plan-0b5d53ce, 09/12/2026) -- cause mesuree : la table commune RIG_PARAMETRE n'etait pas dans la base du greffe,
+        // la V3 proposait les articles des factures passees ; elle est reprise (commun.RIG_PARAMETRE, REC-016) : l'article se CALCULE comme RIG v2.
+        // 7 bis. La date de peremption d'un nantissement judiciaire DEFINITIF (mention NJD sur une inscription N, PROC_MMA.cs:272-286 ; Inscription.cs:476-508).
+        var (peremption, refusPeremption) = await PeremptionNjdAsync(geste, d, type, date, travail, ct);
+        if (refusPeremption is not null) return IssueGeste.Refuser(IssueGeste.Champ(SectionMention, ChampType, refusPeremption));
+        // 8. L'article de la mention et son palier (DoGetArticles, PROC_MMA.cs:363-396), avec « C » si les frais postaux sont factures (la case « Ajout
+        // frais postaux » de RIG v2, cochee d'office : OPE_FACTU_GESTCOM.Designer.cs:165, PROC_MMA.cs:72 et :383 ; Inscription.cs:1248-1250). Des articles
+        // saisis par l'agent remplacent ce calcul (FacturationV2.PreparerAsync) ; sans article calcule ni saisi, le champ est en rouge.
+        var avecCourrier = !Coche(geste.Valeur(FacturationV2.Etape, SansFraisPostaux));
+        ArticleMention? calcul = null;
+        if (CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
+        {
+            var (lu, motifArticle) = await ArticleMentionAsync(geste, d, type, debiteurs, avecCourrier, ct);
+            if (lu is null)
+                return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles,
+                    $"{motifArticle} Saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû."));
+            calcul = lu;
+        }
+        var (facturation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, calcul?.Articles ?? [], travail, false, ct,
             clientPropose: await CreancierAsync(geste, d.IdInscription, ct));
         if (facturation is null) return refusFacture!;
-        // Un article propose absent ou en sommeil dans les tarifs du greffe n'est pas dans le champ (Facture.ConvertArticleDataToArticleUtilise
-        // le saute) : le message le nomme, pour que l'agent ne cherche pas le 21-98 annonce.
-        if (proposition is not null)
-            return (IssueGeste.Refus)IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, proposition.Motif +
-                    (facturation.Ignores.Count == 0 ? "" : $" Absents des tarifs du greffe, donc non proposés : {string.Join(", ", facturation.Ignores)}.")))
-                with { Propositions = new Dictionary<string, string>(geste.Calcule.Propositions) };
         var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.IdInscription.ToString(CultureInfo.InvariantCulture));
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
         {
@@ -285,6 +292,11 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             ["FMEDT_ID_MNMRG"] = idMention, ["FMEDT_DATE_FORMALITE"] = travail, ["FMEDT_NUM_REGISTRE"] = registre,
             ["FMEDT_TRAITEMENT_SURV"] = false, ["FMEDT_IS_DEMAT"] = false, ["FMEDT_VIDI_ARCHIVAGE_ETAT"] = "0",
         }, ct);
+        // L'inscription enregistree avec sa mention (Inscription.Sauve, PROC_MMA.cs:139) : sa date de mise a jour du jour (Inscription.cs:1748-1749) et,
+        // pour une mention NJD, sa nouvelle date de peremption (7 bis).
+        await geste.EcrireAsync($"UPDATE rec.Inscription SET DateMaj = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
+            new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@peremption", (object?)peremption?.Nouvelle ?? DBNull.Value),
+            new SqlParameter("@i", d.IdInscription));
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
         var nom = (d.Nom.Length > 0 ? d.Nom : $"MMA sur l'inscription {d.NumeroInscription}") + " - " + debiteurs;
@@ -306,32 +318,37 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(
             $"Mention en marge « {libelleType} » enregistrée sur l'inscription {d.NumeroInscription} (registre {registre}, du {FormeLigne.Date(dateMention)}) ; " +
-            $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")} ; {facture.Message()} ; " +
-            $"{EditionsRcsV2.Message(editions)}.",
+            $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")}" +
+            (peremption is { } p ? $" ; péremption de l'inscription portée au {FormeLigne.Date(p.Nouvelle)} (nantissement judiciaire définitif, {p.Explication})" : "") +
+            $" ; {facture.Message()}{(calcul is null ? "" : $" ({calcul.Explication})")} ; {EditionsRcsV2.Message(editions)}.",
             [new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat, Nom = d.Nom },
                 new { Etat = "Validée", Nom = nom, Mention = new { Type = type, Texte = texte, Date = FormeLigne.Date(dateMention), Registre = registre }, Formalite = idFormalite }),
+             .. (peremption is { } q
+                 ? [new TraceGeste("dossier", $"l'inscription {d.NumeroInscription}", d.IdInscription.ToString(CultureInfo.InvariantCulture), "a modifie",
+                        new { Peremption = q.Ancienne is { } a ? FormeLigne.Date(a) : "" }, new { Peremption = FormeLigne.Date(q.Nouvelle) })]
+                 : Array.Empty<TraceGeste>()),
              .. facture.Traces(idClientCree),
              .. EditionsRcsV2.Traces(editions)],
             [idTexte]));
     }
 
     /// <summary>
-    /// Ce que la V3 PROPOSE de facturer a la validation (DoGetArticles, PROC_MMA.cs:229-276 ; en-tete, « L'ARTICLE DE LA MENTION ») : les
-    /// lignes que le greffe a le plus souvent facturees aux mentions validees de meme cle que celle de RIG v2 (Inscription.GetCodeArticle,
-    /// Inscription.cs:1206-1240 : le type d'inscription, la formalite du type de mention, et pour G et NP le meuble corporel ou incorporel
-    /// de l'unique bien concerne), hors composition des titres et hors certificat 98, la premiere avec le commentaire de la mention ; puis
-    /// le certificat 21-98 pour les types V, N, G, O, K, NP (:258-266). <see cref="Proposition.Articles"/> null : rien a proposer, le motif
-    /// dit pourquoi.
+    /// L'ARTICLE DE LA MENTION (DoGetArticles, PROC_MMA.cs:363-396) : l'article de RIG_PARAMETRE (ArticlesInscriptionV2, Inscription.GetCodeArticle,
+    /// Inscription.cs:1220-1252) pour le type de l'inscription, la FORMALITE du type de mention (OPE_MENTION_MARGINALE.TypeFormalite, :14-39 : MM, puis
+    /// RP, SUB, CO, REN, le dernier coche gagnant) et, pour G et NP, le MEUBLE de l'unique bien concerne ; au palier du montant total de la creance
+    /// dans la monnaie du greffe (sinon le premier palier, :1222-1230) ; « C » avec les frais postaux. Il porte le commentaire « |N° &lt;inscription&gt; :
+    /// &lt;debiteurs sur 20 caracteres&gt; » ; puis le certificat 21-98 pour les types V, N, G, O, K, NP (FT 18092, :385-394). Null : le motif dit pourquoi.
     /// </summary>
-    private static async Task<Proposition> PropositionAsync(GesteEnCours geste, Demande d, string typeMention, string debiteurs, CancellationToken ct)
+    private static async Task<(ArticleMention? Article, string? Motif)> ArticleMentionAsync(GesteEnCours geste, Demande d, string typeMention, string debiteurs,
+        bool avecCourrier, CancellationToken ct)
     {
         // La formalite du type de mention (OPE_MENTION_MARGINALE.TypeFormalite, :14-39 : MM, puis RP, SUB, CO, REN, le dernier coche gagnant).
         const string Formalite = """
             CASE WHEN t.R_TYPEMMA_RENOUVELLEMENT = 1 THEN 'REN' WHEN t.R_TYPEMMA_CONTESTATION = 1 THEN 'CO' WHEN t.R_TYPEMMA_SUBROGATION = 1 THEN 'SUB'
                  WHEN t.R_TYPEMMA_RAD_PARTIEL = 1 THEN 'RP' ELSE 'MM' END
             """;
-        // Le meuble de l'inscription i (Inscription.cs:1220-1236) : pour G et NP seulement, d'un SEUL bien concerne (sinon RIG v2 ne rend aucun
+        // Le meuble de l'inscription i (Inscription.cs:1231-1246) : pour G et NP seulement, d'un SEUL bien concerne (sinon RIG v2 ne rend aucun
         // article) ; incorporel = categorie 12 (parts sociales) ou abrege d'edition 9 (TYPE_CATEGORIE_BIEN.IsIncorporel, TYPE_CATEGORIE_BIEN.cs:15-20) ;
         // sans categorie connue, un G est corporel et un NP n'a pas d'article. '' hors G et NP ; NULL : pas d'article.
         var categories = await DemandeClotureeV2.TableAsync(geste, "v2.TYPE_CATEGORIE_BIEN", ct);
@@ -363,74 +380,72 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                 if (r["MontantCreance"] is decimal montantLu) montant = montantLu;
                 monnaie = FormeLigne.Texte(r, "MonnaieCreance");
             }
-        // Le montant qui fixe le palier (Inscription.GetCodeArticle, Inscription.cs:1209-1218) : le montant total de la creance s'il est
-        // dans la monnaie du greffe (EUR, XPF a Papeete : DeviseParDefaut, :1202-1205) ; sinon RIG v2 compte le premier palier. Dit a
-        // l'agent qui confirme l'article (controle final du lot 12 : la fiche ne montrait pas ce montant).
-        var monnaieGreffe = await FacturationV2.PapeeteAsync(geste, ct) ? "XPF" : "EUR";
-        var palier = montant is null ? "Aucun montant de créance sur l'inscription : RIG v2 compte le premier palier."
-            : monnaie == monnaieGreffe ? $"Montant total de la créance, qui fixe le palier : {Creance(montant, monnaie)}."
-            : $"Montant total de la créance : {Creance(montant, monnaie)}, {(monnaie.Length == 0 ? "sans monnaie" : "hors de la monnaie du greffe")} " +
-              $"({monnaieGreffe}) : RIG v2 compte le premier palier.";
-        var nature = $"une mention {formalite} sur une inscription de type {typeInscription}" +
-                     (cle is { Length: > 0 } m ? $" (meuble {(m == "Incorporel" ? "incorporel" : "corporel")})" : "");
-        const string Source = "RIG v2 lit l'article d'une mention dans sa table commune RIG_PARAMETRE (par type, formalité, meuble et palier du " +
-                              "montant de la créance), que la V3 ne reprend pas";
         if (cle is null)
-            return new(null, $"{Source}, et RIG v2 ne rend aucun article pour une inscription {typeInscription} qui n'a pas un seul bien concerné de " +
-                             $"catégorie connue : saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article). {palier}");
-
-        // Les factures du greffe pour la meme cle : la ligne de la mention et ses voisines, hors composition d'un titre (ARTUT_ID_TITRE_LIE)
-        // et hors 98 (DoGetArticles l'ajoute selon le type), le code sans son prefixe d'annee (« 24- ») pour comparer les periodes ; la plus
-        // frequente, a la version de sa derniere facture.
-        const string Base = "CASE WHEN a.ARTUT_CODE_ARTICLE LIKE '[0-9][0-9]-%' THEN SUBSTRING(RTRIM(a.ARTUT_CODE_ARTICLE), 4, 50) ELSE RTRIM(a.ARTUT_CODE_ARTICLE) END";
-        string? lignes = null, exemple = null;
-        int fois = 0, total = 0;
-        await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) f.Lignes, f.Num, COUNT(*) OVER (PARTITION BY f.Motif) AS Fois, COUNT(*) OVER () AS Total
-            FROM (SELECT m.IdD, m.DateV, MAX(m.Num) AS Num,
-                         STRING_AGG(CONVERT(varchar(max), {Base} + ' x ' + CONVERT(varchar(10), a.ARTUT_QUANTITE)), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) AS Motif,
-                         STRING_AGG(CONVERT(varchar(max), RTRIM(a.ARTUT_CODE_ARTICLE) + ' x ' + CONVERT(varchar(10), a.ARTUT_QUANTITE)), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) AS Lignes
-                  FROM (SELECT dm.DMND_ID_DMND AS IdD, dm.DMND_NUM_DEMANDE AS Num, dm.DMND_DATE_VALIDATION AS DateV
-                        FROM v2.DEMANDE AS dm
-                        JOIN rec.Inscription AS i ON i.Id = dm.DMND_ID_INSCR
-                        JOIN v2.FORMALITE_ENDETTEMENT AS fe ON fe.FMEDT_ID_FMEDT = dm.DMND_ID_FMEDT
-                        JOIN v2.MENTION_MARGINALE AS mm ON mm.MNMRG_ID_MNMRG = fe.FMEDT_ID_MNMRG
-                        LEFT JOIN v2.TYPE_MMA AS t ON t.R_TYPEMMA_VALEUR = mm.MNMRG_TYPE_MMA
-                        WHERE dm.DMND_CODE_PROSS = 'MMA' AND dm.DMND_ETAT_DEMANDE = 'V' AND dm.DMND_ID_DMND <> @id AND RTRIM(i.TypeInscription) = @type
-                              AND {Formalite} = @formalite AND {meuble} = @meuble) AS m
-                  JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUM_DEMANDE = m.Num AND a.ARTUT_NUMERO_FACTURE IS NOT NULL AND a.ARTUT_ID_TITRE_LIE IS NULL
-                  WHERE {Base} <> '98'
-                  GROUP BY m.IdD, m.DateV) AS f
-            ORDER BY Fois DESC, f.DateV DESC, f.IdD DESC
-            """, ct, new SqlParameter("@id", d.Id), new SqlParameter("@type", typeInscription), new SqlParameter("@formalite", formalite),
-            new SqlParameter("@meuble", cle)))
-            if (await r.ReadAsync(ct))
-            {
-                lignes = FormeLigne.Texte(r, "Lignes");
-                exemple = FormeLigne.Texte(r, "Num");
-                fois = Convert.ToInt32(r.GetValue(r.GetOrdinal("Fois")), CultureInfo.InvariantCulture);
-                total = Convert.ToInt32(r.GetValue(r.GetOrdinal("Total")), CultureInfo.InvariantCulture);
-            }
-        if (lignes is not { Length: > 0 })
-            return new(null, $"{Source}, et le greffe n'a encore facturé aucune validation d'{nature} : saisissez les articles de la validation " +
-                             $"(« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû. {palier}");
-
+            return (null, $"RIG v2 ne rend aucun article pour une inscription {typeInscription} qui n'a pas un seul bien concerné de catégorie connue " +
+                          "(Inscription.cs:1231-1246).");
+        // Le montant qui fixe le palier (Inscription.cs:1222-1230) : le montant total de la creance s'il est dans la monnaie du greffe (EUR, XPF a
+        // Papeete), sinon 0 -- RIG v2 compte alors le premier palier.
+        var monnaieGreffe = await FacturationV2.PapeeteAsync(geste, ct) ? "XPF" : "EUR";
+        var retenu = montant is { } m && monnaie == monnaieGreffe ? m : 0m;
+        var (article, motif) = await ArticlesInscriptionV2.ArticleAsync(geste, typeInscription, formalite, cle.Length > 0 ? cle : null, retenu, avecCourrier, ct);
+        if (article is null) return (null, motif);
         var commentaire = $"|N° {d.NumeroInscription} : {(debiteurs.Length > TailleDebiteursFacture ? debiteurs[..TailleDebiteursFacture] : debiteurs)}";
-        List<FacturationV2.ArticleDemande> articles = [];
-        foreach (var ligne in lignes.Split(','))
-        {
-            var morceaux = ligne.Split(" x ");
-            articles.Add(new(morceaux[0], int.Parse(morceaux[1], CultureInfo.InvariantCulture), articles.Count == 0 ? commentaire : null));
-        }
+        List<FacturationV2.ArticleDemande> articles = [new(article.Code, 1, commentaire)];
         var certificat = TypesAvecCertificat.Contains(typeInscription);
         if (certificat) articles.Add(new("21-98", 1));
-        return new(articles, $"{Source}. {palier} Articles proposés : ceux que le greffe a facturés à {fois} des {total} validations d'{nature}, la dernière " +
-                             $"sur la demande {exemple}{(certificat ? ", puis le certificat 21-98 du type" : "")}. Vérifiez-les, corrigez-les s'il le " +
-                             "faut, puis enregistrez : rien n'est facturé sans votre accord.");
+        var horsMonnaie = montant is not null && monnaie != monnaieGreffe
+            ? $" ; créance en {(monnaie.Length == 0 ? "monnaie inconnue" : monnaie)}, hors de la monnaie du greffe ({monnaieGreffe}) : premier palier" : "";
+        return (new ArticleMention(articles, $"{article.Explication}{(avecCourrier ? ", par courrier" : ", sans frais postaux")}{horsMonnaie}" +
+                                             (certificat ? ", puis le certificat 21-98 du type" : "")), null);
     }
 
-    /// <summary>Les articles proposes a la validation et leur explication (<see cref="PropositionAsync"/>) ; Articles null : aucun.</summary>
-    private sealed record Proposition(List<FacturationV2.ArticleDemande>? Articles, string Motif);
+    /// <summary>Les articles calcules de la validation (<see cref="ArticleMentionAsync"/>) et ce que le message en dit.</summary>
+    private sealed record ArticleMention(List<FacturationV2.ArticleDemande> Articles, string Explication);
+
+    /// <summary>La date de peremption d'une inscription changee par sa mention NJD : l'ancienne, la nouvelle, et la duree qui la fixe.</summary>
+    private sealed record PeremptionNjd(DateTime? Ancienne, DateTime Nouvelle, string Explication);
+
+    /// <summary>
+    /// LA PEREMPTION D'UN NANTISSEMENT JUDICIAIRE DEFINITIF (PROC_MMA.OpegsMentionMarginale_CodeMentionNjdCheckExistence, PROC_MMA.cs:272-286 ;
+    /// Inscription.GetDatePeremptionWhenMma, Inscription.cs:476-508 ; OPE_INSCRIPTION.UpdateDatePeremption, :189-229) : une mention NJD validee sur
+    /// une inscription N recalcule sa date de peremption -- la date de travail des inscriptions (WINS) plus NbAnneeDeValidite ans et
+    /// NbMoisDeValidite mois du type N (INSCRIPTION_PARAMETRE a la date de l'inscription) -- SAUF si une mention NJD de l'inscription (deja
+    /// enregistree, ou celle-ci par sa date saisie) est anterieure a la date de travail : seule la premiere NJD la recalcule. Sans duree parametree,
+    /// RIG v2 vide la date et avertit (« La durée de validité nécessaire au calcul de la date de péremption n'a pas pu être déterminée ») : la V3
+    /// refuse au champ du type de mention, rien n'est ecrit. (null, null) : la peremption ne change pas.
+    /// </summary>
+    private static async Task<(PeremptionNjd? Peremption, string? Refus)> PeremptionNjdAsync(GesteEnCours geste, Demande d, string typeMention,
+        DateTime? dateSaisie, DateTime travail, CancellationToken ct)
+    {
+        if (typeMention != "NJD") return (null, null);
+        string typeInscription = "";
+        DateTime dateInscription = default;
+        DateTime? ancienne = null;
+        bool njdAnterieure;
+        await using (var r = await geste.LireAsync("""
+            SELECT ISNULL(RTRIM(i.TypeInscription), '') AS TypeInscription, i.DateInscription, i.DatePeremption,
+                   CASE WHEN EXISTS (SELECT 1 FROM v2.MENTION_MARGINALE AS m WHERE m.MNMRG_ID_INSCR = i.Id AND m.MNMRG_TYPE_MMA = 'NJD'
+                                     AND m.MNMRG_DATE < @travail) THEN 1 ELSE 0 END AS NjdAnterieure
+            FROM rec.Inscription AS i WHERE i.Id = @i
+            """, ct, new SqlParameter("@i", d.IdInscription), new SqlParameter("@travail", travail)))
+        {
+            if (!await r.ReadAsync(ct)) return (null, null);
+            typeInscription = FormeLigne.Texte(r, "TypeInscription");
+            if (r["DateInscription"] is DateTime di) dateInscription = di;
+            if (r["DatePeremption"] is DateTime dp) ancienne = dp;
+            njdAnterieure = Convert.ToInt32(r["NjdAnterieure"], CultureInfo.InvariantCulture) == 1;
+        }
+        // Le type N seulement (PROC_MMA.cs:273) ; une NJD deja la, ou celle-ci datee avant la date de travail : pas de nouveau calcul (Inscription.cs:487-490).
+        if (typeInscription != "N" || njdAnterieure || dateSaisie is { } saisie && saisie.Date < travail) return (null, null);
+        var annees = EcrivainInscriptionsEndettement.Entier(await EcrivainInscriptionsEndettement.ParametreAsync(geste, "N", "NbAnneeDeValidite", dateInscription, ct));
+        var mois = EcrivainInscriptionsEndettement.Entier(await EcrivainInscriptionsEndettement.ParametreAsync(geste, "N", "NbMoisDeValidite", dateInscription, ct));
+        if (annees == 0 && mois == 0)
+            return (null, $"Une mention NJD fixe la péremption de l'inscription {d.NumeroInscription} à la date de travail plus la durée de validité du type N, " +
+                          "mais cette durée n'a pas pu être déterminée (paramètres NbAnneeDeValidite et NbMoisDeValidite du type N, INSCRIPTION_PARAMETRE ; " +
+                          "Inscription.cs:491-500) : faites compléter le paramétrage du greffe avant de valider.");
+        return (new PeremptionNjd(ancienne, travail.AddYears(annees).AddMonths(mois),
+            $"date de travail du {FormeLigne.Date(travail)} plus {annees} an{(annees > 1 ? "s" : "")}{(mois > 0 ? $" et {mois} mois" : "")}"), null);
+    }
 
     /// <summary>Le PREMIER CREANCIER de l'inscription (numero d'ordre 1) en client divers de son nom et de son adresse (PROC_MMA.cs:90-97) ;
     /// null sans creancier ou sans adresse.</summary>

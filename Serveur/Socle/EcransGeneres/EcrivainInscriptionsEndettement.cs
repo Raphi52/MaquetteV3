@@ -133,10 +133,25 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// un seul envoi 801 ou 802 (_DoGetArticles, FT 13429), pas d'encaissement par ligne, une ligne après la facture refusée. Pas d'édition de
 /// facture par ligne (LOT2_FACTURE). HYPOTHÈSE à confirmer par le chef : la case de la dernière ligne (l'autre voie : valider la facture de la
 /// mère sur l'écran Factures). Banc : tests/EcransGeneresBaseCheck/Program.cs, section 3h (sept lignes ; gardes réinjectées : rouge).
-/// NON REPRIS (nommés ; le message le dit) : les éditions sur demande de l'agent (certificats INPI et de mention en marge, certificat de
-/// dépôt et son article 16-98, demande de provision et son article 801, réquisition, certificat de transfert de warrant : PROC_CINS.cs:214-260)
-/// et le choix des éditions gardé dans la demande (DMND_TEXTE_PARAMETRE, SauveEditionsInscription :510-524) ; l'édition de l'état d'endettement
-/// commandé : la commande s'écrit en attente comme dans RIG v2, son PDF reste au traitement de RIG v2 (CommandeEtatEndettement.cs:284).
+/// LOT 39 (plan-0b5d53ce, 09/12/2026) :
+///   - LES ÉDITIONS SUR DEMANDE (OPEG_EDITIONS ; PROC_INSCRIPTION_GENERIQUE.DoGenererEditions, :891-952), cases de l'étape « Éditions » : « Certificat INPI »
+///     (LOT2_CINPI_2_IMP), « Certificat de dépôt annexé au bordereau » (LOT2_CDEPACT_1_IMP et l'article 16-98 s'il n'est pas dans le titre ; un gage, sur un
+///     premier bien de catégorie 9 ou 12, FT 15084, PROC_CINS.cs:910-950), « Demande de provision » (LOT2_ARECLAE_4_IMP et le 801 « Demande de provision
+///     |N° », :951-965), « Réquisition de mention en marge » (LOT2_REQMMA_1_IMP) ; d'office, et retirés par « Sans … » : le certificat de mention en marge
+///     quand la mention est complète (LOT2_CMMA_1_IMP puis LOT2_ARECLAE_4_IMP, OPEG_EDITIONS.cs:119-131) et le certificat de transfert d'un warrant « par
+///     transfert » (LOT2_CERTI_TRANSF_WA, au tribunal du greffe : NOM_TGI, ADRESSE_TGI, FT 17809, OPEG_EDITIONS.cs:80-89). Dans l'ordre de RIG v2 ; à la
+///     validation seule (en rouge sinon) ; provision et certificat de mention ensemble refusés (la clé LOT2_ARECLAE_4_IMP en double arrête RIG v2) ;
+///   - LE CHOIX DES ÉDITIONS GARDÉ DANS LA DEMANDE (DMND_TEXTE_PARAMETRE, SauveEditionsInscription, PROC_INSCRIPTION_GENERIQUE.cs:844-857, à toute
+///     décision) : EditionsInscription sérialisé comme RIG v2 (TexteParametre ; forme de D2632300111 de la copie de RIG_DEV) ;
+///   - LA FACTURE DES COMMANDES D'ÉTAT (CommandeEtatEndettement.GenererLesArticlesCommandeEtatEndettement, :317-447, ajoutée par PROC_CINS.DoGetArticles,
+///     :1025-1037) : Kbis (KBIS et 213, KEIRL et 256, KAC et 223), certificat de non-faillite (26-REQUI, 26-1, 26-2), un article par type de l'état
+///     (REQUI_INS_<type>), 21-99, l'envoi 802 ; puis un seul 801 et un seul 802 (FT 13429) ;
+///   - LE NANTISSEMENT JUDICIAIRE : la case « Nantissement judiciaire » d'un N pose la mention NJP (texte par défaut de TYPE_MMA s'il n'est pas saisi) et la
+///     péremption PROVISOIRE (NbAnneeDeValiditeProv, NbMoisDeValiditeProv : Inscription.cs:458-465), la case et la mention allant ensemble (en rouge sinon,
+///     OPEG_INSCRIPTION.cs:461-494) ; un J porte la NJP d'office (FT 14844) ; la NJD se saisit (sa péremption ne change qu'aux mentions en marge, PROC_MMA) ;
+///   - LES FRAIS POSTAUX AU POIDS D'UN LOT S ou T : pesés à la ligne « Facturer le lot », sur toutes les inscriptions du lot et sa facture (PROC_CINSM.cs:608-650).
+/// L'édition de l'état d'endettement commandé : la commande s'écrit en attente comme dans RIG v2, son PDF est fait par le traitement de RIG v2
+/// (CommandeEtatEndettement.cs:284) -- la V3 ne l'appelle pas (services externes du plan).
 /// LE CLIENT PROPOSÉ (lot 28, 07/12/2026 ; lot 38, 09/12/2026) : sans « Client à facturer », la facture va au PREMIER CRÉANCIER, client divers de son nom
 /// et de son adresse SAISIE (ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 ; FacturationV2.ClientDiversAsync, ClientChoisi.Adresse), créé à
 /// l'écriture SUR l'adresse de sa ligne CREANCIER (une seule ADRESSE_BASE) ; sans créancier nommé, au PREMIER DÉBITEUR (_SetClientDebiteur, :145-160 ; ordre
@@ -147,10 +162,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'abord et « Vérifier » s'arrêtait à cette écriture).
 /// LES FRAIS POSTAUX AU POIDS des types S et T : pour une inscription seule, la V3 calcule l'article du poids (PROC_CINS.cs:984-1007 ; Article.cs:350-362 ;
 /// correspondance à la date, ARTICLE_CORRESP). Des articles saisis par l'agent remplacent ce calcul (FacturationV2.PreparerAsync) : la V3 le dit alors dans
-/// le message. Par lot, l'envoi se calcule sur le nombre de lignes du lot (PROC_CINSM.cs:636-651) : non repris, la V3 le signale.
-/// Restent non repris : l'ACTEUR AVISÉ du warrant (OPEGS_ACTEUR_INSCRIPTION.cs:36-60), le certificat de transfert de warrant (OPEG_EDITIONS.cs:82-88)
-/// et l'article du transfert (formalité MM, PROC_CINS.cs:888-890) ; le COMMENTAIRE PUBLIABLE (sa règle « texte obligatoire » ne s'exprime pas au descripteur) ; les mentions NJP et NJD, qui changent
-/// la péremption (lot 39 du plan) ; les éditions sur demande (lot 39) ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes
+/// le message. Par lot, l'envoi se pèse sur toutes les inscriptions du lot et sa facture, à la ligne « Facturer le lot » (PROC_CINSM.cs:608-650 ; lot 39).
+/// Restent non repris : l'ACTEUR AVISÉ du warrant (OPEGS_ACTEUR_INSCRIPTION.cs:36-60) et l'article du transfert (formalité MM, PROC_CINS.cs:888-890) ; le
+/// COMMENTAIRE PUBLIABLE (sa règle « texte obligatoire » ne s'exprime pas au descripteur) ; les inscriptions sur bateau, dont la chaîne blockchain des hypothèques maritimes
 /// (Inscription.cs:889, absente de la V3) ; la réclamation, le refus et la mise en attente d'une FORMALITÉ RSM (sa réponse dématérialisée à Infogreffe,
 /// armée par PROC_INSCRIPTION_GENERIQUE : refusés au champ « Demande reçue par le flux RSM ») ; les biens concernés autres que la désignation et les parts
 /// (types de bien, gages G et K, prix RSM du bien : OPEG_BIEN_CONCERNE.cs:40-117) restent ceux du lot 28.
@@ -302,9 +316,23 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal const string SectionMention = "Mention et commentaire", ChampMentionVisible = "Mention / Commentaire", ChampTypeMention = "Type de la mention",
                           ChampTexteMention = "Texte de la mention", ChampDateMention = "Date de la mention", ChampTexteCommentaire = "Texte du commentaire";
 
-    /// <summary>Les types de mention qui changent la date de péremption (NJP, NJD : Inscription.cs:461, :482-486). La V3 ne calcule pas cette
-    /// péremption : ces types ne se saisissent pas ici (lot 39 du plan).</summary>
-    private static readonly HashSet<string> TypesMentionPeremption = new(StringComparer.Ordinal) { "NJP", "NJD" };
+    // fix-ok: extension (lot 39 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : NJP et NJD étaient refusées ici (« lot 39 ») ; RIG v2 coche la case
+    // « Nantissement judiciaire » d'un N, qui ajoute la mention NJP (OPEG_INSCRIPTION.cs:486-494) et fixe la péremption provisoire (Inscription.cs:458-465).
+    /// <summary>La case « Nantissement judiciaire » (ultNantissementJudiciaire, visible pour un N : OPEG_INSCRIPTION.cs:347) : cochée, l'inscription porte
+    /// la mention NJP (« Précision judiciaire provisoire », AddMention, OPEG_INSCRIPTION.cs:486-494) et sa péremption provisoire.</summary>
+    internal const string ChampNantissementJudiciaire = "Nantissement judiciaire";
+
+    /// <summary>Le nantissement de fonds de commerce (seul type à la case NJ, OPEG_INSCRIPTION.cs:347) et le nantissement judiciaire (mention NJP
+    /// d'office, FT 14844, OPEG_INSCRIPTION.cs:362-366) ; la mention NJP.</summary>
+    internal const string TypeNantissementFonds = "N", TypeNantissementJudiciaire = "J", MentionNjp = "NJP";
+
+    /// <summary>LES ÉDITIONS SUR DEMANDE (OPEG_EDITIONS, ultEditions : PROC_INSCRIPTION_GENERIQUE.DoGenererEditions, :891-952), cases de l'étape
+    /// « Éditions » : à cocher pour les éditer (INPI, dépôt, provision, réquisition), ou cochées d'office par RIG v2 et que « Sans … » retire
+    /// (certificat de mention en marge quand la mention est complète, OPEG_EDITIONS.cs:119-131 ; certificat de transfert d'un warrant « par
+    /// transfert », :80-89).</summary>
+    internal const string EditionInpi = "Certificat INPI", EditionDepot = "Certificat de dépôt annexé au bordereau", EditionProvision = "Demande de provision",
+                          EditionRequisition = "Réquisition de mention en marge", SansCertificatMention = EcrivainMentionsEnMarge.SansCertificat,
+                          SansCertificatTransfert = "Sans certificat de transfert de warrant";
 
     /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
     private static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
@@ -332,9 +360,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     // créancier » ; ETP_FACTU_INS.cs:105-120 et :174 le proposent, PROC_CINS.cs:984-1007 calcule le poids. Ces points sont repris ici, et seuls les restes au lot 38 ou 39 restent.
     // fix-ok: correction (lot 38, 09/12/2026) -- cause : les points du lot 38 (créanciers et débiteurs au-delà de deux, adresse du second créancier, actes
     // multiples, parts nanties, acte projeté RSM, créancier proposé en client) sont faits ici ; le message ne les dit plus non repris.
-    internal const string NonRepris = "Non repris par la V3 : les frais postaux au poids d'un lot (S, T), la réclamation, le refus ou l'attente d'une " +
+    // fix-ok: correction (lot 39, 09/12/2026) -- cause : les mentions NJP et NJD, les éditions sur demande et les frais postaux au poids d'un lot sont faits ici.
+    internal const string NonRepris = "Non repris par la V3 : la réclamation, le refus ou l'attente d'une " +
                                       "formalité RSM (sa réponse à Infogreffe), le commentaire publiable, " +
-                                      "les mentions NJP et NJD et les éditions sur demande (lot 39), les inscriptions sur bateau (chaîne blockchain absente), " +
+                                      "les inscriptions sur bateau (chaîne blockchain absente), " +
                                       "les avertissements du certificat de non-faillite (hors ressort, dossier secondaire, radiation : RIG v2 les affiche sans bloquer).";
 
     /// <summary>Le type « Privilège du Trésor », le seul que RIG v2 renouvelle à la saisie (OPEG_DEBITEUR.cs:403).</summary>
@@ -570,7 +599,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // La mention et le commentaire saisis avec l'inscription (RIG v2 : la case « Mention / Commentaire », OPEG_INSCRIPTION.Designer.cs:179) : lus et
         // contrôlés ici, avant toute écriture ; une réclamation, une mise en attente ou un refus n'en écrit aucun.
-        var mention = await LireMentionAsync(geste, decision.Length > 0, Coche(CreationV2.Saisi(geste, SectionMention, ChampMentionVisible)), erreurs, ct);
+        var mention = await LireMentionAsync(geste, decision.Length > 0, Coche(CreationV2.Saisi(geste, SectionMention, ChampMentionVisible)), type?.Code, erreurs, ct);
+        // Les éditions sur demande (lot 39 ; OPEG_EDITIONS) : lues avec les autres saisies, avant toute écriture.
+        var demandees = LireEditionsDemandees(geste, decision.Length > 0, mention is { Type: not null, Texte: not null }, warrant?.Transfert == true, erreurs);
 
         // La créance.
         var texteMontant = S(Creance, ChampMontant);
@@ -651,9 +682,16 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (string.IsNullOrWhiteSpace(serie))
             return IssueGeste.Refuser(IssueGeste.Champ(Inscription, ChampType, $"Le type {t.Code} n'a pas de série de numéro d'inscription (paramètre TypeNumeroMetier) " +
                                                                                "dans la base du greffe : RIG v2 ne peut pas le numéroter."));
-        var annees = Entier(await ParametreAsync(geste, t.Code, "NbAnneeDeValidite", dateInscription, ct));
-        var mois = Entier(await ParametreAsync(geste, t.Code, "NbMoisDeValidite", dateInscription, ct));
+        // Un nantissement judiciaire (N à mention NJP) : la durée de validité PROVISOIRE du type (Inscription.cs:458-465). Sans durée paramétrée, RIG v2
+        // laisse la péremption vide et avertit (OPE_INSCRIPTION.cs:219-225) : la V3 l'écrit vide et le dit dans le message.
+        var provisoire = mention?.Njp == true;
+        var annees = Entier(await ParametreAsync(geste, t.Code, provisoire ? "NbAnneeDeValiditeProv" : "NbAnneeDeValidite", dateInscription, ct));
+        var mois = Entier(await ParametreAsync(geste, t.Code, provisoire ? "NbMoisDeValiditeProv" : "NbMoisDeValidite", dateInscription, ct));
         DateTime? peremption = annees == 0 && mois == 0 ? null : dateInscription.AddYears(annees).AddMonths(mois);
+        var avisPeremption = provisoire && peremption is null
+            ? " Péremption non calculée : la durée de validité provisoire d'un nantissement judiciaire (NbAnneeDeValiditeProv, NbMoisDeValiditeProv du type N, " +
+              "INSCRIPTION_PARAMETRE) n'est pas paramétrée dans la base du greffe -- RIG v2 laisse aussi la date vide et demande de la vérifier."
+            : "";
         var diffusion = dateInscription.AddMonths(Entier(await ParametreAsync(geste, t.Code, "NbMoisAvantDiffusion", dateInscription, ct)))
                                        .AddDays(Entier(await ParametreAsync(geste, t.Code, "NbJoursAvantDiffusion", dateInscription, ct)));
         var renouvelable = await ParametreAsync(geste, t.Code, "IsRenouvelable", dateInscription, ct) == "1";
@@ -665,6 +703,15 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var codeArticle = precedente is not null ? null : t.SansPalier ?? Palier(t, monnaie == monnaieParDefaut ? montant ?? 0 : 0);
         var designation = deb.Designation.Length > 100 ? deb.Designation[..100] : deb.Designation;
         if (codeArticle is not null) articles.Add(new FacturationV2.ArticleDemande(codeArticle, 1, $"| : {designation}"));
+        // Les éditions sur demande facturées (lot 39 ; PROC_CINS._GetArticlesInscription, :910-965) : le certificat de dépôt annexé au bordereau, l'article
+        // 16-98 à sa version de la date de l'inscription s'il n'est pas déjà dans le titre -- pour un gage, seulement sur un premier bien de catégorie 9 ou 12
+        // (FT 15084 ; ici, sans désignation, la première société dont les parts sont nanties) ; la demande de provision, le 801 « Demande de provision |N° »
+        // (le numéro de l'inscription n'est pas encore attribué quand RIG v2 calcule ses articles, PROC_CINS.cs:956-965).
+        if (demandees.Depot && (t.Code != TypeGage || (S(Bien, ChampBien).Length == 0 && parts.Count > 0))
+            && await FacturationV2.CorrespondanceAsync(geste, "16-98", dateInscription, ct) is { } code98
+            && (codeArticle is null || !await DansCompositionAsync(geste, codeArticle, code98, dateInscription, ct)))
+            articles.Add(new FacturationV2.ArticleDemande(code98, 1, ""));
+        if (demandees.Provision) articles.Add(new FacturationV2.ArticleDemande("801", 1, "Demande de provision |N° "));
         var caseFrais = geste.Valeur(FacturationV2.Etape, ChampFraisPostaux)?.Trim();
         var fraisPostaux = caseFrais is "true" or "1" or "oui" or "Oui"
                            || (caseFrais is null or "" && await ParametreAsync(geste, t.Code, "FacturerFraisPostaux", dateInscription, ct) == "1");
@@ -681,8 +728,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                   "saisissez l'article de l'inscription (« code » ou « code x quantité »)."));
         // Les frais postaux au poids d'un S ou d'un T (PROC_CINS.cs:984-1007) : deux feuilles et leur enveloppe, puis l'article du poids à la date de l'inscription.
         // Articles saisis par l'agent : ils remplacent le calcul (FacturationV2.PreparerAsync) ; la V3 le dit donc au lieu de le taire.
-        // Saisie par lot : l'envoi du lot se calcule sur son nombre de lignes (PROC_CINSM.cs:636-651), non repris ici : la V3 le signale.
-        // Ce qui se dit du poids dans le message du geste (une seule phrase, selon ce qui est fait) : facturé, remplacé par les articles saisis, ou non calculé.
+        // Saisie par lot : l'envoi du lot se pèse sur toutes ses inscriptions et sa facture, à la ligne « Facturer le lot » (PROC_CINSM.cs:608-650).
+        // Ce qui se dit du poids dans le message du geste (une seule phrase, selon ce qui est fait) : facturé, ou remplacé par les articles saisis.
         string avisPoids = "";
         if (fraisPostaux && fraisAuPoids && !envoiDejaDuLot && !enLot)
         {
@@ -696,8 +743,33 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 avisPoids = $" Frais postaux au poids du type {t.Code} : le greffe facture {codePoids} ; vos articles saisis le remplacent, " +
                             $"ajoutez « {codePoids} » dans « Facturation › Articles » s'il est dû.";
         }
-        else if (fraisPostaux && fraisAuPoids && enLot && !envoiDejaDuLot)
-            avisPoids = $" Frais postaux au poids du type {t.Code} d'un lot non calculés par la V3 : ajoutez l'article courrier dans « Facturation › Articles ».";
+        else if (fraisPostaux && fraisAuPoids && enLot && !envoiDejaDuLot && Coche(S(FacturationV2.Etape, ChampFactureLot)))
+        {
+            // fix-ok: extension (lot 39 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : PROC_CINSM.cs:608-650 pèse l'envoi du lot entier (ses inscriptions et
+            // sa facture) à la facture du lot ; la V3 le disait non calculé. L'envoi d'un lot S ou T se tarife à sa DERNIÈRE ligne (« Facturer le lot ») : une
+            // feuille par inscription du lot (les lignes déjà écrites et celle-ci) et une pour la facture, à la date de la première inscription du lot.
+            var (lignesEcrites, premiere) = mere is null ? (0, (DateTime?)null) : await InscriptionsDuLotAsync(geste, mere.Id, ct);
+            var codePoids = await CodeFraisAuPoidsAsync(geste, premiere ?? dateInscription, ct, lignesEcrites + 1 + 1);
+            if (CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
+            {
+                articles.Add(new FacturationV2.ArticleDemande(codePoids, 1, "Envoi des documents"));
+                avisPoids = $" Frais postaux au poids du lot ({lignesEcrites + 1} inscription{(lignesEcrites > 0 ? "s" : "")} et la facture) : {codePoids} facturé.";
+            }
+            else
+                avisPoids = $" Frais postaux au poids du lot : le greffe facture {codePoids} ; vos articles saisis le remplacent, ajoutez « {codePoids} » " +
+                            "dans « Facturation › Articles » s'il est dû.";
+        }
+        // fix-ok: extension (lot 39 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : grep 26-REQUI dans Serveur : aucun ; la commande d'état s'écrivait sans
+        // sa facture, que RIG v2 ajoute aux articles de l'inscription (PROC_CINS.cs:1025-1028, CommandeEtatEndettement.cs:317-447).
+        // Les COMMANDES D'ÉTAT facturées avec l'inscription : le débiteur de l'étape, puis ceux des lignes suivantes ; leurs types, ceux écrits dans la commande.
+        var commandesFacturees = new List<(CommandeSaisie Commande, string[] Types)>();
+        if (commander) commandesFacturees.Add((new CommandeSaisie(kbis, certificat, typesSaisis), typesSaisis.Length > 0 ? typesSaisis : [t.Code]));
+        foreach (var autre in autresDebiteurs)
+            if (autre.Commande is { } suivante) commandesFacturees.Add((suivante, suivante.Types.Length > 0 ? suivante.Types : [t.Code]));
+        articles.AddRange(await ArticlesCommandesAsync(geste, deb, commandesFacturees, fraisPostaux && !envoiDejaDuLot, ct));
+        // FT 13429 (PROC_CINS.cs:1029-1037) : un seul 801 et un seul 802 sur la facture ; RIG v2 retire les premiers.
+        foreach (var envoi in new[] { "801", "802" })
+            while (articles.Count(a => a.Code == envoi) > 1) articles.Remove(articles.First(a => a.Code == envoi));
         // Le créancier proposé en client (RIG v2 : ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 et :174) : sans « Client à facturer », la facture
         // va à son client divers, de son nom et de son adresse, créé à l'écriture ; sans adresse, « n'a pas d'adresse » comme RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
         // Le compte du DÉCLARANT d'une formalité RSM passe devant (PROC_INSCRIPTION_GENERIQUE._PreparerFacturationRsm, :664-700).
@@ -724,13 +796,29 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // Les éditions (en-tête) et leurs paramètres, lus avant toute écriture.
         var bordereau = await FacturationV2.ReglageAsync(geste, "INS_IMPRIMER_BORDEREAU_NUM", ct) == "1";
+        // Le certificat de transfert d'un warrant va au tribunal du greffe (FT 17809 : NOM_TGI et ADRESSE_TGI d'INFO_GREFFE, sans référence ni courriel) ;
+        // RIG v2 l'édite même quand le greffe n'a pas renseigné son tribunal (désignation et adresse vides) : la V3 aussi.
+        var tribunal = demandees.TransfertWarrant ? await TribunalAsync(geste, ct) : default;
+        // Les éditions de la validation, dans l'ordre de RIG v2 (PROC_CINS.cs:785-804, DoGenererEditions :891-952) : la lettre d'envoi, le bordereau, le
+        // certificat de transfert de warrant, puis le dictionnaire des éditions sur demande (INPI, certificat de mention en marge, dépôt, récépissé, demande
+        // de provision, réquisition, la lettre LOT2_ARECLAE_4_IMP du certificat de mention), la facture. Une édition cochée par l'agent n'a pas de « Sans … ».
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
         {
             const EditionsRcsV2.TypeEdition immediat = EditionsRcsV2.TypeEdition.Immediat;
             yield return new(SansLettreEnvoi, "LETTRE_ENVOI_ENDETTE", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
             if (bordereau)
                 yield return new(SansBordereau, "LOT1_BORDACTE_1_IMP", idDemande, immediat, Inscriptions, null) { Source = SourceInscription, TypeDestinataire = "ENTITE" };
+            if (demandees.TransfertWarrant)
+                yield return new(SansCertificatTransfert, "LOT2_CERTI_TRANSF_WA", idDemande, immediat, Inscriptions,
+                    client is null ? null : client with { Designation = tribunal.Nom, Bloc = tribunal.Adresse, Courriel = null, References = "" })
+                    { Source = SourceInscription };
+            if (demandees.Inpi) yield return new("", "LOT2_CINPI_2_IMP", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
+            if (demandees.CertificatMention) yield return new(SansCertificatMention, "LOT2_CMMA_1_IMP", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
+            if (demandees.Depot) yield return new("", "LOT2_CDEPACT_1_IMP", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
             yield return new(SansRecepisse, "LOT2_RECEPISSE_INS", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
+            if (demandees.Provision) yield return new("", "LOT2_ARECLAE_4_IMP", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
+            if (demandees.Requisition) yield return new("", "LOT2_REQMMA_1_IMP", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
+            if (demandees.CertificatMention) yield return new(SansCertificatMention, "LOT2_ARECLAE_4_IMP", idDemande, immediat, Inscriptions, client) { Source = SourceInscription };
             // Une ligne de lot n'a pas sa facture : celle du lot est sur la demande mère, sans édition par ligne (NON REPRIS, en-tête).
             if (!enLot) yield return new(SansFacture, "LOT2_FACTURE", idDemande, immediat, Inscriptions, client) { Source = AucuneSource };
         }
@@ -921,6 +1009,13 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@i", idInscription), new SqlParameter("@f", idFormalite), new SqlParameter("@n", numeroInscription),
             new SqlParameter("@nom", nom), new SqlParameter("@r", registre), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
+        // Le choix des éditions gardé dans la demande (lot 39 ; SauveEditionsInscription) : chaque débiteur, sa commande d'état et ses types.
+        var choixDebiteurs = new List<(int, CommandeSaisie?, string)>
+            { (1, commander ? new CommandeSaisie(kbis, certificat, typesSaisis) : null, typesSaisis.Length > 0 ? string.Join(",", typesSaisis) : t.Code) };
+        for (var i = 0; i < autresDebiteurs.Count; i++)
+            choixDebiteurs.Add((i + 2, autresDebiteurs[i].Commande, autresDebiteurs[i].Commande is { Types.Length: > 0 } cs ? string.Join(",", cs.Types) : t.Code));
+        await EcrireTexteParametreAsync(geste, demande.Id, TexteParametre(demandees, !Coche(geste.Valeur(EditionsRcsV2.Etape, SansLettreEnvoi)),
+            !Coche(geste.Valeur(EditionsRcsV2.Etape, SansRecepisse)), t.Code, choixDebiteurs), ct);
 
         // La facture. Hors lot : celle de la demande (FacturationV2.EcrireAsync). Dans un lot : les frais de la ligne sont TARIFÉS sur la demande
         // mère, sans numéro de facture (FacturationV2.TarifierAsync) ; la case « Facturer le lot » de la dernière ligne écrit la facture unique
@@ -1002,7 +1097,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                                                  "renouvelable, une mention en marge sur chacune") +
                       $" ; {facture.Message} ; {EditionsRcsV2.Message(editions)}" +
                       (commandes.Count == 0 ? "" : $" ; {(commandes.Count > 1 ? $"{commandes.Count} certificats d'endettement commandés" : "certificat d'endettement commandé")}, en attente de traitement") +
-                      $".{avisPoids} {NonRepris}";
+                      $".{avisPoids}{avisPeremption} {NonRepris}";
         var repris = reclamee is not null || rsm is not null;
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"l'inscription {numeroInscription} ({t.Code}) de {deb.Designation}", idInscription.ToString(CultureInfo.InvariantCulture), "a cree",
@@ -1110,6 +1205,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@nom", nom), new SqlParameter("@siren", deb.Siren),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", demande.Id));
+        // Le choix des éditions gardé dans la demande, à toute décision (lot 39 ; SauveEditionsInscription, PROC_INSCRIPTION_GENERIQUE.cs:737-742) : aucune
+        // édition sur demande, le débiteur sans commande (une commande ne se passe qu'à la validation).
+        await EcrireTexteParametreAsync(geste, demande.Id, TexteParametre(EditionsDemandees.Aucune, !Coche(geste.Valeur(EditionsRcsV2.Etape, SansLettreEnvoi)),
+            !Coche(geste.Valeur(EditionsRcsV2.Etape, SansRecepisse)), t.Code, [(1, null, "")]), ct);
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, demande.Id, TypeEvenement, etat, motif, reception, ct);
         var retourner = refus ? await ReclamationRefusV2.RetournerAsync(geste, demande.Id, dateTravail, ct) : null;
 
@@ -1279,21 +1378,28 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>La mention et le commentaire saisis avec l'inscription (RIG v2 : OPEGS_MENTION_MARGINALE et OPEGS_COMMENTAIRE, visibles avec la case
     /// « Mention / Commentaire » ; Inscription.Sauve écrit la mention, sa formalité et le commentaire). Lus et contrôlés AVANT toute écriture. Une mention
-    /// se saisit avec son type (un code de TYPE_MMA) ET son texte ; sa date, vide, est la date de travail. Un commentaire se saisit seul.</summary>
-    private sealed record MentionSaisie(string? Type, string? Texte, DateTime? Date, string? Commentaire);
+    /// se saisit avec son type (un code de TYPE_MMA) ET son texte ; sa date, vide, est la date de travail. Un commentaire se saisit seul.
+    /// LE NANTISSEMENT JUDICIAIRE (lot 39) : pour un N, la case « Nantissement judiciaire » cochée rend la mention visible et lui donne le type NJP
+    /// (OPEG_INSCRIPTION.cs:486-494, AddMention) ; pour un J, la mention est visible et de type NJP d'office (FT 14844, :362-366). Le type NJP posé
+    /// d'office prend le texte par défaut de TYPE_MMA si l'agent n'en saisit pas (ultTypeMention_ChangementValeur, OPE_MENTION_MARGINALE.cs:164-167).
+    /// Pour un N, la case et la mention NJP vont ensemble (ControleNantissementJudiciaire, OPEG_INSCRIPTION.cs:461-484) : l'une sans l'autre est en
+    /// rouge sur la case. <see cref="MentionSaisie.Njp"/> : la mention NJP d'un N, qui fixe la péremption provisoire (Inscription.cs:458-465).</summary>
+    private sealed record MentionSaisie(string? Type, string? Texte, DateTime? Date, string? Commentaire, bool Njp = false);
 
-    private static async Task<MentionSaisie?> LireMentionAsync(GesteEnCours geste, bool decision, bool visible, List<ChampEnErreur> erreurs, CancellationToken ct)
+    private static async Task<MentionSaisie?> LireMentionAsync(GesteEnCours geste, bool decision, bool visible, string? typeInscription,
+                                                               List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         string Saisi(string champ) => CreationV2.Saisi(geste, SectionMention, champ);
         var type = Saisi(ChampTypeMention);
         var texte = Saisi(ChampTexteMention);
         var dateSaisie = Saisi(ChampDateMention);
         var commentaire = Saisi(ChampTexteCommentaire);
+        var nantissement = Coche(Saisi(ChampNantissementJudiciaire));
         // Le premier champ saisi : c'est lui qui passe en rouge quand la mention n'a pas à s'écrire.
         var premier = new (string Champ, bool Saisi)[]
         {
-            (ChampTypeMention, type.Length > 0), (ChampTexteMention, texte.Length > 0), (ChampDateMention, dateSaisie.Length > 0),
-            (ChampTexteCommentaire, commentaire.Length > 0),
+            (ChampNantissementJudiciaire, nantissement), (ChampTypeMention, type.Length > 0), (ChampTexteMention, texte.Length > 0),
+            (ChampDateMention, dateSaisie.Length > 0), (ChampTexteCommentaire, commentaire.Length > 0),
         }.FirstOrDefault(c => c.Saisi).Champ;
         if (decision)
         {
@@ -1302,33 +1408,54 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                     "une réclamation, une mise en attente ou un refus n'enregistre pas l'inscription (RIG v2 : DMND_ID_INSCR vide)."));
             return null;
         }
-        if (!visible)
+        // La case « Nantissement judiciaire » n'est visible que pour un N (OPEG_INSCRIPTION.cs:347).
+        var caseVisible = typeInscription == TypeNantissementFonds;
+        if (nantissement && typeInscription is not null && !caseVisible)
+            erreurs.Add(IssueGeste.Champ(SectionMention, ChampNantissementJudiciaire, $"« {ChampNantissementJudiciaire} » ne se coche que pour un nantissement de " +
+                $"fonds de commerce (type {TypeNantissementFonds}, OPEG_INSCRIPTION.cs:347) : décochez la case."));
+        // La mention NJP d'office : la case cochée d'un N, ou un J (sa mention est visible d'office, comme pour un N à la case cochée).
+        var njpOffice = (nantissement && caseVisible) || typeInscription == TypeNantissementJudiciaire;
+        if (!visible && !njpOffice)
         {
-            if (premier is not null)
+            if (premier is not null && premier != ChampNantissementJudiciaire)
                 erreurs.Add(IssueGeste.Champ(SectionMention, premier, $"« {premier} » ne se saisit que si la case « {ChampMentionVisible} » est cochée " +
                     "(OPEG_INSCRIPTION.Designer.cs:179)."));
             return null;
         }
+        var typeOffice = njpOffice && type.Length == 0;
+        if (typeOffice) type = MentionNjp;
 
-        if (type.Length > 0 && texte.Length == 0)
+        if (type.Length > 0 && texte.Length == 0 && !typeOffice)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampTypeMention, $"« {ChampTypeMention} » ne se saisit qu'avec « {ChampTexteMention} » : une mention a son type et son texte."));
         if (texte.Length > 0 && type.Length == 0)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampTexteMention, $"« {ChampTexteMention} » ne se saisit qu'avec « {ChampTypeMention} » : une mention a son type et son texte."));
         if (dateSaisie.Length > 0 && type.Length == 0)
             erreurs.Add(IssueGeste.Champ(SectionMention, ChampDateMention, $"« {ChampDateMention} » ne se saisit qu'avec une mention (« {ChampTypeMention} » et « {ChampTexteMention} »)."));
+        // Pour un N, la case et la mention NJP vont ensemble (OPEG_INSCRIPTION.cs:461-484). Une seule mention se saisit ici : la case cochée avec une
+        // autre mention est refusée (RIG v2 en ajouterait une seconde, NJP).
+        if (caseVisible && nantissement && type != MentionNjp)
+            erreurs.Add(IssueGeste.Champ(SectionMention, ChampNantissementJudiciaire, $"La case « {ChampNantissementJudiciaire} » exige la mention NJP (Précision " +
+                $"judiciaire provisoire, OPEG_INSCRIPTION.cs:467-471) ; une seule mention se saisit avec l'inscription : videz « {ChampTypeMention} » ({type}) " +
+                "pour que la mention soit la NJP, ou décochez la case."));
+        if (caseVisible && !nantissement && type == MentionNjp)
+            erreurs.Add(IssueGeste.Champ(SectionMention, ChampNantissementJudiciaire, "Une mention NJP (Précision Judiciaire Provisoire) est présente alors que " +
+                $"la case « {ChampNantissementJudiciaire} » n'est pas cochée (OPEG_INSCRIPTION.cs:473-474) : cochez-la, ou changez le type de mention."));
 
         string? typeValide = null;
         if (type.Length > 0)
         {
-            if (TypesMentionPeremption.Contains(type))
-                erreurs.Add(IssueGeste.Champ(SectionMention, ChampTypeMention, $"« {type} » change la date de péremption de l'inscription (Inscription.cs:461, :482-486) : " +
-                    "cette mention ne se saisit pas encore dans la V3 (lot 39 du plan)."));
-            else
+            string? texteParDefaut = null;
+            await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_VALEUR, R_TYPEMMA_TEXTE_PAR_DEFAUT FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct,
+                             new SqlParameter("@t", type)))
+                if (await r.ReadAsync(ct)) (typeValide, texteParDefaut) = (type, r.IsDBNull(1) ? null : r.GetString(1).Trim());
+            if (typeValide is null)
+                erreurs.Add(IssueGeste.Champ(SectionMention, typeOffice ? ChampNantissementJudiciaire : ChampTypeMention,
+                    $"« {ChampTypeMention} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
+            else if (typeOffice && texte.Length == 0)
             {
-                await using (var r = await geste.LireAsync("SELECT R_TYPEMMA_VALEUR FROM v2.TYPE_MMA WHERE R_TYPEMMA_VALEUR = @t", ct, new SqlParameter("@t", type)))
-                    if (await r.ReadAsync(ct)) typeValide = type;
-                if (typeValide is null)
-                    erreurs.Add(IssueGeste.Champ(SectionMention, ChampTypeMention, $"« {ChampTypeMention} » : {type} n'est pas un type de mention de la base du greffe (TYPE_MMA)."));
+                if (texteParDefaut is { Length: > 0 }) texte = texteParDefaut;
+                else erreurs.Add(IssueGeste.Champ(SectionMention, ChampTexteMention, $"La mention {MentionNjp} posée d'office n'a pas de texte par défaut dans la " +
+                                                                                    "base du greffe (TYPE_MMA) : saisissez son texte."));
             }
         }
         DateTime? date = null;
@@ -1337,7 +1464,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             date = CreationV2.Date(dateSaisie);
             if (date is null) erreurs.Add(IssueGeste.Champ(SectionMention, ChampDateMention, $"« {ChampDateMention} » : date illisible ({dateSaisie})."));
         }
-        return new MentionSaisie(typeValide, texte.Length > 0 ? texte : null, date, commentaire.Length > 0 ? commentaire : null);
+        return new MentionSaisie(typeValide, texte.Length > 0 ? texte : null, date, commentaire.Length > 0 ? commentaire : null,
+                                 caseVisible && typeValide == MentionNjp);
     }
 
     /// <summary>Un acte d'endettement saisi (lot 28 ; lot 38 : aussi chaque ligne des « Actes suivants ») : son code doit être un acte compatible avec le type
@@ -1933,6 +2061,17 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return await FacturationV2.CorrespondanceAsync(geste, code, date, ct) ?? code;
     }
 
+    /// <summary>Les inscriptions déjà écrites dans le lot de la demande mère <paramref name="idMere"/> (ses demandes filles CINS validées, DMND_ID_DMND_MERE)
+    /// et la date de la première (FirstInscription, PROC_CINSM.cs:641).</summary>
+    private static async Task<(int Nombre, DateTime? Premiere)> InscriptionsDuLotAsync(GesteEnCours geste, int idMere, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT COUNT(*), MIN(i.DateInscription) FROM v2.DEMANDE AS d JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR
+            WHERE d.DMND_ID_DMND_MERE = @m AND d.DMND_CODE_PROSS = @code
+            """, ct, new SqlParameter("@m", idMere), new SqlParameter("@code", CodeProcessus));
+        return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1)) : (0, null);
+    }
+
     /// <summary>La demande MÈRE du lot du geste : celle que la 1re ligne écrite du même lot a créée. Sa trace « a cree » porte l'identifiant du lot
     /// au journal des gestes, que les lignes suivantes retrouvent (comme EcrivainDepotsPcEnMasse.LotEnCoursAsync) ; null : pas de lot, ou aucune
     /// ligne écrite encore.</summary>
@@ -2185,7 +2324,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// tard à <paramref name="date"/>, sinon celle du défaut (type vide) ; sans aucune ligne pour ce paramètre (table absente ou coupée, comme sur la
     /// copie de dev), sa colonne d'origine dans TYPE_INSCRIPTION (GetOldParamName). Null : aucun.
     /// </summary>
-    private static async Task<string?> ParametreAsync(GesteEnCours geste, string type, string nom, DateTime date, CancellationToken ct)
+    internal static async Task<string?> ParametreAsync(GesteEnCours geste, string type, string nom, DateTime date, CancellationToken ct)
     {
         if (await DemandeClotureeV2.TableAsync(geste, "v2.INSCRIPTION_PARAMETRE", ct))
         {
@@ -2202,7 +2341,207 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return o.GetValue(0) switch { bool b => b ? "1" : "0", var v => Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim() };
     }
 
-    private static int Entier(string? valeur) => int.TryParse(valeur, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+    // ---------------------------------------------------------------- LOT 39 : éditions sur demande, choix des éditions, facture de la commande d'état
+
+    /// <summary>DMND_TEXTE_PARAMETRE de la demande (le choix des éditions, <see cref="TexteParametre"/>), si la base a la colonne.</summary>
+    private static async Task EcrireTexteParametreAsync(GesteEnCours geste, int idDemande, string texte, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_TEXTE_PARAMETRE"))
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_TEXTE_PARAMETRE = @t WHERE DMND_ID_DMND = @id", ct,
+                new SqlParameter("@t", System.Data.SqlDbType.VarChar, -1) { Value = texte }, new SqlParameter("@id", idDemande));
+    }
+
+    /// <summary>Le tribunal du greffe (ParametresInfoGreffe.NOM_TGI et ADRESSE_TGI, FT 17809) ; vides si la base ne les a pas (RIG v2 les pose tels quels).</summary>
+    private static async Task<(string Nom, string Adresse)> TribunalAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct);
+        if (!colonnes.Contains("NOM_TGI") || !colonnes.Contains("ADRESSE_TGI")) return ("", "");
+        await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(NOM_TGI), ''), ISNULL(RTRIM(ADRESSE_TGI), '') FROM v2.INFO_GREFFE", ct);
+        return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1)) : ("", "");
+    }
+
+    /// <summary>Les éditions sur demande retenues (OPEG_EDITIONS.GetEditions, OPEG_EDITIONS.cs:153-167) : INPI, certificat de mention en marge, certificat de
+    /// dépôt annexé au bordereau, demande de provision, réquisition de mention en marge, certificat de transfert de warrant.</summary>
+    private sealed record EditionsDemandees(bool Inpi, bool CertificatMention, bool Depot, bool Provision, bool Requisition, bool TransfertWarrant)
+    {
+        public static readonly EditionsDemandees Aucune = new(false, false, false, false, false, false);
+    }
+
+    /// <summary>
+    /// Les éditions sur demande de l'étape « Éditions », lues AVANT toute écriture. Une réclamation, une attente ou un refus n'en édite aucune
+    /// (DoGenererEditions n'est appelée qu'à la validation, PROC_CINS.cs:785-804) : cochées, elles sont en rouge. Le certificat de mention en marge est
+    /// coché d'office quand la mention est complète (SetEtatCertificatMentionMarge, OPEG_EDITIONS.cs:119-131), celui du transfert d'un warrant « par
+    /// transfert » (OpeWarrant_IsTransfertChangementValeur, :80-89) : « Sans … » les retire. La demande de provision ET le certificat de mention en marge
+    /// mettent tous deux la lettre LOT2_ARECLAE_4_IMP dans le dictionnaire des éditions de RIG v2 (PROC_INSCRIPTION_GENERIQUE.cs:929-940) : la clé en
+    /// double arrête sa validation -- la V3 le refuse au champ.
+    /// </summary>
+    private static EditionsDemandees LireEditionsDemandees(GesteEnCours geste, bool decision, bool mentionComplete, bool transfert, List<ChampEnErreur> erreurs)
+    {
+        bool C(string champ) => Coche(geste.Valeur(EditionsRcsV2.Etape, champ));
+        string[] aCocher = [EditionInpi, EditionDepot, EditionProvision, EditionRequisition];
+        if (decision)
+        {
+            foreach (var champ in aCocher.Where(C))
+                erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, champ, $"« {champ} » ne s'édite qu'à la validation de l'inscription (PROC_CINS.cs:785-804) : " +
+                                                                         "décochez-la pour une réclamation, une mise en attente ou un refus."));
+            return EditionsDemandees.Aucune;
+        }
+        var demandees = new EditionsDemandees(C(EditionInpi), mentionComplete && !C(SansCertificatMention), C(EditionDepot), C(EditionProvision),
+                                              C(EditionRequisition), transfert && !C(SansCertificatTransfert));
+        if (demandees is { Provision: true, CertificatMention: true })
+            erreurs.Add(IssueGeste.Champ(EditionsRcsV2.Etape, EditionProvision, "RIG v2 n'édite pas la demande de provision avec le certificat de mention en " +
+                "marge : tous deux posent la lettre LOT2_ARECLAE_4_IMP (PROC_INSCRIPTION_GENERIQUE.cs:929-940), et la clé en double arrête la validation. " +
+                $"Décochez « {EditionProvision} » ou cochez « {SansCertificatMention} »."));
+        return demandees;
+    }
+
+    /// <summary>Un article de titre contient-il déjà <paramref name="code"/> dans sa composition (PROC_CINS.cs:926-935, Article.LitComposition) ?
+    /// <paramref name="titre"/> est pris à sa version de <paramref name="date"/>, comme GetCodeArticle le rend.</summary>
+    private static async Task<bool> DansCompositionAsync(GesteEnCours geste, string titre, string code, DateTime date, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return false;
+        var version = await FacturationV2.CorrespondanceAsync(geste, titre, date, ct) ?? titre;
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) 1 FROM v2.ARTICLE_COMPOSITION AS c
+            JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_PERE JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
+            WHERE RTRIM(p.ARTCL_CODE_ARTICLE_RIG) = @t AND RTRIM(f.ARTCL_CODE_ARTICLE_RIG) = @c
+            """, ct, new SqlParameter("@t", version), new SqlParameter("@c", code));
+        return await r.ReadAsync(ct);
+    }
+
+    /// <summary>Les articles par défaut d'un type commandé dans l'état d'endettement (CommandeEtatEndettement.GetArticlesByCommande, CommandeEtatEndettement.cs:
+    /// 383-430) : le réglage REQUI_INS_&lt;type&gt; du greffe, sinon cet article. Absents : R (désactivé), E (compris dans P), X (traité à part).</summary>
+    private static readonly IReadOnlyDictionary<string, string> ArticlesEtatParType = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["N"] = "21-PNFCE", ["J"] = "21-PNNJE", ["V"] = "21-PNVFE", ["A"] = "21-PNFAE", ["B"] = "21-PNAGE", ["O"] = "21-PNMOE", ["S"] = "21-PNSSE",
+        ["M"] = "21-PNANE", ["T"] = "21-PNPTE", ["P"] = "21-PNPEE", ["C"] = "21-PNCBE", ["L"] = "21-PNLR", ["W"] = "21-PNWWE", ["I"] = "21-PNMIE",
+        ["D"] = "21-PNDCE", ["F"] = "21-PNPDE", ["K"] = "21-PNGSE", ["G"] = "21-PNGDE", ["Y"] = "21-PNSCE", ["H"] = "21-PNHFE", ["Z"] = "21-PNNJE",
+        ["Q"] = "21-PNHFE", ["JF"] = "21-PNGDE", ["NP"] = "21-PNGDE", ["SF"] = "21-PNGDE", ["SP"] = "21-PNGDE", ["SM"] = "21-PNGDE", ["WA"] = "21-PNGDE",
+        ["U"] = "21-PNINS",
+    };
+
+    /// <summary>
+    /// LA FACTURE DES COMMANDES D'ÉTAT (CommandeEtatEndettement.GenererLesArticlesCommandeEtatEndettement, CommandeEtatEndettement.cs:317-342, ajoutée aux
+    /// articles de l'inscription par PROC_CINS.DoGetArticles, PROC_CINS.cs:1025-1028) : pour chaque débiteur commandé (GetArticlesByCommande, :344-447),
+    /// regroupés par code dans sa commande -- le Kbis du dossier du PREMIER débiteur (KBIS et 213 ; KEIRL et 256 pour un I1 ou I2 ; KAC et 223 pour un AC) ;
+    /// le certificat de non-faillite (26-REQUI, 26-1, 26-2) ; chaque type de l'état (réglage REQUI_INS_&lt;type&gt;, sinon <see cref="ArticlesEtatParType"/>),
+    /// avec le titre 21-99 une fois pour J, A ou B sans N (FDNC 15434) ; X à part (REQUI_INS_X, 21-PNXE) ; l'envoi 802 si les frais postaux sont facturés.
+    /// Le nom du dossier du premier débiteur commente le Kbis, le 26-REQUI et les types (GetNomDossierByFirstDebiteur, Inscription.cs:608-610).
+    /// </summary>
+    private static async Task<List<FacturationV2.ArticleDemande>> ArticlesCommandesAsync(GesteEnCours geste, DossierDebiteur premier,
+        IEnumerable<(CommandeSaisie Commande, string[] Types)> commandes, bool fraisPostaux, CancellationToken ct)
+    {
+        var resultat = new List<FacturationV2.ArticleDemande>();
+        var nomDossier = premier.IdDossier == 0 ? "" : premier.Denomination.Length > 0 ? premier.Denomination : $"{premier.Patronyme} {premier.Prenom}".Trim();
+        string typeRcs = "";
+        if (premier.IdDossier != 0)
+            await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(TypeRcs), '') FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", premier.IdDossier)))
+                if (await r.ReadAsync(ct)) typeRcs = r.GetString(0);
+        foreach (var (c, types) in commandes)
+        {
+            var articles = new List<FacturationV2.ArticleDemande>();
+            void Gerer(string code, string commentaire)
+            {
+                var i = articles.FindIndex(a => a.Code == code);
+                if (i < 0) articles.Add(new(code, 1, commentaire));
+                else articles[i] = articles[i] with { Quantite = articles[i].Quantite + 1 };
+            }
+            if (c.Kbis)
+            {
+                var (kbis, extrait) = typeRcs is "I1" or "I2" ? ("KEIRL", "256") : typeRcs == "AC" ? ("KAC", "223") : ("KBIS", "213");
+                articles.Add(new(kbis, 1, nomDossier));
+                articles.Add(new(extrait, 1, ""));
+            }
+            if (c.Certificat)
+            {
+                articles.Add(new("26-REQUI", 1, nomDossier));
+                articles.Add(new("26-1", 1, ""));
+                articles.Add(new("26-2", 1, ""));
+            }
+            var njaFait = types.Any(x => string.Equals(x, "N", StringComparison.OrdinalIgnoreCase));
+            foreach (var type in types.Select(x => x.ToUpperInvariant()))
+            {
+                if (!ArticlesEtatParType.TryGetValue(type, out var parDefaut)) continue;
+                Gerer(await FacturationV2.ReglageAsync(geste, $"REQUI_INS_{type}", ct) is { Length: > 0 } regle ? regle : parDefaut, nomDossier);
+                if (type is "J" or "A" or "B" && !njaFait) { Gerer("21-99", nomDossier); njaFait = true; }
+            }
+            foreach (var _ in types.Where(x => string.Equals(x, "X", StringComparison.OrdinalIgnoreCase)))
+                Gerer(await FacturationV2.ReglageAsync(geste, "REQUI_INS_X", ct) is { Length: > 0 } regleX ? regleX : "21-PNXE", nomDossier);
+            if (fraisPostaux) Gerer("802", "");
+            resultat.AddRange(articles);
+        }
+        return resultat;
+    }
+
+    /// <summary>
+    /// LE CHOIX DES ÉDITIONS GARDÉ DANS LA DEMANDE (PROC_INSCRIPTION_GENERIQUE.SauveEditionsInscription, :844-857, à la préparation du tableau des éditions,
+    /// :737-742, pour toute décision) : DMND_TEXTE_PARAMETRE reçoit EditionsInscription sérialisé comme RIG v2 (AmiSerialisation.SerializeObjetToString ;
+    /// EditionsInscription.Xml.cs) -- les éditions de l'étape (OPEG_EDITIONS.GetEditions : la lettre d'envoi, le récépissé, le bordereau toujours vrai, le
+    /// certificat de déclaration de créance pour un D), une entrée par débiteur et sa commande d'état (OPEG_DEBITEUR.GetEditionsCommandesEtatsDebiteur,
+    /// :672-684), le bateau vide (non repris), puis les libellés cochés. Forme mesurée sur D2632300111 de la copie de RIG_DEV (09/12/2026) : en-tête UTF-8,
+    /// fins de ligne CRLF, deux espaces d'indentation, les textes nuls omis, 74 sauts de ligne pour un débiteur sans commande.
+    /// </summary>
+    private static string TexteParametre(EditionsDemandees e, bool lettreEnvoi, bool recepisse, string typeInscription,
+                                         IReadOnlyList<(int Ordre, CommandeSaisie? Commande, string Types)> debiteurs)
+    {
+        static string B(bool v) => v ? "true" : "false";
+        var x = new System.Text.StringBuilder();
+        void L(int retrait, string ligne) => x.Append(new string(' ', retrait * 2)).Append(ligne).Append("\r\n");
+        // Les éditions de l'étape, dans l'ordre des propriétés d'EditionsCommandeEtats (EditionsInscription.Xml.cs:20-57) et leurs libellés (Description).
+        (string Nom, string Libelle, bool Valeur)[] etape =
+        [
+            ("CertificatInpi", "Certificat Inpi", e.Inpi), ("CertificatMma", "Certificat de mention en marge", e.CertificatMention),
+            ("CertificatDepotBordereau", "Certificat de dépôt annexé au bordereau", e.Depot), ("RecepisseInscription", "Récépissé d'inscription", recepisse),
+            ("LettreEnvoi", "Lettre d'envoi", lettreEnvoi), ("DemandeProvision", "Demande de provision", e.Provision),
+            ("RequisitionMma", "Réquisition de mention en marge", e.Requisition), ("RequisitionMmaEtCourrierType", "Réquisition de mention marge et courrier type", false),
+            ("CertificatDeclarationCreance", "Certificat déclaration de créance", typeInscription == "D"),
+            ("BordereauNumerisation", "Bordereau de numérisation", true), ("CertificatTransfertWA", "Certificat transfert warrant agricole", e.TransfertWarrant),
+        ];
+        void Commande(int retrait, IEnumerable<(string Nom, string Libelle, bool Valeur)> editions, bool etat, bool kbis, bool certificat, string? types)
+        {
+            foreach (var (nom, _, valeur) in editions) L(retrait, $"<{nom}>{B(valeur)}</{nom}>");
+            L(retrait, $"<EtatEndettement>{B(etat)}</EtatEndettement>");
+            L(retrait, $"<KbisCheckedCommandeEtatEndettement>{B(kbis)}</KbisCheckedCommandeEtatEndettement>");
+            L(retrait, $"<CertifNonFailliteCheckedCommandeEtatEndettement>{B(certificat)}</CertifNonFailliteCheckedCommandeEtatEndettement>");
+            if (types is not null) L(retrait, types.Length == 0 ? "<TypeInsCommandeEtatEndettement />" : $"<TypeInsCommandeEtatEndettement>{System.Security.SecurityElement.Escape(types)}</TypeInsCommandeEtatEndettement>");
+            L(retrait, "<AllTypeInsCheckCommandeEtatEndettement>false</AllTypeInsCheckCommandeEtatEndettement>");
+            L(retrait, "<EtatEndettementBateau>false</EtatEndettementBateau>");
+        }
+        var aucune = etape.Select(t => (t.Nom, t.Libelle, false)).ToArray();
+        x.Append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
+        L(0, "<EDITIONS_INSCRIPTION xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">");
+        L(1, "<EDITIONS_COMMANDES_ETATS>");
+        Commande(2, etape, false, false, false, null);
+        L(1, "</EDITIONS_COMMANDES_ETATS>");
+        foreach (var (ordre, commande, types) in debiteurs)
+        {
+            L(1, "<EDITIONS_DEBITEURS>");
+            L(2, $"<NumOrdreDebiteur>{ordre.ToString(CultureInfo.InvariantCulture)}</NumOrdreDebiteur>");
+            L(2, "<CommandeEtats>");
+            Commande(3, aucune, commande is not null, commande?.Kbis == true, commande?.Certificat == true, commande is null ? "" : types);
+            L(2, "</CommandeEtats>");
+            L(1, "</EDITIONS_DEBITEURS>");
+        }
+        L(1, "<EDITIONS_BATEAU>");
+        L(2, "<CommandeEtats>");
+        Commande(3, aucune, false, false, false, null);
+        L(2, "</CommandeEtats>");
+        L(1, "</EDITIONS_BATEAU>");
+        var cochees = etape.Where(t => t.Valeur).Select(t => t.Libelle).ToList();
+        foreach (var liste in new[] { "EditionsChecked", "EditionsCommandesEtatsChecked" })
+        {
+            if (cochees.Count == 0) { L(1, $"<{liste} />"); continue; }
+            L(1, $"<{liste}>");
+            foreach (var libelle in cochees) L(2, $"<string>{System.Security.SecurityElement.Escape(libelle)?.Replace("&apos;", "'")}</string>");
+            L(1, $"</{liste}>");
+        }
+        L(1, "<EditionsDebiteursChecked />");
+        L(1, "<EditionsBateauChecked />");
+        x.Append("</EDITIONS_INSCRIPTION>");
+        return x.ToString();
+    }
+
+    internal static int Entier(string? valeur) => int.TryParse(valeur, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     private static string? Vide(string valeur) => valeur.Length > 0 ? valeur : null;
 }
