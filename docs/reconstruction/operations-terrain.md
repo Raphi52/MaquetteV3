@@ -34,7 +34,7 @@ Lecture de la colonne « Écran V3 » :
 
 | Opération | Codes du terrain | Écrans rangés (code V3) |
 |---|---|---|
-| Formalités | B1_T, B2, D1, MB1, REPRIPM | Demandes reçues (PROC_DEMANDE, fait main), Commandes web (PROC_COMMANDES_WEB, fait main, écran propre à NéoRIG), Ouvrir un dossier (OUVERTURE_DOSSIER, fait main), Dossier RCS (lit), Mentions en marge, Diligences RCS, Édition interne d'un Kbis (lit + écrit) |
+| Formalités | B1_T, B2, D1, MB1, REPRIPM | Demandes reçues (PROC_DEMANDE, fait main), Commandes web (PROC_COMMANDES_WEB, fait main, écran propre à NéoRIG), Ouvrir un dossier (OUVERTURE_DOSSIER, fait main), Dossier RCS (lit), Mentions en marge, Diligences RCS, Édition interne d'un Kbis (lit + écrit), Reprise d'une personne morale (REPRIPM, lit + écrit, ajoutée le 08/12/2026 et rangée au menu « Dossiers RCS » du lot 32, « Formalités » étant plein ; pas de facture, comme RIG v2 ; alerte 223 au compte réel, une reprise validée n'y compte plus ; historique RBE non chargé, le flux RBE_HISTO n'existe pas dans la V3 : une demande qui porte des bénéficiaires RBE est refusée, son numéro en rouge, et l'agent la valide encore dans RIG v2 — reste à faire, hors lot 35) |
 | DCA | DCA, DCADEMAT | Comptes annuels, Relances, Injonctions, Bilans en rejet (lit + écrit), Chiffres d'un dossier (lit) |
 | DBE | DBE | Dépôts bénéficiaires, Relances, Injonctions, Rappels RBE, Bénéficiaires d'un dossier (lit + écrit), Divergences BEN, Rechercher un bénéficiaire (lit) |
 | DAS | DAS | Dépôts d'actes RCS, Actes rejetés, Actes web non transmis (lit + écrit), Rétention d'actes (lit), Actes numérisés (fait main) |
@@ -45,7 +45,7 @@ Lecture de la colonne « Écran V3 » :
 | Injonctions de payer | IPE | Injonction de payer, Injonctions en attente, Suivi des préventions (lit + écrit) |
 | Suivis | SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, REQUETES | Suivi dématérialisation, Demandes FNIG, Retours LRAR, Requêtes métier (lit + écrit), Notifications (lit), Coffre-fort (fait main) |
 
-60 écrans, tous déjà présents dans la V3 : 49 génériques branchés sur la base, 11 faits main.
+61 écrans, tous déjà présents dans la V3 : 50 génériques branchés sur la base, 11 faits main.
 DCADEMAT n'a pas besoin d'écran à lui : « Comptes annuels » (PROC_DCA) lit les demandes `DCA` et `DCADEMAT`,
 les secondes dans le groupe « Dématérialisé (INPI, CREFO) » (`Serveur/Socle/EcransGeneres/LecteurComptesAnnuels.cs`).
 PRECAB et RETCAB n'ont pas d'écran propre dans RIG v2 : le cabinet du juge passe par
@@ -66,7 +66,7 @@ PRECAB et RETCAB n'ont pas d'écran propre dans RIG v2 : le cabinet du juge pass
 
 | Code | Constat |
 |---|---|
-| A1_C, B1_C, MB2B1 | Introuvables dans le code mais **présents** dans le catalogue des processus (immatriculation commerçant, immatriculation société, transformation B2 en B1) : rangés avec les Formalités, comme B1_T et B2 |
+| A1_C, B1_C, MB2B1 | Introuvables dans le code mais **présents** dans le catalogue des processus (immatriculation commerçant, immatriculation société, transformation B2 en B1) : rangés avec les Formalités, comme B1_T et B2. **A1_C et B1_C ne sont pas douteux** : RIG v2 les traite par son moteur de formalités (étapes du catalogue et unités de traitement ULT, pas une classe PROC_), et ce sont les immatriculations les plus fréquentes : 5 648 A1_C et 3 582 B1_C dans RIG_DEV depuis 2025, contre 315 B1_T (`DEMANDE.DMND_CODE_PROSS`, lu le 08/12/2026). |
 | MBE, MSTA, PLEG | Ni dans le code, ni dans le catalogue des processus de RIG_DEV : à faire préciser au greffe |
 | MESIN, REDA, VJUD | Cités en retour positif, sans tâche : gardés dans leur opération |
 

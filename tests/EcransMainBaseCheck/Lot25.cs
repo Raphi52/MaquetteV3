@@ -635,6 +635,284 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             LigneAttendue("P3500306", "PC JOINTE", Date(20), "- M LIQUIDATEUR A", pcJointes: "* P3500305"));
         Exiger(ecartsC.Count == 0, $"Liste préparatoire, PC enrichies : principale et jointe, dirigeants (ordre NUM_ORDRE, adresse et sans adresse), " +
                                    $"juges JC puis JCT hors mission exclu, mandataire hors mission rendu dans Liquidateurs ({string.Join(" ; ", ecartsC)})");
+
+        await EnrolementSurRequeteAsync();
+    }
+
+    // fix-ok: ajout, pas un correctif -- lot 36 (plan-0b5d53ce, 08/12/2026) : AJOUT de la section 8 (« Enrôlement sur requête », mode 2 de RIG v2)
+    // et de ses aides ; les sections 1 à 7 ne changent pas.
+
+    /// <summary>Le geste « Enrôlement sur requête » d'UNE PC (route POST, comme le pont l'envoie ligne par ligne).</summary>
+    private async Task<(HttpStatusCode Statut, ResultatGeste? R)> Requete(int idPc, Dictionary<string, string> valeurs)
+    {
+        var reponse = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesCloture.EnrolementRequete, Greffe),
+            new GesteEcran(TypeGeste.Creer, [idPc.ToString(CultureInfo.InvariantCulture)], valeurs) { Nom = "Enrôlement sur requête" }, Json);
+        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ResultatGeste>(Json));
+    }
+
+    /// <summary>Les valeurs d'une requête valable (clés « Section › champ » de RoutesCloture), à compléter ou défaire par le cas.</summary>
+    private Dictionary<string, string> RequeteValable(string acte, string demandeur, bool facturer = false) => new()
+    {
+        [GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampSaisine)] = Jour.AddDays(-5).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        [GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampDateActe)] = Jour.AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        [GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampActe)] = acte,
+        [GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampNature)] = "EXAMCLO36",
+        [GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampDemandeur)] = demandeur,
+        [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non",
+    };
+
+    /// <summary>Les écritures d'une requête : instances, parties, demandes CLOT, évènements, factures (comptées avant et après un refus).</summary>
+    private async Task<string> EcritsRequete() => await Lire(
+        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.INSTANCE)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE)) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CLOT')) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.FACTURE))");
+
+    /// <summary>Un refus d'une requête : 422, les champs rouges attendus (leurs clés), et RIEN d'écrit.</summary>
+    private async Task RefusRequete(int idPc, Dictionary<string, string> valeurs, string quoi, params string[] champs)
+    {
+        var avant = await EcritsRequete();
+        var (statut, r) = await Requete(idPc, valeurs);
+        var apres = await EcritsRequete();
+        var rouges = r?.Erreurs.Select(e => e.Champ).ToHashSet() ?? [];
+        Exiger(statut == HttpStatusCode.UnprocessableEntity && r is { Fait: false } && champs.All(rouges.Contains) && apres == avant,
+            $"Requête, refus : {quoi} -> 422, champs rouges {string.Join(", ", champs)} et RIEN d'écrit (rendu {(int)statut}, rouges [{string.Join(", ", rouges)}], " +
+            $"« {r?.Message} », écrits {avant} -> {apres})");
+    }
+
+    /// <summary>
+    /// 8. L'ENRÔLEMENT SUR REQUÊTE (mode 2 de RIG v2, OPE_ENROLEMENT_REQUETE.cs ; EcritureCloture.EnrolerRequeteAsync). Une requête par PC : ses refus
+    /// en rouge champ par champ (et RIEN d'écrit), ses jumeaux acceptés -- un acte à lien ADJ (demandeur saisi : un dossier RCS ; défendeur : la PC),
+    /// un acte du débiteur (lien PC : le demandeur proposé n° 1, la convocation, pas de défendeur) --, la facture refusée en rouge (sans compte PC,
+    /// sans article), le lot de deux PC par le pont (une écrite, une rouge sur son champ), puis le récapitulatif et son fichier de données.
+    /// Identifiants : 3 600 000 et suivants (lot 36).
+    /// </summary>
+    private async Task EnrolementSurRequeteAsync()
+    {
+        await Sql("""
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NOM_DEBITEUR_PRINCIPAL') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NOM_DEBITEUR_PRINCIPAL varchar(250) NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_ADRBS') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_ADRBS int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_RPRTR') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_RPRTR int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_CLIEN') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_CLIEN int NULL;
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_DATE_OUVERTURE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_DATE_OUVERTURE datetime NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_NUM_ROLE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_NUM_ROLE varchar(10) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_INSTANCE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NATURE_AFF') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NATURE_AFF varchar(10) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_ACTE_PRO') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_ACTE_PRO varchar(10) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NUM_REPERTOIRE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NUM_REPERTOIRE bit NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NAT_AFF_PART') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NAT_AFF_PART varchar(5) NULL;
+            IF COL_LENGTH('v2.LIEN_CODEACTEPROCE_ENTITEPC', 'LCAPE_LST_ENTITE_PC') IS NULL ALTER TABLE v2.LIEN_CODEACTEPROCE_ENTITEPC ADD LCAPE_LST_ENTITE_PC varchar(100) NULL;
+            IF COL_LENGTH('v2.LIEN_CODEACTEPROCE_ENTITEPC', 'LCAPE_TYPE_DEPOSANT_GED_CODE') IS NULL ALTER TABLE v2.LIEN_CODEACTEPROCE_ENTITEPC ADD LCAPE_TYPE_DEPOSANT_GED_CODE varchar(50) NULL;
+            IF OBJECT_ID(N'v2.NATURE_AFFAIRE') IS NULL CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY);
+            IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
+                CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NOT NULL, CEPAR_TYPE_EP varchar(1) NOT NULL,
+                    CEPAR_CODE_ARTICLE varchar(20) NOT NULL, CEPAR_NOMBRE varchar(20) NULL, CEPAR_CONDITION varchar(255) NULL, CEPAR_NUM_ORDRE smallint NULL);
+            IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_NOM_DEPOSANT_GED') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_NOM_DEPOSANT_GED varchar(100) NULL;
+            IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_ID_DEPOSANT_GED') IS NULL ALTER TABLE v2.EVENEMENT_PROCEDURE ADD EVNPR_ID_DEPOSANT_GED int NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_SIREN') IS NULL ALTER TABLE v2.PARTIE ADD PRT_SIREN varchar(14) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_EDITION_JUGEMENT varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_EDITION_JUGEMENT varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_MODE_PRESENTATION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MODE_PRESENTATION varchar(1) NULL;
+            IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(36) NULL;
+            -- Les colonnes des parties possibles d'une PC (GetPartiesPossiblesFromPC), celles de RIG_DEV (copie de dev lue le 09/12/2026).
+            IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_ID_ADRBS') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_ID_ADRBS int NULL;
+            IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_SIREN') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_SIREN varchar(14) NULL;
+            IF COL_LENGTH('v2.DIRIGEANT_PC', 'DRGPC_NUM_SIREN') IS NULL ALTER TABLE v2.DIRIGEANT_PC ADD DRGPC_NUM_SIREN varchar(14) NULL;
+            IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_AVEC_DEPOT') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_AVEC_DEPOT bit NULL;
+            IF COL_LENGTH('v2.CODE_EVE_PRO', 'R_CODEEVEPRO_CATEGORIE_DEPOT_INS') IS NULL ALTER TABLE v2.CODE_EVE_PRO ADD R_CODEEVEPRO_CATEGORIE_DEPOT_INS varchar(3) NULL;
+            -- Les décisions d'une instance (Instance.JugéeEtTerminée : l'instance de clôture « en cours »), aux colonnes de RIG_DEV.
+            IF OBJECT_ID(N'v2.TYPE_DECISION') IS NULL CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.TYPE_DECISION', 'R_TYPEDECISI_ADD_EXPERTISE') IS NULL ALTER TABLE v2.TYPE_DECISION ADD R_TYPEDECISI_ADD_EXPERTISE bit NULL;
+            IF OBJECT_ID(N'v2.DECISION_JUDICIAIRE') IS NULL CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_INSTN') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_INSTN int NULL;
+            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_TYPE_DECISION') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_TYPE_DECISION varchar(10) NULL;
+            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_AVANT_DIRE_DROIT') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_AVANT_DIRE_DROIT varchar(1) NULL;
+            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_LIBELLE_ECRAN varchar(100) NULL;
+            IF OBJECT_ID(N'v2.INTERVENANT_PC') IS NOT NULL AND COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_DATE_FIN') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_DATE_FIN datetime NULL;
+            IF OBJECT_ID(N'v2.INTERVENANT_PC') IS NOT NULL AND COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_COMPLEMENT_NOM') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_COMPLEMENT_NOM varchar(100) NULL;
+            IF OBJECT_ID(N'v2.INTERVENANT_PC') IS NOT NULL AND COL_LENGTH('v2.INTERVENANT_PC', 'INTRP_ID_ADRBS') IS NULL ALTER TABLE v2.INTERVENANT_PC ADD INTRP_ID_ADRBS int NULL;
+            """, []);
+        // Le code affaire de la requête (FCLOT36 : rôle de la série JRQ36, répertoire JGAFF, l'évènement de création CLOTREQ à pièce numérisée, comme
+        // NGFREQ de RIG_DEV), deux actes (QAD36 lié à ADJ36 : un demandeur hors PC, la PC en défendeur ; DEB lié à PC : la requête du débiteur), une
+        // nature, et six PC ouvertes après 2006, chacune avec son 4CLO futur ; 3600101 au forfait, 3600104 sans compte PC.
+        await Sql("""
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JRQ36')
+                INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JRQ36', YEAR(@jour), 'LC', 4, 'RQ36', 5, 1);
+            IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JGAFF')
+                INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, TailleChrono, Debut) VALUES ('JGAFF', YEAR(@jour), 'AC', 4, 6, 1);
+            -- Le banc du lot 20 a posé CLOT_CODE_AFFAIRE (FCLOT20) : la section le change, puis le remet à sa fin (8g).
+            UPDATE soc.Reglage SET Valeur = 'FCLOT36', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'CLOT_CODE_AFFAIRE';
+            IF @@ROWCOUNT = 0 INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CLOT_CODE_AFFAIRE', 'CLOT : code affaire de la clôture sur requête', 'FCLOT36');
+            INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_CODE_EVE_PRO_CREA, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
+                R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART) VALUES ('FCLOT36', 'CLOTREQ', 'JRQ36', '08', 1, '0A');
+            UPDATE v2.CODE_EVE_PRO SET R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES = 1, R_CODEEVEPRO_NATURE_DOC_GED = 'REQUETE', R_CODEEVEPRO_TYPE_DEPOSANT_GED = 'MANDATAIRE'
+                WHERE R_CODEEVEPRO_VALEUR = 'CLOTREQ';
+            INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR, R_CODEACTEPR_ENTITEPC_DEMANDEUR) VALUES ('QAD36', 'ADJ36');
+            INSERT INTO v2.LIEN_CODEACTEPROCE_ENTITEPC (LCAPE_CODE, LCAPE_LST_ENTITE_PC, LCAPE_TYPE_DEPOSANT_GED_CODE) VALUES ('ADJ36', NULL, 'ADMINISTRATEUR');
+            INSERT INTO v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR) VALUES ('EXAMCLO36');
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_ID_RPRTR, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
+                PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE, PRCLL_ID_CLIEN) VALUES
+                (3600101, 2700001, 2700001, 'P3600101', 'REQUETE BANC', 0, NULL, 1, '2020-01-15', NULL),
+                (3600102, 2700001, 2700001, 'P3600102', 'REQUETE DEBITEUR', 0, NULL, 0, '2020-01-15', NULL),
+                (3600103, 2700001, 2700001, 'P3600103', 'REQUETE FAUTIVE', 0, NULL, 0, '2020-01-15', NULL),
+                (3600104, 2700001, 2700001, 'P3600104', 'REQUETE A FACTURER', 0, NULL, 0, '2020-01-15', NULL),
+                (3600105, 2700001, 2700001, 'P3600105', 'LOT BONNE', 0, NULL, 1, '2020-01-15', NULL),
+                (3600106, 2700001, 2700001, 'P3600106', 'LOT FAUTIVE', 0, NULL, 1, '2020-01-15', NULL),
+                (3600107, 2700001, 2700001, 'P3600107', 'PAR NUMERO', 0, NULL, 1, '2020-01-15', NULL);
+            INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
+                VALUES (3600901, 3600101, '4CLOT', @jour, 0, 0, @j30), (3600902, 3600102, '4CLOT', @jour, 0, 0, @j30), (3600903, 3600103, '4CLOT', @jour, 0, 0, @j30),
+                       (3600904, 3600104, '4CLOT', @jour, 0, 0, @j30), (3600905, 3600105, '4CLOT', @jour, 0, 0, @j30), (3600906, 3600106, '4CLOT', @jour, 0, 0, @j30),
+                       (3600907, 3600107, '4CLOT', @jour, 0, 0, @j30);
+            """, [("@jour", Jour), ("@j30", Jour.AddDays(30))]);
+        const string Demandeur = "Requête › Demandeur";
+
+        // 8a. Une requête fautive : saisine vide, acte postérieur à l'enrôlement, nature inconnue, demandeur illisible -- chaque champ rouge, rien d'écrit.
+        var fautive = RequeteValable("QAD36", "PAS UN DOSSIER");
+        fautive[GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampSaisine)] = "";
+        fautive[GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampDateActe)] = Jour.AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        fautive[GesteEcran.Cle(RoutesCloture.SectionRequete, RoutesCloture.ChampNature)] = "INCONNUE";
+        await RefusRequete(3600103, fautive, "quatre champs fautifs", "Requête › Saisine tribunal", "Requête › Date de l'acte", "Requête › Nature affaire", Demandeur);
+        // ... et une audience à moitié saisie (classement sans date) : rouge sur la date d'audience.
+        var sansDate = RequeteValable("QAD36", "2019B27001");
+        sansDate[GesteEcran.Cle(RoutesCloture.SectionAudience, RoutesCloture.ChampClassement)] = "RE79";
+        await RefusRequete(3600103, sansDate, "classement sans date d'audience", "Audience › Date d'audience");
+
+        // 8b. Le jumeau accepté (acte QAD36, lien ADJ36 : aucune partie ADJ36 sur la PC) : le demandeur saisi par le n° de gestion de son dossier RCS
+        // (la partie D liée au dossier, comme la PARTIE 1055315 de RIG_DEV), la PC en défendeur F, la demande CLOT validée liée (2J, 2P), l'évènement
+        // de création CLOTREQ survenu (déposant « AUTRE » et le nom du demandeur, comme NGFREQ 1718574), le 4CLO survenu, pas de facture (forfait).
+        var (statutB, rB) = await Requete(3600101, RequeteValable("QAD36", "2019B27001"));
+        Exiger(statutB == HttpStatusCode.OK && rB is { Fait: true, Ids.Length: 1 } && (rB.Message ?? "").Contains("procédure au forfait, sans facture", StringComparison.Ordinal),
+            $"Requête QAD36 (demandeur dossier 2019B27001) : 200, une instance, au forfait sans facture (rendu {(int)statutB} « {rB?.Message} »)");
+        var instB = rB?.Ids.FirstOrDefault() ?? "0";
+        var instance = await Lire("""
+            SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_NAT_AFF_PART + '|' + INSTN_CODE_ACTE_PROCE + '|' + INSTN_TYPE_INSTANCE + '|' +
+                   CONVERT(varchar(10), INSTN_DATE_SAISINE_GREFFE, 23) + '|' + CONVERT(varchar(10), INSTN_DATE_ACTE, 23) + '|' + CONVERT(varchar(10), INSTN_DATE_ENROLEMENT, 23) + '|' +
+                   CASE WHEN INSTN_NUM_ROLE LIKE 'RQ36%' AND INSTN_NUM_REP_GENERAL IS NOT NULL THEN 'numerotee' ELSE 'NON' END + '|' + CONVERT(varchar(10), INSTN_ID_PRCLL)
+            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            """, ("@i", instB));
+        string J(int jours) => Jour.AddDays(jours).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Exiger(instance == $"FCLOT36|EXAMCLO36|0A|QAD36|08|{J(-5)}|{J(-6)}|{J(0)}|numerotee|3600101",
+            $"Requête QAD36 : l'instance (code, nature, acte, type, saisine, acte, enrôlement du jour, rôle JRQ36 et répertoire, PC) ({instance})");
+        var parties = await Lire("""
+            SELECT STRING_AGG(PRT_QUALIF_PARTIE + ':' + CONVERT(varchar(5), PRT_NUM_ORDRE) + ':' + ISNULL(PRT_CIVILITE, '') + ':' + ISNULL(CONVERT(varchar(10), PRT_ID_DSRCS), '') + ':' +
+                   ISNULL(CONVERT(varchar(10), PRT_ID_RPRTR), '') + ':' + ISNULL(PRT_SIREN, '') + ':' + ISNULL(PRT_MODE_PRESENTATION, '') + ':' + PRT_DESIGNATION, '|')
+                   WITHIN GROUP (ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE)
+            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i
+            """, ("@i", instB));
+        Exiger(parties.StartsWith("D:1:PM:2700001:2700001:412700001:A:", StringComparison.Ordinal) && parties.Contains("ALPHA BASE SARL", StringComparison.Ordinal)
+               && parties.EndsWith("|F:1:PM:2700001:2700001:412700001:A:REQUETE BANC", StringComparison.Ordinal),
+            $"Requête QAD36 : le demandeur D lié au dossier 2700001 (entreprise, SIREN), la PC en défendeur F (son dossier, son entreprise) ({parties})");
+        var demande = await Lire("""
+            SELECT d.DMND_ETAT_DEMANDE + '|' + CASE WHEN d.DMND_NOM = i.INSTN_NOM_COURANT THEN 'nom' ELSE 'NON' END + '|' + d.DMND_NUM_INDICATIF + '|' +
+                   (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR + '=' + DSSDM_VALEUR_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = d.DMND_ID_DMND)
+            FROM v2.INSTANCE AS i JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND d.DMND_CODE_PROSS = 'CLOT' WHERE i.INSTN_ID_INSTN = @i
+            """, ("@i", instB));
+        var role = await Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instB));
+        Exiger(demande == $"V|nom|{role}|2J={instB},2P=3600101",
+            $"Requête QAD36 : la demande CLOT validée, au nom de l'instance, indicatif le rôle, liée à l'instance et à la PC ({demande})");
+        var creation = await Lire("""
+            SELECT CONVERT(varchar(10), EVNPR_DATE, 23) + '|' + CONVERT(varchar(1), EVNPR_SURVENU) + '|' + ISNULL(EVNPR_TYPE_DEPOSANT_GED, '') + '|' +
+                   CASE WHEN EVNPR_NOM_DEPOSANT_GED LIKE '%ALPHA BASE SARL%' THEN 'demandeur' ELSE ISNULL(EVNPR_NOM_DEPOSANT_GED, '') END
+            FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = 'CLOTREQ'
+            """, ("@i", instB));
+        Exiger(creation == $"{J(0)}|1|AUTRE|demandeur", $"Requête QAD36 : l'évènement de création CLOTREQ survenu à l'enrôlement, déposant AUTRE et le nom du demandeur ({creation})");
+        var examen = await Lire("SELECT CONVERT(varchar(1), EVNPR_SURVENU) + '|' + CONVERT(varchar(10), EVNPR_DATE, 23) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 3600901");
+        var convocationB = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = 'CLOTCONV3'", ("@i", instB));
+        Exiger(examen == $"1|{J(0)}" && convocationB == "0",
+            $"Requête QAD36 : le 4CLO de la PC survenu du jour ({examen}) ; pas de convocation, la requête n'est pas celle du débiteur ({convocationB})");
+
+        // 8c. La requête du DÉBITEUR (acte DEB, lien PC) : sans demandeur, le refus rouge propose les parties de la PC (« 1 = … ») ; « 1 » choisit le
+        // débiteur, sans défendeur (:333-338) ; la convocation CLOTCONV3 survient à l'enrôlement, liée à la demande (2V).
+        await RefusRequete(3600102, RequeteValable("DEB", ""), "requête du débiteur sans demandeur", Demandeur);
+        var (_, rPropose) = await Requete(3600102, RequeteValable("DEB", ""));
+        Exiger((rPropose?.Erreurs.FirstOrDefault(e => e.Champ == Demandeur)?.Message ?? "").Contains("1 = REQUETE DEBITEUR (débiteur)", StringComparison.Ordinal),
+            $"Requête du débiteur : le refus propose la PC comme RIG v2 (GetPartiesPossiblesFromPC) (« {rPropose?.Erreurs.FirstOrDefault()?.Message} »)");
+        var (statutC, rC) = await Requete(3600102, RequeteValable("DEB", "1"));
+        var instC = rC?.Ids.FirstOrDefault() ?? "0";
+        var partiesC = await Lire("SELECT STRING_AGG(PRT_QUALIF_PARTIE + ':' + PRT_DESIGNATION, '|') FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ("@i", instC));
+        var convocationC = await Lire("""
+            SELECT CONVERT(varchar(10), e.EVNPR_DATE, 23) + '|' + CASE WHEN EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS dd WHERE dd.DSSDM_CODE_SEQUENCEUR = '2V'
+                   AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(10), e.EVNPR_ID_EVNPR)) THEN '2V' ELSE 'sans lien' END
+            FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = @i AND e.EVNPR_CODE_EVE_PRO = 'CLOTCONV3'
+            """, ("@i", instC));
+        Exiger(statutC == HttpStatusCode.OK && rC is { Fait: true } && partiesC == "D:REQUETE DEBITEUR" && convocationC == $"{J(0)}|2V",
+            $"Requête du débiteur « 1 » : 200, le débiteur seul en demandeur ({partiesC}), sa convocation du jour liée (2V) ({convocationC}) (« {rC?.Message} »)");
+
+        // 8d. LA FACTURE (bouton FACTURATION, PC hors forfait) : sans compte PC, rouge sur « Client à facturer » ; avec un compte PC mais sans article
+        // paramétré sur les évènements de l'enrôlement et sans article saisi, rouge sur « Articles » ; rien d'écrit. Facturation relâchée : enrôlée.
+        await RefusRequete(3600104, RequeteValable("QAD36", "2019B27001", facturer: true), "facture sans compte PC", "Facturation › Client à facturer");
+        await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_CLIEN = (SELECT TOP (1) Id FROM rec.Client ORDER BY Id) WHERE PRCLL_ID_PRCLL = 3600104", []);
+        await RefusRequete(3600104, RequeteValable("QAD36", "2019B27001", facturer: true), "facture sans article", "Facturation › Articles");
+        var (statutD, rD) = await Requete(3600104, RequeteValable("QAD36", "2019B27001"));
+        Exiger(statutD == HttpStatusCode.OK && rD is { Fait: true } && (rD.Message ?? "").Contains("sans facture (FACTURATION relâché)", StringComparison.Ordinal),
+            $"Requête facture relâchée : le jumeau accepté, enrôlé sans facture (rendu {(int)statutD} « {rD?.Message} »)");
+
+        // 8e. PAR LOT, par le pont (EcranCloture.EnrolerRequetesAsync, ce que l'écran appelle) : deux PC, la seconde fautive sur son acte. La première
+        // est enrôlée, la seconde rouge sur « Acte de saisine », chacune dans sa transaction ; puis le récapitulatif des seules enrôlées.
+        var avantLot = await EcritsRequete();
+        var lot = await EcranCloture.EnrolerRequetesAsync(Client, Greffe,
+        [
+            new LigneRequeteCloture(3600105, J(-5), J(-6), "QAD36", "EXAMCLO36", "2019B27001", null, null, null, null, null),
+            new LigneRequeteCloture(3600106, J(-5), J(-6), "ACTEINCONNU", "EXAMCLO36", "2019B27001", null, null, null, null, null),
+            // Deux PC hors de la grille, par leur NUMÉRO (la recherche de PC de RIG v2) : une connue, une inconnue.
+            new LigneRequeteCloture(-1, J(-5), J(-6), "QAD36", "EXAMCLO36", "2019B27001", null, null, null, null, null, "P3600107"),
+            new LigneRequeteCloture(-2, J(-5), J(-6), "QAD36", "EXAMCLO36", "2019B27001", null, null, null, null, null, "PINCONNUE36"),
+        ], facturer: false);
+        var bonne = lot.Lignes.FirstOrDefault(l => l.IdPc == 3600105)?.Resultat;
+        var rouge = lot.Lignes.FirstOrDefault(l => l.IdPc == 3600106)?.Resultat;
+        var parNumero = lot.Lignes.FirstOrDefault(l => l.IdPc == -1)?.Resultat;
+        var inconnue = lot.Lignes.FirstOrDefault(l => l.IdPc == -2)?.Resultat;
+        var instancesLot = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL IN (3600105, 3600106)");
+        Exiger(bonne is { Fait: true } && rouge is { Fait: false } && rouge.Erreurs.Any(e => e.Champ == "Requête › Acte de saisine") && instancesLot == "1",
+            $"Par lot (pont, 2 PC) : la bonne enrôlée, la fautive rouge sur « Acte de saisine », une seule instance écrite " +
+            $"(bonne « {bonne?.Message} », fautive [{string.Join(", ", rouge?.Erreurs.Select(e => e.Champ) ?? [])}], instances {instancesLot}, écrits {avantLot})");
+        var instanceParNumero = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL = 3600107");
+        Exiger(parNumero is { Fait: true } && instanceParNumero == "1" && inconnue is { Fait: false }
+               && inconnue.Erreurs.Any(e => e.Champ == "Requête › Procédure collective" && e.Message.Contains("PINCONNUE36", StringComparison.Ordinal)),
+            $"Par lot, PC par leur numéro : P3600107 enrôlée ({instanceParNumero} instance, « {parNumero?.Message} »), PINCONNUE36 rouge sur « Procédure " +
+            $"collective » ([{string.Join(", ", inconnue?.Erreurs.Select(e => $"{e.Champ} : {e.Message}") ?? [])}])");
+        // Une seconde requête sur la même PC : RIG v2 l'enrôle et AFFICHE l'instance de clôture en cours (OPE_ENROLEMENT_REQUETE.cs:147-156).
+        var (statutBis, rBis) = await Requete(3600107, RequeteValable("QAD36", "2019B27001"));
+        Exiger(statutBis == HttpStatusCode.OK && rBis is { Fait: true } && (rBis.Message ?? "").Contains("est actuellement en cours sur la Procédure collective P3600107", StringComparison.Ordinal),
+            $"Seconde requête sur P3600107 : enrôlée, l'instance de clôture en cours dite comme RIG v2 (rendu {(int)statutBis} « {rBis?.Message} »)");
+        Exiger(lot.Recapitulatif is { Fait: false } && (lot.Recapitulatif.Message ?? "").Contains("Impossible de générer le récapitulatif", StringComparison.Ordinal),
+            $"Par lot, sans paramètre CLOT_RECAP : l'avertissement de RIG v2, rien d'écrit (« {lot.Recapitulatif?.Message} »)");
+
+        // 8f. LE RÉCAPITULATIF des enrôlements sur requête (EditionsGlobales) : une instance hors clôture est refusée ; avec CLOT_RECAP, une édition
+        // dans la file et son fichier de données -- la page « Résumé des 2  enrôlements… », une ligne par enrôlement avec son rôle et ses défendeurs.
+        var refusRecap = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesCloture.RecapitulatifRequetes, Greffe),
+            new GesteEcran(TypeGeste.Agir, ["3500204"], new Dictionary<string, string>()), Json);
+        Exiger(refusRecap.StatusCode == HttpStatusCode.UnprocessableEntity, $"Récapitulatif : une instance d'un autre code affaire est refusée ({(int)refusRecap.StatusCode})");
+        await Sql("""
+            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
+                PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
+            VALUES ('CLOT_RECAP', 'CLOT : Récapitulatif', 'FUSION_ASPOSE', '<PARAMETRES/>', 'LOT2_CLOT_RECAP', 'Récapitulatif des enrôlements', 'CLOTRE', 1);
+            """, []);
+        var recap = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesCloture.RecapitulatifRequetes, Greffe),
+            new GesteEcran(TypeGeste.Agir, [instB, instC], new Dictionary<string, string>()), Json);
+        var rRecap = await recap.Content.ReadFromJsonAsync<ResultatGeste>(Json);
+        var numRecap = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP' ORDER BY DMNED_ID_DMNED DESC");
+        Exiger(recap.StatusCode == HttpStatusCode.OK && rRecap is { Fait: true } && numRecap.Length > 0,
+            $"Récapitulatif : 200, une édition LOT2_CLOT_RECAP avec son fichier ({(int)recap.StatusCode} « {rRecap?.Message} », fichier « {numRecap} »)");
+        if (numRecap.Length > 0)
+        {
+            var doc = await DocumentDe(numRecap);
+            var page = doc.Descendants("item").FirstOrDefault(i => (string?)i.Attribute("key") == "EntetePage")?.Attribute("value")?.Value;
+            var lignes = doc.Descendants("sMemoryTraitementsMASSEClotPC").Select(l => $"{(string?)l.Attribute("NumPC")}:{(string?)l.Attribute("NumInstance")}:{(string?)l.Attribute("Defendeurs")}").ToList();
+            var roleC = await Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instC));
+            Exiger(page == "Résumé des 2  enrôlements sur Saisine d'Office réalisés." && lignes.Count == 2
+                   && lignes[0] == $"P3600101:{role}:- REQUETE BANC" && lignes[1] == $"P3600102:{roleC}:",
+                $"Récapitulatif : la page de RIG v2 et une ligne par enrôlement, son rôle et ses défendeurs (« {page} » ; {string.Join(" ; ", lignes)})");
+        }
+
+        // 8g. L'état rendu aux sections suivantes : le réglage du code affaire sur requête à la valeur du banc du lot 20, et les PC de cette
+        // section détachées de l'entreprise du dossier 2700001 -- une PC ouverte sur l'entreprise bloque son certificat de non-faillite
+        // (LectureEntreprisesRequi, PRCLL_ID_RPRTR), que la section « Commandes web » de Program.cs délivre ensuite (mesuré : rouge sans cette ligne).
+        await Sql("""
+            UPDATE soc.Reglage SET Valeur = 'FCLOT20', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'CLOT_CODE_AFFAIRE';
+            UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_RPRTR = NULL WHERE PRCLL_ID_PRCLL BETWEEN 3600101 AND 3600107;
+            """, []);
     }
 
     /// <summary>Le fichier de données d'une demande d'édition, tel que le service le relit : la GED (GDRG_FICHIER, un zip d'un seul XML, ISO-8859-1).</summary>

@@ -80,6 +80,10 @@ public static class CatalogueAlertes
     public const string Surveillances = "Surveillances Greffe";
     public const string Divers = "Divers";
 
+    /// <summary>Le code RIG de l'alerte « RBE reprise d'historique - REPRIPM à valider » : son compte est RÉEL (le serveur,
+    /// AlerteReprisePm.NombreAValiderAsync, via l'accueil) ; les autres alertes restent en démonstration.</summary>
+    public const int CodeReprisesAValider = 223;
+
     /// <summary>L'ordre d'affichage des categories dans la tuile : celui de
     /// la feuille metier, qui suit la journee du greffe.</summary>
     public static readonly string[] Categories =
@@ -129,7 +133,7 @@ public static class CatalogueAlertes
         new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUD absent de la maquette
         new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUDINFOG absent de la maquette
         new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // cible approximative : ecran PROC_CORDJRCS absent de la maquette
-        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_BEN absent de la maquette
+        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_BEN absent de la maquette ; compte reel : Serveur AlerteReprisePm.NombreAValiderAsync (REPRIPM a valider, etat Q)
 
         new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
         new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
@@ -170,9 +174,9 @@ public static class CatalogueAlertes
     /// - tout le reste = attente (jaune) ;
     /// - une alerte sans aucun element a traiter = ok (vert).
     /// </summary>
-    public static string StatutDe(TypeAlerte t)
+    public static string StatutDe(TypeAlerte t, int? nombre = null)
     {
-        if (NombreDemo(t) == 0) return "ok";
+        if ((nombre ?? NombreDemo(t)) == 0) return "ok";
         var titre = t.Titre;
         if (titre.Contains('>')) return "alerte";
         if (titre.Contains("Rejet", StringComparison.OrdinalIgnoreCase)
@@ -213,12 +217,19 @@ public sealed class AlertesGreffe
     /// calcules sur le jeu de demonstration. Ces derniers restent disponibles
     /// par <see cref="ReleverCalculees"/>, qui n'alimente plus l'accueil.
     /// </summary>
-    public AlerteGreffe[] Relever()
+    /// <param name="comptesReels">Le compte RÉEL des alertes qui en ont un, par code RIG (ex. 223, AlerteReprisePm) : il remplace leur compte
+    /// de démonstration. Les autres alertes gardent la démonstration.</param>
+    public AlerteGreffe[] Relever(IReadOnlyDictionary<int, int>? comptesReels = null)
         => CatalogueAlertes.Types
-            .Select(t => new AlerteGreffe(CatalogueAlertes.IdentifiantDe(t), t.Titre,
-                t.Code is int c ? $"code alerte {c}" : "alerte a creer - pas encore de code RIG",
-                CatalogueAlertes.StatutDe(t), t.Cible, t.LibelleCible, t.Categorie,
-                CatalogueAlertes.NombreDemo(t)))
+            .Select(t =>
+            {
+                var nombre = t.Code is int code && comptesReels is not null && comptesReels.TryGetValue(code, out var reel)
+                    ? reel
+                    : CatalogueAlertes.NombreDemo(t);
+                return new AlerteGreffe(CatalogueAlertes.IdentifiantDe(t), t.Titre,
+                    t.Code is int c ? $"code alerte {c}" : "alerte a creer - pas encore de code RIG",
+                    CatalogueAlertes.StatutDe(t, nombre), t.Cible, t.LibelleCible, t.Categorie, nombre);
+            })
             .ToArray();
 
     /// <summary>

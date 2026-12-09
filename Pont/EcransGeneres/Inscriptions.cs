@@ -39,33 +39,54 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 Marche("Débiteur", "Le débiteur est l'entreprise d'un dossier RCS : son numéro de gestion, ou son SIREN (le dernier dossier de ce SIREN) ; les deux saisis doivent désigner le même dossier. Sa dénomination, sa forme juridique, son adresse et son SIREN sont repris du registre, comme RIG v2 les reprend d'un débiteur répertorié. Un débiteur hors RCS (sans dossier) : cochez « Débiteur hors RCS », sans numéro de gestion ; saisissez sa dénomination (obligatoire), sa forme, son adresse et son SIREN s'il en a un. Un SIREN déjà répertorié hors RCS reprend cette entreprise.", true,
                     "Numéro de gestion", "SIREN", Champ.Case("Débiteur hors RCS"), "Dénomination du débiteur", "Forme juridique du débiteur",
                     "Adresse du débiteur", "Code postal du débiteur", "Ville du débiteur"),
-                // Le deuxième débiteur (lot 28 du plan-0b5d53ce, 07/12/2026 ; RIG v2 tient une liste de débiteurs, PROC_CINS.cs:293-311) : un dossier RCS, saisi
-                // pour la validation seule. Un troisième débiteur, et la commande d'état de chacun, ne sont pas repris (lot 38 du plan).
-                Marche("Deuxième débiteur", "Facultatif : une inscription à deux débiteurs, désignés chacun par un dossier RCS (son numéro de gestion ou son SIREN). " +
-                    "Il s'écrit à la validation seule ; une réclamation ou un refus ne le retient pas. Un troisième débiteur n'est pas repris par la V3.", false,
-                    "Numéro de gestion du deuxième débiteur", "SIREN du deuxième débiteur"),
-                Marche("Inscription", "Le type fixe la série du numéro d'inscription, la durée de validité (date de péremption), le renouvellement possible et l'article facturé, d'après les paramètres d'inscription du greffe. La date d'inscription est la date de travail des inscriptions ; une autre date se saisit ici. Un renouvellement, pour une inscription du Trésor (T) seulement, désigne l'inscription du Trésor renouvelée, prise contre le même débiteur, renouvelable et non périmée : elle est radiée, et une mention en marge est posée sur chacune. Les inscriptions sur bateau (hypothèques fluviale et maritime, actes sur bateau ou navire) ne sont pas reprises par la V3.", true,
-                    Champ.Liste("Type d'inscription", TypesInscription).Requis(), "Date d'inscription", "N° de l'inscription renouvelée"),
+                // fix-ok: extension (lot 38 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : le lot 28 n'offrait qu'un 2e débiteur et un 2e créancier, en sections
+                // fixes ; RIG v2 répète OPEG_DEBITEUR et OPEG_CREANCIER (OPEGS_DEBITEUR, OPEGS_CREANCIER). La répétition passe par une liste de lignes saisies
+                // (Champ.ListeEditable, socle du lot 21) : une ligne par débiteur ou créancier d'ordre 2 et suivants, colonnes au mot près de
+                // EcrivainInscriptionsEndettement (ColonnesDebiteurs, ColonnesCreanciers).
+                Marche("Autres débiteurs", "Facultatif : les débiteurs d'ordre 2 et suivants, une ligne chacun (« Ajouter une ligne »), désignés par un dossier RCS (son " +
+                    "numéro de gestion ou son SIREN). Comme le premier, chacun peut avoir sa commande d'état : « Commander l'état » à oui, puis « oui » pour le Kbis " +
+                    "ou le certificat de non-faillite, et les types de l'état séparés par des virgules. Ils s'écrivent à la validation seule ; une réclamation ou un " +
+                    "refus ne les retient pas.", false,
+                    Champ.ListeEditable("Débiteurs d'ordre 2 et suivants", "Numéro de gestion", "SIREN", "Commander l'état", "Joindre un Kbis",
+                        "Certificat de non-faillite", "Types de l'état")),
+                // La demande posée par le flux RSM d'Infogreffe (DEMAT_RSM) : reprise et validée, ses actes projetés de ses pièces (EcrivainInscriptionsEndettement.
+                // LireDemandeRsmAsync ; PROC_CINS._DeduireActesRsmDesPieces).
+                Marche("Inscription", "Le type fixe la série du numéro d'inscription, la durée de validité (date de péremption), le renouvellement possible et l'article facturé, d'après les paramètres d'inscription du greffe. La date d'inscription est la date de travail des inscriptions ; une autre date se saisit ici. Un renouvellement, pour une inscription du Trésor (T) seulement, désigne l'inscription du Trésor renouvelée, prise contre le même débiteur, renouvelable et non périmée : elle est radiée, et une mention en marge est posée sur chacune. Une formalité reçue d'Infogreffe par le flux RSM se valide en saisissant le numéro de sa demande : la demande est reprise, ses actes viennent de ses pièces, et le compte du déclarant est proposé en client. Les inscriptions sur bateau (hypothèques fluviale et maritime, actes sur bateau ou navire) ne sont pas reprises par la V3.", true,
+                    Champ.Liste("Type d'inscription", TypesInscription).Requis(), "Date d'inscription", "N° de l'inscription renouvelée",
+                    Champ.Texte("Demande reçue par le flux RSM")),
                 // fix-ok: cause lue le 03/12/2026 dans RIG v2 -- une réclamation ou un refus ne contrôle pas l'étape de l'inscription
                 // (RigAutomate\Etape.Moteur.cs:665-671) : le créancier n'est exigé que pour VALIDER, par l'écrivain (en rouge au retour) ; exigé
                 // ici, l'écran bloquait une réclamation sans créancier que RIG v2 accepte.
-                Marche("Créancier", "Pour valider l'inscription, le nom du créancier est obligatoire, et son adresse quand le greffe l'exige pour ce type ; une réclamation ou un refus s'en passe. Le domicile élu, s'il est saisi, prend l'adresse du créancier. En saisie en masse, le créancier est le même pour toutes les inscriptions du lot.", false,
+                Marche("Créancier", "Pour valider l'inscription, le nom du créancier est obligatoire, et son adresse quand le greffe l'exige pour ce type ; une réclamation ou un refus s'en passe. Le domicile élu, s'il est saisi, prend l'adresse du créancier. Sans « Client à facturer », ce premier créancier est proposé en client divers (son nom et son adresse) ; sans créancier, le premier débiteur. En saisie en masse, le créancier est le même pour toutes les inscriptions du lot.", false,
                     "Nom du créancier", "Forme juridique", "SIREN du créancier", "Ville du RCS", "Adresse du créancier", "Code postal", "Ville", "Domicile élu"),
-                // Un SECOND créancier de l'inscription (RIG v2 : une ligne CREANCIER de plus, son ordre 2, PROC_CINS). Au-delà, RIG v2.
-                Marche("Deuxième créancier", "Un second créancier de l'inscription : son nom, et son SIREN s'il en a un. Son adresse, et un troisième créancier ou plus, ne se saisissent pas encore ici : RIG v2.", false,
-                    "Nom du 2e créancier", "SIREN du 2e créancier"),
+                // Les créanciers d'ordre 2 et suivants (RIG v2 : une OPEG_CREANCIER chacun, CREND_NUM_ORDRE 2, 3...), chacun avec son adresse et son domicile élu.
+                Marche("Autres créanciers", "Facultatif : les créanciers d'ordre 2 et suivants, une ligne chacun (« Ajouter une ligne ») : son nom (obligatoire), sa forme, " +
+                    "son SIREN, la ville de son RCS, son adresse avec son code postal et sa ville, son domicile élu. Ils s'écrivent à la validation seule.", false,
+                    Champ.ListeEditable("Créanciers d'ordre 2 et suivants", "Nom", "Forme juridique", "SIREN", "Ville du RCS", "Adresse", "Code postal", "Ville",
+                        "Domicile élu")),
                 Marche("Créance", "Le montant total est obligatoire quand le type l'exige ; il fixe le palier de l'article facturé. La monnaie est l'euro sauf saisie contraire.", false,
                     "Montant total", "Monnaie", "Date d'expiration"),
-                Marche("Bien concerné", "Le bien grevé par l'inscription (matériel loué, fonds nanti...).", false,
+                Marche("Bien concerné", "Le bien grevé par l'inscription (matériel loué, fonds nanti...). Un nantissement de parts (NP) ne porte que des parts : saisissez-les dans « Parts nanties ».", false,
                     Champ.Zone("Désignation du bien")),
+                // Les parts nanties de RIG v2 (OPE_PARTS_NANTIES dans OPEG_BIEN_CONCERNE, un gage G ou un nantissement de parts NP, catégorie de bien 12) : une ligne
+                // par société, écrite en BIEN_CONCERNE de catégorie 12 et PARTS_NANTIES (EcrivainInscriptionsEndettement.LirePartsAsync, ColonnesParts).
+                Marche("Parts nanties", "Pour un gage (G) ou un nantissement de parts (NP) : une ligne par société dont les parts sont nanties. Son SIREN reprend du " +
+                    "registre sa dénomination, sa forme, son adresse et son code greffe (une cellule saisie l'emporte ; sans dossier RCS, saisissez la dénomination). " +
+                    "Puis le nombre de parts, leur valeur nominale et leur monnaie (l'euro par défaut), leurs numéros, et « oui » si le créancier est agréé. Le bien " +
+                    "s'écrit « Parts sociales de la <forme> <dénomination> » ; d'un NP, chaque débiteur reçoit la première société comme émettrice.", false,
+                    Champ.ListeEditable("Sociétés dont les parts sont nanties", "SIREN", "Dénomination", "Forme juridique", "Code greffe", "Nombre de parts",
+                        "Valeur nominale", "Monnaie", "Numéros des parts", "Créancier agréé")),
                 // L'acte d'endettement (OPE_ACTE_ENDETTEMENT.cs ; écrit par EcrivainInscriptionsEndettement.LireActeAsync) : visible pour un type dont le paramètre
-                // EtatActeEnd vaut 1 à 4. Un seul acte : les actes multiples (cardinalité 3 et 4) restent au lot 38 du plan.
+                // EtatActeEnd vaut 1 à 4 ; 3 et 4 admettent plusieurs actes (« Actes suivants », lot 38, colonnes de EcrivainInscriptionsEndettement.ColonnesActes).
                 Marche("Acte d'endettement", "L'acte qui fonde l'inscription, à la validation seule. Le code de l'acte est obligatoire pour un type qui l'exige ; " +
-                    "il doit être compatible avec le type (table des actes du greffe). Sa date et son auteur sont exigés selon le code. " +
+                    "il doit être compatible avec le type (table des actes du greffe). Sa date et son auteur sont exigés selon le code. Un type qui admet " +
+                    "plusieurs actes les reçoit dans « Actes suivants », une ligne chacun, contrôlée comme le premier (dates en jj/mm/aaaa). " +
                     "Une réclamation, un refus ou une mise en attente ne prend pas l'acte.", false,
                     Champ.Texte("Code de l'acte"), Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"),
                     Champ.Date("Date d'enregistrement"), Champ.Texte("Lieu d'enregistrement"), Champ.Texte("Réponse à l'impayé"),
-                    Champ.Texte("Durée de validité de l'acte")),
+                    Champ.Texte("Durée de validité de l'acte"),
+                    Champ.ListeEditable("Actes suivants", "Code", "Date", "Auteur", "Localisation", "Date d'enregistrement", "Lieu d'enregistrement",
+                        "Réponse à l'impayé", "Durée")),
                 // Le warrant de RIG v2 (OPE_WARRANT, la table WARRANT) : l'étape n'apparaît que pour un type à warrant (paramètre du greffe EtatWarrant,
                 // OPEG_INSCRIPTION.cs:396) ; écrit par EcrivainInscriptionsEndettement.LireWarrant. Non repris : le propriétaire avisé (l'acteur,
                 // OPEGS_ACTEUR_INSCRIPTION.cs:36-60), le certificat de transfert (OPEG_EDITIONS.cs:82-88) et l'article du transfert (formalité MM).
@@ -89,7 +110,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 // demande mère ; la V3 ne disposait d'aucune case de fin de lot (une transaction par ligne) : « Facturer le lot » la porte, sur la dernière ligne.
                 // fix-ok: correction (lot 28, 07/12/2026) -- cause mesurée : ETP_FACTU_INS.cs:105-120 propose le créancier en client divers, et le poids d'un S
                 // ou d'un T se calcule (PROC_CINS.cs:984-1007) : le texte d'avant disait le contraire. Le client proposé et le poids sont décrits ici.
-                Marche("Facturation", "Une inscription validée est facturée. Client à facturer : vide, c'est le créancier qui est proposé en client divers (son nom et son adresse, créés à l'écriture) ; un abrégé saisi le remplace. Sans adresse de créancier, saisissez l'abrégé (RIG v2 : ETP_FACTU_INS._SetClientCreancier). Articles : « Vérifier » les calcule comme RIG v2 -- l'article du type et de son palier de montant (renouvellement : l'article de renouvellement), sa composition en lignes « ↳ », et les frais postaux d'envoi des documents (801 pour un crédit-bail ou une location, 802 sinon) quand le greffe les facture pour ce type ou que « Facturer les frais postaux » est coché ; un type S ou T se facture au poids : la V3 calcule son article courrier pour une inscription seule (deux feuilles et leur enveloppe) ; par lot, saisissez-le -- et les pose ici, modifiables avant « Créer ». Un gage, un nantissement de parts ou un type dont l'article dépend d'un tarif que la V3 n'a pas : saisissez l'article. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total), le titre, la banque, le payeur. Par lot : chaque ligne tarife ses frais sur la demande mère du lot (sans facture) ; la case « Facturer le lot » de la DERNIÈRE ligne écrit la facture unique du lot (un seul client, un seul envoi postal ; une ligne qui arrive après la facture est refusée).", false,
+                Marche("Facturation", "Une inscription validée est facturée. Client à facturer : vide, c'est le premier créancier qui est proposé en client divers (son nom et son adresse, créés à l'écriture), sans créancier le premier débiteur, et pour une formalité RSM le compte de son déclarant ; un abrégé saisi le remplace. Un client proposé sans adresse est refusé : saisissez l'adresse du créancier ou l'abrégé (RIG v2 : ETP_FACTU_INS._SetClientCreancier). Articles : « Vérifier » les calcule comme RIG v2 -- l'article du type et de son palier de montant (renouvellement : l'article de renouvellement), sa composition en lignes « ↳ », et les frais postaux d'envoi des documents (801 pour un crédit-bail ou une location, 802 sinon) quand le greffe les facture pour ce type ou que « Facturer les frais postaux » est coché ; un type S ou T se facture au poids : la V3 calcule son article courrier pour une inscription seule (deux feuilles et leur enveloppe) ; par lot, saisissez-le -- et les pose ici, modifiables avant « Créer ». Un gage, un nantissement de parts ou un type dont l'article dépend d'un tarif que la V3 n'a pas : saisissez l'article. Encaissement : le mode (ES espèces, CH chèque...), le montant (vide : le total), le titre, la banque, le payeur. Par lot : chaque ligne tarife ses frais sur la demande mère du lot (sans facture) ; la case « Facturer le lot » de la DERNIÈRE ligne écrit la facture unique du lot (un seul client, un seul envoi postal ; une ligne qui arrive après la facture est refusée).", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux"), Champ.Case("Facturer le lot"), "Mode de paiement",
                     Champ.Montant("Montant encaissé"), "N° de titre", "Banque", "Payeur"),
                 // Le tableau des éditions de RIG v2 (PROC_CINS.DoGenererLesDemandesEditions), écrit par Serveur/Socle/EcransGeneres/EditionsRcsV2.cs
