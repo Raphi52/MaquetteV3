@@ -9,6 +9,8 @@
 # de PROC_ARTGESTION2.sql, qui porte la charge L15DE01 (« charges L15DE01 », colonne « Charges liées »).
 # Lot 12 (plan-0b5d53ce, reuni le 04/12/2026) : les articles des mentions en marge de PROC_MMA.sql (21-98, 24-98, 26-98, 24-101, 26-101, 802,
 # titres 24-PNGDMMC, 24-PNVFMMC, 26-PNVFMMC). Lot 15, la fenetre entiere : la lignee 24-L15V -> 26-L15V, L15SOLO, 24-L15OR et 26-L15OR, L15DEL, le titre L15TI0.
+# Lot 39 (plan-0b5d53ce, 09/12/2026) : les titres 24-PNFCMMC, 24-PNVFMM (l'article calcule d'une mention, PROC_MMA.sql) et 26-REQUI (le certificat de
+# non-faillite d'une commande d'etat).
 # Lot 16 (plan-0b5d53ce, reuni au lot 15 le 04/12/2026) : les tarifs des audiences entrent aussi -- PROC_GCONV.sql (21-INJCIT, 24-INJCIT, 24-12, 24-35, 24-902), PROC_MESIN.sql (26-23, 26-EXORD, EXORD), PROC_RETAUD.sql (charge ART17H).
 Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription | Article 21-98 · Article principal · 3,35 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
 Citation d'une injonction de faire sur ordonnance | Article 21-INJCIT · Titre composé · 0,00 € HT · depuis le 18/03/2021 · en vigueur | Titres composés | Validee | []
@@ -23,10 +25,12 @@ Ensemble des formalités liées au procès-verbal de dépôt, certificat de dép
 Citation d'une injonction de faire sur ordonnance | Article 24-INJCIT · Titre composé · 10,09 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Rattaché banc | Article 24-L15OR · Article principal · 1,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
 Version banc | Article 24-L15V · Article principal · 3,00 € HT · depuis le 01/05/2024 · en vigueur | Articles principaux | Validee | []
+Mention en marge d'un nantissement de fonds de commerce par courrier | Article 24-PNFCMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Mention en marge de gage sans dépossession par courrier | Article 24-PNGDMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Inscription d'un contrat de location | Article 24-PNLM · Titre composé · 14,09 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
 Subrogation d'une inscription de trésor | Article 24-PNPTRS · Titre composé · 2,13 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
 Refus de formalité sur le registre des sûretés mobilières | Article 24-PNRET · Titre composé · 1,08 € HT · depuis le 01/05/2024 · en vigueur | Titres composés | Validee | []
+Mention en marge de vendeur de fonds de commerce | Article 24-PNVFMM · Titre composé · 1,08 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Mention en marge de vendeur de fonds de commerce par courrier | Article 24-PNVFMMC · Titre composé · 3,24 € HT · depuis le 01/01/2023 · en vigueur | Titres composés | Validee | []
 Acte de greffe. | Article 26-1 · Article principal · 1,03 € HT · depuis le 02/03/2026 · en vigueur | Articles principaux | Validee | []
 Mention de changement de siège de fonds | Article 26-101 · Article principal · 1,03 € HT · depuis le 01/01/2025 · en vigueur | Articles principaux | Validee | []
@@ -75,6 +79,7 @@ Relance n° 1 pour non dépôt des comptes annuels | Article 26-RCSDCA1 · Titre
 Relance n° 2 pour non dépôt des comptes annuels | Article 26-RCSDCA2 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Prov; sur ordonnance de référé 4 parties | Article 26-REF4 · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Partie supplémentaire ordonnance de référé | Article 26-REFX · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
+Commande de pièces diverses | Article 26-REQUI · Titre composé · 0,00 € HT · depuis le 01/01/2025 · en vigueur | Titres composés | Validee | []
 Lettre simple < 20g | Article 801 · Article principal · 1,05 € HT · depuis le 01/01/2020 · en vigueur | Articles principaux | Validee | []
 Lettre simple 20g < x < 50g | Article 802 · Article principal · 2,16 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []
 Lettre simple 100g < x < 250g | Article 804 · Article principal · 5,15 € HT · depuis le 07/01/2021 · en vigueur | Articles principaux | Validee | []

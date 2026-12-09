@@ -453,7 +453,61 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Mention et commentaire › Type de la mention = « Type de la mention » : ZZZ n'est pas un type de mention de la base du greffe (TYPE_MMA).
 ---
-# 28. Un nantissement judiciaire NJP : sa mention change la péremption (Inscription.cs:461) : refusée en rouge sur le type. Aucune écriture. Jumeau : bloc 7 (ADR).
+# 28. Un nantissement de fonds de commerce (N) avec la mention NJP SANS la case « Nantissement judiciaire » (lot 39 ; ControleNantissementJudiciaire,
+#     OPEG_INSCRIPTION.cs:461-484 : la case et la mention NJP vont ensemble) : refusé en rouge sur la case. Aucune écriture. Jumeau : Apres, bloc « Lot 39 (N1) »
+#     (la case cochée, la NJP posée d'office).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 15000
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Type de la mention = NJP
+valeur: Mention et commentaire › Texte de la mention = Inscription de nantissement judiciaire provisoire
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Nantissement judiciaire = Une mention NJP (Précision Judiciaire Provisoire) est présente alors que la case « Nantissement judiciaire » n'est pas cochée (OPEG_INSCRIPTION.cs:473-474) : cochez-la, ou changez le type de mention.
+---
+# Lot 39 (R1). La case « Nantissement judiciaire » d'un N avec une AUTRE mention (ADR) : RIG v2 ajouterait une seconde mention, NJP (AddMention,
+#     OPEG_INSCRIPTION.cs:486-494) ; une seule mention se saisit ici -- refusé en rouge sur la case. Aucune écriture. Jumeau : Apres « Lot 39 (N1) ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 15000
+valeur: Mention et commentaire › Nantissement judiciaire = true
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Transfert du siège
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Nantissement judiciaire = La case « Nantissement judiciaire » exige la mention NJP (Précision judiciaire provisoire, OPEG_INSCRIPTION.cs:467-471) ; une seule mention se saisit avec l'inscription : videz « Type de la mention » (ADR) pour que la mention soit la NJP, ou décochez la case.
+---
+# Lot 39 (R2). La case « Nantissement judiciaire » sur une LOCATION (L) : elle n'est visible que pour un N (OPEG_INSCRIPTION.cs:347) -- refusé en rouge.
+#     Aucune écriture. Jumeau : Apres « Lot 39 (N1) » (un N).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Nantissement judiciaire = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Nantissement judiciaire = « Nantissement judiciaire » ne se coche que pour un nantissement de fonds de commerce (type N, OPEG_INSCRIPTION.cs:347) : décochez la case.
+---
+# Lot 39 (R3). La DEMANDE DE PROVISION avec une mention : le certificat de mention en marge, coché d'office (OPEG_EDITIONS.cs:119-131), et la provision
+#     posent tous deux LOT2_ARECLAE_4_IMP dans le dictionnaire des éditions de RIG v2 (PROC_INSCRIPTION_GENERIQUE.cs:929-940) -- la clé en double arrête sa
+#     validation : refusé en rouge sur la provision. Aucune écriture. Jumeau : Apres « Lot 39 (E1) » (la provision sans mention).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = L · Location
@@ -463,11 +517,26 @@ valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
 valeur: Mention et commentaire › Mention / Commentaire = true
-valeur: Mention et commentaire › Type de la mention = NJP
-valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Transfert du siège
+valeur: Éditions › Demande de provision = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Mention et commentaire › Type de la mention = « NJP » change la date de péremption de l'inscription (Inscription.cs:461, :482-486) : cette mention ne se saisit pas encore dans la V3 (lot 39 du plan).
+erreur: Éditions › Demande de provision = RIG v2 n'édite pas la demande de provision avec le certificat de mention en marge : tous deux posent la lettre LOT2_ARECLAE_4_IMP (PROC_INSCRIPTION_GENERIQUE.cs:929-940), et la clé en double arrête la validation. Décochez « Demande de provision » ou cochez « Sans certificat de mention en marge ».
+---
+# Lot 39 (R4). Le CERTIFICAT INPI demandé avec une mise en attente : les éditions sur demande ne partent qu'à la validation (PROC_CINS.cs:785-804) --
+#     refusé en rouge sur la case. Aucune écriture. Jumeau : Apres « Lot 39 (E1) » (la validation).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Demande de pièces au client
+valeur: Éditions › Certificat INPI = true
+resultat: refuse
+erreur: Éditions › Certificat INPI = « Certificat INPI » ne s'édite qu'à la validation de l'inscription (PROC_CINS.cs:785-804) : décochez-la pour une réclamation, une mise en attente ou un refus.
 ---
 # 29. Une mention saisie sans la case « Mention / Commentaire » : refusée en rouge sur le type (RIG v2 ne montre pas la mention sans la case, OPEG_INSCRIPTION). Aucune écriture. Jumeau : bloc 7 (case cochée).
 geste: Creer

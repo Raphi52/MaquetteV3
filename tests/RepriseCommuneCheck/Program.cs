@@ -156,6 +156,8 @@ async Task Remplir(string connexion, TableCommune t, int decalage = 0)
             {
                 "int" => n * 13 + 1 + decalage,
                 "bit" => n % 2 == 0,
+                // float (RIG_PARAMETRE.PARAM_VALEUR_FLOAT, REC-016 ; lot 39) : une valeur non entiere, relue a l'identique (double).
+                "float" => n * 1.25 + decalage + 0.5,
                 "datetime" => new DateTime(2026, 1, 1).AddHours(n * 5 + decalage).AddMilliseconds(n * 10 + 3),
                 "uniqueidentifier" => new Guid(n + 1, (short)decalage, 7, 1, 2, 3, 4, 5, 6, 7, 8),
                 "varbinary(max)" => Enumerable.Range(0, n == 3 ? 70_000 : n * 100 + 1).Select(k => (byte)((k + n + decalage) % 256)).ToArray(),
