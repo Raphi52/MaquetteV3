@@ -204,6 +204,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     private static readonly string ClefCategorieDepot = GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampCategorie);
     private static readonly string ClefSansCertificat = GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampSansCertificat);
     private static readonly string ClefDeposant = GesteEcran.Cle(SectionEvenements, DepotsPcV2.ChampDeposant);
+    private static readonly string ClefSurvenuLe = GesteEcran.Cle(SectionEvenements, EvenementsSaisisPcV2.ChampSurvenuLe);
+    private static readonly string ClefExpire = GesteEcran.Cle(SectionEvenements, EvenementsSaisisPcV2.ChampExpire);
+    private static readonly string ClefReediter = GesteEcran.Cle(SectionEvenements, EvenementsSaisisPcV2.ChampReediter);
     private static readonly string[] SaisiesEvenements = [ClefCodeSurvenu, ClefDateSurvenu, ClefAVenir, ClefCategorieDepot, ClefSansCertificat, ClefDeposant];
 
     /// <summary>Les saisies de la section « Notes » (lot 30) : une note de la PC ou de la prevention, ajoutee a la suite de ses notes, ou
@@ -416,7 +419,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                                         && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c) && !IntervenantsPcV2.Saisies.Contains(c)
                                         && !DiffusionPcV2.Saisies.Contains(c) && !EtablissementsPcV2.Saisies.Contains(c)
                                         && !ChampsPcV2.Saisies.Contains(c) && !ChampsPcV2.SaisiesDates.Contains(c) && !SuitePcV2.Saisies.Contains(c)
-                                        && !EvenementsSaisisPcV2.Saisies.Contains(c) && !CourrierJudiciairePcV2.Saisies.Contains(c)) is { } nonLue)
+                                        && !EvenementsSaisisPcV2.Saisies.Contains(c) && !CourrierJudiciairePcV2.Saisies.Contains(c)
+                                        && !CasierEvenementPcV2.Saisies.Contains(c)) is { } nonLue)
             return Rouge(nonLue, nonLue == cleForfait
                 ? $"« {ChampForfait} » ne concerne que les procédures collectives : {p.EnMots} n'a pas de forfait."
                 // Le numéro de la PC et la cessation d'une prévention ne se modifient pas dans RIG v2 (ETP_PROCEDURE_COLLECTIVE : numéro en lecture seule ;
@@ -467,9 +471,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 DateTime? nouvelle = null;
                 if (dateSaisie.Trim() is { Length: > 0 } dateTexte)
                 {
-                    if (!DateTime.TryParseExact(dateTexte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateLue))
+                    if (!DateTime.TryParseExact(dateTexte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datePcLue))
                         return Rouge(cleDate, $"« {libelle} » : date illisible ({dateTexte}).");
-                    nouvelle = dateLue;
+                    nouvelle = datePcLue;
                 }
                 if (nouvelle == datesPc[libelle]) continue;
                 datesPc[libelle] = nouvelle;
@@ -570,33 +574,64 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         DateTime? dateSurvenu = null;
         DepotsPcV2.AnnoncePc? annonceSurvenu = null;
         DepotPrevu? depotSurvenu = null;
-        if (codeSurvenuSaisi.Length > 0 || dateSurvenuSaisie.Length > 0)
+        CasierEvenementPcV2.CasierPrevu? casierSurvenu = null;
+
+        // 4 bis bis. Un évènement DÉJÀ SAISI (lot 30 du 08/12/2026, EvenementsSaisisPcV2.cs ; RIG v2 : OPE_EVENEMENT, ETP_EVENEMENT) : sa nouvelle date
+        //    (son texte, ses à venir liés recalculés avec la case), sa suppression (contrôles d'ETP_EVENEMENT.CanDelete, annonces de suppression), son passage
+        //    en survenu ou en expiré, la réédition de ses éditions (lot 30b du 09/12/2026), par son n° dans le tableau. Contrôlé AVANT toute écriture ; lu
+        //    avant l'ajout du survenu, dont il peut être la source (un à venir passé survenu, le survenu d'une expiration).
+        var (evenementPrevu, refusEvenement) = await EvenementsSaisisPcV2.PreparerAsync(geste, p, await EvenementsSaisisPcV2.LireAsync(geste, p, ct), ct);
+        if (refusEvenement is not null) return refusEvenement;
+
+        // LE SURVENU DU GESTE, un à la fois : l'évènement saisi (code et date), l'à venir passé survenu (« Survenu le ») ou le survenu que l'expiration
+        // d'un à venir crée (R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE, daté du jour). Chacun reçoit ce que RIG v2 donne à un survenu neuf (OPE_EVENEMENT :
+        // annonce, dépôt, casier, futur, éditions) ; ses champs en rouge sont ceux que l'agent a saisis.
+        var clefPassage = evenementPrevu?.SurvenuLe is not null ? ClefSurvenuLe : evenementPrevu?.Expire == true ? ClefExpire : null;
+        if (clefPassage is not null && (codeSurvenuSaisi.Length > 0 || dateSurvenuSaisie.Length > 0))
+            return Rouge(clefPassage, "Un évènement survenu à la fois : l'ajout d'un survenu (son code et sa date) et le passage d'un évènement à venir se " +
+                                      "font en deux enregistrements.");
+        string? codeSujet = null;
+        DateTime? dateSujet = null;
+        var (clefCodeSujet, clefDateSujet) = (ClefCodeSurvenu, ClefDateSurvenu);
+        if (evenementPrevu?.SurvenuLe is { } survenuLe)
+            (codeSujet, dateSujet, clefCodeSujet, clefDateSujet) = (evenementPrevu.Cible.Code, survenuLe, ClefSurvenuLe, ClefSurvenuLe);
+        else if (evenementPrevu?.Expire == true && await EvenementsSaisisPcV2.CodeExpirationAsync(geste, evenementPrevu.Cible.Code, ct) is { } codeExpiration)
+            (codeSujet, dateSujet, clefCodeSujet, clefDateSujet) = (codeExpiration, geste.Maintenant.Date, ClefExpire, ClefExpire);
+        else if (codeSurvenuSaisi.Length > 0 || dateSurvenuSaisie.Length > 0)
         {
             if (codeSurvenuSaisi.Length == 0)
                 return Rouge(ClefCodeSurvenu, "Le code de l'évènement survenu manque : saisissez-le, ou videz sa date.");
             if (dateSurvenuSaisie.Length == 0)
                 return Rouge(ClefDateSurvenu, "La date de l'évènement survenu manque : saisissez-la, ou videz son code.");
-            if (!DateTime.TryParseExact(dateSurvenuSaisie, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateLue))
+            if (!DateTime.TryParseExact(dateSurvenuSaisie, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateSaisie))
                 return Rouge(ClefDateSurvenu, $"« {ChampDateEvenement} » : date illisible ({dateSurvenuSaisie}).");
-            if (await DepotsPcV2.CodeAsync(geste, codeSurvenuSaisi, ct, avecDepot: false) is not { } codeLu)
-                return Rouge(ClefCodeSurvenu, DepotsPcV2.CodeNonPropose(codeSurvenuSaisi));
+            (codeSujet, dateSujet) = (codeSurvenuSaisi, dateSaisie);
+        }
+        if (codeSujet is not null && dateSujet is { } dateLue)
+        {
+            var champCodeSujet = clefCodeSujet.Split(" › ")[^1];
+            if (await DepotsPcV2.CodeAsync(geste, codeSujet, ct, avecDepot: false) is not { } codeLu)
+                return Rouge(clefCodeSujet, DepotsPcV2.CodeNonPropose(codeSujet));
             // L'annonce d'un évènement de PRÉVENTION aussi (lot 30, 09/12/2026) : MetierBODACCVisible la retient (OPE_EVENEMENT.cs:582), sans
             // cessation ni contrôle d'extériorité (DepotsPcV2.AnnonceAsync, prevention).
             var (annonce, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient),
-                codeLu, SectionEvenements, ChampEvenementSurvenu, ct, prevention: !p.Pc);
+                codeLu, SectionEvenements, champCodeSujet, ct, prevention: !p.Pc);
             if (refusAnnonce is not null) return refusAnnonce;
             annonceSurvenu = annonce;
-            // LE CASIER JUDICIAIRE de l'évènement (NON REPRIS du lot 30b, en-tête) : un code « avec casier judiciaire » sur une PC non extérieure ou une
-            // prévention fait créer à RIG v2 le casier de l'évènement (MetierCasierJudiciaireVisible, OPE_EVENEMENT.cs:606-617 ; GestionMentions
-            // :1111-1115) ; la V3 ne le crée pas : le code passe en rouge plutôt que d'enregistrer l'évènement sans son casier.
+            // LE CASIER JUDICIAIRE de l'évènement (lot 30b du 09/12/2026, CasierEvenementPcV2.cs) : un code « avec casier judiciaire » sur une PC non
+            // extérieure ou une prévention crée le casier de l'évènement (MetierCasierJudiciaireVisible, OPE_EVENEMENT.cs:606-617 ; GestionMentions
+            // :1111-1115), proposé, saisi et contrôlé ici, avant toute écriture.
             // LA PUBLICITÉ JAL de l'évènement (MetierPubliciteVisible, OPE_EVENEMENT.cs:592-603 : R_CODEEVEPRO_AVEC_PUB_RESSORT « 1 ») : écrite par
             // OPE_PUBLICITE dans RIG v2, confiée au lot 37 (DepotsPcV2.PubliciteJalAsync) ; la V3 ne la pose pas ici : le code passe en rouge.
             if (codeLu.AvecPub)
-                return Rouge(ClefCodeSurvenu, $"Le code {codeLu.Code} porte une publicité JAL (R_CODEEVEPRO_AVEC_PUB_RESSORT) : la modification d'une PC ne la " +
+                return Rouge(clefCodeSujet, $"Le code {codeLu.Code} porte une publicité JAL (R_CODEEVEPRO_AVEC_PUB_RESSORT) : la modification d'une PC ne la " +
                                               "pose pas encore dans la V3, rien n'est enregistré. Faites cet évènement par « Dépôt d'évènement PC » ou dans RIG v2.");
             if (await AvecCasierAsync(geste, p, codeLu.Code, ct))
-                return Rouge(ClefCodeSurvenu, $"Le code {codeLu.Code} crée le casier judiciaire de l'évènement (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE) : la V3 ne le " +
-                                              "rédige pas encore, rien n'est enregistré. Faites cet évènement dans RIG v2.");
+            {
+                var (casier, refusCasier) = await CasierEvenementPcV2.PreparerAsync(geste, p, codeLu.Code, ct);
+                if (refusCasier is not null) return refusCasier;
+                casierSurvenu = casier;
+            }
             // LE DÉPÔT de l'évènement ajouté (OPE_DEPOT, lot 30 du 09/12/2026) : un code « avec dépôt PC » sur un évènement survenu neuf rend le dépôt
             // visible et obligatoire (MetierDepotVisible, OPE_EVENEMENT.cs:568-575, PC comme prévention). Sa catégorie : celle du code, sinon celle
             // que l'agent choisit (OPE_DEPOT.cs:174-183, DepotsPcV2.CategorieAsync) ; sa date : celle de l'évènement (un dépôt neuf la suit,
@@ -610,7 +645,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 if (codeDepot.SerieDepot is null)
                     return Rouge(ClefCategorieDepot, $"La catégorie de dépôt « {codeDepot.Categorie} » du code « {codeDepot.Code} » n'a pas de série de numéros dans la base du greffe.");
                 if (dateLue.Date > geste.Maintenant.Date)
-                    return Rouge(ClefDateSurvenu, $"Le code {codeDepot.Code} dépose l'évènement à sa date : la date du dépôt ne peut pas être postérieure à aujourd'hui ({dateLue:dd/MM/yyyy}).");
+                    return Rouge(clefDateSujet, $"Le code {codeDepot.Code} dépose l'évènement à sa date : la date du dépôt ne peut pas être postérieure à aujourd'hui ({dateLue:dd/MM/yyyy}).");
                 var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, SectionEvenements, codeDepot, ct,
                     p.Pc ? DepotsPcV2.ParametreCertificat : DepotsPcV2.ParametreCertificatPrevention);
                 if (refusCertificat is not null) return refusCertificat;
@@ -635,6 +670,12 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         }
         else if (new[] { ClefCategorieDepot, ClefSansCertificat, ClefDeposant }.FirstOrDefault(saisies.Contains) is { } champDepotSeul)
             return Rouge(champDepotSeul, $"Le dépôt suit l'ajout d'un évènement survenu : saisissez son code et sa date, ou videz « {champDepotSeul.Split(" › ")[^1]} ».");
+        // Un casier saisi sans évènement qui en crée un (OPE_CASIER_JUDICIAIRE n'existe que sur un tel évènement) : le champ en rouge.
+        // fix-ok: cause mesurée au banc du 09/12/2026 (Apres/PROC_MPC.gestes bloc 28) -- ce contrôle, inséré AVANT le « else if » du dépôt seul, lui volait
+        // son « if » : un dépôt saisi AVEC son évènement était refusé « Le dépôt suit l'ajout d'un évènement survenu ». Il vient donc après la chaîne.
+        if (casierSurvenu is null && CasierEvenementPcV2.PremierSaisi(geste) is { } champCasier)
+            return Rouge(GesteEcran.Cle(CasierEvenementPcV2.Section, champCasier), $"« {champCasier} » : le casier judiciaire suit un évènement survenu dont le code " +
+                         "le crée (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, sur une PC non extérieure ou une prévention). Saisissez cet évènement, ou videz ce champ.");
         var aVenir = new List<(DepotsPcV2.CodeAvecDepot Code, DateTime Maxi)>();
         foreach (var ligne in DepotsPcV2.Lignes(geste.Valeur(SectionEvenements, ChampEvenementsAVenir) ?? ""))
         {
@@ -643,11 +684,15 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             aVenir.Add((codeAVenir!, maxi!.Value));
         }
 
-        // 4 bis bis. Un évènement DÉJÀ SAISI (lot 30 du 08/12/2026, EvenementsSaisisPcV2.cs ; RIG v2 : OPE_EVENEMENT, ETP_EVENEMENT) : sa nouvelle date
-        //    (son texte, ses à venir liés recalculés avec la case) ou sa suppression (contrôles d'ETP_EVENEMENT.CanDelete), par son n° dans le tableau.
-        //    Contrôlé AVANT toute écriture ; les ajouts ci-dessus ne changent pas les n° du tableau que l'agent a lu.
-        var (evenementPrevu, refusEvenement) = await EvenementsSaisisPcV2.PreparerAsync(geste, p, await EvenementsSaisisPcV2.LireAsync(geste, p, ct), ct);
-        if (refusEvenement is not null) return refusEvenement;
+        // 4 bis bis bis. La réédition d'un survenu enregistré (lot 30b du 09/12/2026, ULTCheckBReEditions) : le certificat de son dépôt, que la case coche
+        //    (OPE_EVENEMENT.cs:1263-1271 ; OPE_DEPOT.cs:236-258), se prépare ici : son paramètre, son dépôt (un seul), son déposant.
+        ReeditionPrevue? reedition = null;
+        if (evenementPrevu is { Reediter: true } aReediter)
+        {
+            var (prevue, refusReedition) = await ReeditionAsync(geste, p, aReediter.Cible, ct);
+            if (refusReedition is not null) return Rouge(ClefReediter, refusReedition);
+            reedition = prevue;
+        }
 
         // 4 bis ter. Le courrier judiciaire (lot 30 du 09/12/2026, CourrierJudiciairePcV2.cs ; RIG v2 : ETP_COURRIER_RECLAMATION) : le modèle, son
         //    paramètre d'édition et son destinataire, contrôlés ici, avant toute écriture.
@@ -990,12 +1035,37 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         int? idSurvenuEcrit = null;
         if (codeSurvenu is not null && dateSurvenu is { } dateEvenement)
         {
-            var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, p.Id, codeSurvenu, dateEvenement, ct, porteur);
+            DepotsPcV2.SurvenuEcrit survenu;
+            string libelleSurvenu;
+            if (evenementPrevu is { SurvenuLe: not null } passage)
+            {
+                // L'à venir passé survenu (lot 30b, EvenementsSaisisPcV2.PasserSurvenuAsync) : le même évènement, mis à jour, puis son futur.
+                var (passe, tracePassage) = await EvenementsSaisisPcV2.PasserSurvenuAsync(geste, p, passage.Cible, codeSurvenu, dateEvenement, ct);
+                survenu = passe;
+                tracesAjouts.Add(tracePassage);
+                libelleSurvenu = $"l'évènement n° {passage.Cible.Rang} ({codeSurvenu.Code}) survenu le {dateEvenement:dd/MM/yyyy}";
+            }
+            else
+            {
+                // Le survenu d'une expiration (lot 30b) : l'à venir marqué expiré, puis le survenu de son code d'expiration, lié à lui (EVNPR_NUMERO_SOURCE_EP_LIE).
+                string? sourceExpire = null;
+                if (evenementPrevu is { Expire: true } expiration)
+                {
+                    var (traceExpire, source) = await EvenementsSaisisPcV2.MarquerExpireAsync(geste, p, expiration.Cible, ct);
+                    tracesAjouts.Add(traceExpire);
+                    sourceExpire = source;
+                }
+                survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, p.Id, codeSurvenu, dateEvenement, ct, porteur);
+                if (sourceExpire is not null && (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_NUMERO_SOURCE_EP_LIE"))
+                    await geste.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_NUMERO_SOURCE_EP_LIE = @s WHERE EVNPR_ID_EVNPR = @id", ct,
+                        new SqlParameter("@s", sourceExpire), new SqlParameter("@id", survenu.Id));
+                tracesAjouts.Add(new TraceGeste("affaire", $"l'évènement {codeSurvenu.Code} de {p.EnMots}", survenu.Id.ToString(CultureInfo.InvariantCulture),
+                    "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
+                    { ["Code"] = codeSurvenu.Code, ["Date"] = dateEvenement.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
+                libelleSurvenu = (evenementPrevu is { Expire: true } e ? $"l'évènement n° {e.Cible.Rang} ({e.Cible.Code}) expiré, " : "") +
+                                 $"l'évènement {codeSurvenu.Code} du {dateEvenement:dd/MM/yyyy}";
+            }
             idSurvenuEcrit = survenu.Id;
-            tracesAjouts.Add(new TraceGeste("affaire", $"l'évènement {codeSurvenu.Code} de {p.EnMots}", survenu.Id.ToString(CultureInfo.InvariantCulture),
-                "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
-                { ["Code"] = codeSurvenu.Code, ["Date"] = dateEvenement.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
-            var libelleSurvenu = $"l'évènement {codeSurvenu.Code} du {dateEvenement:dd/MM/yyyy}";
             // Son dépôt (OPE_DEPOT.DoPreparationObjetsBeforeOperation, :213-226 : le numéro de la série de sa catégorie, l'année de sa date), le déposant
             // de sa pièce numérisée (EVNPR_ID_DEPOSANT_GED), puis son certificat sur la demande de la modification (DoGenererLesEditions, :238-276).
             if (depotSurvenu is not null)
@@ -1029,6 +1099,13 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     { ["Type"] = annonceSurvenu.Type, ["Tarif"] = annonceSurvenu.Tarif }));
                 libelleSurvenu += $", son annonce BODACC {annonceSurvenu.Type}";
             }
+            // Son casier judiciaire (lot 30b, CasierEvenementPcV2.cs), avant ses éditions : leurs maquettes « C » le lisent (EditionsEvenementV2).
+            if (casierSurvenu is not null)
+            {
+                var (_, traceCasier) = await CasierEvenementPcV2.EcrireAsync(geste, casierSurvenu, survenu.Id, codeSurvenu.Code, ct);
+                tracesAjouts.Add(traceCasier);
+                libelleSurvenu += $", son casier judiciaire ({casierSurvenu.Nom}{(casierSurvenu.Fnig ? ", à envoyer au FNIG" : "")})";
+            }
             messagesAjouts.Add(libelleSurvenu);
         }
         foreach (var (codeAVenir, maxi) in aVenir)
@@ -1042,7 +1119,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         // LES ÉDITIONS DE L'ÉVÈNEMENT SURVENU AJOUTÉ (OPE_EVENEMENT, DoGenererLesEditions :1729-1731 : un survenu pas encore enregistré, Evenement.CreateDemandeEdition ;
         // le calcul unique EditionsEvenement.CreerPcAsync, comme le dépôt d'un évènement PC), après l'écriture de son dépôt, de son annonce et des à venir que
         // ses conditions lisent ; sur la demande de la modification, créée seulement s'il y a une édition à poser (décision du chef). Lot 30 du 09/12/2026.
-        if (idSurvenuEcrit is { } idSurvenu)
+        // Les éditions d'un évènement (le calcul unique du lot 20) sur la demande de la modification ; rend le refus de la demande, null sinon.
+        async Task<string?> EditionsDeAsync(int idEvenement)
         {
             var pcEditions = new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient);
             var contexteEditions = p.Pc ? await DepotsPcV2.ContexteAsync(geste, pcEditions, ct) : await DepotsPcV2.ContextePreventionAsync(geste, pcEditions, ct);
@@ -1052,17 +1130,51 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 var (demandeEditions, refus) = await DemandeAsync();
                 refusDemandeEditions = refus;
                 return demandeEditions is null ? null : (demandeEditions.Id, demandeEditions.Numero);
-            }, p.Id, !p.Pc, contexteEditions, idSurvenu, ct);
-            if (refusDemandeEditions is not null) return IssueGeste.Refuser(refusDemandeEditions);
+            }, p.Id, !p.Pc, contexteEditions, idEvenement, ct);
+            if (refusDemandeEditions is not null) return refusDemandeEditions;
             if (EditionsEvenement.Message([bilanEditions]) is { Length: > 0 } texteEditions) messagesAjouts.Add(texteEditions.Trim().TrimEnd('.'));
+            return null;
         }
+        if (idSurvenuEcrit is { } idSurvenu && await EditionsDeAsync(idSurvenu) is { } refusEditionsSurvenu) return IssueGeste.Refuser(refusEditionsSurvenu);
 
-        // L'évènement déjà saisi (lot 30 du 08/12/2026) : sa nouvelle date (et ses liés recalculés) ou sa suppression, puis la renumérotation.
-        if (evenementPrevu is { } prevuEvenement)
+        // L'évènement déjà saisi (lot 30 du 08/12/2026) : sa nouvelle date (et ses liés recalculés) ou sa suppression (et les annonces de suppression de ses
+        // annonces envoyées, lot 30b), puis la renumérotation. Son passage en survenu ou en expiré s'est écrit avec le survenu du geste ; une expiration sans
+        // code d'expiration ne crée pas de survenu : elle s'écrit seule.
+        if (evenementPrevu is { SurvenuLe: null } prevuEvenement)
         {
-            var (tracesEvenement, libelleEvenement) = await EvenementsSaisisPcV2.EcrireAsync(geste, p, prevuEvenement, ct);
-            tracesAjouts.AddRange(tracesEvenement);
-            messagesAjouts.Add(libelleEvenement);
+            if (prevuEvenement.Expire)
+            {
+                if (codeSurvenu is null)
+                {
+                    tracesAjouts.Add((await EvenementsSaisisPcV2.MarquerExpireAsync(geste, p, prevuEvenement.Cible, ct)).Trace);
+                    messagesAjouts.Add($"l'évènement n° {prevuEvenement.Cible.Rang} ({prevuEvenement.Cible.Code}) expiré");
+                }
+            }
+            else
+            {
+                var (tracesEvenement, libelleEvenement, survenusCrees) = await EvenementsSaisisPcV2.EcrireAsync(geste, p, prevuEvenement, ct);
+                tracesAjouts.AddRange(tracesEvenement);
+                if (libelleEvenement.Length > 0) messagesAjouts.Add(libelleEvenement);
+                // Les éditions des évènements SUPBOD et SUPJAL créés (des survenus neufs : DoGenererLesEditions, OPE_EVENEMENT.cs:1729), et la réédition (lot 30b).
+                foreach (var idCree in survenusCrees)
+                    if (await EditionsDeAsync(idCree) is { } refusEditions) return IssueGeste.Refuser(refusEditions);
+                if (reedition is not null)
+                {
+                    if (await EditionsDeAsync(prevuEvenement.Cible.Id) is { } refusReedition) return IssueGeste.Refuser(refusReedition);
+                    if (reedition.Certificat is { } certificat)
+                    {
+                        var (demandeReedition, refusDemande) = await DemandeAsync();
+                        if (demandeReedition is null) return IssueGeste.Refuser(refusDemande!);
+                        var idCertificat = await DepotsPcV2.EcrireCertificatAsync(geste, certificat.Parametre,
+                            new DepotsPcV2.DepotEcrit(prevuEvenement.Cible.Id, certificat.IdDepot, certificat.Numero, demandeReedition.Id, demandeReedition.Numero,
+                                demandeReedition.IdAffaire, certificat.Source, null, null, prevuEvenement.Cible.NumeroSource ?? ""), ct, prevention: !p.Pc, certificat.Deposant);
+                        tracesAjouts.Add(new TraceGeste("demande", $"le certificat de dépôt {certificat.Numero} (réédition)", idCertificat.ToString(CultureInfo.InvariantCulture),
+                            "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal) { ["Demande"] = demandeReedition.Numero }));
+                    }
+                    messagesAjouts.Add($"éditions de l'évènement n° {prevuEvenement.Cible.Rang} ({prevuEvenement.Cible.Code}) rééditées" +
+                                       (reedition.Certificat is { } c ? $", avec le certificat de dépôt {c.Numero}" : ""));
+                }
+            }
         }
 
         // La note (lot 30), comme l'instance (EcrivainInstanceJudiciaire.EcrireNoteAsync) : ajoutee a la suite (NoteProcedure.Sauve, son numero =
@@ -1266,6 +1378,58 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// <summary>Le dépôt de l'évènement survenu ajouté, contrôlé avant toute écriture : son code (catégorie et série du numéro), sa date, le paramètre
     /// de son certificat (null : sans certificat) et le déposant de sa pièce numérisée (null : le document interne). Lot 30 du 09/12/2026.</summary>
     private sealed record DepotPrevu(DepotsPcV2.CodeAvecDepot Code, DateTime Date, EditionsV2.ParametreEdition? Certificat, DepotsPcV2.Deposant? Deposant);
+
+    /// <summary>La réédition d'un survenu enregistré (lot 30b du 09/12/2026) : le certificat de son dépôt (null : l'évènement n'a pas de dépôt).</summary>
+    private sealed record ReeditionPrevue(CertificatReedite? Certificat);
+
+    /// <summary>Le certificat de dépôt réédité : son paramètre, le dépôt (id, numéro, numéro source) et son déposant (null : le document interne).</summary>
+    private sealed record CertificatReedite(EditionsV2.ParametreEdition Parametre, int IdDepot, string Numero, string Source, DepotsPcV2.Deposant? Deposant);
+
+    /// <summary>
+    /// LA RÉÉDITION de <paramref name="cible"/> (ULTCheckBReEditions_ChangementValeur, OPE_EVENEMENT.cs:1263-1271) : son dépôt montré (MetierDepotVisible),
+    /// la case « Édition du certificat de dépôt » est cochée et verrouillée, OPE_DEPOT génère le certificat (DEPOT_PC, DEPOT_PRV sur une prévention :
+    /// OPE_DEPOT.cs:236-258) au déposant de sa pièce numérisée quand il y en a un (:268-276), sinon au document interne. Rend le refus (son texte) sinon.
+    /// </summary>
+    private static async Task<(ReeditionPrevue? Prevue, string? Refus)> ReeditionAsync(GesteEnCours geste, ProcedureLue p, EvenementsSaisisPcV2.Evenement cible,
+        CancellationToken ct)
+    {
+        var depots = new List<(int Id, string Numero, string Source)>();
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_PC", ct)).Contains("DPTPC_NUMERO_SOURCE"))
+            await using (var r = await geste.LireAsync("SELECT DPTPC_ID_DPTPC, ISNULL(DPTPC_NUM_DEPOT, '') AS Numero, ISNULL(DPTPC_NUMERO_SOURCE, '') AS Source " +
+                                                       "FROM v2.DEPOT_PC WHERE DPTPC_ID_EVNPR = @e ORDER BY DPTPC_ID_DPTPC", ct, new SqlParameter("@e", cible.Id)))
+                while (await r.ReadAsync(ct)) depots.Add((r.GetInt32(0), FormeLigne.Texte(r, "Numero").Trim(), FormeLigne.Texte(r, "Source").Trim()));
+        if (depots.Count == 0) return (new ReeditionPrevue(null), null);
+        if (depots.Count > 1)
+            return (null, $"L'évènement n° {cible.Rang} ({cible.Code}) a {depots.Count} dépôts ({string.Join(", ", depots.Select(d => d.Numero))}) : la V3 ne réédite que " +
+                          "le certificat d'un évènement qui n'a qu'un dépôt. Faites-le dans RIG v2.");
+        var codeParametre = p.Pc ? DepotsPcV2.ParametreCertificat : DepotsPcV2.ParametreCertificatPrevention;
+        if (await EditionsV2.ParametreAsync(geste, codeParametre, ct) is not { } parametre)
+            return (null, $"Le paramètre d'édition {codeParametre} (certificat de dépôt) n'existe pas dans la base du greffe : RIG v2 ne peut pas rééditer le certificat.");
+        // Le déposant de la pièce numérisée (EVNPR_ID_DEPOSANT_GED, un mandataire en mission sur la procédure), s'il n'est pas « AUTRE » (:268-276).
+        DepotsPcV2.Deposant? deposant = null;
+        var colEv = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        if (colEv.Contains("EVNPR_ID_DEPOSANT_GED") && colEv.Contains("EVNPR_TYPE_DEPOSANT_GED")
+            && (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_FONCTION_PC"))
+        {
+            var porteur = p.Pc ? "PRCLL" : "PREVE";
+            var reference = (await EditionsV2.ColonnesAsync(geste, "v2.GERER_PC", ct)).Contains("GRRPC_NUMERO_INTERNE") ? "g.GRRPC_NUMERO_INTERNE" : "CAST(NULL AS varchar(40))";
+            (string Fonction, int Id, string Abrege, string? Reference)? organe = null;
+            await using (var r = await geste.LireAsync($"""
+                SELECT TOP (1) g.GRRPC_FONCTION_PC, g.GRRPC_ID_MNDPC, ISNULL(RTRIM(m.MNDPC_ABREGE), '') AS Abrege, {reference} AS Reference
+                FROM v2.EVENEMENT_PROCEDURE AS ev
+                JOIN v2.GERER_PC AS g ON g.GRRPC_ID_MNDPC = ev.EVNPR_ID_DEPOSANT_GED AND g.GRRPC_ID_{porteur} = @p AND ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
+                JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
+                WHERE ev.EVNPR_ID_EVNPR = @e AND ev.EVNPR_AVEC_PIECE_NUMERISE = 1 AND ISNULL(ev.EVNPR_TYPE_DEPOSANT_GED, '') <> 'AUTRE'
+                ORDER BY g.GRRPC_NUM_ORDRE
+                """, ct, new SqlParameter("@p", p.Id), new SqlParameter("@e", cible.Id)))
+                if (await r.ReadAsync(ct))
+                    organe = (FormeLigne.Texte(r, "GRRPC_FONCTION_PC").Trim(), r.GetInt32(1), FormeLigne.Texte(r, "Abrege"),
+                              r["Reference"] is string s && s.Trim().Length > 0 ? s.Trim() : null);
+            if (organe is { } o) deposant = await DepotsPcV2.OrganeAsync(geste, o.Fonction, o.Id, o.Abrege, o.Reference, ct);
+        }
+        var (idDepot, numero, source) = depots[0];
+        return (new ReeditionPrevue(new CertificatReedite(parametre, idDepot, numero, source, deposant)), null);
+    }
 
     /// <summary>La devise du greffe (v2.CODE_GREFFE.R_CODEGREFFE_MONNAIE) : celle d'une ligne de chiffres créée sans devise (ChiffresPc.Sauve, :235-238).
     /// Vide si le greffe n'en a pas ou si la colonne manque, comme RIG v2.</summary>

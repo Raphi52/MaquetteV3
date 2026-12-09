@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// notification d'un greffe extérieur (EDI_MOF.EDIMOF_ID_DMTNTF), un compte mesure (EVNPR_ID_CPTME), un dépôt AJMJ du coffre-fort (DEMAT_CFEC_AJMJ_VIDIGED),
 /// un document de publicité (VIDIGED_INDEX.VGIDX_ID_PBLCT), un évènement SUPBOD ou SUPJAL. Puis, comme EvenementProcedure.Delete : ses dépôts PC
 /// (DepotPC.Delete, DepotPC.cs:270-298 : le numéro de dépôt rendu à sa série, RESTITUER_NUMERO -> geste.RestituerNumeroAsync), ses annonces BODACC
-/// et publicités non envoyées, ses casiers judiciaires, ses évènements en attente (EVENEMENT_PROCEDURE_EN_ATTENTE), l'évènement ; avec
+/// et publicités (les envoyées détachées et gardées, chacune avec son annonce de suppression, plus bas), ses casiers judiciaires, ses évènements en attente (EVENEMENT_PROCEDURE_EN_ATTENTE), l'évènement ; avec
 /// « Supprimer aussi les évènements liés », ceux qu'il a créés (DeleteEPLies, ETP_EVENEMENT.cs:438-530 : le « Oui » à sa question ; eux-mêmes et les leurs,
 /// mêmes contrôles) ; puis la renumérotation.
 ///
@@ -42,13 +42,36 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// l'évènement l'impose (RefreshAffichage, :157-164) ; sinon une catégorie numérotée de CATEGORIE_DEPOT (OPE_DEPOT.Designer.cs:97). Le numéro du dépôt
 /// reste (RIG v2 n'en tire un que pour un dépôt qui n'en a pas, :219-222). Refus en rouge au champ : catégorie imposée, inconnue ou sans série.
 ///
-/// NON REPRIS (dit au chef) : une annonce BODACC ou une publicité JAL DÉJÀ ENVOYÉE (numéro de bordereau) : RIG v2 crée alors l'évènement SUPBOD
-/// ou SUPJAL du jour et son annonce de suppression (OPE_BODACC.cs:518-547, OPE_PUBLICITE.cs:628-660) ; la V3 refuse la suppression (champ rouge).
-/// Le passage d'un à venir en survenu ou en expiré (cases « Survenu », « Expiré »).
+/// L'ANNONCE DE SUPPRESSION d'une annonce BODACC ou d'une publicité JAL DÉJÀ ENVOYÉE (numéro de bordereau ; lot 30b du 09/12/2026) : à la suppression
+/// de l'évènement, RIG v2 crée pour chacune un évènement survenu SUPBOD ou SUPJAL du jour (CreateEvenementProcedure, son texte et son futur comme un
+/// survenu : DepotsPcV2.EcrireSurvenuAsync) et son annonce de suppression (OPE_BODACC.cs:518-547, OPE_PUBLICITE.cs:628-660) :
+///   - BODACC : annonce « S », BDCCR_ID_PREC_BOD = l'annonce envoyée, son type et son texte recopiés, le code et la date de l'évènement supprimé
+///     (BDCCR_CODE_EP_SUPPR, BDCCR_DATE_EP_SUPPR), état et état XML « 1 » (:247-257), envoi le jour (:176-182), tarif « 7 » et son montant
+///     (CODE_TARIF_BODACC, 0 EUR à défaut : :726-738), flux &lt;jugementAnnule&gt; famille et nature du type (BodaccJud.GetFluxXML, :121-160),
+///     identifiant client = code greffe + numéro de la PC + source (:691-696) ;
+///   - JAL : publicité « S » de même type de publicité, numéro d'ordre 1 (AddPublicite, EvenementProcedure.cs:878-888), PBLCT_ID_PREC_JAL, son type
+///     JAL et son texte recopiés -- sans eux, le type JAL du code et le texte du jugement recalculé (DepotsPcV2.PubliciteJalAsync), avec le code et
+///     la date de l'évènement supprimé (:654-661) --, son journal (les deux SUPJAL de RIG_DEV gardent le destinataire AGD de l'annonce envoyée),
+///     état et état XML « 1 » (:313-323), flux &lt;jugementAnnule&gt; (Publicite.GetFluxXML, :396-447), identifiant client comme le BODACC ;
+///   - l'annonce envoyée reste en base, détachée de l'évènement (BodaccJud.Delete, :296-304 ; Publicite.Delete, :463-473 : ID_EVNPR vidé) ;
+///   - les éditions de l'évènement SUPBOD ou SUPJAL (un survenu neuf : DoGenererLesEditions, OPE_EVENEMENT.cs:1729) sur la demande de la modification.
+///   Comparé à RIG_DEV le 09/12/2026 : SUPBOD 1691191 (« Le 10/12/2025, Suppression BODACC paru », BODACC 732637 « S », tarif 7, 0 EUR, PREC 651070 dont
+///   l'ID_EVNPR est vide) ; SUPJAL 1522543 (PUBLICITE 33280 « S », JAL, AGD, P0080, PREC 33275 détachée).
+/// LE PASSAGE D'UN À VENIR EN SURVENU OU EN EXPIRÉ (cases « Survenu » et « Expiré » d'OPE_EVENEMENT, visibles sur un à venir déjà enregistré, :698-700 ;
+/// lot 30b du 09/12/2026), un seul des deux (chacun verrouille l'autre, :1131, :1149) :
+///   - « Survenu le » (ULTCheckBSurvenu_ChangementValeur, :1119-1141) : les dates fixe, au plus tôt et au plus tard s'effacent et leur préfixe quitte le
+///     texte (:1279-1393), la date du survenu le préfixe « Le jj/mm/aaaa, » (:1170-1181) ; la pièce numérisée du code (PrevaliderEvenement, :1680-1700) ;
+///     puis tout ce qu'un survenu neuf reçoit (GenererEvenementsProcedure, :1528 : son évènement à venir ; ses mentions BODACC, dépôt et casier ; ses
+///     éditions, :1729-1731) : l'écrivain les fait comme pour l'ajout d'un survenu ;
+///   - « Délai expiré » (ULTCheckBExpiré_ChangementValeur, :1145-1162) : EVNPR_DELAI_EXPIRE, « , expiré » ajouté au texte, et le survenu du code
+///     R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE daté du jour, lié à l'expiré (creationEvenementSurvenuDepuisExpire, EvenementProcedure.cs:1816-1846), que
+///     l'écrivain enregistre comme l'ajout d'un survenu (texte, futur, mentions, éditions). Un code sans évènement d'expiration n'en crée pas.
+/// LA RÉÉDITION des éditions d'un survenu déjà enregistré (« Rééditer les éditions », ULTCheckBReEditions, visible quand le code a des éditions, :704-705 ;
+/// lot 30b du 09/12/2026) : ses éditions (DoGenererLesEditions, :1729) et, s'il a un dépôt, le certificat de dépôt que la case coche (:1263-1271,
+/// OPE_DEPOT.cs:236), sur la demande de la modification.
 /// Un survenu DÉJÀ ENREGISTRÉ dont seule la date change ne génère aucun évènement à venir dans RIG v2, même sans lié : GenererEvenementsProcedure
 /// (:1199-1200) ne crée le futur qu'à un évènement neuf ou dont la case « Survenu » ou « Expiré » change (OPE_EVENEMENT.cs:1528 : EVNPR_ID nul, ou
 /// EVNPR_SURVENU / EVNPR_DELAI_EXPIRE différents de leur valeur initiale) ; la V3 n'en crée pas non plus (lu le 09/12/2026, lot 30).
-/// La réédition du certificat d'un dépôt déjà écrit (« Relancer Éditions », OPE_EVENEMENT.cs:704).
 /// </summary>
 internal static class EvenementsSaisisPcV2
 {
@@ -60,14 +83,17 @@ internal static class EvenementsSaisisPcV2
                           // OPE_EVENEMENT.cs:575 : « ListDepots.Count > 0 ») et sa date se modifie (ULTDateDepot lié à DPTPC_DATE, OPE_DEPOT.cs:113-115).
                           ChampNouvelleDateDepot = "Nouvelle date du dépôt",
                           // Sa catégorie (ULTCBCategorieDepot lié à DPTPC_CATEGORIE_DEPOT, OPE_DEPOT.cs:116), quand le code de l'évènement ne l'impose pas.
-                          ChampNouvelleCategorieDepot = "Nouvelle catégorie du dépôt";
+                          ChampNouvelleCategorieDepot = "Nouvelle catégorie du dépôt",
+                          // Le passage d'un à venir en survenu (ULTCheckBSurvenu et ULTDateEvePro) ou en expiré (ULTCheckBExpiré), la réédition (ULTCheckBReEditions).
+                          ChampSurvenuLe = "Survenu le", ChampExpire = "Délai expiré", ChampReediter = "Rééditer les éditions de l'évènement";
 
     internal static readonly string[] Saisies =
     [
         GesteEcran.Cle(SectionEvenements, ChampNumero), GesteEcran.Cle(SectionEvenements, ChampNouvelleDate),
         GesteEcran.Cle(SectionEvenements, ChampRecalculer), GesteEcran.Cle(SectionEvenements, ChampSupprimer),
         GesteEcran.Cle(SectionEvenements, ChampSupprimerLies), GesteEcran.Cle(SectionEvenements, ChampNouvelleDateDepot),
-        GesteEcran.Cle(SectionEvenements, ChampNouvelleCategorieDepot),
+        GesteEcran.Cle(SectionEvenements, ChampNouvelleCategorieDepot), GesteEcran.Cle(SectionEvenements, ChampSurvenuLe),
+        GesteEcran.Cle(SectionEvenements, ChampExpire), GesteEcran.Cle(SectionEvenements, ChampReediter),
     ];
 
     /// <summary>L'ordre du tableau « Événements de la procédure » (les survenus d'abord, puis par date) : le n° d'un évènement est son rang ici.</summary>
@@ -75,7 +101,7 @@ internal static class EvenementsSaisisPcV2
 
     /// <summary>Un évènement de la PC ou de la prévention, tel que la modification le lit.</summary>
     internal sealed record Evenement(int Id, int Rang, string Code, bool Survenu, DateTime? Date, DateTime? Fixe, DateTime? Maxi, DateTime? Mini,
-                                     string? Texte, string? NumeroSource, string? SourceLie, bool CompteMesure)
+                                     string? Texte, string? NumeroSource, string? SourceLie, bool CompteMesure, bool Expire = false)
     {
         /// <summary>La date que le tableau montre : le survenu, sinon au plus tard, fixe, au plus tôt.</summary>
         public DateTime? DateMontree => Date ?? Maxi ?? Fixe ?? Mini;
@@ -86,7 +112,23 @@ internal static class EvenementsSaisisPcV2
 
     /// <summary>Le geste prévu : la nouvelle date (Supprimes vide), ou la suppression de la cible et des liés (Supprimes, la cible en tête).</summary>
     internal sealed record EvenementPrevu(Evenement Cible, DateTime? NouvelleDate, string? NouveauTexte, IReadOnlyList<LieRecalcule> Recalcules,
-                                          IReadOnlyList<Evenement> LiesGardes, IReadOnlyList<Evenement> Supprimes, DepotModifie? Depot = null);
+                                          IReadOnlyList<Evenement> LiesGardes, IReadOnlyList<Evenement> Supprimes, DepotModifie? Depot = null)
+    {
+        /// <summary>Le passage de la cible (à venir) en survenu à cette date ; null sinon. L'écrivain l'enregistre comme un survenu.</summary>
+        public DateTime? SurvenuLe { get; init; }
+        /// <summary>Le passage de la cible (à venir) en expiré.</summary>
+        public bool Expire { get; init; }
+        /// <summary>La réédition des éditions de la cible (un survenu enregistré).</summary>
+        public bool Reediter { get; init; }
+        /// <summary>Les annonces déjà envoyées des évènements supprimés : chacune reçoit son évènement SUPBOD ou SUPJAL et son annonce de suppression.</summary>
+        public IReadOnlyList<AnnonceEnvoyee> Annulations { get; init; } = [];
+    }
+
+    /// <summary>Une annonce BODACC (<paramref name="Bodacc"/>) ou une publicité JAL déjà envoyée d'un évènement supprimé, et ce que son annonce de
+    /// suppression recopie : son type (BODACC ou JAL ; null pour une publicité sans type), son texte, la famille et la nature EDI de ce type, le type de
+    /// publicité, son journal, le code et la date de l'évènement supprimé (posés seulement quand RIG v2 les pose), et le code SUPBOD ou SUPJAL lu.</summary>
+    internal sealed record AnnonceEnvoyee(bool Bodacc, int Id, Evenement Evenement, string? Type, string? Texte, string Famille, string Nature,
+                                          string? TypePublicite, string? Journal, bool AvecEvenementSupprime, DepotsPcV2.CodeAvecDepot Code, bool Exterieure = false);
 
     /// <summary>Le dépôt de l'évènement visé qui change : son id, son numéro, sa date d'avant et la nouvelle (null : inchangée), sa catégorie d'avant et
     /// la nouvelle (null : inchangée).</summary>
@@ -125,7 +167,8 @@ internal static class EvenementsSaisisPcV2
         await using var r = await geste.LireAsync($"""
             SELECT ev.EVNPR_ID_EVNPR, ev.EVNPR_CODE_EVE_PRO, CAST(ISNULL(ev.EVNPR_SURVENU, 0) AS bit) AS Survenu, ev.EVNPR_DATE, ev.EVNPR_DATE_FIXE,
                    ev.EVNPR_DATE_MAXI, ev.EVNPR_DATE_MINI, {Col("EVNPR_TEXTE", "varchar(max)")}, {Col("EVNPR_NUMERO_SOURCE", "varchar(50)")},
-                   {Col("EVNPR_NUMERO_SOURCE_EP_LIE", "varchar(50)")}, {Col("EVNPR_ID_CPTME", "int")}
+                   {Col("EVNPR_NUMERO_SOURCE_EP_LIE", "varchar(50)")}, {Col("EVNPR_ID_CPTME", "int")},
+                   {(colonnes.Contains("EVNPR_DELAI_EXPIRE") ? "CAST(ISNULL(ev.EVNPR_DELAI_EXPIRE, 0) AS bit)" : "CAST(0 AS bit)")} AS Expire
             FROM v2.EVENEMENT_PROCEDURE AS ev
             WHERE ev.{(p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention)} = @id AND ev.EVNPR_CODE_EVE_PRO IS NOT NULL
             ORDER BY {Ordre}
@@ -134,7 +177,7 @@ internal static class EvenementsSaisisPcV2
             liste.Add(new(r.GetInt32(0), liste.Count + 1, FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO"), r["Survenu"] is true,
                 FormeLigne.DateDe(r, "EVNPR_DATE"), FormeLigne.DateDe(r, "EVNPR_DATE_FIXE"), FormeLigne.DateDe(r, "EVNPR_DATE_MAXI"),
                 FormeLigne.DateDe(r, "EVNPR_DATE_MINI"), r["EVNPR_TEXTE"] as string, FormeLigne.Texte(r, "EVNPR_NUMERO_SOURCE") is { Length: > 0 } s ? s : null,
-                FormeLigne.Texte(r, "EVNPR_NUMERO_SOURCE_EP_LIE") is { Length: > 0 } l ? l : null, r["EVNPR_ID_CPTME"] is not DBNull));
+                FormeLigne.Texte(r, "EVNPR_NUMERO_SOURCE_EP_LIE") is { Length: > 0 } l ? l : null, r["EVNPR_ID_CPTME"] is not DBNull, r["Expire"] is true));
         return liste;
     }
 
@@ -151,7 +194,11 @@ internal static class EvenementsSaisisPcV2
         var supprimerLies = geste.Valeur(SectionEvenements, ChampSupprimerLies) == FormeLigne.Case(true);
         var texteDepot = (geste.Valeur(SectionEvenements, ChampNouvelleDateDepot) ?? "").Trim();
         var texteCategorie = (geste.Valeur(SectionEvenements, ChampNouvelleCategorieDepot) ?? "").Trim();
-        if (numero.Length == 0 && texteDate.Length == 0 && !recalculer && !supprimer && !supprimerLies && texteDepot.Length == 0 && texteCategorie.Length == 0)
+        var texteSurvenu = (geste.Valeur(SectionEvenements, ChampSurvenuLe) ?? "").Trim();
+        var expire = geste.Valeur(SectionEvenements, ChampExpire) == FormeLigne.Case(true);
+        var reediter = geste.Valeur(SectionEvenements, ChampReediter) == FormeLigne.Case(true);
+        if (numero.Length == 0 && texteDate.Length == 0 && !recalculer && !supprimer && !supprimerLies && texteDepot.Length == 0 && texteCategorie.Length == 0
+            && texteSurvenu.Length == 0 && !expire && !reediter)
             return (null, null);
 
         if (numero.Length == 0)
@@ -159,6 +206,45 @@ internal static class EvenementsSaisisPcV2
         if (!int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var k) || k < 1 || k > evenements.Count)
             return (null, Rouge(ChampNumero, $"« {ChampNumero} » : {p.EnMots} n'a pas d'évènement n° {numero}."));
         var cible = evenements[k - 1];
+
+        // Le passage d'un À VENIR en survenu ou en expiré (cases d'OPE_EVENEMENT visibles sur un à venir enregistré, :698-700 ; chacune verrouille l'autre).
+        if (texteSurvenu.Length > 0 || expire)
+        {
+            var champ = texteSurvenu.Length > 0 ? ChampSurvenuLe : ChampExpire;
+            if (cible.Survenu)
+                return (null, Rouge(champ, $"« {champ} » ne vaut que pour un évènement à venir : l'évènement n° {k} ({cible.Code}) est déjà survenu."));
+            if (cible.Expire)
+                return (null, Rouge(champ, $"L'évènement n° {k} ({cible.Code}) est déjà expiré : RIG v2 verrouille sa case « Survenu » et sa case « Expiré »."));
+            if (texteSurvenu.Length > 0 && expire)
+                return (null, Rouge(ChampExpire, $"Un évènement à venir passe survenu ou expiré, pas les deux (RIG v2 verrouille l'une quand l'autre est cochée) : " +
+                                                 $"videz « {ChampSurvenuLe} » ou décochez « {ChampExpire} »."));
+            if (new[] { (ChampNouvelleDate, texteDate.Length > 0), (ChampSupprimer, supprimer), (ChampRecalculer, recalculer), (ChampSupprimerLies, supprimerLies),
+                        (ChampNouvelleDateDepot, texteDepot.Length > 0), (ChampNouvelleCategorieDepot, texteCategorie.Length > 0), (ChampReediter, reediter) }
+                    .FirstOrDefault(c => c.Item2) is { Item2: true, Item1: { } autre })
+                return (null, Rouge(autre, $"L'évènement n° {k} passe {(expire ? "expiré" : "survenu")} dans ce geste : videz « {autre} » (une chose à la fois)."));
+            DateTime? survenuLe = null;
+            if (texteSurvenu.Length > 0)
+            {
+                if (!DateTime.TryParseExact(texteSurvenu, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lue))
+                    return (null, Rouge(ChampSurvenuLe, $"« {ChampSurvenuLe} » : date illisible ({texteSurvenu})."));
+                survenuLe = lue.Date;
+            }
+            return (new(cible, null, null, [], [], []) { SurvenuLe = survenuLe, Expire = expire }, null);
+        }
+        // La réédition (ULTCheckBReEditions : un survenu enregistré dont le code a des éditions, HasEditions, EvenementProcedure.cs:2598-2610).
+        if (reediter)
+        {
+            if (!cible.Survenu)
+                return (null, Rouge(ChampReediter, $"« {ChampReediter} » ne vaut que pour un évènement survenu : l'évènement n° {k} ({cible.Code}) est à venir."));
+            if (supprimer)
+                return (null, Rouge(ChampReediter, $"L'évènement n° {k} est supprimé : décochez « {ChampReediter} »."));
+            if (!await AvecEditionsAsync(geste, cible, ct))
+                return (null, Rouge(ChampReediter, $"Le code {cible.Code} n'a pas d'édition d'évènement (CEP_EDITION de type P, B, J ou C) ni de pièce numérisée : " +
+                                                   "RIG v2 ne propose pas de rééditer ses éditions."));
+        }
+        (EvenementPrevu? Prevu, IssueGeste? Refus) Fin(EvenementPrevu? prevu)
+            => reediter ? ((prevu ?? new(cible, null, null, [], [], [])) with { Reediter = true }, null) : (prevu, null);
+
         if (supprimer && texteDate.Length > 0)
             return (null, Rouge(ChampSupprimer, "Un évènement se modifie ou se supprime, pas les deux dans le même geste : videz sa nouvelle date, ou décochez « Supprimer l'évènement »."));
         if (supprimerLies && !supprimer)
@@ -205,16 +291,17 @@ internal static class EvenementsSaisisPcV2
             if (dateChangee || categorie is not null)
                 depot = new DepotModifie(idDepot, numeroDepot, dateAvant, dateChangee ? dateDepot : null, categorieAvant, categorie);
             if (texteDate.Length == 0 && !recalculer)
-                return depot is null ? (null, null) : (new(cible, null, null, [], [], [], depot), null);
+                return Fin(depot is null ? null : new(cible, null, null, [], [], [], depot));
         }
 
+        if (texteDate.Length == 0 && reediter) return Fin(null);
         if (texteDate.Length == 0)
             return (null, Rouge(ChampNouvelleDate, $"« {ChampNouvelleDate} » : saisissez la nouvelle date de l'évènement n° {k} ({cible.Code}), " +
                                                    $"ou cochez « {ChampSupprimer} »."));
         if (!DateTime.TryParseExact(texteDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             return (null, Rouge(ChampNouvelleDate, $"« {ChampNouvelleDate} » : date illisible ({texteDate})."));
         var avant = cible.DateMontree;
-        if (avant?.Date == date.Date && !recalculer) return depot is null ? (null, null) : (new(cible, null, null, [], [], [], depot), null);
+        if (avant?.Date == date.Date && !recalculer) return Fin(depot is null ? null : new(cible, null, null, [], [], [], depot));
 
         // Le texte suit la date (OPE_EVENEMENT.cs:1170-1181 pour un survenu, :1279-1393 pour un à venir) : l'ancienne date remplacée, sinon le préfixe.
         string? texte = cible.Texte;
@@ -249,8 +336,8 @@ internal static class EvenementsSaisisPcV2
                 }
             }
         }
-        if (avant?.Date == date.Date && recalcules.Count == 0) return depot is null ? (null, null) : (new(cible, null, null, [], [], [], depot), null);
-        return (new(cible, date, texte, recalcules, gardes, [], depot), null);
+        if (avant?.Date == date.Date && recalcules.Count == 0) return Fin(depot is null ? null : new(cible, null, null, [], [], [], depot));
+        return Fin(new(cible, date, texte, recalcules, gardes, [], depot));
     }
 
     /// <summary>Les délais PC du code (R_CODEEVEPRO_{MOIS|JOURS|SEMAINES}_DATE_{FIXE|MAXI|MINI}_PC) ; null si le code n'en a pas (une base de banc).</summary>
@@ -293,6 +380,7 @@ internal static class EvenementsSaisisPcV2
         IReadOnlyList<Evenement> evenements, Evenement cible, bool avecLies, CancellationToken ct)
     {
         var supprimes = new List<Evenement> { cible };
+        var annulations = new List<AnnonceEnvoyee>();
         // DeleteEPLies (ETP_EVENEMENT.cs:438-530) : les évènements que la cible a créés (EVNPR_NUMERO_SOURCE_EP_LIE), puis les leurs (SupprEPAutomatique) ;
         // 15 tours au plus, comme TentativesMax.
         for (var tour = 0; avecLies && tour < 15; tour++)
@@ -346,15 +434,101 @@ internal static class EvenementsSaisisPcV2
             if (e.Code is "SUPBOD" or "SUPJAL")
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car il a été créé suite à la suppression d'une étape d'évènement avec " +
                                                     $"{(e.Code == "SUPBOD" ? "BODACC" : "publicité JAL")}. Veuillez contacter Amitel si vous souhaitez vraiment le supprimer."));
-            // Une annonce DÉJÀ ENVOYÉE (bordereau) : RIG v2 pose l'évènement SUPBOD / SUPJAL et l'annonce de suppression, que la V3 ne rédige pas.
-            if (await CompterAsync(geste, "v2.BODACC", ["BDCCR_ID_EVNPR", "BDCCR_NUM_BORDEREAU"], "BDCCR_ID_EVNPR = @id AND ISNULL(BDCCR_NUM_BORDEREAU, '') <> ''", ct,
-                    new SqlParameter("@id", e.Id)) > 0
-                || (colonnesPub.Contains("PBLCT_NUM_BORDEREAU") && await CompterAsync(geste, "v2.PUBLICITE", ["PBLCT_ID_EVNPR"],
-                    "PBLCT_ID_EVNPR = @id AND ISNULL(PBLCT_NUM_BORDEREAU, '') <> ''", ct, new SqlParameter("@id", e.Id)) > 0))
-                return (null, Rouge(ChampSupprimer, $"L'annonce de {quoi} est déjà envoyée (numéro de bordereau) : sa suppression demande une annonce de suppression " +
-                                                    "(évènement SUPBOD ou SUPJAL) que la V3 ne rédige pas encore. Rien n'est supprimé : faites-la dans RIG v2."));
+            // Une annonce DÉJÀ ENVOYÉE (bordereau) : son évènement SUPBOD ou SUPJAL et son annonce de suppression (OPE_BODACC.cs:518-547, OPE_PUBLICITE.cs:628-660).
+            var (envoyees, refusEnvoyee) = await AnnoncesEnvoyeesAsync(geste, p, e, quoi, ct);
+            if (refusEnvoyee is not null) return (null, refusEnvoyee);
+            annulations.AddRange(envoyees);
         }
-        return (new(cible, null, null, [], [], supprimes), null);
+        return (new(cible, null, null, [], [], supprimes) { Annulations = annulations }, null);
+    }
+
+    /// <summary>
+    /// Les annonces BODACC et publicités JAL DÉJÀ ENVOYÉES (numéro de bordereau) de l'évènement <paramref name="e"/>, et ce que leur annonce de suppression
+    /// recopie (en-tête) ; le code SUPBOD ou SUPJAL doit exister dans la base du greffe, sinon « Supprimer l'évènement » passe en rouge.
+    /// </summary>
+    private static async Task<(List<AnnonceEnvoyee> Annonces, IssueGeste? Refus)> AnnoncesEnvoyeesAsync(GesteEnCours geste, ProcedureLue p, Evenement e,
+        string quoi, CancellationToken ct)
+    {
+        var annonces = new List<AnnonceEnvoyee>();
+        var avecSupprime = new HashSet<int>();
+        var colBodacc = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
+        var colPub = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
+        var lues = new List<(bool Bodacc, int Id, string? Type, string? Texte, string Famille, string Nature, string? TypePublicite, string? Journal, bool Exterieure)>();
+        if (colBodacc.Contains("BDCCR_ID_EVNPR") && colBodacc.Contains("BDCCR_NUM_BORDEREAU"))
+        {
+            var edi = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_BODACC_JUDICIAIRE", ct)).Contains("CEBJU_LIBELLE")
+                      && (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct)).Contains("R_TYPEBODACC_FAMILLE_JUGEMENT");
+            await using var r = await geste.LireAsync($"""
+                SELECT b.BDCCR_ID_BDCRC, b.BDCCR_TYPE_BODACC, b.BDCCR_TEXTE_BODACC,
+                       {(edi ? "(SELECT TOP (1) x.CEBJU_LIBELLE FROM v2.TYPE_BODACC AS t JOIN v2.CODE_EDI_BODACC_JUDICIAIRE AS x ON x.CEBJU_CODE = t.R_TYPEBODACC_FAMILLE_JUGEMENT WHERE t.R_TYPEBODACC_VALEUR = b.BDCCR_TYPE_BODACC)" : "CAST(NULL AS varchar(1))")} AS Famille,
+                       {(edi ? "(SELECT TOP (1) x.CEBJU_LIBELLE FROM v2.TYPE_BODACC AS t JOIN v2.CODE_EDI_BODACC_JUDICIAIRE AS x ON x.CEBJU_CODE = t.R_TYPEBODACC_NATURE_JUGEMENT WHERE t.R_TYPEBODACC_VALEUR = b.BDCCR_TYPE_BODACC)" : "CAST(NULL AS varchar(1))")} AS Nature
+                FROM v2.BODACC AS b WHERE b.BDCCR_ID_EVNPR = @id AND ISNULL(b.BDCCR_NUM_BORDEREAU, '') <> '' ORDER BY b.BDCCR_ID_BDCRC
+                """, ct, new SqlParameter("@id", e.Id));
+            while (await r.ReadAsync(ct))
+                lues.Add((true, r.GetInt32(0), r["BDCCR_TYPE_BODACC"] as string, r["BDCCR_TEXTE_BODACC"] as string,
+                          (r["Famille"] as string ?? "").Trim() is { Length: > 0 } f ? f : "Type BODACC du CodeEvePro ne définit pas de FamilleJugement",
+                          (r["Nature"] as string ?? "").Trim() is { Length: > 0 } n ? n : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", null, null, false));
+        }
+        if (colPub.Contains("PBLCT_ID_EVNPR") && colPub.Contains("PBLCT_NUM_BORDEREAU"))
+        {
+            var edi = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_JAL_JUDICIAIRE", ct)).Contains("CEJJU_LIBELLE")
+                      && (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_JAL", ct)).Contains("R_TYPEJAL_FAMILLE_JUGEMENT");
+            string Col(string c) => colPub.Contains(c) ? $"pb.{c}" : $"CAST(NULL AS varchar(10)) AS {c}";
+            await using var r = await geste.LireAsync($"""
+                SELECT pb.PBLCT_ID_PBLCT, {Col("PBLCT_TYPE_JAL")}, {Col("PBLCT_TEXTE_JAL")}, {Col("PBLCT_TYPE_PUBLICITE")}, {Col("PBLCT_DESTINATAIRE")},
+                       {(colPub.Contains("PBLCT_PUBLICITE_EXTERIEURE") ? "CAST(ISNULL(pb.PBLCT_PUBLICITE_EXTERIEURE, 0) AS bit)" : "CAST(0 AS bit)")} AS Exterieure
+                FROM v2.PUBLICITE AS pb WHERE pb.PBLCT_ID_EVNPR = @id AND ISNULL(pb.PBLCT_NUM_BORDEREAU, '') <> '' ORDER BY pb.PBLCT_ID_PBLCT
+                """, ct, new SqlParameter("@id", e.Id));
+            var pubs = new List<(int Id, string? TypeJal, string? Texte, string? TypePub, string? Journal, bool Exterieure)>();
+            while (await r.ReadAsync(ct))
+                pubs.Add((r.GetInt32(0), FormeLigne.Texte(r, "PBLCT_TYPE_JAL").Trim() is { Length: > 0 } t ? t : null, r["PBLCT_TEXTE_JAL"] as string,
+                          FormeLigne.Texte(r, "PBLCT_TYPE_PUBLICITE").Trim() is { Length: > 0 } tp ? tp : null,
+                          FormeLigne.Texte(r, "PBLCT_DESTINATAIRE").Trim() is { Length: > 0 } j ? j : null, r["Exterieure"] is true));
+            await r.DisposeAsync();
+            foreach (var pub in pubs)
+            {
+                var (typeJal, texte) = (pub.TypeJal, pub.Texte);
+                if (typeJal is null && string.IsNullOrEmpty(texte))
+                {
+                    // Une publicité envoyée sans type JAL ni texte (11 490 des 22 393 publicités envoyées de RIG_DEV, 09/12/2026) : le type JAL du code de
+                    // l'évènement et le texte du jugement recalculé (OPE_PUBLICITE.cs:653-661), comme la publicité d'un dépôt (DepotsPcV2.PubliciteJalAsync).
+                    if (await DepotsPcV2.CodeAsync(geste, e.Code, ct, avecDepot: false) is { } codeEvenement && e.Date is { } dateEvenement)
+                    {
+                        var (calculee, refus) = await DepotsPcV2.PubliciteJalAsync(geste, new DepotsPcV2.Pc(p.Id, p.Numero, p.Nom, p.AuForfait, p.IdClient),
+                            codeEvenement with { AvecPub = true }, !p.Pc, dateEvenement, SectionEvenements, pub.Journal ?? "", "", ct);
+                        if (refus is not null)
+                            return ([], Rouge(ChampSupprimer, $"La publicité envoyée de {quoi} n'a ni type JAL ni texte, et son texte de suppression ne se calcule pas : {(refus as IssueGeste.Refus)?.Motif}"));
+                        (typeJal, texte) = (calculee?.TypeJal, calculee?.Texte);
+                    }
+                }
+                var famille = "Type JAL du CodeEvePro ne définit pas de FamilleJugement";
+                var nature = "Type JAL du CodeEvePro ne définit pas de NatureJugement";
+                if (edi && typeJal is not null)
+                    await using (var t = await geste.LireAsync("""
+                        SELECT (SELECT TOP (1) x.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS x WHERE x.CEJJU_CODE = j.R_TYPEJAL_FAMILLE_JUGEMENT) AS Famille,
+                               (SELECT TOP (1) x.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS x WHERE x.CEJJU_CODE = j.R_TYPEJAL_NATURE_JUGEMENT) AS Nature
+                        FROM v2.TYPE_JAL AS j WHERE j.R_TYPEJAL_VALEUR = @t
+                        """, ct, new SqlParameter("@t", typeJal)))
+                        if (await t.ReadAsync(ct))
+                        {
+                            if ((t["Famille"] as string ?? "").Trim() is { Length: > 0 } f) famille = f;
+                            if ((t["Nature"] as string ?? "").Trim() is { Length: > 0 } n) nature = n;
+                        }
+                lues.Add((false, pub.Id, typeJal, texte, famille, nature, pub.TypePub, pub.Journal, pub.Exterieure));
+            }
+            // Le code et la date de l'évènement supprimé ne vont sur la publicité de suppression que dans la branche sans type ni texte (:654-661).
+            foreach (var pub in pubs.Where(x => x.TypeJal is null && string.IsNullOrEmpty(x.Texte))) avecSupprime.Add(pub.Id);
+        }
+        foreach (var a in lues)
+        {
+            var codeSup = a.Bodacc ? "SUPBOD" : "SUPJAL";
+            if (await DepotsPcV2.CodeAsync(geste, codeSup, ct, avecDepot: false) is not { } code)
+                return ([], Rouge(ChampSupprimer, $"{(a.Bodacc ? "L'annonce BODACC" : "La publicité JAL")} de {quoi} est déjà envoyée : sa suppression pose un évènement {codeSup}, " +
+                                                  $"que la base du greffe n'a pas (CODE_EVE_PRO). Rien n'est supprimé : faites compléter les tables de référence."));
+            annonces.Add(new AnnonceEnvoyee(a.Bodacc, a.Id, e, a.Type, a.Texte, a.Famille, a.Nature, a.TypePublicite, a.Journal,
+                a.Bodacc || avecSupprime.Contains(a.Id), code, a.Exterieure));
+        }
+        return (annonces, null);
     }
 
     /// <summary>
@@ -422,9 +596,11 @@ internal static class EvenementsSaisisPcV2
     /// numéro rendu, annonces et publicités non envoyées, casiers, évènements en attente, l'évènement) ; puis la renumérotation. Rend ses traces et
     /// le message court de la liste.
     /// </summary>
-    internal static async Task<(List<TraceGeste> Traces, string Message)> EcrireAsync(GesteEnCours geste, ProcedureLue p, EvenementPrevu prevu, CancellationToken ct)
+    internal static async Task<(List<TraceGeste> Traces, string Message, List<int> SurvenusCrees)> EcrireAsync(GesteEnCours geste, ProcedureLue p, EvenementPrevu prevu,
+        CancellationToken ct)
     {
         var traces = new List<TraceGeste>();
+        var survenusCrees = new List<int>();
         var porteur = p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention;
         var cible = prevu.Cible;
         var objet = $"l'évènement {cible.Code} de {p.EnMots}";
@@ -462,6 +638,14 @@ internal static class EvenementsSaisisPcV2
                 traces.AddRange(await SupprimerAsync(geste, p, e, ct));
             message = $"évènement n° {cible.Rang} ({cible.Code}) supprimé" +
                       (prevu.Supprimes.Count > 1 ? $", avec {prevu.Supprimes.Count - 1} évènement{(prevu.Supprimes.Count > 2 ? "s" : "")} lié{(prevu.Supprimes.Count > 2 ? "s" : "")}" : "");
+            // Les annonces déjà envoyées : leur évènement SUPBOD ou SUPJAL du jour et leur annonce de suppression (en-tête).
+            foreach (var a in prevu.Annulations)
+            {
+                var (idSup, traceSup) = await AnnulerAsync(geste, p, a, ct);
+                survenusCrees.Add(idSup);
+                traces.AddRange(traceSup);
+                message += $", {a.Code.Code} pour {(a.Bodacc ? "l'annonce BODACC" : "la publicité JAL")} déjà envoyée";
+            }
         }
         // La nouvelle date ou catégorie du dépôt de l'évènement (OPE_DEPOT, DepotPC.Sauve : DepotPC.cs:245-267 -- ce qui change seul ; le numéro reste,
         // RIG v2 ne le tire que pour un dépôt qui n'en a pas, OPE_DEPOT.cs:219-222).
@@ -492,11 +676,167 @@ internal static class EvenementsSaisisPcV2
             message += (message.Length > 0 ? ", " : "") + $"dépôt {d.Numero} de l'évènement n° {cible.Rang} ({cible.Code}) {string.Join(" et ", dit)}";
         }
         await DepotsPcV2.RenumeroterAsync(geste, p.Id, ct, porteur);
-        return (traces, message);
+        return (traces, message, survenusCrees);
+    }
+
+    /// <summary>
+    /// L'ANNONCE DE SUPPRESSION de l'annonce envoyée <paramref name="a"/> (en-tête ; OPE_BODACC.cs:518-547, OPE_PUBLICITE.cs:628-660) : l'évènement SUPBOD ou
+    /// SUPJAL survenu du jour (son texte, son futur, la renumérotation : DepotsPcV2.EcrireSurvenuAsync), puis la ligne « S » de BODACC ou de PUBLICITE.
+    /// Rend l'id de l'évènement créé (ses éditions suivent dans l'écrivain) et les traces.
+    /// </summary>
+    private static async Task<(int IdEvenement, List<TraceGeste> Traces)> AnnulerAsync(GesteEnCours geste, ProcedureLue p, AnnonceEnvoyee a, CancellationToken ct)
+    {
+        var porteur = p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention;
+        var jour = geste.Maintenant.Date;
+        var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, p.Id, a.Code, jour, ct, porteur);
+        var source = Guid.NewGuid().ToString().ToUpperInvariant();
+        var codeGreffe = await DepotsPcV2.CodeGreffeAsync(geste, ct);
+        var identifiant = codeGreffe is null ? null : codeGreffe + p.Numero + source;
+        // Le flux XML d'une annonce de suppression : <jugementAnnule>, famille et nature du type, sans date ni texte (BodaccJud.GetFluxXML, Publicite.GetFluxXML).
+        var xml = new System.Xml.XmlDocument();
+        var racine = xml.AppendChild(xml.CreateElement("jugementAnnule"))!;
+        racine.AppendChild(xml.CreateElement("famille"))!.InnerText = a.Famille;
+        racine.AppendChild(xml.CreateElement("nature"))!.InnerText = a.Nature;
+        int idAnnonce;
+        string table;
+        if (a.Bodacc)
+        {
+            table = "BODACC";
+            // Le tarif « 7 » d'une modification ou d'une annulation et son montant (OPE_BODACC.cs:726-738 ; 0 EUR à défaut).
+            (double Cout, string Monnaie) tarif = (0, "EUR");
+            var colTarif = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
+            if (colTarif.Contains("R_CODETARIFB_MONTANT"))
+                await using (var r = await geste.LireAsync($"""
+                    SELECT CONVERT(float, R_CODETARIFB_MONTANT) AS Montant, {(colTarif.Contains("R_CODETARIFB_MONNAIE") ? "R_CODETARIFB_MONNAIE" : "CAST('EUR' AS varchar(3))")} AS Monnaie
+                    FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = '7'
+                    """, ct))
+                    if (await r.ReadAsync(ct)) tarif = (r["Montant"] as double? ?? 0, (r["Monnaie"] as string ?? "EUR").Trim());
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
+            idAnnonce = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+            {
+                ["BDCCR_ID_EVNPR"] = survenu.Id, ["BDCCR_TYPE_ANNONCE"] = "S", ["BDCCR_ID_PREC_BOD"] = a.Id, ["BDCCR_TYPE_BODACC"] = a.Type,
+                ["BDCCR_TEXTE_BODACC"] = a.Texte, ["BDCCR_CODE_EP_SUPPR"] = a.Evenement.Code, ["BDCCR_DATE_EP_SUPPR"] = a.Evenement.Date,
+                ["BDCCR_DATE_ENVOI"] = jour, ["BDCCR_COUT_BODACC"] = tarif.Cout, ["BDCCR_MONNAIE"] = tarif.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = "7",
+                ["BDCCR_ETAT_BODACC"] = BodaccV2.AEnvoyer, ["BDCCR_ETAT_XML"] = "1", ["BDCCR_NUMERO_SOURCE"] = source, ["BDCCR_IDENTIFIANT_CLIENT"] = identifiant,
+                ["BDCCR_FLUX_XML"] = xml.InnerXml, ["BDCCR_DATE_CREA_XML"] = geste.Maintenant, ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
+                ["BDCCR_AP_SUR_NI"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+            }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        }
+        else
+        {
+            table = "PUBLICITE";
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
+            var valeurs = new Dictionary<string, object?>
+            {
+                ["PBLCT_ID_EVNPR"] = survenu.Id, ["PBLCT_NUM_ORDRE"] = 1, ["PBLCT_TYPE_PUBLICITE"] = a.TypePublicite, ["PBLCT_ETAT_PUBLICITE"] = "1",
+                // CreatePublicite (Publicite.cs:363-371) pose l'extérieure de la publicité envoyée dans les deux colonnes.
+                ["PBLCT_PUBLICITE_EXTERIEURE"] = a.Exterieure, ["PBLCT_GREFFE_EXTERIEUR"] = a.Exterieure,
+                ["PBLCT_TYPE_ANNONCE"] = "S", ["PBLCT_ID_PREC_JAL"] = a.Id, ["PBLCT_TYPE_JAL"] = a.Type, ["PBLCT_TEXTE_JAL"] = a.Texte,
+                ["PBLCT_DESTINATAIRE"] = a.Journal, ["PBLCT_DATE_ENVOI"] = jour, ["PBLCT_NUMERO_SOURCE"] = source, ["PBLCT_IDENTIFIANT_CLIENT"] = identifiant,
+                // Sans type JAL, RIG v2 n'a pas de flux à générer (Publicite.GetFluxXML lit le type) : ni flux ni état XML, comme EcrirePubliciteJalAsync.
+                ["PBLCT_FLUX_XML"] = a.Type is null ? null : xml.InnerXml, ["PBLCT_DATE_CREA_XML"] = a.Type is null ? null : geste.Maintenant,
+                ["PBLCT_ETAT_XML"] = a.Type is null ? null : "1",
+            };
+            if (a.AvecEvenementSupprime)
+            {
+                valeurs["PBLCT_CODE_EP_SUPPR"] = a.Evenement.Code;
+                valeurs["PBLCT_DATE_EP_SUPPR"] = a.Evenement.Date;
+            }
+            idAnnonce = await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        }
+        return (survenu.Id,
+        [
+            new TraceGeste("affaire", $"l'évènement {a.Code.Code} de {p.EnMots}", survenu.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Code"] = a.Code.Code, ["Date"] = jour.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
+            new TraceGeste("demande", $"l'annonce de suppression {table} de l'évènement {a.Evenement.Code}", idAnnonce.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Annonce supprimée"] = a.Id.ToString(CultureInfo.InvariantCulture), ["Type"] = a.Type ?? "" }),
+        ]);
+    }
+
+    /// <summary>
+    /// LE PASSAGE EN SURVENU de l'à venir <paramref name="cible"/> le <paramref name="date"/> (en-tête ; OPE_EVENEMENT.cs:1119-1141, :1170-1181, :1279-1393,
+    /// :1680-1700, :1528-1608) : survenu daté, ses dates d'à venir effacées et leur préfixe ôté du texte, « Le jj/mm/aaaa, » en tête, la pièce numérisée du
+    /// code ; puis l'évènement à venir que son code porte (DepotsPcV2.FuturLieAsync) et la renumérotation. Rend l'évènement comme un survenu écrit.
+    /// </summary>
+    internal static async Task<(DepotsPcV2.SurvenuEcrit Survenu, TraceGeste Trace)> PasserSurvenuAsync(GesteEnCours geste, ProcedureLue p, Evenement cible,
+        DepotsPcV2.CodeAvecDepot code, DateTime date, CancellationToken ct)
+    {
+        var porteur = p.Pc ? DepotsPcV2.PorteurPc : DepotsPcV2.PorteurPrevention;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var texte = cible.Texte;
+        if (!string.IsNullOrEmpty(texte))
+        {
+            if (cible.Fixe is { } f) texte = texte.Replace($"Pour le {Fr(f)}, ", "", StringComparison.Ordinal);
+            if (cible.Mini is { } mn) texte = texte.Replace($"Au plus tôt le {Fr(mn)}, ", "", StringComparison.Ordinal);
+            if (cible.Maxi is { } mx) texte = texte.Replace($"Au plus tard le {Fr(mx)}, ", "", StringComparison.Ordinal);
+            texte = $"Le {Fr(date)}, {texte}";
+        }
+        else texte = DepotsPcV2.TexteSurvenu(date, code.Developpe);
+        var source = cible.NumeroSource ?? Guid.NewGuid().ToString().ToUpperInvariant();
+        var sets = new List<string> { "EVNPR_SURVENU = 1", "EVNPR_DATE = @d", "EVNPR_DATE_FIXE = NULL", "EVNPR_DATE_MINI = NULL", "EVNPR_DATE_MAXI = NULL" };
+        var parametres = new List<SqlParameter> { new("@d", date.Date), new("@id", cible.Id) };
+        if (colonnes.Contains("EVNPR_TEXTE")) { sets.Add("EVNPR_TEXTE = @t"); parametres.Add(new SqlParameter("@t", texte)); }
+        if (colonnes.Contains("EVNPR_NUMERO_SOURCE")) { sets.Add("EVNPR_NUMERO_SOURCE = @s"); parametres.Add(new SqlParameter("@s", source)); }
+        // PrevaliderEvenement (:1680-1700) : un code à pièce numérisée PC la pose sur le survenu, avec sa nature et son type de déposant.
+        if (code.PieceNumerisee && colonnes.Contains("EVNPR_AVEC_PIECE_NUMERISE"))
+        {
+            sets.Add("EVNPR_AVEC_PIECE_NUMERISE = 1");
+            if (colonnes.Contains("EVNPR_NATURE_DOC_GED")) { sets.Add("EVNPR_NATURE_DOC_GED = @n"); parametres.Add(new SqlParameter("@n", (object?)code.NatureDocGed ?? DBNull.Value)); }
+            if (colonnes.Contains("EVNPR_TYPE_DEPOSANT_GED")) { sets.Add("EVNPR_TYPE_DEPOSANT_GED = @tg"); parametres.Add(new SqlParameter("@tg", (object?)code.TypeDeposantGed ?? DBNull.Value)); }
+        }
+        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET {string.Join(", ", sets)} WHERE EVNPR_ID_EVNPR = @id", ct, [.. parametres]);
+        var futur = await DepotsPcV2.FuturLieAsync(geste, p.Id, code.Code, date.Date, source, colonnes.Contains("EVNPR_TEXTE"), ct, porteur);
+        await DepotsPcV2.RenumeroterAsync(geste, p.Id, ct, porteur);
+        return (new DepotsPcV2.SurvenuEcrit(cible.Id, source, futur?.Id, futur?.Code),
+            new TraceGeste("affaire", $"l'évènement {cible.Code} de {p.EnMots}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Nature"] = "À venir", ["Date"] = FormeLigne.Date(cible.DateMontree) },
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Nature"] = "Survenu", ["Date"] = FormeLigne.Date(date) }));
+    }
+
+    /// <summary>
+    /// LE PASSAGE EN EXPIRÉ de l'à venir <paramref name="cible"/> (ULTCheckBExpiré_ChangementValeur, OPE_EVENEMENT.cs:1145-1162) : EVNPR_DELAI_EXPIRE et
+    /// « , expiré » au texte s'il n'y est pas. Rend sa trace et le code du survenu d'expiration (R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE, null sans lui),
+    /// que l'écrivain enregistre, lié à la cible (creationEvenementSurvenuDepuisExpire, EvenementProcedure.cs:1816-1846).
+    /// </summary>
+    internal static async Task<(TraceGeste Trace, string Source)> MarquerExpireAsync(GesteEnCours geste, ProcedureLue p, Evenement cible, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+        var texte = cible.Texte is { } t && !t.Contains("expiré", StringComparison.Ordinal) ? t + ", expiré" : cible.Texte;
+        var avecTexte = colonnes.Contains("EVNPR_TEXTE") && texte != cible.Texte;
+        // Le numéro source que le survenu d'expiration porte en lien (creationEvenementSurvenuDepuisExpire, :1818-1820 : créé s'il manque).
+        var source = cible.NumeroSource ?? Guid.NewGuid().ToString().ToUpperInvariant();
+        var avecSource = cible.NumeroSource is null && colonnes.Contains("EVNPR_NUMERO_SOURCE");
+        await geste.EcrireAsync($"UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DELAI_EXPIRE = 1{(avecTexte ? ", EVNPR_TEXTE = @t" : "")}" +
+                                $"{(avecSource ? ", EVNPR_NUMERO_SOURCE = @s" : "")} WHERE EVNPR_ID_EVNPR = @id", ct,
+            [new SqlParameter("@id", cible.Id), .. avecTexte ? [new SqlParameter("@t", texte)] : Array.Empty<SqlParameter>(),
+             .. avecSource ? [new SqlParameter("@s", source)] : Array.Empty<SqlParameter>()]);
+        return (new TraceGeste("affaire", $"l'évènement {cible.Code} de {p.EnMots}", cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["Expiré"] = "non" }, new Dictionary<string, string>(StringComparer.Ordinal) { ["Expiré"] = "oui" }), source);
+    }
+
+    /// <summary>Le code de l'évènement survenu que l'expiration du code <paramref name="code"/> crée (R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE) ; null sans lui.</summary>
+    internal static async Task<string?> CodeExpirationAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE")) return null;
+        return await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+            new SqlParameter("@c", code)) is string s && s.Trim().Length > 0 ? s.Trim() : null;
+    }
+
+    /// <summary>HasEditions (EvenementProcedure.cs:2598-2610) : une pièce numérisée, ou une maquette CEP_EDITION du code de type P, B, J ou C (une PC ou
+    /// une prévention, GetListTypeEPByTypeEntiteJudiciaire :2394-2418). Une base sans CEP_EDITION : non.</summary>
+    private static async Task<bool> AvecEditionsAsync(GesteEnCours geste, Evenement e, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_AVEC_PIECE_NUMERISE")
+            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @id AND EVNPR_AVEC_PIECE_NUMERISE = 1", ct,
+                new SqlParameter("@id", e.Id)) is int n && n > 0)
+            return true;
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CEP_EDITION", ct)).Contains("CEPED_TYPE_EP")) return false;
+        return await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = @c AND CEPED_TYPE_EP IN ('P', 'B', 'J', 'C')", ct,
+            new SqlParameter("@c", e.Code)) is int m && m > 0;
     }
 
     /// <summary>EvenementProcedure.Delete (EvenementProcedure.cs:2348-2382) d'un évènement : ses dépôts (le numéro rendu, DepotPC.cs:270-298), ses annonces et
-    /// publicités (non envoyées : le contrôle a refusé les autres), ses casiers, ses évènements en attente, puis l'évènement.</summary>
+    /// publicités (les envoyées détachées et gardées), ses casiers, ses évènements en attente, puis l'évènement.</summary>
     private static async Task<List<TraceGeste>> SupprimerAsync(GesteEnCours geste, ProcedureLue p, Evenement e, CancellationToken ct)
     {
         var traces = new List<TraceGeste>();
@@ -531,9 +871,20 @@ internal static class EvenementsSaisisPcV2
             }
             await geste.EcrireAsync("DELETE FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = @id", ct, new SqlParameter("@id", d.Id));
         }
-        foreach (var (table, colonne) in new[] { ("v2.BODACC", "BDCCR_ID_EVNPR"), ("v2.PUBLICITE", "PBLCT_ID_EVNPR"), ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_EVNPR") })
-            if ((await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(colonne))
-                await geste.EcrireAsync($"DELETE FROM {table} WHERE {colonne} = @id", ct, new SqlParameter("@id", e.Id));
+        // Une annonce ou une publicité ENVOYÉE (bordereau) reste en base, détachée de l'évènement (BodaccJud.Delete, :296-304 ; Publicite.Delete, :463-473) ;
+        // les autres, et les casiers, se suppriment.
+        foreach (var (table, colonne, bordereau) in new[] { ("v2.BODACC", "BDCCR_ID_EVNPR", "BDCCR_NUM_BORDEREAU"), ("v2.PUBLICITE", "PBLCT_ID_EVNPR", "PBLCT_NUM_BORDEREAU"),
+                                                             ("v2.CASIER_JUDICIAIRE", "CSRJD_ID_EVNPR", null) })
+        {
+            var colonnesTable = await EditionsV2.ColonnesAsync(geste, table, ct);
+            if (!colonnesTable.Contains(colonne)) continue;
+            if (bordereau is not null && colonnesTable.Contains(bordereau))
+            {
+                await geste.EcrireAsync($"UPDATE {table} SET {colonne} = NULL WHERE {colonne} = @id AND ISNULL({bordereau}, '') <> ''", ct, new SqlParameter("@id", e.Id));
+                await geste.EcrireAsync($"DELETE FROM {table} WHERE {colonne} = @id AND ISNULL({bordereau}, '') = ''", ct, new SqlParameter("@id", e.Id));
+            }
+            else await geste.EcrireAsync($"DELETE FROM {table} WHERE {colonne} = @id", ct, new SqlParameter("@id", e.Id));
+        }
         var colonnesAttente = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE_EN_ATTENTE", ct);
         if (colonnesAttente.Contains("EVNPA_ID_EVNPR_INST") && colonnesAttente.Contains("EVNPA_ID_EVNPR_PC"))
             await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPR_INST = @id OR EVNPA_ID_EVNPR_PC = @id", ct,

@@ -20,19 +20,35 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (document interne coché par défaut, :329-330 ; sinon l'entité de la liste, :389-405). Un modèle sans paramètre d'édition : RIG v2 l'arrête
 ///     (:423-426, « n'a pas de Code de Paramètre Edition ») ; la V3 aussi, champ en rouge, rien d'écrit.
 ///
-/// NON REPRIS (dit au chef) : le destinataire « AUTRE » (:196, :331-358 : désignation, adresse du référentiel ADRESSE_BASE et courriel saisis) : la V3 ne
-/// crée pas d'adresse ; il passe en rouge. Les parties, postulants et plaidants de l'instance (INS_D, INS_POD... :160-175) : l'instance liée est au lot 42.
+///   - LE DESTINATAIRE « AUTRE » (:196, :214-218, :331-358 ; lot 30b du 09/12/2026) : sa désignation (txtDesignation, obligatoire, Designer:104), son
+///     adresse (Adresse, obligatoire, Designer:94) et ses courriels (ULT_TEXT_MULTIMAIL, facultatif). RIG v2 n'en garde dans l'édition que l'entité
+///     (CODE et VALEUR vides, LIBELLE = la désignation, ADRESSE = AdresseMultiLignesPourEdition de l'adresse choisie, EMAIL) : la V3 écrit ce bloc adresse
+///     tel que l'agent le saisit (une ligne par ligne d'adresse, séparées par « | » comme EditionsEvenement.BlocAdresseAsync). Avec un courriel, l'édition
+///     part aussi par courriel (:346-361) : DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_ENVOI_PAR_MAIL, le type DIVJUDN, le sujet = le libellé du document,
+///     le corps « Bonjour, ... Le Greffier. » suivi de la signature judiciaire du greffe (RigGreffe.SignatureJudiciaire(true), RigTools\TOOLS\RigGreffe.cs:1018-1029).
+///     L'adresse que le contrôle Ult_Adresse de RIG v2 choisit dans le référentiel n'y est pas recopiée : seul son bloc va dans l'édition.
+/// Les parties, postulants et plaidants de l'instance (INS_D, INS_POD... :160-175) : l'instance liée est au lot 42.
 /// </summary>
 internal static class CourrierJudiciairePcV2
 {
     /// <summary>La section « Courrier » de la fiche et ses saisies.</summary>
     internal const string Section = "Courrier", ChampModeles = "Courriers proposés", ChampCourrier = "Courrier judiciaire",
-                          ChampDestinataire = "Destinataire du courrier";
+                          ChampDestinataire = "Destinataire du courrier",
+                          // Le destinataire « AUTRE » (OPE_COURRIER_RECLAMATION.cs:214-218 : visibles pour lui seul).
+                          ChampDesignationAutre = "Désignation du destinataire", ChampAdresseAutre = "Adresse du destinataire",
+                          ChampCourrielAutre = "Courriel du destinataire";
+
+    /// <summary>Le destinataire « AUTRE » de RIG v2 (« Autre destinataire », :198).</summary>
+    internal const string Autre = "AUTRE";
 
     /// <summary>Le destinataire « document interne » de RIG v2 (« DI », :208).</summary>
     internal const string DocumentInterne = "DI";
 
-    internal static readonly string[] Saisies = [GesteEcran.Cle(Section, ChampCourrier), GesteEcran.Cle(Section, ChampDestinataire)];
+    internal static readonly string[] Saisies =
+    [
+        GesteEcran.Cle(Section, ChampCourrier), GesteEcran.Cle(Section, ChampDestinataire), GesteEcran.Cle(Section, ChampDesignationAutre),
+        GesteEcran.Cle(Section, ChampAdresseAutre), GesteEcran.Cle(Section, ChampCourrielAutre),
+    ];
 
     /// <summary>Un modèle de COURRIER_JUDICIAIRE.</summary>
     internal sealed record Modele(string Code, string Libelle, string? Parametre, bool AvecDestinataire, bool Actif, string TypeEntite);
@@ -40,7 +56,7 @@ internal static class CourrierJudiciairePcV2
     /// <summary>Le courrier prévu, contrôlé avant toute écriture : le modèle, son paramètre d'édition, son destinataire (null : le document interne) et
     /// la source de l'édition (l'entité et son numéro source).</summary>
     internal sealed record CourrierPrevu(Modele Modele, EditionsV2.ParametreEdition Parametre, EditionsEvenementV2.Destinataire? Destinataire,
-                                         string CodeSource, string? ValeurSource, string? LibelleSource);
+                                         string CodeSource, string? ValeurSource, string? LibelleSource, string? CorpsCourriel = null);
 
     private static string TypeEntite(ProcedureLue p) => p.Pc ? "PROCEDURE_COLLECTIVE" : "PREVENTION";
 
@@ -83,6 +99,15 @@ internal static class CourrierJudiciairePcV2
     {
         var code = (geste.Valeur(Section, ChampCourrier) ?? "").Trim();
         var destinataire = (geste.Valeur(Section, ChampDestinataire) ?? "").Trim();
+        var designationAutre = (geste.Valeur(Section, ChampDesignationAutre) ?? "").Trim();
+        var adresseAutre = (geste.Valeur(Section, ChampAdresseAutre) ?? "").Trim();
+        var courrielAutre = (geste.Valeur(Section, ChampCourrielAutre) ?? "").Trim();
+        // Les champs du destinataire « AUTRE » ne sont visibles que pour lui (:214-218) : saisis pour un autre destinataire, ils passent en rouge.
+        if (!destinataire.Equals(Autre, StringComparison.OrdinalIgnoreCase)
+            && new[] { (ChampDesignationAutre, designationAutre), (ChampAdresseAutre, adresseAutre), (ChampCourrielAutre, courrielAutre) }
+                .FirstOrDefault(c => c.Item2.Length > 0) is { Item1: { } champAutre })
+            return (null, Rouge(champAutre, $"« {champAutre} » ne vaut que pour le destinataire « {Autre} » (RIG v2 : « Autre destinataire ») : videz-le, " +
+                                            $"ou choisissez « {Autre} » dans « {ChampDestinataire} »."));
         if (code.Length == 0 && destinataire.Length == 0) return (null, null);
         if (code.Length == 0)
             return (null, Rouge(ChampCourrier, $"« {ChampCourrier} » est obligatoire pour éditer un courrier (RIG v2 : « Type courrier ») : choisissez-le, ou videz « {ChampDestinataire} »."));
@@ -106,9 +131,24 @@ internal static class CourrierJudiciairePcV2
         }
         else if (destinataire.Length == 0)
             return (null, Rouge(ChampDestinataire, $"Le destinataire du courrier {modele.Code} est obligatoire : « {DocumentInterne} » (document interne) ou un destinataire de la liste de {p.EnMots} (« LIQ », « DIR », « CODE/valeur »)."));
-        else if (destinataire.Equals("AUTRE", StringComparison.OrdinalIgnoreCase))
-            return (null, Rouge(ChampDestinataire, "Le destinataire « AUTRE » demande une adresse du référentiel (ADRESSE_BASE), que la V3 ne crée pas : choisissez " +
-                                                   $"« {DocumentInterne} » ou un destinataire de la liste de {p.EnMots}."));
+        else if (destinataire.Equals(Autre, StringComparison.OrdinalIgnoreCase))
+        {
+            // Le destinataire « AUTRE » (:331-358) : la désignation et l'adresse sont obligatoires (Designer:94, :104) ; les courriels, facultatifs,
+            // se contrôlent comme ULT_TEXT_MULTIMAIL (plusieurs adresses séparées par « ; »).
+            if (designationAutre.Length == 0)
+                return (null, Rouge(ChampDesignationAutre, $"« {ChampDesignationAutre} » est obligatoire pour le destinataire « {Autre} » (RIG v2 : « Désignation »)."));
+            var lignesAdresse = adresseAutre.Split(['\n', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (lignesAdresse.Length == 0)
+                return (null, Rouge(ChampAdresseAutre, $"« {ChampAdresseAutre} » est obligatoire pour le destinataire « {Autre} » (RIG v2 : « Adresse ») : une ligne " +
+                                                       "par ligne de l'adresse, le code postal et la localité sur la dernière."));
+            var courriels = courrielAutre.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (courriels.FirstOrDefault(m => !System.Text.RegularExpressions.Regex.IsMatch(m, @"^[^@\s]+@[^@\s]+\.[^@\s]+$")) is { } invalide)
+                return (null, Rouge(ChampCourrielAutre, $"« {ChampCourrielAutre} » : l'adresse « {invalide} » n'est pas une adresse de courriel valide."));
+            retenu = new EditionsEvenementV2.Destinataire
+            {
+                ParDefaut = "1", Libelle = designationAutre, Adresse = string.Join("|", lignesAdresse), Email = string.Join(";", courriels),
+            };
+        }
         else if (!destinataire.Equals(DocumentInterne, StringComparison.OrdinalIgnoreCase))
         {
             if (DepotsPcV2.Lignes(destinataire).Skip(1).Any())
@@ -124,7 +164,32 @@ internal static class CourrierJudiciairePcV2
                 source = await r.ReadAsync(ct) && r[0] is string s && s.Trim().Length > 0 ? s.Trim() : null;
         // Le libellé de la source : le nom de l'affaire de l'entité mère (EntiteMere.NomDemande, :286 ; posé par le tableau des éditions,
         // DemandeEdition.cs:3350-3366), comme l'édition Facture de la modification.
-        return (new CourrierPrevu(modele, parametre, retenu, p.Pc ? "PROC_COLL" : "PREVENTION", source, p.Nom.Length > 0 ? p.Nom : null), null);
+        // Le corps du courriel d'un destinataire « AUTRE » qui en a un (:350-357) : lu ici, avant toute écriture.
+        string? corps = null;
+        if (destinataire.Equals(Autre, StringComparison.OrdinalIgnoreCase) && retenu is { Email.Length: > 0 })
+            corps = "Bonjour, \r\n \r\nVous trouverez en pièce jointe le Document '" + modele.Libelle + "'\r\n  \r\nLe Greffier.\r\n \r\n"
+                    + (await SignatureJudiciaireAsync(geste, ct)).Replace("<br>", "\r\n").Replace("<br />", "\r\n");
+        return (new CourrierPrevu(modele, parametre, retenu, p.Pc ? "PROC_COLL" : "PREVENTION", source, p.Nom.Length > 0 ? p.Nom : null, corps), null);
+    }
+
+    /// <summary>
+    /// RigGreffe.SignatureJudiciaire(true) (RigTools\TOOLS\RigGreffe.cs:1018-1029) : le nom du greffe des éditions (TypeEtNomGreffeMin,
+    /// DepotsPcV2.GreffeNomAsync), « Service judiciaire », la ligne d'adresse, le code postal et la ville du greffe (INFO_GREFFE), le site
+    /// d'Infogreffe et le site local s'il existe ; lignes terminées par « &lt;br /&gt; ». Une colonne absente de la base reste vide.
+    /// </summary>
+    private static async Task<string> SignatureJudiciaireAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        const string br = "<br />";
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct);
+        string Col(string c) => colonnes.Contains(c) ? $"ISNULL(CONVERT(nvarchar(400), ig.{c}), '')" : "N''";
+        string ligne = "", cp = "", ville = "", site = "";
+        if (colonnes.Count > 0)
+        {
+            await using var r = await geste.LireAsync($"SELECT TOP (1) {Col("LIGNE_ADRESSE")}, {Col("CODE_POSTAL")}, {Col("VILLE")}, {Col("SITE_LOCAL")} FROM v2.INFO_GREFFE AS ig", ct);
+            if (await r.ReadAsync(ct)) (ligne, cp, ville, site) = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3));
+        }
+        var signature = await DepotsPcV2.GreffeNomAsync(geste, ct) + ' ' + br + "Service judiciaire" + br + ligne + br + cp + ' ' + ville + br + "https://www.infogreffe.fr" + br;
+        return site.Length > 0 ? signature + site + br : signature;
     }
 
     /// <summary>
@@ -153,6 +218,14 @@ internal static class CourrierJudiciairePcV2
             colonnes["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference;
             colonnes["DMNED_NOM_COFFRE_FORT"] = d.NomCoffre.Length == 0 ? null : d.NomCoffre;
             colonnes["DMNED_ENVOI_AU_COFFRE"] = d.NomCoffre.Length > 0;
+            // Le destinataire « AUTRE » qui a un courriel (:346-357) : l'édition part aussi par courriel.
+            if (c.CorpsCourriel is { } corps)
+            {
+                colonnes["DMNED_ENVOI_PAR_MAIL"] = true;
+                colonnes["DMNED_EMAIL_TYPE"] = "DIVJUDN";
+                colonnes["DMNED_EMAIL_SUJET"] = c.Modele.Libelle;
+                colonnes["DMNED_EMAIL_CORPS"] = corps;
+            }
         }
         else
         {

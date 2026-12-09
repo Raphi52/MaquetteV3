@@ -517,6 +517,22 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(EvenementsSaisisPcV2.ChampSupprimerLies, FormeLigne.Case(false)) { Modifiable = motif is null },
                 new(EvenementsSaisisPcV2.ChampNouvelleDateDepot, "") { Modifiable = motif is null },
                 new(EvenementsSaisisPcV2.ChampNouvelleCategorieDepot, "") { Modifiable = motif is null },
+                // Le passage d'un à venir en survenu ou en expiré, la réédition d'un survenu (lot 30b du 09/12/2026, EvenementsSaisisPcV2.cs).
+                new(EvenementsSaisisPcV2.ChampSurvenuLe, "") { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampExpire, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampReediter, FormeLigne.Case(false)) { Modifiable = motif is null },
+            ]),
+            // Le casier judiciaire de l'évènement survenu (lot 30b du 09/12/2026, CasierEvenementPcV2.cs ; RIG v2 : OPE_CASIER_JUDICIAIRE) : vide, la V3 reprend
+            // le casier proposé par RIG v2 ; chaque champ saisi le remplace.
+            new SectionFiche(CasierEvenementPcV2.Section,
+            [
+                new(CasierEvenementPcV2.ChampSexe, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampPatronyme, "") { Modifiable = motif is null },
+                new(CasierEvenementPcV2.ChampNomUsage, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampPrenoms, "") { Modifiable = motif is null },
+                new(CasierEvenementPcV2.ChampNaissance, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampLieu, "") { Modifiable = motif is null },
+                new(CasierEvenementPcV2.ChampArrondissement, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampDepartement, "") { Modifiable = motif is null },
+                new(CasierEvenementPcV2.ChampPays, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampNationalite, "") { Modifiable = motif is null },
+                new(CasierEvenementPcV2.ChampNomPere, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampPrenomsPere, "") { Modifiable = motif is null },
+                new(CasierEvenementPcV2.ChampNomMere, "") { Modifiable = motif is null }, new(CasierEvenementPcV2.ChampPrenomsMere, "") { Modifiable = motif is null },
             ]),
             // Le courrier judiciaire (lot 30, 09/12/2026 ; CourrierJudiciairePcV2.cs, RIG v2 : ETP_COURRIER_RECLAMATION) : les modèles proposés pour la PC ou
             // la prévention, puis le courrier choisi et son destinataire.
@@ -525,6 +541,10 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(CourrierJudiciairePcV2.ChampModeles, "") { Colonnes = ["Code", "Courrier", "Destinataire"], Lignes = await CourrierJudiciairePcV2.LignesAsync(baseGreffe, p, ct) },
                 new(CourrierJudiciairePcV2.ChampCourrier, "") { Modifiable = motif is null },
                 new(CourrierJudiciairePcV2.ChampDestinataire, "") { Modifiable = motif is null },
+                // Le destinataire « AUTRE » (lot 30b du 09/12/2026 ; OPE_COURRIER_RECLAMATION.cs:214-218, :331-358).
+                new(CourrierJudiciairePcV2.ChampDesignationAutre, "") { Modifiable = motif is null },
+                new(CourrierJudiciairePcV2.ChampAdresseAutre, "") { Modifiable = motif is null },
+                new(CourrierJudiciairePcV2.ChampCourrielAutre, "") { Modifiable = motif is null },
             ]),
             // Les établissements de la PC (lot 30, 08/12/2026) : le tableau des établissements et la modification d'un établissement déjà saisi
             // (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC). Une prévention n'a pas ce tableau dans la V3 : il reste vide pour elle.

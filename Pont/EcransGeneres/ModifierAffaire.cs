@@ -152,13 +152,23 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "(un code « avec BODACC » ajoute son annonce ; un code « avec dépôt PC » ajoute son dépôt et son certificat : la catégorie si le code n'en impose pas, " +
                     "le déposant de la pièce numérisée s'il y en a une). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ». Pour un évènement " +
                     "déjà saisi : son n° dans le tableau, puis sa nouvelle date (cochez « Recalculer les évènements à venir liés » pour un survenu), ou " +
-                    "« Supprimer l'évènement » (avec « Supprimer aussi les évènements liés » pour ceux qu'il a créés) ; la date de son dépôt : « Nouvelle date du dépôt » ; sa catégorie, quand son code ne l'impose pas : « Nouvelle catégorie du dépôt ».", false,
+                    "« Supprimer l'évènement » (avec « Supprimer aussi les évènements liés » pour ceux qu'il a créés ; une annonce déjà envoyée reçoit son annonce de suppression, SUPBOD ou SUPJAL) ; la date de son dépôt : « Nouvelle date du dépôt » ; sa catégorie, quand son code ne l'impose pas : « Nouvelle catégorie du dépôt ». " +
+                    "Un évènement à venir passe survenu par « Survenu le », ou expiré par « Délai expiré » ; « Rééditer les éditions de l'évènement » relance les éditions d'un survenu (et son certificat de dépôt).", false,
                     Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure"),
                     Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Zone("Évènements à venir"),
                     Champ.Texte("Catégorie de dépôt"), Champ.Case("Sans certificat de dépôt"), Champ.Texte("Déposant de la pièce numérisée"),
                     "N° de l'évènement à modifier ou supprimer", Champ.Date("Nouvelle date de l'évènement"), Champ.Case("Recalculer les évènements à venir liés"),
                     Champ.Case("Supprimer l'évènement"), Champ.Case("Supprimer aussi les évènements liés"), Champ.Date("Nouvelle date du dépôt"),
-                    Champ.Texte("Nouvelle catégorie du dépôt")),
+                    Champ.Texte("Nouvelle catégorie du dépôt"), Champ.Date("Survenu le"), Champ.Case("Délai expiré"),
+                    Champ.Case("Rééditer les éditions de l'évènement")),
+                // Le casier judiciaire de l'évènement survenu (lot 30b du 09/12/2026, CasierEvenementPcV2.cs ; RIG v2 : OPE_CASIER_JUDICIAIRE).
+                Marche("Casier judiciaire", "Le casier judiciaire d'un évènement survenu dont le code le crée (PC non extérieure ou prévention). La V3 reprend le casier " +
+                    "que RIG v2 propose (le dernier casier RCS de l'entreprise, sinon l'identité de l'inscrit ou du non-inscrit) ; un champ saisi le remplace. " +
+                    "Sexe, patronyme et prénoms sont obligatoires ; pour un code envoyé au FNIG (4ECJNS, 5IG…, 5FP…), la date et le pays de naissance aussi.", false,
+                    Champ.Texte("Sexe (M ou F)"), Champ.Texte("Patronyme"), Champ.Texte("Nom d'usage"), Champ.Texte("Prénoms de l'état civil"),
+                    Champ.Date("Date de naissance"), Champ.Texte("Lieu de naissance"), Champ.Texte("Arrondissement de naissance"),
+                    Champ.Texte("Département de naissance"), Champ.Texte("Pays de naissance"), Champ.Texte("Nationalité"), Champ.Texte("Nom du père"),
+                    Champ.Texte("Prénoms du père"), Champ.Texte("Nom de la mère"), Champ.Texte("Prénoms de la mère")),
                 // Les notes de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : une note à la fois, comme celle de l'instance (lot 16) :
                 // n° vide pour en ajouter une à la suite, son n° pour la modifier ou la supprimer (OPE_NOTE.cs:108-130, les suivantes se renumerotent).
                 Marche("Notes", "Une note à la fois : n° vide pour en ajouter une à la suite des autres, son n° pour la modifier ou la supprimer. Date vide : sans date. " +
@@ -168,9 +178,11 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 // Le courrier judiciaire de la PC ou de la prévention (lot 30 du 09/12/2026 ; RIG v2 : ETP_COURRIER_RECLAMATION, « Courrier Divers (Dont
                 // Réclamation) ») : un modèle de COURRIER_JUDICIAIRE et son destinataire, édité sur la demande de la modification (CourrierJudiciairePcV2.cs).
                 Marche("Courrier", "Un courrier à la fois : son code dans le tableau des courriers proposés, puis son destinataire — « DI » (document interne, " +
-                    "d'office pour un courrier sans destinataire) ou un destinataire de la liste de la procédure (« LIQ », « DIR », « CODE/valeur »). " +
+                    "d'office pour un courrier sans destinataire), un destinataire de la liste de la procédure (« LIQ », « DIR », « CODE/valeur ») ou « AUTRE » " +
+                    "(sa désignation et son adresse, une ligne par ligne d'adresse ; son courriel s'il doit aussi le recevoir par courriel). " +
                     "Le courrier part dans la liste des éditions.", false,
-                    Champ.Tableau("Courriers proposés"), Champ.Texte("Courrier judiciaire"), Champ.Texte("Destinataire du courrier")),
+                    Champ.Tableau("Courriers proposés"), Champ.Texte("Courrier judiciaire"), Champ.Texte("Destinataire du courrier"),
+                    Champ.Texte("Désignation du destinataire"), Champ.Zone("Adresse du destinataire"), Champ.Texte("Courriel du destinataire")),
                 // Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement déjà saisi (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC).
                 Marche("Établissements de la PC", "Établissements de la procédure (PC seulement) : désignez un établissement par son n° dans le tableau, puis " +
                     "saisissez ce qui change (dates, nombre de salariés, NIC, enseigne, sigle, nom commercial, activité) ; une saisie vide ne change rien. " +

@@ -298,7 +298,7 @@ internal static class DepotsPcV2
     /// date, au type et a la piece numerisee PC de SON code (CreateEvenementProcedure), lie au numero source du survenu (:1800). Une base
     /// sans ces colonnes (un banc) ne cree rien.
     /// </summary>
-    private static async Task<(int Id, string Code)?> FuturLieAsync(GesteEnCours geste, int idPc, string codeSurvenu, DateTime depuis,
+    internal static async Task<(int Id, string Code)?> FuturLieAsync(GesteEnCours geste, int idPc, string codeSurvenu, DateTime depuis,
                                                                    string numeroSource, bool texte, CancellationToken ct, string porteur)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
@@ -1774,14 +1774,14 @@ internal static class DepotsPcV2
 
     /// <summary>La valeur <paramref name="valeur"/> manque-t-elle a la table de reference <paramref name="table"/> ? Une base sans la table (un banc
     /// qui ne la porte pas) ne refuse rien.</summary>
-    private static async Task<bool> ValeurInconnueAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
+    internal static async Task<bool> ValeurInconnueAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
     {
         if (!(await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(prefixe + "_VALEUR")) return false;
         return await RelancesRsurv.Scalaire(geste, $"SELECT COUNT(*) FROM {table} WHERE {prefixe}_VALEUR = @v", ct, new SqlParameter("@v", valeur)) is not int n || n == 0;
     }
 
     /// <summary>Les departements des communes de nom <paramref name="lieu"/> (COMMUNE, R_COMMUNE_DEPARTEMENT) ; null si la base n'a pas COMMUNE.</summary>
-    private static async Task<List<string>?> DepartementsCommuneAsync(GesteEnCours geste, string lieu, CancellationToken ct)
+    internal static async Task<List<string>?> DepartementsCommuneAsync(GesteEnCours geste, string lieu, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.COMMUNE", ct);
         if (!colonnes.Contains("R_COMMUNE_DEPARTEMENT") || !colonnes.Contains("R_COMMUNE_COMMUNE")) return null;
