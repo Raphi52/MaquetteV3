@@ -176,7 +176,7 @@ controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 =>
 controle: SELECT DMND_ETAT_DEMANDE + '/' + CONVERT(varchar(1), DMND_EN_COURS) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1317105 => Q/1
 ---
 # 10 bis. « Vérifier » avec « Sans frais postaux » (lot 39 ; la case « Ajout frais postaux » de RIG v2, cochee d'office, decochee :
-#     OPE_FACTU_GESTCOM.Designer.cs:165) : l'article de la mention SANS son « C » (24-PNVFMM, Inscription.cs:1248-1250 ; titre suivi de sa
+#     OPE_FACTU_GESTCOM.Designer.cs:165) : l'article de la mention SANS son « C » (24-PNVFMM, Inscription.cs:1252-1254 ; titre suivi de sa
 #     composition 24-101), puis le 21-98 -- rien d'ecrit. Jumeau : bloc 1 bis (frais postaux factures, 24-PNVFMMC).
 geste: Enregistrer
 verifier: oui

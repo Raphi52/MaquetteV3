@@ -51,7 +51,7 @@ internal static class ArticlesInscriptionV2
     /// <summary>
     /// L'article d'une inscription de type <paramref name="typeInscription"/> pour la formalité <paramref name="formalite"/> (C, REN, MM, RP,
     /// SUB, CO...), le meuble <paramref name="meuble"/> (Corporel, Incorporel ; null hors G et NP) et le montant de créance retenu
-    /// <paramref name="montant"/> (0 hors de la monnaie du greffe). <paramref name="avecCourrier"/> ajoute « C » (Inscription.cs:1248-1250).
+    /// <paramref name="montant"/> (0 hors de la monnaie du greffe). <paramref name="avecCourrier"/> ajoute « C » (Inscription.cs:1252-1254).
     /// Rend l'article, ou le motif pour lequel RIG v2 n'en trouverait aucun (table absente ou vide, clé sans ligne).
     /// </summary>
     internal static async Task<(ArticleCalcule? Article, string? Motif)> ArticleAsync(GesteEnCours geste, string typeInscription, string formalite,

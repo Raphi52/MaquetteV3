@@ -60,7 +60,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     greffe, sinon le premier) aux BORNES INSCRIPTION_BORNE_PALIER (Inscription.parametre.cs:597-612, :1462-1494), l'article de la cle et du
 ///     palier, celui du greffe sinon le commun (:1511-1522). LES FRAIS POSTAUX (lot 39 ; le lot 28 ne les avait pas trouves) : la case « Ajout
 ///     frais postaux » de l'etape facture, visible en MMA (PROC_MMA.cs:72) et COCHEE D'OFFICE (MetierValeurInitiale, RigAutomate\OPERATION\Facture\
-///     OPE_FACTU_GESTCOM.Designer.cs:165), passe a GetCodeArticle (PROC_MMA.cs:383) qui ajoute « C » au code (Inscription.cs:1248-1250) : l'article
+///     OPE_FACTU_GESTCOM.Designer.cs:165), passe a GetCodeArticle (PROC_MMA.cs:383) qui ajoute « C » au code (Inscription.cs:1252-1254) : l'article
 ///     « par courrier » (24-PNVFMMC « Mention en marge de vendeur de fonds de commerce par courrier ») ; la case « Facturation › Sans frais
 ///     postaux » la decoche. Des articles saisis par l'agent remplacent le calcul ; sans ligne pour la cle dans la table (ou sans la table), le
 ///     champ « Facturation › Articles » est en rouge avec la cle cherchee, rien n'est ecrit ;
@@ -126,7 +126,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     internal const string SansCertificat = "Sans certificat de mention en marge";
 
     /// <summary>La case de l'étape « Facturation » qui décoche « Ajout frais postaux » de RIG v2, cochée d'office (OPE_FACTU_GESTCOM.Designer.cs:165) :
-    /// cochée, l'article de la mention est facturé sans son « C » (Inscription.cs:1248-1250).</summary>
+    /// cochée, l'article de la mention est facturé sans son « C » (Inscription.cs:1252-1254).</summary>
     internal const string SansFraisPostaux = "Sans frais postaux";
 
     /// <summary>Les types d'inscription dont la validation facture aussi le certificat « 21-98 » (FT 18092, PROC_MMA.cs:258-266).</summary>
@@ -248,7 +248,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var (peremption, refusPeremption) = await PeremptionNjdAsync(geste, d, type, date, travail, ct);
         if (refusPeremption is not null) return IssueGeste.Refuser(IssueGeste.Champ(SectionMention, ChampType, refusPeremption));
         // 8. L'article de la mention et son palier (DoGetArticles, PROC_MMA.cs:363-396), avec « C » si les frais postaux sont factures (la case « Ajout
-        // frais postaux » de RIG v2, cochee d'office : OPE_FACTU_GESTCOM.Designer.cs:165, PROC_MMA.cs:72 et :383 ; Inscription.cs:1248-1250). Des articles
+        // frais postaux » de RIG v2, cochee d'office : OPE_FACTU_GESTCOM.Designer.cs:165, PROC_MMA.cs:72 et :383 ; Inscription.cs:1252-1254). Des articles
         // saisis par l'agent remplacent ce calcul (FacturationV2.PreparerAsync) ; sans article calcule ni saisi, le champ est en rouge.
         var avecCourrier = !Coche(geste.Valeur(FacturationV2.Etape, SansFraisPostaux));
         ArticleMention? calcul = null;
