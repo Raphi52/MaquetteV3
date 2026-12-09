@@ -60,7 +60,7 @@ public sealed record PassagePiece(string[] Chemin, NoeudGed Piece, string Avant,
 /// <summary>Un fichier consulte HORS du greffe. Aucun n'est branche dans la maquette.</summary>
 public sealed record SourceExterne(string Code, string Nom, string Objet);
 
-public static class RecherchePalette
+public static partial class RecherchePalette
 {
     /// <summary>Les filtres de « Mon travail », dans l'ordre de la barre (Tab passe au suivant).</summary>
     public static readonly (string Code, string Libelle)[] Filtres =
@@ -78,65 +78,6 @@ public static class RecherchePalette
 
     /// <summary>Nombre de lignes de travail montrees ; le compte total reste donne.</summary>
     public const int MaxTravail = 8;
-
-    // ---------------------------------------------------------------- comparer
-
-    /// <summary>
-    /// Comme un humain lit un numero ou un nom : sans accents, sans casse, sans
-    /// separateurs. « 318 552 004 », « 318.552.004 » et « 318552004 » sont le
-    /// meme SIREN ; « Depot » trouve « Dépôt ».
-    /// </summary>
-    public static string Plier(string texte)
-    {
-        var sb = new StringBuilder(texte.Length);
-        foreach (var c in texte.Normalize(NormalizationForm.FormD))
-            if (char.IsLetterOrDigit(c)) sb.Append(char.ToUpperInvariant(c));
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Vrai si CHAQUE mot tape se retrouve dans l'un des champs. « transnord
-    /// bilan » trouve « Depot de bilan - TRANSNORD SA » ; un mot de moins de
-    /// deux caracteres utiles ne suffit pas a chercher.
-    /// </summary>
-    public static bool Correspond(string texte, params string[] champs)
-    {
-        if (Plier(texte).Length < 2) return false;
-        var tout = Plier(string.Join(" ", champs));
-        return Mots(texte).All(m => tout.Contains(m, StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// Les mots tapes, plies. Des groupes de chiffres qui se suivent forment UN
-    /// numero : « 318 552 004 » est un SIREN, pas trois nombres qu'on
-    /// trouverait chacun ailleurs (« 552 » est aussi dans un autre SIREN).
-    /// </summary>
-    private static List<string> Mots(string texte)
-    {
-        var mots = new List<string>();
-        foreach (var m in texte.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Plier).Where(m => m.Length > 0))
-        {
-            if (mots.Count > 0 && m.All(char.IsDigit) && mots[^1].All(char.IsDigit)) mots[^1] += m;
-            else mots.Add(m);
-        }
-        return mots;
-    }
-
-    /// <summary>« C. BENIER » donne « CB », « R. VILAIN » donne « RV ».</summary>
-    public static string Initiales(string signature)
-    {
-        var mots = signature.Split([' ', '.'], StringSplitOptions.RemoveEmptyEntries);
-        return mots.Length == 0 ? ""
-             : mots.Length == 1 ? mots[0][..Math.Min(2, mots[0].Length)].ToUpperInvariant()
-             : $"{char.ToUpperInvariant(mots[0][0])}{char.ToUpperInvariant(mots[^1][0])}";
-    }
-
-    /// <summary>Un SIREN tape en entier (9 chiffres, separateurs ignores), ou null.</summary>
-    public static string? SirenTape(string texte)
-    {
-        var p = Plier(texte);
-        return p.Length == 9 && p.All(char.IsDigit) ? $"{p[..3]} {p[3..6]} {p[6..]}" : null;
-    }
 
     // ---------------------------------------------------------------- mon travail
 
@@ -347,6 +288,10 @@ public static class RecherchePalette
     /// Les pieces de l'arbre dont le TEXTE porte ce qui est tape (accents et
     /// casse ignores), avec le premier passage et le nombre de passages. Trois
     /// caracteres au moins : en dessous, presque toutes les pieces repondraient.
+    /// La phrase tapee telle quelle passe d'abord ; puis, recherche assouplie
+    /// (09/12/2026), les pieces qui portent chacun des mots tapes, dans n'importe
+    /// quel ordre et a n'importe quel endroit (« dupont soussigne » trouve « Je
+    /// soussigne DUPONT ») : chaque mot y est alors un passage.
     /// </summary>
     /// <param name="enfants">Les enfants VISIBLES d'un noeud pour ce login (domaines,
     /// pieces masquees) : une piece qu'on ne peut pas ouvrir ne se cherche pas.</param>
@@ -357,18 +302,21 @@ public static class RecherchePalette
     {
         var cherche = Regex.Replace(texte.Trim(), @"\s+", " ");
         if (Plier(cherche).Length < 3) return [];
-        var plie = PlierAPlat(cherche);
+        var phrase = PlierAPlat(cherche);
+        // Les mots seuls : deux caracteres au moins, comme le surlignage de la palette.
+        string[] mots = [.. phrase.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => m.Length >= 2).Distinct()];
 
-        var trouves = new List<PassagePiece>();
+        var exactes = new List<PassagePiece>();
+        var parMots = new List<PassagePiece>();
         void Descendre(NoeudGed noeud, string[] chemin)
         {
             foreach (var e in enfants(noeud))
             {
-                if (trouves.Count >= max) return;
+                if (exactes.Count >= max) return;
                 string[] ici = [.. chemin, e.Libelle];
                 if (e.EstPiece && pagesDe(e) is { Length: > 0 } pages
-                    && string.Join('\f', pages) is var tout && Passage(tout, plie) is { } p)
-                    trouves.Add(new PassagePiece(ici, e, p.Avant, p.Trouve, p.Apres, p.Positions.Length,
+                    && string.Join('\f', pages) is var tout && Passage(tout, phrase, mots) is { } p)
+                    (p.Exacte ? exactes : parMots).Add(new PassagePiece(ici, e, p.Avant, p.Trouve, p.Apres, p.Positions.Length,
                                                  p.Positions, p.Longueurs, tout,
                                                  [.. p.Positions.Select(i => 1 + tout.AsSpan(0, i).Count('\f'))],
                                                  pages.Length));
@@ -376,10 +324,11 @@ public static class RecherchePalette
             }
         }
         Descendre(racine, []);
-        return [.. trouves];
+        return [.. exactes.Concat(parMots).Take(max)];
     }
 
-    private static (string Avant, string Trouve, string Apres, int[] Positions, int[] Longueurs)? Passage(string texte, string cherchePlie)
+    private static (string Avant, string Trouve, string Apres, int[] Positions, int[] Longueurs, bool Exacte)? Passage(
+        string texte, string phrase, string[] mots)
     {
         // Le texte plie (sans accents ni casse) et ses blancs successifs reduits a UN : le texte
         // d'un PDF coupe ses lignes n'importe ou, « Guichet unique » doit trouver « Guichet\nUnique ».
@@ -398,17 +347,31 @@ public static class RecherchePalette
         }
         var plie = sb.ToString();
 
-        var positions = new List<int>();
-        var longueurs = new List<int>();
-        for (var j = plie.IndexOf(cherchePlie, StringComparison.Ordinal); j >= 0;
-             j = plie.IndexOf(cherchePlie, j + cherchePlie.Length, StringComparison.Ordinal))
+        // Chaque passage d'un texte cherche : (debut, longueur) dans le texte d'origine.
+        List<(int Debut, int Longueur)> Occurrences(string cherchePlie)
         {
-            positions.Add(origine[j]);
-            longueurs.Add(origine[j + cherchePlie.Length - 1] + 1 - origine[j]);
+            var trouves = new List<(int, int)>();
+            for (var j = plie.IndexOf(cherchePlie, StringComparison.Ordinal); j >= 0;
+                 j = plie.IndexOf(cherchePlie, j + cherchePlie.Length, StringComparison.Ordinal))
+                trouves.Add((origine[j], origine[j + cherchePlie.Length - 1] + 1 - origine[j]));
+            return trouves;
         }
-        if (positions.Count == 0) return null;
-        var i = positions[0];
-        var longueur = longueurs[0];
+
+        var passages = Occurrences(phrase);
+        var exacte = passages.Count > 0;
+        if (!exacte && mots.Length > 1)
+        {
+            var parMot = mots.Select(Occurrences).ToList();
+            if (parMot.All(o => o.Count > 0))
+            {
+                // Dans l'ordre du texte ; un passage inclus dans le precedent (« DUP » dans
+                // « DUPONT ») n'en est pas un second.
+                foreach (var o in parMot.SelectMany(o => o).OrderBy(o => o.Debut).ThenByDescending(o => o.Longueur))
+                    if (passages.Count == 0 || o.Debut >= passages[^1].Debut + passages[^1].Longueur) passages.Add(o);
+            }
+        }
+        if (passages.Count == 0) return null;
+        var (i, longueur) = passages[0];
 
         var debut = Math.Max(0, i - 48);
         var fin = Math.Min(texte.Length, i + longueur + 72);
@@ -418,7 +381,8 @@ public static class RecherchePalette
 
         return ((debut > 0 ? "…" : "") + Lisible(texte[debut..i]),
                 Lisible(texte.Substring(i, longueur)),
-                Lisible(texte[(i + longueur)..fin]) + (fin < texte.Length ? "…" : ""), [.. positions], [.. longueurs]);
+                Lisible(texte[(i + longueur)..fin]) + (fin < texte.Length ? "…" : ""),
+                [.. passages.Select(o => o.Debut)], [.. passages.Select(o => o.Longueur)], exacte);
     }
 
     /// <summary>Sans accents, sans casse, MEME LONGUEUR que le texte : une position

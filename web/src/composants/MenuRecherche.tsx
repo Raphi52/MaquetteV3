@@ -17,7 +17,19 @@ import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
 
 /** Le texte compare sans casse ni accents : « tresor » trouve « Trésor ». */
 export const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr')
-export const contient = (valeur: string, texte: string) => plat(valeur).includes(texte)
+/** Vrai si `texte` (deja aplati) s'y trouve tel quel, ou si CHACUN de ses mots s'y trouve, dans n'importe quel ordre :
+ *  « dupont boulangerie » trouve « Boulangerie Dupont » (recherche assouplie, 09/12/2026). */
+export const contient = (valeur: string, texte: string) => {
+  const p = plat(valeur)
+  return p.includes(texte) || texte.split(/\s+/).filter((m) => m !== '').every((m) => p.includes(m))
+}
+
+/** Les elements retenus, ceux qui portent `texte` (deja aplati) tel quel d'abord, puis ceux qui n'en ont que les mots ;
+ *  l'ordre recu dans chaque groupe. */
+export function phraseDabord<T>(retenus: readonly T[], texte: string, lu: (x: T) => string): T[] {
+  const exacts = retenus.filter((x) => plat(lu(x)).includes(texte))
+  return [...exacts, ...retenus.filter((x) => !exacts.includes(x))]
+}
 
 /** La valeur, la partie qui correspond au texte en gras. */
 export function Libelle({ valeur, texte }: { valeur: string, texte: string }) {
@@ -29,10 +41,12 @@ export function Libelle({ valeur, texte }: { valeur: string, texte: string }) {
   return <>{valeur.slice(0, i)}<b>{valeur.slice(i, i + t.length)}</b>{valeur.slice(i + t.length)}</>
 }
 
-/** Les entrees dont la valeur ou le detail contient `texte` (sans casse ni accents), dans l'ordre recu ; toutes quand il est vide. */
+/** Les entrees dont la valeur et le detail portent `texte` (sans casse ni accents, mots dans n'importe quel ordre), celles qui
+ *  le portent tel quel d'abord, sinon dans l'ordre recu ; toutes quand il est vide. */
 export function filtrerEntrees<T extends { valeur: string, detail: string }>(entrees: readonly T[], texte: string): T[] {
   const t = plat(texte.trim())
-  return t === '' ? [...entrees] : entrees.filter((e) => contient(e.valeur, t) || contient(e.detail, t))
+  const lu = (e: T) => `${e.valeur}\n${e.detail}`
+  return t === '' ? [...entrees] : phraseDabord(entrees.filter((e) => contient(lu(e), t)), t, lu)
 }
 
 /** Une entree du menu : ce qu'elle montre (valeur, detail gris), son groupe, sa marque a droite ; inactive, elle ne se choisit pas. */

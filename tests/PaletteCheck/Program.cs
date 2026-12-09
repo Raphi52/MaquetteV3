@@ -137,9 +137,19 @@ internal static class Programme
         // --- 5. Le texte des pieces.
         Agir("paletteTexte", "soussigné dupont");
         p = P();
-        Exiger(p.Pieces.Length == 1 && p.Pieces[0] is { Libelle: "Declaration de non-condamnation", Trouve: "soussigne DUPONT" }
-               && p.Pieces[0].Avant.EndsWith("NON-CONDAMNATION · Je ") && p.Pieces[0].Chemin[0] == "Dossier RCS",
-            $"le texte des pieces se cherche, accents ignores ({string.Join(", ", p.Pieces.Select(x => x.Libelle))})");
+        Exiger(p.Pieces.Length >= 1 && p.Pieces[0] is { Libelle: "Declaration de non-condamnation", Trouve: "soussigne DUPONT" }
+               && p.Pieces[0].Avant.EndsWith("NON-CONDAMNATION · Je ") && p.Pieces[0].Chemin[0] == "Dossier RCS"
+               && p.Pieces.Skip(1).All(x => x.Libelle != "Declaration de non-condamnation"),
+            $"le texte des pieces se cherche, accents ignores, la phrase exacte en tete ({string.Join(", ", p.Pieces.Select(x => x.Libelle))})");
+        // Recherche assouplie (09/12/2026) : les mots dans le desordre trouvent la piece, chaque mot y est un passage.
+        Agir("paletteTexte", "dupont soussigné");
+        p = P();
+        var desordre = p.Pieces.FirstOrDefault(x => x.Libelle == "Declaration de non-condamnation");
+        Exiger(desordre is { Passages: >= 2 } && desordre.Positions.Length == desordre.Longueurs.Length
+               && desordre.Positions.Zip(desordre.Positions.Skip(1)).All(z => z.First < z.Second),
+            $"les mots tapes dans le desordre trouvent la piece, chaque mot surligne ({string.Join(", ", p.Pieces.Select(x => $"{x.Libelle}:{x.Passages}"))})");
+        Agir("paletteTexte", "dupont zzzinconnu");
+        Exiger(P().Pieces.Length == 0, "un mot absent de la piece l'ecarte : chaque mot doit s'y trouver");
         Agir("paletteTexte", "dupont");
         p = P();
         Exiger(p.Pieces.Any(x => x.Libelle == "Liste des souscripteurs") && p.Pieces.All(x => x.Trouve.Equals("DUPONT", StringComparison.OrdinalIgnoreCase)),

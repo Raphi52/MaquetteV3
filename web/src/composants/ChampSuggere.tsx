@@ -21,14 +21,15 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
 import { Saisie } from '../session'
 import type { ProprietesSaisie } from '../session'
-import { contient, Libelle, MenuRecherche, plat } from './MenuRecherche'
+import { contient, Libelle, MenuRecherche, phraseDabord, plat } from './MenuRecherche'
 
 const pareil = (a: string, b: string) => plat(a.trim()) === plat(b.trim())
 
-/** Les valeurs qui contiennent `texte` (sans casse ni accents), dans l'ordre recu ; toutes quand il est vide. */
+/** Les valeurs qui portent `texte` (sans casse ni accents, mots dans n'importe quel ordre), celles qui le portent tel quel
+ *  d'abord, sinon dans l'ordre recu ; toutes quand il est vide. */
 export function filtrerSuggestions(valeurs: readonly string[], texte: string): string[] {
   const t = plat(texte.trim())
-  return t === '' ? [...valeurs] : valeurs.filter((v) => contient(v, t))
+  return t === '' ? [...valeurs] : phraseDabord(valeurs.filter((v) => contient(v, t)), t, (v) => v)
 }
 
 /** Une entree du menu « Ajouter » : la valeur qu'elle met dans le champ, et ce qui aide a la reconnaitre (vide : rien). */
