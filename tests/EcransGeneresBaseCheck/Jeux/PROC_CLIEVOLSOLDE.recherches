@@ -1,0 +1,50 @@
+# « Évolution du CA » (LecteurEvolutionCaClients, PROC_CLIEVOLSOLDE, lot 40) : une ligne par client et par mois, SUM(ARTUT_MONTANT_TTC) des articles
+# de la période (frmClientEvolSolde.frm:191-206), triée par année, mois, abrégé. Les articles : PROC_CLIEVOLSOLDE.sql (janvier à mars 1974).
+# Ligne : abrégé | mois année · nom prénom · CA | type | état (CA négatif AFaire, nul EnCours, positif Validee) | valeurs: année ; mois ; abrégé ; nom ; CA.
+
+# 1. Comptes standard (CLIEN_IS_COMPTE_PC = 0 AND ARTUT_CODE_ARTICLE <> 'WEB', :196), du 15/01/1974 (ramené au 01/01, DtpDebut_Validate :314-316)
+#    au 15/03/1974 (jusqu'au 31/03, m_RenvoyerDernierJourDuMois, :204) : EVSTD janvier 150 (100 + 50), EVDIV février 20 (un client divers compte),
+#    EVSTD mars 70 (le 20/03, après la date de fin saisie mais dans son mois). Écartés : l'article WEB d'EVSTD (février), EVPC (compte PC), les
+#    articles du 31/12/1973 et du 01/04/1974 (jumeaux des bornes : 01/01 et 31/03 inclus).
+critere: Date de début = 15/01/1974
+critere: Date de fin = 15/03/1974
+critere: Type de comptes = Comptes standard
+lignes:
+EVSTD | janvier 1974 · EVOLUTION STANDARD · 150,00 € | Comptes standard | Validee | [] | valeurs: 1974 ; 01 ; EVSTD ; EVOLUTION STANDARD ; 150.00
+EVDIV | février 1974 · EVOLUTION DIVERS · 20,00 € | Comptes standard | Validee | [] | valeurs: 1974 ; 02 ; EVDIV ; EVOLUTION DIVERS ; 20.00
+EVSTD | mars 1974 · EVOLUTION STANDARD · 70,00 € | Comptes standard | Validee | [] | valeurs: 1974 ; 03 ; EVSTD ; EVOLUTION STANDARD ; 70.00
+
+---
+# 2. Comptes WEB, le type par défaut (le menu CLIEVOLSOLDEW) : les articles de code WEB, quel que soit le client (:201) -- celui d'EVSTD en
+#    février, celui d'EVWEB en mars. Jumeau du bloc 1 (l'article WEB d'EVSTD y était écarté).
+critere: Date de début = 01/01/1974
+critere: Date de fin = 31/03/1974
+lignes:
+EVSTD | février 1974 · EVOLUTION STANDARD · 30,00 € | Comptes WEB | Validee | [] | valeurs: 1974 ; 02 ; EVSTD ; EVOLUTION STANDARD ; 30.00
+EVWEB | mars 1974 · EVOLUTION WEB Paul · 40,00 € | Comptes WEB | Validee | [] | valeurs: 1974 ; 03 ; EVWEB ; EVOLUTION WEB Paul ; 40.00
+
+---
+# 3. Comptes PC (CLIEN_IS_COMPTE_PC = 1, :199) : EVPC seul. Jumeau du bloc 1 (EVPC y était écarté).
+critere: Date de début = 01/01/1974
+critere: Date de fin = 31/03/1974
+critere: Type de comptes = Comptes PC
+lignes:
+EVPC | janvier 1974 · EVOLUTION PC · 200,00 € | Comptes PC | Validee | [] | valeurs: 1974 ; 01 ; EVPC ; EVOLUTION PC ; 200.00
+
+---
+# 4. Les bornes : décembre 1973 seul -- l'article du 31/12/1973 23:00 entre (CDInf : jusqu'à 23:59:59 du dernier jour), jumeau du bloc 1 où il sort.
+critere: Date de début = 01/12/1973
+critere: Date de fin = 31/12/1973
+critere: Type de comptes = Comptes standard
+lignes:
+EVSTD | décembre 1973 · EVOLUTION STANDARD · 999,00 € | Comptes standard | Validee | [] | valeurs: 1973 ; 12 ; EVSTD ; EVOLUTION STANDARD ; 999.00
+
+---
+# 5. Le texte de la recherche réduit la liste à UN client (son abrégé ou son nom) : l'évolution d'EVDIV seul ; l'identifiant reste son rang dans
+#    l'état entier (2), « Visualiser » refuse alors la liste réduite (PROC_CLIEVOLSOLDE.gestes, bloc 5). Jumeau : bloc 1 (sans texte, trois lignes).
+texte: EVDIV
+critere: Date de début = 15/01/1974
+critere: Date de fin = 15/03/1974
+critere: Type de comptes = Comptes standard
+lignes:
+EVDIV | février 1974 · EVOLUTION DIVERS · 20,00 € | Comptes standard | Validee | [] | valeurs: 1974 ; 02 ; EVDIV ; EVOLUTION DIVERS ; 20.00

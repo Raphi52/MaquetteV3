@@ -259,6 +259,17 @@ public static class MenuAccueil
                 new("Créances clients",       "état des créances hors comptes",     "PROC_CREANCESCLI"),
                 new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
             ])
+        ]),
+        // Les éditions des clients en compte d'Expresso (lot 40 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste (CLILISTE), les
+        // étiquettes (CLIETIQUETTE) et l'évolution du CA (CLIEVOLSOLDEW). Une opération à part : « Clients » a six écrans, le maximum est huit.
+        new("Éditions des clients", "compta", "N",
+        [
+            new("",
+            [
+                new("Liste des clients",      "la liste imprimée des clients",      "PROC_CLILISTE"),
+                new("Étiquettes des clients", "les étiquettes des clients cochés",  "PROC_CLIETIQUETTE"),
+                new("Évolution du CA",        "le CA de chaque client, mois par mois","PROC_CLIEVOLSOLDE")
+            ])
         ])
     ];
 

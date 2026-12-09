@@ -33,7 +33,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     Elles sont des états Crystal (m_RemplirCrystal, :1332-1849) qui lisent des tables temporaires globales (##RELFACTIMPAY, :1433-1434) ;
 //     la V3 n'a pas de service qui rende ces modèles à partir d'une demande. « Visualiser » (mode Créances) refuse en le disant ;
 //   - le type « PE » (chkPE) : son filtre est désactivé dans le VB6 (ligne :2631, commentée) : rien à porter ;
-//   - les lettres de relance (lot 40) et le passage en perte (lot 22, frmRelFacImp.frm:2071).
+//   - le passage en perte (lot 22, frmRelFacImp.frm:2071). Les lettres de relance sont portées (lot 40, EcrivainRelancesFactures.LettresAsync).
 // HORS VB6 (vérifié) : les factures de frais de relance (articles TFREL, RIG v2 #TF / #FR / #PF) n'existent pas dans RIG_Factu_Expresso (aucune
 // occurrence de TFREL ni de « frais » dans frmRelFacImp.frm) : pas un geste de cet écran. Le VB6 n'écrit pas d'historique de relance (voir
 // EcrivainRelancesFactures.cs). Une date de début après la date de fin, ou un critère qui ne se lit pas, rend une liste vide (VB6 demande
@@ -302,7 +302,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
 
     /// <summary>Les lignes lues : toutes les factures des couples dont l'affaire est dans la portée, avec la ventilation du couple.
     /// En mode Créances, une ventilation ne compte qu'à la date de fin (@finSuivant : le jour suivant, exclu).</summary>
-    private static string RequeteSql(string portee, bool creances) => $"""
+    internal static string RequeteSql(string portee, bool creances) => $"""
         SELECT F.Affaire, F.IdClient, F.Numero, F.DateCreation, F.Montant, F.Niveau, F.Abrege, F.Nom, ISNULL(V.Montant, 0) AS Ventile
         FROM ({FacturesSql}) AS F
         LEFT JOIN (SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS IdClient,
@@ -382,17 +382,25 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     /// </summary>
     private static async Task<decimal> SeuilParDefautAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        var expresso = await MontantReglageAsync(baseGreffe,
-            "SELECT TOP (1) CONVERT(nvarchar(100), Valeur) FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE'", ct);
-        var rompu = await MontantReglageAsync(baseGreffe,
-            "SELECT TOP (1) CONVERT(nvarchar(100), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_ROMPU'", ct);
+        var expresso = await MontantReglageAsync(baseGreffe, SeuilExpressoSql, ct);
+        var rompu = await MontantReglageAsync(baseGreffe, SeuilRompuSql, ct);
         return expresso ?? rompu ?? 0m;
     }
+
+    /// <summary>Les deux réglages du seuil par défaut, lus aussi dans la transaction des lettres de relance (EcrivainRelancesFactures).</summary>
+    internal const string SeuilExpressoSql = "SELECT TOP (1) CONVERT(nvarchar(100), Valeur) FROM soc.Reglage WHERE Code = 'EXPRESSO_RELANCE'",
+                          SeuilRompuSql = "SELECT TOP (1) CONVERT(nvarchar(100), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_ROMPU'";
 
     /// <summary>Le montant d'un paramètre lu en texte (« 15,00 » ou « 15.00 ») ; null s'il est absent ou ne se lit pas.</summary>
     private static async Task<decimal?> MontantReglageAsync(SqlConnection baseGreffe, string requete, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct);
+        return await MontantLuAsync(r, ct);
+    }
+
+    /// <summary>La première valeur lue, en montant (« 15,00 » ou « 15.00 ») ; null si rien n'est lu ou si elle ne se lit pas.</summary>
+    internal static async Task<decimal?> MontantLuAsync(SqlDataReader r, CancellationToken ct)
+    {
         if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
         var valeur = r.GetString(0).Trim().Replace(',', '.');
         return decimal.TryParse(valeur, NumberStyles.Number, CultureInfo.InvariantCulture, out var montant) ? montant : null;
@@ -422,11 +430,17 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         if (criteres.Niveau is { } niveau) parametres.Add(new SqlParameter("@niveau", niveau));
         if (idUtilisateur is { } utilisateurId) parametres.Add(new SqlParameter("@utilisateur", utilisateurId));
 
+        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteSql(portee, creances), ct, parametres.ToArray());
+        return await CouplesAsync(r, ct);
+    }
+
+    /// <summary>Les factures des couples lues par <see cref="RequeteSql"/> (aussi dans la transaction des lettres de relance, EcrivainRelancesFactures).</summary>
+    internal static async Task<List<FactureDuCouple>> CouplesAsync(SqlDataReader r, CancellationToken ct)
+    {
         var lues = new List<FactureDuCouple>();
         // Le rang d'une ligne : la facture rattachée deux fois à une même affaire (deux lignes de demande) garde une ligne par rattachement.
         // RequeteSql trie par affaire puis numéro : les lignes d'une même (affaire, facture) se suivent.
         var rangs = new Dictionary<(int Affaire, string Numero), int>();
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteSql(portee, creances), ct, parametres.ToArray());
         while (await r.ReadAsync(ct))
         {
             var affaire = Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture);

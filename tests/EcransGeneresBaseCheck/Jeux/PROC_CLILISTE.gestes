@@ -1,0 +1,37 @@
+# « Liste des clients » (PROC_CLILISTE, lot 40) : les REFUS de « Visualiser » (rien n'est posé dans la file des éditions). La pose, qui ajoute une
+# demande d'édition, est jouée après les autres jeux : Jeux/Apres/PROC_CLILISTE.gestes. Source : frmEditionListeClient.frm (cmdImprimer_Click
+# :438-522) ; les clients : PROC_CLILISTE.sql. Un refus de critère rougit le critère (ChampEnErreur).
+
+# 1. Un statut hors de la liste : rouge sur « Statut ». Jumeau : « Actif » (le défaut, Apres bloc 1).
+geste: Agir Visualiser
+ids: 2540008-2540106
+valeur: Groupes de clients = L40A, L40B
+valeur: Statut = Bloqué
+resultat: refuse
+message: « Statut » : « Bloqué » n'est pas un choix de la liste (Actif, En sommeil, Actif et en sommeil).
+erreur: Statut = « Statut » : « Bloqué » n'est pas un choix de la liste (Actif, En sommeil, Actif et en sommeil).
+---
+# 2. Un groupe absent du référentiel (XX99) : rouge sur « Groupes de clients » (RIG v2 ne coche que des groupes de CLIENT_GROUPE_REF, Form_Load
+#    :595-606). Jumeau : L40A, L40B (Apres bloc 1).
+geste: Agir Visualiser
+ids: 2540008-2540106
+valeur: Groupes de clients = L40A, XX99
+resultat: refuse
+message: « Groupes de clients » : groupe inconnu « XX99 ». Les codes sont ceux du référentiel des groupes de clients.
+erreur: Groupes de clients = « Groupes de clients » : groupe inconnu « XX99 ». Les codes sont ceux du référentiel des groupes de clients.
+---
+# 3. Aucune ligne (le groupe L40A n'a aucun compte PC) : « Aucun élément trouvé », rien n'est posé. Jumeau : les comptes standard (Apres bloc 1).
+geste: Agir Visualiser
+ids: 2540004-2540105
+valeur: Groupes de clients = L40A
+valeur: Type de clients = PC
+resultat: refuse
+message: Aucun élément trouvé
+---
+# 4. La liste à l'écran n'est pas l'édition entière (une seule des quatre adresses) : RIG v2 imprime tout le résultat de ses critères, la V3 ne
+#    pose pas une liste réduite. Jumeau : les quatre lignes (Apres bloc 1).
+geste: Agir Visualiser
+ids: 2540001-2540101
+valeur: Groupes de clients = L40A, L40B
+resultat: refuse
+message: La liste à l'écran n'est pas l'édition entière : effacez la recherche et les lignes masquées, puis relisez la liste.

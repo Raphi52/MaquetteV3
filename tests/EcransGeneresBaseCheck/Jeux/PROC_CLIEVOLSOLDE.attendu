@@ -1,0 +1,2 @@
+# « Évolution du CA » (PROC_CLIEVOLSOLDE, lot 40) : frmClientEvolSolde.frm n'a pas de liste, seulement sa période, son type et « Imprimer » -- aucune
+# ligne à l'ouverture (LecteurEvolutionCaClients.LireAsync). Les lignes d'une recherche : PROC_CLIEVOLSOLDE.recherches.

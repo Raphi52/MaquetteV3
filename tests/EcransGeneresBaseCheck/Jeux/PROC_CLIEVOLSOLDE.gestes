@@ -1,0 +1,48 @@
+# « Évolution du CA » (PROC_CLIEVOLSOLDE, lot 40) : les REFUS de « Visualiser » (le bouton « Imprimer » de RIG v2) -- rien n'est posé. La pose :
+# Jeux/Apres/PROC_CLIEVOLSOLDE.gestes. Source : frmClientEvolSolde.frm, cmdImprimer_Click (:171-249).
+
+# 1. La fin avant le 1er du mois du début (:179-181) : le message de RIG v2, rouge sur « Date de fin ». Jumeau : la fin le 31/03 (Apres bloc 1).
+geste: Agir Visualiser
+ids: 1
+valeur: Date de début = 15/02/1974
+valeur: Date de fin = 31/01/1974
+resultat: refuse
+message: La date de fin ne peut pas être inférieure à la date de début. Veuillez vérifier la période saisie.
+erreur: Date de fin = La date de fin ne peut pas être inférieure à la date de début. Veuillez vérifier la période saisie.
+---
+# 2. Une date illisible : rouge sur « Date de début ». Jumeau : 01/01/1974 (Apres bloc 1).
+geste: Agir Visualiser
+ids: 1
+valeur: Date de début = 31/02/1974
+valeur: Date de fin = 31/03/1974
+resultat: refuse
+message: « Date de début » : une date (jj/mm/aaaa), « 31/02/1974 » saisi.
+erreur: Date de début = « Date de début » : une date (jj/mm/aaaa), « 31/02/1974 » saisi.
+---
+# 3. Un type hors des trois options (optStd, optPC, optWEB) : rouge sur « Type de comptes ». Jumeau : « Comptes standard » (Apres bloc 1).
+geste: Agir Visualiser
+ids: 1
+valeur: Date de début = 01/01/1974
+valeur: Date de fin = 31/03/1974
+valeur: Type de comptes = Comptes greffes
+resultat: refuse
+message: « Type de comptes » : « Comptes greffes » n'est pas un choix de la liste (Comptes WEB, Comptes standard, Comptes PC).
+erreur: Type de comptes = « Type de comptes » : « Comptes greffes » n'est pas un choix de la liste (Comptes WEB, Comptes standard, Comptes PC).
+---
+# 4. Aucun article dans la période (janvier 1970) : « Aucun élément trouvé ». Jumeau : 1974 (Apres bloc 1).
+geste: Agir Visualiser
+ids: 1
+valeur: Date de début = 01/01/1970
+valeur: Date de fin = 31/01/1970
+valeur: Type de comptes = Comptes standard
+resultat: refuse
+message: Aucun élément trouvé
+---
+# 5. La liste à l'écran n'est pas l'état entier (deux lignes sur trois) : rien n'est posé. Jumeau : les trois lignes (Apres bloc 1).
+geste: Agir Visualiser
+ids: 1,2
+valeur: Date de début = 15/01/1974
+valeur: Date de fin = 15/03/1974
+valeur: Type de comptes = Comptes standard
+resultat: refuse
+message: La liste à l'écran n'est pas l'édition entière : effacez la recherche et les lignes masquées, puis relisez la liste.
