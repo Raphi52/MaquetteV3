@@ -1,0 +1,1388 @@
+# Jeux/Apres/PROC_MPC.gestes (lot 30 du plan-0b5d53ce, 05/12/2026 ; blocs 3 a 6 : 07/12/2026) : la modification FACTUREE d'une PC ecrit une
+# demande et une facture de plus ; la modification TARIFEE n'ecrit ni facture ni edition.
+# Joue APRES tous les autres .gestes (convention de Program.cs, section 3c) : fix-ok: cause mesuree au banc du 05/12/2026 -- la demande de la facture,
+# decalait les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC : PROC_XAFF.gestes blocs 4, 7, 11 et 12 de la sortie du banc).
+# fix-ok: cause mesuree au banc du 07/12/2026 -- les blocs 3 et 4 visaient P-1316103 (ouverte le 10/02/2026) : son article 21-42 se corrige en 24-42
+# (v2.ARTICLE_CORRESP du 20240501, PROC_IMMAT.sql:142), et 26-42 n'a de tarif qu'a partir du 02/03/2026 (PROC_IMMAT.sql:138) : rien n'est tarifable a
+# cette date, le refus « Aucun article a facturer ... (24-42) » est juste. Les blocs 3 a 6 passent sur P-1316102, dont la date de reference est posterieure.
+
+# 16. La modification FACTUREE (PROC_MPC.cs:482-500) : PC hors forfait au compte de la PC (client 1316601, EstComptePc = 1), reglage « F ».
+#     Sa demande MPC validee (DOSSIER_DEMANDE 2P), sa facture au compte de la PC (FACTU_ID_CLIEN = 1316601, tiers payeur FACTU_ID_PYEUR :
+#     EcritureFactures.TiersPayeurPcAsync), ses articles tarifes (21-42 x 2 -> 26-42 a 22,14 ; 21-52 -> 26-52 a 6,05, PROC_IMMAT.sql), TVA 20 % :
+#     50,33 HT, 10,07 de TVA, 60,40 TTC. Jumeau du bloc 3 (la meme date, sans article). La PC passe « Modifiée » (journal des gestes).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-01-20
+valeur: Facturation › Articles = 21-42 x 2
+valeur: Facturation › Articles = 21-52
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
+contient: pour le client MPCDIV, articles 26-42 x 2, 26-52
+fiche: P-1316102
+Procédure › Date de cessation des paiements = 2026-01-20
+Facturation › Facturation de la modification = Facturée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « F »).
+# fix-ok: cause mesuree au banc du 05/12/2026 -- le controle de ce bloc portait « CONVERT(int, … IS NOT NULL) » : SQL invalide (« Incorrect syntax
+#     near the keyword 'IS' », exception non geree, le banc s'arrete avant les jeux suivants) ; corrige en CASE WHEN. Les articles 26-MPC1/26-MPC2
+#     (ARTICLE ajoutes par PROC_MPC.sql) sont remplaces par 26-42/26-52 de PROC_IMMAT.sql (ajouter un ARTICLE casse PROC_ARTICLE.attendu).
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 0 ELSE 1 END) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' AND f.FACTU_ID_CLIEN = 1316601 => 60.40|10.07|1316601|1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MPC' => 26-42 x2 22.14, 26-52 x1 6.05
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = dd.DSSDM_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 2
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316102' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
+# Son EDITION Facture (LOT2_FACTURE, generee maintenant en mode Facturer : OPE_FACTU_GESTCOM.cs:1441, GenererEditionFacture :1555-1575) : une
+# seule, au client facture, imprimee d'office (client divers : OPE_FACTU_GESTCOM.cs:1546-1548), libelle du document = celui du parametre.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => 1|1|Facture
+# Sa SOURCE (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1575) : entite PROC_COLL (ProcedureCollective.cs:228), numero source
+# PRCLL_NUMERO_SOURCE (:230) et libelle PRCLL_NOM_AFFAIRE (NomDemande, :539-544) de la PC 1316102 : l'edition les porte, comme RIG v2.
+controle: SELECT CASE WHEN COUNT(*) = 1 AND MAX(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'PROC_COLL' AND ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(pc.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(pc.PRCLL_NOM_AFFAIRE, '') THEN 1 ELSE 0 END) = 1 THEN 'source-PC' ELSE 'source-ecart' END FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316102 WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ETAT_DEMANDE = 'V' => source-PC
+---
+# 17. « Vérifier » la modification facturee (une autre date, un article) : ses controles passent, rien n'est ecrit (ni facture, ni demande, ni date).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-02
+valeur: Facturation › Articles = 21-42
+verifier: oui
+resultat: verifie
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+---
+# 3. TARIFEE par le reglage (« T » : PROC_MPC.cs:496 active l'etape ; OPE_FACTU_GESTCOM.cs:887-897 : son mode par defaut est « Tarifer »). Le reglage
+#    DIVERS passe a « T » pour ce bloc seulement (le bloc 5 le remet a « F ») : la PC 1316102 (client 1316601) voit ses articles 21-42 x 2 TARIFES sur son
+#    compte, SANS numero de facture (FacturationV2.TarifierAsync ; Facture.isTarife, OPE_FACTURE_MODE.cs:33-44), sans nouvelle facture ni edition
+#    Facture (OPE_FACTU_GESTCOM.cs:1441). Sa demande MPC validee est rattachee a la PC (sequenceur 2P).
+reglage: MPC_TYPE_FACTURATION_CLIENT_DIVERS = T
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-07
+valeur: Facturation › Articles = 21-42 x 2
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements »
+contient: frais tarifés
+fiche: P-1316102
+Procédure › Date de cessation des paiements = 2026-02-07
+Facturation › Facturation de la modification = Tarifée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « T ») : ses articles restent sur le compte, sans facture.
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' => 1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', ISNULL(a.ARTUT_NUMERO_FACTURE, '-'), ' ', a.ARTUT_ID_CLIEN), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.ARTUT_ID_AFFRE WHERE d.DMND_ID_DMND = (SELECT MAX(d2.DMND_ID_DMND) FROM v2.DEMANDE AS d2 JOIN v2.DOSSIER_DEMANDE AS dd2 ON dd2.DSSDM_ID_DMND = d2.DMND_ID_DMND WHERE dd2.DSSDM_CODE_SEQUENCEUR = '2P' AND dd2.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d2.DMND_CODE_PROSS = 'MPC') => 26-42 x2 - 1316601
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260207
+---
+# 4. Jumeau du bloc 3 : la meme PC tarifee, SANS article. RIG v2 refuse « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110) pour la tarification
+#    comme pour la facture : le champ Articles en rouge ; la date n'est pas ecrite (le refus n'ecrit rien).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-08
+resultat: refuse
+erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260207
+---
+# 5. LE MODE CHOISI PAR L'AGENT l'emporte sur le reglage : le reglage DIVERS revient a « F » (facturee par defaut), et l'agent saisit « Tarifer » :
+#    la modification est tarifee, SANS nouvelle facture (OPE_FACTU_GESTCOM.cs:887-897 : le mode par defaut, que l'etape laisse changer).
+reglage: MPC_TYPE_FACTURATION_CLIENT_DIVERS = F
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-09
+valeur: Facturation › Mode de facturation = Tarifer
+valeur: Facturation › Articles = 21-52
+resultat: fait
+contient: frais tarifés
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+---
+# 6. Un mode qui n'existe pas (« Gratuit ») : refus, le champ « Mode de facturation » en rouge ; rien n'est ecrit (son jumeau : le bloc 5, « Tarifer »).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-10
+valeur: Facturation › Mode de facturation = Gratuit
+valeur: Facturation › Articles = 21-52
+resultat: refuse
+erreur: Facturation › Mode de facturation = « Gratuit » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+message: « Gratuit » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260209
+
+---
+# 18. LOT 30 (MPC) : l'AJOUT d'un evenement SURVENU avec son annonce BODACC, sur P-1316103 : PC non exterieure (PRCLL_EXTERIEUR = 0), client en
+#     compte reglé « N » (non facturee, donc sans article). RIG v2 ajoute l'annonce a l'evenement (OPE_EVENEMENT.cs:579-589, GestionMentions
+#     :1101-1104) : type PB015 du code D15BOD (PROC_DEP), annonce C, etat 1, etat XML 1, monnaie EUR. Rien n'est facture ; LES EDITIONS DE L'EVENEMENT
+#     (DoGenererLesEditions, OPE_EVENEMENT.cs:1729-1731, lot 30 du 09/12/2026) : sa maquette « B » par annonce BODACC, « Duplicata BODACC » (EditionsEvenement.CreerPcAsync),
+#     sur la demande MPC de la modification, creee pour elle.
+#     Jumeaux : blocs 19 (code sans type), 20 (date manquante), 21 (prevention), 22 (PC exterieure : pas d'annonce).
+#     LE DEPOT (lot 30, 09/12/2026) : D15BOD est « avec depot PC » (MetierDepotVisible, OPE_EVENEMENT.cs:568-575) : son depot de categorie S5B (celle du
+#     code), a la date de l'evenement (OPE_DEPOT.cs:192-193), numerote dans la serie JD15B (DB15...), etat info 1. S5B n'a pas de certificat d'office
+#     (R_CATEGORIED_AVEC_CERTIFICAT_DEPOT = 0, OPE_DEPOT.cs:343) : pas de certificat ; la seule edition est le duplicata de l'annonce.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = D15BOD
+valeur: Événements › Date de l'évènement survenu = 2026-02-20
+resultat: fait
+contient: PC 2027P16103 enregistrée dans la base du greffe ; l'évènement D15BOD du 20/02/2026, son dépôt n° DB15
+contient: , son annonce BODACC PB015, 1 édition en file : « Duplicata BODACC »
+controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', d.DPTPC_ETAT_INFO, '|', CASE WHEN d.DPTPC_NUMERO_SOURCE IS NULL THEN 'sans source' ELSE 'source' END) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B|2026-02-20|DB15|1|source
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEPOT_PC AS d ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 => 0
+controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316103' AND d.DMND_CODE_PROSS = 'MPC' => 1
+#     La FICHE relue liste l'evenement ajoute et rend ses saisies (vides) : sans la section « Événements », l'ecran ne les proposait pas a l'agent.
+fiche: P-1316103
+Événements › Événements de la procédure › 1 = 1 | D15BOD | Survenu | 20/02/2026
+Événements › Code de l'évènement survenu =
+Événements › Date de l'évènement survenu =
+Événements › Évènements à venir =
+---
+# 18 bis. LE DEPOT D'UN EVENEMENT DEJA SAISI (lot 30, 09/12/2026 ; OPE_DEPOT : ULTDateDepot lie a DPTPC_DATE, :113-115). Refus : la nouvelle date du depot de
+#     l'evenement n° 1 de P-1316103 (D15BOD, depose au bloc 18), survenu, est apres aujourd'hui (DateControl.InfOrEqualTodayDate, :159-160) : le champ passe
+#     en rouge, rien n'est ecrit. Jumeau accepte : bloc 18 ter.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date du dépôt = 2099-01-01
+resultat: refuse
+message: La date du dépôt d'un évènement survenu ne peut pas être postérieure à aujourd'hui (01/01/2099).
+erreur: Événements › Nouvelle date du dépôt = La date du dépôt d'un évènement survenu ne peut pas être postérieure à aujourd'hui (01/01/2099).
+controle: SELECT CONVERT(varchar(10), d.DPTPC_DATE, 23) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 2026-02-20
+---
+# 18 ter. Jumeau accepte du bloc 18 bis : le depot de l'evenement n° 1 passe au 21/02/2026 (DepotPC.Sauve, DepotPC.cs:245-267 : la date seule) ; la date de
+#     l'evenement ne change pas. Aucune demande de plus (rien n'est edite) : la seule reste celle du bloc 18.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date du dépôt = 2026-02-21
+resultat: fait
+contient: PC 2027P16103 enregistrée dans la base du greffe ; dépôt DB15
+contient: de l'évènement n° 1 (D15BOD) au 21/02/2026.
+controle: SELECT CONCAT(CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 2026-02-21|2026-02-20
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316103' AND d.DMND_CODE_PROSS = 'MPC' => 1
+---
+# 18 quater. Refus : l'evenement n° 1 de P-1316108 (MPCSV du 10/03/2026, jeu PROC_MPC.sql) n'a pas de depot : RIG v2 ne montre pas de depot (MetierDepotVisible,
+#     OPE_EVENEMENT.cs:575) ; « Nouvelle date du dépôt » passe en rouge, rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date du dépôt = 2026-03-11
+resultat: refuse
+message: L'évènement n° 1 (MPCSV) n'a pas de dépôt : RIG v2 ne montre de dépôt que pour un évènement déposé. Videz ce champ.
+erreur: Événements › Nouvelle date du dépôt = L'évènement n° 1 (MPCSV) n'a pas de dépôt : RIG v2 ne montre de dépôt que pour un évènement déposé. Videz ce champ.
+---
+# 18 quinquies. LA CATEGORIE DU DEPOT d'un evenement deja saisi (lot 30, 09/12/2026 ; OPE_DEPOT : ULTCBCategorieDepot lie a DPTPC_CATEGORIE_DEPOT, :116).
+#     Refus : le depot de l'evenement n° 1 de P-1316103 (D15BOD, bloc 18) porte la categorie S5B que son code impose (AVEC_DEPOT_PC et CATEGORIE_DEPOT
+#     = S5B : la liste est en lecture seule, RefreshAffichage :157-164) ; le champ passe en rouge, rien n'est ecrit. Jumeaux : 18 sexies, 18 septies.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle catégorie du dépôt = S5N
+resultat: refuse
+message: Le code « D15BOD » impose la catégorie de dépôt « S5B » (RIG v2 la fixe) : elle ne se change pas en « S5N ».
+erreur: Événements › Nouvelle catégorie du dépôt = Le code « D15BOD » impose la catégorie de dépôt « S5B » (RIG v2 la fixe) : elle ne se change pas en « S5N ».
+controle: SELECT d.DPTPC_CATEGORIE_DEPOT FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B
+---
+# 18 sexies. Refus : une categorie absente de CATEGORIE_DEPOT (la liste de RIG v2 ne la propose pas) pour le depot de l'evenement n° 2 de P-1316108
+#     (MPCSV du 12/03/2026, code sans categorie : depot 2026MD00003, categorie MPD, jeu PROC_MPC.sql) ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 2
+valeur: Événements › Nouvelle catégorie du dépôt = ZZZ
+resultat: refuse
+message: La catégorie de dépôt « ZZZ » n'existe pas dans la base du greffe (CATEGORIE_DEPOT).
+erreur: Événements › Nouvelle catégorie du dépôt = La catégorie de dépôt « ZZZ » n'existe pas dans la base du greffe (CATEGORIE_DEPOT).
+controle: SELECT DPTPC_CATEGORIE_DEPOT FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896 => MPD
+---
+# 18 septies. Jumeau accepte : le depot de l'evenement n° 2 de P-1316108 passe en categorie S5N (numerotee, serie JD15N : jeu PROC_DEP.sql) ; comme
+#     DepotPC.Sauve, seule la categorie s'ecrit : le numero 2026MD00003 reste (RIG v2 n'en tire un que pour un depot qui n'en a pas, OPE_DEPOT.cs:219-222),
+#     la date aussi. Aucune demande (rien n'est edite).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 2
+valeur: Événements › Nouvelle catégorie du dépôt = S5N
+resultat: fait
+contient: dépôt 2026MD00003 de l'évènement n° 2 (MPCSV) en catégorie S5N.
+controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', DPTPC_NUM_DEPOT, '|', CONVERT(varchar(10), DPTPC_DATE, 23)) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896 => S5N|2026MD00003|2026-03-12
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316108' AND d.DMND_CODE_PROSS = 'MPC' => 0
+---
+# 18 octies. Le meme depot revient en categorie MPD (celle du jeu) : les blocs suivants (suppression, numero rendu a la serie MPCDP) la retrouvent.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 2
+valeur: Événements › Nouvelle catégorie du dépôt = MPD
+resultat: fait
+contient: dépôt 2026MD00003 de l'évènement n° 2 (MPCSV) en catégorie MPD.
+controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', DPTPC_NUM_DEPOT) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896 => MPD|2026MD00003
+---
+# 19. Jumeau du bloc 18 : un code « avec BODACC » SANS type BODACC (D15BSANS, PROC_DEP) : RIG v2 ne redige ni le texte ni le flux ; le code
+#     passe en rouge, rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = D15BSANS
+valeur: Événements › Date de l'évènement survenu = 2026-02-20
+resultat: refuse
+message: Le code D15BSANS demande une annonce BODACC mais n'a pas de type BODACC dans la base du greffe : RIG v2 ne peut ni rédiger ni envoyer l'annonce. Faites compléter le code (tables de référence).
+erreur: Événements › Code de l'évènement survenu = Le code D15BSANS demande une annonce BODACC mais n'a pas de type BODACC dans la base du greffe : RIG v2 ne peut ni rédiger ni envoyer l'annonce. Faites compléter le code (tables de référence).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'D15BSANS' => 0
+---
+# 20. Un code d'evenement saisi SANS sa date : refus, la date en rouge (« videz son code » ou saisissez la date) ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = D15BOD
+resultat: refuse
+message: La date de l'évènement survenu manque : saisissez-la, ou videz son code.
+erreur: Événements › Date de l'évènement survenu = La date de l'évènement survenu manque : saisissez-la, ou videz son code.
+---
+# 21. Jumeau pour une PREVENTION (lot 30, 09/12/2026) : D15BOD (annonce BODACC) sur R-1316201 (prevention 2027V16201). RIG v2 pose l'annonce d'un evenement
+#     de prevention comme celle d'une PC (MetierBODACCVisible, OPE_EVENEMENT.cs:582 : « EntiteParente is Prevention », jamais exterieure) ; l'identifiant
+#     client est le code du greffe, le numero de la prevention (NumeroRole) et le numero source de l'annonce (OPE_BODACC.cs:689-695). Une prevention n'a
+#     pas de cessation : la balise <DATECP> est nommee comme une valeur manquante. Son depot S5B (sans certificat), comme le bloc 18.
+geste: Enregistrer
+ids: R-1316201
+valeur: Événements › Code de l'évènement survenu = D15BOD
+valeur: Événements › Date de l'évènement survenu = 2026-02-20
+resultat: fait
+contient: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évènement D15BOD du 20/02/2026, son dépôt n° DB15
+contient: , son annonce BODACC PB015.
+controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE, '|', CASE WHEN b.BDCCR_IDENTIFIANT_CLIENT LIKE '%2027V16201' + b.BDCCR_NUMERO_SOURCE THEN 'identifiant de la prevention' ELSE ISNULL(b.BDCCR_IDENTIFIANT_CLIENT, 'sans identifiant') END) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR|identifiant de la prevention
+controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', LEFT(d.DPTPC_NUM_DEPOT, 4)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B|DB15
+---
+# 22. Jumeau du bloc 18 pour une PC EXTERIEURE (PRCLL_EXTERIEUR = 1, P-1316106, au forfait) : l'evenement est ajoute, SANS annonce BODACC
+#     (OPE_EVENEMENT.cs:579-589 : PC non exterieure seulement ; AnnonceAsync rend null).
+geste: Enregistrer
+ids: P-1316106
+valeur: Événements › Code de l'évènement survenu = D15BOD
+valeur: Événements › Date de l'évènement survenu = 2026-03-10
+resultat: fait
+contient: PC 2027P16106 enregistrée dans la base du greffe ; l'évènement D15BOD du 10/03/2026, son dépôt n° DB15
+controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 0
+---
+# 22 bis. Refus (lot 30, 09/12/2026) : MPCCJ est un code « avec casier judiciaire » (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, PROC_MPC.sql) : sur une PC non
+#     exterieure, RIG v2 cree le casier de l'evenement (OPE_EVENEMENT.cs:606-617) ; la V3 ne le redige pas (NON REPRIS du lot 30b) : le code passe en rouge
+#     plutot que d'enregistrer l'evenement sans son casier ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = MPCCJ
+valeur: Événements › Date de l'évènement survenu = 2026-03-02
+resultat: refuse
+message: Le code MPCCJ crée le casier judiciaire de l'évènement (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE) : la V3 ne le rédige pas encore, rien n'est enregistré. Faites cet évènement dans RIG v2.
+erreur: Événements › Code de l'évènement survenu = Le code MPCCJ crée le casier judiciaire de l'évènement (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE) : la V3 ne le rédige pas encore, rien n'est enregistré. Faites cet évènement dans RIG v2.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'MPCCJ' => 0
+---
+# 22 ter. Refus (lot 30, 09/12/2026) : MPCJAL porte une publicite JAL (R_CODEEVEPRO_AVEC_PUB_RESSORT « 1 », PROC_MPC.sql) : RIG v2 la pose avec l'evenement
+#     (OPE_PUBLICITE ; MetierPubliciteVisible, OPE_EVENEMENT.cs:592-603) ; la modification d'une PC ne la pose pas encore (lot 37) : le code passe en rouge.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Code de l'évènement survenu = MPCJAL
+valeur: Événements › Date de l'évènement survenu = 2026-03-02
+resultat: refuse
+message: Le code MPCJAL porte une publicité JAL (R_CODEEVEPRO_AVEC_PUB_RESSORT) : la modification d'une PC ne la pose pas encore dans la V3, rien n'est enregistré. Faites cet évènement par « Dépôt d'évènement PC » ou dans RIG v2.
+erreur: Événements › Code de l'évènement survenu = Le code MPCJAL porte une publicité JAL (R_CODEEVEPRO_AVEC_PUB_RESSORT) : la modification d'une PC ne la pose pas encore dans la V3, rien n'est enregistré. Faites cet évènement par « Dépôt d'évènement PC » ou dans RIG v2.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'MPCJAL' => 0
+---
+# 23. L'AJOUT d'un evenement A VENIR (une ligne « code jj/mm/aaaa », au plus tard le), sur P-1316103 : EcrireAVenirAsync (EVNPR_SURVENU = 0,
+#     EVNPR_DATE_MAXI = la date saisie).
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Évènements à venir = D15FUT 31/12/2026
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; 1 évènement à venir.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316103 AND EVNPR_CODE_EVE_PRO = 'D15FUT' AND EVNPR_SURVENU = 0 AND CONVERT(varchar(10), EVNPR_DATE_MAXI, 23) = '2026-12-31' => 1
+---
+# 24. Jumeau du bloc 23 : un code d'evenement A VENIR qui n'existe pas dans CODE_EVE_PRO : refus, la zone « Evenements a venir » en rouge.
+geste: Enregistrer
+ids: P-1316103
+valeur: Événements › Évènements à venir = ZZZNOCODE 31/12/2026
+resultat: refuse
+message: Le code d'événement « ZZZNOCODE » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+erreur: Événements › Évènements à venir = Le code d'événement « ZZZNOCODE » n'existe pas dans la base du greffe (CODE_EVE_PRO).
+---
+# 25. LOT 30 (MPC) : une NOTE de la PC ajoutee a la suite de ses notes (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120 ; NTPRC_ID_PRCLL) : la
+#     premiere note de P-1316103 (aucune avant), numero d'ordre 1, non diffusable (comme EcrireNoteAsync de l'instance). Aucune demande.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Date de la note = 2026-02-21
+valeur: Notes › Origine de la note = Banc lot 30
+valeur: Notes › Texte de la note = Note de test MPC
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; note n° 1 ajoutée.
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', CAST(NTPRC_DIFFUSABLE AS int)) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Banc lot 30|Note de test MPC|1|0
+---
+# 26. Deuxieme note de la meme PC : elle s'ajoute A LA SUITE (numero d'ordre 2), sans renumeroter la premiere.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Origine de la note = Banc lot 30 bis
+valeur: Notes › Texte de la note = Deuxieme note MPC
+resultat: fait
+message: PC 2027P16103 enregistrée dans la base du greffe ; note n° 2 ajoutée.
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC|2
+---
+# 27. Jumeau : une date de note ILLISIBLE : refus, la date en rouge ; rien n'est ecrit (toujours deux notes sur la PC).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Date de la note = 2026-13-45
+valeur: Notes › Texte de la note = Note refusee
+resultat: refuse
+message: « Date de la note » : date illisible (2026-13-45).
+erreur: Notes › Date de la note = « Date de la note » : date illisible (2026-13-45).
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+---
+# 28. LOT 30 (MPC) : une NOTE de PREVENTION (NTPRC_ID_PREVE, NoteProcedure.Sauve, OPE_NOTE : prevention.AddNoteProcedure) sur R-1316201 : premiere note de la
+#     prevention, numero d'ordre 1 ; aucune demande (une prevention n'est jamais facturee a la modification, PROC_MPC.cs:501-502).
+geste: Enregistrer
+ids: R-1316201
+valeur: Notes › Date de la note = 2026-02-22
+valeur: Notes › Origine de la note = Banc lot 30 prevention
+valeur: Notes › Texte de la note = Note de test prevention
+resultat: fait
+message: Prévention 2027V16201 enregistrée dans la base du greffe ; note n° 1 ajoutée.
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PREVE = 1316201 AND NTPRC_TEXTE_NOTE = 'Note de test prevention' => 2026-02-22|Note de test prevention|1
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316201 => 0
+---
+# 29. LOT 30 (MPC, 09/12/2026) : un evenement SURVENU « avec depot PC » sur une PREVENTION (D15FAC, categorie S5C a certificat d'office) : son certificat
+#     est celui d'une prevention, parametre DEPOT_PRV (OPE_DEPOT.cs:254-256), absent de la base du banc : RIG v2 ne peut pas le poser (la creation de
+#     l'edition rend null, :258-276). Le champ « Sans certificat de dépôt » passe en rouge, rien n'est ecrit. Jumeau accepte : bloc 29 bis.
+geste: Enregistrer
+ids: R-1316201
+valeur: Événements › Code de l'évènement survenu = D15FAC
+valeur: Événements › Date de l'évènement survenu = 2026-02-22
+resultat: refuse
+message: « Événements › Sans certificat de dépôt » : Le paramètre d'édition DEPOT_PRV (certificat de dépôt Prévention) n'existe pas dans la base du greffe : RIG v2 ne peut pas poser le certificat. Cochez « Sans certificat de dépôt » ou faites créer ce paramètre.
+erreur: Événements › Sans certificat de dépôt = Le paramètre d'édition DEPOT_PRV (certificat de dépôt Prévention) n'existe pas dans la base du greffe : RIG v2 ne peut pas poser le certificat. Cochez « Sans certificat de dépôt » ou faites créer ce paramètre.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15FAC' => 0
+---
+# 29 bis. Jumeau accepte du bloc 29 : « Sans certificat de dépôt » coche (ULTCBEditionCertificatDepot decoche : la piece n'est pas numerisee, :184-187).
+#     L'evenement est ajoute avec son depot S5C (serie JD15C, DC15...), sans certificat ni demande validee (les MODPR 1316403-1316404 du jeu sont des
+#     demandes interrompues « W ») ; AUCUNE annonce BODACC (D15FAC n'en porte pas).
+geste: Enregistrer
+ids: R-1316201
+valeur: Événements › Code de l'évènement survenu = D15FAC
+valeur: Événements › Date de l'évènement survenu = 2026-02-22
+valeur: Événements › Sans certificat de dépôt = oui
+resultat: fait
+contient: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évènement D15FAC du 22/02/2026, son dépôt n° DC15
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15FAC' AND EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => 0
+controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => S5C|DC15|0
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316201' AND d.DMND_CODE_PROSS = 'MODPR' AND d.DMND_ETAT_DEMANDE = 'V' => 0
+---
+# 29 ter. Refus (lot 30, 09/12/2026) : « Déposant de la pièce numérisée » saisi pour D15FAC, code SANS piece numerisee : RIG v2 n'adresse le certificat a un
+#     deposant que pour une piece numerisee (OPE_DEPOT.cs:268-276, DepotsPcV2.DeposantAsync) ; le champ passe en rouge, rien n'est ecrit. Jumeau : bloc 29 quater.
+geste: Enregistrer
+ids: P-1316106
+valeur: Événements › Code de l'évènement survenu = D15FAC
+valeur: Événements › Date de l'évènement survenu = 2026-03-11
+valeur: Événements › Déposant de la pièce numérisée = LIQ
+resultat: refuse
+message: Le code D15FAC n'a pas de pièce numérisée (CODE_EVE_PRO) : RIG v2 n'adresse le certificat à un déposant que pour une pièce numérisée. Videz ce champ.
+erreur: Événements › Déposant de la pièce numérisée = Le code D15FAC n'a pas de pièce numérisée (CODE_EVE_PRO) : RIG v2 n'adresse le certificat à un déposant que pour une pièce numérisée. Videz ce champ.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316106 AND EVNPR_CODE_EVE_PRO = 'D15FAC' => 0
+---
+# 29 quater. LOT 30 (MPC, 09/12/2026) : un evenement SURVENU « avec depot PC » sur la PC P-1316106 (D15FAC, S5C a certificat d'office) : l'evenement, son depot
+#     DC15... a la date de l'evenement, puis son CERTIFICAT DE DEPOT PC sur la demande de la modification (OPE_DEPOT.DoGenererLesEditions, :238-276) :
+#     RIG v2 pose toujours la demande MPC (PROC_MPC) ; la V3 la cree ici pour porter l'edition (validee, rattachee a la PC, 2P). L'edition : « Certificat
+#     de dépôt PC - n° du depot », parametre DEPOT_PC, entite source DEPOT_PC = numero source du depot, au document interne, sans coffre-fort, ses
+#     parametres de generation HAS_OBSERVATION et NUM_DEMANDE (DepotsPcV2.EcrireCertificatAsync, comme le depot d'un evenement PC). Aucune facture : P-1316106
+#     est au forfait et aucun article n'est saisi.
+geste: Enregistrer
+ids: P-1316106
+valeur: Événements › Code de l'évènement survenu = D15FAC
+valeur: Événements › Date de l'évènement survenu = 2026-03-11
+resultat: fait
+contient: PC 2027P16106 enregistrée dans la base du greffe ; l'évènement D15FAC du 11/03/2026, son dépôt n° DC15
+contient: et son certificat de dépôt.
+controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4)) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => S5C|2026-03-11|DC15
+controle: SELECT CONCAT(m.DMND_CODE_PROSS, '|', m.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND m.DMND_CODE_PROSS = 'MPC' => MPC|V|2P
+controle: SELECT CONCAT(REPLACE(de.DMNED_LIBELLE_DOCUMENT, d.DPTPC_NUM_DEPOT, 'N-DU-DEPOT'), '|', de.DMNED_CODE_ENTITE_SOURCE, '|', de.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), de.DMNED_ENVOI_AU_COFFRE), '|', m.DMND_CODE_PROSS) FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = de.DMNED_ID_DMND WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => Certificat de dépôt PC - N-DU-DEPOT|DEPOT_PC|Document interne|0|MPC
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS m ON m.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND m.DMND_CODE_PROSS = 'MPC' => 0
+---
+# 29 quinquies. LE COURRIER JUDICIAIRE (lot 30, 09/12/2026 ; CourrierJudiciairePcV2.cs, RIG v2 : ETP_COURRIER_RECLAMATION). Refus : MPCINACT est un modele
+#     INACTIF (COUJU_ACTIF = 0) : la liste de RIG v2 ne le propose pas (SetFiltreEntite). Le champ passe en rouge avec les courriers proposes pour la PC
+#     (actifs, de type PROCEDURE_COLLECTIVE) ; rien n'est ecrit. Donnees : fin de PROC_MPC.sql. Jumeau accepte : bloc 29 novies.
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = MPCINACT
+resultat: refuse
+message: Le courrier « MPCINACT » n'est pas proposé pour la PC 2027P16106 (courrier inactif). Courriers proposés : CDF, FICHE_PC, MPCABSENT, MPCSANSP.
+erreur: Courrier › Courrier judiciaire = Le courrier « MPCINACT » n'est pas proposé pour la PC 2027P16106 (courrier inactif). Courriers proposés : CDF, FICHE_PC, MPCABSENT, MPCSANSP.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT IN ('Courrier inactif du banc', 'Fiche PC', 'Certif_FAillite') => 0
+---
+# 29 sexies. Refus : MPCSANSP n'a pas de parametre d'edition (COUJU_CODE_PRMED vide) : RIG v2 refuse de l'editer (« n'a pas de Code de Paramètre Edition.
+#     Merci de contacter Amitel. », OPE_COURRIER_RECLAMATION.cs:423-426). Le champ passe en rouge, rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = MPCSANSP
+resultat: refuse
+message: Le paramétrage du courrier judiciaire MPCSANSP - Courrier sans paramètre du banc n'a pas de code de paramètre d'édition : RIG v2 ne l'édite pas. Merci de contacter AMITEL.
+erreur: Courrier › Courrier judiciaire = Le paramétrage du courrier judiciaire MPCSANSP - Courrier sans paramètre du banc n'a pas de code de paramètre d'édition : RIG v2 ne l'édite pas. Merci de contacter AMITEL.
+---
+# 29 septies. Refus : CDF a un destinataire (COUJU_WITH_DEST) et « Destinataire » est obligatoire (Designer:84) : vide, il passe en rouge ; rien n'est ecrit.
+#     Jumeau accepte : bloc 29 decies.
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = CDF
+resultat: refuse
+message: Le destinataire du courrier CDF est obligatoire : « DI » (document interne) ou un destinataire de la liste de la PC 2027P16106 (« LIQ », « DIR », « CODE/valeur »).
+erreur: Courrier › Destinataire du courrier = Le destinataire du courrier CDF est obligatoire : « DI » (document interne) ou un destinataire de la liste de la PC 2027P16106 (« LIQ », « DIR », « CODE/valeur »).
+---
+# 29 octies. Refus : FICHE_PC n'a pas de destinataire (COUJU_WITH_DEST = 0) : RIG v2 met « DI » d'office (:208-210) ; un autre destinataire passe en rouge.
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = FICHE_PC
+valeur: Courrier › Destinataire du courrier = PC
+resultat: refuse
+message: Le courrier FICHE_PC n'a pas de destinataire (COUJU_WITH_DEST) : RIG v2 l'adresse au document interne (« DI »). Videz ce champ.
+erreur: Courrier › Destinataire du courrier = Le courrier FICHE_PC n'a pas de destinataire (COUJU_WITH_DEST) : RIG v2 l'adresse au document interne (« DI »). Videz ce champ.
+---
+# 29 novies. Le courrier FICHE_PC (« Fiche PC », parametre FICHE_PC) sur P-1316106 : son edition, imprimee, au document interne, source PROC_COLL = le numero source
+#     de la PC (:280-289) et son nom d'affaire (le libelle de la source, comme l'edition Facture ; la PC du banc n'a pas de numero source : vide des deux
+#     cotes), sur la demande MPC de la modification, que la V3 cree pour la porter (RIG v2 en pose toujours une, PROC_MPC). Aucune facture.
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = FICHE_PC
+resultat: fait
+contient: PC 2027P16106 enregistrée dans la base du greffe ; le courrier « Fiche PC » dans la liste des éditions.
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(p.PRCLL_NUMERO_SOURCE, '') AND ISNULL(e.DMNED_LIBELLE_SOURCE, '') = ISNULL(p.PRCLL_NOM_AFFAIRE, '') THEN 'source de la PC' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, 'sans source') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION), '|', CONVERT(varchar(1), e.DMNED_ENVOI_AU_COFFRE), '|', e.DMNED_TYPE_GENERATION, '|', m.DMND_CODE_PROSS, '|', m.DMND_ETAT_DEMANDE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche PC' => Fiche PC|PROC_COLL|source de la PC|Document interne|1|0|FUSION_RIG|MPC|V
+---
+# 29 decies. Le courrier CDF (« Certif_FAillite », parametre CERT_FAILLI, avec destinataire) a la PC elle-meme (« PC » : l'entite PC de la liste des editions
+#     de la PC, EditionsEvenementV2.ListePcAsync -- code PC, valeur = son numero source) : son edition est adressee a cette entite (:389-405).
+geste: Enregistrer
+ids: P-1316106
+valeur: Courrier › Courrier judiciaire = CDF
+valeur: Courrier › Destinataire du courrier = PC
+resultat: fait
+contient: le courrier « Certif_FAillite » dans la liste des éditions.
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '') = ISNULL(p.PRCLL_NUMERO_SOURCE, '') THEN 'la PC' ELSE e.DMNED_VALEUR_ID_DESTINATAIRE END, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION)) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' AND e.DMNED_LIBELLE_DOCUMENT = 'Certif_FAillite' => PC|la PC|PROC_COLL|1
+---
+# 29 undecies. Le courrier d'une PREVENTION (FICHE_PRV, type PREVENTION) sur R-1316201 : source PREVENTION (:304-317), demande MODPR (le mode de PROC_MPC pour
+#     une prevention), validee, rattachee a la prevention (sequenceur 2R).
+geste: Enregistrer
+ids: R-1316201
+valeur: Courrier › Courrier judiciaire = FICHE_PRV
+resultat: fait
+contient: Prévention 2027V16201 enregistrée dans la base du greffe ; le courrier « Fiche Prévention » dans la liste des éditions.
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', m.DMND_CODE_PROSS, '|', m.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316201' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche Prévention' => Fiche Prévention|PREVENTION|Document interne|MODPR|V|2R
+---
+# 30. LOT 30 (MPC) : l'edition Facture d'une modification FACTUREE dont le client facture est un CLIENT EN COMPTE (CLIEN_TYPE « C », MPCCPT 1316602,
+#     choisi a « Client à facturer ») n'est PAS imprimee d'office : son impression suit le parametre du greffe GRPAR_EDIT_FACT_COMPTE_PC, absent du
+#     banc donc faux (OPE_FACTU_GESTCOM.cs:1537-1546 ; GreffeParametre null). Le jumeau, client divers, est imprime d'office (bloc 16, :1548).
+#     La demande est la plus recente MPC de P-1316102 : aucun autre bloc n'ecrit apres lui.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-02-11
+valeur: Facturation › Client à facturer = MPCCPT
+valeur: Facturation › Articles = 21-42
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
+contient: pour le client MPCCPT
+controle: SELECT CONCAT(CAST(f.FACTU_ID_CLIEN AS varchar(12)), '|', COUNT(*)) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') GROUP BY f.FACTU_ID_CLIEN => 1316602|1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 1|0|Facture
+---
+# 31. LOT 30 (MPC) : la note n° 2 de P-1316103 se MODIFIE par son n° (une note a la fois, comme l'instance) : seul le texte saisi change ;
+#     la date et l'origine restent, et la note n° 1 n'est pas touchee (OPE_NOTE.cs : seules les valeurs saisies s'ecrivent).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 2
+valeur: Notes › Texte de la note = Deuxieme note MPC modifiee
+resultat: fait
+contient: note n° 2 modifiée
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', NTPRC_ORIGINE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC modifiee|2|Banc lot 30 bis
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Note de test MPC
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+---
+# 32. LOT 30 (MPC) : la note n° 1 se SUPPRIME (« Supprimer la note ») ; la note n° 2 prend le n° 1 (OPE_NOTE.cs:121-130 : renumerotation 1..n).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 1
+valeur: Notes › Supprimer la note = oui
+resultat: fait
+contient: note n° 1 supprimée
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 1
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+---
+# 33. Jumeau : « Supprimer la note » SANS n° : refus, le n° en rouge ; rien n'est ecrit (la note reste).
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › Supprimer la note = oui
+resultat: refuse
+message: « N° de la note » : indiquez la note à supprimer.
+erreur: Notes › N° de la note = « N° de la note » : indiquez la note à supprimer.
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 1
+---
+# 34. Jumeau : un n° de note qui n'existe pas (5, la PC n'en a qu'une) : refus, le n° en rouge ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 5
+valeur: Notes › Texte de la note = Note inconnue
+resultat: refuse
+message: « N° de la note » : la PC 2027P16103 n'a pas de note n° 5.
+erreur: Notes › N° de la note = « N° de la note » : la PC 2027P16103 n'a pas de note n° 5.
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+---
+# 35. Jumeau : la note restante VIDEE de sa date, de son origine et de son texte : refus (une note vide ne s'enregistre pas ; pour l'effacer, on coche
+#     « Supprimer la note ») ; le texte en rouge ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316103
+valeur: Notes › N° de la note = 1
+valeur: Notes › Date de la note =
+valeur: Notes › Origine de la note =
+valeur: Notes › Texte de la note =
+resultat: refuse
+message: « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
+erreur: Notes › Texte de la note = « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+---
+# 36. LES CHIFFRES ECONOMIQUES d'une PC qui n'en a pas (ETP_CHIFFRES_PC) : la fiche les ecrit dans v2.CHIFFRES_PC, une ligne CREEE a la premiere saisie
+#     (RIG v2 n'enregistre les chiffres que modifies, ProcedureCollective.cs:3156), devise EUR, cases non saisies a faux (NOT NULL dans RIG_DEV).
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Salariés à l'ouverture = 12
+valeur: Chiffres économiques › CA en K€ = 1250,5
+valeur: Chiffres économiques › Total actif déclaré = 100000
+valeur: Chiffres économiques › Poursuite de l'activité = oui
+resultat: fait
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|CHF|1|0
+---
+# 37. Refus : un nombre de salaries ne se saisit pas avec une virgule (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:114) : « 12,5 » est refuse AU CHAMP, en rouge.
+#     Rien n'est ecrit : la ligne garde 12 et son CA.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Salariés à l'ouverture = 12,5
+resultat: refuse
+message: « Salariés à l'ouverture » : un nombre entier est attendu (12,5).
+erreur: Chiffres économiques › Salariés à l'ouverture = « Salariés à l'ouverture » : un nombre entier est attendu (12,5).
+controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12|1250.50
+---
+# 38. Jumeau du bloc 37 : « 12 » s'ecrit (c'est le meme salarie) et le nombre de creances (« 4 ») aussi. Seules les colonnes saisies changent : le CA reste 1250,50.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Salariés à l'ouverture = 12
+valeur: Chiffres économiques › Nombre de créances = 4
+resultat: fait
+controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2)), '|', (SELECT COUNT(*) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12|4|1250.50|1
+---
+# 39. Refus d'un montant illisible : « 12x » n'est pas un montant. Le total d'actif est refuse AU CHAMP, en rouge ; rien n'est ecrit (il garde 100000).
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Total actif déclaré = 12x
+resultat: refuse
+message: « Total actif déclaré » : un montant est attendu (12x).
+erreur: Chiffres économiques › Total actif déclaré = « Total actif déclaré » : un montant est attendu (12x).
+controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 100000.00
+---
+# 40. Jumeau du bloc 39 : « 12,50 » s'ecrit, et le total d'actif devient 12,50.
+geste: Enregistrer
+ids: P-1316103
+valeur: Chiffres économiques › Total actif déclaré = 12,50
+resultat: fait
+controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12.50
+---
+# 41. LES CHIFFRES D'UNE PREVENTION (CHFPC_ID_PREVE ; RIG v2 les pose aussi en MODPR, OPE_CHIFFRES_PC.cs:73-75) : la prevention R-1316201 en recoit une ligne,
+#     sans PC (CHFPC_ID_PRCLL vide). « Débiteur demande la LJ » est coche, « Nombre de créances » = 7.
+geste: Enregistrer
+ids: R-1316201
+valeur: Chiffres économiques › Nombre de créances = 7
+valeur: Chiffres économiques › Débiteur demande la LJ = oui
+resultat: fait
+controle: SELECT CONCAT(CHFPC_ID_PREVE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_DEMANDE_LJ AS int), '|', ISNULL(CONVERT(varchar(12), CHFPC_ID_PRCLL), 'sans-pc')) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PREVE = 1316201 => 1316201|7|1|sans-pc
+
+---
+# 45. OUVERTURE d'une PC HORS FORFAIT : sa modification est FACTUREE (reglage « F », client divers, PROC_MPC.cs:482-500) : sans article, RIG v2 la refuse
+#     (« Aucun article facturé », OPE_FACTURE_ARTICLES.cs:110). Rien n'est écrit : PC 1316171, ouverte le 01/03/2026, hors forfait.
+geste: Enregistrer
+ids: P-1316171
+valeur: Procédure › Date d'ouverture = 2026-03-05
+resultat: refuse
+message: Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+erreur: Facturation › Articles = Aucun article facturé : cette modification passe au compte de la PC. Saisissez ses articles, un par ligne (« 26-42 » ou « 801 x 2 »).
+controle: SELECT CONCAT(CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112), '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 => 20260301|0
+---
+# 46. OUVERTURE et FORFAIT ensemble : la PC passe au forfait (cochée ; pas de solution : RIG v2 l'écrit et avertit, OPE_PROCEDURE_COLLECTIVE.cs:728-733).
+#     Au forfait, elle n'est plus facturée : l'ouverture et le forfait s'écrivent sans article. PC 1316171.
+geste: Enregistrer
+ids: P-1316171
+valeur: Procédure › Date d'ouverture = 2026-03-05
+valeur: Procédure › PC facturée au forfait = oui
+resultat: fait
+contient: ne devrait pas être facturée au forfait
+controle: SELECT CONCAT(CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112), '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 => 20260305|1
+fiche: P-1316171
+Procédure › Date d'ouverture = 2026-03-05
+Procédure › PC facturée au forfait = oui
+---
+# 47. Date d'ouverture illisible (« 03/03/2026 ») : rouge au champ, rien n'est écrit ; la date reste 2026-03-05 (bloc 46).
+geste: Enregistrer
+ids: P-1316171
+valeur: Procédure › Date d'ouverture = 03/03/2026
+resultat: refuse
+message: « Date d'ouverture » : date illisible (03/03/2026).
+erreur: Procédure › Date d'ouverture = « Date d'ouverture » : date illisible (03/03/2026).
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 => 20260305
+---
+# 48. LJ ouverte le 10/01/2026, solution le 01/06/2026 (plus de quatre mois) : au forfait, la PC ne peut plus l'être. Son client est EN COMPTE (réglage « N » :
+#     pas facturée, donc pas d'article à saisir). Le changement de son ouverture (11/01/2026) relance le calcul : elle est DÉCOCHÉE (« va être décochée »,
+#     OPE_PROCEDURE_COLLECTIVE.cs:715-720 ; recupForfaitPC, ProcedureCollective.cs:3310-3352). PC 1316172.
+geste: Enregistrer
+ids: P-1316172
+valeur: Procédure › Date d'ouverture = 2026-01-11
+resultat: fait
+contient: est décochée
+controle: SELECT CAST(PRCLL_FORFAIT_FACTURE AS int) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316172 => 0
+---
+# 49. LIJI (solution du 01/02/2026) : la PC est au forfait. Le changement de son ouverture (12/01/2026) relance le calcul, qui la RECOCHE d'office
+#     (OPE_PROCEDURE_COLLECTIVE.cs:721-726 : RIG v2 la recoche sans rien dire ; la V3 le dit). PC 1316173, hors forfait à l'origine.
+geste: Enregistrer
+ids: P-1316173
+valeur: Procédure › Date d'ouverture = 2026-01-12
+resultat: fait
+contient: cochée d'office
+controle: SELECT CAST(PRCLL_FORFAIT_FACTURE AS int) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316173 => 1
+---
+# 50. Le tiers payeur de la FACTURE se choisit a l'etape Facturation (RIG v2 : la liste « Tiers-payeur » d'OPE_FACTURE_INFOS.cs, :53-70, ne propose
+#     que les payeurs principaux et le debiteur, ULT_COMBO_PAYEUR.cs:16-17). Choisi TPG (principal, 2400206) : la facture le porte ; la PC garde L14A (2400201).
+#     Les articles et la demande sont ceux du bloc 16 (meme client 1316601, reglage « F »).
+#     La FICHE relue porte la saisie « Tiers-payeur de la facture » (vide, comme « Client à facturer », son jumeau deja la) : sans elle,
+#     l'ecran n'offre pas ce choix a l'agent (« Non lu dans la base par la V3 », capture du 08/12/2026) alors que l'ecrivain le lit.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-05
+valeur: Facturation › Articles = 21-42 x 2
+valeur: Facturation › Articles = 21-52
+valeur: Facturation › Tiers-payeur de la facture = TPG
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe
+contient: facture n°
+fiche: P-1316102
+Facturation › Client à facturer =
+Facturation › Tiers-payeur de la facture =
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 51. Jumeau refuse : « L14E » existe mais n'est pas un payeur principal (RIG v2 ne le propose pas, ULT_COMBO_PAYEUR.cs:16) : refus, le champ
+#     « Tiers-payeur de la facture » passe en rouge ; rien n'est ecrit : la date reste celle du bloc 50 et la derniere facture garde TPG.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-06
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = L14E
+resultat: refuse
+erreur: Facturation › Tiers-payeur de la facture = « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+message: « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 52. Jumeau refuse : « INCONNU » n'existe pas parmi les payeurs du greffe : refus au meme champ, meme message ; rien n'est ecrit (bloc 50 inchange).
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-07
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = INCONNU
+resultat: refuse
+erreur: Facturation › Tiers-payeur de la facture = « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+message: « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => 2400206
+controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
+---
+# 53. « DEBITEUR » (le « * DEBITEUR * » de RIG v2, valeur 0 du combo) : la facture n'a pas de tiers payeur (NULL : RIG_DEV n'a jamais FACTU_ID_PYEUR = 0) ;
+#     la PC garde L14A et sa date passe au 08/03/2026.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Date de cessation des paiements = 2026-03-08
+valeur: Facturation › Articles = 21-42
+valeur: Facturation › Tiers-payeur de la facture = DEBITEUR
+resultat: fait
+contient: PC 2027P16102 enregistrée dans la base du greffe
+controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND d.DMND_CODE_PROSS = 'MPC' AND d.DMND_ID_DMND = (SELECT MAX(m.DMND_ID_DMND) FROM v2.DEMANDE AS m JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = m.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2P' AND x.DSSDM_VALEUR_SEQUENCEUR = '1316102' AND m.DMND_CODE_PROSS = 'MPC') => NULL
+controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
+---
+# 54. Établissement n° 1 de la PC 2027P16106 (ETBPC 1316601) : sa date de fin passe au 31/12/2026, son nombre de salariés de 12 à 15, son NIC de 00011 à 00012.
+#     Sa date de début et son enseigne (saisies vides) ne changent pas : la modification n'écrit que les colonnes saisies (EtablissementsPcV2.EcrireAsync).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle date de fin = 2026-12-31
+valeur: Établissements de la PC › Nouveau nombre de salariés = 15
+valeur: Établissements de la PC › Nouveau NIC = 00012
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT CONVERT(varchar(10), ETBPC_DATE_DEBUT, 23) + '|' + CONVERT(varchar(10), ETBPC_DATE_FIN, 23) + '|' + CAST(ETBPC_NB_SALARIES AS varchar(5)) + '|' + ETBPC_NIC + '|' + ETBPC_ENSEIGNE FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 2024-01-01|2026-12-31|15|00012|ENSEIGNE BANC
+---
+# 55. Refus : la date de fin (31/12/2023) précède la date de début (01/01/2024, lue en base) : le champ « Nouvelle date de fin » passe en rouge, rien n'est écrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle date de fin = 2023-12-31
+resultat: refuse
+erreur: Établissements de la PC › Nouvelle date de fin = La date de fin est antérieure à la date de début.
+message: La date de fin est antérieure à la date de début.
+controle: SELECT CONVERT(varchar(10), ETBPC_DATE_FIN, 23) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 2026-12-31
+---
+# 56. Jumeau accepté, même borne, autre côté : une date de fin égale à la date de début (01/01/2024) est acceptée.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle date de fin = 2024-01-01
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT CONVERT(varchar(10), ETBPC_DATE_FIN, 23) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 2024-01-01
+---
+# 57. Refus : un NIC de 6 caractères (« 123456 ») dépasse sa colonne de 5 : le champ « Nouveau NIC » passe en rouge (RIG v2 tronquait en silence), rien n'est écrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouveau NIC = 123456
+resultat: refuse
+erreur: Établissements de la PC › Nouveau NIC = « Nouveau NIC » : 5 caractères au plus (6 saisis).
+message: « Nouveau NIC » : 5 caractères au plus (6 saisis).
+controle: SELECT ETBPC_NIC FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 00012
+---
+# 58. Jumeau accepté : un NIC de 5 caractères (« 12345 ») est accepté.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouveau NIC = 12345
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT ETBPC_NIC FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 12345
+---
+# 59. Refus : « douze » n'est pas un nombre de salariés : le champ passe en rouge, rien n'est écrit (les salariés restent à 15, bloc 54).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouveau nombre de salariés = douze
+resultat: refuse
+erreur: Établissements de la PC › Nouveau nombre de salariés = « Nouveau nombre de salariés » : un nombre entier est attendu (douze).
+message: « Nouveau nombre de salariés » : un nombre entier est attendu (douze).
+controle: SELECT CAST(ETBPC_NB_SALARIES AS varchar(5)) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => 15
+---
+# 60. Refus : le n° 9 n'existe pas (la PC 2027P16106 a quatre établissements) : le champ « N° de l'établissement à modifier » passe en rouge, rien n'est écrit.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 9
+valeur: Établissements de la PC › Nouveau sigle = SIG
+resultat: refuse
+erreur: Établissements de la PC › N° de l'établissement à modifier = « N° de l'établissement à modifier » : la PC 2027P16106 n'a pas d'établissement n° 9.
+message: « N° de l'établissement à modifier » : la PC 2027P16106 n'a pas d'établissement n° 9.
+controle: SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 AND ETBPC_SIGLE IS NULL => 1
+---
+# 61. Refus : seul le n° 2 est saisi, sans rien à modifier : « Aucun champ n'est modifié » ; le n° 2 garde ses valeurs.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 2
+resultat: refuse
+message: Aucun champ n'est modifié : l'établissement n° 2 de la PC 2027P16106 garde ses valeurs.
+---
+# 62 a 91. LES AUTRES CHAMPS DE L'ETAPE PC (lot 30, 08/12/2026 ; ChampsPcV2.cs, OPE_PROCEDURE_COLLECTIVE.cs) : joues en dernier, car ils modifient les PC
+#     1316106 et 1316107 que les blocs precedents lisent. Donnees : fin de PROC_MPC.sql (REGIME_PC 1 et 3, CATEGORIE_JURIDIQUE MPCSA, JURIDICTION_EXTERIEURE
+#     MPCJX, MODALITE_INSOLVABILITE 1 et 2, TYPE_PATRIMOINE_EI 2, CATEGORIE_TAE MPCT1 et MPCT2, registre des metiers MPCRM ; 1316107 TAE et EI). Le greffe
+#     du banc est 9201, de type C (PROC_DEP.sql) : ni TAE ni TCS.
+# 62. Refus : une date de sauvegarde illisible passe en rouge ; rien n'est ecrit. Jumeau accepte : bloc 66 (2026-03-01).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Date de sauvegarde = 2026-02-30
+resultat: refuse
+erreur: Procédure › Date de sauvegarde = « Date de sauvegarde » : date illisible (2026-02-30).
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 AND PRCLL_DATE_SAUVEGARDE IS NULL => 1
+---
+# 63. Refus : le regime « X » n'est pas dans REGIME_PC (ULT_COMBO_REGIME_PC). Jumeau accepte : bloc 66 (regime 1).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Régime PC ouverture = X
+resultat: refuse
+erreur: Procédure › Régime PC ouverture = « X » n'est pas un régime de PC de la base du greffe (REGIME_PC).
+---
+# 64. Refus : le regime 3 est dans la liste mais n'est plus utilisable en saisie (R_REGIMEPC_UTILISABLE_SAISIE = 0, colonne SAISIE du combo).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Régime PC ouverture = 3
+resultat: refuse
+erreur: Procédure › Régime PC ouverture = « 3 » n'est plus utilisable en saisie (REGIME_PC) : choisissez une autre valeur de la liste.
+---
+# 65. Refus : la PC 1316102 n'a ni sauvegarde, ni ouverture, ni retablissement, ni sortie de crise : RIG v2 n'y montre pas les regimes
+#     (RefreshVisibleAndAffichage, OPE_PROCEDURE_COLLECTIVE.cs:514-531). Le refus vient avant sa facturation : rien n'est ecrit, ni demande ni facture.
+geste: Enregistrer
+ids: P-1316102
+valeur: Procédure › Régime PC ouverture = 1
+resultat: refuse
+erreur: Procédure › Régime PC ouverture = Le régime ne se saisit que sur une PC ouverte (date de sauvegarde, d'ouverture, de rétablissement professionnel ou de sortie de crise) : la PC 2027P16102 n'en a aucune.
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316102 AND PRCLL_REGIME_PC_OUV IS NULL => 1
+---
+# 66. Jumeau accepte des blocs 62 a 64 : la date de sauvegarde, le regime d'ouverture 1 (la PC n'avait aucun regime : il devient aussi le regime courant,
+#     ultCBRegimePCOuverture_ChangementValeur :672-679), la categorie juridique et le nom de l'affaire. La sauvegarde relance le forfait (ForRefreshForfait) :
+#     la PC reste au forfait, avec l'avertissement de MAJForfait (:729-733). Etat et type restent 1 (l'ouverture prime, recupEtatPC/recupTypePC). Les mots
+#     directeurs sont regeneres avec la date de sauvegarde et le nouveau nom (MotsDirecteursPcV2).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Date de sauvegarde = 2026-03-01
+valeur: Procédure › Régime PC ouverture = 1
+valeur: Procédure › Catégorie juridique = MPCSA
+valeur: Procédure › Nom de l'affaire = MPC ETA MODIFIEE
+resultat: fait
+contient: PC 2027P16107 enregistrée dans la base du greffe : « Date de sauvegarde » et « Nom de l'affaire » et « Régime PC ouverture » et « Régime PC courant » et « Catégorie juridique »
+contient: Vu les informations de la procédure, elle ne devrait pas être facturée au forfait : vérifiez votre saisie, ou décochez « PC facturée au forfait ».
+fiche: P-1316107
+Procédure › Date de sauvegarde = 2026-03-01
+Procédure › Régime PC ouverture = 1
+Procédure › Régime PC courant = 1
+Procédure › Catégorie juridique = MPCSA
+Procédure › Nom de l'affaire = MPC ETA MODIFIEE
+controle: SELECT CONCAT(PRCLL_REGIME_PC_OUV, '|', PRCLL_REGIME_PC, '|', PRCLL_CATEGORIE_JURIDIQUE, '|', CONVERT(varchar(8), PRCLL_DATE_SAUVEGARDE, 112), '|', PRCLL_NOM_AFFAIRE, '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|1|MPCSA|20260301|MPC ETA MODIFIEE|1|1|1
+controle: SELECT CONCAT(CONVERT(varchar(8), MDPCI_PCDATE_SAUV, 112), '|', CASE WHEN MDPCI_MOTS LIKE '%NAmodifiee%' THEN 'nom' ELSE 'sans-nom' END) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316107 => 20260301|nom
+---
+# 67. Refus : une categorie juridique absente de CATEGORIE_JURIDIQUE. Jumeau accepte : bloc 66 (MPCSA).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Catégorie juridique = ZZZZZ
+resultat: refuse
+erreur: Procédure › Catégorie juridique = « ZZZZZ » n'est pas une catégorie juridique de la base du greffe (CATEGORIE_JURIDIQUE).
+---
+# 68. Refus : « TCS » n'est montre qu'aux greffes 9999, 9995, 6901, 3801 et 3102 (OPE_PROCEDURE_COLLECTIVE.cs:539) ; celui du banc est 9201.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › TCS = oui
+resultat: refuse
+erreur: Procédure › TCS = « TCS » ne se saisit pas dans ce greffe : RIG v2 ne le montre qu'aux greffes 9999, 9995, 6901, 3801, 3102.
+---
+# 69. Refus : « TAE » sur 1316106, PC qui n'est pas TAE dans un greffe de type C (_RefreshTAE :826). Jumeau accepte : blocs 86 a 89, sur 1316107 deja TAE.
+geste: Enregistrer
+ids: P-1316106
+valeur: Procédure › TAE = oui
+resultat: refuse
+erreur: Procédure › TAE = « TAE » ne se saisit que dans un greffe Tribunal des activités économiques, ou sur une PC déjà TAE.
+---
+# 70. Refus : « Extérieure » est en lecture seule sur une PC numerotee (OPE_PROCEDURE_COLLECTIVE.cs:243) ; 1316107 reste exterieure.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Extérieure =
+resultat: refuse
+erreur: Procédure › Extérieure = « Extérieure » ne se modifie pas : la PC 2027P16107 a un numéro, RIG v2 la laisse en lecture seule.
+controle: SELECT CAST(PRCLL_EXTERIEUR AS int) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1
+---
+# 71. Refus : la juridiction exterieure ne se saisit que sur une PC exterieure (:470) ; 1316103 ne l'est pas. Jumeau accepte : bloc 73, sur 1316107.
+geste: Enregistrer
+ids: P-1316103
+valeur: Procédure › Juridiction extérieure = MPCJX
+resultat: refuse
+erreur: Procédure › Juridiction extérieure = « Juridiction extérieure » ne se saisit que sur une PC extérieure : la PC 2027P16103 ne l'est pas.
+---
+# 72. Refus : une juridiction absente de JURIDICTION_EXTERIEURE, sur la PC exterieure 1316107.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Juridiction extérieure = JZZ
+resultat: refuse
+erreur: Procédure › Juridiction extérieure = « JZZ » n'est pas une juridiction extérieure de la base du greffe (JURIDICTION_EXTERIEURE).
+controle: SELECT PRCLL_JURIDICTION_EXTERIEURE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => JUREX
+---
+# 73. Jumeau accepte des blocs 71 et 72 : la juridiction MPCJX sur la PC exterieure 1316107.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Juridiction extérieure = MPCJX
+resultat: fait
+contient: « Juridiction extérieure »
+controle: SELECT PRCLL_JURIDICTION_EXTERIEURE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => MPCJX
+---
+# 74. Refus : le nom de l'affaire est obligatoire (MetierObligatoire, Designer:187) ; il reste celui du bloc 66.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Nom de l'affaire =
+resultat: refuse
+erreur: Procédure › Nom de l'affaire = « Nom de l'affaire » est obligatoire : saisissez le nom de l'affaire.
+controle: SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => MPC ETA MODIFIEE
+---
+# 75. Refus : la case « Inscrit au RM » decochee avec un n° au registre des metiers : sans inscription, les champs du RM ne se saisissent pas (:457-466).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Inscrit au RM =
+valeur: Procédure › N° au registre des métiers = RM99
+resultat: refuse
+erreur: Procédure › N° au registre des métiers = « N° au registre des métiers » ne se saisit que pour une PC inscrite au registre des métiers : cochez « Inscrit au RM ».
+controle: SELECT CONCAT(CAST(PRCLL_INSCRIT_REGISTRE_METIER AS int), '|', PRCLL_DEPARTEMENT_RM, '|', PRCLL_NUM_RM) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|62|RM6
+---
+# 76. Refus : le departement d'immatriculation au RM est obligatoire pour une PC inscrite (Designer:313).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Département immat. RM =
+resultat: refuse
+erreur: Procédure › Département immat. RM = « Département immat. RM » est obligatoire pour une PC inscrite au registre des métiers.
+---
+# 77. Refus : « ZZZ » n'est pas un DESTINATAIRE_INSTITUTIONNEL de type RM (DoChargerDonnees :125-126).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › RM dépendant = ZZZ
+resultat: refuse
+erreur: Procédure › RM dépendant = « ZZZ » n'est pas un registre des métiers de la base du greffe (DESTINATAIRE_INSTITUTIONNEL de type RM).
+---
+# 78. Jumeau accepte des blocs 76 et 77 : departement 38, n° RM38, RM dependant MPCRM.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Département immat. RM = 38
+valeur: Procédure › N° au registre des métiers = RM38
+valeur: Procédure › RM dépendant = MPCRM
+resultat: fait
+contient: « Département immat. RM » et « N° au registre des métiers » et « RM dépendant »
+controle: SELECT CONCAT(CAST(PRCLL_INSCRIT_REGISTRE_METIER AS int), '|', PRCLL_DEPARTEMENT_RM, '|', PRCLL_NUM_RM, '|', PRCLL_RM_DEPENDANT) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|38|RM38|MPCRM
+---
+# 79. Jumeau accepte du bloc 75 : la case decochee seule vide les trois champs du RM (ultChBInscritRM_ChangementValeur, DoPreparerSauvegarde :1065-1071).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Inscrit au RM =
+resultat: fait
+contient: « Inscrit au RM »
+controle: SELECT CONCAT(CAST(PRCLL_INSCRIT_REGISTRE_METIER AS int), '|', PRCLL_DEPARTEMENT_RM, '|', PRCLL_NUM_RM, '|', PRCLL_RM_DEPENDANT) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 0|||
+---
+# 80. Refus : une procedure d'insolvabilite sans modalite (MetierObligatoire, Designer:519).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Procédure d'insolvabilité = oui
+resultat: refuse
+erreur: Procédure › Modalité d'insolvabilité = « Modalité d'insolvabilité » est obligatoire pour une procédure d'insolvabilité.
+---
+# 81. Refus : « abc » n'est pas une modalite (la valeur de MODALITE_INSOLVABILITE est un petit entier).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Procédure d'insolvabilité = oui
+valeur: Procédure › Modalité d'insolvabilité = abc
+resultat: refuse
+erreur: Procédure › Modalité d'insolvabilité = « abc » n'est pas une modalité d'insolvabilité de la base du greffe (MODALITE_INSOLVABILITE).
+---
+# 82. Jumeau accepte des blocs 80 et 81 : procedure d'insolvabilite, modalite 2.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Procédure d'insolvabilité = oui
+valeur: Procédure › Modalité d'insolvabilité = 2
+resultat: fait
+contient: « Procédure d'insolvabilité » et « Modalité d'insolvabilité »
+controle: SELECT CONCAT(CAST(PRCLL_PROCEDURE_INSOLVABILITE AS int), '|', PRCLL_MODALITE_INSOLVABILITE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|2
+---
+# 83. La case decochee : la modalite 2, presente dans la liste, reste (ultProcedureInsolvabilite_ChangementValeur :802-806 ne remplace qu'une valeur absente).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Procédure d'insolvabilité =
+resultat: fait
+contient: « Procédure d'insolvabilité »
+controle: SELECT CONCAT(CAST(PRCLL_PROCEDURE_INSOLVABILITE AS int), '|', PRCLL_MODALITE_INSOLVABILITE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 0|2
+---
+# 84. Refus : le type de patrimoine EI sur 1316106, qui n'est pas une entreprise individuelle (ProcedureCollective.IsEI :1461-1466).
+geste: Enregistrer
+ids: P-1316106
+valeur: Procédure › Type de patrimoine EI = 2
+resultat: refuse
+erreur: Procédure › Type de patrimoine EI = « Type de patrimoine EI » ne se saisit que pour une entreprise individuelle : la PC 2027P16106 n'en est pas une.
+---
+# 85. Jumeau accepte : le type de patrimoine 2 sur 1316107, dont le debiteur est un non-inscrit personne physique (NINSC_PM = 0).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Type de patrimoine EI = 2
+resultat: fait
+contient: « Type de patrimoine EI »
+controle: SELECT PRCLL_TYPE_PATRIMOINE_EI FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 2
+---
+# 86. Refus : la categorie TAE MPCT2 demande des observations (R_CATTAE_AVEC_OBSERVATION, _RefreshTAE :829-835).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Catégorie TAE = MPCT2
+resultat: refuse
+erreur: Procédure › Observations TAE = « Observations TAE » est obligatoire pour la catégorie TAE MPCT2.
+controle: SELECT PRCLL_CATEGORIE_TAE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => MPCT1
+---
+# 87. Jumeau accepte du bloc 86 : MPCT2 avec ses observations.
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Catégorie TAE = MPCT2
+valeur: Procédure › Observations TAE = OBSERVATION DU BANC
+resultat: fait
+contient: « Catégorie TAE » et « Observations TAE »
+controle: SELECT CONCAT(CAST(PRCLL_TAE AS int), '|', PRCLL_CATEGORIE_TAE, '|', PRCLL_OBSERVATION_TAE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 1|MPCT2|OBSERVATION DU BANC
+---
+# 88. Refus : la categorie MPCT1 n'a pas d'observations ; en saisir est refuse (RIG v2 ne montre pas le champ).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › Catégorie TAE = MPCT1
+valeur: Procédure › Observations TAE = AUTRE OBSERVATION
+resultat: refuse
+erreur: Procédure › Observations TAE = La catégorie TAE MPCT1 n'a pas d'observations : videz « Observations TAE ».
+---
+# 89. La case TAE decochee vide la categorie et les observations (_RefreshTAE :837-841).
+geste: Enregistrer
+ids: P-1316107
+valeur: Procédure › TAE =
+resultat: fait
+contient: « TAE » et « Catégorie TAE » et « Observations TAE »
+controle: SELECT CONCAT(CAST(PRCLL_TAE AS int), '|', PRCLL_CATEGORIE_TAE, '|', PRCLL_OBSERVATION_TAE) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316107 => 0||
+---
+# 90. La date d'ouverture videe et une date de retablissement professionnel : etat et type 14 (recupEtatPC, recupTypePC), la PC reste au forfait
+#     (retablissement : MAJForfait :704-705), et le juge-commissaire JCT de la PC (1316961) redevient juge commis JC (MAJJuges_JCouJCT :681-691).
+#     Les mots directeurs perdent la date d'ouverture et prennent celle du retablissement.
+geste: Enregistrer
+ids: P-1316106
+valeur: Procédure › Date d'ouverture =
+valeur: Procédure › Date de rétablissement professionnel = 2026-03-03
+resultat: fait
+message: PC 2027P16106 enregistrée dans la base du greffe : « Date d'ouverture » et « Date de rétablissement professionnel ».
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(8), PRCLL_DATE_OUVERTURE, 112), '-'), '|', CONVERT(varchar(8), PRCLL_DATE_RETABL_PROF, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => -|20260303|14|14|1
+controle: SELECT ETJCM_FONCTION_PC FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316961 => JC
+controle: SELECT ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_OUV, 112), '-') + '|' + ISNULL(CONVERT(varchar(8), MDPCI_PCDATE_RETABL_PROF, 112), '-') FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1316106 => -|20260303
+---
+# 91. Une date de traitement de sortie de crise : etat et type 15 ; le juge commis JC redevient juge-commissaire JCT (MAJJuges_JCouJCT). La sortie de
+#     crise ne relance pas le forfait (elle n'est pas abonnee a ForRefreshForfait, :150-158) : la PC reste au forfait, sans avertissement.
+geste: Enregistrer
+ids: P-1316106
+valeur: Procédure › Date de traitement de sortie de crise = 2026-03-10
+resultat: fait
+message: PC 2027P16106 enregistrée dans la base du greffe : « Date de traitement de sortie de crise ».
+controle: SELECT CONCAT(CONVERT(varchar(8), PRCLL_DATE_TRAITEMENT_SORTIE_CRISE, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => 20260310|15|15|1
+controle: SELECT ETJCM_FONCTION_PC FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316961 => JCT
+---
+# 92. LA SUITE DE LA PC (lot 30 du 08/12/2026, SuitePcV2.cs ; OPE_HISTO_PC). Refus : un code de solution absent de CODE_SOLUTION, son champ en rouge ; rien n'est ecrit.
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la solution = ZZZZZ
+valeur: Suite de la PC › Date de la solution = 2026-04-01
+resultat: refuse
+erreur: Suite de la PC › Code de la solution = « ZZZZZ » n'est pas un code de solution de procédure collective de la base du greffe (CODE_SOLUTION).
+controle: SELECT CONCAT(PRCLL_CODE_SOLUTION, '|', CONVERT(varchar(8), PRCLL_DATE_SOLUTION, 112), '|', PRCLL_CODE_CLOTURE, '|', CONVERT(varchar(8), PRCLL_DATE_CLOTURE, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316108 => ||||1|1|1
+---
+# 93. Refus : BIL est une solution de PREVENTION (R_CODESOLUTI_TYPE_PC = 'PR') : la liste d'une PC ne la porte pas (ULT_COMBO_CODE_SOLUTION.cs:35-38).
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la solution = BIL
+resultat: refuse
+erreur: Suite de la PC › Code de la solution = « BIL » n'est pas un code de solution de procédure collective de la base du greffe (CODE_SOLUTION).
+---
+# 94. Refus : LJRES n'est plus utilisable en saisie (R_CODESOLUTI_UTILISABLE_SAISIE = 0, Outils.makeSqlStandard).
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la solution = LJRES
+resultat: refuse
+erreur: Suite de la PC › Code de la solution = « LJRES » n'est plus utilisable en saisie (CODE_SOLUTION) : choisissez une autre valeur de la liste.
+---
+# 95. Refus : une date de solution illisible.
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la solution = LJ
+valeur: Suite de la PC › Date de la solution = 2026-02-30
+resultat: refuse
+erreur: Suite de la PC › Date de la solution = « Date de la solution » : date illisible (2026-02-30).
+controle: SELECT CONCAT(PRCLL_CODE_SOLUTION, '|', CONVERT(varchar(8), PRCLL_DATE_SOLUTION, 112), '|', PRCLL_CODE_CLOTURE, '|', CONVERT(varchar(8), PRCLL_DATE_CLOTURE, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316108 => ||||1|1|1
+---
+# 96. Jumeau accepte des blocs 92 a 95 : la solution LJ du 01/04/2026. Etat 2 et type 2 (recupEtatPC, recupTypePC) ; le forfait est relance (ForRefreshForfait)
+#     et reste coche (LJ a moins de quatre mois de l'ouverture : forfait possible). La CONSOLIDATION de ProcedureCollective.Sauve (MajListPcEtatHisto) pose
+#     l'historique de cette PC non exterieure : RJ a l'ouverture (:4189-4192) et CRLJ a la solution LJ (:4453-4461, regime d'ouverture 1).
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la solution = LJ
+valeur: Suite de la PC › Date de la solution = 2026-04-01
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe : « Code de la solution » et « Date de la solution ».
+controle: SELECT CONCAT(PRCLL_CODE_SOLUTION, '|', CONVERT(varchar(8), PRCLL_DATE_SOLUTION, 112), '|', PRCLL_CODE_CLOTURE, '|', CONVERT(varchar(8), PRCLL_DATE_CLOTURE, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316108 => LJ|20260401|||2|2|1
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRLJ 20260401
+---
+# 97. La cloture CIA du 01/06/2026 : etat 3 ; la consolidation ajoute CIA (:4090-4096). Le code de cloture relance le forfait, qui reste coche.
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la clôture = CIA
+valeur: Suite de la PC › Date de la clôture = 2026-06-01
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe : « Code de la clôture » et « Date de la clôture ».
+controle: SELECT CONCAT(PRCLL_CODE_SOLUTION, '|', CONVERT(varchar(8), PRCLL_DATE_SOLUTION, 112), '|', PRCLL_CODE_CLOTURE, '|', CONVERT(varchar(8), PRCLL_DATE_CLOTURE, 112), '|', PRCLL_ETAT_PC, '|', PRCLL_TYPE_PC, '|', CAST(PRCLL_FORFAIT_FACTURE AS int)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316108 => LJ|20260401|CIA|20260601|3|2|1
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRLJ 20260401;CIA 20260601
+---
+# 98. Refus : ASS est une cloture de PREVENTION (ULT_COMBO_CODE_CLOTURE.cs:36-41).
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la clôture = ASS
+resultat: refuse
+erreur: Suite de la PC › Code de la clôture = « ASS » n'est pas un code de clôture de procédure collective de la base du greffe (CODE_CLOTURE).
+controle: SELECT PRCLL_CODE_CLOTURE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316108 => CIA
+---
+# 99. La suite « origine » (OperationHistoriquePC, ModeHistorique : colonnes _2) : la solution RJ du 05/03/2026. Le type reste 2 (la solution LJ l'emporte).
+geste: Enregistrer
+ids: P-1316108
+valeur: Suite de la PC › Code de la solution origine = RJ
+valeur: Suite de la PC › Date de la solution origine = 2026-03-05
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe : « Code de la solution origine » et « Date de la solution origine ».
+controle: SELECT CONCAT(PRCLL_CODE_SOLUTION_2, '|', CONVERT(varchar(8), PRCLL_DATE_SOLUTION_2, 112), '|', PRCLL_TYPE_PC) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316108 => RJ|20260305|2
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRLJ 20260401;CIA 20260601
+---
+# 100. L'HISTORIQUE D'ETAT (OPE_ETAT_HISTO_PC.cs:85-95). Refus : un etat sans date (« La date est obligatoire »).
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › État à ajouter = CRJ
+resultat: refuse
+erreur: Historique d'état › Date de l'état = La date est obligatoire
+---
+# 101. Refus : une date sans etat (« L'état de la PC est obligatoire »).
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › Date de l'état = 2026-03-20
+resultat: refuse
+erreur: Historique d'état › État à ajouter = L'état de la PC est obligatoire
+---
+# 102. Refus : ZNON n'est pas un etat « a sauver » (EtatsSauvables : R_PCETAT_ASAUVER = 1, ULT_COMBO_PC_ETAT.cs:109-114).
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › État à ajouter = ZNON
+valeur: Historique d'état › Date de l'état = 2026-03-20
+resultat: refuse
+erreur: Historique d'état › État à ajouter = « ZNON » n'est pas un état de PC à historiser de la base du greffe (PC_ETAT, « à sauver »).
+---
+# 103. Refus : ZOLD n'est plus utilisable en saisie.
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › État à ajouter = ZOLD
+valeur: Historique d'état › Date de l'état = 2026-03-20
+resultat: refuse
+erreur: Historique d'état › État à ajouter = « ZOLD » n'est plus utilisable en saisie (PC_ETAT) : choisissez un autre état de la liste.
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRLJ 20260401;CIA 20260601
+---
+# 104. Jumeau accepte des blocs 100 a 103 : l'etat CRJ du 20/03/2026 s'ajoute (PC_ETAT_HISTO.CreatePcEtatHisto ; date de creation = maintenant).
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › État à ajouter = CRJ
+valeur: Historique d'état › Date de l'état = 2026-03-20
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe : « Historique d'état ».
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRJ 20260320;CRLJ 20260401;CIA 20260601
+---
+# 105. Refus : un n° hors du tableau (1 a 4 : CIA, CRLJ, CRJ, RJ, par date decroissante comme InitZoneSaisie :155).
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › N° de l'état à supprimer = 9
+resultat: refuse
+erreur: Historique d'état › N° de l'état à supprimer = « 9 » n'est pas un n° de l'historique (de 1 à 4).
+---
+# 106. Jumeau accepte du bloc 105 : le n° 3 (CRJ) se supprime (RemoveHisto :113-124).
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › N° de l'état à supprimer = 3
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe : « Historique d'état ».
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRLJ 20260401;CIA 20260601
+---
+# 107. Supprimer un etat que la PC implique (le n° 3 : RJ) : la consolidation le RECREE aussitot, comme RIG v2 (MajListPcEtatHisto :4520-4528 ne
+#      retrouve pas une ligne supprimee, DoDelete) ; la ligne RJ est une nouvelle ligne, posee apres CIA.
+geste: Enregistrer
+ids: P-1316108
+valeur: Historique d'état › N° de l'état à supprimer = 3
+resultat: fait
+message: PC 2027P16108 enregistrée dans la base du greffe : « Historique d'état ».
+controle: SELECT STRING_AGG(CONCAT(PETHT_PCETAT, ' ', CONVERT(varchar(8), PETHT_DATE, 112)), ';') WITHIN GROUP (ORDER BY PETHT_DATE, PETHT_PCETAT) FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => RJ 20260305;CRLJ 20260401;CIA 20260601
+controle: SELECT CASE WHEN MAX(CASE WHEN PETHT_PCETAT = 'RJ' THEN PETHT_ID_PETHT END) > MAX(CASE WHEN PETHT_PCETAT = 'CIA' THEN PETHT_ID_PETHT END) THEN 'recree' ELSE 'garde' END FROM v2.PC_ETAT_HISTO WHERE PETHT_ID_PRCLL = 1316108 => recree
+---
+# 108. Refus : la solution d'une PC qui n'est pas ouverte (aucune date de sauvegarde, d'ouverture, de retablissement, de sortie de crise) : RIG v2 ne
+#      montre pas ces champs (OPE_HISTO_PC.RefreshVisibleAndAffichage :122-131).
+geste: Enregistrer
+ids: P-1316102
+valeur: Suite de la PC › Code de la solution = LJ
+resultat: refuse
+erreur: Suite de la PC › Code de la solution = La solution ne se saisit que sur une PC ouverte (date de sauvegarde, d'ouverture, de rétablissement professionnel ou de sortie de crise) : la PC 2027P16102 n'en a aucune.
+---
+# 109. LA SUITE D'UNE PREVENTION (OPE_PREVENTION.Designer.cs:41-42) : la solution BIL (type PR) du 01/02/2026.
+geste: Enregistrer
+ids: R-1316201
+valeur: Suite de la PC › Code de la solution = BIL
+valeur: Suite de la PC › Date de la solution = 2026-02-01
+resultat: fait
+message: Prévention 2027V16201 enregistrée dans la base du greffe : « Code de la solution » et « Date de la solution ».
+controle: SELECT CONCAT(PREVE_CODE_SOLUTION, '|', CONVERT(varchar(8), PREVE_DATE_SOLUTION, 112)) FROM v2.PREVENTION WHERE PREVE_ID_PREVE = 1316201 => BIL|20260201
+---
+# 110. Refus : LJ est une solution de PC, pas de prevention.
+geste: Enregistrer
+ids: R-1316201
+valeur: Suite de la PC › Code de la solution = LJ
+resultat: refuse
+erreur: Suite de la PC › Code de la solution = « LJ » n'est pas un code de solution de prévention de la base du greffe (CODE_SOLUTION).
+---
+# 111. Refus : la cloture « origine » d'une prevention est masquee dans RIG v2 (OPE_HISTO_PC.cs:111-114).
+geste: Enregistrer
+ids: R-1316201
+valeur: Suite de la PC › Code de la clôture origine = CIA
+resultat: refuse
+erreur: Suite de la PC › Code de la clôture origine = « Code de la clôture origine » ne concerne que les procédures collectives : RIG v2 ne la montre pas pour la prévention 2027V16201.
+---
+# 112. Refus : une prevention n'a pas d'historique d'etat (OPE_ETAT_HISTO_PC : PC seulement).
+geste: Enregistrer
+ids: R-1316201
+valeur: Historique d'état › État à ajouter = CRJ
+valeur: Historique d'état › Date de l'état = 2026-03-20
+resultat: refuse
+erreur: Historique d'état › État à ajouter = L'historique d'état ne concerne que les procédures collectives, pas la prévention 2027V16201.
+---
+# 113. LES ÉVÈNEMENTS DÉJÀ SAISIS (lot 30 du 08/12/2026, EvenementsSaisisPcV2.cs ; PC 1316108, jeu PROC_MPC.sql). Refus : une nouvelle date sans n° d'évènement,
+#      rouge sur le n°. Jumeau accepté : bloc 119.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › Nouvelle date de l'évènement = 2026-03-21
+resultat: refuse
+erreur: Événements › N° de l'évènement à modifier ou supprimer = « N° de l'évènement à modifier ou supprimer » : indiquez l'évènement visé, par son n° dans le tableau « Événements de la procédure ».
+---
+# 114. Refus : un n° qui n'est pas dans le tableau (8 évènements).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 9
+valeur: Événements › Nouvelle date de l'évènement = 2026-03-21
+resultat: refuse
+erreur: Événements › N° de l'évènement à modifier ou supprimer = « N° de l'évènement à modifier ou supprimer » : la PC 2027P16108 n'a pas d'évènement n° 9.
+---
+# 115. Refus : une nouvelle date ET la suppression du même évènement.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date de l'évènement = 2026-03-21
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = Un évènement se modifie ou se supprime, pas les deux dans le même geste : videz sa nouvelle date, ou décochez « Supprimer l'évènement ».
+---
+# 116. Refus : « Recalculer les évènements à venir liés » sur un évènement À VENIR (n° 7, MPCFU) : RIG v2 ne pose sa question que pour un survenu
+#      (OPE_EVENEMENT.cs:1203-1221).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 7
+valeur: Événements › Nouvelle date de l'évènement = 2026-05-21
+valeur: Événements › Recalculer les évènements à venir liés = oui
+resultat: refuse
+erreur: Événements › Recalculer les évènements à venir liés = « Recalculer les évènements à venir liés » ne vaut que pour la nouvelle date d'un évènement survenu (l'évènement n° 7 est à venir).
+---
+# 117. Refus : une date illisible.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date de l'évènement = 2026-13-45
+resultat: refuse
+erreur: Événements › Nouvelle date de l'évènement = « Nouvelle date de l'évènement » : date illisible (2026-13-45).
+---
+# 118. Refus : un n° sans nouvelle date ni suppression.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+resultat: refuse
+erreur: Événements › Nouvelle date de l'évènement = « Nouvelle date de l'évènement » : saisissez la nouvelle date de l'évènement n° 1 (MPCSV), ou cochez « Supprimer l'évènement ».
+controle: SELECT CONCAT(CONVERT(varchar(8), EVNPR_DATE, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316881 => 20260310|Le 10/03/2026, survenu de banc
+---
+# 119. La NOUVELLE DATE d'un survenu (n° 1, MPCSV du 10/03) avec « Recalculer les évènements à venir liés » (le « Oui » de RIG v2, MAJDateEvenementFutur) : son
+#      texte suit (ULTDateEvePro_ChangementValeur, OPE_EVENEMENT.cs:1170-1181) ; son à venir lié 1316882 (MPCFU) prend la date au plus tard du délai PC de
+#      MPCSV (2 mois) et son texte est refait (ConstructionTexte) ; les évènements sont renumérotés (à venir d'abord, puis par date). Jumeau des blocs 113-118.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date de l'évènement = 2026-03-21
+valeur: Événements › Recalculer les évènements à venir liés = oui
+resultat: fait
+contient: évènement n° 1 (MPCSV) au 21/03/2026, MPCFU lié recalculé au 21/05/2026
+fiche: P-1316108
+Événements › Événements de la procédure › 6 = 6 | MPCSV | Survenu | 21/03/2026
+Événements › Événements de la procédure › 7 = 7 | MPCFU | À venir | 21/05/2026
+controle: SELECT CONCAT(CONVERT(varchar(8), EVNPR_DATE, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316881 => 20260321|Le 21/03/2026, survenu de banc
+controle: SELECT CONCAT(CONVERT(varchar(8), EVNPR_DATE_MAXI, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316882 => 20260521|Au plus tard le 21/05/2026, fin de période de banc
+controle: SELECT STRING_AGG(CONCAT(EVNPR_ID_EVNPR % 1000, ':', EVNPR_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 => 882:1,884:2,883:3,885:4,886:5,887:6,888:7,881:8
+controle: SELECT COUNT(*) FROM soc.Journal WHERE IdObjet IN ('1316881', '1316882') AND Famille = 'affaire' AND Verbe = 'a modifie' => 2
+---
+# 120. La nouvelle date d'un survenu SANS la case (le « Non » de RIG v2) : n° 1 est maintenant MPCSV du 12/03 (1316883) ; son texte suit, son à venir lié
+#      1316884 garde sa date au plus tard (12/06), et le message le dit.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Nouvelle date de l'évènement = 2026-03-13
+resultat: fait
+contient: évènement n° 1 (MPCSV) au 13/03/2026 ; MPCFU lié gardant sa date (« Recalculer les évènements à venir liés » la recalcule)
+controle: SELECT CONCAT(CONVERT(varchar(8), EVNPR_DATE, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316883 => 20260313|Le 13/03/2026, survenu de banc
+controle: SELECT CONVERT(varchar(8), EVNPR_DATE_MAXI, 112) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316884 => 20260612
+---
+# 121. La nouvelle date d'un À VENIR (n° 8, MPCFU au plus tard le 12/06) : sa date au plus tard et son texte (ULTDateMaxi_ChangementValeur, :1356-1372).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 8
+valeur: Événements › Nouvelle date de l'évènement = 2026-06-30
+resultat: fait
+contient: évènement n° 8 (MPCFU) au 30/06/2026
+controle: SELECT CONCAT(CONVERT(varchar(8), EVNPR_DATE_MAXI, 112), '|', EVNPR_TEXTE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316884 => 20260630|Au plus tard le 30/06/2026, fin de période de banc
+---
+# 122. LA SUPPRESSION, refusée comme ETP_EVENEMENT.CanDelete (:194-202) : n° 2 (MPCSV du 14/03) a une pièce numérisée (VIDIGED_INDEX). Rien n'est supprimé.
+#      Jumeau accepté : bloc 127.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 2
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = L'évènement MPCSV du 14/03/2026 a une pièce numérisée liée. Veuillez supprimer la pièce numérisée via le processus GEDJUD avant de pouvoir supprimer l'évènement de procédure.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316885 => 1
+---
+# 123. Refus : n° 3 (MPCSV du 16/03) a une annonce BODACC déjà envoyée (bordereau) : RIG v2 poserait l'évènement SUPBOD et l'annonce de suppression
+#      (OPE_BODACC.cs:518-547), que la V3 ne rédige pas.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 3
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = L'annonce de l'évènement MPCSV du 16/03/2026 est déjà envoyée (numéro de bordereau) : sa suppression demande une annonce de suppression (évènement SUPBOD ou SUPJAL) que la V3 ne rédige pas encore. Rien n'est supprimé : faites-la dans RIG v2.
+---
+# 124. Refus : n° 4 est un évènement SUPBOD (ETP_EVENEMENT.cs:243-254).
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 4
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = Vous ne pouvez pas supprimer l'évènement SUPBOD du 18/03/2026 car il a été créé suite à la suppression d'une étape d'évènement avec BODACC. Veuillez contacter Amitel si vous souhaitez vraiment le supprimer.
+---
+# 125. Refus : n° 5 (MPCSV du 20/03) porte le dépôt 15MD00004, dont le numéro ne contient pas son année : RIG v2 s'arrête (DepotPC.cs:285-289), rien n'est supprimé.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 5
+valeur: Événements › Supprimer l'évènement = oui
+resultat: refuse
+erreur: Événements › Supprimer l'évènement = Impossible de trouver l'année afin de restituer correctement le numéro de dépôt 15MD00004 de l'évènement MPCSV du 20/03/2026. Veuillez contacter Amitel avec les informations du dossier en cours.
+controle: SELECT COUNT(*) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316897 => 1
+---
+# 126. Refus : « Supprimer aussi les évènements liés » sans « Supprimer l'évènement ».
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Supprimer aussi les évènements liés = oui
+resultat: refuse
+erreur: Événements › Supprimer aussi les évènements liés = « Supprimer aussi les évènements liés » ne vaut qu'avec « Supprimer l'évènement ».
+---
+# 127. LA SUPPRESSION de n° 1 (MPCSV du 13/03, 1316883) avec ses évènements liés (le « Oui » de DeleteEPLies) : son à venir lié 1316884, son dépôt (le numéro
+#      2026MD00003 rendu à la série MPCDP, DepotPC.cs:270-298), son annonce non envoyée, son casier, son évènement en attente (EvenementProcedure.Delete,
+#      :2348-2382), puis la renumérotation. Jumeau des blocs 122-126.
+geste: Enregistrer
+ids: P-1316108
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Supprimer l'évènement = oui
+valeur: Événements › Supprimer aussi les évènements liés = oui
+resultat: fait
+contient: évènement n° 1 (MPCSV) supprimé, avec 1 évènement lié
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN (1316883, 1316884) => 0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEPOT_PC WHERE DPTPC_ID_DPTPC = 1316896), '|', (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316891), '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD = 1316893), '|', (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 1316895)) => 0|0|0|0
+controle: SELECT CONCAT(COUNT(*), '|', MAX(Numero)) FROM num.NumeroRendu WHERE Serie = 'MPCDP' => 1|2026MD00003
+controle: SELECT STRING_AGG(CONCAT(EVNPR_ID_EVNPR % 1000, ':', EVNPR_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1316108 => 882:1,885:2,886:3,887:4,888:5,881:6
+controle: SELECT COUNT(*) FROM soc.Journal WHERE IdObjet IN ('1316883', '1316884') AND Famille = 'affaire' AND Verbe = 'a supprime' => 2
+---
+# 128. L'EFFACEMENT DE LA DATE DE DÉBUT d'un organe (lot 30 du 08/12/2026 ; OPE_JUGE.cs:308, :315 : champ lié, non obligatoire). Refus : une nouvelle date ET
+#      l'effacement (N° 1 de la PC 1316107, JCS 1316964, début au 01/03/2026 depuis le bloc 62 de PROC_MPC.gestes). Jumeau accepté : bloc 129.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Nouvelle date de début de l'organe = 2026-03-02
+valeur: Organes › Effacer la date de début de l'organe = oui
+resultat: refuse
+erreur: Organes › Effacer la date de début de l'organe = « Effacer la date de début de l'organe » : saisissez une nouvelle date de début, ou effacez-la, pas les deux.
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => 2026-03-01
+---
+# 129. L'effacement seul : la date de début de N° 1 devient vide (NULL), comme RIG v2 quand l'agent vide le champ.
+geste: Enregistrer
+ids: P-1316107
+valeur: Organes › N° de l'organe à modifier ou supprimer = 1
+valeur: Organes › Effacer la date de début de l'organe = oui
+resultat: fait
+contient: organe n° 1 modifié
+controle: SELECT ISNULL(CONVERT(varchar(10), ETJCM_DATE_DEBUT, 23), '-') FROM v2.ETRE_JUGE_COMM WHERE ETJCM_ID_ETJCM = 1316964 => -
+---
+# 130. LES EDITIONS DE L'EVENEMENT SURVENU AJOUTE (lot 30, 09/12/2026 ; OPE_EVENEMENT, DoGenererLesEditions :1729-1731 : un survenu pas encore enregistre ->
+#      Evenement.CreateDemandeEdition, EvenementProcedure.cs:2661-2688). Le code MPCED (jeu PROC_MPC.sql) porte une maquette « P » au document interne : la
+#      modification de P-1316106 (au forfait, jamais facturee) ajoute l'evenement, puis cree sa demande MPC validee, rattachee a la PC (DOSSIER_DEMANDE 2P),
+#      et y pose l'edition « Avis de banc MPC » (source EVT_PROC = le numero source de l'evenement). Sans edition, pas de demande (blocs 18 a 22 : D15BOD).
+geste: Enregistrer
+ids: P-1316106
+valeur: Événements › Code de l'évènement survenu = MPCED
+valeur: Événements › Date de l'évènement survenu = 2026-03-04
+resultat: fait
+contient: l'évènement MPCED du 04/03/2026
+contient: 1 édition en file : « Avis de banc MPC »
+controle: SELECT TOP 1 CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', dd.DSSDM_CODE_SEQUENCEUR, '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_VALEUR_SEQUENCEUR = '1316106' ORDER BY d.DMND_ID_DMND DESC => MPC|V|2P|1
+controle: SELECT TOP 1 CONCAT(de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE THEN 'source evenement' ELSE de.DMNED_VALEUR_ID_SOURCE END) FROM v2.DEMANDE_EDITION AS de JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'MPCED' ORDER BY de.DMNED_ID_DMNED DESC => EVT_PROC|source evenement

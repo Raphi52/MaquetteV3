@@ -387,19 +387,23 @@ internal static class DepotsPcV2
     /// tarif en cours du type (CODE_TARIF_BODACC ; 14,98 EUR tarif 5 a defaut) et le flux XML (BodaccJud.GetFluxXML, BodaccJud.cs:118-160 :
     /// famille et nature EDI du type, CODE_EDI_BODACC_JUDICIAIRE). Rend null sans annonce ; un code a annonce sans type BODACC est refuse (RIG
     /// v2 ne genere ni texte ni flux sans type, _GenererXMLBodacc :85-99).
+    /// <paramref name="prevention"/> : <paramref name="pc"/> est une PREVENTION (lot 30, 09/12/2026). MetierBODACCVisible la retient toujours
+    /// (« Evenement.EntiteParente is Prevention », OPE_EVENEMENT.cs:582 : une prevention n'est jamais exterieure) ; elle n'a pas de date de
+    /// cessation (OPE_PREVENTION sans ce champ) : la balise &lt;DATECP&gt; est retiree et nommee, comme RIG v2 quand la valeur manque.
     /// </summary>
     internal static async Task<(AnnoncePc? Annonce, IssueGeste? Refus)> AnnonceAsync(GesteEnCours geste, Pc pc, CodeAvecDepot code, string etape,
-        string champCode, CancellationToken ct, string? nomJal = null, DateTime? envoiJal = null)
+        string champCode, CancellationToken ct, string? nomJal = null, DateTime? envoiJal = null, bool prevention = false)
     {
         if (!code.AvecBodacc) return (null, null);
         var colonnesPc = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
         DateTime? cessation = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT {(colonnesPc.Contains("PRCLL_EXTERIEUR") ? "CONVERT(bit, ISNULL(p.PRCLL_EXTERIEUR, 0))" : "CAST(0 AS bit)")} AS Exterieure,
-                   {(colonnesPc.Contains("PRCLL_DATE_CESS_PAIEMENT") ? "p.PRCLL_DATE_CESS_PAIEMENT" : "CAST(NULL AS datetime)")} AS Cessation
-            FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
-            """, ct, new SqlParameter("@pc", pc.Id)))
+        if (!prevention)
         {
+            await using var r = await geste.LireAsync($"""
+                SELECT {(colonnesPc.Contains("PRCLL_EXTERIEUR") ? "CONVERT(bit, ISNULL(p.PRCLL_EXTERIEUR, 0))" : "CAST(0 AS bit)")} AS Exterieure,
+                       {(colonnesPc.Contains("PRCLL_DATE_CESS_PAIEMENT") ? "p.PRCLL_DATE_CESS_PAIEMENT" : "CAST(NULL AS datetime)")} AS Cessation
+                FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
+                """, ct, new SqlParameter("@pc", pc.Id));
             if (!await r.ReadAsync(ct) || r["Exterieure"] is true) return (null, null);
             cessation = r["Cessation"] as DateTime?;
         }
@@ -531,7 +535,15 @@ internal static class DepotsPcV2
     /// 16 EUR tarif 5, etat 1, XML 1, annonce C, « 38012025RJ0478 » + source, flux &lt;jugement&gt;&lt;famille&gt;Avis de dépôt&lt;/famille&gt;...
     /// Rend l'id de l'annonce.
     /// </summary>
-    internal static async Task<int> EcrireAnnonceAsync(GesteEnCours geste, AnnoncePc a, Pc pc, DepotEcrit d, DateTime date, bool masse, CancellationToken ct)
+    internal static Task<int> EcrireAnnonceAsync(GesteEnCours geste, AnnoncePc a, Pc pc, DepotEcrit d, DateTime date, bool masse, CancellationToken ct)
+        => EcrireAnnonceEvenementAsync(geste, a, pc, d.IdEvenement, date, masse, ct);
+
+    /// <summary>
+    /// L'annonce BODACC liee a l'evenement <paramref name="idEvenement"/> (BDCCR_ID_EVNPR). Le depot (EcrireAnnonceAsync) s'en sert ; une PC
+    /// modifiee sans depot (PROC_MPC, l'ajout d'un evenement survenu) aussi : RIG v2 ajoute l'annonce a l'evenement (OPE_EVENEMENT.cs:579-589,
+    /// GestionMentions :1101-1104), sans depot. Lot 30 du plan-0b5d53ce, 07/12/2026.
+    /// </summary>
+    internal static async Task<int> EcrireAnnonceEvenementAsync(GesteEnCours geste, AnnoncePc a, Pc pc, int idEvenement, DateTime date, bool masse, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
         var source = Guid.NewGuid().ToString().ToUpperInvariant();
@@ -543,7 +555,7 @@ internal static class DepotsPcV2
             racine.AppendChild(xml.CreateElement(nom))!.InnerText = texte;
         return await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
         {
-            ["BDCCR_ID_EVNPR"] = d.IdEvenement, ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_TEXTE_BODACC"] = a.Texte,
+            ["BDCCR_ID_EVNPR"] = idEvenement, ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_TEXTE_BODACC"] = a.Texte,
             ["BDCCR_DATE_ENVOI"] = !masse && date.Date > jour ? date.Date : jour, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie,
             ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif, ["BDCCR_ETAT_BODACC"] = BodaccV2.AEnvoyer, ["BDCCR_ETAT_XML"] = "1", ["BDCCR_TYPE_ANNONCE"] = "C",
             ["BDCCR_NUMERO_SOURCE"] = source, ["BDCCR_IDENTIFIANT_CLIENT"] = a.CodeGreffe is null ? null : a.CodeGreffe + pc.Numero + source,
