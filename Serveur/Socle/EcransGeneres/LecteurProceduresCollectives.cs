@@ -64,10 +64,22 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     /// <summary>La ligne d'information de l'étape Facturation : facturée ou non, et pourquoi (PROC_MPC.cs:382-386, :482-503).</summary>
     internal const string ChampFacturation = "Facturation de la modification";
 
+    /// <summary>Le tiers payeur de la FACTURE (lot 30, 07/12/2026) : le choix de l'étape Facturation (RIG v2 : combo « Tiers-payeur »,
+    /// OPE_FACTURE_INFOS.cs:53-70, défaut = celui de la PC ; liste = payeurs principaux + « * DEBITEUR * », ULT_COMBO_PAYEUR.cs:16-17).
+    /// Un abrégé saisi ; vide : celui de la PC. Distinct du « Payeur » de l'encaissement (FacturationV2.ChampPayeur). La fiche le porte en
+    /// saisie (section Facturation) : sans lui, l'écran ne le proposait pas (« Non lu dans la base par la V3 », 08/12/2026).</summary>
+    internal const string ChampTiersPayeurFacture = "Tiers-payeur de la facture";
+
     /// <summary>La section « Événements » de la fiche : un évènement survenu (son code, sa date ; un code « avec BODACC » ajoute son annonce, comme
     /// RIG v2, OPE_EVENEMENT.cs:579-589) et les évènements à venir, une ligne par évènement (« code jj/mm/aaaa », au plus tard le). Lot 30.</summary>
     internal const string SectionEvenements = "Événements", ChampEvenementSurvenu = "Code de l'évènement survenu",
                           ChampDateEvenement = "Date de l'évènement survenu", ChampEvenementsAVenir = "Évènements à venir";
+
+    /// <summary>Le tableau « Événements de la procédure » de la section Événements : les évènements survenus et à venir de la PC ou de la prévention
+    /// (v2.EVENEMENT_PROCEDURE, EVNPR_ID_PRCLL / EVNPR_ID_PREVE), ceux que la saisie ajoute (EcrireSurvenuAsync, EcrireAVenirAsync). Repris du commit
+    /// a5d2531e (lignée autowin/lot30-mpc-7539), que cette lignée n'avait pas reçu : sans cette section, l'écran ne proposait ni l'évènement
+    /// survenu ni les évènements à venir que l'écrivain enregistre (« Non lu dans la base par la V3 », capture du 08/12/2026).</summary>
+    internal const string ChampEvenementsProcedure = "Événements de la procédure";
 
     /// <summary>La section « Notes » de la fiche : les notes de la PC ou de la prévention (NOTE_PROCEDURE, NTPRC_ID_PRCLL / NTPRC_ID_PREVE), listées
     /// ici ; une note se modifie ou se supprime par son n° (RIG v2 : OPE_NOTE.cs:108-130, renumerotation 1..n), une nouvelle s'ajoute à la suite
@@ -420,11 +432,18 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         // Les champs de l'etape Facturation (PROC_MPC.cs:382-386) : saisissables seulement si la modification est facturee.
         var facturable = motif is null && p.Facturable;
         ChampFiche Saisie(string libelle) => new(libelle, "") { Modifiable = facturable };
+        // fix-ok: cause lue le 08/12/2026 -- la date d'ouverture d'une PC (que l'écrivain modifie depuis le lot 30, forfait recalculé) restait en lecture
+        // seule sur la fiche : seule la date « modifiable » (la cessation, pour une PC) s'y saisissait.
         ChampFiche Date(string libelle, DateTime? valeur)
-            => new(libelle, FormeLigne.DateFiche(valeur)) { Modifiable = motif is null && libelle == p.ChampModifiable };
+            => new(libelle, FormeLigne.DateFiche(valeur)) { Modifiable = motif is null && (libelle == p.ChampModifiable || (p.Pc && libelle == ChampOuverture)) };
+        // Les autres champs de l'étape PC (lot 30 du 08/12/2026, ChampsPcV2.cs) : une prévention ne les a pas.
+        var champsPc = await ChampsPcV2.LireAsync(baseGreffe, null, p, ct);
         // La date d'ouverture et celle de cessation ont leur champ ; le tableau garde les autres dates cles.
         string[][] dates = [["Création", FormeLigne.Date(p.Creation)], ["Solution", FormeLigne.Date(p.Solution)], ["Clôture", FormeLigne.Date(p.Cloture)]];
         var chiffres = await ChiffresAsync(baseGreffe, null, p, ct);
+        // La suite et l'historique d'état (lot 30 du 08/12/2026, SuitePcV2.cs) : la prévention a sa suite, pas d'historique d'état.
+        var suite = await SuitePcV2.LireAsync(baseGreffe, null, p, ct);
+        var histo = await SuitePcV2.LireHistoAsync(baseGreffe, null, p, ct);
         return new FicheEcran(Procedure, id, p.Nom.Length > 0 ? p.Nom : $"{(p.Pc ? "PC" : "Prévention")} n° {p.Numero}",
         [
             new SectionFiche(SectionEntite, [new(ChampNumero, p.Numero), new(ChampInstance, p.Instance)]),
@@ -434,6 +453,15 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 Date(ChampOuverture, p.Ouverture), Date(ChampCessation, p.Cessation),
                 .. (p.Pc ? new ChampFiche[] { new(ChampForfait, FormeLigne.Case(p.AuForfait)) { Modifiable = motif is null } } : Array.Empty<ChampFiche>()),
                 new(ChampMode, p.Pc ? "PC" : "Prévention"),
+                .. (champsPc is null ? Array.Empty<ChampFiche>() : ChampsPcV2.Champs(champsPc, p, motif is null).ToArray()),
+            ]),
+            new SectionFiche(SuitePcV2.Section, [.. SuitePcV2.Champs(suite, p, motif is null)]),
+            new SectionFiche(SuitePcV2.SectionHisto,
+            [
+                new(SuitePcV2.ChampHisto, "") { Colonnes = ["N°", "Date", "État"], Lignes = SuitePcV2.Lignes(histo) },
+                new(SuitePcV2.ChampEtatAjoute, "") { Modifiable = motif is null && p.Pc },
+                new(SuitePcV2.ChampDateEtat, "") { Modifiable = motif is null && p.Pc },
+                new(SuitePcV2.ChampNumEtat, "") { Modifiable = motif is null && p.Pc },
             ]),
             // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : juges et mandataires de la PC ou de la prévention (OrganesEtapePcV2.cs), lus en tableau ;
             // un ajout et une fin de mission se saisissent en lignes (DepotsPcV2.OrganesAsync, la grille de RIG v2).
@@ -452,6 +480,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(OrganesEtapePcV2.ChampNouvelleDateDebut, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampNouvelleDateFin, "") { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampReouvrir, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(OrganesEtapePcV2.ChampEffacerDebut, FormeLigne.Case(false)) { Modifiable = motif is null },
                 new(OrganesEtapePcV2.ChampSupprimerOrgane, FormeLigne.Case(false)) { Modifiable = motif is null },
             ]),
             // L'intervenant de la PC (lot 30, 07/12/2026) : le tableau des intervenants du répertoire et leurs saisies (IntervenantsPcV2.cs). Une prévention n'en a pas.
@@ -464,6 +493,38 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(IntervenantsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampNouvelleFonction, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null && p.Pc },
+            ]),
+            // Les évènements (lot 30) : ceux de la PC ou de la prévention, et les saisies de l'évènement survenu (code, date) et des évènements à venir.
+            // fix-ok: cause mesurée le 08/12/2026 (capture de la fiche 2026RJ0233) : le lecteur ne rendait ni cette section ni « Tiers-payeur de la facture »,
+            // que l'écrivain lit ; l'écran les montrait « Non lu dans la base par la V3 », sans saisie. Le banc ne contrôle que fiche ⊆ descripteur.
+            new SectionFiche(SectionEvenements,
+            [
+                // Le n° d'un évènement est son rang dans ce tableau (les survenus d'abord, puis par date) : la modification et la suppression le visent
+                // (EvenementsSaisisPcV2.cs, lot 30 du 08/12/2026).
+                new(ChampEvenementsProcedure, "") { Colonnes = ["N°", "Code", "Nature", "Date"], Lignes = await EvenementsSaisisPcV2.LignesAsync(baseGreffe, p, ct) },
+                new(ChampEvenementSurvenu, "") { Modifiable = motif is null },
+                new(ChampDateEvenement, "") { Modifiable = motif is null },
+                new(ChampEvenementsAVenir, "") { Modifiable = motif is null },
+                // Le dépôt de l'évènement survenu ajouté (lot 30 du 09/12/2026, OPE_DEPOT) : la catégorie quand le code n'en impose pas, le certificat,
+                // le déposant de la pièce numérisée (les champs du dépôt d'un évènement PC, DepotsPcV2).
+                new(DepotsPcV2.ChampCategorie, "") { Modifiable = motif is null },
+                new(DepotsPcV2.ChampSansCertificat, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(DepotsPcV2.ChampDeposant, "") { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampNumero, "") { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampNouvelleDate, "") { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampRecalculer, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampSupprimerLies, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampNouvelleDateDepot, "") { Modifiable = motif is null },
+                new(EvenementsSaisisPcV2.ChampNouvelleCategorieDepot, "") { Modifiable = motif is null },
+            ]),
+            // Le courrier judiciaire (lot 30, 09/12/2026 ; CourrierJudiciairePcV2.cs, RIG v2 : ETP_COURRIER_RECLAMATION) : les modèles proposés pour la PC ou
+            // la prévention, puis le courrier choisi et son destinataire.
+            new SectionFiche(CourrierJudiciairePcV2.Section,
+            [
+                new(CourrierJudiciairePcV2.ChampModeles, "") { Colonnes = ["Code", "Courrier", "Destinataire"], Lignes = await CourrierJudiciairePcV2.LignesAsync(baseGreffe, p, ct) },
+                new(CourrierJudiciairePcV2.ChampCourrier, "") { Modifiable = motif is null },
+                new(CourrierJudiciairePcV2.ChampDestinataire, "") { Modifiable = motif is null },
             ]),
             // Les établissements de la PC (lot 30, 08/12/2026) : le tableau des établissements et la modification d'un établissement déjà saisi
             // (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC). Une prévention n'a pas ce tableau dans la V3 : il reste vide pour elle.
@@ -519,7 +580,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             [
                 new(ChampFacturation, p.Facturable ? p.InfoFacturable : $"Non facturée : {p.PourquoiPasFacturee}."),
                 Saisie(FacturationV2.ChampModeFacturation), Saisie(FacturationV2.ChampClient), Saisie(FacturationV2.ChampExpedition),
-                Saisie(FacturationV2.ChampArticles), Saisie(FacturationV2.ChampMode), Saisie(FacturationV2.ChampMontant),
+                Saisie(ChampTiersPayeurFacture), Saisie(FacturationV2.ChampArticles), Saisie(FacturationV2.ChampMode), Saisie(FacturationV2.ChampMontant),
                 Saisie(FacturationV2.ChampBanque), Saisie(FacturationV2.ChampPayeur), Saisie(FacturationV2.ChampRecu),
             ]),
         ])

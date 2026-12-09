@@ -39,13 +39,18 @@ internal static class OrganesEtapePcV2
     internal const string ChampNouvelleDateDebut = "Nouvelle date de début de l'organe", ChampNouvelleDateFin = "Nouvelle date de fin de l'organe",
                           ChampReouvrir = "Réouvrir la mission de l'organe";
 
+    /// <summary>L'effacement de la date de début d'un organe déjà saisi (lot 30, 08/12/2026) : RIG v2 la laisse vider (ultDateDebut lié à
+    /// ETJCM_DATE_DEBUT / GRRPC_DATE_DEBUT, sans saisie obligatoire, OPE_JUGE.cs:308 et :315 ; OPE_MANDATAIRE_PC.cs:212-215). Une fiche n'envoie que ce qui
+    /// change : la case dit « vider ». La date de fin, elle, est obligatoire avec la fin de mission (OPE_JUGE.cs:311-312) : elle ne s'efface pas.</summary>
+    internal const string ChampEffacerDebut = "Effacer la date de début de l'organe";
+
     /// <summary>Les saisies de la section, comme clés « Section › Libellé » (GesteEcran.Cle) : l'ajout, la fin de mission et leur date, puis la modification.</summary>
     internal static readonly string[] Saisies =
     [
         GesteEcran.Cle(Section, ChampAjouter), GesteEcran.Cle(Section, ChampTerminer), GesteEcran.Cle(Section, ChampDate),
         GesteEcran.Cle(Section, ChampNumeroOrgane), GesteEcran.Cle(Section, ChampNouvelAbrege), GesteEcran.Cle(Section, ChampNouvelleMission),
         GesteEcran.Cle(Section, ChampSupprimerOrgane), GesteEcran.Cle(Section, ChampNouvelleDateDebut), GesteEcran.Cle(Section, ChampNouvelleDateFin),
-        GesteEcran.Cle(Section, ChampReouvrir),
+        GesteEcran.Cle(Section, ChampReouvrir), GesteEcran.Cle(Section, ChampEffacerDebut),
     ];
 
     /// <summary>Un organe de la PC ou de la prévention : son identifiant (ETJCM_ID_ETJCM ou GRRPC_ID_GRRPC), sa fonction, l'abrégé de la personne,
@@ -95,7 +100,7 @@ internal static class OrganesEtapePcV2
     /// remplace (NouvelId, NouvelAbrege), la mission (NouvelleMission ; null : inchangée), sa date de début et sa date de fin (NouvelleDateDebut,
     /// NouvelleDateFin ; null : inchangées) et sa réouverture (Reouvrir : la fin de mission est décochée, la date de fin reste liée, comme RIG v2).</summary>
     internal sealed record ModificationOrgane(Organe Cible, int Rang, bool Supprimer, int? NouvelId, string? NouvelAbrege, string? NouvelleMission,
-                                              DateTime? NouvelleDateDebut, DateTime? NouvelleDateFin, bool Reouvrir);
+                                              DateTime? NouvelleDateDebut, DateTime? NouvelleDateFin, bool Reouvrir, bool EffacerDebut = false);
 
     /// <summary>Un refus qui met en rouge le champ « Organes › Libellé » et son message.</summary>
     private static IssueGeste Rouge(string libelle, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, libelle, message)]);
@@ -115,7 +120,8 @@ internal static class OrganesEtapePcV2
         var debutSaisi = (geste.Valeur(Section, ChampNouvelleDateDebut) ?? "").Trim();
         var finSaisie = (geste.Valeur(Section, ChampNouvelleDateFin) ?? "").Trim();
         var reouvrir = geste.Valeur(Section, ChampReouvrir) == FormeLigne.Case(true);
-        var saisi = abregeSaisi.Length + missionSaisie.Length + debutSaisi.Length + finSaisie.Length > 0 || supprimer || reouvrir;
+        var effacerDebut = geste.Valeur(Section, ChampEffacerDebut) == FormeLigne.Case(true);
+        var saisi = abregeSaisi.Length + missionSaisie.Length + debutSaisi.Length + finSaisie.Length > 0 || supprimer || reouvrir || effacerDebut;
         if (numero.Length == 0)
             return (null, saisi ? Rouge(ChampNumeroOrgane, $"« {ChampNumeroOrgane} » : indiquez l'organe à modifier ou à supprimer.") : null);
         if (!int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var k) || k < 1 || k > organes.Count)
@@ -123,7 +129,7 @@ internal static class OrganesEtapePcV2
         var cible = organes[k - 1];
         if (supprimer)
         {
-            if (abregeSaisi.Length + missionSaisie.Length + debutSaisi.Length + finSaisie.Length > 0 || reouvrir)
+            if (abregeSaisi.Length + missionSaisie.Length + debutSaisi.Length + finSaisie.Length > 0 || reouvrir || effacerDebut)
                 return (null, Rouge(ChampSupprimerOrgane, "« Supprimer l'organe » : supprimez cet organe, ou modifiez-le, pas les deux."));
             return (new(cible, k, true, null, null, null, null, null, false), null);
         }
@@ -157,6 +163,10 @@ internal static class OrganesEtapePcV2
         // se saisit que pour une mission terminée (RIG v2 : la date n'est visible qu'avec la fin de mission, OPE_JUGE.cs:311-312) et se réécrit alors.
         // La réouverture décoche la fin de mission d'une mission terminée (OPE_JUGE.cs:512-514) ; la date de fin reste liée, comme dans RIG v2.
         DateTime? nouvelleDebut = null, nouvelleFin = null;
+        if (effacerDebut && debutSaisi.Length > 0)
+            return (null, Rouge(ChampEffacerDebut, $"« {ChampEffacerDebut} » : saisissez une nouvelle date de début, ou effacez-la, pas les deux."));
+        // Une date déjà vide ne change rien.
+        var effacer = effacerDebut && cible.DateDebut is not null;
         if (debutSaisi.Length > 0)
         {
             if (!DateTime.TryParseExact(debutSaisi, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var debutLue))
@@ -177,8 +187,8 @@ internal static class OrganesEtapePcV2
         }
         if (reouvrir && !cible.FinMission)
             return (null, Rouge(ChampReouvrir, "« Réouvrir la mission de l'organe » : sa mission n'est pas terminée, il n'y a rien à rouvrir."));
-        if (nouvelId is null && nouvelleMission is null && nouvelleDebut is null && nouvelleFin is null && !reouvrir) return (null, null);
-        return (new(cible, k, false, nouvelId, nouvelAbrege, nouvelleMission, nouvelleDebut, nouvelleFin, reouvrir), null);
+        if (nouvelId is null && nouvelleMission is null && nouvelleDebut is null && nouvelleFin is null && !reouvrir && !effacer) return (null, null);
+        return (new(cible, k, false, nouvelId, nouvelAbrege, nouvelleMission, nouvelleDebut, nouvelleFin, reouvrir, effacer), null);
     }
 
     /// <summary>
@@ -234,6 +244,12 @@ internal static class OrganesEtapePcV2
             parametres.Add(new SqlParameter("@debut", debutPrevue));
             avant["Début"] = FormeLigne.Date(cible.DateDebut);
             apres["Début"] = FormeLigne.Date(debutPrevue);
+        }
+        if (prevu.EffacerDebut)
+        {
+            sets.Add(cible.Juge ? "ETJCM_DATE_DEBUT = NULL" : "GRRPC_DATE_DEBUT = NULL");
+            avant["Début"] = FormeLigne.Date(cible.DateDebut);
+            apres["Début"] = "";
         }
         if (prevu.NouvelleDateFin is { } finPrevue)
         {

@@ -387,19 +387,23 @@ internal static class DepotsPcV2
     /// tarif en cours du type (CODE_TARIF_BODACC ; 14,98 EUR tarif 5 a defaut) et le flux XML (BodaccJud.GetFluxXML, BodaccJud.cs:118-160 :
     /// famille et nature EDI du type, CODE_EDI_BODACC_JUDICIAIRE). Rend null sans annonce ; un code a annonce sans type BODACC est refuse (RIG
     /// v2 ne genere ni texte ni flux sans type, _GenererXMLBodacc :85-99).
+    /// <paramref name="prevention"/> : <paramref name="pc"/> est une PREVENTION (lot 30, 09/12/2026). MetierBODACCVisible la retient toujours
+    /// (« Evenement.EntiteParente is Prevention », OPE_EVENEMENT.cs:582 : une prevention n'est jamais exterieure) ; elle n'a pas de date de
+    /// cessation (OPE_PREVENTION sans ce champ) : la balise &lt;DATECP&gt; est retiree et nommee, comme RIG v2 quand la valeur manque.
     /// </summary>
     internal static async Task<(AnnoncePc? Annonce, IssueGeste? Refus)> AnnonceAsync(GesteEnCours geste, Pc pc, CodeAvecDepot code, string etape,
-        string champCode, CancellationToken ct, string? nomJal = null, DateTime? envoiJal = null)
+        string champCode, CancellationToken ct, string? nomJal = null, DateTime? envoiJal = null, bool prevention = false)
     {
         if (!code.AvecBodacc) return (null, null);
         var colonnesPc = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
         DateTime? cessation = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT {(colonnesPc.Contains("PRCLL_EXTERIEUR") ? "CONVERT(bit, ISNULL(p.PRCLL_EXTERIEUR, 0))" : "CAST(0 AS bit)")} AS Exterieure,
-                   {(colonnesPc.Contains("PRCLL_DATE_CESS_PAIEMENT") ? "p.PRCLL_DATE_CESS_PAIEMENT" : "CAST(NULL AS datetime)")} AS Cessation
-            FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
-            """, ct, new SqlParameter("@pc", pc.Id)))
+        if (!prevention)
         {
+            await using var r = await geste.LireAsync($"""
+                SELECT {(colonnesPc.Contains("PRCLL_EXTERIEUR") ? "CONVERT(bit, ISNULL(p.PRCLL_EXTERIEUR, 0))" : "CAST(0 AS bit)")} AS Exterieure,
+                       {(colonnesPc.Contains("PRCLL_DATE_CESS_PAIEMENT") ? "p.PRCLL_DATE_CESS_PAIEMENT" : "CAST(NULL AS datetime)")} AS Cessation
+                FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
+                """, ct, new SqlParameter("@pc", pc.Id));
             if (!await r.ReadAsync(ct) || r["Exterieure"] is true) return (null, null);
             cessation = r["Cessation"] as DateTime?;
         }
