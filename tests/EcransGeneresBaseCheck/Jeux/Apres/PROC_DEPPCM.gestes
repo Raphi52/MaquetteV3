@@ -1,0 +1,24 @@
+# Les gestes du lot 37 (plan-0b5d53ce, 08/12/2026) de PROC_DEPPCM : la publicite JAL d'un depot en masse. Joues APRES tous les autres .gestes
+# et apres Jeux/Apres/PROC_DEP.gestes (ordre des noms) : le reglage JAL_ENVOIE_EDI y est revenu a 1 (bloc 34) ; jeux : PROC_DEP.sql (D15PUB, type
+# JAL P0004, journal AGD seul actif) et PROC_DEPPCM.sql (le parametre LDEPPCM).
+# 1. Un depot en masse d'un code a publicite (D15PUB) : l'operation de publicite de l'evenement reste dans l'etape du lot, en mode restreint
+#    (ETP_DEPPCM.cs:50) ; la publicite s'ecrit comme au depot unitaire (OPE_PUBLICITE) : type JAL P0004 du code, journal AGD pris d'office, texte
+#    calcule, a envoyer.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14104
+valeur: Événement › Code événement = D15PUB
+valeur: Événement › Date = 2026-11-23
+resultat: fait
+contient: Publicité JAL P0004 à envoyer (AGD, envoi le {J+0}).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML)) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND CONVERT(date, e.EVNPR_DATE) = '20261123' => 1|JAL|P0004|AGD|1|1
+---
+# 2. Jumeau refuse : un journal JAL inactif (ES) saisi : le champ passe en rouge, rien n'est ecrit.
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14104
+valeur: Événement › Code événement = D15PUB
+valeur: Événement › Date = 2026-11-24
+valeur: Événement › Journal d'annonces légales = ES
+resultat: refuse
+message: « ES » n'est pas un journal d'annonces légales actif dans la base du greffe (journaux JAL : AGD (Les Affiches de Grenoble et du Dauphiné)).
+erreur: Événement › Journal d'annonces légales = « ES » n'est pas un journal d'annonces légales actif dans la base du greffe (journaux JAL : AGD (Les Affiches de Grenoble et du Dauphiné)).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'D15PUB' AND CONVERT(date, EVNPR_DATE) = '20261124' => 0

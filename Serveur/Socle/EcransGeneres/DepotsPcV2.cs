@@ -435,28 +435,54 @@ internal static class DepotsPcV2
                 if (r["Montant"] is double montant && r["R_CODETARIFB_VALEUR"] is string valeur)
                     tarif = (montant, r["R_CODETARIFB_MONNAIE"] as string ?? "", valeur);
             }
-        string? codeGreffe = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
-            if (await r.ReadAsync(ct) && r["CodeGreffe"] is string g && g.Trim().Length > 0) codeGreffe = g.Trim();
-
         var (cout, monnaie, valeurTarif) = tarif ?? (14.98, "EUR", "5");
         // Le journal et la date d'envoi de la publicite JAL de l'evenement, s'il en a une (la meme depose dans ce depot) : NOMJAL, DATEENVJAL.
-        return (new AnnoncePc(code.TypeBodacc, TexteJugement(masque, cessation, nomJal, envoiJal),
+        return (new AnnoncePc(code.TypeBodacc, TexteJugement(masque, cessation, nomJal, envoiJal, await NomTgiAsync(geste, ct)),
             cout, monnaie, valeurTarif,
             famille.Length > 0 ? famille : "Type BODACC du CodeEvePro ne définit pas de FamilleJugement",
-            nature.Length > 0 ? nature : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", codeGreffe), null);
+            nature.Length > 0 ? nature : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", await CodeGreffeAsync(geste, ct)), null);
     }
 
     /// <summary>
-    /// IPubliciteJudiciaire.TexteJugement (IPubliciteJudiciaire.cs:39-98) sur le masque du type BODACC. Les balises que la V3 calcule : &lt;DATECP&gt;
-    /// (date de cessation des paiements de la PC, « d MMMM yyyy », :112-121). Celles qu'un depot neuf ne peut pas remplir dans RIG v2 non plus :
-    /// &lt;NOMJAL&gt; et &lt;DATEENVJAL&gt; (le journal et la date d'envoi de la publicite JAL de l'evenement, GetLastPublicilteJAL, :653-657 : lus quand
-    /// le depot en porte une, lot 37 ; <paramref name="nomJal"/>, <paramref name="envoiJal"/>), &lt;DATEPUBJAL&gt; (la parution, jamais a la creation) et
-    /// &lt;DENOMTGI&gt; (INFO_GREFFE.NOM_TGI, :340-353 -- INFO_GREFFE n'est pas dans la base V3, TRA-025) : retirees et nommees dans la
-    /// phrase de tete, comme RIG v2 quand la valeur manque. Toute autre balise est nommee de meme (« la balise &lt;X&gt; ») : l'agent complete le
-    /// texte dans « Gestion des BODACC » avant l'envoi.
+    /// Le code du greffe que l'identifiant client d'une annonce BODACC ou d'une publicite JAL porte en tete (« publicite.CodeGreffe +
+    /// NumeroRole + NUMERO_SOURCE », OPE_PUBLICITE.cs:820-825 ; de meme OPE_BODACC.cs:691-695) : le code de la base du greffe, INFO_GREFFE.CODE_GREFFE
+    /// (mesure le 09/12/2026 : la PUBLICITE 37388 de RIG_DEV porte « 9995 » + « 2025RJ0620 » + sa source, et INFO_GREFFE.CODE_GREFFE de
+    /// RIG_DEV vaut 9995) ; a defaut, le greffe de la reprise V3 (commun.Reprise). Null sans l'un ni l'autre : l'identifiant reste vide.
     /// </summary>
-    internal static string TexteJugement(string masque, DateTime? cessation, string? nomJal = null, DateTime? envoiJal = null)
+    // fix-ok: cause mesuree (lot 37, 09/12/2026) -- l'identifiant client etait lu du seul commun.Reprise, vide sur la copie de dev
+    // (PBLCT_IDENTIFIANT_CLIENT nul pour le depot DIV2026/00879 contre « 9995… » pour 37388) ; RIG v2 prend le code du greffe de sa base.
+    internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("CODE_GREFFE"))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(CODE_GREFFE), '') FROM v2.INFO_GREFFE", ct))
+                if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
+            if (await r.ReadAsync(ct) && r["CodeGreffe"] is string g && g.Trim().Length > 0) return g.Trim();
+        return null;
+    }
+
+    /// <summary>Le nom du tribunal judiciaire du greffe (InfoGreffe.NOM_TGI, IPubliciteJudiciaire.GetInfoGreffe) ; null si la base n'a pas la
+    /// colonne ou la valeur (la balise &lt;DENOMTGI&gt; est alors nommee dans la phrase de tete, comme RIG v2).</summary>
+    internal static async Task<string?> NomTgiAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("NOM_TGI")) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(NOM_TGI), '') FROM v2.INFO_GREFFE", ct);
+        return await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } nom ? nom : null;
+    }
+
+    /// <summary>
+    /// IPubliciteJudiciaire.TexteJugement (IPubliciteJudiciaire.cs:39-98, GetValeurTagBOD :106-560) sur le masque du type BODACC ou du type JAL.
+    /// Les balises que la V3 calcule : &lt;DATECP&gt; (date de cessation des paiements de la PC, « d MMMM yyyy », :112-121) ; &lt;NOMJAL&gt; et
+    /// &lt;DATEENVJAL&gt; (le journal et la date d'envoi de la publicite JAL de l'evenement, :412-433 : lus quand le depot en porte une, lot 37 ;
+    /// <paramref name="nomJal"/>, <paramref name="envoiJal"/>) ; &lt;DENOMTGI&gt; (INFO_GREFFE.NOM_TGI, « de Grenoble », « d'Annecy », :340-353 ;
+    /// <paramref name="nomTgi"/>, <see cref="NomTgiAsync"/>, lot 37). Sans valeur, une balise est retiree et nommee dans la phrase de tete,
+    /// comme RIG v2 : &lt;DATEPUBJAL&gt; (la parution, jamais connue a la creation). Les autres balises de GetValeurTagBOD (P00xxDATECP,
+    /// P00xxADJ(M), MANDJUDI, LQJLIQ, COMEP, DUREEIGFP, NOMPERSONNE, TYPETRIBUNAL, DENOMCA, DATEEP, TYPEPC, DATEOUVPC, INFOPCPRINCIPALE, DATELIBRE,
+    /// TEXTELIBRE) ne sont portees par aucun type BODACC ni JAL d'un code avec depot PC (lu le 09/12/2026 sur la copie de dev de RIG_DEV : seul
+    /// P0025, code 4COL, a une balise, &lt;DENOMTGI&gt;) : ce sont celles des jugements, saisis hors depot ; un masque qui en porterait une la voit
+    /// nommee (« la balise &lt;X&gt; ») et l'agent complete le texte (« Texte de la publicité JAL », ou « Gestion des BODACC » avant l'envoi).
+    /// </summary>
+    internal static string TexteJugement(string masque, DateTime? cessation, string? nomJal = null, DateTime? envoiJal = null, string? nomTgi = null)
     {
         if (string.IsNullOrWhiteSpace(masque)) return masque;
         var fr = CultureInfo.GetCultureInfo("fr-FR");
@@ -474,6 +500,9 @@ internal static class DepotsPcV2
                 // journal et la date d'envoi de sa publicite (IPubliciteJudiciaire.cs:412-433) ; sans publicite, elles restent manquantes.
                 "<NOMJAL>" => nomJal,
                 "<DATEENVJAL>" => envoiJal is { } e ? e.ToString("d MMMM yyyy", fr) : null,
+                // INFO_GREFFE.NOM_TGI, ses mots a majuscule, precede de « d' » devant A, E, I, O, U, Y, sinon de « de » (:340-353).
+                "<DENOMTGI>" => nomTgi is { Length: > 0 } tgi && MentionsOfficeV2.MajusculePremiereLettreMots(tgi, false) is { Length: > 0 } t
+                    ? (new[] { 'A', 'E', 'I', 'O', 'U', 'Y' }.Contains(t[0]) ? "d'" : "de ") + t : null,
                 _ => null,
             };
             string? libelleManquant = valeur is not null ? null : balise.ToUpperInvariant() switch
@@ -618,7 +647,7 @@ internal static class DepotsPcV2
         var dateEnvoi = date.Date > jour ? date.Date : jour;
         var libelleJournal = journal is { } j && j.Libelle.Length > 0 ? MentionsOfficeV2.MajusculePremiereLettreMots(j.Libelle, false) : null;
         var cessation = surPrevention ? null : await CessationAsync(geste, pc, ct);
-        var calcule = typeJal is null ? "" : TexteJugement(typeJal.Masque, cessation, libelleJournal, dateEnvoi);
+        var calcule = typeJal is null ? "" : TexteJugement(typeJal.Masque, cessation, libelleJournal, dateEnvoi, await NomTgiAsync(geste, ct));
         // En mode restreint, RIG v2 cache le champ du texte (OPE_PUBLICITE.cs:260-276) : un texte saisi ici passe en rouge, au lieu d'être perdu sans rien dire.
         if (restreint && saisieTexte.Length > 0)
             return Rouge(etape, ChampTexteJal, "Ce greffe n'envoie pas ses JAL par EDI (réglage « JAL_ENVOIE_EDI » à 0) : le texte de la publicité n'est pas repris, effacez-le.");
@@ -632,20 +661,18 @@ internal static class DepotsPcV2
         {
             if (typeJal.Famille.Length == 0 || typeJal.Nature.Length == 0)
                 return Rouge(etape, ChampCodeJal, $"Informations manquantes pour le JAL du code {code.Code} : le type JAL « {code.TypeJal} » n'a pas de famille ou de nature EDI. Faites compléter le type JAL (tables de référence).");
-            if (texte.Length == 0) return Rouge(etape, ChampTexteJal, "Le texte de la publicité JAL ne peut pas être vide.");
+            if (texte.Length == 0) return Rouge(etape, ChampTexteJal, "Le texte du JAL ne peut pas être vide (OPE_PUBLICITE.cs:775) : saisissez-le dans « " + ChampTexteJal + " ».");
             if (texte.Contains("VEUILLEZ COMPLETER", StringComparison.Ordinal))
-                return Rouge(etape, ChampTexteJal, "Le texte de la publicité JAL est incomplet : complétez les informations manquantes dans « " + ChampTexteJal + " ».");
+                return Rouge(etape, ChampTexteJal, "Vous devez saisir les informations manquantes dans le texte du JAL (« " + ChampTexteJal + " »).");
             if (texte.Contains('*', StringComparison.Ordinal))
-                return Rouge(etape, ChampTexteJal, "Remplacez les * du texte de la publicité JAL par leurs valeurs.");
+                return Rouge(etape, ChampTexteJal, "Vous devez remplacer les * dans le texte du JAL par leurs valeurs.");
             if (code.TypeJal == "P0000" || !(code.TypeJal ?? "").StartsWith("P00", StringComparison.Ordinal))
                 return Rouge(etape, ChampCodeJal, $"Le type JAL « {code.TypeJal} » du code {code.Code} n'est pas un type de publication (P00..) : la publicité ne pourra pas être validée.");
         }
 
         var flux = typeJal is null ? null : FluxJal(typeJal, date, texte);
-        string? codeGreffe = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
-            if (await r.ReadAsync(ct) && r["CodeGreffe"] is string g && g.Trim().Length > 0) codeGreffe = g.Trim();
-        return (new PubliciteJal(typePublicite, restreint ? null : code.TypeJal, journal?.Code, libelleJournal, dateEnvoi, texte, flux, codeGreffe, edi), null);
+        return (new PubliciteJal(typePublicite, restreint ? null : code.TypeJal, journal?.Code, libelleJournal, dateEnvoi, texte, flux,
+            await CodeGreffeAsync(geste, ct), edi), null);
     }
 
     /// <summary>Le champ du code de l'evenement qui porte le type JAL refuse (le code passe en rouge, comme le Verifier d'OPE_PUBLICITE sur ultCBTypeJAL).</summary>
@@ -1518,6 +1545,296 @@ internal static class DepotsPcV2
         {
             o.Ajouts.Count == 0 ? null : "organes ajoutés : " + string.Join(", ", o.Ajouts.Select(a => $"{a.Fonction} {a.Abrege}" + (a.Mission is null ? "" : $" ({a.Mission})"))),
             o.Fins.Count == 0 ? null : "fins de mission : " + string.Join(", ", o.Fins.Select(f => $"{f.Organe.Fonction} {f.Organe.Abrege}")),
+        }.Where(m => m is not null));
+
+    // ------------------------------------------------------------ LES DIRIGEANTS SAISIS AU DEPOT (lot 37, plan-0b5d53ce, 08/12/2026)
+
+    /// <summary>Les champs des dirigeants de l'etape « Organes et dirigeants » (ETP_DIRIGEANTS_PC, PROC_DEPPC.Designer.cs:31).</summary>
+    internal const string ChampDirigeants = "Dirigeants", ChampDirigeantsRetires = "Dirigeants retirés";
+
+    /// <summary>Une adresse saisie « voie, code postal commune ».</summary>
+    internal sealed record AdresseSaisie(string Voie, string CodePostal, string Localite);
+
+    /// <summary>Un dirigeant saisi : les champs de OPE_DIRIGEANTS_PC (DoInitZoneSaisie, :115-150), tels que DirigeantPC.Sauve (:372) les ecrit.</summary>
+    internal sealed record DirigeantSaisi(string Fonction, string Civilite, string? Patronyme, string? Prenoms, string? NomUsage, string? Denomination,
+        string? Sigle, DateTime? Naissance, string? Lieu, string? Departement, string? Arrondissement, string? Pays, string? Nationalite,
+        AdresseSaisie? Adresse, string? Telephone, string? Mail, string? Precision = null, string? Representant = null)
+    {
+        /// <summary>Personne morale : civilite PM ou ND (ComboCivilite_ChangementValeur, :159).</summary>
+        public bool PersonneMorale => Civilite is "PM" or "ND";
+        public string Nom => PersonneMorale ? Denomination ?? "" : $"{Patronyme} {Prenoms}".Trim();
+    }
+
+    /// <summary>Un dirigeant de la procedure que le depot retire (DoDelete) : sa ligne, son code de la liste (PDIR, DIR2…), son nom.</summary>
+    internal sealed record DirigeantRetire(int Id, string Code, string Nom);
+
+    /// <summary>Les dirigeants que le depot ajoute et ceux qu'il retire.</summary>
+    internal sealed record DirigeantsDuDepot(List<DirigeantSaisi> Ajouts, List<DirigeantRetire> Retraits)
+    {
+        public bool Vide => Ajouts.Count == 0 && Retraits.Count == 0;
+    }
+
+    /// <summary>Les cles des renseignements facultatifs d'une ligne de dirigeant, sans accent.</summary>
+    private static readonly string[] ClesDirigeant = ["naissance", "lieu", "departement", "arrondissement", "pays", "nationalite", "usage", "adresse", "telephone", "courriel", "precision", "representant"];
+
+    /// <summary>
+    /// LA SAISIE DES DIRIGEANTS DE L'ETAPE « Dirigeants » DU DEPOT (ETP_DIRIGEANTS_PC, PROC_DEPPC.Designer.cs:31 ; OPE_DIRIGEANTS_PC.cs), ses
+    /// controles AVANT toute ecriture. Reprise par la modification d'une PC (lot 30) : <paramref name="porteur"/> PRCLL ou PREVE.
+    /// « Dirigeants » : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (une personne morale : « FONCTION ; PM ; DÉNOMINATION ;
+    /// SIGLE »), puis ses autres renseignements en « clé=valeur » : naissance=jj/mm/aaaa, lieu=, département=, arrondissement=, pays=,
+    /// nationalité=, usage= (nom d'usage), adresse=« voie, code postal commune », téléphone=, courriel=, précision= (la fonction en clair,
+    /// DRGPC_FONCTION_CLAIR, MultiLineDescrFonction :121), représentant= (le texte du représentant d'une personne morale, DRGPC_TEXTE_REPPM,
+    /// ultTBTextePM :128, cache pour une personne physique :185-189).
+    /// « Dirigeants retirés » : un par ligne, son code de la liste de la procedure (PDIR le premier, DIR2, DIR3… : DirigeantPC.CboSynonyme, :397).
+    /// Les controles de RIG v2, au mot pres quand il en a un :
+    ///   - la fonction est une valeur de FONCTION_DIRIGEANT (ComboFonction, :120), la civilite une de CIVILITE (ComboCivilite) ;
+    ///   - la date de naissance n'est pas apres le jour (VerifierDateNaissance, :426-433) ;
+    ///   - un departement fait naitre en France (IntDepNaissance_ChangementValeur, :435-443 : le pays passe a FRA, en lecture seule) ; ne en France :
+    ///     le departement est obligatoire, 97 et 98 ont trois chiffres, la commune et le departement s'accordent (VerifierDepartementNaissance,
+    ///     :406-424) ; un lieu sans departement ni pays prend le departement de sa commune s'il est unique, sinon le departement passe en rouge
+    ///     (TextLieuNaissance_ChangementValeur, :350-385 ; sans CastNomCommune : le nom saisi tel quel) ;
+    ///   - l'arrondissement : Paris 1-20, Lyon 1-9, Marseille 1-16, aucune autre ville (VerifierArrondissementNaissance, :390-404 ; la zone est
+    ///     cachee ailleurs, _MajVisibiliteArrondissement :333-344) ;
+    ///   - une personne morale n'a ni naissance, ni lieu, ni pays, ni nationalite (zones cachees, ComboCivilite_ChangementValeur :158-170 ; DirigeantPC.Sauve, :372) ;
+    ///   - le pays et la nationalite sont des valeurs de PAYS et NATIONALITE.
+    /// Controles de la V3 (une saisie que l'ecrivain ignorerait) : le nom (patronyme ou denomination) est exige, une cle inconnue, une adresse
+    /// illisible, un dirigeant retire absent de la procedure passent le champ en rouge. L'adresse vide reste un avertissement dans RIG v2
+    /// (DoVerifier, :94-100) : acceptee.
+    /// </summary>
+    internal static async Task<(DirigeantsDuDepot? Dirigeants, string? Refus, string? Champ)> DirigeantsAsync(GesteEnCours geste, string porteur, int idPorteur,
+        string ajouts, string retraits, string champAjouts, string champRetraits, CancellationToken ct)
+    {
+        var d = new DirigeantsDuDepot([], []);
+        // Un dirigeant par LIGNE : le « ; » separe ses champs, il ne coupe pas la saisie comme Lignes le fait pour les organes (mesure le 08/12/2026
+        // sur la copie de dev : « GERAN ; MME ; DURAND ; Marie » etait lu comme quatre lignes, « GERAN » refuse comme illisible).
+        foreach (var ligne in ajouts.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var (dirigeant, refus) = await DirigeantAsync(geste, ligne, ct);
+            if (dirigeant is null) return (null, refus, champAjouts);
+            d.Ajouts.Add(dirigeant);
+        }
+        if (Lignes(retraits).Any())
+        {
+            var existants = await DirigeantsDeLaProcedureAsync(geste, porteur, idPorteur, ct);
+            foreach (var ligne in Lignes(retraits))
+            {
+                var code = ligne.Trim().ToUpperInvariant();
+                if (existants.FirstOrDefault(e => e.Code == code) is not { } existant)
+                    return (null, $"Aucun dirigeant « {ligne.Trim()} » sur cette procédure (" +
+                                  (existants.Count == 0 ? "elle n'en a aucun)." : $"ses dirigeants : {string.Join(", ", existants.Select(e => $"{e.Code} {e.Nom}"))}).")
+                                  , champRetraits);
+                if (d.Retraits.Any(r => r.Id == existant.Id)) return (null, $"Le dirigeant {existant.Code} est retiré deux fois.", champRetraits);
+                d.Retraits.Add(existant);
+            }
+        }
+        return (d, null, null);
+    }
+
+    /// <summary>Les dirigeants de la procedure (ListeDirigeantsPC : civilite renseignee, ProcedureCollective.cs:1035), par ordre, avec leur code
+    /// de la liste (PDIR, puis DIR + ordre : DirigeantPC.CboSynonyme, :397).</summary>
+    internal static async Task<List<DirigeantRetire>> DirigeantsDeLaProcedureAsync(GesteEnCours geste, string porteur, int idPorteur, CancellationToken ct)
+    {
+        var liste = new List<DirigeantRetire>();
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct)).Contains("DRGPC_ID_" + porteur)) return liste;
+        await using var r = await geste.LireAsync($"""
+            SELECT DRGPC_ID_DRGPC, ISNULL(DRGPC_NUM_ORDRE, 0) AS Ordre, ISNULL(DRGPC_CIVILITE, '') AS Civilite, ISNULL(DRGPC_PATRONYME, '') AS Patronyme,
+                   ISNULL(DRGPC_PRENOMS, '') AS Prenoms, ISNULL(DRGPC_DENOMINATION, '') AS Denomination
+            FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_{porteur} = @p AND ISNULL(DRGPC_CIVILITE, '') <> '' ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+            """, ct, new SqlParameter("@p", idPorteur));
+        while (await r.ReadAsync(ct))
+        {
+            var ordre = Convert.ToInt32(r["Ordre"], CultureInfo.InvariantCulture);
+            var pm = FormeLigne.Texte(r, "Civilite").Trim() is "PM" or "ND";
+            var nom = pm ? FormeLigne.Texte(r, "Denomination").Trim() : $"{FormeLigne.Texte(r, "Patronyme").Trim()} {FormeLigne.Texte(r, "Prenoms").Trim()}".Trim();
+            liste.Add(new DirigeantRetire(Convert.ToInt32(r["DRGPC_ID_DRGPC"], CultureInfo.InvariantCulture), ordre == 1 ? "PDIR" : "DIR" + ordre, nom));
+        }
+        return liste;
+    }
+
+    /// <summary>Une ligne de dirigeant lue et controlee ; le refus sinon.</summary>
+    private static async Task<(DirigeantSaisi? Dirigeant, string? Refus)> DirigeantAsync(GesteEnCours geste, string ligne, CancellationToken ct)
+    {
+        var morceaux = ligne.Split(';', StringSplitOptions.TrimEntries).ToList();
+        var tete = morceaux.TakeWhile(m => !m.Contains('=', StringComparison.Ordinal)).ToList();
+        var cles = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Illisible() => $"La ligne « {ligne} » est illisible : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (une personne morale : " +
+                              "« FONCTION ; PM ; DÉNOMINATION ; SIGLE »), puis ses autres renseignements en « clé=valeur » (naissance, lieu, département, " +
+                              "arrondissement, pays, nationalité, usage, adresse, téléphone, courriel, précision, représentant).";
+        if (tete.Count is < 3 or > 4) return (null, Illisible());
+        foreach (var m in morceaux.Skip(tete.Count))
+        {
+            if (m.Length == 0) continue;
+            var egal = m.IndexOf('=', StringComparison.Ordinal);
+            var cle = SansAccent(m[..Math.Max(egal, 0)].Trim()).ToLowerInvariant();
+            if (egal < 1 || !ClesDirigeant.Contains(cle)) return (null, Illisible());
+            if (!cles.TryAdd(cle, m[(egal + 1)..].Trim())) return (null, $"« {cle} » est saisi deux fois sur la ligne « {ligne} ».");
+        }
+        string? Cle(string c) => cles.TryGetValue(c, out var v) && v.Length > 0 ? v : null;
+        var fonction = tete[0].ToUpperInvariant();
+        var civilite = tete[1].ToUpperInvariant();
+        var nom = tete[2];
+        var suite = tete.Count == 4 && tete[3].Length > 0 ? tete[3] : null;
+
+        // La fonction et la civilite : des valeurs de leur table (les listes de OPE_DIRIGEANTS_PC).
+        if (fonction.Length == 0 || await ValeurInconnueAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI", fonction, ct))
+            return (null, $"« {tete[0]} » n'est pas une fonction de dirigeant de la base du greffe (FONCTION_DIRIGEANT) : « {ligne} ».");
+        if (civilite.Length == 0 || await ValeurInconnueAsync(geste, "v2.CIVILITE", "R_CIVILITE", civilite, ct))
+            return (null, $"« {tete[1]} » n'est pas une civilité de la base du greffe (CIVILITE : MR, MME, MLLE, PM…) : « {ligne} ».");
+        var pm = civilite is "PM" or "ND";
+        if (nom.Length == 0)
+            return (null, pm ? $"La dénomination du dirigeant personne morale manque : « {ligne} »." : $"Le nom du dirigeant manque : « {ligne} ».");
+        if (pm && new[] { "naissance", "lieu", "departement", "arrondissement", "pays", "nationalite", "usage" }.FirstOrDefault(c => Cle(c) is not null) is { } cachee)
+            return (null, $"Un dirigeant personne morale n'a pas de « {cachee} » (RIG v2 ne le saisit que pour une personne physique) : « {ligne} ».");
+        if (!pm && Cle("representant") is not null)
+            return (null, $"Un dirigeant personne physique n'a pas de « représentant » (RIG v2 ne le saisit que pour une personne morale) : « {ligne} ».");
+        // La fonction en clair : DRGPC_FONCTION_CLAIR est un varchar(128) (RIG v2 tronque, TronquageAuto) ; la V3 le dit au lieu de couper.
+        if (Cle("precision") is { Length: > 128 } precisionLongue)
+            return (null, $"La précision de la fonction a {precisionLongue.Length} caractères, 128 au plus : « {ligne} ».");
+
+        // La naissance (VerifierDateNaissance, VerifierDepartementNaissance, VerifierArrondissementNaissance).
+        DateTime? naissance = null;
+        if (Cle("naissance") is { } textNaissance)
+        {
+            if ((DateTime.TryParseExact(textNaissance, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lue) ? lue : Date(textNaissance))
+                    is not { } n)
+                return (null, $"La date de naissance « {textNaissance} » est illisible (jj/mm/aaaa) : « {ligne} ».");
+            if (n.Date > geste.Maintenant.Date) return (null, "La date de naissance ne peut pas être supérieure à la date du jour.");
+            naissance = n.Date;
+        }
+        var lieu = Cle("lieu")?.ToUpperInvariant();
+        var departement = Cle("departement");
+        var pays = Cle("pays")?.ToUpperInvariant();
+        if (departement is not null)
+        {
+            if (pays is not null && pays != "FRA")
+                return (null, $"Un département de naissance fait naître en France : RIG v2 passe le pays à FRA (pays saisi : {pays}) : « {ligne} ».");
+            pays = "FRA";
+        }
+        else if (lieu is not null && pays is null && await DepartementsCommuneAsync(geste, lieu, ct) is { } departements)
+        {
+            // TextLieuNaissance_ChangementValeur : la commune trouvee fait naitre en France ; son departement s'il est unique.
+            if (departements.Count == 1) (departement, pays) = (departements[0], "FRA");
+            else if (departements.Count > 1)
+                return (null, $"La commune « {lieu} » existe dans plusieurs départements ({string.Join(", ", departements)}) : saisissez « département= » : « {ligne} ».");
+        }
+        if (pays is not null && await ValeurInconnueAsync(geste, "v2.PAYS", "R_PAYS", pays, ct))
+            return (null, $"« {pays} » n'est pas un pays de la base du greffe (PAYS) : « {ligne} ».");
+        if (pays == "FRA" && !pm)
+        {
+            if (departement is null) return (null, "Le département de naissance est obligatoire pour les personnes nées en France.");
+            if (departement is "97" or "98") return (null, departement + " n'est pas un n° de département valide, compléter le n° avec un 3ème chiffre.");
+            if (lieu is not null && await DepartementsCommuneAsync(geste, lieu, ct) is { } communes && !communes.Contains(departement))
+                return (null, "Lieu de naissance et département incompatibles.");
+        }
+        var arrondissement = Cle("arrondissement");
+        if (arrondissement is not null)
+        {
+            var maxi = lieu switch { "PARIS" => 20, "LYON" => 9, "MARSEILLE" => 16, _ => 0 };
+            if (maxi == 0) return (null, $"Seules Paris, Lyon et Marseille ont des arrondissements (lieu de naissance : {lieu ?? "vide"}) : « {ligne} ».");
+            if (!int.TryParse(arrondissement, NumberStyles.Integer, CultureInfo.InvariantCulture, out var a)) return (null, "L'arrondissement doit être un nombre.");
+            if (a < 1 || a > maxi) return (null, $"Arrondissement incohérent pour la ville de {lieu} (attendu entre 1 et {maxi}).");
+        }
+        var nationalite = Cle("nationalite")?.ToUpperInvariant();
+        if (nationalite is not null && await ValeurInconnueAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
+            return (null, $"« {nationalite} » n'est pas une nationalité de la base du greffe (NATIONALITE) : « {ligne} ».");
+
+        // L'adresse « voie, code postal commune ».
+        AdresseSaisie? adresse = null;
+        if (Cle("adresse") is { } textAdresse)
+        {
+            var virgule = textAdresse.LastIndexOf(',');
+            var ville = virgule < 0 ? "" : textAdresse[(virgule + 1)..].Trim();
+            var cp = new string([.. ville.TakeWhile(char.IsDigit)]);
+            if (virgule < 1 || cp.Length != 5 || ville[cp.Length..].Trim().Length == 0)
+                return (null, $"L'adresse « {textAdresse} » est illisible : « voie, code postal commune » (« 12 rue de la Paix, 38000 GRENOBLE »).");
+            adresse = new AdresseSaisie(textAdresse[..virgule].Trim(), cp, ville[cp.Length..].Trim().ToUpperInvariant());
+        }
+        if (Cle("courriel") is { } mail && (!mail.Contains('@', StringComparison.Ordinal) || mail.Contains(' ', StringComparison.Ordinal)))
+            return (null, $"Le courriel « {mail} » est illisible : « {ligne} ».");
+
+        // GestionNom (:213-219) : un MR ou une MLLE sans nom d'usage prend son patronyme.
+        var usage = Cle("usage");
+        if (!pm && usage is null && civilite is "MR" or "MLLE") usage = nom;
+        return (new DirigeantSaisi(fonction, civilite, pm ? null : nom, pm ? null : suite, pm ? null : usage, pm ? nom : null, pm ? suite : null,
+            naissance, lieu, departement, arrondissement, pays, nationalite, adresse, Cle("telephone"), Cle("courriel"), Cle("precision"),
+            pm ? Cle("representant") : null), null);
+    }
+
+    /// <summary>La valeur <paramref name="valeur"/> manque-t-elle a la table de reference <paramref name="table"/> ? Une base sans la table (un banc
+    /// qui ne la porte pas) ne refuse rien.</summary>
+    private static async Task<bool> ValeurInconnueAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(prefixe + "_VALEUR")) return false;
+        return await RelancesRsurv.Scalaire(geste, $"SELECT COUNT(*) FROM {table} WHERE {prefixe}_VALEUR = @v", ct, new SqlParameter("@v", valeur)) is not int n || n == 0;
+    }
+
+    /// <summary>Les departements des communes de nom <paramref name="lieu"/> (COMMUNE, R_COMMUNE_DEPARTEMENT) ; null si la base n'a pas COMMUNE.</summary>
+    private static async Task<List<string>?> DepartementsCommuneAsync(GesteEnCours geste, string lieu, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.COMMUNE", ct);
+        if (!colonnes.Contains("R_COMMUNE_DEPARTEMENT") || !colonnes.Contains("R_COMMUNE_COMMUNE")) return null;
+        var liste = new List<string>();
+        await using var r = await geste.LireAsync("""
+            SELECT DISTINCT RTRIM(R_COMMUNE_DEPARTEMENT) FROM v2.COMMUNE
+            WHERE UPPER(R_COMMUNE_COMMUNE) = @l AND ISNULL(R_COMMUNE_DEPARTEMENT, '') <> '' ORDER BY 1
+            """, ct, new SqlParameter("@l", lieu));
+        while (await r.ReadAsync(ct)) liste.Add(r.GetString(0));
+        return liste;
+    }
+
+    private static string SansAccent(string texte) =>
+        new([.. texte.Normalize(System.Text.NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)]);
+
+    /// <summary>
+    /// ECRIT les dirigeants du depot comme ProcedureCollective.Sauve (:3077-3086) et DirigeantPC.Sauve (:372-389) : les dirigeants retires sont
+    /// supprimes (DoDelete) ; les autres, puis les ajoutes, renumerotes de 1 a n dans leur ordre ; chaque ajoute : sa fonction, sa civilite, son
+    /// nom (ou sa denomination et son sigle), sa naissance, son adresse (rec.Adresse = ADRESSE_BASE, reprise si elle existe :
+    /// ImportFichierCreances.AdresseAsync), son telephone et son courriel, etat info « 1 » (:228), numero source neuf, consentement a la
+    /// transmission electronique decoche. Rend les traces.
+    /// </summary>
+    internal static async Task<List<TraceGeste>> EcrireDirigeantsAsync(GesteEnCours geste, string porteur, int idPorteur, string numero, DirigeantsDuDepot d,
+        CancellationToken ct)
+    {
+        var traces = new List<TraceGeste>();
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct);
+        foreach (var r in d.Retraits)
+        {
+            await geste.EcrireAsync("DELETE FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_DRGPC = @id", ct, new SqlParameter("@id", r.Id));
+            traces.Add(new TraceGeste("affaire", $"le dirigeant {r.Code} {r.Nom} de {numero}", r.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
+                new { r.Code, r.Nom }, null));
+        }
+        var ordre = 0;
+        foreach (var e in await DirigeantsDeLaProcedureAsync(geste, porteur, idPorteur, ct))
+            await geste.EcrireAsync("UPDATE v2.DIRIGEANT_PC SET DRGPC_NUM_ORDRE = @o WHERE DRGPC_ID_DRGPC = @id", ct,
+                new SqlParameter("@o", (short)++ordre), new SqlParameter("@id", e.Id));
+        foreach (var a in d.Ajouts)
+        {
+            int? idAdresse = a.Adresse is { } adr ? await ImportFichierCreances.AdresseAsync(geste, adr.Voie, adr.CodePostal, adr.Localite, "FRA", "", ct) : null;
+            var ligne = new Dictionary<string, object?>
+            {
+                ["DRGPC_ID_" + porteur] = idPorteur, ["DRGPC_NUM_ORDRE"] = (short)++ordre, ["DRGPC_FONCTION_DIRIGEANT"] = a.Fonction, ["DRGPC_CIVILITE"] = a.Civilite,
+                ["DRGPC_PATRONYME"] = a.Patronyme, ["DRGPC_PRENOMS"] = a.Prenoms, ["DRGPC_NOM_USAGE"] = a.NomUsage, ["DRGPC_DENOMINATION"] = a.Denomination,
+                ["DRGPC_SIGLE"] = a.Sigle, ["DRGPC_DATE_NAISSANCE"] = a.Naissance, ["DRGPC_LIEU_NAISSANCE"] = a.Lieu, ["DRGPC_DEPARTEMENT_NAISS"] = a.Departement,
+                ["DRGPC_ARROND_NAISSANCE"] = a.Arrondissement, ["DRGPC_PAYS"] = a.Pays, ["DRGPC_NATIONALITE"] = a.Nationalite, ["DRGPC_ID_ADRBS"] = idAdresse,
+                ["DRGPC_TELEPHONE"] = a.Telephone, ["DRGPC_ADRESSE_MAIL"] = a.Mail, ["DRGPC_FONCTION_CLAIR"] = a.Precision, ["DRGPC_TEXTE_REPPM"] = a.Representant, ["DRGPC_CONSENT_TRANSMISS_ELECT"] = false, ["DRGPC_ETAT_INFO"] = "1",
+                ["DRGPC_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            };
+            var id = await CreationPcV2.InsererPresentesAsync(geste, "v2.DIRIGEANT_PC", "DRGPC_ID_DRGPC", colonnes, ligne, ct);
+            traces.Add(new TraceGeste("affaire", $"le dirigeant {a.Fonction} {a.Nom} de {numero}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new { a.Fonction, a.Civilite, Nom = a.Nom, Ordre = ordre, Naissance = a.Naissance?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), a.Lieu,
+                      a.Departement, a.Pays, a.Nationalite, Adresse = idAdresse }));
+        }
+        return traces;
+    }
+
+    /// <summary>Les changements de dirigeants, en mots, pour le message du geste.</summary>
+    internal static string MessageDirigeants(DirigeantsDuDepot d)
+        => string.Join(" ; ", new[]
+        {
+            d.Ajouts.Count == 0 ? null : $"dirigeant{(d.Ajouts.Count > 1 ? "s" : "")} ajouté{(d.Ajouts.Count > 1 ? "s" : "")} : " +
+                                        string.Join(", ", d.Ajouts.Select(a => $"{a.Fonction} {a.Nom}")),
+            d.Retraits.Count == 0 ? null : $"dirigeant{(d.Retraits.Count > 1 ? "s" : "")} retiré{(d.Retraits.Count > 1 ? "s" : "")} : " +
+                                          string.Join(", ", d.Retraits.Select(r => $"{r.Code} {r.Nom}")),
         }.Where(m => m is not null));
 
     // ------------------------------------------------------------ LA LISTE DES SAISIES

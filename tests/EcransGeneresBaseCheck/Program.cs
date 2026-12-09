@@ -2716,6 +2716,105 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"(demandes {demandesAvantImmat} -> {demandesApresImmat}) -- {detailImmat}");
 }
 
+// ============================================================ 3j. LES DIRIGEANTS D'UN DEPOT PC, PAR LOT (PROC_DEP, lot 37 du plan-0b5d53ce, 09/12/2026)
+// La saisie des dirigeants (ETP_DIRIGEANTS_PC, DepotsPcV2.DirigeantsAsync) par la route /lots : L1 ajoute un dirigeant a CHM DELTA (1990P14104,
+// apres les blocs de Jeux/Apres/PROC_DEP.gestes : HOLDING DURAND seul, ordre 1) et s'ecrit, numerote 2 ; L2 saisit une fonction inconnue :
+// refusee sur SA ligne, la cellule « Organes et dirigeants › Dirigeants » en rouge, rien d'ecrit pour elle.
+// fix-ok: extension, pas un correctif (lot 37, 09/12/2026) -- cause mesuree : aucun cas du banc ne jouait un lot PROC_DEP ; ce bloc prouve la
+// saisie des dirigeants par lot et son refus champ par champ.
+{
+    const string CleDirigeants = "Organes et dirigeants › Dirigeants";
+    LigneLot LigneDepot(string cle, string date, string dirigeant) => new(cle, [], new Dictionary<string, string>
+    {
+        ["Procédure › Numéro de procédure"] = "1990P14104", ["Événement survenu › Code de l'événement"] = "D15BAL",
+        ["Événement survenu › Date"] = date, [CleDirigeants] = dirigeant,
+    });
+    var lotDep = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+        [LigneDepot("L1", "2026-11-28", "GER18 ; MR ; MARTIN ; Paul ; naissance=02/02/1980 ; lieu=GRENOBLE"), LigneDepot("L2", "2026-11-29", "ZZZ ; MR ; BLANC ; Luc")]);
+    var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104");
+    var reponseDep = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotDep, json);
+    var lignesDep = reponseDep.IsSuccessStatusCode ? (await reponseDep.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
+    var dirigeantsApres = await Valeur("""
+        SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_DEPARTEMENT_NAISS), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE)
+        FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104
+        """);
+    var evenementL2 = await Valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261129'");
+    var detailDep = lignesDep is null ? "illisible"
+        : string.Join(" | ", lignesDep.Select(l => $"{l.Cle} {(l.Resultat.Fait ? "fait" : "refusé")} « {l.Resultat.Message} » [{string.Join(" / ", l.Resultat.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]"));
+    Exiger(reponseDep.IsSuccessStatusCode && lignesDep is { Length: 2 }
+           && lignesDep[0].Resultat.Fait && lignesDep[0].Resultat.Message.Contains("dirigeant ajouté : GER18 MARTIN Paul", StringComparison.Ordinal)
+           && !lignesDep[1].Resultat.Fait
+           && lignesDep[1].Resultat.Erreurs.Any(e => e.Champ == CleDirigeants && e.Message.Contains("« ZZZ » n'est pas une fonction de dirigeant", StringComparison.Ordinal))
+           && dirigeantsAvant == "1" && dirigeantsApres == "1:HOLDING DURAND:,2:MARTIN:38" && evenementL2 == "0",
+        $"PROC_DEP, un lot de 2 lignes (un dirigeant ajouté, une fonction inconnue) : L1 écrite (dirigeants {dirigeantsAvant} -> {dirigeantsApres}), " +
+        $"L2 refusée sur sa cellule, son dépôt non écrit ({evenementL2}) -- {detailDep}");
+}
+
+// ============================================================ 3k. LES BALISES DE LA PC, TOUTES REMPLIES (PROC_DEP, lot 37 du plan-0b5d53ce, 09/12/2026)
+// GetValeurTagMOF (Outils\DLL\RigMetier\JUDICIAIRE\EvenementProcedure.cs:4162-4366, :4597-4636) : aucun code avec depot PC de RIG_DEV ne porte
+// ces balises (lu le 09/12/2026 sur la copie de dev : seuls 6CONFU, 6EXTEN et 6EXTENLJ en ont, sans categorie de depot). Joue en DERNIER : CHM
+// DELTA (1400104) recoit ici regime, PC jointe (CHM BETA) et lien, inscription au RM, categorie juridique, adresse, etablissement, deux debiteurs
+// etendus et un non-inscrit personne physique a patrimoine EI ; les blocs d'avant l'ont lue sans eux (D15BAL : leurs balises vides). D15TOUT
+// porte les quatorze balises qu'un depot peut remplir (<NOMDEBETENDUAVECTYPEJONC> ne lit que les debiteurs que l'evenement ajoute : D15BALJ).
+// fix-ok: extension, pas un correctif (lot 37, 09/12/2026) -- cause mesuree : le banc ne prouvait la valeur que de <DIRIGEANTPC>, <RCS>,
+// <NOMGREFFE> et <ACTIVITEPC> ; les autres n'y passaient que vides.
+{
+    await Sql("""
+        IF OBJECT_ID(N'v2.REGIME_PC') IS NULL CREATE TABLE v2.REGIME_PC (R_REGIMEPC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_REGIMEPC_DEVELOPPE_EDIT varchar(200) NULL);
+        IF COL_LENGTH('v2.LIEN_PRINCIPALE', 'R_LIENPRINCI_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.LIEN_PRINCIPALE ADD R_LIENPRINCI_DEVELOPPE_EDIT varchar(200) NULL;
+        IF COL_LENGTH('v2.CATEGORIE_JURIDIQUE', 'R_CATEGORIEJ_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CATEGORIE_JURIDIQUE ADD R_CATEGORIEJ_DEVELOPPE_EDIT varchar(200) NULL;
+        IF OBJECT_ID(N'v2.TYPE_PATRIMOINE_EI') IS NULL CREATE TABLE v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEPATEI_TEXTE_DE_LOI varchar(500) NULL);
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_REGIME_PC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_REGIME_PC varchar(5) NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_PRCLL_PC_JOINTE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_PRCLL_PC_JOINTE int NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_LIEN_PRINCIPALE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_LIEN_PRINCIPALE varchar(3) NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_INSCRIT_REGISTRE_METIER') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_INSCRIT_REGISTRE_METIER bit NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NUM_RM') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NUM_RM varchar(10) NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_CATEGORIE_JURIDIQUE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_CATEGORIE_JURIDIQUE varchar(5) NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_ADRBS') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_ADRBS int NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_TYPE_PATRIMOINE_EI') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_TYPE_PATRIMOINE_EI varchar(5) NULL;
+        IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_NINSC int NULL;
+        IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_PM') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_PM bit NULL;
+        IF COL_LENGTH('v2.NON_INSCRIT', 'NINSC_NUM_SIREN') IS NULL ALTER TABLE v2.NON_INSCRIT ADD NINSC_NUM_SIREN varchar(9) NULL;
+        """);
+    await Sql("""
+        INSERT INTO v2.REGIME_PC (R_REGIMEPC_VALEUR, R_REGIMEPC_DEVELOPPE_EDIT) VALUES ('R15', 'régime général du banc');
+        INSERT INTO v2.LIEN_PRINCIPALE (R_LIENPRINCI_VALEUR, R_LIENPRINCI_LIBELLE_ECRAN, R_LIENPRINCI_DEVELOPPE_EDIT) VALUES ('L15', 'Filiale du banc', 'filiale du banc');
+        INSERT INTO v2.CATEGORIE_JURIDIQUE (R_CATEGORIEJ_VALEUR, R_CATEGORIEJ_DEVELOPPE_EDIT) VALUES ('C15TT', 'entrepreneur individuel du banc');
+        INSERT INTO v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR, R_TYPEPATEI_TEXTE_DE_LOI) VALUES ('P15', 'patrimoine professionnel du banc (article L. 526-22)');
+        INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_PM, NINSC_NUM_SIREN) VALUES (1515370, 0, '515370123');
+        INSERT INTO rec.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA', '1');
+        UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_REGIME_PC = 'R15', PRCLL_ID_PRCLL_PC_JOINTE = 1400102, PRCLL_LIEN_PRINCIPALE = 'L15',
+            PRCLL_INSCRIT_REGISTRE_METIER = 1, PRCLL_NUM_RM = NULL, PRCLL_CATEGORIE_JURIDIQUE = 'C15TT', PRCLL_ID_ADRBS = SCOPE_IDENTITY(),
+            PRCLL_TYPE_PATRIMOINE_EI = 'P15', PRCLL_ID_NINSC = 1515370
+        WHERE PRCLL_ID_PRCLL = 1400104;
+        INSERT INTO v2.ETABLISSEMENT_PC (ETBPC_ID_ETBPC, ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ACTIVITE) VALUES
+            (1515371, 1400104, 1, 'SIE', 'Vente de matériel du banc');
+        INSERT INTO v2.DEBITEUR_AUTRE (DBTAT_ID_DBTAT, DBTAT_ID_PRCLL, DBTAT_ID_RPRTR, DBTAT_NUM_ORDRE, DBTAT_NOM_DEBITEUR, DBTAT_ID_ADRBS,
+            DBTAT_DATE_EXTENSION, DBTAT_LIEN_PRINCIPALE, DBTAT_INSCRIT_REGISTRE_METIER) VALUES
+            (1515372, 1400104, 0, 1, 'DEBITEUR UN', 0, '20261101', 'L15', 0), (1515373, 1400104, 0, 2, 'DEBITEUR DEUX', 0, '20261101', 'L15', 0);
+        INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
+            R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF,
+            R_CODEEVEPRO_MASQUE_NARRATIF) VALUES
+            ('D15TOUT', 'Dépôt du banc, toutes les balises', '1', 'S5N', 1, 0, 'dépôt du banc', NULL, NULL,
+             'R=<REGIMEPC> | J=<NOMPCJOINTE> | L=<LIENPCJOINTE> | RM=<RM> | RCS=<RCS> | CJ=<DEVCATJUR> | D=<DIRIGEANTPC> | ACT=<ACTIVITEPC> | G=<NOMGREFFE> | DE=<NOMDEBETENDU> | EI=<PATRIMOINEEI> | EI2=<,PATRIMOINEEI,> | AL=<ADRESSELIGNEPC> | AM=<ADRESSEPC>');
+        """);
+    var lotTout = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
+        [new LigneLot("L1", [], new Dictionary<string, string>
+        {
+            ["Procédure › Numéro de procédure"] = "1990P14104", ["Événement survenu › Code de l'événement"] = "D15TOUT", ["Événement survenu › Date"] = "2026-11-30",
+        })]);
+    var reponseTout = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotTout, json);
+    var ligneTout = reponseTout.IsSuccessStatusCode ? (await reponseTout.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes.FirstOrDefault() : null;
+    var texteTout = await Valeur("SELECT EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND EVNPR_CODE_EVE_PRO = 'D15TOUT'");
+    const string Attendu = "R=régime général du banc | J=CHM BETA | L=filiale du banc | RM=515 370 123 RM BANC | RCS=non inscrit au RCS BANC | " +
+                           "CJ=entrepreneur individuel du banc | D=HOLDING DURAND | ACT=Vente de matériel du banc | G=Greffe du Tribunal de Commerce du Banc | " +
+                           "DE=DEBITEUR UN et DEBITEUR DEUX | EI= patrimoine professionnel du banc (article L. 526-22) | " +
+                           "EI2=, patrimoine professionnel du banc (article L. 526-22), | AL=12 RUE DE LA PAIX 38000 GRENOBLE | AM=12 RUE DE LA PAIX\r\n38000 GRENOBLE";
+    Exiger(ligneTout is { Resultat.Fait: true } && texteTout == Attendu,
+        $"PROC_DEP, les balises de la PC toutes remplies (D15TOUT sur CHM DELTA) : {(ligneTout is null ? "illisible" : $"{(ligneTout.Resultat.Fait ? "fait" : "refusé")} « {ligneTout.Resultat.Message} »")} ; " +
+        $"texte « {texteTout.Replace("\r\n", "\\r\\n", StringComparison.Ordinal)} »");
+}
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");

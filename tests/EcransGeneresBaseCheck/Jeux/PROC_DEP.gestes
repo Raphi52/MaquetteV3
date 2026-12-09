@@ -130,8 +130,9 @@ controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 140
 # 11. Lot 8 : D15BOD sur CHM DELTA (non extérieure) : le texte de l'événement (« Le jj/mm/aaaa, » + développé) et l'annonce BODACC
 #     « à envoyer » de RIG v2 (OPE_BODACC.MiseAJourBodacc et PreparerSauvegarde) : type PB015 du code, annonce C, état 1, état XML 1,
 #     envoi le jour (l'événement est passé), tarif en cours 5 (16 EUR), identifiant client = code greffe + n° de PC + n° source ; le
-#     texte du masque dont les balises DENOMTGI et NOMJAL, sans valeur pour un dépôt neuf, sont retirées et nommées en tête
-#     (TexteJugement) ; le flux <jugement> à la famille et la nature EDI du type.
+#     texte du masque dont la balise NOMJAL, sans valeur pour un dépôt sans publicité JAL, est retirée et nommée en tête (TexteJugement) ;
+#     DENOMTGI y vaut « de Grenoble » (INFO_GREFFE.NOM_TGI, lot 37 : IPubliciteJudiciaire.cs:340-353) ; le flux <jugement> à la famille et la
+#     nature EDI du type.
 geste: Creer
 valeur: Procédure › Numéro de procédure = 1990P14104
 valeur: Événement survenu › Code de l'événement = D15BOD
@@ -141,7 +142,7 @@ message: Dépôt DB1500001 enregistré dans la base du greffe sur la procédure 
 controle: SELECT e.EVNPR_TEXTE FROM v2.DEPOT_PC AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => Le 08/11/2026, dépôt de l'état du banc
 controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = b.BDCCR_NUMERO_SOURCE THEN 'l''annonce' ELSE 'autre' END, '|', e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_LES_NUMEROS, '|', d.DMND_CODE_PROSS) FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = b.BDCCR_NUMERO_SOURCE JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => Duplicata BODACC|BODACC|l'annonce|PC|CHM DELTA|1990P14104|DEPPC
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', CAST(b.BDCCR_COUT_BODACC AS decimal(9,2)), '|', b.BDCCR_MONNAIE, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', CASE WHEN CONVERT(date, b.BDCCR_DATE_ENVOI) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END, '|', CASE WHEN b.BDCCR_IDENTIFIANT_CLIENT LIKE '%1990P14104' + b.BDCCR_NUMERO_SOURCE AND LEN(b.BDCCR_NUMERO_SOURCE) = 36 THEN 'greffe+pc+source' ELSE ISNULL(b.BDCCR_IDENTIFIANT_CLIENT, 'nul') END) FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => PB015|C|1|1|16.00|EUR|5|jour|greffe+pc+source
-controle: SELECT REPLACE(b.BDCCR_TEXTE_BODACC, CHAR(13) + CHAR(10), ' ¶ ') FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Nom du TGI et Nom du JAL ¶ L'état du banc est déposé au greffe du tribunal . Publicité au .
+controle: SELECT REPLACE(b.BDCCR_TEXTE_BODACC, CHAR(13) + CHAR(10), ' ¶ ') FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Nom du JAL ¶ L'état du banc est déposé au greffe du tribunal de Grenoble. Publicité au .
 controle: SELECT LEFT(b.BDCCR_FLUX_XML, CHARINDEX('<complementJugement>', b.BDCCR_FLUX_XML) - 1) FROM v2.DEPOT_PC AS p JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500001' => <jugement><famille>Avis de dépôt</famille><nature>Dépôt de l'état des créances</nature><date>2026-11-08</date>
 ---
 # 12. Lot 8 : un code a depot SANS categorie (D15NOCAT, comme EXTGRF de RIG_DEV) et aucune categorie choisie : RIG v2 laisse la liste
@@ -182,8 +183,9 @@ controle: SELECT DPTPC_CATEGORIE_DEPOT FROM v2.DEPOT_PC WHERE DPTPC_NUM_DEPOT = 
 # le numero, le nom d'affaire, le juge-commissaire JUGEUN en mission (MotsDirecteursPcV2.cs).
 controle: SELECT CONCAT(COUNT(*), '|', MAX(MDPCI_MOTS)) FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_PRCLL = 1400102 => 1|NP1990p14102 NAchm NAbeta NAchmbeta JUjugeun JUjean
 ---
-# 15. Lot 8 : une saisie que l'ecrivain ne lit pas (les dirigeants de l'etape « Organes et dirigeants ») : refusee AU CHAMP, qui passe en
-#     rouge (exigence 3 du plan) ; rien n'est ecrit. Jumeau : bloc 14, le meme depot sans cette saisie.
+# 15. Lot 37 (le refus « non lu » du lot 8 est devenu la saisie des dirigeants, ETP_DIRIGEANTS_PC) : une ligne de dirigeant illisible (ni
+#     fonction ni civilite) : refusee AU CHAMP, qui passe en rouge (exigence 3 du plan) ; rien n'est ecrit. Jumeau : bloc 14, le meme depot
+#     sans cette saisie ; les dirigeants acceptes : Jeux/Apres/PROC_DEP.gestes, bloc 37.
 geste: Creer
 valeur: Procédure › Numéro de procédure = 1990P14102
 valeur: Événement survenu › Code de l'événement = D15NOCAT
@@ -191,8 +193,8 @@ valeur: Événement survenu › Date = 2026-11-10
 valeur: Événement survenu › Catégorie de dépôt = S5N
 valeur: Organes et dirigeants › Dirigeants = DUPONT Jean
 resultat: refuse
-message: « Organes et dirigeants › Dirigeants » n'est pas lu par « Enregistrer le dépôt » de la V3 (les dirigeants saisis ne sont pas repris) : le dépôt l'ignorerait, rien n'est enregistré.
-erreur: Organes et dirigeants › Dirigeants = « Organes et dirigeants › Dirigeants » n'est pas lu par « Enregistrer le dépôt » de la V3 (les dirigeants saisis ne sont pas repris) : le dépôt l'ignorerait, rien n'est enregistré.
+message: La ligne « DUPONT Jean » est illisible : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (une personne morale : « FONCTION ; PM ; DÉNOMINATION ; SIGLE »), puis ses autres renseignements en « clé=valeur » (naissance, lieu, département, arrondissement, pays, nationalité, usage, adresse, téléphone, courriel, précision, représentant).
+erreur: Organes et dirigeants › Dirigeants = La ligne « DUPONT Jean » est illisible : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (une personne morale : « FONCTION ; PM ; DÉNOMINATION ; SIGLE »), puis ses autres renseignements en « clé=valeur » (naissance, lieu, département, arrondissement, pays, nationalité, usage, adresse, téléphone, courriel, précision, représentant).
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400102 AND CONVERT(date, EVNPR_DATE) = '20261110' => 0
 ---
 # 16. Lot 8 : un evenement a venir saisi a la main (l'etape EtapeEvenementFuturPc, PROC_DEPPC.cs:88-89) dont le code n'existe pas : le
