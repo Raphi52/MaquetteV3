@@ -16,6 +16,10 @@ internal sealed class ModuleCloture : IModuleServeur
     {
         GesteFaitMain.Publier(routes, RoutesCloture.EnrolementSo, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.GestesEnrolement,
                               EcritureCloture.EnrolerAsync);
+        GesteFaitMain.Publier(routes, RoutesCloture.EnrolementRequete, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.GestesRequete,
+                              EcritureCloture.EnrolerRequeteAsync);
+        GesteFaitMain.Publier(routes, RoutesCloture.RecapitulatifRequetes, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.Gestes,
+                              EcritureCloture.RecapitulerRequetesAsync);
         GesteFaitMain.Publier(routes, RoutesCloture.CourrierDebiteurs, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.Gestes,
                               EcritureCloture.JouerAsync);
         GesteFaitMain.Publier(routes, RoutesCloture.ConvocationsRequete, EcritureCloture.Ecran, nameof(EcritureCloture), EcritureCloture.Gestes,
