@@ -58,9 +58,10 @@ describe('EcranDemandes', () => {
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('Demande D2')
     expect(container.querySelector('tbody')!.textContent).not.toContain('PROC_')
-    const traitement = rangees(container)[0]!.querySelectorAll('td')[2]!
-    expect(traitement.textContent).toBe('Demandes')
-    expect(traitement.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
+    // Carte a deux etages (/draft conv-2427) : le traitement en gras, son dossier dessous.
+    const traitement = rangees(container)[0]!.querySelectorAll('td')[3]!
+    expect(traitement.querySelector('.rig-lm-etages__haut')!.textContent).toBe('Demandes')
+    expect(traitement.querySelector('.rig-lm-etages__bas')!.textContent).toBe('Dossier 004151')
     const liste = screen.getByRole('combobox', { name: 'Processus' })
     expect([...liste.querySelectorAll('option')].map((o) => [o.value, o.textContent]))
       .toEqual([['', 'Tous'], ['PROC_DEMANDE', 'Demandes'], ['PROC_DEPOTJUD', 'Depots judiciaires']])
@@ -185,22 +186,79 @@ describe('EcranDemandes en liste moderne', () => {
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critAlerte: true, critEtats: ['En controle'] }))
   })
 
-  it('chaque traitement du jeu de demonstration a sa propre teinte (capture orange du 24/11 : deux paires confondues)', async () => {
-    // Les codes du jeu de demonstration et le nom que le pont leur donne (Pont/CatalogueEcrans.cs,
-    // LibelleTraitement : un code hors catalogue perd son prefixe, PROC_BODACC -> BODACC).
-    const traites: Array<[code: string, nom: string]> = [
-      ['PROC_ACTES_NUM', 'Actes numerises'], ['PROC_ARCHIRAD', 'Archivage / radiation'], ['PROC_ARRIVEE', 'Arrivee du courrier'],
-      ['PROC_BODACC', 'BODACC'], ['PROC_CLOT', 'Cloture'], ['PROC_DEMANDE', 'Demandes'], ['PROC_DEPOTJUD', 'Depots judiciaires'],
-    ]
-    const codes = traites.map(([c]) => c)
+  // /draft conv-2427, proposition 6 : les titres de la barre noire trient la liste affichee. Faux si : un clic ne trie
+  // pas, le second ne renverse pas, ou la date se compare comme un texte (« 28/08 » apres « 01/09 »).
+  it('un titre de colonne trie la liste affichee ; un second clic renverse l\'ordre', async () => {
     installerFauxPont({ 'EcranDemandes.Trouver': (): VueDemandes => ({
-      traitements: codes, etats: [], total: codes.length, libellesTraitements: traites.map(([, n]) => n),
-      lignes: traites.map(([c, n], i) => ({ ...ligne(`D${i}`, `00${i}`, false), traitement: c, traitementLibelle: n })),
+      traitements: ['PROC_DEMANDE'], etats: [], total: 3, libellesTraitements: ['Demandes'],
+      lignes: [
+        { ...ligne('D1', '001', false), nom: 'Modification - SCI DU PARC', creation: '01/09/2026' },
+        { ...ligne('D2', '002', false), nom: 'Radiation - ATELIER SINTES', creation: '28/08/2026' },
+        { ...ligne('D3', '003', false), nom: 'Immatriculation - BOULANGERIE MARTIN', creation: '15/07/2025' },
+      ],
     }) })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
-    await screen.findByText('Demande D6')
-    const teintes = rangees(container).map((r) => r.querySelector('.rig-lm-pastille')!.className)
-    expect(new Set(teintes).size).toBe(codes.length)
+    await screen.findByText('SCI DU PARC')
+    const noms = () => rangees(container).map((r) => r.querySelector('.rig-lm-identite__nom')!.textContent)
+    const creation = screen.getByRole('columnheader', { name: /Creation/ })
+    fireEvent.click(creation)
+    expect(noms()).toEqual(['BOULANGERIE MARTIN', 'ATELIER SINTES', 'SCI DU PARC'])
+    expect(creation.getAttribute('aria-sort')).toBe('ascending')
+    fireEvent.click(creation)
+    expect(noms()).toEqual(['SCI DU PARC', 'ATELIER SINTES', 'BOULANGERIE MARTIN'])
+    fireEvent.click(screen.getByRole('columnheader', { name: /Demande/ }))
+    expect(noms()).toEqual(['ATELIER SINTES', 'BOULANGERIE MARTIN', 'SCI DU PARC'])
+    expect(creation.getAttribute('aria-sort')).toBe('none')
+  })
+
+  // Vu en base le 09/12/2026 : une demande sans dossier (fiche article, mode de paiement) montrait « Dossier » seul et un
+  // rond « ouvrir » qui n'ouvrait rien. Faux si : l'un ou l'autre revient.
+  it('une demande sans dossier : ni « Dossier » vide sous le traitement, ni rond pour l\'ouvrir', async () => {
+    installerFauxPont({ 'EcranDemandes.Trouver': (): VueDemandes => ({
+      traitements: ['PROC_DEMANDE'], etats: [], total: 2, libellesTraitements: ['Demandes'],
+      lignes: [ligne('D1', '004151', false), { ...ligne('D2', '', false), utilisateur: '' }],
+    }) })
+    const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
+    await screen.findByText('Demande D2')
+    const [avec, sans] = rangees(container)
+    expect(avec!.querySelectorAll('.rig-lm-etages__bas').length).toBe(2)
+    expect(avec!.querySelector('.rig-lm-ouvrir')).not.toBeNull()
+    expect(sans!.querySelectorAll('.rig-lm-etages__bas').length).toBe(0)
+    expect(sans!.querySelector('.rig-lm-ouvrir')).toBeNull()
+  })
+
+  // /draft conv-2427, proposition 5 : cocher plusieurs demandes, puis agir sur elles. Faux si : cocher ouvre le dossier,
+  // le geste part pour une demande qui n'est pas en cours, ou la liste n'est pas relue.
+  it('cocher des demandes ne les ouvre pas ; « Supprimer l\'etat en cours » de la barre vise celles qui sont en cours', async () => {
+    const encore = new Set(['D2', 'D3'])
+    const pont = installerFauxPont({
+      'EcranDemandes.Trouver': (): VueDemandes => ({
+        traitements: ['PROC_DEMANDE'], etats: [], total: 3, libellesTraitements: ['Demandes'],
+        lignes: ['D1', 'D2', 'D3'].map((n) => ({ ...ligne(n, `00${n}`, false), enCours: encore.has(n) })),
+      }),
+      'EcranDemandes.SupprimerEtatEnCours': (numero: unknown) => {
+        encore.delete(numero as string)
+        return { fait: true, message: `La demande ${numero as string} n’est plus en cours (état inchangé).`, sansEcrivain: false, ids: [numero] }
+      },
+    })
+    const ouvrir = vi.fn()
+    const { container } = render(<EcranDemandes valides={[]} ouvrir={ouvrir} />)
+    await screen.findByText('Demande D3')
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la selection' })).toBeNull()
+    for (const n of ['D1', 'D2', 'D3']) fireEvent.click(screen.getByRole('checkbox', { name: `Cocher la demande ${n}` }))
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(rangees(container).map((r) => r.className.includes('rig-lm-cochee'))).toEqual([true, true, true])
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('true')
+    const barre = screen.getByRole('toolbar', { name: 'Actions sur la selection' })
+    expect(barre.textContent).toContain('3sélectionnées')
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer l’état en cours' }))
+    expect((await screen.findByRole('status')).textContent).toBe('2 demandes ne sont plus en cours.')
+    expect(pont.appels.mock.calls.filter((a) => a[0] === 'EcranDemandes.SupprimerEtatEnCours').map((a) => a[1])).toEqual(['D2', 'D3'])
+    await waitFor(() => expect(synthese(container)).toBe('3 affichee(s) sur 3 · 0 en cours · 3 en alerte'))
+    // Plus aucune demande cochee n'est en cours : le geste se grise.
+    expect((screen.getByRole('button', { name: 'Supprimer l’état en cours' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Vider la selection' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la selection' })).toBeNull()
   })
 
   it('une demande se lit par sa societe, son objet et son numero', () => {
@@ -225,7 +283,7 @@ describe('EcranDemandes ouvert depuis une affaire', () => {
     expect(await screen.findByText('SCI DU PARC')).toBeTruthy()
     expect(rangees(container)).toHaveLength(1)
     expect(container.querySelector('.rig-lm-identite__objet')!.textContent).toBe('Modification · 004176')
-    expect(container.querySelector('tbody td[title]')!.getAttribute('title')).toBe('Modification - SCI DU PARC · 004176')
+    expect(container.querySelector('.rig-lm-identite')!.closest('td')!.getAttribute('title')).toBe('Modification - SCI DU PARC · 004176')
     expect(pont.appels.mock.calls[0]![1]).toMatchObject({ critDemande: '004176' })
     expect((screen.getByLabelText('Demande') as HTMLInputElement).value).toBe('004176')
   })

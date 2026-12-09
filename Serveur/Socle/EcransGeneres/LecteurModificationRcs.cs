@@ -1,0 +1,94 @@
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+/// <summary>
+/// « Modification d'une société » (PROC_MB1, processus MB1 de RIG v2) : les demandes de modification d'une societe commerciale immatriculee a
+/// titre principal, arrivees au guichet ou venues du guichet unique (INPI). Mode d'emploi des lecteurs : LecteurEcran.cs. Plan-0b5d53ce, lot 32
+/// (07/12/2026).
+///
+/// SOURCE (ancien RIG) : la formalite est une DEMANDE (v2.DEMANDE, DMND_CODE_PROSS = « MB1 », MODELE_PROCESSUS 1181 de RIG_DEV, 44 etapes : extrait
+/// du chef conv-687, etapes-processus-1181-964-875.txt) que le moteur VB6 saisit, comme l'immatriculation (LecteurImmatriculation.cs). Lu dans
+/// RIG_DEV le 07/12/2026 : demandes MB1 creees depuis 2025, etats V 10 873, O 1 535, Q 780, N 122, I 5, T 3 ; 12 795 venues du guichet unique.
+/// Une demande porte son dossier des son arrivee (DMND_ID_DSRCS : la modification vise un dossier existant).
+///
+/// FILTRE : le code MB1 ; une demande supprimee (X) n'est pas une ligne. Ordre : ce qui reste a faire (arrivee, qualifiee, reservee), puis ce
+/// qui est commence, les reclamations, enfin ce qui est clos ; dans chaque bloc, la plus recente en tete.
+///
+/// REGLE D'ETAT (DMND_ETAT_DEMANDE -> etats du descripteur, Pont/EcransGeneres/Formalites.cs ; marches numerotees comme le descripteur) :
+///   A, Q, R      -> AFaire « À saisir » : aucune marche ;
+///   I, autre     -> EnCours « En cours » : la demande (0), le dossier (1) s'il est rattache ;
+///   N, W         -> EnAttente « Réclamation » : la demande et la reclamation (0, 8) -- « en réclamation » ou « en attente » ;
+///   V, T         -> Validee « Modifiée » : les marches obligatoires et le dossier (0, 1, 2, 6) ;
+///   O            -> Rejetee « Refusée » : la demande et le refus (0, 8).
+/// </summary>
+internal sealed class LecteurModificationRcs : ILecteurEcran
+{
+    public string Procedure => "PROC_MB1";
+
+    /// <summary>Le code processus de RIG v2 que cet ecran saisit (MODELE_PROCESSUS 1181 « Modification société commerciale principale »).</summary>
+    internal const string CodeProcessus = "MB1";
+
+    private const string Requete = """
+        SELECT TOP (@plafond)
+               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
+               d.DMND_DATE_VALIDATION, s.NumeroGestion, s.Siren, e.Denomination,
+               COUNT(*) OVER () AS Total
+        FROM v2.DEMANDE AS d
+        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        WHERE d.DMND_CODE_PROSS = 'MB1' AND d.DMND_ETAT_DEMANDE <> 'X'
+        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
+                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+                      ELSE 1 END,
+                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
+
+    /// <summary>Les marches qu'une MB1 validée a faites : les obligatoires du descripteur (« Demande reçue », « Évènements », « Facturation ») et
+    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 6];
+
+    /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
+    internal const int MarcheReclamation = 8;
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
+        var gestion = FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"));
+        var (etat, faites) = Etat(etatV2, gestion.Length > 0);
+        var creee = FormeLigne.DateDe(r, "DMND_DATE_CREATION");
+        var close = FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") ?? creee;
+        var quand = etat switch
+        {
+            "Validee" => $"modifiée le {FormeLigne.Date(close)}",
+            "EnAttente" => etatV2 == "W" ? "en attente" : "en réclamation",
+            "Rejetee" => $"refusée le {FormeLigne.Date(close)}",
+            _ => creee is null ? "" : $"reçue le {FormeLigne.Date(creee)}",
+        };
+        var siren = FormeLigne.Siren(FormeLigne.Texte(r, "Siren"));
+        var precisions = FormeLigne.Joindre($"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}",
+            gestion.Length > 0 ? $"dossier {gestion}" : null, siren.Length > 0 ? $"SIREN {siren}" : null, quand);
+        var nom = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } denomination ? denomination
+                : FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nomDemande ? nomDemande
+                : $"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}";
+        return new LigneLue(nom, precisions, LecteurImmatriculation.Origine(FormeLigne.Texte(r, "DMND_NUM_LIAISON")), etat, faites)
+        {
+            Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
+        };
+    }
+
+    /// <summary>La regle d'etat (en tete du fichier).</summary>
+    internal static (string Etat, int[] Faites) Etat(string etatV2, bool avecDossier) => etatV2 switch
+    {
+        "A" or "Q" or "R" => ("AFaire", []),
+        "V" or "T" => ("Validee", Obligatoires),
+        "N" or "W" => ("EnAttente", [0, MarcheReclamation]),
+        "O" => ("Rejetee", [0, MarcheReclamation]),
+        _ => ("EnCours", avecDossier ? [0, 1] : [0]),
+    };
+}

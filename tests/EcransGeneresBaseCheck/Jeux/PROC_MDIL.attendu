@@ -108,6 +108,7 @@ BANC ROF 35 · 2001 B 00035 | Dossier RCS 2001 B 00035 · S123-131 · 1 relance 
 BANC ROF 32 · 2001 B 00032 | Dossier RCS 2001 B 00032 · S123-131 · 1 relance | Avec relance | AFaire | []
 # Lot 14 du plan-0b5d53ce : les diligences des retours de notification demat (PROC_RNSURVDEMAT.sql, dossiers 1999B004xx), par leur
 # action ; 1400426 n'a ni action ni exercice : absente.
+SURV THETA SARL · SIREN 514 004 008 | Dossier RCS 1999 B 00408 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
 SURV ETA SARL · SIREN 514 004 007 | Dossier RCS 1999 B 00407 · Activité réglementée · 1 relance | Avec relance | AFaire | []
 SURV EPSILON SARL · SIREN 514 004 005 | Dossier RCS 1999 B 00405 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
 SURV DELTA SAS · SIREN 514 004 004 | Dossier RCS 1999 B 00404 · Activité réglementée · 1 relance | Avec relance | AFaire | []

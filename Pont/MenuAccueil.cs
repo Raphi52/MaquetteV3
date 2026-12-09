@@ -70,10 +70,20 @@ public static class MenuAccueil
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
                 new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
-                new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
-                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
                 new("Édition interne d'un Kbis", "extrait Kbis a usage interne",     "PROC_XEX")
+            ])
+        ]),
+        // MB1 (lot 32 du plan-0b5d53ce, 07/12/2026) : « Formalités » etait a huit ecrans, le maximum de MenuGestesCheck, et une operation n'a
+        // qu'une liste (EcransGeneresCheck) ; comme les Surveillances du lot 14, une operation a elles : les ecrans d'un dossier deja
+        // immatricule -- le voir, le modifier (MB1), ses diligences. Les Mentions en marge restent aux Formalites (EcransGeneresCheck).
+        new("Dossiers RCS", "rcs", "M",
+        [
+            new("",
+            [
+                new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
+                new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL")
             ])
         ]),
         // DCA, DCADEMAT.
@@ -230,6 +240,22 @@ public static class MenuAccueil
                 new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
                 new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
             ])
+        ]),
+        // Les clients et les tiers payeurs d'Expresso (lot 21 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste et la fiche des
+        // clients en compte (CLIGESTION), la balance (CLIBALANCE), le relevé (CLIRELEVE), les factures impayées par lot (RELFACIMP), les tiers payeurs (PAYEURLISTE).
+        // fix-ok: cause mesurée (MenuGestesCheck, 05/12/2026 : « Expresso garde entre 3 et 8 ecrans (lu : 9) ») : les cinq écrans font une opération à part,
+        // « Clients » (domaine compta, comme Expresso), une liste sans titre. PROC_GCLIENT, PROC_RELCLI et PROC_GESTTIERSPAYEURS étaient dans Retires
+        // (ménage du 03/12, 4beff5fb) ; leur rangement ici est la décision de l'utilisateur (« Expresso EN ENTIER », 03/12/2026).
+        new("Clients", "compta", "L",
+        [
+            new("",
+            [
+                new("Clients en compte",      "la liste et la fiche des clients",   "PROC_GCLIENT"),
+                new("Balance des clients",    "le solde de chaque client en compte","PROC_CLIBALANCE"),
+                new("Relevé de compte",       "les relevés des clients en compte",  "PROC_RELCLI"),
+                new("Factures impayées",      "relancer les factures par lot",      "PROC_FIMP"),
+                new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
+            ])
         ])
     ];
 
@@ -314,7 +340,6 @@ public static class MenuAccueil
         "PROC_STATCA", // Statistiques cour d'appel
         "PROC_NUMEROS_MANQUANTS", // Numeros manquants
         "PROC_FACTREEDIT", // Refacturation
-        "PROC_RELCLI", // Releve de compte
         "PROC_INPIPAY", // Reversements INPI
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
@@ -333,7 +358,6 @@ public static class MenuAccueil
         "PROC_GDEST_INST", // Destinataires institutionnels
         "PROC_RAPPACTEUR", // Rapprocher des acteurs
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
-        "PROC_GCLIENT", // Clients
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
         "PROC_GESTDATE", // Dates de travail
@@ -352,7 +376,6 @@ public static class MenuAccueil
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
         "PROC_GESTBANQ", // Banques
-        "PROC_GESTTIERSPAYEURS", // Tiers payeurs
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

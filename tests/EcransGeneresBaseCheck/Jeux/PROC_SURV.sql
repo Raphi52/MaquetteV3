@@ -1,7 +1,8 @@
 -- Jeu de LecteurConsoleSurveillances et EcrivainConsoleSurveillances (« Console des surveillances », PROC_SURV), lot 14 du
 -- plan-0b5d53ce (04/12/2026). Parametres 14003xx. Ce qui est retenu ou ecarte, et pourquoi : PROC_SURV.attendu.
 -- Les gestions, les trois groupes et les natures SAGREM, S123-125, S123-136 sont poses par PROC_RNSURVDEMAT.sql (joue avant) ; SDBE et
--- son groupe 1 par PROC_DBE_RELANCE.sql, completes ici ; SDCA, SDUREE, S123-124 et deux natures ecartees sont ajoutees. Les libelles de
+-- son groupe 1 par PROC_DBE_RELANCE.sql, completes ici ; SDCA, SDUREE, S123-124, SPERT et deux natures ecartees sont ajoutees (SPERT :
+-- refus du chef, lot 31 ; groupe 1 et gestion 1 poses ici comme pour SAGREM, NON lus de RIG_DEV). Les libelles de
 -- SDCA et SDBE restent vides : « Diligences RCS » (PROC_MDIL.attendu) les montre par leur code. Aucun autre ecran ne lit les indicateurs
 -- ni les parametres de groupe. Tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 04/12/2026).
 IF OBJECT_ID(N'v2.NATURE_DILIGENCE_INDICATEURS') IS NULL
@@ -20,7 +21,7 @@ UPDATE v2.NATURE_DILIGENCE SET R_NATUREDILI_ID_NDILGEST = 1, R_NATUREDILI_UTILIS
 -- SNOSAI, non utilisable en saisie : ecartees -- jumeaux retenus SDCA et SDUREE.
 INSERT INTO v2.NATURE_DILIGENCE (R_NATUREDILI_VALEUR, R_NATUREDILI_LIBELLE_ECRAN, R_NATUREDILI_ID_NDILGRP, R_NATUREDILI_ID_NDILGEST,
                                  R_NATUREDILI_UTILISABLE_SAISIE)
-SELECT v.n, v.l, v.g, v.ge, v.u FROM (VALUES (''SDCA'', NULL, 1, 1, 1), (''SDUREE'', ''Durée de la société expirée'', 2, 1, 1),
+SELECT v.n, v.l, v.g, v.ge, v.u FROM (VALUES (''SDCA'', NULL, 1, 1, 1), (''SPERT'', NULL, 1, 1, 1), (''SDUREE'', ''Durée de la société expirée'', 2, 1, 1),
     (''S123-124'', ''Commerçant décédé'', 3, 2, 1), (''SNONVIS'', ''Surveillance cachée du banc 14'', 1, 1, 1),
     (''SNOSAI'', ''Surveillance hors saisie du banc 14'', 2, 1, 0)) AS v (n, l, g, ge, u)
 WHERE NOT EXISTS (SELECT 1 FROM v2.NATURE_DILIGENCE AS x WHERE x.R_NATUREDILI_VALEUR = v.n);

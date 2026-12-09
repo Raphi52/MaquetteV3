@@ -26,15 +26,25 @@
 // ligne porte le menu de la grille de RIG v2 (OPE_RESULTATS.tsmiDeleteEtatEnCoursDemande_Click), offert pour une demande EN COURS ;
 // le pont le fait ecrire par le serveur (Pont/EcranDemandesBase.cs, Serveur/Socle/EcransMain/EcritureDemandes.cs). Fait, la liste est
 // RELUE ; refuse, le motif s'affiche en refus.
+//
+// UNE CARTE PAR DEMANDE (/draft du 09/12/2026, conv-2427 : « Capture resserree » + la selection de la 5 + la barre
+// d'en-tete noire de la 6). Chaque demande est une carte de 44 px a deux etages : l'etat en tete, la societe en gras
+// sur « objet · numero », le traitement sur « Dossier N », la date de creation sur l'utilisateur ; au bout, le rond
+// « ouvrir », le menu « … » et le chevron. Les titres Etat, Demande, Traitement et Creation trient la liste affichee
+// (la colonne triee en accent). Une case ronde coche plusieurs demandes ; la barre noire agit alors sur elles :
+// « Supprimer l'etat en cours » (sur celles qui sont en cours) et « Exporter la selection ». Le traitement se lit en
+// texte, plus en pastille de couleur, comme la maquette choisie.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { dateSaisie, useNombreSaisi } from '../saisie'
 import type { ContexteDossierVue } from '../plan/types'
 import {
-  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille,
-  PiedListe, PointEtat, VuesListe, exporterCsv, normaliser, useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
+  BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDeuxEtages, CelluleIdentite, EnteteCase,
+  EnteteListe, LigneDetail, ListeModerne, MenuLigne, PiedListe, PointEtat, VuesListe, exporterCsv, normaliser, useSelectionListe,
+  useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
+import { EnteteTriable } from '../composants/EnteteTriable'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
@@ -133,20 +143,18 @@ function vuesPreposees(etats: readonly string[]): VueEnregistree<CriteresDemande
     : VuesPrereglees.map((v) => (v.cle === 'validees' ? { ...v, criteres: { ...v.criteres, critEtats: [validee] } } : v))
 }
 
-/**
- * La teinte de chaque traitement connu, une par traitement et dans le sens de la Recherche d'affaires (judiciaire
- * ardoise, radiation rouge, cloture gris). Le cycle sur cinq teintes donnait la meme couleur a « Demandes » et
- * « Actes numerises », a « Archivage / radiation » et « Depots judiciaires » (capture orange du lot 3, 24/11/2026).
- * La cle est le NOM du traitement, celui que la liste montre (Pont/EcranDemandes.cs, LibelleTraitement) : un ecran
- * ne porte aucun code interne, seul l'aiguillage aiguille par code (tests/NomMetierCheck).
- * fix-ok: NomMetierCheck rouge sur la premiere version, cles = codes internes ; cles passees aux noms affiches.
- */
-const TeinteTraitement: Record<string, Teinte> = {
-  Demandes: 'bleu', 'Depots judiciaires': 'ardoise', 'Archivage / radiation': 'rouge', Cloture: 'gris',
-  'Actes numerises': 'violet', 'Arrivee du courrier': 'vert', BODACC: 'orange',
+/** Les colonnes qui trient la liste affichee, et la valeur comparee de chacune. */
+type CleTri = 'etat' | 'demande' | 'traitement' | 'creation'
+/** « 01/09/2026 » se compare en « 20260901 » ; un texte d'une autre forme, tel quel. */
+const dateTriable = (jour: string) => jour.replace(/^(\d{2})\/(\d{2})\/(\d{4})/, '$3$2$1')
+const ValeurDeTri: Record<CleTri, (d: LigneDemande) => string> = {
+  etat: (d) => normaliser(d.etat),
+  demande: (d) => normaliser(identiteDemande(d.nom).societe),
+  traitement: (d) => normaliser(d.traitementLibelle),
+  creation: (d) => dateTriable(d.creation),
 }
-/** Un traitement que la liste ne connait pas encore : une teinte selon son rang dans la liste des codes. */
-const TeintesTraitement: Teinte[] = ['bleu', 'violet', 'ardoise', 'vert', 'orange']
+const ColonnesTriables: ReadonlyArray<readonly [libelle: string, cle: CleTri]> =
+  [['Etat', 'etat'], ['Demande', 'demande'], ['Traitement', 'traitement'], ['Creation', 'creation']]
 
 /** La societe et l'objet d'une demande : « Modification - SCI DU PARC » -> SCI DU PARC, Modification. */
 export function identiteDemande(nom: string): { societe: string; objet: string } {
@@ -154,7 +162,7 @@ export function identiteDemande(nom: string): { societe: string; objet: string }
   return tiret < 0 ? { societe: nom, objet: '' } : { societe: nom.slice(tiret + 3), objet: nom.slice(0, tiret) }
 }
 
-/** Les colonnes du tableau a une ligne : chevron, Demande, Traitement, Etat, Creation, Utilisateur, menu. */
+/** Les colonnes de la carte : case, Etat, Demande, Traitement, Creation (et utilisateur), actions, chevron. */
 const NbColonnes = 7
 
 export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcranDemandes) {
@@ -202,15 +210,28 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
     return () => { perime = true }
   }, [critDemande, critClient, critProcessus, critDu, critAu, critEtats, critAlerte, critEnCours, topMax.valeur, clefValides, relecture])
 
-  /** Le geste du menu : ecrit par le serveur ; fait, la liste relit la base. */
-  async function supprimerEtatEnCours(numero: string) {
-    try {
-      const r = await appeler<ResultatGesteVue>('EcranDemandes.SupprimerEtatEnCours', numero)
-      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
-    } catch {
-      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est modifié." })
+  /**
+   * Le geste du menu, ou de la barre de selection sur plusieurs demandes : ecrit par le serveur, une demande apres
+   * l'autre ; une demande faite au moins, la liste relit la base. Un refus s'affiche en refus, avec son motif.
+   */
+  async function supprimerEtatEnCours(numeros: readonly string[]) {
+    const dits: string[] = []
+    const refus: string[] = []
+    let faits = 0
+    for (const numero of numeros) {
+      try {
+        const r = await appeler<ResultatGesteVue>('EcranDemandes.SupprimerEtatEnCours', numero)
+        if (r.fait) faits++
+        if (r.fait || r.sansEcrivain) dits.push(r.message)
+        else refus.push(r.message)
+      } catch {
+        refus.push(numeros.length === 1 ? "Le pont n'a pas répondu : rien n'est modifié."
+                                        : `${numero} : le pont n'a pas répondu, rien n'est modifié.`)
+      }
     }
+    if (refus.length > 0) setAnnonce({ refus: refus.join(' ') })
+    else setAnnonce(faits > 1 ? `${faits} demandes ne sont plus en cours.` : dits[0] ?? null)
+    if (faits > 0) setRelecture((n) => n + 1)
   }
 
   const trouvees = vue?.lignes ?? []
@@ -258,20 +279,27 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const enCours = affichees.filter((d) => d.enCours).length
   const alertes = affichees.filter((d) => d.alerte).length
   const etats = vue?.etats ?? []
-  const traitements = vue?.traitements ?? []
-  const teinteTraitement = (dem: LigneDemande): Teinte => {
-    const connue = TeinteTraitement[dem.traitementLibelle]
-    if (connue) return connue
-    const rang = traitements.indexOf(dem.traitement)
-    return rang < 0 ? 'gris' : TeintesTraitement[rang % TeintesTraitement.length]!
-  }
 
-  function exporter() {
-    exporterCsv('demandes.csv',
+  // Le tri par les titres de colonnes : sur la liste AFFICHEE ; null = l'ordre rendu par le pont.
+  const [tri, setTri] = useState<{ cle: CleTri; ascendant: boolean } | null>(null)
+  const trier = (cle: string) => setTri((avant) => (avant?.cle === cle ? { cle, ascendant: !avant.ascendant }
+                                                                         : { cle: cle as CleTri, ascendant: true }))
+  const rangees = tri === null ? affichees : [...affichees].sort((a, b) => {
+    const ecart = ValeurDeTri[tri.cle](a).localeCompare(ValeurDeTri[tri.cle](b))
+    return tri.ascendant ? ecart : -ecart
+  })
+
+  // Les demandes cochees, dans l'ordre affiche.
+  const selection = useSelectionListe(rangees.map((d) => d.numero))
+  const cochees = rangees.filter((d) => selection.estCochee(d.numero))
+  const cocheesEnCours = cochees.filter((d) => d.enCours)
+
+  function exporter(lignes: readonly LigneDemande[], fichier: string) {
+    exporterCsv(fichier,
       ['N Demande', 'Nom de la demande', 'N Dossier', 'Siren', 'Client', 'Traitement', 'Etat', 'En cours',
        'Date de creation', 'Date de validation', 'Utilisateur'],
-      affichees.map((d) => [d.numero, d.nom, d.dossier, d.siren, d.client, d.traitementLibelle, d.etat, d.enCours ? 'oui' : '',
-                            d.creation, d.validation, d.utilisateur]))
+      lignes.map((d) => [d.numero, d.nom, d.dossier, d.siren, d.client, d.traitementLibelle, d.etat, d.enCours ? 'oui' : '',
+                         d.creation, d.validation, d.utilisateur]))
   }
 
   return (
@@ -385,50 +413,60 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
         <VuesListe vues={vues.map((v, i) => ({ cle: v.cle, libelle: v.libelle, compte: comptes?.[i] }))} active={vueActive}
                    choisir={(cle) => { const v = vues.find((x) => x.cle === cle); if (v) poserCriteres(v.criteres) }}
                    enregistrer={enregistrerVue}>
-          <button type="button" className="rig-lm-outil" disabled={affichees.length === 0} onClick={exporter}>Exporter</button>
+          <button type="button" className="rig-lm-outil" disabled={affichees.length === 0}
+                  onClick={() => exporter(affichees, 'demandes.csv')}>Exporter</button>
         </VuesListe>
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '20%' }} /><col style={{ width: '14%' }} />
-              <col style={{ width: '12%' }} /><col style={{ width: '13%' }} /><col style={{ width: 34 }} />
+              <col style={{ width: 34 }} /><col style={{ width: '13%' }} /><col /><col style={{ width: '22%' }} />
+              <col style={{ width: '14%' }} /><col style={{ width: 62 }} /><col style={{ width: 38 }} />
             </colgroup>
             <thead>
               <tr>
-                <th aria-label="Deplier"></th>
-                <th>Demande</th>
-                <th>Traitement</th>
-                <th>Etat</th>
-                <th>Date de creation</th>
-                <th>Utilisateur</th>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} />
+                {ColonnesTriables.map(([libelle, cle]) => (
+                  <EnteteTriable key={cle} libelle={libelle} cle={cle} cleActive={tri?.cle ?? null} ascendant={tri?.ascendant ?? true}
+                                 trier={trier} />
+                ))}
                 <th aria-label="Actions"></th>
+                <th aria-label="Deplier"></th>
               </tr>
             </thead>
             <tbody>
-              {affichees.map((dem, i) => {
+              {rangees.map((dem, i) => {
                 const cle = `${i}:${dem.numero}`
                 const estOuverte = ouverte === cle
+                const cochee = selection.estCochee(dem.numero)
                 const { societe, objet } = identiteDemande(dem.nom)
                 const ouvrirDossier: ActionLigne = { libelle: 'Ouvrir le dossier', fort: true, agir: () => ouvrir(dem.dossier) }
-                const classes = [dem.alerte ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
+                const classes = [dem.alerte ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : '']
+                  .filter(Boolean).join(' ')
                 return (
                   <Fragment key={cle}>
                   <tr className={classes || undefined} onClick={() => ouvrir(dem.dossier)}>
-                    <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
-                    <CelluleIdentite nom={societe} titre={`${dem.nom} · ${dem.numero}`}
-                                     objet={<>{objet}{objet !== '' ? ' · ' : ''}<span>{dem.numero}</span></>} />
-                    <td title={dem.traitementLibelle}><Pastille teinte={teinteTraitement(dem)}>{dem.traitementLibelle}</Pastille></td>
+                    <CelluleCase cochee={cochee} basculer={() => selection.basculer(dem.numero)} libelle={`Cocher la demande ${dem.numero}`} />
                     <td title={dem.etat}><PointEtat teinte={teinteDEtat(dem.etat)}>{dem.etat}</PointEtat></td>
-                    <td className="rig-table__mono">{dem.creation}</td>
-                    <td title={dem.utilisateur}>{dem.utilisateur}</td>
-                    <td className="rig-lm-cellule-menu">
-                      <MenuLigne libelle={`Actions de la demande ${dem.numero}`} actions={[
-                        ouvrirDossier,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
-                        { libelle: 'Supprimer l’état en cours', desactive: !dem.enCours, agir: () => { void supprimerEtatEnCours(dem.numero) } },
-                      ]} />
+                    <CelluleIdentite avatar={false} nom={societe} titre={`${dem.nom} · ${dem.numero}`}
+                                     objet={<>{objet}{objet !== '' ? ' · ' : ''}<span>{dem.numero}</span></>} />
+                    {/* Une demande sans dossier (fiche article, mode de paiement : vu en base le 09/12/2026) n'a ni
+                        « Dossier » vide dessous ni rond « ouvrir » : il n'y a rien a ouvrir. */}
+                    <CelluleDeuxEtages haut={dem.traitementLibelle} bas={dem.dossier !== '' ? `Dossier ${dem.dossier}` : undefined}
+                                       titre={dem.traitementLibelle} />
+                    <CelluleDeuxEtages mono haut={dem.creation} bas={dem.utilisateur !== '' ? dem.utilisateur : undefined}
+                                       titre={dem.utilisateur !== '' ? `${dem.creation} · ${dem.utilisateur}` : dem.creation} />
+                    <td className="rig-lm-cellule-actions">
+                      <div className="rig-lm-actions">
+                        {dem.dossier !== '' && <BoutonOuvrir libelle={`Ouvrir le dossier ${dem.dossier}`} agir={() => ouvrir(dem.dossier)} />}
+                        <MenuLigne libelle={`Actions de la demande ${dem.numero}`} actions={[
+                          ouvrirDossier,
+                          { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                          { libelle: 'Supprimer l’état en cours', desactive: !dem.enCours, agir: () => { void supprimerEtatEnCours([dem.numero]) } },
+                        ]} />
+                      </div>
                     </td>
+                    <CelluleChevron aDroite ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                   </tr>
                   {estOuverte && (
                     <LigneDetail colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
@@ -458,6 +496,15 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
+          { libelle: 'Supprimer l’état en cours', desactive: cocheesEnCours.length === 0,
+            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 7v4.5M9.5 7v4.5M4.5 4.5l.7 9h5.6l.7-9M6.2 4.5V2.8h3.6v1.7" /></svg>,
+            agir: () => { void supprimerEtatEnCours(cocheesEnCours.map((d) => d.numero)) } },
+          { libelle: 'Exporter la selection',
+            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" /></svg>,
+            agir: () => exporter(cochees, 'demandes-selection.csv') },
+        ]} />
 
         <PiedListe aide="Clic sur une demande pour ouvrir son dossier.">
           <span><b>{affichees.length}</b>{affichees.length > 1 ? ' demandes affichees' : ' demande affichee'}</span>

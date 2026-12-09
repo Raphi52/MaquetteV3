@@ -26,6 +26,16 @@
 //   </ListeModerne>
 // Une liste sans affaire (factures, comptes…) prend les briques dont elle a besoin, pas toutes.
 //
+// UNE CARTE PAR LIGNE (/draft du 09/12/2026, conv-2427 : « Capture resserree » + la selection de la 5 + la barre
+// d'en-tete noire de la 6). La feuille fait de chaque rangee de .rig-lm-table une carte de 44 px a deux etages,
+// posee sur le fond de l'ecran, sous une barre d'en-tete noire dont la colonne triee (EnteteTriable) est en accent.
+// Briques de cette maniere, a prendre par l'ecran qui en a l'usage :
+//   <CelluleDeuxEtages haut bas mono? />              « Demandes » en gras, « Dossier 004176 » en gris dessous
+//   <td className="rig-lm-cellule-actions"><div className="rig-lm-actions"><BoutonOuvrir/><MenuLigne/></div></td>
+//   <CelluleChevron aDroite />                       le chevron en bout de carte (bas / haut), comme la maquette
+//   useSelectionListe(cles) + <EnteteCase/> + <CelluleCase/> (rangee cochee : classe rig-lm-cochee)
+//   <BarreSelection nombre actions vider />           la barre noire des actions sur les lignes cochees
+//
 // Les outils communs, a prendre ICI plutot qu'a recopier dans l'ecran (lot 8 du plan : chaque ecran les recopiait) ;
 // fix-ok: chaque manque a ete mesure par un lot (civilite « Mme LEROY » -> ML au lot 2, 17 copies de normaliser, 6 de vues).
 //   normaliser(texte)                    cle sans casse ni accents du filtre « Aller a… »
@@ -56,6 +66,8 @@ export interface ActionLigne {
   /** Le bouton principal (« Ouvrir ») : plein, le seul de la ligne. */
   fort?: boolean | undefined
   desactive?: boolean | undefined
+  /** Un pictogramme devant le libelle, dans la barre de selection. */
+  icone?: ReactNode
 }
 
 // ---------------------------------------------------------------- le cadre
@@ -571,17 +583,47 @@ export interface ProprietesCelluleIdentite {
   titre?: string | undefined
 }
 
-/** La cellule « qui » : avatar rond d'initiales (teinte stable tiree du nom), nom en gras, objet en gris. */
+/** La cellule « qui » : avatar rond d'initiales (teinte stable tiree du nom), nom en gras, objet en gris DESSOUS. */
 export function CelluleIdentite({ nom, objet, apres, titre, avatar = true }: ProprietesCelluleIdentite) {
   return (
     <td title={titre}>
       <div className="rig-lm-identite">
         {avatar && <span className={`rig-lm-avatar rig-lm-avatar--${rangAvatar(nom)}`} aria-hidden="true">{initiales(nom)}</span>}
-        <b className="rig-lm-identite__nom">{nom}</b>
-        {objet !== undefined && <span className="rig-lm-identite__objet">{objet}</span>}
+        <span className="rig-lm-identite__textes">
+          <b className="rig-lm-identite__nom">{nom}</b>
+          {objet !== undefined && <span className="rig-lm-identite__objet">{objet}</span>}
+        </span>
         {apres}
       </div>
     </td>
+  )
+}
+
+/** Une cellule a deux etages : le haut en gras (un traitement, une date), le bas en gris (le dossier, l'utilisateur). */
+export function CelluleDeuxEtages({ haut, bas, titre, mono = false }: {
+  haut: ReactNode
+  bas?: ReactNode
+  titre?: string | undefined
+  /** Le haut en chasse fixe : une date, un numero. */
+  mono?: boolean | undefined
+}) {
+  return (
+    <td title={titre}>
+      <div className={mono ? 'rig-lm-etages rig-lm-etages--mono' : 'rig-lm-etages'}>
+        <b className="rig-lm-etages__haut">{haut}</b>
+        {bas !== undefined && <span className="rig-lm-etages__bas">{bas}</span>}
+      </div>
+    </td>
+  )
+}
+
+/** Le rond « ouvrir » d'une carte : il ouvre sans choisir la ligne (son clic ne remonte pas a la rangee). */
+export function BoutonOuvrir({ libelle, agir }: { libelle: string; agir: () => void }) {
+  return (
+    <button type="button" className="rig-lm-ouvrir" aria-label={libelle} title={libelle}
+            onClick={(e) => { e.stopPropagation(); agir() }} onDoubleClick={(e) => e.stopPropagation()}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6.5 5H11v4.5" /></svg>
+    </button>
   )
 }
 
@@ -610,17 +652,115 @@ export function MontantBarre({ valeur, max, texte }: { valeur: number; max: numb
   )
 }
 
-/** La premiere cellule : le chevron qui deplie la ligne. Son clic ne choisit pas la ligne et n'ouvre rien. */
-export function CelluleChevron({ ouverte, basculer }: { ouverte: boolean; basculer: () => void }) {
+/**
+ * Le chevron qui deplie la ligne. Son clic ne choisit pas la ligne et n'ouvre rien. En premiere cellule, il pointe a
+ * droite (ouvert : en bas) ; en bout de carte (aDroite), il pointe en bas (ouvert : en haut), comme la maquette.
+ */
+export function CelluleChevron({ ouverte, basculer, aDroite = false }: { ouverte: boolean; basculer: () => void; aDroite?: boolean }) {
+  const trace = aDroite ? (ouverte ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5')
+                        : (ouverte ? 'M2.5 4.5 6 8l3.5-3.5' : 'M4.5 2.5 8 6l-3.5 3.5')
   return (
-    <td className="rig-lm-cellule-chevron">
+    <td className={aDroite ? 'rig-lm-cellule-chevron rig-lm-cellule-chevron--droite' : 'rig-lm-cellule-chevron'}>
       <button type="button" className="rig-lm-chevron" aria-expanded={ouverte} aria-label={ouverte ? 'Replier la ligne' : 'Deplier la ligne'}
               onClick={(e) => { e.stopPropagation(); basculer() }} onDoubleClick={(e) => e.stopPropagation()}>
-        <svg viewBox="0 0 12 12" aria-hidden="true">
-          <path d={ouverte ? 'M2.5 4.5 6 8l3.5-3.5' : 'M4.5 2.5 8 6l-3.5 3.5'} />
-        </svg>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d={trace} /></svg>
       </button>
     </td>
+  )
+}
+
+// ---------------------------------------------------------------- selection de plusieurs lignes
+
+export type EtatSelection = 'aucune' | 'partielle' | 'toutes'
+
+export interface SelectionListe {
+  /** Les cles cochees PARMI les lignes affichees, dans l'ordre de la liste. */
+  cochees: string[]
+  etat: EtatSelection
+  estCochee: (cle: string) => boolean
+  basculer: (cle: string) => void
+  /** Coche toutes les lignes affichees ; si elles l'etaient toutes, les decoche. */
+  basculerToutes: () => void
+  vider: () => void
+}
+
+/**
+ * Les lignes cochees d'une liste. Une ligne qui quitte la liste (filtre, nouvelle recherche, ligne supprimee) quitte
+ * la selection : les actions ne portent jamais sur une ligne que l'utilisateur ne voit plus.
+ */
+export function useSelectionListe(cles: readonly string[]): SelectionListe {
+  const [choisies, setChoisies] = useState<ReadonlySet<string>>(() => new Set())
+  const visibles = new Set(cles)
+  const restantes = [...choisies].filter((c) => visibles.has(c))
+  // La selection se resserre sur les lignes affichees : revenue apres un filtre, une ligne n'est plus cochee.
+  useEffect(() => {
+    if (restantes.length !== choisies.size) setChoisies(new Set(restantes))
+  })
+  const cochees = cles.filter((c) => choisies.has(c))
+  const etat: EtatSelection = cochees.length === 0 ? 'aucune' : cochees.length === cles.length ? 'toutes' : 'partielle'
+  return {
+    cochees,
+    etat,
+    estCochee: (cle) => visibles.has(cle) && choisies.has(cle),
+    basculer: (cle) => setChoisies((avant) => {
+      const apres = new Set(avant)
+      if (apres.has(cle)) apres.delete(cle)
+      else apres.add(cle)
+      return apres
+    }),
+    basculerToutes: () => setChoisies(etat === 'toutes' ? new Set() : new Set(cles)),
+    vider: () => setChoisies(new Set()),
+  }
+}
+
+const Coche = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
+
+/** La case ronde d'une rangee : la cocher ne choisit pas la ligne et n'ouvre rien. */
+export function CelluleCase({ cochee, basculer, libelle }: { cochee: boolean; basculer: () => void; libelle: string }) {
+  return (
+    <td className="rig-lm-cellule-case">
+      <button type="button" role="checkbox" aria-checked={cochee} aria-label={libelle}
+              className={cochee ? 'rig-lm-case rig-lm-case--cochee' : 'rig-lm-case'}
+              onClick={(e) => { e.stopPropagation(); basculer() }} onDoubleClick={(e) => e.stopPropagation()}>
+        {Coche}
+      </button>
+    </td>
+  )
+}
+
+/** La case de l'en-tete : coche toutes les lignes affichees, ou les decoche ; « mixed » quand une partie l'est. */
+export function EnteteCase({ etat, basculer }: { etat: EtatSelection; basculer: () => void }) {
+  const coche = etat === 'toutes' ? true : etat === 'partielle' ? 'mixed' : false
+  return (
+    <th className="rig-lm-cellule-case">
+      <button type="button" role="checkbox" aria-checked={coche} aria-label="Tout cocher"
+              className={etat === 'aucune' ? 'rig-lm-case' : 'rig-lm-case rig-lm-case--cochee'} onClick={basculer}>
+        {etat === 'partielle' ? <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6" /></svg> : Coche}
+      </button>
+    </th>
+  )
+}
+
+/**
+ * La barre noire des actions sur les lignes cochees, sous la liste : leur nombre, les actions de l'ecran, la croix
+ * qui vide la selection. Rien quand aucune ligne n'est cochee.
+ */
+export function BarreSelection({ nombre, actions, vider }: { nombre: number; actions: ActionLigne[]; vider: () => void }) {
+  if (nombre === 0) return null
+  return (
+    <div className="rig-lm-selection" role="toolbar" aria-label="Actions sur la selection">
+      <span className="rig-lm-selection__nombre">{nombre}</span>
+      <span>{nombre > 1 ? 'sélectionnées' : 'sélectionnée'}</span>
+      <span className="rig-lm-selection__filet" aria-hidden="true" />
+      {actions.map((a) => (
+        <button key={a.libelle} type="button" className="rig-lm-selection__action" disabled={a.desactive} onClick={a.agir}>
+          {a.icone}{a.libelle}
+        </button>
+      ))}
+      <button type="button" className="rig-lm-selection__vider" aria-label="Vider la selection" title="Vider la selection" onClick={vider}>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
+      </button>
+    </div>
   )
 }
 

@@ -93,37 +93,45 @@ public static class EcritureClients
         }
 
         var apres = new Dictionary<string, object?>(avant, StringComparer.Ordinal);
+        // Les contrôles de champs se RASSEMBLENT : chaque champ fautif passe en rouge, tous ensemble (lot 21 du plan-0b5d53ce, 05/12/2026). La clé
+        // de chaque erreur est le libellé nu du champ ; l'écran la traduit en « Section › libellé » (EcrivainClientsExpresso.ClesFiche).
+        var erreurs = new List<ChampEnErreur>();
         foreach (var (champ, colonne, longueur) in Textes)
             if (DemandeClotureeV2.Saisi(geste, champ) is { } v)
             {
-                if (v.Length > longueur) return IssueGeste.Refuser($"« {champ} » : {longueur} caractères au plus.");
+                if (v.Length > longueur) erreurs.Add(new ChampEnErreur(champ, $"« {champ} » : {longueur} caractères au plus."));
                 apres[colonne] = v.Length == 0 ? null : v;
             }
+        // Le montant se lit comme on le tape (« 1 500,00 » ou « 1500.00 ») : CriteresConsultation.Montant, le lecteur du socle.
         if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampProvision) is { } provision)
         {
-            if (provision.Length > 0 && !decimal.TryParse(provision, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
-                return IssueGeste.Refuser($"« {RoutesClients.ChampProvision} » n'est pas un montant : {provision}.");
-            apres["SeuilCompte"] = provision.Length == 0 ? null : decimal.Parse(provision, NumberStyles.Number, CultureInfo.InvariantCulture);
+            if (provision.Length == 0) apres["SeuilCompte"] = null;
+            else if (CriteresConsultation.Montant(provision) is { } montant) apres["SeuilCompte"] = montant;
+            else erreurs.Add(new ChampEnErreur(RoutesClients.ChampProvision, $"« {RoutesClients.ChampProvision} » n'est pas un montant : {provision}."));
         }
         if (DemandeClotureeV2.Saisi(geste, RoutesClients.ChampReleveFacture) is { } releve) apres["ReleveFacture"] = releve is "1" or "true" or "True" or "oui";
         string Texte(string c) => apres.GetValueOrDefault(c) as string ?? "";
 
-        // OPE_IDENTIFICATION : les obligatoires, l'état parmi A, B, S (OPE_CRITERES.cs:53-63), le compte et l'abrégé figés.
+        // OPE_IDENTIFICATION : les obligatoires, l'état parmi A, B, S (OPE_CRITERES.cs:53-63), le compte et l'abrégé figés. Chaque contrôle qui
+        // échoue range SA clé ; les contrôles suivent sans s'arrêter, pour que chaque champ fautif soit rouge d'un coup.
         foreach (var (champ, colonne) in new[] { (RoutesClients.ChampAbrege, "Abrege"), (RoutesClients.ChampNom, "Nom"), (RoutesClients.ChampGroupe, "Groupe"),
                                                  (RoutesClients.ChampEtat, "Statut") })
-            if (Texte(colonne).Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(champ));
-        if (Texte("NumeroCompte").Length == 0) return IssueGeste.Refuser("Le numéro du compte est obligatoire");
-        if (Texte("Statut") is not ("A" or "B" or "S")) return IssueGeste.Refuser($"État du compte inconnu : « {Texte("Statut")} » (A actif, B bloqué, S en sommeil).");
-        if (id is not null && Texte("NumeroCompte") != (avant["NumeroCompte"] as string ?? ""))
-            return IssueGeste.Refuser("Le numéro du compte d'un client enregistré ne se modifie pas.");
-        if (id is not null && Texte("Abrege") != (avant["Abrege"] as string ?? "") && avant["EtatEdi"] is string edi && edi.Length > 0 && edi != "1")
-            return IssueGeste.Refuser("L'abrégé d'un client transmis à Infogreffe ne se modifie pas.");
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_GROUPE_REF", ct))
+            if (Texte(colonne).Length == 0) erreurs.Add(new ChampEnErreur(champ, CreationV2.Obligatoire(champ)));
+        if (Texte("NumeroCompte").Length == 0) erreurs.Add(new ChampEnErreur(RoutesClients.ChampCompte, "Le numéro du compte est obligatoire"));
+        if (Texte("Statut") is { Length: > 0 } statut && statut is not ("A" or "B" or "S"))
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampEtat, $"État du compte inconnu : « {statut} » (A actif, B bloqué, S en sommeil)."));
+        if (id is not null && Texte("NumeroCompte").Length > 0 && Texte("NumeroCompte") != (avant["NumeroCompte"] as string ?? ""))
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampCompte, "Le numéro du compte d'un client enregistré ne se modifie pas."));
+        if (id is not null && Texte("Abrege").Length > 0 && Texte("Abrege") != (avant["Abrege"] as string ?? "") && avant["EtatEdi"] is string edi && edi.Length > 0 && edi != "1")
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, "L'abrégé d'un client transmis à Infogreffe ne se modifie pas."));
+        if (Texte("Groupe").Length > 0 && await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_GROUPE_REF", ct))
             await using (var r = await geste.LireAsync("SELECT 1 FROM v2.CLIENT_GROUPE_REF WHERE R_CLIENTGROU_VALEUR = @g", ct, new SqlParameter("@g", Texte("Groupe"))))
-                if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le groupe « {Texte("Groupe")} » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF).");
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a AND (@id IS NULL OR Id <> @id)", ct,
-                         new SqlParameter("@a", Texte("Abrege")), new SqlParameter("@id", (object?)id ?? DBNull.Value)))
-            if (await r.ReadAsync(ct)) return IssueGeste.Refuser(AbregeDejaPris);
+                if (!await r.ReadAsync(ct)) erreurs.Add(new ChampEnErreur(RoutesClients.ChampGroupe, $"Le groupe « {Texte("Groupe")} » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF)."));
+        if (Texte("Abrege").Length > 0)
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a AND (@id IS NULL OR Id <> @id)", ct,
+                             new SqlParameter("@a", Texte("Abrege")), new SqlParameter("@id", (object?)id ?? DBNull.Value)))
+                if (await r.ReadAsync(ct)) erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, AbregeDejaPris));
+        if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // Client.Sauve (:482-484) : les valeurs par défaut ; PROC_FCLIENT (:64-67) : la transmission à Infogreffe à refaire.
         // fix-ok: mesure au banc le 28/11/2026 (sonde PROC_GCLIENT, exception remontee) : « KeyNotFoundException : The given key 'ModePaiement'

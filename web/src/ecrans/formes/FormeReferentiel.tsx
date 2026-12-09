@@ -32,6 +32,9 @@
 // de section que l'ecrivain refuse (cle « Section › Libelle ») est rouge avec son message, sous une ligne modifiee comme sous une ligne neuve.
 // fix-ok: mesure le 04/12/2026 -- les deux <Sections> de cette grille ne recevaient pas rouges.erreurs (Sections l'accepte, commun.tsx:761-766) :
 // un refus d'EcrivainArticles sur « Historisation › Ajouter les versions » ne rougissait rien, seul le message du bas le disait.
+// PAR LOT (lot 21 du plan-0b5d53ce, 05/12/2026 ; exigence 2 du plan) : « Un dossier | Par lot » au-dessus de la table, comme une Fiche ou une
+// Saisie (d.parLot !== false). Par lot, ReferentielParLot.tsx coche des lignes, saisit leurs champs communs une fois et joue le geste sur chacune
+// (Modifier, Supprimer, un geste nomme), ou ajoute des lignes neuves (Ajouter). Le mode unitaire reste ici, inchange.
 
 import { Fragment, useEffect, useState } from 'react'
 import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
@@ -41,6 +44,8 @@ import {
   erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
   type VueLignesEcran,
 } from './commun'
+import { ReferentielParLot } from './ReferentielParLot'
+import { ChoixMode } from './SaisieParLot'
 
 const Tous = '\u0000tous'
 
@@ -105,6 +110,10 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const [texte, poserTexte] = useState('')
   const [groupe, poserGroupe] = useState(Tous)
   const [edition, poserEdition] = useState<Edition | null>(null)
+  // fix-ok: cause MESUREE (revue du lot 21 : « une fiche client ou tiers payeur ne passe pas par le lot ») : la forme Referentiel n'offrait pas le mode
+  // par lot que FormeFiche (lot 12) et FormeSaisie (lot 2) offrent ; ce choix et ReferentielParLot.tsx l'ajoutent, sans toucher au mode unitaire.
+  // Le mode « Par lot » (ChoixMode) : une table qui le propose (d.parLot) s'y traite ligne a ligne ou par lot.
+  const [parLot, poserParLot] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   // En rouge (lot 10 du plan-0b5d53ce, mecanisme du lot 1) : les cellules de la ligne en edition que l'ecrivain refuse, par libelle de colonne.
   const rouges = useErreurs()
@@ -260,6 +269,9 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     </Fragment>
   )
 
+  // Le mode par lot (ReferentielParLot) : apres tous les hooks de la grille, qui restent en place pour le mode unitaire.
+  if (d.parLot !== false && parLot) return <ReferentielParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
+
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Referentiel" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
@@ -270,6 +282,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         <VuesListe vues={[{ cle: Tous, libelle: 'Toutes', compte: lignes.length },
                           ...d.groupes.map((g) => ({ cle: g, libelle: g, compte: lignes.filter((l) => l.groupe === g).length }))]}
                    active={groupe} choisir={poserGroupe}>
+          {d.parLot !== false && <ChoixMode parLot={false} basculer={poserParLot} />}
           {/* Sans « Ajouter » quand la fiche RIG v2 n'ajoute pas de ligne (descripteur.ajout faux : Dates de travail). */}
           {d.ajout !== false && !modificationSeule(groupe) && (
             <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={edition?.cle === 'nouvelle'}

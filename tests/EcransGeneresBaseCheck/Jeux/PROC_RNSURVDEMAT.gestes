@@ -14,12 +14,12 @@ resultat: refuse
 message: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
 erreur: ligne 2C1400000004:1400424 = Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
 ---
-# Refus : un NPAI (retrait du role, mention d'office de cessation) n'est pas encore repris par RIG v3.
+# Refus : un NPAI d'injonction (ISAGREM, instance 1400443) : retrait du role et mention CES40 non repris par RIG v3 ; rien n'est ecrit.
 geste: Agir
 ids: 2C1400000003:1400423
 resultat: refuse
-message: NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
-erreur: ligne 2C1400000003:1400423 = NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
+message: NPAI d'une injonction : le retrait du rôle (par ordonnance ou par mention), la mention d'office CES40 selon la nature et leurs factures ne sont pas encore repris par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000003:1400423 = NPAI d'une injonction : le retrait du rôle (par ordonnance ou par mention), la mention d'office CES40 selon la nature et leurs factures ne sont pas encore repris par RIG v3 : décochez la ligne.
 ---
 # Refus : un pli deja valide n'est plus a valider.
 geste: Agir
@@ -43,9 +43,20 @@ geste: Agir
 ids: 2C1400000005:1400425
 valeur: Modalité de réception = NPAI
 resultat: refuse
-message: NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
-erreur: ligne 2C1400000005:1400425 = NPAI : le retrait du rôle et la mention d'office de cessation d'activité ne sont pas encore repris par RIG v3 : décochez la ligne.
+message: NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000005:1400425 = NPAI : la mention d'office de cessation CES40 (formalité RCS) et sa facture MOF ne sont pas encore reprises par RIG v3 : décochez la ligne.
 controle: SELECT LRARI_TYPE_DATE + '|' + ISNULL(LRARI_UTIL_MODIF, 'aucune') FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000005' => RECEPTION|aucune
+---
+# Refus : un pli de S123-125 recu, change a la main en « Incomplet ». RIG v2 traite ce retour comme un NPAI (NodeRetourLRAR.cs:66-72) :
+# mention d'office CES40 ; pas encore reprise, refus en rouge sans rien ecrire, meme dossier sans CES40 (1400408). Jumeau accepte : le
+# bloc « Valider quatre plis » (2C1400000005, S123-125 recu, valide en Reception).
+geste: Agir
+ids: 2C1400000010:1400428
+valeur: Modalité de réception = Incomplet
+resultat: refuse
+message: Retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 le traite comme un NPAI (mention d'office CES40), pas encore repris par RIG v3 : décochez la ligne.
+erreur: ligne 2C1400000010:1400428 = Retour « Incomplet » ou « Non réclamé » d'une S123-125 : RIG v2 le traite comme un NPAI (mention d'office CES40), pas encore repris par RIG v3 : décochez la ligne.
+controle: SELECT LRARI_TYPE_DATE + '|' + CASE WHEN LRARI_DATE_VALIDATION_RIG IS NULL THEN 'aucune' ELSE 'validee' END FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000010' => RECEPTION|aucune
 ---
 # Valider quatre plis. 2C1400000001 (injonction recue) : l'evenement RETOURNOT survenu a la reception, son texte, signification a
 # personne, et la date limite de depot INJLIMITE a un mois, liee. 2C1400000002 (non reclame, citation) : RETOURNOT, la citation notee
@@ -79,6 +90,7 @@ controle: SELECT MAX(DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS =
 lignes:
 Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
 ---
 # La modalite changee a la main (FT 622, OPE_RETOURLRAR_SURVEILLANCES.cs:219-221) : 2C1400000003, NPAI de La Poste, valide en « Non
 # réclamé » -- la solution de RIG v2 pour un non reclame d'une injonction SAGREM (ApresAvise CITA) : citation. Le pli garde la modalite
@@ -97,3 +109,4 @@ controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 140
 controle: SELECT MAX(DMND_NOM + '|' + DMND_ETAT_DEMANDE + '|' + DMND_NUM_INDICATIF) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' AND DMND_ID_DSRCS = 1400403 => LRAR Non réclamé 2C1400000003|V|1999SV00443
 lignes:
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
+Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []

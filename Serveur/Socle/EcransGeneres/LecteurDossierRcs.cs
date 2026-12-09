@@ -93,6 +93,16 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => Task.FromResult(new LignesLues([], 0));
 
+    // Les dossiers que retrouve un numero : le leur, leur SIREN, ou celui d'un de leurs DEPOTS (par ses actions RCS). Trois recherches
+    // par index (IX_DossierRcs_NumeroGestion, IX_DossierRcs_Siren, IX_ActionRegistre_Depot de REC-015) reunies en UNE liste d'identifiants.
+    // Cause mesuree (lot 33, plan-0b5d53ce) : « NumeroGestion = n OR Siren = n OR EXISTS (actions du dossier du depot n) » rejouait
+    // l'EXISTS pour chacun des dossiers (copie de dev : 10 496 passes sur une table de travail, 38 000 lectures de pages, contre 130 ici) ;
+    // sur une base plus grosse que la copie, c'est le delai SQL de 120 s. Les memes lignes sont rendues.
+    private static string DossiersDuNumero(string nom)
+        => $"s.Id IN (SELECT x.Id FROM rec.DossierRcs AS x WHERE x.NumeroGestion = {nom} " +
+           $"UNION SELECT x.Id FROM rec.DossierRcs AS x WHERE x.Siren = {nom} " +
+           $"UNION SELECT a.IdDossier FROM rec.ActionRegistre AS a JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = {nom})";
+
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var dossier = new List<string>();
@@ -103,8 +113,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         // Un numero (le champ de recherche, ou le critere « Numéro ») : dossier, SIREN, depot, non-inscrit, demande.
         void Numero(string valeur, string nom)
         {
-            dossier.Add($"(s.NumeroGestion = {nom} OR s.Siren = {nom} OR EXISTS (SELECT 1 FROM rec.ActionRegistre AS a " +
-                        $"JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE a.IdDossier = s.Id AND p.DPTRC_NUM_DEPOT = {nom}))");
+            dossier.Add(DossiersDuNumero(nom));
             nonInscrit.Add($"(n.NINSC_NUM_NON_INSCRIT = {nom} OR n.NINSC_NUM_SIREN = {nom})");
             demande.Add($"d.DMND_NUM_DEMANDE = {nom}");
             parametres.Add(new SqlParameter(nom, CriteresConsultation.Numero(valeur)));
@@ -122,8 +131,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         {
             // Le champ de recherche : le numero OU le nom.
             var t = recherche.Texte.Trim();
-            dossier.Add($"(s.NumeroGestion = @tn OR s.Siren = @tn OR {NomEntreprise} LIKE @tl OR EXISTS (SELECT 1 FROM rec.ActionRegistre AS a " +
-                        "JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE a.IdDossier = s.Id AND p.DPTRC_NUM_DEPOT = @tn))");
+            dossier.Add($"({DossiersDuNumero("@tn")} OR {NomEntreprise} LIKE @tl)");
             nonInscrit.Add($"(n.NINSC_NUM_NON_INSCRIT = @tn OR n.NINSC_NUM_SIREN = @tn OR {NomNonInscrit} LIKE @tl)");
             demande.Add("d.DMND_NUM_DEMANDE = @tn");
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(t)));

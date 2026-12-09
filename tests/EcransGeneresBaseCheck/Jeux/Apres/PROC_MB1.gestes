@@ -1,0 +1,128 @@
+# Les gestes de EcrivainModificationRcs qui FACTURENT ou NUMÉROTENT (lot 32 du plan-0b5d53ce), joués après tous les autres jeux (lot 16) : la
+# modification des dirigeants, le transfert du siège, la modification du capital, chacun avec ses évènements, sa facture, ses lignes d'édition
+# et son annonce BODACC ; puis la réclamation et le refus. Valeurs comparées aux MB1 de RIG_DEV lues le 07/12/2026 (EcrivainModificationRcs.cs).
+
+# DSTE (D2632001001, guichet unique) : DURAND Julie (DG) part, NOUVEAU Jean Marc devient directeur général. Comme la DSTE D2608301583 de RIG_DEV
+# (action 1549904) : un évènement DSTE, sa mention, l'inscription M, le dépôt A, le partant P au rang + 100000, le nouveau N, son casier IRC,
+# la facture 26-RCMPM + 26-44 + 833 + 26-52 (173,97 TTC), les éditions EFORMA1 1, FACT_3 2, KBISXML_1 3 (x3), CDAS_1 6, l'annonce B0003.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001001
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-15
+valeur: Dirigeants › Dirigeants qui partent = DG ; durand
+valeur: Dirigeants › Nouveau dirigeant = true
+valeur: Dirigeants › Fonction = DG
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Nouveau
+valeur: Dirigeants › Prénoms = Jean Marc
+valeur: Dirigeants › Date de naissance = 1975-05-20
+valeur: Dirigeants › Lieu de naissance = GRENOBLE
+valeur: Dirigeants › Département de naissance = 38
+valeur: Dirigeants › Nationalité = FRA
+valeur: Dirigeants › Domicile — voie = 5 rue Neuve
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Modification enregistrée dans la base du greffe : dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION, demande D2632001001 validée, arrivée 2026003201
+contient: évènement DSTE (départ de DURAND Julie (DG) ; arrivée de NOUVEAU Jean Marc (DG), casier judiciaire à interroger
+contient: 173,97
+contient: articles 26-RCMPM, 26-44, 833, 26-52
+contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis, certificat de dépôt des actes ; annonce BODACC B0003 à envoyer.
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 3201001 => V
+controle: SELECT CONCAT(EVNRC_CODE_EVENEMENT_RCS, '|', EVNRC_TEXTE_EVENEMENT) FROM v2.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = 3201001 => DSTE|Modification relative aux dirigeants d'une société du 15/11/2026
+controle: SELECT CONCAT(MNTOB_CODE_MENTION, '|', COUNT(*)) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 3201001 GROUP BY MNTOB_CODE_MENTION => DSTE|1
+controle: SELECT CONCAT(DRGNT_SUPPRIME, '|', DRGNT_MODIF_DIRIGEANT_CFE, '|', DRGNT_NUM_ORDRE, '|', DRGNT_ID_ACTRC) FROM v2.DIRIGEANT WHERE DRGNT_ID_DRGNT = 3201002 => 1|P|100002|3201001
+controle: SELECT CONCAT(g.DRGNT_FONCTION_DIRIGEANT, '|', g.DRGNT_NUM_ORDRE, '|', p.DRGPP_PATRONYME) FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT WHERE g.DRGNT_ID_ACTRC = 3201001 AND g.DRGNT_MODIF_DIRIGEANT_CFE = 'N' => DG|2|NOUVEAU
+controle: SELECT CSRJD_CODE_MOTIF FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = 3201001 => IRC
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001001' => 26-RCMPM,26-44,833,26-52
+controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001001' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201001 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rec.ActionRegistre AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3201001 => B0003|MODIF|Modification de l'administration.
+controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général.
+---
+# TSSEP (D2632001002, guichet unique) : le siège et l'établissement principal vont au 12 avenue du Nouveau Siège 38100 GRENOBLE, NIC 00025. Comme
+# la TSSEP D2604900963 de RIG_DEV (action 1542442) : l'ancien SPM et l'ancien EPM passent ASM et AEPM, supprimés, rang 100001 ; le nouveau SPM et
+# le nouvel EPM à la nouvelle adresse, rang 1, NIC 00025, l'activité de l'établissement recopiée ; l'annonce « Nouveau siège. » au nouveau siège.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001002
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Évènements › Date d'effet = 2026-11-20
+valeur: Nouveau siège › N° de voie = 12
+valeur: Nouveau siège › Type de voie = AV
+valeur: Nouveau siège › Voie = du Nouveau Siège
+valeur: Nouveau siège › Code postal = 38100
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Nouveau siège › NIC = 00025
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: demande D2632001002 validée, arrivée 2026003202
+contient: évènement TSSEP (nouveau siège 12 AV du Nouveau Siège, 38100 GRENOBLE)
+contient: annonce BODACC B0003 à envoyer.
+controle: SELECT CONCAT(EVNRC_CODE_EVENEMENT_RCS, '|', EVNRC_TEXTE_EVENEMENT) FROM v2.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = 3201002 => TSSEP|Transfert siège social et établissement principal du 20/11/2026
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', ETBLS_SUPPRIME, '|', ETBLS_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS IN (3201001, 3201002) => ASM|1|100001,AEPM|1|100001
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_NIC, '|', e.ETBLS_NUM_ORDRE, '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_ACTRC = 3201002 => SPM|00025|1|du Nouveau Siège,EPM|00025|1|du Nouveau Siège
+controle: SELECT COUNT(*) FROM v2.ETABLISSEMENT AS e JOIN v2.ACTIVITE AS t ON t.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT WHERE e.ETBLS_ID_ACTRC = 3201002 AND e.ETBLS_ID_ACTVT <> 3201001 AND t.ACTVT_ACTIVITE_DECLAREE = 'Commerce de gros de fournitures' => 1
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001002' => 26-RCMPM,26-44,833,26-52
+controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', d.NomVoie) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN rec.Adresse AS d ON d.Id = x.BDCRCX_ID_ADRBS_SP WHERE a.Id = 3201002 => Nouveau siège.|du Nouveau Siège
+---
+# CAPI (D2632001003, guichet, sans action : un numéro d'arrivée RA1 est donné) : le capital passe de 10 000 à 25 000 EUR. Comme la CAPI
+# D2605101633 de RIG_DEV (action 1543005) : v2.CAPITAL modifié sur place, l'annonce « Modification du capital. » avec le nouveau capital.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Capital › Nouveau capital = 25000
+# Les articles que « Vérifier » a posés, renvoyés tels quels par l'agent : la taxe 833 reste sans prix (FacturationV2.ArticleDemande.SansPrix).valeur: Facturation › Articles = 26-RCMPMvaleur: Facturation › Articles = 26-44valeur: Facturation › Articles = 833valeur: Facturation › Articles = 26-52
+valeur: Facturation › Articles = 26-RCMPM
+valeur: Facturation › Articles = 26-44
+valeur: Facturation › Articles = 833
+valeur: Facturation › Articles = 26-52
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: demande D2632001003 validée, arrivée
+contient: évènement CAPI (capital 25 000,00 EUR)
+contient: articles 26-RCMPM, 26-44, 833, 26-52
+controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001003' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
+controle: SELECT CONCAT(CAST(CPTL_MONTANT AS int), '|', CPTL_MONNAIE, '|', CPTL_VARIABLE) FROM v2.CAPITAL WHERE CPTL_ID_CPTL = 3201001 => 25000|EUR|0
+controle: SELECT COUNT(*) FROM v2.CAPITAL AS c JOIN v2.INSCRIT_PM AS p ON p.INSPM_ID_INSPM = c.CPTL_ID_INSPM WHERE p.INSPM_ID_DSRCS = 3201001 => 1
+controle: SELECT CONCAT(e.EVNRC_CODE_EVENEMENT_RCS, '|', e.EVNRC_TEXTE_EVENEMENT) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3201003 => CAPI|Décision sur la modification du capital social du 25/11/2026
+controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', CAST(x.BDCRCX_MONTANT AS int), '|', x.BDCRCX_MONNAIE) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc WHERE d.DMND_ID_DMND = 3201003 => Modification du capital.|25000|EUR
+---
+# Réclamation (D2632001010, guichet) : la demande passe N, sa lettre de réclamation, aucune facture à sa saisie.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001010
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Le procès-verbal de la décision manque.
+resultat: fait
+contient: Réclamation de la modification du dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION enregistrée dans la base du greffe : demande D2632001010 en réclamation
+contient: motif 9LIB : Le procès-verbal de la décision manque.
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 3201010 => N
+controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP
+---
+# Refus d'une demande réclamée : « Non-conformité » notifie un refus direct, refusé en rouge (jumeau : « Réclamation non régularisée », ci-dessous).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001010
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Non-conformité » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « Réclamation non régularisée » ou « Demande du client ».
+erreur: Réclamation ou refus › Lettre de refus = « Non-conformité » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « Réclamation non régularisée » ou « Demande du client ».
+---
+# Refus après la réclamation (comme les 1 404 refus MB1 de RIG_DEV facturés RCREJ + RCRET) : la demande passe O, la facture, la lettre 23,
+# la facture et la lettre recommandée au rang 7.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001010
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = La pièce réclamée n'a pas été produite.
+valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Refus de la modification du dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION enregistré dans la base du greffe : demande D2632001010 refusée
+controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 3201010 => O
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,FACT_3_IMP:8,ILRARRET_1_IMP:7
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = 3201010 AND EVNAT_TYPE_EVENEMENT = 'RETOURNER' => 1

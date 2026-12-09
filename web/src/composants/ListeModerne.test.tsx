@@ -3,9 +3,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  CartesChiffrees, CelluleChevron, CelluleIdentite, ChoixTri, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre,
+  BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDeuxEtages, CelluleIdentite, ChoixTri,
+  EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre,
   Pastille, PiedListe, PointEtat, TeintesAvatar, VuesListe, initiales, montant, normaliser, oublierVuesDeSession, rangAvatar,
-  oublierRepliCriteres, teinteStatut, texteCsv, useVuesDeSession, type VuesDeSession,
+  oublierRepliCriteres, teinteStatut, texteCsv, useSelectionListe, useVuesDeSession, type ActionLigne, type VuesDeSession,
 } from './ListeModerne'
 import { EcranVisible } from '../plan/visibilite'
 import { readFileSync } from 'node:fs'
@@ -576,6 +577,135 @@ describe('cellules du tableau', () => {
     const { container } = render(<PiedListe aide="Double-clic…"><span><b>15</b> affaires</span></PiedListe>)
     expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('15 affairesDouble-clic…')
     expect(screen.getByText('Double-clic…').className).toBe('rig-lm-pied__aide')
+  })
+})
+
+// /draft du 09/12/2026 (conv-2427) : Raphael a choisi « Capture resserree » (une carte par ligne, deux etages, 44 px)
+// avec la selection de la 5 et la barre d'en-tete noire de la 6. Entree qui ferait echouer ces tests : l'ancien socle
+// (tableau a filets de 32 px, nom et objet sur une meme ligne, aucune case ni barre de selection).
+describe('cartes a deux etages', () => {
+  it('chaque ligne est une carte de 44 px separee de la suivante, sur le fond de l\'ecran', () => {
+    const P = '.rig-lm .rig-table.rig-lm-table'
+    expect(declarations(P)).toMatchObject({ 'border-collapse': 'separate', 'border-spacing': '0' })
+    const cellule = declarations(`${P} tbody td`)
+    expect(cellule).toMatchObject({ 'box-sizing': 'border-box', height: '50px', 'border-top': '6px solid transparent',
+                                    'background-clip': 'padding-box', 'background-color': 'var(--rig-surface)' })
+    expect(declarations(`${P} tbody td:first-child`)['border-left']).toBe('1px solid var(--rig-bord)')
+    expect(declarations(`${P} tbody td:last-child`)['border-right']).toBe('1px solid var(--rig-bord)')
+    expect(declarations('.rig-lm .rig-table-cadre:has(> .rig-lm-table)').background).toBe('var(--rig-fond)')
+    // La ligne depliee prolonge SA carte : ni ecart au-dessus, ni coins hauts.
+    expect(declarations(`${P} tbody tr.rig-lm-detail td`)).toMatchObject({ 'border-top': '0', 'border-radius': '0 0 9px 9px' })
+  })
+
+  it('l\'en-tete est une barre noire arrondie ; la colonne triee se lit en accent', () => {
+    const P = '.rig-lm .rig-table.rig-lm-table'
+    expect(declarations(`${P} thead th`).background).toBe('var(--rig-texte)')
+    expect(declarations(`${P} thead th:first-child`)['border-radius']).toBe('8px 0 0 8px')
+    expect(declarations(`${P} thead th[aria-sort="ascending"]`).color).toContain('var(--rig-or)')
+    expect(declarations(`${P} thead th[aria-sort="descending"]`).color).toContain('var(--rig-or)')
+  })
+
+  // Demande du 09/12/2026 : « regarde bien les vues que le lot d'Arthur a generees ». Les ecrans generes
+  // (web/src/ecrans/formes, TableLignes) posent le meme tableau du socle, avec leurs propres rangees : ligne en erreur et son
+  // message dessous, ligne depliee rig-eg-detail, case native. Entree qui ferait echouer ce test : une carte dont le fond
+  // efface le rouge de rig-ecrans-generes.css (moins precis), ou un message d'erreur pose en carte separee de sa ligne.
+  it('ecrans generes : la ligne en erreur garde son rouge, son message et son detail restent dans sa carte', () => {
+    const P = '.rig-lm .rig-table.rig-lm-table'
+    expect(declarations(`${P} tbody tr.rig-eg-ligne--erreur td`)['background-color']).toContain('var(--rig-erreur)')
+    expect(declarations(`${P} tbody tr.rig-eg-ligne-erreur td`)).toMatchObject({ 'border-top': '0', 'border-radius': '0 0 9px 9px' })
+    expect(declarations(`${P} tbody tr.rig-eg-detail td`)).toMatchObject({ 'border-top': '0', 'border-radius': '0 0 9px 9px' })
+    // La rangee suivie de sa suite ne ferme pas sa carte (selecteur :has, coupe aux virgules par le lecteur de feuille).
+    const ouvertes = regles().filter((r) => r.selecteurs.some((s) => s.includes('tr:has(+ tr.rig-lm-detail')))
+    expect(ouvertes.some((r) => r.declarations['border-bottom-width'] === '0')).toBe(true)
+    expect(declarations('.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]')['border-radius']).toBe('50%')
+  })
+
+  it('CelluleIdentite : le nom au-dessus de l\'objet, dans une meme colonne', () => {
+    const { container } = dansUneLigne(<CelluleIdentite avatar={false} nom="SCI DU PARC" objet="Modification · 004176" />)
+    const textes = container.querySelector('.rig-lm-identite__textes')!
+    expect([...textes.children].map((e) => e.className)).toEqual(['rig-lm-identite__nom', 'rig-lm-identite__objet'])
+    expect(declarations('.rig-lm-identite__textes')['flex-direction']).toBe('column')
+  })
+
+  it('CelluleDeuxEtages : un haut en gras, un bas en gris ; la date peut etre en chasse fixe', () => {
+    const { container } = dansUneLigne(<>
+      <CelluleDeuxEtages haut="Demandes" bas="Dossier 004176" titre="Demandes" />
+      <CelluleDeuxEtages haut="01/09/2026" bas="R. VILAIN" mono />
+    </>)
+    const [traitement, creation] = [...container.querySelectorAll('td')]
+    expect(traitement!.title).toBe('Demandes')
+    expect(traitement!.querySelector('b.rig-lm-etages__haut')!.textContent).toBe('Demandes')
+    expect(traitement!.querySelector('.rig-lm-etages__bas')!.textContent).toBe('Dossier 004176')
+    expect(creation!.querySelector('.rig-lm-etages')!.className).toBe('rig-lm-etages rig-lm-etages--mono')
+  })
+
+  it('BoutonOuvrir et le chevron de droite : agissent sans choisir la ligne', () => {
+    const ouvrir = vi.fn()
+    const basculer = vi.fn()
+    const surClic = vi.fn()
+    const { container } = dansUneLigne(<>
+      <td><BoutonOuvrir libelle="Ouvrir le dossier 004176" agir={ouvrir} /></td>
+      <CelluleChevron aDroite ouverte={false} basculer={basculer} />
+    </>, surClic)
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier 004176' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Deplier la ligne' }))
+    expect([ouvrir.mock.calls.length, basculer.mock.calls.length, surClic.mock.calls.length]).toEqual([1, 1, 0])
+    expect(container.querySelectorAll('td')[1]!.className).toBe('rig-lm-cellule-chevron rig-lm-cellule-chevron--droite')
+  })
+})
+
+describe('selection de plusieurs lignes', () => {
+  function Liste({ cles, actions }: { cles: string[]; actions: (cochees: string[]) => ActionLigne[] }) {
+    const selection = useSelectionListe(cles)
+    return (<>
+      <table><thead><tr><EnteteCase etat={selection.etat} basculer={selection.basculerToutes} /></tr></thead>
+        <tbody>{cles.map((c) => (
+          <tr key={c} className={selection.estCochee(c) ? 'rig-lm-cochee' : undefined}>
+            <CelluleCase cochee={selection.estCochee(c)} basculer={() => selection.basculer(c)} libelle={`Cocher ${c}`} />
+          </tr>))}
+        </tbody></table>
+      <BarreSelection nombre={selection.cochees.length} actions={actions(selection.cochees)} vider={selection.vider} />
+    </>)
+  }
+
+  it('cocher une ligne ne la choisit pas ; la barre compte et agit sur les cochees ; la croix vide la selection', () => {
+    const agir = vi.fn()
+    const surClic = vi.fn()
+    const { container } = render(<div onClick={surClic}><Liste cles={['D1', 'D2', 'D3']}
+      actions={(cochees) => [{ libelle: 'Exporter la selection', agir: () => agir(cochees) }]} /></div>)
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D3' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D1' }))
+    expect(surClic).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: 'Cocher D1' }).getAttribute('aria-checked')).toBe('true')
+    expect([...container.querySelectorAll('tr.rig-lm-cochee')]).toHaveLength(2)
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la selection' }).textContent).toContain('2sélectionnées')
+    // Dans l'ordre de la liste, pas dans l'ordre des clics.
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter la selection' }))
+    expect(agir).toHaveBeenCalledWith(['D1', 'D3'])
+    fireEvent.click(screen.getByRole('button', { name: 'Vider la selection' }))
+    expect(screen.queryByRole('toolbar')).toBeNull()
+  })
+
+  it('la case de l\'en-tete : partielle, puis toutes, puis aucune', () => {
+    render(<Liste cles={['D1', 'D2']} actions={() => []} />)
+    const tout = screen.getByRole('checkbox', { name: 'Tout cocher' })
+    expect(tout.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D2' }))
+    expect(tout.getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(tout)
+    expect(tout.getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('toolbar').textContent).toContain('2sélectionnées')
+    fireEvent.click(tout)
+    expect(tout.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('une ligne qui quitte la liste quitte la selection', () => {
+    const { rerender } = render(<Liste cles={['D1', 'D2']} actions={() => []} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D1' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D2' }))
+    rerender(<Liste cles={['D2']} actions={() => []} />)
+    expect(screen.getByRole('toolbar').textContent).toContain('1sélectionnée')
   })
 })
 

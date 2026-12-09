@@ -254,12 +254,12 @@
 .rig-lm-chevron:hover { background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
 .rig-lm-chevron svg { width: 12px; height: 12px; fill: none; stroke: var(--rig-texte-3); stroke-width: 1.7; }
 
-.rig-lm-identite { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.rig-lm-identite { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
 .rig-lm-avatar {
   display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%;
+  flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%;
   color: var(--rig-liste-avatar-texte);
-  font-size: 9px; font-weight: 700; letter-spacing: .02em;
+  font-size: 10px; font-weight: 700; letter-spacing: .02em;
 }
 .rig-lm-avatar--1 { background: var(--rig-liste-avatar-1); }
 .rig-lm-avatar--2 { background: var(--rig-liste-avatar-2); }
@@ -269,17 +269,17 @@
 .rig-lm-avatar--6 { background: var(--rig-liste-avatar-6); }
 .rig-lm-avatar--7 { background: var(--rig-liste-avatar-7); }
 .rig-lm-avatar--8 { background: var(--rig-liste-avatar-8); }
-/* L'objet cede d'abord, le nom jamais en dessous de sa largeur tant qu'il tient dans 70 % de la cellule.
-   Un nom simplement « moins retractable » (flex-shrink faible) perdait une fraction de pixel et s'affichait
-   coupe (« AMIENS BILLAR… », capture du 24/11/2026) : il ne retrecit plus du tout, sa limite est max-width. */
+/* Deux etages (/draft du 09/12/2026, conv-2427) : le nom en gras, l'objet en gris DESSOUS, chacun coupe par « … »
+   sur toute la largeur de la cellule. Sur une seule ligne (avant), l'objet cedait au nom, qui coupait a 70 %. */
+.rig-lm-identite__textes { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
 .rig-lm-identite__nom {
-  flex: 0 0 auto; max-width: 70%;
+  max-width: 100%;
   font-weight: 600; color: var(--rig-texte);
   overflow: hidden; text-overflow: ellipsis;
 }
 .rig-lm-identite__objet {
-  flex: 0 1 auto; min-width: 0;
-  color: var(--rig-texte-3);
+  max-width: 100%;
+  font-size: 11.5px; color: var(--rig-texte-3);
   overflow: hidden; text-overflow: ellipsis;
 }
 /* Un badge dans la cellule (« traitee dans la V2 ») : compact, dans la police du texte, jamais coupe. */
@@ -374,3 +374,270 @@
 }
 .rig-lm-pied b { color: var(--rig-texte); font-weight: 600; }
 .rig-lm-pied__aide { margin-left: auto; font-size: 11.5px; }
+
+/* ============================================================
+   UNE CARTE PAR LIGNE (/draft du 09/12/2026, conv-2427 : Raphael a choisi « Capture resserree » -- une carte
+   par ligne, deux etages, 44 px au lieu des ~65 de sa capture de reference --, avec la selection de la
+   proposition 5 et la barre d'en-tete noire de la 6). Maquettes : %TEMP%\draft-cartes\propositions2.json.
+
+   Le tableau du socle (.rig-lm-table) pose ses lignes dans un PUITS au fond de l'ecran, et chaque rangee y
+   devient une carte de surface a filet fin. L'ecart entre deux cartes n'est pas un border-spacing (il
+   separerait aussi la ligne depliee de SA carte) : c'est la bordure haute TRANSPARENTE de chaque cellule,
+   hors du fond (background-clip: padding-box). Les coins hauts ont un rayon vertical de 15 px : 6 px de
+   bordure transparente + 9 px de coin visible. La ligne depliee (rig-lm-detail) n'a pas cette bordure : elle
+   prolonge la carte au-dessus d'elle, sans ecart.
+
+   Specificite : .rig-lm .rig-table.rig-lm-table passe devant les regles communes de rig-accueil.css (survol,
+   ligne choisie) et devant celles du haut de cette feuille (ligne ouverte, ligne depliee). Couleurs par jetons.
+   ============================================================ */
+/* Le puits suit ses cartes (4 lignes : 4 cartes, pas un grand fond vide dessous) et defile quand elles depassent. */
+.rig-lm .rig-table-cadre:has(> .rig-lm-table) {
+  flex: 0 1 auto;
+  margin: 4px 12px 0;
+  padding: 0 8px 8px;
+  border-radius: 10px;
+  background: var(--rig-fond);
+}
+.rig-lm .rig-table.rig-lm-table { border-collapse: separate; border-spacing: 0; margin-top: 8px; }
+
+/* La barre d'en-tete noire, collee en haut du puits quand la liste defile ; l'ombre pleine du fond cache, au-dessus
+   d'elle, les cartes qui passent dessous. Le titre de la colonne triee (EnteteTriable, aria-sort) est en accent. */
+.rig-lm .rig-table.rig-lm-table thead th {
+  top: 8px;
+  height: 32px; padding: 0 10px;
+  background: var(--rig-texte);
+  color: color-mix(in srgb, var(--rig-surface) 72%, var(--rig-texte));
+  font-weight: 500;
+  border-bottom: 0;
+  box-shadow: 0 -8px 0 var(--rig-fond);
+}
+.rig-lm .rig-table.rig-lm-table thead th:first-child { border-radius: 8px 0 0 8px; }
+.rig-lm .rig-table.rig-lm-table thead th:last-child { border-radius: 0 8px 8px 0; }
+.rig-lm .rig-table.rig-lm-table thead th:only-child { border-radius: 8px; }
+.rig-lm .rig-table.rig-lm-table thead th.rig-th--triable:hover {
+  background: color-mix(in srgb, var(--rig-surface) 14%, var(--rig-texte));
+  color: var(--rig-surface);
+}
+.rig-lm .rig-table.rig-lm-table thead th[aria-sort="ascending"],
+.rig-lm .rig-table.rig-lm-table thead th[aria-sort="descending"] {
+  color: color-mix(in srgb, var(--rig-or) 85%, var(--rig-surface));
+  font-weight: 700;
+}
+.rig-lm .rig-table.rig-lm-table thead .rig-th__fleche { margin-left: 4px; font-size: 9px; }
+
+/* La carte : 44 px visibles sous 6 px d'ecart (hauteur de la cellule en border-box). */
+.rig-lm .rig-table.rig-lm-table tbody td {
+  box-sizing: border-box;
+  height: 50px;
+  padding: 0 10px;
+  background-color: var(--rig-surface);
+  background-clip: padding-box;
+  border-top: 6px solid transparent;
+  border-bottom: 1px solid var(--rig-bord);
+  box-shadow: inset 0 1px 0 var(--rig-bord);
+  color: var(--rig-texte-2);
+}
+.rig-lm .rig-table.rig-lm-table tbody td:first-child {
+  border-left: 1px solid var(--rig-bord);
+  border-radius: 9px 0 0 9px / 15px 0 0 9px;
+}
+.rig-lm .rig-table.rig-lm-table tbody td:last-child {
+  border-right: 1px solid var(--rig-bord);
+  border-radius: 0 9px 9px 0 / 0 15px 9px 0;
+}
+.rig-lm .rig-table.rig-lm-table tbody td:only-child { border-radius: 9px / 15px 15px 9px 9px; }
+.rig-lm .rig-table.rig-lm-table tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--rig-texte) 3%, var(--rig-surface));
+  background-clip: padding-box;
+  color: var(--rig-texte-2);
+}
+/* Le message « aucune ligne » : une carte vide, texte centre. */
+.rig-lm .rig-table.rig-lm-table tbody td.rig-table__vide { height: 64px; color: var(--rig-texte-3); }
+
+/* Une ligne en alerte garde son liseré, une ligne choisie son fond d'accent, une ligne ouverte sa carte. */
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-table__ligne--alerte td:first-child {
+  box-shadow: inset 3px 0 0 var(--rig-alerte), inset 0 1px 0 var(--rig-bord);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-ligne--valide td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-ligne--valide:hover td {
+  background-color: color-mix(in srgb, var(--rig-or) 10%, var(--rig-surface));
+  color: var(--rig-texte);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-ligne--valide td:first-child {
+  box-shadow: inset 3px 0 0 var(--rig-or), inset 0 1px 0 var(--rig-bord);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-ouverte td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-ouverte:hover td {
+  background-color: var(--rig-surface);
+  color: var(--rig-texte-2);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-ouverte .rig-lm-chevron svg { stroke: var(--rig-texte); }
+
+/* LA SUITE D'UNE CARTE : la ligne depliee du socle (rig-lm-detail) et, dans les ecrans generes, la ligne depliee
+   (rig-eg-detail) et le message d'erreur pose sous sa ligne (rig-eg-ligne-erreur). La rangee qu'elle suit ne ferme pas
+   sa carte (ni filet ni coins bas) ; la suite n'a ni ecart ni coins hauts. */
+.rig-lm .rig-table.rig-lm-table tbody tr:has(+ tr.rig-lm-detail, + tr.rig-eg-detail, + tr.rig-eg-ligne-erreur) td {
+  border-bottom-width: 0;
+}
+.rig-lm .rig-table.rig-lm-table tbody tr:has(+ tr.rig-lm-detail, + tr.rig-eg-detail, + tr.rig-eg-ligne-erreur) td:first-child {
+  border-bottom-left-radius: 0;
+}
+.rig-lm .rig-table.rig-lm-table tbody tr:has(+ tr.rig-lm-detail, + tr.rig-eg-detail, + tr.rig-eg-ligne-erreur) td:last-child {
+  border-bottom-right-radius: 0;
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-detail td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-detail:hover td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-detail td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-detail:hover td {
+  height: auto;
+  padding: 8px 14px 10px;
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  background-color: var(--rig-surface);
+  box-shadow: inset 0 1px 0 var(--rig-bord-faible);
+  white-space: normal; overflow: visible;
+  color: var(--rig-texte);
+}
+.rig-lm .rig-lm-table .rig-lm-detail__actions { margin-top: 8px; }
+
+/* Ecrans generes (web/src/ecrans/formes) : la ligne en erreur garde son rouge et son liseré, son message dessous
+   reste dans la meme carte ; la ligne ouverte (fiche) et la ligne en saisie (grille) gardent leur fond d'accent. Ces
+   regles passent devant celles de rig-ecrans-generes.css, moins precises que la carte. */
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--erreur td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--erreur:hover td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne-erreur td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne-erreur:hover td {
+  background-color: color-mix(in srgb, var(--rig-erreur) 9%, var(--rig-surface));
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--erreur td:first-child {
+  box-shadow: inset 3px 0 0 var(--rig-erreur), inset 0 1px 0 var(--rig-bord);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne-erreur td {
+  height: auto;
+  padding: 0 14px 9px;
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  box-shadow: inset 3px 0 0 var(--rig-erreur);
+  white-space: normal;
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--ouverte td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--ouverte:hover td {
+  background-color: color-mix(in srgb, var(--rig-or) 9%, var(--rig-surface));
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--ouverte td:first-child { box-shadow: inset 3px 0 0 var(--rig-or), inset 0 1px 0 var(--rig-bord); }
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--edition td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-eg-ligne--edition:hover td {
+  background-color: color-mix(in srgb, var(--rig-or) 8%, var(--rig-surface));
+}
+
+/* Une ligne cochee : cadre et fond d'accent. */
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-cochee td,
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-cochee:hover td {
+  background-color: color-mix(in srgb, var(--rig-or) 7%, var(--rig-surface));
+  border-bottom-color: var(--rig-or);
+  box-shadow: inset 0 1px 0 var(--rig-or);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-cochee td:first-child { border-left-color: var(--rig-or); box-shadow: inset 0 1px 0 var(--rig-or); }
+.rig-lm .rig-table.rig-lm-table tbody tr.rig-lm-cochee td:last-child { border-right-color: var(--rig-or); }
+/* Les ecrans generes cochent par une case native (.rig-eg-case-cellule) : meme cadre d'accent, lu sur la case. */
+.rig-lm .rig-table.rig-lm-table tbody tr:has(> .rig-eg-case-cellule input:checked) td {
+  background-color: color-mix(in srgb, var(--rig-or) 7%, var(--rig-surface));
+  border-bottom-color: var(--rig-or);
+  box-shadow: inset 0 1px 0 var(--rig-or);
+}
+.rig-lm .rig-table.rig-lm-table tbody tr:has(> .rig-eg-case-cellule input:checked) td:first-child { border-left-color: var(--rig-or); }
+.rig-lm .rig-table.rig-lm-table tbody tr:has(> .rig-eg-case-cellule input:checked) td:last-child { border-right-color: var(--rig-or); }
+
+/* Les deux etages d'une cellule : le haut en gras, le bas en gris, chacun coupe par « … ». */
+.rig-lm-etages { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; white-space: nowrap; }
+.rig-lm-etages__haut { font-weight: 600; color: var(--rig-texte); overflow: hidden; text-overflow: ellipsis; }
+.rig-lm-etages__bas { font-size: 11.5px; color: var(--rig-texte-3); overflow: hidden; text-overflow: ellipsis; }
+.rig-lm-etages--mono .rig-lm-etages__haut { font-family: var(--rig-font-mono); font-size: 11.5px; }
+
+/* Les actions en bout de carte : le rond « ouvrir » plein, le menu « … », puis le chevron. */
+.rig-table tbody td.rig-lm-cellule-actions { padding: 0 2px 0 0; overflow: visible; }
+.rig-lm-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.rig-lm-ouvrir {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--rig-texte); color: var(--rig-surface); cursor: pointer;
+}
+.rig-lm-ouvrir svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rig-lm-ouvrir:hover { background: var(--rig-or); color: var(--rig-or-texte); }
+.rig-lm-ouvrir:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-table tbody td.rig-lm-cellule-chevron--droite { padding: 0 8px 0 0; text-align: right; }
+.rig-lm-cellule-chevron--droite .rig-lm-chevron { width: 24px; height: 24px; }
+.rig-lm-cellule-chevron--droite .rig-lm-chevron svg { width: 13px; height: 13px; stroke: var(--rig-texte-2); stroke-width: 1.8; }
+
+/* La case ronde : vide, cochee (accent), partielle (un trait, en-tete seulement). */
+.rig-table tbody td.rig-lm-cellule-case,
+.rig-table thead th.rig-lm-cellule-case { padding: 0 0 0 12px; overflow: visible; }
+/* La case native des ecrans generes : le padding de la carte (10 px de chaque cote) ne laissait que 14 px a un rond de
+   18 px dans sa colonne de 34 px, coupe par « … » (capture d'« Integrer des creances », 09/12/2026). */
+.rig-lm .rig-table.rig-lm-table tbody td.rig-eg-case-cellule,
+.rig-lm .rig-table.rig-lm-table thead th.rig-eg-case-cellule { padding: 0 0 0 12px; overflow: visible; text-align: left; }
+.rig-lm-case {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--rig-or-texte); cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-texte) 28%, transparent);
+}
+.rig-lm-case svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.rig-lm-case:hover { box-shadow: inset 0 0 0 1.5px var(--rig-or); }
+.rig-lm-case:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-lm-case--cochee, .rig-lm-case--cochee:hover { background: var(--rig-or); box-shadow: none; }
+.rig-lm-case--cochee svg { opacity: 1; }
+.rig-lm .rig-lm-table thead .rig-lm-case:not(.rig-lm-case--cochee) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-surface) 45%, transparent); }
+/* La case NATIVE des ecrans generes prend la meme forme ronde (la coche est tracee par ::before, aux couleurs du theme). */
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  display: inline-grid; place-content: center; vertical-align: middle;
+  width: 18px; height: 18px; margin: 0; border-radius: 50%; cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-texte) 28%, transparent);
+}
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]::before {
+  content: ""; width: 4px; height: 8px; margin-top: -2px;
+  border: solid var(--rig-or-texte); border-width: 0 2px 2px 0;
+  transform: rotate(45deg); opacity: 0;
+}
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--rig-or); }
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]:checked { background: var(--rig-or); box-shadow: none; }
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]:checked::before { opacity: 1; }
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]:disabled { opacity: .35; cursor: default; }
+.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-lm .rig-lm-table thead .rig-eg-case-cellule input[type="checkbox"]:not(:checked) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-surface) 45%, transparent);
+}
+
+/* La barre noire des actions sur la selection, sous la liste. */
+.rig-lm-selection {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  align-self: center; flex: none;
+  width: fit-content; max-width: calc(100% - 24px);
+  margin: 10px auto 2px; padding: 5px 8px 5px 5px; box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--rig-texte); color: var(--rig-surface);
+  box-shadow: var(--rig-ombre);
+  font-size: 12px;
+}
+.rig-lm-selection__nombre {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+  background: var(--rig-or); color: var(--rig-or-texte); font-weight: 700;
+}
+.rig-lm-selection__filet { width: 1px; height: 16px; background: currentColor; opacity: .25; }
+.rig-lm-selection__action {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent;
+  font: 600 12px var(--rig-font); color: inherit; cursor: pointer; white-space: nowrap;
+}
+.rig-lm-selection__action:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-surface) 16%, transparent); }
+.rig-lm-selection__action:disabled { opacity: .45; cursor: default; }
+.rig-lm-selection__action svg,
+.rig-lm-selection__vider svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rig-lm-selection__vider {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  color: inherit; opacity: .65; cursor: pointer;
+}
+.rig-lm-selection__vider:hover { opacity: 1; background: color-mix(in srgb, var(--rig-surface) 16%, transparent); }

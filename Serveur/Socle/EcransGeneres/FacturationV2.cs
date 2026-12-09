@@ -121,6 +121,12 @@ internal static class FacturationV2
         /// composition, quantite x quantite de composition, sans commentaire) -- le DASBEN : 18-BENMOD = 18-84-2 + 801 (lot 7 du plan-0b5d53ce).
         /// Les articles saisis le gardent vrai : leurs lignes « ↳ » ne sont pas relues, la composition est refaite d'apres le titre (en-tete).</summary>
         public bool TraiterCodeTitre { get; init; } = true;
+
+        /// <summary>Vrai : une TAXE que le moteur VB6 de RIG v2 facture sans prix HT, ses seules charges au TTC -- la taxe BODACC 833 d'une
+        /// modification RCS (lot 32 du plan-0b5d53ce) : 33 948 lignes 833 sur 33 948 de RIG_DEV depuis 2020 à 0 HT (116 TTC, sa charge B630),
+        /// alors que l'article porte 25,62 HT dans ARTICLE ; la règle VB6 n'est pas localisée dans D:\RigApplication\Source, elle est mesurée.
+        /// Faux par défaut : le prix de l'article (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:220).</summary>
+        public bool SansPrix { get; init; }
     }
 
     /// <summary>Le client retenu : existant (Id), ou le siège à créer en client divers (IdAdresse du siège). <paramref name="Reactiver"/> :
@@ -332,6 +338,10 @@ internal static class FacturationV2
         var boiteAuGreffe = await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
         // Le tableau tel que l'agent l'a laissé REMPLACE les articles calculés, frais des refus compris : « Vérifier » les y a posés, les
         // rajouter les facturerait deux fois. Vide : les articles calculés, puis les frais des refus (GetArticlesTous, PROC_DCA.cs:1962-1966).
+        // Une taxe que le processus facture sans prix (ArticleDemande.SansPrix) le reste quand l'agent renvoie le tableau que « Vérifier » a
+        // posé : le code saisi d'un article calculé sans prix garde la règle (lot 32 du plan-0b5d53ce).
+        var sansPrix = calcules.Where(c => c.SansPrix).Select(c => c.Code).ToHashSet(StringComparer.Ordinal);
+        if (saisis is not null && sansPrix.Count > 0) saisis = [.. saisis.Select(s => sansPrix.Contains(s.Code) ? s with { SansPrix = true } : s)];
         var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, saisis ?? calcules.Concat(frais), dateReference, boiteAuGreffe, ct);
         if (nonPrTi is not null) return (null, Erreur(ChampArticles, nonPrTi));
         if (lignes.Count == 0)
@@ -1019,13 +1029,15 @@ internal static class FacturationV2
         // 03/12/2026 : 35 575 des 36 073 articles à prix nul des DCA, DAS et DBE depuis 2025 portent 0 (facture 26-022773 : 26-DCA, 821, 835).
         // fix-ok: mesuré au banc (PROC_DCA.gestes bloc 12, chaîne des articles de 26-022773) -- sans cette règle, 26-DCA, 821 et 835 sortaient
         // à 20 % ; et le message nomme le client divers CRÉÉ par son nom, pas par son abrégé (« DI » + identifiant de la base, qui varie).
-        var taux = article.PrixUnitaire == 0 ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
+        // Une taxe facturée sans prix (ArticleDemande.SansPrix) : son prix HT et son taux à 0, ses charges seules au TTC.
+        var prix = a.SansPrix ? 0 : article.PrixUnitaire;
+        var taux = prix == 0 ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
         var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
         var autre = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
-        var ttc = decimal.Round(article.PrixUnitaire * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
+        var ttc = decimal.Round(prix * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         return new LigneTarifee(code, a.Quantite, a.Commentaire, a.NumDemande, article.Type, await LibelleAsync(geste, article.Id, ct),
-                                article.PrixUnitaire, taux, bodacc, inpi, autre, ttc);
+                                prix, taux, bodacc, inpi, autre, ttc);
     }
 
     /// <summary>AdresseBase.Toque (AdresseBase.cs:885-908) de l'adresse par défaut du client : une boîte au greffe, une case, une toque ou
@@ -1059,7 +1071,7 @@ internal static class FacturationV2
 
     // ------------------------------------------------------------ 4. LA FACTURE D'UNE INSTANCE (plan-0b5d53ce, lot 5, 03/12/2026)
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la facture d'une injonction et celle du depot qui la
-    // regularise etaient refusees ou non ecrites (« Non repris : la facture », InjonctionsIsurv.Message ; EcrivainComptesAnnuels, controle 5) :
+    // regularise etaient refusees ou non ecrites (le message qu'InjonctionsIsurv.Message posait avant ce lot ; EcrivainComptesAnnuels, controle 5) :
     // le manque du socle note au plan s'ajoute ici, dans le fichier de la facture.
 
     /// <summary>
