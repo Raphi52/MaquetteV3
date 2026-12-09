@@ -116,7 +116,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// CE QUE RIG v2 N'ECRIT PAS PAR CETTE FICHE (lu dans la source, lot 8 du plan-0b5d53ce) : le NOUVEL état d'une PC (NouveauPCEtat, ProcedureCollective.cs:3021-3036)
 /// n'est posé que par PROC_MPCS (OPE_PC_LIVAUD.cs, le suivi d'audience). fix-ok: cause lue le 08/12/2026 (lot 30) -- le lot 8 en concluait que cette fiche
 /// n'écrit pas PC_ETAT_HISTO : faux, MajListPcEtatHisto (:3038) consolide l'historique à chaque sauvegarde, hors de ce « if » ; c'est fait ici (SuitePcV2).
-/// Les mentions EDI et BDF d'OPE_PREVENTION (:530-568) suivent la suppression d'un evenement, que cette fiche ne fait pas.
+/// Les mentions EDI et BDF que RIG v2 écrit à la suppression d'un évènement (OPE_PROCEDURE_COLLECTIVE.cs:1013-1040, :1121-1172 ; OPE_PREVENTION.cs:530-568) :
+/// voir « RESTE AU LOT 30c » plus bas.
 /// LA MODIFICATION DATE ELLE-MEME ne pose aucune annonce BODACC (lu le 07/12/2026 : aucune occurrence de « BODACC » dans PROC_MPC, ni dans
 /// ETP_FACTU_GESTCOM, ni dans OPE_PROCEDURE_COLLECTIVE.cs ni OPE_PREVENTION.cs). L'annonce se rattache a un evenement SURVENU dont le code
 /// est « avec BODACC » (R_CODEEVEPRO_AVEC_BODACC, OPE_EVENEMENT.cs:579-589) : l'AJOUT d'un tel evenement, ici (CONTROLES 4 bis, ECRITURE, lot 30 du
@@ -133,21 +134,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LES ÉDITIONS de l'évènement survenu ajouté (DoGenererLesEditions, OPE_EVENEMENT.cs:1729-1731 : Evenement.CreateDemandeEdition, maquettes « P » du code,
 ///     « B » de son annonce, sur la liste de la PC ou de la prévention : EditionsEvenement.CreerPcAsync, le calcul unique du lot 20), sur la demande de la
 ///     modification, qui ne se crée que s'il y a une édition à poser ;
-///   - LE COURRIER JUDICIAIRE (ETP_COURRIER_RECLAMATION ; CourrierJudiciairePcV2.cs) : modèle de COURRIER_JUDICIAIRE, destinataire, édition.
+///   - LE COURRIER JUDICIAIRE (ETP_COURRIER_RECLAMATION ; CourrierJudiciairePcV2.cs) : modèle de COURRIER_JUDICIAIRE, destinataire de la liste ou
+///     « AUTRE » (désignation, adresse, courriel ; l'édition part aussi par courriel : OPE_COURRIER_RECLAMATION.cs:331-361), édition ;
+///   - LE CASIER JUDICIAIRE de l'évènement survenu dont le code le crée (CasierEvenementPcV2.cs ; Mentions\OPE_CASIER_JUDICIAIRE.cs, OPE_EVENEMENT.cs:606-617) :
+///     proposé comme RefreshCasier (:168-245), saisi, contrôlé (obligatoires, naissance, FNIG des codes 4ECJNS, 5IG*, 5FP*), écrit avant les éditions ;
+///     la suppression d'un évènement supprime ses casiers ;
+///   - LE PASSAGE D'UN À VENIR EN SURVENU (« Survenu le ») OU EN EXPIRÉ (« Délai expiré », et le survenu de son code d'expiration lié à lui), traités
+///     comme l'ajout d'un survenu (annonce, dépôt, casier, futur, éditions) : OPE_EVENEMENT.cs:1119-1162, :1528 ; EvenementProcedure.cs:1816-1846 ;
+///   - L'ANNONCE DE SUPPRESSION d'une annonce BODACC ou d'une publicité JAL déjà envoyée : l'évènement SUPBOD ou SUPJAL du jour, l'annonce « S », ses
+///     éditions ; l'annonce envoyée reste, détachée (OPE_BODACC.cs:518-547, OPE_PUBLICITE.cs:628-660) ;
+///   - LA RÉÉDITION des éditions d'un survenu enregistré, et du certificat de son dépôt (« Rééditer les éditions », OPE_EVENEMENT.cs:704-705, :1263-1271).
 ///   La demande de la modification (MPC, MODPR pour une prévention) est créée quand le geste porte une facture, une tarification ou une édition
-///   (certificat, courrier) ; sinon la trace est au journal des gestes (décision du chef).
+///   (certificat, courrier) ; sinon la trace est au journal des gestes (décision du chef). Chaque geste est joué au banc (Apres/PROC_MPC.gestes, blocs 113
+///   à 146), refus en rouge et jumeau accepté.
 ///
-/// NON REPRIS DANS LE PÉRIMÈTRE 30b (dit au chef, chacun avec sa source RIG v2 ; un champ qui le demanderait passe en rouge, jamais en silence) :
-///   - LE CASIER JUDICIAIRE d'un évènement (Mentions\OPE_CASIER_JUDICIAIRE.cs, 457 lignes ; CASIER_JUDICIAIRE) : sa création d'office pour un code
-///     R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE (OPE_EVENEMENT.cs:606-617, GestionMentions :1111-1115), recopiée du dernier casier de l'entreprise ou de
-///     l'identité de l'inscrit PP ou du non-inscrit (RefreshCasier :168-245), son mode FNIG des codes 4ECJNS, 5IG*, 5FP* (:108-150) et sa saisie
-///     (identité, naissance, filiation, états CJN et FNIG) ; la suppression d'un évènement supprime ses casiers (EvenementsSaisisPcV2) ;
-///   - LE DÉPÔT : la réédition du certificat d'un dépôt déjà écrit (« Relancer Éditions », OPE_EVENEMENT.cs:704, :1729) ;
-///   - LE COURRIER : le destinataire « AUTRE » (désignation, adresse du référentiel ADRESSE_BASE, courriel : OPE_COURRIER_RECLAMATION.cs:331-358),
-///     la V3 ne créant pas d'adresse ; il passe en rouge ;
-///   - le passage d'un évènement à venir en survenu ou en expiré (cases « Survenu », « Expiré » d'OPE_EVENEMENT) et l'annonce de suppression
-///     (SUPBOD, SUPJAL) d'une annonce déjà envoyée : nommés dans EvenementsSaisisPcV2.cs. (Un survenu redaté ne génère PAS d'évènement à venir dans
-///     RIG v2, OPE_EVENEMENT.cs:1528 : la mention qui le disait non repris est retirée le 09/12/2026.)
+/// RESTE AU LOT 30c (dit au chef le 09/12/2026 ; refusé en rouge, jamais en silence) : LES SUITES EDI DE LA SUPPRESSION d'un évènement (EDI_MOF.EDIMOF_EP_SUPPRIME
+/// et l'édition PRCS_SUPM d'une mention déjà générée, l'annulation EDI_BDF « A » d'un code jugement Banque de France, débiteurs autres compris, la suppression
+/// des notifications aux greffes extérieurs, SupprNotifEtbExt : OPE_PROCEDURE_COLLECTIVE.cs:1013-1040, :1121-1172, ProcedureCollective.cs:6199 ;
+/// OPE_PREVENTION.cs:530-568) : « Supprimer l'évènement » d'un évènement qui en porte passe en rouge (EvenementsSaisisPcV2.SuitesEdiAsync).
 ///
 /// CONFIÉ À D'AUTRES LOTS PAR LE CHEF (msg-44d6bd61 du 09/12/2026 ; décision « PC » du plan) :
 ///   - LOT 30c (à ouvrir) : les EXTENSIONS DE LA PROCÉDURE (OPE_LIST_DEBITEURS_MULTIPLES.cs, DEBITEUR_AUTRE ; ProcedureCollective.cs:3064-3071) ; la liste
@@ -471,9 +475,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 DateTime? nouvelle = null;
                 if (dateSaisie.Trim() is { Length: > 0 } dateTexte)
                 {
-                    if (!DateTime.TryParseExact(dateTexte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datePcLue))
+                    if (!DateTime.TryParseExact(dateTexte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateLue))
                         return Rouge(cleDate, $"« {libelle} » : date illisible ({dateTexte}).");
-                    nouvelle = datePcLue;
+                    nouvelle = dateLue;
                 }
                 if (nouvelle == datesPc[libelle]) continue;
                 datesPc[libelle] = nouvelle;
@@ -607,7 +611,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 return Rouge(ClefDateSurvenu, $"« {ChampDateEvenement} » : date illisible ({dateSurvenuSaisie}).");
             (codeSujet, dateSujet) = (codeSurvenuSaisi, dateSaisie);
         }
-        if (codeSujet is not null && dateSujet is { } dateLue)
+        if (codeSujet is not null && dateSujet is { } dateDuSujet)
         {
             var champCodeSujet = clefCodeSujet.Split(" › ")[^1];
             if (await DepotsPcV2.CodeAsync(geste, codeSujet, ct, avecDepot: false) is not { } codeLu)
@@ -644,8 +648,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 if (codeDepot is null) return Rouge(ClefCategorieDepot, refusCategorie!);
                 if (codeDepot.SerieDepot is null)
                     return Rouge(ClefCategorieDepot, $"La catégorie de dépôt « {codeDepot.Categorie} » du code « {codeDepot.Code} » n'a pas de série de numéros dans la base du greffe.");
-                if (dateLue.Date > geste.Maintenant.Date)
-                    return Rouge(clefDateSujet, $"Le code {codeDepot.Code} dépose l'évènement à sa date : la date du dépôt ne peut pas être postérieure à aujourd'hui ({dateLue:dd/MM/yyyy}).");
+                if (dateDuSujet.Date > geste.Maintenant.Date)
+                    return Rouge(clefDateSujet, $"Le code {codeDepot.Code} dépose l'évènement à sa date : la date du dépôt ne peut pas être postérieure à aujourd'hui ({dateDuSujet:dd/MM/yyyy}).");
                 var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, SectionEvenements, codeDepot, ct,
                     p.Pc ? DepotsPcV2.ParametreCertificat : DepotsPcV2.ParametreCertificatPrevention);
                 if (refusCertificat is not null) return refusCertificat;
@@ -660,19 +664,19 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                         return Rouge(ClefSansCertificat, $"Le déposant {d.Fonction} {d.Abrege} reçoit le certificat de dépôt : décochez « {DepotsPcV2.ChampSansCertificat} ».");
                     deposant = d;
                 }
-                depotSurvenu = new DepotPrevu(codeDepot, dateLue.Date, certificat, deposant);
+                depotSurvenu = new DepotPrevu(codeDepot, dateDuSujet.Date, certificat, deposant);
                 codeLu = codeDepot;
             }
             else if (new[] { ClefCategorieDepot, ClefSansCertificat, ClefDeposant }.FirstOrDefault(saisies.Contains) is { } champDepot)
                 return Rouge(champDepot, $"Le code {codeLu.Code} n'a pas de dépôt PC (R_CODEEVEPRO_AVEC_DEPOT_PC) : videz « {champDepot.Split(" › ")[^1]} ».");
             codeSurvenu = codeLu;
-            dateSurvenu = dateLue;
+            dateSurvenu = dateDuSujet;
         }
         else if (new[] { ClefCategorieDepot, ClefSansCertificat, ClefDeposant }.FirstOrDefault(saisies.Contains) is { } champDepotSeul)
             return Rouge(champDepotSeul, $"Le dépôt suit l'ajout d'un évènement survenu : saisissez son code et sa date, ou videz « {champDepotSeul.Split(" › ")[^1]} ».");
         // Un casier saisi sans évènement qui en crée un (OPE_CASIER_JUDICIAIRE n'existe que sur un tel évènement) : le champ en rouge.
-        // fix-ok: cause mesurée au banc du 09/12/2026 (Apres/PROC_MPC.gestes bloc 28) -- ce contrôle, inséré AVANT le « else if » du dépôt seul, lui volait
-        // son « if » : un dépôt saisi AVEC son évènement était refusé « Le dépôt suit l'ajout d'un évènement survenu ». Il vient donc après la chaîne.
+        // fix-ok: cause mesurée au banc du 09/12/2026 (bloc 28 de Apres/PROC_MPC.gestes, refusé à tort) -- ce contrôle, inséré entre le « if » du survenu
+        // et son « else if » du dépôt seul, rattachait ce dernier au casier : un dépôt saisi AVEC son évènement était refusé.
         if (casierSurvenu is null && CasierEvenementPcV2.PremierSaisi(geste) is { } champCasier)
             return Rouge(GesteEcran.Cle(CasierEvenementPcV2.Section, champCasier), $"« {champCasier} » : le casier judiciaire suit un évènement survenu dont le code " +
                          "le crée (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE, sur une PC non extérieure ou une prévention). Saisissez cet évènement, ou videz ce champ.");

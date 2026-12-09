@@ -68,6 +68,7 @@ public static class MenuAccueil
             [
                 new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
+                new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),

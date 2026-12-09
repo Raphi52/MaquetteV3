@@ -292,10 +292,26 @@ try
             [new("Le code greffe « 26 » doit compter quatre chiffres", true)]),
         ("PROC_IMMAT", "transfert (B1_T) : validé, dossier, établissements d'origine et facture",
             [new("demande D2611001014 validée", false)]),
-        ("PROC_IMMAT", "transfert (B1_T) : décision refusée en rouge",
-            [new("Réclamation, mise en attente ou refus d'une immatriculation par transfert", true)]),
-        ("PROC_IMMAT", "commerçant (A1_C) : refusé au numéro de demande",
+        // Les décisions sur un transfert et l'écran du commerçant (lot 29, 09/12/2026) : la réclamation, le refus facturé (sans l'avis 26-9, comme
+        // le refus B1_T D2605400965 de RIG_DEV) et la mise en attente d'une B1_T ; une A1_C saisie ici est envoyée à son écran.
+        ("PROC_IMMAT", "transfert (B1_T) : réclamation puis refus facturé",
+            [new("Réclamation de l'immatriculation de IMMAT11 TRANSFERT REFUSE", false), new("Refus de l'immatriculation de IMMAT11 TRANSFERT REFUSE", false)]),
+        ("PROC_IMMAT", "transfert (B1_T) : mise en attente",
+            [new("Mise en attente de l'immatriculation de IMMAT11 TRANSFERT EN ATTENTE", false)]),
+        ("PROC_IMMAT", "commerçant (A1_C) saisi ici : envoyé à son écran",
             [new("La demande D2611001007 est l'immatriculation d'un commerçant", true)]),
+        // « Immatriculation d'un commerçant » (PROC_IMMATPP, A1_C ; lot 29) : son premier geste, la validation au guichet facturée, est mesuré
+        // par la ligne du menu ; ces parcours ne rejouent pas la séquence du banc (leurs contrôles ne lisent aucun numéro qui en dépend).
+        ("PROC_IMMATPP", "commerçant (A1_C) : champs en rouge, rien d'écrit",
+            [new("La civilité « PM » n'est pas celle d'un commerçant", true)]),
+        ("PROC_IMMATPP", "commerçant (A1_C) : par lot, demande de l'INPI sur son seul numéro (micro-entrepreneur, sans facture)",
+            [new("demande D2629001002 validée", false)]),
+        ("PROC_IMMATPP", "commerçant (A1_C) : réclamation puis réponse validée (frais facturés)",
+            [new("Réclamation de l'immatriculation de DURAND Paul", false), new("demande D2629001006 validée", false)]),
+        ("PROC_IMMATPP", "commerçant (A1_C) : refus direct facturé",
+            [new("Refus de l'immatriculation de MARTIN Lucie", false)]),
+        ("PROC_IMMATPP", "commerçant (A1_C) : mise en attente",
+            [new("Mise en attente de l'immatriculation de PETIT Jean", false)]),
     };
     // Apres tous les ecrans : leurs ecritures ne changent aucune ligne mesuree avant elles. Les parcours de PROC_IMMAT ne sont pas ici :
     // ils se jouent dans l'ordre de son jeu, sur la base de la partie « immat » (ParcoursImmatDansOrdre).
