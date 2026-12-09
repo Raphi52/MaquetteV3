@@ -75,6 +75,8 @@ function useCriteresReplies(): boolean {
 }
 /** Remet le panneau replie, comme au demarrage (tests). */
 export function oublierRepliCriteres() { changerRepliCriteres(true) }
+/** Rouvre le panneau : une File dont le geste refuse une saisie de l'action (champ rouge) l'y montre (lot 41 du plan-0b5d53ce). */
+export function rouvrirCriteres() { changerRepliCriteres(false) }
 
 /** Ce que la tete de liste sait du panneau de criteres de son ecran ; null = l'ecran n'en a pas. */
 interface PanneauCriteres {
