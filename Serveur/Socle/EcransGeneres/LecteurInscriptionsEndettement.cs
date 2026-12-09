@@ -12,6 +12,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// l'état de la demande. Groupes : « Saisie en masse » pour une demande fille d'une saisie en masse (DMND_ID_DMND_MERE, PROC_CINSM.cs:325-326),
 /// « Saisie unitaire » sinon. États : A, Q, R (arrivée, qualifiée, à reprendre) -> À saisir ; V, T -> Inscrite ; N -> Réclamation ; O -> Refusée ;
 /// les autres (interrompue I, en attente W) -> En cours. Les demandes à traiter d'abord, puis les plus récentes.
+/// LA FORMALITÉ RSM (lot 38, 09/12/2026) : une demande posée par le flux RSM d'Infogreffe (sa ligne DEMAT_RSM, DMTRSM_ID_DMND, DematRsm.cs:51-63) dit
+/// « formalité RSM, demande D… » : c'est le numéro que l'agent saisit dans « Inscription › Demande reçue par le flux RSM » pour la valider
+/// (EcrivainInscriptionsEndettement.LireDemandeRsmAsync). Une base sans la table DEMAT_RSM n'a aucune formalité RSM.
 /// </summary>
 internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
 {
@@ -20,11 +23,13 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
     /// <summary>Les groupes du descripteur, au mot près.</summary>
     internal const string Unitaire = "Saisie unitaire", EnMasse = "Saisie en masse";
 
-    private const string Requete = """
+    /// <summary>La requête de la liste ; <paramref name="rsm"/> : la base porte DEMAT_RSM, dont la formalité de chaque demande est lue.</summary>
+    private static string Requete(bool rsm) => $"""
         SELECT TOP (@plafond)
                d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_ID_DMND_MERE,
                i.NumeroInscription, i.TypeInscription, i.DateInscription, i.DatePeremption, c.MontantTotal, c.Monnaie,
                db.DBEND_DENOMINATION, db.DBEND_PATRONYME, db.DBEND_PRENOMS, db.DBEND_NUM_SIREN,
+               {(rsm ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DEMAT_RSM AS m WHERE m.DMTRSM_ID_DMND = d.DMND_ID_DMND) THEN 1 ELSE 0 END)" : "CONVERT(bit, 0)")} AS Rsm,
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.Inscription AS i ON i.Id = d.DMND_ID_INSCR
@@ -39,8 +44,9 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
                  d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
         """;
 
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
+    public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => await LectureEcran.LireAsync(baseGreffe, Requete(await LecteurArticles.TableAsync(baseGreffe, null, "v2.DEMAT_RSM", ct)), Ligne, ct,
+                                        new SqlParameter("@plafond", plafond));
 
     private static LigneLue Ligne(SqlDataReader r)
     {
@@ -74,7 +80,8 @@ internal sealed class LecteurInscriptionsEndettement : ILecteurEcran
             _ => $"reçue le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}",
         };
         var inconnu = etatV2 is "A" or "Q" or "R" or "I" or "W" or "N" or "V" or "T" or "O" ? null : $"état « {etatV2} » de l'ancien RIG";
-        return new LigneLue(nom, FormeLigne.Joindre(numero.Length > 0 ? $"Inscription {numero}" : null, montant, peremption, quand, inconnu),
+        var rsm = r["Rsm"] is true ? $"formalité RSM, demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim()}" : null;
+        return new LigneLue(nom, FormeLigne.Joindre(numero.Length > 0 ? $"Inscription {numero}" : null, montant, peremption, quand, rsm, inconnu),
                             r["DMND_ID_DMND_MERE"] is DBNull ? Unitaire : EnMasse, etat, faites)
         {
             Id = FormeLigne.Texte(r, "DMND_ID_DMND"),

@@ -642,6 +642,17 @@ foreach (var d in descripteurs)
 }
 Exiger(descripteurs.Any(d => d.Code == "PROC_IMMAT" && d.RepriseParLigne == "Demande reçue › N° de la demande"),
     "PROC_IMMAT : par lot, une ligne qui porte sa demande reçue la reprend (RepriseParLigne)");
+// La reprise d'une personne morale (lot 35, 09/12/2026) : une reprise par DOSSIER. Sans ChampsParLigne, le lot ne prenait que la 1re etape
+// (la demande) et rendait le dossier COMMUN au lot : trois dossiers sans demande ne pouvaient pas partir ensemble (mesure a l'ecran).
+Exiger(descripteurs.Any(d => d.Code == "PROC_REPRIPM" && d.ChampsParLigne.Contains("Demande reçue › N° de la demande")
+                             && d.ChampsParLigne.Contains("Dossier RCS › Numéro de gestion")),
+    "PROC_REPRIPM : par lot, chaque ligne porte sa demande reçue OU son dossier (le dossier n'est jamais commun au lot)");
+// Une reprise UNITAIRE depuis une demande reçue (bloc 1 de PROC_REPRIPM.gestes : la demande seule) : l'exception RepriseParLigne du controle
+// des gestes bloques a l'ecran (plus bas) ne couvre que le mode par lot. Etape « Dossier RCS » exigee, l'ecran refusait « « Dossier RCS » est
+// obligatoire » avant l'envoi (capture du 09/12/2026) ; l'ecrivain exige le dossier sans demande, son champ en rouge (refus 2 du jeu).
+Exiger(descripteurs.Any(d => d.Code == "PROC_REPRIPM" && d.Marches.Any(m => m.Titre == "Demande reçue") && d.Marches.Any(m => m.Titre == "Dossier RCS")
+                             && !d.Marches.Single(m => m.Titre == "Dossier RCS").Obligatoire),
+    "PROC_REPRIPM : l'étape « Dossier RCS » n'est pas exigée à l'écran (une demande reçue porte son dossier ; l'écrivain l'exige sans demande)");
 Exiger(saisiesParLot.Count > 0 && saisiesParLot.Any(d => d.Code == "PROC_DCA"),
     $"les {saisiesParLot.Count} Saisies se font par lot par defaut, « Comptes annuels » comprise");
 var formeSaisie = Lire("web/src/ecrans/formes/FormeSaisie.tsx");

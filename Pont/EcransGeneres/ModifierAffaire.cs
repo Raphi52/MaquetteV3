@@ -106,22 +106,124 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Numéro de PC", "Instance liée"),
                 // La date d'ouverture (ultDateOuverture : OPE_PROCEDURE_COLLECTIVE.cs:196, OPE_PREVENTION.cs:86) et celle de
                 // cessation des paiements (ultDateCessationPaiement, OPE_PROCEDURE_COLLECTIVE.cs:202) ont leur champ ; lues et
-                // enregistrees sans facture (lot 3) : LecteurProceduresCollectives.cs, EcrivainProceduresCollectives.cs.
-                Marche("Procédure", "Données de la PC, ou de la prévention selon le mode d'entrée. Les dates clés se renseignent ici.", true,
+                // enregistrees sans facture (lot 3) ; la date d'ouverture d'une PC recalcule son forfait (lot 30) : LecteurProceduresCollectives.cs, EcrivainProceduresCollectives.cs.
+                // Les autres champs de l'étape PC (lot 30 du 08/12/2026, ChampsPcV2.cs ; OPE_PROCEDURE_COLLECTIVE.cs) : trois dates qui, comme l'ouverture,
+                // recalculent forfait, état, type et juges, puis les listes de référence saisies par leur code (régime, catégorie, TAE...).
+                Marche("Procédure", "Données de la PC, ou de la prévention selon le mode d'entrée. Les dates clés se renseignent ici. Une valeur de liste " +
+                    "(régime, catégorie juridique, RM dépendant, juridiction extérieure, modalité, type de patrimoine, catégorie TAE) se saisit par son code ; " +
+                    "une case par « oui ».", true,
                     Champ.Tableau("Dates clés"), Champ.Date("Date d'ouverture"), Champ.Date("Date de cessation des paiements"),
-                    Champ.Liste("Mode (PC ou prévention)", "PC", "Prévention")),
-                Marche("Organes", "Organes de la PC ou de la prévention, et les organes en fin de mission.", false,
-                    Champ.Tableau("Organes de la procédure"), Champ.Tableau("Fin de mission")),
+                    Champ.Liste("Mode (PC ou prévention)", "PC", "Prévention"), Champ.Case("PC facturée au forfait"),
+                    Champ.Date("Date de sauvegarde"), Champ.Date("Date de rétablissement professionnel"), Champ.Date("Date de traitement de sortie de crise"),
+                    Champ.Zone("Nom de l'affaire"), "Régime PC ouverture", "Régime PC courant", "Catégorie juridique",
+                    Champ.Case("Inscrit au RM"), "Département immat. RM", "N° au registre des métiers", "RM dépendant",
+                    Champ.Case("Extérieure"), "Juridiction extérieure", Champ.Case("TCS"),
+                    Champ.Case("Procédure d'insolvabilité"), "Modalité d'insolvabilité", "Type de patrimoine EI",
+                    Champ.Case("TAE"), "Catégorie TAE", Champ.Zone("Observations TAE")),
+                // La suite de la PC et l'historique d'état (lot 30 du 08/12/2026, SuitePcV2.cs ; RIG v2 : OPE_HISTO_PC, OPE_ETAT_HISTO_PC) : les codes et dates
+                // de solution et de clôture (et ceux « origine »), qui recalculent forfait, état, type et juges ; un état ajouté ou supprimé à la main.
+                Marche("Suite de la PC", "Solution et clôture de la PC ou de la prévention, et leur « origine » (la suite précédente). Un code se saisit par sa " +
+                    "valeur (CODE_SOLUTION, CODE_CLOTURE). La solution d'une PC ne se saisit que sur une PC ouverte.", false,
+                    "Code de la solution", Champ.Date("Date de la solution"), "Code de la clôture", Champ.Date("Date de la clôture"),
+                    "Code de la solution origine", Champ.Date("Date de la solution origine"), "Code de la clôture origine", Champ.Date("Date de la clôture origine")),
+                Marche("Historique d'état", "Historique des états de la PC (PC seulement). Pour ajouter un état : son code et sa date (les deux sont obligatoires). " +
+                    "Pour en supprimer un : son n° dans le tableau. À chaque enregistrement, les états que les dates et la suite de la PC impliquent s'y ajoutent, comme RIG v2.", false,
+                    Champ.Tableau("Historique des états"), "État à ajouter", Champ.Date("Date de l'état"), "N° de l'état à supprimer"),
+                // Les organes (lot 30 du plan-0b5d53ce, 07/12/2026) : la grille de RIG v2 (DepotsPcV2.OrganesAsync) : un ajout ou une fin de mission par ligne
+                // (OrganesEtapePcV2.cs). La date de la mission vaut début (ajout) et fin (fin de mission).
+                Marche("Organes", "Juges, mandataires et administrateur de la PC ou de la prévention. Un ajout : « FONCTION ABREGE » (« ADJ ABREGE ASS » pour une mission). " +
+                    "Une fin de mission : « FONCTION ABREGE » pour un organe en mission. La date de la mission vaut début (ajout) et fin (fin de mission). " +
+                    "Pour modifier un organe : son n° dans le tableau, puis son nouvel abrégé, sa mission, ses dates (début ; fin pour une mission terminée) ou sa " +
+                    "réouverture. « Supprimer l'organe » le retire.", false,
+                    Champ.Tableau("Organes de la procédure"), Champ.Zone("Ajouter un organe"), Champ.Zone("Terminer la mission"), Champ.Date("Date de la mission"),
+                    "N° de l'organe à modifier ou supprimer", "Nouvel abrégé de l'organe", "Nouvelle mission de l'administrateur",
+                    Champ.Date("Nouvelle date de début de l'organe"), Champ.Date("Nouvelle date de fin de l'organe"),
+                    Champ.Case("Réouvrir la mission de l'organe"), Champ.Case("Effacer la date de début de l'organe"), Champ.Case("Supprimer l'organe")),
+                Marche("Intervenant de la PC", "Intervenants de la procédure (PC seulement) : un intervenant du répertoire, par son abrégé, avec sa fonction. " +
+                    "Pour modifier : son n° dans le tableau, puis sa nouvelle fonction ; « Supprimer l'intervenant » le retire. Son identité et ses dates viennent du répertoire.", false,
+                    Champ.Tableau("Intervenants de la procédure"), Champ.Zone("Ajouter un intervenant"), Champ.Zone("Fonction de l'intervenant"),
+                    "N° de l'intervenant à modifier ou supprimer", "Nouvelle fonction de l'intervenant", Champ.Case("Supprimer l'intervenant")),
                 Marche("Parties et appels", "Parties de l'instance liée, appels d'affaire, décision judiciaire, chef de demande et réponse du défendeur.", false,
                     Champ.Tableau("Parties"), Champ.Tableau("Appels d'affaire"), Champ.Tableau("Décision judiciaire"), "Chef de demande", Champ.Zone("Réponse du défendeur")),
-                Marche("Événements", "Événements de l'instance et de la PC ou de la prévention.", false,
-                    Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure")),
-                Marche("Établissement et chiffres", "Établissement, dirigeants, chiffres économiques et éléments actifs (mode PC seulement).", false,
-                    "Établissement", Champ.Tableau("Dirigeants"), Champ.Tableau("Chiffres économiques"), Champ.Tableau("Éléments actifs")),
+                // Les evenements de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : un evenement SURVENU (code, date) s'ajoute avec
+                // son annonce BODACC quand son code en porte une (OPE_EVENEMENT.cs:579-589), et des evenements A VENIR s'ajoutent une ligne par
+                // evenement (« code jj/mm/aaaa »). Ecrits par EcrivainProceduresCollectives.cs (ProcedureLue : PC, pas instance).
+                Marche("Événements", "Événements de l'instance et de la PC ou de la prévention. Pour ajouter un évènement survenu, saisissez son code et sa date " +
+                    "(un code « avec BODACC » ajoute son annonce ; un code « avec dépôt PC » ajoute son dépôt et son certificat : la catégorie si le code n'en impose pas, " +
+                    "le déposant de la pièce numérisée s'il y en a une). Les évènements à venir : une ligne par évènement, « code jj/mm/aaaa ». Pour un évènement " +
+                    "déjà saisi : son n° dans le tableau, puis sa nouvelle date (cochez « Recalculer les évènements à venir liés » pour un survenu), ou " +
+                    "« Supprimer l'évènement » (avec « Supprimer aussi les évènements liés » pour ceux qu'il a créés ; une annonce déjà envoyée reçoit son annonce de suppression, SUPBOD ou SUPJAL) ; la date de son dépôt : « Nouvelle date du dépôt » ; sa catégorie, quand son code ne l'impose pas : « Nouvelle catégorie du dépôt ». " +
+                    "Un évènement à venir passe survenu par « Survenu le », ou expiré par « Délai expiré » ; « Rééditer les éditions de l'évènement » relance les éditions d'un survenu (et son certificat de dépôt).", false,
+                    Champ.Tableau("Événements de l'instance"), Champ.Tableau("Événements de la procédure"),
+                    Champ.Texte("Code de l'évènement survenu"), Champ.Date("Date de l'évènement survenu"), Champ.Zone("Évènements à venir"),
+                    Champ.Texte("Catégorie de dépôt"), Champ.Case("Sans certificat de dépôt"), Champ.Texte("Déposant de la pièce numérisée"),
+                    "N° de l'évènement à modifier ou supprimer", Champ.Date("Nouvelle date de l'évènement"), Champ.Case("Recalculer les évènements à venir liés"),
+                    Champ.Case("Supprimer l'évènement"), Champ.Case("Supprimer aussi les évènements liés"), Champ.Date("Nouvelle date du dépôt"),
+                    Champ.Texte("Nouvelle catégorie du dépôt"), Champ.Date("Survenu le"), Champ.Case("Délai expiré"),
+                    Champ.Case("Rééditer les éditions de l'évènement")),
+                // Le casier judiciaire de l'évènement survenu (lot 30b du 09/12/2026, CasierEvenementPcV2.cs ; RIG v2 : OPE_CASIER_JUDICIAIRE).
+                Marche("Casier judiciaire", "Le casier judiciaire d'un évènement survenu dont le code le crée (PC non extérieure ou prévention). La V3 reprend le casier " +
+                    "que RIG v2 propose (le dernier casier RCS de l'entreprise, sinon l'identité de l'inscrit ou du non-inscrit) ; un champ saisi le remplace. " +
+                    "Sexe, patronyme et prénoms sont obligatoires ; pour un code envoyé au FNIG (4ECJNS, 5IG…, 5FP…), la date et le pays de naissance aussi.", false,
+                    Champ.Texte("Sexe (M ou F)"), Champ.Texte("Patronyme"), Champ.Texte("Nom d'usage"), Champ.Texte("Prénoms de l'état civil"),
+                    Champ.Date("Date de naissance"), Champ.Texte("Lieu de naissance"), Champ.Texte("Arrondissement de naissance"),
+                    Champ.Texte("Département de naissance"), Champ.Texte("Pays de naissance"), Champ.Texte("Nationalité"), Champ.Texte("Nom du père"),
+                    Champ.Texte("Prénoms du père"), Champ.Texte("Nom de la mère"), Champ.Texte("Prénoms de la mère")),
+                // Les notes de la PC ou de la prevention (lot 30 du plan-0b5d53ce, 07/12/2026) : une note à la fois, comme celle de l'instance (lot 16) :
+                // n° vide pour en ajouter une à la suite, son n° pour la modifier ou la supprimer (OPE_NOTE.cs:108-130, les suivantes se renumerotent).
+                Marche("Notes", "Une note à la fois : n° vide pour en ajouter une à la suite des autres, son n° pour la modifier ou la supprimer. Date vide : sans date. " +
+                    "Origine et texte facultatifs ; une note vide ne s'enregistre pas (pour l'effacer, cochez « Supprimer la note »).", false,
+                    Champ.Tableau("Notes existantes"), "N° de la note", Champ.Date("Date de la note"), Champ.Texte("Origine de la note"), Champ.Zone("Texte de la note"),
+                    Champ.Case("Supprimer la note")),
+                // Le courrier judiciaire de la PC ou de la prévention (lot 30 du 09/12/2026 ; RIG v2 : ETP_COURRIER_RECLAMATION, « Courrier Divers (Dont
+                // Réclamation) ») : un modèle de COURRIER_JUDICIAIRE et son destinataire, édité sur la demande de la modification (CourrierJudiciairePcV2.cs).
+                Marche("Courrier", "Un courrier à la fois : son code dans le tableau des courriers proposés, puis son destinataire — « DI » (document interne, " +
+                    "d'office pour un courrier sans destinataire), un destinataire de la liste de la procédure (« LIQ », « DIR », « CODE/valeur ») ou « AUTRE » " +
+                    "(sa désignation et son adresse, une ligne par ligne d'adresse ; son courriel s'il doit aussi le recevoir par courriel). " +
+                    "Le courrier part dans la liste des éditions.", false,
+                    Champ.Tableau("Courriers proposés"), Champ.Texte("Courrier judiciaire"), Champ.Texte("Destinataire du courrier"),
+                    Champ.Texte("Désignation du destinataire"), Champ.Zone("Adresse du destinataire"), Champ.Texte("Courriel du destinataire")),
+                // Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement déjà saisi (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC).
+                Marche("Établissements de la PC", "Établissements de la procédure (PC seulement) : désignez un établissement par son n° dans le tableau, puis " +
+                    "saisissez ce qui change (dates, nombre de salariés, NIC, enseigne, sigle, nom commercial, activité) ; une saisie vide ne change rien. " +
+                    "Le type d'adresse, le code NAF, l'adresse et l'ajout d'un établissement se font dans RIG v2.", false,
+                    Champ.Tableau("Établissements de la procédure"), Champ.Texte("N° de l'établissement à modifier"), Champ.Date("Nouvelle date de début"),
+                    Champ.Date("Nouvelle date de fin"), Champ.Texte("Nouveau nombre de salariés"), Champ.Texte("Nouveau NIC"), Champ.Texte("Nouvelle enseigne"),
+                    Champ.Texte("Nouveau sigle"), Champ.Texte("Nouveau nom commercial"), Champ.Zone("Nouvelle activité")),
+                Marche("Établissement et chiffres", "Établissement et dirigeants (mode PC seulement). Les chiffres économiques ont leur étape.", false,
+                    "Établissement", Champ.Tableau("Dirigeants")),
+                // Les éléments d'actif de la PC (lot 30 du plan-0b5d53ce, 07/12/2026) : une ligne à la fois, par son n° (ElementsActifsPcV2.cs ;
+                // RIG v2 : ETP_ELEMENTS_ACTIFS). Sans n°, une date ajoute un élément ; son n° modifie sa date ou le supprime (les suivants se renumérotent).
+                Marche("Éléments actifs", "Éléments d'actif de la PC (mode PC seulement). Pour en ajouter un, saisissez sa date limite de l'offre sans n°. " +
+                    "Son n° pour modifier sa date, ou « Supprimer l'élément actif » pour le retirer.", false,
+                    Champ.Tableau("Éléments actifs"), "N° de l'élément actif", Champ.Date("Date limite de l'offre"), Champ.Case("Supprimer l'élément actif")),
+                // Les informations de diffusion de la PC (lot 30 du 07/12/2026 ; DiffusionPcV2.cs) : non diffusable, informations complémentaires (Minitel) et
+                // nom du débiteur principal, écrites par la modification (mode PC seulement).
+                Marche("Diffusion et débiteur", "Informations de diffusion de la PC (mode PC seulement) : non diffusable, informations complémentaires " +
+                    "(diffusion Minitel), nom du débiteur principal.", false,
+                    Champ.Case("Non diffusable"), Champ.Zone("Informations complémentaires"), Champ.Zone("Nom débiteur principal")),
+                // Les chiffres économiques de la PC ou de la prévention (lot 30 du plan-0b5d53ce, 07/12/2026) : ETP_CHIFFRES_PC, libellés et types de
+                // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans v2.CHIFFRES_PC par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
+                // La liste « Autre chiffre » n'est pas reprise (NON REPRIS) ; la devise l'est.
+                Marche("Chiffres économiques", "Les chiffres de la PC ou de la prévention. Un montant s'écrit « 1250 » ou « 1250,5 » ; un nombre entier s'écrit « 12 ».", false,
+                    Champ.Nombre("Salariés à l'ouverture"), Champ.Nombre("Salariés repris (plan ou liquidation)"), Champ.Montant("CA en K€"),
+                    Champ.Nombre("Age de l'entreprise"), Champ.Nombre("Nombre de créances"),
+                    Champ.Montant("Total actif déclaré"), Champ.Montant("Total actif vérifié"),
+                    Champ.Montant("Total passif déclaré"), Champ.Montant("Total passif vérifié"),
+                    Champ.Montant("Passif superprivil. déclaré"), Champ.Montant("Passif superprivil. vérifié"),
+                    Champ.Montant("Passif privilégié déclaré"), Champ.Montant("Passif privilégié vérifié"),
+                    Champ.Montant("Passif chirographaire déclaré"), Champ.Montant("Passif chirographaire vérifié"),
+                    Champ.Case("Poursuite de l'activité"), Champ.Case("Comité d'entreprise"), Champ.Case("Comité des créanciers"),
+                    Champ.Case("Délégué du personnel"), Champ.Case("Débiteur demande la LJ"), Champ.Texte("Devise")),
                 Marche("Notification", "Notification dématérialisée : elle s'accepte ou se refuse, sans mise en attente. Refusée, la demande est refusée.", false,
                     Champ.Liste("Notification", "Accepter", "Refuser")),
-                Marche("Facturation", "Au forfait, pas de facturation ligne à ligne. Sinon, les articles suivent le paramétrage de la PC.", false,
-                    Champ.Tableau("Articles")),
+                // La modification FACTUREE d'une PC hors forfait (RIG v2 : ETP_FACTU_GESTCOM, PROC_MPC.cs:382-386) : son client est le compte
+                // de la PC, ses articles se saisissent ici (EcrivainProceduresCollectives.cs). Au forfait, ou au reglage « N », rien n'est facturé.
+                Marche("Facturation", "Une PC hors forfait au réglage « F » ou « T » passe au compte de la PC : au réglage « F » elle est facturée, au réglage « T » " +
+                    "elle est tarifée (ses articles restent sur le compte, sans facture). Saisissez ses articles, un par ligne. Au forfait, ou au réglage « N », rien n'est facturé. " +
+                    "Le tiers payeur de la facture se choisit par son abrégé ; vide, c'est celui de la PC.", false,
+                    "Facturation de la modification", Champ.Liste("Mode de facturation", "Facturer", "Tarifer"), "Client à facturer", "Client d'expédition", "Tiers-payeur de la facture",
+                    Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"), "Banque", "Payeur", Champ.Case("Éditer un reçu")),
             ],
             Lignes =
             [

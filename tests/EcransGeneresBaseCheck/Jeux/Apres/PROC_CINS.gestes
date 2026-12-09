@@ -57,8 +57,7 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
-valeur: Deuxième créancier › Nom du 2e créancier = BANQUE DU SECOND RANG
-valeur: Deuxième créancier › SIREN du 2e créancier = 512345678
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE DU SECOND RANG","SIREN":"512345678"}]
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: au profit de PEAC (FRANCE)
@@ -202,7 +201,7 @@ controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NU
 #   (Inscription.cs:1792-1827), avec le premier d'ordre 1 (2013B13301).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
-valeur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = 2013B60001
+valeur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = [{"Numéro de gestion":"2013B60001"}]
 valeur: Inscription › Type d'inscription = L · Location
 valeur: Inscription › Date d'inscription = 2025-07-05
 valeur: Créancier › Nom du créancier = CREANCIER DEUX LOT28
@@ -261,4 +260,95 @@ valeur: Commande d'état › Certificat de non-faillite = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_CERTIF_NON_FAILLITE = 1 AND c.CMDEND_ID_ENTRP = 1313303 => 1
+---
+# LOT 38 (09/12/2026). Les jumeaux acceptés des refus « Lot 38 (R1) » à « (R9) » de Jeux/PROC_CINS.gestes : ils écrivent une inscription et sa demande, joués ici.
+# Lot 38 (A). Le CRITÈRE DU LOT : un GAGE (G, EtatActeEnd 3 comme RIG_DEV) à TROIS CRÉANCIERS (le premier, puis deux lignes : l'une à adresse et domicile élu,
+#   l'autre sans adresse, à la ville de RCS 3801), DEUX DÉBITEURS (2013B13301, puis 2013B60001 avec sa commande d'état et son Kbis), des PARTS NANTIES (la
+#   société PARTS DU BANC, SIREN 513133100 : sa dénomination, sa forme, son adresse et le code greffe de sa commune repris du registre) et TROIS ACTES (l'acte
+#   de l'étape, puis deux actes suivants). Sans « Client à facturer » : la facture va au premier créancier, client divers créé SUR L'ADRESSE de sa ligne CREANCIER
+#   (une seule ADRESSE_BASE, ETP_FACTU_INS.cs:105-120). Chaque écriture est relue dans les tables v2.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = [{"Numéro de gestion":"2013B60001","Commander l'état":"oui","Joindre un Kbis":"oui"}]
+valeur: Inscription › Type d'inscription = G · Gage sans dépossession
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = BANQUE PREMIERE LOT38
+valeur: Créancier › Adresse du créancier = 1 rue du Gage
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT38","Forme juridique":"SA","SIREN":"512 345 679","Adresse":"2 rue du Gage","Code postal":"38000","Ville":"Grenoble","Domicile élu":"En son agence"},{"Nom":"BANQUE TROISIEME LOT38","Ville du RCS":"3801"}]
+valeur: Créance › Montant total = 5000
+valeur: Parts nanties › Sociétés dont les parts sont nanties = [{"SIREN":"513133100","Nombre de parts":"250","Valeur nominale":"15,24","Numéros des parts":"1 à 250","Créancier agréé":"oui"}]
+valeur: Acte d'endettement › Code de l'acte = NOT
+valeur: Acte d'endettement › Date de l'acte = 2025-07-01
+valeur: Acte d'endettement › Auteur de l'acte = Maître GAGE
+valeur: Acte d'endettement › Actes suivants = [{"Code":"SSP","Date":"02/07/2025"},{"Code":"NOT","Date":"2025-07-03","Auteur":"Maître SUIVANT"}]
+valeur: Facturation › Articles = 24-PNLM
+resultat: fait
+contient: enregistrée sur LOCATAIRE DU BANC (513133010), 
+contient: au profit de BANQUE PREMIERE LOT38, BANQUE SECONDE LOT38, BANQUE TROISIEME LOT38 (registre
+contient: ; 3 actes d'endettement ; parts nanties de PARTS DU BANC ;
+contient: certificat d'endettement commandé, en attente de traitement
+controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM, '|', CASE WHEN c.CREND_ID_ADRBS IS NULL THEN 'sans adresse' ELSE 'adresse' END, '|', ISNULL(c.CREND_NUM_SIREN, '-'), '|', ISNULL(c.CREND_RCS_VILLE, '-')), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|BANQUE PREMIERE LOT38|adresse|-|- / 2|BANQUE SECONDE LOT38|adresse|512345679|- / 3|BANQUE TROISIEME LOT38|sans adresse|-|3801
+controle: SELECT CONCAT(d.DMCEL_TEXTE, '|', d.DMCEL_LIGNE_ADRESSE_1, '|', d.DMCEL_CODE_POSTAL, '|', d.DMCEL_LOCALITE_POSTALE, '|', CASE WHEN d.DMCEL_ID_ADRBS = c.CREND_ID_ADRBS THEN 'adresse du créancier' ELSE 'autre' END) FROM v2.CREANCIER AS c JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = c.CREND_ID_DMCEL WHERE c.CREND_NUM_ORDRE = 2 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => En son agence|2 rue du Gage|38000|GRENOBLE|adresse du créancier
+controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', d.DBEND_NUM_SIREN), ' / ') WITHIN GROUP (ORDER BY d.DBEND_NUM_ORDRE) FROM v2.DEBITEUR_END AS d WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|513133010 / 2|523006010
+controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', CONVERT(int, c.CMDEND_KBIS), '|', c.CMDEND_TYPE_INS_CMND, '|', c.CMDEND_ETAT_TRAITEMENT), ' / ') FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN v2.DEBITEUR_END AS d ON d.DBEND_ID_DBEND = c.CMDEND_ID_DBEND WHERE c.CMDEND_ID_INEDT = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 2|1|G|1
+controle: SELECT STRING_AGG(CONCAT(b.BNCNC_NUM_ORDRE, '|', b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_SIREN, '|', p.PRTNA_DENOMINATION, '|', p.PRTNA_FORME_JURIDIQUE_UTI, '|', p.PRTNA_CODE_GREFFE, '|', p.PRTNA_NOMBRE, '|', CONVERT(varchar(20), p.PRTNA_VALEUR_NOMINALE), '|', p.PRTNA_MONNAIE, '|', p.PRTNA_NUM_PARTS, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE), '|', p.PRTNA_ID_ADRBS), ' / ') FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
+controle: SELECT STRING_AGG(CONCAT(a.ACEND_CODE_ACTE_END, '|', CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112), '|', ISNULL(a.ACEND_AUTEUR, '-'), '|', ISNULL(CONVERT(varchar(12), a.ACEND_ID_DMCOPJ), 'saisi')), ' / ') WITHIN GROUP (ORDER BY a.ACEND_ID_ACEND) FROM v2.ACTE_ENDETTEMENT AS a WHERE a.ACEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => NOT|20250701|Maître GAGE|saisi / SSP|20250702|-|saisi / NOT|20250703|Maître SUIVANT|saisi
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN v2.CREANCIER AS cr ON cr.CREND_ID_ADRBS = ca.IdAdresse WHERE c.Nom = 'BANQUE PREMIERE LOT38' AND c.Type = 'D' AND cr.CREND_NUM_ORDRE = 1 AND cr.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1
+---
+# Lot 38 (B). Un NANTISSEMENT DE PARTS (NP) : ses parts (PARTS DU BANC), et sur son débiteur la société ÉMETTRICE -- le SIREN, la dénomination et le dossier
+#   RCS des premières parts (FT 17851, Inscription.cs:1815-1833) ; son numéro de la série ENPS (« 2025NP00001 »). Jumeau du refus (R4).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = NP · Nantissements de parts de sociétés
+valeur: Inscription › Date d'inscription = 2025-07-11
+valeur: Créancier › Nom du créancier = BANQUE NP LOT38
+valeur: Créancier › Adresse du créancier = 7 rue des Parts
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = Grenoble
+valeur: Parts nanties › Sociétés dont les parts sont nanties = [{"SIREN":"513133100","Nombre de parts":"100"}]
+valeur: Facturation › Articles = 24-PNLM
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Inscription 2025NP00001 (Nantissements de parts de sociétés) du 11/07/2025
+contient: ; parts nanties de PARTS DU BANC, émettrice de chaque débiteur ;
+controle: SELECT CONCAT(e.EMTTC_SIREN, '|', e.EMTTC_TEXTE_EMETTRICE, '|', e.EMTTC_ID_DSRCS) FROM v2.DEBITEUR_END AS d JOIN v2.EMETTRICE AS e ON e.EMTTC_ID_EMTTR = d.DBEND_ID_EMTTR WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'NP') => 513133100|PARTS DU BANC|1313310
+controle: SELECT CONCAT(b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_NOMBRE, '|', p.PRTNA_MONNAIE, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE)) FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'NP') => 12|Parts sociales de la SELARL PARTS DU BANC|100|EUR|0
+---
+# Lot 38 (C). La FORMALITÉ RSM D2601313204 validée : la demande posée par le flux est REPRISE (validée, son inscription posée), son acte PROJETÉ de sa pièce
+#   d'acte (SSP du 20/05/2025, lien ACEND_ID_DMCOPJ 1313931 ; le bordereau et la pièce supprimée n'en donnent pas), sa démat EN ATTENTE D'ARCHIVAGE (« 1 »,
+#   PROC_CINS.cs:264-272), et sa facture au compte du DÉCLARANT (L3CPT, de la formalité) plutôt qu'au créancier. Jumeau des refus (R7) à (R9).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-12
+valeur: Inscription › Demande reçue par le flux RSM = D2601313204
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+resultat: fait
+contient: demande D2601313204 validée, formalité RSM reprise (1 acte de ses pièces), en attente d'archivage
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1313204 => V|0|avec inscription
+controle: SELECT STRING_AGG(CONCAT(a.ACEND_CODE_ACTE_END, '|', CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112), '|', a.ACEND_ID_DMCOPJ), ' / ') FROM v2.ACTE_ENDETTEMENT AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = a.ACEND_ID_INSCR WHERE d.DMND_ID_DMND = 1313204 => SSP|20250520|1313931
+controle: SELECT DMTRSM_ARCHIVAGE_ETAT FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM = 1313930 => 1
+controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = 1313204 => L3CPT
+---
+# Lot 38 (D). Une RÉCLAMATION sans « Client à facturer » : le créancier saisi est proposé en client divers, comme à la validation (ETP_FACTU_INS : l'étape de
+#   facturation est traitée pour une réclamation, :197-203, et propose le créancier, :174-182) ; il est créé avec son adresse, que la lettre de réclamation suit.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-13
+valeur: Créancier › Nom du créancier = CREANCIER RECLAM LOT38
+valeur: Créancier › Adresse du créancier = 9 quai du Rhône
+valeur: Créancier › Code postal = 69002
+valeur: Créancier › Ville = Lyon
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Pièce manquante
+resultat: fait
+contient: Réclamation de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée
+controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rec.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
 ---
