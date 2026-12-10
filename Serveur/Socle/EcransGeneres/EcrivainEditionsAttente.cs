@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -33,7 +32,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      que l'edition est dans un groupe d'impression ([GRP]) ; Tribunal digital : la case ne change pas ici (ci-dessous) ;
 ///   6. les regles de RIG v2, OPE_TAB_LOT3._VerifierLot2 (RIG\DLL\Processus\PROC_TABLEAU_LOT3\Processus\OPE_TAB_LOT3.cs), au mot pres, sur
 ///      l'etat qu'aurait l'edition apres le changement, pour le canal change :
-///        - courriel coche : chaque adresse (separees par « ; ») suit RegEx.Email (Outils\DLL\RigTools\TOOLS\RegEx.cs:17-19, IsMatch :61-68)
+///        - courriel coche : chaque adresse (separees par « ; »), une fois nettoyee de ses espaces et des « ; » en trop, suit RegEx.Email
+///          (Outils\DLL\RigTools\TOOLS\RegEx.cs:17-19, IsMatch :61-68 ; la regle commune AdresseCourriel, Contrats/Socle/EditionsAttente.cs)
 ///          -- « Le courriel (x) n'est pas correct. » (:644-649) ; sans adresse, ou sans modele de courriel (DMNED_EMAIL_TYPE, celui que le
 ///          batch d'envoi lit : EditionLot2EnvoieMail.cs:104-110) -- les deux messages de :651-660 ;
 ///        - impression cochee sans imprimante ni file differee -- « Vous n'avez pas sélectionné de file différée ni d'imprimante. »
@@ -113,7 +113,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // fix-ok: pas un correctif -- fichier neuf du lot 2 (plan-8b84ee34) ; ses deux retouches, a la redaction, rangent les regles d'impression
 // sous le refus « imprimante figee » : une edition groupee ne recoit pas un second refus sur le meme canal. Lot 3 du plan-b3b4f134 : l'ajout
 // et le retrait d'un destinataire ; sa retouche lit le code du document hors du lambda de recherche (a.Document y restait « peut-etre nul »).
-internal static partial class EcrivainEditionsAttente
+internal static class EcrivainEditionsAttente
 {
     /// <summary>Le nom de l'ecran au journal des gestes : le panneau Editions de la vue du dossier.</summary>
     internal const string Ecran = "Éditions de l'affaire";
@@ -176,11 +176,6 @@ internal static partial class EcrivainEditionsAttente
 
     internal static string DocumentInconnu(string code, string source)
         => $"Le document « {code} » ne s'envoie pas depuis la source « {source} » : rien n'est ajouté.";
-
-    /// <summary>RegEx.Email de RIG v2 (RegEx.cs:17-19) : une adresse simple, ou nommee « Nom &lt;adresse&gt; ».</summary>
-    [GeneratedRegex(@"^([a-zA-Z0-9]+(([\.\-_+][a-zA-Z0-9]+)+)?)@(([a-zA-Z0-9]+[\.\-_])+[a-zA-Z]+)$|^[^;<]*<([a-zA-Z0-9]+(([\.\-_+][a-zA-Z0-9]+)+)?)@(([a-zA-Z0-9]+[\.\-_])+[a-zA-Z]+)>$",
-                    RegexOptions.CultureInvariant)]
-    private static partial Regex Email();
 
     /// <summary>L'edition telle que la base la porte, verrouillee jusqu'a la fin du geste (UPDLOCK) : le service d'edition de RIG v2 ne
     /// change pas sa phase entre le controle et l'ecriture.</summary>
@@ -299,15 +294,16 @@ internal static partial class EcrivainEditionsAttente
             if (c.NomCoffreFort is { } nom && Net(nom) != e.NomCoffre)
                 colonnes.Add(new("DMNED_NOM_COFFRE_FORT", NullSiVide(Net(nom)), "Nom du coffre-fort", e.NomCoffre, Net(nom)));
 
-            // COURRIEL : la case et les adresses ; les regles de :644-660 sur l'etat d'apres.
+            // COURRIEL : la case et les adresses ; les regles de :644-660 sur l'etat d'apres. L'adresse envoyee, ou celle de la base quand
+            // le courriel s'allume, est nettoyee (AdresseCourriel, la regle de l'ecran) : celle que la regle juge est celle que la base garde.
             var courriel = c.Courriel ?? e.Courriel;
-            var adresse = c.AdresseCourriel is null ? e.Adresse : Net(c.AdresseCourriel);
+            var adresse = c.AdresseCourriel is not null || (courriel && !e.Courriel) ? AdresseCourriel.Nettoyer(c.AdresseCourriel ?? e.Adresse) : e.Adresse;
             if (courriel != e.Courriel) colonnes.Add(new("DMNED_ENVOI_PAR_MAIL", courriel, "Courriel", OuiNon(e.Courriel), OuiNon(courriel)));
             if (adresse != e.Adresse)
                 colonnes.Add(new("DMNED_ADRESSE_MAIL_DESTINATAIRE", NullSiVide(adresse), "Adresse du courriel", e.Adresse, adresse));
             if (courriel && (courriel != e.Courriel || adresse != e.Adresse))
             {
-                if (adresse.Length > 0 && adresse.Split(';').FirstOrDefault(a => !Email().IsMatch(a)) is { } faux)
+                if (AdresseCourriel.PremiereFausse(adresse) is { } faux)
                     Faute(ColonnesEditionAttente.Courriel, CourrielIncorrect(faux));
                 if (adresse.Length == 0) Faute(ColonnesEditionAttente.Courriel, CourrielVide(adresse));
                 else if (e.TypeCourriel.Length == 0) Faute(ColonnesEditionAttente.Courriel, SansModeleCourriel(e.TypeCourriel));

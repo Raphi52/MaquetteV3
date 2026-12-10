@@ -408,6 +408,9 @@ public sealed partial class SessionPlanTravail
         static string T(string? s) => (s ?? "").Trim();
         static bool? Coche(bool avant, bool apres) => avant == apres ? null : apres;
         static string? Cible(string avant, string? apres) => T(avant) == T(apres) ? null : T(apres);
+        // L'adresse part nettoyee, celle que le serveur juge et garde ; des espaces ou des « ; » en trop ne sont pas un changement.
+        static string? Adresses(string avant, string? apres)
+            => AdresseCourriel.Nettoyer(avant) == AdresseCourriel.Nettoyer(apres) ? null : AdresseCourriel.Nettoyer(apres);
         var changements = new List<ChangementEditionAttente>();
         for (var i = 0; i < Math.Min(lues.Length, Editions.Length); i++)
         {
@@ -420,7 +423,7 @@ public sealed partial class SessionPlanTravail
                 CoffreFort: Coche(lue.CoffreFort.Coche, e.CoffreFort),
                 NomCoffreFort: Cible(lue.CoffreFort.Cible, e.Detail?.CoffreFort),
                 Courriel: Coche(lue.Courriel.Coche, e.EnvoiParMail),
-                AdresseCourriel: Cible(lue.Courriel.Cible, e.Detail?.Courriel));
+                AdresseCourriel: Adresses(lue.Courriel.Cible, e.Detail?.Courriel));
             if (c != new ChangementEditionAttente(lue.Id)) changements.Add(c);
         }
         return [.. changements];
@@ -474,13 +477,10 @@ public sealed partial class SessionPlanTravail
     internal const string AvisEnvoiNonBranche =
         "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
 
-    /// <summary>Une adresse de courriel, comme RegEx.Email de RIG v2 : plusieurs separees par « ; ».</summary>
-    private static readonly System.Text.RegularExpressions.Regex Courriel =
-        new(@"^[^@\s;]+@[^@\s;]+\.[^@\s;]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
     /// <summary>
     /// Les erreurs qui bloquent Envoyer, edition par edition, reprises d'OPE_TAB_LOT3._VerifierLot2 (RIG v2) :
-    /// un courriel coche sans adresse, ou avec une adresse incorrecte (:645-663) ; une impression cochee sans
+    /// un courriel coche sans adresse, ou avec une adresse incorrecte (:645-663 ; la regle du serveur, AdresseCourriel de
+    /// Contrats/Socle/EditionsAttente.cs, sur l'adresse nettoyee) ; une impression cochee sans
     /// imprimante ni file differee (:680-683). En plus, le Tribunal digital coche d'un destinataire dont la fiche
     /// porte une erreur Tribunal digital (OPE_DESTINATAIRE, « Tribunal digital : erreur »).
     /// </summary>
@@ -494,11 +494,9 @@ public sealed partial class SessionPlanTravail
             var d = e.Detail;
             if (e.EnvoiParMail)
             {
-                var adresse = d?.Courriel.Trim() ?? "";
-                if (adresse.Length == 0)
+                if (AdresseCourriel.Nettoyer(d?.Courriel).Length == 0)
                     erreurs.Add(new(i, "mel", "L'envoi par courriel nécessite un courriel valide."));
-                else if (adresse.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                                .FirstOrDefault(a => !Courriel.IsMatch(a)) is { } faux)
+                else if (AdresseCourriel.PremiereFausse(d?.Courriel) is { } faux)
                     erreurs.Add(new(i, "mel", $"Le courriel ({faux}) n'est pas correct."));
             }
             if (e.Imprimer && e.Imprimante.Trim().Length == 0 && e.FileDifferee.Trim().Length == 0)

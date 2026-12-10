@@ -615,6 +615,27 @@ internal static class Programme
         Exiger(plan.Vue().Dossier!.EditionsAvis == "1 erreur à corriger avant d'envoyer.", "Envoyer refuse tant qu'une erreur reste");
         Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
         Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0, EditionsAvis: null }, "corriger l'adresse leve l'erreur et efface l'avis");
+        // L'ADRESSE se juge comme au serveur (demande du 10/12/2026, conv-2444 : l'ecran avait sa regle, plus large que RIG v2) :
+        // AdresseCourriel de Contrats/Socle/EditionsAttente.cs, espaces et « ; » en trop retires, puis RegEx.Email de RIG v2.
+        string[] ErreursCourriel(string adresse)
+        {
+            Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = adresse });
+            return [.. plan.Vue().Dossier!.EditionsErreurs.Where(x => x.Canal == "mel").Select(x => x.Message)];
+        }
+        Exiger(ErreursCourriel("parquet@justice.fr; greffe@justice.fr") is [],
+            "cas 1 : un espace apres le « ; » n'est pas une erreur (le serveur juge la meme adresse nettoyee)");
+        Exiger(ErreursCourriel("parquet@justice.fr;") is [], "cas 2 : un « ; » en fin d'adresse n'est pas une erreur");
+        Exiger(ErreursCourriel("Greffe <greffe@justice.fr>") is [],
+            $"cas 3 : une adresse nommee « Greffe <adresse> » passe, comme dans RIG v2 ({string.Join(" / ", ErreursCourriel("Greffe <greffe@justice.fr>"))})");
+        Exiger(ErreursCourriel("élodie@justice.fr") is ["Le courriel (élodie@justice.fr) n'est pas correct."],
+            "cas 4 : un accent est refuse a l'ecran, comme au serveur");
+        Exiger(ErreursCourriel("o'brien@justice.fr") is ["Le courriel (o'brien@justice.fr) n'est pas correct."],
+            "cas 4 : une apostrophe est refusee a l'ecran, comme au serveur");
+        Exiger(AdresseCourriel.Nettoyer(" a@x.fr ;; Greffe <b@y.fr> ; ") == "a@x.fr;Greffe <b@y.fr>" && AdresseCourriel.Nettoyer(" ; ") == ""
+               && AdresseCourriel.PremiereFausse("a@x.fr; b@y.fr;") is null && AdresseCourriel.PremiereFausse("a@x.fr; é@y.fr") == "é@y.fr",
+            "la regle commune : chaque adresse sans ses espaces, sans adresse vide ; la premiere fausse citee nettoyee");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
+        Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0 }, "l'adresse remise, plus d'erreur");
         var iDdfip = Array.FindIndex(plan.Vue().Dossier!.Editions, e => e.Detail?.ErreurTribunalDigital.Length > 0);
         Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = true });
         Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "trib", Message: "Le telephone ou le courriel n'est pas defini" }],
@@ -1385,6 +1406,22 @@ internal static class Programme
         Exiger(serveur.Envois[^1] is { Changements: [], Ajouts: [], Suppressions: [105, 106] } && D().EditionsAvis == "2 éditions retirées."
                && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe"]),
             $"retirees puis Envoyer : elles disparaissent de la file relue ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
+
+        // --- F4. L'ADRESSE ENVOYEE est nettoyee (demande du 10/12/2026, conv-2444) : sans les espaces ni les « ; » en trop, celle que le
+        // serveur juge et garde (AdresseCourriel) ; des espaces et des « ; » en trop sur l'adresse relue ne sont pas un changement.
+        Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = " serrano@mandataire.fr ; greffe@justice.fr ;" });
+        Exiger(D().EditionsErreurs.Length == 0, $"cas 1 et 2 : espaces et « ; » en trop ne bloquent pas Envoyer ({string.Join(" / ", D().EditionsErreurs.Select(x => x.Message))})");
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [var mel], Ajouts: [], Suppressions: [] }
+               && mel == new ChangementEditionAttente(103, Courriel: true, AdresseCourriel: "serrano@mandataire.fr;greffe@justice.fr")
+               && D().Editions[1] is { EnvoiParMail: true, Detail.Courriel: "serrano@mandataire.fr;greffe@justice.fr" },
+            $"cas 1 et 2 : Envoyer poste l'adresse nettoyee, la file relue la montre ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+        Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = "serrano@mandataire.fr; greffe@justice.fr;" });
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Envois[^1] is { Changements: [] } && D().EditionsAvis == "Aucun changement : rien n'est enregistré.",
+            $"jumeau : la meme adresse avec des espaces et un « ; » en trop n'est pas un changement ({JsonSerializer.Serialize(serveur.Envois[^1])})");
 
         // --- G. Une affaire de la base SANS edition en attente, une non rattachee, une base muette.
         AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "1994B00167", "347841520", "CRYOPLANTES");

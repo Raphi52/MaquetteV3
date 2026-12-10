@@ -7,7 +7,9 @@
        Rangement : un dossier par theme du carnet (Sante/, Socle/, Numerotation/...),
        un fichier par echange. Aucun fichier commun a modifier pour en ajouter un.
        Pas de dependance : ce projet ne contient que des types de donnees
-       (records) et les adresses de leurs routes. -->
+       (records), les adresses de leurs routes, et les rares regles que l'ecran
+       et le serveur doivent juger a l'identique (Socle/EditionsAttente.cs,
+       AdresseCourriel). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

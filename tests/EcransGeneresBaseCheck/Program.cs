@@ -2330,6 +2330,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
                  Ch(4100201) with { Exemplaires = 2 });
     await Refuse("courriel incorrect", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Courriel, "Le courriel (parquet@banc) n'est pas correct.",
                  Ch(4100101) with { AdresseCourriel = "parquet@banc" });
+    // Cas 4 (demande du 10/12/2026, conv-2444) : la regle commune (AdresseCourriel) reste celle de RIG v2, ni accent ni apostrophe.
+    await Refuse("courriel accentue (cas 4)", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Courriel, "Le courriel (élodie@banc.example) n'est pas correct.",
+                 Ch(4100101) with { AdresseCourriel = "parquet@banc.example; élodie@banc.example" });
+    await Refuse("courriel avec apostrophe (cas 4)", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Courriel, "Le courriel (o'brien@banc.example) n'est pas correct.",
+                 Ch(4100101) with { AdresseCourriel = "o'brien@banc.example" });
     await Refuse("canal non modifiable (imprimante d'une edition groupee, P)", Numero, SirenAffaire, 4100102, ColonnesEditionAttente.Impression,
                  "L'édition « Publicité Trésor » est déjà dans le groupe d'impression BANC-EA-G1 : elle s'imprime sur l'imprimante et dans le lot du groupe, qui ne se changent plus.", Ch(4100102) with { Imprimante = "IMP-AUTRE-02" });
     await Refuse("canal non modifiable (edition en cours, GT)", Numero, SirenAffaire, 4100103, "", "L'édition « Lettre de relance » est en cours de traitement par la chaîne d'édition de RIG v2 (phase « 3 - Génération en cours... ») : rien n'y est modifiable.",
@@ -2367,7 +2372,8 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var intactAvant = await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
     var (codeFait, fait) = await Enregistrer(Numero, SirenAffaire,
         Ch(4100101) with { Exemplaires = 3, Imprimante = "IMP-GREFFE-02", CoffreFort = true, NomCoffreFort = "3801_GRENOBLE_PARQUET",
-                           Courriel = true, AdresseCourriel = "parquet@banc.example;Greffe <greffe@banc.example>", TribunalDigital = true },
+                           // Cas 1, 2 et 3 (conv-2444) : espaces autour du « ; », « ; » final, adresse nommee ; la base garde l'adresse nettoyee.
+                           Courriel = true, AdresseCourriel = "parquet@banc.example ; Greffe <greffe@banc.example>;", TribunalDigital = true },
         Ch(4100102) with { Impression = false, Imprimante = "IMP-LOT-EA" },
         Ch(4100104) with { Impression = true, Lot = "AMI_BANC_EA" });
     Exiger(codeFait == HttpStatusCode.OK && fait is { Fait: true, Message: "3 éditions enregistrées." }
@@ -2386,6 +2392,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         Console.WriteLine("      attendu :"); foreach (var a in ecrites) Console.WriteLine("        " + a);
         Console.WriteLine("      obtenu  :"); foreach (var o in relues) Console.WriteLine("        " + o);
     }
+    // L'adresse enregistree, renvoyee avec des espaces (cas 1) ou un « ; » final (cas 2) : la meme une fois nettoyee, ce n'est pas un changement.
+    await Refuse("aucun changement (cas 1 : espaces autour du « ; »)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
+                 Ch(4100101) with { AdresseCourriel = "parquet@banc.example ; Greffe <greffe@banc.example>" });
+    await Refuse("aucun changement (cas 2 : « ; » final)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
+                 Ch(4100101) with { AdresseCourriel = "parquet@banc.example;Greffe <greffe@banc.example>;" });
     Exiger(await Valeur("""
                SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL), ' / ',
                              (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))

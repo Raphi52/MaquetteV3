@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace RigV3.Contrats.Socle;
 
 // LES EDITIONS EN ATTENTE D'UNE AFFAIRE, pour le panneau Éditions du bas de la vue du dossier (web/src/plan/Editions.tsx,
@@ -47,6 +49,34 @@ public static class RoutesEditionsAttente
 public static class ColonnesEditionAttente
 {
     public const string Impression = "Impression", CoffreFort = "Coffre-fort", Courriel = "Courriel", TribunalDigital = "Tribunal digital";
+}
+
+/// <summary>
+/// L'ADRESSE DE COURRIEL d'une édition, jugée par la même règle à l'écran (Pont/PlanTravailEditions.cs, ErreursEditions et l'envoi)
+/// et au serveur (Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs). La règle est RegEx.Email de RIG v2
+/// (RigTools\TOOLS\RegEx.cs:17-19 : une adresse simple, ou nommée « Nom &lt;adresse&gt; »), sensible à la casse comme
+/// RegEx.IsMatch (:61-68), appliquée à chaque adresse séparée par « ; » comme OPE_TAB_LOT3.cs:645-647. Avant elle, l'adresse est
+/// nettoyée (<see cref="Nettoyer"/>) : RIG v2 refusait « a@x.fr; b@y.fr » sur l'espace, et « a@x.fr; » sur l'adresse vide.
+/// </summary>
+// fix-ok: cause mesuree (conv-2444, 10/12/2026) -- l'ecran jugeait avec sa propre expression, plus large, le serveur avec celle de RIG v2
+// sans nettoyage : « a@x.fr; b@y.fr » et « a@x.fr; » passaient a l'ecran puis etaient refusees a l'envoi, « Greffe <a@x.fr> » l'inverse.
+public static partial class AdresseCourriel
+{
+    // RIG.TOOLS.RegEx._EmailSimple, tel quel.
+    private const string Simple = @"([a-zA-Z0-9]+(([\.\-_+][a-zA-Z0-9]+)+)?)@(([a-zA-Z0-9]+[\.\-_])+[a-zA-Z]+)";
+
+    [GeneratedRegex("^" + Simple + "$|^[^;<]*<" + Simple + ">$", RegexOptions.CultureInvariant)]
+    private static partial Regex Email();
+
+    /// <summary>Les adresses séparées par « ; », chacune sans ses espaces autour, sans adresse vide :
+    /// « a@x.fr ; b@y.fr; » devient « a@x.fr;b@y.fr », « ; » devient « ».</summary>
+    public static string Nettoyer(string? adresses)
+        => string.Join(";", (adresses ?? "").Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>La première adresse que RIG v2 refuse, une fois nettoyée (le message la cite : « Le courriel (x) n'est pas correct. ») ;
+    /// null si toutes passent ou s'il n'y en a aucune.</summary>
+    public static string? PremiereFausse(string? adresses)
+        => Nettoyer(adresses).Split(';', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(a => !Email().IsMatch(a));
 }
 
 /// <summary>Les changements de l'agent sur les éditions en attente de l'affaire <paramref name="Numero"/> au SIREN <paramref name="Siren"/>
