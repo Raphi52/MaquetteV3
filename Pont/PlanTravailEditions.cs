@@ -567,10 +567,14 @@ public sealed partial class SessionPlanTravail
     /// <summary>Un changement dans une case du tableau (geste « editionModifier ») : la ligne, par sa
     /// place dans le tableau ; le canal (« imp », « cof », « mel », « trib ») ; et UN changement --
     /// l'interrupteur (<paramref name="Coche"/>), la valeur saisie (<paramref name="Valeur"/> : imprimante,
-    /// coffre-fort, courriel ou tribunal), pour l'impression le nombre d'exemplaires, pour le courriel le
-    /// modele choisi (<paramref name="Modele"/>, un type de la liste ; vide : aucun), qui ne touche pas a la case.</summary>
+    /// coffre-fort, courriel ou tribunal), pour l'impression le nombre d'exemplaires ou le mode d'envoi
+    /// (<paramref name="Mode"/>, un des <see cref="ModesEnvoi"/>, plan-b3a40c25), pour le courriel le
+    /// modele choisi (<paramref name="Modele"/>, un type de la liste ; vide : aucun), qui ne touchent pas a la case.</summary>
     private sealed record GesteEdition(int Ligne, string Canal, bool? Coche = null, string? Valeur = null, int? Exemplaires = null,
-                                       string? Modele = null);
+                                       string? Modele = null, string? Mode = null);
+
+    /// <summary>Les modes d'envoi postal d'une impression (LigneEdition.ModeEnvoi), tels que l'ecran les nomme : un autre est ignore.</summary>
+    private static readonly string[] ModesEnvoi = ["simple", "lr", "lrar"];
 
     private void ModifierEdition(GesteEdition g)
     {
@@ -589,6 +593,7 @@ public sealed partial class SessionPlanTravail
             "imp" when g.Exemplaires is { } n => n > 0
                 ? e with { Exemplaires = Math.Min(n, 99), Imprimer = true }
                 : e with { Imprimer = false },
+            "imp" when g.Mode is { } mode => ModesEnvoi.Contains(mode, StringComparer.Ordinal) ? e with { ModeEnvoi = mode } : e,
             "imp" => e with { Imprimer = coche ?? e.Imprimer, Imprimante = g.Valeur ?? e.Imprimante },
             "cof" => e with { CoffreFort = coche ?? e.CoffreFort, Detail = g.Valeur is null ? e.Detail : detail with { CoffreFort = g.Valeur } },
             "mel" => e with

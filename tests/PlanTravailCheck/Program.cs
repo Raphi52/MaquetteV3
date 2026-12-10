@@ -578,16 +578,42 @@ internal static class Programme
         Agir("editionModifier", new { ligne = 0, canal = "imp", coche = true });
         Agir("editionModifier", new { ligne = 99, canal = "imp", coche = true });
         Exiger(plan.Vue().Dossier!.Editions[0] == avantGroupe, "jumeau : une ligne de groupe ou hors du tableau ne bouge pas");
+        // LE MODE D'ENVOI POSTAL (plan-b3a40c25 lot 2 ; proposition 5 du /draft conv-2446, les trois crans Simple · LR · LRAR a cote de
+        // la case Impression). RIG v2 : DMNED_MODE_ENVOI (DemandeEditionPourServices.cs:89-100). La demonstration montre les trois modes,
+        // et garde un document sans coffre-fort a cote d'un document au coffre : sa colonne Coffre-fort se replie a l'ecran.
+        var lignesDemo = plan.Vue().Dossier!.Editions.Where(e => !e.EstGroupe).ToArray();
+        Exiger(lignesDemo.Any(e => e.ModeEnvoi == "lrar") && lignesDemo.Any(e => e.ModeEnvoi == "lr")
+               && lignesDemo.Count(e => e.ModeEnvoi == "simple") > lignesDemo.Length / 2
+               && plan.Vue().Dossier!.Editions.All(e => e.ModeEnvoi is "simple" or "lr" or "lrar"),
+            $"la demonstration a au moins une edition en LRAR et une en LR, le reste en simple ({string.Join(", ", lignesDemo.Select(e => e.ModeEnvoi))})");
+        static bool SansCoffre(IEnumerable<LigneEdition> lignes) => lignes.All(e => !e.CoffreFort && string.IsNullOrWhiteSpace(e.Detail?.CoffreFort));
+        var parDocument = lignesDemo.GroupBy(e => e.NomDocument).ToArray();
+        Exiger(parDocument.Any(SansCoffre) && parDocument.Any(doc => !SansCoffre(doc)),
+            "la demonstration garde un document sans aucun coffre-fort (colonne repliee) a cote d'un document au coffre");
+        Exiger(JsonSerializer.Serialize(lignesDemo[0] with { ModeEnvoi = "lr" }, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                   .Contains("\"modeEnvoi\":\"lr\"", StringComparison.Ordinal),
+            "le mode part vers l'ecran sous le nom modeEnvoi (contrat partage du plan)");
+        var avantMode = Proc();
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", mode = "lrar" });
+        Exiger(Proc() == avantMode with { ModeEnvoi = "lrar" } && avantMode.ModeEnvoi != "lrar",
+            $"le cran LRAR pose le mode sur la ligne, sans rien toucher d'autre ({avantMode.ModeEnvoi} -> {Proc().ModeEnvoi})");
+        Agir("editionModifier", new { ligne = iProc, canal = "imp", mode = "express" });
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", mode = "simple" });
+        Exiger(Proc() == avantMode with { ModeEnvoi = "lrar" },
+            $"jumeaux : un mode inconnu est ignore, et le mode ne se change que sur la case Impression ({Proc().ModeEnvoi})");
         Agir("ouvrirNumero", "004151");
         Exiger(plan.Vue().Dossier is { Numero: "004151" } autre
                && autre.Editions.Single(e => e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal))
                   is { EnvoiParMail: true, Detail.Courriel: "parquet@justice.fr", Imprimer: true },
             "jumeau : les changements d'une affaire ne passent pas a une autre");
+        Exiger(plan.Vue().Dossier!.Editions.Single(e => e.Destinataire.StartsWith("Monsieur le Procureur", StringComparison.Ordinal)).ModeEnvoi
+                   == avantMode.ModeEnvoi,
+            "jumeau : le mode change sur une affaire ne passe pas a une autre");
         // Son onglet se referme : la suite compte les onglets ouverts.
         Agir("ongletFermer", "AFFAIRE:004151");
         Agir("ouvrirNumero", "004176");
-        Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true },
-            "les changements tiennent quand on quitte l'affaire et qu'on y revient");
+        Exiger(Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr", Imprimer: false, TribunalDigital: true, ModeEnvoi: "lrar" },
+            "les changements tiennent quand on quitte l'affaire et qu'on y revient (le mode d'envoi compris)");
         // LES SUGGESTIONS des champs (demande du 04/12/2026, « faut de l'autocomplete dans mon panel d'editions ») : sur la
         // demonstration, par canal les valeurs des editions TELLES QUE LUES -- une adresse par courriel, jamais « Pas de tribunal » -- ;
         // pas la saisie de la session (greffe@justice.fr, TC GRENOBLE ci-dessus). Les imprimantes et les coffres-forts du greffe n'y sont
@@ -719,6 +745,8 @@ internal static class Programme
         Agir("editionModifier", new { ligne = iRcs, canal = "imp", coche = !avantRetrait.Imprimer });
         Exiger(LignesEdition()[iRcs] == avantRetrait with { Retiree = true },
             "une ligne lue se retire aussi, et une ligne retiree ne se modifie plus");
+        Agir("editionModifier", new { ligne = iRcs, canal = "imp", mode = "lr" });
+        Exiger(LignesEdition()[iRcs] == avantRetrait with { Retiree = true }, "le mode d'envoi d'une ligne retiree ne change pas non plus");
         Agir("editionRetablir", new { ligne = iAgs });
         Exiger(LignesEdition()[iAgs] is { Retiree: false, Nouvelle: true } && plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel" }],
             "Retablir remet la ligne, avec ce qu'elle portait (son erreur revient)");
@@ -1312,6 +1340,14 @@ internal static class Programme
         Exiger(D().Editions[0] is { Exemplaires: 3, Imprimer: true, Imprimante: @"\\srv-print\IMP1", EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" }
                && D().Editions[2] is { CoffreFort: false, Detail.CoffreFort: "3801_MANDATAIRE" },
             "jumeaux : les exemplaires d'une edition groupee, son courriel et le coffre d'une autre se changent");
+        // Le mode d'envoi (plan-b3a40c25 lot 2) suit la meme regle : rien sur la case Impression figee d'une edition en cours ; libre ailleurs.
+        var avantModeFige = D().Editions[1];
+        Agir("editionModifier", new { ligne = 1, canal = "imp", mode = "lrar" });
+        Exiger(D().Editions[1] == avantModeFige && avantModeFige.ModeEnvoi == "simple",
+            $"le mode d'envoi d'une case Impression figee (edition en cours) ne change pas ({D().Editions[1].ModeEnvoi})");
+        Agir("editionModifier", new { ligne = 2, canal = "imp", mode = "lrar" });
+        Exiger(D().Editions[2] is { ModeEnvoi: "lrar", CoffreFort: false, Imprimer: true },
+            $"jumeau : le mode d'envoi d'une edition libre se change ({D().Editions[2].ModeEnvoi})");
 
         // --- D. Envoyer, REFUSE par le serveur : son message mot pour mot, rien n'est relu, les changements restent.
         serveur.Refus = "Aucun lot « AMIJUD » ouvert dans les éditions différées : l'édition « Avis aux creanciers » ne peut pas y être rangée (rien n'est créé ici).";
@@ -1326,7 +1362,14 @@ internal static class Programme
 
         // --- E. Envoyer, ENREGISTRE : le message du serveur, puis la file relue (ce qu'elle porte desormais).
         serveur.Refus = null;
+        // Pendant l'envoi (sa relecture retenue), le mode d'envoi ne bouge pas, comme les autres changements.
+        var relecture = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        serveur.Retenue = relecture;
         Agir("editionsValider");
+        Agir("editionModifier", new { ligne = 2, canal = "imp", mode = "lr" });
+        Exiger(!plan.EchangeEditions.IsCompleted && D().Editions[2].ModeEnvoi == "lrar",
+            $"pendant l'envoi, le mode d'envoi ne change pas (envoi fini : {plan.EchangeEditions.IsCompleted} ; {D().Editions[2].ModeEnvoi})");
+        relecture.SetResult();
         Attendre();
         Exiger(D().EditionsAvis == "2 éditions enregistrées." && serveur.Lectures().Length == 2
                && D().Editions[0] is { Exemplaires: 3, Detail.Courriel: "greffe@justice.fr" } && D().Editions[2] is { CoffreFort: false },

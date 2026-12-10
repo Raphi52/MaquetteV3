@@ -75,6 +75,8 @@ public sealed record NoeudGed(string Libelle, string Icone, string Date, int Pag
 /// <paramref name="Nouvelle"/> vient d'« Ajouter un destinataire », une ligne <paramref name="Retiree"/>
 /// reste barree jusqu'a « Envoyer » (TreeviewDestinataire.IsSupprimee de RIG v2), et
 /// <paramref name="NonSupprimable"/> dit pourquoi RIG v2 refuse de la supprimer (null : elle se retire).
+/// <paramref name="ModeEnvoi"/> : le mode d'envoi postal de l'impression, « simple », « lr » ou « lrar » (plan-b3a40c25 ;
+/// RIG v2, le masque DMNED_MODE_ENVOI, DemandeEditionPourServices.cs:89-100), envoye a l'ecran sous le nom modeEnvoi.
 /// </summary>
 public sealed record LigneEdition(string Destinataire, string NomDocument,
                                   bool Agrafage, bool CoffreFort, bool TribunalDigital,
@@ -83,7 +85,8 @@ public sealed record LigneEdition(string Destinataire, string NomDocument,
                                   bool AffAvantImpression, bool RectoVerso,
                                   string FileDifferee, bool ImpressionSupplementaire,
                                   int Niveau, bool EstGroupe, DetailEdition? Detail,
-                                  bool Nouvelle = false, bool Retiree = false, string? NonSupprimable = null);
+                                  bool Nouvelle = false, bool Retiree = false, string? NonSupprimable = null,
+                                  string ModeEnvoi = "simple");
 
 /// <summary>
 /// Un destinataire qu'« Ajouter un destinataire » propose (OPE_ChoixDestinataire de RIG v2 : les
@@ -440,10 +443,10 @@ public static class ArbreDemo
 
         static LigneEdition Dest(string destinataire, string document, DetailEdition detail,
                                  bool coffre = false, bool mail = false, bool td = false,
-                                 int ex = 1, bool imprimer = true)
+                                 int ex = 1, bool imprimer = true, string mode = "simple")
             => new(destinataire, document, false, coffre, td, mail, ex, imprimer,
                    @"\\srv-print\GREFFE-01", "Production (PS)", false, false,
-                   "Production (PS)", false, 2, false, detail);
+                   "Production (PS)", false, 2, false, detail, ModeEnvoi: mode);
 
         return
         [
@@ -467,14 +470,14 @@ public static class ArbreDemo
                      "Parquet du tribunal judiciaire\nPlace Firmin Gautier",
                      "ENTETE", "04 76 44 00 00", "", "Requisitoire", "3801_PARQUET", "",
                      "Pas de tribunal", "", "parquet@justice.fr", false, "", "Jugement"),
-                 coffre: true, mail: true),
+                 coffre: true, mail: true, mode: "lr"),
             Dest("Me SERRANO Philippe (Liquidateur judiciaire LSD)",
                  $"Derniere Prise (LJI - LIQ - Coffre) : 1 LIR - {DateEdition} (EP n 16)",
                  new("Maitre SERRANO Philippe", "",
                      "Mandataire judiciaire\n12 rue de la Republique",
                      "NORMAL", "04 76 12 34 56", "", "Mandat", "3801_MANDATAIRE", "",
                      "Pas de tribunal", "", "serrano@mandataire.fr", true, "Copie a conserver", "Jugement"),
-                 coffre: true, mail: true),
+                 coffre: true, mail: true, mode: "lrar"),
             Dest("Mme SIVERA Brigitte (Juge commissaire titulaire)",
                  $"Information par mail du JC - Amiel : 1 LIR - {DateEdition} (EP n 16)",
                  new("Madame SIVERA Brigitte", "Juge commissaire", "Tribunal de commerce",
