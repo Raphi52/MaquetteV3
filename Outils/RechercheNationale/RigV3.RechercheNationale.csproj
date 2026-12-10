@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- L'INDEX NATIONAL DU PILOTE « recherche nationale souple » (plan-d1422f81, lot 1, 2026-12-10) : cree l'index
+       rig-national dans le moteur local (OpenSearch, conteneur rigv3-recherche) et y charge les cinq tables des trois
+       copies de dev, lues en SELECT seul. Ligne de commande : en tete de Program.cs. Lance par recherche-nationale.ps1.
+       Mode d'emploi et mesures : docs/recherche-nationale.md. Banc : tests/RechercheNationaleCheck. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RigV3.RechercheNationale</RootNamespace>
+    <AssemblyName>RigV3.RechercheNationale</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- La version de Base/RigV3.Migrations.csproj (6.1.6 y est signalee vulnerable). -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+  </ItemGroup>
+
+</Project>

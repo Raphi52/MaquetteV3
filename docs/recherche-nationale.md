@@ -1,0 +1,235 @@
+# Recherche nationale souple — l'index du pilote
+
+Lot 1 du plan « Pilote : recherche nationale souple dans tous les greffes (3 copies de dev) »
+(plan `plan-d1422f81`, fil chef `conv-2430`), 10/12/2026.
+
+**But du pilote :** prouver qu'une recherche **rapide** et **très souple** peut interroger tous les greffes
+à la fois depuis la recherche de l'accueil. Trois copies de dev jouent trois greffes :
+
+| Greffe (champ `greffe`) | Base | Serveur |
+|---|---|---|
+| `DEV` | `RIG_DEV` (Grenoble) | `SQL-DEV\DEV` |
+| `RECETTE` | `RIG_RECETTE` (Lyon) | `SQL-DEV\DEV` |
+| `ST_ETIENNE_QUALIF` | `RIG_ST_ETIENNE_QUALIF` | `DEVBD5` |
+
+Ce lot monte le moteur, charge les trois bases et mesure. Le lot 2 ajoute la route du serveur RigV3 qui
+interroge l'index ; le lot 3 branche la recherche de l'accueil sur cette route.
+
+## Lancer, recharger, arrêter
+
+```powershell
+.\recherche-nationale.ps1            # démarre (ou reprend) le moteur, charge l'index s'il ne l'est pas
+.\recherche-nationale.ps1 -Refaire   # recharge l'index depuis les trois bases (~7 min)
+.\recherche-nationale.ps1 -Arreter   # arrête le conteneur rigv3-recherche, lui seul
+.\tests.ps1 RechercheNationale       # le banc : rejoue les recherches ci-dessous
+```
+
+Déjà chargé (même version, comptes justes), le script ne refait rien : il relit les comptes et rend 0.
+Un index d'une autre version ou un chargement interrompu est supprimé et rechargé.
+
+Chercher à la main, avec la requête même du banc et de la route :
+
+```powershell
+dotnet run --project Outils\RechercheNationale\RigV3.RechercheNationale.csproj -c Release -- chercher --texte "st etienne cocktail"
+```
+
+## Le moteur
+
+| | |
+|---|---|
+| Logiciel | OpenSearch 2.19.8 (licence Apache 2.0), image `opensearchproject/opensearch:2.19.8` |
+| Conteneur | `rigv3-recherche`, redémarré avec Docker (`--restart unless-stopped`) |
+| Adresse | `http://127.0.0.1:9200`, publiée sur **127.0.0.1 seulement** : le script refuse un conteneur publié ailleurs |
+| Sécurité | plugin coupé (`DISABLE_SECURITY_PLUGIN=true`) : acceptable parce que local seul ; à revoir hors pilote |
+| Mémoire | Java 1 Go (`-Xms1g -Xmx1g`), conteneur borné à 2 Go |
+| Données | volume Docker nommé `rigv3-recherche-donnees` : arrêter ou recréer le conteneur garde l'index |
+| Index | `rig-national`, un fragment, aucune réplique (un seul nœud) |
+
+Un client HTTP .NET qui l'appelle doit couper le proxy (`new SocketsHttpHandler { UseProxy = false }`) :
+celui du poste ne sait pas joindre 127.0.0.1.
+
+## Les fiches
+
+Une fiche par ligne des cinq tables. Identifiant : `GREFFE-TABLE-id` (`RECETTE-ENTREPRISE-162567`) ;
+recharger la même ligne remplace sa fiche.
+
+| Champ | Contenu |
+|---|---|
+| `greffe` | `DEV`, `RECETTE`, `ST_ETIENNE_QUALIF` (le nom de la base sans `RIG_`) — le filtre des droits, posé par le serveur |
+| `type` | `entreprise`, `etablissement`, `partie`, `dirigeant`, `dossier_judiciaire` |
+| `libelle` | le nom affiché (voir ci-dessous) |
+| `siren`, `numero` | SIREN ; numéro affiché (n° de gestion, n° de rôle, n° de dossier) |
+| `adresse`, `codePostal`, `ville` | l'adresse (`ADRESSE_BASE`) quand la fiche en a une |
+| `table`, `id` | la clé d'origine : table et identifiant de la ligne |
+| `texte`, `numeros` | ce qui est cherché (non rendu) : libellé + autres noms + numéros ; numéros compactés |
+
+| Type | Table | Libellé | Autres noms cherchés | Numéros cherchés | Numéro affiché |
+|---|---|---|---|---|---|
+| entreprise | `ENTREPRISE` | `ENTRP_DESIGNATION` (sinon nom + prénom) | sigle, nom d'usage | SIREN, n° de gestion | n° de gestion (dernier `DOSSIER_RCS`) |
+| etablissement | `ETABLISSEMENT` | enseigne, sinon nom commercial, sinon nom de l'entreprise | nom commercial, nom de l'entreprise ou du non-inscrit | SIRET (SIREN + NIC) | `ETBLS_NUM_GESTION` |
+| partie | `PARTIE` | `PRT_DESIGNATION` (sinon `PRT_NOM`) | `PRT_NOM` | SIREN | n° de rôle de l'instance |
+| dirigeant | `DIRIGEANT` | « NOM Prénoms » (`DIRIGEANT_PP`) ou dénomination (`DIRIGEANT_PM`) | nom d'usage, dénomination d'usage, sigle | SIREN de la personne morale | n° de gestion du dossier dirigé |
+| dossier_judiciaire | `DOSSIER_JUDICIAIRE` | `DSJUD_NOM_DOSSIER` | — | n° de dossier | n° de dossier |
+
+Les bases sont lues en **SELECT seul**, authentification Windows, `ApplicationIntent=ReadOnly`, par paquets
+de 5 000 lignes pris sur la clé (`id > dernier lu`, jusqu'au plus grand id du départ) : aucune lecture
+longue. Le chargement refuse un serveur dont le nom contient `PROD` et tout moteur hors du poste.
+
+## La prévention n'entre pas
+
+Elle est confidentielle. Les clés exclues sont lues une fois par table, puis sautées à la lecture :
+
+- **dossiers judiciaires** dont une instance est une prévention, et **parties** de ces instances. Une
+  instance est une prévention si `INSTN_ID_PREVE` est rempli ou si sa nature en est une : `PRO`, `PRC`,
+  `PRM`, `PRH`, `PRACCORD`, `4AA` (mandataire ad hoc), `4AB` (conciliation). Libellés lus dans
+  `NATURE_AFFAIRE` de RIG_RECETTE ; les natures rattrapent les instances de prévention sans `INSTN_ID_PREVE`.
+- **fiches qui n'existent qu'à cause d'une prévention**, car leur seule présence la révélerait :
+  l'entreprise visée par une prévention sans dossier RCS ni procédure collective ; l'établissement ou le
+  dirigeant sans dossier RCS dont le non-inscrit n'est visé que par des préventions.
+
+Aucune colonne de la table `PREVENTION` n'est lue, seulement ses liens.
+
+## La souplesse
+
+Elle est dans l'index (`Outils\RechercheNationale\AnalyseurIndex.cs`), pas dans l'écran :
+
+| Souplesse | Comment |
+|---|---|
+| minuscules, sans accents | `lowercase` + `asciifolding` : « Cèdre » = « cedre » |
+| ponctuation ignorée | « . » retiré (« S.A.R.L. » = « sarl »), apostrophe = espace (« L'Aéroport » = « l aeroport ») |
+| mots dans le désordre | chaque mot est cherché pour lui-même (opérateur « et ») |
+| début de mot | `texte.debut` : débuts de 1 à 20 lettres (edge n-gram), à l'indexation seulement |
+| fautes | 1 ou 2 selon la longueur du mot (`fuzziness: AUTO`) |
+| numéros | `numeros` compacté (lettres et chiffres seuls) : « 552 100 554 » = « 552100554 », « 2020 OR 01152 » = « 2020or01152 » ; début de numéro dès 3 signes |
+| abréviations | St = Saint, Ste = Sainte ou Société, Sts, Stes, Cie = Compagnie, Ets = Établissements |
+
+**Classement** — trois paliers qu'aucune pertinence ne franchit : **exact** (chaque mot tel quel, ou un
+numéro entier), puis **début** (chaque mot est un début de mot de la fiche), puis **approchant** (à une ou
+deux fautes près). Dans un palier : le libellé identique à la recherche, puis la pertinence du libellé
+(mots entiers et débuts de mot), puis, à score égal, l'ordre des types (entreprise, établissement,
+dirigeant, partie, dossier). Chaque résultat dit son palier (`matched_queries` → `AnalyseurIndex.Correspondance`).
+
+## Mesures
+
+Chargement du 10/12/2026 à 08:04 (`.\recherche-nationale.ps1 -Refaire`, code 0), les trois bases lues en même temps.
+
+| Greffe | Table | Lignes (COUNT SQL) | Prévention exclue | Fiches attendues | Fiches dans l'index |
+|---|---|---:|---:|---:|---:|
+| DEV | ENTREPRISE | 237 358 | 52 | 237 306 | 237 306 |
+| DEV | ETABLISSEMENT | 509 178 | 110 | 509 068 | 509 068 |
+| DEV | PARTIE | 1 047 740 | 11 171 | 1 036 569 | 1 036 569 |
+| DEV | DIRIGEANT | 367 522 | 0 | 367 522 | 367 522 |
+| DEV | DOSSIER_JUDICIAIRE | 17 687 | 0 | 17 687 | 17 687 |
+| RECETTE | ENTREPRISE | 573 672 | 293 | 573 379 | 573 379 |
+| RECETTE | ETABLISSEMENT | 1 281 797 | 443 | 1 281 354 | 1 281 354 |
+| RECETTE | PARTIE | 2 364 375 | 25 616 | 2 338 759 | 2 338 759 |
+| RECETTE | DIRIGEANT | 985 140 | 0 | 985 140 | 985 140 |
+| RECETTE | DOSSIER_JUDICIAIRE | 14 372 | 3 | 14 369 | 14 369 |
+| ST_ETIENNE_QUALIF | ENTREPRISE | 154 400 | 13 | 154 387 | 154 387 |
+| ST_ETIENNE_QUALIF | ETABLISSEMENT | 303 263 | 26 | 303 237 | 303 237 |
+| ST_ETIENNE_QUALIF | PARTIE | 456 276 | 2 782 | 453 494 | 453 494 |
+| ST_ETIENNE_QUALIF | DIRIGEANT | 236 619 | 0 | 236 619 | 236 619 |
+| ST_ETIENNE_QUALIF | DOSSIER_JUDICIAIRE | 6 813 | 13 | 6 800 | 6 800 |
+| **DEV** | 5 tables | 2 179 485 | 11 333 | 2 168 152 | 2 168 152 |
+| **RECETTE** | 5 tables | 5 219 356 | 26 355 | 5 193 001 | 5 193 001 |
+| **ST_ETIENNE_QUALIF** | 5 tables | 1 157 371 | 2 834 | 1 154 537 | 1 154 537 |
+| **Total** | | **8 556 212** | **40 522** | **8 515 690** | **8 515 690** |
+
+Contrôle croisé, hors outil : `SELECT COUNT_BIG(*)` des cinq tables relus à 08:12 (2 179 485, 5 219 356 et
+1 157 371) moins la prévention exclue égalent `rig-national/_count?q=greffe:<greffe>` (2 168 152, 5 193 001,
+1 154 537). Des clés de prévention de RIG_RECETTE (2 parties, 2 entreprises, 1 dossier) sont absentes de
+l'index (`"found":false`) ; une partie témoin hors prévention y est.
+
+| Mesure | Valeur |
+|---|---|
+| Taille de l'index sur disque (`_cat/indices`, `store.size`) | **2,08 Go** (2 237 370 615 octets), un segment |
+| Durée du chargement (lecture SQL + envoi `_bulk`) | **5 min 25 s** (4 min 37 s à 5 min 40 s sur les quatre chargements du jour) |
+| Fusion des segments, enregistrement, libération des anciens fichiers | 2 min 42 s |
+| Débit | ~26 000 fiches/s (8,5 M en 5 min 25 s) |
+| Temps de réponse d'une recherche (banc, index chaud) | médiane **25 ms**, maximum 32 ms ; côté moteur 6 à 26 ms |
+| Première recherche après un démarrage (index froid) | 150 à 340 ms |
+| Mémoire du conteneur pendant le chargement | 1,67 Go sur 2 Go |
+
+Mesurée juste après la fusion, la taille comptait encore les fichiers d'avant la fusion, effacés quelques
+secondes plus tard (4,55 Go lus, 2,27 Go réels). Le chargement attend donc qu'ils soient libérés avant de
+mesurer (`ChargementIndex.AttendreSegmentsLiberesAsync`).
+
+## Les recherches
+
+25 recherches tirées de fiches réelles des trois bases (lues le 10/12/2026), tapées comme un agent le
+ferait. Le banc `tests\RechercheNationaleCheck` les rejoue avec la requête même de l'outil et de la route,
+et rend 0 si l'attendu est dans les 3 premiers pour **chacune**. L'attendu est une fiche précise, ou une fiche
+**identique** du même greffe et du même type : les bases portent des doublons légitimes, par exemple un
+dirigeant inscrit dans plusieurs dossiers ou deux établissements sous la même enseigne. Un établissement au
+nom de l'entreprise attendue ne compte pas pour elle.
+
+Relevé du 10/12/2026 à 08:13 (`RechercheNationaleCheck.exe --markdown`, code 0) ; temps vu du client,
+entre parenthèses celui du moteur (`took`) :
+
+| Souplesse | Recherche tapée | Premier attendu | Premier obtenu [greffe, type, palier] | Rang de l'attendu | Temps (moteur) |
+|---|---|---|---|---:|---:|
+| accent manquant | `SCI Generations de Fondaumiere` | SCI Générations de Fondaumière [DEV, entreprise] | SCI Générations de Fondaumière [DEV, entreprise, exact] | 1 | 30 ms (25 ms) |
+| accent manquant | `union generale des achats de sante` | Union Générale des Achats de Santé [DEV, entreprise] | Union Générale des Achats de Santé [DEV, entreprise, exact] | 1 | 31 ms (26 ms) |
+| mots inversés | `Ludovic Troesch` | TROESCH Ludovic Del [DEV, entreprise] | TROESCH Ludovic Del [DEV, entreprise, exact] | 1 | 27 ms (22 ms) |
+| début de mot | `camisul mich christ` | CAMISULI Michel Christophe [DEV, entreprise] | CAMISULI Michel Christophe [DEV, entreprise, debut] | 1 | 25 ms (19 ms) |
+| SIREN avec espaces | `421 760 612` | PAGANON Suzanne née BALME [DEV, entreprise] | PAGANON Suzanne née BALME [DEV, entreprise, exact] | 1 | 12 ms (7 ms) |
+| St = Saint | `boucherie de st robert` | BOUCHERIE DE SAINT ROBERT [DEV, etablissement] | BOUCHERIE DE SAINT ROBERT [DEV, etablissement, exact] | 1 | 25 ms (20 ms) |
+| une faute | `compagnie de saint hugin` | COMPAGNIE DE SAINT HUGON [DEV, entreprise] | COMPAGNIE DE SAINT HUGON [DEV, entreprise, approchant] | 1 | 12 ms (7 ms) |
+| accent manquant, mots inversés | `stephane girollet` | GIROLLET Stéphane [DEV, dirigeant] | GIROLLET Stéphane [DEV, dirigeant, exact] | 1 | 29 ms (25 ms) |
+| numéro avec espaces | `2020 OR 01152` | ESPACE ALUMINIUM [DEV, dossier_judiciaire] | ESCUDIER [RECETTE, dossier_judiciaire, exact] | 2 | 11 ms (6 ms) |
+| accent manquant | `cabinet d'orthodontie du cedre` | Cabinet d'Orthodontie du Cèdre [RECETTE, entreprise] | Cabinet d'Orthodontie du Cèdre [RECETTE, entreprise, exact] | 1 | 28 ms (23 ms) |
+| mots inversés, accent manquant | `therese brylinski` | BRYLINSKI Thérèse [RECETTE, dirigeant] | BRYLINSKI Thérèse [RECETTE, dirigeant, exact] | 1 (fiche identique) | 28 ms (23 ms) |
+| une faute | `rognart myriame` | ROGNARD Myriame [RECETTE, dirigeant] | ROGNARD Myriame [RECETTE, dirigeant, approchant] | 1 | 27 ms (22 ms) |
+| SIREN avec espaces | `922 091 145` | NOTAMIONS Valérie JACQUE et Associés [RECETTE, entreprise] | NOTAMIONS Valérie JACQUE et Associés [RECETTE, entreprise, exact] | 1 | 11 ms (6 ms) |
+| St = Saint | `buron de st pierre` | LE BURON DE SAINT PIERRE [RECETTE, entreprise] | LE BURON DE SAINT PIERRE [RECETTE, entreprise, exact] | 1 | 17 ms (12 ms) |
+| début de mot, accent manquant | `aphe consul` | APHÉE CONSULTING [RECETTE, entreprise] | APHÉE CONSULTING [RECETTE, entreprise, debut] | 1 | 15 ms (11 ms) |
+| mots inversés | `fils dettinger` | DETTINGER ET FILS [RECETTE, entreprise] | DETTINGER ET FILS [RECETTE, entreprise, exact] | 1 | 20 ms (14 ms) |
+| accent manquant | `servissimmo drome ardeche` | SERVISSIMMO Drôme Ardèche [ST_ETIENNE_QUALIF, entreprise] | SERVISSIMMO Drôme Ardèche [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 31 ms (26 ms) |
+| St = Saint | `manufacture de st etienne` | MANUFACTURE DE SAINT-ETIENNE [ST_ETIENNE_QUALIF, entreprise] | MANUFACTURE DE SAINT-ETIENNE [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 32 ms (26 ms) |
+| mots inversés | `muriel santoro` | SANTORO Muriel [ST_ETIENNE_QUALIF, entreprise] | SANTORO Muriel [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 22 ms (18 ms) |
+| une faute | `pourtoyen georges` | POURTOYAN Georges [ST_ETIENNE_QUALIF, entreprise] | POURTOYAN Georges [ST_ETIENNE_QUALIF, entreprise, approchant] | 1 | 25 ms (20 ms) |
+| début de mot | `imprim forezi` | IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, etablissement] | IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, entreprise, debut] | 2 (fiche identique) | 20 ms (15 ms) |
+| SIREN avec espaces | `517 528 204` | TDA (travaux décoration agencement) [ST_ETIENNE_QUALIF, entreprise] | TDA (travaux décoration agencement) [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 12 ms (7 ms) |
+| une faute | `imprimerie foresienne` | IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, etablissement] | IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, entreprise, approchant] | 2 (fiche identique) | 27 ms (22 ms) |
+| accent manquant, une faute | `frederique bonifase` | BONIFACE Frédérique [ST_ETIENNE_QUALIF, dirigeant] | BONIFACE Frédérique [ST_ETIENNE_QUALIF, dirigeant, approchant] | 1 (fiche identique) | 26 ms (22 ms) |
+| ponctuation ignorée | `S.O.A saint etienne` | S.O.A. SAINT-ETIENNE [ST_ETIENNE_QUALIF, entreprise] | S.O.A. SAINT-ETIENNE [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 24 ms (19 ms) |
+
+Résultat : 25/25, temps médian 25 ms, maximum 32 ms. Par `.\tests.ps1 RechercheNationale` juste après le
+chargement : 25/25, médiane 43 ms, maximum 337 ms (index froid).
+
+Ce que les essais ont montré :
+- **Le banc voit un défaut** : sans la tolérance aux fautes (palier « approchant » sans `fuzziness`), les
+  5 recherches « une faute » sortent sans résultat et le banc rend 1.
+- **Deux greffes, une même entreprise** : « 2020 OR 01152 » trouve d'abord le dossier de même numéro à
+  RECETTE (ESCUDIER), puis celui de DEV ; « servissimmo » trouve la société à Saint-Étienne et à Lyon.
+  C'est le but : un seul geste interroge les trois greffes.
+- Deux recherches ont été précisées, parce qu'elles avaient deux bonnes réponses :
+  - `camisul mich` rend d'abord CAMISULI MICHEL, une autre fiche de la même personne ;
+  - `imprim forez` rend d'abord « IMPRIMERIE DU FOREZ », où « forez » est un mot entier.
+
+  Elles sont devenues `camisul mich christ` et `imprim forezi`.
+- Le classement a été corrigé deux fois sur mesure :
+  - la pertinence portait sur le texte cherché, qui contient aussi les numéros : l'entreprise, plus longue
+    d'un numéro, passait derrière ses établissements. Elle porte désormais sur le seul libellé ;
+  - à score égal, l'ordre entre types changeait d'un chargement à l'autre. Il est désormais fixé :
+    entreprise, établissement, dirigeant, partie, dossier.
+
+## Pour les lots 2 et 3
+
+- La requête et la lecture des résultats sont dans `Outils\RechercheNationale\AnalyseurIndex.cs`, qui ne
+  dépend que de `System.Text.Json` : le compiler tel quel (`<Compile Include="..\..\Outils\RechercheNationale\AnalyseurIndex.cs" Link="..." />`).
+  `Requete(texte, taille, greffes)` pose le filtre des greffes autorisés ; `Lire(reponse)` rend les
+  résultats avec leur palier (`exact`, `debut`, `approchant`).
+- Le rapport du dernier chargement est dans le `_meta` de l'index (`GET rig-national/_mapping`) et dans
+  `%LOCALAPPDATA%\RigV3\recherche-nationale\chargement.json`.
+
+## Limites connues
+
+- **Droits entre greffes** : chaque fiche porte son greffe, le serveur filtre. Pour le pilote, les trois
+  greffes sont autorisés ; la règle réelle reste à trancher.
+- **Doublons légitimes** : un même SIREN dans deux greffes (SERVISSIMMO Drôme Ardèche est à Lyon et à
+  Saint-Étienne), une personne partie à dix instances : chaque fiche sort, rien ne les regroupe encore.
+- **Faute et début de mot dans la même recherche** (« lumbrozo jea ») : non couvert ; chaque mot doit être
+  soit entier à une faute près, soit un début de mot exact.
+- **La ville n'est pas cherchée** : elle est rendue, pas indexée dans `texte`.
+- **Index figé** : il reflète les bases au moment du chargement ; aucune mise à jour au fil de l'eau.
