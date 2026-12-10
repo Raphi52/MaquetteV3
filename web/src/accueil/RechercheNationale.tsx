@@ -59,6 +59,15 @@ export function detailFiche(f: FicheNationale): string {
   ].filter((x) => x.length > 0).join(' · ')
 }
 
+/** Le geste qui ouvre le dossier d'une ligne, celui que son numero designe (« paletteFiche »,
+ *  Pont/RechercheNationale.cs, OuvrirFicheNationale) : le clic et Entree le jouent. Null pour une
+ *  ligne sans numero : elle n'a pas de dossier a ouvrir. */
+export function ouvrirFiche(f: FicheNationale, plan: GestePlan): (() => void) | null {
+  const numero = f.numero
+  if (!numero) return null
+  return () => plan('paletteFiche', { greffe: f.greffe, numero, siren: f.siren, libelle: f.libelle })
+}
+
 // Ce qu'une societe regroupe, en mots (lot 5) : les parties de ses dossiers comptent comme des dossiers.
 const REGROUPES: Record<string, [string, string]> = {
   etablissement: ['établissement', 'établissements'], partie: ['dossier', 'dossiers'],
@@ -75,7 +84,7 @@ export function regroupeLisible(f: FicheNationale): string {
 }
 
 /** Le bouton qui deplie le detail d'une societe : ce qu'elle regroupe, en chiffres. Rien pour une
- *  fiche seule. Le clic ne choisit pas la ligne (elle copierait son SIREN). */
+ *  fiche seule. Le clic ne choisit pas la ligne (elle ouvrirait son dossier). */
 export function DeplierGroupe({ fiche, deplie, basculer }: { fiche: FicheNationale, deplie: boolean, basculer: () => void }) {
   if (fiche.regroupe.length === 0) return null
   return (

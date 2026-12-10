@@ -835,6 +835,7 @@ public sealed partial class SessionPlanTravail
             case "paletteGreffes":
             case "paletteNationaleSuite":
             case "rechercheTexte":
+            case "paletteFiche":
             case "rechercheJoindre":
             case "rechercheOuvrir": AgirPalette(geste, valeur); break;
 

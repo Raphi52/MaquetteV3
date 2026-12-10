@@ -1992,11 +1992,13 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                     .Select(c => connus[c]).ToArray();
     }
 
-    /// <summary>L'affaire d'un numero : celle du fonds, sinon celle d'une demande du jeu de
+    /// <summary>L'affaire d'un numero : celle du fonds, sinon celle d'un autre greffe ouverte depuis
+    /// « Dans tous les greffes » (Pont/RechercheNationale.cs), sinon celle d'une demande du jeu de
     /// demonstration (son nom, son SIREN), sinon le numero seul.</summary>
     private Dossier DossierDeNumero(string numeroDossier)
     {
         if (Fonds.FirstOrDefault(f => f.Numero == numeroDossier) is { } connu) return connu;
+        if (DossierNational(numeroDossier) is { } national) return national;
         var demande = JeuDemo.Demandes.FirstOrDefault(d => d.Dossier == numeroDossier);
         return new Dossier(numeroDossier,
                            demande?.Nom ?? numeroDossier,

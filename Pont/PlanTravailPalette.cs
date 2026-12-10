@@ -156,6 +156,11 @@ public sealed partial class SessionPlanTravail
             case "paletteGreffes": ChoisirGreffesNationaux(Lire<string[]>(valeur), PaletteOuverte ? PaletteTexte : PageRechercheTexte); break;
             // Le bas de la liste « Dans tous les greffes » est a l'ecran : les lignes suivantes.
             case "paletteNationaleSuite": ChargerSuiteNationale(PaletteOuverte ? PaletteTexte : PageRechercheTexte); break;
+            // Clic (ou Entree) sur une ligne « Dans tous les greffes » : son dossier.
+            case "paletteFiche":
+                PaletteOuverte = false;
+                OuvrirFicheNationale(Lire<GesteFicheNationale>(valeur));
+                break;
             case "rechercheJoindre":
             {
                 var g = Lire<GesteJoindre>(valeur);

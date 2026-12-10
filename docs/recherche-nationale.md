@@ -424,11 +424,21 @@ ont une section **« Dans tous les greffes »**. Avec le serveur, ce qui est tap
 | `Pont\RechercheNationale.cs` | l'appel par `ClientServeur`, la réponse gardée par texte (et par choix de greffes), la vue de la section, la ligne d'indisponibilité |
 | `Pont\PlanTravailPalette.cs` | la section dans la vue de la palette et de la page (`PaletteVue.Nationale`) ; les gestes `paletteNationale` (la frappe posée) et `paletteGreffes` (le choix des greffes) |
 | `web\src\accueil\RechercheNationale.tsx` | l'attente de la frappe, le choix des greffes, la ligne d'état, les libellés (type, SIREN, correspondance) |
-| `web\src\composants\Palette.tsx`, `web\src\ecrans\EcranRecherche.tsx` | la section dans la palette (lignes au clavier, gestes « Copier le SIREN / le nom / le n° », aperçu) et dans la page |
+| `web\src\composants\Palette.tsx`, `web\src\ecrans\EcranRecherche.tsx` | la section dans la palette (lignes au clavier, gestes « Ouvrir le dossier », « Copier le SIREN / le nom / le n° », aperçu) et dans la page |
 
 **Une ligne par fiche** : le libellé (mots tapés surlignés), puis type · SIREN · n° · ville, le greffe en
 pastille, et le genre de correspondance (`exact`, `debut de mot`, `approchant`) en petit au bout. L'ordre est
 celui du serveur : la plus exacte d'abord.
+
+**Le clic ouvre le dossier** (10/12/2026 ; avant, il copiait le SIREN et rien ne s'ouvrait) : une ligne qui porte
+un numéro ouvre son dossier au clic ou à Entrée (geste `paletteFiche`, `Pont\RechercheNationale.cs`,
+`OuvrirFicheNationale`), à son nom, son SIREN et son numéro. Une ligne du greffe de la session avec un numéro de
+gestion est un dossier RCS de sa base, retenu comme un numéro tapé (ses éditions en attente se lisent). Une ligne
+d'un autre greffe, ou un numéro d'affaire judiciaire, s'ouvre pour la session sans être retenu ni rapproché de la
+base de la session (« Envoyer » écrirait dans la mauvaise base). Limites : les onglets se rangent par numéro (un
+dossier de la session au même numéro passe devant) et, après un redémarrage, l'onglet d'un autre greffe ne connaît
+plus que son numéro. Une ligne sans numéro n'a rien à ouvrir : son clic copie, comme avant. Les copies passent après :
+Ctrl C copie le SIREN (sinon le nom).
 
 **Pas d'appel par touche** : la page attend que la frappe se pose **250 ms**, et rien ne part sous **deux
 caractères**. Une réponse est gardée : retaper un texte déjà cherché ne rappelle pas le serveur.

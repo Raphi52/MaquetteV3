@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
@@ -226,5 +227,47 @@ public sealed partial class SessionPlanTravail
             { Motif: { } motif, Cause: var cause } => new(titre, "indisponible", motif, cause, greffes, []),
             _ => new(titre, "attente", null, null, greffes, []),
         };
+    }
+
+    // ---- Ouvrir le dossier d'une ligne (10/12/2026) ----
+    // Chercher « martin » puis cliquer la premiere ligne ne faisait que copier son SIREN : une ligne qui porte un numero
+    // ouvre maintenant SON dossier (« paletteFiche », web/src/accueil/RechercheNationale.tsx, ouvrirFiche), au nom, au
+    // SIREN et au numero que la ligne montre.
+    //   - Une ligne du greffe de la session avec un numero de gestion : c'est un dossier RCS de sa base, retenu comme
+    //     celui que trouve un numero tape (AffairesOuvertes.OuvrirDeLaBase) ; ses editions en attente se lisent.
+    //   - Une ligne d'un AUTRE greffe (ou un numero d'affaire judiciaire) : le dossier s'ouvre pour la session, sans etre
+    //     retenu ni rapproche de la base du greffe de la session -- ses editions sont dans un autre greffe, « Envoyer »
+    //     ecrirait dans la mauvaise base. Limite : les onglets se rangent par numero ; un dossier du greffe de la session
+    //     au meme numero passe devant (DossierDeNumero), et apres un redemarrage l'onglet ne connait plus que le numero.
+
+    /// <summary>Le dossier d'une ligne de « Dans tous les greffes » : son greffe (son nom dans l'index), son numero (de
+    /// gestion, ou d'affaire judiciaire), son SIREN et son nom, tels que la ligne les montre.</summary>
+    private sealed record GesteFicheNationale(string Greffe, string Numero, string? Siren, string Libelle);
+
+    /// <summary>Les dossiers d'un autre greffe ouverts depuis « Dans tous les greffes » pendant la session (cle : numero) :
+    /// leur onglet les rouvre avec leur nom et leur SIREN (DossierDeNumero).</summary>
+    private readonly Dictionary<string, Dossier> DossiersNationaux = new(StringComparer.Ordinal);
+
+    /// <summary>Le dossier d'une ligne ouverte pendant la session depuis un autre greffe, s'il y en a un.</summary>
+    private Dossier? DossierNational(string numero) => DossiersNationaux.GetValueOrDefault(numero);
+
+    /// <summary>« paletteFiche » : ouvre le dossier d'une ligne de « Dans tous les greffes ».</summary>
+    private void OuvrirFicheNationale(GesteFicheNationale f)
+    {
+        // « 2000 B 00131 » comme « 2000B00131 » : lettres et chiffres seuls, comme l'index et la base les comparent.
+        var numero = new string((f.Numero ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        var libelle = (f.Libelle ?? "").Trim();
+        if (numero.Length == 0) return;
+        var siren = AffairesOuvertes.SirenNormalise(f.Siren);
+        var gestion = Regex.IsMatch(numero, @"^\d{4}[A-Z]\d{5}$");
+        if (gestion && Base() is (_, var greffe) && Visibles(greffe)?.Greffe == f.Greffe && !NumeroDeDemonstration(numero)
+            && AffairesOuvertes.OuvrirDeLaBase(greffe, numero, siren, libelle) is not null)
+        {
+            OuvrirParNumero(numero);
+            return;
+        }
+        DossiersNationaux[numero] = new Dossier(numero, libelle.Length > 0 ? libelle : numero, siren, "RCS", "action",
+                                                SansDossierRcs: !gestion);
+        OuvrirParNumero(numero);
     }
 }

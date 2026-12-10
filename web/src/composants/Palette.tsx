@@ -35,7 +35,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import {
   ChoixGreffes, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale,
-  regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
+  ouvrirFiche, regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
@@ -326,8 +326,14 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
       case 'fiche': {
         const f = e.f
         const g: Geste[] = []
-        if (f.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: sirenLisible(f.siren), touche: 'Entree', faire: () => copierAvecAvis(f.siren!, 'SIREN copie') })
-        g.push({ groupe: 'Copier', libelle: 'Copier le nom', detail: f.libelle, ...(f.siren ? { touche: 'Ctrl C' } : { touche: 'Entree' }), faire: () => copierAvecAvis(f.libelle, 'nom copie') })
+        // Une ligne qui porte un numero ouvre son dossier (clic, Entree) ; les copies viennent ensuite.
+        const ouvrir = ouvrirFiche(f, plan)
+        if (ouvrir) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: `n° ${f.numero} · greffe ${f.greffe}`, touche: 'Entree', faire: ouvrir })
+        // Entree joue le premier geste, Ctrl C la premiere copie : les touches qui restent aux copies, dans l'ordre.
+        const touches = ouvrir ? ['Ctrl C'] : ['Entree', 'Ctrl C']
+        if (f.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: sirenLisible(f.siren), touche: touches.shift()!, faire: () => copierAvecAvis(f.siren!, 'SIREN copie') })
+        const toucheNom = touches.shift()
+        g.push({ groupe: 'Copier', libelle: 'Copier le nom', detail: f.libelle, ...(toucheNom ? { touche: toucheNom } : {}), faire: () => copierAvecAvis(f.libelle, 'nom copie') })
         if (f.numero) g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: f.numero, faire: () => copierAvecAvis(f.numero!, 'n° copie') })
         return g
       }

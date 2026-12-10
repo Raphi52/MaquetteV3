@@ -18,14 +18,15 @@
 //
 // « Dans tous les greffes » (pilote plan-d1422f81, lot 3) : la section de la palette, ici aussi
 // (accueil/RechercheNationale.tsx) ; la frappe de CETTE barre part quand elle se pose. Lot 5 : une ligne
-// par societe, son detail a deplier dessous. Toutes les lignes : le total, et la suite en defilant.
+// par societe, son detail a deplier dessous. Toutes les lignes : le total, et la suite en defilant. Le clic
+// sur une ligne qui porte un numero ouvre son dossier (« paletteFiche »).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import { annonceRepond, Avatar, Picto, Surligne, Touche } from '../composants/Palette'
 import {
-  ChoixGreffes, compteNationale, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, SuiteNationale,
-  useRechercheNationale,
+  ChoixGreffes, compteNationale, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, ouvrirFiche,
+  SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import { useAnnoncesCherchees } from './annoncesBodacc'
 import { Exemple } from './formes/commun'
@@ -244,9 +245,13 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
           {nationale && <>
             {titre(nationale.titre, compteNationale(nationale), <ChoixGreffes nationale={nationale} plan={plan} />)}
             <EtatNationale nationale={nationale} />
-            {fiches.map((f) => (
+            {fiches.map((f) => {
+              // Une ligne qui porte un numero ouvre son dossier au clic ; sans numero, elle reste inerte.
+              const ouvrir = ouvrirFiche(f, plan)
+              return (
               <div key={f.id}>
-                <div className="rig-palette__ligne rig-rp__inerte">
+                <div className={'rig-palette__ligne' + (ouvrir ? '' : ' rig-rp__inerte')} onClick={ouvrir ?? undefined}
+                     title={ouvrir ? `Ouvrir le dossier n° ${f.numero}` : undefined}>
                   <Picto nom="hors" />
                   <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={f.libelle} saisie={texte} /></span>
                     <span className="rig-palette__t2">{detailFiche(f)}</span>
@@ -257,7 +262,8 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
                 </div>
                 {deplies.has(f.id) && <DetailGroupe fiche={f} saisie={texte} Surligne={Surligne} />}
               </div>
-            ))}
+              )
+            })}
             <SuiteNationale nationale={nationale} plan={plan} defilant={liste} />
           </>}
 

@@ -192,6 +192,27 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     expect(apercu.querySelectorAll('.rig-nationale__sous-ligne')).toHaveLength(4)
   })
 
+  it('un clic sur une ligne ouvre son dossier (son greffe, son numero, son SIREN, son nom) ; Entree aussi ; sans numero, rien a ouvrir', () => {
+    const p = rendre()
+    // Defaut du 10/12/2026 : chercher « martin » puis cliquer le premier resultat copiait son SIREN, rien ne s'ouvrait.
+    fireEvent.click(p.lignes()[0]!)
+    expect(p.appels('paletteFiche')).toEqual([{ greffe: 'RECETTE', numero: '2023B01234', siren: '922091145', libelle: 'ROGNARD Myriame' }])
+    expect(p.container.querySelector('.rig-palette__copie')).toBeNull()
+
+    // Entree sur la ligne choisie : le meme geste ; « Ouvrir le dossier » est son premier geste.
+    fireEvent.keyDown(p.champ(), { key: 'Enter' })
+    expect(p.appels('paletteFiche')).toHaveLength(2)
+    fireEvent.keyDown(p.champ(), { key: 'ArrowRight' })
+    expect(p.container.querySelector('.rig-palette__liste .rig-palette__t1')?.textContent).toBe('Ouvrir le dossier')
+
+    // Une fiche sans numero (DEV, partie) n'a pas de dossier a ouvrir : son clic copie, comme avant.
+    cleanup()
+    const q = rendre()
+    fireEvent.click(q.lignes()[1]!)
+    expect(q.appels('paletteFiche')).toEqual([])
+    expect(q.container.querySelector('.rig-palette__copie')?.textContent).toBe('nom copie')
+  })
+
   it('le choix des greffes : depuis « Tous », un clic ne garde que ce greffe ; puis on en ajoute ou en retire', () => {
     const p = rendre()
     const bouton = (nom: string) => [...p.container.querySelectorAll<HTMLButtonElement>('.rig-nationale__greffe')].find((b) => b.textContent === nom)!

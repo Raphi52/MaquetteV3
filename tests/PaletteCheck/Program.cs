@@ -746,6 +746,32 @@ internal static class Programme
         Agir("paletteEnPage");
         var page = plan.Vue().Proc?.Ecran.Recherche?.Nationale;
         Exiger(page is { Etat: "pret", Fiches.Length: 3 }, $"la page « Recherche » montre les memes fiches ({page?.Etat}, {page?.Fiches.Length})");
+
+        // --- H. Ouvrir le dossier d'une ligne (10/12/2026 : chercher « martin » puis cliquer la premiere ligne ne faisait que
+        // copier son SIREN). Une ligne d'un AUTRE greffe : son dossier s'ouvre a son numero, son nom et son SIREN, sans etre
+        // retenu dans le greffe de la session (ses editions sont dans l'autre greffe).
+        Agir("paletteOuvrir");
+        Agir("paletteTexte", "martin");
+        Agir("paletteFiche", new { greffe = "RECETTE", numero = "1962B00538", siren = "962505384", libelle = "MARTIN" });
+        var autre = plan.Vue().Dossier;
+        Exiger(autre is { Numero: "1962B00538", Siren: "962505384", Objet: "MARTIN", Type: "RCS" } && plan.Vue().Palette is null
+               && !AffairesOuvertes.DeLaBase(Greffe).Any(a => a.Numero == "1962B00538"),
+            $"une ligne de RECETTE ouvre son dossier et ferme la palette, sans rien retenir dans le greffe 3801 ({autre?.Numero} · {autre?.Siren} · {autre?.Objet})");
+        Exiger(plan.Vue().Onglets?.FirstOrDefault(o => o.Actif)?.Libelle == "MARTIN",
+            $"l'onglet de l'affaire porte son nom ({plan.Vue().Onglets?.FirstOrDefault(o => o.Actif)?.Libelle})");
+        Agir("ouvrirNumero", "1962B00538");
+        Exiger(plan.Vue().Dossier is { Siren: "962505384", Objet: "MARTIN" },
+            $"rouvert par son numero (son onglet), il garde son nom et son SIREN ({plan.Vue().Dossier?.Objet} · {plan.Vue().Dossier?.Siren})");
+        // Une ligne du greffe de la session (DEV pour 3801) avec un numero de gestion : le dossier RCS de sa base, retenu.
+        Agir("paletteFiche", new { greffe = "DEV", numero = "2007 B 06459", siren = "442 576 765", libelle = "MARTIN DEV" });
+        Exiger(plan.Vue().Dossier is { Numero: "2007B06459", Siren: "442576765", Objet: "MARTIN DEV" }
+               && AffairesOuvertes.DeLaBase(Greffe).Any(a => a is { Numero: "2007B06459", Siren: "442576765" }),
+            $"une ligne du greffe de la session ouvre le dossier RCS de sa base et le retient ({plan.Vue().Dossier?.Numero} · {plan.Vue().Dossier?.Objet})");
+        // Un numero d'affaire judiciaire, sans SIREN : l'affaire s'ouvre a son nom.
+        Agir("paletteFiche", new { greffe = "RECETTE", numero = "2021IP00001", siren = (string?)null, libelle = "SERVISSIMMO" });
+        Exiger(plan.Vue().Dossier is { Numero: "2021IP00001", Siren: "", Objet: "SERVISSIMMO" }
+               && !AffairesOuvertes.DeLaBase(Greffe).Any(a => a.Numero == "2021IP00001"),
+            $"une affaire judiciaire d'un autre greffe s'ouvre a son nom ({plan.Vue().Dossier?.Numero} · {plan.Vue().Dossier?.Objet})");
         Exiger(serveur.Requetes.All(r => r.StartsWith("GET ", StringComparison.Ordinal)), "lecture seule : aucune ecriture vers le serveur");
 
         foreach (var s in new[] { sans, plan }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
