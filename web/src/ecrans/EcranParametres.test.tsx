@@ -138,6 +138,8 @@ describe('etatDe, lignesDe, gestePrincipal', () => {
     expect(gestePrincipal(parNom(judiciaire.libelle), accueil.nom)).toBe('activer')
     expect(gestePrincipal(parNom('HP Scan'), accueil.nom)).toBeNull()
     expect(gestePrincipal(parNom(rcs.libelle), accueil.nom)).toBe('tester')
+    const sansFile = { ...parNom(rcs.libelle), etapes: [ok('Réseau'), ko('Pilote', 'Pas installée.')], gestes: ['installer'] }
+    expect(gestePrincipal(sansFile, accueil.nom)).toBe('installer')
   })
 })
 
@@ -486,5 +488,51 @@ describe('EcranParametres', () => {
     expect(srv.querySelector('.rig-parametres__mot')!.textContent).toBe('non reconnu')
     fireEvent.click(onglet(/^Scanners/))
     expect(noms(container)).toContain('srv-fichiers')
+  })
+
+  it('« Installer le pilote » sur une imprimante sans file Windows : refuse, la raison ; reussi, l\'etape Pilote passe au vert', async () => {
+    const SANS_FILE = 'Pas installée sur ce poste : Windows n\'a aucune file vers cette adresse.'
+    const plieuse: AppareilPropose = {
+      ...imprimante, adresse: '172.20.4.11', nomReseau: 'amitelplieuse11.intranet.com', libelle: 'amitelplieuse11',
+      modele: 'HP ETHERNET MULTI-ENVIRONMENT', gestes: ['installer'],
+      etapes: [ok('Réseau'), ko('Pilote', SANS_FILE), ko('Déclaré', 'Inconnue de RIG pour ce greffe.'), ko('Activé', 'Pas encore déclarée.')],
+      suite: '« Installer le pilote » crée sa file dans Windows sur ce serveur, vers 172.20.4.11 : Windows demande un compte administrateur.',
+    }
+    const installee: AppareilPropose = {
+      ...plieuse, gestes: [], etapes: [ok('Réseau'), ok('Pilote', 'Installée sur ce poste : amitelplieuse11.'), ko('Déclaré', 'Inconnue de RIG pour ce greffe.'), ko('Activé', 'Pas encore déclarée.')],
+      suite: 'Déclarez-la dans les imprimantes du greffe (RIG v2) sous le nom de sa file : amitelplieuse11.',
+    }
+    const trouvee: VueRecherche = { plages: '172.20.4.0/22', total: 1022, faites: 1022, appareils: [plieuse], autres: 0, finie: true, echec: null }
+    const REFUS = 'Installation annulée : Windows installe une imprimante avec un compte administrateur, et il n\'a pas eu son accord.'
+    let installations = 0
+    let rendre: (v: VueRecherche) => void = () => {}
+    const faux = pont({
+      'EcranParametres.EtatRecherche': () => trouvee,
+      'EcranParametres.InstallerImprimante': (): VueRecherche | Promise<VueRecherche> => (++installations === 1
+        ? { ...trouvee, echec: REFUS }
+        : new Promise<VueRecherche>((r) => { rendre = r })),
+    })
+    const { container } = render(<EcranParametres />)
+    // Apres une recherche, l'onglet Scanners ne garde que ce qu'elle a trouve : aucun scanner ici.
+    await waitFor(() => expect(container.querySelector('.rig-parametres__avancement')).not.toBeNull())
+    fireEvent.click(onglet(/^Imprimantes/))
+    await waitFor(() => expect(ouverte(container)?.textContent).toContain('Bloque à Pilote'))
+    expect(ouverte(container)!.querySelector('.rig-parametres__suite')!.textContent).toBe(plieuse.suite)
+
+    // Refuse : la raison s'affiche, le bouton reste.
+    fireEvent.click(screen.getByRole('button', { name: 'Installer le pilote' }))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__refus')!.textContent).toBe(REFUS))
+    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.InstallerImprimante', '172.20.4.11')
+    expect(container.querySelectorAll('.rig-parametres__refus')).toHaveLength(1)
+
+    // Entree le rejoue : pendant que Windows installe, le bouton le dit ; puis l'etape Pilote est franchie, le bouton part.
+    fireEvent.focus(tete(ouverte(container)!))
+    fireEvent.keyDown(tete(ouverte(container)!), { key: 'Enter' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Installation en cours…' })).toBeTruthy())
+    expect(container.querySelector('.rig-parametres__refus')).toBeNull()
+    rendre({ ...trouvee, appareils: [installee] })
+    await waitFor(() => expect(ouverte(container)?.textContent).toContain('Bloque à Déclaré'))
+    expect(screen.queryByRole('button', { name: /Installer le pilote|Installation en cours/ })).toBeNull()
+    expect(installations).toBe(2)
   })
 })

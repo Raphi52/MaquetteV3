@@ -59,7 +59,10 @@ public static partial class RechercheReseau
     /// <summary>Les ports sondes : page web (80, 443), impression RAW (9100), IPP (631), LPD (515).</summary>
     public static readonly int[] PortsSondes = [80, 443, 9100, 631, 515];
 
-    private static readonly int[] PortsImpression = [9100, 631, 515];
+    /// <summary>Le port de l'impression directe (RAW, HP JetDirect) : celui du port TCP/IP standard de Windows.</summary>
+    public const int PortRaw = 9100;
+
+    private static readonly int[] PortsImpression = [PortRaw, 631, 515];
 
     public static readonly TimeSpan DelaiPing = TimeSpan.FromMilliseconds(1500);
     public static readonly TimeSpan DelaiPort = TimeSpan.FromMilliseconds(1000);

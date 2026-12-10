@@ -15,7 +15,9 @@ using RigV3Desktop.Pont;
 //   E. les sources des pilotes TWAIN (LireSourcesPilotes) sur un dossier jetable ;
 //   F. le parcours (EcranParametres.Recherche) avec une sonde simulee : les trouves, les ecartes, l'ajout a la main ;
 //   G. une VRAIE sonde sur 127.0.0.1 : un faux scanner (page web « Canon DR-S150 », eSCL) ecoute sur un port libre ; un port
-//      ferme n'est pas vu.
+//      ferme n'est pas vu ;
+//   H. « Installer le pilote » : le choix du pilote, le nom de la file, le VRAI script joue par PowerShell en -WhatIf (sans droits,
+//      rien ne change), les refus de Windows, puis le geste de l'ecran (PILOTE au vert une fois la file relue).
 
 /// <summary>Le banc de la recherche sur le reseau (<paramref name="Verifier"/> : l'Exiger de Program.cs).</summary>
 internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
@@ -31,6 +33,87 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
         Pilotes();
         await ParcoursAsync();
         await VraieSondeAsync();
+        await InstallationAsync();
+    }
+
+    // ---- H. « Installer le pilote » d'une imprimante (Pont/InstallationImprimante.cs, EcranParametres.InstallerAsync)
+    private async Task InstallationAsync()
+    {
+        string[] installes = ["Canon Generic PCL6 Driver", "HP LaserJet MFP M227-M231 PCL 6", "Kyocera FS-3920DN (KPDL)"];
+        Exiger(InstallationImprimante.ChoisirPilote("HP ETHERNET MULTI-ENVIRONMENT", installes) == InstallationImprimante.PiloteGenerique
+               && InstallationImprimante.ChoisirPilote(null, installes) == InstallationImprimante.PiloteGenerique,
+            "pilote : une carte reseau sans modele (JetDirect) ou aucun modele -> le PCL6 generique de Microsoft");
+        Exiger(InstallationImprimante.ChoisirPilote("HP LaserJet MFP M227fdw", installes) == "HP LaserJet MFP M227-M231 PCL 6"
+               && InstallationImprimante.ChoisirPilote("Kyocera FS-3920DN", installes) == "Kyocera FS-3920DN (KPDL)",
+            "pilote : le pilote deja installe de la meme marque qui porte le numero du modele");
+        Exiger(InstallationImprimante.ChoisirPilote("HP Color LaserJet MFP M477fdn", installes) == InstallationImprimante.PiloteGenerique
+               && InstallationImprimante.ChoisirPilote("Canon MF720C", installes) == InstallationImprimante.PiloteGenerique
+               && InstallationImprimante.ChoisirPilote("HP LaserJet M2270", installes) == InstallationImprimante.PiloteGenerique,
+            "pilote : un autre numero, un pilote generique d'une marque, ou un numero plus long (M2270 n'est pas M227) -> le generique (jumeaux)");
+
+        Exiger(InstallationImprimante.NomDeFile("amitelplieuse11", "172.20.4.11", ["Amitel Exploitation"]) == "amitelplieuse11"
+               && InstallationImprimante.NomDeFile("amitelplieuse11", "172.20.4.11", ["AMITELPLIEUSE11"]) == "amitelplieuse11 (172.20.4.11)"
+               && InstallationImprimante.NomDeFile(@"HP\Color, 179", "10.0.0.5", []) == "HP Color 179"
+               && InstallationImprimante.NomDeFile("  ", "10.0.0.5", ["10.0.0.5"]) == "10.0.0.5",
+            "nom de la file : ce que l'ecran affiche ; deja pris -> suivi de l'adresse ; sans \\ ni virgule ; vide -> l'adresse");
+        Exiger(InstallationImprimante.Litteral("l'accueil ’2’") == "'l''accueil ’’2’’'",
+            "PowerShell : chaque apostrophe doublee, les typographiques aussi");
+
+        // Le VRAI script, joue par PowerShell sans droits et en -WhatIf : il se lit, chaque commande accepte ses parametres, rien ne change.
+        static async Task<int> PowerShell(string script, CancellationToken ct)
+        {
+            var info = new System.Diagnostics.ProcessStartInfo("powershell.exe",
+                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
+            { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+            using var p = System.Diagnostics.Process.Start(info)!;
+            await p.StandardOutput.ReadToEndAsync(ct);
+            await p.WaitForExitAsync(ct);
+            return p.ExitCode;
+        }
+        var essai = await InstallationImprimante.InstallerAsync("192.0.2.77", "Banc l'imprimante", InstallationImprimante.PiloteGenerique, PowerShell, essai: true);
+        Exiger(essai is { Installee: true, Nom: "Banc l'imprimante", Pilote: InstallationImprimante.PiloteGenerique, Motif: null },
+            $"script : joue par PowerShell en -WhatIf (port, pilote, file) -> code 0 ({essai.Motif})");
+
+        // Ce que Windows refuse : le message que le script ecrit, le consentement refuse, le delai.
+        Task<int> Refuse(string script, CancellationToken _)
+        {
+            var sortie = System.Text.RegularExpressions.Regex.Match(script, @"\$sortie = '([^']+)'").Groups[1].Value;
+            File.WriteAllText(sortie, "Accès refusé.");
+            return Task.FromResult(1);
+        }
+        var refus = await InstallationImprimante.InstallerAsync("192.0.2.77", "x", "p", Refuse);
+        var annulee = await InstallationImprimante.InstallerAsync("192.0.2.77", "x", "p", (_, _) => Task.FromResult(InstallationImprimante.Annulee));
+        var muet = await InstallationImprimante.InstallerAsync("192.0.2.77", "x", "p", (_, _) => Task.FromResult(5));
+        Exiger(refus is { Installee: false, Motif: "Windows n'a pas installé l'imprimante : Accès refusé." }
+               && annulee.Motif!.StartsWith("Installation annulée") && muet.Motif!.EndsWith("échec (code 5).") && !muet.Installee,
+            $"installation refusee : le message de Windows ; le consentement refuse ; un code sans message ({refus.Motif} / {annulee.Motif} / {muet.Motif})");
+
+        // Le geste de l'ecran : la recherche connait l'adresse, la file est creee, le contexte relu la montre -> PILOTE franchi.
+        var contexte = new ContexteParc([], [], [], [new("Amitel Exploitation", "Amitel Exploitation", null, "172.20.4.89")], SourcesPilotes.Aucune, false);
+        var recherche = new EcranParametres.Recherche("", 0, contexte);
+        recherche.Ajouter(new("172.20.4.11", true, [9100], NomReseau: "amitelplieuse11.intranet.com", Snmp: "HP ETHERNET MULTI-ENVIRONMENT,ROM none"));
+        recherche.Terminer();
+        var demandes = new List<string>();
+        var vue = await EcranParametres.InstallerAsync(recherche, "172.20.4.11", (a, n, p) =>
+        {
+            demandes.Add($"{a}|{n}|{p}");
+            return Task.FromResult(new ImprimanteInstallee(true, n, p, null));
+        }, () => Task.FromResult(contexte with { ImprimantesPoste = [.. contexte.ImprimantesPoste, new("amitelplieuse11", "amitelplieuse11", null, "172.20.4.11")] }),
+           () => installes);
+        var apres = vue.Appareils.Single();
+        Exiger(demandes.SequenceEqual([$"172.20.4.11|amitelplieuse11|{InstallationImprimante.PiloteGenerique}"]) && vue.Echec is null
+               && apres.Etapes[1] is { Nom: EcranParametres.Pilote, Etat: EcranParametres.Ok } && apres.Gestes.Length == 0,
+            $"geste : la file « amitelplieuse11 » vers 172.20.4.11 avec le generique, puis PILOTE au vert et plus de bouton ({string.Join(" ; ", demandes)} / {apres.Etapes[1].Detail})");
+        var autre = new EcranParametres.Recherche("", 0, contexte);
+        autre.Ajouter(new("172.20.4.12", true, [9100]));
+        autre.Terminer();
+        var echouee = await EcranParametres.InstallerAsync(autre, "172.20.4.12",
+            (_, _, _) => Task.FromResult(new ImprimanteInstallee(false, null, null, "Installation annulée : refus.")), () => Task.FromResult(contexte), () => installes);
+        var absente = await EcranParametres.InstallerAsync(recherche, "10.9.9.9", (_, _, _) => throw new InvalidOperationException("jamais"),
+                                                            () => Task.FromResult(contexte), () => installes);
+        Exiger(echouee.Echec == "Installation annulée : refus." && echouee.Appareils.Single().Gestes.SequenceEqual([EcranParametres.GesteInstaller])
+               && absente.Echec == "10.9.9.9 n'est plus dans la liste : testez-la à nouveau.",
+            $"geste refuse : la raison, le bouton reste ; une adresse que la recherche ne connait pas -> rien n'est lance ({echouee.Echec} / {absente.Echec})");
     }
 
     // ---- A. Les plages
@@ -178,8 +261,13 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
         Exiger(Etats(reservee.Etapes) == "Réseau:ok,Pilote:ok,Déclaré:ok,Activé:ko" && reservee.Suite!.StartsWith("Réservée aux postes Amitel"),
             $"etapes imprimante : la file trouvee par le NOM DNS de son port ; ecartee par RIG -> sa raison ({reservee.Suite})");
         var nonInstallee = EcranParametres.Decrire(new("10.0.0.51", true, [631]), contexte);
-        Exiger(Etats(nonInstallee.Etapes) == "Réseau:ok,Pilote:ko,Déclaré:ko,Activé:ko" && nonInstallee.Suite!.Contains("par son adresse 10.0.0.51"),
-            $"etapes imprimante : aucune file vers elle -> l'installer dans Windows ({nonInstallee.Suite})");
+        Exiger(Etats(nonInstallee.Etapes) == "Réseau:ok,Pilote:ko,Déclaré:ko,Activé:ko" && nonInstallee.Suite!.Contains("par son adresse 10.0.0.51")
+               && nonInstallee.Gestes.Length == 0,
+            $"etapes imprimante : aucune file vers elle, IPP seul -> l'installer a la main, pas de bouton ({nonInstallee.Suite} ; {string.Join(",", nonInstallee.Gestes)})");
+        var aInstaller = EcranParametres.Decrire(new("172.20.4.11", true, [80, 9100, 631]), contexte);
+        Exiger(Etats(aInstaller.Etapes) == "Réseau:ok,Pilote:ko,Déclaré:ko,Activé:ko" && aInstaller.Suite == EcranParametres.ConseilInstaller("172.20.4.11")
+               && aInstaller.Gestes.SequenceEqual([EcranParametres.GesteInstaller]) && connue.Gestes.Length == 0,
+            $"etapes imprimante : aucune file vers elle, impression directe (9100) -> « Installer le pilote » ; deja installee -> aucun geste (jumeau) ({aInstaller.Suite} ; {string.Join(",", aInstaller.Gestes)})");
         var inconnueRig = EcranParametres.Decrire(new("172.20.4.89", true, [9100]),
                                                   contexte with { Imprimantes = [], Ecartees = [] });
         Exiger(inconnueRig.Etapes[2] is { Etat: EcranParametres.Ko, Detail: "Inconnue de RIG pour ce greffe." } && inconnueRig.Suite!.StartsWith("Déclarez-la"),

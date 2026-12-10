@@ -92,8 +92,9 @@ public sealed record ContexteParc(ScannerGreffeLu[] Scanners, string[] Imprimant
 /// et imprimantes ») : chaque scanner, et chaque appareil trouve, montre ou il en est -- RESEAU (il repond), PILOTE (une source du
 /// pilote TWAIN pour son adresse sur ce poste ; pour une imprimante, une file de Windows vers son adresse), DECLARE (dans les scanners
 /// ou les imprimantes du greffe), ACTIVE (active pour le greffe ; pour une imprimante, proposee aux agents) --, le conseil pour la
-/// premiere etape qui manque, et le geste qui la franchit quand l'ecran le peut : « Tester » (un appareil muet) et « Activer » (un
-/// scanner desactive, agent d'Amitel seulement, RoutesScanners.Activer). La recherche (Pont/RechercheReseau.cs) tourne en fond ;
+/// premiere etape qui manque, et le geste qui la franchit quand l'ecran le peut : « Tester » (un appareil muet), « Activer » (un
+/// scanner desactive, agent d'Amitel seulement, RoutesScanners.Activer) et « Installer le pilote » (une imprimante sans file Windows,
+/// <see cref="InstallerImprimante"/>). La recherche (Pont/RechercheReseau.cs) tourne en fond ;
 /// l'ecran relit <see cref="EtatRecherche"/> pour montrer les appareils au fur et a mesure.
 /// </summary>
 public static partial class EcranParametres
@@ -127,7 +128,13 @@ public static partial class EcranParametres
 
     public const string Ok = "ok", Ko = "ko", Inconnu = "inconnu";
 
-    public const string GesteTester = "tester", GesteActiver = "activer";
+    /// <summary>Les gestes : retester un appareil muet, activer un scanner, installer la file Windows d'une imprimante
+    /// (<see cref="InstallerImprimante"/>).</summary>
+    public const string GesteTester = "tester", GesteActiver = "activer", GesteInstaller = "installer";
+
+    /// <summary>Le conseil d'une imprimante sans file Windows que l'ecran sait installer (elle imprime en direct, port 9100).</summary>
+    public static string ConseilInstaller(string adresse)
+        => $"« Installer le pilote » crée sa file dans Windows sur ce serveur, vers {adresse} : Windows demande un compte administrateur.";
 
     public const string ConseilMuet = "Allumez-le ou vérifiez son câble réseau, puis testez-le à nouveau.";
     public const string ConseilActiver = "Activez-le pour que les agents puissent le choisir.";
@@ -184,8 +191,10 @@ public static partial class EcranParametres
     /// <summary>
     /// Les etapes d'une imprimante trouvee a <paramref name="adresse"/> : sa file de Windows (<paramref name="file"/>, null si aucune
     /// ne mene a cette adresse), puis ce que RIG en sait -- le nom de la file dans les imprimantes du greffe, proposee ou ecartee.
+    /// <paramref name="installable"/> : l'ecran sait creer sa file (<see cref="GesteInstaller"/>), le conseil le dit.
     /// </summary>
-    public static (EtapeAppareil[] Etapes, string? Suite) EtapesImprimante(string adresse, bool repond, ImprimantePoste? file, ContexteParc c)
+    public static (EtapeAppareil[] Etapes, string? Suite) EtapesImprimante(string adresse, bool repond, ImprimantePoste? file, ContexteParc c,
+                                                                          bool installable = false)
     {
         bool Meme(string nom) => file is not null
                                  && (string.Equals(nom, file.Nom, StringComparison.OrdinalIgnoreCase) || string.Equals(nom, file.NomCourt, StringComparison.OrdinalIgnoreCase));
@@ -207,6 +216,7 @@ public static partial class EcranParametres
         {
             null => null,
             { Nom: Reseau } => "Allumez-la ou vérifiez son câble réseau, puis testez-la à nouveau.",
+            { Nom: Pilote } when file is null && installable => ConseilInstaller(adresse),
             { Nom: Pilote } when file is null => $"Installez-la dans Windows sur ce serveur, par son adresse {adresse}, avec un compte administrateur.",
             { Nom: Pilote } => "Vérifiez l'imprimante, puis sa file dans Windows.",
             { Nom: Declare } => $"Déclarez-la dans les imprimantes du greffe (RIG v2) sous le nom de sa file : {file!.Nom}.",
@@ -246,9 +256,8 @@ public static partial class EcranParametres
         {
             // Ses deux roles ; ses etapes principales restent celles d'avant (scanner s'il est un scanner du greffe, imprimante sinon).
             var (se, ss, sg) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver);
-            var (ie, isuite) = EtapesImprimante(s.Adresse, s.Presente, FileVers(s.Adresse, s.NomReseau, c.ImprimantesPoste), c);
             var commeScanner = new RoleAppareil(se, ss, sg);
-            var commeImprimante = new RoleAppareil(ie, isuite, s.Presente ? [] : [GesteTester]);
+            var commeImprimante = RoleImprimante(s, c);
             var principal = scanner ? commeScanner : commeImprimante;
             return new(s.Adresse, s.NomReseau, sorte, libelle, r.Modele, r.Services, principal.Etapes, principal.Suite, principal.Gestes,
                        duGreffe?.Nom, commeScanner, commeImprimante);
@@ -260,14 +269,27 @@ public static partial class EcranParametres
         }
         if (sorte is RechercheReseau.Imprimante or RechercheReseau.Multifonction)
         {
-            var (etapes, suite) = EtapesImprimante(s.Adresse, s.Presente, FileVers(s.Adresse, s.NomReseau, c.ImprimantesPoste), c);
-            return new(s.Adresse, s.NomReseau, sorte, libelle, r.Modele, r.Services, etapes, suite, s.Presente ? [] : [GesteTester], null);
+            var role = RoleImprimante(s, c);
+            return new(s.Adresse, s.NomReseau, sorte, libelle, r.Modele, r.Services, role.Etapes, role.Suite, role.Gestes, null);
         }
         EtapeAppareil[] seul = [s.Presente ? new(Reseau, Ok, $"Répond ({s.Adresse}).") : new(Reseau, Ko, $"Ne répond pas sur le réseau ({s.Adresse}).")];
         var pourquoi = s.Presente
             ? "Ni scanner ni imprimante reconnus à cette adresse" + (s.TitreWeb is { } t ? $" (sa page web : « {t} »)." : ".")
             : "Rien ne répond à cette adresse : appareil éteint, débranché ou hors du réseau de ce poste.";
         return new(s.Adresse, s.NomReseau, sorte, libelle, r.Modele, r.Services, seul, pourquoi, s.Presente ? [] : [GesteTester], null);
+    }
+
+    /// <summary>
+    /// Une adresse comme imprimante : ses etapes, son conseil et ses gestes -- « Tester » si elle est muette, « Installer le pilote »
+    /// si aucune file de Windows ne mene a elle et qu'elle imprime en direct (port 9100 : le port TCP/IP standard que
+    /// <see cref="InstallationImprimante"/> cree ; une imprimante IPP ou LPD seule s'installe a la main).
+    /// </summary>
+    public static RoleAppareil RoleImprimante(SondeAdresse s, ContexteParc c)
+    {
+        var file = FileVers(s.Adresse, s.NomReseau, c.ImprimantesPoste);
+        var installable = s.Presente && file is null && s.PortsOuverts.Contains(RechercheReseau.PortRaw);
+        var (etapes, suite) = EtapesImprimante(s.Adresse, s.Presente, file, c, installable);
+        return new(etapes, suite, !s.Presente ? [GesteTester] : installable ? [GesteInstaller] : []);
     }
 
     // ---------------------------------------------------------------- la liste des scanners
@@ -445,6 +467,9 @@ public static partial class EcranParametres
         /// <summary>Marque finie une recherche qui n'a rien parcouru (un test a la main seul).</summary>
         public void Terminer() => finie = true;
 
+        /// <summary>Ce que la recherche a trouve a <paramref name="adresse"/> ; null si elle n'y a rien trouve.</summary>
+        public SondeAdresse? Sonde(string adresse) => trouvees.GetValueOrDefault(adresse);
+
         public VueRecherche Vue()
         {
             var decrits = trouvees.Values.Select(s => (Appareil: Decrire(s, Contexte), Testee: testees.ContainsKey(s.Adresse))).ToArray();
@@ -513,6 +538,36 @@ public static partial class EcranParametres
             recherche.Contexte = await LireContexteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, CancellationToken.None);
         recherche.Ajouter(sonde);
         return recherche.Vue();
+    }
+
+    /// <summary>
+    /// « Installer le pilote » d'une imprimante trouvee : sa file dans Windows (Pont/InstallationImprimante.cs), puis la liste relue avec
+    /// les files du poste -- son etape PILOTE passe au vert si Windows l'a creee. Ce que Windows n'a pas fait est rendu dans
+    /// <see cref="VueRecherche.Echec"/>.
+    /// </summary>
+    [JSInvokable("EcranParametres.InstallerImprimante")]
+    public static Task<VueRecherche> InstallerImprimante(string adresse)
+        => InstallerAsync(EnCours, adresse, (a, n, p) => InstallationImprimante.InstallerAsync(a, n, p),
+                          () => LireContexteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, CancellationToken.None),
+                          InstallationImprimante.PilotesInstalles);
+
+    /// <summary>
+    /// L'installation de l'imprimante a <paramref name="adresse"/> trouvee par <paramref name="recherche"/> : le pilote choisi d'apres
+    /// son modele et ceux du poste (<paramref name="pilotesInstalles"/>), le nom de sa file d'apres ce que l'ecran affiche, l'installation
+    /// par <paramref name="installer"/>, puis le contexte relu par <paramref name="relire"/>.
+    /// </summary>
+    public static async Task<VueRecherche> InstallerAsync(Recherche? recherche, string adresse, Func<string, string, string, Task<ImprimanteInstallee>> installer,
+                                                          Func<Task<ContexteParc>> relire, Func<string[]> pilotesInstalles)
+    {
+        if (recherche?.Sonde(adresse) is not { } sonde)
+            return (recherche?.Vue() ?? new("", 0, 0, [], 0, true, null)) with { Echec = $"{adresse} n'est plus dans la liste : testez-la à nouveau." };
+        var decrit = Decrire(sonde, recherche.Contexte);
+        var pilote = InstallationImprimante.ChoisirPilote(decrit.Modele, pilotesInstalles());
+        var nom = InstallationImprimante.NomDeFile(decrit.Libelle, adresse, recherche.Contexte.ImprimantesPoste.Select(f => f.NomCourt));
+        var fait = await installer(adresse, nom, pilote);
+        recherche.Contexte = await relire();
+        var vue = recherche.Vue();
+        return fait.Installee ? vue : vue with { Echec = fait.Motif };
     }
 
     /// <summary>L'adresse IPv4 d'un texte : elle-meme, ou la premiere que le DNS donne a ce nom (1,5 s au plus) ; null sinon.</summary>
