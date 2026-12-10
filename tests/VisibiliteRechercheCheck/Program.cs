@@ -145,10 +145,10 @@ try
     Exiger(serv0 is { Fiches.Count: 0 } && serv0.Greffes.SequenceEqual(["DEV"]),
         $"sans regle : « servissimmo drome ardeche » (societe de RECETTE et de ST_ETIENNE_QUALIF) ne sort pas depuis DEV ({Greffes(serv0)})");
     var saint0 = await ChercherAsync(Dev, "saint");
-    Exiger(saint0?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && saint0.Fiches.All(f => f.Greffe == "DEV"),
+    Exiger(saint0?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && Toutes(saint0).All(f => f.Greffe == "DEV"),
         $"sans regle : « saint » rend {RoutesRechercheNationale.FichesParDefaut} fiches, toutes de DEV ({Greffes(saint0)})");
     var servSte0 = await ChercherAsync(Ste, "servissimmo drome ardeche");
-    Exiger(servSte0 is not null && servSte0.Fiches.Count > 0 && servSte0.Fiches.All(f => f.Greffe == "ST_ETIENNE_QUALIF"),
+    Exiger(servSte0 is not null && servSte0.Fiches.Count > 0 && Toutes(servSte0).All(f => f.Greffe == "ST_ETIENNE_QUALIF"),
         $"jumeau : sans regle, {Ste} trouve la societe chez lui ({Greffes(servSte0)})");
 
     // --- 3. La grille ----------------------------------------------------------------------------------------------------
@@ -187,7 +187,7 @@ try
         $"aussitot, sans redemarrer : DEV se voit en entier, RECETTE et ST_ETIENNE_QUALIF pour leur RCS ({Visibles(gDev1)})");
     var serv1 = await ChercherAsync(Dev, "servissimmo drome ardeche");
     Exiger(serv1?.Fiches.FirstOrDefault() is { Id: "ST_ETIENNE_QUALIF-ENTREPRISE-75329", Type: "entreprise" }
-           && serv1.Fiches.All(f => f.Greffe == "DEV" || rcs.Contains(f.Type)),
+           && Toutes(serv1).All(f => f.Greffe == "DEV" || rcs.Contains(f.Type)) && serv1.Fiches.All(f => f.Regroupe.All(x => f.Greffe == "DEV" || rcs.Contains(x.Type))),
         $"par la route de recherche : DEV voit l'entreprise de ST_ETIENNE_QUALIF (RCS d'un autre greffe) en tete, rien que du RCS hors de DEV ({Types(serv1)})");
 
     // Les procedures : une partie de ST_ETIENNE_QUALIF que le moteur porte bien pour ce texte, que DEV ne voit pas.
@@ -198,12 +198,12 @@ try
     {
         var depuisDev = await ChercherAsync(Dev, partie.Libelle, n: 100, greffes: ["ST_ETIENNE_QUALIF"]);
         var depuisSte = await ChercherAsync(Ste, partie.Libelle, n: 100);
-        Exiger(depuisDev is not null && depuisDev.Fiches.All(f => rcs.Contains(f.Type)) && depuisDev.Fiches.All(f => f.Id != partie.Id),
+        Exiger(depuisDev is not null && Toutes(depuisDev).All(f => rcs.Contains(f.Type)) && Toutes(depuisDev).All(f => f.Id != partie.Id),
             $"par la route : depuis DEV, « {partie.Libelle} » ne rend aucune procedure de ST_ETIENNE_QUALIF ({Types(depuisDev)})");
-        Exiger(depuisSte?.Fiches.Any(f => f.Id == partie.Id) == true,
+        Exiger(depuisSte is not null && Toutes(depuisSte).Any(f => f.Id == partie.Id),
             $"jumeau : depuis ST_ETIENNE_QUALIF, son propre greffe, la meme recherche la rend ({partie.Id})");
         var saintSte = await ChercherAsync(Dev, "saint", greffes: ["ST_ETIENNE_QUALIF"]);
-        Exiger(saintSte?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && saintSte.Fiches.All(f => f.Greffe == "ST_ETIENNE_QUALIF" && rcs.Contains(f.Type)),
+        Exiger(saintSte?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && Toutes(saintSte).All(f => f.Greffe == "ST_ETIENNE_QUALIF" && rcs.Contains(f.Type)),
             $"« saint » a ST_ETIENNE_QUALIF depuis DEV : {RoutesRechercheNationale.FichesParDefaut} fiches pleines, toutes du RCS (filtre pose dans le moteur) ({Types(saintSte)})");
 
         // --- 6. Le journal porte le geste -------------------------------------------------------------------------------
@@ -217,7 +217,7 @@ try
         var (codeTout, _) = await ModifierAsync(Amitel, [new("dev", "st_etienne_qualif", [.. AnalyseurIndex.Types.Select(t => t.ToUpperInvariant())])]);
         var toutDev = await ChercherAsync(Dev, partie.Libelle, n: 100, greffes: ["ST_ETIENNE_QUALIF"]);
         var modif = (await JournalAsync()).LastOrDefault();
-        Exiger(codeTout == HttpStatusCode.OK && toutDev?.Fiches.Any(f => f.Id == partie.Id) == true,
+        Exiger(codeTout == HttpStatusCode.OK && toutDev is not null && Toutes(toutDev).Any(f => f.Id == partie.Id),
             $"DEV -> ST_ETIENNE_QUALIF ouvert a tous les types (casse ignoree) : la partie sort aussitot depuis DEV ({(int)codeTout})");
         Exiger(modif is { Verbe: "a modifie", Avant: """{"types":["entreprise","etablissement","dirigeant"]}""" }
                && modif.Apres == """{"types":["entreprise","etablissement","dirigeant","partie","dossier_judiciaire"]}""",
@@ -236,7 +236,7 @@ try
     var gDev2 = await LireAsync<GreffesNationaux>(RoutesRechercheNationale.GreffesPour(Dev), Amitel);
     var (_, retiree) = await MatriceAsync(Amitel);
     Exiger(codeRetire == HttpStatusCode.OK && cedreAvant?.Fiches.FirstOrDefault()?.Greffe == "RECETTE" && cedreApres is not null
-           && cedreApres.Fiches.All(f => f.Greffe != "RECETTE") && gDev2?.Visibles.All(v => v.Greffe != "RECETTE") == true
+           && Toutes(cedreApres).All(f => f.Greffe != "RECETTE") && gDev2?.Visibles.All(v => v.Greffe != "RECETTE") == true
            && retiree?.Regles.FirstOrDefault(x => x is { QuiCherche: "DEV", Vu: "RECETTE" }) is { Types.Count: 0, ModifiePar: NomAmitel },
         $"DEV -> RECETTE sans type : la ligne reste (auteur, date), RECETTE n'est plus vu ({Greffes(cedreAvant)} -> {Greffes(cedreApres)})");
     var (codeAdmin, _) = await ModifierAsync(Admin, [new("DEV", "RECETTE", rcs)]);
@@ -362,6 +362,9 @@ static string Visibles(GreffesNationaux? g) => g is null ? "(aucune reponse)"
     : $"{g.Greffe} voit " + string.Join(" ; ", g.Visibles.Select(v => $"{v.Greffe} [{string.Join(",", v.Types)}]"));
 static string Regles(MatriceVisibilite? m) => m is null ? "(aucune reponse)"
     : string.Join(" ; ", m.Regles.Select(x => $"{x.QuiCherche}->{x.Vu} [{string.Join(",", x.Types)}] {x.ModifiePar} {x.ModifieLe:HH:mm:ss}"));
+// Toutes les fiches d'une reponse : ses lignes et le detail de chaque societe (lot 5, une ligne par greffe et SIREN) ; ce que
+// le filtre cache ne doit etre nulle part.
+static IEnumerable<FicheNationale> Toutes(ResultatRechercheNationale r) => r.Fiches.SelectMany(f => f.Detail.Prepend(f));
 static string Greffes(ResultatRechercheNationale? r) => r is null ? "(aucune reponse)"
     : r.Fiches.Count == 0 ? "aucune fiche"
     : string.Join(", ", r.Fiches.GroupBy(f => f.Greffe).Select(g => $"{g.Key} x{g.Count()}"));

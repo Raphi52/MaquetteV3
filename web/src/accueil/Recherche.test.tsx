@@ -14,11 +14,33 @@ afterEach(() => { cleanup(); vi.useRealTimers() })
 /** Trois fiches de trois greffes, telles que la route les rend pour « rognart myriame » (la plus exacte d'abord). */
 const fiches: FicheNationale[] = [
   { id: 'RECETTE-DIRIGEANT-1', greffe: 'RECETTE', type: 'dirigeant', libelle: 'ROGNARD Myriame', siren: '922091145',
-    numero: '2023B01234', ville: 'LYON', correspondance: 'approchant' },
+    numero: '2023B01234', ville: 'LYON', correspondance: 'approchant', regroupe: [], detail: [] },
   { id: 'DEV-PARTIE-2', greffe: 'DEV', type: 'partie', libelle: 'ROGNARD Myriam', siren: null, numero: null, ville: null,
-    correspondance: 'approchant' },
+    correspondance: 'approchant', regroupe: [], detail: [] },
   { id: 'ST_ETIENNE_QUALIF-ENTREPRISE-3', greffe: 'ST_ETIENNE_QUALIF', type: 'entreprise', libelle: 'ROGNARD SARL',
-    siren: '517528204', numero: null, ville: 'SAINT-ETIENNE', correspondance: 'exact' },
+    siren: '517528204', numero: null, ville: 'SAINT-ETIENNE', correspondance: 'exact', regroupe: [], detail: [] },
+]
+
+/** Une fiche du detail d'une societe : sa forme est celle d'une ligne, sans detail. */
+function sousFiche(id: string, type: string, libelle: string, numero: string | null, ville: string): FicheNationale {
+  return { id, greffe: 'ST_ETIENNE_QUALIF', type, libelle, siren: '809288293', numero, ville, correspondance: 'exact', regroupe: [], detail: [] }
+}
+
+/** « servissimmo drome ardeche » telle que la route du lot 5 la rend : une ligne par greffe pour le SIREN
+ *  809 288 293, avec ce qu'elle regroupe (le serveur liste ici 3 des 15 fiches de Saint-Etienne), puis
+ *  une partie sans SIREN, seule. */
+const societes: FicheNationale[] = [
+  { id: 'ST_ETIENNE_QUALIF-ENTREPRISE-75329', greffe: 'ST_ETIENNE_QUALIF', type: 'entreprise', libelle: 'SERVISSIMMO Drôme Ardèche',
+    siren: '809288293', numero: '2015B01318', ville: 'SAINT-ETIENNE', correspondance: 'exact',
+    regroupe: [{ type: 'etablissement', nombre: 4 }, { type: 'partie', nombre: 11 }],
+    detail: [sousFiche('ST_ETIENNE_QUALIF-ETABLISSEMENT-211148', 'etablissement', 'SERVISSIMMO Drôme Ardèche', null, 'SAINT-ETIENNE'),
+             sousFiche('ST_ETIENNE_QUALIF-PARTIE-1', 'partie', 'La SARL SERVISSIMMO Drôme Ardèche', '2024IP01120', 'LYON'),
+             sousFiche('ST_ETIENNE_QUALIF-PARTIE-2', 'partie', 'La SARL SERVISSIMMO Drôme Ardèche', '2024IP01188', 'SAINT-ETIENNE')] },
+  { id: 'RECETTE-ENTREPRISE-498648', greffe: 'RECETTE', type: 'entreprise', libelle: 'SERVISSIMMO Drôme Ardèche', siren: '809288293',
+    numero: '2020B07437', ville: 'LYON', correspondance: 'exact', regroupe: [{ type: 'etablissement', nombre: 1 }],
+    detail: [{ ...sousFiche('RECETTE-ETABLISSEMENT-1078147', 'etablissement', 'SERVISSIMMO Drôme Ardèche', null, 'ROIFFIEUX'), greffe: 'RECETTE' }] },
+  { id: 'RECETTE-PARTIE-9', greffe: 'RECETTE', type: 'partie', libelle: 'SERVISSIMMO', siren: null, numero: '2021IP00001', ville: null,
+    correspondance: 'debut', regroupe: [], detail: [] },
 ]
 
 const tousLesGreffes = [{ code: 'DEV', coche: true }, { code: 'RECETTE', coche: true }, { code: 'ST_ETIENNE_QUALIF', coche: true }]
@@ -125,6 +147,45 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     const p = rendre({ nationale: null })
     expect(p.titres().some((t) => t.startsWith('Dans '))).toBe(false)
     expect(p.container.querySelector('.rig-nationale__greffes')).toBeNull()
+  })
+
+  it('une ligne par societe et par greffe : ce qu elle regroupe en chiffres, son detail a deplier sous la ligne et dans l apercu', () => {
+    const p = rendre({ texte: 'servissimmo drome ardeche', nationale: nationale({ fiches: societes }) })
+    // n compte des lignes : trois (deux societes, une fiche seule), pas les 21 fiches regroupees.
+    expect(p.section()?.querySelector('.rig-palette__titre')?.textContent).toMatch(/^Dans tous les greffes3/)
+    const lignes = p.lignes()
+    expect(lignes).toHaveLength(3)
+    expect(lignes.map((l) => l.querySelector('.rig-palette__etat')?.textContent)).toEqual(['ST_ETIENNE_QUALIF', 'RECETTE', 'RECETTE'])
+    expect(lignes[0]!.querySelector('.rig-palette__t2')?.textContent).toBe('Entreprise · SIREN 809 288 293 · n° 2015B01318 · SAINT-ETIENNE')
+    const deplier = (l: Element) => l.querySelector<HTMLButtonElement>('.rig-nationale__deplier')
+    expect(deplier(lignes[0]!)?.textContent).toBe('▸ 4 établissements · 11 dossiers')
+    expect(deplier(lignes[1]!)?.textContent).toBe('▸ 1 établissement')
+    // Une fiche sans SIREN reste seule : rien a deplier.
+    expect(deplier(lignes[2]!)).toBeNull()
+    expect(p.section()?.querySelector('.rig-nationale__detail')).toBeNull()
+
+    // Deplier : le detail sous la ligne, chaque fiche avec son type, son numero et sa ville ; le reste est dit.
+    fireEvent.click(deplier(lignes[0]!)!)
+    expect(p.appels('paletteAller')).toEqual([])
+    expect(deplier(p.lignes()[0]!)?.getAttribute('aria-expanded')).toBe('true')
+    const detail = p.section()!.querySelector('.rig-nationale__detail')!
+    const sous = [...detail.querySelectorAll('.rig-nationale__sous-ligne')].map((l) => l.textContent)
+    expect(sous).toEqual([
+      'EtablissementSERVISSIMMO Drôme ArdècheSAINT-ETIENNE',
+      'PartieLa SARL SERVISSIMMO Drôme Ardèchen° 2024IP01120 · LYON',
+      'PartieLa SARL SERVISSIMMO Drôme Ardèchen° 2024IP01188 · SAINT-ETIENNE',
+      '… et 12 autres fiches, non listees',
+    ])
+    // Un seul detail deplie : celui de la ligne cliquee. Replier le retire.
+    expect(p.section()!.querySelectorAll('.rig-nationale__detail')).toHaveLength(1)
+    fireEvent.click(deplier(p.lignes()[0]!)!)
+    expect(p.section()?.querySelector('.rig-nationale__detail')).toBeNull()
+
+    // L'apercu de la ligne choisie (la premiere) dit ce qu'elle regroupe et en liste le detail.
+    const apercu = p.container.querySelector('.rig-palette__apercu')!
+    expect(apercu.textContent).toContain('Apercu · societe du greffe ST_ETIENNE_QUALIF')
+    expect(apercu.textContent).toContain('Regroupe · 4 établissements · 11 dossiers')
+    expect(apercu.querySelectorAll('.rig-nationale__sous-ligne')).toHaveLength(4)
   })
 
   it('le choix des greffes : depuis « Tous », un clic ne garde que ce greffe ; puis on en ajoute ou en retire', () => {

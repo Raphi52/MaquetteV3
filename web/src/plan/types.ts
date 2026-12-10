@@ -74,11 +74,14 @@ export interface NationalePaletteVue {
   cause: string | null
   /** Les greffes visibles, coches ou non ; vide tant que le serveur ne les a pas dits. */
   greffes: GreffeNationalVue[]
-  /** La plus exacte d'abord (l'ordre du serveur). */
+  /** Les lignes, la plus exacte d'abord (l'ordre du serveur) : une par societe (greffe et SIREN), une
+   *  par fiche sans SIREN. */
   fiches: FicheNationale[]
 }
 export interface GreffeNationalVue { code: string, coche: boolean }
-/** Une fiche de l'index national (Contrats/Socle/RechercheNationale.cs, FicheNationale). */
+/** Une ligne de la recherche nationale (Contrats/Socle/RechercheNationale.cs, FicheNationale) : une
+ *  societe -- les fiches d'un greffe qui portent le meme SIREN, regroupees par le SERVEUR -- ou une
+ *  fiche sans SIREN. Ses champs sont ceux de sa fiche de tete (l'entreprise, sinon la mieux placee). */
 export interface FicheNationale {
   id: string
   greffe: string
@@ -88,9 +91,16 @@ export interface FicheNationale {
   siren: string | null
   numero: string | null
   ville: string | null
-  /** exact, debut ou approchant. */
+  /** exact, debut ou approchant (pour une societe : celle de sa fiche la mieux placee). */
   correspondance: string
+  /** Ce que la ligne regroupe en plus de sa tete, par type : toutes les fiches visibles du groupe,
+   *  listees ou non dans `detail` ; vide pour une fiche seule. */
+  regroupe: CompteNational[]
+  /** Les fiches regroupees : par type, la mieux placee d'abord ; au plus 30. */
+  detail: FicheNationale[]
 }
+/** Un compte de fiches regroupees : 4 etablissements, 11 parties. */
+export interface CompteNational { type: string, nombre: number }
 /** Une action de la barre du dossier proposee par la palette (Pont/PlanTravailPalette.cs). */
 export interface ActionPaletteVue {
   code: string

@@ -27,11 +27,14 @@
 // « DANS TOUS LES GREFFES » (pilote plan-d1422f81, lot 3, 10/12/2026) : les fiches que le serveur
 // trouve dans l'index des greffes visibles (accueil/RechercheNationale.tsx) ; la frappe part quand
 // elle se pose, et la section dit toujours ou elle en est (en cours, indisponible, aucune fiche).
+// Lot 5 : une ligne par societe (le serveur regroupe les fiches d'un greffe qui portent le meme SIREN),
+// ce qu'elle regroupe en chiffres, et son detail a deplier sous la ligne et dans l'apercu.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import {
-  ChoixGreffes, correspondanceExpliquee, correspondanceLisible, detailFiche, EtatNationale, sirenLisible, useRechercheNationale,
+  ChoixGreffes, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, regroupeLisible,
+  sirenLisible, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
@@ -164,6 +167,9 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   const [filtreGestes, poserFiltreGestes] = useState('')
   const [gesteChoisi, choisirGeste] = useState(0)
   const [copie, poserCopie] = useState<string | null>(null)
+  // Les societes depliees (cle : l'id de leur ligne) : leur detail s'affiche sous la ligne.
+  const [deplies, poserDeplies] = useState<ReadonlySet<string>>(new Set())
+  const basculer = (id: string) => poserDeplies((d) => { const n = new Set(d); if (!n.delete(id)) n.add(id); return n })
   const champ = useRef<HTMLInputElement>(null)
   const liste = useRef<HTMLDivElement>(null)
   const barre = useRef<HTMLDivElement>(null)
@@ -465,10 +471,15 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
                 {g.etat}
                 {g.elements.map((el) => {
                   const i = elements.indexOf(el)
+                  const deplie = el.sorte === 'fiche' && deplies.has(el.f.id)
                   return (
-                    <Ligne key={i} element={el} saisie={texte} choisie={i === index}
-                           survoler={() => choisir(i)} ouvrir={() => gestesDe(el)[0]?.faire()}
-                           gestes={() => { choisir(i); passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0) }} />
+                    <Fragment key={i}>
+                      <Ligne element={el} saisie={texte} choisie={i === index}
+                             survoler={() => choisir(i)} ouvrir={() => gestesDe(el)[0]?.faire()}
+                             gestes={() => { choisir(i); passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0) }}
+                             deplie={deplie} basculer={el.sorte === 'fiche' ? () => basculer(el.f.id) : undefined} />
+                      {deplie && el.sorte === 'fiche' && <DetailGroupe fiche={el.f} saisie={texte} Surligne={Surligne} />}
+                    </Fragment>
                   )
                 })}
               </div>
@@ -536,9 +547,12 @@ interface ProprietesLigne {
   survoler: () => void
   ouvrir: () => void
   gestes: () => void
+  /** Une societe de la recherche nationale : son detail est-il deplie, et le geste qui le bascule. */
+  deplie?: boolean
+  basculer?: (() => void) | undefined
 }
 
-function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes }: ProprietesLigne) {
+function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie = false, basculer }: ProprietesLigne) {
   let corps: ReactNode
   switch (e.sorte) {
     case 'action':
@@ -631,6 +645,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes }: Propri
         <span className="rig-palette__texte">
           <span className="rig-palette__t1"><Surligne texte={e.f.libelle} saisie={saisie} /></span>
           <span className="rig-palette__t2">{detailFiche(e.f)}</span>
+          {basculer && <DeplierGroupe fiche={e.f} deplie={deplie} basculer={basculer} />}
         </span>
         <span className="rig-palette__etat">{e.f.greffe}</span>
         <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(e.f.correspondance)}</span>
@@ -789,10 +804,14 @@ function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue
     case 'fiche': {
       const f = e.f
       return <>
-        <div className="rig-palette__titre">Apercu · fiche du greffe {f.greffe}</div>
+        <div className="rig-palette__titre">Apercu · {f.regroupe.length > 0 ? 'societe' : 'fiche'} du greffe {f.greffe}</div>
         <div className="rig-palette__nom"><Surligne texte={f.libelle} saisie={saisie} /></div>
         <div className="rig-palette__para">{detailFiche(f)}</div>
         <div className="rig-palette__para">Correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
+        {f.regroupe.length > 0 && <>
+          <div className="rig-palette__titre rig-palette__sep">Regroupe · {regroupeLisible(f)}</div>
+          <DetailGroupe fiche={f} saisie={saisie} Surligne={Surligne} />
+        </>}
         <div className="rig-palette__para rig-palette__pale">Trouvee dans l index des greffes que ton greffe peut voir.</div>
       </>
     }

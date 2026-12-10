@@ -223,14 +223,14 @@ lié au projet du serveur). Les types échangés sont dans `Contrats\Socle\Reche
 
 | Route | Rend |
 |---|---|
-| `GET /recherche/nationale/{greffe}?q=<texte>&n=<max>&greffes=<A,B>` | `texte`, `greffes` (ceux interrogés), `fiches` : `id`, `greffe`, `type`, `libelle`, `siren`, `numero`, `ville`, `correspondance` (`exact`, `debut`, `approchant`), la plus exacte d'abord, dans l'ordre même du moteur |
+| `GET /recherche/nationale/{greffe}?q=<texte>&n=<max>&greffes=<A,B>` | `texte`, `greffes` (ceux interrogés), `fiches` : des **lignes** depuis le lot 5 (une par société, une par fiche sans SIREN, voir « Une ligne par société ») : `id`, `greffe`, `type`, `libelle`, `siren`, `numero`, `ville`, `correspondance` (`exact`, `debut`, `approchant`), `regroupe`, `detail`, la plus exacte d'abord, dans l'ordre même du moteur |
 | `GET /recherche/nationale/{greffe}/greffes` | `greffe` (le greffe de la session, tel que l'index le nomme) et `visibles` : chaque greffe visible et ses types de fiche — le choix des greffes à offrir à l'écran |
 
 | Paramètre | Effet |
 |---|---|
 | `{greffe}` | le greffe de la **session** de l'agent, son code au catalogue (`3801`), comme les autres routes du greffe |
 | `q` | le texte tapé ; vide ou d'un caractère (bords retirés) : liste vide, l'index n'est **pas** interrogé |
-| `n` | nombre de fiches, 20 si absent, ramené entre 1 et 100 |
+| `n` | nombre de lignes (sociétés ou fiches seules, pas de fiches brutes), 20 si absent, ramené entre 1 et 100 |
 | `greffes` | un ou plusieurs greffes visibles séparés par des virgules (casse ignorée), **croisés** avec les greffes visibles, jamais au-delà ; absent = tous les visibles |
 
 | Réponse | Quand |
@@ -486,14 +486,157 @@ touche, montrent déjà la liste complète. Pendant la frappe, la section dit «
 clignoter de liste en liste. Panne : la ligne d'indisponibilité vient au bout d'environ **2 s** (le délai de
 Windows vers un port refusé, déjà mesuré au lot 2), « Recherche en cours… » entre-temps.
 
+## Une ligne par société (lot 5)
+
+Lot 5, 10/12/2026 : la recherche « Dans tous les greffes » répétait une même société (constat du chef du plan
+sur les captures du lot 3 : pour « servissimmo drome ardeche », 11 lignes visibles du même SIREN 809 288 293,
+l'entreprise, ses établissements puis les parties de ses dossiers). Le **serveur** rend maintenant une ligne par
+société et par greffe ; l'écran ne trie rien.
+
+**Une ligne** = les fiches d'un même greffe qui portent le même SIREN (l'entreprise, ses établissements, les
+parties de ses dossiers, ses mandats de dirigeant d'une personne morale), ou une fiche sans SIREN, seule. Un SIREN
+ne regroupe que s'il a neuf chiffres pas tous égaux : l'index porte des SIREN de remplissage (« 000000000 » sur 41
+fiches, « 999999999 », « 0 ») et des SIREN tronqués à 8 chiffres (536 fiches), qui mêleraient des sociétés sans
+rapport (`IndexNational.ClePourRegrouper`).
+
+| Champ de la ligne | Contenu |
+|---|---|
+| `id`, `type`, `libelle`, `siren`, `numero` | ceux de sa fiche de **tête** : l'entreprise du groupe, sinon sa fiche la mieux placée |
+| `ville` | celle de la tête, sinon la première ville du groupe |
+| `correspondance` | celle de sa fiche la **mieux placée** (exact, debut, approchant) |
+| `regroupe` | ce qu'elle regroupe en plus de sa tête, par type : `[{type: etablissement, nombre: 4}, {type: partie, nombre: 11}]`. Compté sur **toutes** les fiches visibles du groupe qui répondent au texte, listées ou non |
+| `detail` | ces fiches, par type (établissements, dirigeants, parties) puis la mieux placée d'abord, chacune avec son numéro ; au plus 30 (`RoutesRechercheNationale.DetailMax`) |
+
+**Le classement ne bouge pas** : une ligne prend la place de sa fiche la mieux placée dans l'ordre du moteur.
+**`n` compte des lignes** : 20 lignes montrent 20 sociétés ou personnes différentes quand l'index en a autant.
+
+**Qui voit quoi passe avant** : le filtre des droits est dans la requête, puis repassé fiche par fiche avant tout
+regroupement ; une fiche qu'un greffe ne voit pas n'entre ni dans une ligne, ni dans un détail, ni dans un compte.
+Depuis DEV (règles du pilote : le RCS des autres greffes, pas leurs procédures), SERVISSIMMO de Saint-Étienne
+regroupe ses 4 établissements et **aucune** de ses 11 parties.
+
+### La technique : demande élargie puis regroupement
+
+`IndexNational.ChercherAsync` (serveur) :
+1. demande au moteur **5 fiches par ligne voulue** (100 pour 20 lignes), même requête et même filtre que le lot 1 ;
+2. regroupe ces fiches dans l'ordre du moteur ; si elles font moins de lignes que voulu et que le moteur en a
+   d'autres, redemande une fenêtre **4 fois plus grande** (au plus 2 000 fiches) ;
+3. compte ce que chaque société regroupe : dans la fenêtre quand elle contient toutes les fiches du texte, sinon
+   par une **seconde requête** (`AnalyseurIndex.RequeteComptes` : même texte, même filtre, limitée aux SIREN des
+   lignes gardées, comptes par SIREN, greffe et type), car une société peut avoir des fiches au-delà de la fenêtre.
+
+Écarté : le « collapse » d'OpenSearch. Il ne regroupe que sur **un** champ : sur le SIREN seul, il mêle les greffes
+(SERVISSIMMO sort en un groupe de 21 fiches pour Lyon et Saint-Étienne) et met **toutes** les fiches sans SIREN dans
+un seul groupe ; avec le détail (inner_hits), il pose une recherche par groupe : 236 ms sur « saint », contre 53 ms
+pour la fenêtre de 100 fiches. Un champ « greffe + SIREN » dans l'index aurait demandé de tout recharger (~10 min
+d'index indisponible pour les lots voisins), et une mise à jour sur place est impossible : le texte cherché n'est pas
+gardé dans `_source`.
+
+Mesures du moteur seul (10/12/2026, index chaud) : fenêtre de 20 fiches → 100 fiches, 26 → 53 ms sur « saint »,
+24 → 24 ms sur « banque populaire », 21 → 21 ms sur « imprimerie foresienne » ; seconde requête de comptes (20 SIREN) :
+3 à 17 ms. 5 fiches par ligne suffisent pour 20 lignes sur les 25 recherches de référence et sur « saint », « sarl »,
+« credit agricole », « banque populaire » ; « societe generale » demande un élargissement (ses 100 premières fiches
+ne sont que 3 sociétés : la Société Générale, une fois par greffe).
+
+### Temps de la route avec le regroupement
+
+Relevé du 10/12/2026 à 13:55 (`RechercheNationaleRouteCheck.exe --markdown`, code 0), mêmes conditions que le relevé
+du lot 2 (index chaud, depuis DEV, trois greffes vus en entier, `n` absent) :
+
+| | Route | Moteur seul (20 fiches) |
+|---|---:|---:|
+| Médiane des 25 recherches | **31 ms** (26 ms avant le lot 5) | 21 ms |
+| Maximum | **46 ms** | 31 ms |
+
+Par `.\tests.ps1 RechercheNationale` juste après : vert, la route sous les mêmes temps. Recherches larges, au serveur
+de dev de la copie du lot 5 (port 5093, journal des requêtes actif, règles du pilote), médiane de 5 appels :
+« credit agricole » 49 ms, « saint » 93 ms, « banque populaire » 99 ms, « sarl » 106 ms, « societe generale » 148 ms
+(une fenêtre de 100, puis de 400 fiches, puis les comptes). Ce sont des recherches d'un mot très courant, que la
+frappe d'un agent dépasse vite.
+
+| Souplesse | Recherche tapée | Première ligne [greffe, type, palier] | Rang de l'attendu | Lignes (fiches) | Route | Moteur seul |
+|---|---|---|---:|---:|---:|---:|
+| accent manquant | `SCI Generations de Fondaumiere` | SCI Générations de Fondaumière [DEV, entreprise, exact] | 1 | 1 (3) | 37 ms | 29 ms |
+| accent manquant | `union generale des achats de sante` | Union Générale des Achats de Santé [DEV, entreprise, exact] | 1 | 1 (6) | 34 ms | 26 ms |
+| mots inversés | `Ludovic Troesch` | TROESCH Ludovic Del [DEV, entreprise, exact] | 1 | 4 (7) | 43 ms | 23 ms |
+| début de mot | `camisul mich christ` | CAMISULI Michel Christophe [DEV, entreprise, debut] | 1 | 1 (3) | 31 ms | 21 ms |
+| SIREN avec espaces | `421 760 612` | PAGANON Suzanne née BALME [DEV, entreprise, exact] | 1 | 1 (2) | 22 ms | 8 ms |
+| St = Saint | `boucherie de st robert` | BOUCHERIE DE SAINT ROBERT [DEV, etablissement, exact] | 1 | 1 (1) | 30 ms | 19 ms |
+| une faute | `compagnie de saint hugin` | COMPAGNIE DE SAINT HUGON [DEV, entreprise, approchant] | 1 | 1 (9) | 20 ms | 8 ms |
+| accent manquant, mots inversés | `stephane girollet` | GIROLLET Stéphane [DEV, dirigeant, exact] | 1 | 17 (22) | 34 ms | 25 ms |
+| numéro avec espaces | `2020 OR 01152` | ESCUDIER [RECETTE, dossier_judiciaire, exact] | 2 | 2 (2) | 20 ms | 7 ms |
+| accent manquant | `cabinet d'orthodontie du cedre` | Cabinet d'Orthodontie du Cèdre [RECETTE, entreprise, exact] | 1 | 1 (3) | 37 ms | 21 ms |
+| mots inversés, accent manquant | `therese brylinski` | BRYLINSKI Thérèse [RECETTE, dirigeant, exact] | 1 (fiche identique) | 2 (2) | 37 ms | 23 ms |
+| une faute | `rognart myriame` | ROGNARD Myriame [RECETTE, dirigeant, approchant] | 1 | 1 (1) | 30 ms | 24 ms |
+| SIREN avec espaces | `922 091 145` | NOTAMIONS Valérie JACQUE et Associés [RECETTE, entreprise, exact] | 1 | 1 (3) | 19 ms | 8 ms |
+| St = Saint | `buron de st pierre` | LE BURON DE SAINT PIERRE [RECETTE, entreprise, exact] | 1 | 1 (3) | 24 ms | 13 ms |
+| début de mot, accent manquant | `aphe consul` | APHÉE CONSULTING [RECETTE, entreprise, debut] | 1 | 7 (22) | 28 ms | 17 ms |
+| mots inversés | `fils dettinger` | DETTINGER ET FILS [RECETTE, entreprise, exact] | 1 | 4 (12) | 30 ms | 19 ms |
+| accent manquant | `servissimmo drome ardeche` | SERVISSIMMO Drôme Ardèche [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 2 (21) | 38 ms | 31 ms |
+| St = Saint | `manufacture de st etienne` | MANUFACTURE DE SAINT-ETIENNE [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 7 (38) | 46 ms | 28 ms |
+| mots inversés | `muriel santoro` | SANTORO Muriel [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 1 (2) | 29 ms | 20 ms |
+| une faute | `pourtoyen georges` | POURTOYAN Georges [ST_ETIENNE_QUALIF, entreprise, approchant] | 1 | 1 (2) | 35 ms | 22 ms |
+| début de mot | `imprim forezi` | IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, entreprise, debut] | 1 | 14 (35) | 31 ms | 18 ms |
+| SIREN avec espaces | `517 528 204` | TDA (travaux décoration agencement) [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 2 (7) | 17 ms | 8 ms |
+| une faute | `imprimerie foresienne` | IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, entreprise, approchant] | 1 | 15 (36) | 36 ms | 24 ms |
+| accent manquant, une faute | `frederique bonifase` | BONIFACE Frédérique [ST_ETIENNE_QUALIF, dirigeant, approchant] | 1 (fiche identique) | 12 (12) | 40 ms | 25 ms |
+| ponctuation ignorée | `S.O.A saint etienne` | S.O.A. SAINT-ETIENNE [ST_ETIENNE_QUALIF, entreprise, exact] | 1 | 5 (16) | 28 ms | 17 ms |
+
+« Rang de l'attendu » : la ligne qui porte la fiche attendue, en tête ou dans son détail. « imprim forezi » et
+« imprimerie foresienne » attendent un établissement d'IMPRIMERIE FOREZIENNE : il est maintenant dans la ligne 1,
+celle de l'entreprise (rang 2 avant le lot 5).
+
+### Les bancs
+
+`tests\RechercheNationaleRouteCheck` refait les lignes à sa façon depuis les fiches brutes du moteur (fenêtre de
+1 000, même requête) et exige, pour les 25 recherches : mêmes lignes dans le même ordre, chaque couple greffe + SIREN
+une fois, chaque fiche dans une seule ligne, les champs de la tête, la correspondance de la meilleure fiche, le détail
+et les comptes du groupe. Puis : « servissimmo drome ardeche » = deux lignes, ST_ETIENNE_QUALIF (4 établissements,
+11 parties, détail de 15 fiches, chaque partie avec son n° de rôle) et RECETTE (4 établissements) ; « societe
+generale » = 20 lignes différentes ; les sociétés dont des fiches dépassent la fenêtre (« societe generale »,
+« saint » à ST_ETIENNE_QUALIF) ont leurs comptes recomptés par `_count` ; règles A' (DEV voit le RCS de
+ST_ETIENNE_QUALIF) : aucune partie de ST_ETIENNE_QUALIF dans une ligne, un détail ou un compte, alors que les mêmes
+recherches en comptent sous les règles A. Défauts réinjectés, chacun rend le banc rouge (code 1) : SIREN seul comme
+clé (greffes mêlés, 10 contrôles), ni élargissement ni seconde requête de comptes (3), comptes sans le filtre des
+droits (1). `tests\VisibiliteRechercheCheck` regarde aussi le détail de chaque ligne.
+
+`web\src\accueil\Recherche.test.tsx` : la ligne d'une société dit « 4 établissements · 11 dossiers », se déplie
+sous elle (type, libellé, n°, ville de chaque fiche, « … et 12 autres fiches, non listées » quand le serveur n'en
+liste qu'une partie), l'aperçu dit ce qu'elle regroupe ; une fiche sans SIREN n'a rien à déplier. Bouton retiré :
+le test rougit.
+
+### L'écran
+
+Palette de l'accueil et page « Recherche » : sous le type, le SIREN, le n° et la ville de la tête, un bouton
+**« ▸ 4 établissements · 11 dossiers »** (les parties comptent comme dossiers, « mandats de dirigeant » pour un
+dirigeant personne morale) déplie le détail sous la ligne ; l'aperçu de droite de la palette dit « Regroupe · … » et
+liste le même détail. Le clic sur le bouton ne copie rien (la ligne, elle, garde ses gestes).
+
+### Preuve à l'écran (10/12/2026)
+
+Application de la copie du lot 5 (`bin\Debug` de la copie, construite à 14:13) sur un bureau caché ; serveur de la
+copie lancé à part sur le port 5093, sur les données de dev (base commune `rigv3_rep_dev_commun_...`, règles du pilote
+inchangées) ; réglages de l'écran sur une copie (`RIGV3_ETAT`) ; agent `ADMINISTRATEUR`, pas celui de l'utilisateur.
+Captures : `%TEMP%\lot5-essais\preuve\` du poste de Raphaël Vilain.
+
+| Capture | Tapé | Ce que montre la palette |
+|---|---|---|
+| `01-servissimmo.png` | `servissimmo drome ardeche` | « Dans tous les greffes 2 » (11 lignes au lot 3) : SERVISSIMMO Drôme Ardèche, Entreprise · SIREN 809 288 293 · n° 2015B01318 · SAINT-ETIENNE [ST_ETIENNE_QUALIF, exact] « ▸ 4 établissements », puis la même à RECETTE (n° 2020B07437, LYON) « ▸ 4 établissements » ; l'aperçu « Regroupe · 4 établissements » et leur liste |
+| `02-servissimmo-deplie.png` | la même, ligne 1 dépliée | les 4 établissements sous la ligne (SAINT-ETIENNE, LYON, ROIFFIEUX, SAINT-ETIENNE) ; les 11 parties ne sont pas là : DEV ne voit pas les procédures de ST_ETIENNE_QUALIF |
+| `03-imprimerie.png` | `imprimerie foresienne` | « Dans tous les greffes 2 » : IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, approchant] en tête, « ▸ 2 établissements », une seule ligne ; puis une partie de DEV sans SIREN |
+| `04-imprimerie-deplie.png` | la même, ligne 1 dépliée | ses 2 établissements (FEURS) sous la ligne |
+| `05-dev-dossiers.png` | `union generale des achats de sante`, dépliée | une société de DEV, qui voit ses propres procédures : « ▾ 2 établissements · 3 dossiers », chaque partie avec son n° (2021F00535, 2021F01118, 2025OP00145) |
+
 ## Limites connues
 
 - **Droits entre greffes** : chaque fiche porte son greffe, le serveur filtre selon « qui voit quoi »
   (ci-dessus), réglé dans la base commune par l'écran « Qui voit quoi » (lot 4). Pour le pilote, les trois
   greffes voient le RCS des autres, pas leurs procédures. Qui peut modifier (comptes d'Amitel et
   administrateurs) reste une hypothèse à confirmer par l'utilisateur.
-- **Doublons légitimes** : un même SIREN dans deux greffes (SERVISSIMMO Drôme Ardèche est à Lyon et à
-  Saint-Étienne), une personne partie à dix instances : chaque fiche sort, rien ne les regroupe encore.
+- **Doublons légitimes** : depuis le lot 5, les fiches d'un greffe qui portent le même SIREN font une seule
+  ligne ; une société présente dans deux greffes fait une ligne par greffe (SERVISSIMMO Drôme Ardèche à Lyon et à
+  Saint-Étienne). Une fiche sans SIREN valable reste seule : une personne partie à dix instances sans SIREN,
+  ou les quatre parties « IMPRIMERIE FOREZIENNE » de RECETTE, sortent chacune sur sa ligne.
 - **Faute et début de mot dans la même recherche** (« lumbrozo jea ») : non couvert ; chaque mot doit être
   soit entier à une faute près, soit un début de mot exact.
 - **La ville n'est pas cherchée** : elle est rendue, pas indexée dans `texte`.

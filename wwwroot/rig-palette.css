@@ -623,3 +623,35 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
 }
 .rig-nationale__etat--panne .rig-palette__t1 { color: var(--rig-alerte); font-weight: 600; }
 .rig-nationale__genre { min-width: 64px; text-align: right; font-size: 10.5px; opacity: .8; }
+/* Lot 5 : une ligne par societe. Ce qu'elle regroupe, en bouton qui deplie son detail sous la ligne. */
+.rig-nationale__deplier {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 6px 1px 4px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--rig-focus);
+  font: 600 11.5px var(--rig-font);
+  cursor: pointer;
+}
+.rig-nationale__deplier:hover { background: var(--rig-survol-ligne); }
+.rig-nationale__detail {
+  display: flex;
+  flex-direction: column;
+  margin: 0 8px 6px 33px;
+  padding-left: 10px;
+  border-left: 2px solid var(--rig-bord);
+}
+.rig-palette__apercu .rig-nationale__detail { margin: 4px 0 0; }
+.rig-nationale__sous-ligne {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0;
+  font-size: 12px;
+}
+.rig-nationale__sous-ligne .rig-palette__t1 { flex: 0 1 auto; min-width: 0; }
+.rig-nationale__sous-ligne .rig-palette__t2 { flex: none; }
+.rig-nationale__sous-type { flex: none; width: 86px; font-size: 10.5px; color: var(--rig-texte-3); }
