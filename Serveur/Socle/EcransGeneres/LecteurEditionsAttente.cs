@@ -81,6 +81,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       (« P sans impression -> E », [SAV]) -- c'est le geste « annuler » du detail d'un lot differe de RIG v2 [DIF].
 ///   (c) une edition en P est toujours dans un groupe ([SVC] :162-167).
 ///
+/// ============================================================ LE MODE D'ENVOI POSTAL (plan-b3a40c25, lot 3, 10/12/2026)
+///   [ENV] ImpressionAttente.ModeEnvoi, « simple », « lr » ou « lrar », traduit du masque DMNED_MODE_ENVOI comme RIG v2 le lit
+///         (Outils\DLL\RigMetier\Edition\DemandeEditionPourServices.cs) : les bits de TYPE_MODE_ENVOI (:89-100 : Simple 8, Suivie 16,
+///         Signature 32, Recommandee 64, Coffre 128, Tribunal 256, Courriel 512, EnvoiLR 1024) ; NULL ou negatif, aucun bit
+///         (_GetListeModeEnvoiChoisi :321-333, « pose problème si -1 ») ; puis _GetModeEnvoi (:203-230) : Recommandee avant Signature,
+///         Suivie, EnvoiLR et Simple, sans bit poste ou sans aucun d'eux lettre simple. Recommandee = « lrar », EnvoiLR = « lr » (les
+///         libelles courts LRAR et LR, GetLibelleCourtModeEnvoi :177-198), le reste « simple ». ECART nomme : Suivie et Signature, qui
+///         passent avant LR, se lisent « simple » -- le panneau n'a que trois modes ; RIG_DEV n'en porte aucune (mesure du 10/12/2026 :
+///         NULL, 8, 0, 64, -1, 520, 512, 576, 256, 136). Une base sans la colonne lit « simple ». Le mode ne se change pas ici : en-tete
+///         d'EcrivainEditionsAttente.cs, MODE D'ENVOI.
+///
 /// ============================================================ LE RATTACHEMENT DE L'AFFAIRE A SES DEMANDES
 /// RIG v2 : les editions d'un dossier RCS dans sa vue (PROC_VDOSSIER) sont celles des demandes du dossier, « DEMANDE INNER JOIN
 /// DEMANDE_EDITION ... WHERE DMND_ID_DSRCS = <id du dossier> » (DemandeEdition.GetIEDITION_VGEDByDossierRCS, DemandeEdition.cs:3148-3157).
@@ -224,11 +235,11 @@ internal static class LecteurEditionsAttente
     /// <summary>Les demandes d'edition en attente du dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS), avec le groupe d'impression
     /// de chacune (son lot et son imprimante, [GRP]), sa ligne Tribunal digital (la premiere, DETD_ID_DMNED) et ce que lisent les regles 1,
     /// 2, 3, 4 et 7 de [SUP] que la base permet de verifier (<paramref name="regles"/> ; une regle qui ne se verifie pas lit NULL).</summary>
-    private static string RequeteEditions(ReglesSuppression regles, bool avecModele) => $"""
+    private static string RequeteEditions(ReglesSuppression regles, bool avecModele, bool avecMode) => $"""
         SELECT TOP (@plafond) e.DMNED_ID_DMNED, e.DMNED_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS,
                e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_TYPE_PAPIER, e.DMNED_LIBELLE_DOCUMENT,
                e.DMNED_PHASE_TRAITEMENT, e.DMNED_LOT, e.DMNED_NUM_GROUPE, g.GPIMP_NOM_LOT, g.GPIMP_NOM_IMPRIMANTE,
-               e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_IMPRIMANTE,
+               e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_IMPRIMANTE, {(avecMode ? "e.DMNED_MODE_ENVOI" : "NULL AS DMNED_MODE_ENVOI")},
                e.DMNED_ENVOI_AU_COFFRE, e.DMNED_NOM_COFFRE_FORT, e.DMNED_CODE_CFECP,
                e.DMNED_ENVOI_PAR_MAIL, e.DMNED_ADRESSE_MAIL_DESTINATAIRE, {(avecModele ? "e.DMNED_EMAIL_TYPE" : "NULL AS DMNED_EMAIL_TYPE")},
                e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, t.DETD_ID_DETD, t.DETD_SIREN, t.DETD_IDENUM_ID,
@@ -286,7 +297,9 @@ internal static class LecteurEditionsAttente
         var regles = Regles(colonnes);
         var lues = new List<(EditionAttenteLue Ligne, EtatSuppression Etat)>();
         var total = 0;
-        await using (var r = await baseGreffe.LireAsync(RequeteEditions(regles, colonnes.Contains("DEMANDE_EDITION.DMNED_EMAIL_TYPE")), ct, new SqlParameter("@plafond", plafond), new SqlParameter("@dossier", id)))
+        await using (var r = await baseGreffe.LireAsync(RequeteEditions(regles, colonnes.Contains("DEMANDE_EDITION.DMNED_EMAIL_TYPE"),
+                                                                        colonnes.Contains("DEMANDE_EDITION.DMNED_MODE_ENVOI")),
+                                                        ct, new SqlParameter("@plafond", plafond), new SqlParameter("@dossier", id)))
         {
             while (await r.ReadAsync(ct))
             {
@@ -636,6 +649,18 @@ internal static class LecteurEditionsAttente
         => $"Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « {numero} » avec le SIREN « {siren} » : " +
            "l'affaire n'est rattachée à aucune demande d'édition.";
 
+    // Les bits de TYPE_MODE_ENVOI que lit le mode d'envoi ([ENV], DemandeEditionPourServices.cs:89-100).
+    private const int Suivie = 16, Signature = 32, Recommandee = 64, EnvoiLR = 1024;
+
+    /// <summary>Le mode d'envoi postal du masque DMNED_MODE_ENVOI <paramref name="masque"/>, comme RIG v2 le lit ([ENV] de l'en-tete) ;
+    /// relu par l'ecriture (EcrivainEditionsAttente.cs) pour dire si un mode envoye est un changement.</summary>
+    internal static string ModeEnvoi(int? masque)
+        => masque is not { } m || m < 0 ? "simple"
+         : (m & Recommandee) != 0 ? "lrar"
+         : (m & (Signature | Suivie)) != 0 ? "simple"
+         : (m & EnvoiLR) != 0 ? "lr"
+         : "simple";
+
     /// <summary>Une demande d'edition, ses canaux et ce qui y est encore modifiable (tableau de l'en-tete).</summary>
     private static EditionAttenteLue Ligne(SqlDataReader r)
     {
@@ -655,7 +680,8 @@ internal static class LecteurEditionsAttente
             T("DMND_NUM_DEMANDE"), T("DMND_CODE_PROSS"),
             new DestinataireAttente(T("DMNED_DESIGNATION_DESTINATAIRE"), T("DMNED_BLOC_ADRESSE_DESTINATAIRE"), T("DMNED_TYPE_PAPIER")),
             T("DMNED_LIBELLE_DOCUMENT"), phase, Libelles.GetValueOrDefault(phase, phase), PhasesEnCours.Contains(phase), lot, groupe,
-            new ImpressionAttente(Coche("DMNED_IMPRESSION"), exemplaires, imprimante, modifiable, modifiable && !groupee),
+            new ImpressionAttente(Coche("DMNED_IMPRESSION"), exemplaires, imprimante, modifiable, modifiable && !groupee,
+                                  ModeEnvoi(r["DMNED_MODE_ENVOI"] is DBNull ? null : Convert.ToInt32(r["DMNED_MODE_ENVOI"], CultureInfo.InvariantCulture))),
             new CanalAttente(Coche("DMNED_ENVOI_AU_COFFRE"), T("DMNED_NOM_COFFRE_FORT"), T("DMNED_CODE_CFECP"), modifiable),
             new CanalAttente(Coche("DMNED_ENVOI_PAR_MAIL"), T("DMNED_ADRESSE_MAIL_DESTINATAIRE"), T("DMNED_EMAIL_TYPE"), modifiable),
             new CanalAttente(tribunal, T("DETD_SIREN") is { Length: > 0 } sirenTd ? sirenTd : T("DETD_IDENUM_ID"),

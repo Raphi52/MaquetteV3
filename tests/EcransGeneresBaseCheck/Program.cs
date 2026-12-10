@@ -2479,6 +2479,40 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && traceModele.Contains("BANC_MODELE", StringComparison.Ordinal) && traceModele.Contains("BANC_AUTRE", StringComparison.Ordinal),
         $"editions en attente, modele de courriel choisi : ecrit, sujet et corps de l'ancien modele effaces, trace avant et apres "
         + $"({(int)codeModele} « {faitModele?.Message} » [{string.Join(" / ", faitModele?.Erreurs.Select(e => e.Message) ?? [])}] ; {modelesEcrits} ; {traceModele})");
+
+    // LE MODE D'ENVOI POSTAL (plan-b3a40c25 lot 3). LECTURE : le masque DMNED_MODE_ENVOI traduit comme RIG v2 le lit (_GetModeEnvoi,
+    // DemandeEditionPourServices.cs:203-230, bits :89-100) -- LRAR (64) avant LR (1024), un masque negatif (« pose probleme si -1 », :322) ou
+    // NULL en lettre simple. Valeurs de RIG_DEV (mesure du 10/12/2026 : NULL, 8, 0, 64, -1, 520, 512, 576, 256, 136), plus 1024 et 1088 que
+    // RIG v2 pose depuis le parametre d'edition (DemandeEdition.cs:4158-4171). Colonne int NULL comme dans RIG_DEV.
+    // ECRITURE : RIG v2 ne change pas le mode d'une edition deja en file (en-tete de EcrivainEditionsAttente.cs, MODE D'ENVOI) -- un autre
+    // mode est refuse, le masque reste ; le mode lu renvoye n'est pas un changement ; jumeau accepte : renvoye avec un autre changement.
+    await Sql("IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_MODE_ENVOI') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_MODE_ENVOI int NULL;");
+    (int? Masque, string Attendu)[] modesBanc =
+        [(64, "lrar"), (1024, "lr"), (1088, "lrar"), (576, "lrar"), (8, "simple"), (520, "simple"), (0, "simple"), (-1, "simple"), (null, "simple")];
+    var modesObtenus = new List<string>();
+    foreach (var (masque, _) in modesBanc)
+    {
+        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = @m WHERE DMNED_ID_DMNED = 4100101", ("@m", masque));
+        var lu = (await LuesAffaire())?.Lignes.FirstOrDefault(l => l.Id == 4100101)?.Impression.ModeEnvoi ?? "illisible";
+        modesObtenus.Add($"{masque?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "NULL"} -> {lu}");
+    }
+    var modesAttendus = modesBanc.Select(m => $"{m.Masque?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "NULL"} -> {m.Attendu}");
+    Exiger(modesObtenus.SequenceEqual(modesAttendus),
+        $"editions en attente, mode d'envoi lu du masque de RIG v2 : 64 en lrar, 1024 en lr, LRAR avant LR, -1, NULL et le reste en simple ({string.Join(" ; ", modesObtenus)})");
+    await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = 64 WHERE DMNED_ID_DMNED = 4100101");
+    Task<string> MasqueBanc() => Valeur("SELECT ISNULL(CONVERT(varchar(11), DMNED_MODE_ENVOI), 'NULL') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    await Refuse("mode d'envoi change sur une edition en file (LRAR -> LR)", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Impression,
+                 "Le mode d'envoi (Simple, LR, LRAR) ne se change pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition.",
+                 Ch(4100101) with { ModeEnvoi = "lr" });
+    var masqueApresRefus = await MasqueBanc();
+    await Refuse("aucun changement (le mode d'envoi de la base renvoye)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
+                 Ch(4100101) with { ModeEnvoi = "lrar" });
+    var (codeMode, faitMode) = await Enregistrer(Numero, SirenAffaire, Ch(4100101) with { ModeEnvoi = "lrar", Exemplaires = 4 });
+    var apresJumeauMode = await Valeur("SELECT CONCAT(DMNED_MODE_ENVOI, ' x', DMNED_NOMBRE_EXEMPLAIRE) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    Exiger(masqueApresRefus == "64" && codeMode == HttpStatusCode.OK && faitMode is { Fait: true } && apresJumeauMode == "64 x4",
+        $"editions en attente, mode d'envoi : le refus laisse le masque ({masqueApresRefus}) ; jumeau, le mode lu renvoye avec 4 exemplaires "
+        + $"est enregistre sans toucher au masque ({(int)codeMode} « {faitMode?.Message} » ; {apresJumeauMode})");
+    await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = NULL, DMNED_NOMBRE_EXEMPLAIRE = 3 WHERE DMNED_ID_DMNED = 4100101");
     // La suite (section 9) part des editions telles que les jumeaux d'origine les laissent.
     await Sql("""
         UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;

@@ -111,11 +111,41 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la case Tribunal digital : cochee, il faudrait AJOUTER la ligne v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (RIG v2 la pose a la creation de
 ///     l'edition, DemandeEdition.cs:3310-3319) ; decochee, la RETIRER -- le flux Tribunal digital prend toute ligne d'une edition emise
 ///     ([TRD], TRIDEdiSortantDETD.cs:115-118) : ni l'un ni l'autre n'est une mise a jour. Refuse, avec son motif ;
-///   - DMNED_MODE_ENVOI, que DemandeEdition._MAJModeEnvoi (:1235-1280) recalcule quand le parametre MODE_ENVOI_LRAR_ACTIF du greffe est
-///     actif ; le sujet et le corps du courriel (le batch prend ceux du modele quand ils sont vides, EditionLot2EnvoieMail.cs:113-114) ;
+///   - le CHOIX du mode d'envoi postal (Simple, LR, LRAR) : refuse, ci-dessous (MODE D'ENVOI) ;
+///   - le RECALCUL de DMNED_MODE_ENVOI que RIG v2 fait a chaque enregistrement d'une edition (Sauve, DemandeEdition.cs:1308 ->
+///     _MAJModeEnvoi :1235-1288) quand le parametre MODE_ENVOI_LRAR_ACTIF du greffe est actif : Impression decochee, le bit postal
+///     (Recommandee 64, EnvoiLR 1024 ou Simple 8) est retire, cochee sans bit postal, Simple 8 est ajoute (:1249-1267) ; les bits Coffre 128,
+///     Courriel 512 et Tribunal 256 suivent les cases (:1269-1286). Le tableau du lot 2, lui, meme sans ce parametre, quand le coffre ou le
+///     courriel change ou que le Tribunal digital est actif (RIG\EXE\Accueil\PROC_TABLEAU_LOT_2\OPE_TABLOT2.cs:1320-1328), appelle
+///     MiseAJourModeEnvoiSaisi (DemandeEditionPourServices.cs:383-402) : il ne retire jamais le bit postal ; il pose Simple 8 sur une colonne
+///     vide (NULL), puis fait suivre les bits Courriel, Coffre et Tribunal (retires seulement si la colonne n'est pas negative).
+///     Ici, changer Impression, Coffre-fort ou Courriel laisse le masque tel quel : le bit postal lu reste ;
+///   - le sujet et le corps du courriel (le batch prend ceux du modele quand ils sont vides, EditionLot2EnvoieMail.cs:113-114) ;
 ///   - les controles de RIG v2 sur ce que le panneau ne montre pas : existence de l'imprimante et du type de papier (_IsImprimanteExists,
 ///     _IsTypePapierExists), document interne, avertissement non bloquant au-dela de 20 exemplaires (:692-693) ; le coffre-fort d'un
 ///     greffe qui n'en a pas (IEditionIsEnvoiAuCoffre, DemandeEdition.cs:3602-3607).
+///
+/// ============================================================ MODE D'ENVOI (plan-b3a40c25, lot 3, 10/12/2026)
+/// ChangementEditionAttente.ModeEnvoi, le choix Simple · LR · LRAR du panneau : le mode que la lecture rend (ImpressionAttente.ModeEnvoi,
+/// [ENV] de LecteurEditionsAttente.cs) n'est pas un changement ; un AUTRE est REFUSE sur la colonne Impression, motif ModeEnvoiEdition.Fige
+/// (Contrats/Socle/EditionsAttente.cs), le meme mot pour mot sur le choix fige du panneau (Pont/PlanTravailEditions.cs). Rien n'est ecrit
+/// dans DMNED_MODE_ENVOI, parce qu'y poser le masque (Recommandee 64, EnvoiLR 1024) CONTREDIT RIG v2, qu'un greffe ait ou non ses deux
+/// parametres (D:\RigApplication\Source, lu le 10/12/2026) :
+///   - aucun geste du tableau des editions (PROC_TABLEAU_LOT3) ne CHOISIT le mode postal d'une edition en place. Il ne fait que l'AFFICHER a
+///     cote de la case Imprimer (LS, LR, LRAR), et seulement si le parametre MODE_ENVOI_LRAR_ACTIF du greffe est actif (Classes\
+///     NodeCheckboxLot2.cs:303-323). Seuls l'enregistrement et le tableau du lot 2 le RECALCULENT d'apres les cases (NON REPRIS ci-dessus) :
+///     ils retirent le bit postal (Impression decochee, a l'enregistrement seulement) ou posent Simple 8, jamais LR ni LRAR ;
+///   - passer en LRAR, c'est CREER une autre edition : « Dupliquer l'edition », menu present seulement si TABLEAU_LRAR_ACTIF
+///     (Processus\TreeviewEditions.cs:235, :1264-1268), copie l'edition (ToolStripMenuItem_AjouterEditionLRAR, :2771-2887), cherche la
+///     maquette « _LRAR », pose le mode de la COPIE par IEdition.ModeEnvoi (MODE_ENVOI_LA_POSTE_LRAR 3 ou _SIMPLE 0, :57-58 et :2837 ;
+///     DemandeEdition.cs:3841-3860 : 3 -> Recommandee 64, 0 -> Simple 8), et l'imprime JLRAR d'une copie en LRAR ; l'edition d'origine ne change pas ;
+///   - LR (1024) n'est le choix d'aucun geste : RIG v2 le pose a la CREATION, depuis le parametre d'edition (MODE_ENVOI « LR » ou
+///     PRMED_LOT_LR), si MODE_ENVOI_LRAR_ACTIF (DemandeEdition.cs:4158-4171, JUDICIAIRE\EvenementProcedure.cs:3459-3471) ; IEdition.ModeEnvoi
+///     n'a aucune valeur pour LR (« Mode envoi non La poste ») ;
+///   - sans MODE_ENVOI_LRAR_ACTIF, RIG v2 laisse la colonne vide a la creation (memes lignes) et _MAJModeEnvoi ne la touche pas a
+///     l'enregistrement (DemandeEdition.cs:1235-1239). Ces deux parametres sont dans la table commune RIG_PARAMETRE, que la base V3 n'a pas
+///     (ni RIG_DEV) : le serveur ne sait pas si le greffe les a.
+/// NON REPRIS (nomme) : « Dupliquer l'edition » en LRAR (une nouvelle edition, sa maquette _LRAR, l'imprime JLRAR).
 /// </summary>
 // fix-ok: pas un correctif -- fichier neuf du lot 2 (plan-8b84ee34) ; ses deux retouches, a la redaction, rangent les regles d'impression
 // sous le refus « imprimante figee » : une edition groupee ne recoit pas un second refus sur le meme canal. Lot 3 du plan-b3b4f134 : l'ajout
@@ -296,6 +326,15 @@ internal static class EcrivainEditionsAttente
                     if (groupe is null) Faute(ColonnesEditionAttente.Impression, SansLotOuvert(e.Document, lot));
                     else if (groupe.Length > 0) colonnes.Add(new("DMNED_NUM_GROUPE", groupe, "Groupe d'impression", "", groupe));
                 }
+            }
+
+            // MODE D'ENVOI (en-tete) : celui que la lecture rend n'est pas un changement ; un autre est refuse, rien n'est ecrit.
+            if (c.ModeEnvoi is { } mode)
+            {
+                var masque = colonnesEdition.Contains("DMNED_MODE_ENVOI")
+                             && int.TryParse(await TexteAsync(geste, "DMNED_MODE_ENVOI", e.Id, ct), NumberStyles.Integer, CultureInfo.InvariantCulture,
+                                             out var lu) ? lu : (int?)null;
+                if (mode != ModeEnvoi(masque)) Faute(ColonnesEditionAttente.Impression, ModeEnvoiEdition.Fige);
             }
 
             // COFFRE-FORT : la case et le nom du coffre.

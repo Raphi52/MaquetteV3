@@ -340,6 +340,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                                 <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
                                             catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
                                             modeles={c.code === 'mel' ? suggestions.modeles ?? [] : []} modes={!integre}
+                                            modeFige={figees.find((x) => x.ligne === ligne && x.canal === 'mode')?.motif}
                                             erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
                                             figee={e.retiree
                                               ? { ligne, canal: c.code, cibleSeule: false, motif: RETIREE }
@@ -499,11 +500,12 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
  *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). `modeles` : pour le courriel, les modeles du greffe
  *  de la liste « modele » (ModeleCourriel). Le champ est une pastille dont l'icone du canal est l'interrupteur ; vide, un tiret
  *  le couvre jusqu'au focus (la feuille etale le champ sous lui). `modes` : l'Impression qui part porte, dans sa pastille apres
- *  l'imprimante, le choix Simple · LR · LRAR (ModesEnvoi ; maquette c3-5 du /draft conv-2446). */
-function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, modes, erreur, figee }:
+ *  l'imprimante, le choix Simple · LR · LRAR (ModesEnvoi ; maquette c3-5 du /draft conv-2446) ; `modeFige` : le motif qui fige ce
+ *  seul choix (case figee du canal « mode », une edition de la base dont RIG v2 pose le mode a la creation), la case restant libre. */
+function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, modes, modeFige, erreur, figee }:
   { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
-    catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], modes: boolean, erreur: string | undefined,
-    figee: EditionFigee | undefined }) {
+    catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], modes: boolean, modeFige: string | undefined,
+    erreur: string | undefined, figee: EditionFigee | undefined }) {
   const cadre = useRef<HTMLDivElement>(null)
   const { coche, valeur } = etatCanal(e, c.code)
   // allume : le canal part ; eteint : une valeur connue, canal coupe ; vide : ni l'un ni l'autre.
@@ -546,20 +548,25 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
       {c.code === 'mel' && (coche || (e.detail?.modeleCourriel ?? '') !== '') && (
         <ModeleCourriel edition={e} ligne={ligne} plan={plan} modeles={modeles} fige={figee !== undefined} />
       )}
-      {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} plan={plan} inerte={toutFige} />}
+      {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} plan={plan} inerte={toutFige} motif={modeFige} />}
     </div>
   )
 }
 
 /** LE MODE D'ENVOI de l'Impression qui part (proposition 5 du /draft conv-2446) : trois crans, Simple · LR · LRAR, l'actif en orange
  *  plein ; un autre cran part au C# (geste « editionModifier », champ `mode`). Inertes quand la case Impression est figee en entier
- *  ou la ligne retiree ; libres quand seule l'imprimante est figee (edition deja groupee), comme les exemplaires. */
-function ModesEnvoi({ edition: e, ligne, plan, inerte }: { edition: LigneEdition, ligne: number, plan: GestePlan, inerte: boolean }) {
+ *  ou la ligne retiree ; libres quand seule l'imprimante est figee (edition deja groupee), comme les exemplaires. Figes seuls avec
+ *  leur `motif` (edition de la base : le mode lu reste montre), dit dans l'infobulle de chaque cran.
+ *  fix-ok: sans `motif`, les crans d'une edition de la base restaient cliquables et muets (Editions.test.tsx, cas « case figee du
+ *  canal mode », vu rouge sur la version d'avant : disabled false, titre sans motif) ; le C# envoie la case figee canal « mode ». */
+function ModesEnvoi({ edition: e, ligne, plan, inerte, motif }:
+  { edition: LigneEdition, ligne: number, plan: GestePlan, inerte: boolean, motif: string | undefined }) {
   const actif = e.modeEnvoi ?? 'simple'
   return (
     <span className="rig-editions__modes" role="radiogroup" aria-label={`Envoi de l'impression pour ${e.destinataire}`}>
       {MODES.map((m) => (
-        <button key={m.code} type="button" role="radio" aria-checked={m.code === actif} title={m.titre} disabled={inerte}
+        <button key={m.code} type="button" role="radio" aria-checked={m.code === actif} disabled={inerte || motif !== undefined}
+                title={[m.titre, motif].filter(Boolean).join(SAUT)}
                 className={'rig-editions__mode' + (m.code === actif ? ' rig-editions__mode--actif' : '')}
                 onClick={() => { if (m.code !== actif) plan('editionModifier', { ligne, canal: 'imp', mode: m.code }) }}>
           {m.nom}
