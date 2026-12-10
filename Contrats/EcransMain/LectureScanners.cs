@@ -12,7 +12,19 @@ public static class RoutesScanners
 
     /// <summary>POST <see cref="ChoixScanner"/> : le scanner choisi, écrit dans la fiche RIG v2 de l'agent (<see cref="ScannerDefautV2"/>).</summary>
     public const string ScannerDefaut = "/ecrans-main/{greffe}/scanners/defaut";
+
+    /// <summary>
+    /// POST <see cref="ActivationScanner"/> : ACTIVE un scanner du greffe (SCANR_ENABLED = 1), dans RIG v2 et dans la copie de la V3
+    /// (<see cref="ScannerActive"/>) ; réservé aux agents d'Amitel, comme « Gestion des scanners » de RIG v2 (10/12/2026).
+    /// </summary>
+    public const string Activer = "/ecrans-main/{greffe}/scanners/activer";
 }
+
+/// <summary>Le scanner du greffe à activer : son nom de pilote (SCANR_NOM).</summary>
+public sealed record ActivationScanner(string Nom);
+
+/// <summary>Le scanner est activé dans RIG v2 et dans la V3 (<paramref name="Active"/>) ; sinon <paramref name="Motif"/> dit pourquoi rien ne l'est.</summary>
+public sealed record ScannerActive(bool Active, string? Motif);
 
 /// <summary>Le scanner que l'agent choisit : son nom de pilote (SCANR_NOM), vide pour n'en garder aucun.</summary>
 public sealed record ChoixScanner(string Nom);
@@ -34,5 +46,9 @@ public sealed record ScannerGreffeLu(string Nom, string Libelle, bool Actif);
 /// Les scanners déclarés pour le greffe, rangés par libellé ; aucun si la base n'a pas la table. <paramref name="ScannerFicheV2"/> :
 /// le scanner que la fiche RIG v2 de l'agent qui demande tient déjà (UTILISATEUR.UTLST_SCANNER_DEFAUT), que l'écran montre choisi
 /// tant que l'agent n'en a choisi aucun dans la V3 (demande du 10/12/2026) ; null sans valeur, sans compte ou sans base RIG v2.
+/// Pour la recherche sur le réseau (10/12/2026) : les IMPRIMANTES du greffe que RIG propose (<paramref name="Imprimantes"/>) et celles
+/// qu'il écarte, avec la raison (<paramref name="ImprimantesEcartees"/>) -- la liste du panneau des éditions, pour dire si une
+/// imprimante trouvée est connue de RIG --, et si l'agent peut activer un scanner (<paramref name="PeutActiver"/> : agent d'Amitel).
 /// </summary>
-public sealed record ScannersGreffeLus(ScannerGreffeLu[] Scanners, string? ScannerFicheV2 = null);
+public sealed record ScannersGreffeLus(ScannerGreffeLu[] Scanners, string? ScannerFicheV2 = null, string[]? Imprimantes = null,
+                                       RigV3.Contrats.Socle.ImprimanteEcartee[]? ImprimantesEcartees = null, bool PeutActiver = false);

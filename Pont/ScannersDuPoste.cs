@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
@@ -15,6 +16,15 @@ public sealed record ScannerPoste(string Nom, string? Panne);
 
 /// <summary>Les scanners du poste, ou pourquoi Windows ne les a pas rendus (<paramref name="Echec"/>).</summary>
 public sealed record LectureScannersPoste(ScannerPoste[] Scanners, string? Echec);
+
+/// <summary>
+/// Les adresses pour lesquelles un pilote TWAIN de ce poste a une source (<see cref="ScannersDuPoste.LireSourcesPilotes"/>) ;
+/// <paramref name="Lisible"/> : un dossier de pilotes TWAIN existe (sinon rien ne peut etre dit du pilote d'un scanner reseau).
+/// </summary>
+public sealed record SourcesPilotes(bool Lisible, IReadOnlySet<string> Adresses)
+{
+    public static readonly SourcesPilotes Aucune = new(false, new HashSet<string>());
+}
 
 /// <summary>
 /// Ce que le POSTE dit des scanners, pour l'ecran « Parametres » (Pont/EcranParametres.cs, demande du 09/12/2026 : le scanner de
@@ -75,6 +85,62 @@ public static partial class ScannersDuPoste
             return new([], $"Windows n'a pas rendu les scanners de ce poste en {Delai.TotalSeconds:0} secondes.");
         try { return new(await lecture, null); }
         catch (Win32Exception e) { return new([], $"Windows n'a pas rendu les scanners de ce poste : {e.Message}"); }
+    }
+
+    /// <summary>Les dossiers des pilotes TWAIN de Windows (32 et 64 bits).</summary>
+    public static string[] DossiersTwain()
+    {
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        return [Path.Combine(windows, "twain_32"), Path.Combine(windows, "twain_64")];
+    }
+
+    /// <summary>
+    /// Les adresses IPv4 pour lesquelles un pilote TWAIN de ce poste a une source : lues dans les NOMS des fichiers et dossiers de
+    /// <paramref name="dossiers"/> (<see cref="DossiersTwain"/> par defaut) et dans le TEXTE de leurs petits fichiers de reglages
+    /// (.ini, .xml, .cfg, .dat, .txt, .json, 64 Ko au plus). L'assistant du pilote Canon DR-S150 cree sa source reseau « nommee
+    /// d'apres l'adresse IP du scanner, dans le dossier Canon Electronics de twain_32 » (note du Brain du 09/12/2026, constatee par
+    /// NeoRIG) : le nom ou le fichier porte donc l'adresse. <see cref="SourcesPilotes.Lisible"/> est faux quand aucun dossier n'existe.
+    /// Borne : 4 niveaux, 5 000 entrees.
+    /// </summary>
+    public static SourcesPilotes LireSourcesPilotes(IEnumerable<string>? dossiers = null)
+    {
+        string[] reglages = [".ini", ".xml", ".cfg", ".dat", ".txt", ".json"];
+        var adresses = new HashSet<string>(StringComparer.Ordinal);
+        var lisible = false;
+        var vues = 0;
+        void Noter(string texte)
+        {
+            foreach (Match m in AdresseIp().Matches(texte))
+                if (IPAddress.TryParse(m.Groups[1].Value, out _)) adresses.Add(m.Groups[1].Value);
+        }
+        void Parcourir(string dossier, int niveau)
+        {
+            if (niveau > 4) return;
+            IEnumerable<string> entrees;
+            try { entrees = Directory.EnumerateFileSystemEntries(dossier).ToArray(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            foreach (var e in entrees)
+            {
+                if (++vues > 5000) return;
+                Noter(Path.GetFileName(e));
+                if (Directory.Exists(e)) { Parcourir(e, niveau + 1); continue; }
+                try
+                {
+                    if (reglages.Contains(Path.GetExtension(e), StringComparer.OrdinalIgnoreCase) && new FileInfo(e).Length <= 64 * 1024)
+                        Noter(File.ReadAllText(e));
+                }
+                // Un reglage illisible (verrouille par le pilote, droits) n'ajoute aucune adresse : son NOM a deja ete lu, la
+                // lecture continue avec les autres. Le pire : l'etape « Pilote » d'un scanner dit « aucune source » a tort.
+                catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        foreach (var d in dossiers ?? DossiersTwain())
+        {
+            if (!Directory.Exists(d)) continue;
+            lisible = true;
+            Parcourir(d, 1);
+        }
+        return new(lisible, adresses);
     }
 
     /// <summary>Ce que Windows dit d'un peripherique, en mots d'agent ; null s'il est pret.</summary>

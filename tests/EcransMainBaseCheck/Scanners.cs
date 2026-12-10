@@ -20,6 +20,10 @@ using RigV3Desktop.Pont;
 //      base V2 absente, compte absent, nom trop long : rien d'ecrit, le motif ; sans serveur, rien d'ecrit.
 //   F. (10/12/2026) le scanner que la fiche RIG v2 tient DEJA (LectureScanners.ScannerFicheV2Async, route Scanners, pont ScannersAsync) :
 //      montre choisi tant que l'agent n'a rien choisi dans la V3 ; son choix V3 passe devant ; base absente, compte absent, aucune valeur -> rien.
+//   G. (10/12/2026) ACTIVER un scanner (EcritureActivationScanner, route Activer, pont ActiverAsync) : refuse (403) a un agent du
+//      greffe, rendu possible a un agent d'Amitel (PeutActiver) ; base V2 absente, nom inconnu, absent de RIG v2 -> rien d'active (la
+//      copie V3 comprise) ; sinon SCANR_ENABLED = 1 dans les DEUX bases, et la vue le montre utilisable, l'etape « Activé » franchie.
+//      La route rend aussi les imprimantes du greffe (aucune sur ce banc : la base n'a pas leurs tables).
 // Le poste et le ping sont SIMULES (fonctions passees au pont) : le banc ne depend ni des scanners de la machine ni du reseau.
 
 /// <summary>Ce que Program.cs prete au banc des scanners (<paramref name="ExecuterCommune"/> : la base commune, son catalogue ;
@@ -128,7 +132,93 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         Exiger(EcranParametres.Assembler([new("Sans adresse", "S", true)], PosteVide, new Dictionary<string, bool>()).Single().Motif is null,
             "regles : un scanner active sans adresse ni panne connue reste utilisable (rien ne dit qu'il ne marchera pas)");
 
+        await JouerActivationSansV2Async();
         await JouerFicheRigV2Async();
+    }
+
+    // ---- G. Activer un scanner
+
+    private const string Copieur = "WIA-Xerox Banc C8130";
+
+    private async Task<(HttpStatusCode Code, ScannerActive? Reponse)> ActiverAsync(string nom)
+    {
+        using var reponse = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesScanners.Activer, Greffe), new ActivationScanner(nom), Json);
+        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ScannerActive>(Json));
+    }
+
+    /// <summary>SCANR_ENABLED de <paramref name="nom"/> dans la copie V3 (v2.SCANNER) : 1, 0, ou -1 pour NULL.</summary>
+    private async Task<int> ActifV3Async(string nom)
+    {
+        await using var cn = new SqlConnection(Connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand("SELECT ISNULL(CAST(SCANR_ENABLED AS int), -1) FROM v2.SCANNER WHERE SCANR_NOM = @n", cn);
+        cmd.Parameters.AddWithValue("@n", nom);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+    }
+
+    private Task AmitelAsync(bool oui)
+        => ExecuterSql("UPDATE soc.Compte SET EstAmitel = @o WHERE CompteWindows = @a;", [("@o", oui), ("@a", Agent)]);
+
+    private async Task<ScannersGreffeLus> RouteAsync()
+        => (await Http.GetFromJsonAsync<ScannersGreffeLus>(RoutesEcransMain.Pour(RoutesScanners.Scanners, Greffe), Json))!;
+
+    private async Task JouerActivationSansV2Async()
+    {
+        var lue = await RouteAsync();
+        Exiger(lue is { PeutActiver: false, Imprimantes: [], ImprimantesEcartees: [] },
+            $"activer : un agent du greffe ne peut pas (PeutActiver faux) ; la route rend les imprimantes du greffe (aucune ici) ({lue.PeutActiver})");
+        var refuse = await ActiverAsync(Copieur);
+        Exiger(refuse.Code == HttpStatusCode.Forbidden && refuse.Reponse?.Motif == EcritureActivationScanner.MotifReserveAmitel && await ActifV3Async(Copieur) == 0,
+            $"activer : agent du greffe -> 403, « {refuse.Reponse?.Motif} », rien d'active (comme Gestion des scanners de RIG v2)");
+
+        await AmitelAsync(true);
+        Exiger((await RouteAsync()).PeutActiver, "activer : un agent d'Amitel peut (PeutActiver vrai)");
+        var sansV2 = await ActiverAsync(Copieur);
+        Exiger(sansV2.Code == HttpStatusCode.OK && sansV2.Reponse == new ScannerActive(false, EcritureActivationScanner.MotifBaseAbsente("RIG_BANC_" + Greffe))
+               && await ActifV3Async(Copieur) == 0,
+            $"activer : base RIG v2 introuvable -> rien d'active, pas meme la copie V3 (« {sansV2.Reponse?.Motif} »)");
+    }
+
+    /// <summary>Avec la base V2 jetable : l'ecriture dans les deux bases, les refus, le pont, la vue.</summary>
+    private async Task JouerActivationAsync(string connexionV2)
+    {
+        async Task<int> ActifV2Async(string nom)
+        {
+            await using var cn = new SqlConnection(connexionV2);
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand("SELECT CAST(SCANR_ENABLED AS int) FROM dbo.SCANNER WHERE SCANR_NOM = @n", cn);
+            cmd.Parameters.AddWithValue("@n", nom);
+            return await cmd.ExecuteScalarAsync() is int v ? v : -9;
+        }
+
+        var active = await ActiverAsync(Copieur);
+        Exiger(active.Reponse == new ScannerActive(true, null) && await ActifV3Async(Copieur) == 1 && await ActifV2Async(Copieur) == 1
+               && await ActifV3Async("Banc sans libelle") == -1,
+            "activer : SCANR_ENABLED = 1 dans RIG v2 ET dans la copie V3 ; un autre scanner ne bouge pas (jumeau)");
+        var absentV2 = await ActiverAsync("Banc sans libelle");
+        Exiger(absentV2.Reponse == new ScannerActive(false, EcritureActivationScanner.MotifAbsentV2) && await ActifV3Async("Banc sans libelle") == -1,
+            "activer : absent de RIG v2 -> rien d'active, la copie V3 rendue a son etat (transaction annulee)");
+        var inconnu = await ActiverAsync("Scanner inexistant");
+        Exiger(inconnu.Reponse == new ScannerActive(false, EcritureActivationScanner.MotifInconnu), "activer : un nom inconnu du greffe -> le motif");
+
+        var pont = await EcranParametres.ActiverAsync(Client, Greffe, Copieur, CancellationToken.None);
+        var demo = await EcranParametres.ActiverAsync(null, null, Copieur, CancellationToken.None);
+        var horsCatalogue = await EcranParametres.ActiverAsync(Client, GreffeAbsent, Copieur, CancellationToken.None);
+        Exiger(pont.Active && !demo.Active && demo.Motif is not null && horsCatalogue is { Active: false, Motif: not null },
+            $"pont Parametres : activer par le serveur ; sans serveur ou greffe absent -> rien, le motif ({horsCatalogue.Motif})");
+
+        var vue = await EcranParametres.ScannersAsync(Client, Greffe, Poste(), Ping([]), "", CancellationToken.None);
+        var copieur = vue.Scanners.Single(s => s.Nom == Copieur);
+        Exiger(vue.PeutActiver && copieur.Motif is null && copieur.Etapes![3] is { Nom: EcranParametres.Active, Etat: EcranParametres.Ok }
+               && copieur.Gestes!.Length == 0,
+            $"pont Parametres : le scanner active est utilisable, son etape « Activé » franchie, plus de geste ({copieur.Motif ?? "aucun motif"})");
+        var service = vue.Scanners.Single(s => s.Libelle == "Banc sans libelle");
+        Exiger(service.Gestes!.SequenceEqual([EcranParametres.GesteActiver]) && service.Suite == EcranParametres.ConseilActiver,
+            $"pont Parametres : un scanner desactive, agent d'Amitel -> « Activer » et son conseil ({service.Suite})");
+
+        // Rendus a leur etat : l'agent n'est plus d'Amitel, le copieur redevient desactive dans la copie V3.
+        await AmitelAsync(false);
+        await Sql($"UPDATE v2.SCANNER SET SCANR_ENABLED = 0 WHERE SCANR_NOM = '{Copieur}';");
     }
 
     // ---- E. Le choix ecrit dans la fiche RIG v2 de l'agent
@@ -185,7 +275,8 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
                     UTLST_IMPRIMANTE_DEFAUT varchar(100) NULL);
                 CREATE TABLE dbo.SCANNER (SCANR_ID_SCANR int NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(200) NULL,
                     SCANR_ENABLED bit NOT NULL);
-                INSERT INTO dbo.SCANNER VALUES (25, 'Accueil', 'DR-S150 BANC01:10.99.0.1', 1), (26, 'Service RCS', 'DR-S350NW BANC02:10.99.0.2', 1);
+                INSERT INTO dbo.SCANNER VALUES (25, 'Accueil', 'DR-S150 BANC01:10.99.0.1', 1), (26, 'Service RCS', 'DR-S350NW BANC02:10.99.0.2', 1),
+                                               (27, 'Copieur', 'WIA-Xerox Banc C8130', 0);
                 INSERT INTO dbo.UTILISATEUR VALUES (1, @agent, 'Ancien BANC:10.99.0.9  ', 7, 'ProfilDefaut', '\\srv-banc\GREFFE-01'),
                                                    (2, 'banc.dupont', 'DR-S350NW BANC02:10.99.0.2', 26, NULL, NULL);
                 """, cn);
@@ -193,6 +284,9 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
             await cmd.ExecuteNonQueryAsync();
         }
         await ExecuterCommune("UPDATE soc.Greffe SET BaseV2 = @b, ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = @g;", [("@b", v2.Nom), ("@g", Greffe)]);
+
+        // G. Activer, maintenant que la base V2 existe.
+        await JouerActivationAsync(v2.Connexion);
 
         // F. Le scanner que la fiche tient deja : la route le rend (sans les espaces de fin), le pont le montre choisi quand l'agent
         // n'a rien choisi dans la V3, et son choix V3 passe devant. Celui de banc.dupont n'est jamais rendu a l'agent (jumeau).

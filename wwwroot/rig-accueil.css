@@ -5633,3 +5633,39 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-parametres__scanner--alerte .rig-parametres__nom, .rig-parametres__nom--alerte { color: var(--rig-erreur); }
 .rig-parametres__scanner--alerte .rig-parametres__temoin { box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
 .rig-parametres__alerte { color: var(--rig-erreur); font-size: 11.5px; line-height: 1.35; white-space: normal; }
+
+/* Les QUATRE ETAPES d'un scanner ou d'une imprimante (demande du 10/12/2026, option B) : Reseau, Pilote, Declare, Active en pastilles
+   -- vert franchie, rouge manquante, gris non verifiable (teintes des listes, rig-listes.css) --, le conseil pour la premiere qui
+   manque, et les gestes (Tester, Activer). La ligne n'est plus le bouton du choix : un bouton n'en contient pas d'autre. */
+.rig-parametres__ligne { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; }
+.rig-parametres__ligne + .rig-parametres__ligne { border-top: 1px solid var(--rig-bord-faible); padding-top: 6px; }
+.rig-parametres__etapes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: 34px; }
+.rig-parametres__pastilles { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rig-etape {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+  background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte); font-size: 11px; line-height: 18px; cursor: default;
+}
+.rig-etape span { font-weight: 700; }
+.rig-parametres__suite { color: var(--rig-texte-2); font-size: 11.5px; line-height: 1.35; }
+.rig-parametres__gestes { display: inline-flex; gap: 6px; }
+.rig-parametres__gestes .rig-bouton--plat { font-size: 11px; padding: 2px 10px; }
+
+/* La recherche sur le reseau : ses reglages a gauche, ce qu'elle trouve sous les scanners, au fur et a mesure. */
+.rig-parametres__recherche { gap: var(--rig-esp-2); margin-top: var(--rig-esp-3); }
+.rig-parametres__ajout { display: flex; gap: 6px; }
+.rig-parametres__ajout .rig-saisie-champ__saisie { flex: 1 1 auto; min-width: 0; }
+.rig-parametres__reseau { margin-top: var(--rig-esp-4, 16px); }
+.rig-parametres__plages { text-transform: none; letter-spacing: 0; }
+.rig-parametres__progression { display: flex; align-items: center; gap: 10px; padding: 0 10px 8px; }
+.rig-parametres__barre {
+  display: flex; flex: 0 0 120px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--rig-bord-faible);
+}
+.rig-parametres__barre b { background: var(--rig-or); border-radius: 3px; transition: width .3s ease; }
+.rig-parametres__appareil { padding-left: 10px; padding-right: 10px; }
+.rig-parametres__appareil .rig-parametres__etapes { padding-left: 0; }
+.rig-parametres__entete { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rig-parametres__sorte {
+  flex: none; padding: 0 6px; border: 1px solid var(--rig-bord); border-radius: 4px;
+  color: var(--rig-texte-2); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase;
+}
+.rig-parametres__sorte--scanner, .rig-parametres__sorte--multifonction { border-color: var(--rig-accent); color: var(--rig-accent); }

@@ -29,6 +29,8 @@
     <Compile Include="ParcoursLot16.cs" />
     <!-- Le banc de l'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026) : un fichier a lui, appele a la fin de Program.cs. -->
     <Compile Include="Scanners.cs" />
+    <!-- La recherche des scanners et imprimantes sur le reseau (« Parametres », 10/12/2026), sans base : un fichier a lui. -->
+    <Compile Include="RechercheReseau.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

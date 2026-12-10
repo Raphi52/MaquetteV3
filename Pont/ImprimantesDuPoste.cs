@@ -5,9 +5,11 @@ namespace RigV3Desktop.Pont;
 /// <summary>
 /// Une imprimante que Windows connait sur ce poste : son nom complet (« \\srv-print\HP 5e étage » pour une imprimante du serveur
 /// d'impression, le nom seul pour une locale), son nom court (le partage, sans le serveur) et, quand Windows la dit hors d'usage,
-/// pourquoi (<paramref name="Panne"/>, null si elle est prete).
+/// pourquoi (<paramref name="Panne"/>, null si elle est prete). <paramref name="Port"/> : le nom de son port, qui porte souvent l'adresse
+/// de l'imprimante (« 172.20.4.89 » pour \\rigedition2\Amitel Exploitation, mesure le 10/12/2026) : la recherche sur le reseau de
+/// l'ecran « Parametres » relie ainsi une imprimante trouvee a sa file Windows (Pont/EcranParametres.cs).
 /// </summary>
-public sealed record ImprimantePoste(string Nom, string NomCourt, string? Panne);
+public sealed record ImprimantePoste(string Nom, string NomCourt, string? Panne, string? Port = null);
 
 /// <summary>
 /// Les imprimantes installees sur le poste de l'agent (demande du 09/12/2026 : « que les utilisateurs puissent ajouter toutes les
@@ -59,7 +61,7 @@ public static class ImprimantesDuPoste
             using (f)
             {
                 if (Virtuelle(f.Name, f.QueuePort?.Name ?? "")) continue;
-                lues.Add(new(f.FullName, f.Name, Panne(f.QueueStatus)));
+                lues.Add(new(f.FullName, f.Name, Panne(f.QueueStatus), f.QueuePort?.Name));
             }
         return [.. lues.OrderBy(i => i.Nom, StringComparer.OrdinalIgnoreCase)];
     }
