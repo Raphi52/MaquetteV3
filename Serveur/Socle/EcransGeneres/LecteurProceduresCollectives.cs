@@ -36,6 +36,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// des paiements, mode) et Facturation (les champs de l'etape de RIG v2, lot 30). Lecture seule, motif a l'appui : tenue par une
 /// autre demande (RIG v2 n'entre pas en saisie, PROC_MPC.cs:141-151 ; message OPE_SELECT_ENTITE_JUDICIAIRE.cs:122). Une PC FACTUREE
 /// (ProcedureLue.Facturable) s'ouvre en saisie : son etape Facturation se remplit (articles, client au compte de la PC).
+/// Lot 48 du plan-0b5d53ce (10/12/2026) : les sections « Dirigeants » (DirigeantsPcV2), « Instances liées » (la ligne cochee ouvre l'instance dans
+/// PROC_MJUD) et « Notification » (la notification recue d'un autre greffe, PC seulement) ; les tableaux dont une ligne se coche (ChampFiche.Choix).
 ///
 /// GESTES : EcrivainProceduresCollectives.cs, pour ce que RIG v2 modifie : la date, la modification FACTUREE ou TARIFEE d'une PC, l'ajout d'un
 /// evenement (survenu, a venir, annonce BODACC), d'une note, des chiffres (devise comprise), des elements d'actif, des organes (ajout, fin de
@@ -91,9 +93,51 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     /// <summary>Une note de la PC ou de la prevention, dans son ordre (NTPRC_NUM_ORDRE) : son n° est sa place dans la liste.</summary>
     internal sealed record NoteProcedureLue(int Id, DateTime? Date, string Origine, string Texte);
 
+    /// <summary>La section « Instances liées » (lot 48 du 10/12/2026) : les instances de la PC ou de la prévention (INSTN_ID_PRCLL / INSTN_ID_PREVE ; RIG v2 :
+    /// EtapeListeInstanceByPc, PROC_MPC.cs:355-356). La ligne COCHÉE ouvre sa fiche « Instance judiciaire » (PROC_MJUD), où se modifient ses parties,
+    /// appels d'affaire, décision, chef de demande, réponse du défendeur, évènements, note et coffre-fort : les étapes que RIG v2 montre quand MPC s'ouvre
+    /// sur une instance (PROC_MPC.cs:194-306) sont celles de MJUD, écrites par EcrivainInstanceJudiciaire et EtapesInstanceV2.</summary>
+    internal const string SectionInstancesLiees = "Instances liées", ChampInstances = "Instances de la procédure", ChampInstanceAOuvrir = "Instance à ouvrir";
+
+    /// <summary>La section « Notification » (lot 48 du 10/12/2026) : la notification reçue d'un autre greffe que la modification traite (RIG v2 : ETP_NOTIF_JUD_INFO,
+    /// OPE_NOTIF_JUD_INFO.cs ; PROC_MPC lancé de VNOTIF avec idDematNotif, OPE_NOTIFS_RECUES.cs:212-234 ; acceptée ou refusée, PROC_MPC.cs:905-913).</summary>
+    internal const string SectionNotification = "Notification", ChampNumeroNotification = "N° de la notification reçue", ChampDecisionNotification = "Notification",
+                          ChampMotifRejet = "Motif du rejet";
+
+    /// <summary>Une instance de la PC ou de la prévention : son id, son n° de rôle, son nom courant, son code affaire, son enrôlement, et son groupe de la
+    /// liste MJUD (« En référé » pour un rôle JRREF, LecteurInstanceJudiciaire.Ligne).</summary>
+    internal sealed record InstanceDeLaPc(int Id, string Role, string Nom, string CodeAffaire, DateTime? Enrolement, bool Refere)
+    {
+        /// <summary>Ce que la ligne cochée donne (sa première cellule) : le n° de rôle, ou l'id d'une instance sans rôle.</summary>
+        public string Choix => Role.Length > 0 ? Role : Id.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Les instances de la PC (INSTN_ID_PRCLL) ou de la prévention (INSTN_ID_PREVE), dans l'ordre de leur création.</summary>
+    internal static async Task<IReadOnlyList<InstanceDeLaPc>> InstancesLieesAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
+    {
+        var sql = $"""
+            SELECT i.INSTN_ID_INSTN, ISNULL(RTRIM(i.INSTN_NUM_ROLE), '') AS Role, ISNULL(RTRIM(i.INSTN_NOM_COURANT), '') AS Nom,
+                   ISNULL(RTRIM(i.INSTN_CODE_AFFAIRE), '') AS CodeAffaire, i.INSTN_DATE_ENROLEMENT AS Enrolement,
+                   ISNULL(RTRIM(ca.R_CODEAFFAIR_TYPE_NUM_ROLE), '') AS TypeRole
+            FROM v2.INSTANCE AS i
+            LEFT JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
+            WHERE i.INSTN_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id ORDER BY i.INSTN_ID_INSTN
+            """;
+        LectureV2.ExigerLecture(sql);
+        var liste = new List<InstanceDeLaPc>();
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddWithValue("@id", p.Id);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            liste.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "Role"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "CodeAffaire"),
+                FormeLigne.DateDe(r, "Enrolement"), FormeLigne.Texte(r, "TypeRole") == "JRREF"));
+        return liste;
+    }
+
     /// <summary>La section « Chiffres économiques » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les chiffres de la PC ou de la prévention, une
     /// ligne de v2.CHIFFRES_PC (CHFPC_ID_PRCLL ou CHFPC_ID_PREVE). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
-    /// La liste « Autre chiffre » (OPE_AUTRE_CHIFFRE) n'est pas reprise ici : NON REPRIS de l'écrivain. La devise l'est (type Texte, ci-dessous).</summary>
+    /// La liste « Autre chiffre » (OPE_AUTRE_CHIFFRE, v2.AUTRE_CHIFFRE) est dans la même section : son tableau et ses saisies (AutresChiffresPcV2.cs, lot 48 du
+    /// 10/12/2026). La devise l'est aussi (type Texte, ci-dessous).</summary>
     internal const string SectionChiffres = "Chiffres économiques";
 
     /// <summary>Comment un chiffre se saisit et se lit : un entier (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:26-47 ; smallint pour l'âge, BASE CHIFFRES_PC.cs:153),
@@ -487,12 +531,23 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             new SectionFiche(IntervenantsPcV2.Section,
             [
                 new(IntervenantsPcV2.ChampIntervenants, "") { Colonnes = ["N°", "Fonction", "Abrégé", "Nom", "Date de début", "Date de fin"],
-                    Lignes = IntervenantsPcV2.Lignes(await IntervenantsPcV2.LireAsync(baseGreffe, null, p, ct)) },
+                    Lignes = IntervenantsPcV2.Lignes(await IntervenantsPcV2.LireAsync(baseGreffe, null, p, ct)),
+                    // La ligne COCHÉE désigne l'intervenant à modifier ou supprimer (Choix, lot 48 du 10/12/2026) ; une prévention n'en a pas à choisir.
+                    Choix = p.Pc ? IntervenantsPcV2.ChampNumero : null },
                 new(IntervenantsPcV2.ChampAjouter, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampFonction, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampNouvelleFonction, "") { Modifiable = motif is null && p.Pc },
                 new(IntervenantsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null && p.Pc },
+            ]),
+            // Les instances liées (lot 48 du 10/12/2026) : la ligne COCHÉE ouvre la fiche « Instance judiciaire » de l'instance (PROC_MJUD), où ses étapes se
+            // modifient comme dans RIG v2 (PROC_MPC.cs:194-306) ; EcrivainProceduresCollectives rend l'ouverture (IssueGeste.OuvrirEcran).
+            new SectionFiche(SectionInstancesLiees,
+            [
+                new(ChampInstances, "") { Colonnes = ["N° de rôle", "Nom courant", "Code affaire", "Enrôlement"],
+                    Lignes = [.. (await InstancesLieesAsync(baseGreffe, null, p, ct)).Select(i => new[] { i.Choix, i.Nom, i.CodeAffaire, FormeLigne.Date(i.Enrolement) })],
+                    Choix = ChampInstanceAOuvrir },
+                new(ChampInstanceAOuvrir, "") { Modifiable = motif is null },
             ]),
             // Les évènements (lot 30) : ceux de la PC ou de la prévention, et les saisies de l'évènement survenu (code, date) et des évènements à venir.
             // fix-ok: cause mesurée le 08/12/2026 (capture de la fiche 2026RJ0233) : le lecteur ne rendait ni cette section ni « Tiers-payeur de la facture »,
@@ -501,7 +556,9 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
             [
                 // Le n° d'un évènement est son rang dans ce tableau (les survenus d'abord, puis par date) : la modification et la suppression le visent
                 // (EvenementsSaisisPcV2.cs, lot 30 du 08/12/2026).
-                new(ChampEvenementsProcedure, "") { Colonnes = ["N°", "Code", "Nature", "Date"], Lignes = await EvenementsSaisisPcV2.LignesAsync(baseGreffe, p, ct) },
+                // La ligne COCHÉE désigne l'évènement à modifier ou supprimer (Choix, lot 48 du 10/12/2026) : son n° remplit EvenementsSaisisPcV2.ChampNumero.
+                new(ChampEvenementsProcedure, "") { Colonnes = ["N°", "Code", "Nature", "Date"], Lignes = await EvenementsSaisisPcV2.LignesAsync(baseGreffe, p, ct),
+                    Choix = EvenementsSaisisPcV2.ChampNumero },
                 new(ChampEvenementSurvenu, "") { Modifiable = motif is null },
                 new(ChampDateEvenement, "") { Modifiable = motif is null },
                 new(ChampEvenementsAVenir, "") { Modifiable = motif is null },
@@ -546,26 +603,40 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(CourrierJudiciairePcV2.ChampAdresseAutre, "") { Modifiable = motif is null },
                 new(CourrierJudiciairePcV2.ChampCourrielAutre, "") { Modifiable = motif is null },
             ]),
-            // Les établissements de la PC (lot 30, 08/12/2026) : le tableau des établissements et la modification d'un établissement déjà saisi
-            // (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC). Une prévention n'a pas ce tableau dans la V3 : il reste vide pour elle.
+            // Les établissements de la PC ou de la prévention (lot 30 du 08/12/2026 ; lot 48 du 10/12/2026 : tous les champs de l'étape, l'ajout, l'effacement) :
+            // le tableau, dont la ligne COCHÉE désigne l'établissement à modifier (Choix), puis ses saisies (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC).
             new SectionFiche(EtablissementsPcV2.Section,
             [
-                new(EtablissementsPcV2.ChampEtablissements, "") { Colonnes = ["N°", "Type d'adresse", "Date de début", "Date de fin", "Salariés", "NIC", "Enseigne", "Nom commercial"],
-                    Lignes = EtablissementsPcV2.Lignes(await EtablissementsPcV2.LireAsync(baseGreffe, null, p, ct)) },
-                new(EtablissementsPcV2.ChampNumero, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampDebut, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampFin, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampSalaries, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampNic, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampEnseigne, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampSigle, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampNomCommercial, "") { Modifiable = motif is null && p.Pc },
-                new(EtablissementsPcV2.ChampActivite, "") { Modifiable = motif is null && p.Pc },
+                new(EtablissementsPcV2.ChampEtablissements, "") { Colonnes = EtablissementsPcV2.Colonnes,
+                    Lignes = EtablissementsPcV2.Lignes(await EtablissementsPcV2.LireAsync(baseGreffe, null, p, ct)), Choix = EtablissementsPcV2.ChampNumero },
+                .. new[] { EtablissementsPcV2.ChampNumero, EtablissementsPcV2.ChampAjouter, EtablissementsPcV2.ChampTypeAdresse, EtablissementsPcV2.ChampAdresse,
+                           EtablissementsPcV2.ChampCommercial, EtablissementsPcV2.ChampDebut, EtablissementsPcV2.ChampFin, EtablissementsPcV2.ChampSalaries,
+                           EtablissementsPcV2.ChampNic, EtablissementsPcV2.ChampEnseigne, EtablissementsPcV2.ChampSigle, EtablissementsPcV2.ChampNomCommercial,
+                           EtablissementsPcV2.ChampActivite, EtablissementsPcV2.ChampNaf, EtablissementsPcV2.ChampOrigineFonds, EtablissementsPcV2.ChampTexteOrigine,
+                           EtablissementsPcV2.ChampModeExploitation, EtablissementsPcV2.ChampTexteExploitation, EtablissementsPcV2.ChampCodeGreffe,
+                           EtablissementsPcV2.ChampGestionHr, EtablissementsPcV2.ChampEffacer }
+                    .Select(c => new ChampFiche(c, c == EtablissementsPcV2.ChampAjouter ? FormeLigne.Case(false) : "") { Modifiable = motif is null }),
+            ]),
+            // Les dirigeants de la PC ou de la prévention (lot 48 du 10/12/2026 ; DirigeantsPcV2.cs, RIG v2 : ETP_DIRIGEANTS_PC) : la ligne COCHÉE désigne le
+            // dirigeant à réécrire ou supprimer ; « Dirigeants à ajouter », un par ligne.
+            new SectionFiche(DirigeantsPcV2.Section,
+            [
+                new(DirigeantsPcV2.ChampTableau, "") { Colonnes = DirigeantsPcV2.Colonnes,
+                    Lignes = DirigeantsPcV2.Lignes(await DirigeantsPcV2.LireAsync(baseGreffe, null, p, ct)), Choix = DirigeantsPcV2.ChampCode },
+                new(DirigeantsPcV2.ChampCode, "") { Modifiable = motif is null },
+                new(DirigeantsPcV2.ChampNouvelleSaisie, "") { Modifiable = motif is null },
+                new(DirigeantsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null },
+                new(DirigeantsPcV2.ChampAjouts, "") { Modifiable = motif is null },
             ]),
             // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
             new SectionFiche(SectionChiffres,
             [
                 .. Chiffres.Select(c => new ChampFiche(c.Libelle, ChiffreAffiche(c, chiffres?.Valeurs.GetValueOrDefault(c.Colonne))) { Modifiable = motif is null }),
+                // La liste « Autre chiffre » (lot 48 du 10/12/2026, AutresChiffresPcV2.cs ; OPE_AUTRE_CHIFFRE) : la ligne COCHÉE désigne l'autre chiffre à modifier
+                // ou supprimer ; sans ligne cochée, les saisies ajoutent un autre chiffre.
+                new(AutresChiffresPcV2.ChampTableau, "") { Colonnes = AutresChiffresPcV2.Colonnes,
+                    Lignes = AutresChiffresPcV2.Lignes(await AutresChiffresPcV2.LireAsync(baseGreffe, null, p, ct)), Choix = AutresChiffresPcV2.ChampNumero },
+                .. AutresChiffresPcV2.Champs.Select(c => new ChampFiche(c, c == AutresChiffresPcV2.ChampSupprimer ? FormeLigne.Case(false) : "") { Modifiable = motif is null }),
             ]),
             new SectionFiche(SectionNotes,
             [
@@ -595,6 +666,14 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(DiffusionPcV2.ChampNonDiffusable, FormeLigne.Case(p.NonDiffusable)) { Modifiable = motif is null && p.Pc },
                 new(DiffusionPcV2.ChampMinitel, p.InfoMinitel) { Modifiable = motif is null && p.Pc },
                 new(DiffusionPcV2.ChampNomDebiteur, p.NomDebiteurPrincipal) { Modifiable = motif is null && p.Pc },
+            ]),
+            // La notification reçue d'un autre greffe (lot 48 du 10/12/2026 ; RIG v2 : ETP_NOTIF_JUD_INFO, en mode MPC seulement, PROC_MPC.cs:375-379) : son n°,
+            // acceptée ou refusée (le motif du rejet exigé), traitée par EcrivainProceduresCollectives.
+            new SectionFiche(SectionNotification,
+            [
+                new(ChampNumeroNotification, "") { Modifiable = motif is null && p.Pc },
+                new(ChampDecisionNotification, "") { Modifiable = motif is null && p.Pc },
+                new(ChampMotifRejet, "") { Modifiable = motif is null && p.Pc },
             ]),
             new SectionFiche(SectionFacturation,
             [

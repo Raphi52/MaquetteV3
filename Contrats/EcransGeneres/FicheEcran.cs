@@ -41,4 +41,9 @@ public sealed record ChampFiche(string Libelle, string Valeur)
 
     /// <summary>Une sous-liste (Tableau) : ses lignes, une cellule par colonne.</summary>
     public string[][] Lignes { get; init; } = [];
+
+    /// <summary>Une sous-liste (Tableau) dont une ligne se COCHE (lot 48 du plan-0b5d53ce, 10/12/2026 : l'objet a modifier se choisit dans la
+    /// grille de la fiche, pas par un numero tape) : le libelle du champ de la meme section que la ligne cochee remplit de sa premiere cellule
+    /// (son n°). Ce champ ne se tape plus a l'ecran ; l'ecrivain le lit comme avant. Null : un tableau en lecture.</summary>
+    public string? Choix { get; init; }
 }
