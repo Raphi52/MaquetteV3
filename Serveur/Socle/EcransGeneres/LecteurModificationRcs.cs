@@ -19,9 +19,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// REGLE D'ETAT (DMND_ETAT_DEMANDE -> etats du descripteur, Pont/EcransGeneres/Formalites.cs ; marches numerotees comme le descripteur) :
 ///   A, Q, R      -> AFaire « À saisir » : aucune marche ;
 ///   I, autre     -> EnCours « En cours » : la demande (0), le dossier (1) s'il est rattache ;
-///   N, W         -> EnAttente « Réclamation » : la demande et la reclamation (0, 8) -- « en réclamation » ou « en attente » ;
-///   V, T         -> Validee « Modifiée » : les marches obligatoires et le dossier (0, 1, 2, 6) ;
-///   O            -> Rejetee « Refusée » : la demande et le refus (0, 8).
+///   N, W         -> EnAttente « Réclamation » : la demande et la reclamation (0, 11) -- « en réclamation » ou « en attente » ;
+///   V, T         -> Validee « Modifiée » : les marches obligatoires et le dossier (0, 1, 2, 9) ;
+///   O            -> Rejetee « Refusée » : la demande et le refus (0, 11).
+/// Les marches 3 a 8 sont les sections des evenements (Dirigeants, Nouveau siege, Capital du lot 32 ; Adresse d'un dirigeant, Cessation
+/// d'activite, Dissolution du lot 44) : facultatives, une MB1 ne remplit que celles de ses evenements.
 /// </summary>
 internal sealed class LecteurModificationRcs : ILecteurEcran
 {
@@ -51,10 +53,10 @@ internal sealed class LecteurModificationRcs : ILecteurEcran
 
     /// <summary>Les marches qu'une MB1 validée a faites : les obligatoires du descripteur (« Demande reçue », « Évènements », « Facturation ») et
     /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 6];
+    internal static readonly int[] Obligatoires = [0, 1, 2, 9];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 8;
+    internal const int MarcheReclamation = 11;
 
     private static LigneLue Ligne(SqlDataReader r)
     {

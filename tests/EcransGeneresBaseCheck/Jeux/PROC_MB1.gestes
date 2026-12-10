@@ -36,7 +36,7 @@ erreur: Dossier RCS › Numéro de gestion = Le dossier 2021 B 03202 est de type
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP) et la modification du capital (CAPI). Les autres modifications ne se valident pas encore dans la V3.
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM) et la dissolution (DISS). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL), dénomination (DENO)…
 erreur: Évènements › Date d'effet = « Évènements › Date d'effet » est obligatoire.
 erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
 ---
@@ -133,3 +133,102 @@ valeur: Éditions › Sans annonce BODACC = true
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 contient: Facture prévue : 3 articles, 57,97
+---
+# LOT 44 -- DOMID : le dirigeant habite déjà à cette adresse (MARTIN Paul, 3 place des Dirigeants 38100 GRENOBLE) : refusé en rouge sur la voie
+# (jumeau : 14 boulevard des Déménagés, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › N° de voie = 3
+valeur: Adresse d'un dirigeant › Voie = Place des dirigeants
+valeur: Adresse d'un dirigeant › Code postal = 38100
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le dirigeant habite déjà à cette adresse : un changement d'adresse la change.
+erreur: Adresse d'un dirigeant › Voie = Le dirigeant habite déjà à cette adresse : un changement d'adresse la change.
+---
+# DOMID : le dirigeant doit être inscrit au dossier, le code postal a cinq chiffres -- deux champs rouges à la fois (jumeaux : « PRPM ; Martin »
+# et 38000, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; INCONNU
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 380
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Adresse d'un dirigeant › Code postal = « 380 » n'est pas un code postal : cinq chiffres.
+erreur: Adresse d'un dirigeant › Dirigeant = Aucun dirigeant actif « PRPM » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+---
+# « Vérifier » d'un DOMID seul : ni dépôt d'actes ni annonce (2 articles, 50,71 TTC : 26-RCMPM + 26-44, comme 75 des 381 DOMID seules de
+# RIG_DEV, facture 26-019321 de D2608201517 sans ses articles des bénéficiaires effectifs ni de dépôt), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 38000
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 2 articles, 50,71
+---
+# CESM : la cessation ne se valide pas avec un transfert du siège, le devenir de l'établissement est un code de RIG v2 -- deux champs rouges
+# (jumeau : la cessation seule, devenir vide = fermé, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Cessation d'activité › Devenir de l'établissement principal = Démoli
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Nouveau siège › Voie = rue Nouvelle
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Cessation d'activité › Cessation totale d'activité (CESM) = La cessation d'activité ferme l'établissement principal que le transfert du siège recopie à la nouvelle adresse : validez le transfert dans une autre modification.
+erreur: Cessation d'activité › Devenir de l'établissement principal = « Démoli » n'est pas un devenir de l'établissement : « Fermé », « Supprimé », « Vendu », « Autre ».
+---
+# « Vérifier » d'une CESM seule : l'annonce sans dépôt d'actes (3 articles, 166,71 TTC : 26-RCMPM + 26-44 + 833, la facture 26-015841 de la
+# CESM D2606500664 de RIG_DEV), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 3 articles, 166,71
+---
+# DISS : le journal d'annonces légales est un code de JOURNAL_ANNONCES, sa date de parution n'est pas après le jour, la liquidation chez le
+# liquidateur en exige un -- trois champs rouges à la fois (jumeaux : AF.FR, le 02/12/2026, au siège, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Dissolution › Dissolution (DISS) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Dissolution › Journal d'annonces légales = XXX
+valeur: Dissolution › Date de parution au JAL = 2099-01-01
+valeur: Dissolution › Lieu de liquidation = Adresse du liquidateur
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dissolution › Journal d'annonces légales = Le journal « XXX » n'existe pas dans RIG v2 (JOURNAL_ANNONCES) : saisissez son code (AF.FR, INFO…).
+erreur: Dissolution › Date de parution au JAL = La date de parution au JAL doit être antérieure ou égale à la date du jour.
+erreur: Dissolution › Lieu de liquidation = Aucun liquidateur (fonction LIQ) n'est nommé dans « Dirigeants » : nommez-le, ou choisissez « Siège » ou « Autre adresse ».
+---
+# Le dirigeant qui change de fonction : la nouvelle fonction est un code de FONCTION_DIRIGEANT (jumeau : « GERAN ; Leroy ; LIQ », Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Dirigeants › Dirigeants qui changent de fonction = GERAN ; Leroy ; XYZ
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
+erreur: Dirigeants › Dirigeants qui changent de fonction = La fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).

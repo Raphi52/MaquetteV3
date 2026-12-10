@@ -201,8 +201,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
             ],
         },
         // MB1 « Modification société commerciale principale » (MODELE_PROCESSUS 1181, 44 étapes : extrait RIG_DEV du chef conv-687 du 07/12/2026 ;
-        // lot 32 du plan-0b5d53ce). Les trois évènements les plus demandés que la V3 sait écrire (DSTE 3 826, TSSEP 1 252, CAPI 1 040 des MB1
-        // validées depuis 2025) ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/EcrivainModificationRcs.cs, NON REPRIS).
+        // lots 32 et 44 du plan-0b5d53ce). Les évènements que la V3 sait écrire : DSTE 3 826, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251,
+        // CAPI 1 040 des 11 597 MB1 validées depuis 2025 ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/
+        // EcrivainModificationRcs.cs, NON REPRIS).
         new DescripteurEcran
         {
             Code = "PROC_MB1", Titre = "Modification d'une société", Sujet = "modifications de sociétés",
@@ -223,13 +224,15 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Dossier RCS", "Le dossier modifié : celui que la demande porte (vide), sinon son numéro de gestion. Ce doit être une société commerciale immatriculée à titre principal (type B1).", false,
                     "Numéro de gestion"),
                 // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
-                // sa section (Dirigeants, Nouveau siège, Capital), qui montre alors ses champs.
-                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital. Chaque évènement est inscrit, mentionné et publié au BODACC. Les autres modifications (dissolution, cessation, adresse d'un dirigeant, statuts…) ne se valident pas encore dans la V3.", true,
+                // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution), qui montre alors ses champs.
+                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. C'est aussi la date de cessation d'une cessation d'activité et la date de dissolution d'une dissolution. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital, l'adresse d'un dirigeant, la cessation d'activité, la dissolution. Chaque évènement est inscrit et mentionné ; il est publié au BODACC, sauf l'adresse d'un dirigeant. Les autres modifications (statuts, forme, dénomination, activité…) ne se valident pas encore dans la V3.", true,
                     Champ.Date("Date d'effet").Requis()),
-                // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P ») et le nouveau (« N »).
-                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) ». Un dirigeant qui part : une ligne par dirigeant, « fonction ; nom » (code de RIG v2 : PRPM président, DG directeur général, GER gérant…), tel qu'il est inscrit au dossier. Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou plus de 90 ans est signalé. Chaque nouveau dirigeant part au casier judiciaire.", false,
+                // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
+                // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
+                Marche("Dirigeants", "Cochez « Modification des dirigeants (DSTE) ». Un dirigeant qui part : une ligne par dirigeant, « fonction ; nom » (code de RIG v2 : PRPM président, DG directeur général, GERAN gérant…), tel qu'il est inscrit au dossier. Un dirigeant qui change de fonction (le gérant qui devient liquidateur d'une dissolution) : une ligne « fonction ; nom ; nouvelle fonction » (GERAN ; DUPONT ; LIQ). Un nouveau dirigeant, personne physique : cochez « Nouveau dirigeant », puis sa fonction, son identité, sa naissance et son domicile ; moins de 18 ans ou plus de 90 ans est signalé. Chaque nouveau dirigeant part au casier judiciaire.", false,
                     Champ.Case("Modification des dirigeants (DSTE)"),
                     Champ.Zone("Dirigeants qui partent") with { VisibleSi = "Modification des dirigeants (DSTE)" },
+                    Champ.Zone("Dirigeants qui changent de fonction") with { VisibleSi = "Modification des dirigeants (DSTE)" },
                     Champ.Case("Nouveau dirigeant") with { VisibleSi = "Modification des dirigeants (DSTE)" },
                     Champ.Texte("Fonction").Requis() with { VisibleSi = "Nouveau dirigeant" },
                     Champ.Texte("Civilité").Requis() with { VisibleSi = "Nouveau dirigeant" },
@@ -260,12 +263,39 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Montant("Nouveau capital") with { VisibleSi = "Modification du capital (CAPI)" },
                     Champ.Texte("Monnaie") with { VisibleSi = "Modification du capital (CAPI)" },
                     Champ.Case("Capital variable") with { VisibleSi = "Modification du capital (CAPI)" }),
+                // 2RDIR_S1 : la nouvelle adresse personnelle d'un dirigeant inscrit (DOMID), écrite sur sa ligne (DRGNT_MODIF_DIRIGEANT_CFE « M »).
+                Marche("Adresse d'un dirigeant", "Cochez « Adresse d'un dirigeant (DOMID) », puis le dirigeant qui déménage, « fonction ; nom » tel qu'il est inscrit au dossier (PRPM ; DUPONT), et sa nouvelle adresse personnelle : la voie, le code postal (cinq chiffres) et la commune sont obligatoires, et elle doit changer. Ce changement est inscrit et mentionné ; RIG v2 ne le publie pas au BODACC.", false,
+                    Champ.Case("Adresse d'un dirigeant (DOMID)"),
+                    Champ.Texte("Dirigeant").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("N° de voie") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Type de voie") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Voie").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Complément d'adresse") with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Code postal").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" },
+                    Champ.Texte("Commune").Requis() with { VisibleSi = "Adresse d'un dirigeant (DOMID)" }),
+                // CESM : la date de cessation du dossier (DSSRC_DATE_CESSATION, état « en sommeil ») et l'établissement principal fermé (AEPM).
+                Marche("Cessation d'activité", "Cochez « Cessation totale d'activité (CESM) » : la société cesse toute activité sans disparaître. La date de cessation est la date d'effet ; le dossier passe « en sommeil » et l'établissement principal est fermé. Choisissez ce qu'il devient (vide : fermé). Une société dont l'activité a déjà cessé est refusée.", false,
+                    Champ.Case("Cessation totale d'activité (CESM)"),
+                    Champ.Liste("Devenir de l'établissement principal", "Fermé", "Supprimé", "Vendu", "Autre") with { VisibleSi = "Cessation totale d'activité (CESM)" }),
+                // DISS : la date de dissolution, le lieu de liquidation et le journal d'annonces légales de l'inscrit PM (INSPM_*). Le liquidateur se
+                // saisit dans « Dirigeants » (le gérant qui devient liquidateur, ou un nouveau dirigeant LIQ).
+                Marche("Dissolution", "Cochez « Dissolution (DISS) » : la date de dissolution est la date d'effet. Le journal d'annonces légales (son code de RIG v2 : AF.FR, INFO…) et la date de parution de l'avis sont obligatoires. Le lieu de liquidation est le siège (vide), l'adresse du liquidateur, ou une autre adresse à saisir ici. Le liquidateur se nomme dans « Dirigeants » : le gérant qui devient liquidateur (GERAN ; DUPONT ; LIQ), ou un nouveau dirigeant de fonction LIQ. Une société déjà dissoute est refusée.", false,
+                    Champ.Case("Dissolution (DISS)"),
+                    Champ.Texte("Journal d'annonces légales").Requis() with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Date("Date de parution au JAL").Requis() with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Liste("Lieu de liquidation", "Siège", "Adresse du liquidateur", "Autre adresse") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("N° de voie") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Type de voie") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Voie") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Complément d'adresse") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Code postal") with { VisibleSi = "Dissolution (DISS)" },
+                    Champ.Texte("Commune") with { VisibleSi = "Dissolution (DISS)" }),
                 // RCSMOPMP22 « Facturation sur modification PM principale » : écrite par FacturationV2.cs (lot 3).
-                Marche("Facturation", "Une modification est toujours facturée au client choisi (son abrégé). Articles : « Vérifier » les calcule comme RIG v2 (modification d'une personne morale, inscription modificative, dépôt des actes, taxe BODACC si l'annonce est publiée) et les pose ici, modifiables avant « Valider ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client.", true,
+                Marche("Facturation", "Une modification est toujours facturée au client choisi (son abrégé). Articles : « Vérifier » les calcule comme RIG v2 (modification d'une personne morale, inscription modificative, taxe BODACC si l'annonce est publiée, dépôt des actes si un évènement en dépose : pas pour l'adresse d'un dirigeant ni la cessation seules) et les pose ici, modifiables avant « Valider ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client.", true,
                     Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
                     "N° de titre", "Banque", "Payeur"),
                 // Les éditions « lot un » d'une MB1 validée dans RIG_DEV et l'annonce BODACC (4RBOD, étape conditionnelle).
-                Marche("Éditions", "À la validation, la modification met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (trois exemplaires) et le certificat de dépôt des actes. L'annonce BODACC de la modification est posée pour le flux BODACC de RIG v2. Cochez « Sans … » pour en retirer une.", false,
+                Marche("Éditions", "À la validation, la modification met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (trois exemplaires) et, si des actes sont déposés, le certificat de dépôt des actes. L'annonce BODACC de la modification est posée pour le flux BODACC de RIG v2 (pas pour l'adresse d'un dirigeant seule). Cochez « Sans … » pour en retirer une.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt"),
                     Champ.Case("Sans annonce BODACC")),
                 // 5RCR_1 « éléments attendus, avis de rejet » et 9RMJ21 « traiter décision rejet attendre formalité », REJETRCS et RCSMOPMR22.
@@ -277,10 +307,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
             [
                 Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
                 Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
-                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 6),
-                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 8),
-                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 8),
-                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 6),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 9),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 11),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 11),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 9),
             ],
         },
     ];
