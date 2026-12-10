@@ -34,6 +34,12 @@ public static class AnalyseurIndex
     public const string Entreprise = "entreprise", Etablissement = "etablissement", Partie = "partie", Dirigeant = "dirigeant",
                         DossierJudiciaire = "dossier_judiciaire";
 
+    /// <summary>Tous les types de fiche, dans l'ordre des types du classement.</summary>
+    public static readonly IReadOnlyList<string> Types = [Entreprise, Etablissement, Dirigeant, Partie, DossierJudiciaire];
+
+    /// <summary>Ce qu'une recherche voit d'un greffe : ses fiches de ces <paramref name="Types"/>, ou toutes (null).</summary>
+    public sealed record Visibilite(string Greffe, IReadOnlyCollection<string>? Types = null);
+
     /// <summary>Les paliers du classement (champ « correspondance » d'un resultat).</summary>
     public const string Exact = "exact", Debut = "debut", Approchant = "approchant";
 
@@ -147,10 +153,15 @@ public static class AnalyseurIndex
         };
     }
 
-    /// <summary>LA requete de la recherche nationale : <paramref name="texte"/> tel que tape, les <paramref name="taille"/>
-    /// premiers resultats, limites aux <paramref name="greffes"/> autorises (le filtre des droits, pose par le SERVEUR ;
-    /// null = aucun filtre, pour l'outil et le banc).</summary>
+    /// <summary>LA requete de la recherche nationale, limitee aux <paramref name="greffes"/> nommes (toutes leurs fiches) ;
+    /// null = aucun filtre, pour l'outil et le banc.</summary>
     public static string Requete(string texte, int taille, IReadOnlyCollection<string>? greffes = null)
+        => Requete(texte, taille, greffes?.Select(g => new Visibilite(g)).ToList());
+
+    /// <summary>LA requete de la recherche nationale : <paramref name="texte"/> tel que tape, les <paramref name="taille"/>
+    /// premiers resultats, limites a ce que <paramref name="visibles"/> laisse voir, greffe par greffe et type par type (le
+    /// filtre des droits, pose par le SERVEUR ; null = aucun filtre). Une liste vide ne laisse rien voir.</summary>
+    public static string Requete(string texte, int taille, IReadOnlyCollection<Visibilite>? visibles)
     {
         var q = texte.Trim();
         var paliers = new JsonArray
@@ -180,8 +191,20 @@ public static class AnalyseurIndex
                     }.Concat(OrdreDesTypes.Select(t => (JsonNode)Constant(new JsonObject { ["term"] = new JsonObject { ["type"] = t.Type } }, t.Bonus))).ToArray()),
             },
         };
-        if (greffes is not null)
-            requete["bool"]!["filter"] = new JsonArray(new JsonObject { ["terms"] = new JsonObject { ["greffe"] = new JsonArray(greffes.Select(g => (JsonNode)g!).ToArray()) } });
+        // Le filtre (sans effet sur le score) : une fiche passe si son greffe est visible ET, quand le greffe ne l'est qu'en
+        // partie, si son type en est.
+        if (visibles is not null)
+            requete["bool"]!["filter"] = new JsonArray(new JsonObject
+            {
+                ["bool"] = new JsonObject
+                {
+                    ["should"] = new JsonArray(visibles.Select(v => (JsonNode)(v.Types is null
+                        ? Terme("greffe", v.Greffe)
+                        : new JsonObject { ["bool"] = new JsonObject { ["filter"] = new JsonArray(Terme("greffe", v.Greffe),
+                              new JsonObject { ["terms"] = new JsonObject { ["type"] = new JsonArray(v.Types.Select(t => (JsonNode)t!).ToArray()) } }) } })).ToArray()),
+                    ["minimum_should_match"] = 1,
+                },
+            });
         return new JsonObject
         {
             ["size"] = taille,
@@ -189,6 +212,7 @@ public static class AnalyseurIndex
             ["query"] = requete,
         }.ToJsonString();
 
+        static JsonObject Terme(string champ, string valeur) => new() { ["term"] = new JsonObject { [champ] = valeur } };
         static JsonObject Constant(JsonObject filtre, double boost) =>
             new() { ["constant_score"] = new JsonObject { ["filter"] = filtre, ["boost"] = boost } };
         static JsonObject Palier(double boost, string nom, params JsonObject[] clauses) => new()
