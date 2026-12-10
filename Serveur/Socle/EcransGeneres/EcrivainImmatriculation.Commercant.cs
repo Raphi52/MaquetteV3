@@ -126,7 +126,7 @@ internal sealed partial class EcrivainImmatriculation
             DemandeRecue? demande = null;
             if (S(EtapeDemande, ChampDemande) is { Length: > 0 } numeroDemande)
             {
-                var (lue, refusDemande) = await DemandeAsync(geste, numeroDemande, ct, commercant: true);
+                var (lue, refusDemande) = await DemandeAsync(geste, numeroDemande, ct, FormaliteCommercant);
                 if (lue is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
                 demande = lue;
             }
