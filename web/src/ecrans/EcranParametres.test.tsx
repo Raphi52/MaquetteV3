@@ -92,6 +92,20 @@ describe('etatDe, lignesDe, gestePrincipal', () => {
     expect(sc[1]!.detail).toBe('172.20.4.90 · rigedition2.amitel.local · RICOH IM C3000')
   })
 
+  it('apres une recherche : seuls les scanners qu\'elle a trouves restent ; un scanner du greffe teste muet garde sa ligne d\'appareil', () => {
+    const trouve: AppareilPropose = { ...imprimante, adresse: '192.0.2.10', sorte: 'Scanner', libelle: 'Accueil', nomGreffe: accueil.nom,
+      etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ok('Activé')] }
+    const testeMuet: AppareilPropose = { ...imprimante, adresse: '192.0.2.11', sorte: 'Scanner', libelle: 'RCS muet', nomGreffe: rcs.nom,
+      etapes: [ko('Réseau', MUET), inconnu('Pilote'), ok('Déclaré'), ok('Activé')], gestes: ['tester'] }
+    const detectes = lignesDe('scanners', vue.scanners, [trouve, testeMuet, imprimante], true)
+    expect(detectes.map((l) => l.libelle)).toEqual(['Accueil — Canon DR-S150', 'RCS muet'])
+    expect(detectes[0]!.scanner).toBe(accueil)
+    expect(detectes[1]!.appareil).toBe(testeMuet)
+    // Sans le filtre (avant toute recherche, ou « Montrer ») : tout le pont.
+    expect(lignesDe('scanners', vue.scanners, [trouve], false)).toHaveLength(4)
+    expect(lignesDe('imprimantes', vue.scanners, [trouve, imprimante], true).map((l) => l.libelle)).toEqual(['RICOH IM C3000'])
+  })
+
   it('Entree joue le geste de l\'etape qui bloque ; un scanner pret se choisit ; rien sinon', () => {
     const toutes = lignesDe('scanners', [accueil, judiciaire, rcs, poste, etage], [])
     const parNom = (n: string) => toutes.find((l) => l.libelle === n)!
@@ -268,13 +282,42 @@ describe('EcranParametres', () => {
     expect(ricoh.querySelector('.rig-parametres__detail')!.textContent).toBe('172.20.4.89 · rigedition2.amitel.local')
     expect(ricoh.querySelector('.rig-parametres__bloque')!.textContent).toBe('Bloque à Déclaré — Inconnue de RIG pour ce greffe.')
     expect(ricoh.querySelector('.rig-parametres__suite')!.textContent).toMatch(/^Déclarez-la dans les imprimantes du greffe/)
-    // L'imprimante ne s'ajoute pas aux scanners.
-    expect(compteurs(onglet(/^Scanners/))).toBe('1 prêts2 à régler1 introuv.')
+    // L'imprimante ne s'ajoute pas aux scanners, et les quatre scanners du pont, que la recherche n'a pas trouves, sont masques.
+    expect(compteurs(onglet(/^Scanners/))).toBe('0 prêts0 à régler0 introuv.')
+    expect(screen.getByRole('button', { name: 'Montrer les 4 scanner(s) non détecté(s)' })).toBeTruthy()
 
     // Finie : la relecture s'arrete.
     const avant = lectures
     await new Promise((r) => setTimeout(r, 900))
     expect(lectures).toBe(avant)
+  })
+
+  it('apres la recherche, seuls les scanners trouves sur le reseau ; « Montrer » remontre les non detectes, et les remasque', async () => {
+    const trouve: AppareilPropose = { ...imprimante, adresse: '192.0.2.12', sorte: 'Scanner', libelle: 'Judiciaire', nomGreffe: judiciaire.nom,
+      etapes: judiciaire.etapes!, gestes: ['activer'] }
+    pont({
+      'EcranParametres.EtatRecherche': (): VueRecherche =>
+        ({ plages: '172.20.4.0/22', total: 1022, faites: 1022, appareils: [trouve, imprimante], autres: 3, finie: true, echec: null }),
+    })
+    const { container } = render(<EcranParametres />)
+    // La recherche deja faite (elle survit a la fermeture de l'ecran) : le scanner du greffe trouve a son adresse, rien d'autre.
+    await waitFor(() => expect(noms(container)).toEqual(['Judiciaire — Canon DR-S150']))
+    expect(compteurs(onglet(/^Scanners/))).toBe('0 prêts1 à régler0 introuv.')
+    // Sa ligne reste celle du pont : « Activer » vise son nom de pilote.
+    expect(screen.getByRole('button', { name: /^Activer/ })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Montrer les 3 scanner(s) non détecté(s)' }))
+    expect(noms(container)).toEqual(['Accueil — Canon DR-S150', 'Judiciaire — Canon DR-S150', 'HP Scan', 'Service RCS — Canon DR-S350NW'])
+    fireEvent.click(screen.getByRole('button', { name: 'Seulement ce qui est détecté' }))
+    expect(noms(container)).toEqual(['Judiciaire — Canon DR-S150'])
+
+    // Aucun scanner trouve : la liste le dit, au lieu de « le greffe n'en declare pas ».
+    retirerFauxPont()
+    cleanup()
+    pont({ 'EcranParametres.EtatRecherche': (): VueRecherche =>
+      ({ plages: '172.20.4.0/22', total: 1022, faites: 1022, appareils: [imprimante], autres: 0, finie: true, echec: null }) })
+    const vide = render(<EcranParametres />)
+    await waitFor(() => expect(vide.container.querySelector('.rig-parametres__liste .rig-vide')?.textContent).toBe('Aucun scanner trouvé sur ces plages.'))
   })
 
   it('Entree dans « Plages d\'adresses » lance la recherche, F5 aussi depuis la liste (ClavierCheck) ; une lettre dans le champ reste au champ', async () => {

@@ -14,7 +14,8 @@
 // « Activer » (agent d'Amitel). Le bouton « Rechercher les scanners et imprimantes » parcourt les plages d'adresses (proposees par le
 // pont : le reseau de ce poste et celui des scanners du greffe ; modifiables) ; l'ecran relit l'etat toutes les 400 ms et montre les
 // appareils au fur et a mesure. « Ajouter par adresse » teste une seule adresse et l'ajoute, meme si ce n'est ni un scanner ni une
-// imprimante.
+// imprimante. Une fois la recherche lancee, la liste ne montre QUE ce qu'elle a trouve sur le reseau (demande du 10/12/2026) : les
+// scanners declares au greffe ou installes sur ce poste qu'elle n'a pas trouves sont masques, un bouton les remontre (lignesDe).
 //
 // LA MISE EN PAGE (/draft de conv-2429, 10/12/2026 : « implémenter 3+5 », tour 5 « Anneaux + Accordéon ») :
 //   - de la 3 « Bandeau d'anneaux » : une bande sombre au-dessus de la liste porte les deux onglets, Scanners et Imprimantes ;
@@ -156,12 +157,22 @@ function etatAppareil(a: AppareilPropose): EtatLigne {
   return a.sorte === 'Autre' && e === 'pret' ? 'regler' : e
 }
 
+/** Les scanners du greffe que la recherche a trouves sur le reseau : le nom de pilote (nomGreffe) des appareils qui repondent. */
+export function scannersDetectes(appareils: AppareilPropose[]): Set<string> {
+  return new Set(appareils.filter((a) => a.nomGreffe && etatDe(a.etapes, null) !== 'introuvable').map((a) => a.nomGreffe!))
+}
+
 /** Les lignes d'un onglet, triees par etat (prets, a regler, introuvables), dans l'ordre du pont a l'interieur d'un etat.
- *  Un appareil trouve qui est deja un scanner du greffe (nomGreffe) n'est pas repete : la ligne du pont le porte. */
-export function lignesDe(onglet: Onglet, scanners: ScannerPropose[], appareils: AppareilPropose[]): LigneAppareil[] {
+ *  Un appareil trouve qui est deja un scanner du greffe (nomGreffe) n'est pas repete : la ligne du pont le porte.
+ *  <seulementDetectes> (apres une recherche) : la liste ne garde que ce que la recherche a trouve sur le reseau -- les scanners du
+ *  pont (declares au greffe, installes sur ce poste) ne restent que si elle les a trouves a leur adresse (demande du 10/12/2026 :
+ *  « faut que la recherche me ressorte que les trucs détectés dans mon réseau » ; la table SCANNER de RIG_DEV en declare 50). */
+export function lignesDe(onglet: Onglet, scanners: ScannerPropose[], appareils: AppareilPropose[], seulementDetectes = false): LigneAppareil[] {
   const lignes: LigneAppareil[] = []
+  const detectes = seulementDetectes ? scannersDetectes(appareils) : null
+  const gardes = detectes ? scanners.filter((s) => detectes.has(s.nom)) : scanners
   if (onglet === 'scanners') {
-    for (const s of scanners) {
+    for (const s of gardes) {
       const etapes = s.etapes ?? []
       lignes.push({
         cle: `s|${s.groupe}|${s.nom}`, libelle: s.libelle, detail: s.libelle !== s.nom ? s.nom : '', etapes, motif: s.motif,
@@ -169,7 +180,7 @@ export function lignesDe(onglet: Onglet, scanners: ScannerPropose[], appareils: 
       })
     }
   }
-  const connus = new Set(scanners.map((s) => s.nom))
+  const connus = new Set(gardes.map((s) => s.nom))
   for (const a of appareils) {
     if (!SORTES[onglet].includes(a.sorte)) continue
     if (onglet === 'scanners' && a.nomGreffe && connus.has(a.nomGreffe)) continue
@@ -295,10 +306,20 @@ export function EcranParametres() {
 
   const scanners = useMemo(() => vue?.scanners ?? [], [vue])
   const appareils = useMemo(() => recherche?.appareils ?? [], [recherche])
+  // Une recherche lancee (ou en cours) : la liste ne montre que ce qu'elle a trouve sur le reseau, sauf si l'agent demande le reste.
+  const [toutMontrer, setToutMontrer] = useState(false)
+  const rechercheFaite = (recherche?.total ?? 0) > 0
+  const filtre = rechercheFaite && !toutMontrer
   const parOnglet = useMemo(() => ({
-    scanners: lignesDe('scanners', scanners, appareils),
-    imprimantes: lignesDe('imprimantes', scanners, appareils),
-  }), [scanners, appareils])
+    scanners: lignesDe('scanners', scanners, appareils, filtre),
+    imprimantes: lignesDe('imprimantes', scanners, appareils, filtre),
+  }), [scanners, appareils, filtre])
+  // Les scanners du pont que la recherche n'a pas trouves (declares au greffe, installes sur ce poste) : masques par le filtre.
+  const nonDetectes = useMemo(() => {
+    if (!rechercheFaite) return 0
+    const detectes = scannersDetectes(appareils)
+    return scanners.filter((s) => !detectes.has(s.nom)).length
+  }, [rechercheFaite, scanners, appareils])
   const lignes = parOnglet[onglet]
   const actuel = scanners.find((s) => s.nom === choisi)
 
@@ -495,6 +516,12 @@ export function EcranParametres() {
               {` · ${appareils.length} appareil(s)`}
               {recherche.autres > 0 && ` · ${recherche.autres} autre(s) écarté(s) (postes, serveurs)`}
             </span>
+            {nonDetectes > 0 && (
+              <button className="rig-bouton rig-bouton--plat rig-parametres__non-detectes" aria-pressed={toutMontrer}
+                      onClick={() => setToutMontrer((t) => !t)}>
+                {toutMontrer ? 'Seulement ce qui est détecté' : `Montrer les ${nonDetectes} scanner(s) non détecté(s)`}
+              </button>
+            )}
           </div>
         )}
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Scanners" />
@@ -536,7 +563,9 @@ export function EcranParametres() {
             {onglet === 'imprimantes'
               ? (recherche === null ? 'Lancez la recherche (F5) : les imprimantes se trouvent sur le réseau.'
                 : tourne ? 'Recherche en cours…' : 'Aucune imprimante trouvée sur ces plages.')
-              : 'Aucun scanner : le greffe n\'en déclare pas et Windows n\'en connaît aucun sur ce poste.'}
+              : filtre
+                ? (tourne ? 'Recherche en cours…' : 'Aucun scanner trouvé sur ces plages.')
+                : 'Aucun scanner : le greffe n\'en déclare pas et Windows n\'en connaît aucun sur ce poste.'}
           </p>
         )}
         {lignes.map((l) => {
