@@ -174,6 +174,33 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// B1_C (48 refus B1_T depuis 2025 : ARECLAREJ_9_IMP, ARECLARET_23/22/24, FACT_3_IMP rang 8, ILRARRET_1_IMP rang 9).
 ///
 /// L'IMMATRICULATION D'UN COMMERCANT (A1_C) a son ecran, « Immatriculation d'un commerçant » : EcrivainImmatriculation.Commercant.cs.
+/// L'IMMATRICULATION SECONDAIRE (B2) a son ecran, « Immatriculation secondaire d'une société » : EcrivainImmatriculation.Secondaire.cs.
+///
+/// LA TRANSFORMATION D'UNE IMMATRICULATION SECONDAIRE EN PRINCIPALE (MB2B1, MODELE_PROCESSUS 1189, categorie 1013 ; lot 34, 10/12/2026) : une societe
+/// qui a deja une immatriculation secondaire (B2) dans le greffe y transfere son siege. Ses 42 etapes sont celles d'un transfert (1RMATABCD, 2RDAS,
+/// 2RACT_S, 1REXEPM, 2RIPM_1, 2RPAC_2, 2RDIR_S1, BEEFFECTIF, ETB_SIEGE, ETB_PCPEC, 2RIHR_1, 4R1, 4RNOT_XML, 4RBOD, 9RMJ01, RCSMOPMP1, FactuBE...) :
+/// l'ecran la saisit comme un B1_T, case « Transformation » cochee (reprise d'office d'une demande MB2B1), sur le dossier B2 du SIREN (etat 1). Mesure
+/// dans RIG_DEV le 09/12/2026 (chef conv-687, lot34\q-b2-rigdev.sql et .txt : la MB2B1 D2604100459, 6981987, dossier 178622, actions 1540707 et
+/// 1546091, facture 26-015448, annonce 742195 ; et le profil des 35 MB2B1 validees depuis 2025) ; sources VB6 : ULT_STHEVENON_2\ULT_R0SISECOND.cls:77,
+/// :162 (« MB2B1 : le siege est transfere dans le ressort du greffe »), ULT_CPETIOT\modFctBodacc.bas:1255 (le siege HRM, HRP ou SPM d'une MB2B1),
+/// ULT_CPETIOT\ULT_GERBODIMR.cls:860-877 et :2296-2310 (SEPR : BodaccTransfertSiege, descriptif « Nouveau siège. »),
+/// ULT_JCORRADI_RCS\ULT_CODETARIF3.cls:17 (les codes tarif de MB2B1). Ce que la validation ecrit, en plus ou a la place d'un transfert :
+///   - le DOSSIER du B2 et son ENTREPRISE sont repris (ni numero de gestion RGB, ni dossier neuf) : type B1, meme numero, meme motif, meme date
+///     d'immatriculation, mis a jour le jour ; l'entreprise au nouveau siege ; l'INSCRIT PM du B2 complete (denomination, duree, cloture...) ;
+///   - l'inscription M (F26/007996) ; les evenements SEPR « Immat secondaire devient ppale du <effet> » (objet du depot) puis TEPMH ; les mentions SEPR
+///     (non diffusable : 34 sur 34) et TEPPM (diffusable), numerotees a la suite de celles du dossier ; les statuts mis a jour (STMJ) ;
+///   - le siege hors ressort HRM du B2 devient l'ancien siege AHRM (supprime, etat CFE T, clos par l'action : 441965) -- pas d'ASM ; l'etablissement
+///     secondaire EC a l'adresse du nouveau siege devient AEC (supprime, etat S : 451390), remplace par l'EPM ; SPM et EPM neufs SANS NIC ; l'AEPM au
+///     greffe d'origine, comme un transfert ;
+///   - la facture RCSMOPMP1 : le titre RCMPM commente de la denomination, 21-44, la taxe BODACC sans prix (833 : 30 sur 35), 21-52 (35 sur 35), puis la
+///     notification au greffe d'origine (ArticlesNotification) et FactuBE (21-BEEMOD, 21-84-2, 801 : 34 sur 35) ; le refus, RCRET avec l'avis 9 (7 sur 7) ;
+///   - l'annonce B0003 d'une modification (BodaccV2.EcrireModificationAsync : « Nouveau siège. », la denomination, le siege neuf ; 30 sur 35) ;
+///   - les editions EFORMA1_1_IMP (1), FACT_3_IMP (2), KBISXML_2_PDF (2), KBISXML_1_PDF (3, trois exemplaires), CDAS_1_IMP (6), differees, et la
+///     notification ANOTIF_1_IMP (9) non differee, regle NOTIF_IG (35 sur 35).
+///   NON REPRIS (le message le dit) : les modifications simultanees que 14 des 35 MB2B1 portent (TSSM 9, MSTA 8, DSTE 7, DOMID 5, CAPI 3, DENO 3...),
+///   a faire par « Modification d'une société » ; les immatriculations hors ressort des autres etablissements secondaires (HORS_RESSORT, 2RIHR_1 : 10
+///   lignes B2 sur 35 MB2B1) ; plusieurs greffes notifies (24-47 et 24-49 en quantite 2 sur 26-015448). La saisie que le guichet unique pose dans une
+///   MB2B1 n'est pas relevee (aucune MB2B1 ouverte avec sa saisie, lot34\q11.sql) : la demande reprend son dossier B2 (RepriseSecondaireAsync).
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
@@ -188,10 +215,15 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// Lu dans RIG_DEV le 08/12/2026 (relevés du chef conv-687) : l'action d'une B1_T porte B1_T, celle d'une A1_C porte A1_C (action 1550498
     /// de la demande 7035488) ; leurs refus se facturent comme ceux d'une B1_C (titres RCREJ et RCRET et leur composition : refus B1_T
     /// D2605400965, refus A1_C D2607900022).</summary>
-    private sealed record Formalite(string Code, string TypeRcs, bool PersonnePhysique);
+    /// <param name="RefusAvecAvis">Le refus facture le titre RCRET AVEC sa composition (26-1, 806 et l'avis 26-9) : une B1_C (refus D2607700107),
+    /// une B2 (33 des 46 B2 refusées depuis 2025 portent 24-9) et une MB2B1 (7 sur 7) ; une B1_T ou une A1_C, sans l'avis (refus D2605400965 et
+    /// D2607900022). Relevé RIG_DEV du chef conv-687 (lot 34, 09/12/2026, lot34\q-b2-rigdev.txt, section E).</param>
+    private sealed record Formalite(string Code, string TypeRcs, bool PersonnePhysique, bool RefusAvecAvis = false);
 
-    private static readonly Formalite Creation = new(CodeProcessus, "B1", false), ParTransfert = new(LecteurImmatriculation.CodeTransfert, "B1", false),
-                                      FormaliteCommercant = new(LecteurImmatriculation.CodeCommercant, "A1", true);
+    private static readonly Formalite Creation = new(CodeProcessus, "B1", false, RefusAvecAvis: true), ParTransfert = new(LecteurImmatriculation.CodeTransfert, "B1", false),
+                                      FormaliteCommercant = new(LecteurImmatriculation.CodeCommercant, "A1", true),
+                                      Secondaire = new(LecteurImmatriculation.CodeSecondaire, "B2", false, RefusAvecAvis: true),
+                                      Transformation = new(LecteurImmatriculation.CodeTransformation, "B1", false, RefusAvecAvis: true);
 
     // Les etapes et champs du descripteur PROC_IMMAT (Pont/EcransGeneres/Formalites.cs), au mot pres.
     internal const string EtapeDemande = "Demande reçue", EtapeDossier = "Dossier RCS", EtapeEntreprise = "Entreprise",
@@ -238,6 +270,18 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                           ChampAutreAdresse = "Ancien établissement principal à une autre adresse", ChampPrincipalVoie = "Ancien établissement principal — voie",
                           ChampPrincipalCp = "Ancien établissement principal — code postal", ChampPrincipalCommune = "Ancien établissement principal — commune",
                           ChampNotification = "Notification au greffe d'origine", ChampChequeGreffe = "Chèque à l'ordre du greffe extérieur";
+
+    /// <summary>La transformation d'une immatriculation secondaire du greffe en immatriculation principale (MB2B1, lot 34) : sa case, sous celle du
+    /// transfert (le siège vient d'un autre ressort, comme une B1_T, mais la société a déjà un dossier secondaire B2 ici), son code et ses
+    /// évènements -- SEPR « Immat secondaire devient ppale », objet du dépôt, puis TEPMH ; mentions SEPR (non diffusable) et TEPPM (diffusable) :
+    /// demande D2604100459 de RIG_DEV (7 sur 7 évènements et mentions de 35 MB2B1 validées depuis 2025).</summary>
+    internal const string CodeTransformation = LecteurImmatriculation.CodeTransformation;
+    internal const string ChampTransformation = "Transformation d'une immatriculation secondaire du greffe (MB2B1)";
+    internal const string EvenementTransformation = "SEPR";
+
+    /// <summary>Ce qu'une transformation ajoute aux « non repris » (voir LA TRANSFORMATION D'UNE IMMATRICULATION SECONDAIRE).</summary>
+    internal const string NonReprisTransformation = "Pour une transformation, non repris : les modifications simultanées (statuts, dirigeants, capital...) " +
+                                                    "et les immatriculations hors ressort des autres établissements secondaires (2RIHR_1).";
 
     /// <summary>Les champs de l'étape « Transfert depuis un autre ressort » (hors la case) : lus seulement pour un B1_T, refusés sinon.</summary>
     private static readonly string[] ChampsTransfert =
@@ -302,7 +346,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         GesteEcran.Cle(EtapeExercice, ChampCloture),
         .. new[] { ChampDateEffet, ChampBeneficiaires }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
         GesteEcran.Cle(EtapeBeneficiaires, ChampModalitesDetention),
-        .. new[] { ChampTransfert }.Concat(ChampsTransfert).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
+        .. new[] { ChampTransfert, ChampTransformation }.Concat(ChampsTransfert).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
         .. ReclamationRefusV2.Saisies,
@@ -425,10 +469,13 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             if (lue is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
             demande = lue;
         }
-        // Le type de la demande vient de son code : une B1_T, ou une formalite neuve dont la case « transfert » est cochee.
-        var transfert = demande?.Code == CodeTransfert || (demande is null && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)));
-        // La formalite : une creation (B1_C) ou un transfert (B1_T) ; son code est celui de la demande, de son action et de sa facture.
-        var formalite = transfert ? ParTransfert : Creation;
+        // Le type de la demande vient de son code : une B1_T, ou une formalite neuve dont la case « transfert » est cochee. Une MB2B1 (ou la case
+        // « transformation », sous celle du transfert) est un transfert du siege dans le ressort SUR le dossier secondaire B2 du greffe (lot 34).
+        var transformation = demande?.Code == CodeTransformation || (demande is null && Coche(Saisi(geste, EtapeTransfert, ChampTransformation)));
+        var transfert = transformation || demande?.Code == CodeTransfert || (demande is null && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)));
+        // La formalite : une creation (B1_C), un transfert (B1_T) ou une transformation (MB2B1) ; son code est celui de la demande, de son action
+        // et de sa facture.
+        var formalite = transformation ? Transformation : transfert ? ParTransfert : Creation;
         // La decision de l'etape « Réclamation ou refus » (GNOVALID, les boutons Rejeter, Retourner, Attendre) : la formalite n'est pas validee.
         // Une B1_T se decide comme une B1_C, sous son code (refus B1_T D2605400965 de RIG_DEV : RCREJ « PM <dénomination> », RCRET, leur composition).
         // fix-ok: cause mesuree (lot 29, 08/12/2026) -- DeciderAsync ecrivait le code B1_C (CreerDemandeAsync, action, rapport) : une decision sur un
@@ -443,7 +490,15 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
         if (demande is not null) reprises = await RepriseAsync(geste, demande, ct);
         // Une B1_T reprend sa case « transfert » ; une B1_C qui la coche est refusée (c'est une création, sa case n'a pas de sens).
-        if (demande?.Code == CodeTransfert) reprises[GesteEcran.Cle(EtapeTransfert, ChampTransfert)] = "true";
+        if (demande?.Code is CodeTransfert or CodeTransformation) reprises[GesteEcran.Cle(EtapeTransfert, ChampTransfert)] = "true";
+        if (demande?.Code == CodeTransformation)
+        {
+            reprises[GesteEcran.Cle(EtapeTransfert, ChampTransformation)] = "true";
+            await RepriseSecondaireAsync(geste, demande.Id, reprises, ct);
+        }
+        if (demande?.Code is CodeProcessus or CodeTransfert && Coche(Saisi(geste, EtapeTransfert, ChampTransformation)))
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampTransformation,
+                $"La demande est une {(demande.Code == CodeTransfert ? "immatriculation par transfert (B1_T)" : "création (B1_C)")} : décochez « {ChampTransformation} », ou validez une demande de transformation (MB2B1)."));
         if (demande?.Code == CodeProcessus && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)))
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampTransfert,
                 "La demande est une création (B1_C) : décochez « Immatriculation par transfert (B1_T) », ou validez une demande de transfert."));
@@ -493,11 +548,24 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         // 2. Le dossier : SIREN (G1SIR02) et disponibilite, date d'immatriculation.
         var siren = S(EtapeDossier, ChampSiren).Replace(" ", "", StringComparison.Ordinal);
+        // Une transformation (MB2B1) : le SIREN est celui d'une immatriculation secondaire (B2) en cours du greffe, dont le dossier devient
+        // principal -- son numéro de gestion et sa date d'immatriculation restent (dossier 178622 de RIG_DEV : 2021B01478, du 15/06/2021).
+        DossierSecondaire? secondaire = null;
         if (siren.Length == 0) Rouge(EtapeDossier, ChampSiren, Obligatoire($"{EtapeDossier} › {ChampSiren}"));
         else if (ControleSiren(siren) is { } refusSiren) Rouge(EtapeDossier, ChampSiren, refusSiren);
+        else if (transformation)
+        {
+            secondaire = await DossierSecondaireAsync(geste, siren, ct);
+            if (secondaire is null)
+                Rouge(EtapeDossier, ChampSiren, await DossierDuSirenAsync(geste, siren, ct) is { } autre
+                    ? $"Le SIREN {FormeLigne.Siren(siren)} est porté par le dossier {FormeLigne.NumeroGestion(autre)}, qui n'est pas une immatriculation secondaire (B2) en cours : la transformation (MB2B1) ne s'applique qu'à un dossier B2 du greffe."
+                    : $"Le SIREN {FormeLigne.Siren(siren)} n'est porté par aucune immatriculation secondaire (B2) du greffe : sans dossier B2, c'est une immatriculation par transfert (B1_T) ; décochez « {ChampTransformation} ».");
+        }
         else if (await DossierDuSirenAsync(geste, siren, ct) is { } existant)
             Rouge(EtapeDossier, ChampSiren, $"Le SIREN {FormeLigne.Siren(siren)} est déjà porté par le dossier {FormeLigne.NumeroGestion(existant)} du greffe : une immatriculation principale crée un dossier neuf.");
-        var immat = S(EtapeDossier, ChampImmat).Length > 0 ? LireDate(EtapeDossier, ChampImmat, false) : jour;
+        if (transformation && S(EtapeDossier, ChampImmat).Length > 0)
+            Rouge(EtapeDossier, ChampImmat, "Une transformation garde la date d'immatriculation du dossier secondaire (B2) : videz ce champ.");
+        var immat = secondaire is not null ? secondaire.Immatriculation : S(EtapeDossier, ChampImmat).Length > 0 ? LireDate(EtapeDossier, ChampImmat, false) : jour;
         if (immat > jour) Rouge(EtapeDossier, ChampImmat, "La date d'immatriculation doit être antérieure ou égale à la date du jour.");
 
         // 3. L'entreprise et son capital (VERIFCAPS).
@@ -844,13 +912,15 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
         // 8. L'annonce BODACC de la formalité, avant toute écriture : CCREB pour une création, ITRCB pour un transfert. Son type et son tarif donnent
         // la taxe de la facture (ULT_ADD_BOD1, par CodeArticleBodacc).
-        var (annonce, refusBodacc) = await BodaccV2.EvenementAsync(geste, transfert ? EvenementTransfert : EvenementCreation, ct);
+        // Une transformation : SEPR, l'annonce B0003 d'une modification « Nouveau siège. » (ULT_GERBODIMR.cls:860-877, BodaccTransfertSiege :2296-2310 ;
+        // annonce 742195 de la MB2B1 D2604100459, tarif 3, 116 EUR ; 30 des 35 MB2B1 validées depuis 2025 en portent une).
+        var (annonce, refusBodacc) = await BodaccV2.EvenementAsync(geste, transformation ? EvenementTransformation : transfert ? EvenementTransfert : EvenementCreation, ct);
         if (annonce is null) return IssueGeste.Refuser(refusBodacc!);
         foreach (var (cle, valeur) in Propositions())
             if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
 
         // La facture, tarifee a la date d'arrivee (RCSIMPMC1), avant toute ecriture.
-        var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", "B1", false, false, denomination, null);
+        var entite = new DepotsRcsV2.EntiteRcs(true, secondaire?.Id ?? 0, secondaire?.Gestion ?? "", "B1", false, false, denomination, secondaire?.Immatriculation);
         // La reponse a une reclamation facture aussi ses frais (REJETRCS « Dossier Rejeté au RCS » : le titre RCREJ et sa composition -- 911
         // des 933 B1_C validees apres une reclamation depuis le 01/06/2025 dans RIG_DEV). La declaration des beneficiaires effectifs jointe :
         // le titre BEIMM « Dépôt relatif au bénéficiaire effectif lors de l'immatriculation » et sa composition 84-1 (16,11 HT en 2026 : la
@@ -858,11 +928,24 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         // Les articles. Une création (RCSIMPMC1) : l'immatriculation par création (21-42, le 202 BIS de RIG v2) et la déclaration BE (21-BEIMM).
         // Un transfert (RCSIMPMT1) : l'immatriculation principale par transfert (21-40, le 202 de RIG v2) et sans titre BE : RIG_DEV n'en
         // porte aucun sur 3 024 B1_T validées (BEIMM 0). La taxe BODACC suit le tarif de l'annonce (834 pour le tarif 4 de l'ITRCB).
-        var articles = new List<FacturationV2.ArticleDemande> { new("21-RCIPM", 1, $"PM {denomination}") };
-        articles.Add(transfert ? new FacturationV2.ArticleDemande("21-40", 1) : new FacturationV2.ArticleDemande("21-42", 1));
-        articles.Add(new FacturationV2.ArticleDemande("21-52", 1));
-        if (!transfert) articles.Add(new FacturationV2.ArticleDemande("21-BEIMM", 1));
-        if (CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxeBodacc) articles.Add(new FacturationV2.ArticleDemande(taxeBodacc, 1));
+        // Une transformation (RCSMOPMP1 « Facturation sur modification PM principale ») : le titre RCMPM commenté de la dénomination, la modification
+        // 21-44, la taxe BODACC sans prix (833 à 0 HT, 116 TTC), le dépôt d'actes 21-52 -- facture 26-015448 de la MB2B1 D2604100459 de RIG_DEV
+        // (24-RCMPM « FONCIA VALLEE », 24-44, 833, 24-52 ; 35 sur 35, 833 sur 30) ; la notification et les bénéficiaires comme un transfert.
+        var articles = new List<FacturationV2.ArticleDemande>();
+        if (transformation)
+        {
+            articles.AddRange([new("21-RCMPM", 1, denomination), new("21-44", 1)]);
+            if (BodaccV2.ArticleTaxe(annonce) is { } taxeModification) articles.Add(new FacturationV2.ArticleDemande(taxeModification, 1) { SansPrix = true });
+            articles.Add(new FacturationV2.ArticleDemande("21-52", 1));
+        }
+        else
+        {
+            articles.Add(new FacturationV2.ArticleDemande("21-RCIPM", 1, $"PM {denomination}"));
+            articles.Add(transfert ? new FacturationV2.ArticleDemande("21-40", 1) : new FacturationV2.ArticleDemande("21-42", 1));
+            articles.Add(new FacturationV2.ArticleDemande("21-52", 1));
+            if (!transfert) articles.Add(new FacturationV2.ArticleDemande("21-BEIMM", 1));
+            if (CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxeBodacc) articles.Add(new FacturationV2.ArticleDemande(taxeBodacc, 1));
+        }
         // La notification au greffe d'origine d'un transfert : l'etape « Articles Notification » (ADD_NOTIFX) de RCSIMPMT1, au rang 6 de ses
         // operations, avant REJETRCS (rang 41) et FactuBE (rang 43) -- 26-49 suit 834 sur la facture 26-019322 de 7028613.
         if (donneesTransfert is { Notification: { } typeNotification })
@@ -896,7 +979,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
                                                                      : await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
         if (numArrivee is null) return IssueGeste.Refuser(r1 ?? $"L'action du registre {demande.IdAction} de la demande {demande.Numero} est introuvable.");
-        var (gestion, r2) = await NumeroAsync(geste, "RGB", immat!.Value.Year, ct);
+        // Une transformation garde le numéro de gestion du dossier secondaire.
+        var (gestion, r2) = secondaire is not null ? (secondaire.Gestion, null) : await NumeroAsync(geste, "RGB", immat!.Value.Year, ct);
         if (gestion is null) return IssueGeste.Refuser(r2!);
         var (chrono, r3) = await NumeroAsync(geste, "RC1", jour.Year, ct);
         if (chrono is null) return IssueGeste.Refuser(r3!);
@@ -918,12 +1002,29 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         var siege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct);
         var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
+        // Une transformation : l'entreprise et le dossier du B2 sont repris -- le dossier passe B1, au siège neuf (dossier 178622 de RIG_DEV après la
+        // MB2B1 : type B1, même numéro de gestion, même motif et même date d'immatriculation, mis à jour le jour de la validation).
+        int idDossier;
+        if (secondaire is not null)
+        {
+            idDossier = secondaire.Id;
+            await geste.EcrireAsync("""
+                UPDATE rec.Entreprise SET IdAdresse = @siege, Denomination = @denomination, FormeJuridique = @forme, Sigle = @sigle,
+                       CodeNaf = COALESCE(@naf, CodeNaf)
+                WHERE Id = (SELECT IdEntreprise FROM rec.DossierRcs WHERE Id = @dossier);
+                UPDATE rec.DossierRcs SET TypeRcs = 'B1', DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier;
+                """, ct, new SqlParameter("@siege", siege), new SqlParameter("@denomination", denomination), new SqlParameter("@forme", forme),
+                new SqlParameter("@sigle", (object?)NulSiVide(S(EtapeEntreprise, ChampSigle)) ?? DBNull.Value),
+                new SqlParameter("@naf", (object?)naf ?? DBNull.Value), new SqlParameter("@jour", jour), new SqlParameter("@dossier", idDossier));
+        }
+        else
+        {
         var idEntreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
         {
             ["IdAdresse"] = siege, ["Siren"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
             ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)), ["CodeNaf"] = naf, ["EtatInfo"] = "3", ["FicheSommaire"] = false,
         }, ct);
-        var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
+        idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
         {
             ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = "B1", ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
             ["MotifImmatriculation"] = transfert ? "T" : "C", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour, ["EtatDossier"] = "1",
@@ -934,19 +1035,30 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             ["AutoEntrepreneur"] = false, ["Eirl"] = false, ["DatePremiereImmatriculation"] = donneesTransfert?.ImmatOrigine ?? immat,
             ["AutoEntrepreneurRegularise"] = false,
         }, ct);
+        }
 
         // L'inscrit PM et son capital (RIPM_RL, RCAP_1C).
-        var idInscrit = await geste.InsererAsync("v2.INSCRIT_PM", "INSPM_ID_INSPM", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct),
+        // Une transformation complète l'inscrit PM du B2 (sa forme, posée par l'immatriculation secondaire) au lieu d'en créer un.
+        var inscritPm = Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct),
             new Dictionary<string, object?>
             {
                 ["INSPM_ID_DSRCS"] = idDossier, ["INSPM_DENOMINATION_USAGE"] = denomination, ["INSPM_SIGLE"] = NulSiVide(S(EtapeEntreprise, ChampSigle)),
                 ["INSPM_NOM_COMMERCIAL"] = NulSiVide(S(EtapeEntreprise, ChampNomCommercial)), ["INSPM_FORME_JURIDIQUE_UTI"] = forme,
                 ["INSPM_ASSOCIE_UNIQUE"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["INSPM_ABSENCE_DUREE"] = false, ["INSPM_DUREE"] = (short)duree,
-                ["INSPM_EXPIRATION_PM"] = immat.Value.AddYears(duree), ["INSPM_CLOTURE_STATUTAIRE"] = cloture!.Value.ToString("ddMM", CultureInfo.InvariantCulture),
+                ["INSPM_EXPIRATION_PM"] = immat!.Value.AddYears(duree), ["INSPM_CLOTURE_STATUTAIRE"] = cloture!.Value.ToString("ddMM", CultureInfo.InvariantCulture),
                 ["INSPM_DISSOLUTION"] = false, ["INSPM_ETAT_INFO"] = "1", ["INSPM_BODACC_PUBLIER"] = "1", ["INSPM_AMBULANT_CESSATION"] = false,
                 ["INSPM_FUSION_AUGM_CAP"] = false, ["INSPM_PRESENCE_SALARIE_RAD_NON"] = false, ["INSPM_PRESENCE_SALARIE_RAD_OUI"] = false,
                 ["INSPM_CARENCE_DIRI"] = false, ["INSPM_ECO_SOCI_SOLI"] = false, ["INSPM_SOCI_COTEE"] = false, ["INSPM_SOCI_A_MISSION"] = false,
-            }), ct);
+            });
+        int idInscrit;
+        if (secondaire?.IdInscrit is { } inscritB2)
+        {
+            idInscrit = inscritB2;
+            var colonnes = inscritPm.Keys.Where(k => k != "INSPM_ID_DSRCS").ToList();
+            await geste.EcrireAsync($"UPDATE v2.INSCRIT_PM SET {string.Join(", ", colonnes.Select((k, i) => $"{k} = @p{i}"))} WHERE INSPM_ID_INSPM = @id", ct,
+                [.. colonnes.Select((k, i) => new SqlParameter($"@p{i}", inscritPm[k] ?? DBNull.Value)), new SqlParameter("@id", idInscrit)]);
+        }
+        else idInscrit = await geste.InsererAsync("v2.INSCRIT_PM", "INSPM_ID_INSPM", inscritPm, ct);
         if (capital is not null || variable)
             await geste.InsererAsync("v2.CAPITAL", "CPTL_ID_CPTL", Present(await EditionsV2.ColonnesAsync(geste, "v2.CAPITAL", ct), new Dictionary<string, object?>
             {
@@ -969,8 +1081,9 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
             new Dictionary<string, object?>
             {
-                ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "I", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                // Une transformation est une inscription modificative (M : F26/007996 de la MB2B1 D2604100459).
+                ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = transformation ? "M" : "I", ["INSRC_DATE_FORMALITE"] = geste.Maintenant,
+                ["INSRC_ENVOI_INPI"] = true, ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
             }), ct);
         var idDepot = await InsererAsync(geste, "v2.DEPOT_RCS", "DPTRC_ID_DPTRC", new Dictionary<string, object?>
         {
@@ -1000,9 +1113,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             // demande D2608300013 : texte de RIG v2 repris tel quel, espace double compris).
             await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = EvenementTransfert,
+                // Une transformation : SEPR « Immat secondaire devient ppale du <effet> » (texte de RIG v2, MB2B1 D2604100459), objet du dépôt.
+                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1,
+                ["EVNRC_CODE_EVENEMENT_RCS"] = transformation ? EvenementTransformation : EvenementTransfert,
                 ["EVNRC_DATE_EFFET"] = transfertEcrit.Effet, ["EVNRC_OBJET_DEPOT"] = true,
-                ["EVNRC_TEXTE_EVENEMENT"] = $"Immatriculation principale d'une société commerciale suite à transfert du {transfertEcrit.Effet:dd/MM/yyyy}",
+                ["EVNRC_TEXTE_EVENEMENT"] = transformation ? $"Immat secondaire devient ppale du {transfertEcrit.Effet:dd/MM/yyyy}"
+                                                           : $"Immatriculation principale d'une société commerciale suite à transfert du {transfertEcrit.Effet:dd/MM/yyyy}",
             }, ct);
             await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
             {
@@ -1018,7 +1134,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
             }, ct);
         var ordre = 0;
-        foreach (var (piece, libelle, date) in new[] { ("STC", "Statuts constitutifs", statuts), ("BANQ", "Attestation de dépôt des fonds", fonds),
+        // Une transformation dépose les statuts mis à jour (STMJ « Statuts mis à jour du 22/12/2025 », acte 1 du dépôt A2026/003358 de la MB2B1
+        // D2604100459 de RIG_DEV), pas les statuts constitutifs.
+        foreach (var (piece, libelle, date) in new[] { transformation ? ("STMJ", "Statuts mis à jour", statuts) : ("STC", "Statuts constitutifs", statuts),
+                                                     ("BANQ", "Attestation de dépôt des fonds", fonds),
                                                      ("LSOU", "Liste des souscripteurs", souscripteurs) })
             if (date is { } dt)
                 await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
@@ -1027,8 +1146,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                     ["ACTDP_DESCRIPTION"] = $"{libelle} du {dt:dd/MM/yyyy}", ["ACTDP_COMMANDABLE"] = true,
                 }, ct);
         // La mention de la création (CCREB) ; celles du transfert (ITRCB, puis TEPPM pour l'établissement principal hors ressort), diffusables (RIG_DEV).
+        // Une transformation : SEPR non diffusable, puis TEPPM diffusable, numérotées à la suite des mentions du dossier (18 et 20 pour le dossier
+        // 178622 de RIG_DEV, qui en portait 17).
+        var ordreMentions = secondaire is null ? (short)0 : await DerniereMentionAsync(geste, idDossier, ct);
         IEnumerable<(string Code, short Ordre, bool Diffusable)> mentions = donneesTransfert is null
             ? new[] { (EvenementCreation, (short)1, false) }
+            : transformation ? new[] { (EvenementTransformation, (short)(ordreMentions + 1), false), (MentionTransfertPrincipal, (short)(ordreMentions + 2), true) }
             : new[] { (MentionTransfert, (short)1, true), (MentionTransfertPrincipal, (short)2, true) };
         if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
             foreach (var (codeMention, ordreMention, diffusable) in mentions)
@@ -1047,7 +1170,9 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
             {
                 ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = siege, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
-                ["ETBLS_TYPE_ADRESSE"] = principal ? "EPM" : "SPM", ["ETBLS_ACTIVITE_IDEM"] = principal, ["ETBLS_NIC"] = "00011", ["ETBLS_ETAT_INFO"] = "1",
+                // Le NIC : 00011 en création et en transfert ; aucun pour une transformation (SPM 522243 et EPM 522245 de RIG_DEV, sans NIC).
+                ["ETBLS_TYPE_ADRESSE"] = principal ? "EPM" : "SPM", ["ETBLS_ACTIVITE_IDEM"] = principal, ["ETBLS_NIC"] = transformation ? null : "00011",
+                ["ETBLS_ETAT_INFO"] = "1",
                 ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = true, ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe,
                 // L'état CFE : « O » (ouverture) pour une création (6 253 des 6 586 SPM et EPM des B1_C de RIG_DEV depuis 2025), vide pour un
                 // transfert, dont l'établissement vient d'un autre greffe (494 des 520 des B1_T).
@@ -1068,7 +1193,27 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             var adresseAncien = await AdresseAsync(geste, "", "", tr.AncienSiege.Voie, "", tr.AncienSiege.CodePostal, tr.AncienSiege.Commune, ct);
             var adressePrincipal = tr.AncienPrincipal == tr.AncienSiege ? adresseAncien
                 : await AdresseAsync(geste, "", "", tr.AncienPrincipal.Voie, "", tr.AncienPrincipal.CodePostal, tr.AncienPrincipal.Commune, ct);
-            foreach (var (typeAdresse, adresseEtab) in new[] { ("ASM", adresseAncien), ("AEPM", adressePrincipal) })
+            // Une transformation n'écrit pas d'ancien siège : celui du B2 (HRM, le siège hors ressort) devient l'ancien siège AHRM, supprimé et clos
+            // par l'action (441965 de RIG_DEV : AHRM 100003, état CFE T) ; l'établissement secondaire du dossier à l'adresse du nouveau siège devient
+            // l'ancien établissement AEC, supprimé (451390 : AEC 100004, état CFE S), l'établissement principal EPM le remplace.
+            // fix-ok: cause mesurée au banc EcransGeneresBaseCheck (lot 34, 10/12/2026, banc1.log) -- « UPDATE e ... FROM v2.ETABLISSEMENT AS e » était
+            // refusé par le socle (« un écran généré n'écrit que v2.*, rec.* et commun.* (écrit : e) ») : la table visée est nommée, la jointure passe en IN.
+            if (transformation)
+                await geste.EcrireAsync("""
+                    DECLARE @suivant int = (SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_NUM_ORDRE > 100000);
+                    UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'AHRM', ETBLS_SUPPRIME = 1, ETBLS_SUPPRIM_DATE_FIN = @maintenant, ETBLS_ID_ACTRC_FIN = @action,
+                           ETBLS_ETAT_ETBLS_CFE = 'T', ETBLS_NUM_ORDRE = @suivant + 1
+                    WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_TYPE_ADRESSE = 'HRM' AND ETBLS_SUPPRIME = 0;
+                    SET @suivant = (SELECT ISNULL(MAX(ETBLS_NUM_ORDRE), 100000) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_NUM_ORDRE > 100000);
+                    UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'AEC', ETBLS_SUPPRIME = 1, ETBLS_SUPPRIM_DATE_FIN = @maintenant, ETBLS_ID_ACTRC_FIN = @action,
+                           ETBLS_ETAT_ETBLS_CFE = 'S', ETBLS_NUM_ORDRE = @suivant + 1
+                    WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_TYPE_ADRESSE = 'EC' AND ETBLS_SUPPRIME = 0
+                          AND ETBLS_ID_ADRBS IN (SELECT a.Id FROM rec.Adresse AS a JOIN rec.Adresse AS n ON n.Id = @siege
+                                                 WHERE RTRIM(a.CodePostal) = RTRIM(n.CodePostal) AND RTRIM(a.NomVoie) = RTRIM(n.NomVoie)
+                                                       AND ISNULL(RTRIM(a.NumeroVoie), '') = ISNULL(RTRIM(n.NumeroVoie), ''));
+                    """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@action", idAction),
+                    new SqlParameter("@siege", siege));
+            foreach (var (typeAdresse, adresseEtab) in transformation ? new[] { ("AEPM", adressePrincipal) } : new[] { ("ASM", adresseAncien), ("AEPM", adressePrincipal) })
                 await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
                 {
                     ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtab, ["ETBLS_ID_ACTRC_FIN"] = idAction, ["ETBLS_NUM_ORDRE"] = 100001,
@@ -1209,7 +1354,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
                     new Dictionary<string, object?>
                     {
-                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idActionBe, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = rangBe,
+                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idActionBe, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)(ordreMentions + rangBe),
                         ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = codeBe, ["MNTOB_NUM_MENTION"] = chronoBe, ["MNTOB_ETAT_INFO"] = "1",
                         ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
                     }), ct);
@@ -1300,10 +1445,14 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame)
             await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
         var editions = new List<string>();
-        foreach (var (code, ordreEdition, nombre, sceau, bac, sans, libelle) in Editions(donneesTransfert is not null))
+        foreach (var (code, ordreEdition, nombre, sceau, bac, sans, libelle) in Editions(donneesTransfert is not null, transformation))
             if (!Coche(Saisi(geste, EditionsRcsV2.Etape, sans)))
             {
-                await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordreEdition, null, sceau, ct, nombre, bac, rectoVerso: true, differe: true);
+                // La notification d'une transformation part tout de suite au greffe de l'ancien siège (ANOTIF_1_IMP non différée, règle NOTIF_IG :
+                // 35 MB2B1 validées sur 35).
+                var notification = transformation && code == EditionNotification;
+                var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordreEdition, null, sceau, ct, nombre, bac, rectoVerso: true, differe: !notification);
+                if (notification) await NotificationGreffeAsync(geste, idLigne, ct);
                 if (!editions.Contains(libelle)) editions.Add(libelle);
             }
         var annonceEcrite = annonce with
@@ -1312,13 +1461,20 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             Sigle = NulSiVide(S(EtapeEntreprise, ChampSigle)), AdresseSiege = siege, CodeGreffe = greffe,
         };
         // Une annonce ITRCB publie le transfert, la dénomination et le siège (ULT_GERBODIMR.cls:1295-1298) : ni capital, ni activité, ni dirigeants.
-        var idAnnonce = await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
-            donneesTransfert is null ? new BodaccV2.Immatriculation(capital, monnaie, variable, activite, debut, administration)
-                                     : new BodaccV2.Immatriculation(null, null, false, null, null, []),
-            ct, donneesTransfert is null ? null : DescriptifTransfert);
+        // Une annonce SEPR (transformation) est une modification : « Nouveau siège. », la dénomination, la forme, le sigle et l'adresse du siège.
+        var idAnnonce = transformation
+            ? await BodaccV2.EcrireModificationAsync(geste, annonceEcrite, idAction, new BodaccV2.Modification("Nouveau siège.", null, null, false, siege, []), ct)
+            : await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
+                donneesTransfert is null ? new BodaccV2.Immatriculation(capital, monnaie, variable, activite, debut, administration)
+                                         : new BodaccV2.Immatriculation(null, null, false, null, null, []),
+                ct, donneesTransfert is null ? null : DescriptifTransfert);
 
-        var message = $"Immatriculation enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
-                      $"(SIREN {FormeLigne.Siren(siren)}), demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, dépôt {numDepot}, " +
+        var message = (transformation
+                          ? $"Transformation enregistrée dans la base du greffe : l'immatriculation secondaire {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
+                            $"(SIREN {FormeLigne.Siren(siren)}) devient principale (B1), "
+                          : $"Immatriculation enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
+                            $"(SIREN {FormeLigne.Siren(siren)}), ") +
+                      $"demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, dépôt {numDepot}, " +
                       $"{dirigeants.Count + dirigeantsPm.Count} dirigeant{(dirigeants.Count + dirigeantsPm.Count > 1 ? "s" : "")}" +
                       (dirigeantsPm.Count > 0 ? $" dont {dirigeantsPm.Count} personne{(dirigeantsPm.Count > 1 ? "s" : "")} morale{(dirigeantsPm.Count > 1 ? "s" : "")}" +
                                                 (dirigeantsPm.Any(d => d.Representant is not null)
@@ -1328,11 +1484,13 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                       (declareBe ? $", {beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")} effectif{(beneficiaires.Count > 1 ? "s" : "")} " +
                                    $"(arrivée {arriveeBe}, inscription {chronoBe})" : "") +
                       $" ; {facture.Message()} ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
-                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}" + (transfert ? " " + NonReprisTransfert : "");
+                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}" + (transfert ? " " + NonReprisTransfert : "") +
+                      (transformation ? " " + NonReprisTransformation : "");
         if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
-            new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(gestion)}", idDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
+            new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(gestion)}", idDossier.ToString(CultureInfo.InvariantCulture),
+                transformation ? "a modifie" : "a cree", null,
                 new { Gestion = gestion, Siren = siren, Denomination = denomination, Forme = forme, Demande = demande.Numero, Arrivee = numArrivee,
                       Chrono = chrono, Depot = numDepot, Dirigeants = dirigeants.Select(d => $"{d.Fonction} {d.Nom} {d.Prenoms}").ToArray(),
                       DirigeantsPm = dirigeantsPm.Select(d => $"{d.Fonction} {d.Denomination}" +
@@ -1438,7 +1596,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             // du titre RCRET, pas l'avis (le 9) qu'une B1_C porte : refus B1_T D2605400965 (24-RCRET, 24-1, 806) et refus A1_C D2607900022
             // (26-RCRET « PP  », 26-1, 806) de RIG_DEV, contre 26-RCRET, 26-1, 806, 26-9 au refus B1_C D2607700107. Les articles qui suivent un
             // titre lui sont lies (Facture.SaveArticleUtilise), comme sa composition.
-            List<FacturationV2.ArticleDemande> decisionRefus = formalite == Creation
+            List<FacturationV2.ArticleDemande> decisionRefus = formalite.RefusAvecAvis
                 ? [new("21-RCRET", 1, reclamee ? null : commentaire)]
                 : [new("21-RCRET", 1, reclamee ? null : commentaire) { TraiterCodeTitre = false }, new("21-1", 1), new("806", 1)];
             List<FacturationV2.ArticleDemande> articles = reclamee
@@ -1673,8 +1831,20 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Les editions « lot un » d'une B1_C validee, dans l'ordre et avec les valeurs de RIG_DEV (300 B1_C validees sur 300, lues le
     /// 03/12/2026) : code du modele, rang, exemplaires, sceau, bac, la case qui la retire, son libelle au message.</summary>
-    private static IEnumerable<(string Code, short Ordre, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> Editions(bool transfert) =>
-        transfert
+    private static IEnumerable<(string Code, short Ordre, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> Editions(bool transfert,
+        bool transformation = false) =>
+        transformation
+            // Une transformation (RIG_DEV, 35 MB2B1 validées depuis 2025, 33 différées) : lettre, facture, Kbis (1 puis 3), certificat de dépôt, notification.
+            ? new (string, short, short, string, string, string, string)[]
+            {
+                ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
+                ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
+                ("KBISXML_2_PDF", 2, 1, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+                ("KBISXML_1_PDF", 3, 3, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+                ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
+                (EditionNotification, 9, 1, "sceau-et-signature", "NORMAL", "", "notification de la formalité"),
+            }
+        : transfert
             // Un transfert (RIG_DEV, demande D2608300013) : les rangs, sceaux et la notification ANOTIF (rang 8) de RIG v2.
             ? new (string, short, short, string, string, string, string)[]
             {
@@ -1701,9 +1871,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         "1" => "831", "2" => "832", "3" => "833", "4" => "834", "5" => "830", "6" => "835", "A" => "836", _ => "",
     };
 
-    /// <summary>La demande recue de numero <paramref name="numero"/>, verrouillee pour le geste ; null et le refus sinon. <paramref name="commercant"/> :
-    /// l'ecran du commercant n'admet que l'A1_C ; celui de la societe, B1_C et B1_T.</summary>
-    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool commercant = false)
+    /// <summary>La demande recue de numero <paramref name="numero"/>, verrouillee pour le geste ; null et le refus sinon. <paramref name="ecran"/> :
+    /// la formalite de l'ecran -- celui du commercant n'admet que l'A1_C, celui de l'immatriculation secondaire que la B2 ; celui de la societe
+    /// (null), B1_C, B1_T et MB2B1.</summary>
+    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, Formalite? ecran = null)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
@@ -1712,7 +1883,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
-        if (commercant ? code != FormaliteCommercant.Code : code is not (CodeProcessus or CodeTransfert)) return (null, RefusCode(numero, code, commercant));
+        if (ecran is null ? code is not (CodeProcessus or CodeTransfert or CodeTransformation) : code != ecran.Code) return (null, RefusCode(numero, code, ecran));
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : son dossier est immatriculé.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
@@ -1728,12 +1899,14 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// Le refus d'une demande qui n'est pas une formalité de l'écran, dit par son nom : une A1_C s'immatricule à l'écran « Immatriculation d'un
     /// commerçant » (EcrivainImmatriculation.Commercant.cs), une B1_C ou une B1_T à « Immatriculation d'une société ». Rien n'est enregistré.
     /// </summary>
-    private static string RefusCode(string numero, string code, bool commercant) => (code, commercant) switch
+    private static string RefusCode(string numero, string code, Formalite? ecran) => code switch
     {
-        ("A1_C", false) => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : elle se valide à l'écran « {ImmatriculationCommercant.NomEcranCommercant} ».",
-        ("B1_C" or "B1_T", true) => $"La demande {numero} est l'immatriculation d'une société ({code}) : elle se valide à l'écran « {NomEcran} ».",
-        (_, false) => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C ou B1_T).",
-        _ => $"La demande {numero} est une formalité « {code} », pas l'immatriculation d'un commerçant (A1_C).",
+        "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : elle se valide à l'écran « {ImmatriculationCommercant.NomEcranCommercant} ».",
+        "B2" => $"La demande {numero} est une immatriculation secondaire (B2) : elle se valide à l'écran « {ImmatriculationSecondaire.NomEcranSecondaire} ».",
+        "B1_C" or "B1_T" or "MB2B1" => $"La demande {numero} est l'immatriculation d'une société ({code}) : elle se valide à l'écran « {NomEcran} ».",
+        _ when ecran is null => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C, B1_T ou MB2B1).",
+        _ when ecran == FormaliteCommercant => $"La demande {numero} est une formalité « {code} », pas l'immatriculation d'un commerçant (A1_C).",
+        _ => $"La demande {numero} est une formalité « {code} », pas une immatriculation secondaire de société (B2).",
     };
 
     /// <summary>
@@ -1953,6 +2126,77 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rec.DossierRcs WHERE Siren = @s ORDER BY Id", ct, new SqlParameter("@s", siren));
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroGestion") : null;
+    }
+
+    /// <summary>Le dossier secondaire (B2) en cours du greffe qu'une transformation (MB2B1) fait principal : son id, son numéro de gestion, sa date
+    /// d'immatriculation et l'inscrit PM que la B2 a posé (sa forme : INSCRIT_PM 136474 de la B2 D2608300552 de RIG_DEV).</summary>
+    private sealed record DossierSecondaire(int Id, string Gestion, DateTime Immatriculation, int? IdInscrit);
+
+    /// <summary>Le dossier B2 en cours (état 1) du SIREN, verrouillé pour le geste ; null s'il n'y en a pas.</summary>
+    private static async Task<DossierSecondaire?> DossierSecondaireAsync(GesteEnCours geste, string siren, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) d.Id, d.NumeroGestion, d.DateImmatriculation,
+                   (SELECT TOP (1) p.INSPM_ID_INSPM FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = d.Id ORDER BY p.INSPM_ID_INSPM) AS IdInscrit
+            FROM rec.DossierRcs AS d WITH (UPDLOCK)
+            WHERE d.Siren = @s AND d.TypeRcs = 'B2' AND d.EtatDossier = '1'
+            ORDER BY d.Id DESC
+            """, ct, new SqlParameter("@s", siren));
+        if (!await r.ReadAsync(ct)) return null;
+        return new DossierSecondaire(r.GetInt32(0), FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.DateDe(r, "DateImmatriculation") ?? geste.Maintenant.Date,
+                                     r.IsDBNull(3) ? null : r.GetInt32(3));
+    }
+
+    /// <summary>Le dernier rang des mentions du dossier : celles d'une transformation suivent (MNTOB_NUM_ORDRE est un rang du dossier).</summary>
+    private static async Task<short> DerniereMentionAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.MENTION_OBSERVATION", "MNTOB_NUM_ORDRE", ct)) return 0;
+        await using var r = await geste.LireAsync("SELECT ISNULL(MAX(MNTOB_NUM_ORDRE), 0) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @d", ct,
+            new SqlParameter("@d", idDossier));
+        return await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)0;
+    }
+
+    /// <summary>
+    /// CE QUE LE DOSSIER SECONDAIRE D'UNE MB2B1 PORTE DEJA : une demande de transformation est rattachée à son dossier B2 dès son arrivée (catégorie
+    /// 1013 « Transformation d'un B2 en B1 », CTGR_CREATION_DOSSIER 0 ; DMND_ID_DSRCS 178622 de la MB2B1 D2604100459 de RIG_DEV). Le SIREN, la
+    /// dénomination, la forme et le sigle de l'entreprise, et l'ancien siège -- le siège hors ressort HRM de la B2, son greffe et son adresse (441965,
+    /// greffe 7301, devenu AHRM) -- remplissent les champs vides que la saisie du guichet unique (RepriseAsync) n'a pas remplis.
+    /// </summary>
+    private static async Task RepriseSecondaireAsync(GesteEnCours geste, int idDemande, Dictionary<string, string> reprises, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.ETBLS_CODE_GREFFE, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
+            FROM v2.DEMANDE AS m
+            JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS
+            JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x
+                         WHERE x.ETBLS_ID_DSRCS = d.Id AND x.ETBLS_TYPE_ADRESSE = 'HRM' AND x.ETBLS_SUPPRIME = 0 ORDER BY x.ETBLS_ID_ETBLS DESC) AS h
+            LEFT JOIN rec.Adresse AS a ON a.Id = h.ETBLS_ID_ADRBS
+            WHERE m.DMND_ID_DMND = @id AND d.TypeRcs = 'B2'
+            """, ct, new SqlParameter("@id", idDemande));
+        if (!await r.ReadAsync(ct)) return;
+        void Poser(string etape, string champ, string valeur) { if (valeur.Trim().Length > 0) reprises.TryAdd(GesteEcran.Cle(etape, champ), valeur.Trim()); }
+        Poser(EtapeDossier, ChampSiren, FormeLigne.Texte(r, "Siren"));
+        Poser(EtapeEntreprise, ChampDenomination, FormeLigne.Texte(r, "Denomination"));
+        Poser(EtapeEntreprise, ChampForme, FormeLigne.Texte(r, "FormeJuridique"));
+        Poser(EtapeEntreprise, ChampSigle, FormeLigne.Texte(r, "Sigle"));
+        Poser(EtapeTransfert, ChampGreffeOrigine, FormeLigne.Texte(r, "ETBLS_CODE_GREFFE"));
+        Poser(EtapeTransfert, ChampAncienVoie, string.Join(" ", new[] { FormeLigne.Texte(r, "NumeroVoie"), FormeLigne.Texte(r, "TypeVoie"), FormeLigne.Texte(r, "NomVoie") }
+            .Where(p => p.Trim().Length > 0).Select(p => p.Trim())));
+        Poser(EtapeTransfert, ChampAncienCp, FormeLigne.Texte(r, "CodePostal"));
+        Poser(EtapeTransfert, ChampAncienCommune, FormeLigne.Texte(r, "Localite"));
+    }
+
+    /// <summary>La notification de la formalité au greffe de l'immatriculation principale (ANOTIF_1_IMP, règle de destinataire NOTIF_IG) : B2 (368 des
+    /// 370 validées depuis 2025, non différée) et MB2B1 (35 sur 35).</summary>
+    internal const string EditionNotification = "ANOTIF_1_IMP";
+
+    /// <summary>Pose la règle de destinataire NOTIF_IG sur la ligne d'édition de la notification, comme RIG v2 (LGEDT_REGLE_DESTINATAIRE des B2 et
+    /// MB2B1 de RIG_DEV) : le service d'édition l'adresse au greffe de l'immatriculation principale. Une base sans la colonne ne la porte pas.</summary>
+    private static async Task NotificationGreffeAsync(GesteEnCours geste, int idLigne, CancellationToken ct)
+    {
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_REGLE_DESTINATAIRE", ct))
+            await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_REGLE_DESTINATAIRE = 'NOTIF_IG' WHERE LGEDT_ID_LGEDT = @id", ct, new SqlParameter("@id", idLigne));
     }
 
     /// <summary>La forme juridique de RIG v2 : vrai si elle exige un capital (R_FORMEJURID_VERIF_CAPITAL, VERIFCAPS:52-55) ; null si elle n'existe

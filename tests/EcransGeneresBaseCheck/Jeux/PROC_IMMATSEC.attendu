@@ -1,0 +1,10 @@
+# Les demandes B2 de PROC_IMMATSEC.sql, dans l'ordre de LecteurImmatriculationSecondaire : à saisir (A, Q) d'abord, la plus récente en tête ;
+# puis les closes (refusée, validée). Refus de lecture et jumeaux :
+#   3401005 supprimée (X)          pas de ligne   jumeau 3401001 (A, même guichet)
+#   3401011 formalité MB2B1        pas de ligne ici (écran « Immatriculation d'une société », PROC_IMMAT.attendu) ; jumeau 3401002, la B2 du guichet unique
+# Une demande sans nom est nommée par son numéro ; une validée, par la dénomination de son entreprise, avec son numéro de gestion (type B) et son SIREN.
+Demande D2634001001 | Demande D2634001001 · reçue le {J-1} | Guichet | AFaire | []
+ATELIERS DU NORD J00263400002 | Demande D2634001002 · reçue le {J-2} | Guichet unique (INPI) | AFaire | []
+MAISON VERTE | Demande D2634001006 · reçue le {J-4} | Guichet | AFaire | []
+CAFE DU PORT J00263400004 | Demande D2634001004 · refusée le {J-5} | Guichet unique (INPI) | Rejetee | [0,8]
+TRANSPORTS ALPINS | Dossier 2026 B 03400 · SIREN 340 100 015 · immatriculée le {J-20} | Guichet | Validee | [0,1,2,3,4,5,6]
