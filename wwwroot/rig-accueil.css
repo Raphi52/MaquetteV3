@@ -4277,19 +4277,17 @@
   padding: 0 6px 4px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em;
   text-transform: uppercase; color: var(--rig-accent);
 }
-/* L'en-tete d'un canal : son icone dans un rond gris, son nom, son total en pastille. */
+/* L'en-tete d'un canal (maquette c3-5 du /draft conv-2446) : son icone seule, en couleur d'accent, son nom, et
+   son total en pastille colle au nom (« Impression 2 »). */
 .rig-editions__colonne {
   display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 2px;
   font-size: 11.5px; color: var(--rig-texte-2); white-space: nowrap;
 }
+.rig-editions__colonne > .rig-editions__icone { flex: none; color: var(--rig-accent); }
 .rig-editions__colonne-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rig-editions__rond {
-  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
-  background: var(--rig-fond-2); color: var(--rig-texte-2);
-}
 .rig-editions__icone { width: 14px; height: 14px; }
 .rig-editions__total {
-  margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--rig-fond-2);
+  flex: none; padding: 0 6px; border-radius: 999px; background: var(--rig-fond-2);
   font: 600 11px/18px var(--rig-font-mono); color: var(--rig-texte);
 }
 .rig-editions__repli { display: flex; justify-content: center; align-items: center; min-width: 0; }
@@ -4358,9 +4356,11 @@
 .rig-editions__inter:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-or) 22%, transparent); color: var(--rig-texte); }
 .rig-editions__inter[aria-checked="true"] { color: var(--rig-accent); }
 .rig-editions__inter:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 1px; }
-/* Simple · LR · LRAR, colle a la pastille de l'Impression qui part ; le cran actif en orange plein. */
+/* Simple · LR · LRAR, DANS la pastille de l'Impression qui part, apres l'imprimante (maquette c3-5 du /draft conv-2446) : la
+   pastille serre son bord droit sur les crans ; le cran actif en orange plein. */
+.rig-editions__champ:has(> .rig-editions__modes) { padding-right: 3px; }
 .rig-editions__modes {
-  flex: none; display: inline-flex; padding: 2px; border-radius: 999px;
+  flex: none; display: inline-flex; margin-left: 4px; padding: 2px; border-radius: 999px;
   background: var(--rig-surface); box-shadow: inset 0 0 0 1px var(--rig-bord);
 }
 .rig-editions__mode {
@@ -4433,8 +4433,11 @@
 /* FENETRE ETROITE (moins de 640 px de panneau) : la liste des documents passe au-dessus du tableau, en etiquettes (le nom seul). */
 @container rig-editions (max-width: 639px) {
   .rig-editions__corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  /* Une hauteur FIXE (le titre et deux rangs d'etiquettes), la liste defile au-dela : un pourcentage, dans la rangee « auto »,
+     ne se resolvait pas -- la rangee prenait les huit etiquettes, la liste coupee a 30 % laissait un vide et le tableau
+     n'avait plus de place (capture du 10/12/2026, affaire 004176 en fenetre de 620 px). */
   .rig-editions__docs {
-    flex-direction: row; flex-wrap: wrap; gap: 4px; max-height: 30%; padding: 0 0 8px; border-right: 0;
+    flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 4px; max-height: 76px; padding: 0 0 8px; border-right: 0;
     border-bottom: 1px solid var(--rig-bord-faible);
   }
   .rig-editions__docs-titre { flex-basis: 100%; padding: 0 2px 2px; }

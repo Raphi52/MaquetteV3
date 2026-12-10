@@ -312,7 +312,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                         const total = affiche.lignes.filter(({ e }) => !e.retiree && etatCanal(e, c.code).coche).length
                         return (
                           <div key={c.code} className="rig-editions__colonne" role="columnheader">
-                            <span className="rig-editions__rond">{c.icone}</span>
+                            {c.icone}
                             <span className="rig-editions__colonne-nom">{c.nom}</span>
                             <b className="rig-editions__total" title={`${c.nom} : ${nombreEditions(total)}`}>{total}</b>
                           </div>
@@ -498,8 +498,8 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
  *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. `catalogue` : ce que
  *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). `modeles` : pour le courriel, les modeles du greffe
  *  de la liste « modele » (ModeleCourriel). Le champ est une pastille dont l'icone du canal est l'interrupteur ; vide, un tiret
- *  le couvre jusqu'au focus (la feuille etale le champ sous lui). `modes` : l'Impression qui part porte, collee a sa pastille, le
- *  choix Simple · LR · LRAR (ModesEnvoi). */
+ *  le couvre jusqu'au focus (la feuille etale le champ sous lui). `modes` : l'Impression qui part porte, dans sa pastille apres
+ *  l'imprimante, le choix Simple · LR · LRAR (ModesEnvoi ; maquette c3-5 du /draft conv-2446). */
 function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, modes, erreur, figee }:
   { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
     catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], modes: boolean, erreur: string | undefined,
@@ -516,7 +516,6 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
     ? { ...mots, entrees: catalogue, ajouter: (v) => plan('editionAjouterValeur', { canal: c.code, valeur: v }) }
     : undefined
   return (
-    <>
     <div ref={cadre} className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')
                     + (toutFige ? ' rig-editions__champ--fige' : '')}
          title={infobulle || undefined}>
@@ -547,9 +546,8 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
       {c.code === 'mel' && (coche || (e.detail?.modeleCourriel ?? '') !== '') && (
         <ModeleCourriel edition={e} ligne={ligne} plan={plan} modeles={modeles} fige={figee !== undefined} />
       )}
+      {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} plan={plan} inerte={toutFige} />}
     </div>
-    {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} plan={plan} inerte={toutFige} />}
-    </>
   )
 }
 

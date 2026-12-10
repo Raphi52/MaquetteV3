@@ -167,7 +167,9 @@ describe('Panneau des editions : deplie', () => {
     expect([...tete.querySelectorAll('.rig-editions__colonne')].map((c) => [
       c.querySelector('.rig-editions__colonne-nom')!.textContent, c.querySelector('.rig-editions__total')!.textContent,
     ])).toEqual([['Impression', '2'], ['Coffre-fort', '1'], ['Courriel', '2'], ['Tribunal digital', '0']])
-    expect(tete.querySelectorAll('.rig-editions__rond svg')).toHaveLength(4)
+    // L'icone du canal, seule devant son nom, sans rond (maquette c3-5 du /draft conv-2446).
+    expect(tete.querySelectorAll('.rig-editions__colonne > svg')).toHaveLength(4)
+    expect(tete.querySelector('.rig-editions__rond')).toBeNull()
   })
 
   it('une ligne par édition du document, sans les groupes : destinataire (le document en titre), et le détail en infobulle', () => {
@@ -936,7 +938,9 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     const [martin, serrano] = rangs(container)
     const groupeModes = martin!.querySelector('[role="radiogroup"]')!
     expect(groupeModes.getAttribute('aria-label')).toBe("Envoi de l'impression pour M. MARTIN Paul (Dirigeant)")
-    expect(groupeModes.previousElementSibling!.classList.contains('rig-editions__champ')).toBe(true)
+    // DANS la pastille de l'Impression, apres l'imprimante (maquette c3-5 : icone, ×1 · imprimante, puis les crans).
+    expect(groupeModes.parentElement!.classList.contains('rig-editions__champ--allume')).toBe(true)
+    expect(groupeModes.previousElementSibling!.classList.contains('rig-editions__saisie')).toBe(true)
     const crans = [...groupeModes.querySelectorAll('[role="radio"]')]
     expect(crans.map((b) => [b.textContent, b.getAttribute('aria-checked'), b.classList.contains('rig-editions__mode--actif')]))
       .toEqual([['Simple', 'false', false], ['LR', 'false', false], ['LRAR', 'true', true]])
@@ -993,6 +997,10 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     const etroite = /\n@container rig-editions \(max-width: 639px\) \{([\s\S]*?)\n\}/.exec(feuille)?.[1] ?? ''
     expect(etroite).toMatch(/\.rig-editions__corps \{[^}]*grid-template-columns: minmax\(0, 1fr\);/)
     expect(etroite).toMatch(/\.rig-editions__docs \{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/)
+    // Une hauteur FIXE, la liste defile au-dela : un pourcentage, dans une rangee de grille a hauteur automatique, ne se
+    // resout pas -- la rangee prenait toutes les etiquettes, la liste etait coupee a 30 % et le tableau n'avait plus de place.
+    expect(etroite).toMatch(/\.rig-editions__docs \{[^}]*max-height: \d+px;/)
+    expect(etroite).not.toMatch(/\.rig-editions__docs \{[^}]*max-height: [\d.]+%/)
     expect(etroite).toMatch(/\.rig-editions__document-pied \{[^}]*display: none;/)
   })
 
