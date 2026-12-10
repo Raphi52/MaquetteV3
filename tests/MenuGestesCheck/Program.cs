@@ -280,8 +280,10 @@ sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
 sansFiche = [.. sansFiche, "PROC_FIMP"];
 // De même les écrans du lot 24 (comptes des PC, créances, Trésor) : les menus Expresso PCENCAISS (frmPCEncaiss.frm), FACTPCMASSE et FACTPCMASSEACTE
 // (frmFactPCEnMasse.frm), PAYEURAFFECT (frmAffectPyeurPC.frm), PCORDTRESOR (frmOrdonnanceTresor.frm), PCLENCAISS (frmPCListeEncaiss.frm) de frmLeft.frm:790-850,
+// la gestion des PC demandées au TPG (menu GESTPCTPG, frmPCTPG.frm : PROC_PCTPG, dont le jeu se joue après celui de PCORDTRESOR), l'état des
+// comptes PC (PCETAT, frmEtatCptPC.frm)
 // et l'ajout d'une créance (frmCreanceNouvelle.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 10/12/2026). Pont/EcransGeneres/ExpressoPc.cs.
-sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMASSEACTE", "PROC_PAYEURAFFECT", "PROC_PCORDTRESOR", "PROC_CREANCEPC", "PROC_PCLENCAISS"];
+sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMASSEACTE", "PROC_PAYEURAFFECT", "PROC_PCORDTRESOR", "PROC_CREANCEPC", "PROC_PCLENCAISS", "PROC_PCTPG", "PROC_PCETAT"];
 
 if (Directory.Exists(fiches))
 {

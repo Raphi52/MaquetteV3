@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Numerotation;
 using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -38,6 +39,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // date de demande (ordonnance originale et pour expédition, état des frais, notification, récapitulatifs simple et détaillé, répartition
 // Chorus, imprimés LRAR et leurs demandes d'édition, GenererLRAR2 et sa demande ORDOSIGN) ; la sauvegarde de la sélection
 // (EXPRESSO_ORDOTPG_SAVE) ; les filtres juge-commissaire, mandataire, dates d'ouverture et de clôture, articles (m_OptionsSuppl).
+// Les colonnes que RIG v2 laisse à leur DEFAULT (INSTN_TOP_EXPERIAN, DCJDC_REDIGEE_GREFFE, PRT_COPIE_DECISION…) : CreationV2.InsererAsync les pose
+// (CreationV2.DefautsRigDev), la copie V3 de la base de dev n'ayant aucun DEFAULT dans le schéma v2.
 // ÉCART NOMMÉ : RIG v2 n'a pas de transaction (chaque INSERT part seul, une erreur au milieu laisse une ordonnance incomplète) ; la V3 écrit
 // chaque PC dans la transaction du geste.
 // ============================================================
@@ -182,7 +185,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         var (repertoire, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", jour.Year, ct);
         if (repertoire is null) return (null, null, refusRep ?? "Une erreur est survenue lors de la numérotation de l'OP");
         static object? Dq(string? s) => string.IsNullOrEmpty(s) ? null : s;
-        var instance = await geste.InsererAsync("v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+        var instance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
         {
             ["INSTN_ID_AFFRE"] = affaire, ["INSTN_ID_PRCLL"] = pc.IdPc, ["INSTN_CODE_AFFAIRE"] = Dq(codeAffaire),
             ["INSTN_NOM_COURANT"] = Dq($"{greffier} # {pc.Designation}"), ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_DATE_SAISINE_GREFFE"] = jour,
@@ -212,7 +215,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             if (n is null) return (null, null, refus ?? "Une erreur est survenue lors de la numérotation de l'OP");
             numeroDecision = n;
         }
-        await geste.InsererAsync("v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", new Dictionary<string, object?>
+        await CreationV2.InsererAsync(geste, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", new Dictionary<string, object?>
         {
             ["DCJDC_ID_INSTN"] = instance, ["DCJDC_NUM_ORDRE"] = (short)1, ["DCJDC_DATE"] = jour, ["DCJDC_DATE_PREVUE"] = jour, ["DCJDC_CAT_DECISION"] = "I",
             ["DCJDC_NUM_REPERTOIRE"] = numeroDecision, ["DCJDC_TYPE_DECISION"] = Dq(typeDecision), ["DCJDC_AVANT_DIRE_DROIT"] = "0", ["DCJDC_RESSORT"] = "0",
@@ -236,7 +239,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         string texte = $"Le {ComptesPcExpresso.Jour(jour)}, ", typeEve = "";
         await using (var r = await geste.LireAsync("SELECT R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_DEVELOPPE_EDIT FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = '4NOTOPTPG'", ct))
             if (await r.ReadAsync(ct)) { typeEve = FormeLigne.Texte(r, "R_CODEEVEPRO_TYPE_EVE_PRO"); texte += FormeLigne.Texte(r, "R_CODEEVEPRO_DEVELOPPE_EDIT"); }
-        await geste.InsererAsync("v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+        await CreationV2.InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
         {
             ["EVNPR_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(), ["EVNPR_ID_INSTN"] = instance, ["EVNPR_CODE_EVE_PRO"] = Dq(codeEve),
             ["EVNPR_DATE"] = jour, ["EVNPR_TYPE_EVE_PRO"] = Dq(typeEve), ["EVNPR_SURVENU"] = "1", ["EVNPR_TEXTE"] = texte, ["EVNPR_NUM_ORDRE"] = (short)1,
@@ -245,7 +248,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
     }
 
     private static Task<int> InsererPartieAsync(GesteEnCours geste, int instance, int? adresse, string civilite, string designation, string qualif, CancellationToken ct)
-        => geste.InsererAsync("v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+        => CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
         {
             ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_ID_ADRBS"] = adresse, ["PRT_CIVILITE"] = civilite.Length == 0 ? null : civilite,
             ["PRT_DESIGNATION"] = designation, ["PRT_NOM"] = designation, ["PRT_MODE_PRESENTATION"] = "EP", ["PRT_QUALIF_PARTIE"] = qualif,
@@ -282,5 +285,197 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         var facture = r.GetDateTime(0);
         var venti = r.IsDBNull(1) ? new DateTime(1900, 1, 1) : r.GetDateTime(1);
         return (facture.Date - venti.Date).TotalDays >= 0 ? facture : null;
+    }
+}
+
+/// <summary>
+/// « PC demandées au Trésor » (PROC_PCTPG, frmPCTPG.frm « Gestion des PC demandées au TPG ») : redemander au Trésor les comptes PC cochés, une ligne
+/// par compte et par demande (LecteurPcDemandeesTpg, LecteurComptesPc.cs).
+///
+/// SOURCE FAISANT FOI : D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso\frmPCTPG.frm, cmdValider_Click :1076-1145, la liste « bordereau »
+/// (une date de demande, les PC cochées) :
+///   - la confirmation de RIG v2 (:1126-1128), au mot près, avant le geste (descripteur) ;
+///   - pour chaque PC cochée (:1131-1141) : « UPDATE FACTURE SET FACTU_DATE_DEMANDE_TPG = NULL WHERE FACTU_ID_CLIEN = … AND FACTU_DATE_DEMANDE_TPG = … » et
+///     de même VENTI_DATE_DEMANDE_TPG des ventilations : les écritures repartent dans la liste des ordonnances au Trésor ;
+///   - puis m_supprimerInstance (:1147-1286) : l'ordonnance de cette demande (RechercherInstanceOrdo, ModGeneral.bas:2200-2241 : l'instance de la PC
+///     enrôlée à la date de la demande, sinon le même jour, au rôle OP ou JC, qui porte l'évènement ORDOTPG_CODE_EVE_PRO -- défaut 4NOTOPTPG -- ou
+///     ORDOTPG_CODE_EVE_PRO_JC -- défaut NOTIFAFT --, la plus récente) ; RIG v2 DEMANDE « Voulez-vous supprimer l'instance … liée à la PC … ? » :
+///     les deux réponses sont les deux gestes de l'écran -- « Redemander au TPG » (Oui) supprime l'évènement, les parties, la décision, les mots
+///     directeurs, les destinataires lot 2 et l'instance, rend au compteur le numéro de répertoire général (JGAFF), celui de la décision (le type de
+///     numéro de son type de décision) et le numéro de rôle (le type du code affaire), dans l'année du rôle (« Annulation demande TPG »), et date la PC
+///     (PRCLL_DATE_MAJ) ; « … en gardant l'ordonnance » (Non) ne touche pas l'instance.
+/// ÉCARTS NOMMÉS : RIG v2 fait chaque UPDATE seul, puis la suppression de l'instance dans sa transaction ; la V3 fait tout dans la transaction du
+/// geste (un numéro non rendu annule tout). RIG v2 supprime les mots directeurs sans leurs dates d'audience (RIG_MOTS_DIRECTEUR_DATE_AUDIENCE, clé
+/// étrangère vers RIG_MOTS_DIRECTEUR_PCINST dans RIG_DEV, lue le 10/12/2026) : la V3 les supprime d'abord, comme frmCreancesReedit cmdSuppr_Click
+/// (:617-627). Une ordonnance dont la décision a une ligne TPG_ORDONNANCE (écrite par le processus PROC_ORDOTPG de RIG .NET, pas par Expresso) ne se
+/// supprime pas : sa ligne est refusée en rouge, où RIG v2 s'arrêterait sur l'erreur de la clé étrangère.
+/// NON REPRIS (nommés au chef) : les deux courriels d'annulation (EnvoyerMailAnnulTPG, :1306-1394 -- envoyés directement par SMTP, sans file que
+/// la V3 pourrait poser) ; le détail d'une PC ou d'une facture (m_RemplirLsv, lsvPCTPG : annuler UNE écriture) ; « Editer » (cmdImpr_Click
+/// :891-1025, un document Word de la liste ouvert sur le poste, sans écriture : la liste de l'écran le montre avec ses totaux).
+/// </summary>
+internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
+{
+    public string Procedure => "PROC_PCTPG";
+    public string Ecran => "PC demandées au Trésor";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
+
+    internal const string Redemander = "Redemander au TPG", RedemanderGarder = "Redemander au TPG en gardant l'ordonnance";
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var nom = geste.Demande.Nom;
+        if (nom != Redemander && nom != RedemanderGarder)
+            return IssueGeste.Refuser($"Geste « {nom} » inconnu des PC demandées au Trésor : « {Redemander} » ou « {RedemanderGarder} ».");
+        var supprimer = nom == Redemander;
+        if (geste.Demande.Ids.Length == 0) return IssueGeste.Refuser("Aucune PC n'est cochée dans la liste : cochez les demandes à refaire.");
+
+        // Les demandes cochées, relues dans la transaction AVANT toute écriture : chaque refus sur sa ligne.
+        var erreurs = new List<ChampEnErreur>();
+        var aRefaire = new List<(string Cle, int Client, DateTime Demande, int IdPc, string NumPc, Ordonnance? Ordo)>();
+        foreach (var cle in geste.Demande.Ids.Distinct())
+        {
+            if (LecteurPcDemandeesTpg.LireId(cle) is not { } id) { erreurs.Add(IssueGeste.Ligne(cle, "Cette ligne ne désigne pas une demande au Trésor : relisez la liste.")); continue; }
+            int? idPc = null;
+            string numPc = "";
+            int ecritures = 0;
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC,
+                       (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG = @d)
+                       + (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG = @d)
+                FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = @c ORDER BY p.PRCLL_ID_PRCLL
+                """, ct, new SqlParameter("@c", id.Client), new SqlParameter("@d", id.Demande)))
+                if (await r.ReadAsync(ct)) { idPc = r.GetInt32(0); numPc = FormeLigne.Texte(r, "PRCLL_NUM_PC"); ecritures = r.GetInt32(2); }
+            if (idPc is null || ecritures == 0)
+            { erreurs.Add(IssueGeste.Ligne(cle, "Aucune écriture de ce compte n'est plus demandée au Trésor à cette date : relisez la liste.")); continue; }
+            Ordonnance? ordo = null;
+            if (supprimer && (ordo = await OrdonnanceAsync(geste, idPc.Value, id.Demande, ct)) is { Bloquee: true })
+            {
+                erreurs.Add(IssueGeste.Ligne(cle, $"L'ordonnance {ordo.Role} de la PC {numPc} a déjà sa demande au Trésor (TPG_ORDONNANCE) : elle ne se supprime pas ici. " +
+                                                  $"Redemandez au TPG en gardant l'ordonnance."));
+                continue;
+            }
+            aRefaire.Add((cle, id.Client, id.Demande, idPc.Value, numPc, ordo));
+        }
+        if (aRefaire.Count == 0)
+            return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : $"{erreurs.Count} demandes refusées, en rouge : rien n'est modifié.", erreurs);
+
+        var traces = new List<TraceGeste>();
+        var faits = new List<string>();
+        foreach (var (cle, client, demande, idPc, numPc, ordo) in aRefaire)
+        {
+            var factures = await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_DATE_DEMANDE_TPG = NULL WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG = @d", ct,
+                new SqlParameter("@c", client), new SqlParameter("@d", demande));
+            var ventilations = await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_DATE_DEMANDE_TPG = NULL WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG = @d", ct,
+                new SqlParameter("@c", client), new SqlParameter("@d", demande));
+            traces.Add(new TraceGeste("facture", $"les écritures de la PC {numPc} demandées au Trésor le {ComptesPcExpresso.Jour(demande)}", cle, "a modifie",
+                new { DemandeTpg = demande }, new { DemandeTpg = (DateTime?)null, Factures = factures, Ventilations = ventilations }));
+            var fait = $"PC {numPc} : {factures} facture{(factures > 1 ? "s" : "")} et {ventilations} encaissement{(ventilations > 1 ? "s" : "")} à redemander";
+            if (ordo is not null)
+            {
+                if (await SupprimerOrdonnanceAsync(geste, ordo, numPc, ct) is { } refus) return IssueGeste.Refuser(refus);
+                traces.Add(new TraceGeste("affaire", $"l'ordonnance au Trésor {ordo.Role}", ordo.Instance.ToString(CultureInfo.InvariantCulture), "a supprime",
+                    new { Role = ordo.Role, Repertoire = ordo.Repertoire, Decision = ordo.NumeroDecision, Pc = numPc }, null));
+                fait += $", ordonnance {ordo.Role} supprimée et son numéro rendu";
+            }
+            faits.Add(fait);
+        }
+        var message = string.Join(" ; ", faits) + "." + (erreurs.Count > 0 ? $" {erreurs.Count} demande{(erreurs.Count > 1 ? "s" : "")} refusée{(erreurs.Count > 1 ? "s" : "")}, en rouge." : "");
+        return new IssueGeste.Fait(message, [.. traces], [.. aRefaire.Select(a => a.Cle)]) { Erreurs = [.. erreurs] };
+    }
+
+    /// <summary>L'ordonnance d'une demande (RechercherInstanceOrdo) : son instance, ses numéros, sa décision ; <see cref="Bloquee"/> si une ligne
+    /// TPG_ORDONNANCE tient sa décision.</summary>
+    internal sealed record Ordonnance(int Instance, string Role, string? TypeRole, string? Repertoire, int? Decision, string? NumeroDecision,
+                                      string? TypeNumeroDecision, bool Bloquee);
+
+    /// <summary>RechercherInstanceOrdo (ModGeneral.bas:2200-2241) puis la lecture de m_supprimerInstance (:1172-1206) ; null sans instance ou sans
+    /// numéro de rôle (« If strRoleComplet = "" Then Exit Sub »).</summary>
+    private static async Task<Ordonnance?> OrdonnanceAsync(GesteEnCours geste, int idPc, DateTime demande, CancellationToken ct)
+    {
+        var codeOp = await FacturationV2.ReglageAsync(geste, "ORDOTPG_CODE_EVE_PRO", ct) ?? "4NOTOPTPG";
+        var codeJc = await FacturationV2.ReglageAsync(geste, "ORDOTPG_CODE_EVE_PRO_JC", ct) ?? "NOTIFAFT";
+        int? instance = null;
+        foreach (var condition in new[] { "i.INSTN_DATE_ENROLEMENT = @d", "CONVERT(date, i.INSTN_DATE_ENROLEMENT) = CONVERT(date, @d)" })
+        {
+            await using var r = await geste.LireAsync($"""
+                SELECT TOP (1) i.INSTN_ID_INSTN FROM v2.INSTANCE AS i INNER JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
+                WHERE i.INSTN_ID_PRCLL = @pc AND {condition} AND (i.INSTN_NUM_ROLE LIKE '%OP%' OR i.INSTN_NUM_ROLE LIKE '%JC%')
+                  AND (e.EVNPR_CODE_EVE_PRO = @op OR e.EVNPR_CODE_EVE_PRO = @jc)
+                ORDER BY e.EVNPR_DATE DESC
+                """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@d", demande), new SqlParameter("@op", codeOp), new SqlParameter("@jc", codeJc));
+            if (await r.ReadAsync(ct)) { instance = r.GetInt32(0); break; }
+        }
+        if (instance is null) return null;
+        string role = "", typeRole = "", repertoire = "";
+        await using (var r = await geste.LireAsync("""
+            SELECT i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, c.R_CODEAFFAIR_TYPE_NUM_ROLE FROM v2.INSTANCE AS i
+            INNER JOIN v2.CODE_AFFAIRE AS c ON c.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE WHERE i.INSTN_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", instance.Value)))
+            if (await r.ReadAsync(ct))
+            {
+                role = FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim();
+                repertoire = FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL").Trim();
+                typeRole = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE").Trim();
+            }
+        if (role.Length == 0) return null;
+        int? decision = null;
+        string numero = "", typeNumero = "";
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, t.R_TYPEDECISI_NUM_REPERTOIRE FROM v2.TYPE_DECISION AS t
+            INNER JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_TYPE_DECISION = t.R_TYPEDECISI_VALEUR WHERE d.DCJDC_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", instance.Value)))
+            if (await r.ReadAsync(ct))
+            {
+                decision = r.GetInt32(0);
+                numero = FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE").Trim();
+                typeNumero = FormeLigne.Texte(r, "R_TYPEDECISI_NUM_REPERTOIRE").Trim();
+            }
+        var bloquee = false;
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.TPG_ORDONNANCE", ct))
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) 1 FROM v2.TPG_ORDONNANCE AS o INNER JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = o.TPGOR_ID_DCJDC WHERE d.DCJDC_ID_INSTN = @i
+                """, ct, new SqlParameter("@i", instance.Value)))
+                bloquee = await r.ReadAsync(ct);
+        static string? Vide(string s) => s.Length == 0 ? null : s;
+        return new Ordonnance(instance.Value, role, Vide(typeRole), Vide(repertoire), decision, Vide(numero), Vide(typeNumero), bloquee);
+    }
+
+    /// <summary>m_supprimerInstance (:1192-1283) : l'instance et ce qui en dépend, puis ses trois numéros rendus et la PC datée ; le refus d'une
+    /// restitution (tout le geste est annulé), sinon null.</summary>
+    private static async Task<string?> SupprimerOrdonnanceAsync(GesteEnCours geste, Ordonnance o, string numPc, CancellationToken ct)
+    {
+        var i = new SqlParameter("@i", o.Instance);
+        await geste.EcrireAsync("DELETE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i", ct, i);
+        await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+        await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.RIG_MOTS_DIRECTEUR_PCINST", ct))
+        {
+            if (await DemandeClotureeV2.TableAsync(geste, "v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE", ct))
+                await geste.EcrireAsync("""
+                    DELETE FROM v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE WHERE MDAUD_ID_MDPCI IN (SELECT MDPCI_ID_MDPCI FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i)
+                    """, ct, new SqlParameter("@i", o.Instance));
+            await geste.EcrireAsync("DELETE FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+        }
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.DESTINATAIRES_EDITIONS_LOT2", ct))
+            await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+        await geste.EcrireAsync("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+
+        // 3 - Libération des numéros (:1218-1270), dans l'année du rôle (« Left(strRoleComplet, 4) »).
+        var annee = int.TryParse(o.Role.AsSpan(0, Math.Min(4, o.Role.Length)), NumberStyles.None, CultureInfo.InvariantCulture, out var a) ? a : geste.Maintenant.Year;
+        if (o.Repertoire is { } rep && await RendreAsync(geste, "JGAFF", rep, annee, ct) is { } r1)
+            return $"Une erreur est survenue lors de la libération du n° de repertoire de l'instance {o.Role} ({r1}) : rien n'est modifié.";
+        if (o.NumeroDecision is { } dec && o.TypeNumeroDecision is { } typeDec && await RendreAsync(geste, typeDec, dec, annee, ct) is { } r2)
+            return $"Une erreur est survenue lors de la libération du n° de décision judiciaire liée à l'instance {o.Role} ({r2}) : rien n'est modifié.";
+        if (o.TypeRole is { } typeRole && await RendreAsync(geste, typeRole, o.Role, annee, ct) is { } r3)
+            return $"Une erreur est survenue lors de la libération du n° de JC {o.Role} ({r3}) : rien n'est modifié.";
+        await geste.EcrireAsync("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_DATE_MAJ = @jour WHERE PRCLL_NUM_PC = @num", ct,
+            new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@num", numPc));
+        return null;
+    }
+
+    private static async Task<string?> RendreAsync(GesteEnCours geste, string type, string numero, int annee, CancellationToken ct)
+    {
+        var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(type, numero, "Annulation demande TPG", annee), ct);
+        return rendu.Code < 0 ? $"code {rendu.Code}{(rendu.Message is { Length: > 0 } m ? " : " + m : "")}" : null;
     }
 }

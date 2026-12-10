@@ -194,7 +194,8 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
         };
         foreach (var (colonne, montant) in montants) valeurs[colonne] = montant;
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCE_TRANSITOIRE", ct);
-        var id = await geste.InsererAsync("v2.CREANCE_TRANSITOIRE", "CRTRA_ID_CRTRA",
+        // CRTRA_INTEG_APRES, que RIG v2 laisse à son DEFAULT (0) : CreationV2.DefautsRigDev.
+        var id = await CreationV2.InsererAsync(geste, "v2.CREANCE_TRANSITOIRE", "CRTRA_ID_CRTRA",
             valeurs.Where(v => colonnes.Count == 0 || colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         var t = await CreancesPcV2.TransitoireAsync(geste, id, ct)
             ?? throw new InvalidOperationException($"Créance transitoire {id} : introuvable juste après son insertion.");

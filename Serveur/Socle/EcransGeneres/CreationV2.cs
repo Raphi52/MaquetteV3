@@ -55,6 +55,16 @@ internal static class CreationV2
                 ["EVNPR_AVEC_PIECE_NUMERISE"] = false, ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_SURVENU"] = false,
             },
             ["v2.DEPOT_PC"] = new Dictionary<string, object> { ["DPTPC_TOP_EXPERIAN"] = false },
+            // Lot 24 du plan-0b5d53ce (10/12/2026, lus dans la copie rigv3_rep_RIGDEV_20261204_110028) : la créance transitoire d'Expresso
+            // (PlugsEtcrea.insertionGenerique) et la décision de l'ordonnance au Trésor (frmOrdonnanceTresor CreeOrdoPartieDecision) les laissent à
+            // leur DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).
+            ["v2.CREANCE_TRANSITOIRE"] = new Dictionary<string, object> { ["CRTRA_INTEG_APRES"] = false },
+            ["v2.DECISION_JUDICIAIRE"] = new Dictionary<string, object>
+            {
+                ["DCJDC_AVEC_PIECE_NUMERISE"] = false, ["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"] = false, ["DCJDC_DEBAT_PUBLIC"] = false,
+                ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
+                ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
+            },
             ["v2.DEPOT_RCS"] = new Dictionary<string, object>
             {
                 ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_ENVOI_INPI"] = false,

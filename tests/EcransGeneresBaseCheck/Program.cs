@@ -55,7 +55,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //      - <PROCEDURE>.gestes (obligatoire pour tout ecrivain) : des BLOCS separes par une ligne « --- », joues dans l'ordre,
 //        APRES tous les .sql et .attendu. Dans un bloc (# et lignes vides ignores) :
 //          geste: <TypeGeste> [<nom du geste>]      Enregistrer, Creer, Ajouter, Modifier, Supprimer, Agir Relancer...
-//          ids: <id>,<id>                           les LigneLue.Id vises (vide pour Creer / Ajouter)
+//          ids: <id>,<id>                           les LigneLue.Id vises (vide pour Creer / Ajouter) ; « {LIGNE n} » : l'Id de la n-ieme
+//                                                   ligne lue juste avant le geste (lot 24 : une demande au Tresor datee a la seconde)
 //          valeur: <cle> = <valeur>                 une par valeur saisie ; cle « Section › Libelle » ou colonne
 //                                                   (lot 3 du plan-0b5d53ce) : repetee pour une meme cle, ses lignes forment une valeur de
 //                                                   plusieurs lignes (une zone de texte), jointes par une fin de ligne
@@ -748,10 +749,15 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         // « reglage: » (lot 5 du plan-0b5d53ce) : le reglage du greffe pose avant le geste, garde ensuite (en-tete, 6).
         foreach (var (reglage, valeurReglage) in bloc.Reglages)
             await Sql("UPDATE soc.Reglage SET Valeur = @v, AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = @c", ("@v", valeurReglage), ("@c", reglage));
-        var avant = (await Lire(code)).Lignes.Select(Texte).ToArray();
+        var lues = (await Lire(code)).Lignes;
+        var avant = lues.Select(Texte).ToArray();
         var journalAvant = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         // Les identifiants du geste portent, comme les lignes attendues, les dates relatives au jour du banc ({R+0:iso} : la reference des delibéres).
-        var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(Dates).ToArray() };
+        // « {LIGNE n} » (lot 24 du plan-0b5d53ce) : l'Id de la n-ieme ligne lue ci-dessus, pour une ligne dont l'Id n'est connu qu'au banc (la demande
+        // au Tresor que le jeu precedent a datee a la seconde, PROC_PCTPG). Hors bornes : l'Id reste tel quel, et le geste le refuse.
+        string IdLigne(string id) => System.Text.RegularExpressions.Regex.Match(id, @"^\{LIGNE (\d+)\}$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= lues.Count
+            ? lues[n - 1].Id ?? id : id;
+        var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => IdLigne(Dates(i))).ToArray() };
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";

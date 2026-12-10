@@ -306,9 +306,10 @@ public static class MenuAccueil
             ])
         ]),
         // Les comptes des procédures collectives, les créances et le Trésor d'Expresso (lot 24 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoPc.cs) :
-        // l'onglet « Procédures coll. » de frmLeft.frm (m_InitListbar :1237-1250 : PCENCAISS, FACTPCMASSE, FACTPCMASSEACTE, PAYEURAFFECT,
-        // PCORDTRESOR, PCLENCAISS) et l'ajout d'une créance (frmCreanceNouvelle, onglet « Intégration automatique des créances »). Rangement
-        // décidé par l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
+        // l'onglet « Procédures coll. » de frmLeft.frm (m_InitListbar :1237-1250 et LancementOutil :790-850 : PCENCAISS, FACTPCMASSE,
+        // FACTPCMASSEACTE, PAYEURAFFECT, PCORDTRESOR, GESTPCTPG, PCETAT, PCLENCAISS) et l'ajout d'une créance (frmCreanceNouvelle, onglet
+        // « Intégration automatique des créances »). Rangement décidé par l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde
+        // 3 à 8 écrans : les saisies dans « Comptes PC », le Trésor et les états dans « Trésor et états PC ».
         new("Comptes PC", "compta", "O",
         [
             new("",
@@ -317,8 +318,16 @@ public static class MenuAccueil
                 new("Saisie rapide de factures PC","une facture par ligne",          "PROC_FACTPCMASSE"),
                 new("Saisie rapide d'actes d'huissiers","les actes, débours seuls",  "PROC_FACTPCMASSEACTE"),
                 new("Tiers payeur par défaut", "le compte et le payeur d'une PC",    "PROC_PAYEURAFFECT"),
+                new("Créances d'une PC",       "ajouter une créance admise ou contestée","PROC_CREANCEPC")
+            ])
+        ]),
+        new("Trésor et états PC", "compta", "H",
+        [
+            new("",
+            [
                 new("Ordonnances au Trésor",   "demander au Trésor les comptes dus", "PROC_PCORDTRESOR"),
-                new("Créances d'une PC",       "ajouter une créance admise ou contestée","PROC_CREANCEPC"),
+                new("PC demandées au Trésor",  "refaire une demande au Trésor",      "PROC_PCTPG"),
+                new("État des comptes PC",     "facturé et encaissé par tiers payeur","PROC_PCETAT"),
                 new("Liste des encaissements PC","les provisions des comptes PC",    "PROC_PCLENCAISS")
             ])
         ])

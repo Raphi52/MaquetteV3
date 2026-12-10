@@ -7,8 +7,8 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso -- l'onglet « Procédures coll. » de frmLeft.frm (m_InitListbar :1237-1250, les
 // fenêtres ouvertes par LancementOutil :790-850) et les libellés du menu dans EXPRESSO_MENU (RIG_DEV : PCENCAISS « Provision multi-compte
 // PC », FACTPCMASSE « Saisie rapide de factures PC », FACTPCMASSEACTE « Saisie rapide d'actes d'huissiers », PCORDTRESOR « Ordonnances au
-// Trésor », PAYEURAFFECT « Affect. T. Payeur défaut (écritures futures) », PCLENCAISS « Liste des encaissements PC »). Rangés au menu
-// (Pont/MenuAccueil.cs) : opération « Comptes PC », domaine comptabilité.
+// Trésor », PAYEURAFFECT « Affect. T. Payeur défaut (écritures futures) », PCLENCAISS « Liste des encaissements PC », GESTPCTPG, PCETAT). Rangés
+// au menu (Pont/MenuAccueil.cs), domaine comptabilité : opérations « Comptes PC » (les saisies) et « Trésor et états PC ».
 //
 // Écrans de ce fichier et leurs fenêtres VB6 :
 //   - PROC_PCENCAISS « Provision multi-compte PC » : frmPCEncaiss (un encaissement ventilé sur plusieurs comptes PC d'un même tiers payeur) ;
@@ -18,12 +18,17 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //     frmCreancesReedit (« Edition / Ajout ») de frmGestionCreances ;
 //   - PROC_PCORDTRESOR « Ordonnances au Trésor » : frmOrdonnanceTresor (la demande au Trésor des comptes PC dus par le TPG) ;
 //   - PROC_PAYEURAFFECT « Tiers payeur par défaut » : frmAffectPyeurPC (le compte et le payeur par défaut d'une PC ou d'une prévention) ;
-//   - PROC_PCLENCAISS « Liste des encaissements PC » : frmPCListeEncaiss.
+//   - PROC_PCLENCAISS « Liste des encaissements PC » : frmPCListeEncaiss ;
+//   - PROC_PCTPG « PC demandées au Trésor » : frmPCTPG (menu GESTPCTPG : refaire une demande au Trésor, l'ordonnance supprimée ou gardée) ;
+//   - PROC_PCETAT « État des comptes PC » : frmEtatCptPC (Expresso_EtatCptesPC.rpt, par PC ou par tiers payeur).
 // Lecteurs et écrivains : Serveur/Socle/EcransGeneres/LecteurComptesPc.cs, EcrivainComptesPc.cs (comptes, factures, tiers payeurs,
 // éditions), EcrivainCreancesExpresso.cs (créances), EcrivainOrdonnancesTresor.cs (Trésor). Les éditions Crystal de RIG v2 sont posées dans
 // la file des éditions (EditionsEtatsV2.PoserAsync), comme les autres états de la V3.
-// Ce que ce lot ne fait pas encore (frmReleveCptePC, frmEtatCptPC, frmPCTPG, frmPCChangePyeur, frmPCReppart, frmRecapPCPyeur,
-// frmEditionNotification, frmCreanceControle, frmCreancesReedit hors ajout) est nommé au chef du plan, pas rangé au menu.
+// L'intégration des créances transitoires de frmGestionCreances (et ses contrôles frmCreanceControle, frmCreanceConstestation) est celle de
+// « Intégrer des créances » (PROC_INTEGCREANCE, lots 8 et 27 : mêmes tables). Ce que ce lot ne fait pas encore (frmReleveCptePC, frmRecapPCPyeur
+// -- le relevé de compte PC, LancerRelCptePC du composant CLI_ED_CRYSTAL --, frmPCChangePyeur, frmPCReppart, frmEditionNotification, la
+// correction manuelle de frmCreanceControle et frmCreanceConstestation, les rééditions et la suppression de frmCreancesReedit) est nommé au chef
+// du plan, pas rangé au menu.
 //
 // Les lignes d'exemple sont ANONYMES (noms fictifs) : la base du greffe les remplace quand le lecteur répond.
 public sealed class DomaineExpressoPc : IDomaineEcrans
@@ -164,6 +169,49 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
             ],
         },
 
+        // ---- PC demandées au Trésor (frmPCTPG.frm « Gestion des PC demandées au TPG », menu GESTPCTPG) : une ligne par compte et par demande (m_RemplirLsvBordereau
+        // :583-704), et « Valider » (cmdValider_Click :1076-1145) qui efface la demande, puis la question de m_supprimerInstance (:1147-1286) : Oui
+        // supprime l'ordonnance et rend ses numéros (« Redemander au TPG »), Non la garde (« … en gardant l'ordonnance »).
+        new DescripteurEcran
+        {
+            Code = "PROC_PCTPG", Titre = "PC demandées au Trésor", Sujet = "demandes au Trésor",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un compte PC, un débiteur…",
+            Criteres = ["Compte", "N° PC", "Demandées"],
+            Valider = "Redemander au TPG",
+            Gestes = ["Redemander au TPG", "Redemander au TPG en gardant l'ordonnance"],
+            Parametres = ["Compte", "N° PC", Champ.Periode("Demandées")],
+            ParametresCherchent = true,
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Redemander au TPG"] = "Vous allez effacer les demandes faites à la date selectionnée pour les PC cochées. Si vous confirmez, vous pourrez " +
+                    "demander de nouveau ces écritures au TPG grâce à l'outil de Gestion des Ordonnances au TPG. L'ordonnance liée à chaque demande est " +
+                    "supprimée et son numéro de rôle réattribué. Confirmez-vous cette action ?",
+                ["Redemander au TPG en gardant l'ordonnance"] = "Vous allez effacer les demandes faites à la date selectionnée pour les PC cochées. Si vous " +
+                    "confirmez, vous pourrez demander de nouveau ces écritures au TPG grâce à l'outil de Gestion des Ordonnances au TPG. L'instance existante " +
+                    "est conservée. Confirmez-vous cette action ?",
+            },
+            Rang = 6,
+            Etats = EtatsEcran.Trois("Demandée", "Payée en partie", "Payée"),
+            Groupes = ["Demandes au Trésor"],
+            Sections =
+            [
+                Marche("Demandes au Trésor", "Une ligne par compte PC et par demande au Trésor : la date exacte de la demande, le facturé TPG et l'encaissé " +
+                    "demandés ce jour-là, leur solde et le solde actuel du compte. Cochez les demandes à refaire : leurs écritures reviennent dans " +
+                    "« Ordonnances au Trésor ».", true, "Compte", "N° PC", Champ.Date("Demandée le"), Champ.Montant("Facturé TPG"), Champ.Montant("Encaissé"),
+                    Champ.Montant("Solde")),
+            ],
+            Lignes =
+            [
+                Ligne("26RJ0080", $"PC 2026RJ0080 · Alpha Bâtiment · demandée le 02/12/2026 à 10:14 · facturé TPG {Euros(76_300)} · encaissé {Euros(0)}", "Demandes au Trésor", "AFaire"),
+                Ligne("25RJ0310", $"PC 2025RJ0310 · Bêta Transports · demandée le 02/12/2026 à 10:14 · facturé TPG {Euros(15_260)} · encaissé {Euros(5_000)}", "Demandes au Trésor", "EnCours"),
+                Ligne("26RJ0142", $"PC 2026RJ0142 · Delta Menuiserie · demandée le 18/11/2026 à 16:02 · facturé TPG {Euros(22_890)} · encaissé {Euros(22_890)}", "Demandes au Trésor", "Validee"),
+                Ligne("24RJ0118", $"PC 2024RJ0118 · Epsilon Négoce · demandée le 18/11/2026 à 16:02 · facturé TPG {Euros(9_540)} · encaissé {Euros(9_540)}", "Demandes au Trésor", "Validee"),
+                Ligne("23RJ0102", $"PC 2023RJ0102 · Zêta Imprimerie · demandée le 04/11/2026 à 09:47 · facturé TPG {Euros(12_870)} · encaissé {Euros(0)}", "Demandes au Trésor", "AFaire"),
+                Ligne("25RJ0231", $"PC 2025RJ0231 · Gamma Services · demandée le 21/10/2026 à 11:30 · facturé TPG {Euros(4_812)} · encaissé {Euros(4_812)}", "Demandes au Trésor", "Validee"),
+            ],
+        },
+
         // ---- Tiers payeur par défaut (frmAffectPyeurPC.frm, cmdValider_Click :247-279) : le compte PC et le payeur par défaut d'une PC ou d'une
         // prévention (« UPDATE PROCEDURE_COLLECTIVE SET PRCLL_ID_PYEUR, PRCLL_ID_CLIEN », « UPDATE PREVENTION SET PREVE_ID_PYEUR, PREVE_ID_CLIEN »).
         new DescripteurEcran
@@ -223,6 +271,40 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
                 Ligne("DUCLOS", $"PC 2026RJ0142 · 06/11/2026 · {Euros(22_870)}", "Encaissements PC", "Validee"),
                 Ligne("TPG", $"PC 2024RJ0118 · 30/10/2026 · {Euros(9_540)}", "Encaissements PC", "Validee"),
                 Ligne("MARCEAU", $"PC 2023RJ0102 · 21/10/2026 · {Euros(9_980)}", "Encaissements PC", "Validee"),
+            ],
+        },
+
+        // ---- État des comptes PC (frmEtatCptPC.frm, menu PCETAT ; cmdImprimer_Click :176-366) : Expresso_EtatCptesPC.rpt ou …ParPayeur.rpt.
+        new DescripteurEcran
+        {
+            Code = "PROC_PCETAT", Titre = "État des comptes PC", Sujet = "comptes PC et leurs tiers payeurs",
+            Forme = FormeEcran.Etat,
+            Parametres = [Champ.Date("Date d'arrêté"), "Tiers payeur", Champ.Case("Clôturés inclus"), Champ.Case("Par tiers payeur"), Champ.Case("Au rompu près")],
+            Colonnes = ["N° PC", "Libellé", "Tiers payeur", Champ.Montant("Facturé"), Champ.Montant("Encaissé")],
+            Gestes = ["Visualiser"],
+            Recherche = "Rechercher une PC, un tiers payeur…",
+            Criteres = ["Date d'arrêté", "Tiers payeur", "Clôturés inclus", "Par tiers payeur", "Au rompu près"],
+            Valider = "Visualiser",
+            ParametresCherchent = true,
+            Rang = 5,
+            Etats = EtatsEcran.Trois("Dû", "Payé en partie", "Soldé"),
+            Groupes = ["Comptes PC"],
+            Sections =
+            [
+                Marche("Paramètres", "La date d'arrêté (aujourd'hui par défaut), un tiers payeur (abrégé d'un payeur principal, « DEBITEUR », vide : tous), " +
+                    "les comptes en sommeil (« Clôturés inclus »). Par PC : une ligne par tiers payeur de ses factures, puis de ses encaissements ; « Par " +
+                    "tiers payeur » : leurs sommes par PC et payeur, et « Au rompu près » écarte les soldes sous le rompu du greffe. « Visualiser » pose " +
+                    "l'état « Etat des comptes PC » dans la file des éditions.", true,
+                    Champ.Date("Date d'arrêté"), "Tiers payeur", Champ.Case("Clôturés inclus"), Champ.Case("Par tiers payeur"), Champ.Case("Au rompu près")),
+            ],
+            Lignes =
+            [
+                Ligne("2026RJ0080", $"Alpha Bâtiment · payeur TPG · facturé {Euros(76_300)}", "Comptes PC", "AFaire"),
+                Ligne("2026RJ0080", $"Alpha Bâtiment · payeur TPG · encaissé {Euros(50_000)}", "Comptes PC", "Validee"),
+                Ligne("2025RJ0310", $"Bêta Transports · payeur BARBEY · facturé {Euros(15_260)}", "Comptes PC", "AFaire"),
+                Ligne("2025RJ0310", $"Bêta Transports · payeur BARBEY · encaissé {Euros(15_260)}", "Comptes PC", "Validee"),
+                Ligne("2026RJ0142", $"Delta Menuiserie · payeur DEBITEUR · facturé {Euros(22_890)}", "Comptes PC", "AFaire"),
+                Ligne("2024RJ0118", $"Epsilon Négoce · payeur TPG · facturé {Euros(9_540)}", "Comptes PC", "AFaire"),
             ],
         },
     ];

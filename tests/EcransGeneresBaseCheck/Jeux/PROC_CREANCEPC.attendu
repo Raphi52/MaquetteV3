@@ -1,1 +1,16 @@
-# « Créances d'une PC » (LecteurCreancesPc) s'ouvre VIDE, comme frmCreancesReedit ouvert sans PC : la recherche donne la PC (PROC_CREANCEPC.recherches).
+# « Créances d'une PC » (LecteurCreancesPc) s'ouvre sur les dernières créances du fichier « AMITEL » (l'ajout de frmCreanceNouvelle), toutes PC
+# confondues, les plus récentes d'abord : l'écran est une Saisie, sans champ de recherche. La recherche par PC : PROC_CREANCEPC.recherches.
+# Les deux créances de PROC_PCORDTRESOR.sql (2247001-2247002) puis celles des jeux de l'intégration (2202101-2202110, PC L12PC0001 et L12PC0002) :
+# intégrées sans erreur « Validee » ; en attente ou en erreur « EnCours » (l'erreur sur la ligne).
+BAILLEUR CONTESTE BANC | PC 2026RJ7401 · contesté 325,00 € · intégrée le {J-5} | Contestations | Validee | [0,1,2,3]
+FOURNISSEUR ADMIS BANC | PC 2026RJ7401 · admis 1 240,00 € · intégrée le {J-6} | Admissions | Validee | [0,1,2]
+CREANCIER BATCH H | PC L12PC0001 · contesté 80,00 € · en attente d'intégration | Contestations | EnCours | [0,1,2]
+CREANCIER BATCH G | PC L12PC0001 · contesté 120,00 € · en attente d'intégration | Contestations | EnCours | [0,1,2]
+CREANCIER FACTURE F | PC L12PC0001 · contesté 250,00 € · en attente d'intégration | Contestations | EnCours | [0,1,2]
+CREANCIER EN LIGNES F | PC L12PC0001 · admis 42,00 € · en attente d'intégration | Admissions | EnCours | [0,1,2]
+CREANCIER DEFAUT H | PC L12PC0001 · admis 0,00 € · en attente d'intégration | Admissions | EnCours | [0,1,2]
+CREANCIER ANCIEN E | PC L12PC0002 · admis 300,00 € · en attente d'intégration | Admissions | EnCours | [0,1,2]
+CREANCIER CONTESTE D | PC L12PC0001 · contesté 500,00 € · en attente d'intégration | Contestations | EnCours | [0,1,2]
+CREANCIER ERREUR C | PC L12PCXXXX · admis 10,00 € · erreur : PC absente en base | Admissions | EnCours | [0,1,2]
+CREANCIER ATTENTE B | PC L12PC0001 · admis 250,75 € · en attente d'intégration | Admissions | EnCours | [0,1,2]
+CREANCIER INTEGRE A | PC L12PC0001 · admis 1 000,00 € · intégrée le {J-3} | Admissions | Validee | [0,1,2]

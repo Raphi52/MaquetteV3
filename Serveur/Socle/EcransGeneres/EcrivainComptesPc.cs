@@ -864,3 +864,45 @@ internal sealed class EcrivainListeEncaissementsPc : IEcrivainEcran
             { Editions = [edition] };
     }
 }
+
+/// <summary>
+/// « État des comptes PC » (PROC_PCETAT, frmEtatCptPC.frm, menu PCETAT de frmLeft.frm:831-835) : « Visualiser » (cmdImprimer_Click :176-366) pose
+/// l'état Crystal de RIG v2 -- Expresso_EtatCptesPC.rpt par PC, Expresso_EtatCptesPCParPayeur.rpt par tiers payeur -- titré « Etat des comptes PC
+/// arrêté au &lt;date&gt; », dans la file des éditions (EditionsEtatsV2.PoserAsync, comme la liste des encaissements PC). Sa requête relit les lignes
+/// de la table ##ETAT_CPTE_PC de RIG v2 (LecteurEtatComptesPc.Requete) ; sans ligne, RIG v2 n'ouvre rien (« If Not rstEtat.EOF ») : la V3 le dit.
+/// NON REPRIS (nommé) : l'état des comptes PRÉVENTIONS (binPrev, groupe PR) -- l'onglet « Préventions » d'Expresso n'est pas rangé dans ce lot.
+/// </summary>
+internal sealed class EcrivainEtatComptesPc : IEcrivainEcran
+{
+    public string Procedure => "PROC_PCETAT";
+    public string Ecran => "État des comptes PC";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
+
+    internal const string Visualiser = "Visualiser";
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Nom != Visualiser) return IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu de l'état des comptes PC : RIG v2 n'a que « {Visualiser} ».");
+        var valeurs = new RechercheEcran(null, geste.Demande.Valeurs);
+        if (valeurs.Critere(LecteurEtatComptesPc.CritereArrete) is { Length: > 0 } texteArrete && CriteresConsultation.Date(texteArrete) is null)
+            return IssueGeste.Refuser("La date d'arrêté ne se lit pas (jj/mm/aaaa).", [new ChampEnErreur(LecteurEtatComptesPc.CritereArrete, "La date d'arrêté ne se lit pas (jj/mm/aaaa).")]);
+        var o = LecteurEtatComptesPc.Lire(valeurs, geste.Maintenant);
+        if (o.Tiers is { } tiers && tiers != "DEBITEUR" && await ComptesPcExpresso.PayeurPrincipalAsync(geste, tiers, ct) is null)
+            return IssueGeste.Refuser("Aucun tiers payeur principal ne correspond à cet abrégé.",
+                [new ChampEnErreur(LecteurEtatComptesPc.CritereTiers, "Aucun tiers payeur principal ne correspond à cet abrégé.")]);
+        var rompu = o.AuRompu ? await ComptesPcExpresso.RompuAsync(geste, ct) : 0m;
+        int n = 0;
+        decimal total = 0m;
+        await using (var r = await geste.LireAsync($"SELECT COUNT(*), ISNULL(SUM(e.FACTURE - e.ENCAISS), 0) FROM ({LecteurEtatComptesPc.Requete(o, v2: false, rompu, "TOP (100) PERCENT ")}) AS e", ct))
+            if (await r.ReadAsync(ct)) { n = r.GetInt32(0); total = Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture); }
+        if (n == 0) return IssueGeste.Refuser(EditionsEtatsV2.AucunElement + " : aucun compte PC n'a d'écriture à la date d'arrêté.");
+        var titre = $"Etat des comptes PC arrêté au {ComptesPcExpresso.Jour(o.Arrete)}";
+        var rpt = o.ParPayeur ? "Expresso_EtatCptesPCParPayeur.rpt" : "Expresso_EtatCptesPC.rpt";
+        var (idEdition, edition) = await EncaissementsExpresso.PoserEditionAsync(geste,
+            new EditionsEtatsV2.Etat("PCETAT", titre, rpt, LecteurEtatComptesPc.Requete(o, v2: true, rompu), n, total), "", ct);
+        var cle = idEdition.ToString(CultureInfo.InvariantCulture);
+        return new IssueGeste.Fait($"{titre} ({(o.ParPayeur ? "par tiers payeur" : "par PC")}) : {n} ligne{(n > 1 ? "s" : "")}, solde dû {CriteresConsultation.Euros(total)}, placé dans la file des éditions.",
+            [new TraceGeste("demande", $"l'édition « {titre} »", cle, "a cree", null, new { Etat = rpt, Lignes = n, Total = total })], [cle])
+            { Editions = [edition] };
+    }
+}
