@@ -19,13 +19,13 @@
 // « Dans tous les greffes » (pilote plan-d1422f81, lot 3) : la section de la palette, ici aussi
 // (accueil/RechercheNationale.tsx) ; la frappe de CETTE barre part quand elle se pose. Lot 5 : une ligne
 // par societe, son detail a deplier dessous. Toutes les lignes : le total, et la suite en defilant. Le clic
-// sur une ligne qui porte un numero ouvre son dossier (« paletteFiche »).
+// sur une ligne ou une sous-ligne ouvre son dossier, ou cherche son SIREN quand elle n'a pas de numero (clicFiche).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
-import { annonceRepond, Avatar, Picto, Surligne, Touche } from '../composants/Palette'
+import { annonceRepond, Avatar, ouvrirHorsGreffe, Picto, Surligne, Touche } from '../composants/Palette'
 import {
-  ChoixGreffes, compteNationale, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, ouvrirFiche,
+  ChoixGreffes, clicFiche, compteNationale, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale,
   SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import { useAnnoncesCherchees } from './annoncesBodacc'
@@ -114,6 +114,8 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
     if (p) plan('rechercheOuvrir', { chemin: p.chemin, page: p === piece ? page : (p.pagesDesPassages[0] ?? 1) })
   }
   const aller = (nature: string, cle: string) => plan('paletteAller', { nature, cle })
+  // Une ligne des greffes sans dossier : sa barre cherche son SIREN, comme s'il etait tape.
+  const chercher = (t: string) => { poserSaisie(t); plan('rechercheTexte', t) }
 
   function surTouche(e: ToucheReact<HTMLDivElement>) {
     const dansSaisie = (e.target as HTMLElement).tagName === 'INPUT'
@@ -234,7 +236,10 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
           {annonces.length > 0 && <>
             {titre('Annonces BODACC', annonces.length)}
             {annonces.map((a, i) => (
-              <div key={`${a.numAnnonce}-${i}`} className="rig-palette__ligne" onClick={() => aller('ecran', 'BODACC')}>
+              // Son dossier, comme un clic dans l'ecran BODACC (qui ne montre que la periode de RIG v2) ; sans dossier, l'ecran.
+              <div key={`${a.numAnnonce}-${i}`} className="rig-palette__ligne"
+                   onClick={() => (a.dossier ? aller('aff', a.dossier) : aller('ecran', 'BODACC'))}
+                   title={a.dossier ? `Ouvrir le dossier ${a.dossier}` : 'Ouvrir l ecran BODACC'}>
                 <Picto nom="annonce" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1"><span className="rig-palette__num">{a.numAnnonce}</span><Surligne texte={a.texte} saisie={texte} /></span>
                   <span className="rig-palette__t2">{cherchees.exemple && <><Exemple />{' '}</>}{a.typeAnnonce} · dossier {a.dossier}</span></span>
@@ -246,21 +251,22 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
             {titre(nationale.titre, compteNationale(nationale), <ChoixGreffes nationale={nationale} plan={plan} />)}
             <EtatNationale nationale={nationale} />
             {fiches.map((f) => {
-              // Une ligne qui porte un numero ouvre son dossier au clic ; sans numero, elle reste inerte.
-              const ouvrir = ouvrirFiche(f, plan)
+              // Le clic : son dossier, ou la recherche recentree sur son SIREN (clicFiche) ; sans l'un ni l'autre (une
+              // fiche seule : le serveur ne regroupe que par SIREN), la ligne reste inerte.
+              const clic = clicFiche(f, plan, chercher)
+              const basculer = () => poserDeplies((d) => { const n = new Set(d); if (!n.delete(f.id)) n.add(f.id); return n })
               return (
               <div key={f.id}>
-                <div className={'rig-palette__ligne' + (ouvrir ? '' : ' rig-rp__inerte')} onClick={ouvrir ?? undefined}
-                     title={ouvrir ? `Ouvrir le dossier n° ${f.numero}` : undefined}>
+                <div className={'rig-palette__ligne' + (clic ? '' : ' rig-rp__inerte')} onClick={clic?.faire}
+                     title={clic ? `${clic.libelle} · ${clic.detail}` : undefined}>
                   <Picto nom="hors" />
                   <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={f.libelle} saisie={texte} /></span>
                     <span className="rig-palette__t2">{detailFiche(f)}</span>
-                    <DeplierGroupe fiche={f} deplie={deplies.has(f.id)}
-                                   basculer={() => poserDeplies((d) => { const n = new Set(d); if (!n.delete(f.id)) n.add(f.id); return n })} /></span>
+                    <DeplierGroupe fiche={f} deplie={deplies.has(f.id)} basculer={basculer} /></span>
                   <span className="rig-palette__etat">{f.greffe}</span>
                   <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(f.correspondance)}</span>
                 </div>
-                {deplies.has(f.id) && <DetailGroupe fiche={f} saisie={texte} Surligne={Surligne} />}
+                {deplies.has(f.id) && <DetailGroupe fiche={f} saisie={texte} Surligne={Surligne} plan={plan} chercher={chercher} />}
               </div>
               )
             })}
@@ -279,7 +285,9 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
           {vue.horsGreffe.length > 0 && <>
             {titre('Hors du greffe', vue.horsGreffe.length)}
             {vue.horsGreffe.map((h) => (
-              <div key={h.code} className="rig-palette__ligne rig-rp__inerte">
+              // La page « Hors du greffe » sur cette societe (rien n'y est branche, elle le dit).
+              <div key={h.code} className="rig-palette__ligne" onClick={() => ouvrirHorsGreffe(h, plan)}
+                   title={`Ouvrir la consultation ${h.source}`}>
                 <Picto nom="hors" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1">{h.source} · {h.sujet}</span>
                   <span className="rig-palette__t2">{h.objet}</span></span>

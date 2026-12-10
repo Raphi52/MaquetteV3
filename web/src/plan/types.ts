@@ -163,7 +163,14 @@ export interface PiecePaletteVue {
   /** Le PDF de la piece, relatif a la page (vide pour une piece de demonstration). */
   fichier: string
 }
-export interface HorsGreffePaletteVue { code: string, source: string, objet: string, sujet: string }
+/** Une ligne « Hors du greffe » : son fichier et la societe (son nom, vide pour un SIREN tape ; son SIREN ; le dossier qui la
+ *  porte dans ce qui est trouve, vide sinon). Le clic ouvre la page « Hors du greffe » (« paletteHorsGreffe »). */
+export interface HorsGreffePaletteVue { code: string, source: string, objet: string, sujet: string, nom: string, siren: string, numero: string }
+/** La page « Hors du greffe » (Pont/PlanTravailHorsGreffe.cs) : la societe consultee (vide sans societe : onglet rouvert au
+ *  demarrage) et chaque fichier hors du greffe. */
+export interface HorsGreffeVue { choisie: string, nom: string, siren: string, numero: string, sources: SourceHorsGreffeVue[] }
+/** Un fichier hors du greffe ; ecran : l'ecran de RIG qui tient, cote greffe, ce qu'il concerne (vide sans ecran visible). */
+export interface SourceHorsGreffeVue { code: string, nom: string, objet: string, ecran: string, ecranLibelle: string }
 export interface BilanPaletteVue { jour: string, horsDelai: number, arriveesDuJour: number, mAttendent: number, plusAncienne: number }
 
 export interface OngletBarreVue {
@@ -197,6 +204,8 @@ export interface EcranProcVue {
   /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
    *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
   ouverture?: OuvertureEcranVue | null
+  /** La page « Hors du greffe » ; absente ou null pour les autres ecrans. */
+  horsGreffe?: HorsGreffeVue | null
 }
 /** Une fiche a ouvrir aussitot dans un ecran genere (Contrats OuvertureEcran) : le groupe et l'identifiant d'une ligne de son lecteur, son nom. */
 export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }

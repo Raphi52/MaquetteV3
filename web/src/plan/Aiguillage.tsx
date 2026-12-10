@@ -28,6 +28,7 @@ import { EcranArrivee } from '../ecrans/EcranArrivee'
 import { EcranAudiences } from '../ecrans/EcranAudiences'
 import { EcranBodacc } from '../ecrans/EcranBodacc'
 import { EcranRecherche } from '../ecrans/EcranRecherche'
+import { EcranHorsGreffe } from '../ecrans/EcranHorsGreffe'
 import { EcranCloture } from '../ecrans/EcranCloture'
 import { EcranCoffreFort } from '../ecrans/EcranCoffreFort'
 import { EcranCommandesWeb } from '../ecrans/EcranCommandesWeb'
@@ -103,6 +104,10 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
     case 'RECHERCHE':
       // La palette Ctrl K etalee en page, avec la liseuse des pieces (« Ouvrir en page »).
       return <EcranRecherche vue={ecran.recherche} plan={plan} />
+
+    case 'HORS_GREFFE':
+      // Une ligne « Hors du greffe » de la recherche, cliquee : la societe et les fichiers hors du greffe (non branches).
+      return <EcranHorsGreffe vue={ecran.horsGreffe ?? null} plan={plan} />
 
     case 'PROC_DEPOTJUD':
       return <EcranDepotsJud key={cle} ouvrirDossier={ouvrirParNumero} dossier={dossier} />

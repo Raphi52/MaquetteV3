@@ -71,6 +71,9 @@ public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string
     /// <summary>La fiche sur laquelle un GESTE a ouvert cet ecran genere (ResultatGeste.Ouvrir : « Envoyer au VGED » ouvre « Dossier RCS » sur
     /// le dossier du depot ; lot 19 du plan-0b5d53ce) ; null pour un ecran ouvert d'ailleurs.</summary>
     public OuvertureEcranVue? Ouverture { get; init; }
+
+    /// <summary>La page « Hors du greffe » (Pont/PlanTravailHorsGreffe.cs) ; null pour les autres ecrans.</summary>
+    public HorsGreffeVue? HorsGreffe { get; init; }
 }
 
 /// <summary>Une ouverture d'ecran par un geste : la fiche a ouvrir aussitot (le groupe et l'identifiant d'une ligne du lecteur de l'ecran, son
@@ -346,7 +349,11 @@ public sealed partial class SessionPlanTravail
                 MotifNonMaquette(p.Code),
                 p.Code == CodePageRecherche ? VuePageRecherche() : null,
                 ContexteDeLEcran(p.Code),
-                CatalogueGenere.Descripteur(p.Code)) { Ouverture = OuverturesDesEcrans.GetValueOrDefault(p.Code) });
+                CatalogueGenere.Descripteur(p.Code))
+            {
+                Ouverture = OuverturesDesEcrans.GetValueOrDefault(p.Code),
+                HorsGreffe = p.Code == CodeHorsGreffe ? VueHorsGreffe() : null,
+            });
     }
 
     // ---- Taches en lot : la session que Components/Ecrans/EcranTachesLot.razor ouvrait ----
@@ -836,6 +843,7 @@ public sealed partial class SessionPlanTravail
             case "paletteNationaleSuite":
             case "rechercheTexte":
             case "paletteFiche":
+            case "paletteHorsGreffe":
             case "rechercheJoindre":
             case "rechercheOuvrir": AgirPalette(geste, valeur); break;
 

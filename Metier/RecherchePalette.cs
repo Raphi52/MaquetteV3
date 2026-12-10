@@ -58,7 +58,9 @@ public sealed record PassagePiece(string[] Chemin, NoeudGed Piece, string Avant,
                                   string Texte, int[] PagesDesPassages, int NbPages);
 
 /// <summary>Un fichier consulte HORS du greffe. Aucun n'est branche dans la maquette.</summary>
-public sealed record SourceExterne(string Code, string Nom, string Objet);
+/// <param name="Ecran">L'ecran de RIG qui, cote greffe, tient ce que la source concerne (le registre des beneficiaires que le
+/// greffe tient, les demandes qu'il adresse au fichier des interdits) ; vide s'il n'y en a pas (FIBEN).</param>
+public sealed record SourceExterne(string Code, string Nom, string Objet, string Ecran = "");
 
 public static partial class RecherchePalette
 {
@@ -72,8 +74,8 @@ public static partial class RecherchePalette
     public static readonly SourceExterne[] HorsGreffe =
     [
         new("FIBEN", "FIBEN", "cotation et incidents de paiement, Banque de France"),
-        new("IDG", "Interdits de gerer", "fichier national des interdits de gerer"),
-        new("RBE", "Beneficiaires effectifs", "registre des beneficiaires effectifs")
+        new("IDG", "Interdits de gerer", "fichier national des interdits de gerer", "PROC_FNIG"),
+        new("RBE", "Beneficiaires effectifs", "registre des beneficiaires effectifs", "PROC_BE")
     ];
 
     /// <summary>Nombre de lignes de travail montrees ; le compte total reste donne.</summary>

@@ -196,7 +196,7 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     const p = rendre()
     // Defaut du 10/12/2026 : chercher « martin » puis cliquer le premier resultat copiait son SIREN, rien ne s'ouvrait.
     fireEvent.click(p.lignes()[0]!)
-    expect(p.appels('paletteFiche')).toEqual([{ greffe: 'RECETTE', numero: '2023B01234', siren: '922091145', libelle: 'ROGNARD Myriame' }])
+    expect(p.appels('paletteFiche')).toEqual([{ greffe: 'RECETTE', numero: '2023B01234', siren: '922091145', libelle: 'ROGNARD Myriame', type: 'dirigeant' }])
     expect(p.container.querySelector('.rig-palette__copie')).toBeNull()
 
     // Entree sur la ligne choisie : le meme geste ; « Ouvrir le dossier » est son premier geste.
@@ -211,6 +211,49 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     fireEvent.click(q.lignes()[1]!)
     expect(q.appels('paletteFiche')).toEqual([])
     expect(q.container.querySelector('.rig-palette__copie')?.textContent).toBe('nom copie')
+  })
+
+  it('une ligne sans numero mais avec un SIREN : son clic recentre la recherche sur ce SIREN, comme s il etait tape', () => {
+    const p = rendre()
+    // ROGNARD SARL (ST_ETIENNE_QUALIF) n'a pas de numero : rien a ouvrir, mais son SIREN mene a ses dossiers.
+    fireEvent.click(p.lignes()[2]!)
+    expect(p.appels('paletteFiche')).toEqual([])
+    expect(p.appels('paletteTexte')).toEqual(['517528204'])
+    expect(p.champ().value).toBe('517528204')
+    expect(p.container.querySelector('.rig-palette__copie')).toBeNull()
+    // Son premier geste le dit.
+    cleanup()
+    const q = rendre()
+    fireEvent.keyDown(q.champ(), { key: 'ArrowDown' })
+    fireEvent.keyDown(q.champ(), { key: 'ArrowDown' })
+    fireEvent.keyDown(q.champ(), { key: 'ArrowRight' })
+    expect(q.container.querySelector('.rig-palette__liste .rig-palette__t1')?.textContent).toBe('Chercher ce SIREN')
+  })
+
+  it('une partie ou un dossier judiciaire s ouvre en affaire ; une sous-ligne depliee ouvre son dossier, ou cherche son SIREN', () => {
+    const p = rendre({ texte: 'servissimmo', nationale: nationale({ fiches: societes, total: 3 }) })
+    // La partie SERVISSIMMO (n° de role 2021IP00001) : son geste dit « affaire », son type part avec le numero.
+    fireEvent.keyDown(p.champ(), { key: 'ArrowDown' })
+    fireEvent.keyDown(p.champ(), { key: 'ArrowDown' })
+    fireEvent.keyDown(p.champ(), { key: 'ArrowRight' })
+    expect(p.container.querySelector('.rig-palette__liste .rig-palette__t1')?.textContent).toBe('Ouvrir l affaire')
+    fireEvent.keyDown(p.champ(), { key: 'Enter' })
+    expect(p.appels('paletteFiche')).toEqual([{ greffe: 'RECETTE', numero: '2021IP00001', siren: null, libelle: 'SERVISSIMMO', type: 'partie' }])
+
+    cleanup()
+    const q = rendre({ texte: 'servissimmo', nationale: nationale({ fiches: societes, total: 3 }) })
+    fireEvent.click(q.lignes()[0]!.querySelector('.rig-nationale__deplier')!)
+    const sous = () => [...q.section()!.querySelectorAll('.rig-nationale__detail .rig-nationale__sous-ligne--clic')]
+    // Trois sous-lignes se cliquent (la mention « et 12 autres » non).
+    expect(sous()).toHaveLength(3)
+    // La partie 2024IP01120 : son affaire, au SIREN de sa societe ; la ligne du dessus n'est pas jouee.
+    fireEvent.click(sous()[1]!)
+    expect(q.appels('paletteFiche')).toEqual([{ greffe: 'ST_ETIENNE_QUALIF', numero: '2024IP01120', siren: '809288293',
+                                                libelle: 'La SARL SERVISSIMMO Drôme Ardèche', type: 'partie' }])
+    // L'etablissement sans numero : la recherche se recentre sur le SIREN de la societe.
+    fireEvent.click(sous()[0]!)
+    expect(q.appels('paletteTexte')).toEqual(['809288293'])
+    expect(q.appels('paletteFiche')).toHaveLength(1)
   })
 
   it('le choix des greffes : depuis « Tous », un clic ne garde que ce greffe ; puis on en ajoute ou en retire', () => {

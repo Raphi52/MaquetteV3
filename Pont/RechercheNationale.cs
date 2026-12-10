@@ -231,18 +231,26 @@ public sealed partial class SessionPlanTravail
 
     // ---- Ouvrir le dossier d'une ligne (10/12/2026) ----
     // Chercher « martin » puis cliquer la premiere ligne ne faisait que copier son SIREN : une ligne qui porte un numero
-    // ouvre maintenant SON dossier (« paletteFiche », web/src/accueil/RechercheNationale.tsx, ouvrirFiche), au nom, au
+    // ouvre maintenant SON dossier (« paletteFiche », web/src/accueil/RechercheNationale.tsx, clicFiche), au nom, au
     // SIREN et au numero que la ligne montre.
     //   - Une ligne du greffe de la session avec un numero de gestion : c'est un dossier RCS de sa base, retenu comme
     //     celui que trouve un numero tape (AffairesOuvertes.OuvrirDeLaBase) ; ses editions en attente se lisent.
-    //   - Une ligne d'un AUTRE greffe (ou un numero d'affaire judiciaire) : le dossier s'ouvre pour la session, sans etre
-    //     retenu ni rapproche de la base du greffe de la session -- ses editions sont dans un autre greffe, « Envoyer »
-    //     ecrirait dans la mauvaise base. Limite : les onglets se rangent par numero ; un dossier du greffe de la session
-    //     au meme numero passe devant (DossierDeNumero), et apres un redemarrage l'onglet ne connait plus que le numero.
+    //   - Une ligne d'un AUTRE greffe : le dossier s'ouvre pour la session, sans etre retenu ni rapproche de la base du
+    //     greffe de la session -- ses editions sont dans un autre greffe, « Envoyer » ecrirait dans la mauvaise base.
+    //     Limite : les onglets se rangent par numero ; un dossier du greffe de la session au meme numero passe devant
+    //     (DossierDeNumero), et apres un redemarrage l'onglet ne connait plus que le numero.
+    //   - Une partie ou un dossier judiciaire (son numero est un n° de role ou de dossier) : une AFFAIRE JUDICIAIRE (type
+    //     JUD, sans dossier RCS, comme celles du fonds), jamais rapprochee d'un dossier RCS -- c'est le TYPE de la ligne
+    //     qui en decide : un n° de role « 2026J00087 » a la forme d'un numero de gestion.
+    // Les lignes sans numero ne viennent pas ici : la page recentre la recherche sur leur SIREN (ouvrirFiche).
+
+    /// <summary>Les types de ligne dont le numero est un n° de role ou de dossier judiciaire (index national).</summary>
+    private static readonly string[] TypesJudiciaires = ["partie", "dossier_judiciaire"];
 
     /// <summary>Le dossier d'une ligne de « Dans tous les greffes » : son greffe (son nom dans l'index), son numero (de
-    /// gestion, ou d'affaire judiciaire), son SIREN et son nom, tels que la ligne les montre.</summary>
-    private sealed record GesteFicheNationale(string Greffe, string Numero, string? Siren, string Libelle);
+    /// gestion, ou d'affaire judiciaire), son SIREN, son nom et son type (entreprise, partie...), tels que la ligne les
+    /// montre. Sans type (une page d'avant), la ligne est lue comme un dossier RCS.</summary>
+    private sealed record GesteFicheNationale(string Greffe, string Numero, string? Siren, string Libelle, string? Type = null);
 
     /// <summary>Les dossiers d'un autre greffe ouverts depuis « Dans tous les greffes » pendant la session (cle : numero) :
     /// leur onglet les rouvre avec leur nom et leur SIREN (DossierDeNumero).</summary>
@@ -259,15 +267,16 @@ public sealed partial class SessionPlanTravail
         var libelle = (f.Libelle ?? "").Trim();
         if (numero.Length == 0) return;
         var siren = AffairesOuvertes.SirenNormalise(f.Siren);
-        var gestion = Regex.IsMatch(numero, @"^\d{4}[A-Z]\d{5}$");
+        var judiciaire = f.Type is { } type && TypesJudiciaires.Contains(type);
+        var gestion = !judiciaire && Regex.IsMatch(numero, @"^\d{4}[A-Z]\d{5}$");
         if (gestion && Base() is (_, var greffe) && Visibles(greffe)?.Greffe == f.Greffe && !NumeroDeDemonstration(numero)
             && AffairesOuvertes.OuvrirDeLaBase(greffe, numero, siren, libelle) is not null)
         {
             OuvrirParNumero(numero);
             return;
         }
-        DossiersNationaux[numero] = new Dossier(numero, libelle.Length > 0 ? libelle : numero, siren, "RCS", "action",
-                                                SansDossierRcs: !gestion);
+        DossiersNationaux[numero] = new Dossier(numero, libelle.Length > 0 ? libelle : numero, siren, judiciaire ? "JUD" : "RCS",
+                                                "action", SansDossierRcs: !gestion);
         OuvrirParNumero(numero);
     }
 }

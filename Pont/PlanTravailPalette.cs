@@ -81,7 +81,11 @@ public sealed record PiecePaletteVue(string Libelle, string[] Chemin, string Lie
                                      string Texte, int[] Positions, int[] Longueurs, string Fichier,
                                      int[] PagesDesPassages, int NbPages);
 /// <param name="Sujet">Ce qui serait consulte (« TRANSNORD SA · 318 552 007 »).</param>
-public sealed record HorsGreffePaletteVue(string Code, string Source, string Objet, string Sujet);
+/// <param name="Nom">La societe consultee ; vide pour un SIREN tape seul.</param>
+/// <param name="Siren">Son SIREN (« 318 552 007 »).</param>
+/// <param name="Numero">Le dossier qui la porte dans ce qui est trouve ; vide sinon. Le clic ouvre la page « Hors du greffe »
+/// (« paletteHorsGreffe », Pont/PlanTravailHorsGreffe.cs).</param>
+public sealed record HorsGreffePaletteVue(string Code, string Source, string Objet, string Sujet, string Nom, string Siren, string Numero);
 /// <param name="PlusAncienne">Jours depuis la plus ancienne demande en cours confiee au login.</param>
 public sealed record BilanPaletteVue(string Jour, int HorsDelai, int ArriveesDuJour, int MAttendent, int PlusAncienne);
 
@@ -160,6 +164,11 @@ public sealed partial class SessionPlanTravail
             case "paletteFiche":
                 PaletteOuverte = false;
                 OuvrirFicheNationale(Lire<GesteFicheNationale>(valeur));
+                break;
+            // Clic sur une ligne « Hors du greffe » : la page de consultation, sur cette societe (PlanTravailHorsGreffe.cs).
+            case "paletteHorsGreffe":
+                PaletteOuverte = false;
+                OuvrirHorsGreffe(Lire<GesteHorsGreffe>(valeur));
                 break;
             case "rechercheJoindre":
             {
@@ -273,16 +282,18 @@ public sealed partial class SessionPlanTravail
         var siren = RecherchePalette.SirenTape(texte);
         // Hors du greffe : pour un SIREN tape, ou pour la societe que designe
         // la premiere ligne trouvee (son SIREN est connu).
+        // Son dossier : celui de la premiere ligne trouvee qui porte ce SIREN (une demande, une affaire).
         var societe = siren is not null
-            ? (Nom: "", Siren: siren)
+            ? (Nom: "", Siren: siren, Numero: trouve.FirstOrDefault(l => MemeSiren(l.Siren, siren))?.Cle ?? "")
             : trouve.FirstOrDefault(l => l.Siren.Length > 0) is { } l
-                ? (Nom: Denomination(l.Titre), Siren: l.Siren)
-                : (Nom: "", Siren: "");
+                ? (Nom: Denomination(l.Titre), Siren: l.Siren, Numero: l.Cle)
+                : (Nom: "", Siren: "", Numero: "");
         var horsGreffe = texte.Length == 0 || societe.Siren.Length == 0
             ? []
             : RecherchePalette.HorsGreffe
                 .Select(s => new HorsGreffePaletteVue(s.Code, s.Nom, s.Objet,
-                    societe.Nom.Length > 0 ? $"{societe.Nom} · {societe.Siren}" : societe.Siren))
+                    societe.Nom.Length > 0 ? $"{societe.Nom} · {societe.Siren}" : societe.Siren,
+                    societe.Nom, societe.Siren, societe.Numero))
                 .ToArray();
 
         var enCoursAMoi = JeuDemo.Demandes.Where(d => d.EnCours && !EstValide(d.Dossier) && d.Utilisateur == moi).ToArray();

@@ -1065,6 +1065,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // La page « Recherche » n'est pas au menu : son onglet se rouvre quand meme
         // au redemarrage (RejouerOnglets).
         if (code == CodePageRecherche) { OuvrirPageRecherche(); return; }
+        // La page « Hors du greffe » non plus (PlanTravailHorsGreffe.cs) : rouverte sans societe, elle le dit.
+        if (code == CodeHorsGreffe) { OuvrirProc(new Proc(CodeHorsGreffe, LibelleHorsGreffe)); return; }
         var p = Groupes.SelectMany(g => g.Procs).FirstOrDefault(x => x.Code == code);
         if (p is not null) { OuvrirProc(p); return; }
 

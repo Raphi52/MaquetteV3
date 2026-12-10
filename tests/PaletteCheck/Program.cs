@@ -496,6 +496,41 @@ internal static class Programme
         Exiger(ordo is { Pdf: true, Page: 3, Fichier: "documents/ordonnance-president.pdf" },
             $"l'ordonnance numerisee s'ouvre a la page du passage lu ({ordo?.Libelle}, page {ordo?.Page})");
 
+        // --- 17. « Hors du greffe » (10/12/2026) : le clic d'une ligne ne faisait que copier le SIREN. Il ouvre la page de
+        // consultation sur la societe de la ligne : son nom, son SIREN, son dossier ; chaque fichier, et l'ecran de RIG qui
+        // s'y rapporte quand le profil le voit (les beneficiaires sont du RCS).
+        Agir("paletteOuvrir");
+        Agir("paletteTexte", "transnord");
+        var hors = P().HorsGreffe;
+        var dossierTransnord = P().Travail.First(t => t.Siren.Length > 0).Cle;
+        Exiger(hors.Length == 3 && hors.All(h => h is { Nom: "TRANSNORD SA", Siren: "318 552 007" } && h.Numero == dossierTransnord)
+               && dossierTransnord.Length > 0,
+            $"une ligne hors du greffe porte la societe et son dossier ({hors.FirstOrDefault()?.Nom} · {hors.FirstOrDefault()?.Numero})");
+        Agir("paletteHorsGreffe", new { code = "RBE", nom = "TRANSNORD SA", siren = "318 552 007", numero = dossierTransnord });
+        var hg = plan.Vue().Proc?.Ecran.HorsGreffe;
+        Exiger(plan.Vue().Palette is null && plan.Vue().Proc is { Code: "HORS_GREFFE", Libelle: "Hors du greffe" }
+               && hg is { Choisie: "RBE", Nom: "TRANSNORD SA", Siren: "318 552 007" } && hg.Numero == dossierTransnord,
+            $"le clic ferme la palette et ouvre la page « Hors du greffe » sur la societe ({plan.Vue().Proc?.Code} · {hg?.Choisie} · {hg?.Nom})");
+        Exiger(hg?.Sources.Select(s => s.Code + "=" + s.Ecran + "/" + s.EcranLibelle).SequenceEqual(
+                   ["FIBEN=/", "IDG=PROC_FNIG/Demandes FNIG", "RBE=PROC_BE/Beneficiaires d'un dossier"]) == true,
+            $"chaque fichier, et l'ecran de RIG qui s'y rapporte ({string.Join(" ; ", hg?.Sources.Select(s => s.Code + "=" + s.Ecran) ?? [])})");
+        // Un fichier inconnu, ou une ligne sans SIREN, n'ouvre rien : la page garde la societe d'avant.
+        Agir("paletteHorsGreffe", new { code = "XXX", nom = "AUTRE", siren = "111 111 111", numero = "" });
+        Agir("paletteHorsGreffe", new { code = "FIBEN", nom = "AUTRE", siren = "", numero = "" });
+        Exiger(plan.Vue().Proc?.Ecran.HorsGreffe is { Nom: "TRANSNORD SA", Choisie: "RBE" }, "un fichier inconnu ou sans SIREN n'ouvre rien");
+        // Un login judiciaire seul (pjudic) ne voit pas l'ecran des beneficiaires, reserve au RCS : la page ne le propose pas ;
+        // un login RCS seul (cmartin), si.
+        string? EcranRbe(string login)
+        {
+            plan.SurGesteAccueil(new GesteIle("login", Valeur(login)));
+            Agir("ongletActiver", "HORS_GREFFE");
+            return plan.Vue().Proc?.Ecran.HorsGreffe?.Sources.Single(s => s.Code == "RBE").Ecran;
+        }
+        var (judSeul, rcsSeul) = (EcranRbe("pjudic"), EcranRbe("cmartin"));
+        plan.SurGesteAccueil(new GesteIle("login", Valeur("rvilain")));
+        Exiger(judSeul == "" && rcsSeul == "PROC_BE",
+            $"l'ecran des beneficiaires n'est propose qu'au profil qui le voit (judiciaire seul : « {judSeul} », RCS seul : « {rcsSeul} »)");
+
         plan.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
@@ -767,11 +802,17 @@ internal static class Programme
         Exiger(plan.Vue().Dossier is { Numero: "2007B06459", Siren: "442576765", Objet: "MARTIN DEV" }
                && AffairesOuvertes.DeLaBase(Greffe).Any(a => a is { Numero: "2007B06459", Siren: "442576765" }),
             $"une ligne du greffe de la session ouvre le dossier RCS de sa base et le retient ({plan.Vue().Dossier?.Numero} · {plan.Vue().Dossier?.Objet})");
-        // Un numero d'affaire judiciaire, sans SIREN : l'affaire s'ouvre a son nom.
-        Agir("paletteFiche", new { greffe = "RECETTE", numero = "2021IP00001", siren = (string?)null, libelle = "SERVISSIMMO" });
-        Exiger(plan.Vue().Dossier is { Numero: "2021IP00001", Siren: "", Objet: "SERVISSIMMO" }
+        // Un numero d'affaire judiciaire, sans SIREN : l'affaire s'ouvre a son nom, en affaire JUDICIAIRE.
+        Agir("paletteFiche", new { greffe = "RECETTE", numero = "2021IP00001", siren = (string?)null, libelle = "SERVISSIMMO", type = "dossier_judiciaire" });
+        Exiger(plan.Vue().Dossier is { Numero: "2021IP00001", Siren: "", Objet: "SERVISSIMMO", Type: "JUD" }
                && !AffairesOuvertes.DeLaBase(Greffe).Any(a => a.Numero == "2021IP00001"),
-            $"une affaire judiciaire d'un autre greffe s'ouvre a son nom ({plan.Vue().Dossier?.Numero} · {plan.Vue().Dossier?.Objet})");
+            $"une affaire judiciaire d'un autre greffe s'ouvre a son nom, en judiciaire ({plan.Vue().Dossier?.Numero} · {plan.Vue().Dossier?.Objet} · {plan.Vue().Dossier?.Type})");
+        // Une PARTIE du greffe de la session : son n° de role (« 2026J00087 ») a la forme d'un numero de gestion, mais c'est
+        // une affaire judiciaire -- rien n'est retenu comme dossier RCS de la base.
+        Agir("paletteFiche", new { greffe = "DEV", numero = "2026J00187", siren = "442576765", libelle = "MARTIN PARTIE", type = "partie" });
+        Exiger(plan.Vue().Dossier is { Numero: "2026J00187", Objet: "MARTIN PARTIE", Type: "JUD" }
+               && !AffairesOuvertes.DeLaBase(Greffe).Any(a => a.Numero == "2026J00187"),
+            $"une partie du greffe de la session s'ouvre en affaire judiciaire, sans etre retenue en RCS ({plan.Vue().Dossier?.Numero} · {plan.Vue().Dossier?.Type})");
         Exiger(serveur.Requetes.All(r => r.StartsWith("GET ", StringComparison.Ordinal)), "lecture seule : aucune ecriture vers le serveur");
 
         foreach (var s in new[] { sans, plan }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();

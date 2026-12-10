@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranRecherche, morceauxDeLaPage } from './EcranRecherche'
 import { paletteVue } from '../test/plan'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
-import type { PaletteVue, PiecePaletteVue } from '../plan/types'
+import type { FicheNationale, PaletteVue, PiecePaletteVue } from '../plan/types'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -190,12 +190,65 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranBodacc.Chercher', 'redressement')
     expect(r.container.textContent).not.toContain('A2026-1190')
     expect(r.container.querySelector('.rig-tcw__exemple')).toBeNull()
+    // Son clic ouvre son dossier, comme dans l'ecran BODACC.
+    const plan = vi.fn()
+    cleanup()
+    const c = render(<EcranRecherche vue={paletteVue({ texte: 'redressement', pieces: [] })} plan={plan} />)
+    await waitFor(() => expect(c.container.textContent).toContain('Jugement d ouverture de redressement judiciaire'))
+    fireEvent.click(c.container.querySelector('[title="Ouvrir le dossier 2001B00012"]')!)
+    expect(plan).toHaveBeenCalledWith('paletteAller', { nature: 'aff', cle: '2001B00012' })
     cleanup()
     // Sans serveur, le pont rend « demo » : l'annonce d'exemple de l'ecran BODACC, marquee.
     installerFauxPont({ 'EcranBodacc.Chercher': () => ({ mode: 'demo', message: null, annonces: [], total: 0 }) })
     const demo = render(<EcranRecherche vue={paletteVue({ texte: 'redressement', pieces: [] })} plan={vi.fn()} />)
     await waitFor(() => expect(demo.container.textContent).toContain('A2026-1190'))
     expect(demo.container.querySelector('.rig-tcw__exemple')!.textContent).toBe('exemple')
+  })
+
+  it('« Dans tous les greffes » : une ligne ouvre son dossier ou cherche son SIREN ; une sous-ligne depliee aussi ; sans rien, inerte', () => {
+    const fiche = (partiel: Partial<FicheNationale>): FicheNationale => ({
+      id: 'x', greffe: 'RECETTE', type: 'entreprise', libelle: 'MARTIN', siren: null, numero: null, ville: null, correspondance: 'exact',
+      regroupe: [], detail: [], ...partiel,
+    })
+    const fiches = [
+      fiche({ id: 'a', libelle: 'MARTIN SARL', siren: '962505384', numero: '1962B00538',
+              regroupe: [{ type: 'partie', nombre: 1 }],
+              detail: [fiche({ id: 'a1', type: 'partie', libelle: 'MARTIN (partie)', numero: '2024IP01120' })] }),
+      fiche({ id: 'b', libelle: 'MARTIN SAS', siren: '517528204' }),
+      fiche({ id: 'c', type: 'partie', libelle: 'MARTIN Paul' }),
+    ]
+    const p = rendre({
+      texte: 'martin', pieces: [],
+      nationale: { titre: 'Dans tous les greffes', etat: 'pret', motif: null, cause: null, greffes: [], fiches, total: 3, totalEstime: false,
+                   suite: false, suiteEnCours: false, motifSuite: null },
+    })
+    // Le surlignage coupe le nom : la ligne se trouve par son texte entier.
+    const ligne = (nom: string) => [...p.container.querySelectorAll('.rig-palette__ligne, .rig-nationale__sous-ligne')]
+      .find((l) => l.querySelector('.rig-palette__t1')?.textContent === nom)!
+    fireEvent.click(ligne('MARTIN SARL'))
+    fireEvent.click(ligne('MARTIN SAS'))
+    // La saisie suit : la barre montre le SIREN cherche.
+    expect(p.container.querySelector<HTMLInputElement>('.rig-recherche__saisie')!.value).toBe('517528204')
+    fireEvent.click(ligne('MARTIN Paul'))
+    expect(ligne('MARTIN Paul').className).toContain('rig-rp__inerte')
+    // Deplier, puis cliquer la sous-ligne : son affaire, au SIREN de sa societe.
+    fireEvent.click(p.container.querySelector('.rig-nationale__deplier')!)
+    fireEvent.click(ligne('MARTIN (partie)'))
+    expect(p.appels()).toEqual([
+      ['paletteFiche', { greffe: 'RECETTE', numero: '1962B00538', siren: '962505384', libelle: 'MARTIN SARL', type: 'entreprise' }],
+      ['rechercheTexte', '517528204'],
+      ['paletteFiche', { greffe: 'RECETTE', numero: '2024IP01120', siren: '962505384', libelle: 'MARTIN (partie)', type: 'partie' }],
+    ])
+  })
+
+  it('hors du greffe : le clic ouvre la page de consultation sur la societe (avant : ligne inerte)', () => {
+    const p = rendre({
+      pieces: [],
+      horsGreffe: [{ code: 'RBE', source: 'Beneficiaires effectifs', objet: 'registre des beneficiaires effectifs',
+                     sujet: 'TRANSNORD SA · 318 552 004', nom: 'TRANSNORD SA', siren: '318 552 004', numero: '004151' }],
+    })
+    fireEvent.click(p.container.querySelector('[title="Ouvrir la consultation Beneficiaires effectifs"]')!)
+    expect(p.appels()).toEqual([['paletteHorsGreffe', { code: 'RBE', nom: 'TRANSNORD SA', siren: '318 552 004', numero: '004151' }]])
   })
 
   it('avant la reponse du plan de travail, le cadre seul', () => {

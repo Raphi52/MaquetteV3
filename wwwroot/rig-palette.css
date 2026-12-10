@@ -675,6 +675,21 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   padding: 2px 0;
   font-size: 12px;
 }
+/* Une sous-ligne qui ouvre son dossier (ou cherche son SIREN) : elle se clique comme une ligne. */
+.rig-nationale__sous-ligne--clic { cursor: pointer; border-radius: 4px; }
+.rig-nationale__sous-ligne--clic:hover { background: var(--rig-survol-ligne); }
 .rig-nationale__sous-ligne .rig-palette__t1 { flex: 0 1 auto; min-width: 0; }
 .rig-nationale__sous-ligne .rig-palette__t2 { flex: none; }
 .rig-nationale__sous-type { flex: none; width: 86px; font-size: 10.5px; color: var(--rig-texte-3); }
+
+/* ============================================================
+   LA PAGE « HORS DU GREFFE » (web/src/ecrans/EcranHorsGreffe.tsx) : la societe, puis chaque fichier hors du greffe,
+   celui de la ligne cliquee marque d'un filet. Le cadre et les textes sont ceux de l'ecran « a venir » (.rig-nonmaq).
+   ============================================================ */
+.rig-hg__societe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 14px; font-size: 13px; color: var(--rig-texte-2); }
+.rig-hg__sources { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rig-hg__source { padding: 8px 12px; border-left: 2px solid var(--rig-bord); }
+.rig-hg__source--choisie { border-left-color: var(--rig-focus); background: var(--rig-survol-ligne); }
+.rig-hg__tete { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.rig-hg__objet { margin-bottom: 2px; }
+.rig-hg__ecran { display: flex; align-items: center; gap: 8px; margin-top: 4px; }

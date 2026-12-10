@@ -424,7 +424,7 @@ ont une section **« Dans tous les greffes »**. Avec le serveur, ce qui est tap
 | `Pont\RechercheNationale.cs` | l'appel par `ClientServeur`, la réponse gardée par texte (et par choix de greffes), la vue de la section, la ligne d'indisponibilité |
 | `Pont\PlanTravailPalette.cs` | la section dans la vue de la palette et de la page (`PaletteVue.Nationale`) ; les gestes `paletteNationale` (la frappe posée) et `paletteGreffes` (le choix des greffes) |
 | `web\src\accueil\RechercheNationale.tsx` | l'attente de la frappe, le choix des greffes, la ligne d'état, les libellés (type, SIREN, correspondance) |
-| `web\src\composants\Palette.tsx`, `web\src\ecrans\EcranRecherche.tsx` | la section dans la palette (lignes au clavier, gestes « Ouvrir le dossier », « Copier le SIREN / le nom / le n° », aperçu) et dans la page |
+| `web\src\composants\Palette.tsx`, `web\src\ecrans\EcranRecherche.tsx` | la section dans la palette (lignes au clavier, gestes « Ouvrir le dossier / l'affaire », « Chercher ce SIREN », « Copier le SIREN / le nom / le n° », aperçu) et dans la page |
 
 **Une ligne par fiche** : le libellé (mots tapés surlignés), puis type · SIREN · n° · ville, le greffe en
 pastille, et le genre de correspondance (`exact`, `debut de mot`, `approchant`) en petit au bout. L'ordre est
@@ -437,8 +437,28 @@ gestion est un dossier RCS de sa base, retenu comme un numéro tapé (ses éditi
 d'un autre greffe, ou un numéro d'affaire judiciaire, s'ouvre pour la session sans être retenu ni rapproché de la
 base de la session (« Envoyer » écrirait dans la mauvaise base). Limites : les onglets se rangent par numéro (un
 dossier de la session au même numéro passe devant) et, après un redémarrage, l'onglet d'un autre greffe ne connaît
-plus que son numéro. Une ligne sans numéro n'a rien à ouvrir : son clic copie, comme avant. Les copies passent après :
-Ctrl C copie le SIREN (sinon le nom).
+plus que son numéro. Les copies passent après : Ctrl C copie le SIREN (sinon le nom).
+
+**Tous les cas du clic** (10/12/2026, règle unique `clicFiche` de `web\src\accueil\RechercheNationale.tsx`, pour la
+palette et la page « Recherche ») :
+
+| La ligne (ou la sous-ligne dépliée) | Le clic, ou Entrée |
+|---|---|
+| entreprise, établissement ou dirigeant avec un n° de gestion | « Ouvrir le dossier » : le dossier RCS (de la base si c'est le greffe de la session) |
+| partie ou dossier judiciaire (n° de rôle ou de dossier) | « Ouvrir l'affaire » : une affaire **judiciaire** (type JUD, sans dossier RCS) — c'est le type de la ligne qui décide, un n° de rôle « 2026J00087 » ayant la forme d'un n° de gestion |
+| sans numéro, avec un SIREN | « Chercher ce SIREN » : la recherche se recentre sur lui (ses dossiers dans ton greffe et les autres, ou « Ouvrir un dossier pour ce SIREN ») |
+| ni numéro ni SIREN (fiche seule) | rien à ouvrir : la palette copie le nom, la page laisse la ligne inerte |
+
+Une sous-ligne du détail déplié se clique comme une ligne, avec le SIREN de sa société quand elle n'en porte pas ; son
+clic ne joue pas la ligne du dessus.
+
+Les autres résultats de la recherche (même date) : une **annonce BODACC** ouvre son dossier, comme un clic dans
+l'écran BODACC (l'écran ne montre que la période de RIG v2, la recherche trouve aussi les plus anciennes ; l'écran
+reste un geste plus loin). Une ligne **« Hors du greffe »** (FIBEN, interdits de gérer, bénéficiaires) ouvre la page
+« Hors du greffe » de la société (`Pont\PlanTravailHorsGreffe.cs`, `web\src\ecrans\EcranHorsGreffe.tsx`) : aucun de
+ces fichiers n'est branché, la page le dit pour chacun et donne son dossier, la copie du SIREN, et l'écran de RIG qui
+s'y rapporte quand le profil le voit (Demandes FNIG, Bénéficiaires d'un dossier). Le travail, les écrans, l'arbre, les
+pièces et « Ouvrir un dossier pour ce SIREN » s'ouvraient déjà.
 
 **Pas d'appel par touche** : la page attend que la frappe se pose **250 ms**, et rien ne part sous **deux
 caractères**. Une réponse est gardée : retaper un texte déjà cherché ne rappelle pas le serveur.

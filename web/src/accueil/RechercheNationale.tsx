@@ -11,7 +11,9 @@
 //   - ce que dit la section quand elle n'a pas de fiche : recherche en cours, index ou serveur
 //     indisponible, aucune fiche -- jamais une section vide ;
 //   - TOUT, PAGE PAR PAGE (10/12/2026) : le titre dit le nombre total de lignes, pas celles chargees ;
-//     quand le bas de la liste approche, « paletteNationaleSuite » demande les suivantes (SuiteNationale).
+//     quand le bas de la liste approche, « paletteNationaleSuite » demande les suivantes (SuiteNationale) ;
+//   - LE CLIC (10/12/2026) : une ligne ou une sous-ligne depliee ouvre son dossier, ou recentre la recherche
+//     sur son SIREN quand elle n'a pas de numero (clicFiche).
 
 import { useEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
@@ -59,13 +61,34 @@ export function detailFiche(f: FicheNationale): string {
   ].filter((x) => x.length > 0).join(' · ')
 }
 
-/** Le geste qui ouvre le dossier d'une ligne, celui que son numero designe (« paletteFiche »,
- *  Pont/RechercheNationale.cs, OuvrirFicheNationale) : le clic et Entree le jouent. Null pour une
- *  ligne sans numero : elle n'a pas de dossier a ouvrir. */
-export function ouvrirFiche(f: FicheNationale, plan: GestePlan): (() => void) | null {
-  const numero = f.numero
-  if (!numero) return null
-  return () => plan('paletteFiche', { greffe: f.greffe, numero, siren: f.siren, libelle: f.libelle })
+/** Les types de fiche dont le numero est un n° de role ou de dossier judiciaire : une affaire judiciaire. */
+const JUDICIAIRES = ['partie', 'dossier_judiciaire']
+
+/** Ce que fait le clic (et Entree) sur une ligne ou une sous-ligne de « Dans tous les greffes ». */
+export interface ClicFiche { libelle: string, detail: string, faire: () => void }
+
+/** Le clic d'une ligne (ou d'une sous-ligne, son SIREN etant celui de sa societe) :
+ *   - avec un numero : son dossier s'ouvre (« paletteFiche », Pont/RechercheNationale.cs, OuvrirFicheNationale), une
+ *     affaire judiciaire pour une partie ou un dossier judiciaire ;
+ *   - sans numero, avec un SIREN : la recherche se recentre sur ce SIREN (`chercher`) -- les dossiers de ton greffe, des
+ *     autres greffes, ou « Ouvrir un dossier pour ce SIREN » ;
+ *   - ni l'un ni l'autre : null, rien a ouvrir (une fiche seule : la palette copie son nom, la page la laisse inerte). */
+export function clicFiche(f: FicheNationale, plan: GestePlan, chercher: (siren: string) => void): ClicFiche | null {
+  const { numero, siren } = f
+  if (numero) {
+    const judiciaire = JUDICIAIRES.includes(f.type)
+    return {
+      libelle: judiciaire ? 'Ouvrir l affaire' : 'Ouvrir le dossier', detail: `n° ${numero} · greffe ${f.greffe}`,
+      faire: () => plan('paletteFiche', { greffe: f.greffe, numero, siren, libelle: f.libelle, type: f.type }),
+    }
+  }
+  if (siren) return { libelle: 'Chercher ce SIREN', detail: `${sirenLisible(siren)} · ses dossiers dans les greffes`, faire: () => chercher(siren) }
+  return null
+}
+
+/** Une sous-ligne du detail, avec le SIREN de sa societe quand elle n'en porte pas. */
+function sousFiche(d: FicheNationale, societe: FicheNationale): FicheNationale {
+  return d.siren ? d : { ...d, siren: societe.siren }
 }
 
 // Ce qu'une societe regroupe, en mots (lot 5) : les parties de ses dossiers comptent comme des dossiers.
@@ -84,7 +107,7 @@ export function regroupeLisible(f: FicheNationale): string {
 }
 
 /** Le bouton qui deplie le detail d'une societe : ce qu'elle regroupe, en chiffres. Rien pour une
- *  fiche seule. Le clic ne choisit pas la ligne (elle ouvrirait son dossier). */
+ *  fiche seule. Le clic ne choisit pas la ligne (elle ouvrirait son dossier, ou chercherait son SIREN). */
 export function DeplierGroupe({ fiche, deplie, basculer }: { fiche: FicheNationale, deplie: boolean, basculer: () => void }) {
   if (fiche.regroupe.length === 0) return null
   return (
@@ -97,20 +120,28 @@ export function DeplierGroupe({ fiche, deplie, basculer }: { fiche: FicheNationa
 }
 
 /** Le detail d'une societe : ses fiches regroupees, chacune avec son type, son numero et sa ville
- *  (le SIREN est celui de la ligne) ; le serveur en liste au plus 30, le reste est dit. */
-export function DetailGroupe({ fiche, saisie, Surligne }: {
+ *  (le SIREN est celui de la ligne) ; le serveur en liste au plus 30, le reste est dit. Avec `plan` et
+ *  `chercher`, chaque sous-ligne se clique comme une ligne (clicFiche) : son dossier, ou son SIREN. */
+export function DetailGroupe({ fiche, saisie, Surligne, plan, chercher }: {
   fiche: FicheNationale, saisie: string, Surligne: (p: { texte: string, saisie: string }) => ReactNode,
+  plan?: GestePlan, chercher?: (siren: string) => void,
 }) {
   const total = fiche.regroupe.reduce((n, c) => n + c.nombre, 0)
   return (
     <div className="rig-nationale__detail" role="group" aria-label={'Fiches regroupees sous ' + fiche.libelle}>
-      {fiche.detail.map((d) => (
-        <div key={d.id} className="rig-nationale__sous-ligne">
-          <span className="rig-nationale__sous-type">{TYPES[d.type] ?? d.type}</span>
-          <span className="rig-palette__t1"><Surligne texte={d.libelle} saisie={saisie} /></span>
-          <span className="rig-palette__t2">{[d.numero ? `n° ${d.numero}` : '', d.ville ?? ''].filter((x) => x.length > 0).join(' · ')}</span>
-        </div>
-      ))}
+      {fiche.detail.map((d) => {
+        const clic = plan && chercher ? clicFiche(sousFiche(d, fiche), plan, chercher) : null
+        return (
+          <div key={d.id} className={'rig-nationale__sous-ligne' + (clic ? ' rig-nationale__sous-ligne--clic' : '')}
+               title={clic ? `${clic.libelle} · ${clic.detail}` : undefined}
+               // La sous-ligne vit dans une ligne (ou son apercu) : son clic ne choisit pas la ligne du dessus.
+               onClick={clic ? (e) => { e.stopPropagation(); clic.faire() } : undefined}>
+            <span className="rig-nationale__sous-type">{TYPES[d.type] ?? d.type}</span>
+            <span className="rig-palette__t1"><Surligne texte={d.libelle} saisie={saisie} /></span>
+            <span className="rig-palette__t2">{[d.numero ? `n° ${d.numero}` : '', d.ville ?? ''].filter((x) => x.length > 0).join(' · ')}</span>
+          </div>
+        )
+      })}
       {total > fiche.detail.length && (
         <div className="rig-nationale__sous-ligne rig-palette__t2">… et {total - fiche.detail.length} autres fiches, non listees</div>
       )}

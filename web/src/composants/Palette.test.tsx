@@ -42,7 +42,8 @@ function vue(partiel: Partial<PaletteVue> = {}): PaletteVue {
       pagesDesPassages: [1], nbPages: 1,
     }],
     dossierDesPieces: '2026B01067 AMIENS BILLARDS', numeroDesPieces: '2026B01067',
-    horsGreffe: [{ code: 'FIBEN', source: 'FIBEN', objet: 'cotation et incidents de paiement, Banque de France', sujet: 'TRANSNORD SA · 318 552 004' }],
+    horsGreffe: [{ code: 'FIBEN', source: 'FIBEN', objet: 'cotation et incidents de paiement, Banque de France', sujet: 'TRANSNORD SA · 318 552 004',
+                   nom: 'TRANSNORD SA', siren: '318 552 004', numero: '004151' }],
     bilan: { jour: 'mercredi 9 septembre', horsDelai: 2, arriveesDuJour: 3, mAttendent: 4, plusAncienne: 4 },
     sirenInconnu: null,
     ecrans: [],
@@ -108,6 +109,14 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(p.choisie()).toContain('Jugement d ouverture de redressement judiciaire')
     expect(p.choisie()).not.toContain('A2026-1190')
     expect(p.container.querySelector('.rig-tcw__exemple')).toBeNull()
+    // Le clic ouvre son DOSSIER, comme dans l'ecran BODACC (qui ne montre que la periode de RIG v2 : 2001 n'y est pas).
+    expect(p.apercu()).toContain('Entree ouvre le dossier 2001B00012.')
+    fireEvent.click(p.container.querySelector('.rig-palette__ligne--choisie')!)
+    expect(p.appels()).toEqual([['paletteAller', { nature: 'aff', cle: '2001B00012' }]])
+    // L'ecran reste a un geste : → puis le second.
+    p.touche('ArrowRight')
+    expect([...p.container.querySelectorAll('.rig-palette__liste .rig-palette__t1')].map((t) => t.textContent))
+      .toEqual(['Ouvrir le dossier', 'Ouvrir l ecran BODACC', 'Copier le n° d annonce'])
     cleanup()
     // Base injoignable : aucune annonce, pas l'exemple.
     installerFauxPont({ 'EcranBodacc.Chercher': () => ({ mode: 'erreur', message: 'La base ne répond pas.', annonces: [], total: 0 }) })
@@ -198,18 +207,27 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(p.appels()).toEqual([['palettePiece', ['Dossier RCS', 'Liste des souscripteurs']]])
   })
 
-  it('hors du greffe le dit : rien n est encore branche', () => {
+  it('hors du greffe le dit : rien n est encore branche ; le clic ouvre sa page sur la societe, son dossier reste a un geste', () => {
     const p = rendre()
     p.touche('ArrowDown'); p.touche('ArrowDown'); p.touche('ArrowDown')
     expect(p.choisie()).toContain('FIBEN · TRANSNORD SA · 318 552 004')
     expect(p.choisie()).toContain('a brancher')
     expect(p.apercu()).toContain('Pas encore branche')
+    expect(p.apercu()).toContain('Entree ouvre la page « Hors du greffe » de cette societe.')
+    // Avant (10/12/2026) : Entree et le clic ne faisaient que copier le SIREN.
+    p.touche('Enter')
+    fireEvent.click(p.container.querySelector('.rig-palette__ligne--choisie')!)
+    const page = { code: 'FIBEN', nom: 'TRANSNORD SA', siren: '318 552 004', numero: '004151' }
+    expect(p.appels()).toEqual([['paletteHorsGreffe', page], ['paletteHorsGreffe', page]])
+    p.touche('ArrowRight')
+    expect([...p.container.querySelectorAll('.rig-palette__liste .rig-palette__t1')].map((t) => t.textContent))
+      .toEqual(['Ouvrir la consultation FIBEN', 'Ouvrir le dossier', 'Copier le SIREN'])
   })
 
   it('un SIREN inconnu : aucun resultat, et Entree ouvre un dossier pour lui', () => {
     const p = rendre(vue({
       texte: '552 100 554', travail: [], travailTrouve: 0, pieces: [], sirenInconnu: '552 100 554',
-      horsGreffe: [{ code: 'FIBEN', source: 'FIBEN', objet: 'cotation', sujet: '552 100 554' }],
+      horsGreffe: [{ code: 'FIBEN', source: 'FIBEN', objet: 'cotation', sujet: '552 100 554', nom: '', siren: '552 100 554', numero: '' }],
     }))
     expect(p.container.querySelector('.rig-palette__rien')!.textContent).toBe('Aucun resultat pour « 552 100 554 »')
     expect(p.titres()).toEqual(['Que faire de ce SIREN', 'Hors du greffe1'])

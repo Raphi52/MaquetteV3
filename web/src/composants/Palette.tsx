@@ -34,8 +34,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import {
-  ChoixGreffes, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale,
-  ouvrirFiche, regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
+  ChoixGreffes, clicFiche, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe,
+  EtatNationale, regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
@@ -90,6 +90,11 @@ export function annonceRepond(a: AnnonceBodacc, saisie: string): boolean {
   if (mots.length === 0 || plier(saisie).replace(/\s/g, '').length < 3) return false
   const tout = plier([a.numAnnonce, a.typeAnnonce, a.texte, a.dossier, a.numPc].join(' '))
   return mots.every((m) => tout.includes(m))
+}
+
+/** Le clic d'une ligne « Hors du greffe » : la page de consultation, sur la societe de la ligne (Pont/PlanTravailHorsGreffe.cs). */
+export function ouvrirHorsGreffe(h: HorsGreffePaletteVue, plan: GestePlan): void {
+  plan('paletteHorsGreffe', { code: h.code, nom: h.nom, siren: h.siren, numero: h.numero })
 }
 
 function copier(texte: string): void {
@@ -309,14 +314,23 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
       }
       case 'annonce': {
         const a = e.a
-        return [
-          { groupe: 'Ouvrir', libelle: 'Ouvrir l ecran BODACC', detail: a.numAnnonce, touche: 'Entree', faire: () => aller('ecran', 'BODACC') },
-          { groupe: 'Copier', libelle: 'Copier le n° d annonce', detail: a.numAnnonce, touche: 'Ctrl C', faire: () => copierAvecAvis(a.numAnnonce, 'n° copie') },
-        ]
+        // Le clic ouvre son DOSSIER, comme un clic sur l'annonce dans l'ecran BODACC ; l'ecran ne vient qu'apres : il ne montre
+        // que la periode de RIG v2, la recherche trouve aussi les annonces plus anciennes. Sans dossier, l'ecran.
+        const g: Geste[] = []
+        if (a.dossier) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: a.dossier, touche: 'Entree', faire: () => aller('aff', a.dossier) })
+        g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir l ecran BODACC', detail: a.numAnnonce, ...(a.dossier ? {} : { touche: 'Entree' }), faire: () => aller('ecran', 'BODACC') })
+        g.push({ groupe: 'Copier', libelle: 'Copier le n° d annonce', detail: a.numAnnonce, touche: 'Ctrl C', faire: () => copierAvecAvis(a.numAnnonce, 'n° copie') })
+        return g
       }
       case 'hors': {
-        const siren = e.h.sujet.split(' · ').pop() ?? e.h.sujet
-        return [{ groupe: 'Copier', libelle: 'Copier le SIREN', detail: siren, touche: 'Entree', faire: () => copierAvecAvis(siren, 'SIREN copie') }]
+        // Le clic ouvre la page « Hors du greffe » sur cette societe : rien n'y est branche, elle le dit et donne ce qui se
+        // fait deja ; le dossier de la societe, quand la recherche le connait, reste a un geste.
+        const h = e.h
+        const g: Geste[] = [{ groupe: 'Ouvrir', libelle: 'Ouvrir la consultation ' + h.source, detail: h.sujet, touche: 'Entree',
+                              faire: () => ouvrirHorsGreffe(h, plan) }]
+        if (h.numero) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: h.numero, faire: () => aller('aff', h.numero) })
+        g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: h.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(h.siren, 'SIREN copie') })
+        return g
       }
       case 'siren':
         return [
@@ -326,11 +340,12 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
       case 'fiche': {
         const f = e.f
         const g: Geste[] = []
-        // Une ligne qui porte un numero ouvre son dossier (clic, Entree) ; les copies viennent ensuite.
-        const ouvrir = ouvrirFiche(f, plan)
-        if (ouvrir) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: `n° ${f.numero} · greffe ${f.greffe}`, touche: 'Entree', faire: ouvrir })
+        // Le clic (et Entree) : le dossier de la ligne, ou la recherche recentree sur son SIREN (clicFiche) ; sans l'un
+        // ni l'autre (une fiche seule, le serveur ne regroupe que par SIREN), la copie de son nom. Les copies ensuite.
+        const clic = clicFiche(f, plan, chercher)
+        if (clic) g.push({ groupe: 'Ouvrir', libelle: clic.libelle, detail: clic.detail, touche: 'Entree', faire: clic.faire })
         // Entree joue le premier geste, Ctrl C la premiere copie : les touches qui restent aux copies, dans l'ordre.
-        const touches = ouvrir ? ['Ctrl C'] : ['Entree', 'Ctrl C']
+        const touches = clic ? ['Ctrl C'] : ['Entree', 'Ctrl C']
         if (f.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: sirenLisible(f.siren), touche: touches.shift()!, faire: () => copierAvecAvis(f.siren!, 'SIREN copie') })
         const toucheNom = touches.shift()
         g.push({ groupe: 'Copier', libelle: 'Copier le nom', detail: f.libelle, ...(toucheNom ? { touche: toucheNom } : {}), faire: () => copierAvecAvis(f.libelle, 'nom copie') })
@@ -349,6 +364,14 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     poserSaisie(t)
     choisir(0)
     plan('paletteTexte', t)
+  }
+  /** Recentre la recherche sur ce texte (le SIREN d'une ligne sans dossier), comme s'il etait tape : on revient aux
+   *  resultats, depuis les gestes s'il le faut. */
+  function chercher(t: string) {
+    passerEnGestes(false); poserFiltreGestes('')
+    poserSaisie(t); choisir(0)
+    plan('paletteTexte', t)
+    champ.current?.focus()
   }
   function entrerEnGestes() {
     if (!courant || gestes.length === 0) return
@@ -489,7 +512,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
                              survoler={() => choisir(i)} ouvrir={() => gestesDe(el)[0]?.faire()}
                              gestes={() => { choisir(i); passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0) }}
                              deplie={deplie} basculer={el.sorte === 'fiche' ? () => basculer(el.f.id) : undefined} />
-                      {deplie && el.sorte === 'fiche' && <DetailGroupe fiche={el.f} saisie={texte} Surligne={Surligne} />}
+                      {deplie && el.sorte === 'fiche' && <DetailGroupe fiche={el.f} saisie={texte} Surligne={Surligne} plan={plan} chercher={chercher} />}
                     </Fragment>
                   )
                 })}
@@ -520,7 +543,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
             {texte.length === 0 && courant?.sorte !== 'action'
               ? <ApercuBilan vue={vue} />
               : courant
-                ? <Apercu element={courant} vue={vue} saisie={texte} />
+                ? <Apercu element={courant} vue={vue} saisie={texte} plan={plan} chercher={chercher} />
                 : nationale && nationale.etat !== 'pret' ? <ApercuNationale nationale={nationale} /> : <ApercuRien />}
           </div>
         </div>
@@ -726,7 +749,9 @@ function ApercuRien() {
   </>
 }
 
-function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue, saisie: string }) {
+function Apercu({ element: e, vue, saisie, plan, chercher }: {
+  element: Element, vue: PaletteVue, saisie: string, plan: GestePlan, chercher: (texte: string) => void,
+}) {
   switch (e.sorte) {
     case 'action':
       return <>
@@ -798,6 +823,7 @@ function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue
         <div className="rig-palette__nom"><span className="rig-palette__num">{a.numAnnonce}</span>{a.typeAnnonce}</div>
         <div className="rig-palette__para">{a.texte}<br />Dossier {a.dossier}{a.numPc ? ` · ${a.numPc}` : ''}</div>
         <div className="rig-palette__para">{a.envoi ? `Envoyee le ${a.envoi.split('-').reverse().join('/')}` : `Envoi prevu le ${a.prevueEnvoi.split('-').reverse().join('/')}`}</div>
+        <div className="rig-palette__para">{a.dossier ? `Entree ouvre le dossier ${a.dossier}.` : 'Entree ouvre l ecran BODACC.'}</div>
       </>
     }
     case 'hors':
@@ -806,6 +832,7 @@ function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue
         <div className="rig-palette__nom">{e.h.source}</div>
         <div className="rig-palette__para">{e.h.objet}<br />Pour <b>{e.h.sujet}</b></div>
         <div className="rig-palette__para rig-palette__pale">Pas encore branche : RIG V3 n interroge aucun fichier exterieur pour l instant.</div>
+        <div className="rig-palette__para">Entree ouvre la page « Hors du greffe » de cette societe.</div>
       </>
     case 'siren':
       return <>
@@ -822,7 +849,7 @@ function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue
         <div className="rig-palette__para">Correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
         {f.regroupe.length > 0 && <>
           <div className="rig-palette__titre rig-palette__sep">Regroupe · {regroupeLisible(f)}</div>
-          <DetailGroupe fiche={f} saisie={saisie} Surligne={Surligne} />
+          <DetailGroupe fiche={f} saisie={saisie} Surligne={Surligne} plan={plan} chercher={chercher} />
         </>}
         <div className="rig-palette__para rig-palette__pale">Trouvee dans l index des greffes que ton greffe peut voir.</div>
       </>
