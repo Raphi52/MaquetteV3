@@ -114,6 +114,33 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
         Exiger(echouee.Echec == "Installation annulée : refus." && echouee.Appareils.Single().Gestes.SequenceEqual([EcranParametres.GesteInstaller])
                && absente.Echec == "10.9.9.9 n'est plus dans la liste : testez-la à nouveau.",
             $"geste refuse : la raison, le bouton reste ; une adresse que la recherche ne connait pas -> rien n'est lance ({echouee.Echec} / {absente.Echec})");
+
+        // « Déclarer à RIG » (EcranParametres.DeclarerAsync) : la file installee est envoyee par son nom, le contexte relu la montre
+        // connue de RIG -> DECLARE et ACTIVE franchis, plus de bouton ; refusee : la raison, le bouton reste ; sans file : rien d'envoye.
+        var installee = contexte with { ImprimantesPoste = [.. contexte.ImprimantesPoste, new("amitelplieuse11", "amitelplieuse11", null, "172.20.4.11")],
+                                        PeutActiver = true };
+        var aDeclarer = new EcranParametres.Recherche("", 0, installee);
+        aDeclarer.Ajouter(new("172.20.4.11", true, [9100], NomReseau: "amitelplieuse11.intranet.com"));
+        aDeclarer.Terminer();
+        Exiger(aDeclarer.Vue().Appareils.Single().Gestes.SequenceEqual([EcranParametres.GesteDeclarer]),
+            "declarer : installee, inconnue de RIG, agent d'Amitel -> le bouton « Déclarer à RIG »");
+        var declarees = new List<string>();
+        var refusee = await EcranParametres.DeclarerAsync(aDeclarer, "172.20.4.11",
+            n => { declarees.Add(n); return Task.FromResult(new ImprimanteDeclaree(false, "Refus du banc.")); }, () => Task.FromResult(installee));
+        Exiger(refusee.Echec == "Refus du banc." && refusee.Appareils.Single().Gestes.SequenceEqual([EcranParametres.GesteDeclarer]),
+            $"declarer refuse : la raison, le bouton reste ({refusee.Echec})");
+        var declaree = await EcranParametres.DeclarerAsync(aDeclarer, "172.20.4.11",
+            n => { declarees.Add(n); return Task.FromResult(new ImprimanteDeclaree(true, null)); },
+            () => Task.FromResult(installee with { Imprimantes = ["amitelplieuse11"] }));
+        string Etats(EtapeAppareil[] e) => string.Join(",", e.Select(x => $"{x.Nom}:{x.Etat}"));
+        var connueRig = declaree.Appareils.Single();
+        Exiger(declarees.SequenceEqual(["amitelplieuse11", "amitelplieuse11"]) && declaree.Echec is null
+               && Etats(connueRig.Etapes) == "Réseau:ok,Pilote:ok,Déclaré:ok,Activé:ok" && connueRig.Gestes.Length == 0,
+            $"declarer : la file « amitelplieuse11 » envoyee, puis DECLARE et ACTIVE au vert, plus de bouton ({string.Join(",", declarees)} / {Etats(connueRig.Etapes)})");
+        var sansFile = await EcranParametres.DeclarerAsync(autre, "172.20.4.12", _ => throw new InvalidOperationException("jamais"), () => Task.FromResult(contexte));
+        var demo = await EcranParametres.DemanderDeclarationAsync(null, null, "amitelplieuse11", CancellationToken.None);
+        Exiger(sansFile.Echec == "Aucune file Windows ne mène à 172.20.4.12 : installez son pilote d'abord." && demo is { Declaree: false, Motif: not null },
+            $"declarer : sans file Windows -> rien d'envoye ; demonstration -> rien, le motif ({sansFile.Echec} / {demo.Motif})");
     }
 
     // ---- A. Les plages
@@ -270,8 +297,14 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
             $"etapes imprimante : aucune file vers elle, impression directe (9100) -> « Installer le pilote » ; deja installee -> aucun geste (jumeau) ({aInstaller.Suite} ; {string.Join(",", aInstaller.Gestes)})");
         var inconnueRig = EcranParametres.Decrire(new("172.20.4.89", true, [9100]),
                                                   contexte with { Imprimantes = [], Ecartees = [] });
-        Exiger(inconnueRig.Etapes[2] is { Etat: EcranParametres.Ko, Detail: "Inconnue de RIG pour ce greffe." } && inconnueRig.Suite!.StartsWith("Déclarez-la"),
-            "etapes imprimante : installee mais absente des imprimantes du greffe -> la declarer sous le nom de sa file");
+        Exiger(inconnueRig.Etapes[2] is { Etat: EcranParametres.Ko, Detail: "Inconnue de RIG pour ce greffe." }
+               && inconnueRig.Suite == EcranParametres.ConseilDeclarerImprimante(@"\\rigedition2\Amitel Exploitation")
+               && inconnueRig.Gestes.SequenceEqual([EcranParametres.GesteDeclarer]),
+            $"etapes imprimante : installee, absente des imprimantes du greffe, agent d'Amitel -> « Déclarer à RIG » sous le nom de sa file ({inconnueRig.Suite})");
+        var inconnueAgent = EcranParametres.Decrire(new("172.20.4.89", true, [9100]),
+                                                    contexte with { Imprimantes = [], Ecartees = [], PeutActiver = false });
+        Exiger(inconnueAgent.Suite!.StartsWith("Déclarez-la dans les imprimantes du greffe") && inconnueAgent.Gestes.Length == 0,
+            $"etapes imprimante : la meme, agent du greffe -> le conseil seul, pas de bouton (jumeau) ({inconnueAgent.Suite})");
 
         var scannerGreffe = EcranParametres.Decrire(new("10.0.0.1", true, [80], TitreWeb: "IIS"), contexte);
         Exiger(scannerGreffe is { Sorte: RechercheReseau.Scanner, Libelle: "Accueil", NomGreffe: "DR-S150 BANC:10.0.0.1" }

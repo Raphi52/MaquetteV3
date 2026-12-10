@@ -12,7 +12,8 @@
 // imprimantes »). Chaque appareil porte ses etapes -- Réseau, Pilote, Déclaré, Activé : franchie, manquante, non verifiable --, le
 // conseil pour la premiere qui manque, et le geste qui la franchit quand l'ecran le peut : « Tester » (relit, un appareil muet),
 // « Activer » (agent d'Amitel) et « Installer le pilote » (une imprimante sans file Windows : Windows la cree, avec un compte
-// administrateur -- demande du 10/12/2026, « faut un bouton pour installer le pilote »). Le bouton « Rechercher les scanners et imprimantes » parcourt les plages d'adresses (proposees par le
+// administrateur -- demande du 10/12/2026, « faut un bouton pour installer le pilote ») puis « Déclarer à RIG » (une imprimante
+// installee que RIG ne connait pas : le serveur l'ajoute aux imprimantes du greffe, agent d'Amitel -- « oui fais ça »). Le bouton « Rechercher les scanners et imprimantes » parcourt les plages d'adresses (proposees par le
 // pont : le reseau de ce poste et celui des scanners du greffe ; modifiables) ; l'ecran relit l'etat toutes les 400 ms et montre les
 // appareils au fur et a mesure. « Ajouter par adresse » teste une seule adresse et l'ajoute, meme si ce n'est ni un scanner ni une
 // imprimante. Une fois la recherche lancee, la liste ne montre QUE ce qu'elle a trouve sur le reseau (demande du 10/12/2026) : les
@@ -56,7 +57,7 @@ export interface ScannerPropose {
   etapes?: EtapeAppareil[] | null
   /** Le conseil pour la premiere etape qui manque. */
   suite?: string | null
-  /** Les gestes proposes : 'tester', 'activer' ('installer' : les appareils trouves seulement). */
+  /** Les gestes proposes : 'tester', 'activer' ('installer', 'declarer' : les appareils trouves seulement). */
   gestes?: string[] | null
 }
 
@@ -225,12 +226,13 @@ export function lignesDe(onglet: Onglet, scanners: ScannerPropose[], appareils: 
 /** La premiere etape qui manque : celle qui bloque. */
 const bloquante = (l: LigneAppareil) => l.etapes.find((e) => e.etat === 'ko') ?? null
 
-export type Geste = 'choisir' | 'activer' | 'tester' | 'installer'
+export type Geste = 'choisir' | 'activer' | 'tester' | 'installer' | 'declarer'
 
 /** Le geste qu'Entree joue : celui qui franchit l'etape qui bloque ; sur un scanner pret, le choisir. */
 export function gestePrincipal(l: LigneAppareil, choisi: string): Geste | null {
   if (bloquante(l)?.nom === 'Réseau' && l.gestes.includes('tester')) return 'tester'
   if (l.gestes.includes('installer')) return 'installer'
+  if (l.gestes.includes('declarer')) return 'declarer'
   if (l.gestes.includes('activer')) return 'activer'
   if (l.gestes.includes('tester')) return 'tester'
   if (l.scanner && !l.scanner.motif && l.scanner.nom !== choisi) return 'choisir'
@@ -238,7 +240,7 @@ export function gestePrincipal(l: LigneAppareil, choisi: string): Geste | null {
 }
 
 const LIBELLE_GESTE: Record<Geste, string> = {
-  choisir: 'Choisir ce scanner', activer: 'Activer', tester: 'Tester', installer: 'Installer le pilote',
+  choisir: 'Choisir ce scanner', activer: 'Activer', tester: 'Tester', installer: 'Installer le pilote', declarer: 'Déclarer à RIG',
 }
 
 /** L'anneau d'un onglet : la part de prets, a regler et introuvables, autour de l'icone de l'onglet. Sans appareil, vide. */
@@ -401,10 +403,12 @@ export function EcranParametres() {
 
   /** « Installer le pilote » : Windows cree la file de l'imprimante (il demande un compte administrateur), puis la liste relue
    *  montre son etape Pilote ; ce que Windows n'a pas fait s'affiche. */
-  const installer = (cible: string) => {
+  /** « Déclarer à RIG » : le serveur ajoute sa file aux imprimantes du greffe, puis la liste relue montre son etape Déclaré. Meme
+   *  suite qu'« Installer le pilote » : une seule methode du pont change. */
+  const surImprimante = (cible: string, methode = 'EcranParametres.InstallerImprimante') => {
     setRefus(null)
     setGeste(cible)
-    void appeler<VueRecherche>('EcranParametres.InstallerImprimante', cible).then((r) => {
+    void appeler<VueRecherche>(methode, cible).then((r) => {
       setGeste(null)
       // La raison passe au refus : elle s'efface au geste suivant, sans revenir avec la recherche.
       setRecherche({ ...r, echec: null })
@@ -419,7 +423,9 @@ export function EcranParametres() {
     ouvrir(l.cle)
     if (g === 'choisir' && l.scanner) choisir(l.scanner)
     else if (g === 'installer') {
-      if (l.appareil) installer(l.appareil.adresse)
+      if (l.appareil) surImprimante(l.appareil.adresse)
+    } else if (g === 'declarer') {
+      if (l.appareil) surImprimante(l.appareil.adresse, 'EcranParametres.DeclarerImprimante')
     } else if (g === 'activer') {
       const nom = l.scanner?.nom ?? l.appareil?.nomGreffe
       if (nom) activer(nom)
@@ -660,8 +666,8 @@ export function EcranParametres() {
                     <div className="rig-parametres__gestes">
                       {principal && (
                         <button className="rig-bouton rig-bouton--fort" disabled={enCours} onClick={() => jouer(l, principal)}>
-                          {principal === 'installer' && geste !== null && geste === l.appareil?.adresse
-                            ? 'Installation en cours…'
+                          {(principal === 'installer' || principal === 'declarer') && geste !== null && geste === l.appareil?.adresse
+                            ? principal === 'installer' ? 'Installation en cours…' : 'Déclaration en cours…'
                             : <>{LIBELLE_GESTE[principal]} <kbd className="rig-touche" aria-hidden="true">Entrée</kbd></>}
                         </button>
                       )}

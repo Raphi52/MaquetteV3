@@ -18,7 +18,20 @@ public static class RoutesScanners
     /// (<see cref="ScannerActive"/>) ; réservé aux agents d'Amitel, comme « Gestion des scanners » de RIG v2 (10/12/2026).
     /// </summary>
     public const string Activer = "/ecrans-main/{greffe}/scanners/activer";
+
+    /// <summary>
+    /// POST <see cref="DeclarationImprimante"/> : DÉCLARE une imprimante dans les imprimantes d'édition du greffe (IMPRIMANTE_EDITION,
+    /// nom logique = nom physique = sa file Windows), dans RIG v2 et dans la copie de la V3 (<see cref="ImprimanteDeclaree"/>) ;
+    /// réservé aux agents d'Amitel, comme la console « Gestion des imprimantes » de RIG v2 (10/12/2026).
+    /// </summary>
+    public const string DeclarerImprimante = "/ecrans-main/{greffe}/imprimantes/declarer";
 }
+
+/// <summary>L'imprimante à déclarer : le nom de sa file Windows.</summary>
+public sealed record DeclarationImprimante(string Nom);
+
+/// <summary>L'imprimante est déclarée dans RIG v2 et dans la V3 (<paramref name="Declaree"/>) ; sinon <paramref name="Motif"/> dit pourquoi rien ne l'est.</summary>
+public sealed record ImprimanteDeclaree(bool Declaree, string? Motif);
 
 /// <summary>Le scanner du greffe à activer : son nom de pilote (SCANR_NOM).</summary>
 public sealed record ActivationScanner(string Nom);

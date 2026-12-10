@@ -535,4 +535,49 @@ describe('EcranParametres', () => {
     expect(screen.queryByRole('button', { name: /Installer le pilote|Installation en cours/ })).toBeNull()
     expect(installations).toBe(2)
   })
+
+  it('« Déclarer à RIG » sur une imprimante installée que RIG ne connaît pas : refusé, la raison ; réussi, les quatre étapes franchies', async () => {
+    const installee: AppareilPropose = {
+      ...imprimante, adresse: '172.20.4.11', nomReseau: 'amitelplieuse11.intranet.com', libelle: 'amitelplieuse11',
+      modele: 'HP ETHERNET MULTI-ENVIRONMENT', gestes: ['declarer'],
+      etapes: [ok('Réseau'), ok('Pilote', 'Installée sur ce poste : amitelplieuse11.'), ko('Déclaré', 'Inconnue de RIG pour ce greffe.'), ko('Activé', 'Pas encore déclarée.')],
+      suite: '« Déclarer à RIG » l\'ajoute aux imprimantes du greffe (RIG v2) sous le nom de sa file : amitelplieuse11.',
+    }
+    const declaree: AppareilPropose = {
+      ...installee, gestes: [], suite: null,
+      etapes: [ok('Réseau'), ok('Pilote', 'Installée sur ce poste : amitelplieuse11.'), ok('Déclaré', 'Connue de RIG sous « amitelplieuse11 ».'),
+               ok('Activé', 'Proposée aux agents dans le panneau des éditions.')],
+    }
+    const trouvee: VueRecherche = { plages: '172.20.4.0/22', total: 1022, faites: 1022, appareils: [installee], autres: 0, finie: true, echec: null }
+    const REFUS = 'Seul un agent d\'Amitel déclare une imprimante au greffe, comme dans « Gestion des imprimantes » de RIG v2.'
+    let declarations = 0
+    let rendre: (v: VueRecherche) => void = () => {}
+    const faux = pont({
+      'EcranParametres.EtatRecherche': () => trouvee,
+      'EcranParametres.DeclarerImprimante': (): VueRecherche | Promise<VueRecherche> => (++declarations === 1
+        ? { ...trouvee, echec: REFUS }
+        : new Promise<VueRecherche>((r) => { rendre = r })),
+    })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(container.querySelector('.rig-parametres__avancement')).not.toBeNull())
+    fireEvent.click(onglet(/^Imprimantes/))
+    await waitFor(() => expect(ouverte(container)?.textContent).toContain('Bloque à Déclaré'))
+    expect(ouverte(container)!.querySelector('.rig-parametres__suite')!.textContent).toBe(installee.suite)
+
+    // Refusé : la raison s'affiche, le bouton reste.
+    fireEvent.click(screen.getByRole('button', { name: 'Déclarer à RIG' }))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__refus')!.textContent).toBe(REFUS))
+    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.DeclarerImprimante', '172.20.4.11')
+    expect(faux.appels).not.toHaveBeenCalledWith('EcranParametres.InstallerImprimante', expect.anything())
+
+    // Entrée le rejoue : pendant la déclaration, le bouton le dit ; puis les quatre étapes sont franchies, le bouton part.
+    fireEvent.focus(tete(ouverte(container)!))
+    fireEvent.keyDown(tete(ouverte(container)!), { key: 'Enter' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Déclaration en cours…' })).toBeTruthy())
+    expect(container.querySelector('.rig-parametres__refus')).toBeNull()
+    rendre({ ...trouvee, appareils: [declaree] })
+    await waitFor(() => expect(container.textContent).toContain('Les quatre étapes sont franchies.'))
+    expect(screen.queryByRole('button', { name: /Déclarer à RIG|Déclaration en cours/ })).toBeNull()
+    expect(declarations).toBe(2)
+  })
 })

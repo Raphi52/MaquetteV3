@@ -24,6 +24,10 @@ using RigV3Desktop.Pont;
 //      greffe, rendu possible a un agent d'Amitel (PeutActiver) ; base V2 absente, nom inconnu, absent de RIG v2 -> rien d'active (la
 //      copie V3 comprise) ; sinon SCANR_ENABLED = 1 dans les DEUX bases, et la vue le montre utilisable, l'etape « Activé » franchie.
 //      La route rend aussi les imprimantes du greffe (aucune sur ce banc : la base n'a pas leurs tables).
+//   H. (10/12/2026) DECLARER une imprimante (EcritureDeclarationImprimante, route DeclarerImprimante, pont DemanderDeclarationAsync) :
+//      refuse (403) a un agent du greffe ; table absente (V3 puis V2), nom vide ou trop long -> rien d'ecrit ; sinon une ligne
+//      IMPRIMANTE_EDITION (nom logique = physique = la file, non reservee a Amitel) dans les DEUX bases, une seule meme declaree deux
+//      fois (la casse ignoree), la voisine intacte ; la route des scanners la rend alors proposee.
 // Le poste et le ping sont SIMULES (fonctions passees au pont) : le banc ne depend ni des scanners de la machine ni du reseau.
 
 /// <summary>Ce que Program.cs prete au banc des scanners (<paramref name="ExecuterCommune"/> : la base commune, son catalogue ;
@@ -221,6 +225,91 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         await Sql($"UPDATE v2.SCANNER SET SCANR_ENABLED = 0 WHERE SCANR_NOM = '{Copieur}';");
     }
 
+    // ---- H. Declarer une imprimante
+
+    private async Task<(HttpStatusCode Code, ImprimanteDeclaree? Reponse)> DeclarerAsync(string nom)
+    {
+        using var reponse = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesScanners.DeclarerImprimante, Greffe), new DeclarationImprimante(nom), Json);
+        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ImprimanteDeclaree>(Json));
+    }
+
+    /// <summary>Les lignes IMPRIMANTE_EDITION d'une base, « logique|physique|amitel », par nom ; table absente : aucune.</summary>
+    private static async Task<string[]> LignesImprimantesAsync(string connexion, string table)
+    {
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand($"""
+            IF OBJECT_ID(N'{table}') IS NOT NULL
+                SELECT CONCAT(IMPED_NOM_LOGIQUE, '|', IMPED_NOM_PHYSIQUE, '|', CAST(IMPED_ONLY_AMITEL AS int)) FROM {table} ORDER BY IMPED_NOM_LOGIQUE
+            """, cn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        var lignes = new List<string>();
+        while (await r.ReadAsync()) lignes.Add(r.GetString(0));
+        return [.. lignes];
+    }
+
+    private async Task JouerDeclarationAsync(string connexionV2, string baseV2)
+    {
+        Task<string[]> V3() => LignesImprimantesAsync(Connexion, "v2.IMPRIMANTE_EDITION");
+        Task<string[]> V2() => LignesImprimantesAsync(connexionV2, "dbo.IMPRIMANTE_EDITION");
+        // La table aux types de RIG_DEV (sys.columns de SQL-DEV\DEV, lu le 10/12/2026), la plieuse voisine telle qu'elle y est. RIG v2
+        // donne 0 par defaut a IMPED_ONLY_AMITEL ; sa COPIE dans la base V3 n'a pas ce defaut (le transfert ne copie pas les DEFAULT) :
+        // une insertion qui ne la nomme pas y echoue (« Cannot insert the value NULL into column 'IMPED_ONLY_AMITEL' », serveur de dev
+        // du 10/12/2026, premier clic reel sur « Déclarer à RIG »). Le banc garde cette difference.
+        const string TableV2 = """
+            (IMPED_NOM_LOGIQUE varchar(255) NOT NULL, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
+            """;
+        const string TableV3 = """
+            (IMPED_NOM_LOGIQUE varchar(255) NOT NULL, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL);
+            """;
+
+        var refuse = await DeclarerAsync("amitelplieuse11");
+        Exiger(refuse.Code == HttpStatusCode.Forbidden && refuse.Reponse?.Motif == EcritureDeclarationImprimante.MotifReserveAmitel,
+            $"declarer : agent du greffe -> 403, « {refuse.Reponse?.Motif} » (comme Gestion des imprimantes de RIG v2)");
+
+        await AmitelAsync(true);
+        var sansTable = await DeclarerAsync("amitelplieuse11");
+        Exiger(sansTable.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifSansTable),
+            $"declarer : la copie V3 sans IMPRIMANTE_EDITION -> rien, le motif ({sansTable.Reponse?.Motif})");
+
+        await Sql($"CREATE TABLE v2.IMPRIMANTE_EDITION {TableV3} INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('Amitel Plieuse12', 'Amitel Plieuse12', 0);");
+        var sansV2 = await DeclarerAsync("amitelplieuse11");
+        Exiger(sansV2.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifBaseAbsente(baseV2))
+               && (await V3()).SequenceEqual(["Amitel Plieuse12|Amitel Plieuse12|0"]),
+            $"declarer : RIG v2 sans IMPRIMANTE_EDITION -> rien, pas meme la copie V3 ({sansV2.Reponse?.Motif})");
+
+        await using (var cn = new SqlConnection(connexionV2))
+        {
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand($"CREATE TABLE dbo.IMPRIMANTE_EDITION {TableV2} INSERT INTO dbo.IMPRIMANTE_EDITION VALUES ('Amitel Plieuse12', 'Amitel Plieuse12', 0);", cn);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        var vide = await DeclarerAsync("   ");
+        var longue = await DeclarerAsync(new string('x', EcritureDeclarationImprimante.LongueurMax + 1));
+        Exiger(vide.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifNomVide)
+               && longue.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifNomLong) && (await V2()).Length == 1,
+            "declarer : nom vide ou de plus de 255 caracteres -> rien d'ecrit");
+
+        var declaree = await DeclarerAsync("  amitelplieuse11 ");
+        var encore = await DeclarerAsync("AMITELPLIEUSE11");
+        string[] attendu = ["Amitel Plieuse12|Amitel Plieuse12|0", "amitelplieuse11|amitelplieuse11|0"];
+        var (v3, v2) = (await V3(), await V2());
+        Exiger(declaree.Reponse == new ImprimanteDeclaree(true, null) && encore.Reponse == new ImprimanteDeclaree(true, null)
+               && v3.SequenceEqual(attendu) && v2.SequenceEqual(attendu),
+            $"declarer : une ligne logique = physique = la file, non reservee, dans RIG v2 ET la copie V3 ; redeclaree (autre casse) -> pas de doublon ; la voisine intacte (V3 : {string.Join(" ; ", v3)} / V2 : {string.Join(" ; ", v2)})");
+        Exiger((await RouteAsync()).Imprimantes!.Contains("amitelplieuse11"),
+            "declarer : la route des scanners la rend proposee (l'etape « Déclaré » de l'ecran passe au vert)");
+
+        var pont = await EcranParametres.DemanderDeclarationAsync(Client, Greffe, "amitelplieuse11", CancellationToken.None);
+        var horsCatalogue = await EcranParametres.DemanderDeclarationAsync(Client, GreffeAbsent, "amitelplieuse11", CancellationToken.None);
+        Exiger(pont.Declaree && horsCatalogue is { Declaree: false, Motif: not null } && (await V3()).Length == 2,
+            $"pont Parametres : declarer par le serveur ; greffe absent -> rien, le motif ({horsCatalogue.Motif})");
+
+        // Rendus a leur etat : l'agent n'est plus d'Amitel, la copie V3 n'a plus la table (les bancs suivants n'ont pas d'imprimante).
+        await AmitelAsync(false);
+        await Sql("DROP TABLE v2.IMPRIMANTE_EDITION;");
+    }
+
     // ---- E. Le choix ecrit dans la fiche RIG v2 de l'agent
 
     /// <summary>Le scanner de la fiche RIG v2 que la route des scanners rend pour l'agent du client HTTP.</summary>
@@ -287,6 +376,8 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
 
         // G. Activer, maintenant que la base V2 existe.
         await JouerActivationAsync(v2.Connexion);
+        // H. Declarer une imprimante.
+        await JouerDeclarationAsync(v2.Connexion, v2.Nom);
 
         // F. Le scanner que la fiche tient deja : la route le rend (sans les espaces de fin), le pont le montre choisi quand l'agent
         // n'a rien choisi dans la V3, et son choix V3 passe devant. Celui de banc.dupont n'est jamais rendu a l'agent (jumeau).
