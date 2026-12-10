@@ -177,7 +177,7 @@ internal static class CourrierJudiciairePcV2
     /// DepotsPcV2.GreffeNomAsync), « Service judiciaire », la ligne d'adresse, le code postal et la ville du greffe (INFO_GREFFE), le site
     /// d'Infogreffe et le site local s'il existe ; lignes terminées par « &lt;br /&gt; ». Une colonne absente de la base reste vide.
     /// </summary>
-    private static async Task<string> SignatureJudiciaireAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<string> SignatureJudiciaireAsync(GesteEnCours geste, CancellationToken ct)
     {
         const string br = "<br />";
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct);
