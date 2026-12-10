@@ -47,7 +47,14 @@ public static partial class ScannersDuPoste
     /// <summary>Le temps laisse a un scanner pour repondre au ping.</summary>
     public static readonly TimeSpan DelaiPing = TimeSpan.FromMilliseconds(1500);
 
-    [GeneratedRegex(@"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// Une IPv4 dans un nom : quatre nombres qui ne sont pas un morceau d'une suite plus longue (« Pilote 1.2.3.4.5 » n'en a aucune).
+    /// Un point peut la separer d'un MOT (qui commence par une lettre) devant elle, et d'une lettre derriere : c'est le nom que le
+    /// service DriverNetworkMonitor de Canon donne a la source d'un scanner reseau, « DRS300.172.20.64.28.ds » (cree le 10/12/2026 sur
+    /// un poste par « Installer le pilote » ; refusee avant, l'etape « Pilote » restait rouge une fois le pilote installe).
+    /// </summary>
+    [GeneratedRegex(@"(?:(?<![\d.])|(?<=(?<![0-9A-Za-z])[A-Za-z][0-9A-Za-z]*\.))(\d{1,3}(?:\.\d{1,3}){3})(?:(?![\d.])|(?=\.[A-Za-z]))",
+                    RegexOptions.CultureInvariant)]
     private static partial Regex AdresseIp();
 
     /// <summary>L'adresse IPv4 que porte le nom d'un scanner (« DR-S150 JU410922:172.20.5.27 » -> 172.20.5.27), ou null.</summary>
@@ -99,7 +106,7 @@ public static partial class ScannersDuPoste
     /// <paramref name="dossiers"/> (<see cref="DossiersTwain"/> par defaut) et dans le TEXTE de leurs petits fichiers de reglages
     /// (.ini, .xml, .cfg, .dat, .txt, .json, 64 Ko au plus). L'assistant du pilote Canon DR-S150 cree sa source reseau « nommee
     /// d'apres l'adresse IP du scanner, dans le dossier Canon Electronics de twain_32 » (note du Brain du 09/12/2026, constatee par
-    /// NeoRIG) : le nom ou le fichier porte donc l'adresse. <see cref="SourcesPilotes.Lisible"/> est faux quand aucun dossier n'existe.
+    /// NeoRIG) : le nom ou le fichier porte donc l'adresse (« DRS300.172.20.64.28.ds », vu le 10/12/2026). <see cref="SourcesPilotes.Lisible"/> est faux quand aucun dossier n'existe.
     /// Borne : 4 niveaux, 5 000 entrees.
     /// </summary>
     public static SourcesPilotes LireSourcesPilotes(IEnumerable<string>? dossiers = null)

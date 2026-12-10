@@ -134,8 +134,9 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
 
         // ---- D. Les regles seules
         Exiger(ScannersDuPoste.AdresseDe("DR-S150 JU410922:172.20.5.27") == "172.20.5.27" && ScannersDuPoste.AdresseDe("Xerox TWAIN") is null
-               && ScannersDuPoste.AdresseDe("Pilote 1.2.3.4.5") is null && ScannersDuPoste.AdresseDe("Scanner 999.1.1.1") is null,
-            "adresse : l'IPv4 du nom (« :172.20.5.27 ») ; aucune sans IP, ni dans une version a cinq nombres, ni hors plage");
+               && ScannersDuPoste.AdresseDe("Pilote 1.2.3.4.5") is null && ScannersDuPoste.AdresseDe("Scanner 999.1.1.1") is null
+               && ScannersDuPoste.AdresseDe("DRS300.172.20.64.28.ds") == "172.20.64.28",
+            "adresse : l'IPv4 du nom (« :172.20.5.27 », « DRS300.172.20.64.28.ds » de Canon) ; aucune sans IP, ni dans une version a cinq nombres, ni hors plage");
         Exiger(EcranParametres.Correspond("WIA-HP LJ M125126 Scan Drv", "HP LJ M125126 Scan Drv") && EcranParametres.Correspond("hp lj", "HP LJ M125126")
                && !EcranParametres.Correspond("Canon DR-S150", "HP LJ M125126") && !EcranParametres.Correspond("", "HP"),
             "correspondance : sans « WIA- » ni la casse, l'un contient l'autre (regle de RIG v2) ; jumeaux refuses");

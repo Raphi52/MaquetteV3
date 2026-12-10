@@ -556,6 +556,15 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
                 $"pilotes TWAIN : l'adresse dans le NOM d'un dossier et dans le TEXTE d'un petit reglage ; ni un gros fichier ni un .ds ({string.Join(", ", lues.Adresses.Order())})");
             var aucun = ScannersDuPoste.LireSourcesPilotes([Path.Combine(racine, "absent")]);
             Exiger(!aucun.Lisible && aucun.Adresses.Count == 0, "pilotes TWAIN : aucun dossier -> rien de lisible (jumeau)");
+            // Le nom que le service DriverNetworkMonitor de Canon donne VRAIMENT a la source d'un scanner reseau : l'adresse entre deux
+            // points (cree le 10/12/2026 sur ce poste par « Installer le pilote » : twain_32\Canon Electronics\DRS300.172.20.64.28.ds).
+            var service = Path.Combine(racine, "twain_service");
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(service, "Canon Electronics")).FullName, "DRS300.172.20.64.28.ds"), "");
+            File.WriteAllText(Path.Combine(service, "Canon Electronics", "DRS300.ds"), "");
+            File.WriteAllText(Path.Combine(service, "Canon Electronics", "Version 1.2.3.4.5.ds"), "");
+            var duService = ScannersDuPoste.LireSourcesPilotes([service]);
+            Exiger(duService.Adresses.Order().SequenceEqual(["172.20.64.28"]),
+                $"pilotes TWAIN : la source de Canon « DRS300.172.20.64.28.ds » -> 172.20.64.28 ; « Version 1.2.3.4.5 » n'en donne aucune ({string.Join(", ", duService.Adresses.Order())})");
         }
         finally { Directory.Delete(racine, true); }
     }
