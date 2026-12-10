@@ -9,10 +9,12 @@
 //     seulement a partir de deux caracteres ;
 //   - le choix des greffes : tous, un, ou quelques-uns coches (retenu par le C#) ;
 //   - ce que dit la section quand elle n'a pas de fiche : recherche en cours, index ou serveur
-//     indisponible, aucune fiche -- jamais une section vide.
+//     indisponible, aucune fiche -- jamais une section vide ;
+//   - TOUT, PAGE PAR PAGE (10/12/2026) : le titre dit le nombre total de lignes, pas celles chargees ;
+//     quand le bas de la liste approche, « paletteNationaleSuite » demande les suivantes (SuiteNationale).
 
 import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { FicheNationale, GestePlan, NationalePaletteVue } from '../plan/types'
 
 /** La frappe part vers le serveur quand elle s'est posee depuis ce delai (ms). */
@@ -151,6 +153,75 @@ export function ChoixGreffes({ nationale, plan, apres }: { nationale: NationaleP
       ))}
     </span>
   )
+}
+
+/** « 1 234 », ou « ≈ 935 628 » quand le moteur l'estime. */
+function nombreLisible(n: number, estime: boolean): string {
+  return (estime ? '≈ ' : '') + n.toLocaleString('fr-FR')
+}
+
+/** Le compte du titre de la section : le total des lignes qui repondent, toutes pages comprises ;
+ *  undefined tant qu'il n'est pas connu. */
+export function compteNationale(nationale: NationalePaletteVue): string | undefined {
+  return nationale.etat === 'pret' ? nombreLisible(nationale.total, nationale.totalEstime) : undefined
+}
+
+/** Le bas de la section quand des lignes restent a charger. Quand il approche de l'ecran (300 px sous
+ *  le bas de `defilant`, la liste qui defile), il demande les suivantes ; une fois arrivees, s'il est
+ *  encore a l'ecran, il redemande, jusqu'a remplir la liste. Le bouton fait la meme chose a la main
+ *  (et sans IntersectionObserver). Une suite en panne ne se redemande pas seule : « Reessayer ». */
+export function SuiteNationale({ nationale, plan, defilant }: {
+  nationale: NationalePaletteVue, plan: GestePlan, defilant: RefObject<HTMLElement | null>,
+}) {
+  const bas = useRef<HTMLDivElement>(null)
+  const gestePlan = useRef(plan)
+  gestePlan.current = plan
+  const chargees = nationale.fiches.length
+  const demandable = nationale.etat === 'pret' && nationale.suite && !nationale.suiteEnCours && nationale.motifSuite === null
+  useEffect(() => {
+    const cible = bas.current
+    if (!demandable || !cible || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entrees) => {
+      if (entrees.some((e) => e.isIntersecting)) gestePlan.current('paletteNationaleSuite')
+    }, { root: defilant.current, rootMargin: '0px 0px 300px 0px' })
+    io.observe(cible)
+    return () => io.disconnect()
+  }, [demandable, chargees, defilant])
+
+  if (nationale.etat !== 'pret') return null
+  const reste = Math.max(nationale.total - chargees, 0)
+  const demander = () => plan('paletteNationaleSuite')
+  if (nationale.motifSuite !== null) {
+    return (
+      <div className="rig-nationale__suite rig-nationale__etat--panne" role="status">
+        <span className="rig-palette__t2">{nationale.motifSuite}</span>
+        <button type="button" tabIndex={-1} className="rig-nationale__plus" onClick={demander}>Reessayer</button>
+      </div>
+    )
+  }
+  if (nationale.suite) {
+    return (
+      <div ref={bas} className="rig-nationale__suite" role="status">
+        {nationale.suiteEnCours
+          ? <span className="rig-palette__t2">Chargement des lignes suivantes…</span>
+          : <button type="button" tabIndex={-1} className="rig-nationale__plus" onClick={demander}>
+              Afficher la suite{reste > 0 ? ` · ${nombreLisible(reste, nationale.totalEstime)} de plus` : ''}
+            </button>}
+      </div>
+    )
+  }
+  // Plus de suite, mais pas tout : le moteur ne lit pas plus loin (10 000 fiches).
+  if (reste > 0) {
+    return (
+      <div className="rig-nationale__suite" role="status">
+        <span className="rig-palette__t2">
+          Les {nombreLisible(chargees, false)} premieres lignes sur {nombreLisible(nationale.total, nationale.totalEstime)} :
+          precise la recherche pour voir les autres.
+        </span>
+      </div>
+    )
+  }
+  return null
 }
 
 /** La ligne de la section quand elle n'a pas de fiche a montrer ; null quand elle en a. */

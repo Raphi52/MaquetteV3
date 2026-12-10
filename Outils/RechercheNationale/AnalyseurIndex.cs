@@ -215,6 +215,73 @@ public static class AnalyseurIndex
         return liste;
     }
 
+    /// <summary>Le SIREN sur lequel une fiche se regroupe en societe : neuf chiffres, pas tous les memes ; null sinon. L'index
+    /// porte des SIREN de remplissage (« 000000000 » sur 41 fiches, « 999999999 », « 0 ») et des SIREN tronques a 8 chiffres
+    /// (536 fiches), mesure du 10/12/2026 : regroupes, ils meleraient des societes sans rapport. La meme regle, cote moteur :
+    /// <see cref="SirensRegroupables"/>.</summary>
+    public static string? SirenRegroupable(string? siren)
+        => siren is { Length: 9 } s && s.All(char.IsAsciiDigit) && s.Distinct().Count() > 1 ? s : null;
+
+    /// <summary><see cref="SirenRegroupable"/> en filtre du moteur : neuf chiffres, sauf les dix SIREN d'un seul chiffre repete.</summary>
+    private static JsonObject SirensRegroupables() => new()
+    {
+        ["bool"] = new JsonObject
+        {
+            ["filter"] = new JsonArray(new JsonObject { ["regexp"] = new JsonObject { ["siren"] = "[0-9]{9}" } }),
+            ["must_not"] = new JsonArray(new JsonObject
+            {
+                ["terms"] = new JsonObject { ["siren"] = new JsonArray(Enumerable.Range(0, 10).Select(c => (JsonNode)new string((char)('0' + c), 9)).ToArray()) },
+            }),
+        },
+    };
+
+    /// <summary>En dessous, le compte des SIREN distincts du moteur (cardinality) est exact ; au-dessus, c'est une estimation
+    /// a quelques pour cent (le plafond du moteur : 40 000).</summary>
+    public const int PrecisionTotal = 40_000;
+
+    /// <summary>LE NOMBRE DE LIGNES d'une recherche, sans en lire aucune : la requete meme de <see cref="Requete"/> (meme texte,
+    /// meme filtre des droits), qui compte ses fiches (toutes : track_total_hits) et, parmi celles qui se regroupent
+    /// (<see cref="SirenRegroupable"/>), les SIREN distincts de chaque greffe. Lignes = fiches seules + societes
+    /// (<see cref="LireTotal"/>). 28 ms sur « sa » (1,4 M fiches) moteur chaud, 0,9 s a froid (mesure du 10/12/2026).</summary>
+    public static string RequeteTotal(string texte, IReadOnlyCollection<Visibilite>? visibles) => new JsonObject
+    {
+        ["size"] = 0,
+        ["track_total_hits"] = true,
+        ["query"] = Interrogation(texte, visibles),
+        ["aggs"] = new JsonObject
+        {
+            ["societes"] = new JsonObject
+            {
+                ["filter"] = SirensRegroupables(),
+                ["aggs"] = new JsonObject
+                {
+                    ["greffe"] = new JsonObject
+                    {
+                        ["terms"] = new JsonObject { ["field"] = "greffe", ["size"] = 1000 },
+                        ["aggs"] = new JsonObject
+                        {
+                            ["siren"] = new JsonObject { ["cardinality"] = new JsonObject { ["field"] = "siren", ["precision_threshold"] = PrecisionTotal } },
+                        },
+                    },
+                },
+            },
+        },
+    }.ToJsonString();
+
+    /// <summary>Le total lu par <see cref="LireTotal"/> : tant de lignes ; <paramref name="Estime"/> quand un greffe compte au
+    /// moins <see cref="PrecisionTotal"/> societes (le moteur estime au-dela).</summary>
+    public sealed record Total(int Lignes, bool Estime);
+
+    /// <summary>Le total d'une reponse de <see cref="RequeteTotal"/>.</summary>
+    public static Total LireTotal(JsonElement reponse)
+    {
+        var fiches = reponse.GetProperty("hits").GetProperty("total").GetProperty("value").GetInt64();
+        var societes = reponse.GetProperty("aggregations").GetProperty("societes");
+        var distincts = societes.GetProperty("greffe").GetProperty("buckets").EnumerateArray()
+            .Select(g => g.GetProperty("siren").GetProperty("value").GetInt64()).ToList();
+        return new Total((int)(fiches - societes.GetProperty("doc_count").GetInt64() + distincts.Sum()), distincts.Any(d => d >= PrecisionTotal));
+    }
+
     /// <summary>Le coeur de la requete : les paliers, la pertinence et le filtre des droits.</summary>
     private static JsonObject Interrogation(string texte, IReadOnlyCollection<Visibilite>? visibles)
     {

@@ -24,6 +24,10 @@ namespace RigV3Desktop.Pont;
 //
 // Le choix des greffes (tous, un, quelques-uns) est retenu d'une recherche a l'autre, pour la session ;
 // les greffes offerts sont ceux que la route /greffes dit visibles.
+//
+// TOUT, PAGE PAR PAGE (10/12/2026) : la route rend PageNationale lignes et le nombre total ; la page
+// remonte « paletteNationaleSuite » quand le bas de la liste arrive a l'ecran, et les lignes suivantes
+// (depuis = celles deja la) s'ajoutent a la fin. Une suite en panne garde les lignes deja la et le dit.
 // ============================================================
 
 /// <summary>La section « Dans tous les greffes » de la palette et de la page « Recherche ».</summary>
@@ -32,9 +36,16 @@ namespace RigV3Desktop.Pont;
 /// <param name="Motif">Indisponible : ce qui ne repond pas, en une ligne ; null sinon.</param>
 /// <param name="Cause">Indisponible : la cause donnee par le serveur ou le reseau ; null sinon.</param>
 /// <param name="Greffes">Les greffes visibles, coches ou non ; vide tant que le serveur ne les a pas dits.</param>
-/// <param name="Fiches">Les fiches trouvees, la plus exacte d'abord (l'ordre du serveur).</param>
+/// <param name="Fiches">Les lignes chargees jusqu'ici, la plus exacte d'abord (l'ordre du serveur).</param>
+/// <param name="Total">Pret : le nombre de lignes qui repondent, toutes pages comprises ; 0 sinon.</param>
+/// <param name="TotalEstime">Le total est une estimation du moteur : l'ecran dit « environ ».</param>
+/// <param name="Suite">D'autres lignes peuvent etre chargees (« paletteNationaleSuite »).</param>
+/// <param name="SuiteEnCours">Elles sont demandees, pas encore arrivees.</param>
+/// <param name="MotifSuite">La derniere suite n'est pas arrivee : pourquoi, en une ligne ; null sinon.</param>
 public sealed record NationalePaletteVue(string Titre, string Etat, string? Motif, string? Cause,
-                                         GreffeNationalVue[] Greffes, FicheNationale[] Fiches);
+                                         GreffeNationalVue[] Greffes, FicheNationale[] Fiches,
+                                         int Total = 0, bool TotalEstime = false, bool Suite = false,
+                                         bool SuiteEnCours = false, string? MotifSuite = null);
 
 /// <summary>Un greffe visible et s'il est interroge.</summary>
 public sealed record GreffeNationalVue(string Code, bool Coche);
@@ -44,8 +55,13 @@ public sealed partial class SessionPlanTravail
     /// <summary>La derniere recherche nationale partie vers le serveur : un banc l'attend avant de relire la vue.</summary>
     public Task RechercheNationaleEnCours { get; private set; } = Task.CompletedTask;
 
-    /// <summary>Une reponse de la route : les fiches, ou ce qui n'a pas repondu.</summary>
-    private sealed record ReponseNationale(ResultatRechercheNationale? Resultat, string? Motif, string? Cause);
+    /// <summary>Lignes demandees a chaque appel de la route : la premiere page, puis chaque suite.</summary>
+    public const int PageNationale = 50;
+
+    /// <summary>Une reponse de la route : les fiches (toutes les pages arrivees), ou ce qui n'a pas repondu ; et ou en est la
+    /// suite.</summary>
+    private sealed record ReponseNationale(ResultatRechercheNationale? Resultat, string? Motif, string? Cause,
+                                           bool SuiteEnCours = false, string? MotifSuite = null);
 
     /// <summary>Ce que la route a rendu pour chaque recherche (cle : greffe de session, greffes choisis, texte) ; null tant
     /// que sa reponse n'est pas arrivee.</summary>
@@ -89,28 +105,66 @@ public sealed partial class SessionPlanTravail
         RechercheNationaleEnCours = Task.WhenAll(greffes, LireNationaleAsync(serveur, greffe, texte, choisis, cle));
     }
 
-    /// <summary>Lit la route, puis rejoue la reponse sur le fil de la page, qui redessine la palette.</summary>
+    /// <summary>Lit la premiere page, puis rejoue la reponse sur le fil de la page, qui redessine la palette.</summary>
     private async Task LireNationaleAsync(ClientServeur serveur, string greffe, string texte, string[] choisis, string cle)
     {
-        ReponseNationale lue;
+        var lue = await LireRouteNationaleAsync(serveur, greffe, texte, choisis, 0);
+        Planifier(() => NationalesCherchees[cle] = lue);
+    }
+
+    /// <summary>« paletteNationaleSuite » : le bas de la liste est a l'ecran ; les lignes suivantes de la recherche en cours
+    /// partent vers la route, si elle en a et qu'elles ne sont pas deja demandees.</summary>
+    private void ChargerSuiteNationale(string texteCourant)
+    {
+        var texte = texteCourant.Trim();
+        if (Base() is not (var serveur, var greffe) || texte.Length < RoutesRechercheNationale.LongueurMin) return;
+        var choisis = Choisis(greffe);
+        var cle = CleNationale(greffe, choisis, texte);
+        if (NationalesCherchees.GetValueOrDefault(cle) is not { Resultat: { Suite: true } avant, SuiteEnCours: false } deja) return;
+        NationalesCherchees[cle] = deja with { SuiteEnCours = true, MotifSuite = null };
+        RechercheNationaleEnCours = LireSuiteNationaleAsync(serveur, greffe, texte, choisis, cle, avant.Fiches.Count);
+    }
+
+    /// <summary>Lit la page qui commence a la ligne <paramref name="depuis"/> et l'ajoute aux lignes deja la ; une suite en
+    /// panne les garde et dit pourquoi. Une recherche relancee entre-temps (lignes changees) ignore cette page.</summary>
+    private async Task LireSuiteNationaleAsync(ClientServeur serveur, string greffe, string texte, string[] choisis, string cle, int depuis)
+    {
+        var lue = await LireRouteNationaleAsync(serveur, greffe, texte, choisis, depuis);
+        Planifier(() =>
+        {
+            if (NationalesCherchees.GetValueOrDefault(cle) is not { Resultat: { } avant } deja || avant.Fiches.Count != depuis) return;
+            NationalesCherchees[cle] = lue.Resultat is { } r
+                ? deja with
+                {
+                    Resultat = avant with { Fiches = [.. avant.Fiches, .. r.Fiches], Total = r.Total, TotalEstime = r.TotalEstime, Suite = r.Suite },
+                    SuiteEnCours = false,
+                    MotifSuite = null,
+                }
+                : deja with { SuiteEnCours = false, MotifSuite = lue.Motif };
+        });
+    }
+
+    /// <summary>Une page de la route : <see cref="PageNationale"/> lignes a partir de <paramref name="depuis"/>, ou ce qui n'a
+    /// pas repondu.</summary>
+    private static async Task<ReponseNationale> LireRouteNationaleAsync(ClientServeur serveur, string greffe, string texte, string[] choisis, int depuis)
+    {
         try
         {
             var r = await serveur.LireAsync<ResultatRechercheNationale>(
-                RoutesRechercheNationale.Pour(greffe, texte, greffes: choisis.Length == 0 ? null : choisis));
-            lue = new ReponseNationale(r, null, null);
+                RoutesRechercheNationale.Pour(greffe, texte, PageNationale, choisis.Length == 0 ? null : choisis, depuis));
+            return new ReponseNationale(r, null, null);
         }
         catch (ErreurServeur e)
         {
-            lue = new ReponseNationale(null,
+            return new ReponseNationale(null,
                 e.CodeHttp == 503 ? "Recherche dans les greffes indisponible : l index ne repond pas"
                                   : $"Recherche dans les greffes indisponible : le serveur a refuse ({e.CodeHttp})",
                 MotifDuServeur(e) ?? e.Message);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            lue = new ReponseNationale(null, "Recherche dans les greffes indisponible : le serveur ne repond pas", e.Message);
+            return new ReponseNationale(null, "Recherche dans les greffes indisponible : le serveur ne repond pas", e.Message);
         }
-        Planifier(() => NationalesCherchees[cle] = lue);
     }
 
     /// <summary>Le motif que le serveur met dans le corps d'un refus ({"motif": ...}) ; null sans corps lisible.</summary>
@@ -166,7 +220,9 @@ public sealed partial class SessionPlanTravail
         };
         return NationalesCherchees.GetValueOrDefault(CleNationale(greffe, choisis, texte)) switch
         {
-            { Resultat: { } r } => new(titre, "pret", null, null, greffes, [.. r.Fiches]),
+            // Un total plus petit que les lignes deja la : un serveur d'avant les pages, qui ne le dit pas (0).
+            { Resultat: { } r } n => new(titre, "pret", null, null, greffes, [.. r.Fiches], Math.Max(r.Total, r.Fiches.Count),
+                r.TotalEstime, r.Suite, n.SuiteEnCours, n.MotifSuite),
             { Motif: { } motif, Cause: var cause } => new(titre, "indisponible", motif, cause, greffes, []),
             _ => new(titre, "attente", null, null, greffes, []),
         };

@@ -18,13 +18,14 @@
 //
 // « Dans tous les greffes » (pilote plan-d1422f81, lot 3) : la section de la palette, ici aussi
 // (accueil/RechercheNationale.tsx) ; la frappe de CETTE barre part quand elle se pose. Lot 5 : une ligne
-// par societe, son detail a deplier dessous.
+// par societe, son detail a deplier dessous. Toutes les lignes : le total, et la suite en defilant.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import { annonceRepond, Avatar, Picto, Surligne, Touche } from '../composants/Palette'
 import {
-  ChoixGreffes, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, useRechercheNationale,
+  ChoixGreffes, compteNationale, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, SuiteNationale,
+  useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import { useAnnoncesCherchees } from './annoncesBodacc'
 import { Exemple } from './formes/commun'
@@ -74,6 +75,8 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   // Les societes de « Dans tous les greffes » depliees (cle : l'id de leur ligne).
   const [deplies, poserDeplies] = useState<ReadonlySet<string>>(new Set())
   const feuille = useRef<HTMLDivElement>(null)
+  // La liste qui defile : le bas de « Dans tous les greffes » y demande la suite quand il approche.
+  const liste = useRef<HTMLDivElement>(null)
 
   const texte = vue?.texte.trim() ?? ''
   const pieces = vue?.pieces ?? []
@@ -123,18 +126,20 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   const horsDelai = vue.filtres.find((f) => f.code === 'horsDelai')?.nombre ?? 0
   const nationale = vue.nationale
   const fiches = nationale?.fiches ?? []
+  // Les greffes comptent toutes leurs lignes, pas seulement celles deja chargees.
+  const dansLesGreffes = nationale?.etat === 'pret' ? Math.max(nationale.total, fiches.length) : fiches.length
   const total = vue.travailTrouve + vue.ecrans.length + vue.elements.length + pieces.length + annonces.length + vue.horsGreffe.length
-    + fiches.length
+    + dansLesGreffes
   const resume = [
     `${vue.travailTrouve} a traiter`, horsDelai > 0 ? `${horsDelai} hors delai` : '',
     pieces.length > 0 ? `${pieces.length} ${pieces.length > 1 ? 'pieces' : 'piece'}` : '',
     annonces.length > 0 ? `${annonces.length} ${annonces.length > 1 ? 'annonces' : 'annonce'}` : '',
-    fiches.length > 0 ? `${fiches.length} dans les greffes` : '',
+    dansLesGreffes > 0 ? `${nationale?.totalEstime ? '≈ ' : ''}${dansLesGreffes.toLocaleString('fr-FR')} dans les greffes` : '',
     vue.horsGreffe.length > 0 ? `${vue.horsGreffe.length} hors du greffe` : '',
   ].filter((t) => t.length > 0).join(' · ')
   const travail = toutLeTravail ? vue.travail : vue.travail.slice(0, 3)
 
-  const titre = (t: string, n?: number, droite?: ReactNode) => (
+  const titre = (t: string, n?: number | string, droite?: ReactNode) => (
     <div className="rig-palette__titre">{t}{n !== undefined && <b>{n}</b>}{droite}</div>
   )
 
@@ -158,13 +163,13 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
               ? <>{nationale.etat === 'indisponible' ? nationale.motif : 'Recherche en cours dans les greffes…'}</>
               : total === 0
               ? <><b>Aucun resultat</b> pour « {texte} »</>
-              : <><b>{total} resultats</b> pour « {texte} » · {resume}</>}
+              : <><b>{nationale?.totalEstime ? '≈ ' : ''}{total.toLocaleString('fr-FR')} resultats</b> pour « {texte} » · {resume}</>}
         </div>
       </div>
 
       <div className="rig-rp__corps">
         {/* ---- A gauche : les resultats, le texte des pieces d'abord ---- */}
-        <div className="rig-rp__liste" role="listbox" aria-label="Resultats">
+        <div className="rig-rp__liste" ref={liste} role="listbox" aria-label="Resultats">
           {pieces.length > 0 && <>
             {titre('Dans le texte des pieces', pieces.length)}
             {pieces.map((p) => (
@@ -237,7 +242,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
           </>}
 
           {nationale && <>
-            {titre(nationale.titre, nationale.etat === 'pret' ? fiches.length : undefined, <ChoixGreffes nationale={nationale} plan={plan} />)}
+            {titre(nationale.titre, compteNationale(nationale), <ChoixGreffes nationale={nationale} plan={plan} />)}
             <EtatNationale nationale={nationale} />
             {fiches.map((f) => (
               <div key={f.id}>
@@ -253,6 +258,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
                 {deplies.has(f.id) && <DetailGroupe fiche={f} saisie={texte} Surligne={Surligne} />}
               </div>
             ))}
+            <SuiteNationale nationale={nationale} plan={plan} defilant={liste} />
           </>}
 
           {vue.sirenInconnu && <>

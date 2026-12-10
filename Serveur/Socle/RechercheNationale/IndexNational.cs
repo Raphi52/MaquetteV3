@@ -57,12 +57,18 @@ public sealed class IndexNational
     /// pour remplir 20 lignes ; une fenetre trop courte est elargie (<see cref="FenetreMax"/>).</summary>
     public const int FichesParLigne = 5;
 
-    /// <summary>La plus grande fenetre demandee (le moteur en accepte 10 000) : au-dela, la reponse rend moins de lignes.</summary>
-    public const int FenetreMax = 2_000;
+    /// <summary>La plus grande fenetre demandee : le moteur n'en rend pas plus (index.max_result_window, 10 000 par defaut).
+    /// Les lignes dont la premiere fiche est au-dela sont hors d'atteinte : la page qui l'atteint dit qu'il n'y a pas de suite,
+    /// et le total (<see cref="CompterAsync"/>) ce qui reste.</summary>
+    public const int FenetreMax = 10_000;
 
-    /// <summary>LES LIGNES DE LA RECHERCHE (lot 5) : les <paramref name="lignes"/> premieres pour <paramref name="texte"/>,
-    /// chacune une SOCIETE (les fiches d'un greffe qui portent le meme SIREN, <see cref="ClePourRegrouper"/>) ou une fiche sans
-    /// SIREN, a la place de sa fiche la mieux placee : le classement du moteur ne bouge pas.
+    /// <summary>Une page de lignes : celles demandees, et s'il en reste apres que la route peut rendre.</summary>
+    public sealed record Page(IReadOnlyList<FicheNationale> Lignes, bool Suite);
+
+    /// <summary>LES LIGNES DE LA RECHERCHE (lot 5) : <paramref name="lignes"/> lignes a partir de la ligne
+    /// <paramref name="depuis"/> pour <paramref name="texte"/>, chacune une SOCIETE (les fiches d'un greffe qui portent le meme
+    /// SIREN, <see cref="AnalyseurIndex.SirenRegroupable"/>) ou une fiche sans SIREN, a la place de sa fiche la mieux placee :
+    /// le classement du moteur ne bouge pas.
     ///
     /// LA TECHNIQUE (« demande elargie puis regroupement ») : le moteur rend une fenetre de fiches, filtree par
     /// <paramref name="visibles"/> (le filtre des droits, dans la requete, puis encore ici fiche par fiche AVANT tout
@@ -73,35 +79,41 @@ public sealed class IndexNational
     /// Ecarte : le « collapse » d'OpenSearch, qui ne regroupe que sur UN champ (le SIREN seul melerait les greffes et
     /// mettrait toutes les fiches sans SIREN dans un seul groupe) et coute une recherche par groupe (236 ms sur « saint »).
     ///
+    /// LES PAGES SUIVANTES relisent la fenetre DEPUIS LE DEBUT : une societe prend la place de sa premiere fiche, et seules
+    /// les fiches qui la precedent disent si elle est deja sortie sur une page d'avant. Les lignes 0 a k d'une fenetre sont
+    /// donc celles de toutes les fenetres plus grandes : deux pages ne se chevauchent pas et ne laissent pas de trou. Une ligne
+    /// de plus est demandee pour savoir s'il y a une suite.
+    ///
     /// Leve <see cref="IndexNationalInjoignable"/> si l'index ne repond pas ou mal.</summary>
-    public async Task<IReadOnlyList<FicheNationale>> ChercherAsync(string texte, int lignes,
+    public async Task<Page> ChercherAsync(string texte, int depuis, int lignes,
         IReadOnlyCollection<AnalyseurIndex.Visibilite> visibles, CancellationToken ct)
     {
-        var fenetre = Math.Min(lignes * FichesParLigne, FenetreMax);
+        var voulues = depuis + lignes + 1;
+        var fenetre = Math.Min(voulues * FichesParLigne, FenetreMax);
         while (true)
         {
             var lus = await PoserAsync(AnalyseurIndex.Requete(texte, fenetre, visibles), AnalyseurIndex.Lire, ct);
             // Le moteur a tout rendu : la fenetre contient toutes les fiches du texte.
             var complete = lus.Count < fenetre;
             var groupes = Regrouper(lus.Where(r => VisibiliteNationale.Laisse(visibles, r.Greffe, r.Type)));
-            if (groupes.Count < lignes && !complete && fenetre < FenetreMax)
+            if (groupes.Count < voulues && !complete && fenetre < FenetreMax)
             {
                 fenetre = Math.Min(fenetre * 4, FenetreMax);
                 continue;
             }
-            var gardes = groupes.Take(lignes).ToList();
-            var sirens = gardes.Select(g => ClePourRegrouper(g[0].Siren)).OfType<string>().Distinct().ToList();
+            var gardes = groupes.Skip(depuis).Take(lignes).ToList();
+            var sirens = gardes.Select(g => AnalyseurIndex.SirenRegroupable(g[0].Siren)).OfType<string>().Distinct().ToList();
             var comptes = complete || sirens.Count == 0 ? null
                 : await PoserAsync(AnalyseurIndex.RequeteComptes(texte, visibles, sirens), AnalyseurIndex.LireComptes, ct);
-            return [.. gardes.Select(g => Ligne(g, comptes?.Where(c => VisibiliteNationale.Laisse(visibles, c.Greffe, c.Type)).ToList()))];
+            return new Page([.. gardes.Select(g => Ligne(g, comptes?.Where(c => VisibiliteNationale.Laisse(visibles, c.Greffe, c.Type)).ToList()))],
+                groupes.Count > depuis + lignes);
         }
     }
 
-    /// <summary>Le SIREN sur lequel une fiche se regroupe : neuf chiffres, pas tous les memes ; null sinon. L'index porte des
-    /// SIREN de remplissage (« 000000000 » sur 41 fiches, « 999999999 », « 0 ») et des SIREN tronques a 8 chiffres (536
-    /// fiches), mesure du 10/12/2026 : regroupes, ils meleraient des societes sans rapport.</summary>
-    public static string? ClePourRegrouper(string? siren)
-        => siren is { Length: 9 } s && s.All(char.IsAsciiDigit) && s.Distinct().Count() > 1 ? s : null;
+    /// <summary>Le nombre de lignes de la recherche, toutes pages comprises (<see cref="AnalyseurIndex.RequeteTotal"/>, meme texte
+    /// et meme filtre des droits). Leve <see cref="IndexNationalInjoignable"/> si l'index ne repond pas ou mal.</summary>
+    public Task<AnalyseurIndex.Total> CompterAsync(string texte, IReadOnlyCollection<AnalyseurIndex.Visibilite> visibles, CancellationToken ct)
+        => PoserAsync(AnalyseurIndex.RequeteTotal(texte, visibles), AnalyseurIndex.LireTotal, ct);
 
     /// <summary>Les fiches regroupees par greffe et SIREN (une fiche sans SIREN valable reste seule), chaque groupe a la place
     /// de sa premiere fiche, dans l'ordre recu.</summary>
@@ -111,7 +123,7 @@ public sealed class IndexNational
         var parCle = new Dictionary<string, List<AnalyseurIndex.Resultat>>(StringComparer.Ordinal);
         foreach (var r in resultats)
         {
-            if (ClePourRegrouper(r.Siren) is not { } siren) { groupes.Add([r]); continue; }
+            if (AnalyseurIndex.SirenRegroupable(r.Siren) is not { } siren) { groupes.Add([r]); continue; }
             var cle = $"{r.Greffe}|{siren}";
             if (parCle.TryGetValue(cle, out var groupe)) { groupe.Add(r); continue; }
             parCle[cle] = groupe = [r];
@@ -126,7 +138,7 @@ public sealed class IndexNational
     {
         var tete = groupe.FirstOrDefault(r => r.Type == AnalyseurIndex.Entreprise) ?? groupe[0];
         var autres = groupe.Where(r => !ReferenceEquals(r, tete)).ToList();
-        if (ClePourRegrouper(tete.Siren) is null) return Fiche(tete);   // une fiche sans SIREN : seule
+        if (AnalyseurIndex.SirenRegroupable(tete.Siren) is null) return Fiche(tete);   // une fiche sans SIREN : seule
 
         var parType = AnalyseurIndex.Types.ToDictionary(t => t, t => autres.Count(r => r.Type == t));
         var lus = comptes?.Where(c => c.Greffe == tete.Greffe && c.Siren == tete.Siren).ToList();

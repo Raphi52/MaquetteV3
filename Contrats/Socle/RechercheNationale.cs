@@ -12,10 +12,11 @@ namespace RigV3.Contrats.Socle;
 /// </summary>
 public static class RoutesRechercheNationale
 {
-    /// <summary>GET <c>?q=texte&amp;n=max&amp;greffes=DEV,RECETTE</c> : les fiches visibles qui repondent au texte, REGROUPEES
-    /// par societe (lot 5 : une ligne par greffe et par SIREN, une ligne par fiche sans SIREN), la plus exacte d'abord
-    /// (<see cref="ResultatRechercheNationale"/>). 503 si l'index ne repond pas, avec sa cause (<see cref="RefusGreffe"/>) ;
-    /// 403 si aucun des greffes demandes n'est visible. Adresse : <see cref="Pour"/>.</summary>
+    /// <summary>GET <c>?q=texte&amp;n=max&amp;depuis=k&amp;greffes=DEV,RECETTE</c> : les fiches visibles qui repondent au texte,
+    /// REGROUPEES par societe (lot 5 : une ligne par greffe et par SIREN, une ligne par fiche sans SIREN), la plus exacte
+    /// d'abord (<see cref="ResultatRechercheNationale"/>) : n lignes a partir de la ligne k (0 si absent), le nombre total de
+    /// lignes et s'il en reste apres. 503 si l'index ne repond pas, avec sa cause (<see cref="RefusGreffe"/>) ; 403 si aucun
+    /// des greffes demandes n'est visible. Adresse : <see cref="Pour"/>.</summary>
     public const string Recherche = "/recherche/nationale/{greffe}";
 
     /// <summary>GET : les greffes que le greffe de la session voit, et de quels types de fiche
@@ -36,11 +37,12 @@ public static class RoutesRechercheNationale
     public const int LongueurMin = 2;
 
     /// <summary>L'adresse d'une recherche depuis le greffe de session <paramref name="greffe"/> ; <paramref name="greffes"/>
-    /// null ou vide = tous les greffes visibles.</summary>
-    public static string Pour(string greffe, string texte, int? n = null, IEnumerable<string>? greffes = null)
+    /// null ou vide = tous les greffes visibles ; <paramref name="depuis"/> : la premiere ligne voulue (0 = le debut).</summary>
+    public static string Pour(string greffe, string texte, int? n = null, IEnumerable<string>? greffes = null, int depuis = 0)
     {
         var adresse = $"{Recherche.Replace("{greffe}", Uri.EscapeDataString(greffe))}?q={Uri.EscapeDataString(texte)}";
         if (n is { } max) adresse += $"&n={max}";
+        if (depuis > 0) adresse += $"&depuis={depuis}";
         var liste = greffes is null ? "" : string.Join(",", greffes);
         return liste.Length == 0 ? adresse : $"{adresse}&greffes={Uri.EscapeDataString(liste)}";
     }
@@ -123,9 +125,15 @@ public sealed record CompteNational(string Type, int Nombre);
 /// <summary>La reponse de <see cref="RoutesRechercheNationale.Recherche"/>.</summary>
 /// <param name="Texte">Le texte cherche, sans les espaces des bords.</param>
 /// <param name="Greffes">Les greffes interroges : ceux demandes, croises avec les greffes visibles.</param>
-/// <param name="Fiches">Au plus n LIGNES (societes ou fiches seules, <see cref="FicheNationale"/>), la plus exacte d'abord ;
-/// vide pour un texte de moins de deux caracteres.</param>
-public sealed record ResultatRechercheNationale(string Texte, IReadOnlyList<string> Greffes, IReadOnlyList<FicheNationale> Fiches);
+/// <param name="Fiches">Au plus n LIGNES (societes ou fiches seules, <see cref="FicheNationale"/>) a partir de la ligne
+/// <c>depuis</c>, la plus exacte d'abord ; vide pour un texte de moins de deux caracteres.</param>
+/// <param name="Total">Le nombre de LIGNES qui repondent au texte, toutes pages comprises (pas le nombre de fiches brutes).</param>
+/// <param name="TotalEstime">Le total est une estimation du moteur (plus de <c>AnalyseurIndex.PrecisionTotal</c> societes dans
+/// un greffe) : l'ecran le dit « environ ».</param>
+/// <param name="Suite">D'autres lignes suivent cette page et la route peut les rendre (depuis + n). Faux a la fin, ou quand le
+/// moteur ne lit pas plus loin (<c>IndexNational.FenetreMax</c> fiches) : le total dit alors ce qui reste hors d'atteinte.</param>
+public sealed record ResultatRechercheNationale(string Texte, IReadOnlyList<string> Greffes, IReadOnlyList<FicheNationale> Fiches,
+                                                int Total = 0, bool TotalEstime = false, bool Suite = false);
 
 /// <summary>Un greffe visible et les types de fiche qu'on en voit.</summary>
 public sealed record GreffeVisible(string Greffe, IReadOnlyList<string> Types);

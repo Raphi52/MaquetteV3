@@ -10,11 +10,12 @@ namespace RigV3.Serveur.Socle.RechercheNationale;
 /// La recherche nationale (pilote, plan-d1422f81, lots 2 et 4) : une recherche souple dans les greffes que le greffe de la
 /// session voit, la fiche la plus exacte d'abord, et les regles de qui voit quoi. Mode d'emploi : docs/recherche-nationale.md.
 ///
-///  - GET /recherche/nationale/{greffe}?q=texte&amp;n=max&amp;greffes=DEV,RECETTE : texte vide ou d'un caractere = liste vide
-///    sans interroger l'index ; greffes = ceux demandes croises avec les greffes visibles (<see cref="VisibiliteGreffes"/>),
-///    jamais au-dela, absent = tous les visibles, aucun visible parmi les demandes = 403 ; index muet = 503 et sa cause,
-///    jamais une liste vide qui ferait croire a zero resultat ; n LIGNES, une par societe (greffe et SIREN) ou par fiche
-///    sans SIREN, regroupees par le serveur (lot 5, <see cref="IndexNational.ChercherAsync"/>) ;
+///  - GET /recherche/nationale/{greffe}?q=texte&amp;n=max&amp;depuis=k&amp;greffes=DEV,RECETTE : texte vide ou d'un caractere =
+///    liste vide sans interroger l'index ; greffes = ceux demandes croises avec les greffes visibles
+///    (<see cref="VisibiliteGreffes"/>), jamais au-dela, absent = tous les visibles, aucun visible parmi les demandes = 403 ;
+///    index muet = 503 et sa cause, jamais une liste vide qui ferait croire a zero resultat ; n LIGNES a partir de la ligne
+///    k, une par societe (greffe et SIREN) ou par fiche sans SIREN, regroupees par le serveur (lot 5,
+///    <see cref="IndexNational.ChercherAsync"/>), avec le nombre total de lignes et s'il en reste apres (la page suivante) ;
 ///  - GET /recherche/nationale/{greffe}/greffes : les greffes visibles et leurs types, le choix offert a l'ecran ;
 ///  - GET et PUT /recherche/visibilite (lot 4) : la grille des regles, et leur modification (Amitel et administrateurs ; 403
 ///    sinon), chacune au journal des gestes de la base commune.
@@ -40,7 +41,7 @@ internal sealed class ModuleRechercheNationale : IModuleServeur
         routes.MapPut(RoutesRechercheNationale.Visibilite, ModifierRegles).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 
-    private static async Task<IResult> Chercher(string greffe, string? q, int? n, string? greffes, CatalogueGreffes catalogue,
+    private static async Task<IResult> Chercher(string greffe, string? q, int? n, int? depuis, string? greffes, CatalogueGreffes catalogue,
                                                 VisibiliteNationale noms, VisibiliteGreffes regles, IndexNational index, CancellationToken ct)
     {
         if (await catalogue.LireAsync(greffe, ct) is not { } fiche) return ReponseGreffeNonOuvert.Pour(new GreffeInconnu(greffe));
@@ -58,11 +59,17 @@ internal sealed class ModuleRechercheNationale : IModuleServeur
         if (texte.Length < RoutesRechercheNationale.LongueurMin) return Results.Ok(new ResultatRechercheNationale(texte, nomsInterroges, []));
 
         var taille = Math.Clamp(n ?? RoutesRechercheNationale.FichesParDefaut, 1, RoutesRechercheNationale.FichesMax);
+        // Une ligne commence au plus tard a la derniere fiche que le moteur rend : au-dela, rien a lire.
+        var premiere = Math.Clamp(depuis ?? 0, 0, IndexNational.FenetreMax);
         try
         {
-            // n LIGNES, regroupees par societe (lot 5) ; le filtre des droits est dans la requete, et repasse fiche par fiche
-            // avant tout regroupement (IndexNational.ChercherAsync).
-            return Results.Ok(new ResultatRechercheNationale(texte, nomsInterroges, await index.ChercherAsync(texte, taille, interroges, ct)));
+            // n LIGNES a partir de la ligne « depuis », regroupees par societe (lot 5) ; le filtre des droits est dans la
+            // requete, et repasse fiche par fiche avant tout regroupement (IndexNational.ChercherAsync). Le total, en meme temps.
+            var page = index.ChercherAsync(texte, premiere, taille, interroges, ct);
+            var total = index.CompterAsync(texte, interroges, ct);
+            await Task.WhenAll(page, total);
+            return Results.Ok(new ResultatRechercheNationale(texte, nomsInterroges, page.Result.Lignes,
+                total.Result.Lignes, total.Result.Estime, page.Result.Suite));
         }
         catch (IndexNationalInjoignable e)
         {

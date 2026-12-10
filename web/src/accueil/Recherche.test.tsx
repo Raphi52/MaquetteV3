@@ -46,7 +46,11 @@ const societes: FicheNationale[] = [
 const tousLesGreffes = [{ code: 'DEV', coche: true }, { code: 'RECETTE', coche: true }, { code: 'ST_ETIENNE_QUALIF', coche: true }]
 
 function nationale(partiel: Partial<NationalePaletteVue> = {}): NationalePaletteVue {
-  return { titre: 'Dans tous les greffes', etat: 'pret', motif: null, cause: null, greffes: tousLesGreffes, fiches, ...partiel }
+  const lignes = partiel.fiches ?? fiches
+  return {
+    titre: 'Dans tous les greffes', etat: 'pret', motif: null, cause: null, greffes: tousLesGreffes, fiches: lignes,
+    total: lignes.length, totalEstime: false, suite: false, suiteEnCours: false, motifSuite: null, ...partiel,
+  }
 }
 
 function rendre(v: Partial<PaletteVue> = {}) {
@@ -211,5 +215,60 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     fireEvent.click(b('Tous'))
     // Ajouter DEV ; retirer le dernier coche revient a tous ; « Tous » = tous.
     expect(un.appels('paletteGreffes')).toEqual([['RECETTE', 'DEV'], [], []])
+  })
+
+  it('tout montrer : le titre dit le TOTAL des lignes, et le bas de la liste demande la suite quand il approche', () => {
+    // Le navigateur dit quand le bas de la liste approche de l'ecran : ici, a la demande du test.
+    const observes: { rappel: IntersectionObserverCallback, racine: Element | Document | null | undefined }[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(rappel: IntersectionObserverCallback, options?: IntersectionObserverInit) { observes.push({ rappel, racine: options?.root }) }
+      observe() {}
+      disconnect() {}
+    })
+    try {
+      const p = rendre({ nationale: nationale({ total: 1234, suite: true }) })
+      // 3 lignes chargees sur 1 234 : le titre dit 1 234, pas 3.
+      expect(p.section()?.querySelector('.rig-palette__titre b')?.textContent).toBe((1234).toLocaleString('fr-FR'))
+      expect(p.lignes()).toHaveLength(3)
+      const bas = p.section()!.querySelector('.rig-nationale__suite')!
+      expect(bas.textContent).toBe(`Afficher la suite · ${(1231).toLocaleString('fr-FR')} de plus`)
+      // Il observe la liste qui defile (pas toute la fenetre) ; son approche demande la suite, une fois.
+      expect(observes).toHaveLength(1)
+      expect(observes[0]!.racine).toBe(p.container.querySelector('.rig-palette__liste'))
+      act(() => { observes[0]!.rappel([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver) })
+      expect(p.appels('paletteNationaleSuite')).toHaveLength(1)
+      // Le bouton fait la meme chose a la main.
+      fireEvent.click(bas.querySelector('button')!)
+      expect(p.appels('paletteNationaleSuite')).toHaveLength(2)
+      cleanup()
+
+      // Demandee : la ligne le dit, et rien ne repart.
+      observes.length = 0
+      const enCours = rendre({ nationale: nationale({ total: 1234, suite: true, suiteEnCours: true }) })
+      expect(enCours.section()!.querySelector('.rig-nationale__suite')?.textContent).toBe('Chargement des lignes suivantes…')
+      expect(observes).toHaveLength(0)
+      cleanup()
+
+      // En panne : la raison, « Reessayer », et pas de nouvelle demande toute seule.
+      const panne = rendre({ nationale: nationale({ total: 1234, suite: true, motifSuite: 'Recherche dans les greffes indisponible : le serveur ne repond pas' }) })
+      const lignePanne = panne.section()!.querySelector('.rig-nationale__suite')!
+      expect(lignePanne.textContent).toBe('Recherche dans les greffes indisponible : le serveur ne repond pasReessayer')
+      expect(observes).toHaveLength(0)
+      fireEvent.click(lignePanne.querySelector('button')!)
+      expect(panne.appels('paletteNationaleSuite')).toHaveLength(1)
+      cleanup()
+
+      // Estime, et au bout de ce que le moteur lit : « ≈ », et la phrase qui dit pourquoi il n'y a pas tout.
+      const bout = rendre({ nationale: nationale({ total: 935628, totalEstime: true, suite: false }) })
+      expect(bout.section()?.querySelector('.rig-palette__titre b')?.textContent).toBe(`≈ ${(935628).toLocaleString('fr-FR')}`)
+      expect(bout.section()!.querySelector('.rig-nationale__suite')?.textContent)
+        .toBe(`Les 3 premieres lignes sur ≈ ${(935628).toLocaleString('fr-FR')} : precise la recherche pour voir les autres.`)
+      cleanup()
+
+      // Tout est la : pas de bas.
+      expect(rendre().section()!.querySelector('.rig-nationale__suite')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

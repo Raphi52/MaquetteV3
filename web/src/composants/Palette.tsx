@@ -29,12 +29,13 @@
 // elle se pose, et la section dit toujours ou elle en est (en cours, indisponible, aucune fiche).
 // Lot 5 : une ligne par societe (le serveur regroupe les fiches d'un greffe qui portent le meme SIREN),
 // ce qu'elle regroupe en chiffres, et son detail a deplier sous la ligne et dans l'apercu.
+// Toutes les lignes (10/12/2026) : le titre dit le total, la suite se charge quand le bas de la liste approche.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import {
-  ChoixGreffes, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, regroupeLisible,
-  sirenLisible, useRechercheNationale,
+  ChoixGreffes, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale,
+  regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
@@ -140,8 +141,9 @@ type Element =
   | { sorte: 'fiche', f: FicheNationale }
 
 /** droite : ce qui se pose au bout du titre (le choix des greffes) ; etat : la ligne dite quand le
- *  groupe n'a pas d'element a montrer (recherche en cours, indisponible). */
-interface Groupe { titre: string, compte?: number, elements: Element[], droite?: ReactNode, etat?: ReactNode }
+ *  groupe n'a pas d'element a montrer (recherche en cours, indisponible) ; bas : ce qui suit ses
+ *  elements (la suite a charger). */
+interface Groupe { titre: string, compte?: number | string, elements: Element[], droite?: ReactNode, etat?: ReactNode, bas?: ReactNode }
 
 interface Geste { groupe: string, libelle: string, detail?: string, touche?: string, faire: () => void }
 
@@ -231,11 +233,14 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
       })
     }
     if (nationale) {
+      // Le compte est le TOTAL des lignes, pas celles deja chargees : la suite vient en defilant.
+      const compte = compteNationale(nationale)
       groupes.push({
-        titre: nationale.titre, ...(nationale.etat === 'pret' ? { compte: nationale.fiches.length } : {}),
+        titre: nationale.titre, ...(compte !== undefined ? { compte } : {}),
         elements: nationale.fiches.map((f) => ({ sorte: 'fiche', f })),
         droite: <ChoixGreffes nationale={nationale} plan={plan} apres={() => { choisir(0); champ.current?.focus() }} />,
         etat: <EtatNationale nationale={nationale} />,
+        bas: <SuiteNationale nationale={nationale} plan={plan} defilant={liste} />,
       })
     }
     if (vue.sirenInconnu) groupes.push({ titre: 'Que faire de ce SIREN', elements: [{ sorte: 'siren', siren: vue.sirenInconnu }] })
@@ -482,6 +487,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
                     </Fragment>
                   )
                 })}
+                {g.bas}
               </div>
             ))}
             {!enGestes && texte.length === 0 && elements.length === 0 && (

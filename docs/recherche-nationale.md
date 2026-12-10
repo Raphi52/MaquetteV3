@@ -219,11 +219,11 @@ Ce que les essais ont montré :
 Lot 2, 10/12/2026 : deux routes du serveur RigV3 (`Serveur\Socle\RechercheNationale\`, module trouvé tout
 seul au démarrage). Le serveur cherche avec la requête même du chargement et du banc (`AnalyseurIndex.cs`,
 lié au projet du serveur). Les types échangés sont dans `Contrats\Socle\RechercheNationale.cs`
-(`RoutesRechercheNationale.Pour(greffe, texte, n, greffes)` et `GreffesPour(greffe)` construisent les adresses).
+(`RoutesRechercheNationale.Pour(greffe, texte, n, greffes, depuis)` et `GreffesPour(greffe)` construisent les adresses).
 
 | Route | Rend |
 |---|---|
-| `GET /recherche/nationale/{greffe}?q=<texte>&n=<max>&greffes=<A,B>` | `texte`, `greffes` (ceux interrogés), `fiches` : des **lignes** depuis le lot 5 (une par société, une par fiche sans SIREN, voir « Une ligne par société ») : `id`, `greffe`, `type`, `libelle`, `siren`, `numero`, `ville`, `correspondance` (`exact`, `debut`, `approchant`), `regroupe`, `detail`, la plus exacte d'abord, dans l'ordre même du moteur |
+| `GET /recherche/nationale/{greffe}?q=<texte>&n=<max>&depuis=<k>&greffes=<A,B>` | `texte`, `greffes` (ceux interrogés), `fiches` : des **lignes** depuis le lot 5 (une par société, une par fiche sans SIREN, voir « Une ligne par société ») : `id`, `greffe`, `type`, `libelle`, `siren`, `numero`, `ville`, `correspondance` (`exact`, `debut`, `approchant`), `regroupe`, `detail`, la plus exacte d'abord, dans l'ordre même du moteur ; `total` (le nombre de lignes, toutes pages comprises), `totalEstime`, `suite` (d'autres lignes après cette page) — voir « Toutes les lignes, page par page » |
 | `GET /recherche/nationale/{greffe}/greffes` | `greffe` (le greffe de la session, tel que l'index le nomme) et `visibles` : chaque greffe visible et ses types de fiche — le choix des greffes à offrir à l'écran |
 
 | Paramètre | Effet |
@@ -231,6 +231,7 @@ lié au projet du serveur). Les types échangés sont dans `Contrats\Socle\Reche
 | `{greffe}` | le greffe de la **session** de l'agent, son code au catalogue (`3801`), comme les autres routes du greffe |
 | `q` | le texte tapé ; vide ou d'un caractère (bords retirés) : liste vide, l'index n'est **pas** interrogé |
 | `n` | nombre de lignes (sociétés ou fiches seules, pas de fiches brutes), 20 si absent, ramené entre 1 et 100 |
+| `depuis` | la première ligne voulue (0 si absent) : la page suivante part de `depuis` = lignes déjà reçues |
 | `greffes` | un ou plusieurs greffes visibles séparés par des virgules (casse ignorée), **croisés** avec les greffes visibles, jamais au-delà ; absent = tous les visibles |
 
 | Réponse | Quand |
@@ -497,7 +498,7 @@ société et par greffe ; l'écran ne trie rien.
 parties de ses dossiers, ses mandats de dirigeant d'une personne morale), ou une fiche sans SIREN, seule. Un SIREN
 ne regroupe que s'il a neuf chiffres pas tous égaux : l'index porte des SIREN de remplissage (« 000000000 » sur 41
 fiches, « 999999999 », « 0 ») et des SIREN tronqués à 8 chiffres (536 fiches), qui mêleraient des sociétés sans
-rapport (`IndexNational.ClePourRegrouper`).
+rapport (`AnalyseurIndex.SirenRegroupable`).
 
 | Champ de la ligne | Contenu |
 |---|---|
@@ -520,7 +521,7 @@ regroupe ses 4 établissements et **aucune** de ses 11 parties.
 `IndexNational.ChercherAsync` (serveur) :
 1. demande au moteur **5 fiches par ligne voulue** (100 pour 20 lignes), même requête et même filtre que le lot 1 ;
 2. regroupe ces fiches dans l'ordre du moteur ; si elles font moins de lignes que voulu et que le moteur en a
-   d'autres, redemande une fenêtre **4 fois plus grande** (au plus 2 000 fiches) ;
+   d'autres, redemande une fenêtre **4 fois plus grande** (au plus 10 000 fiches, la limite du moteur, depuis les pages du 10/12/2026) ;
 3. compte ce que chaque société regroupe : dans la fenêtre quand elle contient toutes les fiches du texte, sinon
    par une **seconde requête** (`AnalyseurIndex.RequeteComptes` : même texte, même filtre, limitée aux SIREN des
    lignes gardées, comptes par SIREN, greffe et type), car une société peut avoir des fiches au-delà de la fenêtre.
@@ -626,6 +627,34 @@ Captures : `%TEMP%\lot5-essais\preuve\` du poste de Raphaël Vilain.
 | `03-imprimerie.png` | `imprimerie foresienne` | « Dans tous les greffes 2 » : IMPRIMERIE FOREZIENNE [ST_ETIENNE_QUALIF, approchant] en tête, « ▸ 2 établissements », une seule ligne ; puis une partie de DEV sans SIREN |
 | `04-imprimerie-deplie.png` | la même, ligne 1 dépliée | ses 2 établissements (FEURS) sous la ligne |
 | `05-dev-dossiers.png` | `union generale des achats de sante`, dépliée | une société de DEV, qui voit ses propres procédures : « ▾ 2 établissements · 3 dossiers », chaque partie avec son n° (2021F00535, 2021F01118, 2025OP00145) |
+
+## Toutes les lignes, page par page (10/12/2026)
+
+Constat de l'utilisateur sur la palette : « Dans le greffe RECETTE 20 » pour `pizza to`, alors que le moteur y
+trouve 60 fiches (119 dans les trois greffes, soit 74 lignes). Le titre disait le nombre de lignes **chargées**,
+pas le nombre de lignes qui répondent, et rien ne permettait d'aller au-delà de la première page.
+
+- **Le total** : la route rend `total`, le nombre de lignes, compté par le moteur sans lire de fiche
+  (`AnalyseurIndex.RequeteTotal`) : fiches seules + SIREN distincts de chaque greffe parmi les fiches qui se
+  regroupent (même règle que le regroupement, `AnalyseurIndex.SirenRegroupable`). Exact sous 40 000 sociétés par
+  greffe ; au-delà le moteur l'estime (`totalEstime`, l'écran écrit « ≈ »). 28 ms sur `sa` (1,4 M fiches) moteur
+  chaud, 0,9 s à froid ; posée en même temps que la page.
+- **Les pages** : `depuis=k` rend les lignes k à k+n. Une société prend la place de sa première fiche : la page
+  relit la fenêtre depuis le début et saute les k premières lignes, si bien que deux pages ne se chevauchent pas
+  et ne laissent pas de trou. `suite` dit s'il reste des lignes que la route peut rendre.
+- **La limite du moteur** : il ne rend pas plus de 10 000 fiches (`IndexNational.FenetreMax`). Les lignes dont la
+  première fiche est au-delà sont hors d'atteinte : la dernière page dit `suite: false`, et l'écran écrit « Les N
+  premières lignes sur ≈ M : précise la recherche ».
+- **L'écran** (`SuiteNationale`, `accueil/RechercheNationale.tsx`) : le titre de la section dit le total ; le pont
+  demande 50 lignes par page (`SessionPlanTravail.PageNationale`) ; quand le bas de la liste arrive à 300 px de
+  l'écran, le geste `paletteNationaleSuite` demande les suivantes, qui s'ajoutent à la fin. Un bouton « Afficher
+  la suite » fait la même chose à la main ; une suite en panne garde les lignes déjà là et offre « Réessayer ».
+  Arrivée en bas, la molette ne fait plus défiler la page d'accueil (`overscroll-behavior: contain` sur la liste) :
+  avant, la barre et sa palette partaient avec elle hors de l'écran.
+- **Bancs** : `RechercheNationaleRouteCheck` (trois pages de `saint` = les 60 premières lignes d'un coup ; le total
+  de `pizza to`, `pizza lyon` et `rognard` refait depuis toutes leurs fiches, et toutes leurs pages lues jusqu'au
+  bout ; `sa` estimé, page vide au-delà de 10 000 fiches) ; `PaletteCheck` (pages ajoutées dans l'ordre, plus de
+  suite à la fin, suite en panne) ; `web/src/accueil/Recherche.test.tsx` (titre, bas de liste, « Réessayer »).
 
 ## Limites connues
 

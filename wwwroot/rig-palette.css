@@ -163,6 +163,9 @@
   flex: 1.35;
   min-width: 0;
   overflow-y: auto;
+  /* Arrivee en bas (la suite des greffes s'y charge), la molette ne fait pas defiler la page dessous :
+     la palette accrochee a la barre de l'accueil partirait avec elle hors de l'ecran. */
+  overscroll-behavior: contain;
   padding: 4px 8px 10px;
 }
 .rig-palette__apercu {
@@ -622,6 +625,26 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   padding: 6px 8px 8px 33px;
 }
 .rig-nationale__etat--panne .rig-palette__t1 { color: var(--rig-alerte); font-weight: 600; }
+/* Toutes les lignes (10/12/2026) : le bas de la section, qui charge la suite en approchant de l'ecran. */
+.rig-nationale__suite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px 6px 33px;
+}
+.rig-nationale__suite.rig-nationale__etat--panne .rig-palette__t2 { color: var(--rig-alerte); }
+.rig-nationale__plus {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rig-bord);
+  color: var(--rig-focus);
+  font: 600 11.5px var(--rig-font);
+  cursor: pointer;
+}
+.rig-nationale__plus:hover { background: var(--rig-survol-ligne); }
 .rig-nationale__genre { min-width: 64px; text-align: right; font-size: 10.5px; opacity: .8; }
 /* Lot 5 : une ligne par societe. Ce qu'elle regroupe, en bouton qui deplie son detail sous la ligne. */
 .rig-nationale__deplier {

@@ -705,6 +705,42 @@ internal static class Programme
         Exiger(N() is { Etat: "indisponible", Motif: "Recherche dans les greffes indisponible : le serveur ne repond pas", Fiches.Length: 0 },
             $"serveur injoignable : une ligne qui le dit ({N()?.Motif})");
 
+        // --- F2. Toutes les lignes, page par page (10/12/2026) : le total des le debut, chaque suite s'ajoute a la fin.
+        var page1 = SessionPlanTravail.PageNationale;
+        Agir("paletteTexte", "pizza");
+        Agir("paletteNationale", "pizza");
+        Attendre();
+        Exiger(N() is { Etat: "pret", Total: 120, Suite: true, SuiteEnCours: false, MotifSuite: null } p1 && p1.Fiches.Length == page1
+               && serveur.Requetes.LastOrDefault() == "GET /recherche/nationale/3801?q=pizza",
+            $"premiere page : {page1} lignes, le total 120, une suite ({N()?.Fiches.Length} lignes, total {N()?.Total}, suite {N()?.Suite} ; {serveur.Requetes.LastOrDefault()})");
+        Agir("paletteNationaleSuite");
+        Attendre();
+        Exiger(N() is { Total: 120, Suite: true } p2 && p2.Fiches.Length == 2 * page1
+               && p2.Fiches.Select(f => f.Id).SequenceEqual(Enumerable.Range(0, 2 * page1).Select(i => $"DEV-ENTREPRISE-{i}"))
+               && serveur.Requetes.LastOrDefault() == $"GET /recherche/nationale/3801?q=pizza&depuis={page1}",
+            $"la suite part depuis la derniere ligne chargee et s'ajoute a la fin, sans trou ni doublon ({N()?.Fiches.Length} lignes ; {serveur.Requetes.LastOrDefault()})");
+        Agir("paletteNationaleSuite");
+        Attendre();
+        var apresTout = serveur.Requetes.Count;
+        Exiger(N() is { Total: 120, Suite: false } p3 && p3.Fiches.Length == 120 && p3.Fiches.Select(f => f.Id).Distinct().Count() == 120,
+            $"la derniere page : les 120 lignes, plus de suite ({N()?.Fiches.Length}, suite {N()?.Suite})");
+        Agir("paletteNationaleSuite");
+        Attendre();
+        Exiger(serveur.Requetes.Count == apresTout, "plus de suite : la demander ne part pas vers le serveur");
+        Agir("paletteTexte", "suite en panne");
+        Agir("paletteNationale", "suite en panne");
+        Attendre();
+        Agir("paletteNationaleSuite");
+        Attendre();
+        Exiger(N() is { Etat: "pret", Suite: true, SuiteEnCours: false, MotifSuite: "Recherche dans les greffes indisponible : le serveur ne repond pas" } pp
+               && pp.Fiches.Length == page1,
+            $"une suite en panne garde les lignes deja la et dit pourquoi ({N()?.Fiches.Length} lignes ; {N()?.MotifSuite})");
+        var avantReessai = serveur.Requetes.Count;
+        Agir("paletteNationaleSuite");
+        Attendre();
+        Exiger(serveur.Requetes.Count == avantReessai + 1 && serveur.Requetes.Last().EndsWith($"&depuis={page1}", StringComparison.Ordinal),
+            $"« Reessayer » redemande la meme suite ({serveur.Requetes.LastOrDefault()})");
+
         // --- G. La page « Recherche » porte la meme section.
         Agir("paletteTexte", "rognart myriame");
         Agir("paletteEnPage");
@@ -716,7 +752,8 @@ internal static class Programme
     }
 
     /// <summary>La route du lot 2 telle que la palette la lit : les greffes visibles depuis 3801 (DEV), trois fiches pour
-    /// « rognart myriame » (une par greffe), une pour « pourtoyen georges », un 503 de l'index et un serveur muet.</summary>
+    /// « rognart myriame » (une par greffe), une pour « pourtoyen georges », un 503 de l'index et un serveur muet ; et par
+    /// pages (n, depuis) : 120 lignes pour « pizza », et « suite en panne » dont seule la premiere page repond.</summary>
     private sealed class FauxServeurNational : HttpMessageHandler
     {
         public List<string> Requetes { get; } = [];
@@ -736,7 +773,9 @@ internal static class Programme
             var question = System.Web.HttpUtility.ParseQueryString(requete.RequestUri.Query);
             var q = question["q"] ?? "";
             var greffes = question["greffes"];
-            Requetes.Add($"{requete.Method} {chemin}{(q.Length > 0 ? "?q=" + q : "")}{(greffes is null ? "" : "&greffes=" + greffes)}");
+            var depuis = question["depuis"];
+            Requetes.Add($"{requete.Method} {chemin}{(q.Length > 0 ? "?q=" + q : "")}{(greffes is null ? "" : "&greffes=" + greffes)}"
+                         + (depuis is null ? "" : "&depuis=" + depuis));
             if (requete.Method != HttpMethod.Get) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.MethodNotAllowed));
             if (chemin == "/recherche/nationale/3801/greffes")
                 return Task.FromResult(Reponse(new GreffesNationaux("DEV",
@@ -762,6 +801,16 @@ internal static class Programme
                             Encoding.UTF8, "application/json"),
                     });
                 case "serveur muet": throw new HttpRequestException("Aucune connexion n'a pu etre etablie (faux serveur).");
+                case "pizza" or "suite en panne":
+                {
+                    if (q == "suite en panne" && depuis is not null) throw new HttpRequestException("Aucune connexion n'a pu etre etablie (faux serveur).");
+                    var total = q == "pizza" ? 120 : 80;
+                    var n = int.Parse(question["n"] ?? "20", System.Globalization.CultureInfo.InvariantCulture);
+                    var premiere = int.Parse(depuis ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+                    var page = Enumerable.Range(premiere, Math.Max(Math.Min(n, total - premiere), 0))
+                        .Select(i => new FicheNationale($"DEV-ENTREPRISE-{i}", "DEV", "entreprise", $"PIZZA {i}", null, null, null, "debut"));
+                    return Task.FromResult(Reponse(new ResultatRechercheNationale(q, filtre, [.. page], total, false, premiere + n < total)));
+                }
                 default: fiches = []; break;
             }
             return Task.FromResult(Reponse(new ResultatRechercheNationale(q, filtre, [.. fiches.Where(f => filtre.Contains(f.Greffe))])));

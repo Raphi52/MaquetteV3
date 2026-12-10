@@ -43,6 +43,8 @@ using RigV3.Serveur.Socle.RechercheNationale;
 // les fiches brutes du moteur (ordre, champs, detail, comptes), recompte par _count les societes dont des fiches depassent
 // ce que la route lit, et prouve que le filtre des droits passe avant le regroupement (regles A' : DEV voit le RCS de
 // ST_ETIENNE_QUALIF, pas ses parties).
+// Pages (10/12/2026) : les pages (n, depuis) mises bout a bout sont la recherche d'un coup ; le total est le nombre de
+// lignes refait depuis toutes les fiches du moteur ; au-dela de ce que le moteur lit, une page vide sans suite.
 //
 // VERT (0) ; ROUGE (1) ; 3 : moteur injoignable ou index absent -- lancer .\recherche-nationale.ps1.
 // Option --markdown : ecrit aussi le tableau des temps (celui de docs/recherche-nationale.md).
@@ -300,6 +302,52 @@ try
     }
     Exiger(comptesFaux.Count == 0 && auDela > 0,
         $"une societe dont des fiches sont au-dela de la premiere fenetre lue est comptee dans tout l'index ({auDela} societes ainsi, recomptees par _count)" + (comptesFaux.Count == 0 ? "" : " ; faux : " + string.Join(" ; ", comptesFaux)));
+
+    // --- 4 bis. Toutes les lignes, page par page (10/12/2026) ---------------------------------------------------------
+    // Les pages mises bout a bout sont la recherche d'un coup (ni trou ni doublon) ; le total est le nombre de lignes que le
+    // banc refait depuis TOUTES les fiches brutes du moteur ; au-dela de ce que le moteur lit, une page vide sans suite.
+    async Task<ResultatRechercheNationale?> PageAsync(string texte, int n, int depuis)
+        => (await AppelerAsync(httpA, RoutesRechercheNationale.Pour(Dev, texte, n, depuis: depuis))).Resultat;
+    var bouts = new List<FicheNationale>();
+    var suites = new List<bool>();
+    for (var k = 0; k < 3; k++)
+    {
+        var p = await PageAsync("saint", 20, 20 * k);
+        bouts.AddRange(p?.Fiches ?? []);
+        suites.Add(p?.Suite ?? false);
+    }
+    var dunCoup = (await ChercherAsync(httpA, Dev, "saint", 60))?.Fiches ?? [];
+    Exiger(bouts.Count == 60 && bouts.Select(f => f.Id).SequenceEqual(dunCoup.Select(f => f.Id)) && suites.All(s => s),
+        $"« saint » : trois pages de 20 (depuis 0, 20, 40) = les 60 premieres lignes d'un coup, dans le meme ordre, chacune avec une suite ({bouts.Count} lignes, {bouts.Select(f => f.Id).Zip(dunCoup.Select(f => f.Id)).Count(p => p.First != p.Second)} differences)");
+
+    const int FenetreTotal = 5_000;
+    var totauxFaux = new List<string>();
+    foreach (var texte in new[] { "pizza to", "pizza lyon", "rognard" })
+    {
+        var (bruts, _) = await MoteurAsync(texte, FenetreTotal, tousVisibles);
+        if (bruts.Count >= FenetreTotal) { totauxFaux.Add($"{texte} : plus de {FenetreTotal} fiches, le banc ne peut pas tout refaire"); continue; }
+        var attendues = LignesDuMoteur(bruts);
+        var toutes = new List<FicheNationale>();
+        ResultatRechercheNationale? derniere;
+        var pages = 0;
+        do
+        {
+            derniere = await PageAsync(texte, RoutesRechercheNationale.FichesMax, toutes.Count);
+            toutes.AddRange(derniere?.Fiches ?? []);
+            pages++;
+        } while (derniere is { Suite: true } && pages < 100);
+        var juste = derniere is { TotalEstime: false } && derniere.Total == attendues.Count && toutes.Count == attendues.Count
+                    && toutes.Select(Cle).SequenceEqual(attendues.Select(g => CleBrute(g[0])));
+        Console.WriteLine($"{(juste ? "     " : "ECART")} : « {texte} » : {bruts.Count} fiches = {attendues.Count} lignes ; la route dit {derniere?.Total}, rend {toutes.Count} lignes en {pages} page(s)");
+        if (!juste) totauxFaux.Add(texte);
+    }
+    Exiger(totauxFaux.Count == 0,
+        "le total est le nombre de lignes (societes + fiches seules) refait depuis toutes les fiches du moteur, et les pages lues jusqu'au bout les rendent toutes, dans l'ordre" + Liste(totauxFaux));
+    var large = await PageAsync("sa", 20, 0);
+    var horsAtteinte = await PageAsync("sa", 20, IndexNational.FenetreMax);
+    Exiger(large is { TotalEstime: true, Suite: true, Fiches.Count: 20 } && large.Total > IndexNational.FenetreMax
+           && horsAtteinte is { Fiches.Count: 0, Suite: false } && horsAtteinte.Total == large.Total,
+        $"« sa » : un total estime (environ {large?.Total:N0} lignes), et au-dela des {IndexNational.FenetreMax:N0} fiches que le moteur lit, une page vide sans suite ({horsAtteinte?.Fiches.Count} lignes, suite {horsAtteinte?.Suite})");
 
     // --- 5. Le filtre choisi a l'ecran : un greffe, quelques-uns, jamais au-dela des visibles (regles A) ---------------
     var unGreffe = await ChercherAsync(httpA, Dev, "saint", greffes: ["ST_ETIENNE_QUALIF"]);

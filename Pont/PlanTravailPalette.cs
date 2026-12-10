@@ -154,6 +154,8 @@ public sealed partial class SessionPlanTravail
             // La frappe s'est posee (la page attend 250 ms) : la recherche nationale part (RechercheNationale.cs).
             case "paletteNationale": ChercherNationale(Texte(valeur)); break;
             case "paletteGreffes": ChoisirGreffesNationaux(Lire<string[]>(valeur), PaletteOuverte ? PaletteTexte : PageRechercheTexte); break;
+            // Le bas de la liste « Dans tous les greffes » est a l'ecran : les lignes suivantes.
+            case "paletteNationaleSuite": ChargerSuiteNationale(PaletteOuverte ? PaletteTexte : PageRechercheTexte); break;
             case "rechercheJoindre":
             {
                 var g = Lire<GesteJoindre>(valeur);

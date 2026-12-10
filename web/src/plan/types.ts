@@ -74,9 +74,19 @@ export interface NationalePaletteVue {
   cause: string | null
   /** Les greffes visibles, coches ou non ; vide tant que le serveur ne les a pas dits. */
   greffes: GreffeNationalVue[]
-  /** Les lignes, la plus exacte d'abord (l'ordre du serveur) : une par societe (greffe et SIREN), une
-   *  par fiche sans SIREN. */
+  /** Les lignes chargees jusqu'ici, la plus exacte d'abord (l'ordre du serveur) : une par societe
+   *  (greffe et SIREN), une par fiche sans SIREN. */
   fiches: FicheNationale[]
+  /** Pret : le nombre de lignes qui repondent, toutes pages comprises. */
+  total: number
+  /** Le total est une estimation du moteur : « environ ». */
+  totalEstime: boolean
+  /** D'autres lignes peuvent etre chargees (geste « paletteNationaleSuite »). */
+  suite: boolean
+  /** Elles sont demandees, pas encore arrivees. */
+  suiteEnCours: boolean
+  /** La derniere suite n'est pas arrivee : pourquoi ; null sinon. */
+  motifSuite: string | null
 }
 export interface GreffeNationalVue { code: string, coche: boolean }
 /** Une ligne de la recherche nationale (Contrats/Socle/RechercheNationale.cs, FicheNationale) : une
