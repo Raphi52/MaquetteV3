@@ -3,6 +3,9 @@
 # (son jumeau accepte : toutes les autres). Une demande sans dossier (3201008) est « En cours » sur sa seule marche 0 ; son jumeau avec dossier
 # n'existe pas en I (une MB1 porte son dossier des l'arrivee). Le nom est la denomination du dossier, sinon le nom de la demande.
 MB1 ALPHA DISTRIBUTION | Demande D2632001010 · dossier 2020 B 03201 · SIREN 320 100 106 · reçue le {J-1} | Guichet | AFaire | []
+# Lot 44 : les demandes DOMID (3200911) et CESM + DISS + DSTE (3200912), reçues le même jour que la 3201010 : à id plus petit, après elle.
+MB1 DELTA SERVICES | Demande D2632000912 · dossier 2022 B 03203 · SIREN 320 090 108 · reçue le {J-1} | Guichet unique (INPI) | AFaire | []
+MB1 ALPHA DISTRIBUTION | Demande D2632000911 · dossier 2020 B 03201 · SIREN 320 100 106 · reçue le {J-1} | Guichet | AFaire | []
 MB1 BETA SECONDAIRE | Demande D2632001009 · dossier 2021 B 03202 · SIREN 320 100 205 · reçue le {J-2} | Guichet | AFaire | []
 # La demande MB1 d'un autre jeu (lot 18, injonction de la console des surveillances), reçue le même jour : à id plus petit, après la 3201009.
 ENJOINDRE DEMANDE MB1 | Demande D1800107 · dossier 2018 B 80107 · SIREN 518 000 107 · reçue le {J-2} | Guichet | AFaire | []
@@ -10,6 +13,6 @@ MB1 ALPHA DISTRIBUTION | Demande D2632001001 · dossier 2020 B 03201 · SIREN 32
 MB1 ALPHA DISTRIBUTION | Demande D2632001002 · dossier 2020 B 03201 · SIREN 320 100 106 · reçue le {J-4} | Guichet unique (INPI) | AFaire | []
 MB1 ALPHA DISTRIBUTION | Demande D2632001003 · dossier 2020 B 03201 · SIREN 320 100 106 · reçue le {J-5} | Guichet | AFaire | []
 MB1 GAMMA EN COURS | Demande D2632001008 · reçue le {J-6} | Guichet | EnCours | [0]
-MB1 ALPHA DISTRIBUTION | Demande D2632001006 · dossier 2020 B 03201 · SIREN 320 100 106 · en réclamation | Guichet | EnAttente | [0,8]
-MB1 ALPHA DISTRIBUTION | Demande D2632001005 · dossier 2020 B 03201 · SIREN 320 100 106 · refusée le {J-9} | Guichet | Rejetee | [0,8]
-MB1 ALPHA DISTRIBUTION | Demande D2632001004 · dossier 2020 B 03201 · SIREN 320 100 106 · modifiée le {J-11} | Guichet | Validee | [0,1,2,6]
+MB1 ALPHA DISTRIBUTION | Demande D2632001006 · dossier 2020 B 03201 · SIREN 320 100 106 · en réclamation | Guichet | EnAttente | [0,11]
+MB1 ALPHA DISTRIBUTION | Demande D2632001005 · dossier 2020 B 03201 · SIREN 320 100 106 · refusée le {J-9} | Guichet | Rejetee | [0,11]
+MB1 ALPHA DISTRIBUTION | Demande D2632001004 · dossier 2020 B 03201 · SIREN 320 100 106 · modifiée le {J-11} | Guichet | Validee | [0,1,2,9]

@@ -1,0 +1,54 @@
+# Les gestes de EcrivainChequesRejetes (« Chèques rejetés », PROC_REJET), sur PROC_REJET.sql (lot 12 du plan-676a4b19) : la grille des
+# rejets (frmListeEncmtRejet.frm) et la fenêtre de saisie (frmEncmt_Rejet.frm, cmdValider_Click :254-360). Chaque refus a son jumeau.
+#
+# 1. Ajouter sans numéro de titre, sans montant ni motif (frmEncmt_Rejet.frm:262-294) : les champs en rouge. Jumeau accepté : bloc 2.
+geste: Ajouter
+valeur: Date de l'encaissement = 01/12/2026
+resultat: refuse
+message: Aucun numéro de titre n'a été saisie ; Aucun montant n'a été saisie ; Le motif du rejet n'a pas été renseigné.
+erreur: N° de titre = Aucun numéro de titre n'a été saisie.
+erreur: Montant = Aucun montant n'a été saisie.
+erreur: Motif du rejet = Le motif du rejet n'a pas été renseigné.
+---
+# 2. Ajouter un rejet (INSERT ENCAISSEMENT_RECUS_REJETES, :318-330).
+geste: Ajouter
+valeur: N° de titre = 0045999
+valeur: Date de l'encaissement = 01/12/2026
+valeur: Montant = 150,00
+valeur: Motif du rejet = Opposition
+valeur: Payeur = PAYEUR AJOUT 22
+valeur: Client = Paul AJOUT
+valeur: Adresse du client = 1 rue A|38000 GRENOBLE
+resultat: fait
+contient: Chèque 0045999 rejeté enregistré (rejet n°
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_NUM_TITRE = '0045999' AND ENCRR_MONTANT = 150 AND ENCRR_RAISON_REJET = 'Opposition' AND ENCRR_DESIGNATION_PAYEUR = 'PAYEUR AJOUT 22' AND ENCRR_CLIENT = 'Paul AJOUT' AND ENCRR_CLIENT_ADRESSE = '1 rue A|38000 GRENOBLE' AND ENCRR_DATE_ENCMT = '20261201' => 1
+---
+# 3. Modifier le motif du rejet 2204401 (cmdModifier_Click :343-389 : le motif, le client et l'adresse seuls).
+geste: Modifier
+ids: 2204401
+valeur: Motif du rejet = Provision insuffisante et opposition
+resultat: fait
+message: Rejet du chèque J12CHQ06 modifié.
+controle: SELECT ENCRR_RAISON_REJET FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_ID_ENCRR = 2204401 => Provision insuffisante et opposition
+---
+# 4. Modifier le montant, zone grisée en modification (Form_Activate :362-377) : le champ en rouge. Jumeau accepté : bloc 3.
+geste: Modifier
+ids: 2204401
+valeur: Montant = 91,00
+resultat: refuse
+message: « Montant » ne se modifie pas après l'enregistrement du rejet.
+erreur: Montant = « Montant » ne se modifie pas après l'enregistrement du rejet.
+---
+# 5. La lettre de rejet (EditerLettreRejet, ModGeneral.bas:2350-2373, Expresso_Rejet.rpt) : dans la file des éditions.
+geste: Agir Éditer la lettre de rejet
+ids: 2204401
+resultat: fait
+message: 1 lettre de rejet dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ENCREJET' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCRR_ID_ENCRR = 2204401%' => 1
+---
+# 6. Supprimer le rejet 2204401 (cmdSupprimer_Click :399-427).
+geste: Supprimer
+ids: 2204401
+resultat: fait
+message: Rejet du chèque J12CHQ06 supprimé.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_ID_ENCRR = 2204401 => 0

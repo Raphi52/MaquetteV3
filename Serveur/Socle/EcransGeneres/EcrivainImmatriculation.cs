@@ -118,19 +118,21 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// LES PERSONNES MORALES (lot 29 du plan-0b5d53ce, 05/12/2026) : un dirigeant personne morale (RDPM_1C, une ligne « fonction ; dénomination ; forme ;
 /// SIREN ; siège ; civilité, nom, prénoms, naissance, lieu, nationalité et domicile du représentant ») s'écrit en DIRIGEANT (personne morale, au siège),
-/// DIRIGEANT_PM et REPRESENTANT_PM (rang 1) ; un dirigeant personne morale suffit à la place du premier dirigeant personne physique. Une personne morale
-/// bénéficiaire (« PM ; dénomination ; SIREN ; siège ; % capital ; % droits de vote ») s'écrit en BENEFICIAIRE_EFFECTIF (BENEF_DENOMINATION, BENEF_NUM_SIREN,
-/// BENEF_SIEGE). Une détention indirecte (« bénéficiaire N ; société ; SIREN ; siège ; % capital ; % droits de vote ») porte la part de la société
-/// dans BEN_EFFEC_MODAL_CTRL (CAP_PM_* et DV_PM_*, en pleine propriété ; son identité en BENMC_DENOMINATION, BENMC_NUM_SIREN, BENMC_SIEGE, BENMC_ID_ADRBS) :
-/// le total du bénéficiaire l'inclut, et sa détention directe en est le reste. Schémas : BaseDeDonnées\RigDatabase\dbo\Tables\DIRIGEANT_PM.sql,
-/// REPRESENTANT_PM.sql, BENEFICIAIRE_EFFECTIF.sql, BEN_EFFEC_MODAL_CTRL.sql ; sens des colonnes : diversBE.cs (DET_VOTE, TIT_CAPITAL) et
-/// ULT_LIASCFE_2.cs:2740 (BENMC_DENOMINATION porte une société dirigeante). Une seule société intermédiaire par bénéficiaire : au-delà, refus.
+/// DIRIGEANT_PM et REPRESENTANT_PM (rang 1) ; un dirigeant personne morale suffit à la place du premier dirigeant personne physique. Un bénéficiaire
+/// effectif est une personne physique (BENEF_DENOMINATION vide pour les 74 535 bénéficiaires de RIG_DEV : « PM ; ... » est refusé en rouge).
+/// LES MODALITES DE DETENTION (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111, libellés BeHelper.cs:158-185 ; 09/12/2026) : une part par ligne,
+/// « bénéficiaire N ; mode ; nature ; % du capital ; % des droits de vote » -- directe, en indivision ou par des personnes morales (DIRECT, INDIVI,
+/// PM), en pleine propriété, nue-propriété ou usufruit (_plein, _nue, _usu ; l'usufruit ne porte que des droits de vote). Chaque part dans sa
+/// colonne de BEN_EFFEC_MODAL_CTRL, le total d'un mode (INDIVI_total, PM_total) la somme de ses natures, la pleine propriété directe le reste du total
+/// du bénéficiaire (vide s'il n'en reste rien) -- comme RIG_DEV : D2607501218 (CAP_PM_total 48,51 = plein 23,77 + nue 24,74), D2607000842 (DV_PM
+/// usufruit 99,34), D2420100981 (DV_INDIVI 2). Relevé RIG_DEV du 09/12/2026 sur les B1_C et B1_T validées depuis 2025 : nue-propriété ou usufruit
+/// sur 120 modalités, l'indivision sur aucune (299 avant 2025). Schémas : BaseDeDonnées\RigDatabase\dbo\Tables\DIRIGEANT_PM.sql, REPRESENTANT_PM.sql,
+/// BENEFICIAIRE_EFFECTIF.sql, BEN_EFFEC_MODAL_CTRL.sql.
 ///
 /// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
 /// une validation ou une decision ; le passage CFE (PASSAGE_CFE,
 /// etapes RM0) ; les numeros de piece d'identite des
-/// dirigeants et des representants ; les detentions en indivision ou en nue-propriete (MODCTRLBE : la V3 ne saisit que la detention directe et la
-/// detention par une societe, en pleine propriete) ; au refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans
+/// dirigeants et des representants ; au refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans
 /// RIG_DEV, sa regle n'est pas lue).
 /// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
 /// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
@@ -140,19 +142,56 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
 /// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
 ///
-/// HORS DU PERIMETRE, nommes par leur refus au geste, a relire dans RIG_DEV (lot 29, 05/12/2026). L'immatriculation par transfert (B1_T) :
-/// son titre de facture RCSIMPMT1 (dans la documentation de RIG v2, Documentation\artifacts\data-config\modele-etape.md:2224, sans son tarif) et
-/// l'annonce BODACC de son evenement ITRCB (son texte est dans Source\VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:622 et 1295-1298, son type
-/// d'annonce n'y est pas). L'immatriculation d'un commercant (A1_C) : sa configuration d'etapes, sa facture et son annonce (sa definition seule
-/// est dans Documentation\artifacts\data-config\modele-processus.md:378). Sans ces valeurs, la V3 refuse ces demandes en rouge et n'ecrit rien.
+/// LE TRANSFERT (B1_T, lot 29, 07/12/2026), mesure sur la demande 7028613 de RIG_DEV (D2608300013, validee le 28/04/2026) et sur les 3 024 B1_T
+/// validees : un dossier de type B1 au motif T ; le siege et l'etablissement principal du greffe (SPM, EPM) ; l'ancien siege (ASM) et l'ancien
+/// etablissement principal (AEPM), supprimes, au greffe d'origine et clotures par l'action (ordre 100001) ; aucune immatriculation hors ressort
+/// (HORS_RESSORT : 255 des 263 B1_T validees depuis 2025 n'en ont pas, les 8 autres une B2 d'un etablissement secondaire ; releve du 09/12/2026) ;
+/// la date de premiere immatriculation du dossier = celle du greffe d'origine (237 des 263, les 26 autres vides) ; le siege et l'etablissement
+/// principal neufs sans etat CFE (494 des 520, ETBLS_ETAT_ETBLS_CFE vide ; « O » est celui d'une creation B1_C) ; les dirigeants transferes au code
+/// CFE « T » (ULT_TRDIR.cs:12-21 n'impose « N » qu'aux immatriculations hors transfert ; 267 des 406 dirigeants des B1_T, les autres portant une
+/// modification simultanee) ; les evenements ITRCB puis TEPMH, les mentions ITRCB puis TEPPM ; la facture 26-RCIPM, 26-40 (le 202 de RIG v2), 26-52 et la taxe
+/// BODACC 834 du tarif de l'annonce ITRCB (ULT_ADD_BOD1.cs) ; l'annonce BODACC A0024 (« suite au transfert du siege hors ressort ») ; les editions
+/// (lettre, Kbis, certificat, facture, notification ANOTIF) : leurs lignes ne sont pas comparees a RIG_DEV dans ce lot. Le titre BE n'y est pas facture
+/// (0 sur 3 024) ; la declaration BE est facultative (1 529 sur 3 024 en portent une).
+/// LES BENEFICIAIRES D'UN TRANSFERT (09/12/2026) : la saisie RIG_DEV de la B1_T 7035361 porte l'evenement et la mention MBE (« Modification des
+/// beneficiaires effectifs ») ; l'etape FactuBE facture alors le titre BEEMOD, la declaration modificative 84-2 et 801 (guichet unique) ou 822
+/// (ULT_ADD_FACTBE.cs:66-104, 230-243) : la facture 26-019322 de 7028613 porte 26-84-2 (33,80 €) et 801 (1,56 €). Ecrit ici. Leur deuxieme action
+/// porte l'evenement MBE, sans texte, numerote a la suite de ceux de la premiere (3 apres ITRCB et TEPMH), et la mention MBE non diffusable au
+/// meme rang : ULT_7CODEBEF.cs:93-113 exclut BEF d'un B1_T ; 263 des 263 B1_T validees depuis 2025 (releve RIG_DEV du 09/12/2026).
+/// LA NOTIFICATION AU GREFFE D'ORIGINE (09/12/2026) : la facture de 7028613 porte 26-49 (9,68 €, « Notification des mises a jour des
+/// immatriculations principales et secondaires des personnes visees au numero 4 », 8,07 HT). Sa regle est lue : l'etape « Articles Notification »
+/// (ADD_NOTIFX) de RCSIMPMT1 facture le TYPE de notification que l'agent choisit a « Construire les notifications » (4RNOT_XML, #TYPNOTIFPR) --
+/// MTS (ancien principal supprime) : 209, soit 21-49 ; MTM et MTP : 207 et 209 ; 206 et 207 pas si le chèque est a l'ordre du greffe exterieur
+/// (ULT_ADD_NOTIFX.cls:51-143, ArticlesNotification). Sans type, rien : d'ou 21-49 sur 602 des 3 024 transferts seulement. L'ecran offre le type et
+/// la case ; ecrit ici. NON REPRIS : la notification XML elle-meme (v2.NOTIFICATION_RCS_XML, generee par l'etape GNOTIF de 4R1 pour le service EDI),
+/// les autres greffes notifies (#TYPNOTIFPR2, #TYPNOTIFSEC : secondaires), le taux de TVA du greffe notifie (206|taux, 207|taux). L'annonce A0024, ecrite, n'est pas rapprochee de la demande
+/// 7028613 (BDCCR_ID_DMND_TE ne la lie pas) : son contenu n'est pas compare. Le NIC des etablissements neufs (une sequence du greffe dans RIG_DEV ;
+/// 00011, comme en creation, ici) ; la notification ANOTIF (100 % des demandes INPI, 68 % des autres : posee a chaque transfert) ; l'etablissement
+/// principal d'origine est toujours saisi ici (74 % dans RIG_DEV).
+/// LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS d'un transfert (08/12/2026) : comme ceux d'une B1_C (DeciderAsync), sous le code B1_T -- la demande
+/// creee, l'action, le rapport general. Mesure dans RIG_DEV : le refus B1_T D2605400965 facture 24-RCREJ x 4 (« PM RDD IMMOBILIER ») puis
+/// 24-1 x 4 (FraisReclamations : RCREJ n'a pas de composition en base), puis 24-RCRET, 24-1 et 806 (RCSIMPMTR1 et REJETRCS) ; ses lettres sont celles d'une
+/// B1_C (48 refus B1_T depuis 2025 : ARECLAREJ_9_IMP, ARECLARET_23/22/24, FACT_3_IMP rang 8, ILRARRET_1_IMP rang 9).
+///
+/// L'IMMATRICULATION D'UN COMMERCANT (A1_C) a son ecran, « Immatriculation d'un commerçant » : EcrivainImmatriculation.Commercant.cs.
 /// </summary>
 // fix-ok: mesure dans RIG_DEV le 03/12/2026 -- une demande de l'INPI arrive avec son action du registre et son numero d'arrivee (demande
 // 7035482 : action 1550492, 26r019503) ; la validation V3 en creait une seconde, d'un nouveau numero RA1 : elle reprend desormais celle de
 // la demande. Et « Réclamation ou refus » etait refuse faute du socle ReclamationRefusV2 (reuni sur main par le lot 5) : il est branche.
-internal sealed class EcrivainImmatriculation : IEcrivainEcran
+internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 {
     internal const string NomEcran = "Immatriculation d'une société";
     internal const string CodeProcessus = LecteurImmatriculation.CodeProcessus;
+
+    /// <summary>Ce qui distingue une formalité d'immatriculation dans ce qu'elle ECRIT en commun (décision, demande créée, action, rapport
+    /// général, facture) : son code processus de RIG v2, le type RCS et la nature (personne physique ou morale) de l'entité facturée.
+    /// Lu dans RIG_DEV le 08/12/2026 (relevés du chef conv-687) : l'action d'une B1_T porte B1_T, celle d'une A1_C porte A1_C (action 1550498
+    /// de la demande 7035488) ; leurs refus se facturent comme ceux d'une B1_C (titres RCREJ et RCRET et leur composition : refus B1_T
+    /// D2605400965, refus A1_C D2607900022).</summary>
+    private sealed record Formalite(string Code, string TypeRcs, bool PersonnePhysique);
+
+    private static readonly Formalite Creation = new(CodeProcessus, "B1", false), ParTransfert = new(LecteurImmatriculation.CodeTransfert, "B1", false),
+                                      FormaliteCommercant = new(LecteurImmatriculation.CodeCommercant, "A1", true);
 
     // Les etapes et champs du descripteur PROC_IMMAT (Pont/EcransGeneres/Formalites.cs), au mot pres.
     internal const string EtapeDemande = "Demande reçue", EtapeDossier = "Dossier RCS", EtapeEntreprise = "Entreprise",
@@ -183,8 +222,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     // indirectes » (lu : Marche « Dirigeants » et « Bénéficiaires effectifs »), et Valider refuse toute saisie non lue (SaisiesLues, ligne ~228) :
     // les deux zones sont donc ajoutées ici, au descripteur et à SaisiesLues.
     /// <summary>Les zones des personnes morales (RDPM_1C : un dirigeant personne morale et son représentant permanent, une ligne chacun) et des
-    /// détentions indirectes (MODCTRLBE, IND_PM : une société intermédiaire par bénéficiaire, une ligne chacune).</summary>
-    internal const string ChampDirigeantsPm = "Dirigeants personnes morales", ChampDetentionsIndirectes = "Détentions indirectes";
+    /// modalités de détention des bénéficiaires (MODCTRLBE : une part par ligne, directe, en indivision ou par des personnes morales, en pleine
+    /// propriété, nue-propriété ou usufruit ; « Détentions indirectes » jusqu'au 09/12/2026, quand elle ne portait que la part des personnes morales).</summary>
+    internal const string ChampDirigeantsPm = "Dirigeants personnes morales", ChampModalitesDetention = "Modalités de détention";
 
     // fix-ok: cause mesurée (lot 29, 05/12/2026) -- DemandeAsync refusait toute demande dont le code n'est pas B1_C (RefusCode générique) : une
     // demande B1_T (Jeux/PROC_IMMAT.sql, demande 1101014) ne pouvait ni s'ouvrir ni contrôler ses champs d'origine (HORS_RESSORT, ETABLISSEMENT ASM et
@@ -196,23 +236,46 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                           ChampImmatOrigine = "Date d'immatriculation hors ressort", ChampEffetTransfert = "Date d'effet du transfert",
                           ChampAncienVoie = "Ancien siège — voie", ChampAncienCp = "Ancien siège — code postal", ChampAncienCommune = "Ancien siège — commune",
                           ChampAutreAdresse = "Ancien établissement principal à une autre adresse", ChampPrincipalVoie = "Ancien établissement principal — voie",
-                          ChampPrincipalCp = "Ancien établissement principal — code postal", ChampPrincipalCommune = "Ancien établissement principal — commune";
+                          ChampPrincipalCp = "Ancien établissement principal — code postal", ChampPrincipalCommune = "Ancien établissement principal — commune",
+                          ChampNotification = "Notification au greffe d'origine", ChampChequeGreffe = "Chèque à l'ordre du greffe extérieur";
 
     /// <summary>Les champs de l'étape « Transfert depuis un autre ressort » (hors la case) : lus seulement pour un B1_T, refusés sinon.</summary>
     private static readonly string[] ChampsTransfert =
         [ChampGreffeOrigine, ChampGestionOrigine, ChampImmatOrigine, ChampEffetTransfert, ChampAncienVoie, ChampAncienCp, ChampAncienCommune,
-         ChampAutreAdresse, ChampPrincipalVoie, ChampPrincipalCp, ChampPrincipalCommune];
+         ChampAutreAdresse, ChampPrincipalVoie, ChampPrincipalCp, ChampPrincipalCommune, ChampNotification, ChampChequeGreffe];
 
-    /// <summary>Le refus d'une validation B1_T : son titre de facture et son annonce BODACC ne sont pas lus par la V3. Le message les nomme
-    /// et renvoie à RIG_DEV ; il part avant toute écriture, rien n'est enregistré (lot 29, 05/12/2026).</summary>
-    internal const string MessageTransfert = "Immatriculation par transfert (B1_T) : son titre de facture RCSIMPMT1 et l'annonce BODACC de son " +
-                                             "évènement ITRCB sont à relire dans RIG_DEV. La V3 ne les reprend pas encore : rien n'est enregistré.";
+    /// <summary>La facture de la notification au greffe d'origine, au mot près d'ULT_ADD_NOTIFX.cls (Bin Ult\ULT_EHEURTIER\ULT_EHEURTIER_EDI,
+    /// MiseAJourArticle:51-101 et TarifNotif:113-143), étape « Articles Notification » de RCSIMPMT1 : le type choisi à « Construire les
+    /// notifications » (4RNOT_XML, #TYPNOTIFPR) donne 206 et 208, 207 et 209, 209 seul, 208 seul ou 206 seul ; 206 et 207 (la mise à jour des
+    /// renseignements) ne se facturent pas quand le chèque est à l'ordre du greffe extérieur (#CHEQUE_GREFFE_EXTERIEUR) ; un greffe d'outre-mer
+    /// (code 9700 et plus) prend 208 en plus pour PM2 et PR1. Les codes de RIG v2 206 à 209 sont, depuis la période 4 (ARTICLE_CORRESP, regroupements
+    /// R-206 à R-209), 21-46 à 21-49 -- 26-46 à 26-49 en 2026 : la facture 26-019322 de la B1_T 7028613 de RIG_DEV porte 26-49 (9,68 € TTC, le 209
+    /// d'une notification MTS). Un seul greffe notifié ici, le greffe d'origine (#NOTIFGRPR).</summary>
+    internal static IReadOnlyList<string> ArticlesNotification(string type, string greffeNotifie, bool chequeGreffeExterieur)
+    {
+        var codes = new List<string>();
+        void Ajouter(string code) { if (!codes.Contains(code)) codes.Add(code); }
+        switch (type)
+        {
+            case "PI2" or "PM1" or "PR2" or "PTM" or "PTP" or "PEH": Ajouter("206"); Ajouter("208"); break;
+            case "MI2" or "MM2" or "MR2" or "MM1" or "MTM" or "MTP" or "MEH" or "STM": Ajouter("207"); Ajouter("209"); break;
+            case "MR1" or "MTS" or "STS": Ajouter("209"); break;
+            case "PTS": Ajouter("208"); break;
+            case "PM2": Ajouter("206"); break;
+        }
+        if (string.CompareOrdinal(greffeNotifie, "9700") >= 0 && type is "PM2" or "PR1") Ajouter("208");
+        return [.. codes.Where(c => !(chequeGreffeExterieur && c is "206" or "207")).Select(c => "21-" + (int.Parse(c, CultureInfo.InvariantCulture) - 160))];
+    }
 
-    /// <summary>Le refus d'une réclamation, d'une mise en attente ou d'un refus d'un transfert : même raison, la facture de décision et le code
-    /// processus restent à relire dans RIG_DEV (DeciderAsync écrit le code B1_C de la demande).</summary>
-    internal const string MessageDecisionTransfert = "Réclamation, mise en attente ou refus d'une immatriculation par transfert (B1_T) : sa facture " +
-                                                     "de décision et son code processus sont à relire dans RIG_DEV. La V3 ne les reprend pas " +
-                                                     "encore : rien n'est enregistré.";
+    /// <summary>Les évènements et mentions d'une immatriculation par transfert (B1_T), relevés dans RIG_DEV (demande D2608300013, validée le
+    /// 28/04/2026) : l'annonce ITRCB (BODACC A0024, tarif 4 : taxe article 834), l'évènement TEPMH (établissement principal hors ressort), et les
+    /// mentions ITRCB et TEPPM. La création (B1_C) reste CCREB.</summary>
+    internal const string EvenementCreation = "CCREB", EvenementTransfert = "ITRCB", EvenementTransfertPrincipal = "TEPMH",
+                          MentionTransfert = "ITRCB", MentionTransfertPrincipal = "TEPPM";
+
+    /// <summary>Le descriptif de l'annonce ITRCB (RIG_DEV, annonce 743814 : « Immatriculation d'une personne morale suite au transfert du siège hors
+    /// ressort. » ; ULT_GERBODIMR.cls:622).</summary>
+    internal const string DescriptifTransfert = "Immatriculation d'une personne morale suite au transfert du siège hors ressort.";
 
     /// <summary>Les cases de l'etape « Éditions ».</summary>
     internal const string SansLettre = "Sans lettre d'envoi", SansFacture = "Sans facture", SansKbis = "Sans Kbis", SansCertificat = "Sans certificat de dépôt";
@@ -238,7 +301,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         .. new[] { ChampStatuts, ChampFonds, ChampSouscripteurs }.Select(c => GesteEcran.Cle(EtapeActes, c)),
         GesteEcran.Cle(EtapeExercice, ChampCloture),
         .. new[] { ChampDateEffet, ChampBeneficiaires }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
-        GesteEcran.Cle(EtapeBeneficiaires, ChampDetentionsIndirectes),
+        GesteEcran.Cle(EtapeBeneficiaires, ChampModalitesDetention),
         .. new[] { ChampTransfert }.Concat(ChampsTransfert).Select(c => GesteEcran.Cle(EtapeTransfert, c)),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
@@ -256,8 +319,10 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     // elle sort de la liste des « non repris » et passe en « à qualifier » (lot 11). Le message du jeu PROC_IMMAT suit.
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
     internal const string NonRepris = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), " +
-                                      "les pièces d'identité des dirigeants et des représentants, " +
-                                      "les détentions en indivision ou en nue-propriété.";
+                                      "les pièces d'identité des dirigeants et des représentants.";
+    /// <summary>Ce qu'un transfert ajoute aux « non repris » (voir LA NOTIFICATION AU GREFFE D'ORIGINE).</summary>
+    internal const string NonReprisTransfert = "Pour un transfert, non repris : la notification XML au greffe d'origine (v2.NOTIFICATION_RCS_XML, " +
+                                               "que le service EDI de RIG v2 envoie) et les notifications aux greffes des établissements secondaires.";
 
     public string Procedure => "PROC_IMMAT";
     public string Ecran => NomEcran;
@@ -273,24 +338,70 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// <paramref name="Dirigeant"/>, le rang (0, 1...) du dirigeant qu'il est (BENEF_ID_DRGNT : 2 988 des 4 451 beneficiaires des B1_C de
     /// RIG_DEV depuis 2025), dont il prend l'identite et le domicile ; sinon son identite et son adresse.</summary>
     private sealed record Beneficiaire(int? Dirigeant, string? Civilite, string Nom, string Prenoms, DateTime? Naissance, string? Lieu, string? Departement,
-                                       string Nationalite, string? Voie, string? CodePostal, string? Commune, double? Capital, double? Votes,
-                                       string? Denomination = null, string? Siren = null);
+                                       string Nationalite, string? Voie, string? CodePostal, string? Commune, double? Capital, double? Votes);
 
     /// <summary>Un dirigeant personne morale saisi (RDPM_1C : DIRIGEANT au siège, DIRIGEANT_PM, REPRESENTANT_PM). Son siège : Voie, CodePostal,
-    /// Commune ; son représentant permanent, PP : Civilite à DomCommune (REPRESENTANT_PM, son identité et son domicile).</summary>
+    /// Commune ; son représentant permanent, facultatif (24 des 419 dirigeants personnes morales des B1_C de RIG_DEV depuis 2025 en ont un).</summary>
     private sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                      string Civilite, string Nom, string Prenoms, DateTime Naissance, string Lieu, string Nationalite,
-                                      string DomVoie, string DomCp, string DomCommune);
+                                      Representant? Representant);
 
-    /// <summary>La société intermédiaire d'une détention indirecte (MODCTRLBE, IND_PM) d'un bénéficiaire : son identité, son siège, et la part du
-    /// capital et des droits de vote qu'elle porte (le total du bénéficiaire l'inclut).</summary>
-    private sealed record Detention(string Denomination, string? Siren, string Voie, string CodePostal, string Commune, double Capital, double Votes);
+    /// <summary>Le représentant permanent d'un dirigeant personne morale (REPRESENTANT_PM : son identité et son domicile).</summary>
+    private sealed record Representant(string Civilite, string Nom, string Prenoms, DateTime Naissance, string Lieu, string Nationalite,
+                                       string DomVoie, string DomCp, string DomCommune);
+
+    /// <summary>Le mode d'une détention (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111) : directe (DIRECT), en indivision (INDIVI) ou par des
+    /// personnes morales (PM).</summary>
+    private enum ModeDetention { Directe, Indivision, PersonneMorale }
+
+    /// <summary>La nature d'une détention (BeHelper.cs:158-185) : pleine propriété (_plein), nue-propriété (_nue) ou usufruit (_usu, droits de vote
+    /// seulement : le capital n'a pas de colonne _usu).</summary>
+    private enum NatureDetention { PleinePropriete, NuePropriete, Usufruit }
+
+    /// <summary>Une part saisie d'un bénéficiaire (« Modalités de détention ») : son mode, sa nature, et les pourcentages du capital et des droits
+    /// de vote qu'elle porte (le total du bénéficiaire l'inclut). RIG v2 n'en garde que ces pourcentages (diversBE.cs:122-126) : ni dénomination,
+    /// ni SIREN, ni siège -- 0 des 74 535 modalités de RIG_DEV (BENMC_DENOMINATION est la société de gestion d'un placement collectif,
+    /// OPE_MODALITES_CONTROLE.cs:174).</summary>
+    private sealed record Detention(ModeDetention Mode, NatureDetention Nature, double? Capital, double? Votes);
+
+    /// <summary>Le libellé d'une part, tel que l'agent le saisit et que les refus le rappellent.</summary>
+    private static string Libelle(ModeDetention mode, NatureDetention nature) =>
+        (mode switch { ModeDetention.Directe => "directe", ModeDetention.Indivision => "indivision", _ => "personne morale" }) + " ; " +
+        (nature switch { NatureDetention.PleinePropriete => "pleine propriété", NatureDetention.NuePropriete => "nue-propriété", _ => "usufruit" });
+
+    private static ModeDetention? LireMode(string texte) => texte.Trim().ToLowerInvariant() switch
+    {
+        "directe" or "direct" => ModeDetention.Directe,
+        "indivision" => ModeDetention.Indivision,
+        "personne morale" or "personnes morales" or "pm" => ModeDetention.PersonneMorale,
+        _ => null,
+    };
+
+    private static NatureDetention? LireNature(string texte) => texte.Trim().ToLowerInvariant().Replace('é', 'e').Replace('-', ' ') switch
+    {
+        "pleine propriete" or "pleine" => NatureDetention.PleinePropriete,
+        "nue propriete" or "nue" => NatureDetention.NuePropriete,
+        "usufruit" => NatureDetention.Usufruit,
+        _ => null,
+    };
 
     /// <summary>La demande recue : son id, son numero, son nom, son affaire, sa date de creation, le guichet unique ; son etat, son numero de
     /// liaison (J... de l'INPI), et l'action du registre que son arrivee a creee (DMND_ID_ACTRC : une demande de l'INPI l'a des son arrivee,
     /// avec son numero RA1 -- demande 7035482, action 1550492, arrivee 26r019503).</summary>
     private sealed record DemandeRecue(int Id, string Numero, string Nom, int? IdAffaire, DateTime? Creation, bool Inpi, string Etat = "A",
                                        string Liaison = "", int? IdAction = null, string Code = CodeProcessus);
+
+    /// <summary>Une adresse saisie d'un transfert : voie, code postal, commune (l'ancien siège et l'ancien établissement principal).</summary>
+    private sealed record AdresseTransfert(string Voie, string CodePostal, string Commune);
+
+    /// <summary>Le transfert d'une société venue d'un autre ressort (B1_T) : son immatriculation d'origine (le greffe, celui de l'ancien siège et de
+    /// l'ancien établissement principal ; le numéro, que RIG v2 ne range dans aucune table -- 0 des 1 056 établissements des B1_T de RIG_DEV ; la
+    /// date, la première immatriculation du dossier), la date d'effet du transfert, son ancien siège (ASM) et son ancien établissement principal
+    /// (AEPM, à l'adresse du siège sans « une autre adresse »).</summary>
+    private sealed record Transfert(string Greffe, string Gestion, DateTime ImmatOrigine, DateTime Effet, AdresseTransfert AncienSiege,
+                                    AdresseTransfert AncienPrincipal, string? Notification, bool ChequeGreffeExterieur);
+
+    /// <summary>Les types de notification qu'offre l'écran d'un transfert de personne morale (Formalites.cs) : leur code est le début de l'option.</summary>
+    private static readonly string[] TypesNotificationTransfert = ["MTS", "MTM", "MTP", "NGR"];
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -316,12 +427,17 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         }
         // Le type de la demande vient de son code : une B1_T, ou une formalite neuve dont la case « transfert » est cochee.
         var transfert = demande?.Code == CodeTransfert || (demande is null && Coche(Saisi(geste, EtapeTransfert, ChampTransfert)));
+        // La formalite : une creation (B1_C) ou un transfert (B1_T) ; son code est celui de la demande, de son action et de sa facture.
+        var formalite = transfert ? ParTransfert : Creation;
         // La decision de l'etape « Réclamation ou refus » (GNOVALID, les boutons Rejeter, Retourner, Attendre) : la formalite n'est pas validee.
-        // Une decision sur un transfert se refuse en rouge comme sa validation : DeciderAsync ecrirait le code B1_C de la demande.
+        // Une B1_T se decide comme une B1_C, sous son code (refus B1_T D2605400965 de RIG_DEV : RCREJ « PM <dénomination> », RCRET, leur composition).
+        // fix-ok: cause mesuree (lot 29, 08/12/2026) -- DeciderAsync ecrivait le code B1_C (CreerDemandeAsync, action, rapport) : une decision sur un
+        // transfert etait donc refusee en rouge (MessageDecisionTransfert) ; le code de la formalite est desormais passe.
         if (ReclamationRefusV2.Decision(geste).Length > 0)
-            return transfert
-                ? IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision, MessageDecisionTransfert))
-                : await DeciderAsync(geste, demande, ct);
+        {
+            var nomDecision = Saisi(geste, EtapeEntreprise, ChampDenomination) is { Length: > 0 } saisie ? saisie : demande is null ? "" : NomSansLiaison(demande);
+            return await DeciderAsync(geste, demande, formalite, nomDecision, (EtapeEntreprise, ChampDenomination), $"PM {nomDecision}", ct);
+        }
         if (Saisi(geste, EtapeReclamation, ChampLettreRefus).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
                 $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
@@ -419,30 +535,50 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
         // 4 bis. Le transfert (B1_T) : son immatriculation d'origine (HORS_RESSORT : greffe, numéro, date), son ancien siège (ASM), son ancien
         //        établissement principal (AEPM) et sa date d'effet (ITRCB, TEPMH). Sans case cochée, aucun de ces champs n'est lu : une saisie refuse, en rouge.
+        Transfert? donneesTransfert = null;
         if (transfert)
         {
             var greffeOrigine = Requis(EtapeTransfert, ChampGreffeOrigine);
             if (greffeOrigine.Length > 0 && !(greffeOrigine.Length == 4 && greffeOrigine.All(char.IsAsciiDigit)))
                 Rouge(EtapeTransfert, ChampGreffeOrigine, $"Le code greffe « {greffeOrigine} » doit compter quatre chiffres.");
-            if (Requis(EtapeTransfert, ChampGestionOrigine) is { Length: > 10 })
+            var gestionOrigine = Requis(EtapeTransfert, ChampGestionOrigine);
+            if (gestionOrigine.Length > 10)
                 Rouge(EtapeTransfert, ChampGestionOrigine, "Le numéro de gestion hors ressort compte au plus dix caractères.");
-            if (LireDate(EtapeTransfert, ChampImmatOrigine, true) is { } immatOrigine && immatOrigine > jour)
+            var immatOrigine = LireDate(EtapeTransfert, ChampImmatOrigine, true);
+            if (immatOrigine > jour)
                 Rouge(EtapeTransfert, ChampImmatOrigine, "La date d'immatriculation hors ressort doit être antérieure ou égale à la date du jour.");
-            if (LireDate(EtapeTransfert, ChampEffetTransfert, true) is { } effetTransfert && effetTransfert > jour)
+            var effetTransfert = LireDate(EtapeTransfert, ChampEffetTransfert, true);
+            if (effetTransfert > jour)
                 Rouge(EtapeTransfert, ChampEffetTransfert, "La date d'effet du transfert doit être antérieure ou égale à la date du jour.");
-            Requis(EtapeTransfert, ChampAncienVoie);
+            var voieAncien = Requis(EtapeTransfert, ChampAncienVoie);
             var cpAncien = Requis(EtapeTransfert, ChampAncienCp);
             if (cpAncien.Length > 0 && !CodePostalFrancais(cpAncien))
                 Rouge(EtapeTransfert, ChampAncienCp, $"Le code postal « {cpAncien} » doit compter cinq chiffres.");
-            Requis(EtapeTransfert, ChampAncienCommune);
+            var communeAncien = Requis(EtapeTransfert, ChampAncienCommune);
+            var ancien = new AdresseTransfert(voieAncien, cpAncien, communeAncien);
+            // L'ancien établissement principal est à l'adresse de l'ancien siège, sauf « une autre adresse » (AEPM, ETBLS_ID_ADRBS).
+            var principal = ancien;
             if (Coche(S(EtapeTransfert, ChampAutreAdresse)))
             {
-                Requis(EtapeTransfert, ChampPrincipalVoie);
+                var voiePrincipal = Requis(EtapeTransfert, ChampPrincipalVoie);
                 var cpPrincipal = Requis(EtapeTransfert, ChampPrincipalCp);
                 if (cpPrincipal.Length > 0 && !CodePostalFrancais(cpPrincipal))
                     Rouge(EtapeTransfert, ChampPrincipalCp, $"Le code postal « {cpPrincipal} » doit compter cinq chiffres.");
-                Requis(EtapeTransfert, ChampPrincipalCommune);
+                principal = new AdresseTransfert(voiePrincipal, cpPrincipal, Requis(EtapeTransfert, ChampPrincipalCommune));
             }
+            // La notification au greffe d'origine (4RNOT_XML) : son type, l'une des options de l'écran (« MTS — ... »), ou rien -- sans type, RIG v2
+            // ne facture aucune notification (ULT_ADD_NOTIFX.cls:85-101).
+            var saisieNotification = S(EtapeTransfert, ChampNotification);
+            string? notification = null;
+            if (saisieNotification.Length > 0)
+            {
+                notification = saisieNotification.Split(' ', 2)[0];
+                if (!TypesNotificationTransfert.Contains(notification, StringComparer.Ordinal))
+                    Rouge(EtapeTransfert, ChampNotification, $"« {saisieNotification} » n'est pas un type de notification d'un transfert de société : choisissez MTS, MTM, MTP ou NGR.");
+            }
+            // Une valeur manquante ou illisible a déjà son message en rouge : le refus part avant toute écriture, ces repli ne servent pas.
+            donneesTransfert = new Transfert(greffeOrigine, gestionOrigine, immatOrigine ?? jour, effetTransfert ?? jour, ancien, principal,
+                notification, Coche(S(EtapeTransfert, ChampChequeGreffe)));
         }
         else
             foreach (var champ in ChampsTransfert.Where(c => Saisi(geste, EtapeTransfert, c).Length > 0))
@@ -504,19 +640,22 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 NulSiVide(x[6]), "FRA", x[7].Length > 0 ? x[7].ToUpperInvariant() : "FRA", x[8], x[9], x[10]));
         }
         // Les dirigeants personnes morales (RDPM_1C : DIRIGEANT au siège, DIRIGEANT_PM, REPRESENTANT_PM) : « fonction ; dénomination ; forme juridique ;
-        // SIREN ; voie ; code postal ; commune ; civilité du représentant ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu de naissance ;
-        // nationalité ; voie, code postal et commune de son domicile » : seize parties, le SIREN et la nationalité facultatifs. Le SIREN saisi passe la clé.
+        // SIREN ; voie ; code postal ; commune », sept parties, puis, s'il en a un, son représentant permanent : « civilité ; nom ; prénoms ; date de
+        // naissance (aaaa-mm-jj) ; lieu de naissance ; nationalité ; voie, code postal et commune de son domicile » (seize parties en tout). Le SIREN
+        // et la nationalité sont facultatifs ; le SIREN saisi passe la clé. Le représentant est facultatif comme dans RIG v2 (24 des 419 dirigeants
+        // personnes morales des B1_C validées depuis 2025 en ont un, relevé RIG_DEV du 09/12/2026).
         var dirigeantsPm = new List<DirigeantPm>();
         var lignePm = 0;
         foreach (var ligne in lignesPm)
         {
             lignePm++;
             var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
-            if (x.Length != 16 || x.Where((t, i) => i is not (3 or 12) && t.Length == 0).Any())
+            if (x.Length is not (7 or 16) || x.Where((t, i) => i is not (3 or 12) && t.Length == 0).Any())
             {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} illisible : « fonction ; dénomination ; forme juridique ; SIREN ; voie ; code postal ; commune ; civilité du représentant ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu de naissance ; nationalité ; voie, code postal et commune du domicile » : seize parties, le SIREN et la nationalité facultatifs.");
+                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} illisible : « fonction ; dénomination ; forme juridique ; SIREN ; voie ; code postal ; commune », puis, s'il a un représentant permanent, « ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu de naissance ; nationalité ; voie, code postal et commune de son domicile » : sept ou seize parties, le SIREN et la nationalité facultatifs.");
                 continue;
             }
+            var avecRepresentant = x.Length == 16;
             var refusee = false;
             if (await FonctionAsync(geste, x[0].ToUpperInvariant(), ct) is null)
             {
@@ -534,21 +673,23 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : {erreurSirenPm}");
                 refusee = true;
             }
-            if (!CodePostalFrancais(x[5]) || !CodePostalFrancais(x[14]))
+            if (!CodePostalFrancais(x[5]) || (avecRepresentant && !CodePostalFrancais(x[14])))
             {
                 Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : le code postal doit compter cinq chiffres (siège, puis domicile du représentant).");
                 refusee = true;
             }
-            var naissancePm = Date(x[10]);
-            if (naissancePm is null || naissancePm >= jour)
+            var naissancePm = avecRepresentant ? Date(x[10]) : null;
+            if (avecRepresentant && (naissancePm is null || naissancePm >= jour))
             {
                 Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : « {x[10]} » n'est pas une date de naissance (aaaa-mm-jj) antérieure à la date du jour.");
                 refusee = true;
             }
             if (refusee) continue;
             dirigeantsPm.Add(new DirigeantPm(x[0].ToUpperInvariant(), x[1], x[2].ToUpperInvariant(), sirenPm.Length > 0 ? sirenPm : null, x[4], x[5], x[6],
-                x[7].ToUpperInvariant(), x[8].ToUpperInvariant(), x[9], naissancePm!.Value, x[11], x[12].Length > 0 ? x[12].ToUpperInvariant() : "FRA",
-                x[13], x[14], x[15]));
+                avecRepresentant
+                    ? new Representant(x[7].ToUpperInvariant(), x[8].ToUpperInvariant(), x[9], naissancePm!.Value, x[11],
+                                       x[12].Length > 0 ? x[12].ToUpperInvariant() : "FRA", x[13], x[14], x[15])
+                    : null));
         }
         foreach (var d in dirigeants)
             if (Age(d.Naissance, jour) is var age && (age >= 90 || age < 18))
@@ -557,11 +698,14 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // 5 bis. Les beneficiaires effectifs (BEEFFECTIF, etape OBLIGATOIRE d'une B1_C, une occurrence au moins : ETAPE de 7035482,
         //        ETP_OBLIGATOIRE 1, cardinalite 1 a n ; 3 357 des 3 361 B1_C validees depuis 2025 en declarent). INFIDBEEFF : date d'effet,
         //        patronyme, prenoms et adresse obligatoires ; MODCTRLBE : les pourcentages de capital et de droits de vote.
-        var dateEffet = LireDate(EtapeBeneficiaires, ChampDateEffet, true);
+        // Un transfert (B1_T) : la déclaration des bénéficiaires est facultative (BEEFFECTIF, obligatoire 0 au modèle B1_T ; RIG_DEV : 1 529 des
+        // 3 024 B1_T validées en portent une). Sans ligne ni date d'effet, ni cette étape ni sa deuxième action ne sont lues ni écrites.
+        var lignesBe = S(EtapeBeneficiaires, ChampBeneficiaires).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var declareBe = !transfert || lignesBe.Length > 0 || S(EtapeBeneficiaires, ChampDateEffet).Length > 0;
+        var dateEffet = declareBe ? LireDate(EtapeBeneficiaires, ChampDateEffet, true) : null;
         if (dateEffet > jour) Rouge(EtapeBeneficiaires, ChampDateEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
         var beneficiaires = new List<Beneficiaire>();
-        var lignesBe = S(EtapeBeneficiaires, ChampBeneficiaires).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lignesBe.Length == 0)
+        if (declareBe && lignesBe.Length == 0)
             Rouge(EtapeBeneficiaires, ChampBeneficiaires, "Au moins un bénéficiaire effectif est obligatoire : RIG v2 exige l'étape « Bénéficiaire Effectif » d'une immatriculation de société.");
         // Le premier dirigeant personne physique compte des qu'il est saisi, valide ou non (sa refusal est deja en rouge) : sans lui (personne morale
         // seule), aucun ; les « Autres dirigeants » comptent par ligne, comme avant.
@@ -571,22 +715,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         {
             ligneBe++;
             var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
-            // Une personne morale bénéficiaire (BENEFICIAIRE_EFFECTIF : BENEF_DENOMINATION, BENEF_NUM_SIREN, BENEF_SIEGE ; son siège est son adresse) :
-            // « PM ; dénomination ; SIREN ; voie ; code postal ; commune ; % du capital ; % des droits de vote ».
-            if (x.Length == 8 && x[0].Equals("PM", StringComparison.OrdinalIgnoreCase))
+            // Une personne morale n'est jamais bénéficiaire effectif dans RIG v2 : BENEF_DENOMINATION est vide pour les 74 535 bénéficiaires de RIG_DEV
+            // (relevé du 09/12/2026). La société qui porte des parts se déclare par sa détention, sur la ligne de la personne physique (« Modalités
+            // de détention »).
+            if (x[0].Equals("PM", StringComparison.OrdinalIgnoreCase))
             {
-                var sirenBe = x[2].Replace(" ", "");
-                if (x[1].Length == 0 || x[3].Length == 0 || x[4].Length == 0 || x[5].Length == 0)
-                    Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} illisible : « PM ; dénomination ; SIREN ; voie ; code postal ; commune ; % du capital ; % des droits de vote » : la dénomination et le siège sont obligatoires.");
-                else if (sirenBe.Length > 0 && ControleSiren(sirenBe) is { } erreurSirenBe)
-                    Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : {erreurSirenBe}");
-                else if (!CodePostalFrancais(x[4]))
-                    Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : le code postal « {x[4]} » doit compter cinq chiffres.");
-                else if (!PourcentageValide(x[6], out var capitalPm) || !PourcentageValide(x[7], out var votesPm))
-                    Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : les pourcentages du capital et des droits de vote doivent être des nombres de 0 à 100.");
-                else
-                    beneficiaires.Add(new Beneficiaire(null, null, "", "", null, null, null, "FRA", x[3], x[4], x[5], capitalPm, votesPm, x[1],
-                        sirenBe.Length > 0 ? sirenBe : null));
+                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (« bénéficiaire N ; personne morale ; pleine propriété ; % ; % »).");
                 continue;
             }
             int? rang = x.Length == 3 && x[0].StartsWith("dirigeant ", StringComparison.OrdinalIgnoreCase)
@@ -632,60 +766,66 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                                    x[6].Length > 0 ? x[6].ToUpperInvariant() : "FRA", x[7], x[8], x[9], capitalBe, votesBe));
         }
 
-        // Les detentions indirectes (MODCTRLBE, IND_PM) : une societe intermediaire par beneficiaire, « bénéficiaire N ; dénomination ; SIREN ; voie ;
-        // code postal ; commune ; % du capital ; % des droits de vote » : la part que cette societe porte. Le total du beneficiaire (sa ligne) l'inclut :
-        // sa detention directe en est le reste (BENMC_CAP_DIRECT_plein). Une seule societe par beneficiaire : BEN_EFFEC_MODAL_CTRL n'a qu'un jeu de
-        // colonnes IND_PM, une deuxieme ecraserait la premiere -- refus, pas de perte silencieuse.
-        var detentions = new Dictionary<int, Detention>();
+        // Les modalites de detention (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111), une ligne par part : « bénéficiaire N ; mode ; nature ; % du
+        // capital ; % des droits de vote » -- mode directe, indivision ou personne morale (DIRECT, INDIVI, PM) ; nature pleine propriete,
+        // nue-propriete ou usufruit (_plein, _nue, _usu : l'usufruit ne porte que des droits de vote, le capital n'a pas de colonne _usu).
+        // « bénéficiaire N ; % ; % » est la part par des personnes morales en pleine propriete. Le total du beneficiaire (sa ligne) inclut toutes
+        // ses parts : la pleine propriete directe en est le reste (BENMC_CAP_DIRECT_plein), calculee, jamais saisie. Une part par mode et nature :
+        // BEN_EFFEC_MODAL_CTRL n'a qu'une colonne pour chacune, une deuxieme ecraserait la premiere -- refus, pas de perte silencieuse.
+        var detentions = new Dictionary<int, List<Detention>>();
         var ligneDetention = 0;
-        foreach (var ligne in S(EtapeBeneficiaires, ChampDetentionsIndirectes).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var ligne in S(EtapeBeneficiaires, ChampModalitesDetention).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             ligneDetention++;
             var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
             var texteRang = x.Length > 0 && x[0].StartsWith("bénéficiaire ", StringComparison.OrdinalIgnoreCase) ? x[0]["bénéficiaire ".Length..].Trim() : "";
-            if (x.Length != 8 || texteRang.Length == 0 || x[1].Length == 0 || x[3].Length == 0 || x[4].Length == 0 || x[5].Length == 0)
+            var (mode, nature) = x.Length == 3 ? (ModeDetention.PersonneMorale, NatureDetention.PleinePropriete)
+                               : x.Length == 5 ? (LireMode(x[1]), LireNature(x[2])) : ((ModeDetention?)null, (NatureDetention?)null);
+            if (texteRang.Length == 0 || mode is null || nature is null)
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} illisible : « bénéficiaire N ; dénomination ; SIREN ; voie ; code postal ; commune ; % du capital ; % des droits de vote » : la dénomination et le siège sont obligatoires.");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} illisible : « bénéficiaire N ; mode ; nature ; % du capital ; % des droits de vote », le mode « directe », « indivision » ou « personne morale », la nature « pleine propriété », « nue-propriété » ou « usufruit » (« bénéficiaire N ; % ; % » : par des personnes morales, en pleine propriété).");
                 continue;
             }
             if (!int.TryParse(texteRang, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rangBe) || rangBe < 1 || rangBe > beneficiaires.Count)
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : aucun bénéficiaire n° {texteRang} n'est saisi ({beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")}).");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : aucun bénéficiaire n° {texteRang} n'est saisi ({beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")}).");
                 continue;
             }
-            var sirenDetention = x[2].Replace(" ", "");
-            if (sirenDetention.Length > 0 && ControleSiren(sirenDetention) is { } erreurSirenDetention)
+            if (mode == ModeDetention.Directe && nature == NatureDetention.PleinePropriete)
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : {erreurSirenDetention}");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : la pleine propriété directe est le reste du total du bénéficiaire n° {rangBe}, calculée par la V3 : ne la saisissez pas.");
                 continue;
             }
-            if (!CodePostalFrancais(x[4]))
+            var (texteCapitalPart, texteVotesPart) = x.Length == 3 ? (x[1], x[2]) : (x[3], x[4]);
+            if (!PourcentageValide(texteCapitalPart, out var capitalDetention) || !PourcentageValide(texteVotesPart, out var votesDetention) || (capitalDetention is null && votesDetention is null))
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : le code postal « {x[4]} » doit compter cinq chiffres.");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : un pourcentage du capital ou des droits de vote (de 0 à 100) est obligatoire.");
                 continue;
             }
-            if (!PourcentageValide(x[6], out var capitalDetention) || !PourcentageValide(x[7], out var votesDetention) || capitalDetention is null || votesDetention is null)
+            if (nature == NatureDetention.Usufruit && capitalDetention is > 0)
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : les pourcentages du capital et des droits de vote (de 0 à 100) sont obligatoires.");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : l'usufruit ne porte que des droits de vote (RIG v2 n'a pas d'usufruit du capital) : laissez le pourcentage du capital vide.");
                 continue;
             }
-            if (detentions.ContainsKey(rangBe - 1))
+            var parts = detentions.TryGetValue(rangBe - 1, out var dejaLa) ? dejaLa : detentions[rangBe - 1] = [];
+            if (parts.Any(p => p.Mode == mode && p.Nature == nature))
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : le bénéficiaire n° {rangBe} a déjà une société intermédiaire ; une seule est reprise par l'immatriculation.");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : le bénéficiaire n° {rangBe} a déjà une part « {Libelle(mode.Value, nature.Value)} » ; RIG v2 n'en garde qu'une : saisissez leur total sur une seule ligne.");
                 continue;
             }
             var total = beneficiaires[rangBe - 1];
-            if (total.Capital is null || total.Votes is null)
+            if ((capitalDetention is not null && total.Capital is null) || (votesDetention is not null && total.Votes is null))
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : renseignez les pourcentages totaux du bénéficiaire n° {rangBe} (sa ligne), qui incluent cette détention.");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : renseignez les pourcentages totaux du bénéficiaire n° {rangBe} (sa ligne), qui incluent cette détention.");
                 continue;
             }
-            if (capitalDetention > total.Capital || votesDetention > total.Votes)
+            var part = new Detention(mode.Value, nature.Value, capitalDetention, votesDetention);
+            if (Somme(parts.Append(part).Select(p => p.Capital)) > total.Capital || Somme(parts.Append(part).Select(p => p.Votes)) > total.Votes)
             {
-                Rouge(EtapeBeneficiaires, ChampDetentionsIndirectes, $"Ligne {ligneDetention} : la détention par cette société dépasse le total du bénéficiaire n° {rangBe}.");
+                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : les parts saisies dépassent le total du bénéficiaire n° {rangBe}.");
                 continue;
             }
-            detentions.Add(rangBe - 1, new Detention(x[1], sirenDetention.Length > 0 ? sirenDetention : null, x[3], x[4], x[5], capitalDetention.Value, votesDetention.Value));
+            parts.Add(part);
         }
 
         // 6. Les actes et le premier exercice.
@@ -702,9 +842,10 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
         // Un refus rend aussi ce que la demande porte (les champs vides que l'ecran remplit en quittant la premiere etape).
         if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
-        // Un transfert (B1_T) : son titre de facture et son annonce BODACC ne sont pas encore lus. Le refus part avant toute écriture, en rouge
-        // sur sa case, et nomme ce qui manque ; sans ces valeurs, la facture prendrait les articles d'une B1_C.
-        if (transfert) return IssueGeste.Refuser(IssueGeste.Champ(EtapeTransfert, ChampTransfert, MessageTransfert));
+        // 8. L'annonce BODACC de la formalité, avant toute écriture : CCREB pour une création, ITRCB pour un transfert. Son type et son tarif donnent
+        // la taxe de la facture (ULT_ADD_BOD1, par CodeArticleBodacc).
+        var (annonce, refusBodacc) = await BodaccV2.EvenementAsync(geste, transfert ? EvenementTransfert : EvenementCreation, ct);
+        if (annonce is null) return IssueGeste.Refuser(refusBodacc!);
         foreach (var (cle, valeur) in Propositions())
             if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
 
@@ -714,25 +855,42 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // des 933 B1_C validees apres une reclamation depuis le 01/06/2025 dans RIG_DEV). La declaration des beneficiaires effectifs jointe :
         // le titre BEIMM « Dépôt relatif au bénéficiaire effectif lors de l'immatriculation » et sa composition 84-1 (16,11 HT en 2026 : la
         // facture de 7029838 ; 3 355 des 3 361 B1_C validees depuis 2025).
-        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus,
-        [
-            new FacturationV2.ArticleDemande("21-RCIPM", 1, $"PM {denomination}"), new FacturationV2.ArticleDemande("21-42", 1),
-            new FacturationV2.ArticleDemande("21-52", 1), new FacturationV2.ArticleDemande("21-BEIMM", 1),
-            .. demande?.Etat == "N" && evenementEnAttente is not null ? [new FacturationV2.ArticleDemande("21-RCREJ", 1)] : Array.Empty<FacturationV2.ArticleDemande>(),
-        ], arrivee!.Value, demande?.Inpi ?? false, ct);
+        // Les articles. Une création (RCSIMPMC1) : l'immatriculation par création (21-42, le 202 BIS de RIG v2) et la déclaration BE (21-BEIMM).
+        // Un transfert (RCSIMPMT1) : l'immatriculation principale par transfert (21-40, le 202 de RIG v2) et sans titre BE : RIG_DEV n'en
+        // porte aucun sur 3 024 B1_T validées (BEIMM 0). La taxe BODACC suit le tarif de l'annonce (834 pour le tarif 4 de l'ITRCB).
+        var articles = new List<FacturationV2.ArticleDemande> { new("21-RCIPM", 1, $"PM {denomination}") };
+        articles.Add(transfert ? new FacturationV2.ArticleDemande("21-40", 1) : new FacturationV2.ArticleDemande("21-42", 1));
+        articles.Add(new FacturationV2.ArticleDemande("21-52", 1));
+        if (!transfert) articles.Add(new FacturationV2.ArticleDemande("21-BEIMM", 1));
+        if (CodeArticleBodacc(annonce.Tarif) is { Length: > 0 } taxeBodacc) articles.Add(new FacturationV2.ArticleDemande(taxeBodacc, 1));
+        // La notification au greffe d'origine d'un transfert : l'etape « Articles Notification » (ADD_NOTIFX) de RCSIMPMT1, au rang 6 de ses
+        // operations, avant REJETRCS (rang 41) et FactuBE (rang 43) -- 26-49 suit 834 sur la facture 26-019322 de 7028613.
+        if (donneesTransfert is { Notification: { } typeNotification })
+            articles.AddRange(ArticlesNotification(typeNotification, donneesTransfert.Greffe, donneesTransfert.ChequeGreffeExterieur)
+                .Select(code => new FacturationV2.ArticleDemande(code, 1)));
+        // Une reclamation facturee par reponse : RCREJ en quantite le nombre de reclamations (26-RCREJ x 4 et 26-1 x 4 de l'A1_C D2606500902, quatre
+        // lettres ARECLAREJ_9_IMP ; le refus B1_T D2605400965 de meme).
+        if (demande?.Etat == "N" && evenementEnAttente is { } reclamations)
+            articles.AddRange(FraisReclamations(await NombreReclamationsAsync(geste, reclamations, ct)));
+        // Un transfert qui joint la declaration des beneficiaires : l'etape FactuBE du modele 964 (rang 43, apres REJETRCS au rang 41) facture la
+        // modification des beneficiaires -- sa saisie porte l'evenement et la mention MBE (saisie RIG_DEV de la B1_T 7035361 : REVN_1A ITRCB, TEPMH,
+        // MBE ; 2RMOB_1 ITRCB, MBE, TEPPM ; extrait conv687-rigdev\lot29-modeles-B1_T-A1_C.txt:576-578, 2802-2804). ULT_ADD_FACTBE.cs:66-104 (cas MBE,
+        // l'evenement BE n'etant pas seul) : le titre BEEMOD et la declaration modificative 84-2, puis 822 hors guichet unique ; une demande du guichet
+        // unique, dematerialisee, prend 801 (_AddFraisPostauxBe, :230-243, isModif). Facture 26-019322 de la B1_T 7028613 de RIG_DEV : 26-84-2 (33,80 €)
+        // et 801 (1,56 €) apres 26-RCIPM, 26-40, 26-52 et 834. Le titre BEEMOD n'a aucune composition dans la base (copie de RIG_DEV, 09/12/2026).
+        if (transfert && declareBe)
+            articles.AddRange([new("21-BEEMOD", 1) { TraiterCodeTitre = false }, new("21-84-2", 1), new(demande?.Inpi == true ? "801" : "822", 1)]);
+        var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, formalite.Code, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
         if (facturation is null) return refusFacturation!;
-        // 8. L'annonce BODACC de la creation (CCREB) : son type, avant toute ecriture.
-        var (annonce, refusBodacc) = await BodaccV2.EvenementAsync(geste, "CCREB", ct);
-        if (annonce is null) return IssueGeste.Refuser(refusBodacc!);
 
         // ------------------------------------------------ LES ECRITURES (9RMJ01, R9VSQ)
         // La demande d'une formalite neuve du guichet : numerotee DMD avec son affaire (CreationV2.CreerDemandeAsync, Demande.cs:493).
         var demandeNeuve = demande is null;
         if (demande is null)
         {
-            var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, "A", ct);
+            var (creee, refusCreation) = await CreerDemandeAsync(geste, formalite.Code, "A", ct);
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
-            demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false);
+            demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false, Code: formalite.Code);
         }
         // L'action de l'arrivee de la demande (INPI, ou une demande reclamee ou mise en attente) garde son numero RA1 ; sinon il est donne ici.
         var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
@@ -746,10 +904,17 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         if (numDepot is null) return IssueGeste.Refuser(r4!);
         // La deuxieme action de la formalite, celle des beneficiaires effectifs : son numero d'arrivee et son numero chronologique (26r018886
         // et F26/009855 pour 7029838, apres 26r018877 et F26/009854 de la creation).
-        var (arriveeBe, r6) = await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
-        if (arriveeBe is null) return IssueGeste.Refuser(r6!);
-        var (chronoBe, r7) = await NumeroAsync(geste, "RC1", jour.Year, ct);
-        if (chronoBe is null) return IssueGeste.Refuser(r7!);
+        // Un transfert sans bénéficiaire n'a pas de deuxième action : aucun de ces numéros n'est pris.
+        string? arriveeBe = null, chronoBe = null;
+        if (declareBe)
+        {
+            var (arriveeLue, r6) = await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
+            if (arriveeLue is null) return IssueGeste.Refuser(r6!);
+            arriveeBe = arriveeLue;
+            var (chronoLu, r7) = await NumeroAsync(geste, "RC1", jour.Year, ct);
+            if (chronoLu is null) return IssueGeste.Refuser(r7!);
+            chronoBe = chronoLu;
+        }
 
         var siege = await AdresseAsync(geste, S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie, S(EtapeSiege, ChampComplement), codePostal, commune, ct);
         var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
@@ -761,10 +926,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
         {
             ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = "B1", ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
-            ["MotifImmatriculation"] = "C", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour, ["EtatDossier"] = "1",
+            ["MotifImmatriculation"] = transfert ? "T" : "C", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour, ["EtatDossier"] = "1",
             ["EtatInfo"] = "1", ["EtatVax"] = "0101", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour, ["InscritRegistreMetiers"] = false,
             ["EtatInfogreffeAnterieur"] = (byte)0, ["ModificationInterne"] = false, ["SirenProvisoire"] = false, ["Accre"] = false,
-            ["AutoEntrepreneur"] = false, ["Eirl"] = false, ["DatePremiereImmatriculation"] = immat, ["AutoEntrepreneurRegularise"] = false,
+            // La première immatriculation : celle du greffe d'origine pour un transfert (DSSRC_DATE_PREMIERE_IMMATRICULATION antérieure à la date
+            // d'immatriculation pour 237 des 263 B1_T de RIG_DEV depuis 2025 : 06/05/2025 pour 7028613, immatriculée ici le 28/04/2026).
+            ["AutoEntrepreneur"] = false, ["Eirl"] = false, ["DatePremiereImmatriculation"] = donneesTransfert?.ImmatOrigine ?? immat,
+            ["AutoEntrepreneurRegularise"] = false,
         }, ct);
 
         // L'inscrit PM et son capital (RIPM_RL, RCAP_1C).
@@ -824,13 +992,31 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
-                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
             }, ct);
-        await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+        if (donneesTransfert is { } transfertEcrit)
         {
-            ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = "CCREB", ["EVNRC_DATE_EFFET"] = debut,
-            ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
-        }, ct);
+            // Le transfert (ITRCB, objet du dépôt) et l'établissement principal hors ressort (TEPMH), à la date d'effet du transfert (RIG_DEV,
+            // demande D2608300013 : texte de RIG v2 repris tel quel, espace double compris).
+            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            {
+                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = EvenementTransfert,
+                ["EVNRC_DATE_EFFET"] = transfertEcrit.Effet, ["EVNRC_OBJET_DEPOT"] = true,
+                ["EVNRC_TEXTE_EVENEMENT"] = $"Immatriculation principale d'une société commerciale suite à transfert du {transfertEcrit.Effet:dd/MM/yyyy}",
+            }, ct);
+            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            {
+                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)2, ["EVNRC_CODE_EVENEMENT_RCS"] = EvenementTransfertPrincipal,
+                ["EVNRC_DATE_EFFET"] = transfertEcrit.Effet, ["EVNRC_OBJET_DEPOT"] = false,
+                ["EVNRC_TEXTE_EVENEMENT"] = $"Transfert de l'établissement  principal hors ressort d'une PM du {transfertEcrit.Effet:dd/MM/yyyy}",
+            }, ct);
+        }
+        else
+            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            {
+                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = EvenementCreation, ["EVNRC_DATE_EFFET"] = debut,
+                ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
+            }, ct);
         var ordre = 0;
         foreach (var (piece, libelle, date) in new[] { ("STC", "Statuts constitutifs", statuts), ("BANQ", "Attestation de dépôt des fonds", fonds),
                                                      ("LSOU", "Liste des souscripteurs", souscripteurs) })
@@ -840,14 +1026,19 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                     ["ACTDP_ID_DPTRC"] = idDepot, ["ACTDP_NUM_ORDRE"] = ++ordre, ["ACTDP_ABREGE_PIECE"] = piece, ["ACTDP_NOMBRE"] = "1", ["ACTDP_DATE"] = dt,
                     ["ACTDP_DESCRIPTION"] = $"{libelle} du {dt:dd/MM/yyyy}", ["ACTDP_COMMANDABLE"] = true,
                 }, ct);
+        // La mention de la création (CCREB) ; celles du transfert (ITRCB, puis TEPPM pour l'établissement principal hors ressort), diffusables (RIG_DEV).
+        IEnumerable<(string Code, short Ordre, bool Diffusable)> mentions = donneesTransfert is null
+            ? new[] { (EvenementCreation, (short)1, false) }
+            : new[] { (MentionTransfert, (short)1, true), (MentionTransfertPrincipal, (short)2, true) };
         if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
-            await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
-                new Dictionary<string, object?>
-                {
-                    ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)1,
-                    ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = "CCREB", ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
-                    ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
-                }), ct);
+            foreach (var (codeMention, ordreMention, diffusable) in mentions)
+                await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+                    new Dictionary<string, object?>
+                    {
+                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = diffusable, ["MNTOB_NUM_ORDRE"] = ordreMention,
+                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = codeMention, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
+                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                    }), ct);
 
         // Le siege et l'etablissement principal (ETB_SIEGE, ETB_PCPEC), a l'adresse du siege.
         var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
@@ -858,12 +1049,34 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = siege, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
                 ["ETBLS_TYPE_ADRESSE"] = principal ? "EPM" : "SPM", ["ETBLS_ACTIVITE_IDEM"] = principal, ["ETBLS_NIC"] = "00011", ["ETBLS_ETAT_INFO"] = "1",
                 ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = true, ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe,
-                ["ETBLS_ETAT_ETBLS_CFE"] = "O", ["ETBLS_CATEGORIE_ETBLS_CFE"] = "SEP", ["ETBLS_PERMANENT"] = true, ["ETBLS_NUM_INFOGREFFE"] = principal ? 2 : 1,
+                // L'état CFE : « O » (ouverture) pour une création (6 253 des 6 586 SPM et EPM des B1_C de RIG_DEV depuis 2025), vide pour un
+                // transfert, dont l'établissement vient d'un autre greffe (494 des 520 des B1_T).
+                ["ETBLS_ETAT_ETBLS_CFE"] = transfert ? null : "O", ["ETBLS_CATEGORIE_ETBLS_CFE"] = "SEP", ["ETBLS_PERMANENT"] = true,
+                ["ETBLS_NUM_INFOGREFFE"] = principal ? 2 : 1,
                 ["ETBLS_ID_ACTVT"] = principal ? idActiviteEtab : null, ["ETBLS_DATE_DEBUT"] = principal ? debut : null,
                 ["ETBLS_ORIGINE_FONDS"] = principal ? "C" : null, ["ETBLS_MODE_EXPLOITATION"] = principal ? "D" : null,
                 ["ETBLS_ENSEIGNE"] = principal ? NulSiVide(S(EtapeSiege, ChampEnseigne)) : null,
                 ["ETBLS_NOM_COMMERCIAL"] = principal ? NulSiVide(S(EtapeEntreprise, ChampNomCommercial)) : null,
             }), ct);
+
+        // Le transfert (B1_T) : l'ancien siège (ASM) et l'ancien établissement principal (AEPM), établissements du greffe d'origine supprimés par le
+        // transfert (ordre 100001, clôturés par l'action d'arrivée). Aucune immatriculation hors ressort : RIG v2 n'en écrit pas pour le siège
+        // transféré (255 des 263 B1_T de RIG_DEV depuis 2025, les 8 autres une B2 d'établissement secondaire ; relevé du 09/12/2026).
+        // RIG_DEV, demande D2608300013 : ASM et AEPM à la même adresse (ETBLS_ID_ADRBS), le greffe d'origine en ETBLS_CODE_GREFFE.
+        if (donneesTransfert is { } tr)
+        {
+            var adresseAncien = await AdresseAsync(geste, "", "", tr.AncienSiege.Voie, "", tr.AncienSiege.CodePostal, tr.AncienSiege.Commune, ct);
+            var adressePrincipal = tr.AncienPrincipal == tr.AncienSiege ? adresseAncien
+                : await AdresseAsync(geste, "", "", tr.AncienPrincipal.Voie, "", tr.AncienPrincipal.CodePostal, tr.AncienPrincipal.Commune, ct);
+            foreach (var (typeAdresse, adresseEtab) in new[] { ("ASM", adresseAncien), ("AEPM", adressePrincipal) })
+                await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+                {
+                    ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtab, ["ETBLS_ID_ACTRC_FIN"] = idAction, ["ETBLS_NUM_ORDRE"] = 100001,
+                    ["ETBLS_TYPE_ADRESSE"] = typeAdresse, ["ETBLS_CODE_GREFFE"] = tr.Greffe, ["ETBLS_ETAT_ETBLS_CFE"] = "T",
+                    ["ETBLS_CATEGORIE_ETBLS_CFE"] = "SEP", ["ETBLS_SUPPRIME"] = true, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
+                    ["ETBLS_COMMERCIAL"] = true, ["ETBLS_PERMANENT"] = true,
+                }), ct);
+        }
 
         // Le premier exercice (REXE_PM) : limites d'AGO et de depot (cloture + 6 et + 8 mois, au dernier jour : 30/09/2027 -> 31/03/2028,
         // 31/05/2028 dans RIG_DEV).
@@ -882,6 +1095,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var administration = new List<string>();
         var numerosCasier = new List<string>();
         var ecrits = new List<(int Id, int Domicile)>();
+        // Le code CFE du dirigeant : « N » (nouveau) pour une immatriculation, que ULT_TRDIR.cs:12-21 impose hors transfert ; « T » (transféré) pour
+        // le dirigeant d'une société transférée (267 des 406 dirigeants des B1_T de RIG_DEV depuis 2025, les autres portant une modification).
+        var modifDirigeantCfe = transfert ? "T" : "N";
         for (var i = 0; i < dirigeants.Count; i++)
         {
             var d = dirigeants[i];
@@ -892,7 +1108,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
                 ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = d.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = true,
                 ["DRGNT_ASSOCIE_ISR"] = false, ["DRGNT_DIRECTION_ADMINI"] = false, ["DRGNT_SURVEILLANCE"] = false, ["DRGNT_CONTROLE_EXTERNE"] = false,
                 ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1", ["DRGNT_ENG_SEUL_STE_OUI"] = false,
-                ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = "N", ["DRGNT_NUM_INFOGREFFE"] = i + 1, ["DRGNT_ADRESSE_OCCULTEE"] = false,
+                ["DRGNT_ENG_SEUL_STE_NON"] = false, ["DRGNT_MODIF_DIRIGEANT_CFE"] = modifDirigeantCfe, ["DRGNT_NUM_INFOGREFFE"] = i + 1,
+                ["DRGNT_ADRESSE_OCCULTEE"] = false,
             }), ct);
             ecrits.Add((idDirigeant, domicile));
             await InsererAsync(geste, "v2.DIRIGEANT_PP", "DRGPP_ID_DRGPP", Present(colPp, new Dictionary<string, object?>
@@ -920,8 +1137,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             administration.Add(BodaccV2.PhraseDirigeant(await FonctionAsync(geste, d.Fonction, ct) ?? d.Fonction, d.Nom, d.Prenoms, d.NomUsage ?? d.Nom));
         }
 
-        // Les dirigeants personnes morales (RDPM_1C) : le dirigeant (DIRIGEANT, personne morale, au siège), sa personne morale (DIRIGEANT_PM : dénomination,
-        // forme, SIREN, état) et son représentant permanent (REPRESENTANT_PM : identité, domicile, rang 1). Numérotés après les personnes physiques.
+        // Les dirigeants personnes morales (RDPM_1C) : le dirigeant (DIRIGEANT, personne morale, au siège, sans SIREN : DRGNT_NUM_SIREN est vide pour
+        // les 419 des B1_C de RIG_DEV depuis 2025), sa personne morale (DIRIGEANT_PM : dénomination, forme, SIREN -- 411 des 419 --, état) et, s'il
+        // est saisi, son représentant permanent (REPRESENTANT_PM : identité, domicile, rang 1). Numérotés après les personnes physiques.
         var colPm = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct);
         var colRepPm = await EditionsV2.ColonnesAsync(geste, "v2.REPRESENTANT_PM", ct);
         for (var j = 0; j < dirigeantsPm.Count; j++)
@@ -933,100 +1151,124 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             {
                 ["DRGNT_ID_ADRBS"] = siegePm, ["DRGNT_ID_DSRCS"] = idDossier, ["DRGNT_ID_ACTRC"] = idAction, ["DRGNT_NUM_ORDRE"] = rang,
                 ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = pm.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = false,
-                ["DRGNT_NUM_SIREN"] = pm.Siren, ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1",
-                ["DRGNT_MODIF_DIRIGEANT_CFE"] = "N", ["DRGNT_NUM_INFOGREFFE"] = rang, ["DRGNT_ADRESSE_OCCULTEE"] = false,
+                ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1",
+                ["DRGNT_MODIF_DIRIGEANT_CFE"] = modifDirigeantCfe, ["DRGNT_NUM_INFOGREFFE"] = rang, ["DRGNT_ADRESSE_OCCULTEE"] = false,
             }), ct);
             var idDrgPm = await InsererAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_ID_DRGPM", Present(colPm, new Dictionary<string, object?>
             {
                 ["DRGPM_ID_DRGNT"] = idDirigeantPm, ["DRGPM_DENOMINATION_USAGE"] = pm.Denomination, ["DRGPM_FORME_JURIDIQUE_UTI"] = pm.Forme,
                 ["DRGPM_NUM_SIREN"] = pm.Siren, ["DRGPM_ETAT_INFO"] = "1",
             }), ct);
-            var domicileRepresentant = await AdresseAsync(geste, "", "", pm.DomVoie, "", pm.DomCp, pm.DomCommune, ct);
-            await InsererAsync(geste, "v2.REPRESENTANT_PM", "RPPM_ID_RPPM", Present(colRepPm, new Dictionary<string, object?>
+            if (pm.Representant is { } rp)
             {
-                ["RPPM_ID_DRGPM"] = idDrgPm, ["RPPM_ID_ADRBS"] = domicileRepresentant, ["RPPM_CIVILITE"] = pm.Civilite, ["RPPM_PATRONYME"] = pm.Nom,
-                ["RPPM_NOM_USAGE"] = pm.Nom, ["RPPM_PRENOMS_ETAT_CIVIL"] = pm.Prenoms, ["RPPM_NATIONALITE"] = pm.Nationalite,
-                ["RPPM_DATE_NAISSANCE"] = pm.Naissance, ["RPPM_LIEU_NAISSANCE"] = pm.Lieu, ["RPPM_NUM_ORDRE"] = 1, ["RPPM_SUPPRIME"] = false,
-            }), ct);
-            // La phrase BODACC du dirigeant personne morale (PublierDirigeantPM, ULT_GERBODIMR.cls:3271), dans l'ordre des dirigeants. Son représentant
-            // porte son nom d'usage comme une personne physique (NOM_USAGE = le patronyme, d.NomUsage ?? d.Nom) : convention à confirmer dans RIG_DEV.
+                var domicileRepresentant = await AdresseAsync(geste, "", "", rp.DomVoie, "", rp.DomCp, rp.DomCommune, ct);
+                // RPPM_ADRESSE_OCCULTEE et RPPM_PAS_SUR_MINITEL sont NOT NULL sans defaut dans la base de dev (mesure le 09/12/2026 : « Cannot insert
+                // the value NULL into column 'RPPM_ADRESSE_OCCULTEE' », erreur 500 du geste NAFF-VTG6) ; RIG v2 les pose a faux, comme pour le dirigeant
+                // (REPRESENTANT_PM.sql:18, DF_REPRESENTANT_PM_RPPM_PAS_SUR_MINITEL DEFAULT 0).
+                await InsererAsync(geste, "v2.REPRESENTANT_PM", "RPPM_ID_RPPM", Present(colRepPm, new Dictionary<string, object?>
+                {
+                    ["RPPM_ID_DRGPM"] = idDrgPm, ["RPPM_ID_ADRBS"] = domicileRepresentant, ["RPPM_CIVILITE"] = rp.Civilite, ["RPPM_PATRONYME"] = rp.Nom,
+                    ["RPPM_NOM_USAGE"] = rp.Nom, ["RPPM_PRENOMS_ETAT_CIVIL"] = rp.Prenoms, ["RPPM_NATIONALITE"] = rp.Nationalite,
+                    ["RPPM_DATE_NAISSANCE"] = rp.Naissance, ["RPPM_LIEU_NAISSANCE"] = rp.Lieu, ["RPPM_NUM_ORDRE"] = 1, ["RPPM_SUPPRIME"] = false,
+                    ["RPPM_ADRESSE_OCCULTEE"] = false, ["RPPM_PAS_SUR_MINITEL"] = false,
+                }), ct);
+            }
+            // La phrase BODACC du dirigeant personne morale (PublierDirigeantPM, ULT_GERBODIMR.cls:3271), dans l'ordre des dirigeants : « représenté(e)
+            // par » seulement s'il a un représentant. Celui-ci porte son nom d'usage comme une personne physique (NOM_USAGE = le patronyme).
             administration.Add(BodaccV2.PhraseDirigeantPm(await FonctionAsync(geste, pm.Fonction, ct) ?? pm.Fonction, await FormeSimplifieeAsync(geste, pm.Forme, ct),
-                pm.Denomination, $"{pm.Nom} {pm.Prenoms} nom d'usage : {pm.Nom}"));
+                pm.Denomination, pm.Representant is { } r ? $"{r.Nom} {r.Prenoms} nom d'usage : {r.Nom}" : null));
         }
 
         // Les beneficiaires effectifs (FORMALBE « Traitement formalité BE ») : la deuxieme action B1_C (sans depot), son inscription de type B,
         // son evenement BEF « Bénéficiaire effectif du <date d'effet> » et sa mention BEF (rang 2, numero = son chronologique) ; chaque
         // beneficiaire (BENEFICIAIRE_EFFECTIF, nouveau « N », au domicile du dirigeant qu'il est) et ses modalites de controle
         // (BEN_EFFEC_MODAL_CTRL : pourcentages total et direct en pleine propriete du capital et des droits de vote, comme 76204 et 76205).
-        var idInscriptionBe = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
-            new Dictionary<string, object?>
-            {
-                ["INSRC_NUM_CHRONO"] = chronoBe, ["INSRC_TYPE_INS_RCS"] = "B", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
-            }), ct);
-        var idActionBe = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        int? idActionBe = null;
+        if (declareBe)
         {
-            ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscriptionBe, ["NumeroArrivee"] = arriveeBe, ["DateArrivee"] = arrivee.Value,
-            ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
-        }, ct);
-        await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
-        {
-            ["EVNRC_ID_ACTRC"] = idActionBe, ["EVNRC_NUM_ORDRE"] = (short)2, ["EVNRC_CODE_EVENEMENT_RCS"] = "BEF", ["EVNRC_DATE_EFFET"] = dateEffet,
-            ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Bénéficiaire effectif du {dateEffet:dd/MM/yyyy}",
-        }, ct);
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
-            await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+            var idInscriptionBe = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
                 new Dictionary<string, object?>
                 {
-                    ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idActionBe, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)2,
-                    ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = "BEF", ["MNTOB_NUM_MENTION"] = chronoBe, ["MNTOB_ETAT_INFO"] = "1",
-                    ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                    ["INSRC_NUM_CHRONO"] = chronoBe, ["INSRC_TYPE_INS_RCS"] = "B", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
+                    ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
                 }), ct);
-        var colBe = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
-        var modalites = await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct);
-        var colModal = modalites ? await EditionsV2.ColonnesAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct) : [];
-        for (var iBe = 0; iBe < beneficiaires.Count; iBe++)
-        {
-            var b = beneficiaires[iBe];
-            var via = detentions.GetValueOrDefault(iBe);
-            var personneMorale = b.Denomination is not null;
-            var dirigeant = b.Dirigeant is { } k ? dirigeants[k] : null;
-            var adresseBe = b.Dirigeant is { } k2 ? ecrits[k2].Domicile : await AdresseAsync(geste, "", "", b.Voie!, "", b.CodePostal!, b.Commune!, ct);
-            var idBeneficiaire = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", Present(colBe, new Dictionary<string, object?>
+            idActionBe = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
             {
-                ["BENEF_ID_DSRCS"] = idDossier, ["BENEF_DATE_EFFET"] = dateEffet,
-                // Une personne morale : sa dénomination, son SIREN et son siège (BENEF_SIEGE, en texte ; BENEF_ID_ADRBS, son adresse), sans état civil.
-                ["BENEF_DENOMINATION"] = b.Denomination, ["BENEF_NUM_SIREN"] = b.Siren,
-                ["BENEF_SIEGE"] = personneMorale ? $"{b.Voie}, {b.CodePostal} {b.Commune!.ToUpperInvariant()}" : null,
-                ["BENEF_CIVILITE"] = personneMorale ? null : dirigeant?.Civilite ?? b.Civilite,
-                ["BENEF_PATRONYME"] = personneMorale ? null : dirigeant?.Nom ?? b.Nom,
-                ["BENEF_PRENOM_ETAT_CIVIL"] = personneMorale ? null : dirigeant?.Prenoms ?? b.Prenoms,
-                ["BENEF_NOM_USAGE"] = personneMorale ? null : dirigeant is null ? b.Nom : dirigeant.NomUsage ?? dirigeant.Nom,
-                ["BENEF_DATE_NAISSANCE"] = personneMorale ? null : (object?)dirigeant?.Naissance ?? b.Naissance,
-                ["BENEF_LIEU_NAISSANCE"] = personneMorale ? null : dirigeant?.Lieu ?? b.Lieu,
-                ["BENEF_DEPARTEMENT_NAISS"] = personneMorale ? null : dirigeant is null ? b.Departement : dirigeant.Departement,
-                ["BENEF_PAYS"] = personneMorale ? null : dirigeant?.Pays ?? "FRA",
-                ["BENEF_NATIONALITE"] = personneMorale ? null : dirigeant?.Nationalite ?? b.Nationalite, ["BENEF_ID_ADRBS"] = adresseBe,
-                ["BENEF_ID_DRGNT"] = b.Dirigeant is { } k3 ? ecrits[k3].Id : null, ["BENEF_SUPPRIME"] = false, ["BENEF_CREATE_DATE"] = geste.Maintenant,
-                ["BENEF_TYPE_MODIF_BE"] = "N",
-            }), ct);
-            if (modalites)
+                ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscriptionBe, ["NumeroArrivee"] = arriveeBe, ["DateArrivee"] = arrivee.Value,
+                ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+            }, ct);
+            // Une création : BEF « Bénéficiaire effectif du <date> » au rang 2 (3 387 des 3 388 B1_C de RIG_DEV depuis 2025). Un transfert : MBE, sans
+            // texte, au rang 3 après ITRCB et TEPMH, et sa mention MBE au même rang (ULT_7CODEBEF.cs:93-113 exclut BEF d'un B1_T ; 263 des 263 B1_T).
+            var (codeBe, rangBe, texteBe) = transfert ? ("MBE", (short)3, (string?)null) : ("BEF", (short)2, $"Bénéficiaire effectif du {dateEffet:dd/MM/yyyy}");
+            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
             {
-                // La detention directe est le total moins la part portee par la societe intermediaire (la part indirecte n'est pas comptee deux fois).
-                var capitalDirect = via is null ? b.Capital : b.Capital - via.Capital;
-                var votesDirect = via is null ? b.Votes : b.Votes - via.Votes;
-                // La detention indirecte par une societe (IND_PM, MODCTRLBE) : son identite, son siege, et sa part en pleine propriete (la nue-propriete
-                // n'est pas saisie : elle n'est pas reprise).
-                int? adresseVia = via is null ? null : await AdresseAsync(geste, "", "", via.Voie, "", via.CodePostal, via.Commune, ct);
-                await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", new Dictionary<string, object?>
+                ["EVNRC_ID_ACTRC"] = idActionBe, ["EVNRC_NUM_ORDRE"] = rangBe, ["EVNRC_CODE_EVENEMENT_RCS"] = codeBe, ["EVNRC_DATE_EFFET"] = dateEffet,
+                ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = texteBe,
+            }, ct);
+            if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
+                await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+                    new Dictionary<string, object?>
+                    {
+                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idActionBe, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = rangBe,
+                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = codeBe, ["MNTOB_NUM_MENTION"] = chronoBe, ["MNTOB_ETAT_INFO"] = "1",
+                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                    }), ct);
+            var colBe = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
+            var modalites = await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct);
+            var colModal = modalites ? await EditionsV2.ColonnesAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct) : [];
+            for (var iBe = 0; iBe < beneficiaires.Count; iBe++)
+            {
+                var b = beneficiaires[iBe];
+                var parts = detentions.GetValueOrDefault(iBe) ?? [];
+                var dirigeant = b.Dirigeant is { } k ? dirigeants[k] : null;
+                var adresseBe = b.Dirigeant is { } k2 ? ecrits[k2].Domicile : await AdresseAsync(geste, "", "", b.Voie!, "", b.CodePostal!, b.Commune!, ct);
+                var idBeneficiaire = await geste.InsererAsync("v2.BENEFICIAIRE_EFFECTIF", "BENEF_ID_BENEF", Present(colBe, new Dictionary<string, object?>
                 {
-                    ["BENMC_ID_BENEF"] = idBeneficiaire, ["BENMC_CAPITAL_PCT_TOTAL"] = b.Capital, ["BENMC_DROITVOTE_PCT_TOTAL"] = b.Votes,
-                    ["BENMC_CAP_DIRECT_plein"] = capitalDirect, ["BENMC_DV_DIRECT_plein"] = votesDirect, ["BENMC_POUVOIRNR"] = false, ["BENMC_POUVOIRAUTRE"] = false,
-                    ["BENMC_REPLEGAL"] = false, ["BENMC_DETER_DECI_AG_SD"] = false,
-                    ["BENMC_CAP_PM_total"] = via?.Capital, ["BENMC_CAP_PM_plein"] = via?.Capital, ["BENMC_DV_PM_total"] = via?.Votes, ["BENMC_DV_PM_plein"] = via?.Votes,
-                    ["BENMC_DENOMINATION"] = via?.Denomination, ["BENMC_NUM_SIREN"] = via?.Siren,
-                    ["BENMC_SIEGE"] = via is null ? null : $"{via.Voie}, {via.CodePostal} {via.Commune.ToUpperInvariant()}", ["BENMC_ID_ADRBS"] = adresseVia,
-                }.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                    ["BENEF_ID_DSRCS"] = idDossier, ["BENEF_DATE_EFFET"] = dateEffet,
+                    ["BENEF_CIVILITE"] = dirigeant?.Civilite ?? b.Civilite, ["BENEF_PATRONYME"] = dirigeant?.Nom ?? b.Nom,
+                    ["BENEF_PRENOM_ETAT_CIVIL"] = dirigeant?.Prenoms ?? b.Prenoms, ["BENEF_NOM_USAGE"] = dirigeant is null ? b.Nom : dirigeant.NomUsage ?? dirigeant.Nom,
+                    ["BENEF_DATE_NAISSANCE"] = (object?)dirigeant?.Naissance ?? b.Naissance, ["BENEF_LIEU_NAISSANCE"] = dirigeant?.Lieu ?? b.Lieu,
+                    ["BENEF_DEPARTEMENT_NAISS"] = dirigeant is null ? b.Departement : dirigeant.Departement, ["BENEF_PAYS"] = dirigeant?.Pays ?? "FRA",
+                    ["BENEF_NATIONALITE"] = dirigeant?.Nationalite ?? b.Nationalite, ["BENEF_ID_ADRBS"] = adresseBe,
+                    ["BENEF_ID_DRGNT"] = b.Dirigeant is { } k3 ? ecrits[k3].Id : null, ["BENEF_SUPPRIME"] = false, ["BENEF_CREATE_DATE"] = geste.Maintenant,
+                    ["BENEF_TYPE_MODIF_BE"] = "N",
+                }), ct);
+                if (modalites)
+                {
+                    // La pleine propriete directe est le total moins les parts saisies (aucune n'est comptee deux fois) ; vide quand il n'en reste
+                    // rien, comme RIG v2 (542 des 630 modalites IND_PM des B1_C de RIG_DEV depuis 2025 n'ont pas de part directe).
+                    static double? Reste(double? total, double? saisies) => saisies is null ? total : total is { } t && Math.Round(t - saisies.Value, 2) is > 0 and var r ? r : null;
+                    // Chaque part saisie dans sa colonne (OPE_MODALITES_CONTROLE.cs:81-111), et le total de son mode (INDIVI_total, PM_total : la
+                    // somme de ses natures, comme RIG_DEV -- D2607501218 : CAP_PM_total 48,51 = plein 23,77 + nue 24,74 ; D2420100981 : DV_INDIVI_total
+                    // 2 = plein 2). Rien n'est ecrit pour un mode sans part (null, comme RIG v2).
+                    double? Part(ModeDetention mode, NatureDetention nature, bool capital) =>
+                        parts.FirstOrDefault(p => p.Mode == mode && p.Nature == nature) is { } p ? (capital ? p.Capital : p.Votes) : null;
+                    double? TotalMode(ModeDetention mode, bool capital) => Somme(parts.Where(p => p.Mode == mode).Select(p => capital ? p.Capital : p.Votes));
+                    await geste.InsererAsync("v2.BEN_EFFEC_MODAL_CTRL", "BENMC_ID_BENMC", new Dictionary<string, object?>
+                    {
+                        ["BENMC_ID_BENEF"] = idBeneficiaire, ["BENMC_CAPITAL_PCT_TOTAL"] = b.Capital, ["BENMC_DROITVOTE_PCT_TOTAL"] = b.Votes,
+                        ["BENMC_CAP_DIRECT_plein"] = Reste(b.Capital, Somme(parts.Select(p => p.Capital))),
+                        ["BENMC_DV_DIRECT_plein"] = Reste(b.Votes, Somme(parts.Select(p => p.Votes))),
+                        ["BENMC_POUVOIRNR"] = false, ["BENMC_POUVOIRAUTRE"] = false, ["BENMC_REPLEGAL"] = false, ["BENMC_DETER_DECI_AG_SD"] = false,
+                        ["BENMC_CAP_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, true),
+                        ["BENMC_DV_DIRECT_nue"] = Part(ModeDetention.Directe, NatureDetention.NuePropriete, false),
+                        ["BENMC_DV_DIRECT_usu"] = Part(ModeDetention.Directe, NatureDetention.Usufruit, false),
+                        ["BENMC_CAP_INDIVI_total"] = TotalMode(ModeDetention.Indivision, true),
+                        ["BENMC_CAP_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, true),
+                        ["BENMC_CAP_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, true),
+                        ["BENMC_DV_INDIVI_total"] = TotalMode(ModeDetention.Indivision, false),
+                        ["BENMC_DV_INDIVI_plein"] = Part(ModeDetention.Indivision, NatureDetention.PleinePropriete, false),
+                        ["BENMC_DV_INDIVI_nue"] = Part(ModeDetention.Indivision, NatureDetention.NuePropriete, false),
+                        ["BENMC_DV_INDIVI_usu"] = Part(ModeDetention.Indivision, NatureDetention.Usufruit, false),
+                        ["BENMC_CAP_PM_total"] = TotalMode(ModeDetention.PersonneMorale, true),
+                        ["BENMC_CAP_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, true),
+                        ["BENMC_CAP_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, true),
+                        ["BENMC_DV_PM_total"] = TotalMode(ModeDetention.PersonneMorale, false),
+                        ["BENMC_DV_PM_plein"] = Part(ModeDetention.PersonneMorale, NatureDetention.PleinePropriete, false),
+                        ["BENMC_DV_PM_nue"] = Part(ModeDetention.PersonneMorale, NatureDetention.NuePropriete, false),
+                        ["BENMC_DV_PM_usu"] = Part(ModeDetention.PersonneMorale, NatureDetention.Usufruit, false),
+                    }.Where(v => colModal.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                }
             }
         }
 
@@ -1039,13 +1281,13 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
                    DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant,
                    DMND_NOM = CASE WHEN NULLIF(LTRIM(RTRIM(DMND_NOM)), '') IS NULL THEN LEFT(@nom, 255) ELSE DMND_NOM END
-                   {(action2Ecrite ? ", DMND_ID_ACTION_2 = @action2" : "")}
+                   {(action2Ecrite && idActionBe is not null ? ", DMND_ID_ACTION_2 = @action2" : "")}
             WHERE DMND_ID_DMND = @id
             """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@action", idAction), new SqlParameter("@gestion", gestion),
             new SqlParameter("@numeros", $"{chrono}-{numDepot}"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", denomination),
             new SqlParameter("@action2", idActionBe), new SqlParameter("@id", demande.Id));
         // L'arrivee, la categorie et la ligne du rapport general de la demande (« V »).
-        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, "V", ct);
+        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, "V", formalite.Code, ct);
         if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
         // La reponse a la reclamation : sa date de reception, ses motifs survenus.
         if (evenementEnAttente is { } evenementRepondu)
@@ -1058,7 +1300,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame)
             await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
         var editions = new List<string>();
-        foreach (var (code, ordreEdition, nombre, sceau, bac, sans, libelle) in Editions())
+        foreach (var (code, ordreEdition, nombre, sceau, bac, sans, libelle) in Editions(donneesTransfert is not null))
             if (!Coche(Saisi(geste, EditionsRcsV2.Etape, sans)))
             {
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordreEdition, null, sceau, ct, nombre, bac, rectoVerso: true, differe: true);
@@ -1069,26 +1311,32 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             Etat = BodaccV2.AEnvoyer, StatutRcs = "B", Denomination = denomination.Length > 200 ? denomination[..200] : denomination, Forme = forme,
             Sigle = NulSiVide(S(EtapeEntreprise, ChampSigle)), AdresseSiege = siege, CodeGreffe = greffe,
         };
+        // Une annonce ITRCB publie le transfert, la dénomination et le siège (ULT_GERBODIMR.cls:1295-1298) : ni capital, ni activité, ni dirigeants.
         var idAnnonce = await BodaccV2.EcrireImmatriculationAsync(geste, annonceEcrite, idAction,
-            new BodaccV2.Immatriculation(capital, monnaie, variable, activite, debut, administration), ct);
+            donneesTransfert is null ? new BodaccV2.Immatriculation(capital, monnaie, variable, activite, debut, administration)
+                                     : new BodaccV2.Immatriculation(null, null, false, null, null, []),
+            ct, donneesTransfert is null ? null : DescriptifTransfert);
 
         var message = $"Immatriculation enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
                       $"(SIREN {FormeLigne.Siren(siren)}), demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, dépôt {numDepot}, " +
                       $"{dirigeants.Count + dirigeantsPm.Count} dirigeant{(dirigeants.Count + dirigeantsPm.Count > 1 ? "s" : "")}" +
-                      (dirigeantsPm.Count > 0 ? $" dont {dirigeantsPm.Count} personne{(dirigeantsPm.Count > 1 ? "s" : "")} morale{(dirigeantsPm.Count > 1 ? "s" : "")} " +
-                                                $"(représentant permanent : {string.Join(", ", dirigeantsPm.Select(d => $"{d.Civilite} {d.Nom} {d.Prenoms}"))})" : "") +
+                      (dirigeantsPm.Count > 0 ? $" dont {dirigeantsPm.Count} personne{(dirigeantsPm.Count > 1 ? "s" : "")} morale{(dirigeantsPm.Count > 1 ? "s" : "")}" +
+                                                (dirigeantsPm.Any(d => d.Representant is not null)
+                                                    ? $" (représentant permanent : {string.Join(", ", dirigeantsPm.Where(d => d.Representant is not null).Select(d => $"{d.Representant!.Civilite} {d.Representant.Nom} {d.Representant.Prenoms}"))})"
+                                                    : "") : "") +
                       (numerosCasier.Count > 0 ? $" (casier judiciaire à interroger : {string.Join(", ", numerosCasier)})" : "") +
-                      $", {beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")} effectif{(beneficiaires.Count > 1 ? "s" : "")} " +
-                      $"(arrivée {arriveeBe}, inscription {chronoBe})" +
+                      (declareBe ? $", {beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")} effectif{(beneficiaires.Count > 1 ? "s" : "")} " +
+                                   $"(arrivée {arriveeBe}, inscription {chronoBe})" : "") +
                       $" ; {facture.Message()} ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
-                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}";
+                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}" + (transfert ? " " + NonReprisTransfert : "");
         if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
             new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(gestion)}", idDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Gestion = gestion, Siren = siren, Denomination = denomination, Forme = forme, Demande = demande.Numero, Arrivee = numArrivee,
                       Chrono = chrono, Depot = numDepot, Dirigeants = dirigeants.Select(d => $"{d.Fonction} {d.Nom} {d.Prenoms}").ToArray(),
-                      DirigeantsPm = dirigeantsPm.Select(d => $"{d.Fonction} {d.Denomination} (représentant {d.Nom} {d.Prenoms})").ToArray(),
+                      DirigeantsPm = dirigeantsPm.Select(d => $"{d.Fonction} {d.Denomination}" +
+                                                              (d.Representant is { } rp ? $" (représentant {rp.Nom} {rp.Prenoms})" : "")).ToArray(),
                       Beneficiaires = beneficiaires.Select(b => b.Dirigeant is { } k ? $"{dirigeants[k].Nom} {dirigeants[k].Prenoms}" : $"{b.Nom} {b.Prenoms}").ToArray(),
                       ArriveeBeneficiaires = arriveeBe, ChronoBeneficiaires = chronoBe }),
             .. facture.Traces(idClientCree),
@@ -1102,7 +1350,12 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// n'est pas enregistree ; la demande passe reclamee (N), en attente (W) ou refusee (O), avec son evenement attendu, son motif, sa lettre
     /// et, pour un refus, sa facture et sa lettre recommandee.
     /// </summary>
-    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue? demande, CancellationToken ct)
+    /// <param name="formalite">La formalité décidée : son code (B1_C, B1_T, A1_C) est celui de la demande créée, de son action et de son rapport.</param>
+    /// <param name="denomination">Le nom de la formalité : la dénomination saisie d'une société, le nom saisi d'un commerçant, sinon celui de la
+    /// demande reçue sans son numéro de liaison ; vide, <paramref name="champNom"/> passe en rouge.</param>
+    /// <param name="commentaire">Le commentaire du premier titre de la facture d'un refus (« PM <dénomination> », « PP <nom> »).</param>
+    private static async Task<IssueGeste> DeciderAsync(GesteEnCours geste, DemandeRecue? demande, Formalite formalite, string denomination,
+                                                        (string Etape, string Champ) champNom, string commentaire, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
         var jour = geste.Maintenant.Date;
@@ -1112,11 +1365,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var decision = ReclamationRefusV2.Decision(geste);
         var (refus, attente) = (decision == ReclamationRefusV2.Refuser, decision == ReclamationRefusV2.Attendre);
         var etat = refus ? "O" : attente ? "W" : "N";
-        // La denomination : saisie, sinon le nom de la demande recue (« <denomination> <numero de liaison> » d'une arrivee de l'INPI).
-        var denomination = S(EtapeEntreprise, ChampDenomination);
-        if (denomination.Length == 0 && demande is not null) denomination = NomSansLiaison(demande);
         if (denomination.Length == 0)
-            erreurs.Add(IssueGeste.Champ(EtapeEntreprise, ChampDenomination, Obligatoire($"{EtapeEntreprise} › {ChampDenomination}")));
+            erreurs.Add(IssueGeste.Champ(champNom.Etape, champNom.Champ, Obligatoire($"{champNom.Etape} › {champNom.Champ}")));
         // La date d'arrivee : saisie, sinon celle de la demande recue ; obligatoire pour une formalite neuve du guichet.
         DateTime? arrivee = demande?.Creation?.Date;
         if (S(EtapeDemande, ChampArrivee) is { Length: > 0 } texteArrivee)
@@ -1178,21 +1428,29 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         // La facture du refus, preparee avant toute ecriture : les frais de la reclamation (REJETRCS : le titre RCREJ, « PM <denomination> »),
         // puis la decision de refus (RCSIMPMCR1 : le titre RCRET) -- chaque titre avec sa composition (TraiterCodeTitre : 26-1, 806 LRAR, 26-9
         // pour la facture 26-018077 du refus D2607700107 de RIG_DEV). Le client de la lettre d'une reclamation ou d'une attente.
-        var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", "B1", false, false, denomination, null);
+        var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", formalite.TypeRcs, false, formalite.PersonnePhysique, denomination, null);
         FacturationV2.Preparation? facturation = null;
         FacturationV2.ClientChoisi? clientLettre = null;
         if (refus)
         {
+            // Le titre RCREJ en quantite le nombre de reclamations (refus B1_T D2605400965 : 24-RCREJ x 4 « PM RDD IMMOBILIER » et 24-1 x 4).
+            // La decision de refus d'une B1_T ou d'une A1_C (RCSIMPMTR1, RCSIMPPR) ne facture que l'acte de greffe et la LRAR de la composition
+            // du titre RCRET, pas l'avis (le 9) qu'une B1_C porte : refus B1_T D2605400965 (24-RCRET, 24-1, 806) et refus A1_C D2607900022
+            // (26-RCRET « PP  », 26-1, 806) de RIG_DEV, contre 26-RCRET, 26-1, 806, 26-9 au refus B1_C D2607700107. Les articles qui suivent un
+            // titre lui sont lies (Facture.SaveArticleUtilise), comme sa composition.
+            List<FacturationV2.ArticleDemande> decisionRefus = formalite == Creation
+                ? [new("21-RCRET", 1, reclamee ? null : commentaire)]
+                : [new("21-RCRET", 1, reclamee ? null : commentaire) { TraiterCodeTitre = false }, new("21-1", 1), new("806", 1)];
             List<FacturationV2.ArticleDemande> articles = reclamee
-                ? [new("21-RCREJ", 1, $"PM {denomination}"), new("21-RCRET", 1)]
-                : [new("21-RCRET", 1, $"PM {denomination}")];
-            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
+                ? [.. FraisReclamations(await NombreReclamationsAsync(geste, evenement!.Value, ct), commentaire), .. decisionRefus]
+                : decisionRefus;
+            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, formalite.Code, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
             if (preparee is null) return refusFacturation!;
             facturation = preparee;
         }
         else if (client.Length > 0)
         {
-            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, entite, CodeProcessus, ct);
+            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, entite, formalite.Code, ct);
             if (lu is null) return refusClient!;
             clientLettre = expedition ?? lu;
         }
@@ -1204,9 +1462,9 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         var demandeNeuve = demande is null;
         if (demande is null)
         {
-            var (creee, refusCreation) = await CreerDemandeAsync(geste, CodeProcessus, etat, ct);
+            var (creee, refusCreation) = await CreerDemandeAsync(geste, formalite.Code, etat, ct);
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
-            demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false);
+            demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false, Code: formalite.Code);
         }
         string? numArrivee = null;
         var idAction = demande.IdAction;
@@ -1217,7 +1475,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             numArrivee = numero;
             idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
             {
-                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = CodeProcessus, ["EtatInfo"] = "1", ["EtatAction"] = "1",
+                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1",
                 ["SurNotification"] = false,
             }, ct);
         }
@@ -1232,7 +1490,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@etat", etat), new SqlParameter("@action", idAction), new SqlParameter("@nom", denomination),
             new SqlParameter("@expedition", (object?)idExpedition ?? DBNull.Value), new SqlParameter("@id", demande.Id));
         // L'arrivee, la categorie et la ligne du rapport general de la demande, close a son etat (N, W ou O).
-        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, etat, ct);
+        var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, etat, formalite.Code, ct);
         if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
 
         // L'evenement attendu RINFO (cree a la premiere decision), son detail N, W ou O, le motif ; la date de reception sur le detail precedent.
@@ -1333,12 +1591,30 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// (formalite neuve du guichet), son arrivee, sa categorie B1_C et sa ligne du rapport general (CreationV2.EnregistrerDemandeAsync) ;
     /// pour une demande deja arrivee (guichet, flux INPI : arrivee et categorie posees -- 3 361 B1_C validees de RIG_DEV sur 3 361), la
     /// ligne de la session de l'agent (CreationV2.LigneRapportAsync). Close a <paramref name="etat"/>. Rend le refus de la numerotation.</summary>
-    private static async Task<string?> RapportAsync(GesteEnCours geste, int idDemande, bool demandeNeuve, string etat, CancellationToken ct)
+    private static async Task<string?> RapportAsync(GesteEnCours geste, int idDemande, bool demandeNeuve, string etat, string code, CancellationToken ct)
     {
-        if (demandeNeuve) return (await EnregistrerDemandeAsync(geste, idDemande, CodeProcessus, etat, ct)).Refus;
+        if (demandeNeuve) return (await EnregistrerDemandeAsync(geste, idDemande, code, etat, ct)).Refus;
         await LigneRapportAsync(geste, idDemande, etat, ct);
         return null;
     }
+
+    /// <summary>Le nombre de reclamations de l'evenement attendu <paramref name="evenement"/> (ses details N), au moins 1 : la quantite du titre
+    /// RCREJ que la reponse ou le refus facture (A1_C D2606500902 de RIG_DEV : quatre lettres de reclamation, 26-RCREJ x 4 et 26-1 x 4).</summary>
+    private static async Task<int> NombreReclamationsAsync(GesteEnCours geste, int evenement, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU_DETAIL WHERE EVATDT_ID_EVNAT = @e AND EVATDT_ETAT_DEMANDE = 'N'", ct,
+            new SqlParameter("@e", evenement));
+        return await r.ReadAsync(ct) ? Math.Max(1, r.GetInt32(0)) : 1;
+    }
+
+    /// <summary>Les frais des réclamations qu'une réponse ou un refus facture (REJETRCS de RIG v2) : le titre RCREJ en quantité le nombre de
+    /// réclamations, puis l'acte de greffe 1 en même quantité, lié au titre (les articles qui suivent un titre lui sont liés). Mesuré dans
+    /// RIG_DEV : 24-RCREJ x 4 puis 24-1 x 4 au refus B1_T D2605400965, 26-RCREJ x 4 puis 26-1 x 4 à l'A1_C D2606500902.</summary>
+    // fix-ok: cause mesuree le 09/12/2026 sur la copie de dev -- le refus B1_T D2634300018 n'y facturait que 26-RCREJ, sans l'acte 26-1 : le titre
+    // RCREJ n'a AUCUNE composition dans la base (ARTICLE_COMPOSITION de la copie de RIG_DEV : rien pour 21-, 24- ni 26-RCREJ) ; seul le banc lui
+    // en donnait une (Jeux/PROC_IMMAT.sql, 1103111 -> 1103113), qui masquait l'ecart. L'acte vient de la regle de l'etape, pas du titre.
+    private static FacturationV2.ArticleDemande[] FraisReclamations(int nombre, string? commentaire = null) =>
+        [new("21-RCREJ", nombre, commentaire) { TraiterCodeTitre = false }, new("21-1", nombre)];
 
     /// <summary>La denomination d'une demande recue : son nom, sans le numero de liaison que l'arrivee de l'INPI y ajoute (« ARCH MARKET
     /// J00261778740 »).</summary>
@@ -1365,7 +1641,8 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         foreach (var a in articles)
         {
             if (a.Code.EndsWith("-RCREJ", StringComparison.Ordinal)) dans = true;
-            else if (a.Code.EndsWith("-RCRET", StringComparison.Ordinal) || a.Code.EndsWith("-RCIPM", StringComparison.Ordinal)) dans = false;
+            else if (a.Code.EndsWith("-RCRET", StringComparison.Ordinal) || a.Code.EndsWith("-RCIPM", StringComparison.Ordinal)
+                     || a.Code.EndsWith("-BEEMOD", StringComparison.Ordinal)) dans = false;
             if (dans) frais += a.Ttc;
         }
         if (frais == 0) return;
@@ -1396,17 +1673,37 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>Les editions « lot un » d'une B1_C validee, dans l'ordre et avec les valeurs de RIG_DEV (300 B1_C validees sur 300, lues le
     /// 03/12/2026) : code du modele, rang, exemplaires, sceau, bac, la case qui la retire, son libelle au message.</summary>
-    private static IEnumerable<(string Code, short Ordre, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> Editions() =>
-    [
-        ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
-        ("KBISXML_2_PDF", 2, 1, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
-        ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
-        ("KBISXML_1_PDF", 4, 4, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
-        ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
-    ];
+    private static IEnumerable<(string Code, short Ordre, short Nombre, string Sceau, string Bac, string Sans, string Libelle)> Editions(bool transfert) =>
+        transfert
+            // Un transfert (RIG_DEV, demande D2608300013) : les rangs, sceaux et la notification ANOTIF (rang 8) de RIG v2.
+            ? new (string, short, short, string, string, string, string)[]
+            {
+                ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
+                ("KBISXML_2_PDF", 2, 1, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+                ("KBISXML_1_PDF", 3, 4, "sceau", "SB", SansKbis, "extrait Kbis"),
+                ("CDAS_1_IMP", 5, 1, "sceau", "SB", SansCertificat, "certificat de dépôt des actes"),
+                ("FACT_3_IMP", 7, 1, "sceau", "NORMAL", SansFacture, "facture"),
+                ("ANOTIF_1_IMP", 8, 1, "sceau-et-signature", "NORMAL", "", "notification de la formalité"),
+            }
+            : new (string, short, short, string, string, string, string)[]
+            {
+                ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
+                ("KBISXML_2_PDF", 2, 1, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+                ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
+                ("KBISXML_1_PDF", 4, 4, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+                ("CDAS_1_IMP", 6, 1, "sceau-et-signature", "SB", SansCertificat, "certificat de dépôt des actes"),
+            };
 
-    /// <summary>La demande recue de numero <paramref name="numero"/>, verrouillee pour le geste ; null et le refus sinon.</summary>
-    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    /// <summary>La taxe BODACC d'une annonce, selon son tarif (ULT_ADD_BOD1.cs, CodeArticleDuTarif : 1 → 831, 2 → 832, 3 → 833, 4 → 834, 5 → 830,
+    /// 6 → 835, A → 836). « » : pas de taxe. La création (CCREB, tarif 0) n'en porte aucune dans RIG_DEV (21 084 annonces).</summary>
+    internal static string CodeArticleBodacc(string? tarif) => tarif switch
+    {
+        "1" => "831", "2" => "832", "3" => "833", "4" => "834", "5" => "830", "6" => "835", "A" => "836", _ => "",
+    };
+
+    /// <summary>La demande recue de numero <paramref name="numero"/>, verrouillee pour le geste ; null et le refus sinon. <paramref name="commercant"/> :
+    /// l'ecran du commercant n'admet que l'A1_C ; celui de la societe, B1_C et B1_T.</summary>
+    private static async Task<(DemandeRecue? Demande, string? Refus)> DemandeAsync(GesteEnCours geste, string numero, CancellationToken ct, bool commercant = false)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ID_AFFRE, d.DMND_DATE_CREATION, d.DMND_ETAT_DEMANDE, d.DMND_CODE_PROSS,
@@ -1415,7 +1712,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return (null, $"Aucune demande ne porte le numéro « {numero} » dans la base du greffe.");
         var code = FormeLigne.Texte(r, "DMND_CODE_PROSS");
-        if (code is not (CodeProcessus or CodeTransfert)) return (null, RefusCode(numero, code));
+        if (commercant ? code != FormaliteCommercant.Code : code is not (CodeProcessus or CodeTransfert)) return (null, RefusCode(numero, code, commercant));
         var etat = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         if (etat is "V" or "T") return (null, $"La demande {numero} est déjà validée : son dossier est immatriculé.");
         if (etat == "O") return (null, $"La demande {numero} est refusée : elle ne se valide plus.");
@@ -1428,16 +1725,15 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     }
 
     /// <summary>
-    /// Le refus d'une demande qui n'est ni une B1_C ni une B1_T, dit par son nom. Une immatriculation d'un commerçant (A1_C) reste à faire.
-    /// La documentation de RIG v2 n'en donne que le nombre d'étapes (35, Documentation\artifacts\data-config\adaptateur-etape.md:359) : ni leur
-    /// liste, ni la facture, ni l'annonce BODACC ne sont dans les sources. Rien n'est enregistré (lot 29, 05/12/2026).
+    /// Le refus d'une demande qui n'est pas une formalité de l'écran, dit par son nom : une A1_C s'immatricule à l'écran « Immatriculation d'un
+    /// commerçant » (EcrivainImmatriculation.Commercant.cs), une B1_C ou une B1_T à « Immatriculation d'une société ». Rien n'est enregistré.
     /// </summary>
-    private static string RefusCode(string numero, string code) => code switch
+    private static string RefusCode(string numero, string code, bool commercant) => (code, commercant) switch
     {
-        "A1_C" => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : la V3 ne la reprend pas encore. " +
-                  "Son processus compte 35 étapes dans RIG_DEV, dont la liste n'est pas exportée : ses étapes, sa facture et son annonce BODACC " +
-                  "sont à relire dans RIG_DEV. Rien n'est enregistré.",
-        _ => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C ou B1_T).",
+        ("A1_C", false) => $"La demande {numero} est l'immatriculation d'un commerçant (A1_C) : elle se valide à l'écran « {ImmatriculationCommercant.NomEcranCommercant} ».",
+        ("B1_C" or "B1_T", true) => $"La demande {numero} est l'immatriculation d'une société ({code}) : elle se valide à l'écran « {NomEcran} ».",
+        (_, false) => $"La demande {numero} est une formalité « {code} », pas une immatriculation principale de société (B1_C ou B1_T).",
+        _ => $"La demande {numero} est une formalité « {code} », pas l'immatriculation d'un commerçant (A1_C).",
     };
 
     /// <summary>
@@ -1448,29 +1744,42 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
     /// rec.Adresse (ADRESSE_BASE) si elle existe, sinon ses lignes (la derniere « code postal commune »). Une base sans ces tables, ou une
     /// demande sans saisie (une arrivee au guichet), ne rend que la date d'arrivee.
     /// </summary>
+    /// <summary>Une valeur de la saisie du moteur VB6 d'une demande : son étape et son occurrence, son opération, sa table, sa colonne.</summary>
+    private sealed record UltLue(string Etape, int Occurrence, string Operation, string Table, string Attribut, string Valeur);
+
+    /// <summary>La saisie du moteur VB6 de la demande <paramref name="idDemande"/> (v2.ETAPE / OPERATION / ULT : les ULT qui nomment leur table et
+    /// portent une valeur), dans l'ordre du modèle ; vide pour une base sans ces tables ou une demande sans saisie.</summary>
+    private static async Task<List<UltLue>> UltsAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    {
+        var ults = new List<UltLue>();
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ULT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.OPERATION", ct)
+            || !await DemandeClotureeV2.TableAsync(geste, "v2.ETAPE", ct))
+            return ults;
+        await using var r = await geste.LireAsync("""
+            SELECT e.ETP_CODE, e.ETP_NUM_OCCURENCE, o.OPRTN_CODE, u.ULT_TABLE, ISNULL(u.ULT_ATTRIBUT, ''), CONVERT(varchar(max), u.ULT_VALEUR)
+            FROM v2.ETAPE AS e JOIN v2.OPERATION AS o ON o.OPRTN_ID_ETP = e.ETP_ID_ETP JOIN v2.ULT AS u ON u.ULT_ID_OPRTN = o.OPRTN_ID_OPRTN
+            WHERE e.ETP_IDDMD = @d AND u.ULT_TABLE IS NOT NULL AND u.ULT_VALEUR IS NOT NULL AND CONVERT(varchar(max), u.ULT_VALEUR) <> ''
+            ORDER BY e.ETP_NUM_ORDRE, e.ETP_NUM_OCCURENCE, o.OPRTN_NUM_ORDRE, u.ULT_NUM_ORDRE
+            """, ct, new SqlParameter("@d", idDemande));
+        while (await r.ReadAsync(ct))
+            ults.Add(new UltLue(r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), r.GetString(2).Trim(), r.GetString(3).Trim(),
+                                r.GetString(4).Trim(), r.GetString(5)));
+        return ults;
+    }
+
+    /// <summary>Une date de la saisie VB6 (« jj/mm/aaaa ») au format de l'écran (aaaa-mm-jj) ; null sinon.</summary>
+    private static string? JourUlt(string? v) => v is not null && DateTime.TryParseExact(v.Trim(), ["dd/MM/yyyy", "dd/MM/yyyy HH:mm:ss"], CultureInfo.InvariantCulture,
+        DateTimeStyles.None, out var d) ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+
     private static async Task<Dictionary<string, string>> RepriseAsync(GesteEnCours geste, DemandeRecue demande, CancellationToken ct)
     {
         var reprises = new Dictionary<string, string>();
         void Poser(string etape, string champ, string? valeur) { if (!string.IsNullOrWhiteSpace(valeur)) reprises.TryAdd(GesteEcran.Cle(etape, champ), valeur.Trim()); }
-        var ults = new List<(string Etape, int Occurrence, string Operation, string Table, string Attribut, string Valeur)>();
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.ULT", ct) && await DemandeClotureeV2.TableAsync(geste, "v2.OPERATION", ct)
-            && await DemandeClotureeV2.TableAsync(geste, "v2.ETAPE", ct))
-        {
-            await using var r = await geste.LireAsync("""
-                SELECT e.ETP_CODE, e.ETP_NUM_OCCURENCE, o.OPRTN_CODE, u.ULT_TABLE, ISNULL(u.ULT_ATTRIBUT, ''), CONVERT(varchar(max), u.ULT_VALEUR)
-                FROM v2.ETAPE AS e JOIN v2.OPERATION AS o ON o.OPRTN_ID_ETP = e.ETP_ID_ETP JOIN v2.ULT AS u ON u.ULT_ID_OPRTN = o.OPRTN_ID_OPRTN
-                WHERE e.ETP_IDDMD = @d AND u.ULT_TABLE IS NOT NULL AND u.ULT_VALEUR IS NOT NULL AND CONVERT(varchar(max), u.ULT_VALEUR) <> ''
-                ORDER BY e.ETP_NUM_ORDRE, e.ETP_NUM_OCCURENCE, o.OPRTN_NUM_ORDRE, u.ULT_NUM_ORDRE
-                """, ct, new SqlParameter("@d", demande.Id));
-            while (await r.ReadAsync(ct))
-                ults.Add((r.GetString(0).Trim(), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), r.GetString(2).Trim(), r.GetString(3).Trim(),
-                          r.GetString(4).Trim(), r.GetString(5)));
-        }
+        var ults = await UltsAsync(geste, demande.Id, ct);
         string? V(string etape, string table, string attribut, int occurrence = 1, string? operation = null) =>
             ults.FirstOrDefault(u => u.Etape == etape && u.Occurrence == occurrence && u.Table == table && u.Attribut == attribut
-                                     && (operation is null || u.Operation == operation)).Valeur is { } v && v.Trim().Length > 0 ? v.Trim() : null;
-        static string? Jour(string? v) => v is not null && DateTime.TryParseExact(v.Trim(), ["dd/MM/yyyy", "dd/MM/yyyy HH:mm:ss"], CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var d) ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null;
+                                     && (operation is null || u.Operation == operation))?.Valeur is { } v && v.Trim().Length > 0 ? v.Trim() : null;
+        static string? Jour(string? v) => JourUlt(v);
         static string? Case(string? v) => v is "1" or "True" or "true" ? "true" : null;
         static string? Pourcent(string? v) => v is not null && double.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var p)
             ? p.ToString("0.##", CultureInfo.InvariantCulture) : null;
@@ -1548,7 +1857,7 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
             }
         }
         Poser(EtapeExercice, ChampCloture, Jour(ults.FirstOrDefault(u => u.Etape == "1REXEPM" && u.Table == "EXERCICE" && u.Attribut == "DATE_CLOTURE"
-                                                                    && u.Valeur.Trim().Length > 0).Valeur));
+                                                                    && u.Valeur.Trim().Length > 0)?.Valeur));
 
         // Les beneficiaires effectifs (BEEFFECTIF, une occurrence chacun) : « dirigeant N » s'il est un dirigeant repris (meme nom, prenoms
         // et naissance), sinon son identite et son adresse ; ses pourcentages du capital et des droits de vote (MODCTRLBE).
@@ -1603,6 +1912,10 @@ internal sealed class EcrivainImmatriculation : IEcrivainEcran
         valeur = p;
         return true;
     }
+
+    /// <summary>La somme de pourcentages saisis, au centième (23,77 + 24,74 vaut 48,51, pas 48,510000000000005) ; null si aucun n'est saisi.</summary>
+    private static double? Somme(IEnumerable<double?> valeurs) =>
+        valeurs.Where(v => v is not null).Select(v => v!.Value).ToList() is { Count: > 0 } saisis ? Math.Round(saisis.Sum(), 2) : null;
 
     /// <summary>Le controle du SIREN de RIG v2 (ULT_G1SIR02.cls:70-125), au mot pres : null s'il passe.</summary>
     internal static string? ControleSiren(string siren)

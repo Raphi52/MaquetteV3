@@ -1,0 +1,9 @@
+
+=== EcransGeneresBaseCheck
+    EcransGeneresBaseCheck : VERT
+
+--- Bilan (1 bancs, 523 s)
+  VERT   EcransGeneresBaseCheck 523s
+
+Tous les bancs sont VERTS.
+tests.ps1 -Filtre EcransGeneresBase exit=0 en 523 s

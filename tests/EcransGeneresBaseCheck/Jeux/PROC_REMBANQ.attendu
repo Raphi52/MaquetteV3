@@ -1,0 +1,9 @@
+# « Remise en banque » (LecteurRemiseEnBanque, frmRemiseBanq.frm CmdCharger_Click :532-657) : les encaissements du jour, de tous les
+# utilisateurs et de toutes les banques, d'un mode associé à une banque (INNER JOIN MODE_PAIEMENT_BANQUE, BANQUE), hors REG et PV, sans
+# remis (« Déjà remis inclus » non coché), par banque, jour, utilisateur, encaissement. De PROC_REMBANQ.sql : 2201001, 2201002 (espèces),
+# 2201003 (carte) -- leurs modes n'ont pas de type : « Autres modes ». ECARTES : 2201004 (mode sans banque) ; 2201005 (non saisissable :
+# sans banque) ; 2201006 (PV) ; 2201007 et 2201008 (la veille, le lendemain) ; 2201009 et 2201010 (déjà remis) ; 2201011 (remis -3) --
+# jumeaux retenus 2201001 à 2201003. Les encaissements du jour des autres jeux n'ont pas de banque pour leur mode.
+Espèces (banc 12) n° R12ESP01 · 120,50 € | banque BQ12 · encaissé le {J+0} · PAYEUR R12A · à remettre | Autres modes | AFaire | []
+Espèces (banc 12) n° R12ESP02 · 79,50 € | banque BQ12 · encaissé le {J+0} · PAYEUR R12B · à remettre | Autres modes | AFaire | []
+Carte (banc 12) n° R12CB03 · 45,00 € | banque BQ12 · encaissé le {J+0} · PAYEUR R12C · à remettre | Autres modes | AFaire | []

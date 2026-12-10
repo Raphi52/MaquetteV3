@@ -68,6 +68,7 @@ public static class MenuAccueil
             [
                 new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
+                new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
@@ -83,7 +84,8 @@ public static class MenuAccueil
             [
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
-                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL")
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
+                new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM")
             ])
         ]),
         // DCA, DCADEMAT.
@@ -254,7 +256,51 @@ public static class MenuAccueil
                 new("Balance des clients",    "le solde de chaque client en compte","PROC_CLIBALANCE"),
                 new("Relevé de compte",       "les relevés des clients en compte",  "PROC_RELCLI"),
                 new("Factures impayées",      "relancer les factures par lot",      "PROC_FIMP"),
+                new("Créances clients",       "état des créances hors comptes",     "PROC_CREANCESCLI"),
                 new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
+            ])
+        ]),
+        // Les éditions des clients en compte d'Expresso (lot 40 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste (CLILISTE), les
+        // étiquettes (CLIETIQUETTE) et l'évolution du CA (CLIEVOLSOLDEW). Une opération à part : « Clients » a six écrans, le maximum est huit.
+        new("Éditions des clients", "compta", "N",
+        [
+            new("",
+            [
+                new("Liste des clients",      "la liste imprimée des clients",      "PROC_CLILISTE"),
+                new("Étiquettes des clients", "les étiquettes des clients cochés",  "PROC_CLIETIQUETTE"),
+                new("Évolution du CA",        "le CA de chaque client, mois par mois","PROC_CLIEVOLSOLDE")
+            ])
+        ]),
+        // Les encaissements et la banque d'Expresso (lot 22 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoEncaissements.cs) : l'onglet « Gestion
+        // commerciale » (GESTCOMM), les traitements journaliers (JCAISSE, JVENTE, REMBANQ, SUIVIENCAISS, ENCAISSRECH, NONUTIL), les lettres-chèques (LCGROUPEES,
+        // LCCLTCPTE, EDCHQEMIS, ENCPERDUS), l'état d'une affaire (frmEtatAffaire, ouvert par la gestion commerciale) et
+        // l'administration (GESTBANQ, LIBEREAFFAIRE) de frmLeft.frm. Ces écrans étaient dans Retires (ménage du 03/12, 4beff5fb) ; leur
+        // rangement ici est la décision de l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
+        new("Encaissements", "compta", "G",
+        [
+            new("",
+            [
+                new("Gestion commerciale",    "rejeter, annuler, commenter un encaissement","PROC_GCOM"),
+                new("Recherche d'encaissements","retrouver un règlement, l'exporter",  "PROC_RECHENC"),
+                new("Chèques rejetés",        "les rejets et leurs lettres",        "PROC_REJET"),
+                new("Journal de caisse",      "les encaissements d'une période",    "PROC_JCAISSE"),
+                new("Journal des ventes",     "les articles vendus d'une période",  "PROC_JVENTE"),
+                new("Encaissements non utilisés","les trop-perçus à rembourser",   "PROC_NONUTIL"),
+                new("État d'une affaire",     "factures, versements et tarifs d'une affaire","PROC_ETATAFFAIRE"),
+                new("Libérer une affaire",    "les affaires restées ouvertes",      "PROC_LIBAFFAIRE")
+            ])
+        ]),
+        new("Banque", "compta", "Q",
+        [
+            new("",
+            [
+                new("Remise en banque",       "le bordereau des encaissements",     "PROC_REMBANQ"),
+                new("Suivi des encaissements","les soldes des comptes bancaires",   "PROC_SUIVIENCAISS"),
+                new("Lettres-chèques groupées","rembourser les trop-perçus",        "PROC_LCGROUPEES"),
+                new("LC des clients en compte","rembourser les comptes créditeurs", "PROC_LCCLTCPTE"),
+                new("Chèques émis",           "les remboursements d'une période",   "PROC_EDCHQEMIS"),
+                new("Chèques émis perdus",    "les lettres-chèques ratées ou perdues","PROC_ENCPERDUS"),
+                new("Banques",                "comptes, modes et lettres-chèques",  "PROC_GESTBANQ")
             ])
         ])
     ];
@@ -301,7 +347,6 @@ public static class MenuAccueil
         "PROC_PDF", // Voir un PDF
         "PROC_IMAGE", // Voir une image
         "PROC_TARIFS", // Tarifs
-        "PROC_RECHENC", // Encaissements
         "PROC_VFNIG", // Interdits de gerer
         "PROC_FIBEN", // FIBEN
         "PROC_MDJUD", // Mots directeurs
@@ -309,7 +354,6 @@ public static class MenuAccueil
         "PROC_PARTIES", // Parties d'une instance
         "PROC_XLIEN", // Liens entre PC
         "PROC_XXAFF", // Supprimer une instance
-        "PROC_LIBAFFAIRE", // Liberer une affaire
         "PROC_CHM", // Changer le juge-commissaire
         "PROC_CHORGANESENMASSE", // Changer les organes
         "PROC_DEBITEURS_MULTIPLES", // Debiteurs multiples
@@ -346,11 +390,6 @@ public static class MenuAccueil
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
         "PROC_CREANREP", // Representation
-        "PROC_REMBANQ", // Remise en banque
-        "PROC_REJET", // Rejets d'encaissement
-        "PROC_EDCHQEMIS", // Cheques emis
-        "PROC_JCAISSE", // Journal de caisse
-        "PROC_JVENTE", // Journal de vente
         "PROC_JLR", // Livre de repertoire
         "PROC_VLETTRAGE", // Lettrage
         "PROC_COMPTABILISATION", // Figer les ecritures
@@ -377,7 +416,6 @@ public static class MenuAccueil
         "PROC_EDIT_MAQUETTE", // Modeles d'edition
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
-        "PROC_GESTBANQ", // Banques
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

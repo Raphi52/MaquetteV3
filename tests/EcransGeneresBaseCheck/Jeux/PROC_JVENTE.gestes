@@ -1,0 +1,69 @@
+# Les gestes de EcrivainJournalVente (« Journal des ventes », PROC_JVENTE), sur PROC_JVENTE.sql. Source : frmJournalVente.frm,
+# cmdImprimer_Click (:519-638) et m_PreparerRecordset (:711-1064) : le journal posé dans la file des éditions, sans écriture. RIG v2 relance sa
+# requête à l'impression : l'état porte TOUS les articles des critères (facturés dans la période, sur une affaire et un client de la base),
+# pas les lignes envoyées, que l'écran coupe à 200. Les gestes jouent sur les 10 et 11/03/2025, qu'aucun autre jeu n'emploie (le jour du
+# banc reçoit les factures des autres jeux). Chaque refus a son jumeau.
+#
+# 1. Aucun article dans la période (« Aucun article ne correspond aux critères saisis. », :583-586). Jumeau accepté : bloc 3.
+geste: Agir Imprimer
+ids:
+valeur: Période = 01/01/2001|01/01/2001
+resultat: refuse
+message: Aucun article ne correspond aux critères saisis.
+---
+# 2. Une édition inconnue : le champ en rouge. Jumeau accepté : bloc 3 (détaillée, le défaut).
+geste: Agir Imprimer
+ids: 2300410
+valeur: Période = 10/03/2025|11/03/2025
+valeur: Édition = Illustrée
+resultat: refuse
+message: « Édition » : Détaillée, Résumée, Par facture, Analytique, Titre seulement ou Résumé par titre.
+erreur: Édition = « Édition » : Détaillée, Résumée, Par facture, Analytique, Titre seulement ou Résumé par titre.
+---
+# 3. Le journal détaillé des articles facturés du 10 au 11/03/2025 (Expresso_JVente.rpt). L'écran n'envoie qu'UNE ligne (2300410) : l'état
+# porte les DEUX articles des critères, 2300410 (facture L13F010, 32,50 HT, 39,00 TTC) et 2300411 (L13F011, 14,30) : 46,80 HT, 53,30 TTC.
+# ÉCARTÉ : 2300412, tarifé sans facture (case décochée) -- jumeau retenu au bloc 4.
+geste: Agir Imprimer
+ids: 2300410
+valeur: Période = 10/03/2025|11/03/2025
+resultat: fait
+contient: Journal de vente du 10/03/2025 au 11/03/2025 (Tout utilisateur) - Détaillé : 2 articles,
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JVENTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_JVente.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL_HT="46.80"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="53.30"%' AND DMNED_PARAMETRE_GENERATION LIKE '%WHERE (ARTUT_ID_ARTUT IN (2300410, 2300411))"%' => 1
+---
+# 4. Les articles tarifés inclus (chkTarif) : 2300412 (2 x 0,78 HT, 1,87 TTC, tarifé le 10/03/2025) s'ajoute -- trois articles qui se suivent,
+# écrits en une plage dans la REQUETE (une liste IN d'un mois entier épuiserait SQL Server).
+geste: Agir Imprimer
+ids: 2300410
+valeur: Période = 10/03/2025|11/03/2025
+valeur: Articles tarifés inclus = Oui
+resultat: fait
+contient: - Détaillé : 3 articles,
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JVENTE' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="3"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL_HT="48.36"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="55.17"%' AND DMNED_PARAMETRE_GENERATION LIKE '%WHERE (ARTUT_ID_ARTUT BETWEEN 2300410 AND 2300412)"%' => 1
+---
+# 5. « Titre seulement » du 17/03/2025 (optTitre : Expresso_JVente.rpt, « - Titre seulement », frmJournalVente.frm:568) : le titre 26-DCA porte
+# la somme de sa composition (13,00 HT, 17,10 TTC) et l'article seul la sienne (3,00 HT, 3,60 TTC) ; les deux articles liés sont dans le titre :
+# 2 lignes, 16,00 HT, 20,70 TTC. La REQUETE posée rend les colonnes de ##JOURNAL_VENTES (quantité 1). Jumeau : bloc 7, détaillé (4 articles).
+geste: Agir Imprimer
+ids: 2300430
+valeur: Période = 17/03/2025|17/03/2025
+valeur: Édition = Titre seulement
+resultat: fait
+message: Journal de vente du 17/03/2025 au 17/03/2025 (Tout utilisateur) - Titre seulement : 2 articles, 16,00 € HT, 20,70 € TTC, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JVENTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_JVente.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL_HT="16.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="20.70"%' AND DMNED_PARAMETRE_GENERATION LIKE '%x.ARTUT_ID_TITRE_LIE = au.ARTUT_ID_ARTUT%' AND DMNED_PARAMETRE_GENERATION LIKE '%, 1 AS QUANTITE%' AND DMNED_PARAMETRE_GENERATION LIKE '%(au.ARTUT_ID_ARTUT IN (2300430, 2300433))%' => 1
+---
+# 6. « Résumé par titre » (optResumTitre : Expresso_JVenteResume.rpt, « - Résumé par titre », :570 et :587-588) : les mêmes lignes, chacune avec
+# sa quantité. Jumeau : bloc 5.
+geste: Agir Imprimer
+ids: 2300430
+valeur: Période = 17/03/2025|17/03/2025
+valeur: Édition = Résumé par titre
+resultat: fait
+message: Journal de vente du 17/03/2025 au 17/03/2025 (Tout utilisateur) - Résumé par titre : 2 articles, 16,00 € HT, 20,70 € TTC, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JVENTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_JVenteResume.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%au.ARTUT_QUANTITE AS QUANTITE%' AND DMNED_PARAMETRE_GENERATION LIKE '%Résumé par titre%' => 1
+---
+# 7. Le même jour en détaillé : les quatre articles, liés compris, aux mêmes totaux. Jumeau de 5 et 6.
+geste: Agir Imprimer
+ids: 2300430
+valeur: Période = 17/03/2025|17/03/2025
+resultat: fait
+message: Journal de vente du 17/03/2025 au 17/03/2025 (Tout utilisateur) - Détaillé : 4 articles, 16,00 € HT, 20,70 € TTC, placé dans la file des éditions.

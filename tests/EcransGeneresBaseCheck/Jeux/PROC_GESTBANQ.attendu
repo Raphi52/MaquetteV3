@@ -1,0 +1,16 @@
+# « Banques » (LecteurBanques, frmLstBanq.frm ChargeList :5-55) : toute la table BANQUE, par code. ETAT : sans compte -> AFaire ; compte sans
+# mode de paiement -> EnCours ; compte et mode -> Validee. De PROC_GESTBANQ.sql : BQ22G (EnCours), BQ22M (Validee), BQ22S (AFaire) ; des
+# autres jeux : BQ12 (PROC_REMBANQ.sql), BQ22 et BQ22N (PROC_LCGROUPEES.sql), L15CIC et L15LCL (PROC_GESTMODEPAIEMENT.sql).
+# L22PERD : la banque de PROC_ENCPERDUS.sql ; L22SUIA, L22SUIB, L22SUIP : celles de PROC_SUIVIENCAISS.sql (lot 22, 09/12/2026).
+BQ12 | BANQUE DU BANC 12 · sans compte · 2 modes de paiement | Banques | AFaire | []
+BQ22 | BANQUE DES LETTRES 22 · sans compte · 1 mode de paiement · lettres-chèques n° 4500 | Banques | AFaire | []
+BQ22G | BANQUE GESTION 22 · compte 51222000 · sans mode de paiement | Banques | EnCours | []
+BQ22M | BANQUE MODE 22 · compte 51222000 · 1 mode de paiement · lettres-chèques n° 300 | Banques | Validee | []
+BQ22N | BANQUE SANS LETTRES 22 · sans compte · 1 mode de paiement | Banques | AFaire | []
+BQ22S | BANQUE SANS COMPTE 22 · sans compte · sans mode de paiement | Banques | AFaire | []
+L15CIC | BANQUE BANC CIC · sans compte · 1 mode de paiement | Banques | AFaire | []
+L15LCL | BANQUE BANC LCL · sans compte · 2 modes de paiement | Banques | AFaire | []
+L22PERD | BANQUE PERTES 22 · sans compte · sans mode de paiement | Banques | AFaire | []
+L22SUIA | BANQUE SUIVI 22 · compte 51222101 · 2 modes de paiement | Banques | Validee | []
+L22SUIB | BANQUE VIREMENTS 22 · compte 51222103 · 1 mode de paiement | Banques | Validee | []
+L22SUIP | BANQUE PRIVEE 22 · compte 51222102 · 1 mode de paiement | Banques | Validee | []

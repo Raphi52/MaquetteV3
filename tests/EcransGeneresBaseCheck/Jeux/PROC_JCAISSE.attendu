@@ -1,0 +1,8 @@
+# « Journal de caisse » (LecteurJournalCaisse, frmJournalCaisse.frm m_PreparerRecordset :390-449) : les encaissements du jour, ni
+# régularisations ni remboursements (cases décochées : « R_MODEPAIEME_TYPE <> 'REG' AND <> 'RBT' », ce qui écarte aussi les modes sans type,
+# comme RIG v2), ventilés sur une affaire et un client, par montant. De PROC_JCAISSE.sql : 2300208 (remis -1 : EnCours) et 2300201 ; de
+# PROC_GCOM.sql : 2260001. ECARTES : 2300207 (la veille) et 2300209 (le lendemain) -- jumeaux retenus 2300208 et 2300201 ; RBT12001 et
+# RBT12002 (remboursements, case décochée) ; L6CHQ001 (mode sans type).
+Encaissement 2300208 | CB · 7,77 € · le {J+0} · PAYEUR L13 MINUIT | Cartes bancaires | EnCours | []
+Encaissement 2300201 | CH · 100,10 € · le {J+0} · PAYEUR L13 A · titre L13CHQ1 · par banc.l13.caisse1 | Chèques | AFaire | []
+Encaissement 2260001 | L22CH · 120,00 € · le {J+0} · PAYEUR G22A · titre G22CH01 | Chèques | AFaire | []

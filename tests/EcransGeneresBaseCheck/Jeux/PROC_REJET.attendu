@@ -1,0 +1,4 @@
+# « Chèques rejetés » (LecteurChequesRejetes) : ENCAISSEMENT_RECUS_REJETES du 1er janvier de l'année à aujourd'hui (frmListeEncmtRejet.frm,
+# Form_Load et ChargeList), par date d'encaissement. De PROC_REJET.sql : le rejet 2204401 (chèque J12CHQ06 encaissé il y a 30 jours), sans
+# client : « Destinataire à saisir » (AFaire). Les rejets écrits par les gestes (PROC_GCOM.gestes, PROC_REJET.gestes) viennent après.
+Chèque J12CHQ06 | encaissé le {J-30} · 90,00 € · PAYEUR J12F · Provision insuffisante · destinataire à saisir | Chèques rejetés | AFaire | []

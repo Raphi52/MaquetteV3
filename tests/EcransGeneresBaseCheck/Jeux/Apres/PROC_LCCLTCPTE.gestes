@@ -1,0 +1,63 @@
+# Les gestes de EcrivainLettresChequesComptes (« LC des clients en compte », PROC_LCCLTCPTE), sur PROC_LCCLTCPTE.sql. Ils écrivent des demandes
+# (la demande « LC Comptes » de chaque compte remboursé, m_Creation_Demande) : ils passent après les autres jeux (Jeux/Apres/, décision du lot
+# 16). Source : frmLCCltComptes.frm (cmdImprimer_Click :1024-1083, EditLettreChq :830-1022, Solde_Factures_Comptes :1230-1305,
+# m_Creation_Demande :1671-1778, EditListeRemb :713-828). La banque BQ22 de PROC_LCGROUPEES.sql ; les numéros de lettre-chèque sont saisis
+# (le compteur par défaut est joué par PROC_LCGROUPEES.gestes). Les lignes sont l'Id du client. Chaque refus a son jumeau accepté (les refus d'avant toute écriture : Jeux/PROC_LCCLTCPTE.gestes).
+#
+# 6. UNE lettre-chèque n° 7801 pour L22CPA, montant corrigé à 50,00 et ordre saisi (cboOrdre « * Saisir l'ordre * » et son adresse) : la
+# demande « LC Comptes » (affaire « LC Comptes », demande FACT à l'état V, son arrivée), l'encaissement de -50,00 (date du jour sans heure,
+# banque = nom de BQ22, payeur = l'intitulé du greffe, arrivée de la demande, mode L22RBT, titre 7801) et sa ventilation au client sur
+# l'affaire « LC Comptes » ; le compteur de BQ22 à 7802 ; la lettre Expresso_LC_BQ22_Comptes.rpt à l'ordre saisi dans la file des éditions.
+geste: Agir Lettres-chèques
+ids: 2269201
+valeur: Montant minimum = 1
+valeur: Banque de remboursement = BQ22
+valeur: N° de la première lettre-chèque = 7801
+valeur: Montant à rembourser = 50
+valeur: À l'ordre de = M. Payeur Saisi
+valeur: Adresse de l'ordre = 12 avenue du Payeur
+valeur: Adresse de l'ordre = Résidence Les Saisies
+valeur: Adresse de l'ordre = 38200 VIENNE
+resultat: fait
+contient: Lettre-chèque n° 7801 (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 1 compte remboursé, 50,00 €. Prochaine lettre-chèque : n° 7802.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE WHERE e.ENCMT_NUMERO_TITRE = '7801' AND e.ENCMT_MONTANT = -50 AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND e.ENCMT_DESIGNATION_BANQUE = 'BANQUE DES LETTRES 22' AND e.ENCMT_DESIGNATION_PAYEUR = 'Greffe du banc 22' AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND e.ENCMT_REMIS IS NULL AND e.ENCMT_ID_ARRV = d.DMND_ID_ARRV AND v.VENTI_ID_CLIEN = 2269201 AND v.VENTI_MONTANT = -50 AND v.VENTI_ID_PYEUR IS NULL AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) AND a.AFFRE_LIBELLE = 'LC Comptes' AND d.DMND_CODE_PROSS = 'FACT' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NOM = 'LC Comptes' => 1
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 7802
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCCLTCPTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_Comptes.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%M. Payeur Saisi%' AND DMNED_PARAMETRE_GENERATION LIKE '%38200 VIENNE%' AND DMNED_PARAMETRE_GENERATION LIKE '%CINQUANTE EUROS***%' => 1
+---
+# 7. Le virement de L22CPE (compte PC, 45,00) : la même écriture, sans numéro de titre, et le compteur de la banque ne bouge pas (:1297-1300).
+geste: Agir Virement
+ids: 2269205
+valeur: Montant minimum = 1
+valeur: Banque de remboursement = BQ22
+resultat: fait
+message: Virement (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 1 compte remboursé, 45,00 €.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = -45 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_CLIEN = 2269205 AND v.VENTI_MONTANT = -45 => 1
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 7802
+---
+# 8. L22CPE remboursé : plus de crédit, refusé en rouge, rien n'est écrit. Jumeau accepté : bloc 7.
+geste: Agir Lettres-chèques
+ids: 2269205
+valeur: Montant minimum = 1
+resultat: refuse
+message: Ce compte n'a plus de crédit à rembourser au-dessus du montant minimum (déjà remboursé, soldé, ou client inactif) : relisez la liste.
+erreur: ligne 2269205 = Ce compte n'a plus de crédit à rembourser au-dessus du montant minimum (déjà remboursé, soldé, ou client inactif) : relisez la liste.
+---
+# 9. Deux lettres-chèques consécutives, n° 7810 pour L22CPA (son reste, 60,00 - 50,00 = 10,00) et n° 7811 pour L22CPB (5,00), dans l'ordre
+# des abrégés ; le compteur passe à 7812.
+geste: Agir Lettres-chèques
+ids: 2269202,2269201
+valeur: Montant minimum = 1
+valeur: Banque de remboursement = BQ22
+valeur: N° de la première lettre-chèque = 7810
+resultat: fait
+contient: Lettres-chèques n° 7810 à 7811 (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 2 comptes remboursés, 15,00 €. Prochaine lettre-chèque : n° 7812.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE (e.ENCMT_NUMERO_TITRE = '7810' AND v.VENTI_ID_CLIEN = 2269201 AND e.ENCMT_MONTANT = -10) OR (e.ENCMT_NUMERO_TITRE = '7811' AND v.VENTI_ID_CLIEN = 2269202 AND e.ENCMT_MONTANT = -5) => 2
+# NF525 : chaque lettre-chèque est un encaissement qui entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs).
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_NUMERO_TITRE IN ('7810', '7811') => 2
+# NF525 des FACTURES (lot 22, SignatureNf525V2.cs) : ce jeu passe après tous les autres ; chaque facture que la V3 a écrite pendant le banc
+# (série FACV3, « V3-… ») avec ses articles est UNE fois dans la file de trg_AfterInsertFacture (FACTURE.sql, « @Cpt <> 0 », au base.Sauve
+# qui suit SaveArticleUtilise, Facture.cs:1092-1115) ; et il y en a (sinon le premier contrôle serait vrai sans rien prouver).
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE LIKE 'V3-%' AND EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE) AND (SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS t WHERE t.TABLE_SOURCE = 'FACTURE' AND t.STATUT = 0 AND t.ID_DOCUMENT = f.FACTU_NUMERO_FACTURE) <> 1 => 0
+controle: SELECT CASE WHEN COUNT(*) >= 10 THEN 'oui' ELSE 'non' END FROM v2.FILE_TRAITEMENT AS t INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = t.ID_DOCUMENT WHERE t.TABLE_SOURCE = 'FACTURE' AND f.FACTU_NUMERO_FACTURE LIKE 'V3-%' => oui
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 7812
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_NOM = 'LC Comptes' AND DMND_CODE_PROSS = 'FACT' AND DMND_ETAT_DEMANDE = 'V' => 4

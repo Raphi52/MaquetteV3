@@ -1,0 +1,70 @@
+# Les gestes de EcrivainRemiseEnBanque (« Remise en banque », PROC_REMBANQ), sur PROC_REMBANQ.sql (lot 12 du plan-676a4b19, remis le
+# 09/12/2026 par le lot 22 du plan-0b5d53ce). Source : frmRemiseBanq.frm (cmdValider_Click :1097-1121, RemplirCrystal :725-1034,
+# m_ControleDates :1413-1453) et frmReeditRemiseBanque.frm (réédition, annulation). Chaque refus a son jumeau accepté.
+#
+# 1. Aucun encaissement coché (TestCoche, :702-723). Jumeau accepté : bloc 3.
+geste: Agir Bordereau définitif
+ids:
+resultat: refuse
+message: Aucun encaissement n'est sélectionné dans la liste.
+---
+# 2. Comptabilité de trésorerie (GRPAR_COMPTA_TRESO_USED, 1 par défaut comme RIG_DEV) : un encaissement du mois précédent (2201013) avec un
+# du mois (m_ControleDates). Jumeau accepté : bloc 3 (encaissements du jour).
+geste: Agir Bordereau définitif
+ids: 2201001,2201013
+resultat: refuse
+message: L'utilisation de la comptabilité de trésorerie ne vous permet pas de mettre des encaissements de mois différents sur le même remis.
+---
+# 3. Le bordereau définitif de trois encaissements du jour (BQ12) : un remis par banque et par mode (RemplirCrystal :933-957) -- L12CB
+# (2201003) puis L12ESP (2201001, 2201002), deux numéros qui se suivent ; la banque du mode posée (frmRemiseBordereau.frm:631).
+geste: Agir Bordereau définitif
+ids: 2201001,2201002,2201003
+resultat: fait
+contient: Remise en banque définitive : n°
+contient: 1 encaissement, 45,00 € (BQ12, L12CB)
+contient: 2 encaissements, 200,00 € (BQ12, L12ESP). Le bordereau est dans la file des éditions.
+controle: SELECT COUNT(DISTINCT ENCMT_REMIS) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_ID_BANQU = 2201901 => 1
+controle: SELECT (SELECT ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2201001) - (SELECT ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2201003) => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'REMBANQ' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Remise_Banque.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="3"%' => 1
+# NF525 : chaque encaissement remis (UPDATE, pas encore signé) entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs).
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND STATUT = 0 AND ID_DOCUMENT IN ('2201001', '2201002', '2201003') => 3
+---
+# 4. Annuler le remis 42, comptabilisé (frmReeditRemiseBanque.frm, cmdAnnule_Click). Jumeau accepté : bloc 6.
+geste: Agir Annuler le remis
+ids: 2201010
+resultat: refuse
+message: Le remis n° 42 a déjà été comptabilisé : il ne peut pas être annulé
+erreur: ligne 2201010 = Le remis n° 42 a déjà été comptabilisé : il ne peut pas être annulé
+---
+# 5. Annuler sur un encaissement sans remis. Jumeau accepté : bloc 6.
+geste: Agir Annuler le remis
+ids: 2201004
+resultat: refuse
+message: Cet encaissement n'a pas de remis.
+erreur: ligne 2201004 = Cet encaissement n'a pas de remis.
+---
+# 6. Annuler le remis des espèces du bloc 3 : TOUT le remis est détaché (« UPDATE ENCAISSEMENT SET ENCMT_REMIS = NULL, ENCMT_ID_BANQU = NULL
+# WHERE ENCMT_REMIS = X »), 2201002 compris.
+geste: Agir Annuler le remis
+ids: 2201001
+resultat: fait
+contient: a été annulé.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_REMIS IS NULL AND ENCMT_ID_BANQU IS NULL => 2
+# NF525 : le remis détaché est un UPDATE de plus -- les deux encaissements reviennent dans la file (deux lignes chacun depuis le bloc 3).
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND ID_DOCUMENT IN ('2201001', '2201002') => 4
+---
+# 7. Rééditer le remis 41 (frmReeditRemiseBanque.frm, cmdImprimer_Click) : le duplicata dans la file des éditions, rien d'autre.
+geste: Agir Rééditer le remis
+ids: 2201009
+resultat: fait
+message: 1 duplicata de bordereau dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'REMBANQ' AND DMNED_PARAMETRE_GENERATION LIKE '%(duplicata)%' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCMT_REMIS = 41 %' => 1
+---
+# 8. Le brouillon (cmdImprimer_Click, RemplirCrystal « B ») : des numéros négatifs dans l'édition, RIEN dans les encaissements.
+geste: Agir Brouillon
+ids: 2201001,2201002
+resultat: fait
+contient: Brouillon (rien n'est écrit) : n° -
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_REMIS IS NULL => 2
+# Le brouillon n'écrit rien : la file NF525 ne bouge pas (jumeau : bloc 6).
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND ID_DOCUMENT IN ('2201001', '2201002') => 4

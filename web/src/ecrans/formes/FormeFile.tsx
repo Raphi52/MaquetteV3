@@ -31,7 +31,7 @@
 
 import { useMemo, useState } from 'react'
 import {
-  BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, type CarteChiffree, type Teinte,
+  BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, rouvrirCriteres, type CarteChiffree, type Teinte,
 } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
@@ -122,7 +122,10 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     .then((resultats) => {
       editionsDe(resultats)
       const parLigne = erreursDeLignes(resultats)
-      rouges.poser(Object.assign({}, parLigne, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+      const parChamp = Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))
+      rouges.poser(Object.assign({}, parLigne, parChamp))
+      // Les saisies de l'action vivent dans le panneau « Criteres », replie pour la session : un champ rouge l'ouvre (une ligne rouge, non).
+      if (Object.keys(parChamp).length > 0) rouvrirCriteres()
       // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
       // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.
       poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined)
@@ -160,7 +163,9 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
       () => { poserSaisies({}); relire() })
       .then((resultats) => {
         editionsDe(resultats)
-        rouges.poser(Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat))))
+        const parChamp = Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))
+        rouges.poser(parChamp)
+        if (Object.keys(parChamp).length > 0) rouvrirCriteres()
         poserRefusees([])
       })
   }

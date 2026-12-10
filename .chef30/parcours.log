@@ -1,0 +1,9 @@
+
+=== ParcoursCompletCheck
+    Parcours : 1/1 lignes vertes (RIGV3_PARCOURS = PROC_MPC), 102/108 au total.
+
+--- Bilan (1 bancs, 159 s)
+  VERT   ParcoursCompletCheck 159s
+
+Tous les bancs sont VERTS.
+tests.ps1 -Filtre ParcoursComplet (PROC_MPC) exit=0 en 159 s

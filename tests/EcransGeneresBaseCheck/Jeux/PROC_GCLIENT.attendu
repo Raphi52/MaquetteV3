@@ -3,6 +3,8 @@
 # ou Jeux/Retires/ (verifie). BCLI06 et BCLI07 (crees par les gestes, Jeux/Apres/) n'y sont pas ; BCLIX (type D, debiteur) n'y est pas.
 # Ligne : compte · abrege · type · statut | groupe | etat. Le groupe « Compte PC » = EstComptePc ; l'etat : sans nom AFaire, statut A
 # Validee, autre EnCours ; sans statut connu (NULL) pas de mot (LETTRAGE ATTENTE, L13LATT).
+# Lot 40 (09/12/2026) : les clients en compte L40... (PROC_CLILISTE.sql) et EVPC, EVSTD, EVWEB (PROC_CLIEVOLSOLDE.sql) ; L40DIV et EVDIV sont
+# des clients divers (CLIEN_TYPE 'D') : absents.
 NPC CLIENT EXISTANT | compte 41100199 · abrégé 26EX0002 · PC · actif | Compte PC | Validee | []
 CLIENT PC LOT 27 | compte 41100301 · abrégé 27EX0301 · PC · actif | Compte PC | Validee | []
 CLIENT EN COMPTE AUD | compte 1700961 · abrégé AUD17C · En compte · actif | Standard | Validee | []
@@ -29,6 +31,9 @@ PC SANS LIEN | compte 41100109 · abrégé BCLIPC9 · PC · actif | Compte PC | 
 CLIENT EN COMPTE CHM | compte 1400601 · abrégé CHMCPT · actif | Compte PC | Validee | []
 CLIENT EN SOMMEIL CHM | compte 1400603 · abrégé CHMSOM · en sommeil | Compte PC | EnCours | []
 CABINET DU BANC LOT6 | compte 411DAS6 · abrégé DAS6CLI · En compte · actif | Standard | Validee | []
+EVOLUTION PC | compte 41140202 · abrégé EVPC · actif | Compte PC | Validee | []
+EVOLUTION STANDARD | compte 41140201 · abrégé EVSTD · En compte · actif | Standard | Validee | []
+EVOLUTION WEB Paul | compte 41140203 · abrégé EVWEB · Web · actif | Standard | Validee | []
 EN COMPTE R | compte 411FIMPC · abrégé FIMPC · En compte · actif | Standard | Validee | []
 CABINET DU BANC IPE | compte 411IPEAV · abrégé IPEAVOCAT · En compte · actif | Standard | Validee | []
 CABINET EN COMPTE LOT11 | compte 411L11CPT · abrégé L11CPT · En compte · actif | Standard | Validee | []
@@ -63,5 +68,19 @@ LETTRAGE COMPTE B | compte 411L13LCB · abrégé L13LCB · En compte | Standard 
 LETTRAGE DU JOUR | compte 411L13LCC · abrégé L13LCC · En compte | Standard | EnCours | []
 LETTRAGE PC | compte 411L13LPC · abrégé L13LPC | Compte PC | EnCours | []
 CLIENT VENTE A | compte 411L13VTA · abrégé L13VTA · En compte | Standard | EnCours | []
+COMPTE CREDITEUR A | compte 411L22CPA · abrégé L22CPA · En compte · actif | Standard | Validee | []
+COMPTE CREDITEUR B | compte 411L22CPB · abrégé L22CPB · En compte · actif | Standard | Validee | []
+COMPTE EN SOMMEIL C | compte 411L22CPC · abrégé L22CPC · En compte · en sommeil | Standard | EnCours | []
+COMPTE SANS SOLDE D | compte 411L22CPD · abrégé L22CPD · En compte · actif | Standard | Validee | []
+PC EN COMPTE E | compte 411L22CPE · abrégé L22CPE · actif | Compte PC | Validee | []
+COMPTE CREDITEUR F | compte 411L22CPF · abrégé L22CPF · En compte · actif | Standard | Validee | []
 CABINET DU BANC LOT3 | compte 411L3CPT · abrégé L3CPT · En compte · actif | Standard | Validee | []
+LISTE BLOQUE | compte 41140000 · abrégé L40BLQ · En compte · bloqué | Standard | EnCours | []
+LISTE SANS ADRESSE Anne | compte 41140006 · abrégé L40NOAD · En compte · actif | Standard | Validee | []
+LISTE SANS GROUPE | compte 41140009 · abrégé L40NOGR · En compte · actif | Standard | Validee | []
+LISTE PC | compte 41140004 · abrégé L40PC · actif | Compte PC | Validee | []
+LISTE SOMMEIL | compte 41140003 · abrégé L40SOM · En compte · en sommeil | Standard | EnCours | []
+LISTE ALPHA Jean | compte 41140001 · abrégé L40STD1 · En compte · actif | Standard | Validee | []
+LISTE BETA | compte 41140002 · abrégé L40STD2 · En compte · actif | Standard | Validee | []
+LISTE WEB | compte 41140005 · abrégé L40WEB · Web · actif | Standard | Validee | []
 CLIENT EN COMPTE MPC | compte 1316602 · abrégé MPCCPT · En compte | Standard | EnCours | []

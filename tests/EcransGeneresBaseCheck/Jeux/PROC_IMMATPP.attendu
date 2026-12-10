@@ -1,0 +1,14 @@
+# Les demandes A1_C de PROC_IMMATPP.sql (et l'A1_C 1101007 de PROC_IMMAT.sql), dans l'ordre de LecteurImmatriculationCommercant : à saisir
+# (A, Q) d'abord, la plus récente en tête ; puis les closes (refusée, validée). Refus de lecture et jumeaux :
+#   2901005 supprimée (X)          pas de ligne   jumeau 2901001 (A, même guichet)
+#   les B1_C et B1_T de PROC_IMMAT.sql : pas de ligne ici (écran « Immatriculation d'une société ») ; jumeau 1101007, l'A1_C de ce même jeu
+# Une demande sans nom est nommée par son numéro ; une validée, par la désignation de son entreprise (« NOM Prénom »), avec son numéro de
+# gestion (type A) et son SIREN.
+Demande D2629001001 | Demande D2629001001 · reçue le {J-1} | Guichet | AFaire | []
+Léa Marchand J00262900002 | Demande D2629001002 · reçue le {J-2} | Guichet unique (INPI) | AFaire | []
+DURAND Paul | Demande D2629001006 · reçue le {J-4} | Guichet | AFaire | []
+MARTIN Lucie | Demande D2629001007 · reçue le {J-5} | Guichet | AFaire | []
+PETIT Jean | Demande D2629001008 · reçue le {J-7} | Guichet | AFaire | []
+IMMAT11 UN COMMERCANT | Demande D2611001007 · reçue le {J-8} | Guichet | AFaire | []
+Marc ROUX J00262900004 | Demande D2629001004 · refusée le {J-5} | Guichet unique (INPI) | Rejetee | [0,7]
+BERNARD Anne | Dossier 2026 A 02800 · SIREN 290 100 015 · immatriculé le {J-20} | Guichet | Validee | [0,1,2,3,4,5]
