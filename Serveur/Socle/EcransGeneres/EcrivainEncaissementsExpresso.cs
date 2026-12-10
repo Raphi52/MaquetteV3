@@ -19,14 +19,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - REJETER LE CHÈQUE (MnuRejetEncmt_Click :4943-5042) : un montant négatif est refusé (« Vous ne pouvez rejeter un encaissement de
 //     remboursement ! », :4957-4962) ; frmEncmt_Rejet en mode « AjGes » (motif obligatoire « Le motif du rejet n'a pas été renseigné. »,
 //     frmEncmt_Rejet.frm:289-294 ; le client et l'adresse pré-remplis du client de la PREMIÈRE ventilation, « prénom nom » et « ligne suite|cp
-//     ville », :4972-4976) écrit ENCAISSEMENT_RECUS_REJETES (:318-330) ; puis la contre-passation (FSE enacm_RejEncmt :854-869,
+//     ville », :4972-4976) écrit ENCAISSEMENT_RECUS_REJETES (:318-330) ; puis la contre-passation (FSE enacm_RejEncmt :897-912,
 //     m_AnnulerEncaissement :1034-1111), avec les contrôles d'AllowMiseAJour en mode annulation (FSE :3829-4031 : le droit ENCUPDDEL ou
 //     ENCUPDEDU ; un encaissement « déjà utilisé » par une facture exige ENCUPDEDU, :3949-3999) et des affaires libres
 //     (m_VerifierLiberteTouteVenti :1275-1320). NF525 : un greffe certifié ne supprime JAMAIS l'encaissement rejeté, il le contre-passe
 //     (FrmGestionGene.frm:4966-4969, :4989) ; la V3 certifie tous les greffes (SOC-018 CA06, Base/migrations/SOC-018_chaines.sql:113) : la
 //     branche « non comptabilisé et non certifié -> suppression » (:5013-5039) ne se joue donc jamais. La lettre de rejet (case
 //     « Éditer la lettre de rejet », EditerLettreRejet, ModGeneral.bas:2350-2373, Expresso_Rejet.rpt) est posée dans la file des éditions.
-//   - ANNULER L'ENCAISSEMENT (MnuCancelEncmt_click :5321-5338 -> FSE enacm_CclEncmt :836-851) : la même contre-passation, mode « REG ».
+//   - ANNULER L'ENCAISSEMENT (MnuCancelEncmt_click :5321-5338 -> FSE enacm_CclEncmt :880-895) : la même contre-passation, mode « REG ».
 //   - LA CONTRE-PASSATION (m_AnnulerEncaissement) : un ENCAISSEMENT neuf -- montant opposé, date = maintenant, banque, payeur et numéro de
 //     titre de l'origine, commentaire « Régul. de l'encmt (<libellé du mode> N° <titre>) du <jj-mm-aa> », l'utilisateur, l'arrivée (celle de
 //     l'origine, sinon celle de la demande de la première affaire ventilée, sinon la première arrivée : m_MajEncmtArrv :2356-2406), mode
