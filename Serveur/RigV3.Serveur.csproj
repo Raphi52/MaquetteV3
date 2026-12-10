@@ -35,6 +35,9 @@
     <!-- La regle qui ferme « Valider » d'une commande web, UNE seule source pour l'ecran (Pont/EcranCommandesWeb.cs) et l'automate
          du serveur (Socle/EcransMain/AutomateCommandesWeb.cs) : le serveur ne reference pas l'application, le fichier lui est lie. -->
     <Compile Include="../Metier/EscalierCommande.cs" Link="Socle/EcransMain/EscalierCommande.cs" />
+    <!-- La recherche nationale (plan-d1422f81, lot 2) : LA requete de l'index rig-national et la lecture de ses resultats,
+         celles du chargement et du banc du lot 1 (Outils/RechercheNationale), pour que le serveur cherche comme eux. -->
+    <Compile Include="../Outils/RechercheNationale/AnalyseurIndex.cs" Link="Socle/RechercheNationale/AnalyseurIndex.cs" />
   </ItemGroup>
 
   <ItemGroup>

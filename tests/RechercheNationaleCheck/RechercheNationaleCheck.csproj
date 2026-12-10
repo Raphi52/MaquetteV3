@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Recherches.cs" />
     <Compile Include="../../Outils/RechercheNationale/AnalyseurIndex.cs" Link="AnalyseurIndex.cs" />
   </ItemGroup>
 
