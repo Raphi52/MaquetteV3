@@ -10,6 +10,8 @@ namespace RigV3.Contrats.Socle;
 // (plan-b3b4f134, fil chef conv-2375), lot 2 : la lecture rend aussi les destinataires et les documents qu'on peut ajouter, et pour chaque
 // édition si elle peut être retirée (DestinataireProposable, DocumentProposable, EditionAttenteLue.Supprimable). Lot 3 : l'écriture porte
 // aussi les AJOUTS et les SUPPRESSIONS de destinataires (ChangementsEditionsAttente.Ajouts / Suppressions, AjoutEditionAttente).
+// Plan « Panneau Éditions : proposition 5 » (plan-b3a40c25), lot 3 : le MODE D'ENVOI postal de l'impression (Simple · LR · LRAR) est lu
+// (ImpressionAttente.ModeEnvoi), et ne se change pas sur une édition déjà en file (ModeEnvoiEdition.Fige, ChangementEditionAttente.ModeEnvoi).
 // fix-ok: pas un correctif -- trois ajouts du lot 2 du plan-b3b4f134 (cet en-tête, EditionsAttenteLues et ses deux records, EditionAttenteLue).
 
 /// <summary>L'adresse de la lecture des éditions en attente d'une affaire.</summary>
@@ -104,11 +106,26 @@ public sealed record AjoutEditionAttente(string Destinataire, int Modele, string
 /// nombre d'exemplaires (plus de 0), l'imprimante et le lot (la file différée ; vide = émission directe). Coffre-fort, courriel : la case
 /// et sa cible (nom du coffre, adresses séparées par « ; »). <paramref name="ModeleCourriel"/> : le modèle de courriel choisi, un
 /// <see cref="ModeleCourrielEdition.Type"/> des modèles du greffe (vide : aucun). Tribunal digital : la case seule, que l'écriture refuse de
-/// changer (une ligne à ajouter ou à retirer, l'en-tête de l'écrivain dit pourquoi).
+/// changer (une ligne à ajouter ou à retirer, l'en-tête de l'écrivain dit pourquoi). <paramref name="ModeEnvoi"/> (plan-b3a40c25 lot 3) : le
+/// mode d'envoi postal, « simple », « lr » ou « lrar » ; celui que la lecture rend (<see cref="ImpressionAttente.ModeEnvoi"/>) n'est pas un
+/// changement, un autre est refusé (<see cref="ModeEnvoiEdition.Fige"/>).
 /// </summary>
 public sealed record ChangementEditionAttente(int Id, bool? Impression = null, int? Exemplaires = null, string? Imprimante = null,
                                               string? Lot = null, bool? CoffreFort = null, string? NomCoffreFort = null, bool? Courriel = null,
-                                              string? AdresseCourriel = null, bool? TribunalDigital = null, string? ModeleCourriel = null);
+                                              string? AdresseCourriel = null, bool? TribunalDigital = null, string? ModeleCourriel = null,
+                                              string? ModeEnvoi = null);
+
+/// <summary>
+/// LE MODE D'ENVOI POSTAL d'une édition en attente (plan-b3a40c25 lot 3) : RIG v2 le pose à la création de l'édition et ne le change jamais
+/// sur une édition déjà en file (les sources : en-tête de Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs, MODE D'ENVOI).
+/// <see cref="Fige"/> est le motif, le même mot pour mot au refus de l'écriture et sur le choix Simple · LR · LRAR figé du panneau
+/// (Pont/PlanTravailEditions.cs).
+/// </summary>
+public static class ModeEnvoiEdition
+{
+    public const string Fige = "Le mode d'envoi (Simple, LR, LRAR) ne se change pas sur une édition déjà en file : "
+                               + "RIG v2 le pose à la création de l'édition.";
+}
 
 /// <summary>
 /// Les éditions en attente de l'affaire <paramref name="Numero"/> : <paramref name="Rattachee"/> faux quand la base du greffe n'a
@@ -177,8 +194,11 @@ public sealed record DestinataireAttente(string Designation, string BlocAdresse,
 /// L'impression : cochée (DMNED_IMPRESSION), le nombre d'exemplaires (null s'il n'est pas renseigné), l'imprimante qui servira (celle
 /// du groupe d'impression quand l'édition y est déjà, sinon DMNED_IMPRIMANTE). <paramref name="Modifiable"/> vaut pour la case et les
 /// exemplaires ; <paramref name="ImprimanteModifiable"/> pour l'imprimante et le lot, figés dès que l'édition est dans un groupe.
+/// <paramref name="ModeEnvoi"/> (plan-b3a40c25 lot 3) : le mode d'envoi postal, « simple », « lr » ou « lrar », traduit du masque
+/// DMNED_MODE_ENVOI de RIG v2 (LecteurEditionsAttente.ModeEnvoi) ; il ne se change pas ici (<see cref="ModeEnvoiEdition.Fige"/>).
 /// </summary>
-public sealed record ImpressionAttente(bool Coche, int? Exemplaires, string Imprimante, bool Modifiable, bool ImprimanteModifiable);
+public sealed record ImpressionAttente(bool Coche, int? Exemplaires, string Imprimante, bool Modifiable, bool ImprimanteModifiable,
+                                       string ModeEnvoi = "simple");
 
 /// <summary>
 /// Un canal d'envoi : coché, sa cible (le nom du coffre-fort, les adresses de courriel, le SIREN du destinataire Tribunal digital --

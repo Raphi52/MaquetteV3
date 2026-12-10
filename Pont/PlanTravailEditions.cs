@@ -64,6 +64,11 @@ namespace RigV3Desktop.Pont;
 // greffe sauf ceux reserves a Amitel) et TreeviewDestinataire.ModeleEmail. ICI : DetailEdition.ModeleCourriel, lu de Courriel.Nature,
 // change par le geste « editionModifier » (canal « mel », champ modele), envoye en ChangementEditionAttente.ModeleCourriel ; la liste
 // vient de SuggestionsEditions.Modeles. Un courriel coche sans modele bloque Envoyer (SansModeleCourriel), comme le serveur.
+//
+// LE MODE D'ENVOI POSTAL (plan-b3a40c25 lot 3) : une edition de la base porte le mode que la lecture traduit du masque de RIG v2
+// (ImpressionAttente.ModeEnvoi -> LigneEdition.ModeEnvoi). Il ne s'y change pas : RIG v2 le pose a la creation de l'edition (en-tete de
+// Serveur/Socle/EcransGeneres/EcrivainEditionsAttente.cs, MODE D'ENVOI). Son choix Simple · LR · LRAR est fige a part (EditionFigee du
+// canal « mode », motif ModeEnvoiEdition.Fige, celui du refus du serveur) : la case Impression reste libre. Sur la demonstration, il change.
 // fix-ok: fonction ecrite en plusieurs pas, pas un correctif ; la reponse de la file se pose sur AffaireChargee et non
 // DossierOuvert, nul quand l'agent est sur un autre onglet (SuivreOngletActif reprend AffaireChargee sans EditionsDe).
 // fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
@@ -248,7 +253,8 @@ public sealed partial class SessionPlanTravail
                new DetailEdition(e.Destinataire.Designation, "", AdresseLue(e.Destinataire.BlocAdresse), e.Destinataire.TypePapier, "", "",
                                  e.CoffreFort.Nature, e.CoffreFort.Cible, e.TribunalDigital.Nature, e.TribunalDigital.Cible, "",
                                  e.Courriel.Cible, false, "", e.Courriel.Nature),
-               NonSupprimable: e.Supprimable ? null : e.MotifNonSupprimable ?? MotifPhase(e) ?? SuppressionNonLue);
+               NonSupprimable: e.Supprimable ? null : e.MotifNonSupprimable ?? MotifPhase(e) ?? SuppressionNonLue,
+               ModeEnvoi: e.Impression.ModeEnvoi);
 
     /// <summary>Le motif d'une edition dont le serveur ne dit pas si elle se retire (EditionAttenteLue.Supprimable faux, sans motif :
     /// un serveur d'avant le lot 2 du plan-b3b4f134) : elle ne se retire pas d'ici, faute du verdict de RIG v2.</summary>
@@ -410,6 +416,8 @@ public sealed partial class SessionPlanTravail
         if (!e.Impression.ImprimanteModifiable)
             yield return new(ligne, "imp", true,
                 $"Déjà dans le groupe d'impression {e.Groupe} : elle s'imprime sur l'imprimante et dans le lot du groupe, qui ne se changent plus.");
+        // Lot 3 du plan-b3a40c25 : le mode d'envoi ne change jamais sur une edition deja en file (RIG v2 le pose a sa creation).
+        yield return new(ligne, CanalModeEnvoi, false, ModeEnvoiEdition.Fige);
         var phase = $"Non modifiable dans la phase « {e.LibellePhase} ».";
         if (!e.CoffreFort.Modifiable) yield return new(ligne, "cof", false, phase);
         if (!e.Courriel.Modifiable) yield return new(ligne, "mel", false, phase);
@@ -576,14 +584,20 @@ public sealed partial class SessionPlanTravail
     /// <summary>Les modes d'envoi postal d'une impression (LigneEdition.ModeEnvoi), tels que l'ecran les nomme : un autre est ignore.</summary>
     private static readonly string[] ModesEnvoi = ["simple", "lr", "lrar"];
 
+    /// <summary>Le canal d'une EditionFigee qui fige le seul choix du mode d'envoi de l'impression (edition de la base, plan-b3a40c25 lot 3).</summary>
+    internal const string CanalModeEnvoi = "mode";
+
     private void ModifierEdition(GesteEdition g)
     {
         // Une ligne retiree ne se modifie plus jusqu'a « Retablir » (l'ecran montre ses cases inertes).
         if (g.Ligne < 0 || g.Ligne >= Editions.Length || Editions[g.Ligne] is not { EstGroupe: false, Retiree: false } e) return;
-        // Une edition de la file en cours d'envoi, ou une case figee, ne bouge pas (l'ecran les montre deja inertes).
+        // Une edition de la file en cours d'envoi, ou une case figee, ne bouge pas (l'ecran les montre deja inertes) ; le mode d'envoi
+        // d'une edition de la base non plus (CanalModeEnvoi).
         if (EnvoiEnCours) return;
-        if (FigeesEditions().FirstOrDefault(f => f.Ligne == g.Ligne && f.Canal == g.Canal) is { } figee
+        var figees = FigeesEditions();
+        if (figees.FirstOrDefault(f => f.Ligne == g.Ligne && f.Canal == g.Canal) is { } figee
             && (!figee.CibleSeule || g.Valeur is not null)) return;
+        if (g.Mode is not null && figees.Any(f => f.Ligne == g.Ligne && f.Canal == CanalModeEnvoi)) return;
         // Une valeur saisie decide de l'interrupteur quand il n'est pas donne : une valeur allume
         // le canal, un champ vide l'eteint (la regle de la proposition retenue).
         var coche = g.Coche ?? (g.Valeur is { } v ? v.Trim().Length > 0 : null);
@@ -753,8 +767,9 @@ public sealed record DocumentAjoutable(string Code, string Libelle);
 public sealed record EditionErreur(int Ligne, string Canal, string Message);
 
 /// <summary>Une case du tableau qu'on ne peut plus changer, sur une edition lue dans la file de la base : la ligne, le
-/// canal (« imp », « cof », « mel », « trib »), <paramref name="CibleSeule"/> quand seule sa cible est figee (l'imprimante
-/// d'une edition deja groupee : la case et les exemplaires restent libres), et pourquoi.</summary>
+/// canal (« imp », « cof », « mel », « trib » ; « mode » : le seul choix Simple · LR · LRAR de l'impression, SessionPlanTravail.CanalModeEnvoi),
+/// <paramref name="CibleSeule"/> quand seule sa cible est figee (l'imprimante d'une edition deja groupee : la case et les exemplaires restent
+/// libres), et pourquoi.</summary>
 public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, string Motif);
 
 /// <summary>Ce que les champs du tableau des editions suggerent pendant la saisie, une liste par canal (« imp », « cof », « mel »,
