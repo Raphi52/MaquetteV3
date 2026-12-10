@@ -202,7 +202,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
         },
         // MB1 « Modification société commerciale principale » (MODELE_PROCESSUS 1181, 44 étapes : extrait RIG_DEV du chef conv-687 du 07/12/2026 ;
         // lots 32 et 44 du plan-0b5d53ce). Les évènements que la V3 sait écrire : DSTE 3 826, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251,
-        // CAPI 1 040 des 11 597 MB1 validées depuis 2025 ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/
+        // CAPI 1 040, DENO 268 des 11 597 MB1 validées depuis 2025 ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/
         // EcrivainModificationRcs.cs, NON REPRIS).
         new DescripteurEcran
         {
@@ -215,6 +215,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Modifiée"),
                      new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Guichet", "Guichet unique (INPI)"],
+            // Par lot : la demande (la première étape, comme sans cette liste) et la nouvelle dénomination, propre à chaque société (lot 44) ; les
+            // autres champs se saisissent une fois pour tout le lot.
+            ChampsParLigne = ["Demande reçue › N° de la demande", "Demande reçue › Date d'arrivée", "Dénomination › Nouvelle dénomination"],
             Marches =
             [
                 // 1GDMN1 « demande » : la demande MB1 reçue (guichet ou guichet unique), son dossier posé dès l'arrivée.
@@ -224,8 +227,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Dossier RCS", "Le dossier modifié : celui que la demande porte (vide), sinon son numéro de gestion. Ce doit être une société commerciale immatriculée à titre principal (type B1).", false,
                     "Numéro de gestion"),
                 // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
-                // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution), qui montre alors ses champs.
-                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. C'est aussi la date de cessation d'une cessation d'activité et la date de dissolution d'une dissolution. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital, l'adresse d'un dirigeant, la cessation d'activité, la dissolution. Chaque évènement est inscrit et mentionné ; il est publié au BODACC, sauf l'adresse d'un dirigeant. Les autres modifications (statuts, forme, dénomination, activité…) ne se valident pas encore dans la V3.", true,
+                // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution, Dénomination), qui montre
+                // alors ses champs.
+                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. C'est aussi la date de cessation d'une cessation d'activité et la date de dissolution d'une dissolution. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital, l'adresse d'un dirigeant, la cessation d'activité, la dissolution, la dénomination. Chaque évènement est inscrit et mentionné ; il est publié au BODACC, sauf l'adresse d'un dirigeant. Les autres modifications (statuts, forme, activité…) ne se valident pas encore dans la V3.", true,
                     Champ.Date("Date d'effet").Requis()),
                 // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
                 // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
@@ -290,6 +294,11 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Complément d'adresse") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Code postal") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Commune") with { VisibleSi = "Dissolution (DISS)" }),
+                // 2RIPM_1 « saisir identité d'une personne morale » : la dénomination de l'inscrit PM (INSPM_DENOMINATION_USAGE ; l'ancienne gardée
+                // dans INSPM_DENOMINATION_USAGE_ANC, ULT_CTR_ANCIEN.cls:75-80) et celle de la fiche entreprise (ENTRP_DESIGNATION).
+                Marche("Dénomination", "Cochez « Modification de la dénomination (DENO) », puis la nouvelle dénomination de la société, telle que l'acte la donne : elle est obligatoire, doit changer, et tient en 512 caractères. L'ancienne est gardée au dossier ; la fiche de l'entreprise prend la nouvelle, que l'annonce BODACC publie. Des actes sont déposés.", false,
+                    Champ.Case("Modification de la dénomination (DENO)"),
+                    Champ.Texte("Nouvelle dénomination").Requis() with { VisibleSi = "Modification de la dénomination (DENO)" }),
                 // RCSMOPMP22 « Facturation sur modification PM principale » : écrite par FacturationV2.cs (lot 3).
                 Marche("Facturation", "Une modification est toujours facturée au client choisi (son abrégé). Articles : « Vérifier » les calcule comme RIG v2 (modification d'une personne morale, inscription modificative, taxe BODACC si l'annonce est publiée, dépôt des actes si un évènement en dépose : pas pour l'adresse d'un dirigeant ni la cessation seules) et les pose ici, modifiables avant « Valider ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client.", true,
                     Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
@@ -307,10 +316,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
             [
                 Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
                 Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
-                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 9),
-                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 11),
-                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 11),
-                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 9),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 10),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 12),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 12),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 10),
             ],
         },
     ];

@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « Modification d'une société » (PROC_MB1) : « Valider la modification » d'une société commerciale immatriculée à titre principal (processus
 /// MB1 de RIG v2, MODELE_PROCESSUS 1181 « Modification société commerciale principale ») DEPUIS UNE DEMANDE REÇUE (guichet ou guichet unique) ;
 /// la réclamation, la mise en attente et le refus de cette demande. Mode d'emploi des écrivains : EcrivainEcran.cs. Plan-0b5d53ce, lot 32
-/// (07/12/2026 : DSTE, TSSEP, CAPI) et lot 44 (09/12/2026 : DOMID, CESM, DISS et le dirigeant qui change de fonction).
+/// (07/12/2026 : DSTE, TSSEP, CAPI) et lot 44 (09/12/2026 : DOMID, CESM, DISS et le dirigeant qui change de fonction ; 10/12/2026 : DENO).
 ///
 /// SOURCE (ancien RIG) : le MODÈLE du processus MB1 du moteur VB6, 44 étapes (extrait RIG_DEV du chef conv-687, etapes-processus-1181-964-875.txt :
 /// E_RCS, 1GDMN1, 1CLIENTN, 1RMABCD, 2RDAS, 2RACT, 2RIPM_1, 2RDIR_S1, BEEFFECTIF, ETB_SIEGE, 2RMOB_1, RM0, 4R1, 4RBOD, 4RLRAR, 5RCR_1, 9RMJ21,
@@ -27,6 +27,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// MB1 VALIDÉES de RIG_DEV relevées par le chef conv-687 le 09/12/2026 (SELECT seul : chef687-rigdev\lot44-mb1.txt et lot44-mb1-b.txt) : DOMID
 /// D2608201517 (action 1549633), CESM D2607601747 (1548406) et D2606500664 (1546064, annonce 742353), DISS D2521300943 (1496229, annonce
 /// 717083), DISS+DSTE D2606100800 (1544799, annonce 741424), CESM+DISS+DSTE D2607200294 (1547695, annonce 743457).
+/// DENO (10/12/2026) : ULT_GERBODIMR.cls (PublierCodeEvenement DENO :665-673 ; BodaccDeno :1676-1700 : publiée si INSCRIT_PM.DENOMINATION_USAGE
+/// change, la nouvelle dénomination dans l'annonce et « Modification de la dénomination. » au descriptif) ; les DENO seuls de RIG_DEV relevés
+/// par le chef conv-687 le 10/12/2026 (SELECT seul : chef687-rigdev\lot44-deno.txt) : D2604700617 (action 1541932, annonce 742313, « ROSIN
+/// GROUPE » -> « ROSIN GROUP »), D2604300395 (1541330, annonce 741895), D2603701519 (1540171, annonce 740442), et D2628600015 (1550543, sans
+/// annonce) de lot44-mb1.txt. La fiche ENTREPRISE suit la nouvelle dénomination dans les 46 DENO seuls (D1) : aucune ligne de la source VB6 ne
+/// l'écrit (ULT_G0PM_PP.cls, ULT_CPID_RPRTR.cls lus) ; c'est le modèle de l'étape 2RIPM_1, en base, qui la porte.
 ///
 /// CE QUE « Valider la modification » CONTRÔLE (avant toute écriture ; chaque erreur met son champ en rouge, toutes à la fois) :
 ///   1. la demande : une MB1 du greffe, ni validée, ni refusée, ni supprimée ; la date d'arrivée (vide : la création de la demande) pas après le jour ;
@@ -47,6 +53,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   6e. DISS : un inscrit PM pas déjà dissous (INSPM_DATE_DISSOLUTION vide) ; le journal d'annonces légales, connu de JOURNAL_ANNONCES, et la
 ///      date de parution, pas après le jour (remplis dans 1 207 DISS sur 1 207) ; le lieu de liquidation (LIEU_LIQUIDATION_CFE) : le siège, qui
 ///      doit exister, l'adresse du liquidateur, qui doit être nommé (fonction LIQ), ou une autre adresse saisie ;
+///   6f. DENO : un inscrit PM ; la nouvelle dénomination obligatoire, différente de l'actuelle (comparaison exacte : BodaccDeno :1689), 512
+///      caractères au plus (ENTRP_DESIGNATION) ;
 ///   7. la facturation : le client obligatoire (1CLIENTN), puis FacturationV2.PreparerAsync -- les articles de RCSMOPMP22 lus sur les factures de
 ///      RIG_DEV (26-019364, 26-018563, 26-019169) : le titre RCMPM « Modification d'une personne morale » (commentaire : la dénomination ; titre
 ///      sans composition dans les tarifs de RIG_DEV), l'inscription modificative 44, la taxe BODACC de l'annonce (BodaccV2.ArticleTaxe : 833 pour
@@ -62,8 +70,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - l'INSCRIPTION_RCS de type M (F26/009921), le DÉPÔT quand un évènement est objet du dépôt (DEPOT_RCS catégorie A, saisie simplifiée, état
 ///     VAX 0101 : A2026/004024 ; aucun pour la CESM D2607601747 : « F26/009275- »), l'ACTION de la demande complétée (dossier, dépôt,
 ///     inscription) ou créée ; la date de mise à jour du dossier (DSSRC_DATE_MAJ : le jour de la validation dans chaque MB1 relevée) ;
-///   - un EVENEMENT_RCS par évènement, dans l'ordre CESM, DISS, DSTE, DOMID, TSSEP, CAPI (celui des combinaisons de RIG_DEV : CESM+DISS+DSTE
-///     1 064, DISS+DSTE 140, DOMID+TSSEP 144, DSTE+DOMID 73), rang 1, 2…, date d'effet, objet du dépôt, texte « <libellé développé de
+///   - un EVENEMENT_RCS par évènement, dans l'ordre CESM, DISS, DSTE, DOMID, TSSEP, CAPI, DENO (celui des combinaisons de RIG_DEV : CESM+DISS+
+///     DSTE 1 064, DISS+DSTE 140, DOMID+TSSEP 144, DSTE+DOMID 73 ; DENO en dernier, sans combinaison de 20 demandes ou plus), rang 1, 2…, date
+///     d'effet, objet du dépôt, texte « <libellé développé de
 ///     CODE_EVENEMENT_RCS> du <date> » (« Modification relative aux dirigeants d'une société du 08/11/2024 », « Modification adresse personnelle
 ///     dirigeant du 22/01/2026 ») et sa MENTION_OBSERVATION (code = l'évènement, numéro = le chronologique, rang suivant du dossier ; diffusable
 ///     au Kbis et à l'historique selon CODE_MENTION : CESM, DISS et TSSEP 1/1, DSTE, DOMID et CAPI 0/1, comme les mentions relevées) ;
@@ -86,13 +95,18 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     516349) ; le nouveau siège SPM et le nouvel établissement principal EPM, copies des anciens à la nouvelle adresse (rec.Adresse), avec
 ///     l'action, rang 1, le NIC saisi (00025), l'activité de l'établissement recopiée (452920 -> 459554) ;
 ///   - CAPI : le capital de l'inscrit PM modifié sur place (v2.CAPITAL 118075 : une ligne, 139 776 EUR) ;
+///   - DENO : l'inscrit PM modifié sur place, la nouvelle dénomination dans INSPM_DENOMINATION_USAGE et l'ancienne dans
+///     INSPM_DENOMINATION_USAGE_ANC (ULT_MLEGER_RCS\ULT_CTR_ANCIEN.cls:75-80 : la valeur initiale recopiée quand la dénomination change ;
+///     « ADBO Group » -> « ADDAD GROUP », action 1550543) ; la fiche entreprise du dossier à la nouvelle (ENTRP_DESIGNATION : 46 DENO seuls sur
+///     46) ; un dépôt d'actes (DENO est objet du dépôt : 44 DENO seuls sur 46 en ont un) ; ni le sigle ni la forme (INSPM_SIGLE_ANC vide dans les 46) ;
 ///   - la DEMANDE validée (V, dossier, action, numéro indicatif = le numéro de gestion, numéros « chrono-dépôt », date de validation) et la ligne
 ///     de la session au rapport général ; la réponse à une réclamation (réception, motifs survenus, frais RCREJ) ;
 ///   - la FACTURE ; les ÉDITIONS « lot un » différées d'une MB1 validée (11 597 MB1 depuis 2025) : EFORMA1_1_IMP rang 1 (11 597), FACT_3_IMP
 ///     rang 2 (11 588), KBISXML_1_PDF rang 3 en trois exemplaires (10 234), CDAS_1_IMP rang 6 (8 264) s'il y a un dépôt d'actes ;
 ///   - l'ANNONCE BODACC (BodaccV2.EcrireModificationAsync) : le descriptif de chaque évènement publié, dans l'ordre (« Cessation d'activité de
 ///     la société. », « Dissolution de la société. », « Modification de l'administration. » une fois si un dirigeant part, arrive ou change de
-///     fonction, « Nouveau siège. », « Modification du capital. ») ; le capital modifié, ou le capital inscrit avec une cessation ; le nouveau
+///     fonction, « Nouveau siège. », « Modification du capital. », « Modification de la dénomination. ») ; la nouvelle dénomination après une
+///     DENO (BODACC 742313 : « ROSIN GROUP ») ; le capital modifié, ou le capital inscrit avec une cessation ; le nouveau
 ///     siège ; une phrase « DIRI » par dirigeant qui part (« n'est plus »), change de fonction (« n'est plus » puis « devient ») ou arrive.
 ///
 /// CE QU'ÉCRIT UNE DÉCISION (5RCR_1, 9RMJ21 ; MB1 de RIG_DEV depuis 2025 : 6 157 évènements RINFO, 1 535 refus et autant de RETOURNER) : comme
@@ -105,16 +119,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommés, le message du geste les répète). DÉCOMPTE des 11 597 MB1 validées depuis 2025 dans RIG_DEV (relevé du 09/12/2026, Q0
 /// de lot44-mb1.txt) : un évènement au moins par demande, DSTE 3 826, MSTA 1 761, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251, CAPI
 /// 1 040, MBE 856, PERT 680, MACTM 648, RLUNI 589, AACT 531, FORM 503, CPAR 488, CAC 357, EXER 304, UNIRL 281, DENO 268 (puis 85 autres codes,
-/// 3 766 évènements ; 20 929 en tout). FAITS ici : DSTE, DOMID, CESM, TSSEP, DISS, CAPI (9 897 évènements, lots 32 et 44). NON FAITS, refusés par leur nom (la
-/// case de l'évènement n'existe pas : « Cochez au moins une modification » les nomme) : MSTA et MBE (hors plan : à préciser au greffe), PERT,
-/// MACTM, RLUNI, AACT, FORM, CPAR, CAC, EXER, UNIRL, DENO et les autres codes. Pour les évènements faits : le passage CFE (RM0, PASSAGE_CFE),
+/// 3 766 évènements ; 20 929 en tout). FAITS ici : DSTE, DOMID, CESM, TSSEP, DISS, CAPI, DENO (10 165 évènements sur 20 929, lots 32 et 44).
+/// NON FAITS, refusés par leur nom (la case de l'évènement n'existe pas : « Cochez au moins une modification » les nomme) : MSTA et MBE (hors
+/// plan : à préciser au greffe), PERT, MACTM, RLUNI, AACT, FORM, CPAR, CAC, EXER, UNIRL et les autres codes (MORCA 248, OETSC 242, OCDOM
+/// 238…). Pour les évènements faits : le passage CFE (RM0, PASSAGE_CFE),
 /// la réponse au guichet unique (DEMAT_MAJFO), les bénéficiaires effectifs de la modification (BEEFFECTIF, FORMALBE, FactuBE : titre BEEMOD,
 /// articles 84-2 et 801 -- 221 DOMID seules sur 381), un dirigeant personne morale, un dirigeant modifié autrement (types C, X), le second
 /// Kbis KBISXML_2_PDF (3 846 sur 11 597, sa règle n'est pas lue), l'observation liée à la mention (MNTOB_ID_OBSRC), l'adresse de la fiche
 /// entreprise après un transfert, les actes déposés (2RDAS, 2RACT) et le choix du dépôt contre la règle « objet du dépôt » (8 DOMID et 5 CESM
 /// seules sur 532 ont un dépôt), les établissements complémentaires fermés par une cessation (AEC : 9 sur 1 252 établissements fermés), un
 /// liquidateur nommé sans évènement DSTE (3 DISS seules sur 1 207 : la V3 nomme le liquidateur dans « Dirigeants », donc avec un DSTE), l'ordre
-/// des phrases DIRI de RIG v2 (la V3 : les partants, les changements de fonction, le nouveau) ; au refus, la notification ARECLARET_33_IMP
+/// des phrases DIRI de RIG v2 (la V3 : les partants, les changements de fonction, le nouveau) ; avec une DENO, le nom commercial de
+/// l'établissement principal dans l'annonce (PublierNomComm, ULT_GERBODIMR.cls:2928-2943 : seulement si la formalité saisit l'établissement
+/// principal, 1 DENO seule sur 46 ; aucun dans les annonces 742313, 741895 et 740442) ; au refus, la notification ARECLARET_33_IMP
 /// (rang 2, 739 refus) et la copie CFE ARECLARET_34_IMP (30).
 /// </summary>
 internal sealed class EcrivainModificationRcs : IEcrivainEcran
@@ -125,7 +142,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     // Les étapes et champs du descripteur PROC_MB1 (Pont/EcransGeneres/Formalites.cs), au mot près.
     internal const string EtapeDemande = "Demande reçue", EtapeDossier = "Dossier RCS", EtapeEvenements = "Évènements", EtapeDirigeants = "Dirigeants",
                           EtapeSiege = "Nouveau siège", EtapeCapital = "Capital", EtapeDomicile = "Adresse d'un dirigeant", EtapeCessation = "Cessation d'activité",
-                          EtapeDissolution = "Dissolution", EtapeReclamation = ReclamationRefusV2.Etape;
+                          EtapeDissolution = "Dissolution", EtapeDenomination = "Dénomination", EtapeReclamation = ReclamationRefusV2.Etape;
 
     internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampGestion = "Numéro de gestion",
                           ChampDste = "Modification des dirigeants (DSTE)", ChampTssep = "Transfert du siège (TSSEP)", ChampCapi = "Modification du capital (CAPI)",
@@ -142,7 +159,11 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                           ChampChangements = "Dirigeants qui changent de fonction", ChampDomid = "Adresse d'un dirigeant (DOMID)", ChampDirigeant = "Dirigeant",
                           ChampCesm = "Cessation totale d'activité (CESM)", ChampDevenir = "Devenir de l'établissement principal",
                           ChampDiss = "Dissolution (DISS)", ChampJal = "Journal d'annonces légales", ChampDateJal = "Date de parution au JAL",
-                          ChampLieuLiquidation = "Lieu de liquidation", LieuSiege = "Siège", LieuLiquidateur = "Adresse du liquidateur", LieuAutre = "Autre adresse";
+                          ChampLieuLiquidation = "Lieu de liquidation", LieuSiege = "Siège", LieuLiquidateur = "Adresse du liquidateur", LieuAutre = "Autre adresse",
+                          ChampDeno = "Modification de la dénomination (DENO)", ChampNouvelleDenomination = "Nouvelle dénomination";
+
+    /// <summary>La plus longue dénomination que la fiche entreprise garde (ENTREPRISE.ENTRP_DESIGNATION, varchar(512) ; rec.Entreprise.Denomination).</summary>
+    private const int LongueurDenomination = 512;
 
     /// <summary>Le devenir de l'établissement principal qu'une cessation ferme (DESTINATION_ETBLS_CFE de RIG v2 ; vide : fermé, 852 sur 1 243).</summary>
     private static readonly (string Libelle, string Code)[] Devenirs = [("Fermé", "F"), ("Supprimé", "S"), ("Vendu", "V"), ("Autre", "A")];
@@ -181,6 +202,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         .. ChampsDomicile.Prepend(ChampDomid).Select(c => GesteEcran.Cle(EtapeDomicile, c)),
         .. new[] { ChampCesm, ChampDevenir }.Select(c => GesteEcran.Cle(EtapeCessation, c)),
         .. ChampsDissolution.Prepend(ChampDiss).Select(c => GesteEcran.Cle(EtapeDissolution, c)),
+        .. new[] { ChampDeno, ChampNouvelleDenomination }.Select(c => GesteEcran.Cle(EtapeDenomination, c)),
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat, SansBodacc]),
         .. ReclamationRefusV2.Saisies,
@@ -199,12 +221,14 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     private const string DescriptifAdministration = "Modification de l'administration.";
 
     /// <summary>Les codes d'évènement que la V3 écrit, dans l'ordre où RIG v2 les inscrit (voir l'en-tête), avec leur phrase du descriptif BODACC
-    /// (ULT_GERBODIMR.cls : CESM :611, DISS :615, DSTE :2426, TSSEP :2310, CAPI :1993) ; DOMID n'est pas publié (pas de type BODACC).</summary>
+    /// (ULT_GERBODIMR.cls : CESM :611, DISS :615, DSTE :2426, TSSEP :2310, CAPI :1993, DENO :1690) ; DOMID n'est pas publié (pas de type BODACC).
+    /// DENO en dernier : RIG_DEV n'a aucune combinaison avec un DENO de 20 demandes ou plus (Q1 de lot44-mb1.txt : 46 DENO seuls).</summary>
     private static readonly (string Code, string Etape, string Champ, string? Descriptif)[] Evenements =
     [
         ("CESM", EtapeCessation, ChampCesm, "Cessation d'activité de la société."), ("DISS", EtapeDissolution, ChampDiss, "Dissolution de la société."),
         ("DSTE", EtapeDirigeants, ChampDste, DescriptifAdministration), ("DOMID", EtapeDomicile, ChampDomid, null),
         ("TSSEP", EtapeSiege, ChampTssep, "Nouveau siège."), ("CAPI", EtapeCapital, ChampCapi, "Modification du capital."),
+        ("DENO", EtapeDenomination, ChampDeno, "Modification de la dénomination."),
     ];
 
     public string Procedure => "PROC_MB1";
@@ -311,19 +335,21 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         var coches = Evenements.Where(e => Coche(S(e.Etape, e.Champ))).Select(e => e.Code).ToHashSet();
         var (dste, tssep, capi, domid, cesm, diss) = (coches.Contains("DSTE"), coches.Contains("TSSEP"), coches.Contains("CAPI"), coches.Contains("DOMID"),
                                                       coches.Contains("CESM"), coches.Contains("DISS"));
+        var deno = coches.Contains("DENO");
         if (coches.Count == 0)
             Rouge(EtapeDirigeants, ChampDste, "Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), " +
-                                              "la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM) et la dissolution " +
-                                              "(DISS). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution " +
-                                              "(PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), " +
-                                              "cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL), " +
-                                              "dénomination (DENO)…");
+                                              "la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution " +
+                                              "(DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs " +
+                                              "(MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), " +
+                                              "forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue " +
+                                              "pluripersonnelle (UNIRL)…");
         var effet = LireDate(EtapeEvenements, ChampEffet, true);
         if (effet > jour) Rouge(EtapeEvenements, ChampEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
         foreach (var (coche, etape, champs, libelle) in new[] { (dste, EtapeDirigeants, ChampsNouveau.Prepend(ChampNouveau).Prepend(ChampChangements).Prepend(ChampPartants).ToArray(), ChampDste),
                                                                 (tssep, EtapeSiege, ChampsSiege, ChampTssep), (capi, EtapeCapital, ChampsCapital, ChampCapi),
                                                                 (domid, EtapeDomicile, ChampsDomicile, ChampDomid), (cesm, EtapeCessation, new[] { ChampDevenir }, ChampCesm),
-                                                                (diss, EtapeDissolution, ChampsDissolution, ChampDiss) })
+                                                                (diss, EtapeDissolution, ChampsDissolution, ChampDiss),
+                                                                (deno, EtapeDenomination, new[] { ChampNouvelleDenomination }, ChampDeno) })
             if (!coche && champs.FirstOrDefault(c => S(etape, c).Length > 0) is { } rempli)
                 Rouge(etape, rempli, $"« {libelle} » n'est pas cochée : cochez-la, ou videz ce champ.");
 
@@ -554,6 +580,24 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                                                              $"choisissez « {LieuSiege} » ou « {LieuAutre} ».");
         }
 
+        // 6f. DENO : l'inscrit PM du dossier et sa dénomination, la nouvelle obligatoire et différente (BodaccDeno, ULT_GERBODIMR.cls:1689 :
+        // RIG v2 ne publie qu'une dénomination changée ; comparaison exacte, comme VB6), pas plus longue que la fiche entreprise ne la garde.
+        (int? IdInscrit, string Denomination) inscritDeno = (null, "");
+        var nouvelleDenomination = "";
+        if (deno)
+        {
+            inscritDeno = await DenominationAsync(geste, dossier.Id, ct);
+            nouvelleDenomination = Requis(EtapeDenomination, ChampNouvelleDenomination);
+            if (inscritDeno.IdInscrit is null)
+                Rouge(EtapeDenomination, ChampDeno, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas d'inscrit personne morale (INSCRIT_PM) : sa " +
+                                                   "dénomination ne peut pas être modifiée.");
+            else if (nouvelleDenomination.Length > 0 && string.Equals(nouvelleDenomination, inscritDeno.Denomination, StringComparison.Ordinal))
+                Rouge(EtapeDenomination, ChampNouvelleDenomination, $"La société s'appelle déjà « {inscritDeno.Denomination} » : saisissez sa nouvelle dénomination.");
+            if (nouvelleDenomination.Length > LongueurDenomination)
+                Rouge(EtapeDenomination, ChampNouvelleDenomination, $"La dénomination a {nouvelleDenomination.Length} caractères : la fiche entreprise de RIG v2 en " +
+                                                                    $"garde {LongueurDenomination} au plus (ENTRP_DESIGNATION).");
+        }
+
         // 7. Le client à facturer (étape 1CLIENTN « Sélection du client », obligatoire).
         if (S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
             Rouge(FacturationV2.Etape, FacturationV2.ChampClient,
@@ -579,7 +623,9 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         {
             var (preparee, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier.Entite, premierPublie, ct);
             if (preparee is null) return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansBodacc, refusBodacc!));
-            annonce = preparee;
+            // DENO : l'annonce publie la NOUVELLE dénomination (BodaccDeno, ULT_GERBODIMR.cls:1692-1693 ; BODACC 742313 de RIG_DEV : « ROSIN GROUP »),
+            // coupée à 200 caractères comme le reste de l'annonce (BodaccV2.CompleterDossierAsync).
+            annonce = deno ? preparee with { Denomination = nouvelleDenomination.Length > 200 ? nouvelleDenomination[..200] : nouvelleDenomination } : preparee;
         }
         // Le capital publié : le nouveau d'une CAPI ; l'inscrit avec une cessation (CESM :806-815, PublierCapital :3021-3069 : pas pour un siège
         // dans un autre pays de la CEE ; le minimum statutaire d'un capital variable). CESM D2606500664 : 5 000 EUR ; DISS+DSTE : aucun.
@@ -853,6 +899,23 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                     [.. valeurs.Select(v => new SqlParameter(v.Parametre, v.Valeur ?? DBNull.Value)), new SqlParameter("@id", idInscritDissous)]);
         }
 
+        // DENO : l'inscrit PM prend la nouvelle dénomination et garde l'ancienne (INSPM_DENOMINATION_USAGE_ANC, rempli dans les 46 DENO seuls de
+        // RIG_DEV, jamais égal à la nouvelle ; « ROSIN GROUPE » -> « ROSIN GROUP », action 1541932) ; la fiche entreprise du dossier prend la
+        // nouvelle (ENTRP_DESIGNATION : 46 sur 46, lot44-deno.txt D1). Le sigle n'est pas touché (INSPM_SIGLE_ANC : 0 sur 46).
+        if (deno && inscritDeno.IdInscrit is { } idInscritRenomme)
+        {
+            var avecAncienne = await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_DENOMINATION_USAGE_ANC", ct);
+            await geste.EcrireAsync($"""
+                UPDATE v2.INSCRIT_PM SET INSPM_DENOMINATION_USAGE = @nouvelle{(avecAncienne ? ", INSPM_DENOMINATION_USAGE_ANC = @ancienne" : "")}
+                WHERE INSPM_ID_INSPM = @id
+                """, ct, new SqlParameter("@nouvelle", nouvelleDenomination), new SqlParameter("@ancienne", inscritDeno.Denomination),
+                new SqlParameter("@id", idInscritRenomme));
+            // La table nommée en cible, sans alias : la garde d'écriture du socle ne lit que v2.*, rec.* et commun.* après UPDATE.
+            await geste.EcrireAsync("""
+                UPDATE rec.Entreprise SET Denomination = @nouvelle WHERE Id = (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @dossier)
+                """, ct, new SqlParameter("@nouvelle", nouvelleDenomination), new SqlParameter("@dossier", dossier.Id));
+        }
+
         // Le dossier : sa date de mise à jour (le jour de la validation, DSSRC_DATE_MAJ de chaque MB1 relevée) ; « en sommeil » avec sa date de
         // cessation après une CESM (état 2, même avec une dissolution : D2607200294), « dissolution » après une DISS seule (état 3 : D2606100800).
         await geste.EcrireAsync($"""
@@ -903,6 +966,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                             $"journal {journal} du {dateJal:dd/MM/yyyy}");
         if (tssep) faits.Add($"nouveau siège {string.Join(" ", new[] { S(EtapeSiege, ChampNumeroVoie), S(EtapeSiege, ChampTypeVoie), voie }.Where(m => m.Length > 0))}, {codePostal} {commune.ToUpperInvariant()}");
         if (capi) faits.Add($"capital {(capital is null ? "variable" : $"{Montant(capital.Value)} {monnaie}")}{(variable && capital is not null ? " variable" : "")}");
+        if (deno) faits.Add($"dénomination « {inscritDeno.Denomination} » devenue « {nouvelleDenomination} »");
         var message = $"Modification enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(dossier.Gestion)} de {dossier.Denomination}, " +
                       $"demande {demande.Numero} validée, arrivée {numArrivee}, inscription {chrono}, {(numDepot is null ? "sans dépôt d'actes" : $"dépôt {numDepot}")}, " +
                       $"évènement{(codes.Count > 1 ? "s" : "")} " +
@@ -918,7 +982,8 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                       Changements = changements.Select(c => $"{c.Dirigeant.Fonction} {c.Dirigeant.Patronyme} {c.Dirigeant.Prenoms} -> {c.Fonction}").ToArray(),
                       Nouveau = nouveau is null ? null : $"{nouveau.Fonction} {nouveau.Nom} {nouveau.Prenoms}", NouveauSiege = nouveauSiege, Capital = capi ? capital : null,
                       Domicile = demenage is null ? null : $"{demenage.Fonction} {demenage.Patronyme} {demenage.Prenoms}", NouvelleAdresse = adresseDomicile,
-                      Cessation = cesm ? effet : null, Dissolution = diss ? effet : null, LieuLiquidation = diss ? codeLieu : null, AdresseLiquidation = adresseLiquidation }),
+                      Cessation = cesm ? effet : null, Dissolution = diss ? effet : null, LieuLiquidation = diss ? codeLieu : null, AdresseLiquidation = adresseLiquidation,
+                      AncienneDenomination = deno ? inscritDeno.Denomination : null, NouvelleDenomination = deno ? nouvelleDenomination : null }),
             .. facture.Traces(idClientCree),
             .. idAnnonce is { } ida
                 ? [new TraceGeste("dossier", $"l'annonce BODACC {annonce!.Type} du dossier {FormeLigne.NumeroGestion(dossier.Gestion)}", ida.ToString(CultureInfo.InvariantCulture),
@@ -1285,6 +1350,16 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
             """, ct, new SqlParameter("@d", dossier));
         if (!await r.ReadAsync(ct)) return (null, null);
         return (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1).Date);
+    }
+
+    /// <summary>L'inscrit PM du dossier et sa dénomination (INSPM_DENOMINATION_USAGE) ; (null, "") sans inscrit PM.</summary>
+    private static async Task<(int? IdInscrit, string Denomination)> DenominationAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_ID_DSRCS", ct)) return (null, "");
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) INSPM_ID_INSPM, ISNULL(INSPM_DENOMINATION_USAGE, '') FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM
+            """, ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : (null, "");
     }
 
     /// <summary>Vrai si le journal d'annonces légales <paramref name="code"/> existe dans RIG v2 (JOURNAL_ANNONCES, R_JOURNALANN_VALEUR).</summary>
