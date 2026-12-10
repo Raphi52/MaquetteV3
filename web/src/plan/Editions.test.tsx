@@ -978,6 +978,20 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     expect(crans(rangs(r2.container)[0]!).map((b) => b.disabled)).toEqual([true, true, true])
   })
 
+  it("une édition de la base (case figée du canal « mode ») : son mode lu reste actif, ses crans inertes avec le motif ; la case Impression reste libre", () => {
+    // Le motif du C# (ModeEnvoiEdition.Fige, plan-b3a40c25 lot 3) : RIG v2 pose le mode a la creation de l'edition.
+    const motif = "Le mode d'envoi (Simple, LR, LRAR) ne se change pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition."
+    const { container, gestes } = rendre(lignes, false, 360, { figees: [{ ligne: 1, canal: 'mode', cibleSeule: false, motif }] })
+    const [martin] = rangs(container)
+    const crans = [...martin!.querySelectorAll('[role="radio"]')] as HTMLButtonElement[]
+    expect(crans.map((b) => [b.textContent, b.getAttribute('aria-checked'), b.disabled, b.title.endsWith(motif)]))
+      .toEqual([['Simple', 'false', true, true], ['LR', 'false', true, true], ['LRAR', 'true', true, true]])
+    fireEvent.click(crans[0]!)
+    // Jumeau : l'interrupteur de l'Impression de la meme ligne, lui, n'est pas fige.
+    fireEvent.click(martin!.querySelector('[role="switch"]')!)
+    expect(gestes()).toEqual([['editionModifier', { ligne: 1, canal: 'imp', coche: false }]])
+  })
+
   it("une case vide montre un tiret « — » qui ouvre son champ au clic ; une case qui a une valeur ou une coche n'en a pas", () => {
     const { container } = rendre(editions)
     const [procureur, sivera] = rangs(container)

@@ -1256,11 +1256,17 @@ internal static class Programme
                  ]) && D().Editions.All(e => !e.EstGroupe && e.Detail is not null),
             $"les lignes sont les editions en attente lues, une par edition, dans l'ordre de la file ({string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
         Exiger(D().EditionsFigees.Select(f => $"{f.Ligne}{f.Canal}{(f.CibleSeule ? "*" : "")}")
-                 .SequenceEqual(["0imp*", "0trib", "1imp", "1cof", "1mel", "1trib", "2trib"]),
-            $"figees : l'imprimante d'une edition groupee (cible seule), tout d'une edition en cours, le Tribunal digital toujours ({string.Join(" ", D().EditionsFigees.Select(f => $"{f.Ligne}{f.Canal}"))})");
-        Exiger(D().EditionsFigees[2].Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
+                 .SequenceEqual(["0imp*", "0mode", "0trib", "1imp", "1cof", "1mel", "1trib", "2mode", "2trib"]),
+            $"figees : l'imprimante d'une edition groupee (cible seule), tout d'une edition en cours, le mode d'envoi et le Tribunal digital toujours ({string.Join(" ", D().EditionsFigees.Select(f => $"{f.Ligne}{f.Canal}"))})");
+        Exiger(D().EditionsFigees.First(f => f.Ligne == 1).Motif == "En cours de traitement par la chaîne d'édition de RIG v2 (phase « 4 - Impression en cours... ») : rien n'y est modifiable."
                && D().EditionsFigees[0].Motif.StartsWith("Déjà dans le groupe d'impression G12", StringComparison.Ordinal),
             "chaque case figee dit pourquoi (phase en cours, groupe d'impression)");
+        // Le mode d'envoi (plan-b3a40c25 lot 3) : celui que la lecture traduit du masque de RIG v2 arrive sur la ligne ; son choix est fige,
+        // avec le motif du refus du serveur, mot pour mot (RIG v2 le pose a la creation de l'edition).
+        Exiger(D().Editions.Select(e => e.ModeEnvoi).SequenceEqual(["simple", "simple", "lrar"])
+               && D().EditionsFigees.Where(f => f.Canal == "mode").All(f => f.Motif == "Le mode d'envoi (Simple, LR, LRAR) ne se change pas sur une "
+                                                                                      + "édition déjà en file : RIG v2 le pose à la création de l'édition."),
+            $"le mode d'envoi lu arrive sur la ligne, son choix fige avec le motif du serveur ({string.Join(", ", D().Editions.Select(e => e.ModeEnvoi))})");
         // Ajouter et retirer un destinataire, branches sur la base (plan-b3b4f134 lot 4) : le bouton propose les destinataires que rend la
         // lecture (lot 2), dans son ordre, avec leur fiche ; seule l'edition que la lecture dit Supprimable a sa corbeille, les autres
         // disent le motif du serveur (RIG v2, IsEditionSupprimable). Le geste sur une ligne non supprimable ne retire rien.
@@ -1345,9 +1351,11 @@ internal static class Programme
         Agir("editionModifier", new { ligne = 1, canal = "imp", mode = "lrar" });
         Exiger(D().Editions[1] == avantModeFige && avantModeFige.ModeEnvoi == "simple",
             $"le mode d'envoi d'une case Impression figee (edition en cours) ne change pas ({D().Editions[1].ModeEnvoi})");
-        Agir("editionModifier", new { ligne = 2, canal = "imp", mode = "lrar" });
+        // Lot 3 : sur une edition de la base, meme libre, le mode lu ne change pas (fige, CanalModeEnvoi) ; ses exemplaires, si (ligne 0,
+        // plus haut). Le jumeau ou il change : la demonstration (cran LRAR, plus haut).
+        Agir("editionModifier", new { ligne = 2, canal = "imp", mode = "lr" });
         Exiger(D().Editions[2] is { ModeEnvoi: "lrar", CoffreFort: false, Imprimer: true },
-            $"jumeau : le mode d'envoi d'une edition libre se change ({D().Editions[2].ModeEnvoi})");
+            $"le mode d'envoi d'une edition de la base, meme libre, ne change pas : RIG v2 le pose a sa creation ({D().Editions[2].ModeEnvoi})");
 
         // --- D. Envoyer, REFUSE par le serveur : son message mot pour mot, rien n'est relu, les changements restent.
         serveur.Refus = "Aucun lot « AMIJUD » ouvert dans les éditions différées : l'édition « Avis aux creanciers » ne peut pas y être rangée (rien n'est créé ici).";
@@ -1384,7 +1392,7 @@ internal static class Programme
         Agir("editionModifier", new { ligne = 0, canal = "mel", coche = false });
         Agir("ouvrirNumero", "004176");
         Agir("ouvrirNumero", "2000B00131");
-        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 2 && D().EditionsFigees.Length == 7,
+        Exiger(D().Editions[0] is { EnvoiParMail: false } && serveur.Lectures().Length == 2 && D().EditionsFigees.Length == 9,
             "les changements non envoyes tiennent quand on quitte l'affaire et qu'on y revient (pas de relecture)");
 
         // --- F2. AJOUTER ET RETIRER UN DESTINATAIRE sur la base (plan-b3b4f134 lot 4) : rien n'est ecrit avant Envoyer, qui poste
@@ -1417,7 +1425,7 @@ internal static class Programme
         Exiger(D().EditionsAvis == "1 édition ajoutée, 1 édition retirée." && serveur.Lectures().Length == 3
                && D().Editions.Select(e => e.Destinataire).SequenceEqual(["BODACC", "Me SERRANO Philippe", "URSSAF Rhône-Alpes"])
                && D().Editions.All(e => !e.Nouvelle && !e.Retiree) && D().Editions[2].NonSupprimable is null
-               && D().EditionsFigees.All(f => f.Ligne < 2 || f.Canal == "trib"),
+               && D().EditionsFigees.All(f => f.Ligne < 2 || f.Canal is "trib" or "mode"),
             $"la file relue : la ligne ajoutee revient de la base, retirable, ses cases libres ; la retiree a disparu ({D().EditionsAvis} ; "
             + $"{string.Join(" / ", D().Editions.Select(e => e.Destinataire))})");
         Exiger(D().Editions[2].Detail?.AdressePostale == "6 rue du 19 Mars 1962\n38000 GRENOBLE",
@@ -1578,7 +1586,7 @@ internal static class Programme
             Edition(102, "PT", "4 - Impression en cours...", true, "BODACC", "Annonce BODACC", "G12",
                     new(true, 1, @"\\srv-print\IMP1", false, false), new(false, "", "", false), new(false, "", "", false), new(false, "", "", false), MotifEnCours),
             Edition(103, "C", "2 - Création", false, "Me SERRANO Philippe", "Jugement d'ouverture", "",
-                    new(true, 2, @"\\srv-print\IMP2", true, true), new(true, "3801_MANDATAIRE", "Mandat", true), new(false, "", "", true),
+                    new(true, 2, @"\\srv-print\IMP2", true, true, "lrar"), new(true, "3801_MANDATAIRE", "Mandat", true), new(false, "", "", true),
                     new(true, "429460983", "Jugement", true), MotifCoffre),
         ];
 
