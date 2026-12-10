@@ -60,6 +60,36 @@ export interface PaletteVue {
   /** « Sur ce dossier » : les actions de la barre de l'affaire ouverte pour ce qui est tape,
    *  en tete (RecherchePalette.Actions) ; vide hors affaire. Entree joue « actionDossier ». */
   actions: ActionPaletteVue[]
+  /** « Dans tous les greffes » : la recherche nationale du serveur (Pont/RechercheNationale.cs) ;
+   *  null sans serveur ou sous deux caracteres. */
+  nationale: NationalePaletteVue | null
+}
+/** La section « Dans tous les greffes » (Pont/RechercheNationale.cs). */
+export interface NationalePaletteVue {
+  /** Le choix des greffes : « Dans tous les greffes », « Dans 2 greffes », « Dans le greffe DEV ». */
+  titre: string
+  /** attente : frappe pas encore posee ou reponse pas arrivee ; indisponible : index ou serveur muet. */
+  etat: 'attente' | 'pret' | 'indisponible'
+  motif: string | null
+  cause: string | null
+  /** Les greffes visibles, coches ou non ; vide tant que le serveur ne les a pas dits. */
+  greffes: GreffeNationalVue[]
+  /** La plus exacte d'abord (l'ordre du serveur). */
+  fiches: FicheNationale[]
+}
+export interface GreffeNationalVue { code: string, coche: boolean }
+/** Une fiche de l'index national (Contrats/Socle/RechercheNationale.cs, FicheNationale). */
+export interface FicheNationale {
+  id: string
+  greffe: string
+  /** entreprise, etablissement, partie, dirigeant, dossier_judiciaire. */
+  type: string
+  libelle: string
+  siren: string | null
+  numero: string | null
+  ville: string | null
+  /** exact, debut ou approchant. */
+  correspondance: string
 }
 /** Une action de la barre du dossier proposee par la palette (Pont/PlanTravailPalette.cs). */
 export interface ActionPaletteVue {

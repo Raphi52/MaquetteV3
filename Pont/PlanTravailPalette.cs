@@ -31,6 +31,8 @@ namespace RigV3Desktop.Pont;
 /// <param name="Actions">« Sur ce dossier » : les actions de la barre de l'affaire OUVERTE pour ce
 /// qui est tape (RecherchePalette.Actions), en tete de la palette ; vide hors affaire et dans la
 /// page « Recherche ». Entree en joue une par le geste de la barre, « actionDossier ».</param>
+/// <param name="Nationale">« Dans tous les greffes » : la recherche nationale du serveur (RechercheNationale.cs) ; null
+/// sans serveur ou sous deux caracteres.</param>
 public sealed record PaletteVue(string Texte, string Filtre, FiltrePaletteVue[] Filtres, AgentPaletteVue Moi,
                                 AgentPaletteVue[] Agents, TravailPaletteVue[] Travail, int TravailTrouve,
                                 PiecePaletteVue[] Pieces, string DossierDesPieces, string NumeroDesPieces,
@@ -38,7 +40,7 @@ public sealed record PaletteVue(string Texte, string Filtre, FiltrePaletteVue[] 
                                 BilanPaletteVue Bilan, string? SirenInconnu,
                                 EcranPaletteVue[] Ecrans, ElementPaletteVue[] Elements, bool Ancree,
                                 DepotPaletteVue[] Depots, string? Avis,
-                                ActionPaletteVue[] Actions);
+                                ActionPaletteVue[] Actions, NationalePaletteVue? Nationale);
 /// <summary>Une action de la barre du dossier, proposee par la palette (Metier/ActionsDossier.cs).</summary>
 /// <param name="Verbe">Son groupe dans la barre (« Facturer »).</param>
 /// <param name="Touche">Sa lettre : hors de la palette, elle la joue aussi ; nulle si elle n'en a pas.</param>
@@ -149,6 +151,9 @@ public sealed partial class SessionPlanTravail
                 AvisPageRecherche = null;
                 ChercherDossierRcs(PageRechercheTexte);
                 break;
+            // La frappe s'est posee (la page attend 250 ms) : la recherche nationale part (RechercheNationale.cs).
+            case "paletteNationale": ChercherNationale(Texte(valeur)); break;
+            case "paletteGreffes": ChoisirGreffesNationaux(Lire<string[]>(valeur), PaletteOuverte ? PaletteTexte : PageRechercheTexte); break;
             case "rechercheJoindre":
             {
                 var g = Lire<GesteJoindre>(valeur);
@@ -223,7 +228,7 @@ public sealed partial class SessionPlanTravail
     private void OuvrirPageRecherche() => OuvrirProc(new Proc(CodePageRecherche, "Recherche"));
 
     /// <summary>La recherche de la palette et de la page : le travail, les ecrans, l'arbre,
-    /// le texte des pieces, hors du greffe.</summary>
+    /// le texte des pieces, hors du greffe, et dans tous les greffes.</summary>
     private PaletteVue Recherche(string texteTape, string filtre, bool ancree, bool page)
     {
         var compte = Accueil.CompteCourant;
@@ -313,7 +318,8 @@ public sealed partial class SessionPlanTravail
             page || DossierOuvert is not { } ouvert ? []
                 : [.. RecherchePalette.Actions(texte, ActionsDisponibles(ouvert))
                       .Select(a => new ActionPaletteVue(a.Code, a.Verbe, a.Libelle, a.Touche?.ToString(), a.Detail,
-                                                        !a.EstLocale, TexteACopier(a, ouvert)))]);
+                                                        !a.EstLocale, TexteACopier(a, ouvert)))],
+            VueNationale(texte));
     }
 
     // ================= Joindre une piece a un depot (liseuse de la page « Recherche ») =================

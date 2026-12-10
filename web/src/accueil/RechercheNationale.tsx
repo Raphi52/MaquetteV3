@@ -1,0 +1,122 @@
+// « DANS TOUS LES GREFFES » : la recherche nationale dans la recherche de l'accueil (la palette
+// accrochee a sa barre, composants/Palette.tsx) et dans la page « Recherche » (ecrans/EcranRecherche.tsx).
+// Pilote plan-d1422f81, lot 3 (10/12/2026) ; mode d'emploi : docs/recherche-nationale.md.
+//
+// La recherche est faite par le SERVEUR (route /recherche/nationale, Pont/RechercheNationale.cs) : il
+// decide quels greffes le greffe de l'agent voit, l'ecran n'en sait rien. Ce fichier tient ce qui est
+// affichage et frappe :
+//   - la frappe ne part pas a chaque touche : elle part quand elle se pose (DELAI_NATIONALE), et
+//     seulement a partir de deux caracteres ;
+//   - le choix des greffes : tous, un, ou quelques-uns coches (retenu par le C#) ;
+//   - ce que dit la section quand elle n'a pas de fiche : recherche en cours, index ou serveur
+//     indisponible, aucune fiche -- jamais une section vide.
+
+import { useEffect, useRef } from 'react'
+import type { FicheNationale, GestePlan, NationalePaletteVue } from '../plan/types'
+
+/** La frappe part vers le serveur quand elle s'est posee depuis ce delai (ms). */
+export const DELAI_NATIONALE = 250
+
+/** En dessous, rien ne part (RoutesRechercheNationale.LongueurMin du serveur). */
+export const LONGUEUR_MIN_NATIONALE = 2
+
+/** Remonte « paletteNationale » avec le texte quand la frappe s'est posee : une touche tapee avant
+ *  le delai annule l'envoi precedent. Seul le TEXTE relance le minuteur : la vue qui revient du C#
+ *  (et un nouveau `plan`) ne le relance pas, sinon chaque reponse redemanderait la recherche. */
+export function useRechercheNationale(texte: string, plan: GestePlan): void {
+  const t = texte.trim()
+  const gestePlan = useRef(plan)
+  gestePlan.current = plan
+  useEffect(() => {
+    if (t.length < LONGUEUR_MIN_NATIONALE) return
+    const minuteur = window.setTimeout(() => gestePlan.current('paletteNationale', t), DELAI_NATIONALE)
+    return () => window.clearTimeout(minuteur)
+  }, [t])
+}
+
+const TYPES: Record<string, string> = {
+  entreprise: 'Entreprise', etablissement: 'Etablissement', dirigeant: 'Dirigeant', partie: 'Partie',
+  dossier_judiciaire: 'Dossier judiciaire',
+}
+
+const CORRESPONDANCES: Record<string, string> = { exact: 'exact', debut: 'debut de mot', approchant: 'approchant' }
+
+/** « 421760612 » → « 421 760 612 » ; un autre numero reste tel quel. */
+export function sirenLisible(siren: string): string {
+  return /^\d{9}$/.test(siren) ? `${siren.slice(0, 3)} ${siren.slice(3, 6)} ${siren.slice(6)}` : siren
+}
+
+/** La deuxieme ligne d'une fiche : son type, son SIREN, son numero, sa ville. */
+export function detailFiche(f: FicheNationale): string {
+  return [
+    TYPES[f.type] ?? f.type,
+    f.siren ? `SIREN ${sirenLisible(f.siren)}` : '',
+    f.numero ? `n° ${f.numero}` : '',
+    f.ville ?? '',
+  ].filter((x) => x.length > 0).join(' · ')
+}
+
+/** Le genre de correspondance, en mots : exact, debut de mot, approchant. */
+export function correspondanceLisible(c: string): string {
+  return CORRESPONDANCES[c] ?? c
+}
+
+/** Ce que veut dire le genre de correspondance, pour l'apercu. */
+export function correspondanceExpliquee(c: string): string {
+  switch (c) {
+    case 'exact': return 'Chaque mot tape est dans la fiche, accents et casse ignores.'
+    case 'debut': return 'Chaque mot tape commence un mot de la fiche.'
+    case 'approchant': return 'Trouvee a une ou deux fautes pres.'
+    default: return ''
+  }
+}
+
+/** Les greffes a interroger : « Tous », puis un bouton par greffe visible. Depuis « Tous », un clic
+ *  ne garde que ce greffe ; ensuite un clic en ajoute ou en retire un ; retirer le dernier revient a
+ *  tous. */
+export function ChoixGreffes({ nationale, plan, apres }: { nationale: NationalePaletteVue, plan: GestePlan, apres?: () => void }) {
+  const greffes = nationale.greffes
+  if (greffes.length < 2) return null
+  const coches = greffes.filter((g) => g.coche).map((g) => g.code)
+  const tous = coches.length === greffes.length
+  const choisir = (codes: string[]) => {
+    plan('paletteGreffes', codes.length === greffes.length ? [] : codes)
+    apres?.()
+  }
+  const basculer = (code: string) => {
+    if (tous) { choisir([code]); return }
+    const suivants = coches.includes(code) ? coches.filter((c) => c !== code) : [...coches, code]
+    choisir(suivants.length === 0 ? [] : suivants)
+  }
+  return (
+    <span className="rig-nationale__greffes" role="group" aria-label="Greffes interroges">
+      <button type="button" tabIndex={-1} aria-pressed={tous}
+              className={'rig-nationale__greffe' + (tous ? ' rig-nationale__greffe--coche' : '')}
+              onClick={() => choisir([])}>Tous</button>
+      {greffes.map((g) => (
+        <button key={g.code} type="button" tabIndex={-1} aria-pressed={!tous && g.coche}
+                className={'rig-nationale__greffe' + (!tous && g.coche ? ' rig-nationale__greffe--coche' : '')}
+                onClick={() => basculer(g.code)}>{g.code}</button>
+      ))}
+    </span>
+  )
+}
+
+/** La ligne de la section quand elle n'a pas de fiche a montrer ; null quand elle en a. */
+export function EtatNationale({ nationale }: { nationale: NationalePaletteVue }) {
+  if (nationale.etat === 'indisponible') {
+    return (
+      <div className="rig-nationale__etat rig-nationale__etat--panne" role="status">
+        <span className="rig-palette__t1">{nationale.motif}</span>
+        {nationale.cause && <span className="rig-palette__t2" title={nationale.cause}>{nationale.cause}</span>}
+      </div>
+    )
+  }
+  if (nationale.etat === 'attente') {
+    return <div className="rig-nationale__etat" role="status"><span className="rig-palette__t2">Recherche en cours…</span></div>
+  }
+  if (nationale.fiches.length === 0) {
+    return <div className="rig-nationale__etat" role="status"><span className="rig-palette__t2">Aucune fiche dans ces greffes.</span></div>
+  }
+  return null
+}

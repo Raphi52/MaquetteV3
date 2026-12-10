@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
 
@@ -35,7 +36,7 @@ internal static class Programme
         var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
         var etatBanc = Path.Combine(Path.GetTempPath(), "rigv3-palette-" + Guid.NewGuid().ToString("N") + ".json");
         Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
-        try { Jouer(); JouerDossiersDeLaBase(); }
+        try { Jouer(); JouerDossiersDeLaBase(); JouerTousLesGreffes(); }
         finally
         {
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
@@ -610,6 +611,164 @@ internal static class Programme
 
         foreach (var s in new[] { sans, plan, demain }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
         AffairesOuvertes.Oublier();
+    }
+
+    // ============================================================ DANS TOUS LES GREFFES (pilote plan-d1422f81, lot 3)
+    // Avec le serveur, la frappe posee (« paletteNationale », envoye par la page 250 ms apres la derniere touche) part vers
+    // la route /recherche/nationale/{greffe de la session} ; la section « Dans tous les greffes » de la palette et de la page
+    // « Recherche » montre les fiches dans l'ordre du serveur, ou dit qu'elle attend, ou que l'index ou le serveur ne
+    // repond pas. Le faux serveur rend ce que rend la route du lot 2 (Contrats/Socle/RechercheNationale.cs) pour
+    // « rognart myriame » et « pourtoyen georges », depuis le greffe 3801 (nomme DEV dans l'index).
+
+    private static void JouerTousLesGreffes()
+    {
+        var serveur = new FauxServeurNational();
+        var client = new ClientServeur(new Uri("http://faux-serveur/"), serveur);
+
+        // --- A. Sans serveur : pas de section, rien ne part.
+        var sans = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (null, Greffe) };
+        sans.Initialiser();
+        sans.Agir("paletteOuvrir", Valeur(null));
+        sans.Agir("paletteTexte", Valeur("rognart myriame"));
+        sans.Agir("paletteNationale", Valeur("rognart myriame"));
+        Exiger(sans.Vue().Palette is { Nationale: null } && serveur.Requetes.Count == 0,
+            "sans serveur : pas de section « Dans tous les greffes », aucun appel");
+
+        var plan = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
+        plan.Initialiser();
+        void Agir(string geste, object? valeur = null) => plan.Agir(geste, Valeur(valeur));
+        NationalePaletteVue? N() => plan.Vue().Palette?.Nationale;
+        void Attendre() => plan.RechercheNationaleEnCours.GetAwaiter().GetResult();
+
+        // --- B. Pendant la frappe : la section attend, rien n'est parti ; sous deux caracteres, pas de section.
+        Agir("paletteOuvrir");
+        Agir("paletteTexte", "r");
+        Agir("paletteNationale", "r");
+        Exiger(N() is null && serveur.Requetes.Count == 0, "un caractere : pas de section, rien ne part vers les greffes");
+        Agir("paletteTexte", "rognart myriame");
+        Exiger(N() is { Etat: "attente", Titre: "Dans tous les greffes", Fiches.Length: 0 } && serveur.Requetes.Count == 0,
+            $"la frappe pas encore posee : « recherche en cours », aucun appel par touche ({N()?.Etat}, {serveur.Requetes.Count} appel(s))");
+
+        // --- C. La frappe posee : la route, et les fiches dans l'ordre du serveur.
+        Agir("paletteNationale", "rognart myriame");
+        Attendre();
+        var n = N();
+        Exiger(serveur.Requetes.SequenceEqual(["GET /recherche/nationale/3801/greffes", "GET /recherche/nationale/3801?q=rognart myriame"]),
+            $"les greffes visibles, puis la recherche depuis le greffe de la session ({string.Join(" | ", serveur.Requetes)})");
+        Exiger(n is { Etat: "pret", Titre: "Dans tous les greffes" }
+               && n.Fiches.Select(f => f.Id).SequenceEqual(["RECETTE-DIRIGEANT-779", "DEV-PARTIE-12", "ST_ETIENNE_QUALIF-ENTREPRISE-5"])
+               && n.Fiches[0] is { Greffe: "RECETTE", Type: "dirigeant", Libelle: "ROGNARD Myriame", Correspondance: "approchant" },
+            $"les fiches de trois greffes, la plus exacte d'abord, telles que le serveur les rend ({string.Join(" | ", n?.Fiches.Select(f => f.Id) ?? [])})");
+        Exiger(n is not null && n.Greffes.Select(g => (g.Code, g.Coche)).SequenceEqual([("DEV", true), ("RECETTE", true), ("ST_ETIENNE_QUALIF", true)]),
+            "le choix offert : les trois greffes visibles, tous coches");
+        Agir("paletteTexte", "rognart myriam");
+        Agir("paletteTexte", "rognart myriame");
+        Agir("paletteNationale", "rognart myriame");
+        Attendre();
+        Exiger(serveur.Requetes.Count == 2 && N() is { Etat: "pret", Fiches.Length: 3 }, "un texte deja cherche ne repart pas : la reponse est gardee");
+
+        // --- D. Un seul greffe : la recherche repart aussitot sur lui, et le choix est retenu pour la suivante.
+        Agir("paletteGreffes", new[] { "st_etienne_qualif" });
+        Attendre();
+        Exiger(serveur.Requetes.LastOrDefault() == "GET /recherche/nationale/3801?q=rognart myriame&greffes=ST_ETIENNE_QUALIF"
+               && N() is { Etat: "pret", Titre: "Dans le greffe ST_ETIENNE_QUALIF" } un
+               && un.Fiches.All(f => f.Greffe == "ST_ETIENNE_QUALIF")
+               && un.Greffes.Single(g => g.Coche).Code == "ST_ETIENNE_QUALIF",
+            $"un greffe coche : la route ne porte que lui, le titre le dit ({serveur.Requetes.LastOrDefault()} ; {N()?.Titre})");
+        Agir("paletteTexte", "pourtoyen georges");
+        Agir("paletteNationale", "pourtoyen georges");
+        Attendre();
+        Exiger(serveur.Requetes.LastOrDefault() == "GET /recherche/nationale/3801?q=pourtoyen georges&greffes=ST_ETIENNE_QUALIF"
+               && N() is { Fiches: [{ Libelle: "POURTOYAN Georges" }, ..] },
+            "le choix est retenu d'une recherche a l'autre");
+        Agir("paletteGreffes", new[] { "DEV", "RECETTE", "ST_ETIENNE_QUALIF" });
+        Attendre();
+        Exiger(serveur.Requetes.LastOrDefault() == "GET /recherche/nationale/3801?q=pourtoyen georges" && N()?.Titre == "Dans tous les greffes",
+            "les trois coches valent « tous » : la route sans filtre");
+
+        // --- E. L'index ne repond pas (503) : la section le dit, et retaper relance.
+        var avant = serveur.Requetes.Count;
+        Agir("paletteTexte", "index en panne");
+        Agir("paletteNationale", "index en panne");
+        Attendre();
+        Exiger(N() is { Etat: "indisponible", Fiches.Length: 0, Motif: "Recherche dans les greffes indisponible : l index ne repond pas" } p
+               && p.Cause!.Contains("127.0.0.1:9200 est injoignable", StringComparison.Ordinal),
+            $"index muet : une ligne qui le dit, avec la cause du serveur ({N()?.Motif} / {N()?.Cause})");
+        Agir("paletteNationale", "index en panne");
+        Attendre();
+        Exiger(serveur.Requetes.Count == avant + 2, "une recherche en panne n'est pas gardee : la redemander la relance");
+
+        // --- F. Le serveur ne repond pas : la section le dit.
+        Agir("paletteTexte", "serveur muet");
+        Agir("paletteNationale", "serveur muet");
+        Attendre();
+        Exiger(N() is { Etat: "indisponible", Motif: "Recherche dans les greffes indisponible : le serveur ne repond pas", Fiches.Length: 0 },
+            $"serveur injoignable : une ligne qui le dit ({N()?.Motif})");
+
+        // --- G. La page « Recherche » porte la meme section.
+        Agir("paletteTexte", "rognart myriame");
+        Agir("paletteEnPage");
+        var page = plan.Vue().Proc?.Ecran.Recherche?.Nationale;
+        Exiger(page is { Etat: "pret", Fiches.Length: 3 }, $"la page « Recherche » montre les memes fiches ({page?.Etat}, {page?.Fiches.Length})");
+        Exiger(serveur.Requetes.All(r => r.StartsWith("GET ", StringComparison.Ordinal)), "lecture seule : aucune ecriture vers le serveur");
+
+        foreach (var s in new[] { sans, plan }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    /// <summary>La route du lot 2 telle que la palette la lit : les greffes visibles depuis 3801 (DEV), trois fiches pour
+    /// « rognart myriame » (une par greffe), une pour « pourtoyen georges », un 503 de l'index et un serveur muet.</summary>
+    private sealed class FauxServeurNational : HttpMessageHandler
+    {
+        public List<string> Requetes { get; } = [];
+
+        private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+        private static readonly FicheNationale[] Rognart =
+        [
+            new("RECETTE-DIRIGEANT-779", "RECETTE", "dirigeant", "ROGNARD Myriame", null, "2019B00456", null, "approchant"),
+            new("DEV-PARTIE-12", "DEV", "partie", "ROGNARD Myriam", null, null, null, "approchant"),
+            new("ST_ETIENNE_QUALIF-ENTREPRISE-5", "ST_ETIENNE_QUALIF", "entreprise", "ROGNARD SARL", "517528204", null, "SAINT-ETIENNE", "approchant"),
+        ];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            var chemin = requete.RequestUri!.AbsolutePath;
+            var question = System.Web.HttpUtility.ParseQueryString(requete.RequestUri.Query);
+            var q = question["q"] ?? "";
+            var greffes = question["greffes"];
+            Requetes.Add($"{requete.Method} {chemin}{(q.Length > 0 ? "?q=" + q : "")}{(greffes is null ? "" : "&greffes=" + greffes)}");
+            if (requete.Method != HttpMethod.Get) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.MethodNotAllowed));
+            if (chemin == "/recherche/nationale/3801/greffes")
+                return Task.FromResult(Reponse(new GreffesNationaux("DEV",
+                [
+                    new GreffeVisible("DEV", ["entreprise", "etablissement", "dirigeant", "partie", "dossier_judiciaire"]),
+                    new GreffeVisible("RECETTE", ["entreprise", "etablissement", "dirigeant", "partie", "dossier_judiciaire"]),
+                    new GreffeVisible("ST_ETIENNE_QUALIF", ["entreprise", "etablissement", "dirigeant", "partie", "dossier_judiciaire"]),
+                ])));
+            if (chemin != "/recherche/nationale/3801") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            string[] filtre = greffes is null ? ["DEV", "RECETTE", "ST_ETIENNE_QUALIF"] : greffes.Split(',');
+            FicheNationale[] fiches;
+            switch (q)
+            {
+                case "rognart myriame": fiches = Rognart; break;
+                case "pourtoyen georges":
+                    fiches = [new("ST_ETIENNE_QUALIF-ENTREPRISE-9", "ST_ETIENNE_QUALIF", "entreprise", "POURTOYAN Georges", "421760612", null, null, "approchant")];
+                    break;
+                case "index en panne":
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    {
+                        Content = new StringContent(JsonSerializer.Serialize(new RefusGreffe(
+                            "Recherche nationale indisponible : le moteur de recherche http://127.0.0.1:9200 est injoignable (refus)."), Json),
+                            Encoding.UTF8, "application/json"),
+                    });
+                case "serveur muet": throw new HttpRequestException("Aucune connexion n'a pu etre etablie (faux serveur).");
+                default: fiches = []; break;
+            }
+            return Task.FromResult(Reponse(new ResultatRechercheNationale(q, filtre, [.. fiches.Where(f => filtre.Contains(f.Greffe))])));
+        }
+
+        private static HttpResponseMessage Reponse<T>(T corps)
+            => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(corps, Json), Encoding.UTF8, "application/json") };
     }
 
     /// <summary>Le serveur de RIG tel que l'ecran « Dossier RCS » le lit (RoutesEcransGeneres.Lignes et .Fiche), pour deux
