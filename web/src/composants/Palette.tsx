@@ -23,15 +23,23 @@
 // 20/11/2026) : sur une affaire ouverte, les actions de sa barre viennent EN
 // TETE, filtrees par le C# (RecherchePalette.Actions) ; Entree en joue une
 // comme la barre (jouerAction : le geste « actionDossier », ou la copie).
+//
+// « DANS TOUS LES GREFFES » (pilote plan-d1422f81, lot 3, 10/12/2026) : les fiches que le serveur
+// trouve dans l'index des greffes visibles (accueil/RechercheNationale.tsx) ; la frappe part quand
+// elle se pose, et la section dit toujours ou elle en est (en cours, indisponible, aucune fiche).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
+import {
+  ChoixGreffes, correspondanceExpliquee, correspondanceLisible, detailFiche, EtatNationale, sirenLisible, useRechercheNationale,
+} from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
 import { Exemple } from '../ecrans/formes/commun'
 import { jouerAction } from '../plan/ActionsDossier'
 import type {
-  ActionPaletteVue, ElementPaletteVue, EcranPaletteVue, GestePlan, HorsGreffePaletteVue, PaletteVue, PiecePaletteVue, TravailPaletteVue,
+  ActionPaletteVue, ElementPaletteVue, EcranPaletteVue, FicheNationale, GestePlan, HorsGreffePaletteVue, NationalePaletteVue, PaletteVue,
+  PiecePaletteVue, TravailPaletteVue,
 } from '../plan/types'
 
 // ---------------------------------------------------------------- texte
@@ -126,8 +134,11 @@ type Element =
   | { sorte: 'annonce', a: AnnonceBodacc, exemple: boolean }
   | { sorte: 'hors', h: HorsGreffePaletteVue }
   | { sorte: 'siren', siren: string }
+  | { sorte: 'fiche', f: FicheNationale }
 
-interface Groupe { titre: string, compte?: number, elements: Element[] }
+/** droite : ce qui se pose au bout du titre (le choix des greffes) ; etat : la ligne dite quand le
+ *  groupe n'a pas d'element a montrer (recherche en cours, indisponible). */
+interface Groupe { titre: string, compte?: number, elements: Element[], droite?: ReactNode, etat?: ReactNode }
 
 interface Geste { groupe: string, libelle: string, detail?: string, touche?: string, faire: () => void }
 
@@ -185,6 +196,9 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   const texte = vue.texte.trim()
   const cherchees = useAnnoncesCherchees(texte)
   const annonces = useMemo(() => cherchees.annonces.filter((a) => annonceRepond(a, texte)), [cherchees, texte])
+  // La frappe en cours (pas la vue du C#, en retard d'une touche) part vers les greffes quand elle se pose.
+  useRechercheNationale(saisie, plan)
+  const nationale = vue.nationale
 
   const groupes: Groupe[] = []
   // Sur l'affaire ouverte, ce qu'on peut y faire passe devant ce qu'on peut y chercher.
@@ -210,12 +224,22 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         elements: [...avis.map((p): Element => ({ sorte: 'piece', p })), ...annonces.map((a): Element => ({ sorte: 'annonce', a, exemple: cherchees.exemple }))],
       })
     }
+    if (nationale) {
+      groupes.push({
+        titre: nationale.titre, ...(nationale.etat === 'pret' ? { compte: nationale.fiches.length } : {}),
+        elements: nationale.fiches.map((f) => ({ sorte: 'fiche', f })),
+        droite: <ChoixGreffes nationale={nationale} plan={plan} apres={() => { choisir(0); champ.current?.focus() }} />,
+        etat: <EtatNationale nationale={nationale} />,
+      })
+    }
     if (vue.sirenInconnu) groupes.push({ titre: 'Que faire de ce SIREN', elements: [{ sorte: 'siren', siren: vue.sirenInconnu }] })
     if (vue.horsGreffe.length > 0) groupes.push({ titre: 'Hors du greffe', compte: vue.horsGreffe.length, elements: vue.horsGreffe.map((h) => ({ sorte: 'hors', h })) })
   }
   const elements = groupes.flatMap((g) => g.elements)
   const rien = texte.length > 0 && vue.travail.length === 0 && vue.pieces.length === 0 && annonces.length === 0
     && vue.ecrans.length === 0 && vue.elements.length === 0 && vue.actions.length === 0
+    // Les greffes n'ont pas encore repondu, ne repondent pas, ou ont trouve : ce n'est pas « aucun resultat ».
+    && (nationale === null || (nationale.etat === 'pret' && nationale.fiches.length === 0))
   const index = Math.min(choisi, Math.max(elements.length - 1, 0))
   const courant: Element | undefined = elements[index]
 
@@ -288,6 +312,14 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
           { groupe: 'Faire', libelle: 'Ouvrir un dossier pour ce SIREN', detail: 'le SIREN est deja rempli', touche: 'Entree', faire: () => aller('siren', e.siren) },
           { groupe: 'Copier', libelle: 'Copier le SIREN', detail: e.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(e.siren, 'SIREN copie') },
         ]
+      case 'fiche': {
+        const f = e.f
+        const g: Geste[] = []
+        if (f.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: sirenLisible(f.siren), touche: 'Entree', faire: () => copierAvecAvis(f.siren!, 'SIREN copie') })
+        g.push({ groupe: 'Copier', libelle: 'Copier le nom', detail: f.libelle, ...(f.siren ? { touche: 'Ctrl C' } : { touche: 'Entree' }), faire: () => copierAvecAvis(f.libelle, 'nom copie') })
+        if (f.numero) g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: f.numero, faire: () => copierAvecAvis(f.numero!, 'n° copie') })
+        return g
+      }
     }
   }
 
@@ -429,7 +461,8 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
             )}
             {!enGestes && groupes.map((g) => (
               <div key={g.titre} className="rig-palette__groupe">
-                <div className="rig-palette__titre">{g.titre}{g.compte !== undefined && <b>{g.compte}</b>}</div>
+                <div className="rig-palette__titre">{g.titre}{g.compte !== undefined && <b>{g.compte}</b>}{g.droite}</div>
+                {g.etat}
                 {g.elements.map((el) => {
                   const i = elements.indexOf(el)
                   return (
@@ -465,7 +498,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               ? <ApercuBilan vue={vue} />
               : courant
                 ? <Apercu element={courant} vue={vue} saisie={texte} />
-                : <ApercuRien />}
+                : nationale && nationale.etat !== 'pret' ? <ApercuNationale nationale={nationale} /> : <ApercuRien />}
           </div>
         </div>
 
@@ -490,6 +523,7 @@ function libelleCourt(e: Element): string {
     case 'annonce': return `${e.a.numAnnonce} · ${e.a.typeAnnonce}`
     case 'hors': return e.h.source
     case 'siren': return e.siren
+    case 'fiche': return `${e.f.greffe} · ${e.f.libelle}`
   }
 }
 
@@ -590,6 +624,18 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes }: Propri
         <span className="rig-palette__touche">Entree</span>
       </>
       break
+    case 'fiche':
+      // Le greffe en pastille, le genre de correspondance discret au bout.
+      corps = <>
+        <Picto nom="hors" />
+        <span className="rig-palette__texte">
+          <span className="rig-palette__t1"><Surligne texte={e.f.libelle} saisie={saisie} /></span>
+          <span className="rig-palette__t2">{detailFiche(e.f)}</span>
+        </span>
+        <span className="rig-palette__etat">{e.f.greffe}</span>
+        <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(e.f.correspondance)}</span>
+      </>
+      break
   }
   return (
     <div className={'rig-palette__ligne' + (choisie ? ' rig-palette__ligne--choisie' : '')}
@@ -627,6 +673,21 @@ function ApercuBilan({ vue }: { vue: PaletteVue }) {
       <span><Picto nom="annonce" />Les annonces BODACC</span>
       <span><Picto nom="hors" />Hors du greffe : FIBEN, interdits de gerer, beneficiaires</span>
     </div>
+  </>
+}
+
+/** Rien a montrer pendant que les greffes cherchent, ou quand ils ne repondent pas : l'apercu le dit,
+ *  plutot que « rien trouve, verifie l orthographe ». */
+function ApercuNationale({ nationale }: { nationale: NationalePaletteVue }) {
+  return <>
+    <div className="rig-palette__titre">{nationale.titre}</div>
+    {nationale.etat === 'indisponible'
+      ? <>
+          <p className="rig-palette__para">{nationale.motif}</p>
+          {nationale.cause && <p className="rig-palette__para rig-palette__pale">{nationale.cause}</p>}
+          <p className="rig-palette__para">Retape la recherche pour la relancer.</p>
+        </>
+      : <p className="rig-palette__para">Recherche en cours dans les greffes…</p>}
   </>
 }
 
@@ -725,5 +786,15 @@ function Apercu({ element: e, vue, saisie }: { element: Element, vue: PaletteVue
         <div className="rig-palette__form"><span>SIREN</span><b>{e.siren}</b><span>Denomination</span><i></i><span>Forme</span><i></i></div>
         <div className="rig-palette__para">Entree ouvre l ecran avec le SIREN deja saisi.</div>
       </>
+    case 'fiche': {
+      const f = e.f
+      return <>
+        <div className="rig-palette__titre">Apercu · fiche du greffe {f.greffe}</div>
+        <div className="rig-palette__nom"><Surligne texte={f.libelle} saisie={saisie} /></div>
+        <div className="rig-palette__para">{detailFiche(f)}</div>
+        <div className="rig-palette__para">Correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
+        <div className="rig-palette__para rig-palette__pale">Trouvee dans l index des greffes que ton greffe peut voir.</div>
+      </>
+    }
   }
 }

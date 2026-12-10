@@ -105,7 +105,7 @@ Les autres codes du catalogue (droits 130, etc.) sont écrits par les domaines q
   effacement et toute insertion hors de la signature (contexte de session `rigv3.signature`). Dans le journal, seule la
   signature d'un événement non signé passe, et seule la purge (contexte `rigv3.purge-jet`) efface. C'est une garde
   contre l'erreur ; une altération faite malgré elle est **détectée** par le contrôle.
-- **Contrôle** (`ControleIntegrite.cs`, écran « Certification NF525 », route `POST …/chaines/controle`) : chaque maillon
+- **Contrôle** (`ControleIntegrite.cs`, route `POST …/chaines/controle`) : chaque maillon
   est vérifié avec la clé publique ; une signature qui ne correspond plus écrit un **90**, un trou un **95** ; les
   archives sont vérifiées (empreinte refaite, sceau, événement 30). La copie d'une base (tests, répétitions) se
   contrôle comme la base elle-même : l'anonymisation des copies, qui cassait leurs chaînes, a été retirée le
@@ -150,7 +150,7 @@ est un geste humain (comptable du greffe ou Amitel), jamais automatique.
 ## Suivi de certification à chaque version (SOC-019 CA03)
 
 - **Périmètre certifié** : les fichiers des fonctions décrites ici — `Serveur\Socle\Chaines\`,
-  `Base\migrations\SOC-018*`, `Contrats\Socle\Chaines.cs`, `Pont\EcranChaines.cs`, `web\src\ecrans\EcranChaines.tsx`,
+  `Base\migrations\SOC-018*`, `Contrats\Socle\Chaines.cs` (l'écran « Certification NF525 » est retiré de la V3 le 03/12/2026 avec son code),
   et, quand ils existeront, ceux des domaines qui signent (`Serveur\Facturation\`, `Base\migrations\FAC-*`). La liste
   est `SuiviCertification.Perimetre` (`Outils\Passage\Beta.cs`) ; le banc vérifie qu'elle vise des fichiers réels.
 - **Avant la livraison** d'une version : `RigV3.Passage certification suivi --version <v> --fichiers @changes.txt

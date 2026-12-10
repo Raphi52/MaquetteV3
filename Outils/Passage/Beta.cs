@@ -322,14 +322,14 @@ public static class CriteresBeta
 public static class SuiviCertification
 {
     /// <summary>Les fichiers des fonctions certifiees (chemins du depot, « / ») : chaines, signature, journal,
-    /// clotures, archive, purge ; et les futurs domaines qui signent (facturation, encaissements).</summary>
+    /// clotures, archive, purge ; et les futurs domaines qui signent (facturation, encaissements). L'ecran « Certification
+    /// NF525 » (Pont/EcranChaines.cs, web/src/ecrans/EcranChaines.tsx) n'y est plus : PROC_CERTIF est retire de la V3 le
+    /// 03/12/2026 avec son code (MenuAccueil.Retires, 4beff5fb).</summary>
     public static readonly IReadOnlyList<string> Perimetre =
     [
         "Serveur/Socle/Chaines/",
         "Base/migrations/SOC-018",
         "Contrats/Socle/Chaines.cs",
-        "Pont/EcranChaines.cs",
-        "web/src/ecrans/EcranChaines.tsx",
         "Serveur/Facturation/",
         "Base/migrations/FAC-",
     ];

@@ -409,6 +409,37 @@ describe('Panneau des editions : deplie', () => {
     ])
   })
 
+  // RIEN N'EST TU (demande du 09/12/2026 : « faut que l'utilisateur voit son imprimante dans la liste mais en rouge avec un message
+  // qui dit pourquoi c'est pas joignable ») : une imprimante qui ne marchera pas se montre sous son groupe, en rouge, sa raison
+  // dessous ; ni le clic ni Entree ne la prennent.
+  it('une imprimante écartée se voit en rouge avec sa raison, sous son groupe, et ne se choisit pas', () => {
+    const raison = 'Inconnue de RIG pour ce greffe : installée sur ce poste seulement.'
+    const avecEcart: SuggestionsEditions = {
+      ...suggestions,
+      catalogue: {
+        ...suggestions.catalogue,
+        imp: [{ valeur: 'IMP-GREFFE-02', detail: '', groupe: 'Imprimantes du greffe', ecart: null },
+              { valeur: '\\\\srv-print\\HP 5e', detail: '', groupe: 'Installées sur ce poste', ecart: raison }],
+      },
+    }
+    const { container, gestes } = rendre(editions, false, 360, { suggestions: avecEcart })
+    const imp = saisies(rangs(container)[0]!)[0]!
+    fireEvent.click(imp)
+    fireEvent.click(bouton()!)
+    expect([...menu()!.querySelectorAll('.rig-suggestions__groupe')].map((g) => g.textContent))
+      .toEqual(['Imprimantes du greffe', 'Installées sur ce poste'])
+    const rouge = entrees()[1]!
+    expect([rouge.classList.contains('rig-suggestions__entree--alerte'), rouge.getAttribute('aria-disabled'),
+            rouge.querySelector('.rig-suggestions__alerte')?.textContent, rouge.querySelector('.rig-suggestions__deja')])
+      .toEqual([true, 'true', raison, null])
+    expect(entrees()[0]!.classList.contains('rig-suggestions__entree--alerte')).toBe(false)
+    const avant = gestes().length
+    fireEvent.click(rouge)
+    fireEvent.change(recherche()!, { target: { value: 'hp 5e' } })
+    expect(fireEvent.keyDown(recherche()!, { key: 'Enter' })).toBe(false)
+    expect([menu() !== null, imp.value === '\\\\srv-print\\HP 5e', gestes().length]).toEqual([true, false, avant])
+  })
+
   it("une entrée déjà dans la liste est marquée et ne se retient pas ; Échap referme le menu, sa flèche revient à la liste", () => {
     const { container, gestes } = rendre(editions, false, 360, { suggestions })
     const imp = saisies(rangs(container)[0]!)[0]!

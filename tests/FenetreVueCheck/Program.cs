@@ -100,6 +100,32 @@ internal static class Programme
             Exiger(autre.Title == "Seal - Document", $"fenetre document 1 : titre taskbar « {autre.Title} »");
             autre.Close();
 
+            Exiger(retenue is { Agrandie: false }, "fermee a sa taille normale, la fenetre 2 n'est pas retenue agrandie");
+
+            // --- AGRANDIE (demande du 08/12/2026) : fermee agrandie, elle se rouvre agrandie, et sa
+            // taille normale reste celle d'avant l'agrandissement. La fenetre a un vrai handle Windows
+            // (EnsureHandle) sans etre montree : c'est Windows qui rend sa place normale.
+            var grande = new FenetreDocument(3);
+            new System.Windows.Interop.WindowInteropHelper(grande).EnsureHandle();
+            grande.Left = pose.X; grande.Top = pose.Y;
+            grande.Width = pose.Width; grande.Height = pose.Height;
+            grande.WindowState = WindowState.Maximized;
+            Fermer(grande);
+            var retenueGrande = AccueilEtat.PoseDocument(3);
+            Exiger(retenueGrande is { Agrandie: true }, "fermee AGRANDIE, la fenetre 3 retient qu'elle l'etait");
+            Exiger(retenueGrande is not null && retenueGrande.Largeur == pose.Width && retenueGrande.Hauteur == pose.Height,
+                "et garde sa taille normale, pour quand on la restaure");
+
+            var rouverteGrande = new FenetreDocument(3);
+            var restaureeGrande = (bool)typeof(FenetreDocument)
+                .GetMethod("RestaurerPose", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(rouverteGrande, null)!;
+            Exiger(restaureeGrande && rouverteGrande.WindowState == WindowState.Maximized,
+                "a la reouverture, la fenetre 3 revient AGRANDIE");
+            Exiger(rouverteGrande.Left == pose.X && rouverteGrande.Width == pose.Width,
+                "sa place normale est reposee avant l'agrandissement (l'ecran ou elle s'agrandit)");
+            rouverteGrande.Close();
+
             // --- Titres de fenetre dans la barre des taches Windows : « Seal » (conv-2394, 06/12/2026).
             var principale = new MainWindow();
             Exiger(principale.Title == "Seal", $"fenetre principale : titre taskbar « {principale.Title} »");

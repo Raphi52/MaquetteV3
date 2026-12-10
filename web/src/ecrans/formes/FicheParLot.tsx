@@ -11,7 +11,7 @@
 // une ligne d'exemple, seulement si elle n'est pas figee, et le lot n'en envoie aucune (la demonstration le dit).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
+import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
@@ -175,16 +175,12 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
     }
   }
 
-  const desactive = choisies.length === 0 || occupe
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Fiche" data-par-lot="oui" ref={rouges.racine}>
       <ListeModerne etiquette={`${d.titre} — par lot`}>
         <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, rouges.erreurs)}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
-        <div className="rig-lm-outils">
-          {mode}
-          <span className="rig-eg-lot__compte"><b>{choisies.length}</b> cochée{choisies.length > 1 ? 's' : ''}</span>
-        </div>
+        <div className="rig-lm-outils">{mode}</div>
         <p className="rig-eg-note" role="note">
           Par lot : cochez les {d.sujet}, saisissez une fois ce qui leur est commun, puis choisissez le geste. Chaque ligne est jouée seule,
           dans sa transaction, comme sa fiche : une ligne refusée passe en rouge avec son message et n’arrête pas les autres. Un champ laissé
@@ -210,15 +206,16 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
             <Sections sections={sections} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />
           </section>
         </div>
+        {/* Les gestes sur les lignes cochees : la barre noire de selection sous la liste, a la place du compte en haut et des boutons du pied
+            (decision du 09/12/2026 avec le chef du plan-0b5d53ce, conv-2427). */}
+        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())} actions={[
+          { libelle: 'Enregistrer le lot', fort: true, desactive: occupe, agir: () => void jouer(undefined, false) },
+          { libelle: 'Vérifier le lot', desactive: occupe, agir: () => void jouer(undefined, true),
+            titre: 'Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer' },
+          ...d.gestes.map((g) => ({ libelle: g, desactive: occupe, agir: () => void jouer(g, false) })),
+        ]} />
         <Annonce texte={annonce} />
-        <PiedListe aide="Cochez des lignes, saisissez ce qui leur est commun, puis choisissez le geste.">
-          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={desactive} onClick={() => void jouer(undefined, false)}>Enregistrer le lot</button>
-          <button type="button" className="rig-lm-outil" disabled={desactive} onClick={() => void jouer(undefined, true)}
-                  title="Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer">Vérifier le lot</button>
-          {d.gestes.map((g) => (
-            <button key={g} type="button" className="rig-lm-outil" disabled={desactive} onClick={() => void jouer(g, false)}>{g}</button>
-          ))}
-        </PiedListe>
+        <PiedListe aide="Cochez des lignes, saisissez ce qui leur est commun, puis choisissez le geste." />
       </ListeModerne>
     </div>
   )

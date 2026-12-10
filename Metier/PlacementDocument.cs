@@ -80,4 +80,26 @@ public static class PlacementDocument
             Hauteur = hauteur,
         };
     }
+
+    /// <summary>
+    /// Ramene une place normale DANS la zone de travail d'un ecran : retaillee a la zone si elle est plus grande,
+    /// puis decalee juste assez pour y tenir. Deja dedans, elle ne bouge pas.
+    ///
+    /// Sert a la fenetre fermee AGRANDIE (demande du 08/12/2026) : Windows la rouvre agrandie sur l'ecran qui
+    /// porte sa place normale, et celle-ci peut etre a cheval sur deux ecrans (fenetre tiree en haut du second
+    /// ecran pour l'agrandir). L'ecran qui compte est celui de l'agrandissement : la place normale y est posee.
+    /// </summary>
+    public static PoseFenetre RamenerSur(PoseFenetre pose, Zone ecran)
+    {
+        var largeur = Math.Min(pose.Largeur, ecran.Largeur);
+        var hauteur = Math.Min(pose.Hauteur, ecran.Hauteur);
+        return new PoseFenetre
+        {
+            Gauche = Math.Clamp(pose.Gauche, ecran.X, ecran.X + ecran.Largeur - largeur),
+            Haut = Math.Clamp(pose.Haut, ecran.Y, ecran.Y + ecran.Hauteur - hauteur),
+            Largeur = largeur,
+            Hauteur = hauteur,
+            Agrandie = pose.Agrandie,
+        };
+    }
 }

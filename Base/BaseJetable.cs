@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
 namespace RigV3.Base;
@@ -19,6 +21,14 @@ namespace RigV3.Base;
 // refusee AVANT la connexion. Ce n'est pas une politesse : la regle commune
 // du plan est « jamais d'ecriture sur SQL-DEV ni SQL-PROD », et c'est ce code
 // qui la tient, pas la memoire de chaque lot.
+//
+// LES RESTES. Un banc coupe avant sa fin de bloc (session d'agent fermee,
+// Ctrl+C, plantage) laisse sa base : 149 bases (13 Go), 15 instantanes et
+// 4 copies de repetition faites depuis un banc, comptes le 2026-12-10 sur un
+// poste, du 24/11 au 09/12. Chaque creation supprime donc d'abord les restes
+// de plus de 24 h (AgeDesRestes), reconnus a leur NOM -- celui que pose
+// CreerAsync, ou la copie qu'en fait Outils/Repetition -- et seulement sans
+// connexion ouverte. Banc de controle : tests/BaseJetableCheck.
 // ============================================================
 
 public sealed class BaseJetable : IAsyncDisposable
@@ -39,6 +49,16 @@ public sealed class BaseJetable : IAsyncDisposable
 
     /// <summary>Prefixe de toutes les bases jetables : on les reconnait d'un coup d'oeil.</summary>
     public const string Prefixe = "rigv3_banc_";
+
+    /// <summary>Age au-dela duquel une base jetable encore la est un reste : aucun banc ne tourne si longtemps.</summary>
+    public static readonly TimeSpan AgeDesRestes = TimeSpan.FromHours(24);
+
+    /// <summary>Le nom d'une base jetable (<see cref="CreerAsync"/>) ou d'une copie de repetition faite depuis
+    /// elle (Outils/Repetition : « rigv3_rep_ » + le nom sans ses « _ », coupe a 40, + « _[v3_]instant »).
+    /// Le groupe « t » est l'instant de creation, en heure universelle dans les deux cas.</summary>
+    private static readonly Regex NomDeReste = new(
+        @"^(?:rigv3_banc_[A-Za-z0-9]{0,40}_(?<t>\d{8}_\d{6})_[0-9a-f]{8}|rigv3_rep_rigv3banc[A-Za-z0-9]{0,31}_(?:v3_)?(?<t>\d{8}_\d{6}))$",
+        RegexOptions.CultureInvariant);
 
     /// <summary>Nom de la base creee.</summary>
     public string Nom { get; }
@@ -74,9 +94,58 @@ public sealed class BaseJetable : IAsyncDisposable
         var propre = new string([.. banc.Where(char.IsAsciiLetterOrDigit).Take(40)]);
         var nom = $"{Prefixe}{propre}_{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}";
         await using (var cn = await OuvrirMaster(serveur, ct))
-        await using (var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation};", cn))
+        {
+            await SupprimerRestesAsync(cn, ct);
+            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation};", cn);
             await cmd.ExecuteNonQueryAsync(ct);
+        }
         return new BaseJetable(serveur, nom);
+    }
+
+    /// <summary>Supprime les restes de bancs coupes : bases nommees comme <see cref="NomDeReste"/>, creees il y a
+    /// plus de <see cref="AgeDesRestes"/>, sans connexion ouverte -- avec leurs instantanes.</summary>
+    private static async Task SupprimerRestesAsync(SqlConnection master, CancellationToken ct)
+    {
+        var candidats = new List<string>();
+        await using (var cmd = new SqlCommand("""
+            SELECT d.name FROM sys.databases d
+            WHERE d.source_database_id IS NULL
+              AND (d.name LIKE N'rigv3[_]banc[_]%' OR d.name LIKE N'rigv3[_]rep[_]rigv3banc%')
+              AND NOT EXISTS (SELECT 1 FROM sys.dm_exec_sessions s WHERE s.database_id = d.database_id);
+            """, master))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+            while (await r.ReadAsync(ct)) candidats.Add(r.GetString(0));
+
+        var limite = DateTime.UtcNow - AgeDesRestes;
+        foreach (var nom in candidats)
+        {
+            var m = NomDeReste.Match(nom);
+            if (!m.Success || !DateTime.TryParseExact(m.Groups["t"].Value, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var creee) || creee >= limite)
+                continue;
+            // Un autre banc qui demarre en meme temps peut supprimer le meme reste : l'echec d'un reste ne doit pas
+            // empecher CE banc de creer sa base. Il est dit sur la sortie d'erreur, et repris a la creation suivante.
+            try { await SupprimerAvecInstantanesAsync(master, nom, ct); }
+            catch (SqlException e) { Console.Error.WriteLine($"BaseJetable : reste {nom} non supprime ({e.Message})"); }
+        }
+    }
+
+    /// <summary>Supprime la base <paramref name="nom"/> et ses instantanes (une base qui en porte ne se supprime pas),
+    /// connexions ouvertes comprises. Rien si elle n'existe plus.</summary>
+    public static async Task SupprimerAvecInstantanesAsync(SqlConnection master, string nom, CancellationToken ct = default)
+    {
+        await using var cmd = new SqlCommand("""
+            DECLARE @s nvarchar(max) = N'';
+            SELECT @s += N'DROP DATABASE ' + QUOTENAME(name) + N'; ' FROM sys.databases WHERE source_database_id = DB_ID(@n);
+            EXEC (@s);
+            IF DB_ID(@n) IS NOT NULL
+            BEGIN
+                SET @s = N'ALTER DATABASE ' + QUOTENAME(@n) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ' + QUOTENAME(@n) + N';';
+                EXEC (@s);
+            END
+            """, master);
+        cmd.Parameters.AddWithValue("@n", nom);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>La base existe-t-elle sur le serveur des bancs ? (controle des bancs)</summary>
@@ -88,7 +157,7 @@ public sealed class BaseJetable : IAsyncDisposable
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }
 
-    /// <summary>Supprime la base, connexions ouvertes comprises.</summary>
+    /// <summary>Supprime la base et ses instantanes, connexions ouvertes comprises.</summary>
     public async ValueTask DisposeAsync()
     {
         if (Supprimee) return;
@@ -96,10 +165,7 @@ public sealed class BaseJetable : IAsyncDisposable
         // Les connexions du pool tiennent la base ouverte : on les lache d'abord.
         using (var cn = new SqlConnection(Connexion)) SqlConnection.ClearPool(cn);
         await using var master = await OuvrirMaster(Serveur, CancellationToken.None);
-        await using var cmd = new SqlCommand(
-            $"IF DB_ID(N'{Nom}') IS NOT NULL BEGIN " +
-            $"ALTER DATABASE [{Nom}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{Nom}]; END", master);
-        await cmd.ExecuteNonQueryAsync();
+        await SupprimerAvecInstantanesAsync(master, Nom);
     }
 
     /// <summary>

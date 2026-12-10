@@ -51,6 +51,7 @@ function vue(partiel: Partial<PaletteVue> = {}): PaletteVue {
     depots: [],
     avis: null,
     actions: [],
+    nationale: null,
     ...partiel,
   }
 }

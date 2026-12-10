@@ -11,7 +11,7 @@
 // Le calcul « ce que la ligne laisse modifier » est celui de FicheParLot (useModifiables), lu ici sur les colonnes (modifiablesDeRef).
 
 import { useRef, useState, type ReactNode } from 'react'
-import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
+import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, Provenance, Sections, TableLignes, champLu, cleChamp, cleLigne, deLaBase, envoyerGeste, erreursDeChamps,
@@ -80,7 +80,6 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
     return apres
   })
   const changerCommun = (cle: string, v: string) => { poserCommuns((avant) => ({ ...avant, [cle]: v })); rouges.retirer(cle) }
-  const desactive = choisies.length === 0 || occupe
 
   // Les lignes neuves : les champs de section de leur groupe (sectionsAjout, sans les colonnes, saisies dans la ligne).
   const estColonne = (libelle: string) => d.colonnes.some((c) => c.libelle === libelle)
@@ -173,10 +172,7 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
       <ListeModerne etiquette={`${d.titre} — par lot`}>
         <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, rouges.erreurs)}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
-        <div className="rig-lm-outils">
-          {mode}
-          <span className="rig-eg-lot__compte"><b>{choisies.length}</b> cochée{choisies.length > 1 ? 's' : ''}</span>
-        </div>
+        <div className="rig-lm-outils">{mode}</div>
         <p className="rig-eg-note" role="note">
           Par lot : cochez les {d.sujet}, saisissez une fois ce qui leur est commun, puis choisissez le geste. Chaque ligne est jouée seule,
           dans sa transaction : une ligne refusée passe en rouge avec son message et n’arrête pas les autres. Les lignes neuves se saisissent
@@ -241,20 +237,19 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
             </section>
           )}
         </div>
+        {/* Les gestes sur les lignes cochees : la barre noire de selection sous la liste, a la place du compte en haut et des boutons du pied
+            (decision du 09/12/2026 avec le chef du plan-0b5d53ce, conv-2427). */}
+        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())} actions={[
+          { libelle: 'Enregistrer le lot', fort: true, desactive: occupe, agir: () => void lot('Enregistrer le lot', 'Modifier', undefined, valeurs, false) },
+          { libelle: 'Vérifier le lot', desactive: occupe, agir: () => void lot('Vérifier le lot', 'Modifier', undefined, valeurs, true),
+            titre: 'Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer' },
+          ...(d.suppression !== false
+            ? [{ libelle: 'Supprimer le lot', desactive: occupe, agir: () => void lot('Supprimer le lot', 'Supprimer', undefined, {}, false) }] : []),
+          ...d.gestes.map((g) => ({ libelle: g, desactive: occupe, agir: () => void lot(g, 'Agir', g, {}, false) })),
+        ]} />
         <Annonce texte={annonce} />
+        {/* Les lignes neuves ne se cochent pas : leurs gestes restent au pied. */}
         <PiedListe aide="Cochez des lignes et saisissez ce qui leur est commun, ou ajoutez des lignes neuves, puis choisissez le geste.">
-          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={desactive}
-                  onClick={() => void lot('Enregistrer le lot', 'Modifier', undefined, valeurs, false)}>Enregistrer le lot</button>
-          <button type="button" className="rig-lm-outil" disabled={desactive}
-                  title="Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer"
-                  onClick={() => void lot('Vérifier le lot', 'Modifier', undefined, valeurs, true)}>Vérifier le lot</button>
-          {d.suppression !== false && (
-            <button type="button" className="rig-lm-outil" disabled={desactive}
-                    onClick={() => void lot('Supprimer le lot', 'Supprimer', undefined, {}, false)}>Supprimer le lot</button>
-          )}
-          {d.gestes.map((g) => (
-            <button key={g} type="button" className="rig-lm-outil" disabled={desactive} onClick={() => void lot(g, 'Agir', g, {}, false)}>{g}</button>
-          ))}
           {d.ajout !== false && (
             <>
               <button type="button" className="rig-lm-outil" disabled={occupe || neuves.length === 0}

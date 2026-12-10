@@ -225,18 +225,7 @@ public static class Repetition
         using (var c = new SqlConnection(chaine)) SqlConnection.ClearPool(c);
         await using var cn = new SqlConnection(new SqlConnectionStringBuilder(chaine) { InitialCatalog = "master" }.ConnectionString);
         await cn.OpenAsync();
-        await using var cmd = new SqlCommand("""
-            DECLARE @s nvarchar(max) = N'';
-            SELECT @s += N'DROP DATABASE ' + QUOTENAME(name) + N'; ' FROM sys.databases WHERE source_database_id = DB_ID(@n);
-            EXEC (@s);
-            IF DB_ID(@n) IS NOT NULL
-            BEGIN
-                SET @s = N'ALTER DATABASE ' + QUOTENAME(@n) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ' + QUOTENAME(@n) + N';';
-                EXEC (@s);
-            END
-            """, cn);
-        cmd.Parameters.AddWithValue("@n", nom);
-        await cmd.ExecuteNonQueryAsync();
+        await BaseJetable.SupprimerAvecInstantanesAsync(cn, nom);
     }
 
     public static string EnMarkdown(RapportRepetition r)

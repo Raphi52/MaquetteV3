@@ -22,8 +22,15 @@ internal sealed class ModuleEditionsAttente : IModuleServeur
 {
     public void Brancher(IEndpointRouteBuilder routes)
     {
-        routes.MapGet(RoutesEditionsAttente.Editions, (string greffe, string? numero, string? siren, CatalogueGreffes c, CancellationToken ct)
-               => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LecteurEditionsAttente.LireAsync(cn, numero, siren, ct))))
+        // Un agent d'Amitel se voit proposer les imprimantes reservees a Amitel ; aux autres, elles sont montrees en rouge
+        // (LecteurEditionsAttente.ImprimantesAsync). Un agent inconnu de la base du greffe lit comme un agent du greffe.
+        routes.MapGet(RoutesEditionsAttente.Editions, (string greffe, string? numero, string? siren, HttpContext http, CatalogueGreffes c,
+                                                       ServiceDroits droits, BaseRig commune, CancellationToken ct)
+               => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+               {
+                   var amitel = await droits.AppelantAsync(http, commune, cn, ct) is { EstAmitel: true };
+                   return Results.Ok(await LecteurEditionsAttente.LireAsync(cn, numero, siren, ct, estAmitel: amitel));
+               }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         routes.MapPost(RoutesEditionsAttente.Enregistrer, (string greffe, ChangementsEditionsAttente changements, HttpContext http, CatalogueGreffes c,

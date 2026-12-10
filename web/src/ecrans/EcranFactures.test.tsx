@@ -21,7 +21,7 @@ const solde = (c: HTMLElement) => c.querySelector<HTMLElement>('section > .rig-c
 /** Les cellules de chaque ligne d'article affichee (hors lignes depliees) ; la cellule d'identite en « libelle · code ». */
 const lignes = (c: HTMLElement) =>
   [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td')].map((td) =>
-    [...td.querySelectorAll('.rig-lm-identite > *')].map((e) => e.textContent).join(' · ') || td.textContent))
+    [...td.querySelectorAll('.rig-lm-identite__nom, .rig-lm-identite__objet')].map((e) => e.textContent).join(' · ') || td.textContent))
 /** Le code de chaque article affiche (en gris dans sa cellule) ; la ligne « Aucun article… » n'est pas un article. */
 const codes = (c: HTMLElement) =>
   [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].filter((tr) => !tr.querySelector('.rig-table__vide'))

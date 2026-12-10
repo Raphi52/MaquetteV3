@@ -266,9 +266,10 @@ internal static class LecteurEditionsAttente
         "WHERE li.LRARI_NUM_LRAR = NULLIF(e.DMNED_NUM_LRAR, '') AND li.LRARI_TYPE_DATE IS NOT NULL AND li.LRARI_TYPE_DATE <> 'PAS_ENVOYE') AS l";
 
     /// <summary>Les editions en attente de l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/>, ce qui s'en retire, et ce
-    /// qu'on peut lui ajouter ; non rattachee (aucune ligne, le motif) si la base n'a pas ce dossier RCS.</summary>
+    /// qu'on peut lui ajouter ; non rattachee (aucune ligne, le motif) si la base n'a pas ce dossier RCS. <paramref name="estAmitel"/> :
+    /// l'agent qui lit est un agent d'Amitel (les imprimantes reservees a Amitel lui sont proposees, ImprimantesAsync).</summary>
     internal static async Task<EditionsAttenteLues> LireAsync(BaseLue baseGreffe, string? numero, string? siren, CancellationToken ct,
-                                                             int plafond = Plafond)
+                                                             int plafond = Plafond, bool estAmitel = false)
     {
         var n = (numero ?? "").Trim();
         var s = Siren(siren);
@@ -296,10 +297,11 @@ internal static class LecteurEditionsAttente
             ? await DeposesAuCoffreAsync(baseGreffe, lues.Select(l => l.Etat).Where(e => e.MemeDocument <= 1).Select(e => DocumentGuid(e.Document)).OfType<Guid>(), ct)
             : [];
         var editions = await EditionsDesDemandesAsync(baseGreffe, id, colonnes, ct);
+        var (imprimantes, ecartees) = await ImprimantesAsync(baseGreffe, estAmitel, ct);
         return new EditionsAttenteLues(n, true, [.. lues.Select(l => AvecVerdict(l.Ligne, l.Etat, regles, deposes))], total, null,
-                                       await ImprimantesAsync(baseGreffe, ct), await CoffresFortsAsync(baseGreffe, ct),
+                                       imprimantes, await CoffresFortsAsync(baseGreffe, ct),
                                        await DestinatairesProposablesAsync(baseGreffe, editions, colonnes, ct),
-                                       await DocumentsProposablesAsync(baseGreffe, editions, colonnes, ct));
+                                       await DocumentsProposablesAsync(baseGreffe, editions, colonnes, ct), ecartees);
     }
 
     /// <summary>Les colonnes que la base porte dans les tables v2.<paramref name="tables"/>, ecrites « TABLE.COLONNE » (casse ignoree) :
@@ -327,6 +329,13 @@ internal static class LecteurEditionsAttente
         return Convert.ToInt32(n, CultureInfo.InvariantCulture) == colonnes.Length;
     }
 
+    /// <summary>Pourquoi une imprimante PostScript du greffe n'est pas proposee : RIG v2 ne lit que les ACTIVES (ImprimanteLot1.cs:32-35).</summary>
+    internal const string ImprimanteDesactivee = "Désactivée dans les imprimantes du greffe : RIG ne peut pas imprimer dessus.";
+
+    /// <summary>Pourquoi une imprimante d'edition n'est pas proposee a un agent du greffe : RIG v2 la cache a qui n'est pas d'Amitel
+    /// (IMPED_ONLY_AMITEL, TreeviewEditions.cs:646).</summary>
+    internal const string ImprimanteReserveeAmitel = "Réservée aux postes Amitel : elle n'est pas proposée aux agents du greffe.";
+
     /// <summary>
     /// Les imprimantes du greffe que le tableau des editions de RIG v2 propose et accepte, suggerees par le panneau pendant la saisie :
     /// TableauEditionLot3Parametre._ChargerImprimantes (RIG\DLL\RigAutomate\TABLEAU_parametres\TableauEditionLot3Parametre.cs:93-102),
@@ -334,27 +343,40 @@ internal static class LecteurEditionsAttente
     /// R_IMPRIMANTE_VALEUR : ImprimanteLot1.cs:32-35), puis toutes les imprimantes d'edition (IMPRIMANTE_EDITION, IMPED_NOM_LOGIQUE :
     /// ImprimanteLot2.cs:172-175). Sans doublon, la casse ignoree comme le controle (ToUpper). Une base sans ces tables (un banc) n'en a
     /// aucune : chacune se cherche avant d'etre lue (un SELECT qui nomme une table absente echoue).
+    /// Et les ECARTEES, que le panneau montre en rouge avec leur raison au lieu de les taire (demande du 09/12/2026 : « faut que
+    /// l'utilisateur voit son imprimante dans la liste mais en rouge avec un message qui dit pourquoi ») : les PostScript desactivees
+    /// (<see cref="ImprimanteDesactivee"/>) et, pour un agent qui n'est pas d'Amitel, les imprimantes d'edition reservees a Amitel
+    /// (<see cref="ImprimanteReserveeAmitel"/>). Un nom propose par l'autre table n'est pas ecarte. Une colonne d'etat absente (un banc
+    /// aux tables reduites) n'ecarte rien.
     /// </summary>
-    internal static async Task<string[]> ImprimantesAsync(BaseLue baseGreffe, CancellationToken ct)
+    internal static async Task<(string[] Proposees, ImprimanteEcartee[] Ecartees)> ImprimantesAsync(BaseLue baseGreffe, bool estAmitel,
+                                                                                                   CancellationToken ct)
     {
-        var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var r = await baseGreffe.LireAsync("""
-            SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID('v2') AND o.type IN ('U', 'V', 'SN')
-              AND o.name IN ('IMPRIMANTE_PS', 'IMPRIMANTE_EDITION')
-            """, ct))
-            while (await r.ReadAsync(ct)) tables.Add(r.GetString(0));
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "IMPRIMANTE_PS", "IMPRIMANTE_EDITION");
         var imprimantes = new List<string>();
-        async Task LireAsync(string table, string requete)
+        var ecartees = new List<ImprimanteEcartee>();
+        async Task LireAsync(string colonneNom, string requete, Func<SqlDataReader, string?> motif)
         {
-            if (!tables.Contains(table)) return;
+            if (!colonnes.Contains(colonneNom)) return;
             await using var r = await baseGreffe.LireAsync(requete, ct);
             while (await r.ReadAsync(ct))
-                if (FormeLigne.Texte(r, "Nom") is { Length: > 0 } nom && !imprimantes.Contains(nom, StringComparer.OrdinalIgnoreCase))
-                    imprimantes.Add(nom);
+            {
+                if (FormeLigne.Texte(r, "Nom") is not { Length: > 0 } nom) continue;
+                if (motif(r) is { } pourquoi) ecartees.Add(new(nom, pourquoi));
+                else if (!imprimantes.Contains(nom, StringComparer.OrdinalIgnoreCase)) imprimantes.Add(nom);
+            }
         }
-        await LireAsync("IMPRIMANTE_PS", "SELECT R_IMPRIMANTE_VALEUR AS Nom FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_ACTIVATION = 1 ORDER BY R_IMPRIMANTE_VALEUR");
-        await LireAsync("IMPRIMANTE_EDITION", "SELECT IMPED_NOM_LOGIQUE AS Nom FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE");
-        return [.. imprimantes];
+        static bool Oui(SqlDataReader r, string colonne) => Convert.ToInt32(r[colonne], CultureInfo.InvariantCulture) == 1;
+        var active = colonnes.Contains("IMPRIMANTE_PS.R_IMPRIMANTE_ACTIVATION") ? "CASE WHEN R_IMPRIMANTE_ACTIVATION = 1 THEN 1 ELSE 0 END" : "1";
+        await LireAsync("IMPRIMANTE_PS.R_IMPRIMANTE_VALEUR",
+            $"SELECT R_IMPRIMANTE_VALEUR AS Nom, {active} AS Active FROM v2.IMPRIMANTE_PS ORDER BY R_IMPRIMANTE_VALEUR",
+            r => Oui(r, "Active") ? null : ImprimanteDesactivee);
+        var amitel = colonnes.Contains("IMPRIMANTE_EDITION.IMPED_ONLY_AMITEL") ? "CASE WHEN IMPED_ONLY_AMITEL = 1 THEN 1 ELSE 0 END" : "0";
+        await LireAsync("IMPRIMANTE_EDITION.IMPED_NOM_LOGIQUE",
+            $"SELECT IMPED_NOM_LOGIQUE AS Nom, {amitel} AS Amitel FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE",
+            r => !estAmitel && Oui(r, "Amitel") ? ImprimanteReserveeAmitel : null);
+        return ([.. imprimantes],
+                [.. ecartees.Where(e => !imprimantes.Contains(e.Nom, StringComparer.OrdinalIgnoreCase)).DistinctBy(e => e.Nom, StringComparer.OrdinalIgnoreCase)]);
     }
 
     /// <summary>

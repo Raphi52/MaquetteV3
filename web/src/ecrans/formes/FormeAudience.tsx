@@ -18,7 +18,7 @@
 // en bas d'ecran, sans dire laquelle.
 
 import { useState } from 'react'
-import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
+import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
@@ -162,21 +162,19 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
-        <div className="rig-lm-outils rig-eg-lot" role="toolbar" aria-label="Gestes sur les affaires cochées">
-          <span className="rig-eg-lot__compte"><b>{choisies.length}</b> cochée{choisies.length > 1 ? 's' : ''}</span>
-          {gestesDe(d).map((g, k) => (
-            <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
-                    disabled={choisies.length === 0 || occupe} onClick={() => jouer(g, choisies)}>{g}</button>
-          ))}
-          {choisies.length > 1 && d.parLot !== false && (
-            <span className="rig-eg-note" role="note">Par lot : une affaire par ligne, une affaire refusée n’arrête pas les autres.</span>
-          )}
-        </div>
         <Annonce texte={annonce} />
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                      cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter((l) => !figee(l.etat) && !l.erreur).map((l) => l.i)) : new Set()) }}
                      actions={(l) => gestesDe(d).map((g) => ({ libelle: g, desactive: figee(l.etat) || occupe, agir: () => jouer(g, [l]) }))} />
+        {/* Les gestes sur les affaires cochees : la barre noire de selection sous la liste, a la place de la barre d'actions en haut
+            (decision du 09/12/2026 avec le chef du plan-0b5d53ce, conv-2427). */}
+        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+                        actions={gestesDe(d).map((g, k) => ({ libelle: g, fort: k === 0, desactive: occupe, agir: () => jouer(g, choisies) }))}>
+          {choisies.length > 1 && d.parLot !== false && (
+            <span role="note">Par lot : une affaire par ligne, une affaire refusée n’arrête pas les autres.</span>
+          )}
+        </BarreSelection>
         <PiedListe aide="Cochez des affaires, puis choisissez le geste.">
           <span><b>{visibles.length}</b> au rôle</span>
         </PiedListe>

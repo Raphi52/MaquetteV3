@@ -115,6 +115,22 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     expect(container.querySelector('tr.rig-eg-ligne--erreur')).toBeNull()
   })
 
+  // Decision du 09/12/2026 avec le chef du plan-0b5d53ce (conv-2427) : les gestes du lot sont dans la barre noire de selection, sous la liste.
+  it('les gestes du lot : absents sans ligne cochee ; une cochee, dans la barre noire avec son compte, « Enregistrer le lot » en tete', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Fiche': ficheDe(mma()) })
+    const { container } = render(<EcranGenere descripteur={mma()} />)
+    await parLot(container)
+    expect(container.querySelector('.rig-lm-selection')).toBeNull()
+    expect(bouton(container, 'Enregistrer le lot')).toBeUndefined()
+    cocher(container, 'MMA sur l’inscription 2024G000001')
+    const barre = container.querySelector('[role=toolbar][aria-label="Actions sur la sélection"]')!
+    expect(barre.querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1')
+    expect([...barre.querySelectorAll('.rig-lm-selection__action')].map((b) => [b.textContent, b.classList.contains('rig-lm-selection__action--fort')]))
+      .toEqual([['Enregistrer le lot', true], ['Vérifier le lot', false], ['Nouvelle mention sur l’inscription', false]])
+    fireEvent.click(barre.querySelector('button[aria-label="Vider la sélection"]')!)
+    expect(container.querySelector('.rig-lm-selection')).toBeNull()
+  })
+
   it('« Enregistrer le lot » sans rien saisir : rien ne part', async () => {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Fiche': ficheDe(mma()) })
     const { container } = render(<EcranGenere descripteur={mma()} />)

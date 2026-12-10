@@ -1,0 +1,319 @@
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using RigV3.Contrats.EcransMain;
+using RigV3.Contrats.Socle;
+using RigV3Desktop.Pont;
+
+// Banc de la RECHERCHE SUR LE RESEAU de l'ecran « Parametres » (demande du 10/12/2026 : l'option B -- parcourir les plages d'adresses
+// du greffe --, « plus bouton pour lancer un scan des scanners et imprimantes »), joue a la fin de Program.cs, SANS base :
+//   A. les plages (LirePlage, LirePlages, Adresses, PlagesProposees), chacune avec son refus ;
+//   B. la reconnaissance (Reconnaitre, TitreDe, EsclDe) : scanner, imprimante, multifonction, autre ;
+//   C. SNMP v1 (RequeteSnmp octet par octet, ReponseSnmp : la description, puis les reponses refusees) ;
+//   D. les quatre etapes (EtapesScanner, EtapesImprimante, Decrire, FileVers) ;
+//   E. les sources des pilotes TWAIN (LireSourcesPilotes) sur un dossier jetable ;
+//   F. le parcours (EcranParametres.Recherche) avec une sonde simulee : les trouves, les ecartes, l'ajout a la main ;
+//   G. une VRAIE sonde sur 127.0.0.1 : un faux scanner (page web « Canon DR-S150 », eSCL) ecoute sur un port libre ; un port
+//      ferme n'est pas vu.
+
+/// <summary>Le banc de la recherche sur le reseau (<paramref name="Verifier"/> : l'Exiger de Program.cs).</summary>
+internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
+{
+    private void Exiger(bool ok, string quoi) => Verifier(ok, quoi);
+
+    public async Task JouerAsync()
+    {
+        Plages();
+        Reconnaissance();
+        Snmp();
+        Etapes();
+        Pilotes();
+        await ParcoursAsync();
+        await VraieSondeAsync();
+    }
+
+    // ---- A. Les plages
+    private void Plages()
+    {
+        var p22 = RechercheReseau.LirePlage("172.20.4.0/22", out var e22);
+        Exiger(p22 is { Nombre: 1022 } && e22 is null && RechercheReseau.EnAdresse(p22.Debut).ToString() == "172.20.4.1"
+               && RechercheReseau.EnAdresse(p22.Fin).ToString() == "172.20.7.254",
+            $"plages : 172.20.4.0/22 -> 172.20.4.1 a 172.20.7.254, 1 022 adresses, sans reseau ni diffusion ({p22?.Nombre})");
+        var p24 = RechercheReseau.LirePlage("172.20.5.27/24", out _);
+        Exiger(p24 is { Nombre: 254 } && RechercheReseau.EnAdresse(p24.Debut).ToString() == "172.20.5.1",
+            "plages : une adresse quelconque du reseau (172.20.5.27/24) -> son reseau entier");
+        Exiger(RechercheReseau.LirePlage("172.20.5.10-60", out _) is { Nombre: 51 } && RechercheReseau.LirePlage(" 10.0.0.5 ", out _) is { Nombre: 1 },
+            "plages : « 172.20.5.10-60 » -> 51 adresses ; une adresse seule -> 1");
+        var refus = new[] { "10.0.0.0/21", "1.2.3", "172.20.5.60-10", "10.0.0.0/33", "abc", "300.1.1.1" }
+            .Select(t => (t, p: RechercheReseau.LirePlage(t, out var e), e)).ToArray();
+        Exiger(refus.All(r => r.p is null && r.e?.StartsWith($"« {r.t} »") == true),
+            $"plages : /21 (trop grande), trois nombres, fin avant le debut, /33, du texte, 300 -> refuses avec la raison ({string.Join(" | ", refus.Select(r => r.e))})");
+        Exiger(RechercheReseau.LirePlage("10.0.0.0/21", out var e21) is null && e21!.Contains("/22 au plus large"),
+            $"plages : /21 refusee en disant la limite ({e21})");
+
+        var (ok, erreurs) = RechercheReseau.LirePlages("10.0.0.0/24, 10.0.0.10-20;10.0.1.7");
+        Exiger(ok.Length == 3 && erreurs.Length == 0 && RechercheReseau.Adresses(ok).Length == 255,
+            $"plages : virgules et points-virgules ; une adresse en double comptee une fois (255, lu {RechercheReseau.Adresses(ok).Length})");
+        var (_, tropGrand) = RechercheReseau.LirePlages("10.0.0.0/22 10.1.0.0/22 10.2.0.0/22 10.3.0.0/22 10.4.0.0/22");
+        Exiger(tropGrand.SequenceEqual([$"5110 adresses : la recherche en parcourt {RechercheReseau.MaxAdresses} au plus."]),
+            $"plages : au-dela de {RechercheReseau.MaxAdresses} adresses, la recherche est refusee ({string.Join(" ", tropGrand)})");
+        Exiger(RechercheReseau.LirePlages("  ").Erreurs.SequenceEqual(["Aucune plage d'adresses à parcourir."]), "plages : rien d'ecrit -> la raison");
+
+        var proposees = RechercheReseau.PlagesProposees([(IPAddress.Parse("172.20.6.143"), 22)],
+                                                        ["172.20.5.27", "172.20.6.218", "10.9.8.7", "10.9.8.200", "pas une adresse"]);
+        Exiger(proposees.SequenceEqual(["172.20.4.0/22", "10.9.8.0/24"]),
+            $"plages proposees : le /22 de la carte (ce poste, 10/12/2026), puis le /24 d'une adresse connue qu'il ne couvre pas, une fois ({string.Join(", ", proposees)})");
+        var large = RechercheReseau.PlagesProposees([(IPAddress.Parse("10.1.2.3"), 16), (IPAddress.Parse("192.168.1.20"), 24)], []);
+        Exiger(large.SequenceEqual(["10.1.2.0/24", "192.168.1.0/24"]),
+            $"plages proposees : un reseau plus large que /22 ne garde que le /24 de la carte ({string.Join(", ", large)})");
+    }
+
+    // ---- B. La reconnaissance
+    private void Reconnaissance()
+    {
+        var imprimante = RechercheReseau.Reconnaitre(new("10.0.0.2", true, [9100, 80], Snmp: "RICOH IM C3000 1.02", TitreWeb: "Web Image Monitor"));
+        Exiger(imprimante is { Sorte: RechercheReseau.Imprimante, Modele: "RICOH IM C3000 1.02" }
+               && imprimante.Services.SequenceEqual(["ping", "page web", "impression RAW (9100)", "SNMP"]),
+            $"reconnaissance : port 9100 -> imprimante ; le modele SNMP passe devant le titre ({imprimante.Modele} ; {string.Join(", ", imprimante.Services)})");
+        var canon = RechercheReseau.Reconnaitre(new("10.0.0.3", false, [80], TitreWeb: "Canon DR-S150 Remote UI"));
+        Exiger(canon is { Sorte: RechercheReseau.Scanner, Modele: "Canon DR-S150 Remote UI" },
+            $"reconnaissance : une page web au nom d'un scanner (DR-S150) -> scanner ({canon.Sorte})");
+        var multi = RechercheReseau.Reconnaitre(new("10.0.0.4", true, [80, 631], Escl: "HP Color LaserJet MFP"));
+        Exiger(multi is { Sorte: RechercheReseau.Multifonction, Modele: "HP Color LaserJet MFP" } && multi.Services.Contains("numérisation eSCL"),
+            $"reconnaissance : IPP et eSCL -> multifonction, le modele eSCL ({multi.Sorte}, {multi.Modele})");
+        var autres = new[]
+        {
+            RechercheReseau.Reconnaitre(new("10.0.0.5", true, [80], TitreWeb: "IIS Windows Server")),
+            RechercheReseau.Reconnaitre(new("10.0.0.6", true, [443], NomReseau: "pc-raphael.amitel.local")),
+        };
+        Exiger(autres.All(a => a.Sorte == RechercheReseau.Autre),
+            "reconnaissance : un serveur web (IIS), un poste -> ni scanner ni imprimante (jumeaux)");
+
+        // Mesure le 10/12/2026 sur le reseau d'Amitel : des serveurs Windows ouvrent LPD (515) ; une Kyocera, une Canon MF720C, une
+        // Intermec n'ouvrent QUE LPD et SNMP.
+        const string windows = "Hardware: Intel64 Family 6 Model 85 Stepping 0 AT/AT COMPATIBLE - Software: Windows Version 6.3 (Build 17763 Multiprocessor Free)";
+        var serveur = RechercheReseau.Reconnaitre(new("172.20.7.24", true, [515], NomReseau: "rigbatch2.intranet.com", Snmp: windows));
+        var kyocera = RechercheReseau.Reconnaitre(new("172.20.4.101", true, [515], Snmp: "KYOCERA Document Solutions Printing System"));
+        var serveurRaw = RechercheReseau.Reconnaitre(new("172.20.7.25", true, [9100], Snmp: windows));
+        Exiger(serveur is { Sorte: RechercheReseau.Autre, Modele: null } && kyocera is { Sorte: RechercheReseau.Imprimante, Modele: "KYOCERA Document Solutions Printing System" }
+               && serveurRaw.Sorte == RechercheReseau.Imprimante,
+            $"reconnaissance : un serveur Windows qui n'ouvre que LPD -> ni imprimante ni modele ; une imprimante qui n'ouvre que LPD reste imprimante (jumeau) ; 9100 imprime toujours ({serveur.Sorte}, {kyocera.Sorte}, {serveurRaw.Sorte})");
+        var jetdirect = RechercheReseau.Reconnaitre(new("172.20.4.11", true, [9100], Snmp: "HP ETHERNET MULTI-ENVIRONMENT,ROM none,JETDIRECT,JD149,EEPROM JDI23900042"));
+        Exiger(jetdirect.Modele == "HP ETHERNET MULTI-ENVIRONMENT", $"reconnaissance : la description SNMP coupee a sa premiere virgule ({jetdirect.Modele})");
+
+        Exiger(RechercheReseau.TitreDe("<html><head><TITLE lang=fr>  Web Image\n   Monitor &amp; Co </title>") == "Web Image Monitor & Co"
+               && RechercheReseau.TitreDe("<html>sans titre</html>") is null,
+            "reconnaissance : le titre d'une page, sur une ligne, entites decodees ; aucun sans balise");
+        Exiger(RechercheReseau.EsclDe("<scan:ScannerCapabilities><pwg:MakeAndModel>Canon DR-S150</pwg:MakeAndModel></scan:ScannerCapabilities>") == "Canon DR-S150"
+               && RechercheReseau.EsclDe("<scan:ScannerCapabilities/>") == "" && RechercheReseau.EsclDe("<html>404</html>") is null,
+            "reconnaissance : eSCL -> son modele, « » sans modele, null pour une autre reponse");
+    }
+
+    // ---- C. SNMP
+    private void Snmp()
+    {
+        byte[] attendue =
+        [
+            0x30, 0x29, 0x02, 0x01, 0x00, 0x04, 0x06, (byte)'p', (byte)'u', (byte)'b', (byte)'l', (byte)'i', (byte)'c',
+            0xA0, 0x1C, 0x02, 0x04, 0x01, 0x02, 0x03, 0x04, 0x02, 0x01, 0x00, 0x02, 0x01, 0x00,
+            0x30, 0x0E, 0x30, 0x0C, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x02, 0x01, 0x01, 0x01, 0x00, 0x05, 0x00,
+        ];
+        var requete = RechercheReseau.RequeteSnmp(0x01020304);
+        Exiger(requete.SequenceEqual(attendue), $"SNMP : la requete GetRequest sysDescr.0, octet par octet ({Convert.ToHexString(requete)})");
+
+        byte[] Reponse(byte erreur, byte typeValeur, string valeur, byte[]? oid = null)
+            => RechercheReseau.Tlv(0x30, RechercheReseau.Tlv(0x02, [0x00]), RechercheReseau.Tlv(0x04, Encoding.ASCII.GetBytes("public")),
+                RechercheReseau.Tlv(0xA2, RechercheReseau.Tlv(0x02, [0x01, 0x02, 0x03, 0x04]), RechercheReseau.Tlv(0x02, [erreur]), RechercheReseau.Tlv(0x02, [0x00]),
+                    RechercheReseau.Tlv(0x30, RechercheReseau.Tlv(0x30, RechercheReseau.Tlv(0x06, oid ?? [0x2B, 0x06, 0x01, 0x02, 0x01, 0x01, 0x01, 0x00]),
+                                                                RechercheReseau.Tlv(typeValeur, Encoding.UTF8.GetBytes(valeur))))));
+        var longue = "Canon DR-S150 " + new string('x', 150);
+        Exiger(RechercheReseau.ReponseSnmp(Reponse(0, 0x04, "RICOH IM C3000")) == "RICOH IM C3000"
+               && RechercheReseau.ReponseSnmp(Reponse(0, 0x04, longue))?.StartsWith("Canon DR-S150 xxx") == true,
+            "SNMP : la description d'une reponse, longueur courte ou longue (forme BER 0x81)");
+        var refusees = new[]
+        {
+            RechercheReseau.ReponseSnmp(Reponse(2, 0x04, "noSuchName")),
+            RechercheReseau.ReponseSnmp(Reponse(0, 0x02, "x")),
+            RechercheReseau.ReponseSnmp(Reponse(0, 0x04, "autre OID", [0x2B, 0x06, 0x01, 0x02, 0x01, 0x01, 0x05, 0x00])),
+            RechercheReseau.ReponseSnmp(Reponse(0, 0x04, "RICOH IM C3000")[..20]),
+            RechercheReseau.ReponseSnmp(requete),
+        };
+        Exiger(refusees.All(r => r is null), "SNMP : reponse d'erreur, valeur d'un autre type, autre OID, tronquee, ou la requete elle-meme -> rien (jumeaux)");
+    }
+
+    // ---- D. Les etapes
+    private static readonly SourcesPilotes AvecSource = new(true, new HashSet<string> { "10.0.0.1" });
+
+    private void Etapes()
+    {
+        string Etats(EtapeAppareil[] e) => string.Join(",", e.Select(x => $"{x.Nom}:{x.Etat}"));
+
+        var greffeOff = new ScannerGreffeLu("DR-S150 BANC:10.0.0.1", "Accueil", false);
+        var (e1, s1, g1) = EcranParametres.EtapesScanner("10.0.0.1", false, null, greffeOff, AvecSource, peutActiver: true);
+        Exiger(Etats(e1) == "Réseau:ko,Pilote:ok,Déclaré:ok,Activé:ko" && s1 == EcranParametres.ConseilMuet
+               && g1.SequenceEqual([EcranParametres.GesteTester, EcranParametres.GesteActiver]) && e1[0].Detail == EcranParametres.MotifMuet("10.0.0.1"),
+            $"etapes : muet et desactive -> le conseil du reseau d'abord, et les deux gestes (Tester, Activer) pour un agent d'Amitel ({Etats(e1)} ; {string.Join(",", g1)})");
+        var (_, s2, g2) = EcranParametres.EtapesScanner("10.0.0.1", true, null, greffeOff, AvecSource, peutActiver: false);
+        Exiger(s2 == EcranParametres.ConseilAmitel && g2.Length == 0,
+            "etapes : repond, desactive, agent du greffe -> « Un agent d'Amitel doit l'activer », aucun geste (jumeau)");
+        var (e3, s3, _) = EcranParametres.EtapesScanner("10.0.0.9", true, null, null, AvecSource, peutActiver: true);
+        Exiger(Etats(e3) == "Réseau:ok,Pilote:ko,Déclaré:ko,Activé:ko" && e3[1].Detail == EcranParametres.SansSource("10.0.0.9")
+               && s3 == EcranParametres.ConseilPilote("10.0.0.9"),
+            $"etapes : un scanner trouve sans source de pilote -> installer le pilote pour son adresse ({s3})");
+        var (e4, _, _) = EcranParametres.EtapesScanner("10.0.0.9", true, null, null, SourcesPilotes.Aucune, true);
+        Exiger(e4[1].Detail == EcranParametres.SansPilote, "etapes : aucun dossier de pilotes TWAIN -> « Aucun pilote TWAIN n'est installé sur ce poste »");
+        var (e5, s5, g5) = EcranParametres.EtapesScanner(null, null, new ScannerPoste("HP Scan", null), new("WIA-HP Scan", "HP", true), SourcesPilotes.Aucune, true);
+        Exiger(Etats(e5) == "Réseau:inconnu,Pilote:ok,Déclaré:ok,Activé:ok" && s5 is null && g5.Length == 0,
+            $"etapes : un scanner WIA sans adresse que Windows connait, declare et active -> rien ne manque ({Etats(e5)})");
+
+        var file = new ImprimantePoste(@"\\rigedition2\Amitel Exploitation", "Amitel Exploitation", null, "172.20.4.89");
+        var contexte = new ContexteParc([greffeOff], [@"\\rigedition2\Amitel Exploitation"], [new(@"\\srv\Reservee", "Réservée aux postes Amitel : elle n'est pas proposée aux agents du greffe.")],
+                                        [file, new(@"\\srv\Reservee", "Reservee", null, "PRN-RESERVEE")], AvecSource, true);
+        var connue = EcranParametres.Decrire(new("172.20.4.89", true, [9100], Snmp: "RICOH IM C3000"), contexte);
+        Exiger(connue is { Sorte: RechercheReseau.Imprimante, Libelle: "RICOH IM C3000", Suite: null } && Etats(connue.Etapes) == "Réseau:ok,Pilote:ok,Déclaré:ok,Activé:ok"
+               && connue.Etapes[1].Detail == @"Installée sur ce poste : \\rigedition2\Amitel Exploitation.",
+            $"etapes imprimante : sa file Windows par l'adresse de son port, connue de RIG et proposee -> tout franchi ({Etats(connue.Etapes)})");
+        var reservee = EcranParametres.Decrire(new("10.0.0.50", true, [9100], NomReseau: "prn-reservee.greffe.local"), contexte);
+        Exiger(Etats(reservee.Etapes) == "Réseau:ok,Pilote:ok,Déclaré:ok,Activé:ko" && reservee.Suite!.StartsWith("Réservée aux postes Amitel"),
+            $"etapes imprimante : la file trouvee par le NOM DNS de son port ; ecartee par RIG -> sa raison ({reservee.Suite})");
+        var nonInstallee = EcranParametres.Decrire(new("10.0.0.51", true, [631]), contexte);
+        Exiger(Etats(nonInstallee.Etapes) == "Réseau:ok,Pilote:ko,Déclaré:ko,Activé:ko" && nonInstallee.Suite!.Contains("par son adresse 10.0.0.51"),
+            $"etapes imprimante : aucune file vers elle -> l'installer dans Windows ({nonInstallee.Suite})");
+        var inconnueRig = EcranParametres.Decrire(new("172.20.4.89", true, [9100]),
+                                                  contexte with { Imprimantes = [], Ecartees = [] });
+        Exiger(inconnueRig.Etapes[2] is { Etat: EcranParametres.Ko, Detail: "Inconnue de RIG pour ce greffe." } && inconnueRig.Suite!.StartsWith("Déclarez-la"),
+            "etapes imprimante : installee mais absente des imprimantes du greffe -> la declarer sous le nom de sa file");
+
+        var scannerGreffe = EcranParametres.Decrire(new("10.0.0.1", true, [80], TitreWeb: "IIS"), contexte);
+        Exiger(scannerGreffe is { Sorte: RechercheReseau.Scanner, Libelle: "Accueil", NomGreffe: "DR-S150 BANC:10.0.0.1" }
+               && scannerGreffe.Gestes.SequenceEqual([EcranParametres.GesteActiver]),
+            $"etapes : l'adresse d'un scanner du greffe est ce scanner, meme mal reconnu ; desactive -> « Activer » vise son nom ({scannerGreffe.Sorte}, {scannerGreffe.NomGreffe})");
+        var nomme = EcranParametres.Decrire(new("172.20.4.11", true, [9100], NomReseau: "amitelplieuse11.intranet.com", Snmp: "HP ETHERNET MULTI-ENVIRONMENT,ROM none"), contexte);
+        Exiger(nomme is { Libelle: "amitelplieuse11", Modele: "HP ETHERNET MULTI-ENVIRONMENT" } && EcranParametres.NomCourt(null) is null,
+            $"etapes : une carte reseau generique (JetDirect) -> l'appareil se nomme par son nom DNS sans le domaine, le modele reste a cote ({nomme.Libelle} / {nomme.Modele})");
+        var hp = EcranParametres.Decrire(new("172.20.4.38", true, [9100], NomReseau: "hp508140d824c9.intranet.com", Snmp: "HP Color Laser MFP 179fnw"), contexte);
+        Exiger(hp.Libelle == "HP Color Laser MFP 179fnw",
+            $"etapes : un vrai modele passe devant un nom DNS automatique (jumeau : {hp.Libelle})");
+        var autre = EcranParametres.Decrire(new("10.0.0.60", true, [80], TitreWeb: "IIS Windows Server"), contexte);
+        var muet = EcranParametres.Decrire(new("10.0.0.61", false, []), contexte);
+        Exiger(autre is { Sorte: RechercheReseau.Autre } && autre.Suite!.Contains("« IIS Windows Server »") && autre.Gestes.Length == 0
+               && muet.Etapes.Single().Etat == EcranParametres.Ko && muet.Gestes.SequenceEqual([EcranParametres.GesteTester]),
+            "etapes : ni scanner ni imprimante -> dit avec sa page web ; rien ne repond -> la raison et « Tester »");
+        Exiger(EcranParametres.FileVers("10.0.0.7", null, [new("A", "A", null, "IP_10.0.0.70"), new("B", "B", null, null)]) is null
+               && EcranParametres.FileVers("10.0.0.7", null, [new("A", "A", null, "IP_10.0.0.7")])?.Nom == "A",
+            "file Windows : une autre adresse (10.0.0.70) ou un port vide ne menent pas a 10.0.0.7 (jumeau) ; IP_10.0.0.7 oui");
+    }
+
+    // ---- E. Les sources des pilotes TWAIN
+    private void Pilotes()
+    {
+        var racine = Path.Combine(Path.GetTempPath(), "banc-twain-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var canon = Directory.CreateDirectory(Path.Combine(racine, "twain_32", "Canon Electronics", "DR-S150 JU410922_172.20.5.27"));
+            File.WriteAllText(Path.Combine(canon.FullName, "reseau.ini"), "[Scanner]\nIP=172.20.6.218\n");
+            File.WriteAllText(Path.Combine(canon.FullName, "gros.ini"), "IP=10.1.1.1\n" + new string('x', 70 * 1024));
+            File.WriteAllText(Path.Combine(canon.FullName, "pilote.ds"), "IP=10.2.2.2");
+            var lues = ScannersDuPoste.LireSourcesPilotes([Path.Combine(racine, "twain_32"), Path.Combine(racine, "twain_64")]);
+            Exiger(lues.Lisible && lues.Adresses.Order().SequenceEqual(["172.20.5.27", "172.20.6.218"]),
+                $"pilotes TWAIN : l'adresse dans le NOM d'un dossier et dans le TEXTE d'un petit reglage ; ni un gros fichier ni un .ds ({string.Join(", ", lues.Adresses.Order())})");
+            var aucun = ScannersDuPoste.LireSourcesPilotes([Path.Combine(racine, "absent")]);
+            Exiger(!aucun.Lisible && aucun.Adresses.Count == 0, "pilotes TWAIN : aucun dossier -> rien de lisible (jumeau)");
+        }
+        finally { Directory.Delete(racine, true); }
+    }
+
+    // ---- F. Le parcours, sonde simulee
+    private async Task ParcoursAsync()
+    {
+        var (plages, _) = RechercheReseau.LirePlages("10.99.0.0/29");
+        var adresses = RechercheReseau.Adresses(plages);
+        var sondees = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Task<SondeAdresse> Sonder(IPAddress a, CancellationToken _)
+        {
+            sondees.Add(a.ToString());
+            return Task.FromResult(a.ToString() switch
+            {
+                "10.99.0.1" => new SondeAdresse("10.99.0.1", true, [80], TitreWeb: "Canon DR-S150"),
+                "10.99.0.2" => new SondeAdresse("10.99.0.2", false, [9100]),
+                "10.99.0.3" => new SondeAdresse("10.99.0.3", true, [443], NomReseau: "poste-03"),
+                var x => new SondeAdresse(x, false, []),
+            });
+        }
+        var recherche = new EcranParametres.Recherche("10.99.0.0/29", adresses.Length, ContexteParc.Vide);
+        var avant = recherche.Vue();
+        Exiger(avant is { Total: 6, Faites: 0, Finie: false } && avant.Appareils.Length == 0, "parcours : avant de partir, 0 / 6 et pas finie");
+        await recherche.ExecuterAsync(adresses, Sonder, parallelisme: 3);
+        var vue = recherche.Vue();
+        Exiger(vue is { Total: 6, Faites: 6, Finie: true, Autres: 1 } && sondees.Count == 6
+               && vue.Appareils.Select(a => (a.Adresse, a.Sorte)).SequenceEqual([("10.99.0.1", RechercheReseau.Scanner), ("10.99.0.2", RechercheReseau.Imprimante)]),
+            $"parcours : 6 adresses sondees une fois, le scanner puis l'imprimante, le poste ecarte (compte), les muettes tues ({string.Join(", ", vue.Appareils.Select(a => a.Adresse))} ; autres {vue.Autres})");
+        recherche.Ajouter(new SondeAdresse("10.99.0.3", true, [443], NomReseau: "poste-03"));
+        var ajout = recherche.Vue();
+        Exiger(ajout.Appareils.Length == 3 && ajout.Appareils[^1] is { Adresse: "10.99.0.3", Sorte: RechercheReseau.Autre } && ajout.Autres == 0,
+            "parcours : une adresse testee a la main reste dans la liste, meme ni scanner ni imprimante");
+
+        var arretee = new EcranParametres.Recherche("x", 254, ContexteParc.Vide);
+        arretee.Arret.Cancel();
+        await arretee.ExecuterAsync(RechercheReseau.Adresses(RechercheReseau.LirePlages("10.98.0.0/24").Plages), Sonder);
+        Exiger(arretee.Vue() is { Finie: true, Faites: 0 }, "parcours : une recherche arretee (une autre est lancee) finit sans sonder");
+    }
+
+    // ---- G. Une vraie sonde, sur ce poste
+    private async Task VraieSondeAsync()
+    {
+        var ecoute = new TcpListener(IPAddress.Loopback, 0);
+        ecoute.Start();
+        var port = ((IPEndPoint)ecoute.LocalEndpoint).Port;
+        using var arret = new CancellationTokenSource();
+        var serveur = Task.Run(async () =>
+        {
+            while (!arret.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await ecoute.AcceptTcpClientAsync(arret.Token); }
+                catch (OperationCanceledException) { return; }
+                _ = Task.Run(async () =>
+                {
+                    using (client)
+                    {
+                        try
+                        {
+                            var flux = client.GetStream();
+                            var tampon = new byte[4096];
+                            var lus = await flux.ReadAsync(tampon);
+                            var ligne = Encoding.ASCII.GetString(tampon, 0, lus).Split("\r\n")[0];
+                            var corps = ligne.Contains("/eSCL/ScannerCapabilities")
+                                ? "<scan:ScannerCapabilities><pwg:MakeAndModel>Canon DR-S150 (eSCL)</pwg:MakeAndModel></scan:ScannerCapabilities>"
+                                : "<html><head><title>Canon DR-S150</title></head></html>";
+                            var octets = Encoding.UTF8.GetBytes(corps);
+                            await flux.WriteAsync(Encoding.ASCII.GetBytes(
+                                $"HTTP/1.1 200 OK\r\nServer: Banc-Scanner\r\nContent-Type: text/html\r\nContent-Length: {octets.Length}\r\nConnection: close\r\n\r\n"));
+                            await flux.WriteAsync(octets);
+                        }
+                        catch (IOException) { }
+                    }
+                });
+            }
+        });
+        try
+        {
+            var sonde = await RechercheReseau.SonderAsync(IPAddress.Loopback, CancellationToken.None, [port], port);
+            var reconnu = RechercheReseau.Reconnaitre(sonde);
+            Exiger(sonde is { Presente: true, TitreWeb: "Canon DR-S150", ServeurWeb: "Banc-Scanner", Escl: "Canon DR-S150 (eSCL)" }
+                   && sonde.PortsOuverts.SequenceEqual([port]) && reconnu is { Sorte: RechercheReseau.Scanner, Modele: "Canon DR-S150 (eSCL)" },
+                $"vraie sonde 127.0.0.1:{port} : le port ouvert, le titre, l'en-tete Server, le modele eSCL -> scanner ({sonde.TitreWeb} / {sonde.Escl} / {reconnu.Sorte})");
+        }
+        finally
+        {
+            arret.Cancel();
+            ecoute.Stop();
+            await serveur;
+        }
+        // Le meme port, ferme : la sonde ne le voit plus (le ping de 127.0.0.1 repond toujours).
+        var ferme = await RechercheReseau.SonderAsync(IPAddress.Loopback, CancellationToken.None, [port], port);
+        Exiger(ferme.PortsOuverts.Length == 0 && ferme.TitreWeb is null && ferme.Escl is null,
+            $"vraie sonde : le port ferme n'est pas vu, aucune page lue (jumeau ; ouverts : {string.Join(",", ferme.PortsOuverts)})");
+    }
+}

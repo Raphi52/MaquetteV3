@@ -47,6 +47,7 @@ import { EcranMessagerie } from '../ecrans/EcranMessagerie'
 import { EcranNonMaquette } from '../ecrans/EcranNonMaquette'
 import { EcranGenere } from '../ecrans/EcranGenere'
 import { EcranOuvertureDossier } from '../ecrans/EcranOuvertureDossier'
+import { EcranParametres } from '../ecrans/EcranParametres'
 import { EcranRedaction } from '../ecrans/EcranRedaction'
 import { EcranRequisitions } from '../ecrans/EcranRequisitions'
 import { EcranTachesLot } from '../ecrans/EcranTachesLot'
@@ -165,6 +166,11 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
 
     case 'PROC_GESTEMAIL':
       return <EcranMessagerie />
+
+    case 'PROC_PARAMETRES':
+      // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent, ceux qui ne marcheront pas en rouge avec la raison ;
+      // ouvert par la recherche (Ctrl K) et par le reglage de l'entete de l'accueil.
+      return <EcranParametres />
 
     case 'PROC_TACHES_LOT':
       // Traitement EN LOT : la meme recette sur plusieurs affaires. La session

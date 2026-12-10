@@ -89,11 +89,18 @@ public sealed record ChangementEditionAttente(int Id, bool? Impression = null, i
 /// « Ajouter un coffre-fort » (LecteurEditionsAttente.CoffresFortsAsync). <paramref name="DestinatairesProposables"/> (idem, plan-b3b4f134
 /// lot 2) : les destinataires qu'on peut AJOUTER, ceux des demandes de l'affaire puis les destinataires institutionnels, comme le choix
 /// d'un destinataire du tableau des éditions de RIG v2 (LecteurEditionsAttente.DestinatairesProposablesAsync). <paramref name="DocumentsProposables"/>
-/// (idem) : les documents qu'on peut leur envoyer (LecteurEditionsAttente.DocumentsProposablesAsync).
+/// (idem) : les documents qu'on peut leur envoyer (LecteurEditionsAttente.DocumentsProposablesAsync). <paramref name="ImprimantesEcartees"/>
+/// (idem, demande du 09/12/2026) : les imprimantes du greffe que <paramref name="Imprimantes"/> ne propose pas, avec la raison, que le menu
+/// montre en rouge sans les laisser choisir ; null d'un serveur qui ne les lit pas encore.
 /// </summary>
 public sealed record EditionsAttenteLues(string Numero, bool Rattachee, EditionAttenteLue[] Lignes, int Total, string? Motif,
                                          string[]? Imprimantes = null, CoffreFortGreffe[]? CoffresForts = null,
-                                         DestinataireProposable[]? DestinatairesProposables = null, DocumentProposable[]? DocumentsProposables = null);
+                                         DestinataireProposable[]? DestinatairesProposables = null, DocumentProposable[]? DocumentsProposables = null,
+                                         ImprimanteEcartee[]? ImprimantesEcartees = null);
+
+/// <summary>Une imprimante que le greffe déclare mais que le panneau ne propose pas à cet agent : son nom et pourquoi, au mot près du
+/// message affiché (désactivée, réservée aux postes Amitel : LecteurEditionsAttente.ImprimantesAsync).</summary>
+public sealed record ImprimanteEcartee(string Nom, string Motif);
 
 /// <summary>
 /// Un destinataire qu'on peut ajouter, avec ce qu'il faut pour créer son édition : <paramref name="Id"/> le désigne d'une lecture à

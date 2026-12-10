@@ -1147,7 +1147,16 @@ internal static class Programme
         AffairesOuvertes.Relire();
         var serveur = new FauxServeurEditions();
         var client = new ClientServeur(new Uri("http://faux-serveur/"), serveur);
-        var plan = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, GreffeFile) };
+        // Les imprimantes du poste (Pont/ImprimantesDuPoste.cs), comme Windows les rendrait : IMP1 du serveur d'impression, que RIG
+        // connait ; HP 5e, hors ligne, qu'il ne connait pas ; IMP-COULOIR, que le greffe ecarte deja (montree une seule fois).
+        var lecturesPoste = 0;
+        LecturePoste Poste() => new([new(@"\\srv-print\IMP1", "IMP1", null), new(@"\\srv-print\HP 5e", "HP 5e", "hors ligne"),
+                                     new(@"\\srv-print\IMP-COULOIR", "IMP-COULOIR", null)], null);
+        var plan = new SessionPlanTravail(null, null)
+        {
+            BaseDuGreffe = () => (client, GreffeFile),
+            LireImprimantesPoste = _ => { lecturesPoste++; return Task.FromResult(Poste()); },
+        };
         plan.Initialiser();
         void Agir(string geste, object? valeur = null) => plan.Agir(geste, Valeur(valeur));
         DossierVue D() => plan.Vue().Dossier ?? throw new InvalidOperationException("aucune affaire ouverte");
@@ -1216,9 +1225,43 @@ internal static class Programme
         Exiger(suggestions.Imp.SequenceEqual([@"\\srv-print\IMP1", @"\\srv-print\IMP2"]) && suggestions.Cof.SequenceEqual(["3801_MANDATAIRE"])
                && suggestions.Mel.SequenceEqual(["jc@greffe.fr"]) && suggestions.Trib.SequenceEqual(["429460983"]),
             $"les champs suggerent les cibles des editions lues ({JsonSerializer.Serialize(suggestions)})");
-        Exiger(suggestions.Catalogue.Imp.Select(i => i.Valeur).SequenceEqual([@"\\srv-print\IMP1", "IMP-GREFFE-02"])
+        // Rien n'y est tu (demande du 09/12/2026) : apres celles que RIG accepte, l'imprimante que le greffe ecarte, puis celle du poste
+        // que RIG ne connait pas, en rouge avec leur raison et la panne que Windows leur voit ; IMP1 (connue par son nom court) et
+        // IMP-COULOIR (deja ecartee) ne reviennent pas du poste.
+        Exiger(suggestions.Catalogue.Imp.Select(i => $"{i.Groupe} | {i.Valeur} | {i.Ecart}").SequenceEqual([
+                   @"Imprimantes du greffe | \\srv-print\IMP1 | ",
+                   "Imprimantes du greffe | IMP-GREFFE-02 | ",
+                   "Imprimantes du greffe | IMP-COULOIR | " + FauxServeurEditions.MotifDesactivee,
+                   @"Installées sur ce poste | \\srv-print\HP 5e | Inconnue de RIG pour ce greffe : installée sur ce poste seulement, "
+                   + "le serveur d'impression de RIG ne peut pas l'utiliser. Windows la dit aussi : hors ligne.",
+               ])
                && suggestions.Catalogue.Cof.Select(c => $"{c.Valeur} = {c.Detail}").SequenceEqual(["3801_MANDATAIRE = Me SERRANO", "3801_PARQUET = Parquet · Procureur"]),
-            $"le bouton « Ajouter » propose les imprimantes et les coffres-forts que rend la lecture ({JsonSerializer.Serialize(suggestions.Catalogue)})");
+            $"le bouton « Ajouter » propose les imprimantes et les coffres-forts que rend la lecture, et montre en rouge celles qui ne "
+            + $"marcheront pas ({JsonSerializer.Serialize(suggestions.Catalogue)})");
+        Exiger(lecturesPoste == 2, $"les imprimantes du poste se relisent a chaque lecture de la file, pas a chaque dessin ({lecturesPoste} lectures)");
+        // Jumeau : une lecture du poste qui echoue (Windows muet) se dit sur une entree rouge, au lieu d'un groupe vide.
+        var sansPoste = new SessionPlanTravail(null, null)
+        {
+            LireImprimantesPoste = _ => Task.FromResult(new LecturePoste([], "Le service d'impression de Windows ne répond pas.")),
+        };
+        sansPoste.Initialiser();
+        sansPoste.Agir("ouvrirNumero", Valeur("004176"));
+        Exiger(sansPoste.Vue().Dossier!.EditionsSuggestions.Catalogue.Imp[^1]
+                   is { Valeur: "Imprimantes de ce poste", Groupe: "Installées sur ce poste", Ecart: "Le service d'impression de Windows ne répond pas." },
+            $"une lecture du poste en echec se dit en rouge ({JsonSerializer.Serialize(sansPoste.Vue().Dossier!.EditionsSuggestions.Catalogue.Imp)})");
+        // Ce que la lecture de Windows garde (Pont/ImprimantesDuPoste.cs) : pas les files virtuelles, meme recopiees d'une session a
+        // distance (les files mesurees sur un poste d'Amitel le 09/12/2026) ; la panne en mots d'agent, rien pour une file prete.
+        Exiger(ImprimantesDuPoste.Virtuelle("Microsoft Print to PDF", "PORTPROMPT:") && ImprimantesDuPoste.Virtuelle("OneNote (Desktop)", "nul:")
+               && ImprimantesDuPoste.Virtuelle("Microsoft Print to PDF (redirection de 2)", "TS001")
+               && ImprimantesDuPoste.Virtuelle("OneNote (Desktop) (redirection de 2)", "TS002")
+               && !ImprimantesDuPoste.Virtuelle("Amitel Exploitation", "172.20.4.89")
+               && !ImprimantesDuPoste.Virtuelle("HP LaserJet (redirection de 2)", "TS003"),
+            "les files virtuelles (PDF, OneNote, meme redirigees) sont ecartees, pas une imprimante reelle, redirigee ou non");
+        Exiger(ImprimantesDuPoste.Panne(System.Printing.PrintQueueStatus.None) is null
+               && ImprimantesDuPoste.Panne(System.Printing.PrintQueueStatus.Offline) == "hors ligne"
+               && ImprimantesDuPoste.Panne(System.Printing.PrintQueueStatus.PaperJam | System.Printing.PrintQueueStatus.Error) == "bourrage papier, en erreur"
+               && ImprimantesDuPoste.Panne(System.Printing.PrintQueueStatus.Printing | System.Printing.PrintQueueStatus.TonerLow) is null,
+            "la panne que Windows voit se dit en mots d'agent ; une file qui imprime ou a peu d'encre n'est pas en panne");
 
         // --- C. Une case figee ne bouge pas ; ses jumelles libres, si.
         var avant = D().Editions;
@@ -1389,6 +1432,8 @@ internal static class Programme
 
         public const string MotifNonRattachee = "Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « 2026B09999 » avec le "
                                                 + "SIREN « 111111111 » : l'affaire n'est rattachée à aucune demande d'édition.";
+        /// <summary>Une imprimante que la lecture ecarte (EditionsAttenteLues.ImprimantesEcartees), au mot pres du serveur.</summary>
+        public const string MotifDesactivee = "Désactivée dans les imprimantes du greffe : RIG ne peut pas imprimer dessus.";
 
         public string[] Lectures() => [.. Requetes.Where(r => r.StartsWith("GET /socle/greffes/", StringComparison.Ordinal))];
 
@@ -1502,7 +1547,7 @@ internal static class Programme
                 "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null,
                                                                                          [@"\\srv-print\IMP1", "IMP-GREFFE-02"],
                                                                                          [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])],
-                                                                                         Proposables, Documents)),
+                                                                                         Proposables, Documents, [new("IMP-COULOIR", MotifDesactivee)])),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),

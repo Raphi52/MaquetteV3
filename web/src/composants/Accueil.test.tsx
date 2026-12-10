@@ -234,7 +234,7 @@ describe('Accueil : l\'entete', () => {
     const { container, gestes } = rendre(vue)
     expect(container.querySelector('.rig-entete__action')!.className).toBe('rig-entete__action rig-entete__action--ouvert')
     const panneau = container.querySelector('.rig-tuiles-panneau')!
-    expect(morceaux(panneau)).toEqual(['<label>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
+    expect(morceaux(panneau)).toEqual(['<label>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>', '<button>'])
     expect([...panneau.querySelectorAll('.rig-disposition')].map((b) => b.className)).toEqual(['rig-disposition rig-disposition--actif', 'rig-disposition '])
     expect([...panneau.querySelectorAll('.rig-bascule')].map((b) => b.className)).toEqual(['rig-bascule rig-bascule--actif', 'rig-bascule '])
     fireEvent.click(panneau.querySelector('.rig-tuiles-panneau__reset')!)
@@ -242,6 +242,19 @@ describe('Accueil : l\'entete', () => {
     fireEvent.click(panneau.querySelectorAll('.rig-bascule')[1]!)
     fireEvent.click(container.querySelector('.rig-voile-clic')!)
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
+  })
+
+  // L'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026) : le dernier bouton du panneau le ferme et ouvre l'ecran,
+  // par le code que le C# donne (seul l'aiguillage nomme les codes cote page).
+  it('le panneau des tuiles ouvre l\'ecran « Parametres » par le code que lui donne le C#', () => {
+    const vue = vuePlan()
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles({ ecranParametres: 'code-des-parametres' })
+    const { container, gestes } = rendre(vue)
+    const lien = container.querySelector('.rig-tuiles-panneau__parametres')!
+    expect(lien.textContent).toBe('Paramètres (scanner)…')
+    fireEvent.click(lien)
+    expect(gestes()).toEqual([['fermerPanneauTuiles', null], ['ouvrir', 'code-des-parametres']])
   })
 
   // Le theme etait dans un panneau de la barre du haut : depuis le 19/11/2026

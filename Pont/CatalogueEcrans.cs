@@ -69,7 +69,8 @@ public static class CatalogueEcrans
             new("PROC_FICHES_CONFLIT", "Fiches en conflit"),
             new("PROC_TACHES_LOT",    "Taches en lot"),
             new("PROC_VERROUS",       "Dossiers verrouilles"),
-            new("PROC_GESTEMAIL",     "Messagerie")
+            new("PROC_GESTEMAIL",     "Messagerie"),
+            new("PROC_PARAMETRES",    "Paramètres")
         ])
     ];
 

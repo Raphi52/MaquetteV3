@@ -40,7 +40,11 @@ internal static class Programme
         Exiger(portes.Count > 20, $"l'aiguillage expose bien ses branches ({portes.Count} lues)");
         // Le cas par defaut de l'aiguillage porte l'ecran generique (Pont/EcransGeneres/) quand la
         // procedure a un descripteur, sinon l'ecran qui se nomme, avec son motif (la regle inchangee).
-        Exiger(Regex.IsMatch(source, @"default:\s*(?://[^\n]*\n\s*)*if \(ecran\.descripteur\) return <EcranGenere key=\{proc\.code\} descripteur=\{ecran\.descripteur\} />\s*return <EcranNonMaquette code=\{proc\.code\} libelle=\{proc\.libelle\} motif=\{ecran\.motif\} />"),
+        // L'ecran generique est reconnu a son descripteur, pas a la liste exacte de ses attributs : le
+        // lot 19 (23af6b80, 04/12/2026) lui a ajoute « ouverture » et « ouvrir » (un geste ouvre un autre
+        // ecran sur une fiche) et une cle par ouverture ; l'ancien motif, qui exigeait la balise mot pour
+        // mot, sortait rouge sans que la regle ait change. Le repli sur EcranNonMaquette reste exige tel quel.
+        Exiger(Regex.IsMatch(source, @"default:\s*(?://[^\n]*\n\s*)*if \(ecran\.descripteur\)\s*return <EcranGenere\b(?:(?!/>)[\s\S])*?\sdescripteur=\{ecran\.descripteur\}(?:(?!/>)[\s\S])*/>\s*return <EcranNonMaquette code=\{proc\.code\} libelle=\{proc\.libelle\} motif=\{ecran\.motif\} />"),
             "une entree sans ecran tombe sur l'ecran generique si elle porte un descripteur, sinon sur l'ecran qui se nomme, avec son motif");
 
         // Le menu, lu dans l'objet lui-meme et non dans le texte.
