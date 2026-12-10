@@ -5731,68 +5731,139 @@ button.rig-int__tete:hover .rig-int__onglet,
   45% { transform: scale(1.18); box-shadow: 0 0 14px rgba(251, 191, 36, .48); }
 }
 
-/* L'ECRAN « PARAMETRES » (PROC_PARAMETRES, web/src/ecrans/EcranParametres.tsx ; demande du 09/12/2026) : le scanner de l'agent. Un
-   scanner par ligne, un temoin rond allume sur celui qui est choisi ; un scanner qui ne marchera pas (desactive, muet sur le reseau,
-   en panne, inconnu de RIG) a son nom en rouge et la raison en entier dessous, comme les imprimantes du panneau des editions. */
-.rig-parametres__actuel { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--rig-esp-3); }
+/* L'ECRAN « PARAMETRES » (PROC_PARAMETRES, web/src/ecrans/EcranParametres.tsx ; demandes des 09 et 10/12/2026) : le scanner de
+   l'agent, les scanners et imprimantes du greffe et du reseau. Mise en page du /draft de conv-2429 (« implémenter 3+5 ») : en haut
+   le scanner choisi et la recherche ; une BANDE sombre porte les deux onglets, chacun avec son anneau (part reelle de prets, a
+   regler, introuvables) et ses compteurs ; dessous la liste pleine largeur, triee par etat, ou la ligne ouverte montre ses quatre
+   etapes en FRISE, celle qui bloque en orange. La bande reste sombre dans tous les themes : c'est le dessin choisi. */
+.rig-proc__corps.rig-parametres {
+  display: flex; flex-direction: column; gap: var(--rig-esp-3); overflow-y: auto;
+  padding: var(--rig-esp-3) var(--rig-esp-4, 16px) var(--rig-esp-4, 16px);
+}
+.rig-parametres__haut { flex: none; display: flex; flex-direction: column; gap: var(--rig-esp-2); }
+.rig-parametres__actuel {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px;
+  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm);
+}
+.rig-parametres__actuel .rig-kicker { margin: 0; }
+.rig-parametres__actuel .rig-parametres__alerte { flex: 1 1 100%; order: 1; }
+.rig-parametres__relire { margin-left: auto; align-self: center; }
 .rig-parametres__vide { color: var(--rig-texte-3); }
-.rig-parametres__liste { overflow: auto; min-height: 0; padding: 0 var(--rig-esp-3) var(--rig-esp-3); }
-.rig-parametres__groupe + .rig-parametres__groupe { margin-top: var(--rig-esp-3); }
-.rig-parametres__titre {
-  padding: 6px 10px; color: var(--rig-texte-3);
-  font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
-}
-.rig-parametres__scanner {
-  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px;
-  background: none; border: 0; border-radius: var(--rig-radius-sm);
-  color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer;
-}
-.rig-parametres__scanner:hover { background: var(--rig-survol-ligne); }
-.rig-parametres__scanner--alerte { cursor: default; }
-.rig-parametres__temoin {
-  flex: none; width: 14px; height: 14px; margin-top: 2px;
-  border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rig-bord);
-}
-.rig-parametres__scanner--choisi .rig-parametres__temoin { box-shadow: inset 0 0 0 4px var(--rig-accent); }
-.rig-parametres__textes { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rig-parametres__nom { font-weight: 600; }
-.rig-parametres__detail { color: var(--rig-texte-3); font-size: 11.5px; overflow-wrap: anywhere; }
-.rig-parametres__scanner--alerte .rig-parametres__nom, .rig-parametres__nom--alerte { color: var(--rig-erreur); }
-.rig-parametres__scanner--alerte .rig-parametres__temoin { box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
-.rig-parametres__alerte { color: var(--rig-erreur); font-size: 11.5px; line-height: 1.35; white-space: normal; }
-
-/* Les QUATRE ETAPES d'un scanner ou d'une imprimante (demande du 10/12/2026, option B) : Reseau, Pilote, Declare, Active en pastilles
-   -- vert franchie, rouge manquante, gris non verifiable (teintes des listes, rig-listes.css) --, le conseil pour la premiere qui
-   manque, et les gestes (Tester, Activer). La ligne n'est plus le bouton du choix : un bouton n'en contient pas d'autre. */
-.rig-parametres__ligne { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; }
-.rig-parametres__ligne + .rig-parametres__ligne { border-top: 1px solid var(--rig-bord-faible); padding-top: 6px; }
-.rig-parametres__etapes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: 34px; }
-.rig-parametres__pastilles { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.rig-etape {
-  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
-  background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte); font-size: 11px; line-height: 18px; cursor: default;
-}
-.rig-etape span { font-weight: 700; }
-.rig-parametres__suite { color: var(--rig-texte-2); font-size: 11.5px; line-height: 1.35; }
-.rig-parametres__gestes { display: inline-flex; gap: 6px; }
-.rig-parametres__gestes .rig-bouton--plat { font-size: 11px; padding: 2px 10px; }
-
-/* La recherche sur le reseau : ses reglages a gauche, ce qu'elle trouve sous les scanners, au fur et a mesure. */
-.rig-parametres__recherche { gap: var(--rig-esp-2); margin-top: var(--rig-esp-3); }
-.rig-parametres__ajout { display: flex; gap: 6px; }
-.rig-parametres__ajout .rig-saisie-champ__saisie { flex: 1 1 auto; min-width: 0; }
-.rig-parametres__reseau { margin-top: var(--rig-esp-4, 16px); }
-.rig-parametres__plages { text-transform: none; letter-spacing: 0; }
-.rig-parametres__progression { display: flex; align-items: center; gap: 10px; padding: 0 10px 8px; }
-.rig-parametres__barre {
-  display: flex; flex: 0 0 120px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--rig-bord-faible);
-}
+.rig-parametres__nom--alerte { color: var(--rig-erreur); }
+.rig-parametres__alerte { margin: 0; color: var(--rig-erreur); font-size: 11.5px; line-height: 1.35; white-space: normal; }
+.rig-parametres__recherche { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rig-esp-2) var(--rig-esp-3); }
+.rig-parametres__plages { flex: 1 1 240px; }
+.rig-parametres__ajout { flex: 0 1 300px; }
+.rig-parametres__ajout-champ { display: flex; gap: 6px; }
+.rig-parametres__ajout-champ .rig-saisie-champ__saisie { flex: 1 1 auto; min-width: 0; }
+.rig-parametres__progression { display: flex; align-items: center; gap: 10px; }
+.rig-parametres__barre { display: flex; flex: 1 1 auto; height: 4px; border-radius: 3px; overflow: hidden; background: var(--rig-bord-faible); }
 .rig-parametres__barre b { background: var(--rig-or); border-radius: 3px; transition: width .3s ease; }
-.rig-parametres__appareil { padding-left: 10px; padding-right: 10px; }
-.rig-parametres__appareil .rig-parametres__etapes { padding-left: 0; }
-.rig-parametres__entete { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.rig-parametres__sorte {
-  flex: none; padding: 0 6px; border: 1px solid var(--rig-bord); border-radius: 4px;
-  color: var(--rig-texte-2); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase;
+.rig-parametres__avancement { flex: none; color: var(--rig-texte-3); font-size: 11.5px; }
+
+/* La bande des onglets : un anneau par onglet (vert prets, orange a regler, rouge introuvables) et ses compteurs. */
+.rig-parametres__bande {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px;
+  background: linear-gradient(180deg, #232327, #0E0E10); border-radius: 12px; color: #F4F4F5;
 }
-.rig-parametres__sorte--scanner, .rig-parametres__sorte--multifonction { border-color: var(--rig-accent); color: var(--rig-accent); }
+.rig-parametres__onglets { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.rig-parametres__onglet {
+  flex: 1 1 220px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px;
+  background: transparent; border: 0; border-radius: 8px; color: #D4D4D8; font: inherit; text-align: left; cursor: pointer;
+}
+.rig-parametres__onglet:hover { background: rgba(255, 255, 255, .05); }
+.rig-parametres__onglet[aria-selected="true"] { background: rgba(255, 255, 255, .09); box-shadow: inset 0 -3px 0 var(--rig-or); color: #fff; }
+.rig-parametres__onglet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-parametres__anneau { flex: none; }
+.rig-parametres__anneau-fond { fill: none; stroke: rgba(255, 255, 255, .16); stroke-width: 3.4; }
+.rig-parametres__arc { fill: none; stroke-width: 3.4; transition: stroke-dasharray .4s ease, stroke-dashoffset .4s ease; }
+.rig-parametres__arc--pret { stroke: #10B981; }
+.rig-parametres__arc--regler { stroke: #F59E0B; }
+.rig-parametres__arc--introuvable { stroke: #EF4444; }
+.rig-parametres__icone { fill: none; stroke: #F4F4F5; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rig-parametres__onglet-textes { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rig-parametres__onglet-titre { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 700; }
+.rig-parametres__bande .rig-touche { padding: 0 5px; border-color: rgba(255, 255, 255, .28); color: #D4D4D8; }
+.rig-parametres__compteurs { display: flex; flex-wrap: wrap; gap: 2px 10px; color: #A1A1AA; font-size: 11.5px; }
+.rig-parametres__compteurs > span { white-space: nowrap; }
+.rig-parametres__compteurs b { font-variant-numeric: tabular-nums; }
+.rig-parametres__n--pret { color: #34D399; }
+.rig-parametres__n--regler { color: #FBBF24; }
+.rig-parametres__n--introuvable { color: #F87171; }
+.rig-parametres__aide { flex: 1 1 100%; padding: 0 8px 2px; color: #8B8B94; font-size: 11px; line-height: 1.9; }
+
+/* La liste, triee par etat : une ligne par appareil, ses etapes en initiales et son etat a droite. */
+.rig-parametres__liste {
+  flex: none; display: flex; flex-direction: column; padding: 4px;
+  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 10px;
+}
+.rig-parametres__liste > .rig-vide { margin: 8px; }
+.rig-parametres__ligne { --rig-parametres-point: var(--rig-liste-vert); border-radius: 6px; }
+.rig-parametres__ligne + .rig-parametres__ligne { border-top: 1px solid var(--rig-bord-faible); }
+.rig-parametres__ligne--regler { --rig-parametres-point: var(--rig-liste-orange); }
+.rig-parametres__ligne--introuvable { --rig-parametres-point: var(--rig-liste-rouge); }
+.rig-parametres__ligne--selection, .rig-parametres__ligne--ouverte {
+  background: color-mix(in srgb, var(--rig-or) 8%, transparent); box-shadow: inset 0 0 0 2px var(--rig-or);
+}
+.rig-parametres__ligne--selection + .rig-parametres__ligne, .rig-parametres__ligne--ouverte + .rig-parametres__ligne { border-top-color: transparent; }
+.rig-parametres__tete {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 7px 8px;
+  background: none; border: 0; border-radius: 6px; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer;
+}
+.rig-parametres__tete:hover { background: var(--rig-survol-ligne); }
+.rig-parametres__tete:focus-visible { outline: none; }
+.rig-parametres__point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rig-parametres-point); }
+.rig-parametres__nom { flex: 0 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig-parametres__detail {
+  flex: 1 1 0; min-width: 0; color: var(--rig-texte-3); font: 11px var(--rig-font-mono);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rig-parametres__ligne--introuvable .rig-parametres__detail { color: var(--rig-erreur); font: 600 11.5px var(--rig-font); }
+.rig-parametres__initiales { flex: none; display: inline-flex; gap: 3px; }
+.rig-parametres__initiales i {
+  display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 15px; border-radius: 3px;
+  background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte); font: 700 9.5px/1 var(--rig-font-mono); font-style: normal;
+}
+.rig-parametres__mot { flex: 0 0 92px; color: var(--rig-liste-vert-texte); font-size: 11.5px; font-weight: 700; text-align: right; white-space: nowrap; }
+.rig-parametres__ligne--regler .rig-parametres__mot { color: var(--rig-liste-orange-texte); }
+.rig-parametres__ligne--introuvable .rig-parametres__mot { color: var(--rig-liste-rouge-texte); }
+.rig-parametres__ligne--ouverte .rig-parametres__mot { color: var(--rig-accent); }
+
+/* La ligne ouverte : les quatre etapes en frise reliee (franchie, non verifiable, celle qui bloque, a venir), ce qui bloque, le
+   conseil et les gestes. */
+.rig-parametres__corps-ligne { padding: 4px 12px 10px 25px; }
+.rig-parametres__frise { display: flex; max-width: 440px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.rig-parametres__pas {
+  --rig-pas: var(--rig-bord);
+  position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; cursor: default;
+}
+.rig-parametres__pas + .rig-parametres__pas::before {
+  content: ''; position: absolute; top: 11px; right: 50%; width: 100%; height: 2px; background: var(--rig-bord);
+}
+.rig-parametres__pas--ok + .rig-parametres__pas::before { background: var(--rig-liste-vert); }
+.rig-parametres__rond {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  border: 2px solid var(--rig-pas); border-radius: 50%; background: var(--rig-surface); color: var(--rig-pas); font-size: 11.5px; font-weight: 700;
+}
+.rig-parametres__pas--ok { --rig-pas: var(--rig-liste-vert); }
+.rig-parametres__pas--ok .rig-parametres__rond { background: color-mix(in srgb, var(--rig-liste-vert) 18%, var(--rig-surface)); color: var(--rig-liste-vert-texte); }
+.rig-parametres__pas--inconnu { --rig-pas: var(--rig-liste-gris); }
+.rig-parametres__pas--bloque { --rig-pas: var(--rig-or); }
+.rig-parametres__pas--bloque .rig-parametres__rond { width: 28px; height: 28px; margin-top: -2px; background: var(--rig-or); color: #141416; }
+.rig-parametres__pas-nom { color: var(--rig-texte-2); font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; }
+.rig-parametres__pas--inconnu .rig-parametres__pas-nom, .rig-parametres__pas--avenir .rig-parametres__pas-nom { color: var(--rig-texte-3); }
+.rig-parametres__pas--bloque .rig-parametres__pas-nom { color: var(--rig-liste-orange-texte); font-weight: 700; }
+.rig-parametres__bloque { margin: 0 0 2px; color: var(--rig-texte-2); font-size: 12px; line-height: 1.4; }
+.rig-parametres__bloque b { color: var(--rig-liste-orange-texte); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.rig-parametres__pret { margin: 0 0 2px; color: var(--rig-liste-vert-texte); font-size: 12px; font-weight: 600; }
+.rig-parametres__suite { margin: 0; color: var(--rig-texte-2); font-size: 11.5px; line-height: 1.4; }
+.rig-parametres__gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.rig-parametres__gestes .rig-touche { margin-left: 4px; padding: 0 4px; }
+.rig-parametres__gestes .rig-bouton--fort .rig-touche { border-color: currentColor; color: inherit; opacity: .75; }
+.rig-parametres__choisi { color: var(--rig-liste-vert-texte); font-size: 11.5px; font-weight: 700; }
+.rig-parametres__indice { margin-left: auto; color: var(--rig-texte-3); font-size: 11px; }
+@media (max-width: 760px) {
+  .rig-parametres__detail { display: none; }
+  .rig-parametres__nom { flex: 1 1 auto; }
+  .rig-parametres__mot { flex-basis: auto; }
+}

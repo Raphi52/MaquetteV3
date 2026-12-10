@@ -1,37 +1,63 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
-  EcranParametres, type AppareilPropose, type ScannerActive, type ScannerChoisi, type VueParametres, type VueRecherche,
+  EcranParametres, etatDe, gestePrincipal, lignesDe,
+  type AppareilPropose, type EtapeAppareil, type ScannerActive, type ScannerChoisi, type ScannerPropose, type VueParametres, type VueRecherche,
 } from './EcranParametres'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
 // Les regles (desactive, muet, en panne, inconnu de RIG, les quatre etapes, la reconnaissance d'un appareil) sont calculees par
-// Pont/EcranParametres.cs et Pont/RechercheReseau.cs, et jouees par tests/EcransMainBaseCheck (Scanners.cs). Ici : l'ecran AFFICHE
-// ce que le pont rend, en rouge avec la raison, ne laisse choisir que les scanners utilisables, montre les etapes en pastilles,
-// lance la recherche et la suit jusqu'a sa fin, teste une adresse et active un scanner.
-const etapesDesactive = [
-  { nom: 'Réseau', etat: 'ok', detail: 'Répond (192.0.2.12).' },
-  { nom: 'Pilote', etat: 'inconnu', detail: 'Non vérifiable.' },
-  { nom: 'Déclaré', etat: 'ok', detail: 'Déclaré au greffe sous « Judiciaire ».' },
-  { nom: 'Activé', etat: 'ko', detail: 'Désactivé dans les scanners du greffe : RIG ne numérise pas avec.' },
-] as const
+// Pont/EcranParametres.cs et Pont/RechercheReseau.cs, et jouees par tests/EcransMainBaseCheck (Scanners.cs). Ici : l'ecran (mise en
+// page « 3+5 » du /draft de conv-2429) range ce que le pont rend par onglet et par etat -- prets, a regler, introuvables --, en
+// tient les compteurs, ouvre une ligne sur la frise de ses etapes, joue les gestes (choisir, activer, tester), lance la recherche
+// et la suit jusqu'a sa fin, et se conduit au clavier.
+const ok = (nom: string, detail = 'Franchie.'): EtapeAppareil => ({ nom, etat: 'ok', detail })
+const ko = (nom: string, detail: string): EtapeAppareil => ({ nom, etat: 'ko', detail })
+const inconnu = (nom: string, detail = 'Non vérifiable.'): EtapeAppareil => ({ nom, etat: 'inconnu', detail })
+
+const DESACTIVE = 'Désactivé dans les scanners du greffe : RIG ne numérise pas avec.'
+const MUET = 'Ne répond pas sur le réseau (192.0.2.11) : scanner éteint, débranché ou hors du réseau du greffe.'
+const INCONNU = 'Inconnu de RIG pour ce greffe : installé sur ce poste seulement, il n\'est pas déclaré dans les scanners du greffe.'
+
+const accueil: ScannerPropose = {
+  nom: 'DR-S150 ACCUEIL:192.0.2.10', libelle: 'Accueil — Canon DR-S150', groupe: 'Scanners du greffe', motif: null,
+  etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ok('Activé')], suite: null, gestes: [],
+}
+const judiciaire: ScannerPropose = {
+  nom: 'DR-S150 JUDICIAIRE:192.0.2.12', libelle: 'Judiciaire — Canon DR-S150', groupe: 'Scanners du greffe', motif: DESACTIVE,
+  etapes: [ok('Réseau'), inconnu('Pilote'), ok('Déclaré'), ko('Activé', DESACTIVE)],
+  suite: 'Activez-le pour que les agents puissent le choisir.', gestes: ['activer'],
+}
+const rcs: ScannerPropose = {
+  nom: 'DR-S350NW RCS:192.0.2.11', libelle: 'Service RCS — Canon DR-S350NW', groupe: 'Scanners du greffe', motif: MUET,
+  etapes: [ko('Réseau', MUET), inconnu('Pilote'), ok('Déclaré'), ok('Activé')],
+  suite: 'Allumez-le ou vérifiez son câble réseau, puis testez-le à nouveau.', gestes: ['tester'],
+}
+const poste: ScannerPropose = {
+  nom: 'HP Scan', libelle: 'HP Scan', groupe: 'Installés sur ce poste', motif: INCONNU,
+  etapes: [inconnu('Réseau'), ok('Pilote'), ko('Déclaré', 'Absent des scanners du greffe.'), ko('Activé', 'Pas encore déclaré.')],
+  suite: 'Une fois son pilote installé, une première numérisation depuis ce serveur l\'ajoute aux scanners du greffe (désactivé).', gestes: [],
+}
+const etage: ScannerPropose = {
+  nom: 'DR-C230 ETAGE:192.0.2.14', libelle: '2e étage — Canon DR-C230', groupe: 'Scanners du greffe', motif: null,
+  etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ok('Activé')], suite: null, gestes: [],
+}
 
 const vue: VueParametres = {
-  choisi: 'DR-S150 ACCUEIL:192.0.2.10',
-  mode: 'serveur', message: null, echecPoste: null, plages: '172.20.4.0/22', peutActiver: true,
-  scanners: [
-    { nom: 'DR-S150 ACCUEIL:192.0.2.10', libelle: 'Accueil — Canon DR-S150', groupe: 'Scanners du greffe', motif: null },
-    { nom: 'DR-S150 JUDICIAIRE:192.0.2.12', libelle: 'Judiciaire — Canon DR-S150', groupe: 'Scanners du greffe', motif: null },
-    { nom: 'DR-S350NW RCS:192.0.2.11', libelle: 'Service RCS — Canon DR-S350NW', groupe: 'Scanners du greffe',
-      motif: 'Ne répond pas sur le réseau (192.0.2.11) : scanner éteint, débranché ou hors du réseau du greffe.' },
-    { nom: 'HP Scan', libelle: 'HP Scan', groupe: 'Installés sur ce poste',
-      motif: 'Inconnu de RIG pour ce greffe : installé sur ce poste seulement, il n\'est pas déclaré dans les scanners du greffe.' },
-  ],
+  choisi: accueil.nom, mode: 'serveur', message: null, echecPoste: null, plages: '172.20.4.0/22', peutActiver: true,
+  scanners: [accueil, judiciaire, rcs, poste],
 }
 
 const aucuneRecherche: VueRecherche = { plages: '', total: 0, faites: 0, appareils: [], autres: 0, finie: true, echec: null }
+
+const imprimante: AppareilPropose = {
+  adresse: '172.20.4.89', nomReseau: 'rigedition2.amitel.local', sorte: 'Imprimante', libelle: 'RICOH IM C3000', modele: 'RICOH IM C3000',
+  services: ['ping', 'impression RAW (9100)'], nomGreffe: null, gestes: [],
+  etapes: [ok('Réseau'), ok('Pilote'), ko('Déclaré', 'Inconnue de RIG pour ce greffe.'), ko('Activé', 'Pas encore déclarée.')],
+  suite: 'Déclarez-la dans les imprimantes du greffe (RIG v2) sous le nom de sa file : \\\\rigedition2\\Amitel Exploitation.',
+}
 
 /** Le faux pont : la vue des scanners, aucune recherche, et ce que le test ajoute. */
 function pont(autres: Record<string, (...args: unknown[]) => unknown> = {}) {
@@ -42,81 +68,124 @@ function pont(autres: Record<string, (...args: unknown[]) => unknown> = {}) {
   })
 }
 
-const options = () => screen.getAllByRole('radio')
+const lignes = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.rig-parametres__ligne')]
+const noms = (c: HTMLElement) => lignes(c).map((l) => l.querySelector('.rig-parametres__nom')!.textContent)
+const tete = (l: HTMLElement) => l.querySelector<HTMLButtonElement>('.rig-parametres__tete')!
+const ouverte = (c: HTMLElement) => c.querySelector<HTMLElement>('.rig-parametres__ligne--ouverte')
+const onglet = (nom: RegExp) => screen.getAllByRole('tab').find((t) => nom.test(t.textContent ?? ''))!
+const compteurs = (t: HTMLElement) => t.querySelector('.rig-parametres__compteurs')!.textContent
 
-const imprimante: AppareilPropose = {
-  adresse: '172.20.4.89', nomReseau: 'rigedition2.amitel.local', sorte: 'Imprimante', libelle: 'RICOH IM C3000', modele: 'RICOH IM C3000',
-  services: ['ping', 'impression RAW (9100)'], nomGreffe: null, gestes: [],
-  etapes: [
-    { nom: 'Réseau', etat: 'ok', detail: 'Répond (172.20.4.89).' },
-    { nom: 'Pilote', etat: 'ok', detail: 'Installée sur ce poste : \\\\rigedition2\\Amitel Exploitation.' },
-    { nom: 'Déclaré', etat: 'ko', detail: 'Inconnue de RIG pour ce greffe.' },
-    { nom: 'Activé', etat: 'ko', detail: 'Pas encore déclarée.' },
-  ],
-  suite: 'Déclarez-la dans les imprimantes du greffe (RIG v2) sous le nom de sa file : \\\\rigedition2\\Amitel Exploitation.',
-}
-
-describe('EcranParametres', () => {
-  it('montre les scanners par groupe ; ceux qui ne marcheront pas en rouge, la raison en entier dessous', async () => {
-    pont()
-    const { container } = render(<EcranParametres />)
-
-    await waitFor(() => expect(options()).toHaveLength(4))
-    expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('4 scanner(s) · 2 utilisable(s)')
-    expect([...container.querySelectorAll('.rig-parametres__titre')].map((t) => t.textContent))
-      .toEqual(['Scanners du greffe', 'Installés sur ce poste'])
-    const [accueil, , rcs, poste] = options()
-    expect(accueil!.getAttribute('aria-checked')).toBe('true')
-    expect(accueil!.className).toBe('rig-parametres__scanner rig-parametres__scanner--choisi')
-    expect(accueil!.querySelector('.rig-parametres__detail')!.textContent).toBe('DR-S150 ACCUEIL:192.0.2.10')
-    expect(rcs!.className).toBe('rig-parametres__scanner rig-parametres__scanner--alerte')
-    expect(rcs!.getAttribute('aria-disabled')).toBe('true')
-    expect(rcs!.querySelector('.rig-parametres__alerte')!.textContent)
-      .toBe('Ne répond pas sur le réseau (192.0.2.11) : scanner éteint, débranché ou hors du réseau du greffe.')
-    // Le nom du pilote n'est pas repete quand il est le libelle.
-    expect(poste!.querySelector('.rig-parametres__detail')).toBeNull()
-    expect(poste!.querySelector('.rig-parametres__alerte')!.textContent).toMatch(/^Inconnu de RIG pour ce greffe/)
-    expect(container.querySelector('.rig-parametres__actuel b')!.textContent).toBe('Accueil — Canon DR-S150')
-    // Sans etapes rendues par le pont, aucune pastille ; sans recherche faite, aucun bloc « Trouvés sur le réseau ».
-    expect(container.querySelector('.rig-etape')).toBeNull()
-    expect(container.querySelector('.rig-parametres__reseau')).toBeNull()
+describe('etatDe, lignesDe, gestePrincipal', () => {
+  it('muet sur le reseau = introuvable ; une etape manquante ou un motif = a regler ; sinon pret', () => {
+    expect(etatDe(rcs.etapes!, rcs.motif)).toBe('introuvable')
+    expect(etatDe(judiciaire.etapes!, null)).toBe('regler')
+    expect(etatDe([], INCONNU)).toBe('regler')
+    expect(etatDe(accueil.etapes!, null)).toBe('pret')
   })
 
-  it('un clic choisit un scanner utilisable ; un scanner en rouge ne se choisit pas', async () => {
-    const faux = pont({ 'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: null }) })
+  it('range par etat dans l\'ordre du pont ; un appareil deja scanner du greffe n\'est pas repete ; un multifonction va dans les deux onglets', () => {
+    const multi: AppareilPropose = { ...imprimante, adresse: '172.20.4.90', sorte: 'Multifonction', libelle: 'HP MFP', etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ok('Activé')] }
+    const dejaConnu: AppareilPropose = { ...imprimante, adresse: '192.0.2.12', sorte: 'Scanner', libelle: 'Judiciaire', nomGreffe: judiciaire.nom }
+    const sc = lignesDe('scanners', vue.scanners, [imprimante, multi, dejaConnu])
+    expect(sc.map((l) => l.libelle)).toEqual(['Accueil — Canon DR-S150', 'HP MFP', 'Judiciaire — Canon DR-S150', 'HP Scan', 'Service RCS — Canon DR-S350NW'])
+    expect(lignesDe('imprimantes', vue.scanners, [imprimante, multi, dejaConnu]).map((l) => l.libelle)).toEqual(['HP MFP', 'RICOH IM C3000'])
+    expect(sc[1]!.detail).toBe('172.20.4.90 · rigedition2.amitel.local · RICOH IM C3000')
+  })
+
+  it('Entree joue le geste de l\'etape qui bloque ; un scanner pret se choisit ; rien sinon', () => {
+    const toutes = lignesDe('scanners', [accueil, judiciaire, rcs, poste, etage], [])
+    const parNom = (n: string) => toutes.find((l) => l.libelle === n)!
+    expect(gestePrincipal(parNom(accueil.libelle), accueil.nom)).toBeNull()
+    expect(gestePrincipal(parNom(accueil.libelle), '')).toBe('choisir')
+    expect(gestePrincipal(parNom(etage.libelle), accueil.nom)).toBe('choisir')
+    expect(gestePrincipal(parNom(judiciaire.libelle), accueil.nom)).toBe('activer')
+    expect(gestePrincipal(parNom('HP Scan'), accueil.nom)).toBeNull()
+    expect(gestePrincipal(parNom(rcs.libelle), accueil.nom)).toBe('tester')
+  })
+})
+
+describe('EcranParametres', () => {
+  it('range les scanners par etat, compte dans l\'onglet, et ouvre d\'office la premiere ligne a regler sur sa frise', async () => {
+    pont()
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
 
-    fireEvent.click(options()[2]!)
-    expect(faux.appels).not.toHaveBeenCalledWith('EcranParametres.ChoisirScanner', expect.anything())
-    expect(options()[0]!.getAttribute('aria-checked')).toBe('true')
+    expect(noms(container)).toEqual(['Accueil — Canon DR-S150', 'Judiciaire — Canon DR-S150', 'HP Scan', 'Service RCS — Canon DR-S350NW'])
+    expect(lignes(container).map((l) => l.className.split(' ')[1])).toEqual([
+      'rig-parametres__ligne--pret', 'rig-parametres__ligne--regler', 'rig-parametres__ligne--regler', 'rig-parametres__ligne--introuvable',
+    ])
+    expect(compteurs(onglet(/^Scanners/))).toBe('1 prêts2 à régler1 introuv.')
+    expect(compteurs(onglet(/^Imprimantes/))).toBe('0 prêtes0 à régler0 introuv.')
+    expect(onglet(/^Scanners/).getAttribute('aria-selected')).toBe('true')
 
-    fireEvent.click(options()[1]!)
-    await waitFor(() => expect(options()[1]!.getAttribute('aria-checked')).toBe('true'))
-    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ChoisirScanner', 'DR-S150 JUDICIAIRE:192.0.2.12')
-    expect(options()[0]!.getAttribute('aria-checked')).toBe('false')
+    const [acc, jud, , muet] = lignes(container)
+    expect(acc!.querySelector('.rig-parametres__mot')!.textContent).toBe('votre scanner')
+    expect(acc!.querySelector('.rig-parametres__detail')!.textContent).toBe('DR-S150 ACCUEIL:192.0.2.10')
+    // Introuvable : ce que dit l'etape Reseau, a la place du nom de pilote.
+    expect(muet!.querySelector('.rig-parametres__detail')!.textContent).toBe(MUET)
+    expect([...jud!.querySelectorAll('.rig-parametres__initiales i')].map((i) => `${i.textContent}:${i.className}`))
+      .toEqual(['R:rig-lm-t-vert', 'P:rig-lm-t-gris', 'D:rig-lm-t-vert', 'A:rig-lm-t-rouge'])
+
+    // La premiere a regler s'ouvre : frise, ce qui bloque, le conseil, le geste.
+    expect(ouverte(container)).toBe(jud)
+    expect(tete(jud!).getAttribute('aria-expanded')).toBe('true')
+    expect([...jud!.querySelectorAll('.rig-parametres__pas')].map((p) => p.className.split(' ')[1])).toEqual([
+      'rig-parametres__pas--ok', 'rig-parametres__pas--inconnu', 'rig-parametres__pas--ok', 'rig-parametres__pas--bloque',
+    ])
+    expect(jud!.querySelectorAll('.rig-parametres__pas')[3]!.getAttribute('aria-label')).toBe(`Activé : ${DESACTIVE}`)
+    expect(jud!.querySelector('.rig-parametres__bloque')!.textContent).toBe(`Bloque à Activé — ${DESACTIVE}`)
+    expect(jud!.querySelector('.rig-parametres__suite')!.textContent).toBe('Activez-le pour que les agents puissent le choisir.')
+    expect(screen.getByRole('button', { name: 'Activer' }).className).toBe('rig-bouton rig-bouton--fort')
+    expect(container.querySelector('.rig-parametres__actuel b')!.textContent).toBe('Accueil — Canon DR-S150')
+  })
+
+  it('un clic ouvre une ligne ; « Choisir ce scanner » la retient ; un scanner a regler n\'offre pas le choix', async () => {
+    const faux = pont({
+      'EcranParametres.Scanners': () => ({ ...vue, scanners: [accueil, etage, judiciaire] }),
+      'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: null }),
+    })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(lignes(container)).toHaveLength(3))
+    expect(screen.queryByRole('button', { name: 'Choisir ce scanner' })).toBeNull()
+
+    const deuxieme = lignes(container)[1]!
+    fireEvent.click(tete(deuxieme))
+    expect(ouverte(container)).toBe(deuxieme)
+    expect(deuxieme.querySelector('.rig-parametres__pret')!.textContent).toBe('Les quatre étapes sont franchies.')
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir ce scanner' }))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__actuel b')!.textContent).toBe('2e étage — Canon DR-C230'))
+    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ChoisirScanner', etage.nom)
+    expect(deuxieme.querySelector('.rig-parametres__choisi')!.textContent).toBe('Votre scanner')
+    expect(screen.queryByRole('button', { name: 'Choisir ce scanner' })).toBeNull()
     // Ecrit dans la fiche RIG v2 : aucun avertissement.
     expect(container.querySelector('.rig-parametres__actuel [role="alert"]')).toBeNull()
+
+    // Un second clic referme.
+    fireEvent.click(tete(deuxieme))
+    expect(ouverte(container)).toBeNull()
   })
 
   it('le choix que RIG v2 n\'a pas pris : retenu quand meme, la raison sous « Votre scanner »', async () => {
     const motif = 'Votre compte (banc) n\'existe pas dans RIG v2 pour ce greffe : la numérisation de RIG v2 ne connaîtra pas votre scanner.'
-    pont({ 'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: motif }) })
+    pont({
+      'EcranParametres.Scanners': () => ({ ...vue, choisi: '', scanners: [etage] }),
+      'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: motif }),
+    })
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
-
-    fireEvent.click(options()[1]!)
+    await waitFor(() => expect(lignes(container)).toHaveLength(1))
+    fireEvent.click(tete(lignes(container)[0]!))
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir ce scanner' }))
     await waitFor(() => expect(container.querySelector('.rig-parametres__actuel [role="alert"]')!.textContent).toBe(motif))
-    expect(options()[1]!.getAttribute('aria-checked')).toBe('true')
+    expect(container.querySelector('.rig-parametres__actuel b')!.textContent).toBe('2e étage — Canon DR-C230')
   })
 
-  it('le scanner retenu qui ne marche plus : son nom en rouge et la raison, a gauche', async () => {
-    pont({ 'EcranParametres.Scanners': () => ({ ...vue, choisi: 'DR-S350NW RCS:192.0.2.11' }) })
+  it('le scanner retenu qui ne marche plus : son nom en rouge et la raison, sous « Votre scanner »', async () => {
+    pont({ 'EcranParametres.Scanners': () => ({ ...vue, choisi: rcs.nom }) })
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
     const actuel = container.querySelector('.rig-parametres__actuel')!
     expect(actuel.querySelector('b')!.className).toBe('rig-parametres__nom--alerte')
-    expect(actuel.querySelector('.rig-parametres__alerte')!.textContent).toMatch(/^Ne répond pas sur le réseau \(192\.0\.2\.11\)/)
+    expect(actuel.querySelector('.rig-parametres__alerte')!.textContent).toBe(MUET)
   })
 
   it('sans serveur : « exemple » ; Windows muet : la raison ; « Relire la liste » relit', async () => {
@@ -124,7 +193,7 @@ describe('EcranParametres', () => {
       'EcranParametres.Scanners': () => ({ ...vue, mode: 'demo', choisi: '', echecPoste: 'Windows n\'a pas rendu les scanners de ce poste en 5 secondes.' }),
     })
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
     expect(container.querySelector('.rig-eg-note[role="note"]')!.textContent).toMatch(/Scanners de démonstration/)
     expect(container.querySelector('.rig-eg-note[role="alert"]')!.textContent).toMatch(/en 5 secondes/)
     expect(container.querySelector('.rig-parametres__vide')!.textContent).toBe('Aucun scanner choisi')
@@ -133,34 +202,20 @@ describe('EcranParametres', () => {
     await waitFor(() => expect(faux.appels.mock.calls.filter((c) => c[0] === 'EcranParametres.Scanners')).toHaveLength(2))
   })
 
-  it('les quatre etapes en pastilles, le conseil, et « Activer » qui active puis relit la liste', async () => {
-    const avecEtapes: VueParametres = {
-      ...vue,
-      scanners: [{ ...vue.scanners[1]!, motif: etapesDesactive[3].detail, etapes: [...etapesDesactive],
-                   suite: 'Activez-le pour que les agents puissent le choisir.', gestes: ['activer'] }],
-    }
+  it('« Activer » active puis relit la liste ; le scanner passe dans les prets', async () => {
     let actif = false
     const faux = pont({
-      'EcranParametres.Scanners': () => (actif ? { ...avecEtapes, scanners: [{ ...avecEtapes.scanners[0]!, motif: null, gestes: [], suite: null }] } : avecEtapes),
+      'EcranParametres.Scanners': () => (actif
+        ? { ...vue, scanners: [{ ...judiciaire, motif: null, gestes: [], suite: null, etapes: [ok('Réseau'), inconnu('Pilote'), ok('Déclaré'), ok('Activé')] }] }
+        : { ...vue, scanners: [judiciaire] }),
       'EcranParametres.ActiverScanner': (): ScannerActive => { actif = true; return { active: true, motif: null } },
     })
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(container.querySelectorAll('.rig-etape')).toHaveLength(4))
-
-    const pastilles = [...container.querySelectorAll('.rig-etape')]
-    expect(pastilles.map((p) => p.textContent)).toEqual(['✓Réseau', '?Pilote', '✓Déclaré', '✕Activé'])
-    expect(pastilles.map((p) => p.className)).toEqual([
-      'rig-etape rig-etape--ok rig-lm-t-vert', 'rig-etape rig-etape--inconnu rig-lm-t-gris',
-      'rig-etape rig-etape--ok rig-lm-t-vert', 'rig-etape rig-etape--ko rig-lm-t-rouge',
-    ])
-    expect(pastilles[3]!.getAttribute('aria-label')).toBe('Activé : Désactivé dans les scanners du greffe : RIG ne numérise pas avec.')
-    expect(container.querySelector('.rig-parametres__suite')!.textContent).toBe('Activez-le pour que les agents puissent le choisir.')
-    // Le geste est HORS du bouton du choix (un bouton n'en contient pas d'autre).
-    expect(options()[0]!.querySelector('button')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Activer' }))
-    await waitFor(() => expect(options()[0]!.getAttribute('aria-disabled')).toBeNull())
-    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ActiverScanner', 'DR-S150 JUDICIAIRE:192.0.2.12')
+    fireEvent.click(await screen.findByRole('button', { name: 'Activer' }))
+    // Elle reste ouverte : ses quatre etapes franchies, et le choix qu'elle offre maintenant.
+    await waitFor(() => expect(lignes(container)[0]?.className).toContain('rig-parametres__ligne--pret'))
+    expect(lignes(container)[0]!.querySelector('.rig-parametres__pret')!.textContent).toBe('Les quatre étapes sont franchies.')
+    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ActiverScanner', judiciaire.nom)
     expect(faux.appels.mock.calls.filter((c) => c[0] === 'EcranParametres.Scanners')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Activer' })).toBeNull()
   })
@@ -168,16 +223,16 @@ describe('EcranParametres', () => {
   it('« Activer » refuse : la raison s\'affiche, rien ne change', async () => {
     const motif = 'Seul un agent d\'Amitel active un scanner du greffe, comme dans « Gestion des scanners » de RIG v2.'
     const faux = pont({
-      'EcranParametres.Scanners': () => ({ ...vue, scanners: [{ ...vue.scanners[1]!, etapes: [...etapesDesactive], gestes: ['activer'] }] }),
+      'EcranParametres.Scanners': () => ({ ...vue, scanners: [judiciaire] }),
       'EcranParametres.ActiverScanner': (): ScannerActive => ({ active: false, motif }),
     })
     const { container } = render(<EcranParametres />)
     fireEvent.click(await screen.findByRole('button', { name: 'Activer' }))
-    await waitFor(() => expect(container.querySelector('.rig-parametres__recherche [role="alert"]')!.textContent).toBe(motif))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__refus')!.textContent).toBe(motif))
     expect(faux.appels.mock.calls.filter((c) => c[0] === 'EcranParametres.Scanners')).toHaveLength(1)
   })
 
-  it('« Rechercher » parcourt les plages proposees et montre les appareils au fur et a mesure, jusqu\'a la fin', async () => {
+  it('« Rechercher » parcourt les plages ; l\'imprimante trouvee entre dans l\'onglet Imprimantes, son anneau et ses compteurs', async () => {
     let lectures = 0
     const enCours: VueRecherche = { plages: '172.20.4.0/22', total: 1022, faites: 0, appareils: [], autres: 0, finie: false, echec: null }
     const faux = pont({
@@ -191,27 +246,30 @@ describe('EcranParametres', () => {
       },
     })
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
-    const plages = screen.getByLabelText('Plages d\'adresses') as HTMLInputElement
-    expect(plages.value).toBe('172.20.4.0/22')
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
+    expect((screen.getByLabelText('Plages d\'adresses') as HTMLInputElement).value).toBe('172.20.4.0/22')
+    fireEvent.click(onglet(/^Imprimantes/))
+    expect(container.querySelector('.rig-parametres__liste .rig-vide')!.textContent).toBe('Lancez la recherche (F5) : les imprimantes se trouvent sur le réseau.')
 
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher les scanners et imprimantes' }))
     await waitFor(() => expect((screen.getByRole('button', { name: 'Recherche en cours…' }) as HTMLButtonElement).disabled).toBe(true))
     expect(faux.appels).toHaveBeenCalledWith('EcranParametres.LancerRecherche', '172.20.4.0/22')
 
-    await waitFor(() => expect(container.querySelector('.rig-parametres__progression .rig-parametres__detail')!.textContent)
-      .toBe('400 / 1022 adresses · 1 appareil(s)'))
-    await waitFor(() => expect(container.querySelector('.rig-parametres__progression .rig-parametres__detail')!.textContent)
-      .toBe('1022 adresse(s) parcourue(s) · 1 appareil(s) · 12 autre(s) écarté(s) (postes, serveurs)'))
-    const appareil = container.querySelector('.rig-parametres__appareil')!
-    expect(appareil.querySelector('.rig-parametres__sorte')!.textContent).toBe('Imprimante')
-    expect(appareil.querySelector('.rig-parametres__nom')!.textContent).toBe('RICOH IM C3000')
-    expect(appareil.querySelector('.rig-parametres__detail')!.textContent)
-      .toBe('172.20.4.89 · rigedition2.amitel.local · ping, impression RAW (9100)')
-    expect([...appareil.querySelectorAll('.rig-etape')].map((p) => p.className.split(' ')[1]))
-      .toEqual(['rig-etape--ok', 'rig-etape--ok', 'rig-etape--ko', 'rig-etape--ko'])
-    expect(appareil.querySelector('.rig-parametres__suite')!.textContent).toMatch(/^Déclarez-la dans les imprimantes du greffe/)
-    expect((screen.getByRole('button', { name: 'Rechercher les scanners et imprimantes' }) as HTMLButtonElement).disabled).toBe(false)
+    await waitFor(() => expect(container.querySelector('.rig-parametres__avancement')!.textContent)
+      .toBe('Recherche en cours · 400 / 1022 adresses · 1 appareil(s)'))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__avancement')!.textContent)
+      .toBe('Terminée · 1022 adresse(s) parcourue(s) · 1 appareil(s) · 12 autre(s) écarté(s) (postes, serveurs)'))
+    expect(noms(container)).toEqual(['RICOH IM C3000'])
+    expect(compteurs(onglet(/^Imprimantes/))).toBe('0 prêtes1 à régler0 introuv.')
+    // L'anneau : tout l'arc orange (a regler), rien en vert ni en rouge.
+    const arcs = [...onglet(/^Imprimantes/).querySelectorAll('.rig-parametres__arc')].map((a) => `${a.getAttribute('class')!.split('--')[1]}:${a.getAttribute('stroke-dasharray')}`)
+    expect(arcs).toEqual(['pret:0.00 100.00', 'regler:100.00 0.00', 'introuvable:0.00 100.00'])
+    const ricoh = lignes(container)[0]!
+    expect(ricoh.querySelector('.rig-parametres__detail')!.textContent).toBe('172.20.4.89 · rigedition2.amitel.local')
+    expect(ricoh.querySelector('.rig-parametres__bloque')!.textContent).toBe('Bloque à Déclaré — Inconnue de RIG pour ce greffe.')
+    expect(ricoh.querySelector('.rig-parametres__suite')!.textContent).toMatch(/^Déclarez-la dans les imprimantes du greffe/)
+    // L'imprimante ne s'ajoute pas aux scanners.
+    expect(compteurs(onglet(/^Scanners/))).toBe('1 prêts2 à régler1 introuv.')
 
     // Finie : la relecture s'arrete.
     const avant = lectures
@@ -219,36 +277,116 @@ describe('EcranParametres', () => {
     expect(lectures).toBe(avant)
   })
 
-  it('Entree dans « Plages d\'adresses » lance la recherche, comme le bouton (ClavierCheck)', async () => {
-    const faux = pont({ 'EcranParametres.LancerRecherche': (): VueRecherche => ({ ...aucuneRecherche, plages: '10.0.0.0/24', total: 254 }) })
-    render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
+  it('Entree dans « Plages d\'adresses » lance la recherche, F5 aussi depuis la liste (ClavierCheck) ; une lettre dans le champ reste au champ', async () => {
+    const faux = pont({ 'EcranParametres.LancerRecherche': (p): VueRecherche => ({ ...aucuneRecherche, plages: p as string, total: 254 }) })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
     const plages = screen.getByLabelText('Plages d\'adresses')
     fireEvent.change(plages, { target: { value: '10.0.0.0/24' } })
+    fireEvent.keyDown(plages, { key: 'i' })
+    expect(onglet(/^Scanners/).getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(plages, { key: 'Enter' })
     await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranParametres.LancerRecherche', '10.0.0.0/24'))
+
+    retirerFauxPont()
+    cleanup()
+    const autre = pont({ 'EcranParametres.LancerRecherche': (): VueRecherche => ({ ...aucuneRecherche, plages: '172.20.4.0/22', total: 1022 }) })
+    const rendu = render(<EcranParametres />)
+    await waitFor(() => expect(lignes(rendu.container)).toHaveLength(4))
+    const evenement = fireEvent.keyDown(tete(lignes(rendu.container)[0]!), { key: 'F5' })
+    expect(evenement).toBe(false) // F5 consommee : la fenetre ne recharge pas la V3.
+    await waitFor(() => expect(autre.appels).toHaveBeenCalledWith('EcranParametres.LancerRecherche', '172.20.4.0/22'))
   })
 
-  it('« Ajouter par adresse » teste l\'adresse et l\'ajoute ; une adresse inconnue dit pourquoi', async () => {
+  it('au clavier : fleches, Espace, N et Maj+N, Entree, S et I', async () => {
+    const faux = pont({
+      'EcranParametres.Scanners': () => ({ ...vue, choisi: '', scanners: [accueil, judiciaire, rcs, poste] }),
+      'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: null }),
+      'EcranParametres.ActiverScanner': (): ScannerActive => ({ active: false, motif: 'Refusé.' }),
+    })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
+    const [acc, jud, hp, muet] = lignes(container)
+    expect(ouverte(container)).toBe(jud)
+
+    // N : la suivante a regler, ouverte ; on fait le tour ; Maj+N revient.
+    fireEvent.keyDown(tete(jud!), { key: 'n' })
+    expect(ouverte(container)).toBe(hp)
+    expect(document.activeElement).toBe(tete(hp!))
+    fireEvent.keyDown(tete(hp!), { key: 'N', shiftKey: true })
+    expect(ouverte(container)).toBe(jud)
+    fireEvent.keyDown(tete(jud!), { key: 'n' })
+    fireEvent.keyDown(tete(hp!), { key: 'n' })
+    expect(ouverte(container)).toBe(muet)
+    fireEvent.keyDown(tete(muet!), { key: 'n' })
+    expect(ouverte(container)).toBe(jud)
+
+    // Fleches : la selection bouge, Espace ouvre ou referme.
+    fireEvent.keyDown(tete(jud!), { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(tete(acc!))
+    expect(acc!.className).toContain('rig-parametres__ligne--selection')
+    fireEvent.keyDown(tete(acc!), { key: ' ' })
+    expect(ouverte(container)).toBe(acc)
+    fireEvent.keyDown(tete(acc!), { key: ' ' })
+    expect(ouverte(container)).toBeNull()
+
+    // Entree : sur un scanner pret, le choisir ; sur un desactive, l'activer.
+    fireEvent.keyDown(tete(acc!), { key: 'Enter' })
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ChoisirScanner', accueil.nom))
+    fireEvent.keyDown(tete(acc!), { key: 'ArrowDown' })
+    fireEvent.keyDown(tete(jud!), { key: 'Enter' })
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ActiverScanner', judiciaire.nom))
+
+    // S et I : les onglets. Le focus suit l'onglet (la ligne qui l'avait est partie) : le clavier reste dans l'ecran.
+    fireEvent.keyDown(tete(jud!), { key: 'i' })
+    expect(onglet(/^Imprimantes/).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(onglet(/^Imprimantes/))
+    fireEvent.keyDown(document.activeElement!, { key: 's' })
+    expect(onglet(/^Scanners/).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(onglet(/^Scanners/))
+  })
+
+  it('T reteste un appareil muet trouve sur le reseau ; « Ajouter par adresse » l\'ajoute ou dit pourquoi', async () => {
+    const muet: AppareilPropose = {
+      ...imprimante, adresse: '172.20.4.91', libelle: 'Amitel Plieuse12', gestes: ['tester'],
+      etapes: [ko('Réseau', 'Ne répond pas sur le réseau (172.20.4.91).'), ok('Pilote'), ok('Déclaré'), ok('Activé')],
+    }
+    const autreAppareil: AppareilPropose = {
+      ...imprimante, adresse: '172.20.5.27', sorte: 'Autre', libelle: 'srv-fichiers', modele: null, gestes: [],
+      etapes: [ok('Réseau')], suite: 'Ni scanner ni imprimante reconnus à cette adresse.',
+    }
     const faux = pont({
       'EcranParametres.TesterAdresse': (adresse): VueRecherche => (adresse === 'inconnu.local'
         ? { ...aucuneRecherche, echec: '« inconnu.local » : ni une adresse IPv4, ni un nom que le DNS connaît.' }
-        : { ...aucuneRecherche, appareils: [{ ...imprimante, adresse: adresse as string }] }),
+        : { ...aucuneRecherche, appareils: adresse === '172.20.5.27' ? [muet, autreAppareil] : [muet] }),
     })
     const { container } = render(<EcranParametres />)
-    await waitFor(() => expect(options()).toHaveLength(4))
+    await waitFor(() => expect(lignes(container)).toHaveLength(4))
     const champ = screen.getByLabelText('Ajouter par adresse') as HTMLInputElement
 
     fireEvent.change(champ, { target: { value: 'inconnu.local' } })
     fireEvent.click(screen.getByRole('button', { name: 'Tester' }))
-    await waitFor(() => expect(container.querySelector('.rig-parametres__recherche [role="alert"]')!.textContent).toMatch(/^« inconnu\.local »/))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__refus')!.textContent).toMatch(/^« inconnu\.local »/))
     expect(champ.value).toBe('inconnu.local')
 
-    fireEvent.change(champ, { target: { value: '172.20.4.89' } })
+    fireEvent.change(champ, { target: { value: '172.20.4.91' } })
     fireEvent.keyDown(champ, { key: 'Enter' })
-    await waitFor(() => expect(container.querySelector('.rig-parametres__appareil')).not.toBeNull())
-    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.TesterAdresse', '172.20.4.89')
-    expect(champ.value).toBe('')
-    expect(container.querySelector('.rig-parametres__recherche [role="alert"]')).toBeNull()
+    await waitFor(() => expect(champ.value).toBe(''))
+    expect(container.querySelector('.rig-parametres__refus')).toBeNull()
+    fireEvent.click(onglet(/^Imprimantes/))
+    const plieuse = lignes(container)[0]!
+    expect(plieuse.className).toContain('rig-parametres__ligne--introuvable')
+    fireEvent.keyDown(tete(plieuse), { key: 'ArrowDown' })
+    fireEvent.keyDown(tete(plieuse), { key: 't' })
+    await waitFor(() => expect(faux.appels.mock.calls.filter((c) => c[0] === 'EcranParametres.TesterAdresse' && c[1] === '172.20.4.91')).toHaveLength(2))
+
+    // Un appareil ni scanner ni imprimante : dans les deux onglets, « non reconnu ».
+    fireEvent.change(champ, { target: { value: '172.20.5.27' } })
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    await waitFor(() => expect(noms(container)).toContain('srv-fichiers'))
+    const srv = lignes(container).find((l) => l.textContent!.includes('srv-fichiers'))!
+    expect(srv.querySelector('.rig-parametres__mot')!.textContent).toBe('non reconnu')
+    fireEvent.click(onglet(/^Scanners/))
+    expect(noms(container)).toContain('srv-fichiers')
   })
 })
