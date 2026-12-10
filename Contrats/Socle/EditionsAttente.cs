@@ -102,12 +102,13 @@ public sealed record AjoutEditionAttente(string Destinataire, int Modele, string
 /// <summary>
 /// Ce qui change sur l'édition <paramref name="Id"/> (<see cref="EditionAttenteLue.Id"/>) ; null = inchangé. Impression : la case et le
 /// nombre d'exemplaires (plus de 0), l'imprimante et le lot (la file différée ; vide = émission directe). Coffre-fort, courriel : la case
-/// et sa cible (nom du coffre, adresses séparées par « ; »). Tribunal digital : la case seule, que l'écriture refuse de changer (une ligne
-/// à ajouter ou à retirer, l'en-tête de l'écrivain dit pourquoi).
+/// et sa cible (nom du coffre, adresses séparées par « ; »). <paramref name="ModeleCourriel"/> : le modèle de courriel choisi, un
+/// <see cref="ModeleCourrielEdition.Type"/> des modèles du greffe (vide : aucun). Tribunal digital : la case seule, que l'écriture refuse de
+/// changer (une ligne à ajouter ou à retirer, l'en-tête de l'écrivain dit pourquoi).
 /// </summary>
 public sealed record ChangementEditionAttente(int Id, bool? Impression = null, int? Exemplaires = null, string? Imprimante = null,
                                               string? Lot = null, bool? CoffreFort = null, string? NomCoffreFort = null, bool? Courriel = null,
-                                              string? AdresseCourriel = null, bool? TribunalDigital = null);
+                                              string? AdresseCourriel = null, bool? TribunalDigital = null, string? ModeleCourriel = null);
 
 /// <summary>
 /// Les éditions en attente de l'affaire <paramref name="Numero"/> : <paramref name="Rattachee"/> faux quand la base du greffe n'a
@@ -121,12 +122,18 @@ public sealed record ChangementEditionAttente(int Id, bool? Impression = null, i
 /// d'un destinataire du tableau des éditions de RIG v2 (LecteurEditionsAttente.DestinatairesProposablesAsync). <paramref name="DocumentsProposables"/>
 /// (idem) : les documents qu'on peut leur envoyer (LecteurEditionsAttente.DocumentsProposablesAsync). <paramref name="ImprimantesEcartees"/>
 /// (idem, demande du 09/12/2026) : les imprimantes du greffe que <paramref name="Imprimantes"/> ne propose pas, avec la raison, que le menu
-/// montre en rouge sans les laisser choisir ; null d'un serveur qui ne les lit pas encore.
+/// montre en rouge sans les laisser choisir ; null d'un serveur qui ne les lit pas encore. <paramref name="ModelesCourriel"/> (idem, demande
+/// du 10/12/2026) : les modèles de courriel que le tableau des éditions de RIG v2 propose (LecteurEditionsAttente.ModelesCourrielAsync),
+/// la liste « modèle » de la colonne Courriel ; null d'un serveur qui ne les lit pas encore.
 /// </summary>
 public sealed record EditionsAttenteLues(string Numero, bool Rattachee, EditionAttenteLue[] Lignes, int Total, string? Motif,
                                          string[]? Imprimantes = null, CoffreFortGreffe[]? CoffresForts = null,
                                          DestinataireProposable[]? DestinatairesProposables = null, DocumentProposable[]? DocumentsProposables = null,
-                                         ImprimanteEcartee[]? ImprimantesEcartees = null);
+                                         ImprimanteEcartee[]? ImprimantesEcartees = null, ModeleCourrielEdition[]? ModelesCourriel = null);
+
+/// <summary>Un modèle de courriel du greffe (v2.EMAIL_MODEL) : son type (EMAILMOD_TYPE, ce que l'édition porte en DMNED_EMAIL_TYPE et
+/// que le batch d'envoi relit) et son libellé d'écran (EMAILMOD_LIBELLE_ECRAN, vide s'il n'en a pas).</summary>
+public sealed record ModeleCourrielEdition(string Type, string Libelle);
 
 /// <summary>Une imprimante que le greffe déclare mais que le panneau ne propose pas à cet agent : son nom et pourquoi, au mot près du
 /// message affiché (désactivée, réservée aux postes Amitel : LecteurEditionsAttente.ImprimantesAsync).</summary>
@@ -175,7 +182,8 @@ public sealed record ImpressionAttente(bool Coche, int? Exemplaires, string Impr
 
 /// <summary>
 /// Un canal d'envoi : coché, sa cible (le nom du coffre-fort, les adresses de courriel, le SIREN du destinataire Tribunal digital --
-/// à défaut son identifiant IDENUM), sa nature (nature du document au coffre DMNED_CODE_CFECP, nature Tribunal digital ; vide pour
-/// le courriel) et si un changement y est encore pris en compte par la chaîne d'édition de RIG v2.
+/// à défaut son identifiant IDENUM), sa nature (nature du document au coffre DMNED_CODE_CFECP, nature Tribunal digital ; pour le
+/// courriel, le type de message, son modèle DMNED_EMAIL_TYPE) et si un changement y est encore pris en compte par la chaîne d'édition
+/// de RIG v2.
 /// </summary>
 public sealed record CanalAttente(bool Coche, string Cible, string Nature, bool Modifiable);

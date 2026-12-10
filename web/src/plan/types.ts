@@ -387,6 +387,8 @@ export interface SuggestionsEditions {
   mel: string[]
   trib: string[]
   catalogue: CatalogueEditions
+  /** Les modeles de courriel du greffe : `valeur` le type, `detail` son libelle (liste « modele » de la case Courriel). */
+  modeles?: EntreeCatalogue[]
 }
 /** Ce que le greffe connait (CatalogueEditions du C#) : ses imprimantes et ses coffres-forts, chacun avec ce qui aide a le
  *  reconnaitre (les titulaires d'un coffre), le titre de son groupe, et pourquoi il ne se choisit pas (ecart, montre en rouge). */
@@ -453,6 +455,8 @@ export interface DetailEdition {
   courriel: string
   conserverPjOrigine: boolean
   observation: string
+  /** Le modele du courriel (type EMAILMOD_TYPE de RIG v2) ; vide sans modele. */
+  modeleCourriel?: string
 }
 /** Le travail en cours sur l'affaire et les derniers gestes poses dessus. */
 export interface EnCoursDossierVue {

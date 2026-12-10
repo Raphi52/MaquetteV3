@@ -636,6 +636,19 @@ internal static class Programme
             "la regle commune : chaque adresse sans ses espaces, sans adresse vide ; la premiere fausse citee nettoyee");
         Agir("editionModifier", new { ligne = iProc, canal = "mel", valeur = "greffe@justice.fr" });
         Exiger(plan.Vue().Dossier! is { EditionsErreurs.Length: 0 }, "l'adresse remise, plus d'erreur");
+        // LE MODELE DU COURRIEL (cas 5, demande du 10/12/2026, conv-2444 : le serveur refusait un courriel sans modele et le panneau ne
+        // permettait pas d'en choisir un) : la case propose les modeles du greffe ; un courriel coche sans modele bloque Envoyer.
+        Exiger(plan.Vue().Dossier!.EditionsSuggestions.Modeles.Select(m => $"{m.Valeur} = {m.Detail}")
+                   .SequenceEqual(ArbreDemo.ModelesCourriel.Select(m => $"{m.Type} = {m.Libelle}"))
+               && Proc() is { Detail.ModeleCourriel: "Jugement" },
+            $"cas 5 : la case Courriel propose les modeles du greffe et montre celui de l'edition ({JsonSerializer.Serialize(plan.Vue().Dossier!.EditionsSuggestions.Modeles)})");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", modele = "" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "mel", Message: SansModele } errModele] && errModele.Ligne == iProc && Proc().EnvoiParMail,
+            $"cas 5 : un courriel coche sans modele est une erreur, et retirer le modele ne decoche pas ({string.Join(" / ", plan.Vue().Dossier!.EditionsErreurs.Select(x => x.Message))})");
+        Agir("editionModifier", new { ligne = iProc, canal = "mel", modele = "Convocation" });
+        Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0
+               && Proc() is { EnvoiParMail: true, Detail: { ModeleCourriel: "Convocation", Courriel: "greffe@justice.fr" } },
+            "cas 5 : choisir un modele leve l'erreur, sans toucher a l'adresse");
         var iDdfip = Array.FindIndex(plan.Vue().Dossier!.Editions, e => e.Detail?.ErreurTribunalDigital.Length > 0);
         Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = true });
         Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "trib", Message: "Le telephone ou le courriel n'est pas defini" }],
@@ -1163,6 +1176,9 @@ internal static class Programme
     private const string NonEnvoye =
         "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
 
+    /// <summary>L'erreur d'un courriel coche sans modele (Pont/PlanTravailEditions.cs, SansModeleCourriel ; OPE_TAB_LOT3.cs:657-658).</summary>
+    private const string SansModele = "L'envoi par courriel nécessite le type de message à envoyer : choisissez son modèle.";
+
     private static void JouerEditionsDeLaFile()
     {
         AffairesOuvertes.Relire();
@@ -1410,18 +1426,36 @@ internal static class Programme
         // --- F4. L'ADRESSE ENVOYEE est nettoyee (demande du 10/12/2026, conv-2444) : sans les espaces ni les « ; » en trop, celle que le
         // serveur juge et garde (AdresseCourriel) ; des espaces et des « ; » en trop sur l'adresse relue ne sont pas un changement.
         Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = " serrano@mandataire.fr ; greffe@justice.fr ;" });
+        // Cas 5 (meme demande) : 103 n'a pas de modele -- le courriel qu'on allume en demande un, comme au serveur ; la liste le donne.
+        Exiger(D().EditionsErreurs is [{ Ligne: 1, Canal: "mel", Message: SansModele }]
+               && D().EditionsSuggestions.Modeles.Select(m => m.Valeur).SequenceEqual(["Info JC ouverture PC", "Jugement"]),
+            $"cas 5 : un courriel allume sans modele bloque Envoyer, et la case propose les modeles lus ({string.Join(" / ", D().EditionsErreurs.Select(x => x.Message))})");
+        Agir("editionModifier", new { ligne = 1, canal = "mel", modele = "Jugement" });
         Exiger(D().EditionsErreurs.Length == 0, $"cas 1 et 2 : espaces et « ; » en trop ne bloquent pas Envoyer ({string.Join(" / ", D().EditionsErreurs.Select(x => x.Message))})");
         Agir("editionsValider");
         Attendre();
         Exiger(serveur.Envois[^1] is { Changements: [var mel], Ajouts: [], Suppressions: [] }
-               && mel == new ChangementEditionAttente(103, Courriel: true, AdresseCourriel: "serrano@mandataire.fr;greffe@justice.fr")
-               && D().Editions[1] is { EnvoiParMail: true, Detail.Courriel: "serrano@mandataire.fr;greffe@justice.fr" },
-            $"cas 1 et 2 : Envoyer poste l'adresse nettoyee, la file relue la montre ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+               && mel == new ChangementEditionAttente(103, Courriel: true, AdresseCourriel: "serrano@mandataire.fr;greffe@justice.fr", ModeleCourriel: "Jugement")
+               && D().Editions[1] is { EnvoiParMail: true, Detail: { Courriel: "serrano@mandataire.fr;greffe@justice.fr", ModeleCourriel: "Jugement" } },
+            $"cas 1, 2 et 5 : Envoyer poste l'adresse nettoyee et le modele choisi, la file relue les montre ({JsonSerializer.Serialize(serveur.Envois[^1])})");
         Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = "serrano@mandataire.fr; greffe@justice.fr;" });
         Agir("editionsValider");
         Attendre();
         Exiger(serveur.Envois[^1] is { Changements: [] } && D().EditionsAvis == "Aucun changement : rien n'est enregistré.",
             $"jumeau : la meme adresse avec des espaces et un « ; » en trop n'est pas un changement ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+        // Cas 5, jumeau : une edition LUE au courriel coche sans modele (donnee d'avant, que la base peut porter) ne bloque pas Envoyer tant
+        // qu'on ne touche pas a son courriel -- le serveur ne la juge pas non plus ; toucher son adresse demande le modele.
+        serveur.PoserModele(103, "");
+        Agir("editionModifier", new { ligne = 1, canal = "imp", exemplaires = 3 });
+        Agir("editionsValider");
+        Attendre();
+        Exiger(D().Editions[1] is { EnvoiParMail: true, Exemplaires: 3, Detail.ModeleCourriel: "" } && D().EditionsErreurs.Length == 0,
+            $"cas 5 : relue sans modele, une edition au courriel coche qu'on ne touche pas ne bloque rien ({string.Join(" / ", D().EditionsErreurs.Select(x => x.Message))})");
+        Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = "serrano@mandataire.fr" });
+        Exiger(D().EditionsErreurs is [{ Ligne: 1, Canal: "mel", Message: SansModele }],
+            "cas 5 : toucher son adresse demande le modele, comme au serveur");
+        Agir("editionModifier", new { ligne = 1, canal = "mel", valeur = "serrano@mandataire.fr;greffe@justice.fr" });
+        Exiger(D().EditionsErreurs.Length == 0, "cas 5 : l'adresse remise telle que lue, plus rien a juger");
 
         // --- G. Une affaire de la base SANS edition en attente, une non rattachee, une base muette.
         AffairesOuvertes.OuvrirDeLaBase(GreffeFile, "1994B00167", "347841520", "CRYOPLANTES");
@@ -1474,6 +1508,14 @@ internal static class Programme
 
         public string[] Lectures() => [.. Requetes.Where(r => r.StartsWith("GET /socle/greffes/", StringComparison.Ordinal))];
 
+        /// <summary>Pose le modele du courriel de l'edition <paramref name="id"/> dans la base du faux serveur (vide : aucun, une donnee
+        /// d'avant que la base peut porter) ; la prochaine lecture le rend.</summary>
+        public void PoserModele(int id, string modele)
+        {
+            var i = File.FindIndex(e => e.Id == id);
+            File[i] = File[i] with { Courriel = File[i].Courriel with { Nature = modele } };
+        }
+
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
         private static EditionAttenteLue Edition(int id, string phase, string libelle, bool enCours, string dest, string doc, string groupe,
@@ -1488,7 +1530,8 @@ internal static class Programme
         private readonly List<EditionAttenteLue> File =
         [
             Edition(101, "P", "4 - Impression", false, "Mme SIVERA Brigitte", "Avis aux creanciers", "G12",
-                    new(true, 1, @"\\srv-print\IMP1", true, false), new(false, "", "", true), new(true, "jc@greffe.fr", "", true), new(false, "", "", true), null),
+                    new(true, 1, @"\\srv-print\IMP1", true, false), new(false, "", "", true), new(true, "jc@greffe.fr", "Info JC ouverture PC", true),
+                    new(false, "", "", true), null),
             Edition(102, "PT", "4 - Impression en cours...", true, "BODACC", "Annonce BODACC", "G12",
                     new(true, 1, @"\\srv-print\IMP1", false, false), new(false, "", "", false), new(false, "", "", false), new(false, "", "", false), MotifEnCours),
             Edition(103, "C", "2 - Création", false, "Me SERRANO Philippe", "Jugement d'ouverture", "",
@@ -1559,7 +1602,8 @@ internal static class Programme
                     {
                         Impression = e.Impression with { Coche = c.Impression ?? e.Impression.Coche, Exemplaires = c.Exemplaires ?? e.Impression.Exemplaires },
                         CoffreFort = e.CoffreFort with { Coche = c.CoffreFort ?? e.CoffreFort.Coche, Cible = c.NomCoffreFort ?? e.CoffreFort.Cible },
-                        Courriel = e.Courriel with { Coche = c.Courriel ?? e.Courriel.Coche, Cible = c.AdresseCourriel ?? e.Courriel.Cible },
+                        Courriel = e.Courriel with { Coche = c.Courriel ?? e.Courriel.Coche, Cible = c.AdresseCourriel ?? e.Courriel.Cible,
+                                                     Nature = c.ModeleCourriel ?? e.Courriel.Nature },
                     };
                 }
                 // Les ajouts sur la file telle qu'elle etait (le modele peut etre retire dans le meme envoi), puis les retraits.
@@ -1584,7 +1628,8 @@ internal static class Programme
                 "?numero=2000B00131&siren=429460983" => Reponse(new EditionsAttenteLues("2000B00131", true, [.. File], File.Count, null,
                                                                                          [@"\\srv-print\IMP1", "IMP-GREFFE-02"],
                                                                                          [new("3801_MANDATAIRE", ["Me SERRANO"]), new("3801_PARQUET", ["Parquet", "Procureur"])],
-                                                                                         Proposables, Documents, [new("IMP-COULOIR", MotifDesactivee)])),
+                                                                                         Proposables, Documents, [new("IMP-COULOIR", MotifDesactivee)],
+                                                                                         [new("Info JC ouverture PC", "Info JC ouverture PC"), new("Jugement", "Jugement")])),
                 "?numero=1994B00167&siren=347841520" => Reponse(new EditionsAttenteLues("1994B00167", true, [], 0, null)),
                 "?numero=2026B09999&siren=111111111" => Reponse(new EditionsAttenteLues("2026B09999", false, [], 0, MotifNonRattachee)),
                 "?numero=2001B00251&siren=222222222" => Reponse(new { motif = "La base du greffe 3801 ne répond pas." }, 503),

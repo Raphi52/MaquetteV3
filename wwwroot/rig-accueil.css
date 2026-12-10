@@ -4272,6 +4272,17 @@
 .rig-editions__ex { flex: none; display: inline-flex; align-items: center; }
 .rig-editions__ex-saisie { min-width: 1ch; text-align: center; }
 .rig-editions__ex > span { margin-left: 5px; }
+/* LE MODELE DU COURRIEL (demande du 10/12/2026) : apres l'adresse, « · Jugement ▾ » dans le meme champ ; sans modele, « modèle… »
+   en gris italique. Le type seul se voit ferme, son libelle est dans la liste et l'infobulle. */
+.rig-editions__sep { flex: none; color: var(--rig-texte-3); }
+.rig-editions__modele {
+  flex: 0 1 auto; min-width: 8ch; max-width: 16ch; height: 22px; padding: 0 2px; border: 0; border-radius: 5px; outline: 0;
+  background: transparent; font: inherit; color: inherit; text-overflow: ellipsis; cursor: pointer;
+}
+.rig-editions__modele:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 1px; }
+.rig-editions__modele--vide { color: var(--rig-texte-3); font-style: italic; }
+.rig-editions__modele option { font-style: normal; color: var(--rig-texte); background: var(--rig-surface); }
+.rig-editions__modele:disabled { cursor: default; }
 /* L'interrupteur : une piste, un bouton blanc qui glisse ; or quand le canal part. */
 .rig-editions__inter {
   flex: none; display: flex; align-items: center; width: 30px; height: 18px; padding: 2px;

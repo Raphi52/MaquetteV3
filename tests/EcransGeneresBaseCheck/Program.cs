@@ -2423,6 +2423,67 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     Exiger(codeAutre == HttpStatusCode.OK && autreFait is { Fait: true }
            && await Edition(4100201) == "4100201|C|imp 1 x2 «  » lot « DIRECT_BANC_EA » groupe «  »|coffre 0 «  »|mel 0 «  »",
         $"editions en attente, l'edition 4100201 par son affaire 2001B88002 : ecrite, lot direct sans groupe ({(int)codeAutre} « {autreFait?.Message} », {await Edition(4100201)})");
+
+    // LE MODELE DE COURRIEL (cas 5, demande du 10/12/2026, conv-2444) : la lecture rend les modeles du greffe (v2.EMAIL_MODEL, sans ceux
+    // reserves a Amitel pour un agent du greffe, TreeviewEditions._GetMails) et celui de chaque edition (Courriel.Nature) ; l'ecriture
+    // accepte un modele du greffe, refuse un modele inconnu ou vide sur un courriel coche. Colonnes de RIG v2 (EMAIL_MODEL.sql,
+    // DEMANDE_EDITION.sql), ajoutees si les jeux ne les ont pas posees ; l'INSERT dans un second lot (colonnes ajoutees par ALTER).
+    await Sql("""
+        IF OBJECT_ID(N'v2.EMAIL_MODEL') IS NULL CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY);
+        IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_LIBELLE_ECRAN varchar(100) NULL;
+        IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_ONLY_AMITEL') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_ONLY_AMITEL bit NOT NULL DEFAULT (0);
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_EMAIL_SUJET') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_EMAIL_SUJET varchar(200) NULL;
+        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_EMAIL_CORPS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_EMAIL_CORPS varchar(max) NULL;
+        """);
+    await Sql("""
+        INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_LIBELLE_ECRAN, EMAILMOD_ONLY_AMITEL) VALUES
+            ('BANC_MODELE', 'Modèle du banc', 0), ('BANC_AUTRE', 'Autre modèle du banc', 0), ('BANC_AMITEL', 'Réservé Amitel', 1);
+        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_SUJET = 'Ancien sujet', DMNED_EMAIL_CORPS = 'Ancien corps' WHERE DMNED_ID_DMNED = 4100101;
+        """);
+    static string Modeles(EditionsAttenteLues? lues) => string.Join(" ; ", (lues?.ModelesCourriel ?? []).Select(m => $"{m.Type} = {m.Libelle}"));
+    async Task<EditionsAttenteLues?> LuesAffaire()
+    {
+        var reponse = await http.GetAsync(RoutesEditionsAttente.Pour(Greffe, Numero, SirenAffaire));
+        return reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<EditionsAttenteLues>(json) : null;
+    }
+    var avecModeles = await LuesAffaire();
+    var modelesLus = (avecModeles?.ModelesCourriel ?? []).Where(m => m.Type.StartsWith("BANC_", StringComparison.Ordinal)).Select(m => $"{m.Type} = {m.Libelle}");
+    Exiger(modelesLus.SequenceEqual(["BANC_AUTRE = Autre modèle du banc", "BANC_MODELE = Modèle du banc"])
+           && avecModeles?.Lignes.FirstOrDefault(l => l.Id == 4100101)?.Courriel.Nature == "BANC_MODELE",
+        $"editions en attente, modele de courriel : les modeles du greffe par type, sans celui reserve a Amitel, et celui de 4100101 ({Modeles(avecModeles)} ; "
+        + $"4100101 « {avecModeles?.Lignes.FirstOrDefault(l => l.Id == 4100101)?.Courriel.Nature} »)");
+    await Sql("UPDATE soc.Compte SET EstAmitel = 1 WHERE CompteWindows = @a", ("@a", Agent));
+    var modelesAmitel = await LuesAffaire();
+    await Sql("UPDATE soc.Compte SET EstAmitel = 0 WHERE CompteWindows = @a", ("@a", Agent));
+    Exiger((modelesAmitel?.ModelesCourriel ?? []).Any(m => m.Type == "BANC_AMITEL"),
+        $"editions en attente, modele de courriel : un agent d'Amitel se voit proposer le modele reserve a Amitel ({Modeles(modelesAmitel)})");
+
+    await Refuse("modele de courriel inconnu", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Courriel,
+                 "Le modèle de courriel « INCONNU_BANC » n'existe pas dans les modèles du greffe.", Ch(4100101) with { ModeleCourriel = "INCONNU_BANC" });
+    await Refuse("modele de courriel retire d'un courriel coche", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Courriel,
+                 "L'envoi par courriel nécessite le type de message à envoyer. Le modèle de courriel  n'est pas correct.", Ch(4100101) with { ModeleCourriel = "" });
+    await Refuse("aucun changement (le modele de la base renvoye)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
+                 Ch(4100101) with { ModeleCourriel = "BANC_MODELE" });
+    // Les jumeaux acceptes, en un envoi : 4100101 change de modele (son ancien sujet et son ancien corps sont effaces, le batch d'envoi prend
+    // ceux du nouveau modele, EditionLot2EnvoieMail.cs:113-114) ; 4100104, refusee plus haut faute de modele, part au courriel avec le sien.
+    var (codeModele, faitModele) = await Enregistrer(Numero, SirenAffaire, Ch(4100101) with { ModeleCourriel = "BANC_AUTRE" },
+        Ch(4100104) with { Courriel = true, AdresseCourriel = "greffe@banc.example", ModeleCourriel = "BANC_MODELE" });
+    var modelesEcrits = await Valeur("""
+        SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, ' ', DMNED_EMAIL_TYPE, ' « ', DMNED_EMAIL_SUJET, ' » « ', DMNED_EMAIL_CORPS, ' » mel ',
+                              CONVERT(int, DMNED_ENVOI_PAR_MAIL), ' ', DMNED_ADRESSE_MAIL_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
+        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN (4100101, 4100104)
+        """);
+    var traceModele = await Valeur("SELECT TOP (1) CONCAT(Avant, ' -> ', Apres) FROM soc.Journal WHERE IdObjet = '4100101' AND Famille = 'demande' ORDER BY Id DESC");
+    Exiger(codeModele == HttpStatusCode.OK && faitModele is { Fait: true }
+           && modelesEcrits == "4100101 BANC_AUTRE «  » «  » mel 1 parquet@banc.example;Greffe <greffe@banc.example> / 4100104 BANC_MODELE «  » «  » mel 1 greffe@banc.example"
+           && traceModele.Contains("BANC_MODELE", StringComparison.Ordinal) && traceModele.Contains("BANC_AUTRE", StringComparison.Ordinal),
+        $"editions en attente, modele de courriel choisi : ecrit, sujet et corps de l'ancien modele effaces, trace avant et apres "
+        + $"({(int)codeModele} « {faitModele?.Message} » [{string.Join(" / ", faitModele?.Erreurs.Select(e => e.Message) ?? [])}] ; {modelesEcrits} ; {traceModele})");
+    // La suite (section 9) part des editions telles que les jumeaux d'origine les laissent.
+    await Sql("""
+        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;
+        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = NULL, DMNED_ENVOI_PAR_MAIL = 0, DMNED_ADRESSE_MAIL_DESTINATAIRE = NULL WHERE DMNED_ID_DMNED = 4100104;
+        """);
 }
 
 // ============================================================ 9. AJOUTER ET RETIRER UN DESTINATAIRE (plan-b3b4f134, lot 3, 05/12/2026)

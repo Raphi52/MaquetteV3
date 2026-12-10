@@ -35,7 +35,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        - courriel coche : chaque adresse (separees par « ; »), une fois nettoyee de ses espaces et des « ; » en trop, suit RegEx.Email
 ///          (Outils\DLL\RigTools\TOOLS\RegEx.cs:17-19, IsMatch :61-68 ; la regle commune AdresseCourriel, Contrats/Socle/EditionsAttente.cs)
 ///          -- « Le courriel (x) n'est pas correct. » (:644-649) ; sans adresse, ou sans modele de courriel (DMNED_EMAIL_TYPE, celui que le
-///          batch d'envoi lit : EditionLot2EnvoieMail.cs:104-110) -- les deux messages de :651-660 ;
+///          batch d'envoi lit : EditionLot2EnvoieMail.cs:104-110) -- les deux messages de :651-660 ; ces regles jouent quand la case, les
+///          adresses OU le modele changent ;
+///        - MODELE DU COURRIEL (demande du 10/12/2026, conv-2444 : le panneau n'avait aucun moyen d'en choisir un) : un modele des modeles
+///          du greffe (v2.EMAIL_MODEL), comme TreeviewDestinataire.ModeleEmail de RIG v2 (PROC_TABLEAU_LOT3\Classes\TreeviewDestinataire.cs:
+///          282-293, qui ignore en silence un type inconnu -- ici refuse, ModeleCourrielInconnu). Un modele reserve a Amitel s'accepte :
+///          RIG v2 ne le cache que dans la liste (LecteurEditionsAttente.ModelesCourrielAsync). Change, il efface le sujet et le corps
+///          (DMNED_EMAIL_SUJET, DMNED_EMAIL_CORPS) pris de l'ancien : le batch prend alors ceux du nouveau (EditionLot2EnvoieMail.cs:113-114),
+///          ce que fait le detail du destinataire de RIG v2 en les recopiant (OPE_DESTINATAIRE.Modele_AfterChangementValeur, :426-436) ;
 ///        - impression cochee sans imprimante ni file differee -- « Vous n'avez pas sélectionné de file différée ni d'imprimante. »
 ///          (:698-699 ; RIG v2 refuse le meme cas en :680-683 par « L'imprimante  n'existe pas. ») ;
 ///        - exemplaires : plus de 0 -- « Attention, le nombre d'exemplaire d'une édition doit être positif » (:695-696) ;
@@ -140,6 +147,8 @@ internal static class EcrivainEditionsAttente
     internal static string SansModeleCourriel(string type)
         => $"L'envoi par courriel nécessite le type de message à envoyer. Le modèle de courriel {type} n'est pas correct.";
 
+    internal static string ModeleCourrielInconnu(string type) => $"Le modèle de courriel « {type} » n'existe pas dans les modèles du greffe.";
+
     internal static string PasDansLaFile(int id) => $"L'édition {id} n'est pas dans la file des éditions de la base.";
 
     internal static string AutreAffaire(int id, string numero) => $"L'édition {id} n'est pas une édition de l'affaire {numero} : rien n'y est modifié.";
@@ -237,6 +246,7 @@ internal static class EcrivainEditionsAttente
 
         var erreurs = new List<ChampEnErreur>();
         var ecritures = new List<(Edition Edition, List<Colonne> Colonnes)>();
+        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
         foreach (var c in changements)
         {
             var id = Texte(c.Id);
@@ -294,19 +304,32 @@ internal static class EcrivainEditionsAttente
             if (c.NomCoffreFort is { } nom && Net(nom) != e.NomCoffre)
                 colonnes.Add(new("DMNED_NOM_COFFRE_FORT", NullSiVide(Net(nom)), "Nom du coffre-fort", e.NomCoffre, Net(nom)));
 
-            // COURRIEL : la case et les adresses ; les regles de :644-660 sur l'etat d'apres. L'adresse envoyee, ou celle de la base quand
-            // le courriel s'allume, est nettoyee (AdresseCourriel, la regle de l'ecran) : celle que la regle juge est celle que la base garde.
+            // COURRIEL : la case, les adresses et le modele ; les regles de :644-660 sur l'etat d'apres. L'adresse envoyee, ou celle de la
+            // base quand le courriel s'allume, est nettoyee (AdresseCourriel, la regle de l'ecran) : celle que la regle juge est celle que la
+            // base garde. Le modele choisi est un modele du greffe (en-tete, MODELE DU COURRIEL).
             var courriel = c.Courriel ?? e.Courriel;
             var adresse = c.AdresseCourriel is not null || (courriel && !e.Courriel) ? AdresseCourriel.Nettoyer(c.AdresseCourriel ?? e.Adresse) : e.Adresse;
+            var modele = c.ModeleCourriel is null ? e.TypeCourriel : Net(c.ModeleCourriel);
+            var modeleChange = !string.Equals(modele, e.TypeCourriel, StringComparison.Ordinal);
             if (courriel != e.Courriel) colonnes.Add(new("DMNED_ENVOI_PAR_MAIL", courriel, "Courriel", OuiNon(e.Courriel), OuiNon(courriel)));
             if (adresse != e.Adresse)
                 colonnes.Add(new("DMNED_ADRESSE_MAIL_DESTINATAIRE", NullSiVide(adresse), "Adresse du courriel", e.Adresse, adresse));
-            if (courriel && (courriel != e.Courriel || adresse != e.Adresse))
+            if (modeleChange && modele.Length > 0 && !await ModeleExisteAsync(geste, modele, ct))
+                Faute(ColonnesEditionAttente.Courriel, ModeleCourrielInconnu(modele));
+            else if (modeleChange)
+            {
+                colonnes.Add(new("DMNED_EMAIL_TYPE", NullSiVide(modele), "Modèle du courriel", e.TypeCourriel, modele));
+                // Le sujet et le corps pris de l'ancien modele s'effacent : le batch d'envoi prend alors ceux du nouveau.
+                foreach (var (colonne, libelle) in new[] { ("DMNED_EMAIL_SUJET", "Sujet du courriel"), ("DMNED_EMAIL_CORPS", "Corps du courriel") })
+                    if (colonnesEdition.Contains(colonne) && await TexteAsync(geste, colonne, e.Id, ct) is { Length: > 0 } ancien)
+                        colonnes.Add(new(colonne, null, libelle, ancien.Length > 80 ? ancien[..80] + "…" : ancien, ""));
+            }
+            if (courriel && (courriel != e.Courriel || adresse != e.Adresse || modeleChange))
             {
                 if (AdresseCourriel.PremiereFausse(adresse) is { } faux)
                     Faute(ColonnesEditionAttente.Courriel, CourrielIncorrect(faux));
                 if (adresse.Length == 0) Faute(ColonnesEditionAttente.Courriel, CourrielVide(adresse));
-                else if (e.TypeCourriel.Length == 0) Faute(ColonnesEditionAttente.Courriel, SansModeleCourriel(e.TypeCourriel));
+                else if (modele.Length == 0) Faute(ColonnesEditionAttente.Courriel, SansModeleCourriel(modele));
             }
 
             // TRIBUNAL DIGITAL : la case ne change pas ici (en-tete, NON REPRIS).
@@ -331,8 +354,7 @@ internal static class EcrivainEditionsAttente
 
         // CE QUE LE PANNEAU A LU, relu dans la transaction : les editions retirables, les destinataires et les documents proposables.
         var lues = ajouts.Length + retraits.Count > 0 ? await LireAsync(geste, numero, demande.Siren, ct, int.MaxValue) : null;
-        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        var avecCourriel = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_ID_DMNED");
+        var avecCourriel =(await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_ID_DMNED");
         foreach (var e in retraits)
         {
             var lue = lues!.Lignes.FirstOrDefault(l => l.Id == e.Id);
@@ -620,6 +642,24 @@ internal static class EcrivainEditionsAttente
     {
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : 0;
+    }
+
+    /// <summary>Le modele <paramref name="type"/> est un des modeles de courriel du greffe (v2.EMAIL_MODEL, la liste dont RIG v2 tire le
+    /// modele choisi, TreeviewDestinataire.ModeleEmail) ; une base sans la table n'en a aucun (cherchee avant : un SELECT sur une table
+    /// absente echoue, et la lecture V2 n'admet qu'un SELECT seul).</summary>
+    private static async Task<bool> ModeleExisteAsync(GesteEnCours geste, string type, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)).Contains("EMAILMOD_TYPE")) return false;
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @type", ct, new SqlParameter("@type", type));
+        return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
+    }
+
+    /// <summary>Le texte de la colonne <paramref name="colonne"/> (un nom de colonne de v2.DEMANDE_EDITION, jamais une saisie) de
+    /// l'edition <paramref name="id"/> ; vide si NULL.</summary>
+    private static async Task<string> TexteAsync(GesteEnCours geste, string colonne, int id, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT {colonne} FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture) ?? "" : "";
     }
 
     private static string Texte(int id) => id.ToString(CultureInfo.InvariantCulture);

@@ -97,7 +97,9 @@ public sealed record DestinataireEdition(string Id, string Nom, bool Institution
 /// <summary>
 /// Le detail du destinataire selectionne. Champs et libelles LUS dans
 /// RIG v2 : PROC_TABLEAU_LOT3\Processus\OPE_DESTINATAIRE.Designer.cs
-/// (MetierTitre de chaque controle).
+/// (MetierTitre de chaque controle). <paramref name="ModeleCourriel"/> : le modele
+/// du courriel (le type de message, EMAILMOD_TYPE ; la liste « Modele » d'OPE_DESTINATAIRE
+/// et la colonne du tableau, TreeviewDestinataire.ModeleEmail), vide sans modele.
 /// </summary>
 public sealed record DetailEdition(string Designation, string AttentionDe,
                                    string AdressePostale, string TypePapier,
@@ -105,7 +107,8 @@ public sealed record DetailEdition(string Designation, string AttentionDe,
                                    string NatureCoffreFort, string CoffreFort,
                                    string NatureTribunalDigital, string TribunalDigital,
                                    string ErreurTribunalDigital, string Courriel,
-                                   bool ConserverPjOrigine, string Observation);
+                                   bool ConserverPjOrigine, string Observation,
+                                   string ModeleCourriel = "");
 
 public static class ArbreDemo
 {
@@ -185,6 +188,17 @@ public static class ArbreDemo
         ("3801_GRENOBLE_URSSAF", new[] { "URSSAF Rhône-Alpes" }),
         ("3801_MANDATAIRE", new[] { "Mandataire judiciaire de démonstration" }),
         ("3801_PARQUET", new[] { "Parquet du tribunal judiciaire de Grenoble" }),
+    ];
+
+    /// <summary>Les modeles de courriel du greffe de demonstration (liste « modele » de la colonne Courriel), a la forme de
+    /// LecteurEditionsAttente.ModelesCourrielAsync : par type, son libelle d'ecran. Des types de RIG_DEV (EMAIL_MODEL, lu le
+    /// 10/12/2026) ; ceux des editions de demonstration y sont. Un tuple, comme CoffresForts.</summary>
+    public static readonly (string Type, string Libelle)[] ModelesCourriel =
+    [
+        ("Convocation", "Convocation"),
+        ("Info JC ouverture PC", "Info JC ouverture PC"),
+        ("Jugement", "Jugement"),
+        ("PREV", "Envoi en prévention"),
     ];
 
     public static readonly string[] FilesDifferees =
@@ -452,20 +466,20 @@ public static class ArbreDemo
                  new("Monsieur le Procureur de la Republique", "Guillaume GEORGES",
                      "Parquet du tribunal judiciaire\nPlace Firmin Gautier",
                      "ENTETE", "04 76 44 00 00", "", "Requisitoire", "3801_PARQUET", "",
-                     "Pas de tribunal", "", "parquet@justice.fr", false, ""),
+                     "Pas de tribunal", "", "parquet@justice.fr", false, "", "Jugement"),
                  coffre: true, mail: true),
             Dest("Me SERRANO Philippe (Liquidateur judiciaire LSD)",
                  $"Derniere Prise (LJI - LIQ - Coffre) : 1 LIR - {DateEdition} (EP n 16)",
                  new("Maitre SERRANO Philippe", "",
                      "Mandataire judiciaire\n12 rue de la Republique",
                      "NORMAL", "04 76 12 34 56", "", "Mandat", "3801_MANDATAIRE", "",
-                     "Pas de tribunal", "", "serrano@mandataire.fr", true, "Copie a conserver"),
+                     "Pas de tribunal", "", "serrano@mandataire.fr", true, "Copie a conserver", "Jugement"),
                  coffre: true, mail: true),
             Dest("Mme SIVERA Brigitte (Juge commissaire titulaire)",
                  $"Information par mail du JC - Amiel : 1 LIR - {DateEdition} (EP n 16)",
                  new("Madame SIVERA Brigitte", "Juge commissaire", "Tribunal de commerce",
                      "NORMAL", "", "", "", "", "", "Pas de tribunal", "",
-                     "b.sivera@greffe.fr", false, ""),
+                     "b.sivera@greffe.fr", false, "", "Info JC ouverture PC"),
                  mail: true, imprimer: false),
             Dest("OFFICE SPECIAL DE PUBLICITE (Bodacc)",
                  $"Duplicata BODACC : 1 LIR - {DateEdition} (EP n 16)",

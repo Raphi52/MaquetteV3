@@ -552,6 +552,28 @@ describe('Panneau des editions : deplie', () => {
       ['editionModifier', { ligne: 3, canal: 'trib', coche: true }],
     ])
   })
+
+  // LE MODELE DU COURRIEL (demande du 10/12/2026, conv-2444 : un courriel coche sans modele etait refuse par le serveur, et rien ne
+  // permettait d'en choisir un) : apres l'adresse d'un courriel qui part, la liste des modeles du greffe que le C# rend.
+  it("un courriel qui part porte la liste des modèles du greffe ; choisir remonte le modèle sans toucher à l'interrupteur", () => {
+    const modeles = [{ valeur: 'Info JC ouverture PC', detail: 'Info JC ouverture PC' }, { valeur: 'PREV', detail: 'Envoi en prévention' }]
+    const avecModele = editions.map((e) => e.destinataire === 'Monsieur le Procureur' ? { ...e, detail: { ...e.detail!, modeleCourriel: 'Jugement' } } : e)
+    const figees = [{ ligne: 3, canal: 'mel', cibleSeule: false, motif: 'Non modifiable dans la phase « 4 - Impression ».' }]
+    const { container, gestes } = rendre(avecModele, false, 360, { suggestions: { ...suggestions, modeles }, figees })
+    const [procureur, sivera, facture] = rangs(container)
+    const modele = (r: Element) => r.querySelector('.rig-editions__modele') as HTMLSelectElement | null
+    // Le Procureur : son modele, que la liste du greffe n'a plus, reste propose ; un libelle different du type le suit.
+    expect(modele(procureur!)!.value).toBe('Jugement')
+    expect([...modele(procureur!)!.options].map((o) => o.textContent))
+      .toEqual(['modèle…', 'Info JC ouverture PC', 'PREV — Envoi en prévention', 'Jugement'])
+    // SIVERA : courriel coche sans modele, « modèle… » en gris ; sa case figee rend la liste inerte.
+    expect([modele(sivera!)!.value, modele(sivera!)!.classList.contains('rig-editions__modele--vide'), modele(sivera!)!.disabled])
+      .toEqual(['', true, true])
+    // La facture : courriel connu mais non coche, sans modele -- pas de liste.
+    expect(modele(facture!)).toBeNull()
+    fireEvent.change(modele(procureur!)!, { target: { value: 'PREV' } })
+    expect(gestes()).toEqual([['editionModifier', { ligne: 2, canal: 'mel', modele: 'PREV' }]])
+  })
 })
 
 // AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un destinataire aussi »,

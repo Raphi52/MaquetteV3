@@ -224,13 +224,13 @@ internal static class LecteurEditionsAttente
     /// <summary>Les demandes d'edition en attente du dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS), avec le groupe d'impression
     /// de chacune (son lot et son imprimante, [GRP]), sa ligne Tribunal digital (la premiere, DETD_ID_DMNED) et ce que lisent les regles 1,
     /// 2, 3, 4 et 7 de [SUP] que la base permet de verifier (<paramref name="regles"/> ; une regle qui ne se verifie pas lit NULL).</summary>
-    private static string RequeteEditions(ReglesSuppression regles) => $"""
+    private static string RequeteEditions(ReglesSuppression regles, bool avecModele) => $"""
         SELECT TOP (@plafond) e.DMNED_ID_DMNED, e.DMNED_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS,
                e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_TYPE_PAPIER, e.DMNED_LIBELLE_DOCUMENT,
                e.DMNED_PHASE_TRAITEMENT, e.DMNED_LOT, e.DMNED_NUM_GROUPE, g.GPIMP_NOM_LOT, g.GPIMP_NOM_IMPRIMANTE,
                e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_IMPRIMANTE,
                e.DMNED_ENVOI_AU_COFFRE, e.DMNED_NOM_COFFRE_FORT, e.DMNED_CODE_CFECP,
-               e.DMNED_ENVOI_PAR_MAIL, e.DMNED_ADRESSE_MAIL_DESTINATAIRE,
+               e.DMNED_ENVOI_PAR_MAIL, e.DMNED_ADRESSE_MAIL_DESTINATAIRE, {(avecModele ? "e.DMNED_EMAIL_TYPE" : "NULL AS DMNED_EMAIL_TYPE")},
                e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, t.DETD_ID_DETD, t.DETD_SIREN, t.DETD_IDENUM_ID,
                {(regles.Infogreffe is null ? SqlInfogreffe : "NULL")} AS SupInfogreffe,
                {(regles.Depot is null ? "e.DMNED_NUM_DOCUMENT_EDITION" : "NULL")} AS SupDocument,
@@ -267,7 +267,8 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Les editions en attente de l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/>, ce qui s'en retire, et ce
     /// qu'on peut lui ajouter ; non rattachee (aucune ligne, le motif) si la base n'a pas ce dossier RCS. <paramref name="estAmitel"/> :
-    /// l'agent qui lit est un agent d'Amitel (les imprimantes reservees a Amitel lui sont proposees, ImprimantesAsync).</summary>
+    /// l'agent qui lit est un agent d'Amitel (les imprimantes et les modeles de courriel reserves a Amitel lui sont proposes,
+    /// ImprimantesAsync, ModelesCourrielAsync).</summary>
     internal static async Task<EditionsAttenteLues> LireAsync(BaseLue baseGreffe, string? numero, string? siren, CancellationToken ct,
                                                              int plafond = Plafond, bool estAmitel = false)
     {
@@ -285,7 +286,7 @@ internal static class LecteurEditionsAttente
         var regles = Regles(colonnes);
         var lues = new List<(EditionAttenteLue Ligne, EtatSuppression Etat)>();
         var total = 0;
-        await using (var r = await baseGreffe.LireAsync(RequeteEditions(regles), ct, new SqlParameter("@plafond", plafond), new SqlParameter("@dossier", id)))
+        await using (var r = await baseGreffe.LireAsync(RequeteEditions(regles, colonnes.Contains("DEMANDE_EDITION.DMNED_EMAIL_TYPE")), ct, new SqlParameter("@plafond", plafond), new SqlParameter("@dossier", id)))
         {
             while (await r.ReadAsync(ct))
             {
@@ -301,7 +302,8 @@ internal static class LecteurEditionsAttente
         return new EditionsAttenteLues(n, true, [.. lues.Select(l => AvecVerdict(l.Ligne, l.Etat, regles, deposes))], total, null,
                                        imprimantes, await CoffresFortsAsync(baseGreffe, ct),
                                        await DestinatairesProposablesAsync(baseGreffe, editions, colonnes, ct),
-                                       await DocumentsProposablesAsync(baseGreffe, editions, colonnes, ct), ecartees);
+                                       await DocumentsProposablesAsync(baseGreffe, editions, colonnes, ct), ecartees,
+                                       await ModelesCourrielAsync(baseGreffe, estAmitel, ct));
     }
 
     /// <summary>Les colonnes que la base porte dans les tables v2.<paramref name="tables"/>, ecrites « TABLE.COLONNE » (casse ignoree) :
@@ -410,6 +412,29 @@ internal static class LecteurEditionsAttente
             WHERE LTRIM(RTRIM(ISNULL(MNDPC_NOM_COFFRE, ''))) <> '' ORDER BY MNDPC_NOM_COFFRE, MNDPC_NOM
             """);
         return [.. coffres.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => new CoffreFortGreffe(c.Key, [.. c.Value]))];
+    }
+
+    /// <summary>
+    /// Les modeles de courriel que le tableau des editions de RIG v2 propose (demande du 10/12/2026, conv-2444) : la colonne « modele »
+    /// (TreeviewEditions._GetMails, RIG\DLL\Processus\PROC_TABLEAU_LOT3\Processus\TreeviewEditions.cs:693-712), soit tous les modeles du
+    /// greffe (TableauEditionLot3Parametre.TousModelesMailParLot, charge par EmailModel.GetAllEmailModel : EMAIL_MODEL ORDER BY EMAILMOD_TYPE,
+    /// Outils\DLL\RigMetier\Mail\EmailModel.cs:54-57) sauf, pour un agent qui n'est pas d'Amitel, ceux reserves a Amitel
+    /// (EMAILMOD_ONLY_AMITEL) -- le filtre de lot (_IsEditionLot) laisse tout passer, IModeleMailLot valant toujours 0 (EmailModel.cs:336-339).
+    /// Le libelle d'ecran (EMAILMOD_LIBELLE_ECRAN) aide a le reconnaitre. Une base sans la table (un banc) n'en a aucun ; une colonne
+    /// absente ne filtre rien.
+    /// </summary>
+    internal static async Task<ModeleCourrielEdition[]> ModelesCourrielAsync(BaseLue baseGreffe, bool estAmitel, CancellationToken ct)
+    {
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "EMAIL_MODEL");
+        if (!colonnes.Contains("EMAIL_MODEL.EMAILMOD_TYPE")) return [];
+        var libelle = colonnes.Contains("EMAIL_MODEL.EMAILMOD_LIBELLE_ECRAN") ? "EMAILMOD_LIBELLE_ECRAN" : "NULL";
+        var reserves = !estAmitel && colonnes.Contains("EMAIL_MODEL.EMAILMOD_ONLY_AMITEL") ? "WHERE ISNULL(EMAILMOD_ONLY_AMITEL, 0) = 0" : "";
+        var modeles = new List<ModeleCourrielEdition>();
+        await using var r = await baseGreffe.LireAsync(
+            $"SELECT EMAILMOD_TYPE, {libelle} AS Libelle FROM v2.EMAIL_MODEL {reserves} ORDER BY EMAILMOD_TYPE", ct);
+        while (await r.ReadAsync(ct))
+            if (FormeLigne.Texte(r, "EMAILMOD_TYPE") is { Length: > 0 } type) modeles.Add(new ModeleCourrielEdition(type, FormeLigne.Texte(r, "Libelle")));
+        return [.. modeles];
     }
 
     // ============================================================ RETIRER UNE EDITION ([SUP] de l'en-tete)
@@ -632,7 +657,7 @@ internal static class LecteurEditionsAttente
             T("DMNED_LIBELLE_DOCUMENT"), phase, Libelles.GetValueOrDefault(phase, phase), PhasesEnCours.Contains(phase), lot, groupe,
             new ImpressionAttente(Coche("DMNED_IMPRESSION"), exemplaires, imprimante, modifiable, modifiable && !groupee),
             new CanalAttente(Coche("DMNED_ENVOI_AU_COFFRE"), T("DMNED_NOM_COFFRE_FORT"), T("DMNED_CODE_CFECP"), modifiable),
-            new CanalAttente(Coche("DMNED_ENVOI_PAR_MAIL"), T("DMNED_ADRESSE_MAIL_DESTINATAIRE"), "", modifiable),
+            new CanalAttente(Coche("DMNED_ENVOI_PAR_MAIL"), T("DMNED_ADRESSE_MAIL_DESTINATAIRE"), T("DMNED_EMAIL_TYPE"), modifiable),
             new CanalAttente(tribunal, T("DETD_SIREN") is { Length: > 0 } sirenTd ? sirenTd : T("DETD_IDENUM_ID"),
                              T("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"), modifiable));
     }

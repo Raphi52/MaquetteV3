@@ -38,6 +38,8 @@
 // si l'affaire en a plusieurs (OPE_ChoixEdition) ; geste « editionAjouterDestinataire ». Chaque ligne a sa corbeille (geste
 // « editionSupprimer ») : retiree, elle reste barree, inerte, avec « Retablir » (« editionRetablir ») et ne compte plus ; une
 // ligne ajoutee porte « nouvelle ». Une ligne que RIG v2 refuse de supprimer n'a pas de corbeille, son motif en infobulle.
+// LE MODELE DU COURRIEL (demande du 10/12/2026, conv-2444) : la case Courriel porte, apres l'adresse, la liste des modeles du
+// greffe (ModeleCourriel, plus bas) ; un courriel coche sans modele est une erreur du C#, comme au serveur.
 // fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
 // fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
 // MONTE AILLEURS (`integre`, demande du 10/12/2026, conv-2445 : « on a un bloc edition dans la vue d'un dossier ») : la marche
@@ -234,6 +236,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       <div key={c.code} className="rig-editions__case" role="cell">
                         <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
                                     catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
+                                    modeles={c.code === 'mel' ? suggestions.modeles ?? [] : []}
                                     erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
                                     figee={e.retiree
                                       ? { ligne, canal: c.code, cibleSeule: false, motif: RETIREE }
@@ -384,10 +387,12 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan }:
  *  du C#, groupes compris. Fige (`figee`), il ne change plus : interrupteur et champs inertes, ou le
  *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). `suggestions` : les valeurs
  *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. `catalogue` : ce que
- *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). */
-function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, erreur, figee }:
+ *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). `modeles` : pour le courriel, les modeles du greffe
+ *  de la liste « modele » (ModeleCourriel). */
+function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, erreur, figee }:
   { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
-    catalogue: readonly EntreeCatalogue[], erreur: string | undefined, figee: EditionFigee | undefined }) {
+    catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], erreur: string | undefined,
+    figee: EditionFigee | undefined }) {
   const cadre = useRef<HTMLDivElement>(null)
   const { coche, valeur } = etatCanal(e, c.code)
   // allume : le canal part ; eteint : une valeur connue, canal coupe ; vide : ni l'un ni l'autre.
@@ -426,7 +431,36 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
                     catalogue={menu}
                     aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
                     changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
+      {c.code === 'mel' && (coche || (e.detail?.modeleCourriel ?? '') !== '') && (
+        <ModeleCourriel edition={e} ligne={ligne} plan={plan} modeles={modeles} fige={figee !== undefined} />
+      )}
     </div>
+  )
+}
+
+/** LE MODELE DU COURRIEL (demande du 10/12/2026 : un courriel coche sans modele etait refuse, et rien ne permettait d'en choisir
+ *  un). Apres l'adresse, dans le meme champ, une liste courte : les modeles du greffe (colonne « modele » du tableau de RIG v2,
+ *  TreeviewEditions._GetMails), le type affiche, son libelle a cote dans la liste ; « modèle… » quand il n'y en a pas. Le modele
+ *  de l'edition reste propose meme s'il n'est plus dans la liste du greffe. Choisir part au C# (geste « editionModifier », champ
+ *  `modele`) sans toucher a l'interrupteur. Montree quand le courriel part ou qu'un modele est pose. */
+function ModeleCourriel({ edition: e, ligne, plan, modeles, fige }:
+  { edition: LigneEdition, ligne: number, plan: GestePlan, modeles: readonly EntreeCatalogue[], fige: boolean }) {
+  const modele = e.detail?.modeleCourriel ?? ''
+  const options = modele === '' || modeles.some((m) => m.valeur === modele) ? modeles : [...modeles, { valeur: modele, detail: '' }]
+  const libelle = options.find((m) => m.valeur === modele)?.detail ?? ''
+  return (
+    <>
+      <span className="rig-editions__sep" aria-hidden="true">·</span>
+      <select className={'rig-editions__modele' + (modele === '' ? ' rig-editions__modele--vide' : '')} value={modele} disabled={fige}
+              aria-label={`Modèle du courriel pour ${e.destinataire}`}
+              title={modele === '' ? 'Choisir le modèle du courriel' : `Modèle du courriel : ${libelle && libelle !== modele ? libelle : modele}`}
+              onChange={(ev) => plan('editionModifier', { ligne, canal: 'mel', modele: ev.target.value })}>
+        <option value="">modèle…</option>
+        {options.map((m) => (
+          <option key={m.valeur} value={m.valeur}>{m.detail && m.detail !== m.valeur ? `${m.valeur} — ${m.detail}` : m.valeur}</option>
+        ))}
+      </select>
+    </>
   )
 }
 

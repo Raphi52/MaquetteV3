@@ -58,6 +58,12 @@ namespace RigV3Desktop.Pont;
 // edition lue encore active ; celui que seule une ligne ajoutee porte reprend l'ajout de cette ligne (modele et code), jamais
 // un homonyme retrouve par son libelle. Ses cases restent figees jusqu'a la relecture, l'envoi ne portant que son destinataire. Rien n'est ecrit avant « Envoyer », qui poste ensemble changements,
 // ajouts et retraits (lot 3, une transaction), puis relit la file.
+//
+// LE MODELE DU COURRIEL (demande du 10/12/2026, conv-2444 : un courriel coche sans modele etait refuse par le serveur, et le panneau
+// n'avait aucun moyen d'en choisir un). RIG v2 : la colonne « modele » du tableau (TreeviewEditions._GetMails, les EMAIL_MODEL du
+// greffe sauf ceux reserves a Amitel) et TreeviewDestinataire.ModeleEmail. ICI : DetailEdition.ModeleCourriel, lu de Courriel.Nature,
+// change par le geste « editionModifier » (canal « mel », champ modele), envoye en ChangementEditionAttente.ModeleCourriel ; la liste
+// vient de SuggestionsEditions.Modeles. Un courriel coche sans modele bloque Envoyer (SansModeleCourriel), comme le serveur.
 // fix-ok: fonction ecrite en plusieurs pas, pas un correctif ; la reponse de la file se pose sur AffaireChargee et non
 // DossierOuvert, nul quand l'agent est sur un autre onglet (SuivreOngletActif reprend AffaireChargee sans EditionsDe).
 // fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
@@ -132,6 +138,10 @@ public sealed partial class SessionPlanTravail
     /// <summary>Les coffres-forts que le greffe connait, rendus par la meme lecture (EditionsAttenteLues.CoffresForts) : le menu
     /// « Ajouter un coffre-fort » de la colonne Coffre-fort.</summary>
     private CoffreFortGreffe[] CoffresDuGreffe = [];
+
+    /// <summary>Les modeles de courriel que le greffe propose, rendus par la meme lecture (EditionsAttenteLues.ModelesCourriel) : la liste
+    /// « modele » de la colonne Courriel.</summary>
+    private ModeleCourrielEdition[] ModelesDuGreffe = [];
 
     /// <summary>Les lignes de l'affaire ouverte viennent de la file de la base (et non de la demonstration).</summary>
     private bool EditionsDeLaBase;
@@ -208,6 +218,7 @@ public sealed partial class SessionPlanTravail
             ImprimantesDuGreffe = file.Imprimantes ?? [];
             ImprimantesEcarteesDuGreffe = file.ImprimantesEcartees ?? [];
             CoffresDuGreffe = file.CoffresForts ?? [];
+            ModelesDuGreffe = file.ModelesCourriel ?? [];
             LecturePosteLancee = false;
             lignes = [.. file.Lignes.Select(LigneDeLaFile)];
             vide = VideAttente;
@@ -226,16 +237,17 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>Une edition en attente vue comme une ligne du tableau : le destinataire et le document que porte la
-    /// demande d'edition, ses quatre canaux, l'imprimante qui servira et le lot (file differee). Elle se retire si la
-    /// lecture la dit Supprimable ; sinon NonSupprimable porte le motif du serveur (RIG v2, IsEditionSupprimable),
-    /// a defaut celui de sa phase, a defaut SuppressionNonLue (un serveur qui ne lit pas encore ce verdict).</summary>
+    /// demande d'edition, ses quatre canaux, l'imprimante qui servira, le lot (file differee) et le modele du courriel
+    /// (Courriel.Nature). Elle se retire si la lecture la dit Supprimable ; sinon NonSupprimable porte le motif du
+    /// serveur (RIG v2, IsEditionSupprimable), a defaut celui de sa phase, a defaut SuppressionNonLue (un serveur qui ne
+    /// lit pas encore ce verdict).</summary>
     private static LigneEdition LigneDeLaFile(EditionAttenteLue e)
         => new(e.Destinataire.Designation, e.Document, false, e.CoffreFort.Coche, e.TribunalDigital.Coche, e.Courriel.Coche,
                e.Impression.Exemplaires ?? 0, e.Impression.Coche, e.Impression.Imprimante, "", false, false, e.Lot, false,
                2, false,
                new DetailEdition(e.Destinataire.Designation, "", AdresseLue(e.Destinataire.BlocAdresse), e.Destinataire.TypePapier, "", "",
                                  e.CoffreFort.Nature, e.CoffreFort.Cible, e.TribunalDigital.Nature, e.TribunalDigital.Cible, "",
-                                 e.Courriel.Cible, false, ""),
+                                 e.Courriel.Cible, false, "", e.Courriel.Nature),
                NonSupprimable: e.Supprimable ? null : e.MotifNonSupprimable ?? MotifPhase(e) ?? SuppressionNonLue);
 
     /// <summary>Le motif d'une edition dont le serveur ne dit pas si elle se retire (EditionAttenteLue.Supprimable faux, sans motif :
@@ -282,24 +294,29 @@ public sealed partial class SessionPlanTravail
     /// Rien n'en est tu (demande du 09/12/2026 : « faut que l'utilisateur voie son imprimante dans la liste mais en rouge avec un
     /// message qui dit pourquoi c'est pas joignable ») : apres celles que RIG accepte, les imprimantes du greffe qu'il ecarte, puis
     /// celles du poste qu'il ne connait pas, chacune avec sa raison (CatalogueImprimantes).
+    /// Enfin les MODELES DE COURRIEL du greffe (demande du 10/12/2026), la liste « modele » de la colonne Courriel : le type, et son
+    /// libelle d'ecran en detail (EditionsAttenteLues.ModelesCourriel ; ArbreDemo.ModelesCourriel sur la demonstration).
     /// </summary>
     private SuggestionsEditions SuggestionsDesEditions(Dossier d)
     {
         string[] imprimantes;
         ImprimanteEcartee[] ecartees = [];
         CoffreFortGreffe[] coffres;
+        ModeleCourrielEdition[] modeles;
         LigneEdition[] lues;
         if (EditionsDeLaBase)
         {
             imprimantes = ImprimantesDuGreffe;
             ecartees = ImprimantesEcarteesDuGreffe;
             coffres = CoffresDuGreffe;
+            modeles = ModelesDuGreffe;
             lues = EditionsLues.TryGetValue(d.Numero, out var file) ? [.. file.Select(LigneDeLaFile)] : [];
         }
         else
         {
             imprimantes = ArbreDemo.Imprimantes;
             coffres = [.. ArbreDemo.CoffresForts.Select(c => new CoffreFortGreffe(c.Nom, c.Titulaires))];
+            modeles = [.. ArbreDemo.ModelesCourriel.Select(m => new ModeleCourrielEdition(m.Type, m.Libelle))];
             lues = ArbreDemo.Editions(d.Numero, d.Objet);
         }
         var destinataires = lues.Where(e => !e.EstGroupe).ToArray();
@@ -315,7 +332,8 @@ public sealed partial class SessionPlanTravail
             Valeurs(Triees(destinataires.Select(e => e.Detail?.TribunalDigital).Concat(Ajoutees("trib")).Where(t => t?.Trim() != AucunTribunal))),
             new CatalogueEditions(
                 CatalogueImprimantes(Valeurs(imprimantes), ecartees),
-                [.. coffres.Where(c => c.Nom.Trim().Length > 0).Select(c => new EntreeCatalogue(c.Nom.Trim(), string.Join(" · ", c.Titulaires)))]));
+                [.. coffres.Where(c => c.Nom.Trim().Length > 0).Select(c => new EntreeCatalogue(c.Nom.Trim(), string.Join(" · ", c.Titulaires)))]),
+            [.. modeles.Where(m => m.Type.Trim().Length > 0).Select(m => new EntreeCatalogue(m.Type, m.Libelle.Trim()))]);
     }
 
     /// <summary>Le titre des imprimantes du greffe dans le menu « Ajouter une imprimante ».</summary>
@@ -423,7 +441,8 @@ public sealed partial class SessionPlanTravail
                 CoffreFort: Coche(lue.CoffreFort.Coche, e.CoffreFort),
                 NomCoffreFort: Cible(lue.CoffreFort.Cible, e.Detail?.CoffreFort),
                 Courriel: Coche(lue.Courriel.Coche, e.EnvoiParMail),
-                AdresseCourriel: Adresses(lue.Courriel.Cible, e.Detail?.Courriel));
+                AdresseCourriel: Adresses(lue.Courriel.Cible, e.Detail?.Courriel),
+                ModeleCourriel: Cible(lue.Courriel.Nature, e.Detail?.ModeleCourriel));
             if (c != new ChangementEditionAttente(lue.Id)) changements.Add(c);
         }
         return [.. changements];
@@ -477,16 +496,22 @@ public sealed partial class SessionPlanTravail
     internal const string AvisEnvoiNonBranche =
         "Non envoyé : ces éditions sont encore des exemples, la file des éditions de la base n'est pas branchée.";
 
+    /// <summary>Un courriel coche sans modele (OPE_TAB_LOT3.cs:657-658, sa premiere phrase) : la liste « modele » de la case le corrige.</summary>
+    internal const string SansModeleCourriel = "L'envoi par courriel nécessite le type de message à envoyer : choisissez son modèle.";
+
     /// <summary>
     /// Les erreurs qui bloquent Envoyer, edition par edition, reprises d'OPE_TAB_LOT3._VerifierLot2 (RIG v2) :
-    /// un courriel coche sans adresse, ou avec une adresse incorrecte (:645-663 ; la regle du serveur, AdresseCourriel de
-    /// Contrats/Socle/EditionsAttente.cs, sur l'adresse nettoyee) ; une impression cochee sans
-    /// imprimante ni file differee (:680-683). En plus, le Tribunal digital coche d'un destinataire dont la fiche
-    /// porte une erreur Tribunal digital (OPE_DESTINATAIRE, « Tribunal digital : erreur »).
+    /// un courriel coche sans adresse, avec une adresse incorrecte (:645-663 ; la regle du serveur, AdresseCourriel de
+    /// Contrats/Socle/EditionsAttente.cs, sur l'adresse nettoyee), ou sans modele (:651-660, <see cref="SansModeleCourriel"/>) --
+    /// sur une edition lue, seulement quand on touche son courriel (case, adresse ou modele), comme le serveur : une edition lue
+    /// qu'on ne change pas ne bloque pas Envoyer ; une impression cochee sans imprimante ni file differee (:680-683). En plus,
+    /// le Tribunal digital coche d'un destinataire dont la fiche porte une erreur Tribunal digital (OPE_DESTINATAIRE,
+    /// « Tribunal digital : erreur »).
     /// </summary>
     private EditionErreur[] ErreursEditions()
     {
         var erreurs = new List<EditionErreur>();
+        EditionAttenteLue[] lues = EditionsDeLaBase && DossierOuvert is { } ouvert && EditionsLues.TryGetValue(ouvert.Numero, out var file) ? file : [];
         for (var i = 0; i < Editions.Length; i++)
         {
             // Une ligne retiree ne part pas : ses cases ne bloquent rien (TreeviewDestinataire.IsSupprimee, RIG v2).
@@ -494,10 +519,16 @@ public sealed partial class SessionPlanTravail
             var d = e.Detail;
             if (e.EnvoiParMail)
             {
+                var modele = (d?.ModeleCourriel ?? "").Trim();
+                // La demonstration et une ligne ajoutee n'ont pas de lecture : leur courriel coche se juge toujours.
+                var touche = i >= lues.Length || !lues[i].Courriel.Coche || lues[i].Courriel.Nature.Trim() != modele
+                             || AdresseCourriel.Nettoyer(lues[i].Courriel.Cible) != AdresseCourriel.Nettoyer(d?.Courriel);
                 if (AdresseCourriel.Nettoyer(d?.Courriel).Length == 0)
                     erreurs.Add(new(i, "mel", "L'envoi par courriel nécessite un courriel valide."));
                 else if (AdresseCourriel.PremiereFausse(d?.Courriel) is { } faux)
                     erreurs.Add(new(i, "mel", $"Le courriel ({faux}) n'est pas correct."));
+                else if (modele.Length == 0 && touche)
+                    erreurs.Add(new(i, "mel", SansModeleCourriel));
             }
             if (e.Imprimer && e.Imprimante.Trim().Length == 0 && e.FileDifferee.Trim().Length == 0)
                 erreurs.Add(new(i, "imp", "Imprimante incorrecte : ni imprimante ni file différée."));
@@ -536,8 +567,10 @@ public sealed partial class SessionPlanTravail
     /// <summary>Un changement dans une case du tableau (geste « editionModifier ») : la ligne, par sa
     /// place dans le tableau ; le canal (« imp », « cof », « mel », « trib ») ; et UN changement --
     /// l'interrupteur (<paramref name="Coche"/>), la valeur saisie (<paramref name="Valeur"/> : imprimante,
-    /// coffre-fort, courriel ou tribunal) ou, pour l'impression, le nombre d'exemplaires.</summary>
-    private sealed record GesteEdition(int Ligne, string Canal, bool? Coche = null, string? Valeur = null, int? Exemplaires = null);
+    /// coffre-fort, courriel ou tribunal), pour l'impression le nombre d'exemplaires, pour le courriel le
+    /// modele choisi (<paramref name="Modele"/>, un type de la liste ; vide : aucun), qui ne touche pas a la case.</summary>
+    private sealed record GesteEdition(int Ligne, string Canal, bool? Coche = null, string? Valeur = null, int? Exemplaires = null,
+                                       string? Modele = null);
 
     private void ModifierEdition(GesteEdition g)
     {
@@ -558,7 +591,12 @@ public sealed partial class SessionPlanTravail
                 : e with { Imprimer = false },
             "imp" => e with { Imprimer = coche ?? e.Imprimer, Imprimante = g.Valeur ?? e.Imprimante },
             "cof" => e with { CoffreFort = coche ?? e.CoffreFort, Detail = g.Valeur is null ? e.Detail : detail with { CoffreFort = g.Valeur } },
-            "mel" => e with { EnvoiParMail = coche ?? e.EnvoiParMail, Detail = g.Valeur is null ? e.Detail : detail with { Courriel = g.Valeur } },
+            "mel" => e with
+            {
+                EnvoiParMail = coche ?? e.EnvoiParMail,
+                Detail = g.Valeur is null && g.Modele is null ? e.Detail
+                    : detail with { Courriel = g.Valeur ?? detail.Courriel, ModeleCourriel = g.Modele?.Trim() ?? detail.ModeleCourriel },
+            },
             "trib" => e with { TribunalDigital = coche ?? e.TribunalDigital, Detail = g.Valeur is null ? e.Detail : detail with { TribunalDigital = g.Valeur } },
             _ => e,
         };
@@ -715,9 +753,11 @@ public sealed record EditionErreur(int Ligne, string Canal, string Message);
 public sealed record EditionFigee(int Ligne, string Canal, bool CibleSeule, string Motif);
 
 /// <summary>Ce que les champs du tableau des editions suggerent pendant la saisie, une liste par canal (« imp », « cof », « mel »,
-/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape ; et le <paramref name="Catalogue"/> que son
-/// bouton « Ajouter » ouvre.</summary>
-public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib, CatalogueEditions Catalogue);
+/// « trib ») : la liste du champ (web/src/plan/Editions.tsx), filtree par ce qu'on y tape ; le <paramref name="Catalogue"/> que son
+/// bouton « Ajouter » ouvre ; et les <paramref name="Modeles"/> de courriel du greffe (la valeur : le type ; le detail : son libelle),
+/// la liste « modele » de la case Courriel.</summary>
+public sealed record SuggestionsEditions(string[] Imp, string[] Cof, string[] Mel, string[] Trib, CatalogueEditions Catalogue,
+                                         EntreeCatalogue[] Modeles);
 
 /// <summary>Ce que le greffe connait, dans le menu du bouton « Ajouter » en bas de la liste d'un champ : ses imprimantes et ses
 /// coffres-forts. Un canal sans catalogue (courriel, Tribunal digital) n'a pas de bouton.</summary>
