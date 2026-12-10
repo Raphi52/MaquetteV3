@@ -304,6 +304,23 @@ public static class MenuAccueil
                 new("Chèques émis perdus",    "les lettres-chèques ratées ou perdues","PROC_ENCPERDUS"),
                 new("Banques",                "comptes, modes et lettres-chèques",  "PROC_GESTBANQ")
             ])
+        ]),
+        // Les comptes des procédures collectives, les créances et le Trésor d'Expresso (lot 24 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoPc.cs) :
+        // l'onglet « Procédures coll. » de frmLeft.frm (m_InitListbar :1237-1250 : PCENCAISS, FACTPCMASSE, FACTPCMASSEACTE, PAYEURAFFECT,
+        // PCORDTRESOR, PCLENCAISS) et l'ajout d'une créance (frmCreanceNouvelle, onglet « Intégration automatique des créances »). Rangement
+        // décidé par l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
+        new("Comptes PC", "compta", "O",
+        [
+            new("",
+            [
+                new("Provision multi-compte PC","un encaissement sur plusieurs comptes","PROC_PCENCAISS"),
+                new("Saisie rapide de factures PC","une facture par ligne",          "PROC_FACTPCMASSE"),
+                new("Saisie rapide d'actes d'huissiers","les actes, débours seuls",  "PROC_FACTPCMASSEACTE"),
+                new("Tiers payeur par défaut", "le compte et le payeur d'une PC",    "PROC_PAYEURAFFECT"),
+                new("Ordonnances au Trésor",   "demander au Trésor les comptes dus", "PROC_PCORDTRESOR"),
+                new("Créances d'une PC",       "ajouter une créance admise ou contestée","PROC_CREANCEPC"),
+                new("Liste des encaissements PC","les provisions des comptes PC",    "PROC_PCLENCAISS")
+            ])
         ])
     ];
 

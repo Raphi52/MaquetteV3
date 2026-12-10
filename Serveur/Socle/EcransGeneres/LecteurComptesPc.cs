@@ -1,0 +1,370 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+// ============================================================
+// LES LIGNES DES ÉCRANS « COMPTES PC » DE L'EXPRESSO (lot 24 du plan-0b5d53ce, « Expresso 5/6 », 10/12/2026). Descripteurs :
+// Pont/EcransGeneres/ExpressoPc.cs ; gestes : EcrivainComptesPc.cs. Mode d'emploi : LecteurEcran.cs. Source : RIG_Factu_Expresso (VB6).
+//   - « Provision multi-compte PC » (PROC_PCENCAISS) : les encaissements déjà ventilés par frmPCEncaiss -- ceux dont une ventilation est sur une
+//     affaire « VENTILATION du mandataire : <payeur> » (m_Creation_Demande :1210, le libellé de l'affaire), les plus récents d'abord. Une
+//     provision est faite : « Ventilée » (Validee, ses deux étapes franchies).
+//   - « Saisie rapide de factures PC » et « … d'actes d'huissiers » (PROC_FACTPCMASSE, PROC_FACTPCMASSEACTE) : les factures des demandes
+//     « FACTURE du Cmpt N° <compte> » (m_NouvelleFactTotal :1084, le nom de la demande ; le même pour les deux modes), les plus récentes d'abord.
+//     L'Id de la ligne est celui de la demande : la ligne rouvre ses éditions (route EditionsDemande).
+//   - « Tiers payeur par défaut » (PROC_PAYEURAFFECT) : les PC puis les préventions, leur compte et leur payeur par défaut (txtNumPC_Validate
+//     :462-475) ; un payeur et un compte : « Affectée » (Validee) ; sinon « Sans payeur par défaut » (EnCours, la procédure seule franchie).
+//   - « Liste des encaissements PC » (PROC_PCLENCAISS) : la requête de cmdImprimer_Click (frmPCListeEncaiss.frm:153-161), une ligne par
+//     ventilation sur un compte PC de la période (par défaut du 1er janvier à aujourd'hui, Form_Load :191-198), triées par tiers payeur, PC et
+//     date ; l'état de l'encaissement : comptabilisé (Validee), remis (EnCours), sinon AFaire.
+// ============================================================
+
+/// <summary>« Provision multi-compte PC » (PROC_PCENCAISS) : les encaissements ventilés par l'outil (voir l'en-tête).</summary>
+internal sealed class LecteurProvisionsMultiComptes : ILecteurEcran
+{
+    public string Procedure => "PROC_PCENCAISS";
+
+    internal const string Groupe = "Provisions multi-comptes";
+
+    private const string Requete = """
+        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
+               MAX(a.AFFRE_LIBELLE) AS Libelle, COUNT(*) AS Comptes, COUNT(*) OVER () AS Total
+        FROM v2.ENCAISSEMENT AS e
+        INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
+        INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
+        WHERE a.AFFRE_LIBELLE LIKE 'VENTILATION du mandataire : %'
+        GROUP BY e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT
+        ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_ID_ENCMT DESC
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var libelle = FormeLigne.Texte(r, "Libelle");
+        var tiers = libelle.Length > "VENTILATION du mandataire : ".Length ? libelle["VENTILATION du mandataire : ".Length..].Trim() : libelle;
+        var n = CriteresConsultation.EntierDe(r, "Comptes") ?? 0;
+        var titre = FormeLigne.Texte(r, "ENCMT_NUMERO_TITRE");
+        return new LigneLue($"Provision {tiers} du {FormeLigne.Date(FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT"))}",
+            FormeLigne.Joindre(CriteresConsultation.Euros(CriteresConsultation.Decimal(r, "ENCMT_MONTANT")), $"{n} compte{(n > 1 ? "s" : "")} PC",
+                FormeLigne.Texte(r, "ENCMT_MODE_PAIEMENT") + (titre.Length > 0 ? $" n° {titre}" : ""), $"encaissement n° {FormeLigne.Texte(r, "ENCMT_ID_ENCMT")}"),
+            Groupe, "Validee", [0, 1])
+        { Id = FormeLigne.Texte(r, "ENCMT_ID_ENCMT") };
+    }
+}
+
+/// <summary>Les factures de la saisie rapide (frmFactPCEnMasse.frm), communes aux deux modes (voir l'en-tête).</summary>
+internal abstract class LecteurFacturesPc : ILecteurEcran
+{
+    public abstract string Procedure { get; }
+
+    internal const string Groupe = "Factures PC";
+
+    private const string Requete = """
+        SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_NOM, d.DMND_DATE_VALIDATION, f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, p.PYEUR_ABREGE,
+               COUNT(*) OVER () AS Total
+        FROM v2.DEMANDE AS d
+        INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+        LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR
+        WHERE d.DMND_NOM LIKE 'FACTURE du Cmpt N%' AND d.DMND_CODE_PROSS = 'FACT'
+        ORDER BY d.DMND_DATE_VALIDATION DESC, d.DMND_ID_DMND DESC
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
+
+    private static LigneLue Ligne(SqlDataReader r)
+        => new(FormeLigne.Texte(r, "DMND_NOM"),
+            FormeLigne.Joindre($"facture {FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE")}", $"{CriteresConsultation.Euros(CriteresConsultation.Decimal(r, "FACTU_MONTANT_TTC"))} TTC",
+                FormeLigne.Texte(r, "PYEUR_ABREGE"), FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") is { } d ? $"le {FormeLigne.Date(d)}" : null),
+            Groupe, "Validee", [0])
+        { Id = FormeLigne.Texte(r, "DMND_ID_DMND") };
+}
+
+/// <summary>« Saisie rapide de factures PC » (PROC_FACTPCMASSE).</summary>
+internal sealed class LecteurFacturesPcEnMasse : LecteurFacturesPc
+{
+    public override string Procedure => "PROC_FACTPCMASSE";
+}
+
+/// <summary>« Saisie rapide d'actes d'huissiers » (PROC_FACTPCMASSEACTE).</summary>
+internal sealed class LecteurActesHuissiersPc : LecteurFacturesPc
+{
+    public override string Procedure => "PROC_FACTPCMASSEACTE";
+}
+
+/// <summary>« Tiers payeur par défaut » (PROC_PAYEURAFFECT) : frmAffectPyeurPC.frm s'ouvre VIDE et montre la PC (ou la prévention) dont on tape le
+/// numéro ou l'abrégé du compte (txtNumPC_Validate :462-475) ; la V3 de même : aucune ligne à l'ouverture, la recherche les trouve.</summary>
+internal sealed class LecteurTiersPayeurDefautPc : IRechercheEcran
+{
+    public string Procedure => "PROC_PAYEURAFFECT";
+
+    internal const string GroupePc = "Procédures collectives", GroupePrevention = "Préventions";
+    internal const string CriterePc = "N° PC", CritereCompte = "Compte", CriterePayeur = "Payeur";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CriterePc, CritereCompte, CriterePayeur];
+
+    private const string Requete = """
+        SELECT TOP (@plafond) x.Id, x.Numero, x.Groupe, c.Abrege, c.Nom, p.PYEUR_ABREGE, COUNT(*) OVER () AS Total
+        FROM (SELECT PRCLL_ID_PRCLL AS Id, PRCLL_NUM_PC AS Numero, 'PC' AS Groupe, PRCLL_ID_CLIEN AS Client, PRCLL_ID_PYEUR AS Payeur FROM v2.PROCEDURE_COLLECTIVE
+              /*preventions*/) AS x
+        LEFT JOIN rec.Client AS c ON c.Id = x.Client
+        LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = x.Payeur
+        WHERE 1 = 1 /*filtres*/
+        ORDER BY x.Groupe, x.Id DESC
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => Task.FromResult(new LignesLues([], 0));
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        string Numero(string saisi) => ComptesPcExpresso.NumeroPc(saisi, aujourdhui) ?? saisi.ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+            f.Ajouter("(x.Numero = @numero OR c.Abrege = @texte OR c.Nom LIKE @contient)", ("@numero", Numero(recherche.Texte.Trim())),
+                ("@texte", recherche.Texte.Trim().ToUpperInvariant()), ("@contient", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(CriterePc) is { } pc) f.Ajouter("x.Numero = @pc", ("@pc", Numero(pc)));
+        if (recherche.Critere(CritereCompte) is { } compte) f.Ajouter("c.Abrege = @compte", ("@compte", ComptesPcExpresso.AbregeCompte(compte, aujourdhui)));
+        if (recherche.Critere(CriterePayeur) is { } payeur) f.Ajouter("p.PYEUR_ABREGE = @payeur", ("@payeur", payeur.ToUpperInvariant()));
+        if (f.EnSuite.Length == 0) return new LignesLues([], 0);
+        var preventions = await LecteurArticles.TableAsync(baseGreffe, null, "v2.PREVENTION", ct)
+            ? "UNION ALL SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, 'PR', PREVE_ID_CLIEN, PREVE_ID_PYEUR FROM v2.PREVENTION" : "";
+        return await LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*preventions*/", preventions, StringComparison.Ordinal)
+            .Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
+    }
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var prevention = FormeLigne.Texte(r, "Groupe") == "PR";
+        var compte = FormeLigne.Texte(r, "Abrege");
+        var payeur = FormeLigne.Texte(r, "PYEUR_ABREGE");
+        var affectee = compte.Length > 0 && payeur.Length > 0;
+        return new LigneLue($"{(prevention ? "Prévention" : "PC")} {FormeLigne.Texte(r, "Numero")}",
+            FormeLigne.Joindre(compte.Length > 0 ? $"compte {compte}" : "sans compte", payeur.Length > 0 ? $"payeur {payeur}" : "aucun payeur", FormeLigne.Texte(r, "Nom")),
+            prevention ? GroupePrevention : GroupePc, affectee ? "Validee" : "EnCours", affectee ? [0, 1] : [0])
+        { Id = (prevention ? "PR-" : "PC-") + FormeLigne.Texte(r, "Id") };
+    }
+}
+
+/// <summary>« Liste des encaissements PC » (PROC_PCLENCAISS) : les ventilations des comptes PC de la période (voir l'en-tête).</summary>
+internal sealed class LecteurListeEncaissementsPc : IRechercheEcran
+{
+    public string Procedure => "PROC_PCLENCAISS";
+
+    internal const string CriterePeriode = "Période", Groupe = "Encaissements PC";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CriterePeriode];
+
+    private const string Base = """
+        FROM v2.ENCAISSEMENT AS e
+        INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+        INNER JOIN rec.Client AS c ON v.VENTI_ID_CLIEN = c.Id
+        INNER JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
+        INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+        WHERE c.EstComptePc = 1 AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
+        """;
+
+    /// <summary>La période « du|au » ; par défaut du 1er janvier à aujourd'hui (Form_Load :193-196).</summary>
+    internal static (DateTime Du, DateTime Au) Periode(string? periode, DateTime aujourdhui)
+    {
+        var bornes = (periode ?? "").Split('|');
+        var du = CriteresConsultation.Date(bornes[0]) ?? new DateTime(aujourdhui.Year, 1, 1);
+        var au = CriteresConsultation.Date(bornes.Length > 1 ? bornes[1] : null) ?? aujourdhui;
+        return (du.Date, au.Date);
+    }
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var (du, au) = Periode(recherche.Critere(CriterePeriode), aujourdhui);
+        var texte = string.IsNullOrWhiteSpace(recherche.Texte) ? "" : "AND (c.Abrege LIKE @texte OR p.PYEUR_ABREGE LIKE @texte OR e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR pc.PRCLL_NUM_PC LIKE @texte)";
+        return LectureEcran.LireAsync(baseGreffe, $"""
+            SELECT TOP (@plafond) v.VENTI_ID_VENTI, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_DESIGNATION_PAYEUR, p.PYEUR_ABREGE, e.ENCMT_MODE_PAIEMENT,
+                   v.VENTI_MONTANT, c.Abrege, c.Nom, pc.PRCLL_NUM_PC, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, COUNT(*) OVER () AS Total
+            {Base} {texte}
+            ORDER BY p.PYEUR_ABREGE, pc.PRCLL_NUM_PC, e.ENCMT_DATE_ENCAISSEMENT, v.VENTI_ID_VENTI
+            """, Ligne, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@du", du), new SqlParameter("@au", au.AddDays(1).AddSeconds(-1)),
+            new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte ?? "")));
+    }
+
+    /// <summary>Le nombre de lignes et le total ventilé de la période, relus dans la transaction du geste (l'écran est plafonné, l'état non).</summary>
+    internal static async Task<(int Lignes, decimal Total)> CompterAsync(GesteEnCours geste, DateTime du, DateTime au, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT COUNT(*), ISNULL(SUM(v.VENTI_MONTANT), 0) {Base}", ct,
+            new SqlParameter("@du", du), new SqlParameter("@au", au.AddDays(1).AddSeconds(-1)));
+        return await r.ReadAsync(ct) ? (r.GetInt32(0), Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture)) : (0, 0m);
+    }
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var date = FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT");
+        var ventile = CriteresConsultation.Decimal(r, "VENTI_MONTANT");
+        var etat = FormeLigne.DateDe(r, "ENCMT_DATE_COMPTABILISATION") is not null ? "Validee"
+            : CriteresConsultation.EntierDe(r, "ENCMT_REMIS") is { } n && n != 0 ? "EnCours" : "AFaire";
+        var payeur = FormeLigne.Texte(r, "PYEUR_ABREGE");
+        return new LigneLue(payeur,
+            FormeLigne.Joindre($"PC {FormeLigne.Texte(r, "PRCLL_NUM_PC")}", FormeLigne.Date(date), CriteresConsultation.Euros(ventile), FormeLigne.Texte(r, "Nom")),
+            Groupe, etat, [])
+        {
+            Id = FormeLigne.Texte(r, "VENTI_ID_VENTI"),
+            Valeurs = [payeur, FormeLigne.Texte(r, "PRCLL_NUM_PC"), FormeLigne.Texte(r, "Abrege"), FormeLigne.DateFiche(date), FormeLigne.Texte(r, "ENCMT_DESIGNATION_PAYEUR"),
+                       FormeLigne.Texte(r, "ENCMT_MODE_PAIEMENT"), CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "ENCMT_MONTANT")),
+                       CriteresConsultation.MontantFiche(ventile)],
+        };
+    }
+}
+
+/// <summary>
+/// « Ordonnances au Trésor » (PROC_PCORDTRESOR) : les comptes PC dus par le TPG (frmOrdonnanceTresor.frm, m_RemplirLsv :4968-5255 et AjoutItem
+/// :5399-5440) -- les comptes PC actifs (en sommeil exclus pour les encaissements) dont des factures ou des ventilations au tiers payeur TPG ne sont
+/// pas encore demandées au Trésor (toutes en gestion globale, EXPRESSO_DEMANDE_TPG_GLOBALE) ; le facturé, l'encaissé, le solde PC/TPG
+/// (encaissé - facturé) et le solde du compte (m_CalculSoldePC :5442-5458). « Ok » quand toutes ces écritures sont comptabilisées ; sinon la ligne
+/// est rouge (EnCours, m_changecolor vbRed :5156) ; une PC créditrice pour le TPG est bloquée (EnAttente, figée). Critères : les comptes de… à…
+/// (txtCmpteDebut, txtCmpteFin : l'abrégé) et le seuil (une PC au solde PC/TPG au-dessus du seuil est retirée, :5131-5135).
+/// </summary>
+internal sealed class LecteurOrdonnancesTresor : IRechercheEcran
+{
+    public string Procedure => "PROC_PCORDTRESOR";
+
+    internal const string CritereDu = "Du compte", CritereAu = "Au compte", CritereSeuil = "Seuil inférieur à", Groupe = "Procédures collectives";
+    internal const string NonComptabilisees = "Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.",
+                          Creditrice = "Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Edition bloquée.";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, CritereSeuil];
+
+    // Des tables dérivées, pas de WITH : LectureV2.ExigerLecture n'admet qu'une requête qui commence par SELECT (mesuré au banc EcransGeneresBaseCheck du
+    // 10/12/2026 : « Lecture V2 refusee : seule une requete SELECT seule est permise » sur la version à CTE, le banc arrêté).
+    private static string Requete(bool globale, string filtres) => $"""
+        SELECT TOP (@plafond) c.Id, c.Abrege, c.Nom, p.PRCLL_NUM_PC, p.PRCLL_ID_PRCLL, p.PRCLL_CODE_CLOTURE,
+               ISNULL(f.Montant, 0) AS Facture, ISNULL(v.Montant, 0) AS Encaisse,
+               CASE WHEN ISNULL(f.NbCompta, 0) = ISNULL(f.Nb, 0) AND ISNULL(v.NbCompta, 0) = ISNULL(v.Nb, 0) THEN 1 ELSE 0 END AS Comptabilisees,
+               ISNULL((SELECT SUM(x.VENTI_MONTANT) FROM v2.VENTILATION AS x WHERE x.VENTI_ID_CLIEN = c.Id), 0)
+               - ISNULL((SELECT SUM(y.FACTU_MONTANT_TTC) FROM v2.FACTURE AS y WHERE y.FACTU_ID_CLIEN = c.Id), 0) AS SoldeCompte,
+               en.Id AS IdEntreprise, en.Civilite AS CiviliteEntreprise, en.Denomination, en.Prenom, en.Patronyme, en.IdAdresse,
+               COUNT(*) OVER () AS Total
+        FROM rec.Client AS c
+        INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_CLIEN = c.Id
+        LEFT JOIN (
+            SELECT fa.FACTU_ID_CLIEN AS Client, SUM(fa.FACTU_MONTANT_TTC) AS Montant, COUNT(fa.FACTU_DATE_COMPTABILISATION) AS NbCompta, COUNT(*) AS Nb
+            FROM v2.FACTURE AS fa INNER JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = fa.FACTU_ID_PYEUR
+            WHERE py.PYEUR_ABREGE = 'TPG' {(globale ? "" : "AND fa.FACTU_DATE_DEMANDE_TPG IS NULL")} GROUP BY fa.FACTU_ID_CLIEN) AS f ON f.Client = c.Id
+        LEFT JOIN (
+            SELECT ve.VENTI_ID_CLIEN AS Client, SUM(ve.VENTI_MONTANT) AS Montant, COUNT(e.ENCMT_DATE_COMPTABILISATION) AS NbCompta, COUNT(*) AS Nb
+            FROM v2.VENTILATION AS ve INNER JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = ve.VENTI_ID_PYEUR
+            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = ve.VENTI_ID_ENCMT
+            WHERE py.PYEUR_ABREGE = 'TPG' {(globale ? "" : "AND ve.VENTI_DATE_DEMANDE_TPG IS NULL")} GROUP BY ve.VENTI_ID_CLIEN) AS v ON v.Client = c.Id
+        LEFT JOIN rec.Entreprise AS en ON en.Id = p.PRCLL_ID_RPRTR
+        WHERE c.EstComptePc = 1 AND ((f.Client IS NOT NULL AND c.Statut = 'A') OR (v.Client IS NOT NULL AND c.Statut <> 'S')) {filtres}
+        ORDER BY c.Abrege, p.PRCLL_ID_PRCLL
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var globale = false;
+        await using (var cmd = new SqlCommand("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_DEMANDE_TPG_GLOBALE'", baseGreffe))
+            globale = await cmd.ExecuteScalarAsync(ct) is string g && g.Trim() is "1" or "True" or "true";
+        var f = new FiltresRecherche();
+        if (recherche.Critere(CritereDu) is { } du) f.Ajouter("c.Abrege >= @du", ("@du", du.ToUpperInvariant()));
+        if (recherche.Critere(CritereAu) is { } au) f.Ajouter("c.Abrege <= @au", ("@au", au.ToUpperInvariant()));
+        if (CriteresConsultation.Montant(recherche.Critere(CritereSeuil)) is { } seuil)
+            f.Ajouter("ISNULL(v.Montant, 0) - ISNULL(f.Montant, 0) <= @seuil", ("@seuil", seuil));
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+            f.Ajouter("(c.Abrege LIKE @texte OR c.Nom LIKE @texte OR p.PRCLL_NUM_PC LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        return await LectureEcran.LireAsync(baseGreffe, Requete(globale, f.EnSuite), Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
+    }
+
+    /// <summary>La PC du compte <paramref name="client"/>, relue dans la transaction du geste (EcrivainOrdonnancesTresor) ; null si elle n'a plus
+    /// d'écriture TPG à demander.</summary>
+    internal static async Task<EcrivainOrdonnancesTresor.PcTresor?> PcAsync(GesteEnCours geste, int client, bool globale, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync(Requete(globale, "AND c.Id = @c"), ct, new SqlParameter("@plafond", 1), new SqlParameter("@c", client));
+        if (!await r.ReadAsync(ct)) return null;
+        return Pc(r);
+    }
+
+    private static EcrivainOrdonnancesTresor.PcTresor Pc(SqlDataReader r)
+    {
+        var designation = FormeLigne.Texte(r, "Denomination").Trim();
+        if (designation.Length == 0) designation = $"{FormeLigne.Texte(r, "Prenom")} {FormeLigne.Texte(r, "Patronyme")}".Trim();
+        return new EcrivainOrdonnancesTresor.PcTresor(r.GetInt32(0), FormeLigne.Texte(r, "Abrege").Trim(), FormeLigne.Texte(r, "PRCLL_NUM_PC"),
+            r.GetInt32(4), FormeLigne.Texte(r, "PRCLL_CODE_CLOTURE") is { Length: > 0 } cl ? cl : null,
+            CriteresConsultation.Decimal(r, "Facture") ?? 0m, CriteresConsultation.Decimal(r, "Encaisse") ?? 0m, r.GetInt32(8) == 1,
+            CriteresConsultation.EntierDe(r, "IdEntreprise"), FormeLigne.Texte(r, "CiviliteEntreprise").Trim(), designation,
+            CriteresConsultation.EntierDe(r, "IdAdresse"));
+    }
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var pc = Pc(r);
+        var soldeCompte = CriteresConsultation.Decimal(r, "SoldeCompte") ?? 0m;
+        var (etat, erreur) = pc.Solde > 0 ? ("EnAttente", Creditrice) : !pc.Comptabilisees ? ("EnCours", NonComptabilisees) : ("AFaire", (string?)null);
+        return new LigneLue(pc.Abrege,
+            FormeLigne.Joindre($"PC {pc.NumPc}", FormeLigne.Texte(r, "Nom"), $"facturé TPG {CriteresConsultation.Euros(pc.Facture)}",
+                $"encaissé TPG {CriteresConsultation.Euros(pc.Encaisse)}", $"solde PC/TPG {CriteresConsultation.Euros(pc.Solde)}",
+                $"solde du compte {CriteresConsultation.Euros(soldeCompte)}"),
+            Groupe, etat, [])
+        { Id = pc.Client.ToString(CultureInfo.InvariantCulture), Erreur = erreur };
+    }
+}
+
+/// <summary>
+/// « Créances d'une PC » (PROC_CREANCEPC) : la liste des créances d'UNE PC (frmCreancesReedit.frm, ouverte sur sa PC), avec celles saisies par
+/// « Ajout d'une nouvelle créance » (frmCreanceNouvelle.frm) -- les créances transitoires du fichier « AMITEL » (PlugsEtcrea.insertionGenerique,
+/// NomFichier) de la PC cherchée (son numéro, « 26RJ0080 » lu 2026RJ0080), les plus récentes d'abord. La liste s'ouvre vide : la recherche donne la
+/// PC. Intégrée (CRTRA_DATE_INSERTION_RIG sans erreur) : Validee ; en attente ou en erreur : EnCours, sa ligne en rouge avec l'erreur.
+/// </summary>
+internal sealed class LecteurCreancesPc : IRechercheEcran
+{
+    public string Procedure => "PROC_CREANCEPC";
+
+    internal const string GroupeAdmissions = "Admissions", GroupeContestations = "Contestations", CriterePc = "N° de PC", CritereCreancier = "Créancier";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CriterePc, CritereCreancier];
+
+    private const string Requete = """
+        SELECT TOP (@plafond) CRTRA_ID_CRTRA, CRTRA_NOM_CR, CRTRA_NUM_PC, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DATE_INSERTION_RIG, CRTRA_NATURE_ERREUR, CRTRA_REJETE,
+               ISNULL(CRTRA_ADMIS_PRIVI_ECHU, 0) + ISNULL(CRTRA_ADMIS_PRIVI_NONECHU, 0) + ISNULL(CRTRA_ADMIS_PRIVI_PROVISIONNEL, 0) + ISNULL(CRTRA_ADMIS_CHIRO_ECHU, 0)
+               + ISNULL(CRTRA_ADMIS_CHIRO_NONECHU, 0) + ISNULL(CRTRA_ADMIS_CHIRO_PROVISIONNEL, 0) + ISNULL(CRTRA_ADMIS_SUPER_PRIVI_ECHU, 0) AS Admis,
+               COUNT(*) OVER () AS Total
+        FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'AMITEL' /*filtres*/
+        ORDER BY CRTRA_ID_CRTRA DESC
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => Task.FromResult(new LignesLues([], 0));
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        var pc = recherche.Critere(CriterePc) ?? (string.IsNullOrWhiteSpace(recherche.Texte) ? null : recherche.Texte.Trim());
+        if (pc is null) return Task.FromResult(new LignesLues([], 0));
+        f.Ajouter("CRTRA_NUM_PC = @pc", ("@pc", ComptesPcExpresso.NumeroPc(pc, aujourdhui) ?? pc.ToUpperInvariant()));
+        if (recherche.Critere(CritereCreancier) is { } creancier) f.Ajouter("CRTRA_NOM_CR LIKE @creancier", ("@creancier", FormeLigne.Contient(creancier)));
+        return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
+            f.Parametres(new SqlParameter("@plafond", plafond)));
+    }
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var contestee = r["CRTRA_CREANCE_IS_CONTESTE"] is true;
+        var integree = FormeLigne.DateDe(r, "CRTRA_DATE_INSERTION_RIG");
+        var erreur = FormeLigne.Texte(r, "CRTRA_NATURE_ERREUR");
+        var faite = integree is not null && erreur.Length == 0;
+        int[] faites = faite ? (contestee ? [0, 1, 2, 3] : [0, 1, 2]) : [0, 1, 2];
+        return new LigneLue(FormeLigne.Texte(r, "CRTRA_NOM_CR"),
+            FormeLigne.Joindre($"PC {FormeLigne.Texte(r, "CRTRA_NUM_PC")}",
+                contestee ? $"contesté {CriteresConsultation.Euros(CriteresConsultation.Decimal(r, "CRTRA_REJETE"))}" : $"admis {CriteresConsultation.Euros(CriteresConsultation.Decimal(r, "Admis"))}",
+                faite ? $"intégrée le {FormeLigne.Date(integree)}" : erreur.Length > 0 ? $"erreur : {erreur}" : "en attente d'intégration"),
+            contestee ? GroupeContestations : GroupeAdmissions, faite ? "Validee" : "EnCours", faites)
+        { Id = FormeLigne.Texte(r, "CRTRA_ID_CRTRA"), Erreur = erreur.Length > 0 ? erreur : null };
+    }
+}

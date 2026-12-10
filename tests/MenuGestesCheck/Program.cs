@@ -278,6 +278,10 @@ sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
 // lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
 sansFiche = [.. sansFiche, "PROC_FIMP"];
+// De même les écrans du lot 24 (comptes des PC, créances, Trésor) : les menus Expresso PCENCAISS (frmPCEncaiss.frm), FACTPCMASSE et FACTPCMASSEACTE
+// (frmFactPCEnMasse.frm), PAYEURAFFECT (frmAffectPyeurPC.frm), PCORDTRESOR (frmOrdonnanceTresor.frm), PCLENCAISS (frmPCListeEncaiss.frm) de frmLeft.frm:790-850,
+// et l'ajout d'une créance (frmCreanceNouvelle.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 10/12/2026). Pont/EcransGeneres/ExpressoPc.cs.
+sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMASSEACTE", "PROC_PAYEURAFFECT", "PROC_PCORDTRESOR", "PROC_CREANCEPC", "PROC_PCLENCAISS"];
 
 if (Directory.Exists(fiches))
 {

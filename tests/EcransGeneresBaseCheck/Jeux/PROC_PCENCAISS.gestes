@@ -1,0 +1,73 @@
+# Les REFUS de « Provision multi-compte PC » (EcrivainProvisionMultiComptePc, frmPCEncaiss.frm), sans écriture ; le geste qui écrit
+# l'encaissement est dans Apres/PROC_PCENCAISS.gestes (une demande FACT de plus). Données : PROC_PCORDTRESOR.sql.
+# 1. Rien de saisi : les champs de l'encaissement en rouge (m_VerifierSaisie :1300-1328). Jumeau accepté : Apres, bloc 1.
+geste: Creer
+resultat: refuse
+message: Encaissement non enregistré : 4 champs à corriger, en rouge.
+erreur: Encaissement › Tiers payeur = « Tiers payeur » est obligatoire.
+erreur: Encaissement › Date d'envoi du relevé = « Date d'envoi du relevé » est obligatoire.
+erreur: Encaissement › Mode de paiement = Le mode de réglement n'est pas renseigné.
+erreur: Encaissement › Montant = Le champs MONTANT ne peut être vide.
+---
+# 2. Un tiers payeur qui n'est pas un payeur principal, un mode hors saisie (L15VI), un montant nul (cboReglement_Validate, txtMontant_Validate).
+# Jumeaux acceptés : TPG, L15CH, 180,00 (bloc 4).
+geste: Creer
+valeur: Encaissement › Tiers payeur = INCONNU24
+valeur: Encaissement › Date d'envoi du relevé = 31/12/2099
+valeur: Encaissement › Mode de paiement = L15VI
+valeur: Encaissement › Montant = 0
+resultat: refuse
+message: Encaissement non enregistré : 3 champs à corriger, en rouge.
+erreur: Encaissement › Tiers payeur = Aucun tiers payeur principal ne correspond à cet abrégé.
+erreur: Encaissement › Mode de paiement = Le mode de paiement saisie n'est pas valide.
+erreur: Encaissement › Montant = Un encaissement ne peut avoir un montant égal à 0.
+---
+# 3. Un montant négatif, et le payeur absent d'un chèque (hors espèces, m_VerifierSaisie :1302).
+geste: Creer
+valeur: Encaissement › Tiers payeur = TPG
+valeur: Encaissement › Date d'envoi du relevé = 31/12/2099
+valeur: Encaissement › Mode de paiement = L15CH
+valeur: Encaissement › Montant = -10
+resultat: refuse
+message: Encaissement non enregistré : 2 champs à corriger, en rouge.
+erreur: Encaissement › Montant = Vous ne pouvez pas ajouter un encaissement négatif.
+erreur: Encaissement › Payeur = Le payeur n'est pas renseigné.
+---
+# 4. L'encaissement saisi, la grille vide : la V3 propose les comptes PC du TPG débiteurs au relevé du 31/12/2099 (les valeurs saisies ne prennent pas les jetons {J-n} ; m_RemplirGrid : les factures
+# DEMANDÉES au Trésor), et « Proposition automatique » les remplit (m_TrouverCombinaison : 100 + 50 + 30 = 180). Rien n'est écrit.
+geste: Creer
+valeur: Encaissement › Tiers payeur = TPG
+valeur: Encaissement › Date d'envoi du relevé = 31/12/2099
+valeur: Encaissement › Mode de paiement = L15CH
+valeur: Encaissement › Montant = 180
+valeur: Encaissement › Payeur = TRESOR PUBLIC
+valeur: Encaissement › Proposition automatique = oui
+resultat: refuse
+message: 3 comptes PC du tiers payeur TPG à ventiler : saisissez le montant de chaque compte.
+erreur: Ventilation › Comptes PC = Saisissez le montant ventilé sur chaque compte.
+proposition: Ventilation › Comptes PC = [{"Compte":"26RJ7401","N° PC":"2026RJ7401","Restant dû":"100.00","Montant":"100.00","À clôturer":""},{"Compte":"26RJ7402","N° PC":"2026RJ7402","Restant dû":"50.00","Montant":"50.00","À clôturer":""},{"Compte":"26RJ7403","N° PC":"2026RJ7403","Restant dû":"30.00","Montant":"30.00","À clôturer":""}]
+---
+# 5. La ventilation n'égale pas le montant (CmdValiderGlobal_Click :1355-1364). Jumeau accepté : Apres, bloc 1 (180 = 100 + 50 + 30).
+geste: Creer
+valeur: Encaissement › Tiers payeur = TPG
+valeur: Encaissement › Date d'envoi du relevé = 31/12/2099
+valeur: Encaissement › Mode de paiement = L15CH
+valeur: Encaissement › Montant = 180
+valeur: Encaissement › Payeur = TRESOR PUBLIC
+valeur: Ventilation › Comptes PC = [{"Compte":"26RJ7401","Montant":"100.00"},{"Compte":"26RJ7402","Montant":"50.00"}]
+resultat: refuse
+message: Le total des ventilations saisi est inférieur au montant de l'encaissement.
+erreur: Ventilation › Comptes PC = Le total des ventilations saisi est inférieur au montant de l'encaissement.
+---
+# 6. « À clôturer » sur un compte qui ne sera pas soldé (GridVentilation_Click :1619-1664 : |50 - 100| > rompu de 1,52), et un compte sans
+# restant dû pour le TPG (26RJ7404 : son encaissement n'a pas de facture demandée). Jumeau accepté : Apres, bloc 1 (26RJ7401 soldé, clôturé).
+geste: Creer
+valeur: Encaissement › Tiers payeur = TPG
+valeur: Encaissement › Date d'envoi du relevé = 31/12/2099
+valeur: Encaissement › Mode de paiement = L15CH
+valeur: Encaissement › Montant = 60
+valeur: Encaissement › Payeur = TRESOR PUBLIC
+valeur: Ventilation › Comptes PC = [{"Compte":"26RJ7401","Montant":"50.00","À clôturer":"oui"},{"Compte":"26RJ7404","Montant":"10.00"}]
+resultat: refuse
+message: Ligne 1 (26RJ7401) : Ce compte ne peut être cloturé. Au moins un autre tiers-payeur est en dû sur ce compte. Ligne 2 (26RJ7404) : ce compte n'a pas de restant dû pour le tiers payeur TPG à la date du relevé.
+erreur: Ventilation › Comptes PC = Ligne 1 (26RJ7401) : Ce compte ne peut être cloturé. Au moins un autre tiers-payeur est en dû sur ce compte. Ligne 2 (26RJ7404) : ce compte n'a pas de restant dû pour le tiers payeur TPG à la date du relevé.

@@ -1,0 +1,8 @@
+# Le texte cherché (le numéro de la PC) dans la période par défaut : la seule ventilation de 2026RJ7406 -- jumeau : l'ouverture (.attendu), les deux.
+texte: 2026RJ7406
+lignes:
+TPG | PC 2026RJ7406 · {J-1} · 60,00 € · FOC COMMERCE | Encaissements PC | Validee | []
+---
+# Refus : une période sans encaissement PC (2001).
+critere: Période = 01/01/2001|31/12/2001
+lignes:

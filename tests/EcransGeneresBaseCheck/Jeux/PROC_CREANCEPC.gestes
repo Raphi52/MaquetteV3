@@ -1,0 +1,52 @@
+# Les REFUS de « Créances d'une PC » (EcrivainCreancesPc, frmCreanceNouvelle.frm cmdValider_Click :911-1006), sans écriture ; les créances
+# ajoutées et intégrées sont dans Apres/PROC_CREANCEPC.gestes (une demande et des éditions de plus).
+# 1. Rien de saisi : la PC, l'état, le nom et l'adresse du créancier (code postal et ville compris : l'intégration les exige), un montant.
+geste: Creer
+resultat: refuse
+message: Créance non enregistrée : 7 champs à corriger, en rouge.
+erreur: Procédure › N° de PC = « N° de PC » est obligatoire.
+erreur: Procédure › Etat = L'état de la créance : « 1 - Admise » ou « 2 - Contestée ».
+erreur: Créancier › Nom = Le nom du créancier est obligatoire.
+erreur: Créancier › Adresse = L'adresse du créancier est obligatoire.
+erreur: Créancier › Code postal = L'adresse du créancier est obligatoire : son code postal et sa ville.
+erreur: Créancier › Ville = L'adresse du créancier est obligatoire : son code postal et sa ville.
+erreur: Montants › Priv. échu = Au moins un montant doit être saisi pour cette créance.
+---
+# 2. Une PC inconnue ; « Représenté » sans mandataire (:937-956). Jumeau accepté : Apres, bloc 1.
+geste: Creer
+valeur: Procédure › N° de PC = L24PCXXXX
+valeur: Procédure › Etat = 1 - Admise
+valeur: Créancier › Nom = CREANCIER L24
+valeur: Créancier › Adresse = 3 rue du Banc
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = GRENOBLE
+valeur: Créancier › Représenté = oui
+valeur: Montants › Chiro. échu = 100
+resultat: refuse
+message: Créance non enregistrée : 5 champs à corriger, en rouge.
+erreur: Procédure › N° de PC = Le n° de PC indiqué n'existe pas dans RIG.
+erreur: Créancier › Nom du mandataire = Puisque la case 'Représenté' est cochée, le nom du mandataire est obligatoire.
+erreur: Créancier › Adresse du mandataire = Puisque la case 'Représenté' est cochée, l'adresse du mandataire est obligatoire.
+erreur: Créancier › Code postal du mandataire = Puisque la case 'Représenté' est cochée, l'adresse du mandataire est obligatoire : son code postal et sa ville.
+erreur: Créancier › Ville du mandataire = Puisque la case 'Représenté' est cochée, l'adresse du mandataire est obligatoire : son code postal et sa ville.
+---
+# 3. Une CONTESTATION incomplète (:964-1006) : sans montant contesté, ni type de classement, ni cabinet, ni heure ; la saisine avant l'acte.
+# Le lieu vient, à défaut, du paramètre du greffe ou du réglage du lot 27 (posé par PROC_INTEGCREANCE.sql) : il n'est pas rouge. Jumeau accepté :
+# Apres, bloc 2.
+geste: Creer
+valeur: Procédure › N° de PC = L12PC0001
+valeur: Procédure › Etat = 2 - Contestée
+valeur: Créancier › Nom = CREANCIER L24 CONTESTE
+valeur: Créancier › Adresse = 4 rue du Banc
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = GRENOBLE
+valeur: Montants › Chiro. échu = 100
+valeur: Audience › Date acte = 10/01/2026
+valeur: Audience › Date saisine = 01/01/2026
+resultat: refuse
+message: Créance non enregistrée : 5 champs à corriger, en rouge.
+erreur: Audience › Date saisine = La date de saisine doit être supérieure ou égale à la date de l'acte.
+erreur: Montants › Rejeté = Pour une créance contestée, un montant contesté doit obligatoirement être saisi.
+erreur: Audience › Type de classement = Pour une créance contestée, un type de classement doit obligatoirement être choisi.
+erreur: Audience › Cabinet = Pour une créance contestée, une audience doit obligatoirement être choisie.
+erreur: Audience › Heure = L'heure de l'audience est obligatoire.

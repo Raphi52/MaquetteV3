@@ -1,0 +1,35 @@
+# Les gestes de « Tiers payeur par défaut » (EcrivainTiersPayeurDefautPc, frmAffectPyeurPC.frm cmdValider_Click :247-279). Aucune demande :
+# l'UPDATE de la PC seul (« UPDATE PROCEDURE_COLLECTIVE SET PRCLL_ID_PYEUR, PRCLL_ID_CLIEN »). Données : PROC_PCORDTRESOR.sql.
+# 1. Sans numéro de PC.
+geste: Creer
+resultat: refuse
+message: Ce N° de PC n'existe pas.
+erreur: Procédure › N° PC = « N° PC » est obligatoire.
+---
+# 2. Un numéro inconnu (txtNumPC_Validate :546). Jumeau accepté : bloc 4.
+geste: Creer
+valeur: Procédure › N° PC = 26RJ7499
+valeur: Compte PC et payeur › Compte = 26RJ7499
+valeur: Compte PC et payeur › Payeur = L14A
+resultat: refuse
+message: Ce N° de PC n'existe pas.
+erreur: Procédure › N° PC = Ce N° de PC n'existe pas.
+---
+# 3. Un autre compte pour une PC qui a déjà le sien (hors compte d'attente 99999999, :520-531), et un payeur inconnu.
+geste: Creer
+valeur: Procédure › N° PC = 26RJ7407
+valeur: Compte PC et payeur › Compte = 26RJ7401
+valeur: Compte PC et payeur › Payeur = L24INCONNU
+resultat: refuse
+message: Affectation non enregistrée : 2 champs à corriger, en rouge.
+erreur: Compte PC et payeur › Compte = Cette PC a déjà son compte (26RJ7407) : RIG v2 ne le change que pour une PC au compte d'attente 99999999.
+erreur: Compte PC et payeur › Payeur = Aucun tiers payeur ne correspond à cet abrégé. Si le tiers payeur souhaité est le débiteur lui-même, saisissez 'DEBITEUR'.
+---
+# 4. La PC 2026RJ7407 (sans payeur) reçoit le payeur L14A pour ses écritures futures, son compte inchangé.
+geste: Creer
+valeur: Procédure › N° PC = 26RJ7407
+valeur: Compte PC et payeur › Compte = 26RJ7407
+valeur: Compte PC et payeur › Payeur = L14A
+resultat: fait
+message: PC 2026RJ7407 : payeur par défaut L14A (écritures futures), compte 26RJ7407.
+controle: SELECT CONCAT(PRCLL_ID_PYEUR, '|', PRCLL_ID_CLIEN) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 2470107 => 2400201|2470007
