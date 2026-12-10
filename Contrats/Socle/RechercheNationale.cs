@@ -12,20 +12,25 @@ namespace RigV3.Contrats.Socle;
 /// </summary>
 public static class RoutesRechercheNationale
 {
-    /// <summary>GET <c>?q=texte&amp;n=max&amp;greffes=DEV,RECETTE</c> : les fiches visibles qui repondent au texte, la plus
-    /// exacte d'abord (<see cref="ResultatRechercheNationale"/>). 503 si l'index ne repond pas, avec sa cause
-    /// (<see cref="RefusGreffe"/>) ; 403 si aucun des greffes demandes n'est visible. Adresse : <see cref="Pour"/>.</summary>
+    /// <summary>GET <c>?q=texte&amp;n=max&amp;greffes=DEV,RECETTE</c> : les fiches visibles qui repondent au texte, REGROUPEES
+    /// par societe (lot 5 : une ligne par greffe et par SIREN, une ligne par fiche sans SIREN), la plus exacte d'abord
+    /// (<see cref="ResultatRechercheNationale"/>). 503 si l'index ne repond pas, avec sa cause (<see cref="RefusGreffe"/>) ;
+    /// 403 si aucun des greffes demandes n'est visible. Adresse : <see cref="Pour"/>.</summary>
     public const string Recherche = "/recherche/nationale/{greffe}";
 
     /// <summary>GET : les greffes que le greffe de la session voit, et de quels types de fiche
     /// (<see cref="GreffesNationaux"/>) : le choix des greffes offert a l'ecran. Adresse : <see cref="GreffesPour"/>.</summary>
     public const string Greffes = "/recherche/nationale/{greffe}/greffes";
 
-    /// <summary>Fiches rendues quand <c>n</c> est absent.</summary>
+    /// <summary>Lignes rendues quand <c>n</c> est absent (des societes ou des fiches seules, pas des fiches brutes).</summary>
     public const int FichesParDefaut = 20;
 
     /// <summary>Au plus : un <c>n</c> plus grand est ramene a cette borne, un <c>n</c> plus petit que 1 a 1.</summary>
     public const int FichesMax = 100;
+
+    /// <summary>Fiches regroupees listees au plus sous une ligne (<see cref="FicheNationale.Detail"/>) ; ses comptes
+    /// (<see cref="FicheNationale.Regroupe"/>) disent toujours le total.</summary>
+    public const int DetailMax = 30;
 
     /// <summary>Un texte plus court (vide ou d'un caractere) rend une liste vide, sans interroger l'index.</summary>
     public const int LongueurMin = 2;
@@ -83,7 +88,10 @@ public sealed record ReglageVisibilite(string QuiCherche, string Vu, IReadOnlyLi
 /// <param name="Ecran">L'ecran de la saisie, ecrit au journal des gestes.</param>
 public sealed record SaisieVisibilite(IReadOnlyList<ReglageVisibilite> Regles, string? Ecran = null);
 
-/// <summary>Une fiche trouvee.</summary>
+/// <summary>Une ligne du resultat. Depuis le lot 5, une ligne est une SOCIETE -- les fiches d'un meme greffe qui portent le
+/// meme SIREN (l'entreprise, ses etablissements, les parties de ses dossiers, ses mandats de dirigeant) -- ou une fiche sans
+/// SIREN, seule. Ses champs sont ceux de sa fiche de TETE : l'entreprise du groupe, sinon sa fiche la mieux placee ; la ligne
+/// prend la place de sa fiche la mieux placee. Une fiche du detail (<see cref="Detail"/>) a la meme forme, sans detail.</summary>
 /// <param name="Id">Identifiant dans l'index : greffe, table et cle d'origine (« RECETTE-ENTREPRISE-162567 »).</param>
 /// <param name="Greffe">Le greffe de la fiche, tel que l'index le nomme (DEV, RECETTE, ST_ETIENNE_QUALIF pour le pilote).</param>
 /// <param name="Type">entreprise, etablissement, partie, dirigeant ou dossier_judiciaire.</param>
@@ -92,14 +100,31 @@ public sealed record SaisieVisibilite(IReadOnlyList<ReglageVisibilite> Regles, s
 /// <param name="Numero">Le numero affiche (n de gestion, n de role, n de dossier) ; null sinon.</param>
 /// <param name="Ville">La ville de son adresse ; null sans adresse.</param>
 /// <param name="Correspondance">exact (chaque mot tel quel, ou un numero entier), debut (chaque mot est un debut de mot de
-/// la fiche) ou approchant (a une ou deux fautes pres).</param>
+/// la fiche) ou approchant (a une ou deux fautes pres) ; pour une societe, celle de sa fiche la mieux placee.</param>
+/// <param name="Regroupe">Ce que la ligne regroupe en plus de sa fiche de tete, par type (dans l'ordre des types) : TOUTES
+/// les fiches visibles du groupe qui repondent au texte, listees ou non ; vide pour une fiche seule.</param>
+/// <param name="Detail">Ces fiches regroupees, par type puis la mieux placee d'abord ; au plus
+/// <see cref="RoutesRechercheNationale.DetailMax"/>.</param>
 public sealed record FicheNationale(string Id, string Greffe, string Type, string Libelle, string? Siren, string? Numero,
-                                    string? Ville, string Correspondance);
+                                    string? Ville, string Correspondance,
+                                    IReadOnlyList<CompteNational>? Regroupe = null, IReadOnlyList<FicheNationale>? Detail = null)
+{
+    /// <summary>Jamais null : vide pour une fiche seule.</summary>
+    public IReadOnlyList<CompteNational> Regroupe { get; init; } = Regroupe ?? [];
+
+    /// <summary>Jamais null : vide pour une fiche seule.</summary>
+    public IReadOnlyList<FicheNationale> Detail { get; init; } = Detail ?? [];
+}
+
+/// <summary>Un compte de fiches regroupees : 4 etablissements, 11 parties.</summary>
+/// <param name="Type">etablissement, partie, dirigeant, entreprise (un doublon de l'entreprise de tete).</param>
+public sealed record CompteNational(string Type, int Nombre);
 
 /// <summary>La reponse de <see cref="RoutesRechercheNationale.Recherche"/>.</summary>
 /// <param name="Texte">Le texte cherche, sans les espaces des bords.</param>
 /// <param name="Greffes">Les greffes interroges : ceux demandes, croises avec les greffes visibles.</param>
-/// <param name="Fiches">Au plus n fiches, la plus exacte d'abord ; vide pour un texte de moins de deux caracteres.</param>
+/// <param name="Fiches">Au plus n LIGNES (societes ou fiches seules, <see cref="FicheNationale"/>), la plus exacte d'abord ;
+/// vide pour un texte de moins de deux caracteres.</param>
 public sealed record ResultatRechercheNationale(string Texte, IReadOnlyList<string> Greffes, IReadOnlyList<FicheNationale> Fiches);
 
 /// <summary>Un greffe visible et les types de fiche qu'on en voit.</summary>

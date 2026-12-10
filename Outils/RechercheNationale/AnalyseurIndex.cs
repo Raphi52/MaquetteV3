@@ -161,7 +161,62 @@ public static class AnalyseurIndex
     /// <summary>LA requete de la recherche nationale : <paramref name="texte"/> tel que tape, les <paramref name="taille"/>
     /// premiers resultats, limites a ce que <paramref name="visibles"/> laisse voir, greffe par greffe et type par type (le
     /// filtre des droits, pose par le SERVEUR ; null = aucun filtre). Une liste vide ne laisse rien voir.</summary>
-    public static string Requete(string texte, int taille, IReadOnlyCollection<Visibilite>? visibles)
+    public static string Requete(string texte, int taille, IReadOnlyCollection<Visibilite>? visibles) => new JsonObject
+    {
+        ["size"] = taille,
+        ["_source"] = new JsonArray(ChampsRendus.Select(c => (JsonNode)c!).ToArray()),
+        ["query"] = Interrogation(texte, visibles),
+    }.ToJsonString();
+
+    /// <summary>LES COMPTES D'UNE SOCIETE (lot 5) : la requete meme de <see cref="Requete"/> (meme texte, meme filtre des
+    /// droits), limitee aux <paramref name="sirens"/> donnes, qui ne rend aucune fiche mais leur nombre par SIREN, greffe et
+    /// type (<see cref="LireComptes"/>). Le serveur la pose quand la fenetre de fiches lue ne contient pas toutes les fiches
+    /// du texte : une societe peut en avoir au-dela. Une fiche que le filtre cache n'entre dans aucun compte.</summary>
+    public static string RequeteComptes(string texte, IReadOnlyCollection<Visibilite>? visibles, IReadOnlyCollection<string> sirens)
+    {
+        var requete = Interrogation(texte, visibles);
+        var bornes = new JsonObject { ["terms"] = new JsonObject { ["siren"] = new JsonArray(sirens.Select(s => (JsonNode)s!).ToArray()) } };
+        if (requete["bool"]!["filter"] is JsonArray filtre) filtre.Add(bornes);
+        else requete["bool"]!["filter"] = new JsonArray(bornes);
+        return new JsonObject
+        {
+            ["size"] = 0,
+            ["query"] = requete,
+            ["aggs"] = new JsonObject
+            {
+                ["siren"] = new JsonObject
+                {
+                    ["terms"] = new JsonObject { ["field"] = "siren", ["size"] = Math.Max(sirens.Count, 1) },
+                    ["aggs"] = new JsonObject
+                    {
+                        ["greffe"] = new JsonObject
+                        {
+                            ["terms"] = new JsonObject { ["field"] = "greffe", ["size"] = 1000 },
+                            ["aggs"] = new JsonObject { ["type"] = new JsonObject { ["terms"] = new JsonObject { ["field"] = "type", ["size"] = Types.Count } } },
+                        },
+                    },
+                },
+            },
+        }.ToJsonString();
+    }
+
+    /// <summary>Un compte lu par <see cref="LireComptes"/> : tant de fiches de ce type pour ce SIREN dans ce greffe.</summary>
+    public sealed record Compte(string Greffe, string Siren, string Type, int Nombre);
+
+    /// <summary>Les comptes d'une reponse de <see cref="RequeteComptes"/>.</summary>
+    public static IReadOnlyList<Compte> LireComptes(JsonElement reponse)
+    {
+        var liste = new List<Compte>();
+        foreach (var s in reponse.GetProperty("aggregations").GetProperty("siren").GetProperty("buckets").EnumerateArray())
+            foreach (var g in s.GetProperty("greffe").GetProperty("buckets").EnumerateArray())
+                foreach (var t in g.GetProperty("type").GetProperty("buckets").EnumerateArray())
+                    liste.Add(new Compte(g.GetProperty("key").GetString()!, s.GetProperty("key").GetString()!, t.GetProperty("key").GetString()!,
+                        t.GetProperty("doc_count").GetInt32()));
+        return liste;
+    }
+
+    /// <summary>Le coeur de la requete : les paliers, la pertinence et le filtre des droits.</summary>
+    private static JsonObject Interrogation(string texte, IReadOnlyCollection<Visibilite>? visibles)
     {
         var q = texte.Trim();
         var paliers = new JsonArray
@@ -205,12 +260,7 @@ public static class AnalyseurIndex
                     ["minimum_should_match"] = 1,
                 },
             });
-        return new JsonObject
-        {
-            ["size"] = taille,
-            ["_source"] = new JsonArray(ChampsRendus.Select(c => (JsonNode)c!).ToArray()),
-            ["query"] = requete,
-        }.ToJsonString();
+        return requete;
 
         static JsonObject Terme(string champ, string valeur) => new() { ["term"] = new JsonObject { [champ] = valeur } };
         static JsonObject Constant(JsonObject filtre, double boost) =>

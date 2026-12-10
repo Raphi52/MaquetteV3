@@ -12,6 +12,7 @@
 //     indisponible, aucune fiche -- jamais une section vide.
 
 import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import type { FicheNationale, GestePlan, NationalePaletteVue } from '../plan/types'
 
 /** La frappe part vers le serveur quand elle s'est posee depuis ce delai (ms). */
@@ -54,6 +55,56 @@ export function detailFiche(f: FicheNationale): string {
     f.numero ? `n° ${f.numero}` : '',
     f.ville ?? '',
   ].filter((x) => x.length > 0).join(' · ')
+}
+
+// Ce qu'une societe regroupe, en mots (lot 5) : les parties de ses dossiers comptent comme des dossiers.
+const REGROUPES: Record<string, [string, string]> = {
+  etablissement: ['établissement', 'établissements'], partie: ['dossier', 'dossiers'],
+  dirigeant: ['mandat de dirigeant', 'mandats de dirigeant'], entreprise: ['autre fiche entreprise', 'autres fiches entreprise'],
+  dossier_judiciaire: ['dossier judiciaire', 'dossiers judiciaires'],
+}
+
+/** « 4 établissements · 11 dossiers » : ce qu'une ligne regroupe ; vide pour une fiche seule. */
+export function regroupeLisible(f: FicheNationale): string {
+  return f.regroupe.map((c) => {
+    const [un, plusieurs] = REGROUPES[c.type] ?? [c.type, c.type]
+    return `${c.nombre} ${c.nombre > 1 ? plusieurs : un}`
+  }).join(' · ')
+}
+
+/** Le bouton qui deplie le detail d'une societe : ce qu'elle regroupe, en chiffres. Rien pour une
+ *  fiche seule. Le clic ne choisit pas la ligne (elle copierait son SIREN). */
+export function DeplierGroupe({ fiche, deplie, basculer }: { fiche: FicheNationale, deplie: boolean, basculer: () => void }) {
+  if (fiche.regroupe.length === 0) return null
+  return (
+    <button type="button" tabIndex={-1} className="rig-nationale__deplier" aria-expanded={deplie}
+            title={deplie ? 'Replier le detail' : 'Deplier le detail'}
+            onClick={(e) => { e.stopPropagation(); basculer() }}>
+      <span aria-hidden="true">{deplie ? '▾' : '▸'}</span> {regroupeLisible(fiche)}
+    </button>
+  )
+}
+
+/** Le detail d'une societe : ses fiches regroupees, chacune avec son type, son numero et sa ville
+ *  (le SIREN est celui de la ligne) ; le serveur en liste au plus 30, le reste est dit. */
+export function DetailGroupe({ fiche, saisie, Surligne }: {
+  fiche: FicheNationale, saisie: string, Surligne: (p: { texte: string, saisie: string }) => ReactNode,
+}) {
+  const total = fiche.regroupe.reduce((n, c) => n + c.nombre, 0)
+  return (
+    <div className="rig-nationale__detail" role="group" aria-label={'Fiches regroupees sous ' + fiche.libelle}>
+      {fiche.detail.map((d) => (
+        <div key={d.id} className="rig-nationale__sous-ligne">
+          <span className="rig-nationale__sous-type">{TYPES[d.type] ?? d.type}</span>
+          <span className="rig-palette__t1"><Surligne texte={d.libelle} saisie={saisie} /></span>
+          <span className="rig-palette__t2">{[d.numero ? `n° ${d.numero}` : '', d.ville ?? ''].filter((x) => x.length > 0).join(' · ')}</span>
+        </div>
+      ))}
+      {total > fiche.detail.length && (
+        <div className="rig-nationale__sous-ligne rig-palette__t2">… et {total - fiche.detail.length} autres fiches, non listees</div>
+      )}
+    </div>
+  )
 }
 
 /** Le genre de correspondance, en mots : exact, debut de mot, approchant. */

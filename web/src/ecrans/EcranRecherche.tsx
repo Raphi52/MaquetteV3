@@ -17,12 +17,15 @@
 // passage courant, la frappe en cours. Les ouvertures passent par les gestes de la palette.
 //
 // « Dans tous les greffes » (pilote plan-d1422f81, lot 3) : la section de la palette, ici aussi
-// (accueil/RechercheNationale.tsx) ; la frappe de CETTE barre part quand elle se pose.
+// (accueil/RechercheNationale.tsx) ; la frappe de CETTE barre part quand elle se pose. Lot 5 : une ligne
+// par societe, son detail a deplier dessous.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import { annonceRepond, Avatar, Picto, Surligne, Touche } from '../composants/Palette'
-import { ChoixGreffes, correspondanceLisible, detailFiche, EtatNationale, useRechercheNationale } from '../accueil/RechercheNationale'
+import {
+  ChoixGreffes, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale, useRechercheNationale,
+} from '../accueil/RechercheNationale'
 import { useAnnoncesCherchees } from './annoncesBodacc'
 import { Exemple } from './formes/commun'
 import type { DepotPaletteVue, GestePlan, PaletteVue, PiecePaletteVue } from '../plan/types'
@@ -68,6 +71,8 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   const [toutLeTravail, voirToutLeTravail] = useState(false)
   const [enPdf, voirEnPdf] = useState(false)
   const [depotVoulu, vouloirDepot] = useState<string | null>(null)
+  // Les societes de « Dans tous les greffes » depliees (cle : l'id de leur ligne).
+  const [deplies, poserDeplies] = useState<ReadonlySet<string>>(new Set())
   const feuille = useRef<HTMLDivElement>(null)
 
   const texte = vue?.texte.trim() ?? ''
@@ -235,12 +240,17 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
             {titre(nationale.titre, nationale.etat === 'pret' ? fiches.length : undefined, <ChoixGreffes nationale={nationale} plan={plan} />)}
             <EtatNationale nationale={nationale} />
             {fiches.map((f) => (
-              <div key={f.id} className="rig-palette__ligne rig-rp__inerte">
-                <Picto nom="hors" />
-                <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={f.libelle} saisie={texte} /></span>
-                  <span className="rig-palette__t2">{detailFiche(f)}</span></span>
-                <span className="rig-palette__etat">{f.greffe}</span>
-                <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(f.correspondance)}</span>
+              <div key={f.id}>
+                <div className="rig-palette__ligne rig-rp__inerte">
+                  <Picto nom="hors" />
+                  <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={f.libelle} saisie={texte} /></span>
+                    <span className="rig-palette__t2">{detailFiche(f)}</span>
+                    <DeplierGroupe fiche={f} deplie={deplies.has(f.id)}
+                                   basculer={() => poserDeplies((d) => { const n = new Set(d); if (!n.delete(f.id)) n.add(f.id); return n })} /></span>
+                  <span className="rig-palette__etat">{f.greffe}</span>
+                  <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(f.correspondance)}</span>
+                </div>
+                {deplies.has(f.id) && <DetailGroupe fiche={f} saisie={texte} Surligne={Surligne} />}
               </div>
             ))}
           </>}
