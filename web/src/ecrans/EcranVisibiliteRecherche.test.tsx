@@ -20,7 +20,7 @@ const pilote: MatriceVisibilite = {
   peutModifier: true,
   quiPeutModifier: "un compte d'Amitel ou un administrateur",
 }
-const pret = (matrice: MatriceVisibilite, refus: string | null = null): VueVisibilite => ({ etat: 'pret', motif: null, matrice, refus })
+const pret = (matrice: MatriceVisibilite, refus: string | null = null): VueVisibilite => ({ mode: 'serveur', message: null, matrice, refus })
 
 function pont(vue: VueVisibilite = pret(pilote)) {
   return installerFauxPont({
@@ -116,10 +116,22 @@ describe('EcranVisibiliteRecherche', () => {
     expect(screen.getByRole('alert').textContent).toContain('jdupont')
   })
 
-  it('sans serveur ou index muet : la raison, pas de grille', async () => {
-    pont({ etat: 'indisponible', motif: "L'index de la recherche dans les greffes ne répond pas : moteur injoignable", matrice: null, refus: null })
+  // Le « mode » est celui des ecrans faits main (Pont/LectureEcranMain.cs) : hors « serveur », le message et aucune grille.
+  it.each([
+    ['erreur', "L'index de la recherche dans les greffes ne répond pas : moteur injoignable"],
+    ['demo', 'Sans serveur RIG : les règles de la recherche dans les greffes vivent dans la base commune, rien à montrer ici.'],
+    ['refuse', "Vous n'êtes pas reconnu dans la base commune."],
+  ] as const)('mode %s : son message, pas de grille', async (mode, message) => {
+    pont({ mode, message, matrice: null, refus: null })
     render(<EcranVisibiliteRecherche />)
-    expect((await screen.findByRole('alert')).textContent).toContain('ne répond pas')
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('mode serveur : la grille, sans alerte', async () => {
+    pont()
+    render(<EcranVisibiliteRecherche />)
+    await screen.findByRole('table', { name: 'Qui voit quoi' })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

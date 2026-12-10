@@ -317,6 +317,14 @@ avant/après ; une règle redonnée n'écrit rien ; une ligne sans type retire l
 rouvre ; six saisies illisibles rendent 400 sans rien écrire ; moteur arrêté : 503. Il voit les défauts :
 tout compte autorisé à modifier, ou les types ignorés, rougissent 7 contrôles (code 1).
 
+**Dans le parcours complet** (`tests\ParcoursCompletCheck`, ligne `PROC_VISIBILITE_RECHERCHE`) : la vue du pont
+porte le `Mode` et le `Message` des écrans faits main (`Pont\LectureEcranMain.cs`) : `serveur` (grille lue dans
+la base commune), `demo` (sans serveur, rien à montrer), `refuse` (agent non reconnu), `erreur` (serveur ou index
+muet). Sa sonde `tests\ParcoursCompletCheck\Sondes\VisibiliteRecherche.cs` coche « Procédures » d'une paire au
+nom d'un compte d'Amitel, et relit la grille, la ligne de la base commune et le journal ; son jumeau, la même
+saisie par un agent ni d'Amitel ni administrateur, est refusé sans rien écrire. Il faut l'index joignable : sans
+lui, la ligne reste rouge et dit « erreur ». Tout compte autorisé à modifier la rougit (« jumeau », code 1).
+
 ### Le banc de la route
 
 `tests\RechercheNationaleRouteCheck` démarre le vrai serveur sur un port libre de 127.0.0.1 et l'appelle en

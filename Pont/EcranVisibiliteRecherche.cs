@@ -16,11 +16,13 @@ namespace RigV3Desktop.Pont;
 // ============================================================
 
 /// <summary>Ce que l'ecran montre.</summary>
-/// <param name="Etat">pret (la grille est la), sans-serveur, indisponible (le serveur ou l'index ne repond pas).</param>
-/// <param name="Motif">Sans serveur ou indisponible : pourquoi, en une phrase ; null sinon.</param>
+/// <param name="Mode">D'ou vient la grille, dans les mots des ecrans faits main (Pont/LectureEcranMain.cs) : « serveur » (lue dans la
+/// base commune), « demo » (sans serveur : rien a montrer, aucune demonstration), « refuse » (le serveur ne reconnait pas l'agent),
+/// « erreur » (le serveur ou l'index ne repond pas).</param>
+/// <param name="Message">Hors « serveur » : pourquoi il n'y a pas de grille, en une phrase ; null sinon.</param>
 /// <param name="Matrice">La grille lue (ou relue apres une modification) ; null sans elle.</param>
 /// <param name="Refus">Une modification refusee par le serveur : son motif ; la grille est alors relue telle qu'elle est.</param>
-public sealed record VueVisibilite(string Etat, string? Motif, MatriceVisibilite? Matrice, string? Refus);
+public sealed record VueVisibilite(string Mode, string? Message, MatriceVisibilite? Matrice, string? Refus);
 
 public static class EcranVisibiliteRecherche
 {
@@ -30,7 +32,8 @@ public static class EcranVisibiliteRecherche
     /// <summary>Le nom de l'ecran (menu, catalogue des ecrans, journal des gestes).</summary>
     public const string NomEcran = "Qui voit quoi";
 
-    public const string Pret = "pret", SansServeur = "sans-serveur", Indisponible = "indisponible";
+    /// <summary>Les modes de <see cref="VueVisibilite"/> (sans serveur : <see cref="LectureEcransMain.Demo"/>).</summary>
+    public const string Serveur = "serveur", Refuse = "refuse", Erreur = "erreur";
 
     public const string MotifSansServeur =
         "Sans serveur RIG : les règles de la recherche dans les greffes vivent dans la base commune, rien à montrer ici.";
@@ -44,15 +47,19 @@ public static class EcranVisibiliteRecherche
     /// <summary>La grille telle que le serveur la rend.</summary>
     public static async Task<VueVisibilite> LireAsync(ClientServeur? serveur, CancellationToken ct = default)
     {
-        if (serveur is null) return new VueVisibilite(SansServeur, MotifSansServeur, null, null);
+        if (serveur is null) return new VueVisibilite(LectureEcransMain.Demo, MotifSansServeur, null, null);
         try
         {
-            return new VueVisibilite(Pret, null, await serveur.LireAsync<MatriceVisibilite>(RoutesRechercheNationale.Visibilite, ct), null);
+            return new VueVisibilite(Serveur, null, await serveur.LireAsync<MatriceVisibilite>(RoutesRechercheNationale.Visibilite, ct), null);
         }
-        catch (ErreurServeur e) { return new VueVisibilite(Indisponible, Indispo(e), null, null); }
+        catch (ErreurServeur e) when (e.CodeHttp is 401 or 403)
+        {
+            return new VueVisibilite(Refuse, MotifDuServeur(e) ?? "Le serveur RIG ne vous reconnaît pas dans la base commune.", null, null);
+        }
+        catch (ErreurServeur e) { return new VueVisibilite(Erreur, Indispo(e), null, null); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return new VueVisibilite(Indisponible, $"Le serveur RIG ne répond pas ({e.Message}).", null, null);
+            return new VueVisibilite(Erreur, $"Le serveur RIG ne répond pas ({e.Message}).", null, null);
         }
     }
 
@@ -60,22 +67,22 @@ public static class EcranVisibiliteRecherche
     /// regle illisible) rend la grille telle qu'elle est, avec son motif.</summary>
     public static async Task<VueVisibilite> ModifierAsync(ClientServeur? serveur, ReglageVisibilite[] regles, CancellationToken ct = default)
     {
-        if (serveur is null) return new VueVisibilite(SansServeur, MotifSansServeur, null, null);
+        if (serveur is null) return new VueVisibilite(LectureEcransMain.Demo, MotifSansServeur, null, null);
         try
         {
             var matrice = await serveur.ModifierAsync<SaisieVisibilite, MatriceVisibilite>(RoutesRechercheNationale.Visibilite,
                 new SaisieVisibilite(regles, NomEcran), ct);
-            return new VueVisibilite(Pret, null, matrice, null);
+            return new VueVisibilite(Serveur, null, matrice, null);
         }
         catch (ErreurServeur e) when (e.CodeHttp is 400 or 401 or 403)
         {
             var relue = await LireAsync(serveur, ct);
             return relue with { Refus = MotifDuServeur(e) ?? e.Message };
         }
-        catch (ErreurServeur e) { return new VueVisibilite(Indisponible, Indispo(e), null, null); }
+        catch (ErreurServeur e) { return new VueVisibilite(Erreur, Indispo(e), null, null); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return new VueVisibilite(Indisponible, $"Le serveur RIG ne répond pas ({e.Message}).", null, null);
+            return new VueVisibilite(Erreur, $"Le serveur RIG ne répond pas ({e.Message}).", null, null);
         }
     }
 

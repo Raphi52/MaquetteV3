@@ -38,9 +38,12 @@ export interface MatriceVisibilite {
 /** Une paire a regler (le corps du PUT). */
 export interface ReglageVisibilite { quiCherche: string; vu: string; types: string[] }
 
+/** Ce que le pont rend. Le mode est celui des ecrans faits main (Pont/LectureEcranMain.cs) : « serveur » = la grille lue dans la
+ *  base commune ; « demo » = sans serveur ; « refuse » = agent non reconnu ; « erreur » = serveur ou index muet. Hors « serveur »,
+ *  le message et aucune grille. */
 export interface VueVisibilite {
-  etat: 'pret' | 'sans-serveur' | 'indisponible'
-  motif: string | null
+  mode: 'serveur' | 'demo' | 'refuse' | 'erreur'
+  message: string | null
   matrice: MatriceVisibilite | null
   refus: string | null
 }
@@ -167,7 +170,7 @@ export function EcranVisibiliteRecherche() {
         greffes (en colonne). Sans réglage, un greffe ne voit que lui-même. La prévention n'est jamais visible.
       </p>
       {vue === null && <p className="rig-vide">Lecture des règles…</p>}
-      {vue && vue.etat !== 'pret' && <p className="rig-visibilite__alerte" role="alert">{vue.motif}</p>}
+      {vue && vue.mode !== 'serveur' && <p className="rig-visibilite__alerte" role="alert">{vue.message}</p>}
       {m && !m.peutModifier && (
         <p className="rig-visibilite__note">Lecture seule : seul {m.quiPeutModifier} modifie ces règles.</p>
       )}

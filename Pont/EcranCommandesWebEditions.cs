@@ -241,7 +241,7 @@ public sealed partial class SessionCommandesWeb
         var adresses = new[] { AdresseMail.Trim() }.Concat(EnvoisLignes.Values.Select(l => l.Adresse ?? ""))
             .Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return new EditionsCw(editions, EditionsReplie, FigeesEditions(docs), "Aucun document à éditer pour cette commande.", avis,
-            new SuggestionsEditions([.. imprimantes], [], adresses, [], new CatalogueEditions([], [])));
+            new SuggestionsEditions([.. imprimantes], [], adresses, [], new CatalogueEditions([], []), Modeles: []));
     }
 
     /// <summary>Ce qui nomme un modèle de mail : son libellé, sinon son objet, sinon son type.</summary>
