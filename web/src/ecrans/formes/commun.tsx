@@ -30,7 +30,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import {
-  CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
+  BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { ListeEditable } from './ListeEditable'
@@ -67,7 +67,12 @@ export const memeRecherche = (a: RechercheVue | null, b: RechercheVue | null) =>
   (rechercheVide(a) && rechercheVide(b)) || JSON.stringify(a) === JSON.stringify(b)
 
 /** Un champ d'une fiche lue (Contrats/EcransGeneres/FicheEcran.cs) : sa valeur, s'il se saisit, sa sous-liste. */
-export interface ChampFicheVue { libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][] }
+export interface ChampFicheVue {
+  libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][]
+  /** Un tableau dont une ligne se COCHE (Contrats/EcransGeneres/FicheEcran.cs, ChampFiche.Choix) : le libelle du champ de la meme section que
+   * la ligne cochee remplit de sa premiere cellule (son n°) ; ce champ ne se tape pas. Absent : un tableau en lecture. */
+  choix?: string | null
+}
 export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
 /** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
@@ -748,14 +753,36 @@ const lue = (c: ChampEcranVue, valeur: string) =>
     : valeur === '' ? '—'
       : c.type === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(valeur) ? valeur.split('-').reverse().join('/') : valeur
 
-/** Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. */
-function TableauLu({ champ }: { champ: ChampFicheVue }) {
+/**
+ * Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. Avec choix (ChampFicheVue.choix, lot 48 du plan-0b5d53ce,
+ * 10/12/2026 : l'evenement, l'etablissement ou l'intervenant a modifier se choisit dans la grille, pas par un numero tape) : une case par
+ * ligne, une seule cochee a la fois ; la cocher pose son n° (sa premiere cellule) au champ choisi, et la barre noire de selection, sous la
+ * liste (ListeModerne.BarreSelection, regle d'interface du 09/12/2026), le dit et la decoche.
+ */
+function TableauLu({ champ, choix }: { champ: ChampFicheVue; choix?: { valeur: string; choisir: (v: string) => void } | undefined }) {
   if (champ.lignes.length === 0) return <div className="rig-eg-tableau" role="note">Aucune ligne dans la base du greffe.</div>
   return (
-    <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
-      <thead><tr>{champ.colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-      <tbody>{champ.lignes.map((l, k) => <tr key={k}>{l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}</tr>)}</tbody>
-    </table>
+    <>
+      <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
+        <thead><tr>{choix && <th aria-label="Choisir" />}{champ.colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {champ.lignes.map((l, k) => (
+            <tr key={k} aria-selected={choix ? l[0] === choix.valeur : undefined}>
+              {choix && (
+                <td><input type="checkbox" aria-label={`Choisir la ligne n° ${l[0]}`} checked={l[0] === choix.valeur}
+                           onChange={(e) => choix.choisir(e.target.checked ? l[0] ?? '' : '')} /></td>
+              )}
+              {l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {choix && (
+        <BarreSelection nombre={choix.valeur === '' ? 0 : 1} actions={[]} vider={() => choix.choisir('')}>
+          {`Ligne n° ${choix.valeur} : les champs ci-dessous s’appliquent à elle.`}
+        </BarreSelection>
+      )}
+    </>
   )
 }
 
@@ -815,13 +842,28 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
                 if (masque(s, c)) return null
                 const lu = champLu(fiche, s.titre, c.libelle)
                 const cle = cleChamp(s.titre, c.libelle)
+                // Le champ qu'une ligne cochee remplit (ChampFicheVue.choix d'un tableau de la section) : il se lit, il ne se tape pas.
+                const choisiPar = fiche.sections.find((x) => x.titre === s.titre)?.champs.find((x) => x.choix === c.libelle)
+                if (choisiPar && !lecture && lu?.modifiable) {
+                  return (
+                    <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu${erreurs[cle] ? ' rig-saisie-champ--erreur' : ''}`}>
+                      <span className="rig-saisie-champ__libelle">{c.libelle}</span>
+                      <span className="rig-eg-lu__valeur" aria-label={c.libelle}>
+                        {courante(s, c.libelle) || `— (cochez une ligne de « ${choisiPar.libelle} »)`}
+                      </span>
+                      {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
+                    </div>
+                  )
+                }
                 if (c.type === 'Tableau' || lecture || !lu?.modifiable) {
                   // Un champ en lecture que l'ecrivain refuse quand meme (il ne se corrige pas ici) : rouge, son message dessous.
                   return (
                     <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu${c.type === 'Tableau' || c.type === 'Zone' ? ' rig-saisie-champ--pleine' : ''}${erreurs[cle] ? ' rig-saisie-champ--erreur' : ''}`}>
                       <span className="rig-saisie-champ__libelle">{c.libelle}</span>
                       {!lu ? <span className="rig-eg-non-lu">{NON_LU}</span>
-                        : c.type === 'Tableau' ? <TableauLu champ={lu} />
+                        : c.type === 'Tableau'
+                          ? <TableauLu champ={lu} choix={lu.choix && !lecture
+                              ? { valeur: courante(s, lu.choix), choisir: (v) => changerSuivi(s, lu.choix!, v) } : undefined} />
                           : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>}
                       {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
                     </div>

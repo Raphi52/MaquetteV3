@@ -1,0 +1,117 @@
+# Les gestes de « Immatriculation secondaire d'une société » (PROC_IMMATSEC, processus B2 de RIG v2 ; EcrivainImmatriculation.Secondaire.cs ; lot 34 du
+# plan-0b5d53ce, 10/12/2026), joués dans l'ordre par la route POST, sur les demandes de PROC_IMMATSEC.sql. ICI, les refus et les vérifications : ils
+# n'écrivent rien (lignes et journal inchangés, vérifié par le banc). Leurs jumeaux acceptés, qui écrivent une demande, une facture et des numéros de
+# plus, sont dans Apres/PROC_IMMATSEC.gestes. Ce qu'une B2 validée écrit est relevé dans RIG_DEV (demande 7029120, D2608300552, facture 26-019153).
+
+# 1. Une formalité neuve du guichet (sans numéro de demande), vérifiée : les contrôles passent, la facture est calculée comme 26-019153 de RIG_DEV
+#    (26-RCIPM, 26-40, 26-47, 26-49 : 93,01 € TTC dont 15,50 € de TVA), rien n'est écrit. Jumeau validé : bloc A du jeu Apres.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100064
+valeur: Entreprise › Dénomination = Scierie du Vercors
+valeur: Entreprise › Forme juridique = SAS
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 6901
+valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
+valeur: Immatriculation principale › Siège — code postal = 69002
+valeur: Immatriculation principale › Siège — commune = Lyon
+valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Activité › Activité déclarée = Négoce de bois.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 4 articles, 93,01 € TTC dont 15,50 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+---
+# 2. LES CHAMPS EN ROUGE, tous à la fois (la capture d'écran du lot les montre) : le SIREN à la clé fausse (G1SIR02), la dénomination oubliée, le
+#    greffe principal qui est celui de la base (9201 : une société immatriculée ici ouvre un établissement par une modification), le code postal
+#    du siège sur trois chiffres, un fonds acheté (non repris), l'établissement sans commune, l'activité oubliée. Rien n'est écrit.
+#    Jumeau : bloc 1, la même saisie juste.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100065
+valeur: Entreprise › Forme juridique = SAS
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 9201
+valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
+valeur: Immatriculation principale › Siège — code postal = 690
+valeur: Immatriculation principale › Siège — commune = Lyon
+valeur: Établissement secondaire › Origine du fonds = Achat
+valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le numéro de Siren est non valide ; « Entreprise › Dénomination » est obligatoire ; Le greffe 9201 est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire ; Le code postal « 690 » doit compter cinq chiffres ; « Achat » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB puis OETSA, 15 des 371 B2 de RIG v2 depuis 2025) : ni la mutation du fonds, ni l'annonce BODACC A0004 (A0023 après une annonce préalable) que RIG v2 publie pour ces évènements d'un dossier B2 (ULT_GERBODIMR.cls:505) ; seule la création (ISCRB) est reprise ; « Établissement secondaire › Commune » est obligatoire ; « Activité › Activité déclarée » est obligatoire.
+erreur: Dossier RCS › SIREN = Le numéro de Siren est non valide
+erreur: Entreprise › Dénomination = « Entreprise › Dénomination » est obligatoire.
+erreur: Immatriculation principale › Greffe de l'immatriculation principale = Le greffe 9201 est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire.
+erreur: Immatriculation principale › Siège — code postal = Le code postal « 690 » doit compter cinq chiffres.
+erreur: Établissement secondaire › Origine du fonds = « Achat » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB puis OETSA, 15 des 371 B2 de RIG v2 depuis 2025) : ni la mutation du fonds, ni l'annonce BODACC A0004 (A0023 après une annonce préalable) que RIG v2 publie pour ces évènements d'un dossier B2 (ULT_GERBODIMR.cls:505) ; seule la création (ISCRB) est reprise.
+erreur: Établissement secondaire › Commune = « Établissement secondaire › Commune » est obligatoire.
+erreur: Activité › Activité déclarée = « Activité › Activité déclarée » est obligatoire.
+---
+# 2b. Un fonds en location-gérance : refusé par son nom, sa seule erreur, sans annonce BODACC à taire (ISLGB et OETSL n'ont pas de type pour un
+#     dossier B2 dans RIG_DEV). Rien n'est écrit. Jumeau : bloc 1, la même saisie sans origine (une création).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100064
+valeur: Entreprise › Dénomination = Scierie du Vercors
+valeur: Entreprise › Forme juridique = SAS
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 6901
+valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
+valeur: Immatriculation principale › Siège — code postal = 69002
+valeur: Immatriculation principale › Siège — commune = Lyon
+valeur: Établissement secondaire › Origine du fonds = Location-gérance
+valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Activité › Activité déclarée = Négoce de bois.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Location-gérance » : la V3 ne reprend pas l'immatriculation secondaire par location-gérance du fonds (ISLGB puis OETSL, 15 et 19 des 371 B2 de RIG v2 depuis 2025 ; sans annonce BODACC, ces évènements n'ont pas de type pour un dossier B2) ; seule la création (ISCRB) est reprise.
+erreur: Établissement secondaire › Origine du fonds = « Location-gérance » : la V3 ne reprend pas l'immatriculation secondaire par location-gérance du fonds (ISLGB puis OETSL, 15 et 19 des 371 B2 de RIG v2 depuis 2025 ; sans annonce BODACC, ces évènements n'ont pas de type pour un dossier B2) ; seule la création (ISCRB) est reprise.
+---
+# 3. Le SIREN d'un dossier du greffe (340100015, la B2 « TRANSPORTS ALPINS ») : une immatriculation secondaire crée un dossier neuf. Rien n'est écrit.
+#    Jumeau : bloc 1 (SIREN libre).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100015
+valeur: Entreprise › Dénomination = Transports Alpins
+valeur: Entreprise › Forme juridique = SAS
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 1303
+valeur: Immatriculation principale › Siège — voie = 4 rue du Port
+valeur: Immatriculation principale › Siège — code postal = 13002
+valeur: Immatriculation principale › Siège — commune = Marseille
+valeur: Établissement secondaire › Voie = rue des Alpes
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Activité › Activité déclarée = Transport routier de marchandises.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le SIREN 340 100 015 est déjà porté par le dossier 2026 B 03400 du greffe : une immatriculation secondaire crée un dossier neuf ; un établissement de plus d'un dossier du greffe est une modification.
+erreur: Dossier RCS › SIREN = Le SIREN 340 100 015 est déjà porté par le dossier 2026 B 03400 du greffe : une immatriculation secondaire crée un dossier neuf ; un établissement de plus d'un dossier du greffe est une modification.
+---
+# 4. Une demande déjà validée (D2634001003) : refusée par son numéro, rien n'est écrit. Jumeau : bloc A du jeu Apres (D2634001001, à saisir).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001003
+resultat: refuse
+message: La demande D2634001003 est déjà validée : son dossier est immatriculé.
+erreur: Demande reçue › N° de la demande = La demande D2634001003 est déjà validée : son dossier est immatriculé.
+---
+# 5. Une transformation MB2B1 (D2634001011) saisie ici : elle se valide à « Immatriculation d'une société », nommé. Rien n'est écrit.
+#    Jumeau : bloc B du jeu Apres (D2634001002, une B2 du guichet unique).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001011
+resultat: refuse
+message: La demande D2634001011 est l'immatriculation d'une société (MB2B1) : elle se valide à l'écran « Immatriculation d'une société ».
+erreur: Demande reçue › N° de la demande = La demande D2634001011 est l'immatriculation d'une société (MB2B1) : elle se valide à l'écran « Immatriculation d'une société ».
+---
+# 6. Une demande refusée (D2634001004) ne se valide plus. Rien n'est écrit. Jumeau : bloc A du jeu Apres.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001004
+resultat: refuse
+message: La demande D2634001004 est refusée : elle ne se valide plus.
+erreur: Demande reçue › N° de la demande = La demande D2634001004 est refusée : elle ne se valide plus.

@@ -223,13 +223,15 @@ foreach (var (libelle, code) in toutesProcedures)
 // D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_CINS (et PROC_CINSM pour la saisie en masse, meme ecran).
 // PROC_MB1 (« Modification d'une société », plan-0b5d53ce lot 32) saisit le processus MB1, formalite du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS 1181
 // de RIG_DEV, 44 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
-// PROC_PARAMETRES (« Paramètres », demande du 09/12/2026) est NEUVE : RIG v2 reglait le scanner par defaut dans la fiche de l'agent
-// (UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329), pas dans un ecran a lui (Pont/EcranParametres.cs).
 // PROC_IMMATPP (« Immatriculation d'un commerçant », plan-0b5d53ce lot 29) saisit le processus A1_C, formalite du MOTEUR VB6 comme B1_C
 // (MODELE_PROCESSUS 875 de RIG_DEV, 35 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
+// PROC_PARAMETRES (« Paramètres », demande du 09/12/2026) est NEUVE : RIG v2 reglait le scanner par defaut dans la fiche de l'agent
+// (UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329), pas dans un ecran a lui (Pont/EcranParametres.cs).
+// PROC_IMMATSEC (« Immatriculation secondaire d'une société », plan-0b5d53ce lot 34) saisit le processus B2, formalite du MOTEUR VB6 comme B1_C
+// (MODELE_PROCESSUS 967 de RIG_DEV, 28 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
-                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_PARAMETRES",
-                        "PROC_IMMATPP" };
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
+                        "PROC_IMMATSEC" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
@@ -247,11 +249,6 @@ sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PRO
 // fix-ok: cause mesurée au banc MenuGestesCheck (lot 21 du plan-0b5d53ce, 05/12/2026) : « Balance des clients » (PROC_CLIBALANCE) n'a pas de fiche
 // (D:\RigApplication\Documentation\reference\proc\proc_clibalance.md absente) ; son outil VB6 est CLIBALANCE, frmBalanceClients.frm. Même cas que les outils du lot 15.
 sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
-// fix-ok: cause mesurée au banc MenuGestesCheck (10/12/2026 : « Factures impayées (PROC_FIMP) existe bien dans RIG v2 » rouge) : fonction de RIG v2
-// SANS fiche. PROCESSUS_ET_FONCTIONALITE de RIG_DEV (SQL-DEV\DEV) porte PROCF_CODE_PROC = FIMP, PROCF_TYPE = DLL, PROCF_DLL = PROC_FIMP.dll,
-// « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
-// lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
-sansFiche = [.. sansFiche, "PROC_FIMP"];
 // fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 08/12/2026, travail du lot 21 en 118b9d5a) : « Créances clients »
 // (PROC_CREANCESCLI) n'a pas de fiche proc_creancescli.md ; c'est le menu Expresso CREANCESCLI (frmLeft.frm:919, :1319), frmRelFacImp.frm en mode « Creances ».
 sansFiche = [.. sansFiche, "PROC_CREANCESCLI"];
@@ -276,6 +273,11 @@ sansFiche = [.. sansFiche, "PROC_NONUTIL"];
 // De même « État d'une affaire » (PROC_ETATAFFAIRE, frmEtatAffaire.frm, ouvert par MnuEtatAffaire de FrmGestionGene.frm:4261-4298 ; frmLeft.frm:472
 // ne fait que le déclarer) : aucun menu Expresso ni fiche proc_*.md.
 sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (10/12/2026 : « Factures impayées (PROC_FIMP) existe bien dans RIG v2 » rouge) : fonction de RIG v2
+// SANS fiche. PROCESSUS_ET_FONCTIONALITE de RIG_DEV (SQL-DEV\DEV) porte PROCF_CODE_PROC = FIMP, PROCF_TYPE = DLL, PROCF_DLL = PROC_FIMP.dll,
+// « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
+// lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
+sansFiche = [.. sansFiche, "PROC_FIMP"];
 
 if (Directory.Exists(fiches))
 {

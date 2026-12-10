@@ -350,6 +350,80 @@ seul : le moteur seul variant d'autant, ces écarts suivent la charge du poste.
 - Le rapport du dernier chargement est dans le `_meta` de l'index (`GET rig-national/_mapping`) et dans
   `%LOCALAPPDATA%\RigV3\recherche-nationale\chargement.json`.
 
+## La recherche de l'accueil (lot 3)
+
+Lot 3, 10/12/2026 : la recherche de l'accueil (la palette accrochée à sa barre) et la page « Recherche »
+ont une section **« Dans tous les greffes »**. Avec le serveur, ce qui est tapé part vers
+`/recherche/nationale/{greffe de la session}` ; sans serveur, pas de section, la palette est celle d'avant.
+
+| Où | Quoi |
+|---|---|
+| `Pont\RechercheNationale.cs` | l'appel par `ClientServeur`, la réponse gardée par texte (et par choix de greffes), la vue de la section, la ligne d'indisponibilité |
+| `Pont\PlanTravailPalette.cs` | la section dans la vue de la palette et de la page (`PaletteVue.Nationale`) ; les gestes `paletteNationale` (la frappe posée) et `paletteGreffes` (le choix des greffes) |
+| `web\src\accueil\RechercheNationale.tsx` | l'attente de la frappe, le choix des greffes, la ligne d'état, les libellés (type, SIREN, correspondance) |
+| `web\src\composants\Palette.tsx`, `web\src\ecrans\EcranRecherche.tsx` | la section dans la palette (lignes au clavier, gestes « Copier le SIREN / le nom / le n° », aperçu) et dans la page |
+
+**Une ligne par fiche** : le libellé (mots tapés surlignés), puis type · SIREN · n° · ville, le greffe en
+pastille, et le genre de correspondance (`exact`, `debut de mot`, `approchant`) en petit au bout. L'ordre est
+celui du serveur : la plus exacte d'abord.
+
+**Pas d'appel par touche** : la page attend que la frappe se pose **250 ms**, et rien ne part sous **deux
+caractères**. Une réponse est gardée : retaper un texte déjà cherché ne rappelle pas le serveur.
+
+**Choix des greffes** : au bout du titre, « Tous » puis un bouton par greffe visible (lu sur
+`/recherche/nationale/{greffe}/greffes`). Depuis « Tous », un clic ne garde que ce greffe ; ensuite un clic en
+ajoute ou en retire un ; retirer le dernier revient à tous. Le titre dit le choix : « Dans tous les greffes »,
+« Dans le greffe RECETTE », « Dans 2 greffes ». Le choix est retenu d'une recherche à l'autre **pendant la
+session** (pas d'un démarrage à l'autre).
+
+**Jamais une section vide** : tant que la réponse n'est pas arrivée, « Recherche en cours… » ; aucune fiche,
+« Aucune fiche dans ces greffes. » ; index ou serveur muet, une ligne rouge qui le dit, avec la cause, et
+l'aperçu l'explique (la palette ne dit alors ni « Aucun resultat », ni « vérifie l'orthographe ») :
+
+| Panne | Ligne affichée |
+|---|---|
+| index muet (503 de la route) | « Recherche dans les greffes indisponible : l index ne repond pas » + le motif du serveur |
+| serveur injoignable | « Recherche dans les greffes indisponible : le serveur ne repond pas » + l'erreur réseau |
+| autre refus (403...) | « Recherche dans les greffes indisponible : le serveur a refuse (403) » + le motif |
+
+Une recherche en panne n'est pas gardée : la retaper la relance.
+
+**Bancs** : `tests\PaletteCheck` (partie « Dans tous les greffes », faux serveur aux routes et au format du
+lot 2 : rien sans serveur, rien sous deux caractères ni avant la frappe posée, ordre du serveur, réponse
+gardée, filtre à un greffe retenu, 503 et serveur muet, page « Recherche ») et
+`web\src\accueil\Recherche.test.tsx` (la barre de l'accueil : une ligne par fiche, une seule recherche
+250 ms après la dernière touche, lignes d'attente et de panne, choix des greffes). Défauts réinjectés : un
+appel dès un caractère, la ligne de panne retirée, « Aucun resultat » affiché pendant une panne — chacun
+rend le banc rouge.
+
+### Preuve à l'écran (10/12/2026)
+
+Application de cette version (`bin\Debug` de la copie de travail du lot) lancée sur un bureau caché, données
+de dev (`donnees-dev.ps1`, serveur de dev relancé sur `34cf495`, qui contient la réunion du lot 2
+`8b506fc`), réglages de l'écran sur
+une copie (`RIGV3_ETAT`), au nom d'un autre agent que celui de l'utilisateur (`RIGV3_COMPTE=ADMINISTRATEUR`,
+greffe 3801 nommé DEV dans l'index). Recherches tapées dans la barre de l'accueil, tirées du tableau
+ci-dessus. Captures : `%TEMP%\lot3-preuve\` du poste de Raphaël Vilain.
+
+| Capture | Tapé | Ce que montre la palette |
+|---|---|---|
+| `02-faute.png` | `imprimerie foresienne` (une faute) | « Dans tous les greffes 20 » : en tête IMPRIMERIE FOREZIENNE, Entreprise · SIREN 311 596 167 · n° 1977B50084 · FEURS [ST_ETIENNE_QUALIF, approchant], puis ses établissements, et des parties de RECETTE |
+| `03-sans-accents.png` | `servissimmo drome ardeche` (sans accents) | « Dans tous les greffes 20 » : en tête SERVISSIMMO Drôme Ardèche, Entreprise · SIREN 809 288 293 · n° 2015B01318 · SAINT-ETIENNE [ST_ETIENNE_QUALIF, exact], puis la même société à RECETTE (LYON) |
+| `04-un-greffe.png` | la même, bouton « RECETTE » | « Dans le greffe RECETTE 5 » : cinq fiches, toutes de RECETTE, l'entreprise (n° 2020B07437, LYON) en tête |
+| `05-index-coupe.png` | `imprimerie foresienne`, serveur dont le moteur est un port fermé | ligne rouge « l index ne repond pas », cause « le moteur de recherche http://127.0.0.1:9299/ est injoignable » ; l'aperçu le redit |
+| `06-serveur-coupe.png` | `servissimmo drome ardeche`, ce serveur arrêté | ligne rouge « le serveur ne repond pas », cause « connexion refusée (127.0.0.1:5091) » |
+
+Pour les deux pannes, le conteneur `rigv3-recherche` n'a pas été arrêté (les autres lots s'en servent) : un
+second serveur de dev, lancé à part sur le port 5091 avec `RechercheNationale__Adresse=http://127.0.0.1:9299`
+(rien n'y écoute), joue le moteur arrêté ; l'arrêter joue le serveur coupé.
+
+**Temps perçu** : la liste arrive environ **0,3 à 0,4 s** après la dernière touche — 250 ms d'attente de la
+frappe, plus la route (37 à 40 ms index chaud, 120 ms pour une première recherche, mesurés au même moment
+depuis le poste avec le même agent), plus le dessin. Les captures, terminées 0,6 à 0,8 s après la dernière
+touche, montrent déjà la liste complète. Pendant la frappe, la section dit « Recherche en cours… » sans
+clignoter de liste en liste. Panne : la ligne d'indisponibilité vient au bout d'environ **2 s** (le délai de
+Windows vers un port refusé, déjà mesuré au lot 2), « Recherche en cours… » entre-temps.
+
 ## Limites connues
 
 - **Droits entre greffes** : chaque fiche porte son greffe, le serveur filtre selon « qui voit quoi »

@@ -1525,7 +1525,7 @@ resultat: refuse
 erreur: Courrier › Désignation du destinataire = « Désignation du destinataire » ne vaut que pour le destinataire « AUTRE » (RIG v2 : « Autre destinataire ») : videz-le, ou choisissez « AUTRE » dans « Destinataire du courrier ».
 ---
 # 145. Jumeau accepte des blocs 143 et 144 : CDF a « AUTRE » avec un courriel : l'edition porte la designation (LIBELLE), le bloc adresse saisi et le courriel
-#      (CODE et VALEUR vides), et part aussi par courriel (:346-361 : DMNED_ENVOI_PAR_MAIL, type DIVJUDN, sujet = le libelle, corps « Bonjour, ... Le Greffier. »).
+#      (CODE et VALEUR NULL, comme RIG v2 : RigTools\SQL\DBObject.cs:165-167 ; le contrôle le lit sans ISNULL), et part aussi par courriel (:346-361 : DMNED_ENVOI_PAR_MAIL, type DIVJUDN, sujet = le libelle, corps « Bonjour, ... Le Greffier. »).
 geste: Enregistrer
 ids: P-1316106
 valeur: Courrier › Courrier judiciaire = CDF
@@ -1535,15 +1535,362 @@ valeur: Courrier › Adresse du destinataire = 12 RUE DU BANC|38000 GRENOBLE
 valeur: Courrier › Courriel du destinataire = greffe.banc@exemple.fr
 resultat: fait
 contient: le courrier « Certif_FAillite » dans la liste des éditions.
-controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, ''), '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE 'Bonjour, %Le Greffier.%' THEN 'corps RIG v2' ELSE ISNULL(e.DMNED_EMAIL_CORPS, 'sans corps') END) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_DESIGNATION_DESTINATAIRE = 'SELARL BANC MPC' => SELARL BANC MPC|12 RUE DU BANC|38000 GRENOBLE|greffe.banc@exemple.fr|1|DIVJUDN|Certif_FAillite||corps RIG v2
+controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', CASE WHEN e.DMNED_CODE_ENTITE_DESTINATAIRE IS NULL THEN 'code NULL' ELSE CONCAT('code [', e.DMNED_CODE_ENTITE_DESTINATAIRE, ']') END, '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE 'Bonjour, %Le Greffier.%' THEN 'corps RIG v2' ELSE ISNULL(e.DMNED_EMAIL_CORPS, 'sans corps') END) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_DESIGNATION_DESTINATAIRE = 'SELARL BANC MPC' => SELARL BANC MPC|12 RUE DU BANC|38000 GRENOBLE|greffe.banc@exemple.fr|1|DIVJUDN|Certif_FAillite|code NULL|corps RIG v2
 ---
-# 146. LES SUITES EDI D'UNE SUPPRESSION (OPE_PROCEDURE_COLLECTIVE.cs:1013-1040, :1121-1172 : EDI_MOF.EDIMOF_EP_SUPPRIME, EDI_BDF action « A », edition PRCS_SUPM,
-#      SupprNotifEtbExt) : la V3 ne les ecrit pas encore (lot 30c). Refus : n° 4 de P-1316108 (1316881, MPCSV du 21/03) a une mention d'office (EDI_MOF 1316899,
-#      PROC_MPC.sql) ; rien n'est supprime. Les n° : 1 = 1316885, 2 = 1316887, 3 = 1316888, 4 = 1316881, 5 = 1316882, 6 = SUPBOD, 7 = MPCXP, 8 = l'a venir expire.
+# 146. LES SUITES EDI D'UNE SUPPRESSION (lot 48 du 10/12/2026 ; SuitesSuppressionPcV2.cs ; OPE_PROCEDURE_COLLECTIVE.cs:1013-1052, :1121-1172,
+#      ProcedureCollective.cs:6199-6240). N° 4 de P-1316108 (1316881, MPCSV du 21/03, type de mention « P ») a une mention d'office deja generee (EDI_MOF
+#      1316899) et une notification au greffe exterieur 7501 (NOTIFICATION_JUD_XML 1316898). Sa suppression, comme RIG v2 : la mention marquee
+#      (EDIMOF_EP_SUPPRIME), l'edition PRCS_SUPM sur la demande de la modification (« Suppr. EP MPCSV du 21/03/2026 donc suppr. mentions RCS », non
+#      supprimable, source « MPCSV - 21/03/2026 (EP n° N) »), la notification de suppression « PCS » a envoyer (etat 2) et l'ancienne detachee.
+#      Les n° : 1 = 1316885, 2 = 1316887, 3 = 1316888, 4 = 1316881, 5 = 1316882, 6 = SUPBOD, 7 = MPCXP, 8 = l'a venir expire.
 geste: Enregistrer
 ids: P-1316108
 valeur: Événements › N° de l'évènement à modifier ou supprimer = 4
 valeur: Événements › Supprimer l'évènement = oui
+resultat: fait
+contient: sa mention d'office marquée « évènement supprimé » (EDI_MOF)
+contient: le document de suppression des mentions RCS de l'évènement MPCSV dans la liste des éditions
+contient: sa notification aux greffes extérieurs supprimée(s) (notification de suppression « PCS » à envoyer)
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316881), '|', (SELECT CONVERT(int, EDIMOF_EP_SUPPRIME) FROM v2.EDI_MOF WHERE EDIMOF_ID_EDIMOF = 1316899)) => 0|1
+controle: SELECT CONCAT(MIN(e.DMNED_LIBELLE_DOCUMENT), '|', MIN(e.DMNED_CODE_MAQUETTE), '|', MIN(CONVERT(int, e.DMNED_IS_NON_SUPPRESSIBLE)), '|', MIN(e.DMNED_CODE_ENTITE_SOURCE), '|', CASE WHEN MIN(e.DMNED_LIBELLE_SOURCE) LIKE 'MPCSV - 21/03/2026 (EP n° %)' THEN 'source RIG v2' ELSE MIN(e.DMNED_LIBELLE_SOURCE) END, '|', CASE WHEN MIN(CAST(e.DMNED_PARAMETRE_GENERATION AS nvarchar(max))) LIKE '%CODEEP="MPCSV"%DATEEP="21/03/2026"%' OR MIN(CAST(e.DMNED_PARAMETRE_GENERATION AS nvarchar(max))) LIKE '%DATEEP="21/03/2026"%CODEEP="MPCSV"%' THEN 'parametres RIG v2' ELSE 'parametres manquants' END) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_CODE_MAQUETTE = '3801_PRCS_SUPM' => Suppr. EP MPCSV du 21/03/2026 donc suppr. mentions RCS|3801_PRCS_SUPM|1|PROC_COLL|source RIG v2|parametres RIG v2
+controle: SELECT CONCAT(n.NTFJUDXML_TYPE_NOTIFICATION, '|', n.NTFJUDXML_ETAT_TRAITMENT, '|', n.NTFJUDXML_CODE_GREFFE, '|', n.NTFJUDXML_ID_EVNPR_SUPPR, '|', n.NTFJUDXML_CODE_EVE_PRO, '|', n.NTFJUDXML_TYPE_DESTINATAIRE, '|', CASE WHEN n.NTFJUDXML_ID_DMND IS NULL THEN 'sans demande' ELSE 'demande' END, '|', ISNULL(CONVERT(varchar(12), (SELECT x.NTFJUDXML_ID_EVNPR FROM v2.NOTIFICATION_JUD_XML AS x WHERE x.NTFJUDXML_ID_NTFJUDXML = 1316898)), 'detachee')) FROM v2.NOTIFICATION_JUD_XML AS n WHERE n.NTFJUDXML_ID_NTFJUDXML_SUPPR = 1316898 => PCS|2|7501|1316881|MPCSV|ETB|demande|detachee
+---
+# 147. L'ANNULATION BANQUE DE FRANCE (OPE_PROCEDURE_COLLECTIVE.cs:1135-1168) : n° 1 de P-1316173 (1316889, MPCBDF du 22/03/2026, code jugement BDF « J10 »,
+#      texte narratif « Jugement de banc ») ; PC non exterieure, numerotee, sans dossier RCS ni non-inscrit ni autre debiteur : une ligne EDI_BDF « A »,
+#      narratif = le texte + « » + la designation (vide), n° de gestion « '' » (en dur dans la requete de RIG v2), type d'entite et SIREN NULL. Sans
+#      mention ni notification : aucune demande.
+geste: Enregistrer
+ids: P-1316173
+valeur: Événements › N° de l'évènement à modifier ou supprimer = 1
+valeur: Événements › Supprimer l'évènement = oui
+resultat: fait
+contient: son annulation Banque de France posée (1 ligne EDI_BDF « A »)
+controle: SELECT CONCAT(COUNT(*), '|', MIN(EDIBDF_CODE_ACTION), '|', MIN(EDIBDF_NUM_PC), '|', MIN(EDIBDF_CODE_JGT_BDF), '|', CONVERT(varchar(10), MIN(EDIBDF_DATE_EFFET_JGT), 23), '|[', MIN(EDIBDF_NARRATIF_JGT), ']|[', MIN(EDIBDF_NUM_GESTION), ']|', CASE WHEN MIN(EDIBDF_TYPE_ENTITE) IS NULL THEN 'NULL' ELSE MIN(EDIBDF_TYPE_ENTITE) END, '|', CASE WHEN MIN(EDIBDF_NUM_SIREN) IS NULL THEN 'NULL' ELSE MIN(EDIBDF_NUM_SIREN) END, '|', MIN(EDIBDF_CODE_EVE_PRO_RIG)) FROM v2.EDI_BDF WHERE EDIBDF_CODE_EVE_PRO_RIG = 'MPCBDF' => 1|A|2027P16173|J10|2026-03-22|[Jugement de banc ]|[]|NULL|NULL|MPCBDF
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316889 => 0
+---
+# 148. L'AJOUT D'UN ETABLISSEMENT (lot 48 ; OPE_ETABLISSEMENT_PC.Designer.cs:211 : type d'adresse obligatoire). Refus : « Ajouter un etablissement » sans type.
+#      Jumeau accepte : bloc 150.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › Ajouter un établissement = oui
+valeur: Établissements de la PC › Nouvelle enseigne = ENSEIGNE AJOUT
 resultat: refuse
-erreur: Événements › Supprimer l'évènement = L'évènement MPCSV du 21/03/2026 a une mention d'office (EDI_MOF) : RIG v2 en écrit la suppression avec celle de l'évènement, ce que la V3 ne fait pas encore. Rien n'est supprimé : faites cette suppression dans RIG v2.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1316881), '|', (SELECT CONVERT(int, EDIMOF_EP_SUPPRIME) FROM v2.EDI_MOF WHERE EDIMOF_ID_EDIMOF = 1316899)) => 1|0
+erreur: Établissements de la PC › Nouveau type d'adresse = « Nouveau type d'adresse » est obligatoire pour un établissement ajouté (RIG v2 : « Type d'adresse », champ obligatoire).
+controle: SELECT COUNT(*) FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL = 1316106 => 4
+---
+# 149. Refus : le type d'adresse MPCOLD n'est plus utilisable en saisie (R_TYPEADRESS_UTILISABLE_SAISIE = 0, colonne SAISIE du combo). Jumeau : bloc 150.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › Ajouter un établissement = oui
+valeur: Établissements de la PC › Nouveau type d'adresse = MPCOLD
+resultat: refuse
+erreur: Établissements de la PC › Nouveau type d'adresse = « MPCOLD » n'est plus utilisable en saisie (TYPE_ADRESSE) : choisissez une autre valeur de la liste.
+---
+# 150. Jumeau accepte des blocs 148 et 149 : l'etablissement ajoute, au rang suivant ceux qui ont un type d'adresse (SPM, SEC : rang 3 ; ProcedureCollective.Sauve
+#      :3087-3096), etat info « 1 », avec son adresse PRISE DANS L'ANNUAIRE (rec.Adresse 1313501, « 6 avenue du Banc, 38000 GRENOBLE », identique : reprise),
+#      ses listes (NAF, origine des fonds, mode d'exploitation, code greffe HR) et ses textes. Le nombre d'etablissements de la PC est recompte (3). Rang 3 :
+#      l'adresse de la PC ne change pas (UpdateAdressePC ne joue que pour l'ordre 1).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › Ajouter un établissement = oui
+valeur: Établissements de la PC › Nouveau type d'adresse = mpcet
+valeur: Établissements de la PC › Nouvelle adresse = 6 avenue du Banc, 38000 Grenoble
+valeur: Établissements de la PC › Commercial = oui
+valeur: Établissements de la PC › Nouvelle date de début = 2026-02-01
+valeur: Établissements de la PC › Nouveau code NAF = 4711B
+valeur: Établissements de la PC › Nouvelle origine des fonds = A
+valeur: Établissements de la PC › Nouveau texte de l'origine des fonds = Achat du fonds de banc
+valeur: Établissements de la PC › Nouveau mode d'exploitation = D
+valeur: Établissements de la PC › Nouveau code greffe HR = 7501
+valeur: Établissements de la PC › Nouveau n° de gestion HR = 2026B00048
+valeur: Établissements de la PC › Nouvelle enseigne = ENSEIGNE AJOUT
+resultat: fait
+contient: établissement n° 3 ajouté
+controle: SELECT CONCAT(e.ETBPC_NUM_ORDRE, '|', e.ETBPC_TYPE_ADRESSE, '|', e.ETBPC_ETAT_INFO, '|', e.ETBPC_ID_ADRBS, '|', CONVERT(int, e.ETBPC_COMMERCIAL), '|', CONVERT(varchar(10), e.ETBPC_DATE_DEBUT, 23), '|', e.ETBPC_CODE_NAF, '|', e.ETBPC_ORIGINE_FONDS, '|', e.ETBPC_TEXTE_ORIGINE, '|', e.ETBPC_MODE_EXPLOITATION, '|', e.ETBPC_CODE_GREFFE, '|', e.ETBPC_NUM_GESTION_HORS_RESSORT, '|', e.ETBPC_ENSEIGNE, '|', ISNULL(CONVERT(varchar(10), e.ETBPC_DATE_FIN, 23), 'NULL')) FROM v2.ETABLISSEMENT_PC AS e WHERE e.ETBPC_ID_PRCLL = 1316106 AND e.ETBPC_ENSEIGNE = 'ENSEIGNE AJOUT' => 3|MPCET|1|1313501|1|2026-02-01|4711B|A|Achat du fonds de banc|D|7501|2026B00048|ENSEIGNE AJOUT|NULL
+controle: SELECT CAST(PRCLL_NOMBRE_ETABLISSEMENT AS varchar(5)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316106 => 3
+fiche: P-1316106
+Établissements de la PC › Établissements de la procédure › 4 = 4 | MPCET | 6 avenue du Banc, 38000 GRENOBLE | oui | 01/02/2026 |  |  |  | ENSEIGNE AJOUT |  | 4711B | A | D | 7501 | 2026B00048
+---
+# 151. Refus : une adresse illisible (sans « , code postal commune ») passe en rouge ; rien n'est ecrit. Jumeau : bloc 152.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle adresse = 12 rue du Lot 48 Grenoble
+resultat: refuse
+erreur: Établissements de la PC › Nouvelle adresse = « Nouvelle adresse » : « 12 rue du Lot 48 Grenoble » est illisible ; écrivez « voie, code postal commune » (« 12 rue de la Paix, 38000 GRENOBLE »).
+---
+# 152. Jumeau accepte : l'adresse de l'etablissement n° 1 (1316601, ordre 1), absente de l'annuaire, y est creee (rec.Adresse), et devient l'adresse de la PC
+#      (UpdateAdressePC, OPE_ETABLISSEMENT_PC.cs:105-114 : PRCLL_ID_ADRBS = ETBPC_ID_ADRBS de l'ordre 1).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Nouvelle adresse = 12 rue du Lot 48, 38000 Grenoble
+resultat: fait
+contient: établissement n° 1 modifié (son adresse devient celle de la PC)
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', CASE WHEN p.PRCLL_ID_ADRBS = e.ETBPC_ID_ADRBS THEN 'adresse de la PC' ELSE 'PC divergente' END) FROM v2.ETABLISSEMENT_PC AS e JOIN rec.Adresse AS a ON a.Id = e.ETBPC_ID_ADRBS JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.ETBPC_ID_PRCLL WHERE e.ETBPC_ID_ETBPC = 1316601 => 12 rue du Lot 48|38000|GRENOBLE|adresse de la PC
+---
+# 153. L'EFFACEMENT D'UNE VALEUR (RIG v2 : le champ vide s'ecrit NULL). Refus : « Valeur a effacer » = « Date de fin » ET une nouvelle date de fin. Jumeau : bloc 154.
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Valeur à effacer = Date de fin
+valeur: Établissements de la PC › Nouvelle date de fin = 2026-12-31
+resultat: refuse
+erreur: Établissements de la PC › Nouvelle date de fin = « Nouvelle date de fin » est saisi et « Valeur à effacer » vaut « Date de fin » : choisissez l'un ou l'autre.
+---
+# 154. Jumeau accepte : la date de fin de l'etablissement n° 1 (01/01/2024, bloc 56) est effacee (NULL).
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Valeur à effacer = Date de fin
+resultat: fait
+contient: établissement n° 1 modifié
+controle: SELECT CASE WHEN ETBPC_DATE_FIN IS NULL THEN 'date de fin NULL' ELSE CONVERT(varchar(10), ETBPC_DATE_FIN, 23) END FROM v2.ETABLISSEMENT_PC WHERE ETBPC_ID_ETBPC = 1316601 => date de fin NULL
+---
+# 155. Refus : le type d'adresse ne s'efface pas (obligatoire) : il n'est pas dans la liste de « Valeur a effacer ».
+geste: Enregistrer
+ids: P-1316106
+valeur: Établissements de la PC › N° de l'établissement à modifier = 1
+valeur: Établissements de la PC › Valeur à effacer = Type d'adresse
+resultat: refuse
+erreur: Établissements de la PC › Valeur à effacer = « Valeur à effacer » : « Type d'adresse » n'est pas une valeur de l'établissement qui s'efface (le type d'adresse est obligatoire). Choisissez : Adresse, Commercial, Date de début, Date de fin, Nombre de salariés, NIC, Enseigne, Sigle, Nom commercial, Activité, Code NAF, Origine des fonds, Texte de l'origine des fonds, Mode d'exploitation, Texte du mode d'exploitation, Code greffe HR, N° de gestion HR.
+---
+# 156. LA LISTE « AUTRE CHIFFRE » (lot 48 ; AutresChiffresPcV2.cs, OPE_AUTRE_CHIFFRE). Refus : un ajout sans code chiffre (obligatoire, Designer:158). Jumeau : bloc 160.
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › Si chiffre non monétaire : Nombre = 12
+resultat: refuse
+erreur: Chiffres économiques › Code de l'autre chiffre = « Code de l'autre chiffre » est obligatoire pour un autre chiffre ajouté (RIG v2 : « Code chiffre », champ obligatoire).
+---
+# 157. Refus : le code MPCOF n'est plus utilisable en saisie (CODE_CHIFFRE).
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › Code de l'autre chiffre = MPCOF
+resultat: refuse
+erreur: Chiffres économiques › Code de l'autre chiffre = « MPCOF » n'est plus utilisable en saisie (CODE_CHIFFRE) : choisissez une autre valeur de la liste.
+---
+# 158. Refus : le nombre et le montant s'excluent (ultMNombre_ChangementValeur, ultMMontant_ChangementValeur : l'un cache et vide l'autre).
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › Code de l'autre chiffre = A40
+valeur: Chiffres économiques › Si chiffre non monétaire : Nombre = 12
+valeur: Chiffres économiques › Si chiffre monétaire : Montant = 100
+resultat: refuse
+erreur: Chiffres économiques › Si chiffre non monétaire : Nombre = « Si chiffre non monétaire : Nombre » et « Si chiffre monétaire : Montant » s'excluent (RIG v2 cache l'un quand l'autre est saisi) : saisissez l'un ou l'autre.
+---
+# 159. Refus : une TAXE exige la fonction et l'organe (ComboCodeChiffre_ChangementValeur, :79-93 ; Designer:171, :183).
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › Code de l'autre chiffre = TAXE
+valeur: Chiffres économiques › Date de l'autre chiffre = 2026-03-15
+valeur: Chiffres économiques › Si chiffre monétaire : Montant = 150,5
+resultat: refuse
+erreur: Chiffres économiques › Fonction de l'organe = « Fonction de l'organe » est obligatoire pour un code de taxe ou d'acompte (TAXE).
+---
+# 160. Jumeau accepte des blocs 156 a 159 : la taxe ajoutee (n° 1), sa fonction EXP et son organe MPCLIQ (mandataire actif du banc) ; P-1316108 n'a pas de
+#      ligne CHIFFRES_PC : elle est creee d'abord (ChiffresPc.Sauve), puis l'autre chiffre y est rattache.
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › Code de l'autre chiffre = TAXE
+valeur: Chiffres économiques › Date de l'autre chiffre = 2026-03-15
+valeur: Chiffres économiques › Si chiffre monétaire : Montant = 150,5
+valeur: Chiffres économiques › Hors taxe = oui
+valeur: Chiffres économiques › Fonction de l'organe = EXP
+valeur: Chiffres économiques › Abrégé de l'organe = MPCLIQ
+resultat: fait
+contient: autre chiffre n° 1 ajouté (TAXE)
+controle: SELECT CONCAT(a.ACHFF_NUM_ORDRE, '|', a.ACHFF_CODE_CHIFFRE, '|', CONVERT(varchar(10), a.ACHFF_DATE, 23), '|', CONVERT(varchar(20), a.ACHFF_MONTANT), '|', CONVERT(int, a.ACHFF_HORS_TAXE), '|', a.ACHFF_FONCTION_PC, '|', a.ACHFF_ABREGE_ORGANE, '|', CONVERT(int, a.ACHFF_LOGIQUE_EXERCICE), '|', ISNULL(CONVERT(varchar(20), a.ACHFF_NOMBRE), 'NULL')) FROM v2.AUTRE_CHIFFRE AS a JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP WHERE c.CHFPC_ID_PRCLL = 1316108 => 1|TAXE|2026-03-15|150.50|1|EXP|MPCLIQ|0|NULL
+---
+# 161. Un autre chiffre non monetaire (A40, nombre 12) au rang 2 : sans montant ni devise (un nombre vide la devise, :111-115).
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › Code de l'autre chiffre = A40
+valeur: Chiffres économiques › Si chiffre non monétaire : Nombre = 12
+resultat: fait
+contient: autre chiffre n° 2 ajouté (A40)
+controle: SELECT CONCAT(a.ACHFF_NUM_ORDRE, '|', CONVERT(varchar(20), a.ACHFF_NOMBRE), '|', ISNULL(CONVERT(varchar(20), a.ACHFF_MONTANT), 'NULL'), '|', CASE WHEN a.ACHFF_MONNAIE IS NULL THEN 'NULL' ELSE a.ACHFF_MONNAIE END) FROM v2.AUTRE_CHIFFRE AS a WHERE a.ACHFF_CODE_CHIFFRE = 'A40' => 2|12|NULL|NULL
+---
+# 162. La modification de l'autre chiffre n° 2 (sa ligne cochee) : un montant de 99 vide son nombre (ultMMontant_ChangementValeur, :120-129).
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › N° de l'autre chiffre = 2
+valeur: Chiffres économiques › Si chiffre monétaire : Montant = 99
+resultat: fait
+contient: autre chiffre n° 2 modifié
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), a.ACHFF_NOMBRE), 'NULL'), '|', CONVERT(varchar(20), a.ACHFF_MONTANT)) FROM v2.AUTRE_CHIFFRE AS a WHERE a.ACHFF_CODE_CHIFFRE = 'A40' => NULL|99.00
+---
+# 163. La suppression de l'autre chiffre n° 1 (la taxe) : A40 passe au rang 1 (renumerotation, ChiffresPc.cs:250-258).
+geste: Enregistrer
+ids: P-1316108
+valeur: Chiffres économiques › N° de l'autre chiffre = 1
+valeur: Chiffres économiques › Supprimer l'autre chiffre = oui
+resultat: fait
+contient: autre chiffre n° 1 supprimé
+controle: SELECT CONCAT(COUNT(*), '|', MIN(a.ACHFF_CODE_CHIFFRE), '|', MIN(a.ACHFF_NUM_ORDRE)) FROM v2.AUTRE_CHIFFRE AS a JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP WHERE c.CHFPC_ID_PRCLL = 1316108 => 1|A40|1
+---
+# 164. LES DIRIGEANTS (lot 48 ; DirigeantsPcV2.cs, ETP_DIRIGEANTS_PC ; PROC_MPC.sql, partie 4 : PDIR DUPONT, DIR2 AUDIT LOT48). Refus : une nouvelle saisie
+#      sans dirigeant coche. Jumeau : bloc 168.
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Nouvelle saisie du dirigeant = GER18 ; MR ; DUPONT ; Jean-Paul
+resultat: refuse
+erreur: Dirigeants › Code du dirigeant à modifier = « Code du dirigeant à modifier » : cochez dans le tableau le dirigeant à modifier.
+---
+# 165. Refus : une fonction hors de FONCTION_DIRIGEANT (ComboFonction, OPE_DIRIGEANTS_PC.cs:120 ; le controle du depot, DepotsPcV2.DirigeantsAsync). Jumeau : bloc 169.
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Dirigeants à ajouter = XXX99 ; MR ; MARTIN ; Luc
+resultat: refuse
+erreur: Dirigeants › Dirigeants à ajouter = « XXX99 » n'est pas une fonction de dirigeant de la base du greffe (FONCTION_DIRIGEANT) : « XXX99 ; MR ; MARTIN ; Luc ».
+---
+# 166. Refus : le dirigeant coche se modifie ou se supprime, pas les deux. Jumeaux : blocs 168 et 170.
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Code du dirigeant à modifier = PDIR
+valeur: Dirigeants › Nouvelle saisie du dirigeant = GER18 ; MR ; DUPONT ; Jean-Paul
+valeur: Dirigeants › Supprimer le dirigeant = oui
+resultat: refuse
+erreur: Dirigeants › Supprimer le dirigeant = Le dirigeant PDIR se modifie ou se supprime, pas les deux : videz « Nouvelle saisie du dirigeant » ou décochez la suppression.
+---
+# 167. Refus : un telephone de 17 caracteres (DRGPC_TELEPHONE varchar(15) ; RIG v2 tronque, la V3 le dit). Jumeau : bloc 168 (10 caracteres).
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Dirigeants à ajouter = GER17 ; MR ; MARTIN ; Luc ; téléphone=04760000001234567
+resultat: refuse
+erreur: Dirigeants › Dirigeants à ajouter = Le téléphone du dirigeant « MARTIN Luc » a 17 caractères, 15 au plus (v2.DIRIGEANT_PC).
+---
+# 168. Jumeau accepte des blocs 164, 166 et 167 : PDIR reecrit EN PLACE (DirigeantPC.Sauve) : ses prenoms et son telephone changent, son id, son ordre et son
+#      numero source restent ; un MR sans nom d'usage prend son patronyme (GestionNom).
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Code du dirigeant à modifier = PDIR
+valeur: Dirigeants › Nouvelle saisie du dirigeant = GER18 ; MR ; DUPONT ; Jean-Paul ; téléphone=0476000000
+resultat: fait
+contient: dirigeant PDIR modifié (GER18 DUPONT Jean-Paul)
+controle: SELECT CONCAT(DRGPC_NUM_ORDRE, '|', DRGPC_PRENOMS, '|', DRGPC_TELEPHONE, '|', DRGPC_NOM_USAGE, '|', DRGPC_NUMERO_SOURCE, '|', DRGPC_ETAT_INFO) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_DRGPC = 1316981 => 1|Jean-Paul|0476000000|DUPONT|A1316981-0000-0000-0000-000000000000|1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = '1316981' AND Verbe = 'a modifie' => 1
+---
+# 169. Jumeau accepte du bloc 165 : un dirigeant ajoute au rang 3, etat info « 1 » (OPE_DIRIGEANTS_PC.cs:239), numero source neuf.
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Dirigeants à ajouter = GER17 ; MR ; MARTIN ; Luc ; naissance=01/02/1970
+resultat: fait
+contient: dirigeant ajouté : GER17 MARTIN Luc
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME), ':', d.DRGPC_ETAT_INFO, ':', LEN(d.DRGPC_NUMERO_SOURCE)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT:1:36,2:AUDIT LOT48:1:36,3:MARTIN:1:36
+controle: SELECT CONVERT(varchar(10), DRGPC_DATE_NAISSANCE, 23) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1316108 AND DRGPC_PATRONYME = 'MARTIN' => 1970-02-01
+---
+# 170. Jumeau accepte du bloc 166 : DIR2 (AUDIT LOT48) supprime ; MARTIN passe au rang 2 (ProcedureCollective.Sauve renumerote 1..n, :3078-3084).
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Code du dirigeant à modifier = DIR2
+valeur: Dirigeants › Supprimer le dirigeant = oui
+resultat: fait
+contient: dirigeant retiré : DIR2 AUDIT LOT48
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', ISNULL(d.DRGPC_DENOMINATION, d.DRGPC_PATRONYME)), ',') WITHIN GROUP (ORDER BY d.DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_PRCLL = 1316108 => 1:DUPONT,2:MARTIN
+---
+# 171. Refus : le dirigeant coche n'existe plus (DIR3 : la PC n'en a que deux).
+geste: Enregistrer
+ids: P-1316108
+valeur: Dirigeants › Code du dirigeant à modifier = DIR3
+valeur: Dirigeants › Supprimer le dirigeant = oui
+resultat: refuse
+erreur: Dirigeants › Code du dirigeant à modifier = Aucun dirigeant « DIR3 » sur la PC 2027P16108 (ses dirigeants : PDIR DUPONT Jean-Paul, DIR2 MARTIN Luc).
+---
+# 172. Un dirigeant de PREVENTION (mode MODPR, PROC_MPC.cs : EtapePcDirigeants.MetierBase = prevention) : DRGPC_ID_PREVE, une personne morale et son sigle.
+geste: Enregistrer
+ids: R-1316201
+valeur: Dirigeants › Dirigeants à ajouter = CAC18 ; PM ; CABINET PRV48 ; CP48
+resultat: fait
+contient: dirigeant ajouté : CAC18 CABINET PRV48
+controle: SELECT STRING_AGG(CONCAT(d.DRGPC_NUM_ORDRE, ':', d.DRGPC_CIVILITE, ':', d.DRGPC_DENOMINATION, ':', d.DRGPC_SIGLE, ':', ISNULL(CONVERT(varchar(10), d.DRGPC_ID_PRCLL), '-')), ',') FROM v2.DIRIGEANT_PC AS d WHERE d.DRGPC_ID_PREVE = 1316201 => 1:PM:CABINET PRV48:CP48:-
+---
+# 173. LA NOTIFICATION RECUE d'un autre greffe (lot 48 ; ETP_NOTIF_JUD_INFO ; PROC_MPC.sql, partie 5). Refus : aucune notification n° 1316999 n'attend le greffe.
+geste: Enregistrer
+ids: P-1316107
+valeur: Notification › N° de la notification reçue = 1316999
+valeur: Notification › Notification = Accepter
+resultat: refuse
+erreur: Notification › N° de la notification reçue = Aucune notification n° « 1316999 » n'attend le greffe (DEMAT_NOTIF à l'état 1, sans demande).
+---
+# 174. Refus : refusee sans motif (ult_textMotifRejet, OPE_NOTIF_JUD_INFO.cs:158). Jumeau : bloc 177.
+geste: Enregistrer
+ids: P-1316107
+valeur: Notification › N° de la notification reçue = 1316991
+valeur: Notification › Notification = Refuser
+resultat: refuse
+erreur: Notification › Motif du rejet = Le motif du rejet est obligatoire pour refuser la notification.
+---
+# 175. Refus : refusee avec une autre saisie : RIG v2 n'enregistre rien de la PC (PROC_MPC.cs:517-522, :905-913). Jumeau : bloc 177.
+geste: Enregistrer
+ids: P-1316107
+valeur: Notification › N° de la notification reçue = 1316991
+valeur: Notification › Notification = Refuser
+valeur: Notification › Motif du rejet = doublon lot 48
+valeur: Notes › Texte de la note = note du lot 48
+resultat: refuse
+erreur: Notes › Texte de la note = La notification n° 1316991 est refusée : rien de la PC 2027P16107 ne s'enregistre (RIG v2 la remet à son état initial). Videz « Notes › Texte de la note », ou acceptez la notification.
+---
+# 176. Refus : une prevention ne recoit pas de notification (l'etape n'est chargee qu'en mode MPC, PROC_MPC.cs:375-379). Jumeau : bloc 178 (une PC).
+geste: Enregistrer
+ids: R-1316201
+valeur: Notification › N° de la notification reçue = 1316992
+valeur: Notification › Notification = Accepter
+resultat: refuse
+erreur: Notification › N° de la notification reçue = Une prévention ne reçoit pas de notification d'un autre greffe : RIG v2 ne la traite qu'en modification d'une PC (PROC_MPC.cs:375-379).
+---
+# 177. Jumeau accepte des blocs 174 et 175 : la notification 1316991 REFUSEE (Refuser ; _ValidationSauverDematNotif, OPE_NOTIF_JUD_INFO.cs:150-165) : la demande MPC
+#      refusee (O) rattachee a la PC, son nom complete, la notification traitee (etat 2) avec son motif ; la PC ne change pas.
+geste: Enregistrer
+ids: P-1316107
+valeur: Notification › N° de la notification reçue = 1316991
+valeur: Notification › Notification = Refuser
+valeur: Notification › Motif du rejet = doublon lot 48
+resultat: fait
+contient: Notification n° 1316991 refusée : demande D
+contient: la PC 2027P16107 n'est pas modifiée.
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + CASE WHEN d.DMND_NOM = pc.PRCLL_NOM_AFFAIRE + ' - Notification PCL pour le siren 316991000 rejeté (Référence formalitée : 2026JUD048991)' THEN 'nom de la PC - notification rejetée' ELSE d.DMND_NOM END + '|' + CASE WHEN n.DMTNTF_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = 1316107 WHERE n.DMTNTF_ID_DMTNTF = 1316991 => 2|doublon lot 48|MPCO|nom de la PC - notification rejetée|date
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE AS dd JOIN v2.DEMAT_NOTIF AS n ON n.DMTNTF_ID_DMND = dd.DSSDM_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = 1316991 AND dd.DSSDM_CODE_SEQUENCEUR = '2P' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1316107' => 1
+---
+# 178. La notification 1316992 ACCEPTEE seule : la demande MPC validee (V) de la modification, creee pour elle, et la notification traitee (etat 2) sur elle.
+geste: Enregistrer
+ids: P-1316107
+valeur: Notification › N° de la notification reçue = 1316992
+valeur: Notification › Notification = Accepter
+resultat: fait
+contient: notification n° 1316992 (PCL, siren 316992000) acceptée et traitée par le greffe
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + dd.DSSDM_VALEUR_SEQUENCEUR + '|' + CASE WHEN n.DMTNTF_MOTIF_REJET IS NULL THEN 'sans motif' ELSE n.DMTNTF_MOTIF_REJET END FROM v2.DEMAT_NOTIF AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2P' WHERE n.DMTNTF_ID_DMTNTF = 1316992 => 2|MPCV|1316107|sans motif
+---
+# 179. Refus : la notification 1316992, deja traitee au bloc 178, n'attend plus le greffe.
+geste: Enregistrer
+ids: P-1316107
+valeur: Notification › N° de la notification reçue = 1316992
+valeur: Notification › Notification = Accepter
+resultat: refuse
+erreur: Notification › N° de la notification reçue = Aucune notification n° « 1316992 » n'attend le greffe (DEMAT_NOTIF à l'état 1, sans demande).
+---
+# 180. L'INSTANCE LIEE (lot 48) : la ligne cochee du tableau des instances. Refus : 2027J99999 n'est pas une instance de la PC 1316103 (son instance : 2027J16303).
+geste: Enregistrer
+ids: P-1316103
+valeur: Instances liées › Instance à ouvrir = 2027J99999
+resultat: refuse
+erreur: Instances liées › Instance à ouvrir = Aucune instance « 2027J99999 » n'est liée à la PC 2027P16103 : cochez-en une dans le tableau.
+---
+# 181. Jumeau accepte : l'instance 2027J16303 cochee seule ouvre sa fiche « Instance judiciaire » (PROC_MJUD ; sans code affaire : groupe « Au fond »), rien d'ecrit
+#      hors du journal des gestes (« a ouvert »). Ses parties, appels, decision, chef de demande et reponse du defendeur s'y modifient (PROC_MPC.cs:194-306).
+geste: Enregistrer
+ids: P-1316103
+valeur: Instances liées › Instance à ouvrir = 2027J16303
+resultat: fait
+contient: Instance 2027J16303 (MPC GAMMA) ouverte dans l'onglet « Instance judiciaire »
+ouvre: PROC_MJUD = Au fond › 1316303 › MPC GAMMA
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = '1316303' AND Verbe = 'a ouvert' => 1
+---
+# 182. L'instance cochee AVEC une autre saisie (une note) : la note s'enregistre, puis la fiche de l'instance s'ouvre.
+geste: Enregistrer
+ids: P-1316103
+valeur: Instances liées › Instance à ouvrir = 2027J16303
+valeur: Notes › Texte de la note = note du lot 48 avant l'instance
+resultat: fait
+contient: instance MPC GAMMA ouverte dans l'onglet « Instance judiciaire »
+ouvre: PROC_MJUD = Au fond › 1316303 › MPC GAMMA
+controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_TEXTE_NOTE = 'note du lot 48 avant l''instance' => 1

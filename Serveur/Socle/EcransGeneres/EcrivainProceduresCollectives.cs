@@ -104,8 +104,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     OPE_HISTO_PC.cs), qui relancent le forfait, l'état, le type et la fonction des juges ; un état ajouté ou supprimé à la main (OPE_ETAT_HISTO_PC.cs:85-124) ;
 ///     et, à CHAQUE sauvegarde d'une PC non extérieure, la consolidation de PC_ETAT_HISTO que fait ProcedureCollective.Sauve (MajListPcEtatHisto,
 ///     ProcedureCollective.cs:3038-3053, :4075-4530) ;
-///   - LES ÉTABLISSEMENTS MODIFIÉS (lot 30, 08/12/2026) : les seules colonnes saisies de ETABLISSEMENT_PC, par un UPDATE de l'établissement (EtablissementsPcV2.cs,
-///     comme EtablissementPC.Sauve, EtablissementPC.cs:248-257) ; une ligne par établissement, trace « a modifie » ;
+///   - LES ÉTABLISSEMENTS (lot 30, 08/12/2026 ; lot 48, 10/12/2026 : toute l'étape ETP_ETABLISSEMENT_PC, PC ou prévention) : les seules colonnes saisies de
+///     ETABLISSEMENT_PC (UPDATE, comme EtablissementPC.Sauve, EtablissementPC.cs:248-257), l'AJOUT au rang suivant, l'effacement d'une valeur, les listes
+///     de référence, l'adresse prise dans l'annuaire (rec.Adresse) et recopiée à la PC ou à la prévention par l'établissement d'ordre 1 (UpdateAdressePC),
+///     écrits AVANT la PC (son recomptage) ; les avertissements BODACC de l'activité au message (EtablissementsPcV2.cs) ;
+///   - LA LISTE « AUTRE CHIFFRE » (lot 48, 10/12/2026 ; OPE_AUTRE_CHIFFRE, v2.AUTRE_CHIFFRE) : ajout, modification, suppression renumérotée (AutresChiffresPcV2.cs) ;
+///   - LES SUITES EDI DE LA SUPPRESSION D'UN ÉVÈNEMENT (lot 48, 10/12/2026 ; SuitesSuppressionPcV2.cs) : EDI_MOF.EDIMOF_EP_SUPPRIME, l'édition PRCS_SUPM
+///     d'une mention déjà générée, l'annulation EDI_BDF « A » (débiteurs autres compris), les notifications de suppression aux greffes extérieurs
+///     (OPE_PROCEDURE_COLLECTIVE.cs:1013-1052, :1121-1172 ; ProcedureCollective.cs:6199-6240 ; OPE_PREVENTION.cs:530-568), écrites avant la suppression ;
+///   - LES DIRIGEANTS (lot 48, 10/12/2026 ; ETP_DIRIGEANTS_PC, PROC_MPC.cs:329-330, PC ou prévention ; DirigeantsPcV2.cs) : le dirigeant coché réécrit en place
+///     (DirigeantPC.Sauve) ou supprimé, des dirigeants ajoutés, renumérotés 1..n (ProcedureCollective.cs:3077-3086), par les contrôles du dépôt (DepotsPcV2) ;
+///   - LA NOTIFICATION REÇUE D'UN AUTRE GREFFE (lot 48, 10/12/2026 ; ETP_NOTIF_JUD_INFO, PC seulement) : acceptée, la modification s'écrit et la notification
+///     DEMAT_NOTIF passe « traitée par le greffe » sur la demande MPC ; refusée (motif exigé), la demande MPC est refusée et la PC ne change pas
+///     (PROC_MPC.cs:517-522, :905-913 ; OPE_NOTIF_JUD_INFO.cs:150-165). Le contrôle d'après validation de RIG v2 (VerifEtapeEvementEdiMof, une alerte
+///     qui ne bloque pas) et le rangement en GED des pièces jointes de la notification (_ValidationSauverGED, :176-235 : fichiers du flux EDI entrant,
+///     que la V3 ne reçoit pas) ne sont pas faits ;
+///   - L'INSTANCE LIÉE (lot 48, 10/12/2026) : la ligne cochée du tableau des instances de la PC ouvre sa fiche « Instance judiciaire » (PROC_MJUD), où ses
+///     étapes (parties, appels, décision, chef de demande, réponse du défendeur, évènements, note, coffre-fort : PROC_MPC.cs:194-306) s'écrivent par
+///     EcrivainInstanceJudiciaire et EtapesInstanceV2 ; dans RIG v2 elles s'écrivent sous la demande MPC, dans la V3 sous la demande MJUD de l'instance ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
 ///   la demande et la facture (ou la tarification) s'ajoutent a la trace pour une PC facturee ou tarifee ; l'evenement et sa note ont leur trace « a cree ».
 ///
@@ -116,8 +132,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// CE QUE RIG v2 N'ECRIT PAS PAR CETTE FICHE (lu dans la source, lot 8 du plan-0b5d53ce) : le NOUVEL état d'une PC (NouveauPCEtat, ProcedureCollective.cs:3021-3036)
 /// n'est posé que par PROC_MPCS (OPE_PC_LIVAUD.cs, le suivi d'audience). fix-ok: cause lue le 08/12/2026 (lot 30) -- le lot 8 en concluait que cette fiche
 /// n'écrit pas PC_ETAT_HISTO : faux, MajListPcEtatHisto (:3038) consolide l'historique à chaque sauvegarde, hors de ce « if » ; c'est fait ici (SuitePcV2).
-/// Les mentions EDI et BDF que RIG v2 écrit à la suppression d'un évènement (OPE_PROCEDURE_COLLECTIVE.cs:1013-1040, :1121-1172 ; OPE_PREVENTION.cs:530-568) :
-/// voir « RESTE AU LOT 30c » plus bas.
+/// Les mentions EDI et BDF que RIG v2 écrit à la suppression d'un évènement (OPE_PROCEDURE_COLLECTIVE.cs:1013-1052, :1121-1172 ; OPE_PREVENTION.cs:530-568) :
+/// SuitesSuppressionPcV2.cs (lot 48).
 /// LA MODIFICATION DATE ELLE-MEME ne pose aucune annonce BODACC (lu le 07/12/2026 : aucune occurrence de « BODACC » dans PROC_MPC, ni dans
 /// ETP_FACTU_GESTCOM, ni dans OPE_PROCEDURE_COLLECTIVE.cs ni OPE_PREVENTION.cs). L'annonce se rattache a un evenement SURVENU dont le code
 /// est « avec BODACC » (R_CODEEVEPRO_AVEC_BODACC, OPE_EVENEMENT.cs:579-589) : l'AJOUT d'un tel evenement, ici (CONTROLES 4 bis, ECRITURE, lot 30 du
@@ -148,23 +164,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   (certificat, courrier) ; sinon la trace est au journal des gestes (décision du chef). Chaque geste est joué au banc (Apres/PROC_MPC.gestes, blocs 113
 ///   à 146), refus en rouge et jumeau accepté.
 ///
-/// RESTE AU LOT 30c (dit au chef le 09/12/2026 ; refusé en rouge, jamais en silence) : LES SUITES EDI DE LA SUPPRESSION d'un évènement (EDI_MOF.EDIMOF_EP_SUPPRIME
-/// et l'édition PRCS_SUPM d'une mention déjà générée, l'annulation EDI_BDF « A » d'un code jugement Banque de France, débiteurs autres compris, la suppression
-/// des notifications aux greffes extérieurs, SupprNotifEtbExt : OPE_PROCEDURE_COLLECTIVE.cs:1013-1040, :1121-1172, ProcedureCollective.cs:6199 ;
-/// OPE_PREVENTION.cs:530-568) : « Supprimer l'évènement » d'un évènement qui en porte passe en rouge (EvenementsSaisisPcV2.SuitesEdiAsync).
-///
 /// CONFIÉ À D'AUTRES LOTS PAR LE CHEF (msg-44d6bd61 du 09/12/2026 ; décision « PC » du plan) :
-///   - LOT 30c (à ouvrir) : les EXTENSIONS DE LA PROCÉDURE (OPE_LIST_DEBITEURS_MULTIPLES.cs, DEBITEUR_AUTRE ; ProcedureCollective.cs:3064-3071) ; la liste
-///     « AUTRE CHIFFRE » (OPE_AUTRE_CHIFFRE.cs, AUTRE_CHIFFRE) ; LE RESTE DES ÉTABLISSEMENTS (OPE_ETABLISSEMENT_PC.cs : type d'adresse, code NAF, origine
-///     des fonds, mode d'exploitation, code greffe, case « commercial », gestion hors ressort, adresse, ajout, effacement d'une date, avertissements
-///     BODACC ; repris : dates, salariés, NIC, enseigne, sigle, nom commercial, activité -- EtablissementsPcV2.cs) ; UNE DATE D'ORGANE EFFACÉE (champ
+///   - LOT 30c (à ouvrir) : les EXTENSIONS DE LA PROCÉDURE (OPE_LIST_DEBITEURS_MULTIPLES.cs, DEBITEUR_AUTRE ; ProcedureCollective.cs:3064-3071) ; UNE DATE
+///     D'ORGANE EFFACÉE (champ
 ///     lié, OPE_JUGE.cs:315-317 : une saisie vide la laisse en place ici) ; L'INTERVENANT HORS RÉPERTOIRE (OPE_INTERVENANT_PC.cs : recherche par
-///     SIREN, saisie d'identité et d'adresse) ; LA TARIFICATION EXISTANTE DU CLIENT (OPE_FACTU_GESTCOM.cs:1010-1024) ; LA NOTIFICATION
-///     DÉMATÉRIALISÉE (ETP_NOTIF_JUD_INFO, OPE_NOTIF_JUD_INFO.cs ; DEMAT_NOTIF, lien VNOTIF ; la section « Notification » refuse sa saisie) ;
-///   - LOT 37 puis 30c : LES DIRIGEANTS (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC.cs, OPE_DIRI_ENTOU_PC.cs ; DIRIGEANT_PC), par la fonction de DepotsPcV2 que
-///     le lot 37 écrit ; LA PUBLICITÉ JAL d'un évènement (Mentions\OPE_PUBLICITE.cs : DepotsPcV2.PubliciteJalAsync, lot 37) ;
-///   - LOT 42 (« Instances judiciaires complètes MJUD et XAFF ») : L'INSTANCE LIÉE (PROC_MPC.cs:194-290 : parties, appels d'affaire, décision, chef de
-///     demande, réponse du défendeur, évènements et note de l'instance), son COFFRE-FORT et sa RÉCLAMATION (ETP_COFFRE_FORT ; PROC_MPC.cs:274-282), et les
+///     SIREN, saisie d'identité et d'adresse) ; LA TARIFICATION EXISTANTE DU CLIENT (OPE_FACTU_GESTCOM.cs:1010-1024) ;
+///   - LOT 37 : LA PUBLICITÉ JAL d'un évènement (Mentions\OPE_PUBLICITE.cs : DepotsPcV2.PubliciteJalAsync) ;
+///   - LOT 42 (« Instances judiciaires complètes MJUD et XAFF ») : les étapes de l'instance liée, que la fiche ouvre (lot 48 ci-dessus), et les
 ///     destinataires « parties, postulants, plaidants » du courrier (OPE_COURRIER_RECLAMATION.cs:160-175).
 /// Les avertissements de DoVerifier (OPE_PROCEDURE_COLLECTIVE.cs:887-990) ne s'affichent pas : RIG v2 ne bloque pas dessus (FrmRapportVerification.cs:117).
 /// </summary>
@@ -222,8 +228,18 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     private static readonly string ClefSupprimerNote = GesteEcran.Cle(SectionNotes, ChampSupprimerNote);
     private static readonly string[] SaisiesNotes = [ClefNumNote, ClefDateNote, ClefOrigineNote, ClefTexteNote, ClefSupprimerNote];
 
-    /// <summary>La cellule « Établissement » de la section « Établissement et chiffres » : là où l'agent corrige l'adresse.</summary>
-    private static readonly string ClefEtablissement = GesteEcran.Cle("Établissement et chiffres", "Établissement");
+    /// <summary>La notification reçue d'un autre greffe (lot 48 du 10/12/2026) : son n°, la décision, le motif du rejet.</summary>
+    private static readonly string ClefNumeroNotification = GesteEcran.Cle(SectionNotification, ChampNumeroNotification),
+                                   ClefDecisionNotification = GesteEcran.Cle(SectionNotification, ChampDecisionNotification),
+                                   ClefMotifRejet = GesteEcran.Cle(SectionNotification, ChampMotifRejet);
+    private static readonly string[] SaisiesNotification = [ClefNumeroNotification, ClefDecisionNotification, ClefMotifRejet];
+
+    /// <summary>L'instance liée à ouvrir (lot 48 du 10/12/2026) : la ligne cochée du tableau « Instances de la procédure ».</summary>
+    private static readonly string ClefInstanceAOuvrir = GesteEcran.Cle(SectionInstancesLiees, ChampInstanceAOuvrir);
+
+    /// <summary>Là où l'agent corrige l'adresse de la PC : la « Nouvelle adresse » d'un établissement (lot 48 du 10/12/2026 : celle de l'établissement d'ordre 1
+    /// devient l'adresse de la PC, UpdateAdressePC). La cellule « Établissement et chiffres › Établissement » du descripteur, que rien ne saisissait, est retirée.</summary>
+    private static readonly string ClefEtablissement = GesteEcran.Cle(EtablissementsPcV2.Section, EtablissementsPcV2.ChampAdresse);
 
     /// <summary>Les saisies de la section « Chiffres économiques » (lot 30) : chacun des chiffres de l'étape ETP_CHIFFRES_PC, écrit dans v2.CHIFFRES_PC.</summary>
     private static readonly string[] SaisiesChiffres = [.. Chiffres.Select(c => GesteEcran.Cle(SectionChiffres, c.Libelle))];
@@ -421,19 +437,80 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (saisies.FirstOrDefault(c => c != cleModifiable && c != cleOuverture && c != cleForfait && !SaisiesFacturation.Contains(c) && !SaisiesEvenements.Contains(c)
                                         && !SaisiesNotes.Contains(c) && !SaisiesChiffres.Contains(c)
                                         && !ElementsActifsPcV2.Saisies.Contains(c) && !OrganesEtapePcV2.Saisies.Contains(c) && !IntervenantsPcV2.Saisies.Contains(c)
-                                        && !DiffusionPcV2.Saisies.Contains(c) && !EtablissementsPcV2.Saisies.Contains(c)
+                                        && !DiffusionPcV2.Saisies.Contains(c) && !EtablissementsPcV2.Saisies.Contains(c) && !AutresChiffresPcV2.Saisies.Contains(c)
                                         && !ChampsPcV2.Saisies.Contains(c) && !ChampsPcV2.SaisiesDates.Contains(c) && !SuitePcV2.Saisies.Contains(c)
                                         && !EvenementsSaisisPcV2.Saisies.Contains(c) && !CourrierJudiciairePcV2.Saisies.Contains(c)
-                                        && !CasierEvenementPcV2.Saisies.Contains(c)) is { } nonLue)
+                                        && !CasierEvenementPcV2.Saisies.Contains(c) && !DirigeantsPcV2.Saisies.Contains(c)
+                                        && !SaisiesNotification.Contains(c) && c != ClefInstanceAOuvrir) is { } nonLue)
             return Rouge(nonLue, nonLue == cleForfait
                 ? $"« {ChampForfait} » ne concerne que les procédures collectives : {p.EnMots} n'a pas de forfait."
                 // Le numéro de la PC et la cessation d'une prévention ne se modifient pas dans RIG v2 (ETP_PROCEDURE_COLLECTIVE : numéro en lecture seule ;
-                // OPE_PREVENTION sans cessation) : le message le dit. Les autres champs non repris ont un autre message, plus bas.
+                // OPE_PREVENTION sans cessation) : le message le dit.
                 : nonLue == GesteEcran.Cle(SectionEntite, ChampNumero) || (!p.Pc && nonLue == GesteEcran.Cle(SectionProcedure, ChampCessation))
                     ? $"« {nonLue} » ne se modifie pas sur {p.EnMots} dans RIG v2 depuis cette fiche."
-                    // Les autres champs de la fiche (NON REPRIS : établissements, dirigeants, notification...) ne sont pas encore repris par la V3 :
-                    // le message ne dit pas que RIG v2 les refuse, puisqu'elle les modifie.
-                    : $"« {nonLue} » n'est pas encore repris par la V3 pour {p.EnMots} : cette modification se fait dans RIG v2.");
+                    // Tout champ que la fiche laisse saisir est lu plus haut (lot 48 du 10/12/2026 : dirigeants, notification, instance liée compris). Reste ce
+                    // que la fiche montre en lecture (instance de l'entité, dates clés, mode, tableaux, ligne de facturation) ou ne porte pas : rien ne s'écrit.
+                    : $"« {nonLue} » ne se saisit pas sur la fiche de {p.EnMots} : ce champ est en lecture, rien n'est enregistré.");
+
+        // 3 a. La notification reçue d'un autre greffe (lot 48 du 10/12/2026 ; RIG v2 : ETP_NOTIF_JUD_INFO, OPE_NOTIF_JUD_INFO.cs ; PROC_MPC lancé de VNOTIF avec
+        //    idDematNotif, OPE_NOTIFS_RECUES.cs:212-234). Une PC seulement : l'étape n'est chargée qu'en mode MPC (PROC_MPC.cs:375-379). REFUSÉE (DoValider →
+        //    Refuser, PROC_MPC.cs:905-913) : rien de la PC ne s'écrit (PROC_MPC.cs:517-522 la remet à son état initial) ; la demande MPC est refusée (O) et la
+        //    notification traitée avec son motif (RefuserNotificationAsync). ACCEPTÉE : la modification s'écrit, puis la notification est traitée et rattachée
+        //    à la demande MPC, créée pour elle s'il le faut (OPE_NOTIF_JUD_INFO._ValidationSauverDematNotif, :150-165).
+        EcrivainNouvellesProcedures.Notif? notifAcceptee = null;
+        var numeroNotif = (geste.Valeur(SectionNotification, ChampNumeroNotification) ?? "").Trim();
+        var decisionNotif = (geste.Valeur(SectionNotification, ChampDecisionNotification) ?? "").Trim();
+        var motifRejet = (geste.Valeur(SectionNotification, ChampMotifRejet) ?? "").Trim();
+        if (numeroNotif.Length + decisionNotif.Length + motifRejet.Length > 0)
+        {
+            if (!p.Pc)
+                return Rouge(ClefNumeroNotification, "Une prévention ne reçoit pas de notification d'un autre greffe : RIG v2 ne la traite qu'en modification d'une PC (PROC_MPC.cs:375-379).");
+            if (numeroNotif.Length == 0)
+                return Rouge(ClefNumeroNotification, $"« {ChampNumeroNotification} » : saisissez le n° de la notification reçue (liste « Notifications », reçues).");
+            if (!int.TryParse(numeroNotif, NumberStyles.None, CultureInfo.InvariantCulture, out var idNotif)
+                || await EcrivainNouvellesProcedures.NotificationAsync(geste, idNotif, ct) is not { } notif)
+                return Rouge(ClefNumeroNotification, $"Aucune notification n° « {numeroNotif} » n'attend le greffe (DEMAT_NOTIF à l'état 1, sans demande).");
+            if (decisionNotif is not ("Accepter" or "Refuser"))
+                return Rouge(ClefDecisionNotification, $"« {ChampDecisionNotification} » : choisissez « Accepter » ou « Refuser » la notification n° {notif.Id}.");
+            if (decisionNotif == "Accepter")
+            {
+                if (motifRejet.Length > 0)
+                    return Rouge(ClefMotifRejet, "Le motif du rejet ne sert qu'à refuser la notification : videz-le, ou choisissez « Refuser ».");
+                notifAcceptee = notif;
+            }
+            else
+            {
+                if (motifRejet.Length == 0)
+                    return Rouge(ClefMotifRejet, "Le motif du rejet est obligatoire pour refuser la notification.");
+                if (saisies.FirstOrDefault(c => !SaisiesNotification.Contains(c)) is { } autre)
+                    return Rouge(autre, $"La notification n° {notif.Id} est refusée : rien de {p.EnMots} ne s'enregistre (RIG v2 la remet à son état initial). " +
+                                        $"Videz « {autre} », ou acceptez la notification.");
+                return await RefuserNotificationAsync(geste, p, notif, motifRejet, ct);
+            }
+        }
+
+        // 3 b. L'instance liée à ouvrir (lot 48 du 10/12/2026) : la ligne cochée du tableau « Instances de la procédure ». Ses parties, appels d'affaire, décision,
+        //    chef de demande, réponse du défendeur, évènements, note et coffre-fort -- les étapes que RIG v2 montre quand MPC s'ouvre sur une instance
+        //    (PROC_MPC.cs:194-306) -- se modifient dans sa fiche « Instance judiciaire » (PROC_MJUD, EcrivainInstanceJudiciaire), que le geste ouvre.
+        OuvertureEcran? ouverture = null;
+        TraceGeste? traceOuverture = null;
+        var instanceSaisie = (geste.Valeur(SectionInstancesLiees, ChampInstanceAOuvrir) ?? "").Trim();
+        if (instanceSaisie.Length > 0)
+        {
+            var instances = await InstancesLieesAsync(geste.Base, geste.Transaction, p, ct);
+            if (instances.FirstOrDefault(i => string.Equals(i.Choix, instanceSaisie, StringComparison.OrdinalIgnoreCase)) is not { } instance)
+                return Rouge(ClefInstanceAOuvrir, instances.Count == 0 ? $"{p.EnMots} n'a pas d'instance liée."
+                    : $"Aucune instance « {instanceSaisie} » n'est liée à {p.EnMots} : cochez-en une dans le tableau.");
+            var nomInstance = instance.Nom.Length > 0 ? instance.Nom : $"Instance n° {instance.Choix}";
+            var idInstance = instance.Id.ToString(CultureInfo.InvariantCulture);
+            ouverture = new OuvertureEcran("PROC_MJUD", instance.Refere ? LecteurInstanceJudiciaire.EnRefere : LecteurInstanceJudiciaire.AuFond, idInstance, nomInstance);
+            traceOuverture = new TraceGeste("affaire", $"l'instance {instance.Choix} de {p.Numero}", idInstance, "a ouvert", null,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Écran ouvert"] = "Instance judiciaire", ["Instance"] = instance.Choix });
+            if (saisies.All(c => c == ClefInstanceAOuvrir))
+                return IssueGeste.OuvrirEcran($"Instance {instance.Choix} ({nomInstance}) ouverte dans l'onglet « Instance judiciaire » : ses parties, appels " +
+                                              "d'affaire, décision, chef de demande et réponse du défendeur s'y modifient.",
+                    [$"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}"], ouverture, traceOuverture);
+        }
         // 3 bis. L'ouverture et le forfait d'une PC (lot 30, famille « autres champs de la PC ») : RIG v2 recalcule le forfait a chaque changement de la
         //    date d'ouverture ou du forfait (ForRefreshForfait, OPE_PROCEDURE_COLLECTIVE.cs:667 ; MAJForfait :693-733). Tout est calcule AVANT toute ecriture ;
         //    la PC qui suit est la copie a l'etat resultant : la facturation, la tarification et l'ecriture en tiennent compte. Une prevention n'a ni forfait
@@ -560,12 +637,20 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             }
         }
 
-        // 4. DoVerifier de l'operation (erreurs bloquantes).
-        if (p.Pc && !p.AvecAdresse)
+        // 3 ter. Les établissements de la PC ou de la prévention (lot 30 du 08/12/2026 ; lot 48 du 10/12/2026 : l'ajout, l'adresse, les listes, l'effacement)
+        //    (EtablissementsPcV2.cs ; RIG v2 : ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs). Lus et contrôlés AVANT toute écriture : un refus n'écrit rien.
+        //    Avant DoVerifier : l'adresse de l'établissement d'ordre 1 devient celle de la PC (UpdateAdressePC, :105-114), que DoVerifier exige.
+        var etablissementsLus = await EtablissementsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
+        var (etablissementPrevu, refusEtablissement) = await EtablissementsPcV2.PreparerAsync(geste, p, etablissementsLus, ct);
+        if (refusEtablissement is not null) return refusEtablissement;
+        var avecAdresse = etablissementPrevu is { CopieAdressePc: true } adressePrevue ? adressePrevue.AvecAdresseApres : p.AvecAdresse;
+
+        // 4. DoVerifier de l'operation (erreurs bloquantes), sur l'adresse que la PC aura après le geste.
+        if (p.Pc && !avecAdresse)
             return Rouge(ClefEtablissement, "L'adresse de la PC n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
         if (p.Pc && !p.AvecEntreprise)
             return Rouge(GesteEcran.Cle(SectionEntite, ChampNumero), "L'entreprise de la PC n'a pas été reconnue. Veuillez vérifier la saisie de l'entreprise ou veuillez contacter AMITEL.");
-        if (!p.Pc && (!p.AvecAdresse || !p.AvecEntreprise))
+        if (!p.Pc && (!avecAdresse || !p.AvecEntreprise))
             return Rouge(ClefEtablissement, "L'adresse de la prévention n'est pas renseignée. Veuillez saisir au moins un établissement avec une adresse.");
 
         // 4 bis. Les evenements saisis (lot 30) : un evenement SURVENU (son code, sa date) et les evenements A VENIR (une ligne par evenement),
@@ -711,7 +796,16 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
         // 4 quater. Les chiffres economiques (lot 30, ETP_CHIFFRES_PC) : controles ici, avant toute ecriture ; seules les colonnes qui changent partent.
         var (chiffresPrevus, refusChiffres) = PreparerChiffres(geste, await ChiffresAsync(geste.Base, geste.Transaction, p, ct));
+        // La liste « Autre chiffre » (lot 48 du 10/12/2026, AutresChiffresPcV2.cs ; OPE_AUTRE_CHIFFRE) : un autre chiffre ajouté, modifié ou supprimé.
+        var autresChiffresLus = await AutresChiffresPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
+        var (autreChiffrePrevu, refusAutreChiffre) = refusChiffres is null ? await AutresChiffresPcV2.PreparerAsync(geste, p, autresChiffresLus, ct) : (null, null);
+        if (refusAutreChiffre is not null) return refusAutreChiffre;
         if (refusChiffres is not null) return refusChiffres;
+
+        // 4 quater bis. Les dirigeants (lot 48 du 10/12/2026, DirigeantsPcV2.cs ; RIG v2 : ETP_DIRIGEANTS_PC) : le dirigeant coché réécrit ou supprimé, des
+        //    dirigeants ajoutés. Contrôlés ici, avant toute écriture.
+        var (dirigeantsPrevus, refusDirigeants) = await DirigeantsPcV2.PreparerAsync(geste, p, await DirigeantsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct), ct);
+        if (refusDirigeants is not null) return refusDirigeants;
 
         // 4 quinquies. Les éléments d'actif (lot 30) : une ligne à la fois, par son n° (ElementsActifsPcV2.cs, ETP_ELEMENTS_ACTIFS).
         var elementsLus = await ElementsActifsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
@@ -757,12 +851,6 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var (intervenantsPrevus, refusIntervenants) = await IntervenantsPcV2.PreparerAsync(geste, p, intervenantsLus, ct);
         if (refusIntervenants is not null) return refusIntervenants;
 
-        // 4 sexies quater. Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement déjà saisi (EtablissementsPcV2.cs ;
-        //    RIG v2 : ETP_ETABLISSEMENT_PC, OPE_ETABLISSEMENT_PC.cs). Lus et contrôlés AVANT toute écriture : un refus n'écrit rien.
-        var etablissementsLus = await EtablissementsPcV2.LireAsync(geste.Base, geste.Transaction, p, ct);
-        var (etablissementPrevu, refusEtablissement) = EtablissementsPcV2.Preparer(geste, p, etablissementsLus);
-        if (refusEtablissement is not null) return refusEtablissement;
-
         // 4 septies. Les informations de diffusion de la PC (lot 30) : non diffusable, informations complémentaires (Minitel), nom du débiteur principal
         //    (DiffusionPcV2.cs ; RIG v2 : OPE_PROCEDURE_COLLECTIVE.cs:179-205). Contrôlées ici ; une prévention ne les porte pas.
         var (diffusion, refusDiffusion) = DiffusionPcV2.Preparer(geste, p);
@@ -784,7 +872,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (avantDate == date && facturees.Count == 0 && codeSurvenu is null && aVenir.Count == 0 && notePrevue is null && chiffresPrevus is null
             && elementPrevu is null && organesPrevus is null && modification is null && diffusion is null && intervenantsPrevus is null && etablissementPrevu is null
             && !ouvertureChange && !forfaitChange && autresDatesChangees.Count == 0 && champsPc is null && suitePrevue is null && histoPrevu is null
-            && evenementPrevu is null && courrierPrevu is null)
+            && evenementPrevu is null && courrierPrevu is null && autreChiffrePrevu is null && dirigeantsPrevus is null && notifAcceptee is null)
             // fix-ok: la condition « aucun champ » ne comptait ni l'ouverture ni le forfait recalcule (banc : 1316107, « Aucun champ » sur un forfait decoche).
             return IssueGeste.Refuser($"Aucun champ n'est modifié : {p.EnMots} garde ses valeurs.");
 
@@ -866,6 +954,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             avant["Mots directeurs"] = m.Avant ?? "";
             apres["Mots directeurs"] = m.Apres;
         }
+        // Les établissements (lot 30 ; lot 48 du 10/12/2026 : l'ajout et l'adresse recopiée), écrits AVANT la PC ou la prévention : leur sauvegarde
+        // les recompte (PRCLL_NOMBRE_ETABLISSEMENT, ProcedureCollective.Sauve :3005, plus bas) et l'adresse suit celle de l'établissement d'ordre 1.
+        (List<TraceGeste> Traces, string Message)? etablissementEcrit = etablissementPrevu is { } prevuEtablissement
+            ? await EtablissementsPcV2.EcrireAsync(geste, p, prevuEtablissement, ct) : null;
         CreationV2.DemandeCreee? demande = null;
         // La demande de la modification (DMND_CODE_PROSS « MPC », « MODPR » pour une prévention : les deux modes de PROC_MPC), validée et rattachée
         // à la PC ou à la prévention (DOSSIER_DEMANDE 2P ou 2R), créée une seule fois : pour la facture ou la tarification, et pour une édition du
@@ -1156,9 +1248,27 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             }
             else
             {
+                // Les SUITES EDI de la suppression (lot 48 du 10/12/2026, SuitesSuppressionPcV2.cs ; OPE_PROCEDURE_COLLECTIVE.cs:1013-1052, :1121-1172,
+                // ProcedureCollective.cs:6199-6240, OPE_PREVENTION.cs:530-568), avant la suppression : l'édition PRCS_SUPM et les notifications de suppression
+                // vont sur la demande de la modification, créée ici si rien ne l'a posée.
+                var messagesSuitesSuppression = new List<string>();
+                if (prevuEvenement.Suites.Count > 0)
+                {
+                    string? refusDemandeSuites = null;
+                    var (tracesSuites, messagesSuites, avecDemande) = await SuitesSuppressionPcV2.EcrireAsync(geste, p, prevuEvenement.Suites, async () =>
+                    {
+                        var (demandeSuites, refus) = await DemandeAsync();
+                        refusDemandeSuites = refus;
+                        return demandeSuites is null ? null : (demandeSuites.Id, demandeSuites.Numero);
+                    }, ct);
+                    if (!avecDemande) return IssueGeste.Refuser(refusDemandeSuites!);
+                    tracesAjouts.AddRange(tracesSuites);
+                    messagesSuitesSuppression.AddRange(messagesSuites);
+                }
                 var (tracesEvenement, libelleEvenement, survenusCrees) = await EvenementsSaisisPcV2.EcrireAsync(geste, p, prevuEvenement, ct);
                 tracesAjouts.AddRange(tracesEvenement);
                 if (libelleEvenement.Length > 0) messagesAjouts.Add(libelleEvenement);
+                messagesAjouts.AddRange(messagesSuitesSuppression);
                 // Les éditions des évènements SUPBOD et SUPJAL créés (des survenus neufs : DoGenererLesEditions, OPE_EVENEMENT.cs:1729), et la réédition (lot 30b).
                 foreach (var idCree in survenusCrees)
                     if (await EditionsDeAsync(idCree) is { } refusEditions) return IssueGeste.Refuser(refusEditions);
@@ -1250,6 +1360,22 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             messagesAjouts.Add($"chiffres économiques : {nombre} enregistré{(nombre > 1 ? "s" : "")}");
         }
 
+        // La liste « Autre chiffre » (lot 48) : après les chiffres, dont elle reprend la ligne (créée d'abord si elle manque).
+        if (autreChiffrePrevu is { } prevuAutreChiffre)
+        {
+            var (tracesAutreChiffre, messageAutreChiffre) = await AutresChiffresPcV2.EcrireAsync(geste, p, prevuAutreChiffre, autresChiffresLus, ct);
+            tracesAjouts.AddRange(tracesAutreChiffre);
+            messagesAjouts.Add(messageAutreChiffre);
+        }
+
+        // Les dirigeants (lot 48) : le dirigeant coché réécrit en place, puis les retraits et les ajouts renumérotés (DirigeantsPcV2.EcrireAsync).
+        if (dirigeantsPrevus is { } prevuDirigeants)
+        {
+            var (tracesDirigeants, messageDirigeants) = await DirigeantsPcV2.EcrireAsync(geste, p, prevuDirigeants, ct);
+            tracesAjouts.AddRange(tracesDirigeants);
+            messagesAjouts.Add(messageDirigeants);
+        }
+
         // Les éléments d'actif (lot 30) : ajouté, modifié ou supprimé, les suivants renumérotés (ElementsActifsPcV2.EcrireAsync), avec sa trace.
         if (elementPrevu is { } prevuElement)
         {
@@ -1275,12 +1401,11 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             messagesAjouts.Add(messageIntervenant);
         }
 
-        // Les établissements de la PC (lot 30, 08/12/2026) : la modification d'un établissement, dans la transaction du geste (EtablissementsPcV2.EcrireAsync).
-        if (etablissementPrevu is { } prevuEtablissement)
+        // Les établissements (écrits plus haut, avant la PC) : leurs traces et leur message.
+        if (etablissementEcrit is { } ecritEtablissement)
         {
-            var (tracesEtablissement, messageEtablissement) = await EtablissementsPcV2.EcrireAsync(geste, p, prevuEtablissement, ct);
-            tracesAjouts.AddRange(tracesEtablissement);
-            messagesAjouts.Add(messageEtablissement);
+            tracesAjouts.AddRange(ecritEtablissement.Traces);
+            messagesAjouts.Add(ecritEtablissement.Message);
         }
 
         // Les organes (lot 30) : les ajouts et les fins de mission, écrits comme la grille de RIG v2 (DepotsPcV2.EcrireOrganesAsync : fin de mission,
@@ -1311,7 +1436,22 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             messagesAjouts.Add($"le courrier « {courrierPrevu.Modele.Libelle} » dans la liste des éditions");
         }
 
+        // La notification acceptée (lot 48) : traitée par le greffe (état 2), rattachée à la demande MPC de la modification, créée pour elle s'il le faut
+        // (OPE_NOTIF_JUD_INFO._ValidationSauverDematNotif, :159-163) ; son service CFEC de RIG v2 la reprend pour sa réponse.
+        if (notifAcceptee is { } acceptee)
+        {
+            var (demandeNotif, refusDemandeNotif) = await DemandeAsync();
+            if (demandeNotif is null) return IssueGeste.Refuser(refusDemandeNotif!);
+            await EcrivainNouvellesProcedures.TraiterNotificationAsync(geste, acceptee, demandeNotif.Id, null, ct);
+            tracesAjouts.Add(new TraceGeste("affaire", $"la notification n° {acceptee.Id}", acceptee.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                new { Etat = "1" }, new { Etat = "2", Demande = demandeNotif.Numero }));
+            messagesAjouts.Add($"notification n° {acceptee.Id} ({acceptee.Type}, siren {acceptee.Siren}) acceptée et traitée par le greffe");
+        }
+
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
+        // L'instance cochée avec d'autres saisies (lot 48) : la modification s'écrit, puis sa fiche « Instance judiciaire » s'ouvre.
+        IssueGeste.Fait Ouvrir(IssueGeste.Fait f) => ouverture is null ? f
+            : f with { Ouvrir = ouverture, Traces = [.. f.Traces, traceOuverture!], Message = f.Message.TrimEnd('.') + $" ; instance {ouverture.Nom} ouverte dans l'onglet « Instance judiciaire »." };
         // Les champs ecrits : la date modifiable, sauf quand seuls l'ouverture ou le forfait d'une PC changent (sa date de cessation n'est pas saisie).
         var champs = new List<string>();
         // Les autres champs de la PC qui changent (lot 30 du 08/12/2026) : les trois dates, puis ceux de ChampsPcV2.
@@ -1331,15 +1471,15 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         if (messagesAjouts.Count == 0)
         {
             if (demande is null || messageFacture is null)
-                return IssueGeste.Ecrit(message + ".", [idEcran], trace);
+                return Ouvrir(new IssueGeste.Fait(message + ".", [trace], [idEcran]));
             List<TraceGeste> traces = [trace, new TraceGeste("demande", $"la modification de {p.EnMots} - {demande.Numero}",
                 demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null, new Dictionary<string, string>(StringComparer.Ordinal)
                 { ["Procédure"] = p.Numero, ["Code processus"] = p.Pc ? CodeProcessus : CodeProcessusPrevention })];
             traces.AddRange(tracesFacture);
-            return new IssueGeste.Fait($"{message} ; {messageFacture}.", [.. traces], [idEcran])
+            return Ouvrir(new IssueGeste.Fait($"{message} ; {messageFacture}.", [.. traces], [idEcran])
             {
                 Editions = await EditionsV2.DuGesteAsync(geste, [demande.Id], ct),
-            };
+            });
         }
         // Avec un evenement : la trace « a modifie » ne sert que si un champ de la PC ou la facturation ont changé ; sinon la PC n'a que des evenements.
         // fix-ok: cause lue le 08/12/2026 -- seule la cessation comptait ici : une ouverture, un forfait (ou un autre champ de la PC) modifiés avec un
@@ -1359,11 +1499,36 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             toutes.AddRange(tracesFacture);
         }
         if (demande is null)
-            return new IssueGeste.Fait(texteResultat, [.. toutes], [idEcran]);
-        return new IssueGeste.Fait(texteResultat, [.. toutes], [idEcran])
+            return Ouvrir(new IssueGeste.Fait(texteResultat, [.. toutes], [idEcran]));
+        return Ouvrir(new IssueGeste.Fait(texteResultat, [.. toutes], [idEcran])
         {
             Editions = await EditionsV2.DuGesteAsync(geste, [demande.Id], ct),
-        };
+        });
+    }
+
+    /// <summary>
+    /// LE REFUS D'UNE NOTIFICATION REÇUE (lot 48 du 10/12/2026 ; PROC_MPC.DoValider → Refuser, PROC_MPC.cs:905-913 ; OPE_NOTIF_JUD_INFO._ValidationSauverDematNotif,
+    /// :150-165) : la demande MPC refusée (O), rattachée à la PC (DOSSIER_DEMANDE 2P, comme la demande que RIG v2 pose à la sélection), son nom complété de
+    /// « Notification &lt;type&gt; pour le siren &lt;siren&gt; rejeté (Référence formalitée : &lt;ref&gt;) » (255 caractères au plus, VerifieLongueurMax), la
+    /// notification traitée (état 2, date, demande) avec son motif. Rien de la PC ne s'écrit. Comme EcrivainNouvellesProcedures.RefuserNotificationAsync (NPC).
+    /// </summary>
+    private static async Task<IssueGeste> RefuserNotificationAsync(GesteEnCours geste, ProcedureLue p, EcrivainNouvellesProcedures.Notif n, string motif,
+        CancellationToken ct)
+    {
+        var (demande, refus) = await CreationV2.CreerDemandeAsync(geste, CodeProcessus, "O", ct);
+        if (demande is null) return IssueGeste.Refuser(refus!);
+        await CreationV2.RattacherAsync(geste, demande, p.Nom, p.Numero, p.Numero, SequenceurPc, p.Id.ToString(CultureInfo.InvariantCulture), ct);
+        var texte = $"Notification {n.Type} pour le siren {n.Siren} rejeté (Référence formalitée : {n.Reference})";
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMANDE SET DMND_NOM = LEFT(CASE WHEN DMND_NOM IS NULL THEN @t ELSE DMND_NOM + ' - ' + @t END, 255) WHERE DMND_ID_DMND = @d
+            """, ct, new SqlParameter("@t", texte), new SqlParameter("@d", demande.Id));
+        await EcrivainNouvellesProcedures.TraiterNotificationAsync(geste, n, demande.Id, motif, ct);
+        return IssueGeste.Ecrit($"Notification n° {n.Id} refusée : demande {demande.Numero} refusée (« {texte} »), motif « {motif} » ; {p.EnMots} n'est pas modifiée.",
+            [$"P-{p.Id.ToString(CultureInfo.InvariantCulture)}"],
+            new TraceGeste("affaire", $"la notification n° {n.Id}", n.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                new { Etat = "1" }, new { Etat = "2", Demande = demande.Numero, Motif = motif }),
+            new TraceGeste("demande", $"la modification de {p.EnMots} - {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["Procédure"] = p.Numero, ["Code processus"] = CodeProcessus, ["État"] = "O" }));
     }
 
     /// <summary>Le code <paramref name="code"/> crée-t-il le casier judiciaire de l'évènement sur <paramref name="p"/> (MetierCasierJudiciaireVisible,
@@ -1437,7 +1602,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
     /// <summary>La devise du greffe (v2.CODE_GREFFE.R_CODEGREFFE_MONNAIE) : celle d'une ligne de chiffres créée sans devise (ChiffresPc.Sauve, :235-238).
     /// Vide si le greffe n'en a pas ou si la colonne manque, comme RIG v2.</summary>
-    private static async Task<string?> DeviseGreffeAsync(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<string?> DeviseGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
         if (await BodaccV2.CodeGreffeAsync(geste, ct) is not { } greffe) return null;
         if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_MONNAIE")) return null;

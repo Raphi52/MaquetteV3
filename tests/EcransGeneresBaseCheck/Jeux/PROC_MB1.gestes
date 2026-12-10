@@ -36,7 +36,7 @@ erreur: Dossier RCS › Numéro de gestion = Le dossier 2021 B 03202 est de type
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM) et la dissolution (DISS). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL), dénomination (DENO)…
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL)…
 erreur: Évènements › Date d'effet = « Évènements › Date d'effet » est obligatoire.
 erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
 ---
@@ -232,3 +232,59 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: La fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
 erreur: Dirigeants › Dirigeants qui changent de fonction = La fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
+---
+# LOT 44 -- DENO : la dénomination doit changer (BodaccDeno, ULT_GERBODIMR.cls:1689 : RIG v2 ne publie qu'une dénomination changée, comparée
+# telle quelle) : la dénomination inscrite est refusée en rouge (jumeau : « ALPHA DISTRIBUTION GROUPE », Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = MB1 ALPHA DISTRIBUTION
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La société s'appelle déjà « MB1 ALPHA DISTRIBUTION » : saisissez sa nouvelle dénomination.
+erreur: Dénomination › Nouvelle dénomination = La société s'appelle déjà « MB1 ALPHA DISTRIBUTION » : saisissez sa nouvelle dénomination.
+---
+# DENO : la nouvelle dénomination est obligatoire (jumeau : « ALPHA DISTRIBUTION GROUPE », Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Dénomination › Nouvelle dénomination » est obligatoire.
+erreur: Dénomination › Nouvelle dénomination = « Dénomination › Nouvelle dénomination » est obligatoire.
+---
+# DENO : une nouvelle dénomination sans la case serait ignorée -- deux champs rouges, la case et le champ (jumeau : la case cochée, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL)…
+erreur: Dénomination › Nouvelle dénomination = « Modification de la dénomination (DENO) » n'est pas cochée : cochez-la, ou videz ce champ.
+---
+# DENO : la fiche entreprise garde 512 caractères au plus (ENTREPRISE.ENTRP_DESIGNATION varchar(512), RigDatabase\dbo\Tables\ENTREPRISE.sql:5) :
+# 513 sont refusés en rouge (jumeau : 512, « Vérifier » ci-dessous).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ABCDEFGHIJKLMNOPQRS
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La dénomination a 513 caractères : la fiche entreprise de RIG v2 en garde 512 au plus (ENTRP_DESIGNATION).
+erreur: Dénomination › Nouvelle dénomination = La dénomination a 513 caractères : la fiche entreprise de RIG v2 en garde 512 au plus (ENTRP_DESIGNATION).
+---
+# « Vérifier » d'une DENO de 512 caractères (le jumeau du refus à 513) : l'annonce et le dépôt d'actes (4 articles, 173,97 TTC : 26-RCMPM +
+# 26-44 + 833 + 26-52, comme 20 des 46 DENO seules de RIG_DEV, facture 26-015763 de D2604700617), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ABCDEFGHIJKLMNOPQR
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 4 articles, 173,97

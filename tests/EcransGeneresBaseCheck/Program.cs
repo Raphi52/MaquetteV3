@@ -1552,7 +1552,7 @@ File.Delete(supportVidiged);
     var facturesD = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
     Exiger(statutMpc == HttpStatusCode.OK && ecritMpc?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.Fait: true }, { Cle: "C", Resultat.Fait: false }, { Cle: "D", Resultat.Fait: true }]
            && ecritMpc.Lignes[0].Resultat.Message == AdresseMpc
-           && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissement et chiffres › Établissement", Message: AdresseMpc }]
+           && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissements de la PC › Nouvelle adresse", Message: AdresseMpc }]
            && ecritMpc.Lignes[2].Resultat.Erreurs is [{ Champ: "Entité judiciaire › Numéro de PC", Message: EntrepriseMpc }]
            && ecritMpc.Lignes[3].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
            && dateA == "-" && dateB == "20260225" && dateC == "-" && dateD == "20260225" && facturesD == (int.Parse(facturesAvantLot) + 1).ToString()

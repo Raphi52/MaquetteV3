@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 ///   - LE DESTINATAIRE « AUTRE » (:196, :214-218, :331-358 ; lot 30b du 09/12/2026) : sa désignation (txtDesignation, obligatoire, Designer:104), son
 ///     adresse (Adresse, obligatoire, Designer:94) et ses courriels (ULT_TEXT_MULTIMAIL, facultatif). RIG v2 n'en garde dans l'édition que l'entité
-///     (CODE et VALEUR vides, LIBELLE = la désignation, ADRESSE = AdresseMultiLignesPourEdition de l'adresse choisie, EMAIL) : la V3 écrit ce bloc adresse
+///     (CODE et VALEUR NULL, LIBELLE = la désignation, ADRESSE = AdresseMultiLignesPourEdition de l'adresse choisie, EMAIL) : la V3 écrit ce bloc adresse
 ///     tel que l'agent le saisit (une ligne par ligne d'adresse, séparées par « | » comme EditionsEvenement.BlocAdresseAsync). Avec un courriel, l'édition
 ///     part aussi par courriel (:346-361) : DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_ENVOI_PAR_MAIL, le type DIVJUDN, le sujet = le libellé du document,
 ///     le corps « Bonjour, ... Le Greffier. » suivi de la signature judiciaire du greffe (RigGreffe.SignatureJudiciaire(true), RigTools\TOOLS\RigGreffe.cs:1018-1029).
@@ -210,7 +210,9 @@ internal static class CourrierJudiciairePcV2
         };
         if (c.Destinataire is { } d)
         {
-            colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code;
+            // Le destinataire « AUTRE » n'a pas de code d'entité : RIG v2 écrit NULL, pas '' (une chaîne vide affectée à une colonne DBString la
+            // passe à isNull, RigTools\SQL\DBObject.cs:165-167). fix-ok: cause lue le 10/12/2026 (lot 48) -- '' était écrit, que le banc masquait par ISNULL.
+            colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code.Length == 0 ? null : d.Code;
             colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur.Length == 0 ? null : d.Valeur;
             colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = d.Libelle;
             colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse.Length == 0 ? null : d.Adresse;

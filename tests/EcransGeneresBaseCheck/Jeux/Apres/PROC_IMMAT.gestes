@@ -417,3 +417,70 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Mise en attente de l'immatriculation de IMMAT11 TRANSFERT EN ATTENTE enregistrée dans la base du greffe : demande D2611001016 en attente
 controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001016' => W|B1_T|W|0
+---
+# 34 A (Apres, lot 34). LA TRANSFORMATION de l'immatriculation secondaire « BOIS ET SCIERIES » (dossier B2 3401010 de PROC_IMMATSEC.sql, siège à
+#    Chambéry, greffe 7301) en immatriculation principale : la demande MB2B1 du guichet unique D2634001011, rattachée au dossier dès son arrivée. Ce que
+#    la demande porte vient de son dossier B2 (le SIREN, la dénomination, la forme, le greffe d'origine et l'ancien siège : RepriseSecondaireAsync) ; la
+#    société transfère son siège à l'adresse de son établissement secondaire grenoblois (15 rue Lesdiguières). Comparé à la MB2B1 D2604100459 de RIG_DEV (6981987, dossier 178622, actions 1540707 et 1546091, facture 26-015448 ; relevé du chef conv-687 du 09/12/2026) :
+#    le dossier garde son numéro de gestion, son motif et sa date d'immatriculation, et passe B1 ; l'inscription M ; les évènements SEPR « Immat
+#    secondaire devient ppale du <effet> » (objet du dépôt) et TEPMH, puis MBE sur la deuxième action ; les mentions SEPR (non diffusable) et TEPPM
+#    (diffusable), numérotées à la suite de celles du dossier ; le siège hors ressort HRM devient AHRM (supprimé, état T, clos par l'action), l'EC au
+#    nouveau siège devient AEC (supprimé, état S), l'autre EC reste ; SPM et EPM neufs sans NIC, AEPM au greffe d'origine ; les statuts mis à jour
+#    (STMJ) ; la facture RCSMOPMP1 (26-RCMPM « <dénomination> », 26-44, 833 sans prix, 26-52) avec la notification (26-49) et la déclaration BE
+#    (26-BEEMOD, 26-84-2, 801) ; l'annonce B0003 « Nouveau siège. » ; les éditions EFORMA1, FACT_3, KBISXML_2, KBISXML_1 (x3), CDAS, ANOTIF non différée.
+#    Jumeau refusé : blocs 34 1 et 34 2 du jeu principal.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001011
+valeur: Demande reçue › Date d'arrivée = 2026-12-07
+valeur: Entreprise › Capital = 20000
+valeur: Siège et établissement › N° de voie = 15
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = Lesdiguières
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2024-03-15
+valeur: Activité › Activité déclarée = Sciage et rabotage du bois.
+valeur: Activité › Code NAF = 1610A
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Ferrand
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1968-07-14
+valeur: Dirigeants › Lieu de naissance = ANNECY
+valeur: Dirigeants › Domicile — voie = 2 rue des Pins
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-20
+valeur: Premier exercice › Date de clôture = 2026-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-20
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2024B00310
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2024-03-01
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Notification au greffe d'origine = MTS — transfert, ancien principal supprimé
+resultat: fait
+contient: Transformation enregistrée dans la base du greffe : l'immatriculation secondaire 2024 B 03410 de BOIS ET SCIERIES (SIREN 340 100 049) devient principale (B1), demande D2634001011 validée, arrivée 2026003411
+contient: articles 26-RCMPM, 26-44, 833, 26-52, 26-49, 26-BEEMOD, 26-84-2, 801
+contient: annonce BODACC B0003 à envoyer
+contient: Pour une transformation, non repris
+# Le dossier repris (RIG_DEV 178622 après la MB2B1 : B1, 2021B01478 et 15/06/2021 gardés, motif gardé, mis à jour le jour) ; l'entreprise au nouveau siège.
+controle: SELECT CONCAT(d.Id, '|', d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(char(10), d.DateImmatriculation, 23), '|', d.MotifImmatriculation, '|', CASE WHEN CAST(d.DateMaj AS date) = CAST(GETDATE() AS date) THEN 'maj' ELSE '?' END, '|', m.DMND_ETAT_DEMANDE, '|', m.DMND_NUM_INDICATIF, '|', m.DMND_ID_ACTRC, '|', CASE WHEN m.DMND_ID_ACTION_2 IS NULL THEN '-' ELSE 'action2' END, '|', e.Denomination, '|', e.FormeJuridique, '|', a.Localite, '|', (SELECT COUNT(*) FROM rec.DossierRcs WHERE Siren = '340100049')) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => 3401010|B1|2024B03410|2024-03-15|5|maj|V|2024B03410|3401011|action2|BOIS ET SCIERIES|SAS|GRENOBLE|1
+# L'inscrit PM du B2 complété (un seul, la dénomination posée), et son capital.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(p.INSPM_DENOMINATION_USAGE), '|', MAX(p.INSPM_FORME_JURIDIQUE_UTI), '|', (SELECT CAST(MAX(c.CPTL_MONTANT) AS decimal(12,2)) FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = 3404001)) FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = 3401010 => 1|BOIS ET SCIERIES|SAS|20000.00
+# L'action MB2B1 de l'arrivée gardée, son inscription M, ses évènements SEPR et TEPMH ; la deuxième action et son évènement MBE ; le dépôt et ses statuts mis à jour.
+controle: SELECT CONCAT(ac.CodeProcessus, '|', ac.NumeroArrivee, '|', i.INSRC_TYPE_INS_RCS, '|', (SELECT STRING_AGG(CONCAT(ev.EVNRC_NUM_ORDRE, ':', ev.EVNRC_CODE_EVENEMENT_RCS, ':', CONVERT(int, ev.EVNRC_OBJET_DEPOT), ':', ISNULL(ev.EVNRC_TEXTE_EVENEMENT, '-')), ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev WHERE ev.EVNRC_ID_ACTRC IN (m.DMND_ID_ACTRC, m.DMND_ID_ACTION_2)), '|', (SELECT STRING_AGG(CONCAT(x.ACTDP_ABREGE_PIECE, ':', x.ACTDP_DESCRIPTION), ',') FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = ac.IdDepot)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = ac.IdInscriptionRegistre WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => MB2B1|2026003411|M|1:SEPR:1:Immat secondaire devient ppale du 20/11/2026,2:TEPMH:0:Transfert de l'établissement  principal hors ressort d'une PM du 20/11/2026,3:MBE:1:-|STMJ:Statuts mis à jour du 20/11/2026
+# Les mentions du dossier : ISCRB (la B2), puis SEPR (non diffusable), TEPPM (diffusable) et MBE, à la suite (RIG_DEV : SEPR 18, TEPPM 20 après 17).
+controle: SELECT STRING_AGG(CONCAT(mo.MNTOB_NUM_ORDRE, ':', mo.MNTOB_CODE_MENTION, ':', CONVERT(int, mo.MNTOB_DIFFUSABLE)), ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo WHERE mo.MNTOB_ID_DSRCS = 3401010 => 1:ISCRB:0,2:SEPR:0,3:TEPPM:1,4:MBE:0
+# Les établissements (RIG_DEV 178622) : le siège hors ressort HRM devenu AHRM et l'EC du nouveau siège devenu AEC, supprimés et clos par l'action ;
+# l'EC de Voreppe ouvert ; SPM et EPM neufs, sans NIC, au greffe ; l'ancien établissement principal AEPM au greffe d'origine, supprimé.
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', CONVERT(int, e.ETBLS_SUPPRIME), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-'), ':', e.ETBLS_CODE_GREFFE, ':', ISNULL(e.ETBLS_NIC, '-'), ':', CASE WHEN e.ETBLS_ID_ACTRC_FIN = 3401011 THEN 'fin' ELSE '-' END, ':', a.Localite), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_DSRCS = 3401010 => AHRM:100001:1:T:7301:-:fin:CHAMBERY,AEC:100002:1:S:9201:-:fin:GRENOBLE,EC:2:0:O:9201:-:-:VOREPPE,SPM:1:0:-:9201:-:-:GRENOBLE,EPM:1:0:-:9201:-:-:GRENOBLE,AEPM:100001:1:T:7301:-:fin:CHAMBERY
+# Le dirigeant transféré (code CFE T, comme 347086 de RIG_DEV) et sa demande au casier judiciaire.
+controle: SELECT CONCAT(d.DRGNT_FONCTION_DIRIGEANT, '|', d.DRGNT_MODIF_DIRIGEANT_CFE, '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE AS c WHERE c.CSRJD_ID_ACTRC = 3401011)) FROM v2.DIRIGEANT AS d WHERE d.DRGNT_ID_DSRCS = 3401010 => PRPM|T|1
+# La facture (RIG_DEV 26-015448 : 24-RCMPM « FONCIA VALLEE », 24-44, 833 à 0 HT, 24-52, la notification 24-49, puis 24-BEEMOD, 24-84-2 et 801) ;
+# les prix sont ceux des tarifs du banc (PROC_MB1.sql, PROC_IMMAT.sql, PROC_ARTICLE.sql), en période 26.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2634001011' => 26-RCMPM:[BOIS ET SCIERIES]:0.00,26-44:-:42.26,833:-:0.00,26-52:-:6.05,26-49:-:8.07,26-BEEMOD:-:0.00,26-84-2:-:28.17,801:-:1.05
+# L'annonce B0003 d'une modification (RIG_DEV 742195) : « Nouveau siège. », le siège neuf, la dénomination, catégorie MODIF, liée à l'action.
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_BODACC_CATEGORIE, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => B0003|3|B|BOIS ET SCIERIES|Nouveau siège.|MODIF|siege
+# Les éditions (RIG_DEV, 35 MB2B1) : EFORMA1 1, FACT_3 2, KBISXML_2 2, KBISXML_1 3 (x3), CDAS 6 différées ; ANOTIF 9 non différée, règle NOTIF_IG.
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', ISNULL(l.LGEDT_REGLE_DESTINATAIRE, '-')), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 3401011 => EFORMA1_1_IMP:1:1:1:-,FACT_3_IMP:2:1:1:-,KBISXML_2_PDF:2:1:1:-,KBISXML_1_PDF:3:3:1:-,CDAS_1_IMP:6:1:1:-,ANOTIF_1_IMP:9:1:0:NOTIF_IG

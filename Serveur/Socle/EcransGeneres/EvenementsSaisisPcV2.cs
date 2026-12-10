@@ -28,9 +28,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA SUPPRESSION, contrôlée comme ETP_EVENEMENT.CanDelete (:191-270) AVANT toute écriture (le champ « Supprimer l'évènement » en rouge, message de RIG v2) :
 /// une pièce numérisée liée (VIDIGED_INDEX), un document en cours d'océrisation (VIDIGED_INDEX_TMP_OCR non traité), une mention d'office liée à une
 /// notification d'un greffe extérieur (EDI_MOF.EDIMOF_ID_DMTNTF), un compte mesure (EVNPR_ID_CPTME), un dépôt AJMJ du coffre-fort (DEMAT_CFEC_AJMJ_VIDIGED),
-/// un document de publicité (VIDIGED_INDEX.VGIDX_ID_PBLCT), un évènement SUPBOD ou SUPJAL ; et, propre à la V3 (lot 30c), un évènement qui porte
-/// des suites EDI que RIG v2 écrirait avec la suppression (mentions d'office EDI_MOF, annulation EDI_BDF, notifications aux greffes extérieurs :
-/// SuitesEdiAsync). Puis, comme EvenementProcedure.Delete : ses dépôts PC
+/// un document de publicité (VIDIGED_INDEX.VGIDX_ID_PBLCT), un évènement SUPBOD ou SUPJAL. Ses SUITES EDI (mentions d'office EDI_MOF marquées, édition
+/// PRCS_SUPM, annulation EDI_BDF « A », notifications de suppression aux greffes extérieurs) : SuitesSuppressionPcV2.cs (lot 48 du 10/12/2026), écrites par
+/// l'écrivain avant la suppression. Puis, comme EvenementProcedure.Delete : ses dépôts PC
 /// (DepotPC.Delete, DepotPC.cs:270-298 : le numéro de dépôt rendu à sa série, RESTITUER_NUMERO -> geste.RestituerNumeroAsync), ses annonces BODACC
 /// et publicités (les envoyées détachées et gardées, chacune avec son annonce de suppression, plus bas), ses casiers judiciaires, ses évènements en attente (EVENEMENT_PROCEDURE_EN_ATTENTE), l'évènement ; avec
 /// « Supprimer aussi les évènements liés », ceux qu'il a créés (DeleteEPLies, ETP_EVENEMENT.cs:438-530 : le « Oui » à sa question ; eux-mêmes et les leurs,
@@ -124,6 +124,8 @@ internal static class EvenementsSaisisPcV2
         public bool Reediter { get; init; }
         /// <summary>Les annonces déjà envoyées des évènements supprimés : chacune reçoit son évènement SUPBOD ou SUPJAL et son annonce de suppression.</summary>
         public IReadOnlyList<AnnonceEnvoyee> Annulations { get; init; } = [];
+        /// <summary>Les suites EDI de chaque évènement supprimé (SuitesSuppressionPcV2) : mentions marquées, édition PRCS_SUPM, annulation BDF, notifications.</summary>
+        public IReadOnlyList<SuitesSuppressionPcV2.Suite> Suites { get; init; } = [];
     }
 
     /// <summary>Une annonce BODACC (<paramref name="Bodacc"/>) ou une publicité JAL déjà envoyée d'un évènement supprimé, et ce que son annonce de
@@ -365,42 +367,6 @@ internal static class EvenementsSaisisPcV2
     }
 
     /// <summary>Le nombre de lignes de <paramref name="table"/> que <paramref name="condition"/> retient ; 0 si la table ou une colonne manque.</summary>
-    /// <summary>
-    /// Les suites EDI que la suppression de <paramref name="e"/> écrirait dans RIG v2 (voir PreparerSuppressionAsync), en mots ; null s'il n'y en a pas :
-    /// des mentions d'office (EDI_MOF de l'évènement survenu), un code jugement Banque de France (R_CODEEVEPRO_CODE_JGT_BDF ni vide ni « 000 », sur un
-    /// survenu à texte narratif, PC non extérieure ; sans texte narratif RIG v2 n'écrit rien, il prévient la hotline), une mention de type « S » de son
-    /// code, ou des notifications aux greffes extérieurs (NOTIFICATION_JUD_XML de l'évènement d'une PC). Une base sans ces tables ou colonnes : null.
-    /// </summary>
-    private static async Task<string?> SuitesEdiAsync(GesteEnCours geste, ProcedureLue p, Evenement e, CancellationToken ct)
-    {
-        var id = e.Id;
-        if (e.Survenu)
-        {
-            var mentions = await CompterAsync(geste, "v2.EDI_MOF", ["EDIMOF_ID_EVEPRO"], "EDIMOF_ID_EVEPRO = @id", ct, new SqlParameter("@id", id));
-            if (mentions > 0) return mentions == 1 ? "une mention d'office (EDI_MOF)" : $"{mentions} mentions d'office (EDI_MOF)";
-            var colCode = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct);
-            if (colCode.Contains("R_CODEEVEPRO_TYPE_MENTION")
-                && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEEVEPRO_TYPE_MENTION FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
-                       new SqlParameter("@c", e.Code)) is string type && type.Trim() == "S")
-                return $"un code {e.Code} à mention d'office de type « S »";
-            if (colCode.Contains("R_CODEEVEPRO_CODE_JGT_BDF") && (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_TEXTE_NARRATIF")
-                && (!p.Pc || !await ExterieureAsync(geste, p.Id, ct))
-                && await RelancesRsurv.Scalaire(geste, """
-                       SELECT c.R_CODEEVEPRO_CODE_JGT_BDF FROM v2.EVENEMENT_PROCEDURE AS ev JOIN v2.CODE_EVE_PRO AS c ON c.R_CODEEVEPRO_VALEUR = ev.EVNPR_CODE_EVE_PRO
-                       WHERE ev.EVNPR_ID_EVNPR = @id AND LTRIM(RTRIM(REPLACE(REPLACE(ISNULL(ev.EVNPR_TEXTE_NARRATIF, ''), CHAR(13), ''), CHAR(10), ''))) <> ''
-                       """, ct, new SqlParameter("@id", id)) is string bdf && bdf.Trim() is { Length: > 0 } codeBdf && codeBdf != "000")
-                return $"un code jugement Banque de France ({codeBdf}) à annuler (EDI_BDF)";
-        }
-        var notifications = p.Pc ? await CompterAsync(geste, "v2.NOTIFICATION_JUD_XML", ["NTFJUDXML_ID_EVNPR"], "NTFJUDXML_ID_EVNPR = @id", ct, new SqlParameter("@id", id)) : 0;
-        return notifications > 0 ? $"{notifications} notification{(notifications > 1 ? "s" : "")} aux greffes des établissements extérieurs (NOTIFICATION_JUD_XML)" : null;
-    }
-
-    /// <summary>La PC <paramref name="idPc"/> est-elle extérieure (PRCLL_EXTERIEUR) ? Une base sans la colonne : non.</summary>
-    private static async Task<bool> ExterieureAsync(GesteEnCours geste, int idPc, CancellationToken ct)
-        => (await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct)).Contains("PRCLL_EXTERIEUR")
-           && await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(int, ISNULL(PRCLL_EXTERIEUR, 0)) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @p", ct,
-                  new SqlParameter("@p", idPc)) is int n && n == 1;
-
     private static async Task<int> CompterAsync(GesteEnCours geste, string table, string[] colonnesRequises, string condition, CancellationToken ct,
                                                 params SqlParameter[] parametres)
     {
@@ -419,6 +385,7 @@ internal static class EvenementsSaisisPcV2
     {
         var supprimes = new List<Evenement> { cible };
         var annulations = new List<AnnonceEnvoyee>();
+        var suites = new List<SuitesSuppressionPcV2.Suite>();
         // DeleteEPLies (ETP_EVENEMENT.cs:438-530) : les évènements que la cible a créés (EVNPR_NUMERO_SOURCE_EP_LIE), puis les leurs (SupprEPAutomatique) ;
         // 15 tours au plus, comme TentativesMax.
         for (var tour = 0; avecLies && tour < 15; tour++)
@@ -472,20 +439,19 @@ internal static class EvenementsSaisisPcV2
             if (e.Code is "SUPBOD" or "SUPJAL")
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car il a été créé suite à la suppression d'une étape d'évènement avec " +
                                                     $"{(e.Code == "SUPBOD" ? "BODACC" : "publicité JAL")}. Veuillez contacter Amitel si vous souhaitez vraiment le supprimer."));
-            // Les SUITES EDI de la suppression, que RIG v2 écrit à la sauvegarde (OPE_PROCEDURE_COLLECTIVE.cs:1013-1040 et :1121-1172 ; OPE_PREVENTION.cs:530-568) :
+            // Les SUITES EDI de la suppression, que RIG v2 écrit à la sauvegarde (OPE_PROCEDURE_COLLECTIVE.cs:1013-1052 et :1121-1172 ; OPE_PREVENTION.cs:530-568) :
             // les mentions d'office de l'évènement (EDI_MOF.EDIMOF_EP_SUPPRIME, et l'édition PRCS_SUPM d'une mention déjà générée), son annulation à la Banque
-            // de France (EDI_BDF, action « A », débiteurs autres compris) et la suppression de ses notifications aux greffes des établissements extérieurs
-            // (SupprNotifEtbExt, ProcedureCollective.cs:6199-6240). La V3 ne les écrit pas encore (dit au chef, lot 30c) : plutôt que de supprimer
-            // l'évènement sans elles, « Supprimer l'évènement » passe en rouge.
-            if (await SuitesEdiAsync(geste, p, e, ct) is { } suites)
-                return (null, Rouge(ChampSupprimer, $"{Majuscule(quoi)} a {suites} : RIG v2 en écrit la suppression avec celle de l'évènement, ce que la V3 ne fait pas " +
-                                                    "encore. Rien n'est supprimé : faites cette suppression dans RIG v2."));
+            // de France (EDI_BDF, action « A », débiteurs autres compris) et ses notifications de suppression aux greffes des établissements extérieurs
+            // (SupprNotifEtbExt, ProcedureCollective.cs:6199-6240). Décidées ici, avant toute écriture (SuitesSuppressionPcV2, lot 48 du 10/12/2026).
+            var (suite, refusSuite) = await SuitesSuppressionPcV2.PreparerAsync(geste, p, e, ct);
+            if (refusSuite is not null) return (null, Rouge(ChampSupprimer, refusSuite));
+            suites.Add(suite!);
             // Une annonce DÉJÀ ENVOYÉE (bordereau) : son évènement SUPBOD ou SUPJAL et son annonce de suppression (OPE_BODACC.cs:518-547, OPE_PUBLICITE.cs:628-660).
             var (envoyees, refusEnvoyee) = await AnnoncesEnvoyeesAsync(geste, p, e, quoi, ct);
             if (refusEnvoyee is not null) return (null, refusEnvoyee);
             annulations.AddRange(envoyees);
         }
-        return (new(cible, null, null, [], [], supprimes) { Annulations = annulations }, null);
+        return (new(cible, null, null, [], [], supprimes) { Annulations = annulations, Suites = suites }, null);
     }
 
     /// <summary>
