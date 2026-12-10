@@ -1,0 +1,244 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace RigV3.RechercheNationale;
+
+/// <summary>
+/// L'INDEX NATIONAL DU PILOTE (plan-d1422f81, lot 1, 10/12/2026) : sa definition (analyseurs, champs) et LA requete qui
+/// l'interroge. Mode d'emploi et mesures : docs/recherche-nationale.md.
+///
+/// Ce fichier ne depend que de System.Text.Json : le chargement (ChargementIndex.cs), le banc (tests/RechercheNationaleCheck)
+/// et la route du serveur (lot 2) le compilent tel quel (Compile Include ... Link), pour que tous cherchent de la MEME facon.
+///
+/// LA SOUPLESSE est dans l'index, pas dans l'ecran :
+///  - minuscules, sans accents (asciifolding), ponctuation ignoree (« S.A.R.L. » = « sarl », « L'Aeroport » = « l aeroport ») ;
+///  - mots dans le desordre : chaque mot est cherche pour lui-meme (operateur « et »), pas une phrase ;
+///  - debut de mot : champ « texte.debut », decoupe en debuts de 1 a 20 lettres (edge n-gram) a l'indexation seulement ;
+///  - fautes : 1 ou 2 selon la longueur du mot (fuzziness AUTO : 0 jusqu'a 2 lettres, 1 de 3 a 5, 2 au-dela) ;
+///  - numeros (SIREN, SIRET, n de gestion, n de dossier) : champ « numeros », compacte (lettres et chiffres seuls),
+///    « 552 100 554 » = « 552100554 » ; debut de numero a partir de 3 signes ;
+///  - abreviations equivalentes : St = Saint, Ste = Sainte ou Societe, Cie = Compagnie, Ets = Etablissements.
+/// LE CLASSEMENT : exact, puis debut de mot, puis approchant (paliers de score qu'aucune pertinence ne franchit) ; dans un
+/// palier, le libelle identique a la recherche, puis la pertinence du libelle (BM25, mots entiers et debuts de mot), puis a
+/// egalite l'ordre des types (entreprise, etablissement, dirigeant, partie, dossier). Chaque resultat dit son palier
+/// (<see cref="Correspondance"/>, lu dans matched_queries).
+/// </summary>
+public static class AnalyseurIndex
+{
+    public const string Index = "rig-national";
+
+    /// <summary>Version de la definition : ecrite dans le _meta de l'index ; un index d'une autre version est recharge.</summary>
+    public const int Version = 3;
+
+    /// <summary>Les types de fiche (champ « type »).</summary>
+    public const string Entreprise = "entreprise", Etablissement = "etablissement", Partie = "partie", Dirigeant = "dirigeant",
+                        DossierJudiciaire = "dossier_judiciaire";
+
+    /// <summary>Les paliers du classement (champ « correspondance » d'un resultat).</summary>
+    public const string Exact = "exact", Debut = "debut", Approchant = "approchant";
+
+    // Les paliers : un resultat exact passe devant tout debut de mot, qui passe devant tout approchant. La pertinence ajoutee
+    // (BM25 du champ texte, quelques dizaines par mot) reste sous l'ecart entre deux paliers.
+    private const double PalierExact = 10_000, PalierDebut = 1_000, LibelleIdentique = 500;
+
+    // A score egal (meme libelle), l'ordre des types : l'entreprise, puis ses etablissements, le dirigeant, la partie, le
+    // dossier judiciaire. Des dixiemes de point : ils ne departagent que des egalites, jamais deux pertinences differentes.
+    // fix-ok: sans eux l'ordre des fiches de meme libelle etait arbitraire (banc du 10/12/2026 : « stephane girollet » rendait
+    // 5 parties avant le dirigeant au rechargement suivant, l'etablissement passait devant son entreprise).
+    private static readonly (string Type, double Bonus)[] OrdreDesTypes =
+        [(Entreprise, 0.5), (Etablissement, 0.4), (Dirigeant, 0.3), (Partie, 0.2), (DossierJudiciaire, 0.1)];
+
+    /// <summary>Les abreviations equivalentes, dans les deux sens (apres pliage : minuscules sans accents).</summary>
+    public static readonly string[] Synonymes =
+    [
+        "st, saint", "ste, sainte", "sts, saints", "stes, saintes", "ste, societe", "cie, compagnie", "ets, etablissements",
+    ];
+
+    /// <summary>Les champs rendus par une recherche (le texte cherche et les numeros compactes ne sont pas gardes dans _source).</summary>
+    public static readonly string[] ChampsRendus = ["greffe", "type", "libelle", "siren", "numero", "adresse", "codePostal", "ville", "table", "id"];
+
+    /// <summary>La creation de l'index : reglages (analyseurs) et champs. Un seul fragment (shard) : 8,6 M fiches tiennent
+    /// largement ; aucune replique : un seul noeud. Le rafraichissement est coupe pendant le chargement (ChargementIndex).</summary>
+    public static string Creation()
+    {
+        var ponctuation = new JsonArray(". => ", "' => \\u0020", "’ => \\u0020", "` => \\u0020");
+        var corps = new JsonObject
+        {
+            ["settings"] = new JsonObject
+            {
+                ["number_of_shards"] = 1,
+                ["number_of_replicas"] = 0,
+                ["analysis"] = new JsonObject
+                {
+                    ["char_filter"] = new JsonObject
+                    {
+                        // « . » disparait (S.A.R.L. -> sarl), l'apostrophe separe (L'Aeroport -> l aeroport).
+                        ["rig_ponctuation"] = new JsonObject { ["type"] = "mapping", ["mappings"] = ponctuation },
+                        // Un numero : lettres et chiffres seuls (« 552 100 554 » -> 552100554, « 2015 OR 00001 » -> 2015or00001).
+                        ["rig_compacte"] = new JsonObject { ["type"] = "pattern_replace", ["pattern"] = "[^\\p{L}\\p{N}]", ["replacement"] = "" },
+                    },
+                    ["filter"] = new JsonObject
+                    {
+                        ["rig_synonymes"] = new JsonObject { ["type"] = "synonym", ["expand"] = true, ["synonyms"] = new JsonArray(Synonymes.Select(s => (JsonNode)s!).ToArray()) },
+                        ["rig_debut"] = new JsonObject { ["type"] = "edge_ngram", ["min_gram"] = 1, ["max_gram"] = 20, ["preserve_original"] = true },
+                        ["rig_debut_numero"] = new JsonObject { ["type"] = "edge_ngram", ["min_gram"] = 3, ["max_gram"] = 20, ["preserve_original"] = true },
+                    },
+                    ["analyzer"] = new JsonObject
+                    {
+                        ["rig_texte"] = Analyseur("standard", "rig_ponctuation", "lowercase", "asciifolding", "rig_synonymes"),
+                        ["rig_debut"] = Analyseur("standard", "rig_ponctuation", "lowercase", "asciifolding", "rig_synonymes", "rig_debut"),
+                        ["rig_numero"] = Analyseur("keyword", "rig_compacte", "lowercase", "asciifolding"),
+                        ["rig_numero_debut"] = Analyseur("keyword", "rig_compacte", "lowercase", "asciifolding", "rig_debut_numero"),
+                    },
+                    ["normalizer"] = new JsonObject
+                    {
+                        ["rig_plie"] = new JsonObject { ["type"] = "custom", ["char_filter"] = new JsonArray("rig_ponctuation"), ["filter"] = new JsonArray("lowercase", "asciifolding") },
+                    },
+                },
+            },
+            ["mappings"] = new JsonObject
+            {
+                ["dynamic"] = "strict",
+                ["_meta"] = new JsonObject { ["version"] = Version, ["charge"] = false },
+                ["_source"] = new JsonObject { ["excludes"] = new JsonArray("texte", "numeros") },
+                ["properties"] = new JsonObject
+                {
+                    ["greffe"] = Mot(),
+                    ["type"] = Mot(),
+                    ["table"] = Mot(),
+                    ["id"] = new JsonObject { ["type"] = "long" },
+                    ["libelle"] = new JsonObject
+                    {
+                        ["type"] = "text", ["analyzer"] = "rig_texte",
+                        ["fields"] = new JsonObject
+                        {
+                            ["exact"] = new JsonObject { ["type"] = "keyword", ["normalizer"] = "rig_plie", ["ignore_above"] = 256 },
+                            // Pour la pertinence des debuts de mot (le libelle seul, sans les numeros de « texte »).
+                            ["debut"] = new JsonObject { ["type"] = "text", ["analyzer"] = "rig_debut", ["search_analyzer"] = "rig_texte" },
+                        },
+                    },
+                    ["siren"] = Mot(),
+                    ["numero"] = Mot(),
+                    ["adresse"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
+                    ["codePostal"] = Mot(),
+                    ["ville"] = Mot(),
+                    // Ce qui est cherche : le libelle, les autres noms de la fiche et ses numeros.
+                    ["texte"] = new JsonObject
+                    {
+                        ["type"] = "text", ["analyzer"] = "rig_texte",
+                        ["fields"] = new JsonObject { ["debut"] = new JsonObject { ["type"] = "text", ["analyzer"] = "rig_debut", ["search_analyzer"] = "rig_texte" } },
+                    },
+                    ["numeros"] = new JsonObject
+                    {
+                        ["type"] = "text", ["analyzer"] = "rig_numero",
+                        ["fields"] = new JsonObject { ["debut"] = new JsonObject { ["type"] = "text", ["analyzer"] = "rig_numero_debut", ["search_analyzer"] = "rig_numero" } },
+                    },
+                },
+            },
+        };
+        return corps.ToJsonString();
+
+        static JsonObject Mot() => new() { ["type"] = "keyword" };
+        static JsonObject Analyseur(string decoupe, string filtreCaracteres, params string[] filtres) => new()
+        {
+            ["type"] = "custom", ["tokenizer"] = decoupe,
+            ["char_filter"] = new JsonArray(filtreCaracteres),
+            ["filter"] = new JsonArray(filtres.Select(f => (JsonNode)f!).ToArray()),
+        };
+    }
+
+    /// <summary>LA requete de la recherche nationale : <paramref name="texte"/> tel que tape, les <paramref name="taille"/>
+    /// premiers resultats, limites aux <paramref name="greffes"/> autorises (le filtre des droits, pose par le SERVEUR ;
+    /// null = aucun filtre, pour l'outil et le banc).</summary>
+    public static string Requete(string texte, int taille, IReadOnlyCollection<string>? greffes = null)
+    {
+        var q = texte.Trim();
+        var paliers = new JsonArray
+        {
+            // Exact : chaque mot tel quel (apres pliage), ou un numero entier.
+            Palier(PalierExact, Exact, Match("texte", q, et: true), Match("numeros", q)),
+            // Debut : chaque mot est le debut d'un mot de la fiche, ou le debut d'un numero.
+            Palier(PalierDebut, Debut, Match("texte.debut", q, et: true), Match("numeros.debut", q)),
+            // Approchant : chaque mot a 1 ou 2 fautes pres.
+            Palier(0, Approchant, Match("texte", q, et: true, flou: true)),
+        };
+        var requete = new JsonObject
+        {
+            ["bool"] = new JsonObject
+            {
+                ["must"] = new JsonArray(new JsonObject { ["bool"] = new JsonObject { ["should"] = paliers, ["minimum_should_match"] = 1 } }),
+                // Pertinence dans un palier (n'ajoute aucun resultat : « must » decide de ce qui sort). Elle porte sur le LIBELLE
+                // affiche, pas sur « texte » : les numeros que « texte » porte en plus (SIREN, n de gestion) allongeaient celui de
+                // l'entreprise et la faisaient passer derriere ses etablissements (mesure du 10/12/2026). Mots entiers (a une
+                // faute pres) et debuts de mot : « imprim forezi » met « IMPRIMERIE FOREZIENNE » devant « SAS IMPRIMERIE ... ».
+                ["should"] = new JsonArray(
+                    new JsonNode[]
+                    {
+                        Match("libelle", q, et: false, flou: true),
+                        Match("libelle.debut", q),
+                        Constant(new JsonObject { ["term"] = new JsonObject { ["libelle.exact"] = q } }, LibelleIdentique),
+                    }.Concat(OrdreDesTypes.Select(t => (JsonNode)Constant(new JsonObject { ["term"] = new JsonObject { ["type"] = t.Type } }, t.Bonus))).ToArray()),
+            },
+        };
+        if (greffes is not null)
+            requete["bool"]!["filter"] = new JsonArray(new JsonObject { ["terms"] = new JsonObject { ["greffe"] = new JsonArray(greffes.Select(g => (JsonNode)g!).ToArray()) } });
+        return new JsonObject
+        {
+            ["size"] = taille,
+            ["_source"] = new JsonArray(ChampsRendus.Select(c => (JsonNode)c!).ToArray()),
+            ["query"] = requete,
+        }.ToJsonString();
+
+        static JsonObject Constant(JsonObject filtre, double boost) =>
+            new() { ["constant_score"] = new JsonObject { ["filter"] = filtre, ["boost"] = boost } };
+        static JsonObject Palier(double boost, string nom, params JsonObject[] clauses) => new()
+        {
+            ["constant_score"] = new JsonObject
+            {
+                ["filter"] = new JsonObject { ["bool"] = new JsonObject { ["should"] = new JsonArray(clauses), ["minimum_should_match"] = 1 } },
+                ["boost"] = boost,
+                ["_name"] = nom,
+            },
+        };
+        static JsonObject Match(string champ, string q, bool et = false, bool flou = false)
+        {
+            var m = new JsonObject { ["query"] = q };
+            if (et) m["operator"] = "and";
+            if (flou) m["fuzziness"] = "AUTO";
+            return new JsonObject { ["match"] = new JsonObject { [champ] = m } };
+        }
+    }
+
+    /// <summary>Le palier d'un resultat, d'apres les clauses nommees qu'il a satisfaites (matched_queries).</summary>
+    public static string Correspondance(IEnumerable<string> clauses)
+    {
+        var c = clauses as ICollection<string> ?? clauses.ToList();
+        return c.Contains(Exact) ? Exact : c.Contains(Debut) ? Debut : Approchant;
+    }
+
+    /// <summary>Un resultat lu dans la reponse d'une recherche.</summary>
+    public sealed record Resultat(string Id, double Score, string Correspondance, string Greffe, string Type, string Libelle,
+                                  string? Siren, string? Numero, string? Adresse, string? CodePostal, string? Ville, string Table, long IdOrigine);
+
+    /// <summary>Les resultats d'une reponse de _search, dans l'ordre.</summary>
+    public static IReadOnlyList<Resultat> Lire(JsonElement reponse)
+    {
+        var liste = new List<Resultat>();
+        foreach (var h in reponse.GetProperty("hits").GetProperty("hits").EnumerateArray())
+        {
+            var s = h.GetProperty("_source");
+            var clauses = h.TryGetProperty("matched_queries", out var mq) ? mq.EnumerateArray().Select(x => x.GetString()!).ToList() : [];
+            liste.Add(new Resultat(h.GetProperty("_id").GetString()!, h.GetProperty("_score").GetDouble(), Correspondance(clauses),
+                Texte(s, "greffe") ?? "", Texte(s, "type") ?? "", Texte(s, "libelle") ?? "", Texte(s, "siren"), Texte(s, "numero"),
+                Texte(s, "adresse"), Texte(s, "codePostal"), Texte(s, "ville"), Texte(s, "table") ?? "",
+                s.TryGetProperty("id", out var id) ? id.GetInt64() : 0));
+        }
+        return liste;
+
+        static string? Texte(JsonElement s, string nom) => s.TryGetProperty(nom, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    }
+
+    /// <summary>L'identifiant d'une fiche dans l'index : greffe, table et cle d'origine (« RECETTE-ENTREPRISE-1811 »).
+    /// Recharger la meme ligne remplace sa fiche au lieu d'en ajouter une.</summary>
+    public static string IdFiche(string greffe, string table, long id) => $"{greffe}-{table}-{id}";
+}
