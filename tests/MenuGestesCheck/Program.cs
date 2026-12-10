@@ -251,6 +251,19 @@ sansFiche = [.. sansFiche, "PROC_CREANCESCLI"];
 // MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
 // sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
 sansFiche = [.. sansFiche, "PROC_REPRIPM"];
+// Même cause (lot 22 du plan-0b5d53ce, 09/12/2026) : « Lettres-chèques groupées » (PROC_LCGROUPEES) n'a pas de fiche proc_lcgroupees.md ; c'est le
+// menu Expresso LCGROUPEES (frmLeft.frm:759-762), frmLCGroupees.frm.
+sansFiche = [.. sansFiche, "PROC_LCGROUPEES"];
+// De même « Suivi des encaissements » (PROC_SUIVIENCAISS, menu Expresso SUIVIENCAISS, frmLeft.frm:972-975, frmSuiviEncaiss.frm) et « Chèques émis
+// perdus » (PROC_ENCPERDUS, menu ENCPERDUS, frmLeft.frm:779-782, frmEncRemisRates.frm) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_SUIVIENCAISS", "PROC_ENCPERDUS"];
+// De même « LC des clients en compte » (PROC_LCCLTCPTE, menu Expresso LCCLTCPTE, frmLeft.frm:775-778, frmLCCltComptes.frm).
+sansFiche = [.. sansFiche, "PROC_LCCLTCPTE"];
+// De même « Encaissements non utilisés » (PROC_NONUTIL, menu Expresso NONUTIL, frmLeft.frm:925-928, frm_EncmtNonUtilise.frm).
+sansFiche = [.. sansFiche, "PROC_NONUTIL"];
+// De même « État d'une affaire » (PROC_ETATAFFAIRE, frmEtatAffaire.frm, ouvert par MnuEtatAffaire de FrmGestionGene.frm:4261-4298 ; frmLeft.frm:472
+// ne fait que le déclarer) : aucun menu Expresso ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
 
 if (Directory.Exists(fiches))
 {

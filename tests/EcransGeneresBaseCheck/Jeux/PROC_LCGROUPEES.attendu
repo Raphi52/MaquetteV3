@@ -1,0 +1,2 @@
+# « Lettres-chèques groupées » s'ouvre sans liste : RIG v2 ne charge rien sans client divers (« Vous n'avez pas sélectionné de client ! »,
+# frmLCGroupees.frm:654-658). Aucune ligne ici ; le jumeau (un client divers choisi) : PROC_LCGROUPEES.recherches.

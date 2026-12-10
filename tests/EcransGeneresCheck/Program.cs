@@ -318,10 +318,11 @@ try
     Exiger(Proc() is { Code: "PROC_PREAUD" }, $"« Essayer » la touche de la preparation d'audience ouvre son ecran ({Proc()?.Code})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_FCLIENT") == "PROC_FCLIENT",
         $"une procedure hors operation s'essaie dans son propre ecran (PROC_FCLIENT : {EcranCorrespondances.EcranV3De("PROC_FCLIENT")})");
-    // Un ecran retire de la V3 le 03/12/2026 : ses touches sont « supprimees », avec la raison, et ne s'essaient nulle part.
-    var toucheCaisse = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Journal de caisse");
+    // Un ecran retire de la V3 le 03/12/2026 : ses touches sont « supprimees », avec la raison, et ne s'essaient nulle part. (L'exemple
+    // etait le « Journal de caisse », remis au menu par le lot 22 du plan-0b5d53ce le 09/12/2026 : les « Rejets des Kbis XML » restent retires.)
+    var toucheCaisse = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Rejets des Kbis XML");
     Exiger(toucheCaisse is { EcranV3: null, Statut: StatutsCorrespondance.Supprimee, Explication: EcranCorrespondances.RaisonRetire },
-        $"la touche du « Journal de caisse », ecran retire, est supprimee avec sa raison ({toucheCaisse?.Statut} : {toucheCaisse?.Explication})");
+        $"la touche des « Rejets des Kbis XML », ecran retire, est supprimee avec sa raison ({toucheCaisse?.Statut} : {toucheCaisse?.Explication})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_ACTRET") == "PROC_ACTRET",
         $"rangee par l'operation DAS, la retention d'actes s'essaie dans son propre ecran (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
 }

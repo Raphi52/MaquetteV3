@@ -1,0 +1,52 @@
+# Les gestes de EcrivainJournalCaisse (« Journal de caisse », PROC_JCAISSE), sur PROC_JCAISSE.sql. Source : frmJournalCaisse.frm,
+# m_LancerCrystal (:346-388) et m_PreparerRecordset (:390-449) : le journal posé dans la file des éditions, sans écriture dans les
+# encaissements. RIG v2 relance sa requête à l'impression : l'état porte TOUS les encaissements des critères, pas les lignes envoyées (que
+# l'écran coupe à 200), et sa REQUETE est celle de m_PreparerRecordset au mot près. Les gestes jouent sur février 2024, qu'aucun autre jeu
+# n'emploie (le jour du banc reçoit les encaissements des autres jeux). Chaque refus a son jumeau.
+#
+# 1. Aucun encaissement dans la période (« Aucun encaissement ne correspond aux critères saisis. », :376-380). Jumeau accepté : bloc 3.
+geste: Agir Imprimer
+ids:
+valeur: Période = 01/01/2001|01/01/2001
+resultat: refuse
+message: Aucun encaissement ne correspond aux critères saisis.
+---
+# 2. Un tri inconnu : le champ en rouge. Jumeau accepté : bloc 3 (par utilisateur, le défaut).
+geste: Agir Imprimer
+ids: 2300210
+valeur: Période = 05/02/2024|07/02/2024
+valeur: Tri = Par couleur
+resultat: refuse
+message: « Tri » : Par utilisateur, Par mode de paiement, Par montant ou Par date.
+erreur: Tri = « Tri » : Par utilisateur, Par mode de paiement, Par montant ou Par date.
+---
+# 3. Le journal du 05 au 07/02/2024, trié par utilisateur (Expresso_JCaisse.rpt), tout utilisateur. L'écran n'envoie qu'UNE ligne (2300210) :
+# l'état porte les TROIS encaissements des critères -- 2300202 (espèces ventilées deux fois, compté une fois, 50,05), 2300210 (1 234,56) et
+# 2300211 (12,34) : 1 296,95. ÉCARTÉS comme par RIG v2 : 2300203 (remboursement, case décochée), 2300204 (sans affaire), 2300205 (sans
+# ventilation), 2300206 (mode inconnu), 2300212 (le 08/02). La REQUETE : les bornes « 2024-02-05 00:00:00 » et « 2024-02-07 23:59:59 ».
+geste: Agir Imprimer
+ids: 2300210
+valeur: Période = 05/02/2024|07/02/2024
+resultat: fait
+contient: Journal de caisse du 05/02/2024 au 07/02/2024 (tout utilisateur) : 3 encaissements,
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JCAISSE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_JCaisse.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="3"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="1296.95"%' AND DMNED_PARAMETRE_GENERATION LIKE '%where  ENCMT_DATE_ENCAISSEMENT &lt;= ''2024-02-07 23:59:59'' AND R_MODEPAIEME_TYPE &lt;&gt; ''REG'' AND R_MODEPAIEME_TYPE &lt;&gt; ''RBT'' and ENCMT_DATE_ENCAISSEMENT &gt;= ''2024-02-05 00:00:00'' order by encmt_montant"%' => 1
+---
+# 4. Le même journal pour l'utilisateur banc.l13.caisse2 : son UTLST_ID_UTLST (IdV2 2300292) dans la REQUETE (:430-437) ; 2300210 seul
+# (2300203, à lui aussi, est un remboursement). Jumeau : bloc 3 (tout utilisateur).
+geste: Agir Imprimer
+ids: 2300210
+valeur: Période = 05/02/2024|07/02/2024
+valeur: Utilisateur = banc.l13.caisse2
+resultat: fait
+contient: Journal de caisse du 05/02/2024 au 07/02/2024 (utilisateur : banc.l13.caisse2) : 1 encaissement,
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JCAISSE' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="1"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="1234.56"%' AND DMNED_PARAMETRE_GENERATION LIKE '% and ENCMT_ID_UTLST = 2300292 order by encmt_montant"%' => 1
+---
+# 5. Les remboursements seuls, triés par date (Expresso_JCaisseParMontant.rpt) : 2300203 (-20,00), la clause RBT et le tri par jour de RIG v2.
+geste: Agir Imprimer
+ids: 2300210
+valeur: Période = 05/02/2024|07/02/2024
+valeur: Remboursements = Oui
+valeur: Tri = Par date
+resultat: fait
+contient: : 1 encaissement,
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JCAISSE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_JCaisseParMontant.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="-20.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '% AND R_MODEPAIEME_TYPE &lt;&gt; ''REG'' AND R_MODEPAIEME_TYPE = ''RBT''%' AND DMNED_PARAMETRE_GENERATION LIKE '% order by YEAR(ENCMT_DATE_ENCAISSEMENT), MONTH(ENCMT_DATE_ENCAISSEMENT), DAY(ENCMT_DATE_ENCAISSEMENT),encmt_montant"%' => 1

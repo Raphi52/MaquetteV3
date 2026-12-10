@@ -994,6 +994,28 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Geste')).toHaveLength(0)
     })
 
+    // Lot 22 du plan-0b5d53ce (09/12/2026) : un Etat dont l'ecrivain relit TOUTES les lignes de ses parametres (ParametresCherchent : le
+    // journal des ventes, le journal de caisse) imprime une liste coupee entiere, comme RIG v2 qui relance sa requete (frmJournalVente.frm,
+    // cmdImprimer_Click) : le geste part avec les parametres, l'ecrivain dit combien de lignes il a mises dans l'etat.
+    it('liste coupee, ecrivain qui relit ses parametres : « Imprimer » part quand meme, avec les parametres', async () => {
+      const journal = descripteur({
+        forme: 'Etat', titre: 'Journal des ventes', gestes: ['Imprimer'], groupes: ['Articles facturés'], parametresCherchent: true,
+        colonnes: [champ('Article')], parametres: [champ('Période', 'Periode')],
+      })
+      const pont = installerFauxPont({
+        'EcranGenere.Lignes': () => base([ligne('2300401', 'Articles facturés'), ligne('2300402', 'Articles facturés')],
+          { message: 'Les 2 premières lignes sur 2275.', plafonnees: ['Articles facturés'] }),
+        'EcranGenere.Geste': () => ({ fait: true, message: 'Journal de vente : 2275 articles, placé dans la file des éditions.', sansEcrivain: false, ids: ['9'] }),
+      })
+      const { container } = render(<EcranGenere descripteur={journal} />)
+      const o = outils(container)
+      await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(2))
+      fireEvent.click(o.bouton('Imprimer'))
+      await waitFor(() => expect(container.querySelector('.rig-eg-annonce')?.textContent).toBe('Journal de vente : 2275 articles, placé dans la file des éditions.'))
+      expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Geste')).toEqual(
+        [['EcranGenere.Geste', 'ECRAN_TEST', 'Articles facturés', 'Agir', 'Imprimer', ['2300401', '2300402'], {}]])
+    })
+
     // Controle final du lot 6 (26/11/2026) : l'Etat ne cherchait pas dans la base, et la periode ne filtrait que les lignes
     // chargees. Quand le lecteur cherche (vue.recherche), les PARAMETRES partent a la base -- les criteres de RIG v2, qui relance
     // sa requete a chaque saisie (proc_regjud.md:156-160) -- et la periode ne refiltre pas ce que la base a choisi.

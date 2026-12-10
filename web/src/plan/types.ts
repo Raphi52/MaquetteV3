@@ -226,7 +226,8 @@ export interface DescripteurEcranVue {
   /** Par lot : le champ par ligne qui designe un objet dont l'ecrivain reprend la saisie (la demande recue de l'INPI) : une ligne qui le
    *  porte part sans les champs obligatoires, l'ecrivain met en rouge ce que l'objet ne porte pas (DescripteurEcran.RepriseParLigne). */
   repriseParLigne?: string | null
-  /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce). */
+  /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce) ;
+   *  un Etat dont l'ecrivain relit toutes les lignes de ses parametres : une liste coupee s'imprime entiere (journaux Expresso, lot 22). */
   parametresCherchent?: boolean
 }
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */

@@ -243,7 +243,9 @@ public sealed record DescripteurEcran
     // cloture, cases entreprise : OPE_EXERCICES, OPE_ENTREPRISE) n'avaient pas de champ : une File n'a que son champ de recherche.
     /// <summary>Une <see cref="FormeEcran.File"/> dont les <see cref="Parametres"/> sont AUSSI les criteres de sa recherche dans la base (les
     /// criteres de l'etape de recherche de RIG v2, que le geste relit) : l'ecran les envoie a la recherche (EcranGenere.Chercher) et avec le
-    /// geste. Faux par defaut : les Parametres ne partent qu'avec le geste. Lot 5 du plan-0b5d53ce (Relances comptes annuels).</summary>
+    /// geste. Faux par defaut : les Parametres ne partent qu'avec le geste. Lot 5 du plan-0b5d53ce (Relances comptes annuels).
+    /// Un <see cref="FormeEcran.Etat"/> : son ecrivain relit TOUTES les lignes de ses Parametres (pas les lignes affichees) ; une liste coupee
+    /// au plafond du serveur s'imprime donc entiere, comme RIG v2 (web/src/ecrans/formes/FormeEtat.tsx). Lot 22 : journaux de l'Expresso.</summary>
     public bool ParametresCherchent { get; init; }
 
     /// <summary>Par lot : les champs PROPRES a chaque ligne de la grille, cle « Etape › Libelle » (GesteEcran.Cle) ; tous les autres se saisissent
