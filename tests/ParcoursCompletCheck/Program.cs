@@ -177,6 +177,13 @@ try
         await cmd.ExecuteNonQueryAsync();
     }
     Task<string> Journal() => Valeur("SELECT COUNT(*) FROM soc.Journal");
+    async Task<string> Commune(string sql)
+    {
+        await using var cn = new SqlConnection(Connexion(cles["commune"]));
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, cn);
+        return Convert.ToString(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    }
 
     // L'agent qui LIT les ecrans faits main : toutes les fonctions du greffe, Amitel et administrateur (en tete). Dans la base
     // du greffe et dans la base commune (les ecrans sans greffe, comme la supervision, jugent l'agent dans la commune).
@@ -236,7 +243,7 @@ try
         .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(ISondeEcran).IsAssignableFrom(t))
         .Select(t => (ISondeEcran)Activator.CreateInstance(t)!)
         .ToDictionary(s => s.Code, StringComparer.Ordinal);
-    var contexte = new ContexteSonde(client, greffe, jour, Valeur, Sql, Journal, ClientDe);
+    var contexte = new ContexteSonde(client, greffe, jour, Valeur, Sql, Journal, ClientDe, Commune);
     foreach (var s in sondes.Values.Where(s => s.Jeu is not null)) await Sql(s.Jeu!);
 
     // ============================================================ 4. LE PARCOURS

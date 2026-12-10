@@ -4,11 +4,25 @@ namespace RigV3.Contrats.EcransMain;
 // settings » pour y choisir son scanner, ceux qui ne marcheront pas en rouge avec la raison). Le lecteur :
 // Serveur/Socle/EcransMain/LectureScanners.cs ; le pont : Pont/EcranParametres.cs.
 
-/// <summary>L'adresse de la lecture : GET, les scanners déclarés pour le greffe (<see cref="ScannersGreffeLus"/>).</summary>
+/// <summary>Les adresses de l'écran « Paramètres ».</summary>
 public static class RoutesScanners
 {
+    /// <summary>GET : les scanners déclarés pour le greffe (<see cref="ScannersGreffeLus"/>).</summary>
     public const string Scanners = "/ecrans-main/{greffe}/scanners";
+
+    /// <summary>POST <see cref="ChoixScanner"/> : le scanner choisi, écrit dans la fiche RIG v2 de l'agent (<see cref="ScannerDefautV2"/>).</summary>
+    public const string ScannerDefaut = "/ecrans-main/{greffe}/scanners/defaut";
 }
+
+/// <summary>Le scanner que l'agent choisit : son nom de pilote (SCANR_NOM), vide pour n'en garder aucun.</summary>
+public sealed record ChoixScanner(string Nom);
+
+/// <summary>
+/// Ce que RIG v2 a retenu du choix : <paramref name="Ecrit"/> quand UTILISATEUR.UTLST_SCANNER_DEFAUT de l'agent porte le scanner
+/// (et UTLST_ID_SCANNER_DEFAUT son numéro dans SCANNER, <paramref name="IdScanner"/>, null s'il n'y est pas) ; sinon
+/// <paramref name="Motif"/> dit pourquoi la numérisation de RIG v2 garde l'ancien.
+/// </summary>
+public sealed record ScannerDefautV2(bool Ecrit, int? IdScanner, string? Motif);
 
 /// <summary>
 /// Un scanner de la table SCANNER de RIG v2 : son nom tel que le pilote le donne (SCANR_NOM, « DR-S150 JU410922:172.20.5.27 »),

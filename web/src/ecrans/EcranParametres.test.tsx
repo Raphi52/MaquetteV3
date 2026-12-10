@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { EcranParametres, type VueParametres } from './EcranParametres'
+import { EcranParametres, type ScannerChoisi, type VueParametres } from './EcranParametres'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -47,8 +47,11 @@ describe('EcranParametres', () => {
   })
 
   it('un clic choisit un scanner utilisable ; un scanner en rouge ne se choisit pas', async () => {
-    const pont = installerFauxPont({ 'EcranParametres.Scanners': () => vue, 'EcranParametres.ChoisirScanner': (nom) => nom })
-    render(<EcranParametres />)
+    const pont = installerFauxPont({
+      'EcranParametres.Scanners': () => vue,
+      'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: null }),
+    })
+    const { container } = render(<EcranParametres />)
     await waitFor(() => expect(options()).toHaveLength(4))
 
     fireEvent.click(options()[2]!)
@@ -59,6 +62,22 @@ describe('EcranParametres', () => {
     await waitFor(() => expect(options()[1]!.getAttribute('aria-checked')).toBe('true'))
     expect(pont.appels).toHaveBeenCalledWith('EcranParametres.ChoisirScanner', 'DR-S150 JUDICIAIRE:192.0.2.12')
     expect(options()[0]!.getAttribute('aria-checked')).toBe('false')
+    // Ecrit dans la fiche RIG v2 : aucun avertissement.
+    expect(container.querySelector('.rig-parametres__actuel [role="alert"]')).toBeNull()
+  })
+
+  it('le choix que RIG v2 n\'a pas pris : retenu quand meme, la raison sous « Votre scanner »', async () => {
+    const motif = 'Votre compte (banc) n\'existe pas dans RIG v2 pour ce greffe : la numérisation de RIG v2 ne connaîtra pas votre scanner.'
+    installerFauxPont({
+      'EcranParametres.Scanners': () => vue,
+      'EcranParametres.ChoisirScanner': (nom): ScannerChoisi => ({ choisi: nom as string, rigV2: motif }),
+    })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(options()).toHaveLength(4))
+
+    fireEvent.click(options()[1]!)
+    await waitFor(() => expect(container.querySelector('.rig-parametres__actuel [role="alert"]')!.textContent).toBe(motif))
+    expect(options()[1]!.getAttribute('aria-checked')).toBe('true')
   })
 
   it('le scanner retenu qui ne marche plus : son nom en rouge et la raison, a gauche', async () => {

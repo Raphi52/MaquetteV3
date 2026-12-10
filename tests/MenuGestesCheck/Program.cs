@@ -244,6 +244,11 @@ sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PRO
 // fix-ok: cause mesurée au banc MenuGestesCheck (lot 21 du plan-0b5d53ce, 05/12/2026) : « Balance des clients » (PROC_CLIBALANCE) n'a pas de fiche
 // (D:\RigApplication\Documentation\reference\proc\proc_clibalance.md absente) ; son outil VB6 est CLIBALANCE, frmBalanceClients.frm. Même cas que les outils du lot 15.
 sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (10/12/2026 : « Factures impayées (PROC_FIMP) existe bien dans RIG v2 » rouge) : fonction de RIG v2
+// SANS fiche. PROCESSUS_ET_FONCTIONALITE de RIG_DEV (SQL-DEV\DEV) porte PROCF_CODE_PROC = FIMP, PROCF_TYPE = DLL, PROCF_DLL = PROC_FIMP.dll,
+// « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
+// lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
+sansFiche = [.. sansFiche, "PROC_FIMP"];
 
 if (Directory.Exists(fiches))
 {

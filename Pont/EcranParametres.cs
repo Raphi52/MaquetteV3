@@ -17,9 +17,17 @@ public sealed record ScannerPropose(string Nom, string Libelle, string Groupe, s
 public sealed record VueParametres(ScannerPropose[] Scanners, string Choisi, string Mode, string? Message, string? EchecPoste);
 
 /// <summary>
+/// Le choix fait : le scanner retenu pour l'agent (<paramref name="Choisi"/>) et, quand sa fiche RIG v2 n'a pas pu le prendre,
+/// pourquoi (<paramref name="RigV2"/>, null s'il y est écrit ou sans serveur) : l'écran le dit, la numérisation de RIG v2
+/// garde alors l'ancien.
+/// </summary>
+public sealed record ScannerChoisi(string Choisi, string? RigV2);
+
+/// <summary>
 /// Pont de l'ecran « Parametres » (web/src/ecrans/EcranParametres.tsx), ecran NEUF de la V3 (demande du 09/12/2026 : « ajoute une vue
 /// settings » et y mettre le choix du scanner, ceux qui ne marcheront pas en rouge avec la raison). Il n'a pas de fiche dans RIG v2 :
-/// la V2 reglait le scanner par defaut dans la fiche de l'agent (UTILISATEUR.UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329).
+/// la V2 reglait le scanner par defaut dans la fiche de l'agent (UTILISATEUR.UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329),
+/// ou ce choix est aussi ecrit (demande du 10/12/2026).
 ///
 /// La liste reunit :
 ///   - les SCANNERS DU GREFFE, table SCANNER de RIG v2 (Serveur/Socle/EcransMain/LectureScanners.cs). En rouge : un scanner
@@ -27,7 +35,8 @@ public sealed record VueParametres(ScannerPropose[] Scanners, string Choisi, str
 ///     son nom, ne repond pas au ping, un scanner que Windows voit en panne sur ce poste ;
 ///   - les scanners INSTALLES SUR CE POSTE (Pont/ScannersDuPoste.cs) que le greffe ne declare pas : en rouge, « inconnus de RIG »
 ///     -- RIG v2 ne numerise qu'avec un scanner de la table --, plus la panne que Windows leur voit.
-/// Le scanner choisi est une preference de l'agent (AccueilEtat.Scanner), qui le suit d'un serveur RDS a l'autre. SANS serveur : les
+/// Le scanner choisi est une preference de l'agent (AccueilEtat.Scanner), qui le suit d'un serveur RDS a l'autre ; il est aussi
+/// ecrit dans sa fiche RIG v2 (UTLST_SCANNER_DEFAUT, <see cref="ChoisirAsync"/>), que la numerisation de RIG v2 relit. SANS serveur : les
 /// scanners de demonstration (adresses de documentation 192.0.2.x, jamais pingees), marques « exemple » par l'ecran.
 /// </summary>
 public static class EcranParametres
@@ -53,13 +62,33 @@ public static class EcranParametres
         => ScannersAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ScannersDuPoste.LireAsync, ScannersDuPoste.JoignablesAsync,
                          AccueilEtat.Charger().Scanner, CancellationToken.None);
 
-    /// <summary>Retient le scanner choisi (son nom de pilote) et rend celui qui est retenu.</summary>
+    /// <summary>Retient le scanner choisi (son nom de pilote), l'écrit dans la fiche RIG v2 de l'agent, et rend ce qui est retenu.</summary>
     [JSInvokable("EcranParametres.ChoisirScanner")]
-    public static string ChoisirScanner(string nom)
+    public static Task<ScannerChoisi> ChoisirScanner(string nom)
+        => ChoisirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, nom, AccueilEtat.MemoriserScanner, () => AccueilEtat.Charger().Scanner,
+                        CancellationToken.None);
+
+    /// <summary>
+    /// Le choix de <paramref name="nom"/> : retenu d'abord dans les préférences de l'agent (<paramref name="memoriser"/>, relu par
+    /// <paramref name="relire"/>), puis écrit dans sa fiche RIG v2 par le serveur (UTLST_SCANNER_DEFAUT,
+    /// Serveur/Socle/EcransMain/EcritureScannerDefaut.cs), pour que la numérisation de RIG v2 le prenne. Ce que RIG v2 n'a pas
+    /// retenu est dit (<see cref="ScannerChoisi.RigV2"/>) sans défaire le choix. Sans serveur (démonstration), il n'y a pas de RIG v2.
+    /// </summary>
+    public static async Task<ScannerChoisi> ChoisirAsync(ClientServeur? serveur, string? greffe, string nom, Action<string> memoriser,
+                                                         Func<string> relire, CancellationToken ct)
     {
-        AccueilEtat.MemoriserScanner(nom);
-        return AccueilEtat.Charger().Scanner;
+        memoriser(nom);
+        var choisi = relire();
+        if (serveur is null) return new ScannerChoisi(choisi, null);
+        var ecrit = await LectureEcransMain.LireAsync(serveur, greffe, "le scanner de votre fiche RIG v2", (s, g) =>
+            s.EnvoyerAsync<ChoixScanner, ScannerDefautV2>(RoutesEcransMain.Pour(RoutesScanners.ScannerDefaut, g), new ChoixScanner(choisi), ct));
+        return new ScannerChoisi(choisi, ecrit.Valeur is { } v
+            ? v.Motif
+            : $"{MotifRigV2NonEcrit} {ecrit.Message}");
     }
+
+    /// <summary>Le début de l'avertissement quand le serveur n'a pas pu écrire dans RIG v2 (panne, refus, aucun greffe).</summary>
+    public const string MotifRigV2NonEcrit = "RIG v2 n'a pas retenu ce scanner :";
 
     /// <summary>
     /// La vue : la liste du greffe <paramref name="greffe"/> lue sur <paramref name="serveur"/> (null : la demonstration), les scanners

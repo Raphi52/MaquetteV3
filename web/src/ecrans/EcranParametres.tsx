@@ -5,7 +5,8 @@
 // La liste vient du pont (Pont/EcranParametres.cs) : les scanners du greffe (table SCANNER de RIG v2), puis ceux que Windows connait
 // sur ce poste et que le greffe ne declare pas. Un scanner qui ne marchera pas -- desactive pour le greffe, muet sur le reseau, en
 // panne pour Windows, inconnu de RIG -- est en ROUGE, la raison en entier dessous, et un clic ne le choisit pas. Le scanner choisi
-// est une preference de l'agent (AccueilEtat.Scanner) : il le retrouve sur un autre serveur RDS.
+// est une preference de l'agent (AccueilEtat.Scanner) : il le retrouve sur un autre serveur RDS. Il est aussi ecrit dans sa fiche
+// RIG v2 (UTLST_SCANNER_DEFAUT) pour la numerisation de RIG v2 ; si elle ne l'a pas pris, la raison s'affiche sous « Votre scanner ».
 
 import { useCallback, useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -32,6 +33,14 @@ export interface VueParametres {
   echecPoste: string | null
 }
 
+/** Le choix fait (Pont/EcranParametres.cs, ScannerChoisi). */
+export interface ScannerChoisi {
+  /** Le scanner retenu pour l'agent. */
+  choisi: string
+  /** Pourquoi sa fiche RIG v2 ne l'a pas pris (la numerisation de RIG v2 garde l'ancien) ; null s'il y est ecrit. */
+  rigV2: string | null
+}
+
 /** Les groupes, dans l'ordre ou le pont les rend. */
 function parGroupe(scanners: ScannerPropose[]): [string, ScannerPropose[]][] {
   const groupes = new Map<string, ScannerPropose[]>()
@@ -43,6 +52,8 @@ export function EcranParametres() {
   // null pendant la lecture : les pings peuvent prendre une seconde et demie, on ne dit pas « aucun scanner » avant.
   const [vue, setVue] = useState<VueParametres | null>(null)
   const [choisi, setChoisi] = useState('')
+  // Ce que RIG v2 n'a pas retenu du dernier choix ; null avant tout choix ou quand sa fiche l'a pris.
+  const [rigV2, setRigV2] = useState<string | null>(null)
 
   const lire = useCallback(() => {
     setVue(null)
@@ -59,7 +70,10 @@ export function EcranParametres() {
 
   const choisir = (s: ScannerPropose) => {
     if (s.motif) return
-    void appeler<string>('EcranParametres.ChoisirScanner', s.nom).then(setChoisi)
+    void appeler<ScannerChoisi>('EcranParametres.ChoisirScanner', s.nom).then((r) => {
+      setChoisi(r.choisi)
+      setRigV2(r.rigV2)
+    })
   }
 
   const scanners = vue?.scanners ?? []
@@ -82,6 +96,7 @@ export function EcranParametres() {
                 {vue && !actuel && <span className="rig-parametres__alerte">Introuvable : ni le greffe ni ce poste ne le connaissent plus.</span>}
               </>
             )}
+          {rigV2 && <span className="rig-parametres__alerte" role="alert">{rigV2}</span>}
         </div>
         <div className="rig-criteres__actions">
           <button className="rig-bouton" onClick={lire} disabled={vue === null}>Chercher à nouveau</button>

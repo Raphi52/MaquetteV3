@@ -50,5 +50,8 @@ public sealed record PreuveSonde(bool Fait, bool Relu, string Detail);
 /// <param name="Sql">Du SQL joue sur la base du greffe (parametre @aujourdhui).</param>
 /// <param name="Journal">Le nombre de lignes du journal des gestes (soc.Journal).</param>
 /// <param name="ClientDe">Le client du pont au nom d'un autre compte Windows (cree par le Jeu de la sonde, admis dans le greffe).</param>
+/// <param name="Commune">Du SQL joue sur la BASE COMMUNE (le catalogue des greffes), sa premiere valeur rendue en texte : une sonde qui
+/// doit designer une autre base au catalogue (Sondes/Parametres.cs : une base RIG v2 jetable) la remet en etat avant de rendre.</param>
 public sealed record ContexteSonde(ClientServeur Client, string Greffe, DateTime Jour, Func<string, Task<string>> Valeur,
-                                   Func<string, Task> Sql, Func<Task<string>> Journal, Func<string, ClientServeur> ClientDe);
+                                   Func<string, Task> Sql, Func<Task<string>> Journal, Func<string, ClientServeur> ClientDe,
+                                   Func<string, Task<string>> Commune);

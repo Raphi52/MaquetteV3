@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3Desktop;
@@ -13,12 +14,17 @@ using RigV3Desktop.Pont;
 //   A. la lecture (LectureScanners) : la table SCANNER de RIG v2, activees ET desactivees, par libelle ; sans la table, aucun scanner ;
 //   B. la route, par le vrai serveur ; greffe absent -> 404 ;
 //   C. le pont (EcranParametres.ScannersAsync) : les regles du rouge sur la base, la demonstration, la panne ;
-//   D. les regles seules (Assembler, Correspond, AdresseDe), chacune avec son jumeau.
+//   D. les regles seules (Assembler, Correspond, AdresseDe), chacune avec son jumeau ;
+//   E. (10/12/2026) le choix ECRIT DANS LA FICHE RIG v2 de l'agent (EcritureScannerDefaut, route ScannerDefaut, pont ChoisirAsync) : sur
+//      une base V2 jetable que le catalogue designe, UTLST_SCANNER_DEFAUT et UTLST_ID_SCANNER_DEFAUT de l'agent, et rien d'autre ;
+//      base V2 absente, compte absent, nom trop long : rien d'ecrit, le motif ; sans serveur, rien d'ecrit.
 // Le poste et le ping sont SIMULES (fonctions passees au pont) : le banc ne depend ni des scanners de la machine ni du reseau.
 
-/// <summary>Ce que Program.cs prete au banc des scanners.</summary>
+/// <summary>Ce que Program.cs prete au banc des scanners (<paramref name="ExecuterCommune"/> : la base commune, son catalogue ;
+/// <paramref name="Agent"/> : le nom de session de l'agent du client et de <paramref name="Http"/>).</summary>
 internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[], Task> ExecuterSql, Action<bool, string> Verifier, string Connexion,
-                                    ClientServeur Client, HttpClient Http, JsonSerializerOptions Json, string Greffe, string GreffeAbsent)
+                                    ClientServeur Client, HttpClient Http, JsonSerializerOptions Json, string Greffe, string GreffeAbsent,
+                                    Func<string, (string Nom, object? Valeur)[], Task> ExecuterCommune, string Agent)
 {
     private Task Sql(string sql) => ExecuterSql(sql, []);
 
@@ -119,5 +125,111 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
             "regles : plusieurs raisons se disent toutes, dans l'ordre (reseau, puis Windows)");
         Exiger(EcranParametres.Assembler([new("Sans adresse", "S", true)], PosteVide, new Dictionary<string, bool>()).Single().Motif is null,
             "regles : un scanner active sans adresse ni panne connue reste utilisable (rien ne dit qu'il ne marchera pas)");
+
+        await JouerFicheRigV2Async();
+    }
+
+    // ---- E. Le choix ecrit dans la fiche RIG v2 de l'agent
+
+    private async Task<ScannerDefautV2> PosterAsync(string nom)
+    {
+        using var reponse = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesScanners.ScannerDefaut, Greffe), new ChoixScanner(nom), Json);
+        Exiger(reponse.StatusCode == HttpStatusCode.OK, $"fiche RIG v2 : la route repond 200 ({(int)reponse.StatusCode})");
+        return (await reponse.Content.ReadFromJsonAsync<ScannerDefautV2>(Json))!;
+    }
+
+    /// <summary>La ligne de <paramref name="login"/> dans la base V2 : scanner, numero, profil, imprimante.</summary>
+    private static async Task<(string? Scanner, int? Id, string? Profil, string? Imprimante)?> LigneV2Async(string connexion, string login)
+    {
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand("""
+            SELECT UTLST_SCANNER_DEFAUT, UTLST_ID_SCANNER_DEFAUT, UTLST_PROFIL_SCANNER_DEFAUT, UTLST_IMPRIMANTE_DEFAUT
+            FROM dbo.UTILISATEUR WHERE UTLST_LOGIN = @l
+            """, cn);
+        cmd.Parameters.AddWithValue("@l", login);
+        await using var r = await cmd.ExecuteReaderAsync();
+        if (!await r.ReadAsync()) return null;
+        return (r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetString(2),
+                r.IsDBNull(3) ? null : r.GetString(3));
+    }
+
+    private async Task JouerFicheRigV2Async()
+    {
+        // Base V2 du catalogue absente (Program.cs l'inscrit « RIG_BANC_<greffe> », qui n'existe pas) : rien d'ecrit, le motif.
+        var absente = await PosterAsync("DR-S150 BANC01:10.99.0.1");
+        Exiger(absente is { Ecrit: false, IdScanner: null } && absente.Motif == EcritureScannerDefaut.MotifBaseAbsente("RIG_BANC_" + Greffe),
+            $"fiche RIG v2 : base V2 du catalogue introuvable -> rien d'ecrit, « {absente.Motif} »");
+
+        // Une base V2 jetable : UTILISATEUR et SCANNER aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 10/12/2026).
+        await using var v2 = await BaseJetable.CreerAsync("EcrMainV2");
+        await using (var cn = new SqlConnection(v2.Connexion))
+        {
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand("""
+                CREATE TABLE dbo.UTILISATEUR (UTLST_ID_UTLST_UTILISATEUR int NOT NULL PRIMARY KEY, UTLST_LOGIN varchar(35) NOT NULL,
+                    UTLST_SCANNER_DEFAUT varchar(100) NULL, UTLST_ID_SCANNER_DEFAUT int NULL, UTLST_PROFIL_SCANNER_DEFAUT varchar(1000) NULL,
+                    UTLST_IMPRIMANTE_DEFAUT varchar(100) NULL);
+                CREATE TABLE dbo.SCANNER (SCANR_ID_SCANR int NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(200) NULL,
+                    SCANR_ENABLED bit NOT NULL);
+                INSERT INTO dbo.SCANNER VALUES (25, 'Accueil', 'DR-S150 BANC01:10.99.0.1', 1), (26, 'Service RCS', 'DR-S350NW BANC02:10.99.0.2', 1);
+                INSERT INTO dbo.UTILISATEUR VALUES (1, @agent, 'Ancien BANC:10.99.0.9', 7, 'ProfilDefaut', '\\srv-banc\GREFFE-01'),
+                                                   (2, 'banc.dupont', 'DR-S350NW BANC02:10.99.0.2', 26, NULL, NULL);
+                """, cn);
+            cmd.Parameters.AddWithValue("@agent", Agent);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        await ExecuterCommune("UPDATE soc.Greffe SET BaseV2 = @b, ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = @g;", [("@b", v2.Nom), ("@g", Greffe)]);
+
+        // La route : le nom et son numero dans SCANNER, sur la ligne de l'agent seule ; le profil et l'imprimante ne bougent pas.
+        var ecrit = await PosterAsync("DR-S150 BANC01:10.99.0.1");
+        var agent = await LigneV2Async(v2.Connexion, Agent);
+        Exiger(ecrit is { Ecrit: true, IdScanner: 25, Motif: null }
+               && agent is { Scanner: "DR-S150 BANC01:10.99.0.1", Id: 25, Profil: "ProfilDefaut", Imprimante: @"\\srv-banc\GREFFE-01" },
+            $"fiche RIG v2 : UTLST_SCANNER_DEFAUT = le nom choisi, UTLST_ID_SCANNER_DEFAUT = son SCANR_ID_SCANR (25), profil et imprimante gardes ({agent})");
+        Exiger(await LigneV2Async(v2.Connexion, "banc.dupont") is { Scanner: "DR-S350NW BANC02:10.99.0.2", Id: 26 },
+            "fiche RIG v2 : la fiche d'un autre agent ne bouge pas (jumeau)");
+
+        // Le pont : retenu d'abord, puis ecrit ; un scanner que SCANNER ne connait pas -> son nom, numero NULL (GetScannerIdByNom rend 0).
+        var memorise = new List<string>();
+        var pont = await EcranParametres.ChoisirAsync(Client, Greffe, "HP Banc Scan", memorise.Add, () => memorise.Last(), CancellationToken.None);
+        Exiger(pont is { Choisi: "HP Banc Scan", RigV2: null } && memorise.SequenceEqual(["HP Banc Scan"])
+               && await LigneV2Async(v2.Connexion, Agent) is { Scanner: "HP Banc Scan", Id: null },
+            "pont Parametres : le choix retenu pour l'agent ET ecrit dans sa fiche RIG v2 ; hors SCANNER -> UTLST_ID_SCANNER_DEFAUT NULL");
+
+        // Le pont sans serveur (demonstration) : retenu, rien d'ecrit, aucun avertissement.
+        var demo = await EcranParametres.ChoisirAsync(null, null, "DR-S150 BANC01:10.99.0.1", memorise.Add, () => memorise.Last(), CancellationToken.None);
+        Exiger(demo is { Choisi: "DR-S150 BANC01:10.99.0.1", RigV2: null } && await LigneV2Async(v2.Connexion, Agent) is { Scanner: "HP Banc Scan" },
+            "pont Parametres sans serveur : le choix retenu, la fiche RIG v2 intacte");
+
+        // Le pont, greffe absent du catalogue : retenu quand meme, l'avertissement dit pourquoi RIG v2 ne l'a pas.
+        var horsCatalogue = await EcranParametres.ChoisirAsync(Client, GreffeAbsent, "DR-S150 BANC01:10.99.0.1", memorise.Add, () => memorise.Last(),
+                                                               CancellationToken.None);
+        Exiger(horsCatalogue.Choisi == "DR-S150 BANC01:10.99.0.1" && horsCatalogue.RigV2?.StartsWith(EcranParametres.MotifRigV2NonEcrit) == true
+               && await LigneV2Async(v2.Connexion, Agent) is { Scanner: "HP Banc Scan" },
+            $"pont Parametres, greffe absent : le choix retenu, « {horsCatalogue.RigV2} »");
+
+        // Nom plus long que la colonne (100) : rien d'ecrit (ni tronque), le motif.
+        var long101 = new string('S', 101);
+        var tropLong = await PosterAsync(long101);
+        Exiger(tropLong is { Ecrit: false } && tropLong.Motif == EcritureScannerDefaut.MotifTropLong(101)
+               && await LigneV2Async(v2.Connexion, Agent) is { Scanner: "HP Banc Scan" },
+            "fiche RIG v2 : un nom de 101 caracteres -> rien d'ecrit, ni tronque, le motif");
+
+        // Le compte absent de RIG v2 : rien d'ecrit ailleurs, le motif.
+        await using (var cn = new SqlConnection(v2.Connexion))
+        {
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand("UPDATE dbo.UTILISATEUR SET UTLST_LOGIN = 'banc.parti' WHERE UTLST_LOGIN = @a;", cn);
+            cmd.Parameters.AddWithValue("@a", Agent);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        var sansCompte = await PosterAsync("DR-S150 BANC01:10.99.0.1");
+        Exiger(sansCompte is { Ecrit: false } && sansCompte.Motif == EcritureScannerDefaut.MotifCompteAbsent(Agent)
+               && await LigneV2Async(v2.Connexion, "banc.dupont") is { Scanner: "DR-S350NW BANC02:10.99.0.2", Id: 26 },
+            $"fiche RIG v2 : compte absent de RIG v2 -> rien d'ecrit, « {sansCompte.Motif} »");
+
+        // La base commune rendue a son etat (la base V2 jetable disparait a la fin de ce bloc).
+        await ExecuterCommune("UPDATE soc.Greffe SET BaseV2 = @b, ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = @g;", [("@b", "RIG_BANC_" + Greffe), ("@g", Greffe)]);
     }
 }
