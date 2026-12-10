@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
-  EcranParametres, etatDe, gestePrincipal, lignesDe,
+  EcranParametres, etatDe, gestePrincipal, lignesDe, roleDe,
   type AppareilPropose, type EtapeAppareil, type ScannerActive, type ScannerChoisi, type ScannerPropose, type VueParametres, type VueRecherche,
 } from './EcranParametres'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -87,9 +87,11 @@ describe('etatDe, lignesDe, gestePrincipal', () => {
     const multi: AppareilPropose = { ...imprimante, adresse: '172.20.4.90', sorte: 'Multifonction', libelle: 'HP MFP', etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ok('Activé')] }
     const dejaConnu: AppareilPropose = { ...imprimante, adresse: '192.0.2.12', sorte: 'Scanner', libelle: 'Judiciaire', nomGreffe: judiciaire.nom }
     const sc = lignesDe('scanners', vue.scanners, [imprimante, multi, dejaConnu])
-    expect(sc.map((l) => l.libelle)).toEqual(['Accueil — Canon DR-S150', 'HP MFP', 'Judiciaire — Canon DR-S150', 'HP Scan', 'Service RCS — Canon DR-S350NW'])
-    expect(lignesDe('imprimantes', vue.scanners, [imprimante, multi, dejaConnu]).map((l) => l.libelle)).toEqual(['HP MFP', 'RICOH IM C3000'])
-    expect(sc[1]!.detail).toBe('172.20.4.90 · rigedition2.amitel.local · RICOH IM C3000')
+    // La multifonction, prete, vient APRES les autres, meme introuvables : en bas de chaque onglet.
+    expect(sc.map((l) => l.libelle)).toEqual(['Accueil — Canon DR-S150', 'Judiciaire — Canon DR-S150', 'HP Scan', 'Service RCS — Canon DR-S350NW', 'HP MFP'])
+    expect(lignesDe('imprimantes', vue.scanners, [imprimante, multi, dejaConnu]).map((l) => l.libelle)).toEqual(['RICOH IM C3000', 'HP MFP'])
+    expect(sc[4]!.detail).toBe('172.20.4.90 · rigedition2.amitel.local · RICOH IM C3000')
+    expect(sc.map((l) => l.multifonction)).toEqual([false, false, false, false, true])
   })
 
   it('apres une recherche : seuls les scanners qu\'elle a trouves restent ; un scanner du greffe teste muet garde sa ligne d\'appareil', () => {
@@ -104,6 +106,27 @@ describe('etatDe, lignesDe, gestePrincipal', () => {
     // Sans le filtre (avant toute recherche, ou « Montrer ») : tout le pont.
     expect(lignesDe('scanners', vue.scanners, [trouve], false)).toHaveLength(4)
     expect(lignesDe('imprimantes', vue.scanners, [trouve, imprimante], true).map((l) => l.libelle)).toEqual(['RICOH IM C3000'])
+  })
+
+  it('une multifonction montre dans chaque onglet les etapes de ce role ; un scanner du greffe reconnu multifonction va en bas', () => {
+    const commeScanner = { etapes: [ok('Réseau'), ko('Pilote', 'Aucune source du pilote TWAIN pour 172.20.4.38 sur ce poste.'), ko('Déclaré', 'Absent des scanners du greffe.'), ko('Activé', 'Pas encore déclaré.')],
+      suite: 'Installez le pilote du scanner sur ce serveur.', gestes: [] }
+    const commeImprimante = { etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ok('Activé')], suite: null, gestes: [] }
+    const mfp: AppareilPropose = { ...imprimante, adresse: '172.20.4.38', sorte: 'Multifonction', libelle: 'HP Color Laser MFP 179fnw',
+      etapes: commeImprimante.etapes, suite: null, gestes: [], commeScanner, commeImprimante }
+    const [sc] = lignesDe('scanners', [], [mfp])
+    expect(sc!.etapes).toBe(commeScanner.etapes)
+    expect(sc!.suite).toBe('Installez le pilote du scanner sur ce serveur.')
+    expect(sc!.etat).toBe('regler')
+    const [im] = lignesDe('imprimantes', [], [mfp])
+    expect(im!.etapes).toBe(commeImprimante.etapes)
+    expect(im!.etat).toBe('pret')
+    expect(roleDe('scanners', imprimante).etapes).toBe(imprimante.etapes)
+
+    // Le scanner du greffe que la recherche a reconnu multifonction garde sa ligne du pont, en bas.
+    const accueilMfp: AppareilPropose = { ...mfp, adresse: '192.0.2.10', nomGreffe: accueil.nom }
+    expect(lignesDe('scanners', [accueil, judiciaire], [accueilMfp]).map((l) => `${l.libelle}:${l.multifonction}`))
+      .toEqual(['Judiciaire — Canon DR-S150:false', 'Accueil — Canon DR-S150:true'])
   })
 
   it('Entree joue le geste de l\'etape qui bloque ; un scanner pret se choisit ; rien sinon', () => {
@@ -318,6 +341,38 @@ describe('EcranParametres', () => {
       ({ plages: '172.20.4.0/22', total: 1022, faites: 1022, appareils: [imprimante], autres: 0, finie: true, echec: null }) })
     const vide = render(<EcranParametres />)
     await waitFor(() => expect(vide.container.querySelector('.rig-parametres__liste .rig-vide')?.textContent).toBe('Aucun scanner trouvé sur ces plages.'))
+  })
+
+  it('cliquer un onglet change la liste : chacun commence par ce qui n\'est qu\'a lui, les multifonctions en bas sous leur intertitre', async () => {
+    const scanSeul: AppareilPropose = { ...imprimante, adresse: '172.20.5.31', sorte: 'Scanner', libelle: 'CANON DR-S150', modele: 'CANON DR-S150',
+      etapes: [ok('Réseau'), ko('Pilote', 'Aucune source du pilote TWAIN pour 172.20.5.31 sur ce poste.'), ko('Déclaré', 'Absent des scanners du greffe.'), ko('Activé', 'Pas encore déclaré.')] }
+    const commeScanner = { etapes: [ok('Réseau'), ko('Pilote', 'Aucune source du pilote TWAIN pour 172.20.4.38 sur ce poste.'), ko('Déclaré', 'Absent.'), ko('Activé', 'Pas encore déclaré.')], suite: 'Installez le pilote du scanner.', gestes: [] }
+    const commeImprimante = { etapes: [ok('Réseau'), ko('Pilote', 'Pas installée sur ce poste : Windows n\'a aucune file vers cette adresse.'), ko('Déclaré', 'Inconnue.'), ko('Activé', 'Pas encore déclarée.')], suite: 'Installez-la dans Windows.', gestes: [] }
+    const mfp: AppareilPropose = { ...imprimante, adresse: '172.20.4.38', sorte: 'Multifonction', libelle: 'HP Color Laser MFP 179fnw', modele: 'HP Color Laser MFP 179fnw',
+      etapes: commeImprimante.etapes, suite: commeImprimante.suite, gestes: [], commeScanner, commeImprimante }
+    pont({
+      'EcranParametres.Scanners': () => ({ ...vue, scanners: [] }),
+      'EcranParametres.EtatRecherche': (): VueRecherche =>
+        ({ plages: '172.20.4.0/22', total: 1022, faites: 1022, appareils: [scanSeul, mfp, imprimante], autres: 0, finie: true, echec: null }),
+    })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(noms(container)).toEqual(['CANON DR-S150', 'HP Color Laser MFP 179fnw']))
+    const intertitre = () => container.querySelector('.rig-parametres__groupe')?.textContent
+    expect(intertitre()).toBe('Multifonctions · aussi dans l\'onglet Imprimantes')
+    // L'intertitre est juste avant la premiere multifonction.
+    expect(container.querySelector('.rig-parametres__groupe')!.nextElementSibling!.textContent).toContain('HP Color Laser MFP 179fnw')
+    // Onglet Scanners : la multifonction bloque a son pilote de NUMERISATION.
+    fireEvent.click(tete(lignes(container)[1]!))
+    expect(ouverte(container)!.querySelector('.rig-parametres__bloque')!.textContent)
+      .toBe('Bloque à Pilote — Aucune source du pilote TWAIN pour 172.20.4.38 sur ce poste.')
+
+    fireEvent.click(onglet(/^Imprimantes/))
+    expect(noms(container)).toEqual(['RICOH IM C3000', 'HP Color Laser MFP 179fnw'])
+    expect(intertitre()).toBe('Multifonctions · aussi dans l\'onglet Scanners')
+    // Onglet Imprimantes : la meme multifonction bloque a sa file d'IMPRESSION de Windows.
+    fireEvent.click(tete(lignes(container)[1]!))
+    expect(ouverte(container)!.querySelector('.rig-parametres__bloque')!.textContent)
+      .toBe('Bloque à Pilote — Pas installée sur ce poste : Windows n\'a aucune file vers cette adresse.')
   })
 
   it('Entree dans « Plages d\'adresses » lance la recherche, F5 aussi depuis la liste (ClavierCheck) ; une lettre dans le champ reste au champ', async () => {

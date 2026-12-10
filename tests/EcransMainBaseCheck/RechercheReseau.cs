@@ -195,6 +195,17 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
         var hp = EcranParametres.Decrire(new("172.20.4.38", true, [9100], NomReseau: "hp508140d824c9.intranet.com", Snmp: "HP Color Laser MFP 179fnw"), contexte);
         Exiger(hp.Libelle == "HP Color Laser MFP 179fnw",
             $"etapes : un vrai modele passe devant un nom DNS automatique (jumeau : {hp.Libelle})");
+        // Une multifonction : ses etapes de chaque role, pour l'onglet Scanners et l'onglet Imprimantes (choix 3 du 10/12/2026).
+        var mfp = EcranParametres.Decrire(new("172.20.4.89", true, [80, 9100], Escl: "HP Color LaserJet MFP M477fdn"), contexte);
+        Exiger(mfp is { Sorte: RechercheReseau.Multifonction, CommeScanner: { } cs, CommeImprimante: { } ci }
+               && Etats(cs.Etapes) == "Réseau:ok,Pilote:ko,Déclaré:ko,Activé:ko" && cs.Suite == EcranParametres.ConseilPilote("172.20.4.89")
+               && Etats(ci.Etapes) == "Réseau:ok,Pilote:ok,Déclaré:ok,Activé:ok" && ci.Suite is null && mfp.Etapes.SequenceEqual(ci.Etapes),
+            $"multifonction : comme scanner, pas de source TWAIN pour son adresse ; comme imprimante, sa file et RIG la connaissent ; ses etapes principales restent celles d'imprimante ({Etats(mfp.CommeScanner?.Etapes ?? [])} / {Etats(mfp.CommeImprimante?.Etapes ?? [])})");
+        var mfpGreffe = EcranParametres.Decrire(new("10.0.0.1", true, [80, 9100], Escl: "Canon MF720C"), contexte);
+        Exiger(mfpGreffe is { Sorte: RechercheReseau.Multifonction, NomGreffe: "DR-S150 BANC:10.0.0.1", CommeScanner: { } gs, CommeImprimante: not null }
+               && mfpGreffe.Etapes.SequenceEqual(gs.Etapes) && gs.Gestes.SequenceEqual([EcranParametres.GesteActiver])
+               && connue.CommeScanner is null && connue.CommeImprimante is null,
+            "multifonction : un scanner du greffe qui imprime aussi garde ses etapes de scanner en principal (« Activer ») ; une imprimante seule n'a pas de roles (jumeau)");
         var autre = EcranParametres.Decrire(new("10.0.0.60", true, [80], TitreWeb: "IIS Windows Server"), contexte);
         var muet = EcranParametres.Decrire(new("10.0.0.61", false, []), contexte);
         Exiger(autre is { Sorte: RechercheReseau.Autre } && autre.Suite!.Contains("« IIS Windows Server »") && autre.Gestes.Length == 0

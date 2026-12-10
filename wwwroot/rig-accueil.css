@@ -5799,6 +5799,9 @@ button.rig-int__tete:hover .rig-int__onglet,
   background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 10px;
 }
 .rig-parametres__liste > .rig-vide { margin: 8px; }
+/* L'intertitre des multifonctions, en bas de la liste : elles sont aussi dans l'autre onglet. */
+.rig-parametres__groupe { margin: 0; padding: 10px 8px 4px; }
+.rig-parametres__ligne + .rig-parametres__groupe { border-top: 1px solid var(--rig-bord); }
 .rig-parametres__ligne { --rig-parametres-point: var(--rig-liste-vert); border-radius: 6px; }
 .rig-parametres__ligne + .rig-parametres__ligne { border-top: 1px solid var(--rig-bord-faible); }
 .rig-parametres__ligne--regler { --rig-parametres-point: var(--rig-liste-orange); }

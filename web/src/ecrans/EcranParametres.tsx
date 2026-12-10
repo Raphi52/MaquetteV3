@@ -16,6 +16,7 @@
 // appareils au fur et a mesure. « Ajouter par adresse » teste une seule adresse et l'ajoute, meme si ce n'est ni un scanner ni une
 // imprimante. Une fois la recherche lancee, la liste ne montre QUE ce qu'elle a trouve sur le reseau (demande du 10/12/2026) : les
 // scanners declares au greffe ou installes sur ce poste qu'elle n'a pas trouves sont masques, un bouton les remontre (lignesDe).
+// Les multifonctions sont dans les deux onglets, en bas, chacune avec les etapes du role de l'onglet (roleDe).
 //
 // LA MISE EN PAGE (/draft de conv-2429, 10/12/2026 : « implémenter 3+5 », tour 5 « Anneaux + Accordéon ») :
 //   - de la 3 « Bandeau d'anneaux » : une bande sombre au-dessus de la liste porte les deux onglets, Scanners et Imprimantes ;
@@ -28,7 +29,7 @@
 // referme, Entree fait le geste de l'etape qui bloque (choisir un scanner pret), T teste ; F5 et F7 relancent la recherche, comme
 // dans l'ancien RIG (TOUCHES_RECHERCHE, web/src/plan/clavier.ts).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact } from 'react'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { PointEtat } from '../composants/ListeModerne'
@@ -86,6 +87,13 @@ export interface ScannerActive {
   motif: string | null
 }
 
+/** Ce qu'un appareil doit franchir dans un role, scanner ou imprimante (Pont/EcranParametres.cs, RoleAppareil). */
+export interface RoleAppareil {
+  etapes: EtapeAppareil[]
+  suite: string | null
+  gestes: string[]
+}
+
 /** Un appareil trouve sur le reseau (Pont/EcranParametres.cs, AppareilPropose). */
 export interface AppareilPropose {
   adresse: string
@@ -100,6 +108,9 @@ export interface AppareilPropose {
   gestes: string[]
   /** Son nom dans les scanners du greffe, s'il y est (celui qu'« Activer » vise). */
   nomGreffe: string | null
+  /** Une multifonction : ses etapes comme scanner, et comme imprimante (chaque onglet montre les siennes). */
+  commeScanner?: RoleAppareil | null
+  commeImprimante?: RoleAppareil | null
 }
 
 /** Ou en est la recherche (Pont/EcranParametres.cs, VueRecherche). */
@@ -137,6 +148,8 @@ export interface LigneAppareil {
   /** Le scanner du pont, s'il en est un (celui que l'agent choisit). */
   scanner: ScannerPropose | null
   appareil: AppareilPropose | null
+  /** Une multifonction (elle scanne et imprime) : dans les deux onglets, en bas de la liste. */
+  multifonction: boolean
 }
 
 const ORDRE: EtatLigne[] = ['pret', 'regler', 'introuvable']
@@ -151,10 +164,16 @@ export function etatDe(etapes: EtapeAppareil[], motif: string | null): EtatLigne
   return 'pret'
 }
 
-/** L'etat d'un appareil trouve ; un appareil ni scanner ni imprimante (« Autre ») ne sert pas a RIG : jamais pret. */
-function etatAppareil(a: AppareilPropose): EtatLigne {
-  const e = etatDe(a.etapes, null)
+/** L'etat d'un appareil trouve, d'apres les etapes de l'onglet ; un appareil ni scanner ni imprimante (« Autre ») ne sert pas a
+ *  RIG : jamais pret. */
+function etatAppareil(a: AppareilPropose, etapes: EtapeAppareil[]): EtatLigne {
+  const e = etatDe(etapes, null)
   return a.sorte === 'Autre' && e === 'pret' ? 'regler' : e
+}
+
+/** Ce qu'un appareil doit franchir dans l'onglet : une multifonction, les etapes de ce role ; les autres, les leurs. */
+export function roleDe(onglet: Onglet, a: AppareilPropose): RoleAppareil {
+  return (onglet === 'scanners' ? a.commeScanner : a.commeImprimante) ?? { etapes: a.etapes, suite: a.suite, gestes: a.gestes }
 }
 
 /** Les scanners du greffe que la recherche a trouves sur le reseau : le nom de pilote (nomGreffe) des appareils qui repondent. */
@@ -166,17 +185,23 @@ export function scannersDetectes(appareils: AppareilPropose[]): Set<string> {
  *  Un appareil trouve qui est deja un scanner du greffe (nomGreffe) n'est pas repete : la ligne du pont le porte.
  *  <seulementDetectes> (apres une recherche) : la liste ne garde que ce que la recherche a trouve sur le reseau -- les scanners du
  *  pont (declares au greffe, installes sur ce poste) ne restent que si elle les a trouves a leur adresse (demande du 10/12/2026 :
- *  « faut que la recherche me ressorte que les trucs détectés dans mon réseau » ; la table SCANNER de RIG_DEV en declare 50). */
+ *  « faut que la recherche me ressorte que les trucs détectés dans mon réseau » ; la table SCANNER de RIG_DEV en declare 50).
+ *  Une MULTIFONCTION est dans les deux onglets, avec les etapes du role de l'onglet (roleDe), et EN BAS de la liste : chaque onglet
+ *  commence par ce qui n'est qu'a lui (demande du 10/12/2026 : « quand je click sur scanners ou imprimantes ca doit filtrer la
+ *  liste du dessous », choix 3 -- sur le reseau d'Amitel, 5 des 6 premiers appareils de l'onglet Scanners etaient des multifonctions). */
 export function lignesDe(onglet: Onglet, scanners: ScannerPropose[], appareils: AppareilPropose[], seulementDetectes = false): LigneAppareil[] {
   const lignes: LigneAppareil[] = []
   const detectes = seulementDetectes ? scannersDetectes(appareils) : null
   const gardes = detectes ? scanners.filter((s) => detectes.has(s.nom)) : scanners
+  // Un scanner du greffe que la recherche a reconnu multifonction : en bas, avec les autres multifonctions.
+  const multifonctions = new Set(appareils.filter((a) => a.sorte === 'Multifonction' && a.nomGreffe).map((a) => a.nomGreffe!))
   if (onglet === 'scanners') {
     for (const s of gardes) {
       const etapes = s.etapes ?? []
       lignes.push({
         cle: `s|${s.groupe}|${s.nom}`, libelle: s.libelle, detail: s.libelle !== s.nom ? s.nom : '', etapes, motif: s.motif,
         suite: s.suite ?? null, gestes: s.gestes ?? [], etat: etatDe(etapes, s.motif), scanner: s, appareil: null,
+        multifonction: multifonctions.has(s.nom),
       })
     }
   }
@@ -184,13 +209,16 @@ export function lignesDe(onglet: Onglet, scanners: ScannerPropose[], appareils: 
   for (const a of appareils) {
     if (!SORTES[onglet].includes(a.sorte)) continue
     if (onglet === 'scanners' && a.nomGreffe && connus.has(a.nomGreffe)) continue
+    const role = roleDe(onglet, a)
     lignes.push({
       cle: `a|${a.adresse}`, libelle: a.libelle,
       detail: [a.adresse, a.nomReseau, a.modele !== a.libelle ? a.modele : null].filter(Boolean).join(' · '),
-      etapes: a.etapes, motif: null, suite: a.suite, gestes: a.gestes, etat: etatAppareil(a), scanner: null, appareil: a,
+      etapes: role.etapes, motif: null, suite: role.suite, gestes: role.gestes, etat: etatAppareil(a, role.etapes), scanner: null, appareil: a,
+      multifonction: a.sorte === 'Multifonction',
     })
   }
-  return ORDRE.flatMap((e) => lignes.filter((l) => l.etat === e))
+  // Les multifonctions en bas (demande du 10/12/2026, choix 3) : chaque onglet commence par ce qui n'est qu'a lui.
+  return [false, true].flatMap((m) => ORDRE.flatMap((e) => lignes.filter((l) => l.multifonction === m && l.etat === e)))
 }
 
 /** La premiere etape qui manque : celle qui bloque. */
@@ -460,7 +488,7 @@ export function EcranParametres() {
   const motEtat = (l: LigneAppareil) => {
     if (l.scanner && l.scanner.nom === choisi) return 'votre scanner'
     if (l.appareil?.sorte === 'Autre') return 'non reconnu'
-    if (l.etat === 'pret') return l.appareil?.sorte === 'Imprimante' ? 'prête' : 'prêt'
+    if (l.etat === 'pret') return onglet === 'imprimantes' ? 'prête' : 'prêt'
     return l.etat === 'regler' ? 'à régler' : 'introuvable'
   }
 
@@ -568,59 +596,68 @@ export function EcranParametres() {
                 : 'Aucun scanner : le greffe n\'en déclare pas et Windows n\'en connaît aucun sur ce poste.'}
           </p>
         )}
-        {lignes.map((l) => {
+        {lignes.map((l, j) => {
           const ouvert = ouverteVue === l.cle
           const bloque = bloquante(l)
           const principal = gestePrincipal(l, choisi)
           const reseau = l.etapes.find((e) => e.nom === 'Réseau')
+          // Les multifonctions, en bas : un intertitre dit pourquoi elles sont aussi dans l'autre onglet.
+          const intertitre = l.multifonction && !lignes[j - 1]?.multifonction
           return (
-            <div key={l.cle} className={`rig-parametres__ligne rig-parametres__ligne--${l.etat}`
-                                         + (selectionVue === l.cle ? ' rig-parametres__ligne--selection' : '')
-                                         + (ouvert ? ' rig-parametres__ligne--ouverte' : '')}>
-              <button className="rig-parametres__tete" aria-expanded={ouvert}
-                      ref={(b) => { if (b) tetes.current.set(l.cle, b); else tetes.current.delete(l.cle) }}
-                      onClick={() => { selectionner(l.cle, false); ouvrir(ouvert ? null : l.cle) }}
-                      onFocus={() => setSelection(l.cle)}>
-                <span className="rig-parametres__point" aria-hidden="true" />
-                <span className="rig-parametres__nom">{l.libelle}</span>
-                <span className="rig-parametres__detail">
-                  {l.etat === 'introuvable' && reseau ? reseau.detail : l.detail}
-                </span>
-                {l.etapes.length > 0 && (
-                  <span className="rig-parametres__initiales" aria-hidden="true">
-                    {l.etapes.map((e) => <i key={e.nom} className={`rig-lm-t-${TEINTE[e.etat]}`} title={e.detail}>{e.nom.charAt(0)}</i>)}
-                  </span>
-                )}
-                <span className="rig-parametres__mot">{ouvert ? '▾ ouvert' : motEtat(l)}</span>
-              </button>
-              {ouvert && (
-                <div className="rig-parametres__corps-ligne">
-                  {l.etapes.length > 0 && <Frise etapes={l.etapes} />}
-                  {bloque
-                    ? <p className="rig-parametres__bloque">Bloque à <b>{bloque.nom}</b>{' — '}{bloque.detail}</p>
-                    : l.motif
-                      ? <p className="rig-parametres__bloque">{l.motif}</p>
-                      : l.etapes.length > 0 && <p className="rig-parametres__pret">Les quatre étapes sont franchies.</p>}
-                  {l.suite && l.suite !== bloque?.detail && <p className="rig-parametres__suite">{l.suite}</p>}
-                  <div className="rig-parametres__gestes">
-                    {principal && (
-                      <button className="rig-bouton rig-bouton--fort" disabled={enCours} onClick={() => jouer(l, principal)}>
-                        {LIBELLE_GESTE[principal]} <kbd className="rig-touche" aria-hidden="true">Entrée</kbd>
-                      </button>
-                    )}
-                    {l.gestes.filter((g) => g !== principal).map((g) => (
-                      <button key={g} className="rig-bouton rig-bouton--plat" disabled={enCours} onClick={() => jouer(l, g as Geste)}>
-                        {g === 'activer' ? 'Activer' : 'Tester'}{g === 'tester' && <> <kbd className="rig-touche" aria-hidden="true">T</kbd></>}
-                      </button>
-                    ))}
-                    {l.scanner && l.scanner.nom === choisi && <span className="rig-parametres__choisi">Votre scanner</span>}
-                    <span className="rig-parametres__indice">
-                      <kbd className="rig-touche">N</kbd> suivante à régler · <kbd className="rig-touche">Espace</kbd> refermer
-                    </span>
-                  </div>
-                </div>
+            <Fragment key={l.cle}>
+              {intertitre && (
+                <p className="rig-kicker rig-parametres__groupe">
+                  Multifonctions · aussi dans l'onglet {onglet === 'scanners' ? 'Imprimantes' : 'Scanners'}
+                </p>
               )}
-            </div>
+              <div className={`rig-parametres__ligne rig-parametres__ligne--${l.etat}`
+                                           + (selectionVue === l.cle ? ' rig-parametres__ligne--selection' : '')
+                                           + (ouvert ? ' rig-parametres__ligne--ouverte' : '')}>
+                <button className="rig-parametres__tete" aria-expanded={ouvert}
+                        ref={(b) => { if (b) tetes.current.set(l.cle, b); else tetes.current.delete(l.cle) }}
+                        onClick={() => { selectionner(l.cle, false); ouvrir(ouvert ? null : l.cle) }}
+                        onFocus={() => setSelection(l.cle)}>
+                  <span className="rig-parametres__point" aria-hidden="true" />
+                  <span className="rig-parametres__nom">{l.libelle}</span>
+                  <span className="rig-parametres__detail">
+                    {l.etat === 'introuvable' && reseau ? reseau.detail : l.detail}
+                  </span>
+                  {l.etapes.length > 0 && (
+                    <span className="rig-parametres__initiales" aria-hidden="true">
+                      {l.etapes.map((e) => <i key={e.nom} className={`rig-lm-t-${TEINTE[e.etat]}`} title={e.detail}>{e.nom.charAt(0)}</i>)}
+                    </span>
+                  )}
+                  <span className="rig-parametres__mot">{ouvert ? '▾ ouvert' : motEtat(l)}</span>
+                </button>
+                {ouvert && (
+                  <div className="rig-parametres__corps-ligne">
+                    {l.etapes.length > 0 && <Frise etapes={l.etapes} />}
+                    {bloque
+                      ? <p className="rig-parametres__bloque">Bloque à <b>{bloque.nom}</b>{' — '}{bloque.detail}</p>
+                      : l.motif
+                        ? <p className="rig-parametres__bloque">{l.motif}</p>
+                        : l.etapes.length > 0 && <p className="rig-parametres__pret">Les quatre étapes sont franchies.</p>}
+                    {l.suite && l.suite !== bloque?.detail && <p className="rig-parametres__suite">{l.suite}</p>}
+                    <div className="rig-parametres__gestes">
+                      {principal && (
+                        <button className="rig-bouton rig-bouton--fort" disabled={enCours} onClick={() => jouer(l, principal)}>
+                          {LIBELLE_GESTE[principal]} <kbd className="rig-touche" aria-hidden="true">Entrée</kbd>
+                        </button>
+                      )}
+                      {l.gestes.filter((g) => g !== principal).map((g) => (
+                        <button key={g} className="rig-bouton rig-bouton--plat" disabled={enCours} onClick={() => jouer(l, g as Geste)}>
+                          {g === 'activer' ? 'Activer' : 'Tester'}{g === 'tester' && <> <kbd className="rig-touche" aria-hidden="true">T</kbd></>}
+                        </button>
+                      ))}
+                      {l.scanner && l.scanner.nom === choisi && <span className="rig-parametres__choisi">Votre scanner</span>}
+                      <span className="rig-parametres__indice">
+                        <kbd className="rig-touche">N</kbd> suivante à régler · <kbd className="rig-touche">Espace</kbd> refermer
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Fragment>
           )
         })}
       </div>

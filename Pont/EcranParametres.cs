@@ -40,14 +40,20 @@ public sealed record VueParametres(ScannerPropose[] Scanners, string Choisi, str
 /// </summary>
 public sealed record ScannerChoisi(string Choisi, string? RigV2);
 
+/// <summary>Ce qu'un appareil doit franchir dans UN role, scanner ou imprimante : ses quatre etapes, le conseil, les gestes.</summary>
+public sealed record RoleAppareil(EtapeAppareil[] Etapes, string? Suite, string[] Gestes);
+
 /// <summary>
 /// Un appareil que la recherche sur le reseau a trouve (ou que l'agent a teste par son adresse) : son adresse, son nom DNS, sa sorte
 /// (RechercheReseau.Scanner, Imprimante, Multifonction, Autre), ce qui s'affiche, son modele, ce qu'il sert, ses quatre etapes, le
 /// conseil pour la premiere qui manque, les gestes proposes et, s'il est deja un scanner du greffe, son nom de pilote
-/// (<paramref name="NomGreffe"/>, celui que « Activer » vise).
+/// (<paramref name="NomGreffe"/>, celui que « Activer » vise). Une MULTIFONCTION porte en plus ses etapes de chaque role
+/// (<paramref name="CommeScanner"/> : pilote TWAIN, scanners du greffe ; <paramref name="CommeImprimante"/> : file de Windows,
+/// imprimantes du greffe) : l'ecran la montre dans ses deux onglets, avec les etapes de l'onglet (demande du 10/12/2026, choix 3).
 /// </summary>
 public sealed record AppareilPropose(string Adresse, string? NomReseau, string Sorte, string Libelle, string? Modele, string[] Services,
-                                     EtapeAppareil[] Etapes, string? Suite, string[] Gestes, string? NomGreffe);
+                                     EtapeAppareil[] Etapes, string? Suite, string[] Gestes, string? NomGreffe,
+                                     RoleAppareil? CommeScanner = null, RoleAppareil? CommeImprimante = null);
 
 /// <summary>
 /// Ou en est la recherche : les plages parcourues, le nombre d'adresses a sonder et deja sondees, les scanners et imprimantes
@@ -236,6 +242,17 @@ public static partial class EcranParametres
         // reseau d'Amitel le 10/12/2026 : un nom DNS automatique (« hp508140d824c9 ») dit moins que le modele.
         var modele = r.Modele is { } m && !CarteReseau().IsMatch(m) ? m : null;
         var libelle = duGreffe?.Libelle ?? modele ?? NomCourt(s.NomReseau) ?? r.Modele ?? s.Adresse;
+        if (sorte is RechercheReseau.Multifonction)
+        {
+            // Ses deux roles ; ses etapes principales restent celles d'avant (scanner s'il est un scanner du greffe, imprimante sinon).
+            var (se, ss, sg) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver);
+            var (ie, isuite) = EtapesImprimante(s.Adresse, s.Presente, FileVers(s.Adresse, s.NomReseau, c.ImprimantesPoste), c);
+            var commeScanner = new RoleAppareil(se, ss, sg);
+            var commeImprimante = new RoleAppareil(ie, isuite, s.Presente ? [] : [GesteTester]);
+            var principal = scanner ? commeScanner : commeImprimante;
+            return new(s.Adresse, s.NomReseau, sorte, libelle, r.Modele, r.Services, principal.Etapes, principal.Suite, principal.Gestes,
+                       duGreffe?.Nom, commeScanner, commeImprimante);
+        }
         if (scanner)
         {
             var (etapes, suite, gestes) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver);
