@@ -505,7 +505,7 @@ describe('EcranCommandesWeb', () => {
     expect(gestes).toEqual([['Basculer', 'ChoixDeplie'], ['Basculer', 'ChoixDeplie']])
   })
 
-  it("marche « Édition » : le panneau Éditions de la vue du dossier, une ligne par document, ses gestes sous « Edition » (conv-2445)", async () => {
+  it("marche « Édition » : le panneau Éditions de la vue du dossier, sa liste des documents, ses gestes sous « Edition » (conv-2445)", async () => {
     // Demande du 10/12/2026 : « faut pas que ça reprenne NéoRIG [...] on a un bloc édition dans la vue d'un dossier ». La marche montre
     // EditionsDossier (plan/Editions.tsx) monte `integre` : ni poignee ni « Envoyer » (Valider envoie), aucun libelle de la zone NéoRIG.
     const ligne = (nomDocument: string, envoiParMail: boolean): LigneEdition => ({
@@ -533,20 +533,23 @@ describe('EcranCommandesWeb', () => {
     expect(marches[2]!.contains(editions)).toBe(true)
     expect(marches[2]!.querySelector('details.rig-tcw__edition')).toBeNull()
     expect(editions.className).toBe('rig-vged__editions rig-vged__editions--integre')
-    // Une ligne par document, sous l'en-tete des canaux.
-    expect([...editions.querySelectorAll('.rig-editions__doc')].map((d) => d.textContent))
+    // Les documents dans la liste ; le tableau montre le premier, sous l'en-tete des canaux (plan-b3a40c25 lot 1).
+    expect([...editions.querySelectorAll('.rig-editions__document-nom')].map((d) => d.textContent))
       .toEqual(['Certificat de non-faillite', "Lettre d'accompagnement"])
-    expect(within(editions).getAllByRole('row')).toHaveLength(3)
+    expect(within(editions).getAllByRole('row')).toHaveLength(2)
     expect(within(editions).getByRole('status').textContent).toBe('Édition : 2 document(s), dont 1 par mail — imprimante : IMP_A')
     // Ni poignee, ni Envoyer, ni rien de la zone NéoRIG.
     expect(editions.querySelector('.rig-editions__poignee')).toBeNull()
     expect(within(editions).queryByRole('button', { name: 'Envoyer' })).toBeNull()
     for (const neorig of ['Appliquer à tous', 'Garder par défaut', 'Modèle du mail', 'Adresse par défaut', '— courrier seul —'])
       expect(container.textContent).not.toContain(neorig)
-    // Le Coffre-fort est fige ; le Courriel de la premiere ligne s'eteint par le geste « Edition ».
-    expect((within(editions).getAllByRole('switch', { name: 'Coffre-fort pour CABINET MARTIN' })[0] as HTMLButtonElement).disabled).toBe(true)
+    // Le Coffre-fort et le Tribunal digital, figes et sans adresse, sont replies ; pas de Simple · LR · LRAR, que cet ecran ignore
+    // (Pont/EcranCommandesWebEditions.cs, case "imp") ; le Courriel de la premiere ligne s'eteint par le geste « Edition ».
+    expect(within(editions).queryAllByRole('switch', { name: 'Coffre-fort pour CABINET MARTIN' })).toEqual([])
+    expect([...editions.querySelectorAll('.rig-editions__repli')].map((r) => r.getAttribute('aria-label'))).toEqual(['Coffre-fort', 'Tribunal digital'])
+    expect(within(editions).queryByRole('radiogroup')).toBeNull()
     const courriel = within(editions).getAllByRole('switch', { name: 'Courriel pour CABINET MARTIN' })
-    expect(courriel.map((c) => c.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+    expect(courriel.map((c) => c.getAttribute('aria-checked'))).toEqual(['true'])
     fireEvent.click(courriel[0]!)
     fireEvent.click(within(editions).getByTitle('Replier les éditions'))
     await waitFor(() => expect(gestes).toHaveLength(2))

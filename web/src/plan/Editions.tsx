@@ -8,7 +8,7 @@
 //     Tribunal digital) avec son icone et son total. Dans chaque case, un CHAMP qui porte son
 //     interrupteur : l'interrupteur bascule le canal, taper une valeur l'allume, vider le
 //     champ l'eteint (regle appliquee par le C#). Un canal sans valeur ni coche se reduit a
-//     un champ en pointilles et un mot gris.
+//     un tiret (proposition 5, plus bas).
 // Les colonnes sont celles de RIG v2 (PROC_TABLEAU_LOT3 : TreeviewEditions.cs) ; le detail du
 // destinataire (OPE_DESTINATAIRE) et les reglages d'impression restent lisibles en infobulle.
 // Le REPLI, la HAUTEUR et les editions sont tenus par le C# (Pont/PlanTravailEditions.cs) :
@@ -45,14 +45,22 @@
 // MONTE AILLEURS (`integre`, demande du 10/12/2026, conv-2445 : « on a un bloc edition dans la vue d'un dossier ») : la marche
 // « Edition » d'une commande web montre ce meme panneau, dans le flux de sa page -- ni poignee ni hauteur, et pas d'« Envoyer » :
 // c'est Valider, en pied de la commande, qui envoie. Sans `integre`, la vue du dossier ne change pas.
+// LA PROPOSITION 5 « COLONNE VIDE REPLIEE » (/draft conv-2446, plan-b3a40c25 lot 1) : a gauche, la LISTE DES DOCUMENTS des lignes
+// (ordre d'apparition : nom, nombre de destinataires, canaux qui partent, « à régler » quand une erreur touche une de ses lignes) ;
+// le tableau, a droite, n'a que les lignes du document choisi et ses totaux. Chaque case est une PASTILLE (pleine : part ; contour :
+// valeur connue qui ne part pas ; vide : un tiret qui ouvre le champ au clic) dont l'icone du canal est l'interrupteur. L'Impression
+// qui part porte le choix Simple · LR · LRAR (geste « editionModifier », champ `mode` ; pas en `integre`, la commande web l'ignore).
+// Un canal sans aucune adresse ni coche dans le document se replie en « + », qu'un clic rouvre jusqu'au document suivant.
 
-import { useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
 import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
 import { Saisie } from '../session'
 import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere'
-import type { DestinataireEdition, DetailEdition, DocumentAjoutable, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions } from './types'
+import type {
+  DestinataireEdition, DetailEdition, DocumentAjoutable, EditionErreur, EditionFigee, GestePlan, LigneEdition, ModeEnvoi, SuggestionsEditions,
+} from './types'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -106,6 +114,34 @@ export const CANAUX: readonly Canal[] = [
     icone: icone(<><path d="M3.5 9.5h17L12 4z"></path><path d="M6 10v7M10 10v7M14 10v7M18 10v7M3.5 19.5h17"></path></>) },
 ]
 
+/** Le « + » d'une colonne repliee. */
+const PLUS = <svg className="rig-editions__plus" viewBox="0 0 24 24" aria-hidden="true" {...trait}><path d="M12 5v14M5 12h14"></path></svg>
+/** Le triangle de « à régler », comme celui des erreurs de la barre. */
+const ALERTE = (
+  <svg className="rig-editions__alerte" viewBox="0 0 24 24" aria-hidden="true" {...trait}>
+    <path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path>
+  </svg>
+)
+
+/** Les trois crans de l'Impression qui part ; le mode absent d'une edition est « simple » (masque DMNED_MODE_ENVOI de RIG v2). */
+const MODES: readonly { code: ModeEnvoi, nom: string, titre: string }[] = [
+  { code: 'simple', nom: 'Simple', titre: 'Lettre simple' },
+  { code: 'lr', nom: 'LR', titre: 'Lettre recommandée' },
+  { code: 'lrar', nom: 'LRAR', titre: 'Lettre recommandée avec accusé de réception' },
+]
+
+/** « Nom (Qualité) », la forme des destinataires de RIG v2 : le nom, puis sa qualite dessous ; sans parenthese finale, le nom seul. */
+function nomEtQualite(destinataire: string): [nom: string, qualite: string | null] {
+  const m = /^(.*\S)\s*\(([^()]+)\)\s*$/.exec(destinataire)
+  return m ? [m[1]!, m[2]!.trim()] : [destinataire, null]
+}
+
+/** Un canal sans adresse ni coche sur aucune de ces lignes : sa colonne se replie. */
+const sansAdresse = (lignes: readonly { e: LigneEdition }[], code: CodeCanal) => lignes.every(({ e }) => {
+  const { coche, valeur } = etatCanal(e, code)
+  return !coche && valeur.trim().length === 0
+})
+
 /** « Pas de tribunal » est le choix « aucun » de la liste de RIG v2 (OPE_DESTINATAIRE) : le champ
  *  le montre vide, avec son mot gris, comme un canal qu'on n'utilise pas. */
 const AUCUN_TRIBUNAL = 'Pas de tribunal'
@@ -142,9 +178,32 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
   // meme quand il passe sur le document ou sort de la fenetre.
   const glisse = useRef<{ y: number, hauteur: number } | null>(null)
+  // Le document que l'agent a choisi dans la liste (null : le premier), et les colonnes repliees qu'il a rouvertes pour un document.
+  const [choisi, poserChoisi] = useState<string | null>(null)
+  const [rouvertes, poserRouvertes] = useState<{ document: string, canaux: readonly CodeCanal[] }>({ document: '', canaux: [] })
   // Les lignes du tableau (retirees comprises : elles restent jusqu'a Envoyer, qui les supprime), et celles qui partiront.
   const lignes = editions.filter((e) => !e.estGroupe).length
   const nombre = editions.filter((e) => !e.estGroupe && !e.retiree).length
+  // Chaque ligne garde sa place dans le tableau du C# (`ligne`, groupes compris) : les gestes et les erreurs s'y rapportent.
+  const parLigne = editions.flatMap((e, ligne) => e.estGroupe ? [] : [{ e, ligne }])
+  const documentsDuTableau = [...new Set(parLigne.map(({ e }) => e.nomDocument))].map((nom) => {
+    const siennes = parLigne.filter(({ e }) => e.nomDocument === nom)
+    const actives = siennes.filter(({ e }) => !e.retiree)
+    return {
+      nom, lignes: siennes, compte: actives.length,
+      canaux: CANAUX.filter((c) => actives.some(({ e }) => etatCanal(e, c.code).coche)),
+      aRegler: erreurs.some((x) => actives.some(({ ligne }) => ligne === x.ligne)),
+    }
+  })
+  const affiche = documentsDuTableau.find((d) => d.nom === choisi) ?? documentsDuTableau[0]
+  // fix-ok: cause mesuree (Editions.test.tsx:900 rouge) -- une colonne rouverte restait ouverte au retour sur le document : les rouvertes valent pour UN document.
+  const ouvertes = affiche !== undefined && rouvertes.document === affiche.nom ? rouvertes.canaux : []
+  const repliees = affiche === undefined ? [] : CANAUX.filter((c) => !ouvertes.includes(c.code) && sansAdresse(affiche.lignes, c.code))
+  // Un autre document : ses colonnes vides sont repliees de nouveau.
+  const choisir = (nom: string) => {
+    poserChoisi(nom)
+    if (nom !== affiche?.nom) poserRouvertes({ document: '', canaux: [] })
+  }
 
   // LA BARRE, toujours en bas, repliee comme depliee : a gauche la bascule (le chevron dit dans quel
   // sens le panneau s'ouvre), a droite l'avis, les erreurs et les boutons, fixes.
@@ -202,53 +261,101 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
            onPointerUp={() => { glisse.current = null }}
            onLostPointerCapture={() => { glisse.current = null }}></div>}
       <div className="rig-editions__panneau">
-        <div className="rig-editions__carte rig-editions__tableau" role="table" aria-label="Éditions à envoyer">
-          {lignes === 0
-            ? <div className="rig-suivi__vide">{vide}</div>
-            : (
-              <>
-                <div className="rig-editions__rang rig-editions__rang--tete" role="row">
-                  <div className="rig-editions__titre" role="columnheader">Destinataire</div>
-                  {CANAUX.map((c) => {
-                    const total = editions.filter((e) => !e.estGroupe && !e.retiree && etatCanal(e, c.code).coche).length
-                    return (
-                      <div key={c.code} className="rig-editions__colonne" role="columnheader">
-                        <span className="rig-editions__rond">{c.icone}</span>
-                        <span className="rig-editions__colonne-nom">{c.nom}</span>
-                        <b className="rig-editions__total" title={`${c.nom} : ${nombreEditions(total)}`}>{total}</b>
-                      </div>
-                    )
-                  })}
-                  {/* La colonne de la corbeille (ou de « Retablir ») : sans titre. */}
-                  <div role="columnheader" aria-label="Retirer ou rétablir"></div>
-                </div>
-                {editions.map((e, ligne) => e.estGroupe ? null : (
-                  <div key={ligne} role="row"
-                       className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')}>
-                    <div className="rig-editions__qui" role="cell" title={infobulleDestinataire(e)}>
-                      <span className="rig-editions__nom">
-                        <b className="rig-editions__dest">{e.destinataire}</b>
-                        {e.nouvelle && !e.retiree && <span className="rig-editions__nouvelle">nouvelle</span>}
+        <div className="rig-editions__carte rig-editions__corps">
+          {affiche !== undefined && (
+            <nav className="rig-editions__docs" aria-label="Documents">
+              <div className="rig-editions__docs-titre">Documents · {documentsDuTableau.length}</div>
+              {documentsDuTableau.map((d) => (
+                <button key={d.nom} type="button" className={'rig-editions__document' + (d === affiche ? ' rig-editions__document--choisi' : '')}
+                        aria-current={d === affiche ? 'true' : undefined} onClick={() => choisir(d.nom)}>
+                  <span className="rig-editions__document-nom">{d.nom}</span>
+                  <span className="rig-editions__document-pied">
+                    <span className="rig-editions__document-compte">{nombreDestinataires(d.compte)}</span>
+                    {d.canaux.length > 0 && (
+                      <span className="rig-editions__document-canaux" title={'Part par : ' + d.canaux.map((c) => c.nom).join(', ')}>
+                        {d.canaux.map((c) => <Fragment key={c.code}>{c.icone}</Fragment>)}
                       </span>
-                      <span className="rig-editions__doc">{e.nomDocument}</span>
-                    </div>
-                    {CANAUX.map((c) => (
-                      <div key={c.code} className="rig-editions__case" role="cell">
-                        <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
-                                    catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
-                                    modeles={c.code === 'mel' ? suggestions.modeles ?? [] : []}
-                                    erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
-                                    figee={e.retiree
-                                      ? { ligne, canal: c.code, cibleSeule: false, motif: RETIREE }
-                                      : figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
-                      </div>
-                    ))}
-                    <div className="rig-editions__geste" role="cell"><GesteLigne edition={e} ligne={ligne} plan={plan} /></div>
-                  </div>
-                ))}
-                <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan} />
-              </>
+                    )}
+                    {d.aRegler && <span className="rig-editions__a-regler">{ALERTE}à régler</span>}
+                  </span>
+                </button>
+              ))}
+            </nav>
+          )}
+          <div className="rig-editions__droite">
+            {affiche !== undefined && (
+              <div className="rig-editions__entete">
+                <b className="rig-editions__doc">{affiche.nom}</b>
+                <span className="rig-editions__compte">{nombreDestinataires(affiche.compte)}</span>
+                {repliees.map((c) => <span key={c.code} className="rig-editions__note">{c.icone}{c.nom} : aucune adresse, colonne repliée</span>)}
+              </div>
             )}
+            <div className={'rig-editions__tableau' + repliees.map((c) => ' rig-editions__tableau--repli-' + c.code).join('')}
+                 role="table" aria-label="Éditions à envoyer">
+              {affiche === undefined
+                ? <div className="rig-suivi__vide">{vide}</div>
+                : (
+                  <>
+                    <div className="rig-editions__rang rig-editions__rang--tete" role="row">
+                      <div className="rig-editions__titre" role="columnheader">Destinataire</div>
+                      {CANAUX.map((c) => {
+                        if (repliees.includes(c)) {
+                          return (
+                            <div key={c.code} className="rig-editions__repli" role="columnheader" aria-label={c.nom}>
+                              <button type="button" className="rig-editions__deplier" title={`${c.nom} : aucune adresse — cliquer pour ouvrir la colonne`}
+                                      onClick={() => poserRouvertes({ document: affiche.nom, canaux: [...ouvertes, c.code] })}>
+                                {PLUS}{c.icone}
+                              </button>
+                            </div>
+                          )
+                        }
+                        const total = affiche.lignes.filter(({ e }) => !e.retiree && etatCanal(e, c.code).coche).length
+                        return (
+                          <div key={c.code} className="rig-editions__colonne" role="columnheader">
+                            <span className="rig-editions__rond">{c.icone}</span>
+                            <span className="rig-editions__colonne-nom">{c.nom}</span>
+                            <b className="rig-editions__total" title={`${c.nom} : ${nombreEditions(total)}`}>{total}</b>
+                          </div>
+                        )
+                      })}
+                      {/* La colonne de la corbeille (ou de « Retablir ») : sans titre. */}
+                      <div role="columnheader" aria-label="Retirer ou rétablir"></div>
+                    </div>
+                    {affiche.lignes.map(({ e, ligne }) => {
+                      const [nomSeul, qualite] = nomEtQualite(e.destinataire)
+                      return (
+                        <div key={ligne} role="row"
+                             className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')}>
+                          <div className="rig-editions__qui" role="cell" title={infobulleDestinataire(e)}>
+                            <span className="rig-editions__nom">
+                              <b className="rig-editions__dest">{nomSeul}</b>
+                              {e.nouvelle && !e.retiree && <span className="rig-editions__nouvelle">nouvelle</span>}
+                            </span>
+                            {qualite !== null && <span className="rig-editions__qualite">{qualite}</span>}
+                          </div>
+                          {/* La case d'une colonne repliee reste, vide : les colonnes restent alignees. */}
+                          {CANAUX.map((c) => (
+                            <div key={c.code} className="rig-editions__case" role="cell">
+                              {!repliees.includes(c) && (
+                                <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
+                                            catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
+                                            modeles={c.code === 'mel' ? suggestions.modeles ?? [] : []} modes={!integre}
+                                            erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
+                                            figee={e.retiree
+                                              ? { ligne, canal: c.code, cibleSeule: false, motif: RETIREE }
+                                              : figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
+                              )}
+                            </div>
+                          ))}
+                          <div className="rig-editions__geste" role="cell"><GesteLigne edition={e} ligne={ligne} plan={plan} /></div>
+                        </div>
+                      )
+                    })}
+                    <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan} montrer={choisir} />
+                  </>
+                )}
+            </div>
+          </div>
         </div>
       </div>
       {barre}
@@ -297,10 +404,10 @@ const nombreDestinataires = (n: number) => n + (n === 1 ? ' destinataire' : ' de
  *  que le tableau ne porte pas, suivent, tous ceux d'un meme nom s'il y en a plusieurs -- choisis, ils partent avec leur code). Un
  *  destinataire qui recoit deja un document (meme nom) y est
  *  marque et ne s'y ajoute pas ; celui qui les recoit tous l'est des le premier menu. Sans destinataire a proposer ni edition, pas
- *  de bouton. */
-function AjoutDestinataire({ editions, destinataires, documents: lus, plan }:
+ *  de bouton. Le destinataire ajoute, la liste des documents passe sur le sien (`montrer`). */
+function AjoutDestinataire({ editions, destinataires, documents: lus, plan, montrer }:
   { editions: readonly LigneEdition[], destinataires: readonly DestinataireEdition[], documents: readonly DocumentAjoutable[],
-    plan: GestePlan }) {
+    plan: GestePlan, montrer: (document: string) => void }) {
   const id = useId()
   const bouton = useRef<HTMLButtonElement>(null)
   const cadre = useRef<HTMLDivElement>(null)
@@ -325,6 +432,8 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan }:
     poserOuvert(null)
     bouton.current?.focus()
     plan('editionAjouterDestinataire', { destinataire: d.id, document, ...(code === null ? {} : { code }) })
+    // La liste passe sur ce document : sa nouvelle ligne s'y montre des que le C# l'a ajoutee.
+    montrer(document)
   }
   const choisi = ouvert?.choisi ?? null
   // Le focus qui quitte la recherche pour le bouton (qui referme) ou pour le menu ne referme rien ; ailleurs, le menu se ferme.
@@ -388,10 +497,12 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan }:
  *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). `suggestions` : les valeurs
  *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. `catalogue` : ce que
  *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). `modeles` : pour le courriel, les modeles du greffe
- *  de la liste « modele » (ModeleCourriel). */
-function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, erreur, figee }:
+ *  de la liste « modele » (ModeleCourriel). Le champ est une pastille dont l'icone du canal est l'interrupteur ; vide, un tiret
+ *  le couvre jusqu'au focus (la feuille etale le champ sous lui). `modes` : l'Impression qui part porte, collee a sa pastille, le
+ *  choix Simple · LR · LRAR (ModesEnvoi). */
+function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, modes, erreur, figee }:
   { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
-    catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], erreur: string | undefined,
+    catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], modes: boolean, erreur: string | undefined,
     figee: EditionFigee | undefined }) {
   const cadre = useRef<HTMLDivElement>(null)
   const { coche, valeur } = etatCanal(e, c.code)
@@ -405,13 +516,15 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
     ? { ...mots, entrees: catalogue, ajouter: (v) => plan('editionAjouterValeur', { canal: c.code, valeur: v }) }
     : undefined
   return (
+    <>
     <div ref={cadre} className={'rig-editions__champ rig-editions__champ--' + etat + (erreur ? ' rig-editions__champ--erreur' : '')
                     + (toutFige ? ' rig-editions__champ--fige' : '')}
          title={infobulle || undefined}>
+      {etat === 'vide' && <span className="rig-editions__tiret" aria-hidden="true">—</span>}
       <button type="button" role="switch" aria-checked={coche} className="rig-editions__inter"
               aria-label={`${c.nom} pour ${e.destinataire}`} disabled={toutFige}
               onClick={() => plan('editionModifier', { ligne, canal: c.code, coche: !coche })}>
-        <span className="rig-editions__inter-bouton"></span>
+        {c.icone}
       </button>
       {/* Les exemplaires, devant l'imprimante : « ×1 · \\srv-print\GREFFE-01 ». Un nombre illisible
           reste affiche tel quel et ne part pas (regle de Saisie). */}
@@ -435,6 +548,26 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
         <ModeleCourriel edition={e} ligne={ligne} plan={plan} modeles={modeles} fige={figee !== undefined} />
       )}
     </div>
+    {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} plan={plan} inerte={toutFige} />}
+    </>
+  )
+}
+
+/** LE MODE D'ENVOI de l'Impression qui part (proposition 5 du /draft conv-2446) : trois crans, Simple · LR · LRAR, l'actif en orange
+ *  plein ; un autre cran part au C# (geste « editionModifier », champ `mode`). Inertes quand la case Impression est figee en entier
+ *  ou la ligne retiree ; libres quand seule l'imprimante est figee (edition deja groupee), comme les exemplaires. */
+function ModesEnvoi({ edition: e, ligne, plan, inerte }: { edition: LigneEdition, ligne: number, plan: GestePlan, inerte: boolean }) {
+  const actif = e.modeEnvoi ?? 'simple'
+  return (
+    <span className="rig-editions__modes" role="radiogroup" aria-label={`Envoi de l'impression pour ${e.destinataire}`}>
+      {MODES.map((m) => (
+        <button key={m.code} type="button" role="radio" aria-checked={m.code === actif} title={m.titre} disabled={inerte}
+                className={'rig-editions__mode' + (m.code === actif ? ' rig-editions__mode--actif' : '')}
+                onClick={() => { if (m.code !== actif) plan('editionModifier', { ligne, canal: 'imp', mode: m.code }) }}>
+          {m.nom}
+        </button>
+      ))}
+    </span>
   )
 }
 

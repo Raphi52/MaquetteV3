@@ -4200,15 +4200,63 @@
   font: 600 10.5px/1 var(--rig-font-mono);
 }
 /* Deplie : le tableau dans sa carte, qui defile seul ; son en-tete reste en haut. */
-.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; margin-bottom: 8px; }
+.rig-editions__panneau { flex: 1 1 auto; min-height: 0; display: flex; margin-bottom: 8px; container: rig-editions / inline-size; }
 .rig-editions__carte { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* LA PROPOSITION 5 « COLONNE VIDE REPLIEE » (/draft conv-2446, plan-b3a40c25 lot 1) : dans la carte, a gauche la liste des documents,
+   a droite le titre du document choisi et son tableau ; chacun defile seul. Sans edition, le tableau (son message) prend toute la carte. */
+.rig-editions__corps {
+  flex: 1 1 auto; display: grid; grid-template-columns: minmax(150px, 21%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+}
+.rig-editions__droite { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-left: 12px; }
+.rig-editions__droite:only-child { grid-column: 1 / -1; padding-left: 0; }
+/* La liste : chaque document, son nombre de destinataires, les icones des canaux qui partent, « à régler » quand une erreur touche
+   une de ses lignes ; le choisi a un filet or et un fond orange. */
+.rig-editions__docs {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; overflow-y: auto;
+  padding: 0 6px 0 0; border-right: 1px solid var(--rig-bord-faible);
+}
+.rig-editions__docs-titre {
+  flex: none; padding: 2px 8px 6px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em;
+  text-transform: uppercase; color: var(--rig-accent);
+}
+.rig-editions__document {
+  flex: none; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 8px 7px 11px;
+  border: 0; border-radius: 0 8px 8px 0; background: none; text-align: left; font: inherit; color: var(--rig-texte-2); cursor: pointer;
+}
+.rig-editions__document:hover { background: var(--rig-survol-ligne); }
+.rig-editions__document--choisi, .rig-editions__document--choisi:hover {
+  background: linear-gradient(90deg, var(--rig-or) 0 3px, color-mix(in srgb, var(--rig-or) 16%, transparent) 3px);
+}
+.rig-editions__document:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: -2px; }
+.rig-editions__document-nom { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.rig-editions__document--choisi .rig-editions__document-nom { font-weight: 650; color: var(--rig-texte); }
+.rig-editions__document-pied { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10.5px; color: var(--rig-texte-3); }
+.rig-editions__document-canaux { display: inline-flex; gap: 3px; margin-left: auto; }
+.rig-editions__document-canaux .rig-editions__icone { width: 12px; height: 12px; }
+.rig-editions__a-regler { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--rig-alerte); white-space: nowrap; }
+.rig-editions__document-canaux + .rig-editions__a-regler { margin-left: 0; }
+.rig-editions__alerte { flex: none; width: 12px; height: 12px; }
+/* Le titre du document choisi, son nombre de destinataires, et la mention discrete des colonnes repliees. */
+.rig-editions__entete { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 0 6px 4px; }
+.rig-editions__entete .rig-editions__doc { min-width: 0; font-size: 13px; font-weight: 650; color: var(--rig-texte); }
+.rig-editions__compte { font-size: 11px; color: var(--rig-texte-3); }
+.rig-editions__note { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 10.5px; color: var(--rig-texte-3); }
+.rig-editions__note + .rig-editions__note { margin-left: 0; }
+.rig-editions__note .rig-editions__icone { width: 12px; height: 12px; }
 /* LE TABLEAU « CONFORT » (/draft du 03/12/2026, conv-2338) : une ligne par destinataire, une
    colonne par canal ; lignes de 48 px, champs de 30 px, valeurs en police normale. La carte de
    l'habillage (plus bas) lui donnerait ses 10 px : d'ou les deux classes. */
 .rig-vged__editions .rig-editions__tableau {
-  --rig-editions-cols: minmax(200px, 1.2fr) minmax(220px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.1fr) minmax(150px, .8fr) 76px;
-  flex: 1 1 auto; overflow: auto; padding: 0 12px 8px;
+  --rig-editions-imp: minmax(250px, 1.4fr); --rig-editions-cof: minmax(150px, 1fr);
+  --rig-editions-mel: minmax(170px, 1.1fr); --rig-editions-trib: minmax(140px, .8fr);
+  --rig-editions-cols: minmax(170px, 1.1fr) var(--rig-editions-imp) var(--rig-editions-cof) var(--rig-editions-mel) var(--rig-editions-trib) 76px;
+  flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 4px 4px 0;
 }
+/* Une colonne repliee (aucune adresse ni coche dans le document) : la place de son « + ». */
+.rig-vged__editions .rig-editions__tableau--repli-imp { --rig-editions-imp: 34px; }
+.rig-vged__editions .rig-editions__tableau--repli-cof { --rig-editions-cof: 34px; }
+.rig-vged__editions .rig-editions__tableau--repli-mel { --rig-editions-mel: 34px; }
+.rig-vged__editions .rig-editions__tableau--repli-trib { --rig-editions-trib: 34px; }
 /* flex: none : la carte range ses rangs en colonne et les aurait serres a sa hauteur -- l'en-tete,
    sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
 .rig-editions__rang {
@@ -4244,22 +4292,41 @@
   margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--rig-fond-2);
   font: 600 11px/18px var(--rig-font-mono); color: var(--rig-texte);
 }
+.rig-editions__repli { display: flex; justify-content: center; align-items: center; min-width: 0; }
+.rig-editions__deplier {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 1px; width: 30px; height: 22px; padding: 0;
+  border: 1px dashed color-mix(in srgb, var(--rig-accent) 60%, transparent); border-radius: 999px;
+  background: none; color: var(--rig-accent); cursor: pointer;
+}
+.rig-editions__deplier:hover { border-color: var(--rig-accent); background: color-mix(in srgb, var(--rig-or) 12%, transparent); }
+.rig-editions__deplier:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 2px; }
+.rig-editions__deplier .rig-editions__icone { width: 10px; height: 10px; }
+.rig-editions__plus { width: 9px; height: 9px; stroke-width: 2.4; }
 .rig-editions__qui { min-width: 0; display: flex; flex-direction: column; padding: 2px 6px; }
-.rig-editions__dest, .rig-editions__doc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rig-editions__dest, .rig-editions__qualite { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig-editions__dest { font-size: 12.5px; font-weight: 600; color: var(--rig-texte); }
-.rig-editions__doc { font-size: 10.5px; color: var(--rig-texte-3); }
-.rig-editions__case { min-width: 0; display: flex; align-items: center; }
-/* LE CHAMP QUI PORTE SON INTERRUPTEUR : allume (le canal part), eteint (valeur connue, canal
-   coupe) ou vide (pointilles et mot gris). Il prend la largeur de sa valeur, jusqu'a sa case. */
+.rig-editions__qualite { font-size: 10.5px; color: var(--rig-texte-3); }
+.rig-editions__case { min-width: 0; display: flex; align-items: center; gap: 4px; }
+/* LE CHAMP QUI PORTE SON INTERRUPTEUR, en PASTILLE (proposition 5 du /draft conv-2446) : allume (le canal part : fond orange, bord
+   or), eteint (valeur connue, canal coupe : contour) ou vide (un tiret ; au focus, pointilles et mot gris). L'icone du canal est
+   l'interrupteur. Il prend la largeur de sa valeur, jusqu'a sa case. */
 .rig-editions__champ {
-  display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 30px;
-  padding: 0 10px 0 6px; border: 1px solid var(--rig-bord); border-radius: 8px;
-  background: var(--rig-surface); box-shadow: inset 0 1px 2px rgba(20, 20, 22, .05);
-  font: 12px var(--rig-font); color: var(--rig-texte);
+  position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; height: 28px;
+  box-sizing: border-box; padding: 0 11px 0 3px; border: 1px solid var(--rig-bord); border-radius: 999px;
+  background: var(--rig-surface); font: 12px var(--rig-font); color: var(--rig-texte);
 }
 .rig-editions__champ:focus-within { border-color: var(--rig-or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 22%, transparent); }
-.rig-editions__champ--eteint { background: color-mix(in srgb, var(--rig-fond) 45%, var(--rig-surface)); color: var(--rig-texte-3); }
-.rig-editions__champ--vide { border-style: dashed; background: transparent; box-shadow: none; color: var(--rig-texte-3); }
+.rig-editions__champ--allume { border-color: var(--rig-or); background: color-mix(in srgb, var(--rig-or) 16%, var(--rig-surface)); font-weight: 550; }
+.rig-editions__champ--eteint { background: transparent; color: var(--rig-texte-3); }
+.rig-editions__champ--vide { border-style: dashed; background: transparent; color: var(--rig-texte-3); }
+/* La case vide : un tiret, le champ etale dessous, invisible, jusqu'au focus -- un clic sur la case le prend et l'ouvre. */
+.rig-editions__tiret { display: none; }
+.rig-editions__champ--vide:not(:focus-within) { width: 100%; padding-left: 10px; border-color: transparent; }
+.rig-editions__champ--vide:not(:focus-within) .rig-editions__tiret { display: inline; }
+.rig-editions__champ--vide:not(:focus-within) .rig-editions__inter { position: absolute; left: 3px; opacity: 0; pointer-events: none; }
+.rig-editions__champ--vide:not(:focus-within) .rig-editions__saisie {
+  position: absolute; inset: 0; width: 100%; max-width: none; opacity: 0; cursor: pointer;
+}
 /* Un champ en erreur (regles de RIG v2) : bord rouge, le message en infobulle. */
 /* Le rouge passe AUSSI devant le contour de saisie : l'erreur se voit pendant qu'on tape (capture du 03/12/2026). */
 .rig-editions__champ--erreur, .rig-editions__champ--erreur:focus-within { border-color: var(--rig-erreur); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rig-erreur) 18%, transparent); }
@@ -4283,19 +4350,27 @@
 .rig-editions__modele--vide { color: var(--rig-texte-3); font-style: italic; }
 .rig-editions__modele option { font-style: normal; color: var(--rig-texte); background: var(--rig-surface); }
 .rig-editions__modele:disabled { cursor: default; }
-/* L'interrupteur : une piste, un bouton blanc qui glisse ; or quand le canal part. */
+/* L'interrupteur : l'icone du canal, ronde ; en couleur d'accent quand le canal part, cerclee au survol. */
 .rig-editions__inter {
-  flex: none; display: flex; align-items: center; width: 30px; height: 18px; padding: 2px;
-  border: 0; border-radius: 999px; cursor: pointer;
-  background: color-mix(in srgb, var(--rig-texte-3) 35%, var(--rig-fond-2)); transition: background-color .15s ease;
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--rig-texte-3); cursor: pointer;
 }
-.rig-editions__inter[aria-checked="true"] { background: var(--rig-or); }
-.rig-editions__inter-bouton {
-  width: 14px; height: 14px; border-radius: 50%; background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s ease;
+.rig-editions__inter:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-or) 22%, transparent); color: var(--rig-texte); }
+.rig-editions__inter[aria-checked="true"] { color: var(--rig-accent); }
+.rig-editions__inter:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 1px; }
+/* Simple · LR · LRAR, colle a la pastille de l'Impression qui part ; le cran actif en orange plein. */
+.rig-editions__modes {
+  flex: none; display: inline-flex; padding: 2px; border-radius: 999px;
+  background: var(--rig-surface); box-shadow: inset 0 0 0 1px var(--rig-bord);
 }
-.rig-editions__inter[aria-checked="true"] .rig-editions__inter-bouton { transform: translateX(12px); }
-.rig-editions__inter:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 2px; }
+.rig-editions__mode {
+  padding: 1px 7px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font: 600 9.5px/1.5 var(--rig-font-mono); color: var(--rig-texte-3);
+}
+.rig-editions__mode:hover:not(:disabled) { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-or) 14%, transparent); }
+.rig-editions__mode--actif, .rig-editions__mode--actif:hover:not(:disabled) { background: var(--rig-or); color: var(--rig-or-texte); }
+.rig-editions__mode:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 1px; }
+.rig-editions__mode:disabled { cursor: not-allowed; opacity: .6; }
 /* Une case FIGEE (edition lue dans la file que RIG v2 ne laisse plus changer, plan-8b84ee34 lot 3) : pale,
    interrupteur et champ inertes, le motif en infobulle. Une cible seule figee (imprimante d'une edition
    groupee) garde son allure : son champ est en lecture seule. */
@@ -4313,7 +4388,7 @@
   font: 600 10px/17px var(--rig-font-mono); letter-spacing: .04em; color: var(--rig-texte);
 }
 .rig-editions__rang--nouvelle { box-shadow: inset 3px 0 0 var(--rig-or); }
-.rig-editions__rang--retiree .rig-editions__dest, .rig-editions__rang--retiree .rig-editions__doc,
+.rig-editions__rang--retiree .rig-editions__dest, .rig-editions__rang--retiree .rig-editions__qualite,
 .rig-editions__rang--retiree .rig-editions__saisie, .rig-editions__rang--retiree .rig-editions__ex {
   text-decoration: line-through; text-decoration-color: var(--rig-texte-3);
 }
@@ -4354,6 +4429,22 @@
 }
 .rig-editions__ajouter svg {
   width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+}
+/* FENETRE ETROITE (moins de 640 px de panneau) : la liste des documents passe au-dessus du tableau, en etiquettes (le nom seul). */
+@container rig-editions (max-width: 639px) {
+  .rig-editions__corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rig-editions__docs {
+    flex-direction: row; flex-wrap: wrap; gap: 4px; max-height: 30%; padding: 0 0 8px; border-right: 0;
+    border-bottom: 1px solid var(--rig-bord-faible);
+  }
+  .rig-editions__docs-titre { flex-basis: 100%; padding: 0 2px 2px; }
+  .rig-editions__document { max-width: 100%; padding: 3px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); }
+  .rig-editions__document--choisi, .rig-editions__document--choisi:hover {
+    background: color-mix(in srgb, var(--rig-or) 16%, transparent); box-shadow: inset 0 0 0 1px var(--rig-or);
+  }
+  .rig-editions__document-nom { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rig-editions__document-pied { display: none; }
+  .rig-editions__droite { padding: 8px 0 0; }
 }
 
 /* LA LISTE DES SUGGESTIONS d'un champ (composants/ChampSuggere.tsx, 04/12/2026 : le <datalist> natif s'ouvrait

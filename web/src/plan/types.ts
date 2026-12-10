@@ -438,7 +438,11 @@ export interface LigneEdition {
   retiree: boolean
   /** Pourquoi RIG v2 refuse de la supprimer (pas de corbeille) ; null quand elle se retire. */
   nonSupprimable: string | null
+  /** Le mode d'envoi du courrier imprime (DMNED_MODE_ENVOI de RIG v2) ; absent : simple. */
+  modeEnvoi?: ModeEnvoi
 }
+/** Lettre simple, recommandee (LR) ou recommandee avec accuse de reception (LRAR) : le choix de la case Impression qui part. */
+export type ModeEnvoi = 'simple' | 'lr' | 'lrar'
 /** Le destinataire d'une edition (Metier/ArbreGed.cs, DetailEdition) : champs d'OPE_DESTINATAIRE (RIG v2). */
 export interface DetailEdition {
   designation: string
