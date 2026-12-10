@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc de Base/BaseJetable.cs : une base jetable laissee par un banc coupe (session d'agent fermee,
+       Ctrl+C) est supprimee par la creation suivante, au-dela de 24 h ; rien d'autre n'est touche.
+       Il lui faut le SQL Server de developpement (docker compose up -d, racine du depot). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>BaseJetableCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+</Project>
