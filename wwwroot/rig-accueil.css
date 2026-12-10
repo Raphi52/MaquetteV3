@@ -5874,6 +5874,8 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-parametres__bloque b { color: var(--rig-liste-orange-texte); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
 .rig-parametres__pret { margin: 0 0 2px; color: var(--rig-liste-vert-texte); font-size: 12px; font-weight: 600; }
 .rig-parametres__suite { margin: 0; color: var(--rig-texte-2); font-size: 11.5px; line-height: 1.4; }
+/* Ce que l'agent fait apres un geste joue hors de l'ecran (l'installation de Canon ouverte) : en vert, la suite est a lui. */
+.rig-parametres__avis { margin: 4px 0 0; color: var(--rig-liste-vert-texte); font-size: 11.5px; font-weight: 600; line-height: 1.4; }
 .rig-parametres__gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .rig-parametres__gestes .rig-touche { margin-left: 4px; padding: 0 4px; }
 .rig-parametres__gestes .rig-bouton--fort .rig-touche { border-color: currentColor; color: inherit; opacity: .75; }

@@ -13,7 +13,11 @@
 // conseil pour la premiere qui manque, et le geste qui la franchit quand l'ecran le peut : « Tester » (relit, un appareil muet),
 // « Activer » (agent d'Amitel) et « Installer le pilote » (une imprimante sans file Windows : Windows la cree, avec un compte
 // administrateur -- demande du 10/12/2026, « faut un bouton pour installer le pilote ») puis « Déclarer à RIG » (une imprimante
-// installee que RIG ne connait pas : le serveur l'ajoute aux imprimantes du greffe, agent d'Amitel -- « oui fais ça »). Le bouton « Rechercher les scanners et imprimantes » parcourt les plages d'adresses (proposees par le
+// installee que RIG ne connait pas : le serveur l'ajoute aux imprimantes du greffe, agent d'Amitel -- « oui fais ça »). Pareil pour
+// les scanners (demande du 10/12/2026) : « Installer le pilote » d'un Canon DR-S ouvre l'installation de Canon en administrateur et
+// copie son adresse, que l'agent colle dans l'assistant (le message le dit dans la fiche) ; « Déclarer à RIG » ajoute un scanner
+// trouve aux scanners du greffe sous le nom que son pilote lui donne. « Relire la liste » relit aussi ce que la recherche sait du
+// poste : un pilote installe entre-temps s'y voit. Le bouton « Rechercher les scanners et imprimantes » parcourt les plages d'adresses (proposees par le
 // pont : le reseau de ce poste et celui des scanners du greffe ; modifiables) ; l'ecran relit l'etat toutes les 400 ms et montre les
 // appareils au fur et a mesure. « Ajouter par adresse » teste une seule adresse et l'ajoute, meme si ce n'est ni un scanner ni une
 // imprimante. Une fois la recherche lancee, la liste ne montre QUE ce qu'elle a trouve sur le reseau (demande du 10/12/2026) : les
@@ -57,8 +61,17 @@ export interface ScannerPropose {
   etapes?: EtapeAppareil[] | null
   /** Le conseil pour la premiere etape qui manque. */
   suite?: string | null
-  /** Les gestes proposes : 'tester', 'activer' ('installer', 'declarer' : les appareils trouves seulement). */
+  /** Les gestes proposes : 'tester', 'activer', 'installer' (le pilote Canon d'un scanner) ; 'declarer' : les appareils trouves seulement. */
   gestes?: string[] | null
+  /** Son adresse reseau, lue dans son nom ; null sans. */
+  adresse?: string | null
+}
+
+/** L'installation du pilote d'un scanner (Pont/InstallationScanner.cs, ScannerInstalle) : ouverte, et ce que l'agent fait ensuite ;
+ *  sinon pourquoi elle ne l'est pas. */
+export interface ScannerInstalle {
+  lance: boolean
+  motif: string | null
 }
 
 export interface VueParametres {
@@ -299,6 +312,8 @@ export function EcranParametres() {
   const [geste, setGeste] = useState<string | null>(null)
   // Ce qu'un geste (Activer, Tester une adresse) n'a pas pu faire ; null sinon.
   const [refus, setRefus] = useState<string | null>(null)
+  // Ce que l'agent fait apres un geste qui a reussi hors de l'ecran (l'installation de Canon ouverte), dans la fiche de sa ligne.
+  const [avis, setAvis] = useState<{ cle: string; texte: string } | null>(null)
   const [onglet, setOnglet] = useState<Onglet>('scanners')
   // La ligne selectionnee et la ligne ouverte (une seule a la fois), par leur cle.
   const [selection, setSelection] = useState<string | null>(null)
@@ -322,6 +337,13 @@ export function EcranParametres() {
   }, [])
 
   useEffect(() => lire(), [lire])
+
+  /** « Relire la liste » : les scanners du pont, et ce que la recherche sait du poste (un pilote installe entre-temps). */
+  const relire = () => {
+    setAvis(null)
+    lire()
+    if (recherche) void appeler<VueRecherche>('EcranParametres.RelireRecherche').then((r) => { if (r.plages || r.appareils.length) setRecherche(r) })
+  }
 
   // La derniere recherche (elle survit a la fermeture de l'ecran), puis sa relecture tant qu'elle tourne.
   useEffect(() => {
@@ -380,6 +402,7 @@ export function EcranParametres() {
   const tester = (cible: string) => {
     if (!cible.trim()) return
     setRefus(null)
+    setAvis(null)
     setGeste(cible)
     void appeler<VueRecherche>('EcranParametres.TesterAdresse', cible).then((r) => {
       setGeste(null)
@@ -392,6 +415,7 @@ export function EcranParametres() {
 
   const activer = (nom: string) => {
     setRefus(null)
+    setAvis(null)
     setGeste(nom)
     void appeler<ScannerActive>('EcranParametres.ActiverScanner', nom).then((r) => {
       setGeste(null)
@@ -401,12 +425,12 @@ export function EcranParametres() {
     })
   }
 
-  /** « Installer le pilote » : Windows cree la file de l'imprimante (il demande un compte administrateur), puis la liste relue
-   *  montre son etape Pilote ; ce que Windows n'a pas fait s'affiche. */
-  /** « Déclarer à RIG » : le serveur ajoute sa file aux imprimantes du greffe, puis la liste relue montre son etape Déclaré. Meme
-   *  suite qu'« Installer le pilote » : une seule methode du pont change. */
-  const surImprimante = (cible: string, methode = 'EcranParametres.InstallerImprimante') => {
+  /** Un geste du pont sur un appareil trouve, qui rend la recherche relue : « Installer le pilote » d'une imprimante (Windows cree
+   *  sa file, avec un compte administrateur), « Déclarer à RIG » une imprimante (sa file) ou un scanner (le nom que son pilote lui
+   *  donne) -- la liste relue montre l'etape franchie ; ce qui n'a pas ete fait s'affiche. */
+  const surAppareil = (cible: string, methode = 'EcranParametres.InstallerImprimante') => {
     setRefus(null)
+    setAvis(null)
     setGeste(cible)
     void appeler<VueRecherche>(methode, cible).then((r) => {
       setGeste(null)
@@ -416,16 +440,36 @@ export function EcranParametres() {
     })
   }
 
+  /** « Installer le pilote » d'un scanner : son adresse copiee AVANT (la fenetre d'administrateur prend ensuite la main, et le
+   *  presse-papiers refuse une page qui ne l'a plus), puis l'installation de Canon ouverte ; ce que l'agent y fait s'affiche dans sa
+   *  fiche, un refus en haut. */
+  const installerScanner = (l: LigneAppareil) => {
+    const adresse = l.scanner?.adresse ?? l.appareil?.adresse
+    const nom = l.scanner?.nom ?? l.appareil?.modele ?? l.appareil?.libelle
+    if (!adresse || !nom) return
+    void navigator.clipboard?.writeText(adresse).catch(() => undefined)
+    setRefus(null)
+    setAvis(null)
+    setGeste(l.cle)
+    void appeler<ScannerInstalle>('EcranParametres.InstallerScanner', nom, adresse).then((r) => {
+      setGeste(null)
+      if (r.lance && r.motif) setAvis({ cle: l.cle, texte: r.motif })
+      else if (!r.lance) setRefus(r.motif)
+    })
+  }
+
   /** Joue un geste sur une ligne : un scanner du pont se relit (« Tester »), un appareil trouve se reteste par son adresse. La
-   *  ligne reste ouverte : l'agent y voit ce que son geste a change, meme si elle passe dans les prets. */
+   *  ligne reste ouverte : l'agent y voit ce que son geste a change, meme si elle passe dans les prets. Dans l'onglet Scanners,
+   *  « Installer le pilote » et « Déclarer à RIG » visent le scanner (une multifonction y montre son role de scanner). */
   const jouer = (l: LigneAppareil, g: Geste) => {
     if (geste !== null) return
     ouvrir(l.cle)
     if (g === 'choisir' && l.scanner) choisir(l.scanner)
     else if (g === 'installer') {
-      if (l.appareil) surImprimante(l.appareil.adresse)
+      if (onglet === 'scanners') installerScanner(l)
+      else if (l.appareil) surAppareil(l.appareil.adresse)
     } else if (g === 'declarer') {
-      if (l.appareil) surImprimante(l.appareil.adresse, 'EcranParametres.DeclarerImprimante')
+      if (l.appareil) surAppareil(l.appareil.adresse, onglet === 'scanners' ? 'EcranParametres.DeclarerScanner' : 'EcranParametres.DeclarerImprimante')
     } else if (g === 'activer') {
       const nom = l.scanner?.nom ?? l.appareil?.nomGreffe
       if (nom) activer(nom)
@@ -532,7 +576,7 @@ export function EcranParametres() {
               </>
             )}
           {rigV2 && <span className="rig-parametres__alerte" role="alert">{rigV2}</span>}
-          <button className="rig-bouton rig-parametres__relire" onClick={lire} disabled={vue === null}>Relire la liste</button>
+          <button className="rig-bouton rig-parametres__relire" onClick={relire} disabled={vue === null}>Relire la liste</button>
         </div>
 
         <div className="rig-parametres__recherche">
@@ -663,10 +707,11 @@ export function EcranParametres() {
                         ? <p className="rig-parametres__bloque">{l.motif}</p>
                         : l.etapes.length > 0 && <p className="rig-parametres__pret">Les quatre étapes sont franchies.</p>}
                     {l.suite && l.suite !== bloque?.detail && <p className="rig-parametres__suite">{l.suite}</p>}
+                    {avis?.cle === l.cle && <p className="rig-parametres__avis" role="status">{avis.texte}</p>}
                     <div className="rig-parametres__gestes">
                       {principal && (
                         <button className="rig-bouton rig-bouton--fort" disabled={enCours} onClick={() => jouer(l, principal)}>
-                          {(principal === 'installer' || principal === 'declarer') && geste !== null && geste === l.appareil?.adresse
+                          {(principal === 'installer' || principal === 'declarer') && geste !== null && (geste === l.appareil?.adresse || geste === l.cle)
                             ? principal === 'installer' ? 'Installation en cours…' : 'Déclaration en cours…'
                             : <>{LIBELLE_GESTE[principal]} <kbd className="rig-touche" aria-hidden="true">Entrée</kbd></>}
                         </button>

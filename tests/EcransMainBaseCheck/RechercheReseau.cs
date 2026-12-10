@@ -18,6 +18,10 @@ using RigV3Desktop.Pont;
 //      ferme n'est pas vu ;
 //   H. « Installer le pilote » : le choix du pilote, le nom de la file, le VRAI script joue par PowerShell en -WhatIf (sans droits,
 //      rien ne change), les refus de Windows, puis le geste de l'ecran (PILOTE au vert une fois la file relue).
+//   I. (10/12/2026, « pareil pour les scanners ») un SCANNER : la famille de pilote Canon (DR-S1xx, DR-S2xx/3xx, aucun autre), les
+//      gestes de ses etapes (installer, declarer, ni l'un ni l'autre), le choix de l'installation dans un dossier jetable et ce que
+//      l'ecran en dit (ouverte, refusee, absente) ; les noms des sources TWAIN (Analyser, NomPour, et le VRAI script lu par le
+//      PowerShell 32 bits de ce poste : il ouvre et referme le gestionnaire TWAIN) ; puis « Déclarer à RIG » (DeclarerScannerAsync).
 
 /// <summary>Le banc de la recherche sur le reseau (<paramref name="Verifier"/> : l'Exiger de Program.cs).</summary>
 internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
@@ -34,6 +38,122 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
         await ParcoursAsync();
         await VraieSondeAsync();
         await InstallationAsync();
+        await ScannerAsync();
+    }
+
+    // ---- I. Un scanner : installer son pilote Canon, le declarer a RIG
+    private async Task ScannerAsync()
+    {
+        Exiger(InstallationScanner.Famille("DR-S150 JU410922:172.20.6.218") == InstallationScanner.FamilleDrS100
+               && InstallationScanner.Famille(null, "imageFORMULA DR S130") == InstallationScanner.FamilleDrS100
+               && InstallationScanner.Famille("DR-S350NW KK0401326:172.20.64.22") == InstallationScanner.FamilleDrS300
+               && InstallationScanner.Famille("Canon DR-S250N") == InstallationScanner.FamilleDrS300,
+            "scanner : DR-S130/150 -> l'installation DR-S100Series ; DR-S250N/350NW -> DR-S300Series (le nom au greffe, ou le modele lu sur le reseau)");
+        Exiger(InstallationScanner.Famille("Xerox WIA - Xerox AltaLink C8130") is null && InstallationScanner.Famille("Canon DR-C230") is null
+               && InstallationScanner.Famille("DR-S1500 X") is null && InstallationScanner.Famille(null, "") is null,
+            "scanner : un Xerox, un Canon DR-C, un numero plus long ou rien -> aucune installation (jumeaux)");
+
+        // Les gestes. Un Canon du greffe qui repond sans source du pilote : « Installer le pilote », son conseil ; desactive, « Activer » a cote.
+        string Etats(EtapeAppareil[] e) => string.Join(",", e.Select(x => $"{x.Nom}:{x.Etat}"));
+        var canon = new ScannerGreffeLu("DR-S150 JU410922:172.20.6.218", "DR-S150 JU410922:172.20.6.218", false);
+        var (e1, s1, g1) = EcranParametres.EtapesScanner("172.20.6.218", true, null, canon, AvecSource, peutActiver: true);
+        Exiger(Etats(e1) == "Réseau:ok,Pilote:ko,Déclaré:ok,Activé:ko" && s1 == EcranParametres.ConseilInstallerScanner("172.20.6.218")
+               && g1.SequenceEqual([EcranParametres.GesteInstaller, EcranParametres.GesteActiver]),
+            $"scanner : un Canon DR-S du greffe sans source du pilote -> « Installer le pilote » et son conseil, puis Activer ({s1} ; {string.Join(",", g1)})");
+        var (_, _, g2) = EcranParametres.EtapesScanner("172.20.6.218", false, null, canon, AvecSource, peutActiver: false);
+        var xerox = new ScannerGreffeLu("Xerox Banc:10.0.0.7", "Xerox", true);
+        var (_, s3, g3) = EcranParametres.EtapesScanner("10.0.0.7", true, null, xerox, AvecSource, peutActiver: true);
+        Exiger(g2.SequenceEqual([EcranParametres.GesteTester]) && g3.Length == 0 && s3 == EcranParametres.ConseilPilote("10.0.0.7"),
+            $"scanner : muet -> Tester seul ; un Xerox sans source -> le conseil d'avant, pas de bouton (jumeaux) ({string.Join(",", g2)} ; {s3})");
+        var (_, s4, g4) = EcranParametres.EtapesScanner("10.0.0.9", true, null, null, AvecSource, peutActiver: true, modele: "Canon DR-S350NW");
+        Exiger(g4.SequenceEqual([EcranParametres.GesteInstaller]) && s4 == EcranParametres.ConseilInstallerScanner("10.0.0.9"),
+            $"scanner : trouve sur le reseau, son modele lu (DR-S350NW), sans source -> « Installer le pilote » ({string.Join(",", g4)})");
+        var (e5, s5, g5) = EcranParametres.EtapesScanner("10.0.0.1", true, null, null, AvecSource, peutActiver: true);
+        var (_, s6, g6) = EcranParametres.EtapesScanner("10.0.0.1", true, null, null, AvecSource, peutActiver: false);
+        Exiger(Etats(e5) == "Réseau:ok,Pilote:ok,Déclaré:ko,Activé:ko" && g5.SequenceEqual([EcranParametres.GesteDeclarer])
+               && s5 == EcranParametres.ConseilDeclarerScanner && g6.Length == 0 && s6 == EcranParametres.ConseilDeclarer,
+            $"scanner : trouve, la source de son pilote la, absent du greffe -> « Déclarer à RIG » (agent d'Amitel) ; agent du greffe -> le conseil d'avant, aucun bouton ({string.Join(",", g5)} / {string.Join(",", g6)})");
+
+        // L'installation : la plus recente de la famille, prise dans un dossier jetable ; ce que l'ecran dit de chaque issue.
+        var t = DateTime.UtcNow;
+        Exiger(InstallationScanner.Installateur(InstallationScanner.FamilleDrS100,
+                   [(@"\\srv\pilotes\DR-S100Series_Driver_1.1.SP3.exe", t.AddDays(-9)), (@"\\srv\pilotes\DR-S100Series_Driver_1.1.SP4.exe", t), (@"\\srv\pilotes\DR-S300Series_Driver_1.0.exe", t.AddDays(1)),
+                    (@"\\srv\pilotes\DR-S100Series_Driver_9.zip", t.AddDays(2)), (@"\\srv\pilotes\LISEZMOI.txt", t.AddDays(3))]) == @"\\srv\pilotes\DR-S100Series_Driver_1.1.SP4.exe"
+               && InstallationScanner.Installateur(InstallationScanner.FamilleDrS300, [(@"\\srv\pilotes\DR-S100Series_Driver_1.exe", t)]) is null,
+            "installation : la plus recente de la famille, un .exe ; aucune -> rien (jumeau)");
+        var dossier = Path.Combine(Path.GetTempPath(), $"rigv3-banc-canon-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dossier);
+        try
+        {
+            var lancees = new List<string>();
+            InstallationScanner.Lanceur lancer(int code) => c => { lancees.Add(Path.GetFileName(c)); return Task.FromResult(code); };
+            var autre = await InstallationScanner.InstallerAsync("Xerox WIA - Xerox AltaLink C8130", "10.0.0.7", dossier, lancer(0));
+            var injoignable = await InstallationScanner.InstallerAsync("DR-S150 X:10.0.0.1", "10.0.0.1", Path.Combine(dossier, "absent"), lancer(0));
+            var vide = await InstallationScanner.InstallerAsync("DR-S150 X:10.0.0.1", "10.0.0.1", dossier, lancer(0));
+            Exiger(autre is { Lance: false, Motif: not null } && injoignable.Motif!.StartsWith($"Les installations des pilotes Canon ({Path.Combine(dossier, "absent")}) ne s'ouvrent pas", StringComparison.Ordinal)
+                   && vide.Motif == $"Aucune installation {InstallationScanner.FamilleDrS100} dans {dossier}." && lancees.Count == 0,
+                $"installation : pas un Canon DR-S, dossier injoignable, aucune installation de la famille -> rien n'est lance, le motif ({injoignable.Motif})");
+            File.WriteAllText(Path.Combine(dossier, "DR-S100Series_Driver_1.1.SP3.exe"), "");
+            File.SetLastWriteTimeUtc(Path.Combine(dossier, "DR-S100Series_Driver_1.1.SP3.exe"), t.AddDays(-9));
+            File.WriteAllText(Path.Combine(dossier, "DR-S100Series_Driver_1.1.SP4.exe"), "");
+            File.WriteAllText(Path.Combine(dossier, "DR-S300Series_Driver_1.0.exe"), "");
+            var ouverte = await InstallationScanner.InstallerAsync("DR-S150 JU410922:172.20.6.218", "172.20.6.218", dossier, lancer(0));
+            var ouverte350 = await InstallationScanner.InstallerAsync("Canon DR-S350NW", "10.0.0.9", dossier, lancer(0));
+            var refusee = await InstallationScanner.InstallerAsync("DR-S150 X:10.0.0.1", "10.0.0.1", dossier, lancer(InstallationScanner.Annulee));
+            var echouee = await InstallationScanner.InstallerAsync("DR-S150 X:10.0.0.1", "10.0.0.1", dossier, lancer(5));
+            Exiger(ouverte == new ScannerInstalle(true, InstallationScanner.Consigne("172.20.6.218")) && ouverte350.Lance
+                   && lancees.SequenceEqual(["DR-S100Series_Driver_1.1.SP4.exe", "DR-S300Series_Driver_1.0.exe", "DR-S100Series_Driver_1.1.SP4.exe", "DR-S100Series_Driver_1.1.SP4.exe"]),
+                $"installation : la plus recente de SA famille est ouverte, la consigne dit l'adresse a coller ({string.Join(" ; ", lancees)})");
+            Exiger(refusee is { Lance: false } && refusee.Motif!.StartsWith("Installation annulée", StringComparison.Ordinal)
+                   && echouee.Motif == "Windows n'a pas ouvert l'installation Canon (DR-S100Series_Driver_1.1.SP4.exe) : code 5.",
+                $"installation : accord administrateur refuse, autre echec de Windows -> le motif ({refusee.Motif} / {echouee.Motif})");
+        }
+        finally { Directory.Delete(dossier, true); }
+
+        // Les noms des sources TWAIN : la sortie du script, puis le VRAI script lu par le PowerShell 32 bits de ce poste.
+        static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+        var lues = SourcesTwain.Analyser($"SOURCE:{B64("DR-S150 JU410922:172.20.6.218")}\r\nbruit\nSOURCE:{B64("WIA-HP Scan é")}\nSOURCE:{B64("DR-S150 JU410922:172.20.6.218")}\n", 0);
+        var enEchec = SourcesTwain.Analyser($"ECHEC:{B64("DLL introuvable")}\n", 1);
+        Exiger(lues is { Echec: null } && lues.Noms.SequenceEqual(["DR-S150 JU410922:172.20.6.218", "WIA-HP Scan é"])
+               && enEchec is { Noms: [], Echec: "les pilotes TWAIN de ce poste ne se lisent pas : DLL introuvable" }
+               && SourcesTwain.Analyser("", 3).Echec == "les pilotes TWAIN de ce poste ne se lisent pas (code 3).",
+            $"sources TWAIN : les noms (accents gardes, sans doublon ni bruit) ; l'echec du script, sinon son code ({enEchec.Echec})");
+        Exiger(SourcesTwain.NomPour("172.20.6.218", lues.Noms) == "DR-S150 JU410922:172.20.6.218" && SourcesTwain.NomPour("172.20.6.21", lues.Noms) is null,
+            "sources TWAIN : le nom qui porte l'adresse ; une adresse prefixe d'une autre ne la prend pas (jumeau)");
+        var poste = await SourcesTwain.LireAsync(CancellationToken.None);
+        Exiger(poste.Echec is null,
+            $"sources TWAIN, vrai script : le PowerShell 32 bits ouvre et referme le gestionnaire TWAIN de ce poste ({poste.Echec ?? $"{poste.Noms.Length} source(s)"})");
+
+        // « Déclarer à RIG » un scanner trouve : le nom que son pilote donne, envoye ; le contexte relu le montre declare, « Activer » ensuite.
+        var avecSource = new SourcesPilotes(true, new HashSet<string> { "172.20.5.40" });
+        var contexte = new ContexteParc([], [], [], [], avecSource, true);
+        var recherche = new EcranParametres.Recherche("", 0, contexte);
+        recherche.Ajouter(new("172.20.5.40", true, [80], TitreWeb: "Canon DR-S150"));
+        recherche.Terminer();
+        Exiger(recherche.Vue().Appareils.Single() is { Sorte: RechercheReseau.Scanner } a && a.Gestes.SequenceEqual([EcranParametres.GesteDeclarer]),
+            "declarer un scanner : trouve, la source de son pilote la, agent d'Amitel -> « Déclarer à RIG »");
+        var envoyes = new List<string>();
+        Task<ScannerDeclare> Declarer(string nom) { envoyes.Add(nom); return Task.FromResult(new ScannerDeclare(true, null)); }
+        var illisible = await EcranParametres.DeclarerScannerAsync(recherche, "172.20.5.40", () => Task.FromResult(new LectureSourcesTwain([], "panne du banc")),
+                                                                    Declarer, () => throw new InvalidOperationException("jamais"));
+        var sansNom = await EcranParametres.DeclarerScannerAsync(recherche, "172.20.5.40", () => Task.FromResult(new LectureSourcesTwain(["DR-S150 AUTRE:172.20.5.41"], null)),
+                                                                 Declarer, () => throw new InvalidOperationException("jamais"));
+        var absente = await EcranParametres.DeclarerScannerAsync(recherche, "10.9.9.9", () => throw new InvalidOperationException("jamais"), Declarer, () => Task.FromResult(contexte));
+        Exiger(illisible.Echec == "Le nom que son pilote lui donne ne se lit pas : panne du banc"
+               && sansNom.Echec == "Aucun pilote de ce poste ne nomme un scanner à 172.20.5.40 : installez son pilote d'abord."
+               && absente.Echec == "10.9.9.9 n'est plus dans la liste : testez-la à nouveau." && envoyes.Count == 0,
+            $"declarer un scanner : noms illisibles, aucun a son adresse, adresse absente -> rien d'envoye, le motif ({sansNom.Echec})");
+        var refus = await EcranParametres.DeclarerScannerAsync(recherche, "172.20.5.40", () => Task.FromResult(new LectureSourcesTwain(["DR-S150 JU499999:172.20.5.40"], null)),
+                                                               _ => Task.FromResult(new ScannerDeclare(false, "Refus du banc.")), () => Task.FromResult(contexte));
+        Exiger(refus.Echec == "Refus du banc." && refus.Appareils.Single().Gestes.SequenceEqual([EcranParametres.GesteDeclarer]),
+            $"declarer un scanner refuse : la raison, le bouton reste ({refus.Echec})");
+        var declare = await EcranParametres.DeclarerScannerAsync(recherche, "172.20.5.40",
+            () => Task.FromResult(new LectureSourcesTwain(["WIA-HP Scan", "DR-S150 JU499999:172.20.5.40"], null)), Declarer,
+            () => Task.FromResult(contexte with { Scanners = [new("DR-S150 JU499999:172.20.5.40", "DR-S150 JU499999:172.20.5.40", false)] }));
+        var lu = declare.Appareils.Single();
+        Exiger(envoyes.SequenceEqual(["DR-S150 JU499999:172.20.5.40"]) && declare.Echec is null && Etats(lu.Etapes) == "Réseau:ok,Pilote:ok,Déclaré:ok,Activé:ko"
+               && lu.Gestes.SequenceEqual([EcranParametres.GesteActiver]) && lu.NomGreffe == "DR-S150 JU499999:172.20.5.40",
+            $"declarer un scanner : le nom de SA source envoye, puis DECLARE au vert et « Activer » ({Etats(lu.Etapes)} ; {string.Join(",", lu.Gestes)})");
     }
 
     // ---- H. « Installer le pilote » d'une imprimante (Pont/InstallationImprimante.cs, EcranParametres.InstallerAsync)

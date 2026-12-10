@@ -18,10 +18,12 @@ public sealed record EtapeAppareil(string Nom, string Etat, string Detail);
 /// s'affiche (<paramref name="Libelle"/>), son groupe, et pourquoi il ne marchera pas (<paramref name="Motif"/>, null s'il est
 /// utilisable) : l'ecran le montre alors en rouge, la raison dessous, sans le laisser choisir. Ses quatre etapes
 /// (<paramref name="Etapes"/>), le conseil pour la premiere qui manque (<paramref name="Suite"/>) et les gestes que l'ecran propose
-/// (<paramref name="Gestes"/> : <see cref="EcranParametres.GesteTester"/>, <see cref="EcranParametres.GesteActiver"/>).
+/// (<paramref name="Gestes"/> : <see cref="EcranParametres.GesteTester"/>, <see cref="EcranParametres.GesteActiver"/>,
+/// <see cref="EcranParametres.GesteInstaller"/>) ; son adresse reseau, lue dans son nom (<paramref name="Adresse"/>, null sans), que
+/// « Installer le pilote » copie pour l'assistant de Canon.
 /// </summary>
 public sealed record ScannerPropose(string Nom, string Libelle, string Groupe, string? Motif, EtapeAppareil[]? Etapes = null, string? Suite = null,
-                                    string[]? Gestes = null);
+                                    string[]? Gestes = null, string? Adresse = null);
 
 /// <summary>
 /// Ce que l'ecran « Parametres » affiche : les scanners, celui de l'agent (<paramref name="Choisi"/> : son choix dans la V3, sinon le
@@ -95,7 +97,10 @@ public sealed record ContexteParc(ScannerGreffeLu[] Scanners, string[] Imprimant
 /// premiere etape qui manque, et le geste qui la franchit quand l'ecran le peut : « Tester » (un appareil muet), « Activer » (un
 /// scanner desactive, agent d'Amitel seulement, RoutesScanners.Activer), « Installer le pilote » (une imprimante sans file Windows,
 /// <see cref="InstallerImprimante"/>) et « Déclarer à RIG » (une imprimante installee que RIG ne connait pas, agent d'Amitel
-/// seulement, <see cref="DeclarerImprimante"/>). La recherche (Pont/RechercheReseau.cs) tourne en fond ;
+/// seulement, <see cref="DeclarerImprimante"/>) ; pour un scanner (demande du 10/12/2026, « pareil pour les scanners »), « Installer
+/// le pilote » (un Canon DR-S sans source du pilote pour son adresse : l'installation de Canon, <see cref="InstallerScanner"/>) et
+/// « Déclarer à RIG » (un scanner trouve dont le pilote a la source, que le greffe ne declare pas, agent d'Amitel seulement :
+/// <see cref="DeclarerScanner"/>). La recherche (Pont/RechercheReseau.cs) tourne en fond ;
 /// l'ecran relit <see cref="EtatRecherche"/> pour montrer les appareils au fur et a mesure.
 /// </summary>
 public static partial class EcranParametres
@@ -130,8 +135,17 @@ public static partial class EcranParametres
     public const string Ok = "ok", Ko = "ko", Inconnu = "inconnu";
 
     /// <summary>Les gestes : retester un appareil muet, activer un scanner, installer la file Windows d'une imprimante
-    /// (<see cref="InstallerImprimante"/>), declarer une imprimante a RIG (<see cref="DeclarerImprimante"/>).</summary>
+    /// (<see cref="InstallerImprimante"/>) ou le pilote Canon d'un scanner (<see cref="InstallerScanner"/>), declarer une imprimante
+    /// (<see cref="DeclarerImprimante"/>) ou un scanner (<see cref="DeclarerScanner"/>) a RIG.</summary>
     public const string GesteTester = "tester", GesteActiver = "activer", GesteInstaller = "installer", GesteDeclarer = "declarer";
+
+    /// <summary>Le conseil d'un Canon DR-S sans source du pilote pour son adresse : l'ecran ouvre l'installation de Canon.</summary>
+    public static string ConseilInstallerScanner(string adresse)
+        => $"« Installer le pilote » ouvre l'installation Canon avec un compte administrateur de Windows et copie l'adresse {adresse} : collez-la quand Canon la demande.";
+
+    /// <summary>Le conseil d'un scanner trouve dont le pilote a la source, que RIG ne connait pas, quand l'agent peut le declarer.</summary>
+    public const string ConseilDeclarerScanner
+        = "« Déclarer à RIG » l'ajoute aux scanners du greffe sous le nom que lui donne son pilote, désactivé, comme la numérisation de RIG v2.";
 
     /// <summary>Le conseil d'une imprimante installee que RIG ne connait pas, quand l'agent peut la declarer (agent d'Amitel).</summary>
     public static string ConseilDeclarerImprimante(string file)
@@ -156,10 +170,15 @@ public static partial class EcranParametres
     /// <summary>
     /// Les etapes d'un scanner, son conseil et ses gestes. <paramref name="adresse"/> : son adresse (lue dans son nom, ou celle ou la
     /// recherche l'a trouve) ; <paramref name="repond"/> : null si elle n'a pas ete testee ; <paramref name="duPoste"/> : le
-    /// peripherique Windows qui lui correspond ; <paramref name="duGreffe"/> : sa ligne dans SCANNER, null s'il n'y est pas.
+    /// peripherique Windows qui lui correspond ; <paramref name="duGreffe"/> : sa ligne dans SCANNER, null s'il n'y est pas ;
+    /// <paramref name="modele"/> : son modele lu sur le reseau (un scanner trouve), qui dit, avec son nom au greffe, si l'ecran a
+    /// l'installation de son pilote (<see cref="InstallationScanner.Famille"/>).
+    /// Ses gestes : « Tester » s'il est muet ; sinon « Installer le pilote » quand l'etape PILOTE bloque et que l'ecran a l'installation
+    /// de son pilote, « Déclarer à RIG » quand DECLARE bloque, que la source de son pilote existe et que l'agent le peut (agent
+    /// d'Amitel) ; « Activer » un scanner desactive (agent d'Amitel).
     /// </summary>
     public static (EtapeAppareil[] Etapes, string? Suite, string[] Gestes) EtapesScanner(string? adresse, bool? repond, ScannerPoste? duPoste,
-        ScannerGreffeLu? duGreffe, SourcesPilotes pilotes, bool peutActiver)
+        ScannerGreffeLu? duGreffe, SourcesPilotes pilotes, bool peutActiver, string? modele = null)
     {
         var reseau = adresse is null ? new EtapeAppareil(Reseau, Inconnu, "Aucune adresse dans son nom : rien à tester.")
             : repond is null ? new EtapeAppareil(Reseau, Inconnu, $"Non testé ({adresse}).")
@@ -178,17 +197,24 @@ public static partial class EcranParametres
             : new EtapeAppareil(Active, Ko, MotifDesactive);
 
         EtapeAppareil[] etapes = [reseau, pilote, declare, active];
-        var suite = etapes.FirstOrDefault(e => e.Etat == Ko) switch
+        var bloque = etapes.FirstOrDefault(e => e.Etat == Ko);
+        var installable = adresse is not null && duPoste is null && InstallationScanner.Famille(duGreffe?.Nom, modele) is not null;
+        var declarable = adresse is not null && duGreffe is null && pilote.Etat == Ok && peutActiver;
+        var suite = bloque switch
         {
             null => null,
             { Nom: Reseau } => ConseilMuet,
+            { Nom: Pilote } when installable => ConseilInstallerScanner(adresse!),
             { Nom: Pilote } when adresse is not null && duPoste is null => ConseilPilote(adresse),
             { Nom: Pilote } => "Réinstallez son pilote sur ce serveur avec un compte administrateur de Windows.",
+            { Nom: Declare } when declarable => ConseilDeclarerScanner,
             { Nom: Declare } => ConseilDeclarer,
             _ => peutActiver ? ConseilActiver : ConseilAmitel,
         };
         var gestes = new List<string>();
         if (reseau.Etat == Ko) gestes.Add(GesteTester);
+        else if (bloque?.Nom == Pilote && installable) gestes.Add(GesteInstaller);
+        else if (bloque?.Nom == Declare && declarable) gestes.Add(GesteDeclarer);
         if (duGreffe is { Actif: false } && peutActiver) gestes.Add(GesteActiver);
         return (etapes, suite, [.. gestes]);
     }
@@ -262,7 +288,7 @@ public static partial class EcranParametres
         if (sorte is RechercheReseau.Multifonction)
         {
             // Ses deux roles ; ses etapes principales restent celles d'avant (scanner s'il est un scanner du greffe, imprimante sinon).
-            var (se, ss, sg) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver);
+            var (se, ss, sg) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver, r.Modele);
             var commeScanner = new RoleAppareil(se, ss, sg);
             var commeImprimante = RoleImprimante(s, c);
             var principal = scanner ? commeScanner : commeImprimante;
@@ -271,7 +297,7 @@ public static partial class EcranParametres
         }
         if (scanner)
         {
-            var (etapes, suite, gestes) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver);
+            var (etapes, suite, gestes) = EtapesScanner(s.Adresse, s.Presente, null, duGreffe, c.Pilotes, c.PeutActiver, r.Modele);
             return new(s.Adresse, s.NomReseau, sorte, libelle, r.Modele, r.Services, etapes, suite, gestes, duGreffe?.Nom);
         }
         if (sorte is RechercheReseau.Imprimante or RechercheReseau.Multifonction)
@@ -385,16 +411,17 @@ public static partial class EcranParametres
             var duPoste = surPoste.FirstOrDefault(p => Correspond(g.Nom, p.Nom));
             if (duPoste?.Panne is { } panne) motifs.Add(panne);
             var (etapes, suite, gestes) = EtapesScanner(a, repond, duPoste, g, pilotes, peutActiver);
-            return new ScannerPropose(g.Nom, g.Libelle, GroupeGreffe, motifs.Count == 0 ? null : string.Join(" ", motifs), etapes, suite, gestes);
+            return new ScannerPropose(g.Nom, g.Libelle, GroupeGreffe, motifs.Count == 0 ? null : string.Join(" ", motifs), etapes, suite, gestes, a);
         });
         // Sans la liste du greffe (base injoignable), rien ne dit qu'un scanner du poste lui est inconnu : seule sa panne est dite.
         var poste = surPoste.Where(p => !(duGreffe ?? []).Any(g => Correspond(g.Nom, p.Nom))).Select(p =>
         {
             string?[] motifs = [duGreffe is null ? null : MotifInconnu, p.Panne];
             var dits = motifs.OfType<string>().ToArray();
-            var (etapes, suite, gestes) = EtapesScanner(ScannersDuPoste.AdresseDe(p.Nom), null, p, null, pilotes, peutActiver);
+            var adresse = ScannersDuPoste.AdresseDe(p.Nom);
+            var (etapes, suite, gestes) = EtapesScanner(adresse, null, p, null, pilotes, peutActiver);
             return new ScannerPropose(p.Nom, p.Nom, GroupePoste, dits.Length == 0 ? null : string.Join(" ", dits), etapes,
-                                      duGreffe is null ? null : suite, gestes);
+                                      duGreffe is null ? null : suite, gestes, adresse);
         });
         return [.. Ranger(greffe), .. Ranger(poste)];
     }
@@ -613,6 +640,67 @@ public static partial class EcranParametres
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "la déclaration de l'imprimante", (s, g) =>
             s.EnvoyerAsync<DeclarationImprimante, ImprimanteDeclaree>(RoutesEcransMain.Pour(RoutesScanners.DeclarerImprimante, g), new DeclarationImprimante(nom), ct));
         return lu.Valeur ?? new(false, lu.Message);
+    }
+
+    /// <summary>
+    /// « Installer le pilote » d'un scanner : l'installation de Canon pour son modele, ouverte en administrateur
+    /// (Pont/InstallationScanner.cs). <paramref name="nom"/> : son nom au greffe, ou son modele lu sur le reseau ; <paramref name="adresse"/>
+    /// : celle que l'agent colle dans l'assistant de Canon (l'ecran l'a copiee). L'etape PILOTE passe au vert a la relecture, une fois
+    /// l'assistant fini (<see cref="RelireRecherche"/>).
+    /// </summary>
+    [JSInvokable("EcranParametres.InstallerScanner")]
+    public static Task<ScannerInstalle> InstallerScanner(string nom, string adresse) => InstallationScanner.InstallerAsync(nom, adresse);
+
+    /// <summary>
+    /// « Déclarer à RIG » un scanner trouve : le nom que son pilote TWAIN lui donne (Pont/SourcesTwain.cs) ajoute aux scanners du greffe
+    /// par le serveur (Serveur/Socle/EcransMain/EcritureDeclarationScanner.cs), puis la liste relue -- son etape DECLARE passe au vert,
+    /// « Activer » vient ensuite. Un refus est rendu dans <see cref="VueRecherche.Echec"/>.
+    /// </summary>
+    [JSInvokable("EcranParametres.DeclarerScanner")]
+    public static Task<VueRecherche> DeclarerScanner(string adresse)
+        => DeclarerScannerAsync(EnCours, adresse, () => SourcesTwain.LireAsync(CancellationToken.None),
+                                nom => DemanderDeclarationScannerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, nom, CancellationToken.None),
+                                () => LireContexteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, CancellationToken.None));
+
+    /// <summary>
+    /// La declaration du scanner a <paramref name="adresse"/> trouve par <paramref name="recherche"/> : les noms des sources TWAIN lus
+    /// par <paramref name="lireSources"/>, celui qui porte son adresse envoye a <paramref name="declarer"/>, puis le contexte relu par
+    /// <paramref name="relire"/>.
+    /// </summary>
+    public static async Task<VueRecherche> DeclarerScannerAsync(Recherche? recherche, string adresse, Func<Task<LectureSourcesTwain>> lireSources,
+                                                                Func<string, Task<ScannerDeclare>> declarer, Func<Task<ContexteParc>> relire)
+    {
+        if (recherche?.Sonde(adresse) is null)
+            return (recherche?.Vue() ?? new("", 0, 0, [], 0, true, null)) with { Echec = $"{adresse} n'est plus dans la liste : testez-la à nouveau." };
+        var sources = await lireSources();
+        if (sources.Echec is { } echec) return recherche.Vue() with { Echec = $"Le nom que son pilote lui donne ne se lit pas : {echec}" };
+        if (SourcesTwain.NomPour(adresse, sources.Noms) is not { } nom)
+            return recherche.Vue() with { Echec = $"Aucun pilote de ce poste ne nomme un scanner à {adresse} : installez son pilote d'abord." };
+        var fait = await declarer(nom);
+        recherche.Contexte = await relire();
+        var vue = recherche.Vue();
+        return fait.Declare ? vue : vue with { Echec = fait.Motif };
+    }
+
+    /// <summary>Demande au serveur de declarer le scanner <paramref name="nom"/> ; un refus, une panne ou la demonstration rendent le motif.</summary>
+    public static async Task<ScannerDeclare> DemanderDeclarationScannerAsync(ClientServeur? serveur, string? greffe, string nom, CancellationToken ct)
+    {
+        if (serveur is null) return new(false, "Démonstration : aucun greffe où le déclarer.");
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "la déclaration du scanner", (s, g) =>
+            s.EnvoyerAsync<DeclarationScanner, ScannerDeclare>(RoutesEcransMain.Pour(RoutesScanners.DeclarerScanner, g), new DeclarationScanner(nom), ct));
+        return lu.Valeur ?? new(false, lu.Message);
+    }
+
+    /// <summary>
+    /// Relit ce que la recherche sait du greffe et du poste (« Relire la liste ») : un pilote installe ou une imprimante declaree a la
+    /// main depuis la recherche se voit sans la relancer. Sans recherche, la vue vide.
+    /// </summary>
+    [JSInvokable("EcranParametres.RelireRecherche")]
+    public static async Task<VueRecherche> RelireRecherche()
+    {
+        if (EnCours is not { } recherche) return new("", 0, 0, [], 0, true, null);
+        recherche.Contexte = await LireContexteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, CancellationToken.None);
+        return recherche.Vue();
     }
 
     /// <summary>L'adresse IPv4 d'un texte : elle-meme, ou la premiere que le DNS donne a ce nom (1,5 s au plus) ; null sinon.</summary>

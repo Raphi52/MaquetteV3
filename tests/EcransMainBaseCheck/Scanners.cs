@@ -28,6 +28,10 @@ using RigV3Desktop.Pont;
 //      refuse (403) a un agent du greffe ; table absente (V3 puis V2), nom vide ou trop long -> rien d'ecrit ; sinon une ligne
 //      IMPRIMANTE_EDITION (nom logique = physique = la file, non reservee a Amitel) dans les DEUX bases, une seule meme declaree deux
 //      fois (la casse ignoree), la voisine intacte ; la route des scanners la rend alors proposee.
+//   I. (10/12/2026) DECLARER un scanner (EcritureDeclarationScanner, route DeclarerScanner, pont DemanderDeclarationScannerAsync) :
+//      refuse (403) a un agent du greffe ; base V2 absente, table V3 absente, nom vide ou trop long -> rien d'ecrit ; sinon une ligne
+//      SCANNER (libelle = nom, desactivee, numerotee par chaque base) dans les DEUX bases, une seule meme declaree deux fois ; un nom
+//      de plus de 100 caracteres garde son nom entier et un libelle tronque ; la route des scanners le rend desactive.
 // Le poste et le ping sont SIMULES (fonctions passees au pont) : le banc ne depend ni des scanners de la machine ni du reseau.
 
 /// <summary>Ce que Program.cs prete au banc des scanners (<paramref name="ExecuterCommune"/> : la base commune, son catalogue ;
@@ -67,16 +71,22 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         var tableAvant = (await LireAsync()).Scanners;
         Exiger(tableAvant.Length == 0, $"scanners : une base sans la table SCANNER (ou vide) ne rend aucun scanner (lu : {tableAvant.Length})");
 
+        // SCANR_ID_SCANR est une identite, dans RIG_DEV comme dans sa copie V3 (sys.columns, lu le 10/12/2026) : la declaration d'un
+        // scanner (I) y compte. SCANR_ENABLED reste NULLable ici, pour jouer la lecture d'un NULL.
         await Sql("""
             IF OBJECT_ID(N'v2.SCANNER') IS NULL
-                CREATE TABLE v2.SCANNER (SCANR_ID_SCANR int NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(100) NULL,
+                CREATE TABLE v2.SCANNER (SCANR_ID_SCANR int IDENTITY(1,1) NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(200) NULL,
                                          SCANR_ENABLED bit NULL);
+            """);
+        await Sql("""
+            SET IDENTITY_INSERT v2.SCANNER ON;
             INSERT INTO v2.SCANNER (SCANR_ID_SCANR, SCANR_LIBELLE, SCANR_NOM, SCANR_ENABLED) VALUES
                 (2600501, 'Accueil', 'DR-S150 BANC01:10.99.0.1', 1),
                 (2600502, 'Service RCS', 'DR-S350NW BANC02:10.99.0.2', 1),
                 (2600503, 'Copieur', 'WIA-Xerox Banc C8130', 0),
                 (2600504, NULL, 'Banc sans libelle', NULL),
                 (2600505, 'Vide', '   ', 1);
+            SET IDENTITY_INSERT v2.SCANNER OFF;
             """);
         var lus = (await LireAsync()).Scanners;
         Exiger(lus.Select(s => s.Libelle).SequenceEqual(["Accueil", "Banc sans libelle", "Copieur", "Service RCS"]),
@@ -181,6 +191,10 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         Exiger(sansV2.Code == HttpStatusCode.OK && sansV2.Reponse == new ScannerActive(false, EcritureActivationScanner.MotifBaseAbsente("RIG_BANC_" + Greffe))
                && await ActifV3Async(Copieur) == 0,
             $"activer : base RIG v2 introuvable -> rien d'active, pas meme la copie V3 (« {sansV2.Reponse?.Motif} »)");
+        var declarerSansV2 = await DeclarerScannerAsync("DR-S150 BANC09:10.99.0.9");
+        Exiger(declarerSansV2.Reponse == new ScannerDeclare(false, EcritureDeclarationScanner.MotifBaseAbsente("RIG_BANC_" + Greffe))
+               && (await LignesScannersAsync(Connexion, "v2.SCANNER")).Length == 0,
+            $"declarer un scanner : base RIG v2 introuvable -> rien, pas meme la copie V3 (« {declarerSansV2.Reponse?.Motif} »)");
     }
 
     /// <summary>Avec la base V2 jetable : l'ecriture dans les deux bases, les refus, le pont, la vue.</summary>
@@ -310,6 +324,83 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         await Sql("DROP TABLE v2.IMPRIMANTE_EDITION;");
     }
 
+    // ---- I. Declarer un scanner
+
+    private async Task<(HttpStatusCode Code, ScannerDeclare? Reponse)> DeclarerScannerAsync(string nom)
+    {
+        using var reponse = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesScanners.DeclarerScanner, Greffe), new DeclarationScanner(nom), Json);
+        return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ScannerDeclare>(Json));
+    }
+
+    /// <summary>Les lignes SCANNER des scanners de ce banc (« BANC09 » dans le nom), « libelle|nom|actif », par nom ; table absente : aucune.</summary>
+    private static async Task<string[]> LignesScannersAsync(string connexion, string table)
+    {
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand($"""
+            IF OBJECT_ID(N'{table}') IS NOT NULL
+                SELECT CONCAT(SCANR_LIBELLE, '|', SCANR_NOM, '|', CAST(SCANR_ENABLED AS int)) FROM {table} WHERE SCANR_NOM LIKE '%BANC09%' ORDER BY SCANR_NOM
+            """, cn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        var lignes = new List<string>();
+        while (await r.ReadAsync()) lignes.Add(r.GetString(0));
+        return [.. lignes];
+    }
+
+    private async Task JouerDeclarationScannerAsync(string connexionV2, string baseV2)
+    {
+        const string Nom = "DR-S150 BANC09:10.99.0.9";
+        Task<string[]> V3() => LignesScannersAsync(Connexion, "v2.SCANNER");
+        Task<string[]> V2() => LignesScannersAsync(connexionV2, "dbo.SCANNER");
+
+        var refuse = await DeclarerScannerAsync(Nom);
+        Exiger(refuse.Code == HttpStatusCode.Forbidden && refuse.Reponse?.Motif == EcritureDeclarationScanner.MotifReserveAmitel && (await V3()).Length == 0,
+            $"declarer un scanner : agent du greffe -> 403, « {refuse.Reponse?.Motif} », rien d'ecrit");
+
+        await AmitelAsync(true);
+        await Sql("EXEC sp_rename N'v2.SCANNER', N'SCANNER_BANC_CACHE';");
+        var sansTable = await DeclarerScannerAsync(Nom);
+        await Sql("EXEC sp_rename N'v2.SCANNER_BANC_CACHE', N'SCANNER';");
+        Exiger(sansTable.Reponse == new ScannerDeclare(false, EcritureDeclarationScanner.MotifSansTable) && (await V2()).Length == 0,
+            $"declarer un scanner : la copie V3 sans SCANNER -> rien, pas meme RIG v2 ({sansTable.Reponse?.Motif})");
+
+        var vide = await DeclarerScannerAsync("   ");
+        var longue = await DeclarerScannerAsync("BANC09" + new string('x', EcritureDeclarationScanner.LongueurMax));
+        Exiger(vide.Reponse == new ScannerDeclare(false, EcritureDeclarationScanner.MotifNomVide)
+               && longue.Reponse == new ScannerDeclare(false, EcritureDeclarationScanner.MotifNomLong) && (await V3()).Length == 0 && (await V2()).Length == 0,
+            "declarer un scanner : nom vide ou de plus de 200 caracteres -> rien d'ecrit");
+
+        // Comme CreateScanner de RIG v2 : libelle = nom (sans les espaces), desactive ; dans les deux bases, une seule fois.
+        var declare = await DeclarerScannerAsync($"  {Nom} ");
+        var encore = await DeclarerScannerAsync(Nom);
+        var (v3, v2) = (await V3(), await V2());
+        Exiger(declare.Reponse == new ScannerDeclare(true, null) && encore.Reponse == new ScannerDeclare(true, null)
+               && v3.SequenceEqual([$"{Nom}|{Nom}|0"]) && v2.SequenceEqual([$"{Nom}|{Nom}|0"]),
+            $"declarer un scanner : une ligne libelle = nom, desactivee, dans RIG v2 ET la copie V3 ; redeclare -> pas de doublon (V3 : {string.Join(" ; ", v3)} / V2 : {string.Join(" ; ", v2)})");
+        // Un nom de plus de 100 caracteres (SCANR_LIBELLE varchar(100)) : le libelle en garde les 100 premiers, le nom entier.
+        var grand = "DR-S150 BANC09 " + new string('y', 120);
+        var tronque = await DeclarerScannerAsync(grand);
+        Exiger(tronque.Reponse == new ScannerDeclare(true, null) && (await V2()).Contains($"{grand[..100]}|{grand}|0"),
+            "declarer un scanner : un nom de plus de 100 caracteres -> libelle tronque a 100, nom entier (sinon RIG v2 refuserait la ligne)");
+        var lue = (await RouteAsync()).Scanners.SingleOrDefault(s => s.Nom == Nom);
+        Exiger(lue is { Actif: false },
+            "declarer un scanner : la route des scanners le rend, desactive (l'etape « Déclaré » passe au vert, « Activer » ensuite)");
+
+        var pont = await EcranParametres.DemanderDeclarationScannerAsync(Client, Greffe, Nom, CancellationToken.None);
+        var demo = await EcranParametres.DemanderDeclarationScannerAsync(null, null, Nom, CancellationToken.None);
+        var horsCatalogue = await EcranParametres.DemanderDeclarationScannerAsync(Client, GreffeAbsent, Nom, CancellationToken.None);
+        Exiger(pont.Declare && demo is { Declare: false, Motif: not null } && horsCatalogue is { Declare: false, Motif: not null } && (await V3()).Length == 2,
+            $"pont Parametres : declarer un scanner par le serveur ; sans serveur ou greffe absent -> rien, le motif ({horsCatalogue.Motif})");
+
+        // Rendus a leur etat : l'agent n'est plus d'Amitel, les scanners du banc retires des deux bases.
+        await AmitelAsync(false);
+        await Sql("DELETE FROM v2.SCANNER WHERE SCANR_NOM LIKE '%BANC09%';");
+        await using var cn = new SqlConnection(connexionV2);
+        await cn.OpenAsync();
+        await using var effacer = new SqlCommand("DELETE FROM dbo.SCANNER WHERE SCANR_NOM LIKE '%BANC09%';", cn);
+        await effacer.ExecuteNonQueryAsync();
+    }
+
     // ---- E. Le choix ecrit dans la fiche RIG v2 de l'agent
 
     /// <summary>Le scanner de la fiche RIG v2 que la route des scanners rend pour l'agent du client HTTP.</summary>
@@ -362,10 +453,13 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
                 CREATE TABLE dbo.UTILISATEUR (UTLST_ID_UTLST_UTILISATEUR int NOT NULL PRIMARY KEY, UTLST_LOGIN varchar(35) NOT NULL,
                     UTLST_SCANNER_DEFAUT varchar(100) NULL, UTLST_ID_SCANNER_DEFAUT int NULL, UTLST_PROFIL_SCANNER_DEFAUT varchar(1000) NULL,
                     UTLST_IMPRIMANTE_DEFAUT varchar(100) NULL);
-                CREATE TABLE dbo.SCANNER (SCANR_ID_SCANR int NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(200) NULL,
-                    SCANR_ENABLED bit NOT NULL);
-                INSERT INTO dbo.SCANNER VALUES (25, 'Accueil', 'DR-S150 BANC01:10.99.0.1', 1), (26, 'Service RCS', 'DR-S350NW BANC02:10.99.0.2', 1),
-                                               (27, 'Copieur', 'WIA-Xerox Banc C8130', 0);
+                CREATE TABLE dbo.SCANNER (SCANR_ID_SCANR int IDENTITY(1,1) NOT NULL PRIMARY KEY, SCANR_LIBELLE varchar(100) NULL, SCANR_NOM varchar(200) NULL,
+                    SCANR_ENABLED bit NOT NULL DEFAULT 0);
+                SET IDENTITY_INSERT dbo.SCANNER ON;
+                INSERT INTO dbo.SCANNER (SCANR_ID_SCANR, SCANR_LIBELLE, SCANR_NOM, SCANR_ENABLED)
+                    VALUES (25, 'Accueil', 'DR-S150 BANC01:10.99.0.1', 1), (26, 'Service RCS', 'DR-S350NW BANC02:10.99.0.2', 1),
+                           (27, 'Copieur', 'WIA-Xerox Banc C8130', 0);
+                SET IDENTITY_INSERT dbo.SCANNER OFF;
                 INSERT INTO dbo.UTILISATEUR VALUES (1, @agent, 'Ancien BANC:10.99.0.9  ', 7, 'ProfilDefaut', '\\srv-banc\GREFFE-01'),
                                                    (2, 'banc.dupont', 'DR-S350NW BANC02:10.99.0.2', 26, NULL, NULL);
                 """, cn);
@@ -378,6 +472,8 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         await JouerActivationAsync(v2.Connexion);
         // H. Declarer une imprimante.
         await JouerDeclarationAsync(v2.Connexion, v2.Nom);
+        // I. Declarer un scanner.
+        await JouerDeclarationScannerAsync(v2.Connexion, v2.Nom);
 
         // F. Le scanner que la fiche tient deja : la route le rend (sans les espaces de fin), le pont le montre choisi quand l'agent
         // n'a rien choisi dans la V3, et son choix V3 passe devant. Celui de banc.dupont n'est jamais rendu a l'agent (jumeau).

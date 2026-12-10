@@ -19,7 +19,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   (LecteurEditionsAttente.ImprimantesAsync) et s'il peut activer un scanner ; POST RoutesScanners.Activer active un scanner dans
 ///   RIG v2 et dans la V3 (EcritureActivationScanner.cs), réservé aux agents d'Amitel (403 sinon, rien d'écrit) ; POST
 ///   RoutesScanners.DeclarerImprimante déclare une imprimante (sa file Windows) dans RIG v2 et dans la V3
-///   (EcritureDeclarationImprimante.cs), réservé de même.
+///   (EcritureDeclarationImprimante.cs), réservé de même ; POST RoutesScanners.DeclarerScanner déclare un scanner (le nom que
+///   son pilote TWAIN donne, désactivé) dans RIG v2 et dans la V3 (EcritureDeclarationScanner.cs), réservé de même.
 /// </summary>
 internal sealed class ModuleParametres : IModuleServeur
 {
@@ -64,6 +65,18 @@ internal sealed class ModuleParametres : IModuleServeur
                     return Results.Json(new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifReserveAmitel), statusCode: StatusCodes.Status403Forbidden);
                 var fiche = await c.LireAsync(greffe, ct) ?? throw new GreffeInconnu(greffe);
                 return Results.Ok(await EcritureDeclarationImprimante.DeclarerAsync(cn, fiche.BaseV2, demande.Nom, ct));
+            }))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
+        routes.MapPost(RoutesScanners.DeclarerScanner, (string greffe, DeclarationScanner demande, HttpContext http, CatalogueGreffes c,
+                                                        ServiceDroits droits, BaseRig commune, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                // Réservé comme la déclaration d'une imprimante : l'écran écrit dans les scanners du greffe (EcritureDeclarationScanner).
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { EstAmitel: true })
+                    return Results.Json(new ScannerDeclare(false, EcritureDeclarationScanner.MotifReserveAmitel), statusCode: StatusCodes.Status403Forbidden);
+                var fiche = await c.LireAsync(greffe, ct) ?? throw new GreffeInconnu(greffe);
+                return Results.Ok(await EcritureDeclarationScanner.DeclarerAsync(cn, fiche.BaseV2, demande.Nom, ct));
             }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 

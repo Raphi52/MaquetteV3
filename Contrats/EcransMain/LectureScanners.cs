@@ -25,7 +25,20 @@ public static class RoutesScanners
     /// réservé aux agents d'Amitel, comme la console « Gestion des imprimantes » de RIG v2 (10/12/2026).
     /// </summary>
     public const string DeclarerImprimante = "/ecrans-main/{greffe}/imprimantes/declarer";
+
+    /// <summary>
+    /// POST <see cref="DeclarationScanner"/> : DÉCLARE un scanner dans les scanners du greffe (SCANNER, nom et libellé = le nom que son
+    /// pilote TWAIN donne, désactivé), dans RIG v2 et dans la copie de la V3 (<see cref="ScannerDeclare"/>) -- ce que la numérisation de
+    /// RIG v2 fait au premier scanner qu'elle trouve ; réservé aux agents d'Amitel, comme déclarer une imprimante (10/12/2026).
+    /// </summary>
+    public const string DeclarerScanner = "/ecrans-main/{greffe}/scanners/declarer";
 }
+
+/// <summary>Le scanner à déclarer : le nom que son pilote TWAIN lui donne (« DR-S150 JU410922:172.20.5.27 »).</summary>
+public sealed record DeclarationScanner(string Nom);
+
+/// <summary>Le scanner est déclaré dans RIG v2 et dans la V3 (<paramref name="Declare"/>) ; sinon <paramref name="Motif"/> dit pourquoi rien ne l'est.</summary>
+public sealed record ScannerDeclare(bool Declare, string? Motif);
 
 /// <summary>L'imprimante à déclarer : le nom de sa file Windows.</summary>
 public sealed record DeclarationImprimante(string Nom);
