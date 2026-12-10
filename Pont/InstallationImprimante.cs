@@ -107,7 +107,7 @@ public static partial class InstallationImprimante
         var sortie = Path.Combine(Path.GetTempPath(), $"rigv3-imprimante-{Guid.NewGuid():N}.txt");
         try
         {
-            var code = await (lancer ?? EnAdministrateurAsync)(Script(adresse, nom, pilote, sortie, essai), ct);
+            var code = await (lancer ?? ((s, c) => EnAdministrateurAsync(s, Delai, c)))(Script(adresse, nom, pilote, sortie, essai), ct);
             var erreur = File.Exists(sortie) ? File.ReadAllText(sortie).Trim() : "";
             return code switch
             {
@@ -124,10 +124,11 @@ public static partial class InstallationImprimante
     }
 
     /// <summary>
-    /// Lance le script par « Executer en tant qu'administrateur » (fenetre cachee) et attend sa fin, au plus <see cref="Delai"/>.
-    /// Hors du fil de l'ecran : Windows attend le consentement de l'agent avant de rendre la main.
+    /// Lance le script par « Executer en tant qu'administrateur » (fenetre cachee) et attend sa fin, au plus <paramref name="delai"/>
+    /// (<see cref="Delai"/> ici, <see cref="InstallationScanner.Delai"/> pour le pilote d'un scanner). Hors du fil de l'ecran : Windows
+    /// attend le consentement de l'agent avant de rendre la main.
     /// </summary>
-    private static Task<int> EnAdministrateurAsync(string script, CancellationToken ct) => Task.Run(async () =>
+    internal static Task<int> EnAdministrateurAsync(string script, TimeSpan delai, CancellationToken ct) => Task.Run(async () =>
     {
         var info = new ProcessStartInfo("powershell.exe",
             "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand "
@@ -140,7 +141,7 @@ public static partial class InstallationImprimante
             using var processus = Process.Start(info);
             if (processus is null) return 1;
             using var borne = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            borne.CancelAfter(Delai);
+            borne.CancelAfter(delai);
             await processus.WaitForExitAsync(borne.Token);
             return processus.ExitCode;
         }

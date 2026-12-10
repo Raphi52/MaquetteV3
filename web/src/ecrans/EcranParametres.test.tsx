@@ -582,54 +582,57 @@ describe('EcranParametres', () => {
     expect(declarations).toBe(2)
   })
 
-  it('« Installer le pilote » sur un scanner Canon du greffe : l\'adresse copiée avant, refus en haut ; ouverte, la consigne dans sa fiche ; « Relire » relit la recherche', async () => {
+  it('« Installer le pilote » sur un scanner Canon du greffe : sans assistant ni presse-papiers ; refus en haut ; fait, la liste se relit et PILOTE passe au vert', async () => {
+    // conv-2467 : « ça m'ouvre un wizard et tout c galere c mieu de passer par CLI sans faire chier le user » -- plus d'adresse a
+    // coller : le pont installe le pilote en silencieux et enregistre le scanner, l'ecran attend, puis relit.
     const SANS_SOURCE = 'Aucune source du pilote TWAIN pour 172.20.6.218 sur ce poste.'
+    const SUITE = '« Installer le pilote » installe le pilote Canon sans assistant et enregistre le scanner 172.20.6.218 sur ce poste : Windows demande seulement l\'accord d\'un compte administrateur.'
     const canon: ScannerPropose = {
       nom: 'DR-S150 JU410922:172.20.6.218', libelle: 'DR-S150 JU410922:172.20.6.218', groupe: 'Scanners du greffe', motif: DESACTIVE,
       etapes: [ok('Réseau'), ko('Pilote', SANS_SOURCE), ok('Déclaré'), ko('Activé', DESACTIVE)], adresse: '172.20.6.218',
-      suite: '« Installer le pilote » ouvre l\'installation Canon avec un compte administrateur de Windows et copie l\'adresse 172.20.6.218 : collez-la quand Canon la demande.',
-      gestes: ['installer', 'activer'],
+      suite: SUITE, gestes: ['installer', 'activer'],
     }
+    const pilote: ScannerPropose = { ...canon, etapes: [ok('Réseau'), ok('Pilote'), ok('Déclaré'), ko('Activé', DESACTIVE)], suite: null, gestes: ['activer'] }
     const REFUS = 'Installation annulée : Windows installe un pilote avec un compte administrateur, et il n\'a pas eu son accord.'
-    const CONSIGNE = 'Installation Canon ouverte. Quand elle demande l\'adresse du scanner, collez 172.20.6.218 (déjà copiée), puis relisez la liste.'
+    const FAIT = 'Pilote Canon installé, sans assistant : le scanner 172.20.6.218 est enregistré sur ce poste.'
     const copies: string[] = []
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t: string) => { copies.push(t); return Promise.resolve() } }, configurable: true })
     let installations = 0
     let rendre: (v: ScannerInstalle) => void = () => {}
     const faux = pont({
-      'EcranParametres.Scanners': () => ({ ...vue, choisi: '', scanners: [canon] }),
+      'EcranParametres.Scanners': () => ({ ...vue, choisi: '', scanners: [installations >= 2 ? pilote : canon] }),
       'EcranParametres.EtatRecherche': () => ({ ...aucuneRecherche, plages: '172.20.4.0/22' }),
       'EcranParametres.RelireRecherche': () => ({ ...aucuneRecherche, plages: '172.20.4.0/22' }),
       'EcranParametres.InstallerScanner': (): ScannerInstalle | Promise<ScannerInstalle> => (++installations === 1
-        ? { lance: false, motif: REFUS }
+        ? { installe: false, motif: REFUS }
         : new Promise<ScannerInstalle>((r) => { rendre = r })),
     })
     const { container } = render(<EcranParametres />)
     await waitFor(() => expect(ouverte(container)?.textContent).toContain('Bloque à Pilote'))
-    expect(ouverte(container)!.querySelector('.rig-parametres__suite')!.textContent).toBe(canon.suite)
+    expect(ouverte(container)!.querySelector('.rig-parametres__suite')!.textContent).toBe(SUITE)
     // L'etape qui bloque d'abord : « Installer le pilote » est le geste principal, « Activer » vient a cote.
     expect(screen.getByRole('button', { name: /^Installer le pilote/ }).className).toContain('rig-bouton--fort')
 
-    // Refusé : l'adresse était déjà copiée, la raison en haut, pas de consigne.
+    // Refusé : la raison en haut, rien dans la fiche, rien copié (plus d'adresse à coller).
     fireEvent.click(screen.getByRole('button', { name: /^Installer le pilote/ }))
     await waitFor(() => expect(container.querySelector('.rig-parametres__refus')!.textContent).toBe(REFUS))
     expect(faux.appels).toHaveBeenCalledWith('EcranParametres.InstallerScanner', canon.nom, '172.20.6.218')
-    expect(copies).toEqual(['172.20.6.218'])
     expect(container.querySelector('.rig-parametres__avis')).toBeNull()
 
-    // Entrée le rejoue : pendant que Windows demande l'accord, le bouton le dit ; ouverte, la consigne dans la fiche, le refus parti.
+    // Entrée le rejoue : pendant l'installation, le bouton le dit ; faite, la liste se relit (scanners ET recherche), PILOTE est
+    // franchie, le bouton part, ce qui a été fait s'affiche dans la fiche.
     fireEvent.focus(tete(ouverte(container)!))
     fireEvent.keyDown(tete(ouverte(container)!), { key: 'Enter' })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Installation en cours…' })).toBeTruthy())
     expect(container.querySelector('.rig-parametres__refus')).toBeNull()
-    rendre({ lance: true, motif: CONSIGNE })
-    await waitFor(() => expect(ouverte(container)!.querySelector('.rig-parametres__avis[role="status"]')?.textContent).toBe(CONSIGNE))
-    expect(copies).toEqual(['172.20.6.218', '172.20.6.218'])
-
-    // « Relire la liste » : les scanners ET ce que la recherche sait du poste ; la consigne a servi, elle part.
-    fireEvent.click(screen.getByRole('button', { name: 'Relire la liste' }))
-    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranParametres.RelireRecherche'))
-    expect(container.querySelector('.rig-parametres__avis')).toBeNull()
+    const lectures = faux.appels.mock.calls.filter((c: unknown[]) => c[0] === 'EcranParametres.Scanners').length
+    rendre({ installe: true, motif: FAIT })
+    await waitFor(() => expect(ouverte(container)?.textContent).toContain('Bloque à Activé'))
+    expect(faux.appels.mock.calls.filter((c: unknown[]) => c[0] === 'EcranParametres.Scanners').length).toBe(lectures + 1)
+    expect(faux.appels).toHaveBeenCalledWith('EcranParametres.RelireRecherche')
+    expect(ouverte(container)!.querySelector('.rig-parametres__avis[role="status"]')?.textContent).toBe(FAIT)
+    expect(screen.queryByRole('button', { name: /^Installer le pilote|Installation en cours/ })).toBeNull()
+    expect(copies).toEqual([])
   })
 
   it('un geste dont le pont échoue (méthode inconnue du C#) : la raison en haut, et la liste ne reste pas bloquée', async () => {
@@ -641,7 +644,6 @@ describe('EcranParametres', () => {
       suite: 'Installez son pilote.', gestes: ['installer', 'activer'],
     }
     const INCONNUE = 'Aucune methode [JSInvokable("EcranParametres.InstallerScanner")] dans le pont.'
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })
     const faux = pont({
       'EcranParametres.Scanners': () => ({ ...vue, choisi: '', scanners: [canon] }),
       'EcranParametres.InstallerScanner': () => { throw new Error(INCONNUE) },

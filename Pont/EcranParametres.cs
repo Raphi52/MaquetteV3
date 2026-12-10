@@ -98,7 +98,8 @@ public sealed record ContexteParc(ScannerGreffeLu[] Scanners, string[] Imprimant
 /// scanner desactive, agent d'Amitel seulement, RoutesScanners.Activer), « Installer le pilote » (une imprimante sans file Windows,
 /// <see cref="InstallerImprimante"/>) et « Déclarer à RIG » (une imprimante installee que RIG ne connait pas, agent d'Amitel
 /// seulement, <see cref="DeclarerImprimante"/>) ; pour un scanner (demande du 10/12/2026, « pareil pour les scanners »), « Installer
-/// le pilote » (un Canon DR-S sans source du pilote pour son adresse : l'installation de Canon, <see cref="InstallerScanner"/>) et
+/// le pilote » (un Canon DR-S sans source du pilote pour son adresse : le pilote de Canon installe sans assistant et le scanner
+/// enregistre, <see cref="InstallerScanner"/>) et
 /// « Déclarer à RIG » (un scanner trouve dont le pilote a la source, que le greffe ne declare pas, agent d'Amitel seulement :
 /// <see cref="DeclarerScanner"/>). La recherche (Pont/RechercheReseau.cs) tourne en fond ;
 /// l'ecran relit <see cref="EtatRecherche"/> pour montrer les appareils au fur et a mesure.
@@ -139,9 +140,9 @@ public static partial class EcranParametres
     /// (<see cref="DeclarerImprimante"/>) ou un scanner (<see cref="DeclarerScanner"/>) a RIG.</summary>
     public const string GesteTester = "tester", GesteActiver = "activer", GesteInstaller = "installer", GesteDeclarer = "declarer";
 
-    /// <summary>Le conseil d'un Canon DR-S sans source du pilote pour son adresse : l'ecran ouvre l'installation de Canon.</summary>
+    /// <summary>Le conseil d'un Canon DR-S sans source du pilote pour son adresse : l'ecran installe le pilote de Canon, sans assistant.</summary>
     public static string ConseilInstallerScanner(string adresse)
-        => $"« Installer le pilote » ouvre l'installation Canon avec un compte administrateur de Windows et copie l'adresse {adresse} : collez-la quand Canon la demande.";
+        => $"« Installer le pilote » installe le pilote Canon sans assistant et enregistre le scanner {adresse} sur ce poste : Windows demande seulement l'accord d'un compte administrateur.";
 
     /// <summary>Le conseil d'un scanner trouve dont le pilote a la source, que RIG ne connait pas, quand l'agent peut le declarer.</summary>
     public const string ConseilDeclarerScanner
@@ -643,10 +644,10 @@ public static partial class EcranParametres
     }
 
     /// <summary>
-    /// « Installer le pilote » d'un scanner : l'installation de Canon pour son modele, ouverte en administrateur
-    /// (Pont/InstallationScanner.cs). <paramref name="nom"/> : son nom au greffe, ou son modele lu sur le reseau ; <paramref name="adresse"/>
-    /// : celle que l'agent colle dans l'assistant de Canon (l'ecran l'a copiee). L'etape PILOTE passe au vert a la relecture, une fois
-    /// l'assistant fini (<see cref="RelireRecherche"/>).
+    /// « Installer le pilote » d'un scanner : le pilote de Canon pour son modele, installe sans assistant en administrateur, et le
+    /// scanner enregistre par son adresse (Pont/InstallationScanner.cs). <paramref name="nom"/> : son nom au greffe, ou son modele lu sur
+    /// le reseau. La reponse vient une fois la source du scanner creee : l'etape PILOTE passe au vert a la relecture
+    /// (<see cref="RelireRecherche"/>).
     /// </summary>
     [JSInvokable("EcranParametres.InstallerScanner")]
     public static Task<ScannerInstalle> InstallerScanner(string nom, string adresse) => InstallationScanner.InstallerAsync(nom, adresse);

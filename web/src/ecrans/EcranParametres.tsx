@@ -14,8 +14,9 @@
 // « Activer » (agent d'Amitel) et « Installer le pilote » (une imprimante sans file Windows : Windows la cree, avec un compte
 // administrateur -- demande du 10/12/2026, « faut un bouton pour installer le pilote ») puis « Déclarer à RIG » (une imprimante
 // installee que RIG ne connait pas : le serveur l'ajoute aux imprimantes du greffe, agent d'Amitel -- « oui fais ça »). Pareil pour
-// les scanners (demande du 10/12/2026) : « Installer le pilote » d'un Canon DR-S ouvre l'installation de Canon en administrateur et
-// copie son adresse, que l'agent colle dans l'assistant (le message le dit dans la fiche) ; « Déclarer à RIG » ajoute un scanner
+// les scanners (demande du 10/12/2026) : « Installer le pilote » d'un Canon DR-S installe le pilote de Canon SANS son assistant et
+// enregistre le scanner par son adresse (un seul accord administrateur ; « c mieu de passer par CLI sans faire chier le user »),
+// puis la liste se relit : l'etape PILOTE y passe au vert ; « Déclarer à RIG » ajoute un scanner
 // trouve aux scanners du greffe sous le nom que son pilote lui donne. « Relire la liste » relit aussi ce que la recherche sait du
 // poste : un pilote installe entre-temps s'y voit. Le bouton « Rechercher les scanners et imprimantes » parcourt les plages d'adresses (proposees par le
 // pont : le reseau de ce poste et celui des scanners du greffe ; modifiables) ; l'ecran relit l'etat toutes les 400 ms et montre les
@@ -67,10 +68,10 @@ export interface ScannerPropose {
   adresse?: string | null
 }
 
-/** L'installation du pilote d'un scanner (Pont/InstallationScanner.cs, ScannerInstalle) : ouverte, et ce que l'agent fait ensuite ;
- *  sinon pourquoi elle ne l'est pas. */
+/** L'installation du pilote d'un scanner (Pont/InstallationScanner.cs, ScannerInstalle) : faite, le scanner enregistre (le motif le
+ *  dit) ; sinon pourquoi elle ne l'est pas. */
 export interface ScannerInstalle {
-  lance: boolean
+  installe: boolean
   motif: string | null
 }
 
@@ -312,7 +313,7 @@ export function EcranParametres() {
   const [geste, setGeste] = useState<string | null>(null)
   // Ce qu'un geste (Activer, Tester une adresse) n'a pas pu faire ; null sinon.
   const [refus, setRefus] = useState<string | null>(null)
-  // Ce que l'agent fait apres un geste qui a reussi hors de l'ecran (l'installation de Canon ouverte), dans la fiche de sa ligne.
+  // Ce qu'un geste qui a reussi a fait hors de l'ecran (le pilote Canon installe), dans la fiche de sa ligne.
   const [avis, setAvis] = useState<{ cle: string; texte: string } | null>(null)
   const [onglet, setOnglet] = useState<Onglet>('scanners')
   // La ligne selectionnee et la ligne ouverte (une seule a la fois), par leur cle.
@@ -441,17 +442,17 @@ export function EcranParametres() {
     })
   }
 
-  /** « Installer le pilote » d'un scanner : son adresse copiee AVANT (la fenetre d'administrateur prend ensuite la main, et le
-   *  presse-papiers refuse une page qui ne l'a plus), puis l'installation de Canon ouverte ; ce que l'agent y fait s'affiche dans sa
-   *  fiche, un refus en haut. */
+  /** « Installer le pilote » d'un scanner : le pont installe le pilote de Canon sans assistant et enregistre le scanner (la reponse
+   *  vient une fois sa source creee), puis la liste se relit -- PILOTE au vert -- et ce qui a ete fait s'affiche dans sa fiche ; un
+   *  refus en haut. */
   const installerScanner = (l: LigneAppareil) => {
     const adresse = l.scanner?.adresse ?? l.appareil?.adresse
     const nom = l.scanner?.nom ?? l.appareil?.modele ?? l.appareil?.libelle
     if (!adresse || !nom) return
-    void navigator.clipboard?.writeText(adresse).catch(() => undefined)
     geler(l.cle, () => appeler<ScannerInstalle>('EcranParametres.InstallerScanner', nom, adresse), (r) => {
-      if (r.lance && r.motif) setAvis({ cle: l.cle, texte: r.motif })
-      else if (!r.lance) setRefus(r.motif)
+      if (!r.installe) { setRefus(r.motif); return }
+      relire()
+      if (r.motif) setAvis({ cle: l.cle, texte: r.motif })
     })
   }
 
