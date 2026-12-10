@@ -77,7 +77,6 @@ public static partial class EcranCommandesWeb
                                                              string geste, JsonElement valeur)
     {
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
-        if (branche && await GarderAsync(serveur!, greffe!, s, geste, valeur)) return s.Vue(session);
         if (branche && geste == "LancerAutomate")
         {
             var (etat, refus, eteint) = await LancerAutomateAsync(serveur!, greffe!);

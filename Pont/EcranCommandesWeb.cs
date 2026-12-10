@@ -111,9 +111,9 @@ public sealed record CertificatsCw(string DateTravail, CertificatCw[] Lignes, bo
 
 public sealed record BandeCw(bool Rejet, string MotifSaisi, bool ConfirmerRefuse, int LongueurMax);
 /// <summary>Le pied ; <c>Avancement</c> (« 2 / 3 ») s'ecrit dans Valider tant qu'il est ferme, vide sinon ;
-/// <c>Edition</c> : la zone « Édition &amp; impression », l'envoi par mail par document et l'imprimante (EcranCommandesWebEditions.cs).</summary>
+/// <c>Edition</c> : les éditions prévues de la commande, montrées par le panneau Éditions de la vue du dossier (EcranCommandesWebEditions.cs).</summary>
 public sealed record PiedCw(BandeCw? Bande, string Barre, DocumentCw[] Documents, bool AttenteRefusee, string? Blocage, string Avancement,
-                            EditionCw? Edition = null);
+                            EditionsCw? Edition = null);
 
 /// <summary>
 /// Une marche de l'escalier (direction « Escalier », /draft du 19/11/2026, conv-1993) :
@@ -894,7 +894,7 @@ public sealed partial class SessionCommandesWeb
             case "OuvrirBande": OuvrirBande(Enum.Parse<ActionCommande>(Texte(valeur))); break;
             case "FermerBande": FermerBande(); break;
             case "Decider": Decider(Enum.Parse<ActionCommande>(Texte(valeur))); break;
-            case "Envoi": Envoi(valeur); break;
+            case "Edition": Edition(valeur); break;
 
             // ---- coordonnees du destinataire
             case "FermerCoordonnees": FermerCoordonnees(); break;
@@ -1182,7 +1182,7 @@ public sealed partial class SessionCommandesWeb
                 : null;
             pied = new PiedCw(bande, TraitementCommandes.BarreEdition(docs), Documents(docs),
                               TraitementCommandes.Refus(c, ActionCommande.MettreEnAttente, "") is not null, blocage,
-                              blocage is null ? "" : $"{marches.Count(m => m.Faite)} / {marches.Length}", VueEdition(docs));
+                              blocage is null ? "" : $"{marches.Count(m => m.Faite)} / {marches.Length}", VueEditions(c, docs));
         }
 
         return new PanneauCw(c.Id, TraitementCommandes.Titre(c), Rang(c), TraitementCommandes.Libelle(c.Famille),

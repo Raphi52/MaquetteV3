@@ -57,9 +57,9 @@ import { appeler } from '../pont'
 import { EcranVisible } from '../plan/visibilite'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import type { ContexteDossierVue } from '../plan/types'
+import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
-import { EditionDocuments, type EditionCw } from './commandesWeb/Documents'
+import { EditionsDossier } from '../plan/Editions'
 import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
 import { Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
 
@@ -166,6 +166,16 @@ export interface NonOppositionCw {
 export interface CertificatCw { valeur: string; libelle: string; quantite: number; actif: boolean; bloque: boolean; motif: string | null }
 export interface CertificatsCw { dateTravail: string; lignes: CertificatCw[]; basculeFaillite: boolean; certificatDeFaillite: boolean }
 export interface BandeCw { rejet: boolean; motifSaisi: string; confirmerRefuse: boolean; longueurMax: number }
+/** Les editions prevues de la commande ouverte, montrees par le panneau Editions de la vue du dossier (plan/Editions.tsx, demande du
+ *  10/12/2026, conv-2445) : une ligne par document, ses canaux Impression et Courriel (Pont/EcranCommandesWebEditions.cs). */
+export interface EditionsCw {
+  editions: LigneEdition[]
+  replie: boolean
+  figees: EditionFigee[]
+  vide: string
+  avis: string | null
+  suggestions: SuggestionsEditions
+}
 export interface PiedCw {
   bande: BandeCw | null
   barre: string
@@ -173,8 +183,8 @@ export interface PiedCw {
   attenteRefusee: boolean
   blocage: string | null
   avancement: string
-  /** La zone « Édition & impression » : mail par document, imprimante (lot 2 du plan-d8defb72, commandesWeb/Documents.tsx). */
-  edition?: EditionCw | null
+  /** Les editions prevues, au format du panneau Editions du dossier ; absentes d'un pont d'avant : le tableau des documents. */
+  edition?: EditionsCw | null
 }
 export interface EtapeCw { nom: string; faite: boolean; resume: string; manque: string | null }
 export interface PanneauCw {
@@ -727,13 +737,18 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
                   )}
                 </Marche>
                 <Marche e={edition}>
-                  <details className="rig-tcw__edition">
-                    <summary title="Édition & impression">{pied.edition?.barre ?? pied.barre}</summary>
-                    {pied.edition ? <EditionDocuments e={pied.edition} geste={geste} /> : (
+                  {/* Le panneau Editions de la vue du dossier, dans le flux de la marche ; ses gestes partent sous « Edition ». */}
+                  {pied.edition ? (
+                    <EditionsDossier editions={pied.edition.editions} replie={pied.edition.replie} figees={pied.edition.figees}
+                                     vide={pied.edition.vide} avis={pied.edition.avis} suggestions={pied.edition.suggestions}
+                                     plan={(nom, valeur) => geste('Edition', { nom, valeur })} integre />
+                  ) : (
+                    <details className="rig-tcw__edition">
+                      <summary title="Édition & impression">{pied.barre}</summary>
                       <Documents documents={pied.documents}
                                  titreLigne="Voir le document tel que la validation l'éditera (rien n'est imprimé). Double-clic sur la ligne : même effet." />
-                    )}
-                  </details>
+                    </details>
+                  )}
                 </Marche>
               </div>
             )}

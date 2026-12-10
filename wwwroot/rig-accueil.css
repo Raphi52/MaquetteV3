@@ -4018,13 +4018,6 @@
 .rig-tcw__pied-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rig-esp-3); }
 .rig-tcw__edition { min-width: 0; }
 .rig-tcw__edition > summary { cursor: pointer; color: var(--rig-texte-2); font-weight: 600; }
-.rig-tcw__mail { display: flex; align-items: center; gap: var(--rig-esp-2); }
-.rig-tcw__mail-adresse { width: 220px; }
-/* La zone « Édition & impression » d'une commande : le mail par document et l'imprimante (commandesWeb/Documents.tsx, lot 2 du plan-d8defb72). */
-.rig-tcw__envois { display: grid; gap: var(--rig-esp-1); min-width: 0; }
-/* Les listes « Appliquer à tous » et « Imprimante » à la largeur de NéoRIG (LargeurChoixModele 280, Imprimante 260 : DetailCommandeWebNode.cs:2230, :2245, :2790). */
-.rig-tcw__choix-modele { width: 280px; flex: none; }
-.rig-tcw__choix-imprimante { width: 260px; flex: none; }
 .rig-tcw__decisions { display: flex; gap: var(--rig-esp-2); margin-left: auto; }
 .rig-tcw__rejeter { border-color: var(--rig-bord); color: var(--rig-texte-2); }
 .rig-tcw__rejeter:hover { border-color: var(--rig-erreur); color: var(--rig-erreur); }
@@ -4162,6 +4155,10 @@
 }
 /* Replie, le vide qui le separe des cartes du dessus ; deplie, la poignee le fait. */
 .rig-vged__editions--replie { padding-top: 10px; }
+/* MONTE DANS LA MARCHE « EDITION » D'UNE COMMANDE WEB (Editions.tsx, `integre`, 10/12/2026) : dans le flux de la marche, ni rangee
+   de grille ni plafond de hauteur ni marge de bas de vue ; le tableau prend la hauteur de ses lignes. */
+.rig-vged__editions--integre,
+.rig-vged__editions--integre.rig-vged__editions--replie { grid-row: auto; max-height: none; padding: 6px 0 0; background: none; }
 /* La poignee : le vide au-dessus de la barre, un filet d'accent au survol comme les autres. */
 .rig-editions__poignee {
   flex: none; height: 10px; cursor: row-resize; touch-action: none;

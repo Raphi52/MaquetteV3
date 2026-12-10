@@ -310,11 +310,10 @@ Exiger(!File.Exists(ecranChemin), "plus de coquille EcranCommandesWeb.razor : l'
 Exiger(File.Exists(tsxChemin) && File.Exists(pontChemin), "l'ecran React EcranCommandesWeb.tsx et son pont Pont/EcranCommandesWeb.cs existent");
 var tsx = File.Exists(tsxChemin) ? File.ReadAllText(tsxChemin) : string.Empty;
 var pont = File.Exists(pontChemin) ? File.ReadAllText(pontChemin) : string.Empty;
-// La zone « Édition & impression » vit dans son composant (lot 2 du plan-d8defb72) : ses libelles en font partie.
-var documentsChemin = Path.Combine(racine, "web/src/ecrans/commandesWeb/Documents.tsx");
-// Le tableau, ses etiquettes et ses statistiques aussi (lot 2 du plan « Commandes web : automate de traitement » : commandesWeb/Tableaux.tsx).
+// Le tableau, ses etiquettes et ses statistiques vivent dans leur composant (lot 2 du plan « Commandes web : automate de traitement » :
+// commandesWeb/Tableaux.tsx) : leurs libelles en font partie.
 var tableauxChemin = Path.Combine(racine, "web/src/ecrans/commandesWeb/Tableaux.tsx");
-var ecran = tsx + "\n" + pont + "\n" + (File.Exists(documentsChemin) ? File.ReadAllText(documentsChemin) : string.Empty)
+var ecran = tsx + "\n" + pont
             + "\n" + (File.Exists(tableauxChemin) ? File.ReadAllText(tableauxChemin) : string.Empty);
 // Le CODE du .tsx, sans ses commentaires (son en-tete cite Metier/TraitementCommandes.cs).
 var codeTsx = Regex.Replace(tsx, @"/\*[\s\S]*?\*/|//[^\n]*", "");
@@ -423,9 +422,6 @@ if (texteResx is not null)
         "Motif du rejet", "Motif de la mise en attente (facultatif)", "Saisir le motif…", "Date de travail",
         "Validées en attente d'envoi", "Tous les débiteurs", "Tous les établissements", "Types d'inscription commandés",
         "Contrôle de délivrance", "Type de certificat de non-opposition", "Données reçues",
-        // L'envoi par mail PAR DOCUMENT et l'imprimante (#2573, lot 2 du plan-d8defb72 : commandesWeb/Documents.tsx).
-        "Par mail", "Adresse mail", "Modèle du mail", "Appliquer à tous", "— courrier seul —", "Adresse par défaut", "Imprimante",
-        "Garder par défaut",
         "Ce qui a été envoyé", "Aucune commande ne correspond aux critères.",
         "Délivrer le certificat de faillite", "Délivrer le certificat d'opposition", "Enregistrer la saisie", "Annuler la commande",
         // « Tout replier » n'y est pas : l'accordeon (conv-2024) replie ses groupes un a un.
@@ -455,6 +451,16 @@ if (texteResx is not null)
 else
 {
     Note("D:\\RIG-V3 n'est pas lisible depuis ce poste : la fidelite des libelles a NeoRIG n'est pas jouee.");
+}
+// La marche « Édition » ne reprend plus la zone de NéoRIG (demande du 10/12/2026, conv-2445 : « faut pas que ça reprenne NéoRIG [...] on
+// a un bloc édition dans la vue d'un dossier ») : elle monte le panneau Éditions de la vue du dossier (plan/Editions.tsx), `integre`.
+{
+    string[] zoneNeoRig = ["Appliquer à tous", "— courrier seul —", "Modèle du mail", "Adresse par défaut", "Garder par défaut", "EditionDocuments"];
+    var restesNeoRig = zoneNeoRig.Where(l => ecran.Contains(l, StringComparison.Ordinal)).ToList();
+    // fix-ok: cause mesuree (banc rouge du 10/12/2026) -- « [^>]* » s'arretait au « > » de la fleche « => » du geste, avant `integre`.
+    Exiger(restesNeoRig.Count == 0 && Regex.IsMatch(codeTsx, @"<EditionsDossier\b[\s\S]*?\bintegre\s*/>"),
+        "la marche « Édition » monte le panneau Éditions du dossier, sans rien de la zone NéoRIG"
+        + (restesNeoRig.Count == 0 ? "" : " — encore là : " + string.Join(" | ", restesNeoRig)));
 }
 
 // ============================================================ 5. GESTES JOUES PAR LE PONT

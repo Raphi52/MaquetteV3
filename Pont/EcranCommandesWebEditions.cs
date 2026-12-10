@@ -1,41 +1,32 @@
-using System.Globalization;
 using System.Text.Json;
-using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 
 namespace RigV3Desktop.Pont;
 
-/// <summary>Un modèle de mail proposé : son type et ce que la liste affiche (ModeleMail.Affichage de NéoRIG).</summary>
-public sealed record ModeleCw(string Type, string Affichage);
+/// <summary>
+/// La 3ᵉ marche d'une commande ouverte, « Édition », montrée par LE PANNEAU ÉDITIONS DE LA VUE DU DOSSIER (web/src/plan/Editions.tsx,
+/// EditionsDossier) : une ligne par document, au destinataire de la commande, avec ses canaux Impression et Courriel. Ses propriétés sont
+/// celles du panneau : les lignes (<see cref="LigneEdition"/>), le repli, les cases qu'on ne change pas (Coffre-fort et Tribunal digital,
+/// que la validation d'une commande n'écrit pas ; le Courriel d'un document que la commande ne retouche pas), ce que dit un tableau vide,
+/// l'avis de la barre (combien à éditer, dont par mail, et où ça sort) et les suggestions des champs (imprimantes, adresses).
+/// </summary>
+public sealed record EditionsCw(LigneEdition[] Editions, bool Replie, EditionFigee[] Figees, string Vide, string? Avis,
+                                SuggestionsEditions Suggestions);
 
 /// <summary>
-/// Une ligne de la zone « Édition &amp; impression » (LigneDocumentProduit de NéoRIG) : le document, ses exemplaires, la case « Par mail »
-/// (modifiable pour un document que la commande délivre ou retouche), le modèle de la ligne, son adresse (modifiable quand il a un modèle).
+/// LES DOCUMENTS DE LA VALIDATION (demande du 10/12/2026, conv-2445 : « faut pas que ça reprenne NéoRIG [...] on a un bloc édition dans la
+/// vue d'un dossier ») : la zone « Édition &amp; impression » copiée de NéoRIG (« Appliquer à tous », modèle du mail par ligne, adresse par
+/// défaut, « Garder par défaut » ; lot 2 du plan-d8defb72, 03/12/2026) est remplacée par le panneau Éditions du dossier. Ce qu'il montre
+/// AVANT Valider n'est pas en base (EcritureCommandesWeb.cs refuse une demande qui a déjà ses éditions) : ce sont les éditions PRÉVUES,
+/// calculées ici ; Valider les envoie (<see cref="AjouterEnvois"/>) et le serveur les écrit comme avant (Serveur/Socle/EcransMain/
+/// EnvoisCommandesWeb.cs, inchangé). Après Valider, ces éditions sont celles du panneau de la vue du dossier (la demande y est rattachée).
+/// Les règles qui restent : chaque document part au courrier (Impression toujours allumée), sur UNE imprimante pour la commande (celle
+/// choisie, sinon la sortie du greffe) ; il part AUSSI par mail quand son Courriel est allumé, au modèle du greffe
+/// (<see cref="EscalierCommande.ModeleDuGreffe"/>, d'office pour un document délivré : <see cref="EscalierCommande.ModeleDoffice"/>), à
+/// l'adresse de la commande ou à celle tapée sur sa ligne. Les réglages (modèles, imprimantes, sortie) sont lus du serveur
+/// (RoutesEnvoisCommandesWeb.Reglages) à l'ouverture ; sans serveur, la démonstration propose un modèle et une imprimante d'exemple.
 /// </summary>
-public sealed record LigneEnvoiCw(string Document, string Exemplaires, bool ParMail, bool CaseModifiable, string? Modele, string Adresse,
-                                  bool AdresseModifiable);
-
-/// <summary>
-/// La zone « Édition &amp; impression » (DetailCommandeWebNode.EditionImpression de NéoRIG, #2573) : sa barre, la liste « Appliquer à
-/// tous » (« — courrier seul — » en tête) et l'objet de son modèle, une ligne par document, l'adresse par défaut, l'imprimante et ses
-/// choix, les résumés des réglages repliés ; <c>Avertissement</c> : la sortie du greffe n'a pas pu être lue ; <c>CurseurTous</c> : grandit
-/// chaque fois que le curseur doit aller sur « Appliquer à tous » (ChoixModeleMail?.Focus(), DetailCommandeWebNode.cs:2664).
-/// </summary>
-public sealed record EditionCw(string Barre, ModeleCw[] Modeles, string ModeleTous, string Objet, LigneEnvoiCw[] Lignes, string AdresseDefaut,
-                               string[] Imprimantes, string? Imprimante, string ResumeMail, string ResumeImprimante, string? Avertissement,
-                               int CurseurTous);
-
-/// <summary>
-/// LES DOCUMENTS DE LA VALIDATION (lot 2 du plan « Commandes web : parité complète avec NéoRIG à jour », 03/12/2026) : l'envoi par
-/// mail de chaque document avec son modèle, l'imprimante et « Garder par défaut », repris de DetailCommandeWebNode.cs de NéoRIG
-/// (origin/dev de D:\RIG-V3) -- EditionImpression :2034-2122, ModeleDeLaLigne :2595-2605, ParMailChoisi :2611, PrendreLeModeleDuGreffe
-/// :2659-2670, ChoisirModele (« Appliquer à tous ») :2575-2583, ChoisirAdresse :2687-2696, AvecEnvoisChoisis :2588-2593, BarreEdition
-/// :2560-2568, RemplirImprimantes :2254-2263 ; RegleModeleMailParDefaut (ModelesMail.cs:36-70) ; libellés de Libelles.resx. Les réglages
-/// (modèles, imprimantes, sortie) sont lus du serveur (RoutesEnvoisCommandesWeb.Reglages) à l'ouverture et après « Garder par défaut » ;
-/// Valider les envoie (<see cref="AjouterEnvois"/>), le serveur les écrit (Serveur/Socle/EcransMain/EnvoisCommandesWeb.cs). Sans serveur,
-/// la démonstration propose un modèle et une imprimante d'exemple.
-/// </summary>
-// fix-ok: fichier neuf (lot 2 du plan-d8defb72) ; ses retouches suivent le banc CommandesWebCheck, section 7 (BaseDocuments.cs).
+// fix-ok: refonte demandée (conv-2445), pas un correctif ; le fichier est réécrit d'un coup, ses règles d'envoi gardées.
 public sealed partial class SessionCommandesWeb
 {
     /// <summary>Les réglages d'envoi du greffe ; ceux de la démonstration tant que rien n'est lu.</summary>
@@ -44,16 +35,13 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Pourquoi les réglages d'envoi n'ont pas pu être lus (l'écran le dit) ; null sinon.</summary>
     private string? PanneEnvois;
 
-    /// <summary>« Appliquer à tous » : null = rien choisi, « » = courrier seul, sinon le type du modèle.</summary>
-    private string? ModeleTous;
-
     /// <summary>L'imprimante choisie pour la commande ouverte ; null = celle de la sortie du greffe.</summary>
     private string? ImprimanteChoisie;
 
-    /// <summary>Combien de fois le curseur a été envoyé sur « Appliquer à tous » (EditionCw.CurseurTous).</summary>
-    private int CurseurTous;
+    /// <summary>Le panneau des éditions replié en sa barre (geste « editionsReplier ») ; il le reste d'une commande à l'autre.</summary>
+    private bool EditionsReplie;
 
-    /// <summary>Le choix d'une ligne (EnvoiLigne de NéoRIG) : sa case, son modèle, son adresse ; null = pas de choix, le défaut vaut.</summary>
+    /// <summary>Le choix d'une ligne : son Courriel allumé ou non, le modèle pris en l'allumant, son adresse ; null = le défaut vaut.</summary>
     private sealed record EnvoiLigne(bool? ParMail, string? Modele, string? Adresse);
 
     private readonly Dictionary<string, EnvoiLigne> EnvoisLignes = new(StringComparer.Ordinal);
@@ -69,11 +57,10 @@ public sealed partial class SessionCommandesWeb
         PanneEnvois = lus is null ? panne : lus.Panne;
     }
 
-    /// <summary>Une commande s'ouvre : ses lignes reprennent les défauts, l'imprimante celle du greffe (DetailCommandeWebNode.cs:2206-2219).</summary>
+    /// <summary>Une commande s'ouvre : ses lignes reprennent les défauts, l'imprimante celle du greffe.</summary>
     private void RemettreEnvois()
     {
         EnvoisLignes.Clear();
-        ModeleTous = null;
         ImprimanteChoisie = null;
     }
 
@@ -91,12 +78,12 @@ public sealed partial class SessionCommandesWeb
 
     private EnvoiLigne ChoixDe(DocumentEdite d) => EnvoisLignes.GetValueOrDefault(d.Document) ?? new EnvoiLigne(null, null, null);
 
-    /// <summary>ModeleDeLaLigne : le sien, sinon celui appliqué à tous, sinon le défaut du greffe ; null, courrier seul.</summary>
+    /// <summary>Le modèle du mail d'une ligne : celui pris en allumant son Courriel, sinon celui d'office (EscalierCommande.EnvoisParDefaut,
+    /// la règle de l'automate) ; null, courrier seul.</summary>
     private string? ModeleDeLaLigne(DocumentEdite d, IReadOnlyList<DocumentEdite> docs)
     {
         if (Maquette(d) is null) return null;
         if (ChoixDe(d).Modele is { } choisi) return choisi;
-        if (ModeleTous is not null) return ModeleTous.Length == 0 ? null : ModeleTous;
         return Doffice(d) ?? docs.Select(Doffice).FirstOrDefault(t => t is not null);
     }
 
@@ -105,77 +92,99 @@ public sealed partial class SessionCommandesWeb
 
     private string AdresseDe(DocumentEdite d) => ChoixDe(d).Adresse ?? AdresseMail.Trim();
 
-    /// <summary>Le geste « Envoi » : { action, document, valeur } -- ParMail, Modele, Adresse (une ligne), Tous, AdresseDefaut, Imprimante.</summary>
-    private void Envoi(JsonElement valeur)
+    /// <summary>Le geste « Edition » : { nom, valeur }, un geste du panneau Éditions sous son nom de la vue du dossier. Le panneau monté dans
+    /// la commande n'a ni poignée, ni Envoyer (Valider le fait), ni ajout ou retrait de destinataire : ces noms-là n'arrivent pas.</summary>
+    private void Edition(JsonElement geste)
+    {
+        var nom = geste.GetProperty("nom").GetString();
+        switch (nom)
+        {
+            case "editionsReplier": EditionsReplie = true; break;
+            case "editionsDeplier": EditionsReplie = false; break;
+            case "editionModifier": ModifierEdition(geste.GetProperty("valeur")); break;
+            default: throw new ArgumentException($"Geste d'édition inconnu d'une commande web : « {nom} ».", nameof(geste));
+        }
+    }
+
+    /// <summary>
+    /// Un changement dans une case (« editionModifier » : { ligne, canal, coche | valeur | exemplaires }), avec la règle du panneau du
+    /// dossier -- une valeur tapée allume le canal, un champ vidé l'éteint -- et celles de la commande : l'imprimante vaut pour toute la
+    /// commande, l'impression ne se coupe pas et ses exemplaires suivent le choix de l'étape précédente (l'écran le dit) ; le Courriel
+    /// allumé prend le modèle du greffe, et sans modèle à prendre, rien ne s'allume et l'écran dit pourquoi.
+    /// </summary>
+    private void ModifierEdition(JsonElement g)
     {
         if (Selection is not { } c) return;
         var docs = DocumentsEnCours(c);
-        var action = valeur.GetProperty("action").GetString();
-        var texte = valeur.TryGetProperty("valeur", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-        var d = valeur.TryGetProperty("document", out var nom) ? docs.FirstOrDefault(x => x.Document == nom.GetString()) : null;
-        switch (action)
+        var ligne = g.GetProperty("ligne").GetInt32();
+        var canal = g.GetProperty("canal").GetString();
+        if (ligne < 0 || ligne >= docs.Count) return;
+        // Une case figée ne bouge pas (l'écran la montre déjà inerte).
+        if (FigeesEditions(docs).Any(f => f.Ligne == ligne && f.Canal == canal)) return;
+        var d = docs[ligne];
+        bool? coche = g.TryGetProperty("coche", out var k) && k.ValueKind is JsonValueKind.True or JsonValueKind.False ? k.GetBoolean() : null;
+        var valeur = g.TryGetProperty("valeur", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        switch (canal)
         {
-            case "Tous":
-                // « Appliquer à tous » : chaque ligne oublie sa case et son modèle, garde son adresse (RemettreLesLignesParDefaut).
-                if (texte.Length > 0 && Trouver(texte) is null) return;
-                ModeleTous = texte;
-                foreach (var cle in EnvoisLignes.Keys.ToArray()) EnvoisLignes[cle] = EnvoisLignes[cle] with { ParMail = null, Modele = null };
+            case "imp" when g.TryGetProperty("exemplaires", out _):
+                Message = ("Le nombre d'exemplaires suit le choix de la commande : changez la quantité à l'étape précédente.", "info");
                 break;
-            case "ParMail" when d is not null && Maquette(d) is not null:
-                var coche = texte == "1";
-                // Une case cochée sans modèle prend celui du greffe ; sans modèle à prendre, rien n'est coché, aucun message, et le curseur
-                // va sur « Appliquer à tous » (PrendreLeModeleDuGreffe, DetailCommandeWebNode.cs:2655-2668).
-                if (coche && ModeleDeLaLigne(d, docs) is null)
+            case "imp" when valeur is not null:
+                ImprimanteChoisie = valeur.Trim().Length == 0 ? null : valeur.Trim();
+                break;
+            case "imp" when coche == false:
+                Message = ("Chaque document d'une commande web part au courrier : son impression ne se coupe pas.", "info");
+                break;
+            case "imp":
+                break;
+            case "mel":
+                var allume = coche ?? (valeur is { } texte ? texte.Trim().Length > 0 : null);
+                if (allume == true && ModeleDeLaLigne(d, docs) is null)
                 {
-                    if (DuGreffe(d) is not { } modele) { ++CurseurTous; return; }
+                    // Le Courriel allumé sans modèle prend celui du greffe (sa maquette, sinon RCS) ; sans modèle à prendre, rien ne change.
+                    if (DuGreffe(d) is not { } modele)
+                    {
+                        Message = ($"Aucun modèle de mail du greffe ne convient à « {d.Document} » : il part au courrier seul.", "avertissement");
+                        return;
+                    }
                     EnvoisLignes[d.Document] = ChoixDe(d) with { Modele = modele };
                 }
-                EnvoisLignes[d.Document] = ChoixDe(d) with { ParMail = coche };
-                break;
-            case "Modele" when d is not null && Maquette(d) is not null && Trouver(texte) is { } choisi:
-                // Choisir un modèle sur une ligne, c'est vouloir l'envoyer : sa case se coche.
-                EnvoisLignes[d.Document] = ChoixDe(d) with { Modele = choisi.Type, ParMail = true };
-                break;
-            case "Adresse" when d is not null && ModeleDeLaLigne(d, docs) is not null:
-                var propre = texte.Trim();
-                EnvoisLignes[d.Document] = ChoixDe(d) with { Adresse = propre.Length == 0 || propre == AdresseMail.Trim() ? null : propre };
-                break;
-            case "AdresseDefaut":
-                AdresseMail = texte;
-                break;
-            case "Imprimante":
-                ImprimanteChoisie = texte.Length == 0 ? null : texte;
-                break;
-            case "Garder":
-                // Hors base, rien n'est enregistré : la démonstration le dit (en base, le pont envoie le geste : GarderEnBase).
-                Message = ("Démonstration : l'imprimante par défaut du greffe n'est pas enregistrée.", "info");
+                if (valeur is not null)
+                {
+                    var propre = valeur.Trim();
+                    EnvoisLignes[d.Document] = ChoixDe(d) with { Adresse = propre.Length == 0 || propre == AdresseMail.Trim() ? null : propre };
+                }
+                if (allume is { } parMail) EnvoisLignes[d.Document] = ChoixDe(d) with { ParMail = parMail };
                 break;
             default:
-                throw new ArgumentException($"Envoi inconnu : « {action} ».", nameof(valeur));
+                throw new ArgumentException($"Canal inconnu d'une commande web : « {canal} ».", nameof(g));
         }
+    }
+
+    /// <summary>Les cases qu'on ne change pas : le Coffre-fort et le Tribunal digital (la validation d'une commande n'y envoie pas), le
+    /// Courriel d'un document que la commande ne retouche pas, ou de toute la commande quand le greffe n'a aucun modèle de mail.</summary>
+    private EditionFigee[] FigeesEditions(IReadOnlyList<DocumentEdite> docs)
+    {
+        var sansModele = Envois.Modeles.Length == 0
+            ? PanneEnvois is { } panne ? $"Les réglages d'envoi du greffe n'ont pas pu être lus : {panne}" : "Le greffe n'a aucun modèle de mail."
+            : null;
+        var figees = new List<EditionFigee>();
+        for (var i = 0; i < docs.Count; i++)
+        {
+            if (docs[i].Exemplaires is null)
+                figees.Add(new(i, "imp", false, $"« {docs[i].Document} » n'est pas imprimé par les éditions de la commande."));
+            figees.Add(new(i, "cof", false, "Une commande web n'envoie pas au coffre-fort."));
+            if (Maquette(docs[i]) is null)
+                figees.Add(new(i, "mel", false, $"« {docs[i].Document} » n'est pas retouché par la commande : il part au courrier seul."));
+            else if (sansModele is not null)
+                figees.Add(new(i, "mel", false, sansModele));
+            figees.Add(new(i, "trib", false, "Une commande web n'envoie pas au tribunal digital."));
+        }
+        return [.. figees];
     }
 
     /// <summary>L'imprimante que la commande prend : la choisie, sinon celle de la sortie du greffe, sinon la première proposée.</summary>
     private string? ImprimanteEnVigueur => ImprimanteChoisie ?? Envois.Imprimante ?? Envois.Imprimantes.FirstOrDefault();
-
-    /// <summary>« Garder par défaut » en base : le geste que le pont envoie au serveur ; null hors base ou sans imprimante.</summary>
-    internal GesteEcran? GarderEnBase(string geste, JsonElement valeur)
-        => EnBase && geste == "Envoi" && valeur.ValueKind == JsonValueKind.Object && valeur.TryGetProperty("action", out var a)
-           && a.GetString() == "Garder" && ImprimanteEnVigueur is { } imprimante
-            ? new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string> { [RoutesEnvoisCommandesWeb.ChampImprimante] = imprimante })
-              { Nom = "GarderImprimante" }
-            : null;
-
-    /// <summary>Après « Garder par défaut » : le message du serveur ; l'imprimante gardée devient la sortie annoncée.</summary>
-    internal void ApresGarder(ResultatGeste r, EnvoisCommandesWebLus? relus, string? panne)
-    {
-        Message = (r.Message, r.Fait ? "succes" : "avertissement");
-        if (r.Fait)
-        {
-            PoserEnvois(relus, panne);
-            ImprimanteChoisie = null;
-        }
-    }
 
     /// <summary>
     /// Ce que Valider envoie en plus du choix (TraiterCommandeWebService.ValiderAsync, paramètres adresseMail et imprimante) : l'imprimante
@@ -192,7 +201,7 @@ public sealed partial class SessionCommandesWeb
         valeurs[RoutesEnvoisCommandesWeb.ChampEnvois] = JsonSerializer.Serialize(envois, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 
-    /// <summary>Les adresses du mail (AdressesDuMail de NéoRIG), pour le message de la démonstration ; null si rien ne part par mail.</summary>
+    /// <summary>Les adresses du mail, pour le message de la démonstration ; null si rien ne part par mail.</summary>
     private string? AdressesDuMail(CommandeRecue c)
     {
         var docs = DocumentsEnCours(c);
@@ -201,34 +210,46 @@ public sealed partial class SessionCommandesWeb
         return adresses.Length == 0 ? null : string.Join(", ", adresses);
     }
 
-    /// <summary>La zone « Édition &amp; impression » de la commande ouverte.</summary>
-    private EditionCw VueEdition(IReadOnlyList<DocumentEdite> docs)
+    /// <summary>Les éditions prévues de la commande ouverte, au format du panneau Éditions du dossier.</summary>
+    private EditionsCw VueEditions(CommandeRecue c, IReadOnlyList<DocumentEdite> docs)
     {
-        var lignes = docs.Select(d => new LigneEnvoiCw(d.Document, d.Exemplaires?.ToString(CultureInfo.InvariantCulture) ?? "—",
-            ParMailEnVigueur(d, docs), Maquette(d) is not null && Envois.Modeles.Length > 0, ModeleDeLaLigne(d, docs),
-            Maquette(d) is null ? "" : AdresseDe(d), ModeleDeLaLigne(d, docs) is not null)).ToArray();
-        var parMail = lignes.Count(l => l.ParMail);
-        // BarreEdition : combien à éditer et par mail, puis où ça sort (Edition_Barre*, Edition_Sortie*).
-        var barre = TraitementCommandes.BarreEdition(docs);
-        if (parMail > 0) barre = $"{barre}, dont {parMail} par mail";
-        if (ImprimanteEnVigueur is { } sortie)
-            barre = $"{barre} — {(Envois.File is { } file && ImprimanteChoisie is null ? $"file d'impression : {file}" : $"imprimante : {sortie}")}";
-        // La liste de la commande : le choix « Appliquer à tous », sinon le modèle des documents délivrés (DefautModeleMail).
-        var tous = ModeleTous ?? docs.Select(Doffice).FirstOrDefault(t => t is not null) ?? "";
-        var objet = Trouver(tous) is { Sujet: { Length: > 0 } sujet }
-            ? sujet.Contains("$$", StringComparison.Ordinal) ? "Objet : complété à l'envoi" : $"Objet : {sujet}" : "";
+        // Le destinataire : la première ligne de l'adresse d'envoi (corrigée, sinon reçue), sinon le requérant.
+        var adresse = c.AdresseEnVigueur.Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+        var destinataire = adresse.FirstOrDefault() ?? (c.Requerant.Trim() is { Length: > 0 } requerant ? requerant : "Destinataire de la commande");
+        var sortie = ImprimanteEnVigueur ?? "";
+        var file = ImprimanteChoisie is null && Envois.File is { } f ? f : "";
+        var editions = docs.Select(d =>
+        {
+            var modele = ParMailEnVigueur(d, docs) ? Trouver(ModeleDeLaLigne(d, docs)) : null;
+            var detail = new DetailEdition(destinataire, "", string.Join("\n", adresse), "", "", "", "", "", "", "", "",
+                Maquette(d) is null ? "" : AdresseDe(d), false,
+                modele is null ? "" : $"courriel au modèle « {Libelle(modele)} »{(modele.Sujet is { Length: > 0 } sujet && !sujet.Contains("$$", StringComparison.Ordinal) ? $", objet « {sujet.Trim()} »" : "")}");
+            return new LigneEdition(destinataire, d.Document, false, false, false, ParMailEnVigueur(d, docs), d.Exemplaires ?? 0,
+                d.Exemplaires is not null, d.Exemplaires is null ? "" : sortie, d.Exemplaires is null ? "" : file, false, false, "", false, 0, false,
+                detail, NonSupprimable: "Ce document vient du choix de la commande : il se retire à l'étape précédente.");
+        }).ToArray();
+
+        // L'avis de la barre : combien à éditer et par mail, puis où ça sort (Edition_Barre*, Edition_Sortie*).
+        var parMail = editions.Count(e => e.EnvoiParMail);
+        var avis = TraitementCommandes.BarreEdition(docs);
+        if (parMail > 0) avis = $"{avis}, dont {parMail} par mail";
+        if (sortie.Length > 0) avis = $"{avis} — {(file.Length > 0 ? $"file d'impression : {file}" : $"imprimante : {sortie}")}";
+        if (PanneEnvois is not null && Envois.Modeles.Length > 0) avis = $"{avis} — réglages d'envoi non lus : {PanneEnvois}";
+
         var imprimantes = Envois.Imprimantes.ToList();
         if (Envois.Imprimante is { } resolue && !imprimantes.Contains(resolue)) imprimantes.Insert(0, resolue);
-        var adresse = AdresseMail.Trim();
-        return new EditionCw(barre,
-            [.. Envois.Modeles.Select(m => new ModeleCw(m.Type, new[] { m.Libelle, m.Sujet }.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))?.Trim() ?? m.Type))],
-            tous, objet, lignes, AdresseMail, [.. imprimantes], ImprimanteEnVigueur,
-            $"Envoi par mail : {(adresse.Length > 0 ? adresse : "—")}", $"Imprimante : {ImprimanteEnVigueur ?? "—"}",
-            PanneEnvois is null ? null : $"Les réglages d'envoi du greffe n'ont pas pu être lus : {PanneEnvois}", CurseurTous);
+        var adresses = new[] { AdresseMail.Trim() }.Concat(EnvoisLignes.Values.Select(l => l.Adresse ?? ""))
+            .Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return new EditionsCw(editions, EditionsReplie, FigeesEditions(docs), "Aucun document à éditer pour cette commande.", avis,
+            new SuggestionsEditions([.. imprimantes], [], adresses, [], new CatalogueEditions([], [])));
     }
+
+    /// <summary>Ce qui nomme un modèle de mail : son libellé, sinon son objet, sinon son type.</summary>
+    private static string Libelle(ModeleMailLu m)
+        => new[] { m.Libelle, m.Sujet }.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))?.Trim() ?? m.Type;
 }
 
-/// <summary>Les réglages d'envoi lus du serveur, et « Garder par défaut » envoyé au serveur (lot 2 du plan-d8defb72).</summary>
+/// <summary>Les réglages d'envoi lus du serveur à l'ouverture de l'écran.</summary>
 public static partial class EcranCommandesWeb
 {
     /// <summary>Lit les réglages d'envoi du greffe (RoutesEnvoisCommandesWeb.Reglages) ; la valeur, ou le motif d'une panne.</summary>
@@ -244,15 +265,5 @@ public static partial class EcranCommandesWeb
     {
         var (lus, panne) = await LireEnvoisAsync(serveur, greffe);
         session.PoserEnvois(lus, panne);
-    }
-
-    /// <summary>« Garder par défaut » en base : le geste part au serveur, les réglages sont relus ; faux si le geste n'en est pas un.</summary>
-    private static async Task<bool> GarderAsync(ClientServeur serveur, string greffe, SessionCommandesWeb s, string geste, JsonElement valeur)
-    {
-        if (s.GarderEnBase(geste, valeur) is not { } garder) return false;
-        var r = await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesEnvoisCommandesWeb.GarderImprimante, greffe), garder);
-        var (relus, panne) = r.Fait ? await LireEnvoisAsync(serveur, greffe) : (null, null);
-        s.ApresGarder(r, relus, panne);
-        return true;
     }
 }

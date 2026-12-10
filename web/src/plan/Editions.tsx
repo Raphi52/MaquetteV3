@@ -40,6 +40,9 @@
 // ligne ajoutee porte « nouvelle ». Une ligne que RIG v2 refuse de supprimer n'a pas de corbeille, son motif en infobulle.
 // fix-ok: pas un correctif -- fonction ecrite en plusieurs pas (proprietes, barre, vide, case figee), chacun pour le lot 3.
 // fix-ok: pas un correctif -- l'ajout et le retrait d'un destinataire (plan-b3b4f134 lot 1), ecrits en plusieurs pas.
+// MONTE AILLEURS (`integre`, demande du 10/12/2026, conv-2445 : « on a un bloc edition dans la vue d'un dossier ») : la marche
+// « Edition » d'une commande web montre ce meme panneau, dans le flux de sa page -- ni poignee ni hauteur, et pas d'« Envoyer » :
+// c'est Valider, en pied de la commande, qui envoie. Sans `integre`, la vue du dossier ne change pas.
 
 import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -70,6 +73,9 @@ export interface ProprietesEditions {
   /** Les documents de l'affaire lus dans la base, que le choix du document propose apres ceux du tableau. */
   documents?: readonly DocumentAjoutable[]
   plan: GestePlan
+  /** Monte dans un autre ecran (la marche « Edition » d'une commande web) : ni poignee ni hauteur fixee, et pas d'« Envoyer »,
+   *  l'ecran a le sien (Valider). */
+  integre?: boolean
 }
 
 const SANS_SUGGESTION: SuggestionsEditions = { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] } }
@@ -128,7 +134,7 @@ const RETIREE = 'Destinataire retiré : rétablissez-le pour modifier cette case
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
   vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
-  plan }: ProprietesEditions) {
+  plan, integre = false }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -157,26 +163,30 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
           {nbErreurs + (nbErreurs > 1 ? ' erreurs' : ' erreur')}
         </span>
       )}
-      <span className="rig-editions__actions">
-        <button type="button" className="rig-editions__bouton rig-editions__valider" disabled={lignes === 0 || nbErreurs > 0}
-                title={nbErreurs > 0 ? "Corrigez les erreurs avant d'envoyer" : 'Envoyer les éditions'}
-                onClick={() => plan('editionsValider')}>Envoyer</button>
-      </span>
+      {!integre && (
+        <span className="rig-editions__actions">
+          <button type="button" className="rig-editions__bouton rig-editions__valider" disabled={lignes === 0 || nbErreurs > 0}
+                  title={nbErreurs > 0 ? "Corrigez les erreurs avant d'envoyer" : 'Envoyer les éditions'}
+                  onClick={() => plan('editionsValider')}>Envoyer</button>
+        </span>
+      )}
     </div>
   )
 
+  const classe = 'rig-vged__editions' + (integre ? ' rig-vged__editions--integre' : '')
+  const nom = integre ? 'Éditions' : 'Éditions du dossier'
   if (replie) {
     return (
-      <section className="rig-vged__editions rig-vged__editions--replie" aria-label="Éditions du dossier">
+      <section className={classe + ' rig-vged__editions--replie'} aria-label={nom}>
         {barre}
       </section>
     )
   }
 
   return (
-    <section className="rig-vged__editions" aria-label="Éditions du dossier" style={{ height: hauteur }}>
+    <section className={classe} aria-label={nom} style={integre ? undefined : { height: hauteur }}>
       {/* La poignee, dans le vide au-dessus du panneau : glisser vers le HAUT l'agrandit. */}
-      <div className="rig-editions__poignee" title="Glisser pour ajuster la hauteur des éditions"
+      {!integre && <div className="rig-editions__poignee" title="Glisser pour ajuster la hauteur des éditions"
            onPointerDown={(e) => {
              // preventDefault : sans lui, l'appui demarre une selection de texte sur la vue.
              e.preventDefault()
@@ -188,7 +198,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
              if (g) plan('editionsHauteur', Math.round(g.hauteur + g.y - e.clientY))
            }}
            onPointerUp={() => { glisse.current = null }}
-           onLostPointerCapture={() => { glisse.current = null }}></div>
+           onLostPointerCapture={() => { glisse.current = null }}></div>}
       <div className="rig-editions__panneau">
         <div className="rig-editions__carte rig-editions__tableau" role="table" aria-label="Éditions à envoyer">
           {lignes === 0

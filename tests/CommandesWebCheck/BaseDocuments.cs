@@ -401,27 +401,47 @@ internal static class BancDocuments
                && relus?.Imprimante == "IMP_B" && await Valeur("SELECT COUNT(*) FROM soc.Journal") == (int.Parse(jG) + 1).ToString(),
             $"Garder par défaut IMP_B : REQUI_PRINTER_DEFAULT = IMP_B, une ligne au journal, relue par les reglages ({(int)sG2} « {rG2?.Message} », {relus?.Imprimante})");
 
-        // --- H. PAR L'ECRAN (le pont) : la commande ouverte, l'etat coche par mail au modele RCS, l'imprimante IMP_A choisie ; Valider
-        // envoie les choix au serveur, qui les ecrit.
+        // --- H. PAR L'ECRAN (le pont), PAR LE PANNEAU EDITIONS DE LA VUE DU DOSSIER (demande du 10/12/2026, conv-2445 : la zone NéoRIG
+        // est retiree) : la commande ouverte, le Courriel de l'etat allume (le modele RCS de sa maquette), celui de la lettre allume en tapant
+        // son adresse PUIS eteint, l'imprimante IMP_A tapee ; Valider envoie les choix au serveur, qui les ecrit COMME AVANT (meme ligne
+        // attendue qu'avec la zone NéoRIG : un seul document par mail).
         Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Agent);
         ClientServeur client;
         try { client = new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
         finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
+        // Un changement dans la case d'un document (geste « Edition » : « editionModifier », la ligne par sa place dans les editions prevues).
+        static RigV3Desktop.LigneEdition? Doc(VueCommandesWeb v, string document)
+            => v.Panneau?.Pied?.Edition?.Editions.FirstOrDefault(l => l.NomDocument == document);
+        Task<VueCommandesWeb> Modifier(string session, VueCommandesWeb v, string document, string canal, bool? coche = null, string? valeur = null)
+            => EcranCommandesWeb.AgirAsync(client, Greffe, session, "Edition", V(new { nom = "editionModifier", valeur = new {
+                ligne = Array.FindIndex(v.Panneau?.Pied?.Edition?.Editions ?? [], l => l.NomDocument == document), canal, coche, valeur } }));
         var vue = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
         try
         {
             await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3180405));
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Retenir", V("D3180001"));
-            var ouverte = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Envoi", V(new { action = "ParMail", document = "État d'endettement", valeur = "1" }));
+            var retenue = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Retenir", V("D3180001"));
+            await Modifier(vue.Session, retenue, "État d'endettement", "mel", coche: true);
+            var lettreAllumee = await Modifier(vue.Session, retenue, "Lettre d'accompagnement", "mel", valeur: AdresseLettre);
+            var ouverte = await Modifier(vue.Session, retenue, "Lettre d'accompagnement", "mel", coche: false);
             var edition = ouverte.Panneau?.Pied?.Edition;
-            Exiger(edition is not null && edition.Modeles.Select(m => m.Type).SequenceEqual(["RCS", "RCS_LETTRE"])
-                   && edition.Imprimantes.SequenceEqual(["IMP_A", "IMP_B"]) && edition.Imprimante == "IMP_B"
-                   && edition.Lignes.FirstOrDefault(l => l.Document == "État d'endettement") is { ParMail: true, Modele: "RCS", Adresse: Defaut }
-                   && edition.Lignes.FirstOrDefault(l => l.Document == "Lettre d'accompagnement") is { ParMail: false },
-                $"pont : la zone Édition montre les modeles et imprimantes du greffe ; cocher « Par mail » sur l'etat lui donne le modele de sa maquette "
-                + $"(RCS) et l'adresse de la commande ({JsonSerializer.Serialize(edition)})");
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Envoi", V(new { action = "Imprimante", valeur = "IMP_A" }));
+            Exiger(edition is not null && edition.Editions.Select(l => l.NomDocument).SequenceEqual(["État d'endettement", "Lettre d'accompagnement"])
+                   && edition.Suggestions.Imp.SequenceEqual(["IMP_A", "IMP_B"])
+                   && Doc(ouverte, "État d'endettement") is { EnvoiParMail: true, Imprimer: true, Imprimante: "IMP_B", Detail: { Courriel: Defaut, Observation: var modele } }
+                   && modele.Contains("« Envoi RCS »", StringComparison.Ordinal)
+                   && Doc(lettreAllumee, "Lettre d'accompagnement") is { EnvoiParMail: true, Detail.Courriel: AdresseLettre }
+                   && Doc(ouverte, "Lettre d'accompagnement") is { EnvoiParMail: false }
+                   && edition.Figees.Count(f => f.Canal is "cof" or "trib") == 2 * edition.Editions.Length,
+                $"pont : le panneau Éditions montre une ligne par document, les imprimantes du greffe en suggestion ; allumer le Courriel de l'etat "
+                + $"lui donne le modele de sa maquette (RCS) et l'adresse de la commande ; taper l'adresse de la lettre l'allume, l'eteindre "
+                + $"l'eteint ; coffre-fort et tribunal figes ({JsonSerializer.Serialize(edition)})");
+            // L'impression ne se coupe pas : l'ecran le dit, rien ne change ; l'imprimante tapee, elle, vaut pour toute la commande.
+            var coupee = await Modifier(vue.Session, ouverte, "État d'endettement", "imp", coche: false);
+            var choisie = await Modifier(vue.Session, ouverte, "Lettre d'accompagnement", "imp", valeur: "IMP_A");
+            Exiger(coupee.Message?.Texte == "Chaque document d'une commande web part au courrier : son impression ne se coupe pas."
+                   && Doc(coupee, "État d'endettement") is { Imprimer: true, Imprimante: "IMP_B" }
+                   && Doc(choisie, "État d'endettement") is { Imprimer: true, Imprimante: "IMP_A" } && Doc(choisie, "Lettre d'accompagnement") is { Imprimante: "IMP_A" },
+                $"pont : couper l'impression est refuse en clair (« {coupee.Message?.Texte} ») ; l'imprimante tapee sur une ligne vaut pour la commande");
             var validee =await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Decider", V("Valider"));
             var editionsH = await Editions(3180405);
             Exiger(validee.Message is { Severite: "succes" } && await Etat_(3180405) == "V"
@@ -435,8 +455,8 @@ internal static class BancDocuments
             // NéoRIG : EchecEdition, EchecMail -> MessageSeverite.Avertissement) ; H, ou tout aboutit, reste « succes » (le jumeau).
             // I1, le mail seul : le modele RCS, coche a l'ouverture, est retire du greffe avant Valider -> documents edites, mail non demande.
             await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3180406));
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Retenir", V("D3180001"));
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Envoi", V(new { action = "ParMail", document = "État d'endettement", valeur = "1" }));
+            var retenueI1 = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Retenir", V("D3180001"));
+            await Modifier(vue.Session, retenueI1, "État d'endettement", "mel", coche: true);
             await Sql("UPDATE soc.ModeleMessage SET Type = 'RCS_RETIRE' WHERE Type = 'RCS'");
             var sansMail = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Decider", V("Valider"));
             await Sql("UPDATE soc.ModeleMessage SET Type = 'RCS' WHERE Type = 'RCS_RETIRE'");
@@ -445,22 +465,22 @@ internal static class BancDocuments
                    && await Etat_(3180406) == "V" && (await Editions(3180406)).Count == 2 && (await Mails(3180406)).Count == 0,
                 $"pont : le mail non demande (modele RCS retire du greffe) se lit en AVERTISSEMENT, la commande validee et ses documents "
                 + $"edites ({sansMail.Message?.Severite} « {sansMail.Message?.Texte} »)");
-            // I3, la case sans modele a prendre : le greffe n'a ni le modele de la maquette ni RCS a l'ouverture de l'ecran (RCS retire, une
-            // seconde session lue sans lui) -> cocher la lettre ne coche rien et n'affiche AUCUN message ; le curseur va sur « Appliquer à tous »
-            // (PrendreLeModeleDuGreffe, DetailCommandeWebNode.cs:2655-2668 ; RegleModeleMailParDefaut.DuGreffe, ModelesMail.cs:62-71).
+            // I3, le Courriel sans modele a prendre : le greffe n'a ni le modele de la maquette ni RCS a l'ouverture de l'ecran (RCS retire, une
+            // seconde session lue sans lui) -> allumer celui de la lettre n'allume rien, et l'ecran dit pourquoi (la zone NéoRIG envoyait le
+            // curseur sur « Appliquer à tous », retiree ; RegleModeleMailParDefaut.DuGreffe, ModelesMail.cs:62-71). Son jumeau : H, ou le
+            // Courriel de la lettre s'allume avec RCS au greffe.
             await Sql("UPDATE soc.ModeleMessage SET Type = 'RCS_RETIRE' WHERE Type = 'RCS'");
             var sansRcs = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
             try
             {
                 await EcranCommandesWeb.AgirAsync(client, Greffe, sansRcs.Session, "Choisir", V(3180407));
                 var avantCase = await EcranCommandesWeb.AgirAsync(client, Greffe, sansRcs.Session, "Retenir", V("D3180001"));
-                var sansModele = await EcranCommandesWeb.AgirAsync(client, Greffe, sansRcs.Session, "Envoi",
-                    V(new { action = "ParMail", document = "Lettre d'accompagnement", valeur = "1" }));
-                Exiger(sansModele.Message == avantCase.Message
-                       && sansModele.Panneau?.Pied?.Edition?.CurseurTous == (avantCase.Panneau?.Pied?.Edition?.CurseurTous ?? -9) + 1
-                       && sansModele.Panneau?.Pied?.Edition?.Lignes.FirstOrDefault(l => l.Document == "Lettre d'accompagnement") is { ParMail: false, Modele: null },
-                    $"pont : sans modele RCS au greffe, cocher « Par mail » sur la lettre ne coche rien et ne dit rien, comme NéoRIG "
-                    + $"(message « {sansModele.Message?.Texte} » ; {JsonSerializer.Serialize(sansModele.Panneau?.Pied?.Edition?.Lignes)})");
+                var sansModele = await Modifier(sansRcs.Session, avantCase, "Lettre d'accompagnement", "mel", coche: true);
+                Exiger(sansModele.Message is { Severite: "avertissement" } mI3
+                       && mI3.Texte == "Aucun modèle de mail du greffe ne convient à « Lettre d'accompagnement » : il part au courrier seul."
+                       && Doc(sansModele, "Lettre d'accompagnement") is { EnvoiParMail: false, Detail.Observation: "" },
+                    $"pont : sans modele RCS au greffe, allumer le Courriel de la lettre n'allume rien et le dit "
+                    + $"(message « {sansModele.Message?.Texte} » ; {JsonSerializer.Serialize(sansModele.Panneau?.Pied?.Edition?.Editions)})");
             }
             finally
             {
@@ -469,10 +489,10 @@ internal static class BancDocuments
             }
             // I2, l'edition seule : l'imprimante IMP_FANTOME, aucun document par mail -> validee, rien d'edite.
             await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3180407));
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Retenir", V("D3180001"));
+            var retenueI2 = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Retenir", V("D3180001"));
             foreach (var document in new[] { "État d'endettement", "Lettre d'accompagnement" })
-                await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Envoi", V(new { action = "ParMail", document, valeur = "0" }));
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Envoi", V(new { action = "Imprimante", valeur = "IMP_FANTOME" }));
+                await Modifier(vue.Session, retenueI2, document, "mel", coche: false);
+            await Modifier(vue.Session, retenueI2, "État d'endettement", "imp", valeur: "IMP_FANTOME");
             var sansEdition = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Decider", V("Valider"));
             Exiger(sansEdition.Message is { Severite: "avertissement" } mI2
                    && mI2.Texte.Contains(EcritureCommandesWeb.NonEditable("l'imprimante IMP_FANTOME n'est pas déclarée pour ce greffe"), StringComparison.Ordinal)
