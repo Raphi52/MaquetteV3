@@ -10,7 +10,8 @@ namespace RigV3Desktop.Pont;
 public sealed record ScannerPropose(string Nom, string Libelle, string Groupe, string? Motif);
 
 /// <summary>
-/// Ce que l'ecran « Parametres » affiche : les scanners, celui de l'agent (<paramref name="Choisi"/>, vide s'il n'en a pas),
+/// Ce que l'ecran « Parametres » affiche : les scanners, celui de l'agent (<paramref name="Choisi"/> : son choix dans la V3, sinon le
+/// scanner que sa fiche RIG v2 tient deja ; vide s'il n'en a aucun),
 /// d'ou vient la liste du greffe (<paramref name="Mode"/> et <paramref name="Message"/>, Pont/LectureEcranMain.cs) et pourquoi
 /// Windows n'a pas rendu ceux du poste (<paramref name="EchecPoste"/>).
 /// </summary>
@@ -93,6 +94,9 @@ public static class EcranParametres
     /// <summary>
     /// La vue : la liste du greffe <paramref name="greffe"/> lue sur <paramref name="serveur"/> (null : la demonstration), les scanners
     /// du poste lus par <paramref name="lirePoste"/>, les adresses pingees par <paramref name="pinger"/> (jamais en demonstration).
+    /// <paramref name="choisi"/> : le scanner que l'agent a choisi dans la V3 ; vide, la vue montre choisi celui que sa fiche RIG v2
+    /// tient deja (UTLST_SCANNER_DEFAUT, <see cref="ScannersGreffeLus.ScannerFicheV2"/>, demande du 10/12/2026), sans le retenir :
+    /// il ne devient le choix de la V3 qu'au premier clic.
     /// </summary>
     public static async Task<VueParametres> ScannersAsync(ClientServeur? serveur, string? greffe,
         Func<CancellationToken, Task<LectureScannersPoste>> lirePoste,
@@ -107,7 +111,8 @@ public static class EcranParametres
         var adresses = (duGreffe ?? []).Select(s => ScannersDuPoste.AdresseDe(s.Nom)).OfType<string>();
         var joignables = demo ? JoignablesDemonstration : await pinger(adresses, ct);
         var surPoste = await poste;
-        return new VueParametres(Assembler(duGreffe, surPoste.Scanners, joignables), choisi ?? "", lu.Mode, lu.Message, surPoste.Echec);
+        var affiche = string.IsNullOrWhiteSpace(choisi) ? lu.Valeur?.ScannerFicheV2 ?? "" : choisi;
+        return new VueParametres(Assembler(duGreffe, surPoste.Scanners, joignables), affiche, lu.Mode, lu.Message, surPoste.Echec);
     }
 
     /// <summary>

@@ -25,7 +25,7 @@ export interface ScannerPropose {
 
 export interface VueParametres {
   scanners: ScannerPropose[]
-  /** Le scanner de l'agent ; vide s'il n'en a pas choisi. */
+  /** Le scanner de l'agent : son choix dans la V3, sinon celui que sa fiche RIG v2 tient deja ; vide s'il n'en a aucun. */
   choisi: string
   mode: ModeLecture
   message: string | null

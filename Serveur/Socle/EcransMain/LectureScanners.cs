@@ -1,5 +1,7 @@
+using System.Data;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -18,6 +20,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// (Pont/EcranParametres.cs) montre en rouge ceux que RIG ne laisserait pas choisir, au lieu de les taire.
 /// ORDRE : par ce que l'écran affiche -- le libellé, ou le nom quand le libellé est vide (un NULL se rangerait sinon en tête,
 /// mesuré au banc EcransMainBaseCheck) --, puis par nom. Une base sans la table (greffe d'avant la recopie) ne rend aucun scanner.
+///
+/// LA FICHE RIG v2 DE L'AGENT (10/12/2026) : <see cref="ScannerFicheV2Async"/> lit le scanner que sa fiche tient déjà
+/// (UTILISATEUR.UTLST_SCANNER_DEFAUT, dans la base V2 du greffe, là où EcritureScannerDefaut l'écrit) : l'écran le montre choisi tant
+/// que l'agent n'en a choisi aucun dans la V3.
 /// </summary>
 public static class LectureScanners
 {
@@ -41,5 +47,18 @@ public static class LectureScanners
             lus.Add(new ScannerGreffeLu(nom, libelle.Length > 0 ? libelle : nom, Convert.ToInt32(r["Actif"], System.Globalization.CultureInfo.InvariantCulture) == 1));
         }
         return new ScannersGreffeLus([.. lus]);
+    }
+
+    /// <summary>
+    /// Le scanner que la fiche RIG v2 de <paramref name="login"/> tient (UTLST_SCANNER_DEFAUT, nom de pilote comme SCANR_NOM), dans la
+    /// base <paramref name="baseV2"/> de l'instance de <paramref name="baseGreffe"/> ; null sans valeur, sans compte ou sans base.
+    /// </summary>
+    public static async Task<string?> ScannerFicheV2Async(SqlConnection baseGreffe, string baseV2, string login, CancellationToken ct)
+    {
+        if (await EcritureScannerDefaut.EtatBaseV2Async(baseGreffe, baseV2, ct) == 0) return null;
+        await using var cmd = new SqlCommand($"SELECT UTLST_SCANNER_DEFAUT FROM {Sql.Q(baseV2)}.dbo.UTILISATEUR WHERE UTLST_LOGIN = @login", baseGreffe);
+        // La taille du nom lui-même, comme à l'écriture : un paramètre plus court le tronquerait, et lirait un autre compte.
+        cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.VarChar, Math.Max(1, login.Length)) { Value = login });
+        return (await cmd.ExecuteScalarAsync(ct)) is string nom && nom.Trim().Length > 0 ? nom.Trim() : null;
     }
 }

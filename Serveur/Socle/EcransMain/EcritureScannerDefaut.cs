@@ -52,15 +52,7 @@ public static class EcritureScannerDefaut
         if (nom.Length > Longueur) return new(false, null, MotifTropLong(nom.Length));
 
         var b = Sql.Q(baseV2);
-        int etat;
-        await using (var cmd = new SqlCommand($"""
-            SELECT CASE WHEN DB_ID(@base) IS NULL OR OBJECT_ID(N'{b}.dbo.UTILISATEUR') IS NULL THEN 0
-                        WHEN OBJECT_ID(N'{b}.dbo.SCANNER') IS NULL THEN 1 ELSE 2 END
-            """, baseGreffe))
-        {
-            cmd.Parameters.Add(new SqlParameter("@base", SqlDbType.NVarChar, 128) { Value = baseV2 });
-            etat = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
-        }
+        var etat = await EtatBaseV2Async(baseGreffe, baseV2, ct);
         if (etat == 0) return new(false, null, MotifBaseAbsente(baseV2));
 
         // Le numéro du scanner : celui de SCANNER au même nom (ProfilScanner.GetScannerIdByNom) ; NULL sans nom ou sans la table.
@@ -80,5 +72,20 @@ public static class EcritureScannerDefaut
         var lignes = r.GetInt32(0);
         int? id = r.IsDBNull(1) ? null : r.GetInt32(1);
         return lignes == 0 ? new(false, null, MotifCompteAbsent(login)) : new(true, id, null);
+    }
+
+    /// <summary>
+    /// Ce que l'instance de <paramref name="baseGreffe"/> tient de la base V2 <paramref name="baseV2"/> : 0 = ni la base ni sa table
+    /// UTILISATEUR, 1 = UTILISATEUR sans SCANNER, 2 = les deux. Partagé avec la lecture de la fiche (LectureScanners.ScannerFicheV2Async).
+    /// </summary>
+    internal static async Task<int> EtatBaseV2Async(SqlConnection baseGreffe, string baseV2, CancellationToken ct)
+    {
+        var b = Sql.Q(baseV2);
+        await using var cmd = new SqlCommand($"""
+            SELECT CASE WHEN DB_ID(@base) IS NULL OR OBJECT_ID(N'{b}.dbo.UTILISATEUR') IS NULL THEN 0
+                        WHEN OBJECT_ID(N'{b}.dbo.SCANNER') IS NULL THEN 1 ELSE 2 END
+            """, baseGreffe);
+        cmd.Parameters.Add(new SqlParameter("@base", SqlDbType.NVarChar, 128) { Value = baseV2 });
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

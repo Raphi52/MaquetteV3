@@ -7,7 +7,7 @@ namespace RigV3.Contrats.EcransMain;
 /// <summary>Les adresses de l'écran « Paramètres ».</summary>
 public static class RoutesScanners
 {
-    /// <summary>GET : les scanners déclarés pour le greffe (<see cref="ScannersGreffeLus"/>).</summary>
+    /// <summary>GET : les scanners déclarés pour le greffe, et celui de la fiche RIG v2 de l'agent (<see cref="ScannersGreffeLus"/>).</summary>
     public const string Scanners = "/ecrans-main/{greffe}/scanners";
 
     /// <summary>POST <see cref="ChoixScanner"/> : le scanner choisi, écrit dans la fiche RIG v2 de l'agent (<see cref="ScannerDefautV2"/>).</summary>
@@ -30,5 +30,9 @@ public sealed record ScannerDefautV2(bool Ecrit, int? IdScanner, string? Motif);
 /// </summary>
 public sealed record ScannerGreffeLu(string Nom, string Libelle, bool Actif);
 
-/// <summary>Les scanners déclarés pour le greffe, rangés par libellé ; aucun si la base n'a pas la table.</summary>
-public sealed record ScannersGreffeLus(ScannerGreffeLu[] Scanners);
+/// <summary>
+/// Les scanners déclarés pour le greffe, rangés par libellé ; aucun si la base n'a pas la table. <paramref name="ScannerFicheV2"/> :
+/// le scanner que la fiche RIG v2 de l'agent qui demande tient déjà (UTILISATEUR.UTLST_SCANNER_DEFAUT), que l'écran montre choisi
+/// tant que l'agent n'en a choisi aucun dans la V3 (demande du 10/12/2026) ; null sans valeur, sans compte ou sans base RIG v2.
+/// </summary>
+public sealed record ScannersGreffeLus(ScannerGreffeLu[] Scanners, string? ScannerFicheV2 = null);

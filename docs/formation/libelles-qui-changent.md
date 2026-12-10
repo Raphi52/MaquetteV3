@@ -13,4 +13,5 @@ les gestes au clavier sont dans la fiche « Ancienne touche, nouvelle touche » 
 | `PROC_BEN` | Beneficiaires effectifs | Rechercher un beneficiaire |
 | `PROC_FACTURE` | Facture | Factures |
 | `PROC_FCLIENT` | Fiche client | Fiches clients |
+| `PROC_GCLIENT` | Gestion des clients | Clients en compte |
 | `PROC_REQUI` | Requisitions | Requisitions - commande de documents |
