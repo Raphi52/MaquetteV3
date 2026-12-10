@@ -760,12 +760,17 @@ internal static class FacturationV2
     /// dans le regroupement de correspondances du code (ArticleCorresp.GetArticleCorrespByCodeArticle, ArticleCorresp.cs:27-32). Sans
     /// correspondance, le code lui-même ; null quand la correspondance de la période n'a pas de code (RIG v2 saute alors l'article).
     /// </summary>
-    internal static async Task<string?> CorrespondanceAsync(GesteEnCours geste, string code, DateTime date, CancellationToken ct)
+    internal static Task<string?> CorrespondanceAsync(GesteEnCours geste, string code, DateTime date, CancellationToken ct)
+        => CorrespondanceAsync(geste.Base, geste.Transaction, code, date, ct);
+
+    /// <summary>La même correspondance lue hors d'un geste (<paramref name="tx"/> null) : la liste des lettres-chèques des notifications
+    /// (LecteurNotificationsLc, lot 24 du plan-0b5d53ce) chiffre chaque notification comme RIG v2 (RetournerMontantNotif).</summary>
+    internal static async Task<string?> CorrespondanceAsync(SqlConnection cnx, SqlTransaction? tx, string code, DateTime date, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_CORRESP", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_CORRESP_PERIODE", ct))
+        if (!await LecteurArticles.TableAsync(cnx, tx, "v2.ARTICLE_CORRESP", ct) || !await LecteurArticles.TableAsync(cnx, tx, "v2.ARTICLE_CORRESP_PERIODE", ct))
             return code;
         var lignes = new List<(string? Base, string? Corresp, int Periode, DateTime? DebutPeriode)>();
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await LecteurArticles.Lire(cnx, tx, """
             SELECT ac.ARTCO_CODE_ARTICLE_BASE, ac.ARTCO_CODE_ARTICLE_CORRESP, ac.ARTCO_ID_ARCOP, p.ARCOP_DATE_DEBUT
             FROM v2.ARTICLE_CORRESP AS ac LEFT JOIN v2.ARTICLE_CORRESP_PERIODE AS p ON p.ARCOP_ID_ARCOP = ac.ARTCO_ID_ARCOP
             WHERE ac.ARTCO_REGROUPEMENT = (SELECT TOP (1) x.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS x
@@ -780,7 +785,7 @@ internal static class FacturationV2
         // La période à appliquer : celle qui couvre la date (début nul : depuis toujours ; fin nulle : à ce jour), la première par début.
         int periode;
         DateTime? debut, fin;
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await LecteurArticles.Lire(cnx, tx, """
             SELECT TOP (1) ARCOP_ID_ARCOP, ARCOP_DATE_DEBUT, ARCOP_DATE_FIN FROM v2.ARTICLE_CORRESP_PERIODE
             WHERE (ARCOP_DATE_DEBUT IS NULL OR ARCOP_DATE_DEBUT <= @d) AND (ARCOP_DATE_FIN IS NULL OR ARCOP_DATE_FIN > @d)
             ORDER BY ARCOP_DATE_DEBUT

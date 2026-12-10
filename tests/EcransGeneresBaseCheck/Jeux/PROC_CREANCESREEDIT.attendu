@@ -1,0 +1,2 @@
+# « Créances intégrées d'une PC » (frmCreancesReedit) s'ouvre sans PC, sans liste (« If txtNumPC = "" Then Exit Sub ») :
+# PROC_CREANCESREEDIT.recherches donne les lignes.

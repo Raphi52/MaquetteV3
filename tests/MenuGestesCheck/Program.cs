@@ -284,6 +284,13 @@ sansFiche = [.. sansFiche, "PROC_FIMP"];
 // comptes PC (PCETAT, frmEtatCptPC.frm)
 // et l'ajout d'une créance (frmCreanceNouvelle.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 10/12/2026). Pont/EcransGeneres/ExpressoPc.cs.
 sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMASSEACTE", "PROC_PAYEURAFFECT", "PROC_PCORDTRESOR", "PROC_CREANCEPC", "PROC_PCLENCAISS", "PROC_PCTPG", "PROC_PCETAT"];
+// De même, le 10/12/2026 (lot 24, suite) : la gestion des comptes PC (frmReleveCptePC.frm), l'affectation des écritures (frmPCChangePyeur.frm), les
+// écritures par tiers payeur (frmRecapPCPyeur.frm), la ventilation du coût (frmPCReppart.frm), le contrôle des créances en attente
+// (frmCreanceControle.frm, frmCreanceConstestation.frm) et les créances intégrées d'une PC (frmCreancesReedit.frm) : des fenêtres VB6 d'Expresso,
+// sans dossier PROC_* ni fiche proc_*.md. Pont/EcransGeneres/ExpressoPc.cs.
+sansFiche = [.. sansFiche, "PROC_RELCPTEPC", "PROC_PCCHANGEPYEUR", "PROC_RECAPPCPYEUR", "PROC_PCREPART", "PROC_CREANCECTRL", "PROC_CREANCESREEDIT"];
+// Et les lettres-chèques des notifications (frmEditionNotification.frm, menus Expresso EDNOTIF et EDNOTIFEDI, frmLeft.frm:764-773).
+sansFiche = [.. sansFiche, "PROC_EDNOTIF"];
 
 if (Directory.Exists(fiches))
 {

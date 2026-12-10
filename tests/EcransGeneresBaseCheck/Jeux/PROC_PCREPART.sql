@@ -1,0 +1,2 @@
+-- Jeu du LOT 24 du plan-0b5d53ce (suite, 10/12/2026) : « Ventilation du coût des PC » (PROC_PCREPART, frmPCReppart.frm). Aucune ligne de plus :
+-- l'état lit les factures et articles des comptes PC de PROC_PCORDTRESOR.sql.

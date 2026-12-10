@@ -1,0 +1,2 @@
+# Les écritures des comptes PC actifs à des tiers payeurs NON principaux (frmRecapPCPyeur m_RemplirLsv, chkPrincipaux décoché) : aucune dans les
+# jeux (TPG et L14A sont principaux). La ligne vient avec Apres/PROC_PCCHANGEPYEUR.gestes (le payeur DEBITEUR de 26RJ7408), lue par Apres/PROC_RECAPPCPYEUR.gestes.

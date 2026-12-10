@@ -755,8 +755,18 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         // Les identifiants du geste portent, comme les lignes attendues, les dates relatives au jour du banc ({R+0:iso} : la reference des delibéres).
         // « {LIGNE n} » (lot 24 du plan-0b5d53ce) : l'Id de la n-ieme ligne lue ci-dessus, pour une ligne dont l'Id n'est connu qu'au banc (la demande
         // au Tresor que le jeu precedent a datee a la seconde, PROC_PCTPG). Hors bornes : l'Id reste tel quel, et le geste le refuse.
-        string IdLigne(string id) => System.Text.RegularExpressions.Regex.Match(id, @"^\{LIGNE (\d+)\}$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= lues.Count
-            ? lues[n - 1].Id ?? id : id;
+        // Sur un écran qui s'ouvre sur sa recherche (une File dont les paramètres cherchent : « Créances intégrées d'une PC »), la n-ième ligne
+        // que les valeurs du geste trouvent, comme l'écran qui relit la liste de ses paramètres avant le geste (lot 24, suite).
+        var luesIds = lues;
+        if (bloc.Geste!.Ids.Any(i => i.StartsWith("{LIGNE ", StringComparison.Ordinal)) && bloc.Geste.Valeurs.Count > 0
+            && lecteurs.ParProcedure[code] is IRechercheEcran chercheur)
+        {
+            await using var cnIds = new SqlConnection(greffe.Connexion);
+            await cnIds.OpenAsync();
+            luesIds = (await chercheur.ChercherAsync(cnIds, new RechercheEcran(null, bloc.Geste.Valeurs), jour, 200, CancellationToken.None)).Lignes;
+        }
+        string IdLigne(string id) => System.Text.RegularExpressions.Regex.Match(id, @"^\{LIGNE (\d+)\}$") is { Success: true } m && int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= luesIds.Count
+            ? luesIds[n - 1].Id ?? id : id;
         var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => IdLigne(Dates(i))).ToArray() };
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
         var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);

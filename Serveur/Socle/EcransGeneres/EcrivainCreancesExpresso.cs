@@ -31,9 +31,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // crée la fiche (« LE MANDATAIRE ET L'ADRESSE EN LIGNES », CreancesPcV2.cs). Le cabinet se désigne par sa date et son code (ou son numéro), comme
 // « Saisir l'audience » du lot 27. Les contrôles propres à l'intégration (paramètres ETCREA, débiteur de la PC) passent après l'écriture de la
 // transitoire : un refus annule tout le geste, mais « Vérifier » ne les joue pas.
-// NON REPRIS (reste du lot 24, nommé au chef) : la MODIFICATION d'une créance intégrée (m_maj_creance :1070-1200 ; « Modifier une creance »,
-// PROC_MODCREANCE, en couvre les montants), sa SUPPRESSION et ses rééditions (frmCreancesReedit cmdSuppr_Click), le contrôle des créances en
-// attente (frmCreanceControle), la création d'un mandataire (cmdCreerAvocat_Click).
+// « AJOUTÉE PUIS CONTESTÉE » : RIG v2 ne fait pas passer une créance admise en contestation. En modification d'une créance admise, l'état
+// « 2 - Contestée » est retiré de la liste (Form_Activate :1238 et :1246, cboEtatCreance.RemoveItem(2)) ; le double-clic sur une contestation
+// ne rouvre rien (frmCreancesReedit SSDBRCreances_DblClick :878). Une contestation est une NOUVELLE créance transitoire (état 2) du même
+// créancier sur la même PC (frmCreancesReedit cmdNew_Click :451-467, l'option « Contestations ») : c'est ce que fait l'état « 2 - Contestée ».
+// La suppression et les rééditions (frmCreancesReedit) : « Créances intégrées d'une PC » ; le contrôle des créances en attente
+// (frmCreanceControle, frmCreanceConstestation) : « Contrôle des créances en attente » -- tous deux dans EcrivainCreancesControle.cs, avec
+// l'intégration commune (CreancesExpresso).
+// NON REPRIS (nommé au chef) : la MODIFICATION du créancier d'une créance intégrée (m_maj_creance :1076-1146 : nom, adresse, référence,
+// mandataire ; « Modifier une creance », PROC_MODCREANCE, en couvre les montants), la création d'un mandataire (cmdCreerAvocat_Click).
 // ============================================================
 
 /// <summary>« Créances d'une PC » (PROC_CREANCEPC) : ajouter une créance admise ou contestée et l'intégrer (voir l'en-tête).</summary>
@@ -206,27 +212,21 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
         if (contestee)
         {
             // m_InsertionContestRIG : l'instance de la contestation, ses parties, son appel, ses évènements, sa facture (ContestationsCreancesV2).
-            var (prevu, refusControle) = await ContestationsCreancesV2.PreparerAsync(geste, t, new ContestationsCreancesV2.Audience(null, "", "", "", "", "", "", null), ct);
-            if (prevu is null)
+            var (integree, refus, refusControle) = await CreancesExpresso.IntegrerContestationAsync(geste, t, editionDuDebiteur: true, ct);
+            if (refusControle.Count > 0)
                 return IssueGeste.Refuser(string.Join(" ", refusControle.Select(x => x.Message)),
                     [.. refusControle.Select(x => IssueGeste.Champ(EtapePc, ChampPc, x.Message))]);
-            var (integree, refus) = await ContestationsCreancesV2.EcrireAsync(geste, prevu, editionDuDebiteur: true, ct);
-            if (refus is not null) return refus;
-            if (integree is null) return IssueGeste.Refuser("La contestation n'a pas pu être intégrée : rien n'est enregistré.");
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", integree.Demande.Id));
+            if (integree is null) return refus!;
             traces.Add(integree.Trace);
             demandes.Add(integree.Demande.Id);
-            message = $"Contestation de {t.Nom} sur la PC {numero} (contesté {CriteresConsultation.Euros(montants["CRTRA_REJETE"])}) intégrée : instance {integree.NumRole}" +
-                      (integree.NumRepertoire is { Length: > 0 } rep ? $" (répertoire {rep})" : "") + $", évènements {string.Join(", ", integree.Evenements)}, " +
-                      $"{integree.Editions} édition{(integree.Editions > 1 ? "s" : "")} dans la file des éditions, {integree.Facture}.";
+            message = $"Contestation de {t.Nom} sur la PC {numero} (contesté {CriteresConsultation.Euros(montants["CRTRA_REJETE"])}) intégrée : " + CreancesExpresso.Bilan(integree);
         }
         else
         {
             // m_InsertionCreanceRIG : la créance PC et son créancier (CreancesPcV2), puis la demande validée et les avis d'admission.
-            var (creance, erreur, _) = await CreancesPcV2.IntegrerAdmissionAsync(geste, t, ct);
-            if (creance is null) return IssueGeste.Refuser(CreancesPcV2.EchecIntegration(erreur ?? "intégration impossible"));
-            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", creance.Demande.Id));
-            traces.Add(CreancesPcV2.Trace(t, creance));
+            var (creance, trace, refusAdmission) = await CreancesExpresso.IntegrerAdmissionAsync(geste, t, ct);
+            if (creance is null) return IssueGeste.Refuser(refusAdmission!);
+            traces.Add(trace!);
             demandes.Add(creance.Demande.Id);
             var admis = montants.Where(m => m.Key != "CRTRA_REJETE" && m.Value is not null).Sum(m => m.Value!.Value);
             message = $"Créance n° {creance.NumeroOrdre} de la PC {creance.NumPc} ajoutée pour {t.Nom} (admis {CriteresConsultation.Euros(admis)}).";
@@ -234,8 +234,7 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
             if (refusAvis is not null) return IssueGeste.Refuser(refusAvis);
             if (avis is not null)
             {
-                traces.Add(new TraceGeste("demande", $"la demande {avis.Demande.Numero} ({avis.Nom})", avis.Demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                    new { Pc = avis.NumPc, Editions = avis.Editions }));
+                traces.Add(CreancesExpresso.TraceAvis(avis));
                 message += $" Avis d'admission : {avis.Editions - 1} avis et le bordereau dans la file des éditions (demande {avis.Demande.Numero}).";
                 demandes.Add(avis.Demande.Id);
             }

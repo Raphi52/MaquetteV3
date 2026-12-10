@@ -1,0 +1,13 @@
+# « Contrôle des créances en attente » (EcrivainControleCreances) : les refus, rien d'écrit. Le contrôle, le refus et l'intégration sont dans
+# Apres/PROC_CREANCECTRL.gestes, joués après « Intégrer des créances » (qui intègre les mêmes créances en attente).
+# 1. Sans créance cochée.
+geste: Agir Valider le contrôle
+resultat: refuse
+message: Vous n'avez sélectionné aucune créance dans la liste.
+---
+# 2. Une créance qui n'est plus en attente (2247001, intégrée par PROC_PCORDTRESOR.sql) : sa ligne en rouge.
+geste: Agir Refuser
+ids: 2247001
+resultat: refuse
+message: Cette créance n'est plus en attente (déjà intégrée ou refusée) : relisez la liste.
+erreur: ligne 2247001 = Cette créance n'est plus en attente (déjà intégrée ou refusée) : relisez la liste.

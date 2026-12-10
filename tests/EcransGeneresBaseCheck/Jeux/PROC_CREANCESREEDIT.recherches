@@ -1,0 +1,13 @@
+# La PC 2026RJ7401 (son abrégé) : ni créance PC ni contestation intégrée -- ses deux créances transitoires « AMITEL » (PROC_PCORDTRESOR.sql) sont
+# marquées intégrées sans créance PC.
+critere: N° PC = 26RJ7401
+lignes:
+---
+critere: N° PC = 26RJ7401
+critere: Contestations = oui
+lignes:
+---
+# La PC L12PC0001 (Retires/PROC_ADDCREANCE.sql) : sa créance PC admise 2202201 (la transitoire 2202101, intégrée sans instance), avant les gestes.
+critere: N° PC = L12PC0001
+lignes:
+CREANCIER INTEGRE A | créance n° 1 · sans instance · ADM PRIVI ECHU : 1000,00 | Créances admises | Validee | []
