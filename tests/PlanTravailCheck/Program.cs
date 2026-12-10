@@ -266,6 +266,22 @@ internal static class Programme
         Exiger(appels.Count >= 20 && absents.Count == 0,
             $"pont : les {appels.Count} identifiants appeles par web/src existent tous en [JSInvokable] ({string.Join(", ", absents)})");
 
+        // Rechargement a chaud (dev.ps1 -> dotnet watch, conv-2467) : une methode [JSInvokable] ajoutee pendant que l'app tourne
+        // doit etre recensee, sinon son bouton rend « Aucune methode ... dans le pont » jusqu'au prochain demarrage. Apres chaque
+        // mise a jour, le runtime appelle ClearCache(Type[]?) des types que nomme [assembly: MetadataUpdateHandler] (doc .NET,
+        // MetadataUpdateHandlerAttribute : « visibility of the methods does not matter »).
+        var gestionnaire = typeof(Repartiteur).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.Metadata.MetadataUpdateHandlerAttribute), false)
+            .OfType<System.Reflection.Metadata.MetadataUpdateHandlerAttribute>().Any(a => a.HandlerType == typeof(Repartiteur));
+        var vider = typeof(Repartiteur).GetMethod("ClearCache",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
+            [typeof(Type[])]);
+        var recenseesAvant = Repartiteur.Methodes;
+        vider?.Invoke(null, [null]);
+        Exiger(gestionnaire && vider is not null && !ReferenceEquals(recenseesAvant, Repartiteur.Methodes)
+               && Repartiteur.Methodes.Count == recenseesAvant.Count,
+            "pont : un rechargement a chaud fait recenser a nouveau les methodes [JSInvokable] (MetadataUpdateHandler -> ClearCache)");
+
         racinePage.DisposeAsync().AsTask().GetAwaiter().GetResult();
         int envoisFin;
         lock (verrou) envoisFin = postes.Count;

@@ -632,6 +632,34 @@ describe('EcranParametres', () => {
     expect(container.querySelector('.rig-parametres__avis')).toBeNull()
   })
 
+  it('un geste dont le pont échoue (méthode inconnue du C#) : la raison en haut, et la liste ne reste pas bloquée', async () => {
+    // conv-2467, « le bouton marche pas ? » : une promesse rejetee laissait le geste en cours -- le bouton restait « Installation en
+    // cours… » et plus aucun geste de la liste ne partait, sans un mot.
+    const canon: ScannerPropose = {
+      nom: 'DR-S350NW JU5:172.20.64.28', libelle: 'DR-S350NW JU5:172.20.64.28', groupe: 'Scanners du greffe', motif: DESACTIVE,
+      etapes: [ok('Réseau'), ko('Pilote', 'Aucune source.'), ok('Déclaré'), ko('Activé', DESACTIVE)], adresse: '172.20.64.28',
+      suite: 'Installez son pilote.', gestes: ['installer', 'activer'],
+    }
+    const INCONNUE = 'Aucune methode [JSInvokable("EcranParametres.InstallerScanner")] dans le pont.'
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })
+    const faux = pont({
+      'EcranParametres.Scanners': () => ({ ...vue, choisi: '', scanners: [canon] }),
+      'EcranParametres.InstallerScanner': () => { throw new Error(INCONNUE) },
+      'EcranParametres.ActiverScanner': (): ScannerActive => ({ active: false, motif: 'Refusé par le test.' }),
+    })
+    const { container } = render(<EcranParametres />)
+    await waitFor(() => expect(ouverte(container)?.textContent).toContain('Bloque à Pilote'))
+
+    fireEvent.click(screen.getByRole('button', { name: /^Installer le pilote/ }))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__refus')?.textContent).toBe(`EcranParametres.InstallerScanner : ${INCONNUE}`))
+    expect(screen.queryByRole('button', { name: 'Installation en cours…' })).toBeNull()
+
+    // La liste repond encore : « Activer » part, et sa propre raison remplace la precedente.
+    fireEvent.click(screen.getByRole('button', { name: /^Activer/ }))
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranParametres.ActiverScanner', canon.nom))
+    await waitFor(() => expect(container.querySelector('.rig-parametres__refus')?.textContent).toBe('Refusé par le test.'))
+  })
+
   it('« Déclarer à RIG » sur un scanner trouvé dont le pilote a la source : le pont du scanner, pas celui de l\'imprimante', async () => {
     const SOURCE = 'Une source du pilote TWAIN existe pour 172.20.5.40 sur ce poste.'
     const trouve: AppareilPropose = {

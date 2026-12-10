@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
 
+// Rechargement a chaud (dev.ps1 -> dotnet watch) : le runtime previent le repartiteur apres chaque mise a jour (ClearCache).
+[assembly: System.Reflection.Metadata.MetadataUpdateHandler(typeof(RigV3Desktop.Pont.Repartiteur))]
+
 namespace RigV3Desktop.Pont;
 
 // ============================================================
@@ -34,10 +37,17 @@ public sealed class Repartiteur
     /// en camelCase a l'aller, sans casse au retour.</summary>
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private static readonly Lazy<IReadOnlyDictionary<string, MethodInfo>> Recensement = new(Recenser);
+    private static volatile Lazy<IReadOnlyDictionary<string, MethodInfo>> Recensement = new(Recenser);
 
     /// <summary>Toutes les methodes appelables par la page, par identifiant.</summary>
     public static IReadOnlyDictionary<string, MethodInfo> Methodes => Recensement.Value;
+
+    /// <summary>
+    /// Appelee par le runtime apres un rechargement a chaud (dotnet watch de dev.ps1, [assembly: MetadataUpdateHandler] ci-dessus) :
+    /// le recensement repart de zero au prochain appel. Sans elle, une methode [JSInvokable] ajoutee pendant que l'app tourne
+    /// restait inconnue -- son bouton rendait « Aucune methode ... dans le pont » jusqu'au redemarrage (conv-2467).
+    /// </summary>
+    internal static void ClearCache(Type[]? _) => Recensement = new(Recenser);
 
     private readonly RacineWeb Racine;
     private readonly Action<string> Poster;

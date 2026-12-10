@@ -399,13 +399,22 @@ export function EcranParametres() {
     void appeler<VueRecherche>('EcranParametres.LancerRecherche', plages).then(setRecherche)
   }
 
-  const tester = (cible: string) => {
-    if (!cible.trim()) return
+  /** Un geste sur une ligne (`cle`) : la liste attend sa reponse (`geste` bloque les autres), puis `suite` la lit. Un appel qui
+   *  echoue -- le pont leve, ou ne connait pas encore la methode -- libere aussi la liste et dit pourquoi en haut : sans cela,
+   *  `geste` restait pose et plus aucun bouton de la liste ne repondait, sans un mot (conv-2467, « le bouton marche pas ? »). */
+  const geler = <T,>(cle: string, appel: () => Promise<T>, suite: (r: T) => void) => {
     setRefus(null)
     setAvis(null)
-    setGeste(cible)
-    void appeler<VueRecherche>('EcranParametres.TesterAdresse', cible).then((r) => {
-      setGeste(null)
+    setGeste(cle)
+    void appel().then(
+      (r) => { setGeste(null); suite(r) },
+      (e: unknown) => { setGeste(null); setRefus(e instanceof Error ? e.message : String(e)) },
+    )
+  }
+
+  const tester = (cible: string) => {
+    if (!cible.trim()) return
+    geler(cible, () => appeler<VueRecherche>('EcranParametres.TesterAdresse', cible), (r) => {
       // Une adresse illisible ne change pas la liste : la raison seule s'affiche.
       if (r.echec) { setRefus(r.echec); return }
       setRecherche(r)
@@ -414,11 +423,7 @@ export function EcranParametres() {
   }
 
   const activer = (nom: string) => {
-    setRefus(null)
-    setAvis(null)
-    setGeste(nom)
-    void appeler<ScannerActive>('EcranParametres.ActiverScanner', nom).then((r) => {
-      setGeste(null)
+    geler(nom, () => appeler<ScannerActive>('EcranParametres.ActiverScanner', nom), (r) => {
       if (!r.active) { setRefus(r.motif); return }
       lire()
       void appeler<VueRecherche>('EcranParametres.EtatRecherche').then((v) => { if (v.plages || v.appareils.length) setRecherche(v) })
@@ -429,11 +434,7 @@ export function EcranParametres() {
    *  sa file, avec un compte administrateur), « Déclarer à RIG » une imprimante (sa file) ou un scanner (le nom que son pilote lui
    *  donne) -- la liste relue montre l'etape franchie ; ce qui n'a pas ete fait s'affiche. */
   const surAppareil = (cible: string, methode = 'EcranParametres.InstallerImprimante') => {
-    setRefus(null)
-    setAvis(null)
-    setGeste(cible)
-    void appeler<VueRecherche>(methode, cible).then((r) => {
-      setGeste(null)
+    geler(cible, () => appeler<VueRecherche>(methode, cible), (r) => {
       // La raison passe au refus : elle s'efface au geste suivant, sans revenir avec la recherche.
       setRecherche({ ...r, echec: null })
       if (r.echec) setRefus(r.echec)
@@ -448,11 +449,7 @@ export function EcranParametres() {
     const nom = l.scanner?.nom ?? l.appareil?.modele ?? l.appareil?.libelle
     if (!adresse || !nom) return
     void navigator.clipboard?.writeText(adresse).catch(() => undefined)
-    setRefus(null)
-    setAvis(null)
-    setGeste(l.cle)
-    void appeler<ScannerInstalle>('EcranParametres.InstallerScanner', nom, adresse).then((r) => {
-      setGeste(null)
+    geler(l.cle, () => appeler<ScannerInstalle>('EcranParametres.InstallerScanner', nom, adresse), (r) => {
       if (r.lance && r.motif) setAvis({ cle: l.cle, texte: r.motif })
       else if (!r.lance) setRefus(r.motif)
     })
