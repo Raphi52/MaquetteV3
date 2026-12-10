@@ -1,0 +1,7 @@
+# « Journal des ventes » (LecteurJournalVente, frmJournalVente.frm m_PreparerRecordset :711-1064) : à l'ouverture, les articles facturés
+# du jour (date de la FACTURE), sur une affaire (INNER JOIN AFFAIRE de RIG v2) et un client de la base, clients standard, par date.
+# De PROC_JVENTE.sql (affaire 2300481) : 2300401 (facture L13F001, non comptabilisée : EnCours) et 2300402 (L13F002, comptabilisée :
+# Validee). ECARTES : 2300403 (tarifé sans facture, case décochée), 2300404 (facture de la veille), 2300405 (client absent) -- jumeaux
+# retenus 2300401 ; les articles des 10 et 11/03/2025 (hors du jour, joués par PROC_JVENTE.gestes).
+L13KBIS · Extrait banc | facture L13F001 · le {J+0} · CLIENT VENTE A · 2 × 2,96 € HT | Articles facturés | EnCours | []
+WEB · Commande banc | facture L13F002 · le {J+0} · CLIENT VENTE B · 1 × 10,00 € HT | Articles facturés | Validee | []

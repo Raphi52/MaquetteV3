@@ -2,6 +2,7 @@
 # par code. Entrent aussi les modes poses par PROC_JCAISSE.sql (CB, CH, ES, RBT, VI) et PROC_RECHENC.sql (CHQ, VIR), sans lien banque et
 # inactifs (le defaut de RIG_DEV, UTILISABLE_SAISIE 0) : « Banque à associer », groupe « Inactifs » ; et ceux des jeux du lot 12
 # (L12…, PV : PROC_EDCHQEMIS.sql, joue le premier, cree TYPE et UTILISABLE_SAISIE sans DEFAULT -- CHQ et VIR y sont donc sans type).
+# Et ceux du lot 22 du plan-0b5d53ce (09/12/2026), inactifs : L22CH, L22ES, RL22CH (PROC_GCOM.sql), L22RBT, L22RBN (PROC_LCGROUPEES.sql).
 # Groupe : actif -> « Actifs », inactif -> « Inactifs » (L15VI ; jumeau L15CH). Etat : libelle de moins de 6 caracteres -> AFaire
 # (L15ES ; jumeau L15CB) ; banque requise et absente -> EnCours (L15CB ; jumeau L15CH, banque associee) ; code REG, sans banque, et
 # libelle complet -> Validee (REG ; jumeau L15CB). Les cellules : celles de L15CH (Code, Libellé, Type, Banque, Actif, Édition du
@@ -24,8 +25,13 @@ Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
 Chèque banc | code L15CH · type CH · banque L15LCL | Actifs | Validee | [] | valeurs: L15CH ; Chèque banc ; CH ; L15LCL ; oui ; oui ; oui
 Espèc | code L15ES · type ES · banque L15CIC · libellé trop court | Actifs | AFaire | []
 Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
+Chèque (banc 22) | code L22CH · type CH · banque à associer · inactif | Inactifs | EnCours | []
+Espèces (banc 22) | code L22ES · type ES · banque BQ22M · inactif | Inactifs | Validee | []
+Remboursement sans LC (banc 22) | code L22RBN · type RBT · banque BQ22N · inactif | Inactifs | Validee | []
+Remboursement LC (banc 22) | code L22RBT · type RBT · banque BQ22 · inactif | Inactifs | Validee | []
 Provision | code PV · banque à associer | Actifs | EnCours | []
 Remboursement par chèque | code RBT · type RBT · banque à associer · inactif | Inactifs | EnCours | []
 Régularisation banc | code REG · type REG · sans banque | Actifs | Validee | []
+Rejet chèque (banc 22) | code RL22CH · type REG · banque à associer · inactif | Inactifs | EnCours | []
 Virement LCL | code VI · type VI · banque à associer · inactif | Inactifs | EnCours | []
 Virement | code VIR · banque à associer · inactif | Inactifs | EnCours | []

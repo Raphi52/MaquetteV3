@@ -37,12 +37,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     denomination ou son nom), date de cessation, n° de gestion, type d'entite (M, P ou F), SIREN (entreprise, sinon dossier, sinon
 ///     non-inscrit, sinon le n° RM de 9 caracteres), code evenement, action « C » (C, M, S) / « C » (CR, R) / M.
 ///
-/// NON REPRIS (nommes ; le message de l'ecrivain le dit) : les balises que la V3 ne calcule pas encore (<see cref="NonCalculees"/> : RIG v2
-/// les remplit depuis l'entreprise, l'adresse, l'activite, les PC jointes) -- elles sont retirees et nommees en tete, comme une balise sans
-/// valeur, et l'agent complete le texte ; la notification des greffes exterieurs (NotifEtbExterieur, RefreshAffichageNotifPC :2429-2528) ;
-/// le courriel a la hotline des erreurs de parametrage (_listeErreurParam : RIG v2 l'envoie directement, Outils.SendMailJudHL).
-/// Ces trois manques vont au LOT 25 du plan-0b5d53ce (decision du chef du 03/12/2026, msg-82ce9425 et msg-707bfd8e : « mention d'office
-/// et envoi BDF → lot 25 ») ; le lot 8 ne les fait pas.
+///   - LES BALISES DE LA PC ENREGISTREE (lot 37 du plan-0b5d53ce, 08/12/2026 ; GetValeurTagMOF :4162-4174, :4176-4192, :4245-4276,
+///     :4301-4366, :4597-4636) : regime, PC jointe et son lien, RM et RCS (SIREN formate, ville du greffe), categorie juridique, premier
+///     dirigeant, adresse (multi-lignes et sur une ligne), activite du premier etablissement, nom du greffe, debiteurs etendus, patrimoine
+///     EI : lues sur la PC (<see cref="BalisesPc"/>, <see cref="PcAsync"/>), avec les dirigeants que le depot change. A la CREATION d'une PC
+///     (PROC_NPC), RIG v2 les lit sur la PC en memoire, ses dirigeants et etablissements deja recopies du debiteur : la V3 controle le texte
+///     avant toute ecriture sans elles (<see cref="PcMof.Balises"/> null), puis le recalcule et le recontrole sur la PC ecrite dans la
+///     transaction du geste (EcrivainNouvellesProcedures) ; un refus a ce point annule tout, comme les autres.
+///
+/// NON REPRIS (nommes ; le message de l'ecrivain le dit) : la notification des greffes exterieurs (NotifEtbExterieur, RefreshAffichageNotifPC
+/// :2429-2528) ; le courriel a la hotline des erreurs de parametrage (_listeErreurParam : RIG v2 l'envoie directement, Outils.SendMailJudHL).
 /// </summary>
 internal static partial class MentionsOfficeV2
 {
@@ -60,12 +64,26 @@ internal static partial class MentionsOfficeV2
     /// <summary>Le parametre d'edition de la suppression des mentions (type S, OPE_EVENEMENT.cs:1758-1763).</summary>
     internal const string ParametreSuppression = "PRCS_MSUP";
 
-    /// <summary>Les balises de GetValeurTagMOF que la V3 ne calcule pas encore (non repris, voir l'en-tete).</summary>
-    internal static readonly IReadOnlySet<string> NonCalculees = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>Les balises lues sur la PC enregistree (GetValeurTagMOF) : <see cref="BalisesPc"/>.</summary>
+    internal static readonly IReadOnlySet<string> BalisesDeLaPc = new HashSet<string>(StringComparer.Ordinal)
     {
         "<REGIMEPC>", "<NOMPCJOINTE>", "<LIENPCJOINTE>", "<RM>", "<RCS>", "<DEVCATJUR>", "<DIRIGEANTPC>", "<ADRESSEPC>", "<ADRESSELIGNEPC>",
         "<ACTIVITEPC>", "<NOMGREFFE>", "<NOMDEBETENDU>", "<NOMDEBETENDUAVECTYPEJONC>", "<PATRIMOINEEI>", "<,PATRIMOINEEI,>",
     };
+
+    /// <summary>
+    /// Ce que ces balises lisent de la PC (ProcedureCollective) : le developpe de son regime (REGIME_PC) ; le nom de sa PC jointe
+    /// (PRCLL_ID_PRCLL_PC_JOINTE, GetPCPrincipale) et le developpe de son lien (LIEN_PRINCIPALE), null sans eux ; inscrite au RM ; le SIREN formate
+    /// (GetSiren :4672-4697 : le dossier, sinon son entreprise ; le non-inscrit, sinon son entreprise ; Siren.Format « 123 456 789 ») ; la ville du
+    /// greffe (CODE_GREFFE.R_CODEGREFFE_VILLE) ; un dossier RCS ; le developpe de sa categorie juridique ; son premier dirigeant mis en forme
+    /// (PremierDirigeant, :4308-4336), null sans dirigeant ; son adresse (AdresseMultiLignesPourEcran et AdresseComplete) ; l'activite de son
+    /// premier etablissement ; le nom du greffe (de la juridiction exterieure, sinon TypeEtNomGreffeMin) ; les noms de ses autres debiteurs et
+    /// ceux que l'evenement ajoute, avec le developpe de leur lien (DebiteurToStringForMOF, :4770-4822) ; entrepreneur individuel (IsEI) ; son
+    /// type de patrimoine EI et le texte de loi du type (TYPE_PATRIMOINE_EI), null si le type est inconnu.
+    /// </summary>
+    internal sealed record BalisesPc(string Regime, string? NomPcJointe, string? LienPcJointe, bool InscritRm, string Siren, string VilleGreffe, bool Rcs,
+        string CategorieJuridique, string? Dirigeant, string Adresse, string AdresseLigne, string Activite, string NomGreffe, IReadOnlyList<string> Debiteurs,
+        IReadOnlyList<(string Nom, string? Lien)> DebiteursAjoutes, bool Ei, string TypePatrimoine, string? TexteDeLoi);
 
     /// <summary>Un mandataire de la PC, mis en forme (MandatairePC.MandataireToStringForMOF, MandatairePC.cs:631-653), sa mission (developpe).</summary>
     internal sealed record OrganeMof(string Fonction, string Texte, string? Mission);
@@ -73,10 +91,12 @@ internal static partial class MentionsOfficeV2
     /// <summary>Un juge de la PC, mis en forme (Juge.JugeToStringForMOF, Juge.cs:590-610).</summary>
     internal sealed record JugeMof(string Fonction, string Texte);
 
-    /// <summary>Ce que le texte et les ecritures lisent de la PC.</summary>
+    /// <summary>Ce que le texte et les ecritures lisent de la PC. <paramref name="Balises"/> null : la PC s'ecrit dans le geste (creation, PROC_NPC) ;
+    /// le controle d'avant toute ecriture laisse ces balises vides, le texte se recalcule sur la PC ecrite (voir l'en-tete).</summary>
     internal sealed record PcMof(string Numero, string Nom, bool Exterieure, string Tribunal, int? IdDossier, int? IdNonInscrit, int? IdEntreprise,
         DateTime? Cessation, DateTime? Solution, DateTime? Cloture, string CodeSolution, bool NonDiffusable, bool Ouverte, string NomDebiteurPrincipal,
-        bool AutresDebiteurs, string NumeroGestion, string NumeroRm, IReadOnlyList<OrganeMof> Organes, IReadOnlyList<JugeMof> Juges, DateTime? FinPo);
+        bool AutresDebiteurs, string NumeroGestion, string NumeroRm, IReadOnlyList<OrganeMof> Organes, IReadOnlyList<JugeMof> Juges, DateTime? FinPo,
+        BalisesPc? Balises = null);
 
     /// <summary>Le code tel que la mention le lit : le code de l'evenement (son developpe) et le code « PP » utilise (masque, type, BDF).</summary>
     internal sealed record CodeMof(string Code, string Developpe, string CodeUtilise, string TypeMention, string Masque, string? CodeBdf, bool AvecDuree,
@@ -104,19 +124,22 @@ internal static partial class MentionsOfficeV2
     /// <summary>La PC <paramref name="idPc"/> telle que la mention la lit (la base du greffe : ses organes en mission, ses juges, son tribunal) ;
     /// avec les <paramref name="changements"/> d'organes que le depot saisit (la grille des organes precede l'evenement dans RIG v2 : le texte
     /// lit la PC telle que l'agent l'a modifiee).</summary>
-    internal static async Task<PcMof?> PcAsync(GesteEnCours geste, int idPc, CancellationToken ct, DepotsPcV2.OrganesDuDepot? changements = null)
+    internal static async Task<PcMof?> PcAsync(GesteEnCours geste, int idPc, CancellationToken ct, DepotsPcV2.OrganesDuDepot? changements = null,
+        DepotsPcV2.DirigeantsDuDepot? dirigeants = null)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PROCEDURE_COLLECTIVE", ct);
         string C(string nom) => colonnes.Contains(nom) ? $"p.{nom}" : $"NULL AS {nom}";
-        string numero, nom, codeSolution, nomPrincipal, rm, juridiction;
-        bool exterieure, nonDiffusable, ouverte;
-        int? dossier, nonInscrit, entreprise;
+        string numero, nom, codeSolution, nomPrincipal, rm, juridiction, regime, lien, categorie, patrimoine;
+        bool exterieure, nonDiffusable, ouverte, inscritRm;
+        int? dossier, nonInscrit, entreprise, jointe, idAdresse;
         DateTime? cessation, solution, cloture;
         await using (var r = await geste.LireAsync($"""
             SELECT {C("PRCLL_NUM_PC")}, {C("PRCLL_NOM_AFFAIRE")}, {C("PRCLL_EXTERIEUR")}, {C("PRCLL_JURIDICTION_EXTERIEURE")}, {C("PRCLL_ID_DSRCS")},
                    {C("PRCLL_ID_NINSC")}, {C("PRCLL_ID_RPRTR")}, {C("PRCLL_DATE_CESS_PAIEMENT")}, {C("PRCLL_DATE_SOLUTION")}, {C("PRCLL_DATE_CLOTURE")},
                    {C("PRCLL_CODE_SOLUTION")}, {C("PRCLL_NON_DIFFUSABLE")}, {C("PRCLL_NOM_DEBITEUR_PRINCIPAL")}, {C("PRCLL_NUM_RM")},
-                   {C("PRCLL_DATE_OUVERTURE")}, {C("PRCLL_DATE_SAUVEGARDE")}, {C("PRCLL_DATE_RETABL_PROF")}, {C("PRCLL_DATE_TRAITEMENT_SORTIE_CRISE")}
+                   {C("PRCLL_DATE_OUVERTURE")}, {C("PRCLL_DATE_SAUVEGARDE")}, {C("PRCLL_DATE_RETABL_PROF")}, {C("PRCLL_DATE_TRAITEMENT_SORTIE_CRISE")},
+                   {C("PRCLL_REGIME_PC")}, {C("PRCLL_ID_PRCLL_PC_JOINTE")}, {C("PRCLL_LIEN_PRINCIPALE")}, {C("PRCLL_INSCRIT_REGISTRE_METIER")},
+                   {C("PRCLL_CATEGORIE_JURIDIQUE")}, {C("PRCLL_ID_ADRBS")}, {C("PRCLL_TYPE_PATRIMOINE_EI")}
             FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_PRCLL = @pc
             """, ct, new SqlParameter("@pc", idPc)))
         {
@@ -134,6 +157,10 @@ internal static partial class MentionsOfficeV2
             rm = FormeLigne.Texte(r, "PRCLL_NUM_RM").Trim();
             ouverte = new[] { "PRCLL_DATE_OUVERTURE", "PRCLL_DATE_SAUVEGARDE", "PRCLL_DATE_RETABL_PROF", "PRCLL_DATE_TRAITEMENT_SORTIE_CRISE" }
                 .Any(c => FormeLigne.DateDe(r, c) is not null);
+            (regime, lien, categorie, patrimoine) = (FormeLigne.Texte(r, "PRCLL_REGIME_PC").Trim(), FormeLigne.Texte(r, "PRCLL_LIEN_PRINCIPALE").Trim(),
+                FormeLigne.Texte(r, "PRCLL_CATEGORIE_JURIDIQUE").Trim(), FormeLigne.Texte(r, "PRCLL_TYPE_PATRIMOINE_EI").Trim());
+            (jointe, idAdresse) = (Id(r, "PRCLL_ID_PRCLL_PC_JOINTE"), Id(r, "PRCLL_ID_ADRBS"));
+            inscritRm = r["PRCLL_INSCRIT_REGISTRE_METIER"] is true;
         }
 
         // Les organes en mission (ListeMandatairesPC_PCFiltre(f, false), ProcedureCollective.cs:2499-2514), par date de debut puis ordre
@@ -171,9 +198,163 @@ internal static partial class MentionsOfficeV2
         var autres = (await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct)).Contains("DBTAT_ID_PRCLL")
                      && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc", ct,
                          new SqlParameter("@pc", idPc)) is int n && n > 0;
+        var balises = new BalisesPc(
+            await DeveloppeAsync(geste, "v2.REGIME_PC", "R_REGIMEPC", regime, ct) ?? "",
+            jointe is { } j ? await Valeur(geste, "SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @v", j.ToString(CultureInfo.InvariantCulture), ct) : null,
+            await DeveloppeAsync(geste, "v2.LIEN_PRINCIPALE", "R_LIENPRINCI", lien, ct),
+            inscritRm, await SirenAsync(geste, dossier, nonInscrit, ct), await VilleGreffeAsync(geste, ct), dossier is not null,
+            await DeveloppeAsync(geste, "v2.CATEGORIE_JURIDIQUE", "R_CATEGORIEJ", categorie, ct) ?? "",
+            await PremierDirigeantAsync(geste, idPc, dirigeants, ct),
+            idAdresse is { } a ? (await EditionsEvenement.BlocAdresseAsync(geste, a, ct)).Replace("|", "\r\n", StringComparison.Ordinal) : "",
+            idAdresse is { } a2 ? await EditionsEvenement.AdresseSurUneLigneAsync(geste, a2, ct) ?? "" : "",
+            await ActiviteAsync(geste, idPc, ct),
+            exterieure ? await NomGreffeExterieurAsync(geste, juridiction, ct) : await DepotsPcV2.GreffeNomAsync(geste, ct),
+            await DebiteursAsync(geste, idPc, ct), DebiteursAjoutes: [],
+            await EiAsync(geste, dossier, nonInscrit, ct), patrimoine,
+            patrimoine.Length == 0 ? null : await DeveloppeAsync(geste, "v2.TYPE_PATRIMOINE_EI", "R_TYPEPATEI", patrimoine, ct, "_TEXTE_DE_LOI"));
         return new PcMof(numero, nom, exterieure, await TribunalAsync(geste, exterieure, juridiction, ct), dossier, nonInscrit, entreprise, cessation,
             solution, cloture, codeSolution, nonDiffusable, ouverte, nomPrincipal, autres, await NumeroGestionAsync(geste, dossier, ct), rm,
-            await OrganesAsync(geste, organes, ct), await JugesAsync(geste, juges, ct), FinPo: null);
+            await OrganesAsync(geste, organes, ct), await JugesAsync(geste, juges, ct), FinPo: null, balises);
+    }
+
+    /// <summary>Le developpe (ou la colonne <paramref name="suffixe"/>) de la valeur <paramref name="valeur"/> d'une table de reference ; null si la
+    /// valeur est vide, absente de la table, ou si la base n'a pas la table (RIG v2 : l'objet de reference est alors null).</summary>
+    private static async Task<string?> DeveloppeAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct,
+        string suffixe = "_DEVELOPPE_EDIT")
+    {
+        if (valeur.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(prefixe + suffixe)) return null;
+        await using var r = await geste.LireAsync($"SELECT ISNULL({prefixe}{suffixe}, '') FROM {table} WHERE {prefixe}_VALEUR = @v", ct, new SqlParameter("@v", valeur));
+        return await r.ReadAsync(ct) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!.Trim() : null;
+    }
+
+    /// <summary>GetSiren (EvenementProcedure.cs:4672-4697) : le SIREN du dossier RCS, sinon celui de son entreprise ; sans dossier, celui du
+    /// non-inscrit, sinon celui de son entreprise ; formate « 123 456 789 » (Siren.Format, Numerotation\Siren.cs:36-58).</summary>
+    internal static async Task<string> SirenAsync(GesteEnCours geste, int? dossier, int? nonInscrit, CancellationToken ct)
+    {
+        var siren = "";
+        if (dossier is { } d)
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT ISNULL(RTRIM(d.Siren), '') AS Siren, ISNULL(RTRIM(e.Siren), '') AS SirenEntreprise
+                FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                """, ct, new SqlParameter("@d", d));
+            if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren") is { Length: > 0 } s ? s : FormeLigne.Texte(r, "SirenEntreprise");
+        }
+        else if (nonInscrit is { } n)
+        {
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
+            var entreprise = colonnes.Contains("NINSC_ID_RPRTR")
+                ? "(SELECT TOP (1) RTRIM(e.Siren) FROM rec.Entreprise AS e WHERE e.Id = ni.NINSC_ID_RPRTR)" : "''";
+            if (colonnes.Contains("NINSC_NUM_SIREN"))
+            {
+                await using var r = await geste.LireAsync($"""
+                    SELECT ISNULL(RTRIM(ni.NINSC_NUM_SIREN), '') AS Siren, ISNULL({entreprise}, '') AS SirenEntreprise
+                    FROM v2.NON_INSCRIT AS ni WHERE ni.NINSC_ID_NINSC = @n
+                    """, ct, new SqlParameter("@n", n));
+                if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren") is { Length: > 0 } s ? s : FormeLigne.Texte(r, "SirenEntreprise");
+            }
+        }
+        return FormaterSiren(siren);
+    }
+
+    /// <summary>Siren.Format (Numerotation\Siren.cs:36-58) : les chiffres seuls, groupes par trois.</summary>
+    internal static string FormaterSiren(string siren)
+    {
+        var t = new string([.. siren.Where(char.IsDigit)]);
+        return t.Length <= 3 ? t : t.Length <= 6 ? t[..3] + " " + t[3..] : t.Length < 9 ? t[..3] + " " + t[3..6] + " " + t[6..] : t[..3] + " " + t[3..6] + " " + t[6..9];
+    }
+
+    /// <summary>La ville du greffe (GetGreffe, :4660-4664 : CODE_GREFFE.R_CODEGREFFE_VILLE du code du greffe, INFO_GREFFE) ; vide sans elle.</summary>
+    private static async Task<string> VilleGreffeAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_VILLE") || (await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Count == 0)
+            return "";
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) ISNULL(cg.R_CODEGREFFE_VILLE, '') FROM v2.INFO_GREFFE AS ig JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
+            """, ct);
+        return await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
+    }
+
+    /// <summary>&lt;DIRIGEANTPC&gt; (:4308-4336) : le premier dirigeant de la PC (PremierDirigeant, ProcedureCollective.cs:1107-1111, par ordre,
+    /// civilite renseignee) avec les <paramref name="changements"/> du depot (les retires ecartes, les ajoutes apres les autres) : la civilite
+    /// developpee, puis la denomination d'une personne morale (civilite PM), sinon le patronyme et les prenoms. Null sans dirigeant.</summary>
+    private static async Task<string?> PremierDirigeantAsync(GesteEnCours geste, int idPc, DepotsPcV2.DirigeantsDuDepot? changements, CancellationToken ct)
+    {
+        string? civilite = null, denomination = null, patronyme = null, prenoms = null;
+        var retires = changements?.Retraits.Select(r => r.Id).ToHashSet() ?? [];
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PC", ct)).Contains("DRGPC_ID_PRCLL"))
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT DRGPC_ID_DRGPC, RTRIM(DRGPC_CIVILITE) AS Civilite, DRGPC_DENOMINATION, DRGPC_PATRONYME, DRGPC_PRENOMS FROM v2.DIRIGEANT_PC
+                WHERE DRGPC_ID_PRCLL = @pc AND ISNULL(DRGPC_CIVILITE, '') <> '' ORDER BY DRGPC_NUM_ORDRE, DRGPC_ID_DRGPC
+                """, ct, new SqlParameter("@pc", idPc));
+            while (await r.ReadAsync(ct))
+            {
+                if (retires.Contains(Convert.ToInt32(r["DRGPC_ID_DRGPC"], CultureInfo.InvariantCulture))) continue;
+                (civilite, denomination, patronyme, prenoms) = (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "DRGPC_DENOMINATION"),
+                    FormeLigne.Texte(r, "DRGPC_PATRONYME"), FormeLigne.Texte(r, "DRGPC_PRENOMS"));
+                break;
+            }
+        }
+        if (civilite is null && changements?.Ajouts.FirstOrDefault() is { } a)
+            (civilite, denomination, patronyme, prenoms) = (a.Civilite, a.Denomination, a.Patronyme, a.Prenoms);
+        if (civilite is null) return null;
+        var tokens = new List<string>();
+        if (await CiviliteAsync(geste, civilite, ct) is { Length: > 0 } c) tokens.Add(c);
+        if (civilite == "PM") { if (!string.IsNullOrWhiteSpace(denomination)) tokens.Add(denomination); }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(patronyme)) tokens.Add(patronyme);
+            if (!string.IsNullOrWhiteSpace(prenoms)) tokens.Add(prenoms);
+        }
+        return tokens.Count > 0 ? string.Join(" ", tokens.Select(t => t.Trim())) : null;
+    }
+
+    /// <summary>&lt;ACTIVITEPC&gt; (:4352-4357) : l'activite du premier etablissement de la PC (ListeEtablissementsPC : type d'adresse renseigne,
+    /// par ordre) ; vide sans etablissement.</summary>
+    private static async Task<string> ActiviteAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct);
+        if (!colonnes.Contains("ETBPC_ID_PRCLL") || !colonnes.Contains("ETBPC_ACTIVITE")) return "";
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) ISNULL(ETBPC_ACTIVITE, '') FROM v2.ETABLISSEMENT_PC
+            WHERE ETBPC_ID_PRCLL = @pc AND ISNULL(ETBPC_TYPE_ADRESSE, '') <> '' ORDER BY ETBPC_NUM_ORDRE, ETBPC_ID_ETBPC
+            """, ct, new SqlParameter("@pc", idPc));
+        return await r.ReadAsync(ct) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)! : "";
+    }
+
+    /// <summary>&lt;NOMGREFFE&gt; d'une PC exterieure (:4362-4366) : JURIDICTION_EXTERIEURE.R_JURIDICTIO_NOM_GREFFE ; vide sans elle.</summary>
+    private static async Task<string> NomGreffeExterieurAsync(GesteEnCours geste, string juridiction, CancellationToken ct)
+        => juridiction.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct)).Contains("R_JURIDICTIO_NOM_GREFFE") ? ""
+            : await Valeur(geste, "SELECT TOP (1) R_JURIDICTIO_NOM_GREFFE FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @v", juridiction, ct);
+
+    /// <summary>Les noms des autres debiteurs de la PC (ListeDebiteursPCAutres, DBTAT_NOM_DEBITEUR), par ordre.</summary>
+    private static async Task<List<string>> DebiteursAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+    {
+        var liste = new List<string>();
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEBITEUR_AUTRE", ct);
+        if (!colonnes.Contains("DBTAT_ID_PRCLL") || !colonnes.Contains("DBTAT_NOM_DEBITEUR")) return liste;
+        await using var r = await geste.LireAsync("""
+            SELECT ISNULL(DBTAT_NOM_DEBITEUR, '') FROM v2.DEBITEUR_AUTRE WHERE DBTAT_ID_PRCLL = @pc ORDER BY DBTAT_NUM_ORDRE, DBTAT_ID_DBTAT
+            """, ct, new SqlParameter("@pc", idPc));
+        while (await r.ReadAsync(ct)) liste.Add(r.GetString(0));
+        return liste;
+    }
+
+    /// <summary>IsEI (ProcedureCollective.cs:1461-1466) : le dossier RCS d'une personne physique (DossierRCS.IsPP = un INSCRIT_PP du dossier,
+    /// _Dossier\DossierRCS.cs:685-708), sinon un non-inscrit personne physique (NonInscrit.IsPP = NINSC_PM faux, NonInscrit.cs:239-241).</summary>
+    private static async Task<bool> EiAsync(GesteEnCours geste, int? dossier, int? nonInscrit, CancellationToken ct)
+    {
+        // « dossierRCS?.IsPP == true || nonInscrit?.IsPP == true » : un dossier non PP laisse le non-inscrit decider.
+        if (dossier is { } d && (await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PP", ct)).Contains("INSPP_ID_DSRCS")
+            && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d", ct, new SqlParameter("@d", d)) is int pp && pp > 0)
+            return true;
+        if (nonInscrit is { } n && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Contains("NINSC_PM"))
+        {
+            await using var r = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(NINSC_PM, 0)) FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = @n", ct, new SqlParameter("@n", n));
+            return await r.ReadAsync(ct) && !r.GetBoolean(0);
+        }
+        return false;
     }
 
     /// <summary>Le n° de gestion du dossier RCS <paramref name="dossier"/> (rec.DossierRcs) ; vide sans dossier.</summary>
@@ -441,7 +622,7 @@ internal static partial class MentionsOfficeV2
 
     private static string Date(DateTime d) => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
-    /// <summary>GetValeurTagMOF (EvenementProcedure.cs:4092-4624) pour les balises que la V3 calcule ; les autres : <see cref="NonCalculees"/>.</summary>
+    /// <summary>GetValeurTagMOF (EvenementProcedure.cs:4112-4642) : toutes ses balises ; celles de la PC enregistree par <see cref="BalisesPc"/>.</summary>
     private static string ValeurBalise(string balise, CodeMof code, PcMof pc, DateTime date)
     {
         var tag = balise.ToUpperInvariant();
@@ -505,7 +686,50 @@ internal static partial class MentionsOfficeV2
             case "<NOMPERSONNE>": return Manque + "Information sur le dirigeant";
             case "<NOMDEBPRINCIP>": return pc.AutresDebiteurs ? pc.NomDebiteurPrincipal : pc.Nom;
         }
-        return NonCalculees.Contains(tag) ? Manque + $"{balise} (balise non calculée par RIG v3)" : Manque + "le tag " + balise + " est inconnu";
+        if (!BalisesDeLaPc.Contains(tag)) return Manque + "le tag " + balise + " est inconnu";
+        // La creation d'une PC (PROC_NPC) controle son texte avant d'ecrire la PC, sans ces balises (vides), puis le recalcule sur la PC ecrite
+        // (EcrivainNouvellesProcedures, PcAsync) : le texte ecrit et son controle lisent la PC enregistree, comme RIG v2 la PC en memoire.
+        if (pc.Balises is not { } b) return "";
+        string Debiteurs(IEnumerable<(string Nom, string? Lien)> liste, bool avecLien)
+        {
+            var l = liste.ToList();
+            var s = "";
+            for (var i = 0; i < l.Count; i++)
+            {
+                var nomDebiteur = l[i].Nom.Trim();
+                if (string.IsNullOrWhiteSpace(nomDebiteur)) continue;
+                if (s.Length > 0) s += i == l.Count - 1 ? " et " : ", ";
+                s += nomDebiteur;
+                if (avecLien && l[i].Lien is { } lienDebiteur) s += " en sa qualité de " + lienDebiteur;
+            }
+            return s;
+        }
+        switch (tag)
+        {
+            case "<REGIMEPC>": return b.Regime;
+            case "<NOMPCJOINTE>": return b.NomPcJointe ?? "*";
+            case "<LIENPCJOINTE>": return b.LienPcJointe ?? "*";
+            case "<RM>": return b.InscritRm ? (pc.NumeroRm.Length > 0 ? pc.NumeroRm : b.Siren) + " RM " + b.VilleGreffe : "";
+            case "<RCS>": return b.Rcs ? b.Siren + " RCS " + b.VilleGreffe : "non inscrit au RCS " + b.VilleGreffe;
+            case "<DEVCATJUR>": return b.CategorieJuridique;
+            case "<DIRIGEANTPC>": return b.Dirigeant ?? "";
+            case "<ADRESSEPC>": return b.Adresse;
+            case "<ADRESSELIGNEPC>": return b.AdresseLigne;
+            case "<ACTIVITEPC>": return b.Activite;
+            case "<NOMGREFFE>": return b.NomGreffe.Length > 0 ? b.NomGreffe : Manque + "Nom du greffe" + (pc.Exterieure ? " de la juridiction extérieure" : "");
+            case "<NOMDEBETENDU>":
+                // Les debiteurs que l'evenement ajoute, sinon tous (stringDebiteursExtensionsForMOF, :4770-4795).
+                return Debiteurs(b.DebiteursAjoutes.Count > 0 ? b.DebiteursAjoutes : b.Debiteurs.Select(n => (n, (string?)null)), false) is { Length: > 0 } etendus
+                    ? etendus : Manque + "Information sur les extensions";
+            case "<NOMDEBETENDUAVECTYPEJONC>":
+                // Les seuls debiteurs que l'evenement ajoute (:4797-4822) : un depot n'en ajoute pas, la balise manque.
+                return Debiteurs(b.DebiteursAjoutes, true) is { Length: > 0 } joints ? joints : Manque + "Information sur les extensions avec type";
+            default: // <PATRIMOINEEI>, <,PATRIMOINEEI,> (:4615-4636)
+                if (!b.Ei) return "";
+                if (b.TypePatrimoine.Length == 0 || b.TexteDeLoi is null) return Manque + "Type de patrimoine EI";
+                if (b.TexteDeLoi.Length == 0) return "";
+                return tag == "<,PATRIMOINEEI,>" ? ", " + b.TexteDeLoi + "," : " " + b.TexteDeLoi;
+        }
     }
 
     // ------------------------------------------------------------ AVANT TOUTE ECRITURE

@@ -1,0 +1,235 @@
+# Les gestes du lot 37 (plan-0b5d53ce, 08/12/2026) de PROC_DEP : la publicite JAL d'un depot (OPE_PUBLICITE). Joues APRES tous les autres
+# .gestes (Program.cs, Jeux/Apres) : ce depot ecrit des demandes et des depots S15 qui decalent les numeros des autres jeux (demandes
+# D{QUANTIEME}, serie JD15S). Jeux : PROC_DEP.sql (codes D15PUB, D15PUBI, D15PUBX, D15PUBN ; types P0004, P0009, P0005 ; journaux AGD, ES).
+# 26. Lot 37 (08/12/2026) : publicité JAL sur un code qui la porte (D15PUB, type JAL P0004), sans journal saisi : le seul journal JAL actif (AGD) est
+#     pris d'office (OPE_PUBLICITE.ChargerPublicite : une seule entrée, choisie) ; sans texte saisi, le texte calculé du masque est complet (NOMJAL,
+#     DATEENVJAL) ; la publicité « à envoyer » : type JAL P0004, annonce C, état 1, état XML 1, envoi aujourd'hui (événement passé), flux XML à la
+#     famille et à la nature EDI du type, à la date de l'événement (Publicite.GetFluxXML, Publicite.cs:396-447). Jumeau refusé : bloc 27.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUB
+valeur: Événement survenu › Date = 2026-11-08
+resultat: fait
+contient: Publicité JAL P0004 à envoyer (AGD, envoi le {J+0}).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_TYPE_ANNONCE), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', CASE WHEN CONVERT(date, MAX(b.PBLCT_DATE_ENVOI)) = CONVERT(date, GETDATE()) THEN 'aujourdhui' ELSE 'autre' END) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => 1|JAL|P0004|C|AGD|1|1|aujourdhui
+controle: SELECT CASE WHEN MAX(b.PBLCT_TEXTE_JAL) = N'Jugement publié par les Affiches de Grenoble et du Dauphiné le ' + FORMAT(GETDATE(), 'd MMMM yyyy', 'fr-FR') + '.' THEN 'texte-ok' ELSE 'texte-autre' END FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => texte-ok
+controle: SELECT LEFT(MAX(b.PBLCT_FLUX_XML), CHARINDEX('<complementJugement>', MAX(b.PBLCT_FLUX_XML)) - 1) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => <jugement><famille>Avis de dépôt du banc</famille><nature>Ouverture du banc</nature><date>2026-11-08</date>
+---
+# 27. Lot 37 : un journal JAL inactif (« ES », DTINS_ACTIF = 0) : le champ passe en rouge ; la liste ne donne que les journaux actifs, comme la combo
+#     de RIG v2 (DESTINATAIRE_INSTITUTIONNEL, DTINS_TYPE = JAL). Rien n'est écrit : toujours la seule publicité du bloc 26.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUB
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = ES
+resultat: refuse
+message: « ES » n'est pas un journal d'annonces légales actif dans la base du greffe (journaux JAL : AGD (Les Affiches de Grenoble et du Dauphiné)).
+erreur: Événement survenu › Journal d'annonces légales = « ES » n'est pas un journal d'annonces légales actif dans la base du greffe (journaux JAL : AGD (Les Affiches de Grenoble et du Dauphiné)).
+controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => 1
+---
+# 28. Lot 37 : D15PUBI (type JAL P0009 : son masque porte <DATEPUBJAL>, la parution, sans valeur à la création) avec le journal AGD et sans texte
+#     saisi : le texte calculé garde « VEUILLEZ COMPLETER » ; en mode EDI (JAL_ENVOIE_EDI = 1, OPE_PUBLICITE.Verifier), le champ « Texte de la publicité
+#     JAL » passe en rouge, rien n'est écrit. Jumeau accepté : bloc 29 (texte saisi).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUBI
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+resultat: refuse
+message: Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
+erreur: Événement survenu › Texte de la publicité JAL = Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
+controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 0
+---
+# 29. Lot 37 : jumeau du bloc 28 : l'agent complète la parution dans « Texte de la publicité JAL » (il remplace le texte calculé) : la publicité est écrite
+#     (type JAL P0009, état 1, état XML 1, journal AGD, envoi aujourd'hui).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUBI
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+valeur: Événement survenu › Texte de la publicité JAL = Jugement publié par les Affiches de Grenoble et du Dauphiné, parution du 9 décembre 2026.
+resultat: fait
+contient: Publicité JAL P0009 à envoyer (AGD, envoi le {J+0}).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_TYPE_ANNONCE), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', MAX(b.PBLCT_TEXTE_JAL), '|', CASE WHEN CONVERT(date, MAX(b.PBLCT_DATE_ENVOI)) = CONVERT(date, GETDATE()) THEN 'aujourdhui' ELSE 'autre' END) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 1|JAL|P0009|C|AGD|1|1|Jugement publié par les Affiches de Grenoble et du Dauphiné, parution du 9 décembre 2026.|aujourdhui
+---
+# 30. Lot 37 : D15PUBX (type JAL P0005 sans codes EDI) en mode EDI : le code passe en rouge (« Informations manquantes », OPE_PUBLICITE.Verifier) ;
+#     rien n'est écrit pour ce code.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUBX
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+resultat: refuse
+message: Informations manquantes pour le JAL du code D15PUBX : le type JAL « P0005 » n'a pas de famille ou de nature EDI. Faites compléter le type JAL (tables de référence).
+erreur: Événement survenu › Code de l'événement = Informations manquantes pour le JAL du code D15PUBX : le type JAL « P0005 » n'a pas de famille ou de nature EDI. Faites compléter le type JAL (tables de référence).
+controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBX' => 0
+---
+# 31. Lot 37 : D15PUBN (publicité sans type JAL : RIG v2 ne rédige ni texte ni flux, MiseAJourJAL) : la publicité est écrite (type de publicité JAL,
+#     sans type JAL, sans texte, sans flux) ; aucun contrôle EDI ne porte sur un type absent.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUBN
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+resultat: fait
+contient: Publicité JAL à envoyer (AGD, envoi le {J+0}).
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(b.PBLCT_TYPE_JAL), '-'), '|', ISNULL(NULLIF(MAX(b.PBLCT_TEXTE_JAL), ''), '-'), '|', ISNULL(MAX(b.PBLCT_FLUX_XML), '-')) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBN' => 1|-|-|-
+---
+# 32. Lot 37 : réglage JAL_ENVOIE_EDI = 0 (mode restreint, OPE_PUBLICITE.cs:260-276) : la publicité est enregistrée SANS type JAL, sans texte, sans flux
+#     ni état XML, et le message dit qu'elle ne part pas par EDI. Code D15PUB (type P0004 au bloc 26) : seule la ligne de ce bloc n'a pas de type JAL.
+geste: Creer
+reglage: JAL_ENVOIE_EDI = 0
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUB
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+resultat: fait
+contient: Publicité JAL enregistrée, sans envoi EDI (AGD, envoi le {J+0}).
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(b.PBLCT_TYPE_JAL), '-'), '|', ISNULL(NULLIF(MAX(b.PBLCT_TEXTE_JAL), ''), '-'), '|', ISNULL(MAX(b.PBLCT_FLUX_XML), '-'), '|', ISNULL(MAX(b.PBLCT_ETAT_XML), '-'), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE)) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND b.PBLCT_TYPE_JAL IS NULL => 1|-|-|-|-|AGD|1
+---
+# 33. Lot 37 : réglage à 0 et un texte saisi : le champ n'est pas repris en mode restreint (RIG v2 le cache) ; D15PUB passe en rouge sur « Texte de
+#     la publicité JAL », rien n'est écrit : sa seule publicité sans type JAL reste celle du bloc 32.
+geste: Creer
+reglage: JAL_ENVOIE_EDI = 0
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUB
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+valeur: Événement survenu › Texte de la publicité JAL = Jugement publié par les Affiches de Grenoble et du Dauphiné.
+resultat: refuse
+message: Ce greffe n'envoie pas ses JAL par EDI (réglage « JAL_ENVOIE_EDI » à 0) : le texte de la publicité n'est pas repris, effacez-le.
+erreur: Événement survenu › Texte de la publicité JAL = Ce greffe n'envoie pas ses JAL par EDI (réglage « JAL_ENVOIE_EDI » à 0) : le texte de la publicité n'est pas repris, effacez-le.
+controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND b.PBLCT_TYPE_JAL IS NULL => 1
+---
+# 34. Lot 37 : jumeau du bloc 32 : réglage remis à 1 (EDI) ; D15PUBI, dont le texte reste incomplet, repasse en rouge (Verifier, OPE_PUBLICITE.cs:739-786)
+#     et rien n'est écrit : sa publicité reste seule (bloc 29).
+geste: Creer
+reglage: JAL_ENVOIE_EDI = 1
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15PUBI
+valeur: Événement survenu › Date = 2026-11-08
+valeur: Événement survenu › Journal d'annonces légales = AGD
+resultat: refuse
+message: Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
+erreur: Événement survenu › Texte de la publicité JAL = Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
+controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 1
+---
+# 35. Lot 37 : les DIRIGEANTS du dépôt (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC) : une fonction que FONCTION_DIRIGEANT n'a pas (la liste de RIG v2) :
+#     le champ « Dirigeants » passe en rouge, rien n'est écrit. Jumeau accepté : bloc 37.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-20
+valeur: Organes et dirigeants › Dirigeants = ZZZ ; MME ; DURAND ; Marie
+resultat: refuse
+message: « ZZZ » n'est pas une fonction de dirigeant de la base du greffe (FONCTION_DIRIGEANT) : « ZZZ ; MME ; DURAND ; Marie ».
+erreur: Organes et dirigeants › Dirigeants = « ZZZ » n'est pas une fonction de dirigeant de la base du greffe (FONCTION_DIRIGEANT) : « ZZZ ; MME ; DURAND ; Marie ».
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND EVNPR_CODE_EVE_PRO = 'D15BAL' => 0
+---
+# 36. Lot 37 : les contrôles de la naissance de RIG v2 (OPE_DIRIGEANTS_PC) : une naissance future (VerifierDateNaissance, :385-392), puis un lieu
+#     et un département qui ne s'accordent pas (VerifierDepartementNaissance, :365-383 : GRENOBLE est en 38) ; chaque fois le champ en rouge,
+#     rien n'est écrit. Jumeau accepté : bloc 37 (GRENOBLE, son département pris d'office).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-20
+valeur: Organes et dirigeants › Dirigeants = GER18 ; MME ; DURAND ; Marie ; naissance=01/01/2099
+resultat: refuse
+message: La date de naissance ne peut pas être supérieure à la date du jour.
+erreur: Organes et dirigeants › Dirigeants = La date de naissance ne peut pas être supérieure à la date du jour.
+---
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-20
+valeur: Organes et dirigeants › Dirigeants = GER18 ; MME ; DURAND ; Marie ; lieu=GRENOBLE ; département=69
+resultat: refuse
+message: Lieu de naissance et département incompatibles.
+erreur: Organes et dirigeants › Dirigeants = Lieu de naissance et département incompatibles.
+controle: SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 0
+---
+# 37. Lot 37 : DEUX dirigeants ajoutés à CHM DELTA, comme ProcedureCollective.Sauve et DirigeantPC.Sauve : une personne physique (fonction, civilité,
+#     patronyme, prénoms, naissance, lieu GRENOBLE dont le département 38 et le pays FRA sont pris d'office -- TextLieuNaissance_ChangementValeur --,
+#     nationalité, adresse créée dans rec.Adresse) et une personne morale (dénomination, sigle, sans naissance ni pays), numérotés 1 et 2, numéro source
+#     neuf. Le code D15BAL (masque sans mention) : son texte narratif lit les BALISES DE LA PC -- <DIRIGEANTPC> le premier dirigeant que ce dépôt vient
+#     de saisir (civilité développée, patronyme, prénoms), <RCS> « non inscrit au RCS » et la ville du greffe, <NOMGREFFE> TypeEtNomGreffeMin --, et
+#     celles que CHM DELTA laisse vides (régime, catégorie, activité, adresse, RM, patrimoine EI : sans valeur, rien n'est à compléter). La fonction en
+#     clair (DRGPC_FONCTION_CLAIR, OPE_DIRIGEANTS_PC.cs:121) et le représentant de la personne morale (DRGPC_TEXTE_REPPM, :128) sont écrits.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-20
+valeur: Organes et dirigeants › Dirigeants = GER18 ; MME ; DURAND ; Marie ; naissance=12/03/1970 ; lieu=GRENOBLE ; nationalité=FRA ; adresse=12 rue de la Paix, 38000 GRENOBLE ; précision=Gérante associée unique
+valeur: Organes et dirigeants › Dirigeants = GER18 ; PM ; HOLDING DURAND ; HD ; représentant=représentée par Paul DURAND
+resultat: fait
+contient: dirigeants ajoutés : GER18 DURAND Marie, GER18 HOLDING DURAND
+controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', DRGPC_FONCTION_DIRIGEANT, ':', DRGPC_CIVILITE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_PRENOMS, ':', DRGPC_SIGLE, ':', CONVERT(varchar(8), DRGPC_DATE_NAISSANCE, 112), ':', DRGPC_LIEU_NAISSANCE, ':', DRGPC_DEPARTEMENT_NAISS, ':', DRGPC_PAYS, ':', DRGPC_NATIONALITE, ':', CASE WHEN LEN(DRGPC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:GER18:MME:DURAND:Marie::19700312:GRENOBLE:38:FRA:FRA:guid,2:GER18:PM:HOLDING DURAND::HD::::::guid
+controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_FONCTION_CLAIR, '-'), ':', ISNULL(DRGPC_TEXTE_REPPM, '-')), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:Gérante associée unique:-,2:-:représentée par Paul DURAND
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.EtatInfo) FROM v2.DIRIGEANT_PC AS d JOIN rec.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS WHERE d.DRGPC_ID_PRCLL = 1400104 AND d.DRGPC_NUM_ORDRE = 1 => 12 rue de la Paix|38000|GRENOBLE|FRA|1
+controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1400104 AND e.EVNPR_CODE_EVE_PRO = 'D15BAL' => Madame DURAND Marie, dirigeant de CHM DELTA, non inscrit au RCS BANC ; Greffe du Tribunal de Commerce du Banc.
+---
+# 38. Lot 37 : un dirigeant retiré que la procédure n'a pas (DIR9 ; ses dirigeants PDIR et DIR2 : DirigeantPC.CboSynonyme) : le champ « Dirigeants
+#     retirés » passe en rouge, rien n'est écrit. Jumeau accepté : bloc 39.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-21
+valeur: Organes et dirigeants › Dirigeants retirés = DIR9
+resultat: refuse
+message: Aucun dirigeant « DIR9 » sur cette procédure (ses dirigeants : PDIR DURAND Marie, DIR2 HOLDING DURAND).
+erreur: Organes et dirigeants › Dirigeants retirés = Aucun dirigeant « DIR9 » sur cette procédure (ses dirigeants : PDIR DURAND Marie, DIR2 HOLDING DURAND).
+---
+# 39. Lot 37 : le premier dirigeant retiré (PDIR, DoDelete : la ligne supprimée) ; l'autre renuméroté 1 (ProcedureCollective.Sauve, :3077-3086) ;
+#     <DIRIGEANTPC> lit la PC avec ce retrait : la personne morale (sa civilité PM n'a pas de développé : la dénomination seule).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-21
+valeur: Organes et dirigeants › Dirigeants retirés = PDIR
+resultat: fait
+contient: dirigeant retiré : PDIR DURAND Marie
+controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION)), ',') FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:HOLDING DURAND
+controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1400104 AND e.EVNPR_CODE_EVE_PRO = 'D15BAL' AND CONVERT(date, e.EVNPR_DATE) = '20261121' => HOLDING DURAND, dirigeant de CHM DELTA, non inscrit au RCS BANC ; Greffe du Tribunal de Commerce du Banc.
+---
+# 40. Lot 37 : <NOMDEBETENDUAVECTYPEJONC> (EvenementProcedure.cs:4797-4822) ne lit que les débiteurs que l'événement AJOUTE : un dépôt n'en ajoute pas,
+#     la balise est à compléter (« Information sur les extensions avec type ») et RIG v2 refuse (DoVerifier, :1803-1806) ; le texte en rouge, rien n'est
+#     écrit. Jumeau accepté : le même code avec le texte saisi.
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BALJ
+valeur: Événement survenu › Date = 2026-11-22
+resultat: refuse
+message: Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Information sur les extensions avec type ¶ Extension à . ») : saisissez le texte complet dans « Texte de la mention d'office ».
+erreur: Événement survenu › Texte de la mention d'office = Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Information sur les extensions avec type ¶ Extension à . ») : saisissez le texte complet dans « Texte de la mention d'office ».
+---
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BALJ
+valeur: Événement survenu › Date = 2026-11-22
+valeur: Événement survenu › Texte de la mention d'office = Extension à CHM GAMMA en sa qualité de confusion.
+resultat: fait
+controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1400104 AND e.EVNPR_CODE_EVE_PRO = 'D15BALJ' => Extension à CHM GAMMA en sa qualité de confusion.
+---
+# 41. Lot 37 : un représentant saisi pour une personne PHYSIQUE (RIG v2 ne montre « Texte représentant PM » que pour une personne morale,
+#     ComboCivilite_ChangementValeur, OPE_DIRIGEANTS_PC.cs:185-189 : la saisie serait perdue) : le champ « Dirigeants » passe en rouge, rien n'est
+#     écrit. Jumeau accepté : bloc 37 (le représentant de HOLDING DURAND, personne morale).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15BAL
+valeur: Événement survenu › Date = 2026-11-23
+valeur: Organes et dirigeants › Dirigeants = GER18 ; MR ; MARTIN ; Paul ; représentant=représenté par sa sœur
+resultat: refuse
+message: Un dirigeant personne physique n'a pas de « représentant » (RIG v2 ne le saisit que pour une personne morale) : « GER18 ; MR ; MARTIN ; Paul ; représentant=représenté par sa sœur ».
+erreur: Organes et dirigeants › Dirigeants = Un dirigeant personne physique n'a pas de « représentant » (RIG v2 ne le saisit que pour une personne morale) : « GER18 ; MR ; MARTIN ; Paul ; représentant=représenté par sa sœur ».
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261123' => 0
+---
+# 42. Lot 37 : <DENOMTGI> du texte JAL (IPubliciteJudiciaire.cs:340-353) : D15COL, type JAL P0025 (le masque de 4COL de RIG_DEV, « ...greffe du
+#     tribunal judiciaire <DENOMTGI>. ») ; INFO_GREFFE.NOM_TGI « Grenoble » : « de Grenoble » (« d' » devant une voyelle). Le texte calculé est
+#     complet : la publicité est écrite à envoyer (type P0025, journal AGD pris d'office, état 1, état XML 1).
+geste: Creer
+valeur: Procédure › Numéro de procédure = 1990P14104
+valeur: Événement survenu › Code de l'événement = D15COL
+valeur: Événement survenu › Date = 2026-11-25
+resultat: fait
+contient: Publicité JAL P0025 à envoyer (AGD, envoi le {J+0}).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', MAX(b.PBLCT_TEXTE_JAL)) FROM v2.PUBLICITE AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15COL' => 1|P0025|AGD|1|1|L'état de collocation a été déposé au greffe du tribunal judiciaire de Grenoble.

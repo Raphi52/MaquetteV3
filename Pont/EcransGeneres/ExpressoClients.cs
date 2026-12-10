@@ -15,9 +15,11 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // EcrivainTiersPayeursExpresso.cs (tiers payeurs), LecteurRelevesClients.cs / EcrivainRelevesClients.cs (relevé), LecteurRelancesFactures.cs
 // / EcrivainRelancesFactures.cs (relance), LecteurBalanceClients.cs / EcrivainBalanceClients.cs (balance).
 //
+// LOT 40 (« Expresso 2b », 09/12/2026) : la liste des clients (PROC_CLILISTE, CLILISTE, frmEditionListeClient), les étiquettes
+// (PROC_CLIETIQUETTE, CLIETIQUETTE, frmClientEtiquettes), l'évolution du CA (PROC_CLIEVOLSOLDE, CLIEVOLSOLDEW, frmClientEvolSolde) -- rangées au
+// menu dans l'opération « Éditions des clients » (« Clients » a déjà six écrans) -- et les lettres de relance de PROC_FIMP (« Lettres de relance »).
+// Lecteurs : LecteurClientsExpresso.cs ; écrivains : EcrivainClientsExpresso.cs et EcrivainRelancesFactures.cs (les lettres).
 // HORS DE CE LOT (décision du chef, msg-91451abf, 05/12/2026), chacun à son lot :
-//   - lot 40 : la liste imprimée des clients (CLILISTE, frmEditionListeClient), l'édition des étiquettes (CLIETIQUETTE, frmClientEtiquettes),
-//     l'évolution du CA (CLIEVOLSOLDEW, frmClientEvolSolde) et les lettres de relance (« Lettre(s) de relance » de frmRelFacImp) ;
 //   - un lot que le chef ajoutera à la réception : les clients divers (CLIDIVERS, frmGestClienDivers), la provision d'un compte (CLIPROVI,
 //     FrmAddProviCliCmpte), les trop-perçus (TROPPERCU, frmGestTropPercus), les comptes mandataires (CPTEMANDATAIRE, frmCpteMandataires),
 //     la centralisation des comptes avocats (CENTRAVOC, FrmCentralisationCOmpteAvocat) et la recherche d'avocat (frmRechAvocat) ;
@@ -31,7 +33,9 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 public sealed class DomaineExpressoClients : IDomaineEcrans
 {
     /// <summary>Les sections de la fiche d'un client en compte (EcritureClients.cs lit ses champs par libellé ; ClesFiche les range ici).</summary>
-    private static readonly string[] SectionsFiche = ["Identité", "Communication", "Paramétrage", "Informations"];
+    // fix-ok: cause MESUREE (EcransGeneresBaseCheck, section 4 : chaque champ de la fiche doit figurer au descripteur, cf. LecteurClientsExpresso.cs:113) :
+    // la fiche lit désormais les sections Toque et Boîte greffe (lot 21) ; le descripteur les déclare, ci-dessous.
+    private static readonly string[] SectionsFiche = ["Identité", "Adresse", "Toque", "Boîte greffe", "Procédure", "Communication", "Contacts", "Paramétrage", "Informations"];
 
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
@@ -62,8 +66,30 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Sections =
             [
                 Marche("Identité", "Le prénom et le numéro SIREN.", false, Champ.Texte("Prénom"), Champ.Texte("SIREN")),
+                // L'adresse PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141).
+                Marche("Adresse", "L'adresse par défaut, celle que prennent les factures du client. La ligne est obligatoire dès qu'une autre case de " +
+                    "l'adresse est remplie, et une adresse existante ne se vide pas.", false,
+                    Champ.Texte(RoutesClients.ChampLigneAdresse), Champ.Texte(RoutesClients.ChampComplementAdresse),
+                    Champ.Texte(RoutesClients.ChampCodePostal), Champ.Texte(RoutesClients.ChampVille)),
+                // La TOQUE et la BOÎTE GREFFE (rec.ClientAdresse, types T et B, ParDefaut = 0 ; frmClient.frm, lvwAdresse) : une par type, facultatives.
+                // « Supprimer » retire l'adresse (cmdAdresse(2)) ; sans adresse à retirer, c'est un refus en rouge.
+                Marche("Toque", "L'adresse de la toque, facultative. Si une case est remplie, la ligne l'est aussi. Cocher « Supprimer la toque » retire l'adresse.",
+                    false, Champ.Texte(RoutesClients.ChampLigneToque), Champ.Texte(RoutesClients.ChampComplementToque),
+                    Champ.Texte(RoutesClients.ChampCodePostalToque), Champ.Texte(RoutesClients.ChampVilleToque), Champ.Case(RoutesClients.ChampSupprimerToque)),
+                Marche("Boîte greffe", "L'adresse de la boîte greffe, facultative. Mêmes règles que la toque : cocher « Supprimer la boîte greffe » la retire.",
+                    false, Champ.Texte(RoutesClients.ChampLigneBoite), Champ.Texte(RoutesClients.ChampComplementBoite),
+                    Champ.Texte(RoutesClients.ChampCodePostalBoite), Champ.Texte(RoutesClients.ChampVilleBoite), Champ.Case(RoutesClients.ChampSupprimerBoite)),
+                // frmClient.frm : la case du compte PC et le numéro de la procédure (ou de la prévention, groupe PR) qu'il relie. Un compte PC
+                // n'a pas de solde ; son abrégé est les 8 derniers caractères du numéro. Relié, il ne repasse pas en compte standard.
+                Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +
+                    "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard.", false,
+                    Champ.Case("Compte PC"), Champ.Texte("N° de PC")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
+                // Les CONTACTS (frmClient.frm, « Informations Contacts », lvwContacts ; rec.ClientContact) : une ligne par personne, un nom ou un
+                // prénom au moins. Ajout, correction et retrait dans la liste ; écrits par EcritureClients (LireContactsSaisisAsync). Lot 21, 07/12/2026.
+                Marche("Contacts", "Les personnes à joindre chez le client. Une ligne par personne : un nom ou un prénom au moins ; une ligne retirée disparaît.",
+                    false, Champ.ListeEditable(RoutesClients.ChampContacts, RoutesClients.ColonnesContacts)),
                 Marche("Paramétrage", "Le mode de paiement (CH si vide), la provision du compte (un montant : « 1500,00 » ou « 1500.00 ») et le relevé de factures.",
                     false, Champ.Texte("Mode de paiement"), Champ.Montant("Provision"), Champ.Case("Relevé de factures")),
                 Marche("Informations", "Le bloc-notes du client.", false, Champ.Zone("Bloc-notes")),
@@ -165,18 +191,24 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
         {
             // frmRelFacImp.frm : « Charger » (la liste, #LA :2538-2557 ; le reste dû, imputation :2714-2810) et l'abaissement du niveau
             // (m_DecrementerNiveau :1262-1325). La liste s'ouvre vide. Lecteur : LecteurRelancesFactures.cs ; écrivain : EcrivainRelancesFactures.cs.
-            // NON REPRIS : « Relancer » (lettres de relance, éditions Crystal) : lot 40, décision du chef (msg-91451abf). Le VB6 n'écrit aucun
-            // historique de relance (FIMP_RELANCE : aucune écriture, voir EcrivainRelancesFactures.cs).
-            // fix-ok: cause MESUREE (décision du chef, msg-91451abf : les lettres de relance vont au lot 40 ; « le compte rendu du lot 21 » ne désignait aucun fichier).
+            // « Lettres de relance » (lot 40) : la case « Lettre(s) de relance » et « Imprimer » (cmdImprimer_Click :1152-1198) -- une lettre par facture
+            // cochée, posée dans la file des éditions (une édition par client), puis le niveau suivant ; écrivain : EcrivainRelancesFactures.LettresAsync.
+            // Le VB6 n'écrit aucun historique de relance (FIMP_RELANCE : aucune écriture, voir EcrivainRelancesFactures.cs).
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : son titre n'est pas le libellé du menu « Factures impayées ») : le titre suit le menu.
             Code = "PROC_FIMP", Titre = "Factures impayées", Sujet = "factures impayées",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une facture ou un client…",
-            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin"],
+            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
+                        "INPI", "Autres", "Utilisateur"],
             Valider = "Abaisser le niveau de relance des factures cochées",
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « question du geste … absent des gestes de l'ecran ») : la question vise un geste de Gestes.
             // Valider ne sert de geste que si Gestes est vide (web/src/ecrans/formes/commun.tsx, gestesDe) : même bouton, même route qu'avant.
-            Gestes = ["Abaisser le niveau de relance des factures cochées"],
+            Gestes = ["Abaisser le niveau de relance des factures cochées", "Lettres de relance"],
+            // Les lettres visent toute facture cochée, mise en demeure comprise : RIG v2 la laisse cocher et la refuse (« déjà relancée trois fois »,
+            // frmRelFacImp.frm:1523-1531), la V3 la met en rouge.
+            EtatsGestes = new Dictionary<string, string[]> { ["Lettres de relance"] = ["AFaire", "EnCours", "Validee"] },
+            // Le nombre maximum d'articles imprimés par lettre (cboMaxArticles, 1 à 7 ; vide : 7, m_dtpInitialiser :2444-2446).
+            Parametres = [Champ.Liste("Articles par lettre", "1", "2", "3", "4", "5", "6", "7")],
             // frmRelFacImp.frm:1358-1362 : la question avant l'abaissement ; {lignes} cite les factures cochées.
             Confirmations = new Dictionary<string, string>
             {
@@ -188,14 +220,57 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Sections =
             [
                 Marche("Critères", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
-                    "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client. Une recherche par numéro ignore les autres " +
-                    "critères. Rien n'est lu avant Rechercher.", true, "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période"),
-                Marche("Sélection", "Les factures à abaisser se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
+                    "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client, utilisateur qui a créé la facture. " +
+                    "« INPI » et « Autres » filtrent les affaires en attente de paiement INPI : vide ou « oui » = coché, « non » = décoché. Un numéro de " +
+                    "moins de 9 caractères se complète (« 650 » devient 26-000650). Une recherche par numéro ignore seulement la période ; le niveau, " +
+                    "le client, les montants, les types et l'utilisateur s'y appliquent. Rien n'est lu avant Rechercher.", true,
+                    "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
+                Marche("Sélection", "Les factures à abaisser ou à relancer se cochent. Une nouvelle recherche remet la sélection à zéro. Les listes imprimées " +
+                    "de frmRelFacImp (liste totale, INPI, PE, récapitulatifs) ne sont pas encore portées.", true,
                     "Case à cocher", "Facture", "Restant dû"),
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
-                    "en rouge ; tant qu'une ligne est refusée, rien n'est écrit. Les lettres de relance ne sont pas produites par cet écran.", false, "Niveau"),
+                    "en rouge ; tant qu'une ligne est refusée, rien n'est écrit.", false, "Niveau"),
+                Marche("Lettres de relance", "Une lettre par facture cochée (« 1er », « 2ème » ou « 3ème » rappel selon son niveau), placée dans la file des " +
+                    "éditions, une édition par client ; puis chaque facture relancée passe au niveau suivant. Une facture déjà relancée trois fois, ou réglée " +
+                    "depuis la recherche, est refusée en rouge, sans lettre ; les autres partent. « Articles par lettre » : 7 par défaut.", false,
+                    "Articles par lettre", "Lettres", "Niveau suivant"),
             ],
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « aucune ligne de demonstration ») : huit exemples anonymes, un par combinaison d'état et de niveau.
+            Lignes =
+            [
+                Ligne("Facture 01", $"client Alpha · restant dû {Euros(24_000)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 02", $"client Bêta · restant dû {Euros(118_050)} · niveau 1", "Factures impayées", "EnCours"),
+                Ligne("Facture 03", $"client Gamma · restant dû {Euros(7_500)} · mise en demeure", "Factures impayées", "Validee"),
+                Ligne("Facture 04", $"client Alpha · restant dû {Euros(9_640)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 05", $"client Delta · restant dû {Euros(241_000)} · niveau 2", "Factures impayées", "EnCours"),
+                Ligne("Facture 06", $"client Epsilon · restant dû {Euros(3_839)} · niveau 0", "Factures impayées", "AFaire"),
+                Ligne("Facture 07", $"client Zêta · restant dû {Euros(51_000)} · mise en demeure", "Factures impayées", "Validee"),
+                Ligne("Facture 08", $"client Bêta · restant dû {Euros(62_000)} · niveau 1", "Factures impayées", "EnCours"),
+            ],
+        },
+
+        new DescripteurEcran
+        {
+            // frmRelFacImp.frm en mode « Creances » (menu CREANCESCLI, frmLeft.frm:919-923 ; caption VB6 « Etat des créances - clients divers ») : la
+            // liste des impayés SANS l'abaissement ni les lettres (cmdDecrementer, ChkLettres et chkMail masqués, Form_Activate :2198-2207).
+            // Lecteur : LecteurCreancesClientsDivers (LecteurRelancesFactures.cs). Aucun geste : rien n'est écrit.
+            // Son seul geste, « Visualiser » (cmdImprimer, les listes Crystal), n'est pas porté : EcrivainCreancesClientsDivers le refuse en le disant.
+            Code = "PROC_CREANCESCLI", Titre = "Créances clients", Sujet = "créances clients",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher une facture ou un client…",
+            Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
+                        "INPI", "Autres", "Utilisateur"],
+            Valider = "Visualiser",
+            Gestes = ["Visualiser"],
+            Rang = 5,
+            Etats = EtatsEcran.Trois("Jamais relancée", "Relancée", "Mise en demeure"),
+            Groupes = ["Factures impayées"],
+            Sections =
+            [
+                Marche("Critères", "Mode « créances » : les critères des factures impayées, sans abaissement ni lettres. Les ventilations ne comptent " +
+                    "qu'à la date de fin de période. « INPI » et « Autres » : vide ou « oui » = coché, « non » = décoché. Rien n'est lu avant Rechercher.", true,
+                    "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
+            ],
             Lignes =
             [
                 Ligne("Facture 01", $"client Alpha · restant dû {Euros(24_000)} · niveau 0", "Factures impayées", "AFaire"),
@@ -274,6 +349,135 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     { Valeurs = ["EPSILON", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "-80.00", "80.00", "0.00"] },
                 Ligne("ETA", "compte 41900006 · débiteur 400,00 €", "Standard", "AFaire", 0, 1) with
                     { Valeurs = ["ETA", "2000.00", "0.00", "0.00", "0.00", "400.00", "2400.00", "1000.00", "1400.00", "0.00", "1000.00", "400.00", "0.00"] },
+            ],
+        },
+
+        // LISTE DES CLIENTS (lot 40, menu Expresso CLILISTE = frmEditionListeClient.frm). Critères, lignes : LecteurListeClientsExpresso et
+        // CriteresListeClients (LecteurClientsExpresso.cs) ; « Visualiser » pose l'état dans la file des éditions : EcrivainListeClientsExpresso.
+        new DescripteurEcran
+        {
+            Code = "PROC_CLILISTE", Titre = "Liste des clients", Sujet = "clients en compte",
+            Forme = FormeEcran.Etat,
+            // Les critères de la fenêtre VB6 : les groupes (cochés : tous à l'ouverture), le statut (« Actif »), le type (« Standard »), le tri
+            // (« Compte ») et le type d'édition (« Avec adresse ») -- un choix vide vaut celui de la fenêtre à l'ouverture (Form_Load :563-634).
+            Parametres =
+            [
+                Champ.Texte("Groupes de clients"), Champ.Liste("Statut", "Actif", "En sommeil", "Actif et en sommeil"),
+                Champ.Liste("Type de clients", "Standard", "PC", "WEB", "Standard et PC", "Standard et WEB", "PC et WEB", "Standard, PC et WEB"),
+                Champ.Liste("Tri", "Compte", "Abrégé", "Nom", "Groupe"), Champ.Liste("Type d'édition", "Avec adresse", "Sans adresse"),
+            ],
+            // Les colonnes de l'état : compte, abrégé, nom, groupe (m_PreparerRecordset :723), et l'adresse avec adresses (##LISTE_CLIENT_COMPTE).
+            Colonnes = ["Compte", "Abrégé", "Nom", "Groupe", "Adresse", "Code postal", "Localité"],
+            Gestes = ["Visualiser"],
+            Recherche = "Rechercher un client, un abrégé, un compte…",
+            Criteres = ["Groupes de clients", "Statut", "Type de clients", "Tri", "Type d'édition"],
+            Valider = "Visualiser",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("Sans nom", "En sommeil", "Actif"),
+            Groupes = ["Standard", "Compte PC", "Compte WEB"],
+            Sections =
+            [
+                Marche("Critères", "Groupes : leurs codes séparés par des virgules (vide : tous les groupes). Statut « Actif » par défaut (tout sauf en " +
+                    "sommeil), type « Standard » par défaut, tri par compte, avec adresse : une ligne par adresse du client, et seuls les clients qui ont " +
+                    "une adresse. Un groupe inconnu est refusé en rouge.", true,
+                    "Groupes de clients", "Statut", "Type de clients", "Tri", "Type d'édition"),
+                Marche("Visualiser", "Visualiser place la liste entière dans la file des éditions, avec le titre de RIG v2 (« Liste des clients en compte- " +
+                    "Actif - Triée par Numéro de compte client »). Sans ligne : « Aucun élément trouvé », rien n'est posé.", true,
+                    Champ.Nombre("Clients"), Champ.Nombre("Lignes")),
+            ],
+            Lignes =
+            [
+                Ligne("Client Alpha", "compte 41100001 · abrégé ALPHA · Standard · 1 rue des Lilas 75001 Paris", "Standard", "Validee", 0, 1) with
+                    { Valeurs = ["41100001", "ALPHA", "Client Alpha", "Standard", "1 rue des Lilas", "75001", "Paris"] },
+                Ligne("Client Bêta", "compte 41100002 · abrégé BETA · Standard · 2 avenue Foch 69001 Lyon", "Standard", "Validee", 0, 1) with
+                    { Valeurs = ["41100002", "BETA", "Client Bêta", "Standard", "2 avenue Foch", "69001", "Lyon"] },
+                Ligne("Client Gamma", "compte 41100003 · abrégé GAMMA · Comptes PC · en sommeil", "Compte PC", "EnCours", 0) with
+                    { Valeurs = ["41100003", "GAMMA", "Client Gamma", "Comptes PC", "3 quai Est", "33000", "Bordeaux"] },
+                Ligne("DELTA", "compte 41100004 · abrégé DELTA · Standard", "Standard", "AFaire", 0) with
+                    { Valeurs = ["41100004", "DELTA", "", "Standard", "4 place Nord", "59000", "Lille"] },
+                Ligne("Client Epsilon", "compte 41100005 · abrégé EPSI · Comptes WEB · 5 cours Sud 13001 Marseille", "Compte WEB", "Validee", 0, 1) with
+                    { Valeurs = ["41100005", "EPSI", "Client Epsilon", "Comptes WEB", "5 cours Sud", "13001", "Marseille"] },
+                Ligne("Client Zêta", "compte 41100006 · abrégé ZETA · Standard · en sommeil", "Standard", "EnCours", 0) with
+                    { Valeurs = ["41100006", "ZETA", "Client Zêta", "Standard", "6 rue Ouest", "44000", "Nantes"] },
+            ],
+        },
+
+        // ÉTIQUETTES DES CLIENTS (lot 40, menu Expresso CLIETIQUETTE = frmClientEtiquettes.frm) : les clients en compte actifs hors PC, à cocher ;
+        // « Visualiser » pose leurs étiquettes (deux par ligne) dans la file des éditions. Lecteur : LecteurEtiquettesClients ; écrivain :
+        // EcrivainEtiquettesClients.
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIETIQUETTE", Titre = "Étiquettes des clients", Sujet = "clients en compte",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un client, un abrégé, un compte…",
+            // Les colonnes de la liste VB6 (ChargeList :203-206), en critères : elles réduisent la liste ; seuls les clients cochés ont une étiquette.
+            Criteres = [RoutesClients.ChampAbrege, RoutesClients.ChampNom, RoutesClients.ChampCompte],
+            Valider = "Visualiser",
+            Gestes = ["Visualiser"],
+            // Toute ligne se coche : l'état de la ligne dit seulement ce que l'étiquette portera (RIG v2 imprime tout client coché).
+            EtatsGestes = new Dictionary<string, string[]> { ["Visualiser"] = ["AFaire", "EnCours", "Validee"] },
+            Rang = 3,
+            Etats = EtatsEcran.Trois("Sans adresse", "Adresse à compléter", "Adresse par défaut"),
+            Groupes = ["Clients en compte"],
+            Sections =
+            [
+                Marche("Sélection", "Les clients en compte actifs, hors comptes PC, triés par abrégé (la liste de RIG v2). Cochez ceux dont il faut une " +
+                    "étiquette ; « Sélectionner tout » coche toute la liste.", true, "Case à cocher", "Client", "Adresse"),
+                Marche("Étiquettes", "Une étiquette par client coché : civilité, nom et prénom, puis l'adresse par défaut ; deux étiquettes par ligne, " +
+                    "dans l'ordre de la liste. Sans adresse par défaut, l'étiquette n'a que le nom. Un client qui n'est plus actif est refusé en rouge.", false,
+                    "Nom", "Adresse", "Code postal", "Ville"),
+            ],
+            Lignes =
+            [
+                Ligne("M. Alpha Jean", "compte 41100001 · abrégé ALPHA · 1 rue des Lilas 75001 Paris", "Clients en compte", "Validee"),
+                Ligne("Mme Bêta Anne", "compte 41100002 · abrégé BETA · 2 avenue Foch 69001 Lyon", "Clients en compte", "Validee"),
+                Ligne("Cabinet Gamma", "compte 41100003 · abrégé GAMMA · sans adresse par défaut", "Clients en compte", "AFaire"),
+                Ligne("Étude Delta", "compte 41100004 · abrégé DELTA · 4 place Nord", "Clients en compte", "EnCours"),
+                Ligne("SCP Epsilon", "compte 41100005 · abrégé EPSI · 5 cours Sud 13001 Marseille", "Clients en compte", "Validee"),
+                Ligne("Maître Zêta", "compte 41100006 · abrégé ZETA · sans adresse par défaut", "Clients en compte", "AFaire"),
+            ],
+        },
+
+        // ÉVOLUTION DU CA (lot 40, menu Expresso CLIEVOLSOLDEW = frmClientEvolSolde.frm, comptes WEB par défaut) : le CA par client et par mois.
+        // Critères et lignes : LecteurEvolutionCaClients et CriteresEvolutionCa ; « Visualiser » : EcrivainEvolutionCaClients.
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIEVOLSOLDE", Titre = "Évolution du CA", Sujet = "clients en compte",
+            Forme = FormeEcran.Etat,
+            // La période (du 1er janvier au dernier jour du mois courant par défaut, Form_Load :322-329) et le type de comptes (optStd, optPC, optWEB ;
+            // vide : WEB, comme le menu CLIEVOLSOLDEW, frmLeft.frm:1006-1011).
+            Parametres = [Champ.Date("Date de début"), Champ.Date("Date de fin"), Champ.Liste("Type de comptes", "Comptes WEB", "Comptes standard", "Comptes PC")],
+            // L'année en texte, pas en nombre : le pied de l'état additionne les colonnes Nombre et Montant, et un « Total année » n'a pas de sens
+            // (capture du lot 40, 09/12/2026 : « Total année 6 078 » sous trois mois de 2026).
+            Colonnes = ["Année", "Mois", "Abrégé", "Nom", Champ.Montant("CA du mois")],
+            Gestes = ["Visualiser"],
+            Recherche = "Rechercher un client, un abrégé…",
+            Criteres = ["Date de début", "Date de fin", "Type de comptes"],
+            Valider = "Visualiser",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("CA négatif", "CA nul", "CA positif"),
+            Groupes = ["Comptes WEB", "Comptes standard", "Comptes PC"],
+            Sections =
+            [
+                Marche("Critères", "La période : le début est ramené au 1er de son mois, la fin va jusqu'au dernier jour de son mois ; elle ne peut pas " +
+                    "précéder le début. Le type de comptes : WEB par défaut, ou standard, ou PC.", true, "Date de début", "Date de fin", "Type de comptes"),
+                Marche("Visualiser", "Visualiser place l'évolution dans la file des éditions : une ligne par client et par mois, le total des articles TTC " +
+                    "facturés. Sans ligne : « Aucun élément trouvé ».", true, Champ.Nombre("Lignes"), Champ.Montant("Total TTC")),
+            ],
+            Lignes =
+            [
+                Ligne("ALPHA", "janvier 2026 · Client Alpha · 1 200,00 €", "Comptes WEB", "Validee", 0, 1) with
+                    { Valeurs = ["2026", "01", "ALPHA", "Client Alpha", "1200.00"] },
+                Ligne("BETA", "janvier 2026 · Client Bêta · 360,00 €", "Comptes WEB", "Validee", 0, 1) with
+                    { Valeurs = ["2026", "01", "BETA", "Client Bêta", "360.00"] },
+                Ligne("ALPHA", "février 2026 · Client Alpha · 0,00 €", "Comptes WEB", "EnCours", 0) with
+                    { Valeurs = ["2026", "02", "ALPHA", "Client Alpha", "0.00"] },
+                Ligne("GAMMA", "février 2026 · Client Gamma · -40,00 €", "Comptes WEB", "AFaire", 0) with
+                    { Valeurs = ["2026", "02", "GAMMA", "Client Gamma", "-40.00"] },
+                Ligne("BETA", "mars 2026 · Client Bêta · 75,00 €", "Comptes WEB", "Validee", 0, 1) with
+                    { Valeurs = ["2026", "03", "BETA", "Client Bêta", "75.00"] },
+                Ligne("DELTA", "mars 2026 · Client Delta · 410,00 €", "Comptes WEB", "Validee", 0, 1) with
+                    { Valeurs = ["2026", "03", "DELTA", "Client Delta", "410.00"] },
             ],
         },
     ];

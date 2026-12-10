@@ -1,0 +1,44 @@
+# Les gestes du lot 37 (plan-0b5d53ce, 09/12/2026) de PROC_NPC : LES BALISES DE LA PC dans le texte d'un evenement survenu a la CREATION
+# (GetValeurTagMOF, EvenementProcedure.cs:4245-4366). Joues APRES tous les autres .gestes (Program.cs, Jeux/Apres) : chaque creation ecrit une
+# demande, un client et un numero JPCEX qui decaleraient les autres jeux. Jeux : PROC_NPC.sql (dossier 1990B16301, codes N15DIR et N15GRF).
+# 1. Le texte lit la PC ECRITE dans le geste : RIG v2 la lit en memoire, ses dirigeants et etablissements deja recopies du debiteur
+#    (UpdateEtablissementsPcAndDirigeantsPcOEntrepriseChanged) ; N15DIR : <DIRIGEANTPC> = le premier dirigeant recopie (HOLDING EPSILON, PM, la
+#    civilite PM sans developpe : la denomination seule, :4308-4336), <RCS> = le SIREN du dossier formate et la ville du greffe (:4262-4276),
+#    <ACTIVITEPC> = l'activite du premier etablissement recopie (le siege SPM, :4352-4357). Plus de balise « a completer » a la creation.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC DIRIGEANT SA
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-26
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = N15DIR 26/11/2026
+resultat: fait
+controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NOM_AFFAIRE = 'NPC DIRIGEANT SA' AND e.EVNPR_CODE_EVE_PRO = 'N15DIR' => HOLDING EPSILON, dirigeant de NPC DIRIGEANT SA, 516 301 000 RCS BANC, activité : Activité du dossier.
+---
+# 2. Une balise de la PC sans valeur sur la PC ecrite (N15GRF : <NOMGREFFE> d'une PC exterieure, J15EX n'a pas de R_JURIDICTIO_NOM_GREFFE ;
+#    :4359-4376 : « Nom du greffe de la juridiction extérieure ») : refusee comme RIG v2 (DoVerifier, OPE_EVENEMENT.cs:1800-1806), le texte en
+#    rouge ; le controle se fait apres l'ecriture de la PC, dans la transaction du geste : tout est annule, aucune PC « NPC GREFFE SA ».
+#    Jumeau accepte : bloc 3 (le texte saisi).
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC GREFFE SA
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-27
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = N15GRF 27/11/2026
+resultat: refuse
+message: Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Nom du greffe de la juridiction extérieure ¶ Procédure suivie au . ») : saisissez le texte complet dans « Texte de la mention d'office ».
+erreur: Événements › Texte de la mention d'office = Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Nom du greffe de la juridiction extérieure ¶ Procédure suivie au . ») : saisissez le texte complet dans « Texte de la mention d'office ».
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_NOM_AFFAIRE = 'NPC GREFFE SA' => 0
+---
+# 3. Jumeau du bloc 2 : le texte complet saisi remplace le calcul (ultTBTexteMOF_BDF) ; la PC est ecrite, son evenement porte le texte saisi.
+geste: Creer
+valeur: Procédure › Débiteur = 1990B16301
+valeur: Procédure › Nom de l'affaire = NPC GREFFE SA
+valeur: Procédure › Nature = Ouverture (redressement ou liquidation)
+valeur: Procédure › Date du jugement = 2026-11-27
+valeur: Procédure › Juridiction extérieure = J15EX
+valeur: Événements › Événements survenus = N15GRF 27/11/2026
+valeur: Événements › Texte de la mention d'office = Procédure suivie au greffe du tribunal de commerce du banc.
+resultat: fait
+controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.EVNPR_ID_PRCLL WHERE p.PRCLL_NOM_AFFAIRE = 'NPC GREFFE SA' AND e.EVNPR_CODE_EVE_PRO = 'N15GRF' => Procédure suivie au greffe du tribunal de commerce du banc.

@@ -8,7 +8,9 @@
 // journal de caisse trie par mode de paiement (OPE_METHODETRI.Editer, OPE_METHODETRI.cs:83-109), une demande par registre dans la
 // MEME validation (OPE_REGISTRE_ABSTRACT.cs:113-126, que l'ecrivain fait lui-meme).
 // Une liste COUPEE au plafond du serveur (vue.plafonnees) n'est pas le registre : RIG v2 imprime le registre entier avec le
-// total de sa requete (OPE_RESULTATS.cs:35-39, :65-73 ; OPE_REGISTRE_GENERAL.cs:221) -- le geste est refuse, rien ne part.
+// total de sa requete (OPE_RESULTATS.cs:35-39, :65-73 ; OPE_REGISTRE_GENERAL.cs:221) -- le geste est refuse, rien ne part. SAUF quand
+// l'ecrivain relit lui-meme TOUTES les lignes de ses parametres (d.parametresCherchent : les journaux de l'Expresso, lot 22 du
+// plan-0b5d53ce) : le geste part, et l'etat porte le registre entier.
 // LA BASE (lot 6) : quand le lecteur sait chercher (vue.recherche), le texte et les PARAMETRES (au libelle du descripteur)
 // cherchent dans la base (useRecherche, comme une Audience : un parametre ne se lit pas dans une ligne) -- les criteres de
 // RIG v2, qui relance sa requete a chaque saisie (proc_regjud.md:156-160) ; resserres, ils levent la coupure. Sinon, la periode
@@ -134,7 +136,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
             </span>
           ) : gestesDe(d).map((g, k) => (
             <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
-                    onClick={() => (visibles.some((l) => vue?.plafonnees?.includes(l.groupe))
+                    onClick={() => (!d.parametresCherchent && visibles.some((l) => vue?.plafonnees?.includes(l.groupe))
                       ? annoncer({ refus: `« ${g} » : la liste est coupée (${vue?.message ?? ''}). RIG v2 imprime toutes les lignes ; `
                                         + (enBase
                                           ? 'resserrez les paramètres, qui cherchent dans la base, pour qu’elles soient toutes à l’écran : rien n’est enregistré.'

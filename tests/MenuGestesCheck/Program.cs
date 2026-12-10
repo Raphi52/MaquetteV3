@@ -225,8 +225,10 @@ foreach (var (libelle, code) in toutesProcedures)
 // de RIG_DEV, 44 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 // PROC_PARAMETRES (« Paramètres », demande du 09/12/2026) est NEUVE : RIG v2 reglait le scanner par defaut dans la fiche de l'agent
 // (UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329), pas dans un ecran a lui (Pont/EcranParametres.cs).
+// PROC_IMMATPP (« Immatriculation d'un commerçant », plan-0b5d53ce lot 29) saisit le processus A1_C, formalite du MOTEUR VB6 comme B1_C
+// (MODELE_PROCESSUS 875 de RIG_DEV, 35 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
-                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_PARAMETRES" };
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_PARAMETRES", "PROC_IMMATPP" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
@@ -249,6 +251,30 @@ sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
 // lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
 sansFiche = [.. sansFiche, "PROC_FIMP"];
+// fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 08/12/2026, travail du lot 21 en 118b9d5a) : « Créances clients »
+// (PROC_CREANCESCLI) n'a pas de fiche proc_creancescli.md ; c'est le menu Expresso CREANCESCLI (frmLeft.frm:919, :1319), frmRelFacImp.frm en mode « Creances ».
+sansFiche = [.. sansFiche, "PROC_CREANCESCLI"];
+// fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 10/12/2026, signalée par le lot 22 sur main 1f6c83a4) : les éditions
+// des clients du lot 40 n'ont pas de fiche proc_*.md ; ce sont les menus Expresso CLILISTE (frmLeft.frm:678-682, frmEditionListeClient.frm),
+// CLIETIQUETTE (frmLeft.frm:691-693, frmClientEtiquettes.frm) et CLIEVOLSOLDEW (frmLeft.frm:1006-1008, frmClientEvolSolde.frm).
+sansFiche = [.. sansFiche, "PROC_CLILISTE", "PROC_CLIETIQUETTE", "PROC_CLIEVOLSOLDE"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (lot 35 du plan-0b5d53ce, 08/12/2026) : « Reprise d'une personne morale » (PROC_REPRIPM,
+// MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
+// sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
+sansFiche = [.. sansFiche, "PROC_REPRIPM"];
+// Même cause (lot 22 du plan-0b5d53ce, 09/12/2026) : « Lettres-chèques groupées » (PROC_LCGROUPEES) n'a pas de fiche proc_lcgroupees.md ; c'est le
+// menu Expresso LCGROUPEES (frmLeft.frm:759-762), frmLCGroupees.frm.
+sansFiche = [.. sansFiche, "PROC_LCGROUPEES"];
+// De même « Suivi des encaissements » (PROC_SUIVIENCAISS, menu Expresso SUIVIENCAISS, frmLeft.frm:972-975, frmSuiviEncaiss.frm) et « Chèques émis
+// perdus » (PROC_ENCPERDUS, menu ENCPERDUS, frmLeft.frm:779-782, frmEncRemisRates.frm) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_SUIVIENCAISS", "PROC_ENCPERDUS"];
+// De même « LC des clients en compte » (PROC_LCCLTCPTE, menu Expresso LCCLTCPTE, frmLeft.frm:775-778, frmLCCltComptes.frm).
+sansFiche = [.. sansFiche, "PROC_LCCLTCPTE"];
+// De même « Encaissements non utilisés » (PROC_NONUTIL, menu Expresso NONUTIL, frmLeft.frm:925-928, frm_EncmtNonUtilise.frm).
+sansFiche = [.. sansFiche, "PROC_NONUTIL"];
+// De même « État d'une affaire » (PROC_ETATAFFAIRE, frmEtatAffaire.frm, ouvert par MnuEtatAffaire de FrmGestionGene.frm:4261-4298 ; frmLeft.frm:472
+// ne fait que le déclarer) : aucun menu Expresso ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
 
 if (Directory.Exists(fiches))
 {

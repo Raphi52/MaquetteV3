@@ -38,6 +38,22 @@ public sealed record LigneEnrolementCloture(int IdInstance, string Role, string 
 public sealed record LigneEnrolementSo(string Liquidateur, string? DateAudience, string? HeureAudience, string? Classement, string? HeureAppel,
                                        string? Huissier);
 
+/// <summary>
+/// La REQUÊTE d'une PC (mode 2 « Enrôlement sur requête » de RIG v2, OPE_ENROLEMENT_REQUETE.cs ; web/src/ecrans/EcranCloture.tsx, ChampsRequete) :
+/// l'identifiant de la PC ; les champs de son instance (dates aaaa-mm-jj ; l'acte et la nature, leur code ; le demandeur : le numéro d'une partie
+/// proposée, le n° de gestion d'un dossier RCS ou « civilité désignation ») ; son audience facultative ; les articles de sa facture (un par ligne) ;
+/// <paramref name="NumPc"/>, le n° d'une PC saisi à la place de son identifiant (IdPc &lt;= 0 : une PC hors de la grille, la recherche de PC de RIG v2).
+/// </summary>
+public sealed record LigneRequeteCloture(int IdPc, string? Saisine, string? DateActe, string? Acte, string? Nature, string? Demandeur,
+                                         string? DateAudience, string? HeureAudience, string? Classement, string? HeureAppel, string? Articles,
+                                         string? NumPc = null);
+
+/// <summary>Le résultat d'une requête du lot : sa PC et ce que son geste a donné (fait, ou refusé avec ses champs en rouge).</summary>
+public sealed record ResultatRequeteCloture(int IdPc, ResultatGeste Resultat);
+
+/// <summary>Le lot de requêtes : le résultat de chaque PC, dans l'ordre, puis celui du récapitulatif des enrôlements faits (null : aucun fait).</summary>
+public sealed record LotRequetesCloture(ResultatRequeteCloture[] Lignes, ResultatGeste? Recapitulatif);
+
 /// <summary>Les instances de clôture enrôlées lues, et d'où (Pont/LectureEcranMain.cs) ; vide en démonstration.</summary>
 public sealed record VueEnrolementsCloture(string Mode, string? Message, LigneEnrolementCloture[] Lignes, int Total);
 
@@ -128,6 +144,49 @@ public static partial class EcranCloture
                 valeurs[GesteEcran.Cle(l.Liquidateur.Trim(), champ)] = valeur?.Trim() ?? "";
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesCloture.EnrolementSo, greffe),
             new GesteEcran(TypeGeste.Creer, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], valeurs) { Nom = "Enrôlement sur saisine d'office" });
+    }
+
+    /// <summary>« Enrôlement sur requête » (mode 2 de RIG v2) des requêtes <paramref name="lignes"/>, une par PC : <paramref name="facturer"/>, le
+    /// bouton FACTURATION. Un geste par PC, chacun dans sa transaction (RIG v2 enregistre chaque requête seule, ValidationUnitaire) ; puis le
+    /// récapitulatif des enrôlements faits (la validation globale, EditionsGlobales).</summary>
+    [JSInvokable("EcranCloture.EnrolerSurRequete")]
+    public static Task<LotRequetesCloture> EnrolerSurRequete(LigneRequeteCloture[] lignes, bool facturer)
+        => EnrolerRequetesAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, lignes, facturer);
+
+    /// <summary>Le lot sur <paramref name="serveur"/> et le greffe <paramref name="greffe"/> : sans eux, « Démonstration » sur chaque ligne.
+    /// Chaque champ part sous sa clé « Section › champ » (RoutesCloture.EnrolementRequete).</summary>
+    public static async Task<LotRequetesCloture> EnrolerRequetesAsync(ClientServeur? serveur, string? greffe, LigneRequeteCloture[] lignes, bool facturer)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe))
+            return new LotRequetesCloture([.. lignes.Select(l => new ResultatRequeteCloture(l.IdPc,
+                new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true }))], null);
+        var resultats = new List<ResultatRequeteCloture>();
+        foreach (var l in lignes)
+        {
+            var valeurs = new Dictionary<string, string> { [RoutesCloture.ChampFacturer] = facturer ? "oui" : "non" };
+            foreach (var (section, champ, valeur) in new[]
+                     {
+                         (RoutesCloture.SectionRequete, RoutesCloture.ChampSaisine, l.Saisine), (RoutesCloture.SectionRequete, RoutesCloture.ChampDateActe, l.DateActe),
+                         (RoutesCloture.SectionRequete, RoutesCloture.ChampActe, l.Acte), (RoutesCloture.SectionRequete, RoutesCloture.ChampNature, l.Nature),
+                         (RoutesCloture.SectionRequete, RoutesCloture.ChampDemandeur, l.Demandeur),
+                         (RoutesCloture.SectionAudience, RoutesCloture.ChampDateAudience, l.DateAudience),
+                         (RoutesCloture.SectionAudience, RoutesCloture.ChampHeureAudience, l.HeureAudience),
+                         (RoutesCloture.SectionAudience, RoutesCloture.ChampClassement, l.Classement),
+                         (RoutesCloture.SectionAudience, RoutesCloture.ChampHeureAppel, l.HeureAppel),
+                         // Les articles ne partent que facture demandée : sinon le texte saisi partirait sans être lu.
+                         ("Facturation", "Articles", facturer ? l.Articles : null),
+                     })
+                if (!string.IsNullOrWhiteSpace(valeur)) valeurs[GesteEcran.Cle(section, champ)] = valeur.Trim();
+            resultats.Add(new ResultatRequeteCloture(l.IdPc, await EcranGenere.EnvoyerGesteAsync(serveur, greffe,
+                RoutesEcransMain.Pour(RoutesCloture.EnrolementRequete, greffe),
+                new GesteEcran(TypeGeste.Creer, [l.IdPc > 0 ? l.IdPc.ToString(CultureInfo.InvariantCulture) : (l.NumPc ?? "").Trim()], valeurs)
+                { Nom = "Enrôlement sur requête" })));
+        }
+        var instances = resultats.Where(r => r.Resultat.Fait).SelectMany(r => r.Resultat.Ids).ToArray();
+        var recapitulatif = instances.Length == 0 ? null : await EcranGenere.EnvoyerGesteAsync(serveur, greffe,
+            RoutesEcransMain.Pour(RoutesCloture.RecapitulatifRequetes, greffe),
+            new GesteEcran(TypeGeste.Agir, instances, new Dictionary<string, string>()) { Nom = "Récapitulatif des enrôlements sur requête" });
+        return new LotRequetesCloture([.. resultats], recapitulatif);
     }
 
     /// <summary>Les instances de clôture enrôlées (onglet « Enrolement / requete ») : <paramref name="du"/> et <paramref name="au"/> bornent

@@ -114,6 +114,9 @@ public static class RepriseCommune
         // Le catalogue des bases VidiGED (Base/migrations/REC-013_vidiged-base.sql ; lot 20 du plan-0b5d53ce) : le titre executoire
         // d'une IP y trouve la base de l'ordonnance numerisee (Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs).
         new("VIDIGED_BASE", FamilleCommune.Commun, "VIDB_ID_VIDB"),
+        // Les parametres communs (Base/migrations/REC-016_rig-parametre.sql ; lot 39 du plan-0b5d53ce) : l'article et le palier d'une
+        // inscription ou d'une mention en marge (Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs).
+        new("RIG_PARAMETRE", FamilleCommune.Commun, "PARAM_ID"),
     ];
 
     /// <summary>

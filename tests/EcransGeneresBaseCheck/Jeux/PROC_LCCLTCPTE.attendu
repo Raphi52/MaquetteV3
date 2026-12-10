@@ -1,0 +1,2 @@
+# « LC des clients en compte » s'ouvre sans liste : RIG v2 ne charge rien avant « Charger » (CmdCharger_Click, frmLCCltComptes.frm:515-548).
+# Aucune ligne ici ; le jumeau (« Charger » sur des bornes) : PROC_LCCLTCPTE.recherches.

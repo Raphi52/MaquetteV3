@@ -40,15 +40,35 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                     Champ.Requis("Acte de saisine"), Champ.Date("Date d'enrôlement").Requis(), Champ.Date("Date saisine tribunal").Requis(),
                     Champ.Date("Date première audience"), "Nom courant",
                     Champ.Date("Date acte introductif"), "Délivrance de l'acte", Champ.Zone("Texte sur l'acte introductif")),
-                // Les sous-listes que SetPhase charge (PROC_XAFF.cs:76-155) ; pas d'intervenant pour une IP (:97-103).
-                Marche("Parties", "Demandeurs, défendeurs et intervenants de l'instance (pas d'intervenant pour une injonction de payer).", false,
-                    Champ.Tableau("Demandeurs"), Champ.Tableau("Défendeurs"), Champ.Tableau("Intervenants")),
-                Marche("Appels de l'affaire", "Les appels de l'affaire, par date d'audience.", false,
-                    Champ.Tableau("Appels de l'affaire")),
-                Marche("Décisions judiciaires", "Les décisions rendues ou prévues.", false,
-                    Champ.Tableau("Décisions judiciaires")),
-                Marche("Événements", "Événements survenus, puis futurs et expirés dans la même liste.", false,
-                    Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs et expirés")),
+                // Les sous-listes que SetPhase charge (PROC_XAFF.cs:69-162), saisissables une a la fois (lot 42 du plan-0b5d53ce, 09/12/2026 :
+                // Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs, les memes champs que PROC_MJUD) ; pas d'intervenant pour une IP (:97-103) ;
+                // XAFF n'ajoute pas de partie (OPE_PARTIE.cs:460-466) ni le premier prochain appel, la premiere decision ou le calendrier.
+                Marche("Parties", "Une partie à la fois, par sa liste et son n° : la modifier ou la supprimer. XAFF n'en ajoute pas (« Veuillez aller en MJUD »). Le nom courant suit les premières parties. Une partie répertoriée remplit ses zones ; l'avocat se choisit par son abrégé quand la représentation en prend un ; l'adresse se saisit voie, code postal et ville ensemble.", false,
+                    Champ.Tableau("Demandeurs"), Champ.Tableau("Défendeurs"), Champ.Tableau("Intervenants"),
+                    Champ.Liste("Partie", "Demandeur", "Défendeur", "Intervenant"), "N° de la partie", "Partie répertoriée", "Qualifiant partie", "Civilité",
+                    "Désignation", "N° de Siren", "Représentation", Champ.Date("Date acte"), "Délivrance acte de saisine", "Références", "Courriel",
+                    "Téléphone/SMS", "Adresse", "Code postal", "Ville", Champ.Date("Date de naissance"), "Lieu de naissance", "Département de naissance",
+                    "Arrondissement de naissance", "Pays de naissance", Champ.Liste("Aide juridictionnelle", "Aucune", "Totale", "Partielle"), "Numéro AJ",
+                    Champ.Zone("Assistants sans pouvoir représenter"), "Avocat postulant", "Avocat plaidant", "Références de l'avocat",
+                    Champ.Case("Copie décision"), "Répertorier sous l'abrégé", Champ.Case("Répertorier avec son avocat"), Champ.Case("Supprimer la partie")),
+                Marche("Appels d'affaire", "Dernier appel, prochain appel et liste. Un autre prochain appel se prend à une audience existante (date, chambre, type de classement, l'heure s'il le faut) quand l'instance en a déjà un ; un appel futur sans résultat se supprime par son n°.", false,
+                    Champ.Date("Dernier appel"), Champ.Date("Prochain appel"), Champ.Tableau("Liste des appels"), "N° de l'appel", Champ.Date("Date d'audience"),
+                    "Chambre", "Heure", "Type de classement", "Heure d'appel", Champ.Zone("Commentaire pour l'audience"), Champ.Case("Supprimer l'appel")),
+                Marche("Décision judiciaire", "Les décisions de l'instance, modifiables par leur n° (type, date prévue, sens général) ; une autre décision s'ajoute quand l'instance en a déjà une. Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision par son n°.", false,
+                    Champ.Tableau("Décisions judiciaires"), Champ.Tableau("Voies de recours"), "N° de la décision", "Type de décision",
+                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", Champ.Case("Relancer les éditions"), "Type de recours",
+                    "Juridiction extérieure", "Qualifiant juridiction", "Code de l'acte du recours", Champ.Date("Date de l'acte du recours"),
+                    "Auteur de l'acte", "Texte sur l'acte", Champ.Date("Réception du recours"), Champ.Date("Envoi du recours"),
+                    Champ.Date("Décision du recours"), "Sens général du recours", Champ.Zone("Texte sur le recours"), Champ.Case("Supprimer la décision")),
+                Marche("Chef de demande", "Un chef de demande à la fois : le code chef du code affaire ; le texte de la demande vide reprend le modèle du code.", false,
+                    Champ.Tableau("Chefs de demande"), "N° du chef de demande", "Code chef", Champ.Montant("Somme"), Champ.Montant("Somme 1"), Champ.Date("Date 1"),
+                    Champ.Date("Date 2"), "Type d'intérêts", "Taux d'intérêts", "Texte libre", Champ.Zone("Demande"), Champ.Case("Supprimer le chef de demande")),
+                Marche("Calendrier de procédure", "Les étapes du calendrier de l'instance ; XAFF ne crée pas de calendrier, il supprime celui qui existe.", false,
+                    Champ.Tableau("Étapes du calendrier"), "Calendrier", Champ.Date("Point de départ"), Champ.Case("Supprimer le calendrier")),
+                Marche("Événements", "Un événement à la fois : code et date pour un survenu (futur lié et éditions suivent) ; « Pour le », « Au plus tôt le » ou « Au plus tard le » pour un futur ; le n° d'un futur et une date pour le dire survenu ; le n° et la case pour supprimer.", false,
+                    Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs"), "N° de l'événement", "Code évènement de procédure", Champ.Date("Date"),
+                    Champ.Date("Pour le"), Champ.Date("Au plus tôt le"), Champ.Date("Au plus tard le"), "Auteur", Champ.Zone("Texte"),
+                    Champ.Case("Supprimer l'événement")),
             ],
             Lignes =
             [
@@ -332,13 +352,15 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 // (ULT_COMBO_CODE_EVE_PRO.cs:79). Creer : EcrivainDepotsEvenementPc.cs ; la liste : LecteurDepotsEvenementPc.cs.
                 Marche("Procédure", "Le numéro d'une procédure collective ou d'une prévention (dépôt sur prévention : facture au compte de la prévention, certificat de dépôt Prévention). Verrouillée pour la saisie : si un autre utilisateur la tient, elle s'ouvre en lecture seule.", true,
                     "Numéro de procédure"),
-                Marche("Organes et dirigeants", "La grille des organes : un organe par ligne, sa fonction puis l'abrégé du mandataire ou du juge (« LIQ ABREGE », « JCT ABREGE », « ADJ ABREGE ASS » avec la mission d'un administrateur). « Organes ajoutés » : ils prennent leur mission à la date de l'événement ; « Fins de mission » : un organe en mission sur la procédure la termine à cette date. Une fonction inconnue, un mandataire ou un juge inactif passent le champ en rouge. La saisie des dirigeants n'est pas reprise par la V3.", false,
-                    Champ.Zone("Organes ajoutés"), Champ.Zone("Fins de mission"), "Dirigeants"),
+                Marche("Organes et dirigeants", "La grille des organes : un organe par ligne, sa fonction puis l'abrégé du mandataire ou du juge (« LIQ ABREGE », « JCT ABREGE », « ADJ ABREGE ASS » avec la mission d'un administrateur). « Organes ajoutés » : ils prennent leur mission à la date de l'événement ; « Fins de mission » : un organe en mission sur la procédure la termine à cette date. Une fonction inconnue, un mandataire ou un juge inactif passent le champ en rouge. « Dirigeants » : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (personne morale : « FONCTION ; PM ; DÉNOMINATION ; SIGLE »), puis « naissance=jj/mm/aaaa ; lieu=… ; département=… ; nationalité=… ; adresse=voie, code postal commune ; précision=… » au besoin (personne morale : « représentant=… »). « Dirigeants retirés » : un par ligne, PDIR (le premier) ou DIR2, DIR3… Une fonction ou une civilité inconnue, une naissance future, un lieu et un département qui ne s'accordent pas passent le champ en rouge.", false,
+                    // Lot 37 du plan-0b5d53ce (08/12/2026) : les dirigeants (ETP_DIRIGEANTS_PC ; DepotsPcV2.DirigeantsAsync / EcrireDirigeantsAsync).
+                    Champ.Zone("Organes ajoutés"), Champ.Zone("Fins de mission"), Champ.Zone("Dirigeants"), Champ.Zone("Dirigeants retirés")),
                 // Lot 8 du plan-0b5d53ce (03/12/2026) : le certificat, l'evenement a venir automatique et la facture au compte PC
                 // (DepotsPcV2.cs : CertificatPrevuAsync, FuturLieAsync, PreparerFactureAsync ; FacturationV2.cs pour les champs de facture).
-                Marche("Événement survenu", "Un dépôt PC est obligatoire sur chaque événement survenu : seuls les codes avec dépôt PC sont proposés ; le numéro de dépôt est attribué à l'enregistrement. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée ; cochez « Sans certificat de dépôt » pour le retirer. Un code à mention pose son texte, la mention d'office au RCS et l'envoi Banque de France ; « Texte de la mention d'office » remplace le texte calculé (à saisir quand il reste à compléter). Une pièce numérisée déposée par un organe : sa fonction (« LIQ », ou « LIQ ABRÉGÉ » s'ils sont plusieurs) dans « Déposant de la pièce numérisée », à qui le certificat est adressé ; vide, le certificat est un document interne. D'autres destinataires de la procédure (le débiteur « PC », un dirigeant « DIR », un créancier « CREAN »…) dans « Autres destinataires du certificat », un par ligne (« CODE/valeur » s'ils sont plusieurs) : chacun reçoit son certificat.", true,
+                Marche("Événement survenu", "Un dépôt PC est obligatoire sur chaque événement survenu : seuls les codes avec dépôt PC sont proposés ; le numéro de dépôt est attribué à l'enregistrement. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée ; cochez « Sans certificat de dépôt » pour le retirer. Un code à mention pose son texte, la mention d'office au RCS et l'envoi Banque de France ; « Texte de la mention d'office » remplace le texte calculé (à saisir quand il reste à compléter). Un code à publicité JAL pose sa publicité : « Journal d'annonces légales » (à saisir quand plusieurs journaux sont actifs) et « Texte de la publicité JAL » qui remplace le texte calculé. Une pièce numérisée déposée par un organe : sa fonction (« LIQ », ou « LIQ ABRÉGÉ » s'ils sont plusieurs) dans « Déposant de la pièce numérisée », à qui le certificat est adressé ; vide, le certificat est un document interne. D'autres destinataires de la procédure (le débiteur « PC », un dirigeant « DIR », un créancier « CREAN »…) dans « Autres destinataires du certificat », un par ligne (« CODE/valeur » s'ils sont plusieurs) : chacun reçoit son certificat.", true,
                     "Code de l'événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"),
-                    Champ.Zone("Texte de la mention d'office"), "Déposant de la pièce numérisée", Champ.Zone("Autres destinataires du certificat")),
+                    Champ.Zone("Texte de la mention d'office"), "Déposant de la pièce numérisée", Champ.Zone("Autres destinataires du certificat"),
+                    "Journal d'annonces légales", Champ.Zone("Texte de la publicité JAL")),
                 Marche("Événement à venir", "Créé tout seul à l'enregistrement quand le code de l'événement en prévoit un (son délai PC). Pour en ajouter à la main : un par ligne, son code puis sa date au plus tard (« 2RAP 15/06/2026 ») ; un code inconnu ou une ligne illisible passe le champ en rouge.", false,
                     Champ.Zone("Événement à venir")),
                 Marche("Facturation", "Une procédure au forfait n'est pas facturée. Sinon, les articles de l'événement (selon ses conditions : hors forfait, salariés, organes…) au compte de la procédure, avec son tiers payeur ; un événement sans article n'est pas facturé. Client à facturer : vide, le compte PC ; Articles : saisis, un par ligne (« code » ou « code x quantité »), ils remplacent ceux de l'événement. Encaissement : le mode, le montant (vide : le total). « Sans facture » : comme le bouton Facturation relâché de RIG v2.", false,
@@ -375,8 +397,10 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 Marche("Numéro de PC", "Obligatoire : une étape sans numéro bloque la validation (« PC manquante »).", true,
                     "Numéro de PC"),
                 // Lot 5 (26/11/2026) : codes avec depot PC (ETP_DEPPCM.cs:49). Creer : EcrivainDepotsPcEnMasse.cs, une etape par geste.
-                Marche("Événement", "Code de l'événement (avec dépôt PC) et date. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée.", true,
-                    "Code événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"), "Déposant de la pièce numérisée"),
+                // Lot 37 du plan-0b5d53ce (08/12/2026) : la publicite JAL de l'evenement (ETP_DEPPCM.cs:50 ; DepotsPcV2.PubliciteJalAsync).
+                Marche("Événement", "Code de l'événement (avec dépôt PC) et date. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée. Un code à publicité JAL pose sa publicité au texte calculé ; « Journal d'annonces légales » à saisir quand plusieurs journaux sont actifs.", true,
+                    "Code événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"), "Déposant de la pièce numérisée",
+                    "Journal d'annonces légales"),
                 Marche("Doublon", "Même numéro, même code et même date déjà déposés : un avertissement dans le compte rendu, comme RIG v2.", false,
                     "Contrôle de doublon"),
                 // Lot 8 du plan-0b5d53ce (03/12/2026) : la facture de chaque PC (OPE_FACTU_MASSE) et la liste LDEPPCM (DepotsPcV2.cs).
