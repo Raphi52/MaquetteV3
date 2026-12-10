@@ -51,11 +51,15 @@
 // valeur connue qui ne part pas ; vide : un tiret qui ouvre le champ au clic) dont l'icone du canal est l'interrupteur. L'Impression
 // qui part porte le choix Simple · LR · LRAR (geste « editionModifier », champ `mode` ; pas en `integre`, la commande web l'ignore).
 // Un canal sans aucune adresse ni coche dans le document se replie en « + », qu'un clic rouvre jusqu'au document suivant.
+// LES « + » A DROITE ET LE SEPARATEUR (demandes du 10/12/2026, conv-2446, plan-b3a40c25 lot 4) : les colonnes repliees passent
+// apres les ouvertes, juste avant la corbeille ; entre deux colonnes ouvertes de l'en-tete, un separateur (PoigneeColonne) donne a
+// celle de gauche ce qu'il prend a sa voisine. Ces largeurs valent par canal tant que le panneau est monte, sans passer par le C#.
 
 import { Fragment, useId, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
 import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
+import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { Saisie } from '../session'
 import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere'
 import type {
@@ -113,6 +117,18 @@ export const CANAUX: readonly Canal[] = [
   { code: 'trib', nom: 'Tribunal digital', mot: 'tribunal',
     icone: icone(<><path d="M3.5 9.5h17L12 4z"></path><path d="M6 10v7M10 10v7M14 10v7M18 10v7M3.5 19.5h17"></path></>) },
 ]
+
+/** Une colonne que le separateur de l'en-tete regle : le destinataire, ou un canal ouvert. */
+type CleColonne = 'dest' | CodeCanal
+/** La largeur d'origine de chaque colonne ouverte : un minimum lisible, puis sa part (fr) de la place qui reste. Une colonne repliee
+ *  prend 34 px, la corbeille 76 px. */
+const LARGEURS: Record<CleColonne, { min: number, part: number }> = {
+  dest: { min: 170, part: 1.1 }, imp: { min: 250, part: 1.4 }, cof: { min: 150, part: 1 }, mel: { min: 170, part: 1.1 }, trib: { min: 140, part: .8 },
+}
+/** La part d'une colonne : celle que l'agent a reglee, sinon celle d'origine. */
+const partDe = (parts: Partial<Record<CleColonne, number>>, cle: CleColonne) => parts[cle] ?? LARGEURS[cle].part
+/** Une part a quatre decimales : le gabarit de la grille reste lisible. */
+const arrondi = (part: number) => Math.round(part * 10000) / 10000
 
 /** Le « + » d'une colonne repliee. */
 const PLUS = <svg className="rig-editions__plus" viewBox="0 0 24 24" aria-hidden="true" {...trait}><path d="M12 5v14M5 12h14"></path></svg>
@@ -181,6 +197,12 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   // Le document que l'agent a choisi dans la liste (null : le premier), et les colonnes repliees qu'il a rouvertes pour un document.
   const [choisi, poserChoisi] = useState<string | null>(null)
   const [rouvertes, poserRouvertes] = useState<{ document: string, canaux: readonly CodeCanal[] }>({ document: '', canaux: [] })
+  // Les parts que l'agent a donnees aux colonnes avec les separateurs, par canal (pas par document), et la cellule d'en-tete de
+  // chaque colonne ouverte : le separateur y lit la largeur rendue au debut de son geste.
+  const [parts, poserParts] = useState<Partial<Record<CleColonne, number>>>({})
+  const cellules: Record<CleColonne, RefObject<HTMLDivElement | null>> = {
+    dest: useRef(null), imp: useRef(null), cof: useRef(null), mel: useRef(null), trib: useRef(null),
+  }
   // Les lignes du tableau (retirees comprises : elles restent jusqu'a Envoyer, qui les supprime), et celles qui partiront.
   const lignes = editions.filter((e) => !e.estGroupe).length
   const nombre = editions.filter((e) => !e.estGroupe && !e.retiree).length
@@ -199,6 +221,39 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   // fix-ok: cause mesuree (Editions.test.tsx:900 rouge) -- une colonne rouverte restait ouverte au retour sur le document : les rouvertes valent pour UN document.
   const ouvertes = affiche !== undefined && rouvertes.document === affiche.nom ? rouvertes.canaux : []
   const repliees = affiche === undefined ? [] : CANAUX.filter((c) => !ouvertes.includes(c.code) && sansAdresse(affiche.lignes, c.code))
+  // L'ordre des colonnes, en-tete, lignes et grille ensemble : les ouvertes dans l'ordre des canaux, puis les « + » des repliees,
+  // toujours a droite, juste avant la corbeille (capture de l'utilisateur du 10/12/2026, demande-plus-a-droite.png).
+  const deplies = CANAUX.filter((c) => !repliees.includes(c))
+  const colonnes = [...deplies, ...repliees]
+  const reglables: CleColonne[] = ['dest', ...deplies.map((c) => c.code)]
+  const gabarit = [
+    ...reglables.map((cle) => `minmax(${LARGEURS[cle].min}px, ${partDe(parts, cle)}fr)`), ...repliees.map(() => '34px'), '76px',
+  ].join(' ')
+  // Le separateur entre deux colonnes ouvertes : la largeur qu'il donne a celle de gauche est prise a sa voisine de droite (ou
+  // rendue), sans passer sous le minimum de celle-ci ; la somme de leurs parts ne bouge pas, les autres colonnes non plus. Leur
+  // largeur rendue convertit les pixels en parts. Double-clic (null) : les largeurs d'origine de toutes les colonnes.
+  const regler = (gauche: CleColonne, droite: CleColonne) => (largeur: number | null) => {
+    if (largeur === null) { poserParts({}); return }
+    const paire = (cellules[gauche].current?.getBoundingClientRect().width ?? 0) + (cellules[droite].current?.getBoundingClientRect().width ?? 0)
+    // Rien de rendu (panneau sans mise en page) : aucune largeur a partager.
+    if (paire <= 0) return
+    const voulue = Math.min(largeur, paire - LARGEURS[droite].min)
+    poserParts((p) => {
+      const somme = partDe(p, gauche) + partDe(p, droite)
+      const part = arrondi(somme * voulue / paire)
+      return { ...p, [gauche]: part, [droite]: arrondi(somme - part) }
+    })
+  }
+  const nomColonne = (cle: CleColonne) => cle === 'dest' ? 'Destinataire' : CANAUX.find((c) => c.code === cle)!.nom
+  // Un separateur au bord droit de chaque colonne ouverte qui a une colonne ouverte a sa droite : ni sur un « + », ni sur la corbeille.
+  const separateurs = reglables.slice(0, -1).map((gauche, i) => {
+    const droite = reglables[i + 1]!
+    return (
+      <PoigneeColonne key={gauche} className={`rig-editions__separateur rig-editions__separateur--${i + 1}`}
+                      libelle={'Redimensionner la colonne ' + nomColonne(gauche)} colonne={cellules[gauche]}
+                      min={LARGEURS[gauche].min} resteMin={LARGEURS[droite].min} changer={regler(gauche, droite)} />
+    )
+  })
   // Un autre document : ses colonnes vides sont repliees de nouveau.
   const choisir = (nom: string) => {
     poserChoisi(nom)
@@ -290,15 +345,15 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                 {repliees.map((c) => <span key={c.code} className="rig-editions__note">{c.icone}{c.nom} : aucune adresse, colonne repliée</span>)}
               </div>
             )}
-            <div className={'rig-editions__tableau' + repliees.map((c) => ' rig-editions__tableau--repli-' + c.code).join('')}
-                 role="table" aria-label="Éditions à envoyer">
+            <div className="rig-editions__tableau" role="table" aria-label="Éditions à envoyer"
+                 style={{ '--rig-editions-cols': gabarit } as CSSProperties}>
               {affiche === undefined
                 ? <div className="rig-suivi__vide">{vide}</div>
                 : (
                   <>
                     <div className="rig-editions__rang rig-editions__rang--tete" role="row">
-                      <div className="rig-editions__titre" role="columnheader">Destinataire</div>
-                      {CANAUX.map((c) => {
+                      <div ref={cellules.dest} className="rig-editions__titre" role="columnheader">Destinataire</div>
+                      {colonnes.map((c) => {
                         if (repliees.includes(c)) {
                           return (
                             <div key={c.code} className="rig-editions__repli" role="columnheader" aria-label={c.nom}>
@@ -311,7 +366,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                         }
                         const total = affiche.lignes.filter(({ e }) => !e.retiree && etatCanal(e, c.code).coche).length
                         return (
-                          <div key={c.code} className="rig-editions__colonne" role="columnheader">
+                          <div key={c.code} ref={cellules[c.code]} className="rig-editions__colonne" role="columnheader">
                             {c.icone}
                             <span className="rig-editions__colonne-nom">{c.nom}</span>
                             <b className="rig-editions__total" title={`${c.nom} : ${nombreEditions(total)}`}>{total}</b>
@@ -320,6 +375,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       })}
                       {/* La colonne de la corbeille (ou de « Retablir ») : sans titre. */}
                       <div role="columnheader" aria-label="Retirer ou rétablir"></div>
+                      {separateurs}
                     </div>
                     {affiche.lignes.map(({ e, ligne }) => {
                       const [nomSeul, qualite] = nomEtQualite(e.destinataire)
@@ -333,8 +389,8 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                             </span>
                             {qualite !== null && <span className="rig-editions__qualite">{qualite}</span>}
                           </div>
-                          {/* La case d'une colonne repliee reste, vide : les colonnes restent alignees. */}
-                          {CANAUX.map((c) => (
+                          {/* La case d'une colonne repliee reste, vide, a la place de son « + » : les colonnes restent alignees. */}
+                          {colonnes.map((c) => (
                             <div key={c.code} className="rig-editions__case" role="cell">
                               {!repliees.includes(c) && (
                                 <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}

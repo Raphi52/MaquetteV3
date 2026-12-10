@@ -901,14 +901,15 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
 
   it('une colonne sans adresse ni coche dans le document se replie en « + » ; un clic la rouvre ; changer de document la replie de nouveau', () => {
     const { container, gestes } = rendre(lignes)
-    const tableau = () => container.querySelector('.rig-editions__tableau')!
+    // La grille : une colonne repliee prend 34 px, a droite des colonnes ouvertes.
+    const gabarit = () => (container.querySelector('.rig-editions__tableau') as HTMLElement).style.getPropertyValue('--rig-editions-cols')
     const replis = () => [...container.querySelectorAll('.rig-editions__repli button')].map((b) => b.getAttribute('title'))
     const notes = () => [...container.querySelectorAll('.rig-editions__note')].map((n) => n.textContent)
     // Notification : ni MARTIN ni SERRANO n'ont de tribunal digital ; le courriel connu de SERRANO garde sa colonne.
     expect(replis()).toEqual(['Tribunal digital : aucune adresse — cliquer pour ouvrir la colonne'])
     expect(container.querySelector('.rig-editions__repli svg')).not.toBeNull()
     expect(notes()).toEqual(['Tribunal digital : aucune adresse, colonne repliée'])
-    expect(tableau().className).toBe('rig-editions__tableau rig-editions__tableau--repli-trib')
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.4fr) minmax(150px, 1fr) minmax(170px, 1.1fr) 34px 76px')
     expect(interrupteurs(rangs(container)[1]!)).toEqual([
       'Impression pour Me SERRANO Philippe (Liquidateur judiciaire)', 'Coffre-fort pour Me SERRANO Philippe (Liquidateur judiciaire)',
       'Courriel pour Me SERRANO Philippe (Liquidateur judiciaire)',
@@ -916,14 +917,14 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     // La case de la colonne repliee reste, vide : les colonnes restent alignees.
     expect(rangs(container)[1]!.children).toHaveLength(6)
     fireEvent.click(container.querySelector('.rig-editions__repli button')!)
-    expect([replis(), notes(), tableau().className]).toEqual([[], [], 'rig-editions__tableau'])
+    expect([replis(), notes(), gabarit()]).toEqual([[], [], 'minmax(170px, 1.1fr) minmax(250px, 1.4fr) minmax(150px, 1fr) minmax(170px, 1.1fr) minmax(140px, 0.8fr) 76px'])
     expect(interrupteurs(rangs(container)[1]!)).toHaveLength(4)
     // Avis au BODACC : un tribunal digital connu, ni coffre-fort ni courriel.
     fireEvent.click(documents(container)[1]!)
     expect(replis()).toEqual([
       'Coffre-fort : aucune adresse — cliquer pour ouvrir la colonne', 'Courriel : aucune adresse — cliquer pour ouvrir la colonne',
     ])
-    expect(tableau().className).toBe('rig-editions__tableau rig-editions__tableau--repli-cof rig-editions__tableau--repli-mel')
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.4fr) minmax(140px, 0.8fr) 34px 34px 76px')
     // Facture : le courriel coche sans adresse garde sa colonne, les trois autres se replient.
     fireEvent.click(documents(container)[2]!)
     expect(interrupteurs(rangs(container)[0]!)).toEqual(['Courriel pour SCI DU PARC'])
@@ -931,6 +932,84 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     fireEvent.click(documents(container)[0]!)
     expect(replis()).toEqual(['Tribunal digital : aucune adresse — cliquer pour ouvrir la colonne'])
     expect(gestes()).toEqual([])
+  })
+
+  // Les « + » TOUJOURS A DROITE (demande du 10/12/2026, conv-2446, capture demande-plus-a-droite.png) : les colonnes ouvertes dans
+  // l'ordre des canaux, puis les repliees dans le meme ordre, puis la corbeille ; en-tete, cases et gabarit de la grille ensemble.
+  it('les colonnes repliées passent à droite, avant la corbeille : en-tête, cases de chaque ligne et grille dans le même ordre', () => {
+    const courriel: LigneEdition[] = [
+      groupe('Processus : RCS', 0),
+      edition('M. DURAND Luc (Gérant)', 'Publicite RCS', { imprimer: false, imprimante: '', detail: { ...vide, courriel: 'durand@sarl.fr' } }),
+      edition('SARL DURAND', 'Publicite RCS', { imprimer: false, imprimante: '', envoiParMail: true, detail: { ...vide, courriel: 'compta@sarl.fr' } }),
+    ]
+    const { container } = rendre(courriel)
+    const tete = () => [...container.querySelectorAll('.rig-editions__rang--tete [role="columnheader"]')].map((h) =>
+      h.classList.contains('rig-editions__repli') ? '+ ' + h.getAttribute('aria-label')
+        : h.querySelector('.rig-editions__colonne-nom')?.textContent ?? (h.textContent || h.getAttribute('aria-label')))
+    // Chaque case d'une ligne : le canal de son interrupteur, vide pour une colonne repliee.
+    const cases = (r: Element) => [...r.children].map((c) => c.getAttribute('role') !== 'cell' ? c.className
+      : c.classList.contains('rig-editions__case') ? c.querySelector('[role="switch"]')?.getAttribute('aria-label')?.split(' pour ')[0] ?? ''
+        : c.className)
+    const gabarit = () => (container.querySelector('.rig-editions__tableau') as HTMLElement).style.getPropertyValue('--rig-editions-cols')
+    expect(tete()).toEqual(['Destinataire', 'Courriel', '+ Impression', '+ Coffre-fort', '+ Tribunal digital', 'Retirer ou rétablir'])
+    expect(rangs(container).map(cases)).toEqual([
+      ['rig-editions__qui', 'Courriel', '', '', '', 'rig-editions__geste'],
+      ['rig-editions__qui', 'Courriel', '', '', '', 'rig-editions__geste'],
+    ])
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(170px, 1.1fr) 34px 34px 34px 76px')
+    // Rouvert, le Coffre-fort reprend sa place parmi les colonnes ouvertes, devant le Courriel ; les « + » restent a droite.
+    fireEvent.click(container.querySelector('.rig-editions__repli[aria-label="Coffre-fort"] button')!)
+    expect(tete()).toEqual(['Destinataire', 'Coffre-fort', 'Courriel', '+ Impression', '+ Tribunal digital', 'Retirer ou rétablir'])
+    expect(cases(rangs(container)[0]!)).toEqual(['rig-editions__qui', 'Coffre-fort', 'Courriel', '', '', 'rig-editions__geste'])
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(150px, 1fr) minmax(170px, 1.1fr) 34px 34px 76px')
+  })
+
+  // LE SEPARATEUR DE COLONNE (demande du 10/12/2026, conv-2446) : entre deux colonnes ouvertes de l'en-tete, il donne a celle de
+  // gauche ce qu'il prend a sa voisine de droite, chacune bornee a sa largeur minimale ; double-clic, les largeurs d'origine.
+  it("le séparateur entre deux colonnes ouvertes : la flèche Droite élargit sa colonne et rétrécit la voisine d'autant ; double-clic, les largeurs d'origine", () => {
+    const { container } = rendre(lignes)
+    const separateurs = () => [...container.querySelectorAll('.rig-editions__rang--tete [role="separator"]')] as HTMLElement[]
+    const gabarit = () => (container.querySelector('.rig-editions__tableau') as HTMLElement).style.getPropertyValue('--rig-editions-cols')
+    // jsdom ne mesure rien : chaque boite rend la largeur qu'on lui donne (1 fr = 200 px ici).
+    const largeur = (el: Element, px: number) => {
+      el.getBoundingClientRect = () => ({ width: px, height: 0, top: 0, left: 0, right: px, bottom: 0, x: 0, y: 0, toJSON: () => ({}) })
+    }
+    const mesurer = () => {
+      const [dest, imp, cof, mel] = [...container.querySelectorAll('.rig-editions__rang--tete [role="columnheader"]')]
+      ;[[dest, 220], [imp, 280], [cof, 200], [mel, 220]].forEach(([el, px]) => largeur(el as Element, px as number))
+      largeur(container.querySelector('.rig-editions__rang--tete')!, 1200)
+      separateurs().forEach((s) => largeur(s, 6))
+    }
+    // Notification : Impression, Coffre-fort et Courriel ouverts, le Tribunal digital replie. Pas de separateur sur le « + » ni la
+    // corbeille : le dernier est celui du Coffre-fort, entre lui et le Courriel.
+    expect(separateurs().map((s) => [s.getAttribute('aria-label'), s.getAttribute('aria-orientation'), s.tabIndex])).toEqual([
+      ['Redimensionner la colonne Destinataire', 'vertical', 0],
+      ['Redimensionner la colonne Impression', 'vertical', 0],
+      ['Redimensionner la colonne Coffre-fort', 'vertical', 0],
+    ])
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.4fr) minmax(150px, 1fr) minmax(170px, 1.1fr) 34px 76px')
+    // Chacun au bord droit de SA colonne : hors du flux, une ligne de fin « auto » vaudrait le bord de l'en-tete, et tous les
+    // separateurs s'empilaient a droite de la corbeille (capture du bureau cache, 10/12/2026).
+    expect(separateurs().map((s) => s.className)).toEqual([1, 2, 3].map((n) => `rig-editions__separateur rig-editions__separateur--${n}`))
+    for (const n of [1, 2, 3, 4]) expect(css()).toContain(`.rig-editions__separateur--${n} { grid-column: ${n} / span 1; }`)
+    mesurer()
+    // Impression 280 + 16 = 296 px, Coffre-fort 200 - 16 = 184 px : les autres colonnes ne bougent pas.
+    fireEvent.keyDown(separateurs()[1]!, { key: 'ArrowRight' })
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.48fr) minmax(150px, 0.92fr) minmax(170px, 1.1fr) 34px 76px')
+    // Glisser bien plus loin : le Coffre-fort s'arrete a ses 150 px (480 - 150 = 330 px a l'Impression) ; dans l'autre sens,
+    // l'Impression s'arrete a ses 250 px.
+    fireEvent.pointerDown(separateurs()[1]!, { clientX: 500, button: 0, pointerId: 1 })
+    fireEvent.pointerMove(separateurs()[1]!, { clientX: 1000 })
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.65fr) minmax(150px, 0.75fr) minmax(170px, 1.1fr) 34px 76px')
+    fireEvent.pointerMove(separateurs()[1]!, { clientX: 0 })
+    fireEvent.pointerUp(separateurs()[1]!)
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.25fr) minmax(150px, 1.15fr) minmax(170px, 1.1fr) 34px 76px')
+    // La largeur vaut pour le canal, pas pour le document : sur l'Avis au BODACC, l'Impression la garde.
+    fireEvent.click(documents(container)[1]!)
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.25fr) minmax(140px, 0.8fr) 34px 34px 76px')
+    fireEvent.click(documents(container)[0]!)
+    fireEvent.doubleClick(separateurs()[0]!)
+    expect(gabarit()).toBe('minmax(170px, 1.1fr) minmax(250px, 1.4fr) minmax(150px, 1fr) minmax(170px, 1.1fr) 34px 76px')
   })
 
   it("l'Impression qui part porte Simple · LR · LRAR, collé à sa pastille, le cran de son mode actif ; un autre cran remonte son `mode`", () => {

@@ -4245,18 +4245,12 @@
 .rig-editions__note .rig-editions__icone { width: 12px; height: 12px; }
 /* LE TABLEAU « CONFORT » (/draft du 03/12/2026, conv-2338) : une ligne par destinataire, une
    colonne par canal ; lignes de 48 px, champs de 30 px, valeurs en police normale. La carte de
-   l'habillage (plus bas) lui donnerait ses 10 px : d'ou les deux classes. */
+   l'habillage (plus bas) lui donnerait ses 10 px : d'ou les deux classes. Le gabarit des colonnes, --rig-editions-cols, est pose
+   par Editions.tsx sur le tableau : les colonnes ouvertes (largeur minimale, part du reste reglee au separateur), puis 34 px par
+   colonne repliee, toujours a droite, puis 76 px pour la corbeille (plan-b3a40c25 lot 4). */
 .rig-vged__editions .rig-editions__tableau {
-  --rig-editions-imp: minmax(250px, 1.4fr); --rig-editions-cof: minmax(150px, 1fr);
-  --rig-editions-mel: minmax(170px, 1.1fr); --rig-editions-trib: minmax(140px, .8fr);
-  --rig-editions-cols: minmax(170px, 1.1fr) var(--rig-editions-imp) var(--rig-editions-cof) var(--rig-editions-mel) var(--rig-editions-trib) 76px;
   flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 4px 4px 0;
 }
-/* Une colonne repliee (aucune adresse ni coche dans le document) : la place de son « + ». */
-.rig-vged__editions .rig-editions__tableau--repli-imp { --rig-editions-imp: 34px; }
-.rig-vged__editions .rig-editions__tableau--repli-cof { --rig-editions-cof: 34px; }
-.rig-vged__editions .rig-editions__tableau--repli-mel { --rig-editions-mel: 34px; }
-.rig-vged__editions .rig-editions__tableau--repli-trib { --rig-editions-trib: 34px; }
 /* flex: none : la carte range ses rangs en colonne et les aurait serres a sa hauteur -- l'en-tete,
    sans hauteur minimale, tombait a zero et passait sur la premiere ligne (capture du 03/12/2026). */
 .rig-editions__rang {
@@ -4283,6 +4277,25 @@
   display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 2px;
   font-size: 11.5px; color: var(--rig-texte-2); white-space: nowrap;
 }
+/* LE SEPARATEUR d'une colonne ouverte de l'en-tete (demande du 10/12/2026, conv-2446) : place par sa classe sur la colonne qu'il
+   regle (l'en-tete, colle en haut, est son bloc de reference), centre dans les 8 px qui la separent de sa voisine, sur toute la
+   hauteur de l'en-tete. Son filet n'apparait qu'au survol, au clavier et pendant le geste, sans transition. */
+.rig-editions__separateur {
+  position: absolute; top: 0; bottom: 0; right: -7px; z-index: 1; width: 6px;
+  cursor: col-resize; touch-action: none; outline: none;
+}
+/* fix-ok: cause mesuree (capture du bureau cache, 10/12/2026) -- hors du flux, « grid-column: 2 » laisse la ligne de fin a auto, qui
+   vaut le BORD de l'en-tete : tous les separateurs tombaient a droite de la corbeille. D'ou la colonne fermee : « 2 / span 1 ». */
+.rig-editions__separateur--1 { grid-column: 1 / span 1; }
+.rig-editions__separateur--2 { grid-column: 2 / span 1; }
+.rig-editions__separateur--3 { grid-column: 3 / span 1; }
+.rig-editions__separateur--4 { grid-column: 4 / span 1; }
+.rig-editions__separateur::after {
+  content: ""; position: absolute; top: 4px; bottom: 4px; left: 2px; width: 2px; border-radius: 1px;
+  background: var(--rig-accent); opacity: 0;
+}
+.rig-editions__separateur:hover::after, .rig-editions__separateur:focus-visible::after,
+.rig-editions__separateur:active::after { opacity: 1; }
 .rig-editions__colonne > .rig-editions__icone { flex: none; color: var(--rig-accent); }
 .rig-editions__colonne-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rig-editions__icone { width: 14px; height: 14px; }
