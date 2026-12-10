@@ -1,0 +1,214 @@
+// Ecran PROC_VISIBILITE_RECHERCHE « Qui voit quoi » : ecran NEUF de la V3 (pilote plan-d1422f81, lot 4, 10/12/2026 ; mode
+// d'emploi : docs/recherche-nationale.md). RIG v2 n'a pas de recherche dans les autres greffes, donc pas d'ecran a lui.
+//
+// La grille des regles de la recherche « Dans tous les greffes » : une ligne par greffe QUI CHERCHE, une colonne par greffe VU.
+// Chaque case a deux cases a cocher, « RCS » (entreprises, etablissements, dirigeants) et « Procédures » (dossiers judiciaires,
+// parties), et le detail par type en la depliant. La diagonale -- son propre greffe -- est cochee et grisee : un greffe se voit
+// toujours en entier. « Toute la ligne » et « Toute la colonne » donnent le meme reglage a toutes les cases d'un greffe. Qui a
+// regle une case, et quand, est dans son infobulle.
+//
+// Le SERVEUR decide de tout (Pont/EcranVisibiliteRecherche.cs, route /recherche/visibilite) : qui peut modifier (comptes
+// d'Amitel et administrateurs ; les autres voient la grille grisee, avec la regle), ce qu'une regle peut dire, le journal des
+// gestes. Chaque clic est enregistre aussitot ; un refus du serveur s'affiche avec son motif, la grille relue telle qu'elle est.
+
+import { useCallback, useEffect, useState } from 'react'
+import { appeler } from '../pont'
+
+/** Ce qu'un greffe voit d'un autre (Contrats/Socle/RechercheNationale.cs, RegleVisibilite). */
+export interface RegleVisibilite {
+  quiCherche: string
+  vu: string
+  types: string[]
+  modifiePar: string
+  /** UTC, montree a l'heure du poste. */
+  modifieLe: string
+}
+
+/** Un groupe de types coche d'un coup : « RCS », « Procédures ». */
+export interface FamilleTypes { nom: string; types: string[] }
+
+export interface MatriceVisibilite {
+  greffes: string[]
+  regles: RegleVisibilite[]
+  familles: FamilleTypes[]
+  peutModifier: boolean
+  quiPeutModifier: string
+}
+
+/** Une paire a regler (le corps du PUT). */
+export interface ReglageVisibilite { quiCherche: string; vu: string; types: string[] }
+
+export interface VueVisibilite {
+  etat: 'pret' | 'sans-serveur' | 'indisponible'
+  motif: string | null
+  matrice: MatriceVisibilite | null
+  refus: string | null
+}
+
+/** Le nom d'un type de fiche de l'index, en toutes lettres. */
+export const LIBELLE_TYPE: Record<string, string> = {
+  entreprise: 'Entreprises',
+  etablissement: 'Établissements',
+  dirigeant: 'Dirigeants',
+  dossier_judiciaire: 'Dossiers judiciaires',
+  partie: 'Parties',
+}
+
+/** L'infobulle d'une case : qui l'a reglee et quand, ou qu'elle ne l'a jamais ete. */
+export function infobulle(regle: RegleVisibilite | undefined): string {
+  if (!regle) return 'Jamais réglée : ce greffe ne voit rien de l\'autre.'
+  const quand = new Date(regle.modifieLe).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+  return `Réglée par ${regle.modifiePar} le ${quand}`
+}
+
+/** Une case a cocher qui sait dire « en partie » (quelques types d'un groupe seulement). */
+function Coche({ libelle, coche, partiel, inactif, onChange }: {
+  libelle: string; coche: boolean; partiel?: boolean; inactif: boolean; onChange?: () => void
+}) {
+  return (
+    <label className="rig-visibilite__coche">
+      <input type="checkbox" checked={coche} disabled={inactif} onChange={onChange}
+             ref={(el) => { if (el) el.indeterminate = !coche && !!partiel }} />
+      {libelle}
+    </label>
+  )
+}
+
+function Case({ quiCherche, vu, regle, familles, inactif, deplie, onDeplier, onRegler }: {
+  quiCherche: string; vu: string; regle: RegleVisibilite | undefined; familles: FamilleTypes[]
+  inactif: boolean; deplie: boolean; onDeplier: () => void; onRegler: (types: string[]) => void
+}) {
+  if (quiCherche === vu)
+    return (
+      <td className="rig-visibilite__case rig-visibilite__case--soi" title="Son propre greffe : toujours visible en entier.">
+        {familles.map((f) => <Coche key={f.nom} libelle={f.nom} coche inactif />)}
+      </td>
+    )
+  const types = regle?.types ?? []
+  const basculer = (liste: string[], tous: boolean) =>
+    onRegler(tous ? types.filter((t) => !liste.includes(t)) : [...types, ...liste.filter((t) => !types.includes(t))])
+  return (
+    <td className="rig-visibilite__case" title={infobulle(regle)} aria-label={`${quiCherche} voit ${vu}`}>
+      {familles.map((f) => {
+        const vus = f.types.filter((t) => types.includes(t)).length
+        return <Coche key={f.nom} libelle={f.nom} coche={vus === f.types.length} partiel={vus > 0} inactif={inactif}
+                      onChange={() => basculer(f.types, vus === f.types.length)} />
+      })}
+      <button className="rig-visibilite__deplier" aria-expanded={deplie} onClick={onDeplier}
+              title={deplie ? 'Replier le détail' : 'Le détail par type de fiche'}>{deplie ? '▾' : '▸'} Détail</button>
+      {deplie && (
+        <div className="rig-visibilite__detail">
+          {familles.flatMap((f) => f.types).map((t) => (
+            <Coche key={t} libelle={LIBELLE_TYPE[t] ?? t} coche={types.includes(t)} inactif={inactif}
+                   onChange={() => basculer([t], types.includes(t))} />
+          ))}
+        </div>
+      )}
+    </td>
+  )
+}
+
+/** Le reglage commun d'une ligne ou d'une colonne : les groupes coches, appliques a toutes ses cases hors diagonale. */
+function ToutUnGreffe({ sens, greffe, familles, inactif, onAppliquer }: {
+  sens: 'ligne' | 'colonne'; greffe: string; familles: FamilleTypes[]; inactif: boolean; onAppliquer: (types: string[]) => void
+}) {
+  const [ouvert, setOuvert] = useState(false)
+  const [choisis, setChoisis] = useState<string[]>([])
+  const titre = sens === 'ligne' ? 'Toute la ligne' : 'Toute la colonne'
+  return (
+    <span className="rig-visibilite__tout">
+      <button className="rig-bouton rig-bouton--plat" disabled={inactif} aria-expanded={ouvert}
+              aria-label={`${titre} ${greffe}`} onClick={() => setOuvert(!ouvert)}>{titre}…</button>
+      {ouvert && (
+        <span className="rig-visibilite__tout-choix" role="group" aria-label={`${titre} ${greffe}`}>
+          {familles.map((f) => (
+            <Coche key={f.nom} libelle={f.nom} coche={choisis.includes(f.nom)} inactif={false}
+                   onChange={() => setChoisis(choisis.includes(f.nom) ? choisis.filter((c) => c !== f.nom) : [...choisis, f.nom])} />
+          ))}
+          <button className="rig-bouton rig-bouton--fort"
+                  onClick={() => { onAppliquer(familles.filter((f) => choisis.includes(f.nom)).flatMap((f) => f.types)); setOuvert(false) }}>
+            Appliquer
+          </button>
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function EcranVisibiliteRecherche() {
+  const [vue, setVue] = useState<VueVisibilite | null>(null)
+  const [enCours, setEnCours] = useState(false)
+  // Les cases depliees (« QUI>VU »).
+  const [deplies, setDeplies] = useState<string[]>([])
+
+  const lire = useCallback(() => {
+    let perime = false
+    void appeler<VueVisibilite>('EcranVisibiliteRecherche.Lire').then((v) => { if (!perime) setVue(v) })
+    return () => { perime = true }
+  }, [])
+  useEffect(() => lire(), [lire])
+
+  const regler = (reglages: ReglageVisibilite[]) => {
+    if (reglages.length === 0) return
+    setEnCours(true)
+    void appeler<VueVisibilite>('EcranVisibiliteRecherche.Modifier', reglages).then((v) => { setVue(v); setEnCours(false) })
+  }
+
+  const m = vue?.matrice ?? null
+  const inactif = enCours || !m?.peutModifier
+  const regleDe = (q: string, v: string) => m?.regles.find((r) => r.quiCherche === q && r.vu === v)
+  const deplier = (cle: string) => setDeplies(deplies.includes(cle) ? deplies.filter((d) => d !== cle) : [...deplies, cle])
+
+  return (
+    <section className="rig-visibilite">
+      <div className="rig-kicker">Qui voit quoi</div>
+      <p className="rig-visibilite__aide">
+        La recherche « Dans tous les greffes » : ce que chaque greffe <b>qui cherche</b> (en ligne) voit des autres
+        greffes (en colonne). Sans réglage, un greffe ne voit que lui-même. La prévention n'est jamais visible.
+      </p>
+      {vue === null && <p className="rig-vide">Lecture des règles…</p>}
+      {vue && vue.etat !== 'pret' && <p className="rig-visibilite__alerte" role="alert">{vue.motif}</p>}
+      {m && !m.peutModifier && (
+        <p className="rig-visibilite__note">Lecture seule : seul {m.quiPeutModifier} modifie ces règles.</p>
+      )}
+      {vue?.refus && <p className="rig-visibilite__alerte" role="alert">{vue.refus}</p>}
+      {m && (
+        <div className="rig-visibilite__cadre">
+          <table className="rig-visibilite__grille" aria-label="Qui voit quoi">
+            <thead>
+              <tr>
+                <th scope="col" className="rig-visibilite__coin">Qui cherche ↓ · voit →</th>
+                {m.greffes.map((vu) => (
+                  <th key={vu} scope="col">
+                    <span className="rig-visibilite__greffe">{vu}</span>
+                    <ToutUnGreffe sens="colonne" greffe={vu} familles={m.familles} inactif={inactif}
+                                  onAppliquer={(types) => regler(m.greffes.filter((q) => q !== vu).map((q) => ({ quiCherche: q, vu, types })))} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {m.greffes.map((q) => (
+                <tr key={q}>
+                  <th scope="row">
+                    <span className="rig-visibilite__greffe">{q}</span>
+                    <ToutUnGreffe sens="ligne" greffe={q} familles={m.familles} inactif={inactif}
+                                  onAppliquer={(types) => regler(m.greffes.filter((v) => v !== q).map((v) => ({ quiCherche: q, vu: v, types })))} />
+                  </th>
+                  {m.greffes.map((v) => (
+                    <Case key={v} quiCherche={q} vu={v} regle={regleDe(q, v)} familles={m.familles} inactif={inactif}
+                          deplie={deplies.includes(`${q}>${v}`)} onDeplier={() => deplier(`${q}>${v}`)}
+                          onRegler={(types) => regler([{ quiCherche: q, vu: v, types }])} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="rig-visibilite__actions">
+        <button className="rig-bouton" onClick={() => { setVue(null); lire() }} disabled={vue === null || enCours}>Relire</button>
+      </div>
+    </section>
+  )
+}

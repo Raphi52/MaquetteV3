@@ -42,7 +42,46 @@ public static class RoutesRechercheNationale
 
     /// <summary>L'adresse de <see cref="Greffes"/> pour le greffe de session <paramref name="greffe"/>.</summary>
     public static string GreffesPour(string greffe) => Greffes.Replace("{greffe}", Uri.EscapeDataString(greffe));
+
+    /// <summary>QUI VOIT QUOI (lot 4) : GET rend la grille des regles (<see cref="MatriceVisibilite"/>) ; PUT
+    /// (<see cref="SaisieVisibilite"/>) en remplace une ou plusieurs, et rend la grille relue. Hors de tout greffe : l'agent est
+    /// juge dans la base commune, ou vivent les regles. 403 pour un PUT d'un compte qui n'est ni d'Amitel ni administrateur ;
+    /// 400 pour une regle illisible (son propre greffe, un type ou un greffe inconnus), rien n'est ecrit ; 503 si l'index ne
+    /// repond pas (il dit quels greffes existent).</summary>
+    public const string Visibilite = "/recherche/visibilite";
 }
+
+/// <summary>Ce qu'un greffe voit d'un autre dans la recherche nationale (une ligne de soc.VisibiliteRecherche).</summary>
+/// <param name="QuiCherche">Le greffe qui cherche, tel que l'index le nomme.</param>
+/// <param name="Vu">Le greffe vu.</param>
+/// <param name="Types">Les types de fiche visibles (entreprise, etablissement, dirigeant, partie, dossier_judiciaire, dans cet
+/// ordre) ; vide = rien.</param>
+/// <param name="ModifiePar">Le dernier agent qui l'a reglee (« Prenom Nom »).</param>
+/// <param name="ModifieLe">Quand, en UTC (l'ecran la montre a l'heure du poste).</param>
+public sealed record RegleVisibilite(string QuiCherche, string Vu, IReadOnlyList<string> Types, string ModifiePar, DateTime ModifieLe);
+
+/// <summary>Un groupe de types de fiche, tel que l'ecran le coche d'un coup : « RCS » (entreprise, etablissement, dirigeant),
+/// « Procédures » (dossier judiciaire, partie).</summary>
+public sealed record FamilleTypes(string Nom, IReadOnlyList<string> Types);
+
+/// <summary>La reponse de GET et de PUT <see cref="RoutesRechercheNationale.Visibilite"/>.</summary>
+/// <param name="Greffes">Les greffes de l'index (et ceux qu'une regle nomme encore), dans l'ordre de leur nom : les lignes et
+/// les colonnes de la grille.</param>
+/// <param name="Regles">Les paires reglees ; une paire absente (hors diagonale) ne voit rien.</param>
+/// <param name="Familles">Les types de fiche, par groupe : tous les types de l'index, chacun une fois.</param>
+/// <param name="PeutModifier">L'agent qui lit peut-il modifier (compte d'Amitel ou administrateur) ?</param>
+/// <param name="QuiPeutModifier">La regle en clair, pour l'ecran d'un agent qui ne le peut pas.</param>
+public sealed record MatriceVisibilite(IReadOnlyList<string> Greffes, IReadOnlyList<RegleVisibilite> Regles,
+                                       IReadOnlyList<FamilleTypes> Familles, bool PeutModifier, string QuiPeutModifier);
+
+/// <summary>Une paire a regler : ce que <paramref name="QuiCherche"/> verra de <paramref name="Vu"/>.</summary>
+/// <param name="Types">Les types visibles (casse ignoree) ; vide = plus rien.</param>
+public sealed record ReglageVisibilite(string QuiCherche, string Vu, IReadOnlyList<string> Types);
+
+/// <summary>Le corps du PUT <see cref="RoutesRechercheNationale.Visibilite"/> : toutes les paires sont ecrites ensemble, ou
+/// aucune ; une paire deja reglee ainsi n'est pas reecrite (ni son auteur, ni le journal).</summary>
+/// <param name="Ecran">L'ecran de la saisie, ecrit au journal des gestes.</param>
+public sealed record SaisieVisibilite(IReadOnlyList<ReglageVisibilite> Regles, string? Ecran = null);
 
 /// <summary>Une fiche trouvee.</summary>
 /// <param name="Id">Identifiant dans l'index : greffe, table et cle d'origine (« RECETTE-ENTREPRISE-162567 »).</param>

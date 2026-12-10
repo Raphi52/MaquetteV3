@@ -247,23 +247,75 @@ Décision du chef du plan (10/12/2026) : le greffe qui cherche est celui de la s
 paramètre libre. La politique `agent-admis` juge l'agent dans la base de **ce** greffe ; un agent qui n'y est
 pas déclaré reçoit 403. Ce greffe voit :
 - **lui-même, en entier** ;
-- chaque greffe que la configuration lui ouvre, par paire « greffe qui cherche → greffe vu », pour tous les
-  types de fiche (`*`) ou pour certains (`entreprise,dirigeant`) ;
-- **rien d'autre** : sans réglage, aucun autre greffe. La prévention n'est jamais dans l'index.
+- de chaque autre greffe, les types de fiche que sa règle « greffe qui cherche → greffe vu » lui ouvre, dans
+  la base commune (lot 4, ci-dessous « Les règles de qui voit quoi ») ;
+- **rien d'autre** : sans règle, aucun autre greffe. La prévention n'est jamais dans l'index.
 
 Le filtre est posé dans la requête du moteur (greffe, et type quand le greffe n'est vu qu'en partie), et le
 serveur écarte encore à la sortie toute fiche qu'il ne laisse pas voir. L'écran ne décide de rien.
 
 | Réglage du serveur | Effet |
 |---|---|
-| `RechercheNationale:Visibilite:<qui cherche>:<vu>` | `*` ou une liste de types (`entreprise`, `etablissement`, `dirigeant`, `partie`, `dossier_judiciaire`). Un type inconnu ou une valeur vide empêche le serveur de démarrer, en nommant la clé |
 | `RechercheNationale:NomDansIndex:<code>` | le nom dans l'index du greffe `<code>` du catalogue. Sans lui : sa base V2 sans `RIG_` (`RIG_AMIENS` → `AMIENS`), la règle du chargement |
 | `RechercheNationale:Adresse` | le moteur, `http://127.0.0.1:9200` par défaut ; une adresse non http(s) empêche le serveur de démarrer |
 
-Le réglage du pilote est dans `Serveur\appsettings.Development.json`, lu en développement seulement (le
-serveur de `donnees-dev.ps1`) : DEV, RECETTE et ST_ETIENNE_QUALIF se voient entre eux en entier, et le
-greffe 3801 du catalogue de dev, dont la base V2 est une copie (`rigv3_rep_RIGDEV_...`), s'appelle DEV dans
-l'index. Le lot 4 remplacera cette configuration par les réglages.
+`Serveur\appsettings.Development.json`, lu en développement seulement (le serveur de `donnees-dev.ps1`), nomme
+DEV dans l'index le greffe 3801 du catalogue de dev, dont la base V2 est une copie (`rigv3_rep_RIGDEV_...`).
+La configuration `RechercheNationale:Visibilite` du lot 2 n'existe plus : elle est remplacée par les règles.
+
+### Les règles de qui voit quoi (lot 4)
+
+Lot 4, 10/12/2026. Les règles vivent dans la **base commune** (celle du catalogue des greffes), table
+`soc.VisibiliteRecherche` (`Base\migrations\SOC-023_visibilite_recherche.sql`) : une ligne par paire « greffe
+qui cherche → greffe vu » (noms de l'index), un bit par type de fiche (`Entreprise`, `Etablissement`,
+`Dirigeant`, `DossierJudiciaire`, `Partie`), le dernier auteur (« Prénom Nom ») et sa date (UTC). Pas de ligne :
+rien de l'autre greffe. Une ligne sans type est gardée : elle dit qui a retiré la visibilité, et quand. Une ligne
+ne règle jamais son propre greffe (contrainte de la table). Le serveur les relit à **chaque recherche**, sans
+cache : un changement vaut dès la recherche suivante, sans redémarrer (`Serveur\Socle\RechercheNationale\
+VisibiliteGreffes.cs`).
+
+| Route | Rend |
+|---|---|
+| `GET /recherche/visibilite` | `greffes` (ceux de l'index, et ceux qu'une règle nomme encore), `regles` (`quiCherche`, `vu`, `types`, `modifiePar`, `modifieLe`), `familles` (`RCS` = entreprise, établissement, dirigeant ; `Procédures` = dossier judiciaire, partie), `peutModifier`, `quiPeutModifier` |
+| `PUT /recherche/visibilite` | corps `{ "regles": [{ "quiCherche", "vu", "types" }], "ecran" }` : toutes les paires écrites ensemble, ou aucune ; rend la grille relue |
+
+| Réponse du PUT | Quand |
+|---|---|
+| 200 | écrit ; une paire déjà réglée ainsi n'est pas réécrite (ni son auteur, ni le journal) |
+| 400 | une paire illisible, et rien n'est écrit, pas même les paires lisibles de la saisie : son propre greffe, un type inconnu, un greffe que l'index ne connaît pas, une paire donnée deux fois, aucune paire |
+| 401 | aucun agent reconnu dans la base commune |
+| 403 | un compte qui n'est ni d'Amitel ni administrateur (`Appelant.EstAmitel` ; un administrateur en est un, règle de la V2 ; un compte « marqué administrateur » hors Amitel n'en est pas un). **Hypothèse du chef du plan, à confirmer par l'utilisateur** |
+| 503 | l'index ne répond pas : il dit quels greffes existent (le GET aussi) |
+
+Les deux routes n'ont pas de greffe dans l'adresse : l'agent y est jugé dans la base commune, comme pour le
+catalogue des greffes. Chaque paire changée a sa ligne au **journal des gestes** de la base commune : famille
+`visibilite`, objet « ce que DEV voit de RECETTE », `a cree` (avant vide) ou `a modifie`, avant et après
+(`{"types":[...]}`), l'agent et l'écran.
+
+**L'écran « Qui voit quoi »** (`PROC_VISIBILITE_RECHERCHE`, `web\src\ecrans\EcranVisibiliteRecherche.tsx`, pont
+`Pont\EcranVisibiliteRecherche.cs`) : une ligne par greffe qui cherche, une colonne par greffe vu ; dans chaque
+case « RCS » et « Procédures » (une case cochée en partie quand quelques types seulement le sont), le détail
+par type en dépliant ; la diagonale cochée et grisée ; « Toute la ligne… » et « Toute la colonne… » donnent le
+même réglage à toutes les cases d'un greffe ; l'auteur et la date en infobulle. Chaque clic est enregistré
+aussitôt. Un agent qui ne peut pas modifier voit la grille grisée et la règle. Il s'ouvre par la recherche
+(Ctrl K, « Qui voit quoi ») : il est rangé avec « Paramètres » parmi les écrans hors opération, l'écran
+« Réglages du greffe » près duquel il devait aller étant retiré de la V3 depuis le 03/12/2026.
+
+**Le pilote** (10/12/2026, 10 h 01) : posé par la route `PUT` dans la base commune de dev
+(`rigv3_rep_dev_commun_...`), au nom de l'agent de dev : DEV, RECETTE et ST_ETIENNE_QUALIF voient le RCS des
+autres, pas leurs procédures (six lignes, six gestes au journal). Depuis 3801 (DEV), « tresorerie st just st
+rambert », une partie de ST_ETIENNE_QUALIF, ne sort plus. Le serveur de `donnees-dev.ps1` applique ces règles
+dès qu'il tourne sur ce code (il se relance seul quand le code du serveur change).
+
+**Le banc** `tests\VisibiliteRechercheCheck` (le vrai serveur, bases jetables, l'index chargé ; code 0 vert,
+1 rouge, 3 moteur absent) : sans ligne, DEV ne voit que lui (« servissimmo drome ardeche » ne sort pas,
+« saint » rend 20 fiches de DEV) ; un agent d'un greffe et un compte marqué administrateur hors Amitel reçoivent
+403, rien n'est écrit ; le pilote posé par un agent d'Amitel : aussitôt, DEV voit l'entreprise de
+ST_ETIENNE_QUALIF en tête, et une partie de ST_ETIENNE_QUALIF que le moteur porte bien pour ce texte ne sort pas
+depuis DEV mais sort depuis ST_ETIENNE_QUALIF ; le journal porte les six créations, puis une modification
+avant/après ; une règle redonnée n'écrit rien ; une ligne sans type retire le greffe ; un administrateur le
+rouvre ; six saisies illisibles rendent 400 sans rien écrire ; moteur arrêté : 503. Il voit les défauts :
+tout compte autorisé à modifier, ou les types ignorés, rougissent 7 contrôles (code 1).
 
 ### Le banc de la route
 
@@ -272,18 +324,20 @@ HTTP au nom d'agents admis. Sa base commune jetable porte deux greffes au catalo
 jetable : 9001, base V2 `RIG_DEV` (nommé DEV par le catalogue), et 9002, nommé ST_ETIENNE_QUALIF par
 `NomDansIndex`. Il lui faut le moteur (`recherche-nationale.ps1`) et le SQL Server des bancs
 (`docker compose up -d`). Les 25 recherches sont celles du lot 1 (`tests\RechercheNationaleCheck\Recherches.cs`,
-un seul jeu pour les deux bancs). Quatre serveurs :
+un seul jeu pour les deux bancs). Depuis le lot 4, les règles sont posées tour à tour dans sa base commune
+jetable (`soc.VisibiliteRecherche`), sur un même serveur ; D est un second serveur, moteur sur un port fermé :
 
-| Serveur | Réglage | Ce qu'il prouve |
+| Règles | Réglage | Ce qu'il prouve |
 |---|---|---|
-| A | le fichier du pilote | les 25 recherches depuis DEV : attendu dans les 3 premiers, ordre même du moteur, exact puis début puis approchant, champs tels que l'index les porte ; filtre à un greffe (`greffes=ST_ETIENNE_QUALIF` : 20 fiches, toutes de ce greffe) ; `greffes=DEV,PARIS` n'interroge que DEV ; n de 1 à 100 |
+| A | les trois greffes se voient en entier | les 25 recherches depuis DEV : attendu dans les 3 premiers, ordre même du moteur, exact puis début puis approchant, champs tels que l'index les porte ; filtre à un greffe (`greffes=ST_ETIENNE_QUALIF` : 20 fiches, toutes de ce greffe) ; `greffes=DEV,PARIS` n'interroge que DEV ; n de 1 à 100 |
 | B | aucun | sans réglage, DEV ne voit que DEV : « servissimmo drome ardeche » (RECETTE et ST_ETIENNE_QUALIF) ne sort plus, « saint » rend 20 fiches de DEV ; 9002 trouve la société chez lui |
 | C | DEV → ST_ETIENNE_QUALIF = dirigeants ; RECETTE retiré | « cabinet d'orthodontie du cedre » ne sort plus (RECETTE retiré) ; « manufacture de st etienne » ne rend plus l'entreprise de Saint-Étienne, « frederique bonifase » rend sa dirigeante ; « saint » à ST_ETIENNE_QUALIF : 20 dirigeants ; `greffes=RECETTE` : 403 |
 | D | le pilote, moteur sur un port fermé du poste | 503 avec la cause (ce que voit le serveur quand le conteneur est arrêté : plus rien n'écoute ; le conteneur réel n'est pas arrêté, les lots voisins s'en servent) ; texte vide ou d'un caractère : 200 et liste vide sans appel ; deux caractères : 503 |
 
 S'y ajoutent : 401 sans session, 404 hors catalogue, 403 pour un agent admis à 9002 qui cherche au nom de
-9001 (et 200 depuis son greffe), un type inconnu qui empêche le démarrage, et le greffe 3801 du serveur de dev
-nommé DEV par le fichier du pilote.
+9001 (et 200 depuis son greffe), et le greffe 3801 du serveur de dev nommé DEV par le fichier du pilote.
+(Le contrôle « un type inconnu empêche le démarrage » est parti avec la configuration ; le refus d'un type
+inconnu est au `PUT`, prouvé par `VisibiliteRechercheCheck`.)
 
 Le banc voit les défauts : sans le filtre dans la requête, 3 contrôles rougissent (les pages ne sont plus
 pleines) ; sans aucun filtre, 9 (des fiches d'autres greffes et d'autres types sortent) ; un 503 changé en
@@ -427,8 +481,9 @@ Windows vers un port refusé, déjà mesuré au lot 2), « Recherche en cours…
 ## Limites connues
 
 - **Droits entre greffes** : chaque fiche porte son greffe, le serveur filtre selon « qui voit quoi »
-  (ci-dessus). Pour le pilote, les trois greffes se voient en entier ; la configuration sera remplacée par les
-  réglages (lot 4).
+  (ci-dessus), réglé dans la base commune par l'écran « Qui voit quoi » (lot 4). Pour le pilote, les trois
+  greffes voient le RCS des autres, pas leurs procédures. Qui peut modifier (comptes d'Amitel et
+  administrateurs) reste une hypothèse à confirmer par l'utilisateur.
 - **Doublons légitimes** : un même SIREN dans deux greffes (SERVISSIMMO Drôme Ardèche est à Lyon et à
   Saint-Étienne), une personne partie à dix instances : chaque fiche sort, rien ne les regroupe encore.
 - **Faute et début de mot dans la même recherche** (« lumbrozo jea ») : non couvert ; chaque mot doit être

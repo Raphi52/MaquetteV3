@@ -27,11 +27,13 @@ using RigV3.Serveur.Socle.RechercheNationale;
 // est declare :
 //   9001 : base V2 « RIG_DEV »          -> nomme DEV dans l'index (deduit du catalogue, sans reglage) ;
 //   9002 : base V2 d'une copie          -> nomme ST_ETIENNE_QUALIF par RechercheNationale:NomDansIndex:9002.
-// Quatre serveurs :
-//   A : la configuration du pilote, lue dans Serveur/appsettings.Development.json (les trois greffes se voient) ;
-//   B : aucun reglage de visibilite (chaque greffe ne voit que lui-meme) ;
-//   C : DEV voit ST_ETIENNE_QUALIF pour ses dirigeants seulement ; RECETTE retire ;
-//   D : le pilote, sur un port ferme du poste (le moteur arrete : plus rien n'ecoute).
+// Deux serveurs, sur la meme base commune : A, avec le fichier du pilote (Serveur/appsettings.Development.json, les noms
+// dans l'index), et D, le meme sur un port ferme du poste (le moteur arrete : plus rien n'ecoute). Qui voit quoi est dans la
+// base commune depuis le lot 4 (soc.VisibiliteRecherche, relue a chaque recherche) ; le banc y pose tour a tour :
+//   A : les trois greffes se voient en entier ;
+//   B : aucune regle (chaque greffe ne voit que lui-meme) ;
+//   C : DEV voit ST_ETIENNE_QUALIF pour ses dirigeants seulement ; RECETTE retire.
+// La modification des regles par la route PUT, ses droits et son journal : tests/VisibiliteRechercheCheck.
 // Controles : les 25 recherches de docs/recherche-nationale.md par la route (attendu dans les 3 premiers, dans l'ordre meme
 // du moteur, la plus exacte d'abord) ; qui voit quoi (par greffe et par type, sans reglage = soi seul) ; un greffe retire
 // ne sort plus ; un filtre a un greffe ne rend que lui ; le greffe qui cherche est celui ou l'agent est admis ; l'index
@@ -111,8 +113,6 @@ ecoute.Stop();
 var reglagePilote = Path.Combine(racine, "Serveur", "appsettings.Development.json");
 const string NomSte = $"{VisibiliteNationale.CleNomDansIndex}:{Ste}";
 var (appA, httpA) = await DemarrerAsync(c => { c.AddJsonFile(reglagePilote, optional: false); c[NomSte] = "ST_ETIENNE_QUALIF"; });
-var (appB, httpB) = await DemarrerAsync(c => c[NomSte] = "ST_ETIENNE_QUALIF");
-var (appC, httpC) = await DemarrerAsync(c => { c[NomSte] = "ST_ETIENNE_QUALIF"; c[$"{VisibiliteNationale.CleVisibilite}:DEV:ST_ETIENNE_QUALIF"] = " Dirigeant "; });
 var (appD, httpD) = await DemarrerAsync(c =>
 {
     c.AddJsonFile(reglagePilote, optional: false);
@@ -122,12 +122,30 @@ var (appD, httpD) = await DemarrerAsync(c =>
 string[] pilote = ["DEV", "RECETTE", "ST_ETIENNE_QUALIF"];
 var tousLesTypes = AnalyseurIndex.Types;
 
+// Qui voit quoi, pose dans la base commune (soc.VisibiliteRecherche, SOC-023) a la place des regles d'avant ; types null = tous.
+async Task Regler(params (string QuiCherche, string Vu, string[]? Types)[] regles)
+{
+    await Executer(commune.Connexion, "DELETE FROM soc.VisibiliteRecherche;");
+    foreach (var (quiCherche, vu, types) in regles)
+    {
+        bool Voit(string type) => types is null || types.Contains(type);
+        await Executer(commune.Connexion,
+            "INSERT INTO soc.VisibiliteRecherche (QuiCherche, Vu, Entreprise, Etablissement, Dirigeant, DossierJudiciaire, Partie, ModifiePar, ModifieLe) " +
+            "VALUES (@q, @v, @e, @et, @d, @dj, @p, 'banc', SYSDATETIME());",
+            ("@q", quiCherche), ("@v", vu), ("@e", Voit(AnalyseurIndex.Entreprise)), ("@et", Voit(AnalyseurIndex.Etablissement)),
+            ("@d", Voit(AnalyseurIndex.Dirigeant)), ("@dj", Voit(AnalyseurIndex.DossierJudiciaire)), ("@p", Voit(AnalyseurIndex.Partie)));
+    }
+}
+// A : les trois greffes se voient en entier.
+await Regler([.. from q in pilote from v in pilote where q != v select (q, v, (string[]?)null)]);
+
 try
 {
     // --- 1. Les routes : trouvees toutes seules, reservees a l'agent admis DANS le greffe de l'adresse -----------------
     const string Module = "RigV3.Serveur.Socle.RechercheNationale.ModuleRechercheNationale";   // interne au serveur
+    // Les routes des regles (GET et PUT /recherche/visibilite, lot 4) sont prouvees par tests/VisibiliteRechercheCheck.
     var routes = ((IEndpointRouteBuilder)appA).DataSources.SelectMany(d => d.Endpoints).OfType<RouteEndpoint>()
-        .Where(r => r.Metadata.GetMetadata<ModuleOrigine>()?.Nom == Module).ToList();
+        .Where(r => r.Metadata.GetMetadata<ModuleOrigine>()?.Nom == Module && r.RoutePattern.RawText != RoutesRechercheNationale.Visibilite).ToList();
     Exiger(routes.Select(r => r.RoutePattern.RawText).Order().SequenceEqual([RoutesRechercheNationale.Recherche, RoutesRechercheNationale.Greffes])
            && routes.All(r => r.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.SequenceEqual(["GET"]) == true),
         $"GET {RoutesRechercheNationale.Recherche} et GET {RoutesRechercheNationale.Greffes} sont publiees par ModuleRechercheNationale, trouve sans liste");
@@ -149,16 +167,16 @@ try
     var gSteA = await LireAsync<GreffesNationaux>(httpA, RoutesRechercheNationale.GreffesPour(Ste));
     Exiger(gDevA is { Greffe: "DEV" } && gDevA.Visibles.Select(v => v.Greffe).SequenceEqual(pilote)
            && gDevA.Visibles.All(v => v.Types.SequenceEqual(tousLesTypes)),
-        $"pilote : {Dev} (base RIG_DEV, nomme DEV par le catalogue) voit DEV, RECETTE, ST_ETIENNE_QUALIF, tous types ({Visibles(gDevA)})");
+        $"regles A : {Dev} (base RIG_DEV, nomme DEV par le catalogue) voit DEV, RECETTE, ST_ETIENNE_QUALIF, tous types ({Visibles(gDevA)})");
     Exiger(gSteA is { Greffe: "ST_ETIENNE_QUALIF" } && gSteA.Visibles.Select(v => v.Greffe).SequenceEqual(["ST_ETIENNE_QUALIF", "DEV", "RECETTE"]),
-        $"pilote : {Ste} (nomme par {NomSte}) se voit d'abord, puis DEV et RECETTE ({Visibles(gSteA)})");
+        $"regles A : {Ste} (nomme par {NomSte}) se voit d'abord, puis DEV et RECETTE ({Visibles(gSteA)})");
     // Le greffe du serveur de dev (donnees-dev.ps1) : 3801, dont la base V2 est une copie (rigv3_rep_RIGDEV_...), nomme DEV par le
     // fichier du pilote. Sa fiche telle que le catalogue de dev la porte (GET /socle/greffes, lu le 10/12/2026).
     var pilote3801 = new VisibiliteNationale(new ConfigurationBuilder().AddJsonFile(reglagePilote, optional: false).Build());
     var nom3801 = pilote3801.NomDansIndex(new FicheGreffe("3801", "RIG_DEV", "127.0.0.1,14330", "rigv3_rep_RIGDEV_20261201_195429",
         "rigv3_rep_RIGDEV_v3_20261201_195429", null, false, false, "Romance Standard Time", 60, null, false, "banc", DateTime.Now));
-    Exiger(nom3801 == "DEV" && pilote3801.Pour(nom3801).Select(v => v.Greffe).SequenceEqual(pilote),
-        $"fichier du pilote : le greffe 3801 du serveur de dev (base copiee rigv3_rep_RIGDEV_...) s'appelle {nom3801} et voit les trois greffes");
+    Exiger(nom3801 == "DEV",
+        $"fichier du pilote : le greffe 3801 du serveur de dev (base copiee rigv3_rep_RIGDEV_...) s'appelle {nom3801} dans l'index");
 
     // --- 3. Les 25 recherches du lot 1, par la route, depuis le greffe DEV du pilote -----------------------------------
     await AppelerAsync(httpA, RoutesRechercheNationale.Pour(Dev, "echauffement"));   // index froid : premiere recherche non notee
@@ -225,46 +243,7 @@ try
     Exiger(trop == RoutesRechercheNationale.FichesMax && zero == 1,
         $"n borne : n=500 rend {RoutesRechercheNationale.FichesMax} ({trop}), n=0 rend 1 ({zero})");
 
-    // --- 5. Sans reglage : son propre greffe en entier, rien des autres (serveur B) ------------------------------------
-    var gDevB = await LireAsync<GreffesNationaux>(httpB, RoutesRechercheNationale.GreffesPour(Dev));
-    Exiger(gDevB is { Greffe: "DEV" } && gDevB.Visibles.Count == 1 && gDevB.Visibles[0].Types.SequenceEqual(tousLesTypes),
-        $"sans reglage, {Dev} ne voit que DEV, en entier ({Visibles(gDevB)})");
-    var bServ = await ChercherAsync(httpB, Dev, "servissimmo drome ardeche");
-    Exiger(aServ is not null && aServ.Fiches.Any(f => f.Greffe == "RECETTE") && bServ is { Fiches.Count: 0 } && bServ.Greffes.SequenceEqual(["DEV"]),
-        $"sans reglage : « servissimmo drome ardeche » (societe de RECETTE et ST_ETIENNE_QUALIF) ne sort plus depuis DEV ({Greffes(aServ)} -> {Greffes(bServ)})");
-    var bSaint = await ChercherAsync(httpB, Dev, "saint");
-    Exiger(bSaint?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && bSaint.Fiches.All(f => f.Greffe == "DEV"),
-        $"sans reglage : « saint » rend {RoutesRechercheNationale.FichesParDefaut} fiches, toutes de DEV ({Greffes(bSaint)})");
-    var bServSte = await ChercherAsync(httpB, Ste, "servissimmo drome ardeche");
-    Exiger(bServSte is not null && bServSte.Fiches.Count > 0 && bServSte.Fiches.All(f => f.Greffe == "ST_ETIENNE_QUALIF"),
-        $"jumeau : sans reglage, {Ste} trouve la societe chez lui, ST_ETIENNE_QUALIF ({Greffes(bServSte)})");
-
-    // --- 6. Un greffe retire, un greffe vu pour un type seulement (serveur C) -------------------------------------------
-    var gDevC = await LireAsync<GreffesNationaux>(httpC, RoutesRechercheNationale.GreffesPour(Dev));
-    Exiger(gDevC is not null && gDevC.Visibles.Count == 2 && gDevC.Visibles[1] is { Greffe: "ST_ETIENNE_QUALIF" } vu && vu.Types.SequenceEqual(["dirigeant"]),
-        $"DEV -> ST_ETIENNE_QUALIF = « Dirigeant » : DEV voit ST_ETIENNE_QUALIF pour ses dirigeants seulement, plus RECETTE ({Visibles(gDevC)})");
-    var aCedre = await ChercherAsync(httpA, Dev, "cabinet d'orthodontie du cedre");
-    var cCedre = await ChercherAsync(httpC, Dev, "cabinet d'orthodontie du cedre");
-    Exiger(aCedre?.Fiches.FirstOrDefault()?.Greffe == "RECETTE" && cCedre is not null && cCedre.Fiches.All(f => f.Greffe != "RECETTE"),
-        $"greffe retire : « cabinet d'orthodontie du cedre » sort a RECETTE quand il est visible, plus du tout sans lui ({Greffes(aCedre)} -> {Greffes(cCedre)})");
-    var cManu = await ChercherAsync(httpC, Dev, "manufacture de st etienne");
-    Exiger(cManu is not null && cManu.Fiches.All(f => f.Greffe != "ST_ETIENNE_QUALIF" || f.Type == "dirigeant"),
-        $"type retire : « manufacture de st etienne » ne rend plus l'entreprise de ST_ETIENNE_QUALIF ({Types(cManu)})");
-    var cBoni = await ChercherAsync(httpC, Dev, "frederique bonifase");
-    Exiger(cBoni?.Fiches.FirstOrDefault() is { Greffe: "ST_ETIENNE_QUALIF", Type: "dirigeant" },
-        $"jumeau : le type ouvert sort, « frederique bonifase » rend la dirigeante de ST_ETIENNE_QUALIF ({cBoni?.Fiches.FirstOrDefault()?.Libelle})");
-    var cSaint = await ChercherAsync(httpC, Dev, "saint", greffes: ["ST_ETIENNE_QUALIF"]);
-    Exiger(cSaint?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && cSaint.Fiches.All(f => f is { Greffe: "ST_ETIENNE_QUALIF", Type: "dirigeant" }),
-        $"« saint » a ST_ETIENNE_QUALIF : {RoutesRechercheNationale.FichesParDefaut} fiches pleines, toutes des dirigeants (filtre pose dans le moteur) ({Types(cSaint)})");
-    var (codeRetire, _, _) = await AppelerAsync(httpC, RoutesRechercheNationale.Pour(Dev, "saint", greffes: ["RECETTE"]));
-    var motifRetire = await MotifAsync(httpC, RoutesRechercheNationale.Pour(Dev, "saint", greffes: ["RECETTE"]));
-    Exiger(codeRetire == HttpStatusCode.Forbidden && motifRetire.Contains("RECETTE") && motifRetire.Contains("DEV, ST_ETIENNE_QUALIF"),
-        $"demander le seul greffe retire : 403 qui le nomme et dit les visibles ({(int)codeRetire} « {motifRetire} »)");
-    var cDev = await ChercherAsync(httpC, Dev, "saint", greffes: ["DEV"]);
-    Exiger(cDev?.Greffes.SequenceEqual(["DEV"]) == true && cDev.Fiches.Count > 0 && cDev.Fiches.All(f => f.Greffe == "DEV"),
-        $"jumeau : demander un greffe visible sur le meme serveur est servi ({Greffes(cDev)})");
-
-    // --- 7. Le filtre choisi a l'ecran : un greffe, quelques-uns, jamais au-dela des visibles (serveur A) ---------------
+    // --- 5. Le filtre choisi a l'ecran : un greffe, quelques-uns, jamais au-dela des visibles (regles A) ---------------
     var unGreffe = await ChercherAsync(httpA, Dev, "saint", greffes: ["ST_ETIENNE_QUALIF"]);
     Exiger(unGreffe?.Greffes.SequenceEqual(["ST_ETIENNE_QUALIF"]) == true && unGreffe.Fiches.Count == RoutesRechercheNationale.FichesParDefaut
            && unGreffe.Fiches.All(f => f.Greffe == "ST_ETIENNE_QUALIF"),
@@ -276,6 +255,47 @@ try
     var horsVisibles = await ChercherAsync(httpA, Dev, "saint", greffes: ["DEV", "PARIS"]);
     Exiger(horsVisibles?.Greffes.SequenceEqual(["DEV"]) == true && horsVisibles.Fiches.All(f => f.Greffe == "DEV"),
         $"un greffe demande hors des visibles (PARIS) n'est pas interroge : greffes=DEV,PARIS interroge DEV seul ({Joindre(horsVisibles?.Greffes)})");
+    var aCedre = await ChercherAsync(httpA, Dev, "cabinet d'orthodontie du cedre");   // compare aux regles C (partie 7)
+
+    // --- 6. Sans regle : son propre greffe en entier, rien des autres (regles B, aucune ligne) ---------------------------
+    await Regler();
+    var gDevB = await LireAsync<GreffesNationaux>(httpA, RoutesRechercheNationale.GreffesPour(Dev));
+    Exiger(gDevB is { Greffe: "DEV" } && gDevB.Visibles.Count == 1 && gDevB.Visibles[0].Types.SequenceEqual(tousLesTypes),
+        $"sans reglage, {Dev} ne voit que DEV, en entier ({Visibles(gDevB)})");
+    var bServ = await ChercherAsync(httpA, Dev, "servissimmo drome ardeche");
+    Exiger(aServ is not null && aServ.Fiches.Any(f => f.Greffe == "RECETTE") && bServ is { Fiches.Count: 0 } && bServ.Greffes.SequenceEqual(["DEV"]),
+        $"sans reglage : « servissimmo drome ardeche » (societe de RECETTE et ST_ETIENNE_QUALIF) ne sort plus depuis DEV ({Greffes(aServ)} -> {Greffes(bServ)})");
+    var bSaint = await ChercherAsync(httpA, Dev, "saint");
+    Exiger(bSaint?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && bSaint.Fiches.All(f => f.Greffe == "DEV"),
+        $"sans reglage : « saint » rend {RoutesRechercheNationale.FichesParDefaut} fiches, toutes de DEV ({Greffes(bSaint)})");
+    var bServSte = await ChercherAsync(httpA, Ste, "servissimmo drome ardeche");
+    Exiger(bServSte is not null && bServSte.Fiches.Count > 0 && bServSte.Fiches.All(f => f.Greffe == "ST_ETIENNE_QUALIF"),
+        $"jumeau : sans reglage, {Ste} trouve la societe chez lui, ST_ETIENNE_QUALIF ({Greffes(bServSte)})");
+
+    // --- 7. Un greffe retire, un greffe vu pour un type seulement (regles C) --------------------------------------------
+    await Regler(("DEV", "ST_ETIENNE_QUALIF", [AnalyseurIndex.Dirigeant]));
+    var gDevC = await LireAsync<GreffesNationaux>(httpA, RoutesRechercheNationale.GreffesPour(Dev));
+    Exiger(gDevC is not null && gDevC.Visibles.Count == 2 && gDevC.Visibles[1] is { Greffe: "ST_ETIENNE_QUALIF" } vu && vu.Types.SequenceEqual(["dirigeant"]),
+        $"DEV -> ST_ETIENNE_QUALIF = dirigeants : DEV voit ST_ETIENNE_QUALIF pour ses dirigeants seulement, plus RECETTE ({Visibles(gDevC)})");
+    var cCedre = await ChercherAsync(httpA, Dev, "cabinet d'orthodontie du cedre");
+    Exiger(aCedre?.Fiches.FirstOrDefault()?.Greffe == "RECETTE" && cCedre is not null && cCedre.Fiches.All(f => f.Greffe != "RECETTE"),
+        $"greffe retire : « cabinet d'orthodontie du cedre » sort a RECETTE quand il est visible, plus du tout sans lui ({Greffes(aCedre)} -> {Greffes(cCedre)})");
+    var cManu = await ChercherAsync(httpA, Dev, "manufacture de st etienne");
+    Exiger(cManu is not null && cManu.Fiches.All(f => f.Greffe != "ST_ETIENNE_QUALIF" || f.Type == "dirigeant"),
+        $"type retire : « manufacture de st etienne » ne rend plus l'entreprise de ST_ETIENNE_QUALIF ({Types(cManu)})");
+    var cBoni = await ChercherAsync(httpA, Dev, "frederique bonifase");
+    Exiger(cBoni?.Fiches.FirstOrDefault() is { Greffe: "ST_ETIENNE_QUALIF", Type: "dirigeant" },
+        $"jumeau : le type ouvert sort, « frederique bonifase » rend la dirigeante de ST_ETIENNE_QUALIF ({cBoni?.Fiches.FirstOrDefault()?.Libelle})");
+    var cSaint = await ChercherAsync(httpA, Dev, "saint", greffes: ["ST_ETIENNE_QUALIF"]);
+    Exiger(cSaint?.Fiches.Count == RoutesRechercheNationale.FichesParDefaut && cSaint.Fiches.All(f => f is { Greffe: "ST_ETIENNE_QUALIF", Type: "dirigeant" }),
+        $"« saint » a ST_ETIENNE_QUALIF : {RoutesRechercheNationale.FichesParDefaut} fiches pleines, toutes des dirigeants (filtre pose dans le moteur) ({Types(cSaint)})");
+    var (codeRetire, _, _) = await AppelerAsync(httpA, RoutesRechercheNationale.Pour(Dev, "saint", greffes: ["RECETTE"]));
+    var motifRetire = await MotifAsync(httpA, RoutesRechercheNationale.Pour(Dev, "saint", greffes: ["RECETTE"]));
+    Exiger(codeRetire == HttpStatusCode.Forbidden && motifRetire.Contains("RECETTE") && motifRetire.Contains("DEV, ST_ETIENNE_QUALIF"),
+        $"demander le seul greffe retire : 403 qui le nomme et dit les visibles ({(int)codeRetire} « {motifRetire} »)");
+    var cDev = await ChercherAsync(httpA, Dev, "saint", greffes: ["DEV"]);
+    Exiger(cDev?.Greffes.SequenceEqual(["DEV"]) == true && cDev.Fiches.Count > 0 && cDev.Fiches.All(f => f.Greffe == "DEV"),
+        $"jumeau : demander un greffe visible sur le meme serveur est servi ({Greffes(cDev)})");
 
     // --- 8. Texte trop court : liste vide, sans appel (serveur D : un appel rendrait 503) -------------------------------
     var (codeVide, vide, _) = await AppelerAsync(httpD, RoutesRechercheNationale.Pour(Dev, ""));
@@ -298,13 +318,6 @@ try
     var (codeMarche, _, _) = await AppelerAsync(httpA, RoutesRechercheNationale.Pour(Dev, "servissimmo drome ardeche"));
     Exiger(codeMarche == HttpStatusCode.OK, $"jumeau : la meme recherche sur le moteur qui tourne rend 200 ({(int)codeMarche})");
 
-    // --- 10. Une visibilite mal ecrite arrete le demarrage, en la nommant ------------------------------------------------
-    Exception? mauvaise = null;
-    try { await using var _ = ServeurRig.Construire([], s => s.Configuration[$"{VisibiliteNationale.CleVisibilite}:DEV:RECETTE"] = "entreprise,societe"); }
-    catch (Exception e) { mauvaise = e; }
-    Exiger(mauvaise is InvalidOperationException && mauvaise.Message.Contains("DEV:RECETTE") && mauvaise.Message.Contains("societe"),
-        $"un type inconnu (« societe ») refuse le demarrage et nomme la cle ({mauvaise?.Message}) ; jumeau : « Dirigeant » (serveur C) et « * » (pilote) demarrent");
-
     // --- Les temps --------------------------------------------------------------------------------------------------------
     temps.Sort();
     tempsMoteur.Sort();
@@ -321,7 +334,7 @@ try
 }
 finally
 {
-    foreach (var app in new[] { appA, appB, appC, appD }) { await app.StopAsync(); await app.DisposeAsync(); }
+    foreach (var app in new[] { appA, appD }) { await app.StopAsync(); await app.DisposeAsync(); }
 }
 
 Console.WriteLine();

@@ -8,7 +8,8 @@ namespace RigV3.Serveur.Socle.RechercheNationale;
 // L'INDEX NATIONAL vu du serveur (plan-d1422f81, lot 2, 10/12/2026). Mode d'emploi : docs/recherche-nationale.md.
 //
 // La requete et la lecture des resultats sont celles du chargement et du banc du lot 1 (AnalyseurIndex.cs, lie au
-// projet) : le serveur cherche exactement comme eux. Le filtre des droits (VisibiliteNationale) est pose dans la requete.
+// projet) : le serveur cherche exactement comme eux. Le filtre des droits (VisibiliteGreffes, lot 4) est pose dans la requete.
+// L'index dit aussi quels greffes il porte (GreffesAsync) : les lignes et les colonnes de « qui voit quoi ».
 //
 // UN INDEX MUET N'EST PAS ZERO RESULTAT : moteur arrete, index absent, reponse en erreur ou trop lente levent
 // IndexNationalInjoignable avec la cause, que la route rend en 503.
@@ -53,14 +54,26 @@ public sealed class IndexNational
     /// <summary>Les <paramref name="taille"/> premieres fiches pour <paramref name="texte"/>, limitees a ce que
     /// <paramref name="visibles"/> laisse voir (filtre pose dans la requete). Leve <see cref="IndexNationalInjoignable"/> si
     /// l'index ne repond pas ou mal.</summary>
-    public async Task<IReadOnlyList<AnalyseurIndex.Resultat>> ChercherAsync(string texte, int taille,
+    public Task<IReadOnlyList<AnalyseurIndex.Resultat>> ChercherAsync(string texte, int taille,
         IReadOnlyCollection<AnalyseurIndex.Visibilite> visibles, CancellationToken ct)
+        => PoserAsync(AnalyseurIndex.Requete(texte, taille, visibles), AnalyseurIndex.Lire, ct);
+
+    /// <summary>Les greffes que l'index porte (son champ « greffe »), dans l'ordre de leur nom : les lignes et les colonnes de
+    /// « qui voit quoi » (lot 4). Leve <see cref="IndexNationalInjoignable"/> si l'index ne repond pas ou mal.</summary>
+    public Task<IReadOnlyList<string>> GreffesAsync(CancellationToken ct)
+        => PoserAsync("""{"size":0,"aggs":{"greffes":{"terms":{"field":"greffe","size":10000}}}}""",
+            reponse => (IReadOnlyList<string>)[.. reponse.GetProperty("aggregations").GetProperty("greffes").GetProperty("buckets")
+                .EnumerateArray().Select(b => b.GetProperty("key").GetString()!).Order(StringComparer.Ordinal)], ct);
+
+    /// <summary>Pose <paramref name="requete"/> a l'index et lit sa reponse par <paramref name="lire"/> ; un moteur muet, un index
+    /// absent ou une reponse illisible levent <see cref="IndexNationalInjoignable"/> avec la cause.</summary>
+    private async Task<T> PoserAsync<T>(string requete, Func<JsonElement, T> lire, CancellationToken ct)
     {
         var moteur = $"le moteur de recherche {Adresse}";
         try
         {
             using var reponse = await http.PostAsync($"{AnalyseurIndex.Index}/_search",
-                new StringContent(AnalyseurIndex.Requete(texte, taille, visibles), Encoding.UTF8, "application/json"), ct);
+                new StringContent(requete, Encoding.UTF8, "application/json"), ct);
             var corps = await reponse.Content.ReadAsStringAsync(ct);
             if (reponse.StatusCode == System.Net.HttpStatusCode.NotFound)
                 throw new IndexNationalInjoignable(
@@ -69,7 +82,7 @@ public sealed class IndexNational
                 throw new IndexNationalInjoignable(
                     $"Recherche nationale indisponible : {moteur} a repondu HTTP {(int)reponse.StatusCode} ({corps[..Math.Min(corps.Length, 300)]}).");
             using var doc = JsonDocument.Parse(corps);
-            return AnalyseurIndex.Lire(doc.RootElement);
+            return lire(doc.RootElement);
         }
         catch (HttpRequestException e)
         {
@@ -80,7 +93,7 @@ public sealed class IndexNational
             throw new IndexNationalInjoignable(
                 $"Recherche nationale indisponible : {moteur} n'a pas repondu en {Delai.TotalSeconds:0} s.", e);
         }
-        catch (JsonException e)
+        catch (Exception e) when (e is JsonException or KeyNotFoundException)
         {
             throw new IndexNationalInjoignable($"Recherche nationale indisponible : reponse illisible de {moteur} ({e.Message}).", e);
         }

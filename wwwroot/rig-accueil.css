@@ -1786,6 +1786,31 @@
   box-shadow: inset 3px 0 0 0 var(--rig-alerte);
 }
 
+/* --- « Qui voit quoi » (PROC_VISIBILITE_RECHERCHE, plan-d1422f81 lot 4) : la grille greffe qui cherche x greffe vu. Ses cases
+   portent plusieurs cases a cocher et un detail deplie : pas la ligne de 32 px des listes (.rig-table). --- */
+.rig-visibilite { display: flex; flex-direction: column; gap: var(--rig-esp-3); padding: var(--rig-esp-4); min-height: 0; overflow: auto; }
+.rig-visibilite__aide { margin: 0; color: var(--rig-texte-2); max-width: 80ch; }
+.rig-visibilite__note { margin: 0; color: var(--rig-texte-3); }
+.rig-visibilite__alerte { margin: 0; color: var(--rig-alerte); }
+.rig-visibilite__cadre { overflow: auto; min-height: 0; }
+.rig-visibilite__grille { border-collapse: collapse; font-size: var(--rig-fs-dense); }
+.rig-visibilite__grille th, .rig-visibilite__grille td {
+  border: 1px solid var(--rig-bord-faible); padding: 6px 10px; vertical-align: top; text-align: left;
+}
+.rig-visibilite__grille thead th, .rig-visibilite__grille tbody th { background: var(--rig-fond); font-weight: 500; white-space: nowrap; }
+.rig-visibilite__coin { color: var(--rig-texte-3); font-size: 11.5px; }
+.rig-visibilite__greffe { display: block; color: var(--rig-texte); }
+.rig-visibilite__case { min-width: 150px; }
+.rig-visibilite__case--soi { background: color-mix(in srgb, var(--rig-texte) 5%, transparent); color: var(--rig-texte-3); }
+.rig-visibilite__coche { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rig-visibilite__deplier {
+  margin-top: 2px; padding: 0; border: 0; background: none; color: var(--rig-texte-3); font-size: 11.5px; cursor: pointer;
+}
+.rig-visibilite__detail { margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--rig-bord-faible); }
+.rig-visibilite__tout { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-weight: 400; }
+.rig-visibilite__tout-choix { display: flex; flex-direction: column; gap: 4px; }
+.rig-visibilite__actions { display: flex; gap: var(--rig-esp-2); }
+
 .rig-etat {
   display: inline-block;
   /* La pastille ne doit jamais casser sur deux lignes : elle grandirait

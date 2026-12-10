@@ -282,7 +282,10 @@ public static class MenuAccueil
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
         // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par le reglage de l'entete de l'accueil.
-        new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES")
+        new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
+        // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche
+        // « Dans tous les greffes ». Pres des reglages : « Reglages du greffe » (PROC_REGLAGES_GREFFE) est retire depuis le 03/12/2026.
+        new("Qui voit quoi",                     "la recherche dans les autres greffes",    "PROC_VISIBILITE_RECHERCHE")
     ];
 
     /// <summary>Les ecrans RETIRES de la V3 le 03/12/2026 (conv-2336), a la demande de l'utilisateur : hors du menu depuis le
