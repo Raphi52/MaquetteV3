@@ -6,6 +6,16 @@
 # Lot 40 (09/12/2026) : les clients en compte L40... (PROC_CLILISTE.sql) et EVPC, EVSTD, EVWEB (PROC_CLIEVOLSOLDE.sql) ; L40DIV et EVDIV sont
 # des clients divers (CLIEN_TYPE 'D') : absents.
 NPC CLIENT EXISTANT | compte 41100199 · abrégé 26EX0002 · PC · actif | Compte PC | Validee | []
+# Les neuf comptes PC du lot 24 (Jeux/PROC_PCORDTRESOR.sql, 10/12/2026) : abrégés 26RJ7401 à 26RJ7409, entre 26EX0002 et 27EX0301.
+ANCRE BATIMENT | compte 41126RJ7401 · abrégé 26RJ7401 · PC · actif | Compte PC | Validee | []
+BALISE TRANSPORTS | compte 41126RJ7402 · abrégé 26RJ7402 · PC · actif | Compte PC | Validee | []
+CORDAGE SERVICES | compte 41126RJ7403 · abrégé 26RJ7403 · PC · actif | Compte PC | Validee | []
+DRISSE HABITAT | compte 41126RJ7404 · abrégé 26RJ7404 · PC · actif | Compte PC | Validee | []
+ECOUTE CONSEIL | compte 41126RJ7405 · abrégé 26RJ7405 · PC · actif | Compte PC | Validee | []
+FOC COMMERCE | compte 41126RJ7406 · abrégé 26RJ7406 · PC · actif | Compte PC | Validee | []
+GREEMENT FOURNITURES | compte 41126RJ7407 · abrégé 26RJ7407 · PC · actif | Compte PC | Validee | []
+HAUBAN BOIS | compte 41126RJ7408 · abrégé 26RJ7408 · PC · actif | Compte PC | Validee | []
+ISSAS SOMMEIL | compte 41126RJ7409 · abrégé 26RJ7409 · PC · en sommeil | Compte PC | EnCours | []
 CLIENT PC LOT 27 | compte 41100301 · abrégé 27EX0301 · PC · actif | Compte PC | Validee | []
 CLIENT EN COMPTE AUD | compte 1700961 · abrégé AUD17C · En compte · actif | Standard | Validee | []
 BANC9 COMPTE | compte 411B9COMPTE · abrégé B9COMPTE · En compte | Standard | EnCours | []

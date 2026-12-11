@@ -1,0 +1,12 @@
+# La PC 2026RJ7404 (son abrégé 26RJ7404) : sa ventilation TPG de 75,00 (datée de J-500, demandée au Trésor ce jour-là) puis sa facture TPG de 40,00
+# (J-20, non demandée), par date comme frmPCChangePyeur (:1169-1210).
+critere: N° PC = 26RJ7404
+lignes:
+Encaissement n° L24T02 | PC 2026RJ7404 · 28/07/2025 · encaissé 75,00 € · payeur TPG · demandée au Trésor le 28/07/2025 | Écritures | Validee | []
+Facture n° 24-PCM-004 | PC 2026RJ7404 · 20/11/2026 · facturé 40,00 € · payeur TPG | Écritures | AFaire | []
+---
+# La PC 2026RJ7407 par son numéro complet : sa ventilation et sa facture TPG de 15,00, demandées au Trésor à J-30 (PROC_PCTPG.sql).
+critere: N° PC = 2026RJ7407
+lignes:
+Encaissement n° L24T07 | PC 2026RJ7407 · 05/11/2025 · encaissé 15,00 € · payeur TPG · demandée au Trésor le 10/11/2026 | Écritures | Validee | []
+Facture n° 24-PCM-007 | PC 2026RJ7407 · 31/10/2026 · facturé 15,00 € · payeur TPG · demandée au Trésor le 10/11/2026 | Écritures | Validee | []

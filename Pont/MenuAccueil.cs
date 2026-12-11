@@ -300,6 +300,7 @@ public static class MenuAccueil
                 new("Suivi des encaissements","les soldes des comptes bancaires",   "PROC_SUIVIENCAISS"),
                 new("Lettres-chèques groupées","rembourser les trop-perçus",        "PROC_LCGROUPEES"),
                 new("LC des clients en compte","rembourser les comptes créditeurs", "PROC_LCCLTCPTE"),
+                new("LC des notifications",   "payer les notifications aux greffes","PROC_EDNOTIF"),
                 new("Chèques émis",           "les remboursements d'une période",   "PROC_EDCHQEMIS"),
                 new("Chèques émis perdus",    "les lettres-chèques ratées ou perdues","PROC_ENCPERDUS"),
                 new("Banques",                "comptes, modes et lettres-chèques",  "PROC_GESTBANQ")
@@ -332,6 +333,45 @@ public static class MenuAccueil
                 new("Statistiques internes",  "judiciaires, procédures, web, activités","PROC_STATINTERNES"),
                 new("Régénération d'une ligne d'édition","la ligne d'édition d'une facture","PROC_REGENLIGNE"),
                 new("Vérification de la base","numérotation et cohérence des factures","PROC_VERIFBASE")
+            ])
+        ]),
+        // Les comptes des procédures collectives, les créances et le Trésor d'Expresso (lot 24 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoPc.cs) :
+        // l'onglet « Procédures coll. » de frmLeft.frm (m_InitListbar :1237-1250 et LancementOutil :790-850 : PCENCAISS, FACTPCMASSE,
+        // FACTPCMASSEACTE, PAYEURAFFECT, PCORDTRESOR, GESTPCTPG, PCETAT, PCLENCAISS) et l'ajout d'une créance (frmCreanceNouvelle, onglet
+        // « Intégration automatique des créances »). Rangement décidé par l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde
+        // 3 à 8 écrans : les saisies et la gestion des comptes dans « Comptes PC », les créances (frmCreanceNouvelle, frmCreanceControle,
+        // frmCreanceConstestation, frmCreancesReedit) dans « Créances PC », le Trésor et les états dans « Trésor et états PC ».
+        new("Comptes PC", "compta", "O",
+        [
+            new("",
+            [
+                new("Provision multi-compte PC","un encaissement sur plusieurs comptes","PROC_PCENCAISS"),
+                new("Saisie rapide de factures PC","une facture par ligne",          "PROC_FACTPCMASSE"),
+                new("Saisie rapide d'actes d'huissiers","les actes, débours seuls",  "PROC_FACTPCMASSEACTE"),
+                new("Tiers payeur par défaut", "le compte et le payeur d'une PC",    "PROC_PAYEURAFFECT"),
+                new("Gestion des comptes PC",  "relevé, sommeil, perte et profit, avoir","PROC_RELCPTEPC"),
+                new("Affectation des écritures PC","le tiers payeur de chaque écriture","PROC_PCCHANGEPYEUR")
+            ])
+        ]),
+        new("Créances PC", "compta", "K",
+        [
+            new("",
+            [
+                new("Créances d'une PC",       "ajouter une créance admise ou contestée","PROC_CREANCEPC"),
+                new("Contrôle des créances en attente","contrôler puis intégrer les créances","PROC_CREANCECTRL"),
+                new("Créances intégrées d'une PC","rééditer ou supprimer une créance","PROC_CREANCESREEDIT")
+            ])
+        ]),
+        new("Trésor et états PC", "compta", "H",
+        [
+            new("",
+            [
+                new("Ordonnances au Trésor",   "demander au Trésor les comptes dus", "PROC_PCORDTRESOR"),
+                new("PC demandées au Trésor",  "refaire une demande au Trésor",      "PROC_PCTPG"),
+                new("État des comptes PC",     "facturé et encaissé par tiers payeur","PROC_PCETAT"),
+                new("Liste des encaissements PC","les provisions des comptes PC",    "PROC_PCLENCAISS"),
+                new("Écritures par tiers payeur","les tiers payeurs en dû et leur relevé","PROC_RECAPPCPYEUR"),
+                new("Ventilation du coût des PC","huissiers, journal, notifications…","PROC_PCREPART")
             ])
         ])
     ];

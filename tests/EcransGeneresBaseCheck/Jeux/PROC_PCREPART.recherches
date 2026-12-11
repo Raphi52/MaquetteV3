@@ -1,0 +1,16 @@
+# Les procédures actives (par défaut) avec « Huissier » : par compte PC, le TTC et la TVA de ses factures non nulles, le HT de ses articles (26RJ7401
+# et 26RJ7404 ont un article de 100,00 et 40,00 ; les autres factures n'en ont pas) ; 26RJ7408 n'a pas encore de facture, 26RJ7409 est en sommeil.
+critere: Huissier = oui
+lignes:
+26RJ7401 | PC 2026RJ7401 · ANCRE BATIMENT · TTC 100,00 € · HT 100,00 € · TVA 0,00 € | Comptes PC | Validee | []
+26RJ7402 | PC 2026RJ7402 · BALISE TRANSPORTS · TTC 50,00 € · HT 0,00 € · TVA 0,00 € | Comptes PC | Validee | []
+26RJ7403 | PC 2026RJ7403 · CORDAGE SERVICES · TTC 30,00 € · HT 0,00 € · TVA 0,00 € | Comptes PC | Validee | []
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · TTC 40,00 € · HT 40,00 € · TVA 0,00 € | Comptes PC | Validee | []
+26RJ7405 | PC 2026RJ7405 · ECOUTE CONSEIL · TTC 25,00 € · HT 0,00 € · TVA 0,00 € | Comptes PC | Validee | []
+26RJ7406 | PC 2026RJ7406 · FOC COMMERCE · TTC 20,00 € · HT 0,00 € · TVA 0,00 € | Comptes PC | Validee | []
+26RJ7407 | PC 2026RJ7407 · GREEMENT FOURNITURES · TTC 15,00 € · HT 0,00 € · TVA 0,00 € | Comptes PC | Validee | []
+---
+# Sur une période sans facture (l'année 1990) : aucune ligne.
+critere: Sur une période = oui
+critere: Période = 01/01/1990|31/12/1990
+lignes:

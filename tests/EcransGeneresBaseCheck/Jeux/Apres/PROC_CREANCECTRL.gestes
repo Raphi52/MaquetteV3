@@ -1,0 +1,41 @@
+# « Contrôle des créances en attente » (EcrivainControleCreances, frmCreanceControle.frm, frmCreanceConstestation.frm) : joués après « Intégrer des
+# créances » (PROC_INTEGCREANCE.gestes), sur des créances que son jeu Apres ne reprend pas : 2202103 (CREANCIER ERREUR C, sa PC L12PCXXXX absente),
+# 2202106 (CREANCIER ANCIEN E) et 2202107 (la ligne vide du fichier CABINET12) ; la contestation 2202104 n'est que refusée (rien d'écrit).
+# 1. Une créance sans n° de PC (2202107) : « Le n° de PC est obligatoire » (cmdValider_Click :331-336), sa ligne en rouge.
+geste: Agir Valider le contrôle
+ids: 2202107
+resultat: refuse
+message: Le n° de PC est obligatoire
+erreur: ligne 2202107 = Le n° de PC est obligatoire
+---
+# 2. Une PC introuvable (2202103, L12PCXXXX) : le refus de RIG v2 (:338-343), sa ligne en rouge.
+geste: Agir Valider le contrôle
+ids: 2202103
+resultat: refuse
+message: Le n°PC indiqué dans la colonne N°PC (n° indiqué dans le fichier) ne semble pas correspondre à un n° de PC existant dans RIG.
+erreur: ligne 2202103 = Le n°PC indiqué dans la colonne N°PC (n° indiqué dans le fichier) ne semble pas correspondre à un n° de PC existant dans RIG.
+---
+# 3. Une contestation sans audience (2202104, aucun cabinet saisi ni sur la créance) : l'intégration la refuse avant toute écriture -- rien n'est écrit.
+geste: Agir Valider le contrôle
+ids: 2202104
+resultat: refuse
+contient: Contrôle refusé :
+controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => en attente
+---
+# 4. Le jumeau accepté de 2 : la PC corrigée (« N° de PC » = L12PC0001) et l'état « 0 » (ETAT_CREANCE du banc : 0, 2, 6) (« UPDATE CREANCE_TRANSITOIRE SET CRTRA_NUM_PC = …,
+# CRTRA_ETAT_CREANCE = … », :350), puis l'intégration aussitôt (frmGestionCreances m_IntegrationRig) : la créance PC, sa demande, ses avis d'admission.
+geste: Agir Valider le contrôle
+ids: 2202103
+valeur: N° de PC = L12PC0001
+valeur: Etat créance = 0 - inapplicable
+resultat: fait
+contient: 1 créance contrôlée et intégrée : créance n°
+contient: de la PC L12PC0001 pour CREANCIER ERREUR C
+controle: SELECT CONCAT(CRTRA_NUM_PC, '|', CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202103 => L12PC0001|0|integree
+---
+# 5. « Refuser » (la case « Del », :353-357) : 2202106 n'est pas intégrée -- « Créance refusée lors du contrôle », et elle sort de la liste.
+geste: Agir Refuser
+ids: 2202106
+resultat: fait
+message: 1 créance refusée lors du contrôle : elle ne sera pas intégrée dans RIG.
+controle: SELECT CONCAT(CRTRA_NATURE_ERREUR, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'sortie' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202106 => Créance refusée lors du contrôle|sortie

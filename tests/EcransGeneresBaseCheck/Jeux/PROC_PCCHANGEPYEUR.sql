@@ -1,0 +1,3 @@
+-- Jeu du LOT 24 du plan-0b5d53ce (suite, 10/12/2026) : « Affectation des écritures PC » (PROC_PCCHANGEPYEUR, frmPCChangePyeur.frm). Aucune ligne de
+-- plus : l'écran lit les factures et ventilations des comptes PC de PROC_PCORDTRESOR.sql et PROC_PCTPG.sql (joués après lui, mais avant toute
+-- lecture : les .sql passent tous d'abord).

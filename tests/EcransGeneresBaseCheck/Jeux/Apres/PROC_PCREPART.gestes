@@ -1,0 +1,9 @@
+# « Ventilation du coût des PC » (EcrivainVentilationCoutPc) : l'état posé, joué après les autres jeux (une demande d'édition de plus, lot 16).
+# 1. Les procédures actives, avec « Huissier » et « Journal » : Expresso_PCRepart.rpt, titré comme RIG v2 (cmdImprimer_Click :344-345).
+geste: Agir Visualiser
+valeur: Huissier = oui
+valeur: Journal = oui
+resultat: fait
+contient: Ventilation du coût des PC actives au
+contient: placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'PCREPART' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_PCRepart.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%1 as chkHuis, 1 as chkJour%' => 1

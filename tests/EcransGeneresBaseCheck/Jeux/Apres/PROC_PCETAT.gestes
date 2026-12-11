@@ -1,0 +1,18 @@
+# L'état « Etat des comptes PC » posé dans la file des éditions (frmEtatCptPC cmdImprimer_Click :314-345 ; Expresso_EtatCptesPC.rpt par PC,
+# Expresso_EtatCptesPCParPayeur.rpt par tiers payeur), joué après les autres jeux (une demande d'édition de plus ; lot 16).
+# 1. Le tiers payeur TPG, par PC.
+geste: Agir Visualiser
+valeur: Tiers payeur = TPG
+resultat: fait
+contient: Etat des comptes PC arrêté au {J+0} (par PC) :
+contient: placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'PCETAT' => 1
+---
+# 2. Par tiers payeur, au rompu près : Expresso_EtatCptesPCParPayeur.rpt.
+geste: Agir Visualiser
+valeur: Tiers payeur = TPG
+valeur: Par tiers payeur = oui
+valeur: Au rompu près = oui
+resultat: fait
+contient: Etat des comptes PC arrêté au {J+0} (par tiers payeur) :
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'PCETAT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EtatCptesPCParPayeur.rpt%' => 1
