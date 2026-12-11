@@ -27,8 +27,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// EXACTEMENT les lignes editees (la V2 : sa table temporaire ##..., remplie par sa requete) ; NB_LIGNES et TOTAL, ajoutes par la V3,
 /// portent ce que l'etat compte et totalise (le banc les compare a un SELECT).
 /// NON REPRIS (nommes) : CodeGreffe et les parametres de pied de page du greffe (GreffeAdresseComplete, GreffeVille, GreffeTelephone,
-/// GreffeNom) -- la demande est dans la base DU greffe, le generateur les relit de lui ; l'apercu Crystal a l'ecran -- l'ecran de la V3
-/// montre deja les lignes et leurs totaux.
+/// GreffeNom) -- la demande est dans la base DU greffe, le generateur les relit de lui.
+/// L'APERCU A L'ECRAN (RIG v2 : RigCrystalReport) : ApercuEtatV2 rend l'etat pose en PDF quand l'agent le visualise (lot 47 du plan-0b5d53ce).
 /// </summary>
 internal static class EditionsEtatsV2
 {

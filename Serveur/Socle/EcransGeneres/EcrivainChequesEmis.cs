@@ -95,6 +95,8 @@ internal sealed class EcrivainChequesEmis : IEcrivainEcran
         var remboursements = $"{ids.Length} remboursement{(ids.Length > 1 ? "s" : "")}";
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", idTexte, "a cree", null,
             new { Etat = NomRpt, Remboursements = ids.Length, Total = total, File = "file des éditions" });
-        return IssueGeste.Ecrit($"{titre} : {remboursements}, {CriteresConsultation.Euros(total)}, placé dans la file des éditions.", [idTexte], trace);
+        // Le tableau des editions sous le message : « Visualiser » y ouvre l'etat (ApercuEtatV2, lot 47 du plan-0b5d53ce).
+        return new IssueGeste.Fait($"{titre} : {remboursements}, {CriteresConsultation.Euros(total)}, placé dans la file des éditions.", [trace], [idTexte])
+            { Editions = await EditionsPosees.LireAsync(geste, [id], ct) };
     }
 }

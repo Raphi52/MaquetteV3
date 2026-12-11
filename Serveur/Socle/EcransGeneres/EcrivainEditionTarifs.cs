@@ -103,6 +103,8 @@ internal sealed class EcrivainEditionTarifs : IEcrivainEcran
         var nombre = $"{articles.Count} article{(articles.Count > 1 ? "s" : "")}";
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", idTexte, "a cree", null,
             new { Etat = nomRpt, Articles = articles.Count, Total = total, File = "file des éditions" });
-        return IssueGeste.Ecrit($"{titre} : {nombre}, {CriteresConsultation.Euros(total)} TTC, placé dans la file des éditions.", [idTexte], trace);
+        // Le tableau des editions sous le message : « Visualiser » y ouvre l'etat (ApercuEtatV2, lot 47 du plan-0b5d53ce).
+        return new IssueGeste.Fait($"{titre} : {nombre}, {CriteresConsultation.Euros(total)} TTC, placé dans la file des éditions.", [trace], [idTexte])
+            { Editions = await EditionsPosees.LireAsync(geste, [id], ct) };
     }
 }

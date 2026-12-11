@@ -596,7 +596,9 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
+                // Les editions qui s'ouvrent (un document produit, un etat que la V3 affiche) portent « Visualiser » (lot 47 du plan-0b5d53ce).
+                var editions = await EditionsV2.VisualisablesAsync(baseGreffe, f.Editions, ct);
+                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions, Remplacements = r.Remplacements };

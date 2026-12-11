@@ -84,7 +84,8 @@ internal sealed class EcrivainBalanceClients : IEcrivainEcran
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", idTexte, "a cree", null,
             new { Etat = NomRapport, Clients = clients, Total = ttc, File = "file des éditions" });
-        return IssueGeste.Ecrit($"{titre} : {clients} client{(clients > 1 ? "s" : "")}, {CriteresConsultation.Euros(ttc)} TTC, placé dans la file des éditions.",
-            [idTexte], trace);
+        // Le tableau des editions sous le message : « Visualiser » y ouvre l'etat (ApercuEtatV2, lot 47 du plan-0b5d53ce).
+        return new IssueGeste.Fait($"{titre} : {clients} client{(clients > 1 ? "s" : "")}, {CriteresConsultation.Euros(ttc)} TTC, placé dans la file des éditions.",
+            [trace], [idTexte]) { Editions = await EditionsPosees.LireAsync(geste, [id], ct) };
     }
 }
