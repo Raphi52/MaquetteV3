@@ -309,7 +309,7 @@ internal static class FacturationV2
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
         IReadOnlyList<ArticleDemande>? fraisUnRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
         IReadOnlyList<ArticleDemande>? fraisUneReclamation = null, int? idDemandeEnCours = null, bool casesInpi = false,
-        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false)
+        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -380,7 +380,9 @@ internal static class FacturationV2
                 geste.Proposer(Etape, ChampFraisRefus, "oui");
                 fraisRefus = true;
             }
-            if (Saisi(geste, ChampFraisReclamation).Length == 0 && await MontantTtcAsync(fraisDesReclamations) > 0)
+            // La reponse a une reclamation (<paramref name="demandeReclamee"/>) coche la case quel que soit le montant (FT 15369,
+            // PROC_DCA.cs:709-712 : « if (OpeFactuDca.FacturerReclamation == false) OpeFactuDca.FacturerReclamation = true »).
+            if (Saisi(geste, ChampFraisReclamation).Length == 0 && (demandeReclamee || await MontantTtcAsync(fraisDesReclamations) > 0))
             {
                 geste.Proposer(Etape, ChampFraisReclamation, "oui");
                 fraisReclamation = true;

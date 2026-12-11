@@ -415,7 +415,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var lrarRefus = await FacturationV2.ReglageAsync(geste, "DCA_LRAR_REFUS", ct) == "1";
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, s.Code, articles, s.Arrivee, inpiDemande, ct,
             fraisUnRefus: await ArticlesRefusAsync(geste, s, lrarRefus, ct), fraisUneReclamation: await ArticlesReclamationAsync(geste, s, ct),
-            idDemandeEnCours: s.Flux?.IdDemande ?? s.Reclamee?.Id, casesInpi: inpiDemande, demat: s.Flux is not null);
+            idDemandeEnCours: s.Flux?.IdDemande ?? s.Reclamee?.Id, casesInpi: inpiDemande, demat: s.Flux is not null,
+            demandeReclamee: s.Reclamee is not null);
         if (facturation is null) return refusFacturation!;
         // Le MODE du tableau de facturation (« Facturer », « Tarifer » : ULTGroupRadioModeFactu, visible au DCA, OPE_FACTU_GLOBAL.cs:234-256 ;
         // vide : « Facturer »). Tarifer : les articles sont ecrits sans facture (FacturationV2.TarifierAsync, Facture.isTarife), sans edition de
