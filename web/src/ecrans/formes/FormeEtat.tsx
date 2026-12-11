@@ -68,8 +68,10 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
     return jour === '' || ((du === '' || jour >= du) && (au === '' || jour <= au))
   })
   const visibles = retenues.filter((l) => groupe === Tous || l.groupe === groupe)
-  // Les totaux : chaque colonne montant ou nombre, en tout et par groupe.
-  const totalisees = d.colonnes.map((c, k) => ({ c, k })).filter(({ c }) => c.type === 'Montant' || c.type === 'Nombre')
+  // Les totaux : chaque colonne montant ou nombre, en tout et par groupe -- sauf une colonne qui ne s'additionne pas (moyenne, plus gros :
+  // ChampEcran.SansTotal), dont Statistiques affichait le « Total moyenne ».
+  const totalisees = d.colonnes.map((c, k) => ({ c, k }))
+    .filter(({ c }) => (c.type === 'Montant' || c.type === 'Nombre') && !c.sansTotal)
   // fix-ok: un total sans aucune valeur lue (lignes d'exemple sans cellules) s'ecrivait « 0,00 € » : un faux chiffre. Il dit « — ».
   const somme = (k: number, groupeVise?: string): number | null => {
     const lus = visibles.filter((l) => groupeVise === undefined || l.groupe === groupeVise)
@@ -153,7 +155,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
         </VuesListe>
         <Annonce texte={annonce} />
         <div className="rig-table-cadre">
-          <table className="rig-table rig-lm-table rig-eg-table">
+          <table className="rig-table rig-lm-table rig-eg-table rig-eg-colonnes">
             <thead>
               <tr>{d.colonnes.map((c) => <th key={c.libelle} title={c.libelle} className={c.type === 'Montant' || c.type === 'Nombre' ? 'rig-lm-droite' : undefined}>{c.libelle}</th>)}</tr>
             </thead>

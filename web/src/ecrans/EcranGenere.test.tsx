@@ -520,7 +520,9 @@ describe('Formes Audience, Operation', () => {
   it('Operation : choisir, voir les consequences, confirmer -- trois temps, pas un de plus', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Operation', valider: 'Supprimer l’instance' }))
     expect([...container.querySelectorAll('.rig-frise__libelle')].map((e) => e.textContent)).toEqual(['Choisir', 'Conséquences', 'Confirmer'])
-    expect(bouton('Suivant').disabled).toBe(true)
+    // Rien de coche : pas de « Suivant » -- il est dans la barre de selection sous la liste, qui n'est la qu'avec un objet coche
+    // (regle d'interface du 09/12/2026, conv-2427 ; repasse du lot 46).
+    expect(bouton('Suivant')).toBeUndefined()
     fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
     fireEvent.click(bouton('Suivant'))
     fireEvent.change(container.querySelector('input[aria-label="Code affaire"]')!, { target: { value: '2026J00201' } })

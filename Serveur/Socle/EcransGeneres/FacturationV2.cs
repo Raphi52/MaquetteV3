@@ -78,12 +78,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LE REÇU DE L'ENCAISSEMENT (lot 19 du plan-0b5d53ce, 04/12/2026) : « Éditer un reçu » (OPE_FACTU_ENCAISS, chkRecu « Editer un reçu »,
 /// OPE_FACTU_ENCAISS.Designer.cs:129) -- contrôlé avant toute écriture : un encaissement saisi, une adresse (« Adresse du reçu vide »,
 /// DoVerifier :311-314), le paramètre recu_prov du greffe -- écrit l'adresse du reçu sur l'encaissement et sa demande d'édition
-/// « Reçu de provision » (PROC_FACTURE.cs:303-321 : EcrireRecuAsync).
+/// « Reçu de provision » (PROC_FACTURE.cs:534-545 : EcrireRecuAsync).
 /// UN DÉPÔT SUR UNE PROCÉDURE COLLECTIVE (DEPPC, DEPPCM : lot 8) n'a pas d'entité RCS : le client proposé est le compte PC de la procédure
 /// (clientParDefaut), sans réclamation ni refus ; sa facture reçoit son tiers payeur (EcritureFactures.TiersPayeurPcAsync).
 /// </summary>
 // fix-ok: ajout du lot 19 (plan-0b5d53ce), pas un correctif a l'aveugle -- cause lue le 04/12/2026 : l'en-tete nommait NON REPRIS « le recu de
-// l'encaissement » (PROC_FACTURE.cs:303-321 l'ecrit en recu_prov) ; constantes, preparation, ecriture et message ajoutes en quatre passes.
+// l'encaissement » (PROC_FACTURE.cs:534-545 l'ecrit en recu_prov) ; constantes, preparation, ecriture et message ajoutes en quatre passes.
 internal static class FacturationV2
 {
     /// <summary>L'étape et ses champs, au mot près du descripteur (FonctionsRetrouvees.cs, PROC_DCA).</summary>
@@ -393,7 +393,7 @@ internal static class FacturationV2
             encaissement = new EncaissementSaisi(mode, montant, Saisi(geste, ChampTitre), Saisi(geste, ChampBanque), Saisi(geste, ChampPayeur));
         }
 
-        // Le reçu de l'encaissement (OPE_FACTU_ENCAISS : « Editer un reçu » et son adresse, DoVerifier :311-314 ; PROC_FACTURE.cs:303-321).
+        // Le reçu de l'encaissement (OPE_FACTU_ENCAISS : « Editer un reçu » et son adresse, DoVerifier :311-314 ; PROC_FACTURE.cs:534-545).
         RecuPrevu? recu = null;
         if (Coche(Saisi(geste, ChampRecu)))
         {
@@ -1013,7 +1013,7 @@ internal static class FacturationV2
     }
 
     /// <summary>
-    /// Le REÇU de l'encaissement <paramref name="idEncaissement"/>, comme RIG v2 (PROC_FACTURE.cs:303-321, le tableau de facturation que le moteur
+    /// Le REÇU de l'encaissement <paramref name="idEncaissement"/>, comme RIG v2 (PROC_FACTURE.cs:534-545, le tableau de facturation que le moteur
     /// ouvre à la validation ; OPE_FACTU_ENCAISS.cs:233) : l'adresse du reçu sur l'encaissement (ENCMT_RECU_ID_ADRBS), puis sa demande
     /// d'édition recu_prov « Reçu de provision » -- source ENCAISSEMENT et le GUID de l'encaissement, destinataire le payeur
     /// (ENCMT_DESIGNATION_PAYEUR) à cette adresse -- dans la file des éditions, que le service d'édition de RIG v2 produit. L'adresse retenue est

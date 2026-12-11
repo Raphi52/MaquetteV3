@@ -129,6 +129,14 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
     /// <summary>Le meme champ, exige par la fiche RIG v2 (<see cref="Obligatoire"/>).</summary>
     public ChampEcran Requis() => this with { Obligatoire = true };
 
+    /// <summary>Vrai : une COLONNE Montant ou Nombre d'un Etat qui ne s'additionne pas (une moyenne, un maximum, un minimum) -- le bas de la
+    /// grille ne la totalise pas (web/src/ecrans/formes/FormeEtat.tsx). Statistiques d'Expresso (PROC_STATS) affichait « Total moyenne » et
+    /// « Total plus gros ». Repasse du lot 46 du plan-0b5d53ce (11/12/2026, demande du chef).</summary>
+    public bool SansTotal { get; init; }
+
+    /// <summary>La meme colonne, sans total au bas de la grille (<see cref="SansTotal"/>).</summary>
+    public ChampEcran NonTotalise() => this with { SansTotal = true };
+
     /// <summary>Une CASE qui, cochee, decoche au clic ces cases de SA section ; null sinon. PROC_GTABREF, un etat de PC : ouverture,
     /// cloture, conversion LJ et extension s'excluent (OPE_AFFICHE_SQLBASE_PC_ETAT.cs:89-108).</summary>
     // fix-ok: controle final du lot 14 (27/11/2026, 5e reprise) -- cocher Cloture laissait Ouverture cochee a l'ecran, faute de

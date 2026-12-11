@@ -32,8 +32,8 @@ import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, envoyerGeste, erreursDeChamps, manquantes, obligatoire,
-  partiesDe, refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
+  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps,
+  partiesDe, refus, saisissable, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
   type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, SaisieParLot } from './SaisieParLot'
@@ -55,7 +55,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const etape = etapes[courante]
 
   // Une etape est en erreur quand l'un de ses champs l'est, ou elle-meme (obligatoire, rien de rempli).
-  const enErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
+  const enErreur = sectionEnErreur
   // Les erreurs posees, et la saisie menee a la premiere etape fautive (l'agent sur son premier champ : useErreurs).
   const montrer = (e: Erreurs) => {
     rouges.poser(e)
@@ -73,14 +73,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const decisionPrise = (v: Saisies) =>
     (v[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== '' || (v[cleChamp('Notification CFEC', 'Décision')] ?? '') === 'Refuser'
   // Les controles avant l'envoi d'un jeu de valeurs : les saisies (« Créer »), ou les saisies plus ce que l'ecrivain propose (« Vérifier »).
-  const controlerAvec = (v: Saisies): Erreurs => {
-    const decision = decisionPrise(v)
-    const e: Record<string, string> = {
-      ...controlerSections(etapes, (s, c) => ({ valeur: v[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
-    }
-    if (!decision) for (const titre of manquantes(etapes, v)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
-    return e
-  }
+  const controlerAvec = (v: Saisies): Erreurs => controlerSaisies(etapes, v, !decisionPrise(v))
   const controler = (): Erreurs => controlerAvec(saisies)
   const remplies = () => Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))
   const bloque = (prefixe = ''): boolean => {

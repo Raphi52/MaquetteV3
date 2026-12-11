@@ -101,6 +101,33 @@
    pied de la carte sous un grand vide (capture de l'Analyse IA, 25/11/2026). Deux classes pour passer devant elle. */
 .rig-frise.rig-eg-temps { margin-top: 0; padding: 4px 14px; border-bottom: 1px solid var(--rig-bord-faible); }
 
+/* La grille d'un Etat (journaux, registres : FormeEtat.tsx), aux colonnes du descripteur : chaque colonne prend la largeur de sa valeur
+   la plus longue, comme les grilles de RIG v2 (frmJournalVente, frmJournalCaisse), et le cadre defile en largeur s'il le faut.
+   fix-ok: cause lue le 10/12/2026 (repasse du lot 46, captures du lot 22 c-06-jvente.png, c-07-jcaisse.png) -- la mise en page FIXE du
+   socle des listes (.rig-lm-table, rig-listes.css) donnait a chacune des huit colonnes du Journal des ventes la meme largeur :
+   « 31/10... », « 26-01... », « KPOZ... », illisibles sans ouvrir la ligne. Les listes a identite (TableLignes) ont la leur (.rig-eg-lignes,
+   plus bas), et la grille d'un Referentiel garde la mise en page fixe : mesure le 10/12/2026 (Banques, 12 colonnes en saisie), en largeur
+   automatique ses boutons Enregistrer et Annuler sortaient du cadre a droite. */
+.rig-lm-table.rig-eg-colonnes { table-layout: auto; width: max-content; min-width: 100%; }
+/* Une valeur tres longue (le libelle legal d'un article tarifaire) s'arrete a 260 px, coupee par « … » (son texte entier dans la bulle,
+   title) : sinon une seule colonne poussait le client et les montants hors du cadre (mesure : 2 020 px de table pour 1 024 de cadre ; a 260 px, le Journal des ventes tient en 1 080 px de fenetre). */
+.rig-lm-table.rig-eg-colonnes tbody td:not([colspan]) { max-width: 260px; }
+/* Une ligne lue sans cellules (CasesSansValeurs) : ses precisions courent sur les colonnes sans en dicter la largeur (un bloc de largeur
+   nulle etire a la cellule ne compte pas dans le calcul des colonnes), coupees par « … » sur une seule ligne. */
+.rig-eg-colonnes .rig-eg-precisions__texte { display: block; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* La table des lignes d'un ecran genere (TableLignes, commun.tsx : File, Audience, Operation, listes des Saisies et des lots) : Groupe et
+   Etat a la largeur de leur contenu, entiers (rig-eg-ajuste) ; le nom et les precisions prennent toute la place qui reste, chacun sur sa
+   ligne et coupe par « … » s'il depasse (une ligne par etage : demande du 17/09/2026, rig-accueil.css ; carte du 09/12/2026, rig-listes.css),
+   leur texte entier dans la bulle et dans la ligne depliee. Le bloc d'identite de largeur nulle etire a la cellule ne compte pas dans le
+   calcul des colonnes : la table tient dans son cadre.
+   fix-ok: cause mesuree le 10/12/2026 (repasse du lot 46, Gestion commerciale, affaire 5509929, 30 lignes, copie de dev) -- la table
+   reservait 24 % au Groupe et 18 % a l'Etat quel que soit leur contenu : a 1 080 px, 242 et 181 px pour une pastille de 127 et un etat de
+   130, le nom et ses precisions serres dans 481 px. Ici 632 px ; a 900 px, precisions coupees sur 15 lignes au lieu de 24. */
+.rig-lm-table.rig-eg-lignes { table-layout: auto; }
+.rig-eg-lignes th.rig-eg-ajuste, .rig-eg-lignes td.rig-eg-ajuste { width: 1%; white-space: nowrap; }
+.rig-eg-lignes .rig-lm-identite { width: 0; min-width: 100%; }
+
 /* La grille editable d'un referentiel : la ligne en cours de modification porte ses champs. */
 .rig-eg-grille td .rig-saisie-champ__saisie { padding: 3px 6px; font-size: 12px; }
 .rig-eg-grille tr.rig-eg-ligne--edition td { background: color-mix(in srgb, var(--rig-or) 8%, transparent); overflow: visible; }
@@ -138,9 +165,20 @@
 .rig-eg-parlot__coller .rig-saisie-champ { flex: 1 1 auto; }
 .rig-eg-parlot__coller textarea { resize: vertical; font-family: var(--rig-font); }
 .rig-eg-parlot__grille .rig-eg-parlot__rang { width: 32px; text-align: right; color: var(--rig-texte-3); }
-.rig-eg-parlot__repere { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--rig-texte-2); }
-.rig-eg-parlot__cellule { min-width: 170px; overflow: visible; white-space: normal; }
-.rig-eg-parlot__cellule .rig-saisie-champ__saisie { width: 100%; padding: 3px 6px; font-size: 12px; }
+/* La ligne cochee d'ou vient la ligne du lot : 260 px, son texte entier sur plusieurs lignes. Une largeur FIXEE, pas un plafond : en
+   largeur automatique (plus bas), max-width ne retient pas une cellule sans retour a la ligne -- mesure le 11/12/2026, Comptes annuels a
+   1 080 px, la phrase sur une ligne poussait le numero de gestion, le SIREN et l'origine hors du cadre (table de 1 282 px pour 1 024).
+   Prefixe .rig-eg-parlot__grille td : « .rig-table tbody td » (rig-accueil.css, nowrap, overflow hidden) passait devant la classe seule. */
+.rig-eg-parlot__grille td.rig-eg-parlot__repere { width: 260px; white-space: normal; color: var(--rig-texte-2); }
+/* La grille « Par lot » en largeur AUTOMATIQUE : chaque champ garde 150 px de saisie au moins, les titres vont a la ligne au lieu d'etre
+   coupes, et le cadre defile en largeur quand le lot a beaucoup de colonnes -- comme la grille d'un Referentiel.
+   fix-ok: cause lue le 11/12/2026 (repasse du lot 46, capture du lot 34 lot34/ui/d12.png, Immatriculation secondaire, 14 colonnes) -- la
+   mise en page FIXE du socle des listes (.rig-lm-table, rig-listes.css) partageait la largeur a parts egales et ignorait le min-width des
+   cellules : titres « N° d », « SIRE », saisies reduites a « … », « « Com » est oblig » coupe lettre a lettre sous la cellule. */
+.rig-lm-table.rig-eg-parlot__grille { table-layout: auto; }
+.rig-lm-table.rig-eg-parlot__grille thead th { white-space: normal; padding-top: 6px; padding-bottom: 6px; line-height: 1.25; }
+.rig-eg-parlot__grille td.rig-eg-parlot__cellule { overflow: visible; white-space: normal; }
+.rig-eg-parlot__cellule .rig-saisie-champ__saisie { width: 100%; min-width: 150px; padding: 3px 6px; font-size: 12px; }
 .rig-eg-parlot__grille tr.rig-eg-parlot__ecrite td { color: var(--rig-texte-2); }
 .rig-eg-parlot__grille tr.rig-eg-parlot__message td { padding-top: 0; white-space: normal; font-size: 12px; color: var(--rig-texte-3); }
 

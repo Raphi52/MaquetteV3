@@ -313,20 +313,23 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const nbColonnes = 3 + (avecRepere ? 1 : 0) + parLigne.length
   const libelles = parLigne.map((x) => x.champ.libelle)
 
+  // ROUGE SUR SON CHAMP, PAS LA LIGNE ENTIERE (demande d'origine du lot 2) : un refus qui nomme un champ par ligne ne rougit que sa
+  // cellule (le champ et son message dessous) ; seule une erreur de la ligne entiere (erreurs[''] : un refus sans champ, une etape
+  // commune manquante) teinte la rangee et ecrit son message dessous.
+  // fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- la rangee prenait rig-eg-ligne--erreur des que la ligne etait refusee, si bien
+  // qu'un numero de gestion refuse teintait toute la ligne (fond rouge sur chaque cellule, rig-ecrans-generes.css).
   const rangee = (r: Rang, k: number) => {
     const ecrite = r.etat === 'ecrite'
-    const erreurLigne = r.erreurs[''] ?? null
-    const enRouge = r.etat === 'refusee'
+    const erreurLigne = r.etat === 'refusee' ? r.erreurs[''] ?? null : null
     return [
-      <tr key={r.cle} className={`${enRouge ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-parlot__ecrite' : ''}`.trim() || undefined}
-          data-etat={r.etat} tabIndex={enRouge && erreurLigne ? -1 : undefined} aria-label={`Ligne ${k + 1}`}>
+      <tr key={r.cle} className={`${erreurLigne ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-parlot__ecrite' : ''}`.trim() || undefined}
+          data-etat={r.etat} tabIndex={erreurLigne ? -1 : undefined} aria-label={`Ligne ${k + 1}`}>
         <td className="rig-eg-parlot__rang">{k + 1}</td>
         {avecRepere && <td className="rig-eg-parlot__repere" title={r.repere}>{r.repere ?? ''}</td>}
         {parLigne.map((x) => (
           <td key={x.cle} className={r.erreurs[x.cle] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
             <ChampSaisie compact champ={{ ...x.champ, libelle: `${x.champ.libelle}, ligne ${k + 1}` }} valeur={r.valeurs[x.cle] ?? ''}
                          lecture={ecrite || occupe} erreur={r.erreurs[x.cle]} changer={(v) => changerRang(r.cle, x.cle, v)} />
-            {r.erreurs[x.cle] && <span className="rig-saisie-champ__erreur">{r.erreurs[x.cle]}</span>}
           </td>
         ))}
         <td><PointEtat teinte={ETATS[r.etat].teinte}>{ETATS[r.etat].libelle}</PointEtat></td>
@@ -335,7 +338,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
                               disabled={occupe} onClick={() => retirer(r.cle)}>✕</button>}
         </td>
       </tr>,
-      enRouge && erreurLigne
+      erreurLigne
         ? <tr key={`${r.cle}-erreur`} className="rig-eg-ligne-erreur"><td colSpan={nbColonnes}><span className="rig-eg-ligne__erreur">{erreurLigne}</span></td></tr>
         : null,
       (ecrite || r.etat === 'verifiee' || r.etat === 'demonstration') && r.message

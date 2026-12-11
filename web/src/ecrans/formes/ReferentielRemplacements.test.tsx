@@ -41,7 +41,8 @@ describe('Referentiel : un refus REMPLACE la valeur saisie (« Compléter »)', 
       remplacements: { 'N° de compte': '41100115' } })
     await waitFor(() => expect(cellules(c)[0]!.value).toBe('41100115'))
     expect(cellules(c)[0]!.getAttribute('aria-invalid')).toBe('true')
-    expect(cellules(c)[0]!.getAttribute('title')).toBe(message)
+    // Le message se lit sous la cellule (aria-describedby), pas dans une bulle (repasse du lot 46).
+    expect(c.querySelector(`#${CSS.escape(cellules(c)[0]!.getAttribute('aria-describedby')!)}`)?.textContent).toBe(message)
   })
 
   it('jumeau : un refus sans remplacement laisse le préfixe tapé', async () => {

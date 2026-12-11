@@ -27,7 +27,7 @@
 // et l'ouvre aussitot, lue par sa route sans recherche (useFicheOuverte : FormeConsultation, FormeFiche). fix-ok: cause mesuree le 04/12/2026
 // par le serveur du lot 19 sur la copie de dev -- la 1re version CHERCHAIT le depot (500 apres 120 s, delai SQL) ; la fiche « D-100 » : 0,09 s.
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import {
   BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
@@ -581,6 +581,23 @@ export function controlerSections(sections: MarcheEcranVue[],
   return erreurs
 }
 
+/** Une section (ou etape) est-elle en erreur : elle-meme (obligatoire, rien de rempli), ou l'un de ses champs ? */
+export const sectionEnErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
+
+/**
+ * Les controles avant l'envoi d'un formulaire qu'on CREE ou qu'on ENGAGE (Saisie, Operation, la ligne neuve d'un Referentiel) : chaque champ
+ * saisi (exige vide, format faux), puis la regle de la fiche RIG v2 -- une section obligatoire sans aucun champ rempli, en rouge sur la
+ * section quand aucun de ses champs ne le dit deja. exiger faux : les formats seuls (une Decision, un « Vérifier » qui laisse l'ecrivain
+ * proposer). Un seul calcul pour toutes les formes (FormeSaisie, FormeOperation, FormeReferentiel).
+ */
+export function controlerSaisies(sections: MarcheEcranVue[], saisies: Saisies, exiger = true): Erreurs {
+  const e: Record<string, string> = {
+    ...controlerSections(sections, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), exiger),
+  }
+  if (exiger) for (const titre of manquantes(sections, saisies)) if (!sectionEnErreur(titre, e)) e[titre] = obligatoire(titre)
+  return e
+}
+
 /** Les controles avant l'envoi de champs a plat (les saisies de l'action d'une File, cle = libelle). */
 export function controlerChamps(champs: ChampEcranVue[], saisies: Saisies): Erreurs {
   const erreurs: Record<string, string> = {}
@@ -612,7 +629,10 @@ export function useErreurs(): { erreurs: Erreurs; poser: (e: Erreurs) => void; r
   const [erreurs, poserErreurs] = useState<Erreurs>({})
   const [tour, poserTour] = useState(0)
   const racine = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
+  // Le focus part dans LE rendu qui pose le rouge (useLayoutEffect), pas dans un effet differe apres l'affichage : apres un refus du serveur
+  // (une reponse asynchrone), le rouge se voyait avant que le curseur n'y soit -- ChampsEnRouge.test.tsx:124 a echoue ainsi une fois sur la
+  // suite entiere (repasse du lot 46, essai du 10/12/2026, vitest5.log), le champ rouge et le focus encore ailleurs.
+  useLayoutEffect(() => {
     if (tour === 0) return
     const cible = racine.current?.querySelector<HTMLElement>(PREMIERE_ERREUR)
     cible?.focus()
@@ -629,8 +649,6 @@ export function useErreurs(): { erreurs: Erreurs; poser: (e: Erreurs) => void; r
   return { erreurs, poser, retirer, racine }
 }
 
-/** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
- *  champ en rouge, son message dessous (aria-invalid, aria-describedby). */
 /** Un fichier du poste pour un champ Fichier (TypeChamp.Fichier, Pont/EcransGeneres/Descripteur.cs) : « nom|contenu en base64 », comme
  * l'ecrivain le lit (Serveur/Socle/EcransGeneres/ImportFichierCreances.cs). Lot 8 du plan-0b5d53ce. */
 export function lireFichier(f: File): Promise<string> {
@@ -645,13 +663,18 @@ export function lireFichier(f: File): Promise<string> {
   })
 }
 
+/** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
+ *  champ en rouge, son message dessous (aria-invalid, aria-describedby) -- compact (une cellule de grille : une ligne d'un lot, la ligne
+ *  modifiee d'un Referentiel) aussi : le message se lit sous la cellule, pas seulement dans une bulle. */
+// fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- en compact, le message n'etait qu'un title (bulle au survol) : une cellule refusee
+// d'un Referentiel etait rouge sans dire pourquoi, et SaisieParLot recopiait le message a la main sous sa cellule.
 export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
   erreur?: string | undefined
 }) {
   const idErreur = useId()
-  const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': compact ? undefined : idErreur, title: compact ? erreur : undefined } : {}
-  const message = erreur && !compact ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
+  const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': idErreur } : {}
+  const message = erreur ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
   const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
   let controle: ReactNode
   switch (champ.type) {
@@ -719,7 +742,7 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     default:
       controle = <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
-  if (compact) return <>{controle}</>
+  if (compact) return <>{controle}{message}</>
   // Une liste editable porte plusieurs commandes (ses cellules, « Ajouter une ligne ») : elle ne se met pas dans un <label>, qui lierait
   // toutes ces commandes a son libelle (le bouton prendrait le libelle pour nom).
   if (champ.type === 'ListeEditable')
@@ -981,6 +1004,7 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
 /**
  * La table des lignes d'un ecran genere : identite (nom, precisions), procedure ou groupe, etat. Une ligne EN ERREUR (lue avec son erreur,
  * ou refusee par un geste) est rouge, son message sur une rangee dessous ; lue en erreur, elle ne se coche pas (CanSignature de RIG v2).
+ * Groupe et etat a la largeur de leur contenu (rig-eg-ajuste), l'identite prend le reste (rig-eg-lignes, wwwroot/rig-ecrans-generes.css).
  */
 export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
@@ -1020,12 +1044,12 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
         {detail && <CelluleChevron ouverte={ouverteIci} basculer={() => basculerDepliee(l.i)} />}
         <CelluleIdentite nom={l.nom} objet={l.precisions} titre={`${l.nom} — ${l.precisions}`} />
         {avecGroupe && (
-          <td title={l.groupe}>
+          <td className="rig-eg-ajuste" title={l.groupe}>
             <Pastille teinte={teinteGroupe(d, l.groupe)}>{l.groupe}</Pastille>
             {enExemple(vue, l) && <> <Exemple /></>}
           </td>
         )}
-        <td><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
+        <td className="rig-eg-ajuste"><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
         {actions && <td className="rig-lm-cellule-menu"><MenuLigne actions={actions(l)} libelle={`Actions — ${l.nom}`} /></td>}
       </tr>,
       erreur
@@ -1036,13 +1060,13 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
   }
   return (
     <div className="rig-table-cadre">
-      <table className="rig-table rig-lm-table rig-eg-table">
+      <table className="rig-table rig-lm-table rig-eg-table rig-eg-lignes">
         <colgroup>
           {cases && <col style={{ width: '34px' }} />}
           {detail && <col style={{ width: '30px' }} />}
           <col />
-          {avecGroupe && <col style={{ width: '24%' }} />}
-          <col style={{ width: '18%' }} />
+          {avecGroupe && <col />}
+          <col />
           {actions && <col style={{ width: '40px' }} />}
         </colgroup>
         <thead>
@@ -1057,8 +1081,8 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
             )}
             {detail && <th aria-label="Déplier" />}
             <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>
-            {avecGroupe && <th>Groupe</th>}
-            <th>État</th>
+            {avecGroupe && <th className="rig-eg-ajuste">Groupe</th>}
+            <th className="rig-eg-ajuste">État</th>
             {actions && <th aria-label="Actions" />}
           </tr>
         </thead>

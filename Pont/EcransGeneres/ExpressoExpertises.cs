@@ -544,7 +544,9 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Code = "PROC_STATS", Titre = "Statistiques", Sujet = "statistiques",
             Forme = FormeEcran.Etat,
             Parametres = [Champ.Periode("Période"), Champ.Liste("Statistique", Statistiques), Champ.Case("Exclure les clients internes")],
-            Colonnes = ["Ligne", Champ.Nombre("Nombre"), Champ.Montant("Montant"), Champ.Montant("Moyenne"), Champ.Montant("Plus gros"), Champ.Montant("Plus petit"), "Pourcentage", "Détail"],
+            // Moyenne, plus gros et plus petit ne s'additionnent pas : pas de total au bas de la grille (ChampEcran.SansTotal).
+            Colonnes = ["Ligne", Champ.Nombre("Nombre"), Champ.Montant("Montant"), Champ.Montant("Moyenne").NonTotalise(),
+                        Champ.Montant("Plus gros").NonTotalise(), Champ.Montant("Plus petit").NonTotalise(), "Pourcentage", "Détail"],
             Gestes = ["Imprimer"],
             Recherche = "Rechercher…",
             Criteres = ["Période", "Statistique", "Exclure les clients internes"],

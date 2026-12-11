@@ -32,6 +32,12 @@
 // de section que l'ecrivain refuse (cle « Section › Libelle ») est rouge avec son message, sous une ligne modifiee comme sous une ligne neuve.
 // fix-ok: mesure le 04/12/2026 -- les deux <Sections> de cette grille ne recevaient pas rouges.erreurs (Sections l'accepte, commun.tsx:761-766) :
 // un refus d'EcrivainArticles sur « Historisation › Ajouter les versions » ne rougissait rien, seul le message du bas le disait.
+// LES CONTROLES AVANT L'ENVOI (lot 1 du plan-0b5d53ce, repasse du lot 46, 10/12/2026) : « Enregistrer » controle d'abord la ligne en
+// edition -- chaque colonne (exigee vide, format faux), les champs des sections dessous -- et met chaque fautif en ROUGE avec son message
+// sous la cellule ; rien ne part, l'agent est amene au premier. Une ligne neuve exige ses colonnes et sections obligatoires ; une ligne
+// modifiee, comme une Fiche : un champ que l'ecrivain enregistre, exige et vide, et le format de ce que l'agent a change. « Vérifier »
+// controle les formats seuls, puis l'ecrivain joue ses controles sans rien ecrire. fix-ok: cause lue le 10/12/2026 -- enregistrer()
+// envoyait la ligne sans aucun controle : une colonne exigee vide partait a l'ecrivain (« Gestion des clients », PROC_GCLIENT).
 // PAR LOT (lot 21 du plan-0b5d53ce, 05/12/2026 ; exigence 2 du plan) : « Un dossier | Par lot » au-dessus de la table, comme une Fiche ou une
 // Saisie (d.parLot !== false). Par lot, ReferentielParLot.tsx coche des lignes, saisit leurs champs communs une fois et joue le geste sur chacune
 // (Modifier, Supprimer, un geste nomme), ou ajoute des lignes neuves (Ajouter). Le mode unitaire reste ici, inchange.
@@ -40,9 +46,9 @@ import { Fragment, useEffect, useState } from 'react'
 import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, champLu, cleChamp, enExemple, Exemple, nombreDe,
-  erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
-  type VueLignesEcran,
+  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, controleChamp, controlerSaisies,
+  controlerSections, enExemple, Exemple, nombreDe, erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
+  useRecherche, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { ReferentielParLot } from './ReferentielParLot'
 import { ChoixMode } from './SaisieParLot'
@@ -89,7 +95,7 @@ export function CasesSansValeurs({ d, vue, l }: { d: DescripteurEcranVue; vue: V
         {d.colonnes.length === 1 && <> <span className="rig-eg-precisions">{precisions}</span></>}
         {enExemple(vue, l) && <> <Exemple /></>}
       </td>
-      {d.colonnes.length > 1 && <td colSpan={d.colonnes.length - 1} className="rig-eg-precisions">{precisions}</td>}
+      {d.colonnes.length > 1 && <td colSpan={d.colonnes.length - 1} className="rig-eg-precisions"><span className="rig-eg-precisions__texte">{precisions}</span></td>}
     </>
   )
 }
@@ -184,16 +190,38 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
       saisies: { ...e.saisies, ...Object.fromEntries(Object.entries(rep).filter(([c]) => c.includes(' › '))) },
     })
   }
-  const enregistrer = () => {
+  // Les controles avant l'envoi de la ligne en edition (voir l'en-tete) : par libelle de colonne, et « Section › Libelle » dessous.
+  const controlerLigne = (e: Edition, ligne: LigneTenue | undefined, exiger: boolean): Erreurs => {
+    const fautes: Record<string, string> = {}
+    d.colonnes.forEach((c, k) => {
+      if (ligne && !modifiable(k)) return
+      // Une ligne modifiee sans fiche lue : ses cellules viennent de la base, seul ce que l'agent change se controle (comme une Fiche).
+      const m = controleChamp(exiger && (!ligne || fiche) ? c : { ...c, obligatoire: false }, e.valeurs[k] ?? '', !ligne || e.valeurs[k] !== e.ouvertes[k])
+      if (m) fautes[c.libelle] = m
+    })
+    if (!ligne) return { ...fautes, ...controlerSaisies(sectionsNeuves(e), e.saisies ?? {}, exiger) }
+    if (!saisitSections(ligne) || !ficheSousLigne) return fautes
+    return { ...fautes, ...controlerSections(sectionsDe(ligne), (s, c) => {
+      const lu = champLu(ficheSousLigne, s.titre, c.libelle)
+      if (!lu?.modifiable) return null
+      const saisie = e.saisies?.[cleChamp(s.titre, c.libelle)]
+      return { valeur: saisie ?? lu.valeur, saisie: saisie !== undefined && saisie !== lu.valeur }
+    }, exiger) }
+  }
+  const enregistrer = (verifier = false) => {
     if (!edition) return
     const ligne = edition.cle === 'nouvelle' ? undefined : lignes.find((l) => l.i === edition.cle)
+    const fautes = controlerLigne(edition, ligne, !verifier)
+    rouges.poser(fautes)
+    if (Object.keys(fautes).length > 0) { annoncer({ refus: `${verifier ? 'Vérification : ' : ''}${aCorriger(Object.keys(fautes).length)}` }); return }
+    const geste = verifier ? 'Vérifier' : 'Enregistrer'
     if (!ligne) {
       // Les champs de ses sections, saisis ou vides (une copie efface ainsi un champ de la ligne copiee).
       const saisies = sectionsNeuves(edition).flatMap((s) => s.champs.map((c) => cleChamp(s.titre, c.libelle)))
         .map((k) => [k, edition.saisies?.[k] ?? ''] as const)
       void jouer({ type: 'Ajouter', groupe: edition.groupe ?? (groupe !== Tous ? groupe : d.groupes[0] ?? d.titre),
-                   ids: edition.source?.id ? [edition.source.id] : [], valeurs: { ...parColonne(edition.valeurs), ...Object.fromEntries(saisies) } },
-        refus('Enregistrer', ': la ligne n’est pas ajoutée à la table'), () => { poserEdition(null); relire() })
+                   ids: edition.source?.id ? [edition.source.id] : [], valeurs: { ...parColonne(edition.valeurs), ...Object.fromEntries(saisies) }, verifier },
+        refus(geste, ': la ligne n’est pas ajoutée à la table'), () => { poserEdition(null); relire() })
         .then((r) => { rouges.poser(erreursDeChamps(r)); remplacer(r) })
       return
     }
@@ -207,11 +235,11 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     if (Object.keys(changees).length === 0 && Object.keys(champsChanges).length === 0) {
       annoncer(fiche
         ? `Aucune ${saisitSections(ligne) ? 'valeur' : 'colonne'} n’est modifiée : « ${ligne.nom} » garde les valeurs de la base.`
-        : refus('Enregistrer', ': aucune colonne n’est modifiée, la ligne garde les valeurs de la table'))
+        : refus(geste, ': aucune colonne n’est modifiée, la ligne garde les valeurs de la table'))
       return
     }
-    void jouer({ type: 'Modifier', groupe: ligne.groupe, ids: [ligne.id], valeurs: { ...changees, ...champsChanges } },
-      refus('Enregistrer', ': la ligne n’est pas modifiée dans la table'), () => { poserEdition(null); relire() })
+    void jouer({ type: 'Modifier', groupe: ligne.groupe, ids: [ligne.id], valeurs: { ...changees, ...champsChanges }, verifier },
+      refus(geste, ': la ligne n’est pas modifiée dans la table'), () => { poserEdition(null); relire() })
       .then((r) => { rouges.poser(erreursDeChamps(r)); remplacer(r) })
   }
   const supprimer = (l: LigneTenue) => void jouer({ type: 'Supprimer', groupe: l.groupe, ids: [l.id], valeurs: {} },
@@ -246,7 +274,9 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         ))}
         <td className="rig-eg-edition-actions">
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={cle !== 'nouvelle' && fiche?.lectureSeule === true}
-                  onClick={enregistrer}>Enregistrer</button>
+                  onClick={() => enregistrer()}>Enregistrer</button>
+          <button type="button" className="rig-lm-outil" disabled={cle !== 'nouvelle' && fiche?.lectureSeule === true}
+                  title="Joue les contrôles de RIG v2 sur la ligne, sans rien écrire" onClick={() => enregistrer(true)}>Vérifier</button>
           <button type="button" className="rig-lm-outil" onClick={annuler}>Annuler</button>
         </td>
       </tr>
@@ -310,7 +340,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             <thead>
               <tr>
                 {d.colonnes.map((c) => <th key={c.libelle} title={c.libelle} className={c.type === 'Montant' ? 'rig-lm-droite' : undefined}>{c.libelle}</th>)}
-                <th aria-label="Actions" style={{ width: edition ? '190px' : '40px' }} />
+                <th aria-label="Actions" style={{ width: edition ? '270px' : '40px' }} />
               </tr>
             </thead>
             <tbody>

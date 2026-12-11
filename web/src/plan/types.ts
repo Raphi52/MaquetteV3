@@ -295,6 +295,9 @@ export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'M
 export interface ChampEcranVue {
   libelle: string; type: TypeChampVue; options: string[]; visibleSi?: string | null; bloqueSi?: string | null; exclut?: string[] | null
   obligatoire?: boolean
+  /** sansTotal : une colonne Montant ou Nombre d'un Etat qui ne s'additionne pas (moyenne, maximum) : FormeEtat ne la totalise pas
+   * (ChampEcran.SansTotal). */
+  sansTotal?: boolean
   /** colonnes : les titres d'une liste editable (ListeEditable, ChampEcran.Colonnes) ; absent sinon. */
   colonnes?: string[]
 }

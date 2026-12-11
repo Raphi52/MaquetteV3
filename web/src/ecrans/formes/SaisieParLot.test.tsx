@@ -124,6 +124,10 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(numeroDe(c, 0).getAttribute('aria-invalid')).toBe('true')
     expect(numeroDe(c, 0).closest('td')!.querySelector('.rig-saisie-champ__erreur')!.textContent).toBe('Dossier radié.')
     expect(erreurDe(c, 0)).toBeNull()                                   // nomme sur le champ, pas en double sur la ligne
+    // Rouge sur SON champ, pas la ligne entiere (demande d'origine du lot 2) : la rangee n'est pas teintee ; jumeau ci-dessus, un refus
+    // sans champ (2001B26099) la teinte.
+    expect(rangees(c)[0]!.classList.contains('rig-eg-ligne--erreur')).toBe(false)
+    expect(numeroDe(c, 0).closest('td')!.classList.contains('rig-eg-parlot__cellule--erreur')).toBe(true)
   })
 
   it('les contrôles de la saisie unitaire avant l’envoi : un numéro au format faux reste en rouge et ne part pas ; jumeau : les autres partent', async () => {
@@ -135,6 +139,7 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     await waitFor(() => expect(etatDe(c, 0)).toBe('ecrite'))
     expect(etatDe(c, 1)).toBe('refusee')
     expect(numeroDe(c, 1).closest('td')!.querySelector('.rig-saisie-champ__erreur')!.textContent).toBe(NUMERO_INVALIDE)
+    expect(rangees(c)[1]!.classList.contains('rig-eg-ligne--erreur')).toBe(false)        // le champ, pas la ligne
     expect((appelsA(pont, 'EcranGenere.Lot')[0]![6] as LigneEnvoyee[]).map((l) => l.valeurs['Dossier RCS › Numéro de gestion'])).toEqual(['2001B26001'])
     expect(annonce(c)).toBe('Refus Valider le lot : 1 ligne écrite ; 1 ligne à corriger, en rouge, non envoyée.')
   })

@@ -101,3 +101,37 @@ describe('Audience : plusieurs affaires cochées se traitent par lot, chacune av
     await waitFor(() => expect(c.textContent).toContain('1 affaire renvoyée.'))
   })
 })
+
+// LE PARAMETRE EXIGE, AVANT L'ENVOI (repasse du lot 46, demande d'origine du lot 1) : comme « Convocations » (PROC_GCONV, Surveiller.cs) dont
+// RIG v2 exige l'huissier (OPE_CITATIONS.cs:276), un parametre exige vide passe en rouge sous son champ, l'agent y est amene, et RIEN ne part
+// a l'ecrivain ; jumeau : rempli, le geste part.
+describe('Audience : un paramètre exigé vide est rouge avant l’envoi', () => {
+  const convocations: DescripteurEcranVue = { ...retour, code: 'PROC_GCONV', titre: 'Convocations', gestes: [], valider: 'Citer par huissier',
+    parametres: [champ("Date de l'audience", 'Date'), { ...champ('Huissier'), obligatoire: true }] }
+  async function citer(huissier: string) {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Chercher': () => base,
+      'EcranGenere.Geste': () => ({ fait: true, message: '1 instance citée.', sansEcrivain: false, ids: ['1700511'] }) })
+    const { container: c } = render(<EcranGenere descripteur={convocations} />)
+    await waitFor(() => expect(c.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(3))
+    if (huissier) fireEvent.change(saisieDe(c, 'Huissier'), { target: { value: huissier } })
+    fireEvent.click(c.querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!)
+    fireEvent.click(bouton(c, 'Citer par huissier'))
+    return { pont, c }
+  }
+
+  it('l’huissier vide : rouge sous son champ, l’agent y est amené, rien n’est envoyé', async () => {
+    const { pont, c } = await citer('')
+    const h = saisieDe(c, 'Huissier')
+    expect(h.getAttribute('aria-invalid')).toBe('true')
+    expect(c.querySelector(`#${CSS.escape(h.getAttribute('aria-describedby')!)}`)?.textContent).toBe('« Huissier » est obligatoire.')
+    await waitFor(() => expect(document.activeElement).toBe(h))
+    expect(appelsA(pont, 'EcranGenere.Geste')).toHaveLength(0)
+    expect(c.querySelector('[role="alert"]')!.textContent).toContain('1 erreur à corriger, en rouge : rien n’est envoyé.')
+  })
+
+  it('jumeau : l’huissier saisi, le geste part', async () => {
+    const { pont, c } = await citer('DUPONT')
+    await waitFor(() => expect(appelsA(pont, 'EcranGenere.Geste')).toHaveLength(1))
+    expect(saisieDe(c, 'Huissier').getAttribute('aria-invalid')).toBeNull()
+  })
+})

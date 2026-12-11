@@ -49,7 +49,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // composition. Lecteur : Serveur/Socle/EcransGeneres/LecteurComposition.cs (lot 7). « Valider » enregistre la
             // composition de l'audience cochée : juges (abrégés, le premier préside), greffier, parquetier, tels que les listes
             // ULT_COMBO_* de RIG v2 les nomment (EcrivainComposition.cs ; ETP_COMPO_AUDIENCE.cs:100-141, :240-257).
-            Parametres = [Champ.Date("Date de l'audience"), "Chambre", "Juges", "Greffier", "Parquetier"],
+            // Juges et greffier EXIGES pour « Valider », le seul geste (ETP_COMPO_AUDIENCE.cs:81, :123, :137 : « Un juge est requis au
+            // minimum », « Le greffier est obligatoire ») : l'ecran les met en rouge avant l'envoi (FormeAudience, controlerChamps ; lot 46).
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Requis("Juges"), Champ.Requis("Greffier"), "Parquetier"],
             Recherche = "Rechercher une audience, une chambre…",
             Criteres = ["Date de l'audience", "Chambre"],
             Valider = "Valider", // Bouton VALIDER de la barre d'automate (proc_sdematjud.md, « Etat des boutons ») ; controles : proc_compo.md, ETP_COMPO_AUDIENCE.
@@ -134,7 +136,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // cochée (CheckBoxEditerKbis, OPE_CITATIONS.cs:436) (EcrivainConvocations.cs ; OPE_CITATIONS.cs:241-459), puis la facture
             // de la citation et son édition au 1er dirigeant (:214-238, :461-489 ; lot 16 du plan-0b5d53ce) ; la copie conforme (GED)
             // n'est pas faite.
-            Parametres = [Champ.Date("Date de l'audience"), "Huissier", Champ.Case("Éditer le Kbis")],
+            // L'huissier est EXIGE pour « Citer par huissier », le seul geste (OPE_CITATIONS.cs:276, « La saisie de l'huissier est
+            // obligatoire pour l'instance … ») : l'ecran le met en rouge avant l'envoi (FormeAudience, controlerChamps ; repasse du lot 46).
+            Parametres = [Champ.Date("Date de l'audience"), Champ.Requis("Huissier"), Champ.Case("Éditer le Kbis")],
             Recherche = "Rechercher une instance, un numéro de rôle, un dossier, une LRAR…",
             Criteres = ["Date de l'audience"],
             Valider = "Citer par huissier", // proc_gconv.md, Rôle : « Gérer les citations et significations par huissier (LRAR) ».
