@@ -1,0 +1,24 @@
+# Les gestes de EcrivainTvaMensuelle (« Édition de TVA », PROC_JTVA), sur PROC_CLOTJOURNAUX.sql. Source : frmComptaEdition.frm (m_ImprTVA,
+# m_TVACrystal) et FrmEditionTVA.frm (CmdImpMois_Click). Chaque refus a son jumeau accepté.
+#
+# 1. Un mois illisible. Jumeau accepté : bloc 3.
+geste: Agir Visualiser
+valeur: Mois = treize
+resultat: refuse
+message: Le mois se saisit « mm/aaaa » (12/2026) ou par une date du mois.
+erreur: Mois = Le mois se saisit « mm/aaaa » (12/2026) ou par une date du mois.
+---
+# 2. Un mois sans exercice ouvert (2009 : L23EC est clôturé). Jumeau accepté : bloc 3.
+geste: Agir Visualiser
+valeur: Mois = 03/2009
+resultat: refuse
+message: Aucun exercice ouvert ne correspond à la période choisie. Le traitement est interrompu.
+erreur: Mois = Aucun exercice ouvert ne correspond à la période choisie. Le traitement est interrompu.
+---
+# 3. Mars 2011 : le banc n'a pas les comptes de la TVA dans les paramètres du greffe (PROC_PARAM.sql n'en pose qu'un, et en poser d'autres change
+# la liste de « Paramètres du greffe ») : le refus de RIG v2 (:1620-1667), rien n'est posé. Le jumeau accepté est joué sur la base de dev
+# (RIG_DEV, paramétrage complet) : capture du compte rendu du lot 23.
+geste: Agir Visualiser
+valeur: Mois = 03/2011
+resultat: refuse
+message: Le paramètrage des comptes et journaux utilisés par la TVA est incomplet. La validation est interrompue. (GRPAR_COMPTA_EMOL_HT_186 : à compléter dans « Paramètres du greffe ».)

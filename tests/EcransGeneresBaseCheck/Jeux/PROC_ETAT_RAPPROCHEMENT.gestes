@@ -1,0 +1,62 @@
+# Les gestes de EcrivainRapprochementBancaire (« Rapprochement bancaire », PROC_ETAT_RAPPROCHEMENT), sur PROC_CLOTJOURNAUX.sql : le compte
+# 51203000, sans solde en banque. Source : frmComptaRapproch.frm (lvwEcritures_DblClick, GetSoldeBanqueCompte, RafraichitMontantDuBas,
+# cmdValider_Click, cmdEdition_Click). Chaque refus a son jumeau accepté.
+#
+# 1. Aucune écriture cochée. Jumeau accepté : bloc 4.
+geste: Agir Pointer
+ids:
+resultat: refuse
+message: Aucune écriture n'est sélectionnée dans la liste.
+---
+# 2. Sans référence de pointage. Jumeau accepté : bloc 4.
+geste: Agir Pointer
+ids: 2300003
+resultat: refuse
+message: Référence de pointage absente.
+erreur: Référence de pointage = Référence de pointage absente.
+---
+# 3. La première fois pour ce compte : le solde de début de relevé est exigé. Jumeau accepté : bloc 4.
+geste: Agir Pointer
+ids: 2300003
+valeur: Référence de pointage = REL-02
+resultat: refuse
+message: C'est la première fois que vous utilisez l'état de rapprochement pour ce compte de banque (51203000). Saisissez le solde de DEBUT de relevé dans la case solde en banque.
+erreur: Solde en banque = C'est la première fois que vous utilisez l'état de rapprochement pour ce compte de banque (51203000). Saisissez le solde de DEBUT de relevé dans la case solde en banque.
+---
+# 4. Pointer par lot : 2300003 (débit 250,00) pointée ; 2300005, déjà pointée, et 2300013, d'un exercice pré-clôturé, en rouge. Le solde en
+# banque : 1 000,00 C - 250,00 = 750,00 C (RafraichitMontantDuBas).
+geste: Agir Pointer
+ids: 2300003, 2300005, 2300013
+valeur: Référence de pointage = REL-02
+valeur: Date de pointage = 2011-02-28
+valeur: Solde en banque = 1000
+valeur: Sens du solde = Crédit
+resultat: fait
+message: 1 écriture pointée (REL-02) sur le compte 51203000 ; solde en banque : 750,00 € C. 2 écritures refusées, en rouge.
+erreur: ligne 2300005 = Cette écriture est déjà pointée (05/03/2011).
+erreur: ligne 2300013 = L'exercice L23EP n'est pas ouvert : ses écritures ne se pointent plus.
+controle: SELECT CONCAT(CLECR_REFERENCE_POINTAGE, '/', CONVERT(char(10), CLECR_DATE_POINTAGE, 126)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300003 => REL-02/2011-02-28
+controle: SELECT CONVERT(varchar(20), CCPTE_SOLDE_EN_BANQUE) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '51203000' => 750.00
+---
+# 5. Deux comptes dans les lignes cochées : refusé. Jumeau accepté : bloc 4.
+geste: Agir Pointer
+ids: 2300002, 2300001
+valeur: Référence de pointage = REL-03
+resultat: refuse
+message: Les écritures cochées portent sur plusieurs comptes : un rapprochement porte sur un compte de banque à la fois.
+---
+# 6. Dépointer : le solde revient à 1 000,00 C.
+geste: Agir Dépointer
+ids: 2300003
+resultat: fait
+message: 1 écriture dépointée sur le compte 51203000 ; solde en banque : 1 000,00 € C.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300003 AND CLECR_REFERENCE_POINTAGE IS NULL AND CLECR_DATE_POINTAGE IS NULL => 1
+controle: SELECT CONVERT(varchar(20), CCPTE_SOLDE_EN_BANQUE) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '51203000' => 1000.00
+---
+# 7. L'état de rapprochement au 31/12/2011 : Expresso_ERB.rpt dans la file des éditions.
+geste: Agir Éditer l'état de rapprochement
+ids: 2300003
+valeur: Date de pointage = 2011-12-31
+resultat: fait
+contient: L'état de rapprochement du compte 51203000 au 31/12/2011
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ETAT_RAPPROCHEMENT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_ERB.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%ETAT DE RAPPROCHEMENT%' => 1

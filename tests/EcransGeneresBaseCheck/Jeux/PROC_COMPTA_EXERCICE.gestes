@@ -1,0 +1,38 @@
+# Les gestes de EcrivainExercicesComptables (« Exercices comptables », PROC_COMPTA_EXERCICE), sur PROC_CLOTJOURNAUX.sql (le jeu commun du lot 23).
+# Source : FrmComptaExercice1.frm (cmdNouveau_Click : la création et ses compteurs à 0 sur ceux du dernier exercice ; VerifieDureeExercice ;
+# txtCodeExercice_LostFocus). Chaque refus a son jumeau accepté.
+#
+# 1. Rien de saisi. Jumeau accepté : bloc 3.
+geste: Ajouter
+resultat: refuse
+message: La saisie du code exercice est obligatoire. ; La saisie du libellé exercice est obligatoire. ; La date d'ouverture de l'exercice est obligatoire. ; La date de clôture de l'exercice est obligatoire.
+---
+# 2. Un code déjà pris. Jumeau accepté : bloc 3.
+geste: Ajouter
+valeur: Code = L23EX
+valeur: Libellé = Doublon 23
+valeur: Date d'ouverture = 2012-01-01
+valeur: Date de clôture = 2012-12-31
+resultat: refuse
+message: Il existe déjà un exercice avec le code exercice saisie.
+erreur: Code = Il existe déjà un exercice avec le code exercice saisie.
+---
+# 3. L'exercice 2012 : ouvert, ses compteurs à 0, ceux du DERNIER exercice par date d'ouverture (L23E90 de PROC_CLOTJOURNAUX.sql : GENERAL et
+# A NOUVEAUX), comme cmdNouveau_Click (:566-600).
+geste: Ajouter
+valeur: Code = L23E12
+valeur: Libellé = exercice 2012 banc 23
+valeur: Date d'ouverture = 2012-01-01
+valeur: Date de clôture = 2012-12-31
+resultat: fait
+message: Exercice L23E12 ouvert du 01/01/2012 au 31/12/2012, avec ses compteurs (A NOUVEAUX, GENERAL).
+controle: SELECT CONCAT(CEXER_LIBELLE, '/', CEXER_ETAT_COMPTABLE) FROM v2.COMPTA_EXERCICE WHERE CEXER_CODE_EXERCICE = 'L23E12' => EXERCICE 2012 BANC 23/Ouvert
+controle: SELECT COUNT(*) FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_EXERCICE = 'L23E12' AND CCPTU_DERNIER_CHRONO_AFFECTE = 0 AND CCPTU_CODE_COMPTEUR IN ('GENERAL', 'A NOUVEAUX') => 2
+---
+# 4. Modifier le libellé.
+geste: Modifier
+ids: L23E12
+valeur: Libellé = exercice 2012 renommé
+resultat: fait
+message: Exercice L23E12 modifié.
+controle: SELECT CEXER_LIBELLE FROM v2.COMPTA_EXERCICE WHERE CEXER_CODE_EXERCICE = 'L23E12' => EXERCICE 2012 RENOMMÉ

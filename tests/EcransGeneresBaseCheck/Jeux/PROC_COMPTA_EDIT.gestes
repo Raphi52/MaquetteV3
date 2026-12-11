@@ -1,0 +1,37 @@
+# Les gestes de EcrivainEditionsComptables (« Éditions comptables », PROC_COMPTA_EDIT), sur PROC_CLOTJOURNAUX.sql. Source : frmComptaEdition.frm
+# (m_ImprJournal, m_ImprGrandLivre, m_ImprBalance). Chaque refus a son jumeau accepté.
+#
+# 1. Une période sans écriture : l'édition est annulée. Jumeau accepté : bloc 2.
+geste: Agir Visualiser
+valeur: Édition = Balance générale
+valeur: Exercice = L23EX
+valeur: Du = 2011-09-01
+valeur: Au = 2011-09-30
+resultat: refuse
+message: Aucune écriture correspondant à vos critères n'a été trouvée. L'édition est annulée.
+---
+# 2. La balance générale de l'exercice L23EX.
+geste: Agir Visualiser
+valeur: Édition = Balance générale
+valeur: Exercice = L23EX
+resultat: fait
+contient: Balance générale (
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_Balance.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%BALANCE GENERALE%' => 1
+---
+# 3. Le journal des écritures de L23OD.
+geste: Agir Visualiser
+valeur: Édition = Journal des écritures
+valeur: Exercice = L23EX
+valeur: Journaux = L23OD
+resultat: fait
+contient: Journal des écritures (
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_Journal.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%JOURNAL DES ECRITURES (JOURNAL OD BANC 23)%' => 1
+---
+# 4. Le grand livre des comptes de classe 6.
+geste: Agir Visualiser
+valeur: Édition = Grand livre
+valeur: Exercice = L23EX
+valeur: Comptes = 6
+resultat: fait
+contient: Grand livre (
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_GrandLivre.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%GRAND LIVRE DES COMPTES%' => 1

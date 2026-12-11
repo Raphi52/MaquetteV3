@@ -333,6 +333,46 @@ public static class MenuAccueil
                 new("Régénération d'une ligne d'édition","la ligne d'édition d'une facture","PROC_REGENLIGNE"),
                 new("Vérification de la base","numérotation et cohérence des factures","PROC_VERIFBASE")
             ])
+        ]),
+        // La comptabilité générale et la TVA d'Expresso (lot 23 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoComptabilite.cs) : le menu « compta » de
+        // frmLeft.frm:1067-1133 (CPTPLAN, COMPTA_JOURNAUX, COMPTA_EXERCICE, COMPTA_ECRITURES et ses fenêtres -- pièces, modèles, recherche, import --,
+        // CLOTJOURNAUX, COMPTAFOURN et ses lettres-chèques ; PASSAGE_COMPTA, ETAT_RAPPROCHEMENT, EDITION), FIGER_EXP (:734-738), JTVA (:905-908) et
+        // MOULINETTEPC (:977-980). Trois opérations : une opération garde 3 à 8 écrans. Rangement voulu par l'utilisateur (« Expresso EN ENTIER »,
+        // 03/12/2026).
+        new("Comptabilité", "compta", "K",
+        [
+            new("",
+            [
+                new("Saisie des écritures",   "une pièce, ou des pièces par lot",   "PROC_COMPTA_ECRITURES"),
+                new("Pièces comptables",      "reprendre, copier, contrepasser",    "PROC_COMPTA_PIECES"),
+                new("Recherche d'écritures",  "retrouver une écriture, l'exporter", "PROC_COMPTA_RECHERCHE"),
+                new("Modèles d'écritures",    "les pièces types et leur échéance",  "PROC_COMPTA_MODELES"),
+                new("Import d'écritures",     "intégrer le fichier d'un cabinet",   "PROC_COMPTA_IMPORT"),
+                new("Clôture des journaux",   "figer les écritures d'un mois",      "PROC_CLOTJOURNAUX")
+            ])
+        ]),
+        new("Plan et exercices", "compta", "H",
+        [
+            new("",
+            [
+                new("Plan comptable",         "les comptes et leur nature",         "PROC_CPTPLAN"),
+                new("Journaux comptables",    "contrepartie, compteur, favoris",    "PROC_COMPTA_JOURNAUX"),
+                new("Exercices comptables",   "ouvrir, pré-clôturer, clôturer",     "PROC_COMPTA_EXERCICE"),
+                new("Fournisseurs",           "payés par lettre-chèque",            "PROC_COMPTAFOURN"),
+                new("LC des fournisseurs",    "éditer les lettres-chèques",         "PROC_COMPTA_LCFOURN"),
+                new("Correction d'erreur",    "PC sans client, factures sans demande","PROC_MOULINETTEPC")
+            ])
+        ]),
+        new("Trésorerie et TVA", "compta", "U",
+        [
+            new("",
+            [
+                new("Comptabilisation des journées","figer factures et encaissements","PROC_FIGER_EXP"),
+                new("Passage en comptabilité","transférer les remis en banque",     "PROC_PASSAGE_COMPTA"),
+                new("Rapprochement bancaire", "pointer les relevés de banque",      "PROC_ETAT_RAPPROCHEMENT"),
+                new("Éditions comptables",    "journal, grand livre, balance",      "PROC_COMPTA_EDIT"),
+                new("Édition de TVA",         "l'état mensuel de TVA",              "PROC_JTVA")
+            ])
         ])
     ];
 
