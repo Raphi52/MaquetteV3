@@ -80,11 +80,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// écrivent RECLAMATION_REFUS_A_FACTURER : ETP_EXERCICES.cs:437,473 ; PROC_DAS\ETP_DEPOT.cs:380-398 ; PROC_DASBEN\ETP_DEPOT.cs:60-70). Les
 /// bénéficiaires effectifs (lot 47, 11/12/2026) : les codes des réglages DASBEN_TARIFS_REFUS et DASBEN_TARIFS_RECLAM (ArticlesDasbenAsync,
 /// PROC_DASBEN.cs:856-915), et pour leurs refus et réclamations non facturés ces mêmes codes, en lettre simple ou en recommandé, un article
-/// par mode d'envoi au nombre de lignes (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237).
-/// NON REPRIS (nommé, signalé au chef le 11/12/2026, lot 47) : le 902 qu'un DBE DÉMATÉRIALISÉ ajoute à ses refus non facturés
-/// (PROC_DASBEN.cs:292), qui ferait cocher d'office « Ajout frais refus » et facturer un second 902 -- la lecture du code le dit, aucune facture
-/// de RIG_DEV lisible d'ici ne le confirme (la copie locale n'a aucune demande DASBEN) ;
-/// le flux XML de la facture et sa signature NF525 (EcritureFactures.cs, lot 23 du
+/// par mode d'envoi au nombre de lignes (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237) ; un DBE DÉMATÉRIALISÉ ajoute à ses refus
+/// non facturés, même sans refus, le 902 (PROC_DASBEN.cs:292) : « Ajout frais refus » se coche d'office et facture ce second 902 (lot 47,
+/// 11/12/2026 : écrit d'après le code de RIG v2 ; aucune demande DASBEN dans les copies locales de RIG_DEV, confirmation demandée au chef).
+/// NON REPRIS : le flux XML de la facture et sa signature NF525 (EcritureFactures.cs, lot 23 du
 /// plan-0b5d53ce : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147) ; la table
 /// EXPRIMER (Exprimer.CreateExprimer, OPE_FACTU_RCS.cs:234-260) : 31 DCA de la copie de RIG_DEV du 04/12 la portent, le dernier du 22/10/2001.
 /// L'ÉDITION DE LA FACTURE est celle que l'écrivain du dépôt pose dans la file (le DCA : DCA_FACTURE_DCA, EcrivainComptesAnnuels.Editions),
@@ -377,6 +376,17 @@ internal static class FacturationV2
         var (fraisDesReclamations, reclamationsFacturees) = entite is null || idDemandeEnCours is not { } enCours
             ? ([], []) : await ReclamationsNonFactureesAsync(geste, entite, enCours, ct, depotDasben);
         fraisFactures = [.. reclamationsFacturees, .. fraisFactures];
+        // PROC_DASBEN.ArticlesRefusNonFactures (:284-296) : un DBE DÉMATÉRIALISÉ (IsDASBENDEMAT, la demande d'un flux, :642-646 ; ici
+        // « Pièces › Demande dématérialisée », que l'écrivain du DBE contrôle avant la facture) ajoute à ses refus non facturés, MÊME SANS
+        // REFUS, le 902 à la correspondance de la date de dépôt (:292). Leur montant n'est donc jamais nul (902 tarifé) : « Ajout frais
+        // refus » se coche d'office (OPE_ACTES.cs:96-101) et, cochée, facture ce 902 -- à la place des frais d'UN refus (:1321) -- en plus
+        // de celui du dépôt dématérialisé (:1330, EcrivainDepotsBeneficiaires.ArticlesAsync). Aucune ligne de RECLAMATION_REFUS_A_FACTURER
+        // ne lui répond : les lignes qui recevront le numéro de la facture (fraisFactures) ne changent pas.
+        // fix-ok: extension, pas un correctif (lot 47 du plan-0b5d53ce, 11/12/2026) -- cause lue dans RIG v2 : PROC_DASBEN.cs:292 ajoute ce 902
+        // aux refus non factures d'un DBE dematerialise ; la V3 le nommait NON REPRIS (objection du controle final du lot 47).
+        if (dasben && entite is not null
+            && !string.IsNullOrWhiteSpace(geste.Valeur(EcrivainDepotsBeneficiaires.EtapePieces, EcrivainDepotsBeneficiaires.ChampDemat)))
+            fraisDesRefus.Add(new ArticleDemande(await CorrespondanceAsync(geste, "902", depotDasben, ct) ?? "902", 1));
         // RIG v2 coche d'office les cases quand il y a des frais à reprendre (OPE_ACTES.TestFacturerRefus et TestFacturerReclamation,
         // ETP_EXERCICES\OPE_ACTES.cs:184-201 : un montant non nul, sans refus en dématérialisé ; une demande réclamée, FT 15369,
         // PROC_DCA.cs:709-712) : « Vérifier » propose la case cochée, que l'agent décoche s'il ne veut pas de ces frais. Non touchée, elle VAUT
@@ -1150,8 +1160,11 @@ internal static class FacturationV2
     /// (LstArticlesRefus, réglage DASBEN_TARIFS_REFUS) ou d'UNE réclamation (LstArticlesReclam, DASBEN_TARIFS_RECLAM) des bénéficiaires
     /// effectifs -- les codes du réglage séparés par « ; » ; en recommandé, un titre (TI) prend sa variante « -LRAR » quand elle existe ; un
     /// code que la composition d'un autre contient est retiré (une fois) ; chacun à sa correspondance à la date de dépôt, quantité 1,
-    /// <paramref name="commentaire"/> (« numéro désignation », _commentaireArticle). RIG_DEV (et la copie de dev) : 18-DASBENRET et
-    /// 18-DASBENREC, menés à 26-DASBENRET (titre : 26-1 et 26-9 ; sa variante -LRAR y ajoute 806). RIG v2 ne facture rien quand le réglage
+    /// <paramref name="commentaire"/> (« numéro désignation », _commentaireArticle). RIG_DEV (la copie de dev, lue le 11/12/2026) : 18-DASBENRET
+    /// et 18-DASBENREC, que la correspondance NE MÈNE PAS au code 26 : la première ligne de v2.ARTICLE_CORRESP qui les nomme (5021, 5030) n'a
+    /// pas de regroupement, et aucune ne mène 18-DASBENRET à 21-DASBENRET ; ils sont donc facturés tels quels, avec leur composition de 2018
+    /// (18-1 et 18-9) -- comme la requête de RIG v2 (ArticleCorresp.GetArticleCorrespByCodeArticle), à confirmer sur RIG_DEV (demandé au
+    /// chef). RIG v2 ne facture rien quand le réglage
     /// manque, et s'arrête sur une exception quand il est vide ou nomme un article absent (Article.GetArticle null) : la V3 le dit sur la case
     /// (<c>Motif</c>), que l'agent décoche pour saisir ses articles.
     /// </summary>
