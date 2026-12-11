@@ -5759,27 +5759,82 @@ button.rig-int__tete:hover .rig-int__onglet,
   display: flex; flex-direction: column; gap: var(--rig-esp-3); overflow-y: auto;
   padding: var(--rig-esp-3) var(--rig-esp-4, 16px) var(--rig-esp-4, 16px);
 }
-.rig-parametres__haut { flex: none; display: flex; flex-direction: column; gap: var(--rig-esp-2); }
-.rig-parametres__actuel {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px;
-  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm);
+/* LE HAUT, SOUDE A LA BANDE (/draft de conv-2470, 11/12/2026 : « implémente noir mais moderniser les boutons », proposition 4
+   « Bloc noir ») : le scanner choisi, les plages et la recherche passent dans le noir de la bande des onglets, qu'ils coiffent --
+   un seul bloc sombre, dans tous les themes, comme la bande. Les boutons y portent leur icone : plein dans l'accent du theme pour
+   la recherche (le geste de l'ecran), en verre pour « Ajouter par adresse » (qui ouvre son champ sur place) et « Tester »,
+   fantome pour « Relire la liste ». Une icone qui tourne dit un travail reel : la liste se relit, la recherche parcourt. */
+.rig-parametres__entete { flex: none; display: flex; flex-direction: column; }
+.rig-parametres__haut {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 10px;
+  background: linear-gradient(180deg, #2C2C31, #232327); border-radius: 12px 12px 0 0; color: #F4F4F5;
 }
-.rig-parametres__actuel .rig-kicker { margin: 0; }
-.rig-parametres__actuel .rig-parametres__alerte { flex: 1 1 100%; order: 1; }
-.rig-parametres__relire { margin-left: auto; align-self: center; }
-.rig-parametres__vide { color: var(--rig-texte-3); }
-.rig-parametres__nom--alerte { color: var(--rig-erreur); }
-.rig-parametres__alerte { margin: 0; color: var(--rig-erreur); font-size: 11.5px; line-height: 1.35; white-space: normal; }
-.rig-parametres__recherche { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rig-esp-2) var(--rig-esp-3); }
-.rig-parametres__plages { flex: 1 1 240px; }
-.rig-parametres__ajout { flex: 0 1 300px; }
-.rig-parametres__ajout-champ { display: flex; gap: 6px; }
-.rig-parametres__ajout-champ .rig-saisie-champ__saisie { flex: 1 1 auto; min-width: 0; }
-.rig-parametres__progression { display: flex; align-items: center; gap: 10px; }
-.rig-parametres__barre { display: flex; flex: 1 1 auto; height: 4px; border-radius: 3px; overflow: hidden; background: var(--rig-bord-faible); }
+.rig-parametres__entete > .rig-parametres__bande { border-radius: 0 0 12px 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+.rig-parametres__actuel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 30px; }
+.rig-parametres__actuel .rig-kicker { margin: 0; color: #8B8B94; }
+.rig-parametres__actuel > b { color: #FFFFFF; font-size: 14px; }
+.rig-parametres__actuel .rig-parametres__alerte { flex: 1 1 100%; order: 1; padding-left: 18px; }
+.rig-parametres__voyant { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #52525B; }
+.rig-parametres__voyant--ok { background: #10B981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .2); }
+.rig-parametres__voyant--alerte { background: #EF4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .22); }
+.rig-parametres__relire { margin-left: auto; }
+.rig-parametres__vide { color: #A1A1AA; }
+.rig-parametres__actuel > .rig-parametres__nom--alerte { color: #F87171; }
+.rig-parametres__alerte { margin: 0; color: #FCA5A5; font-size: 11.5px; line-height: 1.35; white-space: normal; }
+.rig-parametres__recherche { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rig-parametres__haut .rig-saisie-champ__saisie {
+  height: 36px; padding: 0 12px; background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); border-radius: 9px;
+  color: #F4F4F5; font: 12.5px/1.3 var(--rig-font-mono);
+}
+.rig-parametres__haut .rig-saisie-champ__saisie::placeholder { color: #8B8B94; }
+.rig-parametres__haut .rig-saisie-champ__saisie:focus {
+  border-color: var(--rig-or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 25%, transparent);
+}
+.rig-parametres__plages.rig-saisie-champ__saisie { flex: 1 1 240px; width: auto; min-width: 0; }
+.rig-parametres__ajout { flex: 0 1 360px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rig-parametres__ajout .rig-saisie-champ__saisie { flex: 1 1 auto; width: auto; min-width: 0; }
+
+/* Les boutons du haut : 36 px, coins de 9 px, icone a gauche, un enfoncement leger a l'appui. */
+.rig-parametres__btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px;
+  border: 1px solid transparent; border-radius: 9px; font: 600 13px/1 var(--rig-font); white-space: nowrap; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, filter .15s ease, transform .08s ease;
+}
+.rig-parametres__btn:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.rig-parametres__btn:focus-visible { outline: 2px solid var(--rig-or); outline-offset: 2px; }
+.rig-parametres__btn:disabled { opacity: .45; cursor: not-allowed; }
+.rig-parametres__ico {
+  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-parametres__btn--principal {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 70%), var(--rig-or);
+  border-color: rgba(0, 0, 0, .18); color: #141416;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 1px 2px rgba(0, 0, 0, .35);
+}
+[data-rig-theme="violet"] .rig-parametres__btn--principal { color: #FFFFFF; }
+.rig-parametres__btn--principal:hover:not(:disabled) { filter: brightness(1.08); }
+.rig-parametres__btn--principal .rig-touche {
+  padding: 1px 5px; border-color: rgba(20, 20, 22, .25); background: rgba(20, 20, 22, .1); color: inherit; font-size: 10px; opacity: .75;
+}
+.rig-parametres__btn--occupe:disabled { opacity: 1; cursor: progress; }
+.rig-parametres__btn--verre { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); color: #E4E4E7; }
+.rig-parametres__btn--verre:hover:not(:disabled) { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .26); color: #FFFFFF; }
+.rig-parametres__btn--fantome { height: 30px; padding: 0 10px; background: transparent; color: #A1A1AA; font-weight: 500; }
+.rig-parametres__btn--fantome:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: #FFFFFF; }
+.rig-parametres__btn--icone { width: 36px; padding: 0; background: transparent; color: #A1A1AA; }
+.rig-parametres__btn--icone:hover { background: rgba(255, 255, 255, .08); color: #FFFFFF; }
+.rig-parametres__relire:disabled .rig-parametres__ico { animation: rigParametresTourne .9s linear infinite; }
+.rig-parametres__rouet {
+  flex: none; width: 14px; height: 14px; border: 2px solid rgba(20, 20, 22, .25); border-top-color: currentColor; border-radius: 50%;
+  animation: rigParametresTourne .8s linear infinite;
+}
+@keyframes rigParametresTourne { to { transform: rotate(360deg); } }
+
+.rig-parametres__progression { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rig-parametres__barre { display: flex; flex: 1 1 160px; height: 4px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .12); }
 .rig-parametres__barre b { background: var(--rig-or); border-radius: 3px; transition: width .3s ease; }
-.rig-parametres__avancement { flex: none; color: var(--rig-texte-3); font-size: 11.5px; }
-.rig-parametres__non-detectes { flex: none; font-size: 11px; padding: 3px 10px; }
+.rig-parametres__avancement { flex: none; color: #A1A1AA; font-size: 11.5px; }
+.rig-parametres__non-detectes { height: 28px; padding: 0 10px; font-size: 11.5px; font-weight: 500; }
 
 /* La bande des onglets : un anneau par onglet (vert prets, orange a regler, rouge introuvables) et ses compteurs. */
 .rig-parametres__bande {
@@ -5812,49 +5867,62 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-parametres__n--introuvable { color: #F87171; }
 .rig-parametres__aide { flex: 1 1 100%; padding: 0 8px 2px; color: #8B8B94; font-size: 11px; line-height: 1.9; }
 
-/* La liste, triee par etat : une ligne par appareil, ses etapes en initiales et son etat a droite. */
-.rig-parametres__liste {
-  flex: none; display: flex; flex-direction: column; padding: 4px;
-  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 10px;
+/* LA LISTE EN CARTES (demande du 11/12/2026, conv-2470 : « j'avais draft des belles listes cette semaine et on s'en est pas
+   inspiré pour le bas de la vue ») : le style des listes choisi au /draft du 09/12/2026 (conv-2427, « Capture resserree », socle
+   « UNE CARTE PAR LIGNE » de wwwroot/rig-listes.css) -- une carte par appareil, 44 px, 6 px d'ecart, deux etages (le nom en gras,
+   ce qui l'identifie en gris dessous), une icone ronde teintee par l'etat, l'etat en pastille et le chevron en bout de carte. La
+   carte selectionnee est cerclee d'accent ; la carte ouverte deplie sa frise sous sa tete, dans la meme carte. Triee par etat. */
+.rig-parametres__liste { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.rig-parametres__liste > .rig-vide {
+  margin: 0; padding: 16px 12px; background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 9px;
+  color: var(--rig-texte-3); text-align: center;
 }
-.rig-parametres__liste > .rig-vide { margin: 8px; }
 /* L'intertitre des multifonctions, en bas de la liste : elles sont aussi dans l'autre onglet. */
-.rig-parametres__groupe { margin: 0; padding: 10px 8px 4px; }
-.rig-parametres__ligne + .rig-parametres__groupe { border-top: 1px solid var(--rig-bord); }
-.rig-parametres__ligne { --rig-parametres-point: var(--rig-liste-vert); border-radius: 6px; }
-.rig-parametres__ligne + .rig-parametres__ligne { border-top: 1px solid var(--rig-bord-faible); }
-.rig-parametres__ligne--regler { --rig-parametres-point: var(--rig-liste-orange); }
-.rig-parametres__ligne--introuvable { --rig-parametres-point: var(--rig-liste-rouge); }
-.rig-parametres__ligne--selection, .rig-parametres__ligne--ouverte {
-  background: color-mix(in srgb, var(--rig-or) 8%, transparent); box-shadow: inset 0 0 0 2px var(--rig-or);
+.rig-parametres__groupe { margin: 6px 0 0; padding: 0 4px; }
+.rig-parametres__ligne {
+  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 9px;
+  transition: border-color .12s ease, box-shadow .12s ease;
 }
-.rig-parametres__ligne--selection + .rig-parametres__ligne, .rig-parametres__ligne--ouverte + .rig-parametres__ligne { border-top-color: transparent; }
+.rig-parametres__ligne:hover { border-color: color-mix(in srgb, var(--rig-texte) 24%, transparent); }
+.rig-parametres__ligne--selection, .rig-parametres__ligne--ouverte,
+.rig-parametres__ligne--selection:hover, .rig-parametres__ligne--ouverte:hover { border-color: var(--rig-or); box-shadow: 0 0 0 1px var(--rig-or); }
 .rig-parametres__tete {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 7px 8px;
-  background: none; border: 0; border-radius: 6px; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 44px; padding: 5px 8px 5px 10px;
+  background: none; border: 0; border-radius: 9px; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer;
 }
-.rig-parametres__tete:hover { background: var(--rig-survol-ligne); }
 .rig-parametres__tete:focus-visible { outline: none; }
-.rig-parametres__point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rig-parametres-point); }
-.rig-parametres__nom { flex: 0 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rig-parametres__detail {
-  flex: 1 1 0; min-width: 0; color: var(--rig-texte-3); font: 11px var(--rig-font-mono);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.rig-parametres__avatar {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte);
 }
-.rig-parametres__ligne--introuvable .rig-parametres__detail { color: var(--rig-erreur); font: 600 11.5px var(--rig-font); }
+.rig-parametres__avatar svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rig-parametres__textes { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; }
+.rig-parametres__nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig-parametres__detail {
+  color: var(--rig-texte-3); font: 11px var(--rig-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rig-parametres__ligne--introuvable .rig-parametres__detail { color: var(--rig-erreur); font: 500 11.5px var(--rig-font); }
 .rig-parametres__initiales { flex: none; display: inline-flex; gap: 3px; }
 .rig-parametres__initiales i {
-  display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 15px; border-radius: 3px;
+  display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 5px;
   background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte); font: 700 9.5px/1 var(--rig-font-mono); font-style: normal;
 }
-.rig-parametres__mot { flex: 0 0 92px; color: var(--rig-liste-vert-texte); font-size: 11.5px; font-weight: 700; text-align: right; white-space: nowrap; }
-.rig-parametres__ligne--regler .rig-parametres__mot { color: var(--rig-liste-orange-texte); }
-.rig-parametres__ligne--introuvable .rig-parametres__mot { color: var(--rig-liste-rouge-texte); }
-.rig-parametres__ligne--ouverte .rig-parametres__mot { color: var(--rig-accent); }
+.rig-parametres__mot {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px;
+  background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte); font-size: 11.5px; font-weight: 600; white-space: nowrap;
+}
+.rig-parametres__mot i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.rig-parametres__chevron {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+  color: var(--rig-texte-2); transition: transform .18s ease, background-color .12s ease;
+}
+.rig-parametres__chevron svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rig-parametres__tete:hover .rig-parametres__chevron { background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
+.rig-parametres__ligne--ouverte .rig-parametres__chevron { transform: rotate(180deg); color: var(--rig-texte); }
 
-/* La ligne ouverte : les quatre etapes en frise reliee (franchie, non verifiable, celle qui bloque, a venir), ce qui bloque, le
-   conseil et les gestes. */
-.rig-parametres__corps-ligne { padding: 4px 12px 10px 25px; }
+/* La carte ouverte : les quatre etapes en frise reliee (franchie, non verifiable, celle qui bloque, a venir), ce qui bloque, le
+   conseil et les gestes, alignes sur le texte de la tete (apres l'icone ronde). */
+.rig-parametres__corps-ligne { padding: 8px 12px 10px 48px; border-top: 1px solid var(--rig-bord-faible); }
 .rig-parametres__frise { display: flex; max-width: 440px; margin: 4px 0 8px; padding: 0; list-style: none; }
 .rig-parametres__pas {
   --rig-pas: var(--rig-bord);
@@ -5887,8 +5955,7 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-parametres__gestes .rig-bouton--fort .rig-touche { border-color: currentColor; color: inherit; opacity: .75; }
 .rig-parametres__choisi { color: var(--rig-liste-vert-texte); font-size: 11.5px; font-weight: 700; }
 .rig-parametres__indice { margin-left: auto; color: var(--rig-texte-3); font-size: 11px; }
+/* Etroit : les initiales des etapes cedent leur place ; le detail reste, sous le nom. */
 @media (max-width: 760px) {
-  .rig-parametres__detail { display: none; }
-  .rig-parametres__nom { flex: 1 1 auto; }
-  .rig-parametres__mot { flex-basis: auto; }
+  .rig-parametres__initiales { display: none; }
 }

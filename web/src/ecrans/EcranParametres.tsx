@@ -32,6 +32,12 @@
 //     ligne alignant a droite ses etapes en initiales (R P D A) et son etat en un mot ;
 //   - de la 5 « Frise d'étapes » : la ligne ouverte montre les quatre etapes en FRISE reliee, celle qui bloque en orange, ce qui
 //     bloque, le conseil et le geste juste dessous. N ouvre la prochaine ligne a regler (Maj+N la precedente).
+// LE HAUT (/draft de conv-2470, 11/12/2026 : « implémente noir mais moderniser les boutons », proposition 4 « Bloc noir ») : le
+// scanner choisi (un voyant dit s'il marche), les plages et la recherche passent dans le noir de la bande des onglets, qu'ils
+// coiffent : un seul bloc sombre. « Ajouter par adresse » y est un bouton qui ouvre son champ sur place (Echap le referme).
+// LA LISTE (meme jour : « j'avais draft des belles listes cette semaine ») prend le style des listes du /draft de conv-2427
+// (« Capture resserrée ») : une carte par appareil, deux etages, une icone ronde teintee par l'etat, l'etat en pastille et un
+// chevron qui tourne quand la carte s'ouvre.
 // Le clavier, sur l'ecran (jamais dans un champ) : S et I changent d'onglet, fleches haut et bas parcourent, Espace ouvre ou
 // referme, Entree fait le geste de l'etape qui bloque (choisir un scanner pret), T teste ; F5 et F7 relancent la recherche, comme
 // dans l'ancien RIG (TOUCHES_RECHERCHE, web/src/plan/clavier.ts).
@@ -171,6 +177,8 @@ export interface LigneAppareil {
 const ORDRE: EtatLigne[] = ['pret', 'regler', 'introuvable']
 const TEINTE: Record<EtatEtape, string> = { ok: 'vert', ko: 'rouge', inconnu: 'gris' }
 const SIGNE: Record<EtatEtape, string> = { ok: '✓', ko: '✕', inconnu: '?' }
+/** La teinte d'une carte (son icone ronde, sa pastille d'etat) : la palette des listes (wwwroot/rig-listes.css, rig-lm-t-*). */
+const TEINTE_LIGNE: Record<EtatLigne, string> = { pret: 'vert', regler: 'orange', introuvable: 'rouge' }
 const SORTES: Record<Onglet, string[]> = { scanners: ['Scanner', 'Multifonction', 'Autre'], imprimantes: ['Imprimante', 'Multifonction', 'Autre'] }
 
 /** L'etat d'un appareil d'apres ses etapes : muet sur le reseau = introuvable ; une etape manquante ou un motif = a regler. */
@@ -301,6 +309,42 @@ function Frise({ etapes }: { etapes: EtapeAppareil[] }) {
   )
 }
 
+/** Les icones des boutons du haut : un trait de la couleur du bouton, jamais lues par un lecteur d'ecran (le libelle suffit). */
+function Icone({ nom }: { nom: 'relire' | 'chercher' | 'ajouter' | 'tester' | 'fermer' }) {
+  return (
+    <svg className="rig-parametres__ico" viewBox="0 0 16 16" aria-hidden="true">
+      {nom === 'relire' && <path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 1.8v2.9h-2.9" />}
+      {nom === 'chercher' && <><circle cx="7" cy="7" r="4.6" /><path d="M10.4 10.4 14 14" /></>}
+      {nom === 'ajouter' && <path d="M8 3v10M3 8h10" />}
+      {nom === 'tester' && <path d="M1.5 8h3l2-4.5 3 9 2-4.5h3" />}
+      {nom === 'fermer' && <path d="M4 4l8 8M12 4l-8 8" />}
+    </svg>
+  )
+}
+
+type SorteIcone = 'scanner' | 'imprimante' | 'autre'
+
+/** L'icone ronde d'une carte : ce qu'est l'appareil ; une multifonction prend le role de l'onglet. */
+function sorteIcone(l: LigneAppareil, onglet: Onglet): SorteIcone {
+  const sorte = l.appareil?.sorte
+  if (sorte === 'Autre') return 'autre'
+  if (sorte === 'Multifonction') return onglet === 'imprimantes' ? 'imprimante' : 'scanner'
+  if (sorte === 'Imprimante') return 'imprimante'
+  if (sorte === 'Scanner' || l.scanner) return 'scanner'
+  return onglet === 'imprimantes' ? 'imprimante' : 'scanner'
+}
+
+/** Les memes dessins que les anneaux des onglets (scanner, imprimante), et un ecran pour un appareil non reconnu. */
+function IconeAppareil({ sorte }: { sorte: SorteIcone }) {
+  return (
+    <svg viewBox="0 0 24 24">
+      {sorte === 'scanner' && <><path d="M4 9h16l-1.5 8h-13z" /><path d="M7 9l2-4h6l2 4" /><path d="M8 13h8" /></>}
+      {sorte === 'imprimante' && <><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></>}
+      {sorte === 'autre' && <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>}
+    </svg>
+  )
+}
+
 export function EcranParametres() {
   // null pendant la lecture : les pings peuvent prendre une seconde et demie, on ne dit pas « aucun scanner » avant.
   const [vue, setVue] = useState<VueParametres | null>(null)
@@ -310,6 +354,10 @@ export function EcranParametres() {
   const [recherche, setRecherche] = useState<VueRecherche | null>(null)
   const [plages, setPlages] = useState('')
   const [adresse, setAdresse] = useState('')
+  // « Ajouter par adresse » est un bouton qui ouvre son champ sur place ; Echap le referme et rend le focus au bouton.
+  const [ajoutOuvert, setAjoutOuvert] = useState(false)
+  const boutonAjout = useRef<HTMLButtonElement>(null)
+  const rendreFocusAjout = useRef(false)
   const [geste, setGeste] = useState<string | null>(null)
   // Ce qu'un geste (Activer, Tester une adresse) n'a pas pu faire ; null sinon.
   const [refus, setRefus] = useState<string | null>(null)
@@ -412,6 +460,16 @@ export function EcranParametres() {
       (e: unknown) => { setGeste(null); setRefus(e instanceof Error ? e.message : String(e)) },
     )
   }
+
+  const fermerAjout = () => {
+    rendreFocusAjout.current = true
+    setAjoutOuvert(false)
+  }
+  useEffect(() => {
+    if (ajoutOuvert || !rendreFocusAjout.current) return
+    rendreFocusAjout.current = false
+    boutonAjout.current?.focus()
+  }, [ajoutOuvert])
 
   const tester = (cible: string) => {
     if (!cible.trim()) return
@@ -558,97 +616,125 @@ export function EcranParametres() {
     if (l.etat === 'pret') return onglet === 'imprimantes' ? 'prête' : 'prêt'
     return l.etat === 'regler' ? 'à régler' : 'introuvable'
   }
+  /** La teinte de la pastille d'etat : celle de l'etat, gris pour un appareil ni scanner ni imprimante. */
+  const teinteMot = (l: LigneAppareil) => (l.appareil?.sorte === 'Autre' ? 'gris' : TEINTE_LIGNE[l.etat])
+
+  // Le voyant devant « Votre scanner » : vert s'il est utilisable, rouge s'il ne marchera pas (ou plus), gris sans scanner ou
+  // pendant la lecture.
+  const voyant = choisi === '' || vue === null ? 'neutre' : actuel && !actuel.motif ? 'ok' : 'alerte'
 
   return (
     <div className="rig-proc__corps rig-parametres" onKeyDown={surTouche}>
-      <div className="rig-parametres__haut">
-        <div className="rig-parametres__actuel">
-          <span className="rig-kicker">Votre scanner</span>
-          {choisi === ''
-            ? <span className="rig-parametres__vide">Aucun scanner choisi</span>
-            : (
-              <>
-                <b className={actuel?.motif ? 'rig-parametres__nom--alerte' : undefined}>{actuel?.libelle ?? choisi}</b>
-                {actuel?.motif && <span className="rig-parametres__alerte">{actuel.motif}</span>}
-                {vue && !actuel && <span className="rig-parametres__alerte">Introuvable : ni le greffe ni ce poste ne le connaissent plus.</span>}
-              </>
-            )}
-          {rigV2 && <span className="rig-parametres__alerte" role="alert">{rigV2}</span>}
-          <button className="rig-bouton rig-parametres__relire" onClick={relire} disabled={vue === null}>Relire la liste</button>
-        </div>
+      <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Scanners" />
+      {vue?.echecPoste && (
+        <p className="rig-eg-note" role="alert"><PointEtat teinte="rouge">Ce poste</PointEtat>{' '}{vue.echecPoste}</p>
+      )}
 
-        <div className="rig-parametres__recherche">
-          <label className="rig-saisie-champ rig-parametres__plages">
-            <span className="rig-saisie-champ__libelle">Plages d'adresses</span>
-            <input className="rig-saisie-champ__saisie" value={plages} placeholder="172.20.4.0/22, 172.20.5.10-60"
+      <div className="rig-parametres__entete">
+        <div className="rig-parametres__haut">
+          <div className="rig-parametres__actuel">
+            <span className={`rig-parametres__voyant rig-parametres__voyant--${voyant}`} aria-hidden="true" />
+            <span className="rig-kicker">Votre scanner</span>
+            {choisi === ''
+              ? <span className="rig-parametres__vide">Aucun scanner choisi</span>
+              : (
+                <>
+                  <b className={actuel?.motif ? 'rig-parametres__nom--alerte' : undefined}>{actuel?.libelle ?? choisi}</b>
+                  {actuel?.motif && <span className="rig-parametres__alerte">{actuel.motif}</span>}
+                  {vue && !actuel && <span className="rig-parametres__alerte">Introuvable : ni le greffe ni ce poste ne le connaissent plus.</span>}
+                </>
+              )}
+            {rigV2 && <span className="rig-parametres__alerte" role="alert">{rigV2}</span>}
+            <button className="rig-parametres__btn rig-parametres__btn--fantome rig-parametres__relire" onClick={relire} disabled={vue === null}>
+              <Icone nom="relire" />Relire la liste
+            </button>
+          </div>
+
+          <div className="rig-parametres__recherche">
+            <input className="rig-saisie-champ__saisie rig-parametres__plages" value={plages} placeholder="172.20.4.0/22, 172.20.5.10-60"
+                   aria-label="Plages d'adresses" title="Plages d'adresses"
                    onChange={(e) => { plagesTouchees.current = true; setPlages(e.target.value) }}
                    onKeyDown={(e) => { if (e.key === 'Enter') rechercher() }} />
-          </label>
-          <button className="rig-bouton rig-bouton--fort" onClick={rechercher} disabled={tourne || plages.trim() === ''}>
-            {tourne ? 'Recherche en cours…' : 'Rechercher les scanners et imprimantes'}
-          </button>
-          <label className="rig-saisie-champ rig-parametres__ajout">
-            <span className="rig-saisie-champ__libelle">Ajouter par adresse</span>
-            <span className="rig-parametres__ajout-champ">
-              <input className="rig-saisie-champ__saisie" value={adresse} placeholder="172.20.5.27 ou nom"
-                     onChange={(e) => setAdresse(e.target.value)}
-                     onKeyDown={(e) => { if (e.key === 'Enter') tester(adresse) }} />
-              <button className="rig-bouton" onClick={() => tester(adresse)} disabled={geste !== null || adresse.trim() === ''}>Tester</button>
-            </span>
-          </label>
-        </div>
-        {refus && <p className="rig-parametres__alerte rig-parametres__refus" role="alert">{refus}</p>}
-        {recherche?.echec && recherche.echec !== refus && <p className="rig-parametres__alerte rig-parametres__refus" role="alert">{recherche.echec}</p>}
-
-        {recherche && recherche.total > 0 && (
-          <div className="rig-parametres__progression">
-            <span className="rig-parametres__barre" role="progressbar" aria-valuemin={0} aria-valuemax={recherche.total}
-                  aria-valuenow={recherche.faites} aria-label="Adresses parcourues">
-              <b style={{ width: `${Math.round((recherche.faites / recherche.total) * 100)}%` }} />
-            </span>
-            <span className="rig-parametres__avancement">
-              {recherche.finie ? `Terminée · ${recherche.total} adresse(s) parcourue(s)` : `Recherche en cours · ${recherche.faites} / ${recherche.total} adresses`}
-              {` · ${appareils.length} appareil(s)`}
-              {recherche.autres > 0 && ` · ${recherche.autres} autre(s) écarté(s) (postes, serveurs)`}
-            </span>
-            {nonDetectes > 0 && (
-              <button className="rig-bouton rig-bouton--plat rig-parametres__non-detectes" aria-pressed={toutMontrer}
-                      onClick={() => setToutMontrer((t) => !t)}>
-                {toutMontrer ? 'Seulement ce qui est détecté' : `Montrer les ${nonDetectes} scanner(s) non détecté(s)`}
-              </button>
-            )}
-          </div>
-        )}
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Scanners" />
-        {vue?.echecPoste && (
-          <p className="rig-eg-note" role="alert"><PointEtat teinte="rouge">Ce poste</PointEtat>{' '}{vue.echecPoste}</p>
-        )}
-      </div>
-
-      <div className="rig-parametres__bande">
-        <div className="rig-parametres__onglets" role="tablist" aria-label="Appareils">
-          {(['scanners', 'imprimantes'] as const).map((o) => (
-            <button key={o} role="tab" aria-selected={onglet === o} className="rig-parametres__onglet" onClick={() => changerOnglet(o)}
-                    ref={(b) => { if (b) onglets.current.set(o, b); else onglets.current.delete(o) }}>
-              <Anneau lignes={parOnglet[o]} onglet={o} />
-              <span className="rig-parametres__onglet-textes">
-                <span className="rig-parametres__onglet-titre">
-                  {o === 'scanners' ? 'Scanners' : 'Imprimantes'}<kbd className="rig-touche" aria-hidden="true">{o === 'scanners' ? 'S' : 'I'}</kbd>
-                </span>
-                <span className="rig-parametres__compteurs">
-                  <span><b className="rig-parametres__n--pret">{compte(o, 'pret')}</b>{o === 'scanners' ? ' prêts' : ' prêtes'}</span>
-                  <span><b className="rig-parametres__n--regler">{compte(o, 'regler')}</b>{' à régler'}</span>
-                  <span><b className="rig-parametres__n--introuvable">{compte(o, 'introuvable')}</b>{' introuv.'}</span>
-                </span>
-              </span>
+            <button className={'rig-parametres__btn rig-parametres__btn--principal' + (tourne ? ' rig-parametres__btn--occupe' : '')}
+                    onClick={rechercher} disabled={tourne || plages.trim() === ''}>
+              {tourne ? <span className="rig-parametres__rouet" aria-hidden="true" /> : <Icone nom="chercher" />}
+              {tourne ? 'Recherche en cours…' : 'Rechercher les scanners et imprimantes'}
+              {!tourne && <kbd className="rig-touche" aria-hidden="true">F5</kbd>}
             </button>
-          ))}
+            {ajoutOuvert
+              ? (
+                <span className="rig-parametres__ajout">
+                  <input className="rig-saisie-champ__saisie" value={adresse} placeholder="172.20.5.27 ou nom" aria-label="Ajouter par adresse"
+                         autoFocus
+                         onChange={(e) => setAdresse(e.target.value)}
+                         onKeyDown={(e) => {
+                           if (e.key === 'Enter') tester(adresse)
+                           else if (e.key === 'Escape') { e.preventDefault(); fermerAjout() }
+                         }} />
+                  <button className="rig-parametres__btn rig-parametres__btn--verre" onClick={() => tester(adresse)}
+                          disabled={geste !== null || adresse.trim() === ''}>
+                    <Icone nom="tester" />Tester
+                  </button>
+                  <button className="rig-parametres__btn rig-parametres__btn--icone" onClick={fermerAjout} aria-label="Fermer" title="Fermer (Échap)">
+                    <Icone nom="fermer" />
+                  </button>
+                </span>
+              )
+              : (
+                <button ref={boutonAjout} className="rig-parametres__btn rig-parametres__btn--verre" onClick={() => setAjoutOuvert(true)}>
+                  <Icone nom="ajouter" />Ajouter par adresse
+                </button>
+              )}
+          </div>
+          {refus && <p className="rig-parametres__alerte rig-parametres__refus" role="alert">{refus}</p>}
+          {recherche?.echec && recherche.echec !== refus && <p className="rig-parametres__alerte rig-parametres__refus" role="alert">{recherche.echec}</p>}
+
+          {recherche && recherche.total > 0 && (
+            <div className="rig-parametres__progression">
+              <span className="rig-parametres__barre" role="progressbar" aria-valuemin={0} aria-valuemax={recherche.total}
+                    aria-valuenow={recherche.faites} aria-label="Adresses parcourues">
+                <b style={{ width: `${Math.round((recherche.faites / recherche.total) * 100)}%` }} />
+              </span>
+              <span className="rig-parametres__avancement">
+                {recherche.finie ? `Terminée · ${recherche.total} adresse(s) parcourue(s)` : `Recherche en cours · ${recherche.faites} / ${recherche.total} adresses`}
+                {` · ${appareils.length} appareil(s)`}
+                {recherche.autres > 0 && ` · ${recherche.autres} autre(s) écarté(s) (postes, serveurs)`}
+              </span>
+              {nonDetectes > 0 && (
+                <button className="rig-parametres__btn rig-parametres__btn--verre rig-parametres__non-detectes" aria-pressed={toutMontrer}
+                        onClick={() => setToutMontrer((t) => !t)}>
+                  {toutMontrer ? 'Seulement ce qui est détecté' : `Montrer les ${nonDetectes} scanner(s) non détecté(s)`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        <span className="rig-parametres__aide">
-          <kbd className="rig-touche">↑</kbd> <kbd className="rig-touche">↓</kbd> parcourir · <kbd className="rig-touche">Espace</kbd> ouvrir
-          {' · '}<kbd className="rig-touche">N</kbd> suivante à régler · <kbd className="rig-touche">Entrée</kbd> agir
-          {' · '}<kbd className="rig-touche">T</kbd> tester · <kbd className="rig-touche">F5</kbd> rechercher
-        </span>
+
+        <div className="rig-parametres__bande">
+          <div className="rig-parametres__onglets" role="tablist" aria-label="Appareils">
+            {(['scanners', 'imprimantes'] as const).map((o) => (
+              <button key={o} role="tab" aria-selected={onglet === o} className="rig-parametres__onglet" onClick={() => changerOnglet(o)}
+                      ref={(b) => { if (b) onglets.current.set(o, b); else onglets.current.delete(o) }}>
+                <Anneau lignes={parOnglet[o]} onglet={o} />
+                <span className="rig-parametres__onglet-textes">
+                  <span className="rig-parametres__onglet-titre">
+                    {o === 'scanners' ? 'Scanners' : 'Imprimantes'}<kbd className="rig-touche" aria-hidden="true">{o === 'scanners' ? 'S' : 'I'}</kbd>
+                  </span>
+                  <span className="rig-parametres__compteurs">
+                    <span><b className="rig-parametres__n--pret">{compte(o, 'pret')}</b>{o === 'scanners' ? ' prêts' : ' prêtes'}</span>
+                    <span><b className="rig-parametres__n--regler">{compte(o, 'regler')}</b>{' à régler'}</span>
+                    <span><b className="rig-parametres__n--introuvable">{compte(o, 'introuvable')}</b>{' introuv.'}</span>
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <span className="rig-parametres__aide">
+            <kbd className="rig-touche">↑</kbd> <kbd className="rig-touche">↓</kbd> parcourir · <kbd className="rig-touche">Espace</kbd> ouvrir
+            {' · '}<kbd className="rig-touche">N</kbd> suivante à régler · <kbd className="rig-touche">Entrée</kbd> agir
+            {' · '}<kbd className="rig-touche">T</kbd> tester · <kbd className="rig-touche">F5</kbd> rechercher
+          </span>
+        </div>
       </div>
 
       <div className="rig-parametres__liste" role="tabpanel" aria-label={onglet === 'scanners' ? 'Scanners' : 'Imprimantes'}>
@@ -684,17 +770,24 @@ export function EcranParametres() {
                         ref={(b) => { if (b) tetes.current.set(l.cle, b); else tetes.current.delete(l.cle) }}
                         onClick={() => { selectionner(l.cle, false); ouvrir(ouvert ? null : l.cle) }}
                         onFocus={() => setSelection(l.cle)}>
-                  <span className="rig-parametres__point" aria-hidden="true" />
-                  <span className="rig-parametres__nom">{l.libelle}</span>
-                  <span className="rig-parametres__detail">
-                    {l.etat === 'introuvable' && reseau ? reseau.detail : l.detail}
+                  <span className={`rig-parametres__avatar rig-lm-t-${TEINTE_LIGNE[l.etat]}`} aria-hidden="true">
+                    <IconeAppareil sorte={sorteIcone(l, onglet)} />
+                  </span>
+                  <span className="rig-parametres__textes">
+                    <span className="rig-parametres__nom">{l.libelle}</span>
+                    <span className="rig-parametres__detail">
+                      {l.etat === 'introuvable' && reseau ? reseau.detail : l.detail}
+                    </span>
                   </span>
                   {l.etapes.length > 0 && (
                     <span className="rig-parametres__initiales" aria-hidden="true">
                       {l.etapes.map((e) => <i key={e.nom} className={`rig-lm-t-${TEINTE[e.etat]}`} title={e.detail}>{e.nom.charAt(0)}</i>)}
                     </span>
                   )}
-                  <span className="rig-parametres__mot">{ouvert ? '▾ ouvert' : motEtat(l)}</span>
+                  <span className={`rig-parametres__mot rig-lm-t-${teinteMot(l)}`}><i aria-hidden="true" />{motEtat(l)}</span>
+                  <span className="rig-parametres__chevron" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+                  </span>
                 </button>
                 {ouvert && (
                   <div className="rig-parametres__corps-ligne">

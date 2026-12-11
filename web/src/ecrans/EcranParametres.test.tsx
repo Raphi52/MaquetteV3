@@ -165,6 +165,10 @@ describe('EcranParametres', () => {
     expect(muet!.querySelector('.rig-parametres__detail')!.textContent).toBe(MUET)
     expect([...jud!.querySelectorAll('.rig-parametres__initiales i')].map((i) => `${i.textContent}:${i.className}`))
       .toEqual(['R:rig-lm-t-vert', 'P:rig-lm-t-gris', 'D:rig-lm-t-vert', 'A:rig-lm-t-rouge'])
+    // Une carte par appareil (style des listes, /draft de conv-2427) : l'icone ronde et la pastille d'etat prennent sa teinte.
+    expect(lignes(container).map((l) => l.querySelector('.rig-parametres__avatar')!.classList[1]))
+      .toEqual(['rig-lm-t-vert', 'rig-lm-t-orange', 'rig-lm-t-orange', 'rig-lm-t-rouge'])
+    expect(muet!.querySelector('.rig-parametres__mot')!.className).toBe('rig-parametres__mot rig-lm-t-rouge')
 
     // La premiere a regler s'ouvre : frise, ce qui bloque, le conseil, le geste.
     expect(ouverte(container)).toBe(jud)
@@ -463,7 +467,11 @@ describe('EcranParametres', () => {
     })
     const { container } = render(<EcranParametres />)
     await waitFor(() => expect(lignes(container)).toHaveLength(4))
+    // « Ajouter par adresse » est un bouton : il ouvre son champ sur place, le curseur dedans.
+    expect(screen.queryByLabelText('Ajouter par adresse')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter par adresse' }))
     const champ = screen.getByLabelText('Ajouter par adresse') as HTMLInputElement
+    expect(document.activeElement).toBe(champ)
 
     fireEvent.change(champ, { target: { value: 'inconnu.local' } })
     fireEvent.click(screen.getByRole('button', { name: 'Tester' }))
@@ -489,6 +497,11 @@ describe('EcranParametres', () => {
     expect(srv.querySelector('.rig-parametres__mot')!.textContent).toBe('non reconnu')
     fireEvent.click(onglet(/^Scanners/))
     expect(noms(container)).toContain('srv-fichiers')
+
+    // Echap dans le champ le referme ; le focus revient au bouton qui l'a ouvert (le clavier reste dans l'ecran).
+    fireEvent.keyDown(champ, { key: 'Escape' })
+    expect(screen.queryByLabelText('Ajouter par adresse')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajouter par adresse' }))
   })
 
   it('« Installer le pilote » sur une imprimante sans file Windows : refuse, la raison ; reussi, l\'etape Pilote passe au vert', async () => {
