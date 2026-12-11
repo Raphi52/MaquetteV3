@@ -1,6 +1,6 @@
 // FORME « FICHE » : corriger un objet existant (une affaire, un dossier, une creance). On le RETROUVE (criteres et
 // resultats), puis on le corrige dans un formulaire par sections aux vrais champs (texte, date, liste, case), et on
-// Enregistre ou on Annule. Un champ laisse vide garde la valeur de la base : une section obligatoire ne manque donc
+// Enregistre ou on revient aux resultats. Un champ laisse vide garde la valeur de la base : une section obligatoire ne manque donc
 // jamais ici. La regle de la creation (Saisie, « au moins un champ rempli ») n'y vaut pas : appliquee a une fiche, elle
 // redemandait l'objet deja ouvert (« Corriger une affaire » : « Instance est obligatoire », controle final du lot 1,
 // 25/11/2026). Une ligne figee (verrouillee par un autre utilisateur...) s'ouvre en lecture seule.
@@ -151,6 +151,13 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     poserSaisies((avant) => ({ ...avant, [cle]: v }))
     rouges.retirer(cle, cle.split(' › ')[0]!)
   }
+  // Le pied ne porte que ce qui sert, hors lecture seule : Enregistrer et Vérifier si un champ se saisit (fiche lue : un champ modifiable ;
+  // sans fiche lue, les champs de la demonstration), les gestes nommes s'il y en a ; rien du tout sinon. Plus d'« Annuler » : il appelait
+  // le meme fermer() que « ← Résultats » du passeport ; ni de phrase d'aide. fix-ok: lu le 11/12/2026 (conv-2480) -- une fiche
+  // verrouillee, ou dont l'ecrivain n'enregistre aucun champ de CET objet (ChampFiche.Modifiable faux partout), gardait Enregistrer et
+  // Vérifier, grises ou sans rien a envoyer.
+  const enregistrable = !lecture && (!fiche || fiche.sections.some((s) => s.champs.some((c) => c.modifiable)))
+  const gestes = lecture ? [] : d.gestes
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
       <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
@@ -167,15 +174,18 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                          source: fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
                        }} />
         <Annonce texte={annonce} />
-        <PiedListe aide={lecture ? undefined : fiche ? 'Seuls les champs modifiés sont enregistrés.' : 'Les champs vides gardent la valeur de la base.'}>
-          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={lecture} onClick={enregistrer}>Enregistrer</button>
-          <button type="button" className="rig-lm-outil" disabled={lecture} onClick={verifier}
-                  title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
-          {d.gestes.map((g) => (
-            <button key={g} type="button" className="rig-lm-outil" disabled={lecture} onClick={() => agir(g)}>{g}</button>
-          ))}
-          <button type="button" className="rig-lm-outil" onClick={fermer}>Annuler</button>
-        </PiedListe>
+        {(enregistrable || gestes.length > 0) && (
+          <PiedListe>
+            {enregistrable && <>
+              <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={enregistrer}>Enregistrer</button>
+              <button type="button" className="rig-lm-outil" onClick={verifier}
+                      title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
+            </>}
+            {gestes.map((g) => (
+              <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g)}>{g}</button>
+            ))}
+          </PiedListe>
+        )}
       </ListeModerne>
     </div>
   )

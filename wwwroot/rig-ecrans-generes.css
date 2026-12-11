@@ -251,8 +251,11 @@
 /* LA FICHE EN « PASSEPORT ET ONGLETS » (meme /draft ; web/src/ecrans/formes/FicheSommaire.tsx, Fiche et Consultation ; il remplace le
    sommaire sombre aux cartes de conv-2476). A gauche, le passeport, habille comme le menu de gauche (jetons --rig-rail-*) : retour,
    objet ouvert, sections numerotees, etat et source a son pied. Il reste en vue quand la section defile (sticky dans la carte .rig-lm,
-   qui defile). A droite, sur le fond de la page, la section montree : son rang, son titre en grand, sa consigne, ses deux zones. */
+   qui defile). A droite, sur le fond de la page, la section montree : son rang, son titre en grand, sa consigne, ses deux zones.
+   Elle remplit la carte (flex 1, la carte est une colonne) : sinon, sous une section courte, le reste de la carte restait une grande
+   zone blanche vide, avec le pied d'enregistrement colle en haut (capture de Raphael, conv-2480, 11/12/2026). */
 .rig-eg-fiche {
+  flex: 1 0 auto;
   display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start;
   padding: 12px 14px 14px;
   background: var(--rig-fond);

@@ -232,11 +232,13 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
     expect(container.querySelector('select[aria-label="Sens"]')!.textContent).toBe('—AccepteRejette')
     expect(container.querySelector('input[aria-label="Aide juridictionnelle"]')!.getAttribute('type')).toBe('checkbox')
     expect(bouton('Enregistrer')).toBeDefined()
-    expect(bouton('Annuler')).toBeDefined()
+    // Pas d'« Annuler » : « ← Résultats » du passeport fait le meme geste (conv-2480).
+    expect(bouton('Annuler')).toBeUndefined()
+    expect(bouton('← Résultats')).toBeDefined()
     sansEscalier(container)
   })
 
-  // Une fiche CORRIGE un objet qui existe : un champ laisse vide garde la valeur de la base (le pied le dit). Une section
+  // Une fiche CORRIGE un objet qui existe : un champ laisse vide garde la valeur de la base. Une section
   // obligatoire n'y manque donc jamais -- la regle de la creation (Saisie) la redemandait : « Corriger une affaire »
   // ouverte sur une affaire repondait « Instance est obligatoire » (controle final du lot 1, 25/11/2026).
   it('Enregistrer : un champ vide garde la valeur de la base, rien n’est redemande ; puis « Demonstration »', async () => {
@@ -251,14 +253,16 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
     expect((container.querySelector('input[aria-label="Code affaire"]') as HTMLInputElement).value).toBe('2026J00201')
   })
 
-  it('Annuler revient aux resultats ; une ligne figee s’ouvre en lecture seule', async () => {
+  it('« ← Résultats » revient aux resultats ; une ligne figee s’ouvre en lecture seule, sans pied d’enregistrement', async () => {
     const { container, ligne, bouton, noms } = await monter(descripteur({ forme: 'Fiche' }))
     fireEvent.click(ligne('Gamma SARL'))
     // fix-ok: mesure (vitest, TypeError sur .disabled de null) -- une fiche figee se lit (dl), elle ne pose aucun champ desactive.
     expect(container.querySelectorAll('.rig-eg-sections input, .rig-eg-sections select')).toHaveLength(0)
     expect(container.querySelector('.rig-eg-note')!.textContent).toBe('Fiche figée (Relancé) : elle s’ouvre en lecture seule.')
-    expect(bouton('Enregistrer').disabled).toBe(true)
-    fireEvent.click(bouton('Annuler'))
+    // Rien a enregistrer : ni Enregistrer ni Vérifier grises, aucun pied (conv-2480).
+    expect(bouton('Enregistrer')).toBeUndefined()
+    expect(container.querySelector('.rig-lm-pied')).toBeNull()
+    fireEvent.click(bouton('← Résultats'))
     expect(noms()).toHaveLength(3)
   })
 
@@ -863,7 +867,8 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     const { container, bouton } = await ouvrir({ 'EcranGenere.Fiche': () => fiche('2026-03-10', { lectureSeule: true, motif }) })
     expect(container.textContent).toContain(`Fiche en lecture seule : ${motif}.`)
     expect(saisine(container)).toBeNull()
-    expect(bouton('Enregistrer').disabled).toBe(true)
+    // Rien a enregistrer : pas de bouton grise, aucun pied (conv-2480).
+    expect(bouton('Enregistrer')).toBeUndefined()
   })
 
   // Mesure sur le bureau cache (26/11/2026) : apres Enregistrer, la ligne relue passe « Modifiée » (Validee) ; la fiche se
