@@ -73,7 +73,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// :199-217), le siège (SiegeAsync), le premier dirigeant (PremierDirigeantAsync, :309-330).
 /// LES RÉFÉRENCES CLIENT, « À L'ATTENTION DE » ET LE COURRIEL (Interlocuteur, InterlocuteurAsync) : sur la facture, le client et la lettre
 /// d'envoi ; LE MODE « TARIFER » (TarifierAsync : une tarification sans facture), offert par la mesure provisoire (lot 16) et le DCA (lot 47).
-/// NON REPRIS (nommés) : l'arrivée de l'encaissement ; le flux XML de la facture et sa signature NF525 (EcritureFactures.cs, lot 23 du
+/// L'ENCAISSEMENT porte l'arrivée de la demande (ENCMT_ID_ARRV : OPE_FACTU_ENCAISS.cs:470, OPE_FACTU_RCS.cs:500).
+/// LES FRAIS D'UN REFUS ET D'UNE RÉCLAMATION sans refus ni réclamation non facturés sont calculés par le processus (fraisUnRefus,
+/// fraisUneReclamation : le DCA) ou ici (le dépôt d'actes) ; RIG v2 ne les facture que pour le DCA, le dépôt d'actes et les bénéficiaires
+/// effectifs (seuls PROC_DCA, PROC_DAS et PROC_DASBEN lisent FacturerRefus et FacturerReclamation, et seuls eux écrivent
+/// RECLAMATION_REFUS_A_FACTURER : ETP_EXERCICES.cs:437,473 ; PROC_DAS\ETP_DEPOT.cs:380-398 ; PROC_DASBEN\ETP_DEPOT.cs:60-70).
+/// NON REPRIS (nommés, signalés au chef le 11/12/2026, lot 47) : les frais d'UN refus et d'UNE réclamation des bénéficiaires effectifs
+/// (réglages DASBEN_TARIFS_REFUS et DASBEN_TARIFS_RECLAM, variante « -LRAR » d'un titre, PROC_DASBEN.cs:856-920 -- la case reste en rouge)
+/// et les articles de leurs refus non facturés (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237 -- ici ceux du DCA) ;
+/// le flux XML de la facture et sa signature NF525 (EcritureFactures.cs, lot 23 du
 /// plan-0b5d53ce : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147) ; la table
 /// EXPRIMER (Exprimer.CreateExprimer, OPE_FACTU_RCS.cs:234-260) : 31 DCA de la copie de RIG_DEV du 04/12 la portent, le dernier du 22/10/2001.
 /// L'ÉDITION DE LA FACTURE est celle que l'écrivain du dépôt pose dans la file (le DCA : DCA_FACTURE_DCA, EcrivainComptesAnnuels.Editions),
@@ -1267,6 +1275,15 @@ internal static class FacturationV2
             : string.Join(" ", new[] { p.Client.Civilite is "PM" or "" ? "" : p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0));
         var encaissement = await EcritureEncaissements.EcrireAsync(geste, montant, geste.Maintenant.Date, payeur, e.Titre, e.Mode, e.Banque, null,
             [(d.IdAffaire, clientVentile, montant)], ct);
+        // fix-ok: reprise Opus du lot 3 (lot 47 du plan-0b5d53ce, 11/12/2026) -- l'en-tete nommait NON REPRIS « l'arrivee de l'encaissement » :
+        // RIG v2 cree l'encaissement du tableau de facturation avec l'arrivee de la demande (Encaissement.CreateEncaissementWithVentilation(...,
+        // Processus.demande.Arrivee.ARRV_ID_ARRV_ARRIVEE, ...) : OPE_FACTU_ENCAISS.cs:470, OPE_FACTU_RCS.cs:500 ; ENCMT_ID_ARRV, Encaissement.cs:205-207).
+        int? arrivee = null;
+        await using (var r = await geste.LireAsync("SELECT DMND_ID_ARRV FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct, new SqlParameter("@d", d.IdDemande)))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) arrivee = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+        if (arrivee is { } idArrivee)
+            await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_ID_ARRV = @a WHERE ENCMT_ID_ENCMT = @e", ct,
+                new SqlParameter("@a", idArrivee), new SqlParameter("@e", encaissement));
         if (p.Recu is { } recu) await EcrireRecuAsync(geste, recu, encaissement, idClient, payeur, d.IdDemande, ct);
         return (reactive, encaissement, montant);
     }

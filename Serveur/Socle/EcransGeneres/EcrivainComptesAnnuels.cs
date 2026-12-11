@@ -614,11 +614,15 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     private async Task<IssueGeste> ReclamerOuRefuserAsync(GesteEnCours geste, Saisie s, CancellationToken ct)
     {
         var (dossier, cloture) = (s.Dossier, s.Cloture);
-        // Le mode « Tarifer » n'est repris que pour le depot accepte (ValiderAsync) : sur une reclamation ou un refus, le champ est signale
-        // plutot qu'ignore (le refus facture de RIG v2 passe par le moteur de facturation, PROC_DCA.cs:984-991 ; non repris ici, lot 47).
-        if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation) == FacturationV2.ModeTarifer)
+        // Le MODE du tableau de facturation, comme au depot (ValiderAsync) : seul le refus FACTURE (DCA_GENERE_FACTURE_REFUS) a un tableau de
+        // facturation (MetierFacture = IsFacturerRefus, PROC_DCA.cs:1691) ; « Tarifer » y ecrit les frais du refus sans facture
+        // (Facture.isTarife : FacturationV2.TarifierAsync). Une reclamation, ou un refus non facture, n'a pas ce tableau : le champ est en rouge
+        // avec les autres saisies de facture (ci-dessous).
+        var modeFacturation = Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation);
+        if (modeFacturation.Length > 0 && modeFacturation is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer))
             return FacturationV2.Erreur(FacturationV2.ChampModeFacturation,
-                $"« {FacturationV2.ModeTarifer} » ne s'applique dans la V3 qu'au dépôt accepté : videz ce champ pour une réclamation ou un refus.");
+                $"« {modeFacturation} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
+        var tarifer = modeFacturation == FacturationV2.ModeTarifer;
         // 8. La decision, son motif ; une reclamation ne se facture pas a sa saisie.
         var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DCA_RECL", "R_CODEMOTIF_DCA_REF", ct);
         if (motif is null) return IssueGeste.Refuser(erreursMotif.ToArray());
@@ -637,7 +641,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         }
         var facturerRefus = refus && await FacturationV2.ReglageAsync(geste, "DCA_GENERE_FACTURE_REFUS", ct) == "1";
         var saisiesFacture = new[] { FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant, FacturationV2.ChampTitre,
-                                     FacturationV2.ChampBanque, FacturationV2.ChampPayeur, FacturationV2.ChampFraisReclamation, FacturationV2.ChampFraisRefus };
+                                     FacturationV2.ChampBanque, FacturationV2.ChampPayeur, FacturationV2.ChampFraisReclamation, FacturationV2.ChampFraisRefus,
+                                     FacturationV2.ChampModeFacturation };
         if (!facturerRefus && saisiesFacture.FirstOrDefault(c => Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture, refus
                 ? "Le greffe ne facture pas les refus de dépôt de comptes (réglage DCA_GENERE_FACTURE_REFUS) : leurs frais sont facturés avec le dépôt suivant (« Ajout frais refus »)."
@@ -697,6 +702,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             // genere sans impression (:1296-1302, aucune reprise apres, :1026-1035).
             yield return new(SansLettreDecision, lettre, idDemande, type, cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), expedition)
                 { Imprimer = refus ? imprimer : s.Flux is not null && !inpi ? false : null };
+            // L'edition de la facture du refus, « Tarifer » compris : la branche du refus de RIG v2 ne teste que MetierFacture (PROC_DCA.cs:984),
+            // a la difference du depot qui l'ecarte en « Tarifer » (TarifOuFact == "F", :1059).
             if (facturerRefus) yield return new(SansFacture, factureEdition, idDemande, type, null, clientFacture) { Imprimer = imprimer };
             // _DoAddDemandeEditionLRAR (PROC_DCA.cs:1240-1290) : l'edition LRAR_RCS (CreateDemandeEditionByParametreGeneration, sans file), de
             // source la demande, libellee de la designation du dossier, au client d'expedition ; sa lettre recommandee avec accuse de reception.
@@ -764,11 +771,20 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // L'evenement attendu, son detail et le motif.
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, idDemande, TypeEvenementAttendu, etat, motif, reception, ct);
 
-        // La facture du refus, ou le client de la lettre.
+        // La facture du refus -- ou sa tarification (« Tarifer ») --, sinon le client de la lettre.
         FacturationV2.Facturation? facture = null;
+        FacturationV2.Tarification? tarification = null;
         int? idClientCree = null;
         int idClient;
-        if (facturation is not null)
+        if (facturation is not null && tarifer)
+        {
+            // Les frais du refus sur l'evenement attendu : le TTC de la facture, tarifee comme facturee (CalculerFraisRefusInpi,
+            // FacturationDca.cs : demande.facture.FACTU_MONTANT_TTC, la facture de la demande quel que soit son mode).
+            (tarification, idClientCree) = await FacturationV2.TarifierAsync(geste, facturation, new FacturationV2.DemandeAFacturer(idDemande, numeroDemande, idAffaire), ct);
+            idClient = facturation.Client.Id ?? idClientCree!.Value;
+            await ReclamationRefusV2.FraisRefusAsync(geste, ecrite.IdEvenement, tarification.Ttc, ct);
+        }
+        else if (facturation is not null)
         {
             var (ecrite2, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(idDemande, numeroDemande, idAffaire), ct);
             if (ecrite2 is null) return IssueGeste.Refuser(refusFacture!);
@@ -799,8 +815,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var quoi = refus ? "Refus" : "Réclamation";
         var message = $"{quoi} du dépôt des comptes de l'exercice clos le {cloture:dd/MM/yyyy} {(refus ? "enregistré" : "enregistrée")} pour {dossier.Designation} " +
                       $"({FormeLigne.NumeroGestion(dossier.Numero)}), demande {numeroDemande}, motif {motif.Code} : {motif.Texte}" +
-                      (facture is null ? (refus ? " ; non facturé (frais à facturer avec le dépôt suivant)" : " ; frais à facturer avec le dépôt qui y répondra")
-                                       : $" ; {facture.Message()}") +
+                      (facture is not null ? $" ; {facture.Message()}" : tarification is not null ? $" ; {tarification.Message()}"
+                       : refus ? " ; non facturé (frais à facturer avec le dépôt suivant)" : " ; frais à facturer avec le dépôt qui y répondra") +
                       $" ; {EditionsRcsV2.Message(editions)}." + s.Attention;
         var objet = $"{(refus ? "le refus" : "la réclamation")} du dépôt des comptes de l'exercice clos le {cloture:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}";
         return await AvecEditionsAsync(geste, idDemande, ct, IssueGeste.Ecrit(message, [idDemande.ToString(CultureInfo.InvariantCulture)],
@@ -811,7 +827,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                     ["État"] = refus ? "Refus" : "Réclamation", ["Motif"] = $"{motif.Code} : {motif.Texte}", ["Événement attendu"] = TypeEvenementAttendu,
                     ["À facturer plus tard"] = aFacturer is null ? "non" : "oui",
                 }),
-            .. (facture?.Traces(idClientCree) ?? []),
+            .. (facture?.Traces(idClientCree) ?? tarification?.Traces(idClientCree) ?? []),
             .. EditionsRcsV2.Traces(editions),
         ]));
     }

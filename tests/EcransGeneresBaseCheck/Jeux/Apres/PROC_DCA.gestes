@@ -128,8 +128,9 @@ resultat: refuse
 message: « Facturation › Mode de facturation » : « Payer » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
 erreur: Facturation › Mode de facturation = « Payer » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
 ---
-# 8. « Tarifer » sur une reclamation : la V3 ne le reprend que pour le depot accepte (le refus facture de RIG v2 passe par son moteur de
-#    facturation, PROC_DCA.cs:984-991) -- le champ est signale plutot qu'ignore, rien n'est ecrit. Jumeau : bloc 9, le depot accepte.
+# 8. « Tarifer » sur une reclamation : RIG v2 n'a pas de tableau de facturation pour elle (MetierFacture = IsFacturerRefus, PROC_DCA.cs:1691 :
+#    seul le refus facture -- DCA_GENERE_FACTURE_REFUS 1 -- en a un, ou « Tarifer » s'applique) -- le champ est en rouge comme toute saisie de
+#    facture d'une reclamation, rien n'est ecrit. Jumeau : bloc 9, le depot accepte.
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B26021
 valeur: Exercices › Date de clôture = 2025-12-31
@@ -139,8 +140,8 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Bilan non signé.
 valeur: Facturation › Mode de facturation = Tarifer
 resultat: refuse
-message: « Facturation › Mode de facturation » : « Tarifer » ne s'applique dans la V3 qu'au dépôt accepté : videz ce champ pour une réclamation ou un refus.
-erreur: Facturation › Mode de facturation = « Tarifer » ne s'applique dans la V3 qu'au dépôt accepté : videz ce champ pour une réclamation ou un refus.
+message: Une réclamation n'est pas facturée à sa saisie : ses frais le sont avec le dépôt qui y répond (« Ajout frais réclamation »).
+erreur: Facturation › Mode de facturation = Une réclamation n'est pas facturée à sa saisie : ses frais le sont avec le dépôt qui y répond (« Ajout frais réclamation »).
 ---
 # 9. Accepte : TAU, depot « Tarifer ». Les articles sont ecrits dans l'affaire de la demande au client L3CPT (le dernier depot facture,
 #    bloc 61 de PROC_DCA.gestes), SANS numero de facture ni ligne FACTURE (Facture.isTarife, Facture.cs:772-799 ; FacturationV2.TarifierAsync),
