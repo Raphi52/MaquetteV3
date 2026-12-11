@@ -1,0 +1,245 @@
+# Les gestes de EcrivainEcrituresComptables (« Saisie des écritures », PROC_COMPTA_ECRITURES), sur PROC_CLOTJOURNAUX.sql (le jeu commun) : le
+# compteur GENERAL de L23EX est au n° 5 ; « Clôture des journaux » (joué avant) a figé février de L23BQ. Source : frmComptaEcritures.frm
+# (cboJournaux_Validate :605-702, GridEX1_BeforeColUpdate et BeforeUpdate :1573-1999, cmdValider_Click :1145-1334) et PIECE.cls (Insertion
+# :161-300). Chaque refus a son jumeau accepté.
+#
+# 1. Rien de saisi : la date, le journal et les lignes en rouge. Jumeau accepté : bloc 2.
+geste: Creer
+resultat: refuse
+message: Vous n'avez pas saisi de date. ; Choisissez un journal. ; Vous n'avez pas saisi de compte.
+erreur: Pièce › Date comptable = Vous n'avez pas saisi de date.
+erreur: Pièce › Journal = Choisissez un journal.
+erreur: Lignes › Lignes = Vous n'avez pas saisi de compte.
+---
+# 2. Une pièce de deux lignes au journal d'OD : l'exercice est celui de la date (L23EX) ; la pièce n° 6 ; le libellé vide de la 2e ligne reprend
+# celui de la 1re ; modifiables (GRPAR_COMPTA_BLOCAGE_AUTO absent : 0) ; le compteur passe à 6.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2011-03-10
+valeur: Lignes › Lignes = 62623000 ; Fournitures banc 23 ; F23 ; 30 ;
+valeur: Lignes › Lignes = 41123000 ; ; F23 ; ; 30
+resultat: fait
+message: Pièce n° 6 enregistrée au journal L23OD (exercice L23EX) : 2 lignes, 30,00 € au débit et au crédit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_NUMERO_PIECE = 6 AND CLECR_LIBELLE = 'Fournitures banc 23' AND CLECR_REFERENCE = 'F23' AND CLECR_MODIFIABLE = 1 AND CLECR_DATE_COMPTABLE = '20110310' AND CLECR_DATE_POINTAGE IS NULL AND CLECR_ID_CFOUR_LC IS NULL => 2
+controle: SELECT CONVERT(varchar(20), SUM(CLECR_DEBIT)) + '/' + CONVERT(varchar(20), SUM(CLECR_CREDIT)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_NUMERO_PIECE = 6 AND CLECR_NUMERO_COMPTE = '62623000' => 30.00/0.00
+controle: SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = 'GENERAL' AND CCPTU_CODE_EXERCICE = 'L23EX' => 6
+---
+# 3. Une pièce non équilibrée (le n° qu'elle aurait : 7). Jumeau accepté : bloc 2.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2011-03-10
+valeur: Pièce › Libellé = Déséquilibre 23
+valeur: Lignes › Lignes = 62623000 ; ; ; 30 ;
+valeur: Lignes › Lignes = 41123000 ; ; ; ; 29,99
+resultat: refuse
+message: La pièce n°7 ne semble pas équilibrée.
+erreur: Lignes › Lignes = La pièce n°7 ne semble pas équilibrée.
+---
+# 4. Un journal de trésorerie (L23BQ, contrepartie 51203000) dont la pièce ne mouvemente pas la contrepartie. Jumeau accepté : bloc 5.
+geste: Creer
+valeur: Pièce › Journal = L23BQ
+valeur: Pièce › Date comptable = 2011-04-05
+valeur: Pièce › Libellé = Sans contrepartie 23
+valeur: Lignes › Compte débité = 62623000
+valeur: Lignes › Compte crédité = 41123000
+valeur: Lignes › Montant = 12,34
+resultat: refuse
+message: Pièce n°7 : le compte de contrepartie (51203000) n'est pas utilisé.
+erreur: Lignes › Compte débité = Pièce n°7 : le compte de contrepartie (51203000) n'est pas utilisé.
+---
+# 5. La pièce simple d'une banque (le mode « Par lot ») : 51203000 au débit, 70623000 au crédit ; pièce n° 7.
+geste: Creer
+valeur: Pièce › Journal = L23BQ
+valeur: Pièce › Date comptable = 2011-04-05
+valeur: Pièce › Libellé = Intérêts avril 23
+valeur: Pièce › Référence = REL-04
+valeur: Lignes › Compte débité = 51203000
+valeur: Lignes › Compte crédité = 70623000
+valeur: Lignes › Montant = 12,34
+resultat: fait
+message: Pièce n° 7 enregistrée au journal L23BQ (exercice L23EX) : 2 lignes, 12,34 € au débit et au crédit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_JOURNAL = 'L23BQ' AND CLECR_NUMERO_PIECE = 7 AND CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_LIBELLE = 'Intérêts avril 23' AND CLECR_REFERENCE = 'REL-04' AND ((CLECR_NUMERO_COMPTE = '51203000' AND CLECR_DEBIT = 12.34 AND CLECR_CREDIT = 0) OR (CLECR_NUMERO_COMPTE = '70623000' AND CLECR_CREDIT = 12.34 AND CLECR_DEBIT = 0)) => 2
+---
+# 6. Un compte interdit au journal (L23OD : 70623002). Jumeau accepté : bloc 2 (70623000, permis).
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2011-03-12
+valeur: Pièce › Libellé = Interdit 23
+valeur: Lignes › Lignes = 70623002 ; ; ; ; 15
+valeur: Lignes › Lignes = 41123000 ; ; ; 15 ;
+resultat: refuse
+message: Ligne 1 : Ce compte fait partie de la liste des comptes interdits pour ce journal.
+erreur: Lignes › Lignes = Ligne 1 : Ce compte fait partie de la liste des comptes interdits pour ce journal.
+---
+# 7. Un compte inconnu et un compte deux fois dans la pièce. Jumeau accepté : bloc 2.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2011-03-12
+valeur: Pièce › Libellé = Comptes 23
+valeur: Lignes › Lignes = 89898989 ; ; ; 15 ;
+valeur: Lignes › Lignes = 41123000 ; ; ; ; 10
+valeur: Lignes › Lignes = 41123000 ; ; ; ; 5
+resultat: refuse
+message: Ligne 1 : Aucun compte ne correspond à votre saisie. ; Ligne 3 : Ce compte a déjà été mouvementé pour cette pièce.
+erreur: Lignes › Lignes = Ligne 1 : Aucun compte ne correspond à votre saisie.
+erreur: Lignes › Lignes = Ligne 3 : Ce compte a déjà été mouvementé pour cette pièce.
+---
+# 8. Un compte en sommeil (62823000, depuis le 02/01/2011) : RIG v2 demande de confirmer ; sans la case, le champ est rouge. Jumeau accepté : bloc 9.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2011-03-15
+valeur: Pièce › Libellé = Sommeil 23
+valeur: Lignes › Compte débité = 62823000
+valeur: Lignes › Compte crédité = 41123000
+valeur: Lignes › Montant = 8
+resultat: refuse
+message: Ce compte (62823000) a été mis en sommeil le 02/01/2011. Confirmez-vous l'utilisation de ce compte ? Cochez « Confirmer les comptes en sommeil ».
+erreur: Lignes › Confirmer les comptes en sommeil = Ce compte (62823000) a été mis en sommeil le 02/01/2011. Confirmez-vous l'utilisation de ce compte ? Cochez « Confirmer les comptes en sommeil ».
+---
+# 9. Le même, confirmé : pièce n° 8.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2011-03-15
+valeur: Pièce › Libellé = Sommeil 23
+valeur: Lignes › Compte débité = 62823000
+valeur: Lignes › Compte crédité = 41123000
+valeur: Lignes › Montant = 8
+valeur: Lignes › Confirmer les comptes en sommeil = oui
+resultat: fait
+message: Pièce n° 8 enregistrée au journal L23OD (exercice L23EX) : 2 lignes, 8,00 € au débit et au crédit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_NUMERO_PIECE = 8 AND CLECR_CODE_JOURNAL = 'L23OD' => 2
+---
+# 10. Un mouvement bancaire (51423000, une banque 514 pointable) sur l'exercice pré-clôturé L23EP. Jumeau accepté : bloc 5 (L23EX, ouvert).
+geste: Creer
+valeur: Pièce › Journal = L23BQ
+valeur: Pièce › Exercice = L23EP
+valeur: Pièce › Date comptable = 2010-11-05
+valeur: Pièce › Libellé = Pré-clôture 23
+valeur: Lignes › Compte débité = 51423000
+valeur: Lignes › Compte crédité = 70623000
+valeur: Lignes › Montant = 5
+resultat: refuse
+message: L'exercice choisi est pré-clôturé. Vous ne pouvez plus saisir de mouvements bancaires sur cet exercice.
+erreur: Lignes › Compte débité = L'exercice choisi est pré-clôturé. Vous ne pouvez plus saisir de mouvements bancaires sur cet exercice.
+---
+# 11. Une date hors de l'exercice choisi. Jumeau accepté : bloc 2 (la date dans L23EX).
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Exercice = L23EX
+valeur: Pièce › Date comptable = 2010-05-05
+valeur: Pièce › Libellé = Hors exercice 23
+valeur: Lignes › Compte débité = 62623000
+valeur: Lignes › Compte crédité = 41123000
+valeur: Lignes › Montant = 5
+resultat: refuse
+message: Cette date n'appartient pas à l'exercice choisi.
+erreur: Pièce › Date comptable = Cette date n'appartient pas à l'exercice choisi.
+---
+# 12. Un journal en sommeil (L23SOM). Jumeau accepté : bloc 2.
+geste: Creer
+valeur: Pièce › Journal = L23SOM
+valeur: Pièce › Date comptable = 2011-03-10
+valeur: Pièce › Libellé = Sommeil journal 23
+valeur: Lignes › Compte débité = 62623000
+valeur: Lignes › Compte crédité = 41123000
+valeur: Lignes › Montant = 5
+resultat: refuse
+message: Impossible d'insérer une ligne d'écriture sur un journal en sommeil : L23SOM.
+erreur: Pièce › Journal = Impossible d'insérer une ligne d'écriture sur un journal en sommeil : L23SOM.
+---
+# 13. « Équilibrer la pièce » sur un journal sans contrepartie (L23OD) : RIG v2 refuse (cmdEquilibrer_Click :1003-1006). Jumeau accepté : bloc 14.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-02-10
+valeur: Pièce › Libellé = Achat équilibré 23
+valeur: Lignes › Lignes = 60623000 ; ; ; 100 ;
+valeur: Lignes › Équilibrer la pièce = oui
+resultat: refuse
+message: Cette opération n'est possible que si un compte de contrepartie est défini pour le journal en cours. S'il s'agit d'un journal de banque, veuillez associer un compte de contrepartie au journal. Sinon, saisissez totalement votre pièce.
+erreur: Lignes › Équilibrer la pièce = Cette opération n'est possible que si un compte de contrepartie est défini pour le journal en cours. S'il s'agit d'un journal de banque, veuillez associer un compte de contrepartie au journal. Sinon, saisissez totalement votre pièce.
+---
+# 14. La même au journal de caisse L23CAI (contrepartie 53023000), exercice L23E90 (2090) : la ligne seule de charge reçoit sa TVA au taux du
+# compte (20 % de 100,00 au débit de 44566000, :1024-1062), puis la contrepartie solde la pièce (120,00 au crédit, :1064-1077) ; pièce n° 1.
+geste: Creer
+valeur: Pièce › Journal = L23CAI
+valeur: Pièce › Date comptable = 2090-02-10
+valeur: Pièce › Libellé = Achat équilibré 23
+valeur: Lignes › Lignes = 60623000 ; ; ; 100 ;
+valeur: Lignes › Équilibrer la pièce = oui
+resultat: fait
+message: Pièce n° 1 enregistrée au journal L23CAI (exercice L23E90) : 3 lignes, 120,00 € au débit et au crédit. Équilibrée : TVA 44566000 20,00 € au débit, contrepartie 53023000 120,00 € au crédit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_CODE_JOURNAL = 'L23CAI' AND CLECR_NUMERO_PIECE = 1 AND CLECR_LIBELLE = 'Achat équilibré 23' AND CLECR_DATE_COMPTABLE = '20900210' AND ((CLECR_NUMERO_COMPTE = '60623000' AND CLECR_DEBIT = 100 AND CLECR_CREDIT = 0) OR (CLECR_NUMERO_COMPTE = '44566000' AND CLECR_DEBIT = 20 AND CLECR_CREDIT = 0) OR (CLECR_NUMERO_COMPTE = '53023000' AND CLECR_CREDIT = 120 AND CLECR_DEBIT = 0)) => 3
+controle: SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = 'GENERAL' AND CCPTU_CODE_EXERCICE = 'L23E90' => 1
+---
+# 15. Une charge à 20 % dont la TVA saisie ne fait pas le compte (9,00 au lieu de 10,00) : RIG v2 le demande (m_VerifVentilTVA :3393-3404) ; sans
+# « Confirmer la TVA », la case est en rouge. Jumeau accepté : bloc 16.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-02-11
+valeur: Pièce › Libellé = Achat ventilé 23
+valeur: Lignes › Lignes = 60623000 ; ; ; 50 ;
+valeur: Lignes › Lignes = 44566000 ; ; ; 9 ;
+valeur: Lignes › Lignes = 41123000 ; ; ; ; 59
+resultat: refuse
+message: Pièce 2 : Le montant de TVA associé au compte 60623000 semble incorrect. Montant attendu : 10,00 € au débit du compte 44566000. Cochez « Confirmer la TVA ».
+erreur: Lignes › Confirmer la TVA = Pièce 2 : Le montant de TVA associé au compte 60623000 semble incorrect. Montant attendu : 10,00 € au débit du compte 44566000. Cochez « Confirmer la TVA ».
+---
+# 16. La même, confirmée : pièce n° 2.
+geste: Creer
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-02-11
+valeur: Pièce › Libellé = Achat ventilé 23
+valeur: Lignes › Lignes = 60623000 ; ; ; 50 ;
+valeur: Lignes › Lignes = 44566000 ; ; ; 9 ;
+valeur: Lignes › Lignes = 41123000 ; ; ; ; 59
+valeur: Lignes › Confirmer la TVA = oui
+resultat: fait
+message: Pièce n° 2 enregistrée au journal L23OD (exercice L23E90) : 3 lignes, 59,00 € au débit et au crédit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_NUMERO_PIECE = 2 AND CLECR_LIBELLE = 'Achat ventilé 23' => 3
+---
+# 17. Comptabilité SAGE (EXPRESSO_TYPE_COMPTA, PIECE.cls:297-299) sans dossier d'import (SAGE_IMPORT_PATH vide, TransfertSage :318-321) : rien
+# en base ni dans un fichier. Jumeau accepté : bloc 20.
+geste: Creer
+reglage: EXPRESSO_TYPE_COMPTA = SAGE
+reglage: SAGE_IMPORT_PATH =
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-03-12
+valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
+valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
+resultat: refuse
+message: Le chemin d'import SAGE n'est pas paramétré (SAGE_IMPORT_PATH). Rien n'est écrit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' => 0
+---
+# 18. SAGE, le dossier d'import introuvable (TransfertSage :323-326). Jumeau accepté : bloc 20.
+geste: Creer
+reglage: SAGE_IMPORT_PATH = Z:\rig-v3-banc-23-introuvable
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-03-12
+valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
+valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
+resultat: refuse
+message: Le chemin d'import SAGE paramètré est introuvable : Z:\rig-v3-banc-23-introuvable. Rien n'est écrit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' => 0
+---
+# 19. Un autre type (« DUAL ») : PIECE.Insertion n'écrit ni en base (:202) ni vers SAGE (:297). Jumeau accepté : bloc 20.
+geste: Creer
+reglage: EXPRESSO_TYPE_COMPTA = DUAL
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-03-12
+valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
+valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
+resultat: refuse
+message: Le type de comptabilité du greffe (EXPRESSO_TYPE_COMPTA « DUAL ») n'écrit la pièce ni dans Expresso ni vers SAGE : RIG v2 ne l'enregistre nulle part. Rien n'est écrit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' => 0
+---
+# 20. Jumeau : la comptabilité Expresso remise (« EXPRESSO », la valeur par défaut), la même pièce s'écrit en base (en 2090, L23E90 :
+# les numéros de L23EX ne bougent pas).
+geste: Creer
+reglage: EXPRESSO_TYPE_COMPTA = EXPRESSO
+valeur: Pièce › Journal = L23OD
+valeur: Pièce › Date comptable = 2090-03-12
+valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
+valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
+resultat: fait
+contient: enregistrée au journal L23OD (exercice L23E90) : 2 lignes, 7,00 € au débit et au crédit.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' AND CLECR_LIBELLE = 'Fournitures SAGE 23' AND CLECR_CODE_JOURNAL = 'L23OD' => 2

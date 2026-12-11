@@ -1,0 +1,2 @@
+# « Édition de TVA » (LecteurTvaMensuelle) sans critère : le mois qui suit la dernière TVA validée, sinon celui du jour (FrmEditionTVA.frm
+# Form_Load :1030-1036) -- aucune écriture des jeux sur un compte de TVA ce mois-ci : aucune ligne. Le jumeau : PROC_JTVA.recherches (mars 2011).

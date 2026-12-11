@@ -312,6 +312,17 @@ sansFiche = [.. sansFiche, "PROC_EDNOTIF"];
 sansFiche = [.. sansFiche, "PROC_CLIDIVERS", "PROC_CLIPROVI", "PROC_TROPPERCU", "PROC_CPTEMANDATAIRE", "PROC_CENTRAVOC"];
 // Et les onglets « Stats globales » et « Stats de création » de frmGestClienDivers.frm (SSTab1) avec l'export de sa liste : PROC_CLIDIVSTATS.
 sansFiche = [.. sansFiche, "PROC_CLIDIVSTATS"];
+// De même la comptabilité générale et la TVA d'Expresso (lot 23 du plan-0b5d53ce, 10/12/2026) : les menus « compta » de frmLeft.frm:1067-1133
+// (CPTPLAN frmComptaPlan.frm, COMPTA_JOURNAUX frmComptaListeJournaux.frm, COMPTA_EXERCICE FrmComptaExercice1.frm, COMPTA_ECRITURES
+// frmComptaEcritures.frm, PASSAGE_COMPTA FrmComptaPAssageEnCompta.frm, ETAT_RAPPROCHEMENT frmComptaRapproch.frm, EDITION frmComptaEdition.frm,
+// CLOTJOURNAUX frmComptaClotureJournaux.frm, COMPTAFOURN frmComptaFournisseurs.frm), FIGER_EXP (:734-738, FrmComptabilisation.frm) et JTVA
+// (:905-908, FrmEditionTVA.frm) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_CPTPLAN", "PROC_COMPTA_JOURNAUX", "PROC_COMPTA_EXERCICE", "PROC_COMPTA_ECRITURES", "PROC_PASSAGE_COMPTA",
+             "PROC_ETAT_RAPPROCHEMENT", "PROC_COMPTA_EDIT", "PROC_CLOTJOURNAUX", "PROC_JTVA", "PROC_FIGER_EXP", "PROC_COMPTAFOURN"];
+// De même les fenêtres de la comptabilité reprises le 11/12/2026 (lot 23) : frmComptaEcritures (la reprise d'une pièce, PROC_COMPTA_PIECES),
+// frmComptaModele (PROC_COMPTA_MODELES), frmComptaRecherche (PROC_COMPTA_RECHERCHE), frmComptaImport (PROC_COMPTA_IMPORT), frmComptaLCFournisseurs
+// (PROC_COMPTA_LCFOURN) et FrmTraitement (menu MOULINETTEPC, frmLeft.frm:977-980, PROC_MOULINETTEPC) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_COMPTA_PIECES", "PROC_COMPTA_MODELES", "PROC_COMPTA_RECHERCHE", "PROC_COMPTA_IMPORT", "PROC_COMPTA_LCFOURN", "PROC_MOULINETTEPC"];
 
 if (Directory.Exists(fiches))
 {

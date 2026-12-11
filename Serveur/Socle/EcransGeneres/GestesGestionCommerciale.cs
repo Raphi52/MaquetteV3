@@ -117,9 +117,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //       « à appeler UNIQUEMENT après la production effective du document ») -- le moteur d'édition de RIG v2 les écrit quand il produit le document.
 // NON REPRIS (nommés) : la question de RIG v2 quand l'affaire attend un paiement de l'INPI (FGG:3058-3074, une confirmation, rien d'écrit) ;
 // le client compte de procédure collective dans l'ajout d'un encaissement (FSE m_Compte_PC : la liste des tiers payeurs et la création du
-// payeur « DEBITEUR », :2163-2217) -- refusé en rouge, il se saisit dans les comptes des PC (lot 24) ; l'encaissement repris « PV »
-// (ENCAISSEMENT_REPRIS, txtNumTitre_Validate :3562-3612) -- refusé ; le reçu coché dans FSE (EditerRecu :1950-2032 : « Éditer le reçu » de la
-// gestion commerciale le pose).
+// payeur « DEBITEUR », :2163-2217) -- refusé en rouge, il se saisit dans les comptes des PC (lot 24) ; le reçu coché dans FSE (EditerRecu
+// :1950-2032 : « Éditer le reçu » de la gestion commerciale le pose).
+// L'ENCAISSEMENT REPRIS « PV » (lot 23, 11/12/2026) : ajouté avec le mode PV, son numéro de titre désigne une provision reprise non consommée
+// (rec.ProvisionReprise, la table ENCAISSEMENT_REPRIS de RIG v2, REC-013) dont le montant, le nom de dossier et la banque remplacent la saisie
+// (FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612, m_ChargerEncmtRepris :4117-4170) ; elle est consommée dans la transaction
+// (Encaissement.cs:708-713) ; un encaissement repris ne se modifie plus, seules ses ventilations (Initialiser :720-729).
 // ============================================================
 
 /// <summary>Les gestes de l'arbre d'une affaire (voir l'en-tête), appelés par <see cref="EcrivainGestionCommerciale"/>.</summary>
@@ -584,11 +587,22 @@ internal static class GestesGestionCommerciale
         if (client.ComptePc)
             return IssueGeste.Refuser(new[] { IssueGeste.Ligne(id, $"Le client {client.Abrege} est un compte de procédure collective : son encaissement se saisit avec ses tiers payeurs " +
                                                                    "(comptes des procédures collectives), pas ici.") });
+        // Le mode : celui saisi, sinon celui du client, sinon « CH » (FSE Initialiser :868-884). Lu avant le montant : en mode PV, le montant
+        // est celui de la provision reprise.
+        var modeSaisi = Saisi(geste, ParamMode) ? Valeur(geste, ParamMode) : client.ModePaiement ?? "CH";
+        var (mode, typeMode) = await ModeAsync(geste, modeSaisi, ct);
+        if (mode is null) return IssueGeste.Refuser(new ChampEnErreur(ParamMode, $"Le mode de réglement « {modeSaisi} » n'est pas un mode de paiement utilisable en saisie."));
+        if (string.IsNullOrEmpty(typeMode))
+            return IssueGeste.Refuser(new ChampEnErreur(ParamMode, "Le type de paiement associé au mode de paiement séléctionné est introuvable."));
+        var repris = mode == "PV" ? await EncaissementReprisAsync(geste, ct) : null;
+        if (repris is { Erreur: { } erreurRepris }) return IssueGeste.Refuser(erreurRepris);
         decimal montant;
-        if (solder)
+        decimal? solde = null;
+        if (repris is { } r0) montant = r0.Montant;
+        else if (solder)
         {
-            var solde = await SoldeAsync(geste, affaire.Value, client.Id, ct);
-            montant = -solde;
+            solde = await SoldeAsync(geste, affaire.Value, client.Id, ct);
+            montant = -solde.Value;
             if (montant <= 0m) return IssueGeste.Refuser(new[] { IssueGeste.Ligne(id, "Cette facture est déjà soldée.") });
         }
         else
@@ -598,14 +612,7 @@ internal static class GestesGestionCommerciale
             montant = decimal.Round(m, 2);
             if (montant == 0m) return IssueGeste.Refuser(new ChampEnErreur(ParamMontant, "Au moins une de vos ventilations avait un montant à ZERO, ce qui est interdit."));
         }
-        // Le mode : celui saisi, sinon celui du client, sinon « CH » (FSE Initialiser :868-884).
-        var modeSaisi = Saisi(geste, ParamMode) ? Valeur(geste, ParamMode) : client.ModePaiement ?? "CH";
-        var (mode, typeMode) = await ModeAsync(geste, modeSaisi, ct);
-        if (mode is null) return IssueGeste.Refuser(new ChampEnErreur(ParamMode, $"Le mode de réglement « {modeSaisi} » n'est pas un mode de paiement utilisable en saisie."));
-        if (string.IsNullOrEmpty(typeMode))
-            return IssueGeste.Refuser(new ChampEnErreur(ParamMode, "Le type de paiement associé au mode de paiement séléctionné est introuvable."));
-        if (mode == "PV") return IssueGeste.Refuser(new ChampEnErreur(ParamMode, "La reprise d'un encaissement (mode PV, ENCAISSEMENT_REPRIS) ne se fait pas dans la V3."));
-        var payeur = Saisi(geste, ParamPayeur) ? Valeur(geste, ParamPayeur) : client.Id == clients.Attente ? "" : client.Designation;
+        var payeur = repris is { } r1 ? r1.Payeur : Saisi(geste, ParamPayeur) ? Valeur(geste, ParamPayeur) : client.Id == clients.Attente ? "" : client.Designation;
         if (typeMode != "ES" && payeur.Length == 0) return IssueGeste.Refuser(new ChampEnErreur(ParamPayeur, "Le payeur n'est pas renseigné."));
         if (typeMode == "RBT" && montant >= 0m)
             return IssueGeste.Refuser(new ChampEnErreur(ParamMontant, "Le mode de paiement choisi est de type 'Remboursement'. Il ne peut être associé qu'à un montant négatif."));
@@ -617,13 +624,53 @@ internal static class GestesGestionCommerciale
         if (erreurDate is not null) return IssueGeste.Refuser(erreurDate);
         var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var arrivee = await ArriveeAffaireAsync(geste, affaire.Value, ct);
-        var encaissement = await InsererEncaissementAsync(geste, montant, date!.Value, mode, Valeur(geste, ParamTitre), Valeur(geste, ParamBanque), payeur,
-            Valeur(geste, EcrivainGestionCommerciale.ParamCommentaire), arrivee, utilisateur, ct);
+        var encaissement = await InsererEncaissementAsync(geste, montant, date!.Value, mode, repris?.Titre ?? Valeur(geste, ParamTitre),
+            repris is { } r2 ? r2.Banque : Valeur(geste, ParamBanque), payeur, Valeur(geste, EcrivainGestionCommerciale.ParamCommentaire), arrivee, utilisateur, ct);
         await InsererVentilationAsync(geste, encaissement, affaire.Value, client.Id, null, montant, date.Value, ct);
+        // La provision reprise est consommée (Encaissement.Sauve, RigMetier\Facture\Encaissement.cs:708-713 : « Update ENCAISSEMENT_REPRIS Set
+        // ENRPS_CONSOMMER=1 Where ENRPS_NUMERO_TITRE= ... AND ENRPS_CONSOMMER = 0 ») -- ici dans la transaction du geste, sous le verrou de sa lecture.
+        if (repris is { } r3)
+            await geste.EcrireAsync("UPDATE rec.ProvisionReprise SET Consommee = 1 WHERE NumeroTitre = @t AND Consommee = 0", ct, new SqlParameter("@t", r3.Titre));
         var trace = new TraceGeste("encaissement", $"l'encaissement n° {encaissement}", encaissement.ToString(CultureInfo.InvariantCulture), "a cree", null,
-            new { Geste = solder ? "solde de la facture" : "ajout", Ligne = id, Affaire = affaire, Client = client.Abrege, Montant = montant, Mode = mode, Payeur = payeur });
+            new { Geste = solder ? "solde de la facture" : "ajout", Ligne = id, Affaire = affaire, Client = client.Abrege, Montant = montant, Mode = mode, Payeur = payeur,
+                  ProvisionReprise = repris?.Titre });
+        // En mode PV, le montant est celui de la provision (FSE txtNumTitre_Validate :3590-3600) : la facture n'est dite soldée que s'il la solde.
+        var soldee = solder && solde is not null;
         return IssueGeste.Ecrit($"Encaissement n° {encaissement} de {CriteresConsultation.Euros(montant)} ({mode}) ventilé sur l'affaire {affaire}, client {client.Abrege}" +
-                                (solder ? $" : la facture n° {cle} est soldée." : "."), [id], trace);
+                                (repris is { } r4 ? $" ; la provision reprise {r4.Titre} est consommée" : "") +
+                                (soldee ? $" : la facture n° {cle} est soldée." : "."), [id], trace);
+    }
+
+    /// <summary>Une provision reprise d'un ancien logiciel (ENCAISSEMENT_REPRIS, rec.ProvisionReprise dans la V3, REC-013), ou le champ en rouge.</summary>
+    private sealed record ProvisionReprise(string Titre, decimal Montant, string Payeur, string Banque, ChampEnErreur? Erreur);
+
+    /// <summary>
+    /// L'ENCAISSEMENT REPRIS (mode PV) : FrmSaisieEncmtEvol.frm txtNumTitre_Validate (:3562-3612) et m_ChargerEncmtRepris (:4117-4170). Le numéro de
+    /// titre désigne une provision reprise NON consommée (« ENRPS_CONSOMMER = 0 ») ; son montant (converti des francs : FRF / 6.55957, « 0.00 »),
+    /// son nom de dossier et sa banque remplacent la saisie (RIG v2 les verrouille). Sans provision : « L'encaissement X à reprendre n'existe pas
+    /// ou est déjà utilisé, vous ne pouvez pas en créer de nouveau » (:3576-3579). Le titre est exigé : sans lui, RIG v2 ne cherche aucune
+    /// provision (:3571) et enregistrerait un « PV » sans reprise (frmEncmnt.frm:663, le contrôle « Un encaissement repris doit obligatoirement
+    /// comporter un numéro de titre », que la V3 rétablit). La ligne est lue sous verrou : deux gestes ne consomment pas la même provision.
+    /// </summary>
+    private static async Task<ProvisionReprise> EncaissementReprisAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var titre = Valeur(geste, ParamTitre).Trim();
+        if (titre.Length == 0)
+            return new ProvisionReprise("", 0m, "", "", new ChampEnErreur(ParamTitre,
+                "Un encaissement repris doit obligatoirement comporter un numéro de titre : saisissez le numéro de la provision reprise, ou choisissez un autre mode de paiement."));
+        await using var r = await geste.LireAsync("""
+            SELECT Montant, NomDossier, Banque, Devise FROM rec.ProvisionReprise WITH (UPDLOCK, HOLDLOCK)
+            WHERE NumeroTitre = @t AND Consommee = 0
+            """, ct, new SqlParameter("@t", titre));
+        if (!await r.ReadAsync(ct))
+            return new ProvisionReprise(titre, 0m, "", "", new ChampEnErreur(ParamTitre,
+                $"L'encaissement {titre} à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement."));
+        var brut = r.IsDBNull(0) ? null : r.GetString(0);
+        if (CriteresConsultation.Montant(brut) is not { } m)
+            return new ProvisionReprise(titre, 0m, "", "", new ChampEnErreur(ParamTitre, $"Le montant de la provision reprise {titre} ne se lit pas (« {brut} »)."));
+        var devise = r.IsDBNull(3) ? "" : r.GetString(3);
+        var montant = decimal.Round(string.Equals(devise.Trim(), "FRF", StringComparison.OrdinalIgnoreCase) ? m / 6.55957m : m, 2, MidpointRounding.AwayFromZero);
+        return new ProvisionReprise(titre, montant, r.GetString(1).Trim(), r.IsDBNull(2) ? "" : r.GetString(2).Trim(), null);
     }
 
     /// <summary>Une ventilation saisie : « affaire ; client (abrégé) ; montant ».</summary>
@@ -719,6 +766,12 @@ internal static class GestesGestionCommerciale
         string mode = e.Mode ?? "", titre = e.Titre ?? "", banque = e.Banque ?? "", payeur = e.Payeur ?? "", commentaire = e.Commentaire ?? "";
         if (encaissementAussi)
         {
+            // Un encaissement repris (mode PV) ne se modifie pas, seules ses ventilations (FrmSaisieEncmtEvol.frm Initialiser :720-729 : le cadre de
+            // l'encaissement désactivé, « Encaissement repris - Ne peut être modifié »).
+            if (e.Mode == "PV" && new[] { (ParamMode, mode), (ParamTitre, titre), (ParamBanque, banque), (ParamPayeur, payeur),
+                    (EcrivainGestionCommerciale.ParamCommentaire, commentaire) }.FirstOrDefault(c => Saisi(geste, c.Item1) && Valeur(geste, c.Item1).Trim() != c.Item2.Trim())
+                    is { Item1: { } champRepris })
+                return IssueGeste.Refuser(new ChampEnErreur(champRepris, "Encaissement repris - Ne peut être modifié : seules ses ventilations se modifient."));
             if (Saisi(geste, ParamMontant) && CriteresConsultation.Montant(Valeur(geste, ParamMontant)) is { } m && decimal.Round(m, 2) != e.Montant)
                 return IssueGeste.Refuser(new ChampEnErreur(ParamMontant, "Certification NF525 : le montant d'un encaissement enregistré ne se modifie pas (annulez-le, puis saisissez-en un autre)."));
             if (Saisi(geste, ParamDate) && CriteresConsultation.Date(Valeur(geste, ParamDate)) is { } d && d.Date != e.Date.Date)
@@ -727,7 +780,7 @@ internal static class GestesGestionCommerciale
             {
                 var (modeSaisi, typeMode) = await ModeAsync(geste, Valeur(geste, ParamMode), ct);
                 if (modeSaisi is null) return IssueGeste.Refuser(new ChampEnErreur(ParamMode, $"Le mode de réglement « {Valeur(geste, ParamMode)} » n'est pas un mode de paiement utilisable en saisie."));
-                if (modeSaisi == "PV") return IssueGeste.Refuser(new ChampEnErreur(ParamMode, "Ce mode de paiement ne peut être sélectionné"));
+                if (modeSaisi == "PV" && mode != "PV") return IssueGeste.Refuser(new ChampEnErreur(ParamMode, "Ce mode de paiement ne peut être sélectionné"));
                 if (modeSaisi != mode && e.Remis is > 0) return IssueGeste.Refuser(new ChampEnErreur(ParamMode, $"L'encaissement fait partie du remis {e.Remis} : son mode ne change pas."));
                 if (typeMode == "RBT" && e.Montant >= 0m)
                     return IssueGeste.Refuser(new ChampEnErreur(ParamMode, "Le mode de paiement choisi est de type 'Remboursement'. Il ne peut être associé qu'à un montant négatif."));

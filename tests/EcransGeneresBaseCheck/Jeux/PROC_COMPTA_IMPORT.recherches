@@ -1,0 +1,9 @@
+# « Import d'écritures » (LecteurImportEcritures) : par défaut les pièces de l'exercice ouvert du jour (L22EX1 de PROC_SUIVIENCAISS.sql, sans pièce) ;
+# les critères de « Saisie des écritures » retrouvent celles d'un autre exercice -- L23EX de PROC_CLOTJOURNAUX.sql, comme PROC_COMPTA_ECRITURES.recherches.
+critere: Exercice = L23EX
+lignes:
+Pièce n° 5 · L23OD | 31/03/2011 · Achat 23 · 3 lignes · débit 60,00 € · crédit 60,00 € · exercice L23EX · modifiable | Opérations diverses | Validee | [0,1]
+Pièce n° 4 · L23OD | 31/03/2011 · Facture 23 · 3 lignes · débit 120,00 € · crédit 120,00 € · exercice L23EX · modifiable | Opérations diverses | Validee | [0,1]
+Pièce n° 3 · L23BQ | 05/03/2011 · Intérêts 23 · 2 lignes · débit 40,00 € · crédit 40,00 € · exercice L23EX · figée | Trésorerie | Validee | [0,1]
+Pièce n° 2 · L23BQ | 15/02/2011 · Virement client 23 · 2 lignes · débit 250,00 € · crédit 250,00 € · exercice L23EX · modifiable | Trésorerie | Validee | [0,1]
+Pièce n° 1 · L23BQ | 10/02/2011 · Frais bancaires 23 · 2 lignes · débit 100,00 € · crédit 100,00 € · exercice L23EX · modifiable | Trésorerie | Validee | [0,1]

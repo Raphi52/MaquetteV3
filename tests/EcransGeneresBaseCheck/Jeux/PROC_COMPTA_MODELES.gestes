@@ -1,0 +1,62 @@
+# Les gestes de EcrivainModelesEcritures (« Modèles d'écritures », PROC_COMPTA_MODELES), sur PROC_COMPTA_MODELES.sql. Source : frmComptaModele.frm
+# (cmdMAJ_Click :353-403, cmdSuppAuto_Click :405-426, cmdSuppModele_Click :428-443). Chaque refus a son jumeau accepté.
+#
+# 1. Une automatisation à moitié remplie (la prochaine écriture seule) : RIG v2 refuse tant que tout n'est pas rempli. Jumeau accepté : bloc 2.
+geste: Modifier
+ids: 2300102
+valeur: Prochaine écriture = 2090-01-31
+resultat: refuse
+message: Tous les paramètres ne sont pas remplis : il est impossible de créer l'automatisation. Pour supprimer une automatisation, utilisez « Supprimer l'automatisation ».
+erreur: Date de fin = Tous les paramètres ne sont pas remplis : il est impossible de créer l'automatisation. Pour supprimer une automatisation, utilisez « Supprimer l'automatisation ».
+erreur: Tous les = De 1 à 12. Tous les paramètres ne sont pas remplis : il est impossible de créer l'automatisation. Pour supprimer une automatisation, utilisez « Supprimer l'automatisation ».
+erreur: Période = Jour(s), Semaine(s), Mois(s) ou Année(s). Tous les paramètres ne sont pas remplis : il est impossible de créer l'automatisation. Pour supprimer une automatisation, utilisez « Supprimer l'automatisation ».
+---
+# 2. La même, complète : tous les 2 mois du 31/01/2090 au 31/12/2090 (CMODL_PERIODE_TYPE « 3 » = Mois(s), comme RIG v2).
+geste: Modifier
+ids: 2300102
+valeur: Prochaine écriture = 2090-01-31
+valeur: Date de fin = 2090-12-31
+valeur: Tous les = 2
+valeur: Période = Mois(s)
+resultat: fait
+message: Modèle « Loyer banc 23 » : écrit automatiquement tous les 2 mois(s) du 31/01/2090 au 31/12/2090.
+controle: SELECT CONVERT(varchar(10), CMODL_DATE_PROCHAINE, 103) + '|' + CONVERT(varchar(10), CMODL_DATE_FIN, 103) + '|' + CONVERT(varchar(5), CMODL_PERIODE_NOMBRE) + '|' + CMODL_PERIODE_TYPE FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = 2300102 => 31/01/2090|31/12/2090|2|3
+---
+# 3. Une prochaine écriture passée (:370-375). Jumeau accepté : bloc 2.
+geste: Modifier
+ids: 2300101
+valeur: Prochaine écriture = 2010-01-31
+valeur: Date de fin = 2090-12-31
+valeur: Tous les = 1
+valeur: Période = Mois(s)
+resultat: refuse
+message: La date de la prochaine écriture ne peut pas être inférieure à la date du jour.
+erreur: Prochaine écriture = La date de la prochaine écriture ne peut pas être inférieure à la date du jour.
+---
+# 4. « Supprimer l'automatisation » : le modèle est gardé, ses dates et sa périodicité effacées.
+geste: Agir Supprimer l'automatisation
+ids: 2300101
+resultat: fait
+message: Automatisation du modèle « Abonnement banc 23 » supprimée ; le modèle est gardé.
+controle: SELECT COUNT(*) FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = 2300101 AND CMODL_DATE_PROCHAINE IS NULL AND CMODL_DATE_FIN IS NULL AND CMODL_PERIODE_NOMBRE IS NULL AND CMODL_PERIODE_TYPE IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE WHERE CLMOD_ID_CMODL = 2300101 => 2
+---
+# 5. La même, une seconde fois : il n'a plus d'automatisation. Jumeau accepté : bloc 4.
+geste: Agir Supprimer l'automatisation
+ids: 2300101
+resultat: refuse
+message: Le modèle « Abonnement banc 23 » n'a pas d'automatisation.
+---
+# 6. Supprimer un modèle : ses lignes avec lui.
+geste: Supprimer
+ids: 2300103
+resultat: fait
+message: Modèle « Ancien abonnement 23 » supprimé, avec son automatisation.
+controle: SELECT COUNT(*) FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = 2300103 => 0
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE WHERE CLMOD_ID_CMODL = 2300103 => 0
+---
+# 7. Le même, déjà supprimé. Jumeau accepté : bloc 6.
+geste: Supprimer
+ids: 2300103
+resultat: refuse
+message: Le modèle 2300103 est introuvable en base : relisez la liste.

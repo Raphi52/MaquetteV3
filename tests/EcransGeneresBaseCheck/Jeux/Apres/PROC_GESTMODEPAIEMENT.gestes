@@ -39,7 +39,7 @@ Chèque (banc 45) | code L45CH · type CH · banque à associer | Actifs | EnCou
 Profit (banc 45) | code L45PR · type REG · banque à associer · inactif | Inactifs | EnCours | []
 Remboursement saisi (banc 45) | code L45RB · type RBT · banque à associer | Actifs | EnCours | []
 Remboursement LC (banc 45) | code L45RBT · type RBT · banque BQ45 · inactif | Inactifs | Validee | []
-Provision | code PV · banque à associer | Actifs | EnCours | []
+Provision | code PV · type DIV · sans banque | Actifs | Validee | []
 Remboursement par chèque | code RBT · type RBT · banque à associer · inactif | Inactifs | EnCours | []
 Régularisation banc | code REG · type REG · sans banque | Actifs | Validee | []
 Rejet chèque (banc 22) | code RL22CH · type REG · banque à associer · inactif | Inactifs | EnCours | []

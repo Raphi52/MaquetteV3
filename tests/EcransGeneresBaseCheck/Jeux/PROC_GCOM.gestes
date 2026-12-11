@@ -92,6 +92,10 @@ ids: 2260001
 resultat: fait
 message: 1 reçu de provision dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RECU_PROV.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCMT_ID_ENCMT = 2260001%' => 1
+# La trace NF525 de la réédition (lot 23 : TracerJET "156", FrmGestionGene.frm:4399 -> SP_INSERT_JET) : un événement 156 dans JET_P (purgeable),
+# au login de l'agent (UTLST_LOGIN = soc.Compte.CompteWindows), sans poste, non signé (le service de certification signe en aval).
+controle: SELECT COUNT(*) FROM v2.JET_P WHERE JET_CODE_P = N'156' AND JET_INFORMATIONS_P = N'reedition recu de provision' AND JET_LOGIN_P IN (SELECT CompteWindows FROM soc.Compte) AND JET_CODE_CAISSE_P IS NULL AND JET_SIGNATURE_P IS NULL AND CAST(JET_DATE_P AS date) = CAST(GETDATE() AS date) => 1
+controle: SELECT COUNT(*) FROM v2.JET_NP WHERE JET_CODE_NP = N'156' => 0
 ---
 # 10. « Editer un état de cette affaire » (MnuEtatAffaire_Click, FrmGestionGene.frm:4261-4298) sur un encaissement dont la ventilation n'a pas
 # d'affaire (2260006) : la ligne en rouge, rien n'est posé. Jumeau accepté : bloc 11 (2260001, ventilé sur 2260301).
@@ -412,3 +416,59 @@ ids: AFFRE2260303
 resultat: fait
 message: 1 état d'affaire (2260303) dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%2260303 AS NUM_AFFAIRE%' => 1
+---
+# 46. L'ENCAISSEMENT REPRIS (mode PV, lot 23 : FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612) sans numéro de titre : le titre désigne la
+# provision reprise (rec.ProvisionReprise = ENCAISSEMENT_REPRIS) -- le champ en rouge. Jumeau accepté : bloc 48.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: Montant = 5
+resultat: refuse
+message: Un encaissement repris doit obligatoirement comporter un numéro de titre : saisissez le numéro de la provision reprise, ou choisissez un autre mode de paiement.
+erreur: N° de titre = Un encaissement repris doit obligatoirement comporter un numéro de titre : saisissez le numéro de la provision reprise, ou choisissez un autre mode de paiement.
+---
+# 47. Une provision déjà consommée (L23PV003, ENRPS_CONSOMMER = 1 ; m_ChargerEncmtRepris :4141-4143) : le message de RIG v2 (:3576-3579), rien
+# d'écrit. Jumeau accepté : bloc 48 (L23PV001, non consommée).
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: N° de titre = L23PV003
+resultat: refuse
+message: L'encaissement L23PV003 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+erreur: N° de titre = L'encaissement L23PV003 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_NUMERO_TITRE = 'L23PV003' => 0
+---
+# 48. La provision L23PV001 (120,50 €) : son montant, son nom de dossier (sans les blancs de fin) et sa banque REMPLACENT la saisie (RIG v2 les
+# verrouille, :3590-3604) ; elle est consommée (Encaissement.cs:708-713, ENRPS_CONSOMMER = 1) dans la même transaction ; NF525 : la file.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: Montant = 5
+valeur: N° de titre = L23PV001
+valeur: Payeur = PAYEUR SAISI
+valeur: Banque = BANQUE SAISIE
+resultat: fait
+contient: de 120,50 € (PV) ventilé sur l'affaire 2260303, client L22CLIA ; la provision reprise L23PV001 est consommée.
+controle: SELECT CONCAT(e.ENCMT_MONTANT, '|', e.ENCMT_DESIGNATION_PAYEUR, '|', e.ENCMT_DESIGNATION_BANQUE, '|', e.ENCMT_MODE_PAIEMENT, '|', v.VENTI_MONTANT, '|', v.VENTI_ID_AFFRE, '|', v.VENTI_ID_CLIEN) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'L23PV001' => 120.50|DOSSIER REPRIS L23|BANQUE REPRISE L23|PV|120.50|2260303|2260201
+controle: SELECT CONCAT(Consommee, '|', Montant) FROM rec.ProvisionReprise WHERE NumeroTitre = 'L23PV001' => 1|120,50
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND e.ENCMT_NUMERO_TITRE = 'L23PV001' => 1
+---
+# 49. La même provision une seconde fois : consommée au bloc 48, elle est refusée comme L23PV003 ; un seul encaissement L23PV001.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: N° de titre = L23PV001
+resultat: refuse
+message: L'encaissement L23PV001 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+erreur: N° de titre = L'encaissement L23PV001 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_NUMERO_TITRE = 'L23PV001' => 1
+---
+# 50. Une provision en francs (L23PV002, 655,957 F) : convertie en euros, FRF / 6.55957 arrondi « 0.00 » (m_ChargerEncmtRepris :4151-4157) = 100,00 €.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: N° de titre = L23PV002
+resultat: fait
+contient: de 100,00 € (PV) ventilé sur l'affaire 2260303, client L22CLIA ; la provision reprise L23PV002 est consommée.
+controle: SELECT CONCAT(e.ENCMT_MONTANT, '|', e.ENCMT_DESIGNATION_PAYEUR, '|', e.ENCMT_DESIGNATION_BANQUE) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_NUMERO_TITRE = 'L23PV002' => 100.00|DOSSIER FRANCS L23|CREDIT FRANCS
+controle: SELECT Consommee FROM rec.ProvisionReprise WHERE NumeroTitre = 'L23PV002' => 1

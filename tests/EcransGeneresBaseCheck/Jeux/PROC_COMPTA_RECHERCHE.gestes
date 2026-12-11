@@ -1,0 +1,32 @@
+# Les gestes de EcrivainRechercheEcritures (« Recherche d'écritures », PROC_COMPTA_RECHERCHE), sur PROC_CLOTJOURNAUX.sql. Source :
+# frmComptaRecherche.frm (cmdExporter_Click :914-1015, lvwEcritures_DblClick :1184-1219). Chaque refus a son jumeau accepté.
+#
+# 1. Rien de coché. Jumeau accepté : bloc 3.
+geste: Agir Éditer la recherche
+resultat: refuse
+message: Aucune écriture n'est sélectionnée dans la liste.
+---
+# 2. « Ouvrir la pièce » sur deux écritures : une seule s'ouvre. Jumeau accepté : bloc 4.
+geste: Agir Ouvrir la pièce
+ids: 2300003, 2300005
+resultat: refuse
+message: Cochez une seule écriture : sa pièce s'ouvre dans « Pièces comptables ».
+---
+# 3. Le classeur des écritures cochées (« Ecritures comptables », comme l'export de RIG v2).
+geste: Agir Éditer la recherche
+ids: 2300003, 2300005
+resultat: fait
+message: « Ecritures comptables » : 2 écritures, classeur enregistré sur le poste (Ecritures-comptables.xlsx).
+---
+# 4. L'écriture 2300005 ouvre sa pièce (n° 3 de L23BQ) dans « Pièces comptables ».
+geste: Agir Ouvrir la pièce
+ids: 2300005
+resultat: fait
+message: Pièce n° 3 du journal L23BQ ouverte.
+ouvre: PROC_COMPTA_PIECES = Trésorerie › L23EX|L23BQ|3 › Pièce n° 3 · L23BQ
+---
+# 5. Une écriture de l'exercice clôturé L23EC (2300015, PROC_COMPTAFOURN.sql) : sa pièce ne se rouvre pas (:1194). Jumeau accepté : bloc 4.
+geste: Agir Ouvrir la pièce
+ids: 2300015
+resultat: refuse
+message: Cette écriture est sur un exercice clôturé ou au journal de clôture : sa pièce ne se rouvre pas.

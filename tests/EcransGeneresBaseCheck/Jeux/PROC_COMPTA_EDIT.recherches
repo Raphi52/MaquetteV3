@@ -1,0 +1,19 @@
+# « Éditions comptables » (LecteurEditionsComptables) : la balance de l'exercice L23EX (PROC_CLOTJOURNAUX.sql), hors journal CLOTURE : 41123000
+# 120,00 au débit (pièce 4), 250,00 + 60,00 au crédit (pièces 2 et 5) ; 51203000 250,00 + 40,00 au débit, 100,00 au crédit ; etc.
+critere: Exercice = L23EX
+lignes:
+41123000 | Clients banc 23 · débit 120,00 € · crédit 310,00 € · solde créditeur 190,00 € | Classe 4 | EnCours | []
+44566023 | TVA déductible banc 23 · débit 10,00 € · crédit 0,00 € · solde débiteur 10,00 € | Classe 4 | AFaire | []
+44571023 | TVA collectée banc 23 · débit 0,00 € · crédit 20,00 € · solde créditeur 20,00 € | Classe 4 | EnCours | []
+51203000 | Banque rapprochement 23 · débit 290,00 € · crédit 100,00 € · solde débiteur 190,00 € | Classe 5 | AFaire | []
+62623000 | Frais banc 23 · débit 150,00 € · crédit 0,00 € · solde débiteur 150,00 € | Classe 6 | AFaire | []
+70623000 | Produits banc 23 · débit 0,00 € · crédit 140,00 € · solde créditeur 140,00 € | Classe 7 | EnCours | []
+---
+# Bloc 2 : le journal L23OD et les comptes de classe 4.
+critere: Exercice = L23EX
+critere: Journaux = L23OD
+critere: Comptes = 4
+lignes:
+41123000 | Clients banc 23 · débit 120,00 € · crédit 60,00 € · solde débiteur 60,00 € | Classe 4 | AFaire | []
+44566023 | TVA déductible banc 23 · débit 10,00 € · crédit 0,00 € · solde débiteur 10,00 € | Classe 4 | AFaire | []
+44571023 | TVA collectée banc 23 · débit 0,00 € · crédit 20,00 € · solde créditeur 20,00 € | Classe 4 | EnCours | []
