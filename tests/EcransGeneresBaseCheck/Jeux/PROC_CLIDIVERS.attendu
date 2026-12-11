@@ -1,0 +1,2 @@
+# « Clients divers » s'ouvre vide : RIG v2 ne lance pas la recherche à l'ouverture (frmGestClienDivers.frm, Form_Load :2762-2808).
+# Aucune ligne ici ; le jumeau (une recherche) : PROC_CLIDIVERS.recherches.

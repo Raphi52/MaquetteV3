@@ -22,8 +22,8 @@ geste: Agir Lettre-chèque
 ids: 2265301:2265201
 valeur: Banque de remboursement = BQ22N
 resultat: refuse
-message: « BQ22N » n'est pas une banque de remboursement : BQ22 - BANQUE DES LETTRES 22 (L22RBT).
-erreur: Banque de remboursement = « BQ22N » n'est pas une banque de remboursement : BQ22 - BANQUE DES LETTRES 22 (L22RBT).
+message: « BQ22N » n'est pas une banque de remboursement : BQ22 - BANQUE DES LETTRES 22 (L22RBT), BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT).
+erreur: Banque de remboursement = « BQ22N » n'est pas une banque de remboursement : BQ22 - BANQUE DES LETTRES 22 (L22RBT), BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT).
 ---
 # 4. Un numéro de lettre-chèque qui n'est pas en chiffres (frmLettresChequesInit.frm, txtNumCheque_KeyPress :180-183). Jumeau accepté :
 # bloc 5 (le compteur de la banque).

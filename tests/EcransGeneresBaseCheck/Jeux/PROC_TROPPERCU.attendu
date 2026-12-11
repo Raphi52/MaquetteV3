@@ -1,0 +1,2 @@
+# « Trop-perçus » s'ouvre vide : RIG v2 ne charge rien avant « Charger » (frmGestTropPercus.frm, CmdCharger_Click :789-834 ; Form_Load :2442-2456).
+# Aucune ligne ici ; le jumeau (« Charger » sur une période) : PROC_TROPPERCU.recherches.

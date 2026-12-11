@@ -249,7 +249,8 @@ public static class MenuAccueil
         // clients en compte (CLIGESTION), la balance (CLIBALANCE), le relevé (CLIRELEVE), les factures impayées par lot (RELFACIMP), les tiers payeurs (PAYEURLISTE).
         // fix-ok: cause mesurée (MenuGestesCheck, 05/12/2026 : « Expresso garde entre 3 et 8 ecrans (lu : 9) ») : les cinq écrans font une opération à part,
         // « Clients » (domaine compta, comme Expresso), une liste sans titre. PROC_GCLIENT, PROC_RELCLI et PROC_GESTTIERSPAYEURS étaient dans Retires
-        // (ménage du 03/12, 4beff5fb) ; leur rangement ici est la décision de l'utilisateur (« Expresso EN ENTIER », 03/12/2026).
+        // (ménage du 03/12, 4beff5fb) ; leur rangement ici est la décision de l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Lot 45 (11/12/2026) : les
+        // clients divers (CLIDIVERS) et la provision d'un compte (CLIPROVI) complètent l'opération (huit écrans, le maximum).
         new("Clients", "compta", "L",
         [
             new("",
@@ -259,7 +260,9 @@ public static class MenuAccueil
                 new("Relevé de compte",       "les relevés des clients en compte",  "PROC_RELCLI"),
                 new("Factures impayées",      "relancer les factures par lot",      "PROC_FIMP"),
                 new("Créances clients",       "état des créances hors comptes",     "PROC_CREANCESCLI"),
-                new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
+                new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS"),
+                new("Clients divers",         "rechercher, corriger, fusionner",    "PROC_CLIDIVERS"),
+                new("Provisionner un compte", "l'encaissement d'une provision",     "PROC_CLIPROVI")
             ])
         ]),
         // Les éditions des clients en compte d'Expresso (lot 40 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste (CLILISTE), les
@@ -290,6 +293,18 @@ public static class MenuAccueil
                 new("Encaissements non utilisés","les trop-perçus à rembourser",   "PROC_NONUTIL"),
                 new("État d'une affaire",     "factures, versements et tarifs d'une affaire","PROC_ETATAFFAIRE"),
                 new("Libérer une affaire",    "les affaires restées ouvertes",      "PROC_LIBAFFAIRE")
+            ])
+        ]),
+        // Lot 45 du plan-0b5d53ce (11/12/2026) : les comptes de tiers d'Expresso -- les trop-perçus des clients divers (TROPPERCU, frmGestTropPercus.frm),
+        // les comptes des mandataires (CPTEMANDATAIRE, frmCpteMandataires.frm) et la centralisation des comptes avocats (CENTRAVOC,
+        // FrmCentralisationCOmpteAvocat.frm). Une opération à part : « Banque » a déjà huit écrans, le maximum.
+        new("Comptes de tiers", "compta", "U",
+        [
+            new("",
+            [
+                new("Trop-perçus",            "rembourser ou passer en profit",     "PROC_TROPPERCU"),
+                new("Comptes des mandataires","les comptes PC de chaque tiers payeur","PROC_CPTEMANDATAIRE"),
+                new("Centralisation des avocats","valider le mois, imprimer le compte","PROC_CENTRAVOC")
             ])
         ]),
         new("Banque", "compta", "Q",

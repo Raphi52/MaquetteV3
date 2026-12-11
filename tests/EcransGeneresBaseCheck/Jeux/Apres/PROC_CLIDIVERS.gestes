@@ -1,0 +1,38 @@
+# Les gestes de EcrivainClientsDivers (« Clients divers », PROC_CLIDIVERS) qui CRÉENT un client divers : joués après les autres jeux (décision du
+# lot 16) -- un client de plus décalerait l'identifiant, donc l'abrégé « DI » + identifiant, des clients divers que les jeux suivants créent
+# (mesuré au banc du 11/12/2026 : PROC_DCA attend DI02606612 et obtenait DI02606613). Source : frmGestClienDivers.frm ; Client.Sauve (Client.cs).
+#
+# 1. Un client divers SANS adresse : refusé en rouge (la règle de CmdMiseAjour_Click :1900-1903). Jumeau accepté : bloc 2.
+geste: Ajouter
+valeur: Civilité = MME
+valeur: Nom = NOUVEAU45
+valeur: Prénom = Anne
+valeur: Statut = A
+resultat: refuse
+message: L'adresse ne peut pas être vide.
+erreur: Adresse › Adresse = L'adresse ne peut pas être vide.
+---
+# 2. Le client divers créé comme RIG v2 le crée à la facture (Client.Sauve : abrégé « DI » + identifiant, compte 41100100, type D, son adresse).
+geste: Ajouter
+valeur: Civilité = MME
+valeur: Nom = NOUVEAU45
+valeur: Prénom = Anne
+valeur: Statut = A
+valeur: Adresse › Adresse = 7 place Neuve 45
+valeur: Adresse › Code postal = 38000
+valeur: Adresse › Ville = Grenoble
+resultat: fait
+contient: (MME NOUVEAU45 Anne) est créé.
+controle: SELECT COUNT(*) FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE c.Nom = 'NOUVEAU45' AND c.Prenom = 'Anne' AND c.Civilite = 'MME' AND c.Type = 'D' AND c.Statut = 'A' AND c.NumeroCompte = '41100100' AND c.Abrege = 'DI' + RIGHT('00000000' + CAST(c.Id AS varchar(10)), 8) AND a.LigneAdresse = '7 place Neuve 45' AND a.CodePostal = '38000' AND a.Localite = 'GRENOBLE' AND a.ParDefaut = 1 => 1
+---
+# 3. Le même client divers à la même adresse : RIG v2 le reprendrait (Client.cs:494-502) ; la V3 refuse d'en créer un second, en rouge. Jumeau : bloc 2.
+geste: Ajouter
+valeur: Civilité = MME
+valeur: Nom = NOUVEAU45
+valeur: Prénom = Anne
+valeur: Statut = A
+valeur: Adresse › Adresse = 7 place Neuve 45
+valeur: Adresse › Code postal = 38000
+valeur: Adresse › Ville = Grenoble
+resultat: refuse
+contient: Ce client divers existe déjà à cette adresse (abrégé DI

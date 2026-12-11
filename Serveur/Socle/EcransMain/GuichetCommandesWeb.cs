@@ -654,8 +654,9 @@ public static class GuichetCommandesWeb
     }
 
     /// <summary>EXPRIMER (X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN) : le client facturé de la demande, avec les DEFAULT de RIG_DEV que la base V3 ne
-    /// recopie pas (désignation et localité vides, catégorie « COMPTE », adresse « P »), pour les colonnes que la table porte.</summary>
-    private static async Task ExprimerAsync(GesteEnCours geste, int demande, int client, CancellationToken ct)
+    /// recopie pas (désignation et localité vides, catégorie « COMPTE », adresse « P »), pour les colonnes que la table porte. Repris par la provision
+    /// d'un compte (EcrivainProvisionsClients, lot 45).</summary>
+    internal static async Task ExprimerAsync(GesteEnCours geste, int demande, int client, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EXPRIMER", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)

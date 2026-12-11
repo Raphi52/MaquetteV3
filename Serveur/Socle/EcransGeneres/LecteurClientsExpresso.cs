@@ -581,3 +581,681 @@ internal sealed class LecteurEvolutionCaClients : IRechercheEcran
         };
     }
 }
+
+// ============================================================
+// LOT 45 du plan-0b5d53ce (« Expresso 2c », 11/12/2026) : les lecteurs des fenêtres clients que le lot 21 a laissées. Descripteurs :
+// Pont/EcransGeneres/ExpressoClients.cs ; gestes : EcrivainClientsExpresso.cs (fin du fichier). SOURCE FAISANT FOI : le programme VB6 Expresso,
+// D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso. Dans la base V3, CLIENT est rec.Client (Id = CLIEN_ID_CLIEN), CLIENT_ADRESSE
+// rec.ClientAdresse, PARAMETRAGE soc.Reglage, GREFFE_PARAMETRE soc.ParametreGreffe et UTILISATEUR soc.Compte (IdV2 = UTLST_ID_UTLST).
+// ============================================================
+
+/// <summary>
+/// « Clients divers » (PROC_CLIDIVERS) : frmGestClienDivers.frm (menu CLIDIVERS, frmLeft.frm:684-688).
+/// LA FENÊTRE S'OUVRE VIDE (Form_Load :2762-2808 ne lance pas la recherche) ; cmdRecherche_Click (:2011-2154) :
+///   - un texte de plus de 2 caractères : « prénom nom » ou « nom prénom » COMMENÇANT par le texte, le nom CONTENANT le texte, ou l'abrégé
+///     commençant par le texte ; avec « Contenant » coché (optContenant), les trois « commençant » deviennent « contenant » (:2056-2060) ;
+///   - un texte de 1 ou 2 caractères : le nom ÉGAL au texte (:2063-2064) ;
+///   - sans texte : modifiés du « Du » au « Au » (DtpDebut, DtpFin : aujourd'hui à l'ouverture, :2776-2777) ;
+///   - toujours CLIEN_TYPE = 'D' (:2079) et le statut (cboStatut : « Tous » à l'ouverture ; « Actif » = A, « En sommeil » = S, :2080-2085) ;
+///   - l'ordre : nom, abrégé (:2087).
+/// ÉCART NOMMÉ : RIG v2 joint CLIENT_ADRESSE sans filtre (une ligne par adresse du client) ; la V3 rend UNE ligne par client, son adresse par
+/// défaut (sinon la première). Le critère « utilisateur » de RIG v2 (txtUtilisateur, rempli par un double-clic sur la liste des créateurs de
+/// l'onglet « Statistiques », lvwCreateursClients_DblClick :2992) n'a pas de saisie ici.
+/// REGLE D'ETAT : sans adresse -> AFaire « Sans adresse » ; statut S -> EnCours « En sommeil » ; sinon Validee « Actif ».
+/// LA FICHE (lvwListeClients_ItemClick :3033-3123) : l'adresse, le courriel, le SIREN, la date de naissance, le client spécial (groupe DS ET relevé
+/// de factures, :2128-2132), la fusion (vide) et l'utilisation (AfficherUtilisation :3125-3210 : factures, encaissements, demandes tarifées,
+/// clients d'expédition).
+/// </summary>
+internal sealed class LecteurClientsDivers : IRechercheEcran, IFicheEcran
+{
+    public string Procedure => "PROC_CLIDIVERS";
+
+    internal const string Groupe = "Clients divers";
+    internal const string CritereContenant = "Contenant", CritereStatut = "Statut", CritereDu = "Du", CritereAu = "Au";
+    internal const string SectionAdresse = "Adresse", SectionIdentification = "Identification", SectionParametrage = "Paramétrage",
+                          SectionFusion = "Fusion", SectionUtilisation = "Utilisation";
+    internal const string ChampCivilite = "Civilité", ChampNom = "Nom", ChampPrenom = "Prénom", ChampStatut = "Statut",
+                          ChampAdresse = "Adresse", ChampComplement = "Complément", ChampCodePostal = "Code postal", ChampVille = "Ville",
+                          ChampMail = "E-mail", ChampSiren = "SIREN", ChampNaissance = "Date de naissance", ChampSpecial = "Client spécial",
+                          ChampMaitre = "Client maître", ChampMalgre = "Fusionner malgré des noms très différents";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereContenant, CritereStatut, CritereDu, CritereAu];
+
+    private static readonly LignesLues Vide = new([], 0);
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(Vide);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        var texte = recherche.Texte?.Trim() ?? "";
+        if (texte.Length > 2)
+        {
+            // La concaténation garde la règle SQL de RIG v2 : un prénom NULL rend « prénom nom » NULL, qui ne répond pas.
+            var avant = recherche.Critere(CritereContenant) is { } c && Oui(c) ? "%" : "";
+            f.Ajouter("c.Prenom + ' ' + c.Nom LIKE @debut OR c.Nom + ' ' + c.Prenom LIKE @debut OR c.Nom LIKE @dedans OR c.Abrege LIKE @debut",
+                ("@debut", avant + texte + "%"), ("@dedans", "%" + texte + "%"));
+        }
+        else if (texte.Length > 0) f.Ajouter("c.Nom = @nom", ("@nom", texte));
+        else
+        {
+            DateTime? du = aujourdhui.Date, au = aujourdhui.Date;
+            if (recherche.Critere(CritereDu) is { } d && (du = CriteresConsultation.Date(d)) is null) return Task.FromResult(Vide);
+            if (recherche.Critere(CritereAu) is { } a && (au = CriteresConsultation.Date(a)) is null) return Task.FromResult(Vide);
+            f.Ajouter("c.DateDerniereModification >= @du AND c.DateDerniereModification < @auExclu", ("@du", du!.Value.Date), ("@auExclu", au!.Value.Date.AddDays(1)));
+        }
+        switch (recherche.Critere(CritereStatut)?.ToLowerInvariant())
+        {
+            case null or "tous": break;
+            case "actif": f.Ajouter("c.Statut = 'A'"); break;
+            case "en sommeil": f.Ajouter("c.Statut = 'S'"); break;
+            default: return Task.FromResult(Vide);
+        }
+        return LectureEcran.LireAsync(baseGreffe, $"""
+            SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite,
+                   COUNT(*) OVER () AS Total
+            FROM rec.Client AS c
+            OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+                         WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
+            WHERE c.Type = 'D' {f.EnSuite}
+            ORDER BY c.Nom, c.Abrege, c.Id
+            """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
+    }
+
+    internal static bool Oui(string? valeur) => valeur?.Trim().ToLowerInvariant() is "oui" or "1" or "true" or "vrai" or "x";
+
+    /// <summary>« civilité nom prénom » sans les morceaux vides (Items.SubItems(1), :2097).</summary>
+    internal static string Designation(string civilite, string nom, string prenom)
+        => string.Join(" ", new[] { civilite, nom, prenom }.Where(x => x.Length > 0));
+
+    internal static string Adresse(string ligne, string suite, string codePostal, string ville)
+        => string.Join(" ", new[] { ligne, suite, codePostal, ville }.Where(x => x.Length > 0));
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var (abrege, civilite, nom, prenom, statut) = (FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Nom"),
+            FormeLigne.Texte(r, "Prenom"), FormeLigne.Texte(r, "Statut"));
+        var ligne = FormeLigne.Texte(r, "LigneAdresse");
+        var adresse = Adresse(ligne, FormeLigne.Texte(r, "SuiteAdresse"), FormeLigne.Texte(r, "CodePostal"), FormeLigne.Texte(r, "Localite"));
+        var etat = ligne.Length == 0 ? "AFaire" : statut == "S" ? "EnCours" : "Validee";
+        var affiche = Designation(civilite, nom, prenom);
+        return new LigneLue(affiche.Length > 0 ? affiche : abrege,
+            FormeLigne.Joindre($"abrégé {abrege}", adresse.Length > 0 ? adresse : "sans adresse", statut == "S" ? "en sommeil" : null), Groupe, etat, [])
+        {
+            Id = FormeLigne.Texte(r, "Id"),
+            // Dans l'ordre des Colonnes du descripteur : civilité, nom, prénom, statut.
+            Valeurs = [civilite, nom, prenom, statut],
+        };
+    }
+
+    public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
+    {
+        if (CriteresConsultation.Entier(id) is not { } n) return null;
+        // AfficherUtilisation (:3125-3210), lu AVANT la fiche (une connexion n'ouvre qu'un lecteur à la fois) : les factures, les encaissements,
+        // les demandes tarifées non facturées et les clients d'expédition. ÉCART NOMMÉ : les lignes d'édition (INFO_DESTINATAIRE), les demandes
+        // en cours (ULT) et les clients par défaut (EXPRIMER) que RIG v2 ajoute au libellé ne sont pas montrés.
+        int[] usages;
+        await using (var u = await LectureV2.LireAsync(baseGreffe, """
+            SELECT (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @id),
+                   (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @id),
+                   (SELECT COUNT(DISTINCT ARTUT_NUM_DEMANDE) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IS NULL AND ARTUT_ID_CLIEN = @id),
+                   (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_CLIENT_EXPEDITION = @id)
+            """, ct, new SqlParameter("@id", n)))
+            usages = await u.ReadAsync(ct) ? [u.GetInt32(0), u.GetInt32(1), u.GetInt32(2), u.GetInt32(3)] : [0, 0, 0, 0];
+        await using var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Email, c.Siren, c.DateNaissance, c.Groupe, c.ReleveFacture,
+                   ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite
+            FROM rec.Client AS c
+            OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+                         WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
+            WHERE c.Id = @id AND c.Type = 'D'
+            """, ct, new SqlParameter("@id", n));
+        if (!await r.ReadAsync(ct)) return null;
+        static ChampFiche M(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };
+        static ChampFiche L(string libelle, int valeur) => new(libelle, valeur.ToString(CultureInfo.InvariantCulture));
+        var nom = Designation(FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Prenom"));
+        var special = FormeLigne.Texte(r, "Groupe") == "DS" && r["ReleveFacture"] is true;
+        return new FicheEcran(Procedure, id, nom.Length > 0 ? nom : FormeLigne.Texte(r, "Abrege"),
+        [
+            new(SectionAdresse, [M(ChampAdresse, FormeLigne.Texte(r, "LigneAdresse")), M(ChampComplement, FormeLigne.Texte(r, "SuiteAdresse")),
+                                 M(ChampCodePostal, FormeLigne.Texte(r, "CodePostal")), M(ChampVille, FormeLigne.Texte(r, "Localite"))]),
+            new(SectionIdentification, [M(ChampMail, FormeLigne.Texte(r, "Email")), M(ChampSiren, FormeLigne.Texte(r, "Siren")),
+                                        M(ChampNaissance, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateNaissance")))]),
+            new(SectionParametrage, [M(ChampSpecial, FormeLigne.Case(special))]),
+            new(SectionFusion, [M(ChampMaitre, ""), M(ChampMalgre, "")]),
+            new(SectionUtilisation, [L("Factures", usages[0]), L("Encaissements", usages[1]), L("Demandes tarifées", usages[2]), L("Clients d'expédition", usages[3])]),
+        ]);
+    }
+}
+
+/// <summary>
+/// « Provisionner un compte » (PROC_CLIPROVI) : FrmAddProviCliCmpte.frm (menus CLIPROVI, CLIPROVILR, CLIPROVIW, frmLeft.frm:578-583, :1029-1032).
+/// RIG v2 n'a pas de liste : la fenêtre saisit un client, puis la provision. Les lignes sont donc les provisions DÉJÀ saisies, telles que
+/// AjoutProvision (:234-405) les écrit : une demande FACT nommée « VENTILATION du Cmpt N° &lt;id client&gt; » (:322), reliée au client par EXPRIMER
+/// (:334), et l'encaissement ventilé sur son affaire. La plus récente d'abord.
+/// REGLE D'ETAT : la demande et son encaissement -> Validee « Provision enregistrée » (marches 0 et 1) ; la demande sans encaissement (la saisie
+/// de l'encaissement annulée : RIG v2 garde la demande, :383-389) -> EnCours « Provision annulée » (marche 0). GROUPES : compte PC ou standard.
+/// </summary>
+internal sealed class LecteurProvisionsClients : IRechercheEcran
+{
+    public string Procedure => "PROC_CLIPROVI";
+
+    /// <summary>Le nom de la demande (ObjDemande.Nom, :322), suivi de l'identifiant du client.</summary>
+    internal const string PrefixeDemande = "VENTILATION du Cmpt N° ";
+    internal const string CritereClient = "Client", CritereDu = "Du", CritereAu = "Au";
+    internal const string GroupeStandard = "Comptes standard", GroupePc = "Comptes PC";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereClient, CritereDu, CritereAu];
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => Lire(baseGreffe, new FiltresRecherche(), plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+            f.Ajouter("c.Abrege LIKE @texte OR c.Nom LIKE @texte OR e.ENCMT_NUMERO_TITRE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(CritereClient) is { } client) f.Ajouter("c.Abrege LIKE @client", ("@client", FormeLigne.Contient(client)));
+        if (recherche.Critere(CritereDu) is { } du)
+        {
+            if (CriteresConsultation.Date(du) is not { } d) return Task.FromResult(new LignesLues([], 0));
+            f.Ajouter("d.DMND_DATE_CREATION >= @du", ("@du", d.Date));
+        }
+        if (recherche.Critere(CritereAu) is { } au)
+        {
+            if (CriteresConsultation.Date(au) is not { } a) return Task.FromResult(new LignesLues([], 0));
+            f.Ajouter("d.DMND_DATE_CREATION < @auExclu", ("@auExclu", a.Date.AddDays(1)));
+        }
+        return Lire(baseGreffe, f, plafond, ct);
+    }
+
+    private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, $"""
+            SELECT TOP (@plafond) d.DMND_ID_DMND, d.DMND_DATE_CREATION, c.Abrege, c.NumeroCompte, c.EstComptePc,
+                   e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, COUNT(*) OVER () AS Total
+            FROM v2.DEMANDE AS d
+            INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
+            INNER JOIN rec.Client AS c ON c.Id = x.X_EXPRM_ID_CLIEN
+            OUTER APPLY (SELECT TOP (1) en.ENCMT_MONTANT, en.ENCMT_MODE_PAIEMENT, en.ENCMT_NUMERO_TITRE, en.ENCMT_DATE_ENCAISSEMENT
+                         FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS en ON en.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+                         WHERE v.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND v.VENTI_ID_CLIEN = c.Id ORDER BY v.VENTI_ID_VENTI) AS e
+            WHERE d.DMND_CODE_PROSS = 'FACT' AND d.DMND_NOM LIKE @prefixe {f.EnSuite}
+            ORDER BY d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+            """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@prefixe", PrefixeDemande + "%")));
+
+    private static LigneLue Ligne(SqlDataReader r)
+    {
+        var abrege = FormeLigne.Texte(r, "Abrege");
+        var pc = r["EstComptePc"] is true;
+        var montant = CriteresConsultation.Decimal(r, "ENCMT_MONTANT");
+        var titre = FormeLigne.Texte(r, "ENCMT_NUMERO_TITRE");
+        var compte = pc ? "compte PC" : $"compte {FormeLigne.Texte(r, "NumeroCompte")}";
+        var precisions = montant is null
+            ? FormeLigne.Joindre(compte, "saisie annulée", $"le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}")
+            : FormeLigne.Joindre(compte, CriteresConsultation.Euros(montant), FormeLigne.Texte(r, "ENCMT_MODE_PAIEMENT") + (titre.Length > 0 ? $" n° {titre}" : ""),
+                $"le {FormeLigne.Date(FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT"))}");
+        return new LigneLue($"Provision de {abrege}", precisions, pc ? GroupePc : GroupeStandard, montant is null ? "EnCours" : "Validee",
+            montant is null ? [0] : [0, 1]) { Id = FormeLigne.Texte(r, "DMND_ID_DMND") };
+    }
+}
+
+/// <summary>
+/// « Trop-perçus » (PROC_TROPPERCU) : frmGestTropPercus.frm (menu TROPPERCU, frmLeft.frm:754-757). La fenêtre s'ouvre vide (Form_Load
+/// :2442-2456) ; « Charger » (CmdCharger_Click :789-834) :
+///   - les affaires ciblées (CalculerAffairesRemb :859-869) : des numéros de facture (« 650 » devient 26-000650, m_AutoCreeNumFactu), sinon, hors
+///     « Toute la base » (chkGlobal), les affaires VENTILÉES du « Du » au « Au » (hier par défaut, m_dtpInitialiser :2661-2678) et, avec
+///     « Recherche étendue » (chkRechEtendue), celles FACTURÉES dans la période ;
+///   - par affaire et client NON en compte (CLIEN_TYPE &lt;&gt; 'C') : la somme ventilée moins les factures TTC du client sur l'affaire, au moins égale
+///     au rompu (txtRompu : EXPRESSO_REMBOURSEMENT, sinon GRPAR_ROMPU ; 0 ou vide -> 0,01, :2720-2734), UNION les affaires facturées sans
+///     ventilation du client (dans la période, ou de ces numéros) dont MOINS le facturé atteint le rompu (:907-924) ;
+///   - « Rompu maximum » (txtRompuMax) : le trop-perçu STRICTEMENT en dessous (:960-963) ;
+///   - TraiterAffaire (:996-1119) : l'affaire terminée (VerifFinAffaire, ModGeneral.bas:2448-2487) et, si tous les services ne sont pas choisis,
+///     d'un service choisi (m_VerifService :1121-1165, ADM, ENDETT, LEGAL, JUDIC, PROCOLL, RCS) ; le bénéficiaire, son adresse par défaut ;
+///   - l'utilisateur (CboUtilisateur, « * TOUS * » par défaut) : l'auteur de la dernière facture de l'affaire, sinon son créateur (:1179-1202),
+///     désigné par son login (soc.Compte.CompteWindows, IdV2).
+/// Ordre : affaire, client. Id = « affaire:client ». REGLE D'ETAT : bénéficiaire nommé -> AFaire « À rembourser » ; sans nom -> EnCours
+/// « Bénéficiaire à compléter » (l'avertissement « Nom client vide », :822-825). Une affaire remboursée sort de la liste.
+/// </summary>
+internal sealed class LecteurTropPercus : IRechercheEcran
+{
+    public string Procedure => "PROC_TROPPERCU";
+
+    internal const string CritereDu = "Du", CritereAu = "Au", CritereGlobal = "Toute la base", CritereEtendue = "Recherche étendue",
+                          CritereFactures = "Numéros de facture", CritereRompu = "Rompu", CritereRompuMax = "Rompu maximum", CritereServices = "Services",
+                          CritereUtilisateur = "Utilisateur";
+    internal const string Groupe = "Trop-perçus";
+
+    public IReadOnlyCollection<string> Criteres { get; } =
+        [CritereDu, CritereAu, CritereGlobal, CritereEtendue, CritereFactures, CritereRompu, CritereRompuMax, CritereServices, CritereUtilisateur];
+
+    /// <summary>Les critères de « Charger », lus et complétés comme la fenêtre.</summary>
+    internal sealed record CriteresCharges(DateTime Du, DateTime Au, bool Global, bool Etendue, string[] Factures, decimal Rompu, decimal? RompuMax,
+        List<string> Services, int? Utilisateur);
+
+    /// <summary>Une affaire à rembourser (m_RemplirLigneLsv :1167-1264).</summary>
+    internal sealed record AffaireTropPercu(int Affaire, int Client, DateTime? Creation, decimal Encaisse, decimal Facture, string Beneficiaire,
+        string LigneAdresse, string SuiteAdresse, string CodePostal, string Ville, string Factures, decimal SoldeClient, string Utilisateur)
+    {
+        public decimal ARembourser => Encaisse - Facture;
+        public string Id => $"{Affaire.ToString(CultureInfo.InvariantCulture)}:{Client.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        if (await LireCriteresAsync(baseGreffe, null, recherche.Critere, aujourdhui, ct) is not { } c) return new LignesLues([], 0);
+        var lues = await AffairesAsync(baseGreffe, null, c, null, ct);
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+        {
+            var t = recherche.Texte.Trim();
+            lues = [.. lues.Where(a => a.Beneficiaire.Contains(t, StringComparison.OrdinalIgnoreCase) || a.Factures.Contains(t, StringComparison.OrdinalIgnoreCase)
+                                       || a.Affaire.ToString(CultureInfo.InvariantCulture) == t)];
+        }
+        return new LignesLues([.. lues.Take(plafond).Select(Ligne)], lues.Count);
+    }
+
+    /// <summary>Les critères saisis, ou null si l'un ne se lit pas (rien ne se charge, comme les contrôles de saisie de la fenêtre).</summary>
+    internal static async Task<CriteresCharges?> LireCriteresAsync(SqlConnection cnx, SqlTransaction? tx, Func<string, string?> critere, DateTime aujourdhui,
+        CancellationToken ct)
+    {
+        var hier = aujourdhui.Date.AddDays(-1);
+        DateTime du = hier, au = hier;
+        if (critere(CritereDu) is { } d) { if (CriteresConsultation.Date(d) is { } x) du = x.Date; else return null; }
+        if (critere(CritereAu) is { } a) { if (CriteresConsultation.Date(a) is { } x) au = x.Date; else return null; }
+        var numeros = critere(CritereFactures) is { } n
+            ? CompletionNumeroFacture.Completer(n.Trim(), aujourdhui.Year).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : [];
+        decimal rompu;
+        if (critere(CritereRompu) is { } r) { if (CriteresConsultation.Montant(r) is { } m) rompu = m; else return null; }
+        else rompu = await LecteurLettresChequesGroupees.RompuAsync(cnx, tx, ct) ?? 0m;
+        if (rompu == 0m) rompu = 0.01m;   // txtRompu_Validate (:2729-2733)
+        decimal? max = null;
+        if (critere(CritereRompuMax) is { } rm) { if (CriteresConsultation.Montant(rm) is { } m) max = m; else return null; }
+        var services = LecteurLettresChequesGroupees.ServicesChoisis(critere(CritereServices));
+        if (services is null || services.Count == 0) return null;   // « Aucun service n'est sélectionné ! » (:792-797)
+        int? utilisateur = null;
+        if (critere(CritereUtilisateur) is { } login && login != "* TOUS *")
+        {
+            await using var cmd = new SqlCommand("SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login AND IdV2 IS NOT NULL", cnx, tx);
+            cmd.Parameters.AddWithValue("@login", login);
+            var id = await cmd.ExecuteScalarAsync(ct);
+            if (id is null or DBNull) return null;
+            utilisateur = Convert.ToInt32(id, CultureInfo.InvariantCulture);
+        }
+        return new CriteresCharges(du, au, LecteurClientsDivers.Oui(critere(CritereGlobal)), LecteurClientsDivers.Oui(critere(CritereEtendue)), numeros,
+            rompu, max, services, utilisateur);
+    }
+
+    /// <summary>
+    /// Les affaires à rembourser (CalculerAffairesRemb puis TraiterAffaire). <paramref name="cochees"/> non null : ces affaires seules (l'écrivain
+    /// relit les lignes cochées dans sa transaction <paramref name="tx"/>), sans période.
+    /// </summary>
+    internal static async Task<List<AffaireTropPercu>> AffairesAsync(SqlConnection cnx, SqlTransaction? tx, CriteresCharges c, IReadOnlyCollection<int>? cochees,
+        CancellationToken ct)
+    {
+        var parametres = new List<SqlParameter> { new("@rompu", c.Rompu), new("@du", c.Du), new("@auExclu", c.Au.AddDays(1)) };
+        string? cible;
+        if (cochees is not null)
+            cible = cochees.Count == 0 ? "SELECT 0" : $"SELECT {string.Join(" UNION SELECT ", cochees.Select(a => a.ToString(CultureInfo.InvariantCulture)))}";
+        else if (c.Factures.Length > 0)
+            cible = "SELECT d.DMND_ID_AFFRE FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE " +
+                    $"WHERE fa.FACTU_NUMERO_FACTURE IN ({Marques(c.Factures, "@nf", parametres)})";
+        else if (!c.Global)
+            cible = "SELECT vp.VENTI_ID_AFFRE FROM v2.VENTILATION AS vp WHERE vp.VENTI_DATE_VENTILATION >= @du AND vp.VENTI_DATE_VENTILATION < @auExclu"
+                  + (c.Etendue ? " UNION SELECT dp.DMND_ID_AFFRE FROM v2.DEMANDE AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.DMND_NUM_DEMANDE " +
+                                 "WHERE fp.FACTU_DATE_CREATION >= @du AND fp.FACTU_DATE_CREATION < @auExclu" : "");
+        else cible = null;
+        // La seconde branche (:907-924) : les affaires facturées sans ventilation du client -- facturées dans la période, ou portant ces numéros
+        // (« Toute la base » ne l'élargit pas : RIG v2 y garde la période).
+        var facturees = cochees is not null || c.Factures.Length > 0 ? cible!
+            : "SELECT dq.DMND_ID_AFFRE FROM v2.DEMANDE AS dq INNER JOIN v2.FACTURE AS fq ON fq.FACTU_NUM_DEMANDE = dq.DMND_NUM_DEMANDE " +
+              "WHERE fq.FACTU_DATE_CREATION >= @du AND fq.FACTU_DATE_CREATION < @auExclu";
+        var articles = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct);
+        var finAffaire = articles
+            ? "NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.DMND_ID_AFFRE " +
+              "WHERE dd.DMND_ID_AFFRE = s.Affaire AND (ISNULL(dd.DMND_ETAT_DEMANDE, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
+              "OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = s.Client)))"
+            : "NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dd WHERE dd.DMND_ID_AFFRE = s.Affaire AND ISNULL(dd.DMND_ETAT_DEMANDE, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
+        var service = "";
+        if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length && await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.CATEGORIE", ct))
+            service = " AND EXISTS (SELECT 1 FROM v2.DEMANDE AS ds INNER JOIN v2.CATEGORIE AS ca ON ca.CTGR_REFERENCE = ds.DMND_CODE_PROSS " +
+                      "INNER JOIN v2.CATEGORIE AS cb ON ca.CTGR_ID_CTGR_DOMAINE = cb.CTGR_ID_CTGR WHERE ds.DMND_ID_AFFRE = s.Affaire " +
+                      $"AND cb.CTGR_REFERENCE IN ({string.Join(", ", c.Services.Select(x => "'" + x + "'"))}))";
+        var maximum = "";
+        if (c.RompuMax is { } max) { maximum = " AND s.Encaisse - s.Facture < @max"; parametres.Add(new SqlParameter("@max", max)); }
+        var utilisateur = "";
+        if (c.Utilisateur is { } u) { utilisateur = " AND ISNULL(dern.Utlst, a2.AFFRE_ID_UTLST_CREATION) = @utlst"; parametres.Add(new SqlParameter("@utlst", u)); }
+        var sql = $"""
+            WITH s AS (
+                SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.AFFRE_DATE_CREATION AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
+                       MAX(ISNULL(ft.SommeFact, 0)) AS Facture
+                FROM v2.VENTILATION AS v
+                INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
+                LEFT JOIN (SELECT d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN, SUM(fa.FACTU_MONTANT_TTC) AS SommeFact FROM v2.FACTURE AS fa
+                           INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = fa.FACTU_NUM_DEMANDE GROUP BY d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN) AS ft
+                       ON ft.DMND_ID_AFFRE = v.VENTI_ID_AFFRE AND ft.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN
+                WHERE c.Type <> 'C' {(cible is null ? "" : $"AND v.VENTI_ID_AFFRE IN ({cible})")}
+                GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.AFFRE_DATE_CREATION
+                HAVING SUM(v.VENTI_MONTANT) - MAX(ISNULL(ft.SommeFact, 0)) >= @rompu
+                UNION
+                SELECT d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION, 0, ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0)
+                FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
+                INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
+                INNER JOIN rec.Client AS c ON c.Id = fa.FACTU_ID_CLIEN
+                WHERE NOT EXISTS (SELECT 1 FROM v2.VENTILATION AS vx WHERE vx.VENTI_ID_AFFRE = d.DMND_ID_AFFRE AND vx.VENTI_ID_CLIEN = c.Id)
+                      AND d.DMND_ID_AFFRE IN ({facturees}) AND c.Type <> 'C'
+                GROUP BY d.DMND_ID_AFFRE, fa.FACTU_ID_CLIEN, a.AFFRE_DATE_CREATION
+                HAVING ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0) * -1 >= @rompu)
+            SELECT s.Affaire, s.Client, s.Creation, s.Encaisse, s.Facture,
+                   LTRIM(RTRIM(CONCAT(CASE WHEN LTRIM(RTRIM(ISNULL(c.Civilite, ''))) IN ('', 'PM') THEN '' ELSE c.Civilite + ' ' END, c.Nom, ' ', c.Prenom))) AS Beneficiaire,
+                   ISNULL(ad.LigneAdresse, '') AS LigneAdresse, ISNULL(ad.SuiteAdresse, '') AS SuiteAdresse, ISNULL(ad.CodePostal, '') AS CodePostal,
+                   ISNULL(ad.Localite, '') AS Ville,
+                   ISNULL(STUFF((SELECT '; ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+                                 WHERE d.DMND_ID_AFFRE = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures,
+                   ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = s.Client), 0)
+                     - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = s.Client), 0) AS SoldeClient,
+                   ISNULL((SELECT TOP (1) sc.CompteWindows FROM soc.Compte AS sc WHERE sc.IdV2 = ISNULL(dern.Utlst, a2.AFFRE_ID_UTLST_CREATION)), '') AS Utilisateur
+            FROM s
+            INNER JOIN rec.Client AS c ON c.Id = s.Client
+            INNER JOIN v2.AFFAIRE AS a2 ON a2.AFFRE_ID_AFFRE = s.Affaire
+            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca
+                         WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
+            OUTER APPLY (SELECT TOP (1) f.FACTU_ID_UTLST AS Utlst FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+                         WHERE d.DMND_ID_AFFRE = s.Affaire ORDER BY f.FACTU_DATE_CREATION DESC) AS dern
+            WHERE {finAffaire}{service}{maximum}{utilisateur}
+            ORDER BY s.Affaire, s.Client
+            """;
+        await using var cmd = new SqlCommand(sql, cnx, tx) { CommandTimeout = 120 };
+        cmd.Parameters.AddRange([.. parametres]);
+        var lues = new List<AffaireTropPercu>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            lues.Add(new AffaireTropPercu(r.GetInt32(0), r.GetInt32(1), FormeLigne.DateDe(r, "Creation"), CriteresConsultation.Decimal(r, "Encaisse") ?? 0m,
+                CriteresConsultation.Decimal(r, "Facture") ?? 0m, FormeLigne.Texte(r, "Beneficiaire"), FormeLigne.Texte(r, "LigneAdresse"),
+                FormeLigne.Texte(r, "SuiteAdresse"), FormeLigne.Texte(r, "CodePostal"), FormeLigne.Texte(r, "Ville"), FormeLigne.Texte(r, "Factures"),
+                CriteresConsultation.Decimal(r, "SoldeClient") ?? 0m, FormeLigne.Texte(r, "Utilisateur")));
+        return lues;
+    }
+
+    private static string Marques(string[] valeurs, string prefixe, List<SqlParameter> parametres)
+    {
+        var marques = new List<string>();
+        for (var i = 0; i < valeurs.Length; i++)
+        {
+            var m = prefixe + i.ToString(CultureInfo.InvariantCulture);
+            parametres.Add(new SqlParameter(m, valeurs[i]));
+            marques.Add(m);
+        }
+        return string.Join(", ", marques);
+    }
+
+    private static LigneLue Ligne(AffaireTropPercu a)
+    {
+        var precisions = FormeLigne.Joindre(a.Creation is { } c ? $"du {FormeLigne.Date(c)}" : null, $"encaissé {CriteresConsultation.Euros(a.Encaisse)}",
+            $"facturé {CriteresConsultation.Euros(a.Facture)}", $"à rembourser {CriteresConsultation.Euros(a.ARembourser)}",
+            a.Beneficiaire.Length > 0 ? a.Beneficiaire : "sans nom", a.Factures.Length > 0 ? $"factures {a.Factures}" : null,
+            $"solde du client {CriteresConsultation.Euros(a.SoldeClient)}", a.Utilisateur.Length > 0 ? a.Utilisateur : null);
+        return new LigneLue($"Affaire {a.Affaire.ToString(CultureInfo.InvariantCulture)}", precisions, Groupe, a.Beneficiaire.Length > 0 ? "AFaire" : "EnCours", [])
+        {
+            Id = a.Id,
+        };
+    }
+}
+
+/// <summary>
+/// « Comptes des mandataires » (PROC_CPTEMANDATAIRE) : frmCpteMandataires.frm (menu CPTEMANDATAIRE, frmLeft.frm:806-809). La fenêtre s'ouvre vide
+/// (Form_Load :1071-1086) ; « Charger » (m_RemplirLsv :1088-1225) : les payeurs PRINCIPAUX (PYEUR_IS_PRINCIPAL = 1), par abrégé, et pour
+/// chacun, jusqu'à l'arrêté (DtpFin : le dernier jour du mois précédent) et sur les clients COMPTE PC non en sommeil reliés à une procédure
+/// collective (ce qui écarte les préventions), avec le filtre de clôture (cboFiltreCloture : « Que les PC clôturées » / « Que les PC ouvertes ») :
+/// le nombre de comptes PC (:1131-1137), le facturé, la TVA et les débours (BODACC + INPI + autre) de leurs factures à ce payeur (:1140-1158),
+/// l'encaissé de leurs ventilations à ce payeur (:1164-1172), le solde (encaissé - facturé), les émoluments HT (facturé - TVA - débours).
+/// REGLE D'ETAT : solde négatif -> AFaire « Débiteur » ; nul -> EnCours « Soldé » ; positif -> Validee « Créditeur ». Id = PYEUR_ID_PYEUR.
+/// Les jointures à PROCEDURE_COLLECTIVE sont celles de RIG v2 (un client relié à deux PC compte deux fois ses montants, comme dans la V2).
+/// </summary>
+internal sealed class LecteurComptesMandataires : IRechercheEcran
+{
+    public string Procedure => "PROC_CPTEMANDATAIRE";
+
+    internal const string CritereArrete = "Arrêté au", CritereCloture = "Clôture des PC", Groupe = "Tiers payeurs";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereArrete, CritereCloture];
+
+    /// <summary>Un payeur et ses comptes (les colonnes de lsvPayeur).</summary>
+    internal sealed record Mandataire(int Id, string Abrege, string Libelle, int ComptesPc, decimal Facture, decimal Tva, decimal Debours, decimal Encaisse)
+    {
+        public decimal Solde => Encaisse - Facture;
+        public decimal EmolumentsHt => Facture - Tva - Debours;
+    }
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        if (LireCriteres(recherche.Critere, aujourdhui) is not { } c) return new LignesLues([], 0);
+        var lus = await MandatairesAsync(baseGreffe, null, c.Arrete, c.Cloture, null, ct);
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+        {
+            var t = recherche.Texte.Trim();
+            lus = [.. lus.Where(m => m.Abrege.Contains(t, StringComparison.OrdinalIgnoreCase) || m.Libelle.Contains(t, StringComparison.OrdinalIgnoreCase))];
+        }
+        return new LignesLues([.. lus.Take(plafond).Select(Ligne)], lus.Count);
+    }
+
+    /// <summary>L'arrêté (dernier jour du mois précédent par défaut) et la clôture (« clôturées », « ouvertes », vide = toutes) ; null : illisible.</summary>
+    internal static (DateTime Arrete, string? Cloture)? LireCriteres(Func<string, string?> critere, DateTime aujourdhui)
+    {
+        var arrete = new DateTime(aujourdhui.Year, aujourdhui.Month, 1).AddDays(-1);
+        if (critere(CritereArrete) is { } a) { if (CriteresConsultation.Date(a) is { } d) arrete = d.Date; else return null; }
+        var cloture = critere(CritereCloture)?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "- aucun filtrage -" => "",
+            "clôturées" or "cloturees" or "que les pc clôturées" => "clôturées",
+            "ouvertes" or "que les pc ouvertes" => "ouvertes",
+            _ => null,
+        };
+        return cloture is null ? null : (arrete, cloture.Length == 0 ? null : cloture);
+    }
+
+    /// <summary>Le filtre de clôture sur la procédure <paramref name="alias"/> (strCritereMetier :1100-1106).</summary>
+    internal static string FiltreCloture(string? cloture, string alias)
+        => cloture switch { "clôturées" => $" AND {alias}.PRCLL_DATE_CLOTURE IS NOT NULL", "ouvertes" => $" AND {alias}.PRCLL_DATE_CLOTURE IS NULL", _ => "" };
+
+    internal static async Task<List<Mandataire>> MandatairesAsync(SqlConnection cnx, SqlTransaction? tx, DateTime arrete, string? cloture,
+        IReadOnlyCollection<int>? ids, CancellationToken ct)
+    {
+        var filtre = FiltreCloture(cloture, "pc");
+        var cibles = ids is null ? "" : ids.Count == 0 ? " AND 1 = 0" : $" AND p.PYEUR_ID_PYEUR IN ({string.Join(", ", ids)})";
+        var sql = $"""
+            SELECT p.PYEUR_ID_PYEUR, ISNULL(p.PYEUR_ABREGE, '') AS Abrege, ISNULL(p.PYEUR_LIBELLE, '') AS Libelle,
+                   (SELECT COUNT(DISTINCT c.Id) FROM rec.Client AS c INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    WHERE c.EstComptePc = 1 AND c.Statut <> 'S'{filtre}
+                      AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND f.FACTU_DATE_CREATION < @finExclu)
+                           OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND v.VENTI_DATE_VENTILATION < @finExclu))) AS ComptesPc,
+                   (SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Facture,
+                   (SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Tva,
+                   (SELECT ISNULL(SUM(au.ARTUT_MONTANT_BODACC + au.ARTUT_MONTANT_INPI + au.ARTUT_MONTANT_AUTRE), 0) FROM v2.ARTICLE_UTILISE AS au
+                    INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Debours,
+                   (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                    INNER JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_CLIEN = c.Id
+                    WHERE v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND v.VENTI_DATE_VENTILATION < @finExclu{filtre}) AS Encaisse
+            FROM v2.PAYEUR AS p
+            WHERE p.PYEUR_IS_PRINCIPAL = 1{cibles}
+            ORDER BY p.PYEUR_ABREGE, p.PYEUR_ID_PYEUR
+            """;
+        await using var cmd = new SqlCommand(sql, cnx, tx) { CommandTimeout = 120 };
+        cmd.Parameters.AddWithValue("@finExclu", arrete.Date.AddDays(1));
+        var lus = new List<Mandataire>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            lus.Add(new Mandataire(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Libelle"),
+                Convert.ToInt32(r["ComptesPc"], CultureInfo.InvariantCulture), CriteresConsultation.Decimal(r, "Facture") ?? 0m,
+                CriteresConsultation.Decimal(r, "Tva") ?? 0m, CriteresConsultation.Decimal(r, "Debours") ?? 0m, CriteresConsultation.Decimal(r, "Encaisse") ?? 0m));
+        return lus;
+    }
+
+    private static LigneLue Ligne(Mandataire m)
+    {
+        var precisions = FormeLigne.Joindre(m.Libelle, $"{m.ComptesPc} compte{(m.ComptesPc > 1 ? "s" : "")} PC", $"facturé {CriteresConsultation.Euros(m.Facture)}",
+            $"encaissé {CriteresConsultation.Euros(m.Encaisse)}", $"solde {CriteresConsultation.Euros(m.Solde)}",
+            $"émoluments HT {CriteresConsultation.Euros(m.EmolumentsHt)}", $"débours {CriteresConsultation.Euros(m.Debours)}");
+        return new LigneLue(m.Abrege, precisions, Groupe, m.Solde < 0 ? "AFaire" : m.Solde == 0 ? "EnCours" : "Validee", [])
+        {
+            Id = m.Id.ToString(CultureInfo.InvariantCulture),
+        };
+    }
+}
+
+/// <summary>
+/// « Centralisation des avocats » (PROC_CENTRAVOC) : FrmCentralisationCOmpteAvocat.frm (menu CENTRAVOC, frmLeft.frm:948-951).
+/// LE PARAMÉTRAGE (Form_Activate :905-993) : GRPAR_CENTRALISATION et le compte central GRPAR_CENTRALISATION_COMPTE (soc.ParametreGreffe), son client
+/// (CLIEN_NUMERO_COMPTE) ; la période proposée : la date du dernier solde validé du compte central (le 1er du mois qui suit le mois validé), sinon
+/// aujourd'hui ; les avocats : les clients du groupe AV hors compte central, par abrégé (« * TOUS * » en tête).
+/// LES LIGNES (la requête de cmdImprimer_Click :402-414, et les encaissements de m_Remplir_Crystal :531-552) : les factures du mois des clients du
+/// groupe AV (une ligne par facture : ses articles additionnés), et les encaissements du mois des avocats (hors compte central). Le critère
+/// « Avocat » (son abrégé) réduit les deux. Ordre : abrégé, facture, puis date.
+/// REGLE D'ETAT : un encaissement -> AFaire « Encaissement » ; une facture d'un mois validé (un CLIENT_SOLDE du compte central au 1er du mois
+/// suivant, PeriodeValidée :1004-1017) -> Validee « Période validée » ; sinon EnCours « Période ouverte ».
+/// </summary>
+internal sealed class LecteurCentralisationAvocats : IRechercheEcran
+{
+    public string Procedure => "PROC_CENTRAVOC";
+
+    internal const string CriterePeriode = "Période", CritereAvocat = "Avocat", Groupe = "Avocats";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CriterePeriode, CritereAvocat];
+
+    /// <summary>Le paramétrage de la centralisation : actif, le compte central, l'id de son client (null s'il est introuvable), son dernier solde.</summary>
+    internal sealed record Parametrage(bool Active, string Compte, int? IdClient, DateTime? DernierSolde);
+
+    internal static async Task<Parametrage> ParametrageAsync(SqlConnection cnx, SqlTransaction? tx, CancellationToken ct)
+    {
+        string active = "", compte = "";
+        await using (var cmd = new SqlCommand("""
+            SELECT (SELECT TOP (1) CONVERT(varchar(50), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_CENTRALISATION'),
+                   (SELECT TOP (1) CONVERT(varchar(50), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_CENTRALISATION_COMPTE')
+            """, cnx, tx))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+            if (await r.ReadAsync(ct)) { active = r.IsDBNull(0) ? "" : r.GetString(0).Trim(); compte = r.IsDBNull(1) ? "" : r.GetString(1).Trim(); }
+        int? id = null;
+        DateTime? dernier = null;
+        if (compte.Length > 0)
+        {
+            await using var c2 = new SqlCommand("""
+                SELECT TOP (1) c.Id, (SELECT TOP (1) s.CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE AS s WHERE s.CLISO_ID_CLIEN = c.Id ORDER BY s.CLISO_DATE_SOLDE DESC)
+                FROM rec.Client AS c WHERE c.NumeroCompte = @compte ORDER BY c.Id
+                """, cnx, tx);
+            c2.Parameters.AddWithValue("@compte", compte);
+            await using var r = await c2.ExecuteReaderAsync(ct);
+            if (await r.ReadAsync(ct)) { id = r.GetInt32(0); dernier = r.IsDBNull(1) ? null : r.GetDateTime(1); }
+        }
+        return new Parametrage(active is "1" or "True" or "true", compte, id, dernier);
+    }
+
+    /// <summary>Le 1er du mois saisi (« mm/aaaa » ou une date) ; vide : le mois du dernier solde validé (DtpPeriode = CLISO_DATE_SOLDE, :942-946),
+    /// sinon ce mois-ci. Null : illisible.</summary>
+    internal static DateTime? Mois(string? saisie, Parametrage p, DateTime aujourdhui)
+    {
+        if (string.IsNullOrWhiteSpace(saisie))
+        {
+            var d = p.DernierSolde ?? aujourdhui;
+            return new DateTime(d.Year, d.Month, 1);
+        }
+        var t = saisie.Trim();
+        if (DateTime.TryParseExact(t, new[] { "MM/yyyy", "M/yyyy", "MM-yyyy", "yyyy-MM" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var m))
+            return new DateTime(m.Year, m.Month, 1);
+        return CriteresConsultation.Date(t) is { } x ? new DateTime(x.Year, x.Month, 1) : null;
+    }
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var p = await ParametrageAsync(baseGreffe, null, ct);
+        if (Mois(recherche.Critere(CriterePeriode), p, aujourdhui) is not { } mois) return new LignesLues([], 0);
+        var lignes = await MouvementsAsync(baseGreffe, null, p, mois, mois.AddMonths(1), recherche.Critere(CritereAvocat), ct);
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+        {
+            var t = recherche.Texte.Trim();
+            lignes = [.. lignes.Where(l => l.Abrege.Contains(t, StringComparison.OrdinalIgnoreCase) || l.Numero.Contains(t, StringComparison.OrdinalIgnoreCase)
+                                           || l.Nom.Contains(t, StringComparison.OrdinalIgnoreCase))];
+        }
+        var valide = p.IdClient is { } central && await PeriodeValideeAsync(baseGreffe, null, central, mois.AddMonths(1), ct);
+        return new LignesLues([.. lignes.Take(plafond).Select(l => Ligne(l, valide))], lignes.Count);
+    }
+
+    /// <summary>PeriodeValidée (:1004-1017) : un solde du compte central daté du 1er de <paramref name="premier"/>.</summary>
+    internal static async Task<bool> PeriodeValideeAsync(SqlConnection cnx, SqlTransaction? tx, int central, DateTime premier, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @c AND CLISO_DATE_SOLDE = @d", cnx, tx);
+        cmd.Parameters.AddWithValue("@c", central);
+        cmd.Parameters.AddWithValue("@d", premier.Date);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
+    }
+
+    /// <summary>Un mouvement : une facture (ses articles additionnés) ou un encaissement d'avocat.</summary>
+    internal sealed record Mouvement(bool Encaissement, DateTime? Date, string Abrege, string Nom, string Compte, string Numero, string Libelle,
+        decimal FraisGreffe, decimal Tva, decimal Inpi, decimal Bodacc, decimal Debours, decimal Ttc, decimal Credit);
+
+    internal static async Task<List<Mouvement>> MouvementsAsync(SqlConnection cnx, SqlTransaction? tx, Parametrage p, DateTime du, DateTime auExclu,
+        string? avocat, CancellationToken ct)
+    {
+        var filtre = string.IsNullOrWhiteSpace(avocat) || avocat.Trim() == "* TOUS *" ? "" : " AND c.Abrege = @avocat";
+        await using var cmd = new SqlCommand($"""
+            SELECT 0 AS Enc, f.FACTU_DATE_CREATION AS DateMvt, c.Abrege, LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Prenom, ' ', c.Nom))) AS Nom, c.NumeroCompte,
+                   f.FACTU_NUMERO_FACTURE AS Numero,
+                   ISNULL(STUFF((SELECT ' / ' + ISNULL(a2.ARTUT_LIBELLE, '') FROM v2.ARTICLE_UTILISE AS a2 WHERE a2.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
+                                 AND a2.ARTUT_ID_CLIEN = c.Id ORDER BY a2.ARTUT_ID_ARTUT FOR XML PATH('')), 1, 3, ''), '') AS Libelle,
+                   SUM(ISNULL(au.ARTUT_PRIX_UHT, 0) * ISNULL(au.ARTUT_QUANTITE, 0)) AS FraisGreffe, MAX(ISNULL(f.FACTU_MONTANT_TVA, 0)) AS Tva,
+                   SUM(ISNULL(au.ARTUT_MONTANT_INPI, 0)) AS Inpi, SUM(ISNULL(au.ARTUT_MONTANT_BODACC, 0)) AS Bodacc, SUM(ISNULL(au.ARTUT_MONTANT_AUTRE, 0)) AS Debours,
+                   MAX(ISNULL(f.FACTU_MONTANT_TTC, 0)) AS Ttc, 0 AS Credit
+            FROM v2.ARTICLE_UTILISE AS au INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
+            INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
+            WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @auExclu{filtre}
+            GROUP BY f.FACTU_DATE_CREATION, c.Abrege, c.Civilite, c.Prenom, c.Nom, c.NumeroCompte, f.FACTU_NUMERO_FACTURE, c.Id
+            UNION ALL
+            SELECT 1, v.VENTI_DATE_VENTILATION, c.Abrege, LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Prenom, ' ', c.Nom))), c.NumeroCompte, '',
+                   'Encaissement ' + ISNULL(e.ENCMT_MODE_PAIEMENT, '') + CASE WHEN ISNULL(e.ENCMT_NUMERO_TITRE, '') <> '' THEN ' n°' + e.ENCMT_NUMERO_TITRE ELSE '' END,
+                   0, 0, 0, 0, 0, 0, v.VENTI_MONTANT
+            FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+            WHERE c.Groupe = 'AV' AND c.NumeroCompte <> @central AND v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @auExclu{filtre}
+            ORDER BY 3, 6, 2
+            """, cnx, tx) { CommandTimeout = 120 };
+        cmd.Parameters.AddWithValue("@du", du.Date);
+        cmd.Parameters.AddWithValue("@auExclu", auExclu.Date);
+        cmd.Parameters.AddWithValue("@central", p.Compte);
+        if (filtre.Length > 0) cmd.Parameters.AddWithValue("@avocat", avocat!.Trim());
+        var lus = new List<Mouvement>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            lus.Add(new Mouvement(Convert.ToInt32(r["Enc"], CultureInfo.InvariantCulture) == 1, FormeLigne.DateDe(r, "DateMvt"), FormeLigne.Texte(r, "Abrege"),
+                FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "NumeroCompte"), FormeLigne.Texte(r, "Numero"), FormeLigne.Texte(r, "Libelle"),
+                CriteresConsultation.Decimal(r, "FraisGreffe") ?? 0m, CriteresConsultation.Decimal(r, "Tva") ?? 0m, CriteresConsultation.Decimal(r, "Inpi") ?? 0m,
+                CriteresConsultation.Decimal(r, "Bodacc") ?? 0m, CriteresConsultation.Decimal(r, "Debours") ?? 0m, CriteresConsultation.Decimal(r, "Ttc") ?? 0m,
+                CriteresConsultation.Decimal(r, "Credit") ?? 0m));
+        return lus;
+    }
+
+    private static LigneLue Ligne(Mouvement m, bool valide)
+    {
+        static string D(decimal x) => x.ToString("0.00", CultureInfo.InvariantCulture);
+        var date = FormeLigne.Date(m.Date);
+        var nom = m.Encaissement ? $"Encaissement de {m.Abrege}" : $"Facture {m.Numero}";
+        var precisions = FormeLigne.Joindre($"le {date}", m.Abrege, m.Nom,
+            m.Encaissement ? $"{m.Libelle} · {CriteresConsultation.Euros(m.Credit)}" : $"{CriteresConsultation.Euros(m.Ttc)} TTC");
+        return new LigneLue(nom, precisions, Groupe, m.Encaissement ? "AFaire" : valide ? "Validee" : "EnCours", [])
+        {
+            Id = m.Encaissement ? null : m.Numero,
+            // Dans l'ordre des Colonnes du descripteur : date, avocat, facture, libellé, frais de greffe, TVA, débours, total TTC.
+            Valeurs = [date, m.Abrege, m.Numero, m.Libelle, D(m.FraisGreffe), D(m.Tva), D(m.Inpi + m.Bodacc + m.Debours), D(m.Encaissement ? m.Credit : m.Ttc)],
+        };
+    }
+}

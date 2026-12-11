@@ -1,0 +1,31 @@
+# Les gestes de EcrivainProvisionsClients (« Provisionner un compte », PROC_CLIPROVI) qui ÉCRIVENT une demande : joués après les autres jeux (décision
+# du lot 16). Source : FrmAddProviCliCmpte.frm, AjoutProvision (:234-405). Les refus : Jeux/PROC_CLIPROVI.gestes.
+#
+# 1. La provision de 1 500,00 € sur L45CPA : l'affaire « VENTILATION du compte client : 2545211 (L45CPA) », la demande FACT à l'état V « VENTILATION du
+# Cmpt N° 2545211 » (focus 1, état de processus 1) et son arrivée, le lien EXPRIMER, l'encaissement (le mode du client L45CH, la date du jour sans heure,
+# le payeur « civilité nom prénom » du client, l'arrivée VIDE comme 28 des 30 provisions de RIG_DEV) et sa ventilation sur l'affaire.
+geste: Creer
+valeur: Client › Client = L45CPA
+valeur: Encaissement › Montant = 1500
+valeur: Encaissement › N° de titre = 0045999
+resultat: fait
+contient: Provision de 1 500,00 € (L45CH) enregistrée sur le compte L45CPA : encaissement n°
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_NOM = 'VENTILATION du Cmpt N° 2545211' AND d.DMND_CODE_PROSS = 'FACT' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_ID_ARRV IS NOT NULL AND a.AFFRE_LIBELLE = 'VENTILATION du compte client : 2545211 (L45CPA)' AND x.X_EXPRM_ID_CLIEN = 2545211 AND d.DMND_ID_DMND <> 2545411 AND d.DMND_ID_DMND <> 2545412 => 1
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = v.VENTI_ID_AFFRE WHERE d.DMND_NOM = 'VENTILATION du Cmpt N° 2545211' AND e.ENCMT_MONTANT = 1500 AND e.ENCMT_MODE_PAIEMENT = 'L45CH' AND e.ENCMT_NUMERO_TITRE = '0045999' AND e.ENCMT_DESIGNATION_PAYEUR = 'M. COMPTE PROVISION A' AND e.ENCMT_ID_ARRV IS NULL AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_CLIEN = 2545211 AND v.VENTI_MONTANT = 1500 AND v.VENTI_ID_PYEUR IS NULL AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) => 1
+---
+# 2. Un client bloqué, la case cochée (la réponse « Oui » de RIG v2, :556-565) : la provision est enregistrée.
+geste: Creer
+valeur: Client › Client = L45CPB
+valeur: Client › Accepter un client bloqué = oui
+valeur: Encaissement › Montant = 80
+resultat: fait
+contient: Provision de 80,00 € (L45CH) enregistrée sur le compte L45CPB
+controle: SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = 2545212 AND v.VENTI_MONTANT = 80 AND e.ENCMT_MONTANT = 80 => 1
+---
+# 3. Un compte PC saisi par son numéro court « 26PC45 » (m_AutoCreeNumPC : l'abrégé 26PC0045) : la ventilation porte le tiers payeur de sa PC.
+geste: Creer
+valeur: Client › Client = 26PC45
+valeur: Encaissement › Montant = 60
+resultat: fait
+contient: Provision de 60,00 € (L45CH) enregistrée sur le compte 26PC0045
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = 2545215 AND VENTI_MONTANT = 60 AND VENTI_ID_PYEUR = 2545932 => 1

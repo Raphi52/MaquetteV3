@@ -1,0 +1,44 @@
+# Les recherches de LecteurClientsDivers (frmGestClienDivers.frm, cmdRecherche_Click :2011-2154) sur PROC_CLIDIVERS.sql.
+# Ligne : « civilité nom prénom | abrégé · adresse · en sommeil | Clients divers | état | [] ».
+# 1. Un texte de plus de 2 caractères, « commençant » : le nom BANCQCINQ (DI45A) et BANCQCINQUE (DI45B, en sommeil), par nom puis abrégé ; DI45D (BANKCINQ) ne répond pas.
+texte: BANCQCINQ
+lignes:
+M. BANCQCINQ Jean | abrégé DI45A · 1 rue du Banc 45 38000 GRENOBLE | Clients divers | Validee | []
+MME BANCQCINQUE Jeanne | abrégé DI45B · 2 rue du Banc 45 38000 GRENOBLE · en sommeil | Clients divers | EnCours | []
+---
+# 2. Le statut « Actif » (cboStatut, :2080-2082) écarte DI45B, en sommeil ; jumeau : bloc 1 (« Tous »).
+texte: BANCQCINQ
+critere: Statut = Actif
+lignes:
+M. BANCQCINQ Jean | abrégé DI45A · 1 rue du Banc 45 38000 GRENOBLE | Clients divers | Validee | []
+---
+# 3. « En sommeil » : DI45B seul.
+texte: BANCQCINQ
+critere: Statut = En sommeil
+lignes:
+MME BANCQCINQUE Jeanne | abrégé DI45B · 2 rue du Banc 45 38000 GRENOBLE · en sommeil | Clients divers | EnCours | []
+---
+# 4. « EAN BANCQ » COMMENÇANT : « Jean BANCQCINQ » ne commence pas ainsi, aucun nom ne le contient -- aucune ligne. Jumeau : bloc 5 (contenant).
+texte: EAN BANCQ
+lignes:
+---
+# 5. Le même texte, « Contenant » coché (optContenant, :2059) : « Jean BANCQCINQ » le contient (DI45A) ; « Jeanne BANCQCINQUE » non.
+texte: EAN BANCQ
+critere: Contenant = oui
+lignes:
+M. BANCQCINQ Jean | abrégé DI45A · 1 rue du Banc 45 38000 GRENOBLE | Clients divers | Validee | []
+---
+# 6. Un texte de 2 caractères : le nom ÉGAL au texte (:2063-2064) -- « ZY » n'est le nom de personne. Jumeau : bloc 7 (le nom entier).
+texte: ZY
+lignes:
+---
+# 7. Le nom entier ZYGOMAR45 : DI45E.
+texte: ZYGOMAR45
+lignes:
+M. ZYGOMAR45 Xavier | abrégé DI45E · 9 avenue Autre 45 69001 LYON | Clients divers | Validee | []
+---
+# 8. Sans texte : les clients modifiés du « Du » au « Au » (DtpDebut, DtpFin, :2070-2073) -- le 05/05/2020 : DI45C, sans adresse (AFaire).
+critere: Du = 05/05/2020
+critere: Au = 05/05/2020
+lignes:
+PM BANC45 SARL | abrégé DI45C · sans adresse | Clients divers | AFaire | []

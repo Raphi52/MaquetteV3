@@ -28,10 +28,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // les contrôles de champ sont joués avant de refuser. Aucune écriture avant la fin des contrôles (EcrivainEcran.cs, point 4).
 // LIGNE REFUSEE (suppression) : un refus sans champ met la ligne en rouge.
 //
-// NON REPRIS (décision à prendre) :
-//   - la ville déduite du code postal (frmPayeurFiche.frm:455-478, txtCpAdress_Validate, qui appelle RigChargerCodePostal) : cette procédure
-//     lit la table FIC_HEXCOM de la base MediaPoste (RigDatabase/dbo/Stored Procedures/RigChargerCodePostal.sql), que la base V3 ne porte pas
-//     (EcrivainIntegrationCreances.cs:62). Sans ce référentiel postal, il n'y a aucune ville à déduire : à décider (l'importer, ou garder la saisie) ;
+// NON REPRIS (tranché au lot 45, 11/12/2026, nommé au chef) :
+//   - la ville déduite du code postal (frmPayeurFiche.frm:455-478, txtCpAdress_Validate) : RIG v2 appelle RigChargerCodePostal
+//     (RigDatabase/dbo/Stored Procedures/RigChargerCodePostal.sql), qui lit FIC_HEXCOM de la base MediaPoste (HXCOM_CPSTL LIKE cp + '%',
+//     HXCOM_ACTUAL ni 2 ni 3) ; la ville HXCOM_NCMAJ n'est reprise que si UNE seule répond, sinon le champ est vidé. Ni la base du greffe ni la
+//     copie de dev ne portent ce référentiel (127.0.0.1,14330 lu le 11/12/2026 : aucune base MediaPoste, aucune table FIC_HEXCOM ;
+//     EcrivainIntegrationCreances.cs:62). La V3 garde donc la ville SAISIE ; l'importer serait un référentiel neuf, à décider par l'utilisateur ;
 //   - hors périmètre, rien à reprendre : la VB6 ne pré-remplit RIEN depuis un mandataire. frmPayeurFiche.frm:438-451 charge la liste
 //     MANDATAIRE_PC dans cboPayeur (« - Aucun - » en tête) et :402-403 relie le payeur à son mandataire ; la V3 fait ce lien par l'abrégé, en rouge sinon.
 // ÉCARTS À LA V2, hors VB6 (la fiche VB6 ne fait pas ces gestes, voulu) : le nettoyage du code postal (OPE_TIERSPAYEURSDETAIL.cs:296) et la date

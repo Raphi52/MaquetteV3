@@ -8,6 +8,7 @@ BQ22G | BANQUE GESTION 22 · compte 51222000 · sans mode de paiement | Banques 
 BQ22M | BANQUE MODE 22 · compte 51222000 · 1 mode de paiement · lettres-chèques n° 300 | Banques | Validee | []
 BQ22N | BANQUE SANS LETTRES 22 · sans compte · 1 mode de paiement | Banques | AFaire | []
 BQ22S | BANQUE SANS COMPTE 22 · sans compte · sans mode de paiement | Banques | AFaire | []
+BQ45 | BANQUE DES TROP PERCUS 45 · sans compte · 1 mode de paiement · lettres-chèques n° 7001 | Banques | AFaire | []
 L15CIC | BANQUE BANC CIC · sans compte · 1 mode de paiement | Banques | AFaire | []
 L15LCL | BANQUE BANC LCL · sans compte · 2 modes de paiement | Banques | AFaire | []
 L22PERD | BANQUE PERTES 22 · sans compte · sans mode de paiement | Banques | AFaire | []

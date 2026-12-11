@@ -1,0 +1,45 @@
+# Les recherches de LecteurTropPercus (frmGestTropPercus.frm, CalculerAffairesRemb :836-994, TraiterAffaire :996-1119) sur PROC_TROPPERCU.sql.
+# Ligne : « Affaire n | du jj/mm/aaaa · encaissé · facturé · à rembourser · bénéficiaire · factures · solde du client | Trop-perçus | état | [] ».
+# 1. Les affaires ventilées le 15/02/2019, rompu 1,00 : 2545321 (30,00), 2545324 (20,00), 2545326 (12,00, sans nom : EnCours). ÉCARTÉES : 2545322
+# (0,50 sous le rompu ; jumeau 2545321) et 2545323 (une demande en cours, VerifFinAffaire ; jumeau 2545321) ; 2545325, ventilée le 10/01/2019.
+critere: Du = 15/02/2019
+critere: Au = 15/02/2019
+critere: Rompu = 1
+lignes:
+Affaire 2545321 | du 01/02/2019 · encaissé 100,00 € · facturé 70,00 € · à rembourser 30,00 € · M. TROPQCINQ Luc · factures 19-TP45-001 · solde du client 100,50 € | Trop-perçus | AFaire | []
+Affaire 2545324 | du 04/02/2019 · encaissé 20,00 € · facturé 0,00 € · à rembourser 20,00 € · M. TROPQCINQ Luc · solde du client 100,50 € | Trop-perçus | AFaire | []
+Affaire 2545326 | du 06/02/2019 · encaissé 12,00 € · facturé 0,00 € · à rembourser 12,00 € · sans nom · solde du client 12,00 € | Trop-perçus | EnCours | []
+---
+# 2. « Recherche étendue » (chkRechEtendue, :866-869) : aussi les affaires FACTURÉES dans la période -- 2545325 (ventilée le 10/01/2019, facturée le
+# 15/02/2019, 15,00 - 5,00). Jumeau : bloc 1 (sans la case, elle n'y est pas).
+critere: Du = 15/02/2019
+critere: Au = 15/02/2019
+critere: Rompu = 1
+critere: Recherche étendue = oui
+lignes:
+Affaire 2545321 | du 01/02/2019 · encaissé 100,00 € · facturé 70,00 € · à rembourser 30,00 € · M. TROPQCINQ Luc · factures 19-TP45-001 · solde du client 100,50 € | Trop-perçus | AFaire | []
+Affaire 2545324 | du 04/02/2019 · encaissé 20,00 € · facturé 0,00 € · à rembourser 20,00 € · M. TROPQCINQ Luc · solde du client 100,50 € | Trop-perçus | AFaire | []
+Affaire 2545325 | du 05/01/2019 · encaissé 15,00 € · facturé 5,00 € · à rembourser 10,00 € · M. TROPQCINQ Luc · factures 19-TP45-005 · solde du client 100,50 € | Trop-perçus | AFaire | []
+Affaire 2545326 | du 06/02/2019 · encaissé 12,00 € · facturé 0,00 € · à rembourser 12,00 € · sans nom · solde du client 12,00 € | Trop-perçus | EnCours | []
+---
+# 3. « Rompu maximum » 15,00 (txtRompuMax, :960-963) : le trop-perçu STRICTEMENT en dessous -- 2545326 (12,00) ; 2545321 (30,00) et 2545324 (20,00)
+# écartés. Jumeau : bloc 1.
+critere: Du = 15/02/2019
+critere: Au = 15/02/2019
+critere: Rompu = 1
+critere: Rompu maximum = 15
+lignes:
+Affaire 2545326 | du 06/02/2019 · encaissé 12,00 € · facturé 0,00 € · à rembourser 12,00 € · sans nom · solde du client 12,00 € | Trop-perçus | EnCours | []
+---
+# 4. Un numéro de facture : son affaire, la période ignorée (:859-861).
+critere: Numéros de facture = 19-TP45-001
+critere: Rompu = 1
+lignes:
+Affaire 2545321 | du 01/02/2019 · encaissé 100,00 € · facturé 70,00 € · à rembourser 30,00 € · M. TROPQCINQ Luc · factures 19-TP45-001 · solde du client 100,50 € | Trop-perçus | AFaire | []
+---
+# 5. Un utilisateur qu'aucun compte ne porte : aucune ligne (le login n'est l'auteur d'aucune facture). Jumeau : bloc 1 (« * TOUS * »).
+critere: Du = 15/02/2019
+critere: Au = 15/02/2019
+critere: Rompu = 1
+critere: Utilisateur = inconnu.banc45
+lignes:

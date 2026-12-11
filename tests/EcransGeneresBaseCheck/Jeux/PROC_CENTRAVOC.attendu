@@ -1,0 +1,6 @@
+# La période proposée : le mois du dernier solde validé du compte central (DtpPeriode = CLISO_DATE_SOLDE du 01/03/2020, Form_Activate :942-946) --
+# mars 2020. Les factures du mois des avocats (groupe AV, une ligne par facture) et l'encaissement de AV45A, par abrégé, facture, date ; la provision
+# du compte central n'est pas une ligne. Mars 2020 n'est pas validé (aucun solde au 01/04/2020) : EnCours ; l'encaissement : AFaire.
+Encaissement de AV45A | le 20/03/2020 · AV45A · ME Anne ALPHA45 · Encaissement L45CH n°0045777 · 120,00 € | Avocats | AFaire | []
+Facture 20-AV45-001 | le 05/03/2020 · AV45A · ME Anne ALPHA45 · 120,00 € TTC | Avocats | EnCours | [] | valeurs: 05/03/2020 ; AV45A ; 20-AV45-001 ; DEPOT ACTES ; 80.00 ; 20.00 ; 20.00 ; 120.00
+Facture 20-AV45-002 | le 12/03/2020 · AV45B · ME Bruno BETA45 · 60,00 € TTC | Avocats | EnCours | []

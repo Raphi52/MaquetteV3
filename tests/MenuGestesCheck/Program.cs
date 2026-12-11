@@ -306,6 +306,10 @@ sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMAS
 sansFiche = [.. sansFiche, "PROC_RELCPTEPC", "PROC_PCCHANGEPYEUR", "PROC_RECAPPCPYEUR", "PROC_PCREPART", "PROC_CREANCECTRL", "PROC_CREANCESREEDIT"];
 // Et les lettres-chèques des notifications (frmEditionNotification.frm, menus Expresso EDNOTIF et EDNOTIFEDI, frmLeft.frm:764-773).
 sansFiche = [.. sansFiche, "PROC_EDNOTIF"];
+// De même les fenêtres clients du lot 45 du plan-0b5d53ce (11/12/2026, Pont/EcransGeneres/ExpressoClients.cs) : les menus Expresso CLIDIVERS
+// (frmLeft.frm:684, frmGestClienDivers.frm), CLIPROVI (:578, FrmAddProviCliCmpte.frm), TROPPERCU (:754, frmGestTropPercus.frm), CPTEMANDATAIRE (:806,
+// frmCpteMandataires.frm) et CENTRAVOC (:948, FrmCentralisationCOmpteAvocat.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 11/12/2026).
+sansFiche = [.. sansFiche, "PROC_CLIDIVERS", "PROC_CLIPROVI", "PROC_TROPPERCU", "PROC_CPTEMANDATAIRE", "PROC_CENTRAVOC"];
 
 if (Directory.Exists(fiches))
 {

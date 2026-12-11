@@ -16,5 +16,10 @@ INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES
     ('GRPAR_TPG_DOMICILIATION_BANCAIRE', CAST(CAST('Banque de France banc' AS varchar(100)) AS sql_variant), 'varchar'),
     ('GRPAR_TPG_CODE_BANQUE', CAST(NULL AS sql_variant), 'varchar'), ('GRPAR_TPG_CODE_GUICHET', NULL, 'varchar'),
     ('GRPAR_TPG_NUM_COMPT', NULL, 'varchar'), ('GRPAR_TPG_CLE_RIB', NULL, 'varchar'),
-    ('GRPAR_CENTRALISATION', CAST(CAST(0 AS bit) AS sql_variant), 'bit'), ('GRPAR_CENTRALISATION_COMPTE', NULL, 'varchar'),
     ('GRPAR_COMPTA_TYPE_COMPTA', CAST(CAST('EXPRESSO' AS varchar(20)) AS sql_variant), 'varchar');
+-- La centralisation des avocats : PROC_CENTRAVOC.sql (lot 45, joué AVANT ce jeu, ordre des noms) la pose active sur le compte central 45450000, que
+-- ses gestes lisent ; d'où le IF NOT EXISTS, comme GRPAR_ROMPU. Les gestes de ce jeu partent de cet état (onglet « Comptabilité »).
+IF NOT EXISTS (SELECT 1 FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_CENTRALISATION')
+    INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES ('GRPAR_CENTRALISATION', CAST(CAST(0 AS bit) AS sql_variant), 'bit');
+IF NOT EXISTS (SELECT 1 FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_CENTRALISATION_COMPTE')
+    INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES ('GRPAR_CENTRALISATION_COMPTE', NULL, 'varchar');
