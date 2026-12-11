@@ -744,6 +744,13 @@ function TableauLu({ champ }: { champ: ChampFicheVue }) {
 /** Ce que dit un champ que la V3 ne lit pas encore dans la base (il n'est pas dans la fiche). */
 export const NON_LU = 'Non lu dans la base par la V3'
 
+/** Des sections en CARTES (FicheSommaire.tsx) : laquelle est ouverte, l'ouvrir ou la fermer, ce qu'une carte fermee laisse lire. */
+export interface Accordeon {
+  ouverte: (titre: string) => boolean
+  basculer: (titre: string) => void
+  resume: (s: MarcheEcranVue) => string
+}
+
 /**
  * Les sections d'une fiche : en formulaire (saisies), ou en lecture (lecture = vrai). Avec la fiche LUE (fiche) : chaque
  * champ porte sa valeur de la base ; seuls ceux que l'ecrivain sait enregistrer se saisissent ; un champ absent de la
@@ -758,14 +765,43 @@ export const NON_LU = 'Non lu dans la base par la V3'
  * du plan », « Code clôture » et « À sauver » s'affichaient toujours et se saisissaient, quand la V2 les masque ou les bloque :
  * aucune regle d'affichage n'atteignait la grille (test « Sections : les regles d'affichage de la fiche RIG v2 », rouge sans elles).
  */
-export function Sections({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {} }: {
+export function Sections({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, accordeon }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture?: boolean
   fiche?: FicheVue | null
   /** Ce qui est en rouge (useErreurs) : un champ par sa cle, une section par son titre. */
   erreurs?: Erreurs | undefined
+  /** Les sections en cartes qui s'ouvrent et se ferment (FicheSommaire.tsx) ; sans lui, toutes ouvertes, comme avant. */
+  accordeon?: Accordeon | undefined
 }) {
+  const base = useId()
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}`
+  // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps. En carte (accordeon), l'en-tete est le bouton
+  // qui l'ouvre ou la ferme ; fermee, elle montre son resume, et son corps reste dans la page, cache : une saisie, un rouge ou une
+  // proposition de l'ecrivain y tient sans qu'elle soit ouverte.
+  const cadre = (s: MarcheEcranVue, i: number, enPlus: ReactNode, corps: ReactNode) => {
+    if (!accordeon) {
+      return (
+        <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
+          <header className="rig-eg-section__tete"><span className="rig-eg-section__titre">{s.titre}</span>{enPlus}</header>
+          {corps}
+        </section>
+      )
+    }
+    const ouverte = accordeon.ouverte(s.titre)
+    const resume = ouverte ? '' : accordeon.resume(s)
+    return (
+      <section key={s.titre} className={`${classeSection(s)} rig-eg-carte${ouverte ? ' rig-eg-carte--ouverte' : ''}`} aria-label={s.titre}>
+        <button type="button" className="rig-eg-section__tete rig-eg-carte__tete" aria-expanded={ouverte} aria-controls={`${base}-${i}`}
+                onClick={() => accordeon.basculer(s.titre)}>
+          <svg className="rig-eg-carte__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+          <span className="rig-eg-section__titre">{s.titre}</span>{enPlus}
+          {resume !== '' && <span className="rig-eg-carte__resume">{resume}</span>}
+        </button>
+        <div className="rig-eg-carte__corps" id={`${base}-${i}`} hidden={!ouverte}>{corps}</div>
+      </section>
+    )
+  }
   const erreurSection = (s: MarcheEcranVue) => erreurs[s.titre] ? <p className="rig-eg-section__erreur">{erreurs[s.titre]}</p> : null
   // La valeur courante d'un champ de la section : saisie, sinon lue dans la fiche.
   const courante = (s: MarcheEcranVue, libelle: string) =>
@@ -787,9 +823,7 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
   if (fiche) {
     return (
       <div className="rig-eg-sections">
-        {sections.map((s) => (
-          <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
-            <header className="rig-eg-section__tete"><span className="rig-eg-section__titre">{s.titre}</span></header>
+        {sections.map((s, i) => cadre(s, i, null, <>
             <p className="rig-eg-section__consigne">{s.consigne}</p>
             {erreurSection(s)}
             <div className="rig-champs rig-eg-champs">
@@ -813,19 +847,13 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
                                     changer={(v) => changerSuivi(s, c.libelle, v)} />
               })}
             </div>
-          </section>
-        ))}
+          </>))}
       </div>
     )
   }
   return (
     <div className="rig-eg-sections">
-      {sections.map((s) => (
-        <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
-          <header className="rig-eg-section__tete">
-            <span className="rig-eg-section__titre">{s.titre}</span>
-            {s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>}
-          </header>
+      {sections.map((s, i) => cadre(s, i, s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, <>
           <p className="rig-eg-section__consigne">{s.consigne}</p>
           {erreurSection(s)}
           {s.champs.length > 0 && (lecture ? (
@@ -845,8 +873,7 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
               ))}
             </div>
           ))}
-        </section>
-      ))}
+        </>))}
     </div>
   )
 }

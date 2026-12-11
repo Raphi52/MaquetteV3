@@ -168,3 +168,97 @@
 .rig-eg-table tr.rig-eg-ligne--erreur:focus { outline: none; }
 .rig-eg-table tr.rig-eg-ligne-erreur td { padding-top: 0; white-space: normal; }
 .rig-eg-ligne__erreur { font-size: 12px; color: var(--rig-erreur); }
+
+/* LA FICHE EN « SOMMAIRE SOMBRE » (/draft du 11/12/2026, conv-2476 : proposition 4 du tour 3 ; web/src/ecrans/formes/FicheSommaire.tsx).
+   A gauche, le sommaire des sections, habille comme le menu de gauche de RigV3 : ses jetons --rig-rail-* (rig-charte.css), panneau fonce
+   degrade en clair, noir en sombre, blanc dans « Violet pilules » -- comme le menu. Il reste en vue quand les cartes defilent (sticky dans
+   la carte .rig-lm, qui defile). A droite, sur le fond de la page, chaque section est une carte blanche qui s'ouvre et se ferme ; fermee,
+   son resume suit son titre. Couleurs par jetons du theme seulement. */
+.rig-eg-fiche {
+  display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start;
+  padding: 12px 14px;
+  background: var(--rig-fond);
+  border-top: 1px solid var(--rig-bord-faible); border-bottom: 1px solid var(--rig-bord-faible);
+}
+.rig-eg-fiche > .rig-eg-sections { padding: 0; gap: 8px; }
+
+.rig-eg-sommaire {
+  position: sticky; top: 0;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 12px 8px 10px;
+  border-radius: var(--rig-rail-rayon);
+  background: var(--rig-rail);
+  box-shadow: var(--rig-rail-ombre);
+  color: var(--rig-rail-texte-2);
+}
+.rig-eg-sommaire__kicker {
+  padding: 0 10px 6px;
+  font: 600 9.5px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--rig-or-clair);
+}
+.rig-eg-sommaire__entree {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+  padding: 6px 10px; border: 0; border-radius: 8px; background: transparent;
+  font: inherit; font-size: 12.5px; color: var(--rig-rail-texte-2); text-align: left; cursor: pointer;
+}
+.rig-eg-sommaire__entree:hover { background: color-mix(in srgb, var(--rig-rail-melange) 5%, transparent); color: var(--rig-rail-texte); }
+.rig-eg-sommaire__entree:focus-visible { outline: 2px solid var(--rig-or-clair); outline-offset: -2px; }
+.rig-eg-sommaire__titre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rig-eg-sommaire__compte { flex: none; font: 10px ui-monospace, Consolas, monospace; color: var(--rig-rail-texte-3); }
+/* La section ouverte en dernier : voile clair, texte plein, point or au bout. */
+.rig-eg-sommaire__entree--active { background: color-mix(in srgb, var(--rig-rail-melange) 9%, transparent); color: var(--rig-rail-texte); font-weight: 600; }
+.rig-eg-sommaire__entree--active .rig-eg-sommaire__compte { color: var(--rig-or-clair); }
+.rig-eg-sommaire__entree--active::after { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rig-or); }
+/* Une section qui porte un champ en rouge : un filet rouge dans le sommaire (sa carte s'ouvre d'elle-meme). */
+.rig-eg-sommaire__entree--erreur { box-shadow: inset 3px 0 0 var(--rig-erreur); }
+.rig-eg-sommaire__pied {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: 8px; padding: 8px 10px 0;
+  border-top: 1px solid var(--rig-rail-trait);
+  font-size: 10.5px; color: var(--rig-rail-texte-3);
+}
+.rig-eg-sommaire__gestes { display: flex; gap: 12px; }
+.rig-eg-sommaire__gestes button {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 11px; color: var(--rig-rail-texte-2);
+}
+.rig-eg-sommaire__gestes button:hover { color: var(--rig-rail-texte); text-decoration: underline; }
+.rig-eg-sommaire__gestes button:focus-visible { outline: 2px solid var(--rig-or-clair); outline-offset: 2px; }
+
+/* Les cartes : en-tete-bouton (chevron, titre, resume), corps cache quand la carte est fermee (attribut hidden). */
+.rig-eg-section.rig-eg-carte {
+  padding: 0;
+  background: var(--rig-surface);
+  box-shadow: inset 0 0 0 1px var(--rig-bord-faible), 0 1px 2px color-mix(in srgb, var(--rig-texte) 6%, transparent);
+}
+.rig-eg-section.rig-eg-carte.rig-eg-section--erreur { box-shadow: inset 0 0 0 1px var(--rig-erreur); }
+.rig-eg-carte__tete {
+  width: 100%; min-width: 0; padding: 10px 14px;
+  border: 0; border-radius: inherit; background: none; cursor: pointer;
+  font: inherit; color: inherit; text-align: left;
+}
+.rig-eg-carte__tete:hover { background: color-mix(in srgb, var(--rig-texte) 3%, transparent); }
+.rig-eg-carte__tete:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+.rig-eg-carte--ouverte > .rig-eg-carte__tete { padding-bottom: 4px; }
+.rig-eg-carte__chevron {
+  flex: none; width: 13px; height: 13px;
+  fill: none; stroke: var(--rig-texte-3); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .15s ease;
+}
+.rig-eg-carte--ouverte .rig-eg-carte__chevron { transform: rotate(90deg); }
+.rig-eg-carte .rig-eg-section__titre { flex: none; font-size: 13.5px; white-space: nowrap; }
+.rig-eg-carte__resume { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--rig-texte-3); }
+.rig-eg-carte__corps { padding: 0 14px 14px; }
+.rig-eg-carte__corps > .rig-eg-section__consigne { margin: 0 0 12px 21px; font-size: 11.5px; }
+.rig-eg-carte .rig-eg-champs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Fenetre etroite : le sommaire passe au-dessus des cartes, ses entrees en pastilles, sans pied ; les champs sur deux colonnes. */
+@media (max-width: 1100px) {
+  .rig-eg-carte .rig-eg-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .rig-eg-fiche { grid-template-columns: minmax(0, 1fr); }
+  .rig-eg-sommaire { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 8px; }
+  .rig-eg-sommaire__entree { width: auto; }
+  .rig-eg-sommaire__kicker, .rig-eg-sommaire__pied { display: none; }
+}

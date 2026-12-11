@@ -24,15 +24,18 @@
 // au-dessus de sa liste ; par lot, FicheParLot.tsx coche plusieurs lignes et joue le MEME geste unitaire sur chacune. fix-ok: ajout,
 // pas un correctif a l'aveugle -- lu le 04/12/2026 : le mode par lot du lot 2 ne valait que pour une Saisie (Pont/EcransGeneres/
 // Descripteur.cs, ParLot : « Sans effet hors d'une Saisie ») ; une Fiche (PROC_MMA, PROC_MDIL) ne traitait qu'un objet a la fois.
+// LE SOMMAIRE SOMBRE (/draft du 11/12/2026, conv-2476, proposition 4 du tour 3) : les sections de la fiche ouverte se montrent en cartes
+// qui s'ouvrent et se ferment, a cote d'un sommaire habille comme le menu de gauche -- FicheSommaire.tsx.
 
 import { useState } from 'react'
 import { EnteteListe, ListeModerne, PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { FicheParLot } from './FicheParLot'
+import { FicheSommaire } from './FicheSommaire'
 import { Resultats } from './Resultats'
 import { ChoixMode } from './SaisieParLot'
 import {
-  Annonce, Sections, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
+  Annonce, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
   useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type ResultatGesteVue, type Saisies,
 } from './commun'
 
@@ -160,7 +163,9 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
           : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
         {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
         {fiche && <p className="rig-eg-note" role="note">Fiche lue dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''}.</p>}
-        <Sections sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={rouges.erreurs} changer={changer} />
+        {/* Le sommaire sombre et les cartes (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere carte. */}
+        <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
+                       erreurs={rouges.erreurs} changer={changer} />
         <Annonce texte={annonce} />
         <PiedListe aide={lecture ? undefined : fiche ? 'Seuls les champs modifiés sont enregistrés.' : 'Les champs vides gardent la valeur de la base.'}>
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={lecture} onClick={enregistrer}>Enregistrer</button>
