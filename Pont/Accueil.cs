@@ -92,17 +92,18 @@ public sealed record EntreeVue(string Code, string Libelle, string Detail, bool 
 /// <param name="Panneau">Le panneau « Tuiles affichees sur l'accueil », seulement ouvert.</param>
 /// <param name="Greffe">Le greffe ouvert par la session, a cote de l'agent (« Greffe de Grenoble (3801) », lot 10) ;
 /// null en demonstration.</param>
+/// <param name="EcranParametres">Le code de l'ecran « Parametres » (scanner et imprimantes de l'agent, demande du 09/12/2026) que la
+/// roue dentee de l'entete ouvre en un clic (demande du 11/12/2026 : « faudrait des settings mais je sais pas ou mettre le bouton ») ;
+/// il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
 /// <param name="Profil">Le rond de profil, quand l'accueil n'est pas recouvert.</param>
 public sealed record EnteteVue(string Date, string Utilisateur, string? Greffe, PhraseVue Phrase, bool PanneauOuvert,
-                               PanneauTuilesVue? Panneau, ProfilVue? Profil);
+                               PanneauTuilesVue? Panneau, string EcranParametres, ProfilVue? Profil);
 /// <param name="HorsDelaiConnu">La mesure « Hors delai legal » est relevee.</param>
 /// <param name="Traites">La valeur de « Dossiers traites », null tant qu'elle n'est pas relevee.</param>
 public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int Arrivees, string? Traites);
 /// <param name="Theme">Le theme choisi ; <paramref name="Themes"/> ceux de ThemesRig. Le choix vit ICI
 /// depuis que la barre du haut ne porte plus que les onglets (19/11/2026).</param>
-/// <param name="EcranParametres">Le code de l'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026) que le panneau
-/// ouvre : il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
-public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles, string EcranParametres);
+public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
 public sealed record DispositionVue(string Id, string Titre, string Aide, bool Actif);
 
 
@@ -1302,9 +1303,9 @@ public sealed class SessionAccueil : IAsyncDisposable
                     Theme, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
                     Dispositions.Select(d => new DispositionVue(d.Id, d.Titre, d.Aide, Etat.Disposition == d.Id)).ToArray(),
                     Definitions.Where(TuileAutorisee)
-                               .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray(),
-                    EcranParametres.Code)
+                               .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray())
                 : null,
+            EcranParametres.Code,
             ctx.Recouvert ? null : Profil());
 
         var chiffres = new ChiffresVue(ChiffreDeplie, chiffreArriveesTotal,

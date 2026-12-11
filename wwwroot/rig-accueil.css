@@ -582,13 +582,6 @@
   transition: background .14s ease, color .14s ease;
 }
 .rig-tuiles-panneau__reset:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
-/* Le lien vers l'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026), au pied du panneau. */
-.rig-tuiles-panneau__parametres {
-  display: block; width: 100%; margin-top: var(--rig-esp-3); padding: 6px 8px;
-  background: none; border: 1px solid var(--rig-bord-faible); border-radius: var(--rig-radius-sm);
-  color: var(--rig-texte-2); font: inherit; text-align: left; cursor: pointer;
-}
-.rig-tuiles-panneau__parametres:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
 .rig-dispositions {
   display: flex; gap: var(--rig-esp-2); margin: var(--rig-esp-2) 0 var(--rig-esp-3);
 }

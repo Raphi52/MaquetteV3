@@ -48,8 +48,6 @@ export interface DispositionVue { id: string, titre: string, aide: string, actif
 export interface BasculeVue { id: string, libelle: string, titre: string | null, actif: boolean }
 export interface PanneauTuilesVue {
   theme: string, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[]
-  /** Le code de l'ecran « Parametres » (le scanner de l'agent), que le panneau ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
-  ecranParametres: string
 }
 export interface EnteteVue {
   date: string
@@ -57,6 +55,8 @@ export interface EnteteVue {
   phrase: PhraseVue
   panneauOuvert: boolean
   panneau: PanneauTuilesVue | null
+  /** Le code de l'ecran « Parametres » (scanner, imprimantes), que la roue dentee ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
+  ecranParametres: string
   profil: ProfilVue | null
   /** Le greffe ouvert par la session (lot 10) ; null en demonstration. */
   greffe?: string | null

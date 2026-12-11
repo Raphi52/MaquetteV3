@@ -25,7 +25,6 @@ export function panneauTuiles(partiel: Partial<PanneauTuilesVue> = {}): PanneauT
     themes: [{ code: 'clair', libelle: 'Clair' }, { code: 'sombre', libelle: 'Sombre' }],
     dispositions: [{ id: 'lateral', titre: 'Latéral', aide: 'A traiter a droite', actif: true }, { id: 'metiers', titre: 'Par métier', aide: 'un widget', actif: false }],
     tuiles: [{ id: 'alertes', libelle: 'A traiter', titre: null, actif: true }, { id: 'activite', libelle: 'Activite', titre: null, actif: false }],
-    ecranParametres: 'parametres',
     ...partiel,
   }
 }
@@ -56,7 +55,7 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
     entete: {
       date: 'jeudi 19 novembre', utilisateur: 'Raphael',
       phrase: { horsDelaiConnu: true, horsDelai: 2, arrivees: 66, traites: '4 / 11' },
-      panneauOuvert: false, panneau: null,
+      panneauOuvert: false, panneau: null, ecranParametres: 'parametres',
       profil: {
         ouvert: false, initiales: 'RV', titre: 'rvilain · Greffier (RCS) : changer de login',
         login: 'rvilain', comptes: [],

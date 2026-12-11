@@ -234,7 +234,8 @@ describe('Accueil : l\'entete', () => {
     const { container, gestes } = rendre(vue)
     expect(container.querySelector('.rig-entete__action')!.className).toBe('rig-entete__action rig-entete__action--ouvert')
     const panneau = container.querySelector('.rig-tuiles-panneau')!
-    expect(morceaux(panneau)).toEqual(['<label>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>', '<button>'])
+    // Les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
+    expect(morceaux(panneau)).toEqual(['<label>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
     expect([...panneau.querySelectorAll('.rig-disposition')].map((b) => b.className)).toEqual(['rig-disposition rig-disposition--actif', 'rig-disposition '])
     expect([...panneau.querySelectorAll('.rig-bascule')].map((b) => b.className)).toEqual(['rig-bascule rig-bascule--actif', 'rig-bascule '])
     fireEvent.click(panneau.querySelector('.rig-tuiles-panneau__reset')!)
@@ -244,17 +245,16 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
   })
 
-  // L'ecran « Parametres » (le scanner de l'agent, demande du 09/12/2026) : le dernier bouton du panneau le ferme et ouvre l'ecran,
-  // par le code que le C# donne (seul l'aiguillage nomme les codes cote page).
-  it('le panneau des tuiles ouvre l\'ecran « Parametres » par le code que lui donne le C#', () => {
+  // L'ecran « Parametres » (scanner, imprimantes ; demande du 09/12/2026) : la roue dentee de l'entete, juste avant le profil,
+  // l'ouvre en UN clic (11/12/2026), par le code que le C# donne (seul l'aiguillage nomme les codes cote page).
+  it('la roue dentee de l\'entete ouvre l\'ecran « Parametres » par le code que lui donne le C#', () => {
     const vue = vuePlan()
-    vue.entete.panneauOuvert = true
-    vue.entete.panneau = panneauTuiles({ ecranParametres: 'code-des-parametres' })
+    vue.entete.ecranParametres = 'code-des-parametres'
     const { container, gestes } = rendre(vue)
-    const lien = container.querySelector('.rig-tuiles-panneau__parametres')!
-    expect(lien.textContent).toBe('Paramètres (scanner)…')
-    fireEvent.click(lien)
-    expect(gestes()).toEqual([['fermerPanneauTuiles', null], ['ouvrir', 'code-des-parametres']])
+    const outils = [...container.querySelector('.rig-entete__outils')!.children].map((e) => e.getAttribute('aria-label') ?? e.className)
+    expect(outils).toEqual(["Reglages de l'accueil", 'Signaler un défaut', 'Paramètres', 'rig-profil-ancre'])
+    fireEvent.click(container.querySelector('[aria-label="Paramètres"]')!)
+    expect(gestes()).toEqual([['ouvrir', 'code-des-parametres']])
   })
 
   // Le theme etait dans un panneau de la barre du haut : depuis le 19/11/2026
