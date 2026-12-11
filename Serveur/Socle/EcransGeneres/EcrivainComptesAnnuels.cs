@@ -460,7 +460,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         {
             var (lue, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier, s.Evenement, ct);
             if (lue is null) return IssueGeste.Refuser(refusBodacc!);
-            annonce = lue;
+            // L'adresse du siege de l'annonce d'un DCA : celle de l'ETABLISSEMENT REFERENT (ActionRcs.AddBodaccDCA, ActionRcs.cs:343, FT 14179 :
+            // DossierRCS.EtablissementReferent -- le siege, ou pour une societe etrangere ou un dossier de type 2 le premier etablissement du
+            // ressort, DossierRCS.cs:868-940 ; DestinataireDossierV2.ReferentAsync). BodaccV2 garde le siege pour les autres annonces.
+            // fix-ok: reprise Opus du lot 4 (lot 47 du plan-0b5d53ce, 11/12/2026) -- BodaccV2 nommait NON REPRIS « l'etablissement premier
+            // du ressort d'une societe etrangere ou d'un dossier de type 2 » ; seul AddBodaccDCA le pose dans RIG v2.
+            annonce = lue with { AdresseSiege = await DestinataireDossierV2.AdresseReferentAsync(geste, dossier.Id, ct) };
         }
 
         // L'exercice : dates limites (DossierRCS.cs:212-216, ETP_EXERCICES.cs:390-393).

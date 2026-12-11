@@ -27,8 +27,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
 /// la base, INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, InfoGreffe), a defaut celui de sa reprise V3 (commun.Reprise) -- CodeGreffeAsync,
 /// seule lecture du code greffe des ecrans (decision du lot 47 du plan-0b5d53ce). Le descriptif d'un DCA : DescriptifDca.
-/// NON REPRIS (nomme) : l'etablissement « premier du ressort » d'une societe etrangere ou d'un dossier de type 2 (IsSiegeEtranger, isType1) --
-/// la V3 prend le siege.
+/// L'ADRESSE DU SIEGE : le premier siege (SPM, HRM) ; le DCA la remplace par celle de l'etablissement referent (ActionRcs.cs:343 : le seul
+/// avis de RigMetier qui la pose, EcrivainComptesAnnuels via DestinataireDossierV2.ReferentAsync -- le premier etablissement du ressort
+/// d'une societe etrangere ou d'un dossier de type 2).
 /// </summary>
 internal static class BodaccV2
 {
