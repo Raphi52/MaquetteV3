@@ -153,6 +153,33 @@ internal sealed record BancRechercheReseau(Action<bool, string> Verifier)
                    && c4 == 1 && e4 == "le pilote est installé, mais son service n'a pas créé la source de 10.0.0.1 en 1 s.",
                 $"script : l'installateur echoue -> son code ; la source ne vient pas -> le dit, au bout de l'attente ({e3} / {e4})");
 
+            // Le service Canon met de cote le .ini d'un scanner qu'il ne joint pas : il le renomme « <adresse>.ini.offline » (mesure le
+            // 11/12/2026 sur le poste d'Amitel, DR-S150 eteint, juste apres l'installation de son pilote). Le script le dit aussitot, et
+            // retire un .offline reste d'un essai precedent avant d'ecrire le .ini (sinon il le prendrait pour une mise de cote neuve).
+            var reseauBanc = Path.Combine(dossier, "reseau");
+            var iniBanc = Path.Combine(reseauBanc, "10.0.0.1.ini");
+            File.WriteAllText(iniBanc + ".offline", "essai precedent");
+            var twain5 = Directory.CreateDirectory(Path.Combine(dossier, "twain5")).FullName;
+            var (c5, e5o) = await Jouer(FauxSetup("pilote5.cmd", twain5, source: true, 0), twain5);
+            Exiger(c5 == 0 && !File.Exists(iniBanc + ".offline") && File.Exists(iniBanc),
+                $"script : un .offline d'un essai precedent -> retire, le .ini ecrit, la source vue -> code 0 ({c5} ; {e5o})");
+            File.Delete(iniBanc);
+            using var finService = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var fauxService = Task.Run(async () =>
+            {
+                while (!finService.IsCancellationRequested)
+                {
+                    if (File.Exists(iniBanc)) { await Task.Delay(100); File.Move(iniBanc, iniBanc + ".offline", overwrite: true); return true; }
+                    await Task.Delay(50);
+                }
+                return false;
+            });
+            var twain6 = Directory.CreateDirectory(Path.Combine(dossier, "twain6")).FullName;
+            var (c6, e6o) = await Jouer(FauxSetup("pilote6.cmd", twain6, source: false, 0), twain6, attente: 20);
+            Exiger(await fauxService && c6 == 1
+                   && e6o == "le service du pilote Canon n'a pas joint le scanner 10.0.0.1 et l'a mis de côté : vérifiez qu'il est allumé, puis recliquez « Installer le pilote ».",
+                $"script : le service met le .ini de cote (.offline) -> le dit aussitot, pas au bout de l'attente ({c6} ; {e6o})");
+
             // Ce que l'ecran dit de chaque issue, le lanceur simule : le script recu, le modele et la serie qu'il porte.
             var scripts = new List<string>();
             InstallationImprimante.Lanceur lancer(int code, string? erreur = null) => (script, _) =>

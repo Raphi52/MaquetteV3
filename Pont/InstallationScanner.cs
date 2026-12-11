@@ -142,6 +142,9 @@ public static partial class InstallationScanner
     /// <summary>
     /// Le script PowerShell, joue en administrateur : le pilote s'il manque (<paramref name="setup"/> en silencieux), le fichier
     /// <paramref name="ini"/> du scanner, le service demarre, puis la source du scanner attendue <paramref name="attente"/> secondes.
+    /// Le service met de cote le fichier d'un scanner qu'il ne joint pas en le renommant « &lt;adresse&gt;.ini.offline » (mesure le
+    /// 11/12/2026, DR-S150 eteint, juste apres l'installation de son pilote ; recliquer l'a fait passer) : le script retire un tel
+    /// fichier reste d'un essai precedent avant d'ecrire le sien, et le dit des qu'il reparait au lieu d'attendre la fin du delai.
     /// Une erreur est ecrite dans <paramref name="sortie"/> (la fenetre d'administrateur ne rend pas sa sortie) et rend 1.
     /// <paramref name="twain"/>, <paramref name="reseau"/> : les dossiers de Windows par defaut, des dossiers jetables au banc ;
     /// <paramref name="service"/> vide : aucun service a voir (le banc).
@@ -165,11 +168,14 @@ public static partial class InstallationScanner
               }
               $reseau = {{dossierReseau}}
               [void][IO.Directory]::CreateDirectory($reseau)
+              $miseDeCote = Join-Path $reseau {{L(adresse + ".ini.offline")}}
+              if (Test-Path -LiteralPath $miseDeCote) { Remove-Item -LiteralPath $miseDeCote -Force }
               [IO.File]::WriteAllText((Join-Path $reseau {{L(adresse + ".ini")}}), {{L(ini)}}, [Text.Encoding]::ASCII)
               if ($service -ne '' -and (Get-Service -Name $service).Status -ne 'Running') { Start-Service -Name $service }
               $source = Join-Path $twain {{L($"{principale}.{adresse}.ds")}}
               $fin = [DateTime]::Now.AddSeconds({{attente}})
               while (-not (Test-Path -LiteralPath $source)) {
+                if (Test-Path -LiteralPath $miseDeCote) { throw "le service du pilote Canon n'a pas joint le scanner {{adresse}} et l'a mis de côté : vérifiez qu'il est allumé, puis recliquez « Installer le pilote »." }
                 if ([DateTime]::Now -gt $fin) { throw "le pilote est installé, mais son service n'a pas créé la source de {{adresse}} en {{attente}} s." }
                 Start-Sleep -Milliseconds 500
               }
