@@ -51,13 +51,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     du montant saisi (par défaut le TTC de la facture), ventilé sur l'affaire et le client de la facture (EcritureEncaissements.
 ///     EcrireAsync, réutilisé). Sans mode, rien n'est encaissé : la facture reste due sur le COMPTE du client (un client en compte la
 ///     règle sur son relevé) ;
-///   - LES REFUS NON FACTURÉS du dossier, et les réclamations faites sur eux (RECLAMATION_REFUS_A_FACTURER : DossierRCS.RefusNonFactures,
-///     DossierRCS.cs:1755-1758 ; leurs articles, ReclamationRefusAFacturer.cs:145-196), ajoutés quand l'agent coche « Ajout frais refus »
-///     (PROC_DCA.cs:1920-1925), suivis des articles que le processus y joint (le DCA : un article de dépôt par exercice, PROC_DCA.cs:
-///     1927-1936) ; « Ajout frais réclamation » vise les réclamations de la demande validée (ReclamationsNonFacturees, :1749-1751), que la
-///     demande neuve de la V3 n'a pas (PROC_DCA.cs:1940-1950 : refusé au champ, voir PreparerAsync). DÈS QUE LA FACTURE EXISTE, ces refus
-///     et réclamations portent son numéro, case cochée OU NON (ETP_EXERCICES.cs:684-697 : « l'utilisateur a voulu ignorer les précédents
-///     frais [...] il ne faut plus les reproposer »).
+///   - LES FRAIS DE RÉCLAMATION ET DE REFUS (FacturationDca.GetArticlesReclamEtRefusNonFactures, RigMetier\DCA\FacturationDca.cs:444-477) :
+///     « Ajout frais refus » coché, les REFUS NON FACTURÉS du dossier et les réclamations faites sur eux (RECLAMATION_REFUS_A_FACTURER :
+///     DossierRCS.RefusNonFactures, RigMetier\_Dossier\DossierRCS.cs:1760-1763 ; leurs articles, ReclamationRefusAFacturer.cs:152-207), sinon
+///     les frais d'UN refus que calcule le processus (le DCA : GetArticlesRefus, FacturationDca.cs:367-382) ; « Ajout frais réclamation »
+///     coché, les RÉCLAMATIONS NON FACTURÉES DE LA DEMANDE (ReclamationsNonFacturees, DossierRCS.cs:1754-1756), sinon -- hors INPI -- les
+///     frais d'UNE réclamation (GetArticlesReclamation, :403-415). RIG v2 coche ces cases d'office quand il a des frais à reprendre
+///     (OPE_ACTES.cs:184-201) : « Vérifier » les propose cochées. DÈS QUE LA FACTURE EXISTE, ces refus et réclamations portent son numéro,
+///     case cochée OU NON (ETP_EXERCICES.cs:684-699 : « l'utilisateur a voulu ignorer les précédents frais [...] il ne faut plus les
+///     reproposer »).
 /// LES ARTICLES SONT MONTRÉS ET MODIFIABLES COMME DANS LE TABLEAU DE FACTURATION DE RIG v2 : « Vérifier » (contrôles passés) les pose dans
 /// « Facturation › Articles », un par ligne -- « code [x quantité] · libellé · prix HT · TVA · TTC [· commentaire : texte] », la
 /// composition d'un titre en lignes « ↳ » -- avec le client proposé et le total (GesteEnCours.Proposer et Calculer, ResultatGeste.
@@ -267,8 +269,10 @@ internal static class FacturationV2
     /// première écriture, décision du lot 1 du plan-0b5d53ce) : les articles saisis, le client et le client d'expédition, les articles
     /// tarifés à la date de référence (<paramref name="calcules"/> : ceux du processus ; les saisis les remplacent), l'encaissement.
     /// Rend ce qui est retenu, ou l'erreur du champ (rien n'est écrit). <paramref name="inpi"/> : la demande vient de l'INPI.
-    /// <paramref name="avecFraisRefus"/> : les articles que le processus joint aux frais des refus quand « Ajout frais refus » est coché
-    /// (le DCA : un article de dépôt par exercice, PROC_DCA.cs:1927-1936) ; null, aucun.
+    /// <paramref name="fraisUnRefus"/> et <paramref name="fraisUneReclamation"/> : les frais d'UN refus et d'UNE réclamation que le processus
+    /// calcule (le DCA : FacturationDca.GetArticlesRefus et GetArticlesReclamation), facturés case cochée quand le dossier n'a pas de refus non
+    /// facturé ou la demande <paramref name="idDemandeEnCours"/> pas de réclamation non facturée ; null : la case est refusée dans ce cas.
+    /// <paramref name="casesInpi"/> : une demande de l'INPI dont RIG v2 masque les deux cases (PROC_DCA.cs:428-434).
     /// </summary>
     // fix-ok: ajout, pas un correctif (lot 9, plan-0b5d53ce, 03/12/2026) -- la requête et le suivi d'une IP passent par l'étape Facturation
     // (articles visibles et modifiables, comme un dépôt) : une IP n'a pas d'entité RCS (entite null) ; son client proposé est celui du
@@ -276,9 +280,15 @@ internal static class FacturationV2
     // FacturerInstanceAsync (section 4, lot 5).
     // fix-ok: ajout, pas un correctif (lot 8, plan-0b5d53ce, 03/12/2026) -- la facture d'un dépôt sur une procédure collective : sans entité
     // RCS, le client proposé est le compte PC de la procédure (clientParDefaut), et son tiers payeur est posé par EcritureFactures.
+    // fix-ok: reprise Opus du lot 3 (lot 47 du plan-0b5d53ce, 11/12/2026) -- cause lue dans RIG v2 : FacturationDca.GetArticlesReclamEtRefusNonFactures
+    // (RigMetier\DCA\FacturationDca.cs:444-477) facture, case cochee SANS refus non facture, les frais d'UN refus (GetArticlesRefus, :367-382) et,
+    // sans reclamation non facturee de la demande, ceux d'UNE reclamation (GetArticlesReclamation, :403-415) ; la V3 refusait ces deux cas, et
+    // ajoutait a tort un article de depot (26-50) APRES les refus non factures (avecFraisRefus), que RIG v2 ne met que dans les frais d'UN refus.
     internal static async Task<(Preparation? Preparation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? entite,
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
-        IReadOnlyList<ArticleDemande>? avecFraisRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null)
+        IReadOnlyList<ArticleDemande>? fraisUnRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
+        IReadOnlyList<ArticleDemande>? fraisUneReclamation = null, int? idDemandeEnCours = null, bool casesInpi = false,
+        IReadOnlyList<ArticleDemande>? apresFrais = null)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -313,39 +323,72 @@ internal static class FacturationV2
         // Les articles : ceux du tableau, sinon les calculés plus les refus non facturés cochés, TARIFÉS (Facture.ConvertArticleDataToArticleUtilise).
         var fraisReclamation = Coche(geste.Valeur(Etape, ChampFraisReclamation));
         var fraisRefus = Coche(geste.Valeur(Etape, ChampFraisRefus));
-        // Les refus non facturés du dossier sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-697) ;
-        // leurs frais, et les articles que le processus y joint (PROC_DCA.cs:1920-1936 : les refus, puis un article de dépôt par exercice),
-        // ne sont facturés que case cochée.
+        // Une demande de l'INPI (PROC_DCA.cs:428-434, <paramref name="casesInpi"/>) : RIG v2 MASQUE les deux cases, facture toujours les
+        // réclamations de la demande et jamais les refus non facturés du dossier.
+        if (casesInpi && fraisRefus)
+            return (null, Erreur(ChampFraisRefus, "Cette demande vient de l'INPI : RIG v2 masque « Ajout frais refus » et n'y facture pas les refus non " +
+                                                  "facturés du dossier ; décochez la case."));
+        if (casesInpi) fraisReclamation = true;
+        // Les refus non facturés du dossier, et les réclamations non facturées de la demande en cours (ReclamationsNonFacturees,
+        // DossierRCS.cs:1754-1756), sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-699) ; leurs
+        // frais ne sont facturés que case cochée.
         // Une entité judiciaire (entite null : une IP, une procédure collective) n'a ni refus ni réclamation RCS.
         var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
-        List<ArticleDemande> frais = fraisRefus ? [.. fraisDesRefus, .. avecFraisRefus ?? []] : [];
+        var (fraisDesReclamations, reclamationsFacturees) = entite is null || idDemandeEnCours is not { } enCours
+            ? ([], []) : await ReclamationsNonFactureesAsync(geste, entite, enCours, ct);
+        fraisFactures = [.. reclamationsFacturees, .. fraisFactures];
+        // RIG v2 coche d'office les cases quand il y a des frais à reprendre (OPE_ACTES.TestFacturerRefus et TestFacturerReclamation,
+        // ETP_EXERCICES\OPE_ACTES.cs:184-201 : un montant non nul, sans refus en dématérialisé ; une demande réclamée, FT 15369,
+        // PROC_DCA.cs:709-712) : « Vérifier » propose la case cochée, que l'agent décoche s'il ne veut pas de ces frais.
+        if (entite is not null && !casesInpi)
+        {
+            if (fraisDesRefus.Count > 0 && codeProcessus != "DCADEMAT" && Saisi(geste, ChampFraisRefus).Length == 0) geste.Proposer(Etape, ChampFraisRefus, "oui");
+            if (fraisDesReclamations.Count > 0 && Saisi(geste, ChampFraisReclamation).Length == 0) geste.Proposer(Etape, ChampFraisReclamation, "oui");
+        }
+        // L'ordre de RIG v2 (GetArticlesReclamEtRefusNonFactures, FacturationDca.cs:448-466) : les refus d'abord -- les refus non facturés
+        // du dossier, sinon les frais d'UN refus calculés par le processus (<paramref name="fraisUnRefus"/>) --, puis les réclamations --
+        // celles de la demande, sinon (hors INPI, « l'événement attendu détail s'en occupe ») les frais d'UNE réclamation
+        // (<paramref name="fraisUneReclamation"/>).
+        List<ArticleDemande> frais = [];
         // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (refus DAS D2607700078, facture
         // 26-018282) : les frais d'un depot d'actes sont 21-RCDASREJ et 21-RCDASRET, pas ceux du DCA. Le depot d'actes
         // (PROC_DAS._GetArticlesReclamEtRefusNonFactures, PROC_DAS.cs:964-994) : case cochee sans refus non facture du dossier, RIG v2 facture
         // les frais d'UN refus ; case « réclamation » cochee, ceux d'UNE reclamation -- 21-RCDASRET ou 21-RCDASREJ au nom du dossier, et la
         // lettre (ToolsRcs.GetArticlesPostaux, ToolsRcs.cs:157-163 : 806 en recommande -- DAS_REFUS_LRAR, DAS_RECLAM_LRAR --, sinon 801).
         var das = codeProcessus == "DAS";
-        if (das && fraisRefus && fraisDesRefus.Count == 0)
-            frais.AddRange([new ArticleDemande("21-RCDASRET", 1, entite?.Designation),
-                            new ArticleDemande(await ReglageAsync(geste, "DAS_REFUS_LRAR", ct) == "1" ? "806" : "801", 1)]);
-        if (das && fraisReclamation)
-            frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite?.Designation),
-                            new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
-        // PROC_DCA.cs:1940-1950 : « Ajout frais réclamation » facture les réclamations non facturées DE LA DEMANDE (ReclamationsNonFacturees,
-        // DossierRCS.cs:1749-1751), sinon les frais d'UNE réclamation (_ArticlesReclamation, PROC_DCA.cs:390-412). La demande que la V3 valide
-        // est neuve : aucune réclamation ne lui est rattachée -- celles faites sur un refus non facturé du dossier sont des refus non facturés
-        // (RefusNonFactures, :1755-1758), elles entrent avec « Ajout frais refus ». Les frais d'une réclamation, la V3 ne les calcule pas et
-        // le dit au champ, jamais en silence : l'agent les saisit dans « Articles », comme au tableau de facturation.
-        if (!das && fraisReclamation)
-            return (null, Erreur(ChampFraisReclamation, "la demande enregistrée ici est neuve : aucune réclamation ne lui est rattachée (celles faites sur un " +
-                                                        "refus non facturé du dossier entrent avec « Ajout frais refus »). Les frais d'une réclamation (21-RCDCAREC " +
-                                                        "et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et saisissez " +
-                                                        "ces articles dans « Articles »."));
-        // PROC_DCA.cs:1920-1925 : case cochée SANS refus non facturé, RIG v2 facture les frais d'UN refus (_ArticlesRefus, :334-388).
-        if (!das && fraisRefus && fraisFactures.Count == 0)
-            return (null, Erreur(ChampFraisRefus, "aucun refus non facturé n'est enregistré pour ce dossier : les frais d'un refus (21-RCDCARET, le " +
-                                                  "dépôt refusé et sa lettre), que RIG v2 ajoute alors, ne sont pas calculés par la V3 ; décochez la case et " +
-                                                  "saisissez ces articles dans « Articles »."));
+        if (das)
+        {
+            if (fraisRefus) frais.AddRange(fraisDesRefus);
+            if (fraisRefus && fraisDesRefus.Count == 0)
+                frais.AddRange([new ArticleDemande("21-RCDASRET", 1, entite?.Designation),
+                                new ArticleDemande(await ReglageAsync(geste, "DAS_REFUS_LRAR", ct) == "1" ? "806" : "801", 1)]);
+            if (fraisReclamation)
+                frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite?.Designation),
+                                new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
+        }
+        else
+        {
+            if (fraisRefus)
+            {
+                if (fraisDesRefus.Count > 0) frais.AddRange(fraisDesRefus);
+                else if (fraisUnRefus is not null) frais.AddRange(fraisUnRefus);
+                else
+                    return (null, Erreur(ChampFraisRefus, "aucun refus non facturé n'est enregistré pour ce dossier, et ce dépôt ne calcule pas les frais " +
+                                                          "d'un refus dans la V3 ; décochez la case et saisissez ces articles dans « Articles »."));
+            }
+            if (fraisReclamation)
+            {
+                if (fraisDesReclamations.Count > 0) frais.AddRange(fraisDesReclamations);
+                else if (inpi) { } // FacturationDca.cs:460-462 : une demande de l'INPI, rien (son événement attendu porte ces frais).
+                else if (fraisUneReclamation is not null) frais.AddRange(fraisUneReclamation);
+                else
+                    return (null, Erreur(ChampFraisReclamation, "aucune réclamation non facturée n'est rattachée à cette demande, et ce dépôt ne calcule pas " +
+                                                                "les frais d'une réclamation dans la V3 ; décochez la case et saisissez ces articles dans « Articles »."));
+            }
+        }
+        // Les articles que le processus met APRÈS les frais des cases (<paramref name="apresFrais"/> : le refus facturé du DCA, dont
+        // PROC_DCA.DoGenererLesArticles ajoute les frais après GetArticlesTous, PROC_DCA.cs:1785-1796).
+        if (apresFrais is not null) frais.AddRange(apresFrais);
         var boiteAuGreffe = await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
         // Le tableau tel que l'agent l'a laissé REMPLACE les articles calculés, frais des refus compris : « Vérifier » les y a posés, les
         // rajouter les facturerait deux fois. Vide : les articles calculés, puis les frais des refus (GetArticlesTous, PROC_DCA.cs:1962-1966).
@@ -837,9 +880,7 @@ internal static class FacturationV2
     internal static async Task<(List<ArticleDemande> Articles, List<int> Lignes)> RefusNonFacturesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
         string codeProcessus, CancellationToken ct)
     {
-        var articles = new List<ArticleDemande>();
-        var lignes = new List<int>();
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return (articles, lignes);
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return ([], []);
         var colonne = entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC";
         var lues = new List<(int Id, string Etat, DateTime Date, string Mode, int Demande)>();
         await using (var r = await geste.LireAsync($"""
@@ -854,7 +895,50 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
             while (await r.ReadAsync(ct))
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
-        var das = codeProcessus == "DAS";
+        return (await ArticlesReclamRefusAsync(geste, lues, codeProcessus == "DAS", ct), [.. lues.OrderBy(l => l.Etat == "N" ? 0 : 1).Select(l => l.Id)]);
+    }
+
+    /// <summary>
+    /// Les réclamations non facturées de la DEMANDE EN COURS (DossierRCS.ReclamationsNonFacturees, RigMetier\_Dossier\DossierRCS.cs:1754-1756) :
+    /// les lignes de RECLAMATION_REFUS_A_FACTURER du dossier en état « N » de cette demande et de son code processus -- RIG v2 ne regarde pas
+    /// leur numéro de facture, la V3 non plus. « Ajout frais réclamation » les facture (FacturationDca.GetArticlesReclamEtRefusNonFactures,
+    /// RigMetier\DCA\FacturationDca.cs:456-458 ; leurs articles : ReclamationRefusAFacturerExtended.Articles, comme les réclamations des refus
+    /// non facturés) ; case cochée ou non, la facture leur donne son numéro (ETP_EXERCICES.cs:693-697). Lu AVANT toute écriture.
+    /// </summary>
+    internal static async Task<(List<ArticleDemande> Articles, List<int> Lignes)> ReclamationsNonFactureesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
+        int idDemande, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return ([], []);
+        var colonne = entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC";
+        var lues = new List<(int Id, string Etat, DateTime Date, string Mode, int Demande)>();
+        string code = "";
+        await using (var r = await geste.LireAsync($"""
+            SELECT x.RRAFA_ID_RRAFA, x.RRAFA_CODE_ETAT, x.RRAFA_DATE_CREATION, ISNULL(RTRIM(x.RRAFA_MODE_ENVOI), ''), x.RRAFA_ID_DMND, RTRIM(d.DMND_CODE_PROSS)
+            FROM v2.RECLAMATION_REFUS_A_FACTURER AS x JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = x.RRAFA_ID_DMND
+            WHERE x.{colonne} = @e AND x.RRAFA_CODE_ETAT = 'N' AND x.RRAFA_ID_DMND = @d AND x.RRAFA_CODE_PROSS = d.DMND_CODE_PROSS
+            ORDER BY x.RRAFA_ID_RRAFA
+            """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@d", idDemande)))
+            while (await r.ReadAsync(ct))
+            {
+                lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
+                code = r.GetString(5);
+            }
+        return (await ArticlesReclamRefusAsync(geste, lues, code == "DAS", ct), [.. lues.Select(l => l.Id)]);
+    }
+
+    /// <summary>
+    /// Les articles des réclamations et refus à facturer (ReclamationRefusAFacturerExtended.Articles, RigMetier\ActionRcs\ReclamationRefusAFacturer.cs:
+    /// 152-207), les réclamations d'abord : 21-RCDCAREC de sa date (« le &lt;date&gt; »), plus en dématérialisé 902 -- ou, si la demande réclamée
+    /// vient de l'INPI, 801 seulement quand DEMAT_EDITER_COURRIER_RECLAMATION vaut 1 -- et en lettre simple 801 ; puis les refus : 21-RCDCARET
+    /// de sa date, plus 804 en lettre simple ou 809 en recommandé, SAUF si le greffe ne reporte pas les frais d'envoi d'un refus non facturé
+    /// (DCA_REFUS_NON_FACTURE_SANS_FRAIS_ENVOI = 1, fiche 2694 : FacturationDca.GetArticlesRefusNonFactures, FacturationDca.cs:424-431). Le
+    /// dépôt d'actes a les siens (ArticlesDAS, :238-287, lot 6).
+    /// </summary>
+    private static async Task<List<ArticleDemande>> ArticlesReclamRefusAsync(GesteEnCours geste,
+        IReadOnlyList<(int Id, string Etat, DateTime Date, string Mode, int Demande)> lues, bool das, CancellationToken ct)
+    {
+        var articles = new List<ArticleDemande>();
+        var reporterFraisEnvoi = das || await ReglageAsync(geste, "DCA_REFUS_NON_FACTURE_SANS_FRAIS_ENVOI", ct) != "1";
         foreach (var l in lues.Where(l => l.Etat == "N"))
         {
             var titre = das ? "21-RCDASREJ" : "21-RCDCAREC";
@@ -868,18 +952,16 @@ internal static class FacturationV2
                     articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, "801", l.Date, ct) ?? "801", 1));
             }
             else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1));
-            lignes.Add(l.Id);
         }
         foreach (var l in lues.Where(l => l.Etat == "O"))
         {
             var titre = das ? "21-RCDASRET" : "21-RCDCARET";
             articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, titre, l.Date, ct) ?? titre, 1, $"le {l.Date:dd/MM/yyyy}"));
             if (das) { if (l.Mode == "LRAR") articles.Add(new ArticleDemande("806", 1)); else if (l.Mode == "LS") articles.Add(new ArticleDemande("801", 1)); else if (l.Mode == "D") articles.Add(new ArticleDemande("902", 1)); }
-            else if (l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
-            else if (l.Mode == "LRAR") articles.Add(new ArticleDemande("809", 1));
-            lignes.Add(l.Id);
+            else if (reporterFraisEnvoi && l.Mode == "LS") articles.Add(new ArticleDemande("804", 1));
+            else if (reporterFraisEnvoi && l.Mode == "LRAR") articles.Add(new ArticleDemande("809", 1));
         }
-        return (articles, lignes);
+        return articles;
     }
 
     /// <summary>Demande.IsInpi (Demande.cs:2854-2858) : la démat de la demande vient de l'INPI -- pour un DCA, sa ligne DEMAT_DCA dont
@@ -924,9 +1006,8 @@ internal static class FacturationV2
         var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture);
         if (facture is null) return (null, null, refus);
 
-        // Les refus et réclamations non facturés du dossier (RRAFA_NUMERO_FACTURE), case « Ajout frais refus » cochée ou non
-        // (PROC_DCA.DoAfterSauveBeforeOperation, ETP_EXERCICES.cs:684-697 : RefusNonFactures, plus les réclamations de la demande --
-        // ReclamationsNonFacturees, aucune ici : la demande est créée par ce geste).
+        // Les réclamations non facturées de la demande et les refus non facturés du dossier (RRAFA_NUMERO_FACTURE), cases cochées ou non
+        // (ETP_EXERCICES.DoAfterSauveBeforeOperation, ETP_EXERCICES.cs:684-699 : ReclamationsNonFacturees puis RefusNonFactures).
         foreach (var ligne in p.FraisFactures)
             await geste.EcrireAsync("UPDATE v2.RECLAMATION_REFUS_A_FACTURER SET RRAFA_NUMERO_FACTURE = @f WHERE RRAFA_ID_RRAFA = @id", ct,
                 new SqlParameter("@f", facture.Numero), new SqlParameter("@id", ligne));

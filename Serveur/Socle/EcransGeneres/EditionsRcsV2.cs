@@ -38,11 +38,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (LibelleSource, DemandeEdition.cs:3350-3366) --, les numeros (DMNED_LES_NUMEROS, :1449-1635), et L'ORDRE : les editions d'un meme
 ///     client ensemble, dans l'ordre ou la procedure les genere, puis les documents internes (CPM : lettre d'envoi et certificat au client
 ///     d'expedition 433266, puis la facture au client 555832 ; NVO RH, un seul client : lettre d'envoi, facture, certificat) ;
-///   - l'agent DECOCHE dans ce tableau ce qu'il ne veut pas produire : la V3 a une case « Sans ... » par edition dans l'etape « Éditions »
-///     (EditionPrevue.Case), lue par Retenues.
+///   - l'agent RETIRE de ce tableau ce qu'il ne veut pas produire, ou en CHANGE le destinataire : la V3 pose le tableau dans l'etape
+///     « Éditions » (ChampTableau, repasse du lot 47 : ProposerTableau, ControlerTableauAsync, Retenues) ; un ecran qui ne l'a pas encore garde
+///     une case « Sans ... » par edition (EditionPrevue.Case), lue par Retenues.
 /// NON REPRIS (nommes) : DMNED_PARAMETRE_GENERATION, le XML des parametres que le service d'edition fabrique s'il manque (comme EditionsV2) ;
 /// le groupe d'impression et l'imprimante que la validation du tableau attribue (ValiderNumGroupeParImprimante : la demande reste sans
-/// groupe, comme celles d'EditionsEvenementV2) ; la case « imprimer » du tableau (l'impression est celle du parametre) ; l'envoi par
+/// groupe, comme celles d'EditionsEvenementV2) ; les cases « Imprimer », « Nombre d'exemplaires », « Affichage avant impression » d'un
+/// document du tableau (TabEditLot2Document.Designer.cs:52-151 : la V3 garde celles du parametre et de la procedure) ; l'envoi par
 /// courriel des demandes INPI (PROC_DCA.cs:1206-1235 : la V3 ne recoit pas de demande INPI). LA VISUALISATION d'un document produit (lot 5 :
 /// EditionsV2.DocumentAsync, route RoutesEcransGeneres.DocumentEdition, Pont/EcranGenereEditions.cs) : il n'existe qu'apres le passage du
 /// service d'edition (DMNED_NUM_DOCUMENT_EDITION, un document de GED_RIG) ; RIG v2 le montre par Word (Document.AffichageByIdDemandeEdition
@@ -145,9 +147,14 @@ internal static class EditionsRcsV2
 
     internal static bool Coche(string? valeur) => valeur is "true" or "1" or "oui" or "Oui";
 
-    /// <summary>Les editions que l'agent n'a pas decochees (case « Sans ... » de l'etape « Éditions »).</summary>
+    /// <summary>Les editions que l'agent n'a pas decochees (case « Sans ... » de l'etape « Éditions ») ni retirees du tableau des editions
+    /// (<see cref="ChampTableau"/> : une edition sans impression, absente du tableau de RIG v2 -- IsEditionAbsenteDuTableau, PROC_DCA.cs:1301,
+    /// :1306-1311 --, reste).</summary>
     internal static IEnumerable<EditionPrevue> Retenues(GesteEnCours geste, IEnumerable<EditionPrevue> prevues)
-        => prevues.Where(p => !Coche(geste.Valeur(Etape, p.Case)));
+    {
+        var codes = Tableau(geste)?.Select(l => l.Code).ToHashSet(StringComparer.Ordinal);
+        return prevues.Where(p => !Coche(geste.Valeur(Etape, p.Case)) && (codes is null || p.Type == TypeEdition.Aucune || codes.Contains(p.Parametre)));
+    }
 
     /// <summary>
     /// La file differee du client d'expedition (PROC_DCA._GetFileDiffereeClientExpedition, PROC_DCA.cs:1484-1499 ; la meme regle dans
@@ -217,8 +224,10 @@ internal static class EditionsRcsV2
     /// cocher valide le depot sans cette edition). Les destinataires, eux, se lisent apres la facture (le client divers qu'elle cree
     /// n'existe qu'alors).
     /// </summary>
+    // fix-ok: repasse du lot 47 (11/12/2026) -- un ecran qui a le TABLEAU des editions (ChampTableau) n'a plus de case « Sans ... » : le refus
+    // d'un parametre absent se met sur le tableau, dont l'agent retire la ligne (parametre <paramref name="tableau"/>).
     internal static async Task<(IReadOnlyDictionary<string, ParametreLu>? Parametres, IssueGeste? Refus)> ParametresAsync(GesteEnCours geste,
-        IEnumerable<EditionPrevue> retenues, CancellationToken ct)
+        IEnumerable<EditionPrevue> retenues, CancellationToken ct, bool tableau = false)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
@@ -227,7 +236,10 @@ internal static class EditionsRcsV2
         {
             var code = prevue.Parametre;
             if (lus.ContainsKey(code)) continue;
-            IssueGeste Absent() => IssueGeste.Refuser(IssueGeste.Champ(Etape, prevue.Case, ParametreAbsent(code, prevue.Case)));
+            IssueGeste Absent() => tableau
+                ? IssueGeste.Refuser(IssueGeste.Champ(Etape, ChampTableau, $"Le paramètre d'édition « {code} » n'existe pas dans la base du greffe : RIG v2 ne peut pas " +
+                                                                           $"générer cette édition. Retirez sa ligne du tableau des éditions pour valider sans elle."))
+                : IssueGeste.Refuser(IssueGeste.Champ(Etape, prevue.Case, ParametreAbsent(code, prevue.Case)));
             if (colonnes.Count == 0) return (null, Absent());
             string libelle, typeGeneration;
             bool numeroLrar;
@@ -299,6 +311,8 @@ internal static class EditionsRcsV2
     internal static async Task<IReadOnlyList<EditionEcrite>> EcrireAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs? dossier,
         IReadOnlyList<EditionPrevue> editions, IReadOnlyDictionary<string, ParametreLu> parametres, string file, CancellationToken ct)
     {
+        // Les destinataires que l'agent a remplaces dans le tableau des editions (ChampTableau), controles avant toute ecriture.
+        editions = await DestinatairesDuTableauAsync(geste, editions, ct);
         var infos = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
         var partages = new Dictionary<(string, int), int>();
         var ecrites = new List<EditionEcrite>();
@@ -360,6 +374,146 @@ internal static class EditionsRcsV2
                 { Recommandee = p.LettreRecommandee is not null, NumeroLrar = numeroLrar });
         }
         return ecrites;
+    }
+
+    // ------------------------------------------------------------ LE TABLEAU DES EDITIONS (repasse du lot 47, 11/12/2026)
+
+    /// <summary>
+    /// LE TABLEAU DES EDITIONS DE RIG v2 (TableauEditionLot2, Outils\DLL\RigTableauEditionLot2 ; ouvert a la validation par le moteur,
+    /// Processus.moteur.cs:1374-1392) dans l'etape « Éditions », a la place des cases « Sans ... » : une ligne par edition -- le document,
+    /// son destinataire, son envoi (la file differee, immediate, sans impression) --, que « Vérifier » pose (ResultatGeste.Propositions) et que
+    /// l'agent modifie avant « Créer » comme dans RIG v2 : il RETIRE une ligne (menu « Supprimer l'édition », TableauEditionLot2.Designer.cs:
+    /// 396) ou REMPLACE son destinataire par l'abrege d'un client du greffe (« Supprimer tous les destinataires et en choisir d'autres », :364 ;
+    /// TabEditLot2Destinataires). Vide : toutes les editions calculees, a leurs destinataires. Le libelle du document et son envoi ne se
+    /// changent pas ici (une ligne changee est refusee en rouge) ; une ligne ajoutee non plus (« Ajouter une édition », :388 : la V3 ne
+    /// choisit pas un parametre d'edition a la main).
+    /// La valeur est celle d'une liste editable (TypeChamp.ListeEditable, ListeEditable.tsx) : un tableau JSON, une ligne par objet, une cle par
+    /// colonne, plus le code du parametre (« code », « id ») et le destinataire propose, que l'ecran garde sans les montrer.
+    /// </summary>
+    internal const string ChampTableau = "Tableau des éditions";
+
+    internal const string ColonneDocument = "Document", ColonneDestinataire = "Destinataire", ColonneEnvoi = "Envoi";
+
+    /// <summary>Les colonnes du tableau, dans l'ordre du descripteur (Champ.ListeEditable).</summary>
+    internal static readonly string[] ColonnesTableau = [ColonneDocument, ColonneDestinataire, ColonneEnvoi];
+
+    private const string CleCode = "code", CleId = "id", ClePropose = "propose";
+
+    /// <summary>Une ligne lue du tableau : le code du parametre, le document, le destinataire saisi et celui que « Vérifier » a propose, l'envoi.</summary>
+    private sealed record LigneTableau(string Code, string Document, string Destinataire, string Propose, string Envoi);
+
+    /// <summary>Les lignes du tableau saisi ; null s'il est vide (toutes les editions calculees).</summary>
+    private static List<LigneTableau>? Tableau(GesteEnCours geste)
+    {
+        var valeur = (geste.Valeur(Etape, ChampTableau) ?? "").Trim();
+        if (valeur.Length == 0) return null;
+        var lignes = new List<LigneTableau>();
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(valeur);
+            if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array) return lignes;
+            foreach (var o in doc.RootElement.EnumerateArray())
+            {
+                if (o.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                string Lu(string cle) => o.TryGetProperty(cle, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
+                lignes.Add(new LigneTableau(Lu(CleCode), Lu(ColonneDocument), Lu(ColonneDestinataire), Lu(ClePropose), Lu(ColonneEnvoi)));
+            }
+        }
+        catch (System.Text.Json.JsonException) { lignes.Add(new LigneTableau("", valeur, "", "", "")); }
+        return lignes;
+    }
+
+    /// <summary>L'envoi d'une edition, tel que le tableau le montre : la file differee, immediate, ou sans impression (_eTypeEdition).</summary>
+    private static string Envoi(EditionPrevue p, string fileDifferee) => p.Type switch
+    {
+        TypeEdition.Aucune => "sans impression",
+        TypeEdition.Differe when fileDifferee.Length > 0 => $"file {fileDifferee}",
+        _ => "immédiate",
+    };
+
+    /// <summary>
+    /// « Vérifier » pose le tableau des editions de RIG v2 (si l'agent ne l'a pas deja rempli) : les editions <paramref name="prevues"/>
+    /// retenues, dans l'ordre du tableau (Ordonner), leur libelle (celui du parametre lu, <paramref name="parametres"/>, ou celui que la
+    /// procedure pose), leur destinataire -- un client a facturer pas encore cree porte le nom que la facture lui donnera -- et leur envoi
+    /// (<paramref name="fileDifferee"/> : la file des editions differees).
+    /// </summary>
+    internal static void ProposerTableau(GesteEnCours geste, IReadOnlyList<EditionPrevue> prevues, IReadOnlyDictionary<string, ParametreLu> parametres,
+                                         string fileDifferee)
+    {
+        if (Tableau(geste) is not null) return;
+        var lignes = Ordonner(prevues).Where(p => p.Type != TypeEdition.Aucune).Select(p => new Dictionary<string, string>
+        {
+            [CleId] = p.Parametre, [CleCode] = p.Parametre,
+            [ColonneDocument] = p.LibelleDocument ?? (parametres.TryGetValue(p.Parametre, out var e) ? e.Libelle : p.Parametre),
+            [ColonneDestinataire] = p.Destinataire?.Designation ?? DocumentInterne, [ClePropose] = p.Destinataire?.Designation ?? DocumentInterne,
+            [ColonneEnvoi] = Envoi(p, fileDifferee),
+        });
+        geste.Proposer(Etape, ChampTableau, "[\n" + string.Join(",\n", lignes.Select(l => System.Text.Json.JsonSerializer.Serialize(l, JsonTableau))) + "\n]");
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions JsonTableau =
+        new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>Le refus d'une ligne du tableau : le champ « Éditions › Tableau des éditions » en rouge, et son message.</summary>
+    private static IssueGeste RefusTableau(string message) => IssueGeste.Refuser(IssueGeste.Champ(Etape, ChampTableau, message));
+
+    /// <summary>
+    /// CONTROLE du tableau saisi, avant toute ecriture : chaque ligne designe une edition calculee (<paramref name="prevues"/>, son code), une
+    /// seule fois ; son document et son envoi sont ceux que RIG v2 calcule (<paramref name="parametres"/>) ; un destinataire change est
+    /// l'abrege d'un client actif du greffe, et pas sur un document interne (RIG v2 n'y met aucun destinataire). Rend le refus, ou null.
+    /// </summary>
+    internal static async Task<IssueGeste?> ControlerTableauAsync(GesteEnCours geste, IReadOnlyList<EditionPrevue> prevues,
+        IReadOnlyDictionary<string, ParametreLu> parametres, CancellationToken ct)
+    {
+        if (Tableau(geste) is not { } lignes) return null;
+        var parCode = prevues.Where(p => p.Type != TypeEdition.Aucune).GroupBy(p => p.Parametre).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var vus = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var l in lignes)
+        {
+            if (l.Code.Length == 0 || !parCode.TryGetValue(l.Code, out var p))
+                return RefusTableau($"La ligne « {(l.Document.Length > 0 ? l.Document : "vide")} » n'est pas une édition que RIG v2 calcule pour ce geste : la V3 n'ajoute pas " +
+                                    "d'édition à la main (« Ajouter une édition » du tableau de RIG v2) ; retirez cette ligne, ou videz le tableau pour reprendre les éditions calculées.");
+            if (!vus.Add(l.Code))
+                return RefusTableau($"L'édition « {l.Document} » est deux fois dans le tableau : retirez l'une des deux lignes.");
+            var document = p.LibelleDocument ?? (parametres.TryGetValue(p.Parametre, out var e) ? e.Libelle : p.Parametre);
+            if (l.Document != document)
+                return RefusTableau($"Le document « {l.Document} » ne se renomme pas : c'est « {document} » (son paramètre d'édition {p.Parametre}). Remettez son libellé, ou retirez la ligne.");
+            if (l.Destinataire.Length == 0)
+                return RefusTableau($"L'édition « {document} » n'a pas de destinataire : remettez « {l.Propose} », saisissez l'abrégé d'un client, ou retirez la ligne.");
+            if (l.Destinataire == l.Propose) continue;
+            if (l.Propose == DocumentInterne)
+                return RefusTableau($"« {document} » est un document interne : RIG v2 ne lui donne pas de destinataire. Remettez « {DocumentInterne} », ou retirez la ligne.");
+            if (await ClientParAbregeAsync(geste, l.Destinataire, ct) is null)
+                return RefusTableau($"« {l.Destinataire} » n'est pas l'abrégé d'un client actif du greffe : l'édition « {document} » ne peut pas lui être adressée.");
+        }
+        return null;
+    }
+
+    /// <summary>Le client actif d'abrege <paramref name="abrege"/> (TabEditLot2Destinataires : la recherche d'un client) ; null sinon.</summary>
+    private static async Task<int?> ClientParAbregeAsync(GesteEnCours geste, string abrege, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT TOP (1) c.Id FROM rec.Client AS c WHERE c.Abrege = @a AND ISNULL(c.Statut, 'A') <> 'S' ORDER BY c.Id", ct,
+            new SqlParameter("@a", abrege));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
+    }
+
+    /// <summary>Les destinataires que l'agent a remplaces dans le tableau (un abrege de client a la place du destinataire propose), appliques
+    /// aux editions a ecrire : le destinataire est ce client (AjouterAdresse), l'envoi partage reste celui de l'edition.</summary>
+    private static async Task<IReadOnlyList<EditionPrevue>> DestinatairesDuTableauAsync(GesteEnCours geste, IReadOnlyList<EditionPrevue> editions, CancellationToken ct)
+    {
+        if (Tableau(geste) is not { } lignes) return editions;
+        var changes = lignes.Where(l => l.Code.Length > 0 && l.Destinataire.Length > 0 && l.Destinataire != l.Propose)
+                            .GroupBy(l => l.Code).ToDictionary(g => g.Key, g => g.First().Destinataire, StringComparer.Ordinal);
+        if (changes.Count == 0) return editions;
+        var resultat = new List<EditionPrevue>();
+        foreach (var p in editions)
+        {
+            if (p.Destinataire is not null && changes.TryGetValue(p.Parametre, out var abrege) && await ClientParAbregeAsync(geste, abrege, ct) is { } idClient
+                && await DestinataireAsync(geste, idClient, p.Destinataire.References, ct) is { } choisi)
+                resultat.Add(p with { Destinataire = choisi });
+            else resultat.Add(p);
+        }
+        return resultat;
     }
 
     /// <summary>L'ordre du tableau des editions (en-tete) : par destinataire, dans l'ordre ou chacun apparait, l'ordre de la procedure dans

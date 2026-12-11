@@ -28,9 +28,13 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     aucun numéro.
 /// NON REPRIS (nommés, compte rendu du lot 12) : le flux XML de la facture rangé dans la GED (GenererFluxXML / SetFluxXML, :790-795,
 /// FACTU_NUMERO_GED_DONNEES_XML) et la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
-/// de la facture ; l'adresse décomposée d'AdresseBase (FACTU_ID_ADRBS, type de voie, BP, CEDEX) -- la V3 recopie les colonnes de
+/// de la facture ; la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
 /// l'adresse par défaut du client (rec.ClientAdresse) ; les
 /// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements).
+/// ADRESSE DE BASE (lot 47 du plan-0b5d53ce, 11/12/2026) : FACTU_ID_ADRBS = l'adresse de base de la première adresse par défaut du client
+/// (Facture.UpdateInfoClient, RigMetier\Facture\Facture.cs:754-764, et :621-625 ; CLIAD_ID_ADRBS = rec.ClientAdresse.IdAdresse). Mesuré le
+/// 11/12/2026 sur la copie de dev : 399 des 400 dernières factures RIG v2 la portent égale à celle du client ; vide quand la ligne n'en a pas
+/// (un client recopié par la V3 sans adresse de base).
 /// NF525 (lot 22 du plan-0b5d53ce, 09/12/2026) : la facture écrite avec ses articles entre dans la file FILE_TRAITEMENT, comme la pose le
 /// déclencheur trg_AfterInsertFacture de RIG v2, que son service de certification signe (SignatureNf525V2.cs).
 /// TRACE : famille « facture », « a cree ».
@@ -150,12 +154,12 @@ public static class EcritureFactures
             if (p is null) return (null, refusPayeur);
             payeur = p;
         }
-        (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays) adresse = (null, null, null, null, null);
+        (string? Ligne, string? Suite, string? CodePostal, string? Localite, string? Pays, int? IdAdresse) adresse = (null, null, null, null, null, null);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
+            SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite, Pays, IdAdresse FROM rec.ClientAdresse WHERE IdClient = @client ORDER BY ParDefaut DESC, Id
             """, ct, new SqlParameter("@client", client)))
             if (await r.ReadAsync(ct))
-                adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3));
+                adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 10), Texte(r, 3, 255), Texte(r, 4, 3), r.IsDBNull(5) ? null : r.GetInt32(5));
 
         var (tva, ttc) = Montants(articles.Select(a => (a.PrixUht, a.Taux, a.Quantite, a.Bodacc, a.Inpi, a.Autre)));
 
@@ -177,6 +181,10 @@ public static class EcritureFactures
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
+        // Facture.UpdateInfoClient (:754-764) : l'adresse de base de la facture. Une base de banc peut ne pas porter la colonne (RIG_DEV la porte).
+        if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_ID_ADRBS", ct))
+            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_ADRBS = @a WHERE FACTU_NUMERO_FACTURE = @numero", ct,
+                new SqlParameter("@a", idAdresseBase), new SqlParameter("@numero", numero));
         // Facture.Sauve (:753-771) : le tiers payeur d'une facture de compte PC.
         if (payeur is { } idPayeur)
             await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @p WHERE FACTU_NUMERO_FACTURE = @numero", ct,
