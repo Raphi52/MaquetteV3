@@ -35,7 +35,7 @@ Chèque (banc 22) | code L22CH · type CH · banque à associer · inactif | Ina
 Espèces (banc 22) | code L22ES · type ES · banque BQ22M · inactif | Inactifs | Validee | []
 Remboursement sans LC (banc 22) | code L22RBN · type RBT · banque BQ22N · inactif | Inactifs | Validee | []
 Remboursement LC (banc 22) | code L22RBT · type RBT · banque BQ22 · inactif | Inactifs | Validee | []
-Provision | code PV · banque à associer | Actifs | EnCours | []
+Provision | code PV · type DIV · sans banque | Actifs | Validee | []
 Remboursement par chèque | code RBT · type RBT · banque à associer · inactif | Inactifs | EnCours | []
 Régularisation banc | code REG · type REG · sans banque | Actifs | Validee | []
 Rejet chèque (banc 22) | code RL22CH · type REG · banque à associer · inactif | Inactifs | EnCours | []

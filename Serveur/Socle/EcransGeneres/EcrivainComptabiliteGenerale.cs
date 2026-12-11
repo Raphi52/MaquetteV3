@@ -1457,7 +1457,9 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
                 var (pieces, refusSelarl) = await CasSpecialSelarlAsync(geste, jour, ct);
                 if (refusSelarl is not null)
                 {
-                    // RIG v2 dit « Le traitement est interrompu » : la journée et les suivantes ne sont pas comptabilisées.
+                    // ÉCART NOMMÉ (contrôle) : RIG v2 affiche « Le traitement est interrompu », sort de GererCasSpecialSELARL (Exit Sub, :316) et
+                    // comptabilise QUAND MÊME la journée (LancerCompta :263) -- ses factures sortent du cas et leur pièce SELARL n'est jamais passée.
+                    // La V3 laisse la journée et les suivantes en rouge, non comptabilisées : l'exercice ouvert, la pièce se passe.
                     erreurs.Add(IssueGeste.Ligne(cle, refusSelarl));
                     foreach (var suivante in cochees.Where(d => d > jour))
                         erreurs.Add(IssueGeste.Ligne(LectureJournees.Id(suivante), $"Non comptabilisée : la journée du {jour:dd-MM-yyyy} a échoué."));
