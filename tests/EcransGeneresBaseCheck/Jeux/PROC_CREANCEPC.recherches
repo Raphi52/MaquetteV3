@@ -1,0 +1,15 @@
+# La PC par son numéro abrégé (« 26RJ7401 » se lit 2026RJ7401, m_AutoCreeNumPC) : ses créances du fichier « AMITEL », les plus récentes d'abord.
+texte: 26RJ7401
+lignes:
+BAILLEUR CONTESTE BANC | PC 2026RJ7401 · contesté 325,00 € · intégrée le {J-5} | Contestations | Validee | [0,1,2,3]
+FOURNISSEUR ADMIS BANC | PC 2026RJ7401 · admis 1 240,00 € · intégrée le {J-6} | Admissions | Validee | [0,1,2]
+---
+# Refus : une PC sans créance AMITEL -- jumeau accepté : le bloc 1.
+texte: 26RJ7402
+lignes:
+---
+# Le créancier filtre (critères N° de PC et Créancier).
+critere: N° de PC = 2026RJ7401
+critere: Créancier = admis
+lignes:
+FOURNISSEUR ADMIS BANC | PC 2026RJ7401 · admis 1 240,00 € · intégrée le {J-6} | Admissions | Validee | [0,1,2]

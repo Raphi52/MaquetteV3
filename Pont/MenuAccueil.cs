@@ -68,6 +68,7 @@ public static class MenuAccueil
             [
                 new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
+                new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
@@ -83,7 +84,10 @@ public static class MenuAccueil
             [
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
-                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL")
+                new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
+                new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM"),
+                // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
+                new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC")
             ])
         ]),
         // DCA, DCADEMAT.
@@ -254,7 +258,120 @@ public static class MenuAccueil
                 new("Balance des clients",    "le solde de chaque client en compte","PROC_CLIBALANCE"),
                 new("Relevé de compte",       "les relevés des clients en compte",  "PROC_RELCLI"),
                 new("Factures impayées",      "relancer les factures par lot",      "PROC_FIMP"),
+                new("Créances clients",       "état des créances hors comptes",     "PROC_CREANCESCLI"),
                 new("Tiers payeurs",          "les payeurs principaux",             "PROC_GESTTIERSPAYEURS")
+            ])
+        ]),
+        // Les éditions des clients en compte d'Expresso (lot 40 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoClients.cs) : la liste (CLILISTE), les
+        // étiquettes (CLIETIQUETTE) et l'évolution du CA (CLIEVOLSOLDEW). Une opération à part : « Clients » a six écrans, le maximum est huit.
+        new("Éditions des clients", "compta", "N",
+        [
+            new("",
+            [
+                new("Liste des clients",      "la liste imprimée des clients",      "PROC_CLILISTE"),
+                new("Étiquettes des clients", "les étiquettes des clients cochés",  "PROC_CLIETIQUETTE"),
+                new("Évolution du CA",        "le CA de chaque client, mois par mois","PROC_CLIEVOLSOLDE")
+            ])
+        ]),
+        // Les encaissements et la banque d'Expresso (lot 22 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoEncaissements.cs) : l'onglet « Gestion
+        // commerciale » (GESTCOMM), les traitements journaliers (JCAISSE, JVENTE, REMBANQ, SUIVIENCAISS, ENCAISSRECH, NONUTIL), les lettres-chèques (LCGROUPEES,
+        // LCCLTCPTE, EDCHQEMIS, ENCPERDUS), l'état d'une affaire (frmEtatAffaire, ouvert par la gestion commerciale) et
+        // l'administration (GESTBANQ, LIBEREAFFAIRE) de frmLeft.frm. Ces écrans étaient dans Retires (ménage du 03/12, 4beff5fb) ; leur
+        // rangement ici est la décision de l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
+        new("Encaissements", "compta", "G",
+        [
+            new("",
+            [
+                new("Gestion commerciale",    "rejeter, annuler, commenter un encaissement","PROC_GCOM"),
+                new("Recherche d'encaissements","retrouver un règlement, l'exporter",  "PROC_RECHENC"),
+                new("Chèques rejetés",        "les rejets et leurs lettres",        "PROC_REJET"),
+                new("Journal de caisse",      "les encaissements d'une période",    "PROC_JCAISSE"),
+                new("Journal des ventes",     "les articles vendus d'une période",  "PROC_JVENTE"),
+                new("Encaissements non utilisés","les trop-perçus à rembourser",   "PROC_NONUTIL"),
+                new("État d'une affaire",     "factures, versements et tarifs d'une affaire","PROC_ETATAFFAIRE"),
+                new("Libérer une affaire",    "les affaires restées ouvertes",      "PROC_LIBAFFAIRE")
+            ])
+        ]),
+        new("Banque", "compta", "Q",
+        [
+            new("",
+            [
+                new("Remise en banque",       "le bordereau des encaissements",     "PROC_REMBANQ"),
+                new("Suivi des encaissements","les soldes des comptes bancaires",   "PROC_SUIVIENCAISS"),
+                new("Lettres-chèques groupées","rembourser les trop-perçus",        "PROC_LCGROUPEES"),
+                new("LC des clients en compte","rembourser les comptes créditeurs", "PROC_LCCLTCPTE"),
+                new("Lettres-chèques des notifications","payer les notifications aux greffes","PROC_EDNOTIF"),
+                new("Chèques émis",           "les remboursements d'une période",   "PROC_EDCHQEMIS"),
+                new("Chèques émis perdus",    "les lettres-chèques ratées ou perdues","PROC_ENCPERDUS"),
+                new("Banques",                "comptes, modes et lettres-chèques",  "PROC_GESTBANQ")
+            ])
+        ]),
+        // Les expertises, le BODACC, FIBEN et les statistiques d'Expresso (lot 26 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoExpertises.cs) : l'onglet
+        // « Expertises » de frmLeft.frm (:1322-1327 : EXPERTCOMPTES, EXPERTERB, EXPERTBALANCE, GESTBANQEXP, EXPERTTRANSFERT), puis BODACC (:1320),
+        // RELVEBOD, EDIFIBEN et STATINTERNES (« Outils divers »), STATS, REGENLIGNE et VERIFBASE (« Administration »). Écrans neufs, décision de l'utilisateur (« Expresso EN
+        // ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
+        new("Expertises", "compta", "X",
+        [
+            new("",
+            [
+                new("Comptes d'expertises",   "approvisionner, visualiser un compte","PROC_EXPERTCOMPTES"),
+                new("Écritures des comptes d'expertises","réceptionner, modifier, supprimer","PROC_EXPERTECRITURES"),
+                new("Rapprochement des expertises","pointer les écritures d'une banque","PROC_EXPERTERB"),
+                new("Éditions des expertises","balance, journal, grand livre",      "PROC_EXPERTBALANCE"),
+                new("Banques d'expertises",   "les comptes des consignations",      "PROC_GESTBANQEXP"),
+                new("Transfert compte à compte","d'une banque d'expertise à l'autre","PROC_EXPERTTRANSFERT")
+            ])
+        ]),
+        new("BODACC et statistiques", "compta", "O",
+        [
+            new("",
+            [
+                new("Gestion du BODACC",      "payer et suivre les factures BODACC","PROC_BODACCGESTION"),
+                new("Relevé BODACC",          "les annonces du trimestre",          "PROC_RELVEBOD"),
+                new("Rapport FIBEN",          "la transmission FIBEN du mois",      "PROC_EDIFIBEN"),
+                new("Statistiques",           "encaissements et ventes d'une période","PROC_STATS"),
+                new("Statistiques internes",  "judiciaires, procédures, web, activités","PROC_STATINTERNES"),
+                new("Régénération d'une ligne d'édition","la ligne d'édition d'une facture","PROC_REGENLIGNE"),
+                new("Vérification de la base","numérotation et cohérence des factures","PROC_VERIFBASE")
+            ])
+        ]),
+        // Les comptes des procédures collectives, les créances et le Trésor d'Expresso (lot 24 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoPc.cs) :
+        // l'onglet « Procédures coll. » de frmLeft.frm (m_InitListbar :1237-1250 et LancementOutil :790-850 : PCENCAISS, FACTPCMASSE,
+        // FACTPCMASSEACTE, PAYEURAFFECT, PCORDTRESOR, GESTPCTPG, PCETAT, PCLENCAISS) et l'ajout d'une créance (frmCreanceNouvelle, onglet
+        // « Intégration automatique des créances »). Rangement décidé par l'utilisateur (« Expresso EN ENTIER », 03/12/2026). Une opération garde
+        // 3 à 8 écrans : les saisies et la gestion des comptes dans « Comptes PC », les créances (frmCreanceNouvelle, frmCreanceControle,
+        // frmCreanceConstestation, frmCreancesReedit) dans « Créances PC », le Trésor et les états dans « Trésor et états PC ».
+        new("Comptes PC", "compta", "O",
+        [
+            new("",
+            [
+                new("Provision multi-compte PC","un encaissement sur plusieurs comptes","PROC_PCENCAISS"),
+                new("Saisie rapide de factures PC","une facture par ligne",          "PROC_FACTPCMASSE"),
+                new("Saisie rapide d'actes d'huissiers","les actes, débours seuls",  "PROC_FACTPCMASSEACTE"),
+                new("Tiers payeur par défaut", "le compte et le payeur d'une PC",    "PROC_PAYEURAFFECT"),
+                new("Gestion des comptes PC",  "relevé, sommeil, perte et profit, avoir","PROC_RELCPTEPC"),
+                new("Affectation des écritures PC","le tiers payeur de chaque écriture","PROC_PCCHANGEPYEUR")
+            ])
+        ]),
+        new("Créances PC", "compta", "K",
+        [
+            new("",
+            [
+                new("Créances d'une PC",       "ajouter une créance admise ou contestée","PROC_CREANCEPC"),
+                new("Contrôle des créances en attente","contrôler puis intégrer les créances","PROC_CREANCECTRL"),
+                new("Créances intégrées d'une PC","rééditer ou supprimer une créance","PROC_CREANCESREEDIT")
+            ])
+        ]),
+        new("Trésor et états PC", "compta", "H",
+        [
+            new("",
+            [
+                new("Ordonnances au Trésor",   "demander au Trésor les comptes dus", "PROC_PCORDTRESOR"),
+                new("PC demandées au Trésor",  "refaire une demande au Trésor",      "PROC_PCTPG"),
+                new("État des comptes PC",     "facturé et encaissé par tiers payeur","PROC_PCETAT"),
+                new("Liste des encaissements PC","les provisions des comptes PC",    "PROC_PCLENCAISS"),
+                new("Écritures par tiers payeur","les tiers payeurs en dû et leur relevé","PROC_RECAPPCPYEUR"),
+                new("Ventilation du coût des PC","huissiers, journal, notifications…","PROC_PCREPART")
             ])
         ])
     ];
@@ -304,7 +421,6 @@ public static class MenuAccueil
         "PROC_PDF", // Voir un PDF
         "PROC_IMAGE", // Voir une image
         "PROC_TARIFS", // Tarifs
-        "PROC_RECHENC", // Encaissements
         "PROC_VFNIG", // Interdits de gerer
         "PROC_FIBEN", // FIBEN
         "PROC_MDJUD", // Mots directeurs
@@ -312,7 +428,6 @@ public static class MenuAccueil
         "PROC_PARTIES", // Parties d'une instance
         "PROC_XLIEN", // Liens entre PC
         "PROC_XXAFF", // Supprimer une instance
-        "PROC_LIBAFFAIRE", // Liberer une affaire
         "PROC_CHM", // Changer le juge-commissaire
         "PROC_CHORGANESENMASSE", // Changer les organes
         "PROC_DEBITEURS_MULTIPLES", // Debiteurs multiples
@@ -349,11 +464,6 @@ public static class MenuAccueil
         "PROC_GINPI", // Formalites INPI
         "PROC_ADDCREANCE", // Ajouter une creance
         "PROC_CREANREP", // Representation
-        "PROC_REMBANQ", // Remise en banque
-        "PROC_REJET", // Rejets d'encaissement
-        "PROC_EDCHQEMIS", // Cheques emis
-        "PROC_JCAISSE", // Journal de caisse
-        "PROC_JVENTE", // Journal de vente
         "PROC_JLR", // Livre de repertoire
         "PROC_VLETTRAGE", // Lettrage
         "PROC_COMPTABILISATION", // Figer les ecritures
@@ -380,7 +490,6 @@ public static class MenuAccueil
         "PROC_EDIT_MAQUETTE", // Modeles d'edition
         "PROC_SCEAU", // Sceaux
         "PROC_MAIL_LOT1", // Courriels envoyes
-        "PROC_GESTBANQ", // Banques
         "PROC_PARAM_LISTEEXCEL", // Listes Excel
         "PROC_IA", // Analyse IA
         "PROC_CFENET_RET", // Retours CFE-NET

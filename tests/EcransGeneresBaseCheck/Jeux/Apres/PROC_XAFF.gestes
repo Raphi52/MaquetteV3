@@ -1,0 +1,15 @@
+# Joue APRES tous les autres jeux (Program.cs, Jeux/Apres) : chaque correction XAFF ecrit une demande, qui decalerait les numeros que les
+# jeux suivants attendent.
+# 1. Lot 42 du plan-0b5d53ce (09/12/2026) : le defendeur n° 1 de 1200007 (KAPPA BANC SAS, PROC_MJUD.sql) modifie par XAFF (OPE_PARTIE,
+#    Partie.Sauve : PRT_NOM = la designation) -- le jumeau du bloc 7 de PROC_XAFF.gestes (XAFF n'ajoute pas de partie). Le nom courant,
+#    refait par le bloc 6 (« <Inconnu> # KAPPA BANC SAS »), suit le premier defendeur (RefreshNomInstance, Instance.cs:880-928).
+geste: Enregistrer
+ids: 1200007
+valeur: Parties › Partie = Défendeur
+valeur: Parties › N° de la partie = 1
+valeur: Parties › Désignation = KAPPA BANC SA
+valeur: Parties › Représentation = A
+resultat: fait
+contient: Instance 2026I12007 corrigée dans la base du greffe : défendeur n° 1 modifié ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SA » ; demande D{QUANTIEME}
+controle: SELECT CONCAT(PRT_DESIGNATION, '|', PRT_NOM, '|', PRT_MODE_PRESENTATION) FROM v2.PARTIE WHERE PRT_ID_PRT = 1200307 => KAPPA BANC SA|KAPPA BANC SA|A
+controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SA

@@ -1,0 +1,28 @@
+# Les gestes de EcrivainSuiviEncaissements (« Suivi des encaissements », PROC_SUIVIENCAISS), sur PROC_SUIVIENCAISS.sql. Source :
+# frmSuiviEncaiss.frm, cmdImprimer_Click (:11-88). Chaque refus a son jumeau.
+#
+# 1. Aucun compte (« Aucun compte n'est sélectionné. », :36-41, au mot près). Jumeau accepté : bloc 3.
+geste: Agir Imprimer
+ids:
+resultat: refuse
+message: Aucun compte n'est sélectionné.
+---
+# 2. Le compte privé 51222102 sans l'habilitation EXPBANKSPE (la liste ne le montre pas, :116) : la ligne en rouge. Jumeau : bloc 3.
+geste: Agir Imprimer
+ids: 51222102
+resultat: refuse
+message: Le compte 51222102 n'est pas à votre suivi des encaissements (compte privé, ou sans mode de paiement) : relisez la liste.
+---
+# 3. Le compte 51222101 : l'état Expresso_SuiviEncaiss.rpt de ses non remis non comptabilisés, SANS borne de date comme RIG v2 (:20-33) :
+# 2266201 (100,00) et 2266204 (20,00, d'avant l'exercice) ; 2266202 remis et 2266203 comptabilisé n'y sont pas.
+geste: Agir Imprimer
+ids: 51222101
+resultat: fait
+message: SUIVI DES ENCAISSEMENTS : 1 compte, 2 lignes non remises, 120,00 €, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'SUIVIENCAISS' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_SuiviEncaiss.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="120.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%SoldePrecedent%' => 1
+---
+# 4. Le compte 51222103 n'a qu'un encaissement remis : rien à imprimer (:70-73, au mot près). Jumeau : bloc 3.
+geste: Agir Imprimer
+ids: 51222103
+resultat: refuse
+message: Aucun mouvements non remis n'a été trouvé concernant le(s) compte(s) selectionné(s)

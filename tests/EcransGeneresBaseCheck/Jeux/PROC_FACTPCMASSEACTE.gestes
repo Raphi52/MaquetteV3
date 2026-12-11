@@ -1,0 +1,12 @@
+# Le REFUS de « Saisie rapide d'actes d'huissiers » (EcrivainActesHuissiersPc, frmFactPCEnMasse.frm en mode « ACTE ») : seuls les débours se
+# saisissent (KeyDown :896-917). La facture écrite est dans Apres/PROC_FACTPCMASSEACTE.gestes.
+# 1. Un PUHT et un TTC saisis en mode actes. Jumeau accepté : Apres, bloc 1 (les débours seuls).
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L13PR01
+valeur: Facture › PUHT = 5
+valeur: Facture › TTC = 20
+resultat: refuse
+message: Facture non créée : 2 champs à corriger, en rouge.
+erreur: Facture › PUHT = En saisie d'actes d'huissiers, seuls les débours se saisissent.
+erreur: Facture › TTC = En saisie d'actes d'huissiers, seuls les débours se saisissent.

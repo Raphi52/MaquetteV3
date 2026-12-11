@@ -1,0 +1,13 @@
+# La demande au Trésor de « Ordonnances au Trésor » (EcrivainOrdonnancesTresor, m_ValiderDemande :1682-1905) : jouée après les autres jeux (une
+# instance numérotée de plus ; lot 16). 26RJ7404 part, 26RJ7405 reste en rouge (non comptabilisée) : RIG v2 ne demande que les lignes « Ok ».
+# 1. L'ordonnance de 26RJ7404 : l'instance (code affaire POP4 par défaut, état Z, type RP), sa décision, ses deux parties, son évènement ; la
+# facture 24-PCM-004 passe demandée au Trésor.
+geste: Agir Valider la demande
+ids: 2470004,2470005
+resultat: fait
+contient: PC 2026RJ7404 (26RJ7404) : 40,00 € demandés au Trésor, ordonnance
+contient: (1 facture, 0 encaissement). 1 procédure refusée, en rouge.
+erreur: ligne 2470005 = Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.
+controle: SELECT CASE WHEN FACTU_DATE_DEMANDE_TPG IS NULL THEN 'non demandee' ELSE 'demandee' END FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-004' => demandee
+controle: SELECT CASE WHEN FACTU_DATE_DEMANDE_TPG IS NULL THEN 'non demandee' ELSE 'demandee' END FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-005' => non demandee
+controle: SELECT CONCAT(i.INSTN_ID_AFFRE, '|', i.INSTN_CODE_AFFAIRE, '|', i.INSTN_ETAT_INSTANCE, '|', i.INSTN_TYPE_INSTANCE, '|', i.INSTN_NATURE_AFFAIRE, '|', i.INSTN_CODE_ACTE_PROCE, '|', (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN), '|', (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN), '|', (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN)) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = 2470104 => 2470401|POP4|Z|RP|DIV|Q|2|1|1

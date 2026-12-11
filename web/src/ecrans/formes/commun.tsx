@@ -30,9 +30,10 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import {
-  CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
+  BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { ListeEditable } from './ListeEditable'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -66,7 +67,12 @@ export const memeRecherche = (a: RechercheVue | null, b: RechercheVue | null) =>
   (rechercheVide(a) && rechercheVide(b)) || JSON.stringify(a) === JSON.stringify(b)
 
 /** Un champ d'une fiche lue (Contrats/EcransGeneres/FicheEcran.cs) : sa valeur, s'il se saisit, sa sous-liste. */
-export interface ChampFicheVue { libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][] }
+export interface ChampFicheVue {
+  libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][]
+  /** Un tableau dont une ligne se COCHE (Contrats/EcransGeneres/FicheEcran.cs, ChampFiche.Choix) : le libelle du champ de la meme section que
+   * la ligne cochee remplit de sa premiere cellule (son n°) ; ce champ ne se tape pas. Absent : un tableau en lecture. */
+  choix?: string | null
+}
 export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
 /** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
@@ -89,6 +95,9 @@ export interface ResultatGesteVue {
   controlesPasses?: boolean
   /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
   propositions?: Record<string, string>
+  /** Ce que le refus REMPLACE dans un champ saisi, par cle « Section › Libelle » (Contrats ResultatGeste.Remplacements, « Compléter ») :
+   * la valeur est posee meme si le champ n'est pas vide. */
+  remplacements?: Record<string, string>
   /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
   editions?: EditionGesteVue[]
   /** L'ecran qu'un geste fait ouvre dans son onglet, sur une fiche (Contrats ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce). */
@@ -691,6 +700,10 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     case 'Tableau':
       controle = <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
       break
+    case 'ListeEditable':
+      // Une liste de lignes saisie (TypeChamp.ListeEditable, les contacts d'un client) : son tableau JSON se lit et s'écrit par ListeEditable.tsx.
+      controle = <ListeEditable champ={champ} valeur={valeur} changer={changer} lecture={lecture} />
+      break
     case 'Fichier': {
       // Un fichier du poste (TypeChamp.Fichier) : « nom|contenu en base64 » ; vide (Effacer), le choix du poste se remet a zero.
       const nom = valeur.includes('|') ? valeur.slice(0, valeur.indexOf('|')) : ''
@@ -707,6 +720,16 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
       controle = <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
   if (compact) return <>{controle}</>
+  // Une liste editable porte plusieurs commandes (ses cellules, « Ajouter une ligne ») : elle ne se met pas dans un <label>, qui lierait
+  // toutes ces commandes a son libelle (le bouton prendrait le libelle pour nom).
+  if (champ.type === 'ListeEditable')
+    return (
+      <div className={`rig-saisie-champ rig-saisie-champ--pleine${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+        <span className="rig-saisie-champ__libelle">{champ.libelle}</span>
+        {controle}
+        {message}
+      </div>
+    )
   return (
     <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
       <span className="rig-saisie-champ__libelle">
@@ -730,14 +753,36 @@ const lue = (c: ChampEcranVue, valeur: string) =>
     : valeur === '' ? '—'
       : c.type === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(valeur) ? valeur.split('-').reverse().join('/') : valeur
 
-/** Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. */
-function TableauLu({ champ }: { champ: ChampFicheVue }) {
+/**
+ * Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. Avec choix (ChampFicheVue.choix, lot 48 du plan-0b5d53ce,
+ * 10/12/2026 : l'evenement, l'etablissement ou l'intervenant a modifier se choisit dans la grille, pas par un numero tape) : une case par
+ * ligne, une seule cochee a la fois ; la cocher pose son n° (sa premiere cellule) au champ choisi, et la barre noire de selection, sous la
+ * liste (ListeModerne.BarreSelection, regle d'interface du 09/12/2026), le dit et la decoche.
+ */
+function TableauLu({ champ, choix }: { champ: ChampFicheVue; choix?: { valeur: string; choisir: (v: string) => void } | undefined }) {
   if (champ.lignes.length === 0) return <div className="rig-eg-tableau" role="note">Aucune ligne dans la base du greffe.</div>
   return (
-    <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
-      <thead><tr>{champ.colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-      <tbody>{champ.lignes.map((l, k) => <tr key={k}>{l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}</tr>)}</tbody>
-    </table>
+    <>
+      <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
+        <thead><tr>{choix && <th aria-label="Choisir" />}{champ.colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {champ.lignes.map((l, k) => (
+            <tr key={k} aria-selected={choix ? l[0] === choix.valeur : undefined}>
+              {choix && (
+                <td><input type="checkbox" aria-label={`Choisir la ligne n° ${l[0]}`} checked={l[0] === choix.valeur}
+                           onChange={(e) => choix.choisir(e.target.checked ? l[0] ?? '' : '')} /></td>
+              )}
+              {l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {choix && (
+        <BarreSelection nombre={choix.valeur === '' ? 0 : 1} actions={[]} vider={() => choix.choisir('')}>
+          {`Ligne n° ${choix.valeur} : les champs ci-dessous s’appliquent à elle.`}
+        </BarreSelection>
+      )}
+    </>
   )
 }
 
@@ -797,13 +842,28 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
                 if (masque(s, c)) return null
                 const lu = champLu(fiche, s.titre, c.libelle)
                 const cle = cleChamp(s.titre, c.libelle)
+                // Le champ qu'une ligne cochee remplit (ChampFicheVue.choix d'un tableau de la section) : il se lit, il ne se tape pas.
+                const choisiPar = fiche.sections.find((x) => x.titre === s.titre)?.champs.find((x) => x.choix === c.libelle)
+                if (choisiPar && !lecture && lu?.modifiable) {
+                  return (
+                    <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu${erreurs[cle] ? ' rig-saisie-champ--erreur' : ''}`}>
+                      <span className="rig-saisie-champ__libelle">{c.libelle}</span>
+                      <span className="rig-eg-lu__valeur" aria-label={c.libelle}>
+                        {courante(s, c.libelle) || `— (cochez une ligne de « ${choisiPar.libelle} »)`}
+                      </span>
+                      {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
+                    </div>
+                  )
+                }
                 if (c.type === 'Tableau' || lecture || !lu?.modifiable) {
                   // Un champ en lecture que l'ecrivain refuse quand meme (il ne se corrige pas ici) : rouge, son message dessous.
                   return (
                     <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu${c.type === 'Tableau' || c.type === 'Zone' ? ' rig-saisie-champ--pleine' : ''}${erreurs[cle] ? ' rig-saisie-champ--erreur' : ''}`}>
                       <span className="rig-saisie-champ__libelle">{c.libelle}</span>
                       {!lu ? <span className="rig-eg-non-lu">{NON_LU}</span>
-                        : c.type === 'Tableau' ? <TableauLu champ={lu} />
+                        : c.type === 'Tableau'
+                          ? <TableauLu champ={lu} choix={lu.choix && !lecture
+                              ? { valeur: courante(s, lu.choix), choisir: (v) => changerSuivi(s, lu.choix!, v) } : undefined} />
                           : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>}
                       {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
                     </div>

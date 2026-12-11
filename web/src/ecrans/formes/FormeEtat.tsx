@@ -8,7 +8,9 @@
 // journal de caisse trie par mode de paiement (OPE_METHODETRI.Editer, OPE_METHODETRI.cs:83-109), une demande par registre dans la
 // MEME validation (OPE_REGISTRE_ABSTRACT.cs:113-126, que l'ecrivain fait lui-meme).
 // Une liste COUPEE au plafond du serveur (vue.plafonnees) n'est pas le registre : RIG v2 imprime le registre entier avec le
-// total de sa requete (OPE_RESULTATS.cs:35-39, :65-73 ; OPE_REGISTRE_GENERAL.cs:221) -- le geste est refuse, rien ne part.
+// total de sa requete (OPE_RESULTATS.cs:35-39, :65-73 ; OPE_REGISTRE_GENERAL.cs:221) -- le geste est refuse, rien ne part. SAUF quand
+// l'ecrivain relit lui-meme TOUTES les lignes de ses parametres (d.parametresCherchent : les journaux de l'Expresso, lot 22 du
+// plan-0b5d53ce) : le geste part, et l'etat porte le registre entier.
 // LA BASE (lot 6) : quand le lecteur sait chercher (vue.recherche), le texte et les PARAMETRES (au libelle du descripteur)
 // cherchent dans la base (useRecherche, comme une Audience : un parametre ne se lit pas dans une ligne) -- les criteres de
 // RIG v2, qui relance sa requete a chaque saisie (proc_regjud.md:156-160) ; resserres, ils levent la coupure. Sinon, la periode
@@ -39,9 +41,16 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // l'efface. fix-ok: mesure -- l'Etat n'avait aucun champ rouge : le refus ne s'ecrivait qu'en bas d'ecran (EtatParametresRouges.test.tsx).
   const rouges = useErreurs()
   const jouerGeste = useGeste(d, vue, annoncer)
+  // LES PARAMETRES PROPOSES (lot 26 du plan-0b5d53ce, 11/12/2026) : ce que l'ecrivain propose (ResultatGeste.Propositions, au libelle du
+  // parametre) remplit les parametres restes vides, comme une Saisie (FormeSaisie.tsx, proposer) -- les prix de l'annee que RIG v2 pose dans
+  // ses champs avant d'imprimer le relevé BODACC (FrmReleveBodacc.frm MAJMontantGratuit). Un parametre saisi n'est pas touche.
+  // fix-ok: mesure -- l'Etat ignorait les propositions : les prix n'apparaissaient jamais dans les champs (EtatPropositions.test.tsx).
   const jouer: typeof jouerGeste = async (g, demonstration, apres) => {
     const r = await jouerGeste(g, demonstration, apres)
     rouges.poser(erreursDeChamps(r))
+    const proposes = r?.propositions ?? {}
+    if (Object.keys(proposes).length > 0)
+      poserParametres((avant) => ({ ...avant, ...Object.fromEntries(Object.entries(proposes).filter(([c]) => (avant[c] ?? '').trim() === '')) }))
     return r
   }
 
@@ -134,7 +143,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
             </span>
           ) : gestesDe(d).map((g, k) => (
             <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`}
-                    onClick={() => (visibles.some((l) => vue?.plafonnees?.includes(l.groupe))
+                    onClick={() => (!d.parametresCherchent && visibles.some((l) => vue?.plafonnees?.includes(l.groupe))
                       ? annoncer({ refus: `« ${g} » : la liste est coupée (${vue?.message ?? ''}). RIG v2 imprime toutes les lignes ; `
                                         + (enBase
                                           ? 'resserrez les paramètres, qui cherchent dans la base, pour qu’elles soient toutes à l’écran : rien n’est enregistré.'

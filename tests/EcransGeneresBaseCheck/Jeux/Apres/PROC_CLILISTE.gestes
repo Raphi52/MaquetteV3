@@ -1,0 +1,25 @@
+# « Liste des clients » (PROC_CLILISTE, lot 40) : « Visualiser » pose la liste dans la file des éditions (v2.DEMANDE_EDITION, type FUSION_CRYSTAL,
+# processus CLILISTE ; EditionsEtatsV2.PoserAsync). Joué APRÈS les autres jeux (une demande d'édition décalerait les numéros qu'ils attendent).
+# Refus : Jeux/PROC_CLILISTE.gestes. Les lignes : PROC_CLILISTE.recherches (blocs 1 et 2). Les contrôles relisent la demande posée (processus,
+# fichier Crystal, nombre de lignes, titre de RIG v2) PUIS rejouent sa REQUETE : elle doit rendre les lignes de l'état, dans l'ordre.
+
+# 1. Avec adresse (le défaut) : Expresso_ListeClientsAdresse.rpt (:972), une ligne par adresse : L40BLQ, L40STD1 (deux adresses), L40STD2.
+#    Le titre de m_ConstruitTitreEtat (:996-1059) au caractère près : « Liste des clients en compte- Actif - Triée par Numéro de compte client ».
+geste: Agir Visualiser
+ids: 2540008-2540106,2540001-2540101,2540001-2540102,2540002-2540103
+valeur: Groupes de clients = L40A, L40B
+resultat: fait
+message: Liste des clients en compte- Actif - Triée par Numéro de compte client : 3 clients, 4 adresses, placée dans la file des éditions.
+controle: SELECT CONCAT(e.DMNED_CODE_PROCESSUS, '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_PHASE_TRAITEMENT, '|', e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', e.p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)')) FROM (SELECT DMNED_CODE_PROCESSUS, DMNED_TYPE_GENERATION, DMNED_PHASE_TRAITEMENT, CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE') e => CLILISTE|FUSION_CRYSTAL|C|Expresso_ListeClientsAdresse.rpt|4|Liste des clients en compte- Actif - Triée par Numéro de compte client
+controle: SET NOCOUNT ON; DECLARE @q nvarchar(max) = (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' ORDER BY DMNED_ID_DMNED DESC); CREATE TABLE #t (N int IDENTITY(1,1), CLIEN_NUMERO_COMPTE nvarchar(100), CLIEN_ABREGE nvarchar(100), CLIEN_NOM nvarchar(255), CLIEN_STATUT nvarchar(10), R_CLIENTGROU_VALEUR nvarchar(10), R_CLIENTGROU_LIBELLE_ECRAN nvarchar(100), CLIAD_LIGNE_ADRESSE nvarchar(255), CLIAD_SUITE_ADRESSE nvarchar(255), CLIAD_CODE_POSTAL nvarchar(32), CLIAD_LOCALITE_POSTALE nvarchar(255), CLIAD_ADRESSE_PAR_DEFAUT bit, CLIAD_PAYS nvarchar(32), CLIEN_TELEPHONE nvarchar(20), CLIEN_FAX nvarchar(20), CLIEN_EMAIL nvarchar(255)); INSERT INTO #t (CLIEN_NUMERO_COMPTE, CLIEN_ABREGE, CLIEN_NOM, CLIEN_STATUT, R_CLIENTGROU_VALEUR, R_CLIENTGROU_LIBELLE_ECRAN, CLIAD_LIGNE_ADRESSE, CLIAD_SUITE_ADRESSE, CLIAD_CODE_POSTAL, CLIAD_LOCALITE_POSTALE, CLIAD_ADRESSE_PAR_DEFAUT, CLIAD_PAYS, CLIEN_TELEPHONE, CLIEN_FAX, CLIEN_EMAIL) EXEC (@q); SELECT STRING_AGG(CONCAT(CLIEN_ABREGE, '/', CLIEN_STATUT, '/', R_CLIENTGROU_LIBELLE_ECRAN, '/', CLIAD_LIGNE_ADRESSE, '/', CLIAD_ADRESSE_PAR_DEFAUT), ',') WITHIN GROUP (ORDER BY N) FROM #t => L40BLQ/B/GROUPE LISTE B/8 COURS SUD/1,L40STD1/A/GROUPE LISTE A/1 RUE DES LILAS/1,L40STD1/A/GROUPE LISTE A/TOQUE C 40/0,L40STD2/A/GROUPE LISTE A/2 AVENUE FOCH/1
+---
+# 2. Jumeau « Sans adresse » : Expresso_ListeClients.rpt (:675), une ligne par client, L40NOAD compris ; la REQUETE rend les quatre colonnes du
+#    recordset de m_PreparerRecordset (:718 : compte, abrégé, nom, libellé du groupe), dans l'ordre des comptes.
+geste: Agir Visualiser
+ids: 2540008,2540001,2540002,2540006
+valeur: Groupes de clients = L40A, L40B
+valeur: Type d'édition = Sans adresse
+resultat: fait
+message: Liste des clients en compte- Actif - Triée par Numéro de compte client : 4 clients, placée dans la file des éditions.
+controle: SELECT CONCAT(e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)')) FROM (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' ORDER BY DMNED_ID_DMNED DESC) e => Expresso_ListeClients.rpt|4
+controle: SET NOCOUNT ON; DECLARE @q nvarchar(max) = (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLILISTE' ORDER BY DMNED_ID_DMNED DESC); CREATE TABLE #t (N int IDENTITY(1,1), CLIEN_NUMERO_COMPTE nvarchar(100), CLIEN_ABREGE nvarchar(100), CLIEN_NOM nvarchar(255), R_CLIENTGROU_LIBELLE_ECRAN nvarchar(100)); INSERT INTO #t (CLIEN_NUMERO_COMPTE, CLIEN_ABREGE, CLIEN_NOM, R_CLIENTGROU_LIBELLE_ECRAN) EXEC (@q); SELECT STRING_AGG(CONCAT(CLIEN_NUMERO_COMPTE, '/', CLIEN_ABREGE), ',') WITHIN GROUP (ORDER BY N) FROM #t => 41140000/L40BLQ,41140001/L40STD1,41140002/L40STD2,41140006/L40NOAD

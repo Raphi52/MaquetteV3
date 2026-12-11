@@ -1,15 +1,16 @@
 # fix-ok: cause mesurée (bench-1, 05/12/2026, log : « Apres\PROC_IMMAT.gestes bloc 5 ») -- le message rend « dossier 2026 B 01105 » (FormeLigne.NumeroGestion,
 # espace entre 2026 et B) ; le « contient » attendait « dossier 2026B » (format de la colonne, LEFT(NumeroGestion, 5)). Corrigé dans le texte attendu.
-# Les personnes morales de « Immatriculation d'une société » (lot 29 du plan-0b5d53ce, 05/12/2026), joues APRES tous les autres .gestes (ils
-# creent une demande de plus : le rang des demandes des autres jeux ne bouge pas). Une formalite neuve du guichet, sans numero de demande :
-#   - le SEUL dirigeant est une personne morale (RDPM_1C : DIRIGEANT au siege, DIRIGEANT_PM, REPRESENTANT_PM au rang 1) : le premier dirigeant
-#     personne physique est facultatif ;
-#   - les beneficiaires : une personne morale a 60 % en direct (BENEFICIAIRE_EFFECTIF BENEF_DENOMINATION / BENEF_NUM_SIREN / BENEF_SIEGE, pas
-#     d'etat civil), et une personne physique a 40 %, dont 40 % par la societe DUPONT PATRIMOINE (detention indirecte IND_PM : BENMC_CAP_PM_total
-#     et DV_PM_total, identite de la societe en BENMC_DENOMINATION / NUM_SIREN / SIEGE ; sa detention directe est le total moins cette part : 0).
+# Les personnes morales de « Immatriculation d'une société » (lot 29 du plan-0b5d53ce), joues APRES tous les autres .gestes (ils creent une
+# demande de plus : le rang des demandes des autres jeux ne bouge pas). Une formalite neuve du guichet, sans numero de demande. Ce qu'ecrit RIG v2,
+# releve dans RIG_DEV le 09/12/2026 (les B1_C validees depuis 2025) :
+#   - deux dirigeants, tous deux personnes morales (RDPM_1C : DIRIGEANT au siege, sans SIREN -- 0 des 419 --, DIRIGEANT_PM avec la forme en code
+#     de RIG v2, AS ou RL, et le SIREN) ; le premier avec son representant permanent (REPRESENTANT_PM, rang 1), le second sans (395 des 419) ;
+#   - les beneficiaires sont des personnes physiques (BENEF_DENOMINATION vide pour les 74 535 de RIG_DEV) ; leur detention par des personnes
+#     morales n'est gardee qu'en pourcentages (IND_PM : BENMC_CAP_PM_total et DV_PM_total, diversBE.cs:122-126 ; ni denomination, ni SIREN, ni
+#     siege -- 0 des 74 535) ; la part directe est le reste, vide s'il n'en reste rien (542 des 630 detentions IND_PM).
 # Les refus d'abord : chacun reprend la saisie juste, avec une seule faute, et n'ecrit rien (lignes et journal inchanges). Le bloc « fait »
 # (le dernier) est le jumeau de chacun. La facture et l'annonce BODACC ne changent pas par rapport au bloc 8 de PROC_IMMAT.gestes : non relues ici.
-# Le SIREN de la societe (111 001 202) et ceux des personnes morales (111 001 210, 111 001 228) sont libres dans le banc (Luhn verifie).
+# Le SIREN de la societe (111 001 202) et celui du dirigeant personne morale (111 001 210) sont libres dans le banc (Luhn verifie).
 
 # A. Un SIREN de dirigeant personne morale a la cle fausse (111 001 211) : le controle du SIREN de RIG v2, en rouge sur la ligne. Rien n'est ecrit.
 geste: Creer
@@ -26,21 +27,23 @@ valeur: Siège et établissement › Commune = Grenoble
 valeur: Siège et établissement › Date de début d'activité = 2026-11-23
 valeur: Activité › Activité déclarée = Activité de holding.
 valeur: Activité › Code NAF = 6420Z
-valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 211 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 211 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
-valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; 60 ; 60
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; 30 ; 30
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: Ligne 1 : Le numéro de Siren est non valide
 erreur: Dirigeants › Dirigeants personnes morales = Ligne 1 : Le numéro de Siren est non valide
 ---
-# B. Une detention indirecte pour un beneficiaire qui n'est pas saisi (bénéficiaire 3 : deux bénéficiaires). Jumeau : bloc E, le rang 2.
+# B. Une detention indirecte pour un beneficiaire qui n'est pas saisi (bénéficiaire 3 : deux bénéficiaires). Jumeau : bloc F, le rang 2.
 geste: Creer
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 111 001 202
@@ -55,22 +58,24 @@ valeur: Siège et établissement › Commune = Grenoble
 valeur: Siège et établissement › Date de début d'activité = 2026-11-23
 valeur: Activité › Activité déclarée = Activité de holding.
 valeur: Activité › Code NAF = 6420Z
-valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
-valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 3 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; 60 ; 60
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 3 ; 30 ; 30
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: Ligne 1 : aucun bénéficiaire n° 3 n'est saisi (2 bénéficiaires).
-erreur: Bénéficiaires effectifs › Détentions indirectes = Ligne 1 : aucun bénéficiaire n° 3 n'est saisi (2 bénéficiaires).
+message: Ligne 2 : aucun bénéficiaire n° 3 n'est saisi (2 bénéficiaires).
+erreur: Bénéficiaires effectifs › Modalités de détention = Ligne 2 : aucun bénéficiaire n° 3 n'est saisi (2 bénéficiaires).
 ---
-# C. La societe intermediaire detient 50 % du capital alors que le beneficiaire n° 2 n'en a que 40 % au total : refus, la part depasse le total.
-#    Jumeau : bloc A, 40 % (le total l'inclut).
+# C. Des personnes morales font detenir 50 % du capital au beneficiaire n° 2, qui n'en a que 40 % au total : refus, la part depasse le total.
+#    Jumeau : bloc F, 30 % (le total l'inclut).
 geste: Creer
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 111 001 202
@@ -85,22 +90,24 @@ valeur: Siège et établissement › Commune = Grenoble
 valeur: Siège et établissement › Date de début d'activité = 2026-11-23
 valeur: Activité › Activité déclarée = Activité de holding.
 valeur: Activité › Code NAF = 6420Z
-valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
-valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 50 ; 40
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; 60 ; 60
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; 50 ; 30
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: Ligne 1 : la détention par cette société dépasse le total du bénéficiaire n° 2.
-erreur: Bénéficiaires effectifs › Détentions indirectes = Ligne 1 : la détention par cette société dépasse le total du bénéficiaire n° 2.
+message: Ligne 2 : les parts saisies dépassent le total du bénéficiaire n° 2.
+erreur: Bénéficiaires effectifs › Modalités de détention = Ligne 2 : les parts saisies dépassent le total du bénéficiaire n° 2.
 ---
-# D. Deux societes intermediaires pour le meme beneficiaire : BEN_EFFEC_MODAL_CTRL n'a qu'un jeu de colonnes IND_PM, la deuxieme ecraserait la
-#    premiere : refus de la deuxieme ligne. Jumeau : bloc A, une seule societe.
+# D. Deux lignes de la meme part (personne morale, pleine propriete) pour le meme beneficiaire : BEN_EFFEC_MODAL_CTRL n'a qu'une colonne par part, la deuxieme ecraserait la
+#    premiere : refus de la deuxieme ligne. Jumeau : bloc F, une ligne par beneficiaire.
 geste: Creer
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 111 001 202
@@ -115,25 +122,25 @@ valeur: Siège et établissement › Commune = Grenoble
 valeur: Siège et établissement › Date de début d'activité = 2026-11-23
 valeur: Activité › Activité déclarée = Activité de holding.
 valeur: Activité › Code NAF = 6420Z
-valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
-valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
-valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; AUTRE SOCIETE ; 111 001 236 ; 3 place Bellecour ; 69002 ; Lyon ; 10 ; 10
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; 60 ; 60
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; 30 ; 30
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; 5 ; 5
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: Ligne 2 : le bénéficiaire n° 2 a déjà une société intermédiaire ; une seule est reprise par l'immatriculation.
-erreur: Bénéficiaires effectifs › Détentions indirectes = Ligne 2 : le bénéficiaire n° 2 a déjà une société intermédiaire ; une seule est reprise par l'immatriculation.
+message: Ligne 3 : le bénéficiaire n° 2 a déjà une part « personne morale ; pleine propriété » ; RIG v2 n'en garde qu'une : saisissez leur total sur une seule ligne.
+erreur: Bénéficiaires effectifs › Modalités de détention = Ligne 3 : le bénéficiaire n° 2 a déjà une part « personne morale ; pleine propriété » ; RIG v2 n'en garde qu'une : saisissez leur total sur une seule ligne.
 ---
-# E. Le fait (le jumeau des refus A a D) : une société dont le seul dirigeant est une personne morale ; son représentant permanent (REPRESENTANT_PM)
-#    et son siège, ses bénéficiaires (une personne morale à 60 % en direct, une personne physique à 40 % dont 40 % par DUPONT PATRIMOINE).
-# Ce que RIG v2 ecrit pour une B1_C validee (DIRIGEANT, DIRIGEANT_PM, REPRESENTANT_PM : BaseDeDonnées\RigDatabase\dbo\Tables) ; les rangs :
-# le dirigeant personne morale est le rang 1 (aucun dirigeant personne physique).
+# G. Un usufruit du capital : RIG v2 n'en a pas de colonne (BEN_EFFEC_MODAL_CTRL : _usu pour les droits de vote seulement, OPE_MODALITES_CONTROLE.cs:
+#    81-111) : refus en rouge, rien n'est ecrit. Jumeau : bloc F, l'usufruit de MARTIN sur ses droits de vote seuls.
 geste: Creer
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 111 001 202
@@ -148,7 +155,71 @@ valeur: Siège et établissement › Commune = Grenoble
 valeur: Siège et établissement › Date de début d'activité = 2026-11-23
 valeur: Activité › Activité déclarée = Activité de holding.
 valeur: Activité › Code NAF = 6420Z
-valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; SAS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; personne morale ; usufruit ; 10 ; 10
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : l'usufruit ne porte que des droits de vote (RIG v2 n'a pas d'usufruit du capital) : laissez le pourcentage du capital vide.
+erreur: Bénéficiaires effectifs › Modalités de détention = Ligne 1 : l'usufruit ne porte que des droits de vote (RIG v2 n'a pas d'usufruit du capital) : laissez le pourcentage du capital vide.
+---
+# H. La pleine propriete directe saisie : elle est le reste du total (BENMC_CAP_DIRECT_plein), calculee : refus en rouge, rien n'est ecrit.
+#    Jumeau : bloc F, DUPONT et ses 4 % directs calcules.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; directe ; pleine propriété ; 10 ; 10
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : la pleine propriété directe est le reste du total du bénéficiaire n° 2, calculée par la V3 : ne la saisissez pas.
+erreur: Bénéficiaires effectifs › Modalités de détention = Ligne 1 : la pleine propriété directe est le reste du total du bénéficiaire n° 2, calculée par la V3 : ne la saisissez pas.
+---
+# E. Une personne morale declaree beneficiaire effectif (« PM ; ... », l'ancienne saisie de la V3) : RIG v2 n'en inscrit aucune, refus en rouge
+#    sur la zone, rien n'est ecrit (sans ligne de detention : son rang compterait la ligne refusee). Jumeau : bloc F, la personne physique MARTIN
+#    et sa detention par des personnes morales.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
@@ -156,23 +227,260 @@ valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
 valeur: Bénéficiaires effectifs › Bénéficiaires = PM ; IMMAT12 HOLDING BETA ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
 valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
-valeur: Bénéficiaires effectifs › Détentions indirectes = bénéficiaire 2 ; DUPONT PATRIMOINE ; 111 001 228 ; 9 cours Vitton ; 69006 ; Lyon ; 40 ; 40
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (« bénéficiaire N ; personne morale ; pleine propriété ; % ; % »).
+erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 1 : un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (« bénéficiaire N ; personne morale ; pleine propriété ; % ; % »).
+---
+# F. Le fait (le jumeau des refus A a H) : une société dont les deux dirigeants sont des personnes morales, la première avec son représentant
+#    permanent, la seconde sans ; deux bénéficiaires personnes physiques, MARTIN (60 %, tout par des personnes morales : 30 % en pleine propriété,
+#    30 % du capital et 20 % des votes en nue-propriété, 10 % des votes en usufruit -- le profil de D2607501218 et D2607000842 de RIG_DEV) et DUPONT
+#    (40 % : 30 % par des personnes morales en pleine propriété, la saisie « bénéficiaire N ; % ; % », 4 % en indivision, 2 % en nue-propriété
+#    directe, et 4 % en pleine propriété directe, le reste). Ce que RIG v2 écrit pour une B1_C validée (relevé RIG_DEV du 09/12/2026, 7016378 : DIRIGEANT sans SIREN,
+#    DIRIGEANT_PM en code AS, sans représentant) ; les rangs : les personnes morales sont les rangs 1 et 2 (aucun dirigeant personne physique).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = PRPM ; IMMAT12 HOLDING BETA ; AS ; 111 001 210 ; 4 rue des Fleurs ; 38000 ; Grenoble ; MR ; LEMAIRE ; Paul Henri ; 1969-06-17 ; PARIS ; FRA ; 12 avenue Verte ; 69003 ; Lyon
+valeur: Dirigeants › Dirigeants personnes morales = DG ; IMMAT12 GAMMA ; RL ;  ; 9 cours Vitton ; 69006 ; Lyon
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; MARTIN ; Paul ; 1975-04-04 ; GRENOBLE ; 38 ; FRA ; 4 rue des Fleurs ; 38000 ; Grenoble ; 60 ; 60
+valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; DUPONT ; Jean ; 1980-03-03 ; LYON ; 69 ; FRA ; 1 rue du Lac ; 69001 ; Lyon ; 40 ; 40
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; personne morale ; pleine propriété ; 30 ; 30
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; personne morale ; nue-propriété ; 30 ; 20
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 1 ; personne morale ; usufruit ;  ; 10
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; 30 ; 30
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; indivision ; pleine propriété ; 4 ; 4
+valeur: Bénéficiaires effectifs › Modalités de détention = bénéficiaire 2 ; directe ; nue-propriété ; 2 ; 2
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Immatriculation enregistrée dans la base du greffe : dossier 2026 B
 contient: IMMAT12 HOLDING ALPHA (SIREN 111 001 202)
-contient: 1 dirigeant dont 1 personne morale (représentant permanent : MR LEMAIRE Paul Henri)
+contient: 2 dirigeants dont 2 personnes morales (représentant permanent : MR LEMAIRE Paul Henri)
 contient: 2 bénéficiaires effectifs
 # La société : une B1 motif C, état 1 (comme la B1_C de RIG_DEV), SIREN 111001202, entreprise PM.
 controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
 # Les événements de l'action : la création (CCREB) et la déclaration des bénéficiaires (BEF), comme le bloc 8.
 controle: SELECT STRING_AGG(ev.EVNRC_CODE_EVENEMENT_RCS, ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN rec.ActionRegistre AS ac ON ac.Id = ev.EVNRC_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => CCREB,BEF
-# Le dirigeant personne morale : DIRIGEANT au siège (personne morale, SIREN, rang 1), DIRIGEANT_PM (dénomination, forme, SIREN) et son
-# représentant permanent (REPRESENTANT_PM : identité, date et lieu de naissance, rang 1, domicile distinct du siège).
-controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', dr.DRGNT_NUM_SIREN, ':', pm.DRGPM_DENOMINATION_USAGE, ':', pm.DRGPM_FORME_JURIDIQUE_UTI, ':', pm.DRGPM_NUM_SIREN, ':', rp.RPPM_CIVILITE, ':', rp.RPPM_PATRONYME, ':', rp.RPPM_PRENOMS_ETAT_CIVIL, ':', CONVERT(char(10), rp.RPPM_DATE_NAISSANCE, 23), ':', rp.RPPM_LIEU_NAISSANCE, ':', rp.RPPM_NUM_ORDRE, ':', sg.Localite, ':', dm.Localite), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN v2.REPRESENTANT_PM AS rp ON rp.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM JOIN rec.Adresse AS sg ON sg.Id = dr.DRGNT_ID_ADRBS JOIN rec.Adresse AS dm ON dm.Id = rp.RPPM_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001202' => 1:PRPM:0:111001210:IMMAT12 HOLDING BETA:SAS:111001210:MR:LEMAIRE:Paul Henri:1969-06-17:PARIS:1:GRENOBLE:LYON
-# Les bénéficiaires : la personne morale (60 % en direct, BENEF_DENOMINATION, SIREN, siège ; pas d'état civil), puis la personne physique (40 %
-# au total, sa part par DUPONT PATRIMOINE : 40 %, sa détention directe : 0 ; identité de la société en BENMC_DENOMINATION / NUM_SIREN / SIEGE).
-# Le dirigeant personne morale dans l'annonce BODACC (PublierDirigeantPM, ULT_GERBODIMR.cls:3271) : « Fonction : forme dénomination représenté(e) par
-# représentant », le représentant avec son nom d'usage (convention des personnes physiques : NOM_USAGE = le patronyme). Lu dans le code RIG v2 ; à confirmer dans RIG_DEV.
-controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => DIRI:Président : SAS IMMAT12 HOLDING BETA représenté(e) par LEMAIRE Paul Henri nom d'usage : LEMAIRE.
-controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_NUM_SIREN, '-'), ':', ISNULL(b.BENEF_SIEGE, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CONVERT(int, CASE WHEN b.BENEF_ID_DRGNT IS NULL THEN 1 ELSE 0 END), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', CAST(m.BENMC_CAP_DIRECT_plein AS int), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => IMMAT12 HOLDING BETA:111001210:4 rue des Fleurs, 38000 GRENOBLE:-:1:60/60/-1/-1:-:-:-,-:-:-:DUPONT:1:40/0/40/40:DUPONT PATRIMOINE:111001228:9 cours Vitton, 69006 LYON
+# Les dirigeants personnes morales : DIRIGEANT au siège (personne morale, SANS SIREN, code CFE N), DIRIGEANT_PM (dénomination, forme en code de
+# RIG v2, SIREN s'il est saisi) ; le représentant permanent du premier (REPRESENTANT_PM : identité, naissance, rang 1, domicile distinct du
+# siège) ; aucun pour le second.
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', ISNULL(dr.DRGNT_NUM_SIREN, '-'), ':', dr.DRGNT_MODIF_DIRIGEANT_CFE, ':', pm.DRGPM_DENOMINATION_USAGE, ':', pm.DRGPM_FORME_JURIDIQUE_UTI, ':', ISNULL(pm.DRGPM_NUM_SIREN, '-'), ':', ISNULL(rp.RPPM_CIVILITE, '-'), ':', ISNULL(rp.RPPM_PATRONYME, '-'), ':', ISNULL(rp.RPPM_PRENOMS_ETAT_CIVIL, '-'), ':', ISNULL(CONVERT(varchar(10), rp.RPPM_DATE_NAISSANCE, 23), '-'), ':', ISNULL(rp.RPPM_LIEU_NAISSANCE, '-'), ':', ISNULL(CONVERT(varchar(3), rp.RPPM_NUM_ORDRE), '-'), ':', sg.Localite, ':', ISNULL(dm.Localite, '-')), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dr.DRGNT_ID_DRGNT LEFT JOIN v2.REPRESENTANT_PM AS rp ON rp.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM JOIN rec.Adresse AS sg ON sg.Id = dr.DRGNT_ID_ADRBS LEFT JOIN rec.Adresse AS dm ON dm.Id = rp.RPPM_ID_ADRBS JOIN rec.DossierRcs AS d ON d.Id = dr.DRGNT_ID_DSRCS WHERE d.Siren = '111001202' => 1:PRPM:0:-:N:IMMAT12 HOLDING BETA:AS:111001210:MR:LEMAIRE:Paul Henri:1969-06-17:PARIS:1:GRENOBLE:LYON,2:DG:0:-:N:IMMAT12 GAMMA:RL:-:-:-:-:-:-:-:LYON:-
+# Les dirigeants personnes morales dans l'annonce BODACC (PublierDirigeantPM, ULT_GERBODIMR.cls:3271) : « Fonction : forme dénomination », puis
+# « représenté(e) par représentant » s'il en a un. La forme est son libellé simplifié (R_FORMEJURID_SIMPLIFIE_EDIT), absent du banc : le code ici.
+controle: SELECT STRING_AGG(CONCAT(xd.BDCRCXD_TYPE_DETAIL, ':', xd.BDCRCXD_ADMINISTRATION), ',') WITHIN GROUP (ORDER BY xd.BDCRCXD_ID_BDCRCXD) FROM v2.BODACC_RCS_XML_DET AS xd JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRCX = xd.BDCRCXD_ID_BDCRCX JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = x.BDCRCX_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => DIRI:Président : AS IMMAT12 HOLDING BETA représenté(e) par LEMAIRE Paul Henri nom d'usage : LEMAIRE.,DIRI:Directeur général : RL IMMAT12 GAMMA.
+# Les bénéficiaires : deux personnes physiques (pas de dénomination), et aucune identité de société dans les modalités. MARTIN : 60 % au total,
+# tout par des personnes morales (CAP_PM 60, DV_PM 60), pas de part directe (vide) ; DUPONT : 40 % au total, 30 % par des personnes morales, 6 % en
+# indivision ou en nue-propriété, 4 % en pleine propriété directe.
+controle: SELECT STRING_AGG(CONCAT(ISNULL(b.BENEF_DENOMINATION, '-'), ':', ISNULL(b.BENEF_PATRONYME, '-'), ':', CAST(m.BENMC_CAPITAL_PCT_TOTAL AS int), '/', ISNULL(CAST(m.BENMC_CAP_DIRECT_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_PM_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_total AS int), -1), ':', ISNULL(m.BENMC_DENOMINATION, '-'), ':', ISNULL(m.BENMC_NUM_SIREN, '-'), ':', ISNULL(m.BENMC_SIEGE, '-')), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => -:MARTIN:60/-1/60/60:-:-:-,-:DUPONT:40/4/30/30:-:-:-
+# Les parts, colonne par colonne (OPE_MODALITES_CONTROLE.cs:81-111) : capital direct nue | indivision total, plein, nue | personnes morales
+# plein, nue ; puis droits de vote direct nue, usufruit | indivision total, plein | personnes morales plein, nue, usufruit (-1 : vide, comme RIG v2).
+controle: SELECT STRING_AGG(CONCAT(b.BENEF_PATRONYME, ':', ISNULL(CAST(m.BENMC_CAP_DIRECT_nue AS int), -1), '|', ISNULL(CAST(m.BENMC_CAP_INDIVI_total AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_INDIVI_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_INDIVI_nue AS int), -1), '|', ISNULL(CAST(m.BENMC_CAP_PM_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_CAP_PM_nue AS int), -1), ':', ISNULL(CAST(m.BENMC_DV_DIRECT_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_DIRECT_nue AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_DIRECT_usu AS int), -1), '|', ISNULL(CAST(m.BENMC_DV_INDIVI_total AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_INDIVI_plein AS int), -1), '|', ISNULL(CAST(m.BENMC_DV_PM_plein AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_nue AS int), -1), '/', ISNULL(CAST(m.BENMC_DV_PM_usu AS int), -1)), ',') WITHIN GROUP (ORDER BY b.BENEF_ID_BENEF) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN rec.DossierRcs AS d ON d.Id = b.BENEF_ID_DSRCS JOIN v2.BEN_EFFEC_MODAL_CTRL AS m ON m.BENMC_ID_BENEF = b.BENEF_ID_BENEF WHERE d.Siren = '111001202' => MARTIN:-1|-1/-1/-1|30/30:-1/-1/-1|-1/-1|30/20/10,DUPONT:2|4/4/-1|30/-1:4/2/-1|4/4|30/-1/-1
+---
+# 2 bis (Apres). Une demande de transfert (B1_T, « IMMAT11 UN TRANSFERT », D2611001014) dont la saisie est complète (la case, ses champs d'origine,
+#    une déclaration de bénéficiaires) est VALIDÉE. Ce que RIG v2 écrit pour un transfert, relu en base et comparé à la demande validée de RIG_DEV
+#    (demande D2608300013, dossier 214696, action 1549641) : le dossier naît de type B1 avec le motif T ; le siège et l'établissement principal du
+#    greffe, plus l'ancien siège (ASM) et l'ancien établissement principal (AEPM), supprimés et au greffe d'origine ; aucune immatriculation hors
+#    ressort (HORS_RESSORT) ; la première immatriculation, celle du greffe d'origine ; le dirigeant transféré (code CFE T) ; les évènements ITRCB puis TEPMH ; les mentions ITRCB puis TEPPM ; la facture (26-RCIPM, 26-40, 26-52, la taxe 834 du tarif 4 de
+#    l'annonce ITRCB) ; l'annonce BODACC A0024 ; les éditions dont ANOTIF. Le jumeau refusé se joue au bloc « Vérifier » (2 septies).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001014
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 079
+valeur: Entreprise › Dénomination = IMMAT11 UN TRANSFERT
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 4
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Transferts
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Conseil en organisation des entreprises.
+valeur: Activité › Code NAF = 7022Z
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Transfert
+valeur: Dirigeants › Prénoms = Léon
+valeur: Dirigeants › Date de naissance = 1970-05-05
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 4 rue des Transferts
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2019B00042
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2019-03-12
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = 2 rue Ancienne
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 69001
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Lyon
+valeur: Transfert depuis un autre ressort › Notification au greffe d'origine = MTS — transfert, ancien principal supprimé
+resultat: fait
+contient: Immatriculation enregistrée dans la base du greffe : dossier
+contient: demande D2611001014 validée
+contient: notification de la formalité
+# Le dossier : type B1, motif T (transfert), relié à la demande (RIG_DEV : DSSRC_TYPE_RCS = B1, DSSRC_MOTIF_IMMAT = T).
+controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => B1|T
+# Les établissements : le siège et l'établissement principal du greffe, puis l'ancien siège (ASM) et l'ancien établissement principal (AEPM),
+# supprimés, au greffe d'origine (ordre 100001) : EPM, SPM (ordre 1), AEPM, ASM (ordre 100001).
+controle: SELECT STRING_AGG(x.ETBLS_TYPE_ADRESSE, ',') WITHIN GROUP (ORDER BY x.ETBLS_NUM_ORDRE, x.ETBLS_TYPE_ADRESSE) FROM (SELECT e.ETBLS_TYPE_ADRESSE, e.ETBLS_NUM_ORDRE FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014') AS x => EPM,SPM,AEPM,ASM
+# L'ancien siège : supprimé, au greffe d'origine 2601 (l'état CFE T de RIG_DEV, ETBLS_ETAT_ETBLS_CFE, n'est pas dans le schéma du banc : non contrôlé ici).
+controle: SELECT CONCAT(e.ETBLS_CODE_GREFFE, '|', CONVERT(int, e.ETBLS_SUPPRIME)) FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' AND e.ETBLS_TYPE_ADRESSE = 'ASM' => 2601|1
+# Aucune immatriculation hors ressort (HORS_RESSORT) : RIG v2 n'en écrit pas pour le siège transféré (255 des 263 B1_T de RIG_DEV depuis 2025,
+# les 8 autres une B2 d'établissement secondaire ; relevé du 09/12/2026).
+controle: SELECT COUNT(*) FROM v2.HORS_RESSORT AS h JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = h.HRRSS_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 0
+# La première immatriculation du dossier : celle du greffe d'origine (237 des 263 B1_T de RIG_DEV ; 06/05/2025 pour 7028613, immatriculée ici le 28/04/2026).
+controle: SELECT CONVERT(char(10), d.DatePremiereImmatriculation, 23) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 2019-03-12
+# Le dirigeant transféré : code CFE T (ULT_TRDIR.cs:12-21 n'impose N que hors transfert ; 267 des 406 dirigeants des B1_T de RIG_DEV).
+controle: SELECT STRING_AGG(dr.DRGNT_MODIF_DIRIGEANT_CFE, ',') FROM v2.DIRIGEANT AS dr JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = dr.DRGNT_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => T
+# La deuxième action, celle des bénéficiaires : l'évènement MBE au rang 3 (après ITRCB et TEPMH), sans texte, et sa mention MBE au même rang, non
+# diffusable (ULT_7CODEBEF.cs:93-113 exclut BEF d'un B1_T ; 263 des 263 B1_T de RIG_DEV : 7028613 porte MBE au rang 3).
+controle: SELECT STRING_AGG(CONCAT(ev.EVNRC_CODE_EVENEMENT_RCS, '|', ev.EVNRC_NUM_ORDRE, '|', ISNULL(ev.EVNRC_TEXTE_EVENEMENT, '-'), '|', mo.MNTOB_CODE_MENTION, '|', mo.MNTOB_NUM_ORDRE, '|', CONVERT(int, mo.MNTOB_DIFFUSABLE)), ',') FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.IdDossier = m.DMND_ID_DSRCS AND ac.Id <> m.DMND_ID_ACTRC JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = ac.Id JOIN v2.MENTION_OBSERVATION AS mo ON mo.MNTOB_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => MBE|3|-|MBE|3|0
+# Les évènements : ITRCB (objet du dépôt) puis TEPMH (établissement principal hors ressort).
+controle: SELECT STRING_AGG(ev.EVNRC_CODE_EVENEMENT_RCS, ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ev.EVNRC_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPMH
+# Les mentions : ITRCB puis TEPPM (RIG_DEV : MENTION_OBSERVATION de l'action du transfert).
+controle: SELECT STRING_AGG(mo.MNTOB_CODE_MENTION, ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = mo.MNTOB_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => ITRCB,TEPPM
+# L'annonce BODACC : type A0024 (ITRCB), liée à l'action (ACTRC_ID_BDCRC).
+controle: SELECT b.BDCCR_TYPE_BODACC FROM v2.BODACC AS b JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => A0024
+# La facture : 26-RCIPM (libellé), 26-40 (immatriculation principale par transfert, le 202 de RIG v2), 26-52 (dépôt d'actes), 834 (taxe BODACC, tarif 4),
+# la notification MTS au greffe d'origine (ULT_ADD_NOTIFX.cls : le 209, soit 26-49, comme la facture 26-019322 de la B1_T 7028613 de RIG_DEV),
+# puis la modification des bénéficiaires déclarés (FactuBE, ULT_ADD_FACTBE.cs:66-104, cas MBE) : le titre 26-BEEMOD, 26-84-2 et, hors guichet unique, 822
+# (la B1_T 7028613 de RIG_DEV, du guichet unique, porte 26-84-2 et 801).
+controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001014' => 26-RCIPM,26-40,26-52,834,26-49,26-BEEMOD,26-84-2,822
+# Les éditions (RIG_DEV : LIGNE_EDITION de la demande validée, dans son ordre) : lettre d'envoi, Kbis, certificat, facture, notification ANOTIF.
+controle: SELECT STRING_AGG(l.LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => EFORMA1_1_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP,FACT_3_IMP,ANOTIF_1_IMP
+# Les dirigeants (RIG_DEV : la demande validée D2608300013, transfert, un dirigeant personne physique au rang 1 : PRPM, personne physique, rang d'infogreffe 1, identité, patronyme en capitales comme CROLLARD) : le dirigeant saisi au bloc est écrit comme RIG v2 (DIRIGEANT, DIRIGEANT_PP). Écart nommé : l'état d'info (DRGPP_ETAT_INFO, « 1 » dans RIG_DEV) n'est pas dans le schéma du banc, donc non contrôlé ici.
+controle: SELECT STRING_AGG(CONCAT(dr.DRGNT_NUM_ORDRE, ':', dr.DRGNT_FONCTION_DIRIGEANT, ':', CONVERT(int, dr.DRGNT_PERSONNE_PHYSIQUE), ':', CONVERT(int, dr.DRGNT_NUM_INFOGREFFE), ':', pp.DRGPP_CIVILITE, ':', pp.DRGPP_PATRONYME, ':', pp.DRGPP_PRENOMS_ETAT_CIVIL, ':', CONVERT(char(10), pp.DRGPP_DATE_NAISSANCE, 23), ':', pp.DRGPP_LIEU_NAISSANCE), ',') WITHIN GROUP (ORDER BY dr.DRGNT_NUM_ORDRE) FROM v2.DIRIGEANT AS dr JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dr.DRGNT_ID_DRGNT JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = dr.DRGNT_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 1:PRPM:1:1:MR:TRANSFERT:Léon:1970-05-05:LYON
+# Les bénéficiaires effectifs déclarés : un (dirigeant 1, 100 %). Le transfert n'exige pas la déclaration, mais l'écrit quand elle est saisie.
+controle: SELECT COUNT(*) FROM v2.BENEFICIAIRE_EFFECTIF AS b JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = b.BENEF_ID_DSRCS WHERE m.DMND_NUM_DEMANDE = 'D2611001014' => 1
+---
+# 2 octies (Apres). LA RÉCLAMATION D'UN TRANSFERT (B1_T, D2611001015, sans nom : la dénomination saisie) : comme celle d'une B1_C, sous le code
+#    B1_T -- son action est créée (RA1, code B1_T, sans dossier), l'évènement RINFO de détail N ; aucune facture à sa saisie (lot 29, 09/12/2026).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001015
+valeur: Entreprise › Dénomination = IMMAT11 TRANSFERT REFUSE
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Extrait Kbis du greffe d'origine manquant.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Réclamation de l'immatriculation de IMMAT11 TRANSFERT REFUSE enregistrée dans la base du greffe : demande D2611001015 en réclamation
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', m.DMND_NOM, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE), '|', d.EVATDT_ETAT_DEMANDE) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
+---
+# 2 nonies (Apres). LE REFUS DU TRANSFERT après sa réclamation, la lettre « Réclamation non régularisée » : comme le refus B1_T D2605400965 de
+#    RIG_DEV, la facture porte les frais de la réclamation (RCREJ « PM <dénomination> » et son acte 1) puis la décision de refus RCRET, son acte 1
+#    et la LRAR 806 -- sans l'avis 26-9 qu'un refus de B1_C porte (D2607700107) ; ses lettres sont celles d'une B1_C.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001015
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Pièces non produites dans le délai.
+valeur: Réclamation ou refus › Date de réception = 2026-12-03
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Refus de l'immatriculation de IMMAT11 TRANSFERT REFUSE enregistré dans la base du greffe : demande D2611001015 refusée
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE WHERE m.DMND_NUM_DEMANDE = 'D2611001015' => O|10.66|26-RCREJ:1:[PM IMMAT11 TRANSFERT REFUSE]:titre,26-1:1:-:lie,26-RCRET:1:-:titre,26-1:1:-:lie,806:1:-:lie
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 1101015 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,FACT_3_IMP:8,ILRARRET_1_IMP:9
+---
+# 2 decies (Apres). LA MISE EN ATTENTE D'UN TRANSFERT (D2611001016) : état W, son action créée sous le code B1_T, l'évènement RINFO de détail W ;
+#    aucune facture.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001016
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Décision de transfert du greffe d'origine attendue.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Mise en attente de l'immatriculation de IMMAT11 TRANSFERT EN ATTENTE enregistrée dans la base du greffe : demande D2611001016 en attente
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2611001016' => W|B1_T|W|0
+---
+# 34 A (Apres, lot 34). LA TRANSFORMATION de l'immatriculation secondaire « BOIS ET SCIERIES » (dossier B2 3401010 de PROC_IMMATSEC.sql, siège à
+#    Chambéry, greffe 7301) en immatriculation principale : la demande MB2B1 du guichet unique D2634001011, rattachée au dossier dès son arrivée. Ce que
+#    la demande porte vient de son dossier B2 (le SIREN, la dénomination, la forme, le greffe d'origine et l'ancien siège : RepriseSecondaireAsync) ; la
+#    société transfère son siège à l'adresse de son établissement secondaire grenoblois (15 rue Lesdiguières). Comparé à la MB2B1 D2604100459 de RIG_DEV (6981987, dossier 178622, actions 1540707 et 1546091, facture 26-015448 ; relevé du chef conv-687 du 09/12/2026) :
+#    le dossier garde son numéro de gestion, son motif et sa date d'immatriculation, et passe B1 ; l'inscription M ; les évènements SEPR « Immat
+#    secondaire devient ppale du <effet> » (objet du dépôt) et TEPMH, puis MBE sur la deuxième action ; les mentions SEPR (non diffusable) et TEPPM
+#    (diffusable), numérotées à la suite de celles du dossier ; le siège hors ressort HRM devient AHRM (supprimé, état T, clos par l'action), l'EC au
+#    nouveau siège devient AEC (supprimé, état S), l'autre EC reste ; SPM et EPM neufs sans NIC, AEPM au greffe d'origine ; les statuts mis à jour
+#    (STMJ) ; la facture RCSMOPMP1 (26-RCMPM « <dénomination> », 26-44, 833 sans prix, 26-52) avec la notification (26-49) et la déclaration BE
+#    (26-BEEMOD, 26-84-2, 801) ; l'annonce B0003 « Nouveau siège. » ; les éditions EFORMA1, FACT_3, KBISXML_2, KBISXML_1 (x3), CDAS, ANOTIF non différée.
+#    Jumeau refusé : blocs 34 1 et 34 2 du jeu principal.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001011
+valeur: Demande reçue › Date d'arrivée = 2026-12-07
+valeur: Entreprise › Capital = 20000
+valeur: Siège et établissement › N° de voie = 15
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = Lesdiguières
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2024-03-15
+valeur: Activité › Activité déclarée = Sciage et rabotage du bois.
+valeur: Activité › Code NAF = 1610A
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MR
+valeur: Dirigeants › Nom = Ferrand
+valeur: Dirigeants › Prénoms = Paul
+valeur: Dirigeants › Date de naissance = 1968-07-14
+valeur: Dirigeants › Lieu de naissance = ANNECY
+valeur: Dirigeants › Domicile — voie = 2 rue des Pins
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-20
+valeur: Premier exercice › Date de clôture = 2026-12-31
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-20
+valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2024B00310
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2024-03-01
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Notification au greffe d'origine = MTS — transfert, ancien principal supprimé
+resultat: fait
+contient: Transformation enregistrée dans la base du greffe : l'immatriculation secondaire 2024 B 03410 de BOIS ET SCIERIES (SIREN 340 100 049) devient principale (B1), demande D2634001011 validée, arrivée 2026003411
+contient: articles 26-RCMPM, 26-44, 833, 26-52, 26-49, 26-BEEMOD, 26-84-2, 801
+contient: annonce BODACC B0003 à envoyer
+contient: Pour une transformation, non repris
+# Le dossier repris (RIG_DEV 178622 après la MB2B1 : B1, 2021B01478 et 15/06/2021 gardés, motif gardé, mis à jour le jour) ; l'entreprise au nouveau siège.
+controle: SELECT CONCAT(d.Id, '|', d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(char(10), d.DateImmatriculation, 23), '|', d.MotifImmatriculation, '|', CASE WHEN CAST(d.DateMaj AS date) = CAST(GETDATE() AS date) THEN 'maj' ELSE '?' END, '|', m.DMND_ETAT_DEMANDE, '|', m.DMND_NUM_INDICATIF, '|', m.DMND_ID_ACTRC, '|', CASE WHEN m.DMND_ID_ACTION_2 IS NULL THEN '-' ELSE 'action2' END, '|', e.Denomination, '|', e.FormeJuridique, '|', a.Localite, '|', (SELECT COUNT(*) FROM rec.DossierRcs WHERE Siren = '340100049')) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => 3401010|B1|2024B03410|2024-03-15|5|maj|V|2024B03410|3401011|action2|BOIS ET SCIERIES|SAS|GRENOBLE|1
+# L'inscrit PM du B2 complété (un seul, la dénomination posée), et son capital.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(p.INSPM_DENOMINATION_USAGE), '|', MAX(p.INSPM_FORME_JURIDIQUE_UTI), '|', (SELECT CAST(MAX(c.CPTL_MONTANT) AS decimal(12,2)) FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = 3404001)) FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = 3401010 => 1|BOIS ET SCIERIES|SAS|20000.00
+# L'action MB2B1 de l'arrivée gardée, son inscription M, ses évènements SEPR et TEPMH ; la deuxième action et son évènement MBE ; le dépôt et ses statuts mis à jour.
+controle: SELECT CONCAT(ac.CodeProcessus, '|', ac.NumeroArrivee, '|', i.INSRC_TYPE_INS_RCS, '|', (SELECT STRING_AGG(CONCAT(ev.EVNRC_NUM_ORDRE, ':', ev.EVNRC_CODE_EVENEMENT_RCS, ':', CONVERT(int, ev.EVNRC_OBJET_DEPOT), ':', ISNULL(ev.EVNRC_TEXTE_EVENEMENT, '-')), ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev WHERE ev.EVNRC_ID_ACTRC IN (m.DMND_ID_ACTRC, m.DMND_ID_ACTION_2)), '|', (SELECT STRING_AGG(CONCAT(x.ACTDP_ABREGE_PIECE, ':', x.ACTDP_DESCRIPTION), ',') FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = ac.IdDepot)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = ac.IdInscriptionRegistre WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => MB2B1|2026003411|M|1:SEPR:1:Immat secondaire devient ppale du 20/11/2026,2:TEPMH:0:Transfert de l'établissement  principal hors ressort d'une PM du 20/11/2026,3:MBE:1:-|STMJ:Statuts mis à jour du 20/11/2026
+# Les mentions du dossier : ISCRB (la B2), puis SEPR (non diffusable), TEPPM (diffusable) et MBE, à la suite (RIG_DEV : SEPR 18, TEPPM 20 après 17).
+controle: SELECT STRING_AGG(CONCAT(mo.MNTOB_NUM_ORDRE, ':', mo.MNTOB_CODE_MENTION, ':', CONVERT(int, mo.MNTOB_DIFFUSABLE)), ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo WHERE mo.MNTOB_ID_DSRCS = 3401010 => 1:ISCRB:0,2:SEPR:0,3:TEPPM:1,4:MBE:0
+# Les établissements (RIG_DEV 178622) : le siège hors ressort HRM devenu AHRM et l'EC du nouveau siège devenu AEC, supprimés et clos par l'action ;
+# l'EC de Voreppe ouvert ; SPM et EPM neufs, sans NIC, au greffe ; l'ancien établissement principal AEPM au greffe d'origine, supprimé.
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', CONVERT(int, e.ETBLS_SUPPRIME), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-'), ':', e.ETBLS_CODE_GREFFE, ':', ISNULL(e.ETBLS_NIC, '-'), ':', CASE WHEN e.ETBLS_ID_ACTRC_FIN = 3401011 THEN 'fin' ELSE '-' END, ':', a.Localite), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_DSRCS = 3401010 => AHRM:100001:1:T:7301:-:fin:CHAMBERY,AEC:100002:1:S:9201:-:fin:GRENOBLE,EC:2:0:O:9201:-:-:VOREPPE,SPM:1:0:-:9201:-:-:GRENOBLE,EPM:1:0:-:9201:-:-:GRENOBLE,AEPM:100001:1:T:7301:-:fin:CHAMBERY
+# Le dirigeant transféré (code CFE T, comme 347086 de RIG_DEV) et sa demande au casier judiciaire.
+controle: SELECT CONCAT(d.DRGNT_FONCTION_DIRIGEANT, '|', d.DRGNT_MODIF_DIRIGEANT_CFE, '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE AS c WHERE c.CSRJD_ID_ACTRC = 3401011)) FROM v2.DIRIGEANT AS d WHERE d.DRGNT_ID_DSRCS = 3401010 => PRPM|T|1
+# La facture (RIG_DEV 26-015448 : 24-RCMPM « FONCIA VALLEE », 24-44, 833 à 0 HT, 24-52, la notification 24-49, puis 24-BEEMOD, 24-84-2 et 801) ;
+# les prix sont ceux des tarifs du banc (PROC_MB1.sql, PROC_IMMAT.sql, PROC_ARTICLE.sql), en période 26.
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2634001011' => 26-RCMPM:[BOIS ET SCIERIES]:0.00,26-44:-:42.26,833:-:0.00,26-52:-:6.05,26-49:-:8.07,26-BEEMOD:-:0.00,26-84-2:-:28.17,801:-:1.05
+# L'annonce B0003 d'une modification (RIG_DEV 742195) : « Nouveau siège. », le siège neuf, la dénomination, catégorie MODIF, liée à l'action.
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_BODACC_CATEGORIE, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE m.DMND_NUM_DEMANDE = 'D2634001011' => B0003|3|B|BOIS ET SCIERIES|Nouveau siège.|MODIF|siege
+# Les éditions (RIG_DEV, 35 MB2B1) : EFORMA1 1, FACT_3 2, KBISXML_2 2, KBISXML_1 3 (x3), CDAS 6 différées ; ANOTIF 9 non différée, règle NOTIF_IG.
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', ISNULL(l.LGEDT_REGLE_DESTINATAIRE, '-')), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 3401011 => EFORMA1_1_IMP:1:1:1:-,FACT_3_IMP:2:1:1:-,KBISXML_2_PDF:2:1:1:-,KBISXML_1_PDF:3:3:1:-,CDAS_1_IMP:6:1:1:-,ANOTIF_1_IMP:9:1:0:NOTIF_IG

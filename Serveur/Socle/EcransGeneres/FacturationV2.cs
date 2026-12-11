@@ -132,7 +132,18 @@ internal static class FacturationV2
     /// <summary>Le client retenu : existant (Id), ou le siège à créer en client divers (IdAdresse du siège). <paramref name="Reactiver"/> :
     /// le client divers du siège repris est en sommeil, RIG v2 le remet en activité (Client.cs:505-506).</summary>
     internal sealed record ClientChoisi(int? Id, string Abrege, string Type, string Civilite, string Nom, string? Prenom, int? IdAdresseSiege,
-                                        bool ComptePc = false, bool Reactiver = false);
+                                        bool ComptePc = false, bool Reactiver = false)
+    {
+        /// <summary>Le client divers à créer dont l'adresse est SAISIE dans ce geste, pas encore en base (le créancier d'une inscription, ETP_FACTU_INS.
+        /// _SetClientCreancier, ETP_FACTU_INS.cs:105-120) : écrite avec le client (<see cref="ClientAsync"/>), sauf si l'écrivain a déjà écrit la sienne et
+        /// la passe dans IdAdresseSiege (une seule ADRESSE_BASE, comme RIG v2). Null : l'adresse est IdAdresseSiege.</summary>
+        // fix-ok: extension du socle (lot 38 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : EcrivainInscriptionsEndettement écrivait l'adresse du créancier
+        // AVANT PreparerAsync (ClientDiversAsync n'acceptait qu'une adresse en base) ; « Vérifier » s'arrêtant à la 1re écriture, les articles n'étaient jamais proposés.
+        public AdresseSaisie? Adresse { get; init; }
+    }
+
+    /// <summary>Une adresse saisie, pas encore en base (rec.Adresse : sa voie, son code postal, sa localité en majuscules, son pays).</summary>
+    internal sealed record AdresseSaisie(string NomVoie, string CodePostal, string Localite, string Pays = "FRA");
 
     /// <summary>L'encaissement saisi (OPE_FACTU_ENCAISS) ; montant null : le TTC de la facture.</summary>
     internal sealed record EncaissementSaisi(string Mode, decimal? Montant, string? Titre, string? Banque, string? Payeur);
@@ -390,7 +401,7 @@ internal static class FacturationV2
                 return (null, Erreur(ChampRecu, "Un reçu se rattache à un encaissement : saisissez son mode de paiement, ou décochez « Éditer un reçu »."));
             // L'adresse : celle du client facturé (AdresseClientAsync), ou le siège du client divers que la facture va créer.
             var adresse = client.Id is { } idClient ? await AdresseClientAsync(geste, idClient, ct) : null;
-            if (client.Id is not null ? adresse is null : client.IdAdresseSiege is null)
+            if (client.Id is not null ? adresse is null : client.IdAdresseSiege is null && client.Adresse is null)
                 return (null, Erreur(ChampRecu, "Adresse du reçu vide : le client facturé n'a pas d'adresse."));
             var (parametres, _) = await EditionsRcsV2.ParametresAsync(geste,
                 [new EditionsRcsV2.EditionPrevue(ChampRecu, ParametreRecu, 0, EditionsRcsV2.TypeEdition.Immediat, null, null)], ct);
@@ -493,7 +504,7 @@ internal static class FacturationV2
             // 626-770), existant ou client divers à créer de sa désignation et de son adresse (Client.CreateClientInstance, :1209-1213) ; sans
             // adresse, l'erreur de RIG v2 (OPE_FACTU_GESTCOM.cs:980-984).
             if (clientPropose is null) return (null, null, Erreur(ChampClient, "Aucun client n'est proposé : saisir l'abrégé du client à facturer."));
-            if (clientPropose.Id is null && clientPropose.IdAdresseSiege is null)
+            if (clientPropose.Id is null && clientPropose.IdAdresseSiege is null && clientPropose.Adresse is null)
                 return (null, null, Erreur(ChampClient, $"Le client à facturer ({clientPropose.Nom}) n'a pas d'adresse."));
             client = clientPropose;
         }
@@ -533,9 +544,18 @@ internal static class FacturationV2
         }, ct);
         var cree = "DI" + idClient.ToString("D8", CultureInfo.InvariantCulture);
         await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", cree), new SqlParameter("@id", idClient));
-        await CreationPcV2.AjouterAdresseClientAsync(geste, idClient, client.IdAdresseSiege!.Value, ct);
+        var idAdresse = client.IdAdresseSiege ?? await InsererAdresseAsync(geste, client.Adresse!, ct);
+        await CreationPcV2.AjouterAdresseClientAsync(geste, idClient, idAdresse, ct);
         return (idClient, cree);
     }
+
+    /// <summary>L'adresse saisie <paramref name="a"/> écrite dans rec.Adresse (ADRESSE_BASE de RIG v2) : sa voie, son code postal, sa localité en
+    /// majuscules, son pays, état info « 1 ». Rend son identifiant.</summary>
+    internal static Task<int> InsererAdresseAsync(GesteEnCours geste, AdresseSaisie a, CancellationToken ct)
+        => geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        {
+            ["NomVoie"] = a.NomVoie, ["CodePostal"] = a.CodePostal, ["Localite"] = a.Localite.ToUpperInvariant(), ["Pays"] = a.Pays, ["EtatInfo"] = "1",
+        }, ct);
 
     /// <summary>Article.LitComposition (Article.cs:136-149) : les articles qui composent le titre <paramref name="idTitre"/> (leur code) et
     /// leur quantité, dans l'ordre de classement.</summary>
@@ -666,30 +686,56 @@ internal static class FacturationV2
             if (await r.ReadAsync(ct))
                 return new ClientChoisi(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1), "D", civilite, nom, prenom, null, Reactiver: r.GetString(2) == "S");
 
-        // Le repli de RIG v2 (Client.cs:494-502, GetClientDiversNormalise :252-298) : mêmes civilité, nom, prénom et lignes d'adresse une fois
-        // retirés les blancs de bord, tirets, espaces, points et virgules, sans casse ni accents (collation CI_AI) -- seulement si le nom et
-        // l'adresse (ligne, localité ou code postal) ne sont pas vides ainsi normalisés.
         var adresse = await CreationPcV2.AdresseClientAsync(geste, idAdresse, ct);
         string A(string colonne) => Convert.ToString(adresse[colonne], CultureInfo.InvariantCulture) ?? "";
-        if (Normalise(nom).Length > 0 && (Normalise(A("LigneAdresse")).Length > 0 || Normalise(A("Localite")).Length > 0 || Normalise(A("CodePostal")).Length > 0))
-        {
-            static string N(string colonne) =>
-                $"REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL({colonne}, ''))) COLLATE SQL_Latin1_General_CP1_CI_AI, '-', ''), ' ', ''), '.', ''), ',', '')";
-            await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) c.Id, RTRIM(c.Abrege), ISNULL(c.Statut, 'A') FROM rec.Client AS c JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id
-                WHERE {N("c.Nom")} = @nom AND {N("c.Prenom")} = @prenom AND {N("c.Civilite")} = @civ
-                      AND {N("a.LigneAdresse")} = @ligne AND {N("a.SuiteAdresse")} = @suite AND {N("a.Localite")} = @localite
-                      AND {N("a.Pays")} = @pays AND {N("a.CodePostal")} = @cp
-                      AND c.Type <> 'C' AND ISNULL(c.NumeroCompte, '') <> @attente
-                ORDER BY c.Id
-                """, ct, new SqlParameter("@nom", Normalise(nom)), new SqlParameter("@prenom", Normalise(prenom)), new SqlParameter("@civ", Normalise(civilite)),
-                new SqlParameter("@ligne", Normalise(A("LigneAdresse"))), new SqlParameter("@suite", Normalise(A("SuiteAdresse"))),
-                new SqlParameter("@localite", Normalise(A("Localite"))), new SqlParameter("@pays", Normalise(A("Pays"))),
-                new SqlParameter("@cp", Normalise(A("CodePostal"))), new SqlParameter("@attente", Client.CompteAttente));
-            if (await r.ReadAsync(ct))
-                return new ClientChoisi(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1), "D", civilite, nom, prenom, null, Reactiver: r.GetString(2) == "S");
-        }
-        return new ClientChoisi(null, Client.AbregeTempo, "D", civilite, nom, prenom, idAdresse);
+        return await ClientDiversNormaliseAsync(geste, civilite, nom, prenom, A("LigneAdresse"), A("SuiteAdresse"), A("Localite"), A("Pays"), A("CodePostal"), ct)
+               ?? new ClientChoisi(null, Client.AbregeTempo, "D", civilite, nom, prenom, idAdresse);
+    }
+
+    /// <summary>Le client divers de ces civilité, nom et prénom à l'adresse SAISIE <paramref name="adresse"/>, pas encore en base (le créancier
+    /// d'une inscription, ETP_FACTU_INS._SetClientCreancier, ETP_FACTU_INS.cs:105-120 ; AddPseudoClient, ETP_FACTU_RCS.cs:54-66) : le client
+    /// divers de mêmes nom et adresse normalisés est repris (Client.cs:494-502) ; sinon il sera créé à l'écriture avec son adresse
+    /// (<see cref="ClientChoisi.Adresse"/>). Rien n'est écrit ici : « Vérifier » propose ses articles.</summary>
+    internal static async Task<ClientChoisi> ClientDiversAsync(GesteEnCours geste, string civilite, string nom, string? prenom, AdresseSaisie adresse,
+        CancellationToken ct)
+    {
+        if (civilite.Length == 0) civilite = "PM";
+        if (nom.Length == 0) nom = ".";
+        // La ligne d'une adresse de client faite de la seule voie saisie (CreationPcV2.AdresseClientAsync : « . » si vide).
+        var ligne = adresse.NomVoie.Trim().Length > 0 ? adresse.NomVoie.Trim() : ".";
+        return await ClientDiversNormaliseAsync(geste, civilite, nom, prenom, ligne, "", adresse.Localite.Trim().ToUpperInvariant(), adresse.Pays,
+                                                adresse.CodePostal.Trim(), ct)
+               ?? new ClientChoisi(null, Client.AbregeTempo, "D", civilite, nom, prenom, null) { Adresse = adresse };
+    }
+
+    /// <summary>Le client divers proposé SANS adresse (AddPseudoClient d'un créancier ou d'un débiteur sans adresse, ETP_FACTU_RCS.cs:54-66) : ClientsAsync le
+    /// refuse « n'a pas d'adresse », comme RIG v2 à la validation (OPE_FACTU_GESTCOM.cs:980-984) ; un abrégé saisi le remplace.</summary>
+    internal static ClientChoisi ClientDiversSansAdresse(string civilite, string nom)
+        => new(null, Client.AbregeTempo, "D", civilite.Length == 0 ? "PM" : civilite, nom.Length == 0 ? "." : nom, null, null);
+
+    /// <summary>Le repli de RIG v2 (Client.cs:494-502, GetClientDiversNormalise :252-298) : le client divers de mêmes civilité, nom, prénom et lignes
+    /// d'adresse une fois retirés les blancs de bord, tirets, espaces, points et virgules, sans casse ni accents (collation CI_AI) -- seulement si
+    /// le nom et l'adresse (ligne, localité ou code postal) ne sont pas vides ainsi normalisés. Null : aucun.</summary>
+    private static async Task<ClientChoisi?> ClientDiversNormaliseAsync(GesteEnCours geste, string civilite, string nom, string? prenom, string ligne,
+        string suite, string localite, string pays, string codePostal, CancellationToken ct)
+    {
+        if (Normalise(nom).Length == 0 || (Normalise(ligne).Length == 0 && Normalise(localite).Length == 0 && Normalise(codePostal).Length == 0)) return null;
+        static string N(string colonne) =>
+            $"REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL({colonne}, ''))) COLLATE SQL_Latin1_General_CP1_CI_AI, '-', ''), ' ', ''), '.', ''), ',', '')";
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) c.Id, RTRIM(c.Abrege), ISNULL(c.Statut, 'A') FROM rec.Client AS c JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id
+            WHERE {N("c.Nom")} = @nom AND {N("c.Prenom")} = @prenom AND {N("c.Civilite")} = @civ
+                  AND {N("a.LigneAdresse")} = @ligne AND {N("a.SuiteAdresse")} = @suite AND {N("a.Localite")} = @localite
+                  AND {N("a.Pays")} = @pays AND {N("a.CodePostal")} = @cp
+                  AND c.Type <> 'C' AND ISNULL(c.NumeroCompte, '') <> @attente
+            ORDER BY c.Id
+            """, ct, new SqlParameter("@nom", Normalise(nom)), new SqlParameter("@prenom", Normalise(prenom)), new SqlParameter("@civ", Normalise(civilite)),
+            new SqlParameter("@ligne", Normalise(ligne)), new SqlParameter("@suite", Normalise(suite)),
+            new SqlParameter("@localite", Normalise(localite)), new SqlParameter("@pays", Normalise(pays)),
+            new SqlParameter("@cp", Normalise(codePostal)), new SqlParameter("@attente", Client.CompteAttente));
+        return await r.ReadAsync(ct)
+            ? new ClientChoisi(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1), "D", civilite, nom, prenom, null, Reactiver: r.GetString(2) == "S")
+            : null;
     }
 
     /// <summary>Client.valeurNormalisee (Client.cs:257-263) : sans blancs de bord, tirets, espaces, points ni virgules (la casse et les
@@ -714,12 +760,17 @@ internal static class FacturationV2
     /// dans le regroupement de correspondances du code (ArticleCorresp.GetArticleCorrespByCodeArticle, ArticleCorresp.cs:27-32). Sans
     /// correspondance, le code lui-même ; null quand la correspondance de la période n'a pas de code (RIG v2 saute alors l'article).
     /// </summary>
-    internal static async Task<string?> CorrespondanceAsync(GesteEnCours geste, string code, DateTime date, CancellationToken ct)
+    internal static Task<string?> CorrespondanceAsync(GesteEnCours geste, string code, DateTime date, CancellationToken ct)
+        => CorrespondanceAsync(geste.Base, geste.Transaction, code, date, ct);
+
+    /// <summary>La même correspondance lue hors d'un geste (<paramref name="tx"/> null) : la liste des lettres-chèques des notifications
+    /// (LecteurNotificationsLc, lot 24 du plan-0b5d53ce) chiffre chaque notification comme RIG v2 (RetournerMontantNotif).</summary>
+    internal static async Task<string?> CorrespondanceAsync(SqlConnection cnx, SqlTransaction? tx, string code, DateTime date, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_CORRESP", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_CORRESP_PERIODE", ct))
+        if (!await LecteurArticles.TableAsync(cnx, tx, "v2.ARTICLE_CORRESP", ct) || !await LecteurArticles.TableAsync(cnx, tx, "v2.ARTICLE_CORRESP_PERIODE", ct))
             return code;
         var lignes = new List<(string? Base, string? Corresp, int Periode, DateTime? DebutPeriode)>();
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await LecteurArticles.Lire(cnx, tx, """
             SELECT ac.ARTCO_CODE_ARTICLE_BASE, ac.ARTCO_CODE_ARTICLE_CORRESP, ac.ARTCO_ID_ARCOP, p.ARCOP_DATE_DEBUT
             FROM v2.ARTICLE_CORRESP AS ac LEFT JOIN v2.ARTICLE_CORRESP_PERIODE AS p ON p.ARCOP_ID_ARCOP = ac.ARTCO_ID_ARCOP
             WHERE ac.ARTCO_REGROUPEMENT = (SELECT TOP (1) x.ARTCO_REGROUPEMENT FROM v2.ARTICLE_CORRESP AS x
@@ -734,7 +785,7 @@ internal static class FacturationV2
         // La période à appliquer : celle qui couvre la date (début nul : depuis toujours ; fin nulle : à ce jour), la première par début.
         int periode;
         DateTime? debut, fin;
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await LecteurArticles.Lire(cnx, tx, """
             SELECT TOP (1) ARCOP_ID_ARCOP, ARCOP_DATE_DEBUT, ARCOP_DATE_FIN FROM v2.ARTICLE_CORRESP_PERIODE
             WHERE (ARCOP_DATE_DEBUT IS NULL OR ARCOP_DATE_DEBUT <= @d) AND (ARCOP_DATE_FIN IS NULL OR ARCOP_DATE_FIN > @d)
             ORDER BY ARCOP_DATE_DEBUT
@@ -854,8 +905,10 @@ internal static class FacturationV2
     /// <param name="tarifesRattaches">Les articles TARIFES (sans facture) d'une injonction que ce depot regularise et que sa facture
     /// emporte (le reglage SURV_NO_FACT_BY_TYPE_DEC, FT 18040 : DoAvantTableauEdition, OPE_EXERCICES.cs:466-475, leur donne le client de la
     /// facture ; Facture.ConvertArticleDataToArticleUtilise, Facture.cs:688, les prend dans l'affaire). Lot 5 du plan-0b5d53ce.</param>
+    /// <param name="payeurFacture">Le tiers payeur CHOISI pour la facture (lot 30, plan-0b5d53ce) : un identifiant, 0 pour le débiteur (pas de
+    /// payeur), absent pour celui de la PC (EcritureFactures.TiersPayeurPcAsync). Ne sert qu'à un client en compte.</param>
     internal static async Task<(Facturation? Facturation, int? IdClientCree, string? Refus)> EcrireAsync(GesteEnCours geste, Preparation p,
-        DemandeAFacturer d, CancellationToken ct, IReadOnlyCollection<int>? tarifesRattaches = null)
+        DemandeAFacturer d, CancellationToken ct, IReadOnlyCollection<int>? tarifesRattaches = null, int? payeurFacture = null)
     {
         // Le client divers du siège (Client.Sauve : abrégé TEMPO, puis « DI » + identifiant sur 8 chiffres).
         var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
@@ -868,7 +921,7 @@ internal static class FacturationV2
                 new SqlParameter("@c", idClient), new SqlParameter("@id", tarife));
 
         // La facture (PROC_FACTURE par le moteur : les règles de Facture.Sauve).
-        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct);
+        var (facture, refus) = await EcritureFactures.FacturerDemandeAsync(geste, d.Numero, ct, payeurFacture);
         if (facture is null) return (null, null, refus);
 
         // Les refus et réclamations non facturés du dossier (RRAFA_NUMERO_FACTURE), case « Ajout frais refus » cochée ou non

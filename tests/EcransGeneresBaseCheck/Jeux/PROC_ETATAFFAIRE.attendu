@@ -1,0 +1,2 @@
+# « État d'une affaire » s'ouvre sans liste : la fenêtre de RIG v2 s'ouvre sur sa saisie (frmEtatAffaire.frm, Form_Load :222-225), et
+# « Visualiser » calcule l'état de l'affaire saisie. Aucune ligne ici ; le jumeau (un numéro saisi) : PROC_ETATAFFAIRE.recherches.

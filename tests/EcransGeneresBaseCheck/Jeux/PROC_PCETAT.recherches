@@ -1,0 +1,27 @@
+# Le tiers payeur TPG, arrêté à aujourd'hui, par PC (frmEtatCptPC cmdImprimer_Click :206-306) : une ligne par PC pour ses factures TPG, puis une
+# pour ses ventilations TPG, des comptes PC actifs ; 26RJ7409 (en sommeil) est écarté. Données : PROC_PCORDTRESOR.sql, PROC_PCTPG.sql.
+critere: Tiers payeur = TPG
+lignes:
+2026RJ7401 | ANCRE BATIMENT · payeur TPG · facturé 100,00 € | Comptes PC | AFaire | []
+2026RJ7402 | BALISE TRANSPORTS · payeur TPG · facturé 50,00 € | Comptes PC | AFaire | []
+2026RJ7403 | CORDAGE SERVICES · payeur TPG · facturé 30,00 € | Comptes PC | AFaire | []
+2026RJ7404 | DRISSE HABITAT · payeur TPG · facturé 40,00 € | Comptes PC | AFaire | []
+2026RJ7404 | DRISSE HABITAT · payeur TPG · encaissé 75,00 € | Comptes PC | Validee | []
+2026RJ7405 | ECOUTE CONSEIL · payeur TPG · facturé 25,00 € | Comptes PC | AFaire | []
+2026RJ7406 | FOC COMMERCE · payeur TPG · facturé 20,00 € | Comptes PC | AFaire | []
+2026RJ7406 | FOC COMMERCE · payeur TPG · encaissé 60,00 € | Comptes PC | Validee | []
+2026RJ7407 | GREEMENT FOURNITURES · payeur TPG · facturé 15,00 € | Comptes PC | AFaire | []
+2026RJ7407 | GREEMENT FOURNITURES · payeur TPG · encaissé 15,00 € | Comptes PC | Validee | []
+---
+# Par tiers payeur (Expresso_EtatCptesPCParPayeur.rpt), sans « Au rompu près » : les sommes par PC et payeur, triées par payeur puis PC
+# (« GROUP BY NUM_PC, LIBELLE, PAYEUR … ORDER BY PAYEUR, NUM_PC ») -- une ligne par PC ; 26RJ7407, soldé, reste (pas de filtre de rompu).
+critere: Tiers payeur = TPG
+critere: Par tiers payeur = oui
+lignes:
+2026RJ7401 | ANCRE BATIMENT · payeur TPG · facturé 100,00 € | Comptes PC | AFaire | []
+2026RJ7402 | BALISE TRANSPORTS · payeur TPG · facturé 50,00 € | Comptes PC | AFaire | []
+2026RJ7403 | CORDAGE SERVICES · payeur TPG · facturé 30,00 € | Comptes PC | AFaire | []
+2026RJ7404 | DRISSE HABITAT · payeur TPG · facturé 40,00 € · encaissé 75,00 € | Comptes PC | Validee | []
+2026RJ7405 | ECOUTE CONSEIL · payeur TPG · facturé 25,00 € | Comptes PC | AFaire | []
+2026RJ7406 | FOC COMMERCE · payeur TPG · facturé 20,00 € · encaissé 60,00 € | Comptes PC | Validee | []
+2026RJ7407 | GREEMENT FOURNITURES · payeur TPG · facturé 15,00 € · encaissé 15,00 € | Comptes PC | Validee | []

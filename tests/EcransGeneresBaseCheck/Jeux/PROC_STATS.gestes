@@ -1,0 +1,29 @@
+# « Imprimer » une statistique (EcrivainStatistiquesExpresso ; frmStatistiques.frm cmdImprimer_Click :11-43).
+# 1. La fin avant le début : refusé (:15-20). Jumeau accepté : bloc 3.
+geste: Agir Imprimer
+valeur: Période = 2001-03-31|2001-03-01
+resultat: refuse
+message: La date de fin doit être supérieure à la date de début. Veuillez modifier la période
+erreur: Période = La date de fin doit être supérieure à la date de début. Veuillez modifier la période
+---
+# 2. Une statistique inconnue : refusé. Jumeau accepté : bloc 3.
+geste: Agir Imprimer
+valeur: Période = 2001-03-01|2001-03-31
+valeur: Statistique = Météo
+resultat: refuse
+message: « Statistique » : Répartition des encaissements, Rapprochement des encaissements, Évolution des encaissements, Répartition des ventes, Ventes par catégorie, Évolution du CA.
+erreur: Statistique = « Statistique » : Répartition des encaissements, Rapprochement des encaissements, Évolution des encaissements, Répartition des ventes, Ventes par catégorie, Évolution du CA.
+---
+# 3. La répartition des encaissements de mars 2001 : Expresso_Stat_Encaiss.rpt dans la file.
+geste: Agir Imprimer
+valeur: Période = 2001-03-01|2001-03-31
+resultat: fait
+message: Statistiques des encaissements du 01 mars 2001 au 31 mars 2001 : 2 lignes, 450,00 €, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Statistiques des encaissements%du 01 mars 2001 au 31 mars 2001' => 1
+---
+# 4. Les ventes par catégorie d'une période sans facture : « Aucune donnée ne correspond aux critères saisis. » (:1031-1033). Jumeau : bloc 3.
+geste: Agir Imprimer
+valeur: Période = 1999-01-01|1999-01-31
+valeur: Statistique = Ventes par catégorie
+resultat: refuse
+message: Aucune donnée ne correspond aux critères saisis. Veuillez modifier la période et réessayer.

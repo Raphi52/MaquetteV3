@@ -1,0 +1,11 @@
+# Les encaissements du jour ventilés sur une affaire (LecteurGestionCommerciale.LireAsync : RIG v2 accepte la recherche sur la seule période
+# du jour, FrmGestionGene.frm:1105-1160), par date et heure d'encaissement. De PROC_GCOM.sql : 2260001 (non remis, chèque). ECARTES :
+# 2260002 à 2260005 (datés d'avant), 2260006 (du jour, sans affaire ventilée) -- jumeau retenu 2260001. Entrent aussi les encaissements du
+# jour des autres jeux qui ont une affaire ventilée : PROC_JCAISSE.sql (2300208, remis -1 ; 2300201), PROC_EDCHQEMIS.sql (RBT12001,
+# RBT12002, remboursements au client du greffe), PROC_RECHENC (L6CHQ001, comptabilisé ; son mode CHQ n'a pas de type : « Autres modes »).
+Carte bancaire · 7,77 € | encaissé le {J+0} · PAYEUR L13 MINUIT · affaire 2300281 · client CLIENT CAISSE A · remis n° -1 | Cartes bancaires | EnCours | []
+Remboursement (banc 12) n° RBT12001 · 45,00 € | encaissé le {J+0} · GREFFE · affaire 2209301 · client CLI REMBOURSE · non remis | Remboursements | AFaire | []
+Chèque (banc 22) n° G22CH01 · 120,00 € | encaissé le {J+0} · PAYEUR G22A · BANQUE G22 · affaire 2260301 · client GCOM ALPHA Anne · non remis | Chèques | AFaire | []
+Chèque n° L13CHQ1 · 100,10 € | encaissé le {J+0} · PAYEUR L13 A · BANQUE L13 · affaire 2300281 · client CLIENT CAISSE A · par banc.l13.caisse1 · non remis | Chèques | AFaire | []
+Chèque n° L6CHQ001 · 1 200,00 € | encaissé le {J+0} · PAYEUR ALPHA · BANQUE BANC · affaire 1600431 · client CLI ALPHA · comptabilisé le 01/01/1800 · reglement du jour | Autres modes | Validee | []
+Remboursement (banc 12) n° RBT12002 · 30,00 € | encaissé le {J+0} · GREFFE · affaire 2209301 · client DIVERS GREFFE · non remis · BENEFICIAIRE NOTIF | Remboursements | AFaire | []

@@ -55,6 +55,16 @@ internal static class CreationV2
                 ["EVNPR_AVEC_PIECE_NUMERISE"] = false, ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_SURVENU"] = false,
             },
             ["v2.DEPOT_PC"] = new Dictionary<string, object> { ["DPTPC_TOP_EXPERIAN"] = false },
+            // Lot 24 du plan-0b5d53ce (10/12/2026, lus dans la copie rigv3_rep_RIGDEV_20261204_110028) : la créance transitoire d'Expresso
+            // (PlugsEtcrea.insertionGenerique) et la décision de l'ordonnance au Trésor (frmOrdonnanceTresor CreeOrdoPartieDecision) les laissent à
+            // leur DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).
+            ["v2.CREANCE_TRANSITOIRE"] = new Dictionary<string, object> { ["CRTRA_INTEG_APRES"] = false },
+            ["v2.DECISION_JUDICIAIRE"] = new Dictionary<string, object>
+            {
+                ["DCJDC_AVEC_PIECE_NUMERISE"] = false, ["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"] = false, ["DCJDC_DEBAT_PUBLIC"] = false,
+                ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
+                ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
+            },
             ["v2.DEPOT_RCS"] = new Dictionary<string, object>
             {
                 ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_ENVOI_INPI"] = false,
@@ -540,6 +550,22 @@ internal static class CreationV2
         await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)))
             lignes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
         await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), lignes + 1, etatSortie, ct);
+    }
+
+    /// <summary>
+    /// LA SESSION OUVERTE d'une demande créée à l'état Q (sa ligne 1, ouverte par EnregistrerDemandeAsync) se ferme à l'état de sortie : la
+    /// demande d'un processus lancé sur un dossier n'a qu'UNE ligne du rapport, ouverte à sa création et close à sa validation (RIG_DEV,
+    /// D2608301388 : ligne 1, de 15:59:29 à 16:08:25, sortie V). Une demande reçue garde sa ligne (flux EDI) et y ajoute la session
+    /// (LigneRapportAsync). Sans table de rapport, rien.
+    /// </summary>
+    internal static async Task CloreSessionAsync(GesteEnCours geste, int idDemande, string etatSortie, CancellationToken ct)
+    {
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct)).Count == 0) return;
+        await geste.EcrireAsync("""
+            UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @etat
+            WHERE LRPGN_ID_DMND = @demande AND LRPGN_HEURE_FIN IS NULL
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatSortie),
+            new SqlParameter("@demande", idDemande));
     }
 
     /// <summary>L'identifiant RIG v2 de l'agent du geste (soc.Compte.IdV2), null s'il n'en a pas.</summary>

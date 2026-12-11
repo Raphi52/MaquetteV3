@@ -1,0 +1,39 @@
+# Les créances ajoutées par « Créances d'une PC » (EcrivainCreancesPc, frmCreanceNouvelle.frm :1010-1060) : la créance transitoire du fichier
+# « AMITEL », puis son intégration aussitôt (frmGestionCreances m_InsertionCreanceRIG / m_InsertionContestRIG, par le socle des lots 8 et 27).
+# Jouées après les autres jeux (demandes et éditions de plus ; lot 16). La PC L12PC0001 est celle de Retires/PROC_ADDCREANCE.sql.
+# 1. Une créance ADMISE : la transitoire, la créance PC et son créancier, la demande validée, les avis d'admission.
+geste: Creer
+valeur: Procédure › N° de PC = L12PC0001
+valeur: Procédure › Etat = 1 - Admise
+valeur: Créancier › Civilité = PM
+valeur: Créancier › Nom = CREANCIER L24 ADMIS
+valeur: Créancier › Adresse = 3 rue du Banc
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = GRENOBLE
+valeur: Montants › Chiro. échu = 1500
+valeur: Montants › Nature = Fournitures
+resultat: fait
+contient: de la PC L12PC0001 ajoutée pour CREANCIER L24 ADMIS (admis 1 500,00 €).
+controle: SELECT CONCAT(CRTRA_NOM_FICHIER, '|', CRTRA_ETAT_CREANCE, '|', CONVERT(int, CRTRA_CREANCE_IS_CONTESTE), '|', CAST(CRTRA_ADMIS_CHIRO_ECHU AS decimal(19,2)), '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non integree' ELSE 'integree' END, '|', ISNULL(CRTRA_NATURE_ERREUR, '-')) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_CR = 'CREANCIER L24 ADMIS' => AMITEL|1|0|1500.00|integree|-
+---
+# 2. Une créance CONTESTÉE : son cabinet (CJDIV le 15/01/2099, PROC_INTEGCREANCE.sql), son heure, son type de classement, son lieu ; puis
+# l'instance de la contestation (ContestationsCreancesV2).
+geste: Creer
+valeur: Procédure › N° de PC = L12PC0001
+valeur: Procédure › Etat = 2 - Contestée
+valeur: Créancier › Nom = CREANCIER L24 CONTESTE
+valeur: Créancier › Adresse = 4 rue du Banc
+valeur: Créancier › Code postal = 38000
+valeur: Créancier › Ville = GRENOBLE
+valeur: Montants › Rejeté = 700
+valeur: Audience › Date acte = 01/12/2026
+valeur: Audience › Date saisine = 02/12/2026
+valeur: Audience › Date du cabinet = 15/01/2099
+valeur: Audience › Cabinet = CJDIV
+valeur: Audience › Heure = 12:00
+valeur: Audience › Type de classement = CCBER
+valeur: Audience › Lieu audience = Salle du banc
+resultat: fait
+contient: Contestation de CREANCIER L24 CONTESTE sur la PC L12PC0001 (contesté 700,00 €) intégrée : instance
+controle: SELECT CONCAT(CRTRA_ETAT_CREANCE, '|', CONVERT(int, CRTRA_CREANCE_IS_CONTESTE), '|', CAST(CRTRA_REJETE AS decimal(19,2)), '|', CRTRA_TYPE_CLASSEMENT, '|', CRTRA_HEURE_CONVOC, '|', CRTRA_LIEU_CONTEST_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'non integree' ELSE 'integree' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_CR = 'CREANCIER L24 CONTESTE' => 2|1|700.00|CCBER|12:00|Salle du banc|integree
+controle: SELECT CONVERT(varchar(10), i.INSTN_DATE_SAISINE_GREFFE, 120) FROM v2.INSTANCE AS i JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE t.CRTRA_NOM_CR = 'CREANCIER L24 CONTESTE' => 2026-12-02

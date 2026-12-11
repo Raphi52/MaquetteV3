@@ -1,0 +1,94 @@
+# Les gestes qui ÉCRIVENT de « Immatriculation secondaire d'une société » (PROC_IMMATSEC, B2 ; lot 34 du plan-0b5d53ce, 10/12/2026), joués APRÈS tous
+# les autres .gestes (ils créent une demande, une facture et des numéros de plus). Leurs refus, qui n'écrivent rien, sont dans Jeux/PROC_IMMATSEC.gestes.
+# Chaque contrôle relit ce que la V3 a écrit et le compare à ce que RIG v2 a écrit pour la B2 7029120 de RIG_DEV (D2608300552, NOW CONNECTED, relevé
+# du chef conv-687 du 09/12/2026, lot34\q-b2-rigdev.txt) : dossier B2 motif 5, état 1, VAX 0101, sans première immatriculation ; inscrit PM sans
+# durée ni clôture ni capital ; siège hors ressort HRM (rang 1, catégorie S, greffe principal, sans action ni état CFE) et établissement EC (rang 1,
+# ES, état O, création C, exploitation D, sans NIC, lié à l'action, avec son activité) ; action B2 sans dépôt, inscription S, évènements ISCRB (non
+# objet du dépôt) et OETSC (objet), mentions non diffusables au numéro chronologique ; facture 26-019153 (26-RCIPM « PM <dénomination> », 26-40,
+# 26-47, 26-49 : 93,01 TTC dont 15,50 de TVA) ; éditions EFORMA1_1_IMP (1), FACT_3_IMP (2), KBISXML_1_PDF (4, x4) différées, ANOTIF_1_IMP (6) non
+# différée à la règle NOTIF_IG ; aucune annonce BODACC.
+
+# A. L'immatriculation secondaire au guichet de SCIERIE DU VERCORS (siège à Lyon, greffe 6901), sur la demande D2634001001 -- le jumeau validé des
+#    refus 2 et 3 et du « Vérifier » 1 du jeu principal (même saisie, un SIREN libre).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001001
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 340100023
+valeur: Entreprise › Dénomination = SCIERIE DU VERCORS
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Associé unique = true
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 6901
+valeur: Immatriculation principale › Siège — voie = 12 quai Perrache
+valeur: Immatriculation principale › Siège — code postal = 69002
+valeur: Immatriculation principale › Siège — commune = Lyon
+valeur: Établissement secondaire › Origine du fonds = Création
+valeur: Établissement secondaire › N° de voie = 8
+valeur: Établissement secondaire › Voie = avenue Alsace-Lorraine
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-15
+valeur: Établissement secondaire › Enseigne = Bois du Vercors
+valeur: Activité › Activité déclarée = Négoce de bois.
+valeur: Activité › Code NAF = 4673A
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Immatriculation secondaire enregistrée dans la base du greffe : dossier 2026 B
+contient: de SCIERIE DU VERCORS (SIREN 340 100 023, immatriculation principale au greffe 6901), demande D2634001001 validée
+contient: évènements ISCRB et OETSC
+contient: articles 26-RCIPM, 26-40, 26-47, 26-49
+contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis, notification au greffe de l'immatriculation principale ; sans annonce BODACC (ISCRB et OETSC n'ont pas de type BODACC pour un dossier B2 : RIG v2 ne les publie pas).
+# Le dossier (RIG_DEV 214673 : B2, motif 5, état 1, VAX 0101, sans date de première immatriculation ; numéro RGB de type B, repris par la demande).
+controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', d.EtatVax, '|', ISNULL(CONVERT(varchar(10), d.DatePremiereImmatriculation, 23), '-'), '|', CASE WHEN m.DMND_NUM_INDICATIF = d.NumeroGestion THEN 'indicatif' ELSE '?' END, '|', m.DMND_ETAT_DEMANDE, '|', m.DMND_NOM, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf, '|', a.Localite) FROM rec.DossierRcs AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = d.Id JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE m.DMND_NUM_DEMANDE = 'D2634001001' => B2|2026B|340100023|5|1|0101|-|indicatif|V|SCIERIE DU VERCORS|PM|SCIERIE DU VERCORS|SAS|4673A|LYON
+# L'inscrit PM (RIG_DEV 136474 : la forme, associé unique, BODACC à publier ; ni durée, ni clôture, ni capital).
+controle: SELECT CONCAT(p.INSPM_DENOMINATION_USAGE, '|', p.INSPM_FORME_JURIDIQUE_UTI, '|', CONVERT(int, p.INSPM_ASSOCIE_UNIQUE), '|', p.INSPM_BODACC_PUBLIER, '|', ISNULL(CONVERT(varchar(5), p.INSPM_DUREE), '-'), '|', ISNULL(p.INSPM_CLOTURE_STATUTAIRE, '-'), '|', (SELECT COUNT(*) FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = p.INSPM_ID_INSPM)) FROM v2.INSCRIT_PM AS p JOIN rec.DossierRcs AS d ON d.Id = p.INSPM_ID_DSRCS WHERE d.Siren = '340100023' => SCIERIE DU VERCORS|SAS|1|1|-|-|0
+# Les établissements (RIG_DEV 523354 HRM et 523355 EC) : le siège hors ressort au greffe principal, sans action ; l'établissement secondaire au greffe de la base, créé par l'action, avec son activité.
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', e.ETBLS_CATEGORIE_ETBLS_CFE, ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-'), ':', e.ETBLS_CODE_GREFFE, ':', ISNULL(e.ETBLS_ORIGINE_FONDS, '-'), ':', ISNULL(e.ETBLS_MODE_EXPLOITATION, '-'), ':', ISNULL(e.ETBLS_NIC, '-'), ':', ISNULL(CONVERT(varchar(10), e.ETBLS_DATE_DEBUT, 23), '-'), ':', CASE WHEN e.ETBLS_ID_ACTRC = m.DMND_ID_ACTRC THEN 'action' WHEN e.ETBLS_ID_ACTRC IS NULL THEN 'sans' ELSE '?' END, ':', ISNULL(e.ETBLS_ENSEIGNE, '-'), ':', ISNULL(ac.ACTVT_ACTIVITE_DECLAREE, '-'), ':', a.Localite), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS LEFT JOIN v2.ACTIVITE AS ac ON ac.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT WHERE m.DMND_NUM_DEMANDE = 'D2634001001' => HRM:1:S:-:6901:-:-:-:-:sans:-:-:LYON,EC:1:ES:O:9201:C:D:-:2026-12-15:action:Bois du Vercors:Négoce de bois.:GRENOBLE
+# Le dossier B2 ne porte pas d'activité propre (aucune pour le dossier 214673 de RIG_DEV).
+controle: SELECT COUNT(*) FROM v2.ACTIVITE AS a JOIN rec.DossierRcs AS d ON d.Id = a.ACTVT_ID_DSRCS WHERE d.Siren = '340100023' => 0
+# L'action B2 sans dépôt, son inscription S, ses évènements ISCRB et OETSC, leurs mentions non diffusables au numéro chronologique (seules celles qui le portent
+# sont listées), « chrono- » sur la demande.
+controle: SELECT CONCAT(ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDepot), '-'), '|', ISNULL(CONVERT(varchar(12), ac.IdAnnonceBodacc), '-'), '|', i.INSRC_TYPE_INS_RCS, '|', (SELECT STRING_AGG(CONCAT(ev.EVNRC_NUM_ORDRE, ':', ev.EVNRC_CODE_EVENEMENT_RCS, ':', CONVERT(int, ev.EVNRC_OBJET_DEPOT), ':', ev.EVNRC_TEXTE_EVENEMENT), ',') WITHIN GROUP (ORDER BY ev.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS ev WHERE ev.EVNRC_ID_ACTRC = ac.Id), '|', (SELECT STRING_AGG(CONCAT(mo.MNTOB_NUM_ORDRE, ':', mo.MNTOB_CODE_MENTION, ':', CONVERT(int, mo.MNTOB_DIFFUSABLE)), ',') WITHIN GROUP (ORDER BY mo.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS mo WHERE mo.MNTOB_ID_ACTRC = ac.Id AND mo.MNTOB_NUM_MENTION = i.INSRC_NUM_CHRONO), '|', CASE WHEN m.DMND_LES_NUMEROS = i.INSRC_NUM_CHRONO + '-' THEN 'numeros' ELSE '?' END) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = ac.IdInscriptionRegistre WHERE m.DMND_NUM_DEMANDE = 'D2634001001' => B2|-|-|S|1:ISCRB:0:Immatriculation secondaire du 15/12/2026,2:OETSC:1:Ouverture d'un nouvel éts établissement (création) du 15/12/2026|1:ISCRB:0,2:OETSC:0|numeros
+# Pas d'annonce BODACC (action sans annonce ci-dessus, aucune ligne v2.BODACC pour le dossier) PARCE QUE ses évènements n'ont pas de type pour un
+# dossier B2 : la colonne que RIG v2 lit pour un B2 (ULT_GERBODIMR.cls:505), vide pour ISCRB et OETSC, B0003 pour IEPCB (PROC_IMMATSEC.sql).
+controle: SELECT CONCAT((SELECT STRING_AGG(CONCAT(RTRIM(c.R_CODEEVENEM_VALEUR), ':', ISNULL(c.R_CODEEVENEM_BODACC_PM2, '-')), ',') WITHIN GROUP (ORDER BY c.R_CODEEVENEM_VALEUR) FROM v2.CODE_EVENEMENT_RCS AS c WHERE c.R_CODEEVENEM_VALEUR IN ('ISCRB', 'OETSC', 'IEPCB')), '|', (SELECT COUNT(*) FROM v2.BODACC AS b JOIN rec.ActionRegistre AS ac ON ac.IdAnnonceBodacc = b.BDCCR_ID_BDCRC JOIN v2.DEMANDE AS m ON m.DMND_ID_ACTRC = ac.Id WHERE m.DMND_NUM_DEMANDE = 'D2634001001')) => IEPCB:B0003,ISCRB:-,OETSC:-|0
+# La facture (RIG_DEV 26-019153 : 26-RCIPM « PM NOW CONNECTED », 26-40 44,27, 26-47 25,17, 26-49 8,07 liés au titre ; 93,01 TTC dont 15,50 de TVA).
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2)), ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = f.FACTU_NUM_DEMANDE)) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = 'D2634001001' => 93.01|15.50|26-RCIPM:1:0.00:[PM SCIERIE DU VERCORS]:titre,26-40:1:44.27:-:lie,26-47:1:25.17:-:lie,26-49:1:8.07:-:lie
+# Les éditions (RIG_DEV 7029120) : EFORMA1_1_IMP 1, FACT_3_IMP 2, KBISXML_1_PDF 4 (x4) différées ; ANOTIF_1_IMP 6 non différée, règle NOTIF_IG.
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', l.LGEDT_SCEAU, ':', l.LGEDT_IMP_BAC, ':', CONVERT(int, l.LGEDT_DIFFERE), ':', ISNULL(l.LGEDT_REGLE_DESTINATAIRE, '-')), ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE m.DMND_NUM_DEMANDE = 'D2634001001' => EFORMA1_1_IMP:1:1:signature:NORMAL:1:-,FACT_3_IMP:2:1:sceau-et-signature:NORMAL:1:-,KBISXML_1_PDF:4:4:sceau-et-signature:SB:1:-,ANOTIF_1_IMP:6:1:sceau-et-signature:NORMAL:0:NOTIF_IG
+---
+# B. Une B2 du guichet unique (D2634001002, ATELIERS DU NORD) : son action d'arrivée est gardée, avec son numéro (2026003402), comme l'action 1549749 de
+#    la B2 7029120 de RIG_DEV ; le nom de la demande reste le sien. Jumeau validé du refus 5 du jeu principal (une MB2B1 refusée ici).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001002
+valeur: Demande reçue › Date d'arrivée = 2026-12-08
+valeur: Dossier RCS › SIREN = 340100031
+valeur: Entreprise › Dénomination = ATELIERS DU NORD
+valeur: Entreprise › Forme juridique = SARL
+valeur: Immatriculation principale › Greffe de l'immatriculation principale = 5952
+valeur: Immatriculation principale › Siège — voie = 3 rue Nationale
+valeur: Immatriculation principale › Siège — code postal = 59000
+valeur: Immatriculation principale › Siège — commune = Lille
+valeur: Établissement secondaire › Voie = rue Félix Esclangon
+valeur: Établissement secondaire › Code postal = 38000
+valeur: Établissement secondaire › Commune = Grenoble
+valeur: Établissement secondaire › Date de début d'activité = 2026-12-01
+valeur: Activité › Activité déclarée = Menuiserie.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: de ATELIERS DU NORD (SIREN 340 100 031, immatriculation principale au greffe 5952), demande D2634001002 validée, arrivée 2026003402
+controle: SELECT CONCAT(d.TypeRcs, '|', m.DMND_ID_ACTRC, '|', CASE WHEN ac.IdDossier = d.Id THEN 'dossier' ELSE '?' END, '|', ac.NumeroArrivee, '|', ac.CodeProcessus, '|', m.DMND_NOM, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2634001002' => B2|3401002|dossier|2026003402|B2|ATELIERS DU NORD J00263400002|1
+---
+# C. Le refus direct d'une demande du guichet (MAISON VERTE, D2634001006), lettre « Non-conformité » : comme une B1_C, sous le code B2 -- son action
+#    est créée ; la facture porte 26-RCRET « PM MAISON VERTE » AVEC sa composition 26-1, 806 et 26-9 (RIG_DEV : 45, 43, 46 et 33 des 46 B2 refusées
+#    depuis 2025) ; ses lettres ARECLARET_24_IMP (5), FACT_3_IMP (8) et ILRARRET_1_IMP (9). Jumeau validé : bloc A.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2634001006
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Lettre de refus = Non-conformité
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Le siège déclaré n'est pas celui de l'extrait Kbis principal.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Refus de l'immatriculation de MAISON VERTE enregistré dans la base du greffe : demande D2634001006 refusée
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC WHERE m.DMND_NUM_DEMANDE = 'D2634001006' => O|B2|26-RCRET:[PM MAISON VERTE]:titre,26-1:-:lie,806:-:lie,26-9:-:lie
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 3401006 => ARECLARET_24_IMP:5,FACT_3_IMP:8,ILRARRET_1_IMP:9

@@ -1,0 +1,14 @@
+# Les REFUS de « Liste des encaissements PC » (EcrivainListeEncaissementsPc, frmPCListeEncaiss.frm cmdImprimer_Click :146-189) ; l'état posé
+# dans la file des éditions est dans Apres/PROC_PCLENCAISS.gestes.
+# 1. Une période sans encaissement PC : RIG v2 n'ouvre pas l'état (« If Not rstRecordset.EOF », :171). Jumeau accepté : Apres, bloc 1.
+geste: Agir Visualiser
+valeur: Période = 01/01/2001|31/12/2001
+resultat: refuse
+message: Aucun encaissement PC n'a été trouvé sur cette période.
+---
+# 2. Une fin avant le début.
+geste: Agir Visualiser
+valeur: Période = 31/12/2001|01/01/2001
+resultat: refuse
+message: La date de fin ne peut pas être inférieure à la date de début.
+erreur: Période = La date de fin ne peut pas être inférieure à la date de début.

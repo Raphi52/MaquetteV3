@@ -148,7 +148,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     private sealed record Organe(string Fonction, int IdMandataire, string Abrege, string? Mission);
     private sealed record JugePc(string Fonction, int IdJuge, string Abrege);
     private sealed record EvenementSaisi(DepotsPcV2.CodeAvecDepot Code, DateTime Date, EditionsV2.ParametreEdition? Certificat);
-    private sealed record Notif(int Id, string Type, string Siren, string Reference);
+    internal sealed record Notif(int Id, string Type, string Siren, string Reference);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -245,20 +245,27 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
             await MentionsOfficeV2.OrganesAsync(geste, organes.Select(o => (o.Fonction, o.IdMandataire, o.Mission)), ct),
             await MentionsOfficeV2.JugesAsync(geste, juges.Select(j => (j.Fonction, j.IdJuge)), ct),
             aVenir.Where(a => a.Code.Code == "1RJFINPO").Select(a => (DateTime?)a.Date).Max());
-        var mentions = new List<MentionsOfficeV2.Prevue?>();
-        var texteSaisi = S(EtapeEvenements, MentionsOfficeV2.ChampTexte);
-        foreach (var e in survenus)
+        // Les balises de la PC (GetValeurTagMOF : son premier dirigeant, son activite, son RCS...) n'ont pas de valeur avant l'ecriture de la PC
+        // (PcMof.Balises null) : elles sont relues apres, plus bas.
+        async Task<(List<MentionsOfficeV2.Prevue?> Mentions, IssueGeste? Refus)> MentionsAsync(MentionsOfficeV2.PcMof pcLue)
         {
-            var (prevue, refusMention) = await MentionsOfficeV2.PreparerAsync(geste, pcMof, e.Code.Code, e.Date, texteSaisi, EtapeEvenements, ct);
-            if (refusMention is not null) return refusMention;
-            if (prevue is not null) texteSaisi = "";
-            mentions.Add(prevue);
+            var liste = new List<MentionsOfficeV2.Prevue?>();
+            var texteSaisi = S(EtapeEvenements, MentionsOfficeV2.ChampTexte);
+            foreach (var e in survenus)
+            {
+                var (prevue, refusMention) = await MentionsOfficeV2.PreparerAsync(geste, pcLue, e.Code.Code, e.Date, texteSaisi, EtapeEvenements, ct);
+                if (refusMention is not null) return (liste, refusMention);
+                if (prevue is not null) texteSaisi = "";
+                liste.Add(prevue);
+            }
+            return texteSaisi.Length == 0 ? (liste, null)
+                : (liste, Rouge(EtapeEvenements, MentionsOfficeV2.ChampTexte, survenus.Count == 0
+                    ? $"« {MentionsOfficeV2.ChampTexte} » est saisi sans événement survenu : laissez-le vide."
+                    : "Aucun événement survenu saisi n'a de masque narratif : RIG v2 n'y porte ni texte de mention, ni envoi Banque de France. Laissez « " +
+                      MentionsOfficeV2.ChampTexte + " » vide."));
         }
-        if (texteSaisi.Length > 0)
-            return Rouge(EtapeEvenements, MentionsOfficeV2.ChampTexte, survenus.Count == 0
-                ? $"« {MentionsOfficeV2.ChampTexte} » est saisi sans événement survenu : laissez-le vide."
-                : "Aucun événement survenu saisi n'a de masque narratif : RIG v2 n'y porte ni texte de mention, ni envoi Banque de France. Laissez « " +
-                  MentionsOfficeV2.ChampTexte + " » vide.");
+        var (mentions, refusMentions) = await MentionsAsync(pcMof);
+        if (refusMentions is not null) return refusMentions;
 
         // L'ecriture : la PC, son client, ses etablissements et dirigeants.
         var saisie = new CreationPcV2.PcSaisie(debiteur, S(EtapeProcedure, ChampNom), nature, date, Exterieure: true, juridiction);
@@ -268,6 +275,15 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
 
         // Les organes, les chiffres et la note.
         await EcrireOrganesAsync(geste, "PRCLL", pc.Id, organes, juges, ct);
+        // Les balises de la PC dans le texte des evenements (lot 37 du plan-0b5d53ce ; GetValeurTagMOF, EvenementProcedure.cs:4162-4636) : RIG v2
+        // les lit sur la PC en memoire, ses dirigeants et etablissements deja recopies du debiteur ; la V3 les lit sur la PC qu'elle vient d'ecrire
+        // dans la transaction du geste, puis recalcule et recontrole le texte : un refus (une balise a completer) annule tout, rien n'est ecrit.
+        if (mentions.Any(m => m is not null))
+        {
+            pcMof = pcMof with { Balises = (await MentionsOfficeV2.PcAsync(geste, pc.Id, ct))?.Balises };
+            (mentions, refusMentions) = await MentionsAsync(pcMof);
+            if (refusMentions is not null) return refusMentions;
+        }
         var note = S(EtapeNote, ChampNote);
         await EcrireChiffresEtNoteAsync(geste, "PRCLL", pc.Id, chiffres, note, ct);
 
@@ -613,7 +629,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         => texte.Split(['\n', ';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>La notification CFEC <paramref name="id"/> qui attend le greffe (etat 1, sans demande) ; null sinon.</summary>
-    private static async Task<Notif?> NotificationAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<Notif?> NotificationAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT DMTNTF_ID_DMTNTF, DMTNTF_TYPE_NOTIF, DMTNTF_SIREN, DMTNTF_REFERENCE_FORMALITE FROM v2.DEMAT_NOTIF
@@ -626,7 +642,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
 
     /// <summary>OPE_NOTIF_JUD_INFO._ValidationSauverDematNotif (:149-170) : etat 2 « Traité par le greffe », date de traitement, demande ; le motif
     /// d'un rejet.</summary>
-    private static Task TraiterNotificationAsync(GesteEnCours geste, Notif n, int idDemande, string? motif, CancellationToken ct)
+    internal static Task TraiterNotificationAsync(GesteEnCours geste, Notif n, int idDemande, string? motif, CancellationToken ct)
         => geste.EcrireAsync("""
             UPDATE v2.DEMAT_NOTIF SET DMTNTF_ETAT_TRAITEMENT = '2', DMTNTF_DATE_TRAITEMENT_RIG = @maintenant, DMTNTF_ID_DMND = @d,
                    DMTNTF_MOTIF_REJET = COALESCE(@motif, DMTNTF_MOTIF_REJET)

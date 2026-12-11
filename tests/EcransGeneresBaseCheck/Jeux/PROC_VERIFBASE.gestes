@@ -1,0 +1,24 @@
+# « Imprimer » la vérification de la base (EcrivainSupervisionBase ; frmSupervisionBase.frm cmdLancer_Click :154-187, m_RemplirCrystal :345-469).
+# 1. La fin avant le début : refusé en rouge (m_Point_Factures :656-660), rien ne part. Jumeau accepté : bloc 2.
+geste: Agir Imprimer
+valeur: Période = 2006-11-30|2006-01-01
+resultat: refuse
+message: La plage de date sélectionnée n'est pas valide. Veuillez modifier votre sélection
+erreur: Période = La plage de date sélectionnée n'est pas valide. Veuillez modifier votre sélection
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' => 0
+---
+# 2. L'année 2006 jusqu'au 30/11 : les dix contrôles dans Expresso_SupervisionBase.rpt, posé dans la file ; 7 contrôles trouvent des anomalies. Le texte des
+#    résultats est celui de RIG v2 : les numéros 3 et 4 manquants, les journées 1/2 et 15/3 non comptabilisées, la facture 2 à zéro, la facture 6
+#    sans article, les demandes tarifées D06007 et D06008, le palmarès KBIS06 (3) puis DCA06 (2), la quantité 2 sur une ligne.
+geste: Agir Imprimer
+valeur: Période = 2006-01-01|2006-11-30
+resultat: fait
+message: Vérification de la base du 01/01/2006 au 30/11/2006 : 10 contrôles, 7 à vérifier ; l'état est placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Expresso_SupervisionBase.rpt%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%3; 4 - Soit 2 Facture(s)%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Journée(s) non comptabilisée(s) : 1/2/2006; 15/3/2006%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Soit facture(s) : 2 du 01/02/2006%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Soit facture(s) : 6 du 15/03/2006%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Soit les Demandes : D06007; D06008%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%KBIS06 -- 3%DCA06 -- 2%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Supervision de la base de donn%' AND DMNED_PARAMETRE_GENERATION LIKE N'%1 ligne(s) d%article avec la quantité facturée de : 2%' => 1

@@ -1,0 +1,11 @@
+# « Écritures par tiers payeur » (EcrivainRecapTiersPayeursPc, frmRecapPCPyeur.frm) : les refus, rien d'écrit. Le relevé et le détail sont dans
+# Apres/PROC_RECAPPCPYEUR.gestes (un relevé posé dans la file des éditions).
+# 1. « Imprimer » sans ligne cochée (cmdImprimer_Click :391-397).
+geste: Agir Imprimer
+resultat: refuse
+message: Aucune PC n'est sélectionnée dans la liste.
+---
+# 2. « Imprimer la sélection » sans ligne cochée (cmdImpSelect_Click :550-552).
+geste: Agir Imprimer la sélection
+resultat: refuse
+message: Aucune PC n'est sélectionnée dans la liste.

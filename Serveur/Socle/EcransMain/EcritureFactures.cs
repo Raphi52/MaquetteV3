@@ -30,8 +30,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// FACTU_NUMERO_GED_DONNEES_XML) et la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
 /// de la facture ; l'adresse décomposée d'AdresseBase (FACTU_ID_ADRBS, type de voie, BP, CEDEX) -- la V3 recopie les colonnes de
 /// l'adresse par défaut du client (rec.ClientAdresse) ; les
-/// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements) ; la signature NF525 de la facture (chaîne FAC de la
-/// V3, ServiceChaines.SignerFactureAsync : « lots Facturation », docs/reconstruction/socle-chaines.md:147).
+/// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements).
+/// NF525 (lot 22 du plan-0b5d53ce, 09/12/2026) : la facture écrite avec ses articles entre dans la file FILE_TRAITEMENT, comme la pose le
+/// déclencheur trg_AfterInsertFacture de RIG v2, que son service de certification signe (SignatureNf525V2.cs).
 /// TRACE : famille « facture », « a cree ».
 /// </summary>
 public static class EcritureFactures
@@ -74,7 +75,17 @@ public static class EcritureFactures
     /// </summary>
     // fix-ok: extraction, pas un correctif (lot 3, plan-0b5d53ce, 03/12/2026) -- le corps de JouerAsync et le calcul des montants sortis tels
     // quels pour la facture d'un dépôt ; mêmes refus, mêmes colonnes, mêmes arrondis (Sondes/Factures.cs et PROC_DCA.gestes, verts).
-    internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct)
+    // payeurChoisi (lot 30, plan-0b5d53ce, 07/12/2026) : le tiers payeur saisi à l'étape Facturation (RIG v2 : combo « Tiers-payeur »,
+    // OPE_FACTURE_INFOS.cs:53-70). Absent : celui de la PC (TiersPayeurPcAsync). 0 : débiteur, la facture n'a pas de payeur (RIG_DEV n'a jamais 0).
+    // Ne compte que pour un client en compte, comme la liste de RIG v2 (ult_combo_payeur.Visible = CLIEN_IS_COMPTE_PC).
+    // seulementLaDemande (lot 22 du plan-0b5d53ce, 09/12/2026) : la facture de Facture.CreateFacture(liste d'articles) -- l'avoir total
+    // (Facture._CreateAndSauveAvoir, Facture.cs:149-200) et la refacturation (Facture.Refacturer, :548-584) facturent LEURS articles, pas tous
+    // les articles non facturés de l'affaire pour le client (CreateFactureFromTarification, la règle par défaut ci-dessus).
+    // marquerFacturee (lot 22, 10/12/2026) : faux pour la demande FACT qu'ouvre l'éditeur de facture de RIG v2 (PROC_FACTURE, CallByMoteur faux --
+    // la nouvelle facture d'une affaire, la refacturation) : le moteur n'y passe pas Demande.SetFacture, DMND_FACTURE reste 0 (RIG_DEV : D2632700090,
+    // D2632600005, la refacturation D2004100795).
+    internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct,
+        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true)
     {
         int idDemande;
         int? affaire;
@@ -105,13 +116,14 @@ public static class EcritureFactures
             client = r.GetInt32(0);
         }
         var articles = new List<Article>();
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await geste.LireAsync($"""
             SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_PRIX_UHT, 0), CAST(ROUND(ISNULL(ARTUT_TAUX_TVA, 0), 2) AS decimal(9, 2)), ISNULL(ARTUT_QUANTITE, 0),
                    ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0)
             FROM v2.ARTICLE_UTILISE WITH (UPDLOCK)
             WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_ID_CLIEN = @client AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL
+                  {(seulementLaDemande ? "AND ARTUT_NUM_DEMANDE = @demande" : "")}
             ORDER BY ARTUT_NUM_DEMANDE, ARTUT_ID_ARTUT
-            """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@client", client)))
+            """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@client", client), new SqlParameter("@demande", numeroDemande)))
             while (await r.ReadAsync(ct))
                 articles.Add(new Article(r.GetInt32(0), r.GetDecimal(1), r.GetDecimal(2), Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture),
                     r.GetDecimal(4), r.GetDecimal(5), r.GetDecimal(6)));
@@ -130,7 +142,9 @@ public static class EcritureFactures
             comptePc = r.GetBoolean(2);
         }
         int? payeur = null;
-        if (comptePc)
+        if (comptePc && payeurChoisi is 0) payeur = null;
+        else if (comptePc && payeurChoisi is { } choisi) payeur = choisi;
+        else if (comptePc)
         {
             var (p, refusPayeur) = await TiersPayeurPcAsync(geste, client, ct);
             if (p is null) return (null, refusPayeur);
@@ -171,7 +185,9 @@ public static class EcritureFactures
             await geste.EcrireAsync("""
                 UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUMERO_FACTURE = @numero, ARTUT_NUM_DEMANDE = ISNULL(ARTUT_NUM_DEMANDE, @demande) WHERE ARTUT_ID_ARTUT = @id
                 """, ct, new SqlParameter("@numero", numero), new SqlParameter("@demande", numeroDemande), new SqlParameter("@id", a.Id));
-        await MarquerFactureeAsync(geste, idDemande, ct);
+        // NF525 : la facture et ses articles écrits, elle entre dans la file de trg_AfterInsertFacture (Facture.cs:1115, SignatureNf525V2.cs).
+        await SignatureNf525V2.NouvelleFactureAsync(geste, numero, articles.Count, ct);
+        if (marquerFacturee) await MarquerFactureeAsync(geste, idDemande, ct);
 
         return (new FactureEcrite(numero, numeroDemande, client, abrege, ttc, tva, [.. articles.Select(a => a.Id)], payeur), null);
     }

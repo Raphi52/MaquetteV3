@@ -277,13 +277,14 @@ export interface DescripteurEcranVue {
   /** Par lot : le champ par ligne qui designe un objet dont l'ecrivain reprend la saisie (la demande recue de l'INPI) : une ligne qui le
    *  porte part sans les champs obligatoires, l'ecrivain met en rouge ce que l'objet ne porte pas (DescripteurEcran.RepriseParLigne). */
   repriseParLigne?: string | null
-  /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce). */
+  /** Une File dont les parametres sont aussi les criteres de sa recherche dans la base (Relances comptes annuels, lot 5 du plan-0b5d53ce) ;
+   *  un Etat dont l'ecrivain relit toutes les lignes de ses parametres : une liste coupee s'imprime entiere (journaux Expresso, lot 22). */
   parametresCherchent?: boolean
 }
 /** Les formes d'ecran, aux noms de FormeEcran (C#). */
 export type FormeEcranVue = 'File' | 'Consultation' | 'Fiche' | 'Saisie' | 'Referentiel' | 'Etat' | 'Audience' | 'Operation'
 /** Les types de champ, aux noms de TypeChamp (C#). */
-export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier'
+export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'Montant' | 'Case' | 'Liste' | 'Tableau' | 'Fichier' | 'ListeEditable'
 /** Un champ de la fiche RIG v2 : son libelle, son type, les valeurs d'une liste. */
 /** visibleSi : le champ ne se montre que quand cette case de sa section est cochee (decochee, il se vide) ; bloqueSi : cette
  * case cochee, il se montre sans se saisir -- les regles d'affichage de la fiche RIG v2 (ChampEcran.VisibleSi / BloqueSi).
@@ -294,6 +295,8 @@ export type TypeChampVue = 'Texte' | 'Zone' | 'Date' | 'Periode' | 'Nombre' | 'M
 export interface ChampEcranVue {
   libelle: string; type: TypeChampVue; options: string[]; visibleSi?: string | null; bloqueSi?: string | null; exclut?: string[] | null
   obligatoire?: boolean
+  /** colonnes : les titres d'une liste editable (ListeEditable, ChampEcran.Colonnes) ; absent sinon. */
+  colonnes?: string[]
 }
 /** Une tuile : son code (AFaire, EnCours, Validee, EnAttente, Rejetee) et son icone de l'accueil. */
 export interface EtatEcranVue { code: string; libelle: string; icone: string }

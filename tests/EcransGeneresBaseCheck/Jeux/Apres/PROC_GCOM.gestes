@@ -1,0 +1,276 @@
+# Joué APRÈS tous les autres jeux (tests/EcransGeneresBaseCheck/Program.cs, Jeux/Apres ; décision du chef, plan-0b5d53ce) : l'avoir total, la
+# refacturation et le déplacement vers une nouvelle affaire écrivent une DEMANDE, une FACTURE de la série V3 ou une AFFAIRE, qui décaleraient
+# les numéros que les jeux suivants attendent. Données : PROC_GCOM.sql ; les refus d'avant, au premier niveau : Jeux/PROC_GCOM.gestes.
+# 46. « Faire un avoir total » vise une facture (le menu MnuAvoir, nœud FACT, :5707-5718). Jumeau accepté : bloc 47.
+geste: Agir Faire un avoir total
+ids: 2260001
+resultat: refuse
+message: « Faire un avoir total » vise une facture : cette ligne est un encaissement.
+erreur: ligne 2260001 = « Faire un avoir total » vise une facture : cette ligne est un encaissement.
+---
+# 47. L'avoir total de 26-GC22-06 (certifié : MetierFactory.CreerAvoirTotalSansEcran -> Facture.CreateAndSauveFactureAvoirDuReste) : la demande
+# AVOIR « Avoir de la facture N° 26-GC22-06 » close, chaque article en négatif (quantité, montants), son libellé de catalogue et le commentaire
+# « Avoir de la facture N° 26-GC22-06 », puis la facture de ces seuls articles (TVA -1,42, TTC -8,53) -- comme les 149 avoirs de RIG_DEV.
+geste: Agir Faire un avoir total
+ids: FACT26-GC22-06
+resultat: fait
+contient: de -8,53 € sur la facture n° 26-GC22-06 (demande
+contient: , 2 articles).
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_AFFRE, '|', f.FACTU_ID_CLIEN, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_MONTANT_TVA) FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' => AVOIR|V|2260307|2260201|-8.53|-1.42
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_LIBELLE, ' ', a.ARTUT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' AND a.ARTUT_ID_AFFRE = 2260307 AND a.ARTUT_ID_CLIEN = 2260201 => 26-2 -2 1.03 -2.47 Certificat. Avoir de la facture N° 26-GC22-06 / 26-50 -1 5.05 -6.06 Dépôt des comptes annuels. Avoir de la facture N° 26-GC22-06
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS t INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = t.ID_DOCUMENT INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE t.TABLE_SOURCE = 'FACTURE' AND d.DMND_NOM = 'Avoir de la facture N° 26-GC22-06' => 1
+---
+# 48. Encore : le reste à annuler est nul (:3270-3299, « Facture deja entierement annulee »). Jumeau accepté : bloc 47.
+geste: Agir Faire un avoir total
+ids: FACT26-GC22-06
+resultat: refuse
+message: Cette facture est deja entierement annulee par un ou plusieurs avoirs.
+erreur: ligne FACT26-GC22-06 = Cette facture est deja entierement annulee par un ou plusieurs avoirs.
+---
+# 49. Refacturer une facture sans avoir (MnuRefact_Click :4832-4839). Jumeau accepté : bloc 50.
+geste: Agir Refacturer
+ids: FACT26-GC22-04
+resultat: refuse
+message: Vous ne pouvez re-facturer une demande n'ayant pas donnée lieu à un Avoir.
+erreur: ligne FACT26-GC22-04 = Vous ne pouvez re-facturer une demande n'ayant pas donnée lieu à un Avoir.
+---
+# 50. La refacturation de 26-GC22-06, qui a son avoir (Facture.Refacturer, Facture.cs:548-584) : la demande FACT « Refact de la facture N°
+# 26-GC22-06 » (le code de la refacturation de RIG_DEV), les articles recopiés tels quels, la facture de ces articles (8,53) avec la référence.
+geste: Agir Refacturer
+ids: FACT26-GC22-06
+resultat: fait
+contient: Facture n° 26-GC22-06 refacturée : facture n°
+contient: de 8,53 € (demande
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_AFFRE, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_REFERENCES_CLIENT) FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NOM = 'Refact de la facture N° 26-GC22-06' => FACT|V|2260307|8.53|Refact de la facture N° 26-GC22-06
+controle: SELECT MAX(CAST(DMND_FACTURE AS int)) FROM v2.DEMANDE WHERE DMND_NOM = 'Refact de la facture N° 26-GC22-06' => 0
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'Refact de la facture N° 26-GC22-06' => 26-2 2 2.47 / 26-50 1 6.06
+---
+# 51. Une seconde refacturation (:4841-4848). Jumeau accepté : bloc 50.
+geste: Agir Refacturer
+ids: FACT26-GC22-06
+resultat: refuse
+message: Cette facture a déjà donnée lieu à une re-facturation. Vous ne pouvez la re-facturer une seconde fois.
+erreur: ligne FACT26-GC22-06 = Cette facture a déjà donnée lieu à une re-facturation. Vous ne pouvez la re-facturer une seconde fois.
+---
+# 52. Déplacer vers une autre affaire sans la choisir (GFXAffaire.AfficherFusion : l'affaire de destination). Jumeau accepté : bloc 55.
+geste: Agir Déplacer vers une autre affaire
+ids: DMND2260403
+resultat: refuse
+message: Choisissez l'affaire de destination (son numéro).
+erreur: Affaire de destination = Choisissez l'affaire de destination (son numéro).
+---
+# 53. Une affaire qui n'existe pas. Jumeau accepté : bloc 55.
+geste: Agir Déplacer vers une autre affaire
+ids: DMND2260403
+valeur: Affaire de destination = 9999991
+resultat: refuse
+message: L'affaire n° 9999991 n'existe pas dans la base du greffe.
+erreur: Affaire de destination = L'affaire n° 9999991 n'existe pas dans la base du greffe.
+---
+# 54. Une demande à facture comptabilisée (MoveDemande :3852-3864, :3970-3975) et une demande d'une facture groupée (:3829-3848 : 26-GC22-02
+# facture aussi l'article 2260505 de D22GC0004). Jumeau accepté : bloc 55.
+geste: Agir Déplacer vers une autre affaire
+ids: DMND2260401,DMND2260402
+valeur: Affaire de destination = 2260306
+resultat: refuse
+message: 2 lignes refusées : rien n'est écrit.
+erreur: ligne DMND2260401 = La demande que vous essayez de déplacer est associée à une facture déjà comptabilisée !
+erreur: ligne DMND2260402 = La demande que vous essayez de déplacer fait partie d'une facture groupée (26-GC22-02)
+---
+# 55. La demande D22GC0003 déplacée vers l'affaire 2260306 (frmFusion Fusionner :1276-1306) : ses articles (aucun : supprimés au bloc 18) et la
+# demande changent d'affaire ; l'affaire quittée garde ses autres demandes, donc ses ventilations.
+geste: Agir Déplacer vers une autre affaire
+ids: DMND2260403
+valeur: Affaire de destination = 2260306
+resultat: fait
+message: Demande D22GC0003 déplacée de l'affaire 2260303 vers l'affaire 2260306.
+controle: SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = 2260403 => 2260306
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = 2260303 AND VENTI_ID_VENTI IN (2260110, 2260112, 2260118) => 3
+---
+# 56. Encore vers la même affaire (frmFusion :1190-1196). Jumeau accepté : bloc 55.
+geste: Agir Déplacer vers une autre affaire
+ids: DMND2260403
+valeur: Affaire de destination = 2260306
+resultat: refuse
+message: La demande D22GC0003 appartient déjà à l'affaire sélectionnée
+erreur: ligne DMND2260403 = La demande D22GC0003 appartient déjà à l'affaire sélectionnée
+---
+# 57. Vers une nouvelle affaire (MoveDemande :3922-3946) : l'affaire « Nouvelle affaire créée par Expresso » (OutilsAffaire.Creer), la demande
+# D22GC0006 et son article 2260507 y passent ; les ventilations restent sur 2260305.
+geste: Agir Déplacer vers une nouvelle affaire
+ids: DMND2260406
+resultat: fait
+contient: Demande D22GC0006 déplacée de l'affaire 2260305 vers la nouvelle affaire
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_ID_ARTUT = 2260507 AND au.ARTUT_ID_AFFRE = a.AFFRE_ID_AFFRE WHERE d.DMND_ID_DMND = 2260406 AND a.AFFRE_LIBELLE = 'Nouvelle affaire créée par Expresso' AND CAST(a.AFFRE_DATE_CREATION AS date) = CAST(GETDATE() AS date) => 1
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = 2260305 => 2
+---
+# LES MENUS QUI OUVRENT L'ÉDITEUR DE FACTURE DE RIG v2 (lot 22, 10/12/2026) : l'affaire 2260308 de PROC_GCOM.sql -- la tarification D22GC0008
+# (26-2 x 1, non facturée) et la facture comptabilisée 26-GC22-07 (D22GC0009 : 26-2 x 3, 26-50 x 1 ; 9,77 TTC).
+# 58. « Faire un avoir partiel » vise une facture (MnuAvoirPartiel, nœud FACT). Jumeau accepté : bloc 62.
+geste: Agir Faire un avoir partiel
+ids: DMND2260409
+resultat: refuse
+message: « Faire un avoir partiel » vise une facture : cette ligne est une demande.
+erreur: ligne DMND2260409 = « Faire un avoir partiel » vise une facture : cette ligne est une demande.
+---
+# 59. Sans articles : l'éditeur de RIG v2 s'ouvre sur les lignes de la facture, l'agent RETIRE celles qui restent facturées (FGG:2789-2791) ; la V3
+# demande les articles à annuler et rappelle ce qui reste à annuler. Jumeau accepté : bloc 62.
+geste: Agir Faire un avoir partiel
+ids: FACT26-GC22-07
+resultat: refuse
+message: Saisissez les articles de l'avoir partiel.
+erreur: Articles = Les articles à annuler, un par ligne (« 801 x 2 ») ; ceux qui restent facturés n'y figurent pas. Reste à annuler sur la facture : 26-2 x 3, 26-50 x 1.
+---
+# 60. Un article qui n'est pas sur la facture. Jumeau accepté : bloc 62.
+geste: Agir Faire un avoir partiel
+ids: FACT26-GC22-07
+valeur: Articles = 801 x 1
+resultat: refuse
+message: L'article 801 n'est pas sur la facture n° 26-GC22-07.
+erreur: Articles = L'article 801 n'est pas sur la facture n° 26-GC22-07 (reste à annuler : 26-2 x 3, 26-50 x 1).
+---
+# 61. Plus que facturé (3 x 26-2). Jumeau accepté : bloc 62.
+geste: Agir Faire un avoir partiel
+ids: FACT26-GC22-07
+valeur: Articles = 26-2 x 4
+resultat: refuse
+message: L'article 26-2 : 3 au plus à annuler.
+erreur: Articles = L'article 26-2 : 3 au plus à annuler sur cette facture (facturé moins ce qu'un avoir a déjà annulé), 4 demandés.
+---
+# 62. L'avoir partiel de 2 x 26-2 sur 26-GC22-07 (l'éditeur en mode Avoir, PROC_FACTURE) : la demande AVOIR « Avoir de la facture N° 26-GC22-07 »,
+# l'article en négatif au prorata (-2 x 1,03 ; -2,47 TTC), son libellé et le commentaire de rattachement ; le 26-50 reste facturé.
+geste: Agir Faire un avoir partiel
+ids: FACT26-GC22-07
+valeur: Articles = 26-2 x 2
+resultat: fait
+contient: Avoir partiel n°
+contient: de -2,47 € sur la facture n° 26-GC22-07 (demande
+contient: ; 26-2 x 2).
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_AFFRE, '|', f.FACTU_ID_CLIEN, '|', f.FACTU_MONTANT_TTC) FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-07' => AVOIR|V|2260308|2260201|-2.47
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_LIBELLE, ' ', a.ARTUT_COMMENTAIRE), ' / ') FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NOM = 'Avoir de la facture N° 26-GC22-07' => 26-2 -2 1.03 -2.47 Certificat. Avoir de la facture N° 26-GC22-07
+---
+# 63. Encore 2 x 26-2 : l'avoir précédent en a annulé 2 sur 3 (Facture._QuantitesDejaAnnulees). Jumeau accepté : bloc 62.
+geste: Agir Faire un avoir partiel
+ids: FACT26-GC22-07
+valeur: Articles = 26-2 x 2
+resultat: refuse
+message: L'article 26-2 : 1 au plus à annuler.
+erreur: Articles = L'article 26-2 : 1 au plus à annuler sur cette facture (facturé moins ce qu'un avoir a déjà annulé), 2 demandés.
+---
+# 64. « Consulter la facture » vise une facture ou un avoir (MnuModifFact, certifié). Jumeau accepté : bloc 65.
+geste: Agir Consulter la facture
+ids: 2260001
+resultat: refuse
+message: « Consulter la facture » vise une facture ou un avoir : cette ligne est un encaissement.
+erreur: ligne 2260001 = « Consulter la facture » vise une facture ou un avoir : cette ligne est un encaissement.
+---
+# 65. La facture 26-GC22-07 et ses articles, rien d'écrit (l'éditeur en lecture seule) hors du journal des gestes.
+geste: Agir Consulter la facture
+ids: FACT26-GC22-07
+resultat: fait
+message: Facture n° 26-GC22-07 du 15/03/2014 (demande D22GC0009, client L22CLIA) : 9,77 € TTC dont 1,63 € de TVA, comptabilisée le 27/03/2014 -- 26-2 Certificat. : 3 × 1,03 € HT = 3,71 € TTC ; 26-50 Dépôt des comptes annuels. : 1 × 5,05 € HT = 6,06 € TTC.
+---
+# 66. « Éditer un duplicata » vise une facture ou un avoir (MnuDuplicata). Jumeau accepté : bloc 67.
+geste: Agir Éditer un duplicata
+ids: TARID22GC0008
+resultat: refuse
+message: « Éditer un duplicata » vise une facture ou un avoir : cette ligne est une tarification.
+erreur: ligne TARID22GC0008 = « Éditer un duplicata » vise une facture ou un avoir : cette ligne est une tarification.
+---
+# 67. Le duplicata de 26-GC22-07, sans ligne d'édition : RIG v2 la crée (Generer_Ligne_Edition) -- le destinataire du client (son adresse par
+# défaut, non structurée, transmission IMP), puis la ligne FACT_3_IMP en « Proximité », ordre 1, un exemplaire, état « 1 », recto verso.
+geste: Agir Éditer un duplicata
+ids: FACT26-GC22-07
+resultat: fait
+message: Duplicata de la facture n° 26-GC22-07 : sa ligne d'édition FACT_3_IMP (demande D22GC0009) est prête en « Proximité », à réimprimer depuis le tableau des éditions de la demande.
+controle: SELECT CONCAT(l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', l.LGEDT_ETAT, '|', CAST(l.LGEDT_RECTO_VERSO AS int), '|', i.INFDS_NOM_DESTINATAIRE, '|', i.INFDS_BLOC_ADRESSE, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_ID_CLIEN) FROM v2.LIGNE_EDITION AS l INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = 2260409 AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => IMP|Proximité|1|1|1|1|GCOM ALPHA Anne|GCOM ALPHA Anne|12 rue des Encaissements|Bâtiment B|38000 GRENOBLE|IMP|2260201
+---
+# 68. Encore : la ligne existe déjà en « Proximité » (ModGeneral.bas:2299-2302), rien n'est réécrit -- une seule ligne. Jumeau : bloc 67.
+geste: Agir Éditer un duplicata
+ids: FACT26-GC22-07
+resultat: fait
+contient: Duplicata de la facture n° 26-GC22-07
+controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 2260409 AND LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => 1
+---
+# 69. « Nouvelle facture » sans article (l'éditeur s'ouvre vide). Jumeau accepté : bloc 71.
+geste: Agir Nouvelle facture
+ids: FACT26-GC22-07
+resultat: refuse
+message: Saisissez les articles de la nouvelle facture.
+erreur: Articles = Les articles de la nouvelle facture : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).
+---
+# 70. Un client à facturer qui n'existe pas : le champ du socle de facture (« Facturation › Client à facturer ») revient en rouge sur celui de la
+# liste. Jumeau accepté : bloc 71.
+geste: Agir Nouvelle facture
+ids: FACT26-GC22-07
+valeur: Articles = 26-2 x 2
+valeur: Client à facturer = L22INCONNU
+resultat: refuse
+message: « Client à facturer » : Aucun client n'a l'abrégé « L22INCONNU » dans la base du greffe.
+erreur: Client à facturer = Aucun client n'a l'abrégé « L22INCONNU » dans la base du greffe.
+---
+# 71. Une nouvelle facture dans l'affaire 2260308, au client de 26-GC22-07 (ClientOrigine) : la demande FACT neuve, nommée du nom du client, sur
+# l'ARRIVÉE de la demande d'origine (2260905) -- comme D2632600005 dans RIG_DEV --, son article tarifé au catalogue, et SA facture.
+geste: Agir Nouvelle facture
+ids: FACT26-GC22-07
+valeur: Articles = 26-2 x 2
+resultat: fait
+contient: Nouvelle facture n°
+contient: dans l'affaire 2260308 pour le client L22CLIA (demande
+contient: , 1 article).
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_AFFRE, '|', d.DMND_ID_ARRV, '|', f.FACTU_ID_CLIEN, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)) FROM v2.DEMANDE AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NOM = 'GCOM ALPHA' AND d.DMND_ID_AFFRE = 2260308 => FACT|V|2260308|2260905|2260201|26-2 2 1.03 2260201
+# La demande d'une facture faite dans l'éditeur n'est pas marquée « facturée » par le moteur (DMND_FACTURE 0 : D2632700090, D2632600005 de RIG_DEV).
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(DMND_FACTURE AS int))) FROM v2.DEMANDE WHERE DMND_NOM = 'GCOM ALPHA' AND DMND_ID_AFFRE = 2260308 => 1|0
+---
+# 72. « Modifier la tarification » vise une tarification (MnuModiTarif, nœud TARI). Jumeau accepté : bloc 75.
+geste: Agir Modifier la tarification
+ids: FACT26-GC22-07
+resultat: refuse
+message: « Modifier la tarification » vise une tarification : cette ligne est une facture.
+erreur: ligne FACT26-GC22-07 = « Modifier la tarification » vise une tarification : cette ligne est une facture.
+---
+# 73. Sans articles : l'éditeur s'ouvre sur ceux de la tarification, que la V3 rappelle. Jumeau accepté : bloc 75.
+geste: Agir Modifier la tarification
+ids: TARID22GC0008
+resultat: refuse
+message: Saisissez les articles de la tarification.
+erreur: Articles = Les articles de la tarification, un par ligne (« 801 x 2 ») ; elle porte aujourd'hui : 26-2 x 1.
+---
+# 74. Un mode qui n'est ni « Facturer » ni « Tarifer » (ULTGroupRadioModeFactu). Jumeau accepté : bloc 75.
+geste: Agir Modifier la tarification
+ids: TARID22GC0008
+valeur: Articles = 26-2 x 3
+valeur: Mode de facturation = Plus tard
+resultat: refuse
+message: Le mode de facturation : « Facturer » ou « Tarifer ».
+erreur: Mode de facturation = « Facturer » ou « Tarifer ».
+---
+# 75. Tarifer : la tarification passe à 3 x 26-2 et 1 x 26-50, au client de la tarification ; l'ancien article 2260510 est remplacé, rien n'est
+# facturé.
+geste: Agir Modifier la tarification
+ids: TARID22GC0008
+valeur: Articles = 26-2 x 3
+valeur: Articles = 26-50 x 1
+resultat: fait
+contient: Tarification de la demande D22GC0008 modifiée : 26-2 x 3, 26-50 x 1 (
+contient: TTC, client L22CLIA).
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' ', ARTUT_QUANTITE, ' ', ISNULL(ARTUT_NUMERO_FACTURE, '-'), ' ', ARTUT_ID_CLIEN), ' / ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D22GC0008' => 26-2 3 - 2260201 / 26-50 1 - 2260201
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2260510 => 0
+---
+# 76. Facturer : la tarification devient 1 x 26-2, facturée -- la facture de la demande D22GC0008 (seulement ses articles).
+geste: Agir Modifier la tarification
+ids: TARID22GC0008
+valeur: Articles = 26-2 x 1
+valeur: Mode de facturation = Facturer
+resultat: fait
+contient: Tarification de la demande D22GC0008 modifiée : 26-2 x 1 (
+contient: , facturée : facture n°
+controle: SELECT CONCAT(COUNT(*), '|', MIN(f.FACTU_ID_CLIEN), '|', MIN(a.ARTUT_CODE_ARTICLE), '|', MIN(a.ARTUT_QUANTITE)) FROM v2.FACTURE AS f INNER JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE f.FACTU_NUM_DEMANDE = 'D22GC0008' => 1|2260201|26-2|1
+---
+# 77. Encore : la tarification est facturée. Jumeau accepté : bloc 75.
+geste: Agir Modifier la tarification
+ids: TARID22GC0008
+valeur: Articles = 26-2 x 2
+resultat: refuse
+message: Cette tarification a été facturée : elle ne se modifie plus.
+erreur: ligne TARID22GC0008 = Cette tarification a été facturée : elle ne se modifie plus.

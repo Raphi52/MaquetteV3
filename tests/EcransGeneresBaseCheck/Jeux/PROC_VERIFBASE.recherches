@@ -1,0 +1,27 @@
+# L'année 2006 jusqu'au 30/11 (millésime « 06 ») : les dix contrôles de frmSupervisionBase (voir PROC_VERIFBASE.sql), 06-000010 du 15/12/2006 écarté.
+critere: Période = 2006-01-01|2006-11-30
+lignes:
+Recherche Numéros facture manquants | FACTURE · 2 trouvés | Factures | AFaire | []
+Nombre de factures et d'avoirs | FACTURE · information | Factures | EnCours | []
+Nombre de facture(s) non comptabilisée(s) | FACTURE · 2 trouvés | Factures | AFaire | []
+Liste des journées non comptabilisées | FACTURE · 2 trouvés | Factures | AFaire | []
+Liste des factures à zéro | FACTURE · 1 trouvé | Factures | AFaire | []
+Liste des factures sans articles | FACTURE · 1 trouvé | Factures | AFaire | []
+Lignes articles non utilisées pour la Tva | ARTICLE_UTILISE · 1 trouvé | Articles utilisés | AFaire | []
+Lignes d'articles tarifées | ARTICLE_UTILISE · 2 trouvés | Articles utilisés | AFaire | []
+Palmarés des 10 meilleurs Articles | ARTICLE_UTILISE · information | Articles utilisés | EnCours | []
+Quantité facturée par ligne d'article | ARTICLE_UTILISE · information | Articles utilisés | EnCours | []
+---
+# Jumeau : de juillet à novembre 2006, sans facture ni article : chaque contrôle d'anomalie est conforme.
+critere: Période = 2006-07-01|2006-11-30
+lignes:
+Recherche Numéros facture manquants | FACTURE · 0 trouvé | Factures | Validee | []
+Nombre de factures et d'avoirs | FACTURE · information | Factures | EnCours | []
+Nombre de facture(s) non comptabilisée(s) | FACTURE · 0 trouvé | Factures | Validee | []
+Liste des journées non comptabilisées | FACTURE · 0 trouvé | Factures | Validee | []
+Liste des factures à zéro | FACTURE · 0 trouvé | Factures | Validee | []
+Liste des factures sans articles | FACTURE · 0 trouvé | Factures | Validee | []
+Lignes articles non utilisées pour la Tva | ARTICLE_UTILISE · 0 trouvé | Articles utilisés | Validee | []
+Lignes d'articles tarifées | ARTICLE_UTILISE · 0 trouvé | Articles utilisés | Validee | []
+Palmarés des 10 meilleurs Articles | ARTICLE_UTILISE · information | Articles utilisés | EnCours | []
+Quantité facturée par ligne d'article | ARTICLE_UTILISE · information | Articles utilisés | EnCours | []

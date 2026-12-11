@@ -1,0 +1,12 @@
+# Les comptes PC actifs qui reçoivent un relevé (frmReleveCptePC m_RemplirLsv : CLIEN_IS_COMPTE_PC, groupe PC, CLIEN_RELEVE_FACTURE, « Actifs »), par
+# abrégé : les huit comptes actifs de PROC_PCORDTRESOR.sql (26RJ7409, en sommeil, est écarté) et BCLI03, un compte PC sans PC métier d'un autre jeu.
+# Le solde (encaissé - facturé TTC) à aujourd'hui : débiteur « À provisionner », créditeur « Créditeur » (26RJ7404 : 75,00 encaissé, 40,00 facturé), soldé.
+26RJ7401 | PC 2026RJ7401 · ANCRE BATIMENT · payeur TPG · solde -100,00 € | Comptes PC | AFaire | []
+26RJ7402 | PC 2026RJ7402 · BALISE TRANSPORTS · payeur TPG · solde -50,00 € | Comptes PC | AFaire | []
+26RJ7403 | PC 2026RJ7403 · CORDAGE SERVICES · payeur TPG · solde -30,00 € | Comptes PC | AFaire | []
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · payeur TPG · solde 35,00 € | Comptes PC | EnCours | []
+26RJ7405 | PC 2026RJ7405 · ECOUTE CONSEIL · payeur TPG · solde -25,00 € | Comptes PC | AFaire | []
+26RJ7406 | PC 2026RJ7406 · FOC COMMERCE · payeur TPG · solde 40,00 € | Comptes PC | EnCours | []
+26RJ7407 | PC 2026RJ7407 · GREEMENT FOURNITURES · Pas de payeur · solde 0,00 € | Comptes PC | Validee | []
+26RJ7408 | PC 2026RJ7408 · HAUBAN BOIS · payeur L14A · solde 0,00 € | Comptes PC | Validee | []
+BCLI03 | pas de PC métier · GAMMA PC · Pas de payeur · solde 0,00 € | Comptes PC | Validee | []

@@ -41,7 +41,7 @@ import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } f
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, champLu, cleChamp, enExemple, Exemple, nombreDe,
-  erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type Saisies,
+  erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes, useRecherche, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
   type VueLignesEcran,
 } from './commun'
 import { ReferentielParLot } from './ReferentielParLot'
@@ -169,6 +169,21 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const jouer = useGeste(d, vue, annoncer)
   const parColonne = (valeurs: string[], garder: (k: number) => boolean = () => true) =>
     Object.fromEntries(d.colonnes.flatMap((c, k) => (garder(k) ? [[c.libelle, valeurs[k] ?? '']] : [])))
+  // « Compléter » (ResultatGeste.Remplacements) : le refus pose la valeur dans la colonne ou la section, MEME si l'agent a déjà tapé quelque
+  // chose (le préfixe d'un numéro de compte, frmClient.frm cmdCompleteCompte) ; le rouge reste, son message dit quoi vérifier.
+  const remplacer = (r: ResultatGesteVue | null) => {
+    const rep = r?.remplacements ?? {}
+    if (Object.keys(rep).length === 0) return
+    poserEdition((e) => e && {
+      ...e,
+      valeurs: e.valeurs.map((v, k) => {
+        const libelle = d.colonnes[k]?.libelle
+        const valeur = libelle !== undefined ? rep[libelle] : undefined
+        return valeur ?? v
+      }),
+      saisies: { ...e.saisies, ...Object.fromEntries(Object.entries(rep).filter(([c]) => c.includes(' › '))) },
+    })
+  }
   const enregistrer = () => {
     if (!edition) return
     const ligne = edition.cle === 'nouvelle' ? undefined : lignes.find((l) => l.i === edition.cle)
@@ -179,7 +194,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
       void jouer({ type: 'Ajouter', groupe: edition.groupe ?? (groupe !== Tous ? groupe : d.groupes[0] ?? d.titre),
                    ids: edition.source?.id ? [edition.source.id] : [], valeurs: { ...parColonne(edition.valeurs), ...Object.fromEntries(saisies) } },
         refus('Enregistrer', ': la ligne n’est pas ajoutée à la table'), () => { poserEdition(null); relire() })
-        .then((r) => rouges.poser(erreursDeChamps(r)))
+        .then((r) => { rouges.poser(erreursDeChamps(r)); remplacer(r) })
       return
     }
     const changees = parColonne(edition.valeurs, (k) => modifiable(k) && edition.valeurs[k] !== edition.ouvertes[k])
@@ -197,7 +212,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     }
     void jouer({ type: 'Modifier', groupe: ligne.groupe, ids: [ligne.id], valeurs: { ...changees, ...champsChanges } },
       refus('Enregistrer', ': la ligne n’est pas modifiée dans la table'), () => { poserEdition(null); relire() })
-      .then((r) => rouges.poser(erreursDeChamps(r)))
+      .then((r) => { rouges.poser(erreursDeChamps(r)); remplacer(r) })
   }
   const supprimer = (l: LigneTenue) => void jouer({ type: 'Supprimer', groupe: l.groupe, ids: [l.id], valeurs: {} },
     refus('Supprimer', `: « ${l.nom} » reste dans la table`), relire)
