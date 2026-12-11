@@ -1,9 +1,10 @@
-// LA FICHE EN « SOMMAIRE SOMBRE » (/draft du 11/12/2026, conv-2476 : Raphael a choisi la proposition 4 du tour 3 -- le sommaire des
-// sections a gauche, habille comme le menu de gauche de RigV3, et chaque section en carte qui s'ouvre et se ferme). Maquette :
-// D:\AutoWinOS\.autowin-tmp\conv-2476\generer3.mjs (s4). FicheSommaire.tsx, monte par FormeFiche.tsx.
-// Ce qui est prouve : le sommaire liste les sections avec leurs champs requis et son pied les compte ; la premiere carte est ouverte,
-// les autres fermees montrent un resume ; un clic dans le sommaire ouvre la carte et la marque ; Tout ouvrir / Tout fermer ; une carte
-// qui porte un champ en rouge s'ouvre d'elle-meme (l'agent est amene au champ, jamais cache derriere une carte fermee).
+// LA FICHE EN « PASSEPORT ET ONGLETS » (/draft du 11/12/2026, conv-2477 : Raphael a choisi la proposition 3 du tour 3, « À saisir / À
+// lire », pour toutes les vues de saisie et de lecture ; elle remplace le sommaire sombre aux cartes de conv-2476). Maquette :
+// D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3). FicheSommaire.tsx, monte par FormeFiche.tsx et FormeConsultation.tsx.
+// Ce qui est prouve : le passeport porte l'objet ouvert (procedure, nom, precisions, etat, source), ses sections numerotees avec leurs
+// champs requis ou leurs lignes lues, et le bilan ; une seule section est montree, la premiere d'abord ; un clic dans le passeport ou
+// Ctrl+chiffre en montre une autre ; une section qui porte un champ en rouge se montre d'elle-meme et l'agent est amene au champ ;
+// « ← Résultats » du passeport revient a la liste. Le partage « À saisir / À lire » d'une section : SaisirLire.test.tsx.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
@@ -53,68 +54,74 @@ async function ouvrir(geste?: () => unknown) {
   return { c, pont }
 }
 
-const sommaire = (c: HTMLElement) => c.querySelector<HTMLElement>('nav.rig-eg-sommaire')
-const entrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('.rig-eg-sommaire__entree')]
+const passeport = (c: HTMLElement) => c.querySelector<HTMLElement>('aside.rig-eg-passeport')!
+const entrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('nav.rig-eg-sommaire .rig-eg-sommaire__entree')]
 const entree = (c: HTMLElement, titre: string) => entrees(c).find((b) => b.querySelector('.rig-eg-sommaire__titre')?.textContent === titre)!
-const carte = (c: HTMLElement, titre: string) => c.querySelector<HTMLElement>(`section.rig-eg-carte[aria-label="${titre}"]`)!
-const tete = (c: HTMLElement, titre: string) => carte(c, titre).querySelector<HTMLButtonElement>('button.rig-eg-carte__tete')!
-const ouverte = (c: HTMLElement, titre: string) => tete(c, titre).getAttribute('aria-expanded') === 'true'
-const corps = (c: HTMLElement, titre: string) => carte(c, titre).querySelector<HTMLElement>('.rig-eg-carte__corps')!
+const section = (c: HTMLElement, titre: string) => c.querySelector<HTMLElement>(`section.rig-eg-onglet[aria-label="${titre}"]`)!
+const montrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('section.rig-eg-onglet')].filter((s) => !s.hidden).map((s) => s.getAttribute('aria-label'))
 const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
 
-describe('Fiche : sommaire sombre et sections en cartes repliables', () => {
-  it('le sommaire liste les sections, leurs champs requis et le compte des lignes lues ; son pied compte sections et requis', async () => {
+describe('Fiche : passeport et une section a la fois', () => {
+  it('le passeport porte l’objet ouvert, ses sections numerotees (requis, lignes lues), son etat, sa source et le bilan', async () => {
     const { c } = await ouvrir()
-    expect(sommaire(c)).not.toBeNull()
-    expect(entrees(c).map((b) => b.querySelector('.rig-eg-sommaire__titre')!.textContent)).toEqual(['Instance', 'Parties', 'Note sur l’instance'])
+    const p = passeport(c)
+    expect(p.querySelector('.rig-eg-passeport__procedure')!.textContent).toBe('Instance judiciaire')
+    expect(p.querySelector('.rig-eg-passeport__nom')!.textContent).toBe('DURAND c/ MARTIN')
+    expect(p.querySelector('.rig-eg-passeport__precisions')!.textContent).toBe('Rôle 2026OP01716')
+    expect(entrees(c).map((b) => [b.querySelector('.rig-eg-sommaire__rang')!.textContent, b.querySelector('.rig-eg-sommaire__titre')!.textContent]))
+      .toEqual([['1', 'Instance'], ['2', 'Parties'], ['3', 'Note sur l’instance']])
     expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('2 requis')
     expect(entree(c, 'Parties').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('3')
     expect(entree(c, 'Note sur l’instance').querySelector('.rig-eg-sommaire__compte')).toBeNull()
-    expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('3 sections · 2 champs requis')
+    const pied = p.querySelector('.rig-eg-passeport__pied')!
+    expect(pied.querySelector('.rig-lm-etat')!.textContent).toBe('À modifier')
+    expect(pied.textContent).toContain('Fiche lue dans la base du greffe 3801.')
+    expect(pied.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('3 sections · 2 champs requis')
+    // L'ancien en-tete de liste a quitte la fiche : l'objet ouvert n'est ecrit qu'une fois.
+    expect(c.querySelector('.rig-lm-titre')).toBeNull()
   })
 
-  it('la premiere carte est ouverte et marquee ; les autres fermees montrent leur resume, leur corps reste cache', async () => {
+  it('une seule section est montree, la premiere d’abord, son rang et son titre en tete ; les autres restent dans la page, cachees', async () => {
     const { c } = await ouvrir()
-    expect(ouverte(c, 'Instance')).toBe(true)
-    expect(corps(c, 'Instance').hidden).toBe(false)
+    expect(montrees(c)).toEqual(['Instance'])
     expect(entree(c, 'Instance').getAttribute('aria-current')).toBe('true')
-    expect(ouverte(c, 'Parties')).toBe(false)
-    expect(corps(c, 'Parties').hidden).toBe(true)
-    expect(tete(c, 'Parties').querySelector('.rig-eg-carte__resume')!.textContent).toBe('Demandeurs : 1 · Défendeurs : 2')
-    expect(tete(c, 'Note sur l’instance').querySelector('.rig-eg-carte__resume')!.textContent).toBe('Une note à la fois.')
-    // Ouverte, une carte n'a plus de resume : sa consigne est dans son corps.
-    expect(tete(c, 'Instance').querySelector('.rig-eg-carte__resume')).toBeNull()
+    expect(section(c, 'Instance').querySelector('.rig-eg-onglet__rang')!.textContent).toBe('1 · Instance')
+    expect(section(c, 'Parties').hidden).toBe(true)
+    // Cachee, une section garde ses champs : une saisie ou un rouge y tient.
+    expect(section(c, 'Note sur l’instance').querySelector('textarea[aria-label="Texte de la note"]')).not.toBeNull()
   })
 
-  it('un clic dans le sommaire ouvre la carte et la marque ; un clic sur l’en-tete d’une carte la ferme ; plusieurs restent ouvertes', async () => {
+  it('un clic dans le passeport montre sa section et la marque ; Ctrl+chiffre montre la section de ce rang', async () => {
     const { c } = await ouvrir()
     fireEvent.click(entree(c, 'Parties'))
-    expect(ouverte(c, 'Parties')).toBe(true)
-    expect(ouverte(c, 'Instance')).toBe(true)
+    expect(montrees(c)).toEqual(['Parties'])
     expect(entree(c, 'Parties').getAttribute('aria-current')).toBe('true')
     expect(entree(c, 'Instance').getAttribute('aria-current')).toBeNull()
-    fireEvent.click(tete(c, 'Instance'))
-    expect(ouverte(c, 'Instance')).toBe(false)
-    expect(corps(c, 'Instance').hidden).toBe(true)
+    fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    fireEvent.keyDown(window, { key: '1', ctrlKey: true })
+    expect(montrees(c)).toEqual(['Instance'])
+    // Un rang sans section ne change rien.
+    fireEvent.keyDown(window, { key: '7', ctrlKey: true })
+    expect(montrees(c)).toEqual(['Instance'])
   })
 
-  it('Tout ouvrir ouvre chaque carte, Tout fermer les ferme toutes', async () => {
-    const { c } = await ouvrir()
-    fireEvent.click(bouton(c, 'Tout ouvrir'))
-    expect(['Instance', 'Parties', 'Note sur l’instance'].map((t) => ouverte(c, t))).toEqual([true, true, true])
-    fireEvent.click(bouton(c, 'Tout fermer'))
-    expect(['Instance', 'Parties', 'Note sur l’instance'].map((t) => ouverte(c, t))).toEqual([false, false, false])
-  })
-
-  it('une carte fermee qui porte un champ en rouge s’ouvre d’elle-meme, et l’agent est amene au champ', async () => {
+  it('une section cachee qui porte un champ en rouge se montre d’elle-meme, et l’agent est amene au champ', async () => {
     const motif = '« Texte de la note » : 100 caractères au plus.'
     const { c } = await ouvrir(() => ({ fait: false, message: motif, sansEcrivain: false, ids: [],
       erreurs: [{ champ: 'Note sur l’instance › Texte de la note', message: motif }] }))
     fireEvent.change(c.querySelector('textarea[aria-label="Texte de la note"]')!, { target: { value: 'x'.repeat(120) } })
-    expect(ouverte(c, 'Note sur l’instance')).toBe(false)
+    expect(montrees(c)).toEqual(['Instance'])
     fireEvent.click(bouton(c, 'Enregistrer'))
-    await waitFor(() => expect(ouverte(c, 'Note sur l’instance')).toBe(true))
-    expect(corps(c, 'Note sur l’instance').hidden).toBe(false)
+    await waitFor(() => expect(montrees(c)).toEqual(['Note sur l’instance']))
+    expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur')
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note')
+  })
+
+  it('« ← Résultats » du passeport referme la fiche et revient a la liste', async () => {
+    const { c } = await ouvrir()
+    fireEvent.click(bouton(passeport(c), '← Résultats'))
+    await waitFor(() => expect(c.querySelector('aside.rig-eg-passeport')).toBeNull())
+    expect(c.querySelector('.rig-lm-identite__nom')!.textContent).toBe('DURAND c/ MARTIN')
   })
 })

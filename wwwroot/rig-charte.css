@@ -124,6 +124,9 @@
   --rig-rail-trait: rgba(255, 255, 255, .13);
   --rig-rail-trait-faible: rgba(255, 255, 255, .08);
   --rig-rail-melange: #FFFFFF;
+  /* Le schema des controles natifs poses SUR le panneau (champs de la tuile « À saisir », rig-ecrans-generes.css) : sombre sur
+     un panneau fonce, clair sur un panneau blanc (Violet pilules, Petale). */
+  --rig-rail-schema: dark;
   /* Sur la page #1E1E1E, une ombre seule ne se voit pas : c'est la COULEUR du
      panneau qui le detache (voir --rig-rail du sombre) et un filet clair
      INTERIEUR (inset) qui en trace le bord. Pas d'ombre noire etalee : autour
@@ -452,6 +455,7 @@ select option {
   --rig-rail-trait: rgba(40, 35, 90, .12);
   --rig-rail-trait-faible: rgba(40, 35, 90, .07);
   --rig-rail-melange: #17182B;
+  --rig-rail-schema: light;
   --rig-rail-ombre: inset 0 0 0 1px rgba(40, 35, 90, .12), 0 8px 24px rgba(40, 30, 120, .20), 0 1px 4px rgba(40, 30, 120, .12);
   --rig-rail-marge: 12px;
   --rig-rail-rayon: 14px;
@@ -796,6 +800,7 @@ select option {
   --rig-rail-trait: rgba(150, 60, 90, .12);
   --rig-rail-trait-faible: rgba(150, 60, 90, .07);
   --rig-rail-melange: #2B1A20;
+  --rig-rail-schema: light;
   --rig-rail-ombre: inset 0 0 0 1px rgba(150, 60, 90, .12), 0 6px 18px rgba(150, 60, 90, .10), 0 1px 3px rgba(150, 60, 90, .08);
   --rig-rail-marge: 12px;
   --rig-rail-rayon: 14px;

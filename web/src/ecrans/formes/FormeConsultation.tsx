@@ -4,12 +4,18 @@
 // lot 2) ; ses gestes vont a l'ecrivain de la procedure (type Agir), sinon ils disent « Demonstration ».
 // Ouvert par le geste d'un autre ecran (« Envoyer au VGED » ouvre « Dossier RCS », lot 19 du plan-0b5d53ce), l'ecran s'ouvre sur la fiche
 // rendue par ce geste (useFicheOuverte), lue sans recherche ; « ← Résultats » revient a la liste.
+// LE PASSEPORT ET « À LIRE » (/draft du 11/12/2026, conv-2477, proposition 3 du tour 3) : comme la Fiche (FicheSommaire.tsx), l'objet
+// ouvert et ses sections numerotees dans le passeport, une section a la fois, ses valeurs en tuiles « À lire ».
 
 import { useState } from 'react'
-import { EnteteListe, ListeModerne, PointEtat } from '../../composants/ListeModerne'
+import { ListeModerne, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
-import { Annonce, Sections, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes } from './commun'
+import { FicheSommaire } from './FicheSommaire'
+import { Annonce, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes } from './commun'
+
+/** Une fiche en lecture n'a jamais de rouge : le meme objet a chaque rendu (FicheSommaire compare ses rouges d'un rendu a l'autre). */
+const AUCUN_ROUGE: Erreurs = {}
 
 export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -27,27 +33,31 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
                       ouvrir={(l) => { poserOuverte(l.i); annoncer(null) }} />
   }
   const etat = etatDe(d, sel)
+  const gestes = gestesDe(d).filter((g) => g !== 'Valider' && g !== 'Rechercher')
+  const retour = () => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
       <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
-        <EnteteListe titre={sel.nom} synthese={<>{sel.precisions}</>} />
-        <div className="rig-lm-outils">
-          <button type="button" className="rig-lm-outil" onClick={() => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }}>← Résultats</button>
-          <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>
+        {gestes.length > 0 && <div className="rig-lm-outils">
           <span className="rig-eg-espace" />
           {/* Le bouton de la fiche quand c'est un geste (Exporter, Signaler, Archiver...) ; « Valider » ou « Rechercher »
               n'en sont pas sur une fiche en lecture. fix-ok: mesure (releve des 11 descripteurs Consultation) -- aucun
               ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : d.gestes seul
               n'affichait rien. */}
-          {gestesDe(d).filter((g) => g !== 'Valider' && g !== 'Rechercher').map((g) => (
+          {gestes.map((g) => (
             <button key={g} type="button" className="rig-lm-outil"
                     onClick={() => void jouer({ type: 'Agir', nom: g, groupe: sel.groupe, ids: [sel.id], valeurs: {} },
                                               refus(g, `: « ${sel.nom} »`), relire)}>{g}</button>
           ))}
-        </div>
+        </div>}
         <Annonce texte={annonce} />
         {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
-        <Sections sections={d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null} />
+        <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null}
+                       erreurs={AUCUN_ROUGE} passeport={{
+                         procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour,
+                         etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
+                         source: fiche?.fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
+                       }} />
       </ListeModerne>
     </div>
   )

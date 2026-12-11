@@ -1,15 +1,16 @@
-// LA FICHE EN « SOMMAIRE SOMBRE » (/draft du 11/12/2026, conv-2476 : Raphael a choisi la proposition 4 du tour 3, « Sommaire sombre »).
-// A gauche, le sommaire des sections, habille comme le menu de gauche de RigV3 (jetons --rig-rail-*, rig-charte.css : panneau fonce en
-// clair et en sombre, blanc dans « Violet pilules », comme le menu) ; chaque entree dit ses champs requis, ou le nombre de lignes lues
-// de ses sous-listes ; son pied compte les sections et les champs requis, avec « Tout ouvrir » et « Tout fermer ». A droite, chaque
-// section est une carte qui s'ouvre et se ferme (Sections, accordeon) : la premiere est ouverte, plusieurs peuvent l'etre ; fermee,
-// une carte montre son resume. Un clic dans le sommaire ouvre la carte, la marque (point or) et y amene. Une carte qui porte un champ
-// en rouge s'ouvre d'elle-meme : l'agent est amene au champ fautif (useErreurs), jamais cache derriere une carte fermee.
-// Maquette : D:\AutoWinOS\.autowin-tmp\conv-2476\generer3.mjs (s4) ; preuve : FicheSommaire.test.tsx.
+// LA FICHE EN « PASSEPORT ET ONGLETS » (/draft du 11/12/2026, conv-2477 : Raphael a choisi la proposition 3 du tour 3, « À saisir / À
+// lire », pour toutes les vues de saisie et de lecture). Elle remplace le « sommaire sombre » aux cartes repliables (conv-2476).
+// A gauche, le PASSEPORT, habille comme le menu de gauche de RigV3 (jetons --rig-rail-*, rig-charte.css : panneau fonce en clair et en
+// sombre, blanc dans « Violet pilules », comme le menu) : le retour aux resultats, l'objet ouvert (la procedure, son nom, ses precisions),
+// puis ses sections numerotees -- chacune dit ses champs requis, ou le nombre de lignes lues de ses sous-listes --, et a son pied l'etat
+// de l'objet, la source de la fiche et le bilan. A droite, UNE section a la fois (Sections, onglets), coupee en « À saisir » et « À lire »
+// (commun.tsx). Un clic dans le passeport, ou Ctrl+1…9, montre une autre section. Une section qui porte un champ en rouge se montre
+// d'elle-meme : l'agent est amene au champ fautif (useErreurs), jamais cache derriere une autre section.
+// Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : FicheSommaire.test.tsx.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MarcheEcranVue } from '../../plan/types'
-import { Sections, champLu, type Accordeon, type Erreurs, type FicheVue, type Saisies } from './commun'
+import { Sections, champLu, type Erreurs, type FicheVue, type Saisies } from './commun'
 
 /** Les champs requis qu'un agent peut saisir dans la section : exiges, et modifiables (fiche lue) ; aucun en lecture. */
 function requisDe(s: MarcheEcranVue, fiche: FicheVue | null, lecture: boolean): number {
@@ -21,83 +22,101 @@ function requisDe(s: MarcheEcranVue, fiche: FicheVue | null, lecture: boolean): 
 const listesLues = (s: MarcheEcranVue, fiche: FicheVue | null) =>
   s.champs.filter((c) => c.type === 'Tableau').map((c) => champLu(fiche, s.titre, c.libelle)).filter((l) => l !== undefined)
 
-/** Ce qu'une carte fermee laisse lire : une section faite de sous-listes lues dit combien chacune a de lignes ; sinon, sa consigne. */
-function resumeDe(s: MarcheEcranVue, fiche: FicheVue | null): string {
-  const listes = s.champs.filter((c) => c.type === 'Tableau')
-  if (!fiche || listes.length === 0 || listes.length !== s.champs.length) return s.consigne
-  return listes.map((c) => `${c.libelle} : ${champLu(fiche, s.titre, c.libelle)?.lignes.length ?? 'non lu'}`).join(' · ')
-}
-
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
-export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs }: {
+/** L'objet ouvert, en tete du passeport : la procedure, le nom et les precisions de la ligne, le retour aux resultats ; a son pied, son
+ *  etat et la source de la fiche. */
+export interface Passeport {
+  procedure: string
+  nom: string
+  precisions?: ReactNode
+  retour: () => void
+  etat: ReactNode
+  source?: string | null | undefined
+}
+
+export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, passeport }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture: boolean
-  fiche: FicheVue | null; erreurs: Erreurs
+  fiche: FicheVue | null; erreurs: Erreurs; passeport: Passeport
 }) {
-  const [ouvertes, poserOuvertes] = useState<ReadonlySet<string>>(() => new Set(sections.slice(0, 1).map((s) => s.titre)))
   const [active, poserActive] = useState<string | undefined>(sections[0]?.titre)
-  // La carte ou amener l'agent apres un clic dans le sommaire (une fois ouverte, donc apres le rendu) ; tour : un second clic sur la meme.
+  const enRouge = (titre: string | undefined) => titre !== undefined && Object.keys(erreurs).some((k) => k === titre || k.startsWith(`${titre} › `))
+  // De nouveaux rouges : si la section montree n'en porte aucun, la premiere qui en porte se montre -- AVANT que useErreurs, apres le rendu,
+  // donne le focus au premier champ fautif (un champ d'une section cachee ne le prendrait pas). Pose pendant le rendu (l'etat precedent
+  // garde a cote, motif de React) : la section est montree dans le meme rendu que les rouges.
+  const [erreursVues, poserErreursVues] = useState(erreurs)
+  if (erreurs !== erreursVues) {
+    poserErreursVues(erreurs)
+    const premiere = sections.find((s) => enRouge(s.titre))
+    if (premiere && !enRouge(active)) poserActive(premiere.titre)
+  }
+  // Apres un clic ou Ctrl+chiffre : la section montree vient en vue (tour : un second appel sur la meme).
   const [cible, poserCible] = useState<{ titre: string; tour: number } | null>(null)
   const racine = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!cible) return
-    const carte = [...racine.current?.querySelectorAll<HTMLElement>('section.rig-eg-carte') ?? []].find((e) => e.getAttribute('aria-label') === cible.titre)
-    carte?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
-    carte?.querySelector<HTMLElement>('.rig-eg-carte__tete')?.focus({ preventScroll: true })
+    const section = [...racine.current?.querySelectorAll<HTMLElement>('section.rig-eg-onglet') ?? []].find((e) => e.getAttribute('aria-label') === cible.titre)
+    section?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [cible])
-
-  const enRouge = (titre: string) => Object.keys(erreurs).some((k) => k === titre || k.startsWith(`${titre} › `))
-  const accordeon: Accordeon = {
-    ouverte: (titre) => ouvertes.has(titre) || enRouge(titre),
-    basculer: (titre) => {
-      poserActive(titre)
-      poserOuvertes((avant) => {
-        const apres = new Set(avant)
-        if (!apres.delete(titre)) apres.add(titre)
-        return apres
-      })
-    },
-    resume: (s) => resumeDe(s, fiche),
-  }
   const aller = (titre: string) => {
     poserActive(titre)
-    poserOuvertes((avant) => new Set(avant).add(titre))
     poserCible((avant) => ({ titre, tour: (avant?.tour ?? 0) + 1 }))
   }
+  // Ctrl+1…9 : la section de ce rang.
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return
+      const s = sections[Number(e.key) - 1]
+      if (!s) return
+      e.preventDefault()
+      poserActive(s.titre)
+      poserCible((avant) => ({ titre: s.titre, tour: (avant?.tour ?? 0) + 1 }))
+    }
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  }, [sections])
   const requis = sections.reduce((n, s) => n + requisDe(s, fiche, lecture), 0)
 
   return (
     <div className="rig-eg-fiche" ref={racine}>
-      <nav className="rig-eg-sommaire" aria-label="Sections de la fiche">
-        <span className="rig-eg-sommaire__kicker">Sections</span>
-        {sections.map((s) => {
-          const r = requisDe(s, fiche, lecture)
-          const lignes = listesLues(s, fiche).reduce((n, l) => n + l.lignes.length, 0)
-          const compte = r > 0 ? `${r} requis` : lignes > 0 ? String(lignes) : null
-          const estActive = active === s.titre
-          return (
-            <button key={s.titre} type="button" onClick={() => aller(s.titre)} aria-current={estActive ? 'true' : undefined}
-                    className={`rig-eg-sommaire__entree${estActive ? ' rig-eg-sommaire__entree--active' : ''}${enRouge(s.titre) ? ' rig-eg-sommaire__entree--erreur' : ''}`}>
-              <span className="rig-eg-sommaire__titre">{s.titre}</span>
-              {compte !== null && (
-                <span className="rig-eg-sommaire__compte" title={r > 0 ? pluriel(r, 'champ') + ' à remplir' : pluriel(lignes, 'ligne') + ' lue' + (lignes > 1 ? 's' : '')}>
-                  {compte}
-                </span>
-              )}
-            </button>
-          )
-        })}
-        <div className="rig-eg-sommaire__pied">
-          <div className="rig-eg-sommaire__gestes">
-            <button type="button" onClick={() => poserOuvertes(new Set(sections.map((s) => s.titre)))}>Tout ouvrir</button>
-            <button type="button" onClick={() => poserOuvertes(new Set())}>Tout fermer</button>
-          </div>
+      <aside className="rig-eg-passeport" aria-label="Passeport de la fiche">
+        <button type="button" className="rig-eg-passeport__retour" onClick={passeport.retour}>← Résultats</button>
+        <div className="rig-eg-passeport__identite">
+          <span className="rig-eg-passeport__procedure">{passeport.procedure}</span>
+          <span className="rig-eg-passeport__nom">{passeport.nom}</span>
+          {passeport.precisions && <span className="rig-eg-passeport__precisions">{passeport.precisions}</span>}
+        </div>
+        <nav className="rig-eg-sommaire" aria-label="Sections de la fiche">
+          {sections.map((s, i) => {
+            const r = requisDe(s, fiche, lecture)
+            const lignes = listesLues(s, fiche).reduce((n, l) => n + l.lignes.length, 0)
+            const compte = r > 0 ? `${r} requis` : lignes > 0 ? String(lignes) : null
+            const estActive = active === s.titre
+            return (
+              <button key={s.titre} type="button" onClick={() => aller(s.titre)} aria-current={estActive ? 'true' : undefined}
+                      title={i < 9 ? `Ctrl+${i + 1}` : undefined}
+                      className={`rig-eg-sommaire__entree${estActive ? ' rig-eg-sommaire__entree--active' : ''}${enRouge(s.titre) ? ' rig-eg-sommaire__entree--erreur' : ''}`}>
+                <span className="rig-eg-sommaire__rang">{i + 1}</span>
+                <span className="rig-eg-sommaire__titre">{s.titre}</span>
+                {compte !== null && (
+                  <span className="rig-eg-sommaire__compte" title={r > 0 ? pluriel(r, 'champ') + ' à remplir' : pluriel(lignes, 'ligne') + ' lue' + (lignes > 1 ? 's' : '')}>
+                    {compte}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </nav>
+        <div className="rig-eg-passeport__pied">
+          {passeport.etat}
+          {passeport.source && <span>{passeport.source}</span>}
           <span className="rig-eg-sommaire__bilan">
             {pluriel(sections.length, 'section')}{requis > 0 ? ` · ${pluriel(requis, 'champ')} requis` : ''}
           </span>
         </div>
-      </nav>
-      <Sections sections={sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={erreurs} changer={changer} accordeon={accordeon} />
+      </aside>
+      <Sections sections={sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={erreurs} changer={changer}
+                onglets={{ montree: active }} />
     </div>
   )
 }

@@ -274,7 +274,9 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Consultation', gestes: ['Exporter'] }))
     fireEvent.click(ligne('Bêta SAS'))
     expect(container.querySelectorAll('.rig-eg-sections input, .rig-eg-sections select, .rig-eg-sections textarea')).toHaveLength(0)
-    expect([...container.querySelectorAll('.rig-eg-lecture dt')].map((t) => t.textContent)).toContain('Code affaire')
+    // Lue sans saisie : ses valeurs en tuiles « À lire » (Sections, conv-2477), aucune zone « À saisir ».
+    expect([...container.querySelectorAll('.rig-eg-tuile > .rig-saisie-champ__libelle')].map((t) => t.textContent)).toContain('Code affaire')
+    expect(container.querySelector('.rig-eg-zone--saisir')).toBeNull()
     fireEvent.click(bouton('Exporter'))
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Exporter » : « Bêta SAS ».')
   })
@@ -744,7 +746,8 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     rendu.rerender(<EcranGenere descripteur={{ ...d, lignes: [...d.lignes] }} />)
     await act(async () => {})
     expect(pont.appels).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('HKO DUPRAT SARL · SIREN 412 000 001')
+    // Le nom de l'objet ouvert est dans le passeport de la fiche (FicheSommaire.tsx, conv-2477).
+    expect(container.querySelector('.rig-eg-passeport__nom')!.textContent).toBe('HKO DUPRAT SARL · SIREN 412 000 001')
   })
 })
 
