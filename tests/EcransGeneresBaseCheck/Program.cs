@@ -791,7 +791,9 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             // Ce que « Vérifier » pose dans les champs (lot 3 du plan-0b5d53ce) : chaque cle, chacune de ses lignes, dans l'ordre.
             // « proposition: aucune » (lot 25) : rien ne doit etre rendu.
             var rendues = (r?.Propositions ?? new Dictionary<string, string>()).SelectMany(p => p.Value.Split('\n').Select(l => $"{p.Key} = {l}")).ToArray();
-            var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {p.Ligne}").ToArray();
+            // fix-ok: lot 47 du plan-0b5d53ce (11/12/2026) -- un article propose porte la date d'une reclamation faite le jour du banc
+            // (« commentaire : le {J} », ReclamationRefusAFacturer) : les propositions attendues recoivent les dates relatives, comme les lignes.
+            var attendues = bloc.Propositions.Select(p => $"{p.Cle} = {Dates(p.Ligne)}").ToArray();
             Exiger(rendues.SequenceEqual(attendues),
                 $"{quoi} : les propositions « {string.Join(" / ", attendues)} » (rendues : « {string.Join(" / ", rendues)} »)");
         }

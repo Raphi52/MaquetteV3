@@ -702,7 +702,7 @@ internal static class EvenementsSaisisPcV2
         var jour = geste.Maintenant.Date;
         var survenu = await DepotsPcV2.EcrireSurvenuAsync(geste, p.Id, a.Code, jour, ct, porteur);
         var source = Guid.NewGuid().ToString().ToUpperInvariant();
-        var codeGreffe = await DepotsPcV2.CodeGreffeAsync(geste, ct);
+        var codeGreffe = await BodaccV2.CodeGreffeAsync(geste, ct);
         var identifiant = codeGreffe is null ? null : codeGreffe + p.Numero + source;
         // Le flux XML d'une annonce de suppression : <jugementAnnule>, famille et nature du type, sans date ni texte (BodaccJud.GetFluxXML, Publicite.GetFluxXML).
         var xml = new System.Xml.XmlDocument();

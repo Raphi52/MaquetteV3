@@ -43,8 +43,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     une case « Sans ... » par edition (EditionPrevue.Case), lue par Retenues.
 /// NON REPRIS (nommes) : DMNED_PARAMETRE_GENERATION, le XML des parametres que le service d'edition fabrique s'il manque (comme EditionsV2) ;
 /// le groupe d'impression et l'imprimante que la validation du tableau attribue (ValiderNumGroupeParImprimante : la demande reste sans
-/// groupe, comme celles d'EditionsEvenementV2) ; les cases « Imprimer », « Nombre d'exemplaires », « Affichage avant impression » d'un
-/// document du tableau (TabEditLot2Document.Designer.cs:52-151 : la V3 garde celles du parametre et de la procedure) ; l'envoi par
+/// groupe, comme celles d'EditionsEvenementV2) ; les cases « Nombre d'exemplaires » et « Affichage avant impression » d'un document du
+/// tableau (TabEditLot2Document.Designer.cs:52-151 : la V3 garde celles du parametre et de la procedure ; « Imprimer » est une colonne du
+/// tableau, ColonneImprimer) ; l'envoi par
 /// courriel des demandes INPI (PROC_DCA.cs:1206-1235 : la V3 ne recoit pas de demande INPI). LA VISUALISATION d'un document produit (lot 5 :
 /// EditionsV2.DocumentAsync, route RoutesEcransGeneres.DocumentEdition, Pont/EcranGenereEditions.cs) : il n'existe qu'apres le passage du
 /// service d'edition (DMNED_NUM_DOCUMENT_EDITION, un document de GED_RIG) ; RIG v2 le montre par Word (Document.AffichageByIdDemandeEdition
@@ -392,15 +393,19 @@ internal static class EditionsRcsV2
     /// </summary>
     internal const string ChampTableau = "Tableau des éditions";
 
-    internal const string ColonneDocument = "Document", ColonneDestinataire = "Destinataire", ColonneEnvoi = "Envoi";
+    // fix-ok: mesure du lot 47 du plan-0b5d53ce (11/12/2026) -- la case « Imprimer » du tableau (TabEditLot2Document, DMNED_IMPRESSION) :
+    // la facture des DCA D2632700087, D2633600131 et D2633600138 de RIG_DEV porte DMNED_IMPRESSION = 0, celle de D2612700009 = 1 -- l'agent
+    // la decoche ; la V3 l'imposait (celle du parametre), sans colonne pour la changer.
+    internal const string ColonneDocument = "Document", ColonneDestinataire = "Destinataire", ColonneEnvoi = "Envoi", ColonneImprimer = "Imprimer";
 
     /// <summary>Les colonnes du tableau, dans l'ordre du descripteur (Champ.ListeEditable).</summary>
-    internal static readonly string[] ColonnesTableau = [ColonneDocument, ColonneDestinataire, ColonneEnvoi];
+    internal static readonly string[] ColonnesTableau = [ColonneDocument, ColonneDestinataire, ColonneEnvoi, ColonneImprimer];
 
     private const string CleCode = "code", CleId = "id", ClePropose = "propose";
 
-    /// <summary>Une ligne lue du tableau : le code du parametre, le document, le destinataire saisi et celui que « Vérifier » a propose, l'envoi.</summary>
-    private sealed record LigneTableau(string Code, string Document, string Destinataire, string Propose, string Envoi);
+    /// <summary>Une ligne lue du tableau : le code du parametre, le document, le destinataire saisi et celui que « Vérifier » a propose, l'envoi,
+    /// « Imprimer » (« oui », « non » ; vide : celle de la procedure).</summary>
+    private sealed record LigneTableau(string Code, string Document, string Destinataire, string Propose, string Envoi, string Imprimer);
 
     /// <summary>Les lignes du tableau saisi ; null s'il est vide (toutes les editions calculees).</summary>
     private static List<LigneTableau>? Tableau(GesteEnCours geste)
@@ -416,10 +421,11 @@ internal static class EditionsRcsV2
             {
                 if (o.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
                 string Lu(string cle) => o.TryGetProperty(cle, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
-                lignes.Add(new LigneTableau(Lu(CleCode), Lu(ColonneDocument), Lu(ColonneDestinataire), Lu(ClePropose), Lu(ColonneEnvoi)));
+                lignes.Add(new LigneTableau(Lu(CleCode), Lu(ColonneDocument), Lu(ColonneDestinataire), Lu(ClePropose), Lu(ColonneEnvoi),
+                                            Lu(ColonneImprimer).ToLowerInvariant()));
             }
         }
-        catch (System.Text.Json.JsonException) { lignes.Add(new LigneTableau("", valeur, "", "", "")); }
+        catch (System.Text.Json.JsonException) { lignes.Add(new LigneTableau("", valeur, "", "", "", "")); }
         return lignes;
     }
 
@@ -447,9 +453,15 @@ internal static class EditionsRcsV2
             [ColonneDocument] = p.LibelleDocument ?? (parametres.TryGetValue(p.Parametre, out var e) ? e.Libelle : p.Parametre),
             [ColonneDestinataire] = p.Destinataire?.Designation ?? DocumentInterne, [ClePropose] = p.Destinataire?.Designation ?? DocumentInterne,
             [ColonneEnvoi] = Envoi(p, fileDifferee),
+            [ColonneImprimer] = Imprime(p, parametres) ? "oui" : "non",
         });
         geste.Proposer(Etape, ChampTableau, "[\n" + string.Join(",\n", lignes.Select(l => System.Text.Json.JsonSerializer.Serialize(l, JsonTableau))) + "\n]");
     }
+
+    /// <summary>« Imprimer » d'une edition avant que l'agent n'y touche : celle que la procedure pose (EditionPrevue.Imprimer), sinon celle du
+    /// parametre d'edition (PRMED_IMPRESSION, reprise dans DMNED_IMPRESSION), sinon oui (CreateDemandeEdition, DemandeEdition.cs:578).</summary>
+    private static bool Imprime(EditionPrevue p, IReadOnlyDictionary<string, ParametreLu> parametres)
+        => p.Imprimer ?? (parametres.TryGetValue(p.Parametre, out var e) && e.Valeurs.TryGetValue("DMNED_IMPRESSION", out var v) && v is bool b ? b : true);
 
     private static readonly System.Text.Json.JsonSerializerOptions JsonTableau =
         new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -478,6 +490,8 @@ internal static class EditionsRcsV2
             var document = p.LibelleDocument ?? (parametres.TryGetValue(p.Parametre, out var e) ? e.Libelle : p.Parametre);
             if (l.Document != document)
                 return RefusTableau($"Le document « {l.Document} » ne se renomme pas : c'est « {document} » (son paramètre d'édition {p.Parametre}). Remettez son libellé, ou retirez la ligne.");
+            if (l.Imprimer is not ("" or "oui" or "non"))
+                return RefusTableau($"« Imprimer » de l'édition « {document} » vaut « {l.Imprimer} » : écrivez « oui » ou « non », comme la case du tableau de RIG v2.");
             if (l.Destinataire.Length == 0)
                 return RefusTableau($"L'édition « {document} » n'a pas de destinataire : remettez « {l.Propose} », saisissez l'abrégé d'un client, ou retirez la ligne.");
             if (l.Destinataire == l.Propose) continue;
@@ -497,21 +511,26 @@ internal static class EditionsRcsV2
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
-    /// <summary>Les destinataires que l'agent a remplaces dans le tableau (un abrege de client a la place du destinataire propose), appliques
-    /// aux editions a ecrire : le destinataire est ce client (AjouterAdresse), l'envoi partage reste celui de l'edition.</summary>
+    /// <summary>Ce que l'agent a change dans le tableau, applique aux editions a ecrire : un destinataire remplace (un abrege de client a la
+    /// place du destinataire propose : le destinataire est ce client, AjouterAdresse ; l'envoi partage reste celui de l'edition) et « Imprimer »
+    /// (DMNED_IMPRESSION, la case du tableau de RIG v2).</summary>
     private static async Task<IReadOnlyList<EditionPrevue>> DestinatairesDuTableauAsync(GesteEnCours geste, IReadOnlyList<EditionPrevue> editions, CancellationToken ct)
     {
         if (Tableau(geste) is not { } lignes) return editions;
-        var changes = lignes.Where(l => l.Code.Length > 0 && l.Destinataire.Length > 0 && l.Destinataire != l.Propose)
-                            .GroupBy(l => l.Code).ToDictionary(g => g.Key, g => g.First().Destinataire, StringComparer.Ordinal);
-        if (changes.Count == 0) return editions;
+        var parCode = lignes.Where(l => l.Code.Length > 0).GroupBy(l => l.Code).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var resultat = new List<EditionPrevue>();
         foreach (var p in editions)
         {
-            if (p.Destinataire is not null && changes.TryGetValue(p.Parametre, out var abrege) && await ClientParAbregeAsync(geste, abrege, ct) is { } idClient
-                && await DestinataireAsync(geste, idClient, p.Destinataire.References, ct) is { } choisi)
-                resultat.Add(p with { Destinataire = choisi });
-            else resultat.Add(p);
+            var e = p;
+            if (parCode.TryGetValue(p.Parametre, out var l))
+            {
+                if (p.Destinataire is not null && l.Destinataire.Length > 0 && l.Destinataire != l.Propose
+                    && await ClientParAbregeAsync(geste, l.Destinataire, ct) is { } idClient
+                    && await DestinataireAsync(geste, idClient, p.Destinataire.References, ct) is { } choisi)
+                    e = e with { Destinataire = choisi };
+                if (l.Imprimer is "oui" or "non") e = e with { Imprimer = l.Imprimer == "oui" };
+            }
+            resultat.Add(e);
         }
         return resultat;
     }

@@ -24,19 +24,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   AS, siege 864223, « . », DCA, 31/12/2025, code greffe 9995.
 /// LECTURE V3 : l'inscrit PM est v2.INSCRIT_PM ; un dossier qui n'en a pas (RIG v2 s'arreterait sur InscritPM nul) prend la denomination, la
 /// forme et le sigle de son entreprise (rec.Entreprise, la fiche ENTREPRISE de RIG v2). L'etablissement referent d'une personne morale :
-/// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe, celui de sa
-/// reprise (commun.Reprise.CodeGreffe, comme EcrivainBornes).
+/// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
+/// la base, INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, InfoGreffe), a defaut celui de sa reprise V3 (commun.Reprise) -- CodeGreffeAsync,
+/// seule lecture du code greffe des ecrans (decision du lot 47 du plan-0b5d53ce). Le descriptif d'un DCA : DescriptifDca.
 /// NON REPRIS (nomme) : l'etablissement « premier du ressort » d'une societe etrangere ou d'un dossier de type 2 (IsSiegeEtranger, isType1) --
-/// la V3 prend le siege ; le descriptif de la presentation simplifiee (pas de case dans la saisie V3).
+/// la V3 prend le siege.
 /// </summary>
 internal static class BodaccV2
 {
     /// <summary>L'etat « a envoyer » et « en attente du SIREN » (Bodacc.ETAT_BODACC, Bodacc.cs:19, :22).</summary>
     internal const string AEnvoyer = "1", AttenteSiren = "7";
 
-    /// <summary>Le descriptif d'un DCA (ActionRcs.cs:326-327) : bilan confidentiel, ou resultat confidentiel (qui l'emporte, ecrit apres).</summary>
-    internal static string? DescriptifDca(bool bilanConfidentiel, bool resultatConfidentiel) =>
-        resultatConfidentiel ? "Les comptes annuels sont accompagnés d'une déclaration de confidentialité en application du premier ou deuxième alinéa de l'article L. 232-25."
+    // fix-ok: repasse Opus du lot 4 (lot 47 du plan-0b5d53ce, 11/12/2026) -- cause lue : ActionRcs.AddBodaccDCA (ActionRcs.cs:344-346) ecrit
+    // aussi le descriptif de la presentation simplifiee, en dernier ; il vivait a part dans EcrivainComptesAnnuels.Descriptif.
+    /// <summary>Le descriptif d'un DCA (ActionRcs.AddBodaccDCA, RigMetier\ActionRcs\ActionRcs.cs:344-346) : bilan confidentiel, resultat
+    /// confidentiel, presentation simplifiee -- chacun ecrit apres le precedent, le dernier l'emporte.</summary>
+    internal static string? DescriptifDca(bool bilanConfidentiel, bool resultatConfidentiel, bool presentationSimplifiee = false) =>
+        presentationSimplifiee ? "Les comptes annuels sont accompagnés d'une présentation simplifiée du bilan et de l'annexe ainsi que d'une déclaration de publication simplifiée en application du troisième alinéa de l'article L. 232-25."
+        : resultatConfidentiel ? "Les comptes annuels sont accompagnés d'une déclaration de confidentialité en application du premier ou deuxième alinéa de l'article L. 232-25."
         : bilanConfidentiel ? "Les comptes annuels sont accompagnés d'une déclaration de confidentialité en application du premier alinéa de l'article L. 232-25."
         : null;
 
@@ -111,10 +116,10 @@ internal static class BodaccV2
         }
         var ni = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
         string N(string nom) => ni.Contains(nom) ? $"n.{nom}" : "NULL";
+        var codeGreffeNi = await CodeGreffeAsync(geste, ct);
         await using (var r = await geste.LireAsync($"""
             SELECT {N("NINSC_DENOMINATION")} AS Denomination, {N("NINSC_FORME_JURIDIQUE")} AS Forme, {N("NINSC_SIGLE")} AS Sigle,
-                   {N("NINSC_MONTANT")} AS Montant, {N("NINSC_MONNAIE")} AS Monnaie, {N("NINSC_ID_ADRBS")} AS Adresse,
-                   (SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC) AS CodeGreffe
+                   {N("NINSC_MONTANT")} AS Montant, {N("NINSC_MONNAIE")} AS Monnaie, {N("NINSC_ID_ADRBS")} AS Adresse
             FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @n
             """, ct, new SqlParameter("@n", entite.Id)))
         {
@@ -124,7 +129,7 @@ internal static class BodaccV2
             {
                 Etat = AEnvoyer, StatutRcs = "", Denomination = denomination is { Length: > 200 } ? denomination[..200] : denomination,
                 Forme = Opt(r, "Forme"), Sigle = Opt(r, "Sigle"), AdresseSiege = r["Adresse"] is DBNull ? null : Convert.ToInt32(r["Adresse"], CultureInfo.InvariantCulture),
-                CodeGreffe = Opt(r, "CodeGreffe"), Capital = r["Montant"] is DBNull ? null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture),
+                CodeGreffe = codeGreffeNi, Capital = r["Montant"] is DBNull ? null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture),
                 MonnaieCapital = Opt(r, "Monnaie"), SurNonInscrit = true,
             }, null);
         }
@@ -207,6 +212,7 @@ internal static class BodaccV2
         var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
         var aPm = pm.Contains("INSPM_ID_DSRCS");
         string P(string nom) => aPm && pm.Contains(nom) ? $"pm.{nom}" : "NULL";
+        var codeGreffe = await CodeGreffeAsync(geste, ct);
         var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE")
             ? $"(SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)"
             : "NULL";
@@ -214,8 +220,7 @@ internal static class BodaccV2
             SELECT CONVERT(bit, CASE WHEN NULLIF(LTRIM(RTRIM(d.Siren)), '') IS NULL THEN 0 ELSE 1 END) AS AvecSiren,
                    CONVERT(bit, {(aPm ? "CASE WHEN pm.INSPM_ID_DSRCS IS NULL THEN 0 ELSE 1 END" : "0")}) AS AvecPm,
                    {P("INSPM_DENOMINATION_USAGE")} AS DenominationPm, {P("INSPM_FORME_JURIDIQUE_UTI")} AS FormePm, {P("INSPM_SIGLE")} AS SiglePm,
-                   e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege,
-                   (SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC) AS CodeGreffe
+                   e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege
             FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
             {(aPm ? "OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id ORDER BY x.INSPM_ID_INSPM) AS pm" : "")}
             WHERE d.Id = @d
@@ -232,7 +237,7 @@ internal static class BodaccV2
                 Forme = avecPm ? Opt(r, "FormePm") : Opt(r, "FormeJuridique"),
                 Sigle = avecPm ? Opt(r, "SiglePm") : Opt(r, "Sigle"),
                 AdresseSiege = r["Siege"] is DBNull ? null : Convert.ToInt32(r["Siege"], CultureInfo.InvariantCulture),
-                CodeGreffe = Opt(r, "CodeGreffe"),
+                CodeGreffe = codeGreffe,
             };
         }
         return (annonce, null);
@@ -355,17 +360,31 @@ internal static class BodaccV2
     }
 
     /// <summary>L'en-tete v2.BODACC d'une annonce « a envoyer » (ActionRcs.cs:257-333) : type, cout, monnaie, tarif, etat, annonce C, cases a 0 ;
-    /// <paramref name="surNonInscrit"/> : BDCCR_AP_SUR_NI. Commun au DCA, a l'immatriculation et a la modification (lot 32 : extrait tel quel).</summary>
+    /// <paramref name="surNonInscrit"/> : BDCCR_AP_SUR_NI. Commun au DCA, a l'immatriculation et a la modification (lot 32 : extrait tel quel).
+    /// Puis L'IDENTIFIANT CLIENT de l'avis initial, pose des la validation dans la transaction de l'action (ActionRcs.Sauve, RigMetier\ActionRcs\
+    /// ActionRcs.cs:780-786 ; Bodacc.PoserIdentifiantClientSiAbsent et CalculerIdentifiantClient, Bodacc\Bodacc.cs:259-274) : le code du greffe
+    /// suivi du numero de l'annonce sur 10 chiffres -- « 99950000743937 » pour l'annonce 743937 du DCA D2632700087 de RIG_DEV.</summary>
+    // fix-ok: cause lue et mesuree (lot 47 du plan-0b5d53ce, 11/12/2026) -- le DCA de la V3 sur NVO RH (annonce 746030 de la copie de dev)
+    // laissait BDCCR_IDENTIFIANT_CLIENT nul, l'annonce 743937 de RIG v2 sur le meme dossier le porte ; ActionRcs.Sauve le pose.
     private static async Task<int> EnteteAsync(GesteEnCours geste, Annonce a, bool surNonInscrit, CancellationToken ct)
     {
         var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        return await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
         {
             ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
             ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
             ["BDCCR_AP_SUR_NI"] = surNonInscrit, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
         }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        if (entete.Contains("BDCCR_IDENTIFIANT_CLIENT") && a.CodeGreffe is { Length: > 0 } greffe)
+            await geste.EcrireAsync("""
+                UPDATE v2.BODACC SET BDCCR_IDENTIFIANT_CLIENT = @i
+                WHERE BDCCR_ID_BDCRC = @b AND BDCCR_IDENTIFIANT_CLIENT IS NULL AND ISNULL(BDCCR_TYPE_ANNONCE, 'C') IN ('C', '')
+                """, ct, new SqlParameter("@i", IdentifiantClient(greffe, id)), new SqlParameter("@b", id));
+        return id;
     }
+
+    /// <summary>Bodacc.CalculerIdentifiantClient (Bodacc.cs:259-261) : le code du greffe, puis le numero de l'annonce sur 10 chiffres.</summary>
+    internal static string IdentifiantClient(string codeGreffe, long idAnnonce) => codeGreffe + idAnnonce.ToString("0000000000", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// L'article de la TAXE BODACC d'une annonce preparee : celui de son tarif quand le montant est positif (CODE_TARIF_BODACC.CodeArticle :
@@ -430,12 +449,23 @@ internal static class BodaccV2
         return id;
     }
 
-    /// <summary>Le code du greffe de la base (celui de sa reprise, commun.Reprise.CodeGreffe), comme <see cref="PreparerAsync"/>.</summary>
+    // fix-ok: cause mesuree (lot 47 du plan-0b5d53ce, 11/12/2026) -- le code greffe etait lu du seul commun.Reprise, vide sur la copie de dev :
+    // les annonces BODACC des DCA de la V3 y portaient BDCRCX_CODE_GREFFE nul, contre « 9995 » (INFO_GREFFE.CODE_GREFFE de RIG_DEV) pour
+    // celles de RIG v2 (action 1550632). DepotsPcV2 (lot 37) lisait deja INFO_GREFFE d'abord -- mesure du 09/12/2026 : la PUBLICITE 37388
+    // de RIG_DEV porte « 9995 » + « 2025RJ0620 » + sa source (OPE_PUBLICITE.cs:820-825) : une seule lecture, ici (decision du plan).
+    /// <summary>
+    /// LE CODE DU GREFFE DE LA BASE, seule lecture pour les ecrans : INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, celui que ses annonces
+    /// et ses identifiants client portent : 9995 sur RIG_DEV) ; a defaut, le greffe de la reprise V3 (commun.Reprise, la plus recente). Null
+    /// sans l'un ni l'autre (un banc sans greffe).
+    /// </summary>
     internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("CODE_GREFFE"))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(CODE_GREFFE), '') FROM v2.INFO_GREFFE", ct))
+                if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
         if (await EditionsV2.ColonnesAsync(geste, "commun.Reprise", ct) is not { Count: > 0 }) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC", ct);
-        return await r.ReadAsync(ct) ? Opt(r, "CodeGreffe") : null;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC", ct))
+            return await r.ReadAsync(ct) ? Opt(r, "CodeGreffe") : null;
     }
 
     /// <summary>Le compte rendu du message du geste.</summary>

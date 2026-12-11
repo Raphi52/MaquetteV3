@@ -444,25 +444,7 @@ internal static class DepotsPcV2
         return (new AnnoncePc(code.TypeBodacc, TexteJugement(masque, cessation, nomJal, envoiJal, await NomTgiAsync(geste, ct)),
             cout, monnaie, valeurTarif,
             famille.Length > 0 ? famille : "Type BODACC du CodeEvePro ne définit pas de FamilleJugement",
-            nature.Length > 0 ? nature : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", await CodeGreffeAsync(geste, ct)), null);
-    }
-
-    /// <summary>
-    /// Le code du greffe que l'identifiant client d'une annonce BODACC ou d'une publicite JAL porte en tete (« publicite.CodeGreffe +
-    /// NumeroRole + NUMERO_SOURCE », OPE_PUBLICITE.cs:820-825 ; de meme OPE_BODACC.cs:691-695) : le code de la base du greffe, INFO_GREFFE.CODE_GREFFE
-    /// (mesure le 09/12/2026 : la PUBLICITE 37388 de RIG_DEV porte « 9995 » + « 2025RJ0620 » + sa source, et INFO_GREFFE.CODE_GREFFE de
-    /// RIG_DEV vaut 9995) ; a defaut, le greffe de la reprise V3 (commun.Reprise). Null sans l'un ni l'autre : l'identifiant reste vide.
-    /// </summary>
-    // fix-ok: cause mesuree (lot 37, 09/12/2026) -- l'identifiant client etait lu du seul commun.Reprise, vide sur la copie de dev
-    // (PBLCT_IDENTIFIANT_CLIENT nul pour le depot DIV2026/00879 contre « 9995… » pour 37388) ; RIG v2 prend le code du greffe de sa base.
-    internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("CODE_GREFFE"))
-            await using (var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(CODE_GREFFE), '') FROM v2.INFO_GREFFE", ct))
-                if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
-            if (await r.ReadAsync(ct) && r["CodeGreffe"] is string g && g.Trim().Length > 0) return g.Trim();
-        return null;
+            nature.Length > 0 ? nature : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", await BodaccV2.CodeGreffeAsync(geste, ct)), null);
     }
 
     /// <summary>Le nom du tribunal judiciaire du greffe (InfoGreffe.NOM_TGI, IPubliciteJudiciaire.GetInfoGreffe) ; null si la base n'a pas la
@@ -684,7 +666,7 @@ internal static class DepotsPcV2
 
         var flux = typeJal is null ? null : FluxJal(typeJal, date, texte);
         return (new PubliciteJal(typePublicite, restreint ? null : code.TypeJal, journal?.Code, libelleJournal, dateEnvoi, texte, flux,
-            await CodeGreffeAsync(geste, ct), edi), null);
+            await BodaccV2.CodeGreffeAsync(geste, ct), edi), null);
     }
 
     /// <summary>Le champ du code de l'evenement qui porte le type JAL refuse (le code passe en rouge, comme le Verifier d'OPE_PUBLICITE sur ultCBTypeJAL).</summary>

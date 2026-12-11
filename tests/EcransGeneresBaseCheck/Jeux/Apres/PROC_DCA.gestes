@@ -66,8 +66,10 @@ contient: Réclamation du dépôt des comptes de l'exercice clos le 31/12/2016 e
 controle: SELECT CONCAT(r.RRAFA_CODE_ETAT, r.RRAFA_MODE_ENVOI, '|', ISNULL(r.RRAFA_NUMERO_FACTURE, 'non facture')) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN v2.EXERCICE AS e ON e.EXRCC_ID_EXRCC = r.RRAFA_ID_EXRCC WHERE e.EXRCC_ID_DSRCS = 2601006 AND e.EXRCC_DATE_CLOTURE = '2016-12-31' => NLS|non facture
 ---
 # 5. « Vérifier » la reponse a la reclamation : RIG v2 COCHE d'office « Ajout frais réclamation » pour une demande reclamee (FT 15369,
-#    PROC_DCA.cs:709-712 ; OPE_ACTES.TestFacturerReclamation, :184-190) -- l'ecran la recoit cochee (ResultatGeste.Propositions), avec les
-#    articles du depot (la case vide n'y ajoute rien) et le tableau des editions. Rien n'est ecrit. Jumeau : bloc 6, « Créer » case cochee.
+#    PROC_DCA.cs:709-712 ; OPE_ACTES.TestFacturerReclamation, :184-190) -- l'ecran la recoit cochee (ResultatGeste.Propositions), et la
+#    case cochee d'office VAUT cochee : les articles du depot, PLUS la reclamation non facturee de la demande (26-RCDCAREC « le <date de la
+#    reclamation> », ici celle du bloc 4, le jour du banc, et sa lettre 801 : GetArticlesReclamationsNonFactures, FacturationDca.cs:456-458),
+#    comme RIG v2 les recalcule des la case cochee ; et le tableau des editions. Rien n'est ecrit. Jumeau : bloc 6, « Créer » case cochee.
 geste: Creer
 valeur: Dossier RCS › Numéro de gestion = 2001B26006
 valeur: Exercices › Date de clôture = 2016-12-31
@@ -76,7 +78,7 @@ valeur: Réclamation ou refus › Date de réception = 2026-11-20
 valeur: Facturation › Client à facturer = L3CPT
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 7 articles, 43,84 € TTC dont 2,23 € de TVA, pour le client L3CPT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 9 articles, 45,10 € TTC dont 2,44 € de TVA, pour le client L3CPT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
 proposition: Facturation › Ajout frais réclamation = oui
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 ZETA SARL - 31/12/2016
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
@@ -85,12 +87,14 @@ proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertio
 proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
+proposition: Facturation › Articles = 26-RCDCAREC · Réclamation sur un dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : le {J+0}
+proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
 proposition: Éditions › Tableau des éditions = [
-proposition: Éditions › Tableau des éditions = {"id":"LOT2_ENVOI_FORMA_RCS","code":"LOT2_ENVOI_FORMA_RCS","Document":"lettre d'envoi formalité RCS","Destinataire":"CABINET DU BANC LOT3","propose":"CABINET DU BANC LOT3","Envoi":"file AMIDCA"},
-proposition: Éditions › Tableau des éditions = {"id":"DCA_FACTURE_DCA","code":"DCA_FACTURE_DCA","Document":"Facture","Destinataire":"CABINET DU BANC LOT3","propose":"CABINET DU BANC LOT3","Envoi":"file AMIDCA"},
-proposition: Éditions › Tableau des éditions = {"id":"LOT2_CDCA_CERTIF_DEP","code":"LOT2_CDCA_CERTIF_DEP","Document":"Certificat de dépôt des comptes","Destinataire":"CABINET DU BANC LOT3","propose":"CABINET DU BANC LOT3","Envoi":"file AMIDCA"},
-proposition: Éditions › Tableau des éditions = {"id":"LOT1_CDCA_2_IMP","code":"LOT1_CDCA_2_IMP","Document":"Bordereau de numérisation","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate"},
-proposition: Éditions › Tableau des éditions = {"id":"BDX_MANDA_DCA","code":"BDX_MANDA_DCA","Document":"Bordereau du mandataire","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate"}
+proposition: Éditions › Tableau des éditions = {"id":"LOT2_ENVOI_FORMA_RCS","code":"LOT2_ENVOI_FORMA_RCS","Document":"lettre d'envoi formalité RCS","Destinataire":"CABINET DU BANC LOT3","propose":"CABINET DU BANC LOT3","Envoi":"file AMIDCA","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"DCA_FACTURE_DCA","code":"DCA_FACTURE_DCA","Document":"Facture","Destinataire":"CABINET DU BANC LOT3","propose":"CABINET DU BANC LOT3","Envoi":"file AMIDCA","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"LOT2_CDCA_CERTIF_DEP","code":"LOT2_CDCA_CERTIF_DEP","Document":"Certificat de dépôt des comptes","Destinataire":"CABINET DU BANC LOT3","propose":"CABINET DU BANC LOT3","Envoi":"file AMIDCA","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"LOT1_CDCA_2_IMP","code":"LOT1_CDCA_2_IMP","Document":"Bordereau de numérisation","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate","Imprimer":"oui"},
+proposition: Éditions › Tableau des éditions = {"id":"BDX_MANDA_DCA","code":"BDX_MANDA_DCA","Document":"Bordereau du mandataire","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate","Imprimer":"oui"}
 proposition: Éditions › Tableau des éditions = ]
 ---
 # 6. Accepte : la reponse a la reclamation, « Ajout frais réclamation » cochee : la reclamation non facturee DE LA DEMANDE (DossierRCS.
@@ -111,3 +115,46 @@ contient: de 45,10 € TTC (dont TVA 2,44 €) pour le client L3CPT, articles 26
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', CASE WHEN a.ARTUT_COMMENTAIRE = CONCAT('le ', CONVERT(varchar(10), GETDATE(), 103)) THEN 'le <jour du banc>' ELSE ISNULL(a.ARTUT_COMMENTAIRE, '-') END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUMERO_FACTURE = (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot JOIN v2.EXERCICE AS e ON e.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC WHERE e.EXRCC_ID_DSRCS = 2601006 AND e.EXRCC_DATE_CLOTURE = '2016-12-31') => 26-DCA:0.00:titre:DCA26 ZETA SARL - 31/12/2016,26-50:6.06:26-DCA:-,26-2:1.24:26-DCA:-,26-141:4.84:26-DCA:-,821:5.45:26-DCA:-,835:25.00:26-DCA:-,801:1.26:26-DCA:-,26-RCDCAREC:0.00:titre:le <jour du banc>,801:1.26:26-RCDCAREC:-
 controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2))) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot JOIN v2.EXERCICE AS e ON e.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC WHERE e.EXRCC_ID_DSRCS = 2601006 AND e.EXRCC_DATE_CLOTURE = '2016-12-31') => 45.10|2.44
 controle: SELECT CONCAT(r.RRAFA_CODE_ETAT, r.RRAFA_MODE_ENVOI, '|', CASE WHEN r.RRAFA_NUMERO_FACTURE = (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot JOIN v2.EXERCICE AS e ON e.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC WHERE e.EXRCC_ID_DSRCS = 2601006 AND e.EXRCC_DATE_CLOTURE = '2016-12-31') THEN 'facture du depot' ELSE ISNULL(r.RRAFA_NUMERO_FACTURE, 'non facture') END) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN v2.EXERCICE AS e ON e.EXRCC_ID_EXRCC = r.RRAFA_ID_EXRCC WHERE e.EXRCC_ID_DSRCS = 2601006 AND e.EXRCC_DATE_CLOTURE = '2016-12-31' => NLS|facture du depot
+---
+# 7. Le mode « Tarifer » du tableau de facturation (ULTGroupRadioModeFactu, visible au DCA : OPE_FACTU_GLOBAL.cs:234-256), refuse : une
+#    autre valeur que « Facturer » ou « Tarifer » met le champ en rouge, rien n'est ecrit. Jumeau : bloc 9. Reprise Opus du lot 3 (lot 47 du
+#    plan-0b5d53ce, 11/12/2026) : l'en-tete de FacturationV2 nommait ce mode NON REPRIS pour un depot RCS.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26021
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Facturation › Mode de facturation = Payer
+resultat: refuse
+message: « Facturation › Mode de facturation » : « Payer » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+erreur: Facturation › Mode de facturation = « Payer » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+---
+# 8. « Tarifer » sur une reclamation : la V3 ne le reprend que pour le depot accepte (le refus facture de RIG v2 passe par son moteur de
+#    facturation, PROC_DCA.cs:984-991) -- le champ est signale plutot qu'ignore, rien n'est ecrit. Jumeau : bloc 9, le depot accepte.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26021
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Bilan non signé.
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: refuse
+message: « Facturation › Mode de facturation » : « Tarifer » ne s'applique dans la V3 qu'au dépôt accepté : videz ce champ pour une réclamation ou un refus.
+erreur: Facturation › Mode de facturation = « Tarifer » ne s'applique dans la V3 qu'au dépôt accepté : videz ce champ pour une réclamation ou un refus.
+---
+# 9. Accepte : TAU, depot « Tarifer ». Les articles sont ecrits dans l'affaire de la demande au client L3CPT (le dernier depot facture,
+#    bloc 61 de PROC_DCA.gestes), SANS numero de facture ni ligne FACTURE (Facture.isTarife, Facture.cs:772-799 ; FacturationV2.TarifierAsync),
+#    la demande marquee facturee (DMND_FACTURE, Demande.SetFacture) ; l'edition de la facture n'est pas generee (PROC_DCA.cs:1059 : « ne pas
+#    générer le demande d'édition si Tarifer est coché ») ; la lettre d'envoi et le certificat vont au client d'expedition L3EXPE (sa toque :
+#    file DCAGREFFE, pas de lettre 801) ; HT 10,11, TVA 2,02 (20 % du total HT, comme une facture), taxes 30,45 : 42,58. L'ENTREE QUI FAIT
+#    ECHOUER une regle fausse : « Tarifer » (une regle qui l'ignorerait ecrirait une facture et son edition).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26021
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: fait
+contient: ; frais tarifés de 42,58 € TTC, facturés plus tard, pour le client L3CPT, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835 ;
+contient: éditions mises dans la file : lettre d'envoi formalité RCS, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE), '|', CONVERT(int, d.DMND_FACTURE), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_NUMERO_FACTURE IS NULL AND a.ARTUT_ID_CLIEN = 2603602)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = 2601021 AND d.DMND_ID_DMND <> 2605103 => 0|1|6
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 2601021 AND d.DMND_ID_DMND <> 2605103 => LOT2_ENVOI_FORMA_RCS,LOT2_CDCA_CERTIF_DEP,CDCA_2_IMP,CDCA_2_IMP,KBIS17

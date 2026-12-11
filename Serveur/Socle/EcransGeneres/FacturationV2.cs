@@ -68,12 +68,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// quantité (avant le premier « · » ; le « x » de la quantité est entouré de blancs, un X du code n'en est pas un) et le commentaire
 /// (après « · commentaire : ») ; seules les fins de ligne séparent les articles ; les lignes « ↳ » sont refaites d'après leur titre.
 /// Vide, ce sont les articles calculés. Le message du geste les nomme.
-/// NON REPRIS (nommés) : le client d'expédition repris des demandes d'édition du dernier dépôt (LigneEdition,
-/// DemandeEdition : OPE_FACTU_RCS.cs:199-211) ; le premier dirigeant proposé quand le siège n'a pas d'adresse (OPE_FACTU_RCS.cs:309-330 :
-/// l'agent saisit l'abrégé) ; le mode « Tarifer » d'un dépôt RCS (une tarification sans facture : TarifierAsync l'écrit, seule la mesure
-/// provisoire l'offre, lot 16 du plan-0b5d53ce) ; les références client, l'« à l'attention de » et le
-/// courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) ; l'arrivée de l'encaissement ; le flux XML de la facture et sa signature NF525
-/// (EcritureFactures.cs, NON REPRIS : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147).
+/// LE CLIENT PROPOSÉ est le premier de la liste de RIG v2 (RefreshListeClient, OPE_FACTU_RCS.cs:128-154) : le client du dernier dépôt
+/// facturé (DernierClientAsync, avec son client d'expédition -- celui de la demande, sinon le destinataire de sa première édition,
+/// :199-217), le siège (SiegeAsync), le premier dirigeant (PremierDirigeantAsync, :309-330).
+/// LES RÉFÉRENCES CLIENT, « À L'ATTENTION DE » ET LE COURRIEL (Interlocuteur, InterlocuteurAsync) : sur la facture, le client et la lettre
+/// d'envoi ; LE MODE « TARIFER » (TarifierAsync : une tarification sans facture), offert par la mesure provisoire (lot 16) et le DCA (lot 47).
+/// NON REPRIS (nommés) : l'arrivée de l'encaissement ; le flux XML de la facture et sa signature NF525 (EcritureFactures.cs, lot 23 du
+/// plan-0b5d53ce : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147) ; la table
+/// EXPRIMER (Exprimer.CreateExprimer, OPE_FACTU_RCS.cs:234-260) : 31 DCA de la copie de RIG_DEV du 04/12 la portent, le dernier du 22/10/2001.
 /// L'ÉDITION DE LA FACTURE est celle que l'écrivain du dépôt pose dans la file (le DCA : DCA_FACTURE_DCA, EcrivainComptesAnnuels.Editions),
 /// produite en PDF par le service d'édition de RIG v2 et ouverte dans l'appli (route DocumentEdition, lot 5) ; RIG v2 refait le flux XML
 /// qui la nourrit quand il manque (FluxFacture.GenererFlux, RigMoteurCPP\ProcessusEdition\FluxFacture.cs:100-126).
@@ -94,7 +96,8 @@ internal static class FacturationV2
     internal const string ChampClient = "Client à facturer", ChampExpedition = "Client d'expédition", ChampArticles = "Articles",
                           ChampMode = "Mode de paiement", ChampMontant = "Montant encaissé", ChampTitre = "N° de titre", ChampBanque = "Banque",
                           ChampPayeur = "Payeur", ChampFraisReclamation = "Ajout frais réclamation", ChampFraisRefus = "Ajout frais refus",
-                          ChampRecu = "Éditer un reçu";
+                          ChampRecu = "Éditer un reçu", ChampReferences = "Références client", ChampAttention = "À l'attention de",
+                          ChampCourriel = "Courriel du client";
 
     /// <summary>Le mode du tableau de facturation (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.Designer.cs:157 : « Facturer », « Tarifer » ;
     /// titre de son erreur « Mode de Facturation », OPE_FACTU_GESTCOM.cs:950), pour un écran qui l'offre (PROC_MESIN, lot 16).</summary>
@@ -107,7 +110,7 @@ internal static class FacturationV2
     /// <summary>Les saisies de l'étape, que l'écrivain du dépôt lit en plus des siennes.</summary>
     internal static readonly string[] Saisies =
         [.. new[] { ChampClient, ChampExpedition, ChampArticles, ChampMode, ChampMontant, ChampTitre, ChampBanque, ChampPayeur,
-                    ChampFraisReclamation, ChampFraisRefus, ChampRecu }.Select(c => GesteEcran.Cle(Etape, c))];
+                    ChampFraisReclamation, ChampFraisRefus, ChampRecu, ChampReferences, ChampAttention, ChampCourriel }.Select(c => GesteEcran.Cle(Etape, c))];
 
     /// <summary>L'erreur d'un champ de l'étape (ErreurValidation de RIG v2 : le champ, puis son message) : le champ passe en rouge avec son
     /// message (IssueGeste.Champ, lot 1 du plan-0b5d53ce), le motif le nomme.</summary>
@@ -142,6 +145,10 @@ internal static class FacturationV2
         // fix-ok: extension du socle (lot 38 du plan-0b5d53ce, 09/12/2026) -- cause mesurée : EcrivainInscriptionsEndettement écrivait l'adresse du créancier
         // AVANT PreparerAsync (ClientDiversAsync n'acceptait qu'une adresse en base) ; « Vérifier » s'arrêtant à la 1re écriture, les articles n'étaient jamais proposés.
         public AdresseSaisie? Adresse { get; init; }
+
+        /// <summary>D'où vient l'adresse d'un client divers à créer, pour le message de « Vérifier » : null, le siège ; « premier dirigeant »
+        /// (PremierDirigeantAsync).</summary>
+        public string? Origine { get; init; }
     }
 
     /// <summary>Une adresse saisie, pas encore en base (rec.Adresse : sa voie, son code postal, sa localité en majuscules, son pays).</summary>
@@ -168,7 +175,19 @@ internal static class FacturationV2
         /// <summary>Le reçu de l'encaissement que l'agent fait éditer (« Éditer un reçu ») : son adresse et le paramètre recu_prov lu avant
         /// toute écriture ; null : aucun reçu.</summary>
         public RecuPrevu? Recu { get; init; }
+
+        /// <summary>Les références du client, « à l'attention de » et le courriel saisis (OPE_FACTU_GESTCOM.cs:1234-1236) ; null : rien.</summary>
+        public Interlocuteur? Interlocuteur { get; init; }
     }
+
+    /// <summary>
+    /// Les zones « Références client », « À l'attention de » et « Courriel » du tableau de facturation (ultReferencesClient, ultAttentionDe,
+    /// ultEmailClient, OPE_FACTU_GESTCOM.cs:406-443 ; DoPreparationObjetsAfterOperation, OPE_FACTU_RCS.cs:89-96) : la facture les porte
+    /// (FACTU_REFERENCES_CLIENT, FACTU_ALATTENTION : le moteur de facturation, RigMoteurCPP\Facturation\Facturation.cs:316 et
+    /// FonctionsMoteur.cs:531), le courriel devient celui du client (CLIEN_EMAIL), et la lettre d'envoi porte les références
+    /// (AjouterAdresse(cnx, clientexpe, refCli), PROC_DCA.cs:1044-1050 : INFDS_REFERENCES_CLIENT).
+    /// </summary>
+    internal sealed record Interlocuteur(string? References, string? Attention, string? Courriel);
 
     /// <summary>Le reçu d'un encaissement, contrôlé avant toute écriture : l'adresse de base du siège pour un client divers que la facture va
     /// créer (null : un client existant, dont l'adresse se relit à l'écriture) et le paramètre d'édition recu_prov (EditionsRcsV2.ParametresAsync).</summary>
@@ -273,6 +292,8 @@ internal static class FacturationV2
     /// calcule (le DCA : FacturationDca.GetArticlesRefus et GetArticlesReclamation), facturés case cochée quand le dossier n'a pas de refus non
     /// facturé ou la demande <paramref name="idDemandeEnCours"/> pas de réclamation non facturée ; null : la case est refusée dans ce cas.
     /// <paramref name="casesInpi"/> : une demande de l'INPI dont RIG v2 masque les deux cases (PROC_DCA.cs:428-434).
+    /// <paramref name="demat"/> : la demande est dématérialisée (Demande.IsDemat) -- le client d'expédition du dernier dépôt n'est pas repris
+    /// (FT 15336, OPE_FACTU_RCS.cs:216-219) ; une demande de l'INPI (<paramref name="inpi"/>) l'est toujours.
     /// </summary>
     // fix-ok: ajout, pas un correctif (lot 9, plan-0b5d53ce, 03/12/2026) -- la requête et le suivi d'une IP passent par l'étape Facturation
     // (articles visibles et modifiables, comme un dépôt) : une IP n'a pas d'entité RCS (entite null) ; son client proposé est celui du
@@ -288,7 +309,7 @@ internal static class FacturationV2
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
         IReadOnlyList<ArticleDemande>? fraisUnRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
         IReadOnlyList<ArticleDemande>? fraisUneReclamation = null, int? idDemandeEnCours = null, bool casesInpi = false,
-        IReadOnlyList<ArticleDemande>? apresFrais = null)
+        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -313,12 +334,14 @@ internal static class FacturationV2
         }
 
         // Le client et le client d'expédition.
-        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct, clientPropose, clientParDefaut);
+        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct, clientPropose, clientParDefaut, demat || inpi);
         if (client is null) return (null, refusClient);
         // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte. Un compte PC reçoit son tiers
         // payeur à l'écriture de la facture (EcritureFactures.TiersPayeurPcAsync, Facture.Sauve).
         if (inpi && client.Type == "C")
             return (null, Erreur(ChampClient, "Cette demande vient de l'INPI : vous ne pouvez pas facturer un client en compte. Vous devez sélectionner un client divers."));
+        var (interlocuteur, refusInterlocuteur) = await InterlocuteurAsync(geste, client, ct);
+        if (refusInterlocuteur is not null) return (null, refusInterlocuteur);
 
         // Les articles : ceux du tableau, sinon les calculés plus les refus non facturés cochés, TARIFÉS (Facture.ConvertArticleDataToArticleUtilise).
         var fraisReclamation = Coche(geste.Valeur(Etape, ChampFraisReclamation));
@@ -339,11 +362,29 @@ internal static class FacturationV2
         fraisFactures = [.. reclamationsFacturees, .. fraisFactures];
         // RIG v2 coche d'office les cases quand il y a des frais à reprendre (OPE_ACTES.TestFacturerRefus et TestFacturerReclamation,
         // ETP_EXERCICES\OPE_ACTES.cs:184-201 : un montant non nul, sans refus en dématérialisé ; une demande réclamée, FT 15369,
-        // PROC_DCA.cs:709-712) : « Vérifier » propose la case cochée, que l'agent décoche s'il ne veut pas de ces frais.
+        // PROC_DCA.cs:709-712) : « Vérifier » propose la case cochée, que l'agent décoche s'il ne veut pas de ces frais. Non touchée, elle VAUT
+        // cochée, au « Vérifier » comme au « Créer » : la case cochée d'office recalcule aussitôt les articles dans RIG v2 (FacturerRefus et
+        // FacturerReclamation, lus par GetArticlesReclamEtRefusNonFactures) ; seul « non » saisi par l'agent l'écarte.
+        // fix-ok: mesure du lot 47 (11/12/2026, copie de dev) -- « Vérifier » le dépôt de CPM après son refus D2634500016 proposait la case cochée
+        // mais facturait 7 articles sans 26-RCDCARET ni 804 : la case proposée n'était pas lue comme cochée.
+        // Le critère de RIG v2 est le MONTANT TTC de ces frais (MontantTTC des articles, PROC_DCA.cs:1450-1452 ; de même PROC_DAS.cs:927-928
+        // et PROC_DASBEN OPE_ACTES.cs:92-100) ; le refus d'un DCA dématérialisé ne se coche pas d'office (OPE_ACTES.cs:199, « !IsDemat »).
+        var boiteAuGreffe = await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
+        async Task<decimal> MontantTtcAsync(IReadOnlyList<ArticleDemande> articles)
+            => articles.Count == 0 ? 0 : (await TarifierLignesAsync(geste, articles, dateReference, boiteAuGreffe, ct)).Lignes.Sum(l => l.Ttc);
         if (entite is not null && !casesInpi)
         {
-            if (fraisDesRefus.Count > 0 && codeProcessus != "DCADEMAT" && Saisi(geste, ChampFraisRefus).Length == 0) geste.Proposer(Etape, ChampFraisRefus, "oui");
-            if (fraisDesReclamations.Count > 0 && Saisi(geste, ChampFraisReclamation).Length == 0) geste.Proposer(Etape, ChampFraisReclamation, "oui");
+            var dcaDemat = codeProcessus == "DCADEMAT" || (codeProcessus == "DCA" && demat);
+            if (!dcaDemat && Saisi(geste, ChampFraisRefus).Length == 0 && await MontantTtcAsync(fraisDesRefus) > 0)
+            {
+                geste.Proposer(Etape, ChampFraisRefus, "oui");
+                fraisRefus = true;
+            }
+            if (Saisi(geste, ChampFraisReclamation).Length == 0 && await MontantTtcAsync(fraisDesReclamations) > 0)
+            {
+                geste.Proposer(Etape, ChampFraisReclamation, "oui");
+                fraisReclamation = true;
+            }
         }
         // L'ordre de RIG v2 (GetArticlesReclamEtRefusNonFactures, FacturationDca.cs:448-466) : les refus d'abord -- les refus non facturés
         // du dossier, sinon les frais d'UN refus calculés par le processus (<paramref name="fraisUnRefus"/>) --, puis les réclamations --
@@ -389,7 +430,6 @@ internal static class FacturationV2
         // Les articles que le processus met APRÈS les frais des cases (<paramref name="apresFrais"/> : le refus facturé du DCA, dont
         // PROC_DCA.DoGenererLesArticles ajoute les frais après GetArticlesTous, PROC_DCA.cs:1785-1796).
         if (apresFrais is not null) frais.AddRange(apresFrais);
-        var boiteAuGreffe = await BoiteAuGreffeAsync(geste, expedition?.Id ?? client.Id, client.IdAdresseSiege, ct);
         // Le tableau tel que l'agent l'a laissé REMPLACE les articles calculés, frais des refus compris : « Vérifier » les y a posés, les
         // rajouter les facturerait deux fois. Vide : les articles calculés, puis les frais des refus (GetArticlesTous, PROC_DCA.cs:1962-1966).
         // Une taxe que le processus facture sans prix (ArticleDemande.SansPrix) le reste quand l'agent renvoie le tableau que « Vérifier » a
@@ -410,7 +450,7 @@ internal static class FacturationV2
         var nomClient = string.Join(" ", new[] { client.Civilite, client.Nom, client.Prenom ?? "" }.Where(x => x.Length > 0));
         geste.Calculer($"Facture prévue : {lignes.Count} article{(lignes.Count > 1 ? "s" : "")}, {CriteresConsultation.Euros(ttc)} TTC dont " +
                        $"{CriteresConsultation.Euros(tva)} de TVA, pour " +
-                       (client.Id is null ? $"le nouveau client divers {nomClient} (créé à l'enregistrement, adresse du siège)" : $"le client {client.Abrege}") +
+                       (client.Id is null ? $"le nouveau client divers {nomClient} (créé à l'enregistrement, adresse du {client.Origine ?? "siège"})" : $"le client {client.Abrege}") +
                        (client.Reactiver ? " (en sommeil, remis en activité à l'enregistrement)" : "") +
                        (ignores.Count > 0 ? $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", ignores)}" : "") +
                        " ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».");
@@ -452,7 +492,7 @@ internal static class FacturationV2
                 return (null, Erreur(ChampRecu, $"Le paramètre d'édition « {ParametreRecu} » ({LibelleRecu}) n'existe pas dans ce greffe : décochez « Éditer un reçu »."));
             recu = new RecuPrevu(client.Id is null ? client.IdAdresseSiege : null, parametres);
         }
-        return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc) { Recu = recu }, null);
+        return (new Preparation(client, expedition, lignes, ignores, fraisFactures, encaissement, ttc) { Recu = recu, Interlocuteur = interlocuteur }, null);
     }
 
     /// <summary>Le préfixe d'une ligne proposée de la composition d'un titre : elle suit son titre, elle n'est pas relue.</summary>
@@ -526,7 +566,8 @@ internal static class FacturationV2
     /// <paramref name="clientParDefaut"/> (PROC_DEPPC.SetPhase, PROC_DEPPC.cs:96-97 : ChargerClientCompte = false puis
     /// ListeClient.Add(procedureCollective.client)).
     internal static async Task<(ClientChoisi? Client, ClientChoisi? Expedition, IssueGeste? Refus)> ClientsAsync(GesteEnCours geste,
-        DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct, ClientChoisi? clientPropose = null, int? clientParDefaut = null)
+        DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
+        bool demat = false)
     {
         ClientChoisi? client, expedition = null;
         if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
@@ -553,13 +594,15 @@ internal static class FacturationV2
         }
         else
         {
-            var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, ct);
-            client = dernier ?? await SiegeAsync(geste, entite, ct);
+            // La liste de RIG v2 (RefreshListeClient, OPE_FACTU_RCS.cs:128-154) : le client du dernier dépôt, le siège, le premier dirigeant ;
+            // le premier de la liste est proposé.
+            var (dernier, expeDernier) = await DernierClientAsync(geste, entite, codeProcessus, demat, ct);
+            client = dernier ?? await SiegeAsync(geste, entite, ct) ?? await PremierDirigeantAsync(geste, entite, ct);
             expedition = expeDernier;
             if (client is null)
                 return (null, null, Erreur(ChampClient, "Le mode de facturation doit être sélectionné dans l'étape 'Facturation -> Gestion Commerciale' ou la facturation " +
-                                                        "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : le siège n'a pas " +
-                                                        "d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
+                                                        "doit être décochée dans la barre d'outils pour valider le processus. Aucun client n'est proposé : ni le siège ni " +
+                                                        "le premier dirigeant n'ont d'adresse et aucun dépôt précédent n'est facturé ; saisir l'abrégé du client à facturer."));
         }
         if (Saisi(geste, ChampExpedition) is { Length: > 0 } abregeExpedition)
         {
@@ -582,7 +625,10 @@ internal static class FacturationV2
         var idClient = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
         {
             ["Abrege"] = Client.AbregeTempo, ["NumeroCompte"] = "41100100", ["Nom"] = nom, ["Prenom"] = client.Prenom, ["Type"] = "D",
-            ["Civilite"] = client.Civilite, ["Statut"] = "A", ["ModePaiement"] = "CH", ["AssujettiTva"] = true, ["ReleveFacture"] = false,
+            // ReleveFacture : le defaut de RIG v2 (DF_CLIENT_CLIEN_RELEVE_FACTURE DEFAULT ('1'), RigDatabase\dbo\Tables\CLIENT.sql:16 ;
+            // Client.Sauve ne le pose pas) -- 11 547 clients divers « DI » de la copie de RIG_DEV du 04/12 a 1 depuis 2025, 23 a 0 (lot 45,
+            // mesure du 11/12/2026 ; la V3 les creait a 0).
+            ["Civilite"] = client.Civilite, ["Statut"] = "A", ["ModePaiement"] = "CH", ["AssujettiTva"] = true, ["ReleveFacture"] = true,
             ["EstComptePc"] = false, ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant,
         }, ct);
         var cree = "DI" + idClient.ToString("D8", CultureInfo.InvariantCulture);
@@ -640,17 +686,22 @@ internal static class FacturationV2
 
     /// <summary>
     /// OPE_FACTU_RCS._GetClientLastDemande (:179-233) : le client de la facture du dernier dépôt validé du même processus pour ce
-    /// dossier, actif et autre que l'entreprise elle-même (FDDA 14250), et son client d'expédition (DMND_ID_CLIENT_EXPEDITION), actif.
+    /// dossier, actif et autre que l'entreprise elle-même (FDDA 14250), et son client d'expédition, actif : celui de la demande
+    /// (DMND_ID_CLIENT_EXPEDITION), sinon le client de la PREMIÈRE ÉDITION de ce dépôt qui a un destinataire, s'il n'est pas le client de la
+    /// facture (:205-217 : ses demandes d'édition, DEMANDE_EDITION -> INFO_DESTINATAIRE ; à défaut ses lignes d'édition d'un processus VB6,
+    /// LIGNE_EDITION). Une demande dématérialisée (<paramref name="demat"/>) ne reprend pas ce client d'expédition (FT 15336, :216-219).
     /// </summary>
+    // fix-ok: reprise Opus du lot 3 (lot 47 du plan-0b5d53ce, 11/12/2026) -- l'en-tete nommait NON REPRIS « le client d'expedition repris des
+    // demandes d'edition du dernier depot (LigneEdition, DemandeEdition : OPE_FACTU_RCS.cs:199-211) » : il est lu ici.
     private static async Task<(ClientChoisi? Client, ClientChoisi? Expedition)> DernierClientAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
-        string codeProcessus, CancellationToken ct)
+        string codeProcessus, bool demat, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.FACTURE", ct)) return (null, null);
         var avecExpedition = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct);
-        int idClient;
+        int idClient, idDemande;
         int? idExpedition;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) f.FACTU_ID_CLIEN, {(avecExpedition ? "d.DMND_ID_CLIENT_EXPEDITION" : "CAST(NULL AS int)")}
+            SELECT TOP (1) f.FACTU_ID_CLIEN, {(avecExpedition ? "d.DMND_ID_CLIENT_EXPEDITION" : "CAST(NULL AS int)")}, d.DMND_ID_DMND
             FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
             WHERE d.{(entite.EstDossier ? "DMND_ID_DSRCS" : "DMND_ID_AUTRE")} = @e AND d.DMND_CODE_PROSS = @p AND d.DMND_ETAT_DEMANDE = 'V'
                   AND f.FACTU_ID_CLIEN IS NOT NULL
@@ -660,13 +711,138 @@ internal static class FacturationV2
             if (!await r.ReadAsync(ct)) return (null, null);
             idClient = r.GetInt32(0);
             idExpedition = r.IsDBNull(1) ? null : r.GetInt32(1);
+            idDemande = r.GetInt32(2);
         }
         var client = await ClientActifAsync(geste, idClient, ct);
         if (client is null) return (null, null);
-        var expedition = idExpedition is { } e && e != idClient ? await ClientActifAsync(geste, e, ct) : null;
+        if (idExpedition is null) idExpedition = await ClientDesEditionsAsync(geste, idDemande, idClient, ct);
+        var expedition = !demat && idExpedition is { } e && e != idClient ? await ClientActifAsync(geste, e, ct) : null;
         // FDDA 14250 : pas le client de DCA si c'est l'entreprise elle-même (Entreprise.NomEntreprise == Client.GetDesignation()).
         var designation = string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Where(s => s.Length > 0));
         return string.Equals(designation, entite.Designation.Trim(), StringComparison.OrdinalIgnoreCase) ? (null, expedition) : (client, expedition);
+    }
+
+    /// <summary>Le client destinataire de la PREMIÈRE édition qui a un destinataire de la demande <paramref name="idDemande"/>, s'il n'est pas
+    /// <paramref name="idClientFacture"/> (OPE_FACTU_RCS.cs:205-217) : ses demandes d'édition dans l'ordre de Demande.DemandesEdition
+    /// (DMNED_IMPRIMANTE, DMNED_NUM_ORDRE_GROUPE, DMNED_ID_DMNED, Demande.cs:1894-1897) ; sans aucune, ses lignes d'édition (LIGNE_EDITION).
+    /// Null sinon.</summary>
+    private static async Task<int?> ClientDesEditionsAsync(GesteEnCours geste, int idDemande, int idClientFacture, CancellationToken ct)
+    {
+        if (!(await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct)).Contains("INFDS_ID_CLIEN")) return null;
+        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnesLigne = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_EDITION", ct);
+        var avecEditions = colonnesEdition.Contains("DMNED_ID_DMND") && colonnesEdition.Contains("DMNED_ID_INFDS");
+        var avecLignes = new[] { "LGEDT_ID_DMND", "LGEDT_ID_INFDS", "LGEDT_ID_LGEDT" }.All(colonnesLigne.Contains);
+        if (!avecEditions && !avecLignes) return null;
+        // L'ordre de Demande.DemandesEdition, sur les colonnes que la base porte (une base de banc peut ne pas avoir l'imprimante).
+        var ordre = string.Join(", ", new[] { "DMNED_IMPRIMANTE", "DMNED_NUM_ORDRE_GROUPE", "DMNED_ID_DMNED" }.Where(colonnesEdition.Contains).Select(c => "e." + c));
+        var editions = avecEditions ? $"""
+            SELECT TOP (1) i.INFDS_ID_CLIEN FROM v2.DEMANDE_EDITION AS e JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS
+            WHERE e.DMNED_ID_DMND = @d ORDER BY {ordre}
+            """ : "SELECT CAST(NULL AS int) WHERE 1 = 0";
+        var lignes = avecLignes ? """
+            SELECT TOP (1) i.INFDS_ID_CLIEN FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
+            WHERE l.LGEDT_ID_DMND = @d ORDER BY l.LGEDT_ID_LGEDT
+            """ : "SELECT CAST(NULL AS int) WHERE 1 = 0";
+        var aDesEditions = avecEditions ? "EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = @d)" : "1 = 0";
+        await using var r = await geste.LireAsync($"""
+            SELECT CASE WHEN {aDesEditions} THEN ({editions}) ELSE ({lignes}) END
+            """, ct, new SqlParameter("@d", idDemande));
+        if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
+        var id = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+        return id == idClientFacture ? null : id;
+    }
+
+    /// <summary>
+    /// Le PREMIER DIRIGEANT (AddClientSiegeEtPremierDirigeant, OPE_FACTU_RCS.cs:309-330) : le premier dirigeant non supprimé du dossier
+    /// (Dossier.Dirigeants, ORDER BY DRGNT_NUM_ORDRE, Dirigeant\Dirigeant.cs:48), s'il a une adresse -- une personne physique : civilité, nom
+    /// d'usage sinon patronyme, prénom d'usage sinon prénoms (NomUsageOuNomPatro, PrenomUsageOuPrenoms, Divers\Metier.cs:329-334) ; une
+    /// personne morale : sa dénomination d'usage (DirigeantPM.Designation, Dirigeant\DirigeantPM.cs:42). Proposé quand ni le dernier dépôt
+    /// ni le siège ne donnent de client (le premier de la liste de RIG v2, OPE_FACTU_RCS.cs:150-152) ; un client divers, repris ou à créer
+    /// comme le siège (ClientDiversAsync). Null sans dirigeant, ou sans adresse au premier.
+    /// </summary>
+    // fix-ok: reprise Opus du lot 3 (lot 47 du plan-0b5d53ce, 11/12/2026) -- l'en-tete nommait NON REPRIS « le premier dirigeant propose quand le
+    // siege n'a pas d'adresse (OPE_FACTU_RCS.cs:309-330 : l'agent saisit l'abrege) » : il est propose ici.
+    private static async Task<ClientChoisi?> PremierDirigeantAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, CancellationToken ct)
+    {
+        var g = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT", ct);
+        var colonne = entite.EstDossier ? "DRGNT_ID_DSRCS" : "DRGNT_ID_NINSC";
+        if (!g.Contains(colonne) || !g.Contains("DRGNT_ID_ADRBS")) return null;
+        var pp = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PP", ct);
+        var pm = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct);
+        var avecPp = pp.Contains("DRGPP_ID_DRGNT") && pp.Contains("DRGPP_PATRONYME");
+        var avecPm = pm.Contains("DRGPM_ID_DRGNT") && pm.Contains("DRGPM_DENOMINATION_USAGE");
+        string Pp(string colonne) => avecPp && pp.Contains(colonne) ? $"p.{colonne}" : "NULL";
+        string civilite, nom;
+        string? prenom;
+        int idAdresse;
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) g.DRGNT_ID_ADRBS,
+                   CONVERT(bit, {(avecPp ? "CASE WHEN p.DRGPP_ID_DRGNT IS NULL THEN 0 ELSE 1 END" : "0")}) AS Pp,
+                   ISNULL(RTRIM({Pp("DRGPP_CIVILITE")}), '') AS Civilite,
+                   RTRIM(ISNULL({Pp("DRGPP_NOM_USAGE")}, {Pp("DRGPP_PATRONYME")})) AS Nom,
+                   RTRIM(ISNULL({Pp("DRGPP_PRENOM_USAGE")}, {Pp("DRGPP_PRENOMS_ETAT_CIVIL")})) AS Prenom,
+                   {(avecPm ? "RTRIM(m.DRGPM_DENOMINATION_USAGE)" : "NULL")} AS Denomination
+            FROM v2.DIRIGEANT AS g
+            {(avecPp ? "LEFT JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
+            {(avecPm ? "LEFT JOIN v2.DIRIGEANT_PM AS m ON m.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT" : "")}
+            WHERE g.{colonne} = @e{(g.Contains("DRGNT_SUPPRIME") ? " AND ISNULL(g.DRGNT_SUPPRIME, 0) = 0" : "")}
+            ORDER BY {(g.Contains("DRGNT_NUM_ORDRE") ? "g.DRGNT_NUM_ORDRE, " : "")}g.DRGNT_ID_DRGNT
+            """, ct, new SqlParameter("@e", entite.Id)))
+        {
+            if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
+            idAdresse = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            var estPp = r.GetBoolean(1);
+            civilite = estPp ? r.GetString(2) : "";
+            nom = (estPp ? r["Nom"] : r["Denomination"]) is string n ? n : "";
+            prenom = estPp && r["Prenom"] is string p ? p : null;
+        }
+        return await ClientDiversAsync(geste, civilite, nom, prenom, idAdresse, ct) with { Origine = "premier dirigeant" };
+    }
+
+    /// <summary>RIG.TOOLS.RegEx.Email (RigTools\TOOLS\RegEx.cs:19-21) : une adresse simple, ou nommée « Nom &lt;adresse&gt; ».</summary>
+    private static readonly Regex Courriel = new(@"^([a-zA-Z0-9_+\-]+(\.[a-zA-Z0-9_+\-]+)*)@(([a-zA-Z0-9]+[\.\-_])+[a-zA-Z]+)$|^[^;<]*<([a-zA-Z0-9_+\-]+(\.[a-zA-Z0-9_+\-]+)*)@(([a-zA-Z0-9]+[\.\-_])+[a-zA-Z]+)>$",
+                                                 RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Les zones « Références client », « À l'attention de » et « Courriel du client » (Interlocuteur), CONTRÔLÉES avant toute écriture :
+    /// références et « à l'attention de » de 100 caractères au plus (FACTU_REFERENCES_CLIENT, FACTU_ALATTENTION) ; le courriel, une ou
+    /// plusieurs adresses séparées par « ; », chacune au format de RIG v2 (MetierRegExValidation = RegEx.Email, splitter « ; »,
+    /// OPE_FACTU_GESTCOM.cs:543-545 : « Adresse courriel invalide »), 255 caractères au plus ; il est EN LECTURE SEULE pour un client en
+    /// compte (:421-423) : un autre courriel que le sien est refusé. Vide, « Vérifier » propose celui du client (:419-426).
+    /// </summary>
+    // fix-ok: reprise Opus du lot 3 (lot 47 du plan-0b5d53ce, 11/12/2026) -- l'en-tete nommait NON REPRIS « les references client,
+    // l'« a l'attention de » et le courriel (Exprimer, OPE_FACTU_RCS.cs:234-260) » : la facture, le client et la lettre d'envoi les portent.
+    private static async Task<(Interlocuteur? Interlocuteur, IssueGeste? Refus)> InterlocuteurAsync(GesteEnCours geste, ClientChoisi client, CancellationToken ct)
+    {
+        var references = Saisi(geste, ChampReferences);
+        var attention = Saisi(geste, ChampAttention);
+        var courriel = Saisi(geste, ChampCourriel);
+        if (references.Length > 100)
+            return (null, Erreur(ChampReferences, $"{references.Length} caractères : la facture n'en garde que 100 (références du client)."));
+        if (attention.Length > 100)
+            return (null, Erreur(ChampAttention, $"{attention.Length} caractères : la facture n'en garde que 100 (« à l'attention de »)."));
+        string? actuel = null;
+        if (client.Id is { } id)
+            await using (var r = await geste.LireAsync("SELECT RTRIM(Email) FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", id)))
+                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) actuel = r.GetString(0);
+        if (courriel.Length == 0)
+        {
+            if (!string.IsNullOrWhiteSpace(actuel)) geste.Proposer(Etape, ChampCourriel, actuel);
+        }
+        else
+        {
+            if (courriel.Length > 255)
+                return (null, Erreur(ChampCourriel, $"{courriel.Length} caractères : le courriel du client en garde 255 au plus."));
+            if (courriel.Split(';', StringSplitOptions.TrimEntries).FirstOrDefault(c => !Courriel.IsMatch(c)) is { } invalide)
+                return (null, Erreur(ChampCourriel, $"Adresse courriel invalide : « {invalide} »."));
+            if (client.Type == "C" && !string.Equals(courriel, actuel?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return (null, Erreur(ChampCourriel, $"Le client {client.Abrege} est un client en compte : son courriel ({(string.IsNullOrWhiteSpace(actuel) ? "aucun" : actuel)}) " +
+                                                    "ne se change pas ici (zone en lecture seule dans RIG v2) ; videz le champ, ou changez-le sur la fiche du client."));
+        }
+        return (references.Length == 0 && attention.Length == 0 && courriel.Length == 0 ? null
+            : new Interlocuteur(references.Length == 0 ? null : references, attention.Length == 0 ? null : attention,
+                                courriel.Length == 0 || string.Equals(courriel, actuel?.Trim(), StringComparison.OrdinalIgnoreCase) ? null : courriel), null);
     }
 
     private static async Task<ClientChoisi?> ClientActifAsync(GesteEnCours geste, int id, CancellationToken ct)
@@ -1011,11 +1187,30 @@ internal static class FacturationV2
         foreach (var ligne in p.FraisFactures)
             await geste.EcrireAsync("UPDATE v2.RECLAMATION_REFUS_A_FACTURER SET RRAFA_NUMERO_FACTURE = @f WHERE RRAFA_ID_RRAFA = @id", ct,
                 new SqlParameter("@f", facture.Numero), new SqlParameter("@id", ligne));
+        await EcrireInterlocuteurAsync(geste, p.Interlocuteur, facture.Numero, idClient, ct);
 
         var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, facture.Client, facture.Ttc, ct);
         return (new Facturation(facture, ecrits, encaissement, montant, p.Encaissement?.Mode, clientCree,
                                 string.Join(" ", new[] { p.Client.Civilite, p.Client.Nom, p.Client.Prenom ?? "" }.Where(x => x.Length > 0)), p.Ignores)
                 { Reactive = reactive, Recu = p.Recu is not null && encaissement is not null }, idClientCree, null);
+    }
+
+    /// <summary>Les références et « à l'attention de » sur la facture (FACTU_REFERENCES_CLIENT, FACTU_ALATTENTION : le moteur de facturation,
+    /// RigMoteurCPP\Facturation\Facturation.cs:316), le courriel saisi sur le client (CLIEN_EMAIL, OPE_FACTU_GESTCOM.cs:1234 : « si
+    /// l'adresse n'est pas vide »). Les colonnes absentes d'une base de banc sont sautées.</summary>
+    private static async Task EcrireInterlocuteurAsync(GesteEnCours geste, Interlocuteur? i, string numeroFacture, int idClient, CancellationToken ct)
+    {
+        if (i is null) return;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
+        if (i.References is { } references && colonnes.Contains("FACTU_REFERENCES_CLIENT"))
+            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @r WHERE FACTU_NUMERO_FACTURE = @f", ct,
+                new SqlParameter("@r", references), new SqlParameter("@f", numeroFacture));
+        if (i.Attention is { } attention && colonnes.Contains("FACTU_ALATTENTION"))
+            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ALATTENTION = @a WHERE FACTU_NUMERO_FACTURE = @f", ct,
+                new SqlParameter("@a", attention), new SqlParameter("@f", numeroFacture));
+        if (i.Courriel is { } courriel)
+            await geste.EcrireAsync("UPDATE rec.Client SET Email = @m, DateDerniereModification = @le WHERE Id = @c", ct,
+                new SqlParameter("@m", courriel), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@c", idClient));
     }
 
     // fix-ok: extension, pas un correctif (lot 16 du plan-0b5d53ce, 04/12/2026, objection du juge) -- le mode « Tarifer » que la mesure
@@ -1035,6 +1230,11 @@ internal static class FacturationV2
     {
         var (idClient, clientCree) = await ClientAsync(geste, p.Client, ct);
         var ecrits = await EcrireLignesAsync(geste, p.Lignes, d.IdAffaire, d.Numero, idClient, ct);
+        // Le courriel saisi devient celui du client, quel que soit le mode (OPE_FACTU_GESTCOM.cs:1234) ; sans facture, ni references ni
+        // « a l'attention de » ne s'ecrivent.
+        if (p.Interlocuteur is { Courriel: { } courriel })
+            await geste.EcrireAsync("UPDATE rec.Client SET Email = @m, DateDerniereModification = @le WHERE Id = @c", ct,
+                new SqlParameter("@m", courriel), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@c", idClient));
         await EcritureFactures.MarquerFactureeAsync(geste, d.IdDemande, ct);
         var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, idClient, p.Ttc, ct);
         return (new Tarification(d.Numero, ecrits, p.Ttc, encaissement, montant, p.Encaissement?.Mode, clientCree, p.Client.Abrege,

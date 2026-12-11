@@ -73,7 +73,7 @@ internal static class ImportFichierCreances
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return Refuser("Un fichier ayant le même nom a déjà été intégré.");
         }
-        var codeGreffe = await CodeGreffeAsync(geste, ct);
+        var codeGreffe = await BodaccV2.CodeGreffeAsync(geste, ct);
         FichiersCreancesV2.FichierLu lu;
         try
         {
@@ -128,14 +128,6 @@ internal static class ImportFichierCreances
 
     /// <summary>DBString : une chaine vide est NULL.</summary>
     private static string? Nul(string? s) => string.IsNullOrEmpty(s) ? null : s;
-
-    /// <summary>Le code du greffe de la base (commun.Reprise, comme BodaccV2) ; null sans reprise (un banc).</summary>
-    internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        if ((await EditionsV2.ColonnesAsync(geste, "commun.Reprise", ct)).Count == 0) return null;
-        await using var g = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct);
-        return await g.ReadAsync(ct) && !g.IsDBNull(0) ? g.GetString(0).Trim() : null;
-    }
 
     /// <summary>L'auteur de l'import : « NOM Prénom » de l'utilisateur (UTLST_NOM + " " + UTLST_PRENOM, CreanceFromFile.cs:862-866 ; RIG_DEV
     /// porte « SANTOS Mélanie », lu le 03/12/2026), le compte V3 de l'agent (soc.Compte) ; son nom affiche sans compte.</summary>

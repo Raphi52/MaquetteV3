@@ -155,6 +155,10 @@ internal static class EditionsV2
             // NOT NULL dans la base V3 sans le defaut ((0)) de RIG_DEV : la V2 les laisse a ce defaut (EcrivainRegistresJudiciaires).
             ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_HAS_NUMLRAR"] = false, ["DMNED_IS_NON_SUPPRESSIBLE"] = false, ["DMNED_HAS_NUMLR"] = false,
             ["DMNED_MASQUER_COFFRE_FORT"] = false,
+            // fix-ok: mesure du lot 47 du plan-0b5d53ce (11/12/2026) -- la facture du DCA D2632700087 de RIG_DEV (edition 4448511) porte
+            // DMNED_ENVOI_AU_COFFRE et DMNED_MAIL_ENVOYE_VALIDATION a 0, les defauts ((0)) de RIG_DEV (CreateDemandeEdition laisse le second
+            // nul, DemandeEdition.cs:593 ; le premier n'est pose qu'avec un coffre actif, :528) ; la V3, sans ces defauts, les laissait nuls.
+            ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_MAIL_ENVOYE_VALIDATION"] = false,
         };
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);

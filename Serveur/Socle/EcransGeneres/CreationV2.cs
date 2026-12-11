@@ -478,7 +478,11 @@ internal static class CreationV2
     ///   - l'ARRIVEE (Arrivee.CreateArrivee, Demande\Arrivee.cs:28-42) : mode « AUT », date et heure du geste, numero de la serie ARRD du
     ///     jour (Numerotation.Generer(greffe, « ARRD », annee, quantieme), la serie d'EcritureArrivee.cs), et son lien DMND_ID_ARRV ;
     ///   - la CATEGORIE (Metier.CategorieId, Divers\Metier.cs:116-140 : la CATEGORIE dont CTGR_REFERENCE est le code du processus) -- dans la
-    ///     base V3, le type de demande rec.TypeDemande par sa Reference (REC-019, Recopie\FichesV3.cs:220) ; aucun type : rien, comme RIG v2 ;
+    ///     base V3, le type de demande rec.TypeDemande par sa Reference (REC-019, Recopie\FichesV3.cs:220), ECRIT SOUS SON NUMERO RIG v2 : celui
+    ///     que rec.Correspondance de la base donne a ce type (CATEGORIE, comme TypesDemande.NumeroV2Async, Recopie\TypesDemande.cs:20-27 ; le DCA
+    ///     175 de la V3 est la CATEGORIE 892 de RIG_DEV, le FACT 191 la 910). Une base sans aucune correspondance de CATEGORIE (nee dans la V3,
+    ///     un banc) n'a pas d'autre numero que celui de la V3 : il est ecrit ; un type sans equivalent dans une base qui en a (cree dans la V3
+    ///     seule, CA03) n'est pas ecrit -- son numero designerait une autre categorie de RIG v2. Aucun type : rien, comme RIG v2 ;
     ///   - la LIGNE DU RAPPORT GENERAL (LigneRappGene.CreateLigneRappGene, Demande\LigneRappGene.cs:53-74 : la demande, l'agent, la date du
     ///     jour, ligne 1, l'heure de debut, le poste), close aussitot (LigneRappGene.Cloturer, :82-92 : heure de fin, etat de sortie
     ///     <paramref name="etatSortie"/>) -- les colonnes d'EcritureDemandes.cs:77 ; l'agent : son identifiant RIG v2 (soc.Compte.IdV2) ; le
@@ -519,9 +523,11 @@ internal static class CreationV2
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct,
                              new SqlParameter("@p", codeProcessus)))
                 categorie = await r.ReadAsync(ct) ? Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture) : null;
-            if (categorie is { } c)
+            // fix-ok: cause mesuree (decision du lot 47 du plan-0b5d53ce, signalee par le lot 22, 11/12/2026) -- la copie de dev portait
+            // DMND_ID_CTGR = 175 (rec.TypeDemande.Id du DCA) sur les DCA de la V3, la ou RIG v2 ecrit 892, son numero de CATEGORIE (rec.Correspondance).
+            if (categorie is { } c && await NumeroCategorieV2Async(geste, c, ct) is { } numero)
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CTGR = @c WHERE DMND_ID_DMND = @d", ct,
-                    new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
+                    new SqlParameter("@c", numero), new SqlParameter("@d", idDemande));
         }
         var idV2 = await IdV2Async(geste, ct);
         await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
@@ -532,6 +538,23 @@ internal static class CreationV2
                 WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
+    }
+
+    /// <summary>Le numero RIG v2 (CATEGORIE.CTGR_ID_CTGR) du type de demande V3 <paramref name="idType"/> : sa correspondance dans la base
+    /// (rec.Correspondance, la plus recente) ; sans aucune correspondance de CATEGORIE dans la base, son identifiant V3 ; null pour un type
+    /// sans equivalent dans une base qui en a (voir EnregistrerDemandeAsync).</summary>
+    private static async Task<int?> NumeroCategorieV2Async(GesteEnCours geste, int idType, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, "rec.Correspondance", ct)).Count == 0) return idType;
+        await using var r = await geste.LireAsync("""
+            SELECT (SELECT TOP (1) c.IdV2 FROM rec.Correspondance AS c WHERE c.TableV3 = N'rec.TypeDemande' AND c.IdV3 = @id AND c.TableV2 = N'CATEGORIE'
+                    ORDER BY c.Le DESC) AS Numero,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rec.Correspondance AS c WHERE c.TableV3 = N'rec.TypeDemande' AND c.TableV2 = N'CATEGORIE')
+                                     THEN 1 ELSE 0 END) AS AvecNumerosV2
+            """, ct, new SqlParameter("@id", idType.ToString(CultureInfo.InvariantCulture)));
+        if (!await r.ReadAsync(ct)) return idType;
+        if (r["Numero"] is string n && int.TryParse(n, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numero)) return numero;
+        return r["AvecNumerosV2"] is true ? null : idType;
     }
 
     // fix-ok: ajout au socle (lot 11, plan-0b5d53ce, 03/12/2026) -- cause mesuree : une demande DEJA arrivee (guichet, flux INPI) traitee par
