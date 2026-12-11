@@ -16,7 +16,8 @@ const onglets: OngletBarreVue[] = [
 function rendre(ouverts: OngletBarreVue[] | null = onglets, accueil = false) {
   const geste = vi.fn<(g: GesteIle) => void>()
   const plan = vi.fn()
-  const r = render(<BarreRig onglets={ouverts} finsDeGlisse={0} accueil={accueil} geste={geste} plan={plan} />)
+  const r = render(<BarreRig onglets={ouverts} finsDeGlisse={0} accueil={accueil} ecranParametres="code-des-parametres"
+                             geste={geste} plan={plan} />)
   return {
     ...r, geste, plan,
     gestes: () => geste.mock.calls.map(([g]) => [g.nom, g.valeur]),
@@ -25,7 +26,7 @@ function rendre(ouverts: OngletBarreVue[] | null = onglets, accueil = false) {
 }
 
 describe('BarreRig (la barre du haut, « comme Brave »)', () => {
-  it('la maison, les onglets, le « + » puis les boutons de la fenetre : rien d\'autre', () => {
+  it('la maison, les onglets, le « + » puis la roue « Paramètres » et les boutons de la fenetre : rien d\'autre', () => {
     const { container } = rendre()
     const barre = container.querySelector('header.rig-barre')!
     expect(morceaux(barre)).toEqual(['<button>', '<div>', '<button>', '<div>'])
@@ -38,6 +39,7 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
     expect([...barre.querySelectorAll('.rig-vonglet__titre')].map((t) => t.textContent)).toEqual(['Factures', 'Encaissements'])
     const fenetre = barre.querySelector('.rig-fenetre')!
     expect(barre.lastElementChild).toBe(fenetre)
+    expect(fenetre.firstElementChild!.getAttribute('aria-label')).toBe('Paramètres')
     expect([...fenetre.querySelectorAll('.rig-fenetre__bouton')].map((b) => [b.getAttribute('title'), b.textContent]))
       .toEqual([['Reduire', '–'], ['Agrandir', '□'], ['Fermer', '✕']])
     // Ce que la barre portait avant le 19/11/2026 n'y est plus.
@@ -79,6 +81,20 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
     fireEvent.click(maison)
     expect(gestes()).toEqual([])
     expect(plans()).toEqual([['accueil', undefined]])
+  })
+
+  // La roue « Parametres » (demande du 11/12/2026) : depuis n'importe quel ecran, elle ouvre l'ecran par le code que le C# donne
+  // (geste « ouvrirCode » du plan de travail, comme l'aide), sans deplacer la fenetre.
+  it('la roue « Paramètres » ouvre l\'ecran par le code du C#, sans deplacer la fenetre', () => {
+    const { container, gestes, plans } = rendre()
+    const roue = container.querySelector('[aria-label="Paramètres"]')!
+    expect(roue.className).toBe('rig-barre__parametres')
+    expect(roue.getAttribute('title')).toBe('Paramètres : scanners, imprimantes')
+    expect(roue.querySelector('svg')).not.toBeNull()
+    fireEvent.mouseDown(roue)
+    fireEvent.click(roue)
+    expect(gestes()).toEqual([])
+    expect(plans()).toEqual([['ouvrirCode', 'code-des-parametres']])
   })
 
   it('un appui HORS d\'un onglet ou d\'un bouton deplace la fenetre ; onglets et boutons, non', () => {

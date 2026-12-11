@@ -55,8 +55,6 @@ export interface EnteteVue {
   phrase: PhraseVue
   panneauOuvert: boolean
   panneau: PanneauTuilesVue | null
-  /** Le code de l'ecran « Parametres » (scanner, imprimantes), que la roue dentee ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
-  ecranParametres: string
   profil: ProfilVue | null
   /** Le greffe ouvert par la session (lot 10) ; null en demonstration. */
   greffe?: string | null

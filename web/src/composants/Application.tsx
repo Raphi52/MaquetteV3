@@ -136,7 +136,7 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
           reordonner, hors de la fenetre pour sortir l'onglet sur un autre
           ecran), puis les boutons de la fenetre. */}
       {v.barre && <BarreRig onglets={v.onglets} finsDeGlisse={v.finsDeGlisse} accueil={!v.proc && !v.dossier}
-                            geste={geste} plan={gestePlan} />}
+                            ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} />}
       {/* Ouverte depuis la barre de l'accueil, la palette est la liste deroulante
           de cette barre : c'est l'accueil qui la dessine. */}
       {v.accueil && <Accueil vue={v.accueil} geste={geste} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}

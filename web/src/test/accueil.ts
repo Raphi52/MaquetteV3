@@ -55,7 +55,7 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
     entete: {
       date: 'jeudi 19 novembre', utilisateur: 'Raphael',
       phrase: { horsDelaiConnu: true, horsDelai: 2, arrivees: 66, traites: '4 / 11' },
-      panneauOuvert: false, panneau: null, ecranParametres: 'parametres',
+      panneauOuvert: false, panneau: null,
       profil: {
         ouvert: false, initiales: 'RV', titre: 'rvilain · Greffier (RCS) : changer de login',
         login: 'rvilain', comptes: [],

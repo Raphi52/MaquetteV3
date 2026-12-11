@@ -1138,6 +1138,19 @@
 /* Les boutons de la fenetre poussent a droite ; leur marge gauche reste une
    zone de deplacement meme quand les onglets remplissent la barre. */
 .rig-barre .rig-fenetre { margin-left: auto; padding-left: 40px; align-self: stretch; }
+/* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre, donc apres sa marge de
+   deplacement ; meme hauteur et meme survol que « Reduire », un ecart de 8 px pour ne pas le viser
+   a sa place. Le glyphe est celui de la roue retiree de l'entete de l'accueil. */
+.rig-barre__parametres {
+  width: 40px; height: 34px; margin-right: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 0; border-radius: var(--rig-radius-sm);
+  color: var(--rig-texte-2); cursor: pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.rig-barre__parametres svg { width: 16px; height: 16px; display: block; }
+.rig-barre__parametres:hover { background: var(--rig-surface-2, rgba(127, 127, 127, .14)); color: var(--rig-texte); }
+.rig-barre__parametres:focus-visible { outline: 2px solid var(--rig-focus, var(--rig-or)); outline-offset: -2px; }
 
 /* ---------- Validation hierarchique des modifications ---------- */
 /* Bouton texte de la barre : contrairement aux boutons d'icone, il doit

@@ -205,7 +205,12 @@ foreach (var (nom, texte) in feuilles)
         "sur l'accueil, le rond de profil est a droite du titre");
     Exiger(!barreTsx.Contains("RondProfil") && !barreTsx.Contains("rig-barre__marque")
            && !barreTsx.Contains("<Liste") && !pont.Contains("PanneauBarre"),
-        "la barre du haut ne porte ni profil, ni marque, ni reglages : seulement les onglets et la fenetre");
+        "la barre du haut ne porte ni profil, ni marque, ni panneau de reglages : les onglets, la roue « Parametres » et la fenetre");
+    // La roue « Parametres » (demande du 11/12/2026 : « mets y le bouton pour la vue scanners imprimantes ») : premiere du bloc de
+    // la fenetre, elle ouvre l'ecran depuis n'importe quel ecran par le code que le C# donne.
+    Exiger(Regex.IsMatch(barreTsx, @"<div className=""rig-fenetre"">\s*<button className=""rig-barre__parametres""[^>]*\n[^>]*onClick=\{\(\) => plan\('ouvrirCode', ecranParametres\)\}")
+           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("EcranParametres.Code);"),
+        "la barre du haut porte la roue « Parametres », qui ouvre l'ecran par le code du C#");
     // Depuis la maison (conv-2013, 19/11/2026) : elle ouvre la barre, avant les onglets.
     // Depuis le « + » (conv-2009, meme jour) : au bout des onglets, avant la fenetre.
     Exiger(Regex.IsMatch(barreTsx, @"<header className=""rig-barre""[^\n]*\n[\s\S]*?<button className=\{'rig-vonglet rig-vonglet--maison'[\s\S]*?</button>\s*\{onglets && <Onglets[^\n]*\n(\s*\{/\*[\s\S]*?\*/\})?\s*<button className=""rig-vonglet rig-vonglet--plus""[\s\S]*?</button>\s*<div className=""rig-fenetre"">"),

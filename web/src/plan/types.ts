@@ -29,6 +29,8 @@ export interface VueApplication {
   defilement: DefilementVue | null
   /** La palette Ctrl K, quand elle est ouverte (Pont/PlanTravailPalette.cs). */
   palette: PaletteVue | null
+  /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la roue de la barre ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
+  ecranParametres: string
 }
 
 // ---- La palette Ctrl K (Metier/RecherchePalette.cs, Pont/PlanTravailPalette.cs) ----

@@ -20,16 +20,19 @@ namespace RigV3Desktop.Pont;
 /// <param name="Geste">Le numero du dernier geste du plan de travail joue (GestePlan.Numero) : la
 /// page n'affiche jamais une vue plus ancienne que son dernier geste.</param>
 /// <param name="Barre">Faux dans la fenetre d'un onglet sorti (ni barre, ni accueil). La barre
-/// du haut ne porte que les onglets et les boutons de la fenetre (19/11/2026, « comme Brave »).</param>
+/// du haut porte les onglets, la roue « Parametres » (11/12/2026) et les boutons de la fenetre (19/11/2026, « comme Brave »).</param>
 /// <param name="Onglets">Nul quand aucun onglet n'est ouvert.</param>
 /// <param name="FinsDeGlisse">Avance quand le C# termine lui-meme un glisser d'onglet (onglet arrache).</param>
 /// <param name="Pagination">Avance quand l'observateur de defilement des etapes doit etre rebranche.</param>
 /// <param name="Defilement">Le dernier defilement de la zone des etapes demande par le C#.</param>
+/// <param name="EcranParametres">Le code de l'ecran « Parametres » (scanners, imprimantes : Pont/EcranParametres.cs) que la roue
+/// dentee de la barre du haut ouvre depuis n'importe quel ecran (demande du 11/12/2026 : « mets y le bouton pour la vue scanners
+/// imprimantes ») ; il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
 public sealed record VueApplication(string Theme, int Geste, bool Barre, VuePlanAccueil? Accueil,
                                     OngletBarreVue[]? Onglets, int FinsDeGlisse, ProcVue? Proc,
                                     DossierVue? Dossier, ImpressionVue? Impression, EnvoiMailVue? EnvoiMail,
                                     NouveauVue? Nouveau, MenuNoeudVue? MenuNoeud,
-                                    int Pagination, DefilementVue? Defilement, PaletteVue? Palette);
+                                    int Pagination, DefilementVue? Defilement, PaletteVue? Palette, string EcranParametres);
 
 /// <summary>Un geste de la page pour le plan de travail, numerote par la page.</summary>
 public sealed record GestePlan(string Nom, JsonElement Valeur, int Numero);
@@ -334,7 +337,8 @@ public sealed partial class SessionPlanTravail
             MenuNoeud is not null ? VueMenuNoeud(MenuNoeud) : null,
             Pagination,
             Defilement,
-            VuePalette());
+            VuePalette(),
+            EcranParametres.Code);
     }
 
     private ProcVue? VueProc()

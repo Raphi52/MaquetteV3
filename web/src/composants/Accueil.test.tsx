@@ -245,16 +245,12 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
   })
 
-  // L'ecran « Parametres » (scanner, imprimantes ; demande du 09/12/2026) : la roue dentee de l'entete, juste avant le profil,
-  // l'ouvre en UN clic (11/12/2026), par le code que le C# donne (seul l'aiguillage nomme les codes cote page).
-  it('la roue dentee de l\'entete ouvre l\'ecran « Parametres » par le code que lui donne le C#', () => {
-    const vue = vuePlan()
-    vue.entete.ecranParametres = 'code-des-parametres'
-    const { container, gestes } = rendre(vue)
+  // La roue « Parametres » est dans la barre des onglets depuis le 11/12/2026 (BarreRig.test.tsx) : l'entete garde le reglage de
+  // l'accueil (glyphe des tuiles), le signalement et le profil.
+  it('l\'entete : le reglage de l\'accueil, le signalement, le profil -- la roue « Parametres » est dans la barre', () => {
+    const { container } = rendre(vuePlan())
     const outils = [...container.querySelector('.rig-entete__outils')!.children].map((e) => e.getAttribute('aria-label') ?? e.className)
-    expect(outils).toEqual(["Reglages de l'accueil", 'Signaler un défaut', 'Paramètres', 'rig-profil-ancre'])
-    fireEvent.click(container.querySelector('[aria-label="Paramètres"]')!)
-    expect(gestes()).toEqual([['ouvrir', 'code-des-parametres']])
+    expect(outils).toEqual(["Reglages de l'accueil", 'Signaler un défaut', 'rig-profil-ancre'])
   })
 
   // Le theme etait dans un panneau de la barre du haut : depuis le 19/11/2026
