@@ -19,9 +19,10 @@
 // « ouvrirEcran ») et la fiche sur laquelle un geste a ouvert celui-ci (ouverture) ; les formes les lisent (formes/commun.tsx).
 // fix-ok: cause mesuree le 04/12/2026 (serveur du lot 19 sur la copie de dev) -- l'ouverture par RECHERCHE rendait 500 apres 120 s, la fiche
 // « D-100 » se lit en 0,09 s : l'ouverture porte la fiche, plus de recherche ni de drapeau « consommee » a tenir ici.
+// LE REPLI DE « À LIRE » (formes/commun.tsx, RepliLireEcran) vaut pour l'ecran, onglet par onglet : pose ici, il ne touche pas les autres.
 
 import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
-import { OuvertureEcran, OuvrirEcran, type OuvrirEcranVue } from './formes/commun'
+import { OuvertureEcran, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -45,7 +46,7 @@ export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: Propri
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
       <OuvertureEcran.Provider value={ouverture}>
-        <Forme d={d} />
+        <RepliLireEcran><Forme d={d} /></RepliLireEcran>
       </OuvertureEcran.Provider>
     </OuvrirEcran.Provider>
   )

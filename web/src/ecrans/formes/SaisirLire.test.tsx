@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import type { MarcheEcranVue } from '../../plan/types'
-import { Sections, type Erreurs, type FicheVue, type Saisies } from './commun'
+import { RepliLireEcran, Sections, type Erreurs, type FicheVue, type Saisies } from './commun'
 
 afterEach(cleanup)
 
@@ -112,7 +112,8 @@ describe('Sections : « À saisir » puis « À lire »', () => {
 // son repli : apres « Replier » dans l'un, Alt+L repliait l'un et depliait l'autre.
 describe('Sections : le repli de « À lire » vaut pour toute la vue', () => {
   it('« Replier » dans un bloc replie aussi l’autre ; Alt+L les deplie puis les replie ensemble', () => {
-    const { container: c } = render(<><Vue /><Vue lecture /></>)
+    // Les deux blocs dans UN ecran, comme EcranGenere monte un mode « par lot » (son repli : RepliLireEcran).
+    const { container: c } = render(<RepliLireEcran><Vue /><Vue lecture /></RepliLireEcran>)
     const etats = () => [...c.querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)
     expect(etats()).toEqual([false, false, false, false])
     fireEvent.click(c.querySelector<HTMLButtonElement>('.rig-eg-zone__replier')!)
@@ -121,5 +122,21 @@ describe('Sections : le repli de « À lire » vaut pour toute la vue', () => {
     expect(etats()).toEqual([false, false, false, false])
     fireEvent.keyDown(window, { key: 'l', altKey: true })
     expect(etats()).toEqual([true, true, true, true])
+  })
+})
+
+// Relecture du 11/12/2026 (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig) : repli demande, une zone « À lire » qui porte un rouge garde
+// ses tuiles visibles -- mais son bouton disait « Déplier » quand le lecteur d'ecran l'annoncait deplie (aria-expanded vrai).
+describe('Sections : le bouton de « À lire » dit ce que montrent ses tuiles', () => {
+  it('repli demande, la zone qui porte un rouge reste depliee : son bouton dit « Replier », depliee, et ne peut rien replier', () => {
+    const { container: c } = render(<Vue erreurs={{ 'Instance › Numéro de rôle': 'Numéro de rôle inconnu.' }} />)
+    fireEvent.keyDown(window, { key: 'l', altKey: true })
+    const [instance, parties] = [...c.querySelectorAll<HTMLButtonElement>('.rig-eg-zone__replier')]
+    expect(instance!.textContent).toContain('Replier')
+    expect(instance!.getAttribute('aria-expanded')).toBe('true')
+    expect(instance!.disabled).toBe(true)
+    expect(parties!.textContent).toContain('Déplier')
+    expect(parties!.getAttribute('aria-expanded')).toBe('false')
+    expect(parties!.disabled).toBe(false)
   })
 })

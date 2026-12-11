@@ -9,7 +9,8 @@
 // cache derriere une autre section. Corriger un champ ne change jamais de section.
 // Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : FicheSommaire.test.tsx.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { EcranVisible } from '../../plan/visibilite'
 import type { MarcheEcranVue } from '../../plan/types'
 import { Sections, champLu, requisDeSection, type Erreurs, type FicheVue, type Saisies } from './commun'
 
@@ -63,8 +64,12 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
     poserActive(titre)
     poserCible((avant) => ({ titre, tour: (avant?.tour ?? 0) + 1 }))
   }
-  // Ctrl+1…9 : la section de ce rang.
+  // Ctrl+1…9 : la section de ce rang -- dans l'ecran MONTRE seulement (EcranVisible : les ecrans des onglets caches restent montes).
+  // fix-ok: relecture du 11/12/2026 (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig, meme cause que le repli) -- Ctrl+3 changeait aussi la
+  // section des fiches cachees (FicheSommaire.test.tsx, « Ctrl+chiffre change la section de la fiche montree », rouge sans ce filtre).
+  const visible = useContext(EcranVisible)
   useEffect(() => {
+    if (!visible) return
     const touche = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return
       const s = sections[Number(e.key) - 1]
@@ -75,7 +80,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
     }
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
-  }, [sections])
+  }, [sections, visible])
   const requisDe = (s: MarcheEcranVue) => requisDeSection(s, saisies, fiche, lecture).total
   const requis = sections.reduce((n, s) => n + requisDe(s), 0)
 

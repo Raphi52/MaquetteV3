@@ -27,8 +27,9 @@
 // et l'ouvre aussitot, lue par sa route sans recherche (useFicheOuverte : FormeConsultation, FormeFiche). fix-ok: cause mesuree le 04/12/2026
 // par le serveur du lot 19 sur la copie de dev -- la 1re version CHERCHAIT le depot (500 apres 120 s, delai SQL) ; la fiche « D-100 » : 0,09 s.
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
+import { EcranVisible } from '../../plan/visibilite'
 import {
   CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
@@ -803,8 +804,55 @@ function RequisSection({ faits, total }: { faits: number; total: number }) {
   )
 }
 
-/** Le repli de « À lire », pour TOUTES les Sections montees (un mode « par lot » en monte deux) : le bouton d'une zone l'annonce a toutes. */
-const EVENEMENT_LIRE = 'rig-eg-lire-replie'
+/** Le repli de « À lire » d'un ECRAN, partage par toutes ses Sections (RepliLireEcran). */
+interface RepliLireVue { replie: boolean; poser: (replie: boolean) => void; inscrire: (racine: HTMLElement) => () => void }
+const RepliLire = createContext<RepliLireVue | null>(null)
+
+/**
+ * LE REPLI DE « À LIRE », PAR ECRAN (EcranGenere.tsx en pose un par onglet ; hors d'un ecran, chaque Sections porte le sien) : toutes les
+ * Sections de l'ecran le partagent -- un mode « par lot » en monte deux, et un bloc monte apres coup (une autre fiche ouverte) demarre sur
+ * le choix en cours --, celles d'un autre onglet non. Alt+L le bascule si l'ecran est MONTRE (EcranVisible, plan/visibilite.ts : les
+ * ecrans des onglets caches restent montes, Application.tsx) et MONTRE une zone « À lire » -- hors d'une section cachee (une fiche n'en
+ * montre qu'une, FicheSommaire.tsx).
+ * fix-ok: relecture du 11/12/2026 (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig) -- le repli etait annonce a toute la fenetre : « Replier »
+ * repliait les onglets caches, Alt+L decidait sur eux, et une fiche ouverte apres un repli demarrait depliee (FicheSommaire.test.tsx, « un
+ * onglet cache ne ressent ni le repli de « À lire » ni Ctrl+chiffre », rouge sans ce repli par ecran). fix-ok: relecture suivante (run
+ * judge-1-corrige-repli-lire-doit-mxj939ju) -- Alt+L comptait les zones des sections cachees de la fiche : sur une section sans valeur a lire,
+ * il basculait le choix sans rien changer a l'ecran (FicheSommaire.test.tsx, « Alt+L ne joue que sur ce que montre la section affichee »,
+ * rouge sans le filtre section[hidden]).
+ */
+export function RepliLireEcran({ children }: { children: ReactNode }) {
+  const visible = useContext(EcranVisible)
+  const [replie, poser] = useState(false)
+  const racines = useRef(new Set<HTMLElement>())
+  useEffect(() => {
+    if (!visible) return
+    const touche = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'l') return
+      const montree = (r: HTMLElement) => [...r.querySelectorAll('.rig-eg-zone--lire')].some((z) => !z.closest('section[hidden]'))
+      if (![...racines.current].some(montree)) return
+      e.preventDefault()
+      poser((r) => !r)
+    }
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  }, [visible])
+  const inscrire = useCallback((racine: HTMLElement) => {
+    racines.current.add(racine)
+    return () => { racines.current.delete(racine) }
+  }, [])
+  const valeur = useMemo(() => ({ replie, poser, inscrire }), [replie, inscrire])
+  return <RepliLire.Provider value={valeur}>{children}</RepliLire.Provider>
+}
+
+type ProprietesSections = {
+  sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture?: boolean
+  fiche?: FicheVue | null
+  /** Ce qui est en rouge (useErreurs) : un champ par sa cle, une section par son titre. */
+  erreurs?: Erreurs | undefined
+  /** Une section a la fois (FicheSommaire.tsx) ; sans lui, toutes montrees, comme avant. */
+  onglets?: Onglets | undefined
+}
 
 /**
  * Les sections d'une fiche : en formulaire (saisies), ou en lecture (lecture = vrai). Avec la fiche LUE (fiche) : chaque
@@ -813,12 +861,15 @@ const EVENEMENT_LIRE = 'rig-eg-lire-replie'
  * « À SAISIR / À LIRE » (/draft du 11/12/2026, conv-2477 : Raphael a choisi la proposition 3 du tour 3, pour toutes les vues de saisie et
  * de lecture) : chaque section se coupe en deux. D'abord « À saisir » : les champs a remplir dans une tuile sombre, habillee comme le menu
  * de gauche (jetons --rig-rail-*), et l'anneau de ses champs requis. Puis « À lire » : chaque valeur lue (champ que l'ecrivain n'enregistre
- * pas, sous-liste, fiche en lecture seule) dans une tuile grise ; « Replier » ou Alt+L les cache dans toutes les sections de la vue, sauf
- * une qui porte un rouge. Une section qui ne se saisit pas le dit (« rien dans cette section ») ; une vue en lecture n'a que « À lire ».
+ * pas, sous-liste, fiche en lecture seule) dans une tuile grise ; « Replier » ou Alt+L les cache dans toutes les sections de l'ECRAN
+ * (RepliLireEcran), sauf une qui porte un rouge : son bouton le dit (« Replier », deplie, inactif). Une section qui ne se saisit pas le dit
+ * (« rien dans cette section ») ; une vue en lecture n'a que « À lire ».
  * Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : SaisirLire.test.tsx.
  * fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg) -- deux blocs de Sections (mode « par lot ») avaient
  * chacun leur repli : apres « Replier » dans l'un, Alt+L repliait l'un et depliait l'autre (SaisirLire.test.tsx, « le repli de « À lire »
- * vaut pour toute la vue », rouge sans l'evenement commun).
+ * vaut pour toute la vue », rouge sans un repli partage). fix-ok: relecture suivante (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig) --
+ * repli demande, le bouton d'une zone gardee ouverte par un rouge disait « Déplier » (SaisirLire.test.tsx, « le bouton de « À lire » dit ce
+ * que montrent ses tuiles », rouge sans le libelle suivant l'etat montre).
  * LES REGLES D'AFFICHAGE DE LA FICHE RIG v2 (descripteur : visibleSi, bloqueSi, exclut) se jouent sur la valeur COURANTE de la
  * case qui commande (saisie, sinon lue) : un champ visibleSi ne se montre que case cochee, et se vide quand elle se decoche (en
  * chaine : ce qu'il commande se vide aussi) ; un champ bloqueSi, case cochee, se montre sans se saisir ; une case exclut, cochee,
@@ -829,32 +880,18 @@ const EVENEMENT_LIRE = 'rig-eg-lire-replie'
  * du plan », « Code clôture » et « À sauver » s'affichaient toujours et se saisissaient, quand la V2 les masque ou les bloque :
  * aucune regle d'affichage n'atteignait la grille (test « Sections : les regles d'affichage de la fiche RIG v2 », rouge sans elles).
  */
-export function Sections({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets }: {
-  sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture?: boolean
-  fiche?: FicheVue | null
-  /** Ce qui est en rouge (useErreurs) : un champ par sa cle, une section par son titre. */
-  erreurs?: Erreurs | undefined
-  /** Une section a la fois (FicheSommaire.tsx) ; sans lui, toutes montrees, comme avant. */
-  onglets?: Onglets | undefined
-}) {
-  // « À lire » replie, pour toute la vue : le bouton d'une zone l'annonce a toutes les Sections montees (EVENEMENT_LIRE) ; Alt+L les met
-  // toutes au meme etat -- repliees si l'une montre encore ses tuiles par choix (data-lire), sinon depliees. Chaque Sections lit le meme
-  // DOM d'avant la frappe : toutes tranchent pareil.
-  const [lireReplie, poserLireReplie] = useState(false)
-  useEffect(() => {
-    const annonce = (e: Event) => poserLireReplie((e as CustomEvent<boolean>).detail)
-    const touche = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'l') return
-      e.preventDefault()
-      poserLireReplie(document.querySelector('.rig-eg-sections[data-lire="deplie"] .rig-eg-zone--lire') !== null)
-    }
-    window.addEventListener(EVENEMENT_LIRE, annonce)
-    window.addEventListener('keydown', touche)
-    return () => {
-      window.removeEventListener(EVENEMENT_LIRE, annonce)
-      window.removeEventListener('keydown', touche)
-    }
-  }, [])
+export function Sections(props: ProprietesSections) {
+  // Hors d'un ecran qui porte son repli (un test, une vue isolee), ces Sections portent le leur.
+  return useContext(RepliLire) ? <SectionsDeLEcran {...props} /> : <RepliLireEcran><SectionsDeLEcran {...props} /></RepliLireEcran>
+}
+
+function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets }: ProprietesSections) {
+  // « À lire » replie : le choix de l'ecran (RepliLireEcran), ou cette Sections s'inscrit pour qu'Alt+L sache si l'ecran a des zones.
+  const repli = useContext(RepliLire)!
+  const lireReplie = repli.replie
+  const racine = useRef<HTMLDivElement | null>(null)
+  const { inscrire } = repli
+  useEffect(() => (racine.current ? inscrire(racine.current) : undefined), [inscrire])
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}${onglets ? ' rig-eg-onglet' : ''}`
   // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps. En onglets, son rang et son titre en grand, et
@@ -940,9 +977,11 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
         <div className="rig-eg-zone rig-eg-zone--lire" role="group" aria-label={`${s.titre} : à lire`}>
           <div className="rig-eg-zone__bande">
             <span className="rig-eg-zone__nom">À lire</span>
-            <button type="button" className="rig-eg-zone__replier" aria-expanded={!replie} title="Alt+L : replier ou déplier « À lire »"
-                    onClick={() => window.dispatchEvent(new CustomEvent(EVENEMENT_LIRE, { detail: !lireReplie }))}>
-              {lireReplie ? 'Déplier' : 'Replier'} <kbd>Alt</kbd><kbd>L</kbd>
+            {/* Le bouton dit ce que montrent les tuiles : une zone gardee ouverte par un rouge, repli demande, est depliee et ne se replie pas. */}
+            <button type="button" className="rig-eg-zone__replier" aria-expanded={!replie} disabled={lireReplie && lireEnRouge}
+                    title={lireReplie && lireEnRouge ? 'Une valeur en rouge garde ces tuiles visibles' : 'Alt+L : replier ou déplier « À lire »'}
+                    onClick={() => repli.poser(!lireReplie)}>
+              {replie ? 'Déplier' : 'Replier'} <kbd>Alt</kbd><kbd>L</kbd>
             </button>
             <i className="rig-eg-zone__trait" />
           </div>
@@ -952,7 +991,7 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
     </>
   }
   return (
-    <div className="rig-eg-sections" data-lire={lireReplie ? 'replie' : 'deplie'}>
+    <div className="rig-eg-sections" ref={racine}>
       {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
     </div>
   )

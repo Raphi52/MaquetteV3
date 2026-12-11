@@ -12,6 +12,7 @@ import { EcranGenere } from '../EcranGenere'
 import type { DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { FicheSommaire } from './FicheSommaire'
 import type { FicheVue } from './commun'
+import { EcranVisible } from '../../plan/visibilite'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -35,8 +36,7 @@ const ligne: LigneEcranVue = { nom: 'DURAND c/ MARTIN', precisions: 'Rôle 2026O
 const lu = (libelle: string, valeur: string, modifiable = true) => ({ libelle, valeur, modifiable, colonnes: [], lignes: [] })
 const liste = (libelle: string, lignes: string[][]) => ({ libelle, valeur: '', modifiable: false, colonnes: ['Désignation'], lignes })
 
-async function ouvrir(geste?: () => unknown) {
-  const pont = installerFauxPont({
+const installerPont = (geste?: () => unknown) => installerFauxPont({
     'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligne], exemples: [] }),
     'EcranGenere.Fiche': () => ({
       mode: 'base', message: null,
@@ -47,12 +47,19 @@ async function ouvrir(geste?: () => unknown) {
       ] },
     }),
     ...(geste ? { 'EcranGenere.Geste': geste } : {}),
-  })
-  const rendu = render(<EcranGenere descripteur={instance} />)
-  const c = rendu.container
+})
+
+/** Ouvre la fiche de la ligne dans l'ecran rendu dans c. */
+async function ouvrirFiche(c: HTMLElement) {
   await waitFor(() => expect(c.querySelector('.rig-lm-identite__nom')).not.toBeNull())
   fireEvent.click([...c.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom'))!)
   await waitFor(() => expect(c.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
+}
+
+async function ouvrir(geste?: () => unknown) {
+  const pont = installerPont(geste)
+  const c = render(<EcranGenere descripteur={instance} />).container
+  await ouvrirFiche(c)
   return { c, pont }
 }
 
@@ -177,5 +184,82 @@ describe('Fiche : le passeport et l’anneau comptent les memes champs requis', 
     expect(c.querySelector('section[aria-label="Instance"] .rig-eg-requis')!.textContent).toBe('Champs requis 1 / 1')
     expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('1 requis')
     expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('1 section · 1 champ requis')
+  })
+})
+
+// Relecture du 11/12/2026 (run judge-1-corrige-defaut-majeur-fiche-mxj8gqig) : l'application garde montes les ecrans des onglets caches
+// (Application.tsx). Le repli « À lire » commun a toute la fenetre agissait aussi sur eux : « Replier » dans un onglet repliait les autres,
+// Alt+L decidait sur un onglet cache, et un bloc ouvert apres un repli demarrait deplie. Ctrl+chiffre changeait aussi la section des
+// fiches cachees. Un ecran CACHE (plan/visibilite.ts) ne doit rien en ressentir.
+describe('Fiche : un onglet cache ne ressent ni le repli de « À lire » ni Ctrl+chiffre', () => {
+  /** Deux onglets du meme ecran : A montre, B cache (EcranVisible faux, comme Procedure.tsx le pose). */
+  function deuxOnglets() {
+    installerPont()
+    const { container } = render(<>
+      <div data-onglet="A"><EcranGenere descripteur={instance} /></div>
+      <EcranVisible.Provider value={false}><div data-onglet="B"><EcranGenere descripteur={instance} /></div></EcranVisible.Provider>
+    </>)
+    return { A: container.querySelector<HTMLElement>('[data-onglet="A"]')!, B: container.querySelector<HTMLElement>('[data-onglet="B"]')! }
+  }
+  /** Les tuiles « À lire » de l'onglet : cachees (vrai) ou montrees. */
+  const repliees = (e: HTMLElement) => [...e.querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)
+  const replier = (e: HTMLElement) => fireEvent.click(e.querySelector<HTMLButtonElement>('section:not([hidden]) .rig-eg-zone__replier')!)
+
+  it('« Replier » dans l’onglet montre ne replie pas l’onglet cache ; Alt+L ne joue que sur l’onglet montre', async () => {
+    const { A, B } = deuxOnglets()
+    await ouvrirFiche(A)
+    await ouvrirFiche(B)
+    replier(A)
+    expect(repliees(A).every(Boolean)).toBe(true)
+    expect(repliees(B).some(Boolean)).toBe(false)
+    fireEvent.keyDown(window, { key: 'l', altKey: true })
+    expect(repliees(A).some(Boolean)).toBe(false)
+    expect(repliees(B).some(Boolean)).toBe(false)
+  })
+
+  it('apres un repli dans A, une fiche ouverte dans l’onglet cache B ne change pas ce que fait Alt+L sur A', async () => {
+    const { A, B } = deuxOnglets()
+    await ouvrirFiche(A)
+    replier(A)
+    await ouvrirFiche(B)
+    fireEvent.keyDown(window, { key: 'l', altKey: true })
+    expect(repliees(A).some(Boolean)).toBe(false)
+    expect(repliees(B).some(Boolean)).toBe(false)
+  })
+
+  it('Ctrl+chiffre change la section de la fiche montree, pas celle de l’onglet cache', async () => {
+    const { A, B } = deuxOnglets()
+    await ouvrirFiche(A)
+    await ouvrirFiche(B)
+    fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+    expect(montrees(A)).toEqual(['Note sur l’instance'])
+    expect(montrees(B)).toEqual(['Instance'])
+  })
+
+  it('dans un meme ecran, une fiche rouverte apres un repli demarre repliee : le choix vaut pour l’ecran', async () => {
+    const { c } = await ouvrir()
+    replier(c)
+    fireEvent.click(bouton(passeport(c), '← Résultats'))
+    await waitFor(() => expect(c.querySelector('aside.rig-eg-passeport')).toBeNull())
+    await ouvrirFiche(c)
+    expect(repliees(c).length).toBeGreaterThan(0)
+    expect(repliees(c).every(Boolean)).toBe(true)
+  })
+})
+
+// Relecture du 11/12/2026 (run judge-1-corrige-repli-lire-doit-mxj939ju, remarque retenue par le controle final) : dans une fiche, Alt+L
+// tenait compte des zones « À lire » des sections CACHEES -- sur une section sans valeur a lire, il basculait le choix sans rien changer a
+// l'ecran, et l'agent le decouvrait en changeant de section.
+describe('Fiche : Alt+L ne joue que sur ce que montre la section affichee', () => {
+  it('sur une section sans zone « À lire », Alt+L ne fait rien ; revenue sur une section a lire, ses tuiles sont restees depliees', async () => {
+    const { c } = await ouvrir()
+    fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    expect(section(c, 'Note sur l’instance').querySelector('.rig-eg-zone--lire')).toBeNull()
+    const alt = new KeyboardEvent('keydown', { key: 'l', altKey: true, bubbles: true, cancelable: true })
+    window.dispatchEvent(alt)
+    expect(alt.defaultPrevented).toBe(false)
+    fireEvent.keyDown(window, { key: '1', ctrlKey: true })
+    expect([...section(c, 'Instance').querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)).toEqual([false])
   })
 })
