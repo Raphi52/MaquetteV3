@@ -107,7 +107,10 @@ BANC ROF 41 · 2001 B 00041 | Dossier RCS 2001 B 00041 · SSAC2A · 1 relance | 
 BANC ROF 35 · 2001 B 00035 | Dossier RCS 2001 B 00035 · S123-131 · 1 relance | Avec relance | AFaire | []
 BANC ROF 32 · 2001 B 00032 | Dossier RCS 2001 B 00032 · S123-131 · 1 relance | Avec relance | AFaire | []
 # Lot 14 du plan-0b5d53ce : les diligences des retours de notification demat (PROC_RNSURVDEMAT.sql, dossiers 1999B004xx), par leur
-# action ; 1400426 n'a ni action ni exercice : absente.
+# action ; 1400426 n'a ni action ni exercice : absente. Lot 43 : 1434021 a 1434023, les diligences des NPAI (1999B00409 a 411).
+SURV LAMBDA SARL · SIREN 514 004 011 | Dossier RCS 1999 B 00411 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
+SURV KAPPA SAS · SIREN 514 004 010 | Dossier RCS 1999 B 00410 · Activité réglementée · 1 relance | Avec relance | AFaire | []
+SURV IOTA SARL · SIREN 514 004 009 | Dossier RCS 1999 B 00409 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
 SURV THETA SARL · SIREN 514 004 008 | Dossier RCS 1999 B 00408 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
 SURV ETA SARL · SIREN 514 004 007 | Dossier RCS 1999 B 00407 · Activité réglementée · 1 relance | Avec relance | AFaire | []
 SURV EPSILON SARL · SIREN 514 004 005 | Dossier RCS 1999 B 00405 · Commerçant à l'adresse inconnue · 1 relance | Avec relance | AFaire | []
