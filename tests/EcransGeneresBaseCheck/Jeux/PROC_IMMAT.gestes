@@ -938,3 +938,53 @@ controle: SELECT STRING_AGG(CONCAT(dm.DMND_NUM_DEMANDE, ':', CASE WHEN a2.IdDoss
 # arrivée (ARRIVEE) : son arrivée est celle du guichet ou du flux.
 controle: SELECT STRING_AGG(CONCAT(RIGHT(dm.DMND_NUM_DEMANDE, 2), ':', l.LRPGN_NUM_LIGNE, l.LRPGN_ETAT_DEMANDE_SORTIE, CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN '?' ELSE '' END), ',') WITHIN GROUP (ORDER BY dm.DMND_NUM_DEMANDE, l.LRPGN_NUM_LIGNE) FROM v2.LIGNE_RAPP_GENE AS l JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = l.LRPGN_ID_DMND WHERE dm.DMND_ID_DMND BETWEEN 1101001 AND 1101013 => 01:1V,02:1V,09:1O,10:1N,10:2V,11:1N,11:2O,12:1W,13:1Q,13:2V
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND BETWEEN 1101001 AND 1101013 AND DMND_ID_ARRV IS NOT NULL => 0
+---
+# 34 1. LA TRANSFORMATION (MB2B1, lot 34) d'une formalité neuve du guichet, EN ROUGE : le SIREN n'est porté par aucune immatriculation secondaire
+#    (B2) du greffe -- sans dossier B2, c'est un transfert (B1_T) --, et la date d'immatriculation saisie (une transformation garde celle du dossier
+#    B2). Rien n'est écrit. Jumeau : bloc 34 A du jeu Apres (la MB2B1 D2634001011, SIREN 340100049 de la B2 3401010).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-12-07
+valeur: Dossier RCS › SIREN = 340100056
+valeur: Dossier RCS › Date d'immatriculation = 2026-12-01
+valeur: Entreprise › Dénomination = Menuiseries Réunies
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 10000
+valeur: Siège et établissement › Voie = rue des Arts
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Menuiserie.
+valeur: Dirigeants › Fonction = PRPM
+valeur: Dirigeants › Civilité = MME
+valeur: Dirigeants › Nom = Arnaud
+valeur: Dirigeants › Prénoms = Claire
+valeur: Dirigeants › Date de naissance = 1975-02-03
+valeur: Dirigeants › Lieu de naissance = LYON
+valeur: Dirigeants › Domicile — voie = 4 rue des Arts
+valeur: Dirigeants › Domicile — code postal = 38000
+valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-12-31
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
+valeur: Transfert depuis un autre ressort › Transformation d'une immatriculation secondaire du greffe (MB2B1) = true
+valeur: Transfert depuis un autre ressort › Greffe d'origine = 7301
+valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2019B00077
+valeur: Transfert depuis un autre ressort › Date d'immatriculation hors ressort = 2019-03-12
+valeur: Transfert depuis un autre ressort › Date d'effet du transfert = 2026-11-20
+valeur: Transfert depuis un autre ressort › Ancien siège — voie = place de l'Hôtel de Ville
+valeur: Transfert depuis un autre ressort › Ancien siège — code postal = 73000
+valeur: Transfert depuis un autre ressort › Ancien siège — commune = Chambéry
+resultat: refuse
+message: Le SIREN 340 100 056 n'est porté par aucune immatriculation secondaire (B2) du greffe : sans dossier B2, c'est une immatriculation par transfert (B1_T) ; décochez « Transformation d'une immatriculation secondaire du greffe (MB2B1) » ; Une transformation garde la date d'immatriculation du dossier secondaire (B2) : videz ce champ.
+erreur: Dossier RCS › SIREN = Le SIREN 340 100 056 n'est porté par aucune immatriculation secondaire (B2) du greffe : sans dossier B2, c'est une immatriculation par transfert (B1_T) ; décochez « Transformation d'une immatriculation secondaire du greffe (MB2B1) ».
+erreur: Dossier RCS › Date d'immatriculation = Une transformation garde la date d'immatriculation du dossier secondaire (B2) : videz ce champ.
+---
+# 34 2. Une demande de transfert (B1_T, D2611001015) dont la case « Transformation » est cochée : c'est une B1_T, pas une MB2B1. Rien n'est écrit.
+#    Jumeau : bloc 34 A du jeu Apres (une MB2B1, case reprise de son code).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001015
+valeur: Transfert depuis un autre ressort › Transformation d'une immatriculation secondaire du greffe (MB2B1) = true
+resultat: refuse
+message: La demande est une immatriculation par transfert (B1_T) : décochez « Transformation d'une immatriculation secondaire du greffe (MB2B1) », ou validez une demande de transformation (MB2B1).
+erreur: Transfert depuis un autre ressort › Transformation d'une immatriculation secondaire du greffe (MB2B1) = La demande est une immatriculation par transfert (B1_T) : décochez « Transformation d'une immatriculation secondaire du greffe (MB2B1) », ou validez une demande de transformation (MB2B1).

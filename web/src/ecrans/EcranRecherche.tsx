@@ -15,10 +15,14 @@
 // calcule sur le texte de CETTE barre (Pont/PlanTravailPalette.cs, VuePageRecherche) et la
 // passe dans la vue de l'ecran. Ce composant ne tient que l'affichage : la piece lue, le
 // passage courant, la frappe en cours. Les ouvertures passent par les gestes de la palette.
+//
+// « Dans tous les greffes » (pilote plan-d1422f81, lot 3) : la section de la palette, ici aussi
+// (accueil/RechercheNationale.tsx) ; la frappe de CETTE barre part quand elle se pose.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import { annonceRepond, Avatar, Picto, Surligne, Touche } from '../composants/Palette'
+import { ChoixGreffes, correspondanceLisible, detailFiche, EtatNationale, useRechercheNationale } from '../accueil/RechercheNationale'
 import { useAnnoncesCherchees } from './annoncesBodacc'
 import { Exemple } from './formes/commun'
 import type { DepotPaletteVue, GestePlan, PaletteVue, PiecePaletteVue } from '../plan/types'
@@ -76,6 +80,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   //   remplacements cibles : l'import, la source (useAnnoncesCherchees) et la ligne (cle unique, mention « exemple »).
   const cherchees = useAnnoncesCherchees(texte)
   const annonces = useMemo(() => cherchees.annonces.filter((a) => annonceRepond(a, texte)), [cherchees, texte])
+  useRechercheNationale(saisie, plan)
 
   // Une autre recherche, ou une autre piece : on repart du premier passage.
   useEffect(() => { lire(null); poserPassage(0) }, [texte])
@@ -111,11 +116,15 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   }
 
   const horsDelai = vue.filtres.find((f) => f.code === 'horsDelai')?.nombre ?? 0
+  const nationale = vue.nationale
+  const fiches = nationale?.fiches ?? []
   const total = vue.travailTrouve + vue.ecrans.length + vue.elements.length + pieces.length + annonces.length + vue.horsGreffe.length
+    + fiches.length
   const resume = [
     `${vue.travailTrouve} a traiter`, horsDelai > 0 ? `${horsDelai} hors delai` : '',
     pieces.length > 0 ? `${pieces.length} ${pieces.length > 1 ? 'pieces' : 'piece'}` : '',
     annonces.length > 0 ? `${annonces.length} ${annonces.length > 1 ? 'annonces' : 'annonce'}` : '',
+    fiches.length > 0 ? `${fiches.length} dans les greffes` : '',
     vue.horsGreffe.length > 0 ? `${vue.horsGreffe.length} hors du greffe` : '',
   ].filter((t) => t.length > 0).join(' · ')
   const travail = toutLeTravail ? vue.travail : vue.travail.slice(0, 3)
@@ -140,7 +149,9 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
         <div className="rig-rp__som">
           {texte.length === 0
             ? <>Tape un nom, un numero ou un mot : la recherche fouille aussi le <b>texte des pieces</b>.</>
-            : total === 0
+            : total === 0 && nationale && nationale.etat !== 'pret'
+              ? <>{nationale.etat === 'indisponible' ? nationale.motif : 'Recherche en cours dans les greffes…'}</>
+              : total === 0
               ? <><b>Aucun resultat</b> pour « {texte} »</>
               : <><b>{total} resultats</b> pour « {texte} » · {resume}</>}
         </div>
@@ -216,6 +227,20 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
                 <Picto nom="annonce" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1"><span className="rig-palette__num">{a.numAnnonce}</span><Surligne texte={a.texte} saisie={texte} /></span>
                   <span className="rig-palette__t2">{cherchees.exemple && <><Exemple />{' '}</>}{a.typeAnnonce} · dossier {a.dossier}</span></span>
+              </div>
+            ))}
+          </>}
+
+          {nationale && <>
+            {titre(nationale.titre, nationale.etat === 'pret' ? fiches.length : undefined, <ChoixGreffes nationale={nationale} plan={plan} />)}
+            <EtatNationale nationale={nationale} />
+            {fiches.map((f) => (
+              <div key={f.id} className="rig-palette__ligne rig-rp__inerte">
+                <Picto nom="hors" />
+                <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={f.libelle} saisie={texte} /></span>
+                  <span className="rig-palette__t2">{detailFiche(f)}</span></span>
+                <span className="rig-palette__etat">{f.greffe}</span>
+                <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(f.correspondance)}</span>
               </div>
             ))}
           </>}

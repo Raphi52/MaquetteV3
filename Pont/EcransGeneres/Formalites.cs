@@ -25,11 +25,13 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //     de codes d'evenement (DSTE 3 826, MSTA 1 761, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251, CAPI 1 040, MBE 856...) -> lot 32 ;
 //   - D1 « Immatriculation principale société civile » : 1 625 (1 496) -> lot 29, sur le modele de B1_C ;
 //   - REPRIPM « RBE reprise d'historique » (le flux RBE_HISTO et ULT_RBEHISTO.cs ; l'alerte 223 « REPRIPM a valider ») : 3 250 (3 238) ;
-//     B2 « Immatriculation secondaire société commerciale » : 427 (371) ; MB2B1 « Transformation d'un B2 en B1 » : 45 (35) -> lots a ajouter ;
+//     B2 « Immatriculation secondaire société commerciale » : 427 (371) -> lot 34, ecran PROC_IMMATSEC ; MB2B1 « Transformation d'un B2 en B1 » :
+//     45 (35) -> lot 34, variante du transfert de PROC_IMMAT ;
 //   - RB1 « Radiation d'un dossier RCS de type B1 » : 1 410 (1 230) et RD1 : 548 (499) -- pas des codes releves au terrain
 //     (docs/reconstruction/operations-terrain.md), laisses de cote.
-// Un premier jet de RB1, MB1, MB2B1 et REPRIPM (moteur commun FormaliteDossierV2.cs, compile, gestes non verifies au banc) est garde sur la
-// branche lot12-brouillon-formalites-dossier (1ad51a15) pour les lots qui les reprendront.
+// Un premier jet de RB1, MB1, MB2B1 et REPRIPM (moteur commun FormaliteDossierV2.cs) avait ete pose sur la branche lot12-brouillon-formalites-dossier
+// (1ad51a15) : ni la branche ni le commit n'existent plus (git cat-file -e 1ad51a15 echoue, lot 34, 10/12/2026) ; les lots 32, 34 et 35 sont partis
+// de RIG v2.
 public sealed class DomaineFormalites : IDomaineEcrans
 {
     public IEnumerable<DescripteurEcran> Ecrans() =>
@@ -53,7 +55,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Marches =
             [
                 // 1GDMN1 « demande » (G1DM_1) et l'action RCS (RACR_1A « 1DT02 Date Arrivée », obligatoire).
-                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C, ou B1_T pour un transfert) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation de société (B1_C, B1_T pour un transfert, MB2B1 pour la transformation d'une immatriculation secondaire du greffe) qui n'est ni validée, ni refusée, ni supprimée. Ce que l'INPI a envoyé (SIREN, entreprise, siège, activité, dirigeants, actes, exercice, bénéficiaires) remplit les étapes suivantes en quittant celle-ci, modifiable avant « Valider la formalité ». Sans numéro, c'est une formalité neuve du guichet, comme depuis le menu de RIG v2 : sa demande est créée à la validation, et la date d'arrivée est alors obligatoire. Vide pour une demande reçue, la date d'arrivée est celle de la demande. Elle ne peut pas être après le jour.", true,
                     "N° de la demande", Champ.Requis("Date d'arrivée")),
                 // RDOS_1C « créer le dossier RCS » : SIREN (G1SIR02), date d'immatriculation (5DTW, le jour), motif C, type B1.
                 Marche("Dossier RCS", "Le dossier naît de la formalité : type B1, motif « création », numéro de gestion attribué à la validation. Le SIREN compte neuf chiffres et sa clé est contrôlée ; un SIREN déjà porté par un dossier du greffe est refusé. Vide, la date d'immatriculation est celle du jour.", true,
@@ -73,8 +75,11 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // 7035361) : HORS_RESSORT (2RIHR_1), ETABLISSEMENT ASM (ETB_SIEGE occurrence 1) et AEPM (ETB_PCPEC occurrence 1), événements
                 // ITRCB, TEPMH et MBE (REVN_1A). Ces champs ne s'affichent que case cochée ; ce qui est obligatoire quand elle l'est est
                 // contrôlé par l'écrivain. Les index des marches qui suivent sont décalés d'un rang (LecteurImmatriculation.MarcheTransfert = 4).
-                Marche("Transfert depuis un autre ressort", "Une société venue d'un autre ressort (B1_T) : cochez la case, puis saisissez son immatriculation d'origine (greffe, numéro de gestion, date), la date d'effet du transfert et son ancien siège. Son ancien établissement principal est à l'adresse de l'ancien siège, sauf si vous cochez « une autre adresse ». Sans case cochée, ces champs ne sont pas lus. Un transfert se facture comme RIG v2 : l'immatriculation principale par transfert, le dépôt d'actes, la taxe BODACC de l'annonce ITRCB, la notification au greffe d'origine selon son type (rien sans type ; sans la mise à jour des renseignements si le chèque est à l'ordre du greffe extérieur) et, s'il déclare ses bénéficiaires effectifs, leur dépôt modificatif. Sa réclamation, sa mise en attente et son refus se décident à l'étape « Réclamation ou refus », comme ceux d'une création.", false,
+                Marche("Transfert depuis un autre ressort", "Une société venue d'un autre ressort (B1_T) : cochez la case, puis saisissez son immatriculation d'origine (greffe, numéro de gestion, date), la date d'effet du transfert et son ancien siège. Son ancien établissement principal est à l'adresse de l'ancien siège, sauf si vous cochez « une autre adresse ». Sans case cochée, ces champs ne sont pas lus. Un transfert se facture comme RIG v2 : l'immatriculation principale par transfert, le dépôt d'actes, la taxe BODACC de l'annonce ITRCB, la notification au greffe d'origine selon son type (rien sans type ; sans la mise à jour des renseignements si le chèque est à l'ordre du greffe extérieur) et, s'il déclare ses bénéficiaires effectifs, leur dépôt modificatif. Sa réclamation, sa mise en attente et son refus se décident à l'étape « Réclamation ou refus », comme ceux d'une création. Une société qui a déjà ici une immatriculation secondaire (B2) et y transfère son siège : cochez aussi « Transformation » (MB2B1) ; son dossier secondaire devient principal, avec son numéro de gestion et sa date d'immatriculation, son ancien siège hors ressort se ferme, et la formalité se facture comme une modification (le titre de la modification d'une personne morale, la taxe BODACC de l'annonce « Nouveau siège. », le dépôt d'actes).", false,
                     Champ.Case("Immatriculation par transfert (B1_T)"),
+                    // MB2B1 « Transformation d'un B2 en B1 » (MODELE_PROCESSUS 1189, lot 34) : les étapes du transfert (2RIHR_1, ETB_SIEGE, ETB_PCPEC,
+                    // 2RIPM_1, 2RDIR_S1, BEEFFECTIF, 2RDAS, 1REXEPM) sur le dossier secondaire B2 du greffe, qui devient principal.
+                    Champ.Case("Transformation d'une immatriculation secondaire du greffe (MB2B1)") with { VisibleSi = "Immatriculation par transfert (B1_T)" },
                     Champ.Texte("Greffe d'origine").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
                     Champ.Texte("N° de gestion hors ressort").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
                     Champ.Date("Date d'immatriculation hors ressort").Requis() with { VisibleSi = "Immatriculation par transfert (B1_T)" },
@@ -200,9 +205,75 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Ligne("Inès Garnier J00261880103", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 7),
             ],
         },
+        // B2 « Immatriculation secondaire d'une société commerciale » (MODELE_PROCESSUS 967, catégorie 847, 28 étapes ; lot 34 du plan-0b5d53ce,
+        // relevé RIG_DEV du chef conv-687 du 09/12/2026 : 427 B2 créées depuis 2025, 371 validées). Le dossier naît de la formalité (type B2) :
+        // Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Secondaire.cs. Les lignes sont une démonstration ANONYME (noms fictifs).
+        new DescripteurEcran
+        {
+            Code = "PROC_IMMATSEC", Titre = "Immatriculation secondaire d'une société", Sujet = "immatriculations secondaires",
+            Forme = FormeEcran.Saisie,
+            Recherche = "Rechercher une demande, une dénomination, un SIREN…",
+            Criteres = ["N° de la demande", "Dénomination ou SIREN", "Origine : guichet, guichet unique (INPI)"],
+            Valider = "Valider la formalité", // etape 9RMJ01 « mettre à jour le dossier-greffe après validation d'une formalité ».
+            Rang = 1,
+            Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Immatriculée"),
+                     new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
+            Groupes = ["Guichet", "Guichet unique (INPI)"],
+            // fix-ok: cause mesurée (capture du bureau caché, lot 34, 10/12/2026) -- sans cette liste, « Par lot » ne mettait en grille que la première
+            // étape et faisait saisir le SIREN, la dénomination et les adresses UNE fois pour tout le lot : chaque ligne d'une B2 est une autre société.
+            // Par lot, chaque ligne porte sa société, son immatriculation principale et son établissement ; la date d'arrivée, le client et les
+            // éditions se saisissent une fois (aucun champ de reprise : la saisie du guichet unique d'une B2 n'est pas relevée).
+            ChampsParLigne = ["Demande reçue › N° de la demande", "Dossier RCS › SIREN", "Entreprise › Dénomination", "Entreprise › Forme juridique",
+                              "Immatriculation principale › Greffe de l'immatriculation principale", "Immatriculation principale › Siège — voie",
+                              "Immatriculation principale › Siège — code postal", "Immatriculation principale › Siège — commune",
+                              "Établissement secondaire › Voie", "Établissement secondaire › Code postal", "Établissement secondaire › Commune",
+                              "Établissement secondaire › Date de début d'activité", "Activité › Activité déclarée"],
+            Marches =
+            [
+                // 1GDMN1 « demande » et 1RBC « configurer une immatriculation de personne morale (B, C) » (l'action RCS, sa date d'arrivée).
+                Marche("Demande reçue", "La formalité part d'une demande reçue : arrivée au guichet, ou venue du guichet unique (INPI) avec son numéro de liaison. Saisissez son numéro (D…) ; la demande doit être une immatriculation secondaire (B2) qui n'est ni validée, ni refusée, ni supprimée. Sans numéro, c'est une formalité neuve du guichet : sa demande est créée à la validation. La date d'arrivée est obligatoire (vide pour une demande reçue, « Vérifier » propose sa date de création) ; elle ne peut pas être après le jour.", true,
+                    "N° de la demande", Champ.Requis("Date d'arrivée")),
+                // Le dossier B2 (motif 5) : SIREN (G1SIR02), date d'immatriculation.
+                Marche("Dossier RCS", "Le dossier secondaire naît de la formalité : type B2, numéro de gestion attribué à la validation. Le SIREN est celui de la société, immatriculée dans un autre greffe ; sa clé est contrôlée. Un SIREN déjà porté par un dossier du greffe est refusé : un établissement de plus d'une société déjà immatriculée ici est une modification. Vide, la date d'immatriculation est celle du jour.", true,
+                    Champ.Requis("SIREN"), Champ.Date("Date d'immatriculation")),
+                // 2RIPM_1 « saisir identité d'une personne morale » (obligatoire) : INSCRIT_PM, ENTREPRISE.
+                Marche("Entreprise", "La dénomination et la forme juridique (code de RIG v2 : SAS, SARL, SA…) de la société, obligatoires. Une immatriculation secondaire ne porte ni capital, ni durée, ni dirigeant : ils sont au greffe de l'immatriculation principale.", true,
+                    Champ.Requis("Dénomination"), "Sigle", Champ.Requis("Forme juridique"), Champ.Case("Associé unique")),
+                // ETB_SIEGE2 « établissement SIEGE » : le siège hors ressort (HRM), au greffe de l'immatriculation principale.
+                Marche("Immatriculation principale", "Le greffe où la société est immatriculée à titre principal (son code sur quatre chiffres, autre que celui-ci) et l'adresse de son siège, obligatoires. La formalité y notifie la mise à jour des renseignements.", true,
+                    Champ.Requis("Greffe de l'immatriculation principale"), Champ.Requis("Siège — voie"), Champ.Requis("Siège — code postal"), Champ.Requis("Siège — commune")),
+                // ETB_PCPEC « établissement PRINCIPAL ou COMPLEMENTAIRE » : l'établissement secondaire EC (création, exploitation directe).
+                Marche("Établissement secondaire", "L'établissement ouvert dans le ressort : son adresse (voie, code postal sur cinq chiffres, commune) et sa date de début d'activité, obligatoires ; son enseigne et son nom commercial s'il en a. La V3 reprend l'ouverture par création (304 des 371 immatriculations secondaires de RIG v2 depuis 2025) : un fonds acheté ou pris en location-gérance, ou un établissement principal dont le siège est ailleurs, ne sont pas repris.", true,
+                    Champ.Liste("Origine du fonds", "Création", "Achat", "Location-gérance"), "N° de voie", "Type de voie", Champ.Requis("Voie"), "Complément d'adresse",
+                    Champ.Requis("Code postal"), Champ.Requis("Commune"), Champ.Date("Date de début d'activité").Requis(), "Enseigne", "Nom commercial"),
+                // RAEE_1C « activité » de l'établissement.
+                Marche("Activité", "L'activité déclarée de l'établissement, telle qu'elle figurera sur le Kbis, et son code NAF.", true,
+                    Champ.Zone("Activité déclarée").Requis(), "Code NAF"),
+                // RCSIMPMS1 « Facturation sur immatriculation PM secondaire » : FacturationV2.cs (lot 3).
+                Marche("Facturation", "Une immatriculation secondaire est toujours facturée. Le client à facturer est obligatoire (l'étape « Sélection du client » de RIG v2) : son abrégé. Articles : « Vérifier » les calcule comme RIG v2 (l'immatriculation d'une personne morale, l'immatriculation secondaire, la mise à jour des renseignements et la notification au greffe principal ; les frais d'une réclamation) et les pose ici, modifiables avant « Créer ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur.", true,
+                    Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
+                    "N° de titre", "Banque", "Payeur"),
+                // Les éditions d'une B2 validée dans RIG_DEV (371 depuis 2025) : lettre d'envoi, facture, extrait Kbis, notification au greffe principal.
+                Marche("Éditions", "À la validation, la formalité met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (quatre exemplaires) et la notification au greffe de l'immatriculation principale, qui part tout de suite. Cochez « Sans … » pour en retirer une. Une immatriculation secondaire par création n'a pas d'annonce BODACC.", false,
+                    Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis")),
+                // 5RCR_1, GNOVALID, puis 9RMJ21 « traiter décision rejet attendre formalité » (ReclamationRefusV2.cs) ; REJETRCS et RCSIMPMSR1 facturent.
+                Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus et son avis, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » (après une réclamation), « Non-conformité » (refus direct) ou « Demande du client ». La réponse à une réclamation se valide avec sa date de réception.", false,
+                    Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
+                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
+            ],
+            Lignes =
+            [
+                Ligne("Demande D2633900001", "Demande D2633900001 · arrivée au guichet", "Guichet", "AFaire"),
+                Ligne("ATELIERS DU NORD J00261890101", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
+                Ligne("MAISON VERTE J00261890102", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 8),
+                Ligne("Demande D2633900004", "Demande D2633900004 · arrivée au guichet", "Guichet", "AFaire"),
+                Ligne("TRANSPORTS ALPINS", "Dossier 2026 B 00201 · immatriculée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6),
+                Ligne("CAFÉ DU PORT J00261890103", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 8),
+            ],
+        },
         // MB1 « Modification société commerciale principale » (MODELE_PROCESSUS 1181, 44 étapes : extrait RIG_DEV du chef conv-687 du 07/12/2026 ;
         // lots 32 et 44 du plan-0b5d53ce). Les évènements que la V3 sait écrire : DSTE 3 826, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251,
-        // CAPI 1 040 des 11 597 MB1 validées depuis 2025 ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/
+        // CAPI 1 040, DENO 268 des 11 597 MB1 validées depuis 2025 ; les autres sont refusés par leur nom (Serveur/Socle/EcransGeneres/
         // EcrivainModificationRcs.cs, NON REPRIS).
         new DescripteurEcran
         {
@@ -215,6 +286,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
             Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Modifiée"),
                      new EtatEcran("EnAttente", "Réclamation", "en-attente"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
             Groupes = ["Guichet", "Guichet unique (INPI)"],
+            // Par lot : la demande (la première étape, comme sans cette liste) et la nouvelle dénomination, propre à chaque société (lot 44) ; les
+            // autres champs se saisissent une fois pour tout le lot.
+            ChampsParLigne = ["Demande reçue › N° de la demande", "Demande reçue › Date d'arrivée", "Dénomination › Nouvelle dénomination"],
             Marches =
             [
                 // 1GDMN1 « demande » : la demande MB1 reçue (guichet ou guichet unique), son dossier posé dès l'arrivée.
@@ -224,8 +298,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Dossier RCS", "Le dossier modifié : celui que la demande porte (vide), sinon son numéro de gestion. Ce doit être une société commerciale immatriculée à titre principal (type B1).", false,
                     "Numéro de gestion"),
                 // Les évènements RCS de la modification (REVN, EVENEMENT_RCS) : leur date d'effet (EVNRC_DATE_EFFET) ; chaque évènement se coche dans
-                // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution), qui montre alors ses champs.
-                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. C'est aussi la date de cessation d'une cessation d'activité et la date de dissolution d'une dissolution. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital, l'adresse d'un dirigeant, la cessation d'activité, la dissolution. Chaque évènement est inscrit et mentionné ; il est publié au BODACC, sauf l'adresse d'un dirigeant. Les autres modifications (statuts, forme, dénomination, activité…) ne se valident pas encore dans la V3.", true,
+                // sa section (Dirigeants, Nouveau siège, Capital, Adresse d'un dirigeant, Cessation d'activité, Dissolution, Dénomination), qui montre
+                // alors ses champs.
+                Marche("Évènements", "La date d'effet de la modification, celle de la décision (la date de l'acte) : elle ne peut pas être après le jour. C'est aussi la date de cessation d'une cessation d'activité et la date de dissolution d'une dissolution. Cochez ensuite ce que la société modifie, dans sa section : les dirigeants, le siège, le capital, l'adresse d'un dirigeant, la cessation d'activité, la dissolution, la dénomination. Chaque évènement est inscrit et mentionné ; il est publié au BODACC, sauf l'adresse d'un dirigeant. Les autres modifications (statuts, forme, activité…) ne se valident pas encore dans la V3.", true,
                     Champ.Date("Date d'effet").Requis()),
                 // 2RDIR_S1 « saisir un dirigeant d'une personne morale RCS » : le dirigeant qui part (DRGNT_MODIF_DIRIGEANT_CFE « P »), le nouveau (« N »),
                 // celui qui change de fonction (l'ancienne ligne « F », la nouvelle « Z » : le gérant qui devient liquidateur d'une dissolution).
@@ -290,6 +365,11 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Complément d'adresse") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Code postal") with { VisibleSi = "Dissolution (DISS)" },
                     Champ.Texte("Commune") with { VisibleSi = "Dissolution (DISS)" }),
+                // 2RIPM_1 « saisir identité d'une personne morale » : la dénomination de l'inscrit PM (INSPM_DENOMINATION_USAGE ; l'ancienne gardée
+                // dans INSPM_DENOMINATION_USAGE_ANC, ULT_CTR_ANCIEN.cls:75-80) et celle de la fiche entreprise (ENTRP_DESIGNATION).
+                Marche("Dénomination", "Cochez « Modification de la dénomination (DENO) », puis la nouvelle dénomination de la société, telle que l'acte la donne : elle est obligatoire, doit changer, et tient en 512 caractères. L'ancienne est gardée au dossier ; la fiche de l'entreprise prend la nouvelle, que l'annonce BODACC publie. Des actes sont déposés.", false,
+                    Champ.Case("Modification de la dénomination (DENO)"),
+                    Champ.Texte("Nouvelle dénomination").Requis() with { VisibleSi = "Modification de la dénomination (DENO)" }),
                 // RCSMOPMP22 « Facturation sur modification PM principale » : écrite par FacturationV2.cs (lot 3).
                 Marche("Facturation", "Une modification est toujours facturée au client choisi (son abrégé). Articles : « Vérifier » les calcule comme RIG v2 (modification d'une personne morale, inscription modificative, taxe BODACC si l'annonce est publiée, dépôt des actes si un évènement en dépose : pas pour l'adresse d'un dirigeant ni la cessation seules) et les pose ici, modifiables avant « Valider ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client.", true,
                     Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
@@ -307,10 +387,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
             [
                 Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
                 Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
-                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 9),
-                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 11),
-                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 11),
-                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 9),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 10),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 12),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 12),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 10),
             ],
         },
     ];

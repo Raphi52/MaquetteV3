@@ -198,3 +198,35 @@ controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTU
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200912 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', CAST(x.BDCRCX_MONTANT AS int), '|', x.BDCRCX_MONNAIE) FROM rec.ActionRegistre AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3200901 => B0003|Cessation d'activité de la société. Dissolution de la société. Modification de l'administration.|5000|EUR
 controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3200901 => LEROY Marc nom d'usage : LEROY n'est plus gérant. / LEROY Marc nom d'usage : LEROY devient liquidateur.
+---
+# LOT 44 -- DENO (D2632000913, guichet, sans action ; joué en DERNIER : il renomme la société ALPHA que les blocs d'avant citent) : « MB1
+# ALPHA DISTRIBUTION » devient « ALPHA DISTRIBUTION GROUPE ». Comme les DENO seules de RIG_DEV (lot44-deno.txt : D2604700617, action 1541932,
+# BODACC 742313 ; D2628600015, action 1550543) : un évènement DENO objet du dépôt, sa mention (Kbis 0, historique 1), l'inscription M, le dépôt
+# A ; l'inscrit PM à la nouvelle dénomination, l'ancienne dans INSPM_DENOMINATION_USAGE_ANC ; la fiche entreprise à la nouvelle (46 sur 46) ;
+# la facture 26-RCMPM (commentaire : l'ANCIENNE dénomination, comme « ROSIN GROUPE » et « ADBO Group ») + 26-44 + 833 + 26-52 (173,97 TTC,
+# comme 20 des 46) ; les éditions EFORMA1 1, FACT_3 2, KBISXML_1 3 (x3), CDAS_1 6 (comme 24 des 46) ; l'annonce B0003 « Modification de la
+# dénomination. » à la NOUVELLE dénomination, avec la forme, sans capital ni siège ni détail. Ce qui diffère : la mention de D2604300395 est
+# diffusable au Kbis (1/1 : la case changée à l'écran de RIG v2 ; CODE_MENTION en donne 0/1) ; les articles des bénéficiaires effectifs
+# (D2604300395 : BEEMOD, 84-2, 801), le second Kbis KBISXML_2_PDF et la taxe INPI 822 (D2628600015) -- non repris, nommés dans l'écrivain.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Modification enregistrée dans la base du greffe : dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION, demande D2632000913 validée, arrivée
+contient: évènement DENO (dénomination « MB1 ALPHA DISTRIBUTION » devenue « ALPHA DISTRIBUTION GROUPE »)
+contient: articles 26-RCMPM, 26-44, 833, 26-52
+contient: 173,97
+contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis, certificat de dépôt des actes ; annonce BODACC B0003 à envoyer.
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CASE WHEN DMND_LES_NUMEROS LIKE '%-_%' THEN 'chrono-dépôt' ELSE DMND_LES_NUMEROS END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 3200913 => V|chrono-dépôt
+controle: SELECT CONCAT(e.EVNRC_NUM_ORDRE, '|', e.EVNRC_CODE_EVENEMENT_RCS, '|', CAST(e.EVNRC_OBJET_DEPOT AS int), '|', e.EVNRC_TEXTE_EVENEMENT) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200913 => 1|DENO|1|Modification de la dénomination de la personne morale du 01/12/2026
+controle: SELECT CONCAT(m.MNTOB_CODE_MENTION, '|', CAST(m.MNTOB_DIFFUSABLE AS int), '|', CAST(m.MNTOB_DIFFUSABLE_HISTO AS int)) FROM v2.DEMANDE AS d JOIN v2.MENTION_OBSERVATION AS m ON m.MNTOB_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200913 => DENO|0|1
+controle: SELECT CONCAT(i.INSRC_TYPE_INS_RCS, '|', p.DPTRC_CATEGORIE_DEPOT, '|', p.DPTRC_ETAT_VAX, '|', CAST(p.DPTRC_SANS_BODACC AS int)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE d.DMND_ID_DMND = 3200913 => M|A|0101|0
+controle: SELECT CONCAT(INSPM_DENOMINATION_USAGE, '|', INSPM_DENOMINATION_USAGE_ANC, '|', INSPM_FORME_JURIDIQUE_UTI) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 3201001 => ALPHA DISTRIBUTION GROUPE|MB1 ALPHA DISTRIBUTION|SAS
+controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = 3201001 => ALPHA DISTRIBUTION GROUPE|SAS
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_COMMENTAIRE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000913' => 26-RCMPM:MB1 ALPHA DISTRIBUTION,26-44:,833:,26-52:
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200913 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', COALESCE(CAST(x.BDCRCX_MONTANT AS varchar(20)), 'sans capital'), '|', COALESCE(CAST(x.BDCRCX_ID_ADRBS_SP AS varchar(20)), 'sans siège'), '|', (SELECT COUNT(*) FROM v2.BODACC_RCS_XML_DET AS t WHERE t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.DMND_ID_DMND = 3200913 => B0003|Modification de la dénomination.|ALPHA DISTRIBUTION GROUPE|SAS|sans capital|sans siège|0
+controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(DateMaj AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), DateMaj, 103) END) FROM rec.DossierRcs WHERE Id = 3201001 => 1|mis à jour le jour
