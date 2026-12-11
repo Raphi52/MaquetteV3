@@ -27,8 +27,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   (LIKE), Mode de paiement (= code, ou son libelle), Banque (LIKE), Payeur (LIKE ENCMT_DESIGNATION_PAYEUR), Numéro de remise
 ///   (=), Commentaire (LIKE), Abrégé client (LIKE CLIEN_ABREGE), Nom du client (LIKE CLIEN_NOM), Montant minimum (>=), Montant
 ///   maximum (<=), Affaire (VENTI_ID_AFFRE =). Le champ de recherche cherche dans le titre, le payeur, la banque, le
-///   commentaire ou le client (l'un OU l'autre). Non repris : la source et l'identifiant externe (ENCMT_EXT_*), l'utilisateur
-///   et le tiers payeur (des listes de la V2, OPE_CRITERES.cs:131-160) -- a ajouter avec leurs listes.
+///   commentaire ou le client (l'un OU l'autre). Lot 23 (11/12/2026), les quatre listes de la V2 (OPE_CRITERES.cs:194-226), saisies en texte :
+///   Source (= ENCMT_EXT_SOURCE ; la liste de la V2, OPE_CRITERES.cs:23-31 : EDI, IPDEM, RPVA, INPI, WFACT, WCOUR -- une autre valeur ne
+///   retrouve rien), Identifiant externe (LIKE ENCMT_EXT_ID), Utilisateur (= ENCMT_ID_UTLST ; la liste ULT_COMBO_UTILISATEUR montre le
+///   login et « nom prénom » : la V3 lit l'un ou l'autre, ou l'abrégé, dans soc.Compte dont IdV2 = UTLST_ID_UTLST), Tiers payeur
+///   (ULT_COMBO_PAYEUR : un payeur PRINCIPAL par son abrégé ou son libellé -> VENTI_ID_PYEUR = son id ; « DEBITEUR » ou « * DEBITEUR * »,
+///   la valeur 0 de la liste -> une ventilation sur un payeur non principal, « VENTI_ID_PYEUR is not null AND PYEUR_IS_PRINCIPAL = 0 »).
 ///
 /// GROUPES : « Encaissement ventilé » / « Encaissement sans ventilation ».
 /// REGLE D'ETAT (la mise en rouge de OPE_RESULTAT._ChargerRowFromId, proc_rechenc.md:327) :
@@ -50,13 +54,18 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
                           CritereMode = "Mode de paiement", CritereBanque = "Banque", CriterePayeur = "Payeur",
                           CritereRemise = "Numéro de remise", CritereCommentaire = "Commentaire", CritereAbrege = "Abrégé client",
                           CritereClient = "Nom du client", CritereMin = "Montant minimum", CritereMax = "Montant maximum",
-                          CritereAffaire = "Affaire";
+                          CritereAffaire = "Affaire", CritereSource = "Source", CritereIdExterne = "Identifiant externe",
+                          CritereUtilisateur = "Utilisateur", CritereTiersPayeur = "Tiers payeur";
+
+    /// <summary>Les sources d'un paiement externe, la liste de la V2 (OPE_CRITERES.cs:23-31).</summary>
+    internal static readonly string[] Sources = ["EDI", "IPDEM", "RPVA", "INPI", "WFACT", "WCOUR"];
 
     internal const string SectionEncaissement = "Encaissement", SectionVentilations = "Ventilations";
 
     public IReadOnlyCollection<string> Criteres { get; } =
         [CritereDebut, CritereFin, CritereTitre, CritereMode, CritereBanque, CriterePayeur, CritereRemise, CritereCommentaire,
-         CritereAbrege, CritereClient, CritereMin, CritereMax, CritereAffaire];
+         CritereSource, CritereIdExterne, CritereUtilisateur, CritereAbrege, CritereClient, CritereTiersPayeur, CritereMin, CritereMax,
+         CritereAffaire];
 
     private const string Requete = """
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
@@ -113,6 +122,22 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
         if (recherche.Critere(CritereMin) is { } min) Ou(f, CriteresConsultation.Montant(min), "e.ENCMT_MONTANT >= @min", "@min");
         if (recherche.Critere(CritereMax) is { } max) Ou(f, CriteresConsultation.Montant(max), "e.ENCMT_MONTANT <= @max", "@max");
         if (recherche.Critere(CritereAffaire) is { } affaire) Ou(f, CriteresConsultation.Entier(affaire), "v.VENTI_ID_AFFRE = @affaire", "@affaire");
+        // Les quatre listes de la V2 (en tete du fichier).
+        if (recherche.Critere(CritereSource) is { } source)
+            Ou(f, Sources.FirstOrDefault(x => string.Equals(x, source.Trim(), StringComparison.OrdinalIgnoreCase)), "e.ENCMT_EXT_SOURCE = @source", "@source");
+        if (recherche.Critere(CritereIdExterne) is { } idExterne)
+            f.Ajouter("e.ENCMT_EXT_ID LIKE @idExterne", ("@idExterne", FormeLigne.Contient(idExterne)));
+        if (recherche.Critere(CritereUtilisateur) is { } utilisateur)
+            f.Ajouter("e.ENCMT_ID_UTLST IN (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.IdV2 IS NOT NULL AND (u.CompteWindows = @utilisateur " +
+                      "OR u.Abrege = @utilisateur OR CONCAT(u.Nom, ' ', u.Prenom) = @utilisateur))", ("@utilisateur", utilisateur.Trim()));
+        if (recherche.Critere(CritereTiersPayeur) is { } tiers)
+        {
+            if (tiers.Trim().Trim('*').Trim().Equals("DEBITEUR", StringComparison.OrdinalIgnoreCase))
+                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM v2.PAYEUR AS p WHERE p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR AND p.PYEUR_IS_PRINCIPAL = 0)");
+            else
+                f.Ajouter("v.VENTI_ID_PYEUR IN (SELECT p.PYEUR_ID_PYEUR FROM v2.PAYEUR AS p WHERE p.PYEUR_IS_PRINCIPAL = 1 " +
+                          "AND (p.PYEUR_ABREGE = @tiers OR p.PYEUR_LIBELLE = @tiers))", ("@tiers", tiers.Trim()));
+        }
         return Lire(baseGreffe, f, plafond, ct);
     }
 

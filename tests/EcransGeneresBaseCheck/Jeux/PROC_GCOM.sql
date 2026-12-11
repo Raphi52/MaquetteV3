@@ -217,3 +217,34 @@ INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TT
     (2260511, 2260308, 3.71, 2260201, ''26-2'', 1.03, 3, ''20140315'', ''26-GC22-07'', ''D22GC0009'', 20, 0, 0, 0, ''Certificat.''),
     (2260512, 2260308, 6.06, 2260201, ''26-50'', 5.05, 1, ''20140315'', ''26-GC22-07'', ''D22GC0009'', 20, 0, 0, 0, ''Dépôt des comptes annuels.'');
 ';
+-- Lot 23 du plan-0b5d53ce (11/12/2026), les restes du lot 22 :
+-- 1. LA TRACE NF525 DU REÇU (TracerJET "156", FrmGestionGene.frm:4399 -> SP_INSERT_JET) : le journal JET de RIG v2, types de RigDatabase\dbo\Tables
+--    (CODE_JET.sql, JET_P.sql, JET_NP.sql) SANS leurs DEFAULT, comme la copie de dev (lu le 11/12/2026 : JET_DATE_P NOT NULL sans défaut) ; le code
+--    156 « Duplicata d'un justificatif de paiement », purgeable (« O »), comme RIG_DEV.dbo.CODE_JET.
+IF OBJECT_ID(N'v2.CODE_JET') IS NULL
+    CREATE TABLE v2.CODE_JET (R_CODEJET_VALEUR int IDENTITY(1, 1) NOT NULL PRIMARY KEY, R_CODEJET_CODE nvarchar(3) NOT NULL UNIQUE,
+        R_CODEJET_EXIGIBILITE varchar(1) NOT NULL, R_CODEJET_LIBELLE varchar(128) NOT NULL, R_CODEJET_PURGEABLE varchar(1) NOT NULL,
+        R_CODEJET_COMMENTAIRES nvarchar(max) NULL, R_CODEJET_USED varchar(1) NULL);
+IF OBJECT_ID(N'v2.JET_P') IS NULL
+    CREATE TABLE v2.JET_P (JET_ID_JET_P bigint IDENTITY(1, 1) NOT NULL PRIMARY KEY, JET_DATE_P datetime NOT NULL, JET_LOGIN_P nvarchar(256) NULL,
+        JET_CODE_P nvarchar(3) NOT NULL, JET_INFORMATIONS_P nvarchar(200) NULL, JET_CODE_CAISSE_P nvarchar(15) NULL, JET_SIGNATURE_P nvarchar(max) NULL,
+        JET_SIGN_SEQ_P bigint NULL);
+IF OBJECT_ID(N'v2.JET_NP') IS NULL
+    CREATE TABLE v2.JET_NP (JET_ID_JET_NP bigint IDENTITY(1, 1) NOT NULL PRIMARY KEY, JET_DATE_NP datetime NOT NULL, JET_CODE_NP nvarchar(3) NOT NULL,
+        JET_LOGIN_NP nvarchar(256) NULL, JET_INFORMATIONS_NP nvarchar(200) NULL, JET_CODE_CAISSE_NP nvarchar(15) NULL, JET_SIGNATURE_NP nvarchar(max) NULL,
+        JET_SIGN_SEQ_NP bigint NULL);
+EXEC sp_executesql N'
+INSERT INTO v2.CODE_JET (R_CODEJET_CODE, R_CODEJET_EXIGIBILITE, R_CODEJET_LIBELLE, R_CODEJET_PURGEABLE)
+SELECT N''156'', ''C'', ''Duplicata d''''un justificatif de paiement'', ''O'' WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_JET WHERE R_CODEJET_CODE = N''156'');
+';
+-- 2. L'ENCAISSEMENT REPRIS (mode PV, FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612) : le mode PV de RIG_DEV (« utilisable en saisie »,
+--    type DIV) sous le libellé « Provision » que lui donne PROC_REMBANQ.sql (joué après, qui ne le recrée pas) ; trois provisions reprises
+--    (rec.ProvisionReprise = ENCAISSEMENT_REPRIS, REC-013) : L23PV001 en euros, L23PV002 en francs (655,957 F = 100,00 €), L23PV003 déjà consommée.
+EXEC sp_executesql N'
+INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_TYPE)
+SELECT ''PV'', ''Provision'', 1, ''DIV'' WHERE NOT EXISTS (SELECT 1 FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = ''PV'');
+';
+INSERT INTO rec.ProvisionReprise (NumeroTitre, Libelle, Montant, NomDossier, Banque, Devise, Date, Consommee) VALUES
+    ('L23PV001', 'PROVISION REPRISE 1', '120,50', 'DOSSIER REPRIS L23  ', 'BANQUE REPRISE L23', 'EUR', NULL, 0),
+    ('L23PV002', 'PROVISION REPRISE 2', '655,957', 'DOSSIER FRANCS L23', 'CREDIT FRANCS', 'FRF', NULL, 0),
+    ('L23PV003', 'PROVISION REPRISE 3', '40,00', 'DOSSIER CONSOMME L23', NULL, 'EUR', '20240102', 1);

@@ -80,6 +80,60 @@ internal static class SignatureNf525V2
         return aPoser.Count;
     }
 
+    /// <summary>
+    /// UN ÉVÉNEMENT « ACTION » DU JOURNAL NF525 (JET), comme TracerJET d'Expresso (RIG_Factu_Expresso\ModJET.bas:67-81) : l'appel de
+    /// SP_INSERT_JET (RigDatabase\dbo\Stored Procedures\SP_INSERT_JET.sql) refait dans la transaction du geste -- le code est cherché dans
+    /// CODE_JET ; purgeable (« O ») il va dans JET_P, sinon dans JET_NP (JET_SIGNATURE_NP NULL : le service de certification signe en aval).
+    /// Ce que la procédure laisse aux valeurs par défaut de RIG v2 (JET_DATE_* = getdate(), JET_P.sql:3), la V3 l'écrit : sa recopie n'a pas
+    /// les DEFAULT (lu le 11/12/2026 sur la copie de dev : JET_DATE_P NOT NULL sans défaut). Le login est UTLST_LOGIN de l'agent
+    /// (g_LoginUtlst, ModJET.bas:44-50), c'est-à-dire soc.Compte.CompteWindows (SOC-001, FichesV3.cs:27-30). Le poste (Environ$("COMPUTERNAME"),
+    /// :76) : la V3 joue le geste sur le serveur, le poste de l'agent ne lui parvient pas -- la colonne reste vide (nullable dans RIG v2).
+    /// Comme TracerJET (On Error Resume Next, :68) : une base sans le journal (pas de v2.CODE_JET) ou un code absent de CODE_JET n'écrit rien et
+    /// ne bloque pas le geste. L'ouverture de l'exercice dans ARCHIVE_FISCALE_EXERCICE (SP_INSERT_JET :50-75, « secondaire ») : faite quand la
+    /// base porte la table, comme la procédure. Rend vrai si l'événement est écrit.
+    /// </summary>
+    internal static async Task<bool> TracerJetAsync(GesteEnCours geste, string code, string info, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.CODE_JET", ct)) return false;
+        string? purgeable = null;
+        await using (var r = await geste.LireAsync("SELECT R_CODEJET_PURGEABLE FROM v2.CODE_JET WHERE R_CODEJET_CODE = @c", ct,
+                         new Microsoft.Data.SqlClient.SqlParameter("@c", code)))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) purgeable = r.GetString(0);
+        var login = Couper(geste.Agent.CompteWindows, 256);
+        var texte = Couper(info, 200);
+        if (purgeable == "O" && await DemandeClotureeV2.TableAsync(geste, "v2.JET_P", ct))
+            await geste.InsererAsync("v2.JET_P", "JET_ID_JET_P", new Dictionary<string, object?>
+            {
+                ["JET_DATE_P"] = geste.Maintenant, ["JET_LOGIN_P"] = login, ["JET_CODE_P"] = code, ["JET_INFORMATIONS_P"] = texte, ["JET_CODE_CAISSE_P"] = null,
+            }, ct);
+        else if (purgeable == "N" && await DemandeClotureeV2.TableAsync(geste, "v2.JET_NP", ct))
+            await geste.InsererAsync("v2.JET_NP", "JET_ID_JET_NP", new Dictionary<string, object?>
+            {
+                ["JET_DATE_NP"] = geste.Maintenant, ["JET_CODE_NP"] = code, ["JET_LOGIN_NP"] = login, ["JET_INFORMATIONS_NP"] = texte,
+                ["JET_CODE_CAISSE_NP"] = null, ["JET_SIGNATURE_NP"] = null,
+            }, ct);
+        else return false;
+        if (await DemandeClotureeV2.TableAsync(geste, "v2.ARCHIVE_FISCALE_EXERCICE", ct))
+        {
+            var exercice = geste.Maintenant.Year;
+            var ouvert = false;
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARCHIVE_FISCALE_EXERCICE WITH (UPDLOCK, HOLDLOCK) WHERE ARFE_EXERCICE = @e AND ARFE_CONTROLE = N'OUVERT'",
+                             ct, new Microsoft.Data.SqlClient.SqlParameter("@e", exercice)))
+                ouvert = await r.ReadAsync(ct) && r.GetInt32(0) > 0;
+            // ARFE_DATE_GENERATION : le DEFAULT getdate() de RIG v2 (ARCHIVE_FISCALE_EXERCICE.sql:4), absent de la recopie.
+            if (!ouvert)
+                await geste.InsererAsync("v2.ARCHIVE_FISCALE_EXERCICE", "ARFE_ID_ARFE", new Dictionary<string, object?>
+                {
+                    ["ARFE_EXERCICE"] = exercice, ["ARFE_DATE_GENERATION"] = geste.Maintenant, ["ARFE_FICHIER"] = null, ["ARFE_SCEAU"] = null,
+                    ["ARFE_CONTROLE"] = "OUVERT", ["ARFE_NB_PIECES"] = 0, ["ARFE_TEST"] = false, ["ARFE_EDITEE"] = false,
+                    ["ARFE_AUTEUR"] = Couper("SP_INSERT_JET:" + login, 256),
+                }, ct);
+        }
+        return true;
+    }
+
+    private static string? Couper(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];
+
     private static async Task PoserAsync(GesteEnCours geste, string document, string source, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, Table, ct)) return;
