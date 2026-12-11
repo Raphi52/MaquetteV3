@@ -307,13 +307,14 @@ public static class MenuAccueil
         ]),
         // Les expertises, le BODACC, FIBEN et les statistiques d'Expresso (lot 26 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoExpertises.cs) : l'onglet
         // « Expertises » de frmLeft.frm (:1322-1327 : EXPERTCOMPTES, EXPERTERB, EXPERTBALANCE, GESTBANQEXP, EXPERTTRANSFERT), puis BODACC (:1320),
-        // RELVEBOD et EDIFIBEN (« Outils divers »), STATS et REGENLIGNE (« Administration »). Écrans neufs, décision de l'utilisateur (« Expresso EN
+        // RELVEBOD, EDIFIBEN et STATINTERNES (« Outils divers »), STATS, REGENLIGNE et VERIFBASE (« Administration »). Écrans neufs, décision de l'utilisateur (« Expresso EN
         // ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
         new("Expertises", "compta", "X",
         [
             new("",
             [
                 new("Comptes d'expertises",   "approvisionner, visualiser un compte","PROC_EXPERTCOMPTES"),
+                new("Écritures des comptes d'expertises","réceptionner, modifier, supprimer","PROC_EXPERTECRITURES"),
                 new("Rapprochement des expertises","pointer les écritures d'une banque","PROC_EXPERTERB"),
                 new("Éditions des expertises","balance, journal, grand livre",      "PROC_EXPERTBALANCE"),
                 new("Banques d'expertises",   "les comptes des consignations",      "PROC_GESTBANQEXP"),
@@ -328,7 +329,9 @@ public static class MenuAccueil
                 new("Relevé BODACC",          "les annonces du trimestre",          "PROC_RELVEBOD"),
                 new("Rapport FIBEN",          "la transmission FIBEN du mois",      "PROC_EDIFIBEN"),
                 new("Statistiques",           "encaissements et ventes d'une période","PROC_STATS"),
-                new("Régénération d'une ligne d'édition","la ligne d'édition d'une facture","PROC_REGENLIGNE")
+                new("Statistiques internes",  "judiciaires, procédures, web, activités","PROC_STATINTERNES"),
+                new("Régénération d'une ligne d'édition","la ligne d'édition d'une facture","PROC_REGENLIGNE"),
+                new("Vérification de la base","numérotation et cohérence des factures","PROC_VERIFBASE")
             ])
         ])
     ];

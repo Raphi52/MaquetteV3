@@ -168,6 +168,18 @@ internal sealed class EcrivainReleveBodacc : IEcrivainEcran
         if (LecteurReleveBodacc.Periode(valeurs, geste.Maintenant) is not { } p)
             return IssueGeste.Refuser(new ChampEnErreur(LecteurReleveBodacc.CritereTrimestre, "Le trimestre est « 1er », « 2ème », « 3ème » ou « 4ème », l'année un nombre."));
         var defaut = PrixParDefaut(p.Annee, p.Trimestre);
+        // RIG v2 MONTRE les prix de l'année dans ses champs avant l'impression (MAJMontantGratuit :687-770, appelé au choix du trimestre et de
+        // l'année) et l'agent les corrige. Un prix laissé vide n'est donc pas imprimé d'office : il est proposé dans son champ, en rouge, et
+        // rien ne part ; « Imprimer » de nouveau imprime les prix affichés.
+        var proposes = new (string Libelle, decimal Prix)[]
+            { (PrixA, defaut.A), (PrixB, defaut.B), (PrixC, defaut.C), (PrixAPc, defaut.APc), (TaxeRectif, defaut.Taxe), (PrixGratuites, defaut.Gratuites) }
+            .Where(x => string.IsNullOrWhiteSpace(valeurs.Critere(x.Libelle))).ToArray();
+        if (proposes.Length > 0)
+            return new IssueGeste.Refus($"Prix BODACC du {p.Trimestre} trimestre {p.Annee} proposés comme RIG v2 : vérifiez-les, puis « {Imprimer} ».")
+            {
+                Erreurs = [.. proposes.Select(x => new ChampEnErreur(x.Libelle, $"Prix de RIG v2 pour {p.Annee} proposé : vérifiez-le."))],
+                Propositions = proposes.ToDictionary(x => x.Libelle, x => x.Prix.ToString("0.00##", CultureInfo.InvariantCulture)),
+            };
         var erreurs = new List<ChampEnErreur>();
         decimal Prix(string libelle, decimal parDefaut)
         {

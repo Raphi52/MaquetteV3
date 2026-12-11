@@ -188,6 +188,117 @@ internal sealed class LecteurComptesExpertises : IRechercheEcran
     }
 }
 
+/// <summary>
+/// « Écritures des comptes d'expertises » (PROC_EXPERTECRITURES) : les écritures du compte des mesures cherchées, comme la gestion du compte
+/// d'une mesure de RIG v2 (Source\VB6\Bin Ult Cliente\CLI_FACTURATION\frmMesureInstruction.frm m_remplirLvw :886-1078, « ORDER BY CPTME_DATE,
+/// CPTME_ID_CPTME ») : ses trois cadres en groupes -- les demandes de consignation (DCI, DCC : la partie, la date limite, « Acquittée » calculée
+/// par la répartition des consignations reçues, CompteMesure.Repartition), les taxations, ordres de paiement et demandes d'acompte (TAXE*, OP,
+/// DVA : la partie, l'expert, la TVA), les autres écritures (consignations reçues, acomptes, paiements, déconsignations, débits et crédits : la
+/// partie ou « Expert : », le payeur, le libellé d'un débit ou d'un crédit, la référence de pointage). RIG v2 l'ouvre sur UNE mesure : sans numéro
+/// d'expertise, d'instance ni texte, aucune ligne. Le mandataire de la partie (« / mandataire », :925) n'est pas repris dans la ligne.
+/// ÉTATS (règle écrite) : une demande non acquittée -> AFaire « À consigner » ; une écriture pointée -> Validee « Pointée » ; toute autre -> EnCours
+/// « Enregistrée ».
+/// </summary>
+internal sealed class LecteurEcrituresExpertises : IRechercheEcran
+{
+    public string Procedure => "PROC_EXPERTECRITURES";
+
+    internal const string CritereExpertise = "N° d'expertise", CritereInstance = "N° d'instance";
+
+    internal const string GroupeDemandes = "Demandes de consignation", GroupeFrais = "Taxations, ordres et demandes d'acompte", GroupeEcritures = "Écritures du compte";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereExpertise, CritereInstance];
+
+    private const string Requete = """
+        SELECT c.CPTME_ID_CPTME, c.CPTME_ID_MSINS, m.MSINS_NUM_MESURE, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE,
+               CONVERT(decimal(19, 4), ISNULL(c.CPTME_MONTANT_TTC, 0)) AS Montant, CONVERT(decimal(19, 4), c.CPTME_MONTANT_TVA) AS Tva, c.CPTME_ID_CPTME_LIE,
+               c.CPTME_ID_CPTME_2, c.CPTME_REFERENCE_POINTAGE, c.CPTME_LIBELLE, c.CPTME_NOM_TIREUR, c.CPTME_NUM_TITRE, p.PRT_CIVILITE, p.PRT_NOM,
+               pc.PRTCP_CIVILITE, pc.PRTCP_NOM
+        FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN
+        LEFT JOIN v2.PARTIE AS p ON p.PRT_ID_PRT = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
+        WHERE 1 = 1 /*filtres*/
+        ORDER BY m.MSINS_NUM_MESURE, c.CPTME_DATE, c.CPTME_ID_CPTME
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
+
+    private sealed record Lue(CompteMesure.LigneCompte Ligne, int Mesure, string Numero, DateTime? Date, DateTime? Limite, decimal? Tva, string Reference, string Libelle,
+                              string Payeur, string Titre, string Partie, string Expert);
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        if (recherche.Critere(CritereExpertise) is { } e)
+        {
+            var numeros = Expertises.CompleterNumero(e.Replace(',', ';'), aujourdhui).Split(';', StringSplitOptions.RemoveEmptyEntries);
+            f.Ajouter($"m.MSINS_NUM_MESURE IN ({string.Join(", ", numeros.Select((_, n) => $"@mesure{n}"))})", [.. numeros.Select((x, n) => ($"@mesure{n}", (object?)x))]);
+        }
+        if (recherche.Critere(CritereInstance) is { } inst)
+        {
+            var roles = Expertises.CompleterNumero(inst.Replace(',', ';'), aujourdhui).Split(';', StringSplitOptions.RemoveEmptyEntries);
+            f.Ajouter($"i.INSTN_NUM_ROLE IN ({string.Join(", ", roles.Select((_, n) => $"@role{n}"))})", [.. roles.Select((r, n) => ($"@role{n}", (object?)r))]);
+        }
+        if (!string.IsNullOrWhiteSpace(recherche.Texte))
+            f.Ajouter("(m.MSINS_NUM_MESURE LIKE @texte OR i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (f.Vide) return new LignesLues([], 0);
+        var lues = new List<Lue>();
+        await using (var r = await LectureV2.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), ct, f.Parametres()))
+            while (await r.ReadAsync(ct))
+            {
+                int? Entier(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
+                lues.Add(new Lue(new CompteMesure.LigneCompte(r.GetInt32(0), FormeLigne.Texte(r, "CPTME_TYPE_OPERATION").Trim(), r.GetDecimal(6), Entier("CPTME_ID_CPTME_LIE"),
+                        Entier("CPTME_ID_CPTME_2")), r.GetInt32(1), FormeLigne.Texte(r, "MSINS_NUM_MESURE"), FormeLigne.DateDe(r, "CPTME_DATE"),
+                    FormeLigne.DateDe(r, "CPTME_DATE_LIMITE"), r.IsDBNull(7) ? null : r.GetDecimal(7), FormeLigne.Texte(r, "CPTME_REFERENCE_POINTAGE").Trim(),
+                    FormeLigne.Texte(r, "CPTME_LIBELLE"), FormeLigne.Texte(r, "CPTME_NOM_TIREUR"), FormeLigne.Texte(r, "CPTME_NUM_TITRE"),
+                    Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_NOM")),
+                    Expertises.Nom(FormeLigne.Texte(r, "PRTCP_CIVILITE"), FormeLigne.Texte(r, "PRTCP_NOM"))));
+            }
+        // La répartition, mesure par mesure, sur toutes ses écritures dans l'ordre du compte.
+        var recu = lues.GroupBy(l => l.Mesure).SelectMany(g => CompteMesure.Repartition([.. g.Select(l => l.Ligne)])).ToDictionary(x => x.Key, x => x.Value);
+        var lignes = lues.Take(Math.Max(plafond, 0)).Select(l => Ligne(l, recu)).ToList();
+        return new LignesLues(lignes, lues.Count);
+    }
+
+    private static LigneLue Ligne(Lue l, Dictionary<int, decimal> recu)
+    {
+        var type = l.Ligne.Type;
+        var libelle = CompteMesure.Libelle(type);
+        // Une écriture sans date (des demandes de RIG_DEV en ont) : RIG v2 laisse la colonne vide (Format(Null, "DD/MM/YYYY"), :921).
+        var nom = $"{char.ToUpperInvariant(libelle[0])}{libelle[1..]}{(l.Date is { } d ? $" du {FormeLigne.Date(d)}" : "")} · {CriteresConsultation.Euros(l.Ligne.Montant)}";
+        string groupe, etat;
+        var precisions = new List<string?> { $"expertise {l.Numero}" };
+        if (CompteMesure.EstDemande(type))
+        {
+            var acquittee = CompteMesure.Acquittee(l.Ligne.Montant, recu.GetValueOrDefault(l.Ligne.Id));
+            groupe = GroupeDemandes;
+            etat = acquittee ? "EnCours" : "AFaire";
+            precisions.Add(l.Partie);
+            if (l.Limite is { } limite) precisions.Add($"à consigner avant le {FormeLigne.Date(limite)}");
+            precisions.Add(acquittee ? "acquittée" : $"reçu {CriteresConsultation.Euros(recu.GetValueOrDefault(l.Ligne.Id))}");
+        }
+        else if (!CompteMesure.DernierCadre(type))
+        {
+            groupe = GroupeFrais;
+            etat = "EnCours";
+            precisions.Add(l.Partie.Length > 0 ? l.Partie : null);
+            precisions.Add(l.Expert.Length > 0 ? $"expert : {l.Expert}" : null);
+            if (CompteMesure.EstTaxation(type) && l.Tva is { } tva) precisions.Add($"TVA {CriteresConsultation.Euros(tva)}");
+        }
+        else
+        {
+            groupe = GroupeEcritures;
+            etat = l.Reference.Length > 0 ? "Validee" : "EnCours";
+            // La partie d'une consignation ou d'une déconsignation, « Expert : » des autres, le libellé d'un débit ou d'un crédit (m_remplirLvw :1022-1052).
+            precisions.Add(type is "DEBIT" or "CREDIT" ? l.Libelle : type is "RCI" or "RCC" or "DECONS" ? l.Partie : $"Expert : {l.Expert}");
+            precisions.Add(l.Payeur.Length > 0 ? $"payeur {l.Payeur}" : null);
+            precisions.Add(l.Titre.Length > 0 ? $"titre {l.Titre}" : null);
+            precisions.Add(l.Reference.Length > 0 ? $"pointée « {l.Reference} »" : "non pointée");
+        }
+        precisions.Add(type);
+        return new LigneLue(nom, FormeLigne.Joindre([.. precisions]), groupe, etat, []) { Id = l.Ligne.Id.ToString(CultureInfo.InvariantCulture) };
+    }
+}
+
 /// <summary>« Rapprochement des expertises » (PROC_EXPERTERB) : les écritures d'une banque d'expertise (voir l'en-tête).</summary>
 internal sealed class LecteurRapprochementExpertises : IRechercheEcran
 {

@@ -8,9 +8,14 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // « BODACC et statistiques », domaine comptabilité.
 //
 // Écrans de ce fichier et leurs fenêtres VB6 :
-//   - PROC_EXPERTCOMPTES « Comptes d'expertises » : frmExpertComptes (la liste, l'état des comptes, l'état d'un compte) et la réception de
-//     consignation de la gestion du compte (Source\VB6\Bin Ult Cliente\CLI_FACTURATION\frmRecConsign.frm, ouverte par CLI_GERE_MESURE.
-//     LancerGestionCompte -> frmMesureInstruction) ;
+//   - PROC_EXPERTCOMPTES « Comptes d'expertises » : frmExpertComptes (la liste, l'état des comptes, l'état d'un compte) et les boutons de la
+//     gestion du compte d'une mesure (Source\VB6\Bin Ult Cliente\CLI_FACTURATION\frmMesureInstruction.frm, ouverte par CLI_GERE_MESURE.
+//     LancerGestionCompte) : demande et réception de consignation (frmDemConsign, frmRecConsign), taxation (frmTaxation), ordre de paiement
+//     (frmOrdrePaiement), demande de versement d'acompte (frmDVA), acompte et paiement de l'expert (frmMIAcompteExpert), déconsignation
+//     (frmMIDeconsignation), autre écriture (frmExpAutres) ;
+//   - PROC_EXPERTECRITURES « Écritures des comptes d'expertises » : les trois cadres de frmMesureInstruction (demandes de consignation et leur
+//     « Acquittée », taxations et ordres, écritures) et leurs menus : réceptionner une ou deux demandes, verser l'acompte demandé, modifier ou
+//     supprimer une écriture ;
 //   - PROC_EXPERTERB « Rapprochement des expertises » : frmExpertERB (pointage, dépointage, état de rapprochement) ;
 //   - PROC_EXPERTBALANCE « Éditions des expertises » : frmExpertBalance (balance, journal, grand livre) ;
 //   - PROC_GESTBANQEXP « Banques d'expertises » : frmLstBanq en mode expertise (binExp) et frmExpertBanque ;
@@ -19,14 +24,15 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 //   - PROC_RELVEBOD « Relevé BODACC » : FrmReleveBodacc (le relevé trimestriel) ;
 //   - PROC_EDIFIBEN « Rapport FIBEN » : frmEDI_FIBEN (la transmission FIBEN du mois) ;
 //   - PROC_STATS « Statistiques » : frmStatistiques (six éditions des encaissements et des ventes) ;
-//   - PROC_REGENLIGNE « Régénération d'une ligne d'édition » : frmGenererLigneEdition.
-// Lecteurs et écrivains : Serveur/Socle/EcransGeneres/LecteurExpertises.cs et EcrivainExpertises.cs (les cinq écrans des expertises),
+//   - PROC_REGENLIGNE « Régénération d'une ligne d'édition » : frmGenererLigneEdition ;
+//   - PROC_STATINTERNES « Statistiques internes » : frmStatInternes (statistiques internes, répartition JC et OP, statistiques web, ouvertures
+//     par activité) ;
+//   - PROC_VERIFBASE « Vérification de la base » : frmSupervisionBase (les dix contrôles des factures et des articles).
+// Lecteurs et écrivains : Serveur/Socle/EcransGeneres/LecteurExpertises.cs et EcrivainExpertises.cs (les six écrans des expertises),
 // LecteurBodaccExpresso.cs et EcrivainBodaccExpresso.cs (BODACC, relevé), EcrivainFibenExpresso.cs (FIBEN, régénération d'une ligne
-// d'édition), LecteurStatistiquesExpresso.cs (statistiques, et leur écrivain). Les
+// d'édition), LecteurStatistiquesExpresso.cs (statistiques, et leur écrivain), LecteurStatistiquesInternesExpresso.cs (statistiques internes),
+// LecteurSupervisionBaseExpresso.cs (vérification de la base). Les
 // éditions Crystal de RIG v2 sont posées dans la file des éditions (EditionsEtatsV2.PoserAsync), comme les autres états de la V3.
-// NON REPRIS dans ce lot, signalés au chef du plan : frmStatInternes (STATINTERNES, 2 169 lignes : statistiques internes, répartition JC et OP,
-// statistiques Web, ouvertures par activité) et frmSupervisionBase (VERIFBASE, 1 268 lignes : trous de la numérotation des factures, factures
-// incohérentes) -- aucun écran n'est posé pour eux, plutôt qu'un écran d'exemple.
 //
 // Les lignes d'exemple sont ANONYMES (noms fictifs) : la base du greffe les remplace quand le lecteur répond.
 public sealed class DomaineExpressoExpertises : IDomaineEcrans
@@ -45,6 +51,9 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
         "Ventes par catégorie", "Évolution du CA",
     ];
 
+    /// <summary>Les quatre cases de frmStatInternes (chkStatInternes, chkJCOP, chkWeb, chkActivites), au libellé de la case.</summary>
+    internal static readonly string[] StatistiquesInternes = ["Statistiques internes", "Répartition des JC et OP", "Statistiques web", "Ouvertures par activité"];
+
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
         // ---- Comptes d'expertises (frmExpertComptes.frm) : la liste (m_RemplirLsv :456-577), « Imprimer » (cmdImprimer_Click :712-766),
@@ -58,21 +67,43 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Recherche = "Rechercher un numéro d'expertise, d'instance, un nom…",
             Criteres = ["N° d'expertise", "N° d'instance", "Année", "État", "Type", "Non soldées", "Seuil"],
             Valider = "Approvisionner",
-            Gestes = ["Approvisionner", "Visualiser le compte", "Imprimer l'état des comptes"],
+            Gestes = ["Approvisionner", "Demander une consignation", "Taxer les frais de l'expert", "Saisir un ordre de paiement",
+                      "Demander le versement d'un acompte", "Verser un acompte", "Payer les frais de l'expert", "Déconsigner", "Créer une écriture",
+                      "Visualiser le compte", "Imprimer l'état des comptes"],
             Parametres =
             [
-                Champ.Liste("Consignation", "Initiale", "Complémentaire"), Champ.Texte("Partie"), Champ.Montant("Montant"), Champ.Date("Date"),
-                Champ.Liste("Mode de paiement", ModesConsignation), Champ.Texte("Payeur"), Champ.Texte("Banque du tireur"), Champ.Texte("N° de titre"),
-                Champ.Texte("Libellé"), Champ.Case("Éditer le reçu"), Champ.Date("Arrêté au"),
+                Champ.Liste("Consignation", "Initiale", "Complémentaire"), Champ.Texte("Partie"), Champ.Texte("Expert"), Champ.Montant("Montant"),
+                Champ.Montant("TVA"), Champ.Date("Date"), Champ.Liste("Sens", "Débit", "Crédit"), Champ.Liste("Mode de paiement", ModesConsignation),
+                Champ.Texte("Payeur"), Champ.Texte("Banque du tireur"), Champ.Texte("N° de titre"), Champ.Texte("Libellé"), Champ.Texte("Banque d'expertise"),
+                Champ.Case("Éditer le reçu"), Champ.Date("Arrêté au"), Champ.Date("Date limite"), Champ.Case("Acquittée"),
+                Champ.Case("Confirmer malgré les demandes non acquittées"), Champ.Case("Confirmer le dépassement"),
             ],
             // La date d'arrêté est à la fois un critère de la liste (le solde à cette date) et la date de l'état des comptes imprimé.
             ParametresCherchent = true,
+            // Règle d'interface du 09/12/2026 (conv-2427) : l'action principale sur des lignes cochées se confirme par une question.
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Approvisionner"] = "Confirmez-vous la consignation de {Montant} € sur {lignes} ?",
+                ["Demander une consignation"] = "Confirmez-vous la demande de consignation de {Montant} € sur {lignes} ?",
+                ["Taxer les frais de l'expert"] = "Confirmez-vous la taxation des frais de l'expert sur {lignes} ?",
+                ["Saisir un ordre de paiement"] = "Confirmez-vous l'ordre de paiement sur {lignes} ?",
+                ["Demander le versement d'un acompte"] = "Confirmez-vous la demande de versement d'un acompte sur {lignes} ?",
+                ["Verser un acompte"] = "Confirmez-vous le versement d'un acompte sur {lignes} ?",
+                ["Payer les frais de l'expert"] = "Confirmez-vous le paiement des frais de l'expert sur {lignes} ?",
+                ["Déconsigner"] = "Confirmez-vous la déconsignation sur {lignes} ?",
+                ["Créer une écriture"] = "Confirmez-vous l'écriture sur {lignes} ?",
+            },
             Rang = 5,
             // Le solde du compte à la date d'arrêté (m_RemplirLsv :478-484 : crédits RCI, RCC, CREDIT moins débits DECONS, PFE*, VA, DEBIT).
             Etats = EtatsEcran.Trois("Débiteur", "Créditeur", "Soldé"),
             EtatsGestes = new Dictionary<string, string[]>
             {
-                ["Approvisionner"] = ["AFaire", "EnCours", "Validee"], ["Visualiser le compte"] = ["AFaire", "EnCours", "Validee"],
+                ["Approvisionner"] = ["AFaire", "EnCours", "Validee"], ["Demander une consignation"] = ["AFaire", "EnCours", "Validee"],
+                ["Taxer les frais de l'expert"] = ["AFaire", "EnCours", "Validee"], ["Saisir un ordre de paiement"] = ["AFaire", "EnCours", "Validee"],
+                ["Demander le versement d'un acompte"] = ["AFaire", "EnCours", "Validee"], ["Verser un acompte"] = ["AFaire", "EnCours", "Validee"],
+                ["Payer les frais de l'expert"] = ["AFaire", "EnCours", "Validee"], ["Déconsigner"] = ["AFaire", "EnCours", "Validee"],
+                ["Créer une écriture"] = ["AFaire", "EnCours", "Validee"],
+                ["Visualiser le compte"] = ["AFaire", "EnCours", "Validee"],
                 ["Imprimer l'état des comptes"] = ["AFaire", "EnCours", "Validee"],
             },
             // cboTypeExpertise (:522-530) : « Expertises » (MSINS_TYPE_MESURE LIKE 'EXP%') ou « Autres ».
@@ -87,6 +118,37 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
                     "procédure de l'opération est écrit avec elle. Plusieurs comptes cochés : une consignation par compte, chacune refusée en rouge " +
                     "si elle ne passe pas (une partie introuvable dans l'instance de la mesure).", false,
                     "Consignation", "Partie", "Montant", "Date", "Mode de paiement", "Payeur", "Banque du tireur", "N° de titre", "Libellé", "Éditer le reçu"),
+                Marche("Demander une consignation", "La demande initiale (DCI, une seule par mesure et par partie) ou complémentaire (DCC) adressée à une " +
+                    "partie de l'instance : le montant (non nul), la date et la date limite (aujourd'hui et dans 15 jours par défaut), « Acquittée ». " +
+                    "Une demande complémentaire alors que les demandes de la partie ne sont pas couvertes par ses consignations se confirme en " +
+                    "cochant « Confirmer malgré les demandes non acquittées ». Plusieurs comptes cochés : une demande par compte.", false,
+                    "Consignation", "Partie", "Montant", "Date", "Date limite", "Acquittée", "Confirmer malgré les demandes non acquittées"),
+                Marche("Taxer les frais de l'expert", "La taxation des frais de l'expert (frmTaxation) : l'expert (le premier actif de la mesure par " +
+                    "défaut), la date, le TTC (par défaut les consignations reçues moins les taxations déjà faites), la TVA (19,6 % avant 2014, 20 % " +
+                    "ensuite, si elle n'est pas saisie). Elle s'écrit TAXESUP, TAXEINF ou TAXEEGA selon que les taxations dépassent, n'atteignent pas " +
+                    "ou égalent les consignations reçues.", false, "Expert", "Montant", "TVA", "Date"),
+                Marche("Saisir un ordre de paiement", "L'ordre fait à une partie de payer l'expert (frmOrdrePaiement) : la partie, l'expert, la date, " +
+                    "le montant (par défaut ce qui manque aux consignations pour payer les frais taxés). Au-delà, RIG v2 demande confirmation : cochez " +
+                    "« Confirmer le dépassement ».", false, "Partie", "Expert", "Montant", "Date", "Confirmer le dépassement"),
+                Marche("Demander le versement d'un acompte", "La demande de versement d'un acompte à l'expert (frmDVA) : l'expert, la date, le " +
+                    "montant. Au-delà du solde du compte, cochez « Confirmer le dépassement ». L'acompte se verse ensuite depuis la demande, dans " +
+                    "« Écritures des comptes d'expertises ».", false, "Expert", "Montant", "Date", "Confirmer le dépassement"),
+                Marche("Verser un acompte", "L'acompte versé à l'expert (frmMIAcompteExpert, VA) : l'expert, la date, le montant (le solde du compte " +
+                    "par défaut), le libellé, le payeur, sa banque, le titre, le mode, sur la banque d'expertise par défaut. Au-delà du solde, cochez " +
+                    "« Confirmer le dépassement ».", false, "Expert", "Montant", "Date", "Libellé", "Payeur", "Banque du tireur", "N° de titre",
+                    "Mode de paiement", "Confirmer le dépassement"),
+                Marche("Payer les frais de l'expert", "Le paiement des frais taxés de l'expert (frmMIAcompteExpert, PFE) : comme un acompte ; le " +
+                    "montant par défaut est ce qui reste des frais taxés après les acomptes et paiements, au plus le solde. Au-delà du solde ou des " +
+                    "frais taxés, cochez « Confirmer le dépassement ».", false, "Expert", "Montant", "Date", "Libellé", "Payeur", "Banque du tireur",
+                    "N° de titre", "Mode de paiement", "Confirmer le dépassement"),
+                Marche("Déconsigner", "La déconsignation rendue à une partie (frmMIDeconsignation, DECONS) : la partie, la date, le montant (par " +
+                    "défaut les consignations moins les frais taxés et les déconsignations, au plus le solde), le libellé, le payeur, sa banque, le " +
+                    "titre, sur la banque par défaut. Au-delà du solde, ou du solde après paiement des frais taxés, cochez « Confirmer le " +
+                    "dépassement ».", false, "Partie", "Montant", "Date", "Libellé", "Payeur", "Banque du tireur", "N° de titre", "Confirmer le dépassement"),
+                Marche("Créer une écriture", "Une autre écriture au débit ou au crédit du compte (frmExpAutres) : le sens, la date, le montant, le " +
+                    "libellé, le payeur, sa banque, le titre, la banque d'expertise (par son code ; la banque par défaut sinon), le mode. Le compte " +
+                    "général EXPERTISE ne reçoit que ce geste.", false, "Sens", "Montant", "Date", "Libellé", "Payeur", "Banque du tireur", "N° de titre",
+                    "Banque d'expertise", "Mode de paiement"),
                 Marche("Éditions", "« Imprimer l'état des comptes » : l'état des comptes cochés arrêté à la date (Expresso_Expertises.rpt) ; " +
                     "« Visualiser le compte » : les écritures du compte et ses experts (MesureEtatCompte.rpt). Posés dans la file des éditions.", false),
             ],
@@ -98,6 +160,75 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
                 Ligne("Mesure 2026MES0004 · instance 2026R00178", "Êta c/ Thêta · solde 800,00 € créditeur", "Autres mesures", "EnCours"),
                 Ligne("Expertise 2026EXP0025 · instance 2026R00240", "Iota c/ Kappa · solde 2 000,00 € créditeur", "Expertises", "EnCours"),
                 Ligne("Expertise 2026EXP0031 · instance 2026R00262", "Lambda c/ Mu · solde 0,00 €", "Expertises", "Validee"),
+            ],
+        },
+
+        // ---- Écritures des comptes d'expertises : les trois cadres de la gestion du compte d'une mesure (CLI_FACTURATION\frmMesureInstruction.frm
+        // m_remplirLvw :886-1078) et leurs menus (lvwDC_MouseDown :1172-1287, lvwOP_MouseDown :1305-1325, lvwRC_MouseDown :1357-1510) : réceptionner
+        // une ou deux demandes de consignation (m_lancerRC « CreAssist »), verser l'acompte demandé (mnuCreatAcompte), modifier (le double clic de
+        // chaque cadre) ou supprimer une écriture (m_SupprimerLigne :2123-2159).
+        new DescripteurEcran
+        {
+            Code = "PROC_EXPERTECRITURES", Titre = "Écritures des comptes d'expertises", Sujet = "écritures des comptes d'expertises",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un numéro d'expertise, d'instance, un nom…",
+            Criteres = ["N° d'expertise", "N° d'instance"],
+            Valider = "Réceptionner la consignation",
+            Gestes = ["Réceptionner la consignation", "Verser l'acompte", "Modifier l'écriture", "Supprimer l'écriture"],
+            Parametres =
+            [
+                Champ.Texte("Partie"), Champ.Texte("Expert"), Champ.Montant("Montant"), Champ.Montant("TVA"), Champ.Date("Date"), Champ.Date("Date limite"),
+                Champ.Case("Acquittée"), Champ.Liste("Sens", "Débit", "Crédit"), Champ.Liste("Mode de paiement", ModesConsignation), Champ.Texte("Payeur"),
+                Champ.Texte("Banque du tireur"), Champ.Texte("N° de titre"), Champ.Texte("Libellé"), Champ.Texte("Banque d'expertise"),
+                Champ.Case("Éditer le reçu"), Champ.Case("Confirmer le dépassement"),
+            ],
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Réceptionner la consignation"] = "Confirmez-vous la réception de la consignation de {lignes} ?",
+                ["Verser l'acompte"] = "Confirmez-vous le versement de l'acompte de {lignes} ?",
+                ["Modifier l'écriture"] = "Confirmez-vous la modification de {lignes} ?",
+                // m_SupprimerLigne :2132 : « Confirmez-vous la suppression de cette ligne ? ».
+                ["Supprimer l'écriture"] = "Confirmez-vous la suppression de {lignes} ?",
+            },
+            Rang = 5,
+            Etats = EtatsEcran.Trois("À consigner", "Enregistrée", "Pointée"),
+            EtatsGestes = new Dictionary<string, string[]>
+            {
+                // Une demande acquittée n'a plus « Réceptionner » (lvwDC_MouseDown :1237, :1273) ; une écriture pointée ne se modifie ni ne se supprime
+                // (BloquerModif, lvwRC_MouseDown :1376-1490).
+                ["Réceptionner la consignation"] = ["AFaire"], ["Verser l'acompte"] = ["EnCours"],
+                ["Modifier l'écriture"] = ["AFaire", "EnCours"], ["Supprimer l'écriture"] = ["AFaire", "EnCours"],
+            },
+            Groupes = ["Demandes de consignation", "Taxations, ordres et demandes d'acompte", "Écritures du compte"],
+            Sections =
+            [
+                Marche("Critères", "Le numéro d'expertise (complété comme dans RIG v2 : « 01E26011 » -> 2001E26011 ; plusieurs, séparés par « ; ») ou " +
+                    "d'instance : toutes les écritures de ces comptes, dans l'ordre du compte. RIG v2 ouvre la gestion d'UN compte : sans critère, " +
+                    "aucune ligne.", true, "N° d'expertise", "N° d'instance"),
+                Marche("Réceptionner la consignation", "Sur une ou deux demandes de consignation du même type et non acquittées : la consignation " +
+                    "initiale (RCI) ou complémentaire (RCC) reçue, liée aux demandes ; la partie de la demande, le montant qui leur manque, la date du " +
+                    "jour et la banque d'expertise par défaut, sauf saisie. « Acquittée » se recalcule : une demande est acquittée quand elle a reçu " +
+                    "exactement son montant. Plusieurs mesures cochées : une réception par mesure.", false,
+                    "Partie", "Montant", "Date", "Mode de paiement", "Payeur", "Banque du tireur", "N° de titre", "Libellé", "Éditer le reçu"),
+                Marche("Verser l'acompte", "Sur une demande de versement d'acompte (DVA) : l'acompte versé à l'expert (VA), lié à la demande, de son " +
+                    "montant et pour son expert sauf saisie. Au-delà du solde du compte, cochez « Confirmer le dépassement ».", false,
+                    "Expert", "Montant", "Date", "Mode de paiement", "Payeur", "Banque du tireur", "N° de titre", "Libellé", "Confirmer le dépassement"),
+                Marche("Modifier l'écriture", "Les champs saisis remplacent ceux de l'écriture ; un champ laissé vide garde sa valeur. Selon le type : " +
+                    "la partie, la date limite et « Acquittée » d'une demande ; l'expert et la TVA d'une taxation (recalculée si le montant change) ; " +
+                    "le sens et la banque d'expertise d'une autre écriture. Une écriture pointée ne se modifie pas.", false,
+                    "Partie", "Expert", "Montant", "TVA", "Date", "Date limite", "Acquittée", "Sens", "Mode de paiement", "Payeur", "Banque du tireur",
+                    "N° de titre", "Libellé", "Banque d'expertise", "Confirmer le dépassement"),
+                Marche("Supprimer l'écriture", "L'écriture est effacée du compte ; son évènement de procédure reste, détaché, comme dans RIG v2. Refusée " +
+                    "si une autre écriture la désigne (une réception liée à la demande, un acompte lié à sa demande) ou si elle est pointée.", false),
+            ],
+            Lignes =
+            [
+                Ligne("Demande de consignation initiale du 02/08/2026 · 400,00 €", "expertise 2026EXP0012 · Alpha Bâtiment · à consigner avant le 17/08/2026 · reçu 0,00 € · DCI", "Demandes de consignation", "AFaire"),
+                Ligne("Demande de consignation complémentaire du 01/09/2026 · 300,00 €", "expertise 2026EXP0012 · Alpha Bâtiment · acquittée · DCC", "Demandes de consignation", "EnCours"),
+                Ligne("Taxation des frais du 15/10/2026 · 650,00 €", "expertise 2026EXP0012 · expert : M. Expert · TVA 108,33 € · TAXEINF", "Taxations, ordres et demandes d'acompte", "EnCours"),
+                Ligne("Demande de versement d'acompte du 20/10/2026 · 200,00 €", "expertise 2026EXP0012 · expert : M. Expert · DVA", "Taxations, ordres et demandes d'acompte", "EnCours"),
+                Ligne("Consignation complémentaire du 05/09/2026 · 300,00 €", "expertise 2026EXP0012 · Alpha Bâtiment · titre 0045871 · non pointée · RCC", "Écritures du compte", "EnCours"),
+                Ligne("Acompte versé du 25/10/2026 · 200,00 €", "expertise 2026EXP0012 · Expert : M. Expert · pointée « REL10 » · VA", "Écritures du compte", "Validee", 0),
             ],
         },
 
@@ -443,6 +574,86 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
                     { Valeurs = ["Compte", "410", "21900.00", "", "", "", "68,3 %", ""] },
                 Ligne("Divers", "Répartition des ventes · 190 articles · 7 600,00 €", "Ventes", "EnCours") with
                     { Valeurs = ["Divers", "190", "7600.00", "", "", "", "31,7 %", ""] },
+            ],
+        },
+
+        // ---- Statistiques internes (frmStatInternes.frm cmdImprimer_Click :199-214 et ses quatre volets).
+        new DescripteurEcran
+        {
+            Code = "PROC_STATINTERNES", Titre = "Statistiques internes", Sujet = "statistiques internes",
+            Forme = FormeEcran.Etat,
+            Parametres = [Champ.Periode("Période"), Champ.Liste("Statistique", StatistiquesInternes), Champ.Liste("Niveau", "1", "2", "3", "4")],
+            Colonnes = ["Rubrique", "Ligne", "Valeur", "Détail"],
+            Gestes = ["Visualiser"],
+            Recherche = "Rechercher une ligne…",
+            Criteres = ["Période", "Statistique", "Niveau"],
+            Valider = "Visualiser",
+            ParametresCherchent = true,
+            Rang = 5,
+            Etats = EtatsEcran.Trois("Néant", "Compté", "Ventilé par tranches"),
+            Groupes = StatistiquesInternes,
+            Sections =
+            [
+                Marche("Critères", "La période (aujourd'hui par défaut ; « La date de début ne peut pas être supérieure à la date de fin »), l'une des " +
+                    "quatre statistiques de RIG v2 et, pour les ouvertures par activité, le niveau NAF (1 à 4).", true, "Période", "Statistique", "Niveau"),
+                Marche("Édition", "La statistique de la période, posée dans la file des éditions (Expresso_StatInternes.rpt, Expresso_StatInternesJCOP.rpt, " +
+                    "Expresso_StatWeb.rpt ; les ouvertures par activité en deux états, par salariés puis par chiffre d'affaires).", false),
+            ],
+            Lignes =
+            [
+                Ligne("Affaires enrôlées", "Statistiques judiciaires · 412", "Statistiques internes", "EnCours") with
+                    { Valeurs = ["Statistiques judiciaires", "Affaires enrôlées", "412", ""] },
+                Ligne("Ouvertures de procédures RJ", "Procédures collectives · 38", "Statistiques internes", "EnCours") with
+                    { Valeurs = ["Procédures collectives", "Ouvertures de procédures RJ", "38", ""] },
+                Ligne("Mises au rôle", "Statistiques IP · 0", "Statistiques internes", "AFaire") with
+                    { Valeurs = ["Statistiques IP", "Mises au rôle", "0", ""] },
+                Ligne("40a - Assignation en redressement", "JC · 12", "Répartition des JC et OP", "EnCours") with
+                    { Valeurs = ["JC", "40a - Assignation en redressement", "12", ""] },
+                Ligne("Ouvertures RJ", "Ouvertures · 38", "Statistiques web", "Validee") with
+                    { Valeurs = ["Ouvertures", "Ouvertures RJ", "38", "CA < 153 : 30 · CA 153-763 : 6 · CA 763-3049 : 2 · CA ≥ 3049 : 0"] },
+                Ligne("47.11 - Commerce de détail", "Par nombre de salariés · 5", "Ouvertures par activité", "Validee") with
+                    { Valeurs = ["Par nombre de salariés", "47.11 - Commerce de détail", "5", "tranche 1 : 3 · tranche 2 : 2 · tranche 3 : — · tranche 4 : — · tranche 5 : —"] },
+            ],
+        },
+
+        // ---- Vérification de la base (frmSupervisionBase.frm cmdLancer_Click :154-187, m_RemplirCrystal :345-469 et ses dix contrôles,
+        // m_Trou_Facturation :471-605, m_Point_Factures :606-1240).
+        new DescripteurEcran
+        {
+            Code = "PROC_VERIFBASE", Titre = "Vérification de la base", Sujet = "contrôles de la base",
+            Forme = FormeEcran.Etat,
+            Parametres = [Champ.Periode("Période")],
+            Colonnes = ["N°", "Nature", "Contrôle", "Succès", "Résultat", "Requête"],
+            Gestes = ["Imprimer"],
+            Recherche = "Rechercher un contrôle…",
+            Criteres = ["Période"],
+            Valider = "Imprimer",
+            ParametresCherchent = true,
+            Rang = 5,
+            Etats = EtatsEcran.Trois("À vérifier", "Information", "Conforme"),
+            Groupes = ["Factures", "Articles utilisés"],
+            Sections =
+            [
+                Marche("Période", "La vérification du 1er janvier de l'année à aujourd'hui par défaut (« La plage de date sélectionnée n'est pas " +
+                    "valide » si la fin précède le début) ; les factures des millésimes de l'année du début et de l'année de la fin.", true, "Période"),
+                Marche("Édition", "Les dix contrôles de RIG v2 (numéros manquants, factures et avoirs, factures non comptabilisées et leurs journées, " +
+                    "factures à zéro, sans articles, lignes non utilisées pour la TVA, lignes tarifées, palmarès des articles, quantités facturées), " +
+                    "posés dans la file des éditions (Expresso_SupervisionBase.rpt).", false),
+            ],
+            Lignes =
+            [
+                Ligne("Recherche Numéros facture manquants", "FACTURE · 2 trouvés", "Factures", "AFaire") with
+                    { Valeurs = ["1", "FACTURE", "Recherche Numéros facture manquants", "Info", "Année : 26\nManque Facture(s) : \n412; 418 - Soit 2 Facture(s)\n - Soit au total : 2 facture(s)", "Traitement VB dans frmSupervisionBase.m_Trou_Facturation"] },
+                Ligne("Nombre de factures et d'avoirs", "FACTURE · information", "Factures", "EnCours") with
+                    { Valeurs = ["2", "FACTURE", "Nombre de factures et d'avoirs", "Info", "Année : 26 - Au total 420 facture(s) \ndont 6 facture(s) d'avoir et 414 facture(s) de doit.", "Traitement VB dans frmSupervisionBase.m_Point_Factures"] },
+                Ligne("Nombre de facture(s) non comptabilisée(s)", "FACTURE · 0 trouvé", "Factures", "Validee") with
+                    { Valeurs = ["3", "FACTURE", "Nombre de facture(s) non comptabilisée(s)", "Info", "Année : 26 - 0 factures.\nSoit au total : 0 facture(s)", ""] },
+                Ligne("Liste des factures à zéro", "FACTURE · 1 trouvé", "Factures", "AFaire") with
+                    { Valeurs = ["5", "FACTURE", "Liste des factures à zéro", "Info", "Année : 26 - 1 facture(s)\nSoit facture(s) : 425 du 12/03/2026", ""] },
+                Ligne("Lignes articles non utilisées pour la Tva", "ARTICLE_UTILISE · 0 trouvé", "Articles utilisés", "Validee") with
+                    { Valeurs = ["7", "ARTICLE_UTILISE", "Lignes articles non utilisées pour la Tva", "Info", "- Année : 26 - 0  lignes de Facture(s) non utilisée(s).\nSoit les journées", ""] },
+                Ligne("Palmarés des 10 meilleurs Articles", "ARTICLE_UTILISE · information", "Articles utilisés", "EnCours") with
+                    { Valeurs = ["9", "ARTICLE_UTILISE", "Palmarés des 10 meilleurs Articles", "Info", "- Année : 26 -  Soit les Articles : \nKBIS -- 310\nDCA -- 120", ""] },
             ],
         },
 

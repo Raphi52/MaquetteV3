@@ -39,11 +39,13 @@ message: Cette écriture n'est pas pointée.
 erreur: ligne 2626061 = Cette écriture n'est pas pointée.
 ---
 # 6. L'état de rapprochement de CDC26 arrêté au 30/06/2001 : comptable = crédits 1500 + 200 - débits 600 + 200 + 2000 = -1 100 ; relevé = bancaire
-# (-600, la VA pointée) + débits non pointés (2200) - crédits non pointés (1500 + 200 + 300 + 50 + 10) = -460 ; 4 écritures non pointées à l'arrêté.
+# (-600, la VA pointée) + débits non pointés - crédits non pointés de la banque, SANS date (GetSoldeExpertises :224-266) : débits 2200 + ceux que
+# PROC_EXPERTCOMPTES.gestes et PROC_EXPERTECRITURES.gestes ont écrits sur 2001E26015 (VA 250, PFE 300, VA 200) = 2950 ; crédits 1500 + 200 + 300
+# + 50 + 10 + les consignations de 2001E26015 (1000, 350, 50) = 3460 ; -600 + 2950 - 3460 = -1 110 ; 4 écritures non pointées à l'arrêté.
 geste: Agir Éditer l'état de rapprochement
 ids: 2626061
 valeur: Banque = CDC26
 valeur: Mois de l'état = 2001-06-15
 resultat: fait
-message: État de rapprochement des expertises de la banque CDC26 arrêté au 30/06/2001 : solde comptable -1 100,00 €, solde du relevé -460,00 €, 4 écritures ; placé dans la file des éditions.
+message: État de rapprochement des expertises de la banque CDC26 arrêté au 30/06/2001 : solde comptable -1 100,00 €, solde du relevé -1 110,00 €, 4 écritures ; placé dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'ETAT DE RAPPROCHEMENTDES EXPERTISES%BANQUE CDC26' => 1

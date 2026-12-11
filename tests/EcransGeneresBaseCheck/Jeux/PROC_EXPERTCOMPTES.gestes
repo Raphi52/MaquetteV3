@@ -79,3 +79,257 @@ ids: 2626011,2626012
 valeur: Arrêté au = 2001-12-31
 resultat: fait
 message: Etat des comptes d'expertises arrêté au 31/12/2001 : 2 comptes, solde 1 200,00 €, placé dans la file des éditions.
+---
+# 10. Demander une consignation sans montant ni partie (frmDemConsign.frm cmdValider_Click :289-310) : les deux champs en rouge. Jumeau accepté : bloc 11.
+geste: Agir Demander une consignation
+ids: 2626011
+resultat: refuse
+message: Veuillez saisir un montant valide ; Veuillez selectionner une partie valide.
+erreur: Montant = Veuillez saisir un montant valide
+erreur: Partie = Veuillez selectionner une partie valide
+---
+# 11. La demande initiale de 1 000 à ALPHA sur 2001E26011 (m_CreateDC :503-525) : COMPTE_MESURE DCI, date limite dans 15 jours par défaut
+#     (Form_Activate :386-388), non acquittée ; puis l'évènement EXDCI (m_CreateDC rend « C » :526, que m_GererEP traite).
+geste: Agir Demander une consignation
+ids: 2626011
+valeur: Partie = ALPHA
+valeur: Montant = 1000
+valeur: Date = 2001-07-02
+resultat: fait
+contient: Demande de consignation initiale de 1 000,00 € à M. ALPHA sur la mesure 2001E26011, à consigner avant le
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCI' AND CPTME_MONTANT_TTC = 1000 AND CPTME_ID_PRT = 2626031 AND CPTME_ACQUITTE = 0 AND CONVERT(date, CPTME_DATE) = '20010702' AND DATEDIFF(day, GETDATE(), CPTME_DATE_LIMITE) = 15 => 1
+contient: (évènement EXDCI).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e INNER JOIN v2.COMPTE_MESURE AS c ON c.CPTME_ID_CPTME = e.EVNPR_ID_CPTME WHERE c.CPTME_TYPE_OPERATION = 'DCI' AND c.CPTME_ID_MSINS = 2626011 AND e.EVNPR_CODE_EVE_PRO = 'EXDCI' AND e.EVNPR_TEXTE = 'Le 02/07/2001, demande de consignation initiale' AND e.EVNPR_DATE = '20010702' => 1
+---
+# 12. Une seconde demande initiale pour la même mesure et la même partie : refusée en rouge (m_RefusDCI :498-500). Jumeau accepté : bloc 11.
+geste: Agir Demander une consignation
+ids: 2626011
+valeur: Partie = ALPHA
+valeur: Montant = 50
+resultat: refuse
+message: Il existe déjà une demande de consignation pour cette mesure et cette partie.
+erreur: Partie = Il existe déjà une demande de consignation pour cette mesure et cette partie.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCI' => 1
+---
+# 13. Une demande complémentaire de 2 000 à ALPHA, limite au 01/08/2001 : ses demandes (1 000) sont couvertes par ses consignations (1 500 + 300),
+#     elle part sans confirmation (m_VerifAcquittees :553-583).
+geste: Agir Demander une consignation
+ids: 2626011
+valeur: Consignation = Complémentaire
+valeur: Partie = ALPHA
+valeur: Montant = 2000
+valeur: Date limite = 2001-08-01
+resultat: fait
+message: Demande de consignation complémentaire de 2 000,00 € à M. ALPHA sur la mesure 2001E26011, à consigner avant le 01/08/2001 (évènement EXDCC).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' AND CPTME_MONTANT_TTC = 2000 AND CONVERT(date, CPTME_DATE_LIMITE) = '20010801' => 1
+---
+# 14. Une autre demande complémentaire : les demandes d'ALPHA (3 000) dépassent ses consignations (1 800), RIG v2 demande confirmation (:330-333) ;
+#     sans la case, refusée en rouge sur elle. Jumeau accepté : bloc 15.
+geste: Agir Demander une consignation
+ids: 2626011
+valeur: Consignation = Complémentaire
+valeur: Partie = ALPHA
+valeur: Montant = 500
+resultat: refuse
+message: Les demande de consignation précédentes concernant cette partie ne sont pas acquittées. Confirmez-vous la création d'une nouvelle demande de consignation ? Cochez « Confirmer malgré les demandes non acquittées ».
+erreur: Confirmer malgré les demandes non acquittées = Les demande de consignation précédentes concernant cette partie ne sont pas acquittées. Confirmez-vous la création d'une nouvelle demande de consignation ? Cochez « Confirmer malgré les demandes non acquittées ».
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' => 1
+---
+# 15. La même, confirmée et cochée « Acquittée » : écrite.
+geste: Agir Demander une consignation
+ids: 2626011
+valeur: Consignation = Complémentaire
+valeur: Partie = ALPHA
+valeur: Montant = 500
+valeur: Date limite = 2001-08-15
+valeur: Acquittée = oui
+valeur: Confirmer malgré les demandes non acquittées = oui
+resultat: fait
+message: Demande de consignation complémentaire de 500,00 € à M. ALPHA sur la mesure 2001E26011, à consigner avant le 15/08/2001 (évènement EXDCC).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' AND CPTME_MONTANT_TTC = 500 AND CPTME_ACQUITTE = 1 => 1
+---
+# LES AUTRES BOUTONS DE LA GESTION DU COMPTE (frmMesureInstruction.frm :771-843), sur 2001E26015 (2626015) : au départ les demandes DCI 400 et
+# DCC 300 de PROC_EXPERTCOMPTES.sql, aucun crédit ni débit (solde 0), les experts EXPERT DEUX (inactif) et EXPERT TROIS (actif). Les écritures
+# écrites ici prennent les identifiants 2626089 et suivants (MAX + 1 après 2626088, la DCC du bloc 15) : PROC_EXPERTECRITURES.gestes les vise.
+# 16. Taxer sans montant alors que rien n'est consigné : le montant proposé (consignations moins taxations, :1987-1991) est 0, « Veuillez saisir
+#     un montant valide » en rouge (frmTaxation.frm CmdValider_Click :224-249). Jumeau accepté : bloc 17.
+geste: Agir Taxer les frais de l'expert
+ids: 2626015
+resultat: refuse
+message: Veuillez saisir un montant valide
+erreur: Montant = Veuillez saisir un montant valide
+---
+# 17. Taxer 600 le 10/09/2001 : l'expert actif (EXPERT TROIS), la TVA à 19,6 % avant 2014 (600 x 0,196 / 1,196 = 98,33, :397-408), TAXESUP (les
+#     taxations dépassent les consignations, m_Create :335-366) ; l'évènement EXORDOTAXE (« ordonnance de taxe »).
+geste: Agir Taxer les frais de l'expert
+ids: 2626015
+valeur: Montant = 600
+valeur: Date = 2001-09-10
+resultat: fait
+message: Taxation des frais de 600,00 € sur la mesure 2001E26015 (TAXESUP, M. EXPERT TROIS) le 10/09/2001, évènement EXORDOTAXE.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626089 AND CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'TAXESUP' AND CPTME_MONTANT_TTC = 600 AND CPTME_MONTANT_TVA = 98.33 AND CPTME_ID_PRTCP = 2626043 AND CPTME_ID_PRT IS NULL AND CONVERT(date, CPTME_DATE) = '20010910' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 2626015 AND EVNPR_ID_CPTME = 2626089 AND EVNPR_CODE_EVE_PRO = 'EXORDOTAXE' AND EVNPR_TEXTE = 'Le 10/09/2001, ordonnance de taxe' AND EVNPR_TYPE_EVE_PRO = 'E' AND EVNPR_SURVENU = 1 => 1
+---
+# 18. Un ordre de paiement sans partie (frmOrdrePaiement.frm CmdValider_Click :226-263) : la partie en rouge. Jumeau accepté : bloc 19.
+geste: Agir Saisir un ordre de paiement
+ids: 2626015
+resultat: refuse
+message: Veuillez selectionner une partie valide
+erreur: Partie = Veuillez selectionner une partie valide
+---
+# 19. L'ordre fait à GAMMA, le 11/09/2001 : le montant proposé = taxations 600 - consignations 0 - ordres 0 (:2019-2023) ; OP, la partie et
+#     l'expert (m_Create :352-379) ; OP n'a pas d'évènement dans RIG_DEV.
+geste: Agir Saisir un ordre de paiement
+ids: 2626015
+valeur: Partie = GAMMA
+valeur: Date = 2001-09-11
+resultat: fait
+message: Ordre de paiement de 600,00 € sur la mesure 2001E26015 (OP, Mme GAMMA) le 11/09/2001.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626090 AND CPTME_TYPE_OPERATION = 'OP' AND CPTME_MONTANT_TTC = 600 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_PRTCP = 2626043 => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_CPTME = 2626090 => 0
+---
+# 20. Un second ordre de 100 : consignations 0 + ordres 600 + 100 dépassent les taxations 600, RIG v2 demande confirmation ; sans la case,
+#     refusé en rouge sur elle. Jumeau accepté : bloc 19 (600, à la borne).
+geste: Agir Saisir un ordre de paiement
+ids: 2626015
+valeur: Partie = GAMMA
+valeur: Montant = 100
+resultat: refuse
+message: Le montant saisi est supérieur au montant nécessaire pour payer les frais taxés. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+erreur: Confirmer le dépassement = Le montant saisi est supérieur au montant nécessaire pour payer les frais taxés. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+---
+# 21. Par lot, deux comptes : la demande de versement d'un acompte de 200 à EXPERT UN (frmDVA.frm m_Create :319-339) est écrite sur 2001E26011
+#     (solde 1 210) avec l'évènement EXDVA ; 2001E26015 n'a pas cet expert : sa ligne en rouge.
+geste: Agir Demander le versement d'un acompte
+ids: 2626011,2626015
+valeur: Expert = EXPERT UN
+valeur: Montant = 200
+valeur: Date = 2001-09-12
+resultat: fait
+message: Demande de versement d'acompte de 200,00 € sur la mesure 2001E26011 (DVA, M. EXPERT UN) le 12/09/2001, évènement EXDVA. 1 ligne refusée, en rouge.
+erreur: ligne 2626015 = « EXPERT UN » n'est pas un expert de la mesure 2001E26015 : Mme EXPERT DEUX, M. EXPERT TROIS.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626091 AND CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DVA' AND CPTME_ID_PRTCP = 2626041 => 1
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'DVA' => 0
+---
+# 22. La demande d'acompte de 200 à EXPERT DEUX sur 2001E26015 : au-delà du solde (0), « Confirmez-vous ? » (frmDVA.frm :206-236). Jumeau : bloc 23.
+geste: Agir Demander le versement d'un acompte
+ids: 2626015
+valeur: Expert = EXPERT DEUX
+valeur: Montant = 200
+resultat: refuse
+message: Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+erreur: Confirmer le dépassement = Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+---
+# 23. La même, confirmée : DVA 2626092 à EXPERT DEUX (inactif, mais choisi), évènement EXDVA.
+geste: Agir Demander le versement d'un acompte
+ids: 2626015
+valeur: Expert = Mme EXPERT DEUX
+valeur: Montant = 200
+valeur: Date = 2001-09-12
+valeur: Confirmer le dépassement = oui
+resultat: fait
+message: Demande de versement d'acompte de 200,00 € sur la mesure 2001E26015 (DVA, Mme EXPERT DEUX) le 12/09/2001, évènement EXDVA.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626092 AND CPTME_TYPE_OPERATION = 'DVA' AND CPTME_MONTANT_TTC = 200 AND CPTME_ID_PRTCP = 2626042 => 1
+---
+# 24. Une consignation initiale de 1 000 reçue de GAMMA le 15/09/2001 (Approvisionner), pour donner un solde au compte : 2626093.
+geste: Agir Approvisionner
+ids: 2626015
+valeur: Partie = GAMMA
+valeur: Montant = 1000
+valeur: Date = 2001-09-15
+resultat: fait
+message: Compte de la mesure 2001E26015 approvisionné : consignation initiale de 1 000,00 € reçue de Mme GAMMA le 15/09/2001 (évènement EXRCI).
+---
+# 25. Un acompte de 250 versé à l'expert actif le 20/09/2001 (frmMIAcompteExpert.frm m_Create :528-564) : VA sur la banque par défaut CDC26, le
+#     payeur, le titre, le mode chèque ; l'évènement EXVA. Solde 1 000 - 250 = 750. Jumeau refusé : bloc 33.
+geste: Agir Verser un acompte
+ids: 2626015
+valeur: Montant = 250
+valeur: Date = 2001-09-20
+valeur: Payeur = GREFFE
+valeur: N° de titre = VA26
+resultat: fait
+message: Acompte versé de 250,00 € sur la mesure 2001E26015 (VA, M. EXPERT TROIS) le 20/09/2001, évènement EXVA.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626094 AND CPTME_TYPE_OPERATION = 'VA' AND CPTME_MONTANT_TTC = 250 AND CPTME_ID_PRTCP = 2626043 AND CPTME_ID_BANQU = 2626051 AND CPTME_NOM_TIREUR = 'GREFFE' AND CPTME_NUM_TITRE = 'VA26' AND CPTME_MODE_PAIEMENT = 'CH' AND CPTME_ID_CPTME_LIE IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_CPTME = 2626094 AND EVNPR_CODE_EVE_PRO = 'EXVA' AND EVNPR_TEXTE = 'Le 20/09/2001, versement d''un acompte' => 1
+---
+# 26. Payer les frais de l'expert sans montant, par virement : le montant proposé = taxations 600 - acomptes 250 - paiements 0 = 350, au plus le
+#     solde 750 (:1895-1903) ; PFE, sans évènement dans RIG_DEV. Solde 400.
+geste: Agir Payer les frais de l'expert
+ids: 2626015
+valeur: Date = 2001-09-21
+valeur: Mode de paiement = VI - Virement
+resultat: fait
+message: Paiement des frais d'expert de 350,00 € sur la mesure 2001E26015 (PFE, M. EXPERT TROIS) le 21/09/2001.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626095 AND CPTME_TYPE_OPERATION = 'PFE' AND CPTME_MONTANT_TTC = 350 AND CPTME_MODE_PAIEMENT = 'VI' AND CPTME_ID_BANQU = 2626051 => 1
+---
+# 27. Encore 100 : acomptes 250 + paiements 350 + 100 dépassent les frais taxés 600 (le quatrième message de CmdValider_Click :325-340). Jumeau
+#     accepté : bloc 26 (à la borne).
+geste: Agir Payer les frais de l'expert
+ids: 2626015
+valeur: Montant = 100
+resultat: refuse
+message: Le montant saisi ajouté aux acomptes et paiements déjà versés est supérieur au montant des frais taxés. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+erreur: Confirmer le dépassement = Le montant saisi ajouté aux acomptes et paiements déjà versés est supérieur au montant des frais taxés. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+---
+# 28. Déconsigner GAMMA sans montant : consignations 1 000 - taxations 600 - déconsignations 0 = 400, au plus le solde 400 (:1937-1943) ; DECONS
+#     sur la banque par défaut (frmMIDeconsignation.frm m_Create :469-492), l'évènement EXDECONS. Solde 0.
+geste: Agir Déconsigner
+ids: 2626015
+valeur: Partie = GAMMA
+valeur: Date = 2001-09-25
+resultat: fait
+message: Déconsignation de 400,00 € sur la mesure 2001E26015 (DECONS, Mme GAMMA) le 25/09/2001, évènement EXDECONS.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626096 AND CPTME_TYPE_OPERATION = 'DECONS' AND CPTME_MONTANT_TTC = 400 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_BANQU = 2626051 => 1
+---
+# 29. Encore 50 : au-delà du solde (0), « Confirmez-vous ? » (frmMIDeconsignation.frm CmdValider_Click :279-326). Jumeau accepté : bloc 28.
+geste: Agir Déconsigner
+ids: 2626015
+valeur: Partie = GAMMA
+valeur: Montant = 50
+resultat: refuse
+message: Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+erreur: Confirmer le dépassement = Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+---
+# 30. Le compte général EXPERTISE n'a que « Créer une écriture » (Form_Load :868-880 grise les autres boutons) : la taxation est refusée sur
+#     sa ligne. Jumeau accepté : bloc 32.
+geste: Agir Taxer les frais de l'expert
+ids: 2626013
+valeur: Montant = 10
+resultat: refuse
+message: Le compte général EXPERTISE ne reçoit que « Créer une écriture » : RIG v2 n'y permet pas « Taxer les frais de l'expert ».
+erreur: ligne 2626013 = Le compte général EXPERTISE ne reçoit que « Créer une écriture » : RIG v2 n'y permet pas « Taxer les frais de l'expert ».
+---
+# 31. Une écriture sur une banque d'expertise inconnue : le champ en rouge. Jumeau accepté : bloc 32.
+geste: Agir Créer une écriture
+ids: 2626013
+valeur: Banque d'expertise = NULLE26
+valeur: Montant = 10
+resultat: refuse
+message: Aucune banque d'expertise « NULLE26 ».
+erreur: Banque d'expertise = Aucune banque d'expertise « NULLE26 ».
+---
+# 32. Un crédit de 10 sur le compte général, banque CAT26, le 31/12/2001 (frmExpAutres.frm m_Create :480-504) : CREDIT, le libellé, le mode ;
+#     CREDIT n'a pas d'évènement.
+geste: Agir Créer une écriture
+ids: 2626013
+valeur: Sens = Crédit
+valeur: Montant = 10
+valeur: Date = 2001-12-31
+valeur: Libellé = Intérêts 26
+valeur: Banque d'expertise = CAT26
+valeur: Mode de paiement = VI - Virement
+resultat: fait
+message: Écriture au crédit de 10,00 € sur la mesure EXPERTISE (CREDIT) le 31/12/2001.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626097 AND CPTME_ID_MSINS = 2626013 AND CPTME_TYPE_OPERATION = 'CREDIT' AND CPTME_MONTANT_TTC = 10 AND CPTME_ID_BANQU = 2626052 AND CPTME_LIBELLE = 'Intérêts 26' AND CPTME_MODE_PAIEMENT = 'VI' => 1
+---
+# 33. Verser un acompte de 100 sur 2001E26015 : au-delà du solde (0 après le bloc 28), « Confirmez-vous ? » (frmMIAcompteExpert.frm
+#     CmdValider_Click :304-367) ; sans la case, rien n'est écrit (le seul VA du compte reste celui du bloc 25). Jumeau accepté : bloc 25.
+geste: Agir Verser un acompte
+ids: 2626015
+valeur: Montant = 100
+valeur: Date = 2001-09-26
+resultat: refuse
+message: Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+erreur: Confirmer le dépassement = Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'VA' => 1

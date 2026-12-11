@@ -41,9 +41,16 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // l'efface. fix-ok: mesure -- l'Etat n'avait aucun champ rouge : le refus ne s'ecrivait qu'en bas d'ecran (EtatParametresRouges.test.tsx).
   const rouges = useErreurs()
   const jouerGeste = useGeste(d, vue, annoncer)
+  // LES PARAMETRES PROPOSES (lot 26 du plan-0b5d53ce, 11/12/2026) : ce que l'ecrivain propose (ResultatGeste.Propositions, au libelle du
+  // parametre) remplit les parametres restes vides, comme une Saisie (FormeSaisie.tsx, proposer) -- les prix de l'annee que RIG v2 pose dans
+  // ses champs avant d'imprimer le relevé BODACC (FrmReleveBodacc.frm MAJMontantGratuit). Un parametre saisi n'est pas touche.
+  // fix-ok: mesure -- l'Etat ignorait les propositions : les prix n'apparaissaient jamais dans les champs (EtatPropositions.test.tsx).
   const jouer: typeof jouerGeste = async (g, demonstration, apres) => {
     const r = await jouerGeste(g, demonstration, apres)
     rouges.poser(erreursDeChamps(r))
+    const proposes = r?.propositions ?? {}
+    if (Object.keys(proposes).length > 0)
+      poserParametres((avant) => ({ ...avant, ...Object.fromEntries(Object.entries(proposes).filter(([c]) => (avant[c] ?? '').trim() === '')) }))
     return r
   }
 

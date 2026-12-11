@@ -287,6 +287,12 @@ sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
 // PROC_FIBEN et PROC_STAT, retirés le 03/12/2026, que ceux-ci ne reprennent pas).
 sansFiche = [.. sansFiche, "PROC_EXPERTCOMPTES", "PROC_EXPERTERB", "PROC_EXPERTBALANCE", "PROC_GESTBANQEXP", "PROC_EXPERTTRANSFERT", "PROC_BODACCGESTION",
              "PROC_RELVEBOD", "PROC_EDIFIBEN", "PROC_STATS", "PROC_REGENLIGNE"];
+// De même « Vérification de la base » (PROC_VERIFBASE, menu Expresso VERIFBASE, frmLeft.frm:114, frmSupervisionBase.frm) et « Statistiques internes »
+// (PROC_STATINTERNES, menu STATINTERNES, frmLeft.frm:448, frmStatInternes.frm) : ni dossier PROC_* ni fiche.
+sansFiche = [.. sansFiche, "PROC_VERIFBASE", "PROC_STATINTERNES"];
+// De même « Écritures des comptes d'expertises » (PROC_EXPERTECRITURES, lot 26) : les cadres et les menus de la gestion du compte d'une mesure
+// (CLI_FACTURATIONrmMesureInstruction.frm), que le menu Expresso EXPERTCOMPTES ouvre : ni dossier PROC_* ni fiche.
+sansFiche = [.. sansFiche, "PROC_EXPERTECRITURES"];
 
 if (Directory.Exists(fiches))
 {

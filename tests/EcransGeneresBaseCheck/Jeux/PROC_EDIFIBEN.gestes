@@ -17,3 +17,6 @@ valeur: Prix d'un avis PC = 3
 resultat: fait
 message: Transmission de données Fichier FIBEN de février 2001 : 2 avis RCS (fichiers 501 à 503), 1 avis PC (fichiers 71 à 72), 126,00 € ; le rapport est placé dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'février 2001' => 1
+# La colonne GREFFE de l'état : le libellé du greffe (« 38 GRENOBLE » pour 3801 dans RIG v2, frmEDI_FIBEN.frm :317-640, inséré :742) ; le greffe
+# du banc, absent de la liste de RIG v2 : les deux premiers chiffres de son code et sa ville (CODE_GREFFE 9201 « BANC »).
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'février 2001' AND DMNED_PARAMETRE_GENERATION LIKE '%''92 BANC'' AS GREFFE%' => 1
