@@ -1,0 +1,30 @@
+# Les gestes de EcrivainClotureJournaux (« Clôture des journaux », PROC_CLOTJOURNAUX), sur PROC_CLOTJOURNAUX.sql. Source :
+# frmComptaClotureJournaux.frm, cmdFiger_Click (:43-82). Chaque refus a son jumeau accepté.
+#
+# 1. Aucune période cochée (:52-56). Jumeau accepté : bloc 2.
+geste: Agir Clôturer les périodes
+ids:
+resultat: refuse
+message: Veuillez sélectionner au moins une période.
+---
+# 2. La clôture partielle de L23BQ pour février 2011 : ses 4 écritures modifiables passent CLECR_MODIFIABLE = 0 ; celles de mars restent.
+geste: Agir Clôturer les périodes
+ids: L23BQ|2011-02
+resultat: fait
+message: Clôturé : L23BQ · février 2011 (4 écritures). Ces écritures ne sont plus modifiables.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE BETWEEN 2300001 AND 2300004 AND CLECR_MODIFIABLE = 0 => 4
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE BETWEEN 2300007 AND 2300012 AND CLECR_MODIFIABLE = 1 => 6
+---
+# 3. La même période encore : plus rien de modifiable (la ligne a quitté la liste de RIG v2). Jumeau accepté : bloc 2.
+geste: Agir Clôturer les périodes
+ids: L23BQ|2011-02
+resultat: refuse
+message: Cette période n'a plus d'écriture modifiable : relisez la liste.
+erreur: ligne L23BQ|2011-02 = Cette période n'a plus d'écriture modifiable : relisez la liste.
+---
+# 4. Un journal en sommeil (L23SOM) : RIG v2 ne liste que les journaux actifs (Form_Load). Jumeau accepté : bloc 2.
+geste: Agir Clôturer les périodes
+ids: L23SOM|2011-03
+resultat: refuse
+message: Le journal L23SOM n'est plus actif : relisez la liste.
+erreur: ligne L23SOM|2011-03 = Le journal L23SOM n'est plus actif : relisez la liste.
