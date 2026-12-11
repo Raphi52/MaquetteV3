@@ -297,14 +297,16 @@ public static class MenuAccueil
         ]),
         // Lot 45 du plan-0b5d53ce (11/12/2026) : les comptes de tiers d'Expresso -- les trop-perçus des clients divers (TROPPERCU, frmGestTropPercus.frm),
         // les comptes des mandataires (CPTEMANDATAIRE, frmCpteMandataires.frm) et la centralisation des comptes avocats (CENTRAVOC,
-        // FrmCentralisationCOmpteAvocat.frm). Une opération à part : « Banque » a déjà huit écrans, le maximum.
+        // FrmCentralisationCOmpteAvocat.frm). Une opération à part : « Banque » a déjà huit écrans, le maximum. Puis les statistiques des clients divers
+        // (CLIDIVSTATS : les onglets « Stats » et l'export de frmGestClienDivers.frm), « Clients » étant plein à huit.
         new("Comptes de tiers", "compta", "U",
         [
             new("",
             [
                 new("Trop-perçus",            "rembourser ou passer en profit",     "PROC_TROPPERCU"),
                 new("Comptes des mandataires","les comptes PC de chaque tiers payeur","PROC_CPTEMANDATAIRE"),
-                new("Centralisation des avocats","valider le mois, imprimer le compte","PROC_CENTRAVOC")
+                new("Centralisation des avocats","valider le mois, imprimer le compte","PROC_CENTRAVOC"),
+                new("Statistiques des clients divers","doublons, inutilisés, export excel","PROC_CLIDIVSTATS")
             ])
         ]),
         new("Banque", "compta", "Q",

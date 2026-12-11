@@ -86,7 +86,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         // aucune n'est reliée (frmClient.frm:5517-5528). Le commentaire reste hors de la requête : LectureV2 n'accepte qu'un SELECT pur.
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
-                   c.BlocNotes, c.EstComptePc, c.Groupe,
+                   c.BlocNotes, c.EstComptePc, c.EstCompteWeb, c.Groupe,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.PRCLL_NUM_PC)), ''), '*NA*') FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = c.Id) AS NumeroProcedure,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention,
                    (SELECT TOP (1) a.LigneAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
@@ -120,7 +120,8 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             new("Boîte greffe", [M(RoutesClients.ChampLigneBoite, boite?.Ligne ?? ""), M(RoutesClients.ChampComplementBoite, boite?.Complement ?? ""),
                                  M(RoutesClients.ChampCodePostalBoite, boite?.CodePostal ?? ""), M(RoutesClients.ChampVilleBoite, boite?.Ville ?? ""),
                                  Coche(RoutesClients.ChampSupprimerBoite)]),
-            new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampNumeroPc, numeroPc)]),
+            new("Procédure", [M(RoutesClients.ChampComptePc, FormeLigne.Case(r["EstComptePc"] is true)), M(RoutesClients.ChampCompteWeb, FormeLigne.Case(r["EstCompteWeb"] is true)),
+                              M(RoutesClients.ChampNumeroPc, numeroPc)]),
             new("Communication", [M(RoutesClients.ChampMail, FormeLigne.Texte(r, "Email")), M(RoutesClients.ChampTelephone, FormeLigne.Texte(r, "Telephone")),
                                   M(RoutesClients.ChampPortable, FormeLigne.Texte(r, "TelephonePortable"))]),
             // Les contacts (frmClient.frm, « Informations Contacts ») : une liste éditable, lue en JSON (LireContactsAsync).
@@ -1257,5 +1258,266 @@ internal sealed class LecteurCentralisationAvocats : IRechercheEcran
             // Dans l'ordre des Colonnes du descripteur : date, avocat, facture, libellé, frais de greffe, TVA, débours, total TTC.
             Valeurs = [date, m.Abrege, m.Numero, m.Libelle, D(m.FraisGreffe), D(m.Tva), D(m.Inpi + m.Bodacc + m.Debours), D(m.Encaissement ? m.Credit : m.Ttc)],
         };
+    }
+}
+
+/// <summary>
+/// « Statistiques des clients divers » (PROC_CLIDIVSTATS) : les onglets « Stats globales » et « Stats de création » de frmGestClienDivers.frm
+/// (SSTab1, onglets 1 et 2), et la liste de l'onglet « Gestion détaillée » pour son « Export excel » (cmdExporter_Click :1504-1578). Lot 45 du
+/// plan-0b5d53ce (11/12/2026), à la demande du contrôle final : l'onglet « Statistiques » et les exports étaient nommés sans être faits.
+/// RIEN N'EST LU AVANT « RECHERCHER » (cmdRechStats et CmdCharger ne partent qu'au clic). Le critère « Liste » choisit l'option de RIG v2 :
+///   - « Clients divers » (vide : celle-ci) : la recherche de l'onglet « Gestion détaillée » (cmdRecherche_Click :2011-2154), celle de
+///     LecteurClientsDivers, mêmes critères (Contenant, Statut, Du, Au) ; ses lignes s'exportent (« Export excel ») ;
+///   - « Doublons » (optDuplique, cmdRechStats_Click :2207-2297) : les clients divers et intéressés (TYPE D ou I) de même civilité, nom et
+///     prénom, et de même adresse de base (numéro, complément, type et nom de voie, code postal, localité, pré-adresse, suite, boîte postale,
+///     cedex, boîte spéciale), comparés sans casse, sans accents, sans tiret, blanc, point ni virgule ; une ligne par groupe d'au moins deux,
+///     le plus dupliqué d'abord, « n exemplaires » ; ses identifiants (STRING_AGG, SubItems(14)), joints par « + », font l'Id de la ligne ;
+///   - « Inutilisés » (optInutile, :2163-2205) : les clients divers et intéressés qu'aucune ligne ne cite (EXPRIMER, ARTICLE_UTILISE,
+///     VENTILATION, ENCAISSEMENT_EMIS_RATES, INFO_DESTINATAIRE, DEMANDE d'expédition, AFFAIRE, ULT « ... EN COURS »), hors « Client Divers
+///     Special ANNULATION », par date de dernière modification ;
+///   - « Sans mouvement » (optArchive, :2299-2394) : les clients divers ACTIFS, modifiés il y a plus de deux ans, sans facture ni encaissement
+///     (hors mode de type REG et hors PV) depuis deux ans, soldés (factures TTC = ventilations), sans ULT « ... EN COURS » ;
+///   - « Créateurs » (CmdCharger_Click :1417-1447, onglet « Stats de création ») : par agent, le nombre de clients divers (avec une adresse de
+///     base) modifiés du « Du » au « Au » (aujourd'hui par défaut, Form_Load :2778-2779), le plus grand nombre d'abord, et le total.
+/// LE TEXTE de la recherche (la V3 en a un sur toute liste) : le nom ou l'abrégé du client ; pour « Créateurs », le nom ou le login de l'agent.
+/// ÉCARTS NOMMÉS : RIG v2 joint CLIENT_ADRESSE sans filtre (« Inutilisés », « Sans mouvement » : une ligne par adresse) -- la V3, une par client,
+/// son adresse par défaut ; sans colonne R_MODEPAIEME_TYPE dans v2.MODE_PAIEMENT (un banc), seul le PV est écarté des encaissements.
+/// REGLE D'ETAT : client en sommeil -> EnCours « En sommeil » ; les autres lignes de client, de doublon -> AFaire « À traiter » ; un créateur
+///   -> Validee « Lu seulement » (aucun geste ne le vise). Gestes : EcrivainStatistiquesClientsDivers (EcrivainClientsExpresso.cs).
+/// </summary>
+internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
+{
+    public string Procedure => "PROC_CLIDIVSTATS";
+
+    internal const string CritereListe = "Liste";
+    internal const string ListeClients = "Clients divers", ListeDoublons = "Doublons", ListeInutilises = "Inutilisés",
+                          ListeSansMouvement = "Sans mouvement", ListeCreateurs = "Créateurs";
+    /// <summary>Le préfixe de l'Id d'une ligne, par liste : le geste sait ainsi ce que la ligne désigne.</summary>
+    internal const string IdClient = "C-", IdDoublon = "D-", IdInutilise = "I-", IdSansMouvement = "S-", IdCreateur = "U-";
+    internal const string Annulation = "Client Divers Special ANNULATION";
+
+    public IReadOnlyCollection<string> Criteres { get; } =
+        [CritereListe, LecteurClientsDivers.CritereContenant, LecteurClientsDivers.CritereStatut, LecteurClientsDivers.CritereDu, LecteurClientsDivers.CritereAu];
+
+    private static readonly LignesLues Vide = new([], 0);
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(Vide);
+
+    /// <summary>La liste demandée (sans accents ni casse) ; null : inconnue.</summary>
+    internal static string? Liste(string? saisie)
+    {
+        var s = Sans(saisie?.Trim() ?? "");
+        return s switch
+        {
+            "" or "clients divers" or "clients" => ListeClients,
+            "doublons" or "dupliques" => ListeDoublons,
+            "inutilises" => ListeInutilises,
+            "sans mouvement" or "sans mouvements" => ListeSansMouvement,
+            "createurs" => ListeCreateurs,
+            _ => null,
+        };
+    }
+
+    private static string Sans(string texte)
+    {
+        var d = texte.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        return new string(d.Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark).ToArray());
+    }
+
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var texte = recherche.Texte?.Trim() ?? "";
+        switch (Liste(recherche.Critere(CritereListe)))
+        {
+            case ListeClients:
+                var lues = await new LecteurClientsDivers().ChercherAsync(baseGreffe, recherche, aujourdhui, plafond, ct);
+                return lues with
+                {
+                    Lignes = [.. lues.Lignes.Select(l => l with { Id = IdClient + l.Id, Etat = l.Etat == "EnCours" ? "EnCours" : "AFaire", Valeurs = [] })],
+                };
+            case ListeDoublons: return await DoublonsAsync(baseGreffe, texte, plafond, ct);
+            case ListeInutilises: return await InutilisesAsync(baseGreffe, texte, plafond, ct);
+            case ListeSansMouvement: return await SansMouvementAsync(baseGreffe, texte, aujourdhui, plafond, ct);
+            case ListeCreateurs: return await CreateursAsync(baseGreffe, recherche, texte, aujourdhui, plafond, ct);
+            default: return Vide;
+        }
+    }
+
+    /// <summary>La colonne <paramref name="colonne"/> de <paramref name="table"/> existe dans la base du greffe (un banc n'a pas toutes les
+    /// tables v2.* ni toutes leurs colonnes).</summary>
+    internal static async Task<bool> ColonneAsync(SqlConnection cn, string table, string colonne, CancellationToken ct)
+    {
+        await using var r = await LectureV2.LireAsync(cn, "SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND name = @c", ct,
+            new SqlParameter("@t", table), new SqlParameter("@c", colonne));
+        return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
+    }
+
+    /// <summary>Les tables dont une ligne « utilise » un client (cmdRechStats_Click :2182-2189).</summary>
+    internal static readonly (string Table, string Colonne)[] Utilisations =
+    [
+        ("v2.EXPRIMER", "X_EXPRM_ID_CLIEN"), ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.VENTILATION", "VENTI_ID_CLIEN"),
+        ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION"),
+        ("v2.AFFAIRE", "AFFRE_ID_CLIEN"),
+    ];
+
+    /// <summary>Le client c n'est cité par aucune ligne (:2182-2190) : les clauses des tables présentes dans la base.</summary>
+    internal static async Task<string> ClausesInutiliseAsync(Func<string, string, Task<bool>> colonne)
+    {
+        var clauses = new System.Text.StringBuilder();
+        foreach (var (table, col) in Utilisations)
+            if (await colonne(table, col)) clauses.Append($" AND NOT EXISTS (SELECT 1 FROM {table} AS u WHERE u.{col} = c.Id)");
+        return clauses.Append(await ClauseUltAsync(colonne)).ToString();
+    }
+
+    /// <summary>Aucune ULT « ID CLIENT DIVERS EN COURS » / « ID CLIENT INTERESSE EN COURS » ne désigne le client c (:2190, :2318-2319).</summary>
+    internal static async Task<string> ClauseUltAsync(Func<string, string, Task<bool>> colonne)
+        => await colonne("v2.ULT", "ULT_VALEUR") && await colonne("v2.ULT", "ULT_LIBELLE")
+            ? " AND NOT EXISTS (SELECT 1 FROM v2.ULT AS u WHERE u.ULT_LIBELLE IN ('ID CLIENT DIVERS EN COURS', 'ID CLIENT INTERESSE EN COURS') " +
+              "AND u.ULT_VALEUR = CAST(c.Id AS varchar(10)))"
+            : "";
+
+    private const string AdresseParDefaut = """
+        OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+                     WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
+        """;
+
+    private static void FiltreTexte(FiltresRecherche f, string texte)
+    {
+        if (texte.Length > 0) f.Ajouter("c.Nom LIKE @texte OR c.Abrege LIKE @texte", ("@texte", FormeLigne.Contient(texte)));
+    }
+
+    private static async Task<LignesLues> DoublonsAsync(SqlConnection cn, string texte, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        FiltreTexte(f, texte);
+        // FormateAdresse (:2471-2512) écrit le libellé du type de voie (TYPE_VOIE) : celui de v2.TYPE_VOIE quand la base la porte, sinon le code.
+        // fix-ok: cause MESUREE (EcransGeneresBaseCheck, jeu PROC_CLIDIVSTATS, 11/12/2026 : SqlException 130 « Cannot perform an aggregate function
+        // on an expression containing an aggregate or a subquery ») : le libellé était une sous-requête DANS MIN(...). Il vient d'une jointure.
+        var avecTypeVoie = await ColonneAsync(cn, "v2.TYPE_VOIE", "R_TYPEVOIE_LIBELLE_ECRAN", ct);
+        var typeVoie = avecTypeVoie ? "tv.Libelle" : "a.TypeVoie";
+        var jointureVoie = avecTypeVoie
+            ? "OUTER APPLY (SELECT TOP (1) t.R_TYPEVOIE_LIBELLE_ECRAN AS Libelle FROM v2.TYPE_VOIE AS t WHERE t.R_TYPEVOIE_VALEUR = a.TypeVoie) AS tv" : "";
+        static string N(string x) => $"REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL({x}, ''))) COLLATE SQL_Latin1_General_CP1_CI_AI, '-', ''), ' ', ''), '.', ''), ',', '')";
+        return await LectureEcran.LireAsync(cn, $"""
+            SELECT TOP (@plafond) COUNT(*) AS Nb, MIN(c.Nom) AS Nom, MIN(ISNULL(c.Prenom, '')) AS Prenom, MIN(ISNULL(c.Civilite, '')) AS Civilite,
+                   a.NumeroVoie, a.ComplementNumero, MIN({typeVoie}) AS LibelleVoie, MIN(a.NomVoie) AS NomVoie, a.CodePostal, MIN(a.Localite) AS Localite,
+                   MIN(a.PreAdresse) AS PreAdresse, MIN(a.SuiteAdresse) AS SuiteAdresse, a.BoitePostale, a.Cedex, a.TypeSpecial, a.ValeurSpecial,
+                   STRING_AGG(CONVERT(varchar(12), c.Id), '+') WITHIN GROUP (ORDER BY c.Id) AS Ids, MIN(c.Id) AS Premier, COUNT(*) OVER () AS Total
+            FROM rec.Client AS c
+            INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
+            LEFT JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+            {jointureVoie}
+            WHERE c.Nom <> ' ' AND c.Nom <> '' AND c.Type IN ('D', 'I') AND ca.IdAdresse IS NOT NULL {f.EnSuite}
+            GROUP BY {N("c.Nom")}, {N("c.Prenom")}, {N("c.Civilite")}, a.NumeroVoie, a.ComplementNumero, a.TypeVoie, {N("a.NomVoie")}, a.CodePostal,
+                     {N("a.Localite")}, {N("a.PreAdresse")}, {N("a.SuiteAdresse")}, a.BoitePostale, a.Cedex, a.TypeSpecial, a.ValeurSpecial
+            HAVING COUNT(*) > 1
+            ORDER BY Nb DESC, Premier
+            """, r =>
+        {
+            var nb = r.GetInt32(r.GetOrdinal("Nb"));
+            return new LigneLue(LecteurClientsDivers.Designation(FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Prenom")),
+                FormeLigne.Joindre(AdresseDeBase(r), $"{nb} exemplaires"), ListeDoublons, "AFaire", []) { Id = IdDoublon + FormeLigne.Texte(r, "Ids") };
+        }, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
+    }
+
+    /// <summary>FormateAdresse (:2471-2512) sur une ligne : la boîte spéciale, la pré-adresse, la voie, la boîte postale ou la suite, le code
+    /// postal, la localité et le cedex, séparés par un blanc (Items.SubItems(1), :2242 : les fins de ligne remplacées).</summary>
+    private static string AdresseDeBase(SqlDataReader r)
+    {
+        string T(string c) => FormeLigne.Texte(r, c);
+        var morceaux = new List<string>();
+        var special = T("TypeSpecial") switch { "T" => "Toque", "B" => "Boîte Greffe", "C" => "Case", "O" => "Boîte Ordre", _ => "" };
+        if (T("TypeSpecial").Length > 0) morceaux.Add(special + (T("ValeurSpecial").Length > 0 ? " n° " + T("ValeurSpecial") : ""));
+        morceaux.Add(T("PreAdresse"));
+        morceaux.Add(string.Join(" ", new[] { T("NumeroVoie"), T("ComplementNumero"), T("LibelleVoie"), T("NomVoie") }.Where(x => x.Length > 0)));
+        morceaux.Add(T("BoitePostale").Length > 0 ? $"BP {T("BoitePostale")} {T("SuiteAdresse")}" : T("SuiteAdresse"));
+        var cedex = T("Cedex") switch { "" => "", "." => " CEDEX", var c => " CEDEX " + c };
+        morceaux.Add($"{T("CodePostal")} {T("Localite")}{cedex}");
+        return string.Join(" ", morceaux.Select(m => m.Trim()).Where(m => m.Length > 0));
+    }
+
+    private static LigneLue LigneClient(SqlDataReader r, string groupe, string prefixe, string? precision)
+    {
+        var (abrege, statut) = (FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Statut"));
+        var nom = LecteurClientsDivers.Designation(FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Prenom"));
+        var adresse = LecteurClientsDivers.Adresse(FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"), FormeLigne.Texte(r, "CodePostal"),
+            FormeLigne.Texte(r, "Localite"));
+        return new LigneLue(nom.Length > 0 ? nom : abrege,
+            FormeLigne.Joindre($"abrégé {abrege}", adresse.Length > 0 ? adresse : "sans adresse",
+                $"modifié le {FormeLigne.Date(FormeLigne.DateDe(r, "DateDerniereModification"))}", precision, statut == "S" ? "en sommeil" : null),
+            groupe, statut == "S" ? "EnCours" : "AFaire", []) { Id = prefixe + FormeLigne.Texte(r, "Id") };
+    }
+
+    private static async Task<LignesLues> InutilisesAsync(SqlConnection cn, string texte, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        FiltreTexte(f, texte);
+        var inutilise = await ClausesInutiliseAsync((t, c) => ColonneAsync(cn, t, c, ct));
+        return await LectureEcran.LireAsync(cn, $"""
+            SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, c.DateDerniereModification,
+                   ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite, COUNT(*) OVER () AS Total
+            FROM rec.Client AS c
+            {AdresseParDefaut}
+            WHERE c.Type IN ('D', 'I') AND LTRIM(RTRIM(c.Nom)) <> @annulation {inutilise} {f.EnSuite}
+            ORDER BY c.DateDerniereModification, c.Id
+            """, r => LigneClient(r, ListeInutilises, IdInutilise, null), ct,
+            f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@annulation", Annulation)));
+    }
+
+    private static async Task<LignesLues> SansMouvementAsync(SqlConnection cn, string texte, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        var f = new FiltresRecherche();
+        FiltreTexte(f, texte);
+        var ult = await ClauseUltAsync((t, c) => ColonneAsync(cn, t, c, ct));
+        // Les encaissements qui comptent (:2306-2308) : hors mode de type REG (une régularisation) et hors PV.
+        var mode = await ColonneAsync(cn, "v2.MODE_PAIEMENT", "R_MODEPAIEME_TYPE", ct)
+            ? "INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT AND mp.R_MODEPAIEME_TYPE <> 'REG'" : "";
+        return await LectureEcran.LireAsync(cn, $"""
+            SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, c.DateDerniereModification,
+                   ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite, m.DerniereFacture, m.DernierEncaissement, COUNT(*) OVER () AS Total
+            FROM rec.Client AS c
+            {AdresseParDefaut}
+            CROSS APPLY (SELECT (SELECT MAX(fa.FACTU_DATE_CREATION) FROM v2.FACTURE AS fa WHERE fa.FACTU_ID_CLIEN = c.Id) AS DerniereFacture,
+                                (SELECT MAX(v.VENTI_DATE_VENTILATION) FROM v2.VENTILATION AS v
+                                 INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT {mode}
+                                 WHERE v.VENTI_ID_CLIEN = c.Id AND e.ENCMT_MODE_PAIEMENT <> 'PV') AS DernierEncaissement,
+                                ISNULL((SELECT SUM(fa.FACTU_MONTANT_TTC) FROM v2.FACTURE AS fa WHERE fa.FACTU_ID_CLIEN = c.Id), 0) AS Facture,
+                                ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id), 0) AS Ventile) AS m
+            WHERE c.Type = 'D' AND c.Statut = 'A' AND c.DateDerniereModification < @limite AND LTRIM(RTRIM(c.Nom)) <> @annulation
+              AND ISNULL(m.DerniereFacture, '2000-01-01') < @limite AND ISNULL(m.DernierEncaissement, '2000-01-01') < @limite AND m.Facture = m.Ventile
+              {ult} {f.EnSuite}
+            ORDER BY c.DateDerniereModification, c.Id
+            """, r =>
+        {
+            // La dernière activité (:2381-2385) : l'encaissement s'il suit la facture, sinon la facture.
+            var (fa, en) = (FormeLigne.DateDe(r, "DerniereFacture"), FormeLigne.DateDe(r, "DernierEncaissement"));
+            var derniere = en is { } e && (fa is null || e > fa) ? en : fa;
+            return LigneClient(r, ListeSansMouvement, IdSansMouvement, derniere is { } d ? $"dernier mouvement le {FormeLigne.Date(d)}" : "aucun mouvement");
+        }, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@limite", aujourdhui.AddYears(-2)),
+            new SqlParameter("@annulation", Annulation)));
+    }
+
+    private static Task<LignesLues> CreateursAsync(SqlConnection cn, RechercheEcran recherche, string texte, DateTime aujourdhui, int plafond, CancellationToken ct)
+    {
+        DateTime? du = aujourdhui.Date, au = aujourdhui.Date;
+        if (recherche.Critere(LecteurClientsDivers.CritereDu) is { } d && (du = CriteresConsultation.Date(d)) is null) return Task.FromResult(Vide);
+        if (recherche.Critere(LecteurClientsDivers.CritereAu) is { } a && (au = CriteresConsultation.Date(a)) is null) return Task.FromResult(Vide);
+        var f = new FiltresRecherche();
+        if (texte.Length > 0) f.Ajouter("u.Nom LIKE @texte OR u.CompteWindows LIKE @texte", ("@texte", FormeLigne.Contient(texte)));
+        return LectureEcran.LireAsync(cn, $"""
+            SELECT TOP (@plafond) u.Id, u.CompteWindows, u.Civilite, u.Nom, u.Prenom, COUNT(*) AS Nb, SUM(COUNT(*)) OVER () AS Somme, COUNT(*) OVER () AS Total
+            FROM rec.Client AS c
+            INNER JOIN soc.Compte AS u ON u.Id = c.IdCompteRattachement
+            INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
+            WHERE c.DateDerniereModification >= @du AND c.DateDerniereModification < @auExclu AND c.Type = 'D' AND ca.IdAdresse IS NOT NULL {f.EnSuite}
+            GROUP BY u.Id, u.CompteWindows, u.Civilite, u.Nom, u.Prenom
+            ORDER BY Nb DESC, u.Id
+            """, r =>
+        {
+            var (nb, somme) = (r.GetInt32(r.GetOrdinal("Nb")), r.GetInt32(r.GetOrdinal("Somme")));
+            return new LigneLue(LecteurClientsDivers.Designation(FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Prenom")),
+                FormeLigne.Joindre($"{nb} client{(nb > 1 ? "s" : "")} divers", $"total de la période : {somme}", FormeLigne.Texte(r, "CompteWindows")),
+                ListeCreateurs, "Validee", []) { Id = IdCreateur + FormeLigne.Texte(r, "Id") };
+        }, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@du", du!.Value.Date), new SqlParameter("@auExclu", au!.Value.Date.AddDays(1))));
     }
 }

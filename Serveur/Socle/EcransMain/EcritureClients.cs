@@ -49,8 +49,15 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// (TypeChamp.ListeEditable, socle) : ajout, correction, retrait ; un nom ou un prénom par contact (:1797) ; écrits dans la transaction du client.
 /// COMPLÉTER (lot 21, 07/12/2026 ; cmdCompleteCompte :2006) : le numéro d'un NOUVEAU client se complète à 8 chiffres. Un préfixe plus court
 /// est refusé en rouge, et le refus REMPLACE le préfixe par le numéro proposé (ResultatGeste.Remplacements, socle) : il n'est jamais enregistré.
-/// NON REPRIS (décisions, pas des oublis) : le mot de passe web et l'indicateur « client WEB » (chkWeb :1708, cmdGenereMdP :2086 ; aucune colonne
-/// de mot de passe dans la V3, SOC-001 CA08 : un secret, décision à prendre).
+/// COMPTE WEB (tranché au lot 45, 11/12/2026 ; frmClient.frm, chkWeb_Click :1708-1760, chkCptePC_Click :1636-1645, :4197 et :4429 IS_WEB =
+/// CLIEN_IS_COMPTE_WEB) : la case « Compte WEB » écrit rec.Client.EstCompteWeb. Un compte PC déjà relié à sa procédure ne devient pas WEB (:1714-1718,
+/// le message de RIG v2, en rouge) ; un compte ne peut être PC et WEB à la fois (RIG v2 décoche l'autre case : la V3 le montre en rouge). La
+/// question « Vous allez faire de ce client un client WEB / standard » (:1724, :1745) n'est pas posée : le changement se lit sur la case cochée.
+/// NON REPRIS (décision de sécurité, pas un oubli) : le MOT DE PASSE du client (CLIEN_MDP, cmdGenereMdP :2086, GenrereMdP ModGeneral.bas:2375 :
+/// 6 caractères tirés au sort, posé à tout client standard ni PC ni WEB, :4182 et :4431). Il sert à identifier le client à la borne de commande
+/// (RIG_FactExterne/FactService.cs:735, CommandeBorneLyon.cs:416, comparé en clair). La V3 ne garde aucun mot de passe (SOC-001 CA08, colonne
+/// retirée de rec.Client, REC-012_fiches-partagees.sql:157) : un client créé par la V3 n'en a pas et ne s'identifie pas à la borne. RIG_DEV
+/// (copie du 04/12/2026) : 174 clients standard en ont un, 1 compte WEB, 2 340 comptes PC ; EXPRESSO_CLIENT_MDP absent (champ masqué).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
 /// </summary>
@@ -126,7 +133,7 @@ public static class EcritureClients
         }
         else if (geste.Demande.Ids.Length > 1) return IssueGeste.Refuser("Une seule fiche client se valide à la fois.");
 
-        var colonnes = Textes.Select(t => t.Colonne).Concat(["SeuilCompte", "ReleveFacture", "Type", "Civilite", "EstComptePc", "EtatEdi"]).ToArray();
+        var colonnes = Textes.Select(t => t.Colonne).Concat(["SeuilCompte", "ReleveFacture", "Type", "Civilite", "EstComptePc", "EstCompteWeb", "EtatEdi"]).ToArray();
         var avant = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (id is { } idClient)
         {
@@ -142,6 +149,7 @@ public static class EcritureClients
             avant["Type"] = "C";
             avant["Statut"] = "A";
             avant["EstComptePc"] = false;
+            avant["EstCompteWeb"] = false;
         }
 
         var apres = new Dictionary<string, object?>(avant, StringComparer.Ordinal);
@@ -196,6 +204,14 @@ public static class EcritureClients
         var pcLie = id is { } lie && (estPc || estPcAvant) ? await NumeroPcLieAsync(geste, lie, Texte("Groupe"), ct) : null;
         if (estPcAvant && !estPc && pcLie is not null)
             erreurs.Add(new ChampEnErreur(RoutesClients.ChampComptePc, "Vous ne pouvez changer un compte PC vers un compte standard."));
+        // COMPTE WEB (lot 45 ; chkWeb_Click :1708-1760) : une demande sans la case garde le type ; un compte PC relié ne devient pas WEB (:1714-1718) ;
+        // PC et WEB à la fois : RIG v2 décoche l'autre case (:1642-1645, :1734), la V3 le montre en rouge.
+        var estWeb = DemandeClotureeV2.Saisi(geste, RoutesClients.ChampCompteWeb) is { } caseWeb ? EstOui(caseWeb) : avant.GetValueOrDefault("EstCompteWeb") is true;
+        apres["EstCompteWeb"] = estWeb;
+        if (estWeb && estPcAvant && pcLie is not null)
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampCompteWeb, "Vous ne pouvez changer un compte PC vers un compte WEB. Soit vous le supprimez s'il n'a pas d'écriture (en cas d'erreur de création), soit vous devez le solder puis le clôturer."));
+        else if (estWeb && estPc)
+            erreurs.Add(new ChampEnErreur(RoutesClients.ChampCompteWeb, "Un client ne peut être à la fois compte PC et compte WEB : décochez l'une des deux cases."));
         if (estPc && pcLie is null)
         {
             if (numeroPc.Length == 0)
@@ -265,7 +281,6 @@ public static class EcritureClients
             var utilisateur = estPc ? null : await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
             if (!estPc && utilisateur is null)
                 return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : le premier solde du client porte son utilisateur. Rien n'est enregistré.");
-            ecrites["EstCompteWeb"] = false;
             // frmClient.frm:5355 (« Nouveau Client SEULEMENT ») : un client neuf est assujetti à la TVA (chkAssujetiTva = Checked). CreationPcV2
             // et FacturationV2 le posent aussi. Sans cette ligne, rec.Client.AssujettiTva restait NULL (mesuré : client C21R9A, base de dev, 08/12/2026).
             ecrites["AssujettiTva"] = true;

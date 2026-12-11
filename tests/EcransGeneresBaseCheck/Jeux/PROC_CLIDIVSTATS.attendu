@@ -1,0 +1,2 @@
+# « Statistiques des clients divers » s'ouvre vide : RIG v2 ne lit ses onglets « Stats » qu'au clic (cmdRechStats_Click, CmdCharger_Click).
+# Aucune ligne ici ; le jumeau (une recherche) : PROC_CLIDIVSTATS.recherches.

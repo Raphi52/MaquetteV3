@@ -310,6 +310,8 @@ sansFiche = [.. sansFiche, "PROC_EDNOTIF"];
 // (frmLeft.frm:684, frmGestClienDivers.frm), CLIPROVI (:578, FrmAddProviCliCmpte.frm), TROPPERCU (:754, frmGestTropPercus.frm), CPTEMANDATAIRE (:806,
 // frmCpteMandataires.frm) et CENTRAVOC (:948, FrmCentralisationCOmpteAvocat.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 11/12/2026).
 sansFiche = [.. sansFiche, "PROC_CLIDIVERS", "PROC_CLIPROVI", "PROC_TROPPERCU", "PROC_CPTEMANDATAIRE", "PROC_CENTRAVOC"];
+// Et les onglets « Stats globales » et « Stats de création » de frmGestClienDivers.frm (SSTab1) avec l'export de sa liste : PROC_CLIDIVSTATS.
+sansFiche = [.. sansFiche, "PROC_CLIDIVSTATS"];
 
 if (Directory.Exists(fiches))
 {

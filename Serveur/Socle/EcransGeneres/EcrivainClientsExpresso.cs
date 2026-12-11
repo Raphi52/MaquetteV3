@@ -35,8 +35,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs) ; l'adresse PAR
 // DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs) ; la TOQUE
 // et la BOÎTE GREFFE, sections « Toque » et « Boîte greffe » (types T et B, ParDefaut = 0 ; « Supprimer » retire l'adresse).
-// NON REPRIS (décisions à prendre, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709 : un secret, SOC-001 CA08)
-// et l'indicateur « client WEB » qui le conditionne. FAIT ensuite : les CONTACTS, section « Contacts » (liste éditable, EcritureClients.cs).
+// FAIT (lot 45, 11/12/2026) : l'indicateur « Compte WEB », section « Procédure » (EcritureClients.cs, COMPTE WEB). NON REPRIS (décision de
+// sécurité, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709-740) et le mot de passe de la fiche (SOC-001 CA08). FAIT ensuite : les CONTACTS, section « Contacts » (liste éditable, EcritureClients.cs).
 // FAIT (07/12/2026) : la proposition d'un numéro de compte (« Compléter », frmClient.frm:2006) : un préfixe de moins de 8 chiffres est refusé en
 // rouge, et le refus remplace le préfixe par le numéro proposé (ResultatGeste.Remplacements, EcritureClients.cs : CompleterCompteAsync).
 // TRACE : famille « client », « a cree », « a modifie » (EcritureClients) ou « a supprime ».
@@ -71,6 +71,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         [RoutesClients.ChampReleveFacture] = GesteEcran.Cle(SectionParametrage, RoutesClients.ChampReleveFacture),
         [RoutesClients.ChampNotes] = GesteEcran.Cle(SectionInformations, RoutesClients.ChampNotes),
         [RoutesClients.ChampComptePc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampComptePc),
+        [RoutesClients.ChampCompteWeb] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampCompteWeb),
         [RoutesClients.ChampNumeroPc] = GesteEcran.Cle(SectionProcedure, RoutesClients.ChampNumeroPc),
         // fix-ok: cause MESUREE (EcritureClients.cs, adresse par défaut) : ses refus sur l'adresse portent ces clés nues ; sans elles, Rapporter ne
         // les rangeait sur aucun champ de la section « Adresse » et le refus tombait sans champ rouge.
@@ -486,16 +487,33 @@ internal sealed class EcrivainEvolutionCaClients : IEcrivainEcran
 /// CRÉER (Ajouter) : frmGestClienDivers n'a pas de bouton « Nouveau » ; RIG v2 crée un client divers à la facture (Client.Sauve : abrégé TEMPO
 ///   puis « DI » + identifiant, compte 41100100). La V3 le crée ici par le socle de la facture (FacturationV2.ClientAsync), mêmes contrôles que la
 ///   mise à jour ; un client divers de mêmes nom et adresse (Client.cs:494-502) est refusé en rouge : RIG v2 le reprendrait au lieu d'en créer un.
-/// NON REPRIS (nommés au chef) : l'onglet « Statistiques » (cmdStats, cmdRechStats, cmdFusionStats :1683-1880 : la recherche des doublons et leur
-///   fusion en masse), les exports Excel (cmdExporter :1504-1578, cmdDetailUtilisation :2549-2696, MnuEtatClient :3309-3574), le relevé
-///   (cmdReleve :1391-1402, frmReleveCompte) et la présentation des colonnes (PARAMETRAGE EXPRESSO_CLIDIVERS..., Form_Unload :2915-2953).
-/// TRACE : famille « client », « a cree », « a modifie », « a supprime » (fusion).
+/// GESTES DE LIGNE (le menu de la ligne ; par lot, joués sur chaque ligne cochée) : « Détail des utilisations » (cmdDetailUtilisation
+///   :2549-2696, un classeur Excel) et « État général du client » (MnuEtatClient :3309-3445, un document Word), rendus au poste.
+/// LES AUTRES ONGLETS : « Stats globales » (cmdStats, cmdRechStats, cmdFusionStats :1683-1880 : doublons, inutilisés, sans mouvement, et leur
+///   fusion, suppression ou mise en sommeil en masse), « Stats de création » (CmdCharger :1417-1447) et l'« Export excel » de la liste
+///   (cmdExporter :1504-1578) : l'écran « Statistiques des clients divers » (PROC_CLIDIVSTATS, EcrivainStatistiquesClientsDivers ci-dessous),
+///   une liste à cocher -- la grille de cet écran joue ses gestes ligne par ligne, un classeur des lignes cochées ne s'y fait pas d'un geste.
+/// SANS OBJET DANS LA V3 (dit au chef) :
+///   - la présentation (Form_Unload :2915-2953, DoPresentation :2734-2760) : la taille et la position de la FENÊTRE VB6 et la largeur des
+///     colonnes de sa ListView, en twips, dans le réglage commun du greffe EXPRESSO_CLIDIVERS_PRESENTATION. L'écran de la V3 dispose ses
+///     colonnes lui-même ; y écrire changerait la fenêtre RIG v2 des agents qui s'en servent encore, sans rien changer à la V3 ;
+///   - « Copier » / « Coller » (cmdCopier :1474-1485, cmdColler :1458-1472) : un presse-papiers de la fiche, dans la mémoire de la fenêtre ;
+///     la V3 ne garde aucun état entre deux gestes, le copier-coller du poste le remplace ;
+///   - « Voir les factures de ce client » (MnuFactClient :3576-3578, lblUtilisation_Click :2966-2990) ouvre la gestion commerciale filtrée sur
+///     le client : un geste de la V3 ouvre un écran sur une fiche (IssueGeste.OuvrirEcran), pas sur une recherche ; l'écran « Gestion
+///     commerciale » (PROC_GCOM, au menu « Encaissements ») a le critère « Client ».
+/// NON REPRIS (nommé au chef, une édition) : le relevé (cmdReleve :1391-1402) ouvre frmReleveCompte en mode client, l'état Crystal du relevé
+///   d'un compte ; les éditions des clients sont au lot 40 et, pour ce qui reste, au lot 61 (« éditions clients restantes »).
+/// TRACE : famille « client », « a cree », « a modifie », « a supprime » (fusion), « a ouvert » (détail des utilisations, état général).
 /// </summary>
 internal sealed class EcrivainClientsDivers : IEcrivainEcran
 {
     public string Procedure => "PROC_CLIDIVERS";
     public string Ecran => "Clients divers";
-    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier];
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Modifier, TypeGeste.Agir];
+
+    /// <summary>Les gestes de ligne (le menu de la ligne) : cmdDetailUtilisation et MnuEtatClient (le menu du clic droit).</summary>
+    internal const string DetailUtilisations = "Détail des utilisations", EtatGeneral = "État général du client";
 
     private sealed record Fiche(string Civilite, string Nom, string Prenom, string Statut, string Ligne, string Suite, string CodePostal, string Ville,
         string Mail, string Siren, DateTime? Naissance, bool Special);
@@ -508,6 +526,13 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         if (geste.Demande.Ids is not [var texte]) return IssueGeste.Refuser("Un client divers se met à jour seul : ouvrez sa ligne.");
         if (CriteresConsultation.Entier(texte) is not { } id || await LireAsync(geste, id, ct) is not { } client)
             return LigneRefusee(texte, "Ce client ne figure pas parmi les clients divers du greffe.");
+        if (geste.Demande.Type == TypeGeste.Agir)
+            return geste.Demande.Nom switch
+            {
+                DetailUtilisations => await DetailUtilisationsAsync(geste, texte, client, ct),
+                EtatGeneral => await EtatGeneralAsync(geste, texte, client, ct),
+                _ => IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu des clients divers : « {DetailUtilisations} » ou « {EtatGeneral} »."),
+            };
         if (geste.Valeur(LecteurClientsDivers.SectionFusion, LecteurClientsDivers.ChampMaitre)?.Trim() is { Length: > 0 } maitre)
             return await FusionnerAsync(geste, texte, client, maitre, ct);
         return await ModifierAsync(geste, texte, client, ct);
@@ -652,6 +677,134 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
             new TraceGeste("client", $"le client divers {cree}", cle, "a cree", null, f with { Civilite = choisi.Civilite }));
     }
 
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+
+    /// <summary>« 1 234,56 » (Format « # ### ##0.00 » de RIG v2), blancs ordinaires.</summary>
+    private static string Montant(decimal m) => m.ToString("N2", Francais).Replace(' ', ' ').Replace(' ', ' ');
+
+    /// <summary>« Détail des utilisations » (cmdDetailUtilisation_Click :2549-2696, AfficheSolde :2698-2717) : le classeur « DETAIL DU CLIENT
+    /// abrégé - civilité prénom nom » rendu au poste. Sous les titres AFFAIRE, DATE, IDENTIFIANT, FACTURE, ENCAISSE : les factures et les
+    /// encaissements par affaire (UNION, l'affaire puis les factures avant les encaissements, par date), chaque affaire suivie de son solde
+    /// (SOLDEE, RESTANT DU ou TROP PERCU), puis les demandes tarifées non facturées, les lignes d'édition (INFO_DESTINATAIRE), les demandes
+    /// dont il est client d'expédition et celles dont il est client par défaut (EXPRIMER) sans facture à son nom. RIG v2 ouvre Excel sans
+    /// enregistrer ; la V3 rend le classeur au poste (ClasseurExcel : sa feuille « Resultat », titre en A1, titres en ligne 3, comme les autres
+    /// exports). Rien n'est écrit en base ; le geste est au journal (« a ouvert »).</summary>
+    private static async Task<IssueGeste> DetailUtilisationsAsync(GesteEnCours geste, string texte, ClientDivers c, CancellationToken ct)
+    {
+        var p = () => new SqlParameter("@c", c.Id);
+        var lignes = new List<object?[]>();
+        void Ligne(params object?[] cellules) => lignes.Add(cellules);
+        Ligne("-- FACTURES ET ENCAISSEMENTS --");
+        string? affaire = null;
+        decimal facture = 0, encaisse = 0;
+        void Solde()
+        {
+            if (affaire is null) return;
+            var ecart = facture - encaisse;
+            if (ecart > 0) Ligne(null, null, null, "RESTANT DU", null, ecart);
+            else if (ecart < 0) Ligne(null, null, null, "TROP PERCU", -ecart, null);
+            else Ligne(null, null, null, "SOLDEE", 0m, 0m);
+            Ligne();
+        }
+        await using (var r = await geste.LireAsync("""
+            SELECT 'F' AS Type, f.FACTU_NUMERO_FACTURE AS Id, d.DMND_ID_AFFRE AS IdAffaire, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_DATE_CREATION AS DateCreation
+            FROM v2.FACTURE AS f INNER JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = @c
+            UNION
+            SELECT 'E', e.ENCMT_MODE_PAIEMENT + ISNULL(' ' + e.ENCMT_NUMERO_TITRE, ''), v.VENTI_ID_AFFRE, v.VENTI_MONTANT, e.ENCMT_DATE_ENCAISSEMENT
+            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = @c
+            ORDER BY IdAffaire, Type DESC, DateCreation
+            """, ct, p()))
+            while (await r.ReadAsync(ct))
+            {
+                var idAffaire = FormeLigne.Texte(r, "IdAffaire");
+                if (affaire != idAffaire)
+                {
+                    Solde();
+                    (facture, encaisse, affaire) = (0, 0, idAffaire);
+                }
+                var montant = CriteresConsultation.Decimal(r, "Montant") ?? 0m;
+                var estFacture = FormeLigne.Texte(r, "Type") == "F";
+                if (estFacture) facture += montant; else encaisse += montant;
+                Ligne(null, idAffaire, FormeLigne.Date(FormeLigne.DateDe(r, "DateCreation")), FormeLigne.Texte(r, "Id"),
+                    estFacture ? montant : null, estFacture ? null : montant);
+            }
+        Solde();
+        Ligne();
+        Ligne("-- DEMANDES TARIFEES --");
+        await using (var r = await geste.LireAsync("""
+            SELECT DISTINCT ARTUT_NUM_DEMANDE FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IS NULL AND ARTUT_ID_CLIEN = @c ORDER BY ARTUT_NUM_DEMANDE
+            """, ct, p()))
+            while (await r.ReadAsync(ct)) Ligne(null, FormeLigne.Texte(r, "ARTUT_NUM_DEMANDE"));
+        async Task DemandesAsync(string titre, string? sql)
+        {
+            Ligne();
+            Ligne(titre);
+            if (sql is null) return;
+            await using var r = await geste.LireAsync(sql, ct, p());
+            while (await r.ReadAsync(ct)) Ligne(null, FormeLigne.Texte(r, "DMND_ID_AFFRE"), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"));
+        }
+        // Les lignes d'édition : INFO_DESTINATAIRE et LIGNE_EDITION, que la base d'un banc peut ne pas porter.
+        await DemandesAsync("-- LIGNES EDITIONS --",
+            await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN", ct) && await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_ID_DMND", ct)
+                ? """
+                  SELECT d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE FROM v2.INFO_DESTINATAIRE AS i INNER JOIN v2.LIGNE_EDITION AS l ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
+                  INNER JOIN v2.DEMANDE AS d ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE i.INFDS_ID_CLIEN = @c ORDER BY d.DMND_ID_DMND
+                  """ : null);
+        await DemandesAsync("-- CLIENT EXPEDITION (Nouveaux processus) --",
+            "SELECT DMND_ID_AFFRE, DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_CLIENT_EXPEDITION = @c ORDER BY DMND_ID_DMND");
+        await DemandesAsync("-- CLIENTS PAR DEFAUT --", """
+            SELECT d.DMND_ID_AFFRE, d.DMND_NUM_DEMANDE FROM v2.EXPRIMER AS x INNER JOIN v2.DEMANDE AS d ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
+            WHERE x.X_EXPRM_ID_CLIEN = @c
+              AND x.X_EXPRM_ID_DMND NOT IN (SELECT d2.DMND_ID_DMND FROM v2.DEMANDE AS d2 INNER JOIN v2.FACTURE AS f ON d2.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
+                                           WHERE f.FACTU_ID_CLIEN = @c)
+            ORDER BY d.DMND_ID_DMND
+            """);
+        var f = c.Fiche;
+        var titre = $"DETAIL DU CLIENT {c.Abrege} - {string.Join(" ", new[] { f.Civilite, string.Join(" ", new[] { f.Prenom, f.Nom }.Where(x => x.Length > 0)) }.Where(x => x.Length > 0))}";
+        var fichier = $"Detail-client-{c.Id}.xlsx";
+        var classeur = ClasseurExcel.Ecrire(titre, ["", "AFFAIRE", "DATE", "IDENTIFIANT", "FACTURE", "ENCAISSE"], lignes);
+        return new IssueGeste.Fait($"« {titre} » : classeur enregistré sur le poste ({fichier}).",
+            [new TraceGeste("client", $"le client divers {c.Abrege}", texte, "a ouvert", null, new { Export = DetailUtilisations, Fichier = fichier })], [texte])
+        { Fichier = new FichierGeste(fichier, Convert.ToBase64String(classeur)) { EnBase64 = true } };
+    }
+
+    /// <summary>« Editer un état général pour ce client » (MnuEtatClient_Click :3309-3445) : le document Word « ETAT GENERAL DU CLIENT abrégé -
+    /// civilité nom prénom au jj/mm/aaaa à hh:mm », le tableau Date, Type, N° fact. ou payeur, Montant des factures (FACTURE) et des
+    /// encaissements ventilés sur le client (VENTILATION, le payeur de l'encaissement), par date, et la ligne « Solde » (encaissé - facturé).
+    /// Sans écriture : « Aucune écriture trouvée pour ce client » (:3434-3436). RIG v2 ouvre Word sans enregistrer ; la V3 rend le .docx au
+    /// poste (DocumentWord : le titre en en-tête de page, en paysage -- RIG v2 met le titre dans le corps, en portrait). Rien n'est écrit en
+    /// base ; le geste est au journal (« a ouvert »).</summary>
+    private static async Task<IssueGeste> EtatGeneralAsync(GesteEnCours geste, string texte, ClientDivers c, CancellationToken ct)
+    {
+        var lignes = new List<IReadOnlyList<string>>();
+        decimal solde = 0;
+        await using (var r = await geste.LireAsync("""
+            SELECT f.FACTU_DATE_CREATION AS DateMvt, 'Facture' AS Type, f.FACTU_NUMERO_FACTURE AS Libelle, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_ID_CLIEN AS Cle
+            FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = @c
+            UNION
+            SELECT v.VENTI_DATE_VENTILATION, 'Encaissement', e.ENCMT_DESIGNATION_PAYEUR, v.VENTI_MONTANT, v.VENTI_ID_VENTI
+            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = @c
+            ORDER BY 1, 2, 3
+            """, ct, new SqlParameter("@c", c.Id)))
+            while (await r.ReadAsync(ct))
+            {
+                var type = FormeLigne.Texte(r, "Type");
+                var montant = CriteresConsultation.Decimal(r, "Montant") ?? 0m;
+                solde += type == "Facture" ? -montant : montant;
+                lignes.Add([FormeLigne.Date(FormeLigne.DateDe(r, "DateMvt")), type, FormeLigne.Texte(r, "Libelle"), Montant(montant)]);
+            }
+        if (lignes.Count == 0) return LigneRefusee(texte, "Aucune écriture trouvée pour ce client.");
+        lignes.Add(["Solde", "", "", Montant(solde)]);
+        var nom = LecteurClientsDivers.Designation(c.Fiche.Civilite, c.Fiche.Nom, c.Fiche.Prenom);
+        var titre = $"ETAT GENERAL DU CLIENT {c.Abrege} - {nom} au {geste.Maintenant.ToString("dd/MM/yyyy 'à' HH:mm", Francais)}";
+        var fichier = $"Etat-general-{c.Abrege}.docx";
+        var document = DocumentWord.Paysage([titre], "", ["Date", "Type", "N° fact. ou payeur", "Montant"], lignes);
+        return new IssueGeste.Fait($"État général du client {c.Abrege} : {lignes.Count - 1} écriture{(lignes.Count > 2 ? "s" : "")}, solde {Montant(solde)} €, " +
+                                   $"document enregistré sur le poste ({fichier}).",
+            [new TraceGeste("client", $"le client divers {c.Abrege}", texte, "a ouvert", null, new { Export = EtatGeneral, Fichier = fichier, Solde = solde })], [texte])
+        { Fichier = new FichierGeste(fichier, Convert.ToBase64String(document)) { EnBase64 = true } };
+    }
+
     /// <summary>Les lignes que la fusion fait passer du client copié au maître (FusionClientDivers :3832-3869), dans l'ordre de RIG v2.</summary>
     private static readonly (string Table, string Colonne)[] Reprises =
     [
@@ -681,31 +834,47 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
                 $"Le nom du client maître '{m.Nom}' est très différent de celui de ce client ('{nomCopie}'). Cochez « Fusionner malgré des noms très différents » " +
                 "pour fusionner quand même."));
 
-        // FusionClientDivers (:3807-3880), dans la transaction du geste.
-        if (m.Statut == "S" && copie.Fiche.Statut == "A")
-            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'A' WHERE Id = @m", ct, new SqlParameter("@m", m.Id));
-        var reprises = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var (table, colonne) in Reprises)
-            if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
-                reprises[table] = await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @m WHERE {colonne} = @c", ct,
-                    new SqlParameter("@m", m.Id), new SqlParameter("@c", copie.Id));
-        var traces = new List<TraceGeste>();
-        // PARAMETRAGE IM_ID_CLIENT_EXPERIAN (:3851-3852) : le réglage du greffe, s'il désigne ce client.
-        if (await FacturationV2.ReglageAsync(geste, "IM_ID_CLIENT_EXPERIAN", ct) is { } experian && experian.Trim() == copie.Id.ToString(CultureInfo.InvariantCulture)
-            && await geste.ModifierReglageAsync("IM_ID_CLIENT_EXPERIAN", m.Id.ToString(CultureInfo.InvariantCulture), ct) is ReglageEcrit.Modifie modifie)
-            traces.Add(modifie.Trace);
-        // Les deux colonnes lues (:3818) : la v2.ULT des bancs n'a pas ULT_LIBELLE (SQL 207 « Invalid column name », banc du 11/12/2026).
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.ULT", "ULT_VALEUR", ct) && await DemandeClotureeV2.ColonneAsync(geste, "v2.ULT", "ULT_LIBELLE", ct))
-            reprises["v2.ULT"] = await geste.EcrireAsync("""
-                UPDATE v2.ULT SET ULT_VALEUR = @m WHERE ULT_VALEUR = @c AND (ULT_LIBELLE = 'ID CLIENT DIVERS EN COURS' OR ULT_LIBELLE = 'ID CLIENT INTERESSE EN COURS')
-                """, ct, new SqlParameter("@m", m.Id.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@c", copie.Id.ToString(CultureInfo.InvariantCulture)));
-        await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", copie.Id));
-        await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", copie.Id));
+        var (reprises, traces) = await FusionClientDiversAsync(geste, m.Id, copie.Id, ct);
         var lignes = reprises.Values.Sum();
         traces.Insert(0, new TraceGeste("client", $"le client divers {copie.Abrege}", texte, "a supprime", copie.Fiche,
             new { FusionneDans = abregeMaitre, IdMaitre = m.Id, Reprises = reprises }));
         return new IssueGeste.Fait($"Le client divers {copie.Abrege} est fusionné sur le client maître {abregeMaitre} ({lignes} ligne{(lignes > 1 ? "s" : "")} reprise" +
                                    $"{(lignes > 1 ? "s" : "")}), puis supprimé.", [.. traces], [texte]);
+    }
+
+    /// <summary>FusionClientDivers (:3794-3889), dans la transaction du geste : le maître en sommeil réactivé si la copie est active, les lignes
+    /// de la copie passées au maître, puis ses adresses et la copie supprimées. Commune à « Fusionner » (cmdFusionner_Click) et à la fusion des
+    /// doublons de « Statistiques des clients divers » (cmdFusionStats_Click :1701-1786). Rend les lignes reprises par table et les traces du
+    /// réglage IM_ID_CLIENT_EXPERIAN repris.</summary>
+    internal static async Task<(Dictionary<string, int> Reprises, List<TraceGeste> Traces)> FusionClientDiversAsync(GesteEnCours geste, int idMaitre, int idCopie,
+                                                                                                                   CancellationToken ct)
+    {
+        // Les statuts relus à chaque fusion (:3807-3812) : une fusion précédente du même lot a pu réactiver le maître.
+        string statutMaitre = "", statutCopie = "";
+        await using (var r = await geste.LireAsync("SELECT Id, ISNULL(Statut, '') FROM rec.Client WITH (UPDLOCK) WHERE Id IN (@m, @c)", ct,
+                         new SqlParameter("@m", idMaitre), new SqlParameter("@c", idCopie)))
+            while (await r.ReadAsync(ct))
+                if (r.GetInt32(0) == idMaitre) statutMaitre = r.GetString(1); else statutCopie = r.GetString(1);
+        if (statutMaitre == "S" && statutCopie == "A")
+            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'A' WHERE Id = @m", ct, new SqlParameter("@m", idMaitre));
+        var reprises = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (table, colonne) in Reprises)
+            if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
+                reprises[table] = await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @m WHERE {colonne} = @c", ct,
+                    new SqlParameter("@m", idMaitre), new SqlParameter("@c", idCopie));
+        var traces = new List<TraceGeste>();
+        // PARAMETRAGE IM_ID_CLIENT_EXPERIAN (:3851-3852) : le réglage du greffe, s'il désigne ce client.
+        if (await FacturationV2.ReglageAsync(geste, "IM_ID_CLIENT_EXPERIAN", ct) is { } experian && experian.Trim() == idCopie.ToString(CultureInfo.InvariantCulture)
+            && await geste.ModifierReglageAsync("IM_ID_CLIENT_EXPERIAN", idMaitre.ToString(CultureInfo.InvariantCulture), ct) is ReglageEcrit.Modifie modifie)
+            traces.Add(modifie.Trace);
+        // Les deux colonnes lues (:3818) : la v2.ULT des bancs n'a pas ULT_LIBELLE (SQL 207 « Invalid column name », banc du 11/12/2026).
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.ULT", "ULT_VALEUR", ct) && await DemandeClotureeV2.ColonneAsync(geste, "v2.ULT", "ULT_LIBELLE", ct))
+            reprises["v2.ULT"] = await geste.EcrireAsync("""
+                UPDATE v2.ULT SET ULT_VALEUR = @m WHERE ULT_VALEUR = @c AND (ULT_LIBELLE = 'ID CLIENT DIVERS EN COURS' OR ULT_LIBELLE = 'ID CLIENT INTERESSE EN COURS')
+                """, ct, new SqlParameter("@m", idMaitre.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@c", idCopie.ToString(CultureInfo.InvariantCulture)));
+        await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", idCopie));
+        await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", idCopie));
+        return (reprises, traces);
     }
 
     /// <summary>NomsTresDifferents (:3642-3672) : les mots significatifs des deux noms, normalisés, se ressemblent à moins de 70 %.</summary>
@@ -1460,5 +1629,249 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
             [new TraceGeste("demande", $"l'édition « {titreEtat} »", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Etat = nomRpt, Lignes = lignes.Count, Avocat = avocat ?? "* TOUS *", File = "file des éditions" })], [])
         { Editions = [edition], Avertissement = avertissement.Length > 0 };
+    }
+}
+
+/// <summary>
+/// « Statistiques des clients divers » (PROC_CLIDIVSTATS) : les onglets « Stats globales » et « Stats de création » de frmGestClienDivers.frm
+/// et l'« Export excel » de sa liste. Lecteur : LecteurStatistiquesClientsDivers (LecteurClientsExpresso.cs), dont l'Id de chaque ligne dit ce
+/// qu'elle désigne (C- un client de la recherche, D- un groupe de doublons, I- un inutilisé, S- un client sans mouvement, U- un créateur).
+/// Chaque geste écrit ses lignes bonnes dans la transaction du geste et rend chaque ligne refusée en rouge (IssueGeste.Fait.Erreurs), comme
+/// la décision du lot 2 ; sans ligne bonne, il refuse.
+///   - « Informations générales » (cmdStats_Click :2527-2547, bouton « Raffraichir », sans ligne cochée) : le nombre de clients divers et
+///     intéressés (TYPE D ou I), dont actifs (statut autre que S), et le dernier identifiant de client en base. Rien n'est écrit.
+///   - « Export excel » (cmdExporter_Click :1504-1578) : le classeur des clients cochés, aux 11 colonnes de RIG v2 (Abrégé, Civilité, Prénom,
+///     Nom, Adresse, CP, Ville, Utilisateur, Date création -- la date de dernière modification, SubItems(12) --, Boite interne, eMail), par nom
+///     puis abrégé. RIG v2 l'ouvre sans titre, ses titres en ligne 1 ; la V3 rend au poste le classeur commun des exports (ClasseurExcel : titre
+///     en A1, titres en ligne 3). L'adresse : la ligne, la suite, le code postal et la ville du lien CLIENT_ADRESSE, séparés par « / »
+///     (RigAdresse.RetournerAdresse de RIG v2 met en forme ADRESSE_BASE). Rien n'est écrit en base.
+///   - « Fusionner » (cmdFusionStats_Click :1701-1786) : chaque groupe de doublons coché garde son client le plus ANCIEN (le plus petit
+///     identifiant) ; pour chaque client du groupe, un lien d'adresse en double (même adresse de base) laisse le seul plus récent (:1729-1738,
+///     clients divers seulement) ; puis chaque autre client est fusionné sur le gardé (EcrivainClientsDivers.FusionClientDiversAsync :
+///     FusionClientDivers :3794-3889). Un groupe dont un client a disparu ou changé de type est refusé en rouge (« Incohérence dans le nombre
+///     de duplications trouvées », :1777-1784) : RIG v2 arrête tout ; la V3 fusionne les autres groupes.
+///   - « Supprimer » (cmdFusionStats_Click :1788-1836, SupprimerClientDivers :3890-3905) : les clients inutilisés cochés, leurs liens
+///     d'adresse puis le client. La V3 recontrôle, sous verrou, qu'aucune ligne ne le cite (les tables de la recherche) : sinon, en rouge.
+///   - « Mettre en sommeil » (:1838-1876) : CLIEN_STATUT = 'S' pour chaque client sans mouvement coché.
+/// Les questions de RIG v2 avant « Fusionner », « Supprimer » et « Mettre en sommeil » sont les Confirmations du descripteur.
+/// TRACE : famille « client » ; « a supprime » (fusion, suppression), « a modifie » (mise en sommeil), « a ouvert » (export, informations).
+/// </summary>
+internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
+{
+    public string Procedure => "PROC_CLIDIVSTATS";
+    public string Ecran => "Statistiques des clients divers";
+    public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Ajouter, TypeGeste.Agir];
+
+    internal const string Informations = "Informations générales", Exporter = "Export excel", Fusionner = "Fusionner", Supprimer = "Supprimer",
+                          Sommeil = "Mettre en sommeil";
+    internal const string AucunCoche = "Aucun client n'est selectionné dans la liste. L'opération est annulée.";
+
+    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+    private static string Nombre(int n) => n.ToString("N0", Francais).Replace('\u202F', ' ').Replace('\u00A0', ' ');
+
+    public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Type == TypeGeste.Ajouter) return await InformationsAsync(geste, ct);
+        if (geste.Demande.Ids.Length == 0) return IssueGeste.Refuser(AucunCoche);
+        return geste.Demande.Nom switch
+        {
+            Exporter => await ExporterAsync(geste, ct),
+            Fusionner => await FusionnerAsync(geste, ct),
+            Supprimer => await SupprimerAsync(geste, ct),
+            Sommeil => await SommeilAsync(geste, ct),
+            _ => IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu des statistiques des clients divers : « {Exporter} », « {Fusionner} », « {Supprimer} » ou « {Sommeil} »."),
+        };
+    }
+
+    /// <summary>Les lignes cochées : celles de <paramref name="prefixes"/> donnent leur identifiant, les autres sont refusées (<paramref name="motif"/>).</summary>
+    private static (List<(string Ligne, string Cle)> Retenues, List<ChampEnErreur> Erreurs) Trier(GesteEnCours geste, string motif, params string[] prefixes)
+    {
+        var retenues = new List<(string, string)>();
+        var erreurs = new List<ChampEnErreur>();
+        foreach (var ligne in geste.Demande.Ids.Distinct(StringComparer.Ordinal))
+            if (prefixes.FirstOrDefault(p => ligne.StartsWith(p, StringComparison.Ordinal)) is { } p && ligne[p.Length..] is { Length: > 0 } cle)
+                retenues.Add((ligne, cle));
+            else erreurs.Add(IssueGeste.Ligne(ligne, motif));
+        return (retenues, erreurs);
+    }
+
+    /// <summary>Le geste fait sur les lignes bonnes, les autres en rouge ; aucune bonne : refusé.</summary>
+    private static IssueGeste Issue(string message, List<TraceGeste> traces, List<string> faites, List<ChampEnErreur> erreurs)
+    {
+        if (faites.Count == 0)
+            return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : $"Aucune des {erreurs.Count} lignes cochées n'est traitée : chacune est en rouge.", erreurs);
+        var rouges = erreurs.Count == 0 ? "" : $" {erreurs.Count} ligne{(erreurs.Count > 1 ? "s" : "")} en rouge, non traitée{(erreurs.Count > 1 ? "s" : "")}.";
+        return new IssueGeste.Fait(message + rouges, [.. traces], [.. faites]) { Erreurs = [.. erreurs] };
+    }
+
+    private static async Task<IssueGeste> InformationsAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        int clients = 0, actifs = 0, dernier = 0;
+        await using (var r = await geste.LireAsync("""
+            SELECT (SELECT COUNT(Id) FROM rec.Client WHERE Type IN ('D', 'I')),
+                   (SELECT COUNT(Id) FROM rec.Client WHERE Type IN ('D', 'I') AND Statut <> 'S'),
+                   ISNULL((SELECT TOP (1) Id FROM rec.Client ORDER BY Id DESC), 0)
+            """, ct))
+            if (await r.ReadAsync(ct)) (clients, actifs, dernier) = (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2));
+        return new IssueGeste.Fait($"Nombre de clients divers : {Nombre(clients)} · dont actifs : {Nombre(actifs)} · Dernier ID en base : {Nombre(dernier)}.",
+            [new TraceGeste("client", "les statistiques des clients divers", null, "a ouvert", null, new { Clients = clients, Actifs = actifs, DernierId = dernier })], []);
+    }
+
+    private static async Task<IssueGeste> ExporterAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var (retenues, erreurs) = Trier(geste, "Seul un client s'exporte : cette ligne n'est pas un client divers.",
+            LecteurStatistiquesClientsDivers.IdClient, LecteurStatistiquesClientsDivers.IdInutilise, LecteurStatistiquesClientsDivers.IdSansMouvement);
+        var parId = new Dictionary<int, string>();
+        foreach (var (ligne, cle) in retenues)
+            if (CriteresConsultation.Entier(cle) is { } id) parId.TryAdd(id, ligne);
+            else erreurs.Add(IssueGeste.Ligne(ligne, "Cette ligne ne désigne aucun client : relancez la recherche."));
+        var lignes = new List<object?[]>();
+        var exportees = new List<string>();
+        if (parId.Count > 0)
+        {
+            // Des entiers relus ci-dessus : la liste IN ne porte aucun texte saisi.
+            await using var r = await geste.LireAsync($"""
+                SELECT c.Id, c.Abrege, c.Civilite, c.Prenom, c.Nom, ad.LigneAdresse, ad.SuiteAdresse, ISNULL(b.CodePostal, ad.CodePostal) AS CodePostal,
+                       ISNULL(b.Localite, ad.Localite) AS Localite, b.TypeSpecial, b.ValeurSpecial, u.Civilite AS CiviliteAgent, u.Nom AS NomAgent,
+                       c.DateDerniereModification, c.Email
+                FROM rec.Client AS c
+                OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.IdAdresse FROM rec.ClientAdresse AS a
+                             WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
+                LEFT JOIN rec.Adresse AS b ON b.Id = ad.IdAdresse
+                LEFT JOIN soc.Compte AS u ON u.Id = c.IdCompteRattachement
+                WHERE c.Id IN ({string.Join(", ", parId.Keys)}) AND c.Type IN ('D', 'I')
+                ORDER BY c.Nom, c.Abrege, c.Id
+                """, ct);
+            while (await r.ReadAsync(ct))
+            {
+                string T(string col) => FormeLigne.Texte(r, col);
+                var ville = $"{T("CodePostal")} {T("Localite")}".Trim();
+                var adresse = string.Join(" / ", new[] { T("LigneAdresse"), T("SuiteAdresse"), ville }.Where(x => x.Length > 0));
+                // RenvoieTexteToque (ModGeneral.bas) : le type de la boîte spéciale et son numéro.
+                var boite = T("TypeSpecial") switch { "B" => "Boîte Greffe", "C" => "Case", "T" => "Toque", "O" => "Boîte Ordre", _ => "" };
+                if (T("TypeSpecial").Length > 0 && T("ValeurSpecial").Length > 0) boite += " n° " + T("ValeurSpecial");
+                lignes.Add([T("Abrege"), T("Civilite"), T("Prenom"), T("Nom"), adresse, T("CodePostal"), T("Localite"),
+                    $"{T("CiviliteAgent")} {T("NomAgent")}".Trim(), FormeLigne.DateDe(r, "DateDerniereModification"), boite, T("Email")]);
+                exportees.Add(parId[r.GetInt32(0)]);
+            }
+        }
+        foreach (var (id, ligne) in parId.Where(x => !exportees.Contains(x.Value)))
+            erreurs.Add(IssueGeste.Ligne(ligne, "Ce client divers n'est plus dans la base du greffe : relancez la recherche."));
+        if (exportees.Count == 0) return Issue("", [], exportees, erreurs);
+        const string nom = "Clients divers";
+        const string fichier = "Clients-divers.xlsx";
+        var classeur = ClasseurExcel.Ecrire(nom, ["Abrégé", "Civilité", "Prénom", "Nom", "Adresse", "CP", "Ville", "Utilisateur", "Date création",
+            "Boite interne", "eMail"], lignes);
+        var issue = Issue($"« {nom} » : {exportees.Count} client{(exportees.Count > 1 ? "s" : "")}, classeur enregistré sur le poste ({fichier}).",
+            [new TraceGeste("client", $"l'export « {nom} »", null, "a ouvert", null, new { Clients = exportees.Count, Fichier = fichier })], exportees, erreurs);
+        return issue is IssueGeste.Fait fait ? fait with { Fichier = new FichierGeste(fichier, Convert.ToBase64String(classeur)) { EnBase64 = true } } : issue;
+    }
+
+    private static async Task<IssueGeste> FusionnerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var (retenues, erreurs) = Trier(geste, "Seul un groupe de la liste « Doublons » se fusionne.", LecteurStatistiquesClientsDivers.IdDoublon);
+        var traces = new List<TraceGeste>();
+        var faites = new List<string>();
+        var supprimes = 0;
+        foreach (var (ligne, cle) in retenues)
+        {
+            // Un client cité deux fois (deux liens vers la même adresse de base, compté deux fois par le GROUP BY comme dans RIG v2) : une fois.
+            var lus = cle.Split('+').Select(CriteresConsultation.Entier).ToArray();
+            var ids = lus.OfType<int>().Distinct().ToArray();
+            if (lus.Length < 2 || ids.Length != lus.Distinct().Count())
+            {
+                erreurs.Add(IssueGeste.Ligne(ligne, "Cette ligne ne désigne aucun groupe de doublons : relancez la recherche."));
+                continue;
+            }
+            var clients = new Dictionary<int, (string Abrege, string Nom, string Type)>();
+            await using (var r = await geste.LireAsync($"""
+                SELECT Id, ISNULL(Abrege, ''), LTRIM(RTRIM(CONCAT(Civilite, ' ', Nom, ' ', Prenom))), Type FROM rec.Client WITH (UPDLOCK)
+                WHERE Id IN ({string.Join(", ", ids)}) AND Type IN ('D', 'I')
+                """, ct))
+                while (await r.ReadAsync(ct)) clients[r.GetInt32(0)] = (r.GetString(1), r.GetString(2), r.GetString(3));
+            // :1716 et :1777-1784 : le nombre de clients relus est celui du groupe, sinon la ligne n'est plus juste.
+            if (clients.Count != ids.Length)
+            {
+                erreurs.Add(IssueGeste.Ligne(ligne, "Incohérence dans le nombre de duplications trouvées : un client du groupe n'est plus un client divers. Relancez la recherche."));
+                continue;
+            }
+            var maitre = clients.Keys.Min();
+            foreach (var id in clients.Keys.Order())
+            {
+                // :1729-1738 : un lien d'adresse en double (le même client et la même adresse de base) ne garde que le plus récent.
+                if (clients[id].Type == "D")
+                {
+                    int? garde = null;
+                    await using (var r = await geste.LireAsync("""
+                        SELECT TOP (1) MAX(Id) FROM rec.ClientAdresse WHERE IdClient = @c GROUP BY IdClient, IdAdresse HAVING COUNT(*) > 1
+                        """, ct, new SqlParameter("@c", id)))
+                        if (await r.ReadAsync(ct)) garde = r.GetInt32(0);
+                    if (garde is { } g)
+                        await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c AND Id <> @g", ct, new SqlParameter("@c", id), new SqlParameter("@g", g));
+                }
+                if (id == maitre) continue;
+                var (reprises, autres) = await EcrivainClientsDivers.FusionClientDiversAsync(geste, maitre, id, ct);
+                supprimes++;
+                traces.Add(new TraceGeste("client", $"le client divers {clients[id].Abrege}", id.ToString(CultureInfo.InvariantCulture), "a supprime",
+                    new { clients[id].Abrege, clients[id].Nom }, new { FusionneDans = clients[maitre].Abrege, IdMaitre = maitre, Reprises = reprises }));
+                traces.AddRange(autres);
+            }
+            faites.Add(ligne);
+        }
+        return Issue($"La fusion de clients s'est correctement terminée. {supprimes} ligne(s) client ont été supprimée(s).", traces, faites, erreurs);
+    }
+
+    private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var (retenues, erreurs) = Trier(geste, "Seul un client de la liste « Inutilisés » se supprime.", LecteurStatistiquesClientsDivers.IdInutilise);
+        var inutilise = await LecteurStatistiquesClientsDivers.ClausesInutiliseAsync((t, c) => DemandeClotureeV2.ColonneAsync(geste, t, c, ct));
+        var traces = new List<TraceGeste>();
+        var faites = new List<string>();
+        foreach (var (ligne, cle) in retenues)
+        {
+            (string Abrege, string Nom)? client = null;
+            if (CriteresConsultation.Entier(cle) is { } id)
+                await using (var r = await geste.LireAsync($"""
+                    SELECT ISNULL(c.Abrege, ''), LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM rec.Client AS c WITH (UPDLOCK)
+                    WHERE c.Id = @id AND c.Type IN ('D', 'I') {inutilise}
+                    """, ct, new SqlParameter("@id", id)))
+                    if (await r.ReadAsync(ct)) client = (r.GetString(0), r.GetString(1));
+            if (client is not { } cl || CriteresConsultation.Entier(cle) is not { } idClient)
+            {
+                erreurs.Add(IssueGeste.Ligne(ligne, "Ce client n'est plus inutilisé (une ligne le cite depuis la recherche) ou n'est plus dans la base : il n'est pas supprimé."));
+                continue;
+            }
+            await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", idClient));
+            await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", idClient));
+            traces.Add(new TraceGeste("client", $"le client divers {cl.Abrege}", cle, "a supprime", new { cl.Abrege, cl.Nom }, null));
+            faites.Add(ligne);
+        }
+        return Issue($"La suppression de clients s'est correctement terminée. {faites.Count} ligne(s) client ont été supprimée(s).", traces, faites, erreurs);
+    }
+
+    private static async Task<IssueGeste> SommeilAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var (retenues, erreurs) = Trier(geste, "Seul un client de la liste « Sans mouvement » se met en sommeil.", LecteurStatistiquesClientsDivers.IdSansMouvement);
+        var traces = new List<TraceGeste>();
+        var faites = new List<string>();
+        foreach (var (ligne, cle) in retenues)
+        {
+            (string Abrege, string Statut)? client = null;
+            if (CriteresConsultation.Entier(cle) is { } id)
+                await using (var r = await geste.LireAsync("SELECT ISNULL(Abrege, ''), ISNULL(Statut, '') FROM rec.Client WITH (UPDLOCK) WHERE Id = @id AND Type = 'D'", ct,
+                                 new SqlParameter("@id", id)))
+                    if (await r.ReadAsync(ct)) client = (r.GetString(0), r.GetString(1));
+            if (client is not { } cl || CriteresConsultation.Entier(cle) is not { } idClient)
+            {
+                erreurs.Add(IssueGeste.Ligne(ligne, "Ce client divers n'est plus dans la base du greffe : relancez la recherche."));
+                continue;
+            }
+            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'S' WHERE Id = @c", ct, new SqlParameter("@c", idClient));
+            traces.Add(new TraceGeste("client", $"le client divers {cl.Abrege}", cle, "a modifie", new { Statut = cl.Statut }, new { Statut = "S" }));
+            faites.Add(ligne);
+        }
+        var n = faites.Count;
+        return Issue($"La mise en sommeil des clients sélectionnés s'est correctement terminée. {n} client{(n > 1 ? "s ont" : " a")} été mis en sommeil.",
+            traces, faites, erreurs);
     }
 }

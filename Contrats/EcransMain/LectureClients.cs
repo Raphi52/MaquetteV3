@@ -60,6 +60,8 @@ public static class RoutesClients
     public const string ChampSupprimerBoite = "Supprimer la boîte greffe";
     /// <summary>Le type de compte : coché pour un compte PC (frmClient.frm, chkCptePC ; rec.Client.EstComptePc).</summary>
     public const string ChampComptePc = "Compte PC";
+    /// <summary>Le compte WEB : coché pour un client WEB (frmClient.frm, chkWeb ; rec.Client.EstCompteWeb). Ni compte PC en même temps.</summary>
+    public const string ChampCompteWeb = "Compte WEB";
     /// <summary>Le numéro de la procédure collective (groupe autre que PR) ou de la prévention (groupe PR) reliée au compte (frmClient.frm, txtNumPC) ;
     /// « *NA* » : compte PC sans numéro de procédure (VB6).</summary>
     public const string ChampNumeroPc = "N° de PC";

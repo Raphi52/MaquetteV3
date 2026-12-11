@@ -95,3 +95,44 @@ valeur: Fusion › Fusionner malgré des noms très différents = oui
 resultat: fait
 contient: Le client divers DI45G est fusionné sur le client maître DI45A
 controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545206 => 0
+---
+# 10. « Détail des utilisations » (cmdDetailUtilisation_Click :2549-2696) de DI45A, qui porte depuis le bloc 8 la facture, l'encaissement et la
+# demande expédiée de DI45D : l'affaire 2545301, sa facture puis son encaissement, « SOLDEE » ; aucune demande tarifée ; la demande qu'il expédie.
+# Un classeur rendu au poste ; rien n'est écrit en base.
+geste: Agir Détail des utilisations
+ids: 2545201
+resultat: fait
+message: « DETAIL DU CLIENT DI45A - M. Jean-Paul BANCQCINQ » : classeur enregistré sur le poste (Detail-client-2545201.xlsx).
+fichier: Detail-client-2545201.xlsx
+feuilles : Resultat, Total
+Resultat!1 : DETAIL DU CLIENT DI45A - M. Jean-Paul BANCQCINQ
+Resultat!3 : Colonne1 | AFFAIRE | DATE | IDENTIFIANT | FACTURE | ENCAISSE
+Resultat!4 : -- FACTURES ET ENCAISSEMENTS --
+Resultat!5 :  | 2545301 | 06/05/2020 | 20-CD45-001 | 12.00
+Resultat!6 :  | 2545301 | 06/05/2020 | L45CH |  | 12.00
+Resultat!7 :  |  |  | SOLDEE | 0.00 | 0.00
+Resultat!10 : -- DEMANDES TARIFEES --
+Resultat!12 : -- LIGNES EDITIONS --
+Resultat!14 : -- CLIENT EXPEDITION (Nouveaux processus) --
+Resultat!15 :  | 2545301 | 20454540001
+Resultat!17 : -- CLIENTS PAR DEFAUT --
+Resultat!18 : Total |  |  |  |  | =SUBTOTAL(109,Tableau1[ENCAISSE])
+Resultat : volets figés en B4
+Resultat : tableau Tableau1 A3:F18, ligne de total
+Total : tableau croisé Tableau croisé dynamique1 en A3:C20, source Resultat!A3:F17
+---
+# 11. « Editer un état général pour ce client » (MnuEtatClient_Click :3309-3445) de DI45A : l'encaissement ventilé (le 06/05/2020, payeur
+# M. BANKCINQ Jean) et la facture 20-CD45-001, solde 0,00. Le document Word porte l'heure du geste (« au jj/mm/aaaa à hh:mm », comme RIG v2) :
+# le banc lit son message ; son contenu est relu sur la copie de dev (compte rendu du lot 45).
+geste: Agir État général du client
+ids: 2545201
+resultat: fait
+message: État général du client DI45A : 2 écritures, solde 0,00 €, document enregistré sur le poste (Etat-general-DI45A.docx).
+---
+# 12. L'état général d'un client sans facture ni encaissement (DI45E) : « Aucune écriture trouvée pour ce client » (:3434-3436), la ligne en rouge.
+# Jumeau accepté : bloc 11.
+geste: Agir État général du client
+ids: 2545205
+resultat: refuse
+message: Aucune écriture trouvée pour ce client.
+erreur: ligne 2545205 = Aucune écriture trouvée pour ce client.

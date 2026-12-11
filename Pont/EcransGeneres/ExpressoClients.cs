@@ -84,8 +84,9 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 // frmClient.frm : la case du compte PC et le numéro de la procédure (ou de la prévention, groupe PR) qu'il relie. Un compte PC
                 // n'a pas de solde ; son abrégé est les 8 derniers caractères du numéro. Relié, il ne repasse pas en compte standard.
                 Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +
-                    "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard.", false,
-                    Champ.Case("Compte PC"), Champ.Texte("N° de PC")),
+                    "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard ni WEB. Compte WEB : " +
+                    "jamais en même temps qu'un compte PC (lot 45, chkWeb de frmClient.frm).", false,
+                    Champ.Case("Compte PC"), Champ.Case("Compte WEB"), Champ.Texte("N° de PC")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
                 // Les CONTACTS (frmClient.frm, « Informations Contacts », lvwContacts ; rec.ClientContact) : une ligne par personne, un nom ou un
@@ -501,6 +502,8 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             // aujourd'hui par défaut), qui ne sert que sans texte (:2070-2073).
             Criteres = ["Contenant", "Statut", "Du", "Au"],
             Valider = "Mettre à jour",
+            // Le menu de la ligne (cmdDetailUtilisation :2549-2696, MnuEtatClient :3309-3445) : un classeur et un document rendus au poste.
+            Gestes = ["Détail des utilisations", "État général du client"],
             Rang = 6,
             Etats = EtatsEcran.Trois("Sans adresse", "En sommeil", "Actif"),
             Groupes = ["Clients divers"],
@@ -528,6 +531,56 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Ligne("Étude Delta", "abrégé DI00000004 · en sommeil", "Clients divers", "EnCours") with { Valeurs = ["PM", "ETUDE DELTA", "", "S"] },
                 Ligne("M. Epsilon Paul", "abrégé DI00000005 · 5 cours Sud 13001 Marseille", "Clients divers", "Validee") with { Valeurs = ["M.", "EPSILON", "Paul", "A"] },
                 Ligne("Société Zêta", "abrégé DI00000006 · en sommeil", "Clients divers", "EnCours") with { Valeurs = ["PM", "SOCIETE ZETA", "", "S"] },
+            ],
+        },
+
+        // STATISTIQUES DES CLIENTS DIVERS (frmGestClienDivers.frm, onglets « Stats globales » et « Stats de création », et l'« Export excel » de la
+        // liste) : les informations générales (cmdStats_Click :2527-2547), les doublons, les inutilisés et les clients sans mouvement
+        // (cmdRechStats_Click :2154-2459) et leur fusion, suppression ou mise en sommeil (cmdFusionStats_Click :1683-1880), les créateurs
+        // (CmdCharger_Click :1417-1447), l'export (cmdExporter_Click :1504-1578). Une liste à cocher : ses gestes partent sur les lignes cochées.
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIDIVSTATS", Titre = "Statistiques des clients divers", Sujet = "clients divers",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un client divers (nom, abrégé), un créateur…",
+            Criteres = ["Liste", "Contenant", "Statut", "Du", "Au"],
+            Valider = "Export excel",
+            Gestes = ["Export excel", "Fusionner", "Supprimer", "Mettre en sommeil"],
+            // « Raffraichir » du cadre « Informations générales » : sans ligne cochée.
+            GesteAjout = "Informations générales",
+            // Les questions de RIG v2, au mot près (cmdFusionStats_Click :1702, :1791, :1841).
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Fusionner"] = "Vous allez fusionner les clients cochés pour qu'il ne reste qu'un exemplaire de chaque ligne. ATTENTION : Cette opération est " +
+                                "irréversible. Confirmez-vous cette opération ?",
+                ["Supprimer"] = "Vous allez supprimer les clients inutilisés selectionnés. ATTENTION : Cette opération est irréversible. Confirmez-vous cette opération ?",
+                ["Mettre en sommeil"] = "Vous allez mettre en sommeil les clients selectionnés. (Les clients et mouvements associés ne sont donc pas supprimés) " +
+                                        "Confirmez-vous cette opération ?",
+            },
+            Rang = 3,
+            Etats = EtatsEcran.Trois("À traiter", "En sommeil", "Lu seulement"),
+            Groupes = ["Clients divers", "Doublons", "Inutilisés", "Sans mouvement", "Créateurs"],
+            Sections =
+            [
+                Marche("Critères", "Liste : « Clients divers » (vide : la recherche de l'écran « Clients divers », avec Contenant, Statut, Du et Au), " +
+                    "« Doublons » (mêmes civilité, nom, prénom et adresse, sans casse ni accents), « Inutilisés » (aucune facture, aucun encaissement, " +
+                    "aucune demande ne les cite), « Sans mouvement » (actifs, soldés, ni modifiés ni mouvementés depuis deux ans) ou « Créateurs » " +
+                    "(les agents qui ont créé ou modifié des clients divers du « Du » au « Au »). Rien n'est lu avant Rechercher.", true,
+                    "Liste", "Contenant", "Statut", "Du", "Au"),
+                Marche("Gestes", "« Export excel » : le classeur des clients cochés (11 colonnes). « Fusionner » : chaque groupe de doublons coché " +
+                    "garde son client le plus ancien, les autres y sont fusionnés puis supprimés. « Supprimer » : les clients inutilisés cochés. « Mettre en " +
+                    "sommeil » : les clients sans mouvement cochés. Une ligne qui n'est pas de la bonne liste, ou qui a changé depuis la recherche, reste " +
+                    "en rouge ; les autres sont traitées. « Informations générales » : le nombre de clients divers, dont actifs, et le dernier identifiant.",
+                    false, "Export excel", "Fusionner", "Supprimer", "Mettre en sommeil", "Informations générales"),
+            ],
+            Lignes =
+            [
+                Ligne("M. ALPHA Jean", "1 rue des Lilas 75001 PARIS · 3 exemplaires", "Doublons", "AFaire"),
+                Ligne("MME BETA Anne", "2 avenue Foch 69001 LYON · 2 exemplaires", "Doublons", "AFaire"),
+                Ligne("M. GAMMA Paul", "abrégé DI00000003 · 5 cours Sud 13001 MARSEILLE · modifié le 02/03/2019", "Inutilisés", "AFaire"),
+                Ligne("PM DELTA SARL", "abrégé DI00000004 · 8 place Nord 59000 LILLE · modifié le 10/01/2020 · dernier mouvement le 10/01/2020", "Sans mouvement", "AFaire"),
+                Ligne("M. EPSILON Luc", "abrégé DI00000005 · 3 quai Est 33000 BORDEAUX · en sommeil", "Clients divers", "EnCours"),
+                Ligne("M. AGENT Jean", "42 clients divers · total de la période : 57 · jagent", "Créateurs", "Validee"),
             ],
         },
 
