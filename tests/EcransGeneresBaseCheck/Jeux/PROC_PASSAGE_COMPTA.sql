@@ -16,3 +16,23 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
     (2390204, 40, ''20110510 10:00'', ''PAYEUR P23D'', ''P23CH04'', ''L22CH'', NULL, 239012, 2268903),
     (2390205, 80, ''20110512 09:00'', ''PAYEUR P23E'', ''P23CH05'', ''L22CH'', NULL, 239013, 2268902);
 ';
+-- « LC des fournisseurs » (PROC_COMPTA_LCFOURN, lot 23, 11/12/2026) : ses données sont posées ICI, parce que la banque BQ22M n'existe qu'après
+-- PROC_GESTBANQ.sql et que PROC_COMPTA_LCFOURN.sql passerait avant lui (ordre des noms). BQ22M fait les lettres-chèques fournisseurs
+-- (BANQU_POUR_LC_FOUR, une colonne que ni la liste ni les gestes de PROC_GESTBANQ ne lisent) ; deux paiements par lettre-chèque au fournisseur
+-- F23A (PROC_COMPTAFOURN.sql), au crédit de son compte 51222000, dans l'exercice clôturé L23EC (hors des listes des autres jeux) :
+--   2300021 (pièce 2, 20/06/2009, 60,00, référence FA-23) et 2300023 (pièce 3, 10/07/2009, 25,50, sans référence) : à éditer ;
+--   2300025 (pièce 4, 15/07/2009, 12,00) : déjà éditée le 16/07/2009 -- hors de la liste ;
+--   2300027 (pièce 5, 01/08/2009, 33,00) : à éditer, aucun geste ne l'édite (la liste du banc garde une ligne après les gestes).
+EXEC sp_executesql N'
+UPDATE v2.BANQUE SET BANQU_POUR_LC_FOUR = 1 WHERE BANQU_ID_BANQU = 2268902;
+INSERT INTO v2.COMPTA_LIGNE_ECRITURE (CLECR_ID_LIGNE_ECRITURE, CLECR_NUMERO_COMPTE, CLECR_CODE_JOURNAL, CLECR_CODE_EXERCICE, CLECR_NUMERO_PIECE, CLECR_LIBELLE,
+        CLECR_DEBIT, CLECR_CREDIT, CLECR_MODIFIABLE, CLECR_REFERENCE, CLECR_DATE_COMPTABLE, CLECR_DATE_CREATION, CLECR_ID_CFOUR_LC, CLECR_DATE_EDITION_LC) VALUES
+    (2300021, ''51222000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 0, 60, 0, ''FA-23'', ''20090620'', ''20090620'', 2300501, NULL),
+    (2300022, ''62623000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 60, 0, 0, ''FA-23'', ''20090620'', ''20090620'', NULL, NULL),
+    (2300023, ''51222000'', ''L23BQM'', ''L23EC'', 3, ''Facture F23A juillet'', 0, 25.5, 0, NULL, ''20090710'', ''20090710'', 2300501, NULL),
+    (2300024, ''62623000'', ''L23BQM'', ''L23EC'', 3, ''Facture F23A juillet'', 25.5, 0, 0, NULL, ''20090710'', ''20090710'', NULL, NULL),
+    (2300025, ''51222000'', ''L23BQM'', ''L23EC'', 4, ''Facture F23A éditée'', 0, 12, 0, NULL, ''20090715'', ''20090715'', 2300501, ''20090716''),
+    (2300026, ''62623000'', ''L23BQM'', ''L23EC'', 4, ''Facture F23A éditée'', 12, 0, 0, NULL, ''20090715'', ''20090715'', NULL, NULL),
+    (2300027, ''51222000'', ''L23BQM'', ''L23EC'', 5, ''Facture F23A août'', 0, 33, 0, ''FA-24'', ''20090801'', ''20090801'', 2300501, NULL),
+    (2300028, ''62623000'', ''L23BQM'', ''L23EC'', 5, ''Facture F23A août'', 33, 0, 0, ''FA-24'', ''20090801'', ''20090801'', NULL, NULL);
+';

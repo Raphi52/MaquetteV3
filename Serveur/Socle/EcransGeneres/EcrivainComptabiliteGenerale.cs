@@ -62,11 +62,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // ÉCARTS NOMMÉS : le plan comptable accepte une nature contraire à la classe du compte (RIG v2 la propose et la laisse confirmer ; seul un 512 est
 // forcé en Banque) ; un exercice dont la durée n'est pas de douze mois est accepté (RIG v2 le laisse confirmer) ; la V3 complète le titre du plan
 // imprimé par « COMPTES TOUS STATUTS » (la grille de la V3 n'envoie pas son filtre de statut).
-// NON REPRIS (nommés, au compte rendu du lot 23) : le transfert vers SAGE (PIECE.cls TransfertSage : EXPRESSO_TYPE_COMPTA « SAGE » est refusé),
-// le cas SELARL du greffe 5902 de la comptabilisation des journées (FrmComptabilisation.GererCasSpecialSELARL : refusé, nommé), l'équilibrage
-// automatique et le contrôle de ventilation de TVA d'une saisie à l'écran (frmComptaEcritures.frm cmdEquilibrer :988-1114, m_VerifVentilTVA
-// :3325-3430), la saisie lancée depuis le rapprochement (frmComptaRapproch.frm cmdSaisie :1220-1250 : « Saisie des écritures » est au menu).
-// FAITS depuis (lot 23, 10-11/12/2026) : la fiche des fournisseurs (EcrivainFournisseursCompta), la comptabilisation des journées et ses
+// NON REPRIS (nommé, au compte rendu du lot 23 ; un manque du socle écran, sans écriture propre) : la saisie
+// lancée depuis le rapprochement (frmComptaRapproch.frm cmdSaisie :1220-1250 : un raccourci qui ouvre frmComptaEcritures sur le journal et
+// l'exercice de la banque, sans écriture propre ; le socle ouvre un écran sur une fiche existante -- IssueGeste.OuvrirEcran --, pas une saisie
+// neuve pré-remplie : « Saisie des écritures » s'ouvre au menu).
+// FAITS depuis (lot 23, 10-11/12/2026) : le transfert vers SAGE (PIECE.cls:296-368, PiecesComptablesV2.TransfererSageAsync), le cas SELARL du
+// greffe 5902 (FrmComptabilisation.frm:259-262 et GererCasSpecialSELARL :293-420, EcrivainComptabilisationJournees.CasSpecialSelarlAsync),
+// l'équilibrage automatique et le contrôle de ventilation de TVA d'une saisie à l'écran, repris d'une
+// pièce compris (frmComptaEcritures.frm cmdEquilibrer :988-1114 et m_VerifVentilTVA :3325-3430 : VentilationTvaV2, les cases « Équilibrer la
+// pièce » et « Confirmer la TVA ») ; la fiche des fournisseurs (EcrivainFournisseursCompta), la comptabilisation des journées et ses
 // affaires bloquantes (EcrivainComptabilisationJournees), la reprise d'une pièce enregistrée -- lignes modifiées, supprimées, ajoutées, la
 // pièce copiée, contrepassée, gardée en modèle (EcrivainPiecesComptables) --, les modèles (EcrivainModelesEcritures), la recherche
 // (EcrivainRechercheEcritures), l'import (EcrivainImportEcritures), les lettres-chèques des fournisseurs (EcrivainLcFournisseurs), la
@@ -92,13 +96,19 @@ internal static class PiecesComptablesV2
     internal static async Task<string> TypeComptaAsync(GesteEnCours geste, CancellationToken ct)
         => (await FacturationV2.ReglageAsync(geste, "EXPRESSO_TYPE_COMPTA", ct))?.Trim() is { Length: > 0 } t ? t : "EXPRESSO";
 
-    /// <summary>Insère la pièce dans <paramref name="exercice"/> et <paramref name="journal"/> et rend son numéro, ou le refus de RIG v2.</summary>
+    /// <summary>Insère la pièce dans <paramref name="exercice"/> et <paramref name="journal"/> et rend son numéro, ou le refus de RIG v2. En
+    /// comptabilité SAGE, la pièce n'est pas écrite en base : ses lignes vont au fichier d'import de SAGE (<see cref="TransfererSageAsync"/>), avec
+    /// <paramref name="journalSage"/> (CODE_JOURNAL_SAGE, que seuls les transferts automatiques de COMPTABILISATION.cls renseignent), et le
+    /// numéro rendu est 0 (RIG v2 rend « OK »).</summary>
     internal static async Task<(int? Piece, string? Refus)> InsererAsync(GesteEnCours geste, string exercice, string journal, IReadOnlyList<Ligne> lignes,
-                                                                        CancellationToken ct)
+                                                                        CancellationToken ct, string journalSage = "")
     {
         if (lignes.Count == 0) return (null, "La pièce n'a aucune ligne.");
-        if (await TypeComptaAsync(geste, ct) != "EXPRESSO")
-            return (null, "La comptabilité du greffe est tenue dans SAGE (EXPRESSO_TYPE_COMPTA) : la V3 ne transfère pas encore les pièces vers SAGE. Rien n'est écrit.");
+        var typeCompta = await TypeComptaAsync(geste, ct);
+        // PIECE.cls:202 et :297-299 : la base pour « EXPRESSO » seulement ; le fichier de SAGE pour « SAGE » ; rien pour un autre type (DUAL...).
+        if (typeCompta == "SAGE") return await TransfererSageAsync(geste, lignes, journalSage, ct);
+        if (typeCompta != "EXPRESSO")
+            return (null, $"Le type de comptabilité du greffe (EXPRESSO_TYPE_COMPTA « {typeCompta} ») n'écrit la pièce ni dans Expresso ni vers SAGE : RIG v2 ne l'enregistre nulle part. Rien n'est écrit.");
         string? compteur = null;
         DateTime? sommeil = null;
         await using (var r = await geste.LireAsync("SELECT CJOUR_CODE_COMPTEUR, CJOUR_DATE_SOMMEIL FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct,
@@ -145,6 +155,29 @@ internal static class PiecesComptablesV2
         await geste.EcrireAsync("UPDATE v2.COMPTA_COMPTEUR SET CCPTU_DERNIER_CHRONO_AFFECTE = @piece WHERE CCPTU_CODE_COMPTEUR = @compteur AND CCPTU_CODE_EXERCICE = @exercice",
             ct, new SqlParameter("@piece", piece), new SqlParameter("@compteur", compteur), new SqlParameter("@exercice", exercice));
         return (piece, null);
+    }
+
+    /// <summary>
+    /// TransfertSage (PIECE.cls:311-353) et EcritCSV (:356-368) : une ligne par écriture, ajoutée au fichier « Ecritures.csv » du dossier
+    /// SAGE_IMPORT_PATH (PARAMETRAGE) que SAGE importe -- « compte;journal SAGE;libellé;débit;crédit;référence;jj/mm/aaaa », les montants
+    /// écrits comme VB6 écrit un Double en français (« 12,5 », « 0 »). RIG v2 tait l'erreur (ErrHandler : la pièce n'est pas enregistrée) ; la V3
+    /// la dit. Comme dans RIG v2, le fichier ne suit pas la transaction : il est écrit en dernier, après les contrôles (« Vérifier » ne l'écrit pas).
+    /// </summary>
+    internal static async Task<(int? Piece, string? Refus)> TransfererSageAsync(GesteEnCours geste, IReadOnlyList<Ligne> lignes, string journalSage,
+                                                                               CancellationToken ct)
+    {
+        var chemin = (await FacturationV2.ReglageAsync(geste, "SAGE_IMPORT_PATH", ct))?.Trim() ?? "";
+        if (chemin.Length == 0) return (null, "Le chemin d'import SAGE n'est pas paramétré (SAGE_IMPORT_PATH). Rien n'est écrit.");
+        if (!Directory.Exists(chemin)) return (null, $"Le chemin d'import SAGE paramètré est introuvable : {chemin}. Rien n'est écrit.");
+        if (geste.Demande.Verifier) throw new ControlesPasses();
+        var fr = CultureInfo.GetCultureInfo("fr-FR");
+        var texte = new System.Text.StringBuilder();
+        foreach (var l in lignes)
+            texte.Append(l.Compte).Append(';').Append(journalSage).Append(';').Append(l.Libelle).Append(';')
+                 .Append(((double)l.Debit).ToString(fr)).Append(';').Append(((double)l.Credit).ToString(fr)).Append(';')
+                 .Append(l.Reference ?? "").Append(';').Append(l.DateComptable.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)).Append("\r\n");
+        await File.AppendAllTextAsync(Path.Combine(chemin, "Ecritures.csv"), texte.ToString(), System.Text.Encoding.Latin1, ct);
+        return (0, null);
     }
 
     /// <summary>Le montant d'une saisie : « 12,50 », « 12.50 », « 1 234,50 » ; null si vide, faux si illisible.</summary>
@@ -628,7 +661,7 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
     internal const string SectionPiece = "Pièce", SectionLignes = "Lignes";
     internal const string ChampJournal = "Journal", ChampExercice = "Exercice", ChampDate = "Date comptable", ChampLibelle = "Libellé", ChampReference = "Référence";
     internal const string ChampLignes = "Lignes", ChampDebite = "Compte débité", ChampCredite = "Compte crédité", ChampMontant = "Montant",
-                          ChampSommeil = "Confirmer les comptes en sommeil";
+                          ChampSommeil = "Confirmer les comptes en sommeil", ChampEquilibrer = "Équilibrer la pièce", ChampConfirmerTva = "Confirmer la TVA";
     internal const string ColCompte = "Compte", ColLibelle = "Libellé", ColReference = "Référence", ColDebit = "Débit", ColCredit = "Crédit", ColFournisseur = "Fournisseur LC";
 
     private static string? Valeur(GesteEnCours geste, string section, string libelle) => geste.Valeur(section, libelle)?.Trim();
@@ -669,6 +702,7 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
         string? contrepartie = null;
         string[] interdits = [];
         long? compteurEnCours = null;
+        var journalActif = false;
         if (journal.Length == 0) erreurs.Add(Piece(ChampJournal, "Choisissez un journal."));
         else
         {
@@ -683,6 +717,7 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
                     interdits = [.. FormeLigne.Texte(r, "CJOUR_LISTE_COMPTES_INTERDITS").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
                     sommeilJournal = FormeLigne.DateDe(r, "CJOUR_DATE_SOMMEIL");
                 }
+            journalActif = existe && sommeilJournal is null;
             if (!existe) erreurs.Add(Piece(ChampJournal, $"Le journal {journal} est introuvable."));
             else if (sommeilJournal is not null) erreurs.Add(Piece(ChampJournal, $"Impossible d'insérer une ligne d'écriture sur un journal en sommeil : {journal}."));
             else if (exercice is not null)
@@ -703,6 +738,8 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
         var (saisies, erreurGrille) = LignesSaisies(geste, libellePiece, referencePiece);
         if (erreurGrille is not null) erreurs.Add(erreurGrille);
         var n = compteurEnCours?.ToString(CultureInfo.InvariantCulture) ?? "?";
+        var completees = erreurGrille is null && CriteresConsultation.OuiNon(Valeur(geste, SectionLignes, ChampEquilibrer)) == true && saisies.Count > 0 && journalActif
+            ? await EquilibrerAsync(geste, saisies, contrepartie, n, referencePiece, erreurs, ct) : [];
         var confirmerSommeil = CriteresConsultation.OuiNon(Valeur(geste, SectionLignes, ChampSommeil)) == true;
         var pointablesBancaires = new HashSet<string>(StringComparer.Ordinal);
         if (saisies.Count == 0 && erreurGrille is null) erreurs.Add(Lignes(ChampLignes, "Vous n'avez pas saisi de compte."));
@@ -750,6 +787,11 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
                 erreurs.Add(Lignes(saisies.Any(l => l.Rang > 0) ? ChampLignes : ChampMontant, $"La pièce n°{n} ne semble pas équilibrée."));
             else if (contrepartie is not null && saisies.All(l => l.Compte != contrepartie))
                 erreurs.Add(Lignes(saisies.Any(l => l.Rang > 0) ? ChampLignes : ChampDebite, $"Pièce n°{n} : le compte de contrepartie ({contrepartie}) n'est pas utilisé."));
+            // m_VerifVentilTVA (:1200-1205, :3325-3430) : la TVA d'un compte de charge ou de produit qui a un taux, au montant du taux ; RIG v2 le
+            // demande (« Confirmez-vous votre saisie ? ») : sans « Confirmer la TVA », la case est en rouge.
+            else if (CriteresConsultation.OuiNon(Valeur(geste, SectionLignes, ChampConfirmerTva)) != true
+                     && await VentilationTvaV2.ControleAsync(geste, n, saisies.Select(l => (l.Compte, l.Debit, l.Credit)), ct) is { Count: > 0 } ventilation)
+                erreurs.Add(Lignes(ChampConfirmerTva, string.Join(" ", ventilation) + $" Cochez « {ChampConfirmerTva} »."));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(string.Join(" ; ", erreurs.Select(e => e.Message)), erreurs);
 
@@ -761,9 +803,52 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
         if (piece is null) return IssueGeste.Refuser(refus!);
         var total = saisies.Sum(l => l.Debit);
         var id = $"{exercice.Code}|{journal}|{piece}";
-        return IssueGeste.Ecrit($"Pièce n° {piece} enregistrée au journal {journal} (exercice {exercice.Code}) : {saisies.Count} lignes, {ComptaGenerale.Euros(total)} au débit et au crédit.",
+        var equilibrage = completees.Count == 0 ? "" : $" Équilibrée : {string.Join(", ", completees)}.";
+        return IssueGeste.Ecrit($"Pièce n° {piece} enregistrée au journal {journal} (exercice {exercice.Code}) : {saisies.Count} lignes, {ComptaGenerale.Euros(total)} au débit et au crédit.{equilibrage}",
             [id], new TraceGeste("facture", $"la pièce n° {piece} du journal {journal}", id, "a cree", null,
                 new { Exercice = exercice.Code, Journal = journal, Piece = piece, Date = date, Lignes = saisies.Select(l => new { l.Compte, l.Debit, l.Credit, l.Libelle }) }));
+    }
+
+    /// <summary>« Équilibrer » (cmdEquilibrer_Click :988-1114) : une pièce non soldée reçoit, si elle n'a qu'une ligne sur un compte de classe 6, 7
+    /// ou 2 qui a un taux de TVA, la ligne de TVA au taux (du côté de la ligne, arrondie au centime), puis la ligne du compte de contrepartie du
+    /// journal pour le solde (au crédit si la pièce penche au débit). Les lignes ajoutées sont contrôlées comme les autres. Rend leur description.</summary>
+    private static async Task<List<string>> EquilibrerAsync(GesteEnCours geste, List<LigneSaisie> saisies, string? contrepartie, string n, string? reference,
+                                                            List<ChampEnErreur> erreurs, CancellationToken ct)
+    {
+        var faites = new List<string>();
+        if (contrepartie is null)
+        {
+            erreurs.Add(IssueGeste.Champ(SectionLignes, ChampEquilibrer, "Cette opération n'est possible que si un compte de contrepartie est défini pour le journal " +
+                "en cours. S'il s'agit d'un journal de banque, veuillez associer un compte de contrepartie au journal. Sinon, saisissez totalement votre pièce."));
+            return faites;
+        }
+        var solde = decimal.Round(saisies.Sum(l => l.Debit - l.Credit), 2);
+        if (solde == 0) return faites;
+        var premiere = saisies[0];
+        // « Si une seule ligne dans la pièce, sur un compte de classe 6 ou 7 » (et 2, :1024) : le taux associé.
+        if (saisies.Count == 1 && premiere.Compte is ['6' or '7' or '2', ..] && await VentilationTvaV2.TauxAsync(geste, premiere.Compte, ct) is { } t)
+        {
+            var taux = Math.Round(t.Taux, 2);
+            if (t.Compte.Length == 0 && t.Taux != 0)
+            {
+                erreurs.Add(IssueGeste.Champ(SectionLignes, ChampEquilibrer, $"Pièce {n} : Le compte {premiere.Compte} est bien associé à un taux de TVA ({t.Taux.ToString(CultureInfo.GetCultureInfo("fr-FR"))}%) " +
+                    $"mais ce taux n'est associé à aucun compte. La pièce {n} n'a pas pu être équilibrée. Veuillez associer ce taux à un compte valide (outil Gestion tarif/Taux de TVA)."));
+                return faites;
+            }
+            if (t.Compte.Length > 0 && taux > 0)
+            {
+                var tva = solde < 0
+                    ? new LigneSaisie(saisies.Count + 1, t.Compte, premiere.Libelle, reference, 0m, Math.Abs(VentilationTvaV2.Arrondi((double)premiere.Credit * (taux / 100))), null)
+                    : new LigneSaisie(saisies.Count + 1, t.Compte, premiere.Libelle, reference, Math.Abs(VentilationTvaV2.Arrondi((double)premiere.Debit * (taux / 100))), 0m, null);
+                saisies.Add(tva);
+                faites.Add($"TVA {t.Compte} {ComptaGenerale.Euros(tva.Debit + tva.Credit)} au {(tva.Debit > 0 ? "débit" : "crédit")}");
+                solde = decimal.Round(saisies.Sum(l => l.Debit - l.Credit), 2);
+            }
+        }
+        var ligne = new LigneSaisie(saisies.Count + 1, contrepartie, premiere.Libelle, reference, solde < 0 ? -solde : 0m, solde > 0 ? solde : 0m, null);
+        saisies.Add(ligne);
+        faites.Add($"contrepartie {contrepartie} {ComptaGenerale.Euros(ligne.Debit + ligne.Credit)} au {(ligne.Debit > 0 ? "débit" : "crédit")}");
+        return faites;
     }
 
     /// <summary>Les lignes saisies : la grille (JSON de la ListeEditable, ou « compte ; libellé ; référence ; débit ; crédit » par ligne), sinon la
@@ -816,6 +901,53 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
         lignes.Add(new LigneSaisie(0, debite, libellePiece, referencePiece, montant.Value, 0m, null));
         lignes.Add(new LigneSaisie(0, credite, libellePiece, referencePiece, 0m, montant.Value, null));
         return (lignes, null);
+    }
+}
+
+/// <summary>La TVA d'un compte de charge ou de produit dans une pièce saisie, comme frmComptaEcritures.frm (cmdEquilibrer_Click :1022-1031,
+/// m_VerifVentilTVA :3325-3430) : le taux et le compte de TVA d'ARTICLE_TVA par CCPTE_ID_TVA.</summary>
+internal static class VentilationTvaV2
+{
+    /// <summary>Le taux (ISNULL(ARTTV_TAUX_TVA, 0)) et le compte de TVA (vide s'il n'y en a pas) du compte ; null : le compte n'a pas de taux.</summary>
+    internal static async Task<(double Taux, string Compte)?> TauxAsync(GesteEnCours geste, string compte, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT CAST(ISNULL(t.ARTTV_TAUX_TVA, 0) AS float) AS Taux, t.ARTTV_COMPTE FROM v2.COMPTA_COMPTE AS c
+            INNER JOIN v2.ARTICLE_TVA AS t ON c.CCPTE_ID_TVA = t.ARTTV_ID_ARTTV WHERE c.CCPTE_NUMERO_COMPTE = @c
+            """, ct, new SqlParameter("@c", compte));
+        if (!await r.ReadAsync(ct)) return null;
+        return (r.GetDouble(0), FormeLigne.Texte(r, "ARTTV_COMPTE").Trim());
+    }
+
+    /// <summary>Round(x, 2) de VB : au centime, au pair.</summary>
+    internal static decimal Arrondi(double x) => (decimal)Math.Round(x, 2, MidpointRounding.ToEven);
+
+    /// <summary>m_VerifVentilTVA : pour chaque compte de classe 6 ou 7 de la pièce dont le taux a un compte de TVA, ce compte doit être dans la
+    /// pièce avec un solde égal au solde du compte fois le taux (au centime). Rend les questions de RIG v2, vide si tout est ventilé.</summary>
+    internal static async Task<List<string>> ControleAsync(GesteEnCours geste, string piece, IEnumerable<(string Compte, decimal Debit, decimal Credit)> lignes,
+                                                           CancellationToken ct)
+    {
+        var soldes = new List<(string Compte, decimal Solde)>();
+        foreach (var (compte, debit, credit) in lignes)
+        {
+            var i = soldes.FindIndex(s => s.Compte == compte);
+            var montant = debit > 0 ? debit : -credit;
+            if (i < 0) soldes.Add((compte, montant)); else soldes[i] = (compte, soldes[i].Solde + montant);
+        }
+        var questions = new List<string>();
+        foreach (var (compte, solde) in soldes.Where(s => s.Compte is ['6' or '7', ..]))
+        {
+            if (await TauxAsync(geste, compte, ct) is not { Compte.Length: > 0 } t) continue;
+            var attendu = Arrondi((double)solde * (Math.Round(t.Taux, 2) / 100));
+            var sens = solde < 0 ? "crédit" : "débit";
+            var tva = soldes.FindIndex(s => s.Compte == t.Compte);
+            if (tva < 0)
+                questions.Add($"Pièce {piece} : Le montant de TVA associé au compte {compte} semble incorrect. Le compte de TVA associé ({t.Compte}) est absent de la pièce.");
+            else if (decimal.Round(soldes[tva].Solde, 2) != attendu)
+                questions.Add($"Pièce {piece} : Le montant de TVA associé au compte {compte} semble incorrect. Montant attendu : {ComptaGenerale.Euros(Math.Abs(attendu))} " +
+                              $"au {sens} du compte {t.Compte}.");
+        }
+        return questions;
     }
 }
 
@@ -973,7 +1105,15 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
                 lignes.Add(new(compteBanque, e.Montant >= 0 ? e.Montant : 0m, e.Montant < 0 ? -e.Montant : 0m, libelle, reference, jour, false));
             }
         }
-        var (piece, refus) = await PiecesComptablesV2.InsererAsync(geste, exercice, journal, lignes, ct);
+        // COMPTABILISATION.cls:440-455 : en SAGE, le journal SAGE de la banque (BANQU_JOURNAL), sans lui rien n'est transféré.
+        var journalSage = "";
+        if (await PiecesComptablesV2.TypeComptaAsync(geste, ct) == "SAGE")
+        {
+            await using (var r = await geste.LireAsync("SELECT BANQU_JOURNAL FROM v2.BANQUE WHERE BANQU_COMPTE = @c", ct, new SqlParameter("@c", compteBanque)))
+                if (await r.ReadAsync(ct)) journalSage = FormeLigne.Texte(r, "BANQU_JOURNAL").Trim();
+            if (journalSage.Length == 0) return (null, journal, exercice, $"Le compte de banque utilisé : {compteBanque} n'a pas de code journal SAGE associé.");
+        }
+        var (piece, refus) = await PiecesComptablesV2.InsererAsync(geste, exercice, journal, lignes, ct, journalSage);
         return (piece, journal, exercice, refus);
     }
 
@@ -1299,10 +1439,8 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
             }
             return IssueGeste.Refuser(LectureJournees.Rappel, erreurs);
         }
-        // LancerCompta (:247-249) : GererCasSpecialSELARL, propre au greffe 5902 en trésorerie.
-        if (tresorerie && (await BodaccV2.CodeGreffeAsync(geste, ct))?.Trim() == "5902")
-            return IssueGeste.Refuser("Le cas particulier SELARL du greffe 5902 (FrmComptabilisation.GererCasSpecialSELARL) n'est pas repris par la V3 : " +
-                                      "comptabilisez ces journées dans RIG v2. Rien n'est comptabilisé.");
+        // LancerCompta (:259-262) : GererCasSpecialSELARL, propre au greffe 5902 en trésorerie, avant chaque journée.
+        var selarl5902 = tresorerie && (await BodaccV2.CodeGreffeAsync(geste, ct))?.Trim() == "5902";
 
         var typeCompta = tresorerie ? Convert.ToString(await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_COMPTA_TYPE_COMPTA", ct), CultureInfo.InvariantCulture)?.Trim() : null;
         var traces = new List<TraceGeste>();
@@ -1313,6 +1451,20 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
             var (debut, fin) = (jour, jour.AddDays(1).AddSeconds(-1));
             int? piece = null;
             string? journal = null;
+            var piecesSelarl = new List<int>();
+            if (selarl5902)
+            {
+                var (pieces, refusSelarl) = await CasSpecialSelarlAsync(geste, jour, ct);
+                if (refusSelarl is not null)
+                {
+                    // RIG v2 dit « Le traitement est interrompu » : la journée et les suivantes ne sont pas comptabilisées.
+                    erreurs.Add(IssueGeste.Ligne(cle, refusSelarl));
+                    foreach (var suivante in cochees.Where(d => d > jour))
+                        erreurs.Add(IssueGeste.Ligne(LectureJournees.Id(suivante), $"Non comptabilisée : la journée du {jour:dd-MM-yyyy} a échoué."));
+                    break;
+                }
+                piecesSelarl.AddRange(pieces);
+            }
             // ComptabiliserPeriode (:30-38) : en trésorerie SELARL, le transfert des factures du jour d'abord.
             if (typeCompta == "SELARL")
             {
@@ -1347,14 +1499,80 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
                 await SignatureNf525V2.EncaissementsModifiesAsync(geste, [.. ids], ct);
             }
             traces.Add(new TraceGeste("facture", $"la journée du {jour:dd/MM/yyyy}", cle, "a valide", null,
-                new { Journee = jour, Factures = factures, Encaissements = ids.Count, Tresorerie = tresorerie, TypeCompta = typeCompta, Journal = journal, Piece = piece }));
+                new { Journee = jour, Factures = factures, Encaissements = ids.Count, Tresorerie = tresorerie, TypeCompta = typeCompta, Journal = journal, Piece = piece,
+                      PiecesSelarl = piecesSelarl }));
             faits.Add($"journée du {jour:dd-MM-yyyy} : {factures} facture{(factures > 1 ? "s" : "")}, {ids.Count} encaissement{(ids.Count > 1 ? "s" : "")}" +
-                      (piece is { } n ? $", pièce n° {n} au journal {journal}" : ""));
+                      (piece is { } n ? $", pièce n° {n} au journal {journal}" : "") +
+                      (piecesSelarl.Count > 0 ? $", transfert SELARL : pièce{(piecesSelarl.Count > 1 ? "s" : "")} n° {string.Join(", ", piecesSelarl)} au journal OD" : ""));
         }
         if (faits.Count == 0) return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : "Aucune journée cochée n'est comptabilisée.", erreurs);
         return new IssueGeste.Fait("Comptabilisé : " + string.Join(" ; ", faits) + "." +
                                    (erreurs.Count > 0 ? $" {erreurs.Count} journée{(erreurs.Count > 1 ? "s" : "")} non comptabilisée{(erreurs.Count > 1 ? "s" : "")}, en rouge." : ""),
             [.. traces], [.. traces.Select(t => t.IdObjet!)]) { Erreurs = [.. erreurs] };
+    }
+
+    /// <summary>La date du passage en SELARL du greffe 5902, écrite en dur dans RIG v2 (FrmComptabilisation.frm:324).</summary>
+    internal static readonly DateTime PassageSelarl5902 = new(2020, 4, 16);
+
+    /// <summary>
+    /// GererCasSpecialSELARL (FrmComptabilisation.frm:293-420), greffe 5902 en trésorerie : pour chaque affaire d'un client divers (CLIEN_TYPE « D »)
+    /// facturée ce <paramref name="jour"/>, encore non comptabilisée, qui avait un trop-perçu avant le passage en SELARL et dont c'est la première
+    /// facture depuis, une pièce au journal OD de l'exercice ouvert du jour : 41100000 au crédit du solde, 70600000 au débit de solde / 1,2 et
+    /// 44581000 au débit de solde - solde / 1,2 (arrondis à 2 décimales), libellé « Transfert auto. (SELARL) », référence « Affaire N », modifiables.
+    /// RIG v2 l'écrit sur une connexion à part ; la V3 l'écrit dans la transaction du geste, avec le reste de la journée.
+    /// </summary>
+    private static async Task<(List<int> Pieces, string? Refus)> CasSpecialSelarlAsync(GesteEnCours geste, DateTime jour, CancellationToken ct)
+    {
+        var pieces = new List<int>();
+        var finJour = jour.AddDays(1).AddSeconds(-1);
+        // (:303-318) : l'exercice OUVERT du jour ; CDInf : la clôture au plus tôt le jour à 23:59:59.
+        string? exercice = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE
+            WHERE CEXER_DATE_OUVERTURE <= @jour AND CEXER_DATE_CLOTURE >= @finJour AND CEXER_ETAT_COMPTABLE = 'Ouvert'
+            """, ct, new SqlParameter("@jour", jour), new SqlParameter("@finJour", finJour)))
+            if (await r.ReadAsync(ct)) exercice = r.GetString(0).Trim();
+        if (exercice is null)
+            return (pieces, $"Aucun exercice ouvert n'a pu être trouvé au {jour:dd/MM/yyyy}. Le traitement est interrompu. Veuillez vérifier ou ouvrir l'exercice correspondant.");
+        // (:322-340) : la requête de RIG v2 (CD = la date à 00:00:00, CDInf = à 23:59:59, CDSup = à 00:00:00) ; CLIENT de RIG v2 est rec.Client
+        // dans la base V3 (CLIEN_ID_CLIEN = Id, CLIEN_TYPE = Type).
+        var cas = new List<(int Affaire, decimal Solde)>();
+        await using (var r = await geste.LireAsync("""
+            SELECT DISTINCT myDmnd.DMND_ID_AFFRE,
+                   (SELECT ISNULL(SUM(VENTI_MONTANT), 0) FROM v2.VENTILATION WHERE VENTI_DATE_VENTILATION < @selarl AND VENTI_ID_CLIEN = myFact.FACTU_ID_CLIEN
+                    AND VENTI_ID_AFFRE = myDmnd.DMND_ID_AFFRE) AS EncaissAvSELARL,
+                   (SELECT ISNULL(SUM(SFact.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS SFact INNER JOIN v2.DEMANDE AS sDem ON sDem.DMND_NUM_DEMANDE = SFact.FACTU_NUM_DEMANDE
+                    WHERE sDem.DMND_ID_AFFRE = myDmnd.DMND_ID_AFFRE AND SFact.FACTU_DATE_CREATION < @selarl AND SFact.FACTU_ID_CLIEN = myFact.FACTU_ID_CLIEN) AS FactAvSELARL
+            FROM v2.FACTURE AS myFact INNER JOIN rec.Client AS c ON c.Id = myFact.FACTU_ID_CLIEN
+            INNER JOIN v2.DEMANDE AS myDmnd ON myDmnd.DMND_NUM_DEMANDE = myFact.FACTU_NUM_DEMANDE
+            WHERE myFact.FACTU_DATE_COMPTABILISATION IS NULL AND myFact.FACTU_DATE_CREATION <= @finJour AND myFact.FACTU_DATE_CREATION >= @jour
+              AND c.Type = 'D'
+              AND NOT EXISTS (SELECT * FROM v2.ARTICLE_UTILISE INNER JOIN v2.FACTURE AS f2 ON f2.FACTU_NUM_DEMANDE = ARTUT_NUM_DEMANDE
+                              WHERE ARTUT_NUMERO_FACTURE IS NOT NULL AND ARTUT_ID_AFFRE = myDmnd.DMND_ID_AFFRE
+                                AND f2.FACTU_DATE_CREATION < @jour AND f2.FACTU_DATE_CREATION >= @selarl)
+              AND EXISTS (SELECT * FROM v2.VENTILATION WHERE VENTI_DATE_VENTILATION < @selarl AND VENTI_ID_CLIEN = myFact.FACTU_ID_CLIEN
+                          AND VENTI_ID_AFFRE = myDmnd.DMND_ID_AFFRE)
+            """, ct, new SqlParameter("@selarl", PassageSelarl5902), new SqlParameter("@jour", jour), new SqlParameter("@finJour", finJour)))
+            while (await r.ReadAsync(ct))
+                cas.Add((Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture),
+                         Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture) - Convert.ToDecimal(r.GetValue(2), CultureInfo.InvariantCulture)));
+        const string libelle = "Transfert auto. (SELARL)";
+        foreach (var (affaire, solde) in cas)
+        {
+            // (:344-346) : un solde positif seulement ; Format(Abs(Round(x, 2)), "0.00").
+            if (solde <= 0) continue;
+            var reference = "Affaire " + affaire.ToString(CultureInfo.InvariantCulture);
+            var (n, refus) = await PiecesComptablesV2.InsererAsync(geste, exercice, "OD",
+            [
+                new("41100000", 0m, decimal.Round(solde, 2), libelle, reference, jour, true),
+                new("70600000", Math.Abs(decimal.Round(solde / 1.2m, 2)), 0m, libelle, reference, jour, true),
+                new("44581000", Math.Abs(decimal.Round(solde - solde / 1.2m, 2)), 0m, libelle, reference, jour, true),
+            ], ct);
+            // (:405-408) : « L'écriture comptable n'a pas pu être créée. Le traitement est interrompu. »
+            if (refus is not null) return (pieces, $"L'écriture comptable n'a pas pu être créée ({refus}). Le traitement est interrompu.");
+            if (n is { } piece) pieces.Add(piece);
+        }
+        return (pieces, null);
     }
 
     /// <summary>Le libellé des lignes de la pièce (m_TransfererFactureEnCompta :210-245), celui de RIG_DEV.</summary>
@@ -1416,7 +1634,8 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         }
         var solde = decimal.Round(lignes.Sum(l => l.Credit - l.Debit), 2);
         if (solde != 0) return (null, null, $"La pièce créé n'est pas équilibrée. Solde : {solde.ToString(CultureInfo.GetCultureInfo("fr-FR"))}.");
-        var (piece, refus) = await PiecesComptablesV2.InsererAsync(geste, exercices[0], journal, lignes, ct);
+        // COMPTABILISATION.cls:237 et :307 : CODE_JOURNAL_SAGE = le journal du transfert.
+        var (piece, refus) = await PiecesComptablesV2.InsererAsync(geste, exercices[0], journal, lignes, ct, journal);
         return (piece, journal, refus);
     }
 }
@@ -1565,7 +1784,8 @@ internal sealed class EcrivainFournisseursCompta : IEcrivainEcran
 // par Excel ; les colonnes sont celles de RIG v2. La lettre-chèque est écrite et posée dans la file sans la question « L'impression s'est-elle
 // bien déroulée ? » (comme le lot 22) : une lettre mal imprimée s'enregistre dans « Chèques émis perdus ». RappBourg_Click
 // (FrmComptaExercice1.frm:1137-1215) et AjoutEcritures (frmComptaRapproch.frm:980-1029) sont des corrections ponctuelles d'un greffe
-// (fichier « C:\partage\ERBCIC.csv », comptes et exercices écrits en dur) : non reprises.
+// (fichier « C:\partage\ERBCIC.csv », comptes et exercices écrits en dur) que l'agent ne peut pas lancer dans RIG v2 : le bouton « Spe Bourg »
+// est invisible (Visible = False, jamais rendu visible) et l'appel d'AjoutEcritures est en commentaire (:974). Code mort, sans geste à refaire.
 // ============================================================
 
 /// <summary>Une ligne de pièce relue (LIGNE_ECRITURE.ChargementSQL).</summary>
@@ -1717,6 +1937,13 @@ internal sealed class EcrivainPiecesComptables : IEcrivainEcran
             if (decimal.Round(retenues.Sum(l => l.Debit - l.Credit), 2) != 0) erreurs.Add(Rouge($"La pièce n°{piece} ne semble pas équilibrée."));
             else if (contrepartie is not null && retenues.All(l => l.S.Compte != contrepartie))
                 erreurs.Add(Rouge($"Pièce n°{piece} : le compte de contrepartie ({contrepartie}) n'est pas utilisé."));
+            // m_VerifVentilTVA (:1200-1205) : sur une pièce dont une ligne est modifiée ou ajoutée, comme à la saisie.
+            else if (CriteresConsultation.OuiNon(geste.Valeur(SectionLignes, EcrivainEcrituresComptables.ChampConfirmerTva)) != true
+                     && retenues.Any(l => l.Base is not { } b || b.Compte != l.S.Compte || b.Debit != l.Debit || b.Credit != l.Credit)
+                     && await VentilationTvaV2.ControleAsync(geste, piece.ToString(CultureInfo.InvariantCulture), retenues.Select(l => (l.S.Compte, l.Debit, l.Credit)), ct)
+                        is { Count: > 0 } ventilation)
+                erreurs.Add(IssueGeste.Champ(SectionLignes, EcrivainEcrituresComptables.ChampConfirmerTva,
+                    string.Join(" ", ventilation) + $" Cochez « {EcrivainEcrituresComptables.ChampConfirmerTva} »."));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(string.Join(" ; ", erreurs.Select(e => e.Message)), erreurs);
         var aModifier = retenues.Where(l => l.Base is { } b && !(b.Compte == l.S.Compte && b.Debit == l.Debit && b.Credit == l.Credit && b.Libelle == l.S.Libelle

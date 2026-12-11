@@ -1,24 +1,65 @@
-# Les gestes de EcrivainTvaMensuelle (« Édition de TVA », PROC_JTVA), sur PROC_CLOTJOURNAUX.sql. Source : frmComptaEdition.frm (m_ImprTVA,
-# m_TVACrystal) et FrmEditionTVA.frm (CmdImpMois_Click). Chaque refus a son jumeau accepté.
+# Les gestes de EcrivainTvaMensuelle (« Édition de TVA », PROC_JTVA), sur PROC_CLOTJOURNAUX.sql. Le greffe du banc n'est PAS en comptabilité de
+# trésorerie (GRPAR_COMPTA_TRESO_USED absent) : c'est le parcours de FrmEditionTVA.frm (CmdImpMois_Click :1326-1721, cmdValider_Click :1752-1970) ;
+# celui de frmComptaEdition.frm m_ImprTVA (trésorerie, le cas de RIG_DEV) est joué sur la base de dev (compte rendu du lot 23). Chaque refus a son
+# jumeau accepté. Le mois accepté est décembre 1899 : aucune facture ni aucun encaissement des jeux n'est d'avant le 01/01/1900 -- les factures
+# non figées des autres jeux (PROC_FIGER_EXP.attendu, depuis le 02/01/1900) font refuser tout mois plus récent (bloc 3).
 #
-# 1. Un mois illisible. Jumeau accepté : bloc 3.
+# 1. Un mois illisible. Jumeau accepté : bloc 4.
 geste: Agir Visualiser
 valeur: Mois = treize
 resultat: refuse
 message: Le mois se saisit « mm/aaaa » (12/2026) ou par une date du mois.
 erreur: Mois = Le mois se saisit « mm/aaaa » (12/2026) ou par une date du mois.
 ---
-# 2. Un mois sans exercice ouvert (2009 : L23EC est clôturé). Jumeau accepté : bloc 3.
-geste: Agir Visualiser
-valeur: Mois = 03/2009
-resultat: refuse
-message: Aucun exercice ouvert ne correspond à la période choisie. Le traitement est interrompu.
-erreur: Mois = Aucun exercice ouvert ne correspond à la période choisie. Le traitement est interrompu.
----
-# 3. Mars 2011 : le banc n'a pas les comptes de la TVA dans les paramètres du greffe (PROC_PARAM.sql n'en pose qu'un, et en poser d'autres change
-# la liste de « Paramètres du greffe ») : le refus de RIG v2 (:1620-1667), rien n'est posé. Le jumeau accepté est joué sur la base de dev
-# (RIG_DEV, paramétrage complet) : capture du compte rendu du lot 23.
+# 2. Mars 2011 : février n'est pas validé, RIG v2 le demande (:1361-1370) ; sans la case, elle est en rouge. Jumeau accepté : bloc 4 (la case cochée).
 geste: Agir Visualiser
 valeur: Mois = 03/2011
 resultat: refuse
-message: Le paramètrage des comptes et journaux utilisés par la TVA est incomplet. La validation est interrompue. (GRPAR_COMPTA_EMOL_HT_186 : à compléter dans « Paramètres du greffe ».)
+message: La période précédente (février 2011) n'a pas été validée. Le résultat du calcul peut en être faussé. Cochez cette case pour le lancer quand même.
+erreur: Malgré la période précédente non validée = La période précédente (février 2011) n'a pas été validée. Le résultat du calcul peut en être faussé. Cochez cette case pour le lancer quand même.
+---
+# 3. Mars 2011, la case cochée : des factures d'avant avril 2011 ne sont pas figées (:1373-1382). Jumeau accepté : bloc 4.
+geste: Agir Visualiser
+valeur: Mois = 03/2011
+valeur: Malgré la période précédente non validée = oui
+resultat: refuse
+message: Toutes les factures de la période doivent être figées.
+erreur: Mois = Toutes les factures de la période doivent être figées.
+---
+# 4. Décembre 1899 : le mois calculé jour par jour, sans encaissement ; les quatre lignes « Tmmaaaa<n> » de RIG v2 (18,6, 19,6, 20,6, le taux
+# principal), au format Str() de RIG_DEV (« T0220263 » = «  0/ 0/ 0/ 0/ 0/ 0/ 20.6 », chef687-rigdev/lot23b.txt) ; un mois sans aucun jour
+# d'encaissement garde le taux à -1, comme RIG v2 (SynthèseMensuelle : RecapMois(i, 0) = -1, FrmEditionTVA.frm:3313-3315, posé par le
+# premier jour qui a des montants).
+geste: Agir Visualiser
+valeur: Mois = 12/1899
+valeur: Malgré la période précédente non validée = oui
+resultat: fait
+contient: Edition mensuelle : décembre 1899 : TVA de la gestion commerciale 0,00 €.
+contient: -brouillon.xlsx
+controle: SELECT COUNT(*) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T121899%' AND PMFCT_LIBELLE = 'Récap TVA' => 4
+controle: SELECT LTRIM(PMFCT_VALEUR) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT = 'T1218993' => 0/ 0/ 0/ 0/ 0/ 0/-1
+controle: SELECT LTRIM(PMFCT_VALEUR) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT = 'T1218994' => 0/ 0/ 0/ 0/ 0/ 0/-1
+---
+# 5. Valider novembre 1899 : aucun brouillon édité (:1786-1792). Jumeau accepté : bloc 6.
+geste: Agir Valider la période
+valeur: Mois = 11/1899
+valeur: Malgré la période précédente non validée = oui
+resultat: refuse
+message: Il est impératif d'avoir édité au moins une fois l'état mensuel de Tva pour valider
+erreur: Mois = Il est impératif d'avoir édité au moins une fois l'état mensuel de Tva pour valider
+---
+# 6. Valider décembre 1899 (son brouillon : bloc 4) : « T1218999 » = « Validée », comme « T0220269 » de RIG_DEV.
+geste: Agir Valider la période
+valeur: Mois = 12/1899
+valeur: Malgré la période précédente non validée = oui
+resultat: fait
+message: TVA de décembre 1899 validée (« T1218999 ») ; TVA de la gestion commerciale 0,00 €.
+controle: SELECT PMFCT_VALEUR FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT = 'T1218999' AND PMFCT_LIBELLE = 'Récap TVA' => Validée
+---
+# 7. Le mois validé ne se réédite pas (PeriodeValidee :1723-1750). Jumeau accepté : bloc 4 (avant la validation).
+geste: Agir Visualiser
+valeur: Mois = 12/1899
+valeur: Malgré la période précédente non validée = oui
+resultat: refuse
+message: La période est validée, vous ne pouvez plus rééditer de bordereau!
+erreur: Mois = La période est validée, vous ne pouvez plus rééditer de bordereau!

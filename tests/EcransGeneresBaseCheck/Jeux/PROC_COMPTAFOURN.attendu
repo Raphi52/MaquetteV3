@@ -2,5 +2,5 @@
 # être payé par lettre-chèque (frmComptaEcritures.frm:1925-1945 lit CFOUR_NUMERO_COMPTE_ASSOCIE) : à compléter. Le jumeau : F23A, avec compte.
 # « Fournisseur n° 2267402 » vient de PROC_ENCPERDUS.sql (identifiant et désignation seuls, sans code).
 Fournisseur n° 2267402 | FOURNISSEUR PERDU 22 · sans compte associé · 1 écriture de lettre-chèque | Fournisseurs | AFaire | []
-F23A | FOURNISSEUR ALPHA 23 · 1 rue du Banc 38000 GRENOBLE · compte 62623000 · 1 écriture de lettre-chèque | Fournisseurs | Validee | []
+F23A | FOURNISSEUR ALPHA 23 · 1 rue du Banc 38000 GRENOBLE · compte 62623000 · 5 écritures de lettre-chèque | Fournisseurs | Validee | []
 F23B | FOURNISSEUR BETA 23 · 2 rue du Banc Bâtiment B 26000 VALENCE · sans compte associé | Fournisseurs | AFaire | []

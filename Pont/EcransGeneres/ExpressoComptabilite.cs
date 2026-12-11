@@ -197,9 +197,11 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
                     "compte inconnu ou interdit au journal, un compte deux fois dans la pièce, un mouvement bancaire sur un exercice pré-clôturé, une pièce " +
                     "non équilibrée, un journal de trésorerie dont la contrepartie n'est pas mouvementée ; un compte en sommeil demande « Confirmer les " +
                     "comptes en sommeil ». « Fournisseur LC » : le code du fournisseur payé par lettre-chèque, sur une ligne de banque au crédit. Les lignes " +
-                    "sont modifiables, sauf si le greffe bloque la comptabilité (GRPAR_COMPTA_BLOCAGE_AUTO).", true,
+                    "sont modifiables, sauf si le greffe bloque la comptabilité (GRPAR_COMPTA_BLOCAGE_AUTO). « Équilibrer la pièce » la solde sur le compte " +
+                    "de contrepartie du journal (une seule ligne de charge, de produit ou d'immobilisation reçoit d'abord sa TVA au taux du compte). Une " +
+                    "charge ou un produit dont le taux a un compte de TVA doit avoir sa TVA dans la pièce, au taux : sinon « Confirmer la TVA ».", true,
                     Champ.ListeEditable("Lignes", "Compte", "Libellé", "Référence", "Débit", "Crédit", "Fournisseur LC"), "Compte débité", "Compte crédité",
-                    Champ.Montant("Montant"), Champ.Case("Confirmer les comptes en sommeil")),
+                    Champ.Montant("Montant"), Champ.Case("Équilibrer la pièce"), Champ.Case("Confirmer les comptes en sommeil"), Champ.Case("Confirmer la TVA")),
             ],
             Lignes =
             [
@@ -273,7 +275,7 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
             {
                 ["Pointer"] = ["AFaire"], ["Dépointer"] = ["Validee"], ["Éditer l'état de rapprochement"] = ["AFaire", "EnCours", "Validee"],
             },
-            Groupes = ["Débits", "Crédits"],
+            Groupes = ["Écritures bancaires"], // un seul : un pointage de débits et de crédits part d'un même solde (LecteurRapprochementBancaire.Ligne)
             Sections =
             [
                 Marche("Compte et écritures", "Le compte de banque (classe 5, le premier par défaut), l'exercice ouvert (le dernier commencé par défaut), et " +
@@ -286,12 +288,12 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
             ],
             Lignes =
             [
-                Ligne("Pièce n° 1 · LCL", "08/11/2026 · Transfert auto. (remises en banque) · Remis N° 23889 · débit 8 136,30 € · non pointée", "Débits", "AFaire"),
-                Ligne("Pièce n° 2 · LCL", "09/11/2026 · Transfert auto. (remises en banque) · Remis N° 23890 · débit 13 471,92 € · pointée le 16/11/2026 (16/11/2026)", "Débits", "Validee"),
-                Ligne("Pièce n° 12 · LCL", "12/11/2026 · Frais bancaires · crédit 18,40 € · non pointée", "Crédits", "AFaire"),
-                Ligne("Pièce n° 15 · LCL", "14/11/2026 · Paiement TVA (octobre 2026) · crédit 2 410,00 € · pointée le 25/11/2026 (25/11/2026)", "Crédits", "Validee"),
-                Ligne("Pièce n° 18 · LCL", "16/11/2026 · Transfert auto. (remises en banque) · Remis N° 23898 · débit 412,50 € · non pointée", "Débits", "AFaire"),
-                Ligne("Pièce n° 21 · LCL", "18/11/2026 · Lettre-chèque fournisseur · crédit 96,00 € · non pointée", "Crédits", "AFaire"),
+                Ligne("Pièce n° 1 · LCL", "08/11/2026 · Transfert auto. (remises en banque) · Remis N° 23889 · débit 8 136,30 € · non pointée", "Écritures bancaires", "AFaire"),
+                Ligne("Pièce n° 2 · LCL", "09/11/2026 · Transfert auto. (remises en banque) · Remis N° 23890 · débit 13 471,92 € · pointée le 16/11/2026 (16/11/2026)", "Écritures bancaires", "Validee"),
+                Ligne("Pièce n° 12 · LCL", "12/11/2026 · Frais bancaires · crédit 18,40 € · non pointée", "Écritures bancaires", "AFaire"),
+                Ligne("Pièce n° 15 · LCL", "14/11/2026 · Paiement TVA (octobre 2026) · crédit 2 410,00 € · pointée le 25/11/2026 (25/11/2026)", "Écritures bancaires", "Validee"),
+                Ligne("Pièce n° 18 · LCL", "16/11/2026 · Transfert auto. (remises en banque) · Remis N° 23898 · débit 412,50 € · non pointée", "Écritures bancaires", "AFaire"),
+                Ligne("Pièce n° 21 · LCL", "18/11/2026 · Lettre-chèque fournisseur · crédit 96,00 € · non pointée", "Écritures bancaires", "AFaire"),
             ],
         },
 
@@ -541,8 +543,9 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
                 Marche("Lignes", "Les lignes de la pièce : modifiez une ligne, retirez-la, ou ajoutez-en une (même numéro de pièce). Une ligne figée " +
                     "(GRPAR_COMPTA_BLOCAGE_AUTO, une clôture, une TVA validée) ou pointée ne se modifie ni ne se retire ; la pièce garde au moins une ligne. " +
                     "Contrôlés en rouge comme à la saisie : la date dans l'exercice, le compte connu et permis au journal, une seule fois dans la pièce, un " +
-                    "montant au débit OU au crédit, le libellé, l'équilibre et la contrepartie du journal.", true,
-                    Champ.ListeEditable("Lignes", "Date", "Compte", "Libellé", "Référence", "Débit", "Crédit")),
+                    "montant au débit OU au crédit, le libellé, l'équilibre et la contrepartie du journal, la TVA d'une charge ou d'un produit au taux du " +
+                    "compte (sinon « Confirmer la TVA »).", true,
+                    Champ.ListeEditable("Lignes", "Date", "Compte", "Libellé", "Référence", "Débit", "Crédit"), Champ.Case("Confirmer la TVA")),
                 Marche("Modèle", "« Copier la pièce » en écrit une neuve, identique, à la date du jour (au dernier jour d'un exercice ouvert passé) ; " +
                     "« Contrepasser la pièce » l'écrit à l'envers, du jour, « (Annulation pièce N) » au libellé (exercice du jour seulement) ; « Créer un " +
                     "modèle » la garde dans « Modèles d'écritures » sous ce titre (obligatoire).", false, "Titre du modèle"),
@@ -612,7 +615,7 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
             EtatsGestes = new Dictionary<string, string[]> { ["Éditer la recherche"] = ["AFaire", "EnCours", "Validee"], ["Ouvrir la pièce"] = ["AFaire", "EnCours", "Validee"] },
             Rang = 6,
             Etats = EtatsEcran.Trois("Modifiable", "Figée", "Pointée"),
-            Groupes = ["Débits", "Crédits"],
+            Groupes = ["Écritures"], // un seul : « Éditer la recherche » en une édition (LecteurRechercheEcritures.Groupe)
             Sections =
             [
                 Marche("Critères", "Au moins un critère (sinon rien n'est cherché) : l'exercice, le journal, le compte (exact, ou commençant par), la " +
@@ -625,12 +628,12 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
             ],
             Lignes =
             [
-                Ligne("Pièce n° 868 · LCL · 51200000", "05/12/2026 · Frais bancaires · crédit 18,40 € · exercice E2026", "Crédits", "AFaire"),
-                Ligne("Pièce n° 868 · LCL · 62700000", "05/12/2026 · Frais bancaires · débit 18,40 € · exercice E2026", "Débits", "AFaire"),
-                Ligne("Pièce n° 866 · LCL · 51200000", "03/12/2026 · Transfert auto. (remises en banque) · débit 1 480,00 € · exercice E2026 · pointée le 08/12/2026", "Débits", "Validee"),
-                Ligne("Pièce n° 866 · LCL · 47199999", "03/12/2026 · Transfert auto. (remises en banque) · crédit 1 480,00 € · exercice E2026", "Crédits", "EnCours"),
-                Ligne("Pièce n° 864 · CAISSE · 53000000", "28/11/2026 · Apport en caisse · débit 200,00 € · exercice E2026", "Débits", "AFaire"),
-                Ligne("Pièce n° 864 · CAISSE · 51200000", "28/11/2026 · Apport en caisse · crédit 200,00 € · exercice E2026", "Crédits", "AFaire"),
+                Ligne("Pièce n° 868 · LCL · 51200000", "05/12/2026 · Frais bancaires · crédit 18,40 € · exercice E2026", "Écritures", "AFaire"),
+                Ligne("Pièce n° 868 · LCL · 62700000", "05/12/2026 · Frais bancaires · débit 18,40 € · exercice E2026", "Écritures", "AFaire"),
+                Ligne("Pièce n° 866 · LCL · 51200000", "03/12/2026 · Transfert auto. (remises en banque) · débit 1 480,00 € · exercice E2026 · pointée le 08/12/2026", "Écritures", "Validee"),
+                Ligne("Pièce n° 866 · LCL · 47199999", "03/12/2026 · Transfert auto. (remises en banque) · crédit 1 480,00 € · exercice E2026", "Écritures", "EnCours"),
+                Ligne("Pièce n° 864 · CAISSE · 53000000", "28/11/2026 · Apport en caisse · débit 200,00 € · exercice E2026", "Écritures", "AFaire"),
+                Ligne("Pièce n° 864 · CAISSE · 51200000", "28/11/2026 · Apport en caisse · crédit 200,00 € · exercice E2026", "Écritures", "AFaire"),
             ],
         },
 

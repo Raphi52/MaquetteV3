@@ -10,8 +10,15 @@ Journée du 05-02-2000 | 1 facture non comptabilisée (10,00 € TTC) | Factures
 Journée du 06-02-2000 | 1 facture non comptabilisée (15,00 € TTC) | Factures | AFaire | []
 Journée du 10-02-2000 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []
 Journée du 14-02-2000 | 1 facture non comptabilisée (15,00 € TTC) | Factures | AFaire | []
+# Les factures des jeux d'autres lots, ajoutées depuis le 10/12/2026 (relevées au banc du 11/12/2026).
+Journée du 05-03-2000 | 1 facture non comptabilisée (10,00 € TTC) | Factures | AFaire | []
 Journée du 20-01-2001 | 2 factures non comptabilisées (205,50 € TTC) | Factures | AFaire | []
 Journée du 20-02-2001 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []
+Journée du 05-03-2001 | 2 factures non comptabilisées (150,00 € TTC) | Factures | AFaire | []
+Journée du 20-03-2001 | 1 facture non comptabilisée (60,00 € TTC) | Factures | AFaire | []
+Journée du 01-02-2006 | 1 facture non comptabilisée (0,00 € TTC) | Factures | AFaire | []
+Journée du 15-03-2006 | 1 facture non comptabilisée (50,00 € TTC) | Factures | AFaire | []
+Journée du 15-12-2006 | 1 facture non comptabilisée (30,00 € TTC) | Factures | AFaire | []
 Journée du 11-03-2014 | 1 facture non comptabilisée (30,00 € TTC) | Factures | AFaire | []
 Journée du 13-03-2014 | 1 facture non comptabilisée (45,00 € TTC) | Factures | AFaire | []
 Journée du 02-05-2016 | 1 facture non comptabilisée (100,00 € TTC) | Factures | AFaire | []
@@ -31,7 +38,7 @@ Journée du {D-1+5:tiret} | 4 factures non comptabilisées (340,00 € TTC) | Fa
 # PROC_RELCLI.sql (J-30), PROC_LCCLTCPTE.sql et PROC_LCGROUPEES.sql (J-20, J-19), Retires/PROC_FACTREEDIT.sql (J-10 à J+1), PROC_JVENTE.sql
 # (la veille à 22 h, le jour à 10 h), PROC_FIMP.sql (le jour).
 Journée du {J-30:tiret} | 1 facture non comptabilisée (200,00 € TTC) | Factures | AFaire | []
-Journée du {J-20:tiret} | 2 factures non comptabilisées (80,00 € TTC) | Factures | AFaire | []
+Journée du {J-20:tiret} | 3 factures non comptabilisées (105,00 € TTC) | Factures | AFaire | []
 Journée du {J-19:tiret} | 1 facture non comptabilisée (49,00 € TTC) | Factures | AFaire | []
 Journée du {J-10:tiret} | 1 facture non comptabilisée (125,00 € TTC) | Factures | AFaire | []
 Journée du {J-5:tiret} | 1 facture non comptabilisée (80,40 € TTC) | Factures | AFaire | []

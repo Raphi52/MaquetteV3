@@ -463,6 +463,9 @@ internal sealed class LecteurRapprochementBancaire : IRechercheEcran
 {
     public string Procedure => "PROC_ETAT_RAPPROCHEMENT";
 
+    /// <summary>Le groupe unique des écritures d'un rapprochement (voir Ligne).</summary>
+    internal const string Groupe = "Écritures bancaires";
+
     internal const string CritereCompte = "Compte de banque", CritereExercice = "Exercice", CriterePointage = "Écritures";
     internal const string NonPointees = "Non pointées", Pointees = "Pointées", Toutes = "Toutes";
 
@@ -511,13 +514,16 @@ internal sealed class LecteurRapprochementBancaire : IRechercheEcran
         var debit = CriteresConsultation.Decimal(r, "CLECR_DEBIT") ?? 0m;
         var credit = CriteresConsultation.Decimal(r, "CLECR_CREDIT") ?? 0m;
         var reference = FormeLigne.Texte(r, "CLECR_REFERENCE_POINTAGE");
-        // ÉTAT : non pointée -> AFaire ; pointée (CLECR_REFERENCE_POINTAGE) -> Validee.
+        // ÉTAT : non pointée -> AFaire ; pointée (CLECR_REFERENCE_POINTAGE) -> Validee. UN seul groupe : le socle envoie un geste par groupe de
+        // lignes cochées (useGesteEnLot), et un pointage de débits et de crédits ensemble doit partir du même solde de relevé
+        // (frmComptaRapproch.frm RafraichitMontantDuBas :836-925) -- deux groupes « Débits » / « Crédits » le calculaient deux fois (capture
+        // du lot 23 du 11/12/2026 : 750,00 € C au lieu de 850,00 € C).
         return new LigneLue($"Pièce n° {r["CLECR_NUMERO_PIECE"]} · {FormeLigne.Texte(r, "CLECR_CODE_JOURNAL").Trim()}",
             FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"),
                 FormeLigne.Texte(r, "CLECR_REFERENCE") is { Length: > 0 } rf ? rf : null,
                 debit != 0 ? $"débit {ComptaGenerale.Euros(debit)}" : $"crédit {ComptaGenerale.Euros(credit)}",
                 reference.Length > 0 ? $"pointée le {FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_POINTAGE"))} ({reference})" : "non pointée"),
-            debit != 0 ? "Débits" : "Crédits", reference.Length > 0 ? "Validee" : "AFaire", [])
+            LecteurRapprochementBancaire.Groupe, reference.Length > 0 ? "Validee" : "AFaire", [])
         { Id = Convert.ToInt64(r["CLECR_ID_LIGNE_ECRITURE"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) };
     }
 }
@@ -1092,6 +1098,11 @@ internal sealed class LecteurRechercheEcritures : IRechercheEcran
 {
     public string Procedure => "PROC_COMPTA_RECHERCHE";
 
+    /// <summary>Le groupe unique des écritures trouvées : le socle envoie un geste par groupe de lignes cochées, et « Éditer la recherche »
+    /// édite toutes les lignes cochées en une seule édition, comme la grille de frmComptaRecherche.frm (deux groupes « Débits » /
+    /// « Crédits » en faisaient deux).</summary>
+    internal const string Groupe = "Écritures";
+
     internal const string CExercice = "Exercice", CJournal = "Journal", CCompte = "Compte", CCommencant = "Compte commençant par", CDu = "Date du", CAu = "Date au",
                           CMin = "Montant entre", CMax = "Montant et", CSens = "Sens", CPieceMin = "N° pièce entre", CPieceMax = "N° pièce et", CTexte = "Contenant",
                           CDans = "Chercher dans", CFournisseur = "Lettre-chèque à", CPointeeDu = "Pointée du", CPointeeAu = "Pointée au", CCreeeDu = "Créée du", CCreeeAu = "Créée au";
@@ -1159,7 +1170,7 @@ internal sealed class LecteurRechercheEcritures : IRechercheEcran
                 FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"), FormeLigne.Texte(r, "CLECR_REFERENCE"),
                     debit != 0 ? $"débit {ComptaGenerale.Euros(debit)}" : null, credit != 0 ? $"crédit {ComptaGenerale.Euros(credit)}" : null,
                     $"exercice {FormeLigne.Texte(r, "CLECR_CODE_EXERCICE").Trim()}", pointage is null ? null : $"pointée le {FormeLigne.Date(pointage)}"),
-                debit != 0 ? "Débits" : "Crédits", pointage is not null ? "Validee" : modifiable ? "AFaire" : "EnCours", [])
+                LecteurRechercheEcritures.Groupe, pointage is not null ? "Validee" : modifiable ? "AFaire" : "EnCours", [])
             {
                 Id = Convert.ToString(r["CLECR_ID_LIGNE_ECRITURE"], CultureInfo.InvariantCulture),
             };
@@ -1167,13 +1178,20 @@ internal sealed class LecteurRechercheEcritures : IRechercheEcran
     }
 }
 
-/// <summary>« Import d'écritures » (PROC_COMPTA_IMPORT) : les pièces de l'exercice du jour, où l'import écrit.</summary>
-internal sealed class LecteurImportEcritures : ILecteurEcran
+/// <summary>« Import d'écritures » (PROC_COMPTA_IMPORT) : les pièces de l'exercice du jour, où l'import écrit ; les critères de « Saisie des
+/// écritures » (le journal, l'exercice, le numéro, la période) pour retrouver les pièces importées d'un autre exercice.</summary>
+internal sealed class LecteurImportEcritures : IRechercheEcran
 {
     public string Procedure => "PROC_COMPTA_IMPORT";
 
+    public IReadOnlyCollection<string> Criteres { get; } = [LecteurEcrituresComptables.CritereJournal, LecteurEcrituresComptables.CritereExercice,
+        LecteurEcrituresComptables.CriterePiece, LecteurEcrituresComptables.CritereDu, LecteurEcrituresComptables.CritereAu];
+
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LecteurEcrituresComptables.PiecesAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond,
+        => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
+
+    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => LecteurEcrituresComptables.PiecesAsync(baseGreffe, recherche, aujourdhui, plafond,
             r => LecteurEcrituresComptables.Ligne(r) with { Saisies = new Dictionary<string, string>() }, ct);
 }
 
@@ -1206,8 +1224,10 @@ internal sealed class LecteurLcFournisseurs : IRechercheEcran
             ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_ID_LIGNE_ECRITURE
             """, r => new LigneLue($"Pièce n° {r["CLECR_NUMERO_PIECE"]} · {FormeLigne.Texte(r, "CFOUR_DESIGNATION").Trim()}",
                 FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"), FormeLigne.Texte(r, "CLECR_REFERENCE"),
-                    ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "Credit") ?? 0), $"fournisseur {FormeLigne.Texte(r, "CFOUR_CODE_FOURNISSEUR").Trim()}"),
-                $"{FormeLigne.Texte(r, "BANQU_CODE").Trim()} - {FormeLigne.Texte(r, "BANQU_NOM").Trim()}", "AFaire", [])
+                    ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "Credit") ?? 0), $"fournisseur {FormeLigne.Texte(r, "CFOUR_CODE_FOURNISSEUR").Trim()}",
+                    $"banque {FormeLigne.Texte(r, "BANQU_CODE").Trim()} - {FormeLigne.Texte(r, "BANQU_NOM").Trim()}"),
+                // Le groupe du descripteur (« Banques ») : la banque de chaque écriture est dans ses précisions, une banque à la fois s'édite.
+                "Banques", "AFaire", [])
             {
                 Id = Convert.ToString(r["CLECR_ID_LIGNE_ECRITURE"], CultureInfo.InvariantCulture),
             }, ct, f.Parametres(new SqlParameter("@plafond", plafond)));

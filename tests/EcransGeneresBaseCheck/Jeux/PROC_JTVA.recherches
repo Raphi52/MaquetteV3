@@ -1,5 +1,5 @@
 # « Édition de TVA » (LecteurTvaMensuelle) : le mois de mars 2011 de l'exercice L23EX (PROC_CLOTJOURNAUX.sql) -- les comptes 44566023 et 44571023.
 critere: Mois = 03/2011
 lignes:
-44566023 | TVA déductible banc 23 · débit 10,00 € · MARS 2011 | TVA déductible | AFaire | []
-44571023 | TVA collectée banc 23 · crédit 20,00 € · MARS 2011 | TVA collectée | AFaire | []
+44566023 | TVA déductible banc 23 · débit 10,00 € · MARS 2011 | Comptes de TVA | AFaire | []
+44571023 | TVA collectée banc 23 · crédit 20,00 € · MARS 2011 | Comptes de TVA | AFaire | []
