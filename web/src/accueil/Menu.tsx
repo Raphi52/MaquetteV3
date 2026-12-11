@@ -12,6 +12,7 @@
 
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { EntreeVue, GesteAccueil, MenuVue } from './types'
+import { IconeMenu } from './IconeMenu'
 
 /** Le texte compare par la recherche : sans casse ni accents (« edition » trouve « Édition »). */
 function plat(texte: string): string {
@@ -39,6 +40,7 @@ function Ligne({ ecran, favori, devant, geste }: {
               title={ecran.detail} aria-current={ecran.actif ? 'page' : undefined}
               onClick={() => geste('ouvrir', ecran.code)}>
         {devant}
+        <IconeMenu ecran={ecran.code} />
         <span className="rig-menu__quoi">{ecran.libelle}</span>
       </button>
       {' '}
@@ -166,6 +168,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
           <div key={m.titre} className={'rig-menu__groupe rig-menu__groupe--' + m.teinte + ' rig-menu__groupe--ouvert'}>
             <div className="rig-menu__tete">
               <Chevron />
+              <IconeMenu operation={m.titre} />
               <span className="rig-menu__titre">{m.titre}</span>
               <span className="rig-menu__compte">{ecrans.length}</span>
             </div>
@@ -188,6 +191,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
               <Chevron />
               {' '}
               <span className="rig-menu__pastille">{moment.signe}</span>
+              <IconeMenu operation={moment.titre} />
               {' '}
               <span className="rig-menu__titre">{moment.titre}</span>
               {' '}

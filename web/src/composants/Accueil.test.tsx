@@ -52,13 +52,14 @@ describe('Accueil : la coquille et le menu', () => {
     expect(plan).toHaveBeenCalledWith('accueil')
   })
 
-  it('une operation se deplie en accordeon : chevron, pastille (rail reduit), titre, compte ; un clic la deplie ou la replie', () => {
+  it('une operation se deplie en accordeon : chevron, pastille (rail reduit), icone, titre, compte ; un clic la deplie ou la replie', () => {
     const { container, gestes } = rendre()
     const groupes = container.querySelectorAll('.rig-menu__groupe')
     expect([...groupes].map((g) => g.className)).toEqual(
       ['rig-menu__groupe rig-menu__groupe--rcs rig-menu__groupe--ouvert', 'rig-menu__groupe rig-menu__groupe--jud'])
     const [dca, audiences] = [...groupes].map((g) => g.querySelector('.rig-menu__tete')!)
-    expect(morceaux(dca!)).toEqual(['<span>', ' ', '<span>', ' ', '<span>', ' ', '<span>'])
+    // L'icone de l'operation (IconeMenu.tsx, conv-2475) suit la pastille, masquee comme elle selon le rail.
+    expect(morceaux(dca!)).toEqual(['<span>', ' ', '<span>', '<svg>', ' ', '<span>', ' ', '<span>'])
     // « Pilule + compteur » (/draft conv-2352) : le chevron est un trait fin dessine, plus le glyphe « ▸ ».
     expect(dca!.querySelector('.rig-menu__chevron svg path')).not.toBeNull()
     expect(dca!.textContent).toBe(' C DCA 2')

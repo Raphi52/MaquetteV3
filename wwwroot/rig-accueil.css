@@ -263,6 +263,28 @@
 .rig-menu .rig-menu__ligne .rig-menu__lien:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
 .rig-menu .rig-menu__ligne .rig-menu__lien--actif,
 .rig-menu .rig-menu__ligne .rig-menu__lien--actif:hover { background: var(--rig-menu-gris); color: var(--rig-texte); font-weight: 600; }
+/* LES ICONES (demande du 11/12/2026, conv-2475 ; dessins : web/src/accueil/IconeMenu.tsx). Un trait fin
+   devant chaque operation et chaque ecran, a la couleur de sa ligne. L'icone d'un ecran se cale sous
+   celle de son operation (6 px de bord + chevron 12 px + ecart 5 px = 23 px), son libelle sous le titre. */
+.rig-menu__icone { flex: none; width: 15px; height: 15px; }
+.rig-menu .rig-menu__ligne .rig-menu__lien { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
+.rig-menu .rig-menu__ligne .rig-menu__quoi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rig-menu .rig-menu__ligne .rig-menu__icone { width: 14px; height: 14px; color: var(--rig-texte-3); transition: color .12s ease; }
+.rig-menu .rig-menu__ligne .rig-menu__lien:hover .rig-menu__icone,
+.rig-menu .rig-menu__ligne .rig-menu__lien--actif .rig-menu__icone { color: inherit; }
+/* L'icone prend 20 px au libelle : « Injonctions comptes annuels », « Correction du casier judiciaire »
+   et une quinzaine d'autres finissaient en « ... » (captures avant/apres, conv-2475). L'etoile, invisible
+   hors survol, ne reserve donc plus sa place : elle se pose SUR la fin de la ligne, et le libelle ne
+   lui cede ses 26 px qu'au survol, au clavier ou quand l'ecran est en favori (etoile allumee). Le
+   retrait droit tombe a 4 px : avant les icones, un libelle long debordait dans les 10 px du retrait
+   (coupe net, sans « ... ») ; il garde ainsi, a 1 px pres, la largeur qu'il avait. */
+.rig-menu .rig-menu__ligne { position: relative; }
+.rig-menu .rig-menu__ligne .rig-menu__etoile { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+.rig-menu .rig-menu__ligne:hover .rig-menu__lien,
+.rig-menu .rig-menu__ligne:focus-within .rig-menu__lien,
+.rig-menu .rig-menu__ligne:has(.rig-menu__etoile--allumee) .rig-menu__lien { padding-right: 26px; }
+/* Sur le rail reduit, la pastille reste le seul repere de l'operation. */
+.rig-accueil--menu-reduit .rig-menu .rig-menu__icone { display: none; }
 /* Onglet Favoris : a plat, la lettre de l'operation devant, a sa teinte. */
 .rig-menu .rig-menu__liste--favoris .rig-menu__lien { display: flex; align-items: center; gap: 7px; padding-left: 10px; }
 .rig-menu__liste--favoris .rig-menu__quoi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
