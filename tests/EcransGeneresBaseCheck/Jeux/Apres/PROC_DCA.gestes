@@ -159,3 +159,67 @@ contient: ; frais tarifés de 42,58 € TTC, facturés plus tard, pour le client
 contient: éditions mises dans la file : lettre d'envoi formalité RCS, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, Extrait Kbis
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE), '|', CONVERT(int, d.DMND_FACTURE), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_NUMERO_FACTURE IS NULL AND a.ARTUT_ID_CLIEN = 2603602)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = 2601021 AND d.DMND_ID_DMND <> 2605103 => 0|1|6
 controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 2601021 AND d.DMND_ID_DMND <> 2605103 => LOT2_ENVOI_FORMA_RCS,LOT2_CDCA_CERTIF_DEP,CDCA_2_IMP,CDCA_2_IMP,KBIS17
+---
+# 10. « Tarifer » sur un REFUS FACTURE (DCA_GENERE_FACTURE_REFUS 1, pose par « reglage: » ; RIG_DEV a 0) : le refus a alors son tableau de
+#     facturation (MetierFacture = IsFacturerRefus, PROC_DCA.cs:1691), ou « Tarifer » s'applique. Les articles d'un refus (DoGenererLesArticles,
+#     PROC_DCA.cs:1785-1796 : GetArticlesTous sans les articles du depot -- avecArticlesDepots = futur etat non refuse, FacturationDca.cs:438 --,
+#     puis _ArticlesRefus : 26-RCDCARET « designation - cloture », 26-50, la lettre 804) sont ecrits au client L3CPT SANS facture (Facture.isTarife,
+#     FacturationV2.TarifierAsync), la demande refusee (O) marquee facturee ; les frais du refus sur l'evenement attendu = le TTC tarife
+#     (CalculerFraisRefusInpi : demande.facture.FACTU_MONTANT_TTC) ; pas de refus a facturer plus tard (la facture du refus en tient lieu,
+#     ETP_EXERCICES.cs:430-479) ; la lettre de refus et l'edition de la facture, que la branche du refus ne soumet qu'a MetierFacture
+#     (PROC_DCA.cs:984-994, a la difference du depot, :1059). HT 10,20 = 5,05 + 5,15 ; TVA 2,04 ; TTC 12,24. Jumeaux : bloc 11 (« Facturer »,
+#     la facture ecrite) et bloc 12 (meme saisie, reglage a 0 : le champ en rouge). Avant ce bloc, le chemin n'etait joue nulle part (lot 47).
+reglage: DCA_GENERE_FACTURE_REFUS = 1
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2015-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Les comptes ne sont pas signés.
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: fait
+contient: Refus du dépôt des comptes de l'exercice clos le 31/12/2015 enregistré pour DCA26 ZETA SARL (2001 B 26006)
+contient: ; frais tarifés de 12,24 € TTC, facturés plus tard, pour le client L3CPT, articles 26-RCDCARET, 26-50, 804 ;
+contient: ; éditions mises dans la file : Courrier retour DCA, Facture.
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_FACTURE), '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_NUMERO_FACTURE IS NULL AND a.ARTUT_ID_CLIEN = 2603602)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2015)' => O|1|0|3
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', CAST(a.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(t.ARTUT_CODE_ARTICLE, 'titre'), ':', ISNULL(a.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2015)' => 26-RCDCARET:0.00:titre:DCA26 ZETA SARL - 31/12/2015,26-50:6.06:26-RCDCARET:-,804:6.18:26-RCDCARET:-
+controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CAST(e.EVNAT_FRAIS_REFUS AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = r.RRAFA_ID_EXRCC WHERE x.EXRCC_ID_DSRCS = 2601006 AND x.EXRCC_DATE_CLOTURE = '2015-12-31')) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2015)' => PDCA|12.24|0
+controle: SELECT STRING_AGG(CONCAT(n.DMNED_CODE_MAQUETTE, '>', n.DMNED_LIBELLE_DOCUMENT, '>', n.DMNED_LIBELLE_SOURCE, '>', CONVERT(int, n.DMNED_IMPRESSION)), ' ; ') WITHIN GROUP (ORDER BY n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2015)' => ARECLARET_8_IMP>Courrier retour DCA>31/12/2015>1 ; FACT_3_IMP>Facture>2001B26006>1
+---
+# 11. Meme borne, autre cote : « Facturer » (le mode par defaut) sur un refus facture. Les memes articles, cette fois sur une FACTURE au client
+#     L3CPT (HT 10,20, TVA 2,04, TTC 12,24), son numero porte par chaque article ; les frais du refus = le TTC de la facture ; pas de refus a
+#     facturer plus tard ; la lettre de refus et l'edition de la facture. L'ENTREE QUI FAIT ECHOUER une regle fausse : « Facturer » (une regle
+#     « un refus ne se facture pas » laisserait les articles sans facture, ou refuserait le champ comme au bloc 12).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2014-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Les comptes ne sont pas signés.
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: Refus du dépôt des comptes de l'exercice clos le 31/12/2014 enregistré pour DCA26 ZETA SARL (2001 B 26006)
+contient: de 12,24 € TTC (dont TVA 2,04 €) pour le client L3CPT, articles 26-RCDCARET, 26-50, 804 ;
+contient: ; éditions mises dans la file : Courrier retour DCA, Facture.
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_FACTURE), '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)) FROM v2.DEMANDE AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2014)' => O|1|12.24|2.04|2603602|3
+controle: SELECT CONCAT(e.EVNAT_TYPE_EVENEMENT, '|', CAST(e.EVNAT_FRAIS_REFUS AS decimal(9,2)), '|', (SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = r.RRAFA_ID_EXRCC WHERE x.EXRCC_ID_DSRCS = 2601006 AND x.EXRCC_DATE_CLOTURE = '2014-12-31')) FROM v2.EVENEMENT_ATTENDU AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.EVNAT_ID_DMND WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2014)' => PDCA|12.24|0
+controle: SELECT STRING_AGG(CONCAT(n.DMNED_CODE_MAQUETTE, '>', n.DMNED_LIBELLE_DOCUMENT, '>', n.DMNED_LIBELLE_SOURCE, '>', CONVERT(int, n.DMNED_IMPRESSION)), ' ; ') WITHIN GROUP (ORDER BY n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = n.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 2601006 AND d.DMND_NOM = 'DCA26 ZETA SARL (31/12/2014)' => ARECLARET_8_IMP>Courrier retour DCA>31/12/2014>1 ; FACT_3_IMP>Facture>2001B26006>1
+---
+# 12. Remet DCA_GENERE_FACTURE_REFUS a 0 (comme RIG_DEV) pour la suite du banc, sur le jumeau refuse du bloc 10 : la meme saisie « Tarifer »
+#     sur un refus, le greffe ne facturant pas les refus -- pas de tableau de facturation (PROC_DCA.cs:1691), le champ en rouge, rien n'est
+#     ecrit.
+reglage: DCA_GENERE_FACTURE_REFUS = 0
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26006
+valeur: Exercices › Date de clôture = 2013-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Les comptes ne sont pas signés.
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: refuse
+message: Le greffe ne facture pas les refus de dépôt de comptes (réglage DCA_GENERE_FACTURE_REFUS) : leurs frais sont facturés avec le dépôt suivant (« Ajout frais refus »).
+erreur: Facturation › Mode de facturation = Le greffe ne facture pas les refus de dépôt de comptes (réglage DCA_GENERE_FACTURE_REFUS) : leurs frais sont facturés avec le dépôt suivant (« Ajout frais refus »).

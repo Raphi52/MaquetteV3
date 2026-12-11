@@ -75,12 +75,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'envoi ; LE MODE « TARIFER » (TarifierAsync : une tarification sans facture), offert par la mesure provisoire (lot 16) et le DCA (lot 47).
 /// L'ENCAISSEMENT porte l'arrivée de la demande (ENCMT_ID_ARRV : OPE_FACTU_ENCAISS.cs:470, OPE_FACTU_RCS.cs:500).
 /// LES FRAIS D'UN REFUS ET D'UNE RÉCLAMATION sans refus ni réclamation non facturés sont calculés par le processus (fraisUnRefus,
-/// fraisUneReclamation : le DCA) ou ici (le dépôt d'actes) ; RIG v2 ne les facture que pour le DCA, le dépôt d'actes et les bénéficiaires
-/// effectifs (seuls PROC_DCA, PROC_DAS et PROC_DASBEN lisent FacturerRefus et FacturerReclamation, et seuls eux écrivent
-/// RECLAMATION_REFUS_A_FACTURER : ETP_EXERCICES.cs:437,473 ; PROC_DAS\ETP_DEPOT.cs:380-398 ; PROC_DASBEN\ETP_DEPOT.cs:60-70).
-/// NON REPRIS (nommés, signalés au chef le 11/12/2026, lot 47) : les frais d'UN refus et d'UNE réclamation des bénéficiaires effectifs
-/// (réglages DASBEN_TARIFS_REFUS et DASBEN_TARIFS_RECLAM, variante « -LRAR » d'un titre, PROC_DASBEN.cs:856-920 -- la case reste en rouge)
-/// et les articles de leurs refus non facturés (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237 -- ici ceux du DCA) ;
+/// fraisUneReclamation : le DCA) ou ici (le dépôt d'actes, les bénéficiaires effectifs) ; RIG v2 ne les facture que pour le DCA, le dépôt
+/// d'actes et les bénéficiaires effectifs (seuls PROC_DCA, PROC_DAS et PROC_DASBEN lisent FacturerRefus et FacturerReclamation, et seuls eux
+/// écrivent RECLAMATION_REFUS_A_FACTURER : ETP_EXERCICES.cs:437,473 ; PROC_DAS\ETP_DEPOT.cs:380-398 ; PROC_DASBEN\ETP_DEPOT.cs:60-70). Les
+/// bénéficiaires effectifs (lot 47, 11/12/2026) : les codes des réglages DASBEN_TARIFS_REFUS et DASBEN_TARIFS_RECLAM (ArticlesDasbenAsync,
+/// PROC_DASBEN.cs:856-915), et pour leurs refus et réclamations non facturés ces mêmes codes, en lettre simple ou en recommandé, un article
+/// par mode d'envoi au nombre de lignes (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237).
+/// NON REPRIS (nommé, signalé au chef le 11/12/2026, lot 47) : le 902 qu'un DBE DÉMATÉRIALISÉ ajoute à ses refus non facturés
+/// (PROC_DASBEN.cs:292), qui ferait cocher d'office « Ajout frais refus » et facturer un second 902 -- la lecture du code le dit, aucune facture
+/// de RIG_DEV lisible d'ici ne le confirme (la copie locale n'a aucune demande DASBEN) ;
 /// le flux XML de la facture et sa signature NF525 (EcritureFactures.cs, lot 23 du
 /// plan-0b5d53ce : la chaîne FAC signée de la V3 ne s'ouvre qu'au passage du greffe, docs/reconstruction/socle-chaines.md:147) ; la table
 /// EXPRIMER (Exprimer.CreateExprimer, OPE_FACTU_RCS.cs:234-260) : 31 DCA de la copie de RIG_DEV du 04/12 la portent, le dernier du 22/10/2001.
@@ -364,9 +367,15 @@ internal static class FacturationV2
         // DossierRCS.cs:1754-1756), sont lus CASE COCHÉE OU NON : la facture leur donnera son numéro (ETP_EXERCICES.cs:684-699) ; leurs
         // frais ne sont facturés que case cochée.
         // Une entité judiciaire (entite null : une IP, une procédure collective) n'a ni refus ni réclamation RCS.
-        var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct);
+        // Les bénéficiaires effectifs prennent leurs frais à la correspondance de la DATE DE DÉPÔT (_dateDepot, PROC_DASBEN.cs:135-145 : le
+        // jour quand elle manque), le commentaire « numéro désignation » (_commentaireArticle, :125-134).
+        var dasben = codeProcessus == EcrivainDepotsBeneficiaires.CodeProcessus;
+        var depotDasben = dasben
+            ? CriteresConsultation.Date(geste.Valeur(EcrivainDepotsBeneficiaires.EtapeActes, EcrivainDepotsBeneficiaires.ChampDateDepot)) ?? geste.Maintenant.Date
+            : dateReference;
+        var (fraisDesRefus, fraisFactures) = entite is null ? ([], []) : await RefusNonFacturesAsync(geste, entite, codeProcessus, ct, depotDasben);
         var (fraisDesReclamations, reclamationsFacturees) = entite is null || idDemandeEnCours is not { } enCours
-            ? ([], []) : await ReclamationsNonFactureesAsync(geste, entite, enCours, ct);
+            ? ([], []) : await ReclamationsNonFactureesAsync(geste, entite, enCours, ct, depotDasben);
         fraisFactures = [.. reclamationsFacturees, .. fraisFactures];
         // RIG v2 coche d'office les cases quand il y a des frais à reprendre (OPE_ACTES.TestFacturerRefus et TestFacturerReclamation,
         // ETP_EXERCICES\OPE_ACTES.cs:184-201 : un montant non nul, sans refus en dématérialisé ; une demande réclamée, FT 15369,
@@ -423,6 +432,13 @@ internal static class FacturationV2
             {
                 if (fraisDesRefus.Count > 0) frais.AddRange(fraisDesRefus);
                 else if (fraisUnRefus is not null) frais.AddRange(fraisUnRefus);
+                else if (dasben)
+                {
+                    // PROC_DASBEN._GetArticlesReclamEtRefusNonFactures (:1320-1323) : sans refus non facturé, LstArticlesRefus.
+                    var (unRefus, motif) = await ArticlesDasbenAsync(geste, refus: true, lrar: false, $"{entite?.Numero} {entite?.Designation}", depotDasben, ct);
+                    if (motif is not null) return (null, Erreur(ChampFraisRefus, motif));
+                    frais.AddRange(unRefus);
+                }
                 else
                     return (null, Erreur(ChampFraisRefus, "aucun refus non facturé n'est enregistré pour ce dossier, et ce dépôt ne calcule pas les frais " +
                                                           "d'un refus dans la V3 ; décochez la case et saisissez ces articles dans « Articles »."));
@@ -432,6 +448,13 @@ internal static class FacturationV2
                 if (fraisDesReclamations.Count > 0) frais.AddRange(fraisDesReclamations);
                 else if (inpi) { } // FacturationDca.cs:460-462 : une demande de l'INPI, rien (son événement attendu porte ces frais).
                 else if (fraisUneReclamation is not null) frais.AddRange(fraisUneReclamation);
+                else if (dasben)
+                {
+                    // PROC_DASBEN._GetArticlesReclamEtRefusNonFactures (:1325-1328) : sans réclamation non facturée, LstArticlesReclam.
+                    var (uneReclamation, motif) = await ArticlesDasbenAsync(geste, refus: false, lrar: false, $"{entite?.Numero} {entite?.Designation}", depotDasben, ct);
+                    if (motif is not null) return (null, Erreur(ChampFraisReclamation, motif));
+                    frais.AddRange(uneReclamation);
+                }
                 else
                     return (null, Erreur(ChampFraisReclamation, "aucune réclamation non facturée n'est rattachée à cette demande, et ce dépôt ne calcule pas " +
                                                                 "les frais d'une réclamation dans la V3 ; décochez la case et saisissez ces articles dans « Articles »."));
@@ -1063,8 +1086,9 @@ internal static class FacturationV2
     /// date, plus 806 en recommandé, 801 en lettre simple ou en dématérialisé (FDNC 17198) ; 21-RCDASRET de sa date, plus 806 en recommandé,
     /// 801 en lettre simple, 902 en dématérialisé. Rend les articles et les lignes qui recevront le numéro de la facture. Lu AVANT toute écriture.
     /// </summary>
+    /// <param name="dateDepot">La date de dépôt d'un DBE, à laquelle ses codes prennent leur correspondance (ArticlesDasbenAsync) ; le jour sinon.</param>
     internal static async Task<(List<ArticleDemande> Articles, List<int> Lignes)> RefusNonFacturesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
-        string codeProcessus, CancellationToken ct)
+        string codeProcessus, CancellationToken ct, DateTime? dateDepot = null)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return ([], []);
         var colonne = entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC";
@@ -1081,7 +1105,10 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@e", entite.Id), new SqlParameter("@p", codeProcessus)))
             while (await r.ReadAsync(ct))
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
-        return (await ArticlesReclamRefusAsync(geste, lues, codeProcessus == "DAS", ct), [.. lues.OrderBy(l => l.Etat == "N" ? 0 : 1).Select(l => l.Id)]);
+        var articles = codeProcessus == EcrivainDepotsBeneficiaires.CodeProcessus
+            ? await ArticlesDasbenNonFacturesAsync(geste, lues, refus: true, dateDepot ?? geste.Maintenant.Date, ct)
+            : await ArticlesReclamRefusAsync(geste, lues, codeProcessus == "DAS", ct);
+        return (articles, [.. lues.OrderBy(l => l.Etat == "N" ? 0 : 1).Select(l => l.Id)]);
     }
 
     /// <summary>
@@ -1092,7 +1119,7 @@ internal static class FacturationV2
     /// non facturés) ; case cochée ou non, la facture leur donne son numéro (ETP_EXERCICES.cs:693-697). Lu AVANT toute écriture.
     /// </summary>
     internal static async Task<(List<ArticleDemande> Articles, List<int> Lignes)> ReclamationsNonFactureesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
-        int idDemande, CancellationToken ct)
+        int idDemande, CancellationToken ct, DateTime? dateDepot = null)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return ([], []);
         var colonne = entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC";
@@ -1109,7 +1136,85 @@ internal static class FacturationV2
                 lues.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetDateTime(2), r.GetString(3), r.GetInt32(4)));
                 code = r.GetString(5);
             }
-        return (await ArticlesReclamRefusAsync(geste, lues, code == "DAS", ct), [.. lues.Select(l => l.Id)]);
+        var articles = code == EcrivainDepotsBeneficiaires.CodeProcessus
+            ? await ArticlesDasbenNonFacturesAsync(geste, lues, refus: false, dateDepot ?? geste.Maintenant.Date, ct)
+            : await ArticlesReclamRefusAsync(geste, lues, code == "DAS", ct);
+        return (articles, [.. lues.Select(l => l.Id)]);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 47 du plan-0b5d53ce, 11/12/2026) -- les frais d'un refus ou d'une reclamation des beneficiaires
+    // effectifs etaient refuses au champ (« ce dépôt ne calcule pas les frais d'un refus ») et leurs refus non factures recevaient les
+    // articles du DCA (21-RCDCARET, 804) au lieu de ceux du reglage DASBEN_TARIFS_REFUS.
+    /// <summary>
+    /// PROC_DASBEN._GetArticlesWithParametrage (RIG\DLL\Processus\PROC_DASBEN\PROC_DASBEN.cs:887-915) : les articles d'UN refus
+    /// (LstArticlesRefus, réglage DASBEN_TARIFS_REFUS) ou d'UNE réclamation (LstArticlesReclam, DASBEN_TARIFS_RECLAM) des bénéficiaires
+    /// effectifs -- les codes du réglage séparés par « ; » ; en recommandé, un titre (TI) prend sa variante « -LRAR » quand elle existe ; un
+    /// code que la composition d'un autre contient est retiré (une fois) ; chacun à sa correspondance à la date de dépôt, quantité 1,
+    /// <paramref name="commentaire"/> (« numéro désignation », _commentaireArticle). RIG_DEV (et la copie de dev) : 18-DASBENRET et
+    /// 18-DASBENREC, menés à 26-DASBENRET (titre : 26-1 et 26-9 ; sa variante -LRAR y ajoute 806). RIG v2 ne facture rien quand le réglage
+    /// manque, et s'arrête sur une exception quand il est vide ou nomme un article absent (Article.GetArticle null) : la V3 le dit sur la case
+    /// (<c>Motif</c>), que l'agent décoche pour saisir ses articles.
+    /// </summary>
+    private static async Task<(List<ArticleDemande> Articles, string? Motif)> ArticlesDasbenAsync(GesteEnCours geste, bool refus, bool lrar,
+        string? commentaire, DateTime dateDepot, CancellationToken ct)
+    {
+        var reglage = refus ? "DASBEN_TARIFS_REFUS" : "DASBEN_TARIFS_RECLAM";
+        var quoi = refus ? "d'un refus" : "d'une réclamation";
+        if (await ReglageAsync(geste, reglage, ct) is not { Length: > 0 } valeur)
+            return ([], $"le greffe n'a pas les tarifs {quoi} des bénéficiaires effectifs (réglage {reglage} vide ou absent) ; décochez la case et saisissez ces articles dans « Articles ».");
+        var lus = valeur.Split(';');
+        var codes = lus.ToList();
+        foreach (var lu in lus)
+        {
+            if (await ArticleParCodeAsync(geste, lu, ct) is not { } article)
+                return ([], $"le réglage {reglage} nomme « {lu} », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».");
+            var id = article.Id;
+            if (article.Type == "TI" && lrar && await ArticleParCodeAsync(geste, lu + "-LRAR", ct) is { } variante)
+            {
+                codes[codes.FindIndex(c => c == lu)] = lu + "-LRAR";
+                id = variante.Id;
+            }
+            foreach (var (fils, _) in await CompositionAsync(geste, id, ct))
+                codes.Remove(fils);
+        }
+        var articles = new List<ArticleDemande>();
+        foreach (var c in codes) articles.Add(new ArticleDemande(await CorrespondanceAsync(geste, c, dateDepot, ct) ?? c, 1, commentaire));
+        return (articles, null);
+    }
+
+    /// <summary>
+    /// ReclamationRefusAFacturerExtended.ArticlesDASBEN (Outils\DLL\RigMetier\ActionRcs\ReclamationRefusAFacturer.cs:209-237) : les articles
+    /// des réclamations puis des refus non facturés d'un DBE -- pour chaque groupe, les articles en lettre simple (ArticlesDasbenAsync) au
+    /// nombre de ses lignes « LS », puis ceux en recommandé au nombre de ses lignes « LRAR », commentaire « le &lt;date&gt;, le &lt;date&gt; »
+    /// (dates distinctes) ; une quantité 0 n'est pas facturée (Facture.cs:1004). Les refus non facturés prennent les tarifs d'un refus, les
+    /// réclamations de la demande ceux d'une réclamation (PROC_DASBEN.cs:271-290). Un réglage manquant : aucun article, comme RIG v2.
+    /// </summary>
+    private static async Task<List<ArticleDemande>> ArticlesDasbenNonFacturesAsync(GesteEnCours geste,
+        IReadOnlyList<(int Id, string Etat, DateTime Date, string Mode, int Demande)> lues, bool refus, DateTime dateDepot, CancellationToken ct)
+    {
+        var articles = new List<ArticleDemande>();
+        if (lues.Count == 0) return articles;
+        var (simple, _) = await ArticlesDasbenAsync(geste, refus, lrar: false, null, dateDepot, ct);
+        var (recommande, _) = await ArticlesDasbenAsync(geste, refus, lrar: true, null, dateDepot, ct);
+        foreach (var etat in new[] { "N", "O" })
+        {
+            var groupe = lues.Where(l => l.Etat == etat).ToList();
+            if (groupe.Count == 0) continue;
+            var commentaire = string.Join(", ", groupe.Select(l => $"le {l.Date:dd/MM/yyyy}").Distinct());
+            var (ls, lr) = (groupe.Count(l => l.Mode == "LS"), groupe.Count(l => l.Mode == "LRAR"));
+            if (ls > 0) articles.AddRange(simple.Select(a => a with { Quantite = ls, Commentaire = commentaire }));
+            if (lr > 0) articles.AddRange(recommande.Select(a => a with { Quantite = lr, Commentaire = commentaire }));
+        }
+        return articles;
+    }
+
+    /// <summary>Article.GetArticle : l'article de code RIG <paramref name="code"/>, son id et son type ; null s'il n'existe pas.</summary>
+    private static async Task<(int Id, string Type)?> ArticleParCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) ARTCL_ID_ARTCL, ISNULL(RTRIM(ARTCL_TYPE_ARTICLE), '') FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c ORDER BY ARTCL_ID_ARTCL
+            """, ct, new SqlParameter("@c", code));
+        return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : null;
     }
 
     /// <summary>

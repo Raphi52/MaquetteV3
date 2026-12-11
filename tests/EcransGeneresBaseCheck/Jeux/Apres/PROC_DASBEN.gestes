@@ -1,0 +1,76 @@
+# Jeux/Apres/PROC_DASBEN.gestes -- les FRAIS D'UN REFUS ET D'UNE RECLAMATION des BENEFICIAIRES EFFECTIFS, que RIG v2 facture avec un depot
+# DBE (PROC_DASBEN._GetArticlesReclamEtRefusNonFactures, D:\RigApplication\Source\RIG\DLL\Processus\PROC_DASBEN\PROC_DASBEN.cs:1314-1336),
+# ecrits par le socle de la facture depuis la repasse Opus du lot 47 du plan-0b5d53ce (11/12/2026 : FacturationV2.ArticlesDasbenAsync et
+# ArticlesDasbenNonFacturesAsync). Avant, la case « Ajout frais refus » d'un DBE restait en rouge (« ce dépôt ne calcule pas les frais d'un
+# refus ») et ses refus non factures recevaient les articles du DCA (21-RCDCARET, 804). Joue APRES les autres jeux (chaque bloc accepte
+# ecrit une facture de plus). Les reglages et le refus non facture : PROC_DASBEN.sql, fin. Le depot BENM d'ALPHA comme au bloc 5 de
+# PROC_DASBEN.gestes (26-BENMOD, 26-84-2 33,80, 822 5,90).
+
+# 1. « Ajout frais refus » coche, ALPHA n'a pas de refus DBE non facture : les frais d'UN refus, les codes du reglage DASBEN_TARIFS_REFUS --
+#    celui de RIG_DEV, 18-DASBENRET, n'est pas un article du banc. RIG v2 s'arrete sur une exception (Article.GetArticle null,
+#    PROC_DASBEN.cs:897) : la V3 met la case en rouge, rien n'est ecrit. Jumeau : bloc 2, un titre du banc dans le reglage.
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Actes › Date de dépôt = 2026-11-20
+valeur: Actes › Code événement = BENM
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-11-18
+valeur: Facturation › Client à facturer = DI02603601
+valeur: Facturation › Ajout frais refus = oui
+resultat: refuse
+message: « Facturation › Ajout frais refus » : le réglage DASBEN_TARIFS_REFUS nomme « 18-DASBENRET », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».
+erreur: Facturation › Ajout frais refus = le réglage DASBEN_TARIFS_REFUS nomme « 18-DASBENRET », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».
+---
+# 2. Accepte, meme saisie : le reglage nomme un titre du banc, 26-RCRET (TI, compose de 26-1, 806 et 26-9 : PROC_IMMAT.sql). LstArticlesRefus
+#    (PROC_DASBEN.cs:1320-1323, sans refus non facture) : le titre, quantite 1, commentaire « numero designation » (_commentaireArticle,
+#    :125-134), APRES les articles du depot (DoGenererLesArticles, :1340-1342), facture avec sa composition. L'ENTREE QUI FAIT ECHOUER une
+#    regle fausse : la case cochee sans refus non facture (une regle « les frais du DCA » facturerait 21-RCDCARET et 804).
+reglage: DASBEN_TARIFS_REFUS = 26-RCRET
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Actes › Date de dépôt = 2026-11-20
+valeur: Actes › Code événement = BENM
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-11-18
+valeur: Facturation › Client à facturer = DI02603601
+valeur: Facturation › Ajout frais refus = oui
+resultat: fait
+contient: articles 26-BENMOD, 26-84-2, 822, 26-RCRET, 26-1, 806, 26-9
+controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(u.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUM_DEMANDE = (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'DASBEN' AND d.DMND_ID_DSRCS = 1510201 ORDER BY d.DMND_ID_DMND DESC) => 26-BENMOD x1:0.00:2010B15201 DASBEN ALPHA SARL,26-84-2 x1:33.80:-,822 x1:5.90:-,26-RCRET x1:0.00:2010B15201 DASBEN ALPHA SARL,26-1 x1:1.24:-,806 x1:8.18:-,26-9 x1:1.24:-
+---
+# 3. Le REFUS DBE NON FACTURE de ZETA (lettre simple, du 10/11/2026 : PROC_DASBEN.sql) : RIG v2 coche d'office « Ajout frais refus » (son
+#    montant n'est pas nul : OPE_ACTES.ultMontantRefusNonFactures_ChangementValeur, ETP_DEPOT\OPE_ACTES.cs:96-102) et le facture avec les
+#    codes du reglage, au nombre de refus en lettre simple, commentaire « le <date> » (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237) ;
+#    la ligne recoit le numero de la facture. L'ENTREE QUI FAIT ECHOUER une regle fausse : le refus DBE (une regle DCA le facturerait
+#    21-RCDCARET « le 10/11/2026 » et 804, ou l'ignorerait).
+geste: Creer
+valeur: Entreprise › Entreprise = 2001B26006
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Actes › Date de dépôt = 2026-11-20
+valeur: Actes › Code événement = BENM
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-11-18
+valeur: Facturation › Client à facturer = DI02603601
+resultat: fait
+contient: articles 26-BENMOD, 26-84-2, 822, 26-RCRET, 26-1, 806, 26-9
+controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2)), ':', ISNULL(u.ARTUT_COMMENTAIRE, '-')), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUM_DEMANDE = (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'DASBEN' AND d.DMND_ID_DSRCS = 2601006 ORDER BY d.DMND_ID_DMND DESC) => 26-BENMOD x1:0.00:2001B26006 DCA26 ZETA SARL,26-84-2 x1:33.80:-,822 x1:5.90:-,26-RCRET x1:0.00:le 10/11/2026,26-1 x1:1.24:-,806 x1:8.18:-,26-9 x1:1.24:-
+controle: SELECT CASE WHEN r.RRAFA_NUMERO_FACTURE = (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'DASBEN' AND d.DMND_ID_DSRCS = 2601006 ORDER BY d.DMND_ID_DMND DESC) THEN 'facture du depot' ELSE ISNULL(r.RRAFA_NUMERO_FACTURE, 'non facture') END FROM v2.RECLAMATION_REFUS_A_FACTURER AS r WHERE r.RRAFA_ID_RRAFA = 1510291 => facture du depot
+---
+# 4. Remet DASBEN_TARIFS_REFUS a la valeur de RIG_DEV pour la suite, sur la RECLAMATION : « Ajout frais réclamation » coche sans
+#    reclamation non facturee de la demande, les codes de DASBEN_TARIFS_RECLAM (18-DASBENREC, absent du banc) -- la case en rouge, rien
+#    n'est ecrit (PROC_DASBEN.cs:1325-1328). Jumeau : bloc 2, la case du refus.
+reglage: DASBEN_TARIFS_REFUS = 18-DASBENRET
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Actes › Date de dépôt = 2026-11-20
+valeur: Actes › Code événement = BENM
+valeur: Acte déposé › Acte = BEN
+valeur: Acte déposé › Date de l'acte = 2026-11-18
+valeur: Facturation › Client à facturer = DI02603601
+valeur: Facturation › Ajout frais réclamation = oui
+resultat: refuse
+message: « Facturation › Ajout frais réclamation » : le réglage DASBEN_TARIFS_RECLAM nomme « 18-DASBENREC », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».
+erreur: Facturation › Ajout frais réclamation = le réglage DASBEN_TARIFS_RECLAM nomme « 18-DASBENREC », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».
