@@ -1,0 +1,27 @@
+# « Générer » (EcrivainRegenerationLigne ; frmGenererLigneEdition.frm cmdOK_Click :12-27, Generer_Ligne_Edition :28-90).
+# 1. Sans numéro : « Le numéro de demande doit être renseigné » en rouge. Jumeau accepté : bloc 3.
+geste: Creer
+resultat: refuse
+message: Le numéro de demande doit être renseigné. Veuillez saisir le numéro de demande de la ligne d'édition à regénérer.
+erreur: Demande › N° de demande = Le numéro de demande doit être renseigné. Veuillez saisir le numéro de demande de la ligne d'édition à regénérer.
+---
+# 2. Une demande sans facture : refusé. Jumeau accepté : bloc 3.
+geste: Creer
+valeur: Demande › N° de demande = D22GC0003
+resultat: refuse
+message: Cette demande n'existe pas ou ne concerne pas une facture.
+erreur: Demande › N° de demande = Cette demande n'existe pas ou ne concerne pas une facture.
+---
+# 3. D22GC0006 : le destinataire (le client, son adresse par défaut) et la ligne FACT_3_IMP en « Proximité » (insertion_infodest, insertion_lgedition).
+geste: Creer
+valeur: Demande › N° de demande = D22GC0006
+resultat: fait
+message: La ligne d'édition a été générée correctement : facture 26-GC22-05 de la demande D22GC0006, FACT_3_IMP en « Proximité ».
+controle: SELECT CONCAT(l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_ETAT, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_ID_CLIEN) FROM v2.LIGNE_EDITION AS l INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = 2260406 AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => IMP|Proximité|1|1|IMP|2260201
+---
+# 4. Encore : « La ligne d'édition existe déjà ». Jumeau accepté : bloc 3.
+geste: Creer
+valeur: Demande › N° de demande = D22GC0006
+resultat: refuse
+message: La ligne d'édition existe déjà. Choisissez un autre n° de demande.
+erreur: Demande › N° de demande = La ligne d'édition existe déjà. Choisissez un autre n° de demande.

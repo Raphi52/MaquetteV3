@@ -1,0 +1,19 @@
+# La balance 2001 des expertises du jeu (texte « 2001E26 » : les mesures EXP15 des autres jeux sont écartées ; la mesure générale EXPERTISE
+# aussi). Le solde : solde avant le 01/01/2001 + crédit - débit de la période (frmExpertBalance.frm:22-128).
+texte: 2001E26
+critere: Période = 2001-01-01|2001-12-31
+lignes:
+2001E26011 | instance 2001R26001 · ALPHA c/ BETA | Comptes | EnCours | [] | valeurs:  ; 2001E26011 ; 2001R26001 ALPHA c/ BETA ; 0.00 ; 600.00 ; 1500.00 ; 900.00
+2001E26012 | instance 2001R26002 · GAMMA c/ DELTA | Comptes | Validee | [] | valeurs:  ; 2001E26012 ; 2001R26002 GAMMA c/ DELTA ; 0.00 ; 200.00 ; 200.00 ; 0.00
+2001E26015 | instance 2001R26002 · GAMMA c/ DELTA | Comptes | Validee | [] | valeurs:  ; 2001E26015 ; 2001R26002 GAMMA c/ DELTA ; 0.00 ; 0.00 ; 0.00 ; 0.00
+---
+# Le journal des mêmes, par date (:131-176) : l'opération, le payeur d'une consignation (la partie), le bénéficiaire d'un acompte (l'expert) ou d'une
+# déconsignation (la partie) ; la RCC 800 de 2001M26014 (AUT) est écartée par le type « Expertises » par défaut.
+texte: 2001E26
+critere: Période = 2001-01-01|2001-12-31
+critere: Édition = Journal
+lignes:
+15/01/2001 · 2001E26011 · RCI | consignation initiale · ALPHA · 1 500,00 € | Écritures | EnCours | []
+05/02/2001 · 2001E26012 · RCI | consignation initiale · GAMMA · 200,00 € | Écritures | EnCours | []
+10/03/2001 · 2001E26011 · VA | acompte · EXPERT UN · 600,00 € | Écritures | AFaire | []
+15/06/2001 · 2001E26012 · DECONS | déconsignation · GAMMA · 200,00 € | Écritures | AFaire | []

@@ -1607,7 +1607,7 @@ internal static class GestesGestionCommerciale
     /// ÉCART NOMMÉ : RIG v2 écrit la date d'en-tête sans guillemets (Format(FACTU_DATE_CREATION, "DD/MM/YYYY") lu par SQL Server comme une
     /// division entière, soit le 01/01/1900) ; la V3 y écrit la date de la facture.
     /// </summary>
-    private static async Task<int?> DestinataireFactureAsync(GesteEnCours geste, int? idClient, DateTime? dateFacture, CancellationToken ct)
+    internal static async Task<int?> DestinataireFactureAsync(GesteEnCours geste, int? idClient, DateTime? dateFacture, CancellationToken ct)
     {
         if (idClient is not { } client) return null;
         string designation, typeAdresse, lignes;
@@ -1645,7 +1645,7 @@ internal static class GestesGestionCommerciale
 
     /// <summary>insertion_lgedition (frmGenererLigneEdition.frm:171-190), au mot près : FACT_3_IMP, transmission IMP, « Proximité », ordre 1, un
     /// exemplaire, ni différée ni retenue, personnalisation et sceau vides, diagnostic 0, état « 1 », recto verso.</summary>
-    private static async Task<int> LigneEditionFactureAsync(GesteEnCours geste, int idDemande, int idDestinataire, CancellationToken ct)
+    internal static async Task<int> LigneEditionFactureAsync(GesteEnCours geste, int idDemande, int idDestinataire, CancellationToken ct)
     {
         var presentes = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_EDITION", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)

@@ -1,0 +1,49 @@
+# Les gestes du rapprochement des expertises (EcrivainRapprochementExpertises ; frmExpertERB.frm lvwEcritures_DblClick :385-408, cmdValider_Click
+# :59-82, cmdEdition_Click :464-513), après PROC_EXPERTCOMPTES.gestes (RCC 300 du 01/07/2001, RCI 50 et 10 du jour sur CDC26).
+# 1. Pointer sans référence : « Référence de pointage absente. » en rouge. Jumeau accepté : bloc 2.
+geste: Agir Pointer
+ids: 2626063
+resultat: refuse
+message: Référence de pointage absente. Veuillez choisir ou saisir une référence de pointage.
+erreur: Référence de pointage = Référence de pointage absente. Veuillez choisir ou saisir une référence de pointage.
+---
+# 2. Pointer la RCI 200 de 2001E26012 : la référence et la date de pointage.
+geste: Agir Pointer
+ids: 2626063
+valeur: Référence de pointage = REL01
+valeur: Date de pointage = 2001-02-28
+resultat: fait
+message: 1 écriture pointée « REL01 » le 28/02/2001 : RCI de 200,00 € (mesure 2001E26012).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626063 AND CPTME_REFERENCE_POINTAGE = 'REL01' AND CPTME_DATE_POINTAGE = '20010228' => 1
+---
+# 3. Pointer une écriture déjà pointée (VA 600, REL26) : la ligne en rouge. Jumeau accepté : bloc 2.
+geste: Agir Pointer
+ids: 2626062
+valeur: Référence de pointage = REL02
+resultat: refuse
+message: Cette écriture est déjà pointée (« REL26 ») : dépointez-la d'abord.
+erreur: ligne 2626062 = Cette écriture est déjà pointée (« REL26 ») : dépointez-la d'abord.
+---
+# 4. Dépointer la RCI 200 : référence et date de pointage effacées (NULL).
+geste: Agir Dépointer
+ids: 2626063
+resultat: fait
+message: 1 écriture dépointée : RCI de 200,00 € (mesure 2001E26012).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626063 AND CPTME_REFERENCE_POINTAGE IS NULL AND CPTME_DATE_POINTAGE IS NULL => 1
+---
+# 5. Dépointer une écriture non pointée : la ligne en rouge. Jumeau accepté : bloc 4.
+geste: Agir Dépointer
+ids: 2626061
+resultat: refuse
+message: Cette écriture n'est pas pointée.
+erreur: ligne 2626061 = Cette écriture n'est pas pointée.
+---
+# 6. L'état de rapprochement de CDC26 arrêté au 30/06/2001 : comptable = crédits 1500 + 200 - débits 600 + 200 + 2000 = -1 100 ; relevé = bancaire
+# (-600, la VA pointée) + débits non pointés (2200) - crédits non pointés (1500 + 200 + 300 + 50 + 10) = -460 ; 4 écritures non pointées à l'arrêté.
+geste: Agir Éditer l'état de rapprochement
+ids: 2626061
+valeur: Banque = CDC26
+valeur: Mois de l'état = 2001-06-15
+resultat: fait
+message: État de rapprochement des expertises de la banque CDC26 arrêté au 30/06/2001 : solde comptable -1 100,00 €, solde du relevé -460,00 €, 4 écritures ; placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'ETAT DE RAPPROCHEMENTDES EXPERTISES%BANQUE CDC26' => 1

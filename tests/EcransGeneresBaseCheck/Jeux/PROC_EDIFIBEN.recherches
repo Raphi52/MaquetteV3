@@ -1,0 +1,9 @@
+# Février 2001 : 2 avis RCS (le REGUL écarté), fichiers 501 à 503 ; 2 avis PC créés - 1 annulé = 1, fichiers 71 à 72 ; le 01/03 écarté.
+critere: Mois = 2001-02-01
+lignes:
+Transmission FIBEN du greffe | février 2001 · 2 avis RCS · 1 avis PC | Transmission du mois | Validee | [] | valeurs: Greffe ; 2 ; 1 ; 501 ; 503 ; 71 ; 72
+---
+# Juin 2001 : rien de transmis (jumeau).
+critere: Mois = 2001-06-01
+lignes:
+Transmission FIBEN du greffe | juin 2001 · 0 avis RCS · 0 avis PC | Transmission du mois | AFaire | [] | valeurs: Greffe ; 0 ; 0 ; 0 ; 0 ; 0 ; 0

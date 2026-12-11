@@ -1,0 +1,81 @@
+# Les gestes des comptes d'expertises (EcrivainComptesExpertises), sur PROC_EXPERTBALANCE.sql. Source : frmRecConsign.frm (CmdValider_Click
+# :40-66, m_CreateRC :265-330) et frmExpertComptes.frm (m_GererEP :855-917, mnuVisuCompte_Click :919-982, cmdImprimer_Click :712-766).
+# 1. Approvisionner sans montant ni partie : les deux champs en rouge (messages de frmRecConsign). Jumeau accepté : bloc 3.
+geste: Agir Approvisionner
+ids: 2626011
+resultat: refuse
+message: Veuillez saisir un montant valide ; Veuillez selectionner une partie valide.
+erreur: Montant = Veuillez saisir un montant valide
+erreur: Partie = Veuillez selectionner une partie valide
+---
+# 2. Une partie qui n'est pas de l'instance 2001R26001 : la partie en rouge. Jumeau accepté : bloc 3 (ALPHA).
+geste: Agir Approvisionner
+ids: 2626011
+valeur: Partie = ZORRO
+valeur: Montant = 100
+resultat: refuse
+message: Veuillez selectionner une partie valide : « ZORRO » n'est pas une partie de l'instance 2001R26001.
+erreur: Partie = Veuillez selectionner une partie valide : « ZORRO » n'est pas une partie de l'instance 2001R26001.
+---
+# 3. Une consignation complémentaire de 300 reçue d'ALPHA le 01/07/2001 : COMPTE_MESURE (RCC, banque par défaut CDC26, chèque) et l'évènement
+# EXRCC de TYPE_OPERATION (« Le 01/07/2001, réception d'une consignation complémentaire »).
+geste: Agir Approvisionner
+ids: 2626011
+valeur: Consignation = Complémentaire
+valeur: Partie = ALPHA
+valeur: Montant = 300
+valeur: Date = 2001-07-01
+valeur: Mode de paiement = CH - Chèque
+valeur: Payeur = ALPHA
+valeur: N° de titre = CHQ300
+resultat: fait
+message: Compte de la mesure 2001E26011 approvisionné : consignation complémentaire de 300,00 € reçue de M. ALPHA le 01/07/2001 (évènement EXRCC).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'RCC' AND CPTME_MONTANT_TTC = 300 AND CPTME_ID_PRT = 2626031 AND CPTME_ID_BANQU = 2626051 AND CPTME_MODE_PAIEMENT = 'CH' AND CPTME_NUM_TITRE = 'CHQ300' AND CPTME_NOM_TIREUR = 'ALPHA' AND CPTME_ACQUITTE = 0 AND CONVERT(date, CPTME_DATE) = '20010701' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e INNER JOIN v2.COMPTE_MESURE AS c ON c.CPTME_ID_CPTME = e.EVNPR_ID_CPTME WHERE e.EVNPR_ID_MSINS = 2626011 AND e.EVNPR_CODE_EVE_PRO = 'EXRCC' AND e.EVNPR_TEXTE = 'Le 01/07/2001, réception d''une consignation complémentaire' AND e.EVNPR_TYPE_EVE_PRO = 'E' AND e.EVNPR_SURVENU = 1 AND e.EVNPR_DATE = '20010701' AND c.CPTME_NUM_TITRE = 'CHQ300' => 1
+---
+# 4. Par lot, deux comptes cochés, la partie GAMMA : 2001E26012 (instance 2001R26002) est approvisionné, 2001E26011 rendu en rouge.
+geste: Agir Approvisionner
+ids: 2626011,2626012
+valeur: Partie = GAMMA
+valeur: Montant = 50
+resultat: fait
+contient: Compte de la mesure 2001E26012 approvisionné : consignation initiale de 50,00 € reçue de Mme GAMMA le
+contient: (évènement EXRCI). 1 ligne refusée, en rouge.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626012 AND CPTME_TYPE_OPERATION = 'RCI' AND CPTME_MONTANT_TTC = 50 AND CPTME_ID_PRT = 2626033 => 1
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_MONTANT_TTC = 50 => 0
+---
+# 5. La partie d'une instance rattachée (« rôle - nom », m_remplirCboPartie :160-176) : OMEGA de 2001R26004.
+geste: Agir Approvisionner
+ids: 2626011
+valeur: Partie = 2001R26004 - M. OMEGA
+valeur: Montant = 10
+resultat: fait
+contient: consignation initiale de 10,00 € reçue de 2001R26004 - M. OMEGA le
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_ID_PRT = 2626034 AND CPTME_MONTANT_TTC = 10 => 1
+---
+# 6. Visualiser un compte sans écriture : « Aucune écriture sur ce compte » (:961-964), la ligne en rouge. Jumeau accepté : bloc 7.
+geste: Agir Visualiser le compte
+ids: 2626015
+resultat: refuse
+message: Aucune écriture sur ce compte
+erreur: ligne 2626015 = Aucune écriture sur ce compte
+---
+# 7. Visualiser 2001E26011 : ses 4 écritures (RCI 1500, VA 600, RCC 300, RCI 10), le solde 1 210, son expert ; MesureEtatCompte.rpt dans la file.
+geste: Agir Visualiser le compte
+ids: 2626011
+resultat: fait
+message: État du compte de la mesure 2001E26011 : 4 écritures, solde 1 210,00 €, experts Architecte : M. EXPERT UN. Dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Etat du compte de la mesure n° 2001E26011 - instance n° 2001R26001%' => 1
+---
+# 8. Imprimer sans compte coché : refusé (:723-728). Jumeau accepté : bloc 9.
+geste: Agir Imprimer l'état des comptes
+resultat: refuse
+message: Aucun compte n'est sélectionné dans la liste. Sélectionnez au moins un compte.
+---
+# 9. L'état des comptes 2001E26011 et 2001E26012 arrêté au 31/12/2001 (les écritures de 2026 des blocs 4 et 5 sont après) : crédits 1500 + 300 + 200,
+# débits 600 + 200 ; Expresso_Expertises.rpt dans la file.
+geste: Agir Imprimer l'état des comptes
+ids: 2626011,2626012
+valeur: Arrêté au = 2001-12-31
+resultat: fait
+message: Etat des comptes d'expertises arrêté au 31/12/2001 : 2 comptes, solde 1 200,00 €, placé dans la file des éditions.

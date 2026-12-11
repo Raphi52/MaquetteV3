@@ -1,0 +1,2 @@
+-- « Régénération d'une ligne d'édition » (PROC_REGENLIGNE) : ses factures sont celles de PROC_GCOM.sql (lot 22) -- D22GC0006, facture 26-GC22-05 du
+-- client 2260201 (GCOM ALPHA Anne, son adresse par défaut à Grenoble), sans ligne d'édition FACT_3_IMP. Aucune ligne de plus ici.

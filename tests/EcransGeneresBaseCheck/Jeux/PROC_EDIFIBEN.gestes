@@ -1,0 +1,19 @@
+# « Imprimer » le rapport FIBEN (EcrivainFibenExpresso ; frmEDI_FIBEN.frm cmdImprimer_Click :18-125).
+# 1. Un tarif qui n'est pas un montant : refusé, en rouge. Jumeau accepté : bloc 2.
+geste: Agir Imprimer
+valeur: Mois = 2001-02-01
+valeur: Maintenance = beaucoup
+resultat: refuse
+message: « Maintenance » est un montant.
+erreur: Maintenance = « Maintenance » est un montant.
+---
+# 2. Février 2001 avec ses tarifs : 100 + 20 + 2 avis RCS à 1,5 + 1 avis PC à 3 = 126 ; Expresso_EDI_FIBEN.rpt, titre « février 2001 », dans la file.
+geste: Agir Imprimer
+valeur: Mois = 2001-02-01
+valeur: Maintenance = 100
+valeur: Télécom = 20
+valeur: Prix d'un avis RCS = 1,5
+valeur: Prix d'un avis PC = 3
+resultat: fait
+message: Transmission de données Fichier FIBEN de février 2001 : 2 avis RCS (fichiers 501 à 503), 1 avis PC (fichiers 71 à 72), 126,00 € ; le rapport est placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'février 2001' => 1

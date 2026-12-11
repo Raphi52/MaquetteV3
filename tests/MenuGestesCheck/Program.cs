@@ -275,6 +275,13 @@ sansFiche = [.. sansFiche, "PROC_NONUTIL"];
 // De même « État d'une affaire » (PROC_ETATAFFAIRE, frmEtatAffaire.frm, ouvert par MnuEtatAffaire de FrmGestionGene.frm:4261-4298 ; frmLeft.frm:472
 // ne fait que le déclarer) : aucun menu Expresso ni fiche proc_*.md.
 sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
+// De même les écrans du lot 26 du plan-0b5d53ce (11/12/2026, Pont/EcransGeneres/ExpressoExpertises.cs) : des menus Expresso (frmLeft.frm:1322-1327 pour
+// EXPERTCOMPTES, EXPERTERB, EXPERTBALANCE, GESTBANQEXP, EXPERTTRANSFERT ; BODACC :1320, RELVEBOD :410, EDIFIBEN :424, STATS :124, REGENLIGNE :119),
+// des fenêtres VB6 (frmExpertComptes, frmExpertERB, frmExpertBalance, frmLstBanq/frmExpertBanque, frmExpertTransfert, frmBODACCGestion,
+// FrmReleveBodacc, frmEDI_FIBEN, frmStatistiques, frmGenererLigneEdition) sans fiche proc_*.md (proc_fiben.md et proc_stat.md sont les écrans .NET
+// PROC_FIBEN et PROC_STAT, retirés le 03/12/2026, que ceux-ci ne reprennent pas).
+sansFiche = [.. sansFiche, "PROC_EXPERTCOMPTES", "PROC_EXPERTERB", "PROC_EXPERTBALANCE", "PROC_GESTBANQEXP", "PROC_EXPERTTRANSFERT", "PROC_BODACCGESTION",
+             "PROC_RELVEBOD", "PROC_EDIFIBEN", "PROC_STATS", "PROC_REGENLIGNE"];
 
 if (Directory.Exists(fiches))
 {

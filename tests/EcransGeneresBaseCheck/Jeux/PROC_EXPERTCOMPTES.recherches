@@ -1,0 +1,46 @@
+# Les comptes 2001 du jeu (m_RemplirLsv :456-577 ; l'année = les 4 premiers caractères du numéro, isole les mesures du jeu). En cours par défaut :
+# 2001E26012, clôturée le 30/06/2001, est écartée ; arrêté à aujourd'hui. 2001E26011 : RCI 1500 - VA 600 = 900 créditeur ; 2001E26015 : sans écriture.
+critere: Année = 2001
+lignes:
+Expertise 2001E26011 · instance 2001R26001 | ALPHA c/ BETA · solde 900,00 € créditeur | Expertises | EnCours | []
+Expertise 2001E26015 · instance 2001R26002 | GAMMA c/ DELTA · solde 0,00 € | Expertises | Validee | []
+---
+# Toutes (clôturées comprises) : 2001E26012 (RCI 200 - DECONS 200 = 0) revient. Jumeau du bloc 1.
+critere: Année = 2001
+critere: État = Toutes
+lignes:
+Expertise 2001E26011 · instance 2001R26001 | ALPHA c/ BETA · solde 900,00 € créditeur | Expertises | EnCours | []
+Expertise 2001E26012 · instance 2001R26002 | GAMMA c/ DELTA · solde 0,00 € | Expertises | Validee | []
+Expertise 2001E26015 · instance 2001R26002 | GAMMA c/ DELTA · solde 0,00 € | Expertises | Validee | []
+---
+# Non soldées (solde <> 0) : les deux soldées sont écartées.
+critere: Année = 2001
+critere: État = Toutes
+critere: Non soldées = oui
+lignes:
+Expertise 2001E26011 · instance 2001R26001 | ALPHA c/ BETA · solde 900,00 € créditeur | Expertises | EnCours | []
+---
+# Un seuil (solde < 100) : 2001E26015 seule.
+critere: Année = 2001
+critere: Seuil = 100
+lignes:
+Expertise 2001E26015 · instance 2001R26002 | GAMMA c/ DELTA · solde 0,00 € | Expertises | Validee | []
+---
+# Le numéro complété (m_AutoCreeNumRole : « 01 » -> 2001, le rang sur 5 chiffres).
+critere: N° d'expertise = 01E26011
+lignes:
+Expertise 2001E26011 · instance 2001R26001 | ALPHA c/ BETA · solde 900,00 € créditeur | Expertises | EnCours | []
+---
+# Les autres mesures (MSINS_TYPE_MESURE NOT LIKE 'EXP%') : 2001M26014, RCC 800.
+critere: Année = 2001
+critere: Type = Autres
+lignes:
+Mesure 2001M26014 · instance 2001R26002 | GAMMA c/ DELTA · solde 800,00 € créditeur | Autres mesures | EnCours | []
+---
+# Arrêté au 01/02/2001 : les mesures ouvertes avant le lendemain (2001E26015, ouverte le 01/08, écartée), les écritures avant ce lendemain
+# (2001E26011 : la RCI seule ; 2001E26012, encore en cours à l'arrêté : sa RCI du 05/02 n'est pas encore là).
+critere: Année = 2001
+critere: Arrêté au = 2001-02-01
+lignes:
+Expertise 2001E26011 · instance 2001R26001 | ALPHA c/ BETA · solde 1 500,00 € créditeur | Expertises | EnCours | []
+Expertise 2001E26012 · instance 2001R26002 | GAMMA c/ DELTA · solde 0,00 € | Expertises | Validee | []

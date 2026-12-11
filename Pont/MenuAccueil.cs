@@ -302,6 +302,32 @@ public static class MenuAccueil
                 new("Chèques émis perdus",    "les lettres-chèques ratées ou perdues","PROC_ENCPERDUS"),
                 new("Banques",                "comptes, modes et lettres-chèques",  "PROC_GESTBANQ")
             ])
+        ]),
+        // Les expertises, le BODACC, FIBEN et les statistiques d'Expresso (lot 26 du plan-0b5d53ce, Pont/EcransGeneres/ExpressoExpertises.cs) : l'onglet
+        // « Expertises » de frmLeft.frm (:1322-1327 : EXPERTCOMPTES, EXPERTERB, EXPERTBALANCE, GESTBANQEXP, EXPERTTRANSFERT), puis BODACC (:1320),
+        // RELVEBOD et EDIFIBEN (« Outils divers »), STATS et REGENLIGNE (« Administration »). Écrans neufs, décision de l'utilisateur (« Expresso EN
+        // ENTIER », 03/12/2026). Une opération garde 3 à 8 écrans.
+        new("Expertises", "compta", "X",
+        [
+            new("",
+            [
+                new("Comptes d'expertises",   "approvisionner, visualiser un compte","PROC_EXPERTCOMPTES"),
+                new("Rapprochement des expertises","pointer les écritures d'une banque","PROC_EXPERTERB"),
+                new("Éditions des expertises","balance, journal, grand livre",      "PROC_EXPERTBALANCE"),
+                new("Banques d'expertises",   "les comptes des consignations",      "PROC_GESTBANQEXP"),
+                new("Transfert compte à compte","d'une banque d'expertise à l'autre","PROC_EXPERTTRANSFERT")
+            ])
+        ]),
+        new("BODACC et statistiques", "compta", "O",
+        [
+            new("",
+            [
+                new("Gestion du BODACC",      "payer et suivre les factures BODACC","PROC_BODACCGESTION"),
+                new("Relevé BODACC",          "les annonces du trimestre",          "PROC_RELVEBOD"),
+                new("Rapport FIBEN",          "la transmission FIBEN du mois",      "PROC_EDIFIBEN"),
+                new("Statistiques",           "encaissements et ventes d'une période","PROC_STATS"),
+                new("Régénération d'une ligne d'édition","la ligne d'édition d'une facture","PROC_REGENLIGNE")
+            ])
         ])
     ];
 
