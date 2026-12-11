@@ -29,3 +29,42 @@ lignes:
 texte: omega
 lignes:
 Encaissement L6REM005 · PAYEUR OMEGA | Virement · 1 500,00 € · le 11/03/2025 · sans ventilation | Encaissement sans ventilation | AFaire | []
+---
+# Lot 23 : les quatre criteres-listes de la V2 (OPE_CRITERES.cs:194-226). La source (= ENCMT_EXT_SOURCE), en minuscules ; bornee aux dates du jeu.
+critere: Source = wcour
+critere: Date de début = 10/03/2025
+critere: Date de fin = 12/03/2025
+lignes:
+Encaissement L6REM005 · PAYEUR OMEGA | Virement · 1 500,00 € · le 11/03/2025 · sans ventilation | Encaissement sans ventilation | AFaire | []
+---
+# Une source hors de la liste de la V2 (EDI, IPDEM, RPVA, INPI, WFACT, WCOUR) ne retrouve rien -- jumeau : wcour, ci-dessus.
+critere: Source = WEB
+lignes:
+---
+# L'identifiant externe, une partie suffit (LIKE ENCMT_EXT_ID).
+critere: Identifiant externe = L6WEB
+lignes:
+Encaissement L6REM005 · PAYEUR OMEGA | Virement · 1 500,00 € · le 11/03/2025 · sans ventilation | Encaissement sans ventilation | AFaire | []
+---
+# L'utilisateur par son login (UTLST_LOGIN = soc.Compte.CompteWindows) : ENCMT_ID_UTLST = son IdV2.
+critere: Utilisateur = banc.l6.rechenc
+lignes:
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+---
+# Le meme par « nom prénom », le libelle de la liste de la V2 (ULT_COMBO_UTILISATEUR).
+critere: Utilisateur = RECHERCHE Rémi
+lignes:
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+---
+# Un payeur principal par son abrege (ULT_COMBO_PAYEUR : VENTI_ID_PYEUR = son id).
+critere: Tiers payeur = L6TPP
+lignes:
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+---
+# « * DEBITEUR * » (la valeur 0 de la liste) : une ventilation sur un payeur NON principal ; bornee aux dates du jeu -- 1600404 (payeur
+# principal) ecarte, 1600408 retenu.
+critere: Tiers payeur = * DEBITEUR *
+critere: Date de début = 10/03/2025
+critere: Date de fin = 12/03/2025
+lignes:
+Encaissement L6CHQ008 · PAYEUR EPSILON | Chèque · 90,00 € · le 12/03/2025 · ventilé 90,00 € · client L6GAMMA · CLI GAMMA | Encaissement ventilé | Validee | []

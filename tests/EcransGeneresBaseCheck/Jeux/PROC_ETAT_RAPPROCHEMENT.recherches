@@ -1,0 +1,14 @@
+# « Rapprochement bancaire » (LecteurRapprochementBancaire) : le compte 51203000 sur l'exercice L23EX (PROC_CLOTJOURNAUX.sql).
+# Bloc 1 : les écritures non pointées (par défaut).
+critere: Compte de banque = 51203000
+critere: Exercice = L23EX
+lignes:
+Pièce n° 1 · L23BQ | 10/02/2011 · Frais bancaires 23 · R1 · crédit 100,00 € · non pointée | Écritures bancaires | AFaire | []
+Pièce n° 2 · L23BQ | 15/02/2011 · Virement client 23 · débit 250,00 € · non pointée | Écritures bancaires | AFaire | []
+---
+# Bloc 2 : les écritures pointées (la pièce 3, pointée le 20/03/2011).
+critere: Compte de banque = 51203000
+critere: Exercice = L23EX
+critere: Écritures = Pointées
+lignes:
+Pièce n° 3 · L23BQ | 05/03/2011 · Intérêts 23 · débit 40,00 € · pointée le 20/03/2011 (05/03/2011) | Écritures bancaires | Validee | []

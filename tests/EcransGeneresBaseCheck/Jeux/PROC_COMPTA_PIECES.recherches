@@ -1,0 +1,9 @@
+# « Pièces comptables » (LecteurPiecesComptables) : les pièces de L23EX (PROC_CLOTJOURNAUX.sql), comme PROC_COMPTA_ECRITURES.recherches ; une pièce
+# dont une ligne au moins se modifie se reprend (EnCours), une pièce toute figée se lit (Validee).
+critere: Exercice = L23EX
+lignes:
+Pièce n° 5 · L23OD | 31/03/2011 · Achat 23 · 3 lignes · débit 60,00 € · crédit 60,00 € · exercice L23EX · modifiable | Opérations diverses | EnCours | [0,1,2]
+Pièce n° 4 · L23OD | 31/03/2011 · Facture 23 · 3 lignes · débit 120,00 € · crédit 120,00 € · exercice L23EX · modifiable | Opérations diverses | EnCours | [0,1,2]
+Pièce n° 3 · L23BQ | 05/03/2011 · Intérêts 23 · 2 lignes · débit 40,00 € · crédit 40,00 € · exercice L23EX · figée | Trésorerie | Validee | [0,1,2]
+Pièce n° 2 · L23BQ | 15/02/2011 · Virement client 23 · 2 lignes · débit 250,00 € · crédit 250,00 € · exercice L23EX · modifiable | Trésorerie | EnCours | [0,1,2]
+Pièce n° 1 · L23BQ | 10/02/2011 · Frais bancaires 23 · 2 lignes · débit 100,00 € · crédit 100,00 € · exercice L23EX · modifiable | Trésorerie | EnCours | [0,1,2]

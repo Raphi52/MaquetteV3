@@ -1,0 +1,46 @@
+# Les gestes de EcrivainPassageEnCompta (« Passage en comptabilité », PROC_PASSAGE_COMPTA), sur PROC_PASSAGE_COMPTA.sql et PROC_CLOTJOURNAUX.sql.
+# Source : FrmComptaPAssageEnCompta.frm (cmdValider_Click, GridRemis_BeforeColUpdate, Lancertransfert) et COMPTABILISATION.cls
+# (TransfererRemisDeGestCoVersCompta). Chaque refus a son jumeau accepté.
+#
+# 1. Aucun remis coché. Jumeau accepté : bloc 3.
+geste: Agir Transférer en comptabilité
+ids:
+resultat: refuse
+message: Aucun remis n'est sélectionné dans la liste.
+---
+# 2. Une date comptable future. Jumeau accepté : bloc 3 (la date du dernier encaissement du remis).
+geste: Agir Transférer en comptabilité
+ids: 239011
+valeur: Date comptable = 2099-01-01
+resultat: refuse
+message: Cette date est supérieure à la date du jour. Cette saisie est interdite.
+erreur: Date comptable = Cette date est supérieure à la date du jour. Cette saisie est interdite.
+---
+# 3. Deux remis cochés, « Groupé » décoché (la colonne de GridRemis, :302-334) : 239011 transféré (journal L23BQM dont BQ22M est la contrepartie,
+# exercice L23EX, au 11/05/2011 : 47199999 au crédit pour 200,00, la banque 51222000 au débit, une ligne par chèque) ; 239012 sur deux banques
+# reste en rouge.
+geste: Agir Transférer en comptabilité
+ids: 239011, 239012
+valeur: Grouper les encaissements = non
+resultat: fait
+contient: remis n° 239011 : pièce n°
+erreur: ligne 239012 = Une erreur bloquante s'est produite, impossible de continuer.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239011' AND CLECR_CODE_JOURNAL = 'L23BQM' AND CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_DATE_COMPTABLE = '20110511' AND CLECR_MODIFIABLE = 0 => 3
+controle: SELECT CONVERT(varchar(20), CLECR_CREDIT) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239011' AND CLECR_NUMERO_COMPTE = '47199999' AND CLECR_LIBELLE = 'Transfert auto. (remises en banque)' => 200.00
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239011' AND CLECR_NUMERO_COMPTE = '51222000' AND CLECR_LIBELLE LIKE 'Transfert auto. L22CH N° P23CH0_ - PAYEUR P23_' => 2
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = 239011 AND ENCMT_DATE_COMPTABILISATION IS NOT NULL => 2
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = 239012 AND ENCMT_DATE_COMPTABILISATION IS NULL => 2
+---
+# 4. Le même remis encore : il a quitté la liste. Jumeau accepté : bloc 3.
+geste: Agir Transférer en comptabilité
+ids: 239011
+resultat: refuse
+message: Le remis 239011 n'a plus d'encaissement à transférer : relisez la liste.
+---
+# 5. 239013 sans rien saisir : groupé comme son mode L22CH (R_MODEPAIEME_GROUPE = 1, la valeur par défaut de la grille, :458-512) : une ligne de
+# banque (51222000 au débit) au journal L23BQM, comme le remis 30840 de RIG_DEV (51200000 D 191,11 / 47199999 C 191,11, même libellé).
+geste: Agir Transférer en comptabilité
+ids: 239013
+resultat: fait
+contient: remis n° 239013 : pièce n°
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239013' AND CLECR_CODE_JOURNAL = 'L23BQM' AND CLECR_LIBELLE = 'Transfert auto. (remises en banque)' AND ((CLECR_NUMERO_COMPTE = '51222000' AND CLECR_DEBIT = 80) OR (CLECR_NUMERO_COMPTE = '47199999' AND CLECR_CREDIT = 80)) => 2

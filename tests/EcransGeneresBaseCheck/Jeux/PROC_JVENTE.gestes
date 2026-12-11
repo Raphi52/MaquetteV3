@@ -67,3 +67,14 @@ ids: 2300430
 valeur: Période = 17/03/2025|17/03/2025
 resultat: fait
 message: Journal de vente du 17/03/2025 au 17/03/2025 (Tout utilisateur) - Détaillé : 4 articles, 16,00 € HT, 20,70 € TTC, placé dans la file des éditions.
+---
+# Lot 23 (11/12/2026). L'édition ANALYTIQUE des articles facturés du 10 au 11/03/2025 (optAnalytique : Expresso_JVenteAnalytique.rpt) : la
+# requête que RIG v2 passe telle quelle à l'état (« GoTo Direct », frmJournalVente.frm:946 ; colonnes de :788-843), la version d'article EN
+# VIGUEUR seule (:840-843 : « ARTCL_DATE_APPLICATION = (select max(...) ... < GETDATE()) »), triée par type, nomenclature, code (:931).
+geste: Agir Imprimer
+ids: 2300410
+valeur: Période = 10/03/2025|11/03/2025
+valeur: Édition = Analytique
+resultat: fait
+contient: Journal de vente du 10/03/2025 au 11/03/2025 (Tout utilisateur) : 2 articles, 46,80 € HT, 53,30 € TTC
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'JVENTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_JVenteAnalytique.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%ARTCL_NOMENCLATURE AS NOMENCLATURE%' AND DMNED_PARAMETRE_GENERATION LIKE '%AND ARTCL_DATE_APPLICATION = (SELECT MAX(v.ARTCL_DATE_APPLICATION) FROM ARTICLE AS v WHERE v.ARTCL_CODE_ARTICLE_RIG = ARTUT_CODE_ARTICLE AND v.ARTCL_DATE_APPLICATION % GETDATE())%' AND DMNED_PARAMETRE_GENERATION LIKE '%WHERE (ARTUT_ID_ARTUT IN (2300410, 2300411)) ORDER BY ARTCL_TYPE_ARTICLE, NOMENCLATURE, ARTUT_CODE_ARTICLE%' => 1

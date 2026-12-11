@@ -334,7 +334,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
                COUNT(*) OVER () AS Total
         FROM v2.ARTICLE_UTILISE AS au
         INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
-        LEFT JOIN v2.ARTICLE AS ar ON ar.ARTCL_CODE_ARTICLE_RIG = au.ARTUT_CODE_ARTICLE
+        LEFT JOIN v2.ARTICLE AS ar ON ar.ARTCL_CODE_ARTICLE_RIG = au.ARTUT_CODE_ARTICLE/*version*/
         LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
         INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = au.ARTUT_ID_AFFRE
         WHERE /*periode*/ /*filtres*/
@@ -365,8 +365,24 @@ internal sealed class LecteurJournalVente : IRechercheEcran
         var (quantite, ttc, ht) = Montants(recherche.Critere(CritereEdition));
         var sql = Requete.Replace("/*periode*/", periode, StringComparison.Ordinal).Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)
                          .Replace("/*tri*/", ordre, StringComparison.Ordinal).Replace("/*quantite*/", quantite, StringComparison.Ordinal)
-                         .Replace("/*ttc*/", ttc, StringComparison.Ordinal).Replace("/*ht*/", ht, StringComparison.Ordinal);
+                         .Replace("/*ttc*/", ttc, StringComparison.Ordinal).Replace("/*ht*/", ht, StringComparison.Ordinal)
+                         .Replace("/*version*/", recherche.Critere(CritereEdition) == EditionAnalytique ? VersionEnVigueur("ar", "au") : "", StringComparison.Ordinal);
         return (sql, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@du", du), new SqlParameter("@auExclu", au.AddDays(1))));
+    }
+
+    /// <summary>
+    /// L'ÉDITION ANALYTIQUE ne joint que la VERSION D'ARTICLE EN VIGUEUR (frmJournalVente.frm:840-843 : « and ARTCL_DATE_APPLICATION = (select
+    /// max(ARTCL_DATE_APPLICATION) from article where ARTCL_CODE_ARTICLE_RIG = ARTUT_CODE_ARTICLE and ARTCL_DATE_APPLICATION &lt; GETDATE()) ») : un
+    /// article du catalogue à plusieurs versions (une nomenclature changée, un tarif à venir) n'y compte qu'une fois, sous sa nomenclature du jour.
+    /// Les autres éditions joignent toutes les versions, comme RIG v2. <paramref name="article"/> et <paramref name="utilise"/> : les alias de la
+    /// requête (null : les noms de colonnes de RIG v2, pour l'état posé dans la file).
+    /// </summary>
+    internal static string VersionEnVigueur(string? article, string? utilise)
+    {
+        var a = article is null ? "" : article + ".";
+        var u = utilise is null ? "" : utilise + ".";
+        return $" AND {a}ARTCL_DATE_APPLICATION = (SELECT MAX(v.ARTCL_DATE_APPLICATION) FROM {(article is null ? "ARTICLE" : "v2.ARTICLE")} AS v " +
+               $"WHERE v.ARTCL_CODE_ARTICLE_RIG = {u}ARTUT_CODE_ARTICLE AND v.ARTCL_DATE_APPLICATION < GETDATE())";
     }
 
     /// <summary>

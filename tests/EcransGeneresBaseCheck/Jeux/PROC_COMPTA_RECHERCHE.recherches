@@ -1,0 +1,28 @@
+# « Recherche d'écritures » (LecteurRechercheEcritures, frmComptaRecherche.frm cmdRechercher_Click :671-905) : sans critère, rien n'est cherché
+# (« Vous n'avez saisi aucun critère de recherche », :823-827). Bloc 1 : le compte 51203000 dans l'exercice L23EX (PROC_CLOTJOURNAUX.sql), par date ;
+# l'écriture pointée est « Pointée » (Validee), une modifiable « Modifiable » (AFaire).
+critere: Exercice = L23EX
+critere: Compte = 51203000
+lignes:
+Pièce n° 1 · L23BQ · 51203000 | 10/02/2011 · Frais bancaires 23 · R1 · crédit 100,00 € · exercice L23EX | Écritures | AFaire | []
+Pièce n° 2 · L23BQ · 51203000 | 15/02/2011 · Virement client 23 · débit 250,00 € · exercice L23EX | Écritures | AFaire | []
+Pièce n° 3 · L23BQ · 51203000 | 05/03/2011 · Intérêts 23 · débit 40,00 € · exercice L23EX · pointée le 20/03/2011 | Écritures | Validee | []
+---
+# Bloc 2 : un montant entre 100 et 120 au crédit, sur L23EX (:704-760).
+critere: Exercice = L23EX
+critere: Montant entre = 100
+critere: Montant et = 120
+critere: Sens = Crédit
+lignes:
+Pièce n° 1 · L23BQ · 51203000 | 10/02/2011 · Frais bancaires 23 · R1 · crédit 100,00 € · exercice L23EX | Écritures | AFaire | []
+Pièce n° 4 · L23OD · 70623000 | 31/03/2011 · Facture 23 · crédit 100,00 € · exercice L23EX | Écritures | AFaire | []
+---
+# Bloc 3 : les écritures payées par lettre-chèque au fournisseur F23A (le critère « Lettre-chèque à ») -- celle de l'exercice clôturé L23EC
+# (PROC_COMPTAFOURN.sql) et les quatre de PROC_PASSAGE_COMPTA.sql.
+critere: Lettre-chèque à = F23A
+lignes:
+Pièce n° 1 · L23OD · 62623000 | 15/06/2009 · Lettre-chèque F23A · crédit 45,00 € · exercice L23EC | Écritures | EnCours | []
+Pièce n° 2 · L23BQM · 51222000 | 20/06/2009 · Facture F23A juin · FA-23 · crédit 60,00 € · exercice L23EC | Écritures | EnCours | []
+Pièce n° 3 · L23BQM · 51222000 | 10/07/2009 · Facture F23A juillet · crédit 25,50 € · exercice L23EC | Écritures | EnCours | []
+Pièce n° 4 · L23BQM · 51222000 | 15/07/2009 · Facture F23A éditée · crédit 12,00 € · exercice L23EC | Écritures | EnCours | []
+Pièce n° 5 · L23BQM · 51222000 | 01/08/2009 · Facture F23A août · FA-24 · crédit 33,00 € · exercice L23EC | Écritures | EnCours | []

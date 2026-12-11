@@ -1,0 +1,49 @@
+# « Comptabilisation des journées » (LecteurComptabilisationJournees, FrmComptabilisation.frm m_RemplirLsv :441-470) : TOUTES les journées
+# dont une facture n'est pas comptabilisée, la plus ancienne d'abord, comme RIG v2 (« Journée du DD-MM-YYYY », :464). La liste est celle du
+# greffe : elle porte les factures des autres jeux, dont les dates relatives au jour du banc s'écrivent {J-n:tiret} et {D-1+5:tiret}
+# (Blocs.Dates). ATTENTION, ordre dépendant du jour du mois : {D-1+5} (le 6 du mois précédent, Retires/PROC_GINPI.sql) passe AVANT {J-30}
+# (PROC_RELCLI.sql) à partir du 7 du mois ; du 1er au 6, les deux lignes s'échangent ou se fondent, et ce jeu sort rouge (dit au chef).
+# Le jeu de ce lot (PROC_FIGER_EXP.sql) : 02/01/1900, libre (le jumeau) ; 01/02/2000, l'affaire 2300402 tenue par un agent : la ligne est rouge.
+Journée du 02-01-1900 | 2 factures non comptabilisées (18,00 € TTC) | Factures | AFaire | [] | erreur: aucune
+Journée du 01-02-2000 | 2 factures non comptabilisées (54,00 € TTC) · 1 affaire en cours | Factures | EnCours | [] | erreur: Comptabilisation impossible : Affaire n° 2300402 (D23FG0002). Votre comptabilisation a été arrêtée car une personne au moins travaillait sur une affaire de la période choisie. Relancez la comptabilisation après vous être assuré que toutes les affaires sont bien libérées.
+Journée du 05-02-2000 | 1 facture non comptabilisée (10,00 € TTC) | Factures | AFaire | []
+Journée du 06-02-2000 | 1 facture non comptabilisée (15,00 € TTC) | Factures | AFaire | []
+Journée du 10-02-2000 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []
+Journée du 14-02-2000 | 1 facture non comptabilisée (15,00 € TTC) | Factures | AFaire | []
+# Les factures des jeux d'autres lots, ajoutées depuis le 10/12/2026 (relevées au banc du 11/12/2026).
+Journée du 05-03-2000 | 1 facture non comptabilisée (10,00 € TTC) | Factures | AFaire | []
+Journée du 20-01-2001 | 2 factures non comptabilisées (205,50 € TTC) | Factures | AFaire | []
+Journée du 20-02-2001 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []
+Journée du 05-03-2001 | 2 factures non comptabilisées (150,00 € TTC) | Factures | AFaire | []
+Journée du 20-03-2001 | 1 facture non comptabilisée (60,00 € TTC) | Factures | AFaire | []
+Journée du 01-02-2006 | 1 facture non comptabilisée (0,00 € TTC) | Factures | AFaire | []
+Journée du 15-03-2006 | 1 facture non comptabilisée (50,00 € TTC) | Factures | AFaire | []
+Journée du 15-12-2006 | 1 facture non comptabilisée (30,00 € TTC) | Factures | AFaire | []
+Journée du 11-03-2014 | 1 facture non comptabilisée (30,00 € TTC) | Factures | AFaire | []
+Journée du 13-03-2014 | 1 facture non comptabilisée (45,00 € TTC) | Factures | AFaire | []
+Journée du 02-05-2016 | 1 facture non comptabilisée (100,00 € TTC) | Factures | AFaire | []
+Journée du 03-05-2016 | 1 facture non comptabilisée (-20,00 € TTC) | Factures | AFaire | []
+Journée du 20-02-2017 | 3 factures non comptabilisées (149,50 € TTC) | Factures | AFaire | []
+Journée du 07-01-2025 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []
+Journée du 10-03-2025 | 1 facture non comptabilisée (40,00 € TTC) | Factures | AFaire | []
+Journée du 11-03-2025 | 1 facture non comptabilisée (14,30 € TTC) | Factures | AFaire | []
+Journée du 17-03-2025 | 1 facture non comptabilisée (20,70 € TTC) | Factures | AFaire | []
+Journée du 15-06-2025 | 1 facture non comptabilisée (300,00 € TTC) | Factures | AFaire | []
+# PROC_LCCLTCPTE.sql (J-380, J-100), PROC_RELCLI.sql (J-90), Retires/PROC_GINPI.sql (le 6 des deux mois précédents).
+Journée du {J-380:tiret} | 1 facture non comptabilisée (25,00 € TTC) | Factures | AFaire | []
+Journée du {J-100:tiret} | 1 facture non comptabilisée (70,00 € TTC) | Factures | AFaire | []
+Journée du {J-90:tiret} | 1 facture non comptabilisée (500,00 € TTC) | Factures | AFaire | []
+Journée du {D-2+5:tiret} | 1 facture non comptabilisée (80,00 € TTC) | Factures | AFaire | []
+Journée du {D-1+5:tiret} | 4 factures non comptabilisées (340,00 € TTC) | Factures | AFaire | []
+# PROC_RELCLI.sql (J-30), PROC_LCCLTCPTE.sql et PROC_LCGROUPEES.sql (J-20, J-19), Retires/PROC_FACTREEDIT.sql (J-10 à J+1), PROC_JVENTE.sql
+# (la veille à 22 h, le jour à 10 h), PROC_FIMP.sql (le jour).
+Journée du {J-30:tiret} | 1 facture non comptabilisée (200,00 € TTC) | Factures | AFaire | []
+Journée du {J-20:tiret} | 3 factures non comptabilisées (105,00 € TTC) | Factures | AFaire | []
+Journée du {J-19:tiret} | 1 facture non comptabilisée (49,00 € TTC) | Factures | AFaire | []
+Journée du {J-10:tiret} | 1 facture non comptabilisée (125,00 € TTC) | Factures | AFaire | []
+Journée du {J-5:tiret} | 1 facture non comptabilisée (80,40 € TTC) | Factures | AFaire | []
+Journée du {J-3:tiret} | 1 facture non comptabilisée (10,00 € TTC) | Factures | AFaire | []
+Journée du {J-2:tiret} | 1 facture non comptabilisée (15,00 € TTC) | Factures | AFaire | []
+Journée du {J-1:tiret} | 1 facture non comptabilisée (5,00 € TTC) | Factures | AFaire | []
+Journée du {J+0:tiret} | 10 factures non comptabilisées (3 387,10 € TTC) | Factures | AFaire | []
+Journée du {J+1:tiret} | 1 facture non comptabilisée (20,00 € TTC) | Factures | AFaire | []

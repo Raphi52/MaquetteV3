@@ -1,0 +1,17 @@
+# Bloc 1 : l'exercice L23EX (PROC_CLOTJOURNAUX.sql) -- une ligne par journal actif et par mois qui ont des écritures modifiables (CLECR_MODIFIABLE = 1) :
+# L23BQ en février (pièces 1 et 2, 4 écritures ; la pièce 3 de mars, figée, est écartée -- jumeau) et L23OD en mars (pièces 4 et 5, 6 écritures).
+# Les écritures de L23EP (2010, figées) sont hors de l'exercice.
+critere: Exercice = L23EX
+lignes:
+L23BQ · février 2011 | BANQUE RAPPROCHEMENT 23 · 4 écritures modifiables · exercice L23EX | Trésorerie | AFaire | []
+L23OD · mars 2011 | JOURNAL OD BANC 23 · 6 écritures modifiables · exercice L23EX | Opérations diverses | AFaire | []
+---
+# Bloc 2 : le journal L23OD seul.
+critere: Exercice = L23EX
+critere: Journal = L23OD
+lignes:
+L23OD · mars 2011 | JOURNAL OD BANC 23 · 6 écritures modifiables · exercice L23EX | Opérations diverses | AFaire | []
+---
+# Bloc 3 : l'exercice clôturé L23EC ne se clôture plus (Form_Load : « Ouvert » ou « Pré-clôturé ») -- rien.
+critere: Exercice = L23EC
+lignes:

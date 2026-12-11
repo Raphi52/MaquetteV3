@@ -1,0 +1,47 @@
+# Les gestes de EcrivainImportEcritures (« Import d'écritures », PROC_COMPTA_IMPORT), sur PROC_CLOTJOURNAUX.sql. Source : frmComptaImport.frm
+# (cmdIntegration_Click :275-332, m_lecturefichier :393-766, CreerPiece :775-833, CreateJournal :880-892, CreateCompte :894-925). Le fichier est
+# rendu comme le pose l'écran (Champ.Fichier : « nom|base64 », en Latin-1 comme les fichiers des cabinets). Les pièces s'écrivent en 2090
+# (l'exercice L23E90, compteur GENERAL) : les numéros de L23EX, que « Pièces comptables » et « Saisie des écritures » contrôlent, ne bougent pas ;
+# ni journal ni compte n'est créé (les listes du plan comptable et des journaux, jouées après, ne bougent pas). Chaque refus a son jumeau accepté.
+#
+# 1. Aucun fichier. Jumeau accepté : bloc 4.
+geste: Agir Importer le fichier
+valeur: Format = Le Havre
+resultat: refuse
+message: « Fichier d'écritures » est obligatoire.
+erreur: Fichier d'écritures = « Fichier d'écritures » est obligatoire.
+---
+# 2. « Macon » : un compte absent du plan comptable (:470-485). Jumeau accepté : bloc 4 (Le Havre, comptes du plan).
+geste: Agir Importer le fichier
+valeur: Fichier d'écritures = ecritures-macon-23.csv|RmV1aWxsZTtuO0RhdGU7Q29tcHRlO3g7Uulm6XJlbmNlO3g7eDtMaWJlbGzpO3g7ROliaXQ7Q3LpZGl0DQpBOzE7MTUvMDMvMjA5MDs4OTg5ODk4OTs7TTIzOzs7SW1wb3J0IE1hY29uIDIzOzs1LDAwOw0KQTsxOzE1LzAzLzIwOTA7NDExMjMwMDA7O00yMzs7O0ltcG9ydCBNYWNvbiAyMzs7OzUsMDA=
+valeur: Format = Macon
+resultat: refuse
+message: Le(s) compte(s) suivant(s) n'existe(nt) pas dans votre plan comptable : 89898989. Le traitement est annulé.
+erreur: Fichier d'écritures = Le(s) compte(s) suivant(s) n'existe(nt) pas dans votre plan comptable : 89898989. Le traitement est annulé.
+---
+# 3. « Le Havre » : une pièce non soldée (CreerPiece :790-800) -- rien n'est écrit. Jumeau accepté : bloc 4.
+geste: Agir Importer le fichier
+valeur: Fichier d'écritures = ecritures-lehavre-23.csv|TDIzT0Q7MTUvMDMvMjA5MDs2MjYyMzAwMDtGcmFpcyBiYW5jIDIzOztJbXBvcnQgTGUgSGF2cmUgMjM7MTIsNTA7DQpMMjNPRDsxNS8wMy8yMDkwOzQxMTIzMDAwO0NsaWVudHMgYmFuYyAyMzs7SW1wb3J0IExlIEhhdnJlIDIzOzsxMCwwMA==
+valeur: Format = Le Havre
+resultat: refuse
+message: La pièce n°1 n'est pas équilibrée (Solde de la pièce : -2,50. La validation est interrompue.
+erreur: Fichier d'écritures = La pièce n°1 n'est pas équilibrée (Solde de la pièce : -2,50. La validation est interrompue.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE LIKE 'Import Le Havre 23%' => 0
+---
+# 4. « Le Havre » : deux pièces soldées, au compteur du journal L23OD pour l'exercice de leur date (L23E90), non modifiables (CreerPiece).
+geste: Agir Importer le fichier
+valeur: Fichier d'écritures = ecritures-lehavre-23.csv|TDIzT0Q7MTUvMDMvMjA5MDs2MjYyMzAwMDtGcmFpcyBiYW5jIDIzOztJbXBvcnQgTGUgSGF2cmUgMjM7MTIsNTA7DQpMMjNPRDsxNS8wMy8yMDkwOzQxMTIzMDAwO0NsaWVudHMgYmFuYyAyMzs7SW1wb3J0IExlIEhhdnJlIDIzOzsxMiw1MA0KTDIzT0Q7MTYvMDMvMjA5MDs3MDYyMzAwMDtQcm9kdWl0cyBiYW5jIDIzOztJbXBvcnQgTGUgSGF2cmUgMjMgYmlzOzs3LDAwDQpMMjNPRDsxNi8wMy8yMDkwOzQxMTIzMDAwO0NsaWVudHMgYmFuYyAyMzs7SW1wb3J0IExlIEhhdnJlIDIzIGJpczs3LDAwOw==
+valeur: Format = Le Havre
+resultat: fait
+contient: L'intégration du fichier ecritures-lehavre-23.csv est terminée : 2 pièces créées.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_LIBELLE LIKE 'Import Le Havre 23%' AND CLECR_MODIFIABLE = 0 => 4
+controle: SELECT CONVERT(varchar(20), SUM(CLECR_DEBIT)) + '/' + CONVERT(varchar(20), SUM(CLECR_CREDIT)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_LIBELLE = 'Import Le Havre 23' => 12.50/12.50
+controle: SELECT COUNT(DISTINCT CLECR_NUMERO_PIECE) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_LIBELLE LIKE 'Import Le Havre 23%' => 2
+---
+# 5. FEC : son nom ne porte pas sa date de clôture (:622-640). Jumeau accepté : bloc 4.
+geste: Agir Importer le fichier
+valeur: Fichier d'écritures = ecritures-23.txt|eA==
+valeur: Format = FEC
+resultat: refuse
+message: Le nom d'un fichier FEC porte sa date de clôture (…FECaaaammjj…) : exercice introuvable !
+erreur: Fichier d'écritures = Le nom d'un fichier FEC porte sa date de clôture (…FECaaaammjj…) : exercice introuvable !

@@ -1884,6 +1884,162 @@ File.Delete(supportVidiged);
         $"le reçu de la demande {demandeRecu} : « {lu} » (attendu « {RecuAttendu} »)");
 }
 
+// ============================================================ 3h. LE CAS SELARL DU GREFFE 5902, JOUE DE BOUT EN BOUT (lot 23 du plan-0b5d53ce, 11/12/2026)
+// « Comptabilisation des journées » (PROC_FIGER_EXP) d'un greffe 5902 en trésorerie : FrmComptabilisation.frm LancerCompta (:259-263) passe
+// GererCasSpecialSELARL (:293-420) avant chaque journée, sur g_CodeGreffe (InfoConnection.CodeClient, ModGeneral.bas:196) ; la V3 lit le code
+// du greffe par BodaccV2.CodeGreffeAsync (commun.Reprise). Le banc n'a qu'un greffe (9201), et sa liste de journées, que tous les jeux
+// partagent, ne se comptabilise que dans l'ordre (m_verifierCompta) : le 01/02/2000 de PROC_FIGER_EXP y reste bloqué. Le cas se joue donc sur
+// un GREFFE 5902 À PART : une base jetable de plus, inscrite au catalogue, aux tables v2.* du banc (structure seule, SELECT TOP (0) INTO), en
+// trésorerie SELARL avec les comptes de transfert de RIG_DEV (GREFFE_PARAMETRE de la copie de dev du 04/12/2026 : TRESO_USED 1, TYPE_COMPTA
+// SELARL, émoluments 70600000/70600003, TVA 44580000, BODACC 70640000, INPI 70650000, autres 70660000, journal TVA, collectif 41100000 ; les
+// journaux OD et TVA au compteur GENERAL).
+// Le 02/03/2026, quatre affaires facturées 30,00 € chacune (25,00 € HT) :
+//   5902301 client divers, 160,01 € ventilés et 60,00 € facturés avant le 16/04/2020 : trop-perçu 100,01 -> la pièce OD 41100000 C 100,01,
+//           70600000 D 83,34 (Round(100,01 / 1,2 ; 2)), 44581000 D 16,67, « Transfert auto. (SELARL) », « Affaire 5902301 », modifiable ;
+//   5902302 client divers, 50,00 € ventilés et 80,00 € facturés avant : solde négatif (:344), pas de pièce ;
+//   5902303 client divers, trop-perçu, mais déjà facturé le 10/01/2021, après le passage (NOT EXISTS, :334-336) : pas de pièce ;
+//   5902304 client EN COMPTE (CLIEN_TYPE « C », :333), trop-perçu : pas de pièce.
+// Le refus : l'exercice 2026 clôturé (:303-318) -- la journée en rouge, rien d'écrit (ÉCART NOMMÉ, EcrivainComptabilisationJournees : RIG v2
+// comptabilise quand même la journée, sans la pièce). Jumeau : l'exercice ouvert, la journée comptabilisée, la pièce SELARL puis celle des
+// factures du jour (COMPTABILISATION.cls m_TransfererFactureEnCompta), aux numéros suivants du compteur GENERAL.
+// RIG_DEV n'a aucune ligne « Transfert auto. (SELARL) » (copie de dev du 04/12/2026 : 0 ligne, RIG_DEV n'est pas le greffe 5902) : la pièce
+// attendue est celle du code de RIG v2 (:342-402), de la forme de toute pièce de PIECE.Insertion.
+{
+    const string Greffe5902 = "5902";
+    await using var selarl = await BaseJetable.CreerAsync("EcrGenSelarl");
+    await Migrateur.AppliquerAsync(selarl.Connexion, Path.Combine(racine, "Base", "migrations"));
+    await Executer(commune.Connexion,
+        "INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) " +
+        "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
+        ("@c", Greffe5902), ("@n", "Greffe 5902 du banc (SELARL)"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + Greffe5902), ("@v3", selarl.Nom));
+    // Le greffe reste au catalogue (SOC-007 : un greffe ne s'en retire pas), sa base supprimée à la fin du bloc -- comme le greffe muet (9203).
+    {
+        Task S(string sql, params (string Nom, object? Valeur)[] p) => Executer(selarl.Connexion, sql, p);
+        async Task<string> V(string sql)
+        {
+            await using var cn = new SqlConnection(selarl.Connexion);
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand(sql, cn);
+            return Convert.ToString(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        }
+        // L'agent du banc, admis dans ce greffe (section 0) ; son utilisateur RIG v2 (IdV2, g_IdUtlst) signe les lignes (CLECR_ID_UTILISATEUR).
+        await S("""
+            INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'ECR', N'Ecrans generes');
+            INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc EcransGeneresBase');
+            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
+            SELECT 59099, @a, 'BANC', 'Ecrans', 'BANCECR', 'M.', @g, Id, 0 FROM soc.Service;
+            INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
+            """, ("@g", Greffe5902), ("@a", Agent));
+        // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
+        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "DEMANDE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
+                             "COMPTA_JOURNAL", "COMPTA_COMPTEUR", "COMPTA_LIGNE_ECRITURE", "FILE_TRAITEMENT"];
+        await Sql($"""
+            DECLARE @sql nvarchar(max) = N'';
+            SELECT @sql += N'SELECT TOP (0) * INTO [{selarl.Nom}].v2.' + QUOTENAME(t.name) + N' FROM v2.' + QUOTENAME(t.name) + N';'
+            FROM sys.tables AS t WHERE t.schema_id = SCHEMA_ID('v2') AND t.name IN ({string.Join(", ", tablesV2.Select(t => $"'{t}'"))})
+              AND OBJECT_ID(N'[{selarl.Nom}].v2.' + QUOTENAME(t.name)) IS NULL;
+            EXEC sp_executesql @sql;
+            """);
+        await S("""
+            INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur)
+            VALUES ('GREFFE_PARAMETRE', N'RIG_BANC_5902', @g, 1, 1, 'reprise', NULL, N'banc lot 23');
+            INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES
+                ('GRPAR_COMPTA_TRESO_USED', CAST(CAST(1 AS bit) AS sql_variant), 'bit'),
+                ('GRPAR_COMPTA_TYPE_COMPTA', CAST(CAST('SELARL' AS varchar(20)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_EMOL_HT_196', CAST(CAST('70600000' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_EMOL_HT_20', CAST(CAST('70600003' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_TVA_ATTENTE', CAST(CAST('44580000' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_DEB_BODACC', CAST(CAST('70640000' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_DEB_INPI', CAST(CAST('70650000' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_DEB_AUTRE_EXO', CAST(CAST('70660000' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTA_JOURNAL_ECRITURE_AUTO_TVA', CAST(CAST('TVA' AS varchar(8)) AS sql_variant), 'varchar'),
+                ('GRPAR_COMPTE_COLLECTIF_CLT', CAST(CAST('41100000' AS varchar(8)) AS sql_variant), 'varchar');
+            SET IDENTITY_INSERT rec.Client ON;
+            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+                (5902201, 'S23DIV', '411S23DIV', 'SELARL CLIENT DIVERS', 'D', 'A', 0, 0),
+                (5902202, 'S23CPT', '411S23CPT', 'SELARL CLIENT EN COMPTE', 'C', 'A', 0, 0);
+            SET IDENTITY_INSERT rec.Client OFF;
+            INSERT INTO v2.COMPTA_EXERCICE (CEXER_CODE_EXERCICE, CEXER_DATE_OUVERTURE, CEXER_DATE_CLOTURE, CEXER_ETAT_COMPTABLE) VALUES
+                ('E2026', '20260101', '20261231 23:59:59', 'Clôturé');
+            INSERT INTO v2.COMPTA_JOURNAL (CJOUR_CODE_JOURNAL, CJOUR_CODE_COMPTEUR, CJOUR_LIBELLE, CJOUR_DATE_CREATION) VALUES
+                ('OD', 'GENERAL', 'OPERATIONS DIVERSES', '20190101'), ('TVA', 'GENERAL', 'TVA', '20190101');
+            INSERT INTO v2.COMPTA_COMPTEUR (CCPTU_CODE_COMPTEUR, CCPTU_CODE_EXERCICE, CCPTU_DERNIER_CHRONO_AFFECTE) VALUES ('GENERAL', 'E2026', 41);
+            INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE, AFFRE_ID_UTLST_EN_COURS) VALUES
+                (5902301, '20190510', 'SELARL TROP PERCU', NULL), (5902302, '20190601', 'SELARL SOLDE NEGATIF', NULL),
+                (5902303, '20190701', 'SELARL DEJA FACTUREE', NULL), (5902304, '20190801', 'SELARL CLIENT EN COMPTE', NULL);
+            INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_AFFRE) VALUES
+                (5902311, 'D59SL0001', 'V', 'XSL23', 5902301), (5902312, 'D59SL0002', 'V', 'XSL23', 5902301),
+                (5902321, 'D59SL0003', 'V', 'XSL23', 5902302), (5902322, 'D59SL0004', 'V', 'XSL23', 5902302),
+                (5902331, 'D59SL0005', 'V', 'XSL23', 5902303), (5902332, 'D59SL0006', 'V', 'XSL23', 5902303),
+                (5902342, 'D59SL0007', 'V', 'XSL23', 5902304);
+            INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION,
+                                    FACTU_NIVEAU_RELANCE) VALUES
+                ('19-SL23-001', 'D59SL0001', 5902201, 60.00, '20190510 10:00', '20190511', 0), ('26-SL23-001', 'D59SL0002', 5902201, 30.00, '20260302 10:00', NULL, 0),
+                ('19-SL23-002', 'D59SL0003', 5902201, 80.00, '20190601 10:00', '20190602', 0), ('26-SL23-002', 'D59SL0004', 5902201, 30.00, '20260302 11:00', NULL, 0),
+                ('21-SL23-003', 'D59SL0005', 5902201, 25.00, '20210110 10:00', '20210111', 0), ('26-SL23-003', 'D59SL0006', 5902201, 30.00, '20260302 12:00', NULL, 0),
+                ('26-SL23-004', 'D59SL0007', 5902202, 30.00, '20260302 13:00', NULL, 0);
+            INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE,
+                                            ARTUT_DATE_CREATION, ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE, ARTUT_MONTANT_INPI, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_AUTRE) VALUES
+                (5902401, 5902303, 25.00, 5902201, '26-2', 20.83, 1, '20210110', '21-SL23-003', 'D59SL0005', 0, 0, 0),
+                (5902402, 5902301, 30.00, 5902201, '26-2', 25.00, 1, '20260302', '26-SL23-001', 'D59SL0002', 0, 0, 0),
+                (5902403, 5902302, 30.00, 5902201, '26-2', 25.00, 1, '20260302', '26-SL23-002', 'D59SL0004', 0, 0, 0),
+                (5902404, 5902303, 30.00, 5902201, '26-2', 25.00, 1, '20260302', '26-SL23-003', 'D59SL0006', 0, 0, 0),
+                (5902405, 5902304, 30.00, 5902202, '26-2', 25.00, 1, '20260302', '26-SL23-004', 'D59SL0007', 0, 0, 0);
+            INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION) VALUES
+                (5902501, NULL, NULL, 5902301, 5902201, 160.01, '20190510'), (5902502, NULL, NULL, 5902302, 5902201, 50.00, '20190601'),
+                (5902503, NULL, NULL, 5902303, 5902201, 100.00, '20190701'), (5902504, NULL, NULL, 5902304, 5902202, 100.00, '20190801');
+            """, ("@g", Greffe5902));
+        const string LignesSelarl = """
+            SELECT ISNULL(STRING_AGG(CONCAT(CLECR_CODE_JOURNAL, '|', CLECR_CODE_EXERCICE, '|', CLECR_NUMERO_PIECE, '|', CLECR_NUMERO_COMPTE, '|',
+                       CAST(CLECR_DEBIT AS decimal(12, 2)), '|', CAST(CLECR_CREDIT AS decimal(12, 2)), '|', CAST(CLECR_MODIFIABLE AS int), '|', CLECR_REFERENCE, '|',
+                       CONVERT(char(10), CLECR_DATE_COMPTABLE, 23), '|', CLECR_ID_UTILISATEUR, '|', IIF(CLECR_DATE_POINTAGE IS NULL, 'non pointee', 'pointee')), ' / ')
+                       WITHIN GROUP (ORDER BY CLECR_NUMERO_COMPTE), '')
+            FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE = 'Transfert auto. (SELARL)'
+            """;
+        const string LignesFactures = """
+            SELECT ISNULL(STRING_AGG(CONCAT(CLECR_CODE_JOURNAL, '|', CLECR_NUMERO_PIECE, '|', CLECR_NUMERO_COMPTE, '|', CAST(CLECR_DEBIT AS decimal(12, 2)), '|',
+                       CAST(CLECR_CREDIT AS decimal(12, 2)), '|', CAST(CLECR_MODIFIABLE AS int), '|', CLECR_REFERENCE), ' / ') WITHIN GROUP (ORDER BY CLECR_NUMERO_COMPTE), '')
+            FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE = 'Transfert auto. factures du 02/03/2026'
+            """;
+        const string Ecritures = "SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE";
+        const string FacturesDuJour = "SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '26-SL23-%' AND FACTU_DATE_COMPTABILISATION IS NOT NULL";
+        const string Journal = "SELECT COUNT(*) FROM soc.Journal";
+        var gesteJour = new GesteEcran(TypeGeste.Agir, ["2026-03-02"], new Dictionary<string, string>()) { Nom = "Comptabiliser" };
+
+        // Le refus : aucun exercice OUVERT au 02/03/2026.
+        var journalAvantRefus = await V(Journal);
+        var reponseRefus = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe5902, "PROC_FIGER_EXP"), gesteJour, json);
+        var refus = await reponseRefus.Content.ReadFromJsonAsync<ResultatGeste>(json);
+        const string MessageRefus = "Aucun exercice ouvert n'a pu être trouvé au 02/03/2026. Le traitement est interrompu. Veuillez vérifier ou ouvrir l'exercice correspondant.";
+        var (ecrituresRefus, facturesRefus, journalRefus) = (await V(Ecritures), await V(FacturesDuJour), await V(Journal));
+        Exiger(reponseRefus.StatusCode == HttpStatusCode.UnprocessableEntity && refus is { Fait: false } && refus.Message == MessageRefus
+               && refus.Erreurs is [{ Id: "2026-03-02", Message: MessageRefus }] && ecrituresRefus == "0" && facturesRefus == "0" && journalRefus == journalAvantRefus,
+            $"PROC_FIGER_EXP, greffe 5902 en SELARL, exercice 2026 clôturé : {(int)reponseRefus.StatusCode} « {refus?.Message} » " +
+            $"(erreurs {string.Join(" ; ", refus?.Erreurs.Select(e => $"{e.Id} = {e.Message}") ?? [])}) ; écritures {ecrituresRefus}, factures du jour " +
+            $"comptabilisées {facturesRefus}, journal des gestes {journalAvantRefus} -> {journalRefus} (attendu : refusé, rien d'écrit)");
+
+        // Le jumeau : l'exercice ouvert.
+        await S("UPDATE v2.COMPTA_EXERCICE SET CEXER_ETAT_COMPTABLE = 'Ouvert' WHERE CEXER_CODE_EXERCICE = 'E2026'");
+        var journalAvant = await V(Journal);
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe5902, "PROC_FIGER_EXP"), gesteJour, json);
+        var fait = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
+        const string MessageFait = "Comptabilisé : journée du 02-03-2026 : 4 factures, 0 encaissement, pièce n° 43 au journal TVA, transfert SELARL : pièce n° 42 au journal OD.";
+        const string SelarlAttendu = "OD|E2026|42|41100000|0.00|100.01|1|Affaire 5902301|2026-03-02|59099|non pointee / " +
+                                     "OD|E2026|42|44581000|16.67|0.00|1|Affaire 5902301|2026-03-02|59099|non pointee / " +
+                                     "OD|E2026|42|70600000|83.34|0.00|1|Affaire 5902301|2026-03-02|59099|non pointee";
+        const string FacturesAttendu = "TVA|43|41100000|120.00|0.00|0|TTC facturé / TVA|43|44580000|0.00|20.00|0|TVA facturée / " +
+                                       "TVA|43|70600003|0.00|100.00|0| Emoluments facturés02/03/2026";
+        var (selarlLu, facturesLu, factures, compteur, journalApres) =
+            (await V(LignesSelarl), await V(LignesFactures), await V(FacturesDuJour),
+             await V("SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = 'GENERAL' AND CCPTU_CODE_EXERCICE = 'E2026'"), await V(Journal));
+        Exiger(reponse.StatusCode == HttpStatusCode.OK && fait is { Fait: true } && fait.Message == MessageFait && selarlLu == SelarlAttendu
+               && facturesLu == FacturesAttendu && factures == "4" && compteur == "43" && int.Parse(journalApres) > int.Parse(journalAvant),
+            $"PROC_FIGER_EXP, greffe 5902 en SELARL, exercice ouvert : {(int)reponse.StatusCode} « {fait?.Message} » ; pièce SELARL « {selarlLu} » " +
+            $"(attendu « {SelarlAttendu} ») ; pièce des factures « {facturesLu} » (attendu « {FacturesAttendu} ») ; factures du jour comptabilisées {factures}/4, " +
+            $"compteur GENERAL {compteur} (attendu 43), journal des gestes {journalAvant} -> {journalApres}");
+    }
+}
+
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
 
 foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))

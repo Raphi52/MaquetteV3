@@ -1,0 +1,59 @@
+# Les gestes de EcrivainFournisseursCompta (« Fournisseurs », PROC_COMPTAFOURN), sur PROC_COMPTAFOURN.sql. Source : frmComptaFournisseurs.frm
+# (CmdMiseAjour_Click, cmdSupprimer_Click, Form_Load). Chaque refus a son jumeau accepté.
+#
+# 1. Rien de saisi : le code en rouge. Jumeau accepté : bloc 3.
+geste: Ajouter
+resultat: refuse
+message: Le code du fournisseur est obligatoire.
+erreur: Code = Le code du fournisseur est obligatoire.
+---
+# 2. Un code déjà pris (en minuscules : comparé en majuscules) et un compte de banque (classe 5) associé. Jumeau accepté : bloc 3.
+geste: Ajouter
+valeur: Code = f23a
+valeur: Désignation = Doublon 23
+valeur: Compte = 51203000
+resultat: refuse
+message: Ce code fournisseur existe déjà. Veuillez choisir un autre code pour ce fournisseur. ; Le compte associé est un compte de classe 4, 6 ou 7 du plan comptable.
+erreur: Code = Ce code fournisseur existe déjà. Veuillez choisir un autre code pour ce fournisseur.
+erreur: Compte = Le compte associé est un compte de classe 4, 6 ou 7 du plan comptable.
+---
+# 3. Un fournisseur neuf : le code en majuscules, le compte de charge associé.
+geste: Ajouter
+valeur: Code = f23new
+valeur: Désignation = Fournisseur neuf 23
+valeur: Voie = 3 rue du Banc
+valeur: Code postal = 69000
+valeur: Localité = LYON
+valeur: Compte = 62623000
+resultat: fait
+message: Fournisseur F23NEW créé.
+controle: SELECT CONCAT(CFOUR_DESIGNATION, '/', CFOUR_LIGNE_ADRESSE, '/', CFOUR_CODE_POSTAL, '/', CFOUR_VILLE, '/', CFOUR_NUMERO_COMPTE_ASSOCIE) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = 'F23NEW' => Fournisseur neuf 23/3 rue du Banc/69000/LYON/62623000
+---
+# 4. Sans compte associé : CFOUR_NUMERO_COMPTE_ASSOCIE = '' (RIG v2 écrit une chaîne vide : CPRO de RIG_DEV).
+geste: Ajouter
+valeur: Code = F23VIDE
+valeur: Désignation = Sans compte 23
+resultat: fait
+message: Fournisseur F23VIDE créé.
+controle: SELECT COUNT(*) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = 'F23VIDE' AND CFOUR_NUMERO_COMPTE_ASSOCIE = '' => 1
+---
+# 5. Modifier la ville de F23B.
+geste: Modifier
+ids: 2300502
+valeur: Localité = ROMANS
+resultat: fait
+message: Fournisseur F23B modifié.
+controle: SELECT CONCAT(CFOUR_CODE_FOURNISSEUR, '/', CFOUR_VILLE, '/', CFOUR_SUITE_ADRESSE) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_ID_CFOUR = 2300502 => F23B/ROMANS/Bâtiment B
+---
+# 6. Supprimer un fournisseur payé par lettre-chèque : refusé. Jumeau accepté : bloc 7.
+geste: Supprimer
+ids: 2300501
+resultat: refuse
+message: Ce fournisseur est déjà associé à une ou plusieurs lignes d'écritures. Sa suppression est interdite.
+---
+# 7. Supprimer F23B, sans écriture ni modèle.
+geste: Supprimer
+ids: 2300502
+resultat: fait
+message: Fournisseur F23B supprimé.
+controle: SELECT COUNT(*) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_ID_CFOUR = 2300502 => 0

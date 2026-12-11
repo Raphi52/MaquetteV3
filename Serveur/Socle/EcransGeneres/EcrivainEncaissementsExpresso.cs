@@ -56,7 +56,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // autres sont écrites dans la même transaction (comme EcrivainEcran.cs, Fait.Erreurs). Tous les contrôles passent avant la première écriture.
 // NF525 : chaque encaissement écrit (la contre-passation) ou modifié (le commentaire) entre dans la file FILE_TRAITEMENT que le déclencheur
 // trg_AfterInsertEncaissement de RIG v2 remplit et que son service de certification signe (SignatureNf525V2.cs).
-// NON REPRIS (nommés) : la trace JET 156 du reçu (TracerJET, FrmGestionGene.frm:4401) ; le verrou que RIG v2 pose puis retire sur les affaires pendant le geste
+// LA TRACE NF525 DU REÇU (lot 23, 11/12/2026) : « Éditer le reçu » écrit l'événement JET 156 « reedition recu de provision » (TracerJET,
+// FrmGestionGene.frm:4399 ; SignatureNf525V2.TracerJetAsync : SP_INSERT_JET refait dans la transaction, v2.JET_P puisque 156 est purgeable).
+// NON REPRIS (nommés) : le verrou que RIG v2 pose puis retire sur les affaires pendant le geste
 // (m_AffaireIsLibre, FSE :3102-3170 : la transaction de la V3 en tient lieu) ; les avertissements « encaissement déjà utilisé » de
 // l'agent qui a ENCUPDEDU (FSE :3972-3993 : un message, rien d'écrit). La SUPPRESSION d'un encaissement n'est pas un geste : RIG v2 la
 // refuse sous certification (MnusupprEncmt_Click, FrmGestionGene.frm:5277-5283), et la V3 certifie tous les greffes.
@@ -487,8 +489,10 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
                 $"INNER JOIN MODE_PAIEMENT ON ENCMT_MODE_PAIEMENT = R_MODEPAIEME_VALEUR WHERE ENCMT_ID_ENCMT = {id}", 1, e.Montant);
             var (idEdition, edition) = await EncaissementsExpresso.PoserEditionAsync(geste, etat, client, ct);
             editions.Add(edition);
+            // La trace NF525 de la réédition (TracerJET "156", « reedition recu de provision », FrmGestionGene.frm:4399) : un événement par reçu.
+            var jet = await SignatureNf525V2.TracerJetAsync(geste, "156", "reedition recu de provision", ct);
             traces.Add(new TraceGeste("demande", $"le reçu de l'encaissement n° {id}", idEdition.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                new { Etat = "Expresso_RECU_PROV.rpt", Encaissement = e.Id, Client = client }));
+                new { Etat = "Expresso_RECU_PROV.rpt", Encaissement = e.Id, Client = client, Jet156 = jet }));
         }
         return new IssueGeste.Fait($"{aPoser.Count} reçu{(aPoser.Count > 1 ? "s" : "")} de provision dans la file des éditions.", [.. traces],
             [.. aPoser.Select(a => a.E.Id.ToString(CultureInfo.InvariantCulture))]) { Editions = [.. editions], Erreurs = [.. erreurs] };

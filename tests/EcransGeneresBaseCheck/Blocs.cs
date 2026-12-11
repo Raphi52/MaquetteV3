@@ -166,9 +166,12 @@ static class Blocs
     /// {QUANTIEME} : l'annee sur deux chiffres et le jour de l'annee sur trois, comme dans les numeros de demande « D26338xxxxx »
     /// (plan-0b5d53ce, 04/12/2026 : ecrits en dur au 337, ces numeros rendaient le banc rouge des minuit).
     /// {R+0} = la date de reference de « Délibérés » (le dernier jour du mois precedent, frmListeDelibere.cs:61-63), {R-90} = 90 jours avant ;
-    /// le suffixe :iso rend la date en aaaammjj, comme un identifiant de ligne (LecteurListeDeliberes.IdLigne), {R+0:iso}.</summary>
+    /// le suffixe :iso rend la date en aaaammjj, comme un identifiant de ligne (LecteurListeDeliberes.IdLigne), {R+0:iso} ; le suffixe :tiret
+    /// en jj-mm-aaaa, comme les « Journée du 10-12-2026 » de la comptabilisation des journées d'Expresso (lot 23 du plan-0b5d53ce,
+    /// FrmComptabilisation.frm:464, Format(…, "DD-MM-YYYY")), {J-1:tiret}. Un second decalage, en jours, suit le premier : {D-1+5} = le 6 du mois
+    /// precedent (« DATEADD(DAY, 5, @mois) » d'un jeu, que ni {J-n} ni {R+n} ne disent tous les mois).</summary>
     public static string Dates(string ligne, DateTime jour) => Regex.Replace(
-        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)(:iso)?\}", m =>
+        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)([+-]\d+)?(:iso|:tiret)?\}", m =>
     {
         var n = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
         var mois = new DateTime(jour.Year, jour.Month, 1).AddMonths(n);
@@ -177,6 +180,12 @@ static class Blocs
             "J" => jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1),
             "R" => new DateTime(jour.Year, jour.Month, 1).AddDays(n - 1), _ => jour.AddYears(n),
         };
-        return m.Groups[3].Success ? date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) : FormeLigne.Date(date);
+        if (m.Groups[3].Success) date = date.AddDays(int.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture));
+        return m.Groups[4].Value switch
+        {
+            ":iso" => date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture),
+            ":tiret" => date.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            _ => FormeLigne.Date(date),
+        };
     });
 }

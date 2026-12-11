@@ -54,7 +54,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // ÉDITIONS PAR TITRE du journal des ventes (optTitre, optResumTitre ; 10/12/2026) : « - Titre seulement » (Expresso_JVente.rpt ou
 // Expresso_JVentePC.rpt) et « - Résumé par titre » (Expresso_JVenteResume.rpt) ; les articles liés à un titre sont écartés (:878, :884) et le
 // TITRE (TI) porte la somme de sa composition dans la même facture (:963-1052, LecteurJournalVente.Montants, EcrivainJournalVente.RequeteParTitre).
-// NON REPRIS (nommés) : la jointure de l'édition analytique sur la version d'article en vigueur (:420-422) ; l'envoi d'un courriel d'erreur
+// L'ÉDITION ANALYTIQUE (lot 23, 11/12/2026) : la version d'article EN VIGUEUR seule (:840-843, LecteurJournalVente.VersionEnVigueur) et la requête
+// que RIG v2 passe à Expresso_JVenteAnalytique.rpt (:788-843, EcrivainJournalVente.RequeteAnalytique).
+// NON REPRIS (nommés) : l'envoi d'un courriel d'erreur
 // (EnvoyerMailErreur) ; les banques d'expertise (frmLstBanq en mode binExp : lot 26).
 // ============================================================
 
@@ -605,6 +607,7 @@ internal sealed class EcrivainJournalVente : IEcrivainEcran
                     + (edition == LecteurJournalVente.EditionFacture ? " - Par facture" : "");
         var requete = LecteurJournalVente.ParTitre(edition)
             ? RequeteParTitre(edition == LecteurJournalVente.EditionTitre, ids)
+            : edition == LecteurJournalVente.EditionAnalytique ? RequeteAnalytique(pc, tvaReelle, ids)
             : $"SELECT * FROM ARTICLE_UTILISE INNER JOIN CLIENT ON ARTUT_ID_CLIEN = CLIEN_ID_CLIEN LEFT OUTER JOIN FACTURE ON ARTUT_NUMERO_FACTURE = FACTU_NUMERO_FACTURE " +
               $"WHERE {Plages("ARTUT_ID_ARTUT", ids)}";
         var etat = new EditionsEtatsV2.Etat("JVENTE", titre, nomRpt, requete, n, ttc, new Dictionary<string, decimal> { ["TOTAL_HT"] = ht, ["TVA_REELLE"] = tvaReelle });
@@ -613,6 +616,30 @@ internal sealed class EcrivainJournalVente : IEcrivainEcran
         return new IssueGeste.Fait($"{titre} : {n} article{(n > 1 ? "s" : "")}, {CriteresConsultation.Euros(ht)} HT, {CriteresConsultation.Euros(ttc)} TTC, placé dans la file des éditions.",
             [new TraceGeste("demande", $"l'édition « {titre} »", cle, "a cree", null, new { Etat = nomRpt, Articles = n, TotalHt = ht, TotalTtc = ttc, TvaReelle = tvaReelle })], [cle])
             { Editions = [editionPosee] };
+    }
+
+    /// <summary>
+    /// La REQUETE de l'édition ANALYTIQUE (Expresso_JVenteAnalytique.rpt) : celle que RIG v2 passe telle quelle à l'état (« GoTo Direct »,
+    /// frmJournalVente.frm:946), colonnes et alias de :788-843 et :923 -- TTC, prix x quantité (:793-794), code greffe, date, INPI, BODACC, autres,
+    /// commentaire, libellé, client, TVA réelle (:819-823), le numéro de la PC et l'abrégé du payeur des clients PC (:826-831, :846-850), le type et
+    /// la NOMENCLATURE de la version d'article EN VIGUEUR (:840-843), triée par type, nomenclature, code (:931) ; sur les articles des critères,
+    /// en plages d'identifiants.
+    /// </summary>
+    private static string RequeteAnalytique(bool pc, decimal tvaReelle, IEnumerable<int> ids)
+    {
+        var tva = tvaReelle.ToString("#,##0.00", CultureInfo.GetCultureInfo("fr-FR")).Replace("\u202F", " ", StringComparison.Ordinal).Replace("\u00A0", " ", StringComparison.Ordinal);
+        return "SELECT ARTUT_MONTANT_TTC AS TTC, (ARTUT_PRIX_UHT * ARTUT_QUANTITE) AS PrixUht, ISNULL(ARTCL_CODE_ARTICLE_GREFFE, ARTUT_CODE_ARTICLE) AS Code_ARTICLE, " +
+               "ARTUT_DATE_CREATION AS DATE_SQL, ARTUT_NUMERO_FACTURE, ARTUT_MONTANT_INPI AS INPI, ARTUT_MONTANT_BODACC AS BODACC, ARTUT_MONTANT_AUTRE AS AUTRE, " +
+               "ARTUT_COMMENTAIRE, ARTUT_LIBELLE, ARTUT_ID_CLIEN, ARTUT_ID_UTLST, ARTUT_QUANTITE, ARTUT_TAUX_TVA, CLIENT.CLIEN_ID_CLIEN, CLIENT.CLIEN_NOM, " +
+               $"'{tva}' AS TVA_REELLE, ARTUT_ID_ARTUT, " +
+               (pc ? "ISNULL(PRCLL_NUM_PC, PREVE_NUM_PRV) AS PRCLL_NUM_PC, PYEUR_ABREGE, " : "'' AS PRCLL_NUM_PC, '' AS PYEUR_ABREGE, ") +
+               "ARTCL_TYPE_ARTICLE, ARTCL_NOMENCLATURE AS NOMENCLATURE, 0 AS MONTANT_TVA " +
+               "FROM ARTICLE_UTILISE INNER JOIN CLIENT ON ARTUT_ID_CLIEN = CLIENT.CLIEN_ID_CLIEN " +
+               "LEFT OUTER JOIN ARTICLE ON ARTCL_CODE_ARTICLE_RIG = ARTUT_CODE_ARTICLE" + LecteurJournalVente.VersionEnVigueur(null, null) + " " +
+               "LEFT OUTER JOIN FACTURE ON ARTUT_NUMERO_FACTURE = FACTU_NUMERO_FACTURE " +
+               (pc ? "LEFT OUTER JOIN PAYEUR ON FACTU_ID_PYEUR = PYEUR_ID_PYEUR LEFT OUTER JOIN PROCEDURE_COLLECTIVE ON CLIEN_ID_CLIEN = PRCLL_ID_CLIEN " +
+                     "LEFT OUTER JOIN PREVENTION ON CLIEN_ID_CLIEN = PREVE_ID_CLIEN " : "") +
+               $"WHERE {Plages("ARTUT_ID_ARTUT", ids)} ORDER BY ARTCL_TYPE_ARTICLE, NOMENCLATURE, ARTUT_CODE_ARTICLE";
     }
 
     /// <summary>
