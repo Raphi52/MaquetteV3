@@ -597,15 +597,22 @@ const PREMIERE_ERREUR = '[aria-invalid="true"], .rig-eg-section--erreur :is(inpu
 
 /**
  * Ce qui est en rouge dans une forme, et l'agent amene au PREMIER : poser(e) met les erreurs puis, apres le rendu, le focus va au premier
- * element en erreur de racine (et l'y fait defiler) ; retirer(cle) efface le rouge d'un champ que l'agent corrige.
+ * element en erreur VISIBLE de racine (et l'y fait defiler) ; retirer(cle) efface le rouge d'un champ que l'agent corrige. tour compte
+ * les poses qui portent un rouge (un refus, un controle) : une section a la fois (FicheSommaire.tsx) ne change de section que sur lui,
+ * jamais sur un retrait pendant la frappe.
+ * fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg) -- le premier rouge dans l'ordre de la page pouvait
+ * etre dans une section cachee : le navigateur n'y met pas le focus, l'agent n'etait amene nulle part (FicheSommaire.test.tsx, « la section
+ * montree porte un rouge et une section placee avant elle aussi », rouge sans le filtre).
  */
-export function useErreurs(): { erreurs: Erreurs; poser: (e: Erreurs) => void; retirer: (...cles: string[]) => void; racine: RefObject<HTMLDivElement | null> } {
+export function useErreurs(): {
+  erreurs: Erreurs; poser: (e: Erreurs) => void; retirer: (...cles: string[]) => void; racine: RefObject<HTMLDivElement | null>; tour: number
+} {
   const [erreurs, poserErreurs] = useState<Erreurs>({})
   const [tour, poserTour] = useState(0)
   const racine = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (tour === 0) return
-    const cible = racine.current?.querySelector<HTMLElement>(PREMIERE_ERREUR)
+    const cible = [...racine.current?.querySelectorAll<HTMLElement>(PREMIERE_ERREUR) ?? []].find((e) => !e.closest('[hidden]'))
     cible?.focus()
     cible?.scrollIntoView?.({ block: 'center' })
   }, [tour])
@@ -617,7 +624,7 @@ export function useErreurs(): { erreurs: Erreurs; poser: (e: Erreurs) => void; r
     if (!cles.some((c) => c in avant)) return avant
     return Object.fromEntries(Object.entries(avant).filter(([c]) => !cles.includes(c)))
   }), [])
-  return { erreurs, poser, retirer, racine }
+  return { erreurs, poser, retirer, racine, tour }
 }
 
 /** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
@@ -752,6 +759,37 @@ export interface Onglets {
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
+// LES REGLES D'UN CHAMP DE SECTION, une seule fois pour Sections (sa tuile « À saisir », son anneau) et le passeport (FicheSommaire.tsx).
+/** La valeur courante d'un champ de la section : saisie, sinon lue dans la fiche. */
+const courante = (s: MarcheEcranVue, libelle: string, saisies: Saisies, fiche: FicheVue | null) =>
+  saisies[cleChamp(s.titre, libelle)] ?? champLu(fiche, s.titre, libelle)?.valeur ?? ''
+/** Masque : sa case visibleSi n'est pas cochee. */
+const masque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: FicheVue | null) =>
+  !!c.visibleSi && courante(s, c.visibleSi, saisies, fiche) !== 'oui'
+/** Bloque : sa case bloqueSi est cochee (il se montre sans se saisir). */
+const bloque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: FicheVue | null) =>
+  !!c.bloqueSi && courante(s, c.bloqueSi, saisies, fiche) === 'oui'
+/** A saisir (tuile « À saisir ») : une vue en saisie, pas une sous-liste ; avec la fiche lue, un champ que l'ecrivain enregistre. */
+const aSaisir = (s: MarcheEcranVue, c: ChampEcranVue, fiche: FicheVue | null, lecture: boolean) =>
+  !lecture && c.type !== 'Tableau' && (!fiche || champLu(fiche, s.titre, c.libelle)?.modifiable === true)
+
+/**
+ * Les champs requis d'une section que l'agent peut remplir -- exiges, a saisir, ni masques ni bloques -- et ceux qui le sont : l'anneau
+ * « Champs requis » de la section et le compte du passeport. fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-
+ * mxj6q9dg) -- le passeport comptait aussi les champs masques ou bloques, l'anneau non : « 3 requis » dans le passeport, « 1 / 1 » dans la
+ * section (FicheSommaire.test.tsx, « le passeport et l'anneau comptent les memes champs requis », rouge sans ce calcul commun).
+ */
+export function requisDeSection(s: MarcheEcranVue, saisies: Saisies, fiche: FicheVue | null, lecture: boolean): { total: number; faits: number } {
+  let total = 0
+  let faits = 0
+  for (const c of s.champs) {
+    if (!c.obligatoire || masque(s, c, saisies, fiche) || !aSaisir(s, c, fiche, lecture) || bloque(s, c, saisies, fiche)) continue
+    total++
+    if (courante(s, c.libelle, saisies, fiche).trim() !== '') faits++
+  }
+  return { total, faits }
+}
+
 /** L'anneau des champs requis d'une section : remplis sur exiges, le cercle se ferme a mesure. */
 function RequisSection({ faits, total }: { faits: number; total: number }) {
   return (
@@ -765,6 +803,9 @@ function RequisSection({ faits, total }: { faits: number; total: number }) {
   )
 }
 
+/** Le repli de « À lire », pour TOUTES les Sections montees (un mode « par lot » en monte deux) : le bouton d'une zone l'annonce a toutes. */
+const EVENEMENT_LIRE = 'rig-eg-lire-replie'
+
 /**
  * Les sections d'une fiche : en formulaire (saisies), ou en lecture (lecture = vrai). Avec la fiche LUE (fiche) : chaque
  * champ porte sa valeur de la base ; seuls ceux que l'ecrivain sait enregistrer se saisissent ; un champ absent de la
@@ -772,9 +813,12 @@ function RequisSection({ faits, total }: { faits: number; total: number }) {
  * « À SAISIR / À LIRE » (/draft du 11/12/2026, conv-2477 : Raphael a choisi la proposition 3 du tour 3, pour toutes les vues de saisie et
  * de lecture) : chaque section se coupe en deux. D'abord « À saisir » : les champs a remplir dans une tuile sombre, habillee comme le menu
  * de gauche (jetons --rig-rail-*), et l'anneau de ses champs requis. Puis « À lire » : chaque valeur lue (champ que l'ecrivain n'enregistre
- * pas, sous-liste, fiche en lecture seule) dans une tuile grise ; « Replier » ou Alt+L les cache, sauf une qui porte un rouge. Une section
- * qui ne se saisit pas le dit (« rien dans cette section ») ; une vue en lecture n'a que « À lire ». Maquette :
- * D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : SaisirLire.test.tsx.
+ * pas, sous-liste, fiche en lecture seule) dans une tuile grise ; « Replier » ou Alt+L les cache dans toutes les sections de la vue, sauf
+ * une qui porte un rouge. Une section qui ne se saisit pas le dit (« rien dans cette section ») ; une vue en lecture n'a que « À lire ».
+ * Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : SaisirLire.test.tsx.
+ * fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg) -- deux blocs de Sections (mode « par lot ») avaient
+ * chacun leur repli : apres « Replier » dans l'un, Alt+L repliait l'un et depliait l'autre (SaisirLire.test.tsx, « le repli de « À lire »
+ * vaut pour toute la vue », rouge sans l'evenement commun).
  * LES REGLES D'AFFICHAGE DE LA FICHE RIG v2 (descripteur : visibleSi, bloqueSi, exclut) se jouent sur la valeur COURANTE de la
  * case qui commande (saisie, sinon lue) : un champ visibleSi ne se montre que case cochee, et se vide quand elle se decoche (en
  * chaine : ce qu'il commande se vide aussi) ; un champ bloqueSi, case cochee, se montre sans se saisir ; une case exclut, cochee,
@@ -793,16 +837,23 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
   /** Une section a la fois (FicheSommaire.tsx) ; sans lui, toutes montrees, comme avant. */
   onglets?: Onglets | undefined
 }) {
-  // « À lire » replie : un bouton par section, ou Alt+L, pour toutes les sections de la vue.
+  // « À lire » replie, pour toute la vue : le bouton d'une zone l'annonce a toutes les Sections montees (EVENEMENT_LIRE) ; Alt+L les met
+  // toutes au meme etat -- repliees si l'une montre encore ses tuiles par choix (data-lire), sinon depliees. Chaque Sections lit le meme
+  // DOM d'avant la frappe : toutes tranchent pareil.
   const [lireReplie, poserLireReplie] = useState(false)
   useEffect(() => {
+    const annonce = (e: Event) => poserLireReplie((e as CustomEvent<boolean>).detail)
     const touche = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'l') return
       e.preventDefault()
-      poserLireReplie((r) => !r)
+      poserLireReplie(document.querySelector('.rig-eg-sections[data-lire="deplie"] .rig-eg-zone--lire') !== null)
     }
+    window.addEventListener(EVENEMENT_LIRE, annonce)
     window.addEventListener('keydown', touche)
-    return () => window.removeEventListener('keydown', touche)
+    return () => {
+      window.removeEventListener(EVENEMENT_LIRE, annonce)
+      window.removeEventListener('keydown', touche)
+    }
   }, [])
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}${onglets ? ' rig-eg-onglet' : ''}`
@@ -818,11 +869,6 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
     </section>
   )
   const erreurSection = (s: MarcheEcranVue) => erreurs[s.titre] ? <p className="rig-eg-section__erreur">{erreurs[s.titre]}</p> : null
-  // La valeur courante d'un champ de la section : saisie, sinon lue dans la fiche.
-  const courante = (s: MarcheEcranVue, libelle: string) =>
-    saisies[cleChamp(s.titre, libelle)] ?? champLu(fiche, s.titre, libelle)?.valeur ?? ''
-  const masque = (s: MarcheEcranVue, c: ChampEcranVue) => !!c.visibleSi && courante(s, c.visibleSi) !== 'oui'
-  const bloque = (s: MarcheEcranVue, c: ChampEcranVue) => !!c.bloqueSi && courante(s, c.bloqueSi) === 'oui'
   // Une case cochee decoche celles qu'elle exclut (si elles le sont) ; une case decochee vide les champs qu'elle montre, et
   // ceux qu'ils montrent a leur tour (une fois chacun) : decochee par exclusion, « Ouverture » vide aussi ce qu'elle montre.
   const changerSuivi = (s: MarcheEcranVue, libelle: string, valeur: string, vus = new Set<string>()) => {
@@ -830,7 +876,7 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
     changer(cleChamp(s.titre, libelle), valeur)
     if (valeur === 'oui') {
       for (const e of s.champs.find((x) => x.libelle === libelle)?.exclut ?? [])
-        if (!vus.has(e) && courante(s, e) === 'oui') changerSuivi(s, e, '', vus)
+        if (!vus.has(e) && courante(s, e, saisies, fiche) === 'oui') changerSuivi(s, e, '', vus)
       return
     }
     for (const d of s.champs) if (d.visibleSi === libelle && !vus.has(d.libelle)) changerSuivi(s, d.libelle, '', vus)
@@ -843,20 +889,18 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
       {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
     </div>
   )
-  // Le partage d'une section : ses champs a saisir, ses valeurs a lire, et ses requis (exiges parmi les champs a saisir, et remplis).
+  // Le partage d'une section : ses champs a saisir, ses valeurs a lire.
   const partager = (s: MarcheEcranVue) => {
-    const aSaisir: ReactNode[] = []
-    const aLire: ReactNode[] = []
+    const champs: ReactNode[] = []
+    const valeurs: ReactNode[] = []
     let lireEnRouge = false
-    let requis = 0
-    let faits = 0
     for (const c of s.champs) {
-      if (masque(s, c)) continue
+      if (masque(s, c, saisies, fiche)) continue
       const cle = cleChamp(s.titre, c.libelle)
       const lu = champLu(fiche, s.titre, c.libelle)
-      if (fiche ? c.type === 'Tableau' || lecture || !lu?.modifiable : lecture || c.type === 'Tableau') {
+      if (!aSaisir(s, c, fiche, lecture)) {
         lireEnRouge ||= !!erreurs[cle]
-        aLire.push(tuile(c, cle, !fiche
+        valeurs.push(tuile(c, cle, !fiche
           ? (c.type === 'Tableau' ? <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
             : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>—</span>)
           : !lu ? <span className="rig-eg-non-lu">{NON_LU}</span>
@@ -864,55 +908,51 @@ export function Sections({ sections, saisies, changer, lecture = false, fiche = 
               : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>))
         continue
       }
-      const valeur = saisies[cle] ?? lu?.valeur ?? ''
-      if (c.obligatoire && !bloque(s, c)) {
-        requis++
-        if (valeur.trim() !== '') faits++
-      }
-      aSaisir.push(<ChampSaisie key={c.libelle} champ={c} valeur={valeur} lecture={bloque(s, c)} erreur={erreurs[cle]}
-                                changer={(v) => changerSuivi(s, c.libelle, v)} />)
+      champs.push(<ChampSaisie key={c.libelle} champ={c} valeur={courante(s, c.libelle, saisies, fiche)} lecture={bloque(s, c, saisies, fiche)}
+                               erreur={erreurs[cle]} changer={(v) => changerSuivi(s, c.libelle, v)} />)
     }
-    return { aSaisir, aLire, lireEnRouge, requis, faits }
+    return { champs, valeurs, lireEnRouge }
   }
   const corps = (s: MarcheEcranVue) => {
-    const { aSaisir, aLire, lireEnRouge, requis, faits } = partager(s)
+    const { champs, valeurs, lireEnRouge } = partager(s)
+    const { total, faits } = requisDeSection(s, saisies, fiche, lecture)
     const replie = lireReplie && !lireEnRouge
     return <>
       <p className="rig-eg-section__consigne">{s.consigne}</p>
       {erreurSection(s)}
-      {aSaisir.length > 0 && (
+      {champs.length > 0 && (
         <div className="rig-eg-zone rig-eg-zone--saisir" role="group" aria-label={`${s.titre} : à saisir`}>
           <div className="rig-eg-zone__bande">
-            <span className="rig-eg-zone__nom">À saisir</span><span className="rig-eg-zone__detail">{pluriel(aSaisir.length, 'champ')}</span>
+            <span className="rig-eg-zone__nom">À saisir</span><span className="rig-eg-zone__detail">{pluriel(champs.length, 'champ')}</span>
             <i className="rig-eg-zone__trait" />
-            {requis > 0 && <RequisSection faits={faits} total={requis} />}
+            {total > 0 && <RequisSection faits={faits} total={total} />}
           </div>
-          <div className="rig-champs rig-eg-champs rig-eg-saisir">{aSaisir}</div>
+          <div className="rig-champs rig-eg-champs rig-eg-saisir">{champs}</div>
         </div>
       )}
-      {aSaisir.length === 0 && !lecture && aLire.length > 0 && (
+      {champs.length === 0 && !lecture && valeurs.length > 0 && (
         <div className="rig-eg-zone__bande rig-eg-zone__bande--rien">
           <span className="rig-eg-zone__nom">À saisir</span><span className="rig-eg-zone__detail">rien dans cette section</span>
           <i className="rig-eg-zone__trait" />
         </div>
       )}
-      {aLire.length > 0 && (
+      {valeurs.length > 0 && (
         <div className="rig-eg-zone rig-eg-zone--lire" role="group" aria-label={`${s.titre} : à lire`}>
           <div className="rig-eg-zone__bande">
             <span className="rig-eg-zone__nom">À lire</span>
             <button type="button" className="rig-eg-zone__replier" aria-expanded={!replie} title="Alt+L : replier ou déplier « À lire »"
-                    onClick={() => poserLireReplie(!replie)}>
-              {replie ? 'Déplier' : 'Replier'} <kbd>Alt</kbd><kbd>L</kbd>
+                    onClick={() => window.dispatchEvent(new CustomEvent(EVENEMENT_LIRE, { detail: !lireReplie }))}>
+              {lireReplie ? 'Déplier' : 'Replier'} <kbd>Alt</kbd><kbd>L</kbd>
             </button>
             <i className="rig-eg-zone__trait" />
           </div>
-          <div className="rig-eg-lire" hidden={replie}>{aLire}</div>
+          <div className="rig-eg-lire" hidden={replie}>{valeurs}</div>
         </div>
       )}
     </>
   }
   return (
-    <div className="rig-eg-sections">
+    <div className="rig-eg-sections" data-lire={lireReplie ? 'replie' : 'deplie'}>
       {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
     </div>
   )

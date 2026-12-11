@@ -107,3 +107,19 @@ describe('Sections : « À saisir » puis « À lire »', () => {
     expect(zone(c, 'Parties : à lire')!.textContent).toContain('Liste lue avec l’objet dans la base du greffe.')
   })
 })
+
+// Relecture du 11/12/2026 (objection mineure) : un mode « par lot » monte deux blocs de sections (SaisieParLot.tsx). Chacun gardait seul
+// son repli : apres « Replier » dans l'un, Alt+L repliait l'un et depliait l'autre.
+describe('Sections : le repli de « À lire » vaut pour toute la vue', () => {
+  it('« Replier » dans un bloc replie aussi l’autre ; Alt+L les deplie puis les replie ensemble', () => {
+    const { container: c } = render(<><Vue /><Vue lecture /></>)
+    const etats = () => [...c.querySelectorAll<HTMLElement>('.rig-eg-lire')].map((t) => t.hidden)
+    expect(etats()).toEqual([false, false, false, false])
+    fireEvent.click(c.querySelector<HTMLButtonElement>('.rig-eg-zone__replier')!)
+    expect(etats()).toEqual([true, true, true, true])
+    fireEvent.keyDown(window, { key: 'l', altKey: true })
+    expect(etats()).toEqual([false, false, false, false])
+    fireEvent.keyDown(window, { key: 'l', altKey: true })
+    expect(etats()).toEqual([true, true, true, true])
+  })
+})

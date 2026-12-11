@@ -160,7 +160,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
         {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
         {/* Le passeport et une section a la fois (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
         <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
-                       erreurs={rouges.erreurs} changer={changer}
+                       erreurs={rouges.erreurs} tourRouges={rouges.tour} changer={changer}
                        passeport={{
                          procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour: fermer,
                          etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,

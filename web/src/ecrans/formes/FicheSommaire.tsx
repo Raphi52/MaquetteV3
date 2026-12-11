@@ -4,19 +4,14 @@
 // sombre, blanc dans « Violet pilules », comme le menu) : le retour aux resultats, l'objet ouvert (la procedure, son nom, ses precisions),
 // puis ses sections numerotees -- chacune dit ses champs requis, ou le nombre de lignes lues de ses sous-listes --, et a son pied l'etat
 // de l'objet, la source de la fiche et le bilan. A droite, UNE section a la fois (Sections, onglets), coupee en « À saisir » et « À lire »
-// (commun.tsx). Un clic dans le passeport, ou Ctrl+1…9, montre une autre section. Une section qui porte un champ en rouge se montre
-// d'elle-meme : l'agent est amene au champ fautif (useErreurs), jamais cache derriere une autre section.
+// (commun.tsx). Un clic dans le passeport, ou Ctrl+1…9, montre une autre section. Un refus ou un controle qui pose des rouges (tourRouges)
+// montre la premiere section qui en porte si la section montree n'en porte aucun : l'agent est amene au champ fautif (useErreurs), jamais
+// cache derriere une autre section. Corriger un champ ne change jamais de section.
 // Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : FicheSommaire.test.tsx.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MarcheEcranVue } from '../../plan/types'
-import { Sections, champLu, type Erreurs, type FicheVue, type Saisies } from './commun'
-
-/** Les champs requis qu'un agent peut saisir dans la section : exiges, et modifiables (fiche lue) ; aucun en lecture. */
-function requisDe(s: MarcheEcranVue, fiche: FicheVue | null, lecture: boolean): number {
-  if (lecture) return 0
-  return s.champs.filter((c) => c.obligatoire && c.type !== 'Tableau' && (!fiche || champLu(fiche, s.titre, c.libelle)?.modifiable === true)).length
-}
+import { Sections, champLu, requisDeSection, type Erreurs, type FicheVue, type Saisies } from './commun'
 
 /** Les sous-listes (Tableau) de la section lues avec la fiche. */
 const listesLues = (s: MarcheEcranVue, fiche: FicheVue | null) =>
@@ -35,18 +30,24 @@ export interface Passeport {
   source?: string | null | undefined
 }
 
-export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, passeport }: {
+export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, tourRouges = 0, passeport }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture: boolean
-  fiche: FicheVue | null; erreurs: Erreurs; passeport: Passeport
+  fiche: FicheVue | null; erreurs: Erreurs
+  /** Le compte des poses de rouges (useErreurs().tour) : un refus ou un controle, jamais un retrait pendant la frappe. */
+  tourRouges?: number
+  passeport: Passeport
 }) {
   const [active, poserActive] = useState<string | undefined>(sections[0]?.titre)
   const enRouge = (titre: string | undefined) => titre !== undefined && Object.keys(erreurs).some((k) => k === titre || k.startsWith(`${titre} › `))
-  // De nouveaux rouges : si la section montree n'en porte aucun, la premiere qui en porte se montre -- AVANT que useErreurs, apres le rendu,
-  // donne le focus au premier champ fautif (un champ d'une section cachee ne le prendrait pas). Pose pendant le rendu (l'etat precedent
-  // garde a cote, motif de React) : la section est montree dans le meme rendu que les rouges.
-  const [erreursVues, poserErreursVues] = useState(erreurs)
-  if (erreurs !== erreursVues) {
-    poserErreursVues(erreurs)
+  // Des rouges POSES (un refus, un controle : tourRouges avance) : si la section montree n'en porte aucun, la premiere qui en porte se montre
+  // -- AVANT que useErreurs, apres le rendu, donne le focus au premier champ fautif visible. Pose pendant le rendu (l'etat precedent garde a
+  // cote, motif de React) : la section est montree dans le meme rendu que les rouges. Un rouge RETIRE (l'agent corrige) ne change rien.
+  // fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg, objection majeure) -- la regle suivait chaque
+  // changement des rouges, retraits compris : deux sections en rouge, la premiere lettre tapee pour corriger celle montree faisait passer sur
+  // l'autre (FicheSommaire.test.tsx, « corriger un champ rouge garde la section montree », rouge sans tourRouges).
+  const [tourVu, poserTourVu] = useState(tourRouges)
+  if (tourRouges !== tourVu) {
+    poserTourVu(tourRouges)
     const premiere = sections.find((s) => enRouge(s.titre))
     if (premiere && !enRouge(active)) poserActive(premiere.titre)
   }
@@ -75,7 +76,8 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
   }, [sections])
-  const requis = sections.reduce((n, s) => n + requisDe(s, fiche, lecture), 0)
+  const requisDe = (s: MarcheEcranVue) => requisDeSection(s, saisies, fiche, lecture).total
+  const requis = sections.reduce((n, s) => n + requisDe(s), 0)
 
   return (
     <div className="rig-eg-fiche" ref={racine}>
@@ -88,7 +90,7 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
         </div>
         <nav className="rig-eg-sommaire" aria-label="Sections de la fiche">
           {sections.map((s, i) => {
-            const r = requisDe(s, fiche, lecture)
+            const r = requisDe(s)
             const lignes = listesLues(s, fiche).reduce((n, l) => n + l.lignes.length, 0)
             const compte = r > 0 ? `${r} requis` : lignes > 0 ? String(lignes) : null
             const estActive = active === s.titre

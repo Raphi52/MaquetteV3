@@ -9,7 +9,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere } from '../EcranGenere'
-import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
+import type { DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { FicheSommaire } from './FicheSommaire'
+import type { FicheVue } from './commun'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -118,10 +120,62 @@ describe('Fiche : passeport et une section a la fois', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note')
   })
 
+  // Relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg, objection majeure) : deux sections en rouge, l'agent
+  // corrige celle qui est montree -- a la premiere frappe, la fiche passait sur l'autre et le champ en cours disparaissait.
+  const deuxRouges = () => ({ fait: false, message: 'Refusé par RIG v2.', sansEcrivain: false, ids: [], erreurs: [
+    { champ: 'Instance › Date de l’acte', message: 'La date de l’acte dépasse l’enrôlement.' },
+    { champ: 'Note sur l’instance › Texte de la note', message: '« Texte de la note » : 100 caractères au plus.' },
+  ] })
+
+  it('corriger un champ rouge garde la section montree, meme quand une autre section garde un rouge', async () => {
+    const { c } = await ouvrir(deuxRouges)
+    fireEvent.change(c.querySelector('input[aria-label="Date de l’acte"]')!, { target: { value: '2026-10-07' } })
+    fireEvent.click(bouton(c, 'Enregistrer'))
+    await waitFor(() => expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur'))
+    expect(montrees(c)).toEqual(['Instance'])
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Date de l’acte')
+    // La correction retire le rouge du champ : la section montree ne change pas, l'autre garde son filet rouge.
+    fireEvent.change(c.querySelector('input[aria-label="Date de l’acte"]')!, { target: { value: '2026-10-05' } })
+    expect(montrees(c)).toEqual(['Instance'])
+    expect(entree(c, 'Instance').className).not.toContain('rig-eg-sommaire__entree--erreur')
+    expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur')
+  })
+
+  it('la section montree porte un rouge et une section placee avant elle aussi : l’agent est amene au champ de la section montree', async () => {
+    const { c } = await ouvrir(deuxRouges)
+    fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+    fireEvent.change(c.querySelector('textarea[aria-label="Texte de la note"]')!, { target: { value: 'x'.repeat(120) } })
+    fireEvent.click(bouton(c, 'Enregistrer'))
+    await waitFor(() => expect(entree(c, 'Instance').className).toContain('rig-eg-sommaire__entree--erreur'))
+    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note'))
+  })
+
   it('« ← Résultats » du passeport referme la fiche et revient a la liste', async () => {
     const { c } = await ouvrir()
     fireEvent.click(bouton(passeport(c), '← Résultats'))
     await waitFor(() => expect(c.querySelector('aside.rig-eg-passeport')).toBeNull())
     expect(c.querySelector('.rig-lm-identite__nom')!.textContent).toBe('DURAND c/ MARTIN')
+  })
+})
+
+// Relecture du 11/12/2026 (objection mineure) : le passeport comptait comme requis un champ masque (visibleSi, case decochee) ou bloque
+// (bloqueSi, case cochee), que l'anneau « Champs requis » de la section ne compte pas : les deux chiffres differaient.
+describe('Fiche : le passeport et l’anneau comptent les memes champs requis', () => {
+  it('un champ requis masque ou bloque ne compte ni dans le passeport ni dans l’anneau', () => {
+    const sections = [{ titre: 'Instance', consigne: '', obligatoire: false, champs: [
+      champ('Date de l’acte', 'Date', true),
+      champ('Avec délai', 'Case'), { ...champ('Délai', 'Texte', true), visibleSi: 'Avec délai' },
+      champ('Clos', 'Case'), { ...champ('Motif', 'Texte', true), bloqueSi: 'Clos' },
+    ] }] as unknown as MarcheEcranVue[]
+    const fiche = { procedure: 'PROC_MJUD', id: '1', nom: 'X', lectureSeule: false, motif: null, sections: [{ titre: 'Instance', champs: [
+      lu('Date de l’acte', '2026-10-06'), lu('Avec délai', ''), lu('Délai', ''), lu('Clos', 'oui'), lu('Motif', ''),
+    ] }] } as unknown as FicheVue
+    const { container: c } = render(
+      <FicheSommaire sections={sections} saisies={{}} changer={() => {}} lecture={false} fiche={fiche} erreurs={{}}
+                     passeport={{ procedure: 'Instance judiciaire', nom: 'X', retour: () => {}, etat: null }} />)
+    expect(c.querySelector('section[aria-label="Instance"] .rig-eg-requis')!.textContent).toBe('Champs requis 1 / 1')
+    expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('1 requis')
+    expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('1 section · 1 champ requis')
   })
 })
