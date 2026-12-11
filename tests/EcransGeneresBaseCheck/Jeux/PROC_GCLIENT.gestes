@@ -191,6 +191,21 @@ resultat: refuse
 message: Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
 erreur: Procédure › N° de PC = Cette procédure ou prévention est introuvable. Veuillez vérifier votre saisie.
 ---
+# Compte WEB (lot 45, 11/12/2026 ; frmClient.frm, chkCptePC_Click :1642-1645 et chkWeb_Click :1734 : RIG v2 decoche l'autre case) : un
+# compte a la fois PC et WEB est refuse, la case « Compte WEB » en rouge. Le numero 1990P19501 et l'abrege 90P19501 sont justes : seul le
+# type est fautif. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI01 passe en compte WEB.
+geste: Ajouter
+valeur: Abrégé = 90P19501
+valeur: Nom = PC ET WEB
+valeur: Groupe = PC
+valeur: N° de compte = 41100205
+valeur: Procédure › Compte PC = oui
+valeur: Procédure › Compte WEB = oui
+valeur: Procédure › N° de PC = 1990P19501
+resultat: refuse
+message: Un client ne peut être à la fois compte PC et compte WEB : décochez l'une des deux cases.
+erreur: Procédure › Compte WEB = Un client ne peut être à la fois compte PC et compte WEB : décochez l'une des deux cases.
+---
 # Refus : une adresse saisie sans sa ligne (« Ligne d'adresse » obligatoire, rec.ClientAdresse.LigneAdresse NOT NULL), en champ rouge de la
 # section Adresse, sans rien ecrire. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI09 (ligne et ville saisies).
 geste: Ajouter

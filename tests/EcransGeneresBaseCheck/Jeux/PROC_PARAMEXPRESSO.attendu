@@ -54,5 +54,7 @@ Mode L12VICB | banque du mode Virement INPI (banc 12) · aucune banque | Banques
 Mode L15CB | banque du mode Carte banc · aucune banque | Banques et modes | AFaire | []
 Mode L15CH | banque du mode Chèque banc · banque L15LCL | Banques et modes | Validee | []
 Mode L15ES | banque du mode Espèc · banque L15CIC | Banques et modes | Validee | []
+Mode L45CH | banque du mode Chèque (banc 45) · aucune banque | Banques et modes | AFaire | []
+Mode L45RB | banque du mode Remboursement saisi (banc 45) · aucune banque | Banques et modes | AFaire | []
 Mode PV | banque du mode Provision · aucune banque | Banques et modes | AFaire | []
 Mode REG | banque du mode Régularisation banc · aucune banque | Banques et modes | AFaire | []

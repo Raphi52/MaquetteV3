@@ -16,9 +16,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // ÉCRITURES : v2.FACTURE.FACTU_NIVEAU_RELANCE, seule colonne que le VB6 écrit pour cet écran. Dans la transaction du geste (EcrivainEcran.cs,
 // JouerAsync) ; une trace au journal des gestes par facture (famille « facture », verbe « a modifie »).
 //
-// TOUT OU RIEN, LIGNE PAR LIGNE : toutes les factures cochées sont contrôlées AVANT la première écriture. Une ligne refusée et rien n'est
-// écrit : chaque refus est en rouge sur sa ligne (IssueGeste.Ligne). Refus : facture introuvable ; niveau déjà 0 (rien à abaisser).
-// La lecture se fait sous verrou (UPDLOCK) : le niveau abaissé est celui de la transaction.
+// LIGNE PAR LIGNE (lot 45, 11/12/2026) : les factures bonnes sont abaissées, chaque facture refusée reste en rouge sur sa ligne (IssueGeste.Ligne
+// dans IssueGeste.Fait.Erreurs), comme le socle du lot 2 (une ligne refusée n'empêche plus les autres) et comme RIG v2, qui écrit toute facture
+// cochée (m_DecrementerNiveau, boucle :1274-1308, aucun refus). Refus : facture introuvable ; niveau déjà 0 (rien à abaisser ; RIG v2 la
+// réécrit à 0 sans rien dire, Case "0" :1282-1283). Toutes refusées : rien n'est écrit, le geste est refusé. La lecture se fait sous verrou
+// (UPDLOCK) : le niveau abaissé est celui de la transaction.
+// fix-ok: cause MESUREE (PROC_FIMP.gestes, blocs 2 et 4 : FIMPF9 et FIMPF8 restaient à leur niveau parce que FIMPF10 ou FIMPF99 était refusée) :
+// AbaisserAsync rendait IssueGeste.Refuser dès qu'une ligne était refusée, avant toute écriture ; il écrit désormais les factures bonnes.
 //
 // LIGNES (LecteurRelancesFactures, Ligne) : « numéro|affaire|rang », une ligne par rattachement de la facture à une affaire. Une facture cochée
 // sur plusieurs lignes ne s'abaisse qu'une fois (VB6 écrit par numéro : UPDATE ... WHERE numéro IN (...), m_MajNiveauLot). Une ligne refusée
@@ -49,7 +53,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     /// <summary>Rien n'est coché : le VB6 ne fait rien (« Aucune facture n'est sélectionnée. »), la V3 le dit.</summary>
     internal const string SelectionVide = "Sélection vide : aucune facture n'est cochée. Cochez au moins une facture.";
 
-    /// <summary>Le message de tout refus : une ligne refusée arrête le geste entier, les lignes rouges disent pourquoi.</summary>
+    /// <summary>Le message quand TOUTES les factures cochées sont refusées : rien n'est écrit, les lignes rouges disent pourquoi.</summary>
     internal const string RienAbaisse = "Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.";
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Nom switch
@@ -79,7 +83,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         var niveaux = new Dictionary<string, int?>();
         foreach (var numero in numeros) niveaux[numero] = await NiveauAsync(geste, numero, ct);
 
-        // Les contrôles de TOUTES les lignes d'abord : rien n'est écrit tant qu'une ligne est refusée. Chaque ligne refusée est en rouge.
+        // Les contrôles de chaque ligne : une ligne refusée reste en rouge, les factures bonnes sont abaissées. Toutes refusées : rien n'est écrit.
         var refus = new List<ChampEnErreur>();
         foreach (var ligne in lignes)
         {
@@ -89,10 +93,11 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             else if (niveau == 0)
                 refus.Add(IssueGeste.Ligne(ligne, "Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser."));
         }
-        if (refus.Count > 0) return IssueGeste.Refuser(RienAbaisse, refus);
+        var bonnes = numeros.Where(n => niveaux[n] is > 0).ToList();
+        if (bonnes.Count == 0) return IssueGeste.Refuser(RienAbaisse, refus);
 
         var traces = new List<TraceGeste>();
-        foreach (var numero in numeros)
+        foreach (var numero in bonnes)
         {
             var avant = niveaux[numero]!.Value;
             var apres = NiveauAbaisse(avant);
@@ -105,10 +110,12 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             traces.Add(new TraceGeste("facture", $"la facture {numero}", numero, "a modifie", new { NiveauRelance = avant }, new { NiveauRelance = apres }));
         }
 
-        var message = numeros.Count == 1
-            ? $"Niveau de relance abaissé pour la facture {numeros[0]}."
-            : $"Niveau de relance abaissé pour {numeros.Count} factures.";
-        return IssueGeste.Ecrit(message, lignes, traces.ToArray());
+        var message = (bonnes.Count == 1
+            ? $"Niveau de relance abaissé pour la facture {bonnes[0]}."
+            : $"Niveau de relance abaissé pour {bonnes.Count} factures.")
+            + (refus.Count > 0 ? $" {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} en rouge : non abaissée{(refus.Count > 1 ? "s" : "")}." : "");
+        var lignesAbaissees = lignes.Where(l => niveaux[NumeroDeLigne(l)] is > 0).ToArray();
+        return new IssueGeste.Fait(message, [.. traces], lignesAbaissees) { Erreurs = [.. refus] };
     }
 
     // ============================================================

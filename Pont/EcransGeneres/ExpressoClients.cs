@@ -19,10 +19,12 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 // (PROC_CLIETIQUETTE, CLIETIQUETTE, frmClientEtiquettes), l'évolution du CA (PROC_CLIEVOLSOLDE, CLIEVOLSOLDEW, frmClientEvolSolde) -- rangées au
 // menu dans l'opération « Éditions des clients » (« Clients » a déjà six écrans) -- et les lettres de relance de PROC_FIMP (« Lettres de relance »).
 // Lecteurs : LecteurClientsExpresso.cs ; écrivains : EcrivainClientsExpresso.cs et EcrivainRelancesFactures.cs (les lettres).
-// HORS DE CE LOT (décision du chef, msg-91451abf, 05/12/2026), chacun à son lot :
-//   - un lot que le chef ajoutera à la réception : les clients divers (CLIDIVERS, frmGestClienDivers), la provision d'un compte (CLIPROVI,
-//     FrmAddProviCliCmpte), les trop-perçus (TROPPERCU, frmGestTropPercus), les comptes mandataires (CPTEMANDATAIRE, frmCpteMandataires),
-//     la centralisation des comptes avocats (CENTRAVOC, FrmCentralisationCOmpteAvocat) et la recherche d'avocat (frmRechAvocat) ;
+// LOT 45 (« Expresso 2c », 11/12/2026, en fin de fichier) : les clients divers (CLIDIVERS, frmGestClienDivers), la provision d'un compte
+//   (CLIPROVI, FrmAddProviCliCmpte), les trop-perçus (TROPPERCU, frmGestTropPercus), les comptes mandataires (CPTEMANDATAIRE, frmCpteMandataires)
+//   et la centralisation des comptes avocats (CENTRAVOC, FrmCentralisationCOmpteAvocat). frmRechAvocat n'est pas un écran : c'est la boîte de
+//   recherche (greffier assermenté, parquetier, mandataire ; SELECT seuls, :356-390) qu'ouvre la seule frmCreanceNouvelle.frm:755-758 (créances,
+//   lot 24) ; elle n'écrit rien. frmClientEvolSolde est l'évolution du CA du lot 40 (PROC_CLIEVOLSOLDE, son seul bouton « Imprimer »).
+// HORS DE CE LOT, chacun à son lot :
 //   - lot 22 (encaissements) : « Passer en perte » de frmRelFacImp, qui crée un encaissement par facture (cmdSoldePerte_Click, :2071).
 // Par lot des référentiels (clients, tiers payeurs) : fait à l'écran (ReferentielParLot.tsx), une ligne = un geste. La route /lots
 // (Pont/EcranGenere.cs:106) n'accepte que Saisie et Audience : l'étendre aux référentiels est un choix du chef (décision à noter, plan plein).
@@ -82,8 +84,9 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 // frmClient.frm : la case du compte PC et le numéro de la procédure (ou de la prévention, groupe PR) qu'il relie. Un compte PC
                 // n'a pas de solde ; son abrégé est les 8 derniers caractères du numéro. Relié, il ne repasse pas en compte standard.
                 Marche("Procédure", "Compte PC : une procédure collective, ou une prévention pour le groupe PR. Le numéro doit exister et n'être relié à aucun " +
-                    "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard.", false,
-                    Champ.Case("Compte PC"), Champ.Texte("N° de PC")),
+                    "autre client ; l'abrégé est ses 8 derniers caractères. Relié, le compte ne repasse pas en compte standard ni WEB. Compte WEB : " +
+                    "jamais en même temps qu'un compte PC (lot 45, chkWeb de frmClient.frm).", false,
+                    Champ.Case("Compte PC"), Champ.Case("Compte WEB"), Champ.Texte("N° de PC")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
                 // Les CONTACTS (frmClient.frm, « Informations Contacts », lvwContacts ; rec.ClientContact) : une ligne par personne, un nom ou un
@@ -229,7 +232,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     "de frmRelFacImp (liste totale, INPI, PE, récapitulatifs) ne sont pas encore portées.", true,
                     "Case à cocher", "Facture", "Restant dû"),
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
-                    "en rouge ; tant qu'une ligne est refusée, rien n'est écrit.", false, "Niveau"),
+                    "en rouge ; les autres sont abaissées.", false, "Niveau"),
                 Marche("Lettres de relance", "Une lettre par facture cochée (« 1er », « 2ème » ou « 3ème » rappel selon son niveau), placée dans la file des " +
                     "éditions, une édition par client ; puis chaque facture relancée passe au niveau suivant. Une facture déjà relancée trois fois, ou réglée " +
                     "depuis la recherche, est refusée en rouge, sans lettre ; les autres partent. « Articles par lettre » : 7 par défaut.", false,
@@ -478,6 +481,273 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     { Valeurs = ["2026", "03", "BETA", "Client Bêta", "75.00"] },
                 Ligne("DELTA", "mars 2026 · Client Delta · 410,00 €", "Comptes WEB", "Validee", 0, 1) with
                     { Valeurs = ["2026", "03", "DELTA", "Client Delta", "410.00"] },
+            ],
+        },
+
+        // ---- LOT 45 (« Expresso 2c », 11/12/2026) : les fenêtres clients laissées par le lot 21. Lecteurs : LecteurClientsExpresso.cs (fin du
+        // fichier) ; écrivains : EcrivainClientsExpresso.cs (fin du fichier). Sources : frmGestClienDivers.frm (CLIDIVERS), FrmAddProviCliCmpte.frm
+        // (CLIPROVI, CLIPROVIW, CLIPROVILR), frmGestTropPercus.frm (TROPPERCU), frmCpteMandataires.frm (CPTEMANDATAIRE),
+        // FrmCentralisationCOmpteAvocat.frm (CENTRAVOC) ; menus : frmLeft.frm:578, :684, :754, :806, :948, :1029.
+
+        // CLIENTS DIVERS (frmGestClienDivers.frm) : la recherche (cmdRecherche_Click :2011-2154), la fiche et sa mise à jour (CmdMiseAjour_Click
+        // :1889-2010), la fusion sur un client maître (cmdFusionner_Click :1589-1682, FusionClientDivers :3794-3889). La fenêtre s'ouvre vide.
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIDIVERS", Titre = "Clients divers", Sujet = "clients divers",
+            Forme = FormeEcran.Referentiel,
+            // Les colonnes de la fiche de RIG v2 (cbocivilite, txtNom, txtPrenom, chkCltActif) : la grille les saisit, au même libellé.
+            Colonnes = [Champ.Texte("Civilité"), Champ.Requis("Nom"), Champ.Texte("Prénom"), Champ.Liste("Statut", "A", "S").Requis()],
+            Recherche = "Rechercher un client divers : nom, prénom, abrégé…",
+            // optContenant (vide : « commençant par »), cboStatut (vide : « Tous ») et la période de dernière modification (DtpDebut, DtpFin :
+            // aujourd'hui par défaut), qui ne sert que sans texte (:2070-2073).
+            Criteres = ["Contenant", "Statut", "Du", "Au"],
+            Valider = "Mettre à jour",
+            // Le menu de la ligne (cmdDetailUtilisation :2549-2696, MnuEtatClient :3309-3445) : un classeur et un document rendus au poste.
+            Gestes = ["Détail des utilisations", "État général du client"],
+            Rang = 6,
+            Etats = EtatsEcran.Trois("Sans adresse", "En sommeil", "Actif"),
+            Groupes = ["Clients divers"],
+            Suppression = false,
+            SectionsAjout = new Dictionary<string, string[]> { ["Clients divers"] = ["Adresse", "Identification", "Paramétrage"] },
+            SectionsParGroupe = new Dictionary<string, string[]> { ["Clients divers"] = ["Adresse", "Identification", "Paramétrage", "Fusion", "Utilisation"] },
+            Sections =
+            [
+                Marche("Adresse", "L'adresse par défaut du client : la ligne est obligatoire (« L'adresse ne peut pas être vide »).", true,
+                    Champ.Requis("Adresse"), Champ.Texte("Complément"), Champ.Texte("Code postal"), Champ.Texte("Ville")),
+                Marche("Identification", "Le courriel, le SIREN et la date de naissance (jj/mm/aaaa).", false,
+                    Champ.Texte("E-mail"), Champ.Texte("SIREN"), Champ.Date("Date de naissance")),
+                Marche("Paramétrage", "Client spécial : groupe DS et relevé de factures (chkSpecial).", false, Champ.Case("Client spécial")),
+                Marche("Fusion", "L'abrégé du client maître : ce client y est fusionné (factures, encaissements, demandes...) puis supprimé, sans retour " +
+                    "possible. Un nom très différent de celui du maître est refusé en rouge, sauf si la case est cochée.", false,
+                    Champ.Texte("Client maître"), Champ.Case("Fusionner malgré des noms très différents")),
+                Marche("Utilisation", "Lu, non modifiable (AfficherUtilisation :3125-3210).", false,
+                    Champ.Nombre("Factures"), Champ.Nombre("Encaissements"), Champ.Nombre("Demandes tarifées"), Champ.Nombre("Clients d'expédition")),
+            ],
+            Lignes =
+            [
+                Ligne("M. Alpha Jean", "abrégé DI00000001 · 1 rue des Lilas 75001 Paris", "Clients divers", "Validee") with { Valeurs = ["M.", "ALPHA", "Jean", "A"] },
+                Ligne("Mme Bêta Anne", "abrégé DI00000002 · 2 avenue Foch 69001 Lyon", "Clients divers", "Validee") with { Valeurs = ["MME", "BETA", "Anne", "A"] },
+                Ligne("Cabinet Gamma", "abrégé DI00000003 · sans adresse", "Clients divers", "AFaire") with { Valeurs = ["PM", "CABINET GAMMA", "", "A"] },
+                Ligne("Étude Delta", "abrégé DI00000004 · en sommeil", "Clients divers", "EnCours") with { Valeurs = ["PM", "ETUDE DELTA", "", "S"] },
+                Ligne("M. Epsilon Paul", "abrégé DI00000005 · 5 cours Sud 13001 Marseille", "Clients divers", "Validee") with { Valeurs = ["M.", "EPSILON", "Paul", "A"] },
+                Ligne("Société Zêta", "abrégé DI00000006 · en sommeil", "Clients divers", "EnCours") with { Valeurs = ["PM", "SOCIETE ZETA", "", "S"] },
+            ],
+        },
+
+        // STATISTIQUES DES CLIENTS DIVERS (frmGestClienDivers.frm, onglets « Stats globales » et « Stats de création », et l'« Export excel » de la
+        // liste) : les informations générales (cmdStats_Click :2527-2547), les doublons, les inutilisés et les clients sans mouvement
+        // (cmdRechStats_Click :2154-2459) et leur fusion, suppression ou mise en sommeil (cmdFusionStats_Click :1683-1880), les créateurs
+        // (CmdCharger_Click :1417-1447), l'export (cmdExporter_Click :1504-1578). Une liste à cocher : ses gestes partent sur les lignes cochées.
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIDIVSTATS", Titre = "Statistiques des clients divers", Sujet = "clients divers",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un client divers (nom, abrégé), un créateur…",
+            Criteres = ["Liste", "Contenant", "Statut", "Du", "Au"],
+            Valider = "Export excel",
+            Gestes = ["Export excel", "Fusionner", "Supprimer", "Mettre en sommeil"],
+            // « Raffraichir » du cadre « Informations générales » : sans ligne cochée.
+            GesteAjout = "Informations générales",
+            // Les questions de RIG v2, au mot près (cmdFusionStats_Click :1702, :1791, :1841).
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Fusionner"] = "Vous allez fusionner les clients cochés pour qu'il ne reste qu'un exemplaire de chaque ligne. ATTENTION : Cette opération est " +
+                                "irréversible. Confirmez-vous cette opération ?",
+                ["Supprimer"] = "Vous allez supprimer les clients inutilisés selectionnés. ATTENTION : Cette opération est irréversible. Confirmez-vous cette opération ?",
+                ["Mettre en sommeil"] = "Vous allez mettre en sommeil les clients selectionnés. (Les clients et mouvements associés ne sont donc pas supprimés) " +
+                                        "Confirmez-vous cette opération ?",
+            },
+            Rang = 3,
+            Etats = EtatsEcran.Trois("À traiter", "En sommeil", "Lu seulement"),
+            Groupes = ["Clients divers", "Doublons", "Inutilisés", "Sans mouvement", "Créateurs"],
+            Sections =
+            [
+                Marche("Critères", "Liste : « Clients divers » (vide : la recherche de l'écran « Clients divers », avec Contenant, Statut, Du et Au), " +
+                    "« Doublons » (mêmes civilité, nom, prénom et adresse, sans casse ni accents), « Inutilisés » (aucune facture, aucun encaissement, " +
+                    "aucune demande ne les cite), « Sans mouvement » (actifs, soldés, ni modifiés ni mouvementés depuis deux ans) ou « Créateurs » " +
+                    "(les agents qui ont créé ou modifié des clients divers du « Du » au « Au »). Rien n'est lu avant Rechercher.", true,
+                    "Liste", "Contenant", "Statut", "Du", "Au"),
+                Marche("Gestes", "« Export excel » : le classeur des clients cochés (11 colonnes). « Fusionner » : chaque groupe de doublons coché " +
+                    "garde son client le plus ancien, les autres y sont fusionnés puis supprimés. « Supprimer » : les clients inutilisés cochés. « Mettre en " +
+                    "sommeil » : les clients sans mouvement cochés. Une ligne qui n'est pas de la bonne liste, ou qui a changé depuis la recherche, reste " +
+                    "en rouge ; les autres sont traitées. « Informations générales » : le nombre de clients divers, dont actifs, et le dernier identifiant.",
+                    false, "Export excel", "Fusionner", "Supprimer", "Mettre en sommeil", "Informations générales"),
+            ],
+            Lignes =
+            [
+                Ligne("M. ALPHA Jean", "1 rue des Lilas 75001 PARIS · 3 exemplaires", "Doublons", "AFaire"),
+                Ligne("MME BETA Anne", "2 avenue Foch 69001 LYON · 2 exemplaires", "Doublons", "AFaire"),
+                Ligne("M. GAMMA Paul", "abrégé DI00000003 · 5 cours Sud 13001 MARSEILLE · modifié le 02/03/2019", "Inutilisés", "AFaire"),
+                Ligne("PM DELTA SARL", "abrégé DI00000004 · 8 place Nord 59000 LILLE · modifié le 10/01/2020 · dernier mouvement le 10/01/2020", "Sans mouvement", "AFaire"),
+                Ligne("M. EPSILON Luc", "abrégé DI00000005 · 3 quai Est 33000 BORDEAUX · en sommeil", "Clients divers", "EnCours"),
+                Ligne("M. AGENT Jean", "42 clients divers · total de la période : 57 · jagent", "Créateurs", "Validee"),
+            ],
+        },
+
+        // PROVISIONNER UN COMPTE (FrmAddProviCliCmpte.frm) : le client (m_Controle_Client :528-619), puis l'affaire, l'arrivée, la demande FACT et
+        // le lien EXPRIMER (AjoutProvision :234-405), et l'encaissement de la fenêtre de saisie (ULT_CLI_ENCMT_EVOL, enacm_AddEncmt).
+        new DescripteurEcran
+        {
+            Code = "PROC_CLIPROVI", Titre = "Provisionner un compte", Sujet = "provisions des comptes",
+            Forme = FormeEcran.Saisie,
+            Recherche = "Rechercher une provision : client, abrégé, titre…",
+            Criteres = ["Client", "Du", "Au"],
+            Valider = "Enregistrer la provision",
+            Rang = 5,
+            Etats = EtatsEcran.Trois("À saisir", "Provision annulée", "Provision enregistrée"),
+            Groupes = ["Comptes standard", "Comptes PC"],
+            // Par lot : un client par ligne, son montant, son titre et son payeur (chaque client a son chèque).
+            ChampsParLigne = ["Encaissement › Montant", "Encaissement › N° de titre", "Encaissement › Payeur"],
+            Marches =
+            [
+                Marche("Client", "L'abrégé d'un client EN COMPTE (un numéro de PC se complète). Un client en sommeil est refusé ; un client bloqué " +
+                    "l'est aussi, sauf si « Accepter un client bloqué » est cochée (la question de RIG v2).", true,
+                    Champ.Requis("Client"), Champ.Case("Accepter un client bloqué")),
+                Marche("Encaissement", "Le montant (obligatoire, non nul), le mode (celui du client, sinon CH), la date (aujourd'hui par défaut, ni " +
+                    "future, ni avant la dernière TVA validée ou le dernier relevé du client), le payeur (obligatoire hors espèces), la banque, le " +
+                    "titre et le commentaire.", true,
+                    Champ.Montant("Montant").Requis(), Champ.Texte("Mode de paiement"), Champ.Date("Date d'encaissement"), Champ.Texte("Payeur"),
+                    Champ.Texte("Banque"), Champ.Texte("N° de titre"), Champ.Texte("Commentaire")),
+            ],
+            Lignes =
+            [
+                Ligne("Provision de ALPHA", "compte 41100001 · 1 500,00 € · CH n° 0012345 · le 02/03/2026", "Comptes standard", "Validee", 0, 1),
+                Ligne("Provision de BETA", "compte 41100002 · 800,00 € · VIR · le 05/03/2026", "Comptes standard", "Validee", 0, 1),
+                Ligne("Provision de GAMMA", "compte 41100003 · saisie annulée", "Comptes standard", "EnCours", 0),
+                Ligne("Provision de PC26001", "compte PC 26-000001 · 250,00 € · CH · le 10/03/2026", "Comptes PC", "Validee", 0, 1),
+                Ligne("Provision de DELTA", "compte 41100005 · 2 000,00 € · CH n° 0045678 · le 12/03/2026", "Comptes standard", "Validee", 0, 1),
+                Ligne("Provision de EPSILON", "compte 41100006 · 300,00 € · ES · le 14/03/2026", "Comptes standard", "Validee", 0, 1),
+            ],
+        },
+
+        // TROP-PERÇUS (frmGestTropPercus.frm) : la liste (CmdCharger_Click :789-834, CalculerAffairesRemb :836-994, TraiterAffaire :996-1119), la
+        // liste des remboursements (EditListeRemb :1300-1473), les lettres-chèques (EditLettreChq :1475-1885, Solde_Factures :2191-2309), le
+        // virement (cmdImprimer_Click :1897-1956) et le passage en profit (cmdProfit_Click :1987-2113).
+        new DescripteurEcran
+        {
+            Code = "PROC_TROPPERCU", Titre = "Trop-perçus", Sujet = "affaires à rembourser",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher une affaire à rembourser…",
+            Criteres = ["Du", "Au", "Toute la base", "Recherche étendue", "Numéros de facture", "Rompu", "Rompu maximum", "Services", "Utilisateur"],
+            Valider = "Lettres-chèques",
+            Gestes = ["Lettres-chèques", "Virement", "Liste des remboursements", "Passer en profit"],
+            Parametres = [Champ.Texte("Banque de remboursement"), Champ.Texte("N° de la première lettre-chèque")],
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Lettres-chèques"] = "Vous êtes sur le point de lancer l'impression des lettres-chèques pour {lignes}. Voulez-vous continuer ?",
+                ["Virement"] = "Vous allez générer des écritures de virement pour le remboursement de {lignes}. Voulez-vous continuer ?",
+                ["Passer en profit"] = "Confirmez-vous le passage en profit des trop perçus de {lignes} ?",
+            },
+            Rang = 4,
+            Etats = EtatsEcran.Trois("À rembourser", "Bénéficiaire à compléter", "Remboursé"),
+            Groupes = ["Trop-perçus"],
+            Sections =
+            [
+                Marche("Critères", "La période (hier par défaut) porte sur les ventilations, et aussi sur les factures si « Recherche étendue » est " +
+                    "cochée ; « Toute la base » l'ignore ; des numéros de facture (« 650 » devient 26-000650) l'ignorent aussi. Rompu : le trop-perçu " +
+                    "minimum (EXPRESSO_REMBOURSEMENT, sinon GRPAR_ROMPU) ; « Rompu maximum » l'exclut au-delà. Services : ADM, ENDETT, LEGAL, JUDIC, " +
+                    "PROCOLL, RCS (vide : tous). Utilisateur : le login de l'auteur de la dernière facture. Rien n'est lu avant Rechercher.", true,
+                    "Période", "Rompu", "Services", "Utilisateur"),
+                Marche("Remboursement", "Une lettre-chèque PAR affaire cochée, numérotée à partir du compteur de la banque (ou du numéro saisi), dans " +
+                    "l'ordre du greffe (EXPRESSO_LC_ORDRE_NUM) ; ou un virement sans numéro. Chaque affaire reçoit un encaissement négatif et sa " +
+                    "ventilation ; une affaire qui n'a plus de trop-perçu est refusée en rouge, les autres partent.", false,
+                    "Banque de remboursement", "N° de la première lettre-chèque"),
+                Marche("Passage en profit", "Un encaissement « Passage en profit automatique » du mode EXPRESSO_MODE_PAIEMENT_PROFIT, par affaire cochée.",
+                    false, "Mode de profit"),
+            ],
+            Lignes =
+            [
+                Ligne("Affaire 101", "du 02/03/2026 · encaissé 150,00 € · facturé 120,00 € · à rembourser 30,00 € · M. ALPHA Jean", "Trop-perçus", "AFaire"),
+                Ligne("Affaire 102", "du 03/03/2026 · encaissé 80,00 € · facturé 55,40 € · à rembourser 24,60 € · Mme BETA Anne", "Trop-perçus", "AFaire"),
+                Ligne("Affaire 103", "du 04/03/2026 · encaissé 40,00 € · facturé 30,00 € · à rembourser 10,00 € · sans nom", "Trop-perçus", "EnCours"),
+                Ligne("Affaire 104", "du 05/03/2026 · encaissé 300,00 € · facturé 250,00 € · à rembourser 50,00 € · SCP GAMMA", "Trop-perçus", "AFaire"),
+                Ligne("Affaire 105", "du 06/03/2026 · encaissé 20,00 € · facturé 12,00 € · à rembourser 8,00 € · M. DELTA Paul", "Trop-perçus", "AFaire"),
+                Ligne("Affaire 106", "du 07/03/2026 · encaissé 60,00 € · facturé 0,00 € · à rembourser 60,00 € · sans nom", "Trop-perçus", "EnCours"),
+            ],
+        },
+
+        // COMPTES DES MANDATAIRES (frmCpteMandataires.frm) : la liste des tiers payeurs principaux et de leurs comptes PC (m_RemplirLsv :1088-1225),
+        // « Imprimer » (cmdImprimer_Click :522-553, m_RemplirCrystal :555-847 : Expresso_CpteMandataire.rpt) et « Imprimer la sélection »
+        // (cmdImpSelect_Click :885-1032, le tableau Word des payeurs cochés).
+        new DescripteurEcran
+        {
+            Code = "PROC_CPTEMANDATAIRE", Titre = "Comptes des mandataires", Sujet = "tiers payeurs",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un tiers payeur…",
+            Criteres = ["Arrêté au", "Clôture des PC"],
+            Valider = "Imprimer",
+            Gestes = ["Imprimer", "Imprimer la sélection"],
+            // RIG v2 imprime le compte de tout payeur coché, quel que soit son solde (cmdImprimer_Click :522-553) : un payeur créditeur (Validee) se
+            // coche aussi. Sans cette ligne, sa case restait grisée (capture du 11/12/2026, base de dev : TPG, seul payeur à comptes PC, créditeur).
+            EtatsGestes = new Dictionary<string, string[]>
+            {
+                ["Imprimer"] = ["AFaire", "EnCours", "Validee"], ["Imprimer la sélection"] = ["AFaire", "EnCours", "Validee"],
+            },
+            Parametres = [Champ.Case("Avec lettre"), Champ.Case("Débiteurs seulement"), Champ.Case("Hors rompu"), Champ.Montant("Seuil")],
+            Rang = 3,
+            Etats = EtatsEcran.Trois("Débiteur", "Soldé", "Créditeur"),
+            Groupes = ["Tiers payeurs"],
+            Sections =
+            [
+                Marche("Critères", "L'arrêté : le dernier jour du mois précédent par défaut. La clôture des PC : vide (toutes), « clôturées » ou « ouvertes ». " +
+                    "Un payeur principal par ligne : ses comptes PC, le facturé, l'encaissé, le solde, les émoluments HT et les débours.", true,
+                    "Arrêté au", "Clôture des PC"),
+                Marche("Imprimer", "Le compte de chaque payeur coché (Expresso_CpteMandataire.rpt), un compte PC par ligne, dans la file des éditions. " +
+                    "« Débiteurs seulement » ne garde que les comptes débiteurs ; « Hors rompu » écarte les soldes sous le rompu du greffe ; « Seuil » ne " +
+                    "garde que les soldes sous le seuil.", true, "Avec lettre", "Débiteurs seulement", "Hors rompu", "Seuil"),
+            ],
+            Lignes =
+            [
+                Ligne("MAND1", "Maître Alpha · 3 comptes PC · facturé 1 200,00 € · encaissé 1 000,00 € · solde -200,00 €", "Tiers payeurs", "AFaire"),
+                Ligne("MAND2", "SCP Bêta · 5 comptes PC · facturé 800,00 € · encaissé 800,00 € · solde 0,00 €", "Tiers payeurs", "EnCours"),
+                Ligne("MAND3", "Maître Gamma · 2 comptes PC · facturé 150,00 € · encaissé 300,00 € · solde 150,00 €", "Tiers payeurs", "Validee"),
+                Ligne("MAND4", "SELARL Delta · 1 compte PC · facturé 60,00 € · encaissé 0,00 € · solde -60,00 €", "Tiers payeurs", "AFaire"),
+                Ligne("TPG", "Trésor public · 12 comptes PC · facturé 2 400,00 € · encaissé 2 400,00 € · solde 0,00 €", "Tiers payeurs", "EnCours"),
+                Ligne("MAND5", "Maître Epsilon · 4 comptes PC · facturé 90,00 € · encaissé 120,00 € · solde 30,00 €", "Tiers payeurs", "Validee"),
+            ],
+        },
+
+        // CENTRALISATION DES AVOCATS (FrmCentralisationCOmpteAvocat.frm) : le paramétrage (Form_Activate :905-993), « Valider la période »
+        // (cmdValPer_Click :764-857 : le solde du compte central dans CLIENT_SOLDE), « Imprimer » le mois (cmdImprimer_Click :387-435,
+        // m_Remplir_Crystal :437-598) et « Visualiser la période » (cmdVisuPeriode_Click :863-903, m_Remplir_Crystal_periode :600-762).
+        new DescripteurEcran
+        {
+            Code = "PROC_CENTRAVOC", Titre = "Centralisation des avocats", Sujet = "factures des avocats",
+            Forme = FormeEcran.Etat,
+            Parametres = [Champ.Texte("Période"), Champ.Texte("Avocat"), Champ.Date("Du"), Champ.Date("Au"), Champ.Case("Détail par avocat")],
+            Colonnes = ["Date", "Avocat", "Facture", "Libellé", Champ.Montant("Frais de greffe"), Champ.Montant("TVA"), Champ.Montant("Débours"), Champ.Montant("Total TTC")],
+            Gestes = ["Valider la période", "Imprimer", "Visualiser la période"],
+            Confirmations = new Dictionary<string, string> { ["Valider la période"] = "Vous êtes sur le point de valider le mois choisi. Confirmez-vous cette validation ?" },
+            Recherche = "Rechercher une facture, un avocat…",
+            Criteres = ["Période", "Avocat"],
+            Valider = "Imprimer",
+            Rang = 6,
+            Etats = EtatsEcran.Trois("Encaissement", "Période ouverte", "Période validée"),
+            Groupes = ["Avocats"],
+            Sections =
+            [
+                Marche("Critères", "La période : un mois (mm/aaaa), celui qui suit la dernière période validée par défaut. L'avocat : son abrégé (vide : " +
+                    "tous les avocats, groupe AV, hors compte central GRPAR_CENTRALISATION_COMPTE).", true, "Période", "Avocat"),
+                Marche("Valider la période", "Demande le droit comptable (EXPCOMPTA). Le mois doit être terminé, pas déjà validé, et le précédent " +
+                    "validé ; le solde du compte central (dernier solde + provisions + encaissements des avocats - factures) s'écrit au 1er du mois suivant.",
+                    false, "Droit comptable", "Solde"),
+                Marche("Imprimer", "Le compte de centralisation du mois (ou, case cochée, le sous-compte de chaque avocat) dans la file des éditions ; " +
+                    "« Visualiser la période » : du « Du » au « Au ».", true, "Période", "Du", "Au"),
+            ],
+            Lignes =
+            [
+                Ligne("Facture 26-000101", "le 02/03/2026 · AVALPHA · Maître Alpha · 120,00 € TTC", "Avocats", "EnCours") with
+                    { Valeurs = ["02/03/2026", "AVALPHA", "26-000101", "Dépôt d'actes", "80.00", "16.00", "24.00", "120.00"] },
+                Ligne("Facture 26-000102", "le 03/03/2026 · AVBETA · Maître Bêta · 60,00 € TTC", "Avocats", "EnCours") with
+                    { Valeurs = ["03/03/2026", "AVBETA", "26-000102", "Extrait Kbis", "50.00", "10.00", "0.00", "60.00"] },
+                Ligne("Facture 26-000103", "le 05/03/2026 · AVALPHA · Maître Alpha · 36,00 € TTC", "Avocats", "EnCours") with
+                    { Valeurs = ["05/03/2026", "AVALPHA", "26-000103", "Copie", "30.00", "6.00", "0.00", "36.00"] },
+                Ligne("Facture 26-000077", "le 12/02/2026 · AVGAMMA · Maître Gamma · 90,00 € TTC", "Avocats", "Validee") with
+                    { Valeurs = ["12/02/2026", "AVGAMMA", "26-000077", "Dépôt d'actes", "60.00", "12.00", "18.00", "90.00"] },
+                Ligne("Encaissement de AVDELTA", "le 09/03/2026 · AVDELTA · Maître Delta · Encaissement CH n°0001234 · 24,00 €", "Avocats", "AFaire") with
+                    { Valeurs = ["09/03/2026", "AVDELTA", "", "Encaissement CH n°0001234", "0.00", "0.00", "0.00", "24.00"] },
+                Ligne("Facture 26-000078", "le 20/02/2026 · AVBETA · Maître Bêta · 48,00 € TTC", "Avocats", "Validee") with
+                    { Valeurs = ["20/02/2026", "AVBETA", "26-000078", "Extrait Kbis", "40.00", "8.00", "0.00", "48.00"] },
             ],
         },
     ];

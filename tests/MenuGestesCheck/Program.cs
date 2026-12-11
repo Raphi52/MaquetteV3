@@ -306,6 +306,12 @@ sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMAS
 sansFiche = [.. sansFiche, "PROC_RELCPTEPC", "PROC_PCCHANGEPYEUR", "PROC_RECAPPCPYEUR", "PROC_PCREPART", "PROC_CREANCECTRL", "PROC_CREANCESREEDIT"];
 // Et les lettres-chèques des notifications (frmEditionNotification.frm, menus Expresso EDNOTIF et EDNOTIFEDI, frmLeft.frm:764-773).
 sansFiche = [.. sansFiche, "PROC_EDNOTIF"];
+// De même les fenêtres clients du lot 45 du plan-0b5d53ce (11/12/2026, Pont/EcransGeneres/ExpressoClients.cs) : les menus Expresso CLIDIVERS
+// (frmLeft.frm:684, frmGestClienDivers.frm), CLIPROVI (:578, FrmAddProviCliCmpte.frm), TROPPERCU (:754, frmGestTropPercus.frm), CPTEMANDATAIRE (:806,
+// frmCpteMandataires.frm) et CENTRAVOC (:948, FrmCentralisationCOmpteAvocat.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 11/12/2026).
+sansFiche = [.. sansFiche, "PROC_CLIDIVERS", "PROC_CLIPROVI", "PROC_TROPPERCU", "PROC_CPTEMANDATAIRE", "PROC_CENTRAVOC"];
+// Et les onglets « Stats globales » et « Stats de création » de frmGestClienDivers.frm (SSTab1) avec l'export de sa liste : PROC_CLIDIVSTATS.
+sansFiche = [.. sansFiche, "PROC_CLIDIVSTATS"];
 // De même la comptabilité générale et la TVA d'Expresso (lot 23 du plan-0b5d53ce, 10/12/2026) : les menus « compta » de frmLeft.frm:1067-1133
 // (CPTPLAN frmComptaPlan.frm, COMPTA_JOURNAUX frmComptaListeJournaux.frm, COMPTA_EXERCICE FrmComptaExercice1.frm, COMPTA_ECRITURES
 // frmComptaEcritures.frm, PASSAGE_COMPTA FrmComptaPAssageEnCompta.frm, ETAT_RAPPROCHEMENT frmComptaRapproch.frm, EDITION frmComptaEdition.frm,

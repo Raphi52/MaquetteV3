@@ -1,0 +1,100 @@
+# Les gestes de EcrivainStatistiquesClientsDivers (« Statistiques des clients divers », PROC_CLIDIVSTATS), sur PROC_CLIDIVSTATS.sql. Source :
+# frmGestClienDivers.frm (cmdStats_Click :2527-2547, cmdExporter_Click :1504-1578, cmdFusionStats_Click :1683-1880, SupprimerClientDivers
+# :3890-3905). Chaque refus a son jumeau accepté ; un refus n'écrit rien (le banc relit les lignes et le journal). Les Id des lignes : C- un
+# client de la recherche, D- un groupe de doublons, I- un inutilisé, S- un client sans mouvement, U- un créateur.
+#
+# 1. « Informations générales » (le bouton « Raffraichir », sans ligne cochée) : les nombres de toute la base du banc, qui varient d'un jeu à
+#    l'autre -- leur forme seule.
+geste: Ajouter Informations générales
+resultat: fait
+contient: Nombre de clients divers :
+contient: · dont actifs :
+contient: · Dernier ID en base :
+---
+# 2. Aucune ligne cochée (:1696-1699). Jumeau accepté : bloc 4.
+geste: Agir Export excel
+ids:
+resultat: refuse
+message: Aucun client n'est selectionné dans la liste. L'opération est annulée.
+---
+# 3. Une ligne de créateur ne s'exporte pas : en rouge. Jumeau accepté : bloc 4.
+geste: Agir Export excel
+ids: U-1
+resultat: refuse
+message: Seul un client s'exporte : cette ligne n'est pas un client divers.
+erreur: ligne U-1 = Seul un client s'exporte : cette ligne n'est pas un client divers.
+---
+# 4. « Export excel » (cmdExporter_Click :1504-1578) de DI45S01 et DI45S02, avec une ligne de doublons cochée par erreur : le classeur des deux
+#    clients aux 11 colonnes de RIG v2, par nom puis abrégé ; la ligne de doublons en rouge. Rien n'est écrit en base.
+geste: Agir Export excel
+ids: C-2545602, C-2545601, D-2545601+2545602
+resultat: fait
+message: « Clients divers » : 2 clients, classeur enregistré sur le poste (Clients-divers.xlsx). 1 ligne en rouge, non traitée.
+erreur: ligne D-2545601+2545602 = Seul un client s'exporte : cette ligne n'est pas un client divers.
+fichier: Clients-divers.xlsx
+feuilles : Resultat, Total
+Resultat!1 : Clients divers
+Resultat!3 : Abrégé | Civilité | Prénom | Nom | Adresse | CP | Ville | Utilisateur | Date création | Boite interne | eMail
+Resultat!4 : DI45S01 | M. | Paul | STATQCINQ | 12 rue Stat 45 / 38000 GRENOBLE | 38000 | GRENOBLE |  | 02/11/2026 10:00 |  | paul@stat45.example
+Resultat!5 : DI45S02 | M. | Paul | STATQCINQ | 12 rue Stat 45 / 38000 GRENOBLE | 38000 | GRENOBLE |  | 03/11/2026 10:00
+Resultat!6 : Total |  |  |  |  |  |  |  |  |  | =SUBTOTAL(103,Tableau1[eMail])
+Resultat : volets figés en B4
+Resultat : tableau Tableau1 A3:K6, ligne de total
+Total : tableau croisé Tableau croisé dynamique1 en A3:C20, source Resultat!A3:K5
+---
+# 5. « Fusionner » une ligne d'inutilisé : en rouge (seuls les doublons se fusionnent). Jumeau accepté : bloc 7.
+geste: Agir Fusionner
+ids: I-2545606
+resultat: refuse
+message: Seul un groupe de la liste « Doublons » se fusionne.
+erreur: ligne I-2545606 = Seul un groupe de la liste « Doublons » se fusionne.
+---
+# 6. Un groupe dont les clients ne sont plus dans la base (:1777-1784, « Incohérence dans le nombre de duplications trouvées ») : en rouge.
+#    Jumeau accepté : bloc 7.
+geste: Agir Fusionner
+ids: D-2545698+2545699
+resultat: refuse
+message: Incohérence dans le nombre de duplications trouvées : un client du groupe n'est plus un client divers. Relancez la recherche.
+erreur: ligne D-2545698+2545699 = Incohérence dans le nombre de duplications trouvées : un client du groupe n'est plus un client divers. Relancez la recherche.
+---
+# 7. « Fusionner » le groupe DI45S01-S03 (cmdFusionStats_Click :1701-1786) : DI45S01, le plus ancien, est gardé ; son lien d'adresse en double ne
+#    garde que le plus récent (:1729-1738) ; DI45S02 et DI45S03 lui sont fusionnés (FusionClientDivers) puis supprimés. Le groupe incohérent du
+#    bloc 6, coché avec lui, reste en rouge ; le bon est écrit.
+geste: Agir Fusionner
+ids: D-2545601+2545601+2545602+2545603, D-2545698+2545699
+resultat: fait
+message: La fusion de clients s'est correctement terminée. 2 ligne(s) client ont été supprimée(s). 1 ligne en rouge, non traitée.
+erreur: ligne D-2545698+2545699 = Incohérence dans le nombre de duplications trouvées : un client du groupe n'est plus un client divers. Relancez la recherche.
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id IN (2545602, 2545603) => 0
+controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient IN (2545602, 2545603) => 0
+controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545601 => 1
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545601 AND Statut = 'A' => 1
+---
+# 8. « Supprimer » DI45S07, que cite une ventilation : la V3 recontrôle sous verrou, en rouge. Jumeau accepté : bloc 9.
+geste: Agir Supprimer
+ids: I-2545607
+resultat: refuse
+message: Ce client n'est plus inutilisé (une ligne le cite depuis la recherche) ou n'est plus dans la base : il n'est pas supprimé.
+erreur: ligne I-2545607 = Ce client n'est plus inutilisé (une ligne le cite depuis la recherche) ou n'est plus dans la base : il n'est pas supprimé.
+---
+# 9. « Supprimer » l'inutilisé DI45S06 (:1788-1836, SupprimerClientDivers :3890-3905) : ses liens d'adresse, puis le client.
+geste: Agir Supprimer
+ids: I-2545606
+resultat: fait
+message: La suppression de clients s'est correctement terminée. 1 ligne(s) client ont été supprimée(s).
+controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545606 => 0
+controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545606 => 0
+---
+# 10. « Mettre en sommeil » une ligne de la recherche des clients : en rouge. Jumeau accepté : bloc 11.
+geste: Agir Mettre en sommeil
+ids: C-2545601
+resultat: refuse
+message: Seul un client de la liste « Sans mouvement » se met en sommeil.
+erreur: ligne C-2545601 = Seul un client de la liste « Sans mouvement » se met en sommeil.
+---
+# 11. « Mettre en sommeil » DI45S08, sans mouvement (:1838-1876) : CLIEN_STATUT = 'S'.
+geste: Agir Mettre en sommeil
+ids: S-2545608
+resultat: fait
+message: La mise en sommeil des clients sélectionnés s'est correctement terminée. 1 client a été mis en sommeil.
+controle: SELECT Statut FROM rec.Client WHERE Id = 2545608 => S

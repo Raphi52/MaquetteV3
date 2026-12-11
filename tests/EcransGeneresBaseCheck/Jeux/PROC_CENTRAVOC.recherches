@@ -1,0 +1,9 @@
+# Les recherches de LecteurCentralisationAvocats sur PROC_TROPPERCU.sql. 1. L'avocat AV45B (cboAvocat) en mars 2020 : sa facture seule.
+critere: Période = 03/2020
+critere: Avocat = AV45B
+lignes:
+Facture 20-AV45-002 | le 12/03/2020 · AV45B · ME Bruno BETA45 · 60,00 € TTC | Avocats | EnCours | []
+---
+# 2. Avril 2020 : aucun mouvement. Jumeau : bloc 1 (mars).
+critere: Période = 04/2020
+lignes:

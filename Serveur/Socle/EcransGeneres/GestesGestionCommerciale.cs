@@ -501,7 +501,7 @@ internal static class GestesGestionCommerciale
     }
 
     /// <summary>Le mode saisi et son type (MODE_PAIEMENT utilisable en saisie, m_cboInit FSE:1377-1398 ; RecupTypePaiement :1416-1432).</summary>
-    private static async Task<(string? Mode, string? Type)> ModeAsync(GesteEnCours geste, string saisi, CancellationToken ct)
+    internal static async Task<(string? Mode, string? Type)> ModeAsync(GesteEnCours geste, string saisi, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) R_MODEPAIEME_VALEUR, R_MODEPAIEME_TYPE FROM v2.MODE_PAIEMENT
@@ -529,7 +529,7 @@ internal static class GestesGestionCommerciale
     /// <summary>m_TesterDate (FSE:2479-2524), sur la date <paramref name="date"/> : rien à contrôler le jour même ; sinon pas après aujourd'hui, pas
     /// avant le mois qui suit la dernière période de TVA validée, pas avant le dernier relevé validé d'un client ventilé. L'erreur va au champ
     /// <paramref name="champ"/>.</summary>
-    private static async Task<ChampEnErreur?> TesterDateAsync(GesteEnCours geste, DateTime date, IEnumerable<int> clients, string champ, CancellationToken ct)
+    internal static async Task<ChampEnErreur?> TesterDateAsync(GesteEnCours geste, DateTime date, IEnumerable<int> clients, string champ, CancellationToken ct)
     {
         if (date.Date == geste.Maintenant.Date) return null;
         if (date.Date > geste.Maintenant.Date) return new ChampEnErreur(champ, "La date de l'encaissement ne peut être supérieure à la date du jour.");
