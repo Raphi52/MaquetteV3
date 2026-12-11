@@ -61,8 +61,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      B0003), le dépôt d'actes 52 quand un évènement est « objet du dépôt » (R_CODEEVENEM_OBJET_DEPOT : DOMID et CESM ne le sont pas -- 10
 ///      sur 381 et 5 sur 151 avec un 52 dans RIG_DEV ; DSTE 833 sur 867, TSSEP 391 sur 392, CAPI 370 sur 374, DISS 1 207 sur 1 207 le sont) ;
 ///      RCREJ en plus pour la réponse à une réclamation (facture 26-018563 : 24-RCREJ x 4) ;
-///   8. l'annonce BODACC (4RBOD, conditionnelle ; « Sans annonce BODACC ») : le type du premier évènement publiable (B0003, catégorie MODIF ;
-///      aucune pour un DOMID seul) -- BodaccV2.PreparerAsync.
+///   8. l'annonce BODACC (4RBOD, conditionnelle) : décidée par RIG v2 selon l'inscrit PM quand il le fait (PublicationAsync, 11/12/2026 :
+///      jamais pour BODACC_PUBLIER 0, 2 ou 3 ; pour 6, associé unique dirigeant, seulement si un évènement saisi est publié pour un associé
+///      unique, ULT_GESTBTNBOD.cs:41-78), sinon par la case « Sans annonce BODACC » de l'agent (BODACC_PUBLIER 1) ; le type du premier
+///      évènement publiable (B0003, catégorie MODIF ; aucune pour un DOMID seul) -- BodaccV2.PreparerAsync.
 ///
 /// CE QUE LA VALIDATION ÉCRIT (4R1, 4RBOD, 9VAL_RCS ; colonnes et valeurs des MB1 lues) :
 ///   - les numéros : arrivée RA1 (seulement si la demande n'a pas d'action), chronologique RC1 (l'inscription, la mention), dépôt RD1 (s'il y a
@@ -132,7 +134,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// des phrases DIRI de RIG v2 (la V3 : les partants, les changements de fonction, le nouveau) ; avec une DENO, le nom commercial de
 /// l'établissement principal dans l'annonce (PublierNomComm, ULT_GERBODIMR.cls:2928-2943 : seulement si la formalité saisit l'établissement
 /// principal, 1 DENO seule sur 46 ; aucun dans les annonces 742313, 741895 et 740442) ; au refus, la notification ARECLARET_33_IMP
-/// (rang 2, 739 refus) et la copie CFE ARECLARET_34_IMP (30).
+/// (rang 2, 739 refus) et la copie CFE ARECLARET_34_IMP (30) ; l'annonce d'une société dispensée (BODACC_PUBLIER 6) sans évènement publié
+/// pour un associé unique, que l'agent de RIG v2 publie en décochant la case que ULT_GESTBTNBOD.cs a cochée (elle ne la repose qu'au
+/// changement des évènements, :44-46) : 16 MB1 sur 980 dans RIG_DEV (R4 de lot44-bodacc6.txt) ; la V3 suit la règle (PublicationAsync).
 /// </summary>
 internal sealed class EcrivainModificationRcs : IEcrivainEcran
 {
@@ -617,9 +621,15 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         }
         // Le dépôt d'actes (2RDAS, RD1, article 52, certificat CDAS) : quand un évènement est objet du dépôt (voir l'en-tête, 7).
         var depotActes = textes.Any(t => t.ObjetDepot);
-        // L'annonce : le type BODACC du premier évènement publié (DOMID n'en a pas : un DOMID seul n'a pas d'annonce, 0 sur 381).
+        // L'annonce : RIG v2 la décide d'abord selon l'inscrit PM, sans l'agent (PublicationAsync : une société jamais publiée, ou dispensée
+        // sans évènement publié pour un associé unique) ; sinon la case « Sans annonce BODACC ». Puis le type BODACC du premier évènement publié
+        // (DOMID n'en a pas : un DOMID seul n'a pas d'annonce, 0 sur 381).
+        var (publicationImposee, motifPublication) = await PublicationAsync(geste, dossier.Id, [.. codes.Select(c => c.Code)], ct);
+        var publier = publicationImposee ?? !Coche(S(EditionsRcsV2.Etape, SansBodacc));
+        if (motifPublication is not null)
+            geste.Calculer($"{(publier ? "Annonce BODACC posée" : "Sans annonce BODACC")}, comme RIG v2 : {motifPublication}.");
         BodaccV2.Annonce? annonce = null;
-        if (!Coche(S(EditionsRcsV2.Etape, SansBodacc)) && codes.FirstOrDefault(c => c.Descriptif is not null) is { Code: { } premierPublie })
+        if (publier && codes.FirstOrDefault(c => c.Descriptif is not null) is { Code: { } premierPublie })
         {
             var (preparee, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier.Entite, premierPublie, ct);
             if (preparee is null) return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansBodacc, refusBodacc!));
@@ -667,7 +677,9 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
             ["DPTRC_NUM_DEPOT"] = numDepot, ["DPTRC_DATE"] = jour, ["DPTRC_CATEGORIE_DEPOT"] = "A", ["DPTRC_NUMERISE"] = false,
             ["DPTRC_SAISIE_SIMPLIFIEE"] = true, ["DPTRC_ENVOI_INPI"] = demande.Inpi, ["DPTRC_GRATUIT"] = demande.Inpi, ["DPTRC_ETAT_INFO"] = "1",
             ["DPTRC_ETAT_VAX"] = "0101", ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
-            ["DPTRC_SANS_BODACC"] = annonce is null,
+            // #SANS_BODACC est une case du moteur, pas une colonne (ULT_GERBODIMR.cls:4108-4128) : le dépôt d'une MB1 garde le défaut 0
+            // (DEPOT_RCS.sql:21), avec ou sans annonce (D2628600015 DENO et D2604900964 DISS+DSTE sans annonce : 0 ; R2 de lot44-bodacc6.txt).
+            ["DPTRC_SANS_BODACC"] = false,
         }, ct);
         int idAction;
         if (demande.IdAction is { } actionExistante)
@@ -972,7 +984,8 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                       $"évènement{(codes.Count > 1 ? "s" : "")} " +
                       $"{string.Join(", ", codes.Select(c => c.Code))} ({string.Join(" ; ", faits)}) ; {facture.Message()} ; éditions mises dans la file : " +
                       $"{(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
-                      $"{(annonce is null ? "sans annonce BODACC" : BodaccV2.Message(annonce))}. {NonRepris}";
+                      $"{(annonce is null ? "sans annonce BODACC" : BodaccV2.Message(annonce))}" +
+                      $"{(motifPublication is null ? "" : $" ({motifPublication})")}. {NonRepris}";
         if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
@@ -1360,6 +1373,67 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
             SELECT TOP (1) INSPM_ID_INSPM, ISNULL(INSPM_DENOMINATION_USAGE, '') FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM
             """, ct, new SqlParameter("@d", dossier));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : (null, "");
+    }
+
+    /// <summary>
+    /// L'annonce que RIG v2 décide SANS l'agent, d'après l'inscrit PM du dossier (INSCRIT_PM.INSPM_BODACC_PUBLIER : 0 jamais, 1 toujours,
+    /// 2 indéterminé, 3 indéterminé si associé unique, 6 selon le code évènement -- ULT_CPETIOT\modFctGenerales.bas:77-81) :
+    ///   - 1 : null, la case « Sans annonce BODACC » de l'agent décide (CCSansBodacc, ULT_GERBODIMR.cls:4108-4128) ;
+    ///   - 6 (associé unique dirigeant, dispensé de publication : NormeCfeV2016-02\XSD\PersonneMorale.cs:494-495) : la case est posée par
+    ///     ULT_RCS_ADMIN_NET\ULT\ULTG\ULT_GESTBTNBOD.cs:41-78 -- décochée (#SANS_BODACC 0, annonce) si un évènement saisi a
+    ///     CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE = 1, cochée (1, pas d'annonce) sinon ; celle de l'agent ne compte pas ;
+    ///   - toute autre valeur (0, 2, 3) : pas d'annonce (BodaccPublier, ULT_GERBODIMR.cls:244-251 et :355-360 ; IsPubliable :4131-4138 : seuls
+    ///     1 et 6 sont publiables ; la valeur initiale aussi, la même ici puisque la V3 ne modifie pas BODACC_PUBLIER).
+    /// Sans inscrit PM, sans la colonne ou à NULL (RIG_DEV n'en a pas : NOT NULL, défaut 2, INSCRIT_PM.sql:43), la case de l'agent décide. Sans
+    /// la colonne R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE, aucun évènement n'est publié pour un associé unique (son défaut 0, CODE_EVENEMENT_RCS.sql:106).
+    /// MESURÉ dans RIG_DEV (MB1 validées depuis 2025, chef687-rigdev\lot44-bodacc6.txt, 11/12/2026) : aucun des 7 codes de la V3 n'est publié
+    /// pour un associé unique (R0 : 21 autres codes le sont) ; à BODACC_PUBLIER 6, 964 demandes sur 980 sont sans annonce (R1, hors DOMID
+    /// jamais publiée : CESM 78/78, CESM+DISS+DSTE 565/565, DISS+DSTE 70/70, DISS 1/1, TSSEP 132/137, CAPI 57/59, DSTE 54/62, DENO 7/8) ; les
+    /// 16 autres ont une annonce que la règle n'explique pas (R4 : D2528200885, D2521001362, D2523901016, D2507601065…) ; hors 6, les 30 sans
+    /// annonce sont à 1 (R2 : la case de l'agent -- CAPI 9, CESM+DISS+DSTE 2, DSTE 14, TSSEP 5).
+    /// fix-ok: cause mesurée -- la V3 décidait l'annonce par la seule case de l'agent (« publie par défaut ») et ne lisait ni BODACC_PUBLIER
+    /// ni R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE (git grep vide le 11/12/2026) : les 565 CESM+DISS+DSTE dispensées auraient eu une annonce et la taxe 833.
+    /// </summary>
+    private static async Task<(bool? Publier, string? Motif)> PublicationAsync(GesteEnCours geste, int dossier, IReadOnlyList<string> codes, CancellationToken ct)
+    {
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_BODACC_PUBLIER", ct)) return (null, null);
+        string? valeur;
+        // CONVERT : tinyint dans RIG_DEV, varchar(1) dans une base où la V3 l'a ajoutée.
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) RTRIM(CONVERT(varchar(3), INSPM_BODACC_PUBLIER)) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = @d ORDER BY INSPM_ID_INSPM
+            """, ct, new SqlParameter("@d", dossier)))
+            valeur = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
+        const string Dispensee = "société dispensée de publication (associé unique dirigeant, BODACC_PUBLIER 6)";
+        switch (valeur)
+        {
+            case null or "" or "1":
+                return (null, null);
+            case "6":
+                var publies = new List<string>();
+                if (codes.Count > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE", ct))
+                {
+                    var parametres = codes.Select((c, i) => new SqlParameter($"@c{i}", c)).ToArray();
+                    await using var r = await geste.LireAsync($"""
+                        SELECT RTRIM(R_CODEEVENEM_VALEUR) FROM v2.CODE_EVENEMENT_RCS
+                        WHERE R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE = 1 AND R_CODEEVENEM_VALEUR IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
+                        """, ct, parametres);
+                    while (await r.ReadAsync(ct)) publies.Add(r.GetString(0));
+                }
+                // Dans l'ordre de saisie (celui de l'inscription), comme le parcourt ULT_GESTBTNBOD.
+                publies = [.. codes.Where(publies.Contains)];
+                return publies.Count > 0
+                    ? (true, $"{Dispensee}, mais {string.Join(", ", publies)} {(publies.Count > 1 ? "sont publiés" : "est publié")} pour un associé unique : " +
+                             $"la case « {SansBodacc} » ne compte pas")
+                    : (false, $"{Dispensee} et aucun évènement saisi ({string.Join(", ", codes)}) publié pour un associé unique");
+            default:
+                return (false, $"société {valeur switch
+                {
+                    "0" => "jamais publiée au BODACC",
+                    "2" => "à la publication indéterminée",
+                    "3" => "à la publication indéterminée si associé unique",
+                    _ => "qui n'est pas publiable",
+                }} (BODACC_PUBLIER {valeur})");
+        }
     }
 
     /// <summary>Vrai si le journal d'annonces légales <paramref name="code"/> existe dans RIG v2 (JOURNAL_ANNONCES, R_JOURNALANN_VALEUR).</summary>

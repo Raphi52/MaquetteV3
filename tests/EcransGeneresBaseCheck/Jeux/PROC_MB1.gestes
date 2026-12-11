@@ -207,6 +207,53 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 contient: Facture prévue : 3 articles, 166,71
 ---
+# LOT 44 -- l'annonce d'une société DISPENSÉE de publication (INSCRIT_PM.BODACC_PUBLIER 6, associé unique dirigeant), décidée par RIG v2 et
+# non par l'agent (ULT_GESTBTNBOD.cs:41-78). Aucun évènement saisi n'est publié pour un associé unique (CESM : R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE
+# 0, comme dans RIG_DEV) : pas d'annonce, la case « Sans annonce BODACC » vide -- 2 articles, 50,71 TTC, comme la CESM D2607601747 de RIG_DEV
+# (R.M. MACONNERIE, BODACC_PUBLIER 6, facture 26-018047 : 26-RCMPM + 26-44, sans annonce ; et les 78 CESM seules à BODACC_PUBLIER 6 sur 78,
+# lot44-bodacc6.txt R1). Jumeau : la même CESM d'une société publiée (BODACC_PUBLIER 1), « Vérifier » ci-dessus : 3 articles, 166,71.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001008
+valeur: Dossier RCS › Numéro de gestion = 2022 B 03204
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Sans annonce BODACC, comme RIG v2 : société dispensée de publication (associé unique dirigeant, BODACC_PUBLIER 6) et aucun évènement saisi (CESM) publié pour un associé unique.
+contient: Facture prévue : 2 articles, 50,71
+---
+# LOT 44 -- la même société dispensée, avec un évènement publié pour un associé unique : RIG v2 décoche « Sans annonce BODACC » (#SANS_BODACC
+# 0, ULT_GESTBTNBOD.cs:58-63) ; l'annonce est posée, la case cochée ne compte pas -- 4 articles, 173,97 TTC (26-RCMPM, 26-44, 833, 26-52). AU
+# BANC SEULEMENT, CAPI porte R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE 1 (PROC_MB1.sql : aucun des 7 codes de la V3 ne l'a dans RIG_DEV). Jumeau :
+# une société publiée (BODACC_PUBLIER 1) garde sa case, « Vérifier » d'un transfert sans annonce BODACC ci-dessus : 3 articles, 57,97.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001008
+valeur: Dossier RCS › Numéro de gestion = 2022 B 03204
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Capital › Nouveau capital = 2000
+valeur: Éditions › Sans annonce BODACC = true
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Annonce BODACC posée, comme RIG v2 : société dispensée de publication (associé unique dirigeant, BODACC_PUBLIER 6), mais CAPI est publié pour un associé unique : la case « Sans annonce BODACC » ne compte pas.
+contient: Facture prévue : 4 articles, 173,97
+---
+# LOT 44 -- une société que l'inscrit ne publie jamais (BODACC_PUBLIER 0) : pas d'annonce, la case vide (BodaccPublier, ULT_GERBODIMR.cls:
+# 244-251 et :355-360 ; IsPubliable :4131-4138 : seuls 1 et 6 sont publiables) -- 2 articles, 50,71. Jumeau : BODACC_PUBLIER 1, la CESM
+# publiée ci-dessus.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001008
+valeur: Dossier RCS › Numéro de gestion = 2022 B 03205
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Sans annonce BODACC, comme RIG v2 : société jamais publiée au BODACC (BODACC_PUBLIER 0).
+contient: Facture prévue : 2 articles, 50,71
+---
 # DISS : le journal d'annonces légales est un code de JOURNAL_ANNONCES, sa date de parution n'est pas après le jour, la liquidation chez le
 # liquidateur en exige un -- trois champs rouges à la fois (jumeaux : AF.FR, le 02/12/2026, au siège, Apres).
 geste: Creer
