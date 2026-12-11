@@ -815,6 +815,74 @@
 .rig-alerte--lien:hover .rig-alerte__vers,
 .rig-alerte--lien:focus-visible .rig-alerte__vers { opacity: 1; }
 
+/* ---------- LE FONCTIONNEMENT DES QUATRE ROSES (11/12/2026, /draft conv-2474) ----------
+   Chaque theme rose a, en plus de ses couleurs (rig-charte.css), sa facon de marquer
+   l'onglet actif du menu (« Tout » / « Favoris »), la ligne d'alerte survolee et les
+   ronds de compte (« A traiter », « Mes taches du jour », widgets metier). Le rond garde
+   la teinte de son PALIER (vide, bas, moyen, haut) : seule sa forme change. */
+
+/* BARBIE : onglet actif en PILULE BLANCHE a texte fuchsia, survol teinte de rose,
+   ronds pleins (la regle commune). */
+[data-rig-theme="barbie"] .rig-menu__onglets,
+[data-rig-theme="barbie"] .rig-menu__onglet { border-radius: 999px; }
+[data-rig-theme="barbie"] .rig-menu__onglets { background: rgba(255, 255, 255, .14); }
+[data-rig-theme="barbie"] .rig-menu__onglet--actif { background: #FFFFFF; color: #B0136B; }
+[data-rig-theme="barbie"] .rig-menu__onglet--actif .rig-menu__onglet-compte { color: #B0136B; }
+[data-rig-theme="barbie"] .rig-menu__onglet--actif::after { background: transparent; }
+[data-rig-theme="barbie"] .rig-alerte--lien:hover,
+[data-rig-theme="barbie"] .rig-alerte--lien:focus-visible { background: rgba(224, 22, 122, .10); }
+
+/* PETALE POUDRE : onglet actif marque d'un TRAIT rose a gauche sur fond petale,
+   survol en fond petale, ronds en CONTOUR de la teinte du palier sur blanc. Les onglets
+   et la recherche du menu reposent sur le blush de la page, pas sur un gris. */
+[data-rig-theme="petale"] .rig-menu { --rig-menu-champ: #FAF1F2; }
+[data-rig-theme="petale"] .rig-menu__onglets { background: #FAF1F2; }
+[data-rig-theme="petale"] .rig-menu__onglet--actif {
+  background: #FBE6EC; color: #A63E66; border-radius: 4px;
+  box-shadow: inset 3px 0 0 #C2577E;
+}
+[data-rig-theme="petale"] .rig-menu__onglet--actif::after { background: transparent; }
+[data-rig-theme="petale"] .rig-alerte--lien:hover,
+[data-rig-theme="petale"] .rig-alerte--lien:focus-visible { background: #FDF0F4; }
+[data-rig-theme="petale"] .rig-alerte__compte { background: var(--rig-surface); color: var(--rig-texte-3); box-shadow: inset 0 0 0 1.5px currentColor; }
+[data-rig-theme="petale"] .rig-alerte__compte--vide  { background: var(--rig-surface); color: var(--rig-palier-vide); }
+[data-rig-theme="petale"] .rig-alerte__compte--bas   { background: var(--rig-surface); color: var(--rig-palier-bas); }
+[data-rig-theme="petale"] .rig-alerte__compte--moyen { background: var(--rig-surface); color: var(--rig-palier-moyen); }
+[data-rig-theme="petale"] .rig-alerte__compte--haut  { background: var(--rig-surface); color: var(--rig-palier-haut); }
+
+/* ROSE ET NOIR : onglet actif en TEXTE shocking souligne (le trait commun, sans pilule
+   ni fond d'onglets), survol marque d'un FILET shocking a gauche, ronds NOIRS au chiffre
+   de la teinte du palier. */
+[data-rig-theme="rosenoir"] .rig-menu__onglets { background: none; box-shadow: none; }
+[data-rig-theme="rosenoir"] .rig-menu__onglet--actif { background: none; color: #FF2D87; }
+[data-rig-theme="rosenoir"] .rig-menu__onglet--actif .rig-menu__onglet-compte { color: #FF8FC0; }
+[data-rig-theme="rosenoir"] .rig-menu__onglet--actif::after { width: 28px; }
+[data-rig-theme="rosenoir"] .rig-alerte--lien:hover,
+[data-rig-theme="rosenoir"] .rig-alerte--lien:focus-visible { background: none; box-shadow: inset 3px 0 0 #FF2D87; }
+[data-rig-theme="rosenoir"] .rig-alerte--lien:hover .rig-alerte__titre,
+[data-rig-theme="rosenoir"] .rig-alerte--lien:focus-visible .rig-alerte__titre { font-weight: 600; }
+[data-rig-theme="rosenoir"] .rig-alerte__compte { background: #111111; color: #F5F5F5; }
+[data-rig-theme="rosenoir"] .rig-alerte__compte--vide  { background: #111111; color: var(--rig-palier-vide); }
+[data-rig-theme="rosenoir"] .rig-alerte__compte--bas   { background: #111111; color: #C8C8D0; }
+[data-rig-theme="rosenoir"] .rig-alerte__compte--moyen { background: #111111; color: var(--rig-palier-moyen); }
+[data-rig-theme="rosenoir"] .rig-alerte__compte--haut  { background: #111111; color: var(--rig-palier-haut); }
+
+/* NUIT FRAMBOISE : onglet actif en PILULE rose translucide cernee de rose, survol en
+   voile rose, ronds TRANSLUCIDES de la teinte du palier, chiffre de la meme teinte. */
+[data-rig-theme="framboise"] .rig-menu__onglets,
+[data-rig-theme="framboise"] .rig-menu__onglet { border-radius: 999px; }
+[data-rig-theme="framboise"] .rig-menu__onglet--actif {
+  background: rgba(255, 111, 177, .16); color: #FFD1E6;
+  box-shadow: inset 0 0 0 1px rgba(255, 111, 177, .55);
+}
+[data-rig-theme="framboise"] .rig-menu__onglet--actif::after { background: transparent; }
+[data-rig-theme="framboise"] .rig-alerte--lien:hover,
+[data-rig-theme="framboise"] .rig-alerte--lien:focus-visible { background: rgba(255, 111, 177, .08); }
+[data-rig-theme="framboise"] .rig-alerte__compte--vide  { background: color-mix(in srgb, var(--rig-palier-vide) 22%, transparent);  color: var(--rig-palier-vide); }
+[data-rig-theme="framboise"] .rig-alerte__compte--bas   { background: color-mix(in srgb, var(--rig-palier-bas) 22%, transparent);   color: var(--rig-palier-bas); }
+[data-rig-theme="framboise"] .rig-alerte__compte--moyen { background: color-mix(in srgb, var(--rig-palier-moyen) 22%, transparent); color: var(--rig-palier-moyen); }
+[data-rig-theme="framboise"] .rig-alerte__compte--haut  { background: color-mix(in srgb, var(--rig-palier-haut) 22%, transparent);  color: var(--rig-palier-haut); }
+
 /* ---------- Visionneuse documentaire (esprit VGED) ---------- */
 .rig-vged {
   /* Elle commence SOUS le bandeau, comme les ecrans de procedure : partir de

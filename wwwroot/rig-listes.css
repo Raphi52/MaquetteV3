@@ -13,8 +13,9 @@
    charte (rig-charte.css) ; les TEINTES de classement (natures, etats, segments, avatars) n'existent
    pas dans la charte : elles sont declarees ICI, par theme, sous --rig-liste-*. Une teinte a trois
    valeurs : le point (et le segment, la barre), le fond d'une pastille, le texte d'une pastille.
-   Le sombre (theme par defaut, comme dans la charte) les eclaircit ; les quatre themes a fond clair
-   (clair, violet, orange, argile) partagent les valeurs du jour de la maquette.
+   Le sombre (theme par defaut, comme dans la charte) les eclaircit, et Nuit framboise, sombre aussi,
+   les reprend de :root ; les themes a fond clair (clair, violet, orange, argile, barbie, petale,
+   rosenoir) partagent les valeurs du jour de la maquette.
    ============================================================ */
 
 :root,
@@ -41,7 +42,10 @@
 [data-rig-theme="clair"],
 [data-rig-theme="violet"],
 [data-rig-theme="orange"],
-[data-rig-theme="argile"] {
+[data-rig-theme="argile"],
+[data-rig-theme="barbie"],
+[data-rig-theme="petale"],
+[data-rig-theme="rosenoir"] {
   --rig-liste-bleu: #2563EB;    --rig-liste-bleu-fond: rgba(59, 130, 246, .10);   --rig-liste-bleu-texte: #1D4ED8;
   --rig-liste-orange: #F97316;  --rig-liste-orange-fond: rgba(249, 115, 22, .12); --rig-liste-orange-texte: #C2410C;
   --rig-liste-ardoise: #64748B; --rig-liste-ardoise-fond: rgba(100, 116, 139, .13); --rig-liste-ardoise-texte: #475569;

@@ -16,7 +16,8 @@ public sealed record ThemeRig(string Code, string Libelle, string Fond);
 /// Les themes proposes dans Reglages &gt; Affichage. Une seule liste fait foi :
 /// la liste deroulante, le fond de la fenetre et le banc CharteCheck la lisent,
 /// et chaque entree a son bloc <c>[data-rig-theme="code"]</c> dans rig-charte.css.
-/// Les trois derniers viennent des maquettes jointes le 18/11/2026.
+/// Violet, orange et argile viennent des maquettes jointes le 18/11/2026 ; les
+/// quatre roses, du /draft « theme girly rose » du 11/12/2026 (conv-2474).
 /// </summary>
 public static class ThemesRig
 {
@@ -24,11 +25,15 @@ public static class ThemesRig
 
     public static readonly IReadOnlyList<ThemeRig> Tous =
     [
-        new("clair",  "Clair",            "#EEF0F4"),
-        new("sombre", "Sombre",           "#1E1E1E"),
-        new("violet", "Violet pilules",   "#F3F4F8"),
-        new("orange", "Noir et orange",   "#EFEFF0"),
-        new("argile", "Argile et corail", "#E6E1DB"),
+        new("clair",     "Clair",            "#EEF0F4"),
+        new("sombre",    "Sombre",           "#1E1E1E"),
+        new("violet",    "Violet pilules",   "#F3F4F8"),
+        new("orange",    "Noir et orange",   "#EFEFF0"),
+        new("argile",    "Argile et corail", "#E6E1DB"),
+        new("barbie",    "Barbie",           "#FFF0F7"),
+        new("petale",    "Pétale poudré",    "#FAF1F2"),
+        new("rosenoir",  "Rose et noir",     "#F6EFF0"),
+        new("framboise", "Nuit framboise",   "#221A1F"),
     ];
 
     /// <summary>Le theme d'un code ; un code inconnu ou vide rend le clair.</summary>

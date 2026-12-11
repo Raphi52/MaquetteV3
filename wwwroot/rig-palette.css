@@ -15,7 +15,9 @@
   padding: 9vh 24px 24px;
   background: rgba(21, 23, 31, .30);
 }
-[data-rig-theme="sombre"] .rig-palette__voile { background: rgba(0, 0, 0, .58); }
+/* Les themes a fond SOMBRE (sombre, framboise) : voile plus dense, vert eclairci, ombre plus forte. */
+[data-rig-theme="sombre"] .rig-palette__voile,
+[data-rig-theme="framboise"] .rig-palette__voile { background: rgba(0, 0, 0, .58); }
 
 .rig-palette {
   --rig-palette-choisi: color-mix(in srgb, var(--rig-or) 16%, transparent);
@@ -275,7 +277,8 @@
   box-shadow: none;
   color: #2F8A60;
 }
-[data-rig-theme="sombre"] .rig-palette__etat--ok { color: #5CCB95; }
+[data-rig-theme="sombre"] .rig-palette__etat--ok,
+[data-rig-theme="framboise"] .rig-palette__etat--ok { color: #5CCB95; }
 .rig-palette__vers {
   width: 22px;
   height: 22px;
@@ -428,7 +431,8 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   cursor: default;
   box-shadow: 0 18px 44px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .12);
 }
-[data-rig-theme="sombre"] .rig-palette--ancree { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .40); }
+[data-rig-theme="sombre"] .rig-palette--ancree,
+[data-rig-theme="framboise"] .rig-palette--ancree { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .40); }
 
 /* « Ouvrir en page » : le lien dans la saisie de la palette. */
 .rig-palette__enpage {

@@ -34,7 +34,7 @@ public sealed record PaletteLanceur(string Fond, string Surface, string Bord, st
 
     /// <summary>
     /// Le theme de l'agent : celui de ses reglages (accueil.json, propriete « Theme » ; fichier de RIGV3_ETAT s'il est
-    /// pose, sinon %APPDATA%\RigV3\accueil.json, comme AccueilEtat.Chemin), « sombre » -> sombre, tout autre -> clair.
+    /// pose, sinon %APPDATA%\RigV3\accueil.json, comme AccueilEtat.Chemin), « sombre » ou « framboise » -> sombre, tout autre -> clair.
     /// <paramref name="force"/> (« clair » / « sombre ») passe devant.
     /// </summary>
     public static PaletteLanceur DeLAgent(string? force)
@@ -55,7 +55,8 @@ public sealed record PaletteLanceur(string Fond, string Surface, string Bord, st
                 code = null;   // reglages illisibles : le theme par defaut de RIG, le clair
             }
         }
-        return code == "sombre" ? Sombre : Clair;
+        // Nuit framboise (11/12/2026) est l'autre theme a fond sombre : sa boite reste sombre.
+        return code is "sombre" or "framboise" ? Sombre : Clair;
     }
 }
 

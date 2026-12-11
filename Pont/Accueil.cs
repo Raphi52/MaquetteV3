@@ -1119,8 +1119,9 @@ public sealed class SessionAccueil : IAsyncDisposable
             "Le widget Actualites permet d'ecrire une annonce visible par tout le greffe sur "
             + "son accueil. Utile pour une consigne du jour ou une indisponibilite : elle "
             + "s'affiche jusqu'a sa date de fin."),
-        new("AFFICHAGE","clair-sombre", "violet", "Cinq themes",        "choix retenu",
-            "Clair, sombre, violet pilules, noir et orange ou argile et corail : le theme se "
+        new("AFFICHAGE","clair-sombre", "violet", "Neuf themes",        "choix retenu",
+            "Clair, sombre, violet pilules, noir et orange, argile et corail, et quatre roses "
+            + "(Barbie, petale poudre, rose et noir, nuit framboise) : le theme se "
             + "choisit dans la liste des reglages de l'entete. Le choix est retenu poste par "
             + "poste et reapplique au prochain demarrage.")
     ];
