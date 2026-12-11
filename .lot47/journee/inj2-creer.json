@@ -1,0 +1,41 @@
+{
+ "requete": {
+  "type": "Agir",
+  "nom": "Générer les injonctions",
+  "ids": [
+   "dossier:214724"
+  ],
+  "verifier": false,
+  "valeurs": {
+   "Date du cabinet": "2027-01-14",
+   "Cabinet": "CJDIV",
+   "Heure d'appel": "09:30",
+   "Type de classement": "CJ",
+   "Juge": "NARDI",
+   "Greffier": "BERGER",
+   "Date prévue": "2027-01-14",
+   "Type du cabinet à créer": "CX"
+  }
+ },
+ "http": 200,
+ "resultat": {
+  "fait": true,
+  "message": "Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP01724 · cabinet CX du 14/01/2027 à 09:30 (créé) · ordonnance « Ord. injonction DCA V2 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": false,
+  "avertissement": false,
+  "ids": [
+   "500487"
+  ],
+  "fichier": {
+   "nom": "Injonctions traitées le 11-12-2026 17-18-16 par ADMINISTRATEUR.doc",
+   "contenu": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\paperw16838\\paperh11906\\landscape\\margl720\\margr720\\fs20{\\header\\pard\\qc\\b\\ul RECAPITULATIF DES INJONCTIONS DU 11/12/2026\\ul0\\b0\\par}\\pard\\par\\par\\par\\trowd\\trgaph70\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx2600\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx5200\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx7800\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx10400\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx13000\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx15600\\pard\\intbl\\qc\\b Num\\u233?ro d'instance\\b0\\cell\\pard\\intbl\\qc\\b Num\\u233?ro de gestion\\b0\\cell\\pard\\intbl\\qc\\b Num\\u233?ro de Siren\\b0\\cell\\pard\\intbl\\qc\\b D\\u233?signation\\b0\\cell\\pard\\intbl\\qc\\b Date cl\\u244?ture exercice(s)\\b0\\cell\\pard\\intbl\\qc\\b Num\\u233?ro facture\\b0\\cell\\row\\trowd\\trgaph70\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx2600\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx5200\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx7800\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx10400\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx13000\\clbrdrt\\brdrs\\clbrdrl\\brdrs\\clbrdrb\\brdrs\\clbrdrr\\brdrs\\cellx15600\\pard\\intbl 2026OP01724\\cell\\pard\\intbl 2026B00898\\cell\\pard\\intbl 290129204\\cell\\pard\\intbl LOT29 TRANSFERT CONFORME\\cell\\pard\\intbl 31/12/2024\\cell\\pard\\intbl \\cell\\row\\pard\\par}",
+   "enBase64": false
+  },
+  "propositions": {},
+  "remplacements": {},
+  "editions": [],
+  "ouvrir": null
+ }
+}

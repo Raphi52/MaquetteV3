@@ -1,0 +1,78 @@
+{
+ "requete": {
+  "type": "Creer",
+  "ids": [],
+  "verifier": false,
+  "valeurs": {
+   "Dossier RCS › Numéro de gestion": "2023B02258",
+   "Exercices › Date de clôture": "2024-12-31",
+   "Exercices › Date d'arrivée": "2026-12-11"
+  }
+ },
+ "http": 200,
+ "resultat": {
+  "fait": true,
+  "message": "Dépôt des comptes annuels B2026/004617 enregistré dans la base du greffe pour Pacificstep (2023 B 02258), exercice clos le 31/12/2024, arrivée 26r019795 ; facture n°V3-26-000080 de 43,84 € TTC (dont TVA 2,23 €) pour le nouveau client divers PM Pacificstep, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, KBis ; annonce BODACC C0331 à envoyer.",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": false,
+  "avertissement": false,
+  "ids": [
+   "7084290"
+  ],
+  "fichier": null,
+  "propositions": {},
+  "remplacements": {},
+  "editions": [
+   {
+    "document": "lettre d'envoi formalité RCS",
+    "destinataire": "Pacificstep",
+    "file": "AMIDCA",
+    "etat": "à générer",
+    "idEdition": 4454554,
+    "produite": false
+   },
+   {
+    "document": "Facture",
+    "destinataire": "Pacificstep",
+    "file": "AMIDCA",
+    "etat": "à générer",
+    "idEdition": 4454555,
+    "produite": false
+   },
+   {
+    "document": "Certificat de dépôt des comptes",
+    "destinataire": "Pacificstep",
+    "file": "AMIDCA",
+    "etat": "à générer",
+    "idEdition": 4454556,
+    "produite": false
+   },
+   {
+    "document": "Bordereau de numérisation",
+    "destinataire": "Document interne",
+    "file": "",
+    "etat": "à générer",
+    "idEdition": 4454557,
+    "produite": false
+   },
+   {
+    "document": "Bordereau du mandataire",
+    "destinataire": "Document interne",
+    "file": "",
+    "etat": "à générer",
+    "idEdition": 4454558,
+    "produite": false
+   },
+   {
+    "document": "KBis",
+    "destinataire": "Document interne",
+    "file": "",
+    "etat": "à générer",
+    "idEdition": 4454559,
+    "produite": false
+   }
+  ],
+  "ouvrir": null
+ }
+}

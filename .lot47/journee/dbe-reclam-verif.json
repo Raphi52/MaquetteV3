@@ -1,0 +1,33 @@
+{
+ "requete": {
+  "type": "Creer",
+  "ids": [],
+  "verifier": true,
+  "valeurs": {
+   "Entreprise › Entreprise": "2023B02273",
+   "Actes › Date d'arrivée": "2026-12-11",
+   "Actes › Date de dépôt": "2026-12-11",
+   "Actes › Code événement": "BENM",
+   "Acte déposé › Acte": "BEN",
+   "Acte déposé › Date de l'acte": "2026-12-10",
+   "Facturation › Ajout frais réclamation": "oui"
+  }
+ },
+ "http": 200,
+ "resultat": {
+  "fait": false,
+  "message": "Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 9 articles, 52,40 € TTC dont 7,75 € de TVA, pour le nouveau client divers PM Matières Grises (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": true,
+  "avertissement": false,
+  "ids": [],
+  "fichier": null,
+  "propositions": {
+   "Facturation › Articles": "26-BENMOD · Dépôt modificatif ou complémentaire relatif au bénéficiaire… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : 2023B02273 Matières Grises\n↳ 26-84-2 · Déclaration modificative ou complémentaire à la déclaration… · 28,17 € HT · TVA 20 % · 33,80 € TTC\n822 · TAXES INPI (Dépôt Modifications) · 0,00 € HT · TVA 0 % · 5,90 € TTC\n18-DASBENREC · Mise en réclamation d'un dépôt d'acte des bénéficiaires eff… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : 2023B02273 Matières Grises\n↳ 18-102 · Délivrance des copies de bordereaux d'inscription et des ac… · 1,18 € HT · TVA 20 % · 1,42 € TTC\n↳ 18-10 · Visa, cote et paraphe des livres. · 2,35 € HT · TVA 20 % · 2,82 € TTC\n↳ 18-100 · Rédaction de la déclaration de créance et certificat consta… · 2,35 € HT · TVA 20 % · 2,82 € TTC\n↳ 18-103 · Copie certifiée conforme. · 2,35 € HT · TVA 20 % · 2,82 € TTC\n↳ 18-104 · Les émoluments alloués aux greffiers sont égaux à ceux prév… · 2,35 € HT · TVA 20 % · 2,82 € TTC"
+  },
+  "remplacements": {},
+  "editions": [],
+  "ouvrir": null
+ }
+}

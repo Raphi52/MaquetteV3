@@ -1,0 +1,15 @@
+== relance-1 : 1 ligne(s) RIG v2, 1 ligne(s) V3
+-- ligne 1
+   RLCRC_NUM_ORDRE                    v2='1'                                                              v3='1'
+   RLCRC_AUTEUR                       v2='3'                                                              v3='3'
+   RLCRC_INTERVENANT                  v2='1'                                                              v3='1'
+   RLCRC_TYPE_RELANCE                 v2='S'                                                              v3='S'
+   RLCRC_FACTURE                      v2='False'                                                          v3='False'
+!! mois_limite                        v2='1'                                                              v3='0'
+   RLCRC_ID_INSTN                     v2='None'                                                           v3='None'
+   DLGRC_ETAT_DILIGENCE               v2='1'                                                              v3='1'
+   DLGRC_NATURE_DILIGENCE             v2='SDCA'                                                           v3='SDCA'
+   DLGRC_ORIGINE_INFO                 v2='G'                                                              v3='G'
+   DLGRC_MOTIF_DILIGENCE              v2='NP'                                                             v3='NP'
+!! DLGRC_ETAT_EDI                     v2='4'                                                              v3='1'
+   EXRCC_DEPOSE                       v2='False'                                                          v3='False'

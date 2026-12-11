@@ -1,0 +1,34 @@
+Lot 47 -- 11/12/2026 18:4x -- comparaison des ecritures V3 a des lignes REELLES de RIG_DEV (copie locale rigv3_rep_RIGDEV_20261204_110028, dbo,
+echantillon : 1125 factures, 200 BODACC_RCS_XML), et au code de RIG v2 qui les ecrit. Lecture seule.
+
+1. FACTURE AVEC FRAIS DE RECLAMATION
+   RIG v2 (RIG_DEV) : les 2 seules factures DCA de l'echantillon avec frais de reclamation
+     20-035168 (D2019100752, SARL LANA)  : 18-DCA + composition | 18-RCDCAREC 0.00 "le 09/07/2020" | 18-1 1.18 HT (titre 18-RCDCAREC) | 801 1.05 HT (titre 18-RCDCAREC)
+     20-053749 (D2029600556, UBILINK)    : 18-DCA + composition | 18-RCDCAREC 0.00 "le 22/10/2020" | 18-1 1.18 HT (titre 18-RCDCAREC) | 801 1.05 HT (titre 18-RCDCAREC)
+   V3 V3-26-000082 (D2634500027, ISOPRO) : 26-DCA + composition | 26-RCDCAREC 0.00 "le 11/12/2026" |                                   | 801 1.05 HT (titre 26-RCDCAREC)
+   IDENTIQUE : titre de reclamation a 0, son commentaire "le jj/mm/aaaa" (date de la reclamation), le 801 rattache au titre, la composition du DCA.
+   ECART : le "-1" (Acte de greffe) que RIG v2 facturait en 2020. Le code actuel de RIG v2 ne l'ajoute plus :
+     ReclamationRefusAFacturer.Articles (Outils\DLL\RigMetier\ActionRcs\ReclamationRefusAFacturer.cs:158-185) = RCDCAREC + 801 (LS) / 902 (demat) ;
+     FacturationDca.GetArticlesReclamation (Outils\DLL\RigMetier\DCA\FacturationDca.cs:403-417) = RCDCAREC + courrier ;
+     le titre 26-RCDCAREC (TI, ARTCL_ID 7675) n'a AUCUNE composition dans ARTICLE_COMPOSITION (Facture.cs:1031-1041 n'ajoute donc rien) ;
+     MAJFO_RECLAM_CODE_ARTICLE_NEW = "-" dans RIG_DEV (ULT_7FACTRECLM.cs:136-141, fiche 685 : frais de reclamation a zero dans la lettre).
+   => la V3 suit le code actuel de RIG v2 ; le 18-1 de 2020 vient d'une version anterieure (historique git de RIG v2 : depuis 2025-09-23 seulement).
+      A trancher par une facture 2026 de la vraie RIG_DEV (Q1 de requetes-rigdev.sql).
+
+2. FACTURE AVEC FRAIS DE REFUS : aucune ligne 26/21/18-RCDCARET dans l'echantillon (0 facture). Verifie contre le code seulement :
+   V3-26-000079 : 26-RCDCARET 0.00 "le 11/12/2026" + 804 (titre 26-RCDCARET), RRAFA 209 etat O mode LS
+   = ReclamationRefusAFacturer.cs:187-204 (RCDCARET + 804 en LS, reporterFraisEnvoiRefus : DCA_REFUS_NON_FACTURE_SANS_FRAIS_ENVOI absent de RIG_DEV -> "0").
+
+3. DETAIL BODACC (BODACC_RCS_XML) : l'echantillon n'a que des MOD (200 lignes), aucun DCA. Verifie colonne par colonne contre
+   ActionRcs.AddBodaccDCA (Outils\DLL\RigMetier\ActionRcs\ActionRcs.cs:333-351) sur les dossiers 196174 (Pacificstep) et 192305 (ISOPRO) :
+     STATUT_RCS = TypeRcs.Lettre B ............................ V3 B            OK
+     DENOMINATION_USAGE = INSPM (Left 200) .................... V3 Pacificstep / ISOPRO = INSCRIT_PM   OK
+     FORME_JURIDIQUE_UTI = INSPM .............................. V3 AS = INSCRIT_PM   OK
+     SIGLE = INSPM ............................................ V3 NULL = INSCRIT_PM NULL   OK
+     ID_ADRBS_SP = EtablissementReferent (FT 14179) ........... V3 NULL ; aucun ETABLISSEMENT pour ces 2 dossiers -> referent nul   OK
+     DESCRIPTIF = seulement si confidentiel / simplifie ....... V3 NULL (depot non confidentiel)   OK
+     OPPOSITIONS = "." ........................................ V3 "."   OK
+     BODACC_CATEGORIE = CODE_EVENEMENT_RCS.CATEGORIE_PM (DCA) . V3 DCA   OK
+     DATE_CLOTURE = date de cloture ........................... V3 2024-12-31   OK
+     CODE_GREFFE = _codeGreffe ................................ V3 9995 (= BODACC de RIG_DEV, deja compare)   OK
+     les autres colonnes : non posees par RIG v2 (commentees ActionRcs.cs:353-) ; V3 : NULL, VARIABLE/RADIATION a 0 (bit NOT NULL).

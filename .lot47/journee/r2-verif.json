@@ -1,0 +1,32 @@
+{
+ "requete": {
+  "type": "Creer",
+  "ids": [],
+  "verifier": true,
+  "valeurs": {
+   "Dossier RCS › Numéro de gestion": "2020B00354",
+   "Exercices › Date de clôture": "2025-09-30",
+   "Exercices › Date d'arrivée": "2026-12-11",
+   "Réclamation ou refus › Décision": "Refuser",
+   "Réclamation ou refus › Code du motif": "9LIB",
+   "Réclamation ou refus › Motif": "Comptes annuels incomplets : annexe absente."
+  }
+ },
+ "http": 200,
+ "resultat": {
+  "fait": false,
+  "message": "Vérification : les contrôles de RIG v2 passent, rien n'est écrit.",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": true,
+  "avertissement": false,
+  "ids": [],
+  "fichier": null,
+  "propositions": {
+   "Éditions › Tableau des éditions": "[\n{\"id\":\"LOT1_ARECLARET_8_IMP\",\"code\":\"LOT1_ARECLARET_8_IMP\",\"Document\":\"Courrier retour DCA\",\"Destinataire\":\"InfraS\",\"propose\":\"InfraS\",\"Envoi\":\"immédiate\",\"Imprimer\":\"oui\"}\n]"
+  },
+  "remplacements": {},
+  "editions": [],
+  "ouvrir": null
+ }
+}

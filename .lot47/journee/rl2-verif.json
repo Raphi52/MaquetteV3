@@ -1,0 +1,26 @@
+{
+ "requete": {
+  "type": "Agir",
+  "nom": "Valider",
+  "ids": [
+   "dossier:214724"
+  ],
+  "verifier": true,
+  "valeurs": {}
+ },
+ "http": 200,
+ "resultat": {
+  "fait": false,
+  "message": "Vérification : les contrôles de RIG v2 passent, rien n'est écrit.",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": true,
+  "avertissement": false,
+  "ids": [],
+  "fichier": null,
+  "propositions": {},
+  "remplacements": {},
+  "editions": [],
+  "ouvrir": null
+ }
+}

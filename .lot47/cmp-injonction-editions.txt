@@ -1,0 +1,32 @@
+== editions-injonction : 3 ligne(s) RIG v2, 1 ligne(s) V3
+-- ligne 1
+!! DMNED_ID_DMNED                     v2='4408822'                                                        v3='4454588'
+!! DMNED_CODE_ENTITE_SOURCE           v2='EVT_PROC'                                                       v3='DECI_JUDICIAIRE'
+!! DMNED_VALEUR_ID_SOURCE             v2='D9F558C9-029E-49A5-8FB5-0CE1A253F845'                           v3='4BD2331B-18EB-40D8-8CE5-055817329C4D'
+!! DMNED_CODE_ENTITE_DESTINATAIRE     v2='PART_F'                                                         v3='None'
+!! DMNED_VALEUR_ID_DESTINATAIRE       v2='A38940FE-E70D-4981-98C1-4E4AB5F3186E'                           v3='None'
+!! DMNED_NUM_DOCUMENT_EDITION         v2='FA66A86F-96B0-4039-8B59-F731C7DF8F08'                           v3='None'
+!! DMNED_NUM_DOCUMENT_FLUX            v2='875BAFE2-BD58-4DE2-AAE9-BF11ACC8FE95'                           v3='None'
+!! DMNED_ID_DMND                      v2='7006829'                                                        v3='7084301'
+   DMNED_ID_DMNED_REEDITEE            v2='None'                                                           v3='None'
+!! DMNED_IMPRIMANTE                   v2='Grenoble Procedures2'                                           v3='None'
+!! DMNED_TYPE_DESTINATAIRE            v2='ENTITE'                                                         v3='None'
+   DMNED_MEDIA                        v2='IMPR'                                                           v3='IMPR'
+!! DMNED_LOT                          v2='AMIJUD'                                                         v3='None'
+   DMNED_ETAT_EMISSION                v2='N'                                                              v3='N'
+!! DMNED_TYPE_DOCUMENT                v2='NOTIF'                                                          v3='None'
+!! DMNED_PHASE_TRAITEMENT             v2='E'                                                              v3='C'
+!! DMNED_NUM_GROUPE                   v2='A315747F-80E1-414F-82BA-DBC047D2DC6F'                           v3='None'
+   DMNED_NUM_ORDRE_GROUPE             v2='None'                                                           v3='None'
+!! DMNED_UTILISATEUR                  v2='berger'                                                         v3='ADMINISTRATEUR'
+!! DMNED_DATE_PRE_EMISSION            v2='2026-03-06T15:46:13.123'                                        v3='None'
+   DMNED_DATE_PRE_GENERATION          v2='None'                                                           v3='None'
+   DMNED_NOMBRE_EXEMPLAIRE            v2='1'                                                              v3='1'
+!! DMNED_DESIGNATION_DESTINATAIRE     v2='la SARL InfraS'                                                 v3='None'
+Traceback (most recent call last):
+  File "D:\SOurcees\Autowin-OS\.autowin-data\autowin-os\copies-de-taches\run-d80f14cc8481-1\.lot47\cmp.py", line 38, in <module>
+    print(f"{'  ' if va == vb else '!!'} {k:34} v2={str(va)[:60]!r:64} v3={str(vb)[:60]!r}")
+  File "C:\Users\arthur.lepley\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\ufffd' in position 58: character maps to <undefined>

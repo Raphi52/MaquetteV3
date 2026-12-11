@@ -1,0 +1,28 @@
+{
+ "requete": {
+  "type": "Agir",
+  "nom": "Valider",
+  "ids": [
+   "dossier:214724"
+  ],
+  "verifier": false,
+  "valeurs": {}
+ },
+ "http": 200,
+ "resultat": {
+  "fait": true,
+  "message": "Relance 1 faite pour 1 dossier : 1 courrier « Relance Greffe RG DCA SDCA » en file d'édition. Liste des dossiers relancés : « Liste dossiers 1ere relance DCA » (1 exercice).",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": false,
+  "avertissement": false,
+  "ids": [
+   "183733"
+  ],
+  "fichier": null,
+  "propositions": {},
+  "remplacements": {},
+  "editions": [],
+  "ouvrir": null
+ }
+}

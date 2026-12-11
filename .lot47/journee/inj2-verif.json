@@ -1,0 +1,35 @@
+{
+ "requete": {
+  "type": "Agir",
+  "nom": "Générer les injonctions",
+  "ids": [
+   "dossier:214724"
+  ],
+  "verifier": true,
+  "valeurs": {
+   "Date du cabinet": "2027-01-14",
+   "Cabinet": "CJDIV",
+   "Heure d'appel": "09:30",
+   "Type de classement": "CJ",
+   "Juge": "NARDI",
+   "Greffier": "BERGER",
+   "Date prévue": "2027-01-14",
+   "Type du cabinet à créer": "CX"
+  }
+ },
+ "http": 200,
+ "resultat": {
+  "fait": false,
+  "message": "Vérification : les contrôles de RIG v2 passent, rien n'est écrit.",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": true,
+  "avertissement": false,
+  "ids": [],
+  "fichier": null,
+  "propositions": {},
+  "remplacements": {},
+  "editions": [],
+  "ouvrir": null
+ }
+}

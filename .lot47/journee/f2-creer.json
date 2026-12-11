@@ -1,0 +1,78 @@
+{
+ "requete": {
+  "type": "Creer",
+  "ids": [],
+  "verifier": false,
+  "valeurs": {
+   "Dossier RCS › Numéro de gestion": "2023B02697",
+   "Exercices › Date de clôture": "2024-12-31",
+   "Exercices › Date d'arrivée": "2026-12-11"
+  }
+ },
+ "http": 200,
+ "resultat": {
+  "fait": true,
+  "message": "Dépôt des comptes annuels B2026/004616 enregistré dans la base du greffe pour ART'MONIE (2023 B 02697), exercice clos le 31/12/2024, arrivée 26r019794 ; facture n°V3-26-000079 de 50,02 € TTC (dont TVA 3,26 €) pour le client DI00580756, articles 26-DCA, 26-50, 26-2, 26-141, 821, 835, 801, 26-RCDCARET, 804 ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Bordereau de numérisation, Bordereau du mandataire, KBis ; annonce BODACC C0331 à envoyer.",
+  "sansEcrivain": false,
+  "erreurs": [],
+  "controlesPasses": false,
+  "avertissement": false,
+  "ids": [
+   "7084289"
+  ],
+  "fichier": null,
+  "propositions": {},
+  "remplacements": {},
+  "editions": [
+   {
+    "document": "lettre d'envoi formalité RCS",
+    "destinataire": "ART'MONIE",
+    "file": "AMIDCA",
+    "etat": "à générer",
+    "idEdition": 4454548,
+    "produite": false
+   },
+   {
+    "document": "Facture",
+    "destinataire": "ART'MONIE",
+    "file": "AMIDCA",
+    "etat": "à générer",
+    "idEdition": 4454549,
+    "produite": false
+   },
+   {
+    "document": "Certificat de dépôt des comptes",
+    "destinataire": "ART'MONIE",
+    "file": "AMIDCA",
+    "etat": "à générer",
+    "idEdition": 4454550,
+    "produite": false
+   },
+   {
+    "document": "Bordereau de numérisation",
+    "destinataire": "Document interne",
+    "file": "",
+    "etat": "à générer",
+    "idEdition": 4454551,
+    "produite": false
+   },
+   {
+    "document": "Bordereau du mandataire",
+    "destinataire": "Document interne",
+    "file": "",
+    "etat": "à générer",
+    "idEdition": 4454552,
+    "produite": false
+   },
+   {
+    "document": "KBis",
+    "destinataire": "Document interne",
+    "file": "",
+    "etat": "à générer",
+    "idEdition": 4454553,
+    "produite": false
+   }
+  ],
+  "ouvrir": null
+ }
+}

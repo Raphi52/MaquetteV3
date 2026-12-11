@@ -1,0 +1,9 @@
+
+=== EcransGeneresBaseCheck
+    EcransGeneresBaseCheck : VERT
+
+--- Bilan (1 bancs, 219 s)
+  VERT   EcransGeneresBaseCheck 219s
+
+Tous les bancs sont VERTS.
+EXIT=0

@@ -1,0 +1,34 @@
+== V3 : factures avec frais (V3-26-000082 reponse a reclamation ISOPRO ; V3-26-000079 depot apres refus)
+FACTU_NUMERO_FACTURE|FACTU_NUM_DEMANDE|ttc|tva
+--------------------|-----------------|---|---
+V3-26-000079|D2634500029|50.02|3.26
+V3-26-000082|D2634500027|45.10|2.44
+ARTUT_NUMERO_FACTURE|ARTUT_CODE_ARTICLE|ARTUT_QUANTITE|puht|ttc|tva|titre|commentaire
+--------------------|------------------|--------------|----|---|---|-----|-----------
+V3-26-000079|26-DCA|1|.00|.00|0.0|titre|ART'MONIE - 31/12/2024
+V3-26-000079|26-50|1|5.05|6.06|20.0|26-DCA|-
+V3-26-000079|26-2|1|1.03|1.24|20.0|26-DCA|-
+V3-26-000079|26-141|1|4.03|4.84|20.0|26-DCA|-
+V3-26-000079|821|1|.00|5.45|0.0|26-DCA|-
+V3-26-000079|835|1|.00|25.00|0.0|26-DCA|-
+V3-26-000079|801|1|1.05|1.26|20.0|26-DCA|-
+V3-26-000079|26-RCDCARET|1|.00|.00|0.0|titre|le 11/12/2026
+V3-26-000079|804|1|5.15|6.18|20.0|26-RCDCARET|-
+V3-26-000082|26-DCA|1|.00|.00|0.0|titre|ISOPRO - 31/12/2024
+V3-26-000082|26-50|1|5.05|6.06|20.0|26-DCA|-
+V3-26-000082|26-2|1|1.03|1.24|20.0|26-DCA|-
+V3-26-000082|26-141|1|4.03|4.84|20.0|26-DCA|-
+V3-26-000082|821|1|.00|5.45|0.0|26-DCA|-
+V3-26-000082|835|1|.00|25.00|0.0|26-DCA|-
+V3-26-000082|801|1|1.05|1.26|20.0|26-DCA|-
+V3-26-000082|26-RCDCAREC|1|.00|.00|0.0|titre|le 11/12/2026
+V3-26-000082|801|1|1.05|1.26|20.0|26-RCDCAREC|-
+RRAFA_ID_RRAFA|RRAFA_CODE_ETAT|RRAFA_MODE_ENVOI|RRAFA_CODE_PROSS|RRAFA_NUMERO_FACTURE
+--------------|---------------|----------------|----------------|--------------------
+208|N|LS|DCA|V3-26-000082
+209|O|LS|DCA|V3-26-000079
+== V3 : detail BODACC du depot simple (D2634500030, action 1552769) et du depot ISOPRO (D2634500027, action 1552771)
+action|BDCRCX_ID_BDCRC|BDCRCX_ID_BDCRCX|BDCRCX_STATUT_RCS|BDCRCX_DENOMINATION_USAGE|BDCRCX_FORME_JURIDIQUE_UTI|BDCRCX_MONTANT|BDCRCX_MONNAIE|BDCRCX_VARIABLE|BDCRCX_NOM_COMMERCIAL|BDCRCX_SIGLE|BDCRCX_ACTIVITE_DECLAREE|BDCRCX_ID_ADRBS_SP|BDCRCX_SUITE_ADRESSE_SP_X|BDCRCX_BOITE_POSTALE_SP_X|BDCRCX_CEDEX_SP_X|BDCRCX_DIVISION_TERRIT_SP_X|BDCRCX_ID_ADRBS_EP|BDCRCX_SUITE_ADRESSE_EP_X|BDCRCX_BOITE_POSTALE_EP_X|BDCRCX_CEDEX_EP_X|BDCRCX_DIVISION_TERRIT_EP_X|BDCRCX_ID_ADRBS_EC|BDCRCX_SUITE_ADRESSE_EC_X|BDCRCX_BOITE_POSTALE_EC_X|BDCRCX_CEDEX_EC_X|BDCRCX_DIVISION_TERRIT_EC_X|BDCRCX_TYPE_ADRESSE|BDCRCX_PATRONYME|BDCRCX_PRENOMS_ETAT_CIVIL|BDCRCX_NOM_USAGE|BDCRCX_PSEUDONYME|BDCRCX_DESCRIPTIF|BDCRCX_DATE_EFFET|BDCRCX_DATE_DEBUT_ACTIVITE|BDCRCX_RADIATION|BDCRCX_DATE_CESSATION_ACTIVITE|BDCRCX_DATE_RADIATION|BDCRCX_JOURNAL_TITRE|BDCRCX_JOURNAL_DATE|BDCRCX_ORIGINE_FONDS|BDCRCX_OPPOSITIONS|BDCRCX_DECLARATION_CREANCES|BDCRCX_FPOU_PATRONYME|BDCRCX_FPOU_PRENOMS|BDCRCX_FPOU_NOM_USAGE|BDCRCX_TYPE_FORMALITE|BDCRCX_BODACC_CATEGORIE|BDCRCX_DATE_CLOTURE|BDCRCX_CODE_GREFFE
+------|---------------|----------------|-----------------|-------------------------|--------------------------|--------------|--------------|---------------|---------------------|------------|------------------------|------------------|-------------------------|-------------------------|-----------------|---------------------------|------------------|-------------------------|-------------------------|-----------------|---------------------------|------------------|-------------------------|-------------------------|-----------------|---------------------------|-------------------|----------------|-------------------------|----------------|-----------------|-----------------|-----------------|--------------------------|----------------|------------------------------|---------------------|--------------------|-------------------|--------------------|------------------|---------------------------|---------------------|-------------------|---------------------|---------------------|-----------------------|-------------------|------------------
+1552769|746040|1248|B|Pacificstep|AS|NULL|NULL|0|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|0|NULL|NULL|NULL|NULL|NULL|.|NULL|NULL|NULL|NULL|NULL|DCA|2024-12-31 00:00:00.000|9995
+1552771|746042|1250|B|ISOPRO|AS|NULL|NULL|0|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|NULL|0|NULL|NULL|NULL|NULL|NULL|.|NULL|NULL|NULL|NULL|NULL|DCA|2024-12-31 00:00:00.000|9995
