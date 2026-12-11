@@ -602,6 +602,8 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
                 Ligne("Affaire 581230", $"02/12/2026 · dossier 2021B00977 · BÊTA IMMOBILIER · chrono 2026M01851 · MI2 · Greffe du TC de Nanterre · {Euros(3_706)} · facture 26-012901 · BETA · à régler", "Notifications", "AFaire"),
                 Ligne("Affaire 581266", $"02/12/2026 · dossier 2018B00230 · GAMMA DISTRIBUTION · chrono 2026M01860 · MR1 · Greffe du TC de Lyon · {Euros(0)} · facture 26-012955 · GAMMA · gratuite", "Notifications", "EnCours"),
                 Ligne("Affaire 581301", $"02/12/2026 · dossier 2020B01105 · DELTA SERVICES · chrono 2026M01872 · MM2 · Greffe du TC de Grenoble · {Euros(3_706)} · facture 26-013002 · DELTA · réglée", "Notifications", "Validee"),
+                Ligne("Affaire 581342", $"03/12/2026 · dossier 2017B00861 · EPSILON TRANSPORTS · chrono 2026M01890 · MEH · Greffe du TC de Grenoble · {Euros(3_706)} · facture 26-013047 · EPSILON · supprimée", "Notifications", "EnCours"),
+                Ligne("Greffe 3801", $"Greffe du TC de Grenoble · EDI · 3 notifications du 01/12/2026 au 03/12/2026 · {Euros(11_118)} · une lettre-chèque au client DGREFFE · à régler", "Notifications EDI", "AFaire"),
             ],
         },
     ];

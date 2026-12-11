@@ -300,7 +300,7 @@ public static class MenuAccueil
                 new("Suivi des encaissements","les soldes des comptes bancaires",   "PROC_SUIVIENCAISS"),
                 new("Lettres-chèques groupées","rembourser les trop-perçus",        "PROC_LCGROUPEES"),
                 new("LC des clients en compte","rembourser les comptes créditeurs", "PROC_LCCLTCPTE"),
-                new("LC des notifications",   "payer les notifications aux greffes","PROC_EDNOTIF"),
+                new("Lettres-chèques des notifications","payer les notifications aux greffes","PROC_EDNOTIF"),
                 new("Chèques émis",           "les remboursements d'une période",   "PROC_EDCHQEMIS"),
                 new("Chèques émis perdus",    "les lettres-chèques ratées ou perdues","PROC_ENCPERDUS"),
                 new("Banques",                "comptes, modes et lettres-chèques",  "PROC_GESTBANQ")
