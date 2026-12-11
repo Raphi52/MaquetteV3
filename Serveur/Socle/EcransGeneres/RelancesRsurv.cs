@@ -284,15 +284,15 @@ internal static class RelancesRsurv
     /// la page de code du poste, ou il n'est plus de l'ISO-8859-1).
     /// </summary>
     internal static async Task<string?> ListeDossiersAsync(GesteEnCours geste, int idDemandeLot, string numeroLot, string nature, int relance,
-        IReadOnlyList<LigneListe> lignes, CancellationToken ct)
+        IReadOnlyList<LigneListe> lignes, CancellationToken ct, string processus = "RSURV")
     {
         if (lignes.Count == 0 || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null
             || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null) return null;
         var criteres = new Dictionary<string, string>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
             SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
-            WHERE NADIP_NATURE_DILIGENCE = @nature AND NADIP_CODE_PROCESSUS = 'RSURV' AND NADIP_NUM_ORDRE IS NULL
-            """, ct, new SqlParameter("@nature", nature)))
+            WHERE NADIP_NATURE_DILIGENCE = @nature AND NADIP_CODE_PROCESSUS = @processus AND NADIP_NUM_ORDRE IS NULL
+            """, ct, new SqlParameter("@nature", nature), new SqlParameter("@processus", processus)))
             while (await r.ReadAsync(ct)) criteres[FormeLigne.Texte(r, "NADIP_CODE_PARAM")] = FormeLigne.Texte(r, "NADIP_VALEUR_PARAM").Trim();
         string Critere(string code) => criteres.TryGetValue(code, out var v) ? v : "";
         if (Critere("EditionListAspose") != "1" || Critere("CodeParamEditionListAspose").Length == 0) return null;
