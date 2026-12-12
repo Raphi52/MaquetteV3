@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
+using static RigV3.Serveur.Socle.EcransGeneres.DirigeantsV2;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -116,8 +117,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// arrivee, la ligne de la session de l'agent (CreationV2.LigneRapportAsync : ligne 1 du flux EDI « Q » dans RIG_DEV, puis une par
 /// session), close a son etat de sortie (V, N, W ou O).
 ///
-/// LES PERSONNES MORALES (lot 29 du plan-0b5d53ce, 05/12/2026) : un dirigeant personne morale (RDPM_1C, une ligne « fonction ; dénomination ; forme ;
-/// SIREN ; siège ; civilité, nom, prénoms, naissance, lieu, nationalité et domicile du représentant ») s'écrit en DIRIGEANT (personne morale, au siège),
+/// LES PERSONNES MORALES (lot 29 du plan-0b5d53ce, 05/12/2026 ; en grille au lot 56, 12/12/2026 : DirigeantsV2.cs) : un dirigeant personne morale
+/// (RDPM_1C, une ligne de la grille « Dirigeants personnes morales » : fonction, dénomination, forme, SIREN, siège ; son représentant permanent dans
+/// la grille « Représentants permanents ») s'écrit en DIRIGEANT (personne morale, au siège),
 /// DIRIGEANT_PM et REPRESENTANT_PM (rang 1) ; un dirigeant personne morale suffit à la place du premier dirigeant personne physique. Un bénéficiaire
 /// effectif est une personne physique (BENEF_DENOMINATION vide pour les 74 535 bénéficiaires de RIG_DEV : « PM ; ... » est refusé en rouge).
 /// LES MODALITES DE DETENTION (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111, libellés BeHelper.cs:158-185 ; 09/12/2026) : une part par ligne,
@@ -129,11 +131,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// sur 120 modalités, l'indivision sur aucune (299 avant 2025). Schémas : BaseDeDonnées\RigDatabase\dbo\Tables\DIRIGEANT_PM.sql, REPRESENTANT_PM.sql,
 /// BENEFICIAIRE_EFFECTIF.sql, BEN_EFFEC_MODAL_CTRL.sql.
 ///
-/// NON REPRIS (nommes, le message du geste les repete) : la reponse au guichet unique (DEMAT_MAJFO, que le flux INPI de RIG v2 envoie) apres
-/// une validation ou une decision ; le passage CFE (PASSAGE_CFE,
-/// etapes RM0) ; les numeros de piece d'identite des
-/// dirigeants et des representants ; au refus, la copie CFE de la notification (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans
-/// RIG_DEV, sa regle n'est pas lue).
+/// LA RÉPONSE AU GUICHET UNIQUE (lot 56, 12/12/2026) : RIG v2 ne l'écrit pas pendant la formalité. Son service EDI la construit seul
+/// (Edi\DLL\EdiMetier\EdiFluxGenerique\InpiFormalite\InpiFormaFinEdiSortant.cs:155-191) : il choisit chaque demande de l'INPI (DEMAT_LIASSE_CFE
+/// d'origine INPI_FORMA, posée à l'arrivée) VALIDÉE (« V ») ou REFUSÉE (« O ») sans réponse DEMAT_MAJFO, par son action (DMND_ID_ACTRC, de même
+/// code processus que la demande) et l'inscription de cette action (« V » : MAJFO_ID_INSRC), ou le dernier détail de son évènement attendu
+/// (« O » : MAJFO_ID_EVATDT) ; la réclamation (« N ») de même, par InpiFormaReclamEdiSortant.cs. La V3 pose exactement ces données (la demande
+/// V/O/N, son action reprise avec son code et son inscription, l'évènement attendu et son détail) : le service de RIG v2 envoie la réponse.
+/// LE PASSAGE CFE (lot 56, 12/12/2026) : une demande de l'INPI (3 577 des 3 582 B1_C recues depuis 2025) arrive avec son passage CFE, pose par le
+/// flux a l'arrivee (PASSAGE_CFE « J », liasse M0, numero de liaison J..., lie a l'action : ACTION_RCS.ACTRC_ID_PSSCF = rec.ActionRegistre.IdPassageCfe) ;
+/// la validation reprend cette action sans toucher au lien. Mesure sur la copie de dev le 12/12/2026 : 2 327 des 5 739 actions en ont un.
+/// NON REPRIS (nommes, le message du geste les repete) : le passage CFE d'une demande du GUICHET (etapes RM0 : la liasse CFE M0/M2 de RIG v2, ses
+/// INFO_CFE -- signataire, regime fiscal, correspondance -- et son PASSAGE_CFE « G » a emettre en EDI ; leurs ULT sont configurees en base, pas
+/// dans la source) ; les numeros de piece d'identite des dirigeants et des representants ; au refus, la copie CFE de la notification
+/// (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
 /// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
 /// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
 /// Lu dans les sources RIG v2 : la regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant identifie comme une formalite
@@ -258,6 +268,22 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// propriété, nue-propriété ou usufruit ; « Détentions indirectes » jusqu'au 09/12/2026, quand elle ne portait que la part des personnes morales).</summary>
     internal const string ChampDirigeantsPm = "Dirigeants personnes morales", ChampModalitesDetention = "Modalités de détention";
 
+    /// <summary>LES GRILLES (lot 56 du plan-0b5d53ce, 12/12/2026 : TypeChamp.ListeEditable, lues par ListeSaisie.cs) -- les autres dirigeants, les
+    /// dirigeants personnes morales, leurs représentants permanents, les bénéficiaires effectifs et leurs modalités de détention se saisissent une
+    /// ligne par personne (ou par part), une colonne par donnée, au lieu d'une ligne de texte « a ; b ; c ». Les titres des colonnes, au mot près de
+    /// Formalites.cs ; un représentant (REPRESENTANT_PM, rang 1) désigne son dirigeant personne morale par le rang de sa ligne, un bénéficiaire le
+    /// dirigeant qu'il est, une part son bénéficiaire.</summary>
+    internal const string ChampRepresentants = "Représentants permanents", ColonneDirigeant = "Dirigeant n°", ColonneBeneficiaire = "Bénéficiaire n°",
+                          ColonneMode = "Mode", ColonneNature = "Nature", ColonneCapital = "% du capital", ColonneVotes = "% des droits de vote";
+
+    internal static readonly string[] ColonnesAutresDirigeants =
+        [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNaissance, ChampLieu, ChampDepartement, ChampNationalite, ChampDomVoie, ChampDomCp, ChampDomCommune];
+    internal static readonly string[] ColonnesBeneficiaires =
+        [ColonneDirigeant, ChampCivilite, ChampNom, ChampPrenoms, ChampNaissance, ChampLieu, ChampDepartement, ChampNationalite, ChampVoie, ChampCodePostal,
+         ChampCommune, ColonneCapital, ColonneVotes];
+    internal static readonly string[] ColonnesDetentions = [ColonneBeneficiaire, ColonneMode, ColonneNature, ColonneCapital, ColonneVotes];
+
+
     // fix-ok: cause mesurée (lot 29, 05/12/2026) -- DemandeAsync refusait toute demande dont le code n'est pas B1_C (RefusCode générique) : une
     // demande B1_T (Jeux/PROC_IMMAT.sql, demande 1101014) ne pouvait ni s'ouvrir ni contrôler ses champs d'origine (HORS_RESSORT, ETABLISSEMENT ASM et
     // AEPM : aucun champ dans le descripteur, mesuré à 0). Le code B1_T est lu de la demande, la case « transfert » le dit pour une formalité neuve.
@@ -341,7 +367,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         .. new[] { ChampActivite, ChampNaf }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
         .. new[] { ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays,
                    ChampNationalite, ChampDomVoie, ChampDomCp, ChampDomCommune, ChampAutres }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)),
-        GesteEcran.Cle(EtapeDirigeants, ChampDirigeantsPm),
+        GesteEcran.Cle(EtapeDirigeants, ChampDirigeantsPm), GesteEcran.Cle(EtapeDirigeants, ChampRepresentants),
         .. new[] { ChampStatuts, ChampFonds, ChampSouscripteurs }.Select(c => GesteEcran.Cle(EtapeActes, c)),
         GesteEcran.Cle(EtapeExercice, ChampCloture),
         .. new[] { ChampDateEffet, ChampBeneficiaires }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
@@ -362,7 +388,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     // PROC_IMMAT n'est pas dans D:\RigApplication\Source, et aucun appel de régénération du Kbis n'y est une formalité d'immatriculation) ;
     // elle sort de la liste des « non repris » et passe en « à qualifier » (lot 11). Le message du jeu PROC_IMMAT suit.
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
-    internal const string NonRepris = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), " +
+    internal const string NonRepris = "Non repris par la V3 : le passage CFE d'une demande du guichet, " +
                                       "les pièces d'identité des dirigeants et des représentants.";
     /// <summary>Ce qu'un transfert ajoute aux « non repris » (voir LA NOTIFICATION AU GREFFE D'ORIGINE).</summary>
     internal const string NonReprisTransfert = "Pour un transfert, non repris : la notification XML au greffe d'origine (v2.NOTIFICATION_RCS_XML, " +
@@ -384,14 +410,6 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     private sealed record Beneficiaire(int? Dirigeant, string? Civilite, string Nom, string Prenoms, DateTime? Naissance, string? Lieu, string? Departement,
                                        string Nationalite, string? Voie, string? CodePostal, string? Commune, double? Capital, double? Votes);
 
-    /// <summary>Un dirigeant personne morale saisi (RDPM_1C : DIRIGEANT au siège, DIRIGEANT_PM, REPRESENTANT_PM). Son siège : Voie, CodePostal,
-    /// Commune ; son représentant permanent, facultatif (24 des 419 dirigeants personnes morales des B1_C de RIG_DEV depuis 2025 en ont un).</summary>
-    private sealed record DirigeantPm(string Fonction, string Denomination, string Forme, string? Siren, string Voie, string CodePostal, string Commune,
-                                      Representant? Representant);
-
-    /// <summary>Le représentant permanent d'un dirigeant personne morale (REPRESENTANT_PM : son identité et son domicile).</summary>
-    private sealed record Representant(string Civilite, string Nom, string Prenoms, DateTime Naissance, string Lieu, string Nationalite,
-                                       string DomVoie, string DomCp, string DomCommune);
 
     /// <summary>Le mode d'une détention (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111) : directe (DIRECT), en indivision (INDIVI) ou par des
     /// personnes morales (PM).</summary>
@@ -654,10 +672,11 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         // 5. Les dirigeants : une personne physique (RDIR_1S, RDPP_1C, RCJU_1C) et, en plus ou seule, une personne morale (RDPM_1C). Un dirigeant
         //    personne morale suffit : le premier dirigeant personne physique est alors facultatif (une SAS dont le président est une personne morale).
+        //    Les autres dirigeants, les personnes morales et leurs représentants permanents se saisissent en GRILLE, une ligne par personne
+        //    (ListeSaisie.cs, lot 56) ; une ligne fautive met sa grille en rouge, avec son rang et ce qui manque.
         var avertissements = new List<string>();
         var dirigeants = new List<Dirigeant>();
-        var lignesPm = S(EtapeDirigeants, ChampDirigeantsPm).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var sansPp = lignesPm.Length > 0 && new[] { ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNaissance, ChampLieu, ChampDomVoie, ChampDomCp, ChampDomCommune }
+        var sansPp = ListeSaisie.Lire(S(EtapeDirigeants, ChampDirigeantsPm), EtapeDirigeants, ChampDirigeantsPm, []).Count > 0 && new[] { ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNaissance, ChampLieu, ChampDomVoie, ChampDomCp, ChampDomCommune }
             .All(c => S(EtapeDirigeants, c).Length == 0);
         // Obligatoires SANS dirigeant personne morale seulement : le message le dit, et l'écran ne les exige pas (Formalites.cs, « Pas Requis »).
         // fix-ok: EcransGeneresCheck (b) tient pour exigé à l'écran tout champ refusé « est obligatoire. » ; ces champs ne le sont qu'à condition.
@@ -686,211 +705,166 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             dirigeants.Add(new Dirigeant(fonction, civilite, nom.ToUpperInvariant(), prenoms, NulSiVide(S(EtapeDirigeants, ChampNomUsage)), n0, lieu,
                 NulSiVide(S(EtapeDirigeants, ChampDepartement)), S(EtapeDirigeants, ChampPays) is { Length: > 0 } p ? p.ToUpperInvariant() : "FRA",
                 S(EtapeDirigeants, ChampNationalite) is { Length: > 0 } nat ? nat.ToUpperInvariant() : "FRA", domVoie, domCp, domCommune));
-        var ligneAutre = 0;
-        foreach (var ligne in S(EtapeDirigeants, ChampAutres).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        // Les autres dirigeants personnes physiques (RDIR_1S, RDPP_1C), une ligne chacun : tout est obligatoire sauf le département de naissance et
+        // la nationalité (FRA si vide), comme le premier.
+        var lignesAutres = ListeSaisie.Lire(S(EtapeDirigeants, ChampAutres), EtapeDirigeants, ChampAutres, erreurs);
+        foreach (var l in lignesAutres)
         {
-            ligneAutre++;
-            var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
-            DateTime? ne = x.Length > 4 ? Date(x[4]) : null;
-            if (x.Length != 11 || x[0].Length == 0 || x[1].Length == 0 || x[2].Length == 0 || x[3].Length == 0 || ne is null || x[5].Length == 0
-                || x[8].Length == 0 || x[9].Length == 0 || x[10].Length == 0)
+            void RougeAutre(string message) => Rouge(EtapeDirigeants, ChampAutres, $"Ligne {l.Rang} : {message}");
+            var manquants = ColonnesAutresDirigeants.Where(c => c is not (ChampDepartement or ChampNationalite) && l[c].Length == 0).ToList();
+            if (manquants.Count > 0) { RougeAutre(Manquent(manquants)); continue; }
+            var fonctionAutre = l[ChampFonction].ToUpperInvariant();
+            if (await FonctionAsync(geste, fonctionAutre, ct) is null) { RougeAutre($"la fonction « {l[ChampFonction]} » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT)."); continue; }
+            if (ListeSaisie.Date(l[ChampNaissance]) is not { } ne || ne >= jour)
             {
-                Rouge(EtapeDirigeants, ChampAutres, $"Ligne {ligneAutre} illisible : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune », onze parties, toutes sauf le département obligatoires.");
+                RougeAutre($"« {l[ChampNaissance]} » n'est pas une date de naissance (jj/mm/aaaa) antérieure à la date du jour.");
                 continue;
             }
-            if (await FonctionAsync(geste, x[0].ToUpperInvariant(), ct) is null)
-            {
-                Rouge(EtapeDirigeants, ChampAutres, $"Ligne {ligneAutre} : la fonction « {x[0]} » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT).");
-                continue;
-            }
-            if (ne >= jour) { Rouge(EtapeDirigeants, ChampAutres, $"Ligne {ligneAutre} : la date de naissance doit être inférieure à la date du jour."); continue; }
-            dirigeants.Add(new Dirigeant(x[0].ToUpperInvariant(), x[1].ToUpperInvariant(), x[2].ToUpperInvariant(), x[3], null, ne!.Value, x[5],
-                NulSiVide(x[6]), "FRA", x[7].Length > 0 ? x[7].ToUpperInvariant() : "FRA", x[8], x[9], x[10]));
+            dirigeants.Add(new Dirigeant(fonctionAutre, l[ChampCivilite].ToUpperInvariant(), l[ChampNom].ToUpperInvariant(), l[ChampPrenoms], null, ne, l[ChampLieu],
+                NulSiVide(l[ChampDepartement]), "FRA", l[ChampNationalite] is { Length: > 0 } natAutre ? natAutre.ToUpperInvariant() : "FRA",
+                l[ChampDomVoie], l[ChampDomCp], l[ChampDomCommune]));
         }
-        // Les dirigeants personnes morales (RDPM_1C : DIRIGEANT au siège, DIRIGEANT_PM, REPRESENTANT_PM) : « fonction ; dénomination ; forme juridique ;
-        // SIREN ; voie ; code postal ; commune », sept parties, puis, s'il en a un, son représentant permanent : « civilité ; nom ; prénoms ; date de
-        // naissance (aaaa-mm-jj) ; lieu de naissance ; nationalité ; voie, code postal et commune de son domicile » (seize parties en tout). Le SIREN
-        // et la nationalité sont facultatifs ; le SIREN saisi passe la clé. Le représentant est facultatif comme dans RIG v2 (24 des 419 dirigeants
-        // personnes morales des B1_C validées depuis 2025 en ont un, relevé RIG_DEV du 09/12/2026).
-        var dirigeantsPm = new List<DirigeantPm>();
-        var lignePm = 0;
-        foreach (var ligne in lignesPm)
-        {
-            lignePm++;
-            var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
-            if (x.Length is not (7 or 16) || x.Where((t, i) => i is not (3 or 12) && t.Length == 0).Any())
-            {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} illisible : « fonction ; dénomination ; forme juridique ; SIREN ; voie ; code postal ; commune », puis, s'il a un représentant permanent, « ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu de naissance ; nationalité ; voie, code postal et commune de son domicile » : sept ou seize parties, le SIREN et la nationalité facultatifs.");
-                continue;
-            }
-            var avecRepresentant = x.Length == 16;
-            var refusee = false;
-            if (await FonctionAsync(geste, x[0].ToUpperInvariant(), ct) is null)
-            {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : la fonction « {x[0]} » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT).");
-                refusee = true;
-            }
-            if (await FormeAsync(geste, x[2].ToUpperInvariant(), ct) is null)
-            {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : la forme juridique « {x[2]} » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI).");
-                refusee = true;
-            }
-            var sirenPm = x[3].Replace(" ", "");
-            if (sirenPm.Length > 0 && ControleSiren(sirenPm) is { } erreurSirenPm)
-            {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : {erreurSirenPm}");
-                refusee = true;
-            }
-            if (!CodePostalFrancais(x[5]) || (avecRepresentant && !CodePostalFrancais(x[14])))
-            {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : le code postal doit compter cinq chiffres (siège, puis domicile du représentant).");
-                refusee = true;
-            }
-            var naissancePm = avecRepresentant ? Date(x[10]) : null;
-            if (avecRepresentant && (naissancePm is null || naissancePm >= jour))
-            {
-                Rouge(EtapeDirigeants, ChampDirigeantsPm, $"Ligne {lignePm} : « {x[10]} » n'est pas une date de naissance (aaaa-mm-jj) antérieure à la date du jour.");
-                refusee = true;
-            }
-            if (refusee) continue;
-            dirigeantsPm.Add(new DirigeantPm(x[0].ToUpperInvariant(), x[1], x[2].ToUpperInvariant(), sirenPm.Length > 0 ? sirenPm : null, x[4], x[5], x[6],
-                avecRepresentant
-                    ? new Representant(x[7].ToUpperInvariant(), x[8].ToUpperInvariant(), x[9], naissancePm!.Value, x[11],
-                                       x[12].Length > 0 ? x[12].ToUpperInvariant() : "FRA", x[13], x[14], x[15])
-                    : null));
-        }
+        // Les dirigeants personnes morales (RDPM_1C : DIRIGEANT au siège, DIRIGEANT_PM, REPRESENTANT_PM), une ligne chacun : fonction, dénomination, forme
+        // juridique, SIREN (facultatif, sa clé contrôlée) et siège. Leur représentant permanent, facultatif comme dans RIG v2 (24 des 419 dirigeants
+        // personnes morales des B1_C validées depuis 2025 en ont un, relevé RIG_DEV du 09/12/2026), se saisit dans sa grille, au rang de sa personne morale.
+        var (dirigeantsPm, _) = await LirePmAsync(geste, EtapeDirigeants, ChampDirigeantsPm, S(EtapeDirigeants, ChampDirigeantsPm), ChampRepresentants,
+            S(EtapeDirigeants, ChampRepresentants), jour, erreurs, ct);
         foreach (var d in dirigeants)
             if (Age(d.Naissance, jour) is var age && (age >= 90 || age < 18))
                 avertissements.Add($"{d.Nom} {d.Prenoms} : " + (age >= 90 ? "Ce dirigeant a plus de 90 ans." : "Ce dirigeant a moins de 18 ans."));
 
         // 5 bis. Les beneficiaires effectifs (BEEFFECTIF, etape OBLIGATOIRE d'une B1_C, une occurrence au moins : ETAPE de 7035482,
         //        ETP_OBLIGATOIRE 1, cardinalite 1 a n ; 3 357 des 3 361 B1_C validees depuis 2025 en declarent). INFIDBEEFF : date d'effet,
-        //        patronyme, prenoms et adresse obligatoires ; MODCTRLBE : les pourcentages de capital et de droits de vote.
+        //        patronyme, prenoms et adresse obligatoires ; MODCTRLBE : les pourcentages de capital et de droits de vote. Une ligne de grille par
+        //        beneficiaire : un dirigeant saisi par son numero (son identite et son domicile sont repris), sinon son identite et son adresse.
         // Un transfert (B1_T) : la déclaration des bénéficiaires est facultative (BEEFFECTIF, obligatoire 0 au modèle B1_T ; RIG_DEV : 1 529 des
         // 3 024 B1_T validées en portent une). Sans ligne ni date d'effet, ni cette étape ni sa deuxième action ne sont lues ni écrites.
-        var lignesBe = S(EtapeBeneficiaires, ChampBeneficiaires).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var declareBe = !transfert || lignesBe.Length > 0 || S(EtapeBeneficiaires, ChampDateEffet).Length > 0;
+        var lignesBe = ListeSaisie.Lire(S(EtapeBeneficiaires, ChampBeneficiaires), EtapeBeneficiaires, ChampBeneficiaires, erreurs);
+        var declareBe = !transfert || lignesBe.Count > 0 || S(EtapeBeneficiaires, ChampDateEffet).Length > 0;
         var dateEffet = declareBe ? LireDate(EtapeBeneficiaires, ChampDateEffet, true) : null;
         if (dateEffet > jour) Rouge(EtapeBeneficiaires, ChampDateEffet, "La date d'effet doit être antérieure ou égale à la date du jour.");
         var beneficiaires = new List<Beneficiaire>();
-        if (declareBe && lignesBe.Length == 0)
+        if (declareBe && lignesBe.Count == 0 && !erreurs.Any(e => e.Champ == GesteEcran.Cle(EtapeBeneficiaires, ChampBeneficiaires)))
             Rouge(EtapeBeneficiaires, ChampBeneficiaires, "Au moins un bénéficiaire effectif est obligatoire : RIG v2 exige l'étape « Bénéficiaire Effectif » d'une immatriculation de société.");
-        // Le premier dirigeant personne physique compte des qu'il est saisi, valide ou non (sa refusal est deja en rouge) : sans lui (personne morale
-        // seule), aucun ; les « Autres dirigeants » comptent par ligne, comme avant.
-        var nombreDirigeants = (sansPp ? 0 : 1) + ligneAutre;
-        var ligneBe = 0;
-        foreach (var ligne in lignesBe)
+        // Le premier dirigeant personne physique compte des qu'il est saisi, valide ou non (son refus est deja en rouge) : sans lui (personne morale
+        // seule), aucun ; les « Autres dirigeants » comptent par ligne.
+        var nombreDirigeants = (sansPp ? 0 : 1) + lignesAutres.Count;
+        string[] identiteBe = [ChampCivilite, ChampNom, ChampPrenoms, ChampNaissance, ChampLieu, ChampDepartement, ChampNationalite, ChampVoie, ChampCodePostal, ChampCommune];
+        foreach (var l in lignesBe)
         {
-            ligneBe++;
-            var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
+            void RougeBe(string message) => Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {l.Rang} : {message}");
             // Une personne morale n'est jamais bénéficiaire effectif dans RIG v2 : BENEF_DENOMINATION est vide pour les 74 535 bénéficiaires de RIG_DEV
             // (relevé du 09/12/2026). La société qui porte des parts se déclare par sa détention, sur la ligne de la personne physique (« Modalités
             // de détention »).
-            if (x[0].Equals("PM", StringComparison.OrdinalIgnoreCase))
+            if (l[ChampCivilite].Equals("PM", StringComparison.OrdinalIgnoreCase))
             {
-                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (« bénéficiaire N ; personne morale ; pleine propriété ; % ; % »).");
+                RougeBe("un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (mode « personne morale »).");
                 continue;
             }
-            int? rang = x.Length == 3 && x[0].StartsWith("dirigeant ", StringComparison.OrdinalIgnoreCase)
-                        && int.TryParse(x[0]["dirigeant ".Length..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
-            if (rang is null && (x.Length != 12 || x[1].Length == 0 || x[2].Length == 0 || x[7].Length == 0 || x[8].Length == 0 || x[9].Length == 0))
+            int? rang = null;
+            if (l[ColonneDirigeant].Length > 0)
             {
-                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} illisible : « dirigeant N ; % du capital ; % des droits de vote » pour un dirigeant saisi (1 : celui de l'étape « Dirigeants », 2 et suivants : les autres dirigeants), sinon « civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune ; % du capital ; % des droits de vote », le nom, les prénoms et l'adresse obligatoires.");
-                continue;
+                if (!int.TryParse(l[ColonneDirigeant], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || n < 1 || n > nombreDirigeants)
+                {
+                    RougeBe($"aucun dirigeant n° {l[ColonneDirigeant]} n'est saisi ({nombreDirigeants} dirigeant{(nombreDirigeants > 1 ? "s" : "")} personne{(nombreDirigeants > 1 ? "s" : "")} physique{(nombreDirigeants > 1 ? "s" : "")}).");
+                    continue;
+                }
+                if (identiteBe.Where(c => l[c].Length > 0).ToList() is { Count: > 0 } enTrop)
+                {
+                    RougeBe($"un dirigeant se désigne par son seul numéro, son identité et son domicile sont repris de l'étape « {EtapeDirigeants} » : videz {string.Join(", ", enTrop.Select(c => $"« {c} »"))}.");
+                    continue;
+                }
+                rang = n;
             }
-            if (rang is { } r0 && (r0 < 1 || r0 > nombreDirigeants))
+            else if (new[] { ChampNom, ChampPrenoms, ChampVoie, ChampCodePostal, ChampCommune }.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants)
             {
-                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : aucun dirigeant n° {r0} n'est saisi ({nombreDirigeants} dirigeant{(nombreDirigeants > 1 ? "s" : "")}).");
+                RougeBe($"{Manquent(manquants)} Un dirigeant saisi se désigne par « {ColonneDirigeant} » (1 : celui des champs de l'étape « {EtapeDirigeants} », puis les lignes de « {ChampAutres} »).");
                 continue;
             }
             double? Pourcentage(string texte, string quoi)
             {
                 if (texte.Length == 0) return null;
-                if (double.TryParse(texte.Replace(',', '.').TrimEnd('%').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p) && p is >= 0 and <= 100) return p;
-                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : le pourcentage {quoi} « {texte} » doit être un nombre de 0 à 100.");
+                if (double.TryParse(texte.Replace(',', '.').TrimEnd('%').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var pct) && pct is >= 0 and <= 100) return pct;
+                RougeBe($"le pourcentage {quoi} « {texte} » doit être un nombre de 0 à 100.");
                 return null;
             }
-            var (texteCapital2, texteVotes) = rang is null ? (x[10], x[11]) : (x[1], x[2]);
-            var capitalBe = Pourcentage(texteCapital2, "du capital");
-            var votesBe = Pourcentage(texteVotes, "des droits de vote");
+            var capitalBe = Pourcentage(l[ColonneCapital], "du capital");
+            var votesBe = Pourcentage(l[ColonneVotes], "des droits de vote");
             DateTime? naissanceBe = null;
-            if (rang is null && x[3].Length > 0)
+            if (rang is null && l[ChampNaissance].Length > 0)
             {
-                naissanceBe = Date(x[3]);
+                naissanceBe = ListeSaisie.Date(l[ChampNaissance]);
                 if (naissanceBe is null || naissanceBe >= jour)
                 {
-                    Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : « {x[3]} » n'est pas une date de naissance (aaaa-mm-jj) antérieure à la date du jour.");
+                    RougeBe($"« {l[ChampNaissance]} » n'est pas une date de naissance (jj/mm/aaaa) antérieure à la date du jour.");
                     continue;
                 }
             }
-            if (rang is null && !CodePostalFrancais(x[8]))
+            if (rang is null && !CodePostalFrancais(l[ChampCodePostal]))
             {
-                Rouge(EtapeBeneficiaires, ChampBeneficiaires, $"Ligne {ligneBe} : le code postal « {x[8]} » doit compter cinq chiffres.");
+                RougeBe($"le code postal « {l[ChampCodePostal]} » doit compter cinq chiffres.");
                 continue;
             }
             beneficiaires.Add(rang is { } rangDirigeant
                 ? new Beneficiaire(rangDirigeant - 1, null, "", "", null, null, null, "FRA", null, null, null, capitalBe, votesBe)
-                : new Beneficiaire(null, NulSiVide(x[0].ToUpperInvariant()), x[1].ToUpperInvariant(), x[2], naissanceBe, NulSiVide(x[4]), NulSiVide(x[5]),
-                                   x[6].Length > 0 ? x[6].ToUpperInvariant() : "FRA", x[7], x[8], x[9], capitalBe, votesBe));
+                : new Beneficiaire(null, NulSiVide(l[ChampCivilite].ToUpperInvariant()), l[ChampNom].ToUpperInvariant(), l[ChampPrenoms], naissanceBe, NulSiVide(l[ChampLieu]),
+                                   NulSiVide(l[ChampDepartement]), l[ChampNationalite] is { Length: > 0 } natBe ? natBe.ToUpperInvariant() : "FRA",
+                                   l[ChampVoie], l[ChampCodePostal], l[ChampCommune], capitalBe, votesBe));
         }
 
-        // Les modalites de detention (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111), une ligne par part : « bénéficiaire N ; mode ; nature ; % du
-        // capital ; % des droits de vote » -- mode directe, indivision ou personne morale (DIRECT, INDIVI, PM) ; nature pleine propriete,
-        // nue-propriete ou usufruit (_plein, _nue, _usu : l'usufruit ne porte que des droits de vote, le capital n'a pas de colonne _usu).
-        // « bénéficiaire N ; % ; % » est la part par des personnes morales en pleine propriete. Le total du beneficiaire (sa ligne) inclut toutes
-        // ses parts : la pleine propriete directe en est le reste (BENMC_CAP_DIRECT_plein), calculee, jamais saisie. Une part par mode et nature :
-        // BEN_EFFEC_MODAL_CTRL n'a qu'une colonne pour chacune, une deuxieme ecraserait la premiere -- refus, pas de perte silencieuse.
+        // Les modalites de detention (MODCTRLBE, OPE_MODALITES_CONTROLE.cs:81-111), une ligne de grille par part : le bénéficiaire (son rang), le mode
+        // -- directe, indivision ou personne morale (DIRECT, INDIVI, PM : la détention INDIRECTE, par des sociétés) --, la nature -- pleine
+        // propriete (vide), nue-propriete ou usufruit (_plein, _nue, _usu : l'usufruit ne porte que des droits de vote, le capital n'a pas de colonne
+        // _usu) -- et les pourcentages. Le total du beneficiaire (sa ligne) inclut toutes ses parts : la pleine propriete directe en est le reste
+        // (BENMC_CAP_DIRECT_plein), calculee, jamais saisie. Une part par mode et nature : BEN_EFFEC_MODAL_CTRL n'a qu'une colonne pour chacune, une
+        // deuxieme ecraserait la premiere -- refus, pas de perte silencieuse.
         var detentions = new Dictionary<int, List<Detention>>();
-        var ligneDetention = 0;
-        foreach (var ligne in S(EtapeBeneficiaires, ChampModalitesDetention).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var l in ListeSaisie.Lire(S(EtapeBeneficiaires, ChampModalitesDetention), EtapeBeneficiaires, ChampModalitesDetention, erreurs))
         {
-            ligneDetention++;
-            var x = ligne.Split(';').Select(t => t.Trim()).ToArray();
-            var texteRang = x.Length > 0 && x[0].StartsWith("bénéficiaire ", StringComparison.OrdinalIgnoreCase) ? x[0]["bénéficiaire ".Length..].Trim() : "";
-            var (mode, nature) = x.Length == 3 ? (ModeDetention.PersonneMorale, NatureDetention.PleinePropriete)
-                               : x.Length == 5 ? (LireMode(x[1]), LireNature(x[2])) : ((ModeDetention?)null, (NatureDetention?)null);
-            if (texteRang.Length == 0 || mode is null || nature is null)
+            void RougePart(string message) => Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {l.Rang} : {message}");
+            var mode = LireMode(l[ColonneMode]);
+            var nature = l[ColonneNature].Length == 0 ? NatureDetention.PleinePropriete : LireNature(l[ColonneNature]);
+            if (l[ColonneBeneficiaire].Length == 0 || mode is null || nature is null)
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} illisible : « bénéficiaire N ; mode ; nature ; % du capital ; % des droits de vote », le mode « directe », « indivision » ou « personne morale », la nature « pleine propriété », « nue-propriété » ou « usufruit » (« bénéficiaire N ; % ; % » : par des personnes morales, en pleine propriété).");
+                RougePart($"« {ColonneBeneficiaire} » et « {ColonneMode} » sont obligatoires : le mode « directe », « indivision » ou « personne morale », la nature « pleine propriété » (vide), « nue-propriété » ou « usufruit ».");
                 continue;
             }
-            if (!int.TryParse(texteRang, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rangBe) || rangBe < 1 || rangBe > beneficiaires.Count)
+            if (!int.TryParse(l[ColonneBeneficiaire], NumberStyles.Integer, CultureInfo.InvariantCulture, out var rangBe) || rangBe < 1 || rangBe > beneficiaires.Count)
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : aucun bénéficiaire n° {texteRang} n'est saisi ({beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")}).");
+                RougePart($"aucun bénéficiaire n° {l[ColonneBeneficiaire]} n'est saisi ({beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")}).");
                 continue;
             }
             if (mode == ModeDetention.Directe && nature == NatureDetention.PleinePropriete)
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : la pleine propriété directe est le reste du total du bénéficiaire n° {rangBe}, calculée par la V3 : ne la saisissez pas.");
+                RougePart($"la pleine propriété directe est le reste du total du bénéficiaire n° {rangBe}, calculée par la V3 : ne la saisissez pas.");
                 continue;
             }
-            var (texteCapitalPart, texteVotesPart) = x.Length == 3 ? (x[1], x[2]) : (x[3], x[4]);
-            if (!PourcentageValide(texteCapitalPart, out var capitalDetention) || !PourcentageValide(texteVotesPart, out var votesDetention) || (capitalDetention is null && votesDetention is null))
+            if (!PourcentageValide(l[ColonneCapital], out var capitalDetention) || !PourcentageValide(l[ColonneVotes], out var votesDetention) || (capitalDetention is null && votesDetention is null))
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : un pourcentage du capital ou des droits de vote (de 0 à 100) est obligatoire.");
+                RougePart("un pourcentage du capital ou des droits de vote (de 0 à 100) est obligatoire.");
                 continue;
             }
             if (nature == NatureDetention.Usufruit && capitalDetention is > 0)
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : l'usufruit ne porte que des droits de vote (RIG v2 n'a pas d'usufruit du capital) : laissez le pourcentage du capital vide.");
+                RougePart("l'usufruit ne porte que des droits de vote (RIG v2 n'a pas d'usufruit du capital) : laissez le pourcentage du capital vide.");
                 continue;
             }
             var parts = detentions.TryGetValue(rangBe - 1, out var dejaLa) ? dejaLa : detentions[rangBe - 1] = [];
             if (parts.Any(p => p.Mode == mode && p.Nature == nature))
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : le bénéficiaire n° {rangBe} a déjà une part « {Libelle(mode.Value, nature.Value)} » ; RIG v2 n'en garde qu'une : saisissez leur total sur une seule ligne.");
+                RougePart($"le bénéficiaire n° {rangBe} a déjà une part « {Libelle(mode.Value, nature.Value)} » ; RIG v2 n'en garde qu'une : saisissez leur total sur une seule ligne.");
                 continue;
             }
             var total = beneficiaires[rangBe - 1];
             if ((capitalDetention is not null && total.Capital is null) || (votesDetention is not null && total.Votes is null))
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : renseignez les pourcentages totaux du bénéficiaire n° {rangBe} (sa ligne), qui incluent cette détention.");
+                RougePart($"renseignez les pourcentages totaux du bénéficiaire n° {rangBe} (sa ligne), qui incluent cette détention.");
                 continue;
             }
             var part = new Detention(mode.Value, nature.Value, capitalDetention, votesDetention);
             if (Somme(parts.Append(part).Select(p => p.Capital)) > total.Capital || Somme(parts.Append(part).Select(p => p.Votes)) > total.Votes)
             {
-                Rouge(EtapeBeneficiaires, ChampModalitesDetention, $"Ligne {ligneDetention} : les parts saisies dépassent le total du bénéficiaire n° {rangBe}.");
+                RougePart($"les parts saisies dépassent le total du bénéficiaire n° {rangBe}.");
                 continue;
             }
             parts.Add(part);
@@ -1285,43 +1259,15 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         // Les dirigeants personnes morales (RDPM_1C) : le dirigeant (DIRIGEANT, personne morale, au siège, sans SIREN : DRGNT_NUM_SIREN est vide pour
         // les 419 des B1_C de RIG_DEV depuis 2025), sa personne morale (DIRIGEANT_PM : dénomination, forme, SIREN -- 411 des 419 --, état) et, s'il
         // est saisi, son représentant permanent (REPRESENTANT_PM : identité, domicile, rang 1). Numérotés après les personnes physiques.
-        var colPm = await EditionsV2.ColonnesAsync(geste, "v2.DIRIGEANT_PM", ct);
-        var colRepPm = await EditionsV2.ColonnesAsync(geste, "v2.REPRESENTANT_PM", ct);
         for (var j = 0; j < dirigeantsPm.Count; j++)
         {
             var pm = dirigeantsPm[j];
             var rang = dirigeants.Count + j + 1;
-            var siegePm = await AdresseAsync(geste, "", "", pm.Voie, "", pm.CodePostal, pm.Commune, ct);
-            var idDirigeantPm = await InsererAsync(geste, "v2.DIRIGEANT", "DRGNT_ID_DRGNT", Present(colDir, new Dictionary<string, object?>
-            {
-                ["DRGNT_ID_ADRBS"] = siegePm, ["DRGNT_ID_DSRCS"] = idDossier, ["DRGNT_ID_ACTRC"] = idAction, ["DRGNT_NUM_ORDRE"] = rang,
-                ["DRGNT_ORGANE_COLLEGIAL"] = false, ["DRGNT_FONCTION_DIRIGEANT"] = pm.Fonction, ["DRGNT_PERSONNE_PHYSIQUE"] = false,
-                ["DRGNT_SUPPRIME"] = false, ["DRGNT_PAS_SUR_MINITEL"] = false, ["DRGNT_ETAT_INFO"] = "1",
-                ["DRGNT_MODIF_DIRIGEANT_CFE"] = modifDirigeantCfe, ["DRGNT_NUM_INFOGREFFE"] = rang, ["DRGNT_ADRESSE_OCCULTEE"] = false,
-            }), ct);
-            var idDrgPm = await InsererAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_ID_DRGPM", Present(colPm, new Dictionary<string, object?>
-            {
-                ["DRGPM_ID_DRGNT"] = idDirigeantPm, ["DRGPM_DENOMINATION_USAGE"] = pm.Denomination, ["DRGPM_FORME_JURIDIQUE_UTI"] = pm.Forme,
-                ["DRGPM_NUM_SIREN"] = pm.Siren, ["DRGPM_ETAT_INFO"] = "1",
-            }), ct);
-            if (pm.Representant is { } rp)
-            {
-                var domicileRepresentant = await AdresseAsync(geste, "", "", rp.DomVoie, "", rp.DomCp, rp.DomCommune, ct);
-                // RPPM_ADRESSE_OCCULTEE et RPPM_PAS_SUR_MINITEL sont NOT NULL sans defaut dans la base de dev (mesure le 09/12/2026 : « Cannot insert
-                // the value NULL into column 'RPPM_ADRESSE_OCCULTEE' », erreur 500 du geste NAFF-VTG6) ; RIG v2 les pose a faux, comme pour le dirigeant
-                // (REPRESENTANT_PM.sql:18, DF_REPRESENTANT_PM_RPPM_PAS_SUR_MINITEL DEFAULT 0).
-                await InsererAsync(geste, "v2.REPRESENTANT_PM", "RPPM_ID_RPPM", Present(colRepPm, new Dictionary<string, object?>
-                {
-                    ["RPPM_ID_DRGPM"] = idDrgPm, ["RPPM_ID_ADRBS"] = domicileRepresentant, ["RPPM_CIVILITE"] = rp.Civilite, ["RPPM_PATRONYME"] = rp.Nom,
-                    ["RPPM_NOM_USAGE"] = rp.Nom, ["RPPM_PRENOMS_ETAT_CIVIL"] = rp.Prenoms, ["RPPM_NATIONALITE"] = rp.Nationalite,
-                    ["RPPM_DATE_NAISSANCE"] = rp.Naissance, ["RPPM_LIEU_NAISSANCE"] = rp.Lieu, ["RPPM_NUM_ORDRE"] = 1, ["RPPM_SUPPRIME"] = false,
-                    ["RPPM_ADRESSE_OCCULTEE"] = false, ["RPPM_PAS_SUR_MINITEL"] = false,
-                }), ct);
-            }
+            await EcrirePmAsync(geste, pm, idDossier, idAction, rang, rang, modifDirigeantCfe, null, ct);
             // La phrase BODACC du dirigeant personne morale (PublierDirigeantPM, ULT_GERBODIMR.cls:3271), dans l'ordre des dirigeants : « représenté(e)
             // par » seulement s'il a un représentant. Celui-ci porte son nom d'usage comme une personne physique (NOM_USAGE = le patronyme).
             administration.Add(BodaccV2.PhraseDirigeantPm(await FonctionAsync(geste, pm.Fonction, ct) ?? pm.Fonction, await FormeSimplifieeAsync(geste, pm.Forme, ct),
-                pm.Denomination, pm.Representant is { } r ? $"{r.Nom} {r.Prenoms} nom d'usage : {r.Nom}" : null));
+                pm.Denomination, TexteRepresentant(pm)));
         }
 
         // Les beneficiaires effectifs (FORMALBE « Traitement formalité BE ») : la deuxieme action B1_C (sans depot), son inscription de type B,
@@ -1984,18 +1930,49 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         Poser(EtapeActivite, ChampActivite, V("2RPAC_2", "ACTIVITE", "ACTIVITE_DECLAREE"));
         Poser(EtapeActivite, ChampNaf, V("2RPAC_2", "ACTIVITE", "CODE_NAF"));
 
-        // Les dirigeants personnes physiques (2RDIR_S1, une occurrence chacun) : le premier dans les champs de l'etape, les autres en lignes.
+        // Les dirigeants (2RDIR_S1, une occurrence chacun) : le premier dirigeant personne physique dans les champs de l'etape, les autres en lignes de
+        // la grille « Autres dirigeants » ; un dirigeant personne morale (DIRIGEANT.PERSONNE_PHYSIQUE 0 : DIRIGEANT_PM, son siege, et son representant
+        // permanent REPRESENTANT_PM s'il en a un) en ligne de « Dirigeants personnes morales » et de « Représentants permanents ». Les attributs sont
+        // les colonnes de RIG v2 sans leur prefixe (BaseDeDonnées\RigDatabase\dbo\Tables\DIRIGEANT_PM.sql, REPRESENTANT_PM.sql).
         var identites = new List<(string Nom, string Prenoms, string? Naissance)>();
-        var autres = new List<string>();
+        var autres = new List<IReadOnlyDictionary<string, string?>>();
+        var personnesMorales = new List<IReadOnlyDictionary<string, string?>>();
+        var representants = new List<IReadOnlyDictionary<string, string?>>();
+        static string? Voie(AdresseReprise? a) => a is null ? null : string.Join(" ", new[] { a.Numero, a.Type, a.Voie }.Where(p => !string.IsNullOrWhiteSpace(p)));
+        static string? JourCellule(string? v) => JourUlt(v) is { } iso ? $"{iso[8..10]}/{iso[5..7]}/{iso[..4]}" : null;
         foreach (var occ in Occurrences("2RDIR_S1"))
         {
-            if (V("2RDIR_S1", "DIRIGEANT", "PERSONNE_PHYSIQUE", occ) is "0") continue;
+            var fonction = V("2RDIR_S1", "DIRIGEANT", "FONCTION_DIRIGEANT", occ);
+            if (V("2RDIR_S1", "DIRIGEANT", "PERSONNE_PHYSIQUE", occ) is "0" or "False" or "false")
+            {
+                string? M(string attribut) => V("2RDIR_S1", "DIRIGEANT_PM", attribut, occ);
+                string? R(string attribut) => V("2RDIR_S1", "REPRESENTANT_PM", attribut, occ);
+                var denominationPm = M("DENOMINATION_USAGE") ?? M("DENOMINATION_STATUT");
+                if (denominationPm is null) continue;
+                var siegePm = await AdresseRepriseAsync(geste, V("2RDIR_S1", "DIRIGEANT", "ID_ADRBS", occ) ?? V("2RDIR_S1", "ADRESSE_BASE", "ID_ADRBS", occ), ct);
+                personnesMorales.Add(new Dictionary<string, string?>
+                {
+                    [ChampFonction] = fonction, [ChampDenomination] = denominationPm, [ChampForme] = M("FORME_JURIDIQUE_UTI"), [ChampSiren] = M("NUM_SIREN"),
+                    [ColonneSiegeVoie] = Voie(siegePm), [ColonneSiegeCp] = siegePm?.CodePostal, [ColonneSiegeCommune] = siegePm?.Commune,
+                });
+                if (R("PATRONYME") is { } nomRepresentant)
+                {
+                    var domicileRep = await AdresseRepriseAsync(geste, V("2RDIR_S1", "REPRESENTANT_PM", "ID_ADRBS", occ), ct);
+                    representants.Add(new Dictionary<string, string?>
+                    {
+                        [ColonnePm] = personnesMorales.Count.ToString(CultureInfo.InvariantCulture), [ChampCivilite] = R("CIVILITE"), [ChampNom] = nomRepresentant,
+                        [ChampPrenoms] = R("PRENOMS_ETAT_CIVIL"), [ChampNaissance] = JourCellule(R("DATE_NAISSANCE")), [ChampLieu] = R("LIEU_NAISSANCE"),
+                        [ChampNationalite] = R("NATIONALITE"), [ChampDomVoie] = Voie(domicileRep), [ChampDomCp] = domicileRep?.CodePostal,
+                        [ChampDomCommune] = domicileRep?.Commune,
+                    });
+                }
+                continue;
+            }
             string? D(string attribut) => V("2RDIR_S1", "DIRIGEANT_PP", attribut, occ);
             var domicile = await AdresseRepriseAsync(geste, V("2RDIR_S1", "ADRESSE_BASE", "ID_ADRBS", occ), ct);
-            var (fonction, nom, prenoms, naissance) = (V("2RDIR_S1", "DIRIGEANT", "FONCTION_DIRIGEANT", occ), D("PATRONYME"), D("PRENOMS_ETAT_CIVIL"), Jour(D("DATE_NAISSANCE")));
+            var (nom, prenoms, naissance) = (D("PATRONYME"), D("PRENOMS_ETAT_CIVIL"), Jour(D("DATE_NAISSANCE")));
             if (nom is null) continue;
             identites.Add((nom.ToUpperInvariant(), prenoms ?? "", naissance));
-            var voie = domicile is null ? null : string.Join(" ", new[] { domicile.Numero, domicile.Type, domicile.Voie }.Where(p => !string.IsNullOrWhiteSpace(p)));
             if (identites.Count == 1)
             {
                 Poser(EtapeDirigeants, ChampFonction, fonction);
@@ -2008,15 +1985,21 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 Poser(EtapeDirigeants, ChampDepartement, D("DEPARTEMENT_NAISS"));
                 Poser(EtapeDirigeants, ChampPays, D("PAYS"));
                 Poser(EtapeDirigeants, ChampNationalite, D("NATIONALITE"));
-                Poser(EtapeDirigeants, ChampDomVoie, voie);
+                Poser(EtapeDirigeants, ChampDomVoie, Voie(domicile));
                 Poser(EtapeDirigeants, ChampDomCp, domicile?.CodePostal);
                 Poser(EtapeDirigeants, ChampDomCommune, domicile?.Commune);
             }
             else
-                autres.Add(string.Join(" ; ", fonction, D("CIVILITE"), nom, prenoms, naissance, D("LIEU_NAISSANCE"), D("DEPARTEMENT_NAISS"), D("NATIONALITE"),
-                                       voie, domicile?.CodePostal, domicile?.Commune));
+                autres.Add(new Dictionary<string, string?>
+                {
+                    [ChampFonction] = fonction, [ChampCivilite] = D("CIVILITE"), [ChampNom] = nom, [ChampPrenoms] = prenoms,
+                    [ChampNaissance] = JourCellule(D("DATE_NAISSANCE")), [ChampLieu] = D("LIEU_NAISSANCE"), [ChampDepartement] = D("DEPARTEMENT_NAISS"),
+                    [ChampNationalite] = D("NATIONALITE"), [ChampDomVoie] = Voie(domicile), [ChampDomCp] = domicile?.CodePostal, [ChampDomCommune] = domicile?.Commune,
+                });
         }
-        Poser(EtapeDirigeants, ChampAutres, autres.Count == 0 ? null : string.Join("\n", autres));
+        Poser(EtapeDirigeants, ChampAutres, ListeSaisie.Ecrire(autres));
+        Poser(EtapeDirigeants, ChampDirigeantsPm, ListeSaisie.Ecrire(personnesMorales));
+        Poser(EtapeDirigeants, ChampRepresentants, ListeSaisie.Ecrire(representants));
 
         // Les actes (2RACT_S, une occurrence par piece : STC, BANQ, LSOU) et le premier exercice (1REXEPM).
         foreach (var occ in Occurrences("2RACT_S"))
@@ -2032,26 +2015,54 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         Poser(EtapeExercice, ChampCloture, Jour(ults.FirstOrDefault(u => u.Etape == "1REXEPM" && u.Table == "EXERCICE" && u.Attribut == "DATE_CLOTURE"
                                                                     && u.Valeur.Trim().Length > 0)?.Valeur));
 
-        // Les beneficiaires effectifs (BEEFFECTIF, une occurrence chacun) : « dirigeant N » s'il est un dirigeant repris (meme nom, prenoms
-        // et naissance), sinon son identite et son adresse ; ses pourcentages du capital et des droits de vote (MODCTRLBE).
-        var lignesBe = new List<string>();
+        // Les beneficiaires effectifs (BEEFFECTIF, une occurrence chacun) : « Dirigeant n° » s'il est un dirigeant repris (meme nom, prenoms et
+        // naissance), sinon son identite et son adresse ; ses pourcentages du capital et des droits de vote (MODCTRLBE) ; et chacune de ses parts
+        // saisies (BEN_EFFEC_MODAL_CTRL, colonne <CAP|DV>_<DIRECT|INDIVI|PM>_<plein|nue|usu>, sauf la pleine propriete directe, calculee).
+        var lignesBe = new List<IReadOnlyDictionary<string, string?>>();
+        var lignesParts = new List<IReadOnlyDictionary<string, string?>>();
+        (string Code, string Mode)[] modes = [("DIRECT", "directe"), ("INDIVI", "indivision"), ("PM", "personne morale")];
+        (string Code, string Nature)[] natures = [("plein", "pleine propriété"), ("nue", "nue-propriété"), ("usu", "usufruit")];
         foreach (var occ in Occurrences("BEEFFECTIF"))
         {
             string? B(string attribut) => V("BEEFFECTIF", "BENEFICIAIRE_EFFECTIF", attribut, occ);
+            string? C(string attribut) => Pourcent(V("BEEFFECTIF", "BEN_EFFEC_MODAL_CTRL", attribut, occ));
             var nom = B("PATRONYME");
             if (nom is null) continue;
             if (lignesBe.Count == 0) Poser(EtapeBeneficiaires, ChampDateEffet, Jour(B("DATE_EFFET")));
-            var (capital, votes) = (Pourcent(V("BEEFFECTIF", "BEN_EFFEC_MODAL_CTRL", "CAPITAL_PCT_TOTAL", occ)) ?? "",
-                                    Pourcent(V("BEEFFECTIF", "BEN_EFFEC_MODAL_CTRL", "DROITVOTE_PCT_TOTAL", occ)) ?? "");
+            var (capital, votes) = (C("CAPITAL_PCT_TOTAL"), C("DROITVOTE_PCT_TOTAL"));
             var naissance = Jour(B("DATE_NAISSANCE"));
             var rang = identites.FindIndex(i => i.Nom == nom.ToUpperInvariant() && i.Prenoms == (B("PRENOM_ETAT_CIVIL") ?? "") && i.Naissance == naissance);
-            if (rang >= 0) { lignesBe.Add($"dirigeant {rang + 1} ; {capital} ; {votes}"); continue; }
-            var adresse = await AdresseRepriseAsync(geste, V("BEEFFECTIF", "ADRESSE_BASE", "ID_ADRBS", occ, "INFIDBEEFF"), ct);
-            lignesBe.Add(string.Join(" ; ", B("CIVILITE"), nom, B("PRENOM_ETAT_CIVIL"), naissance, B("LIEU_NAISSANCE"), B("DEPARTEMENT_NAISS"), B("NATIONALITE"),
-                adresse is null ? null : string.Join(" ", new[] { adresse.Numero, adresse.Type, adresse.Voie }.Where(p => !string.IsNullOrWhiteSpace(p))),
-                adresse?.CodePostal, adresse?.Commune, capital, votes));
+            if (rang >= 0)
+                lignesBe.Add(new Dictionary<string, string?>
+                {
+                    [ColonneDirigeant] = (rang + 1).ToString(CultureInfo.InvariantCulture), [ColonneCapital] = capital, [ColonneVotes] = votes,
+                });
+            else
+            {
+                var adresse = await AdresseRepriseAsync(geste, V("BEEFFECTIF", "ADRESSE_BASE", "ID_ADRBS", occ, "INFIDBEEFF"), ct);
+                lignesBe.Add(new Dictionary<string, string?>
+                {
+                    [ChampCivilite] = B("CIVILITE"), [ChampNom] = nom, [ChampPrenoms] = B("PRENOM_ETAT_CIVIL"), [ChampNaissance] = JourCellule(B("DATE_NAISSANCE")),
+                    [ChampLieu] = B("LIEU_NAISSANCE"), [ChampDepartement] = B("DEPARTEMENT_NAISS"), [ChampNationalite] = B("NATIONALITE"),
+                    [ChampVoie] = Voie(adresse), [ChampCodePostal] = adresse?.CodePostal, [ChampCommune] = adresse?.Commune,
+                    [ColonneCapital] = capital, [ColonneVotes] = votes,
+                });
+            }
+            foreach (var (codeMode, libelleMode) in modes)
+                foreach (var (codeNature, libelleNature) in natures)
+                {
+                    if (codeMode == "DIRECT" && codeNature == "plein") continue;
+                    var (partCapital, partVotes) = (C($"CAP_{codeMode}_{codeNature}"), C($"DV_{codeMode}_{codeNature}"));
+                    if (partCapital is null && partVotes is null) continue;
+                    lignesParts.Add(new Dictionary<string, string?>
+                    {
+                        [ColonneBeneficiaire] = lignesBe.Count.ToString(CultureInfo.InvariantCulture), [ColonneMode] = libelleMode,
+                        [ColonneNature] = codeNature == "plein" ? null : libelleNature, [ColonneCapital] = partCapital, [ColonneVotes] = partVotes,
+                    });
+                }
         }
-        Poser(EtapeBeneficiaires, ChampBeneficiaires, lignesBe.Count == 0 ? null : string.Join("\n", lignesBe));
+        Poser(EtapeBeneficiaires, ChampBeneficiaires, ListeSaisie.Ecrire(lignesBe));
+        Poser(EtapeBeneficiaires, ChampModalitesDetention, ListeSaisie.Ecrire(lignesParts));
         return reprises;
     }
 
@@ -2105,8 +2116,6 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         }
         return z % 10 == 0 ? null : "Le numéro de Siren est non valide";
     }
-
-    private static bool CodePostalFrancais(string cp) => cp.Length == 5 && cp.All(char.IsAsciiDigit);
 
     private static string? NulSiVide(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
@@ -2197,64 +2206,5 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     {
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_REGLE_DESTINATAIRE", ct))
             await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_REGLE_DESTINATAIRE = 'NOTIF_IG' WHERE LGEDT_ID_LGEDT = @id", ct, new SqlParameter("@id", idLigne));
-    }
-
-    /// <summary>La forme juridique de RIG v2 : vrai si elle exige un capital (R_FORMEJURID_VERIF_CAPITAL, VERIFCAPS:52-55) ; null si elle n'existe
-    /// pas. Une base sans la table (un banc) admet toute forme, sans exiger de capital.</summary>
-    /// <summary>
-    /// Le libellé simplifié d'une forme juridique, comme SimplifieEdit de RIG v2 (ULT, modFctGenerales.bas : la colonne SIMPLIFIE_EDIT de la table de
-    /// référence, ici R_FORMEJURID_SIMPLIFIE_EDIT du DDL RigDatabase/dbo/Tables/FORME_JURIDIQUE_UTI.sql). Sans colonne, sans ligne ou sans libellé : la forme telle quelle.
-    /// </summary>
-    private static async Task<string> FormeSimplifieeAsync(GesteEnCours geste, string forme, CancellationToken ct)
-    {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct)) return forme;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_SIMPLIFIE_EDIT", ct)) return forme;
-        await using var r = await geste.LireAsync("SELECT R_FORMEJURID_SIMPLIFIE_EDIT FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f", ct,
-            new SqlParameter("@f", forme));
-        return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() is { Length: > 0 } simplifie ? simplifie : forme;
-    }
-
-    private static async Task<bool?> FormeAsync(GesteEnCours geste, string forme, CancellationToken ct)
-    {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct)) return false;
-        var verif = await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_VERIF_CAPITAL", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT {(verif ? "CONVERT(bit, ISNULL(R_FORMEJURID_VERIF_CAPITAL, 0))" : "CONVERT(bit, 0)")} FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f
-            """, ct, new SqlParameter("@f", forme));
-        return await r.ReadAsync(ct) ? r.GetBoolean(0) : null;
-    }
-
-    /// <summary>La fonction de dirigeant de RIG v2 : son libelle developpe (R_FONCTIONDI_DEVELOPPE_EDIT, celui de la phrase BODACC), sinon son
-    /// libelle d'ecran, sinon son code ; null si elle n'existe pas.</summary>
-    private static async Task<string?> FonctionAsync(GesteEnCours geste, string fonction, CancellationToken ct)
-    {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct)) return fonction;
-        var developpe = await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_DEVELOPPE_EDIT", ct);
-        var ecran = await DemandeClotureeV2.ColonneAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI_LIBELLE_ECRAN", ct);
-        await using var r = await geste.LireAsync($"""
-            SELECT COALESCE({(developpe ? "NULLIF(RTRIM(R_FONCTIONDI_DEVELOPPE_EDIT), ''), " : "")}{(ecran ? "NULLIF(RTRIM(R_FONCTIONDI_LIBELLE_ECRAN), ''), " : "")}R_FONCTIONDI_VALEUR)
-            FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = @f
-            """, ct, new SqlParameter("@f", fonction));
-        return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
-    }
-
-    /// <summary>Une adresse en France (rec.Adresse = ADRESSE_BASE) : une adresse identique est reprise, sinon creee (comme
-    /// GuichetCommandesWeb.AdresseAsync).</summary>
-    private static async Task<int> AdresseAsync(GesteEnCours geste, string numero, string typeVoie, string voie, string complement, string codePostal,
-                                                string commune, CancellationToken ct)
-    {
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id FROM rec.Adresse
-            WHERE ISNULL(RTRIM(NumeroVoie), '') = @num AND ISNULL(RTRIM(TypeVoie), '') = @type AND RTRIM(NomVoie) = @voie
-                  AND ISNULL(RTRIM(SuiteAdresse), '') = @suite AND RTRIM(CodePostal) = @cp AND RTRIM(Localite) = @ville
-            ORDER BY Id DESC
-            """, ct, new SqlParameter("@num", numero.Trim()), new SqlParameter("@type", typeVoie.Trim()), new SqlParameter("@voie", voie.Trim()),
-            new SqlParameter("@suite", complement.Trim()), new SqlParameter("@cp", codePostal.Trim()), new SqlParameter("@ville", commune.Trim().ToUpperInvariant())))
-            if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        return await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
-        {
-            ["NumeroVoie"] = NulSiVide(numero), ["TypeVoie"] = NulSiVide(typeVoie), ["NomVoie"] = voie.Trim(), ["SuiteAdresse"] = NulSiVide(complement),
-            ["CodePostal"] = codePostal.Trim(), ["Localite"] = commune.Trim().ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
-        }, ct);
     }
 }

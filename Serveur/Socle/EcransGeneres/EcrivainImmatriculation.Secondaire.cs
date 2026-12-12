@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
+using static RigV3.Serveur.Socle.EcransGeneres.DirigeantsV2;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
