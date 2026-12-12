@@ -206,7 +206,9 @@ internal static class SauvegardeInstanceV2
 
     /// <summary>
     /// Une demande validee <paramref name="codeProcessus"/> : numerotee (DMD), ecrite a l'etat V avec <paramref name="dossiers"/>
-    /// (sequenceur, valeur), puis <see cref="ValiderAsync"/>. L'auteur : le nom de l'agent dans DMND_NOM_UTILISATEUR.
+    /// (sequenceur, valeur), puis <see cref="ValiderAsync"/>. L'auteur : le nom de l'agent dans DMND_NOM_UTILISATEUR. <paramref name="numeros"/>
+    /// vide : DMND_LES_NUMEROS nul, comme une demande creee sans numeros (Demande.CreateDemande(affaire, nom, indicatif, code), Demande.cs:546 ;
+    /// la demande RETOURLRAR, EcrivainRetoursLrar, lot 55 du plan-0b5d53ce).
     /// <paramref name="etat"/> (lot 42 du plan-0b5d53ce, 10/12/2026 : extension, « V » par defaut) : « N », la demande MJUD reclamee
     /// (ETP_RECLAM_REFUS, Processus.Reclamer) -- ecrite a cet etat, son arrivee, sa categorie et sa ligne du rapport closes a « N », sans
     /// date de validation.
@@ -222,7 +224,7 @@ internal static class SauvegardeInstanceV2
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
             // DEMANDE.Sauve retire les blancs du nom (RigBaseGreffe\GREFFE\DEMANDE.cs:655), DMND_NOM_LENGTH = 255.
             ["DMND_NOM"] = nom?.Trim() is not { } n ? null : n.Length <= 255 ? n : n[..255],
-            ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = numeros.Length <= 128 ? numeros : numeros[..128], ["DMND_ID_AFFRE"] = idAffaire,
+            ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = numeros.Length == 0 ? null : numeros.Length <= 128 ? numeros : numeros[..128], ["DMND_ID_AFFRE"] = idAffaire,
         }, ct);
         foreach (var (sequenceur, valeur) in dossiers)
             await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>

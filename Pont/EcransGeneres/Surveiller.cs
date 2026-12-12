@@ -241,8 +241,11 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // décochés par défaut et offerts pour une affaire seule (PROC_MJUDS.cs:201-202, :239 ; lot 16 du plan-0b5d53ce).
             // fix-ok: objection du juge (lot 16, 04/12/2026), mesurée -- la facture de la citation et celle du renvoi étaient dites « non
             // faites » faute de moteur de facturation (faux depuis FacturationV2, lot 5) ; descriptions GCONV et RETAUD mises à jour ensemble.
+            // « Imprimer les factures » : l'option de la facturation en masse (OPE_FACTURATION_MASSE.Designer.cs:54-61), plusieurs affaires
+            // renvoyées ensemble, chacune facturée au client de son affaire (PROC_MJUDS.cs:1140-1225, réglage MJUDS_FACTURATION_MASSE ; lot 55).
             Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"),
-                          "Type de décision", Champ.Date("Date prévue"), Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer"],
+                          "Type de décision", Champ.Date("Date prévue"), Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
+                          Champ.Case("Imprimer les factures")],
             Recherche = "Rechercher une affaire, un numéro de rôle, un nom…",
             Criteres = ["Date de l'audience", "Chambre", "Mode"],
             Valider = "Saisir les décisions", // proc_retaud.md, Rôle : « saisir les décisions par affaire ».
@@ -261,8 +264,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 // « Décision judiciaire » : les décisions de l'instance, sur lesquelles ouvre le menu de la ligne (FichesAudienceV2.cs).
                 Marche("Décision", "Depuis le menu de la ligne : décision judiciaire, procédure collective, modification des parties.", false,
                     Champ.Tableau("Décision judiciaire"), "Procédure collective", "Modification des parties"),
-                Marche("Facturation", "Tarif et solde de l'affaire, depuis la grille. Un renvoi ne se facture que sur demande, pour une affaire seule : "
-                    + "« Facturer » ou « Tarifer » les articles de l'événement, au client saisi ou tiré des parties.", false,
+                Marche("Facturation", "Tarif et solde de l'affaire, depuis la grille. Une affaire seule ne se facture que sur demande : « Facturer » ou "
+                    + "« Tarifer » les articles de l'événement, au client saisi ou tiré des parties. Plusieurs affaires, si le greffe a activé la facturation "
+                    + "en masse : le mode est exigé dès qu'il y a un article, chaque affaire est facturée au client de son affaire.", false,
                     "Tarif", "Solde"),
                 Marche("Publicités", "Publicités et impressions légales en attente, à traiter avant de clore l'audience.", false,
                     "Publicité", "Impression légale"),

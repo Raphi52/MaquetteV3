@@ -20,15 +20,20 @@
 import { useState } from 'react'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
-import type { DescripteurEcranVue } from '../../plan/types'
+import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, envoyerGeste,
   erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
   versLaBase, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
+import { lisible } from './FormeReferentiel'
 import type { ResultatLotVue } from './SaisieParLot'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
+
+/** L'audience choisie dans la synthese, comme l'agent l'ecrit : une date en jj/mm/aaaa (lisible), une case cochee par son libelle.
+ *  Lot 55 du plan-0b5d53ce : la synthese de Composition montrait « audience 2026-05-20 », la valeur brute du champ date. */
+const enClair = (p: ChampEcranVue, v: string) => (p.type === 'Case' ? p.libelle : lisible(p, v))
 
 export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -44,7 +49,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   // Les parametres choisissent le role dans la base ; a l'ecran, seul le texte filtre (une date ne se lit pas dans une ligne).
   const { visibles, enBase } = useRecherche(lues, texte, audience, false)
   const choisies = lignes.filter((l) => cochees.has(l.i))
-  const choix = d.parametres.map((p) => audience[p.libelle] ?? '').filter((v) => v.trim() !== '')
+  const choix = d.parametres.filter((p) => (audience[p.libelle] ?? '').trim() !== '').map((p) => enClair(p, (audience[p.libelle] ?? '').trim()))
   const enLot = useGesteEnLot(d, vue, annoncer)
   const remplies = () => Object.fromEntries(Object.entries(audience).filter(([, v]) => v.trim() !== ''))
   const demonstration = (geste: string) => (n: number) => refus(geste, `sur ${n} affaire${n > 1 ? 's' : ''} : le rôle n’est pas modifié`)

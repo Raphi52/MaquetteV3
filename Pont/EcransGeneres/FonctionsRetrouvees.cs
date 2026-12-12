@@ -141,15 +141,25 @@ public sealed class DomaineFonctionsRetrouvees : IDomaineEcrans
             // demande envoyee (une demande de desactivation neuve, a envoyer) et « Renvoyer la demande à l'identique » une demande en
             // erreur ; l'envoi au FNIG est le traitement de fond de RIG v2, jamais appele d'ici (lot 16 : EcrivainDemandesFnig.cs).
             // « Raison annulation » : le seul champ que la desactivation ouvre (OPE_EDITION_JUGEMENT.cs:126-138).
-            Gestes = ["Désactiver", "Renvoyer la demande à l'identique"],
+            // « Modifier » (OPE_EDITION.cs:102-105, puis le VALIDER) : une demande envoyée ou en erreur, les champs que le mode Modification
+            // ouvre (lot 55 du plan-0b5d53ce : EcrivainDemandesFnig.ModifierAsync).
+            Gestes = ["Modifier", "Désactiver", "Renvoyer la demande à l'identique"],
             // Les etats qui allument chaque bouton (_ChangerActivationBouttons, OPE_EDITION.cs:296-305) : « Désactiver » une demande
             // ENVOYEE (EstDesactivationPossible, l. 46-51), « Renvoyer » une demande EN ERREUR (EstCasierFnigEnErreur, l. 56-58) --
             // deux lignes que la file figerait sans cela (lot 16, decision du chef).
-            EtatsGestes = new Dictionary<string, string[]> { ["Désactiver"] = ["Validee"], ["Renvoyer la demande à l'identique"] = ["Rejetee"] },
+            EtatsGestes = new Dictionary<string, string[]> { ["Modifier"] = ["Validee", "Rejetee"], ["Désactiver"] = ["Validee"], ["Renvoyer la demande à l'identique"] = ["Rejetee"] },
             // La question de RIG v2 au VALIDER de la desactivation (OPE_EDITION_JUGEMENT.cs:119), au mot pres ; le renvoi n'en pose pas
             // (_RenvoyerIdentique, OPE_EDITION.cs:257-266). Lot 16 du plan-0b5d53ce.
-            Confirmations = new Dictionary<string, string> { ["Désactiver"] = "Êtes vous sur de vouloir envoyer la demande au FNIG?" },
-            Parametres = [Champ.Texte("Raison annulation")],
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Modifier"] = "Êtes vous sur de vouloir envoyer la demande au FNIG?", ["Désactiver"] = "Êtes vous sur de vouloir envoyer la demande au FNIG?",
+            },
+            // Les champs du mode Modification, aux titres des Designer de RIG v2 (OPE_EDITION_DEMANDE, _JUGEMENT, _PERSONNE ; vide : inchangé),
+            // puis la raison de la désactivation.
+            Parametres = ["Utilisateur à l'origine de la demande", "Juridiction ayant prononcé la mesure",
+                          Champ.Liste("Type de Sanction", "FP", "IG"), Champ.Date("Jugement"), "Sanction", Champ.Date("Début de Sanction"),
+                          Champ.Date("Fin de Sanction"), Champ.Nombre("Durée de Sanction (En année)"), "Nom", "Nom d'usage", "Prénom",
+                          Champ.Date("Date de naissance"), "Ville de naissance", "Nationalité", Champ.Texte("Raison annulation")],
             Rang = 4,
             Etats = [.. EtatsEcran.Trois("Nouvelle demande", "En saisie", "Envoyée"),
                      new EtatEcran("Rejetee", "En erreur", "rejetee"), new EtatEcran("EnAttente", "À désactiver", "en-attente")],

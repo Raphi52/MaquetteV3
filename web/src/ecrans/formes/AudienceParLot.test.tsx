@@ -135,3 +135,21 @@ describe('Audience : un paramètre exigé vide est rouge avant l’envoi', () =>
     expect(saisieDe(c, 'Huissier').getAttribute('aria-invalid')).toBeNull()
   })
 })
+
+// LA SYNTHESE DIT L'AUDIENCE CHOISIE AU FORMAT DE L'APPLI (lot 55 du plan-0b5d53ce, 12/12/2026) : la date du champ (aaaa-mm-jj, la valeur
+// d'un <input type="date">) s'affichait telle quelle (« audience 2026-05-20 » dans Composition) ; elle se lit en jj/mm/aaaa, comme les
+// cellules d'une liste (FormeReferentiel.lisible), et une case cochee se lit par son libelle.
+describe('Audience : la synthèse montre la date choisie en jj/mm/aaaa', () => {
+  it('« audience 20/05/2026 », jamais la valeur brute 2026-05-20', async () => {
+    const composition: DescripteurEcranVue = { ...retour, code: 'PROC_COMPO', titre: 'Composition', gestes: [], valider: 'Valider',
+      parametres: [champ("Date de l'audience", 'Date'), champ('Chambre'), champ('Avec la composition', 'Case')] }
+    installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Chercher': () => base })
+    const { container: c } = render(<EcranGenere descripteur={composition} />)
+    await waitFor(() => expect(c.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(3))
+    fireEvent.change(saisieDe(c, "Date de l'audience"), { target: { value: '2026-05-20' } })
+    fireEvent.change(saisieDe(c, 'Chambre'), { target: { value: '1' } })
+    fireEvent.click(c.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label="Avec la composition"]')!)
+    await waitFor(() => expect(c.textContent).toContain('audience 20/05/2026 · 1 · Avec la composition'))
+    expect(c.textContent).not.toContain('2026-05-20')
+  })
+})
