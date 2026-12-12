@@ -45,7 +45,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Dirigeants qui partent = DG ; INCONNU
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "INCONNU"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: Aucun dirigeant actif « DG » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
@@ -84,6 +84,19 @@ resultat: refuse
 message: Le siège est déjà à cette adresse : un transfert change l'adresse du siège.
 erreur: Nouveau siège › Voie = Le siège est déjà à cette adresse : un transfert change l'adresse du siège.
 ---
+# Lot 56 : un nouveau dirigeant personne morale à la forme inconnue (« XX »), et un représentant permanent rattaché à une deuxième personne morale
+# qui n'est pas saisie : chacun en rouge dans sa grille, avec son rang ; rien n'est écrit (jumeau : MB1 HOLDING, AS, et son représentant, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Dirigeants › Nouveaux dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Forme juridique": "XX", "Siège — voie": "3 rue du Holding", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}]
+valeur: Dirigeants › Représentants permanents = [{"Dirigeant personne morale n°": "2", "Civilité": "MR", "Nom": "Lemaire", "Prénoms": "Paul", "Date de naissance": "01/02/1970", "Lieu de naissance": "PARIS", "Domicile — voie": "12 avenue Verte", "Domicile — code postal": "69003", "Domicile — commune": "Lyon"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Nouveaux dirigeants personnes morales = Ligne 1 : la forme juridique « XX » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (AS pour une SAS, RL pour une SARL…).
+erreur: Dirigeants › Représentants permanents = Ligne 1 : aucun dirigeant personne morale n° 2 n'est saisi (1 dirigeant personne morale).
+---
 # Une modification du capital le change : le capital inscrit (10 000 EUR) est refusé (jumeau : 25 000, Apres).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001003
@@ -100,7 +113,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001003
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-25
-valeur: Dirigeants › Dirigeants qui partent = PRPM ; MARTIN
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "PRPM", "Nom": "MARTIN"}]
 valeur: Capital › Nouveau capital = 25000
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
@@ -114,7 +127,7 @@ verifier: oui
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Dirigeants qui partent = DG ; Durand
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "Durand"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 contient: Facture prévue : 4 articles, 173,97
@@ -269,16 +282,16 @@ erreur: Dissolution › Journal d'annonces légales = Le journal « XXX » n'exi
 erreur: Dissolution › Date de parution au JAL = La date de parution au JAL doit être antérieure ou égale à la date du jour.
 erreur: Dissolution › Lieu de liquidation = Aucun liquidateur (fonction LIQ) n'est nommé dans « Dirigeants » : nommez-le, ou choisissez « Siège » ou « Autre adresse ».
 ---
-# Le dirigeant qui change de fonction : la nouvelle fonction est un code de FONCTION_DIRIGEANT (jumeau : « GERAN ; Leroy ; LIQ », Apres).
+# Le dirigeant qui change de fonction : la nouvelle fonction est un code de FONCTION_DIRIGEANT (jumeau : GERAN Leroy devenu LIQ, Apres).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632000912
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-30
-valeur: Dirigeants › Dirigeants qui changent de fonction = GERAN ; Leroy ; XYZ
+valeur: Dirigeants › Dirigeants qui changent de fonction = [{"Fonction": "GERAN", "Nom": "Leroy", "Nouvelle fonction": "XYZ"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: La fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
-erreur: Dirigeants › Dirigeants qui changent de fonction = La fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
+message: Ligne 1 : la fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
+erreur: Dirigeants › Dirigeants qui changent de fonction = Ligne 1 : la fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
 ---
 # LOT 44 -- DENO : la dénomination doit changer (BodaccDeno, ULT_GERBODIMR.cls:1689 : RIG v2 ne publie qu'une dénomination changée, comparée
 # telle quelle) : la dénomination inscrite est refusée en rouge (jumeau : « ALPHA DISTRIBUTION GROUPE », Apres).

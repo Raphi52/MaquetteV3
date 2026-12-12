@@ -5,11 +5,15 @@
 # DSTE (D2632001001, guichet unique) : DURAND Julie (DG) part, NOUVEAU Jean Marc devient directeur général. Comme la DSTE D2608301583 de RIG_DEV
 # (action 1549904) : un évènement DSTE, sa mention, l'inscription M, le dépôt A, le partant P au rang + 100000, le nouveau N, son casier IRC,
 # la facture 26-RCMPM + 26-44 + 833 + 26-52 (173,97 TTC), les éditions EFORMA1 1, FACT_3 2, KBISXML_1 3 (x3), CDAS_1 6, l'annonce B0003.
+# Lot 56 (12/12/2026) : un dirigeant PERSONNE MORALE arrive aussi (MB1 HOLDING, AS, président, représenté par LEMAIRE Paul) : DIRIGEANT « N » au siège
+# de la personne morale (rang et numéro Infogreffe suivants, entrée et effet à la date d'effet), DIRIGEANT_PM, REPRESENTANT_PM rang 1, sans casier ;
+# sa phrase BODACC « <forme> <dénomination> devient <fonction> représenté(e) par … » (BodaccDirigeantPM, ULT_GERBODIMR.cls:2559-2563). Le
+# refus de sa forme inconnue est dans PROC_MB1.gestes (son jumeau ici). Articles et éditions inchangés : un dirigeant de plus ne se facture pas.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Dirigeants qui partent = DG ; durand
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "durand"}]
 valeur: Dirigeants › Nouveau dirigeant = true
 valeur: Dirigeants › Fonction = DG
 valeur: Dirigeants › Civilité = MR
@@ -22,8 +26,13 @@ valeur: Dirigeants › Nationalité = FRA
 valeur: Dirigeants › Domicile — voie = 5 rue Neuve
 valeur: Dirigeants › Domicile — code postal = 38000
 valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Nouveaux dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Forme juridique": "AS", "Siège — voie": "3 rue du Holding", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}]
+valeur: Dirigeants › Représentants permanents = [{"Dirigeant personne morale n°": "1", "Civilité": "MR", "Nom": "Lemaire", "Prénoms": "Paul", "Date de naissance": "01/02/1970", "Lieu de naissance": "PARIS", "Domicile — voie": "12 avenue Verte", "Domicile — code postal": "69003", "Domicile — commune": "Lyon"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
+contient: arrivée de MB1 HOLDING (PRPM, représentée par LEMAIRE Paul)
+controle: SELECT CONCAT(g.DRGNT_FONCTION_DIRIGEANT, '|', g.DRGNT_MODIF_DIRIGEANT_CFE, '|', CONVERT(int, g.DRGNT_PERSONNE_PHYSIQUE), '|', g.DRGNT_NUM_ORDRE, '|', g.DRGNT_NUM_INFOGREFFE, '|', CONVERT(char(10), g.DRGNT_DATE_ENTREE, 23), '|', p.DRGPM_DENOMINATION_USAGE, '|', p.DRGPM_FORME_JURIDIQUE_UTI, '|', r.RPPM_PATRONYME, '|', r.RPPM_PRENOMS_ETAT_CIVIL, '|', r.RPPM_NUM_ORDRE) FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PM AS p ON p.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT LEFT JOIN v2.REPRESENTANT_PM AS r ON r.RPPM_ID_DRGPM = p.DRGPM_ID_DRGPM WHERE g.DRGNT_ID_ACTRC = 3201001 AND g.DRGNT_PERSONNE_PHYSIQUE = 0 => PRPM|N|0|3|3|2026-11-15|MB1 HOLDING|AS|LEMAIRE|Paul|1
+controle: SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = 3201001 => 1
 contient: Modification enregistrée dans la base du greffe : dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION, demande D2632001001 validée, arrivée 2026003201
 contient: évènement DSTE (départ de DURAND Julie (DG) ; arrivée de NOUVEAU Jean Marc (DG), casier judiciaire à interroger
 contient: 173,97
@@ -39,7 +48,7 @@ controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTU
 controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001001' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201001 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rec.ActionRegistre AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3201001 => B0003|MODIF|Modification de l'administration.
-controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général.
+controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général. / AS MB1 HOLDING devient président représenté(e) par LEMAIRE Paul nom d'usage : LEMAIRE.
 ---
 # TSSEP (D2632001002, guichet unique) : le siège et l'établissement principal vont au 12 avenue du Nouveau Siège 38100 GRENOBLE, NIC 00025. Comme
 # la TSSEP D2604900963 de RIG_DEV (action 1542442) : l'ancien SPM et l'ancien EPM passent ASM et AEPM, supprimés, rang 100001 ; le nouveau SPM et
@@ -175,7 +184,7 @@ valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
 valeur: Dissolution › Dissolution (DISS) = true
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-30
-valeur: Dirigeants › Dirigeants qui changent de fonction = GERAN ; Leroy ; LIQ
+valeur: Dirigeants › Dirigeants qui changent de fonction = [{"Fonction": "GERAN", "Nom": "Leroy", "Nouvelle fonction": "LIQ"}]
 valeur: Dissolution › Journal d'annonces légales = af.fr
 valeur: Dissolution › Date de parution au JAL = 2026-12-02
 valeur: Facturation › Client à facturer = L11DEPOT

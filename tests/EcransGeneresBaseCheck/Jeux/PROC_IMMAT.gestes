@@ -36,7 +36,7 @@ valeur: Dirigeants › Domicile — commune = Grenoble
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
@@ -64,7 +64,7 @@ valeur: Dirigeants › Domicile — commune = Grenoble
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: « Demande reçue › Date d'arrivée » est obligatoire.
@@ -109,7 +109,7 @@ valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
 valeur: Transfert depuis un autre ressort › Greffe d'origine = 26
@@ -154,7 +154,7 @@ valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
 valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
@@ -213,7 +213,7 @@ valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Transfert depuis un autre ressort › Immatriculation par transfert (B1_T) = true
 valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
@@ -258,7 +258,7 @@ valeur: Dirigeants › Domicile — commune = Grenoble
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: Le numéro de Siren est non valide ; La forme juridique « XYZ » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (SAS, SARL, SA…) ; Le montant du capital social n'est pas numérique ; Le code postal « 380 » doit compter cinq chiffres ; « Dirigeants › Nom » est obligatoire sans dirigeant personne morale.
@@ -293,7 +293,7 @@ valeur: Dirigeants › Domicile — commune = Grenoble
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 resultat: refuse
 message: Le SIREN 111 001 020 est déjà porté par le dossier 2026 B 01100 du greffe : une immatriculation principale crée un dossier neuf ; Le montant du capital social n'est pas renseigné ; Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
 erreur: Dossier RCS › SIREN = Le SIREN 111 001 020 est déjà porté par le dossier 2026 B 01100 du greffe : une immatriculation principale crée un dossier neuf.
@@ -322,15 +322,15 @@ valeur: Dirigeants › Lieu de naissance = GRENOBLE
 valeur: Dirigeants › Domicile — voie = 1 rue de la Ligne
 valeur: Dirigeants › Domicile — code postal = 38000
 valeur: Dirigeants › Domicile — commune = Grenoble
-valeur: Dirigeants › Autres dirigeants = DG ; MME ; Martin ; Anne ; 1985-02-02 ; LYON ; 69 ; FRA ; 2 rue de la Ligne ; 38000
+valeur: Dirigeants › Autres dirigeants = [{"Fonction": "DG", "Civilité": "MME", "Nom": "Martin", "Prénoms": "Anne", "Date de naissance": "1985-02-02", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Domicile — voie": "2 rue de la Ligne", "Domicile — code postal": "38000"}]
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-message: Ligne 1 illisible : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune », onze parties, toutes sauf le département obligatoires.
-erreur: Dirigeants › Autres dirigeants = Ligne 1 illisible : « fonction ; civilité ; nom ; prénoms ; date de naissance (aaaa-mm-jj) ; lieu ; département ; nationalité ; voie ; code postal ; commune », onze parties, toutes sauf le département obligatoires.
+message: Ligne 1 : « Domicile — commune » est obligatoire.
+erreur: Dirigeants › Autres dirigeants = Ligne 1 : « Domicile — commune » est obligatoire.
 ---
 # 6 bis. Les bénéficiaires effectifs en rouge (BEEFFECTIF, INFIDBEEFF et MODCTRLBE) : la date d'effet oubliée (1DT01, obligatoire), un
 #        dirigeant qui n'est pas saisi, un pourcentage au-delà de 100. Jumeau : bloc 8, ses deux dirigeants bénéficiaires à 50 %.
@@ -360,18 +360,17 @@ valeur: Dirigeants › Département de naissance = 72
 valeur: Dirigeants › Domicile — voie = 19 rue de la République
 valeur: Dirigeants › Domicile — code postal = 38360
 valeur: Dirigeants › Domicile — commune = Sassenage
-valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Dirigeants › Autres dirigeants = [{"Fonction": "DG", "Civilité": "MME", "Nom": "Brillant", "Prénoms": "Nathalie", "Date de naissance": "1977-05-03", "Lieu de naissance": "LE MANS", "Département de naissance": "72", "Nationalité": "FRA", "Domicile — voie": "19 rue de la République", "Domicile — code postal": "38360", "Domicile — commune": "Sassenage"}]
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Facturation › Client à facturer = L11DEPOT
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 3 ; 50 ; 50
-valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 140
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "3", "% du capital": "50", "% des droits de vote": "50"}, {"Civilité": "MR", "Nom": "OMEGA", "Prénoms": "Paul", "Date de naissance": "1985-04-12", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "8 rue des Associés", "Code postal": "69001", "Commune": "LYON", "% du capital": "40", "% des droits de vote": "140"}]
 resultat: refuse
 message: « Bénéficiaires effectifs › Date d'effet » est obligatoire ; Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants) ; Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100.
 erreur: Bénéficiaires effectifs › Date d'effet = « Bénéficiaires effectifs › Date d'effet » est obligatoire.
-erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants).
+erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 1 : aucun dirigeant n° 3 n'est saisi (2 dirigeants personnes physiques).
 erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 2 : le pourcentage des droits de vote « 140 » doit être un nombre de 0 à 100.
 ---
 # 6 ter. Aucun bénéficiaire effectif : l'étape BEEFFECTIF est obligatoire dans le modèle B1_C (ETP_OBLIGATOIRE 1, une occurrence au moins).
@@ -402,7 +401,7 @@ valeur: Dirigeants › Département de naissance = 72
 valeur: Dirigeants › Domicile — voie = 19 rue de la République
 valeur: Dirigeants › Domicile — code postal = 38360
 valeur: Dirigeants › Domicile — commune = Sassenage
-valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Dirigeants › Autres dirigeants = [{"Fonction": "DG", "Civilité": "MME", "Nom": "Brillant", "Prénoms": "Nathalie", "Date de naissance": "1977-05-03", "Lieu de naissance": "LE MANS", "Département de naissance": "72", "Nationalité": "FRA", "Domicile — voie": "19 rue de la République", "Domicile — code postal": "38360", "Domicile — commune": "Sassenage"}]
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
@@ -457,14 +456,13 @@ valeur: Dirigeants › Département de naissance = 72
 valeur: Dirigeants › Domicile — voie = 19 rue de la République
 valeur: Dirigeants › Domicile — code postal = 38360
 valeur: Dirigeants › Domicile — commune = Sassenage
-valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Dirigeants › Autres dirigeants = [{"Fonction": "DG", "Civilité": "MME", "Nom": "Brillant", "Prénoms": "Nathalie", "Date de naissance": "1977-05-03", "Lieu de naissance": "LE MANS", "Département de naissance": "72", "Nationalité": "FRA", "Domicile — voie": "19 rue de la République", "Domicile — code postal": "38360", "Domicile — commune": "Sassenage"}]
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 50 ; 50
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 2 ; 50 ; 50
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "50", "% des droits de vote": "50"}, {"Dirigeant n°": "2", "% du capital": "50", "% des droits de vote": "50"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Transfert depuis un autre ressort › Greffe d'origine = 2601
 valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2019B00042
@@ -503,14 +501,13 @@ valeur: Dirigeants › Département de naissance = 72
 valeur: Dirigeants › Domicile — voie = 19 rue de la République
 valeur: Dirigeants › Domicile — code postal = 38360
 valeur: Dirigeants › Domicile — commune = Sassenage
-valeur: Dirigeants › Autres dirigeants = DG ; MME ; Brillant ; Nathalie ; 1977-05-03 ; LE MANS ; 72 ; FRA ; 19 rue de la République ; 38360 ; Sassenage
+valeur: Dirigeants › Autres dirigeants = [{"Fonction": "DG", "Civilité": "MME", "Nom": "Brillant", "Prénoms": "Nathalie", "Date de naissance": "1977-05-03", "Lieu de naissance": "LE MANS", "Département de naissance": "72", "Nationalité": "FRA", "Domicile — voie": "19 rue de la République", "Domicile — code postal": "38360", "Domicile — commune": "Sassenage"}]
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
 valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
 valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 50 ; 50
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 2 ; 50 ; 50
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "50", "% des droits de vote": "50"}, {"Dirigeant n°": "2", "% du capital": "50", "% des droits de vote": "50"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01101 de IMMAT11 ALPHA CONSEIL (SIREN 111 001 004), demande D2611001001 validée, arrivée 2026000031, inscription F26/000001, dépôt 2026000006, 2 dirigeants (casier judiciaire à interroger : 2026CJ00001, 2026CJ00002), 2 bénéficiaires effectifs (arrivée 2026000032, inscription F26/000002) ; facture n°V3-26-000040 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), les pièces d'identité des dirigeants et des représentants.
@@ -588,8 +585,7 @@ proposition: Actes déposés › Date des statuts = 2026-11-25
 proposition: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-20
 proposition: Premier exercice › Date de clôture = 2027-12-31
 proposition: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-proposition: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 60 ; 60
-proposition: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 40
+proposition: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°":"1","% du capital":"60","% des droits de vote":"60"},{"Civilité":"MR","Nom":"OMEGA","Prénoms":"Paul","Date de naissance":"12/04/1985","Lieu de naissance":"LYON","Département de naissance":"69","Nationalité":"FRA","Voie":"8 rue des Associés","Code postal":"69001","Commune":"LYON","% du capital":"40","% des droits de vote":"40"}]
 ---
 # 9. La demande du guichet unique (INPI) ne se facture pas à un client en compte (OPE_FACTU_GESTCOM.cs:333-338). Jumeau : bloc 10, client divers.
 geste: Creer
@@ -659,8 +655,7 @@ valeur: Actes déposés › Date des statuts = 2026-11-25
 valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-20
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 60 ; 60
-valeur: Bénéficiaires effectifs › Bénéficiaires = MR ; OMEGA ; Paul ; 1985-04-12 ; LYON ; 69 ; FRA ; 8 rue des Associés ; 69001 ; LYON ; 40 ; 40
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "60", "% des droits de vote": "60"}, {"Civilité": "MR", "Nom": "OMEGA", "Prénoms": "Paul", "Date de naissance": "1985-04-12", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "8 rue des Associés", "Code postal": "69001", "Commune": "LYON", "% du capital": "40", "% des droits de vote": "40"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 message: Immatriculation enregistrée dans la base du greffe : dossier 2026 B 01102 de IMMAT11 DELTA VOYAGES (SIREN 111 001 012), demande D2611001002 validée, arrivée 2026000033, inscription F26/000003, dépôt 2026000007, 1 dirigeant (casier judiciaire à interroger : 2026CJ00003), 2 bénéficiaires effectifs (arrivée 2026000034, inscription F26/000004) ; facture n°V3-26-000041 de 53,16 € TTC (dont TVA 8,86 €) pour le client L11DEPOT, articles 26-RCIPM, 26-42, 26-52, 26-BEIMM, 26-84-1 ; éditions mises dans la file : lettre d'envoi de la formalité, extrait Kbis, facture, certificat de dépôt des actes ; annonce BODACC A0020 à envoyer. Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), les pièces d'identité des dirigeants et des représentants.
@@ -782,7 +777,7 @@ valeur: Dirigeants › Domicile — commune = Grenoble
 valeur: Actes déposés › Date des statuts = 2026-11-25
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: La demande D2611001010 est en réclamation : la date de réception de la réponse est obligatoire pour valider la formalité.
@@ -815,7 +810,7 @@ valeur: Dirigeants › Domicile — commune = Grenoble
 valeur: Actes déposés › Date des statuts = 2026-11-25
 valeur: Premier exercice › Date de clôture = 2027-12-31
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
-valeur: Bénéficiaires effectifs › Bénéficiaires = dirigeant 1 ; 100 ; 100
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 valeur: Réclamation ou refus › Date de réception = 2026-12-01
 resultat: fait
