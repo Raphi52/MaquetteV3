@@ -219,9 +219,10 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2026L000101 est de type L : seules les inscriptions du Trésor (T) se renouvellent ici.
 ---
-# 14 bis. Le meme renouvellement SANS article saisi : RIG v2 prend l'article de la formalite REN dans RIG_PARAMETRE (PROC_CINS.cs:424-437),
-#     que la V3 n'a pas ; la colonne R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER (16-PNPTRE) est l'ancien traitement, en commentaire -- EN ROUGE sur
-#     « Facturation › Articles ». Jumeau accepte : bloc 14, l'article saisi.
+# 14 bis. Le meme renouvellement SANS article saisi : RIG v2 prend l'article de la formalite REN dans RIG_PARAMETRE (Inscription.GetCodeArticle,
+#     PROC_CINS.cs:884-897), et la V3 aussi depuis le lot 52 ; le banc n'a pas de ligne « TypeInscr=T;TypeForma=REN » -- EN ROUGE sur « Facturation ›
+#     Articles », le motif de RIG v2, suivi des autres articles calcules a saisir avec lui (ici l'envoi au poids du Tresor, 801). Jumeau accepte :
+#     bloc 14, l'article saisi ; Apres « Lot 28 (C2) », l'article calcule (T et C).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = T · Privilège du trésor
@@ -234,7 +235,7 @@ valeur: Créancier › Ville = Grenoble
 valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Facturation › Articles = L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : saisissez l'article du renouvellement (« code » ou « code x quantité »).
+erreur: Facturation › Articles = RIG v2 ne trouve aucun article pour « TypeInscr=T;TypeForma=REN » dans sa table commune RIG_PARAMETRE (commun.RIG_PARAMETRE). Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun), puis ceux que la V3 a calculés : 801.
 ---
 # 14. Le RENOUVELLEMENT d'une inscription du Tresor (comme D2501401439 de RIG_DEV : 2025T000001 renouvelle 2024T000016) : la nouvelle
 #     2025T000001 (EPT 2025, registre 25e0000003, peremption a 4 ans) liee a l'ancienne, sa mention REN2 ; l'ancienne 2023T000101 non
@@ -354,7 +355,7 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
-valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"SIREN":"512345678"}]
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"SIREN":"512345678","Adresse":"2 rue du Rang","Code postal":"38000","Ville":"Grenoble"}]
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 1 : « Nom » est obligatoire : un créancier se nomme.
@@ -823,8 +824,8 @@ valeur: Créancier › Ville = Paris
 resultat: refuse
 erreur: Inscription › Type d'inscription = La formalité RSM D2601313204 porte une inscription de type L (catégorie de sûreté CL) : choisissez ce type.
 ---
-# Lot 38 (R9). Une RÉCLAMATION de la formalité RSM : sa réponse dématérialisée à Infogreffe n'est pas reprise par la V3 (dit au champ, jamais en silence).
-#   Jumeau : (C), sa validation.
+# Lot 38 (R9), revu au lot 52. Une RÉCLAMATION de la formalité RSM au motif 9LIB, qui n'a pas de code Infogreffe : une formalité RSM ne prend que les motifs
+#   traduisibles vers Infogreffe (ULT_COMBO_CODE_MOTIF.cs:26, R_CODEMOTIF_ID_CMIFG) -- EN ROUGE sur le code du motif. Jumeau : Apres « Lot 52 (S1) », le motif RSMPIECE.
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = L · Location
@@ -834,7 +835,7 @@ valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Pièce manquante
 resultat: refuse
-erreur: Inscription › Demande reçue par le flux RSM = La réclamation, le refus ou la mise en attente d'une formalité RSM répond à Infogreffe (sa réclamation dématérialisée), que la V3 ne reprend pas : videz « Décision » pour valider l'inscription, ou décidez dans RIG v2.
+erreur: Réclamation ou refus › Code du motif = Le motif « 9LIB » n'est pas proposé pour une réclamation de ce dépôt.
 ---
 # Lot 38 (V1). « Vérifier » d'une location SANS « Client à facturer », au créancier À ADRESSE : ses contrôles passent SANS RIEN ÉCRIRE et la facture prévue va au
 #   créancier proposé en client divers (ETP_FACTU_INS.cs:105-120). Avant le lot 38, l'adresse du créancier s'écrivait AVANT la facture : « Vérifier » s'arrêtait
@@ -870,5 +871,70 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Créancier › Forme juridique = « Forme juridique » : 10 caractères au plus (CREND_FORME_JURIDIQUE_UTI).
 erreur: Créancier › SIREN du créancier = « SIREN du créancier » : 9 chiffres (4483970).
-erreur: Créancier › Ville du RCS = « Ville du RCS » : le code du greffe, 4 caractères au plus (CREND_RCS_VILLE).
+erreur: Créancier › Ville du RCS = « Ville du RCS » : Grenoble n'est pas un greffe de la liste (son code a 4 caractères, CREND_RCS_VILLE).
 ---
+---
+# Lot 52 (R1). Le 3e CRÉANCIER SANS ADRESSE : chaque OPE_CREANCIER rend son adresse obligatoire selon IsObliCreancierAdresse (OPE_CREANCIER.cs:333-334 ; le défaut du
+#   banc l'exige) -- RIG_DEV n'a aucun créancier d'ordre 2 et plus sans adresse sur 3 285 (compté par le chef). EN ROUGE sur la ligne. Jumeau accepté : Apres
+#   « Lot 38 (A) », le 3e créancier à son adresse.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT52","Adresse":"2 rue du Banc","Code postal":"38000","Ville":"Grenoble"},{"Nom":"BANQUE TROISIEME LOT52"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 2 : « Adresse » est obligatoire pour le type L (paramètre du greffe IsObliCreancierAdresse), comme pour le premier créancier.
+---
+# Lot 52 (R2). La VILLE DU RCS hors de la liste des greffes (ULT_COMBO_CODE_GREFFE, MetierValeurInexistanteErreur : OPE_CREANCIER.Designer.cs:182) : 9999 n'est
+#   pas un greffe utilisable en saisie -- EN ROUGE, sur le premier créancier et sur la ligne d'un autre. Jumeaux acceptés : bloc 4 (7501), Apres « Lot 38 (A) » (3801).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Ville du RCS = 9999
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT52","Ville du RCS":"9998 · Greffe inconnu","Adresse":"2 rue du Banc","Code postal":"38000","Ville":"Grenoble"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Créancier › Ville du RCS = « Ville du RCS » : 9999 n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 1 : « Ville du RCS » : 9998 n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.
+---
+# Lot 52 (R3). L'ACTEUR AVISÉ d'une location : le type L n'a pas d'acteur (paramètre EtatActIns absent, OPEGS_ACTEUR_INSCRIPTION.cs:44-47) -- EN ROUGE sur le premier
+#   champ saisi. Jumeau accepté : Apres bloc 6, le propriétaire avisé d'un warrant à locataire avec avis.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Acteur avisé › Raison sociale ou nom = PROPRIETAIRE DU BANC
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Acteur avisé › Raison sociale ou nom = « Raison sociale ou nom » : le type L n'a pas d'acteur avisé (paramètre EtatActIns du greffe) : videz cette section.
+---
+# Lot 52 (R4). L'ACTEUR AVISÉ d'un warrant dont le débiteur est PROPRIÉTAIRE : l'acteur d'un warrant n'est visible que pour un locataire avec avis au propriétaire
+#   (OPEGS_ACTEUR_INSCRIPTION.cs:48-53) -- EN ROUGE. Jumeau accepté : Apres bloc 6 (locataire avec avis).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Acteur avisé › Raison sociale ou nom = PROPRIETAIRE DU BANC
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: refuse
+erreur: Acteur avisé › Raison sociale ou nom = « Raison sociale ou nom » : l'acteur avisé d'un warrant est le propriétaire avisé d'un locataire avec avis (OPEGS_ACTEUR_INSCRIPTION.cs:48-53) : choisissez la qualité « Locataire avec avis au propriétaire » ou videz cette section.

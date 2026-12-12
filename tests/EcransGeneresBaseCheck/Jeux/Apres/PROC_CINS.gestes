@@ -47,8 +47,8 @@ controle: SELECT CONCAT(c.CMDEND_TYPE_INS_CMND, '|', CONVERT(int, c.CMDEND_KBIS)
 controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN v2.COMMANDE_ETAT_ENDETTEMENT AS c ON c.CMDEND_ID_DBEND = d.DBEND_ID_DBEND WHERE c.CMDEND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_CODE_PROSS = 'CINS') AND c.CMDEND_ID_ENTRP = d.DBEND_ID_RPRTR => 1
 controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS') => DATE_CERTIFICAT|12/06/2025
 ---
-# 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN (ordre 2) : deux lignes CREANCIER
-#    sur l'inscription. Jumeau refusé : bloc 21 (PROC_CINS.gestes, SIREN du second sans nom). Ecrit une demande : joue ici.
+# 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN et son adresse (ordre 2 ; lot 52 : l'adresse
+#    que le greffe exige de chaque créancier, OPE_CREANCIER.cs:333-334) : deux lignes CREANCIER sur l'inscription. Jumeau refusé : bloc 21 (PROC_CINS.gestes, SIREN du second sans nom). Ecrit une demande : joue ici.
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = L · Location
@@ -57,7 +57,7 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
-valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE DU SECOND RANG","SIREN":"512345678"}]
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE DU SECOND RANG","SIREN":"512345678","Adresse":"2 rue du Rang","Code postal":"38000","Ville":"Grenoble"}]
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: au profit de PEAC (FRANCE)
@@ -128,10 +128,23 @@ valeur: Warrant › Par transfert = true
 valeur: Warrant › N° de l'inscription initiale = 2024W000123
 valeur: Warrant › Date de l'inscription initiale = 2024-03-05
 valeur: Warrant › Lieu de l'inscription initiale = Lyon
+valeur: Acteur avisé › Personne = Personne morale
+valeur: Acteur avisé › Raison sociale ou nom = PROPRIETAIRE DU BANC
+valeur: Acteur avisé › Forme juridique = SCI
+valeur: Acteur avisé › SIREN = 513 133 200
+valeur: Acteur avisé › Ville du RCS = 3801 · GTC Grenoble
+valeur: Acteur avisé › Adresse = 5 rue du Propriétaire
+valeur: Acteur avisé › Code postal = 38000
+valeur: Acteur avisé › Ville = Grenoble
+valeur: Acteur avisé › Numéro de dépôt = 2025-00042
+valeur: Acteur avisé › Date de dépôt = 2025-06-11
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = 24-PNLM
 resultat: fait
 contient: (Warrant) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE)
+# Lot 52 : le PROPRIÉTAIRE AVISÉ du locataire avec avis (OPEGS_ACTEUR_INSCRIPTION, visible par EtatActIns du banc) -- une ligne ACTEUR_INSCRIPTION de
+#   l'inscription, personne morale (sa raison sociale en ACTINS_DENOMINATION, sans civilité, comme les acteurs PM de la copie de RIG_DEV), son adresse.
+controle: SELECT CONCAT(ISNULL(a.ACTINS_CIVILITE, '-'), '|', ISNULL(a.ACTINS_PATRONYME, '-'), '|', a.ACTINS_DENOMINATION, '|', a.ACTINS_FORME_JURIDIQUE_UTI, '|', a.ACTINS_NUM_SIREN, '|', a.ACTINS_RCS_VILLE, '|', a.ACTINS_NUM_DEPOT, '|', CONVERT(varchar(8), a.ACTINS_DATE_DEPOT, 112), '|', ad.NomVoie, '|', ad.Localite) FROM v2.ACTEUR_INSCRIPTION AS a JOIN rec.Adresse AS ad ON ad.Id = a.ACTINS_ID_ADRBS WHERE a.ACTINS_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => -|-|PROPRIETAIRE DU BANC|SCI|513133200|3801|2025-00042|20250611|5 rue du Propriétaire|GRENOBLE
 controle: SELECT CONCAT(w.WARRAN_QUALITE_DEBITEUR, '|', CONVERT(int, w.WARRAN_IS_AVIS), '|', CONVERT(int, w.WARRAN_DISPENSE_A_ESCOMPTE), '|', CONVERT(int, w.WARRAN_NUM_ORDRE_ATTRIB), '|', CONVERT(int, w.WARRAN_ACCEPTATION_GARDE), '|', CONVERT(int, w.WARRAN_INTERDICTION_ALIENER)) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
 controle: SELECT CONCAT(CONVERT(varchar(8), w.WARRAN_DATE_ENVOI_LRAR, 112), '|', CONVERT(varchar(8), w.WARRAN_DATE_OPPOSITION, 112), '|', CONVERT(int, w.WARRAN_IS_TRANSFERT), '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(8), w.WARRAN_DATE_INITIAL, 112), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
 controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
@@ -263,7 +276,7 @@ controle: SELECT COUNT(*) FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_
 ---
 # LOT 38 (09/12/2026). Les jumeaux acceptés des refus « Lot 38 (R1) » à « (R9) » de Jeux/PROC_CINS.gestes : ils écrivent une inscription et sa demande, joués ici.
 # Lot 38 (A). Le CRITÈRE DU LOT : un GAGE (G, EtatActeEnd 3 comme RIG_DEV) à TROIS CRÉANCIERS (le premier, puis deux lignes : l'une à adresse et domicile élu,
-#   l'autre sans adresse, à la ville de RCS 3801), DEUX DÉBITEURS (2013B13301, puis 2013B60001 avec sa commande d'état et son Kbis), des PARTS NANTIES (la
+#   l'autre à la ville de RCS 3801 choisie dans la liste ; lot 52 : À SON ADRESSE, que RIG v2 exige de chaque créancier, OPE_CREANCIER.cs:333-334), DEUX DÉBITEURS (2013B13301, puis 2013B60001 avec sa commande d'état et son Kbis), des PARTS NANTIES (la
 #   société PARTS DU BANC, SIREN 513133100 : sa dénomination, sa forme, son adresse et le code greffe de sa commune repris du registre) et TROIS ACTES (l'acte
 #   de l'étape, puis deux actes suivants). Sans « Client à facturer » : la facture va au premier créancier, client divers créé SUR L'ADRESSE de sa ligne CREANCIER
 #   (une seule ADRESSE_BASE, ETP_FACTU_INS.cs:105-120). Chaque écriture est relue dans les tables v2.
@@ -276,7 +289,7 @@ valeur: Créancier › Nom du créancier = BANQUE PREMIERE LOT38
 valeur: Créancier › Adresse du créancier = 1 rue du Gage
 valeur: Créancier › Code postal = 38000
 valeur: Créancier › Ville = Grenoble
-valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT38","Forme juridique":"SA","SIREN":"512 345 679","Adresse":"2 rue du Gage","Code postal":"38000","Ville":"Grenoble","Domicile élu":"En son agence"},{"Nom":"BANQUE TROISIEME LOT38","Ville du RCS":"3801"}]
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT38","Forme juridique":"SA","SIREN":"512 345 679","Adresse":"2 rue du Gage","Code postal":"38000","Ville":"Grenoble","Domicile élu":"En son agence"},{"Nom":"BANQUE TROISIEME LOT38","Ville du RCS":"3801 · GTC Grenoble","Adresse":"3 rue du Gage","Code postal":"38000","Ville":"Grenoble"}]
 valeur: Créance › Montant total = 5000
 valeur: Parts nanties › Sociétés dont les parts sont nanties = [{"SIREN":"513133100","Nombre de parts":"250","Valeur nominale":"15,24","Numéros des parts":"1 à 250","Créancier agréé":"oui"}]
 valeur: Acte d'endettement › Code de l'acte = NOT
@@ -289,9 +302,13 @@ contient: enregistrée sur LOCATAIRE DU BANC (513133010),
 contient: au profit de BANQUE PREMIERE LOT38, BANQUE SECONDE LOT38, BANQUE TROISIEME LOT38 (registre
 contient: ; 3 actes d'endettement ; parts nanties de PARTS DU BANC ;
 contient: certificat d'endettement commandé, en attente de traitement
-controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM, '|', CASE WHEN c.CREND_ID_ADRBS IS NULL THEN 'sans adresse' ELSE 'adresse' END, '|', ISNULL(c.CREND_NUM_SIREN, '-'), '|', ISNULL(c.CREND_RCS_VILLE, '-')), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|BANQUE PREMIERE LOT38|adresse|-|- / 2|BANQUE SECONDE LOT38|adresse|512345679|- / 3|BANQUE TROISIEME LOT38|sans adresse|-|3801
+controle: SELECT STRING_AGG(CONCAT(c.CREND_NUM_ORDRE, '|', c.CREND_NOM, '|', CASE WHEN c.CREND_ID_ADRBS IS NULL THEN 'sans adresse' ELSE 'adresse' END, '|', ISNULL(c.CREND_NUM_SIREN, '-'), '|', ISNULL(c.CREND_RCS_VILLE, '-')), ' / ') WITHIN GROUP (ORDER BY c.CREND_NUM_ORDRE) FROM v2.CREANCIER AS c WHERE c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|BANQUE PREMIERE LOT38|adresse|-|- / 2|BANQUE SECONDE LOT38|adresse|512345679|- / 3|BANQUE TROISIEME LOT38|adresse|-|3801
 controle: SELECT CONCAT(d.DMCEL_TEXTE, '|', d.DMCEL_LIGNE_ADRESSE_1, '|', d.DMCEL_CODE_POSTAL, '|', d.DMCEL_LOCALITE_POSTALE, '|', CASE WHEN d.DMCEL_ID_ADRBS = c.CREND_ID_ADRBS THEN 'adresse du créancier' ELSE 'autre' END) FROM v2.CREANCIER AS c JOIN v2.DOMICILE_ELU AS d ON d.DMCEL_ID_DMCEL = c.CREND_ID_DMCEL WHERE c.CREND_NUM_ORDRE = 2 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => En son agence|2 rue du Gage|38000|GRENOBLE|adresse du créancier
 controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', d.DBEND_NUM_SIREN), ' / ') WITHIN GROUP (ORDER BY d.DBEND_NUM_ORDRE) FROM v2.DEBITEUR_END AS d WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|513133010 / 2|523006010
+# Lot 52 : le 3e créancier à son adresse (ADRESSE_BASE) ; le nom de la demande porte LES DEUX débiteurs (Inscription.NomDemandeValidee, DesignationDebiteursSansCivilite,
+#   Inscription.cs:76-80, :585-591 : « / » entre eux).
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER AS c JOIN rec.Adresse AS a ON a.Id = c.CREND_ID_ADRBS WHERE c.CREND_NUM_ORDRE = 3 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 3 rue du Gage|38000|GRENOBLE
+controle: SELECT d.DMND_NOM FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => LOCATAIRE DU BANC (513133010) / KBIS INTERNE ALPHA SARL (523006010) (INS_GD)
 controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', CONVERT(int, c.CMDEND_KBIS), '|', c.CMDEND_TYPE_INS_CMND, '|', c.CMDEND_ETAT_TRAITEMENT), ' / ') FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN v2.DEBITEUR_END AS d ON d.DBEND_ID_DBEND = c.CMDEND_ID_DBEND WHERE c.CMDEND_ID_INEDT = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 2|1|G|1
 controle: SELECT STRING_AGG(CONCAT(b.BNCNC_NUM_ORDRE, '|', b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_SIREN, '|', p.PRTNA_DENOMINATION, '|', p.PRTNA_FORME_JURIDIQUE_UTI, '|', p.PRTNA_CODE_GREFFE, '|', p.PRTNA_NOMBRE, '|', CONVERT(varchar(20), p.PRTNA_VALEUR_NOMINALE), '|', p.PRTNA_MONNAIE, '|', p.PRTNA_NUM_PARTS, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE), '|', p.PRTNA_ID_ADRBS), ' / ') FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
 controle: SELECT STRING_AGG(CONCAT(a.ACEND_CODE_ACTE_END, '|', CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112), '|', ISNULL(a.ACEND_AUTEUR, '-'), '|', ISNULL(CONVERT(varchar(12), a.ACEND_ID_DMCOPJ), 'saisi')), ' / ') WITHIN GROUP (ORDER BY a.ACEND_ID_ACEND) FROM v2.ACTE_ENDETTEMENT AS a WHERE a.ACEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => NOT|20250701|Maître GAGE|saisi / SSP|20250702|-|saisi / NOT|20250703|Maître SUIVANT|saisi
@@ -316,6 +333,27 @@ contient: ; parts nanties de PARTS DU BANC, émettrice de chaque débiteur ;
 controle: SELECT CONCAT(e.EMTTC_SIREN, '|', e.EMTTC_TEXTE_EMETTRICE, '|', e.EMTTC_ID_DSRCS) FROM v2.DEBITEUR_END AS d JOIN v2.EMETTRICE AS e ON e.EMTTC_ID_EMTTR = d.DBEND_ID_EMTTR WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'NP') => 513133100|PARTS DU BANC|1313310
 controle: SELECT CONCAT(b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_NOMBRE, '|', p.PRTNA_MONNAIE, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE)) FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'NP') => 12|Parts sociales de la SELARL PARTS DU BANC|100|EUR|0
 ---
+# Lot 52 (S1). La RÉCLAMATION de la formalité RSM D2601313204, au motif RSMPIECE (code Infogreffe) : la demande posée par le flux est REPRISE réclamée (N), son
+#   événement attendu EIMQPIE et son détail, et la RÉPONSE À INFOGREFFE comme RIG v2 la pose (PROC_INSCRIPTION_GENERIQUE._PorterLaDecisionVersLEdi, :531-600 ;
+#   DematRsm._EnregistrerDecision, :161-200) : une ligne DEMAT_MAJFO sortante IFG_RSM_RECLAM (ordre 1, indice « 1 », la demande, le détail, non close, pas encore
+#   émise), et le mouvement « Reclamation » au journal de la formalité (DEMAT_RSM_LOG : sens I, gravité 3, visible, Traitee, état N) -- la forme des réclamations
+#   RSM 298774 et 298777 de la copie de RIG_DEV. Jumeau refusé : « Lot 38 (R9) », le motif 9LIB sans code Infogreffe. Suivi de (C), sa validation.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Demande reçue par le flux RSM = D2601313204
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = RSMPIECE
+valeur: Réclamation ou refus › Motif = Le contrat de location manque
+resultat: fait
+contient: formalité RSM D2601313204 : sa réclamation posée pour Infogreffe (DEMAT_MAJFO
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1313204 => N|513133010
+# Lot 52 : le nom de la demande reprise GARDE son nom et reçoit « à l'encontre de <débiteur> <SIREN> » (PROC_CINS.cs:259-265 ; D2632400080 de la copie de RIG_DEV).
+controle: SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = 1313204 => Formalité RSM de LOCATAIRE DU BANC à l'encontre de LOCATAIRE DU BANC 513133010
+controle: SELECT STRING_AGG(CONCAT(m.MAJFO_SENS, '|', m.MAJFO_NUM_ORDRE, '|', m.MAJFO_INDICE_TRANS, '|', m.MAJFO_ID_DMND, '|', CASE WHEN m.MAJFO_ID_EVATDT = dt.EVATDT_ID_EVATDT THEN 'detail de la reclamation' ELSE 'autre' END, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', ISNULL(CONVERT(varchar(12), m.MAJFO_ID_FLUSOR), 'a emettre')), ' / ') FROM v2.DEMAT_MAJFO AS m LEFT JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVATDT = m.MAJFO_ID_EVATDT WHERE m.MAJFO_ID_DMTRSM = 1313930 => S|1|1|1313204|detail de la reclamation|IFG_RSM_RECLAM|0|a emettre
+controle: SELECT STRING_AGG(CONCAT(l.DMTLOG_TYPE_MOUVEMENT, '|', l.DMTLOG_SENS, '|', l.DMTLOG_GRAVITE, '|', CONVERT(int, l.DMTLOG_VISIBLE_GREFFE), '|', l.DMTLOG_ETAT_TRAITEMENT, '|', l.DMTLOG_LIBELLE, '|', l.DMTLOG_ETAT_DEMANDE, '|', l.DMTLOG_UUID_FORMALITE, '|', CASE WHEN l.DMTLOG_ID_MAJFO = m.MAJFO_ID_MAJFO THEN 'sa ligne' ELSE 'autre' END), ' / ') FROM v2.DEMAT_RSM_LOG AS l LEFT JOIN v2.DEMAT_MAJFO AS m ON m.MAJFO_ID_DMTRSM = l.DMTLOG_ID_DMTRSM WHERE l.DMTLOG_ID_DMTRSM = 1313930 => Reclamation|I|3|1|Traitee|Le greffier reclame une piece ou une precision au declarant.|N|00000000-0000-0000-0000-000001313930|sa ligne
+---
 # Lot 38 (C). La FORMALITÉ RSM D2601313204 validée : la demande posée par le flux est REPRISE (validée, son inscription posée), son acte PROJETÉ de sa pièce
 #   d'acte (SSP du 20/05/2025, lien ACEND_ID_DMCOPJ 1313931 ; le bordereau et la pièce supprimée n'en donnent pas), sa démat EN ATTENTE D'ARCHIVAGE (« 1 »,
 #   PROC_CINS.cs:264-272), et sa facture au compte du DÉCLARANT (L3CPT, de la formalité) plutôt qu'au créancier. Jumeau des refus (R7) à (R9).
@@ -333,6 +371,11 @@ contient: demande D2601313204 validée, formalité RSM reprise (1 acte de ses pi
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', CASE WHEN d.DMND_ID_INSCR IS NULL THEN 'sans inscription' ELSE 'avec inscription' END) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 1313204 => V|0|avec inscription
 controle: SELECT STRING_AGG(CONCAT(a.ACEND_CODE_ACTE_END, '|', CONVERT(varchar(8), a.ACEND_DATE_ACTE, 112), '|', a.ACEND_ID_DMCOPJ), ' / ') FROM v2.ACTE_ENDETTEMENT AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_INSCR = a.ACEND_ID_INSCR WHERE d.DMND_ID_DMND = 1313204 => SSP|20250520|1313931
 controle: SELECT DMTRSM_ARCHIVAGE_ETAT FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM = 1313930 => 1
+# Lot 52 : la VALIDATION part à Infogreffe -- la réclamation (S1) encore à émettre est abandonnée (AnnulerMessagesEnAttente, DematRsm.cs:241-252), la fin
+#   d'échange IFG_RSM_FIN posée, close, sur le dernier détail de la demande (EnregistrerValidationRefus, :293-320) ; le mouvement « Validation » au journal,
+#   état V, sur sa ligne (comme 298747, 298775 et 298780 de la copie de RIG_DEV).
+controle: SELECT STRING_AGG(CONCAT(m.MAJFO_NUM_ORDRE, '|', m.MAJFO_INDICE_TRANS, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', CASE WHEN m.MAJFO_ID_EVATDT IS NULL THEN 'sans detail' ELSE 'detail' END), ' / ') FROM v2.DEMAT_MAJFO AS m WHERE m.MAJFO_ID_DMTRSM = 1313930 => 1|1|IFG_RSM_FIN|1|detail
+controle: SELECT STRING_AGG(CONCAT(l.DMTLOG_TYPE_MOUVEMENT, '|', l.DMTLOG_ETAT_DEMANDE, '|', CASE WHEN l.DMTLOG_ID_MAJFO IS NULL THEN 'sans ligne' ELSE 'ligne' END), ' / ') WITHIN GROUP (ORDER BY l.DMTLOG_ID_DMTLOG) FROM v2.DEMAT_RSM_LOG AS l WHERE l.DMTLOG_ID_DMTRSM = 1313930 => Reclamation|N|ligne / Validation|V|ligne
 controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = 1313204 => L3CPT
 ---
 # Lot 38 (D). Une RÉCLAMATION sans « Client à facturer » : le créancier saisi est proposé en client divers, comme à la validation (ETP_FACTU_INS : l'étape de
@@ -439,3 +482,23 @@ valeur: Commande d'état › Certificat de non-faillite = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Commande d'état › Certificat de non-faillite = Bloqué — procédure collective en cours et diffusable sur l'entreprise (ou plusieurs).
+---
+# Lot 52 (H1). La RÉCLAMATION d'une inscription sur un DÉBITEUR HORS RCS (que le lot 28 refusait ; RIG v2 la fait : PROC_CINS.cs:259-265 nomme la demande de la
+#   dénomination et du SIREN du débiteur) : la demande CINS réclamée, son nom et son indicatif ; l'inscription n'est pas enregistrée, l'entreprise du débiteur non plus.
+geste: Creer
+valeur: Débiteur › Débiteur hors RCS = true
+valeur: Débiteur › SIREN = 513152001
+valeur: Débiteur › Dénomination du débiteur = HORS RCS DU BANC LOT52
+valeur: Débiteur › Adresse du débiteur = 7 rue Hors Registre
+valeur: Débiteur › Code postal du débiteur = 38000
+valeur: Débiteur › Ville du débiteur = Grenoble
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-13
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
+resultat: fait
+contient: Réclamation de l'inscription de type L (Location) sur HORS RCS DU BANC LOT52 (513152001) enregistrée
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NOM) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513152001' => N|sans inscription|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de HORS RCS DU BANC LOT52 513152001
+controle: SELECT COUNT(*) FROM rec.Entreprise WHERE Siren = '513152001' => 0
