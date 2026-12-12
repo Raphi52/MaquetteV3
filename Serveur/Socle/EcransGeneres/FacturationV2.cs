@@ -1237,6 +1237,13 @@ internal static class FacturationV2
     /// de sa date, plus 804 en lettre simple ou 809 en recommandé, SAUF si le greffe ne reporte pas les frais d'envoi d'un refus non facturé
     /// (DCA_REFUS_NON_FACTURE_SANS_FRAIS_ENVOI = 1, fiche 2694 : FacturationDca.GetArticlesRefusNonFactures, FacturationDca.cs:424-431). Le
     /// dépôt d'actes a les siens (ArticlesDAS, :238-287, lot 6).
+    /// Le 26-1 que les factures DCA de RIG_DEV portent sous 26-RCDCAREC, 26-RCDCARET et 26-RCSDCA1 (26-015985, 26-018187, 26-019326,
+    /// 26-019327, lues par le chef du lot 47 le 12/12/2026) : aucune ligne de RIG v2 ne le nomme ici (ni ReclamationRefusAFacturer.cs:152-207,
+    /// ni FacturationDca.cs:325-415, ni PROC_DCA.cs avant juillet 2026) ; un article non nommé sous un titre ne vient que de sa composition
+    /// (Facture.cs:1031-1041, que la V3 suit : ArticleDemande.TraiterCodeTitre). Or ARTICLE_COMPOSITION de RIG_DEV n'en a aucune pour ces
+    /// titres, et ces mêmes factures portent le 801 à 1,30 HT quand ARTICLE n'en a aucune version au-dessus de 1,05 (copie du 04/12/2026) :
+    /// elles ont été tarifées sur des tables d'articles que RIG_DEV n'a pas. La V3 ne l'ajoute donc pas en dur ; une composition saisie
+    /// au tableau des articles le ferait apparaître, comme dans RIG v2.
     /// </summary>
     private static async Task<List<ArticleDemande>> ArticlesReclamRefusAsync(GesteEnCours geste,
         IReadOnlyList<(int Id, string Etat, DateTime Date, string Mode, int Demande)> lues, bool das, CancellationToken ct)
