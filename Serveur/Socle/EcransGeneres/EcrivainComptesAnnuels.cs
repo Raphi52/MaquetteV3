@@ -31,8 +31,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        « Pièces jointes » se lisent dans le flux (DEMAT_DCA), elles ne se saisissent pas ;
 ///     1. le numero (ou le SIREN), la date de cloture et la date d'arrivee sont obligatoires (sans exercice coche : « Vous devez cocher la case
 ///        « DCA » ou « DCACO »... », ETP_EXERCICES.cs:274-277 ; la date de cloture remplace la case) ; une date d'arrivee apres le jour refuse
-///        (OPE_ACTES.cs:153-157). Date d'arrivee vide : le champ rouge PROPOSE celle que RIG v2 pre-remplit (Arrivee.GetDateArriveeForProcessusRCS,
-///        Demande\Arrivee.cs:77-94 : la date d'arrivee du dernier DCA valide par l'agent dans la journee) ;
+///        (OPE_ACTES.cs:153-157). Date d'arrivee vide : le champ rouge PROPOSE celle que RIG v2 pre-remplit (OPE_ACTES.cs:74-80) -- au guichet,
+///        Arrivee.GetDateArriveeForProcessusRCS (Demande\Arrivee.cs:77-94 : la date d'arrivee du dernier DCA valide par l'agent dans la
+///        journee) ; en dematerialise, la date de creation du flux qui attend (DMTDCA_DATE_CREATION) ;
 ///     2. le dossier RCS existe (etpRcs) -- par son numero, sinon par son SIREN ; numero et SIREN saisis doivent designer le meme dossier ; son
 ///        type RCS a une serie de depot de comptes (ActionRcs.AddDepotRcs, ActionRcs\ActionRcs.cs:194-218 : B1..D2 → RDC / B, A1 A2 → RD5 / K,
 ///        AC → RD6 / G (INPI), I1 I2 → RD7 / J (INPI)) ;
@@ -235,7 +236,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         else cloture = c.Date;
         if (S(EtapeExercices, ChampArrivee).Length == 0)
             erreurs.Add(E(EtapeExercices, ChampArrivee, Obligatoire($"{EtapeExercices} › {ChampArrivee}")
-                                                       + (await ArriveeProposeeAsync(geste, ct) is { } proposee
+                                                       + (!demat && await ArriveeProposeeAsync(geste, ct) is { } proposee
                                                            ? $" RIG v2 propose le {proposee:dd/MM/yyyy}, date d'arrivée de votre dernier dépôt de comptes du jour."
                                                            : "")));
         else if (Date(S(EtapeExercices, ChampArrivee)) is not { } a)
@@ -975,32 +976,45 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     // fix-ok: extension, pas un correctif (lot 5 du plan-0b5d53ce, 03/12/2026) -- la date d'arrivee et l'exercice que RIG v2 pre-remplit
     // n'etaient que cites dans le message du champ rouge : ils sont rendus a l'ecran (ResultatGeste.Propositions), qui en remplit les champs vides.
     /// <summary>
-    /// Ce que RIG v2 PRE-REMPLIT pour les champs restes vides (ResultatGeste.Propositions), quand le dossier est trouve : la date d'arrivee du
-    /// dernier DCA du jour de l'agent (ArriveeProposeeAsync) ; la date de cloture de l'exercice que RIG v2 COCHE d'office dans sa grille des
+    /// Ce que RIG v2 PRE-REMPLIT pour les champs restes vides (ResultatGeste.Propositions), quand le dossier est trouve : la date d'arrivee
+    /// (OPE_ACTES.cs:74-80) -- au guichet, celle du dernier DCA du jour de l'agent (ArriveeProposeeAsync) ; en dematerialise, la date de
+    /// creation du flux qui attend (DMTDCA_DATE_CREATION) ; la date de cloture de l'exercice que RIG v2 COCHE d'office dans sa grille des
     /// exercices non deposes (PROC_DCA.cs:837-850, FT 14237 : l'unique exercice non depose clos depuis moins de trois ans ; s'il y en a
     /// plusieurs, le plus recent clos depuis au moins six mois ; aucun sinon) -- en dematerialise, celle du flux qui attend (PROC_DCA.cs:1722-
     /// 1724, ExerciceDca du flux coche).
     /// </summary>
+    // fix-ok: cause mesuree (lot 64, recette DCA du 12/12/2026, capture v3-04a) -- le flux INPI cree le 11/12 proposait l'arrivee du 12/12 :
+    // la date du dernier depot du jour de l'agent, que RIG v2 ne prend qu'au guichet (OPE_ACTES.cs:74-80 : DematDca.DMTDCA_DATE_CREATION).
     private static async Task<Dictionary<string, string>> PropositionsAsync(GesteEnCours geste, string numero, string siren, bool demat,
                                                                            CancellationToken ct)
     {
         var propositions = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (Saisi(geste, EtapeExercices, ChampArrivee).Length == 0 && await ArriveeProposeeAsync(geste, ct) is { } arrivee)
+        var arriveeVide = Saisi(geste, EtapeExercices, ChampArrivee).Length == 0;
+        var clotureSaisie = Saisi(geste, EtapeExercices, ChampCloture);
+        if (!demat && arriveeVide && await ArriveeProposeeAsync(geste, ct) is { } arrivee)
             propositions[GesteEcran.Cle(EtapeExercices, ChampArrivee)] = arrivee.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (Saisi(geste, EtapeExercices, ChampCloture).Length > 0) return propositions;
+        if (clotureSaisie.Length > 0 && !(demat && arriveeVide)) return propositions;
         var dossier = numero.Length > 0 ? await DepotsRcsV2.TrouverAsync(geste, numero, ct)
                     : siren.Length > 0 && await ParSirenAsync(geste, siren, ct) is { } trouve ? await DepotsRcsV2.TrouverAsync(geste, trouve, ct) : null;
         if (dossier is not { EstDossier: true }) return propositions;
         DateTime? cloture = null;
         if (demat)
         {
+            // Le flux qui attend : celui de la date de cloture saisie, sinon le dernier.
+            var clotureLue = Date(clotureSaisie)?.Date;
             if (await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) m.DMTDCA_DATE_CLOTURE FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
+                    SELECT TOP (1) m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
                     WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N') AND m.DMTDCA_DATE_CLOTURE IS NOT NULL
+                      AND (@c IS NULL OR CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c)
                     ORDER BY d.DMND_ID_DMND DESC
-                    """, ct, new SqlParameter("@d", dossier.Id)))
-                    if (await r.ReadAsync(ct)) cloture = r.GetDateTime(0).Date;
+                    """, ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@c", System.Data.SqlDbType.Date) { Value = (object?)clotureLue ?? DBNull.Value }))
+                    if (await r.ReadAsync(ct))
+                    {
+                        if (clotureSaisie.Length == 0) cloture = r.GetDateTime(0).Date;
+                        if (arriveeVide && !r.IsDBNull(1))
+                            propositions[GesteEcran.Cle(EtapeExercices, ChampArrivee)] = r.GetDateTime(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    }
         }
         else
         {

@@ -792,6 +792,19 @@ message: Il manque la pièce jointe de déclaration de confidentialité. Validat
 erreur: Pièces jointes › Déclaration de confidentialité = Il manque la pièce jointe de déclaration de confidentialité. Validation impossible.
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', COALESCE(CONVERT(varchar(10), (SELECT DMTDCA_ARCHIVAGE_ETAT FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = 2605201)), 'NULL')) FROM v2.DEMANDE WHERE DMND_ID_DMND = 2605101 => Q|NULL
 ---
+# 46b. Lot 64 (recette DCA, 12/12/2026) : un DCA DEMATERIALISE sans date d'arrivee -- RIG v2 la pre-remplit de la date de CREATION du
+#     flux (OPE_ACTES.cs:74-77 : DematDca.DMTDCA_DATE_CREATION, le 05/11/2026 14:10 pour KAPPA, PROC_DCA.sql en fin), pas de celle du dernier
+#     depot du jour de l'agent, qui ne vaut qu'au guichet (Arrivee.GetDateArriveeForProcessusRCS). Mesure du 12/12 : le flux cree le 11/12
+#     proposait le 12/12. Jumeau : bloc 6, au guichet.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26010
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+resultat: refuse
+message: « Exercices › Date d'arrivée » est obligatoire.
+erreur: Exercices › Date d'arrivée = « Exercices › Date d'arrivée » est obligatoire.
+proposition: Exercices › Date d'arrivée = 2026-11-05
+---
 # 47. Accepte : le DCA DEMATERIALISE de LAMBDA, flux INPI complet (bilan et declaration de confidentialite). RIG v2 (ETP_EXERCICES.cs:547-551,
 #     DossierRCS.AddDCA) : la demande DU FLUX validee (DCADEMAT, V), son flux archive (DMTDCA_ARCHIVAGE_ETAT 1), l'action DCADEMAT, le depot
 #     lie au flux (DPTRC_ID_DMTDCA), bilan confidentiel (celui du flux), pieces BILA et CONFI ; la facture d'une demande de l'INPI (titre
@@ -808,6 +821,9 @@ controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_CODE_PROSS, '|', (SELECT DM
 controle: SELECT CASE WHEN d.DMND_ID_AFFRE IS NOT NULL AND EXISTS (SELECT 1 FROM v2.AFFAIRE AS a WHERE a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE) THEN 'affaire' ELSE 'sans affaire' END FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 2605102 => affaire
 controle: SELECT CONCAT(a.CodeProcessus, '|', p.DPTRC_ID_DMTDCA, '|', CONVERT(int, p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE), '|', (SELECT STRING_AGG(CONCAT(ACTDP_NUM_ORDRE, ':', ACTDP_ABREGE_PIECE), ',') WITHIN GROUP (ORDER BY ACTDP_NUM_ORDRE) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC)) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE p.DPTRC_ID_DMTDCA = 2605202 => DCADEMAT|2605202|1|1:BILA,2:CONFI
 controle: SELECT STRING_AGG(n.DMNED_LIBELLE_DOCUMENT, ' ; ') WITHIN GROUP (ORDER BY n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n WHERE n.DMNED_ID_DMND = 2605102 AND n.DMNED_DESIGNATION_DESTINATAIRE <> 'Document interne' => lettre d'envoi formalité RCS ; Facture ; Certificat de dépôt des comptes
+# Lot 64 (recette DCA, 12/12/2026) : la demande du flux validee date sa validation et prend l'agent qui la valide, comme la sauvegarde
+# de RIG v2 (les 723 DCA valides de la copie de RIG_DEV du 04/12 ont DMND_DATE_VALIDATION ; D2633600138 : PCALASSEUR/alasseur).
+controle: SELECT CONCAT(CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'sans validation' ELSE 'validee' END, '|', CASE WHEN DMND_NOM_UTILISATEUR IS NULL THEN 'sans agent' ELSE 'agent' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 2605102 => validee|agent
 ---
 # 48. Un DOSSIER RADIE : RIG v2 laisse l'agent le verifier ; la V3 le signale en rouge, comme un avertissement de RIG v2, et n'ecrit rien tant
 #     qu'il n'est pas confirme. Jumeau : bloc 49, « Malgré les avertissements ».
