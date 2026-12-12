@@ -101,7 +101,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
         let lot: ResultatLotVue | null
         try {
           lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Decider', geste, remplies(),
-            aJouer.map((l) => ({ cle: l.id ?? String(l.i), ids: [l.id], valeurs: {} })), false)
+            aJouer.map((l) => ({ cle: l.id ?? String(l.i), ids: [l.id], valeurs: {} })), false, null, true)
         } catch {
           lot = null
         }

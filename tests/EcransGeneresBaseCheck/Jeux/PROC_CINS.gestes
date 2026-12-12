@@ -554,6 +554,22 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Mention et commentaire › Type de la mention = « Type de la mention » ne se saisit que si la case « Mention / Commentaire » est cochée (OPEG_INSCRIPTION.Designer.cs:179).
 ---
+# 29 bis (lot 52). Un commentaire PUBLIABLE sans texte : refusé en rouge sur le texte (OPE_COMMENTAIRE.cs:34-35 : publiable, le texte est obligatoire). Aucune
+#   écriture. Jumeau accepté : bloc 8 de Jeux/Apres/PROC_CINS.gestes (publiable, avec son texte).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Commentaire publiable = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Texte du commentaire = « Texte du commentaire » est obligatoire quand le commentaire est publiable (« Commentaire publiable » cochée, OPE_COMMENTAIRE.cs:34-35) : saisissez-le, ou décochez la case.
+---
 # 30. Une DATE de mention sans mention (type et texte) : refusée en rouge sur la date. Aucune écriture. Jumeau : bloc 7 (date avec mention).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301

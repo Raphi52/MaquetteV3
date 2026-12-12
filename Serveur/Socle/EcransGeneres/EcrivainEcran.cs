@@ -545,19 +545,25 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         var resultats = new List<ResultatLigneLot>(lot.Lignes.Length);
         // Un identifiant commun a toutes les lignes (GesteEcran.Lot) : celui du pont, sinon un pour cet envoi (plan-0b5d53ce, lot 8).
         if (string.IsNullOrWhiteSpace(lot.Identifiant)) lot = lot with { Identifiant = Guid.NewGuid().ToString("N") };
-        foreach (var ligne in lot.Lignes)
+        // La fin du lot (GesteEcran.FinDuLot, lot 52 du plan-0b5d53ce) : sur la derniere ligne d'un envoi qui ferme le lot, si toutes celles d'avant sont
+        // ecrites -- une ligne refusee reste a corriger, et sa revalidation fermera le lot.
+        var precedentesEcrites = true;
+        for (var k = 0; k < lot.Lignes.Length; k++)
         {
+            var ligne = lot.Lignes[k];
             ct.ThrowIfCancellationRequested();
             ResultatGeste resultat;
             try
             {
-                resultat = await JouerAsync(ecrivain, baseGreffe, lot.GesteDe(ligne), agent, maintenant(), numeros, ct, courriels);
+                var geste = lot.GesteDe(ligne) with { FinDuLot = lot.Fin && precedentesEcrites && k == lot.Lignes.Length - 1 };
+                resultat = await JouerAsync(ecrivain, baseGreffe, geste, agent, maintenant(), numeros, ct, courriels);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 signaler(ligne, e);
                 resultat = new ResultatGeste(false, $"Rien n'est enregistré pour cette ligne : le serveur a rencontré une erreur ({e.Message}).");
             }
+            precedentesEcrites &= lot.Verifier ? resultat.ControlesPasses : resultat.Fait;
             resultats.Add(new ResultatLigneLot(ligne.Cle, resultat));
         }
         return new ResultatLot([.. resultats]);

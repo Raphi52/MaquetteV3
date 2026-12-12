@@ -113,6 +113,39 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(annonce(c)).toBe('Valider le lot : 1 ligne écrite.')
   })
 
+  // Lot 52 du plan-0b5d53ce (12/12/2026, refus du chef) : une ligne rouge corrigée puis revalidée doit rejoindre LA MÊME demande mère et la même
+  // facture (RIG v2 : une mère CINSM et une facture pour toute la grille, PROC_CINSM.cs:382-438). Le pont tirait un identifiant à chaque clic
+  // (Pont/EcranGenere.cs:89, Guid.NewGuid) : la ligne corrigée partait dans un nouveau lot. L'écran tient l'identifiant du lot et dit au serveur
+  // si l'envoi ferme le lot (aucune ligne retenue en rouge à l'écran) ; un lot fermé, toutes ses lignes écrites, le suivant a un autre identifiant.
+  it('une ligne corrigée puis revalidée reste du même lot ; le lot ne se ferme qu’avec sa dernière ligne écrite ; puis un nouveau lot', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': ecrivain() })
+    const c = await ouvrirParLot(pont)
+    coller(c, '2001B26001\n2001B2600X\n2001B26003')
+    saisirCommun(c, 'Date d\'arrivée', '2026-11-02')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 2)).toBe('ecrite'))
+    // 1er envoi : la ligne 2 (format faux) est retenue en rouge à l'écran -- l'envoi ne ferme pas le lot.
+    const [premier] = appelsA(pont, 'EcranGenere.Lot').map((x) => [x[8], x[9]])
+    expect(typeof premier![0] === 'string' && (premier![0] as string).length > 0).toBe(true)
+    expect(premier![1]).toBe(false)
+    // Corrigée sur un numéro que l'écrivain refuse : l'envoi ferme le lot (plus rien retenu), même identifiant ; la ligne est refusée.
+    fireEvent.change(numeroDe(c, 1), { target: { value: '2001B26099' } })
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 1)).toBe('refusee'))
+    // Corrigée encore : écrite, toujours du même lot -- la dernière ligne du lot le ferme.
+    fireEvent.change(numeroDe(c, 1), { target: { value: '2001B26002' } })
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 1)).toBe('ecrite'))
+    // Jumeau : le lot fermé, une nouvelle ligne part dans un AUTRE lot.
+    coller(c, '2001B26007')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 3)).toBe('ecrite'))
+    const envois = appelsA(pont, 'EcranGenere.Lot').map((x) => ({ identifiant: x[8], fin: x[9] }))
+    expect(envois.map((e) => e.fin)).toEqual([false, true, true, true])
+    expect(envois.slice(1, 3).map((e) => e.identifiant)).toEqual([premier![0], premier![0]])
+    expect(envois[3]!.identifiant).not.toBe(premier![0])
+  })
+
   it('un refus de l’écrivain qui nomme le champ de la ligne : la cellule en rouge avec son message ; jumeau : les autres lignes s’écrivent', async () => {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': ecrivain() })
     const c = await ouvrirParLot(pont)

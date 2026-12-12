@@ -123,6 +123,11 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()
   const suivant = useRef(0)
+  // L'IDENTIFIANT DU LOT (lot 52 du plan-0b5d53ce, 12/12/2026) : le meme pour chaque envoi tant que le lot n'est pas ferme, si bien qu'une ligne
+  // rouge corrigee puis revalidee rejoint les lignes deja ecrites (la demande mere et la facture uniques d'un lot d'inscriptions, PROC_CINSM.cs:
+  // 382-438). Avant, le pont en tirait un a chaque clic (Pont/EcranGenere.cs, Guid.NewGuid) : la ligne corrigee partait dans un autre lot. Un envoi
+  // FERME le lot quand l'ecran ne retient aucune ligne en rouge ; toutes ses lignes ecrites, le lot suivant prend un nouvel identifiant.
+  const identifiantLot = useRef(crypto.randomUUID())
   // Apres un envoi qui laisse des lignes en rouge : l'agent sur la premiere (useErreurs ne suit que les champs communs).
   const [tour, poserTour] = useState(0)
   useEffect(() => {
@@ -257,10 +262,12 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       return
     }
     poserOccupe(true)
+    // Cet envoi ferme le lot si l'ecran ne retient aucune ligne : le serveur le dit a la derniere ligne, si toutes celles d'avant sont ecrites.
+    const fin = fautives.size === 0
     let lot: ResultatLotVue | null
     try {
       lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Creer', null, remplies(communes),
-        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier)
+        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier, identifiantLot.current, fin)
     } catch {
       lot = null
     } finally {
@@ -294,6 +301,8 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     const demo = demonstrations > 0 ? ` ; ${pluriel(demonstrations, 'ligne', 'lignes')} en démonstration, rien d’enregistré` : ''
     const texte = `${geste} : ${faits}${refusDuLot}${nonParties}${demo}.${verifier ? ' Rien n’est écrit.' : ''}`
     annoncer(refusees + fautives.size + demonstrations > 0 ? { refus: texte } : texte)
+    // Le lot est ferme : toutes ses lignes ecrites. Les lignes ajoutees ensuite forment un nouveau lot.
+    if (!verifier && fin && ecrites > 0 && refusees + demonstrations === 0) identifiantLot.current = crypto.randomUUID()
     if (refusees + fautives.size > 0) poserTour((t) => t + 1)
     if (ecrites > 0) relire()
   }

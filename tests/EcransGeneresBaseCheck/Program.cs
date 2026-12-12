@@ -3038,14 +3038,19 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"editions en attente, ajout et retrait en un envoi : ecrits ensemble ({(int)codeMixte} « {mixte?.Message} »)");
 }
 
-// ============================================================ 3h. LE LOT D'INSCRIPTIONS D'ENDETTEMENT (PROC_CINS, lot 28 du plan-0b5d53ce, 05/12/2026)
+// ============================================================ 3h. LE LOT D'INSCRIPTIONS D'ENDETTEMENT (PROC_CINS, lot 28 du plan-0b5d53ce, 05/12/2026 ; repris au lot 52, 12/12/2026)
 // Une saisie PAR LOT d'inscriptions (RIG v2 : PROC_CINSM, une demande MÈRE CINSM et UNE facture pour le lot, PROC_CINSM.cs:382-438) : la 1re ligne
-// écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE), ses frais sont TARIFÉS sur la mère, et la case
-// « Facturer le lot » de la dernière ligne écrit la facture unique. Sept lignes, par la route POST /lots : L1 crée la mère ; L2 vise un autre
-// client (refusée au champ) ; L3, même client (accepté : le jumeau) ; L4 et L5 ont les frais d'envoi, un seul 801 sur la facture ; L6 coche
-// « Facturer le lot » : la facture unique, six articles (cinq tarifs et un envoi) ; L7 arrive après la facture (refusée, rien n'est écrit).
-// fix-ok: extension, pas un correctif (lot 28, 05/12/2026) -- cause mesurée : aucun cas du banc ne jouait un lot PROC_CINS (la route /lots n'a
-// jamais écrit une inscription) ; ce bloc couvre la mère, les filles, la tarification, la facture unique et ses refus.
+// écrite crée la mère, chaque ligne est une demande CINS rattachée à elle (DMND_ID_DMND_MERE), ses frais sont TARIFÉS sur la mère, et la DERNIÈRE ligne
+// du lot (GesteEcran.FinDuLot : rien ne reste à corriger) écrit la facture unique, ses articles REGROUPÉS comme RIG v2 (PROC_CINSM.cs:520-605 ;
+// RIG_DEV 26-018510, mère D2607900743 : 26-PNIG3 x 3, 26-95C x 3). Trois envois du MÊME lot (même identifiant), par la route POST /lots :
+//   1er envoi : L1 crée la mère ; L2 vise un autre client (refusée au champ) ; L3 ; L4 et L5 avec les frais d'envoi (un seul 801). L2 refusée : l'envoi ne
+//               ferme pas le lot, AUCUNE facture.
+//   2e envoi  : L2 CORRIGÉE (le client du lot) : écrite dans la même mère, elle ferme le lot -- la facture unique, ses 5 inscriptions en UN titre 24-PNLM
+//               x 5 (« |N° <inscription> : <débiteur> » de chacune), sa composition 24-121-1 x 5 (TTC recalculé sur la quantité) et l'envoi 801 : 3 articles.
+//   3e envoi  : L7 arrive après la facture (refusée, rien n'est écrit).
+// fix-ok: correction (lot 52, 12/12/2026, refus du chef) -- cause mesurée : une ligne rouge corrigée puis revalidée partait dans une NOUVELLE mère
+// (Pont/EcranGenere.cs:89, un identifiant par clic) ou était refusée « déjà facturé » (la case « Facturer le lot » facturait avant elle) ; et la facture
+// portait une ligne d'article par inscription. Défaut réinjecté (FinDuLot sans la garde des lignes refusées, EcrivainEcran.JouerLotAsync) : rouge.
 {
     var communesCins = new Dictionary<string, string>
     {
@@ -3054,49 +3059,70 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         ["Créancier › Adresse du créancier"] = "29 rue du Louvre", ["Créancier › Code postal"] = "75002", ["Créancier › Ville"] = "Paris",
         ["Créance › Montant total"] = "1000", ["Facturation › Client à facturer"] = "L3CPT",
     };
-    const string Envoi = "Facturation › Facturer les frais postaux", DernierLot = "Facturation › Facturer le lot";
-    var lot = new LotGestes(TypeGeste.Creer, communesCins,
-        [new("L1", [], new Dictionary<string, string>()),
-         new("L2", [], new Dictionary<string, string> { ["Facturation › Client à facturer"] = "L11DEPOT" }),
-         new("L3", [], new Dictionary<string, string>()),
-         new("L4", [], new Dictionary<string, string> { [Envoi] = "true" }),
-         new("L5", [], new Dictionary<string, string> { [Envoi] = "true" }),
-         new("L6", [], new Dictionary<string, string> { [DernierLot] = "true" }),
-         new("L7", [], new Dictionary<string, string>())]) { Identifiant = "lot28-" + Guid.NewGuid().ToString("N") };
+    const string Envoi = "Facturation › Facturer les frais postaux";
+    var identifiantLot = "lot52-" + Guid.NewGuid().ToString("N");
+    LigneLot Ligne(string cle, Dictionary<string, string>? valeurs = null) => new(cle, [], valeurs ?? new Dictionary<string, string>());
     static string ResumeCins(ResultatGeste r) => (r.Fait ? "fait" : "refusé") + $" « {r.Message} »"
         + (r.Erreurs.Length == 0 ? "" : $" [{string.Join(" / ", r.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]");
+    async Task<(bool Ok, ResultatLigneLot[]? Lignes, string Detail)> EnvoyerCins(params LigneLot[] lignes)
+    {
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"),
+            new LotGestes(TypeGeste.Creer, communesCins, lignes) { Identifiant = identifiantLot }, json);
+        var rendu = reponse.IsSuccessStatusCode ? (await reponse.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
+        return (reponse.IsSuccessStatusCode, rendu, rendu is null ? $"illisible ({(int)reponse.StatusCode})" : string.Join(" | ", rendu.Select(l => $"{l.Cle} {ResumeCins(l.Resultat)}")));
+    }
     var cinsAvant = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
 
-    var reponseCins = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_CINS"), lot, json);
-    var resultatCins = reponseCins.IsSuccessStatusCode ? await reponseCins.Content.ReadFromJsonAsync<ResultatLot>(json) : null;
-    var lignesCins = resultatCins?.Lignes;
-    var detailCins = lignesCins is null ? "illisible" : string.Join(" | ", lignesCins.Select(l => $"{l.Cle} {ResumeCins(l.Resultat)}"));
-
-    // Ce que le lot a écrit, relu en base : la mère (son identifiant de lot est au journal), ses filles, sa facture et ses articles.
-    var idMere = int.TryParse(await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{lot.Identifiant}'"), out var lueMere) ? lueMere : 0;
+    var envoi1 = await EnvoyerCins(Ligne("L1"), Ligne("L2", new() { ["Facturation › Client à facturer"] = "L11DEPOT" }), Ligne("L3"),
+                                   Ligne("L4", new() { [Envoi] = "true" }), Ligne("L5", new() { [Envoi] = "true" }));
+    var idMere = int.TryParse(await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLot}'"), out var lueMere) ? lueMere : 0;
     var numeroMere = await Valeur($"SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    var facturesApres1 = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
+    var envoi2 = await EnvoyerCins(Ligne("L2"));
+    var envoi3 = await EnvoyerCins(Ligne("L7"));
+
+    // Ce que le lot a écrit, relu en base : la mère (son identifiant de lot est au journal), son nom, ses filles, sa facture et ses articles regroupés.
+    var nomMere = await Valeur($"SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = {idMere}");
+    var meres = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLot}'");
     var filles = await Valeur($"SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}");
+    var numeros = (await Valeur($"SELECT STRING_AGG(DMND_NUM_INDICATIF, ',') WITHIN GROUP (ORDER BY DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE = {idMere}")).Split(',');
     var factures = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
     var facture = await Valeur($"SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
     var articles = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_NUMERO_FACTURE = '{facture}'");
+    var nonFactures = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL");
     var envois = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE IN ('801', '802')");
-    // Une inscription de type L se facture en son TITRE (24-PNLM) et sa COMPOSITION (24-121-1), comme sa facture seule (PROC_CINS.gestes:45) :
-    // cinq inscriptions donnent cinq titres, cinq compositions, et l'envoi unique du lot -- onze articles.
-    var titres = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
-    var compositions = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-121-1'");
+    // Le titre de la location (24-PNLM) une fois, sa quantité 5 et le n° de chaque inscription ; sa composition (24-121-1) une fois, liée à lui, quantité 5,
+    // son TTC recalculé sur la quantité (pas la somme de cinq TTC arrondis).
+    var titre = await Valeur($"SELECT CONCAT(COUNT(*), '|', MAX(ARTUT_QUANTITE), '|', MAX(ARTUT_ID_ARTUT)) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var commentaireTitre = await Valeur($"SELECT MAX(ARTUT_COMMENTAIRE) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var composition = await Valeur($"""
+        SELECT CONCAT(COUNT(*), '|', MAX(c.ARTUT_QUANTITE), '|', SUM(CASE WHEN c.ARTUT_ID_TITRE_LIE = t.ARTUT_ID_ARTUT THEN 1 ELSE 0 END), '|',
+                      SUM(CASE WHEN ABS(c.ARTUT_MONTANT_TTC - (ROUND(c.ARTUT_PRIX_UHT * c.ARTUT_QUANTITE * (1 + CAST(c.ARTUT_TAUX_TVA AS decimal(9, 4)) / 100), 2)
+                          + ISNULL(c.ARTUT_MONTANT_BODACC, 0) + ISNULL(c.ARTUT_MONTANT_INPI, 0) + ISNULL(c.ARTUT_MONTANT_AUTRE, 0))) < 0.005 THEN 1 ELSE 0 END))
+        FROM v2.ARTICLE_UTILISE AS c JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_NUM_DEMANDE = c.ARTUT_NUM_DEMANDE AND t.ARTUT_CODE_ARTICLE = '24-PNLM'
+        WHERE c.ARTUT_NUM_DEMANDE = '{numeroMere}' AND c.ARTUT_CODE_ARTICLE = '24-121-1'
+        """);
     var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND_MERE = {idMere}");
     var cinsApres = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'CINS'");
-    Exiger(reponseCins.IsSuccessStatusCode && lignesCins is { Length: 7 } && idMere > 0
-           && lignesCins[0].Resultat.Fait && !lignesCins[1].Resultat.Fait
-           && lignesCins[1].Resultat.Erreurs.Any(e => e.Message.Contains("Ce lot est facturé au client", StringComparison.Ordinal))
-           && lignesCins[2].Resultat.Fait && lignesCins[3].Resultat.Fait && lignesCins[4].Resultat.Fait
-           && lignesCins[5].Resultat.Fait && lignesCins[5].Resultat.Message.Contains("facture unique du lot", StringComparison.Ordinal)
-           && !lignesCins[6].Resultat.Fait && lignesCins[6].Resultat.Message.Contains("déjà facturé", StringComparison.Ordinal)
-           && filles == "5" && factures == "1" && facturesDesFilles == "0" && envois == "1" && titres == "5" && compositions == "5" && articles == "11"
+    // Le commentaire de RIG v2 (PROC_CINSM.cs:537-546, « - » entre les inscriptions sans le réglage CINS_FACT_DEBITEURS) : « |N° <n> : <débiteur sur 20> ».
+    var debiteur20 = commentaireTitre.Split(" - ")[0].Split(" : ", 2) is [_, var d] ? d : "?";
+    var commentaireAttendu = string.Join(" - ", numeros.Select(n => $"|N° {n} : {debiteur20}"));
+    var l1 = envoi1.Lignes;
+    Exiger(envoi1.Ok && envoi2.Ok && envoi3.Ok && l1 is { Length: 5 } && idMere > 0 && meres == "1"
+           && l1[0].Resultat.Fait && !l1[1].Resultat.Fait
+           && l1[1].Resultat.Erreurs.Any(e => e.Message.Contains("Ce lot est facturé au client", StringComparison.Ordinal))
+           && l1[2].Resultat.Fait && l1[3].Resultat.Fait && l1[4].Resultat.Fait
+           && l1[4].Resultat.Message.Contains("se fera à sa dernière ligne écrite", StringComparison.Ordinal) && facturesApres1 == "0"
+           && envoi2.Lignes is [{ Resultat: { Fait: true } r2 }] && r2.Message.Contains("facture unique du lot", StringComparison.Ordinal)
+           && envoi3.Lignes is [{ Resultat: { Fait: false } r3 }] && r3.Message.Contains("déjà facturé", StringComparison.Ordinal)
+           && nomMere.StartsWith("Inscriptions en masse du ", StringComparison.Ordinal)
+           && filles == "5" && numeros.Length == 5 && factures == "1" && facturesDesFilles == "0" && nonFactures == "0" && envois == "1" && articles == "3"
+           && titre.StartsWith("1|5|", StringComparison.Ordinal) && composition == "1|5|1|1" && commentaireTitre == commentaireAttendu
            && int.Parse(cinsApres, System.Globalization.CultureInfo.InvariantCulture) == int.Parse(cinsAvant, System.Globalization.CultureInfo.InvariantCulture) + 5,
-        $"PROC_CINS, un lot de 7 lignes : mère {idMere} (CINSM {numeroMere}), 5 filles rattachées ({filles}), 1 facture n° {facture} " +
-        $"({factures}) avec {articles} articles (titres {titres}, compositions {compositions}, envois {envois}), 0 facture par fille " +
-        $"({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- {detailCins}");
+        $"PROC_CINS, un lot en 3 envois (même identifiant) : mère {idMere} (CINSM {numeroMere}, « {nomMere} », {meres} au journal), 5 filles ({filles} : {string.Join(",", numeros)}), " +
+        $"factures après le 1er envoi {facturesApres1}, puis 1 facture n° {facture} ({factures}) avec {articles} articles (titre nb|qté|id {titre}, composition " +
+        $"nb|qté|liée|TTC recalculé {composition}, envois {envois}, non facturés {nonFactures}), commentaire « {commentaireTitre} » (attendu « {commentaireAttendu} »), " +
+        $"0 facture par fille ({facturesDesFilles}), CINS {cinsAvant} -> {cinsApres} -- 1er : {envoi1.Detail} -- 2e : {envoi2.Detail} -- 3e : {envoi3.Detail}");
 }
 
 // ============================================================ 3i. LE LOT D'IMMATRICULATIONS (PROC_IMMAT, lot 29 du plan-0b5d53ce, 07/12/2026)
