@@ -175,10 +175,42 @@ public sealed class SuivisJarvitel
            Meme(d.Compte, compte) && Meme(d.Greffe, greffe);
     private static EchangeJarvitel Public(DossierJarvitel d) => new(d.Suivi, d.Revision, d.Etat, d.Messages);
 
+    private const string Question = "Précision demandée.";
+
+    // La question rend la main au déclarant, sans bail ni arbitrage de l'exploitation.
+    // Completer crée une nouvelle révision en attente et remplace cette dernière trace.
+    public static bool APrendre(DossierJarvitel d) => d.Etat == Attente &&
+        d.Carnet[^1] is not { Auteur: Automate, Motif: Question };
+
+    public DossierJarvitel Questionner(ReservationJarvitel bail, string diagnostic, string question)
+        => Transaction((f, maintenant) =>
+        {
+            var d = Reserve(f, bail);
+            if (d.Etat != Analyse || !d.Messages.Any(m => m.Source == SourceJarvitel.Declarant))
+                throw new ConflitJarvitel("Aucun déclarant en attente de réponse.");
+            var analyse = Tracer(d, maintenant, Analyse, Automate, diagnostic);
+            return f[d.Suivi] = Tracer(analyse with { Reservation = null }, maintenant, Attente,
+                                        Automate, Question, Texte(question));
+        });
+
+    // Conserver l'état technique et son reçu dans le carnet. Seul l'échec courant
+    // peut ensuite donner lieu à une décision, jamais celui d'une ancienne tentative.
+    public DossierJarvitel ArbitrerEchec(PreuveJarvitel preuve)
+        => Transaction((f, maintenant) =>
+        {
+            if (!f.TryGetValue(preuve.Suivi, out var d) || d.Revision != preuve.Revision ||
+                d.Etat is not (RetourArriere or Echec) || d.Preuves.LastOrDefault() != preuve)
+                throw new ConflitJarvitel("Échec étranger au suivi courant.");
+            var motif = d.Carnet[^1].Motif;
+            return f[d.Suivi] = Tracer(d, maintenant, ADecider, Automate,
+                motif + " Vérifier la cible locale avant de reprendre ou suspendre la livraison. " +
+                "Recommandation : suspendre en cas de doute sur la version servie.", motif);
+        });
+
     public ReservationJarvitel? Reserver(TimeSpan duree, string? suivi = null, int? revision = null)
         => Transaction((f, maintenant) =>
         {
-            var d = f.Values.Where(d => d.Etat == Attente && (suivi is null || suivi == d.Suivi)
+            var d = f.Values.Where(d => APrendre(d) && (suivi is null || suivi == d.Suivi)
                 && (revision is null || revision == d.Revision)).MinBy(d => d.Carnet[^1].Instant);
             if (d is null) return null;
             var bail = new ReservationJarvitel(d.Suivi, d.Revision, Guid.NewGuid(), Fin(maintenant, duree));
