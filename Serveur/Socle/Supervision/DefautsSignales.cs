@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.Supervision;
 // requete (IntercepteurErreurs, en-tete X-Rig-Suivi), le meme mecanisme que les erreurs -- pas un second. L'agent lit
 // cet identifiant a l'ecran ; l'exploitation d'Amitel le retrouve dans l'ecran Supervision (onglet Defauts) et
 // « RigV3.Passage beta defauts » le classe par la regle ecrite de SOC-022 CA03 (Outils\Passage\Beta.cs).
-// Table soc.DefautSignale de la base COMMUNE (Base\migrations\SOC-022_defauts.sql) ; aucune autre ecriture.
+// Table soc.DefautSignale de la base COMMUNE. Le pilote local rattache un échange après cette écriture.
 // ============================================================
 
 /// <summary>
@@ -37,7 +37,8 @@ internal sealed class ModuleDefauts : IModuleServeur
                 var envoye = Suivis.Normaliser(h.Request.Headers[RoutesSupervision.EnTeteSuivi].ToString());
                 var suivi = envoye is null && Parcours.Courant is { } parcours ? parcours.Suivi : Suivis.Nouveau();
                 h.Response.Headers[RoutesSupervision.EnTeteSuivi] = suivi;
-                await defauts.EcrireAsync(s, suivi, ServiceIdentite.CompteDe(h.User), ct);
+                var defaut = await defauts.EcrireAsync(s, suivi, ServiceIdentite.CompteDe(h.User), ct);
+                await PiloteJarvitel.RattacherAsync(h, defaut);
                 return Results.Ok(new SuiviErreur(suivi, DefautsSignales.PhraseAgent(suivi)));
             })
             .RequireAuthorization();

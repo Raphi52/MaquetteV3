@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { appeler } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
+import { FilJarvitel } from './FilJarvitel'
 
 export interface ContexteSignalement {
   mode: 'serveur' | 'demo'
@@ -24,6 +25,7 @@ export interface ContexteSignalement {
   version: string
   heure: string
   derniereErreur: string | null
+  jarvitel?: boolean
 }
 
 export interface ResultatSignalement {
@@ -65,19 +67,14 @@ const Suivi = { fontFamily: 'var(--rig-font-mono)', fontSize: '22px', fontWeight
 
 export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
   const [contexte, setContexte] = useState<ContexteSignalement | null>(null)
-  const [phrase, setPhrase] = useState('')
-  const [resultat, setResultat] = useState<ResultatSignalement | null>(null)
-  const [occupe, setOccupe] = useState(false)
   const ecranCourant = useRef(ecran)
   ecranCourant.current = ecran
 
   const ouvrir = useCallback(() => {
     const e = ecranCourant.current
-    setResultat(null)
-    setPhrase('')
-    void appeler<ContexteSignalement>('EcranSignalement.Preparer', e.nom, e.code).then(setContexte)
+    void appeler<ContexteSignalement>('EcranSignalement.Preparer', e.nom, e.code).then(c => setContexte(actuel => actuel ?? c))
   }, [])
-  const fermer = useCallback(() => { setContexte(null); setResultat(null) }, [])
+  const fermer = useCallback(() => setContexte(null), [])
 
   useEffect(() => {
     const surDemande = () => ouvrir()
@@ -98,7 +95,15 @@ export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
   const ouverte = contexte !== null
   useEffect(() => (ouverte ? ecouterEchapDabord(fermer) : undefined), [ouverte, fermer])
 
-  if (!contexte) return null
+  return contexte && <BoiteSignalement contexte={contexte} fermer={fermer} />
+}
+
+function BoiteSignalement({ contexte, fermer }: { contexte: ContexteSignalement, fermer: () => void }) {
+  // null à l'ouverture seulement. Un formulaire explicitement ouvert reste ouvert même vide.
+  const [brouillon, setPhrase] = useState<string | null>(null)
+  const phrase = brouillon ?? ''
+  const [resultat, setResultat] = useState<ResultatSignalement | null>(null)
+  const [occupe, setOccupe] = useState(false)
   const c = resultat?.contexte ?? contexte
   const envoyer = async () => {
     setOccupe(true)
@@ -115,11 +120,8 @@ export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
     ['Dernière erreur', c.derniereErreur ?? 'aucune dans cette session'],
   ]
 
-  return (
-    <div className="rig-voile rig-voile--haut" onClick={fermer}>
-      <div className="rig-impression rig-impression--large" role="dialog" aria-label="Signaler un défaut" onClick={retenir}>
-        <div className="rig-kicker">Signaler un défaut à Amitel</div>
-
+  const signalement = (
+    <>
         <div aria-label="Ce qui part avec votre phrase" style={{ display: 'grid', gap: '2px' }}>
           {part.map(([libelle, valeur]) => (
             <p key={libelle} style={Ligne}>
@@ -168,6 +170,20 @@ export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
             </div>
           </>
         )}
+    </>
+  )
+
+  return (
+    <div className="rig-voile rig-voile--haut" onClick={fermer}>
+      <div className="rig-impression rig-impression--large" role="dialog" aria-label="Signaler un défaut" onClick={retenir}
+           style={{ maxHeight: '94vh', overflowY: 'auto', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div className="rig-kicker">Signaler un défaut à Amitel</div>
+        {c.jarvitel && c.mode === 'serveur'
+          ? <FilJarvitel key={resultat?.suivi} recu={resultat?.suivi ?? null} fermer={fermer} saisie={brouillon !== null} occupe={occupe}
+                         nouveau={() => { setResultat(null); setPhrase('') }} limite={PHRASE_AU_PLUS}>
+              {signalement}
+            </FilJarvitel>
+          : signalement}
       </div>
     </div>
   )

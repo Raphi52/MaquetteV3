@@ -22,6 +22,55 @@ function resultat(partiel: Partial<ResultatSignalement> = {}): ResultatSignaleme
 }
 
 describe('SignalementDefaut', () => {
+  it('Jarvitel reprend le même suivi après un complément et une réouverture au clavier', async () => {
+    const messages = [{ instant: '2026-12-13T12:00:00Z', source: 'Declarant', texte: 'Le tri disparaît.' }]
+    const fil = () => ({ suivi: 'H8RZ-4K2Q', revision: messages.length, etat: 'Attente', messages })
+    let envoye = false
+    const pont = installerFauxPont({
+      'EcranSignalement.Preparer': () => contexte({ jarvitel: true }),
+      'EcranSignalement.Envoyer': () => { envoye = true; return resultat({ contexte: contexte({ jarvitel: true }) }) },
+      'FilJarvitel.MesEchanges': () => envoye ? [fil()] : [],
+      'FilJarvitel.Completer': (_suivi, _revision, texte) => {
+        messages.push({ instant: '2026-12-13T12:02:00Z', source: 'Declarant', texte: String(texte) })
+        return fil()
+      },
+    })
+    render(<SignalementDefaut ecran={{ nom: 'Accueil', code: null }} />)
+    const ouvrir = () => fireEvent.keyDown(document, { key: 'D', ctrlKey: true, shiftKey: true })
+    ouvrir()
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: messages[0]!.texte } })
+    fireEvent.click(screen.getByText('Envoyer à Amitel'))
+    expect(await screen.findByText('En attente de prise en charge')).toBeTruthy()
+    expect(screen.getByLabelText('Identifiant de suivi').textContent).toBe('H8RZ-4K2Q')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Au retour à la liste.' } })
+    fireEvent.click(screen.getByText('Ajouter le complément'))
+    expect(await screen.findByText('Au retour à la liste.')).toBeTruthy()
+    fireEvent.click(screen.getByText('Nouveau signalement'))
+    await screen.findByRole('combobox', { name: 'Mes échanges' })
+    expect(screen.getByLabelText('Ce que vous avez constaté, en une phrase')).toBeTruthy()
+    fireEvent.click(screen.getByText('Annuler'))
+    ouvrir()
+    expect(await screen.findByText('Au retour à la liste.')).toBeTruthy()
+    expect(screen.getByText('Le tri disparaît.')).toBeTruthy()
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranSignalement.Envoyer')).toHaveLength(1)
+    expect(pont.appels).toHaveBeenCalledWith('FilJarvitel.Completer', 'H8RZ-4K2Q', 1, 'Au retour à la liste.')
+  })
+
+  it('la panne de Jarvitel laisse envoyer et garde le reçu SOC-022', async () => {
+    const c = contexte({ jarvitel: true })
+    installerFauxPont({
+      'EcranSignalement.Preparer': () => c,
+      'EcranSignalement.Envoyer': () => resultat({ contexte: c }),
+      'FilJarvitel.MesEchanges': () => { throw new Error('panne interne') },
+    })
+    render(<SignalementDefaut ecran={{ nom: 'Accueil', code: null }} />)
+    act(() => demanderSignalement())
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Le tri disparaît.' } })
+    fireEvent.click(screen.getByText('Envoyer à Amitel'))
+    expect((await screen.findByLabelText('Identifiant de suivi')).textContent).toBe('H8RZ-4K2Q')
+    expect(await screen.findByText(/Jarvitel est indisponible/)).toBeTruthy()
+    expect(screen.queryByText(/panne interne|En attente de prise en charge/)).toBeNull()
+  })
   it('SOC-022 CA06 : le bouton de l\'en-tete ouvre la boite sur l\'ecran ouvert, avec ce qui part sans saisie', async () => {
     const pont = installerFauxPont({ 'EcranSignalement.Preparer': () => contexte() })
     render(<SignalementDefaut ecran={{ nom: 'Compteurs de numéros', code: 'PROC_COMPTEURS_NUM' }} />)

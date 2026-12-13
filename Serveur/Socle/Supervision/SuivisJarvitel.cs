@@ -1,0 +1,313 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using RigV3.Contrats.Socle;
+using static RigV3.Contrats.Socle.EtatJarvitel;
+
+namespace RigV3.Serveur.Socle.Supervision;
+
+public sealed class ConflitJarvitel(string motif) : InvalidOperationException(motif);
+
+/// <summary>
+/// Un dossier par suivi SOC-022 ou erreur déjà journalisée. La file est dérivée des dossiers : impossible de
+/// valider un message sans son travail, ou deux travaux pour la même révision. Les agents locaux de confiance
+/// ouvrent le même répertoire que le serveur. Seules les projections EchangeJarvitel sortent vers le déclarant.
+/// </summary>
+public sealed class SuivisJarvitel
+{
+    private readonly string dossier;
+    private readonly TimeProvider horloge;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const string Automate = "Jarvitel";
+
+    public SuivisJarvitel(string dossier, TimeProvider? horloge = null)
+    {
+        if (!DossierValide(dossier)) throw new ArgumentException("Répertoire de pilote local attendu.", nameof(dossier));
+        this.dossier = Path.GetFullPath(dossier);
+        this.horloge = horloge ?? TimeProvider.System;
+    }
+
+    internal static bool DossierValide(string dossier)
+    {
+        if (!Path.IsPathFullyQualified(dossier)) return false;
+        try
+        {
+            var chemin = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dossier));
+            return string.Equals(Path.GetDirectoryName(chemin), Path.TrimEndingDirectorySeparator(Path.GetTempPath()),
+                                 StringComparison.OrdinalIgnoreCase) &&
+                   Path.GetFileName(chemin).StartsWith("jarvitel-", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { return false; }
+    }
+
+    public DossierJarvitel[] Lister() => Transaction((f, _) =>
+        f.Values.OrderByDescending(d => d.Carnet[^1].Instant).ToArray());
+
+    public DossierJarvitel? Lire(string suivi) => Transaction((f, _) => f.GetValueOrDefault(suivi));
+
+    public DossierJarvitel Signaler(DefautSignale defaut)
+    {
+        if (!RoutesJarvitel.CompteDeTest(defaut.Compte) || string.IsNullOrWhiteSpace(defaut.CodeGreffe))
+            throw new ArgumentException("Il manque la session d'essai.");
+        return Ouvrir(defaut.Suivi, defaut.Compte, defaut.CodeGreffe, OrigineJarvitel.Signalement,
+            "Signalement SOC-022 reçu.", Texte(defaut.Phrase));
+    }
+
+    /// <summary>Une erreur n'attribue jamais le droit de consulter le carnet à un utilisateur.</summary>
+    public DossierJarvitel Detecter(string suivi, string? greffe, string motif)
+        => Ouvrir(suivi, null, greffe, OrigineJarvitel.Detection, Texte(motif), null);
+
+    private DossierJarvitel Ouvrir(string suivi, string? compte, string? greffe, OrigineJarvitel origine,
+                                  string motif, string? phrase)
+    {
+        if (suivi is null || Suivis.Normaliser(suivi) != suivi) throw new ArgumentException("Suivi invalide.");
+        return Transaction((f, maintenant) =>
+        {
+            if (f.TryGetValue(suivi, out var existant))
+            {
+                if (existant.Origine != origine || !Meme(existant.Greffe, greffe) || !Meme(existant.Compte, compte))
+                    throw new ConflitJarvitel("Suivi déjà attribué.");
+                return existant;
+            }
+            return f[suivi] = new(suivi, compte, greffe, origine, 1, Attente,
+                phrase is null ? [] : [new(maintenant, SourceJarvitel.Declarant, phrase)],
+                [new(maintenant, 1, Attente, compte ?? Automate, motif)], null, []);
+        });
+    }
+
+    public EchangeJarvitel[] MesEchanges(string compte, string greffe)
+        => Lister().Where(d => Appartient(d, compte, greffe)).Select(Public).ToArray();
+
+    public EchangeJarvitel? Echange(string suivi, string compte, string greffe)
+        => Lire(suivi) is { } d && Appartient(d, compte, greffe) ? Public(d) : null;
+
+    public EchangeJarvitel? Completer(string suivi, string compte, string greffe, ComplementJarvitel demande)
+        => Transaction((f, maintenant) =>
+        {
+            if (!f.TryGetValue(suivi, out var d) || !Appartient(d, compte, greffe)) return null;
+            ExigerRevision(d, demande.Revision);
+            // Un complément invalide le travail sur l'ancienne version, mais ne tranche jamais une décision.
+            var suite = d with { Revision = d.Revision + 1, Reservation = null,
+                Messages = [.. d.Messages, new(maintenant, SourceJarvitel.Declarant, Texte(demande.Texte))] };
+            return Public(f[suivi] = Tracer(suite, maintenant, d.Etat == ADecider ? ADecider : Attente, compte, "Complément reçu."));
+        });
+
+    private static bool Meme(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool Appartient(DossierJarvitel d, string compte, string greffe)
+        => d.Origine == OrigineJarvitel.Signalement && d.Compte is not null && d.Greffe is not null &&
+           Meme(d.Compte, compte) && Meme(d.Greffe, greffe);
+    private static EchangeJarvitel Public(DossierJarvitel d) => new(d.Suivi, d.Revision, d.Etat, d.Messages);
+
+    public ReservationJarvitel? Reserver(TimeSpan duree, string? suivi = null, int? revision = null)
+        => Transaction((f, maintenant) =>
+        {
+            var d = f.Values.Where(d => d.Etat == Attente && (suivi is null || suivi == d.Suivi)
+                && (revision is null || revision == d.Revision)).MinBy(d => d.Carnet[^1].Instant);
+            if (d is null) return null;
+            var bail = new ReservationJarvitel(d.Suivi, d.Revision, Guid.NewGuid(), Fin(maintenant, duree));
+            f[d.Suivi] = Tracer(d with { Reservation = bail }, maintenant, Analyse, Automate, "Prise en charge.");
+            return bail;
+        });
+
+    public ReservationJarvitel Renouveler(ReservationJarvitel bail, TimeSpan duree)
+        => Transaction((f, maintenant) =>
+        {
+            var d = Reserve(f, bail);
+            var suite = d.Reservation! with { Expiration = Fin(maintenant, duree) };
+            f[d.Suivi] = d with { Reservation = suite };
+            return suite;
+        });
+
+    private static DateTimeOffset Fin(DateTimeOffset debut, TimeSpan duree)
+        => duree > TimeSpan.Zero && duree <= TimeSpan.FromMinutes(30)
+            ? debut + duree : throw new ArgumentOutOfRangeException(nameof(duree));
+
+    private static DossierJarvitel Reserve(Dictionary<string, DossierJarvitel> f, ReservationJarvitel bail)
+    {
+        if (!f.TryGetValue(bail.Suivi, out var d) || d.Reservation?.Jeton != bail.Jeton || d.Revision != bail.Revision)
+            throw new ConflitJarvitel("Réservation périmée ou inconnue.");
+        return d;
+    }
+
+    public DossierJarvitel Publier(ReservationJarvitel bail, string texte)
+        => Transaction((f, maintenant) =>
+        {
+            var d = Reserve(f, bail);
+            return f[d.Suivi] = Tracer(d, maintenant, d.Etat, Automate, "Message public.", Texte(texte));
+        });
+
+    public DossierJarvitel Avancer(ReservationJarvitel bail, EtatJarvitel etat, string motif, string? messagePublic = null)
+        => Transaction((f, maintenant) =>
+        {
+            var d = Reserve(f, bail);
+            if ((d.Etat, etat) is not ((Analyse, Correction) or (Correction, Tests) or
+                (Analyse or Correction or Tests, ADecider or Echec)))
+                throw new ConflitJarvitel("Transition interdite ou preuve requise.");
+            if (etat is ADecider or Echec) d = d with { Reservation = null };
+            return f[d.Suivi] = Tracer(d, maintenant, etat, Automate, motif, messagePublic);
+        });
+
+    public DossierJarvitel Decider(string suivi, int revision, string auteur, string motif)
+        => Relancer(suivi, revision, auteur, motif, decision: true);
+
+    public DossierJarvitel Reprendre(string suivi, int revision, string auteur, string motif)
+        => Relancer(suivi, revision, auteur, motif, decision: false);
+
+    // Appels du processus local de confiance, depuis la racine du dépôt. Le vérificateur de livraison
+    // (Outils/Jarvitel/Verification) est la seule source du reçu : aucun JSON donné par le modèle.
+    public async Task<DossierJarvitel> LivrerAsync(ReservationJarvitel bail, string pilote, string essai,
+                                                  CancellationToken ct = default, string? messageApresVerification = null)
+    {
+        if (messageApresVerification is not null) Texte(messageApresVerification);
+        var (etat, preuve) = await ControlerAsync(bail, pilote, essai, null, ct);
+        return etat == LivreVerifie
+            ? await ConfirmerAsync(bail, preuve, CancellationToken.None, messageApresVerification)
+            : Conclure(bail, preuve, etat, null);
+    }
+
+    public async Task<DossierJarvitel> ConfirmerAsync(ReservationJarvitel bail, PreuveJarvitel preuve,
+                                                     CancellationToken ct = default, string? messageApresVerification = null)
+    {
+        if (preuve.Suivi != bail.Suivi || preuve.Revision != bail.Revision || !Empreinte(preuve.Preuve))
+            throw new ConflitJarvitel("Preuve étrangère au travail.");
+        var (etat, relue) = await ControlerAsync(bail, preuve.Pilote, preuve.Essai, preuve.Preuve, ct);
+        return Conclure(bail, relue, etat, messageApresVerification);
+    }
+
+    private static bool Empreinte(string? s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
+
+    private async Task<(EtatJarvitel, PreuveJarvitel)> ControlerAsync(ReservationJarvitel bail, string pilote,
+        string essai, string? empreinte, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!Empreinte(pilote) || !Empreinte(essai) || Transaction((f, _) => Reserve(f, bail).Etat) != Tests)
+            throw new ConflitJarvitel("Essai ou étape de vérification invalide.");
+        const string outil = "Outils/Jarvitel/Verification/bin/Debug/net10.0/RigV3.Verification.dll";
+        if (!File.Exists(outil)) throw new ConflitJarvitel("Vérificateur local absent.");
+        var commande = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            ArgumentList = { outil, empreinte is null ? "livrer" : "verifier", pilote, bail.Suivi,
+                             bail.Revision.ToString(CultureInfo.InvariantCulture), essai }
+        };
+        if (empreinte is not null) commande.ArgumentList.Add(empreinte);
+        // Une fois la bascule commencée, laisser l'outil aller jusqu'au contrôle ou au retour arrière.
+        using var processus = Process.Start(commande) ?? throw new ConflitJarvitel("Vérificateur indisponible.");
+        var sortie = await processus.StandardOutput.ReadToEndAsync();
+        await processus.WaitForExitAsync();
+        if (processus.ExitCode is not (0 or 3 or 4) || (empreinte is not null && processus.ExitCode != 0))
+            throw new ConflitJarvitel($"Livraison non confirmée (code {processus.ExitCode}).");
+
+        using var enveloppe = JsonDocument.Parse(sortie, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        var resultat = enveloppe.RootElement.GetProperty("resultat");
+        string? Champ(string nom) => resultat.GetProperty(nom).GetString();
+        var sha = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(resultat.GetRawText())));
+        if (sha != enveloppe.RootElement.GetProperty("preuve").GetString() || (empreinte is not null && sha != empreinte)
+            || Champ("pilote") != pilote || Champ("essai") != essai || Champ("suivi") != bail.Suivi
+            || resultat.GetProperty("revision").GetInt32() != bail.Revision)
+            throw new ConflitJarvitel("Reçu étranger à l'essai ou illisible.");
+        var etat = (processus.ExitCode, Champ("etat")) switch
+        {
+            (0, "livre_verifie") when Empreinte(Champ("version")) && Champ("servie") == Champ("version") => LivreVerifie,
+            (3, "restaure") when Empreinte(Champ("precedente")) && Champ("servie") == Champ("precedente") => RetourArriere,
+            (4, "echec_restauration") => Echec,
+            _ => throw new ConflitJarvitel("État ou version locale non confirmé.")
+        };
+        return (etat, new(bail.Suivi, bail.Revision, pilote, essai, sha));
+    }
+
+    private DossierJarvitel Conclure(ReservationJarvitel bail, PreuveJarvitel preuve, EtatJarvitel etat, string? message)
+        => Transaction((f, maintenant) =>
+        {
+            // Le déclarant peut avoir complété l'échange pendant les tests. Refuser tout reçu périmé.
+            var d = Reserve(f, bail);
+            if (d.Etat != Tests) throw new ConflitJarvitel("Tests interrompus.");
+            var motif = etat switch
+            {
+                LivreVerifie => "Version livrée contrôlée sur l'instance d'essai.",
+                RetourArriere => "Version précédente restaurée et contrôlée.",
+                _ => "Échec de la restauration."
+            };
+            return f[d.Suivi] = Tracer(d with { Reservation = null, Preuves = [.. d.Preuves, preuve] },
+                                       maintenant, etat, Automate, motif, message);
+        });
+
+    private DossierJarvitel Relancer(string suivi, int revision, string auteur, string motif, bool decision)
+        => Transaction((f, maintenant) =>
+        {
+            if (!f.TryGetValue(suivi, out var d) || (decision ? d.Etat != ADecider : d.Etat is not (Echec or RetourArriere)))
+                throw new ConflitJarvitel("Ce suivi ne peut pas être relancé.");
+            ExigerRevision(d, revision);
+            return f[suivi] = Tracer(d with { Revision = revision + 1 }, maintenant, Attente, Texte(auteur), Texte(motif));
+        });
+
+    private static void ExigerRevision(DossierJarvitel d, int revision)
+    {
+        if (d.Revision != revision) throw new ConflitJarvitel("Révision dépassée.");
+    }
+
+    private static string Texte(string texte)
+        => !string.IsNullOrWhiteSpace(texte) && texte.Trim().Length <= RoutesSupervision.PhraseAuPlus
+            ? Nettoyage.Texte(texte.Trim(), RoutesSupervision.PhraseAuPlus)! : throw new ArgumentException("Texte invalide.");
+
+    private static DossierJarvitel Tracer(DossierJarvitel d, DateTimeOffset maintenant, EtatJarvitel etat,
+                                         string auteur, string motif, string? message = null)
+        => d with
+        {
+            Etat = etat,
+            Carnet = [.. d.Carnet, new(maintenant, d.Revision, etat, auteur, Texte(motif))],
+            Messages = message is null ? d.Messages : [.. d.Messages, new(maintenant, SourceJarvitel.Jarvitel, Texte(message))]
+        };
+
+    // Le verrou interprocessus ne porte jamais sur le fichier remplacé. Une interruption avant le renommage
+    // laisse l'ancienne version intacte. Une lecture corrompue ne doit jamais recréer une file vide.
+    private T Transaction<T>(Func<Dictionary<string, DossierJarvitel>, DateTimeOffset, T> operation)
+    {
+        var rep = Directory.CreateDirectory(dossier);
+        if (rep.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Répertoire redirigé.");
+        using var verrou = Verrouiller();
+        var chemin = Path.Combine(dossier, "suivis.json");
+        Dictionary<string, DossierJarvitel> f;
+        try
+        {
+            f = JsonSerializer.Deserialize<Dictionary<string, DossierJarvitel>>(File.ReadAllBytes(chemin), Json)
+                ?? throw new JsonException("File invalide.");
+        }
+        catch (FileNotFoundException) { f = []; }
+
+        var avant = f.ToArray();
+        var maintenant = horloge.GetUtcNow();
+        foreach (var (cle, d) in avant)
+            if (d.Reservation is { } bail && bail.Expiration <= maintenant)
+                f[cle] = Tracer(d with { Reservation = null }, maintenant, Attente, Automate, "Réservation expirée.");
+
+        var resultat = operation(f, maintenant);
+        if (avant.Length == f.Count && avant.All(x => ReferenceEquals(x.Value, f[x.Key]))) return resultat;
+
+        var temporaire = Path.Combine(dossier, Path.GetRandomFileName());
+        using (var sortie = new FileStream(temporaire, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(sortie, f, Json);
+            sortie.Flush(flushToDisk: true);
+        }
+        File.Move(temporaire, chemin, overwrite: true);
+        return resultat;
+    }
+
+    private FileStream Verrouiller()
+    {
+        var debut = Stopwatch.StartNew();
+        var chemin = Path.Combine(dossier, "suivis.lock");
+        while (true)
+        {
+            try { return new FileStream(chemin, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException e) when ((e.HResult & 0xffff) is 32 or 33 && debut.Elapsed < TimeSpan.FromSeconds(2))
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
+}

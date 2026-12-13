@@ -14,7 +14,7 @@ namespace RigV3Desktop.Pont;
 /// <param name="Heure">L'heure du poste, lisible (« 21/11/2026 14:32 »).</param>
 /// <param name="DerniereErreur">L'identifiant de suivi de la derniere erreur montree dans cette session, s'il y en a une.</param>
 public sealed record ContexteSignalement(string Mode, string Ecran, string? CodeEcran, string? CodeGreffe, string? Greffe, string Agent,
-                                         string Version, string Heure, string? DerniereErreur);
+                                         string Version, string Heure, string? DerniereErreur, bool Jarvitel = false);
 
 /// <summary>Le geste de l'agent : sa phrase, et l'ecran d'ou il signale (le reste, le pont le prend lui-meme).</summary>
 public sealed record DemandeSignalement(string Phrase, string Ecran, string? CodeEcran);
@@ -57,7 +57,13 @@ public static class EcranSignalement
                string.IsNullOrWhiteSpace(ecran) ? "Accueil" : ecran.Trim(), string.IsNullOrWhiteSpace(code) ? null : code.Trim(),
                SessionAgent.CodeGreffe, SessionAgent.Greffe?.Libelle,
                SessionAgent.NomAgent ?? SessionAgent.Identite?.Compte ?? Environment.UserName,
-               Version, heure.ToString("dd/MM/yyyy HH:mm"), SignalementErreurs.DerniereErreur?.Suivi);
+               Version, heure.ToString("dd/MM/yyyy HH:mm"), SignalementErreurs.DerniereErreur?.Suivi,
+               PiloteLocal(serveur));
+
+    internal static bool PiloteLocal(ClientServeur? serveur)
+        => serveur?.Adresse.IsLoopback == true && SessionAgent.CodeGreffe is not null &&
+           SessionAgent.Identite is { Admis: true } agent && RoutesJarvitel.CompteDeTest(agent.Compte) &&
+           !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(RoutesJarvitel.Variable));
 
     /// <summary>
     /// Envoie le defaut a <paramref name="serveur"/> ; rend l'identifiant de suivi que le serveur a donne. Une phrase vide ou
@@ -78,7 +84,7 @@ public static class EcranSignalement
         {
             var suivi = await serveur.EnvoyerAsync<SignalementDefaut, SuiviErreur>(RoutesSupervision.Defauts,
                 new SignalementDefaut(phrase, contexte.Ecran, contexte.CodeEcran, contexte.CodeGreffe, contexte.Version, heure,
-                                      contexte.DerniereErreur, Environment.MachineName));
+                                      contexte.DerniereErreur, contexte.Jarvitel ? "POSTE-ESSAI" : Environment.MachineName));
             return new(true, suivi.Suivi, suivi.Message, contexte);
         }
         catch (ErreurServeur e) when (e.CodeHttp == 400)
