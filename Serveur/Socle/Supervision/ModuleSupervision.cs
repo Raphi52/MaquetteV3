@@ -30,6 +30,8 @@ internal sealed class ModuleSupervision : IModuleServeur
     {
         services.AddSingleton(ReglagesSupervision.Depuis(configuration));
         services.AddSingleton<JournalErreurs>();
+        services.AddSingleton<DetectionJarvitel>();
+        services.AddHostedService(sp => sp.GetRequiredService<DetectionJarvitel>());
         services.AddSingleton<FileJournal>();
         services.AddSingleton<ILoggerProvider, FournisseurJournalTechnique>();
         services.AddHostedService<EcrivainJournal>();

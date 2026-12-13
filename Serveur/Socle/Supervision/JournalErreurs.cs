@@ -187,7 +187,7 @@ public sealed record ParcoursCourant(string Suivi, HttpContext Http)
 /// la ligne part dans le journal du processus (console, journal Windows), avec son identifiant -- elle n'est pas perdue
 /// en silence ; cette categorie n'est pas recopiee en base (<see cref="FournisseurJournalTechnique"/>), sans boucle.
 /// </summary>
-public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repli)
+public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repli, DetectionJarvitel? detection = null)
 {
     /// <summary>La phrase montree a l'agent : l'identifiant, et a qui le donner ; rien du detail.</summary>
     public static string PhraseAgent(string suivi)
@@ -198,6 +198,8 @@ public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repl
     {
         var message = Nettoyage.Texte(e.Message, 2000) ?? string.Empty;
         var pile = Nettoyage.Texte(e.Pile, 16000);
+        var transmettre = detection?.Concerne(e, Parcours.Courant?.Http) == true;
+        long? id = null;
         try
         {
             await using var cn = await commune.OuvrirAsync(ct);
@@ -216,14 +218,22 @@ public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repl
             cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 200) { Value = (object?)Borne(e.Type, 200) ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@message", SqlDbType.NVarChar, 2000) { Value = message });
             cmd.Parameters.Add(new SqlParameter("@pile", SqlDbType.NVarChar, -1) { Value = (object?)pile ?? DBNull.Value });
-            await cmd.ExecuteNonQueryAsync(ct);
+            if (transmettre)
+            {
+                cmd.CommandText += " SELECT CONVERT(bigint, SCOPE_IDENTITY());";
+                id = (long)(await cmd.ExecuteScalarAsync(ct))!;
+            }
+            else await cmd.ExecuteNonQueryAsync(ct);
         }
         catch (Exception panne) when (panne is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             repli.LogCritical(panne,
                 "Journal technique injoignable ; erreur {Suivi} gardee ici : {Niveau} {Origine} {Greffe} {Programme} : {Message}",
                 e.Suivi, e.Niveau, e.Origine, e.CodeGreffe, e.Programme, message);
+            return e.Suivi;
         }
+        // Après la validation SQL, aucun accès disque ou réseau sur le chemin du reçu de RIG.
+        if (id is { } ligne) detection!.Notifier(ligne);
         return e.Suivi;
     }
 
@@ -277,6 +287,7 @@ public sealed class FournisseurJournalTechnique(FileJournal file, ReglagesSuperv
 
     public ILogger CreateLogger(string categorie)
         => categorie.StartsWith("RigV3.", StringComparison.Ordinal) && categorie != CategorieRepli
+            && categorie != typeof(DetectionJarvitel).FullName
             ? new Ecrivain(categorie, file, reglages)
             : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 

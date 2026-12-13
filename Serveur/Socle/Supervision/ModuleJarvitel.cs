@@ -66,8 +66,20 @@ public sealed class PiloteJarvitel
         h.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip) &&
         RoutesJarvitel.CompteDeTest(ServiceIdentite.CompteDe(h.User));
 
-    // POST /socle/defauts est commun, y compris avant ouverture du greffe. Sa déclaration du greffe
-    // n'est donc pas une habilitation. Rejouer ici le contrôle de l'agent dans la base de ce greffe.
+    // Les deux POST communs acceptent une session avant ouverture du greffe. Le greffe déclaré
+    // n'est pas une habilitation. Contrôler exactement la connexion qui sera ouverte.
+    internal static async Task<bool> AdmisAsync(IServiceProvider services, string compte, string greffe, CancellationToken ct)
+    {
+        var catalogue = services.GetRequiredService<CatalogueGreffes>();
+        var fiche = await catalogue.LireAsync(greffe, ct);
+        if (fiche is null) return false;
+        var connexion = catalogue.ConnexionBase(fiche.Serveur, fiche.BaseV3);
+        if (!EstBaseDuPilote(connexion)) return false;
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync(ct);
+        return (await services.GetRequiredService<ServiceIdentite>().IdentifierAsync(cn, compte, ct)).Admis;
+    }
+
     internal static async Task RattacherAsync(HttpContext h, DefautSignale defaut)
     {
         if (defaut.CodeGreffe is not { Length: > 0 and <= 20 } greffe) return;
@@ -78,16 +90,10 @@ public sealed class PiloteJarvitel
             using var delai = CancellationTokenSource.CreateLinkedTokenSource(h.RequestAborted);
             delai.CancelAfter(TimeSpan.FromSeconds(3));
             var ct = delai.Token;
-            var catalogue = h.RequestServices.GetRequiredService<CatalogueGreffes>();
-            var fiche = await catalogue.LireAsync(greffe, ct);
-            if (fiche is null) return;
-            var connexion = catalogue.ConnexionBase(fiche.Serveur, fiche.BaseV3);
-            if (!EstBaseDuPilote(connexion)) return;
-            // Ouvrir exactement la connexion contrôlée, sans seconde lecture du catalogue.
-            await using var cn = new SqlConnection(connexion);
-            await cn.OpenAsync(ct);
-            var agent = await h.RequestServices.GetRequiredService<ServiceIdentite>().IdentifierAsync(cn, defaut.Compte!, ct);
-            if (agent.Admis) pilote.Suivis!.Signaler(defaut);
+            if (!await AdmisAsync(h.RequestServices, defaut.Compte!, greffe, ct)) return;
+            if (defaut.DerniereErreur is not null)
+                await h.RequestServices.GetRequiredService<DetectionJarvitel>().RattacherAsync(defaut, ct);
+            else pilote.Suivis!.Signaler(defaut);
         }
         catch (Exception e)
         {

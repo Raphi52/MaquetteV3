@@ -51,49 +51,123 @@ public sealed class SuivisJarvitel
     {
         if (!RoutesJarvitel.CompteDeTest(defaut.Compte) || string.IsNullOrWhiteSpace(defaut.CodeGreffe))
             throw new ArgumentException("Il manque la session d'essai.");
-        return Ouvrir(defaut.Suivi, defaut.Compte, defaut.CodeGreffe, OrigineJarvitel.Signalement,
-            "Signalement SOC-022 reçu.", Texte(defaut.Phrase));
-    }
-
-    /// <summary>Une erreur n'attribue jamais le droit de consulter le carnet à un utilisateur.</summary>
-    public DossierJarvitel Detecter(string suivi, string? greffe, string motif)
-        => Ouvrir(suivi, null, greffe, OrigineJarvitel.Detection, Texte(motif), null);
-
-    private DossierJarvitel Ouvrir(string suivi, string? compte, string? greffe, OrigineJarvitel origine,
-                                  string motif, string? phrase)
-    {
-        if (suivi is null || Suivis.Normaliser(suivi) != suivi) throw new ArgumentException("Suivi invalide.");
+        if (defaut.Suivi is null || Suivis.Normaliser(defaut.Suivi) != defaut.Suivi)
+            throw new ArgumentException("Suivi invalide.");
         return Transaction((f, maintenant) =>
         {
-            if (f.TryGetValue(suivi, out var existant))
+            var phrase = Texte(defaut.Phrase);
+            if (defaut.DerniereErreur is { } suivi)
             {
-                if (existant.Origine != origine || !Meme(existant.Greffe, greffe) || !Meme(existant.Compte, compte))
-                    throw new ConflitJarvitel("Suivi déjà attribué.");
-                return existant;
+                var parcours = EmpreinteSession(defaut.Compte!, defaut.CodeGreffe, suivi);
+                // Un parcours peut avoir plusieurs lignes, même si le client réemploie un en-tête.
+                // DerniereErreur désigne alors la dernière ligne admissible de cette session.
+                var incident = f.Values.SelectMany(d => (d.Incident?.Erreurs ?? [])
+                    .Where(e => e.Parcours == parcours).Select(e => new { Dossier = d, e.Id }))
+                    .MaxBy(x => x.Id)?.Dossier;
+                if (incident is not null)
+                {
+                    var cle = EmpreinteSession(defaut.Compte!, defaut.CodeGreffe, defaut.Suivi);
+                    return f[incident.Suivi] = Rattacher(incident, maintenant, defaut.Suivi, cle, phrase);
+                }
             }
-            return f[suivi] = new(suivi, compte, greffe, origine, 1, Attente,
-                phrase is null ? [] : [new(maintenant, SourceJarvitel.Declarant, phrase)],
-                [new(maintenant, 1, Attente, compte ?? Automate, motif)], null, []);
+            return Ouvrir(f, maintenant, defaut.Suivi, defaut.Compte, defaut.CodeGreffe, OrigineJarvitel.Signalement,
+                          "Signalement SOC-022 reçu.", phrase);
         });
     }
 
+    // Ni changement de suivi, ni remise en attente d'une correction déjà prise ou livrée.
+    private static DossierJarvitel Rattacher(DossierJarvitel d, DateTimeOffset maintenant, string suivi, string cle, string phrase)
+    {
+        var incident = d.Incident!;
+        if (incident.Fils.Any(fil => fil.Destinataire == cle)) return d;
+        var premier = incident.Fils.Length == 0;
+        var message = new MessageJarvitel(maintenant, SourceJarvitel.Declarant, phrase);
+        var fil = new FilIncidentJarvitel(suivi, cle, premier ? [] : [message]);
+        return Tracer(d with
+        {
+            Incident = incident with { Fils = [.. incident.Fils, fil] },
+            Messages = premier ? [.. d.Messages, message] : d.Messages
+        }, maintenant, d.Etat, Automate, "Signalement SOC-022 rattaché.");
+    }
+
+    internal static string EmpreinteSession(string compte, string greffe, string suivi)
+        => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            new[] { compte.ToUpperInvariant(), greffe.ToUpperInvariant(), suivi })));
+
+    internal void Detecter(string signature, string version, OccurrenceJarvitel erreur, string origine)
+        => Transaction((f, maintenant) =>
+        {
+            var d = f.Values.SingleOrDefault(d => d.Incident is { } i && i.Signature == signature && i.Version == version);
+            if (d is null)
+            {
+                var suivi = Suivis.Nouveau();
+                var nouveau = Ouvrir(f, maintenant, suivi, null, null, OrigineJarvitel.Detection,
+                    $"Erreur {origine} de RIG {version} · signature {signature}.", null);
+                return f[suivi] = nouveau with { Incident = new(signature, version, [erreur], []) };
+            }
+            var incident = d.Incident!;
+            if (incident.Erreurs.Any(e => e.Id == erreur.Id)) return d;
+            return f[d.Suivi] = d with { Incident = incident with { Erreurs = [.. incident.Erreurs, erreur] } };
+        });
+
+    /// <summary>Une erreur n'attribue jamais le droit de consulter le carnet à un utilisateur.</summary>
+    public DossierJarvitel Detecter(string suivi, string? greffe, string motif)
+        => Transaction((f, maintenant) => Ouvrir(f, maintenant, suivi, null, greffe, OrigineJarvitel.Detection, Texte(motif), null));
+
+    private static DossierJarvitel Ouvrir(Dictionary<string, DossierJarvitel> f, DateTimeOffset maintenant, string suivi,
+        string? compte, string? greffe, OrigineJarvitel origine, string motif, string? phrase)
+    {
+        if (suivi is null || Suivis.Normaliser(suivi) != suivi) throw new ArgumentException("Suivi invalide.");
+        if (f.TryGetValue(suivi, out var existant))
+        {
+            if (existant.Origine != origine || !Meme(existant.Greffe, greffe) || !Meme(existant.Compte, compte))
+                throw new ConflitJarvitel("Suivi déjà attribué.");
+            return existant;
+        }
+        return f[suivi] = new(suivi, compte, greffe, origine, 1, Attente,
+            phrase is null ? [] : [new(maintenant, SourceJarvitel.Declarant, phrase)],
+            [new(maintenant, 1, Attente, compte ?? Automate, motif)], null, []);
+    }
+
     public EchangeJarvitel[] MesEchanges(string compte, string greffe)
-        => Lister().Where(d => Appartient(d, compte, greffe)).Select(Public).ToArray();
+        => Lister().SelectMany(d => Echanges(d, compte, greffe)).ToArray();
 
     public EchangeJarvitel? Echange(string suivi, string compte, string greffe)
-        => Lire(suivi) is { } d && Appartient(d, compte, greffe) ? Public(d) : null;
+        => MesEchanges(compte, greffe).SingleOrDefault(e => e.Suivi == suivi);
 
     public EchangeJarvitel? Completer(string suivi, string compte, string greffe, ComplementJarvitel demande)
         => Transaction((f, maintenant) =>
         {
-            if (!f.TryGetValue(suivi, out var d) || !Appartient(d, compte, greffe)) return null;
+            var d = f.Values.SingleOrDefault(d => Echanges(d, compte, greffe).Any(e => e.Suivi == suivi));
+            if (d is null) return null;
+            if (d.Incident is { } i && i.Fils[0].Suivi != suivi)
+            {
+                // La révision change et le bail expire. Seul le fil qui vient de parler reçoit la suite.
+                var fils = i.Fils.ToArray();
+                var index = Array.FindIndex(fils, fil => fil.Suivi == suivi);
+                var actif = fils[index];
+                fils[index] = fils[0] with { Messages = d.Messages };
+                fils[0] = actif with { Messages = [] };
+                d = d with { Messages = actif.Messages, Incident = i with { Fils = fils } };
+            }
             ExigerRevision(d, demande.Revision);
             if (d.Etat == Refuse) throw new ConflitJarvitel("Intervention refusée.");
             // Un complément invalide le travail sur l'ancienne version, mais ne tranche jamais une décision.
             var suite = d with { Revision = d.Revision + 1, Reservation = null,
                 Messages = [.. d.Messages, new(maintenant, SourceJarvitel.Declarant, Texte(demande.Texte))] };
-            return Public(f[suivi] = Tracer(suite, maintenant, d.Etat == ADecider ? ADecider : Attente, compte, "Complément reçu."));
+            f[d.Suivi] = Tracer(suite, maintenant, d.Etat == ADecider ? ADecider : Attente,
+                                d.Incident is null ? compte : Automate, "Complément reçu.");
+            return new EchangeJarvitel(suivi, suite.Revision, f[d.Suivi].Etat, suite.Messages);
         });
+
+    private static IEnumerable<EchangeJarvitel> Echanges(DossierJarvitel d, string compte, string greffe)
+    {
+        if (Appartient(d, compte, greffe)) yield return Public(d);
+        if (d.Incident is not { } i) yield break;
+        foreach (var fil in i.Fils)
+            if (fil.Destinataire == EmpreinteSession(compte, greffe, fil.Suivi))
+                yield return new(fil.Suivi, d.Revision, d.Etat, fil == i.Fils[0] ? d.Messages : fil.Messages);
+    }
 
     private static bool Meme(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     private static bool Appartient(DossierJarvitel d, string compte, string greffe)

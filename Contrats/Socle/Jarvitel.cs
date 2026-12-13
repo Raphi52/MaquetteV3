@@ -40,6 +40,19 @@ public sealed record TraceJarvitel(DateTimeOffset Instant, int Revision, EtatJar
 }
 public sealed record ReservationJarvitel(string Suivi, int Revision, Guid Jeton, DateTimeOffset Expiration);
 public sealed record PreuveJarvitel(string Suivi, int Revision, string Pilote, string Essai, string Preuve);
+// Seules des empreintes relient les parcours SOC-017 aux sessions. Le premier fil est celui du
+// travail courant (DossierJarvitel.Messages). Les autres gardent leur échange à part.
+public sealed record OccurrenceJarvitel(long Id, string Parcours);
+public sealed record FilIncidentJarvitel(string Suivi, string Destinataire, MessageJarvitel[] Messages);
+public sealed record IncidentJarvitel(string Signature, string Version, OccurrenceJarvitel[] Erreurs, FilIncidentJarvitel[] Fils)
+{
+    public int Occurrences => Erreurs.Length;
+}
+
 public sealed record DossierJarvitel(string Suivi, string? Compte, string? Greffe, OrigineJarvitel Origine,
     int Revision, EtatJarvitel Etat, MessageJarvitel[] Messages, TraceJarvitel[] Carnet,
-    ReservationJarvitel? Reservation, PreuveJarvitel[] Preuves);
+    ReservationJarvitel? Reservation, PreuveJarvitel[] Preuves)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IncidentJarvitel? Incident { get; init; }
+}
