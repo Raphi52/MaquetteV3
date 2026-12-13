@@ -74,8 +74,12 @@ if (servir)
     if (!sortie.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase) || !Directory.Exists(sortie))
         throw new ArgumentException("Répertoire temporaire d'essai attendu.");
     var info = new { adresse, dossier, compte = Agent, greffe = A, exploitation = Exploitation };
-    await using (var flux = File.Open(Path.Combine(sortie, "instance.json"), FileMode.CreateNew, FileAccess.Write))
+    // L'apparition d'instance.json est le signal de disponibilité pour les trois lecteurs.
+    // Publier dans le même dossier après fermeture du flux, sans remplacer une autre séance.
+    var temporaire = Path.Combine(sortie, $"instance-{Guid.NewGuid():N}.tmp");
+    await using (var flux = File.Open(temporaire, FileMode.CreateNew, FileAccess.Write))
         await JsonSerializer.SerializeAsync(flux, info);
+    File.Move(temporaire, Path.Combine(sortie, "instance.json"));
     Console.WriteLine(JsonSerializer.Serialize(info));
     while (!File.Exists(Path.Combine(sortie, "fin")) && !app.Lifetime.ApplicationStopping.IsCancellationRequested)
         await Task.Delay(250);

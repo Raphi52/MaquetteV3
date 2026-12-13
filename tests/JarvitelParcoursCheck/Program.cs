@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
@@ -15,9 +17,11 @@ using static RigV3.Contrats.Socle.EtatJarvitel;
 
 // Sans argument : vrai serveur jetable, collecte et isolation de deux reçus.
 // En pilote : aucun accès en écriture à la file et aucune réponse à la place du moteur.
+Console.OutputEncoding = new UTF8Encoding(false);
 var autonome = args.Length == 0;
 if (autonome || args is ["--client"])
 {
+    TesterLectureVerification();
     await VerifierClient();
     if (!autonome) return 0;
 }
@@ -136,7 +140,15 @@ try
                 !new[] { "jeton", "reservation", "carnet", "preuve", "motif", "banc.", "Témoin privé" }.Any(echange.Contains),
                 $"{numero} → {d.Suivi} · RIG, carnet et disque, révision {d.Revision} · {d.Etat}.");
         }
-        if (!autonome && !await VerifierParcours(rep, info.Dossier, tous, travail)) return 1;
+        if (!autonome)
+        {
+            try { return await VerifierParcours(rep, info.Dossier, tous, travail) ? 0 : 1; }
+            catch (Exception e) when (e is InvalidOperationException or IOException or JsonException or KeyNotFoundException)
+            {
+                Console.Error.WriteLine($"ÉCHEC du rapprochement des preuves · {e.Message}");
+                return 1;
+            }
+        }
     }
     return 0;
 }
@@ -256,13 +268,47 @@ static void Exiger(bool ok, string objet)
     Console.WriteLine("OK " + objet);
 }
 
-static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarvitel[] tous, DossierJarvitel travail)
+// Le code 2 rend {etat,raison,commandes}, sans enveloppe de livraison.
+// Un refus ou une sortie incomplète doit laisser vérifier les autres suivis.
+static (ResultatRelu? Resultat, string? Erreur) LireVerification(int code, string texte, string recuAttendu)
 {
-    var simple = tous.Single(d => d.Origine == OrigineJarvitel.Signalement);
-    Exiger(simple is { Etat: LivreVerifie, Revision: 2, Preuves.Length: 1 } &&
-        simple.Messages.Select(m => m.Source).SequenceEqual([SourceJarvitel.Declarant, SourceJarvitel.Jarvitel,
-            SourceJarvitel.Declarant, SourceJarvitel.Jarvitel]) && simple.Messages[1].Texte.EndsWith('?') &&
-        simple.Carnet.All(t => t.Action == null), "Question, complément et livraison sans décision.");
+    try
+    {
+        using var document = JsonDocument.Parse(texte, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        var retour = document.RootElement;
+        if (retour.ValueKind != JsonValueKind.Object) return (null, "Réponse non structurée.");
+        if (code != 0)
+            return (null, retour.TryGetProperty("raison", out var raison) && raison.ValueKind == JsonValueKind.String
+                ? raison.GetString() : "Vérificateur en échec sans motif.");
+        if (!retour.TryGetProperty("resultat", out var resultat) || resultat.ValueKind != JsonValueKind.Object ||
+            !retour.TryGetProperty("preuve", out var preuve) || preuve.ValueKind != JsonValueKind.String)
+            return (null, "Résultat ou reçu absent.");
+        var empreinte = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(resultat.GetRawText())));
+        if (empreinte != preuve.GetString() || empreinte != recuAttendu)
+            return (null, "Empreinte du résultat incorrecte.");
+        var relu = resultat.Deserialize<ResultatRelu>(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true
+        });
+        return (relu, null);
+    }
+    catch (JsonException)
+    {
+        return (null, "Réponse JSON illisible ou incomplète.");
+    }
+}
+
+static void TesterLectureVerification()
+{
+    const string refus = """{"etat":"refuse","raison":"Source, test ou vérificateur périmé.","commandes":[]}""";
+    Exiger(LireVerification(2, refus, "") is (null, "Source, test ou vérificateur périmé.") &&
+        LireVerification(0, refus, "") is (null, not null) && LireVerification(0, "", "") is (null, not null) &&
+        LireVerification(0, """{"resultat":{},"preuve":"invalide"}""", "invalide") is (null, not null),
+        "Refus motivé sans résultat, sortie vide ou reçu invalide rejetés.");
+}
+
+static void VerifierArbitrage(DossierJarvitel travail)
+{
     var choix = travail.Carnet.Single(t => t.Action == DecisionJarvitel.Trancher);
     var question = travail.Carnet.Single(t => t.Action == DecisionJarvitel.Preciser);
     Exiger(travail.Incident is { Occurrences: 2, Fils.Length: 2 } &&
@@ -273,6 +319,79 @@ static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarv
         travail.Revision == choix.Revision && travail.Reservation == null &&
         travail.Carnet.Count(t => t.Revision == choix.Revision && t.Motif == "Prise en charge.") == 1,
         $"{travail.Suivi} · question, complément privé, choix interne et reprise unique.");
+}
+
+// Le contrôle de l'arbitrage porte toujours sur la révision du choix. Seul un échec
+// déjà archivé et intégralement conservé peut précéder une nouvelle réponse d'Amitel.
+static string? VerifierHistorique(string rep, DossierJarvitel travail, JsonElement regle,
+    JsonElement[] executions, string[] lignes)
+{
+    var archive = Path.Combine(rep, "avant-reprise");
+    if (!Directory.Exists(archive))
+    {
+        VerifierArbitrage(travail);
+        return null;
+    }
+
+    var initial = Lire<Dictionary<string, DossierJarvitel>>(Path.Combine(archive, "suivis.json"))[travail.Suivi];
+    VerifierArbitrage(initial);
+    var avant = Lire<JsonElement>(Path.Combine(archive, "autowin.json"));
+    var id = regle.GetProperty("id").GetString();
+    var ancienne = avant.GetProperty("tasks").EnumerateArray().Single(t => t.GetProperty("id").GetString() == id);
+    var precedentes = avant.GetProperty("occurrences").EnumerateArray()
+        .Where(e => e.GetProperty("taskId").GetString() == id).ToArray();
+    var echec = precedentes.Single(e => e.GetProperty("status").GetString() == "failed");
+    var refus = initial.Carnet.Last();
+    var signaux = File.ReadAllLines(Path.Combine(archive, ReveilJarvitel.Fichier));
+    Exiger(initial is { Etat: ADecider, Preuves.Length: 0 } && initial.Suivi == travail.Suivi &&
+        refus.Etat == ADecider && initial.Messages.Last() is { Source: SourceJarvitel.Jarvitel } avis &&
+        avis.Instant == refus.Instant &&
+        refus.Revision == initial.Revision && refus.Livraison == null && refus.Action == null &&
+        refus.Instant.ToUnixTimeMilliseconds() >= echec.GetProperty("startedAt").GetInt64() &&
+        refus.Instant.ToUnixTimeMilliseconds() <= echec.GetProperty("finishedAt").GetInt64() &&
+        JsonSerializer.Serialize(travail.Carnet.Take(initial.Carnet.Length)) == JsonSerializer.Serialize(initial.Carnet) &&
+        travail.Messages.Take(initial.Messages.Length).SequenceEqual(initial.Messages) &&
+        JsonSerializer.Serialize(travail.Incident) == JsonSerializer.Serialize(initial.Incident) &&
+        lignes.Take(signaux.Length).SequenceEqual(signaux) &&
+        precedentes.All(p => executions.Count(e => JsonElement.DeepEquals(e, p)) == 1),
+        $"{travail.Suivi} v{initial.Revision} · refus sans reçu, carnet, messages et exécutions conservés.");
+
+    var definition = Lire<JsonElement>(Path.Combine(rep, "regle-2.json"));
+    var destination = regle.GetProperty("destination");
+    var attendue = definition.GetProperty("destination");
+    Exiger(!ancienne.GetProperty("enabled").GetBoolean() && !definition.GetProperty("enabled").GetBoolean() &&
+        JsonElement.DeepEquals(ancienne.GetProperty("watchdog"), regle.GetProperty("watchdog")) &&
+        JsonElement.DeepEquals(definition.GetProperty("watchdog"), regle.GetProperty("watchdog")) &&
+        definition.GetProperty("prompt").GetString() == regle.GetProperty("prompt").GetString() &&
+        attendue.EnumerateObject().All(p => JsonElement.DeepEquals(p.Value, destination.GetProperty(p.Name))) &&
+        !destination.TryGetProperty("dossier", out _),
+        "Même règle et plafonds, destination et consigne de reprise concordantes.");
+    if (travail.Revision == initial.Revision) return null;
+
+    var suite = travail.Carnet.Skip(initial.Carnet.Length).ToArray();
+    var reponse = suite.First();
+    var nouvelle = executions.Single(e => !precedentes.Any(p => JsonElement.DeepEquals(e, p)));
+    Exiger(travail.Revision == initial.Revision + 1 && travail.Reservation == null &&
+        travail is { Etat: LivreVerifie, Preuves.Length: 1 } && travail.Preuves[0].Revision == travail.Revision &&
+        reponse is { Action: DecisionJarvitel.Repondre, Auteur: "banc.exploitation", Etat: Attente } &&
+        reponse.Instant > refus.Instant && travail.Messages.All(m => m.Texte != reponse.Motif) &&
+        suite.All(t => t.Revision == travail.Revision) && suite.Count(t => t.Action != null) == 1 &&
+        suite.Count(t => t.Motif == "Prise en charge.") == 1 &&
+        nouvelle.GetProperty("status").GetString() == "completed" &&
+        nouvelle.GetProperty("startedAt").GetInt64() >= reponse.Instant.ToUnixTimeMilliseconds() &&
+        nouvelle.GetProperty("conversationId").GetString() == destination.GetProperty("conversationId").GetString() &&
+        nouvelle.GetProperty("conversationId").GetString() != echec.GetProperty("conversationId").GetString(),
+        $"{travail.Suivi} v{travail.Revision} · réponse interne, une seule nouvelle exécution terminée et un reçu.");
+    return echec.GetProperty("id").GetString();
+}
+
+static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarvitel[] tous, DossierJarvitel travail)
+{
+    var simple = tous.Single(d => d.Origine == OrigineJarvitel.Signalement);
+    Exiger(tous.Length == 2 && simple is { Etat: LivreVerifie, Revision: 2, Preuves.Length: 1 } &&
+        simple.Messages.Select(m => m.Source).SequenceEqual([SourceJarvitel.Declarant, SourceJarvitel.Jarvitel,
+            SourceJarvitel.Declarant, SourceJarvitel.Jarvitel]) && simple.Messages[1].Texte.EndsWith('?') &&
+        simple.Carnet.All(t => t.Action == null), "Question, complément et livraison sans décision.");
     var lignes = File.ReadAllLines(Path.Combine(dossier, ReveilJarvitel.Fichier));
     var captures = Lire<JsonElement>(Path.Combine(rep, "autowin.json"));
     var regle = captures.GetProperty("tasks").EnumerateArray().Single(t =>
@@ -284,9 +403,12 @@ static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarv
         .Select(t => (d.Suivi, t.Revision, t.Instant))).ToArray();
     Exiger(!regle.GetProperty("enabled").GetBoolean() &&
         regle.GetProperty("watchdog").GetProperty("action").GetString() == "orchestration" &&
+        regle.GetProperty("watchdog").GetProperty("source").GetProperty("kind").GetString() == "file-match" &&
+        regle.GetProperty("watchdog").GetProperty("source").GetProperty("pattern").GetString() == ReveilJarvitel.Motif &&
         lignes.All(l => Regex.IsMatch(l, ReveilJarvitel.Motif)) && lignes.Distinct().Count() == executions.Length &&
         executions.Length == prises.Length && executions.Length is >= 4 and <= 6,
         $"{lignes.Length} signaux opaques, {executions.Length} exécutions, règle désactivée.");
+    var refusHistorique = VerifierHistorique(rep, travail, regle, executions, lignes);
     var vus = new HashSet<string>();
     var signaux = new HashSet<string>();
     bool reussi = true;
@@ -301,12 +423,20 @@ static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarv
         Exiger(signal.GetProperty("source").GetString() == "file-match" && vus.Add(id) &&
             lignes.Any(l => signal.GetProperty("context").GetString()!.EndsWith(l, StringComparison.Ordinal) && signaux.Add(l)),
             $"{prise.Suivi} v{prise.Revision} · {id} · {e.GetProperty("conversationId").GetString()}");
-        if (statut != "completed")
+        if (refusHistorique != null && id == refusHistorique)
+        {
+            Exiger(statut == "failed" && prise.Suivi == travail.Suivi && prise.Revision == travail.Revision - 1,
+                $"{prise.Suivi} v{prise.Revision} · ÉCHEC historique Autowin {statut}, conservé après reprise.");
+        }
+        else if (statut != "completed")
         {
             reussi = false;
             Console.Error.WriteLine($"ÉCHEC {prise.Suivi} v{prise.Revision} · exécution Autowin {statut}.");
         }
     }
+    const string outil = "Outils/Jarvitel/Verification/bin/Debug/net10.0/RigV3.Verification.dll";
+    var versions = new HashSet<(string Commit, string Controle, string Version)>();
+    var pilotes = new HashSet<string>();
     foreach (var d in tous)
     {
         if (d.Etat != LivreVerifie || d.Preuves.Length != 1)
@@ -316,27 +446,51 @@ static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarv
             continue;
         }
         var preuve = d.Preuves.Single();
-        var trace = d.Carnet.Single(t => t.Etat == LivreVerifie).Livraison!;
+        var livraison = d.Carnet.Single(t => t.Etat == LivreVerifie);
+        var trace = livraison.Livraison
+            ?? throw new InvalidOperationException($"{d.Suivi} · livraison absente du carnet.");
+        Exiger(livraison.Revision == d.Revision && d.Messages.Last() is { Source: SourceJarvitel.Jarvitel } avis &&
+            avis.Instant == livraison.Instant && !string.IsNullOrWhiteSpace(avis.Texte),
+            $"{d.Suivi} · retour public enregistré avec la livraison.");
+        var cible = Lire<JsonElement>(Path.Combine(rep, d == simple ? "base.json" : "base-2.json"));
+        if (!File.Exists(outil))
+        {
+            Console.Error.WriteLine($"ÉCHEC {d.Suivi} · vérificateur absent, lancer depuis la racine compilée de RIG.");
+            return false;
+        }
         using var p = Process.Start(new ProcessStartInfo("dotnet")
         {
-            ArgumentList = { "Outils/Jarvitel/Verification/bin/Debug/net10.0/RigV3.Verification.dll", "verifier",
+            ArgumentList = { outil, "verifier",
                 preuve.Pilote, d.Suivi, d.Revision.ToString(), preuve.Essai, preuve.Preuve },
             UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
         })!;
         string texte = await p.StandardOutput.ReadToEndAsync();
         await p.WaitForExitAsync();
-        var retour = JsonSerializer.Deserialize<JsonElement>(texte);
-        var resultat = retour.GetProperty("resultat");
-        Exiger(p.ExitCode == 0 && resultat.GetProperty("etat").GetString() == "livre_verifie" &&
+        var (resultat, erreur) = LireVerification(p.ExitCode, texte, preuve.Preuve);
+        if (resultat == null)
+        {
+            reussi = false;
+            Console.Error.WriteLine($"ÉCHEC {d.Suivi} · vérificateur code {p.ExitCode} · {erreur}");
+            continue;
+        }
+        Exiger(p.ExitCode == 0 && resultat.Etat == "livre_verifie" &&
+            resultat.Controle == Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(outil))) &&
+            preuve.Pilote == cible.GetProperty("pilote").GetString() && pilotes.Add(preuve.Pilote) &&
             preuve.Suivi == d.Suivi && preuve.Revision == d.Revision && trace.Pilote == preuve.Pilote &&
-            resultat.GetProperty("version").GetString() == trace.Version &&
-            resultat.GetProperty("servie").GetString() == trace.Servie && trace.Version == trace.Servie &&
-            retour.GetProperty("preuve").GetString() == trace.Preuve && trace.Preuve == preuve.Preuve &&
+            resultat.Suivi == d.Suivi && resultat.Revision == d.Revision &&
+            resultat.Pilote == preuve.Pilote && resultat.Essai == preuve.Essai &&
+            resultat.Version == trace.Version && resultat.Servie == trace.Servie && trace.Version == trace.Servie &&
+            trace.Preuve == preuve.Preuve && trace.Commandes.SequenceEqual(resultat.Commandes) &&
             trace.Commandes.Select(c => c.Code).SequenceEqual([0, 10, 0, 200, 0]),
-            $"{d.Suivi} · {resultat.GetProperty("commit").GetString()} · reçu {trace.Preuve} · version {trace.Servie}");
+            $"{d.Suivi} · {resultat.Commit} · reçu {trace.Preuve} · version {trace.Servie}");
+        versions.Add((resultat.Commit, resultat.Controle, resultat.Servie));
     }
+    if (reussi) Exiger(pilotes.Count == 2 && versions.Count == 1,
+        "Deux copies livrées sur la même révision Git avec le même vérificateur et la même version servie.");
     return reussi;
 }
 
 record Instance(string Adresse, string Dossier, string Compte, string Greffe, string Exploitation);
 record Incident(string Travail, string Alpha, string Beta);
+record ResultatRelu(string Etat, string Pilote, string Suivi, int Revision, string Essai, string Commit,
+    string Controle, string Version, string Servie, ControleJarvitel[] Commandes);

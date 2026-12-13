@@ -34,11 +34,17 @@ dotnet $c --incident demo
 dotnet $c --lier demo
 ```
 
-Deux erreurs d’écran ouvrent un travail sans message. Deux reçus privés le rejoignent. Remplacer uniquement la destination de la règle par celle de `regle-2.json`, même fichier et mêmes limites. La réactiver et lancer `& $p veiller -Deuxieme -Nom demo`. Dans **Décisions en attente**, demander une précision. Compléter dans RIG puis **Trancher** chez Amitel sur la conservation du saut de ligne. Le numéro de travail reste fixe, chaque déclarant a son propre reçu. En cas de refus, consulter l’historique avant toute reprise.
+Deux erreurs d’écran ouvrent un travail sans message. Deux reçus privés le rejoignent. Mettre à jour ensemble `destination` et `prompt` avec ceux de `regle-2.json` sur la même règle désactivée. Relire le chemin, la consigne et les limites. Vérifier que la destination ne conserve pas l’ancien `conversationId`. Après contrôle du budget sur 24 h, réactiver la règle et lancer `& $p veiller -Deuxieme -Nom demo`. Dans **Décisions en attente**, demander une précision. Compléter dans RIG puis **Trancher** chez Amitel sur la conservation du saut de ligne.
 
 ## Mettre en pause ou arrêter
 
-Désactiver uniquement la règle de la séance et attendre la fin du traitement. Enregistrer la réponse native de `taskManagerSnapshot()` en JSON UTF-8 dans `autowin.json` à côté de `instance.json`. Fermer l’instance Autowin de test. Lancer `& $p pause -Nom demo` pour laisser RIG consultable sans réveil. `dotnet $c --verifier demo` contrôle les deux livraisons, les exécutions, les accès et les reçus sur la même révision Git avec le même vérificateur. Un échec reste visible.
+Désactiver uniquement la règle de la séance et attendre la fin du traitement. Enregistrer la réponse native de `taskManagerSnapshot()` en JSON UTF-8 dans `autowin.json` à côté de `instance.json`. Fermer l’instance Autowin de test. Lancer `& $p pause -Nom demo` pour laisser RIG consultable sans réveil.
+
+Lancer `& $p verifier -Nom demo` avec le script de **la copie Git compilée de l’essai**. Il lance le banc de cette copie depuis sa racine et laisse tourner le serveur de séance. Garder la même révision Git et le vérificateur d’origine pour les deux livraisons. Une exécution directe de `--verifier` depuis le dossier temporaire peut provoquer un refus du vérificateur (code 2). Le banc affiche le motif et rend 1. Le code 0 exige deux reçus rejoués, deux cibles distinctes, la même version servie et les exécutions correspondantes.
+
+Après un refus de la proposition, conserver dans `avant-reprise/` de la séance le premier `autowin.json` et les fichiers `suivis.json` et `reveils.log` du dossier indiqué par `instance.json`. Garder la même seconde cible. Si le client change, régénérer `regle-2.json` avec `regle PILOTE` et mettre à jour les deux champs comme ci-dessus. Vérifier le client avec `node jarvitel.cjs controler` sur le retour refusé, sans envoi.
+
+Tant que le budget est épuisé, laisser la règle et l’adaptateur arrêtés. Après libération vérifiée, reprendre avec **Répondre** sur le même suivi, en rappelant le choix métier. Une seule nouvelle prise en charge est attendue. Remettre en pause et enregistrer le nouveau relevé. Le contrôle compare l’historique à l’archive et conserve l’échec initial dans son bilan.
 
 Si le serveur a été interrompu et que le conteneur SQL de la séance tourne encore, utiliser `& $p reprendre -Nom demo` après la pause. La commande vérifie les trois bases et les deux greffes, puis rouvre la même adresse avec le même carnet. Elle laisse Autowin arrêté.
 

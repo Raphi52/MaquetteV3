@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory,Position=0)]
-    [ValidateSet('demarrer','reprendre','etat','rig','amitel','veiller','pause','arreter','export','seconde')]
+    [ValidateSet('demarrer','reprendre','etat','rig','amitel','veiller','pause','arreter','export','seconde','verifier')]
     [string]$Action,
     [ValidatePattern('^[a-z0-9-]{1,28}$')][string]$Nom = 'local',
     [switch]$Tests,
@@ -13,7 +13,8 @@ $racine = (Resolve-Path "$PSScriptRoot\..\..").Path
 $rep = Join-Path ([IO.Path]::GetTempPath()) "jarvitel-pilote-$Nom"
 $a = 'Outils/Jarvitel/Autowin/bin/Debug/net10.0/RigV3.Jarvitel.Autowin.dll'
 $b = 'tests/JarvitelLivraisonCheck/bin/Debug/net10.0/JarvitelLivraisonCheck.dll'
-$sortie = "$rep\tests\JarvitelParcoursCheck\bin\Debug\net10.0"
+$banc = 'tests\JarvitelParcoursCheck\bin\Debug\net10.0'
+$sortie = Join-Path $rep $banc
 $s = 'JarvitelSuiviCheck.dll'
 $v = 'Outils/Jarvitel/Verification/bin/Debug/net10.0/RigV3.Verification.dll'
 
@@ -112,14 +113,15 @@ function Demarrer-Pilote {
     if ($LASTEXITCODE) { throw 'Compilation refusee' }
     # Chaque serveur conserve ses DLL et ses migrations, hors du dossier de compilation.
     # Le banc remonte cinq niveaux depuis sa DLL pour trouver Base/migrations.
-    dotnet msbuild tests/JarvitelParcoursCheck/JarvitelParcoursCheck.csproj -restore -t:Build -v:q "-p:OutputPath=$sortie\"
+    # Ce projet compile aussi l'adaptateur. La copie du serveur reste independante du banc de relecture.
+    dotnet msbuild tests/JarvitelParcoursCheck/JarvitelParcoursCheck.csproj -restore -t:Build -v:q
     if ($LASTEXITCODE) { throw 'Echec JarvitelParcoursCheck' }
+    New-Item -ItemType Directory $sortie | Out-Null
+    Get-ChildItem -LiteralPath $banc | Copy-Item -Destination $sortie -Recurse
     New-Item -ItemType Directory "$rep\Base" | Out-Null
     Copy-Item Base\migrations "$rep\Base" -Recurse
     dotnet msbuild tests/JarvitelLivraisonCheck/JarvitelLivraisonCheck.csproj -restore -t:Build -v:q
     if ($LASTEXITCODE) { throw 'Echec JarvitelLivraisonCheck' }
-    dotnet msbuild Outils/Jarvitel/Autowin/RigV3.Jarvitel.Autowin.csproj -restore -t:Build -v:q
-    if ($LASTEXITCODE) { throw 'Echec adaptateur' }
     Copier-Client
     $base = dotnet $b initialiser
     if ($LASTEXITCODE -or ($base | ConvertFrom-Json).pilote -cnotmatch '^[a-f0-9]{64}$') { throw 'Cible invalide' }
@@ -199,6 +201,16 @@ try {
     if (!$serveur -and $Action -notin 'etat','arreter','pause','export') { throw 'Serveur arrete' }
     switch ($Action) {
         { $_ -in 'demarrer','seconde' } { Preparer-RegleLocale $pilote $suffixe }
+        'verifier' {
+            # Toujours depuis la racine Git de ce script. Le serveur peut encore utiliser
+            # une ancienne DLL dans $sortie et doit rester disponible pendant le controle.
+            if (Processus-Local adaptateur $a) { throw 'Mettre en pause avant de verifier' }
+            if (!(Test-Path "$banc\JarvitelParcoursCheck.dll") -or !(Test-Path $v)) {
+                throw 'Banc ou verificateur absent de cette copie. Utiliser la racine compilee du pilote.'
+            }
+            dotnet "$banc\JarvitelParcoursCheck.dll" --verifier $Nom
+            exit $LASTEXITCODE
+        }
         'veiller' {
             if (Processus-Local adaptateur $a) { throw 'Adaptateur deja actif' }
             if (Test-Path $fin) { Move-Item -LiteralPath $fin -Destination "$rep\pause-$([guid]::NewGuid())" }
