@@ -62,8 +62,9 @@ internal sealed class Regle
             Si un choix est requis ou sans solution fiable, action "decision" avec options (deux phrases distinctes indiquant
             choix et conséquence) et recommandation (1 ou 2), ou motif précis sans options si aucune solution.
             Seulement si la copie texteCsv.ts est fournie ET le défaut compris, action "proposition" et modifie uniquement
-            les littéraux du format CSV dans texteCsv.ts. Conserve les fins de ligne et la structure. Champ message : une
-            phrase courte en français destinée au déclarant après vérification sur sa copie locale. Aucun autre champ.
+            les littéraux du format CSV dans texteCsv.ts. Conserve les fins de ligne et la structure. Les trois champs
+            obligatoires sont action, diagnostic et message (phrase courte au déclarant après vérification locale).
+            Avant de soumettre, lance node jarvitel.cjs controler. Code 3 : rien envoyé, complète les champs signalés.
             Soumets une fois par node jarvitel.cjs rendre. Le service vérifie et informe lui-même. En cas de refus, arrête.
             Contrôle obligatoire du suivi par le service, sans reprendre de dossier. Exécute exactement cette assertion PowerShell :
             npm test; if ($LASTEXITCODE -ne 0) { exit 1 }; exit 0
@@ -123,13 +124,26 @@ internal sealed class Regle
     private const string Client = """
         const fs = require('node:fs')
         const action = process.argv[2]
-        if (!['prendre','rendre','bilan'].includes(action)) process.exit(2)
+        if (!['prendre','controler','rendre','bilan'].includes(action)) process.exit(2)
         const lire = nom => fs.readFileSync(nom, 'utf8').replace(/^\uFEFF/, '')
         const execution = require('node:crypto').createHash('sha256').update(__dirname.toLowerCase()).digest('hex').slice(0,32)
         const demande = { action, ticket: execution }
         if (action !== 'prendre') {
           demande.retour = lire('retour.json')
-          if (fs.existsSync('texteCsv.ts') && JSON.parse(demande.retour).action === 'proposition')
+          // Une soumission consomme la réservation. Signaler une omission localement
+          // sans envoyer, sans générer le diagnostic et sans préjuger du contrôle serveur.
+          const retour = JSON.parse(demande.retour)
+          if (action !== 'bilan') {
+            const requis = ['action', 'diagnostic']
+            if (retour?.action === 'proposition') requis.push('message')
+            if (retour?.action === 'question') requis.push('question')
+            const manquants = requis.filter(k => typeof retour?.[k] !== 'string' || !retour[k].trim())
+            if (manquants.length || action === 'controler') {
+              console.log(JSON.stringify({envoye:false, manquants}))
+              process.exit(manquants.length ? 3 : 0)
+            }
+          }
+          if (fs.existsSync('texteCsv.ts') && retour.action === 'proposition')
             demande.copie = lire('texteCsv.ts')
         }
         const socket = require('node:net').createConnection('\\\\.\\pipe\\CANAL_LOCAL')
