@@ -40,24 +40,48 @@ try
         return c;
     }
     using var agent = Client(info.Compte);
+    using var autreAgent = Client("banc.deux");
     using var amitel = Client(info.Exploitation);
     var duree = TimeSpan.FromMinutes(5);
     ReservationJarvitel Prendre(string id) => file.Reserver(duree, id, 1) ?? throw new Exception("Prise impossible.");
-    async Task<string> Signaler(string texte)
+    static async Task<string> Poster<T>(HttpClient client, string route, T corps)
     {
-        var defaut = new SignalementDefaut(texte, "Export de la liste", null, info.Greffe, "1.0", DateTimeOffset.Now, null, "ESSAI");
-        using var reponse = await agent.PostAsJsonAsync(RoutesSupervision.Defauts, defaut);
+        using var reponse = await client.PostAsJsonAsync(route, corps);
         reponse.EnsureSuccessStatusCode();
         return (await reponse.Content.ReadFromJsonAsync<SuiviErreur>())!.Suivi;
     }
+    Task<string> Signaler(HttpClient client, string texte, string? erreur = null) =>
+        Poster(client, RoutesSupervision.Defauts, new SignalementDefaut(texte, "Export de la liste", null,
+            info.Greffe, "1.0", DateTimeOffset.Now, erreur, "ESSAI"));
     var vide = await amitel.GetFromJsonAsync<InterventionJarvitel[]>(Route);
     Exiger(vide is { Length: 0 }, "Carnet vide sur le serveur du pilote.");
-    var suivi = await Signaler("Deux lignes dans une cellule de l’export. Le total est décalé à la réouverture.");
+    var suivi = await Signaler(agent, "Deux lignes dans une cellule de l’export. Le total est décalé à la réouverture.");
     const string interne = "Le format attendu dépend de l’outil d’import.";
     file.Avancer(Prendre(suivi), ADecider, interne, conseil: new([
         new("Conserver les sauts de ligne", "Une cellule reste lisible sur plusieurs lignes."),
         new("Aplatir les lignes", "L’import reste simple mais la mise en forme est perdue.")],
         "Préserver le contenu de la cellule si l’import accepte les guillemets."));
+
+    // Deux reçus privés pour une erreur du journal. Le second arrive après le blocage.
+    const string premierTexte = "La date du 5 avril devient le 4 mai dans la liste.";
+    const string autreTexte = "Mon import de dates est inversé.";
+    const string raison = "Le fichier ne précise pas l’ordre du jour et du mois.";
+    var incident = new ErreurEcran("EcranEssai.Importer", "Date ambiguë", "System.FormatException",
+        null, info.Greffe, null, "ESSAI");
+    var premierRecu = await Signaler(agent, premierTexte, await Poster(agent, RoutesSupervision.ErreursEcran, incident));
+    var travail = file.Lister().Single(d => d.Origine == OrigineJarvitel.Detection).Suivi;
+    file.Avancer(Prendre(travail), ADecider, raison, conseil: new([
+        new("Jour puis mois", "05/04 désigne le 5 avril."),
+        new("Mois puis jour", "05/04 désigne le 4 mai.")], "Confirmer le format du fichier source."));
+    var autreRecu = await Signaler(autreAgent, autreTexte, await Poster(autreAgent, RoutesSupervision.ErreursEcran, incident));
+    async Task<InterventionJarvitel> Relire() =>
+        (await amitel.GetFromJsonAsync<InterventionJarvitel[]>(Route))!.Single(d => d.Suivi == travail);
+    var mixte = await Relire();
+    Exiger(premierRecu != travail && autreRecu != travail && premierRecu != autreRecu &&
+        file.Lire(travail)?.Incident is { Fils.Length: 2, Occurrences: 2 } &&
+        mixte is { Origine: OrigineJarvitel.Detection, Etat: ADecider, Revision: 1 } &&
+        mixte.Messages is [{ Source: SourceJarvitel.Declarant, Texte: premierTexte }],
+        $"{travail} · détection et deux SOC-022, reçu actif {premierRecu}, autre reçu {autreRecu}.");
     if (servir)
     {
         var erreur = file.Detecter(Suivis.Nouveau(), "9902", "Import interrompu sur une date ambiguë.");
@@ -85,6 +109,42 @@ try
         if (!File.Exists(fin)) throw new Exception("Serveur interrompu.");
         return 0;
     }
+
+    var premierLien = RoutesJarvitel.Pour(info.Greffe, premierRecu);
+    var autreLien = RoutesJarvitel.Pour(info.Greffe, autreRecu);
+    const string questionDate = "Dans votre fichier, le jour figure-t-il en premier ?";
+    var demande = new DecisionJarvitel(travail, mixte.Revision, Preciser, questionDate);
+    var envoi = await amitel.PostAsJsonAsync(Route, demande);
+    var actif = await agent.GetFromJsonAsync<EchangeJarvitel>(premierLien);
+    var autreFil = await autreAgent.GetFromJsonAsync<EchangeJarvitel>(autreLien);
+    Exiger(envoi.StatusCode == HttpStatusCode.OK && actif is { Etat: ADecider, Revision: 2 } &&
+        actif.Messages.Select(m => m.Texte).SequenceEqual([premierTexte, questionDate]) &&
+        autreFil!.Messages is [{ Texte: autreTexte }] &&
+        (await autreAgent.GetAsync(premierLien)).StatusCode == HttpStatusCode.NotFound &&
+        (await agent.GetAsync(autreLien)).StatusCode == HttpStatusCode.NotFound && file.Reserver(duree) is null,
+        $"Précision HTTP {(int)envoi.StatusCode} sur détection, reçue uniquement dans le fil actif, aucune reprise.");
+    const string detail = "Oui, les dates sont au format français.";
+    (await agent.PostAsJsonAsync(premierLien, new ComplementJarvitel(2, detail))).EnsureSuccessStatusCode();
+    var complete = await Relire();
+    Exiger(complete is { Etat: ADecider, Revision: 3 } && complete.Messages[^1].Texte == detail &&
+        complete.Carnet.Single(t => t.Motif == raison).Conseil is { Options.Length: 2, Recommandation: not null } &&
+        file.Reserver(duree) is null, "Motif et deux choix après rattachement et complément, toujours bloqué.");
+    var trancher = new DecisionJarvitel(travail, complete.Revision, Trancher, "Jour puis mois");
+    var tentatives = await Task.WhenAll(amitel.PostAsJsonAsync(Route, trancher), amitel.PostAsJsonAsync(Route, trancher));
+    var rouvert = new SuivisJarvitel(info.Dossier);
+    var historique = rouvert.Lire(travail)!;
+    Exiger(tentatives.Count(r => r.StatusCode == HttpStatusCode.OK) == 1 &&
+        tentatives.Count(r => r.StatusCode == HttpStatusCode.Conflict) == 1 &&
+        historique is { Etat: Attente, Revision: 4, Origine: OrigineJarvitel.Detection } &&
+        historique.Carnet[^1] is { Action: Trancher, Motif: "Jour puis mois" } &&
+        historique.Carnet[^1].Auteur == info.Exploitation &&
+        rouvert.Reserver(duree, travail, 4)?.Suivi == travail && file.Reserver(duree, travail) is null,
+        $"{travail} · décision 200/409, historique rouvert, une seule reprise en révision 4.");
+    Exiger((await agent.GetFromJsonAsync<EchangeJarvitel>(premierLien))!.Messages.Select(m => m.Texte)
+        .SequenceEqual([premierTexte, questionDate, detail]) &&
+        (await autreAgent.GetFromJsonAsync<EchangeJarvitel>(autreLien))!.Messages is [{ Texte: autreTexte }] &&
+        !(await autreAgent.GetStringAsync(RoutesJarvitel.Pour(info.Greffe))).Contains("Jour puis mois"),
+        "Aucune décision interne ni échange croisé entre les reçus.");
 
     var publicRoute = RoutesJarvitel.Pour(info.Greffe, suivi);
     var decision = new DecisionJarvitel(suivi, 1, Trancher, "Conserver les lignes.");

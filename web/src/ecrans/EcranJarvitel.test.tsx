@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { EcranJarvitel } from './EcranJarvitel'
 
@@ -15,6 +15,48 @@ const serveur = (...interventions: unknown[]) => ({ mode: 'serveur', message: nu
 const ouvrir = () => render(<EcranJarvitel theme="sombre" limite={1000} fenetre={vi.fn()} />)
 const bouton = (name: RegExp) => screen.getByRole('button', { name })
 const decisions = () => fireEvent.click(bouton(/Décisions en attente/))
+
+it('garde la détection et montre le déclarant du fil actif, même après un message automatique', async () => {
+  const automatique = { instant: initial.instant, source: 'Jarvitel', texte: 'Analyse ouverte.' }
+  const signalement = { ...automatique, source: 'Declarant', texte: 'La cellule est coupée.' }
+  let messages = [automatique]
+  installerFauxPont({ 'EcranJarvitel.Lire': () => serveur({ ...tests, etat: 'ADecider', messages,
+    carnet: [initial, blocage] }) })
+  ouvrir()
+  await screen.findByRole('button', { name: /87CD-8TQP/ })
+  decisions()
+  expect(screen.queryByLabelText('Demander une précision')).toBeNull()
+  messages = [automatique, signalement]
+  fireEvent.click(bouton(/Actualiser/))
+  const ligne = await screen.findByRole('button', { name: /La cellule est coupée/ })
+  expect(ligne.textContent).toContain('Détection automatique')
+  expect(screen.getByRole('article').textContent).toContain(signalement.texte)
+  expect(screen.getByRole('article').textContent).toContain(automatique.texte)
+  expect(screen.getByLabelText('Demander une précision')).toBeTruthy()
+})
+
+it('conserve le dernier blocage et ses choix après rattachement, question et complément', async () => {
+  const question = { instant: initial.instant, source: 'Jarvitel', texte: 'Quel tableur ?' }
+  const complement = { ...question, source: 'Declarant', texte: 'Celui du poste de test.' }
+  const trace = { ...initial, etat: 'ADecider' }
+  const mixte = { ...dossier, origine: 'Detection', revision: 4, messages: [...dossier.messages, question, complement],
+    carnet: [initial, { ...trace, motif: 'Ancien blocage' }, { ...initial, action: 'Repondre' }, blocage,
+      { ...trace, motif: 'Signalement SOC-022 rattaché.' }, { ...trace, action: 'Preciser', motif: question.texte },
+      { ...trace, motif: 'Complément reçu.' }] }
+  installerFauxPont({ 'EcranJarvitel.Lire': () => serveur(mixte) })
+  ouvrir()
+  const article = await screen.findByRole('article')
+  expect(article.textContent).toContain('<script>exemple</script>')
+  expect(article.textContent).toContain(complement.texte)
+  decisions()
+  const section = screen.getByRole('heading', { name: 'Pourquoi le travail est suspendu' }).parentElement!
+  expect(within(section).getByText(blocage.motif)).toBeTruthy()
+  expect(within(section).getByText('Garde le texte')).toBeTruthy()
+  expect(within(section).getByText('Demander le format')).toBeTruthy()
+  expect(screen.getByRole('article').textContent).toContain(complement.texte)
+  fireEvent.click(bouton(/Multiligne/))
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Multiligne')
+})
 
 it('sépare les tests des livraisons, filtre les attentes au clavier et traite le texte comme du texte', async () => {
   installerFauxPont({ 'EcranJarvitel.Lire': () => serveur(tests, dossier) })

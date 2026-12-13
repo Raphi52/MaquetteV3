@@ -41,9 +41,11 @@ function DateHeure({ instant }: { instant: string }) {
 function origine(d: Intervention) {
   return (d.origine === 'Detection' ? 'Détection automatique' : 'Signalement') + (d.greffe ? ' · ' + d.greffe : '')
 }
+function declaration(d: Intervention) {
+  return d.messages.find(m => m.source === 'Declarant')
+}
 function titre(d: Intervention) {
-  const signalement = d.origine === 'Signalement' ? d.messages[0]?.texte : null
-  return signalement ?? d.carnet[0]?.motif ?? d.suivi
+  return declaration(d)?.texte ?? d.carnet[0]?.motif ?? d.suivi
 }
 function Statut({ etat }: Pick<Intervention, 'etat'>) {
   const couleur = etat === 'LivreVerifie' ? 'ok' :
@@ -109,10 +111,12 @@ function Historique({ dossier, reduit = false }: { dossier: Intervention, reduit
 }
 
 function Contexte({ dossier: d }: { dossier: Intervention }) {
-  if (d.origine !== 'Signalement' || d.messages.length <= 1) return null
+  const premier = declaration(d)
+  if (!premier) return <p className="jv-objet">{titre(d)}</p>
+  if (d.messages.length === 1) return <p className="jv-objet">{premier.texte}</p>
   return <section>
     <h3>Échange avec le déclarant</h3>
-    {d.messages.slice(1).map((m, i) => <p key={i}>
+    {d.messages.map((m, i) => <p key={i}>
       <b>{m.source === 'Declarant' ? 'Déclarant' : 'Jarvitel'}</b> · <DateHeure instant={m.instant} />{'\n'}{m.texte}
     </p>)}
   </section>
@@ -124,8 +128,8 @@ interface Saisie {
 }
 
 function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
-  // Les compléments et les questions gardent ADecider. Retrouver la raison de l'arrêt initial.
-  const blocage = [...d.carnet].reverse().find(t => t.etat === 'ADecider' && t.auteur === 'Jarvitel' && !t.action)
+  // Seule l'entrée dans ADecider porte le motif. Rattachements et compléments prolongent cet état.
+  const blocage = d.carnet.filter((t, i) => t.etat === 'ADecider' && d.carnet[i - 1]?.etat !== 'ADecider').at(-1)
   const [action, choisir] = useState<Action>('Repondre')
   const [brouillons, noter] = useState<Partial<Record<Action, string>>>({})
   const saisie = useRef<HTMLTextAreaElement>(null)
@@ -143,12 +147,11 @@ function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
           saisie.current?.focus()
         }} />}
     </section>}
-    <Contexte dossier={d} />
     <form onSubmit={e => { e.preventDefault(); if (!interdit) envoyer(action, texte) }}>
       <fieldset disabled={bloque}>
         <legend>Décision d’exploitation</legend>
         <div className="jv-ligne">{(Object.keys(actions) as Action[]).map(a =>
-          (a !== 'Preciser' || d.origine === 'Signalement') &&
+          (a !== 'Preciser' || declaration(d)) &&
           <label key={a}><input type="radio" name="action" value={a} checked={a === action}
             onChange={() => choisir(a)} />{actions[a][0]}</label>)}</div>
         <p id="jv-suite">{actions[action][1]}</p>
@@ -281,7 +284,7 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
           <div className="jv-ligne"><h2>{dossier.suivi}</h2><Statut etat={dossier.etat} />
             <span>{origine(dossier)} · Rév. {dossier.revision}</span>
             <DateHeure instant={dossier.carnet[0]!.instant} /></div>
-          <p className="jv-objet">{titre(dossier)}</p>
+          <Contexte dossier={dossier} />
           {decisions ?
             <Arbitrer dossier={dossier} limite={limite} bloque={occupe || !!erreur}
               envoyer={(action, texte) => void appelerServeur({ suivi: dossier.suivi, revision: dossier.revision, action, texte })} />
@@ -290,7 +293,6 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
                 selectionner(dossier.suivi)
                 changer(true)
               }}>Examiner la décision</button>}
-              <Contexte dossier={dossier} />
               <Historique dossier={dossier} />
             </>}
         </article>}

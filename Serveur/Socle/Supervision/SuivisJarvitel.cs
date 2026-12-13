@@ -251,7 +251,8 @@ public sealed class SuivisJarvitel
             {
                 DecisionJarvitel.Repondre or DecisionJarvitel.Trancher => Attente,
                 DecisionJarvitel.Refuser => Refuse,
-                DecisionJarvitel.Preciser when d.Origine == OrigineJarvitel.Signalement => ADecider,
+                // Une détection peut avoir reçu un SOC-022. Seul l'échange actif a un destinataire.
+                DecisionJarvitel.Preciser when d.Messages.Any(m => m.Source == SourceJarvitel.Declarant) => ADecider,
                 _ => throw new ArgumentException("Action indisponible.")
             };
             var trace = new TraceJarvitel(maintenant, checked(revision + 1), etat, Texte(auteur), texte) { Action = action };
