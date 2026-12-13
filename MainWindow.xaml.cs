@@ -28,6 +28,13 @@ public partial class MainWindow : Window
 #if DEBUG
             await ViderCacheAuDemarrage();
 #endif
+            // Le pilote ouvre l'exploitation sur la base commune, sans préférences ni onglets de greffe.
+            if (Pont.EcranJarvitel.Demande)
+            {
+                Ouverture = new Pont.EcranJarvitel(App.Fenetre);
+                await Pont.PageWeb.Brancher(Vue, Ouverture);
+                return;
+            }
             // SOC-001 et lot 10 : branchee au serveur, la page attend de savoir QUEL greffe
             // s'ouvre (le greffe du lancement, sinon ceux du poste) et QUI l'ouvre (sa session
             // Windows, jugee dans la base de ce greffe). Plusieurs greffes : l'ecran de choix,

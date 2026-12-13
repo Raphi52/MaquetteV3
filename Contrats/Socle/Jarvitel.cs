@@ -18,7 +18,7 @@ public static class RoutesJarvitel
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<EtatJarvitel>))]
-public enum EtatJarvitel { Attente, Analyse, Correction, Tests, ADecider, LivreVerifie, Echec, RetourArriere }
+public enum EtatJarvitel { Attente, Analyse, Correction, Tests, ADecider, LivreVerifie, Echec, RetourArriere, Refuse }
 
 [JsonConverter(typeof(JsonStringEnumConverter<OrigineJarvitel>))]
 public enum OrigineJarvitel { Signalement, Detection }
@@ -32,7 +32,12 @@ public sealed record MessageJarvitel(DateTimeOffset Instant, SourceJarvitel Sour
 public sealed record EchangeJarvitel(string Suivi, int Revision, EtatJarvitel Etat, MessageJarvitel[] Messages);
 
 // Interne. Le carnet contient aussi les changements d'état sans message public.
-public sealed record TraceJarvitel(DateTimeOffset Instant, int Revision, EtatJarvitel Etat, string Auteur, string Motif);
+public sealed record TraceJarvitel(DateTimeOffset Instant, int Revision, EtatJarvitel Etat, string Auteur, string Motif)
+{
+    public string? Action { get; init; }
+    public ConseilJarvitel? Conseil { get; init; }
+    public LivraisonJarvitel? Livraison { get; init; }
+}
 public sealed record ReservationJarvitel(string Suivi, int Revision, Guid Jeton, DateTimeOffset Expiration);
 public sealed record PreuveJarvitel(string Suivi, int Revision, string Pilote, string Essai, string Preuve);
 public sealed record DossierJarvitel(string Suivi, string? Compte, string? Greffe, OrigineJarvitel Origine,

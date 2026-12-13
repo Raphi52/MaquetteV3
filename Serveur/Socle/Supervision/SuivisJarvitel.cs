@@ -88,6 +88,7 @@ public sealed class SuivisJarvitel
         {
             if (!f.TryGetValue(suivi, out var d) || !Appartient(d, compte, greffe)) return null;
             ExigerRevision(d, demande.Revision);
+            if (d.Etat == Refuse) throw new ConflitJarvitel("Intervention refusée.");
             // Un complément invalide le travail sur l'ancienne version, mais ne tranche jamais une décision.
             var suite = d with { Revision = d.Revision + 1, Reservation = null,
                 Messages = [.. d.Messages, new(maintenant, SourceJarvitel.Declarant, Texte(demande.Texte))] };
@@ -138,7 +139,8 @@ public sealed class SuivisJarvitel
             return f[d.Suivi] = Tracer(d, maintenant, d.Etat, Automate, "Message public.", Texte(texte));
         });
 
-    public DossierJarvitel Avancer(ReservationJarvitel bail, EtatJarvitel etat, string motif, string? messagePublic = null)
+    public DossierJarvitel Avancer(ReservationJarvitel bail, EtatJarvitel etat, string motif, string? messagePublic = null,
+                                    ConseilJarvitel? conseil = null)
         => Transaction((f, maintenant) =>
         {
             var d = Reserve(f, bail);
@@ -146,14 +148,55 @@ public sealed class SuivisJarvitel
                 (Analyse or Correction or Tests, ADecider or Echec)))
                 throw new ConflitJarvitel("Transition interdite ou preuve requise.");
             if (etat is ADecider or Echec) d = d with { Reservation = null };
-            return f[d.Suivi] = Tracer(d, maintenant, etat, Automate, motif, messagePublic);
+            if (conseil is not null)
+            {
+                if (etat != ADecider || conseil.Options is not { Length: > 0 and <= 8 })
+                    throw new ArgumentException("Choix de décision invalides.");
+                conseil = new(conseil.Options.Select(o => new OptionJarvitel(Texte(o.Choix), Texte(o.Consequence))).ToArray(),
+                    conseil.Recommandation is null ? null : Texte(conseil.Recommandation));
+            }
+            return f[d.Suivi] = Tracer(d, maintenant, etat, Automate, motif, messagePublic, conseil);
         });
 
     public DossierJarvitel Decider(string suivi, int revision, string auteur, string motif)
-        => Relancer(suivi, revision, auteur, motif, decision: true);
+        => Decider(new(suivi, revision, DecisionJarvitel.Trancher, motif), auteur);
+
+    // Écrire la décision ET rendre le travail réservable sous le même verrou que Reserver.
+    // Une question n'expose que son champ public. Le reste du carnet ne passe jamais dans Messages.
+    public DossierJarvitel Decider(DecisionJarvitel demande, string auteur)
+        => Transaction((f, maintenant) =>
+        {
+            var (suivi, revision, action, texte) = demande;
+            if (suivi is null || Suivis.Normaliser(suivi) != suivi || string.IsNullOrWhiteSpace(texte) ||
+                texte.Length > RoutesSupervision.PhraseAuPlus || Nettoyage.Texte(texte, RoutesSupervision.PhraseAuPlus) != texte)
+                throw new ArgumentException("Décision invalide ou contenu sensible.");
+            if (!f.TryGetValue(suivi, out var d) || d.Etat != ADecider)
+                throw new ConflitJarvitel("Ce suivi n'attend pas de décision.");
+            ExigerRevision(d, revision);
+            var etat = action switch
+            {
+                DecisionJarvitel.Repondre or DecisionJarvitel.Trancher => Attente,
+                DecisionJarvitel.Refuser => Refuse,
+                DecisionJarvitel.Preciser when d.Origine == OrigineJarvitel.Signalement => ADecider,
+                _ => throw new ArgumentException("Action indisponible.")
+            };
+            var trace = new TraceJarvitel(maintenant, checked(revision + 1), etat, Texte(auteur), texte) { Action = action };
+            return f[suivi] = d with
+            {
+                Revision = trace.Revision, Etat = etat, Carnet = [.. d.Carnet, trace],
+                Messages = action == DecisionJarvitel.Preciser
+                    ? [.. d.Messages, new(maintenant, SourceJarvitel.Jarvitel, texte)] : d.Messages
+            };
+        });
 
     public DossierJarvitel Reprendre(string suivi, int revision, string auteur, string motif)
-        => Relancer(suivi, revision, auteur, motif, decision: false);
+        => Transaction((f, maintenant) =>
+        {
+            if (!f.TryGetValue(suivi, out var d) || d.Etat is not (Echec or RetourArriere))
+                throw new ConflitJarvitel("Ce suivi ne peut pas être relancé.");
+            ExigerRevision(d, revision);
+            return f[suivi] = Tracer(d with { Revision = revision + 1 }, maintenant, Attente, Texte(auteur), motif);
+        });
 
     // Appels du processus local de confiance, depuis la racine du dépôt. Le vérificateur de livraison
     // (Outils/Jarvitel/Verification) est la seule source du reçu : aucun JSON donné par le modèle.
@@ -161,10 +204,10 @@ public sealed class SuivisJarvitel
                                                   CancellationToken ct = default, string? messageApresVerification = null)
     {
         if (messageApresVerification is not null) Texte(messageApresVerification);
-        var (etat, preuve) = await ControlerAsync(bail, pilote, essai, null, ct);
+        var (etat, preuve, bilan) = await ControlerAsync(bail, pilote, essai, null, ct);
         return etat == LivreVerifie
             ? await ConfirmerAsync(bail, preuve, CancellationToken.None, messageApresVerification)
-            : Conclure(bail, preuve, etat, null);
+            : Conclure(bail, preuve, etat, bilan, null);
     }
 
     public async Task<DossierJarvitel> ConfirmerAsync(ReservationJarvitel bail, PreuveJarvitel preuve,
@@ -172,13 +215,13 @@ public sealed class SuivisJarvitel
     {
         if (preuve.Suivi != bail.Suivi || preuve.Revision != bail.Revision || !Empreinte(preuve.Preuve))
             throw new ConflitJarvitel("Preuve étrangère au travail.");
-        var (etat, relue) = await ControlerAsync(bail, preuve.Pilote, preuve.Essai, preuve.Preuve, ct);
-        return Conclure(bail, relue, etat, messageApresVerification);
+        var (etat, relue, bilan) = await ControlerAsync(bail, preuve.Pilote, preuve.Essai, preuve.Preuve, ct);
+        return Conclure(bail, relue, etat, bilan, messageApresVerification);
     }
 
     private static bool Empreinte(string? s) => s is { Length: 64 } && s.All(char.IsAsciiHexDigitLower);
 
-    private async Task<(EtatJarvitel, PreuveJarvitel)> ControlerAsync(ReservationJarvitel bail, string pilote,
+    private async Task<(EtatJarvitel, PreuveJarvitel, LivraisonJarvitel)> ControlerAsync(ReservationJarvitel bail, string pilote,
         string essai, string? empreinte, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -216,10 +259,15 @@ public sealed class SuivisJarvitel
             (4, "echec_restauration") => Echec,
             _ => throw new ConflitJarvitel("État ou version locale non confirmé.")
         };
-        return (etat, new(bail.Suivi, bail.Revision, pilote, essai, sha));
+        var commandes = resultat.GetProperty("commandes").Deserialize<ControleJarvitel[]>(Json);
+        if (commandes is not { Length: > 0 } || !Empreinte(Champ("version")))
+            throw new ConflitJarvitel("Reçu de livraison incomplet.");
+        return (etat, new(bail.Suivi, bail.Revision, pilote, essai, sha),
+            new(pilote, sha, Champ("version")!, Champ("servie"), commandes));
     }
 
-    private DossierJarvitel Conclure(ReservationJarvitel bail, PreuveJarvitel preuve, EtatJarvitel etat, string? message)
+    private DossierJarvitel Conclure(ReservationJarvitel bail, PreuveJarvitel preuve, EtatJarvitel etat,
+                                     LivraisonJarvitel bilan, string? message)
         => Transaction((f, maintenant) =>
         {
             // Le déclarant peut avoir complété l'échange pendant les tests. Refuser tout reçu périmé.
@@ -232,16 +280,7 @@ public sealed class SuivisJarvitel
                 _ => "Échec de la restauration."
             };
             return f[d.Suivi] = Tracer(d with { Reservation = null, Preuves = [.. d.Preuves, preuve] },
-                                       maintenant, etat, Automate, motif, message);
-        });
-
-    private DossierJarvitel Relancer(string suivi, int revision, string auteur, string motif, bool decision)
-        => Transaction((f, maintenant) =>
-        {
-            if (!f.TryGetValue(suivi, out var d) || (decision ? d.Etat != ADecider : d.Etat is not (Echec or RetourArriere)))
-                throw new ConflitJarvitel("Ce suivi ne peut pas être relancé.");
-            ExigerRevision(d, revision);
-            return f[suivi] = Tracer(d with { Revision = revision + 1 }, maintenant, Attente, Texte(auteur), Texte(motif));
+                                       maintenant, etat, Automate, motif, message, livraison: bilan);
         });
 
     private static void ExigerRevision(DossierJarvitel d, int revision)
@@ -254,11 +293,13 @@ public sealed class SuivisJarvitel
             ? Nettoyage.Texte(texte.Trim(), RoutesSupervision.PhraseAuPlus)! : throw new ArgumentException("Texte invalide.");
 
     private static DossierJarvitel Tracer(DossierJarvitel d, DateTimeOffset maintenant, EtatJarvitel etat,
-                                         string auteur, string motif, string? message = null)
+                                         string auteur, string motif, string? message = null,
+                                         ConseilJarvitel? conseil = null, LivraisonJarvitel? livraison = null)
         => d with
         {
             Etat = etat,
-            Carnet = [.. d.Carnet, new(maintenant, d.Revision, etat, auteur, Texte(motif))],
+            Carnet = [.. d.Carnet, new(maintenant, d.Revision, etat, auteur, Texte(motif))
+                { Conseil = conseil, Livraison = livraison }],
             Messages = message is null ? d.Messages : [.. d.Messages, new(maintenant, SourceJarvitel.Jarvitel, Texte(message))]
         };
 

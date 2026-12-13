@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ThemeRig } from '../composants/ThemeRig'
+import { appeler } from '../pont'
+// La fenêtre charge uniquement rig-iles.js. Embarquer la feuille de cette racine dans le module.
+import styles from './Jarvitel.css?inline'
+
+const etats = {
+  Attente: 'À traiter', Analyse: 'Analyse en cours', Correction: 'Correction en cours', Tests: 'Tests en cours',
+  ADecider: 'Décision en attente', LivreVerifie: 'Livré et vérifié', Echec: 'Échec',
+  RetourArriere: 'Version restaurée', Refuse: 'Intervention refusée',
+}
+const actions = {
+  Repondre: ['Répondre', 'La réponse interne permettra de reprendre le travail.', 'Enregistrer et reprendre', 'Réponse'],
+  Trancher: ['Trancher', 'Le choix sera conservé dans le carnet et le travail reprendra.', 'Enregistrer et reprendre', 'Décision'],
+  Refuser: ['Refuser', 'L’intervention sera close sans reprise. Le motif reste interne.', 'Confirmer le refus', 'Refus'],
+  Preciser: ['Demander une précision', 'Seule cette question sera visible par le déclarant. La décision restera en attente.', 'Envoyer la question', 'Question au déclarant'],
+} as const
+type Action = keyof typeof actions
+interface Bilan {
+  pilote: string, version: string, servie: string | null, preuve: string
+  commandes: { commande: string, code: number, empreinte: string }[]
+}
+interface Trace {
+  instant: string, revision: number, etat: keyof typeof etats, auteur: string, motif: string, action: Action | null
+  conseil: { options: { choix: string, consequence: string }[], recommandation: string | null } | null
+  livraison: Bilan | null
+}
+interface Intervention {
+  suivi: string, revision: number, greffe: string | null, origine: 'Signalement' | 'Detection'
+  etat: keyof typeof etats, carnet: Trace[]
+  messages: { instant: string, source: 'Declarant' | 'Jarvitel', texte: string }[]
+}
+interface Vue {
+  mode: 'serveur' | 'erreur' | 'refus' | 'conflit', message: string | null, interventions: Intervention[]
+}
+interface Props { theme: string, limite: number, fenetre: (geste: string) => unknown }
+const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' })
+function DateHeure({ instant }: { instant: string }) {
+  return <time dateTime={instant}>{format.format(new Date(instant))}</time>
+}
+function origine(d: Intervention) {
+  return (d.origine === 'Detection' ? 'Détection automatique' : 'Signalement') + (d.greffe ? ' · ' + d.greffe : '')
+}
+function titre(d: Intervention) {
+  const signalement = d.origine === 'Signalement' ? d.messages[0]?.texte : null
+  return signalement ?? d.carnet[0]?.motif ?? d.suivi
+}
+function Statut({ etat }: Pick<Intervention, 'etat'>) {
+  const couleur = etat === 'LivreVerifie' ? 'ok' :
+    ['ADecider', 'Echec', 'RetourArriere', 'Refuse'].includes(etat) ? 'alerte' : 'attente'
+  return <span className={'rig-etat rig-etat--' + couleur}>{etats[etat]}</span>
+}
+
+// Codes de Jouer (Verification/Preuves.cs) et de la lecture HTTP (LivraisonLocale.cs).
+function resultat({ commande, code }: Bilan['commandes'][number]) {
+  if (commande.startsWith('GET ')) return code === 200 ? 'Page reçue' : 'Lecture en échec'
+  if (commande.startsWith('node ')) {
+    if (code === 10) return commande.endsWith(', base)') ? 'Défaut reproduit' : 'Défaut persistant'
+    if (code === 11) return 'Régression détectée'
+    if (code === 0 && commande.endsWith(', instance)')) return 'Export vérifié sur l’instance'
+    if (code === 0 && commande.endsWith(', proposition)')) return 'Proposition testée'
+  }
+  return code === 0 ? 'Contrôle réussi' : 'Contrôle en échec'
+}
+
+function Controles({ bilan }: { bilan: Bilan }) {
+  return <div className="jv-controles">
+    <strong>Pilote local · {bilan.pilote.slice(0, 12)}</strong>
+    <div>Version servie · <code>{bilan.servie?.slice(0, 12) ?? 'Non confirmée'}</code></div>
+    <details>
+      <summary>Contrôles et reçu ({bilan.commandes.length})</summary>
+      <dl>
+        <dt>Pilote local</dt><dd>{bilan.pilote}</dd>
+        <dt>Version candidate</dt><dd>{bilan.version}</dd>
+        <dt>Version servie</dt><dd>{bilan.servie ?? 'Non confirmée'}</dd>
+        <dt>Reçu</dt><dd>{bilan.preuve}</dd>
+      </dl>
+      {bilan.commandes.map((c, i) => <div key={i} className="jv-mesure">
+        <b>{resultat(c)}</b> · <span>Code {c.code}</span> · {c.commande}
+        <small>{c.empreinte}</small>
+      </div>)}
+    </details>
+  </div>
+}
+
+function Propositions({ conseil, retenir }: Pick<Trace, 'conseil'> & { retenir?: (choix: string) => void }) {
+  if (!conseil) return null
+  return <>
+    <dl className="jv-propositions">{conseil.options.map((o, i) =>
+      <div key={i}><dt>{retenir
+        ? <button className="jv-choix" type="button" onClick={() => retenir(o.choix)}>{o.choix}</button>
+        : o.choix}</dt><dd>{o.consequence}</dd></div>)}</dl>
+    {conseil.recommandation && <p><b>Recommandation</b> · <span>{conseil.recommandation}</span></p>}
+  </>
+}
+
+function Historique({ dossier, reduit = false }: { dossier: Intervention, reduit?: boolean }) {
+  return <section>
+    {!reduit && <h3>Historique des interventions</h3>}
+    <ol className="jv-historique">{dossier.carnet.map((t, i) =>
+      <li key={i}>
+        <div className="jv-ligne"><strong>{t.action ? actions[t.action][3] : etats[t.etat]}</strong>
+          <span>{t.auteur} · Rév. {t.revision}</span><DateHeure instant={t.instant} /></div>
+        <p>{t.motif}</p>
+        {!reduit && <Propositions conseil={t.conseil} />}
+        {t.livraison && <Controles bilan={t.livraison} />}
+      </li>)}</ol>
+  </section>
+}
+
+function Contexte({ dossier: d }: { dossier: Intervention }) {
+  if (d.origine !== 'Signalement' || d.messages.length <= 1) return null
+  return <section>
+    <h3>Échange avec le déclarant</h3>
+    {d.messages.slice(1).map((m, i) => <p key={i}>
+      <b>{m.source === 'Declarant' ? 'Déclarant' : 'Jarvitel'}</b> · <DateHeure instant={m.instant} />{'\n'}{m.texte}
+    </p>)}
+  </section>
+}
+
+interface Saisie {
+  dossier: Intervention, limite: number, bloque: boolean
+  envoyer: (action: Action, texte: string) => void
+}
+
+function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
+  // Les compléments et les questions gardent ADecider. Retrouver la raison de l'arrêt initial.
+  const blocage = [...d.carnet].reverse().find(t => t.etat === 'ADecider' && t.auteur === 'Jarvitel' && !t.action)
+  const [action, choisir] = useState<Action>('Repondre')
+  const [brouillons, noter] = useState<Partial<Record<Action, string>>>({})
+  const saisie = useRef<HTMLTextAreaElement>(null)
+  const texte = brouillons[action] ?? ''
+  const publicVisible = action === 'Preciser'
+  const interdit = bloque || !texte.trim() || texte.length > limite
+  return <>
+    {blocage && <section>
+      <h3>Pourquoi le travail est suspendu</h3>
+      <p>{blocage.motif}</p>
+      {bloque || brouillons.Trancher ? <Propositions conseil={blocage.conseil} /> :
+        <Propositions conseil={blocage.conseil} retenir={choix => {
+          choisir('Trancher')
+          noter({ ...brouillons, Trancher: choix })
+          saisie.current?.focus()
+        }} />}
+    </section>}
+    <Contexte dossier={d} />
+    <form onSubmit={e => { e.preventDefault(); if (!interdit) envoyer(action, texte) }}>
+      <fieldset disabled={bloque}>
+        <legend>Décision d’exploitation</legend>
+        <div className="jv-ligne">{(Object.keys(actions) as Action[]).map(a =>
+          (a !== 'Preciser' || d.origine === 'Signalement') &&
+          <label key={a}><input type="radio" name="action" value={a} checked={a === action}
+            onChange={() => choisir(a)} />{actions[a][0]}</label>)}</div>
+        <p id="jv-suite">{actions[action][1]}</p>
+        <label htmlFor="jv-texte">{publicVisible ? 'Question visible par le déclarant' : 'Formulation interne · Amitel uniquement'}</label>
+        <textarea ref={saisie} id="jv-texte" aria-describedby="jv-suite" className="rig-saisie-champ__saisie" rows={3}
+          required maxLength={limite} value={texte} onChange={e => noter({ ...brouillons, [action]: e.target.value })}
+          onKeyDown={e => {
+            if (e.ctrlKey && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              if (!e.repeat && !interdit) e.currentTarget.form?.requestSubmit()
+            }
+          }} />
+        <div className="jv-ligne">
+          <span>{texte.length} / {limite}</span>
+          <button type="submit" className="rig-bouton rig-bouton--fort" disabled={interdit}
+                  aria-keyshortcuts="Control+Enter">{actions[action][2]}</button>
+          <kbd>Ctrl Entrée</kbd>
+        </div>
+      </fieldset>
+    </form>
+    <details><summary>Historique des interventions ({d.carnet.length})</summary><Historique dossier={d} reduit /></details>
+  </>
+}
+
+export function EcranJarvitel({ theme, limite, fenetre }: Props) {
+  const [liste, afficher] = useState<Intervention[]>([])
+  const [decisions, basculer] = useState(false)
+  const [suivi, selectionner] = useState('')
+  const [recherche, chercher] = useState('')
+  const [occupe, patienter] = useState(true)
+  const [erreur, alerter] = useState('')
+  const [retour, informer] = useState('')
+  const verrou = useRef(false)
+  const filtre = useRef<HTMLInputElement>(null)
+  const attentes = liste.filter(d => d.etat === 'ADecider')
+  const visibles = (decisions ? attentes : liste).filter(d =>
+    [d.suivi, titre(d), origine(d), etats[d.etat]].join(' ').toLowerCase().includes(recherche.trim().toLowerCase()))
+  const dossier = visibles.find(d => d.suivi === suivi) ?? visibles[0]
+
+  // Une seule requête en vol. Un refus retire aussi les informations déjà lues.
+  const appelerServeur = useCallback(async (demande?: { suivi: string, revision: number, action: Action, texte: string }) => {
+    if (verrou.current) return
+    verrou.current = true
+    patienter(true)
+    informer('')
+    try {
+      const vue = demande ? await appeler<Vue>('EcranJarvitel.Decider', demande) : await appeler<Vue>('EcranJarvitel.Lire')
+      if (vue.mode !== 'serveur') {
+        if (vue.mode === 'refus') afficher([])
+        alerter(vue.message ?? 'Accès indisponible.')
+        return
+      }
+      alerter('')
+      if (!demande) {
+        afficher(vue.interventions)
+        return
+      }
+      const d = vue.interventions[0]
+      if (!d || d.suivi !== demande.suivi || d.revision !== demande.revision + 1) throw new Error('Retour inattendu')
+      afficher(avant => [d, ...avant.filter(x => x.suivi !== d.suivi)])
+      selectionner(d.suivi)
+      informer(d.suivi + ' · Rév. ' + d.revision + ' · ' + (d.etat === 'Attente' ? 'Reprise demandée' :
+        d.etat === 'ADecider' ? 'Question envoyée au déclarant' : etats[d.etat]))
+    } catch {
+      alerter('Réponse non confirmée. Actualisez le carnet avant de réessayer.')
+    } finally {
+      verrou.current = false
+      patienter(false)
+    }
+  }, [])
+
+  const changer = useCallback((attente: boolean) => {
+    basculer(attente)
+    chercher('')
+  }, [])
+  useEffect(() => {
+    void appelerServeur()
+    function clavier(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.altKey || e.isComposing) return
+      if (e.key === 'F5') void appelerServeur()
+      else if (e.ctrlKey && (e.key === '1' || e.key === '2')) changer(e.key === '2')
+      else if (e.ctrlKey && e.key.toLowerCase() === 'f') filtre.current?.focus()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', clavier)
+    return () => window.removeEventListener('keydown', clavier)
+  }, [appelerServeur, changer])
+
+  return <main className="jv" data-rig-theme={theme}>
+    <style>{styles}</style>
+    <ThemeRig theme={theme} />
+    <div className="rig-filet-marque" />
+    <header className="rig-barre">
+      <div className="jv-titre" onMouseDown={e => { if (e.button === 0) fenetre('deplacer') }}>
+        <h1>Jarvitel</h1><span>Exploitation Amitel · Pilote local</span>
+      </div>
+      <div className="rig-fenetre">
+        <button className="rig-fenetre__bouton" aria-label="Réduire" onClick={() => fenetre('reduire')}>–</button>
+        <button className="rig-fenetre__bouton" aria-label="Agrandir ou restaurer" onClick={() => fenetre('agrandir')}>□</button>
+        <button className="rig-fenetre__bouton rig-fenetre__bouton--fermer" aria-label="Fermer" onClick={() => fenetre('fermer')}>✕</button>
+      </div>
+    </header>
+    <nav aria-label="Vues de l’exploitation">
+      <button aria-pressed={!decisions} aria-keyshortcuts="Control+1" onClick={() => changer(false)}>
+        Carnet des interventions <b>{liste.length}</b> <kbd>Ctrl 1</kbd></button>
+      <button aria-pressed={decisions} aria-keyshortcuts="Control+2" onClick={() => changer(true)}>
+        Décisions en attente <b>{attentes.length}</b> <kbd>Ctrl 2</kbd></button>
+      <button className="rig-bouton" aria-keyshortcuts="F5" disabled={occupe} onClick={() => void appelerServeur()}>
+        Actualiser <kbd>F5</kbd></button>
+    </nav>
+    {erreur && <div role="alert">{erreur}</div>}
+    <div role="status">{occupe ? 'Chargement…' : retour}</div>
+    <div className="jv-espace" aria-busy={occupe}>
+      <aside aria-label={decisions ? 'Suivis bloqués' : 'Tous les suivis'}>
+        <input ref={filtre} type="search" className="rig-saisie-champ__saisie" aria-keyshortcuts="Control+f"
+          placeholder="Suivi, origine ou texte…    Ctrl F" aria-label="Filtrer les suivis"
+          value={recherche} onChange={e => chercher(e.target.value)} />
+        <ul>{visibles.map(d => <li key={d.suivi}>
+          <button aria-current={dossier?.suivi === d.suivi} onClick={() => selectionner(d.suivi)}>
+            <span className="jv-ligne"><b>{d.suivi}</b><Statut etat={d.etat} /></span>
+            <span className="jv-resume">{titre(d)}</span>
+            <span className="jv-ligne"><span>{origine(d)}</span><DateHeure instant={d.carnet.at(-1)!.instant} /></span>
+          </button>
+        </li>)}</ul>
+      </aside>
+      {!dossier ? !occupe && !erreur && <p className="jv-vide">{recherche.trim() ? 'Aucun suivi correspondant.' :
+        decisions ? 'Aucune décision en attente.' : 'Aucune intervention enregistrée.'}</p> :
+        <article key={dossier.suivi + '-' + dossier.revision} aria-label={'Détail du suivi ' + dossier.suivi} tabIndex={0}>
+          <div className="jv-ligne"><h2>{dossier.suivi}</h2><Statut etat={dossier.etat} />
+            <span>{origine(dossier)} · Rév. {dossier.revision}</span>
+            <DateHeure instant={dossier.carnet[0]!.instant} /></div>
+          <p className="jv-objet">{titre(dossier)}</p>
+          {decisions ?
+            <Arbitrer dossier={dossier} limite={limite} bloque={occupe || !!erreur}
+              envoyer={(action, texte) => void appelerServeur({ suivi: dossier.suivi, revision: dossier.revision, action, texte })} />
+            : <>
+              {dossier.etat === 'ADecider' && <button className="rig-bouton" onClick={() => {
+                selectionner(dossier.suivi)
+                changer(true)
+              }}>Examiner la décision</button>}
+              <Contexte dossier={dossier} />
+              <Historique dossier={dossier} />
+            </>}
+        </article>}
+    </div>
+  </main>
+}

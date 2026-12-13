@@ -4,7 +4,7 @@ import { appeler } from '../pont'
 const statuts = {
   Attente: 'En attente de prise en charge', Analyse: 'Analyse en cours', Correction: 'Correction en cours',
   Tests: 'Tests en cours', ADecider: 'Décision en attente', LivreVerifie: 'Livré et vérifié',
-  Echec: 'Échec du traitement', RetourArriere: 'Retour arrière',
+  Echec: 'Échec du traitement', RetourArriere: 'Retour arrière', Refuse: 'Intervention refusée',
 }
 
 interface Echange {
@@ -113,15 +113,15 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
               </div>
             ))}
           </div>
-          <label className="rig-saisie-champ">
+          {fil.etat !== 'Refuse' && <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Compléter le signalement</span>
             <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={limite} disabled={envoi} value={texte}
                       onChange={e => setBrouillons({ ...brouillons, [fil.suivi]: e.target.value })} />
-          </label>
+          </label>}
           {refus && <div role="alert" style={secondaire}>Envoi non confirmé. Actualisez l’échange avant de réessayer.</div>}
           <div className="rig-impression__pied">
-            <button className="rig-bouton rig-bouton--fort" disabled={envoi || chargement || !texte.trim()}
-                    onClick={() => void completer(fil)}>Ajouter le complément</button>
+            {fil.etat !== 'Refuse' && <button className="rig-bouton rig-bouton--fort" disabled={envoi || chargement || !texte.trim()}
+                    onClick={() => void completer(fil)}>Ajouter le complément</button>}
             <button className="rig-bouton" onClick={fermer}>Fermer</button>
           </div>
         </>

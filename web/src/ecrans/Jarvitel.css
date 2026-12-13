@@ -1,0 +1,94 @@
+.jv {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--rig-fond);
+  color: var(--rig-texte);
+  font: 14px/1.45 var(--rig-font);
+  overflow-wrap: anywhere;
+}
+.jv * { box-sizing: border-box }
+.jv :is(h1,h2,h3,p,ul,ol,dd) { margin: 0 }
+.jv :is(ul,ol) { padding: 0; list-style: none }
+.jv :is(button,input,summary) { cursor: pointer }
+.jv :is(input[type=search],textarea) { cursor: text; width: 100%; font: inherit }
+.jv :focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px }
+.jv button:disabled { cursor: default }
+.jv .jv-titre, .jv-ligne, .jv nav { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px }
+.jv .jv-titre { flex: 1; padding-left: 16px; user-select: none }
+.jv h1 { font-size: 16px; color: var(--rig-accent) }
+.jv h2 { font: bold 18px var(--rig-font-mono) }
+.jv h3, .jv legend { font-weight: 650; font-size: 14px; padding: 0; margin-bottom: 5px }
+.jv h3, .jv legend, .jv dt { color: var(--rig-accent) }
+.jv :is(time, kbd, small), .jv-titre span, .jv-ligne > span:not(.rig-etat) {
+  color: var(--rig-texte-2); font: var(--rig-fs-dense)/1.45 var(--rig-font);
+}
+.jv time { margin-left: auto }
+.jv nav { padding: 0 16px; border-bottom: 1px solid var(--rig-bord) }
+.jv nav button[aria-pressed], .jv aside button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border: 0;
+  padding: 12px 9px;
+}
+.jv nav button[aria-pressed] { border-bottom: 3px solid transparent; font-weight: 650 }
+.jv nav button[aria-pressed=true] { border-color: var(--rig-accent); color: var(--rig-accent) }
+.jv nav b { margin-inline: 5px }
+.jv nav .rig-bouton { margin-left: auto }
+.jv [role=alert], .jv [role=status]:not(:empty) { padding: 6px 16px; border-bottom: 1px solid var(--rig-bord) }
+.jv [role=alert] { color: var(--rig-alerte) }
+.jv-espace { display: grid; flex: 1; min-height: 0; grid-template-columns: clamp(312px, 32%, 470px) minmax(0, 1fr) }
+.jv aside { border-right: 1px solid var(--rig-bord); display: flex; flex-direction: column; min-height: 0 }
+.jv aside input[type=search] { margin: 12px; width: calc(100% - 24px) }
+.jv aside ul, .jv article { overflow: auto; scrollbar-gutter: stable }
+.jv aside button { width: 100%; border-left: 3px solid transparent; border-top: 1px solid var(--rig-bord); padding-inline: 13px }
+.jv aside button:hover, .jv nav button[aria-pressed]:hover { background: var(--rig-survol-ligne) }
+.jv aside button[aria-current=true] { border-left-color: var(--rig-accent); background: var(--rig-surface) }
+.jv aside button[aria-current=true] b { color: var(--rig-accent) }
+.jv aside b { font-family: var(--rig-font-mono) }
+.jv aside .rig-etat { margin-left: auto }
+.jv-resume { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 5px 0 }
+.jv article, .jv .jv-vide { padding: 16px clamp(14px, 2vw, 32px) }
+.jv p, .jv-propositions { white-space: pre-wrap; user-select: text }
+.jv .jv-objet { font-size: 16px; margin: 8px 0; font-weight: 600 }
+.jv article > :is(section, form, details) { border-top: 1px solid var(--rig-bord); margin-top: 12px; padding-top: 10px }
+.jv section > p + p { margin-top: 5px }
+.jv-historique li { border-left: 2px solid var(--rig-bord); padding: 4px 12px 10px; position: relative }
+.jv-historique li::before {
+  content: ''; position: absolute; top: 11px; left: -4px; width: 6px; height: 6px;
+  background: var(--rig-texte-2); border-radius: 50%;
+}
+.jv-historique li:last-child { border-color: var(--rig-accent) }
+.jv-historique li:last-child::before { background: var(--rig-accent) }
+.jv-historique p { margin-top: 3px }
+.jv .jv-propositions { margin: 6px 0 }
+.jv-choix {
+  font: inherit; color: inherit; background: none; padding: 0; border: 0; text-align: left;
+  text-decoration: underline; text-underline-offset: 3px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.jv-propositions div, .jv-controles dl { display: grid; grid-template-columns: minmax(112px, 30%) 1fr; gap: 5px 12px }
+.jv-propositions div { border-top: 1px solid var(--rig-bord-faible); padding: 6px 0 }
+.jv-controles { margin-top: 6px; user-select: text }
+.jv-controles dd, .jv-mesure small { font: 12px/1.45 var(--rig-font-mono); display: block }
+.jv-mesure { padding-block: 4px; border-top: 1px solid var(--rig-bord) }
+.jv summary { font-weight: 600; padding-block: 6px; color: var(--rig-accent) }
+.jv fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+.jv label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer }
+.jv input[type=radio] { accent-color: var(--rig-accent); margin: 0 }
+.jv fieldset p { margin: 5px 0 12px; color: var(--rig-texte-2) }
+.jv textarea { margin-block: 5px; resize: vertical; min-height: 60px }
+.jv fieldset button { margin-left: auto }
+@media (max-width: 860px) {
+  .jv kbd { display: none }
+  .jv nav { gap: 4px; padding: 4px }
+  .jv nav button[aria-pressed] { padding: 6px }
+}
+@media (max-width: 700px) {
+  .jv-espace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 31%) minmax(0, 1fr) }
+  .jv aside { border: 0; border-bottom: 1px solid var(--rig-bord) }
+  .jv aside input[type=search] { margin-block: 4px }
+  .jv .jv-titre span { display: none }
+  .jv-propositions div, .jv-controles dl { grid-template-columns: minmax(0, 1fr) }
+}
