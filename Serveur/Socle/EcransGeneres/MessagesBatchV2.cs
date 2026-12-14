@@ -70,17 +70,39 @@ public static class MessagesBatchV2
     /// joints par « ; » (AmiSystem.ListeParametre). Rend l'identifiant de la ligne, ou le refus si le message depasse les colonnes de la file.
     /// </summary>
     internal static async Task<(int? Id, string? Refus)> EnfilerAsync(GesteEnCours geste, string code, string libelle, string programme,
-        (string Cle, string Valeur)[] parametres, CancellationToken ct)
+        (string Cle, string Valeur)[] parametres, CancellationToken ct, int priorite = PrioriteIdleLong, bool entreGuillemets = false)
     {
         var texte = string.Join(";", parametres.Select(p => $"{p.Cle}={p.Valeur}"));
+        // Le moteur REDA recoit ses parametres entre guillemets ("\"" + lstParam.ToString() + "\"", REDAGenererDoc.cs:226-233).
+        if (entreGuillemets) texte = "\"" + texte + "\"";
         if (libelle.Length > 200 || texte.Length > 1000 || programme.Length > 100)
             return (null, "Le message pour RIG v2 dépasse la taille de la file des messages batch : rien n'est enregistré.");
         var id = await geste.InsererAsync("rec.FileMessageBatch", "Id", new Dictionary<string, object?>
         {
             ["CodeGreffe"] = code, ["Libelle"] = libelle, ["Programme"] = programme, ["Parametres"] = texte,
-            ["Priorite"] = PrioriteIdleLong, ["TimeOut"] = TimeOutDefaut, ["Auteur"] = geste.Agent.CompteWindows, ["Le"] = geste.Maintenant,
+            ["Priorite"] = priorite, ["TimeOut"] = TimeOutDefaut, ["Auteur"] = geste.Agent.CompteWindows, ["Le"] = geste.Maintenant,
         }, ct);
         return (id, null);
+    }
+
+    /// <summary>Le programme du moteur de redaction (RigSystem.getExe(« REDA_GenererDoc »), REDAGenererDoc.cs:224) : le service batch de RIG v2
+    /// le cherche lui-meme sous son dossier exe (AmiSystem.getExe, AmiSystem.cs:836-856), comme KBisXML2PDF que RIG v2 pose sans chemin.</summary>
+    internal const string ProgrammeReda = "REDA_GenererDoc";
+
+    /// <summary>RigMessage.PrioriteAffichage (RigTools\SERVICE\RigMessage.cs:16) : la priorite des messages REDA, attendus par l'agent.</summary>
+    internal const int PrioriteAffichage = 20000;
+
+    /// <summary>
+    /// Un message « REDA » pour REDA_GenererDoc (REDAGenererDoc.CreateDocument, RegenererDocument, GenererEdition : Outils\DLL\RigReda\Internal\
+    /// REDAGenererDoc.cs:210-318) : libelle « REDA », parametres entre guillemets, priorite d'affichage. Lot 50 du plan-0b5d53ce.
+    /// </summary>
+    internal static async Task<(int? Id, string? Refus)> EnfilerRedaAsync(GesteEnCours geste, (string Cle, string Valeur)[] parametres, CancellationToken ct)
+    {
+        var code = await BodaccV2.CodeGreffeAsync(geste, ct);
+        if (string.IsNullOrWhiteSpace(code))
+            return (null, "Le code du greffe est introuvable dans la base du greffe : le moteur de rédaction de RIG v2 ne peut pas être appelé. Rien n'est enregistré.");
+        return await EnfilerAsync(geste, code, "REDA", ProgrammeReda, [("Fonction", parametres[0].Valeur), ("CodeGreffe", code), .. parametres[1..]], ct,
+                                  PrioriteAffichage, entreGuillemets: true);
     }
 
     /// <summary>Un message de la file, tel qu'il part vers COMMUN_RIG.</summary>

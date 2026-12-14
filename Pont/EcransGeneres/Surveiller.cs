@@ -726,7 +726,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_IPSUIVI", Titre = "Suivi des preventions", Sujet = "injonctions de payer",
+            Code = "PROC_IPSUIVI", Titre = "Suivi des injonctions de payer", Sujet = "injonctions de payer",
             // FICHE, pas File (decision du chef, formes a revoir : proc_ipsuivi.md:173). Le « Detail OPE » fait foi : IPSUIVI
             // est le suivi d'UNE injonction de payer apres son ordonnance, ouverte par son numero (PROC_IPSUIVI.cs:20-26,
             // ETP_IPSUIVI.cs:14-15) ; la partie haute de la fiche (dix etats NonTraite... Transfere, IP_SUIVI) ne correspond

@@ -79,6 +79,22 @@ ids: E-2000304
 resultat: refuse
 message: Le document « Courrier différé du banc 10 » du lot AMI_BANC9 est déjà à imprimer.
 ---
+# « Visualiser » (lot 50 du plan-0b5d53ce ; DataGridViewListeLot._ColVoirDocuments_ButtonClick, :142-147) : un bouton de la ligne d'un
+# DOCUMENT. Refus : la ligne du lot BANC9-G07. Jumeau accepte : bloc suivant, un document du meme lot.
+geste: Agir Visualiser
+ids: BANC9-G07
+resultat: refuse
+message: « Visualiser » vaut pour un document du lot, pas pour le lot lui-même (BANC9-G07) : dépliez le lot dans « Documents des lots ».
+---
+# « Visualiser » 2000304 : RIG v2 ouvre le document produit de l'edition (Document.AffichageByIdDemandeEdition) sans rien ecrire. Le service
+# d'edition ne l'a pas encore produit (DMNED_NUM_DOCUMENT_EDITION vide, PROC_EDT_DIFF.sql) : le message le dit, et l'edition vient dans le
+# tableau des editions du geste, non ouvrable. Rien ne change sur la demande d'edition (impression, phase, groupe : ceux du bloc precedent).
+geste: Agir Visualiser
+ids: E-2000304
+resultat: fait
+message: Le document « Courrier différé du banc 10 » du lot AMI_BANC9 n'est pas encore produit par le service d'édition de RIG v2 : rien à ouvrir.
+controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
+---
 # « Clôturer le lot » BANC9-G07 : SauvegardeFinale (:83-88) sort le document barre 1900404 du groupe (DMNED_NUM_GROUPE vide, :60), puis
 # MetierEdtDiff.Cloturer (:31-35) : phase P (pret a imprimer) et date de fin. Son imprimante est reservee a Amitel (IMPED_ONLY_AMITEL) :
 # l'avertissement de RIG v2, sans refus. Le groupe et son document sortent de la liste (GPIMP_DATE_FIN IS NULL).

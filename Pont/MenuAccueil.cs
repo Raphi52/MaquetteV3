@@ -176,11 +176,11 @@ public static class MenuAccueil
             new("",
             [
                 new("Redaction",              "ecrire une decision",                "PROC_REDA"),
-                new("Redaction en masse",     "rediger un lot de decisions",        "PROC_REDA_MASSE"),
+                new("Rédaction en masse",     "rédiger un lot de décisions",        "PROC_REDA_MASSE"),
                 new("Destinataires",          "a qui part la decision",             "PROC_DEST_REDA"),
-                new("Signature electronique", "signer les decisions",               "PROC_SIGNJUD"),
-                new("Ordonnances a signer",   "la pile a signer",                   "PROC_ORDOSIGN"),
-                new("Editions differees",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
+                new("Signature électronique", "signer les décisions",               "PROC_SIGNJUD"),
+                new("Ordonnances à signer",   "la pile à signer",                   "PROC_ORDOSIGN"),
+                new("Éditions différées",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
             ])
         ]),
         // DEPPC, MPC et MODPC, CLOT, INTCREA.
@@ -203,7 +203,7 @@ public static class MenuAccueil
             [
                 new("Injonction de payer",    "creer une IP",                       "PROC_IPE"),
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
-                new("Suivi des preventions",  "les IP de prevention",               "PROC_IPSUIVI"),
+                new("Suivi des injonctions de payer", "signification, opposition, provision", "PROC_IPSUIVI"),
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS")
             ])
         ]),

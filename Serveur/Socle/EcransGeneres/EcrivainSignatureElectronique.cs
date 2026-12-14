@@ -8,27 +8,29 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// « Signature électronique » (PROC_SIGNJUD) : « Envoyer au juge », « Signer les décisions » (le greffier) et « Corriger ». RIG v2 y
 /// appelle deux services externes, que la V3 N'APPELLE PAS : le parapheur Oodrive (envoi au juge) et l'outil CertSign (signature du
-/// greffier). La V3 SIMULE leur partie externe -- aucun document, aucun courriel, aucune signature -- et ecrit dans la base du greffe
-/// l'etat que RIG v2 ecrit pour la decision ; chaque message le dit (« simulation »). Mode d'emploi : EcrivainEcran.cs ; la liste :
-/// LecteurSignatureElectronique.cs. Plan « RIG v3 100 % fonctionnel », lot 10, 27/11/2026.
+/// greffier). La V3 ecrit dans la base du greffe ce que RIG v2 y pose pour eux, et rien de ce qu'ils rendent : aucun document, aucun
+/// courriel, aucune signature ; chaque message le dit. Mode d'emploi : EcrivainEcran.cs ; la liste : LecteurSignatureElectronique.cs.
+/// Plan « RIG v3 100 % fonctionnel », lot 10, 27/11/2026 ; reprise du lot 50 du plan-0b5d53ce (12/12/2026, ci-dessous).
 ///
 /// SOURCE (ancien RIG) : Source\RIG\DLL\Processus\PROC_SIGNJUD\ (proc_signjud.md, Detail OPE) --
 ///   - « Envoyer au juge » (MetierSignJud.TraiterDecisionsASignerParJuge, :883-1011) : une decision deja passee par Oodrive (a
 ///     corriger) en est detachee (OODDS_ID_DCJDC = NULL, :929-936), puis une ligne OODRIVE_DOCUMENT_SIGNE neuve (OodriveDocumentSignature.
 ///     Create : etat EN_ATTENTE, date de creation, abreges du juge et du greffier ; fichier « <role>_<type>.pdf », decision, instance),
 ///     par juge et par paquets de SIGNJUD_NB_DJ_LOT_ENVOI_JUGE decisions, chaque paquet sous son GUID de dossier Oodrive du juge, avec
-///     les positions des signatures et le texte de celle du juge (voir JouerAsync) ; une demande par paquet. SIMULE : la preparation du PDF (SignJudDocument, data-matrix, DetectionCabJud.exe), son stockage (BDStockage) et l'envoi au juge
+///     les positions des signatures et le texte de celle du juge (voir JouerAsync) ; une demande par paquet. NON FAITS par la V3 (nommes en fin d'en-tete) : la preparation du PDF (SignJudDocument, data-matrix, DetectionCabJud.exe), son stockage (BDStockage) et l'envoi au juge
 ///     (OodriveDocumentSignature.SendMailJuge ou le site local) ; une decision envoyee reste « Chez le juge » jusqu'au retour d'Oodrive ;
-///   - « Signer les décisions » (TraiterDecisionsASignerParGreffier, :1017-1140) : avant CertSign, RIG v2 ecrit sur chaque ligne Oodrive
-///     le dossier CertSign du greffier (un GUID par traitement), son abrege et le texte de sa signature (:1039-1053, « Signé électroniquement
-///     par <prenom nom> » puis son statut developpe, ou « , un greffier ayant assuré la mise à disposition » pour un remplacant) -- la V3
-///     les ecrit de meme (TexteSignatureGreffierAsync) ; CertSign signe, RIG v2 relit l'etat SIGNE_GREFFIER,
-///     met le document signe en GED et met a jour la centralisation de l'instance (Instance.UpdateCentralisation, :1107). SIMULE :
-///     l'appel de CertSign (la V3 ecrit SIGNE_GREFFIER et la date de mise a jour du greffier, comme apres une signature reussie) ;
-///     NON REPRIS : la mise en GED du document signe (MetierSignJud.cs:1084-1112, _MiseEnGedFromDecision :1151-1240 : les VIDIGED_INDEX
-///     de la decision passes en VIDIGED_INDEX_SUPPR, puis le PDF SIGNE par CertSign range dans la base Vidiged JUDICIAIRE --
-///     Vidiged.SetFichierVidiged, une base externe -- et sa ligne VIDIGED_INDEX, origine SIGNJUD) : la V3 simule CertSign, elle n'a donc
-///     aucun PDF signe a ranger, et n'ecrit pas dans la base Vidiged ; ecrire la seule ligne d'index sans document serait un faux ;
+///   - « Signer les décisions » (TraiterDecisionsASignerParGreffier, :1017-1140) : RIG v2 ecrit et VALIDE d'abord, sur chaque ligne
+///     Oodrive, le dossier CertSign du greffier (un GUID par traitement, :1026), son abrege et le texte de sa signature (transaction
+///     « OodriveSignGreffier », :1035-1063 : « Signé électroniquement par <prenom nom> » puis son statut developpe, ou « , un greffier ayant
+///     assuré la mise à disposition » pour un remplacant) -- la V3 les ecrit de meme (TexteSignatureGreffierAsync) ; puis il ouvre CertSign,
+///     le client lourd du poste du greffier (:1067-1075), qui relit ces lignes par le GUID, signe avec le certificat du greffier et y pose
+///     SIGNE_GREFFIER ; ensuite seulement, pour les documents signes, la mise en GED (:1078-1112, _MiseEnGedFromDecision :1151-1240 : les
+///     VIDIGED_INDEX de la decision passes en VIDIGED_INDEX_SUPPR, le PDF SIGNE range dans la base Vidiged JUDICIAIRE, sa ligne
+///     VIDIGED_INDEX d'origine SIGNJUD), la centralisation de l'instance (Instance.UpdateCentralisation, :1107) et la demande « n décisions
+///     signées par le greffier <nom> ». La V3 n'ouvre pas CertSign : elle pose le dossier CertSign, et la decision reste « signée par le
+///     juge » ; elle n'ecrit ni SIGNE_GREFFIER, ni la GED, ni la centralisation, ni la demande -- les ecrire sans signature serait un faux.
+///     (Jusqu'au 12/12/2026 elle ecrivait SIGNE_GREFFIER, la centralisation et la demande, « simulation » : retire au lot 50 ;
+///     NOMME AU CHEF : la signature du greffier et la mise en GED du PDF signe restent a faire dans RIG v2.)
 ///   - « Corriger » (le menu de la grille, DataGridViewSignJudDecision.cs:292-349 ; SignJudDecision.UpdateOodriveEtatToCorrection,
 ///     :459-495) : la ligne Oodrive passe A_CORRIGER ; tant que le juge n'a pas signe (EN_ATTENTE, EN_COURS_JUGE), tout le lot du meme
 ///     dossier Oodrive du juge (OODDS_GUID_DOSSIER_OO_JUGE) aussi. Aucun service externe.
@@ -54,9 +56,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Traces : famille « affaire », « a modifie », l'etat Oodrive avant et apres (« a cree » pour une ligne Oodrive neuve).
 ///
 /// LA DEMANDE de RIG v2 par signataire d'un traitement reussi (Demande.GestionDemandeForProcessus, OPE_RESULTAT_SIGNJUD.cs:218 : validee,
-/// « Signature : <resultat> ») est ecrite (lot 10 du plan-0b5d53ce).
-/// NON REPRIS (nomme, avec sa cause) : la page des signatures et les positions des data-matrix (lues dans le PDF que la V3 ne prepare
-/// pas) ; la mise en GED du document signe (plus haut : le PDF signe vient de CertSign, simule).
+/// « Signature : <resultat> ») est ecrite pour l'envoi au juge (lot 10 du plan-0b5d53ce).
+/// NON REPRIS (nomme, avec sa cause) : le PDF que le juge signe -- RIG v2 le prepare (SignJudDocument : page des signatures, data-matrix
+/// lus par DetectionCabJud.exe) et le stocke sur la ligne Oodrive (BDStockage.SetFichierTemporaire, OODDS_FICHIER, :981) avant le courriel
+/// au juge (:992-995) ; sans lui le site de signature n'a rien a montrer ; la signature du greffier et la mise en GED (plus haut).
 /// </summary>
 internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
 {
@@ -161,24 +164,23 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
                     ["OODDS_TEXT_SIGNATURE_JUGE"] = "Signé électroniquement par " + premier.PrenomNomJuge + (d.JugeRemplacant ? ", un juge en ayant délibéré" : ""),
                 }, ct);
                 traces.Add(new TraceGeste("affaire", objet, idTexte, d.IdOodrive is null ? "a cree" : "a modifie",
-                    d.IdOodrive is null ? null : new { Etat = d.EtatOodrive }, new { Etat = "EN_ATTENTE", Oodrive = "simulé : rien n'est envoyé" }));
+                    d.IdOodrive is null ? null : new { Etat = d.EtatOodrive }, new { Etat = "EN_ATTENTE", Oodrive = "PDF et courriel au juge : RIG v2" }));
             }
             else if (nom == Signer)
             {
-                // Ce que RIG v2 ecrit avant d'appeler CertSign (:1039-1053) : le dossier CertSign du greffier, un GUID pour tout le traitement
-                // (:1024), l'abrege du greffier signataire -- celui de l'agent quand la decision n'en a pas (AvecGreffierConnecte) -- et le texte
-                // de sa signature ; puis l'etat d'une signature reussie.
+                // Ce que RIG v2 ecrit et VALIDE avant d'ouvrir CertSign (la transaction « OodriveSignGreffier », MetierSignJud.cs:1035-1063) :
+                // le dossier CertSign du greffier, un GUID pour tout le traitement (:1026), l'abrege du greffier signataire -- celui de l'agent
+                // quand la decision n'en a pas (AvecGreffierConnecte) -- et le texte de sa signature. CertSign (client lourd du poste du
+                // greffier, :1067-1075) relit ces lignes par ce GUID et y pose SIGNE_GREFFIER ; la mise en GED et la centralisation ne suivent
+                // QUE les documents qu'il a signes (:1078-1112). La V3 n'ouvre pas CertSign : l'etat reste « signee par le juge ».
                 await geste.EcrireAsync("""
-                    UPDATE v2.OODRIVE_DOCUMENT_SIGNE SET OODDS_ETAT = 'SIGNE_GREFFIER', OODDS_DATE_MAJ_GREFFIER = @m, OODDS_ABREGE_GREFFIER = @a,
-                           OODDS_GUID_DOSSIER_OO_GREFFIER = @g, OODDS_TEXT_SIGNATURE_GREFFIER = @t
+                    UPDATE v2.OODRIVE_DOCUMENT_SIGNE SET OODDS_ABREGE_GREFFIER = @a, OODDS_GUID_DOSSIER_OO_GREFFIER = @g, OODDS_TEXT_SIGNATURE_GREFFIER = @t
                     WHERE OODDS_ID_OODDS = @o
                     """, ct,
-                    new SqlParameter("@m", geste.Maintenant), new SqlParameter("@a", d.AbregeGreffier), new SqlParameter("@g", dossierGreffier),
+                    new SqlParameter("@a", d.AbregeGreffier), new SqlParameter("@g", dossierGreffier),
                     new SqlParameter("@t", await TexteSignatureGreffierAsync(geste, d, ct)), new SqlParameter("@o", d.IdOodrive!.Value));
-                // Instance.UpdateCentralisation (Instance.cs:4682-4686), apres la mise en GED de RIG v2 (:1107).
-                await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
-                    new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
-                traces.Add(new TraceGeste("affaire", objet, idTexte, "a modifie", new { Etat = d.EtatOodrive }, new { Etat = "SIGNE_GREFFIER", CertSign = "simulé : rien n'est signé" }));
+                traces.Add(new TraceGeste("affaire", objet, idTexte, "a modifie", new { Dossier = (string?)null },
+                    new { Dossier = dossierGreffier.ToString("D").ToUpperInvariant(), CertSign = "à signer dans CertSign (RIG v2)" }));
             }
             else
             {
@@ -208,9 +210,8 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
             signataires.Add($"{n} {(n == 1 ? "décision" : "décisions")} à signer par le juge {await PrenomNomAsync(geste, "v2.JUGE", "JUG", paquet[0].IdJuge, ct)} "
                             + $"({paquet[0].AbregeJuge}){(n == 1 ? ", a été envoyée." : ", ont étés envoyées.")}");
         }
-        if (nom == Signer)
-            signataires.Add($"{nombre} {(nombre == 1 ? "décision signée" : "décisions signées")} par le greffier "
-                            + await PrenomNomAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS", decisions[0].IdGreffier, ct));
+        // Le greffier : sa demande « n décisions signées par le greffier <nom> » est le resultat de CertSign (:1027, :1116-1140), que la V3
+        // n'ouvre pas -- aucune decision n'est signee, aucune demande n'est ecrite.
         var demandes = new List<string>();
         foreach (var resultat in signataires)
         {
@@ -220,8 +221,11 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
         }
         var message = nom switch
         {
-            EnvoyerAuJuge => (nombre > 1 ? $"{nombre} décisions envoyées" : "Décision envoyée") + " au juge pour signature (simulation : Oodrive n'est pas appelé, aucun document n'est envoyé).",
-            Signer => (nombre > 1 ? $"{nombre} décisions contresignées" : "Décision contresignée") + " par le greffier (simulation : CertSign n'est pas appelé, rien n'est signé ni mis en GED).",
+            EnvoyerAuJuge => (nombre > 1 ? $"{nombre} décisions posées" : "Décision posée") + " à la signature du juge (ligne Oodrive en attente) : "
+                             + "le PDF à signer et le courriel au juge sont faits par RIG v2, que RIG v3 n'appelle pas.",
+            Signer => $"Dossier CertSign {dossierGreffier.ToString("D").ToUpperInvariant()} préparé pour {(nombre > 1 ? $"{nombre} décisions" : "la décision")} : "
+                      + "la signature du greffier (CertSign) et la mise en GED du document signé se font dans RIG v2, que RIG v3 n'ouvre pas ; "
+                      + "la décision reste « signée par le juge » jusque-là.",
             _ => (nombre > 1 ? $"{nombre} décisions passées" : "Décision passée") + " « à corriger » : elle repart au juge.",
         };
         if (demandes.Count > 0) message += $" Demande{(demandes.Count > 1 ? "s" : "")} {string.Join(", ", demandes)}.";
