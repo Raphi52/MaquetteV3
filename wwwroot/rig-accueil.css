@@ -3239,7 +3239,11 @@
 /* Pendant le glisser l onglet suit le pointeur (transform pose par le JS) :
    il passe au-dessus des autres et ne s anime pas, sinon il trainerait. */
 .rig-vonglet--suit { position: relative; z-index: 2; transition: none; box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: grabbing; }
-.rig-vonglet__titre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rig-vonglet__titre {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font-family: "Segoe UI Variable Text", var(--rig-font);
+  font-size: 13px; font-weight: 600;
+}
 .rig-vonglet__sorti { flex: none; font-size: 10px; color: var(--rig-texte-3); }
 /* La pastille du verbe (19/11/2026) : celle du menu de gauche
    (.rig-menu__pastille, 18 px, signe blanc, teinte du verbe posee avec celle

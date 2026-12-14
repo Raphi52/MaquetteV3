@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { Onglets } from './Onglets'
@@ -21,6 +23,18 @@ function rendre() {
   const r = render(<Onglets onglets={onglets} finsDeGlisse={0} plan={plan} />)
   return { ...r, plans: () => plan.mock.calls.map(([nom, valeur]) => [nom, valeur ?? null]) }
 }
+
+it('garde les titres en 13 px demi-gras, même sur les onglets inactifs et sans pastille', () => {
+  const css = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+  render(<style>{css}</style>)
+  const { getByText } = rendre()
+  for (const { libelle } of onglets) {
+    const { fontSize, fontWeight, textOverflow } = getComputedStyle(getByText(libelle))
+    expect({ fontSize, fontWeight, textOverflow }, libelle).toEqual({
+      fontSize: '13px', fontWeight: '600', textOverflow: 'ellipsis',
+    })
+  }
+})
 
 describe('Onglets : la pastille du verbe', () => {
   it('pastille, titre, croix ; la pastille est celle du menu, a la teinte de son verbe', () => {
