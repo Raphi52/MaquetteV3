@@ -60,9 +60,9 @@ valeur: Pièces › Demande dématérialisée = D1515100224
 valeur: Facturation › Client à facturer = DI02603601
 resultat: fait
 lignes:
-DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,5]
+DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,6]
 DASBEN NI GAMMA SAS | Non-inscrit NI15212 · interrompu | Non-inscrit | EnCours | [0]
-DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,5]
+DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,6]
 controle: SELECT p.DPTRC_CATEGORIE_DEPOT + '|' + CONVERT(varchar(1), p.DPTRC_GRATUIT) + CONVERT(varchar(1), p.DPTRC_SAISIE_SIMPLIFIEE) + CONVERT(varchar(1), p.DPTRC_ENVOI_INPI) + CONVERT(varchar(1), p.DPTRC_NUMERISE) + '|' + p.DPTRC_ETAT_VAX + '|' + a.CodeProcessus + '|' + CONVERT(varchar(10), a.IdNonInscrit) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => N|1100|0101|DASBEN|1510212
 controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + '|' + e.EVNRC_TEXTE_EVENEMENT FROM v2.EVENEMENT_RCS AS e JOIN rec.ActionRegistre AS a ON a.Id = e.EVNRC_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => BEN|Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif
 controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_LES_NUMEROS FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => DASBENV|2026B000001
@@ -86,10 +86,10 @@ valeur: Acte déposé › Date de l'acte = 2026-10-29
 valeur: Facturation › Client à facturer = DI02603601
 resultat: fait
 lignes:
-DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2026B000002 du 03/11/2026 | Dossier RCS | Validee | [0,1,2,4,5]
-DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,5]
+DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2026B000002 du 03/11/2026 | Dossier RCS | Validee | [0,1,2,4,6]
+DASBEN NI GAMMA SAS | Non-inscrit NI15212 · dépôt 2026B000001 du 02/11/2026 | Non-inscrit | Validee | [0,1,2,4,6]
 DASBEN NI GAMMA SAS | Non-inscrit NI15212 · interrompu | Non-inscrit | EnCours | [0]
-DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,5]
+DASBEN ALPHA SARL | Dossier RCS 2010B15201 · dépôt 2019B000001 du 01/06/2019 | Dossier RCS | Validee | [0,1,2,4,6]
 controle: SELECT CONVERT(varchar(1), p.DPTRC_GRATUIT) + '|' + CONVERT(varchar(10), a.IdDossier) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE p.DPTRC_NUM_DEPOT = '2026B000002' => 0|1510201
 controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = u.ARTUT_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000002' => 26-BENMOD x1:0.00,26-84-2 x1:33.80,822 x1:5.90
 # Les editions dans l'ordre de PROC_DASBEN._DoGenererLesEditions (:1478-1520) : lettre d'envoi, facture, certificat (:1508), bordereau

@@ -423,7 +423,8 @@ internal static class FacturationV2
         // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (refus DAS D2607700078, facture
         // 26-018282) : les frais d'un depot d'actes sont 21-RCDASREJ et 21-RCDASRET, pas ceux du DCA. Le depot d'actes
         // (PROC_DAS._GetArticlesReclamEtRefusNonFactures, PROC_DAS.cs:964-994) : case cochee sans refus non facture du dossier, RIG v2 facture
-        // les frais d'UN refus ; case « réclamation » cochee, ceux d'UNE reclamation -- 21-RCDASRET ou 21-RCDASREJ au nom du dossier, et la
+        // les frais d'UN refus ; case « réclamation » cochee, les reclamations non facturees de la demande, sinon ceux d'UNE reclamation --
+        // 21-RCDASRET ou 21-RCDASREJ au nom du dossier, et la
         // lettre (ToolsRcs.GetArticlesPostaux, ToolsRcs.cs:157-163 : 806 en recommande -- DAS_REFUS_LRAR, DAS_RECLAM_LRAR --, sinon 801).
         var das = codeProcessus == "DAS";
         if (das)
@@ -432,7 +433,11 @@ internal static class FacturationV2
             if (fraisRefus && fraisDesRefus.Count == 0)
                 frais.AddRange([new ArticleDemande("21-RCDASRET", 1, entite?.Designation),
                                 new ArticleDemande(await ReglageAsync(geste, "DAS_REFUS_LRAR", ct) == "1" ? "806" : "801", 1)]);
-            if (fraisReclamation)
+            // fix-ok: lot 49 du plan-0b5d53ce (12/12/2026) -- mesure sur la copie de dev : le refus de la demande reclamee D2634600063 etait
+            // facture sans sa reclamation ; RIG_DEV la facture (refus D2607700078, facture 26-018282 : 26-RCDASREJ « le 18/03/2026 » puis
+            // 26-RCDASRET). PROC_DAS.cs:988-1001 : les reclamations non facturees de la demande (ReclamationsNonFacturees), sinon UNE reclamation.
+            if (fraisReclamation && fraisDesReclamations.Count > 0) frais.AddRange(fraisDesReclamations);
+            else if (fraisReclamation)
                 frais.AddRange([new ArticleDemande("21-RCDASREJ", 1, entite?.Designation),
                                 new ArticleDemande(await ReglageAsync(geste, "DAS_RECLAM_LRAR", ct) == "1" ? "806" : "801", 1)]);
         }
@@ -1168,7 +1173,7 @@ internal static class FacturationV2
     /// manque, et s'arrête sur une exception quand il est vide ou nomme un article absent (Article.GetArticle null) : la V3 le dit sur la case
     /// (<c>Motif</c>), que l'agent décoche pour saisir ses articles.
     /// </summary>
-    private static async Task<(List<ArticleDemande> Articles, string? Motif)> ArticlesDasbenAsync(GesteEnCours geste, bool refus, bool lrar,
+    internal static async Task<(List<ArticleDemande> Articles, string? Motif)> ArticlesDasbenAsync(GesteEnCours geste, bool refus, bool lrar,
         string? commentaire, DateTime dateDepot, CancellationToken ct)
     {
         var reglage = refus ? "DASBEN_TARIFS_REFUS" : "DASBEN_TARIFS_RECLAM";

@@ -131,23 +131,27 @@ internal static class RelancesRsurv
     /// dossier <paramref name="idDossier"/>, ou celle du lot (null) ; <paramref name="idAction"/> = l'action RCS que la demande
     /// porte (trt.Dmnd.AddActionRcs, l. 163), null sinon. <paramref name="processus"/> : le code de la demande du moteur qui la
     /// cree -- « RSURV » pour une relance, « ISURV » pour le lot des injonctions (InjonctionsIsurv.cs).</summary>
+    /// <paramref name="etat"/> : « V » (validee), ou « T » (terminee) pour la relance d'une ligne DECOCHEE de la recherche (PROC_RSURV._ValiderLesRelances,
+    /// PROC_RSURV.cs:340 du 02/12/2026 : « trtRelance.EstCoche ? Validee : Terminee ») -- sans date de validation, que seul l'etat V pose (le
+    /// declencheur de DEMANDE, BaseDeDonnées\RigDatabase\dbo\Tables\DEMANDE.sql:205-208).
     internal static async Task<(int? Id, string? Numero, string? Refus)> DemandeAsync(GesteEnCours geste, int? idDossier, string nom, string? indicatif,
-        int? mere, string? parametres, int? idAction, CancellationToken ct, string processus = "RSURV")
+        int? mere, string? parametres, int? idAction, CancellationToken ct, string processus = "RSURV", string etat = "V")
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, null, refus);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = processus,
+            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = processus,
             ["DMND_ID_DSRCS"] = idDossier, ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom,
             ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = indicatif, ["DMND_ID_DMND_MERE"] = mere,
-            ["DMND_TEXTE_PARAMETRE"] = parametres, ["DMND_DATE_CREATION"] = geste.Maintenant, ["DMND_DATE_VALIDATION"] = geste.Maintenant,
+            ["DMND_TEXTE_PARAMETRE"] = parametres, ["DMND_DATE_CREATION"] = geste.Maintenant,
+            ["DMND_DATE_VALIDATION"] = etat == "V" ? geste.Maintenant : null,
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
         };
         if (idAction is not null) valeurs["DMND_ID_ACTRC"] = idAction;
         // L'arrivee, la categorie et la ligne du rapport general que Demande.CreateDemande cree avec elle (Demande.cs:476-517), la ligne
-        // close a la validation (Cloturer(Validee)) : CreationV2.InsererDemandeAvecArriveeAsync (lot 5, puis lot 18 du plan-0b5d53ce).
-        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, "V", valeurs, ct);
+        // close a l'etat de cloture (Cloturer) : CreationV2.InsererDemandeAvecArriveeAsync (lot 5, puis lot 18 du plan-0b5d53ce).
+        var (id, refusArrivee) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, processus, etat, valeurs, ct);
         if (id is null) return (null, null, refusArrivee);
         return (id.Value, numero, null);
     }

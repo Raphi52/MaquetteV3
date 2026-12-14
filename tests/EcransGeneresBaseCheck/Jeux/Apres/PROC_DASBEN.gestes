@@ -74,3 +74,71 @@ valeur: Facturation › Ajout frais réclamation = oui
 resultat: refuse
 message: « Facturation › Ajout frais réclamation » : le réglage DASBEN_TARIFS_RECLAM nomme « 18-DASBENREC », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».
 erreur: Facturation › Ajout frais réclamation = le réglage DASBEN_TARIFS_RECLAM nomme « 18-DASBENREC », qui n'est pas un article de la base du greffe ; décochez la case et saisissez ces articles dans « Articles ».
+---
+# 5. (lot 49 du plan-0b5d53ce) LA RECLAMATION du depot de beneficiaires (etP_RECLAM_REFUS, PROC_DASBEN.cs:371-374) SANS motif : obligatoire
+#    (ETP_RECLAM_REFUS.cs:443), le champ en rouge, rien d'ecrit. Jumeau : bloc 6.
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Facturation › Client à facturer = DI02603601
+resultat: refuse
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 6. LA RECLAMATION, motif LIB15 (ouvert a la reclamation d'un depot d'actes, R_CODEMOTIF_DAS_RECL) : l'action DASBEN sans depot, la demande
+#    reclamee N ; l'evenement attendu RINFO, son detail N et son motif ; la ligne a facturer plus tard (DASBEN, N, LS : AddReclamationRefus,
+#    ETP_DEPOT.cs:66-71) ; la lettre LOT1_ARECLAREJ_8_IMP immediate (PROC_DASBEN.cs:1478).
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Réclamation ou refus › Motif = Veuillez fournir le document relatif au bénéficiaire effectif signé.
+valeur: Facturation › Client à facturer = DI02603601
+resultat: fait
+contient: Réclamation du dépôt de bénéficiaires enregistré
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, '|', a.CodeProcessus, '|', a.EtatAction, '|', ISNULL(CONVERT(varchar(12), a.IdDepot), 'sans depot')) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => DASBENN|DASBEN|1|sans depot
+controle: SELECT CONCAT(ea.EVNAT_TYPE_EVENEMENT, '|', dt.EVATDT_ETAT_DEMANDE, '|', m.MTFEV_CODE_MOTIF) FROM v2.EVENEMENT_ATTENDU AS ea JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = ea.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = ea.EVNAT_ID_EVNAT WHERE ea.EVNAT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => RINFO|N|LIB15
+controle: SELECT CONCAT(r.RRAFA_CODE_PROSS, '|', r.RRAFA_CODE_ETAT, '|', r.RRAFA_MODE_ENVOI, '|', r.RRAFA_ID_DSRCS) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r WHERE r.RRAFA_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => DASBEN|N|LS|1510201
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => ARECLAREJ_8_IMP
+---
+# 7. « Tarifer » sur un REFUS que le greffe ne facture pas (DASBEN_GENERE_FACTURE_REFUS 0, comme RIG_DEV) : rien a tarifer, le champ en rouge.
+#    Jumeau : bloc 8, le meme refus sans « Tarifer ».
+reglage: DASBEN_GENERE_FACTURE_REFUS = 0
+reglage: DASBEN_REFUS_LRAR = 0
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Facturation › Client à facturer = DI02603601
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: refuse
+erreur: Facturation › Mode de facturation = Le greffe ne facture pas les refus des bénéficiaires effectifs (DASBEN_GENERE_FACTURE_REFUS) : il n'y a rien à tarifer ; videz « Mode de facturation ».
+---
+# 8. LE REFUS non facture : la demande refusee O ; RINFO (detail O) et RETOURNER (OPE_EVT_ATTENDU.cs:74-83) ; la ligne a facturer plus tard
+#    (DASBEN, O, LS : la demande n'est pas facturee, ETP_DEPOT.cs:52-63) ; la lettre de retour direct LOT1_ARECLARET_20_IMP immediate.
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Facturation › Client à facturer = DI02603601
+resultat: fait
+contient: Refus du dépôt de bénéficiaires enregistré
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_FACTURE)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => O|0
+controle: SELECT STRING_AGG(ea.EVNAT_TYPE_EVENEMENT, ',') WITHIN GROUP (ORDER BY ea.EVNAT_ID_EVNAT) FROM v2.EVENEMENT_ATTENDU AS ea WHERE ea.EVNAT_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => RINFO,RETOURNER
+controle: SELECT CONCAT(r.RRAFA_CODE_PROSS, '|', r.RRAFA_CODE_ETAT, '|', r.RRAFA_MODE_ENVOI) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r WHERE r.RRAFA_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => DASBEN|O|LS
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DASBEN') => ARECLARET_20_IMP
+---
+# 9. LE REFUS EN RECOMMANDE (DASBEN_REFUS_LRAR 1) : sa lettre recommandee va a l'etablissement referent (PROC_DASBEN.cs:918-955), que la V3 ne
+#    reprend pas -- refus nomme sur la decision, rien d'ecrit (RIG_DEV : 0). Jumeau : bloc 8.
+reglage: DASBEN_REFUS_LRAR = 1
+geste: Creer
+valeur: Entreprise › Entreprise = 2010B15201
+valeur: Actes › Date d'arrivée = 2026-11-20
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Facturation › Client à facturer = DI02603601
+resultat: refuse
+erreur: Réclamation ou refus › Décision = Le greffe envoie les refus des bénéficiaires effectifs en recommandé (DASBEN_REFUS_LRAR) : la lettre recommandée à l'établissement référent n'est pas reprise dans la V3, rien n'est enregistré.

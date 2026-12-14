@@ -740,6 +740,14 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         return 3;
     }
     if (!ecrivains.ParProcedure.ContainsKey(code)) { Exiger(false, $"jeu {code}.gestes : aucun ecrivain pour cette procedure"); continue; }
+    // Jeux/Apres/<PROCEDURE>.sql (lot 49 du plan-0b5d53ce, 12/12/2026) : les donnees d'un jeu Apres, posees JUSTE AVANT ses gestes. Un .sql de
+    // Jeux/ est joue avant TOUS les gestes : l'article de l'evenement d'une injonction facturee (CEP_ARTICLE) y ferait facturer chaque
+    // injonction des jeux ordinaires et decalerait les numeros de facture que les jeux suivants attendent (en-tete de Jeux/Apres, ci-dessus).
+    if (Path.GetDirectoryName(fichier) == dossierApres && Path.ChangeExtension(fichier, ".sql") is var sqlApres && File.Exists(sqlApres))
+    {
+        try { await Sql(File.ReadAllText(sqlApres), ("@aujourdhui", jour)); Exiger(true, $"jeu Apres/{Path.GetFileName(sqlApres)} joue"); }
+        catch (SqlException e) { Exiger(false, $"jeu Apres/{Path.GetFileName(sqlApres)} : {e.Message}"); continue; }
+    }
     var rang = 0;
     foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
     {
