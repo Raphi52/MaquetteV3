@@ -105,3 +105,34 @@
   user-select: text;
   cursor: auto;
 }
+
+/* LE CHAT (web/src/composants/ChatJarvitel.tsx) : la reponse de Jarvitel a
+   gauche, le message de l'agent a droite sur le fond secondaire, comme le fil
+   d'un signalement ; la liste defile seule et la saisie reste en bas. */
+.rig-chat__tete { display: flex; align-items: baseline; gap: var(--rig-esp-2); min-width: 0; }
+.rig-chat__tete strong { font-size: 1.2em; }
+.rig-chat__tete .rig-bouton { margin-left: auto; align-self: center; }
+.rig-chat__fil { font: 11px var(--rig-font-mono); color: var(--rig-texte-3); }
+
+.rig-chat__liste {
+  display: grid;
+  align-content: start;
+  gap: var(--rig-esp-3);
+  max-height: min(420px, 100vh - 240px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.rig-chat__msg { max-width: 90%; white-space: pre-wrap; line-height: var(--rig-lh); }
+.rig-chat__msg--agent {
+  justify-self: end;
+  padding: var(--rig-esp-3);
+  border-radius: var(--rig-radius-sm);
+  background: var(--rig-fond-2);
+}
+.rig-chat__msg--jarvitel { justify-self: start; }
+.rig-chat__msg--erreur { justify-self: start; color: var(--rig-erreur); }
+.rig-chat__msg--attente { justify-self: start; color: var(--rig-texte-3); font-style: italic; }
+.rig-chat__piece { justify-self: end; margin-top: calc(-1 * var(--rig-esp-2)); font-size: var(--rig-fs-dense); color: var(--rig-texte-3); }
+
+.rig-chat__saisie { display: flex; align-items: flex-end; gap: var(--rig-esp-2); }
+.rig-chat__saisie textarea { flex: 1 1 auto; min-width: 0; resize: none; }

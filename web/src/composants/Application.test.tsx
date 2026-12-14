@@ -325,7 +325,28 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(gestes()).toEqual([])
   })
 
-  it('Jarvitel ouvre sa fenêtre dès le clic, même si RIG tarde ou ne fournit pas le contexte', async () => {
+  it('Jarvitel, depuis une affaire : la phrase de la barre part à Autowin avec l’écran de l’affaire et sa capture, la réponse s’affiche', async () => {
+    const pont = installerFauxPont({
+      'EcranAide.AOuvrirAuDemarrage': () => null,
+      'ChatJarvitel.Capturer': () => 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
+      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Nouvelle instance », dans le menu Affaires.', enCours: false, erreur: null }),
+    })
+    const affaire = dossier()
+    const { geste } = rendre(vueApplication({ barre: true, dossier: affaire }))
+    const saisie = screen.getByRole('textbox', { name: 'Écrire à Jarvitel' })
+    fireEvent.mouseDown(saisie)
+    fireEvent.change(saisie, { target: { value: 'c’est quoi l’équivalent du XAFF ici ?' } })
+    fireEvent.submit((saisie as HTMLInputElement).form!)
+    expect(await screen.findByText('Le XAFF, c’est « Nouvelle instance », dans le menu Affaires.')).toBeTruthy()
+    expect(geste).not.toHaveBeenCalled()
+    expect(pont.appels).toHaveBeenCalledWith('ChatJarvitel.Envoyer', {
+      fil: null, texte: 'c’est quoi l’équivalent du XAFF ici ?', ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER',
+      capture: 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
+    })
+    expect(pont.appels.mock.calls.map(([nom]) => nom)).not.toContain('EcranSignalement.Preparer')
+  })
+
+  it('Ctrl Maj D ouvre le formulaire dès la touche, même si RIG tarde ou ne fournit pas le contexte', async () => {
     let echouer!: () => void
     const attente = new Promise<never>((_, rejet) => { echouer = () => rejet(new Error('contexte inaccessible')) })
     const preparer = vi.fn().mockReturnValueOnce(attente).mockReturnValue(contexte('Accueil', null))
@@ -334,67 +355,18 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
       'EcranSignalement.Preparer': preparer,
     })
     rendre(vueApplication({ barre: true, accueil: vuePlan() }))
-    fireEvent.click(screen.getByRole('button', { name: 'Jarvitel' }))
-    expect(screen.getByRole('dialog', { name: 'Jarvitel' }).textContent).toContain('Ouverture')
-    expect(screen.queryByLabelText('Message à Jarvitel')).toBeNull()
+    fireEvent.keyDown(window, { key: 'D', ctrlKey: true, shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Signaler un défaut' }).textContent).toContain('Ouverture')
+    expect(screen.queryByLabelText('Ce que vous avez constaté, en une phrase')).toBeNull()
     echouer()
     expect((await screen.findByRole('alert')).textContent).toContain('écran')
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByLabelText('Message à Jarvitel')).toBeTruthy()
+    expect(await screen.findByLabelText('Ce que vous avez constaté, en une phrase')).toBeTruthy()
     expect(preparer).toHaveBeenCalledTimes(2)
     expect(preparer).toHaveBeenLastCalledWith('Accueil', null)
   })
 
-  it('Jarvitel reste visible depuis une affaire et prépare le signalement sans envoi implicite hors pilote', async () => {
-    const pont = installerFauxPont({
-      'EcranAide.AOuvrirAuDemarrage': () => null,
-      'EcranSignalement.Preparer': (nom, code) => contexte(String(nom), String(code)),
-      'EcranSignalement.Envoyer': () => ({ envoye: true, suivi: 'ABCD-1234', contexte: contexte('Dossier', 'DOSSIER') }),
-    })
-    const affaire = dossier()
-    const { geste } = rendre(vueApplication({ barre: true, dossier: affaire }))
-    const bouton = screen.getByRole('button', { name: 'Jarvitel' })
-    expect(bouton.textContent).toContain('Jarvitel')
-    fireEvent.mouseDown(bouton)
-    fireEvent.click(bouton)
-    expect(geste).not.toHaveBeenCalled()
-    const chat = screen.getByRole('dialog', { name: 'Jarvitel' })
-    const saisie = await screen.findByRole('textbox', { name: 'Message à Jarvitel' })
-    expect(chat.textContent).toContain('Aide locale')
-    expect(chat.textContent).toContain(affaire.numero)
-    fireEvent.change(saisie, { target: { value: 'Le tableau est vide.' } })
-    fireEvent.keyDown(saisie, { key: 'Enter' })
-    expect(screen.getByRole('log', { name: 'Échange avec Jarvitel' }).textContent).toContain('Le tableau est vide.')
-    fireEvent.change(saisie, { target: { value: 'Après un tri.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Préparer le signalement' }))
-    const phrase = (screen.getByLabelText('Ce que vous avez constaté, en une phrase') as HTMLTextAreaElement).value
-    expect(phrase).toBe('Le tableau est vide.\nAprès un tri.')
-    expect(pont.appels.mock.calls.map(([nom]) => nom)).toEqual(['EcranAide.AOuvrirAuDemarrage', 'EcranSignalement.Preparer'])
-    fireEvent.click(screen.getByRole('button', { name: 'Envoyer à Amitel' }))
-    expect((await screen.findByLabelText('Identifiant de suivi')).textContent).toBe('ABCD-1234')
-    expect(pont.appels).toHaveBeenCalledWith('EcranSignalement.Envoyer', { phrase, ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER' })
-  })
-
-  it('hors connexion, Jarvitel prépare jusqu’à 1 000 signes sans proposer d’envoi ni inventer de suivi', async () => {
-    const pont = installerFauxPont({
-      'EcranAide.AOuvrirAuDemarrage': () => null,
-      'EcranSignalement.Preparer': () => ({ ...contexte('Accueil', null), mode: 'demo' }),
-    })
-    rendre(vueApplication({ barre: true, accueil: vuePlan() }))
-    fireEvent.click(screen.getByRole('button', { name: 'Jarvitel' }))
-    const saisie = await screen.findByLabelText('Message à Jarvitel')
-    expect(screen.getByText(/Mode démonstration/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Continuer' }) as HTMLButtonElement).disabled).toBe(true)
-    const constat = 'a'.repeat(1000)
-    fireEvent.change(saisie, { target: { value: constat } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
-    expect((screen.getByLabelText('Ce que vous avez constaté, en une phrase') as HTMLTextAreaElement).value).toBe(constat)
-    expect(screen.queryByRole('button', { name: 'Envoyer à Amitel' })).toBeNull()
-    expect(screen.queryByLabelText('Identifiant de suivi')).toBeNull()
-    expect(pont.appels.mock.calls.map(([nom]) => nom)).toEqual(['EcranAide.AOuvrirAuDemarrage', 'EcranSignalement.Preparer'])
-  })
-
-  it('sans historique, le bouton Jarvitel permet un premier message puis affiche la réponse du même suivi', async () => {
+  it('pilote connecté, sans historique : Ctrl Maj D permet un premier message puis affiche la réponse du même suivi', async () => {
     const c = { ...contexte('Accueil', null), jarvitel: true }
     let envoye = false
     const pont = installerFauxPont({
@@ -410,21 +382,20 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
       },
     })
     rendre(vueApplication({ barre: true, accueil: vuePlan() }))
-    fireEvent.click(screen.getByRole('button', { name: 'Jarvitel' }))
-    const message = await screen.findByLabelText('Message à Jarvitel')
+    fireEvent.keyDown(window, { key: 'D', ctrlKey: true, shiftKey: true })
+    const message = await screen.findByLabelText('Ce que vous avez constaté, en une phrase')
     expect(screen.getByLabelText('Ce qui part avec votre phrase').textContent).toContain('Accueil')
-    expect(screen.queryByText('Aide locale')).toBeNull()
     fireEvent.change(message, { target: { value: 'Mon export est incomplet.' } })
     expect(envoye).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: 'Envoyer à Jarvitel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer à Amitel' }))
     expect((await screen.findByRole('log')).textContent).toContain('Quel export ?')
     expect(screen.getByLabelText('Identifiant de suivi').textContent).toBe('ABCD-1234')
     expect(pont.appels).toHaveBeenCalledWith('EcranSignalement.Envoyer', { phrase: 'Mon export est incomplet.', ecran: 'Accueil', codeEcran: null })
     fireEvent.click(screen.getByRole('button', { name: 'Nouveau signalement' }))
-    expect((screen.getByLabelText('Message à Jarvitel') as HTMLTextAreaElement).value).toBe('')
+    expect((screen.getByLabelText('Ce que vous avez constaté, en une phrase') as HTMLTextAreaElement).value).toBe('')
   })
 
-  it('Jarvitel sur l’accueil ouvre directement les échanges du pilote quand il est connecté', async () => {
+  it('pilote connecté : Ctrl Maj D sur l’accueil ouvre directement les échanges du pilote', async () => {
     let charger!: () => void
     const attente = new Promise<void>(resolve => { charger = resolve })
     installerFauxPont({
@@ -434,15 +405,13 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
         messages: [{ instant: '2026-12-13T10:00:00Z', source: 'Jarvitel', texte: 'Quel export ?' }] }]),
     })
     rendre(vueApplication({ barre: true, accueil: vuePlan() }))
-    fireEvent.click(screen.getByRole('button', { name: 'Jarvitel' }))
-    expect(screen.getByRole('dialog', { name: 'Jarvitel' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'D', ctrlKey: true, shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Signaler un défaut' })).toBeTruthy()
     await screen.findByText('Chargement des échanges…')
-    expect(screen.queryByLabelText('Message à Jarvitel')).toBeNull()
-    expect(screen.getByRole('status').textContent).toContain('Chargement des échanges')
+    expect(screen.queryByLabelText('Ce que vous avez constaté, en une phrase')).toBeNull()
     charger()
     expect((await screen.findByRole('log')).textContent).toContain('Quel export ?')
     expect(screen.getByLabelText('Identifiant de suivi').textContent).toBe('ABCD-1234')
-    expect(screen.queryByText('Aide locale')).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
