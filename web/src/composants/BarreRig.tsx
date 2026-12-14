@@ -1,21 +1,19 @@
-// LA BARRE DU HAUT de la fenetre RIG, « comme Brave » (19/11/2026) : la
+// LA BARRE DES ONGLETS de la fenetre RIG, « comme Brave » (19/11/2026) : la
 // maison (retour a l'accueil), les onglets des vues ouvertes, le « + » qui
-// ouvre l'accueil, puis, a droite, la roue « Paramètres » et les trois boutons
-// de la fenetre. Jarvitel vit dans sa propre barre, juste au-dessus (BarreJarvitel.tsx,
-// 14/12/2026). Rien d'autre : la marque, la version, le rond de profil et le
-// panneau de reglages en sont partis -- le theme se choisit dans les reglages
-// de l'accueil (Entete.tsx), le profil reste a droite du titre de l'accueil.
-// La roue (demande du 11/12/2026 : « mets y le bouton pour la vue scanners
-// imprimantes ») ouvre l'ecran « Paramètres » depuis N'IMPORTE QUEL ecran, par
-// le code que le C# donne ; elle est dans le bloc de la fenetre, apres la
-// marge de deplacement, a l'ecart de « Reduire ».
+// ouvre l'accueil. Jarvitel vit dans sa propre ligne, juste au-dessus
+// (BarreJarvitel.tsx, 14/12/2026), qui porte aussi, a droite, la roue
+// « Paramètres » et les trois boutons de la fenetre (BoutonsFenetre.tsx,
+// remontes le 14/12/2026, conv-2544). Rien d'autre : la marque, la version, le
+// rond de profil et le panneau de reglages en sont partis -- le theme se choisit
+// dans les reglages de l'accueil (Entete.tsx), le profil reste a droite du titre
+// de l'accueil.
 // Un appui sur la barre HORS d'un onglet ou d'un bouton DEPLACE la fenetre.
 //
 // Deux rappels : « geste » pour la fenetre (SessionAccueil.Agir, Pont/Accueil.cs,
 // qui en fait une DemandeAccueil executee par FenetreInterop), « plan » pour
 // les onglets (SessionPlanTravail.Agir : activer, fermer, glisser, arracher).
 
-import { arreter, type GesteAccueil, type GesteIle } from '../accueil/types'
+import { arreter, type GesteIle } from '../accueil/types'
 import { Onglets } from '../plan/Onglets'
 import type { GestePlan, OngletBarreVue } from '../plan/types'
 
@@ -26,16 +24,13 @@ export interface ProprietesBarreRig {
   finsDeGlisse: number
   /** Rien ne recouvre l'accueil (ni ecran, ni affaire) : la maison est l'onglet actif. */
   accueil: boolean
-  /** Le code de l'ecran « Paramètres » (scanners, imprimantes) que la roue ouvre. */
-  ecranParametres: string
   geste: (g: GesteIle) => void
   plan: GestePlan
 }
 
-export function BarreRig({ onglets, finsDeGlisse, accueil, ecranParametres, geste, plan }: ProprietesBarreRig) {
-  const agir: GesteAccueil = (nom, valeur) => { geste({ nom, valeur: valeur ?? null }) }
+export function BarreRig({ onglets, finsDeGlisse, accueil, geste, plan }: ProprietesBarreRig) {
   return (
-    <header className="rig-barre" onMouseDown={() => agir('deplacer')}>
+    <header className="rig-barre" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       {/* LA MAISON, premier onglet (19/11/2026) : retour a l'accueil, les
           onglets restent ouverts (SessionPlanTravail.AllerALAccueil). Toujours
           la, meme sans onglet : une affaire ouverte n'en a pas. Hors de
@@ -55,18 +50,6 @@ export function BarreRig({ onglets, finsDeGlisse, accueil, ecranParametres, gest
               aria-label="Nouvel onglet" onClick={() => plan('accueil')} onMouseDown={arreter}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.25v9.5M3.25 8h9.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"></path></svg>
       </button>
-      <div className="rig-fenetre">
-        <button className="rig-barre__parametres" title="Paramètres : scanners, imprimantes" aria-label="Paramètres"
-                onClick={() => plan('ouvrirCode', ecranParametres)} onMouseDown={arreter}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.4"></circle><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"></path></svg>
-        </button>
-        <button className="rig-fenetre__bouton" title="Reduire"
-                onClick={() => agir('reduire')} onMouseDown={arreter}>{'–'}</button>
-        <button className="rig-fenetre__bouton" title="Agrandir"
-                onClick={() => agir('agrandir')} onMouseDown={arreter}>{'□'}</button>
-        <button className="rig-fenetre__bouton rig-fenetre__bouton--fermer" title="Fermer"
-                onClick={() => agir('fermer')} onMouseDown={arreter}>{'✕'}</button>
-      </div>
     </header>
   )
 }

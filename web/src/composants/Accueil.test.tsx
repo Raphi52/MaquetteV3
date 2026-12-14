@@ -246,7 +246,7 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
   })
 
-  // La roue « Parametres » est dans la barre des onglets depuis le 11/12/2026 (BarreRig.test.tsx) : l'entete garde le reglage de
+  // La roue « Parametres » est dans la barre du haut depuis le 11/12/2026 (BarreJarvitel.test.tsx) : l'entete garde le reglage de
   // l'accueil (glyphe des tuiles), le signalement et le profil.
   it('l\'entete : le reglage de l\'accueil, le signalement, le profil -- la roue « Parametres » est dans la barre', () => {
     const { container } = rendre(vuePlan())

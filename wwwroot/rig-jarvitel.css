@@ -5,8 +5,12 @@
    connexion RDP cache le haut-centre de l'ecran ; le debut du texte reste
    visible a gauche, l'envoi a droite (demande du 14/12/2026). Le champ est
    la seule saisie : ni bouton « Jarvitel », ni champ dans l'echange (conv-2544).
-   Les 8 px de chaque bord deplacent la fenetre, comme la barre des onglets.
-   L'echange se deplie sous le champ, sur toute sa largeur, sans voile.
+   Apres le champ, « Carnet » (poste d'Amitel seulement), puis, au bout de
+   la ligne, la roue « Parametres » et les boutons de la fenetre
+   (BoutonsFenetre.tsx, remontes de la barre des onglets le 14/12/2026) :
+   Fermer touche le bord droit, comme sous Windows. Les 8 px du bord gauche
+   et l'ecart avant la roue deplacent la fenetre, comme la barre des onglets.
+   L'echange se deplie sous la ligne, sur toute la largeur, sans voile.
    ============================================================ */
 
 /* Le bandeau colle en haut grandit de la barre : filet 4 + Jarvitel 37 +
@@ -20,7 +24,7 @@
   display: flex; align-items: center;
   /* 36 px + la bordure (box-sizing de rig-charte.css). */
   height: 37px;
-  padding: 0 8px;
+  padding: 0 0 0 8px;
   border-bottom: 1px solid var(--rig-bord);
   user-select: none;
   cursor: default;
@@ -34,7 +38,12 @@
 }
 .rig-jarvitel ~ .rig-barre { top: 41px; }
 
-.rig-jarvitel__zone { position: relative; flex: 1 1 auto; min-width: 0; }
+/* La zone n'est pas positionnee : l'echange se cale sur la ligne entiere
+   (.rig-jarvitel, collante donc positionnee), boutons de la fenetre compris. */
+.rig-jarvitel__zone { flex: 1 1 auto; min-width: 0; }
+/* Les boutons de la fenetre a droite du champ ; l'ecart qui les precede
+   reste une zone de deplacement. */
+.rig-jarvitel .rig-fenetre { flex: 0 0 auto; margin-left: 0; padding-left: 24px; align-self: stretch; }
 
 .rig-jarvitel__champ {
   display: flex; align-items: center; gap: 2px;
@@ -74,8 +83,8 @@
 
 .rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
-/* « Carnet », au bout de la barre, sur un poste d'Amitel seulement (Pont/CarnetJarvitel.cs) :
-   ouvre le carnet Jarvitel dans sa fenetre. Meme hauteur que le champ. */
+/* « Carnet », juste apres le champ et avant la roue, sur un poste d'Amitel seulement
+   (Pont/CarnetJarvitel.cs) : ouvre le carnet Jarvitel dans sa fenetre. Meme hauteur que le champ. */
 .rig-jarvitel__carnet {
   flex: 0 0 auto;
   height: 28px;
@@ -91,15 +100,16 @@
 .rig-jarvitel__carnet:hover { color: var(--rig-texte); border-color: var(--rig-focus); }
 .rig-jarvitel__carnet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
-/* L'echange, accroche sous le champ, sur TOUTE sa largeur (demande du
-   14/12/2026, conv-2544). Le cadre est celui des fenetres de RIG
-   (.rig-impression : fond opaque, bord, ombre) ; il defile seul quand
-   l'echange depasse la fenetre. */
+/* L'echange, accroche sous la ligne, sur TOUTE la largeur de la fenetre
+   (demande du 14/12/2026, conv-2544), a 8 px des bords. Le cadre est celui
+   des fenetres de RIG (.rig-impression : fond opaque, bord, ombre) ; il
+   defile seul quand l'echange depasse la fenetre. */
 .rig-jarvitel .rig-jarvitel__panneau {
   position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  width: 100%;
+  top: calc(100% + 2px);
+  left: 8px;
+  right: 8px;
+  width: auto;
   max-height: calc(100vh - 56px);
   overflow-y: auto;
   grid-template-columns: minmax(0, 1fr);

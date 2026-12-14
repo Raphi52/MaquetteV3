@@ -1198,8 +1198,8 @@
 
 /* ============================================================
    BARRE DE TITRE, « comme Brave » (19/11/2026)
-   Les onglets des vues ouvertes, puis les boutons de la fenetre : rien
-   d'autre. Pleine largeur : tout appui HORS d'un onglet ou d'un bouton
+   Les onglets des vues ouvertes : rien d'autre (les boutons de la fenetre
+   sont sur la ligne de Jarvitel depuis le 14/12/2026). Pleine largeur : tout appui HORS d'un onglet ou d'un bouton
    deplace la fenetre. Son fond est le « cadre » (teinte du texte a 7 %) ;
    l'onglet actif prend le fond de la page et se fond dans l'ecran ouvert.
    ============================================================ */
@@ -1225,10 +1225,8 @@
   z-index: 90;
   background: color-mix(in srgb, var(--rig-fond) 93%, var(--rig-texte));
 }
-/* Les boutons de la fenetre poussent a droite ; leur marge gauche reste une
-   zone de deplacement meme quand les onglets remplissent la barre. */
-.rig-barre .rig-fenetre { margin-left: auto; padding-left: 40px; align-self: stretch; }
-/* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre, donc apres sa marge de
+/* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre (BoutonsFenetre.tsx, au bout de
+   la ligne de Jarvitel depuis le 14/12/2026, rig-jarvitel.css), donc apres sa marge de
    deplacement ; meme hauteur et meme survol que « Reduire », un ecart de 8 px pour ne pas le viser
    a sa place. Le glyphe est celui de la roue retiree de l'entete de l'accueil. */
 .rig-barre__parametres {

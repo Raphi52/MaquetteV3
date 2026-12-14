@@ -16,8 +16,7 @@ const onglets: OngletBarreVue[] = [
 function rendre(ouverts: OngletBarreVue[] | null = onglets, accueil = false) {
   const geste = vi.fn<(g: GesteIle) => void>()
   const plan = vi.fn()
-  const r = render(<BarreRig onglets={ouverts} finsDeGlisse={0} accueil={accueil} ecranParametres="code-des-parametres"
-                             geste={geste} plan={plan} />)
+  const r = render(<BarreRig onglets={ouverts} finsDeGlisse={0} accueil={accueil} geste={geste} plan={plan} />)
   return {
     ...r, geste, plan,
     gestes: () => geste.mock.calls.map(([g]) => [g.nom, g.valeur]),
@@ -26,10 +25,10 @@ function rendre(ouverts: OngletBarreVue[] | null = onglets, accueil = false) {
 }
 
 describe('BarreRig (la barre du haut, « comme Brave »)', () => {
-  it('la maison, les onglets, le « + » puis « Paramètres » et les boutons de la fenetre', () => {
+  it('la maison, les onglets, le « + » : les boutons de la fenetre sont sur la ligne de Jarvitel', () => {
     const { container } = rendre()
     const barre = container.querySelector('header.rig-barre')!
-    expect(morceaux(barre)).toEqual(['<button>', '<div>', '<button>', '<div>'])
+    expect(morceaux(barre)).toEqual(['<button>', '<div>', '<button>'])
     const maison = barre.firstElementChild!
     expect(maison.getAttribute('title')).toBe('Accueil')
     expect(maison.className).toBe('rig-vonglet rig-vonglet--maison')
@@ -37,20 +36,17 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
     expect(maison.hasAttribute('data-rig-onglet')).toBe(false)
     expect(maison.nextElementSibling!.id).toBe('rig-vonglets')
     expect([...barre.querySelectorAll('.rig-vonglet__titre')].map((t) => t.textContent)).toEqual(['Factures', 'Encaissements'])
-    const fenetre = barre.querySelector('.rig-fenetre')!
-    expect(barre.lastElementChild).toBe(fenetre)
-    expect(fenetre.firstElementChild!.getAttribute('aria-label')).toBe('Paramètres')
-    expect([...fenetre.children].slice(1).map((b) => [b.getAttribute('title'), b.textContent]))
-      .toEqual([['Reduire', '–'], ['Agrandir', '□'], ['Fermer', '✕']])
+    // Remontes sur la ligne de Jarvitel le 14/12/2026 (BarreJarvitel.test.tsx).
+    expect(barre.querySelector('.rig-fenetre, [aria-label="Paramètres"]')).toBeNull()
     // Ce que la barre portait avant le 19/11/2026 n'y est plus.
     expect(barre.textContent).not.toContain('RIG')
     expect(barre.querySelector('select, .rig-profil, .rig-tuiles-panneau')).toBeNull()
   })
 
-  it('sans vue ouverte, la barre garde la maison, le « + » et la fenetre ; Jarvitel vit dans sa barre, au-dessus', () => {
+  it('sans vue ouverte, la barre garde la maison et le « + » ; Jarvitel vit dans sa barre, au-dessus', () => {
     const { container } = rendre(null)
     const barre = container.querySelector('header.rig-barre')!
-    expect(morceaux(barre)).toEqual(['<button>', '<button>', '<div>'])
+    expect(morceaux(barre)).toEqual(['<button>', '<button>'])
     expect(barre.querySelector('#rig-vonglets')).toBeNull()
     expect(barre.textContent).not.toContain('Jarvitel')
   })
@@ -84,31 +80,14 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
     expect(plans()).toEqual([['accueil', undefined]])
   })
 
-  // La roue « Parametres » (demande du 11/12/2026) : depuis n'importe quel ecran, elle ouvre l'ecran par le code que le C# donne
-  // (geste « ouvrirCode » du plan de travail, comme l'aide), sans deplacer la fenetre.
-  it('la roue « Paramètres » ouvre l\'ecran par le code du C#, sans deplacer la fenetre', () => {
-    const { container, gestes, plans } = rendre()
-    const roue = container.querySelector('[aria-label="Paramètres"]')!
-    expect(roue.className).toBe('rig-barre__parametres')
-    expect(roue.getAttribute('title')).toBe('Paramètres : scanners, imprimantes')
-    expect(roue.querySelector('svg')).not.toBeNull()
-    fireEvent.mouseDown(roue)
-    fireEvent.click(roue)
-    expect(gestes()).toEqual([])
-    expect(plans()).toEqual([['ouvrirCode', 'code-des-parametres']])
-  })
-
   it('un appui HORS d\'un onglet ou d\'un bouton deplace la fenetre ; onglets et boutons, non', () => {
     const { container, gestes, plans } = rendre()
     fireEvent.mouseDown(container.querySelector('header.rig-barre')!)
     fireEvent.mouseDown(container.querySelector('#rig-vonglets')!)
-    fireEvent.mouseDown(container.querySelector('.rig-fenetre')!)
     const onglet = container.querySelector('[data-rig-onglet="PROC_FACTURE"]')!
     fireEvent.mouseDown(onglet)
     fireEvent.click(onglet)
-    for (const b of container.querySelectorAll('.rig-fenetre__bouton')) { fireEvent.mouseDown(b); fireEvent.click(b) }
-    expect(gestes()).toEqual([['deplacer', null], ['deplacer', null], ['deplacer', null],
-                              ['reduire', null], ['agrandir', null], ['fermer', null]])
+    expect(gestes()).toEqual([['deplacer', null], ['deplacer', null]])
     expect(plans()).toEqual([['ongletActiver', 'PROC_FACTURE']])
   })
 })

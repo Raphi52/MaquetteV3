@@ -134,13 +134,14 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
       <div className="rig-filet-marque"></div>
       <ThemeRig theme={v.theme} />
       {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
-          l'echange se deplie dessous sans couvrir la fenetre d'un voile. */}
-      {v.barre && <BarreJarvitel ecran={ecranOuvert} geste={geste} />}
+          l'echange se deplie dessous sans couvrir la fenetre d'un voile ; au bout
+          de la ligne, la roue « Paramètres » et les boutons de la fenetre. */}
+      {v.barre && <BarreJarvitel ecran={ecranOuvert} ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} />}
       {/* LA BARRE DES ONGLETS, « comme Brave » : les onglets (glisser pour
           reordonner, hors de la fenetre pour sortir l'onglet sur un autre
-          ecran), puis les boutons de la fenetre. */}
+          ecran). */}
       {v.barre && <BarreRig onglets={v.onglets} finsDeGlisse={v.finsDeGlisse} accueil={!v.proc && !v.dossier}
-                            ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} />}
+                            geste={geste} plan={gestePlan} />}
       {/* Ouverte depuis la barre de l'accueil, la palette est la liste deroulante
           de cette barre : c'est l'accueil qui la dessine. */}
       {v.accueil && <Accueil vue={v.accueil} geste={geste} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}
