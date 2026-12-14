@@ -299,15 +299,15 @@ internal static class Programme
             "Entree sur un ecran du menu l'ouvre");
 
         // --- 12 bis. Ctrl K trouve TOUT le menu par son libelle, pas seulement les ecrans du
-        // plan de travail (Groupes). « Nouvelle instance » et « Mentions en marge » ne sont qu'au
+        // plan de travail (Groupes). « Correction d'instance » et « Mentions en marge » ne sont qu'au
         // menu. Le filtre de profil vaut aussi pour le menu : PROC_XAFF est reserve au
         // judiciaire, donc un login RCS seul ne le trouve pas. Un ecran present dans les deux
         // sources ne sort qu'une fois (« Commandes web »). (Mandataires et Tables de reference, les
         // exemples d'avant, sont retires de la V3 le 03/12/2026.)
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Nouvelle instance");
-        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_XAFF", Libelle: "Nouvelle instance" }),
-            "Ctrl K « Nouvelle instance » trouve l'ecran du menu par son libelle");
+        Agir("paletteTexte", "Correction d'instance");
+        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_XAFF", Libelle: "Correction d'instance" }),
+            "Ctrl K « Correction d'instance » trouve l'ecran du menu par son libelle");
         Agir("paletteTexte", "Mentions en marge");
         Exiger(P().Ecrans.Any(e => e.Code == "PROC_MMA"),
             "Ctrl K « Mentions en marge » trouve l'ecran du menu par son libelle");
@@ -317,17 +317,17 @@ internal static class Programme
         Agir("paletteFermer");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("cmartin")));
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Nouvelle instance");
+        Agir("paletteTexte", "Correction d'instance");
         Exiger(!P().Ecrans.Any(e => e.Code == "PROC_XAFF"),
             "un login RCS seul ne trouve pas un ecran reserve au judiciaire : le filtre du profil vaut pour le menu");
         Agir("paletteFermer");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("rvilain")));
         Agir("paletteOuvrir");
-        Agir("paletteTexte", "Nouvelle instance");
+        Agir("paletteTexte", "Correction d'instance");
         Agir("paletteAller", new { nature = "ecran", cle = "PROC_XAFF" });
         // La palette ouvre un ecran du menu dans son propre ecran, comme le menu.
-        Exiger(plan.Vue().Proc is { Code: "PROC_XAFF", Libelle: "Nouvelle instance" },
-            $"Entree sur « Nouvelle instance » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
+        Exiger(plan.Vue().Proc is { Code: "PROC_XAFF", Libelle: "Correction d'instance" },
+            $"Entree sur « Correction d'instance » l'ouvre dans son propre ecran ({plan.Vue().Proc?.Code})");
 
         // --- 12 ter. Ctrl K trouve le menu par son libelle, et Entree ouvre le premier ecran.
         // fix-ok: Pont/PlanTravail.cs TraitementsPour : les Groupes passaient avant le menu, sans

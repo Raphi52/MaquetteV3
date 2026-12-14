@@ -41,7 +41,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
 | Affaires | Dossier judiciaire | instance, PC ou prevention | `PROC_VJUD` | a venir |
-| Affaires | Nouvelle instance | saisir une affaire judiciaire | `PROC_XAFF` | a venir |
+| Affaires | Correction d'instance | corriger une instance existante | `PROC_XAFF` | a venir |
 | Affaires | Enrolement judiciaire | mettre l'affaire au role | `PROC_CJUD` | dans la V3 |
 | Affaires | Instance judiciaire | corriger une instance | `PROC_MJUD` | a venir |
 | Affaires | Mesure provisoire | inscrire une mesure en instance | `PROC_MESIN` | a venir |

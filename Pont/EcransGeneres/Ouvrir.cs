@@ -12,7 +12,8 @@ public sealed class DomaineOuvrir : IDomaineEcrans
 {
     public IEnumerable<DescripteurEcran> Ecrans() =>
     [
-        // PROC_XAFF (lot 5 du plan « RIG v3 100 % fonctionnel », 26/11/2026) : FICHE, pas Saisie. Malgre son libelle de menu,
+        // PROC_XAFF (lot 5 du plan « RIG v3 100 % fonctionnel », 26/11/2026) : FICHE, pas Saisie. Libelle « Correction
+        // d'instance » depuis le 14/12/2026 (conv-2549) : « Nouvelle instance » faisait croire a une creation, or
         // RIG v2 n'y cree pas d'instance : l'etape d'entree retrouve une instance EXISTANTE par son numero de role
         // (ETP_INSTANCE_RECHERCHE, MetierParamNumMetiers « Instance=JROP, JRIP, JRCT, JRPC, JRREF, JRJC, JRMDE, JRORC »,
         // PROC_XAFF.Designer.cs), la seule etape propre au PROC la corrige (ETP_CORRECT_INSTANCE, obligatoire), et
@@ -22,7 +23,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
         // creation que RIG v2 n'a pas ; IPE et CORDJRCS, eux, creent par l'etape Instance (OPE_INSTANCE.CallPrepSauve).
         new DescripteurEcran
         {
-            Code = "PROC_XAFF", Titre = "Nouvelle instance", Sujet = "instances judiciaires",
+            Code = "PROC_XAFF", Titre = "Correction d'instance", Sujet = "instances judiciaires",
             Forme = FormeEcran.Fiche,
             Recherche = "Rechercher une instance : numéro de rôle, nom courant…",
             // La recherche d'instance de RIG v2 (FormRechercheInstance.cs:425-426).

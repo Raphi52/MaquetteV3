@@ -142,7 +142,7 @@ public static class MenuAccueil
             new("",
             [
                 new("Dossier judiciaire",     "instance, PC ou prevention",         "PROC_VJUD"),
-                new("Nouvelle instance",      "saisir une affaire judiciaire",      "PROC_XAFF"),
+                new("Correction d'instance",  "corriger une instance existante",    "PROC_XAFF"),
                 new("Enrolement judiciaire",  "mettre l'affaire au role",           "PROC_CJUD"),
                 new("Instance judiciaire",    "corriger une instance",              "PROC_MJUD"),
                 new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
