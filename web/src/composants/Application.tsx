@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { Accueil } from './Accueil'
+import { BarreJarvitel } from './BarreJarvitel'
 import { BarreRig } from './BarreRig'
 import { ThemeRig } from './ThemeRig'
 import type { GesteIle } from '../accueil/types'
@@ -114,7 +115,7 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
     return () => { vivant = false }
   }, [barre, gestePlan])
 
-  // SOC-022 CA06 (lot 17) : l'ecran d'ou l'agent signale un defaut (bouton de l'en-tete, Ctrl Maj D).
+  // SOC-022 CA06 (lot 17) : l'ecran d'ou l'agent signale un defaut (bouton de l'en-tete, Ctrl Maj D, barre de Jarvitel).
   const ecranOuvert: EcranOuvert = v.dossier ? { nom: `Page du dossier ${v.dossier.numero}`, code: 'DOSSIER' }
     : v.proc ? { nom: v.proc.libelle, code: v.proc.code }
     : { nom: 'Accueil', code: null }
@@ -132,7 +133,10 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
          style={{ background: 'var(--rig-fond)', color: 'var(--rig-texte)', height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div className="rig-filet-marque"></div>
       <ThemeRig theme={v.theme} />
-      {/* LA BARRE DU HAUT, « comme Brave » : les onglets (glisser pour
+      {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
+          l'echange se deplie dessous sans couvrir la fenetre d'un voile. */}
+      {v.barre && <BarreJarvitel ecran={ecranOuvert} geste={geste} />}
+      {/* LA BARRE DES ONGLETS, « comme Brave » : les onglets (glisser pour
           reordonner, hors de la fenetre pour sortir l'onglet sur un autre
           ecran), puis les boutons de la fenetre. */}
       {v.barre && <BarreRig onglets={v.onglets} finsDeGlisse={v.finsDeGlisse} accueil={!v.proc && !v.dossier}

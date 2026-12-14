@@ -1042,7 +1042,8 @@ body {
 
 /* Hauteur totale du bandeau colle en haut : filet (4) + barre (34) + bordure (1).
    Nommee ici pour que tout ecran plein puisse commencer SOUS la barre au lieu de
-   la recouvrir. Si la hauteur de `.rig-barre` change, elle change ICI aussi. */
+   la recouvrir. Si la hauteur de `.rig-barre` change, elle change ICI aussi.
+   La barre de Jarvitel, au-dessus des onglets, l'agrandit : rig-jarvitel.css. */
 :root { --rig-bandeau-h: 39px; }
 
 .rig-kicker {

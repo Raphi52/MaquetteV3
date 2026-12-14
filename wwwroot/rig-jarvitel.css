@@ -1,0 +1,104 @@
+/* ============================================================
+   BARRE DE JARVITEL, au-dessus des onglets (14/12/2026, conv-2487)
+   Composant : web/src/composants/BarreJarvitel.tsx. Un champ au centre,
+   comme une barre de commande ; le reste de la barre deplace la fenetre,
+   comme la barre des onglets. L'echange se deplie sous le champ, sans voile.
+   ============================================================ */
+
+/* Le bandeau colle en haut grandit de la barre : filet 4 + Jarvitel 37 +
+   onglets 35 (rig-charte.css et rig-accueil.css). Les ecrans pleins
+   (.rig-proc, .rig-vged) commencent a --rig-bandeau-h : ils restent sous les
+   deux barres. Sans barre (fenetre d'un onglet sorti), rien ne change. */
+:root:has(.rig-jarvitel) { --rig-bandeau-h: 76px; }
+
+.rig-jarvitel {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  /* 36 px + la bordure (box-sizing de rig-charte.css). */
+  height: 37px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rig-bord);
+  user-select: none;
+  cursor: default;
+  /* Collee sous le filet, comme la barre des onglets qu'elle pousse d'autant. */
+  position: sticky;
+  top: 4px;
+  /* Au-dessus des ecrans pleins (88, 89) et de la barre des onglets (90) :
+     l'echange deplie passe par-dessus ; sous les voiles des fenetres (92+). */
+  z-index: 91;
+  background: color-mix(in srgb, var(--rig-fond) 93%, var(--rig-texte));
+}
+.rig-jarvitel ~ .rig-barre { top: 41px; }
+
+.rig-jarvitel__zone { position: relative; width: min(640px, 100%); }
+
+.rig-jarvitel__champ {
+  display: flex; align-items: center; gap: 2px;
+  height: 28px;
+  padding: 0 3px;
+  border: 1px solid var(--rig-bord);
+  border-radius: 14px;
+  background: var(--rig-fond);
+  transition: border-color .12s ease;
+}
+.rig-jarvitel__champ:focus-within { border-color: var(--rig-focus); }
+
+.rig-jarvitel__nom {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--rig-accent) 16%, transparent);
+  color: var(--rig-texte);
+  font: 600 12px / 1 var(--rig-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.rig-jarvitel__nom svg { width: 14px; height: 14px; display: block; }
+.rig-jarvitel__nom:hover,
+.rig-jarvitel__nom[aria-expanded="true"] { background: color-mix(in srgb, var(--rig-accent) 30%, transparent); }
+
+.rig-jarvitel__saisie {
+  flex: 1 1 auto; min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0; outline: 0;
+  background: transparent;
+  color: var(--rig-texte);
+  font: 13px / 1 var(--rig-font);
+}
+.rig-jarvitel__saisie::placeholder { color: var(--rig-texte-3); }
+
+.rig-jarvitel__envoyer {
+  width: 26px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--rig-texte-2);
+  cursor: pointer;
+}
+.rig-jarvitel__envoyer svg { width: 14px; height: 14px; display: block; }
+.rig-jarvitel__envoyer:not(:disabled):hover { background: var(--rig-fond-2); color: var(--rig-texte); }
+.rig-jarvitel__envoyer:disabled { opacity: .35; cursor: default; }
+
+.rig-jarvitel__nom:focus-visible,
+.rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+
+/* L'echange, accroche sous le champ et de sa largeur (au moins 420 px). Le
+   cadre est celui des fenetres de RIG (.rig-impression : fond opaque, bord,
+   ombre) ; il defile seul quand l'echange depasse la fenetre. */
+.rig-jarvitel .rig-jarvitel__panneau {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(100%, min(420px, 100vw - 16px));
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
+  user-select: text;
+  cursor: auto;
+}

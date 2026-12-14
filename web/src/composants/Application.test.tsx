@@ -49,7 +49,7 @@ describe('Application : la racine de la page', () => {
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('sombre')
   })
 
-  it('la barre (ses onglets DEDANS, « comme Brave »), puis l\'accueil, l\'ecran et l\'affaire', () => {
+  it('la barre de Jarvitel, la barre (ses onglets DEDANS, « comme Brave »), puis l\'accueil, l\'ecran et l\'affaire', () => {
     const vue = vueApplication({
       barre: true, accueil: vuePlan(),
       onglets: [{ code: 'PROC_FACTURE', libelle: 'Factures', actif: true, detache: false, glisse: false, verbe: null }],
@@ -57,13 +57,14 @@ describe('Application : la racine de la page', () => {
     })
     const { container } = rendre(vue)
     const enfants = [...container.firstElementChild!.children].map((e) => e.tagName.toLowerCase() + '.' + e.className.split(' ')[0])
-    expect(enfants).toEqual(['div.rig-filet-marque', 'header.rig-barre', 'div.rig-accueil', 'div.rig-proc', 'div.rig-vged'])
+    expect(enfants).toEqual(['div.rig-filet-marque', 'div.rig-jarvitel', 'header.rig-barre', 'div.rig-accueil', 'div.rig-proc', 'div.rig-vged'])
     expect(container.querySelector('header.rig-barre > #rig-vonglets')).not.toBeNull()
   })
 
   it('dans la fenetre d\'un onglet sorti : ni barre ni accueil, l\'ecran seul', () => {
     const { container } = rendre(vueApplication({ proc: proc() }))
     expect(container.querySelector('.rig-barre')).toBeNull()
+    expect(container.querySelector('.rig-jarvitel')).toBeNull()
     expect(container.querySelector('.rig-accueil')).toBeNull()
     expect(container.querySelector('.rig-proc')).not.toBeNull()
   })
