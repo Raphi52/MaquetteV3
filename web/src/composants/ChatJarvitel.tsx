@@ -5,11 +5,12 @@
 // charge par Autowin lui-meme, sans rapport ni formulaire. La capture de l'ecran, prise par la barre AVANT que
 // l'echange ne s'ouvre par-dessus, part avec chaque message. Un echange = un fil Autowin, garde jusqu'a la fermeture.
 // Les messages se suivent : un message ecrit pendant que Jarvitel repond attend son tour (Autowin refuserait un
-// second tour dans le meme fil).
+// second tour dans le meme fil). L'echange n'a PAS de champ a lui : chaque message vient de la barre, seule saisie
+// (demande du 14/12/2026, conv-2544).
 
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
-import { PHRASE_AU_PLUS, type EcranOuvert } from './SignalementDefaut'
+import type { EcranOuvert } from './SignalementDefaut'
 
 /** La reponse du pont (Pont/ChatJarvitel.cs, ReponseChat). */
 export interface ReponseChat {
@@ -45,7 +46,6 @@ const RELANCES_AU_PLUS = 3
 export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChatJarvitel) {
   const [messages, setMessages] = useState<Message[]>([])
   const [attente, setAttente] = useState(false)
-  const [saisie, setSaisie] = useState('')
   const [fil, setFil] = useState<string | null>(null)
   const filCourant = useRef<string | null>(null)
   const aEnvoyer = useRef<string[]>([])
@@ -114,13 +114,6 @@ export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChat
     if (l) l.scrollTop = l.scrollHeight
   }, [messages, attente])
 
-  const soumettre = (e: FormEvent) => {
-    e.preventDefault()
-    const texte = saisie
-    setSaisie('')
-    envoyer(texte)
-  }
-
   const premierMessage = messages.findIndex(m => m.de === 'agent')
   return (
     <>
@@ -131,11 +124,6 @@ export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChat
         <button type="button" className="rig-bouton" onClick={fermer}>Fermer</button>
       </div>
       <div ref={liste} className="rig-chat__liste" role="log" aria-label="Échange avec Jarvitel">
-        {messages.length === 0 && !attente && (
-          <div className="rig-chat__msg rig-chat__msg--jarvitel">
-            Bonjour, je suis Jarvitel. Posez-moi une question sur RIG, ou décrivez un problème : je m’en occupe.
-          </div>
-        )}
         {messages.map((m, i) => (
           <Fragment key={i}>
             <div className={'rig-chat__msg rig-chat__msg--' + m.de} role={m.de === 'erreur' ? 'alert' : undefined}>
@@ -146,17 +134,6 @@ export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChat
         ))}
         {attente && <div className="rig-chat__msg rig-chat__msg--attente" role="status">Jarvitel réfléchit… (une à deux minutes)</div>}
       </div>
-      <form className="rig-chat__saisie" onSubmit={soumettre}>
-        <textarea className="rig-saisie-champ__saisie" rows={2} value={saisie} maxLength={PHRASE_AU_PLUS} autoFocus
-                  aria-label="Message à Jarvitel" placeholder="Votre message…"
-                  onChange={e => setSaisie(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
-                    e.preventDefault()
-                    if (!e.repeat) soumettre(e)
-                  }} />
-        <button type="submit" className="rig-bouton rig-bouton--fort" disabled={!saisie.trim()}>Envoyer</button>
-      </form>
     </>
   )
 }

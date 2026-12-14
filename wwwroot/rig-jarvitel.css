@@ -2,10 +2,11 @@
    BARRE DE JARVITEL, au-dessus des onglets (14/12/2026, conv-2487)
    Composant : web/src/composants/BarreJarvitel.tsx. Le champ occupe TOUTE
    la largeur de la barre : en bureau a distance plein ecran, la barre de
-   connexion RDP cache le haut-centre de l'ecran ; le bouton « Jarvitel » et
-   le debut du texte restent visibles a gauche, l'envoi a droite (demande du
-   14/12/2026). Les 8 px de chaque bord deplacent la fenetre, comme la barre
-   des onglets. L'echange se deplie sous le champ, a gauche, sans voile.
+   connexion RDP cache le haut-centre de l'ecran ; le debut du texte reste
+   visible a gauche, l'envoi a droite (demande du 14/12/2026). Le champ est
+   la seule saisie : ni bouton « Jarvitel », ni champ dans l'echange (conv-2544).
+   Les 8 px de chaque bord deplacent la fenetre, comme la barre des onglets.
+   L'echange se deplie sous le champ, sur toute sa largeur, sans voile.
    ============================================================ */
 
 /* Le bandeau colle en haut grandit de la barre : filet 4 + Jarvitel 37 +
@@ -46,27 +47,11 @@
 }
 .rig-jarvitel__champ:focus-within { border-color: var(--rig-focus); }
 
-.rig-jarvitel__nom {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 22px;
-  padding: 0 10px 0 8px;
-  border: 0;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--rig-accent) 16%, transparent);
-  color: var(--rig-texte);
-  font: 600 12px / 1 var(--rig-font);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background .12s ease;
-}
-.rig-jarvitel__nom svg { width: 14px; height: 14px; display: block; }
-.rig-jarvitel__nom:hover,
-.rig-jarvitel__nom[aria-expanded="true"] { background: color-mix(in srgb, var(--rig-accent) 30%, transparent); }
-
 .rig-jarvitel__saisie {
   flex: 1 1 auto; min-width: 0;
   height: 100%;
-  padding: 0 8px;
+  /* Le texte commence apres l'arrondi du champ (rayon 14 px). */
+  padding: 0 8px 0 11px;
   border: 0; outline: 0;
   background: transparent;
   color: var(--rig-texte);
@@ -87,18 +72,17 @@
 .rig-jarvitel__envoyer:not(:disabled):hover { background: var(--rig-fond-2); color: var(--rig-texte); }
 .rig-jarvitel__envoyer:disabled { opacity: .35; cursor: default; }
 
-.rig-jarvitel__nom:focus-visible,
 .rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
-/* L'echange, accroche sous le debut du champ, sous le bouton « Jarvitel »
-   (640 px au plus : le champ fait toute la fenetre). Le cadre est celui des
-   fenetres de RIG (.rig-impression : fond opaque, bord, ombre) ; il defile
-   seul quand l'echange depasse la fenetre. */
+/* L'echange, accroche sous le champ, sur TOUTE sa largeur (demande du
+   14/12/2026, conv-2544). Le cadre est celui des fenetres de RIG
+   (.rig-impression : fond opaque, bord, ombre) ; il defile seul quand
+   l'echange depasse la fenetre. */
 .rig-jarvitel .rig-jarvitel__panneau {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  width: min(640px, 100%);
+  width: 100%;
   max-height: calc(100vh - 56px);
   overflow-y: auto;
   grid-template-columns: minmax(0, 1fr);
@@ -108,7 +92,7 @@
 
 /* LE CHAT (web/src/composants/ChatJarvitel.tsx) : la reponse de Jarvitel a
    gauche, le message de l'agent a droite sur le fond secondaire, comme le fil
-   d'un signalement ; la liste defile seule et la saisie reste en bas. */
+   d'un signalement ; la liste defile seule. La saisie est la barre. */
 .rig-chat__tete { display: flex; align-items: baseline; gap: var(--rig-esp-2); min-width: 0; }
 .rig-chat__tete strong { font-size: 1.2em; }
 .rig-chat__tete .rig-bouton { margin-left: auto; align-self: center; }
@@ -134,5 +118,3 @@
 .rig-chat__msg--attente { justify-self: start; color: var(--rig-texte-3); font-style: italic; }
 .rig-chat__piece { justify-self: end; margin-top: calc(-1 * var(--rig-esp-2)); font-size: var(--rig-fs-dense); color: var(--rig-texte-3); }
 
-.rig-chat__saisie { display: flex; align-items: flex-end; gap: var(--rig-esp-2); }
-.rig-chat__saisie textarea { flex: 1 1 auto; min-width: 0; resize: none; }

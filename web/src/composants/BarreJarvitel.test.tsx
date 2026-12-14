@@ -64,7 +64,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(container.querySelector('.rig-voile')).toBeNull()
   })
 
-  it('les messages suivants restent dans le meme fil Autowin, depuis la barre comme depuis le chat, sans nouvelle capture', async () => {
+  it('les messages suivants partent de la barre, dans le meme fil Autowin, sans nouvelle capture', async () => {
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => CAPTURE,
       'ChatJarvitel.Envoyer': (d: unknown) => repondu('Réponse à « ' + (d as { texte: string }).texte + ' ».'),
@@ -72,13 +72,12 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     const { ecrire } = rendre()
     ecrire('Premier')
     await screen.findByText('Réponse à « Premier ».')
-    ecrire('Depuis la barre')
-    await screen.findByText('Réponse à « Depuis la barre ».')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Message à Jarvitel' }), { target: { value: 'Depuis le chat' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
-    await screen.findByText('Réponse à « Depuis le chat ».')
+    ecrire('Deuxième')
+    await screen.findByText('Réponse à « Deuxième ».')
+    ecrire('Troisième')
+    await screen.findByText('Réponse à « Troisième ».')
     const envois = pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Envoyer').map(([, d]) => d as { fil: string | null, texte: string })
-    expect(envois.map(d => [d.fil, d.texte])).toEqual([[null, 'Premier'], ['conv-42', 'Depuis la barre'], ['conv-42', 'Depuis le chat']])
+    expect(envois.map(d => [d.fil, d.texte])).toEqual([[null, 'Premier'], ['conv-42', 'Deuxième'], ['conv-42', 'Troisième']])
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Capturer')).toHaveLength(1)
     expect(screen.getByText('conv-42')).toBeTruthy()
   })
@@ -129,36 +128,30 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(screen.getByRole('log').textContent).toContain('Bonjour')
   })
 
-  it('un appui hors du champ deplace la fenetre ; dans le champ, le chat ou le bouton, il ne la deplace pas', async () => {
-    installerFauxPont({ 'ChatJarvitel.Capturer': () => null })
-    const { container, geste, saisie } = rendre()
+  it('un appui hors du champ deplace la fenetre ; dans le champ ou le chat, il ne la deplace pas', async () => {
+    installerFauxPont({ 'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => repondu('Oui.') })
+    const { container, geste, saisie, ecrire } = rendre()
     fireEvent.mouseDown(container.querySelector('.rig-jarvitel')!)
     expect(geste.mock.calls.map(([g]) => g)).toEqual([{ nom: 'deplacer', valeur: null }])
     geste.mockClear()
     fireEvent.mouseDown(saisie)
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Jarvitel' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Jarvitel' }))
+    ecrire('Bonjour')
     fireEvent.mouseDown(await screen.findByRole('dialog', { name: 'Jarvitel' }))
     expect(geste).not.toHaveBeenCalled()
   })
 
-  it('le bouton « Jarvitel » ouvre le chat sans rien envoyer, puis le referme ; Echap et « Fermer » le referment aussi', async () => {
-    const pont = installerFauxPont({ 'ChatJarvitel.Capturer': () => null })
-    rendre()
-    const bouton = screen.getByRole('button', { name: 'Jarvitel' })
-    expect(bouton.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(bouton)
-    await screen.findByText(/Bonjour, je suis Jarvitel/)
-    expect(bouton.getAttribute('aria-expanded')).toBe('true')
-    expect(pont.appels.mock.calls.map(([nom]) => nom)).toEqual(['ChatJarvitel.Capturer'])
-    fireEvent.click(bouton)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(bouton)
-    await screen.findByRole('textbox', { name: 'Message à Jarvitel' })
+  it('une seule barre de saisie : ni bouton « Jarvitel » ni second champ dans l\'echange ; Echap et « Fermer » le referment', async () => {
+    installerFauxPont({ 'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => repondu('Oui.') })
+    const { saisie, ecrire } = rendre()
+    expect(screen.queryByRole('button', { name: 'Jarvitel' })).toBeNull()
+    ecrire('Bonjour')
+    await screen.findByText('Oui.')
+    expect(screen.getAllByRole('textbox')).toEqual([saisie])
+    expect(screen.queryByRole('button', { name: 'Envoyer' })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(bouton)
-    await screen.findByRole('textbox', { name: 'Message à Jarvitel' })
+    ecrire('Encore')
+    await screen.findByText('Oui.')
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
