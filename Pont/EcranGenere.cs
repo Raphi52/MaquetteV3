@@ -81,12 +81,23 @@ public static partial class EcranGenere
         => GesteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, new GesteEcran(type, ids, valeurs) { Nom = nom, Verifier = true });
 
     /// <summary>Le geste <paramref name="type"/> PAR LOT : une ligne de la grille par objet, les valeurs <paramref name="communes"/> saisies une
-    /// fois, celles de chaque ligne ; « Vérifier » si <paramref name="verifier"/>. Le resultat de chaque ligne (<see cref="LotAsync"/>).</summary>
+    /// fois, celles de chaque ligne ; « Vérifier » si <paramref name="verifier"/>. <paramref name="identifiant"/> : celui du lot que l'ecran tient
+    /// d'un envoi a l'autre (une ligne corrigee puis revalidee reste du lot, SaisieParLot.tsx ; null : un lot neuf) ; <paramref name="fin"/> : cet
+    /// envoi ferme le lot (<see cref="LotGestes.Fin"/>). Le resultat de chaque ligne (<see cref="LotAsync"/>).</summary>
     [JSInvokable("EcranGenere.Lot")]
     public static Task<ResultatLot> Lot(string code, string groupe, TypeGeste type, string? nom, Dictionary<string, string> communes,
-                                        LigneLot[] lignes, bool verifier)
+                                        LigneLot[] lignes, bool verifier, string? identifiant, bool fin)
         => LotAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe,
-                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier, Identifiant = Guid.NewGuid().ToString("N") });
+                    new LotGestes(type, communes, lignes) { Nom = nom, Verifier = verifier, Identifiant = IdentifiantLot(identifiant), Fin = fin });
+
+    // fix-ok: correction (lot 52 du plan-0b5d53ce, 12/12/2026, refus du chef) -- cause lue : ici, Guid.NewGuid() a CHAQUE clic sur « Valider le lot » ;
+    // une ligne rouge corrigee puis revalidee recevait un autre identifiant, donc une autre demande mere et des frais jamais factures (D2634600047,
+    // copie de dev). L'identifiant vient de l'ecran ; un identifiant illisible (vide, trop long, autre chose que lettres, chiffres et tirets) en
+    // fait un neuf, comme avant.
+    /// <summary>L'identifiant de lot que l'ecran envoie, s'il est lisible (1 a 64 lettres, chiffres ou tirets) ; sinon un neuf.</summary>
+    internal static string IdentifiantLot(string? identifiant)
+        => identifiant is { Length: > 0 and <= 64 } && identifiant.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? identifiant : Guid.NewGuid().ToString("N");
 
     /// <summary>
     /// Joue <paramref name="lot"/> pour la procedure de l'ecran (lot 2 du plan-0b5d53ce) : le serveur joue l'ecrivain de la saisie unitaire
@@ -109,7 +120,10 @@ public static partial class EcranGenere
         var rendues = new List<ResultatLigneLot>(lot.Lignes.Length);
         for (var debut = 0; debut < lot.Lignes.Length; debut += LotGestes.Plafond)
         {
-            var paquet = lot with { Lignes = lot.Lignes[debut..Math.Min(debut + LotGestes.Plafond, lot.Lignes.Length)] };
+            var fin = Math.Min(debut + LotGestes.Plafond, lot.Lignes.Length);
+            // Seul le DERNIER paquet ferme le lot, et seulement si toutes les lignes des paquets d'avant sont ecrites (GesteEcran.FinDuLot).
+            var ferme = lot.Fin && fin == lot.Lignes.Length && rendues.All(r => lot.Verifier ? r.Resultat.ControlesPasses : r.Resultat.Fait);
+            var paquet = lot with { Lignes = lot.Lignes[debut..fin], Fin = ferme };
             var restantes = lot.Lignes[debut..];
             try
             {

@@ -1,0 +1,6 @@
+# Les recherches de LecteurProvisionsClients sur PROC_TROPPERCU.sql : la période de création de la demande. Le 10/03/2020 seul : la provision enregistrée ;
+# jumeau écarté : celle du 09/03/2020.
+critere: Du = 10/03/2020
+critere: Au = 10/03/2020
+lignes:
+Provision de L45CPA | compte 41145001 · 250,00 € · L45CH n° 0045001 · le 10/03/2020 | Comptes standard | Validee | [0,1]

@@ -112,7 +112,7 @@ FNIGBANC David | jugement du {J-20} · à envoyer au FNIG | Modification | EnCou
 FNIGBANC Chloé | jugement du {J-25} · à envoyer au FNIG | Ajout | EnCours | [0,1]
 FNIGBANC Bruno | jugement du {J-28} · envoyée le {J-2} | Ajout | Validee | [0,1,3]
 FNIGBANC Alice | jugement du {J-30} · interdiction jusqu'au {A+5} · FNIG ALPHA SARL et 1 autre(s) · envoyée le {J-3} | Ajout | Validee | [0,1,2,3]
-controle: SELECT CFNIG_TYPE_DEMANDE_FNIG + '/' + CFNIG_ETAT_FNIG + '/' + COALESCE(CONVERT(varchar(10), CFNIG_DATE_ENVOI, 112), 'sans envoi') + '/[' + CFNIG_ERREUR_ENVOI_FNIG + ']' FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 2600310 => Desactivation/AEnvoyer/sans envoi/[]
+controle: SELECT CFNIG_TYPE_DEMANDE_FNIG + '/' + CFNIG_ETAT_FNIG + '/' + COALESCE(CONVERT(varchar(10), CFNIG_DATE_ENVOI, 112), 'sans envoi') + '/[' + ISNULL(CFNIG_ERREUR_ENVOI_FNIG, 'NULL') + ']' FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 2600310 => Desactivation/AEnvoyer/sans envoi/[NULL]
 controle: SELECT CFNIG_ID_FNIG + '/' + CONVERT(varchar(10), CFNIG_ID_CSRJD) + '/' + CFNIG_SANCTION + '/' + CFNIG_RAISON_ANNULATION FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 2600310 => FNIG0300301/300391/Interdiction de gerer/Interdiction levée en appel
 controle: SELECT CASE WHEN f.CFNIG_UTILISATEUR = c.CompteWindows + ' : ' + c.Nom + ' ' + c.Prenom AND f.CFNIG_ID_UTLST = c.IdV2 THEN 'agent' ELSE f.CFNIG_UTILISATEUR END FROM v2.CASIER_JUDICIAIRE_FNIG AS f CROSS JOIN soc.Compte AS c WHERE f.CFNIG_ID_CFNIG = 2600310 AND c.CompteWindows = 'banc.ecrans' => agent
 controle: SELECT CASE WHEN CFNIG_DATE_CREATION > DATEADD(DAY, -1, GETDATE()) THEN 'du jour' ELSE 'ancienne' END FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 2600310 => du jour
@@ -120,3 +120,96 @@ controle: SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE_FNIG_ENTREPRISE WHERE CFNET_
 controle: SELECT CFNIG_TYPE_DEMANDE_FNIG + '/' + CFNIG_ETAT_FNIG + '/' + COALESCE(CONVERT(varchar(10), CFNIG_ID_CSRJD), 'sans casier') + '/' + CFNIG_RAISON_ANNULATION FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 2600311 => Desactivation/AEnvoyer/sans casier/Interdiction levée en appel
 controle: SELECT CFNIG_TYPE_DEMANDE_FNIG + '/' + CFNIG_ETAT_FNIG + '/' + ISNULL(CFNIG_RAISON_ANNULATION, 'sans raison') FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 300301 => Ajout/Envoye/sans raison
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Demandes FNIG' AND Famille = 'demande' AND Verbe = 'a cree' => 2
+---
+# « MODIFIER » PUIS « VALIDER » (lot 55 du plan-0b5d53ce, 12/12/2026 ; OPE_EDITION.cs:35-42, :214-251, :315-320) : les champs saisis
+# remplacent ceux de la demande (vide : inchangé), la même demande repasse « à envoyer », son erreur vidée, au nom de l'utilisateur choisi.
+# Refus : 300304 est « à envoyer » (ni envoyée ni en erreur : EstModificationPossible). Jumeau accepté : bloc F5 (300302, envoyée).
+geste: Agir Modifier
+ids: 300304
+valeur: Sanction = Interdiction de gérer pour cinq ans
+resultat: refuse
+message: La demande n° 300304 (FNIGBANC David) n'est ni envoyée ni en erreur : RIG v2 ne modifie qu'une demande envoyée au FNIG ou en erreur.
+erreur: ligne 300304 = La demande n° 300304 (FNIGBANC David) n'est ni envoyée ni en erreur : RIG v2 ne modifie qu'une demande envoyée au FNIG ou en erreur.
+---
+# F1. Refus : 300302 est rattachée à un casier du greffe -- RIG v2 laisse la personne en lecture (OPE_EDITION_PERSONNE.cs:103) : « Nom »
+# en rouge. Jumeau accepté : bloc F6 (2600307, saisie à la main, son nom d'usage modifié).
+geste: Agir Modifier
+ids: 300302
+valeur: Nom = FNIGMODIF
+resultat: refuse
+message: La demande n° 300302 est rattachée à un casier du greffe : RIG v2 n'y ouvre pas « Nom » en modification.
+erreur: Nom = La demande n° 300302 est rattachée à un casier du greffe : RIG v2 n'y ouvre pas « Nom » en modification.
+---
+# F2. Refus : la sanction seule modifiée, 300302 débute toujours la VEILLE de son jugement (DoVerifier, OPE_EDITION_JUGEMENT.cs:215-219)
+# -- « Début de Sanction » en rouge, au mot près. Jumeau accepté : bloc F5 (le début corrigé).
+geste: Agir Modifier
+ids: 300302
+valeur: Sanction = Interdiction de gérer pour cinq ans
+resultat: refuse
+message: La date de début d'interdiction ne peut pas être inférieur à la date du jugement
+erreur: Début de Sanction = La date de début d'interdiction ne peut pas être inférieur à la date du jugement
+---
+# F3. Refus : 300302 n'a pas de fin de sanction, exigée pour une demande rattachée à un casier (ult_txtDateFinInterdiction.MetierObligatoire,
+# OPE_EDITION_JUGEMENT.Designer.cs:153) : « Fin de Sanction » en rouge. Jumeau accepté : bloc F5 (la fin saisie).
+geste: Agir Modifier
+ids: 300302
+valeur: Type de Sanction = IG
+valeur: Jugement = 2026-11-02
+valeur: Sanction = Interdiction de gérer pour cinq ans
+valeur: Début de Sanction = 2026-11-02
+resultat: refuse
+message: « Fin de Sanction » est obligatoire.
+erreur: Fin de Sanction = « Fin de Sanction » est obligatoire.
+---
+# F4. Refus : 300302 n'a pas d'utilisateur à l'origine de la demande (CFNIG_ID_UTLST vide) et aucun n'est choisi -- le combo est exigé
+# (OPE_EDITION_DEMANDE.Designer.cs:93). Jumeau accepté : bloc F5 (banc.ecrans choisi).
+geste: Agir Modifier
+ids: 300302
+valeur: Type de Sanction = IG
+valeur: Jugement = 2026-11-02
+valeur: Sanction = Interdiction de gérer pour cinq ans
+valeur: Début de Sanction = 2026-11-02
+valeur: Fin de Sanction = 2031-11-02
+resultat: refuse
+message: « Utilisateur à l'origine de la demande » est obligatoire.
+erreur: Utilisateur à l'origine de la demande = « Utilisateur à l'origine de la demande » est obligatoire.
+---
+# F5. Modifiée puis validée : 300302, envoyée, devient une demande de MODIFICATION (_Modifier, l. 316-318) à envoyer, son erreur vide, ses
+# dates, sa sanction et son type remplacés, au nom de banc.ecrans (NomUtilisateurFnig, IdV2) ; la même demande, pas une copie.
+geste: Agir Modifier
+ids: 300302
+valeur: Utilisateur à l'origine de la demande = banc.ecrans
+valeur: Type de Sanction = IG
+valeur: Jugement = 2026-11-02
+valeur: Sanction = Interdiction de gérer pour cinq ans
+valeur: Début de Sanction = 2026-11-02
+valeur: Fin de Sanction = 2031-11-02
+resultat: fait
+message: Demande FNIG n° 300302 (FNIGBANC Bruno) modifiée (demande de modification), à envoyer : le traitement de fond de RIG v2 l'envoie au FNIG. Rien n'est envoyé d'ici.
+controle: SELECT CONCAT(CFNIG_TYPE_DEMANDE_FNIG, '/', CFNIG_ETAT_FNIG, '/[', ISNULL(CFNIG_ERREUR_ENVOI_FNIG, 'NULL'), ']/', CFNIG_TYPE_PROHIBITION, '/', CONVERT(varchar(8), CFNIG_DATE_JUGEMENT, 112), '/', CONVERT(varchar(8), CFNIG_DATE_DEBUT_INTERDICTION, 112), '/', CONVERT(varchar(8), CFNIG_DATE_FIN_INTERDICTION, 112), '/', CFNIG_SANCTION) FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 300302 => Modification/AEnvoyer/[NULL]/IG/20261102/20261102/20311102/Interdiction de gérer pour cinq ans
+controle: SELECT CASE WHEN f.CFNIG_UTILISATEUR = c.CompteWindows + ' : ' + c.Nom + ' ' + c.Prenom AND f.CFNIG_ID_UTLST = c.IdV2 THEN 'agent' ELSE f.CFNIG_UTILISATEUR END FROM v2.CASIER_JUDICIAIRE_FNIG AS f CROSS JOIN soc.Compte AS c WHERE f.CFNIG_ID_CFNIG = 300302 AND c.CompteWindows = 'banc.ecrans' => agent
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Demandes FNIG' AND Famille = 'demande' AND Objet = 'la demande FNIG n° 300302 (FNIGBANC Bruno)' AND Verbe = 'a modifie' => 1
+---
+# F6. Une demande saisie à la main (2600307, autre juridiction, sans fin) : « Fin de Sanction » ne s'y saisit pas -- RIG v2 ne la montre
+# pas (OPE_EDITION_JUGEMENT.cs:99), il la calcule du début et de la durée : en rouge. Jumeau accepté : bloc F7 (la durée).
+geste: Agir Modifier
+ids: 2600307
+valeur: Fin de Sanction = 2030-01-01
+resultat: refuse
+message: La demande n° 2600307 est saisie à la main (autre juridiction) : RIG v2 n'y montre pas « Fin de Sanction », calculée du début et de la durée.
+erreur: Fin de Sanction = La demande n° 2600307 est saisie à la main (autre juridiction) : RIG v2 n'y montre pas « Fin de Sanction », calculée du début et de la durée.
+---
+# F7. Modifiée puis validée : 2600307, saisie à la main, sa durée portée à 4 ans -- la fin devient le début plus 4 ans (_RensignerDateFin,
+# l. 308-312) --, sa juridiction, sa personne (nom d'usage, naissance) et sa sanction saisies (exigées pour une demande saisie à la main).
+geste: Agir Modifier
+ids: 2600307
+valeur: Utilisateur à l'origine de la demande = banc.ecrans
+valeur: Juridiction ayant prononcé la mesure = Tribunal de commerce de Lyon
+valeur: Type de Sanction = FP
+valeur: Sanction = Faillite personnelle pour quatre ans
+valeur: Durée de Sanction (En année) = 4
+valeur: Nom d'usage = FNIGUSAGE
+valeur: Date de naissance = 1975-03-02
+resultat: fait
+message: Demande FNIG n° 2600307 (FNIGBANC Jules) modifiée (demande de modification), à envoyer : le traitement de fond de RIG v2 l'envoie au FNIG. Rien n'est envoyé d'ici.
+controle: SELECT CONCAT(CFNIG_TYPE_DEMANDE_FNIG, '/', CFNIG_ETAT_FNIG, '/', CFNIG_TYPE_PROHIBITION, '/', DATEDIFF(YEAR, CFNIG_DATE_DEBUT_INTERDICTION, CFNIG_DATE_FIN_INTERDICTION), '/', CFNIG_JURIDICTION, '/', CFNIG_NOM, '/', CFNIG_NOM_USAGE, '/', CONVERT(varchar(8), CFNIG_DATE_NAISSANCE, 112)) FROM v2.CASIER_JUDICIAIRE_FNIG WHERE CFNIG_ID_CFNIG = 2600307 => Modification/AEnvoyer/FP/4/Tribunal de commerce de Lyon/FNIGBANC/FNIGUSAGE/19750302

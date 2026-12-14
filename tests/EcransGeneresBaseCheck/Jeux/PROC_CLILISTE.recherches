@@ -1,0 +1,69 @@
+# « Liste des clients » (LecteurListeClientsExpresso, PROC_CLILISTE, lot 40) : les lignes de l'état selon les critères de frmEditionListeClient.frm
+# (m_PreparerCritere :737-821 ; avec adresse, m_RemplirCrystal :825-994). Les clients : PROC_CLILISTE.sql (groupes L40A et L40B, propres au jeu :
+# chaque bloc les nomme, pour ne voir que ces clients). Ligne : nom | compte · abrégé · libellé du groupe · [en sommeil] · adresse | type | état
+# | valeurs: compte ; abrégé ; nom ; groupe ; adresse ; code postal ; localité.
+
+# 1. Les critères de la fenêtre à l'ouverture (Form_Load :619-622) : Actif (statut <> 'S'), Standard, tri par compte, avec adresse.
+#    Avec adresse : une ligne PAR ADRESSE (L40STD1 en a deux), et seuls les clients qui en ont une (L40NOAD, sans adresse, n'y est pas : jointure
+#    interne CLIENT_ADRESSE, :889). Le bloqué L40BLQ (statut B) est « Actif » (le SQL de RIG v2 : <> 'S') et vient en tête (compte 41140000).
+#    Hors liste : L40SOM (en sommeil), L40PC (compte PC), L40WEB (compte WEB), L40DIV (client divers), L40NOGR (groupe ZZ40, non demandé).
+#    Une adresse sans code postal (L40BLQ) ne garde pas deux espaces.
+critere: Groupes de clients = L40A, L40B
+lignes:
+LISTE BLOQUE | compte 41140000 · abrégé L40BLQ · GROUPE LISTE B · 8 COURS SUD MARSEILLE | Standard | Validee | [] | valeurs: 41140000 ; L40BLQ ; LISTE BLOQUE ; GROUPE LISTE B ; 8 COURS SUD ;  ; MARSEILLE
+LISTE ALPHA | compte 41140001 · abrégé L40STD1 · GROUPE LISTE A · 1 RUE DES LILAS 75001 PARIS | Standard | Validee | [] | valeurs: 41140001 ; L40STD1 ; LISTE ALPHA ; GROUPE LISTE A ; 1 RUE DES LILAS ; 75001 ; PARIS
+LISTE ALPHA | compte 41140001 · abrégé L40STD1 · GROUPE LISTE A · TOQUE C 40 75004 PARIS | Standard | Validee | [] | valeurs: 41140001 ; L40STD1 ; LISTE ALPHA ; GROUPE LISTE A ; TOQUE C 40 ; 75004 ; PARIS
+LISTE BETA | compte 41140002 · abrégé L40STD2 · GROUPE LISTE A · 2 AVENUE FOCH 69001 LYON | Standard | Validee | [] | valeurs: 41140002 ; L40STD2 ; LISTE BETA ; GROUPE LISTE A ; 2 AVENUE FOCH ; 69001 ; LYON
+
+---
+# 2. Jumeau du bloc 1, « Sans adresse » : une ligne par client, L40NOAD (sans adresse) entre.
+critere: Groupes de clients = L40A, L40B
+critere: Type d'édition = Sans adresse
+lignes:
+LISTE BLOQUE | compte 41140000 · abrégé L40BLQ · GROUPE LISTE B | Standard | Validee | []
+LISTE ALPHA | compte 41140001 · abrégé L40STD1 · GROUPE LISTE A | Standard | Validee | []
+LISTE BETA | compte 41140002 · abrégé L40STD2 · GROUPE LISTE A | Standard | Validee | []
+LISTE SANS ADRESSE | compte 41140006 · abrégé L40NOAD · GROUPE LISTE A | Standard | Validee | []
+
+---
+# 3. Jumeau du statut : « En sommeil » seul (CLIEN_STATUT = 'S', :753) : L40SOM seul, état EnCours (« En sommeil »).
+critere: Groupes de clients = L40A, L40B
+critere: Statut = En sommeil
+lignes:
+LISTE SOMMEIL | compte 41140003 · abrégé L40SOM · GROUPE LISTE A · en sommeil · 3 QUAI EST 33000 BORDEAUX | Standard | EnCours | [] | valeurs: 41140003 ; L40SOM ; LISTE SOMMEIL ; GROUPE LISTE A ; 3 QUAI EST ; 33000 ; BORDEAUX
+
+---
+# 4. Jumeau du type : « PC et WEB » sans adresse (CLIEN_IS_COMPTE_PC=1 OR CLIEN_IS_COMPTE_WEB=1, :772) : L40PC et L40WEB ; tri par NOM (:795).
+critere: Groupes de clients = L40A, L40B
+critere: Type de clients = PC et WEB
+critere: Type d'édition = Sans adresse
+critere: Tri = Nom
+lignes:
+LISTE PC | compte 41140004 · abrégé L40PC · GROUPE LISTE B | Compte PC | Validee | []
+LISTE WEB | compte 41140005 · abrégé L40WEB · GROUPE LISTE B | Compte WEB | Validee | []
+
+---
+# 5. Le tri par GROUPE puis abrégé (:799), tous statuts, sans adresse : L40A (L40NOAD, L40SOM, L40STD1, L40STD2) puis L40B (L40BLQ).
+critere: Groupes de clients = L40A, L40B
+critere: Statut = Actif et en sommeil
+critere: Type d'édition = Sans adresse
+critere: Tri = Groupe
+lignes:
+LISTE SANS ADRESSE | compte 41140006 · abrégé L40NOAD · GROUPE LISTE A | Standard | Validee | []
+LISTE SOMMEIL | compte 41140003 · abrégé L40SOM · GROUPE LISTE A · en sommeil | Standard | EnCours | []
+LISTE ALPHA | compte 41140001 · abrégé L40STD1 · GROUPE LISTE A | Standard | Validee | []
+LISTE BETA | compte 41140002 · abrégé L40STD2 · GROUPE LISTE A | Standard | Validee | []
+LISTE BLOQUE | compte 41140000 · abrégé L40BLQ · GROUPE LISTE B | Standard | Validee | []
+
+---
+# 6. Un groupe absent du référentiel (ZZ40, celui de L40NOGR) : CLIENT_GROUPE_REF INNER JOIN CLIENT (:719) -- aucune ligne. Jumeau : bloc 2 (L40A).
+critere: Groupes de clients = ZZ40
+critere: Type d'édition = Sans adresse
+lignes:
+
+---
+# 7. Le texte de la recherche (abrégé, nom ou compte) réduit la liste : « BETA » ne garde que L40STD2. Jumeau : bloc 1 (sans texte, quatre lignes).
+texte: BETA
+critere: Groupes de clients = L40A, L40B
+lignes:
+LISTE BETA | compte 41140002 · abrégé L40STD2 · GROUPE LISTE A · 2 AVENUE FOCH 69001 LYON | Standard | Validee | []

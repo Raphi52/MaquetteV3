@@ -1,0 +1,453 @@
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
+using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
+
+namespace RigV3.Serveur.Socle.EcransGeneres;
+
+internal sealed partial class EcrivainImmatriculation
+{
+    /// <summary>
+    /// « Immatriculation secondaire d'une société » (PROC_IMMATSEC) : « Valider la formalité » d'une immatriculation SECONDAIRE de société commerciale
+    /// (processus B2 de RIG v2, MODELE_PROCESSUS 967, catégorie 847, CTGR_CREATION_DOSSIER 1 : le dossier naît de la formalité) -- une société
+    /// immatriculée dans un autre greffe ouvre un établissement secondaire dans le ressort -- depuis une demande reçue ou comme une formalité neuve du
+    /// guichet ; sa réclamation, sa mise en attente et son refus. Plan-0b5d53ce, lot 34 (10/12/2026). Classe imbriquée de EcrivainImmatriculation :
+    /// elle en reprend les contrôles (SIREN, forme juridique, adresses), la demande reçue, la réponse à une réclamation et la décision (DeciderAsync),
+    /// sous le code B2. La transformation d'une B2 en immatriculation principale (MB2B1) est une variante du transfert de l'écran « Immatriculation
+    /// d'une société » (EcrivainImmatriculation.JouerAsync, case « Transformation d'une immatriculation secondaire du greffe »).
+    ///
+    /// SOURCE (ancien RIG) : les 28 étapes du modèle 967 (1GDMN1, 1CLIENTN, 1RBC, 2RIPM_1 obligatoire, ETB_SIEGE2, ETB_PCPEC, 2RMOB_1, 4R1, 4RBOD,
+    /// 4RNOT_XML, 5RCR_1, 9RMJ01, 9RMJ21, 9INF_RIS, RCSIMPMS1, REJETRCS, RCSIMPMSR1...) et ce qu'une B2 VALIDEE a écrit, table par table, relevés dans
+    /// RIG_DEV le 09/12/2026 par le chef conv-687 (script lot34\q-b2-rigdev.sql, sortie q-b2-rigdev.txt) : la demande 7029120 (D2608300552, NOW
+    /// CONNECTED J00227779915, dossier 214673, action 1549749, facture 26-019153) et le profil des 371 B2 validées depuis 2025. Les annonces BODACC :
+    /// VB6\Bin Ult\ULT_CPETIOT\ULT_GERBODIMR.cls:505-506 -- la colonne du type BODACC d'un évènement se construit sur le type RCS du dossier
+    /// (« R_CODEEVENEM_BODACC_P » & TypeInscrit & Right(TypeRCS, 1), soit CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_PM2 pour un B2, _PM2_AP après une
+    /// annonce préalable) -- et :529-531 -- un évènement sans type est retiré, sans aucun type pas d'annonce. La facture d'une modification B2 (pas
+    /// de cette formalité) : ULT_EHEURTIER\ULT_EHEURTIER_AP\ULT_PM2TYPFACT.cls:99-166.
+    ///
+    /// CE QUE « Valider la formalité » CONTROLE (avant toute écriture ; un refus met le champ en rouge, toutes les erreurs à la fois) :
+    ///   1. la demande, si un numéro est saisi : une B2 du greffe, ni validée, ni refusée, ni supprimée ; la date d'arrivée, pas après le jour ;
+    ///   2. le SIREN (ULT_G1SIR02.cls:61-125) et qu'aucun dossier du greffe ne le porte (un établissement de plus d'une société déjà immatriculée ici
+    ///      est une modification) ; la date d'immatriculation, pas après le jour ;
+    ///   3. l'entreprise (2RIPM_1, obligatoire) : dénomination et forme juridique, la forme connue de FORME_JURIDIQUE_UTI ;
+    ///   4. l'immatriculation principale (ETB_SIEGE2 : le siège hors ressort HRM) : le greffe sur quatre chiffres, autre que celui de la base, et
+    ///      l'adresse du siège (voie, code postal sur cinq chiffres, commune) ;
+    ///   5. l'établissement secondaire (ETB_PCPEC) : son adresse complète, la date de début d'activité (sans borne : 23/04/2026 pour la B2 validée
+    ///      le 24/03/2026) ; l'activité déclarée ;
+    ///   6. le client à facturer (1CLIENTN, obligatoire) et la facture (FacturationV2.PreparerAsync).
+    ///
+    /// CE QUE LA VALIDATION ECRIT (9RMJ01), au mot près de la demande 7029120 :
+    ///   - les numéros : d'arrivée RA1 (celui de l'action de la demande reçue, sinon nouveau), de gestion RGB (type B2 : 2026B00882), chronologique
+    ///     RC1 (F26/009789) ; ni dépôt (0 des 371 B2 validées depuis 2025), ni casier judiciaire, ni dirigeant (2 dirigeants pour 371 B2) ;
+    ///   - l'ENTREPRISE (SIREN, PM, dénomination, forme, sigle, NAF, état 3, au siège hors ressort) ; le DOSSIER (type B2, motif 5 -- 369 des 371 --,
+    ///     état 1, état info 1, VAX 0101, sans date de première immatriculation) ; l'INSCRIT PM (dénomination, sigle, forme, associé unique, BODACC à
+    ///     publier ; ni durée, ni clôture, ni capital : INSCRIT_PM 136474) ;
+    ///   - le siège hors ressort HRM (rang 1, catégorie S, sans état CFE, au greffe de l'immatriculation principale, sans action : 369 sur 371) et
+    ///     l'établissement secondaire EC (rang 1, catégorie ES, état CFE O, création C, exploitation D, sans NIC, au greffe, lié à l'action, avec son
+    ///     activité : 274 des 371 EC sont créés par l'action) ;
+    ///   - l'ACTION B2, son inscription S (secondaire, envoi INPI), ses évènements ISCRB « Immatriculation secondaire du <début> » (non objet du dépôt)
+    ///     puis OETSC « Ouverture d'un nouvel éts établissement (création) du <début> » (objet du dépôt), et leurs mentions (non diffusables, numéro =
+    ///     le chronologique) -- 304 ISCRB et 275 OETSC sur 371 ;
+    ///   - la DEMANDE validée (V, dossier, action, numéro indicatif = le numéro de gestion, numéros « chrono- » : « F26/009789- ») ;
+    ///   - la FACTURE (RCSIMPMS1) : le titre 21-RCIPM « PM <dénomination> », l'immatriculation secondaire 21-40, la mise à jour des renseignements
+    ///     21-47 et la notification 21-49 au greffe principal (347 des 347 B2 validées et facturées depuis 2025, aux codes 24- et 26- de la période) ;
+    ///     les frais des réclamations (21-RCREJ et sa composition, 80 sur 347) ;
+    ///   - les éditions (RIG_DEV, 371 B2) : EFORMA1_1_IMP (rang 1, différée), FACT_3_IMP (rang 2), KBISXML_1_PDF (rang 4, quatre exemplaires) et la
+    ///     notification ANOTIF_1_IMP au greffe de l'immatriculation principale (rang 6, non différée, règle NOTIF_IG : 368 sur 370) ;
+    ///   - l'annonce BODACC selon la règle de RIG v2 (ULT_GERBODIMR.cls:505, :529-531), LUE à la validation (AnnoncesB2Async) : ISCRB et OETSC
+    ///     n'ont pas de type pour un dossier B2 (R_CODEEVENEM_BODACC_PM2 et _PM2_AP vides dans la copie de RIG_DEV, 10/12/2026), donc pas
+    ///     d'annonce -- 0 pour 7029120 ; un greffe dont la table leur en donne un voit « Origine du fonds » en rouge : la V3 n'écrit pas cette
+    ///     annonce-là d'une B2, elle ne la tait pas.
+    ///
+    /// LA RECLAMATION, LA MISE EN ATTENTE ET LE REFUS : ceux d'une B1_C (DeciderAsync), sous le code B2 ; le refus facture le titre RCRET avec sa
+    /// composition (24-RCRET, 24-1, 806 et 24-9 : 45, 43, 46 et 33 des 46 B2 refusées depuis 2025), après les frais des réclamations ; ses lettres
+    /// sont celles d'une B1_C (ARECLAREJ_9_IMP, ARECLARET_23/22/24_IMP, FACT_3_IMP rang 8, ILRARRET_1_IMP rang 9 : 49 refus B2 depuis 2025).
+    ///
+    /// PAR LOT : la route /lots joue chaque ligne par ce même écrivain (une ligne, une B2, résultat ligne par ligne). L'écran ne déclare pas de champ
+    /// de reprise : la saisie que le guichet unique pose dans une B2 (v2.ULT) n'a pas été relevée -- aucune B2 ouverte avec sa saisie dans RIG_DEV ni
+    /// dans la copie de dev (requête lot34\q11.sql du 10/12/2026) ; chaque ligne porte donc ses champs obligatoires.
+    ///
+    /// NON REPRIS (nommés, le message du geste les répète) : l'immatriculation secondaire par ACHAT (ISACB/OETSA, 15 des 371 : la mutation du fonds,
+    /// son annonce BODACC A0004 et sa taxe) ou par LOCATION-GÉRANCE (ISLGB/OETSL, 15 + 19) et celle d'un ÉTABLISSEMENT PRINCIPAL dont le siège est
+    /// ailleurs (IEPCB/IEPAB/IEPLG, ESM, 37) -- refusées par leur nom à « Origine du fonds ». Les 43 annonces des 371 B2 validées de RIG_DEV
+    /// viennent de ces cas-là, par le type BODACC B2 de leurs évènements (CODE_EVENEMENT_RCS, copie de RIG_DEV du 04/12/2026) : B0003
+    /// « Modification diverses PM » ×24 = le type PM2 d'IEPCB (19) et d'IEPLG (5), l'établissement principal ; A0004 « Achat ou immat par achat
+    /// PM » ×16 = celui d'ISACB, OETSA et IEPAB, l'achat ; A0023 « Confirmatif immat achat » ×3 = le PM2_AP d'IEPAB, l'achat après une annonce
+    /// préalable (28 actions d'achat pour 19 annonces : le lien annonce par annonce n'est pas relevé dans RIG_DEV). ISLGB et OETSL, la
+    /// location-gérance, n'ont pas de type : pas d'annonce. L'article 24-55 que 33 des 347 factures portent (sa
+    /// règle n'est pas lue) ; le passage CFE (étapes RM0) et la réponse au guichet unique ; les mentions libres (2RMOB_1 : NODET 15, AIRM 4, AAAAC 3).
+    /// </summary>
+    internal sealed class ImmatriculationSecondaire : IEcrivainEcran
+    {
+        internal const string NomEcranSecondaire = "Immatriculation secondaire d'une société";
+
+        // Les étapes et champs du descripteur PROC_IMMATSEC (Pont/EcransGeneres/Formalites.cs), au mot près. « Demande reçue », « Dossier RCS »,
+        // « Entreprise », « Activité », « Facturation », « Éditions » et « Réclamation ou refus » sont celles de l'immatriculation d'une société.
+        internal const string EtapePrincipale = "Immatriculation principale", EtapeEtablissement = "Établissement secondaire";
+        internal const string ChampGreffePrincipal = "Greffe de l'immatriculation principale", ChampSiegeVoie = "Siège — voie",
+                              ChampSiegeCp = "Siège — code postal", ChampSiegeCommune = "Siège — commune", ChampOrigine = "Origine du fonds",
+                              OrigineCreation = "Création", OrigineAchat = "Achat", OrigineLocation = "Location-gérance";
+
+        /// <summary>Les évènements d'une immatriculation secondaire par création (ISCRB, puis OETSC), leurs mentions du même code.</summary>
+        internal const string EvenementSecondaire = "ISCRB", EvenementOuverture = "OETSC";
+
+        /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
+        internal const string NonReprisSecondaire = "Non repris par la V3 : le passage CFE, la réponse au guichet unique (INPI), l'immatriculation " +
+                                                    "secondaire par achat (et son annonce BODACC A0004 ou A0023) ou location-gérance du fonds, celle " +
+                                                    "d'un établissement principal (et son annonce BODACC B0003).";
+
+        private static readonly HashSet<string> SaisiesLuesSecondaire =
+        [
+            .. new[] { ChampDemande, ChampArrivee }.Select(c => GesteEcran.Cle(EtapeDemande, c)),
+            .. new[] { ChampSiren, ChampImmat }.Select(c => GesteEcran.Cle(EtapeDossier, c)),
+            .. new[] { ChampDenomination, ChampSigle, ChampForme, ChampAssocieUnique }.Select(c => GesteEcran.Cle(EtapeEntreprise, c)),
+            .. new[] { ChampGreffePrincipal, ChampSiegeVoie, ChampSiegeCp, ChampSiegeCommune }.Select(c => GesteEcran.Cle(EtapePrincipale, c)),
+            .. new[] { ChampOrigine, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampDebut, ChampEnseigne,
+                       ChampNomCommercial }.Select(c => GesteEcran.Cle(EtapeEtablissement, c)),
+            .. new[] { ChampActivite, ChampNaf }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
+            .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
+            .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis]),
+            .. ReclamationRefusV2.Saisies,
+            GesteEcran.Cle(EtapeReclamation, ChampLettreRefus),
+        ];
+
+        public string Procedure => "PROC_IMMATSEC";
+        public string Ecran => NomEcranSecondaire;
+        public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
+
+        public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
+        {
+            // Ce que la demande reçue porte déjà : sa date de création, la date d'arrivée d'un champ laissé vide (proposée par « Vérifier »).
+            var reprises = new Dictionary<string, string>();
+            string S(string etape, string champ) => Saisi(geste, etape, champ) is { Length: > 0 } saisi ? saisi : reprises.GetValueOrDefault(GesteEcran.Cle(etape, champ), "");
+            Dictionary<string, string> Propositions() => reprises.Where(p => string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(p.Key)))
+                                                                .ToDictionary(p => p.Key, p => p.Value);
+            // 0. Une saisie non lue.
+            if (geste.Demande.Valeurs.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Value) && !SaisiesLuesSecondaire.Contains(v.Key)) is { Key: { } nonLue })
+                return IssueGeste.Refuser($"« {nonLue} » n'est pas lu par « Valider la formalité » de la V3 : l'immatriculation l'ignorerait, rien n'est enregistré.");
+
+            // 1. La demande reçue (une B2) ; sans numéro, une formalité neuve du guichet, dont la demande est créée à la validation.
+            DemandeRecue? demande = null;
+            if (S(EtapeDemande, ChampDemande) is { Length: > 0 } numeroDemande)
+            {
+                var (lue, refusDemande) = await DemandeAsync(geste, numeroDemande, ct, Secondaire);
+                if (lue is null) return IssueGeste.Refuser(IssueGeste.Champ(EtapeDemande, ChampDemande, refusDemande!));
+                demande = lue;
+            }
+            // La décision (GNOVALID, puis 9RMJ21) : celle d'une B1_C, sous le code B2 ; la dénomination saisie, sinon le nom de la demande.
+            if (ReclamationRefusV2.Decision(geste).Length > 0)
+            {
+                var nomDecision = Saisi(geste, EtapeEntreprise, ChampDenomination) is { Length: > 0 } saisie ? saisie : demande is null ? "" : NomSansLiaison(demande);
+                return await DeciderAsync(geste, demande, Secondaire, nomDecision, (EtapeEntreprise, ChampDenomination), $"PM {nomDecision}", ct);
+            }
+            if (Saisi(geste, EtapeReclamation, ChampLettreRefus).Length > 0)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
+                    $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
+            if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampCodeMotif).Length > 0 || Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampMotif).Length > 0)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDecision,
+                    $"Un motif est saisi sans décision : choisissez « {ReclamationRefusV2.Reclamer} », « {ReclamationRefusV2.Refuser} » ou « {ReclamationRefusV2.Attendre} », ou videz le motif pour valider la formalité."));
+            if (demande?.Creation is { } creation) reprises[GesteEcran.Cle(EtapeDemande, ChampArrivee)] = creation.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            // La réponse à une réclamation (ou à une mise en attente) : la date de réception est obligatoire (VERATTRJ 9VSURVENU).
+            var evenementEnAttente = demande is { Etat: "N" or "W" } ? await ReclamationRefusV2.EvenementAsync(geste, demande.Id, TypeEvenementAttendu, ct) : null;
+            DateTime? reception = null;
+            if (Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampDateReception) is { Length: > 0 } texteReception)
+            {
+                if (evenementEnAttente is null)
+                    return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                        "La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation."));
+                if (Date(texteReception) is not { } lueReception || lueReception.Date > geste.Maintenant.Date)
+                    return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                        $"« {texteReception} » n'est pas une date de réception antérieure ou égale à la date du jour."));
+                reception = lueReception.Date;
+            }
+            else if (evenementEnAttente is not null)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
+                    $"La demande {demande!.Numero} est {(demande.Etat == "N" ? "en réclamation" : "en attente")} : la date de réception de la réponse est obligatoire pour valider la formalité."));
+
+            var erreurs = new List<ChampEnErreur>();
+            void Rouge(string etape, string champ, string message) => erreurs.Add(IssueGeste.Champ(etape, champ, message));
+            var jour = geste.Maintenant.Date;
+            DateTime? LireDate(string etape, string champ, bool obligatoire)
+            {
+                var texte = S(etape, champ);
+                if (texte.Length == 0) { if (obligatoire) Rouge(etape, champ, Obligatoire($"{etape} › {champ}")); return null; }
+                if (Date(texte) is { } d) return d.Date;
+                Rouge(etape, champ, $"« {etape} › {champ} » : date illisible ({texte}).");
+                return null;
+            }
+            string Requis(string etape, string champ)
+            {
+                var v = S(etape, champ);
+                if (v.Length == 0) Rouge(etape, champ, Obligatoire($"{etape} › {champ}"));
+                return v;
+            }
+            string CodePostal(string etape, string champ)
+            {
+                var cp = Requis(etape, champ);
+                if (cp.Length > 0 && !CodePostalFrancais(cp)) Rouge(etape, champ, $"Le code postal « {cp} » doit compter cinq chiffres.");
+                return cp;
+            }
+
+            // 1. La date d'arrivée.
+            var arrivee = LireDate(EtapeDemande, ChampArrivee, true);
+            if (arrivee > jour) Rouge(EtapeDemande, ChampArrivee, "La date d'arrivée doit être antérieure ou égale à la date du jour.");
+
+            // 2. Le dossier : SIREN et disponibilité, date d'immatriculation.
+            var siren = S(EtapeDossier, ChampSiren).Replace(" ", "", StringComparison.Ordinal);
+            if (siren.Length == 0) Rouge(EtapeDossier, ChampSiren, Obligatoire($"{EtapeDossier} › {ChampSiren}"));
+            else if (ControleSiren(siren) is { } refusSiren) Rouge(EtapeDossier, ChampSiren, refusSiren);
+            else if (await DossierDuSirenAsync(geste, siren, ct) is { } existant)
+                Rouge(EtapeDossier, ChampSiren, $"Le SIREN {FormeLigne.Siren(siren)} est déjà porté par le dossier {FormeLigne.NumeroGestion(existant)} du greffe : une immatriculation secondaire crée un dossier neuf ; un établissement de plus d'un dossier du greffe est une modification.");
+            var immat = S(EtapeDossier, ChampImmat).Length > 0 ? LireDate(EtapeDossier, ChampImmat, false) : jour;
+            if (immat > jour) Rouge(EtapeDossier, ChampImmat, "La date d'immatriculation doit être antérieure ou égale à la date du jour.");
+
+            // 3. L'entreprise (2RIPM_1).
+            var denomination = Requis(EtapeEntreprise, ChampDenomination);
+            var forme = S(EtapeEntreprise, ChampForme).ToUpperInvariant();
+            if (forme.Length == 0) Rouge(EtapeEntreprise, ChampForme, Obligatoire($"{EtapeEntreprise} › {ChampForme}"));
+            else if (await FormeAsync(geste, forme, ct) is null)
+                Rouge(EtapeEntreprise, ChampForme, $"La forme juridique « {forme} » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (SAS, SARL, SA…).");
+            var sigle = NulSiVide(S(EtapeEntreprise, ChampSigle));
+
+            // 4. L'immatriculation principale (ETB_SIEGE2, siège hors ressort HRM), dans un autre greffe.
+            var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
+            var greffePrincipal = Requis(EtapePrincipale, ChampGreffePrincipal);
+            if (greffePrincipal.Length > 0 && !(greffePrincipal.Length == 4 && greffePrincipal.All(char.IsAsciiDigit)))
+                Rouge(EtapePrincipale, ChampGreffePrincipal, $"Le code greffe « {greffePrincipal} » doit compter quatre chiffres.");
+            else if (greffePrincipal.Length > 0 && greffePrincipal == greffe)
+                Rouge(EtapePrincipale, ChampGreffePrincipal, $"Le greffe {greffePrincipal} est celui de la base : une société immatriculée ici à titre principal ouvre un établissement par une modification, pas par une immatriculation secondaire.");
+            var siegeVoie = Requis(EtapePrincipale, ChampSiegeVoie);
+            var siegeCp = CodePostal(EtapePrincipale, ChampSiegeCp);
+            var siegeCommune = Requis(EtapePrincipale, ChampSiegeCommune);
+
+            // 5. L'établissement secondaire (ETB_PCPEC) et son activité ; l'origine du fonds : seule la création est reprise (voir NON REPRIS).
+            // Chaque origine refusée est nommée avec l'annonce BODACC que RIG v2 lui donne pour un B2 (CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_PM2
+            // et _PM2_AP de la copie de RIG_DEV : ISACB, OETSA et IEPAB A0004, IEPAB A0023 après une annonce préalable ; ISLGB et OETSL aucune).
+            if (S(EtapeEtablissement, ChampOrigine) is { Length: > 0 } origine && origine != OrigineCreation)
+                Rouge(EtapeEtablissement, ChampOrigine, origine switch
+                {
+                    OrigineAchat => $"« {origine} » : la V3 ne reprend pas l'immatriculation secondaire par achat du fonds (ISACB puis OETSA, 15 des 371 B2 de " +
+                                    "RIG v2 depuis 2025) : ni la mutation du fonds, ni l'annonce BODACC A0004 (A0023 après une annonce préalable) que RIG v2 " +
+                                    "publie pour ces évènements d'un dossier B2 (ULT_GERBODIMR.cls:505) ; seule la création (ISCRB) est reprise.",
+                    OrigineLocation => $"« {origine} » : la V3 ne reprend pas l'immatriculation secondaire par location-gérance du fonds (ISLGB puis OETSL, " +
+                                       "15 et 19 des 371 B2 de RIG v2 depuis 2025 ; sans annonce BODACC, ces évènements n'ont pas de type pour un dossier B2) ; " +
+                                       "seule la création (ISCRB) est reprise.",
+                    _ => $"« {origine} » : la V3 ne reprend que l'immatriculation secondaire par création (ISCRB, 304 des 371 B2 de RIG v2 depuis 2025) ; " +
+                         "l'achat ou la location-gérance du fonds et l'établissement principal ne sont pas repris.",
+                });
+            var voie = Requis(EtapeEtablissement, ChampVoie);
+            var codePostal = CodePostal(EtapeEtablissement, ChampCodePostal);
+            var commune = Requis(EtapeEtablissement, ChampCommune);
+            var debut = LireDate(EtapeEtablissement, ChampDebut, true);
+            var activite = Requis(EtapeActivite, ChampActivite);
+            var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
+            // L'annonce BODACC des évènements écrits (ISCRB, OETSC), par la règle de RIG v2 : leur type pour un dossier B2 (ULT_GERBODIMR.cls:505).
+            foreach (var (evenement, type) in await AnnoncesB2Async(geste, [EvenementSecondaire, EvenementOuverture], ct))
+                Rouge(EtapeEtablissement, ChampOrigine, $"La table des évènements du greffe donne à {evenement} l'annonce BODACC {type} pour un dossier B2 " +
+                    "(CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_PM2) : RIG v2 la publierait (ULT_GERBODIMR.cls:505), la V3 n'écrit pas cette annonce d'une " +
+                    "immatriculation secondaire ; rien n'est enregistré.");
+
+            // 6. Le client à facturer (1CLIENTN, obligatoire).
+            if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
+                erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
+                    "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
+            if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
+            foreach (var (cle, valeur) in Propositions())
+                if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
+
+            // La facture (RCSIMPMS1), tarifée à la date d'arrivée, avant toute écriture : le titre RCIPM, l'immatriculation secondaire 21-40, la mise à
+            // jour 21-47 et la notification 21-49 au greffe principal (facture 26-019153 de 7029120 : 26-RCIPM « PM NOW CONNECTED », 26-40, 26-47,
+            // 26-49) ; les frais des réclamations.
+            var entite = new DepotsRcsV2.EntiteRcs(true, 0, "", Secondaire.TypeRcs, false, false, denomination, null);
+            var articles = new List<FacturationV2.ArticleDemande>
+            {
+                new("21-RCIPM", 1, $"PM {denomination}"), new("21-40", 1), new("21-47", 1), new("21-49", 1),
+            };
+            var reclamee = demande?.Etat == "N" && evenementEnAttente is not null;
+            if (reclamee) articles.AddRange(FraisReclamations(await NombreReclamationsAsync(geste, evenementEnAttente!.Value, ct)));
+            var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, Secondaire.Code, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
+            if (facturation is null) return refusFacturation!;
+
+            // ------------------------------------------------ LES ECRITURES (9RMJ01)
+            var demandeNeuve = demande is null;
+            if (demande is null)
+            {
+                var (creee, refusCreation) = await CreerDemandeAsync(geste, Secondaire.Code, "A", ct);
+                if (creee is null) return IssueGeste.Refuser(refusCreation!);
+                demande = new DemandeRecue(creee.Id, creee.Numero, "", creee.IdAffaire, geste.Maintenant, false, Code: Secondaire.Code);
+            }
+            var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
+                                                                         : await NumeroAsync(geste, "RA1", arrivee.Value.Year, ct);
+            if (numArrivee is null) return IssueGeste.Refuser(r1 ?? $"L'action du registre {demande.IdAction} de la demande {demande.Numero} est introuvable.");
+            var (gestion, r2) = await NumeroAsync(geste, "RGB", immat!.Value.Year, ct);
+            if (gestion is null) return IssueGeste.Refuser(r2!);
+            var (chrono, r3) = await NumeroAsync(geste, "RC1", jour.Year, ct);
+            if (chrono is null) return IssueGeste.Refuser(r3!);
+
+            // Le siège hors ressort et l'établissement secondaire ; l'entreprise, au siège ; le dossier B2 (motif 5, sans première immatriculation).
+            var siege = await AdresseAsync(geste, "", "", siegeVoie, "", siegeCp, siegeCommune, ct);
+            var adresseEtablissement = await AdresseAsync(geste, S(EtapeEtablissement, ChampNumeroVoie), S(EtapeEtablissement, ChampTypeVoie), voie,
+                                                          S(EtapeEtablissement, ChampComplement), codePostal, commune, ct);
+            var idEntreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
+            {
+                ["IdAdresse"] = siege, ["Siren"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
+                ["Sigle"] = sigle, ["CodeNaf"] = naf, ["EtatInfo"] = "3", ["FicheSommaire"] = false,
+            }, ct);
+            var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
+            {
+                ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = Secondaire.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
+                ["MotifImmatriculation"] = "5", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour, ["EtatDossier"] = "1",
+                ["EtatInfo"] = "1", ["EtatVax"] = "0101", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour, ["InscritRegistreMetiers"] = false,
+                ["EtatInfogreffeAnterieur"] = (byte)0, ["ModificationInterne"] = false, ["SirenProvisoire"] = false, ["Accre"] = false,
+                ["AutoEntrepreneur"] = false, ["Eirl"] = false, ["AutoEntrepreneurRegularise"] = false,
+            }, ct);
+            await geste.InsererAsync("v2.INSCRIT_PM", "INSPM_ID_INSPM", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIT_PM", ct), new Dictionary<string, object?>
+            {
+                ["INSPM_ID_DSRCS"] = idDossier, ["INSPM_DENOMINATION_USAGE"] = denomination, ["INSPM_SIGLE"] = sigle, ["INSPM_FORME_JURIDIQUE_UTI"] = forme,
+                ["INSPM_ASSOCIE_UNIQUE"] = Coche(S(EtapeEntreprise, ChampAssocieUnique)), ["INSPM_ABSENCE_DUREE"] = false, ["INSPM_DISSOLUTION"] = false,
+                ["INSPM_ETAT_INFO"] = "1", ["INSPM_BODACC_PUBLIER"] = "1", ["INSPM_AMBULANT_CESSATION"] = false, ["INSPM_FUSION_AUGM_CAP"] = false,
+                ["INSPM_PRESENCE_SALARIE_RAD_NON"] = false, ["INSPM_PRESENCE_SALARIE_RAD_OUI"] = false, ["INSPM_CARENCE_DIRI"] = false,
+                ["INSPM_ECO_SOCI_SOLI"] = false, ["INSPM_SOCI_COTEE"] = false, ["INSPM_SOCI_A_MISSION"] = false,
+            }), ct);
+            // L'activité de l'établissement (le dossier B2 n'en porte pas : aucune pour le dossier 214673).
+            var idActivite = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), new Dictionary<string, object?>
+            {
+                ["ACTVT_ID_DSRCS"] = null, ["ACTVT_ACTIVITE_DECLAREE"] = activite, ["ACTVT_CODE_NAF"] = naf, ["ACTVT_ACTIVITE_AMBULANTE"] = false,
+                ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_PERMANENTE"] = true,
+                ["ACTVT_SAISONNIERE"] = false,
+            }), ct);
+
+            // L'action B2 (sans dépôt), son inscription S, ses évènements ISCRB et OETSC et leurs mentions.
+            var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+                new Dictionary<string, object?>
+                {
+                    ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "S", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
+                    ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                }), ct);
+            int idAction;
+            if (demande.IdAction is { } actionExistante)
+            {
+                idAction = actionExistante;
+                await geste.EcrireAsync("""
+                    UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1' WHERE Id = @id
+                    """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
+            }
+            else
+                idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                {
+                    ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee, ["DateArrivee"] = arrivee.Value,
+                    ["CodeProcessus"] = Secondaire.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                }, ct);
+            // Les textes de RIG v2, tels quels (action 1549749 : « Immatriculation secondaire du 23/04/2026 », « Ouverture d'un nouvel éts établissement
+            // (création) du 23/04/2026 »), à la date de début de l'établissement.
+            foreach (var (ordre, code, objet, texte) in new[]
+                     {
+                         ((short)1, EvenementSecondaire, false, $"Immatriculation secondaire du {debut:dd/MM/yyyy}"),
+                         ((short)2, EvenementOuverture, true, $"Ouverture d'un nouvel éts établissement (création) du {debut:dd/MM/yyyy}"),
+                     })
+                await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+                {
+                    ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = ordre, ["EVNRC_CODE_EVENEMENT_RCS"] = code, ["EVNRC_DATE_EFFET"] = debut,
+                    ["EVNRC_OBJET_DEPOT"] = objet, ["EVNRC_TEXTE_EVENEMENT"] = texte,
+                }, ct);
+            if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
+            {
+                var colMention = await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct);
+                foreach (var (ordre, code) in new[] { ((short)1, EvenementSecondaire), ((short)2, EvenementOuverture) })
+                    await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(colMention, new Dictionary<string, object?>
+                    {
+                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = ordre,
+                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = code, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
+                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                    }), ct);
+            }
+
+            // Le siège hors ressort HRM (au greffe principal, sans action) et l'établissement secondaire EC (au greffe, créé par l'action).
+            var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+            await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+            {
+                ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = siege, ["ETBLS_NUM_ORDRE"] = 1, ["ETBLS_TYPE_ADRESSE"] = "HRM",
+                ["ETBLS_CATEGORIE_ETBLS_CFE"] = "S", ["ETBLS_CODE_GREFFE"] = greffePrincipal, ["ETBLS_SUPPRIME"] = false, ["ETBLS_ETAT_INFO"] = "1",
+                ["ETBLS_ADRESSE_IDEM"] = false, ["ETBLS_COMMERCIAL"] = true, ["ETBLS_PERMANENT"] = true,
+            }), ct);
+            await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
+            {
+                ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtablissement, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
+                ["ETBLS_TYPE_ADRESSE"] = "EC", ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
+                ["ETBLS_COMMERCIAL"] = true, ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe, ["ETBLS_ETAT_ETBLS_CFE"] = "O",
+                ["ETBLS_CATEGORIE_ETBLS_CFE"] = "ES", ["ETBLS_PERMANENT"] = true, ["ETBLS_ID_ACTVT"] = idActivite, ["ETBLS_DATE_DEBUT"] = debut,
+                ["ETBLS_ORIGINE_FONDS"] = "C", ["ETBLS_MODE_EXPLOITATION"] = "D", ["ETBLS_ENSEIGNE"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
+                ["ETBLS_NOM_COMMERCIAL"] = NulSiVide(S(EtapeEtablissement, ChampNomCommercial)),
+            }), ct);
+
+            // La demande validée (« F26/009789- » : le chronologique, sans dépôt), avec son affaire ; son arrivée, sa catégorie et son rapport général.
+            var idAffaire = await AffaireAsync(geste, demande, ct);
+            await geste.EcrireAsync("""
+                UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
+                       DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant,
+                       DMND_NOM = CASE WHEN NULLIF(LTRIM(RTRIM(DMND_NOM)), '') IS NULL THEN LEFT(@nom, 255) ELSE DMND_NOM END
+                WHERE DMND_ID_DMND = @id
+                """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@action", idAction), new SqlParameter("@gestion", gestion),
+                new SqlParameter("@numeros", $"{chrono}-"), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", denomination),
+                new SqlParameter("@id", demande.Id));
+            var refusRapport = await RapportAsync(geste, demande.Id, demandeNeuve, "V", Secondaire.Code, ct);
+            if (refusRapport is not null) return IssueGeste.Refuser(refusRapport);
+            if (evenementEnAttente is { } evenementRepondu)
+                await ReclamationRefusV2.ReceptionAsync(geste, evenementRepondu, reception!.Value, survenus: true, ct);
+
+            // La facture (RCSIMPMS1 puis 9VALCLI) et les éditions ; pas d'annonce BODACC : ni ISCRB ni OETSC n'a de type pour un B2 (AnnoncesB2Async).
+            var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
+            if (facture is null) return IssueGeste.Refuser(refusFacture!);
+            if (reclamee) await FraisReclamationAsync(geste, evenementEnAttente!.Value, facture.Articles, ct);
+            var editions = new List<string>();
+            foreach (var (code, ordre, nombre, sceau, bac, sans, libelle) in new (string, short, short, string, string, string, string)[]
+                     {
+                         ("EFORMA1_1_IMP", 1, 1, "signature", "NORMAL", SansLettre, "lettre d'envoi de la formalité"),
+                         ("FACT_3_IMP", 2, 1, "sceau-et-signature", "NORMAL", SansFacture, "facture"),
+                         ("KBISXML_1_PDF", 4, 4, "sceau-et-signature", "SB", SansKbis, "extrait Kbis"),
+                         (EditionNotification, 6, 1, "sceau-et-signature", "NORMAL", "", "notification au greffe de l'immatriculation principale"),
+                     })
+                if (sans.Length == 0 || !Coche(Saisi(geste, EditionsRcsV2.Etape, sans)))
+                {
+                    var notification = code == EditionNotification;
+                    var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordre, null, sceau, ct, nombre, bac, rectoVerso: true, differe: !notification);
+                    if (notification) await NotificationGreffeAsync(geste, idLigne, ct);
+                    editions.Add(libelle);
+                }
+
+            var message = $"Immatriculation secondaire enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
+                          $"(SIREN {FormeLigne.Siren(siren)}, immatriculation principale au greffe {greffePrincipal}), demande {demande.Numero} validée, " +
+                          $"arrivée {numArrivee}, inscription {chrono}, évènements {EvenementSecondaire} et {EvenementOuverture} ; {facture.Message()} ; " +
+                          $"éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; sans annonce BODACC " +
+                          $"({EvenementSecondaire} et {EvenementOuverture} n'ont pas de type BODACC pour un dossier B2 : RIG v2 ne les publie pas). {NonReprisSecondaire}";
+            return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
+            [
+                new TraceGeste("dossier", $"le dossier RCS {FormeLigne.NumeroGestion(gestion)}", idDossier.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                    new { Gestion = gestion, Siren = siren, Denomination = denomination, Forme = forme, GreffePrincipal = greffePrincipal, Demande = demande.Numero,
+                          Arrivee = numArrivee, Chrono = chrono }),
+                .. facture.Traces(idClientCree),
+            ]);
+        }
+
+        /// <summary>
+        /// Les évènements de <paramref name="evenements"/> que RIG v2 publierait au BODACC pour un dossier B2, avec leur type : il lit le type d'un
+        /// évènement dans la colonne de son type RCS -- R_CODEEVENEM_BODACC_PM2 pour un B2 (ULT_GERBODIMR.cls:505) -- et retire l'évènement dont
+        /// cette colonne est vide (:529-531). Sans la table ou la colonne, aucun type : pas d'annonce, comme BodaccV2.EvenementAsync.
+        /// </summary>
+        private static async Task<List<(string Evenement, string Type)>> AnnoncesB2Async(GesteEnCours geste, string[] evenements, CancellationToken ct)
+        {
+            const string colonne = "R_CODEEVENEM_BODACC_PM2";
+            var annonces = new List<(string, string)>();
+            if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct)).Contains(colonne)) return annonces;
+            await using var r = await geste.LireAsync($"""
+                SELECT RTRIM(e.R_CODEEVENEM_VALEUR) AS Evenement, RTRIM(e.{colonne}) AS Type FROM v2.CODE_EVENEMENT_RCS AS e
+                WHERE e.R_CODEEVENEM_VALEUR IN ({string.Join(", ", evenements.Select((_, i) => $"@e{i}"))}) AND NULLIF(RTRIM(e.{colonne}), '') IS NOT NULL
+                ORDER BY e.R_CODEEVENEM_VALEUR
+                """, ct, [.. evenements.Select((e, i) => new SqlParameter($"@e{i}", e))]);
+            while (await r.ReadAsync(ct)) annonces.Add((r.GetString(0), r.GetString(1)));
+            return annonces;
+        }
+    }
+}

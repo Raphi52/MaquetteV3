@@ -92,6 +92,10 @@ public enum TypeChamp
     /// (web/src/ecrans/formes/commun.tsx, ChampSaisie). « Importer un nouveau fichier » de PROC_INTEGCREANCE (OPE_INTEGRER_INTEGCREANCE.cs:
     /// 254-260). Lot 8 du plan-0b5d53ce (03/12/2026).</summary>
     Fichier,
+    /// <summary>Une liste de lignes SAISIE (les contacts d'un client, frmClient.frm « Informations Contacts ») : une ligne par personne, ses
+    /// colonnes dans <see cref="ChampEcran.Colonnes"/>. L'ecran envoie un tableau JSON d'objets, une cle par colonne (son titre) et « id »
+    /// pour une ligne deja enregistree ; la ligne retiree disparait. Lot 21 du plan-0b5d53ce (07/12/2026) : manque du socle, ajoute ici.</summary>
+    ListeEditable,
 }
 
 /// <summary>Un champ nomme par la fiche RIG v2 : son libelle, son type, et les valeurs d'une liste.
@@ -101,6 +105,9 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
 {
     /// <summary>Les valeurs d'une <see cref="TypeChamp.Liste"/>, dans l'ordre de la fiche ; vide sinon.</summary>
     public string[] Options { get; init; } = [];
+
+    /// <summary>Les titres des colonnes d'une <see cref="TypeChamp.ListeEditable"/>, dans l'ordre ; vide sinon.</summary>
+    public string[] Colonnes { get; init; } = [];
 
     /// <summary>Un champ que la fiche RIG v2 ne MONTRE que quand une case de SA section est cochee : le libelle de cette case ;
     /// null sinon. La case decochee, le champ disparait et se vide, comme dans la V2. PROC_GTABREF, un etat de PC : « Résolution du
@@ -121,6 +128,14 @@ public sealed record ChampEcran(string Libelle, TypeChamp Type = TypeChamp.Texte
 
     /// <summary>Le meme champ, exige par la fiche RIG v2 (<see cref="Obligatoire"/>).</summary>
     public ChampEcran Requis() => this with { Obligatoire = true };
+
+    /// <summary>Vrai : une COLONNE Montant ou Nombre d'un Etat qui ne s'additionne pas (une moyenne, un maximum, un minimum) -- le bas de la
+    /// grille ne la totalise pas (web/src/ecrans/formes/FormeEtat.tsx). Statistiques d'Expresso (PROC_STATS) affichait « Total moyenne » et
+    /// « Total plus gros ». Repasse du lot 46 du plan-0b5d53ce (11/12/2026, demande du chef).</summary>
+    public bool SansTotal { get; init; }
+
+    /// <summary>La meme colonne, sans total au bas de la grille (<see cref="SansTotal"/>).</summary>
+    public ChampEcran NonTotalise() => this with { SansTotal = true };
 
     /// <summary>Une CASE qui, cochee, decoche au clic ces cases de SA section ; null sinon. PROC_GTABREF, un etat de PC : ouverture,
     /// cloture, conversion LJ et extension s'excluent (OPE_AFFICHE_SQLBASE_PC_ETAT.cs:89-108).</summary>
@@ -173,6 +188,8 @@ public static class Champ
     public static ChampEcran Case(string libelle) => new(libelle, TypeChamp.Case);
     public static ChampEcran Liste(string libelle, params string[] options) => new(libelle, TypeChamp.Liste) { Options = options };
     public static ChampEcran Tableau(string libelle) => new(libelle, TypeChamp.Tableau);
+    /// <summary>Une liste de lignes saisies (TypeChamp.ListeEditable) : ses colonnes, dans l'ordre (leurs titres).</summary>
+    public static ChampEcran ListeEditable(string libelle, params string[] colonnes) => new(libelle, TypeChamp.ListeEditable) { Colonnes = colonnes };
     public static ChampEcran Fichier(string libelle) => new(libelle, TypeChamp.Fichier);
     /// <summary>Un champ exige par la fiche RIG v2, du type que son libelle annonce (<see cref="ChampEcran.Deviner"/>).</summary>
     public static ChampEcran Requis(string libelle) => ((ChampEcran)libelle).Requis();
@@ -234,7 +251,9 @@ public sealed record DescripteurEcran
     // cloture, cases entreprise : OPE_EXERCICES, OPE_ENTREPRISE) n'avaient pas de champ : une File n'a que son champ de recherche.
     /// <summary>Une <see cref="FormeEcran.File"/> dont les <see cref="Parametres"/> sont AUSSI les criteres de sa recherche dans la base (les
     /// criteres de l'etape de recherche de RIG v2, que le geste relit) : l'ecran les envoie a la recherche (EcranGenere.Chercher) et avec le
-    /// geste. Faux par defaut : les Parametres ne partent qu'avec le geste. Lot 5 du plan-0b5d53ce (Relances comptes annuels).</summary>
+    /// geste. Faux par defaut : les Parametres ne partent qu'avec le geste. Lot 5 du plan-0b5d53ce (Relances comptes annuels).
+    /// Un <see cref="FormeEcran.Etat"/> : son ecrivain relit TOUTES les lignes de ses Parametres (pas les lignes affichees) ; une liste coupee
+    /// au plafond du serveur s'imprime donc entiere, comme RIG v2 (web/src/ecrans/formes/FormeEtat.tsx). Lot 22 : journaux de l'Expresso.</summary>
     public bool ParametresCherchent { get; init; }
 
     /// <summary>Par lot : les champs PROPRES a chaque ligne de la grille, cle « Etape › Libelle » (GesteEcran.Cle) ; tous les autres se saisissent

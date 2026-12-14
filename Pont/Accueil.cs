@@ -202,6 +202,19 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     private AlerteGreffe? AlerteConflits;
 
+    // --- Alerte 223 (RBE reprise d'historique - REPRIPM à valider) : son compte est RÉEL, lu au serveur du greffe chaque minute.
+    /// <summary>Le compte réel de l'alerte 223 (reprises REPRIPM à valider), null sans serveur : l'alerte ne s'affiche pas alors.</summary>
+    public Func<Task<int?>> SourceReprisesAValider { get; init; } = CompteReprisesPm.Lire;
+
+    /// <summary>La derniere releve de ce compte, lancee par <see cref="ReleverAlertes"/> et chaque minute.</summary>
+    public Task ReleveReprises { get; private set; } = Task.CompletedTask;
+
+    private int? NombreReprises;
+
+    /// <summary>L'alerte 223 du catalogue, dont le compte est réel (son identifiant dans la tuile).</summary>
+    private static readonly string IdReprisesAValider = CatalogueAlertes.IdentifiantDe(
+        CatalogueAlertes.Types.Single(t => t.Code == CatalogueAlertes.CodeReprisesAValider));
+
     /// <summary>Lit l'alerte au serveur. Le clic mene a la liste (l'ecran « Fiches en conflit »). Sans ecart a revoir, pas de
     /// ligne. Serveur injoignable : l'alerte garde son dernier etat, la releve suivante (une minute) reessaie.</summary>
     private async Task RelireConflitsAsync()
@@ -214,6 +227,19 @@ public sealed class SessionAccueil : IAsyncDisposable
             : null;
         if (nouvelle == AlerteConflits) return;
         AlerteConflits = nouvelle;
+        Alertes = AlertesOuvertes();
+        Change?.Invoke();
+    }
+
+    /// <summary>Lit le compte réel de l'alerte 223 au serveur. Serveur injoignable : le compte garde sa dernière valeur, la releve suivante
+    /// (une minute) réessaie. Un compte inchangé ne relance pas la vue.</summary>
+    private async Task RelireReprisesAsync()
+    {
+        int? nouveau;
+        try { nouveau = await SourceReprisesAValider(); }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or ErreurServeur) { return; }
+        if (nouveau == NombreReprises) return;
+        NombreReprises = nouveau;
         Alertes = AlertesOuvertes();
         Change?.Invoke();
     }
@@ -291,6 +317,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             ReleveActualites();
             // Les fiches en conflit vivent sur le serveur : une minute suffit aussi (la releve previent la vue a sa fin).
             ReleveConflits = RelireConflitsAsync();
+            ReleveReprises = RelireReprisesAsync();
             Change?.Invoke();
         }, null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
     }
@@ -640,6 +667,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         Alertes = AlertesOuvertes();
         Taches = TachesOuvertes();
         ReleveConflits = RelireConflitsAsync();
+        ReleveReprises = RelireReprisesAsync();
     }
 
     /// <summary>
@@ -658,11 +686,17 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// Sans ce filtre, la file redonnerait une tache faite au redemarrage.
     /// </summary>
     public AlerteGreffe[] AlertesOuvertes()
-        => SondeAlertes.Relever()
+        => SondeAlertes.Relever(ComptesReels())
             .Where(a => a.Tache is not { } t || !TacheDejaFaite(t.Code, t.Dossier))
+            // L'alerte 223 n'a de tuile que son compte réel : sans serveur, elle ne s'affiche pas (jamais le compte de démonstration).
+            .Where(a => a.Id != IdReprisesAValider || NombreReprises is not null)
             // Les fiches modifiees des deux cotes (REC-004 CA02) : relevees au serveur, pour l'agent designe seulement.
             .Concat(AlerteConflits is { } conflits ? [conflits] : Array.Empty<AlerteGreffe>())
             .ToArray();
+
+    /// <summary>Le compte réel de l'alerte 223, s'il est lu ; les autres alertes gardent leur démonstration.</summary>
+    private IReadOnlyDictionary<int, int>? ComptesReels()
+        => NombreReprises is { } n ? new Dictionary<int, int> { [CatalogueAlertes.CodeReprisesAValider] = n } : null;
 
     /// <summary>
     /// Vrai si la tache portee par ce code a deja ete terminee sur cette

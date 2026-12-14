@@ -1,0 +1,21 @@
+# Les REFUS de « Ordonnances au Trésor » (EcrivainOrdonnancesTresor, frmOrdonnanceTresor.frm), sans écriture ; la demande écrite est dans
+# Apres/PROC_PCORDTRESOR.gestes (une instance numérotée de plus). Données : PROC_PCORDTRESOR.sql.
+# 1. Rien de coché (cmdValider_Click :3142-3150).
+geste: Agir Valider la demande
+resultat: refuse
+message: Aucune procédure n'est sélectionnée dans la liste. Sélectionnez au moins une procédure.
+---
+# 2. Une PC dont une écriture n'est pas comptabilisée (VerifLigne :5508-5530) : sa ligne en rouge. Jumeau accepté : Apres, bloc 1 (26RJ7404).
+geste: Agir Valider la demande
+ids: 2470005
+resultat: refuse
+message: Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.
+erreur: ligne 2470005 = Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.
+---
+# 3. Deux PC refusées : la non comptabilisée et la créditrice pour le TPG (:5594). Rien n'est demandé.
+geste: Agir Valider la demande
+ids: 2470005,2470006
+resultat: refuse
+message: 2 procédures refusées, en rouge : rien n'est demandé au Trésor.
+erreur: ligne 2470005 = Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.
+erreur: ligne 2470006 = Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Edition bloquée.

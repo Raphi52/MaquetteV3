@@ -417,8 +417,10 @@ try
     Exiger(await Lever(() => { LectureV2.ExigerLecture("SELECT PARAM_CODE FROM dbo.PARAMETRAGE"); return Task.CompletedTask; }) is null
            && await Lever(() => { LectureV2.ExigerLecture("UPDATE dbo.PARAMETRAGE SET PARAM_VALEUR = '1'"); return Task.CompletedTask; }) is not null
            && await Lever(() => { LectureV2.ExigerLecture("SELECT 1; DELETE FROM dbo.PARAMETRAGE"); return Task.CompletedTask; }) is not null
-           && await Lever(() => { LectureV2.ExigerLecture("SELECT * INTO dbo.X FROM dbo.PARAMETRAGE"); return Task.CompletedTask; }) is not null,
-        "SOC-003 T04 : la porte vers la V2 laisse passer un SELECT et refuse UPDATE, DELETE et SELECT INTO");
+           && await Lever(() => { LectureV2.ExigerLecture("SELECT * INTO dbo.X FROM dbo.PARAMETRAGE"); return Task.CompletedTask; }) is not null
+           && await Lever(() => { LectureV2.ExigerLecture("WITH p AS (SELECT PARAM_CODE FROM dbo.PARAMETRAGE) SELECT PARAM_CODE FROM p"); return Task.CompletedTask; }) is null
+           && await Lever(() => { LectureV2.ExigerLecture("WITH p AS (SELECT PARAM_CODE FROM dbo.PARAMETRAGE) DELETE FROM p"); return Task.CompletedTask; }) is not null,
+        "SOC-003 T04 : la porte vers la V2 laisse passer un SELECT (avec ses tables communes WITH) et refuse UPDATE, DELETE, WITH ... DELETE et SELECT INTO");
 
     await using var cnV2 = new SqlConnection(sourceV2.ConnectionString);
     await cnV2.OpenAsync();

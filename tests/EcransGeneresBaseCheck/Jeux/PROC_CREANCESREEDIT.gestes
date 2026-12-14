@@ -1,0 +1,24 @@
+# « Créances intégrées d'une PC » (EcrivainCreancesIntegrees, frmCreancesReedit.frm) : les refus, rien d'écrit. Les éditions et la suppression
+# sont dans Apres/PROC_CREANCESREEDIT.gestes, sur les créances qu'ajoute Apres/PROC_CREANCEPC.gestes.
+# 1. Sans créance cochée (cmdImprimer_Click :433-437).
+geste: Agir Générer les éditions
+valeur: N° PC = 26RJ7401
+resultat: refuse
+message: Vous n'avez sélectionné aucune créance dans la liste.
+---
+# 2. Une ligne qui ne désigne pas une créance : en rouge.
+geste: Agir Supprimer
+valeur: N° PC = 26RJ7401
+ids: X1
+resultat: refuse
+message: Cette ligne ne désigne pas une créance intégrée : relisez la liste.
+erreur: ligne X1 = Cette ligne ne désigne pas une créance intégrée : relisez la liste.
+---
+# 3. Une date de dépôt illisible : le paramètre en rouge.
+geste: Agir Générer les éditions
+valeur: N° PC = 26RJ7401
+valeur: Date de dépôt = 31/02/2026
+ids: A1
+resultat: refuse
+message: La date saisie ne semble pas être valide.
+erreur: Date de dépôt = La date saisie ne semble pas être valide.

@@ -1,0 +1,9 @@
+# Les demandes au Trésor, une ligne par compte PC et par demande (frmPCTPG m_RemplirLsvBordereau), les plus récentes d'abord puis par numéro de
+# PC : les trois factures demandées à J-10 (PROC_PCORDTRESOR.sql), la facture et la ventilation de 26RJ7407 demandées à J-30 10:15 (PROC_PCTPG.sql),
+# la ventilation de 26RJ7404 demandée à J-500. Sans encaissé : « Demandée » ; un encaissé qui couvre le facturé : « Payée » (26RJ7407 ; 26RJ7404,
+# une ventilation demandée seule). Le solde actuel est celui du compte (CLIENT.GetSoldeCourant : ventilé - facturé).
+26RJ7401 | PC 2026RJ7401 · ANCRE BATIMENT · demandée le {J-10} à 00:00 · facturé TPG 100,00 € · encaissé 0,00 € · solde -100,00 € · solde actuel -100,00 € | Demandes au Trésor | AFaire | []
+26RJ7402 | PC 2026RJ7402 · BALISE TRANSPORTS · demandée le {J-10} à 00:00 · facturé TPG 50,00 € · encaissé 0,00 € · solde -50,00 € · solde actuel -50,00 € | Demandes au Trésor | AFaire | []
+26RJ7403 | PC 2026RJ7403 · CORDAGE SERVICES · demandée le {J-10} à 00:00 · facturé TPG 30,00 € · encaissé 0,00 € · solde -30,00 € · solde actuel -30,00 € | Demandes au Trésor | AFaire | []
+26RJ7407 | PC 2026RJ7407 · GREEMENT FOURNITURES · demandée le {J-30} à 10:15 · facturé TPG 15,00 € · encaissé 15,00 € · solde 0,00 € · solde actuel 0,00 € | Demandes au Trésor | Validee | []
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · demandée le {J-500} à 00:00 · facturé TPG 0,00 € · encaissé 75,00 € · solde 75,00 € · solde actuel 35,00 € | Demandes au Trésor | Validee | []

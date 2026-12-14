@@ -1,0 +1,5 @@
+# « Banques d'expertises » (LecteurBanquesExpertises ; frmLstBanq.frm en mode expertise :165, par code). ÉTAT : par défaut -> Validee, avec des
+# écritures -> EnCours, sans -> AFaire. CAT26 : CREDIT 2626066 et RCC 2626067 ; CDC26 : 2626061 à 2626065.
+CAT26 | COMPTE A TERME 26 · 2 écritures | Banques d'expertises | EnCours | []
+CDC26 | CAISSE DES DEPOTS 26 · banque par défaut · 5 écritures · lettres-chèques n° 120 | Banques d'expertises | Validee | [] | valeurs: CDC26 ; CAISSE DES DEPOTS 26 ;  ;  ;  ;  ; oui ; 120 ; CDC ; oui
+VIDE26 | BANQUE VIDE 26 · sans écriture | Banques d'expertises | AFaire | []

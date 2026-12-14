@@ -1,0 +1,13 @@
+# « Passage en comptabilité » (LecteurPassageEnCompta, FrmComptaPAssageEnCompta.frm m_RemplirLsv :440-520) : les remis dont un encaissement
+# n'est pas comptabilisé, par numéro ; « groupé » vient du mode de paiement (R_MODEPAIEME_GROUPE, 1 par défaut). La ligne est rouge quand
+# RIG v2 refuse de la lister (:206-260, au mot près) : sans banque, sur deux banques, sur deux modes.
+# Les remis des autres jeux (-3, -1, 5, 7 sans banque ; 41 de BANQUE DU BANC 12) sont lus comme les autres.
+Remis n° -3 | sans banque · 1 encaissement · 25,00 € · mode L12ESP · groupé · le {J+0} | Autres modes | AFaire | [] | erreur: Incohérence détectée sur le remis -3 : banque associée invalide. Traitement interrompu.
+Remis n° -1 | sans banque · 1 encaissement · 7,77 € · mode CB · groupé · le {J+0} | Cartes bancaires | AFaire | [] | erreur: Incohérence détectée sur le remis -1 : banque associée invalide. Traitement interrompu.
+Remis n° 5 | sans banque · 1 encaissement · -20,00 € · mode RBT · groupé · le 05/02/2024 | Remboursements | AFaire | [] | erreur: Incohérence détectée sur le remis 5 : banque associée invalide. Traitement interrompu.
+Remis n° 7 | sans banque · 1 encaissement · 300,00 € · mode CHQ · groupé · le 10/03/2025 | Autres modes | AFaire | [] | erreur: Incohérence détectée sur le remis 7 : banque associée invalide. Traitement interrompu.
+Remis n° 41 | banque BANQUE DU BANC 12 · 1 encaissement · 200,00 € · mode L12CB · groupé · le {J+0} | Autres modes | AFaire | [] | erreur: aucune
+# Le jeu de ce lot (PROC_PASSAGE_COMPTA.sql) : 239011 transférable (jumeau de 239012), 239012 sur deux banques (BQ22M et BQ22S), 239013 groupé.
+Remis n° 239011 | banque BANQUE MODE 22 · compte 51222000 · 2 encaissements · 200,00 € · mode L22CH · groupé · le 11/05/2011 | Chèques | AFaire | [] | erreur: aucune
+Remis n° 239012 | banque BANQUE MODE 22 · compte 51222000 · 2 encaissements · 70,00 € · mode L22CH · groupé · le 10/05/2011 | Chèques | AFaire | [] | erreur: Une erreur bloquante s'est produite, impossible de continuer.
+Remis n° 239013 | banque BANQUE MODE 22 · compte 51222000 · 1 encaissement · 80,00 € · mode L22CH · groupé · le 12/05/2011 | Chèques | AFaire | [] | erreur: aucune

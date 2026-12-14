@@ -1,0 +1,2 @@
+-- « Écritures des comptes d'expertises » (PROC_EXPERTECRITURES) : ses lignes sont celles de PROC_EXPERTBALANCE.sql et de PROC_EXPERTCOMPTES.sql
+-- (les écritures des comptes de mesure du jeu des expertises) ; rien à ajouter ici.

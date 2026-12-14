@@ -1,0 +1,2 @@
+-- Jeu du LOT 24 du plan-0b5d53ce (suite, 10/12/2026) : « Écritures par tiers payeur » (PROC_RECAPPCPYEUR, frmRecapPCPyeur.frm). Aucune ligne de
+-- plus : l'écran lit les factures et ventilations des comptes PC actifs à des tiers payeurs NON principaux.

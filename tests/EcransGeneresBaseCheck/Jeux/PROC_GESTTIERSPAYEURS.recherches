@@ -17,6 +17,7 @@ TIERS BANC BETA | abrégé L14B · adresse à compléter | Tiers payeurs | EnCou
 TIERS BANC SUPPRIMABLE | abrégé L14D · 13001 Marseille | Tiers payeurs | Validee | []
 TIERS BANC MANDATE | abrégé L14F · 75008 Paris | Tiers payeurs | Validee | []
 TIERS BANC FACTURE | abrégé L14G · 75009 Paris | Tiers payeurs | Validee | []
+TP PRINCIPAL BANC | abrégé L6TPP · adresse à compléter | Tiers payeurs | EnCours | []
 TRESOR PUBLIC BANC | abrégé TPG · 75001 Paris | Tiers payeurs | Validee | []
 ---
 # « Ville » : les payeurs de Paris (jumeau : L14C, Lyon, est ecarte).

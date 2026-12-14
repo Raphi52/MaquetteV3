@@ -1,0 +1,68 @@
+# « Lettres de relance » des factures impayées (PROC_FIMP, lot 40 du plan-0b5d53ce, 09/12/2026 ; EcrivainRelancesFactures.LettresAsync). Source :
+# frmRelFacImp.frm, case « Lettre(s) de relance » et « Imprimer » (cmdImprimer_Click :1152-1198) : une lettre par facture cochée dans ##RELFACTIMPAY
+# (m_RemplirCrystal :1332-1849), l'état Expresso_RelFactImpay.rpt, puis le niveau suivant (m_AugmenterNiveau :1200-1260 : 0->1, 1->2, 2->3).
+# La V3 pose UNE édition par client dans la file des éditions (processus RELFACIMP, le menu frmLeft.frm:914). Joué APRÈS les autres jeux : les
+# niveaux de départ sont ceux que PROC_FIMP.gestes laisse (FIMPF1 0, FIMPF2 1, FIMPF4 2, FIMPF8, FIMPF9 et FIMPF10 0). Les restes dus : ceux de
+# PROC_FIMP.recherches, bloc 1 (FIMPF1 600, FIMPF2 500, FIMPF4 800, FIMPF9 60, FIMPF10 70). Le contenu des lettres : PROC_FIMP.sql (fin).
+
+# 1. Rien de coché (cmdImprimer_Click :1177-1182, le message de RIG v2). Jumeau : bloc 3.
+geste: Agir Lettres de relance
+ids:
+resultat: refuse
+message: Aucune facture n'est sélectionnée dans la liste. Sélectionnez au moins une facture.
+---
+# 2. « Articles par lettre » hors de 1 à 7 (cboMaxArticles) : rouge sur le paramètre. Jumeau : 1 (bloc 7), vide = 7 (bloc 3).
+geste: Agir Lettres de relance
+ids: FIMPF1
+valeur: Articles par lettre = 9
+resultat: refuse
+message: « Articles par lettre » : un nombre de 1 à 7, « 9 » saisi.
+erreur: Articles par lettre = « Articles par lettre » : un nombre de 1 à 7, « 9 » saisi.
+---
+# 3. Trois factures de trois clients : FIMPF1 (FIMPA, niveau 0 : « 1er »), FIMPF4 (FIMPB, niveau 2 : « 3ème ») et FIMPF10 (FIMPD, niveau 0). Trois
+#    éditions (une par client, dans l'ordre des lignes), puis chaque facture au niveau suivant. Les titres : l'abrégé et le nom imprimé -- FIMPA sans
+#    adresse client prend la désignation de facturation, « PM » de tête retiré (:1033-1035) ; FIMPB n'a ni l'un ni l'autre ; FIMPD a une adresse :
+#    civilité nom prénom. Le dernier contrôle rejoue la REQUETE de la lettre de FIMPA : adresse de facturation, niveau, reste dû, TTC, les deux
+#    articles (« - libellé - commentaire », puis « - libellé »), le 3e vide, les références « / REF-A1 », HT 700 (350 x 2), débours 50, TVA 150.
+geste: Agir Lettres de relance
+ids: FIMPF1,FIMPF4,FIMPF10
+resultat: fait
+message: 3 lettres de relance placées dans la file des éditions pour 3 clients ; niveau de relance augmenté.
+controle: SELECT STRING_AGG(CONCAT(FACTU_NUMERO_FACTURE, '=', FACTU_NIVEAU_RELANCE), ',') WITHIN GROUP (ORDER BY FACTU_NUMERO_FACTURE) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('FIMPF1', 'FIMPF4', 'FIMPF10') => FIMPF1=1,FIMPF10=1,FIMPF4=3
+controle: SELECT STRING_AGG(CONCAT(e.t, '|', e.n, '|', e.tot, '|', e.rpt, '|', e.ty), ' + ') WITHIN GROUP (ORDER BY e.id) FROM (SELECT DMNED_ID_DMNED AS id, DMNED_TYPE_GENERATION AS ty, p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)') AS t, p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)') AS n, p.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)') AS tot, p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)') AS rpt FROM (SELECT DMNED_ID_DMNED, DMNED_TYPE_GENERATION, CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELFACIMP') x) e => Lettres de relance - FIMPA SOCIETE RELANCE A|1|600.00|Expresso_RelFactImpay.rpt|FUSION_CRYSTAL + Lettres de relance - FIMPB|1|800.00|Expresso_RelFactImpay.rpt|FUSION_CRYSTAL + Lettres de relance - FIMPD M. DIVERS RELANCE D Luc|1|70.00|Expresso_RelFactImpay.rpt|FUSION_CRYSTAL
+controle: SET NOCOUNT ON; DECLARE @q nvarchar(max) = (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELFACIMP' ORDER BY DMNED_ID_DMNED); CREATE TABLE #t (N int IDENTITY(1,1), ABREGE_CLIEN nvarchar(10), NUMERO_CLIEN nvarchar(30), DATE_FACTURE datetime, NOM_CLIEN nvarchar(255), LIGNE_ADRESSE_CLIEN nvarchar(255), SUITE_ADRESSE_CLIEN nvarchar(255), LOCALITE_POSTALE_CLIEN nvarchar(255), CODE_POSTAL_CLIEN nvarchar(20), NUMERO_FACTURE nvarchar(15), NIVEAU_RELANCE nvarchar(30), RESTANT_DU money, TTC_FACTURE money, LIBELLE_ARTICLE1 nvarchar(250), LIBELLE_ARTICLE2 nvarchar(250), LIBELLE_ARTICLE3 nvarchar(250), LIBELLE_ARTICLE4 nvarchar(250), LIBELLE_ARTICLE5 nvarchar(250), LIBELLE_ARTICLE6 nvarchar(250), LIBELLE_ARTICLE7 nvarchar(250), CORRESPONDANT nvarchar(250), TYPE_RECAP nvarchar(1), REFERENCES_CLIENT nvarchar(250), ANCIENNUMFACT nvarchar(100), HT_FACTURE money, BODACC_FACTURE money, INPI_FACTURE money, DEBOURS_FACTURE money, TVA_FACTURE money, NUM_EPAIEMENT nvarchar(10)); INSERT INTO #t (ABREGE_CLIEN, NUMERO_CLIEN, DATE_FACTURE, NOM_CLIEN, LIGNE_ADRESSE_CLIEN, SUITE_ADRESSE_CLIEN, LOCALITE_POSTALE_CLIEN, CODE_POSTAL_CLIEN, NUMERO_FACTURE, NIVEAU_RELANCE, RESTANT_DU, TTC_FACTURE, LIBELLE_ARTICLE1, LIBELLE_ARTICLE2, LIBELLE_ARTICLE3, LIBELLE_ARTICLE4, LIBELLE_ARTICLE5, LIBELLE_ARTICLE6, LIBELLE_ARTICLE7, CORRESPONDANT, TYPE_RECAP, REFERENCES_CLIENT, ANCIENNUMFACT, HT_FACTURE, BODACC_FACTURE, INPI_FACTURE, DEBOURS_FACTURE, TVA_FACTURE, NUM_EPAIEMENT) EXEC (@q); SELECT CONCAT(COUNT(*), '|', MAX(ABREGE_CLIEN), '|', MAX(NUMERO_CLIEN), '|', MAX(NOM_CLIEN), '|', MAX(LIGNE_ADRESSE_CLIEN), '|', MAX(SUITE_ADRESSE_CLIEN), '|', MAX(CODE_POSTAL_CLIEN), '|', MAX(LOCALITE_POSTALE_CLIEN), '|', MAX(NUMERO_FACTURE), '|', MAX(NIVEAU_RELANCE), '|', MAX(RESTANT_DU), '|', MAX(TTC_FACTURE), '|', MAX(LIBELLE_ARTICLE1), '|', MAX(LIBELLE_ARTICLE2), '|', MAX(LIBELLE_ARTICLE3), '|', MAX(REFERENCES_CLIENT), '|', MAX(HT_FACTURE), '|', MAX(DEBOURS_FACTURE), '|', MAX(TVA_FACTURE)) FROM #t => 1|FIMPA|411FIMPA|SOCIETE RELANCE A|10 RUE DES IMPAYES|ESCALIER B|38000|GRENOBLE|FIMPF1|1er|600.00|900.00| - Dépôt des comptes annuels - exercice 2025| - Frais de port|| / REF-A1|700.00|50.00|150.00
+---
+# 4. LE CRITÈRE DU LOT : trois clients, dont un refusé en rouge. FIMPF4 (FIMPB) est au niveau 3 depuis le bloc 3 : « déjà relancée trois fois »
+#    (:1523-1531, le message de RIG v2), sans lettre, son niveau reste 3 ; FIMPF2 (FIMPA, niveau 1 : « 2ème ») et FIMPF9 (FIMPD, niveau 0) partent :
+#    deux éditions de plus (cinq en tout), deux niveaux augmentés.
+geste: Agir Lettres de relance
+ids: FIMPF2,FIMPF4,FIMPF9
+resultat: fait
+message: 2 lettres de relance placées dans la file des éditions pour 2 clients ; niveau de relance augmenté. 1 ligne en rouge : sans lettre.
+erreur: ligne FIMPF4 = La facture FIMPF4 a déjà été relancée trois fois ! Une lettre de relance personnalisée doit être rédigée.
+controle: SELECT STRING_AGG(CONCAT(FACTU_NUMERO_FACTURE, '=', FACTU_NIVEAU_RELANCE), ',') WITHIN GROUP (ORDER BY FACTU_NUMERO_FACTURE) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('FIMPF2', 'FIMPF4', 'FIMPF9') => FIMPF2=2,FIMPF4=3,FIMPF9=1
+controle: SELECT STRING_AGG(CONCAT(e.t, '|', e.niv), ' + ') WITHIN GROUP (ORDER BY e.id) FROM (SELECT DMNED_ID_DMNED AS id, p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)') AS t, CASE WHEN p.value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') LIKE N'%N''2ème''%' THEN '2ème' WHEN p.value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') LIKE N'%N''3ème''%' THEN '3ème' ELSE '1er' END AS niv FROM (SELECT DMNED_ID_DMNED, CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELFACIMP') x) e => Lettres de relance - FIMPA SOCIETE RELANCE A|1er + Lettres de relance - FIMPB|3ème + Lettres de relance - FIMPD M. DIVERS RELANCE D Luc|1er + Lettres de relance - FIMPA SOCIETE RELANCE A|2ème + Lettres de relance - FIMPD M. DIVERS RELANCE D Luc|1er
+---
+# 5. Jumeau refusé du bloc 3 : FIMPF4 seule, au niveau 3 -- aucune lettre, rien n'est écrit (le niveau reste 3, aucune édition de plus).
+geste: Agir Lettres de relance
+ids: FIMPF4
+resultat: refuse
+message: Aucune lettre de relance n'est posée : les lignes en rouge disent pourquoi.
+erreur: ligne FIMPF4 = La facture FIMPF4 a déjà été relancée trois fois ! Une lettre de relance personnalisée doit être rédigée.
+controle: SELECT CONCAT((SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF4'), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELFACIMP')) => 3|5
+---
+# 6. Une facture inexistante : rouge sur sa ligne, rien n'est écrit. Jumeau : bloc 3 (des factures existantes).
+geste: Agir Lettres de relance
+ids: FIMPF99
+resultat: refuse
+message: Aucune lettre de relance n'est posée : les lignes en rouge disent pourquoi.
+erreur: ligne FIMPF99 = Cette facture n'existe plus : elle ne peut pas être relancée.
+---
+# 7. « Articles par lettre » = 1 (jumeau accepté du bloc 2) : FIMPF1 (niveau 1, « 2ème ») a deux articles ; le seul imprimé finit par « ... » parce
+#    qu'un autre suit (:1574-1588), les six autres sont vides ; FIMPF1 passe au niveau 2.
+geste: Agir Lettres de relance
+ids: FIMPF1
+valeur: Articles par lettre = 1
+resultat: fait
+message: 1 lettre de relance placée dans la file des éditions pour 1 client ; niveau de relance augmenté.
+controle: SET NOCOUNT ON; DECLARE @q nvarchar(max) = (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELFACIMP' ORDER BY DMNED_ID_DMNED DESC); CREATE TABLE #t (N int IDENTITY(1,1), ABREGE_CLIEN nvarchar(10), NUMERO_CLIEN nvarchar(30), DATE_FACTURE datetime, NOM_CLIEN nvarchar(255), LIGNE_ADRESSE_CLIEN nvarchar(255), SUITE_ADRESSE_CLIEN nvarchar(255), LOCALITE_POSTALE_CLIEN nvarchar(255), CODE_POSTAL_CLIEN nvarchar(20), NUMERO_FACTURE nvarchar(15), NIVEAU_RELANCE nvarchar(30), RESTANT_DU money, TTC_FACTURE money, LIBELLE_ARTICLE1 nvarchar(250), LIBELLE_ARTICLE2 nvarchar(250), LIBELLE_ARTICLE3 nvarchar(250), LIBELLE_ARTICLE4 nvarchar(250), LIBELLE_ARTICLE5 nvarchar(250), LIBELLE_ARTICLE6 nvarchar(250), LIBELLE_ARTICLE7 nvarchar(250), CORRESPONDANT nvarchar(250), TYPE_RECAP nvarchar(1), REFERENCES_CLIENT nvarchar(250), ANCIENNUMFACT nvarchar(100), HT_FACTURE money, BODACC_FACTURE money, INPI_FACTURE money, DEBOURS_FACTURE money, TVA_FACTURE money, NUM_EPAIEMENT nvarchar(10)); INSERT INTO #t (ABREGE_CLIEN, NUMERO_CLIEN, DATE_FACTURE, NOM_CLIEN, LIGNE_ADRESSE_CLIEN, SUITE_ADRESSE_CLIEN, LOCALITE_POSTALE_CLIEN, CODE_POSTAL_CLIEN, NUMERO_FACTURE, NIVEAU_RELANCE, RESTANT_DU, TTC_FACTURE, LIBELLE_ARTICLE1, LIBELLE_ARTICLE2, LIBELLE_ARTICLE3, LIBELLE_ARTICLE4, LIBELLE_ARTICLE5, LIBELLE_ARTICLE6, LIBELLE_ARTICLE7, CORRESPONDANT, TYPE_RECAP, REFERENCES_CLIENT, ANCIENNUMFACT, HT_FACTURE, BODACC_FACTURE, INPI_FACTURE, DEBOURS_FACTURE, TVA_FACTURE, NUM_EPAIEMENT) EXEC (@q); SELECT CONCAT(MAX(NUMERO_FACTURE), '|', MAX(NIVEAU_RELANCE), '|', MAX(LIBELLE_ARTICLE1), '|', MAX(LEN(LIBELLE_ARTICLE2)), '|', (SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF1')) FROM #t => FIMPF1|2ème| - Dépôt des comptes annuels - exercice 2025...|0|2

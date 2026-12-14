@@ -1,0 +1,56 @@
+# « Affectation des écritures PC » (EcrivainAffectationEcrituresPc, frmPCChangePyeur.frm) : les affectations, jouées après les factures saisies en
+# masse (Apres/PROC_FACTPCMASSE*.gestes : quatre factures sur 26RJ7408, au payeur L14A de sa PC) et après « PC demandées au Trésor » (PROC_PCTPG.gestes,
+# bloc 4 : la facture 24-PCM-007 et la ventilation 2470603 de 26RJ7407 ne sont plus demandées au Trésor). Les jeux qui suivent ne lisent ni 26RJ7407
+# ni 26RJ7408 : la provision multi-compte (26RJ7401 à 26RJ7403), les ordonnances (26RJ7404, 26RJ7405).
+# 1. Une écriture demandée au Trésor (24-PCM-001 de 26RJ7401, demandée à J-10) ne passe pas à un autre payeur que TPG (SSDBDetailPC_BeforeColUpdate
+# :842-847) : sa ligne en rouge, rien n'est écrit.
+geste: Agir Affecter au tiers payeur
+valeur: N° PC = 26RJ7401
+valeur: Tiers payeur = L14A
+ids: F24-PCM-001
+resultat: refuse
+message: Cette écriture a déjà été demandé au TPG. Vous ne pouvez pas changer son affectation.
+erreur: ligne F24-PCM-001 = Cette écriture a déjà été demandé au TPG. Vous ne pouvez pas changer son affectation.
+controle: SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-001' => 2400206
+---
+# 2. Le jumeau accepté : la facture 24-PCM-007 de 26RJ7407 (non demandée) passe au payeur L14A (« UPDATE FACTURE SET FACTU_ID_PYEUR = … WHERE
+# FACTU_NUMERO_FACTURE = … », cmdValider_Click :512-514) ; c'est la dernière écriture de la PC (J-40, après la ventilation de J-400) : son payeur
+# devient le payeur par défaut de la PC (:535-545).
+geste: Agir Affecter au tiers payeur
+valeur: N° PC = 26RJ7407
+valeur: Tiers payeur = L14A
+ids: F24-PCM-007
+resultat: fait
+message: PC 2026RJ7407 : 1 facture et 0 encaissement affecté au tiers payeur L14A, qui devient le payeur par défaut de la PC.
+controle: SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-007' => 2400201
+controle: SELECT VENTI_ID_PYEUR FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2470603 => 2400206
+controle: SELECT PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 2470107 => 2400201
+---
+# 3. « Tout affecter à » TPG (cmdTresor_Click :465-489) : les écritures non demandées de 26RJ7407 qui changent de payeur -- la facture, maintenant à L14A (l'agent du banc
+# a le droit EXPCOMPTA) ; la ventilation, déjà à TPG, ne compte pas (cmdValider_Click :500-501). TPG devient le payeur par défaut de la PC.
+geste: Agir Tout affecter à
+valeur: N° PC = 26RJ7407
+valeur: Tiers payeur = TPG
+resultat: fait
+message: PC 2026RJ7407 : 1 facture et 0 encaissement affecté au tiers payeur TPG, qui devient le payeur par défaut de la PC.
+controle: SELECT CONCAT((SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-007'), '|', (SELECT VENTI_ID_PYEUR FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2470603), '|', (SELECT PRCLL_ID_PYEUR FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 2470107)) => 2400206|2400206|2400206
+---
+# 4. Sans le droit EXPCOMPTA, seule la facture de 26RJ7408 au payeur TPG change (Apres/PROC_FACTPCMASSE.gestes en saisit une à TPG) ; les trois au payeur
+# L14A ne changent pas (« Vous ne pouvez changer que les écritures affectées au compte d'ATTENTE ou au compte TPG », :838-841 ; cmdChangePayeur_Click :443).
+geste: Agir Passer les factures non soldées à
+agent: banc.l4.sansdroit
+valeur: N° PC = 26RJ7408
+valeur: Tiers payeur = DEBITEUR
+resultat: fait
+message: PC 2026RJ7408 : 1 facture et 0 encaissement affecté au tiers payeur DEBITEUR, qui devient le payeur par défaut de la PC.
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 2470008 AND FACTU_ID_PYEUR = 2400201 => 3
+---
+# 5. Avec le droit, « Passer les factures non soldées à » DEBITEUR (cmdChangePayeur_Click :398-458) -- rien d'encaissé : les trois factures au payeur L14A
+# passent au payeur du client (créé au bloc 4, CreateDebiteur) ; celle qui y est déjà ne compte pas. DEBITEUR devient le payeur par défaut de la PC.
+geste: Agir Passer les factures non soldées à
+valeur: N° PC = 26RJ7408
+valeur: Tiers payeur = DEBITEUR
+resultat: fait
+message: PC 2026RJ7408 : 3 factures et 0 encaissement affectés au tiers payeur DEBITEUR, qui devient le payeur par défaut de la PC.
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = 2470008 AND p.PYEUR_ID_CLIEN = 2470008 => 4
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS pc JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = pc.PRCLL_ID_PYEUR WHERE pc.PRCLL_ID_PRCLL = 2470108 AND p.PYEUR_ID_CLIEN = 2470008 => 1

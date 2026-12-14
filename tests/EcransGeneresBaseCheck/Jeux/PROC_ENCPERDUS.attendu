@@ -1,0 +1,6 @@
+# « Chèques émis perdus » (LecteurChequesPerdus) sur PROC_ENCPERDUS.sql : la liste à l'ouverture, du 1er janvier à aujourd'hui
+# (frmEncRemisRates.frm:269-270), par identifiant. Etat : fournisseur (sans affaire) -> EnCours ; client absent de rec.Client -> AFaire ;
+# sinon Validee. ECARTE : 2267004 (il y a un an) -- jumeau retenu 2267001 (du jour) ; PROC_ENCPERDUS.recherches le retrouve.
+Chèque n° 7806901 · 38,87 € | perdu le {J+0} · Problème lors de l'impression (Lettres chèques des trop perçus) · PERDU ALPHA · affaire 2267201 · banque L22PERD | Chèques perdus | Validee | []
+Chèque n° 7806902 · 12,40 € | perdu le {J+0} · Chèque déchiré · client introuvable · affaire 2267201 · banque L22PERD | Chèques perdus | AFaire | []
+Chèque n° 0045903 · 420,00 € | perdu le {J+0} · Problème lors de l'impression (Lettres chèques des fournisseurs) · FOURNISSEUR PERDU 22 · fournisseur · banque L22PERD | Lettres-chèques fournisseurs | EnCours | []

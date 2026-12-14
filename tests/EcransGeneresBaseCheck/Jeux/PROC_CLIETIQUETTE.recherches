@@ -1,0 +1,21 @@
+# « Étiquettes des clients » (LecteurEtiquettesClients, PROC_CLIETIQUETTE, lot 40) : la liste de frmClientEtiquettes.frm, ChargeList (:164-254) --
+# les clients en compte ACTIFS hors comptes PC (« CLIEN_TYPE='C' AND CLIEN_STATUT = 'A' AND CLIEN_IS_COMPTE_PC = 0 », :177), triés par abrégé
+# (SortKey 1, :236-238). Les clients : PROC_CLILISTE.sql (abrégés L40...) ; la recherche « L40 » ne garde qu'eux. Ligne : civilité nom prénom
+# (m_insereClient :452) | compte · abrégé · adresse PAR DÉFAUT (ou « sans adresse par défaut ») | Clients en compte | état.
+# Retenus : L40NOAD, L40NOGR (un groupe hors référentiel ne l'écarte pas : ChargeList ne joint pas CLIENT_GROUPE_REF), L40STD1 (son adresse par
+# défaut, pas sa toque), L40STD2, L40WEB (un compte WEB n'est pas un compte PC). Écartés, chacun jumeau d'un retenu : L40SOM (en sommeil) et
+# L40BLQ (bloqué) -- le statut doit être « A » ; L40PC (compte PC) ; L40DIV (client divers, CLIEN_TYPE 'D').
+texte: L40
+lignes:
+Mme LISTE SANS ADRESSE Anne | compte 41140006 · abrégé L40NOAD · sans adresse par défaut | Clients en compte | AFaire | []
+LISTE SANS GROUPE | compte 41140009 · abrégé L40NOGR · sans adresse par défaut | Clients en compte | AFaire | []
+M. LISTE ALPHA Jean | compte 41140001 · abrégé L40STD1 · 1 RUE DES LILAS 75001 PARIS | Clients en compte | Validee | []
+LISTE BETA | compte 41140002 · abrégé L40STD2 · 2 AVENUE FOCH 69001 LYON | Clients en compte | Validee | []
+LISTE WEB | compte 41140005 · abrégé L40WEB · sans adresse par défaut | Clients en compte | AFaire | []
+
+---
+# 2. Un critère (les colonnes de la liste VB6, ChargeList :203-206) réduit la liste : « Abrégé » contient L40STD -- L40STD1 et L40STD2. Jumeau : bloc 1.
+critere: Abrégé = L40STD
+lignes:
+M. LISTE ALPHA Jean | compte 41140001 · abrégé L40STD1 · 1 RUE DES LILAS 75001 PARIS | Clients en compte | Validee | []
+LISTE BETA | compte 41140002 · abrégé L40STD2 · 2 AVENUE FOCH 69001 LYON | Clients en compte | Validee | []

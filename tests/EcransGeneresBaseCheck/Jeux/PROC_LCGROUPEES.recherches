@@ -1,0 +1,24 @@
+# Les recherches de LecteurLettresChequesGroupees (frmLCGroupees.frm, CalculerAffairesRemb :706-794 et TraiterAffaire :796-894).
+# 1. Le client divers L22DIV au rompu de 1,30 : 2265301 (40,00), 2265304 (25,00), 2265306 (10,00). ECARTEES : 2265302 (1,00, sous le
+# rompu), 2265303 (une demande en cours), 2265305 (un article tarifé non facturé) -- jumeaux retenus 2265301 et 2265304.
+critere: Client divers = L22DIV
+critere: Rompu = 1,30
+lignes:
+Affaire 2265301 | du {J-30} · encaissé 100,00 € · facturé 60,00 € · à rembourser 40,00 € · M. TROPPERCU Paul · factures 26-LC22-001 | Trop-perçus | AFaire | []
+Affaire 2265304 | du {J-27} · encaissé 25,00 € · facturé 0,00 € · à rembourser 25,00 € · M. TROPPERCU Paul | Trop-perçus | AFaire | []
+Affaire 2265306 | du {J-24} · encaissé 10,00 € · facturé 0,00 € · à rembourser 10,00 € · M. TROPPERCU Paul | Trop-perçus | AFaire | []
+---
+# 2. Un rompu de 30,00 : 2265301 seule (40,00 au-dessus). ECARTEES : 2265304 (25,00) et 2265306 (10,00) sous ce rompu -- jumeau 2265301.
+critere: Client divers = L22DIV
+critere: Rompu = 30
+lignes:
+Affaire 2265301 | du {J-30} · encaissé 100,00 € · facturé 60,00 € · à rembourser 40,00 € · M. TROPPERCU Paul · factures 26-LC22-001 | Trop-perçus | AFaire | []
+---
+# 3. Le rompu à 1,00 : 2265302 (1,00) entre, au rompu exact (HAVING … >= rompu, :751) -- son jumeau écarté est le bloc 1 (rompu 1,30).
+critere: Client divers = L22DIV
+critere: Rompu = 1
+lignes:
+Affaire 2265301 | du {J-30} · encaissé 100,00 € · facturé 60,00 € · à rembourser 40,00 € · M. TROPPERCU Paul · factures 26-LC22-001 | Trop-perçus | AFaire | []
+Affaire 2265302 | du {J-29} · encaissé 50,00 € · facturé 49,00 € · à rembourser 1,00 € · M. TROPPERCU Paul · factures 26-LC22-002 | Trop-perçus | AFaire | []
+Affaire 2265304 | du {J-27} · encaissé 25,00 € · facturé 0,00 € · à rembourser 25,00 € · M. TROPPERCU Paul | Trop-perçus | AFaire | []
+Affaire 2265306 | du {J-24} · encaissé 10,00 € · facturé 0,00 € · à rembourser 10,00 € · M. TROPPERCU Paul | Trop-perçus | AFaire | []

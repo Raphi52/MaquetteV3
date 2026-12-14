@@ -69,8 +69,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// Trace : famille « affaire », « a modifie », avant / apres ; les evenements, la demande et la facture.
 ///
-/// NON REPRIS (nommes) : les references, l'« a l'attention de » et le courriel saisis par l'agent (le numero de la mesure les remplace :
-/// FacturationV2, en-tete) ; le client de l'affaire et le
+/// LES REFERENCES, L'« A L'ATTENTION DE » ET LE COURRIEL DU CLIENT (relu au lot 55 du plan-0b5d53ce, 12/12/2026) : RIG v2 ne les offre
+/// PAS pour une mesure -- le tableau de facturation les masque des qu'une instance est dans ses entites (InitListeClients, OPE_FACTU_
+/// GESTCOM.cs:368-374 ; listeEntitesJudiciaires porte l'instance liee de la mesure en MESIN, :111-131), et les references deviennent le
+/// numero de la mesure (:1049-1050). L'etape « Facturation » de la V3 ne les a donc pas (LecteurMesuresProvisoires.ChampsFacturation) :
+/// ce n'est pas un manque.
+/// NON REPRIS (nommes) : l'EDITION de la facture (mode Facturer : GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1438-1548, adressee au
+/// client par defaut de la liste des destinataires ENREGISTREE de la mesure, DestinatairesEditionsLot2 de Mesure.cs:69-77 et :1047-1049,
+/// que la V3 ne lit pas encore) -- dit au chef du plan-0b5d53ce au lot 55 ; le client de l'affaire et le
 /// dernier client facture que PositionnerCombo essaie avant les parties (:700-719 : l'agent saisit l'abrege) ; les parties et les
 /// evenements de la sous-liste, lus seulement ; le compte de la mesure (« Gérer le compte », OPE_MESURE.cs:310, programme VB6).
 /// </summary>

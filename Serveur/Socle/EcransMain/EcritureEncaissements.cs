@@ -28,8 +28,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// NON REPRIS (nommés, compte rendu du lot 12) : l'arrivée que RIG v2 crée à l'ouverture de la saisie (PROC_ENCAISS.cs:81-84 :
 /// ENCMT_ID_ARRV reste vide) ; le reçu de l'encaissement (DoGenererLesDemandesEditions, :140-146 : un PDF hors base) ; le tiers payeur
 /// d'un compte PC (Encaissement.appliquerTiersPayeur) et la provision reprise du mode PV (ENCAISSEMENT_REPRIS) : refusés ; la
-/// modification d'un encaissement existant ; la signature NF525 de l'encaissement (chaîne ENC de la V3, ServiceChaines.
-/// SignerEncaissementAsync : « lots Facturation », docs/reconstruction/socle-chaines.md:147).
+/// modification d'un encaissement existant.
+/// NF525 (lot 22 du plan-0b5d53ce, 09/12/2026) : l'encaissement écrit entre dans la file FILE_TRAITEMENT, comme le pose le déclencheur
+/// trg_AfterInsertEncaissement de RIG v2, que son service de certification signe (SignatureNf525V2.cs).
 /// TRACE : famille « encaissement », « a cree ».
 /// </summary>
 public static class EcritureEncaissements
@@ -189,6 +190,8 @@ public static class EcritureEncaissements
             ["ENCMT_DESIGNATION_BANQUE"] = Coupe(banque, 100), ["ENCMT_ID_UTLST"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
             ["ENCMT_GUID"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["ENCMT_COMMENTAIRE"] = Coupe(commentaire, 255),
         }, ct);
+        // NF525 : la file que le déclencheur de RIG v2 remplit (trg_AfterInsertEncaissement, SignatureNf525V2.cs).
+        await SignatureNf525V2.NouvelEncaissementAsync(geste, id, ct);
         foreach (var v in ventilations)
             await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
             {

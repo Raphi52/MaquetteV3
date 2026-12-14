@@ -1,0 +1,38 @@
+# « PC demandées au Trésor » (EcrivainPcDemandeesTpg, frmPCTPG.frm cmdValider_Click :1076-1145). Données : PROC_PCORDTRESOR.sql et PROC_PCTPG.sql.
+# La suppression de l'ordonnance (m_supprimerInstance) est jouée dans Apres/PROC_PCTPG.gestes, sur celle que la V3 vient d'écrire.
+# 1. Rien de coché : refus, rien d'écrit.
+geste: Agir Redemander au TPG
+resultat: refuse
+message: Aucune PC n'est cochée dans la liste : cochez les demandes à refaire.
+---
+# 2. Un identifiant qui ne désigne pas une demande : sa ligne en rouge.
+geste: Agir Redemander au TPG
+ids: 2470007
+resultat: refuse
+message: Cette ligne ne désigne pas une demande au Trésor : relisez la liste.
+erreur: ligne 2470007 = Cette ligne ne désigne pas une demande au Trésor : relisez la liste.
+---
+# 3. Le compte 26RJ7407 à une date où rien n'est demandé (01/01/2000 à minuit ; RIG v2 compare la date à la seconde, « FACTU_DATE_DEMANDE_TPG =
+# CD(cboDate.Text) ») -- refusée en rouge. Jumeau accepté : le bloc 4, sa demande de J-30 à 10:15. (Une date fixe : la ligne « erreur: » ne
+# porte pas les dates relatives au jour du banc.)
+geste: Agir Redemander au TPG
+ids: 2470007-20000101000000000
+resultat: refuse
+message: Aucune écriture de ce compte n'est plus demandée au Trésor à cette date : relisez la liste.
+erreur: ligne 2470007-20000101000000000 = Aucune écriture de ce compte n'est plus demandée au Trésor à cette date : relisez la liste.
+---
+# 4. La demande de 26RJ7407 à J-30 10:15, en gardant l'ordonnance (la réponse « Non » de RIG v2) : la facture 24-PCM-007 et la ventilation 2470603
+# ne sont plus demandées au Trésor (« UPDATE FACTURE SET FACTU_DATE_DEMANDE_TPG = NULL … », « UPDATE VENTILATION SET VENTI_DATE_DEMANDE_TPG = NULL … ») ;
+# la ligne sort de la liste.
+geste: Agir Redemander au TPG en gardant l'ordonnance
+ids: 2470007-{J-30:iso}101500000
+resultat: fait
+message: PC 2026RJ7407 : 1 facture et 1 encaissement à redemander.
+controle: SELECT CASE WHEN FACTU_DATE_DEMANDE_TPG IS NULL THEN 'non demandee' ELSE 'demandee' END FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-007' => non demandee
+controle: SELECT CASE WHEN VENTI_DATE_DEMANDE_TPG IS NULL THEN 'non demandee' ELSE 'demandee' END FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2470603 => non demandee
+controle: SELECT CASE WHEN FACTU_DATE_DEMANDE_TPG IS NULL THEN 'non demandee' ELSE 'demandee' END FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-001' => demandee
+lignes:
+26RJ7401 | PC 2026RJ7401 · ANCRE BATIMENT · demandée le {J-10} à 00:00 · facturé TPG 100,00 € · encaissé 0,00 € · solde -100,00 € · solde actuel -100,00 € | Demandes au Trésor | AFaire | []
+26RJ7402 | PC 2026RJ7402 · BALISE TRANSPORTS · demandée le {J-10} à 00:00 · facturé TPG 50,00 € · encaissé 0,00 € · solde -50,00 € · solde actuel -50,00 € | Demandes au Trésor | AFaire | []
+26RJ7403 | PC 2026RJ7403 · CORDAGE SERVICES · demandée le {J-10} à 00:00 · facturé TPG 30,00 € · encaissé 0,00 € · solde -30,00 € · solde actuel -30,00 € | Demandes au Trésor | AFaire | []
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · demandée le {J-500} à 00:00 · facturé TPG 0,00 € · encaissé 75,00 € · solde 75,00 € · solde actuel 35,00 € | Demandes au Trésor | Validee | []

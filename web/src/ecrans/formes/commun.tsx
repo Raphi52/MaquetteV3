@@ -27,13 +27,14 @@
 // et l'ouvre aussitot, lue par sa route sans recherche (useFicheOuverte : FormeConsultation, FormeFiche). fix-ok: cause mesuree le 04/12/2026
 // par le serveur du lot 19 sur la copie de dev -- la 1re version CHERCHAIT le depot (500 apres 120 s, delai SQL) ; la fiche « D-100 » : 0,09 s.
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import { EcranVisible } from '../../plan/visibilite'
 import {
-  CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
+  BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { ListeEditable } from './ListeEditable'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
 export interface VueLignesEcran {
@@ -67,7 +68,12 @@ export const memeRecherche = (a: RechercheVue | null, b: RechercheVue | null) =>
   (rechercheVide(a) && rechercheVide(b)) || JSON.stringify(a) === JSON.stringify(b)
 
 /** Un champ d'une fiche lue (Contrats/EcransGeneres/FicheEcran.cs) : sa valeur, s'il se saisit, sa sous-liste. */
-export interface ChampFicheVue { libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][] }
+export interface ChampFicheVue {
+  libelle: string; valeur: string; modifiable: boolean; colonnes: string[]; lignes: string[][]
+  /** Un tableau dont une ligne se COCHE (Contrats/EcransGeneres/FicheEcran.cs, ChampFiche.Choix) : le libelle du champ de la meme section que
+   * la ligne cochee remplit de sa premiere cellule (son n°) ; ce champ ne se tape pas. Absent : un tableau en lecture. */
+  choix?: string | null
+}
 export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
 /** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
@@ -90,6 +96,9 @@ export interface ResultatGesteVue {
   controlesPasses?: boolean
   /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
   propositions?: Record<string, string>
+  /** Ce que le refus REMPLACE dans un champ saisi, par cle « Section › Libelle » (Contrats ResultatGeste.Remplacements, « Compléter ») :
+   * la valeur est posee meme si le champ n'est pas vide. */
+  remplacements?: Record<string, string>
   /** Les editions qu'un geste fait a mises dans la file (Contrats ResultatGeste.Editions) : le tableau des editions de RIG v2. */
   editions?: EditionGesteVue[]
   /** L'ecran qu'un geste fait ouvre dans son onglet, sur une fiche (Contrats ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce). */
@@ -573,6 +582,23 @@ export function controlerSections(sections: MarcheEcranVue[],
   return erreurs
 }
 
+/** Une section (ou etape) est-elle en erreur : elle-meme (obligatoire, rien de rempli), ou l'un de ses champs ? */
+export const sectionEnErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
+
+/**
+ * Les controles avant l'envoi d'un formulaire qu'on CREE ou qu'on ENGAGE (Saisie, Operation, la ligne neuve d'un Referentiel) : chaque champ
+ * saisi (exige vide, format faux), puis la regle de la fiche RIG v2 -- une section obligatoire sans aucun champ rempli, en rouge sur la
+ * section quand aucun de ses champs ne le dit deja. exiger faux : les formats seuls (une Decision, un « Vérifier » qui laisse l'ecrivain
+ * proposer). Un seul calcul pour toutes les formes (FormeSaisie, FormeOperation, FormeReferentiel).
+ */
+export function controlerSaisies(sections: MarcheEcranVue[], saisies: Saisies, exiger = true): Erreurs {
+  const e: Record<string, string> = {
+    ...controlerSections(sections, (s, c) => ({ valeur: saisies[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), exiger),
+  }
+  if (exiger) for (const titre of manquantes(sections, saisies)) if (!sectionEnErreur(titre, e)) e[titre] = obligatoire(titre)
+  return e
+}
+
 /** Les controles avant l'envoi de champs a plat (les saisies de l'action d'une File, cle = libelle). */
 export function controlerChamps(champs: ChampEcranVue[], saisies: Saisies): Erreurs {
   const erreurs: Record<string, string> = {}
@@ -611,7 +637,10 @@ export function useErreurs(): {
   const [erreurs, poserErreurs] = useState<Erreurs>({})
   const [tour, poserTour] = useState(0)
   const racine = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
+  // Le focus part dans LE rendu qui pose le rouge (useLayoutEffect), pas dans un effet differe apres l'affichage : apres un refus du serveur
+  // (une reponse asynchrone), le rouge se voyait avant que le curseur n'y soit -- ChampsEnRouge.test.tsx:124 a echoue ainsi une fois sur la
+  // suite entiere (repasse du lot 46, essai du 10/12/2026, vitest5.log), le champ rouge et le focus encore ailleurs.
+  useLayoutEffect(() => {
     if (tour === 0) return
     const cible = [...racine.current?.querySelectorAll<HTMLElement>(PREMIERE_ERREUR) ?? []].find((e) => !e.closest('[hidden]'))
     cible?.focus()
@@ -628,8 +657,6 @@ export function useErreurs(): {
   return { erreurs, poser, retirer, racine, tour }
 }
 
-/** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
- *  champ en rouge, son message dessous (aria-invalid, aria-describedby). */
 /** Un fichier du poste pour un champ Fichier (TypeChamp.Fichier, Pont/EcransGeneres/Descripteur.cs) : « nom|contenu en base64 », comme
  * l'ecrivain le lit (Serveur/Socle/EcransGeneres/ImportFichierCreances.cs). Lot 8 du plan-0b5d53ce. */
 export function lireFichier(f: File): Promise<string> {
@@ -644,13 +671,18 @@ export function lireFichier(f: File): Promise<string> {
   })
 }
 
+/** Un champ saisi : son controle selon son type. Une sous-liste (Tableau) se lit avec l'objet, elle ne se saisit pas. erreur : le
+ *  champ en rouge, son message dessous (aria-invalid, aria-describedby) -- compact (une cellule de grille : une ligne d'un lot, la ligne
+ *  modifiee d'un Referentiel) aussi : le message se lit sous la cellule, pas seulement dans une bulle. */
+// fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- en compact, le message n'etait qu'un title (bulle au survol) : une cellule refusee
+// d'un Referentiel etait rouge sans dire pourquoi, et SaisieParLot recopiait le message a la main sous sa cellule.
 export function ChampSaisie({ champ, valeur, changer, lecture = false, compact = false, erreur }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture?: boolean; compact?: boolean
   erreur?: string | undefined
 }) {
   const idErreur = useId()
-  const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': compact ? undefined : idErreur, title: compact ? erreur : undefined } : {}
-  const message = erreur && !compact ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
+  const enErreur = erreur ? { 'aria-invalid': true as const, 'aria-describedby': idErreur } : {}
+  const message = erreur ? <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span> : null
   const commun = { 'aria-label': champ.libelle, disabled: lecture, className: 'rig-saisie-champ__saisie', ...enErreur }
   let controle: ReactNode
   switch (champ.type) {
@@ -699,6 +731,10 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     case 'Tableau':
       controle = <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
       break
+    case 'ListeEditable':
+      // Une liste de lignes saisie (TypeChamp.ListeEditable, les contacts d'un client) : son tableau JSON se lit et s'écrit par ListeEditable.tsx.
+      controle = <ListeEditable champ={champ} valeur={valeur} changer={changer} lecture={lecture} />
+      break
     case 'Fichier': {
       // Un fichier du poste (TypeChamp.Fichier) : « nom|contenu en base64 » ; vide (Effacer), le choix du poste se remet a zero.
       const nom = valeur.includes('|') ? valeur.slice(0, valeur.indexOf('|')) : ''
@@ -714,7 +750,17 @@ export function ChampSaisie({ champ, valeur, changer, lecture = false, compact =
     default:
       controle = <input {...commun} type="text" value={valeur} onChange={(e) => changer(e.target.value)} />
   }
-  if (compact) return <>{controle}</>
+  if (compact) return <>{controle}{message}</>
+  // Une liste editable porte plusieurs commandes (ses cellules, « Ajouter une ligne ») : elle ne se met pas dans un <label>, qui lierait
+  // toutes ces commandes a son libelle (le bouton prendrait le libelle pour nom).
+  if (champ.type === 'ListeEditable')
+    return (
+      <div className={`rig-saisie-champ rig-saisie-champ--pleine${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
+        <span className="rig-saisie-champ__libelle">{champ.libelle}</span>
+        {controle}
+        {message}
+      </div>
+    )
   return (
     <label className={`rig-saisie-champ${champ.type === 'Zone' || champ.type === 'Tableau' ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}>
       <span className="rig-saisie-champ__libelle">
@@ -738,14 +784,36 @@ const lue = (c: ChampEcranVue, valeur: string) =>
     : valeur === '' ? '—'
       : c.type === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(valeur) ? valeur.split('-').reverse().join('/') : valeur
 
-/** Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. */
-function TableauLu({ champ }: { champ: ChampFicheVue }) {
+/**
+ * Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. Avec choix (ChampFicheVue.choix, lot 48 du plan-0b5d53ce,
+ * 10/12/2026 : l'evenement, l'etablissement ou l'intervenant a modifier se choisit dans la grille, pas par un numero tape) : une case par
+ * ligne, une seule cochee a la fois ; la cocher pose son n° (sa premiere cellule) au champ choisi, et la barre noire de selection, sous la
+ * liste (ListeModerne.BarreSelection, regle d'interface du 09/12/2026), le dit et la decoche.
+ */
+function TableauLu({ champ, choix }: { champ: ChampFicheVue; choix?: { valeur: string; choisir: (v: string) => void } | undefined }) {
   if (champ.lignes.length === 0) return <div className="rig-eg-tableau" role="note">Aucune ligne dans la base du greffe.</div>
   return (
-    <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
-      <thead><tr>{champ.colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-      <tbody>{champ.lignes.map((l, k) => <tr key={k}>{l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}</tr>)}</tbody>
-    </table>
+    <>
+      <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
+        <thead><tr>{choix && <th aria-label="Choisir" />}{champ.colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>
+          {champ.lignes.map((l, k) => (
+            <tr key={k} aria-selected={choix ? l[0] === choix.valeur : undefined}>
+              {choix && (
+                <td><input type="checkbox" aria-label={`Choisir la ligne n° ${l[0]}`} checked={l[0] === choix.valeur}
+                           onChange={(e) => choix.choisir(e.target.checked ? l[0] ?? '' : '')} /></td>
+              )}
+              {l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {choix && (
+        <BarreSelection nombre={choix.valeur === '' ? 0 : 1} actions={[]} vider={() => choix.choisir('')}>
+          {`Ligne n° ${choix.valeur} : les champs ci-dessous s’appliquent à elle.`}
+        </BarreSelection>
+      )}
+    </>
   )
 }
 
@@ -770,9 +838,13 @@ const masque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: Fi
 /** Bloque : sa case bloqueSi est cochee (il se montre sans se saisir). */
 const bloque = (s: MarcheEcranVue, c: ChampEcranVue, saisies: Saisies, fiche: FicheVue | null) =>
   !!c.bloqueSi && courante(s, c.bloqueSi, saisies, fiche) === 'oui'
-/** A saisir (tuile « À saisir ») : une vue en saisie, pas une sous-liste ; avec la fiche lue, un champ que l'ecrivain enregistre. */
+/** Le tableau de la section dont une ligne cochee remplit ce champ (ChampFicheVue.choix, lot 48 du plan-0b5d53ce). */
+const choisiPar = (s: MarcheEcranVue, c: ChampEcranVue, fiche: FicheVue | null) =>
+  fiche?.sections.find((x) => x.titre === s.titre)?.champs.find((x) => x.choix === c.libelle)
+/** A saisir (tuile « À saisir ») : une vue en saisie, pas une sous-liste ; avec la fiche lue, un champ que l'ecrivain enregistre et
+ *  qu'aucune ligne cochee ne remplit. */
 const aSaisir = (s: MarcheEcranVue, c: ChampEcranVue, fiche: FicheVue | null, lecture: boolean) =>
-  !lecture && c.type !== 'Tableau' && (!fiche || champLu(fiche, s.titre, c.libelle)?.modifiable === true)
+  !lecture && c.type !== 'Tableau' && (!fiche || (champLu(fiche, s.titre, c.libelle)?.modifiable === true && !choisiPar(s, c, fiche)))
 
 /**
  * Les champs requis d'une section que l'agent peut remplir -- exiges, a saisir, ni masques ni bloques -- et ceux qui le sont : l'anneau
@@ -941,8 +1013,15 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
           ? (c.type === 'Tableau' ? <div className="rig-eg-tableau" role="note">Liste lue avec l’objet dans la base du greffe.</div>
             : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>—</span>)
           : !lu ? <span className="rig-eg-non-lu">{NON_LU}</span>
-            : c.type === 'Tableau' ? <TableauLu champ={lu} />
-              : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>))
+            : c.type === 'Tableau'
+              ? <TableauLu champ={lu} choix={lu.choix && !lecture
+                  ? { valeur: courante(s, lu.choix, saisies, fiche), choisir: (v) => changerSuivi(s, lu.choix!, v) } : undefined} />
+              // Le champ qu'une ligne cochee remplit (ChampFicheVue.choix, lot 48) : il se lit, il ne se tape pas.
+              : choisiPar(s, c, fiche) && !lecture && lu.modifiable
+                ? <span className="rig-eg-lu__valeur" aria-label={c.libelle}>
+                    {courante(s, c.libelle, saisies, fiche) || `— (cochez une ligne de « ${choisiPar(s, c, fiche)!.libelle} »)`}
+                  </span>
+                : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>))
         continue
       }
       champs.push(<ChampSaisie key={c.libelle} champ={c} valeur={courante(s, c.libelle, saisies, fiche)} lecture={bloque(s, c, saisies, fiche)}
@@ -1067,6 +1146,7 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
 /**
  * La table des lignes d'un ecran genere : identite (nom, precisions), procedure ou groupe, etat. Une ligne EN ERREUR (lue avec son erreur,
  * ou refusee par un geste) est rouge, son message sur une rangee dessous ; lue en erreur, elle ne se coche pas (CanSignature de RIG v2).
+ * Groupe et etat a la largeur de leur contenu (rig-eg-ajuste), l'identite prend le reste (rig-eg-lignes, wwwroot/rig-ecrans-generes.css).
  */
 export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
@@ -1106,12 +1186,12 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
         {detail && <CelluleChevron ouverte={ouverteIci} basculer={() => basculerDepliee(l.i)} />}
         <CelluleIdentite nom={l.nom} objet={l.precisions} titre={`${l.nom} — ${l.precisions}`} />
         {avecGroupe && (
-          <td title={l.groupe}>
+          <td className="rig-eg-ajuste" title={l.groupe}>
             <Pastille teinte={teinteGroupe(d, l.groupe)}>{l.groupe}</Pastille>
             {enExemple(vue, l) && <> <Exemple /></>}
           </td>
         )}
-        <td><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
+        <td className="rig-eg-ajuste"><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
         {actions && <td className="rig-lm-cellule-menu"><MenuLigne actions={actions(l)} libelle={`Actions — ${l.nom}`} /></td>}
       </tr>,
       erreur
@@ -1122,13 +1202,13 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
   }
   return (
     <div className="rig-table-cadre">
-      <table className="rig-table rig-lm-table rig-eg-table">
+      <table className="rig-table rig-lm-table rig-eg-table rig-eg-lignes">
         <colgroup>
           {cases && <col style={{ width: '34px' }} />}
           {detail && <col style={{ width: '30px' }} />}
           <col />
-          {avecGroupe && <col style={{ width: '24%' }} />}
-          <col style={{ width: '18%' }} />
+          {avecGroupe && <col />}
+          <col />
           {actions && <col style={{ width: '40px' }} />}
         </colgroup>
         <thead>
@@ -1143,8 +1223,8 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
             )}
             {detail && <th aria-label="Déplier" />}
             <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>
-            {avecGroupe && <th>Groupe</th>}
-            <th>État</th>
+            {avecGroupe && <th className="rig-eg-ajuste">Groupe</th>}
+            <th className="rig-eg-ajuste">État</th>
             {actions && <th aria-label="Actions" />}
           </tr>
         </thead>

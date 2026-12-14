@@ -28,6 +28,16 @@ internal static class DestinataireDossierV2
 
     /// <summary>L'adresse (rec.Adresse) de l'etablissement referent du dossier <paramref name="idDossier"/> ; null sans etablissement adresse.</summary>
     internal static async Task<int?> AdresseReferentAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+        => (await ReferentAsync(geste, idDossier, ct))?.IdAdresse;
+
+    /// <summary>L'etablissement referent (son id) et son adresse, null sans adresse ; <paramref name="SiegeEtranger"/> : le dossier est une
+    /// personne morale de type 1 au siege etranger (InscritPM.IsSiegeEtranger, SiegeAsync).</summary>
+    internal sealed record Referent(int IdEtablissement, int? IdAdresse, bool SiegeEtranger = false);
+
+    /// <summary>L'etablissement referent du dossier <paramref name="idDossier"/> (en tete) ; null sans etablissement. La fermeture de
+    /// l'etablissement referent d'une mention d'office (DossierRCS.FermerEtablissementReferentRadiation, :1150-1166 ; FormaliteOfficeV2) et
+    /// l'adresse des courriers (AdresseReferentAsync) le lisent ici.</summary>
+    internal static async Task<Referent?> ReferentAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.ETABLISSEMENT", ct)) return null;
         string typeRcs;
@@ -43,19 +53,23 @@ internal static class DestinataireDossierV2
         }
         // fix-ok: sans siege, la V3 passait au premier etablissement du ressort ; RIG v2 garde le siege, nul (EtablissementSiege,
         // DossierRCS.cs:885), donc aucune adresse -- mesure au banc (PROC_DCA_INJ.gestes, bloc 11, 1800611, 03/12/2026).
+        var etranger = false;
         if (typeRcs != "AC" && pm && typeRcs.EndsWith('1'))
         {
             var siege = await SiegeAsync(geste, idDossier, ct);
-            if (!siege.Etranger) return siege.IdAdresse;
+            if (!siege.Etranger) return siege.IdEtablissement is { } idSiege ? new Referent(idSiege, siege.IdAdresse) : null;
+            etranger = true;
         }
         var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_GREFFE", "CODE_GREFFE_POURADRESSE", ct)
             ? "(et.ETBLS_CODE_GREFFE IS NULL OR et.ETBLS_CODE_GREFFE = (SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE))" : "1 = 1";
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et
+            SELECT TOP (1) et.ETBLS_ID_ETBLS, et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et
             WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_SUPPRIME = 0 AND et.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND {greffe}
             ORDER BY CASE WHEN et.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN et.ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, et.ETBLS_NUM_ORDRE
             """, ct, new SqlParameter("@d", idDossier)))
-            return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
+            return await r.ReadAsync(ct)
+                ? new Referent(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), r.IsDBNull(1) ? null : Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), etranger)
+                : null;
     }
 
     /// <summary>
@@ -67,7 +81,7 @@ internal static class DestinataireDossierV2
     /// « siege etranger » au siege en France adressait le defendeur au siege (1800697) au lieu du premier etablissement du ressort (1800698).
     /// Sans siege, ou siege sans adresse, IdAdresse est null : le referent d'une personne morale de type 1 non etrangere reste ce siege.
     /// </summary>
-    private static async Task<(int? IdAdresse, bool Etranger)> SiegeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    private static async Task<(int? IdEtablissement, int? IdAdresse, bool Etranger)> SiegeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
         string? formeEtrangere = null;
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_SIEGE_ETRANGER", ct)
@@ -81,21 +95,22 @@ internal static class DestinataireDossierV2
         var pays = await DemandeClotureeV2.ColonneAsync(geste, "rec.Adresse", "Pays", ct);
         var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", "ETBLS_CODE_GREFFE", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) et.ETBLS_ID_ADRBS,
+            SELECT TOP (1) et.ETBLS_ID_ADRBS, et.ETBLS_ID_ETBLS,
                    CASE WHEN {(pays ? "a.Id IS NOT NULL AND ISNULL(a.Pays, '') <> 'FRA'" : "1 = 0")} THEN 1
                         WHEN {(greffe ? "et.ETBLS_CODE_GREFFE = '9999'" : "1 = 0")} THEN 1 ELSE 0 END AS HorsFrance
             FROM v2.ETABLISSEMENT AS et
             LEFT JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
             WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND et.ETBLS_SUPPRIME = 0 ORDER BY et.ETBLS_ID_ETBLS
             """, ct, new SqlParameter("@d", idDossier));
-        int? idAdresse = null;
+        int? idAdresse = null, idEtablissement = null;
         var horsFrance = false;
         if (await r.ReadAsync(ct))
         {
             idAdresse = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+            idEtablissement = Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture);
             horsFrance = Convert.ToInt32(r["HorsFrance"], CultureInfo.InvariantCulture) == 1;
         }
-        return (idAdresse, formeEtrangere == "1" || (formeEtrangere == "2" && horsFrance));
+        return (idEtablissement, idAdresse, formeEtrangere == "1" || (formeEtrangere == "2" && horsFrance));
     }
 
     /// <summary>

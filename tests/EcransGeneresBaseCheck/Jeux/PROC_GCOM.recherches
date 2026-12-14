@@ -1,0 +1,44 @@
+# Les recherches de LecteurGestionCommerciale (FrmGestionGene.frm, cmdRechercher_Click :1080-1240).
+# 1. Le numéro de chèque G22CH02 (encaissé il y a 10 jours, hors de la liste du jour) : le chèque à rejeter des gestes.
+critere: N° de chèque = G22CH02
+lignes:
+Chèque (banc 22) n° G22CH02 · 80,00 € | encaissé le {J-10} · PAYEUR G22B · BANQUE G22 · affaire 2260301 · client GCOM ALPHA Anne · non remis | Chèques | AFaire | []
+---
+# 2. L'affaire 2260302 (tenue par un utilisateur) : l'arbre de l'affaire (ArbreGestionCommerciale.cs : son nœud, le solde de son client, aucune
+# demande), son chèque 2260004 et sa ventilation. Jumeau : l'affaire 2260301 a cinq encaissements (bloc 3).
+critere: N° d'affaire = 2260302
+lignes:
+Affaire N° 2260302 | AFF GCOM 22 VERROU · client L22CLIA : solde 25,00 € | Affaires | AFaire | []
+Chèque (banc 22) n° G22CH04 · 25,00 € | encaissé le {J-8} · PAYEUR G22D · BANQUE G22 · affaire 2260302 · client GCOM ALPHA Anne · non remis | Chèques | AFaire | []
+Ventilation de 25,00 € | affaire 2260302 · client L22CLIA / GCOM ALPHA · encaissement n° 2260004 | Ventilations | AFaire | []
+---
+# 3. L'affaire 2260301 et le mode L22ES : les espèces 2260005. ECARTES : les chèques et le remboursement de l'affaire (autres modes) -- jumeau
+# retenu 2260005 ; le chèque du jour 2260001 (bloc 1 de la liste du jour).
+critere: N° d'affaire = 2260301
+critere: Mode de paiement = L22ES
+lignes:
+Affaire N° 2260301 | AFF GCOM 22 · client L12ATT : solde 30,00 €, client L22CLIA : solde 205,00 € | Affaires | AFaire | []
+Espèces (banc 22) · 60,00 € | encaissé le {J-12} · PAYEUR G22E · affaire 2260301 · client GCOM ALPHA Anne · non remis · especes au guichet | Espèces | AFaire | []
+Ventilation de 60,00 € | affaire 2260301 · client L22CLIA / GCOM ALPHA · encaissement n° 2260005 | Ventilations | AFaire | []
+---
+# 4. L'arbre de l'affaire 2260303 (ExpandAffaire, FrmGestionGene.frm:1952-2232) : l'affaire et le solde de son client (10 + 10 + 5 versés, 50 + 30
+# facturés : -55,00), chaque demande et sous elle sa facture (rouge = comptabilisée : Validee), sa tarification non facturée (12 + 6) ou déjà
+# facturée par 26-GC22-02 (« MAIS facturée »), puis les encaissements ventilés sur l'affaire et leurs ventilations (dans l'état de leur encaissement).
+critere: N° d'affaire = 2260303
+lignes:
+Affaire N° 2260303 | AFF GCOM 22 FACTURES · client L22CLIA : solde -55,00 € | Affaires | AFaire | []
+Demande N° D22GC0001 | sur le processus : XGC22 · Dépôt GC 22 un · affaire 2260303 | Demandes | AFaire | []
+Facture N° 26-GC22-01 · 50,00 € | du 10/03/2014 · client L22CLIA / GCOM ALPHA · demande D22GC0001 · affaire 2260303 · comptabilisée | Factures | Validee | []
+Demande N° D22GC0002 | sur le processus : XGC22 · Dépôt GC 22 deux · affaire 2260303 | Demandes | AFaire | []
+Facture N° 26-GC22-02 · 30,00 € | du 11/03/2014 · client L22CLIA / GCOM ALPHA · demande D22GC0002 · affaire 2260303 · non comptabilisée | Factures | AFaire | []
+Demande N° D22GC0003 | sur le processus : XGC22 · Tarif GC 22 · affaire 2260303 | Demandes | AFaire | []
+Tarification simple de 18,00 € | du 12/03/2014 · client L22CLIA / GCOM ALPHA · demande D22GC0003 · affaire 2260303 | Tarifications | AFaire | []
+Demande N° D22GC0004 | sur le processus : XGC22 · Tarif GC 22 facturé ailleurs · affaire 2260303 | Demandes | AFaire | []
+Tarification effectuée le 09/03/2014 | MAIS facturée par la facture N° 26-GC22-02 · demande D22GC0004 · affaire 2260303 | Tarifications | Validee | []
+Chèque (banc 22) n° G22CH07 · 10,00 € | encaissé le 13/03/2014 · PAYEUR G22G · BANQUE G22 · affaire 2260303 · client GCOM ALPHA Anne · comptabilisé le 31/03/2014 | Chèques | Validee | []
+Chèque (banc 22) n° G22CH09 · 20,00 € | encaissé le 14/03/2014 · PAYEUR G22I · BANQUE G22 · affaires 2260303, 2260306 · client GCOM ALPHA Anne · comptabilisé le 31/03/2014 | Chèques | Validee | []
+Chèque (banc 22) n° G22CH11 · 5,00 € | encaissé le 17/03/2014 · PAYEUR G22K · BANQUE G22 · affaire 2260303 · client GCOM ALPHA Anne · non remis | Chèques | AFaire | []
+Ventilation de 10,00 € | affaire 2260303 · client L22CLIA / GCOM ALPHA · encaissement n° 2260007 | Ventilations | Validee | []
+Ventilation de 10,00 € | affaire 2260303 · client L22CLIA / GCOM ALPHA · encaissement n° 2260009 | Ventilations | Validee | []
+Ventilation de 10,00 € | affaire 2260306 · client L22CLIA / GCOM ALPHA · encaissement n° 2260009 | Ventilations | Validee | []
+Ventilation de 5,00 € | affaire 2260303 · client L22CLIA / GCOM ALPHA · encaissement n° 2260011 | Ventilations | AFaire | []

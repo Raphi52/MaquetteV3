@@ -9,6 +9,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (Exercice.Injonction, RigMetier Depot\Exercice.cs:265-276 : la relance IDCA de sa diligence, qui porte l'instance) est depose -- au DCA
 /// (ETP_EXERCICES, D:\RigApplication\Source\RIG\DLL\Processus\PROC_DCA\ETP_EXERCICES\ETP_EXERCICES.cs), et demain au DBE (meme moteur,
 /// nature SDBE). Partage par les ecrivains de depot ; branche sur EcrivainComptesAnnuels (controle 5 et validation).
+/// Le meme retrait du role, a l'origine NPAI (Instance.eOrigineRetraitDuRole.NPAI : codes RetraitRoleMentionNPAI / RetraitRoleOrdoNPAI de
+/// la nature, note « Retrait du rôle suite à retour NPAI ») : PreparerNpaiAsync puis RetirerAsync, depuis le retour de notification
+/// demat (EcrivainRetourNotificationDemat, lot 43 du plan-0b5d53ce).
 ///
 /// CE QUE RIG v2 LIT AVANT D'ECRIRE (DoPreparationObjetsBeforeOperation, ETP_EXERCICES.cs:295-330 ; ChargerSurvRegul, OPE_EXERCICES.cs:415-441)
 /// -- seulement a la VALIDATION (un refus ou une reclamation ne touche pas l'injonction) :
@@ -52,10 +55,19 @@ internal static class RegularisationInjonctionV2
 {
     internal enum Modalite { Aucune, Mention, Ordonnance, HorsDelai }
 
-    /// <summary>Ce que la regularisation lit avant toute ecriture.</summary>
+    /// <summary>L'origine du retrait du role (Instance.eOrigineRetraitDuRole, Instance.cs:4878) : le depot dans le delai (ici), ou le retour
+    /// NPAI de la notification de l'injonction (EcrivainRetourNotificationDemat, OPE_RETOURLRAR_SURVEILLANCES.cs:386-399 et :308-312). Elle
+    /// choisit les codes de la nature (RetraitRoleMentionDepot / RetraitRoleOrdoDepot, ou RetraitRoleMentionNPAI / RetraitRoleOrdoNPAI,
+    /// ExtractCodeModaliteRetraitDeRole :4897-4918) et la note d'audience (TraitementModaliteRetraitDeRole :4924-4927).</summary>
+    internal enum Origine { Depot, Npai }
+
+    /// <summary>Ce que la regularisation lit avant toute ecriture. <see cref="File"/> vide : les editions gardent la file de leur parametre.</summary>
     internal sealed record Preparation(string Nature, int IdInstance, int IdAffaire, string Role, string? NomCourant, DateTime Saisine,
         Modalite Modalite, string? CodeEvenement, string? TypeDecision, int? IdEvenementExistant, int? IdDecisionExistante, string? RetraitExistant,
-        bool Tarifer, bool AuDepot, IReadOnlyList<int> Tarifes, IReadOnlyList<FacturationV2.ArticleDemande> ArticlesAuDepot, string File);
+        bool Tarifer, bool AuDepot, IReadOnlyList<int> Tarifes, IReadOnlyList<FacturationV2.ArticleDemande> ArticlesAuDepot, string File)
+    {
+        internal Origine Origine { get; init; } = Origine.Depot;
+    }
 
     /// <summary>Ce que la regularisation a ecrit : son message et ses traces.</summary>
     internal sealed record Ecrite(string Message, IReadOnlyList<TraceGeste> Traces, int IdDemande);
@@ -96,22 +108,8 @@ internal static class RegularisationInjonctionV2
         }
 
         // Les parametres de la diligence (DiligenceRcs.DiligenceRcsParametre).
-        string retrait = "", mentionDepot = "", mentionNpai = "", ordoDepot = "", ordoNpai = "";
-        var tarifer = false;
-        await using (var r = await geste.LireAsync("""
-            SELECT p.DLGPA_RETRAIT_ROLE, p.DLGPA_RETRAIT_ROLE_MENTION_DEPOT, p.DLGPA_RETRAIT_ROLE_MENTION_NPAI, p.DLGPA_RETRAIT_ROLE_ORDO_DEPOT,
-                   p.DLGPA_RETRAIT_ROLE_ORDO_NPAI, CONVERT(bit, ISNULL(p.DLGPA_TARIFER, 0)) AS Tarifer
-            FROM v2.DILIGENCE_RCS AS g JOIN v2.DILIGENCE_RCS_PARAMETRE AS p ON p.DLGPA_ID_DLGPA = g.DLGRC_ID_DLGPA WHERE g.DLGRC_ID_DLGRC = @d
-            """, ct, new SqlParameter("@d", idDiligence)))
-            if (await r.ReadAsync(ct))
-            {
-                retrait = FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE");
-                mentionDepot = FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_MENTION_DEPOT");
-                mentionNpai = FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_MENTION_NPAI");
-                ordoDepot = FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_ORDO_DEPOT");
-                ordoNpai = FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_ORDO_NPAI");
-                tarifer = r["Tarifer"] is true;
-            }
+        var parametres = await DiligenceAsync(geste, idDiligence, ct);
+        var tarifer = parametres.Tarifer;
 
         var pvNonDepot = await ReglageAsync(geste, "SURV_CEP_PV_NON_DEPOT", "PVNON", ct);
         var horsDelai = await ExisteAsync(geste, "SELECT 1 FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c", instance, pvNonDepot, ct);
@@ -125,54 +123,9 @@ internal static class RegularisationInjonctionV2
         }
         else
         {
-            // ExistRetraitDuRole (:4953-4985).
-            if (retrait == "MENTION")
-            {
-                foreach (var c in new[] { mentionDepot, mentionNpai }.Where(c => c.Length > 0))
-                    await using (var r = await geste.LireAsync("""
-                        SELECT TOP (1) EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c ORDER BY EVNPR_ID_EVNPR
-                        """, ct, new SqlParameter("@i", instance), new SqlParameter("@c", c)))
-                        if (existant is null && await r.ReadAsync(ct))
-                            existant = $"Retrait du rôle par mention en date du {FormeLigne.DateDe(r, "EVNPR_DATE"):dd/MM/yyyy}";
-            }
-            else if (retrait == "ORDO")
-                foreach (var t in new[] { ordoDepot, ordoNpai }.Where(t => t.Length > 0))
-                    await using (var r = await geste.LireAsync("""
-                        SELECT TOP (1) DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t ORDER BY DCJDC_NUM_ORDRE
-                        """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", t)))
-                        if (existant is null && await r.ReadAsync(ct))
-                            existant = $"Retrait du rôle par ordonnance date prévue au {FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"):dd/MM/yyyy}";
-            if (existant is null)
-            {
-                var reglages = await ReglagesNatureAsync(geste, nature, ct);
-                if (retrait == "MENTION")
-                {
-                    modalite = Modalite.Mention;
-                    code = reglages.GetValueOrDefault("RetraitRoleMentionDepot");
-                    if (string.IsNullOrEmpty(code))
-                        return (null, true, $"Le réglage RetraitRoleMentionDepot des injonctions {nature} est absent de la base du greffe : le retrait du rôle par mention ne peut pas être posé, rien n'est enregistré.");
-                    await using var r = await geste.LireAsync("""
-                        SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
-                        WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND EVNPR_SURVENU = 1 AND EVNPR_DATE = @d ORDER BY EVNPR_ID_EVNPR
-                        """, ct, new SqlParameter("@i", instance), new SqlParameter("@c", code), new SqlParameter("@d", arrivee));
-                    if (await r.ReadAsync(ct)) idEvenement = r.GetInt32(0);
-                }
-                else if (retrait == "ORDO")
-                {
-                    modalite = Modalite.Ordonnance;
-                    type = reglages.GetValueOrDefault("RetraitRoleOrdoDepot");
-                    if (string.IsNullOrEmpty(type))
-                        return (null, true, $"Le réglage RetraitRoleOrdoDepot des injonctions {nature} est absent de la base du greffe : l'ordonnance de retrait du rôle ne peut pas être posée, rien n'est enregistré.");
-                    await using (var r = await geste.LireAsync("""
-                        SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE
-                        WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t AND (DCJDC_DATE = @d OR DCJDC_DATE_PREVUE = @d) ORDER BY DCJDC_NUM_ORDRE
-                        """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", type), new SqlParameter("@d", arrivee)))
-                        if (await r.ReadAsync(ct)) idDecision = r.GetInt32(0);
-                    await using (var r = await geste.LireAsync("SELECT R_TYPEDECISI_CODE_EVE_PRO FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
-                                     new SqlParameter("@t", type)))
-                        code = await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_TYPEDECISI_CODE_EVE_PRO") is { Length: > 0 } c ? c : null;
-                }
-            }
+            var lue = await ModaliteAsync(geste, parametres, instance, nature, arrivee, Origine.Depot, ct);
+            if (lue.Refus is not null) return (null, true, lue.Refus);
+            (modalite, code, type, idEvenement, idDecision, existant) = (lue.Modalite, lue.Code, lue.Type, lue.IdEvenement, lue.IdDecision, lue.Existant);
         }
 
         // La facture : au depot (FT 18040) ou a part (GenererFacture). Au depot, les articles de l'evenement a la date d'arrivee.
@@ -198,6 +151,113 @@ internal static class RegularisationInjonctionV2
     }
 
     /// <summary>
+    /// Le retrait du role d'un retour NPAI de la notification de l'injonction <paramref name="idInstance"/> (OPE_RETOURLRAR_SURVEILLANCES
+    /// .DoPreparationObjetsBeforeOperation, :386-399) : sans retrait deja fait (ExistRetraitDuRole), la modalite de la diligence
+    /// <paramref name="idDiligence"/> aux codes NPAI de la nature, a la date de reception <paramref name="reception"/>. La facture est
+    /// toujours a part (GenererFacture, :87-130) ; les editions gardent la file de leur parametre (GenererLesEditions, :460-470).
+    /// </summary>
+    internal static async Task<(Preparation? Preparation, string? Refus)> PreparerNpaiAsync(GesteEnCours geste, int idInstance, int idDiligence,
+        string nature, DateTime reception, CancellationToken ct)
+    {
+        int idAffaire = 0;
+        string role = "";
+        string? nomCourant = null;
+        DateTime saisine = geste.Maintenant.Date;
+        await using (var r = await geste.LireAsync("""
+            SELECT INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WITH (UPDLOCK) WHERE INSTN_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", idInstance)))
+        {
+            if (!await r.ReadAsync(ct)) return (null, $"L'instance {idInstance} de l'injonction n'existe pas dans la base du greffe : rien n'est enregistré.");
+            idAffaire = r.IsDBNull(0) ? 0 : r.GetInt32(0);
+            role = FormeLigne.Texte(r, "INSTN_NUM_ROLE");
+            nomCourant = FormeLigne.Texte(r, "INSTN_NOM_COURANT") is { Length: > 0 } n ? n : null;
+            saisine = FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE") ?? saisine;
+        }
+        var parametres = await DiligenceAsync(geste, idDiligence, ct);
+        var lue = await ModaliteAsync(geste, parametres, idInstance, nature, reception, Origine.Npai, ct);
+        if (lue.Refus is not null) return (null, lue.Refus);
+        return (new Preparation(nature, idInstance, idAffaire, role, nomCourant, saisine, lue.Modalite, lue.Code, lue.Type, lue.IdEvenement,
+                                lue.IdDecision, lue.Existant, parametres.Tarifer, false, [], [], "") { Origine = Origine.Npai }, null);
+    }
+
+    /// <summary>Les parametres de retrait du role de la diligence (DiligenceRcs.DiligenceRcsParametre : DLGPA_RETRAIT_ROLE et ses codes ;
+    /// DLGPA_TARIFER).</summary>
+    private sealed record ParametresDiligence(string Retrait, string MentionDepot, string MentionNpai, string OrdoDepot, string OrdoNpai, bool Tarifer);
+
+    private static async Task<ParametresDiligence> DiligenceAsync(GesteEnCours geste, int idDiligence, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT p.DLGPA_RETRAIT_ROLE, p.DLGPA_RETRAIT_ROLE_MENTION_DEPOT, p.DLGPA_RETRAIT_ROLE_MENTION_NPAI, p.DLGPA_RETRAIT_ROLE_ORDO_DEPOT,
+                   p.DLGPA_RETRAIT_ROLE_ORDO_NPAI, CONVERT(bit, ISNULL(p.DLGPA_TARIFER, 0)) AS Tarifer
+            FROM v2.DILIGENCE_RCS AS g JOIN v2.DILIGENCE_RCS_PARAMETRE AS p ON p.DLGPA_ID_DLGPA = g.DLGRC_ID_DLGPA WHERE g.DLGRC_ID_DLGRC = @d
+            """, ct, new SqlParameter("@d", idDiligence));
+        if (!await r.ReadAsync(ct)) return new ParametresDiligence("", "", "", "", "", false);
+        return new ParametresDiligence(FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE"), FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_MENTION_DEPOT"),
+            FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_MENTION_NPAI"), FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_ORDO_DEPOT"),
+            FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_ORDO_NPAI"), r["Tarifer"] is true);
+    }
+
+    private sealed record ModaliteLue(Modalite Modalite, string? Code, string? Type, int? IdEvenement, int? IdDecision, string? Existant, string? Refus);
+
+    /// <summary>ExistRetraitDuRole (:4953-4985 : l'evenement de mention ou la decision d'ordonnance des parametres de la diligence, depot ou
+    /// NPAI) ; sans lui, ExtractCodeModaliteRetraitDeRole (:4889-4932) aux codes de <paramref name="origine"/> : l'evenement de mention
+    /// survenu a <paramref name="date"/> repris, ou la decision de ce type a cette date reprise, et le code evenement de son type.</summary>
+    private static async Task<ModaliteLue> ModaliteAsync(GesteEnCours geste, ParametresDiligence d, int instance, string nature, DateTime date,
+        Origine origine, CancellationToken ct)
+    {
+        string? existant = null;
+        if (d.Retrait == "MENTION")
+        {
+            foreach (var c in new[] { d.MentionDepot, d.MentionNpai }.Where(c => c.Length > 0))
+                await using (var r = await geste.LireAsync("""
+                    SELECT TOP (1) EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c ORDER BY EVNPR_ID_EVNPR
+                    """, ct, new SqlParameter("@i", instance), new SqlParameter("@c", c)))
+                    if (existant is null && await r.ReadAsync(ct))
+                        existant = $"Retrait du rôle par mention en date du {FormeLigne.DateDe(r, "EVNPR_DATE"):dd/MM/yyyy}";
+        }
+        else if (d.Retrait == "ORDO")
+            foreach (var t in new[] { d.OrdoDepot, d.OrdoNpai }.Where(t => t.Length > 0))
+                await using (var r = await geste.LireAsync("""
+                    SELECT TOP (1) DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t ORDER BY DCJDC_NUM_ORDRE
+                    """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", t)))
+                    if (existant is null && await r.ReadAsync(ct))
+                        existant = $"Retrait du rôle par ordonnance date prévue au {FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"):dd/MM/yyyy}";
+        if (existant is not null || d.Retrait is not ("MENTION" or "ORDO")) return new ModaliteLue(Modalite.Aucune, null, null, null, null, existant, null);
+
+        var reglages = await ReglagesNatureAsync(geste, nature, ct);
+        var suffixe = origine == Origine.Npai ? "NPAI" : "Depot";
+        if (d.Retrait == "MENTION")
+        {
+            var reglage = "RetraitRoleMention" + suffixe;
+            var code = reglages.GetValueOrDefault(reglage);
+            if (string.IsNullOrEmpty(code))
+                return new ModaliteLue(Modalite.Mention, null, null, null, null, null,
+                    $"Le réglage {reglage} des injonctions {nature} est absent de la base du greffe : le retrait du rôle par mention ne peut pas être posé, rien n'est enregistré.");
+            await using var r = await geste.LireAsync("""
+                SELECT TOP (1) EVNPR_ID_EVNPR FROM v2.EVENEMENT_PROCEDURE
+                WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = @c AND EVNPR_SURVENU = 1 AND EVNPR_DATE = @d ORDER BY EVNPR_ID_EVNPR
+                """, ct, new SqlParameter("@i", instance), new SqlParameter("@c", code), new SqlParameter("@d", date));
+            return new ModaliteLue(Modalite.Mention, code, null, await r.ReadAsync(ct) ? r.GetInt32(0) : null, null, null, null);
+        }
+        var reglageOrdo = "RetraitRoleOrdo" + suffixe;
+        var type = reglages.GetValueOrDefault(reglageOrdo);
+        if (string.IsNullOrEmpty(type))
+            return new ModaliteLue(Modalite.Ordonnance, null, null, null, null, null,
+                $"Le réglage {reglageOrdo} des injonctions {nature} est absent de la base du greffe : l'ordonnance de retrait du rôle ne peut pas être posée, rien n'est enregistré.");
+        int? idDecision = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE
+            WHERE DCJDC_ID_INSTN = @i AND DCJDC_TYPE_DECISION = @t AND (DCJDC_DATE = @d OR DCJDC_DATE_PREVUE = @d) ORDER BY DCJDC_NUM_ORDRE
+            """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", type), new SqlParameter("@d", date)))
+            if (await r.ReadAsync(ct)) idDecision = r.GetInt32(0);
+        string? codeType = null;
+        await using (var r = await geste.LireAsync("SELECT R_TYPEDECISI_CODE_EVE_PRO FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+                         new SqlParameter("@t", type)))
+            codeType = await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_TYPEDECISI_CODE_EVE_PRO") is { Length: > 0 } c ? c : null;
+        return new ModaliteLue(Modalite.Ordonnance, codeType, type, null, idDecision, null, null);
+    }
+
+    /// <summary>
     /// Ecrit la regularisation de <paramref name="p"/> apres le depot de la demande <paramref name="idDemandeDepot"/> du dossier
     /// <paramref name="dossier"/>, arrive le <paramref name="arrivee"/> (voir l'en-tete) ; le depot a deja sa facture (au depot, FT 18040).
     /// </summary>
@@ -217,6 +277,32 @@ internal static class RegularisationInjonctionV2
         traces.Add(new TraceGeste("affaire", $"la demande de régularisation de l'injonction {p.Role}", idDemande.Value.ToString(CultureInfo.InvariantCulture),
             "a cree", null, new { Demande = numeroDemande, Instance = p.Role, Nature = nature, Mere = idDemandeDepot }));
 
+        var retrait = await RetirerAsync(geste, p, idDemande.Value, numeroDemande!, arrivee, ct);
+        if (retrait.Refus is not null) return (null, retrait.Refus);
+        traces.AddRange(retrait.Traces);
+        var message = $"injonction {p.Role} régularisée (demande {numeroDemande}) : {string.Join(", ", retrait.Parties)}" +
+                      (retrait.Editions.Count > 0 ? $", éditions dans la file {p.File} : {string.Join(", ", retrait.Editions)}" : "");
+        return (new Ecrite(message, traces, idDemande.Value), null);
+    }
+
+    /// <summary>Ce que le retrait du role a ecrit : son compte rendu, ses editions, ses traces, et le nombre d'articles de sa facture
+    /// judiciaire (node.Articles de RIG v2 : la facture LOT2_FACTURE d'un retour NPAI les suppose, :494-512).</summary>
+    internal sealed record Retrait(IReadOnlyList<string> Parties, IReadOnlyList<string> Editions, IReadOnlyList<TraceGeste> Traces, int Articles,
+        string? Refus);
+
+    /// <summary>
+    /// Le retrait du role de <paramref name="p"/> a la date <paramref name="date"/>, sur la demande <paramref name="idDemande"/> (celle de la
+    /// regularisation, ou celle du retour NPAI) : TraitementModaliteRetraitDeRole (l'evenement de mention ou la decision d'ordonnance,
+    /// l'appel a venir retire), ou le depot hors delai ; la facture judiciaire a part (GenererFacture) ; les editions de l'evenement ou
+    /// de l'ordonnance sur cette demande.
+    /// </summary>
+    internal static async Task<Retrait> RetirerAsync(GesteEnCours geste, Preparation p, int idDemande, string numeroDemande, DateTime date,
+        CancellationToken ct)
+    {
+        var arrivee = date;
+        var nature = p.Nature;
+        var traces = new List<TraceGeste>();
+        var nombreArticles = 0;
         var parties = new List<string>();
         string? codeFacture = null;
         DecisionCree? decision = null;
@@ -262,7 +348,8 @@ internal static class RegularisationInjonctionV2
         {
             var (articles, refusArticles) = await FacturationV2.ArticlesEvenementAsync(geste, p.IdInstance, codeFacture, null,
                 p.Role + " " + (p.NomCourant ?? ""), ct);
-            if (articles is null) return (null, refusArticles);
+            if (articles is null) return new Retrait(parties, [], traces, 0, refusArticles);
+            nombreArticles = articles.Count;
             if (articles.Count > 0)
             {
                 var (client, cree) = await FacturationV2.ClientInstanceAsync(geste, p.IdInstance, ct);
@@ -270,40 +357,39 @@ internal static class RegularisationInjonctionV2
                 else
                 {
                     var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, p.Modalite == Modalite.Ordonnance || p.Tarifer,
-                        p.IdAffaire, new FacturationV2.DemandeAFacturer(idDemande.Value, numeroDemande!, p.IdAffaire), articles, client, p.Saisine, p.Role,
+                        p.IdAffaire, new FacturationV2.DemandeAFacturer(idDemande, numeroDemande, p.IdAffaire), articles, client, p.Saisine, p.Role,
                         CommentaireFacturation(p), ct);
                     if (facture is null) parties.Add($"facture judiciaire non créée : {motif}");
-                    else { parties.Add(facture.Message()); traces.AddRange(facture.Traces(idClientCree, numeroDemande!)); }
+                    else { parties.Add(facture.Message()); traces.AddRange(facture.Traces(idClientCree, numeroDemande)); }
                 }
             }
         }
 
-        // Les editions, sur la demande de regularisation, dans la file de la nature.
+        // Les editions, sur la demande, dans la file de la nature (au depot) ou celle de leur parametre (NPAI).
         var editions = new List<string>();
         if (p.Modalite == Modalite.Ordonnance && decision is not null)
         {
             if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, p.TypeDecision!, decision.NumeroSource, ct) is { } edition)
             {
-                edition.Colonnes["DMNED_LOT"] = p.File;
-                await EditionsEvenementV2.DeposerAsync(geste, idDemande.Value, edition, ct);
+                if (p.File.Length > 0) edition.Colonnes["DMNED_LOT"] = p.File;
+                await EditionsEvenementV2.DeposerAsync(geste, idDemande, edition, ct);
                 editions.Add(edition.Libelle);
             }
         }
         else if (p.Modalite is Modalite.Mention or Modalite.HorsDelai && idEvenement is { } eve)
         {
             var (inst, evenement) = await EvenementAsync(geste, p.IdInstance, eve, ct);
-            var calcul = await EditionsEvenementV2.CalculerAsync(geste, inst, evenement, "la régularisation de l'injonction", ct);
-            if (calcul.NonRepris is { } nonRepris) return (null, nonRepris);
+            var calcul = await EditionsEvenementV2.CalculerAsync(geste, inst, evenement,
+                p.Origine == Origine.Npai ? "le retour NPAI de l'injonction" : "la régularisation de l'injonction", ct);
+            if (calcul.NonRepris is { } nonRepris) return new Retrait(parties, editions, traces, nombreArticles, nonRepris);
             foreach (var e in calcul.Editions)
             {
-                e.Colonnes["DMNED_LOT"] = p.File;
-                await EditionsEvenementV2.DeposerAsync(geste, idDemande.Value, e, ct);
+                if (p.File.Length > 0) e.Colonnes["DMNED_LOT"] = p.File;
+                await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
                 editions.Add(e.Libelle);
             }
         }
-        var message = $"injonction {p.Role} régularisée (demande {numeroDemande}) : {string.Join(", ", parties)}" +
-                      (editions.Count > 0 ? $", éditions dans la file {p.File} : {string.Join(", ", editions)}" : "");
-        return (new Ecrite(message, traces, idDemande.Value), null);
+        return new Retrait(parties, editions, traces, nombreArticles, null);
     }
 
     /// <summary>Instance.CommentaireFacturation (Instance.cs:380-388) : le role et le nom courant de l'instance deja sauvee.</summary>
@@ -371,7 +457,7 @@ internal static class RegularisationInjonctionV2
         if (appel is not { } a) return;
         await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_TYPE_CLASSEMENT = 'RET', APPAF_CODE_PLUMITIF = @p WHERE APPAF_ID_APPAF = @id", ct,
             new SqlParameter("@p", plumitif), new SqlParameter("@id", a));
-        var note = "Retrait du rôle suite à dépôt dans le délai " + p.Nature;
+        var note = p.Origine == Origine.Npai ? "Retrait du rôle suite à retour NPAI " : "Retrait du rôle suite à dépôt dans le délai " + p.Nature;
         var ajout = noteAppel is { Length: > 0 } n ? n + ". " + note : note;
         await geste.EcrireAsync("""
             UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = CASE WHEN ISNULL(INSTN_NOTE_AUDIENCE, '') = '' THEN @a ELSE INSTN_NOTE_AUDIENCE + CHAR(13) + CHAR(10) + @a END

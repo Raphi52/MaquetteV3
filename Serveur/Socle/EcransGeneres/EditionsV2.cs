@@ -155,6 +155,10 @@ internal static class EditionsV2
             // NOT NULL dans la base V3 sans le defaut ((0)) de RIG_DEV : la V2 les laisse a ce defaut (EcrivainRegistresJudiciaires).
             ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_HAS_NUMLRAR"] = false, ["DMNED_IS_NON_SUPPRESSIBLE"] = false, ["DMNED_HAS_NUMLR"] = false,
             ["DMNED_MASQUER_COFFRE_FORT"] = false,
+            // fix-ok: mesure du lot 47 du plan-0b5d53ce (11/12/2026) -- la facture du DCA D2632700087 de RIG_DEV (edition 4448511) porte
+            // DMNED_ENVOI_AU_COFFRE et DMNED_MAIL_ENVOYE_VALIDATION a 0, les defauts ((0)) de RIG_DEV (CreateDemandeEdition laisse le second
+            // nul, DemandeEdition.cs:593 ; le premier n'est pose qu'avec un coffre actif, :528) ; la V3, sans ces defauts, les laissait nuls.
+            ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_MAIL_ENVOYE_VALIDATION"] = false,
         };
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
@@ -406,8 +410,11 @@ internal static class EditionsV2
             aLaGed = r["ALaGed"] is true;
         }
         var nomFichier = nom.Length > 0 ? Path.GetFileName(nom) : $"edition-{idEdition.ToString(CultureInfo.InvariantCulture)}.{(extension.Length > 0 ? extension : "doc")}";
+        // Un ETAT que la V3 a pose (EditionsEtatsV2.PoserAsync) n'est jamais produit par le service d'edition : la V3 l'affiche elle-meme, comme
+        // RIG v2 l'ouvre a l'ecran (ApercuEtatV2 ; decision du chef pour le lot 47 du plan-0b5d53ce).
         if (numero is null)
-            return new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
+            return await ApercuEtatV2.DocumentAsync(baseGreffe, idEdition, ct)
+                   ?? new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
         if (!aLaGed || (archive is null && versionPdf is null))
             return new DocumentEdition(nomFichier, null, null, $"Le document {numero} n'est pas dans la GED du greffe (GED_RIG).");
         string? motif = null;
@@ -415,6 +422,29 @@ internal static class EditionsV2
         if (fichier is null && versionPdf is not null) fichier = versionPdf;
         return fichier is null ? new DocumentEdition(nomFichier, null, null, motif ?? "Le fichier du document est illisible.")
                                : new DocumentEdition(nomFichier, FichierGed.Type(fichier), fichier);
+    }
+
+    /// <summary>
+    /// Les editions d'un geste, celles qui s'ouvrent marquees <see cref="EditionGeste.Produite"/> : un document deja produit
+    /// (DMNED_NUM_DOCUMENT_EDITION), ou un ETAT pose par la V3 (FUSION_CRYSTAL avec sa REQUETE), qu'ApercuEtatV2 affiche -- le tableau des
+    /// editions (TableauEditionsGeste.tsx) n'offre « Visualiser » que sur elles. Appele une fois pour tous les ecrivains, apres la validation
+    /// du geste (EcrivainEcran.JouerAsync) : chaque ecrivain d'etat bâtit son tableau a sa facon. Decision du chef pour le lot 47 du plan-0b5d53ce.
+    /// </summary>
+    internal static async Task<EditionGeste[]> VisualisablesAsync(SqlConnection baseGreffe, EditionGeste[] editions, CancellationToken ct)
+    {
+        var aLire = editions.Where(e => e.IdEdition > 0 && !e.Produite).Select(e => e.IdEdition).Distinct().ToArray();
+        if (aLire.Length == 0) return editions;
+        var etats = await ApercuEtatV2.ColonnesAsync(baseGreffe, null, ct)
+            ? $" OR (DMNED_TYPE_GENERATION = '{ApercuEtatV2.TypeEtat}' AND DMNED_PARAMETRE_GENERATION LIKE '%REQUETE=%')" : "";
+        var marques = aLire.Select((_, i) => $"@e{i}").ToArray();
+        await using var cmd = new SqlCommand(
+            $"SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND (DMNED_NUM_DOCUMENT_EDITION IS NOT NULL{etats})",
+            baseGreffe);
+        for (var i = 0; i < aLire.Length; i++) cmd.Parameters.AddWithValue(marques[i], aLire[i]);
+        var ouvrables = new HashSet<int>();
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+            while (await r.ReadAsync(ct)) ouvrables.Add(r.GetInt32(0));
+        return [.. editions.Select(e => ouvrables.Contains(e.IdEdition) ? e with { Produite = true } : e)];
     }
 
     /// <summary>La phase de traitement d'une edition en mots (DemandeEditionPourServices.cs:17-37) : I a fusionner, C a generer, G generee,

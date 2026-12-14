@@ -171,7 +171,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
 
     /// <summary>Le prix d'une version chargee <paramref name="a"/> (ses colonnes ARTCL_*) : OUTER APPLY qui rend {p}.Ht, {p}.Bo, {p}.Inpi,
     /// {p}.De, {p}.Taux -- ChargementSQL ne les charge que pour un principal (ARTICLE.cls:153-159) ; sinon HT = le prix, le reste a 0.</summary>
-    private static string Prix(string s, string a, string p) => $"""
+    internal static string Prix(string s, string a, string p) => $"""
         OUTER APPLY (SELECT TOP (1) tg.ARTTV_TAUX_TVA AS T FROM {s}ARTICLE_TVA AS tg JOIN {s}ARTICLE_GROUPE AS gg ON tg.ARTTV_ID_ARTTV = gg.ARTGR_ID_ARTTV
                      WHERE gg.ARTGR_ID_ARTGR = {a}.ARTCL_ID_ARTGR AND tg.ARTTV_DATE_APPLICATION <= @le ORDER BY tg.ARTTV_ID_ARTTV DESC) AS {p}g
         OUTER APPLY (SELECT TOP (1) tn.ARTTV_TAUX_TVA AS T FROM {s}ARTICLE_TVA AS tn
@@ -192,7 +192,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
         => $"ROUND(CASE WHEN {p}.Ht <> 0 THEN {p}.Ht * {q} * (1 + {p}.Taux / 100) ELSE 0 END + ({p}.Bo + {p}.Inpi + {p}.De) * {q}, 2)";
 
     /// <summary>La version en vigueur d'un code greffe (ChargementSQL, ARTICLE.cls:95-100 : appliquee le jour choisi, active, la plus recente).</summary>
-    private static string EnVigueur(string s, string code) => $"""
+    internal static string EnVigueur(string s, string code) => $"""
         (SELECT TOP (1) ev.ARTCL_ID_ARTCL, ev.ARTCL_TYPE_ARTICLE, ev.ARTCL_PRIX_UHT, ev.ARTCL_ID_ARTGR, ev.ARTCL_NB_TX_BASE, ev.ARTCL_NB_TX_BASE_FRAIS
          FROM {s}ARTICLE AS ev WHERE ev.ARTCL_CODE_ARTICLE_GREFFE = {code} AND ev.ARTCL_DATE_APPLICATION <= @le AND ev.ARTCL_STATUT = 'A'
          ORDER BY ev.ARTCL_DATE_APPLICATION DESC, ev.ARTCL_ID_ARTCL DESC)

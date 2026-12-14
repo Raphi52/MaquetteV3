@@ -1,0 +1,1 @@
+-- « Banques d'expertises » (PROC_GESTBANQEXP) : ses lignes sont celles de PROC_EXPERTBALANCE.sql (CDC26, CAT26, VIDE26).

@@ -49,7 +49,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // composition. Lecteur : Serveur/Socle/EcransGeneres/LecteurComposition.cs (lot 7). « Valider » enregistre la
             // composition de l'audience cochée : juges (abrégés, le premier préside), greffier, parquetier, tels que les listes
             // ULT_COMBO_* de RIG v2 les nomment (EcrivainComposition.cs ; ETP_COMPO_AUDIENCE.cs:100-141, :240-257).
-            Parametres = [Champ.Date("Date de l'audience"), "Chambre", "Juges", "Greffier", "Parquetier"],
+            // Juges et greffier EXIGES pour « Valider », le seul geste (ETP_COMPO_AUDIENCE.cs:81, :123, :137 : « Un juge est requis au
+            // minimum », « Le greffier est obligatoire ») : l'ecran les met en rouge avant l'envoi (FormeAudience, controlerChamps ; lot 46).
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Requis("Juges"), Champ.Requis("Greffier"), "Parquetier"],
             Recherche = "Rechercher une audience, une chambre…",
             Criteres = ["Date de l'audience", "Chambre"],
             Valider = "Valider", // Bouton VALIDER de la barre d'automate (proc_sdematjud.md, « Etat des boutons ») ; controles : proc_compo.md, ETP_COMPO_AUDIENCE.
@@ -134,7 +136,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // cochée (CheckBoxEditerKbis, OPE_CITATIONS.cs:436) (EcrivainConvocations.cs ; OPE_CITATIONS.cs:241-459), puis la facture
             // de la citation et son édition au 1er dirigeant (:214-238, :461-489 ; lot 16 du plan-0b5d53ce) ; la copie conforme (GED)
             // n'est pas faite.
-            Parametres = [Champ.Date("Date de l'audience"), "Huissier", Champ.Case("Éditer le Kbis")],
+            // L'huissier est EXIGE pour « Citer par huissier », le seul geste (OPE_CITATIONS.cs:276, « La saisie de l'huissier est
+            // obligatoire pour l'instance … ») : l'ecran le met en rouge avant l'envoi (FormeAudience, controlerChamps ; repasse du lot 46).
+            Parametres = [Champ.Date("Date de l'audience"), Champ.Requis("Huissier"), Champ.Case("Éditer le Kbis")],
             Recherche = "Rechercher une instance, un numéro de rôle, un dossier, une LRAR…",
             Criteres = ["Date de l'audience"],
             Valider = "Citer par huissier", // proc_gconv.md, Rôle : « Gérer les citations et significations par huissier (LRAR) ».
@@ -237,8 +241,11 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // décochés par défaut et offerts pour une affaire seule (PROC_MJUDS.cs:201-202, :239 ; lot 16 du plan-0b5d53ce).
             // fix-ok: objection du juge (lot 16, 04/12/2026), mesurée -- la facture de la citation et celle du renvoi étaient dites « non
             // faites » faute de moteur de facturation (faux depuis FacturationV2, lot 5) ; descriptions GCONV et RETAUD mises à jour ensemble.
+            // « Imprimer les factures » : l'option de la facturation en masse (OPE_FACTURATION_MASSE.Designer.cs:54-61), plusieurs affaires
+            // renvoyées ensemble, chacune facturée au client de son affaire (PROC_MJUDS.cs:1140-1225, réglage MJUDS_FACTURATION_MASSE ; lot 55).
             Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"),
-                          "Type de décision", Champ.Date("Date prévue"), Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer"],
+                          "Type de décision", Champ.Date("Date prévue"), Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
+                          Champ.Case("Imprimer les factures")],
             Recherche = "Rechercher une affaire, un numéro de rôle, un nom…",
             Criteres = ["Date de l'audience", "Chambre", "Mode"],
             Valider = "Saisir les décisions", // proc_retaud.md, Rôle : « saisir les décisions par affaire ».
@@ -257,8 +264,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 // « Décision judiciaire » : les décisions de l'instance, sur lesquelles ouvre le menu de la ligne (FichesAudienceV2.cs).
                 Marche("Décision", "Depuis le menu de la ligne : décision judiciaire, procédure collective, modification des parties.", false,
                     Champ.Tableau("Décision judiciaire"), "Procédure collective", "Modification des parties"),
-                Marche("Facturation", "Tarif et solde de l'affaire, depuis la grille. Un renvoi ne se facture que sur demande, pour une affaire seule : "
-                    + "« Facturer » ou « Tarifer » les articles de l'événement, au client saisi ou tiré des parties.", false,
+                Marche("Facturation", "Tarif et solde de l'affaire, depuis la grille. Une affaire seule ne se facture que sur demande : « Facturer » ou "
+                    + "« Tarifer » les articles de l'événement, au client saisi ou tiré des parties. Plusieurs affaires, si le greffe a activé la facturation "
+                    + "en masse : le mode est exigé dès qu'il y a un article, chaque affaire est facturée au client de son affaire.", false,
                     "Tarif", "Solde"),
                 Marche("Publicités", "Publicités et impressions légales en attente, à traiter avant de clore l'audience.", false,
                     "Publicité", "Impression légale"),

@@ -143,3 +143,469 @@ valeur: Réponse du défendeur › Supprimer la réponse = oui
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 1 supprimée (ABS) ; demande D{QUANTIEME}
 controle: SELECT STRING_AGG(RPNDF_CODE_REPONSE, ',') FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_INSTN = 1200001 => NC
+---
+# LES SOUS-LISTES DE L'INSTANCE (lot 42 du plan-0b5d53ce, 09/12/2026 : EtapesInstanceV2.cs). 1200001 : demandeur ALPHA BANC SARL, defendeur
+# BETA Jean ; appels au 02/03/2020 et au 04/05/2099 ; decision JGT12 n° 1 (PROC_MJUD.sql). Chaque geste fait ecrit aussi la demande MJUD.
+# 42-1. Un defendeur neuf sans civilite ni representation, au qualifiant DOIP (un demandeur) : les trois champs en rouge (obligatoires
+#       d'OPE_PARTIE.Designer.cs:265, :389 ; FiltreQualifiantPartie, OPE_PARTIE.cs:270-277), rien n'est ecrit. Jumeau : 42-2.
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › Désignation = GAMMA BANC SAS
+valeur: Parties › Qualifiant partie = DOIP
+resultat: refuse
+message: « Civilité » est obligatoire ; « Représentation » est obligatoire ; « Qualifiant partie » : « DOIP » n'est pas un qualifiant de défendeur proposé à la saisie (table QUALIF_PARTIE).
+erreur: Parties › Civilité = « Civilité » est obligatoire.
+erreur: Parties › Représentation = « Représentation » est obligatoire.
+erreur: Parties › Qualifiant partie = « Qualifiant partie » : « DOIP » n'est pas un qualifiant de défendeur proposé à la saisie (table QUALIF_PARTIE).
+---
+# 42-2. Le defendeur n° 2 ajoute (Partie.CreatePartie : qualifiant F de sa liste, editions « D » ; Partie.Sauve : PRT_NOM = la designation,
+#       numero source GUID) ; la fiche le relit dans sa liste. Le nom courant ne change pas : les premieres parties restent.
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › Civilité = PM
+valeur: Parties › Désignation = GAMMA BANC SAS
+valeur: Parties › Représentation = RA
+valeur: Parties › N° de Siren = 412 120 003
+resultat: fait
+contient: Instance 2026J12001 enregistrée dans la base du greffe : défendeur n° 2 ajouté (« GAMMA BANC SAS ») ; demande D{QUANTIEME}
+fiche: 1200001
+Parties › Défendeurs › 2 = 2 | F | GAMMA BANC SAS | 412 120 003 | RA
+controle: SELECT CONCAT(PRT_QUALIF_PARTIE, '|', PRT_NUM_ORDRE, '|', PRT_CIVILITE, '|', PRT_DESIGNATION, '|', PRT_NOM, '|', PRT_SIREN, '|', PRT_MODE_PRESENTATION, '|', PRT_EDITION_JUGEMENT, '|', LEN(PRT_NUMERO_SOURCE)) FROM v2.PARTIE WHERE PRT_ID_INSTN = 1200001 AND PRT_DESIGNATION = 'GAMMA BANC SAS' => F|2|PM|GAMMA BANC SAS|GAMMA BANC SAS|412120003|RA|D|36
+controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => ALPHA BANC c/ BETA BANC
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'affaire' AND Verbe = 'a cree' AND Objet = 'le défendeur n° 2 de l''instance 2026J12001' => 1
+---
+# 42-3. Le dernier demandeur ne se supprime pas (ETP_DEMANDEUR obligatoire, PROC_MJUD.Designer.cs:219) : la case en rouge. Jumeau : 42-4.
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Demandeur
+valeur: Parties › N° de la partie = 1
+valeur: Parties › Supprimer la partie = oui
+resultat: refuse
+message: Le demandeur est une étape obligatoire de l'instance : son dernier demandeur ne se supprime pas.
+erreur: Parties › Supprimer la partie = Le demandeur est une étape obligatoire de l'instance : son dernier demandeur ne se supprime pas.
+---
+# 42-4. Un 3e defendeur, DELTA BANC SAS, puis le n° 2 (GAMMA) supprime : DELTA devient le n° 2 (ETP_PARTIE.cs:205-214). Le premier defendeur
+#       ne change pas : le nom courant de 1200001 reste (RefreshNomInstance, Instance.cs:887-889 ; le changement du nom courant par les
+#       parties se prouve sur 1200007, Apres/PROC_XAFF.gestes bloc 1).
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › Civilité = PM
+valeur: Parties › Désignation = DELTA BANC SAS
+valeur: Parties › Représentation = RA
+resultat: fait
+contient: défendeur n° 3 ajouté (« DELTA BANC SAS ») ; demande D{QUANTIEME}
+---
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › N° de la partie = 2
+valeur: Parties › Supprimer la partie = oui
+resultat: fait
+contient: défendeur n° 2 supprimé ; demande D{QUANTIEME}
+controle: SELECT STRING_AGG(CONCAT(PRT_NUM_ORDRE, ':', PRT_DESIGNATION), ',') WITHIN GROUP (ORDER BY PRT_NUM_ORDRE) FROM v2.PARTIE WHERE PRT_ID_INSTN = 1200001 AND LEFT(PRT_QUALIF_PARTIE, 1) = 'F' => 1:BETA Jean,2:DELTA BANC SAS
+controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => ALPHA BANC c/ BETA BANC
+---
+# 42-5. Un prochain appel le 15/06/2099 a la chambre CH42 : elle y a deux audiences (14:00, 16:00), l'heure en rouge. Jumeau : 42-6.
+geste: Enregistrer
+ids: 1200001
+valeur: Appels d'affaire › Date d'audience = 2099-06-15
+valeur: Appels d'affaire › Chambre = CH42
+valeur: Appels d'affaire › Type de classement = PL42
+resultat: refuse
+message: La chambre CH42 a 2 audiences le 15/06/2099 : précisez l'heure (14:00, 16:00).
+erreur: Appels d'affaire › Heure = La chambre CH42 a 2 audiences le 15/06/2099 : précisez l'heure (14:00, 16:00).
+---
+# 42-6. L'appel a l'audience de 16:00 (AppelAffaire.CreateAppelAffaire : etat de retour « A », classement PL42), n° 3 par date ; la
+#       premiere audience de l'instance reste celle du premier appel (Instance.cs:3937-3942).
+geste: Enregistrer
+ids: 1200001
+valeur: Appels d'affaire › Date d'audience = 2099-06-15
+valeur: Appels d'affaire › Chambre = CH42
+valeur: Appels d'affaire › Heure = 16:00
+valeur: Appels d'affaire › Type de classement = PL42
+resultat: fait
+contient: appel ajouté à l'audience du 15/06/2099 à 16:00 (chambre CH42) ; demande D{QUANTIEME}
+controle: SELECT CONCAT(APPAF_NUM_ORDRE, '|', APPAF_TYPE_CLASSEMENT, '|', APPAF_ETAT_RETOUR, '|', APPAF_ETAT_PREPARATION) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1200001 AND APPAF_ID_ADNC = 1200412 => 3|PL42|A|0
+controle: SELECT CONVERT(char(8), INSTN_PREMIERE_AUDIENCE, 112) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => 20200302
+---
+# 42-7. Une decision d'un type que la base n'a pas : le type en rouge. Jumeau : 42-8.
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › Type de décision = ZZZ42
+resultat: refuse
+message: « Type de décision » : « ZZZ42 » n'est pas un type de décision du code affaire CT12.
+erreur: Décision judiciaire › Type de décision = « Type de décision » : « ZZZ42 » n'est pas un type de décision du code affaire CT12.
+---
+# 42-8. La decision JGT42 prevue le 15/06/2099 (CboTypeDecision_ChangementValeur, OPE_PREP_DECISION.cs:807-883 : ressort, avant dire droit,
+#       contradictoire du type, sinon « 0 » ; execution provisoire « 0 » ; constructeur : categorie I ; numero source), n° 2 de l'instance.
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › Type de décision = JGT42
+valeur: Décision judiciaire › Date prévue = 2099-06-15
+resultat: fait
+contient: décision JGT42 ajoutée, prévue le 15/06/2099 ; demande D{QUANTIEME}
+controle: SELECT CONCAT(DCJDC_NUM_ORDRE, '|', DCJDC_TYPE_DECISION, '|', CONVERT(char(8), DCJDC_DATE_PREVUE, 112), '|', DCJDC_CAT_DECISION, '|', DCJDC_RESSORT, '|', DCJDC_AVANT_DIRE_DROIT, '|', DCJDC_CONTRADICTOIRE, '|', DCJDC_EXECUTION_PROVISOIRE, '|', LEN(DCJDC_NUMERO_SOURCE)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1200001 AND DCJDC_TYPE_DECISION = 'JGT42' => 2|JGT42|20990615|I|0|0|0|0|36
+---
+# 42-9. Un code chef que la table n'a pas : en rouge. Jumeau : 42-10.
+geste: Enregistrer
+ids: 1200001
+valeur: Chef de demande › Code chef = ZZZ42
+resultat: refuse
+message: « Code chef » : « ZZZ42 » n'est pas un code chef du code affaire CT12 (table CODE_CHEF).
+erreur: Chef de demande › Code chef = « Code chef » : « ZZZ42 » n'est pas un code chef du code affaire CT12 (table CODE_CHEF).
+---
+# 42-10. Le chef SOM42, sa somme ; le texte vide prend le modele du code, [Somme] remplace (ChefDemande.GetTexteDemandeInitial, :373-387).
+geste: Enregistrer
+ids: 1200001
+valeur: Chef de demande › Code chef = SOM42
+valeur: Chef de demande › Somme = 1500
+resultat: fait
+contient: chef de demande SOM42 ajouté ; demande D{QUANTIEME}
+controle: SELECT CONCAT(CHFDM_NUM_ORDRE, '|', CHFDM_CODE_CHEF, '|', CONVERT(varchar(20), CHFDM_SOMME), '|', CHFDM_TEXTE_DEMANDE) FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = 1200001 => 1|SOM42|1500.00|- au paiement de la somme de 1500 euros.
+---
+# 42-11. Un calendrier sans point de depart : en rouge (CreerCalendrier, OPE_CALENDRIER.cs:143). Jumeau : 42-12.
+geste: Enregistrer
+ids: 1200001
+valeur: Calendrier de procédure › Calendrier = CAL42
+resultat: refuse
+message: « Point de départ » est obligatoire.
+erreur: Calendrier de procédure › Point de départ = « Point de départ » est obligatoire.
+---
+# 42-12. CAL42 au 30/05/2099 : l'etape 1 (2 semaines : 13/06) trouve l'audience de CH42 du 15/06 dans ses 7 jours (GetAudienceCabinetByEtapeCalendrier)
+#        et prend sa date ; le dernier appel futur (42-6) passe a cette audience (OPE_ETAPE_CALENDRIER.cs:146-150) ; l'etape 2, 3 semaines
+#        plus tard ; INSTN_NUM_ETAPE_CAL = 1 ; l'evenement de creation EV12 au point de depart (OPE_CALENDRIER.cs:190-202).
+geste: Enregistrer
+ids: 1200001
+valeur: Calendrier de procédure › Calendrier = CAL42
+valeur: Calendrier de procédure › Point de départ = 2099-05-30
+resultat: fait
+contient: appel de l'étape 1 à l'audience du 15/06/2099 (chambre CH42) ; calendrier CAL42 créé au 30/05/2099 (2 étapes) ; événement EV12 du 30/05/2099
+controle: SELECT STRING_AGG(CONCAT(ETPCA_NUM_ORDRE, ':', ETPCA_CODE_ETAPE_CALENDRIER, ':', CONVERT(char(8), ETPCA_DATE, 112)), ',') WITHIN GROUP (ORDER BY ETPCA_NUM_ORDRE) FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = 1200001 => 1:CONCL:20990615,2:PLAID:20990706
+controle: SELECT CONCAT(INSTN_CALENDRIER, '|', CONVERT(char(8), INSTN_DATE_DEBUT_CAL, 112), '|', INSTN_NUM_ETAPE_CAL) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => CAL42|20990530|1
+controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1200001 AND APPAF_ID_ADNC = 1200411 AND APPAF_TYPE_CLASSEMENT = 'PL42' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV12' AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20990530' => 1
+---
+# 42-13. Un evenement d'un code que RIG v2 ne propose pas a la saisie (EV12F : R_CODEEVEPRO_UTILISABLE_SAISIE vide) : en rouge. Jumeau : 42-14.
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV12F
+valeur: Événements › Date = 2026-02-01
+resultat: refuse
+message: « Code évènement de procédure » : « EV12F » n'est pas un événement de procédure proposé à la saisie (table CODE_EVE_PRO).
+erreur: Événements › Code évènement de procédure = « Code évènement de procédure » : « EV12F » n'est pas un événement de procédure proposé à la saisie (table CODE_EVE_PRO).
+---
+# 42-14. L'evenement survenu EV42 au 01/02/2026 (EvenementsProcedureV2.SurvenuAsync : numero source, rang suivant), puis un futur EV42 « au
+#        plus tard le » 31/01/2099.
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV42
+valeur: Événements › Date = 2026-02-01
+resultat: fait
+contient: événement EV42 du 01/02/2026 ajouté ; demande D{QUANTIEME}
+controle: SELECT CONCAT(EVNPR_SURVENU, '|', CONVERT(char(8), EVNPR_DATE, 112), '|', LEN(EVNPR_NUMERO_SOURCE)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV42' => 1|20260201|36
+---
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV42
+valeur: Événements › Au plus tard le = 2099-01-31
+resultat: fait
+contient: événement futur EV42 ajouté ; demande D{QUANTIEME}
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV42' AND ISNULL(EVNPR_SURVENU, 0) = 0 AND EVNPR_DATE_MAXI = '20990131' => 1
+---
+# LES AUTRES ZONES DES SOUS-LISTES (lot 42, 2e passe, 10/12/2026 : EtapesInstanceV2.cs, en-tete ; donnees de Jeux/PROC_MJUD.sql, fin).
+# 42-15. L'avocat postulant d'un abrege que MANDATAIRE n'a pas : la zone en rouge (« Mandataire répertorié », OPE_MANDATAIRE.designer.cs:211),
+#        rien n'est ecrit. Jumeau : 42-16. Le defendeur n° 2 est DELTA BANC SAS, represente (RA : saisie du representant).
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › N° de la partie = 2
+valeur: Parties › Avocat postulant = ZZZ42
+resultat: refuse
+contient: « Avocat postulant » : « ZZZ42 » n'est pas un mandataire répertorié actif (table MANDATAIRE).
+erreur: Parties › Avocat postulant = « Avocat postulant » : « ZZZ42 » n'est pas un mandataire répertorié actif (table MANDATAIRE).
+---
+# 42-16. Son avocat ARD15 et ses references, son adresse (rec.Adresse, ville en majuscules), la delivrance de l'acte et l'aide juridictionnelle
+#        partielle : la partie n'ecrit que ces zones ; la fiche montre l'avocat a cote de la representation.
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Défendeur
+valeur: Parties › N° de la partie = 2
+valeur: Parties › Avocat postulant = ARD15
+valeur: Parties › Références de l'avocat = REF42
+valeur: Parties › Adresse = 12 RUE DU BANC
+valeur: Parties › Code postal = 38000
+valeur: Parties › Ville = Grenoble
+valeur: Parties › Délivrance acte de saisine = D12
+valeur: Parties › Aide juridictionnelle = Partielle
+valeur: Parties › Numéro AJ = AJ-42
+resultat: fait
+contient: défendeur n° 2 modifié, avocat ARD15, adresse écrite ; demande D{QUANTIEME}
+controle: SELECT CONCAT(p.PRT_ID_MNDTR_POS, '|', p.PRT_REFERENCES_MANDATAIRE, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', p.PRT_DELIVRANCE, '|', CONVERT(int, p.PRT_AIDE_JURIDIC_PARTIELLE), '|', CONVERT(int, p.PRT_AIDE_JURIDIC_TOTALE), '|', p.PRT_AIDE_JURIDIC_NUM) FROM v2.PARTIE AS p JOIN rec.Adresse AS a ON a.Id = p.PRT_ID_ADRBS WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 1500101|REF42|12 RUE DU BANC|38000|GRENOBLE|D12|1|0|AJ-42
+---
+# 42-17. Un demandeur personne physique ne dans une commune que la France n'a pas : le lieu de naissance en rouge (_VerifierNaissance,
+#        OPE_PARTIE.cs:2131-2141), rien n'est ecrit. Jumeau : 42-18.
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Demandeur
+valeur: Parties › Civilité = MR
+valeur: Parties › Désignation = OMEGA Paul
+valeur: Parties › Représentation = A
+valeur: Parties › Lieu de naissance = Nullepart42
+resultat: refuse
+contient: La commune de naissance « NULLEPART42 » n'existe pas en France.
+erreur: Parties › Lieu de naissance = La commune de naissance « NULLEPART42 » n'existe pas en France.
+---
+# 42-18. Ne a Nice (06), en France : le demandeur n° 2 ajoute, puis repertorie sous REP42 (Repertorie.CreateRepertorie : sa civilite et sa
+#        designation recopiees, actif) et lie a son repertorie.
+geste: Enregistrer
+ids: 1200001
+valeur: Parties › Partie = Demandeur
+valeur: Parties › Civilité = MR
+valeur: Parties › Désignation = OMEGA Paul
+valeur: Parties › Représentation = A
+valeur: Parties › Date de naissance = 1980-05-04
+valeur: Parties › Lieu de naissance = Nice
+valeur: Parties › Département de naissance = 06
+valeur: Parties › Pays de naissance = FRA
+valeur: Parties › Répertorier sous l'abrégé = REP42
+resultat: fait
+contient: demandeur n° 2 ajouté (« OMEGA Paul »), répertorié sous l'abrégé REP42 ; demande D{QUANTIEME}
+controle: SELECT CONCAT(CONVERT(char(8), p.PRT_DATE_NAISSANCE, 112), '|', p.PRT_LIEU_NAISSANCE, '|', p.PRT_DEPARTEMENT_NAISS, '|', p.PRT_PAYS, '|', r.PRTRP_ABREGE, '|', r.PRTRP_CIVILITE, '|', r.PRTRP_DESIGNATION, '|', CONVERT(int, r.PRTRP_ACTIF)) FROM v2.PARTIE AS p JOIN v2.REPERTORIE AS r ON r.PRTRP_ID_PRTRP = p.PRT_ID_PRTRP WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'OMEGA Paul' => 19800504|NICE|06|FRA|REP42|MR|OMEGA Paul|1
+controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => ALPHA BANC c/ BETA BANC
+---
+# 42-19. L'appel n° 1 (02/03/2020) est passe : RIG v2 le montre en lecture seule (OPE_APP_AFFAIRE_AUDIENCE.cs:152-158), son n° en rouge.
+#        Jumeau : 42-20.
+geste: Enregistrer
+ids: 1200001
+valeur: Appels d'affaire › N° de l'appel = 1
+valeur: Appels d'affaire › Heure d'appel = 09:30
+resultat: refuse
+contient: L'appel n° 1 est passé : RIG v2 le montre en lecture seule, il ne se modifie plus.
+erreur: Appels d'affaire › N° de l'appel = L'appel n° 1 est passé : RIG v2 le montre en lecture seule, il ne se modifie plus.
+---
+# 42-20. Le prochain appel n° 2 (04/05/2099, 1200502) : son heure d'appel, son commentaire pour l'audience et son type de classement
+#        (ULTHeureAppel, ULTCommAudience, ULTCBTypeClassement : Link, :147-149).
+geste: Enregistrer
+ids: 1200001
+valeur: Appels d'affaire › N° de l'appel = 2
+valeur: Appels d'affaire › Heure d'appel = 09:30
+valeur: Appels d'affaire › Commentaire pour l'audience = Commentaire du banc
+valeur: Appels d'affaire › Type de classement = PL42
+resultat: fait
+contient: appel n° 2 modifié ; demande D{QUANTIEME}
+controle: SELECT CONCAT(APPAF_HEURE_APPEL, '|', APPAF_NOTE_AUDIENCE, '|', APPAF_TYPE_CLASSEMENT) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1200502 => 09:30|Commentaire du banc|PL42
+---
+# 42-21. Une voie de recours APL42 sans date de l'acte : le controle CNG de sa rubrique (CNG_RUBRIQUE_CONTROLE_RIG, obligatoire ; ControlerSaisie,
+#        OPE_VOIE_RECOURS.cs:200-294 : message et synonyme du type) met la date en rouge, rien n'est ecrit. Jumeau : 42-22.
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › N° de la décision = 2
+valeur: Décision judiciaire › Type de recours = APL42
+resultat: refuse
+contient: La date de l'acte du recours est obligatoire pour le type de recours APPEL42
+erreur: Décision judiciaire › Date de l'acte du recours = La date de l'acte du recours est obligatoire pour le type de recours APPEL42
+---
+# 42-22. La decision n° 2 (JGT42) : son juge J17A et son greffier G17A (DCJDC_ID_JUG, DCJDC_ID_GRASS), et la voie de recours APL42 datee :
+#        n° d'ordre 1, numero source GUID ; l'evenement de creation du type (EV42) survenu du jour (OPE_VOIE_RECOURS.cs:141-160).
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › N° de la décision = 2
+valeur: Décision judiciaire › Juge = J17A
+valeur: Décision judiciaire › Greffier = G17A
+valeur: Décision judiciaire › Type de recours = APL42
+valeur: Décision judiciaire › Date de l'acte du recours = 2099-06-20
+valeur: Décision judiciaire › Auteur de l'acte = Me BANC
+resultat: fait
+contient: décision n° 2 modifiée ; voie de recours APL42 ajoutée à la décision n° 2, événement EV42 du
+controle: SELECT CONCAT(DCJDC_ID_JUG, '|', DCJDC_ID_GRASS) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1200001 AND DCJDC_TYPE_DECISION = 'JGT42' => 1702311|1702511
+controle: SELECT CONCAT(v.VRCRS_NUM_ORDRE, '|', v.VRCRS_TYPE_RECOURS, '|', CONVERT(char(8), v.VRCRS_DATE_ACTE, 112), '|', v.VRCRS_AUTEUR_ACTE, '|', LEN(v.VRCRS_NUMERO_SOURCE_VR)) FROM v2.VOIE_RECOURS AS v JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = v.VRCRS_ID_DCJDC WHERE d.DCJDC_ID_INSTN = 1200001 => 1|APL42|20990620|Me BANC|36
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV42' AND EVNPR_SURVENU = 1 AND EVNPR_DATE = CONVERT(date, GETDATE()) => 1
+---
+# 42-23. Un auteur de 129 caracteres : EVNPR_AUTEUR varchar(128) de RIG_DEV, en rouge. Jumeau : 42-24.
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV42
+valeur: Événements › Date = 2026-03-01
+valeur: Événements › Auteur = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+resultat: refuse
+contient: « Auteur » : 128 caractères au plus (129 saisis).
+erreur: Événements › Auteur = « Auteur » : 128 caractères au plus (129 saisis).
+---
+# 42-24. L'evenement survenu EV42 du 01/03/2026, son auteur et son texte (ULTAuteur, ULTTBTexteEvePro : OPE_EVENEMENT.cs:245, :250).
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV42
+valeur: Événements › Date = 2026-03-01
+valeur: Événements › Auteur = Me AUTEUR
+valeur: Événements › Texte = Texte du banc
+resultat: fait
+contient: événement EV42 du 01/03/2026 ajouté ; demande D{QUANTIEME}
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_AUTEUR = 'Me AUTEUR' AND EVNPR_TEXTE = 'Texte du banc' AND EVNPR_DATE = '20260301' AND EVNPR_SURVENU = 1 => 1
+
+---
+# LE COURRIER DIVERS DE MJUD (lot 42 du plan-0b5d53ce, 10/12/2026 ; ETP_COURRIER_RECLAMATION, PROC_MJUD.Designer.cs:28 ; EtapesMjudV2.cs). Modeles
+# d'INSTANCE de PROC_MJUD.sql : COU_LIBRE (avec destinataire), FICHE_INST (sans), MJUDINACT (inactif).
+# 42-25. Un courrier inconnu : « Courrier judiciaire » en rouge, la liste des courriers proposes pour l'instance. Jumeau : 42-29.
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = ZZZ42
+resultat: refuse
+erreur: Courrier › Courrier judiciaire = Le courrier « ZZZ42 » n'existe pas dans la base du greffe (COURRIER_JUDICIAIRE). Courriers proposés pour l'instance 2026J12001 : COU_LIBRE, FICHE_INST.
+---
+# 42-26. Un courrier inactif n'est pas propose (ULT_COMBO_COURRIER_JUDICIAIRE : COUJU_ACTIF = 1). Jumeau : 42-29.
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = MJUDINACT
+resultat: refuse
+erreur: Courrier › Courrier judiciaire = Le courrier « MJUDINACT » n'est pas proposé pour l'instance 2026J12001 (courrier inactif). Courriers proposés : COU_LIBRE, FICHE_INST.
+---
+# 42-27. Un courrier avec destinataire, sans destinataire saisi (ultCBDestinataire obligatoire, Designer:84). Jumeau : 42-31.
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = COU_LIBRE
+resultat: refuse
+erreur: Courrier › Destinataire du courrier = Le destinataire du courrier COU_LIBRE est obligatoire : « DI » (document interne), « AUTRE » ou un destinataire de la liste de l'instance (« PART_POD », « PART_D », « CODE/valeur »).
+---
+# 42-28. Un courrier sans destinataire (COUJU_WITH_DEST faux) part au document interne (:208-210) : un autre destinataire en rouge. Jumeau : 42-29.
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = FICHE_INST
+valeur: Courrier › Destinataire du courrier = PART_POF
+resultat: refuse
+erreur: Courrier › Destinataire du courrier = Le courrier FICHE_INST n'a pas de destinataire (COUJU_WITH_DEST) : RIG v2 l'adresse au document interne (« DI »). Videz ce champ.
+---
+# 42-29. La fiche de l'instance au document interne : la demande MJUD validee porte l'edition « Fiche Instance », imprimee, de source l'instance
+#        (INSTANCE, son numero source), libelle de source = le nom de la demande -- comme l'edition 4445219 de RIG_DEV (MJUD D2631000045).
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = FICHE_INST
+resultat: fait
+contient: courrier FICHE_INST - Fiche Instance à document interne dans la liste des éditions
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(i.INSTN_NUMERO_SOURCE, '') AND LEN(e.DMNED_VALEUR_ID_SOURCE) = 36 THEN 'source de l''instance' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, 'sans source') END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = d.DMND_NOM THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, 'sans libelle') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION), '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = 1200001 WHERE d.DMND_NUM_INDICATIF = '2026J12001' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche Instance' => INSTANCE|source de l'instance|nom de la demande|Document interne|1|MJUD|V
+---
+# 42-30. Le destinataire « AUTRE » sans sa designation (txtDesignation obligatoire, Designer:104). Jumeau : 42-32.
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = COU_LIBRE
+valeur: Courrier › Destinataire du courrier = AUTRE
+valeur: Courrier › Adresse du destinataire = 1 PLACE DU BANC|38000 GRENOBLE
+resultat: refuse
+erreur: Courrier › Désignation du destinataire = « Désignation du destinataire » est obligatoire pour le destinataire « AUTRE » (RIG v2 : « Désignation »).
+---
+# 42-31. Le courrier libre au postulant du defendeur DELTA BANC SAS (ARD15, bloc 42-16) : l'entite PART_POF de la liste de l'instance, son id.
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = COU_LIBRE
+valeur: Courrier › Destinataire du courrier = PART_POF/1500101
+resultat: fait
+contient: courrier COU_LIBRE - Courrier libre à
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', d.DMND_ETAT_DEMANDE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2026J12001' AND e.DMNED_LIBELLE_DOCUMENT = 'Courrier libre' AND e.DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POF' => PART_POF|1500101|INSTANCE|V
+---
+# 42-32. Le courrier libre a un destinataire « AUTRE » : sa designation, son adresse en bloc, et par courriel (:346-361 : type DIVJUDN, sujet = le
+#        libelle, corps « Bonjour, ... Le Greffier. »).
+geste: Enregistrer
+ids: 1200001
+valeur: Courrier › Courrier judiciaire = COU_LIBRE
+valeur: Courrier › Destinataire du courrier = AUTRE
+valeur: Courrier › Désignation du destinataire = HUISSIER BANC 42
+valeur: Courrier › Adresse du destinataire = 1 PLACE DU BANC|38000 GRENOBLE
+valeur: Courrier › Courriel du destinataire = huissier42@exemple.fr
+resultat: fait
+contient: courrier COU_LIBRE - Courrier libre à HUISSIER BANC 42 dans la liste des éditions
+controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE 'Bonjour, %Le Greffier.%' THEN 'corps RIG v2' ELSE ISNULL(e.DMNED_EMAIL_CORPS, 'sans corps') END) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_DESIGNATION_DESTINATAIRE = 'HUISSIER BANC 42' => HUISSIER BANC 42|1 PLACE DU BANC|38000 GRENOBLE|huissier42@exemple.fr|1|DIVJUDN|Courrier libre|corps RIG v2
+---
+# LA RECLAMATION DE MJUD (lot 42 ; ETP_RECLAM_REFUS, PROC_MJUD.Designer.cs:30 ; EtapesMjudV2.cs). Motif 9LIB, ouvert a la reclamation RCS (PROC_IMMAT.sql).
+# 42-33. « Refuser » n'existe pas sur une instance existante (CanRefuser, ETP_RECLAM_REFUS.cs:104-108). Jumeau : 42-38.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+resultat: refuse
+erreur: Réclamation ou refus › Décision = RIG v2 ne propose pas « Refuser » sur une instance existante (ETP_RECLAM_REFUS.cs:104-108) : « Réclamer », ou validez sans décision.
+---
+# 42-34. Un motif sans « Réclamer » n'a pas d'effet dans RIG v2 : en rouge. Jumeau : 42-38.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Code du motif = 9LIB
+resultat: refuse
+erreur: Réclamation ou refus › Code du motif = Un motif ne s'enregistre qu'avec « Réclamer » (RIG v2 n'active le bouton qu'avec un motif) : choisissez « Réclamer » dans « Décision », ou videz ce champ.
+---
+# 42-35. « Réclamer » sans motif (ETP_RECLAM_REFUS.cs:443). Jumeau : 42-38.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Décision = Réclamer
+resultat: refuse
+erreur: Réclamation ou refus › Code du motif = Le motif est obligatoire : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif.
+---
+# 42-36. Une reclamation avec une autre etape : RIG v2 ne l'enregistrerait pas (Etape.Moteur.cs:665-672), la V3 refuse au lieu de la perdre. Jumeau : 42-38.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Note sur l'instance › Texte de la note = Note avec la reclamation
+resultat: refuse
+erreur: Réclamation ou refus › Décision = Une réclamation n'enregistre que la demande, son motif et sa lettre : RIG v2 n'enregistre pas les autres étapes d'une demande réclamée (Etape.Moteur.cs:665-672). Videz-les, ou enregistrez-les sans réclamer.
+---
+# 42-37. Une date de reception sans demande en reclamation. Jumeau : 42-41.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Date de réception = 2026-12-01
+resultat: refuse
+erreur: Réclamation ou refus › Date de réception = La date de réception ne vaut que pour reprendre une demande MJUD en réclamation : l'instance n'en a pas. Videz ce champ.
+---
+# 42-38. « Réclamer » 9LIB : la demande MJUD a l'etat N (rien d'autre de l'instance), l'evenement attendu JURECLAM (etat 1), son detail N et le motif
+#        9LIB d'ordre 1 non survenu ; la lettre MJUD_RECL « lettre de réclamation » au demandeur ALPHA BANC SARL (PART_AVD : il n'a pas de postulant).
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Piece manquante du banc
+resultat: fait
+contient: Instance 2026J12001 : demande D{QUANTIEME}
+contient: en réclamation ; réclamation (motif 9LIB) sur l'événement attendu JURECLAM ; lettre de réclamation à ALPHA BANC SARL dans la liste des éditions.
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(varchar(1), d.DMND_EN_COURS), '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END, '|', ea.EVNAT_TYPE_EVENEMENT, '|', CONVERT(varchar(1), ea.EVNAT_ETAT), '|', dt.EVATDT_ETAT_DEMANDE, '|', m.MTFEV_CODE_MOTIF, '|', m.MTFEV_NUM_ORDRE, '|', m.MTFEV_TEXTE_MOTIF, '|', CONVERT(varchar(1), m.MTFEV_ETAT_SURVENU)) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS ea ON ea.EVNAT_ID_DMND = d.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = ea.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = ea.EVNAT_ID_EVNAT WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND d.DMND_ETAT_DEMANDE = 'N' => N|0|non validee|JURECLAM|1|N|9LIB|1|Piece manquante du banc|0
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE '%CLE="1"%' THEN 'CLE 1' ELSE 'sans CLE' END) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'N' AND d.DMND_NUM_INDICATIF = '2026J12001' => lettre de réclamation|PART_AVD|ALPHA BANC SARL|INSTANCE|CLE 1
+---
+# 42-39. L'instance est verrouillee par SA demande en reclamation (Demande.GetOldLock : etat N) : sans saisie dans l'etape « Réclamation ou
+#        refus », le message de RIG v2. Jumeau : 42-41.
+geste: Enregistrer
+ids: 1200001
+valeur: Note sur l'instance › Texte de la note = Reponse a la reclamation
+resultat: refuse
+contient: Instance bloquée (
+contient: ), demande en "Réclamation" : MJUD par
+---
+# 42-39 bis. Reprise par l'etape « Réclamation ou refus », sans la date de reception : en rouge (RIG v2 : la case « survenu » de chaque motif).
+#        Jumeau : 42-41.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Envoi en recommandé = non
+valeur: Note sur l'instance › Texte de la note = Reponse a la reclamation
+resultat: refuse
+contient: est en réclamation : la date de réception de la réponse est obligatoire pour la valider (RIG v2 : la case « survenu » de chaque motif).
+---
+# 42-40. Reclamer a nouveau, en recommande : la date de reception sur le 1er detail, un 2e detail N, le motif 9LIB d'ordre 2 ; la lettre
+#        MJUD_RECL_LRAR « lettre de réclamation - LRAR » (MODE_ENVOI LRAR) et l'imprime JLRAR (:384-439). La demande reste N.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Date de réception = 2026-12-01
+valeur: Réclamation ou refus › Envoi en recommandé = oui
+resultat: fait
+contient: en réclamation ; réclamation (motif 9LIB) sur l'événement attendu JURECLAM ; lettre de réclamation - LRAR à ALPHA BANC SARL dans la liste des éditions ; imprimé JLRAR dans la liste des éditions.
+controle: SELECT STRING_AGG(CONCAT(dt.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112), 'sans')), ',') WITHIN GROUP (ORDER BY dt.EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt JOIN v2.EVENEMENT_ATTENDU AS ea ON ea.EVNAT_ID_EVNAT = dt.EVATDT_ID_EVNAT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = ea.EVNAT_ID_DMND WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND d.DMND_ETAT_DEMANDE = 'N' => N:20261201,N:sans
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '/', e.DMNED_CODE_ENTITE_DESTINATAIRE, '/', CASE WHEN CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE '%MODE_ENVOI="LRAR"%' THEN 'LRAR' ELSE '-' END), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'N' AND d.DMND_NUM_INDICATIF = '2026J12001' => lettre de réclamation/PART_AVD/-,lettre de réclamation - LRAR/PART_AVD/LRAR, - Imprimé LR La Poste/PART_AVD/-
+---
+# 42-41. La reponse recue le 05/12/2026 : la demande reprise est validee (date de validation), la date sur le dernier detail, les deux motifs
+#        survenus ; l'instance n'est plus verrouillee.
+geste: Enregistrer
+ids: 1200001
+valeur: Réclamation ou refus › Date de réception = 2026-12-05
+resultat: fait
+contient: reprise et validée (réponse reçue le 05/12/2026, motifs survenus)
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END, '|', (SELECT STRING_AGG(ISNULL(CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112), 'sans'), ',') WITHIN GROUP (ORDER BY dt.EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt WHERE dt.EVATDT_ID_EVNAT = ea.EVNAT_ID_EVNAT), '|', (SELECT SUM(CONVERT(int, m.MTFEV_ETAT_SURVENU)) FROM v2.MOTIF_EVENEMENT AS m WHERE m.MTFEV_ID_EVNAT = ea.EVNAT_ID_EVNAT)) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS ea ON ea.EVNAT_ID_DMND = d.DMND_ID_DMND AND ea.EVNAT_TYPE_EVENEMENT = 'JURECLAM' WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' => V|validee|20261201,20261205|2
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1200001' AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N')) => 0

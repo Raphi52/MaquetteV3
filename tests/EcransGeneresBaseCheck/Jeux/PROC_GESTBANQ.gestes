@@ -1,0 +1,44 @@
+# Les gestes de EcrivainBanques (« Banques », PROC_GESTBANQ), sur PROC_GESTBANQ.sql. Source : FrmGestBanq.frm, cmdValider_Click (:31-196) et
+# frmLstBanq.frm, cmdSupprimer_Click (:221-340). Comptabilité de trésorerie : GRPAR_COMPTA_TRESO_USED, 1 par défaut (RIG_DEV). Chaque refus
+# a son jumeau accepté.
+#
+# 1. Ajouter sans code, sans nom ni compte : les trois champs en rouge. Jumeau accepté : bloc 2.
+geste: Ajouter
+resultat: refuse
+message: Création ou modification impossible. Le code doit être saisi ; Création ou modification impossible. Le nom de la banque doit être saisi ; Création ou modification impossible. Vous fonctionnez en mode 'Comptabilité de trésorerie' : vous devez choisir un compte.
+erreur: Code = Création ou modification impossible. Le code doit être saisi.
+erreur: Nom = Création ou modification impossible. Le nom de la banque doit être saisi.
+erreur: Compte = Création ou modification impossible. Vous fonctionnez en mode 'Comptabilité de trésorerie' : vous devez choisir un compte.
+---
+# 2. Ajouter BQ22X, au compte 51222000, lettres-chèques au modèle Crédit Agricole.
+geste: Ajouter
+valeur: Code = BQ22X
+valeur: Nom = BANQUE AJOUTEE 22
+valeur: Compte = 51222000
+valeur: Lettres-chèques = oui
+valeur: Modèle de lettre-chèque = Crédit Agricole
+resultat: fait
+message: Banque BQ22X créée.
+controle: SELECT COUNT(*) FROM v2.BANQUE WHERE BANQU_CODE = 'BQ22X' AND BANQU_NOM = 'BANQUE AJOUTEE 22' AND BANQU_COMPTE = '51222000' AND BANQU_POUR_LC = 1 AND BANQU_LC_COMPTEUR = 1 AND BANQU_LC_MODELE = 'Expresso_LC_CA' => 1
+---
+# 3. Le même code encore (« Ce code existe déjà. »). Jumeau accepté : bloc 2.
+geste: Ajouter
+valeur: Code = BQ22X
+valeur: Nom = AUTRE
+valeur: Compte = 51222000
+resultat: refuse
+message: Création ou modification impossible. Ce code existe déjà.
+erreur: Code = Création ou modification impossible. Ce code existe déjà.
+---
+# 4. Supprimer BQ22M, associée à un mode de paiement (frmLstBanq.frm:221-340). Jumeau accepté : bloc 5.
+geste: Supprimer
+ids: 2268902
+resultat: refuse
+message: Impossible de supprimer cette banque car elle est associée à au moins un mode de paiement.
+---
+# 5. Supprimer BQ22G, sans mode, sans remis.
+geste: Supprimer
+ids: 2268901
+resultat: fait
+message: Banque BQ22G supprimée.
+controle: SELECT COUNT(*) FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2268901 => 0

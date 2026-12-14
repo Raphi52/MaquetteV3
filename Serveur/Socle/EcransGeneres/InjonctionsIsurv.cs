@@ -573,10 +573,13 @@ internal static class InjonctionsIsurv
         var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @g", ct,
                                                                      new SqlParameter("@g", idDiligence)), CultureInfo.InvariantCulture) + 1;
         var typeRelance = c.Nature switch { "SDBE" => "IDBE", "SDCA" => "IDCA", _ => "I" + c.Nature };
+        // fix-ok: mesure du lot 47 (plan-0b5d53ce, 11/12/2026, copie de dev) -- l'injonction du dossier 214724 tombait en erreur 515 : la relance
+        // d'injonction s'ecrivait sans RLCRC_FACTURE, colonne NOT NULL de RIG_DEV ; RIG v2 la pose a faux (DBBool par defaut false,
+        // RigBaseGreffe\GREFFE\RELANCE_RCS.cs:104-109 ; RelanceRcs.CreateRelanceRcs appele par Exercice.CreerRelanceInjonctionDCA, Exercice.cs:355).
         await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
         {
             ["RLCRC_ID_DLGRC"] = idDiligence, ["RLCRC_NUM_ORDRE"] = (short)relances, ["RLCRC_AUTEUR"] = "4", ["RLCRC_INTERVENANT"] = "1",
-            ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = typeRelance, ["RLCRC_ID_INSTN"] = idInstance,
+            ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = typeRelance, ["RLCRC_ID_INSTN"] = idInstance, ["RLCRC_FACTURE"] = false,
         }, ct);
         var etatRelance = (relances * 2).ToString(CultureInfo.InvariantCulture);
         await geste.EcrireAsync("UPDATE v2.DILIGENCE_RCS SET DLGRC_ID_DLGPA = @p, DLGRC_ETAT_RELANCE = @etat WHERE DLGRC_ID_DLGRC = @g", ct,

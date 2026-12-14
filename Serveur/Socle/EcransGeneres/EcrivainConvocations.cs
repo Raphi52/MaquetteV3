@@ -49,7 +49,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     FacturationV2.ClientInstanceAsync) et, SEULEMENT s'il est a creer (« if (ClientCreated) », :224), la facture ou la tarification
 ///     selon la diligence (Facture.CreateFactureSimpleFactureOuTarife(DLGPA_TARIFER, affaire, demande, articles, client, saisine, role,
 ///     commentaire), :228-230 : FacturationV2.FacturerInstanceAsync), la demande GCONV passant dans l'affaire de l'instance. Une erreur
-///     de facture n'arrete pas la citation (catch, courriel a la hotline, :232-236) : le message la dit. Mesure du 04/12/2026 sur
+///     de facture n'arrete pas la citation (catch, :237-243) : le message la dit, et le courriel « Erreur création facture GCONV » part a
+///     la hotline judiciaire apres la validation (lot 55 : GesteEnCours.EnvoyerApres). Mesure du 04/12/2026 sur
 ///     RIG_DEV : 786 demandes GCONV portent des articles depuis 2024 (763 factures) ; la citation 2026OP00960 (saisine du 27/02/2026,
 ///     demande D2615200067) est facturee 24-INJCIT et sa composition 24-35, 24-12, 24-902, references client = le role, commentaire =
 ///     « 2026OP00960 Le PRESIDENT ... », et son edition « Facture » va a « M. BOUZRIBA Driss » ; 747 demandes ont cette edition.
@@ -59,8 +60,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - la COPIE CONFORME de l'ordonnance (:397-433) : RIG v2 la tire de la GED (DemandeEdition.CreateDemandeEditionPieceNumerisee,
 ///     DemandeEdition.cs:2608-2660 : GedRig.CreateGedRigFromVidiged), que la V3 ne reprend pas ; RIG v2 cite sans elle quand elle
 ///     manque (simple avertissement, :274-284) : la citation s'enregistre et le message le dit ;
-///   - le courriel a la hotline quand la facture echoue (RigGreffe.SendMail, :232-236 : envoi direct, la V3 n'envoie aucun courriel,
-///     decision du chef msg-3ce26169) : le motif est dans le message du geste ;
 ///   - l'adresse d'un huissier INTERVENANT (interv.Adresse.AdresseMultiLignesPourEdition, :352) : la V3 ne recompose pas l'adresse
 ///     d'edition d'un intervenant ; son destinataire s'ajoute sans adresse.
 /// LA DEMANDE GCONV validee porte sa date de validation, son arrivee et sa ligne du rapport general (SauvegardeInstanceV2.ValiderAsync ;
@@ -91,6 +90,9 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
 
     /// <summary>Le reglage d'edition de la facture de la citation et son libelle (OPE_CITATIONS.cs:474-475).</summary>
     internal const string ReglageFacture = "LOT2_FACTURE", LibelleFacture = "Facture";
+
+    /// <summary>La hotline judiciaire, destinataire et expeditrice du courriel d'une facture de citation en echec (OPE_CITATIONS.cs:239-242).</summary>
+    internal const string HotlineJudiciaire = "JudiciaireHotline@amitel.fr";
 
     /// <param name="Tarifer">DiligenceRcsParametre.DLGPA_TARIFER de la diligence de la relance (faux sans parametre).</param>
     private sealed record Ligne(int IdInstance, string Role, string? TypeDate, int? IdDossier, EditionsEvenementV2.Instance Instance,
@@ -239,15 +241,23 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
                 facturees.Add($"{l.Role} pas de facture : le client des parties {(client is null ? "n'existe pas (aucune partie avec une adresse)" : "est déjà un client du greffe")}");
                 continue;
             }
-            if (l.IdAffaire is not { } idAffaire)
+            // Sans affaire, RIG v2 leve dans CreateFactureSimpleFactureOuTarife (affaire.Sauve, Facture.cs) : le meme catch que la facture refusee.
+            var (ecrite, idClientCree, motif) = l.IdAffaire is { } idAffaire
+                ? await FacturationV2.FacturerInstanceAsync(geste, l.Tarifer, idAffaire, new FacturationV2.DemandeAFacturer(idDemande, numero, idAffaire),
+                    facture.Articles, client, l.Saisine ?? geste.Maintenant.Date, l.Role, facture.Commentaire, ct)
+                : (null, null, "l'instance n'a pas d'affaire");
+            if (ecrite is null)
             {
-                facturees.Add($"{l.Role} facture non créée : l'instance n'a pas d'affaire");
-                continue;
+                facturees.Add($"{l.Role} facture non créée : {motif}");
+                // Le courriel « Erreur création facture GCONV » a la hotline judiciaire (catch de GenererFacture, OPE_CITATIONS.cs:237-243 :
+                // de et a JudiciaireHotline@amitel.fr), apres la validation de la citation (GesteEnCours.EnvoyerApres, lot 55).
+                var texte = $"Greffe : {await BodaccV2.CodeGreffeAsync(geste, ct)}, utilisateur : {geste.Agent.CompteWindows}\r\n"
+                            + $"Erreur dans la sauvegarde de la facture de l'instance {l.Role}\r\n\r\n\r\n Détails de l'erreur : \r\n"
+                            + $"Erreur lors de la facturation : {motif}";
+                geste.EnvoyerApres(new Courriels.CourrielCompose("HOTLINE_FACTURE_GCONV", HotlineJudiciaire, HotlineJudiciaire, "Erreur création facture GCONV",
+                    texte, System.Net.WebUtility.HtmlEncode(texte).Replace("\r\n", "<br/>", StringComparison.Ordinal), Mode: "AUTO",
+                    Origine: $"Convocations : facture de la citation de l'instance {l.Role}", Agent: geste.Agent.CompteWindows));
             }
-            var (ecrite, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, l.Tarifer, idAffaire,
-                new FacturationV2.DemandeAFacturer(idDemande, numero, idAffaire), facture.Articles, client, l.Saisine ?? geste.Maintenant.Date, l.Role,
-                facture.Commentaire, ct);
-            if (ecrite is null) facturees.Add($"{l.Role} facture non créée : {motif}");
             else
             {
                 facturees.Add($"{l.Role} {ecrite.Message()}");

@@ -1,0 +1,5 @@
+# « Libérer une affaire » (LecteurAffairesVerrouillees, FrmLibereAffaire.frm m_RemplirLsv :76-125) : les affaires tenues par un utilisateur
+# connu de la V3. De PROC_LIBAFFAIRE.sql : 1400851 (deux demandes) et 1400852 (aucune). ECARTEES : 1400853 (libre) -- jumeau retenu
+# 1400851 ; 1400854 (tenue par un utilisateur inconnu, INNER JOIN UTILISATEUR) -- jumeau retenu 1400852.
+Affaire n° 1400851 par MR Lib ALPHA | demandes 26014000861, 26014000862 | Avec une demande | AFaire | []
+Affaire n° 1400852 par MME Lise BETA | aucune demande | Sans demande | EnCours | []

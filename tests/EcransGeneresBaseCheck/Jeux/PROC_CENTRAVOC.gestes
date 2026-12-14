@@ -1,0 +1,72 @@
+# Les gestes de EcrivainCentralisationAvocats (« Centralisation des avocats », PROC_CENTRAVOC), sur PROC_CENTRAVOC.sql et PROC_TROPPERCU.sql. Source :
+# FrmCentralisationCOmpteAvocat.frm (cmdValPer_Click :764-857, cmdImprimer_Click :387-435, m_Remplir_Crystal :437-598, cmdVisuPeriode_Click :863-903).
+# Le droit EXPCOMPTA de l'agent du banc : PROC_RELCLI.sql. Chaque refus a son jumeau accepté.
+#
+# 1. Avril 2020 : la période précédente (mars) n'est pas validée (:787-791). Jumeau : bloc 4 (mars, février validé).
+geste: Agir Valider la période
+valeur: Période = 04/2020
+resultat: refuse
+message: La période précédente n'est pas validée. Veuillez valider la période précédente avant de valider celle-ci.
+erreur: Période = La période précédente n'est pas validée. Veuillez valider la période précédente avant de valider celle-ci.
+---
+# 2. Un avocat choisi : RIG v2 grise « Valider la période » (cboAvocat_Click :291-298). Jumeau : bloc 4 (tous).
+geste: Agir Valider la période
+valeur: Période = 03/2020
+valeur: Avocat = AV45A
+resultat: refuse
+message: La validation porte sur tous les avocats : videz « Avocat » (RIG v2 grise « Valider la période » pour un avocat).
+erreur: Avocat = La validation porte sur tous les avocats : videz « Avocat » (RIG v2 grise « Valider la période » pour un avocat).
+---
+# 3. Un avocat inconnu (cboAvocat : les clients du groupe AV hors compte central). Jumeau : bloc 9 (tous).
+geste: Agir Imprimer
+valeur: Période = 03/2020
+valeur: Avocat = ZZ45
+resultat: refuse
+message: « ZZ45 » n'est pas un avocat (client du groupe AV hors compte central) : videz le champ pour tous.
+erreur: Avocat = « ZZ45 » n'est pas un avocat (client du groupe AV hors compte central) : videz le champ pour tous.
+---
+# 4. Mars 2020 validé : le solde du 01/03/2020 (100,00) + les provisions du compte central (200,00) - les factures des avocats (180,00) + les encaissements
+# des avocats (120,00) = 240,00, écrit dans CLIENT_SOLDE au 01/04/2020 pour le client central, par l'utilisateur (:842-846).
+geste: Agir Valider la période
+valeur: Période = 03/2020
+resultat: fait
+message: Le mois de mars 2020 est validé : solde du compte central 45450000 au 01/04/2020 = 240,00 €.
+controle: SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = 2545241 AND CLISO_DATE_SOLDE = '2020-04-01' AND CLISO_MONTANT = 240 AND CLISO_ID_UTLST = 2000901 => 1
+---
+# 5. Mars 2020 une seconde fois : déjà validé (:781-785).
+geste: Agir Valider la période
+valeur: Période = 03/2020
+resultat: refuse
+message: La période sélectionnée est déjà validée. Il est impossible de valider deux fois la même période.
+erreur: Période = La période sélectionnée est déjà validée. Il est impossible de valider deux fois la même période.
+---
+# 6. Un mois qui n'est pas terminé (:775-778). Jumeau : bloc 4.
+geste: Agir Valider la période
+valeur: Période = 12/2099
+resultat: refuse
+message: La période sélectionnée n'est pas encore terminée. Veuillez attendre le début du mois prochain pour valider cette période.
+erreur: Période = La période sélectionnée n'est pas encore terminée. Veuillez attendre le début du mois prochain pour valider cette période.
+---
+# 7. Mai 2020 : aucune facture des avocats, « Aucun mouvement n'a été trouvé sur la période. Impression annulée. » (:416-418). Jumeau : bloc 8.
+geste: Agir Imprimer
+valeur: Période = 05/2020
+resultat: refuse
+message: Aucun mouvement n'a été trouvé sur la période. Impression annulée.
+---
+# 8. Le compte de centralisation de mars 2020 : les deux articles facturés, et l'encaissement de AV45A du « Du » au « Au » ; Expresso_CentralisationAvocat.rpt.
+geste: Agir Imprimer
+valeur: Période = 03/2020
+valeur: Du = 01/03/2020
+valeur: Au = 31/03/2020
+resultat: fait
+message: Compte de centralisation des avocats (mars 2020) : 3 lignes, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CENTRAVOC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CentralisationAvocat.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%DEPOT ACTES - Dossier Alpha%' => 1
+---
+# 9. « Visualiser la période », détail par avocat : Expresso_CentralisationAvocatDetail.rpt, « Sous compte avocat (du 01/03/2020 au 31/03/2020) ».
+geste: Agir Visualiser la période
+valeur: Du = 01/03/2020
+valeur: Au = 31/03/2020
+valeur: Détail par avocat = oui
+resultat: fait
+message: Sous compte avocat (du 01/03/2020 au 31/03/2020) : 3 lignes, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CENTRAVOC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CentralisationAvocatDetail.rpt%' => 1

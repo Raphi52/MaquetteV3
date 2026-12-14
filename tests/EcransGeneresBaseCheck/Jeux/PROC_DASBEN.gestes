@@ -44,6 +44,11 @@ erreur: Acte déposé › Acte = Acte inconnu dans la base du greffe : « ZZ15 �
 #    Facture : les articles CALCULES, aucun saisi (_GetArticlesDepotsEtRelances, :1263-1269 ; 902 du dematerialise, :1330) -- 18-BENIMM
 #    et 902 menes par leurs correspondances au tarif 2026 de la date d'arrivee (:1344), le titre 26-BENIMM facture AVEC sa composition
 #    26-84-1 (Facture.cs:713-726, TraiterCodeTitre) ; ni 822 (BEN), ni 801.
+#    PLUS UN SECOND 902 (lot 47 du plan-0b5d53ce, 11/12/2026) : un DBE dematerialise ajoute a ses refus non factures, MEME SANS REFUS, le
+#    902 (PROC_DASBEN.ArticlesRefusNonFactures, :284-296) ; leur montant n'est donc pas nul et « Ajout frais refus » se coche d'office
+#    (OPE_ACTES.cs:96-101) : facture, ce 902 s'ajoute a celui du depot (:1321 puis :1330). L'ENTREE QUI FAIT ECHOUER une regle fausse :
+#    la demande dematerialisee sans aucun refus (une regle « pas de refus, pas de frais » n'aurait qu'un 902). Jumeau : bloc 5, le meme
+#    depot hors dematerialise, sans refus, sans frais de refus.
 geste: Creer
 valeur: Entreprise › Entreprise = NI15212
 valeur: Actes › Date d'arrivée = 2026-11-02
@@ -66,7 +71,7 @@ controle: SELECT d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE + '|' + d.DMND_LES_NUME
 controle: SELECT d.DMND_NUM_DEMANDE + '|' + d.DMND_ETAT_DEMANDE + '|' + CASE WHEN d.DMND_ID_AFFRE IS NULL THEN 'sans affaire' ELSE 'affaire' END FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => D1515100224|V|affaire
 # Les lignes de la facture : code, quantite, TTC (20 % des principaux du groupe 2300191). RIG v2 ecrit de meme le titre a 0 puis sa
 # composition : RIG_DEV, affaire 5432579 du 24/04/2026 (lue le 03/12/2026) : « 26-BENMOD x1:0.00,26-84-2 x1:33.80,801 x1:1.56 ».
-controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = u.ARTUT_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => 26-BENIMM x1:0.00,26-84-1 x1:19.33,26-902 x1:1.82
+controle: SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x', u.ARTUT_QUANTITE, ':', CAST(u.ARTUT_MONTANT_TTC AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = u.ARTUT_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026B000001' => 26-BENIMM x1:0.00,26-84-1 x1:19.33,26-902 x1:1.82,26-902 x1:1.82
 ---
 # 5. Enregistre sur le dossier, en BENM (le seul code propose) : non gratuit (seul BEN l'est). Facture : les articles CALCULES
 #    (:1278-1285) -- 18-BENMOD mene au titre 26-BENMOD, facture avec sa composition 26-84-2 ; sa composition n'a pas le 822, ajoute

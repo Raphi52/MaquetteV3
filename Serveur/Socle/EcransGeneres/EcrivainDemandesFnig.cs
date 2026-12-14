@@ -37,9 +37,25 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA CONFIRMATION : « Désactiver » passe par le VALIDER de l'edition, que RIG v2 fait confirmer (« Êtes vous sur de vouloir envoyer la
 /// demande au FNIG? », OPE_EDITION_JUGEMENT.cs:119) : la question est celle du descripteur (FonctionsRetrouvees.cs, Confirmations), posee
 /// par l'ecran avant l'envoi. « Renvoyer » ne la pose pas (_RenvoyerIdentique, l. 257-266, sans VALIDER).
-/// NON REPRIS (nommes) : les champs obligatoires des sous-formulaires de Processus.Verifier (personne, entreprises) : la demande a ete
-///   verifiee a son enregistrement et la desactivation n'en change aucun ; « Modifier », « Valider » une saisie et la nouvelle demande
-///   (une Saisie de l'edition, pas un geste de la liste).
+/// « MODIFIER » PUIS « VALIDER » (lot 55 du plan-0b5d53ce, 12/12/2026) : le bouton MODIFIER (InitToolBar, l. 102-105 : « Modifier une
+///   demande FNIG d'une autre juridiction ») n'est actif que pour une demande ENVOYEE ou EN ERREUR qui n'est pas une desactivation
+///   (EstModificationPossible, l. 35-42) ; _Modifier (l. 315-320) passe une demande envoyee en type Modification et ouvre les champs ;
+///   le VALIDER, apres la question de RIG v2, l'enregistre (_Enregistrer, l. 214-235 et 247-251) : Processus.Verifier, l'utilisateur
+///   choisi (Utilisateur.GetUtilisateurByName du combo « Utilisateur à l'origine de la demande », NomUtilisateurFnig et son id), puis la
+///   MEME demande a envoyer (AEnvoyer), son erreur videe -- pas de copie, contrairement a la desactivation. Les champs que le mode
+///   Modification ouvre (ChangeVisibiliteTypeDemande des sous-formulaires) : l'utilisateur, la juridiction d'une demande saisie a la main
+///   (OPE_EDITION_DEMANDE.cs:48-64) ; le type de sanction, le jugement, la sanction, le debut, la fin pour une demande rattachee a un casier
+///   du greffe, la duree pour une demande saisie a la main (OPE_EDITION_JUGEMENT.cs:97-125 ; la fin s'y recalcule du debut et de la
+///   duree, _RensignerDateFin :308-312, la duree bornee a 0..9999, :164-171) ; la personne, seulement pour une demande saisie a la main
+///   (OPE_EDITION_PERSONNE.cs:96-109). Dans la V3, « Modifier » est un geste de la liste : les champs saisis remplacent ceux de la demande
+///   (vide : inchange), et la confirmation de l'ecran est la question du VALIDER. Controles avant toute ecriture, champ par champ en
+///   rouge : un champ que la demande n'ouvre pas, une date ou un type illisible, un champ exige vide (MetierObligatoire des Designer :
+///   utilisateur, juridiction, type, jugement, sanction, debut, fin ; nom, prenom et naissance d'une personne saisie a la main), puis
+///   DoVerifier (ci-dessus, point 4) sur les valeurs modifiees.
+/// NON REPRIS (nommes) : les champs obligatoires des sous-formulaires de Processus.Verifier (personne, entreprises) pour « Désactiver »
+///   et « Renvoyer » : la demande a ete verifiee a son enregistrement et ces gestes n'en changent aucun ; en modification, la civilite,
+///   le pays de naissance, l'adresse et les entreprises de la personne, et l'evenement de procedure collective a relier (une sous-liste) ;
+///   la nouvelle demande (une Saisie de l'edition, pas un geste de la liste).
 /// Traces : famille « demande », la demande FNIG en mots, son id, « a cree » (la desactivation) ou « a modifie » (le renvoi).
 /// </summary>
 internal sealed class EcrivainDemandesFnig : IEcrivainEcran
@@ -50,6 +66,24 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
 
     /// <summary>Les gestes et la saisie du descripteur, au mot pres (InitToolBar, l. 102, 107 ; Designer de OPE_EDITION_JUGEMENT, l. 99).</summary>
     internal const string Desactiver = "Désactiver", Renvoyer = "Renvoyer la demande à l'identique", RaisonAnnulation = "Raison annulation";
+
+    /// <summary>« Modifier » (InitToolBar, l. 102) et les champs que le mode Modification ouvre, aux titres des Designer de RIG v2
+    /// (OPE_EDITION_DEMANDE.Designer.cs:94, :171 ; OPE_EDITION_JUGEMENT.Designer.cs:109-187).</summary>
+    internal const string Modifier = "Modifier", ChampUtilisateur = "Utilisateur à l'origine de la demande",
+        ChampJuridiction = "Juridiction ayant prononcé la mesure", ChampType = "Type de Sanction", ChampJugement = "Jugement", ChampSanction = "Sanction",
+        ChampDebut = "Début de Sanction", ChampFin = "Fin de Sanction", ChampDuree = "Durée de Sanction (En année)";
+
+    /// <summary>Les champs de la personne, ouverts pour une demande saisie a la main (OPE_EDITION_PERSONNE.Designer.cs:116-165 ; :103), et
+    /// leurs colonnes (_RemplirFormulaire, OPE_EDITION_PERSONNE.cs:188-196) ; Exige : MetierObligatoire.</summary>
+    private static readonly (string Champ, string Colonne, bool Date, bool Exige)[] ChampsPersonne =
+    [
+        ("Nom", "CFNIG_NOM", false, true), ("Nom d'usage", "CFNIG_NOM_USAGE", false, false), ("Prénom", "CFNIG_PRENOM", false, true),
+        ("Date de naissance", "CFNIG_DATE_NAISSANCE", true, true), ("Ville de naissance", "CFNIG_LIEU_NAISSANCE", false, false),
+        ("Nationalité", "CFNIG_NATIONALITE", false, false),
+    ];
+
+    /// <summary>Les types de sanction de la liste (OPE_EDITION_JUGEMENT.cs:77-80).</summary>
+    private static readonly Dictionary<string, string> TypesSanction = new(StringComparer.Ordinal) { ["FP"] = "Faillite personnelle", ["IG"] = "Interdiction de gérer" };
 
     /// <summary>Les messages de OPE_EDITION_JUGEMENT.DoVerifier, au mot pres (l. 216, 222, 228).</summary>
     internal const string DebutAvantJugement = "La date de début d'interdiction ne peut pas être inférieur à la date du jugement",
@@ -80,7 +114,7 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nomGeste = geste.Demande.Nom;
-        if (nomGeste != Desactiver && nomGeste != Renvoyer) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nomGeste}.");
+        if (nomGeste != Desactiver && nomGeste != Renvoyer && nomGeste != Modifier) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nomGeste}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         // 1. Une selection.
         if (ids.Length == 0) return IssueGeste.Refuser("Aucune demande cochée : rien n'est envoyé au FNIG.");
@@ -98,13 +132,134 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
                     : $"La demande n° {d.Id} ({d.Personne}) n'est pas envoyée : RIG v2 ne désactive qu'une demande envoyée au FNIG."));
             if (nomGeste == Renvoyer && d.Etat != "Erreur")
                 return IssueGeste.Refuser(IssueGeste.Ligne(id, $"La demande n° {d.Id} ({d.Personne}) n'est pas en erreur : RIG v2 ne renvoie à l'identique qu'une demande en erreur."));
+            // EstModificationPossible (l. 35-42) : envoyee ou en erreur, et pas une desactivation.
+            if (nomGeste == Modifier && (d.Etat is not ("Envoye" or "Erreur") || d.Type == "Desactivation"))
+                return IssueGeste.Refuser(IssueGeste.Ligne(id, d.Type == "Desactivation"
+                    ? $"La demande n° {d.Id} ({d.Personne}) est une désactivation : RIG v2 ne la modifie pas."
+                    : $"La demande n° {d.Id} ({d.Personne}) n'est ni envoyée ni en erreur : RIG v2 ne modifie qu'une demande envoyée au FNIG ou en erreur."));
             // 4. OPE_EDITION_JUGEMENT.DoVerifier (l. 210-233), dans son ordre : la duree d'une demande saisie a la main, puis les dates du
-            //    jugement. Chaque demande refusee en rouge, avec son message (lot 16 du plan-0b5d53ce).
-            if (Refus(d) is { } motif) return IssueGeste.Refuser(IssueGeste.Ligne(id, motif));
+            //    jugement. Chaque demande refusee en rouge, avec son message (lot 16 du plan-0b5d53ce). « Modifier » le joue sur les valeurs
+            //    modifiees (ModifierAsync).
+            if (nomGeste != Modifier && Refus(d) is { } motif) return IssueGeste.Refuser(IssueGeste.Ligne(id, motif));
             demandes.Add(d);
         }
 
-        return nomGeste == Desactiver ? await DesactiverAsync(geste, demandes, ct) : await RenvoyerAsync(geste, demandes, ct);
+        return nomGeste switch
+        {
+            Desactiver => await DesactiverAsync(geste, demandes, ct),
+            Modifier => await ModifierAsync(geste, demandes, ct),
+            _ => await RenvoyerAsync(geste, demandes, ct),
+        };
+    }
+
+    /// <summary>
+    /// _Modifier puis _Enregistrer, branche hors desactivation (OPE_EDITION.cs:315-320, :214-235, :247-251) : les champs saisis remplacent
+    /// ceux de la demande, controles comme Processus.Verifier ; la demande, du type Modification si elle etait envoyee, repasse a envoyer,
+    /// son erreur videe, a l'utilisateur choisi. Voir l'en-tete, « MODIFIER » PUIS « VALIDER ».
+    /// </summary>
+    private static async Task<IssueGeste> ModifierAsync(GesteEnCours geste, List<Demande> demandes, CancellationToken ct)
+    {
+        string Saisi(string champ) => geste.Demande.Valeurs.TryGetValue(champ, out var v) ? v.Trim() : "";
+        IssueGeste Rouge(string champ, string message) => IssueGeste.Refuser(new ChampEnErreur(champ, message));
+        // Les formats, une fois pour toutes les demandes.
+        foreach (var champ in new[] { ChampJugement, ChampDebut, ChampFin }.Concat(ChampsPersonne.Where(p => p.Date).Select(p => p.Champ)))
+            if (Saisi(champ) is { Length: > 0 } s && CreationV2.Date(s) is null) return Rouge(champ, "Date invalide");
+        if (Saisi(ChampType) is { Length: > 0 } type && !TypesSanction.ContainsKey(type))
+            return Rouge(ChampType, $"« {ChampType} » vaut FP (Faillite personnelle) ou IG (Interdiction de gérer) : « {type} » n'en est pas un.");
+        int? dureeSaisie = null;
+        if (Saisi(ChampDuree) is { Length: > 0 } duree)
+        {
+            if (!int.TryParse(duree, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return Rouge(ChampDuree, $"« {ChampDuree} » : nombre d'années illisible ({duree}).");
+            dureeSaisie = Math.Clamp(n, 0, 9999);                                      // ult_IntDureeInterdiction_ChangementValeur, l. 164-171
+        }
+        (int Id, string Fnig)? choisi = null;
+        if (Saisi(ChampUtilisateur) is { Length: > 0 } login && (choisi = await UtilisateurFnigAsync(geste, "CompteWindows", login, ct)) is null)
+            return Rouge(ChampUtilisateur, $"Aucun utilisateur RIG v2 n'a le compte « {login} » dans la base du greffe.");
+
+        var traces = new List<TraceGeste>();
+        foreach (var d in demandes)
+        {
+            var ligne = d.Id.ToString(CultureInfo.InvariantCulture);
+            var manuelle = !d.RattacheeCasier;
+            // Les champs que la demande n'ouvre pas en modification (ChangeVisibiliteTypeDemande des sous-formulaires).
+            string[] fermes = manuelle ? [ChampFin] : [ChampJuridiction, ChampDuree, .. ChampsPersonne.Select(p => p.Champ)];
+            if (fermes.FirstOrDefault(c => Saisi(c).Length > 0) is { } ferme)
+                return Rouge(ferme, manuelle
+                    ? $"La demande n° {d.Id} est saisie à la main (autre juridiction) : RIG v2 n'y montre pas « {ChampFin} », calculée du début et de la durée."
+                    : $"La demande n° {d.Id} est rattachée à un casier du greffe : RIG v2 n'y ouvre pas « {ferme} » en modification.");
+            var apres = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            void Poser(string colonne, string saisie, bool date)
+            {
+                if (saisie.Length > 0) apres[colonne] = date ? CreationV2.Date(saisie) : saisie;
+            }
+            Poser("CFNIG_TYPE_PROHIBITION", Saisi(ChampType), false);
+            Poser("CFNIG_DATE_JUGEMENT", Saisi(ChampJugement), true);
+            Poser("CFNIG_SANCTION", Saisi(ChampSanction), false);
+            Poser("CFNIG_DATE_DEBUT_INTERDICTION", Saisi(ChampDebut), true);
+            Poser("CFNIG_DATE_FIN_INTERDICTION", Saisi(ChampFin), true);
+            Poser("CFNIG_JURIDICTION", Saisi(ChampJuridiction), false);
+            foreach (var p in ChampsPersonne) Poser(p.Colonne, Saisi(p.Champ), p.Date);
+            object? Valeur(string colonne) => apres.TryGetValue(colonne, out var v) ? v : d.Colonnes.GetValueOrDefault(colonne);
+            var debut = Valeur("CFNIG_DATE_DEBUT_INTERDICTION") as DateTime?;
+            // Une demande saisie a la main : la duree (sinon celle que RIG v2 recalcule a l'ouverture, l. 276-280), la fin qui en decoule
+            // (_RensignerDateFin, l. 308-312).
+            if (manuelle)
+            {
+                var dureeAvant = debut is { } du && d.Fin is { } au ? au.Year - du.Year : 0;
+                var dureeApres = dureeSaisie ?? dureeAvant;
+                if (debut is { } depuis && dureeApres > 0 && (dureeSaisie is not null || apres.ContainsKey("CFNIG_DATE_DEBUT_INTERDICTION")))
+                    apres["CFNIG_DATE_FIN_INTERDICTION"] = depuis.AddYears(dureeApres);
+                if (dureeApres <= 0) return Rouge(ChampDuree, DureeObligatoire);
+            }
+            // OPE_EDITION_JUGEMENT.DoVerifier (l. 210-233) sur les valeurs modifiees, chaque message sur son champ (ErreurValidation) ; ses
+            // controles precedent les champs exiges de l'operation (base.DoVerifier en fin, l. 232).
+            var modifiee = d with
+            {
+                Jugement = Valeur("CFNIG_DATE_JUGEMENT") as DateTime?, Debut = debut, Fin = Valeur("CFNIG_DATE_FIN_INTERDICTION") as DateTime?,
+                Naissance = Valeur("CFNIG_DATE_NAISSANCE") as DateTime?,
+            };
+            if (Refus(modifiee) is { } motif)
+                return Rouge(motif switch { DebutAvantJugement => ChampDebut, DebutApresFin => ChampFin, JugementAvantNaissance => ChampJugement, _ => ChampDuree }, motif);
+            // Les champs exiges (MetierObligatoire), sur la demande modifiee.
+            var exiges = new List<(string Champ, string Colonne)> { (ChampType, "CFNIG_TYPE_PROHIBITION"), (ChampJugement, "CFNIG_DATE_JUGEMENT"),
+                (ChampSanction, "CFNIG_SANCTION"), (ChampDebut, "CFNIG_DATE_DEBUT_INTERDICTION") };
+            if (manuelle) exiges.AddRange([(ChampJuridiction, "CFNIG_JURIDICTION"), .. ChampsPersonne.Where(p => p.Exige).Select(p => (p.Champ, p.Colonne))]);
+            else exiges.Add((ChampFin, "CFNIG_DATE_FIN_INTERDICTION"));
+            if (exiges.FirstOrDefault(e => Valeur(e.Colonne) is null || (Valeur(e.Colonne) is string t && t.Trim().Length == 0)) is { Champ: { } vide })
+                return Rouge(vide, CreationV2.Obligatoire(vide));
+            // L'utilisateur choisi, sinon celui de la demande (le combo s'ouvre sur lui, OPE_EDITION_DEMANDE.cs:124-136).
+            var utilisateur = choisi ?? (d.Colonnes.GetValueOrDefault("CFNIG_ID_UTLST") is { } idUtlst
+                ? await UtilisateurFnigAsync(geste, "IdV2", Convert.ToInt32(idUtlst, CultureInfo.InvariantCulture), ct) : null);
+            if (utilisateur is not { } u) return Rouge(ChampUtilisateur, CreationV2.Obligatoire(ChampUtilisateur));
+            apres["CFNIG_UTILISATEUR"] = u.Fnig;
+            apres["CFNIG_ID_UTLST"] = u.Id;
+            if (d.Etat == "Envoye") apres["CFNIG_TYPE_DEMANDE_FNIG"] = "Modification";   // _Modifier, l. 316-318
+            apres["CFNIG_ETAT_FNIG"] = "AEnvoyer";                                        // l. 248
+            // l. 249 : « "" » dans RIG v2, que DBString ecrit NULL (DBObject.cs:165-167 : une chaine vide met la colonne a nul).
+            apres["CFNIG_ERREUR_ENVOI_FNIG"] = null;
+            var colonnes = apres.Keys.ToList();
+            await geste.EcrireAsync($"UPDATE v2.CASIER_JUDICIAIRE_FNIG SET {string.Join(", ", colonnes.Select((c, k) => $"{c} = @p{k}"))} WHERE CFNIG_ID_CFNIG = @id", ct,
+                [.. colonnes.Select((c, k) => new SqlParameter($"@p{k}", apres[c] ?? DBNull.Value)), new SqlParameter("@id", d.Id)]);
+            string Lu(object? v) => v is DateTime t ? t.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim() ?? "";
+            traces.Add(new TraceGeste("demande", $"la demande FNIG n° {ligne} ({d.Personne})", ligne, "a modifie",
+                colonnes.ToDictionary(c => c, c => Lu(d.Colonnes.GetValueOrDefault(c))), colonnes.ToDictionary(c => c, c => Lu(apres[c]))));
+        }
+        return IssueGeste.Ecrit(
+            (demandes.Count > 1
+                ? $"{demandes.Count} demandes FNIG modifiées, à envoyer : le traitement de fond de RIG v2 les envoie"
+                : $"Demande FNIG n° {demandes[0].Id} ({demandes[0].Personne}) modifiée{(demandes[0].Etat == "Envoye" ? " (demande de modification)" : "")}, à envoyer : "
+                  + "le traitement de fond de RIG v2 l'envoie") + " au FNIG. Rien n'est envoyé d'ici.",
+            [.. demandes.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+    }
+
+    /// <summary>L'utilisateur RIG v2 d'un compte de la V3 (soc.Compte, repris de UTILISATEUR : CompteWindows = UTLST_LOGIN, IdV2 =
+    /// UTLST_ID_UTLST) et son NomUtilisateurFnig (Utilisateur.cs:121 : « login : nom prenom ») ; null s'il n'y en a pas.</summary>
+    private static async Task<(int Id, string Fnig)?> UtilisateurFnigAsync(GesteEnCours geste, string colonne, object valeur, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT IdV2, CompteWindows, Nom, Prenom FROM soc.Compte WHERE {colonne} = @v AND IdV2 IS NOT NULL", ct,
+            new SqlParameter("@v", valeur));
+        if (!await r.ReadAsync(ct)) return null;
+        return (r.GetInt32(0), $"{FormeLigne.Texte(r, "CompteWindows")} : {FormeLigne.Texte(r, "Nom")} {FormeLigne.Texte(r, "Prenom")}");
     }
 
     /// <summary>_Enregistrer, branche Desactivation (OPE_EDITION.cs:236-246) : une demande neuve, copie de la demande envoyee.</summary>
@@ -112,17 +267,8 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
     {
         // L'utilisateur courant de RIG v2 (Utilisateur.GetUtilisateurCourant, l. 237) : le compte de l'agent, repris de UTILISATEUR
         // (Serveur/Recopie/FichesV3.cs:250 : CompteWindows = UTLST_LOGIN, Nom = UTLST_NOM, Prenom = UTLST_PRENOM ; IdV2 = UTLST_ID_UTLST).
-        int idV2;
-        string utilisateurFnig;
-        await using (var r = await geste.LireAsync("SELECT IdV2, CompteWindows, Nom, Prenom FROM soc.Compte WHERE CompteWindows = @c", ct,
-                         new SqlParameter("@c", geste.Agent.CompteWindows)))
-        {
-            if (!await r.ReadAsync(ct) || r.IsDBNull(0))
-                return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : la désactivation ne peut pas porter son auteur (CFNIG_UTILISATEUR).");
-            idV2 = r.GetInt32(0);
-            // NomUtilisateurFnig (Utilisateur.cs:121) : UTLST_LOGIN + " : " + UTLST_NOM + " " + UTLST_PRENOM.
-            utilisateurFnig = $"{FormeLigne.Texte(r, "CompteWindows")} : {FormeLigne.Texte(r, "Nom")} {FormeLigne.Texte(r, "Prenom")}";
-        }
+        if (await UtilisateurFnigAsync(geste, "CompteWindows", geste.Agent.CompteWindows, ct) is not var (idV2, utilisateurFnig))
+            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : la désactivation ne peut pas porter son auteur (CFNIG_UTILISATEUR).");
         var raison = geste.Demande.Valeurs.TryGetValue(RaisonAnnulation, out var saisie) ? saisie.Trim() : "";
 
         var traces = new List<TraceGeste>();
@@ -136,7 +282,7 @@ internal sealed class EcrivainDemandesFnig : IEcrivainEcran
                 ["CFNIG_ID_UTLST"] = idV2,                      // l. 240
                 ["CFNIG_DATE_ENVOI"] = null,                    // l. 241
                 ["CFNIG_ETAT_FNIG"] = "AEnvoyer",               // l. 242
-                ["CFNIG_ERREUR_ENVOI_FNIG"] = "",               // l. 243
+                ["CFNIG_ERREUR_ENVOI_FNIG"] = null,             // l. 243 : « "" », ecrit NULL par DBString (DBObject.cs:165-167)
                 ["CFNIG_DATE_CREATION"] = geste.Maintenant,     // l. 244
             };
             if (raison.Length > 0) copie["CFNIG_RAISON_ANNULATION"] = raison;

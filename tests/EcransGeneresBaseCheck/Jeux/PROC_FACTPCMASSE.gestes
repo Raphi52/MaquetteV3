@@ -1,0 +1,49 @@
+# Les REFUS de « Saisie rapide de factures PC » (EcrivainFacturesPcEnMasse, frmFactPCEnMasse.frm), sans écriture ; une facture par geste (la
+# grille de RIG v2 est le mode « Par lot »). Les factures écrites sont dans Apres/PROC_FACTPCMASSE.gestes. Données : PROC_PCORDTRESOR.sql.
+# 1. Ligne vide : le compte et l'article (SSDBRFactures_BeforeUpdate :836-855). Jumeau accepté : Apres, bloc 1.
+geste: Creer
+resultat: refuse
+message: Facture non créée : 2 champs à corriger, en rouge.
+erreur: Facture › Compte = La saisie de la ligne en cours n'est pas complète.
+erreur: Facture › Code article = La saisie de la ligne en cours n'est pas complète.
+---
+# 2. Un compte PC en sommeil (26RJ7409) et un article inconnu (m_VerifCompte :737-766, m_VerifArticle :768-821). Jumeaux : 26RJ7408, L13PR01.
+geste: Creer
+valeur: Facture › Compte = 26RJ7409
+valeur: Facture › Code article = L24INCONNU
+resultat: refuse
+message: Facture non créée : 2 champs à corriger, en rouge.
+erreur: Facture › Compte = Aucun client PC actif ne correspond à cet abrégé !
+erreur: Facture › Code article = Aucun article ne correspond à ce code !
+---
+# 3. Un tiers payeur inconnu, un montant négatif ; un titre (L15TI0) dont un prix est saisi (KeyDown :896-917 : la composition fixe ses prix).
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L15TI0
+valeur: Facture › PUHT = 5
+valeur: Facture › Débours = -1
+valeur: Facture › T. Payeur = L24INCONNU
+resultat: refuse
+message: Facture non créée : 3 champs à corriger, en rouge.
+erreur: Facture › Débours = Un montant ne peut pas être négatif.
+erreur: Facture › PUHT = Un article titre garde les prix de sa composition : ce montant ne se saisit pas.
+erreur: Facture › T. Payeur = Aucun tiers payeur ne correspond à cet abrégé. Si le tiers payeur souhaité est le débiteur lui-même, saisissez 'DEBITEUR'.
+---
+# 4. Un TTC saisi sous les débours et le BODACC (SSDBRFactures_BeforeColUpdate :687-697). Jumeau accepté : Apres, bloc 3 (TTC au-dessus).
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L13PR01
+valeur: Facture › Débours = 10
+valeur: Facture › TTC = 8
+resultat: refuse
+message: Le TTC ne peut pas être inférieur aux débours et au BODACC.
+erreur: Facture › TTC = Le TTC ne peut pas être inférieur aux débours et au BODACC.
+---
+# 5. Une PC sans tiers payeur (26RJ7407), aucun saisi, et le greffe sans payeur par défaut (GRPAR_ID_PAYEUR_DEFAUT absent) : m_ChargePayeurs
+# (:526-534), au mot près. Jumeau accepté : Apres, bloc 1 (26RJ7408 a son payeur). Joué AVANT PROC_PAYEURAFFECT.gestes, qui lui en donne un.
+geste: Creer
+valeur: Facture › Compte = 26RJ7407
+valeur: Facture › Code article = L13PR01
+resultat: refuse
+message: Aucun payeur par défaut n'a été défini pour le greffe. Veuillez sélectionner un payeur par défaut dans l'outil de gestion des paramètres globaux.
+erreur: Facture › T. Payeur = Aucun payeur par défaut n'a été défini pour le greffe. Veuillez sélectionner un payeur par défaut dans l'outil de gestion des paramètres globaux.

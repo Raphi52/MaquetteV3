@@ -1,0 +1,39 @@
+# Les gestes de EcrivainComptabilisationJournees (« Comptabilisation des journées », PROC_FIGER_EXP), sur PROC_FIGER_EXP.sql. Source :
+# FrmComptabilisation.frm (cmdValider_Click, LancerCompta, m_verifierCompta), FrmBloquageCompta.frm, COMPTABILISATION.cls (ComptabiliserPeriode).
+# Chaque refus a son jumeau accepté.
+#
+# 1. Aucune journée cochée. Jumeau accepté : bloc 4.
+geste: Agir Comptabiliser
+ids:
+resultat: refuse
+message: Aucune période n'est sélectionnée dans la liste. Sélectionnez au moins une période.
+---
+# 2. Le 01/02/2000 sans le 02/01/1900 qui le précède dans la liste (m_verifierCompta) : rien n'est comptabilisé. Jumeau accepté : bloc 4.
+geste: Agir Comptabiliser
+ids: 2000-02-01
+resultat: refuse
+message: Vous avez demandé la comptabilisation de la journée du 01-02-2000. Mais la journée du 02-01-1900 n'est pas encore comptabilisée ! Comptabilisez d'abord toutes les périodes précédentes.
+erreur: ligne 2000-02-01 = Vous avez demandé la comptabilisation de la journée du 01-02-2000. Mais la journée du 02-01-1900 n'est pas encore comptabilisée ! Comptabilisez d'abord toutes les périodes précédentes.
+---
+# 3. Les deux journées : l'affaire 2300402, tenue par un agent, bloque le 01/02/2000 -- et tout s'arrête (FrmBloquageCompta) : rien n'est figé.
+geste: Agir Comptabiliser
+ids: 1900-01-02, 2000-02-01
+resultat: refuse
+message: Votre comptabilisation a été arrêtée car une personne au moins travaillait sur une affaire de la période choisie. Relancez la comptabilisation après vous être assuré que toutes les affaires sont bien libérées.
+erreur: ligne 2000-02-01 = Affaires bloquant la comptabilisation de la journée du 01-02-2000 : Affaire n° 2300402 (D23FG0002).
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '00-FG23-%' AND FACTU_DATE_COMPTABILISATION IS NULL => 3
+---
+# 4. Le 02/01/1900 seul : ses deux factures figées (FACTU_DATE_COMPTABILISATION = maintenant) ; celle du 01/02/2000 reste à comptabiliser.
+geste: Agir Comptabiliser
+ids: 1900-01-02
+resultat: fait
+message: Comptabilisé : journée du 02-01-1900 : 2 factures, 0 encaissement.
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('00-FG23-001', '00-FG23-002') AND FACTU_DATE_COMPTABILISATION IS NOT NULL => 2
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '00-FG23-003' AND FACTU_DATE_COMPTABILISATION IS NULL => 1
+---
+# 5. La même journée encore : elle a quitté la liste. Jumeau accepté : bloc 4.
+geste: Agir Comptabiliser
+ids: 1900-01-02
+resultat: refuse
+message: Cette journée n'a plus rien à comptabiliser : relisez la liste.
+erreur: ligne 1900-01-02 = Cette journée n'a plus rien à comptabiliser : relisez la liste.

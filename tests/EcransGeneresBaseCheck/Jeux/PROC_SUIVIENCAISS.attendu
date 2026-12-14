@@ -1,0 +1,11 @@
+# « Suivi des encaissements » (LecteurSuiviEncaissements, frmSuiviEncaiss.frm m_RemplirLsv :106-155) sur PROC_SUIVIENCAISS.sql : une ligne par
+# compte bancaire d'un mode de paiement, par numéro de compte ; l'exercice en cours L22EX1 (L22EX0, clôturé, écarté). Sans agent (le banc) : sans
+# les comptes privés -- 51222102 ECARTE, jumeau retenu 51222101. Etat : des non remis -> AFaire ; des remis à comptabiliser -> EnCours ; sinon Validee.
+#   51222000 : le compte des banques BQ22G et BQ22M de PROC_GESTBANQ.sql, le mode L22ES (BQ22M) ; non remis 60,00 = 2260005 de PROC_GCOM.sql
+#              (espèces d'il y a 12 jours, dans l'exercice) ;
+#   51222101 : solde -(100,00 - 600,00) = 500,00 (la ligne de L22EX0, 999,00, écartée) ; remis 50,00 (2266202) ; non remis 100,00 (2266201) ;
+#              ECARTES des sommes : 2266203 (comptabilisé) et 2266204 (avant l'exercice) -- jumeau 2266201 ; après remise 550,00, prévisionnel 650,00 ;
+#   51222103 : un seul encaissement, remis (40,00) : EnCours.
+Compte 51222000 · Banque du banc 22 | modes L22ES · solde 0,00 € · remis à comptabiliser 0,00 € · non remis 60,00 € · prévisionnel 60,00 € | Comptes bancaires | AFaire | []
+Compte 51222101 · Banque suivi 22 | modes L22SCB, L22SCH · solde 500,00 € · remis à comptabiliser 50,00 € · non remis 100,00 € · prévisionnel 650,00 € | Comptes bancaires | AFaire | [] | valeurs: 51222101 ; Banque suivi 22 ; L22SCB, L22SCH ; 500.00 ; 50.00 ; 100.00 ; 550.00 ; 650.00
+Compte 51222103 · Banque virements 22 | modes L22SVI · solde 0,00 € · remis à comptabiliser 40,00 € · non remis 0,00 € · prévisionnel 40,00 € | Comptes bancaires | EnCours | []

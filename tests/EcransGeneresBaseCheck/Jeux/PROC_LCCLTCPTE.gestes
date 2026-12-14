@@ -1,0 +1,48 @@
+# Les gestes de EcrivainLettresChequesComptes (« LC des clients en compte », PROC_LCCLTCPTE), sur PROC_LCCLTCPTE.sql, SANS écriture en base :
+# les refus et le récapitulatif. Ceux qui écrivent (lettres-chèques, virement : une demande « LC Comptes » par compte) sont dans
+# Jeux/Apres/PROC_LCCLTCPTE.gestes (décision du lot 16). Source : frmLCCltComptes.frm (cmdImprimer_Click :1024-1083, EditLettreChq :830-1022, Solde_Factures_Comptes :1230-1305,
+# m_Creation_Demande :1671-1778, EditListeRemb :713-828). La banque BQ22 de PROC_LCGROUPEES.sql ; les numéros de lettre-chèque sont saisis
+# (le compteur par défaut est joué par PROC_LCGROUPEES.gestes). Les lignes sont l'Id du client. Chaque refus a son jumeau accepté.
+#
+# 1. Aucun compte coché (TestCoche, :1032-1037, au mot près). Jumeau accepté : bloc 5.
+geste: Agir Récapitulatif
+ids:
+resultat: refuse
+message: Aucune compte n'est sélectionnée dans la liste.
+---
+# 2. Un compte en sommeil (L22CPC : CLIEN_STATUT 'S', hors de la liste de RIG v2, :569) : la ligne en rouge, rien n'est écrit. Jumeau
+# accepté : bloc 6 (L22CPA, actif).
+geste: Agir Lettres-chèques
+ids: 2269203
+valeur: Montant minimum = 1
+resultat: refuse
+message: Ce compte n'a plus de crédit à rembourser au-dessus du montant minimum (déjà remboursé, soldé, ou client inactif) : relisez la liste.
+erreur: ligne 2269203 = Ce compte n'a plus de crédit à rembourser au-dessus du montant minimum (déjà remboursé, soldé, ou client inactif) : relisez la liste.
+---
+# 3. Le montant à rembourser (la cellule « A rembourser » d'UNE ligne de RIG v2) saisi avec deux comptes cochés : le champ en rouge. Jumeau
+# accepté : bloc 6 (un seul compte coché).
+geste: Agir Lettres-chèques
+ids: 2269201,2269205
+valeur: Montant minimum = 1
+valeur: Montant à rembourser = 50
+resultat: refuse
+message: « Montant à rembourser » se saisit pour un seul compte coché : cochez ce compte seul, ou videz ce champ.
+erreur: Montant à rembourser = « Montant à rembourser » se saisit pour un seul compte coché : cochez ce compte seul, ou videz ce champ.
+---
+# 4. Un montant négatif (SSDBLCCltCpte_BeforeColUpdate :1551-1556 : refusé). Jumeau accepté : bloc 6 (50,00).
+geste: Agir Lettres-chèques
+ids: 2269201
+valeur: Montant minimum = 1
+valeur: Montant à rembourser = -5
+resultat: refuse
+message: Le montant à rembourser est un nombre positif (deux décimales).
+erreur: Montant à rembourser = Le montant à rembourser est un nombre positif (deux décimales).
+---
+# 5. Le récapitulatif de L22CPA (60,00) et L22CPE (45,00) : Expresso_LCCpteRecap.rpt dans la file des éditions, aucun encaissement.
+geste: Agir Récapitulatif
+ids: 2269201,2269205
+valeur: Montant minimum = 1
+resultat: fait
+message: Liste des remboursements de clients en compte (2 comptes, 105,00 €) dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCCLTCPTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LCCpteRecap.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="105.00"%' => 1
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN IN (2269201, 2269205) AND VENTI_MONTANT < 0 => 0

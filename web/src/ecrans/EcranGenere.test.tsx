@@ -526,7 +526,9 @@ describe('Formes Audience, Operation', () => {
   it('Operation : choisir, voir les consequences, confirmer -- trois temps, pas un de plus', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Operation', valider: 'Supprimer l’instance' }))
     expect([...container.querySelectorAll('.rig-frise__libelle')].map((e) => e.textContent)).toEqual(['Choisir', 'Conséquences', 'Confirmer'])
-    expect(bouton('Suivant').disabled).toBe(true)
+    // Rien de coche : pas de « Suivant » -- il est dans la barre de selection sous la liste, qui n'est la qu'avec un objet coche
+    // (regle d'interface du 09/12/2026, conv-2427 ; repasse du lot 46).
+    expect(bouton('Suivant')).toBeUndefined()
     fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
     fireEvent.click(bouton('Suivant'))
     fireEvent.change(container.querySelector('input[aria-label="Code affaire"]')!, { target: { value: '2026J00201' } })
@@ -1008,6 +1010,28 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
         .toBe('Refus « Impression » : la liste est coupée (Les 3 premières lignes sur 1194.). RIG v2 imprime toutes les lignes ; '
               + 'RIG v3 ne lit que celles-ci, la période et le filtre ne portent que sur elles : rien n’est enregistré.'))
       expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Geste')).toHaveLength(0)
+    })
+
+    // Lot 22 du plan-0b5d53ce (09/12/2026) : un Etat dont l'ecrivain relit TOUTES les lignes de ses parametres (ParametresCherchent : le
+    // journal des ventes, le journal de caisse) imprime une liste coupee entiere, comme RIG v2 qui relance sa requete (frmJournalVente.frm,
+    // cmdImprimer_Click) : le geste part avec les parametres, l'ecrivain dit combien de lignes il a mises dans l'etat.
+    it('liste coupee, ecrivain qui relit ses parametres : « Imprimer » part quand meme, avec les parametres', async () => {
+      const journal = descripteur({
+        forme: 'Etat', titre: 'Journal des ventes', gestes: ['Imprimer'], groupes: ['Articles facturés'], parametresCherchent: true,
+        colonnes: [champ('Article')], parametres: [champ('Période', 'Periode')],
+      })
+      const pont = installerFauxPont({
+        'EcranGenere.Lignes': () => base([ligne('2300401', 'Articles facturés'), ligne('2300402', 'Articles facturés')],
+          { message: 'Les 2 premières lignes sur 2275.', plafonnees: ['Articles facturés'] }),
+        'EcranGenere.Geste': () => ({ fait: true, message: 'Journal de vente : 2275 articles, placé dans la file des éditions.', sansEcrivain: false, ids: ['9'] }),
+      })
+      const { container } = render(<EcranGenere descripteur={journal} />)
+      const o = outils(container)
+      await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(2))
+      fireEvent.click(o.bouton('Imprimer'))
+      await waitFor(() => expect(container.querySelector('.rig-eg-annonce')?.textContent).toBe('Journal de vente : 2275 articles, placé dans la file des éditions.'))
+      expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Geste')).toEqual(
+        [['EcranGenere.Geste', 'ECRAN_TEST', 'Articles facturés', 'Agir', 'Imprimer', ['2300401', '2300402'], {}]])
     })
 
     // Controle final du lot 6 (26/11/2026) : l'Etat ne cherchait pas dans la base, et la periode ne filtrait que les lignes

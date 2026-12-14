@@ -1,0 +1,2 @@
+# « Comptes d'expertises » (LecteurComptesExpertises) : frmExpertComptes s'ouvre sans liste (Form_Activate :654-677 ; « Charger » la remplit) ;
+# à l'ouverture, aucune ligne. Le jumeau : PROC_EXPERTCOMPTES.recherches.

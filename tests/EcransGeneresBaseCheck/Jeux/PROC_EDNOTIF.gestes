@@ -1,0 +1,50 @@
+# Les refus de EcrivainNotificationsLc (« Lettres-chèques des notifications », PROC_EDNOTIF), sur PROC_EDNOTIF.sql : rien n'est écrit.
+# Source : frmEditionNotification.frm (cmdImprimer_Click :1721-1763, lsvNotif_ItemCheck :2397-2415, cmdSupprimer_Click :2192-2233,
+# cmdRetablir_Click :1838-1879). Les gestes qui écrivent (et le jumeau accepté de chaque refus) : Apres/PROC_EDNOTIF.gestes.
+#
+# 1. Aucune ligne cochée (TestCoche, :1726-1730). Jumeau accepté : Apres, bloc 2.
+geste: Agir Chèques de paiement
+ids:
+resultat: refuse
+message: Aucune affaire n'est sélectionnée dans la liste.
+---
+# 2. Une gratuite ne se coche pas (lsvNotif_ItemCheck :2402-2406) : 2476803 en rouge. Jumeau accepté : 2476801 (payante), Apres, bloc 2.
+geste: Agir Chèques de paiement
+ids: 2476803
+resultat: refuse
+message: Cette notification est gratuite et ne peut pas être sélectionnée. Elle n'est affichée qu'à titre d'information.
+erreur: ligne 2476803 = Cette notification est gratuite et ne peut pas être sélectionnée. Elle n'est affichée qu'à titre d'information.
+---
+# 3. Une payée ne se coche pas (:2407-2411) : 2476806 en rouge. Jumeau accepté : 2476802 (à régler), Apres, bloc 2.
+geste: Agir Paiement par virement
+ids: 2476806
+resultat: refuse
+message: Cette notification a déjà été réglée et ne peut pas être sélectionnée. Elle n'est affichée qu'à titre d'information.
+erreur: ligne 2476806 = Cette notification a déjà été réglée et ne peut pas être sélectionnée. Elle n'est affichée qu'à titre d'information.
+---
+# 4. Un numéro de lettre-chèque qui n'est pas en chiffres (frmLettresChequesInit.frm, txtNumCheque_KeyPress :180-183) : le champ en rouge.
+# Jumeau accepté : Apres, bloc 2 (le compteur de la banque).
+geste: Agir Chèques de paiement
+ids: 2476801
+valeur: Banque de remboursement = BQ22
+valeur: N° de la lettre-chèque = 73A0
+resultat: refuse
+message: Le numéro de la lettre-chèque ne se saisit qu'en chiffres.
+erreur: N° de la lettre-chèque = Le numéro de la lettre-chèque ne se saisit qu'en chiffres.
+---
+# 5. « Rétablir » une notification qui n'est pas supprimée (NTFXML_ID_ENCMT = 1, :1868) : ignorée, en rouge. Jumeau accepté : 2476805
+# (supprimée), Apres, bloc 6.
+geste: Agir Rétablir
+ids: 2476801
+resultat: refuse
+message: Seules les lettres-chèques en état supprimé sont rétablies.
+erreur: ligne 2476801 = Seules les lettres-chèques en état supprimé sont rétablies.
+---
+# 6. « Supprimer » une rejetée (-1 : « les gratuites, rejetées et déjà payées seront ignorées », :2210 ; WHERE … IS NULL OR = 0, :2223) :
+# ignorée, en rouge. Jumeau accepté : 2476809 (à régler), Apres, bloc 4.
+geste: Agir Supprimer
+ids: 2476804
+resultat: refuse
+message: Une notification rejetée n'est pas supprimée : elle est ignorée.
+erreur: ligne 2476804 = Une notification rejetée n'est pas supprimée : elle est ignorée.
+---

@@ -31,8 +31,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        « Pièces jointes » se lisent dans le flux (DEMAT_DCA), elles ne se saisissent pas ;
 ///     1. le numero (ou le SIREN), la date de cloture et la date d'arrivee sont obligatoires (sans exercice coche : « Vous devez cocher la case
 ///        « DCA » ou « DCACO »... », ETP_EXERCICES.cs:274-277 ; la date de cloture remplace la case) ; une date d'arrivee apres le jour refuse
-///        (OPE_ACTES.cs:153-157). Date d'arrivee vide : le champ rouge PROPOSE celle que RIG v2 pre-remplit (Arrivee.GetDateArriveeForProcessusRCS,
-///        Demande\Arrivee.cs:77-94 : la date d'arrivee du dernier DCA valide par l'agent dans la journee) ;
+///        (OPE_ACTES.cs:153-157). Date d'arrivee vide : le champ rouge PROPOSE celle que RIG v2 pre-remplit (OPE_ACTES.cs:74-80) -- au guichet,
+///        Arrivee.GetDateArriveeForProcessusRCS (Demande\Arrivee.cs:77-94 : la date d'arrivee du dernier DCA valide par l'agent dans la
+///        journee) ; en dematerialise, la date de creation du flux qui attend (DMTDCA_DATE_CREATION) ;
 ///     2. le dossier RCS existe (etpRcs) -- par son numero, sinon par son SIREN ; numero et SIREN saisis doivent designer le meme dossier ; son
 ///        type RCS a une serie de depot de comptes (ActionRcs.AddDepotRcs, ActionRcs\ActionRcs.cs:194-218 : B1..D2 → RDC / B, A1 A2 → RD5 / K,
 ///        AC → RD6 / G (INPI), I1 I2 → RD7 / J (INPI)) ;
@@ -72,17 +73,23 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       (DMTDCA_ARCHIVAGE_ETAT « 1 », ETP_EXERCICES.cs:547-551), celle de la reclamation a laquelle il repond (date de reception sur le dernier
 ///       detail de son evenement attendu, motifs survenus) ;
 ///     - la diligence de l'exercice, s'il en a une, close regularisee : date de regularisation, etat « 9 » (ETP_EXERCICES.cs:563-567) ;
-///     - LA FACTURE DU DEPOT (FacturationV2.cs, lot 3) : les articles du DCA (ArticlesAsync : PROC_DCA._ArticlesDepotDeComptes, PROC_DCA.cs:
-///       1393-1470 -- 21-DCADEMAT et 902 en dematerialise, sans 821 ni lettre pour une demande de l'INPI sauf reglage) et les relances facturees
-///       de l'exercice (RelancesAFacturerAsync : ETP_EXERCICES.cs:526-544, marquees facturees :481-515), tarifes a la date d'arrivee ;
-///       « Ajout frais refus » coche, les refus non factures du dossier suivis de l'article de depot 26-51 (confidentiel), 26-51-1
-///       (presentation simplifiee) ou 26-50 (PROC_DCA.cs:1920-1936) ; ces refus portent le numero de la facture, case cochee ou non
-///       (ETP_EXERCICES.cs:684-697) ; le client (saisi, celui du dernier DCA facture, sinon le siege), le client d'expedition,
+///     - LA FACTURE DU DEPOT (FacturationV2.cs, lot 3) : les articles du DCA (ArticlesAsync : FacturationDca.GetArticlesDepotDeComptes,
+///       RigMetier\DCA\FacturationDca.cs:98-213 -- 21-DCADEMAT et 902 en dematerialise, sans 821 ni lettre pour une demande de l'INPI sauf
+///       reglage) et les relances facturees de l'exercice (RelancesAFacturerAsync : ETP_EXERCICES.cs:526-544, marquees facturees :481-515),
+///       tarifes a la date d'arrivee ; les frais de reclamation et de refus (FacturationDca.GetArticlesReclamEtRefusNonFactures,
+///       FacturationDca.cs:444-477) : « Ajout frais refus » coche, les refus non factures du dossier, sinon ceux d'UN refus (ArticlesRefusAsync :
+///       21-RCDCARET, 26-50, 26-51 ou 26-51-1, la lettre) ; « Ajout frais réclamation » coche, les reclamations non facturees de la demande (la
+///       reponse a une reclamation), sinon celles d'UNE reclamation (ArticlesReclamationAsync : 21-RCDCAREC et sa lettre) ; une demande de
+///       l'INPI n'a pas ces cases (PROC_DCA.cs:428-434) ; refus et reclamations portent le numero de la facture, case cochee ou non
+///       (ETP_EXERCICES.cs:684-699) ; le client (saisi, celui du dernier DCA facture, sinon le siege), le client d'expedition,
 ///       l'encaissement, la facture ; ses controles refusent AVANT toute ecriture (erreurs du champ de l'etape « Facturation »).
 ///     - LES EDITIONS du depot (EditionsRcsV2.cs, lot 4 ; PROC_DCA._DoGenererLesEditions, PROC_DCA.cs:1050-1165 : Editions) : lettre d'envoi,
 ///       facture, certificat de depot (LOT2_CDCA_CERTIF_DEP_DEMAT en dematerialise, :1103-1107), lettre d'avertissement d'une cloture hors date
-///       statutaire, bordereaux (reglage DCA_IMP_BNUM), KBis ; dans la file differee du reglage DCA_EDITION ; chacune se decoche (« Éditions ›
-///       Sans ... ») ;
+///       statutaire (LOT1_AMCLOT2_DEMAT pour une demande de l'INPI, :1110-1115), bordereaux (reglage DCA_IMP_BNUM), KBis ; dans la file
+///       differee du reglage DCA_EDITION ; un DCA dematerialise hors INPI (CREFO) les genere SANS IMPRESSION, ils partent par EDI
+///       (_GenererDemandeEdition, :1296-1302). Le TABLEAU DES EDITIONS de RIG v2 (EditionsRcsV2.ChampTableau, repasse du lot 47) : « Vérifier »
+///       le pose -- document, destinataire, envoi ; le Kbis sans impression n'y est pas, comme RIG v2 (IsEditionAbsenteDuTableau) -- et
+///       l'agent en retire une ligne (le bordereau du mandataire a la sienne) ou en change le destinataire (l'abrege d'un client du greffe) ;
 ///     - la LETTRE D'AVERTISSEMENT d'une cloture hors date statutaire : son edition, et la diligence ADCA de l'action avec sa relance du jour
 ///       (DossierRCS.cs:298-303) ;
 ///     - L'ANNONCE BODACC d'une personne morale (BodaccV2.cs ; ActionRcs.AddBodaccDCA, ActionRcs.cs:257-333), son descriptif de confidentialite
@@ -150,13 +157,13 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     internal const string PieceBilan = "Bilan", PieceConfidentialite = "Déclaration de confidentialité", PieceResultat = "Compte de résultat confidentiel",
                           PieceSimplifie = "Bilan simplifié";
 
-    /// <summary>Les cases de l'etape « Éditions » (EditionsRcsV2.Etape) : l'agent decoche une edition du tableau des editions de RIG v2.</summary>
+    /// <summary>Les identifiants des editions du DCA (EditionPrevue.Case). L'ecran n'a plus de case « Sans ... » (repasse du lot 47,
+    /// 11/12/2026) : l'agent retire une edition du TABLEAU DES EDITIONS de RIG v2 (EditionsRcsV2.ChampTableau), une ligne par edition --
+    /// le bordereau du mandataire a la sienne, distincte du bordereau de numerisation.</summary>
     internal const string SansLettreEnvoi = "Sans lettre d'envoi", SansFacture = "Sans facture", SansCertificat = "Sans certificat de dépôt",
-                          SansAvertissement = "Sans lettre d'avertissement", SansBordereau = "Sans bordereau de numérisation", SansKbis = "Sans Kbis",
+                          SansAvertissement = "Sans lettre d'avertissement", SansBordereau = "Sans bordereau de numérisation",
+                          SansBordereauMandataire = "Sans bordereau du mandataire", SansKbis = "Sans Kbis",
                           SansLettreDecision = "Sans lettre de réclamation ou de refus", SansLettreRecommandee = "Sans lettre recommandée";
-
-    internal static readonly string[] CasesEditions = [SansLettreEnvoi, SansFacture, SansCertificat, SansAvertissement, SansBordereau, SansKbis, SansLettreDecision,
-                                                       SansLettreRecommandee];
 
     /// <summary>Le refus d'une piece saisie a la main (controle 0).</summary>
     internal const string PiecesLues = "Les pièces jointes d'un dépôt dématérialisé se lisent dans son flux INPI ou CREFO (DEMAT_DCA) : rien ne s'y saisit.";
@@ -169,7 +176,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         GesteEcran.Cle(EtapeExercices, ChampCloture), GesteEcran.Cle(EtapeExercices, ChampBilanConfidentiel),
         GesteEcran.Cle(EtapeExercices, ChampResultatConfidentiel), GesteEcran.Cle(EtapeExercices, ChampSimplifiee),
         GesteEcran.Cle(EtapeExercices, ChampConsolides), GesteEcran.Cle(EtapeExercices, ChampArrivee), GesteEcran.Cle(EtapeExercices, ChampMalgre),
-        .. FacturationV2.Saisies, .. EditionsRcsV2.Saisies(CasesEditions), .. ReclamationRefusV2.Saisies,
+        .. FacturationV2.Saisies, GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation),
+        GesteEcran.Cle(EditionsRcsV2.Etape, EditionsRcsV2.ChampTableau), .. ReclamationRefusV2.Saisies,
     ];
 
     internal static string SaisieNonLue(string cle) =>
@@ -228,7 +236,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         else cloture = c.Date;
         if (S(EtapeExercices, ChampArrivee).Length == 0)
             erreurs.Add(E(EtapeExercices, ChampArrivee, Obligatoire($"{EtapeExercices} › {ChampArrivee}")
-                                                       + (await ArriveeProposeeAsync(geste, ct) is { } proposee
+                                                       + (!demat && await ArriveeProposeeAsync(geste, ct) is { } proposee
                                                            ? $" RIG v2 propose le {proposee:dd/MM/yyyy}, date d'arrivée de votre dernier dépôt de comptes du jour."
                                                            : "")));
         else if (Date(S(EtapeExercices, ChampArrivee)) is not { } a)
@@ -402,11 +410,29 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         articles.AddRange(relances.Select(r => new FacturationV2.ArticleDemande($"21-RCSDCA{r.Ordre}", 1, $"le {r.Date:dd/MM/yyyy}")));
         // La surveillance payee au depot (SURV_NO_FACT_BY_TYPE_DEC, FT 18040) : les articles du retrait du role a la date d'arrivee.
         if (s.Injonction is { AuDepot: true } auDepot) articles.AddRange(auDepot.ArticlesAuDepot);
-        // « Ajout frais refus » coché : RIG v2 joint aux frais des refus un article de dépôt par exercice, 26-51 si le bilan ou le resultat
-        // est confidentiel, 26-51-1 pour une presentation simplifiee, sinon 26-50 (PROC_DCA.cs:1927-1936).
+        // « Ajout frais refus » et « Ajout frais réclamation » (FacturationDca.GetArticlesReclamEtRefusNonFactures, FacturationDca.cs:444-477) :
+        // les refus non factures du dossier, sinon les frais d'UN refus ; les reclamations non facturees de la demande, sinon celles d'UNE
+        // reclamation ; une demande de l'INPI n'a pas ces cases (PROC_DCA.cs:428-434).
+        var lrarRefus = await FacturationV2.ReglageAsync(geste, "DCA_LRAR_REFUS", ct) == "1";
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, s.Code, articles, s.Arrivee, inpiDemande, ct,
-            avecFraisRefus: [new FacturationV2.ArticleDemande(s.BilanConfidentiel || s.ResultatConfidentiel ? "26-51" : s.Simplifiee ? "26-51-1" : "26-50", 1)]);
+            fraisUnRefus: await ArticlesRefusAsync(geste, s, lrarRefus, ct), fraisUneReclamation: await ArticlesReclamationAsync(geste, s, ct),
+            idDemandeEnCours: s.Flux?.IdDemande ?? s.Reclamee?.Id, casesInpi: inpiDemande, demat: s.Flux is not null,
+            demandeReclamee: s.Reclamee is not null);
         if (facturation is null) return refusFacturation!;
+        // Le MODE du tableau de facturation (« Facturer », « Tarifer » : ULTGroupRadioModeFactu, visible au DCA, OPE_FACTU_GLOBAL.cs:234-256 ;
+        // vide : « Facturer »). Tarifer : les articles sont ecrits sans facture (FacturationV2.TarifierAsync, Facture.isTarife), sans edition de
+        // la facture (PROC_DCA.cs:1059 : « ne pas générer la demande d'édition si Tarifer est coché ») ; les refus et reclamations ne prennent
+        // pas de numero (ETP_EXERCICES.cs:684-699, « s'il y a eu une facture »), les relances sont marquees (la demande est facturee, :483-518).
+        // fix-ok: reprise Opus du lot 3 (lot 47 du plan-0b5d53ce, 11/12/2026) -- l'en-tete de FacturationV2 nommait NON REPRIS « le mode
+        // « Tarifer » d'un depot RCS » ; le DCA l'offre ici, le socle (TarifierAsync, lot 16) l'ecrit.
+        var modeFacturation = Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation);
+        if (modeFacturation.Length > 0 && modeFacturation is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer))
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation,
+                $"« {modeFacturation} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
+        var tarifer = modeFacturation == FacturationV2.ModeTarifer;
+        if (tarifer) geste.Calculer($"Mode « {FacturationV2.ModeTarifer} » : ces articles seront tarifés sans facture ni édition de la facture, facturés plus tard.");
+        IEnumerable<EditionsRcsV2.EditionPrevue> SelonMode(IEnumerable<EditionsRcsV2.EditionPrevue> prevues)
+            => tarifer ? prevues.Where(p => p.Case != SansFacture) : prevues;
 
         // Les editions et l'annonce BODACC (lot 4), lues avant toute ecriture.
         var avertissement = await LettreAvertissementAsync(geste, dossier, cible, s.Exercices.Count == 0, cloture, ct);
@@ -415,15 +441,33 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var consolides = s.Evenement == "DCACO";
         var bordereauImprimable = s.Flux is null || (s.BilanConfidentiel && !s.Flux.Confidentiel) || (s.ResultatConfidentiel && !s.Flux.ResultatConfidentiel)
                                   || (s.Simplifiee && !s.Flux.Simplifiee);
+        // Le DCA dematerialise hors INPI (CREFO) : ses editions sont generees sans impression, elles partent par EDI (_GenererDemandeEdition,
+        // PROC_DCA.cs:1297-1302).
+        var edi = s.Flux is not null && !inpiDemande;
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste,
-            EditionsRcsV2.Retenues(geste, Editions(0, cloture, avertissement, reglageBordereau, null, null, inpiDemande, s.Simplifiee, consolides, bordereauImprimable)), ct);
+            EditionsRcsV2.Retenues(geste, SelonMode(Editions(0, cloture, avertissement, reglageBordereau, null, null, inpiDemande, s.Simplifiee, consolides, bordereauImprimable, edi))),
+            ct, tableau: true);
         if (parametres is null) return refusEdition!;
+        // Le tableau des editions de RIG v2 (EditionsRcsV2.ChampTableau) : controle avant toute ecriture, puis propose avec ses destinataires --
+        // la facture au client facture, le reste au client d'expedition (un client divers a creer porte le nom que la facture lui donnera).
+        {
+            var factureA = await AffichageAsync(geste, facturation.Client, -1, ct);
+            var envoiA = facturation.Expedition is { } e ? await AffichageAsync(geste, e, -2, ct) : factureA;
+            var affichees = SelonMode(Editions(0, cloture, avertissement, reglageBordereau, factureA, envoiA, inpiDemande, s.Simplifiee, consolides, bordereauImprimable, edi)).ToList();
+            if (await EditionsRcsV2.ControlerTableauAsync(geste, affichees, parametres, ct) is { } refusTableau) return refusTableau;
+            EditionsRcsV2.ProposerTableau(geste, affichees, parametres, EditionsRcsV2.FileDifferee(reglageEdition, envoiA));
+        }
         BodaccV2.Annonce? annonce = null;
         if (!dossier.PersonnePhysique)
         {
             var (lue, refusBodacc) = await BodaccV2.PreparerAsync(geste, dossier, s.Evenement, ct);
             if (lue is null) return IssueGeste.Refuser(refusBodacc!);
-            annonce = lue;
+            // L'adresse du siege de l'annonce d'un DCA : celle de l'ETABLISSEMENT REFERENT (ActionRcs.AddBodaccDCA, ActionRcs.cs:343, FT 14179 :
+            // DossierRCS.EtablissementReferent -- le siege, ou pour une societe etrangere ou un dossier de type 2 le premier etablissement du
+            // ressort, DossierRCS.cs:868-940 ; DestinataireDossierV2.ReferentAsync). BodaccV2 garde le siege pour les autres annonces.
+            // fix-ok: reprise Opus du lot 4 (lot 47 du plan-0b5d53ce, 11/12/2026) -- BodaccV2 nommait NON REPRIS « l'etablissement premier
+            // du ressort d'une societe etrangere ou d'un dossier de type 2 » ; seul AddBodaccDCA le pose dans RIG v2.
+            annonce = lue with { AdresseSiege = await DestinataireDossierV2.AdresseReferentAsync(geste, dossier.Id, ct) };
         }
 
         // L'exercice : dates limites (DossierRCS.cs:212-216, ETP_EXERCICES.cs:390-393).
@@ -489,24 +533,42 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @id", ct,
                 new SqlParameter("@a", injonctionAuDepot.IdAffaire), new SqlParameter("@id", depot.IdDemande));
         var (numeroDemande, idAffaire, idAction) = await DemandeAsync(geste, depot.IdDemande, ct);
-        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
-            new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct, s.Injonction is { AuDepot: true } i ? i.Tarifes : null);
-        if (facture is null) return IssueGeste.Refuser(refusFacture!);
+        FacturationV2.Facturation? facture = null;
+        FacturationV2.Tarification? tarification = null;
+        int? idClientCree;
+        int idClientFacture;
+        if (tarifer)
+        {
+            (tarification, idClientCree) = await FacturationV2.TarifierAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct);
+            idClientFacture = facturation.Client.Id ?? idClientCree!.Value;
+        }
+        else
+        {
+            (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct, s.Injonction is { AuDepot: true } i ? i.Tarifes : null);
+            if (facture is null) return IssueGeste.Refuser(refusFacture!);
+            idClientFacture = facture.Facture.Client;
+        }
         // ETP_EXERCICES.cs:481-515 (ft 17596) : la demande facturee, les relances facturees sont marquees.
         foreach (var r in relances)
             await geste.EcrireAsync("UPDATE v2.RELANCE_RCS SET RLCRC_FACTURE = 1 WHERE RLCRC_ID_RLCRC = @id", ct, new SqlParameter("@id", r.Id));
 
         // Les editions : la facture au client facture, le reste au client d'expedition, dans la file du reglage DCA_EDITION.
-        var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, facture.Facture.Client, null, ct);
-        var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != facture.Facture.Client
-            ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
+        // Les references du client saisies a la facturation vont sur la lettre d'envoi (et le certificat, qui partage son destinataire),
+        // pas sur la facture : AjouterAdresse(Cnx, clientexpe, refCli), PROC_DCA.cs:1044-1050 (FT 14860).
+        var references = facturation.Interlocuteur?.References;
+        var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, idClientFacture, null, ct);
+        var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != idClientFacture
+            ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, references, ct)
+            : clientFacture is null || references is null ? clientFacture : clientFacture with { References = references };
         var editions = await EditionsRcsV2.EcrireAsync(geste, dossier,
-            [.. EditionsRcsV2.Retenues(geste, Editions(depot.IdDemande, cloture, avertissement, reglageBordereau, clientFacture, expedition, inpiDemande, s.Simplifiee, consolides,
-                bordereauImprimable))],
+            [.. EditionsRcsV2.Retenues(geste, SelonMode(Editions(depot.IdDemande, cloture, avertissement, reglageBordereau, clientFacture, expedition, inpiDemande, s.Simplifiee, consolides,
+                bordereauImprimable, edi)))],
             parametres, EditionsRcsV2.FileDifferee(reglageEdition, expedition), ct);
         // L'annonce BODACC d'une personne morale (DossierRCS.cs:268-272) et la diligence de la lettre d'avertissement (:298-303).
         int? idAnnonce = annonce is null ? null
-            : await BodaccV2.EcrireAsync(geste, annonce, idAction, cloture, Descriptif(s.BilanConfidentiel, s.ResultatConfidentiel, s.Simplifiee), ct);
+            : await BodaccV2.EcrireAsync(geste, annonce, idAction, cloture, BodaccV2.DescriptifDca(s.BilanConfidentiel, s.ResultatConfidentiel, s.Simplifiee), ct);
         int? idAvertissement = avertissement ? await DiligenceAvertissementAsync(geste, idAction, ct) : null;
         // La regularisation de l'injonction (controle 5), apres le depot, sa facture et ses editions (ETP_EXERCICES.cs:553-600, 343-362).
         RegularisationInjonctionV2.Ecrite? regularisation = null;
@@ -522,7 +584,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var message = $"{nature} {depot.NumeroDepot} enregistré dans la base du greffe pour {dossier.Designation} " +
                       $"({FormeLigne.NumeroGestion(dossier.Numero)}), exercice clos le {cloture:dd/MM/yyyy}, arrivée {depot.NumeroArrivee}" +
                       (s.Flux is null ? "" : $", flux {s.Flux.Origine} validé") + (s.Reclamee is null ? "" : $", réponse à la réclamation reçue le {reception:dd/MM/yyyy}") +
-                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}" + (annonce is null ? "" : $" ; {BodaccV2.Message(annonce)}") +
+                      $" ; {(facture is not null ? facture.Message() : tarification!.Message())} ; {EditionsRcsV2.Message(editions)}" + (annonce is null ? "" : $" ; {BodaccV2.Message(annonce)}") +
                       (regularisation is null ? "." : $" ; {regularisation.Message}.") + s.Attention;
         return await AvecEditionsAsync(geste, depot.IdDemande, ct, IssueGeste.Ecrit(message, [depot.IdDemande.ToString(CultureInfo.InvariantCulture)],
         [
@@ -534,7 +596,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                     ["Déposé"] = "oui", ["Limite d'AGO"] = limiteAgo.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                     ["Limite de dépôt"] = limiteDepot.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 }),
-            .. facture.Traces(idClientCree),
+            .. facture is not null ? facture.Traces(idClientCree) : tarification!.Traces(idClientCree),
             .. EditionsRcsV2.Traces(editions),
             .. Traces(dossier, annonce, idAnnonce, idAvertissement),
             .. regularisation?.Traces ?? [],
@@ -548,16 +610,20 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     private static async Task<IssueGeste> AvecEditionsAsync(GesteEnCours geste, int idDemande, CancellationToken ct, IssueGeste issue)
         => issue is IssueGeste.Fait fait ? fait with { Editions = await EditionsV2.DuGesteAsync(geste, [idDemande], ct) } : issue;
 
-    /// <summary>Le descriptif de l'annonce d'un DCA (ActionRcs.AddBodaccDCA, ActionRcs.cs:327-329 : la presentation simplifiee l'emporte).</summary>
-    internal static string? Descriptif(bool bilanConfidentiel, bool resultatConfidentiel, bool simplifiee) => simplifiee
-        ? "Les comptes annuels sont accompagnés d'une présentation simplifiée du bilan et de l'annexe ainsi que d'une déclaration de publication simplifiée en application du troisième alinéa de l'article L. 232-25."
-        : BodaccV2.DescriptifDca(bilanConfidentiel, resultatConfidentiel);
-
     // ------------------------------------------------------------ LA RECLAMATION ET LE REFUS
 
     private async Task<IssueGeste> ReclamerOuRefuserAsync(GesteEnCours geste, Saisie s, CancellationToken ct)
     {
         var (dossier, cloture) = (s.Dossier, s.Cloture);
+        // Le MODE du tableau de facturation, comme au depot (ValiderAsync) : seul le refus FACTURE (DCA_GENERE_FACTURE_REFUS) a un tableau de
+        // facturation (MetierFacture = IsFacturerRefus, PROC_DCA.cs:1691) ; « Tarifer » y ecrit les frais du refus sans facture
+        // (Facture.isTarife : FacturationV2.TarifierAsync). Une reclamation, ou un refus non facture, n'a pas ce tableau : le champ est en rouge
+        // avec les autres saisies de facture (ci-dessous).
+        var modeFacturation = Saisi(geste, FacturationV2.Etape, FacturationV2.ChampModeFacturation);
+        if (modeFacturation.Length > 0 && modeFacturation is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer))
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation,
+                $"« {modeFacturation} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
+        var tarifer = modeFacturation == FacturationV2.ModeTarifer;
         // 8. La decision, son motif ; une reclamation ne se facture pas a sa saisie.
         var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DCA_RECL", "R_CODEMOTIF_DCA_REF", ct);
         if (motif is null) return IssueGeste.Refuser(erreursMotif.ToArray());
@@ -576,7 +642,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         }
         var facturerRefus = refus && await FacturationV2.ReglageAsync(geste, "DCA_GENERE_FACTURE_REFUS", ct) == "1";
         var saisiesFacture = new[] { FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant, FacturationV2.ChampTitre,
-                                     FacturationV2.ChampBanque, FacturationV2.ChampPayeur, FacturationV2.ChampFraisReclamation, FacturationV2.ChampFraisRefus };
+                                     FacturationV2.ChampBanque, FacturationV2.ChampPayeur, FacturationV2.ChampFraisReclamation, FacturationV2.ChampFraisRefus,
+                                     FacturationV2.ChampModeFacturation };
         if (!facturerRefus && saisiesFacture.FirstOrDefault(c => Saisi(geste, FacturationV2.Etape, c).Length > 0) is { } champFacture)
             return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture, refus
                 ? "Le greffe ne facture pas les refus de dépôt de comptes (réglage DCA_GENERE_FACTURE_REFUS) : leurs frais sont facturés avec le dépôt suivant (« Ajout frais refus »)."
@@ -584,9 +651,10 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // Le refus par lettre recommandee (EnvoiRefusLRAR, PROC_DCA.cs:172-176) : son titre et ses frais (_ArticlesRefus), son mode a facturer
         // plus tard (ETP_EXERCICES.cs:462-466) et, au guichet, l'edition LRAR_RCS et sa LETTRE_RECOMMANDEE (PROC_DCA.cs:1008-1011).
         var lrar = refus && await FacturationV2.ReglageAsync(geste, "DCA_LRAR_REFUS", ct) == "1";
-        if (lrar && s.Flux is null && !await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
-            return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansLettreRecommandee,
-                $"La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : le refus en recommandé ne peut pas être posé. Cochez « {SansLettreRecommandee} » pour enregistrer le refus sans elle."));
+        if (lrar && s.Flux is null && !await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct)
+            && EditionsRcsV2.Retenues(geste, [new EditionsRcsV2.EditionPrevue(SansLettreRecommandee, "LRAR_RCS", 0, EditionsRcsV2.TypeEdition.Immediat, null, null)]).Any())
+            return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, EditionsRcsV2.ChampTableau,
+                "La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : le refus en recommandé ne peut pas être posé. Retirez la lettre recommandée (LRAR_RCS) du tableau des éditions pour enregistrer le refus sans elle."));
 
         // La facture du refus (DCA_GENERE_FACTURE_REFUS), ou le client de la lettre (ClientsAsync), lus avant toute ecriture.
         var inpi = s.Flux?.Inpi == true;
@@ -594,17 +662,23 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         FacturationV2.ClientChoisi? client, expeditionChoisie;
         if (facturerRefus)
         {
-            var articles = await ArticlesRefusAsync(geste, s, lrar, ct);
+            // PROC_DCA.DoGenererLesArticles (PROC_DCA.cs:1785-1796) au refus : GetArticlesTous -- les relances facturees sur refus
+            // (ExerciceDca.GetArticlesDepotsEtRelances, RigMetier\DCA\ExerciceDca.cs:269-282 : FACTURER_RELANCE_SUR_REFUS_DCA), puis les frais
+            // des cases --, puis les frais du refus lui-meme (_ArticlesRefus).
+            var articles = new List<FacturationV2.ArticleDemande>();
             if (s.Cible?.IdDiligence is { } diligence && await FacturationV2.ReglageAsync(geste, "FACTURER_RELANCE_SUR_REFUS_DCA", ct) == "1")
                 articles.AddRange((await RelancesAFacturerAsync(geste, diligence, ct)).Select(r => new FacturationV2.ArticleDemande($"21-RCSDCA{r.Ordre}", 1, $"le {r.Date:dd/MM/yyyy}")));
-            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, s.Code, articles, s.Arrivee, inpi, ct);
+            var fraisDuRefus = await ArticlesRefusAsync(geste, s, lrar, ct);
+            var (preparee, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, s.Code, articles, s.Arrivee, inpi, ct,
+                fraisUnRefus: fraisDuRefus, fraisUneReclamation: await ArticlesReclamationAsync(geste, s, ct),
+                idDemandeEnCours: s.Flux?.IdDemande ?? s.Reclamee?.Id, casesInpi: inpi, apresFrais: fraisDuRefus, demat: s.Flux is not null);
             if (preparee is null) return refusFacturation!;
             facturation = preparee;
             (client, expeditionChoisie) = (preparee.Client, preparee.Expedition);
         }
         else
         {
-            var (lu, expe, refusClient) = await FacturationV2.ClientsAsync(geste, dossier, s.Code, ct);
+            var (lu, expe, refusClient) = await FacturationV2.ClientsAsync(geste, dossier, s.Code, ct, demat: s.Flux is not null);
             if (lu is null) return refusClient!;
             (client, expeditionChoisie) = (lu, expe);
         }
@@ -624,8 +698,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, string numeroDemande, EditionsRcsV2.Destinataire? clientFacture,
                                                           EditionsRcsV2.Destinataire? expedition)
         {
-            yield return new(SansLettreDecision, lettre, idDemande, type, cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), expedition) { Imprimer = imprimer ? null : false };
-            if (facturerRefus) yield return new(SansFacture, factureEdition, idDemande, type, null, clientFacture) { Imprimer = imprimer ? null : false };
+            // L'impression (PROC_DCA.cs:949-991) : un refus pose DMNED_IMPRESSION = imprimer sur sa lettre et sa facture (:955, :991) ; une
+            // reclamation garde celle de _GenererDemandeEdition -- le parametre, sauf un DCA dematerialise hors INPI, envoye par EDI et
+            // genere sans impression (:1296-1302, aucune reprise apres, :1026-1035).
+            yield return new(SansLettreDecision, lettre, idDemande, type, cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), expedition)
+                { Imprimer = refus ? imprimer : s.Flux is not null && !inpi ? false : null };
+            // L'edition de la facture du refus, « Tarifer » compris : la branche du refus de RIG v2 ne teste que MetierFacture (PROC_DCA.cs:984),
+            // a la difference du depot qui l'ecarte en « Tarifer » (TarifOuFact == "F", :1059).
+            if (facturerRefus) yield return new(SansFacture, factureEdition, idDemande, type, null, clientFacture) { Imprimer = imprimer };
             // _DoAddDemandeEditionLRAR (PROC_DCA.cs:1240-1290) : l'edition LRAR_RCS (CreateDemandeEditionByParametreGeneration, sans file), de
             // source la demande, libellee de la designation du dossier, au client d'expedition ; sa lettre recommandee avec accuse de reception.
             if (recommandee is { } lr)
@@ -635,8 +715,17 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                     LettreRecommandee = new Dictionary<string, object?>(lr.Colonnes) { ["LTREC_REFERENCES_3"] = Gauche(numeroDemande, 15) },
                 };
         }
-        var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, "", null, null)), ct);
+        var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, "", null, null)), ct, tableau: true);
         if (parametres is null) return refusEdition!;
+        // Le tableau des editions de RIG v2 (EditionsRcsV2.ChampTableau) : la lettre au client d'expedition, la facture du refus au client facture.
+        {
+            var factureA = await AffichageAsync(geste, client, -1, ct);
+            var envoiA = expeditionChoisie is { } e ? await AffichageAsync(geste, e, -2, ct) : factureA;
+            var affichees = Prevues(0, "", factureA, envoiA).ToList();
+            if (await EditionsRcsV2.ControlerTableauAsync(geste, affichees, parametres, ct) is { } refusTableau) return refusTableau;
+            EditionsRcsV2.ProposerTableau(geste, affichees, parametres,
+                type == EditionsRcsV2.TypeEdition.Differe ? EditionsRcsV2.FileDifferee(await FacturationV2.ReglageAsync(geste, "DCA_EDITION", ct), envoiA) : "");
+        }
 
         // L'exercice neuf (ETP_EXERCICES.cs:380-399), non depose.
         int idExercice;
@@ -683,11 +772,20 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // L'evenement attendu, son detail et le motif.
         var ecrite = await ReclamationRefusV2.EcrireAsync(geste, idDemande, TypeEvenementAttendu, etat, motif, reception, ct);
 
-        // La facture du refus, ou le client de la lettre.
+        // La facture du refus -- ou sa tarification (« Tarifer ») --, sinon le client de la lettre.
         FacturationV2.Facturation? facture = null;
+        FacturationV2.Tarification? tarification = null;
         int? idClientCree = null;
         int idClient;
-        if (facturation is not null)
+        if (facturation is not null && tarifer)
+        {
+            // Les frais du refus sur l'evenement attendu : le TTC de la facture, tarifee comme facturee (CalculerFraisRefusInpi,
+            // FacturationDca.cs : demande.facture.FACTU_MONTANT_TTC, la facture de la demande quel que soit son mode).
+            (tarification, idClientCree) = await FacturationV2.TarifierAsync(geste, facturation, new FacturationV2.DemandeAFacturer(idDemande, numeroDemande, idAffaire), ct);
+            idClient = facturation.Client.Id ?? idClientCree!.Value;
+            await ReclamationRefusV2.FraisRefusAsync(geste, ecrite.IdEvenement, tarification.Ttc, ct);
+        }
+        else if (facturation is not null)
         {
             var (ecrite2, cree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, new FacturationV2.DemandeAFacturer(idDemande, numeroDemande, idAffaire), ct);
             if (ecrite2 is null) return IssueGeste.Refuser(refusFacture!);
@@ -718,8 +816,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var quoi = refus ? "Refus" : "Réclamation";
         var message = $"{quoi} du dépôt des comptes de l'exercice clos le {cloture:dd/MM/yyyy} {(refus ? "enregistré" : "enregistrée")} pour {dossier.Designation} " +
                       $"({FormeLigne.NumeroGestion(dossier.Numero)}), demande {numeroDemande}, motif {motif.Code} : {motif.Texte}" +
-                      (facture is null ? (refus ? " ; non facturé (frais à facturer avec le dépôt suivant)" : " ; frais à facturer avec le dépôt qui y répondra")
-                                       : $" ; {facture.Message()}") +
+                      (facture is not null ? $" ; {facture.Message()}" : tarification is not null ? $" ; {tarification.Message()}"
+                       : refus ? " ; non facturé (frais à facturer avec le dépôt suivant)" : " ; frais à facturer avec le dépôt qui y répondra") +
                       $" ; {EditionsRcsV2.Message(editions)}." + s.Attention;
         var objet = $"{(refus ? "le refus" : "la réclamation")} du dépôt des comptes de l'exercice clos le {cloture:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}";
         return await AvecEditionsAsync(geste, idDemande, ct, IssueGeste.Ecrit(message, [idDemande.ToString(CultureInfo.InvariantCulture)],
@@ -730,13 +828,14 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                     ["État"] = refus ? "Refus" : "Réclamation", ["Motif"] = $"{motif.Code} : {motif.Texte}", ["Événement attendu"] = TypeEvenementAttendu,
                     ["À facturer plus tard"] = aFacturer is null ? "non" : "oui",
                 }),
-            .. (facture?.Traces(idClientCree) ?? []),
+            .. (facture?.Traces(idClientCree) ?? tarification?.Traces(idClientCree) ?? []),
             .. EditionsRcsV2.Traces(editions),
         ]));
     }
 
     /// <summary>
-    /// Les articles d'un refus facture (_ArticlesRefus, PROC_DCA.cs:334-386) : le titre 21-DCADEMATRET (dematerialise, FT 17224) ou 21-RCDCARET
+    /// Les frais d'UN refus (FacturationDca.GetArticlesRefus, RigMetier\DCA\FacturationDca.cs:326-382 ; PROC_DCA._ArticlesRefus, PROC_DCA.cs:
+    /// 346-349) -- ceux du refus facture, et ceux qu'« Ajout frais refus » facture sans refus non facture : le titre 21-DCADEMATRET (dematerialise, FT 17224) ou 21-RCDCARET
     /// (commentaire « designation - date de cloture ») ; 26-51 si bilan ou resultat confidentiel, 26-51-1 pour une presentation simplifiee,
     /// sinon 26-50 ; les frais d'envoi : une demande de l'INPI, 801 si DCA_COURRIER_REFUS_INPI ; un refus par courriel (DCA_MAIL_REFUS), aucun ;
     /// sinon 809 pour un refus en recommande (DCA_LRAR_REFUS, <paramref name="lrar"/> : titre 21-RCDCARET-LRAR au guichet), 801 en
@@ -757,6 +856,30 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             articles.Add(new(lrar ? "809" : s.Flux is not null ? "801" : "804", 1));
         return articles;
     }
+
+    /// <summary>
+    /// Les frais d'UNE reclamation (FacturationDca.GetArticlesReclamation, RigMetier\DCA\FacturationDca.cs:384-415) : 21-RCDCAREC, commentaire
+    /// « designation - date de cloture » ; la lettre : une demande de l'INPI, 801 si DEMAT_EDITER_COURRIER_RECLAMATION vaut 1 ; un autre DCA
+    /// dematerialise, 902 ; au guichet, 801.
+    /// </summary>
+    private static async Task<List<FacturationV2.ArticleDemande>> ArticlesReclamationAsync(GesteEnCours geste, Saisie s, CancellationToken ct)
+    {
+        var articles = new List<FacturationV2.ArticleDemande> { new("21-RCDCAREC", 1, $"{s.Dossier.Designation} - {s.Cloture:dd/MM/yyyy}") };
+        if (s.Flux?.Inpi == true)
+        {
+            if (await FacturationV2.ReglageAsync(geste, "DEMAT_EDITER_COURRIER_RECLAMATION", ct) == "1") articles.Add(new("801", 1));
+        }
+        else articles.Add(new(s.Flux is not null ? "902" : "801", 1));
+        return articles;
+    }
+
+    /// <summary>Le destinataire d'une edition tel que le tableau des editions le montre avant l'ecriture : le client choisi
+    /// (EditionsRcsV2.DestinataireAsync), ou -- client divers que la facture va creer -- son nom, sous un identifiant provisoire
+    /// <paramref name="provisoire"/> (negatif : il ne sert qu'a ranger les lignes par destinataire, rien n'est ecrit).</summary>
+    private static async Task<EditionsRcsV2.Destinataire?> AffichageAsync(GesteEnCours geste, FacturationV2.ClientChoisi? c, int provisoire, CancellationToken ct)
+        => c is null ? null
+           : c.Id is { } id ? await EditionsRcsV2.DestinataireAsync(geste, id, null, ct)
+           : new EditionsRcsV2.Destinataire(provisoire, string.Join(" ", new[] { c.Nom, c.Prenom ?? "" }.Where(x => x.Length > 0)), null, null, "", false);
 
     /// <summary>La lettre recommandee d'un refus (_DoAddDemandeEditionLRAR, PROC_DCA.cs:1242-1276) : sa designation (celle de l'edition) et
     /// ses colonnes avant l'edition.</summary>
@@ -853,32 +976,45 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     // fix-ok: extension, pas un correctif (lot 5 du plan-0b5d53ce, 03/12/2026) -- la date d'arrivee et l'exercice que RIG v2 pre-remplit
     // n'etaient que cites dans le message du champ rouge : ils sont rendus a l'ecran (ResultatGeste.Propositions), qui en remplit les champs vides.
     /// <summary>
-    /// Ce que RIG v2 PRE-REMPLIT pour les champs restes vides (ResultatGeste.Propositions), quand le dossier est trouve : la date d'arrivee du
-    /// dernier DCA du jour de l'agent (ArriveeProposeeAsync) ; la date de cloture de l'exercice que RIG v2 COCHE d'office dans sa grille des
+    /// Ce que RIG v2 PRE-REMPLIT pour les champs restes vides (ResultatGeste.Propositions), quand le dossier est trouve : la date d'arrivee
+    /// (OPE_ACTES.cs:74-80) -- au guichet, celle du dernier DCA du jour de l'agent (ArriveeProposeeAsync) ; en dematerialise, la date de
+    /// creation du flux qui attend (DMTDCA_DATE_CREATION) ; la date de cloture de l'exercice que RIG v2 COCHE d'office dans sa grille des
     /// exercices non deposes (PROC_DCA.cs:837-850, FT 14237 : l'unique exercice non depose clos depuis moins de trois ans ; s'il y en a
     /// plusieurs, le plus recent clos depuis au moins six mois ; aucun sinon) -- en dematerialise, celle du flux qui attend (PROC_DCA.cs:1722-
     /// 1724, ExerciceDca du flux coche).
     /// </summary>
+    // fix-ok: cause mesuree (lot 64, recette DCA du 12/12/2026, capture v3-04a) -- le flux INPI cree le 11/12 proposait l'arrivee du 12/12 :
+    // la date du dernier depot du jour de l'agent, que RIG v2 ne prend qu'au guichet (OPE_ACTES.cs:74-80 : DematDca.DMTDCA_DATE_CREATION).
     private static async Task<Dictionary<string, string>> PropositionsAsync(GesteEnCours geste, string numero, string siren, bool demat,
                                                                            CancellationToken ct)
     {
         var propositions = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (Saisi(geste, EtapeExercices, ChampArrivee).Length == 0 && await ArriveeProposeeAsync(geste, ct) is { } arrivee)
+        var arriveeVide = Saisi(geste, EtapeExercices, ChampArrivee).Length == 0;
+        var clotureSaisie = Saisi(geste, EtapeExercices, ChampCloture);
+        if (!demat && arriveeVide && await ArriveeProposeeAsync(geste, ct) is { } arrivee)
             propositions[GesteEcran.Cle(EtapeExercices, ChampArrivee)] = arrivee.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (Saisi(geste, EtapeExercices, ChampCloture).Length > 0) return propositions;
+        if (clotureSaisie.Length > 0 && !(demat && arriveeVide)) return propositions;
         var dossier = numero.Length > 0 ? await DepotsRcsV2.TrouverAsync(geste, numero, ct)
                     : siren.Length > 0 && await ParSirenAsync(geste, siren, ct) is { } trouve ? await DepotsRcsV2.TrouverAsync(geste, trouve, ct) : null;
         if (dossier is not { EstDossier: true }) return propositions;
         DateTime? cloture = null;
         if (demat)
         {
+            // Le flux qui attend : celui de la date de cloture saisie, sinon le dernier.
+            var clotureLue = Date(clotureSaisie)?.Date;
             if (await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct))
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) m.DMTDCA_DATE_CLOTURE FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
+                    SELECT TOP (1) m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
                     WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N') AND m.DMTDCA_DATE_CLOTURE IS NOT NULL
+                      AND (@c IS NULL OR CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c)
                     ORDER BY d.DMND_ID_DMND DESC
-                    """, ct, new SqlParameter("@d", dossier.Id)))
-                    if (await r.ReadAsync(ct)) cloture = r.GetDateTime(0).Date;
+                    """, ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@c", System.Data.SqlDbType.Date) { Value = (object?)clotureLue ?? DBNull.Value }))
+                    if (await r.ReadAsync(ct))
+                    {
+                        if (clotureSaisie.Length == 0) cloture = r.GetDateTime(0).Date;
+                        if (arriveeVide && !r.IsDBNull(1))
+                            propositions[GesteEcran.Cle(EtapeExercices, ChampArrivee)] = r.GetDateTime(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    }
         }
         else
         {
@@ -963,7 +1099,13 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// </summary>
     internal static IEnumerable<EditionsRcsV2.EditionPrevue> Editions(int idDemande, DateTime cloture, bool avertissement, string? bordereau,
         EditionsRcsV2.Destinataire? clientFacture, EditionsRcsV2.Destinataire? expedition, bool inpi = false, bool simplifiee = false,
-        bool consolides = false, bool bordereauImprimable = true)
+        bool consolides = false, bool bordereauImprimable = true, bool edi = false)
+        => EditionsBrutes(idDemande, cloture, avertissement, bordereau, clientFacture, expedition, inpi, simplifiee, consolides, bordereauImprimable)
+            .Select(e => edi && e.Type != EditionsRcsV2.TypeEdition.Aucune ? e with { Imprimer = false } : e);
+
+    private static IEnumerable<EditionsRcsV2.EditionPrevue> EditionsBrutes(int idDemande, DateTime cloture, bool avertissement, string? bordereau,
+        EditionsRcsV2.Destinataire? clientFacture, EditionsRcsV2.Destinataire? expedition, bool inpi, bool simplifiee, bool consolides,
+        bool bordereauImprimable)
     {
         const string Envoi = "envoi";
         var dateCloture = cloture.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
@@ -976,11 +1118,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             LibelleDocument = consolides ? "Certificat de dépôt des comptes consolidés" : simplifiee ? "Certificat de dépôt des comptes simplifié" : null,
         };
         if (avertissement)
-            yield return new(SansAvertissement, "LOT1_AMCLOT2_1_IMP", idDemande, EditionsRcsV2.TypeEdition.Differe, null, expedition) { Partage = Envoi };
+            yield return new(SansAvertissement, inpi ? "LOT1_AMCLOT2_DEMAT" : "LOT1_AMCLOT2_1_IMP", idDemande, EditionsRcsV2.TypeEdition.Differe, null, expedition) { Partage = Envoi };
         if (bordereau == "1" && bordereauImprimable)
         {
             yield return new(SansBordereau, "LOT1_CDCA_2_IMP", idDemande, EditionsRcsV2.TypeEdition.Immediat, dateCloture, null) { TypeDocument = "DEPOT-ACTE" };
-            yield return new(SansBordereau, "BDX_MANDA_DCA", idDemande, EditionsRcsV2.TypeEdition.Immediat, " ", null) { TypeDocument = "DEPOT-MAND" };
+            yield return new(SansBordereauMandataire, "BDX_MANDA_DCA", idDemande, EditionsRcsV2.TypeEdition.Immediat, " ", null) { TypeDocument = "DEPOT-MAND" };
         }
         yield return new(SansKbis, "LOT1_KBISXML_1_PDF", idDemande, EditionsRcsV2.TypeEdition.Aucune, null, null);
     }
@@ -1090,7 +1232,10 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         if (pm && await TaxeBodaccAsync(geste, evenement, ct) is { } bodacc) codes.Add(bodacc);
         if (inpiDemande) { if (await FacturationV2.ReglageAsync(geste, "DCA_DEMAT_EDITER_COURRIER_VALIDATION", ct) == "1") codes.Add("801"); }
         else codes.Add(demat ? "902" : "801");
-        return [.. codes.Select(c => new FacturationV2.ArticleDemande(c, 1, c == titre ? $"{dossier.Designation} - {cloture:dd/MM/yyyy}" : null))];
+        // Le commentaire du titre (ExerciceDca.GetArticlesDepotExercice, RigMetier\DCA\ExerciceDca.cs:337-370) : « designation - cloture »,
+        // suivi de « - comptes consolidés » pour un DCACO (:360).
+        var commentaire = $"{dossier.Designation} - {cloture:dd/MM/yyyy}" + (evenement == "DCACO" ? " - comptes consolidés" : "");
+        return [.. codes.Select(c => new FacturationV2.ArticleDemande(c, 1, c == titre ? commentaire : null))];
     }
 
     /// <summary>L'article de la taxe BODACC d'un evenement RCS : son type BODACC de personne morale, le tarif en cours de ce type et, si son

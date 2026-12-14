@@ -1,0 +1,26 @@
+# Les écritures du compte de 2001E26015 (PROC_EXPERTCOMPTES.sql) : ses deux demandes de consignation de GAMMA, rien reçu (aucune consignation
+# liée, CompteMesure.Repartition) : « À consigner ».
+critere: N° d'expertise = 2001E26015
+lignes:
+Demande de consignation initiale du 02/08/2001 · 400,00 € | expertise 2001E26015 · Mme GAMMA · à consigner avant le 17/08/2001 · reçu 0,00 € · DCI | Demandes de consignation | AFaire | []
+Demande de consignation complémentaire du 01/09/2001 · 300,00 € | expertise 2001E26015 · Mme GAMMA · à consigner avant le 16/09/2001 · reçu 0,00 € · DCC | Demandes de consignation | AFaire | []
+---
+# Le numéro complété (« 01 » -> 2001, m_AutoCreeNumRole) : la consignation initiale d'ALPHA (non pointée) et l'acompte versé à l'expert,
+# pointé « REL26 » (« Pointée ») ; « Expert : » devant l'expert d'un acompte (m_remplirLvw :1022-1031).
+critere: N° d'expertise = 01E26011
+lignes:
+Consignation initiale du 15/01/2001 · 1 500,00 € | expertise 2001E26011 · M. ALPHA · payeur ALPHA · titre 0045871 · non pointée · RCI | Écritures du compte | EnCours | []
+Acompte versé du 10/03/2001 · 600,00 € | expertise 2001E26011 · Expert : M. EXPERT UN · pointée « REL26 » · VA | Écritures du compte | Validee | []
+---
+# Par l'instance 2001R26002 : ses trois mesures, par numéro de mesure puis dans l'ordre du compte (CPTME_DATE, CPTME_ID_CPTME).
+critere: N° d'instance = 2001R26002
+lignes:
+Consignation initiale du 05/02/2001 · 200,00 € | expertise 2001E26012 · Mme GAMMA · payeur GAMMA · non pointée · RCI | Écritures du compte | EnCours | []
+Déconsignation du 15/06/2001 · 200,00 € | expertise 2001E26012 · Mme GAMMA · non pointée · DECONS | Écritures du compte | EnCours | []
+Demande de consignation initiale du 02/08/2001 · 400,00 € | expertise 2001E26015 · Mme GAMMA · à consigner avant le 17/08/2001 · reçu 0,00 € · DCI | Demandes de consignation | AFaire | []
+Demande de consignation complémentaire du 01/09/2001 · 300,00 € | expertise 2001E26015 · Mme GAMMA · à consigner avant le 16/09/2001 · reçu 0,00 € · DCC | Demandes de consignation | AFaire | []
+Consignation complémentaire du 01/05/2001 · 800,00 € | expertise 2001M26014 · Mme GAMMA · payeur GAMMA · non pointée · RCC | Écritures du compte | EnCours | []
+---
+# Une expertise sans écriture (2001E26099 n'existe pas) : aucune ligne (jumeau des recherches au-dessus).
+critere: N° d'expertise = 2001E26099
+lignes:

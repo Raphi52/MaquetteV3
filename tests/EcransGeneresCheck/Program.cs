@@ -318,10 +318,11 @@ try
     Exiger(Proc() is { Code: "PROC_PREAUD" }, $"« Essayer » la touche de la preparation d'audience ouvre son ecran ({Proc()?.Code})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_FCLIENT") == "PROC_FCLIENT",
         $"une procedure hors operation s'essaie dans son propre ecran (PROC_FCLIENT : {EcranCorrespondances.EcranV3De("PROC_FCLIENT")})");
-    // Un ecran retire de la V3 le 03/12/2026 : ses touches sont « supprimees », avec la raison, et ne s'essaient nulle part.
-    var toucheCaisse = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Journal de caisse");
+    // Un ecran retire de la V3 le 03/12/2026 : ses touches sont « supprimees », avec la raison, et ne s'essaient nulle part. (L'exemple
+    // etait le « Journal de caisse », remis au menu par le lot 22 du plan-0b5d53ce le 09/12/2026 : les « Rejets des Kbis XML » restent retires.)
+    var toucheCaisse = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Rejets des Kbis XML");
     Exiger(toucheCaisse is { EcranV3: null, Statut: StatutsCorrespondance.Supprimee, Explication: EcranCorrespondances.RaisonRetire },
-        $"la touche du « Journal de caisse », ecran retire, est supprimee avec sa raison ({toucheCaisse?.Statut} : {toucheCaisse?.Explication})");
+        $"la touche des « Rejets des Kbis XML », ecran retire, est supprimee avec sa raison ({toucheCaisse?.Statut} : {toucheCaisse?.Explication})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_ACTRET") == "PROC_ACTRET",
         $"rangee par l'operation DAS, la retention d'actes s'essaie dans son propre ecran (PROC_ACTRET : {EcranCorrespondances.EcranV3De("PROC_ACTRET")})");
 }
@@ -642,6 +643,17 @@ foreach (var d in descripteurs)
 }
 Exiger(descripteurs.Any(d => d.Code == "PROC_IMMAT" && d.RepriseParLigne == "Demande reçue › N° de la demande"),
     "PROC_IMMAT : par lot, une ligne qui porte sa demande reçue la reprend (RepriseParLigne)");
+// La reprise d'une personne morale (lot 35, 09/12/2026) : une reprise par DOSSIER. Sans ChampsParLigne, le lot ne prenait que la 1re etape
+// (la demande) et rendait le dossier COMMUN au lot : trois dossiers sans demande ne pouvaient pas partir ensemble (mesure a l'ecran).
+Exiger(descripteurs.Any(d => d.Code == "PROC_REPRIPM" && d.ChampsParLigne.Contains("Demande reçue › N° de la demande")
+                             && d.ChampsParLigne.Contains("Dossier RCS › Numéro de gestion")),
+    "PROC_REPRIPM : par lot, chaque ligne porte sa demande reçue OU son dossier (le dossier n'est jamais commun au lot)");
+// Une reprise UNITAIRE depuis une demande reçue (bloc 1 de PROC_REPRIPM.gestes : la demande seule) : l'exception RepriseParLigne du controle
+// des gestes bloques a l'ecran (plus bas) ne couvre que le mode par lot. Etape « Dossier RCS » exigee, l'ecran refusait « « Dossier RCS » est
+// obligatoire » avant l'envoi (capture du 09/12/2026) ; l'ecrivain exige le dossier sans demande, son champ en rouge (refus 2 du jeu).
+Exiger(descripteurs.Any(d => d.Code == "PROC_REPRIPM" && d.Marches.Any(m => m.Titre == "Demande reçue") && d.Marches.Any(m => m.Titre == "Dossier RCS")
+                             && !d.Marches.Single(m => m.Titre == "Dossier RCS").Obligatoire),
+    "PROC_REPRIPM : l'étape « Dossier RCS » n'est pas exigée à l'écran (une demande reçue porte son dossier ; l'écrivain l'exige sans demande)");
 Exiger(saisiesParLot.Count > 0 && saisiesParLot.Any(d => d.Code == "PROC_DCA"),
     $"les {saisiesParLot.Count} Saisies se font par lot par defaut, « Comptes annuels » comprise");
 var formeSaisie = Lire("web/src/ecrans/formes/FormeSaisie.tsx");

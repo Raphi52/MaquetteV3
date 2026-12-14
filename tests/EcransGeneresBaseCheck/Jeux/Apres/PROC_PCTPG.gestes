@@ -1,0 +1,16 @@
+# « Redemander au TPG » avec la suppression de l'ordonnance (frmPCTPG m_supprimerInstance :1147-1286, la réponse « Oui ») : joué après
+# Apres/PROC_PCORDTRESOR.gestes, dont la demande de 26RJ7404 est datée à la seconde par la V3 -- la plus récente, la 1re ligne de la liste
+# (« {LIGNE 1} »). Son ordonnance (code affaire POP4, PROC_PCTPG.sql) est supprimée avec son évènement, ses deux parties, sa décision et ses mots
+# directeurs ; ses numéros de rôle (JROP) et de répertoire (JGAFF) sont rendus ; la facture 24-PCM-004 n'est plus demandée au Trésor ; la PC est
+# datée du jour (PRCLL_DATE_MAJ).
+geste: Agir Redemander au TPG
+ids: {LIGNE 1}
+resultat: fait
+contient: PC 2026RJ7404 : 1 facture et 0 encaissement à redemander, ordonnance
+contient: supprimée et son numéro rendu.
+controle: SELECT CASE WHEN FACTU_DATE_DEMANDE_TPG IS NULL THEN 'non demandee' ELSE 'demandee' END FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-004' => non demandee
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL = 2470104 => 0
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_TYPE_DECISION = 'OP2' => 0
+controle: SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_DESIGNATION = 'DRISSE HABITAT SARL' => 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = '4NOTOPTPG' => 0
+controle: SELECT CASE WHEN CONVERT(date, PRCLL_DATE_MAJ) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE 'non' END FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 2470104 => du jour

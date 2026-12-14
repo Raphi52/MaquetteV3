@@ -754,7 +754,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
       </div>
     )
   }
-  const bouton = () => screen.queryByRole('button', { name: /Criteres/ })
+  const bouton = () => screen.queryByRole('button', { name: /Critères/ })
   const cadre = (c: HTMLElement) => c.querySelector('section.rig-lm')!
 
   it('sans panneau de criteres a cote, aucun bouton : la liste est deja pleine largeur', () => {
@@ -785,13 +785,13 @@ describe('panneau de criteres replie derriere un bouton', () => {
 
   it('le bouton compte les criteres remplis : un filtre cache ne passe pas inapercu', () => {
     render(<Ecran />)
-    expect(bouton()!.textContent).toBe('Criteres')
+    expect(bouton()!.textContent).toBe('Critères')
     fireEvent.change(screen.getByLabelText('N° Affaire'), { target: { value: '004176' } })
     fireEvent.change(screen.getByLabelText('Nature'), { target: { value: 'c' } })
-    expect(bouton()!.textContent).toBe('Criteres2')
+    expect(bouton()!.textContent).toBe('Critères2')
     // Une valeur par defaut (Nombre maxi 50) n'est pas un critere rempli ; remise a vide, le compte redescend.
     fireEvent.change(screen.getByLabelText('N° Affaire'), { target: { value: '' } })
-    expect(bouton()!.textContent).toBe('Criteres1')
+    expect(bouton()!.textContent).toBe('Critères1')
   })
 
   it('la feuille cache le panneau et donne toute la largeur a la liste quand il est replie', () => {
