@@ -1,8 +1,11 @@
 /* ============================================================
    BARRE DE JARVITEL, au-dessus des onglets (14/12/2026, conv-2487)
-   Composant : web/src/composants/BarreJarvitel.tsx. Un champ au centre,
-   comme une barre de commande ; le reste de la barre deplace la fenetre,
-   comme la barre des onglets. L'echange se deplie sous le champ, sans voile.
+   Composant : web/src/composants/BarreJarvitel.tsx. Le champ occupe TOUTE
+   la largeur de la barre : en bureau a distance plein ecran, la barre de
+   connexion RDP cache le haut-centre de l'ecran ; le bouton « Jarvitel » et
+   le debut du texte restent visibles a gauche, l'envoi a droite (demande du
+   14/12/2026). Les 8 px de chaque bord deplacent la fenetre, comme la barre
+   des onglets. L'echange se deplie sous le champ, a gauche, sans voile.
    ============================================================ */
 
 /* Le bandeau colle en haut grandit de la barre : filet 4 + Jarvitel 37 +
@@ -13,7 +16,7 @@
 
 .rig-jarvitel {
   flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: center;
   /* 36 px + la bordure (box-sizing de rig-charte.css). */
   height: 37px;
   padding: 0 8px;
@@ -30,7 +33,7 @@
 }
 .rig-jarvitel ~ .rig-barre { top: 41px; }
 
-.rig-jarvitel__zone { position: relative; width: min(640px, 100%); }
+.rig-jarvitel__zone { position: relative; flex: 1 1 auto; min-width: 0; }
 
 .rig-jarvitel__champ {
   display: flex; align-items: center; gap: 2px;
@@ -87,15 +90,15 @@
 .rig-jarvitel__nom:focus-visible,
 .rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
-/* L'echange, accroche sous le champ et de sa largeur (au moins 420 px). Le
-   cadre est celui des fenetres de RIG (.rig-impression : fond opaque, bord,
-   ombre) ; il defile seul quand l'echange depasse la fenetre. */
+/* L'echange, accroche sous le debut du champ, sous le bouton « Jarvitel »
+   (640 px au plus : le champ fait toute la fenetre). Le cadre est celui des
+   fenetres de RIG (.rig-impression : fond opaque, bord, ombre) ; il defile
+   seul quand l'echange depasse la fenetre. */
 .rig-jarvitel .rig-jarvitel__panneau {
   position: absolute;
   top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max(100%, min(420px, 100vw - 16px));
+  left: 0;
+  width: min(640px, 100%);
   max-height: calc(100vh - 56px);
   overflow-y: auto;
   grid-template-columns: minmax(0, 1fr);

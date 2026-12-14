@@ -1,5 +1,6 @@
 // JARVITEL VIT DANS SA BARRE, AU-DESSUS DES ONGLETS (demande du 14/12/2026, conv-2487) : un champ toujours visible,
-// au centre de la barre comme une barre de commande, d'ou l'agent ecrit a Jarvitel depuis n'importe quel ecran.
+// sur TOUTE la largeur de la barre, d'ou l'agent ecrit a Jarvitel depuis n'importe quel ecran. Pleine largeur parce
+// qu'en bureau a distance plein ecran la barre de connexion RDP cache le haut-centre : bouton et texte restent a gauche.
 // Entree ouvre l'echange JUSTE DESSOUS, sans voile : l'ecran ouvert reste utilisable. Le bouton « Jarvitel » ouvre
 // (ou referme) les echanges sans rien ecrire ; Echap et « Fermer » les referment.
 // L'echange est celui de SignalementDefaut.tsx (BoiteSignalement, mode dialogue) : aide locale hors pilote, fil du
