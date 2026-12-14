@@ -16,6 +16,10 @@ internal static class Programme
             Console.WriteLine((ok ? "OK   " : "ECHEC") + " : " + quoi);
             if (!ok) echecs.Add(quoi);
         }
+        // Le carnet (Pont/CarnetJarvitel.cs) vit a cote des reglages : ceux d'une copie, jamais ceux de l'utilisateur.
+        var banc = Path.Combine(Path.GetTempPath(), "carnet-jarvitel-check-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(banc);
+        Environment.SetEnvironmentVariable("RIGV3_ETAT", Path.Combine(banc, "accueil.json"));
 
         // 1. La reponse pour l'agent : le dernier bloc [RIG], sinon le texte sans les lignes techniques.
         Exiger(ChatJarvitel.Extraire("Compte rendu interne.\n[RIG]\nLe XAFF, c'est « Nouvelle instance ».\n[/RIG]\nAUTOWIN_BESOIN_V1: aucun")
@@ -53,9 +57,27 @@ internal static class Programme
         Exiger(message.Contains("Page du dossier 004176") && message.Contains("(DOSSIER)") && message.Contains("Le Puy (4302)"),
                "l'écran et le greffe partent sans saisie");
         Exiger(message.Contains(@"C:\Temp\rigv3-jarvitel-captures\capture.png"), "la capture de l'écran part avec le message");
-        Exiger(message.Contains(@"range ce fil dans D:\RigV3Desktop") && message.Contains("orchestrate"),
-               "un défaut est corrigé par Autowin dans le dépôt de RIG");
+        Exiger(message.Contains(@"Range seulement ce fil dans D:\RigV3Desktop") && message.Contains("ne modifie AUCUN fichier") &&
+               message.Contains("ne lance rien") && !message.Contains("lance la correction (orchestrate)"),
+               "au premier tour, Autowin classe sans rien modifier : la correction passe par le carnet");
+        Exiger(message.Contains("JARVITEL_NATURE: question, bug ou envie") && message.Contains("JARVITEL_POURQUOI:"),
+               "Autowin dit au carnet si c'est une question, un bug ou une envie, et pourquoi");
         Exiger(message.Contains("[RIG]") && message.Contains("[/RIG]"), "Autowin sait quel texte l'agent lira");
+
+        // 3 bis. Ce qu'Autowin a reconnu : seuls un bug et une envie entrent au carnet ; ces lignes ne vont pas a l'agent.
+        Exiger(ChatJarvitel.Classer("[RIG]\nPris en charge.\n[/RIG]\nJARVITEL_NATURE: Bug\nJARVITEL_POURQUOI: l'export plante.\r\n")
+               == (NatureDemande.Bug, "l'export plante."), "un bug et son pourquoi sont lus");
+        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: envie") == (NatureDemande.Envie, ""), "une envie sans pourquoi entre quand même");
+        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: question\nJARVITEL_POURQUOI: il demande un écran.") is null, "une question n'entre pas au carnet");
+        Exiger(ChatJarvitel.Classer("Réponse sans classement.") is null, "sans classement, rien n'entre au carnet");
+        Exiger(ChatJarvitel.Extraire("Bonjour.\nJARVITEL_NATURE: envie\nJARVITEL_POURQUOI: x") == "Bonjour.",
+               "sans bloc [RIG], les lignes JARVITEL_ ne sont pas montrées à l'agent");
+        Exiger(CarnetJarvitel.RaisonDuRefus("error: Your local changes to the following files would be overwritten by merge:\n\tweb/a.tsx")
+               .StartsWith("Annulation impossible pour l'instant : des fichiers concernés sont en cours de modification", StringComparison.Ordinal),
+               "un refus de git pour fichiers en cours de modification est dit sans jargon");
+        var ordre = CarnetJarvitel.OrdreCorrection("conv-5", "raphael", @"D:\RigV3Desktop");
+        Exiger(ordre.Contains("(conv-5)") && ordre.Contains("ne lance ni orchestrate") && ordre.Contains("acceptée par raphael"),
+               "l'ordre de correction fait marquer les commits du fil, pour que le carnet les retrouve");
         Exiger(!ChatJarvitel.Composer("bonjour", contexte, null, null).Contains("Capture de son écran"), "sans capture, rien n'est promis");
 
         // 4. Le titre du fil et les noms de capture admis.
@@ -117,7 +139,169 @@ internal static class Programme
             Directory.Delete(faux, recursive: true);
         }
 
+        // 6. LE CARNET (Pont/CarnetJarvitel.cs) sur un depot git JETABLE et un faux Autowin qui note chaque ordre recu.
+        await Carnet(banc, Exiger);
+
+        Environment.SetEnvironmentVariable("RIGV3_ETAT", null);
+        Effacer(banc);
         Console.WriteLine(echecs.Count == 0 ? "ChatJarvitelCheck : tout est vert." : $"ChatJarvitelCheck : {echecs.Count} échec(s).");
         return echecs.Count == 0 ? 0 : 1;
+    }
+
+    private static async Task Carnet(string banc, Action<bool, string> exiger)
+    {
+        var depot = Path.Combine(banc, "depot");
+        var autowin = Path.Combine(banc, "autowin");
+        var appels = Path.Combine(banc, "appels.jsonl");
+        Directory.CreateDirectory(depot);
+        Directory.CreateDirectory(Path.Combine(autowin, "scripts"));
+        File.WriteAllText(Path.Combine(autowin, "scripts", "autowin-client.mjs"), $$"""
+            import { appendFileSync } from 'node:fs'
+            const args = process.argv.slice(2)
+            appendFileSync({{System.Text.Json.JsonSerializer.Serialize(appels)}}, JSON.stringify(args) + '\n')
+            if (args.includes('--nouveau')) process.stderr.write('Fil conv-990006 créé.\n')
+            const code = Number(process.env.FAUX_CODE || 0)
+            if (code === 0) process.stdout.write(process.env.FAUX_SORTIE || 'conv-0\n')
+            process.exit(code)
+            """);
+        Environment.SetEnvironmentVariable("RIGV3_AUTOWIN", autowin);
+        string[][] Appels() => File.Exists(appels)
+            ? File.ReadAllLines(appels).Select(l => System.Text.Json.JsonSerializer.Deserialize<string[]>(l)!).ToArray() : [];
+        VueDemande? Lire(string fil) => CarnetJarvitel.Vue(null, depot).Demandes.FirstOrDefault(v => v.Demande.Message.Fil == fil);
+        MessageDuChat Message(string fil, string texte) =>
+            new(fil, DateTimeOffset.Now, "Accueil", null, "FSI ADMINSINTES", "RIG_DEV (3801)", texte, null);
+        async Task<bool> Attendre(Func<bool> condition)
+        {
+            for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(100);
+            return condition();
+        }
+        try
+        {
+            Git(depot, "init", "-q");
+            Git(depot, "config", "user.email", "banc@rig.test");
+            Git(depot, "config", "user.name", "Banc");
+            // Fins de ligne telles qu'ecrites : sinon core.autocrlf du poste rend « \r\n » au revert, et la comparaison ment.
+            Git(depot, "config", "core.autocrlf", "false");
+            File.WriteAllText(Path.Combine(depot, "onglets.css"), "font: 12px Arial;\n");
+            File.WriteAllText(Path.Combine(depot, "export.ts"), "ligne 1\n");
+            Git(depot, "add", ".");
+            Git(depot, "commit", "-qm", "base");
+
+            // a. Une envie entre au carnet et attend l'accord : Autowin n'est pas appele.
+            CarnetJarvitel.Inscrire(Message("conv-990001", "mets une meilleure police sur les onglets"), NatureDemande.Envie, "Un changement d'apparence souhaité.");
+            CarnetJarvitel.Inscrire(Message("conv-990001", "autre message du même échange"), NatureDemande.Bug, "x");
+            var envie = Lire("conv-990001");
+            exiger(envie is { Demande.Etat: EtatDemande.AAccorder, Demande.Pourquoi: "Un changement d'apparence souhaité." } &&
+                   CarnetJarvitel.Vue(null, depot).Demandes.Length == 1 && Appels().Length == 0,
+                   "une envie attend l'accord d'Amitel, une seule fois par échange, sans rien lancer");
+
+            // b. Accepter lance la modification : l'ordre part dans le fil, sans attendre la réponse.
+            var vue = await CarnetJarvitel.Accepter(new ActionCarnet("conv-990001", "OK pour la police"));
+            var ordre = Appels().LastOrDefault() ?? [];
+            exiger(Lire("conv-990001")?.Demande.Etat == EtatDemande.Lancee && vue.Message?.StartsWith("Accordé") == true &&
+                   ordre.Take(3).SequenceEqual(["--fil", "conv-990001", "--message"]) && !ordre.Contains("--attendre") &&
+                   ordre[3].Contains("(conv-990001)") && ordre[3].Contains("acceptée par " + Environment.UserName),
+                   "Accepter envoie l'ordre de correction dans le fil de l'échange, avec la marque des commits");
+            exiger(Lire("conv-990001")!.Demande.Decisions.Any(d => d.Action == "Acceptée" && d.Motif == "OK pour la police"),
+                   "la décision, son auteur et son motif restent au carnet");
+
+            // c. Ce qui a change se lit dans git : seuls les commits marques du fil, avec leurs fichiers.
+            File.WriteAllText(Path.Combine(depot, "onglets.css"), "font: 13px 'Segoe UI';\n");
+            Git(depot, "commit", "-qam", "fix(onglets): police plus lisible (conv-990001)");
+            File.WriteAllText(Path.Combine(depot, "autre.txt"), "x\n");
+            Git(depot, "add", ".");
+            Git(depot, "commit", "-qm", "autre travail (conv-123)");
+            var modifiee = Lire("conv-990001")!;
+            exiger(modifiee.Commits.Length == 1 && modifiee.Commits[0].Fichiers.SequenceEqual(["onglets.css"]) &&
+                   modifiee.Commits[0].Sujet == "fix(onglets): police plus lisible (conv-990001)" && modifiee.Annulations.Length == 0,
+                   "le carnet montre le commit du fil et ses fichiers, pas ceux d'un autre fil");
+
+            // d. Annuler defait la modification par un commit nouveau, et le carnet le montre.
+            var annule = CarnetJarvitel.AnnulerDans(depot, new ActionCarnet("conv-990001", null));
+            var apres = Lire("conv-990001")!;
+            exiger(annule.Message?.StartsWith("Annulé") == true && apres.Demande.Etat == EtatDemande.Annulee &&
+                   File.ReadAllText(Path.Combine(depot, "onglets.css")) == "font: 12px Arial;\n" &&
+                   apres.Commits.Length == 1 && apres.Annulations.Length == 1 && apres.Demande.Annulation.Length == 1,
+                   "Annuler rétablit le fichier par un nouveau commit, gardé au carnet (" + annule.Message + ")");
+            var tete = Git(depot, "rev-parse", "HEAD");
+            exiger(CarnetJarvitel.AnnulerDans(depot, new ActionCarnet("conv-990001", null)).Message == "Seule une modification lancée peut être annulée." &&
+                   Git(depot, "rev-parse", "HEAD") == tete, "une modification déjà annulée ne s'annule pas deux fois");
+
+            // e. Un bug part aussitot en correction, sans accord.
+            CarnetJarvitel.Inscrire(Message("conv-990002", "l'export sort 20 dossiers sur 48"), NatureDemande.Bug, "Un résultat faux.");
+            exiger(Lire("conv-990002")?.Demande.Etat == EtatDemande.Lancee &&
+                   await Attendre(() => Appels().Any(a => a.Length > 3 && a[1] == "conv-990002" && a[3].Contains("lancée automatiquement"))),
+                   "un bug part en correction tout seul, dans le fil de l'échange");
+
+            // f. Une annulation qui heurte une modification posterieure est abandonnee entiere : le depot ne bouge pas.
+            File.WriteAllText(Path.Combine(depot, "export.ts"), "ligne 2\n");
+            Git(depot, "commit", "-qam", "fix(export): tous les dossiers (conv-990002)");
+            File.WriteAllText(Path.Combine(depot, "export.ts"), "ligne 3\n");
+            Git(depot, "commit", "-qam", "suite sans rapport");
+            tete = Git(depot, "rev-parse", "HEAD");
+            var heurt = CarnetJarvitel.AnnulerDans(depot, new ActionCarnet("conv-990002", null));
+            exiger(heurt.Message?.StartsWith("Annulation impossible sans intervention") == true && Git(depot, "rev-parse", "HEAD") == tete &&
+                   !File.Exists(Path.Combine(depot, ".git", "REVERT_HEAD")) && File.ReadAllText(Path.Combine(depot, "export.ts")) == "ligne 3\n" &&
+                   Lire("conv-990002")?.Demande.Etat == EtatDemande.Lancee,
+                   "une annulation en conflit est abandonnée, le dépôt reste tel quel (" + heurt.Message + ")");
+
+            // g. Refuser clot une envie : plus d'accord possible ensuite.
+            CarnetJarvitel.Inscrire(Message("conv-990003", "un thème rose"), NatureDemande.Envie, "Une préférence.");
+            exiger(CarnetJarvitel.Refuser(new ActionCarnet("conv-990003", "Hors charte")).Message == "Refusé : rien n'a été modifié." &&
+                   Lire("conv-990003")?.Demande.Etat == EtatDemande.Refusee, "Refuser clôt l'envie sans rien modifier");
+            var tard = await CarnetJarvitel.Accepter(new ActionCarnet("conv-990003", null));
+            exiger(tard.Message?.Contains("a changé entre-temps") == true && !Appels().Any(a => a.Contains("conv-990003")),
+                   "une envie refusée ne se lance plus");
+
+            // h. Autowin absent : l'accord n'est pas perdu, la demande attend toujours.
+            Environment.SetEnvironmentVariable("FAUX_CODE", "3");
+            CarnetJarvitel.Inscrire(Message("conv-990004", "trier par date"), NatureDemande.Envie, "Une fonction nouvelle.");
+            var absent = await CarnetJarvitel.Accepter(new ActionCarnet("conv-990004", null));
+            exiger(absent.Message?.StartsWith("Autowin n'a pas reçu l'ordre") == true && Lire("conv-990004")?.Demande.Etat == EtatDemande.AAccorder &&
+                   Lire("conv-990004")!.Demande.Decisions.Last().Action == "Ordre non reçu par Autowin",
+                   "sans Autowin, l'envie acceptée reste à accorder, et le carnet dit pourquoi");
+            CarnetJarvitel.Inscrire(Message("conv-990005", "écran blanc"), NatureDemande.Bug, "Un écran cassé.");
+            exiger(await Attendre(() => Lire("conv-990005")?.Demande.Etat == EtatDemande.AAccorder),
+                   "un bug dont l'ordre n'est pas reçu attend qu'Amitel le relance");
+            Environment.SetEnvironmentVariable("FAUX_CODE", null);
+
+            // i. Le chat de bout en bout : la reponse classee d'Autowin inscrit l'envie avec la phrase de l'agent.
+            Environment.SetEnvironmentVariable("FAUX_SORTIE",
+                "Je regarde.\n[RIG]\nC'est transmis à l'équipe Amitel, qui décidera.\n[/RIG]\nJARVITEL_NATURE: envie\nJARVITEL_POURQUOI: Une préférence d'apparence.\n");
+            var r = await ChatJarvitel.Envoyer(new DemandeChat(null, "la police des onglets est moche", "Accueil", null, null));
+            var inscrite = Lire("conv-990006");
+            exiger(r is { Fil: "conv-990006", Texte: "C'est transmis à l'équipe Amitel, qui décidera.", Erreur: null } &&
+                   inscrite is { Demande: { Nature: NatureDemande.Envie, Etat: EtatDemande.AAccorder, Pourquoi: "Une préférence d'apparence." } } &&
+                   inscrite.Demande.Message.Texte == "la police des onglets est moche",
+                   "une envie dite dans le chat entre au carnet, l'agent lit seulement la réponse");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FAUX_SORTIE", null);
+            Environment.SetEnvironmentVariable("FAUX_CODE", null);
+            Environment.SetEnvironmentVariable("RIGV3_AUTOWIN", null);
+        }
+    }
+
+    private static string Git(string depot, params string[] arguments)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        info.ArgumentList.Add("-C");
+        info.ArgumentList.Add(depot);
+        foreach (var a in arguments) info.ArgumentList.Add(a);
+        using var p = System.Diagnostics.Process.Start(info)!;
+        var sortie = p.StandardOutput.ReadToEnd();
+        p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        if (p.ExitCode != 0) throw new InvalidOperationException("git " + string.Join(' ', arguments) + " : code " + p.ExitCode);
+        return sortie.Trim();
+    }
+
+    /// <summary>Un depot git garde des fichiers en lecture seule : ils sont rendus effacables avant.</summary>
+    private static void Effacer(string dossier)
+    {
+        if (!Directory.Exists(dossier)) return;
+        foreach (var f in Directory.EnumerateFiles(dossier, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        Directory.Delete(dossier, recursive: true);
     }
 }

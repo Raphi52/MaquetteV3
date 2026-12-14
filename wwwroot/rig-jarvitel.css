@@ -74,6 +74,23 @@
 
 .rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
+/* « Carnet », au bout de la barre, sur un poste d'Amitel seulement (Pont/CarnetJarvitel.cs) :
+   ouvre le carnet Jarvitel dans sa fenetre. Meme hauteur que le champ. */
+.rig-jarvitel__carnet {
+  flex: 0 0 auto;
+  height: 28px;
+  margin-left: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--rig-bord);
+  border-radius: 14px;
+  background: var(--rig-fond);
+  color: var(--rig-texte-2);
+  font: 13px / 1 var(--rig-font);
+  cursor: pointer;
+}
+.rig-jarvitel__carnet:hover { color: var(--rig-texte); border-color: var(--rig-focus); }
+.rig-jarvitel__carnet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+
 /* L'echange, accroche sous le champ, sur TOUTE sa largeur (demande du
    14/12/2026, conv-2544). Le cadre est celui des fenetres de RIG
    (.rig-impression : fond opaque, bord, ombre) ; il defile seul quand

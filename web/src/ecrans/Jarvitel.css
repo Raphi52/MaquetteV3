@@ -80,6 +80,16 @@
 .jv fieldset p { margin: 5px 0 12px; color: var(--rig-texte-2) }
 .jv textarea { margin-block: 5px; resize: vertical; min-height: 60px }
 .jv fieldset button { margin-left: auto }
+/* Demandes du chat (DemandesJarvitel.tsx) : ce qui a changé, commit par commit, et ses fichiers. */
+.jv .jv-discret { color: var(--rig-texte-2); margin-top: 4px }
+/* Deux boutons cote a cote (Refuser / Accepter, Garder / Confirmer) : seul le premier pousse a droite. */
+.jv fieldset button + button { margin-left: 0 }
+.jv code { font: 12px/1.45 var(--rig-font-mono); user-select: text }
+.jv-commits > li { border-top: 1px solid var(--rig-bord-faible); padding: 6px 0 }
+.jv-commits > li:first-child { border-top: 0 }
+.jv-commits .jv-ligne > span { color: inherit }
+.jv-commits ul { margin: 3px 0 0 16px; display: flex; flex-wrap: wrap; gap: 2px 14px }
+.jv-commits ul code { color: var(--rig-texte-2) }
 @media (max-width: 860px) {
   .jv kbd { display: none }
   .jv nav { gap: 4px; padding: 4px }

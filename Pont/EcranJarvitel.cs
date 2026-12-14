@@ -42,6 +42,20 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
     [JSInvokable("EcranJarvitel.Decider")]
     public static Task<VueJarvitel> Decider(DecisionJarvitel demande) => DeciderAsync(Session(), demande);
 
+    // Les demandes du chat Jarvitel (Pont/CarnetJarvitel.cs) : ce qui a ete demande, pourquoi, ce qui a change, et
+    // les gestes d'Amitel. Pas de session serveur : le carnet est un fichier du poste, et les commits sont lus dans git.
+    [JSInvokable("EcranJarvitel.Demandes")]
+    public static VueCarnet Demandes() => CarnetJarvitel.Lire();
+
+    [JSInvokable("EcranJarvitel.Accepter")]
+    public static Task<VueCarnet> Accepter(ActionCarnet action) => CarnetJarvitel.Accepter(action);
+
+    [JSInvokable("EcranJarvitel.Refuser")]
+    public static VueCarnet Refuser(ActionCarnet action) => CarnetJarvitel.Refuser(action);
+
+    [JSInvokable("EcranJarvitel.Annuler")]
+    public static VueCarnet Annuler(ActionCarnet action) => CarnetJarvitel.Annuler(action);
+
     public static Task<VueJarvitel> LireAsync(ClientServeur? client) =>
         Appeler(client, c => c.LireAsync<InterventionJarvitel[]>(DecisionJarvitel.Route));
 
@@ -50,7 +64,9 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
 
     private static async Task<VueJarvitel> Appeler(ClientServeur? client, Func<ClientServeur, Task<InterventionJarvitel[]>> appel)
     {
-        if (client?.Adresse.IsLoopback != true) return new("erreur", "Pilote local indisponible.", []);
+        // Hors pilote (application normale, ouverte par la barre Jarvitel) : seul le carnet du chat est montre.
+        if (client is null) return new("absent", null, []);
+        if (!client.Adresse.IsLoopback) return new("erreur", "Pilote local indisponible.", []);
         try { return new("serveur", null, await appel(client)); }
         catch (ErreurServeur e) when (e.CodeHttp is 401 or 403)
         { return new("refus", "Accès réservé à l’exploitation Amitel.", []); }

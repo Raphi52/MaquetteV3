@@ -22,6 +22,9 @@ function rendre() {
 
 const repondu = (texte: string, fil = 'conv-42'): ReponseChat => ({ fil, texte, enCours: false, erreur: null })
 
+/** Les appels du chat, sans la question « le carnet est-il sur ce poste ? » posee au montage de la barre. */
+const duChat = (appels: unknown[][]) => appels.filter(([nom]) => nom !== 'CarnetJarvitel.Disponible')
+
 /** Une promesse tenue a la main : Jarvitel « reflechit » tant qu'on ne la tient pas. */
 function enAttente<T>() {
   let tenir!: (v: T) => void
@@ -38,7 +41,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect((screen.getByRole('button', { name: 'Demander à Jarvitel' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.submit(saisie.form!)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(pont.appels).not.toHaveBeenCalled()
+    expect(duChat(pont.appels.mock.calls)).toEqual([])
   })
 
   it('une question : l\'ecran est capture AVANT l\'ouverture, la phrase part a Autowin et la reponse s\'affiche, sans formulaire', async () => {
@@ -53,7 +56,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     const log = screen.getByRole('log', { name: 'Échange avec Jarvitel' })
     expect(log.textContent).toContain('c\'est quoi l\'équivalent du XAFF ici ?')
     expect(log.textContent).toContain('Capture de votre écran jointe')
-    expect(pont.appels.mock.calls).toEqual([
+    expect(duChat(pont.appels.mock.calls)).toEqual([
       ['ChatJarvitel.Capturer'],
       ['ChatJarvitel.Envoyer', { fil: null, texte: 'c\'est quoi l\'équivalent du XAFF ici ?', ecran: 'Factures', codeEcran: 'PROC_FACTURE', capture: CAPTURE }],
     ])
@@ -154,5 +157,21 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     await screen.findByText('Oui.')
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('sur un poste d\'Amitel, « Carnet » ouvre le carnet Jarvitel sans deplacer la fenetre ; ailleurs, pas de bouton', async () => {
+    const pont = installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'CarnetJarvitel.Ouvrir': () => null })
+    const { geste } = rendre()
+    const carnet = await screen.findByRole('button', { name: 'Carnet' })
+    fireEvent.mouseDown(carnet)
+    fireEvent.click(carnet)
+    expect(geste).not.toHaveBeenCalled()
+    expect(pont.appels).toHaveBeenCalledWith('CarnetJarvitel.Ouvrir')
+    cleanup()
+    retirerFauxPont()
+    installerFauxPont({ 'CarnetJarvitel.Disponible': () => false })
+    rendre()
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByRole('button', { name: 'Carnet' })).toBeNull()
   })
 })

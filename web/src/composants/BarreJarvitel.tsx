@@ -2,7 +2,9 @@
 // sur TOUTE la largeur de la barre, d'ou l'agent ecrit a Jarvitel depuis n'importe quel ecran. Pleine largeur parce
 // qu'en bureau a distance plein ecran la barre de connexion RDP cache le haut-centre : le texte reste a gauche.
 // Jarvitel est un CHATBOT : Entree envoie la phrase a Autowin, qui repond (ChatJarvitel.tsx, Pont/ChatJarvitel.cs) ;
-// un defaut decrit dans le chat, Autowin le prend en charge lui-meme, sans rapport ni formulaire. Avant d'ouvrir
+// un bug ou une envie decrit dans le chat entre au CARNET JARVITEL, sans rapport ni formulaire : un bug y part en
+// correction, une envie y attend l'accord d'Amitel, et chaque modification s'y lit et s'y annule. Sur un poste d'Amitel
+// (Autowin installe), le bouton « Carnet » au bout de la barre l'ouvre dans sa fenetre (Pont/CarnetJarvitel.cs). Avant d'ouvrir
 // l'echange, la barre capture l'ecran tel que l'agent le voit : la capture part avec ses messages. L'echange se deplie
 // JUSTE DESSOUS, sur toute la largeur de la barre, sans voile : l'ecran ouvert reste utilisable. Ce champ est la SEULE
 // saisie (demande du 14/12/2026, conv-2544 : ni bouton « Jarvitel », ni second champ dans l'echange) : tant que
@@ -41,8 +43,16 @@ export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
   const [saisie, setSaisie] = useState('')
   const [echange, setEchange] = useState<Echange | null>(null)
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
+  const [carnet, setCarnet] = useState(false)
   const numero = useRef(0)
   const ouverture = useRef(false)
+
+  // Le carnet n'existe que sur un poste d'Amitel : la ou Autowin est installe.
+  useEffect(() => {
+    let vivant = true
+    appeler<boolean>('CarnetJarvitel.Disponible').then(oui => { if (vivant) setCarnet(oui === true) }, () => {})
+    return () => { vivant = false }
+  }, [])
   const ouvrir = async (premier: string) => {
     if (ouverture.current) return
     ouverture.current = true
@@ -89,6 +99,13 @@ export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
           </section>
         )}
       </div>
+      {carnet && (
+        <button type="button" className="rig-jarvitel__carnet" onMouseDown={arreter}
+                title="Carnet Jarvitel : ce qui a été demandé, ce qui a changé, et l’annuler"
+                onClick={() => { appeler('CarnetJarvitel.Ouvrir').catch(() => {}) }}>
+          Carnet
+        </button>
+      )}
     </div>
   )
 }

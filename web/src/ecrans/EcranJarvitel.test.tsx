@@ -154,3 +154,60 @@ it('affiche le chargement, l’erreur, le vide et efface les données après un 
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Accès refusé'))
   expect(screen.queryByText(/82GB-7D34/)).toBeNull()
 })
+
+// Les demandes du chat (Pont/CarnetJarvitel.cs) : hors pilote, l'écran ne montre qu'elles ; Amitel y voit ce qui a été
+// demandé, pourquoi, ce qui a changé (commits et fichiers), accepte ou refuse une envie, et annule une modification.
+const message = (fil: string, texte: string) =>
+  ({ fil, instant: '2026-12-14T09:49:00+01:00', ecran: 'Accueil', codeEcran: null, agent: 'FSI ADMINSINTES', greffe: 'RIG_DEV (3801)', texte, capture: 'c.png' })
+const envie = { demande: { message: message('conv-2543', 'tu peux mettre une meilleure police sur les onglets ?'), nature: 'Envie',
+  pourquoi: 'Un changement d’apparence souhaité.', etat: 'AAccorder', decisions: [], annulation: [] }, commits: [], annulations: [] }
+const commit = { sha: 'a'.repeat(40), court: '58308eb3', instant: '2026-12-14T10:04:03+01:00',
+  sujet: 'fix(onglets): police plus lisible (conv-2600)', fichiers: ['wwwroot/rig-accueil.css'] }
+const faite = { demande: { message: message('conv-2600', 'l’export sort 20 dossiers sur 48'), nature: 'Bug',
+  pourquoi: 'Un résultat faux.', etat: 'Lancee', annulation: [],
+  decisions: [{ instant: '2026-12-14T09:50:00+01:00', auteur: 'Jarvitel', action: 'Correction lancée (bug)', motif: null }] },
+  commits: [commit], annulations: [] }
+
+it('hors pilote, montre les demandes du chat : pourquoi, ce qui a changé, accepter et annuler', async () => {
+  let demandes: unknown[] = [envie, faite]
+  const pont = installerFauxPont({
+    'EcranJarvitel.Lire': () => ({ mode: 'absent', message: null, interventions: [] }),
+    'EcranJarvitel.Demandes': () => ({ message: null, demandes }),
+    'EcranJarvitel.Accepter': () => {
+      demandes = [{ ...envie, demande: { ...envie.demande, etat: 'Lancee' } }, faite]
+      return { message: 'Accordé : Autowin lance la modification.', demandes }
+    },
+    'EcranJarvitel.Annuler': () => {
+      demandes = [demandes[0], { ...faite, demande: { ...faite.demande, etat: 'Annulee' }, annulations: [{ ...commit, court: 'b1b2b3b4', sujet: 'Revert "fix(onglets)…"' }] }]
+      return { message: 'Annulé : 1 modification(s) défaite(s) dans le dépôt local.', demandes }
+    },
+  })
+  ouvrir()
+  await screen.findByRole('button', { name: /meilleure police/ })
+  expect(screen.queryByRole('button', { name: /Carnet des interventions/ })).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('button', { name: /À accorder/ }).textContent).toContain('1')
+  const article = screen.getByRole('article')
+  expect(article.textContent).toContain('En attente d’accord')
+  expect(article.textContent).toContain('Un changement d’apparence souhaité.')
+  expect(article.textContent).toContain('conv-2543')
+  expect(article.textContent).toContain('Rien : le code n’a pas été modifié.')
+  fireEvent.change(screen.getByLabelText(/Motif/), { target: { value: 'Validé par Raphaël' } })
+  fireEvent.click(bouton(/Accepter et lancer/))
+  expect(await screen.findByText('Accordé : Autowin lance la modification.')).toBeTruthy()
+  expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Accepter', { fil: 'conv-2543', motif: 'Validé par Raphaël' })
+  expect(screen.getByRole('article').textContent).toContain('Correction en cours')
+
+  fireEvent.click(screen.getByRole('button', { name: /export sort 20 dossiers/ }))
+  const detail = screen.getByRole('article')
+  expect(detail.textContent).toContain('Ce qui a changé (1)')
+  expect(detail.textContent).toContain('58308eb3')
+  expect(detail.textContent).toContain('wwwroot/rig-accueil.css')
+  fireEvent.click(bouton(/Annuler cette modification/))
+  expect(pont.appels).not.toHaveBeenCalledWith('EcranJarvitel.Annuler', expect.anything())
+  fireEvent.click(bouton(/Confirmer l’annulation/))
+  expect(await screen.findByText(/Annulé : 1 modification/)).toBeTruthy()
+  expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Annuler', { fil: 'conv-2600', motif: null })
+  expect(screen.getByRole('article').textContent).toContain('Annulé par')
+  expect(screen.queryByRole('button', { name: /Annuler cette modification/ })).toBeNull()
+})

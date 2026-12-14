@@ -755,6 +755,9 @@ public sealed class AccueilEtat
     /// du fichier de reglages : avec RIGV3_ETAT, ce sont ceux de la copie, jamais ceux de l'utilisateur.</summary>
     public static string DossierPiecesJointes => PiecesJointes.DossierPour(Chemin);
 
+    /// <summary>Le dossier du fichier de reglages : avec RIGV3_ETAT, celui de la copie (Pont/CarnetJarvitel.cs y tient son carnet).</summary>
+    public static string DossierReglages => Path.GetDirectoryName(Path.GetFullPath(Chemin))!;
+
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public static AccueilEtat Charger() => LireFichier() ?? new AccueilEtat();
