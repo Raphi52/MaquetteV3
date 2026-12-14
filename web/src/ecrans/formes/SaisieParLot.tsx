@@ -203,6 +203,13 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     const e: Record<string, string> = {}
     const allegee = decision || reprend(r)
     for (const x of parLigne) {
+      // Un champ masque par sa case (visibleSi : la case de son etape, commune ou de la ligne) ne se controle pas, comme dans la saisie
+      // unitaire (controlerSections, commun.tsx). fix-ok: mesure sur le bureau cache (lot 56, 12/12/2026) -- une MB1 de capital par lot
+      // refusait chaque ligne « « Nouvelle dénomination » est obligatoire. » sans la case DENO cochee (SaisieParLot.test, rouge puis vert).
+      if (x.champ.visibleSi) {
+        const commande = cleChamp(x.etape.titre, x.champ.visibleSi)
+        if ((r.valeurs[commande] ?? communes[commande] ?? '') !== 'oui') continue
+      }
       const m = controleChamp(allegee ? { ...x.champ, obligatoire: false } : x.champ, r.valeurs[x.cle] ?? '')
       if (m) e[x.cle] = m
     }

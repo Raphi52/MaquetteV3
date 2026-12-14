@@ -134,11 +134,20 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // facture, Kbis (deux lignes) et certificat de depot d'actes.
                 Marche("Éditions", "À la validation, la formalité met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (un pour le dossier, quatre pour le client) et le certificat de dépôt des actes. Le service d'édition de RIG v2 les produit. Cochez « Sans … » pour en retirer une. L'annonce BODACC de la création est posée pour le flux BODACC de RIG v2.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt")),
+                // RM0 « passage CFE » (lot 56, 14/12/2026) : PASSAGE_CFE et INFO_CFE d'une demande du guichet, écrits par PassageCfeV2.cs ; champs au mot près.
+                Marche("Passage CFE", "Une demande déposée au guichet du greffe passe au centre de formalités (étape RM0 de RIG v2) ; une demande du guichet unique (INPI) arrive avec son passage : laissez l'étape vide. Centre vide : pas de passage CFE. « Greffe » : le greffe est le centre ; la liasse (M0 pour une création, M2 pour un transfert, d'office) reçoit un numéro de liaison et part en EDI (cochez « Sans transmission EDI » sinon) ; le signataire est le représentant légal (le premier dirigeant), le mandataire (le client facturé) ou une autre personne dont vous saisissez le nom ; avec la transmission EDI, l'adresse de correspondance (le siège, le premier dirigeant ou le mandataire) est obligatoire. « Chambre de commerce » ou « Chambre des métiers » : ce centre transmet lui-même la liasse, sans signataire ni correspondance. La liasse XML est produite par RIG v2.", false,
+                    Champ.Liste("Centre de formalités", "Greffe", "Chambre de commerce", "Chambre des métiers"),
+                    Champ.Liste("Type de liasse", "M0 — création d'entreprise", "M2 — modification d'entreprise"),
+                    Champ.Case("Passage direct (article 3)"), Champ.Case("Sans transmission EDI"),
+                    Champ.Liste("Signataire", "Représentant légal", "Le mandataire", "Autre signataire"), "Nom du signataire", "Lieu de signature",
+                    Champ.Liste("Correspondance", "Siège", "Premier dirigeant", "Le mandataire")),
                 // 5RCR_1 « élément attendu, motif et avis » et GNOVALID « à rejeter, réserver ou attendre » (les boutons Rejeter, Retourner,
                 // Attendre de RIG v2 : ULT_1ACTREPR.cls) ; 9RMJ21 « rejet attendre formalité » écrit la décision (ReclamationRefusV2.cs).
-                Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client ». Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
+                Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client » ; cochez « Copie de la lettre au CFE » pour en poser la copie au centre de formalités. Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
                     Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
-                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
+                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"),
+                    // Lot 56 : la copie de la lettre de refus au CFE (ARECLARET_32/33/34_IMP), au choix de l'agent (EcrivainImmatriculation.ChampCopieCfe).
+                    Champ.Case("Copie de la lettre au CFE")),
             ],
             Lignes =
             [
@@ -146,9 +155,9 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Ligne("Bêta Négoce SARL", "Demande D2633700002 · SIREN et forme saisis", "Guichet", "EnCours", 0, 1, 2),
                 Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
                 Ligne("Delta Voyages SAS J00261778740", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
-                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 12),
+                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 13),
                 Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
-                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 12),
+                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 13),
                 Ligne("Thêta Transfert SAS J00261760412", "Guichet unique · transfert, immatriculée le 13/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
             ],
         },
@@ -384,6 +393,10 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Dénomination", "Cochez « Modification de la dénomination (DENO) », puis la nouvelle dénomination de la société, telle que l'acte la donne : elle est obligatoire, doit changer, et tient en 512 caractères. L'ancienne est gardée au dossier ; la fiche de l'entreprise prend la nouvelle, que l'annonce BODACC publie. Des actes sont déposés.", false,
                     Champ.Case("Modification de la dénomination (DENO)"),
                     Champ.Texte("Nouvelle dénomination").Requis() with { VisibleSi = "Modification de la dénomination (DENO)" }),
+                // 2RACT « actes déposés » (lot 56, 12/12/2026) : les pièces du dépôt d'actes (ACTE_DEPOSE), une ligne de grille chacune ; colonnes au mot
+                // près d'EcrivainModificationRcs (ColonnePiece, ColonneDateActe).
+                Marche("Actes déposés", "Les pièces déposées avec la modification, une ligne chacune : l'abrégé de la pièce dans RIG v2 (STMJ statuts mis à jour, AGE procès-verbal d'assemblée générale extraordinaire, AGO ordinaire, DASU décision de l'associé unique, DGER décision de gérance…) et, s'il est daté, la date de l'acte (jj/mm/aaaa). Elles se déposent seulement quand un évènement coché est objet d'un dépôt d'actes (pas l'adresse d'un dirigeant ni la cessation seules).", false,
+                    Champ.ListeEditable("Actes déposés", "Pièce", "Date de l'acte")),
                 // RCSMOPMP22 « Facturation sur modification PM principale » : écrite par FacturationV2.cs (lot 3).
                 Marche("Facturation", "Une modification est toujours facturée au client choisi (son abrégé). Articles : « Vérifier » les calcule comme RIG v2 (modification d'une personne morale, inscription modificative, taxe BODACC si l'annonce est publiée, dépôt des actes si un évènement en dépose : pas pour l'adresse d'un dirigeant ni la cessation seules) et les pose ici, modifiables avant « Valider ». Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur ; sans mode, la facture reste due au compte du client.", true,
                     Champ.Requis("Client à facturer"), "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
@@ -392,19 +405,28 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Éditions", "À la validation, la modification met dans la file des éditions de RIG v2 : la lettre d'envoi de la formalité, la facture, l'extrait Kbis (trois exemplaires) et, si des actes sont déposés, le certificat de dépôt des actes. L'annonce BODACC de la modification est posée pour le flux BODACC de RIG v2 (pas pour l'adresse d'un dirigeant seule). Cochez « Sans … » pour en retirer une. Comme RIG v2, la société décide elle-même de son annonce, quelle que soit la case « Sans annonce BODACC » : jamais d'annonce pour une société que le registre ne publie pas ; pour une société dispensée (associé unique dirigeant), une annonce seulement si un évènement saisi est publié pour un associé unique. « Vérifier » le dit.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans Kbis"), Champ.Case("Sans certificat de dépôt"),
                     Champ.Case("Sans annonce BODACC")),
+                // RM0 « passage CFE » (lot 56, 14/12/2026) : PASSAGE_CFE et INFO_CFE d'une demande du guichet, écrits par PassageCfeV2.cs ; champs au mot près.
+                Marche("Passage CFE", "Une demande déposée au guichet du greffe passe au centre de formalités (étape RM0 de RIG v2) ; une demande du guichet unique (INPI) arrive avec son passage : laissez l'étape vide. Centre vide : pas de passage CFE. « Greffe » : le greffe est le centre ; la liasse (M2 d'office, M3 ou M3RL pour les dirigeants) reçoit un numéro de liaison et part en EDI (cochez « Sans transmission EDI » sinon) ; le signataire est le représentant légal (le premier dirigeant), le mandataire (le client facturé) ou une autre personne dont vous saisissez le nom ; avec la transmission EDI, l'adresse de correspondance (le siège, le premier dirigeant ou le mandataire) est obligatoire. « Chambre de commerce » ou « Chambre des métiers » : ce centre transmet lui-même la liasse, sans signataire ni correspondance. La liasse XML est produite par RIG v2.", false,
+                    Champ.Liste("Centre de formalités", "Greffe", "Chambre de commerce", "Chambre des métiers"),
+                    Champ.Liste("Type de liasse", "M2 — modification d'entreprise", "M3 — modification des dirigeants", "M3RL — modification des gérants"),
+                    Champ.Case("Passage direct (article 3)"), Champ.Case("Sans transmission EDI"),
+                    Champ.Liste("Signataire", "Représentant légal", "Le mandataire", "Autre signataire"), "Nom du signataire", "Lieu de signature",
+                    Champ.Liste("Correspondance", "Siège", "Premier dirigeant", "Le mandataire")),
                 // 5RCR_1 « éléments attendus, avis de rejet » et 9RMJ21 « traiter décision rejet attendre formalité », REJETRCS et RCSMOPMR22.
-                Marche("Réclamation ou refus", "Décision vide : la modification est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe) est obligatoire, la modification n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client ». Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse.", false,
+                Marche("Réclamation ou refus", "Décision vide : la modification est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe) est obligatoire, la modification n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client » ; cochez « Copie de la lettre au CFE » pour en poser la copie au centre de formalités. Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse.", false,
                     Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), Champ.Date("Date de réception"),
-                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
+                    Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"),
+                    // Lot 56 : la copie de la lettre de refus au CFE (ARECLARET_32/33/34_IMP), au choix de l'agent (EcrivainImmatriculation.ChampCopieCfe ; 739 refus MB1 de RIG_DEV la portent).
+                    Champ.Case("Copie de la lettre au CFE")),
             ],
             Lignes =
             [
                 Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
                 Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
-                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 10),
-                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 12),
-                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 12),
-                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 10),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 11),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 14),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 14),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 11),
             ],
         },
     ];

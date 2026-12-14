@@ -140,10 +140,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LE PASSAGE CFE (lot 56, 12/12/2026) : une demande de l'INPI (3 577 des 3 582 B1_C recues depuis 2025) arrive avec son passage CFE, pose par le
 /// flux a l'arrivee (PASSAGE_CFE « J », liasse M0, numero de liaison J..., lie a l'action : ACTION_RCS.ACTRC_ID_PSSCF = rec.ActionRegistre.IdPassageCfe) ;
 /// la validation reprend cette action sans toucher au lien. Mesure sur la copie de dev le 12/12/2026 : 2 327 des 5 739 actions en ont un.
-/// NON REPRIS (nommes, le message du geste les repete) : le passage CFE d'une demande du GUICHET (etapes RM0 : la liasse CFE M0/M2 de RIG v2, ses
-/// INFO_CFE -- signataire, regime fiscal, correspondance -- et son PASSAGE_CFE « G » a emettre en EDI ; leurs ULT sont configurees en base, pas
-/// dans la source) ; les numeros de piece d'identite des dirigeants et des representants ; au refus, la copie CFE de la notification
-/// (ARECLARET_34_IMP, rang 6 : 1 refus sur 158 dans RIG_DEV, sa regle n'est pas lue).
+/// LE PASSAGE CFE D'UNE DEMANDE DU GUICHET (lot 56, 14/12/2026) : l'etape « Passage CFE » (RM0 de RIG v2) ecrit le PASSAGE_CFE « G » (liasse M0
+/// d'une creation, M2 d'un transfert), son numero de liaison et son INFO_CFE (signataire, qualite, lieu, correspondance), ou le passage par un
+/// autre centre (« C », « M ») : PassageCfeV2.cs, qui cite ULT_0CONDRM0.cls, ULT_COPIADRSIG.cls et PassageCfe.cs:157-171.
+/// NON REPRIS (nommes, le message du geste les repete) : la liasse CFE XML d'un passage du guichet (CFE_LIASSE_XML, generee dans le poste par
+/// l'etape d'emission de RIG v2 : PassageCfeV2, NON REPRIS) ; les numeros de piece d'identite des dirigeants et des representants.
+/// LA COPIE CFE DE LA LETTRE DE REFUS (lot 56) : la case « Copie de la lettre au CFE » (ChampCopieCfe ; 1 refus de B1_C sur 158 dans RIG_DEV).
 /// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
 /// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
 /// Lu dans les sources RIG v2 : la regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant identifie comme une formalite
@@ -246,6 +248,22 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     internal const string ChampDateEffet = "Date d'effet", ChampBeneficiaires = "Bénéficiaires", ChampLettreRefus = "Lettre de refus",
                           LettreNonRegularisee = "Réclamation non régularisée", LettreNonConformite = "Non-conformité",
                           LettreDemandeClient = "Demande du client";
+
+    /// <summary>LA COPIE CFE DE LA LETTRE DE REFUS (lot 56, 12/12/2026) : la notification de refus en copie au centre de formalités
+    /// (MODELE_LI_EDITION ARECRET32, 33, 34 : « Notification de refus - copie CFE - … »), posée juste après la lettre, au rang suivant, à la même
+    /// imprimante (RIG_DEV, refus D2530901341 : ARECLARET_23_IMP rang 1 puis ARECLARET_33_IMP rang 2, un exemplaire, non différé). Ce que RIG_DEV
+    /// en montre depuis 2025 (rigdev-lot56-b.txt, Q5b) : MB1, lettre 23 en INPI 739 avec copie et 324 sans, lettre 24 30 avec et 57 sans, lettre
+    /// 22 jamais ; B1_C 1 refus sur 158. La règle qui la coche n'est pas dans la source de RIG v2 (lignes d'édition du moteur, configurées en
+    /// base) : l'agent la choisit ici, décochée par défaut.</summary>
+    internal const string ChampCopieCfe = "Copie de la lettre au CFE";
+
+    /// <summary>La copie CFE de chaque lettre de refus et son rang (le rang de la lettre plus un ; 32 au rang 4 est déduit, RIG_DEV n'en a pas).</summary>
+    internal static (string Code, short Rang) CopieCfe(string lettre) => lettre switch
+    {
+        LettreNonRegularisee => ("ARECLARET_33_IMP", 2),
+        LettreDemandeClient => ("ARECLARET_32_IMP", 4),
+        _ => ("ARECLARET_34_IMP", 6),
+    };
 
     internal const string ChampDemande = "N° de la demande", ChampArrivee = "Date d'arrivée", ChampSiren = "SIREN", ChampImmat = "Date d'immatriculation",
                           ChampDenomination = "Dénomination", ChampSigle = "Sigle", ChampNomCommercial = "Nom commercial", ChampForme = "Forme juridique",
@@ -376,7 +394,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
         .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis, SansCertificat]),
         .. ReclamationRefusV2.Saisies,
-        GesteEcran.Cle(EtapeReclamation, ChampLettreRefus),
+        GesteEcran.Cle(EtapeReclamation, ChampLettreRefus), GesteEcran.Cle(EtapeReclamation, ChampCopieCfe),
+        .. PassageCfeV2.Saisies,
     ];
 
     /// <summary>Le type de l'evenement attendu d'une formalite reclamee, refusee ou mise en attente : RINFO, la valeur d'office du moteur
@@ -388,7 +407,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     // PROC_IMMAT n'est pas dans D:\RigApplication\Source, et aucun appel de régénération du Kbis n'y est une formalité d'immatriculation) ;
     // elle sort de la liste des « non repris » et passe en « à qualifier » (lot 11). Le message du jeu PROC_IMMAT suit.
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
-    internal const string NonRepris = "Non repris par la V3 : le passage CFE d'une demande du guichet, " +
+    internal const string NonRepris = "Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet, que le générateur de RIG v2 produit ; " +
                                       "les pièces d'identité des dirigeants et des représentants.";
     /// <summary>Ce qu'un transfert ajoute aux « non repris » (voir LA NOTIFICATION AU GREFFE D'ORIGINE).</summary>
     internal const string NonReprisTransfert = "Pour un transfert, non repris : la notification XML au greffe d'origine (v2.NOTIFICATION_RCS_XML, " +
@@ -500,12 +519,17 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         // transfert etait donc refusee en rouge (MessageDecisionTransfert) ; le code de la formalite est desormais passe.
         if (ReclamationRefusV2.Decision(geste).Length > 0)
         {
+            if (PassageCfeV2.Rempli(geste))
+                return IssueGeste.Refuser(IssueGeste.Champ(PassageCfeV2.Etape, PassageCfeV2.ChampCentre, PassageCfeV2.SansValidation));
             var nomDecision = Saisi(geste, EtapeEntreprise, ChampDenomination) is { Length: > 0 } saisie ? saisie : demande is null ? "" : NomSansLiaison(demande);
             return await DeciderAsync(geste, demande, formalite, nomDecision, (EtapeEntreprise, ChampDenomination), $"PM {nomDecision}", ct);
         }
         if (Saisi(geste, EtapeReclamation, ChampLettreRefus).Length > 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus,
                 $"La lettre de refus ne sert qu'à un refus : choisissez « {ReclamationRefusV2.Refuser} », ou videz-la pour valider la formalité."));
+        if (Coche(Saisi(geste, EtapeReclamation, ChampCopieCfe)))
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampCopieCfe,
+                $"La copie au CFE accompagne la lettre d'un refus : choisissez « {ReclamationRefusV2.Refuser} », ou décochez-la pour valider la formalité."));
         if (demande is not null) reprises = await RepriseAsync(geste, demande, ct);
         // Une B1_T reprend sa case « transfert » ; une B1_C qui la coche est refusée (c'est une création, sa case n'a pas de sens).
         if (demande?.Code is CodeTransfert or CodeTransformation) reprises[GesteEcran.Cle(EtapeTransfert, ChampTransfert)] = "true";
@@ -877,6 +901,11 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         var cloture = LireDate(EtapeExercice, ChampCloture, true);
         if (cloture is { } cl && debut is { } db && cl <= db)
             Rouge(EtapeExercice, ChampCloture, "La clôture du premier exercice doit suivre la date de début d'activité.");
+
+        // Le passage CFE d'une demande du guichet (etape RM0 : PassageCfeV2), controle avant toute ecriture : liasse M0 d'une creation, M2 d'un
+        // transfert ou d'une transformation (les B1_C et B1_T du guichet de la copie de RIG_DEV).
+        var passageCfe = await PassageCfeV2.LireAsync(geste, demande?.Numero ?? "", demande?.Inpi ?? false, demande?.IdAction,
+                                                      transfert ? ["M2"] : ["M0"], transfert ? "M2" : "M0", erreurs, ct);
 
         // 7. Le client a facturer (etape « Sélection du client » de RIG v2, obligatoire pour une immatriculation).
         if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
@@ -1390,6 +1419,14 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         if (facture is null) return IssueGeste.Refuser(refusFacture!);
         if (demande.Etat == "N" && evenementEnAttente is { } evenementReclame)
             await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
+        // Le passage CFE (RM0), relie a l'action ; « Le mandataire » est le client facture (ULT_COPIADRSIG.cls:154-189).
+        string? comptePassage = null;
+        if (passageCfe is not null)
+        {
+            var (ecrit, refusPassage) = await PassageCfeV2.EcrireAsync(geste, passageCfe, demande.Id, idAction, idDossier, denomination, facture.Facture.Client, ct);
+            if (ecrit is null) return IssueGeste.Refuser(IssueGeste.Champ(PassageCfeV2.Etape, PassageCfeV2.ChampCentre, refusPassage!));
+            comptePassage = ecrit;
+        }
         var editions = new List<string>();
         foreach (var (code, ordreEdition, nombre, sceau, bac, sans, libelle) in Editions(donneesTransfert is not null, transformation))
             if (!Coche(Saisi(geste, EditionsRcsV2.Etape, sans)))
@@ -1430,7 +1467,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                       (declareBe ? $", {beneficiaires.Count} bénéficiaire{(beneficiaires.Count > 1 ? "s" : "")} effectif{(beneficiaires.Count > 1 ? "s" : "")} " +
                                    $"(arrivée {arriveeBe}, inscription {chronoBe})" : "") +
                       $" ; {facture.Message()} ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))} ; " +
-                      $"{BodaccV2.Message(annonceEcrite)}. {NonRepris}" + (transfert ? " " + NonReprisTransfert : "") +
+                      $"{BodaccV2.Message(annonceEcrite)}{(comptePassage is null ? "" : $" ; {comptePassage}")}. {NonRepris}" + (transfert ? " " + NonReprisTransfert : "") +
                       (transformation ? " " + NonReprisTransformation : "");
         if (avertissements.Count > 0) message += " Attention : " + string.Join(" ", avertissements);
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
@@ -1488,6 +1525,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         // réclamation (94 sur 94), « non-conformité (direct) » (24) jamais (7 sur 7), « demande du client » (22) l'une ou l'autre (49 et 8).
         var lettre = S(EtapeReclamation, ChampLettreRefus);
         var sansLettreRefus = Coche(S(EditionsRcsV2.Etape, SansLettre));
+        // La copie CFE de la lettre (ChampCopieCfe) : seulement avec la lettre d'un refus.
+        var copieCfe = Coche(S(EtapeReclamation, ChampCopieCfe));
+        if (copieCfe && (!refus || sansLettreRefus))
+            erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampCopieCfe, refus
+                ? $"La copie au CFE est celle de la lettre de refus : décochez « {SansLettre} » à l'étape « {EditionsRcsV2.Etape} », ou décochez la copie."
+                : $"La copie au CFE accompagne la lettre d'un refus : décochez-la pour « {decision} »."));
         if (!refus && lettre.Length > 0)
             erreurs.Add(IssueGeste.Champ(EtapeReclamation, ChampLettreRefus, $"La lettre de refus ne sert qu'à un refus : videz-la pour « {decision} »."));
         else if (refus && !sansLettreRefus)
@@ -1644,6 +1687,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 };
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, codeLettre, rangLettre, null, "sceau-et-signature", ct, rectoVerso: true);
                 editions.Add("lettre de refus");
+                if (Coche(S(EtapeReclamation, ChampCopieCfe)))
+                {
+                    var (codeCopie, rangCopie) = CopieCfe(lettre!);
+                    await LignesEditionV2.AjouterAsync(geste, demande.Id, codeCopie, rangCopie, null, "sceau-et-signature", ct, rectoVerso: true);
+                    editions.Add("copie de la lettre de refus au CFE");
+                }
             }
             if (!Coche(S(EditionsRcsV2.Etape, SansFacture)))
             {
@@ -1673,13 +1722,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                       $", motif {motif!.Code} : {motif.Texte}" +
                       (facture is not null ? $" ; {facture.Message()}" : " ; non facturée à sa saisie (frais facturés avec le refus ou la validation qui suit)") +
                       $" ; éditions mises dans la file : {(editions.Count == 0 ? "aucune" : string.Join(", ", editions))}." +
-                      (demande.Inpi || refus
-                          ? " Non repris par la V3 : " + string.Join(", ", new[]
-                          {
-                              demande.Inpi ? "la réponse au guichet unique (INPI)" : null,
-                              refus ? "la copie CFE de la notification de refus" : null,
-                          }.OfType<string>()) + "."
-                          : "");
+                      // La réponse au guichet unique d'une demande de l'INPI (lettre de réclamation ARECLAREJ, ou lettre de refus ARECLARET et
+                      // facture) : le service EDI de RIG v2 la construit des lignes d'édition posées ici (EdiInpiFormalite.GetLignesEditionAExtraire,
+                      // EdiInpiFormalite.cs:47-75), comme après une décision de RIG v2.
+                      "";
         return IssueGeste.Ecrit(message, [demande.Id.ToString(CultureInfo.InvariantCulture)],
         [
             new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de l'immatriculation de {denomination}",

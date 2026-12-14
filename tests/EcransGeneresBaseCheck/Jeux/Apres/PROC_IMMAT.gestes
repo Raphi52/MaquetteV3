@@ -220,12 +220,8 @@ resultat: refuse
 message: Ligne 1 : un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (mode « personne morale »).
 erreur: Bénéficiaires effectifs › Bénéficiaires = Ligne 1 : un bénéficiaire effectif est une personne physique (RIG v2 n'en inscrit aucune personne morale). Déclarez la personne physique qui contrôle la société, et la part que cette société lui fait détenir dans « Modalités de détention » (mode « personne morale »).
 ---
-# F. Le fait (le jumeau des refus A a H) : une société dont les deux dirigeants sont des personnes morales, la première avec son représentant
-#    permanent, la seconde sans ; deux bénéficiaires personnes physiques, MARTIN (60 %, tout par des personnes morales : 30 % en pleine propriété,
-#    30 % du capital et 20 % des votes en nue-propriété, 10 % des votes en usufruit -- le profil de D2607501218 et D2607000842 de RIG_DEV) et DUPONT
-#    (40 % : 30 % par des personnes morales en pleine propriété, la saisie « bénéficiaire N ; % ; % », 4 % en indivision, 2 % en nue-propriété
-#    directe, et 4 % en pleine propriété directe, le reste). Ce que RIG v2 écrit pour une B1_C validée (relevé RIG_DEV du 09/12/2026, 7016378 : DIRIGEANT sans SIREN,
-#    DIRIGEANT_PM en code AS, sans représentant) ; les rangs : les personnes morales sont les rangs 1 et 2 (aucun dirigeant personne physique).
+# I. (lot 56, 14/12/2026) Le passage CFE par le greffe sans signataire : rouge sur « Signataire » (ULT_COPIADRSIG.cls : représentant légal,
+#    mandataire ou autre personne). Rien n'est écrit. Jumeau : bloc F, signé par le représentant légal recopié.
 geste: Creer
 valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 111 001 202
@@ -249,12 +245,58 @@ valeur: Premier exercice › Date de clôture = 2027-09-30
 valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
 valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Civilité": "MR", "Nom": "MARTIN", "Prénoms": "Paul", "Date de naissance": "1975-04-04", "Lieu de naissance": "GRENOBLE", "Département de naissance": "38", "Nationalité": "FRA", "Voie": "4 rue des Fleurs", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "60", "% des droits de vote": "60"}, {"Civilité": "MR", "Nom": "DUPONT", "Prénoms": "Jean", "Date de naissance": "1980-03-03", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "1 rue du Lac", "Code postal": "69001", "Commune": "Lyon", "% du capital": "40", "% des droits de vote": "40"}]
 valeur: Bénéficiaires effectifs › Modalités de détention = [{"Bénéficiaire n°": "1", "Mode": "personne morale", "% du capital": "30", "% des droits de vote": "30"}, {"Bénéficiaire n°": "1", "Mode": "personne morale", "Nature": "nue-propriété", "% du capital": "30", "% des droits de vote": "20"}, {"Bénéficiaire n°": "1", "Mode": "personne morale", "Nature": "usufruit", "% des droits de vote": "10"}, {"Bénéficiaire n°": "2", "Mode": "personne morale", "% du capital": "30", "% des droits de vote": "30"}, {"Bénéficiaire n°": "2", "Mode": "indivision", "% du capital": "4", "% des droits de vote": "4"}, {"Bénéficiaire n°": "2", "Mode": "directe", "Nature": "nue-propriété", "% du capital": "2", "% des droits de vote": "2"}]
+valeur: Passage CFE › Centre de formalités = Greffe
+valeur: Passage CFE › Correspondance = Premier dirigeant
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Passage CFE › Signataire » est obligatoire. Pour le greffe : Représentant légal, Le mandataire ou Autre signataire.
+erreur: Passage CFE › Signataire = « Passage CFE › Signataire » est obligatoire. Pour le greffe : Représentant légal, Le mandataire ou Autre signataire.
+---
+# F. Le fait (le jumeau des refus A a H) : une société dont les deux dirigeants sont des personnes morales, la première avec son représentant
+#    permanent, la seconde sans ; deux bénéficiaires personnes physiques, MARTIN (60 %, tout par des personnes morales : 30 % en pleine propriété,
+#    30 % du capital et 20 % des votes en nue-propriété, 10 % des votes en usufruit -- le profil de D2607501218 et D2607000842 de RIG_DEV) et DUPONT
+#    (40 % : 30 % par des personnes morales en pleine propriété, la saisie « bénéficiaire N ; % ; % », 4 % en indivision, 2 % en nue-propriété
+#    directe, et 4 % en pleine propriété directe, le reste). Ce que RIG v2 écrit pour une B1_C validée (relevé RIG_DEV du 09/12/2026, 7016378 : DIRIGEANT sans SIREN,
+#    DIRIGEANT_PM en code AS, sans représentant) ; les rangs : les personnes morales sont les rangs 1 et 2 (aucun dirigeant personne physique).
+# Lot 56 (14/12/2026) : son PASSAGE CFE par le greffe (RM0, PassageCfeV2.cs), liasse M0 d'office (les B1_C du guichet de la copie de
+#    RIG_DEV : M0, « G ») ; signé par le représentant légal recopié, le premier dirigeant -- la personne morale IMMAT12 HOLDING BETA, sa
+#    dénomination (ULT_COPIADRSIG.cls:122-125) et son siège --, la correspondance au premier dirigeant : même nom, même adresse.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 111 001 202
+valeur: Entreprise › Dénomination = IMMAT12 HOLDING ALPHA
+valeur: Entreprise › Forme juridique = SAS
+valeur: Entreprise › Capital = 5000
+valeur: Siège et établissement › N° de voie = 7
+valeur: Siège et établissement › Type de voie = R
+valeur: Siège et établissement › Voie = des Alpes
+valeur: Siège et établissement › Code postal = 38000
+valeur: Siège et établissement › Commune = Grenoble
+valeur: Siège et établissement › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Activité de holding.
+valeur: Activité › Code NAF = 6420Z
+valeur: Dirigeants › Dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "IMMAT12 HOLDING BETA", "Forme juridique": "AS", "SIREN": "111 001 210", "Siège — voie": "4 rue des Fleurs", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}, {"Fonction": "DG", "Dénomination": "IMMAT12 GAMMA", "Forme juridique": "RL", "Siège — voie": "9 cours Vitton", "Siège — code postal": "69006", "Siège — commune": "Lyon"}]
+valeur: Dirigeants › Représentants permanents = [{"Dirigeant personne morale n°": "1", "Civilité": "MR", "Nom": "LEMAIRE", "Prénoms": "Paul Henri", "Date de naissance": "1969-06-17", "Lieu de naissance": "PARIS", "Nationalité": "FRA", "Domicile — voie": "12 avenue Verte", "Domicile — code postal": "69003", "Domicile — commune": "Lyon"}]
+valeur: Actes déposés › Date des statuts = 2026-11-23
+valeur: Actes déposés › Date de l'attestation de dépôt des fonds = 2026-11-16
+valeur: Actes déposés › Date de la liste des souscripteurs = 2026-11-23
+valeur: Premier exercice › Date de clôture = 2027-09-30
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-23
+valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Civilité": "MR", "Nom": "MARTIN", "Prénoms": "Paul", "Date de naissance": "1975-04-04", "Lieu de naissance": "GRENOBLE", "Département de naissance": "38", "Nationalité": "FRA", "Voie": "4 rue des Fleurs", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "60", "% des droits de vote": "60"}, {"Civilité": "MR", "Nom": "DUPONT", "Prénoms": "Jean", "Date de naissance": "1980-03-03", "Lieu de naissance": "LYON", "Département de naissance": "69", "Nationalité": "FRA", "Voie": "1 rue du Lac", "Code postal": "69001", "Commune": "Lyon", "% du capital": "40", "% des droits de vote": "40"}]
+valeur: Bénéficiaires effectifs › Modalités de détention = [{"Bénéficiaire n°": "1", "Mode": "personne morale", "% du capital": "30", "% des droits de vote": "30"}, {"Bénéficiaire n°": "1", "Mode": "personne morale", "Nature": "nue-propriété", "% du capital": "30", "% des droits de vote": "20"}, {"Bénéficiaire n°": "1", "Mode": "personne morale", "Nature": "usufruit", "% des droits de vote": "10"}, {"Bénéficiaire n°": "2", "Mode": "personne morale", "% du capital": "30", "% des droits de vote": "30"}, {"Bénéficiaire n°": "2", "Mode": "indivision", "% du capital": "4", "% des droits de vote": "4"}, {"Bénéficiaire n°": "2", "Mode": "directe", "Nature": "nue-propriété", "% du capital": "2", "% des droits de vote": "2"}]
+valeur: Passage CFE › Centre de formalités = Greffe
+valeur: Passage CFE › Signataire = Représentant légal
+valeur: Passage CFE › Lieu de signature = Grenoble
+valeur: Passage CFE › Correspondance = Premier dirigeant
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Immatriculation enregistrée dans la base du greffe : dossier 2026 B
 contient: IMMAT12 HOLDING ALPHA (SIREN 111 001 202)
 contient: 2 dirigeants dont 2 personnes morales (représentant permanent : MR LEMAIRE Paul Henri)
 contient: 2 bénéficiaires effectifs
+contient: ; passage CFE greffe (liasse M0, liaison G9201
+contient: à émettre en EDI, signé par IMMAT12 HOLDING BETA (Représentant légal)). Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet
+controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', CAST(p.PSSGC_EMISSION_EDI AS int), '|', CAST(p.PSSGC_DIRECT AS int), '|', CASE WHEN p.PSSGC_NUM_LIAISON = dm.DMND_NUM_LIAISON AND p.PSSGC_NUM_LIAISON LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.PSSGC_NUM_LIAISON, 'null') END, '|', f.INFCF_SIGNATAIRE, '|', f.INFCF_QUALITE_SIGNATAIRE, '|', f.INFCF_LIEU_SIGNATURE, '|', CAST(f.INFCF_REPRSENTANT_LEGAL AS int), CAST(f.INFCF_MANDATAIRE AS int), CAST(f.INFCF_AUTRE_PERSONNE AS int), '|', f.INFCF_DENOMINATION_CORRESPONDANCE, '|', CASE WHEN f.INFCF_ID_ADRBS_SIGNATAIRE IS NULL THEN 'adresse manquante' WHEN f.INFCF_ID_ADRBS_SIGNATAIRE = f.INFCF_ID_ADRBS_CORRESPONDANCE THEN 'meme adresse' ELSE 'autre adresse' END, '|', sg.Localite) FROM rec.DossierRcs AS d JOIN rec.ActionRegistre AS a ON a.IdDossier = d.Id AND a.IdPassageCfe IS NOT NULL JOIN v2.DEMANDE AS dm ON dm.DMND_ID_ACTRC = a.Id JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF JOIN rec.Adresse AS sg ON sg.Id = f.INFCF_ID_ADRBS_SIGNATAIRE WHERE d.Siren = '111001202' => G|0|M0|1|0|liaison|IMMAT12 HOLDING BETA|Représentant légal|Grenoble|100|IMMAT12 HOLDING BETA|meme adresse|GRENOBLE
 # La société : une B1 motif C, état 1 (comme la B1_C de RIG_DEV), SIREN 111001202, entreprise PM.
 controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
 # Les événements de l'action : la création (CCREB) et la déclaration des bénéficiaires (BEF), comme le bloc 8.
