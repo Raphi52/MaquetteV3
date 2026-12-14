@@ -26,7 +26,7 @@ function rendre(ouverts: OngletBarreVue[] | null = onglets, accueil = false) {
 }
 
 describe('BarreRig (la barre du haut, « comme Brave »)', () => {
-  it('la maison, les onglets, le « + » puis la roue « Paramètres » et les boutons de la fenetre : rien d\'autre', () => {
+  it('la maison, les onglets, le « + » puis « Paramètres », Jarvitel et les boutons de la fenetre', () => {
     const { container } = rendre()
     const barre = container.querySelector('header.rig-barre')!
     expect(morceaux(barre)).toEqual(['<button>', '<div>', '<button>', '<div>'])
@@ -40,6 +40,7 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
     const fenetre = barre.querySelector('.rig-fenetre')!
     expect(barre.lastElementChild).toBe(fenetre)
     expect(fenetre.firstElementChild!.getAttribute('aria-label')).toBe('Paramètres')
+    expect(fenetre.children[1]!.textContent).toBe('Jarvitel')
     expect([...fenetre.querySelectorAll('.rig-fenetre__bouton')].map((b) => [b.getAttribute('title'), b.textContent]))
       .toEqual([['Reduire', '–'], ['Agrandir', '□'], ['Fermer', '✕']])
     // Ce que la barre portait avant le 19/11/2026 n'y est plus.
@@ -47,11 +48,12 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
     expect(barre.querySelector('select, .rig-profil, .rig-tuiles-panneau')).toBeNull()
   })
 
-  it('sans vue ouverte : la barre ne garde que la maison, le « + » et les boutons de la fenetre', () => {
+  it('sans vue ouverte, Jarvitel reste accessible depuis la barre', () => {
     const { container } = rendre(null)
     const barre = container.querySelector('header.rig-barre')!
     expect(morceaux(barre)).toEqual(['<button>', '<button>', '<div>'])
     expect(barre.querySelector('#rig-vonglets')).toBeNull()
+    expect(barre.querySelector('[aria-haspopup="dialog"]')?.textContent).toBe('Jarvitel')
   })
 
   it('le « + » au bout des onglets, comme dans Brave : il ouvre l\'accueil sans deplacer la fenetre', () => {

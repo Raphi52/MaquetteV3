@@ -50,7 +50,9 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
     return () => { ouvert = false }
   }, [lecture])
 
-  // Ne pas faire disparaître une phrase déjà commencée pendant la lecture du serveur.
+  // Ne pas prendre une liste pas encore lue pour un premier échange.
+  // Conserver le reçu et les saisies lors des actualisations.
+  const premiereLecture = chargement && !recu && !saisie && !fils.length && !panne
   const fil = choix === null ? (saisie ? undefined : fils[0]) : fils.find(f => f.suivi === choix)
   const indisponible = panne || (!chargement && choix && !fil)
   const texte = fil ? brouillons[fil.suivi] ?? '' : ''
@@ -77,15 +79,20 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
     <>
       <div style={ligne}>
         <strong style={{ fontSize: '1.2em' }}>Jarvitel</strong>
+        {fil && <button className="rig-bouton" style={{ marginLeft: 'auto' }} disabled={envoi}
+                        onClick={() => { changer(''); nouveau() }}>Nouveau signalement</button>}
         {(fils.length > 1 || (!fil && fils.length > 0)) && (
-          <select className="rig-saisie-champ__saisie" style={{ flex: 1, minWidth: 0 }}
+          <select className="rig-saisie-champ__saisie" style={{ flex: fil ? '1 1 100%' : 1, minWidth: 0, textOverflow: 'ellipsis' }}
+                  title={fil?.messages[0]?.texte}
                   aria-label="Mes échanges" value={fil?.suivi ?? ''} disabled={envoi || occupe}
                   onChange={e => changer(e.target.value)}>
             {!fil && <option value="">Mes échanges</option>}
-            {fils.map(f => <option key={f.suivi} value={f.suivi}>{f.suivi} · {f.messages[0]?.texte.slice(0, 60)}</option>)}
+            {fils.map(f => {
+              const debut = f.messages[0]?.texte ?? ''
+              return <option key={f.suivi} value={f.suivi}>{f.suivi} · {debut.length > 60 ? debut.slice(0, 60).trimEnd() + '…' : debut}</option>
+            })}
           </select>
         )}
-        {fil && <button className="rig-bouton" disabled={envoi} onClick={() => { changer(''); nouveau() }}>Nouveau signalement</button>}
       </div>
       {indisponible && (
         <div style={ligne} role="alert">
@@ -93,7 +100,12 @@ export function FilJarvitel({ recu, saisie, occupe, limite, fermer, nouveau, chi
           <button className="rig-bouton" onClick={relire} disabled={chargement || envoi}>Réessayer</button>
         </div>
       )}
-      {!fil ? children : (
+      {premiereLecture ? (
+        <div style={ligne}>
+          <span role="status" style={secondaire}>Chargement des échanges…</span>
+          <button className="rig-bouton" style={{ marginLeft: 'auto' }} onClick={fermer}>Fermer</button>
+        </div>
+      ) : !fil ? children : (
         <>
           <div style={ligne}>
             <strong className="rig-table__mono" aria-label="Identifiant de suivi" style={{ fontSize: '1.25em' }}>{fil.suivi}</strong>

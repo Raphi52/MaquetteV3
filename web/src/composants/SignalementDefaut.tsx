@@ -1,8 +1,8 @@
 // SIGNALER UN DEFAUT A AMITEL, EN UN GESTE (SOC-022 CA06, T03 ; lot 17 du plan « Reconstruction de RIG — phase 2 »,
 // 21/11/2026). Sans origine RIG v2 : l'ancien RIG n'a pas de signalement, un agent appelle l'assistance.
 //
-// Le geste : le bouton « Signaler un défaut » de l'en-tete de l'accueil (web/src/accueil/Entete.tsx, qui envoie
-// EVENEMENT_SIGNALER), ou Ctrl Maj D de partout -- meme dans un champ (la touche est dans la fiche « Ancienne touche,
+// Accès depuis Jarvitel dans la barre du haut, « Signaler un défaut » sur l'accueil (web/src/accueil/Entete.tsx)
+// ou Ctrl Maj D de partout -- meme dans un champ (la touche est dans la fiche « Ancienne touche,
 // nouvelle touche », Pont/EcranCorrespondances.cs). La boite montre ce qui part SANS SAISIE -- l'ecran ouvert, le greffe,
 // l'agent, la version, l'heure, la derniere erreur suivie (Pont/EcranSignalement.cs) -- et l'agent n'ecrit qu'une phrase.
 // Envoyee, elle montre l'identifiant de suivi donne par le serveur (le mecanisme des erreurs, X-Rig-Suivi) ; Amitel le
@@ -41,15 +41,15 @@ export interface EcranOuvert {
   code: string | null
 }
 
-/** L'evenement qui ouvre la boite (le bouton de l'en-tete l'envoie). */
+/** Événement commun aux deux boutons de la fenêtre. */
 export const EVENEMENT_SIGNALER = 'rig-signaler-defaut'
 
 /** La plus longue phrase que le serveur accepte (RoutesSupervision.PhraseAuPlus). */
 export const PHRASE_AU_PLUS = 1000
 
-/** Ouvre la boite du signalement sur l'ecran ouvert (le bouton « Signaler un défaut » de l'en-tete). */
-export function demanderSignalement(cible: EventTarget = window): void {
-  cible.dispatchEvent(new Event(EVENEMENT_SIGNALER))
+/** Le drapeau ouvre le formulaire, Jarvitel ouvre le dialogue sur le même écran. */
+export function demanderSignalement(cible: EventTarget = window, entree: 'direct' | 'jarvitel' = 'direct'): void {
+  cible.dispatchEvent(new CustomEvent(EVENEMENT_SIGNALER, { detail: entree }))
 }
 
 /** Ctrl Maj D (« Ctrl Maj D » de la fiche des touches) : de partout, meme dans un champ ; une touche tenue ne rouvre pas. */
@@ -65,19 +65,24 @@ const Valeur = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowr
 const Aide = { margin: 0, fontSize: 'var(--rig-fs-dense)', color: 'var(--rig-texte-2)' } as const
 const Suivi = { fontFamily: 'var(--rig-font-mono)', fontSize: '22px', fontWeight: 700, letterSpacing: '2px' } as const
 
+interface Ouverture {
+  ecran: EcranOuvert
+  dialogue: boolean
+}
+
 export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
-  const [contexte, setContexte] = useState<ContexteSignalement | null>(null)
+  const [boite, setBoite] = useState<Ouverture | null>(null)
   const ecranCourant = useRef(ecran)
   ecranCourant.current = ecran
 
-  const ouvrir = useCallback(() => {
-    const e = ecranCourant.current
-    void appeler<ContexteSignalement>('EcranSignalement.Preparer', e.nom, e.code).then(c => setContexte(actuel => actuel ?? c))
+  const ouvrir = useCallback((dialogue = false) => {
+    const demande = { ecran: ecranCourant.current, dialogue }
+    setBoite(actuel => actuel ?? demande)
   }, [])
-  const fermer = useCallback(() => setContexte(null), [])
+  const fermer = useCallback(() => setBoite(null), [])
 
   useEffect(() => {
-    const surDemande = () => ouvrir()
+    const surDemande = (e: Event) => ouvrir(e instanceof CustomEvent && e.detail === 'jarvitel')
     const surTouche = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !estToucheSignalement(e)) return
       e.preventDefault()
@@ -92,19 +97,57 @@ export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
   }, [ouvrir])
 
   // Echap ferme la boite seule : l'ecran ou l'affaire dessous restent ouverts.
-  const ouverte = contexte !== null
+  const ouverte = boite !== null
   useEffect(() => (ouverte ? ecouterEchapDabord(fermer) : undefined), [ouverte, fermer])
 
-  return contexte && <BoiteSignalement contexte={contexte} fermer={fermer} />
+  if (!boite) return null
+  return (
+    <div className="rig-voile rig-voile--haut" onClick={fermer}>
+      <div className="rig-impression rig-impression--large" role="dialog" aria-modal="true"
+           aria-label={boite.dialogue ? 'Jarvitel' : 'Signaler un défaut'} onClick={retenir}
+           style={{ maxHeight: '94vh', overflowY: 'auto', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <BoiteSignalement {...boite} fermer={fermer} />
+      </div>
+    </div>
+  )
 }
 
-function BoiteSignalement({ contexte, fermer }: { contexte: ContexteSignalement, fermer: () => void }) {
+function BoiteSignalement({ ecran, dialogue, fermer }: Ouverture & { fermer: () => void }) {
+  const [contexte, setContexte] = useState<ContexteSignalement | 'erreur' | null>(null)
+  const [essai, setEssai] = useState(0)
+  useEffect(() => {
+    let active = true
+    void appeler<ContexteSignalement>('EcranSignalement.Preparer', ecran.nom, ecran.code).then(
+      c => { if (active) setContexte(c) },
+      () => { if (active) setContexte('erreur') },
+    )
+    return () => { active = false }
+  }, [ecran, essai])
+
   // null à l'ouverture seulement. Un formulaire explicitement ouvert reste ouvert même vide.
   const [brouillon, setPhrase] = useState<string | null>(null)
   const phrase = brouillon ?? ''
   const [resultat, setResultat] = useState<ResultatSignalement | null>(null)
   const [occupe, setOccupe] = useState(false)
+  if (contexte === null || contexte === 'erreur') {
+    return <>
+      <strong>{dialogue ? 'Jarvitel' : 'Signaler un défaut'}</strong>
+      {contexte === null ? <span role="status">Ouverture…</span>
+        : <span role="alert">Impossible de lire les informations de cet écran.</span>}
+      <div className="rig-impression__pied">
+        {contexte === 'erreur' && <button className="rig-bouton" onClick={() => {
+          setContexte(null)
+          setEssai(n => n + 1)
+        }}>Réessayer</button>}
+        <button className="rig-bouton" onClick={fermer}>Fermer</button>
+      </div>
+    </>
+  }
   const c = resultat?.contexte ?? contexte
+  const pilote = c.mode === 'serveur' && c.jarvitel === true
+  const messageJarvitel = dialogue && pilote
+  const aideLocale = dialogue && !pilote && brouillon === null
+  const sansEnvoi = dialogue && c.mode === 'demo'
   const envoyer = async () => {
     setOccupe(true)
     try {
@@ -120,16 +163,26 @@ function BoiteSignalement({ contexte, fermer }: { contexte: ContexteSignalement,
     ['Dernière erreur', c.derniereErreur ?? 'aucune dans cette session'],
   ]
 
+  const informations = (
+    <div aria-label={sansEnvoi ? 'Contexte du brouillon' : 'Ce qui part avec votre phrase'} style={{ display: 'grid', gap: '2px' }}>
+      {part.map(([libelle, valeur]) => (
+        <p key={libelle} style={Ligne}>
+          <span style={Libelle}>{libelle}</span>
+          <span style={Valeur} title={valeur} className={libelle === 'Dernière erreur' && c.derniereErreur ? 'rig-table__mono' : undefined}>{valeur}</span>
+        </p>
+      ))}
+    </div>
+  )
+
   const signalement = (
     <>
-        <div aria-label="Ce qui part avec votre phrase" style={{ display: 'grid', gap: '2px' }}>
-          {part.map(([libelle, valeur]) => (
-            <p key={libelle} style={Ligne}>
-              <span style={Libelle}>{libelle}</span>
-              <span style={Valeur} title={valeur} className={libelle === 'Dernière erreur' && c.derniereErreur ? 'rig-table__mono' : undefined}>{valeur}</span>
-            </p>
-          ))}
-        </div>
+        {messageJarvitel && !resultat?.envoye ? <>
+          <QuestionInitiale ecran={c.ecran} />
+          <details>
+            <summary style={{ ...Aide, cursor: 'pointer' }}>Informations jointes au message</summary>
+            {informations}
+          </details>
+        </> : informations}
 
         {resultat?.envoye ? (
           <>
@@ -148,8 +201,9 @@ function BoiteSignalement({ contexte, fermer }: { contexte: ContexteSignalement,
         ) : (
           <>
             <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Ce que vous avez constaté, en une phrase</span>
+              <span className="rig-saisie-champ__libelle">{messageJarvitel ? 'Message à Jarvitel' : 'Ce que vous avez constaté, en une phrase'}</span>
               <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={PHRASE_AU_PLUS} value={phrase} autoFocus
+                        placeholder={messageJarvitel ? 'Décrivez le problème…' : undefined}
                         onChange={(e) => setPhrase(e.target.value)} />
             </label>
             {c.mode === 'demo' && (
@@ -164,27 +218,84 @@ function BoiteSignalement({ contexte, fermer }: { contexte: ContexteSignalement,
               </p>
             )}
             <div className="rig-impression__pied">
-              <button className="rig-bouton rig-bouton--fort" disabled={occupe || phrase.trim().length === 0}
-                      onClick={() => void envoyer()}>Envoyer à Amitel</button>{' '}
-              <button className="rig-bouton" onClick={fermer}>Annuler</button>
+              {!sansEnvoi && <button className="rig-bouton rig-bouton--fort" disabled={occupe || phrase.trim().length === 0}
+                                     onClick={() => void envoyer()}>{messageJarvitel ? 'Envoyer à Jarvitel' : 'Envoyer à Amitel'}</button>}
+              <button className="rig-bouton" onClick={fermer}>{sansEnvoi ? 'Fermer' : 'Annuler'}</button>
             </div>
           </>
         )}
     </>
   )
 
+  if (aideLocale) return <AideLocale contexte={c} preparer={setPhrase} fermer={fermer} />
   return (
-    <div className="rig-voile rig-voile--haut" onClick={fermer}>
-      <div className="rig-impression rig-impression--large" role="dialog" aria-label="Signaler un défaut" onClick={retenir}
-           style={{ maxHeight: '94vh', overflowY: 'auto', gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <div className="rig-kicker">Signaler un défaut à Amitel</div>
-        {c.jarvitel && c.mode === 'serveur'
-          ? <FilJarvitel key={resultat?.suivi} recu={resultat?.suivi ?? null} fermer={fermer} saisie={brouillon !== null} occupe={occupe}
-                         nouveau={() => { setResultat(null); setPhrase('') }} limite={PHRASE_AU_PLUS}>
-              {signalement}
-            </FilJarvitel>
-          : signalement}
+    <>
+      {!messageJarvitel && <div className="rig-kicker">{sansEnvoi ? 'Jarvitel · Brouillon local' : 'Signaler un défaut à Amitel'}</div>}
+      {pilote
+        ? <FilJarvitel key={resultat?.suivi} recu={resultat?.suivi ?? null} fermer={fermer} saisie={brouillon !== null} occupe={occupe}
+                       nouveau={() => { setResultat(null); setPhrase('') }} limite={PHRASE_AU_PLUS}>
+            {signalement}
+          </FilJarvitel>
+        : signalement}
+    </>
+  )
+}
+
+function QuestionInitiale({ ecran }: { ecran: string }) {
+  return <div>Que se passe-t-il sur l’écran <b>« {ecran} »</b> ?</div>
+}
+
+/** Hors pilote, l'échange reste dans la fenêtre. Seul le formulaire relu peut partir chez Amitel. */
+function AideLocale({ contexte, preparer, fermer }: {
+  contexte: ContexteSignalement, preparer: (phrase: string) => void, fermer: () => void
+}) {
+  const [constat, setConstat] = useState('')
+  const [texte, setTexte] = useState('')
+  const saisie = useRef<HTMLTextAreaElement>(null)
+  const restant = PHRASE_AU_PLUS - constat.length - 1
+  const avancer = () => {
+    const phrase = texte.trim()
+    if (constat) {
+      preparer(phrase ? constat + '\n' + phrase : constat)
+    } else if (phrase) {
+      if (phrase.length >= PHRASE_AU_PLUS - 1) return preparer(phrase)
+      setConstat(phrase)
+      setTexte('')
+      saisie.current?.focus()
+    }
+  }
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--rig-esp-2)' }}>
+        <strong style={{ fontSize: '1.2em' }}>Jarvitel</strong>
+        <span className="rig-kicker">Aide locale</span>
       </div>
-    </div>
+      <div role="log" aria-label="Échange avec Jarvitel" style={{ display: 'grid', gap: 'var(--rig-esp-3)', overflowWrap: 'anywhere' }}>
+        <QuestionInitiale ecran={contexte.ecran} />
+        {constat && <>
+          <div style={{ justifySelf: 'end', maxWidth: '90%', whiteSpace: 'pre-wrap', padding: 'var(--rig-esp-3)',
+                        borderRadius: 'var(--rig-radius-sm)', background: 'var(--rig-fond-2)' }}>{constat}</div>
+          <div>Quelle action a déclenché le problème ?</div>
+        </>}
+      </div>
+      <textarea className="rig-saisie-champ__saisie" rows={3} ref={saisie} value={texte} autoFocus
+                aria-label="Message à Jarvitel" maxLength={constat ? restant : PHRASE_AU_PLUS}
+                placeholder={constat ? 'Précision facultative…' : 'Décrivez le problème…'}
+                onChange={e => setTexte(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  if (!e.repeat) avancer()
+                }} />
+      <p style={Aide}>{contexte.mode === 'serveur'
+        ? 'Traitement automatique désactivé. Vous pourrez relire le message avant l’envoi à Amitel.'
+        : 'Mode démonstration. Votre échange reste dans cette fenêtre, sans envoi à Amitel.'}</p>
+      <div className="rig-impression__pied">
+        <button className="rig-bouton rig-bouton--fort" disabled={!constat && !texte.trim()} onClick={avancer}>
+          {constat ? 'Préparer le signalement' : 'Continuer'}
+        </button>
+        <button className="rig-bouton" onClick={fermer}>Fermer</button>
+      </div>
+    </>
   )
 }
