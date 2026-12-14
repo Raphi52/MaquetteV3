@@ -601,9 +601,15 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Recherche = "Rechercher un acte rejeté, un dépôt, un numéro de dossier…",
             Criteres = ["Numéro de dossier", "Numéro de dépôt", "Plage de dates et type de date", "Nombre de résultats (200 par défaut)"],
             Valider = "Renvoyer à Infogreffe", // proc_actrej.md, OPE_RESULTATS, menu contextuel : « Renvoyer à Infogreffe ».
-            // Les deux gestes du menu de la ligne (PROC_ACTREJ\RESULTATS\OPE_RESULTATS.cs:68-89) ; l'annulation n'est offerte
-            // qu'a un utilisateur Amitel (l. 38-41). Lot 8 (26/11/2026) : LecteurActesRejetes.cs, EcrivainActesRejetes.cs.
-            Gestes = ["Renvoyer à Infogreffe", "Annuler le rejet"],
+            // Les gestes du menu de la ligne (PROC_ACTREJ\RESULTATS\OPE_RESULTATS.cs:68-108) ; l'annulation n'est offerte
+            // qu'a un utilisateur Amitel (l. 38-41). Lot 8 (26/11/2026) : LecteurActesRejetes.cs, EcrivainActesRejetes.cs. Lot 49 du
+            // plan-0b5d53ce (12/12/2026) : « Envoyer au VGED » (FDDA 16659, l. 91-108) et les questions de la V2 avant d'ecrire (l. 69-90).
+            Gestes = ["Renvoyer à Infogreffe", "Annuler le rejet", "Envoyer au VGED"],
+            Confirmations = new Dictionary<string, string>
+            {
+                ["Renvoyer à Infogreffe"] = "Renvoyer les actes déposés sélectionnés à Infogreffe ?",
+                ["Annuler le rejet"] = "Annuler les rejets d'acte déposé sélectionnés ?",
+            },
             Rang = 5,
             // La liste V2 ne montre que l'etat GEIDE 9 (MetierActRejets.cs:81) : toute ligne est « Rejete » ; les deux gestes
             // la font sortir de la liste (etat 1 renvoye, 99 annule). Les autres tuiles restent a 0.

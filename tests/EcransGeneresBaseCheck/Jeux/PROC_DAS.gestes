@@ -101,7 +101,9 @@ erreur: Évènement RCS › Autres évènements = Attention, un dépôt ne peut 
 erreur: BODACC › Description des modifications = L'évènement APAF est publié au BODACC : la description des modifications de l'annonce est obligatoire.
 ---
 # 8. UN DEPOT DE DEUX ACTES ET DEUX EVENEMENTS, FACTURE, CERTIFICAT ET BODACC, sur GAMMA (B1) : APAF puis MOD16, RAAP15 puis STAT15 ;
-#    l'annonce A0107 « Art. L.236-15 », VAAUM, formalite DAS (RIG_DEV : D2608301332) ; la facture a la date d'arrivee 2025 (periode 2024) :
+#    l'annonce au type BODACC du code (R_CODEEVENEM_BODACC_PM1 : B0003 pour APAF dans RIG_DEV, tarif 3 116 EUR -- la regle de RIG v2
+#    d'aujourd'hui, ETP_DEPOT.cs:732-736 ; l'APAF D2608301332 de RIG_DEV, de mars 2026, portait encore A0107), « Art. L.236-15 », VAAUM,
+#    formalite DAS ; la facture a la date d'arrivee 2025 (periode 2024) :
 #    24-RCDAS et 24-52, 801, 24-140, 801 « Publication au BODACC », 822 ; les editions : lettre d'envoi, facture, certificat « (demande) »,
 #    bordereau, Kbis.
 geste: Creer
@@ -121,7 +123,7 @@ resultat: fait
 controle: SELECT a.NumeroArrivee + '|' + p.DPTRC_CATEGORIE_DEPOT + '|' + d.DMND_CODE_PROSS + d.DMND_ETAT_DEMANDE FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN v2.DEMANDE AS d ON d.DMND_ID_ACTRC = a.Id WHERE p.DPTRC_NUM_DEPOT = '2026000002' AND d.DMND_CODE_PROSS = 'DAS' => 2025000001|A|DASV
 controle: SELECT STRING_AGG(CONCAT(e.EVNRC_NUM_ORDRE, e.EVNRC_CODE_EVENEMENT_RCS, ':', CONVERT(varchar(8), e.EVNRC_DATE_EFFET, 112), ':', CONVERT(int, e.EVNRC_OBJET_DEPOT)), ',') WITHIN GROUP (ORDER BY e.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS e JOIN rec.ActionRegistre AS a ON a.Id = e.EVNRC_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026000002' => 1APAF:20261110:1,2MOD16:20261115:1
 controle: SELECT STRING_AGG(CONCAT(ad.ACTDP_NUM_ORDRE, ad.ACTDP_ABREGE_PIECE, ':', CONVERT(varchar(8), ad.ACTDP_DATE, 112), ':', LEFT(ad.ACTDP_DESCRIPTION, 7)), ',') WITHIN GROUP (ORDER BY ad.ACTDP_NUM_ORDRE) FROM v2.ACTE_DEPOSE AS ad JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC WHERE p.DPTRC_NUM_DEPOT = '2026000002' => 1RAAP15:20261110:,2STAT15:20261115:Statuts
-controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', CAST(b.BDCCR_COUT_BODACC AS decimal(9,2)), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', CONVERT(int, b.BDCCR_AP_SUR_NI), '|', x.BDCRCX_TYPE_FORMALITE, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_OPPOSITIONS, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', LEFT(x.BDCRCX_DESCRIPTIF, 20)) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE p.DPTRC_NUM_DEPOT = '2026000002' => A0107|C|1|0.00|0|0|DAS|VAAUM|Art. L.236-15 du code de commerce|B|DAS GAMMA SAS|Apport partiel d'act
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', CAST(b.BDCCR_COUT_BODACC AS decimal(9,2)), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', CONVERT(int, b.BDCCR_AP_SUR_NI), '|', x.BDCRCX_TYPE_FORMALITE, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_OPPOSITIONS, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', LEFT(x.BDCRCX_DESCRIPTIF, 20)) FROM v2.DEPOT_RCS AS p JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE p.DPTRC_NUM_DEPOT = '2026000002' => B0003|C|1|116.00|3|0|DAS|VAAUM|Art. L.236-15 du code de commerce|B|DAS GAMMA SAS|Apport partiel d'act
 controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', STRING_AGG(ar.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ar.ARTUT_ID_ARTUT), '|', CONVERT(int, MAX(CONVERT(int, d.DMND_FACTURE)))) FROM v2.FACTURE AS f JOIN v2.ARTICLE_UTILISE AS ar ON ar.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026000002' GROUP BY f.FACTU_ID_CLIEN => 1516601|801,801,822|1
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', ISNULL(e.DMNED_LOT, '-'), ':', e.DMNED_CODE_ENTITE_SOURCE, ':', ISNULL(NULLIF(e.DMNED_LIBELLE_SOURCE, ' '), '_'), ':', ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-')), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026000002' AND d.DMND_CODE_PROSS = 'DAS' => LOT2_ENVOI_FORMA_RCS:AMIDCA:DOSSIER_RCS:_:LIBRE ; FACT_3_IMP:AMIDCA:DOSSIER_RCS:_:LIBRE ; LOT2_CDAS_CERTIF_DEP:AMIDCA:DOSSIER_RCS:2001B15102:LIBRE ; CDAS_2_IMP:-:DOSSIER_RCS:2001B15102:- ; KBIS17:-:DOSSIER_RCS:2001B15102:-
 controle: SELECT CASE WHEN e.DMNED_LIBELLE_DOCUMENT = N'Certificat de dépôt d''actes (' + d.DMND_NUM_DEMANDE + ')' THEN 'oui' ELSE e.DMNED_LIBELLE_DOCUMENT END FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE p.DPTRC_NUM_DEPOT = '2026000002' AND e.DMNED_CODE_MAQUETTE = 'LOT2_CDAS_CERTIF_DEP' => oui
@@ -281,7 +283,9 @@ resultat: refuse
 erreur: Réclamation ou refus › Date de réception = La demande D1517101003 est en réclamation : la date de réception de la réponse est obligatoire pour enregistrer le dépôt.
 ---
 # 18. LA REPONSE A LA RECLAMATION D1517101003 : la demande reclamee validee (pas de demande neuve), une NOUVELLE action RA1 et son depot
-#     (ETP_DEPOT.cs:343-362), la date de reception sur le detail N, son motif survenu.
+#     (ETP_DEPOT.cs:343-362), la date de reception sur le detail N, son motif survenu ; SA RECLAMATION NON FACTUREE (lettre simple du
+#     01/03/1991) cochee d'office et facturee avec le depot, 21-RCDASREJ (absent des tarifs du banc) et son 801, la ligne a facturer
+#     marquee du numero de la facture (PROC_DAS.cs:927, :988-991 ; ETP_DEPOT.cs:324-341 ; RIG_DEV D2608200456, facture 26-019079).
 geste: Creer
 valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
 valeur: Dépôt › Date de dépôt = 2026-11-22
@@ -295,6 +299,7 @@ valeur: Facturation › Client à facturer = DAS6CLI
 resultat: fait
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', CASE WHEN d.DMND_ID_ACTRC = 1517303 THEN 'ancienne action' ELSE 'nouvelle action' END, '|', CASE WHEN a.IdDepot IS NULL THEN 'sans depot' ELSE 'depot' END, '|', a.EtatAction) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 1517103 => V|0|nouvelle action|depot|2
 controle: SELECT STRING_AGG(CONCAT(dt.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112), '-'), ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ',') FROM v2.EVENEMENT_ATTENDU AS ea JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = ea.EVNAT_ID_EVNAT JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = ea.EVNAT_ID_EVNAT WHERE ea.EVNAT_ID_DMND = 1517103 => N:20251220:1
+controle: SELECT CONCAT(r.RRAFA_CODE_ETAT, '|', CASE WHEN r.RRAFA_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE THEN 'facturee avec le depot' ELSE ISNULL(r.RRAFA_NUMERO_FACTURE, 'non facturee') END) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = 'D1517101003' WHERE r.RRAFA_ID_DMND = 1517103 => N|facturee avec le depot
 ---
 # 19. Une date de reception sans demande reprise : rouge, elle ne sert qu'a la reponse a une reclamation. Jumeau : bloc 18.
 geste: Creer
@@ -343,7 +348,10 @@ controle: SELECT CONCAT(r.RRAFA_CODE_ETAT, '|', r.RRAFA_MODE_ENVOI, '|', ISNULL(
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', CONVERT(int, e.DMNED_IMPRESSION)), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 1517102 => LOT2_RECLAM_RCS:0
 ---
 # 21. LE REFUS APRES UNE RECLAMATION (D1517101004, reponse recue le 21/12/2025) : la lettre LOT2_ARECLARET_23 (« non régularisé »,
-#     PROC_DAS.cs:1025) ; la date de reception sur le detail N, puis le detail O et son motif (ordre 2).
+#     PROC_DAS.cs:1025) ; la date de reception sur le detail N, puis le detail O et son motif (ordre 2) ; la facture du refus porte D'ABORD
+#     la reclamation non facturee de la demande (21-RCDASREJ, absent des tarifs du banc, et son 801), PUIS le refus (21-RCDASRET et son 801),
+#     et la ligne a facturer recoit le numero de la facture (PROC_DAS.cs:927, :953-962, :988-991 ; RIG_DEV : refus D2607700078, facture
+#     26-018282 : 26-RCDASREJ « le 18/03/2026 », 26-1, 26-RCDASRET, 26-1, 801).
 geste: Creer
 valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
 valeur: Dépôt › Date de dépôt = 2026-11-22
@@ -360,6 +368,8 @@ resultat: fait
 controle: SELECT STRING_AGG(CONCAT(dt.EVATDT_ETAT_DEMANDE, ':', ISNULL(CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112), '-')), ',') WITHIN GROUP (ORDER BY dt.EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU AS ea JOIN v2.EVENEMENT_ATTENDU_DETAIL AS dt ON dt.EVATDT_ID_EVNAT = ea.EVNAT_ID_EVNAT WHERE ea.EVNAT_ID_DMND = 1517104 AND ea.EVNAT_TYPE_EVENEMENT = 'RINFO' => N:20251221,O:-
 controle: SELECT STRING_AGG(CONCAT(m.MTFEV_NUM_ORDRE, m.MTFEV_CODE_MOTIF, ':', CONVERT(int, m.MTFEV_ETAT_SURVENU)), ',') WITHIN GROUP (ORDER BY m.MTFEV_NUM_ORDRE) FROM v2.EVENEMENT_ATTENDU AS ea JOIN v2.MOTIF_EVENEMENT AS m ON m.MTFEV_ID_EVNAT = ea.EVNAT_ID_EVNAT WHERE ea.EVNAT_ID_DMND = 1517104 => 1LIB15:0,2LIB15:0
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)) FROM v2.DEMANDE AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND = 1517104 GROUP BY d.DMND_ETAT_DEMANDE => O|LOT2_ARECLARET_23,FACT_3_IMP
+controle: SELECT STRING_AGG(ar.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ar.ARTUT_ID_ARTUT) FROM v2.FACTURE AS f JOIN v2.ARTICLE_UTILISE AS ar ON ar.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE f.FACTU_NUM_DEMANDE = 'D1517101004' => 801,801
+controle: SELECT CONCAT(r.RRAFA_CODE_ETAT, '|', CASE WHEN r.RRAFA_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE THEN 'facturee avec le refus' ELSE ISNULL(r.RRAFA_NUMERO_FACTURE, 'non facturee') END) FROM v2.RECLAMATION_REFUS_A_FACTURER AS r LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = 'D1517101004' WHERE r.RRAFA_ID_DMND = 1517104 => N|facturee avec le refus
 ---
 # 24. UN REFUS EN RECOMMANDE (DAS_REFUS_LRAR 1), non facture (DAS_GENERE_FACTURE_REFUS 0) sur GAMMA (_DoAddDemandeEditionLrar,
 #     PROC_DAS.cs:1036-1040, :1148-1182) : la lettre de refus immediate, puis l'edition JLRAR de source la DEMANDE au client d'expedition

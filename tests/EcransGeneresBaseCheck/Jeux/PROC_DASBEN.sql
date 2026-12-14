@@ -96,7 +96,10 @@ FROM (VALUES
     (''LOT2_FACTURE_DCA'', ''Facture pour impression en mode LOT2 du DCA'', ''Facture'', ''FACT_3_IMP'', 1),
     (''LOT1_CDAS_3_IMP'', ''certificat de bénéficiaire effectif pour impression en mode LOT2'', ''Certificat'', ''CDAS_3_IMP'', 1),
     (''LOT1_CDASNI_1_IMP'', ''certificat de bénéficiaire effectif pour impression en mode LOT2'', ''Certificat'', ''CDASNI_1_IMP'', 1),
-    (''LOT1_CDAS_2_IMP'', ''Bordereau de numérisation'', ''Bordereau de numérisation'', ''CDAS_2_IMP'', 0)) AS v (c, l, d, m, i)
+    (''LOT1_CDAS_2_IMP'', ''Bordereau de numérisation'', ''Bordereau de numérisation'', ''CDAS_2_IMP'', 0),
+    -- Lot 49 : les lettres du refus et de la reclamation du DBE (PROC_DASBEN.cs:1457, :1478), aux valeurs de RIG_DEV (copie du 04/12/2026).
+    (''LOT1_ARECLARET_20_IMP'', ''Lettre de retour direct RBE'', ''Lettre de retour direct RBE'', ''ARECLARET_20_IMP'', 1),
+    (''LOT1_ARECLAREJ_8_IMP'', ''Lettre de réclamation RBE'', ''Lettre de réclamation RBE'', ''ARECLAREJ_8_IMP'', 0)) AS v (c, l, d, m, i)
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS x WHERE x.PRMED_CODE = v.c);';
 
 -- La reprise dematerialisee : la demande DASBEN qualifiee D1515100224 que le flux ACIS a posee sur le non-inscrit GAMMA, avec son
@@ -120,7 +123,9 @@ VALUES (1510271, 1510224, CAST(@aujourdhui AS date), ''1'', ''G7501'');', N'@auj
 -- reglage (ArticlesDASBEN, ReclamationRefusAFacturer.cs:209-237), pas ceux du DCA -- Jeux/Apres/PROC_DASBEN.gestes bloc 3.
 EXEC sp_executesql N'
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
-SELECT c, ''Banc EcransGeneresBase lot 47 (plan-0b5d53ce)'', v FROM (VALUES (''DASBEN_TARIFS_REFUS'', ''18-DASBENRET''), (''DASBEN_TARIFS_RECLAM'', ''18-DASBENREC'')) AS r (c, v)
+SELECT c, ''Banc EcransGeneresBase lot 47 (plan-0b5d53ce)'', v FROM (VALUES (''DASBEN_TARIFS_REFUS'', ''18-DASBENRET''), (''DASBEN_TARIFS_RECLAM'', ''18-DASBENREC''),
+    -- Lot 49 : le refus et la reclamation du DBE (EcrivainDepotsBeneficiaires.RefuserOuReclamerAsync), aux valeurs de RIG_DEV (copie du 04/12/2026).
+    (''DASBEN_GENERE_FACTURE_REFUS'', ''0''), (''DASBEN_REFUS_LRAR'', ''0''), (''DASBEN_RECLAM_LRAR'', ''0'')) AS r (c, v)
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);';
 SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
 INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
