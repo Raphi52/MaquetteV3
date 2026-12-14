@@ -47,12 +47,12 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
   it('une question : l\'ecran est capture AVANT l\'ouverture, la phrase part a Autowin et la reponse s\'affiche, sans formulaire', async () => {
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => CAPTURE,
-      'ChatJarvitel.Envoyer': () => repondu('Le XAFF, c’est « Nouvelle instance », dans le menu Affaires.'),
+      'ChatJarvitel.Envoyer': () => repondu('Le XAFF, c’est « Correction d’instance », dans le menu Affaires.'),
     })
     const { container, saisie, ecrire } = rendre()
     ecrire('  c\'est quoi l\'équivalent du XAFF ici ?  ')
     expect(saisie.value).toBe('')
-    expect(await screen.findByText('Le XAFF, c’est « Nouvelle instance », dans le menu Affaires.')).toBeTruthy()
+    expect(await screen.findByText('Le XAFF, c’est « Correction d’instance », dans le menu Affaires.')).toBeTruthy()
     const log = screen.getByRole('log', { name: 'Échange avec Jarvitel' })
     expect(log.textContent).toContain('c\'est quoi l\'équivalent du XAFF ici ?')
     expect(log.textContent).toContain('Capture de votre écran jointe')

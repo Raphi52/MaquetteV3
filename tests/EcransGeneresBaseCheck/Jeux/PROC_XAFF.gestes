@@ -1,4 +1,4 @@
-# Les gestes de EcrivainNouvelleInstance (« Nouvelle instance », PROC_XAFF), joues par la route POST sur les instances de PROC_MJUD.sql
+# Les gestes de EcrivainNouvelleInstance (« Correction d'instance », PROC_XAFF), joues par la route POST sur les instances de PROC_MJUD.sql
 # (XAFF n'en ajoute pas : PROC_XAFF.sql). Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit
 # rien ; chaque refus a son jumeau accepte : le bloc 5, sur 1200005 (libre, aucune autre demande ne la tient).
 # Chaque correction enregistree repete ce que l'ecran ne reprend pas de PROC_XAFF (EcrivainNouvelleInstance.NonRepris ; objection du juge,

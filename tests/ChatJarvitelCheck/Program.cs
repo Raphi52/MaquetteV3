@@ -22,8 +22,8 @@ internal static class Programme
         Environment.SetEnvironmentVariable("RIGV3_ETAT", Path.Combine(banc, "accueil.json"));
 
         // 1. La reponse pour l'agent : le dernier bloc [RIG], sinon le texte sans les lignes techniques.
-        Exiger(ChatJarvitel.Extraire("Compte rendu interne.\n[RIG]\nLe XAFF, c'est « Nouvelle instance ».\n[/RIG]\nAUTOWIN_BESOIN_V1: aucun")
-               == "Le XAFF, c'est « Nouvelle instance ».", "le bloc [RIG] seul est montré à l'agent");
+        Exiger(ChatJarvitel.Extraire("Compte rendu interne.\n[RIG]\nLe XAFF, c'est « Correction d’instance ».\n[/RIG]\nAUTOWIN_BESOIN_V1: aucun")
+               == "Le XAFF, c'est « Correction d’instance ».", "le bloc [RIG] seul est montré à l'agent");
         Exiger(ChatJarvitel.Extraire("[RIG]\nbrouillon\n[/RIG]\n✅ Fait\n[RIG]\nRéponse finale.\nSur deux lignes.\n[/RIG]")
                == "Réponse finale.\nSur deux lignes.", "plusieurs blocs : le dernier, lignes gardées");
         Exiger(ChatJarvitel.Extraire("Bonjour.\r\nAUTOWIN_BESOIN_V1: aucun\r\nAUTOWIN_FIN_V1") == "Bonjour.",
@@ -98,13 +98,13 @@ internal static class Programme
             import { writeFileSync } from 'node:fs'
             writeFileSync({{System.Text.Json.JsonSerializer.Serialize(notes)}}, JSON.stringify(process.argv.slice(2)))
             process.stderr.write('Fil conv-77 créé.\nDemande envoyée dans conv-77.\n')
-            process.stdout.write('Je lis la doc.\n[RIG]\nLe XAFF, c’est « Nouvelle instance ».\n[/RIG]\nAUTOWIN_BESOIN_V1: aucun\n')
+            process.stdout.write('Je lis la doc.\n[RIG]\nLe XAFF, c’est « Correction d’instance ».\n[/RIG]\nAUTOWIN_BESOIN_V1: aucun\n')
             """);
         Environment.SetEnvironmentVariable("RIGV3_AUTOWIN", faux);
         try
         {
             var r = await ChatJarvitel.Envoyer(new DemandeChat(null, "  C'est quoi le XAFF ?  ", "Accueil", null, nom));
-            Exiger(r is { Fil: "conv-77", Texte: "Le XAFF, c’est « Nouvelle instance ».", EnCours: false, Erreur: null },
+            Exiger(r is { Fil: "conv-77", Texte: "Le XAFF, c’est « Correction d’instance ».", EnCours: false, Erreur: null },
                    "premier message : fil ouvert, réponse lue (" + r + ")");
             var args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
             Exiger(args.Take(3).SequenceEqual(["--nouveau", "--titre", "Jarvitel · Accueil · C'est quoi le XAFF ?"]), "le client ouvre un fil titré");

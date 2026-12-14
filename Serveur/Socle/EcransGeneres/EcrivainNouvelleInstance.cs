@@ -6,7 +6,7 @@ using static RigV3.Serveur.Socle.EcransGeneres.LecteurNouvelleInstance;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Nouvelle instance » (PROC_XAFF) : ENREGISTRER une instance corrigee. Mode d'emploi : EcrivainEcran.cs ; la fiche et ce qui s'y
+/// « Correction d'instance » (PROC_XAFF) : ENREGISTRER une instance corrigee. Mode d'emploi : EcrivainEcran.cs ; la fiche et ce qui s'y
 /// modifie : LecteurNouvelleInstance.cs (Modifiables). Plan « RIG v3 100 % fonctionnel », lot 5, 26/11/2026 ; code affaire, natures et
 /// acte de saisine, lot 16 du plan-0b5d53ce, 04/12/2026.
 ///
@@ -68,7 +68,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
 {
-    internal const string NomEcran = "Nouvelle instance";
+    internal const string NomEcran = "Correction d'instance";
 
     public string Procedure => "PROC_XAFF";
     public string Ecran => NomEcran;

@@ -1,4 +1,4 @@
-# « Nouvelle instance » (PROC_XAFF) : toutes les instances des types de numero de role de XAFF (JROP, JRIP, JRCT, JRPC, JRREF, JRJC,
+# « Correction d'instance » (PROC_XAFF) : toutes les instances des types de numero de role de XAFF (JROP, JRIP, JRCT, JRPC, JRREF, JRJC,
 # JRMDE, JRORC), celles des AUTRES jeux (PROC_XAFF.sql n'en ajoute pas), par numero de role decroissant (FormRechercheInstance.cs:633).
 # Ecartees : la prevention 2026P12004 (JRPR, mode PR) -- jumeau retenu : 2026J12003 (JRCT) ; les injonctions de PROC_IPE.sql
 # (serie du banc JRI15, hors liste) -- jumeau retenu : 2026I12007 (JRIP). Etats : bloquee par une autre demande 2J (VerrouDemandeV2)

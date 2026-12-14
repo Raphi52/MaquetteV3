@@ -329,7 +329,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     const pont = installerFauxPont({
       'EcranAide.AOuvrirAuDemarrage': () => null,
       'ChatJarvitel.Capturer': () => 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
-      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Nouvelle instance », dans le menu Affaires.', enCours: false, erreur: null }),
+      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null }),
     })
     const affaire = dossier()
     const { geste } = rendre(vueApplication({ barre: true, dossier: affaire }))
@@ -337,7 +337,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     fireEvent.mouseDown(saisie)
     fireEvent.change(saisie, { target: { value: 'c’est quoi l’équivalent du XAFF ici ?' } })
     fireEvent.submit((saisie as HTMLInputElement).form!)
-    expect(await screen.findByText('Le XAFF, c’est « Nouvelle instance », dans le menu Affaires.')).toBeTruthy()
+    expect(await screen.findByText('Le XAFF, c’est « Correction d’instance », dans le menu Affaires.')).toBeTruthy()
     expect(geste).not.toHaveBeenCalled()
     expect(pont.appels).toHaveBeenCalledWith('ChatJarvitel.Envoyer', {
       fil: null, texte: 'c’est quoi l’équivalent du XAFF ici ?', ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER',

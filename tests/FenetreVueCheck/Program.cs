@@ -135,8 +135,8 @@ internal static class Programme
             Exiger(doc2.Title == "Seal - Document 2", $"fenetre document 2 : titre taskbar « {doc2.Title} »");
             doc2.Close();
 
-            var vueNommee = new FenetreVue("PROC_XAFF", "Nouvelle instance");
-            Exiger(vueNommee.Title == "Seal - Nouvelle instance", $"fenetre vue nommee : titre « {vueNommee.Title} »");
+            var vueNommee = new FenetreVue("PROC_XAFF", "Correction d'instance");
+            Exiger(vueNommee.Title == "Seal - Correction d'instance", $"fenetre vue nommee : titre « {vueNommee.Title} »");
             vueNommee.Close();
 
             var vueVide = new FenetreVue("PROC_XAFF", "");

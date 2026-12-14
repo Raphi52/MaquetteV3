@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Nouvelle instance » (PROC_XAFF, forme Fiche) : RETROUVER une instance par son numero de role, puis la CORRIGER. Modes
+/// « Correction d'instance » (PROC_XAFF, forme Fiche) : RETROUVER une instance par son numero de role, puis la CORRIGER. Modes
 /// d'emploi : LecteurEcran.cs (lecture, recherche, fiche) ; l'enregistrement : EcrivainNouvelleInstance.cs. Plan « RIG v3 100 %
 /// fonctionnel », lot 5, 26/11/2026.
 ///

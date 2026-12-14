@@ -1,4 +1,4 @@
--- Jeu de LecteurNouvelleInstance et EcrivainNouvelleInstance (« Nouvelle instance », PROC_XAFF), lot 5 du plan « RIG v3 100 %
+-- Jeu de LecteurNouvelleInstance et EcrivainNouvelleInstance (« Correction d'instance », PROC_XAFF), lot 5 du plan « RIG v3 100 %
 -- fonctionnel » (plan-676a4b19). Joue en dernier (ordre des noms) : il n'ajoute AUCUNE instance -- tout type de numero de role
 -- de XAFF est lu aussi par d'autres ecrans (JOIN, XXAFF, MJUD, mots directeurs) -- et lit celles des autres jeux (MJUD, JOIN,
 -- XXAFF...), qu'il liste dans PROC_XAFF.attendu. Il ajoute seulement les colonnes que la fiche de XAFF lit (OPE_CORRECT_INSTANCE.cs:33-43),

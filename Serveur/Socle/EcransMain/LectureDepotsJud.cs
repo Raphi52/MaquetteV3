@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     facture d'une demande par FACTU_NUM_DEMANDE, comme LectureDemandes) ;
 ///   - la demande qui la tient (verrou de RIG v2, VerrouDemandeV2 : en cours, ou W/I/N, liee en 2J) -- une information de la
 ///     base ; PROC_DEPOTJUD ne pose pas de verrou (PROC_DEPOTJUD.cs:42-51).
-/// ORDRE : role decroissant, comme la liste de « Nouvelle instance ». NON LUE : la chambre (aucune colonne de l'instance).
+/// ORDRE : role decroissant, comme la liste de « Correction d'instance ». NON LUE : la chambre (aucune colonne de l'instance).
 /// </summary>
 public static class LectureDepotsJud
 {
