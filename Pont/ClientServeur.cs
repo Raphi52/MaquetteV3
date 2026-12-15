@@ -94,6 +94,8 @@ public sealed class ClientServeur
             : new HttpClient(gestionnaire, disposeHandler: false);
         if (Environment.GetEnvironmentVariable(VariableCompte) is { } compte && !string.IsNullOrWhiteSpace(compte))
             Http.DefaultRequestHeaders.Add(RoutesIdentite.EnTeteCompte, compte.Trim());
+        // Le poste de l'agent : RIG v2 ecrit l'auteur d'une demande « POSTE/login » (Demande.cs:608, :618).
+        Http.DefaultRequestHeaders.Add(RoutesIdentite.EnTetePoste, Environment.MachineName);
         Http.BaseAddress = Adresse;
         // Un agent attend devant son ecran : au-dela, mieux vaut un message qu'un sablier.
         Http.Timeout = TimeSpan.FromSeconds(30);

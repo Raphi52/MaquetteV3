@@ -123,6 +123,8 @@ describe('Fiche : les champs exiges, en rouge avant l’envoi, et les refus de l
     expect(rouge(container, 'Mention marginale')).toBeNull()
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Type de mention')
     expect(saisieDe(container, 'Type de mention')!.value).toBe('ZZZ')
+    // Le message est SOUS le champ, pas recopie dans le bandeau : celui-ci compte et nomme le champ (lot 54, capture a11 du 12/12/2026).
+    expect(annonce(container)).toBe('Refus 1 erreur à corriger, en rouge : Type de mention. Rien n’est enregistré.')
   })
 
   it('« Vérifier » : les mêmes contrôles avant l’envoi, rien ne part', async () => {
@@ -255,6 +257,8 @@ describe('File : une ligne en erreur est rouge, avec son message', () => {
     expect(appelsA(pont, 'EcranGenere.Geste')).toHaveLength(1)
     expect(rangee(container, 'SIGN B').nextElementSibling?.textContent).toBe('Pas de mail pour le juge')
     expect(document.activeElement).toBe(rangee(container, 'SIGN B'))
+    // Jumeau du bandeau des champs : un refus sur une LIGNE garde son message entier dans le bandeau (lot 54).
+    expect(annonce(container)).toBe('Refus Rôle 2026SJ20302 : Pas de mail pour le juge')
   })
 })
 

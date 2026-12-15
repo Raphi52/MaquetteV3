@@ -134,7 +134,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
     }
 
     /// <summary>
-    /// La requete telle que l'etat la relit (REQUETE de la file des editions, EditionsEtatsV2) : les noms de RIG v2 (sans schema) et les
+    /// La requete telle que l'etat la relit (REQUETE de la file des editions, EditionsEtatsV2) : celle du schema v2. donne (l'apercu l'execute) et les
     /// parametres remplaces par leurs valeurs (le jour en « aaaa-mm-jj 23:59:59 », comme :383 ; un debut de code entre quotes doublees).
     /// </summary>
     internal static string PourEtat(string requete, CriteresTarif c)

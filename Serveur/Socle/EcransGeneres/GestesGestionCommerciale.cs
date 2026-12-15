@@ -1332,7 +1332,7 @@ internal static class GestesGestionCommerciale
         var valeurs = new Dictionary<string, object?>
         {
             ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = "FACT", ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
+            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.AuteurV2, // « POSTE/login » (Demande.cs:608, lot 54)
             ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom, ["DMND_ID_AFFRE"] = affaire,
         };
         if (colonnes.Contains("DMND_ID_ARRV")) valeurs["DMND_ID_ARRV"] = arrivee;

@@ -24,8 +24,9 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferentiel'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, erreursDeChamps, gestesDe, nombreDe, refus, synthese,
-  useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type Saisies,
+  useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type EditionGesteVue, type Saisies,
 } from './commun'
+import { TableauEditionsGeste } from './TableauEditionsGeste'
 
 const Tous = '\u0000tous'
 
@@ -45,8 +46,15 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // parametre) remplit les parametres restes vides, comme une Saisie (FormeSaisie.tsx, proposer) -- les prix de l'annee que RIG v2 pose dans
   // ses champs avant d'imprimer le relevé BODACC (FrmReleveBodacc.frm MAJMontantGratuit). Un parametre saisi n'est pas touche.
   // fix-ok: mesure -- l'Etat ignorait les propositions : les prix n'apparaissaient jamais dans les champs (EtatPropositions.test.tsx).
+  // L'ETAT POSE ET SON APERCU (lot 54 du plan-0b5d53ce, 12/12/2026) : « Visualiser » d'un Etat pose l'etat dans la file des editions et
+  // l'ecrivain le rend (ResultatGeste.Editions, EditionsPosees.LireAsync) ; le tableau des editions l'ouvre, comme RIG v2 l'affiche a
+  // l'ecran (frmEditionTarif.frm:230-276, FrmCrystal ; ApercuEtatV2.cs, decision du chef au lot 47). fix-ok: cause mesuree -- capture b13
+  // du lot 54 : « placé dans la file des éditions » sans aucun moyen de voir l'etat, l'Etat ne lisait pas ResultatGesteVue.editions
+  // (la File et la Saisie, si : FormeFile.tsx:116, FormeSaisie.tsx).
+  const [editions, poserEditions] = useState<EditionGesteVue[]>([])
   const jouer: typeof jouerGeste = async (g, demonstration, apres) => {
     const r = await jouerGeste(g, demonstration, apres)
+    poserEditions(r?.editions ?? [])
     rouges.poser(erreursDeChamps(r))
     const proposes = r?.propositions ?? {}
     if (Object.keys(proposes).length > 0)
@@ -154,6 +162,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
           ))}
         </VuesListe>
         <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table rig-eg-table rig-eg-colonnes">
             <thead>

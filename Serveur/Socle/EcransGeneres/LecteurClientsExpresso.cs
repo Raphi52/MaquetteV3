@@ -86,7 +86,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         // aucune n'est reliée (frmClient.frm:5517-5528). Le commentaire reste hors de la requête : LectureV2 n'accepte qu'un SELECT pur.
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
-                   c.BlocNotes, c.EstComptePc, c.EstCompteWeb, c.Groupe,
+                   c.BlocNotes, c.EstComptePc, c.EstCompteWeb, c.Groupe, c.Statut,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.PRCLL_NUM_PC)), ''), '*NA*') FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_CLIEN = c.Id) AS NumeroProcedure,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention,
                    (SELECT TOP (1) a.LigneAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
@@ -109,7 +109,14 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         var boite = secondaires.GetValueOrDefault("B");
         return new FicheEcran(Procedure, id, $"{nom} {prenom}".Trim() is { Length: > 0 } titre ? titre : abrege,
         [
-            new("Identité", [M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
+            // Les colonnes de la ligne que la fiche de RIG v2 laisse changer (frmClient.frm : txtNomAbregeClt, txtIntituleClt, cboGroupeClient, cboStatut ;
+            // EcritureClients : l'abrégé refusé une fois transmis à Infogreffe, OPE_IDENTIFICATION.cs:92) : modifiables, la forme en fait des cases
+            // de la ligne (FormeReferentiel.champDeColonne). Le numéro de compte ne change plus une fois le client créé (:95) : absent, donc lu.
+            // fix-ok: cause mesurée (lot 54 du plan-0b5d53ce, capture d10 du 12/12/2026) -- la ligne d'un client ouvert ne se saisissait pas : la
+            // fiche ne déclarait aucune de ses colonnes, et le nom, le groupe et l'état d'un client en compte ne se modifiaient pas.
+            new("Identité", [M(RoutesClients.ChampAbrege, abrege), M(RoutesClients.ChampNom, nom), M(RoutesClients.ChampGroupe, FormeLigne.Texte(r, "Groupe")),
+                             M(RoutesClients.ChampEtat, FormeLigne.Texte(r, "Statut")),
+                             M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
             // fix-ok: cause MESUREE (lecture de LireFicheAsync avant ce lot : la fiche n'avait aucune section Adresse et sa requête ne lisait pas
             // rec.ClientAdresse) : l'adresse PAR DÉFAUT (ParDefaut = 1) est lue ici, comme EcritureClients l'écrit.
             new("Adresse", [M(RoutesClients.ChampLigneAdresse, FormeLigne.Texte(r, "AdresseLigne")), M(RoutesClients.ChampComplementAdresse, FormeLigne.Texte(r, "AdresseSuite")),
