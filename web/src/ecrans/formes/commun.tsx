@@ -313,7 +313,7 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
   return async (g: DemandeGeste, demonstration: string, apres?: () => void): Promise<ResultatGesteVue | null> => {
     if (!versLaBase(vue, g)) { annoncer(demonstration); return null }
     const r = await envoyerGeste(d, g)
-    annoncer(r === null || r.sansEcrivain ? demonstration : r.fait || r.controlesPasses ? r.message : { refus: r.message })
+    annoncer(r === null || r.sansEcrivain ? demonstration : r.fait || r.controlesPasses ? r.message : { refus: motifDuRefus(r) })
     // fix-ok: cause mesuree (vitest « un geste fait qui rend un fichier », rouge : aucun telechargement) -- le resultat d'un geste n'avait
     // pas de fichier et l'ecran n'en enregistrait aucun : l'export des Listes Excel restait une demande jamais executee (reception lot 2).
     if (r?.fait && r.fichier)
@@ -324,6 +324,23 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
     if (r?.fait && r.ouvrir) ouvrirEcran?.(r.ouvrir)
     return r
   }
+}
+
+/**
+ * Ce que le bandeau dit d'un refus du serveur. Un refus qui ne porte QUE sur des champs (r.erreurs, chacun sans ligne) : ces champs sont en
+ * rouge avec leur message dessous ; le bandeau les compte et les nomme, sans recopier leur message (la regle du plan-0b5d53ce : « des
+ * champs en rouge, pas une phrase »). Mesure au lot 54 (capture a11 du 12/12/2026, Articles tarifaires) : le message du groupe de TVA
+ * s'affichait sous son champ ET en entier dans le bandeau. Seul un motif qui RECOPIE les messages des champs est remplace : celui que le
+ * serveur fabrique (IssueGeste.Refuser(ChampEnErreur...), EcrivainEcran.cs:144-146 : le message seul, ou les messages joints par « ; »).
+ * Un motif qui dit autre chose (« Prix BODACC … proposés comme RIG v2 : vérifiez-les ») reste ; un refus sans champ, ou sur une ligne aussi.
+ */
+export function motifDuRefus(r: ResultatGesteVue): string {
+  const champs = r.erreurs ?? []
+  if (champs.length === 0 || champs.some((e) => e.id || !e.champ)) return r.message
+  const recopie = champs.length === 1 ? champs[0]!.message : `${champs.map((e) => e.message.replace(/\.+$/, '')).join(' ; ')}.`
+  if (r.message.trim() !== recopie.trim()) return r.message
+  const noms = [...new Set(champs.map((e) => e.champ.split(' › ').pop() ?? e.champ))]
+  return `${champs.length} ${champs.length > 1 ? 'erreurs' : 'erreur'} à corriger, en rouge : ${noms.join(', ')}. Rien n’est enregistré.`
 }
 
 /** Le geste peut-il aller a la base : des objets lus dans la base, ou une creation dans un groupe branche (aussi pour un lot : SaisieParLot). */

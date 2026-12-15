@@ -30,6 +30,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     « Création mode de paiement: <code> » (l. 213), « Modification mode de paiement: <code> » (l. 227), « Suppression mode de
 ///     paiement: <libellé> » (l. 262), par Demande.CreateDemande(...).Cloturer(Validee) -- DemandeClotureeV2.EcrireAsync (lot 15 du
 ///     plan-0b5d53ce, 04/12/2026 ; les 9 demandes GPAIEMENT nommees de RIG_DEV ont cette forme, lues le 04/12/2026).
+/// LA FENETRE VB6 D'EXPRESSO (source qui fait foi, decision D21 du plan-0b5d53ce ; relue au lot 54, 12/12/2026) : le menu GESTMODEPAIEMENT
+///   d'Expresso ouvre frmGestModeEncaiss (frmLeft.frm:616-618). CmdMiseAjour_Click (frmGestModeEncaiss.frm:322-488) ecrit les MEMES colonnes
+///   que MODE_PAIEMENT.Sauve (:398-411 a la creation, :452-467 en modification : ISO, synonyme, abrege = le code ; les trois libelles d'edition
+///   = le libelle ; date et auteur de creation ; utilisable, groupe, remis visible, type) ; le code en majuscules (:399-403) ; l'auteur est le
+///   LOGIN de l'agent (:378-383), pas son nom ; suppression refusee si un encaissement porte le code (:568-577), puis le lien banque et le mode
+///   (:588-589). Le .NET y ajoute la banque, le type verrouille et la demande GPAIEMENT, gardes (les 9 demandes GPAIEMENT de RIG_DEV).
 /// NON REPRIS (nomme) : le CHANGEMENT DE CODE d'un mode enregistre -- la V2 le fait par sauvegarde puis suppression de l'ancien
 /// (l. 222-236), en comparant un ISO a un code (bug releve par la fiche) : ici le code est l'identite de la ligne, refuse avec un
 /// message qui dit de supprimer puis d'ajouter.
@@ -119,13 +125,12 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
     /// <summary>La banque refusee, en rouge sur sa colonne.</summary>
     private static IssueGeste BanqueRefusee(string motif) => IssueGeste.Refuser(motif, [new ChampEnErreur(ColBanque, motif)]);
 
-    /// <summary>Le nom de l'agent, comme UTLST_NOM de la V2 (MODE_PAIEMENT.cs:71) : soc.Compte.Nom, 16 caracteres (la colonne).</summary>
-    private static async Task<string> AuteurAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT Nom FROM soc.Compte WHERE CompteWindows = @c", ct, new SqlParameter("@c", geste.Agent.CompteWindows));
-        var nom = await r.ReadAsync(ct) && r[0] is string s && s.Trim().Length > 0 ? s.Trim() : geste.Agent.CompteWindows;
-        return nom.Length > 16 ? nom[..16] : nom;
-    }
+    /// <summary>Le LOGIN de l'agent, comme la fenetre d'Expresso (« SELECT UTLST_LOGIN FROM UTILISATEUR WHERE UTLST_ID_UTLST = g_IdUtlst »,
+    /// frmGestModeEncaiss.frm:378-383 ; R_MODEPAIEME_AUTEUR_CREATION, :409) : soc.Compte.CompteWindows (le login repris d'UTILISATEUR), 16
+    /// caracteres (la colonne, MODE_PAIEMENT.sql:22). Lot 54 du plan-0b5d53ce : la V3 ecrivait le NOM (UTLST_NOM de MODE_PAIEMENT.cs:71, le
+    /// .NET) -- la source qui fait foi pour Expresso est la VB6.</summary>
+    private static string Auteur(GesteEnCours geste)
+        => geste.Agent.CompteWindows.Length > 16 ? geste.Agent.CompteWindows[..16] : geste.Agent.CompteWindows;
 
     /// <summary>_getRequete (l. 336-360) : le lien banque du mode <paramref name="code"/> supprime (« Aucune »), cree ou mis a jour ;
     /// « Facturation Expresso » s'en sert aussi pour la banque d'un mode (MetierBanques.SaveAll, la meme table).</summary>
@@ -153,7 +158,8 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
     private static async Task<IssueGeste> AjouterAsync(GesteEnCours geste, CancellationToken ct)
     {
         var type = Cellule(geste, ColType) ?? "";
-        var m = new Mode(Cellule(geste, ColCode) ?? "", Cellule(geste, ColLibelle) ?? "", type, Cellule(geste, ColBanque) ?? "",
+        // Le code s'ecrit en majuscules (« DQ(UCase(txtCode)) », frmGestModeEncaiss.frm:399-403).
+        var m = new Mode((Cellule(geste, ColCode) ?? "").ToUpperInvariant(), Cellule(geste, ColLibelle) ?? "", type, Cellule(geste, ColBanque) ?? "",
             Case(Cellule(geste, ColActif)) ?? true, Case(Cellule(geste, ColRemis)) ?? false,
             Case(Cellule(geste, ColGroupe)) ?? type is not ("RBT" or "VI"));
         if (Obligatoires(m) is { } manque) return manque;
@@ -166,7 +172,7 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
                 R_MODEPAIEME_DATE_CREATION, R_MODEPAIEME_AUTEUR_CREATION, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_GROUPE,
                 R_MODEPAIEME_REMIS_VISIBLE, R_MODEPAIEME_TYPE)
             VALUES (@v, @l, @v, @v, @v, @l, @l, @l, @maintenant, @auteur, @actif, @groupe, @remis, @t)
-            """, ct, Sauve(m, await AuteurAsync(geste, ct), geste.Maintenant));
+            """, ct, Sauve(m, Auteur(geste), geste.Maintenant));
         if ((await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus, $"Création mode de paiement: {m.Code}", null, ct)).Refus is { } refus)
             return IssueGeste.Refuser(refus);
         await LierBanqueAsync(geste, m.Code, idBanque, ct);
@@ -206,7 +212,7 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
                 R_MODEPAIEME_DATE_CREATION = @maintenant, R_MODEPAIEME_AUTEUR_CREATION = @auteur, R_MODEPAIEME_UTILISABLE_SAISIE = @actif,
                 R_MODEPAIEME_GROUPE = @groupe, R_MODEPAIEME_REMIS_VISIBLE = @remis, R_MODEPAIEME_TYPE = @t
             WHERE R_MODEPAIEME_VALEUR = @v
-            """, ct, Sauve(apres, await AuteurAsync(geste, ct), geste.Maintenant));
+            """, ct, Sauve(apres, Auteur(geste), geste.Maintenant));
         if ((await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus, $"Modification mode de paiement: {apres.Code}", null, ct)).Refus is { } refus)
             return IssueGeste.Refuser(refus);
         // Le lien banque n'est reecrit que s'il est demande (un mode sans banque n'en a pas, :70-72).

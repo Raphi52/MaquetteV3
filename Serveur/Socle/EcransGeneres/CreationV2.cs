@@ -55,6 +55,10 @@ internal static class CreationV2
                 ["EVNPR_AVEC_PIECE_NUMERISE"] = false, ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_SURVENU"] = false,
             },
             ["v2.DEPOT_PC"] = new Dictionary<string, object> { ["DPTPC_TOP_EXPERIAN"] = false },
+            // Lot 54 du plan-0b5d53ce (12/12/2026) : le tiers payeur d'Expresso (frmPayeurFiche.frm:360-362) laisse PYEUR_IS_ACTIF a son DEFAULT
+            // (RigDatabase\dbo\Tables\PAYEUR.sql:14, DEFAULT ((1)) ; :10, PYEUR_IS_PRINCIPAL DEFAULT ((0))) ; la copie V3 de la base de dev refusait
+            // l'ajout d'un tiers payeur (erreur 515 sur PYEUR_IS_ACTIF, capture e08 et journal du serveur, meme jour).
+            ["v2.PAYEUR"] = new Dictionary<string, object> { ["PYEUR_IS_ACTIF"] = true, ["PYEUR_IS_PRINCIPAL"] = false },
             // Lot 24 du plan-0b5d53ce (10/12/2026, lus dans la copie rigv3_rep_RIGDEV_20261204_110028) : la créance transitoire d'Expresso
             // (PlugsEtcrea.insertionGenerique) et la décision de l'ordonnance au Trésor (frmOrdonnanceTresor CreeOrdoPartieDecision) les laissent à
             // leur DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).

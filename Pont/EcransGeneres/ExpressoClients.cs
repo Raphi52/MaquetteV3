@@ -67,7 +67,13 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             SectionsParGroupe = new Dictionary<string, string[]> { ["Standard"] = SectionsFiche, ["Compte PC"] = SectionsFiche },
             Sections =
             [
-                Marche("Identité", "Le prénom et le numéro SIREN.", false, Champ.Texte("Prénom"), Champ.Texte("SIREN")),
+                // Les colonnes que frmClient.frm laisse changer (txtNomAbregeClt, txtIntituleClt, cboGroupeClient, cboStatut) : la fiche lue les rend
+                // modifiables (LecteurClientsExpresso.LireFicheAsync), ce qui ouvre leurs cases dans la ligne (FormeReferentiel.champDeColonne) ;
+                // le banc exige qu'un champ de la fiche soit déclaré dans sa section, comme PROC_ARTICLE déclare les siennes. Lot 54, 15/12/2026.
+                Marche("Identité", "L'abrégé, le nom, le groupe et l'état du compte (ils se changent aussi dans la ligne), le prénom et le numéro SIREN. " +
+                    "Le numéro de compte ne change plus une fois le client créé.", false,
+                    Champ.Texte(RoutesClients.ChampAbrege), Champ.Texte(RoutesClients.ChampNom), Champ.Texte(RoutesClients.ChampGroupe),
+                    Champ.Liste(RoutesClients.ChampEtat, "A", "B", "S"), Champ.Texte("Prénom"), Champ.Texte("SIREN")),
                 // L'adresse PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141).
                 Marche("Adresse", "L'adresse par défaut, celle que prennent les factures du client. La ligne est obligatoire dès qu'une autre case de " +
                     "l'adresse est remplie, et une adresse existante ne se vide pas.", false,

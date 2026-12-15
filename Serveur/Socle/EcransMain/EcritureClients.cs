@@ -28,12 +28,16 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - RigMetier\Facture\Client.cs, Sauve (:454-570) : le type ne se change jamais (:469-473), le client d'attente (compte 99999999,
 ///     :22, :205-217) ne se modifie pas (:475-480) ; mode de paiement « CH », civilité « PM », nom « . » quand ils sont vides
 ///     (:482-484) ; date de dernière modification et utilisateur courant à chaque sauvegarde (:521-523, ici rec.Client.IdCompteRattachement
-///     = le compte de l'agent, REC-013 CA02) ; un client « C » hors PC NEUF reçoit un premier solde à 0 au premier jour du mois
-///     (:534-560, v2.CLIENT_SOLDE, son utilisateur V2 : soc.Compte.IdV2 ; un agent sans identifiant V2 est refusé, comme
-///     EcrivainRelevesClients.cs).
+///     = le compte de l'agent, REC-013 CA02) ;
+///   - LE PREMIER SOLDE (lot 54 du plan-0b5d53ce, 12/12/2026) : un client « C » NEUF hors compte PC reçoit un solde à 0 daté du solde le plus
+///     récent de v2.CLIENT_SOLDE, tous clients confondus, le premier jour du mois si la table est vide (Client.cs:586-596 ; la VB6 de même,
+///     Bin Client Serveur Local\RIG_CliSerL_FactMet\CLIENT.cls:472-485), à son utilisateur V2 (soc.Compte.IdV2 ; un agent sans identifiant V2
+///     est refusé, comme EcrivainRelevesClients.cs). UN COMPTE PC N'EN REÇOIT PAS (Client.cs:570) : la VB6 l'appellerait pour tout client
+///     (frmClient.frm:4224-4225), mais RIG_DEV tranche -- sur les 3 000 derniers clients en compte, 0 des 2 980 comptes PC a un solde, les 20
+///     comptes standard en ont tous un (requêtes R2-R3 du lot 54 jouées par le chef le 12/12/2026, rigdev-lot54.txt).
 /// COMPTE PC (lot 21 ; frmClient.frm : chkCptePC_Click :1616-1648, m_MAJ_PC :6291-6312) : la case, le numéro de la procédure ou de la
 /// prévention, son lien (PRCLL_ID_CLIEN / PREVE_ID_CLIEN) et les payeurs par défaut des factures et ventilations sans payeur. Un compte PC
-/// ne reçoit pas de premier solde (txtSolde masqué, :1650-1654).
+/// ne reçoit pas de premier solde (txtSolde masqué, :1650-1654 ; RIG_DEV ci-dessus).
 /// ÉCARTS À LA VB6, nommés : (a) la confirmation du changement de type (chkCptePC_Click) n'est pas posée : la V3 ne demande pas de
 /// confirmation par champ ; (b) un abrégé qui n'est pas les 8 derniers caractères du numéro : VB6 propose la correction (:2180-2190), la V3
 /// la montre en rouge ; (c) le numéro se saisit tel quel : la mise en forme automatique (ModGeneral.bas:1267, m_AutoCreeNumPC) n'est pas
@@ -276,8 +280,10 @@ public static class EcritureClients
         var verbe = "a modifie";
         if (id is null)
         {
-            // Client.Sauve (:534-560) : le premier solde d'un client en compte, à son utilisateur RIG v2. Un compte PC n'en reçoit pas
-            // (frmClient.frm:1650-1654 : txtSolde est masqué quand la case « Compte PC » est cochée).
+            // Le premier solde d'un client en compte hors PC, à son utilisateur RIG v2 (Client.Sauve, Client.cs:570-596). Un compte PC n'en reçoit pas
+            // (RIG_DEV : 0 solde sur 2 980 comptes PC, requêtes R2-R3 du lot 54).
+            // fix-ok: cause mesurée (lot 54 du plan-0b5d53ce) -- la V3 datait le solde du 1er du mois ; la VB6 (CLIENT.cls:472-485) et le .NET
+            // (Client.cs:586-596) le datent du solde LE PLUS RÉCENT de la table, tous clients confondus, le 1er du mois seulement si la table est vide.
             var utilisateur = estPc ? null : await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
             if (!estPc && utilisateur is null)
                 return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : le premier solde du client porte son utilisateur. Rien n'est enregistré.");
@@ -286,11 +292,15 @@ public static class EcritureClients
             ecrites["AssujettiTva"] = true;
             id = await geste.InsererAsync("rec.Client", "Id", ecrites, ct);
             if (utilisateur is { } utilisateurV2)
+            {
+                DateTime dateSolde;
+                await using (var r = await geste.LireAsync("SELECT MAX(CLISO_DATE_SOLDE) FROM v2.CLIENT_SOLDE", ct))
+                    dateSolde = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0) : new DateTime(geste.Maintenant.Year, geste.Maintenant.Month, 1);
                 await geste.InsererAsync("v2.CLIENT_SOLDE", "CLISO_ID_CLISO", new Dictionary<string, object?>
                 {
-                    ["CLISO_DATE_SOLDE"] = new DateTime(geste.Maintenant.Year, geste.Maintenant.Month, 1), ["CLISO_MONTANT"] = 0m,
-                    ["CLISO_ID_CLIEN"] = id.Value, ["CLISO_ID_UTLST"] = utilisateurV2,
+                    ["CLISO_DATE_SOLDE"] = dateSolde, ["CLISO_MONTANT"] = 0m, ["CLISO_ID_CLIEN"] = id.Value, ["CLISO_ID_UTLST"] = utilisateurV2,
                 }, ct);
+            }
             verbe = "a cree";
         }
         else if (changees.Count > 0)
@@ -329,9 +339,11 @@ public static class EcritureClients
         if (toque?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesToque, toque, ct);
         if (boite?.Modifie is true) await EcrireSecondaireAsync(geste, id.Value, CasesBoite, boite, ct);
 
+        // La demande GCLIENT de PROC_FCLIENT (PROC_FCLIENT.cs:176-179) finit QUALIFIÉE : CreateDemande la crée à Q (Demande.cs:499) et le moteur
+        // la clôture dans son état (Processus.moteur.cs:470, :1217) ; RIG_DEV : 9 sur 9 à Q (lot 54). La V3 l'écrivait validée.
         var abrege = Texte("Abrege");
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, CodeProcessus,
-            verbe == "a cree" ? $"Création de client {abrege}" : $"Modification du client {abrege}", null, ct);
+            verbe == "a cree" ? $"Création de client {abrege}" : $"Modification du client {abrege}", null, ct, etat: "Q");
         if (demande is null) return IssueGeste.Refuser(refus!);
 
         var idTexte = id.Value.ToString(CultureInfo.InvariantCulture);

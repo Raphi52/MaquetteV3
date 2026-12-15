@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     (:317-331), nom obligatoire (:334, « Le nom du mandataire doit être saisi. »), abrégé unique sur TOUTE la table PAYEUR
 //     (:346, « Un mandataire ayant cet abrégé existe déjà. ») ; l'abrégé s'écrit en majuscules (UCase, :360 et :364) ;
 //     INSERT (:360-362) : PYEUR_DATE_CREATION = maintenant, PYEUR_IS_PRINCIPAL = 1, PYEUR_ID_MNDPC = le mandataire PC ou NULL,
-//     PYEUR_EMAIL ; les champs vides s'écrivent vides (DQ, modOutilSQL.bas) ; UPDATE (:364-377) : les mêmes colonnes, SANS la date de
+//     PYEUR_EMAIL ; un champ vide s'écrit NULL (DQ("") rend « NULL », modOutilSQL.bas:172-175 ; lot 54) ; UPDATE (:364-377) : les mêmes colonnes, SANS la date de
 //     création ; PYEUR_IS_ACTIF n'est jamais écrit (défaut 1 de la base).
 //   - frmPayeurFiche.frm, Form_Activate (:386-422) : l'abrégé TPG se verrouille (:407) ; le mandataire PC se choisit dans
 //     MANDATAIRE_PC (Form_Load :424-453).
@@ -72,6 +72,11 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
 
     private static string? Saisi(GesteEnCours geste, string colonne) => geste.Demande.Valeurs.TryGetValue(colonne, out var v) ? v.Trim() : null;
 
+    /// <summary>Une valeur comme DQ de la fiche VB6 l'écrit : NULL si elle est vide (modOutilSQL.bas:172-175), sinon le texte.
+    /// fix-ok: cause mesurée (lot 54, 12/12/2026) -- le tiers payeur L54TP de la copie de dev portait '' au complément et au courriel, RIG_DEV
+    /// NULL (BARBEY, id 7) : la V3 écrivait la chaîne vide.</summary>
+    private static string? Dq(string valeur) => valeur.Length == 0 ? null : valeur;
+
     private static async Task<IssueGeste> AjouterAsync(GesteEnCours geste, CancellationToken ct)
     {
         var p = new Payeur(0, (Saisi(geste, LecteurTiersPayeurs.ColAbrege) ?? "").ToUpperInvariant(), Saisi(geste, LecteurTiersPayeurs.ColDesignation) ?? "",
@@ -81,11 +86,12 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
         if (await ControlesAsync(geste, p, null, ct) is { } refus) return refus;
         p = p with { IdMandataire = await MandataireAsync(geste, p.Mandataire, ct) };
 
-        var nouveau = await geste.InsererAsync("v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
+        // Les DEFAULT de RIG_DEV (PYEUR_IS_ACTIF, PAYEUR.sql:14) que la base V3 ne porte pas : CreationV2.InsererAsync (lot 54).
+        var nouveau = await CreationV2.InsererAsync(geste, "v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
         {
-            ["PYEUR_ABREGE"] = p.Abrege, ["PYEUR_LIBELLE"] = p.Libelle, ["PYEUR_LIGNE_ADRESSE"] = p.Adresse, ["PYEUR_SUITE_ADRESSE"] = p.Complement,
-            ["PYEUR_CODE_POSTAL"] = p.CodePostal, ["PYEUR_LOCALITE_POSTALE"] = p.Ville, ["PYEUR_DATE_CREATION"] = geste.Maintenant,
-            ["PYEUR_IS_PRINCIPAL"] = true, ["PYEUR_ID_MNDPC"] = p.IdMandataire, ["PYEUR_EMAIL"] = p.Courriel,
+            ["PYEUR_ABREGE"] = p.Abrege, ["PYEUR_LIBELLE"] = p.Libelle, ["PYEUR_LIGNE_ADRESSE"] = Dq(p.Adresse), ["PYEUR_SUITE_ADRESSE"] = Dq(p.Complement),
+            ["PYEUR_CODE_POSTAL"] = Dq(p.CodePostal), ["PYEUR_LOCALITE_POSTALE"] = Dq(p.Ville), ["PYEUR_DATE_CREATION"] = geste.Maintenant,
+            ["PYEUR_IS_PRINCIPAL"] = true, ["PYEUR_ID_MNDPC"] = p.IdMandataire, ["PYEUR_EMAIL"] = Dq(p.Courriel),
         }, ct);
         var id = nouveau.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Tiers payeur {p.Abrege} créé : {p.Libelle}.", [id],
@@ -119,8 +125,9 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
                 PYEUR_CODE_POSTAL = @cp, PYEUR_LOCALITE_POSTALE = @ville, PYEUR_IS_PRINCIPAL = 1, PYEUR_EMAIL = @courriel, PYEUR_ID_MNDPC = @mandataire
             WHERE PYEUR_ID_PYEUR = @id
             """, ct, new SqlParameter("@abrege", apres.Abrege), new SqlParameter("@libelle", apres.Libelle),
-            new SqlParameter("@adresse", apres.Adresse), new SqlParameter("@complement", apres.Complement),
-            new SqlParameter("@cp", apres.CodePostal), new SqlParameter("@ville", apres.Ville), new SqlParameter("@courriel", apres.Courriel),
+            new SqlParameter("@adresse", (object?)Dq(apres.Adresse) ?? DBNull.Value), new SqlParameter("@complement", (object?)Dq(apres.Complement) ?? DBNull.Value),
+            new SqlParameter("@cp", (object?)Dq(apres.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Dq(apres.Ville) ?? DBNull.Value),
+            new SqlParameter("@courriel", (object?)Dq(apres.Courriel) ?? DBNull.Value),
             new SqlParameter("@mandataire", (object?)apres.IdMandataire ?? DBNull.Value), new SqlParameter("@id", n));
         return IssueGeste.Ecrit($"Tiers payeur {apres.Abrege} enregistré.", [id],
             new TraceGeste("client", $"le tiers payeur {apres.Abrege}", id, "a modifie", avant with { IdMandataire = null }, apres with { IdMandataire = null }));
