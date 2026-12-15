@@ -22,6 +22,7 @@ var autonome = args.Length == 0;
 if (autonome || args is ["--client"])
 {
     TesterLectureVerification();
+    TesterExecutionsDeLaSeance();
     await VerifierClient();
     if (!autonome) return 0;
 }
@@ -250,6 +251,29 @@ static async Task VerifierClient()
             !JsonSerializer.Deserialize<JsonElement>(sortie).GetProperty("envoye").GetBoolean(),
             $"{commande} · diagnostic manquant signalé avant toute connexion.");
     }
+    // Retour réel du 15/12/2026 (séance 2516b) : une décision portant aussi un message, refusée
+    // par le service (Retour.cs) après avoir consommé la soumission unique.
+    var decisionAvecMessage = new { action = "decision", diagnostic = "Format à choisir.", message = "Un choix est nécessaire.",
+        options = new[] { "Garder la cellule entière.", "Créer plusieurs lignes." }, recommandation = 1 };
+    foreach (var commande in new[] { "controler", "rendre" })
+    {
+        var (code, sortie) = await Essayer(commande, decisionAvecMessage);
+        var lu = JsonSerializer.Deserialize<JsonElement>(sortie);
+        Exiger(code == 3 && !lu.GetProperty("envoye").GetBoolean() &&
+            lu.GetProperty("interdits").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["message"]),
+            $"{commande} · champ interdit pour l’action signalé avant toute connexion.");
+    }
+    // Second retour réel refusé le même jour : la recommandation écrite en texte, pas en nombre.
+    var recommandationTexte = await Essayer("rendre", new { action = "decision", diagnostic = "Format à choisir.",
+        options = decisionAvecMessage.options, recommandation = "1" });
+    var chiffre = await Essayer("controler", new { action = "proposition", diagnostic = "Guillemets absents.",
+        message = "Correction 2 prête." });
+    Exiger(recommandationTexte.Code == 3 && recommandationTexte.Sortie.Contains("\"invalides\":[\"recommandation\"]") &&
+        chiffre.Code == 3 && chiffre.Sortie.Contains("\"invalides\":[\"message\"]"),
+        "Recommandation non numérique et phrase hors contrat signalées avant toute connexion.");
+    var decision = await Essayer("controler", new { action = "decision", diagnostic = "Format à choisir.",
+        options = decisionAvecMessage.options, recommandation = 1 });
+    Exiger(decision.Code == 0, "Décision sans message acceptée par le contrôle local.");
     var complet = await Essayer("controler", new { action = "question", diagnostic = "Contexte absent.", question = "Quel écran ?" });
     Exiger(complet.Code == 0 && !JsonSerializer.Deserialize<JsonElement>(complet.Sortie).GetProperty("envoye").GetBoolean(),
         "Contrôle local sans soumission.");
@@ -305,6 +329,37 @@ static void TesterLectureVerification()
         LireVerification(0, refus, "") is (null, not null) && LireVerification(0, "", "") is (null, not null) &&
         LireVerification(0, """{"resultat":{},"preuve":"invalide"}""", "invalide") is (null, not null),
         "Refus motivé sans résultat, sortie vide ou reçu invalide rejetés.");
+}
+
+// Une même règle peut être repointée d’une séance à la suivante (docs/jarvitel.md) : le relevé
+// d’Autowin garde alors ses exécutions passées. Seules comptent celles que le fichier de réveil
+// de CETTE séance a déclenchées ; le contexte du signal nomme ce fichier sur sa propre ligne.
+static (JsonElement[] Seance, int Anciennes) ExecutionsDeLaSeance(JsonElement captures, string regle, string reveils)
+{
+    var toutes = captures.GetProperty("occurrences").EnumerateArray()
+        .Where(e => e.GetProperty("taskId").GetString() == regle).ToArray();
+    var seance = toutes.Where(e => e.TryGetProperty("watchdog", out var w) &&
+        w.TryGetProperty("context", out var c) && c.ValueKind == JsonValueKind.String &&
+        c.GetString()!.Split('\n').Any(l => l.TrimEnd('\r').EndsWith(" " + reveils, StringComparison.Ordinal))).ToArray();
+    return (seance, toutes.Length - seance.Length);
+}
+
+static void TesterExecutionsDeLaSeance()
+{
+    const string nouveau = @"C:\T\jarvitel-aaaaaaaa.bbb\reveils.log";
+    var captures = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(new
+    {
+        occurrences = new object[]
+        {
+            new { taskId = "r", watchdog = new { context = $"Source : fichier surveillé {nouveau}\nLigne déclenchante : JRV1 a" } },
+            new { taskId = "r", watchdog = new { context = "Source : fichier surveillé C:\\T\\jarvitel-cccccccc.ddd\\reveils.log\nLigne déclenchante : JRV1 b" } },
+            new { taskId = "r", watchdog = new { context = $"Source : fichier surveillé {nouveau}.old\nLigne déclenchante : JRV1 c" } },
+            new { taskId = "autre", watchdog = new { context = $"Source : fichier surveillé {nouveau}\nLigne déclenchante : JRV1 d" } },
+        }
+    }));
+    Exiger(ExecutionsDeLaSeance(captures, "r", nouveau) is ({ Length: 1 } seance, 2) &&
+        seance[0].GetProperty("watchdog").GetProperty("context").GetString()!.EndsWith("JRV1 a"),
+        "Règle repointée : seules les exécutions déclenchées par le fichier de la séance comptent.");
 }
 
 static void VerifierArbitrage(DossierJarvitel travail)
@@ -397,8 +452,10 @@ static async Task<bool> VerifierParcours(string rep, string dossier, DossierJarv
     var regle = captures.GetProperty("tasks").EnumerateArray().Single(t =>
         t.TryGetProperty("watchdog", out var w) && w.GetProperty("source").GetProperty("path").GetString() ==
             Path.Combine(dossier, ReveilJarvitel.Fichier));
-    var executions = captures.GetProperty("occurrences").EnumerateArray()
-        .Where(e => e.GetProperty("taskId").GetString() == regle.GetProperty("id").GetString()).ToArray();
+    var (executions, anciennes) = ExecutionsDeLaSeance(captures, regle.GetProperty("id").GetString()!,
+        Path.Combine(dossier, ReveilJarvitel.Fichier));
+    if (anciennes > 0)
+        Console.WriteLine($"INFO {anciennes} exécution(s) de la même règle venues d’une séance précédente, hors bilan.");
     var prises = tous.SelectMany(d => d.Carnet.Where(t => t.Motif == "Prise en charge.")
         .Select(t => (d.Suivi, t.Revision, t.Instant))).ToArray();
     Exiger(!regle.GetProperty("enabled").GetBoolean() &&
