@@ -1,0 +1,84 @@
+# « Retour de notification démat » (EcrivainRetourNotificationDemat), joue apres les autres jeux : LE NPAI (lot 43 du plan-0b5d53ce,
+# 11/12/2026). Ses demandes MOF, arrivees, inscriptions et numeros de liaison decaleraient les numeros des jeux joues apres
+# PROC_RNSURVDEMAT. Les plis et leurs dossiers : Jeux/PROC_RNSURVDEMAT.sql (lot 43, 1434xxx). Le refus jumeau : Jeux/PROC_RNSURVDEMAT.gestes, bloc 3.
+# Reference RIG_DEV (lot43-rigdev/resultats.txt Q3, lue par le chef le 09/12/2026) : D2609700004 « NPAI - Mention d'office », MOF, V,
+# indicatif 2005B00796, numeros « EDT0004409104;2005B00796 », fille de la demande D2609700003 « LRAR NPAI EDT0004409104 » (RETOURLRAR) ;
+# action MOF 1/2 ; inscription M, envoi INPI 0, etat 1 ; evenement CES40 a la date de reception (16/03/2026), sans objet de depot ;
+# mention CES40 diffusable, ordre 1, numero = le chrono de l'inscription, article 60 a envoyer, texte de CODE_MENTION « ... à compter du
+# 07/04/2026 » (le jour) ; passage CFE G / 0 / O, emission EDI, liaison = DMND_NUM_LIAISON ; info CFE : signataire et correspondance le
+# greffe (libelle ecran de CODE_GREFFE), la meme adresse ; dossier « 2 », cessation et formalite de cessation au jour ; l'etablissement
+# EPM ferme en AEPM / F / supprime / ordre + 100000 / action de fin ; editions sur la demande MOF : « Modification d'office au RCS »,
+# K-bis, « Bdx de num formalité ». Ecarts nommes : le texte de RIG_DEV a deux espaces avant « à compter » (le code d'avril ; celui
+# d'aujourd'hui, Demande.cs:1229-1235, n'en ajoute pas) ; DMNED_IMPRESSION a 0 dans RIG_DEV pour le K-bis, apres son traitement par la
+# file (le code le pose a NPAI_NB_EX_KBIS > 0, Surveillances.cs:586).
+
+# NPAI de La Poste d'une S123-125 (OPE_RETOURLRAR_SURVEILLANCES.cs:341-356 ; doitGenererMentionSurDossier :363-373) : la demande du retour,
+# puis la mention d'office de cessation CES40 (Surveillances.GenererMentionCessation, :456-515) sur le dossier 1999B00409, ses deux
+# etablissements EPM et ESM fermes (le siege SPM garde, FDNC 17436), ses editions (CreateDemandesEditionMentionCessation, :542-622) ; pas
+# de facture : S123-125 n'a pas FacturerMofNpai.
+geste: Agir
+ids: 2C1400000011:1434021
+resultat: fait
+contient: Pli 2C1400000011 (NPAI reçu le {J-8}) validé, demande 
+contient: : mention d'office CES40 F
+contient: 2 établissements fermés, éditions : Modification d'office au RCS, 
+controle: SELECT d.DMND_NOM + '|' + d.DMND_CODE_PROSS + '|' + d.DMND_ETAT_DEMANDE + '|' + d.DMND_NUM_INDICATIF + '|' + d.DMND_LES_NUMEROS + '|' + m.DMND_NOM + '|' + m.DMND_CODE_PROSS FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1434001 AND d.DMND_CODE_PROSS = 'MOF' => NPAI - Mention d'office|MOF|V|1999B00409|2C1400000011;1999B00409|LRAR NPAI 2C1400000011|RETOURLRAR
+controle: SELECT a.CodeProcessus + '|' + a.EtatInfo + '|' + a.EtatAction + '|' + i.INSRC_TYPE_INS_RCS + '|' + CAST(i.INSRC_ENVOI_INPI AS varchar) + '|' + i.INSRC_ETAT_INFO + '|' + ISNULL(i.INSRC_INPI_IO_ETAT, 'null') + '|' + CASE WHEN i.INSRC_NUM_CHRONO LIKE 'F__/______' THEN 'chrono' ELSE i.INSRC_NUM_CHRONO END FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre WHERE d.DMND_ID_DSRCS = 1434001 AND d.DMND_CODE_PROSS = 'MOF' AND a.IdDossier = 1434001 => MOF|1|2|M|0|1|null|chrono
+controle: SELECT e.EVNRC_CODE_EVENEMENT_RCS + '|' + CAST(e.EVNRC_NUM_ORDRE AS varchar) + '|' + CAST(e.EVNRC_OBJET_DEPOT AS varchar) + '|' + CASE WHEN e.EVNRC_DATE_EFFET = (SELECT LRARI_DATE_RECEPTION FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000011') THEN 'reception' ELSE CONVERT(varchar, e.EVNRC_DATE_EFFET, 120) END FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DSRCS = 1434001 AND d.DMND_CODE_PROSS = 'MOF' => CES40|1|0|reception
+controle: SELECT CAST(m.MNTOB_DIFFUSABLE AS varchar) + '|' + CAST(m.MNTOB_DIFFUSABLE_HISTO AS varchar) + '|' + CAST(m.MNTOB_NUM_ORDRE AS varchar) + '|' + m.MNTOB_ETAT_INFO + '|' + CAST(m.MNTOB_ARTICLE60_A_ENVOYER AS varchar) + '|' + CASE WHEN m.MNTOB_NUM_MENTION = i.INSRC_NUM_CHRONO THEN 'chrono' ELSE 'autre' END + '|' + CASE WHEN o.OBSRC_TEXTE_MENTION = N'Mention d''office de cessation d''activité en application de l''article R 123-125 du code de commerce à compter du ' + CONVERT(varchar(10), GETDATE(), 103) THEN 'texte de CODE_MENTION au jour' ELSE o.OBSRC_TEXTE_MENTION END FROM v2.MENTION_OBSERVATION AS m JOIN v2.OBSERVATION_RCS AS o ON o.OBSRC_ID_OBSRC = m.MNTOB_ID_OBSRC JOIN rec.ActionRegistre AS a ON a.Id = m.MNTOB_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre WHERE m.MNTOB_ID_DSRCS = 1434001 AND m.MNTOB_CODE_MENTION = 'CES40' => 1|1|1|1|1|chrono|texte de CODE_MENTION au jour
+controle: SELECT p.PSSGC_CFE + '|' + p.PSSGC_ETAT_CFE + '|' + p.PSSGC_TYPE_LIASSE_CFE + '|' + CAST(p.PSSGC_EMISSION_EDI AS varchar) + '|' + CASE WHEN p.PSSGC_NUM_LIAISON = d.DMND_NUM_LIAISON AND p.PSSGC_NUM_LIAISON LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.PSSGC_NUM_LIAISON, 'null') END + '|' + f.INFCF_SIGNATAIRE + '|' + f.INFCF_DENOMINATION_CORRESPONDANCE + '|' + CASE WHEN f.INFCF_ID_ADRBS_SIGNATAIRE = f.INFCF_ID_ADRBS_CORRESPONDANCE THEN 'meme adresse' ELSE 'autre' END FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF WHERE d.DMND_ID_DSRCS = 1434001 AND d.DMND_CODE_PROSS = 'MOF' => G|0|O|1|liaison|Grenoble|Grenoble|meme adresse
+controle: SELECT s.EtatDossier + '|' + CASE WHEN CONVERT(date, s.DateCessation) = CONVERT(date, GETDATE()) AND CONVERT(date, s.DateFormaliteCessation) = CONVERT(date, GETDATE()) THEN 'cessation du jour' ELSE 'autre' END FROM rec.DossierRcs AS s WHERE s.Id = 1434001 => 2|cessation du jour
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, '|', ISNULL(e.ETBLS_DESTINATION_ETBLS_CFE, '-'), '|', CAST(e.ETBLS_SUPPRIME AS int), '|', e.ETBLS_NUM_ORDRE, '|', CASE WHEN e.ETBLS_ID_ACTRC_FIN = d.DMND_ID_ACTRC THEN 'fin MOF' ELSE '-' END), ', ') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e CROSS JOIN (SELECT DMND_ID_ACTRC FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 1434001 AND DMND_CODE_PROSS = 'MOF') AS d WHERE e.ETBLS_ID_DSRCS = 1434001 => SPM|-|0|1|-, AEPM|F|1|100002|fin MOF, AESM|F|1|100003|fin MOF
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', CAST(e.DMNED_RECTO_VERSO AS int)), ', ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1434001 AND d.DMND_CODE_PROSS = 'MOF' => Modification d'office au RCS|DOSSIER_RCS|1434001|1|1, KBIS|DOSSIER_RCS|1434001|1|1, Bdx de num formalité|DOSSIER_RCS|1434001|1|0
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DSRCS = 1434001 => 0
+---
+# Le retour « Incomplet » d'une S123-125, change a la main (FT 622) : RIG v2 le traite comme un NPAI (NodeRetourLRAR.EstRetourAssimileNpai,
+# NodeRetourLRAR.cs:66-72) -- la mention CES40 sur 1999B00408 (sans etablissement), et PAS la cloture de la surveillance, reservee a la
+# reception (:282-285). Jumeau : 2C1400000005, S123-125 recue, close (Jeux/PROC_RNSURVDEMAT.gestes).
+geste: Agir
+ids: 2C1400000010:1400428
+valeur: Modalité de réception = Incomplet
+resultat: fait
+contient: : modalité changée de « Réception » en « Incomplet », mention d'office CES40 F
+contient: aucun établissement à fermer
+controle: SELECT d.DMND_NOM + '|' + d.DMND_LES_NUMEROS + '|' + m.DMND_NOM FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1400408 AND d.DMND_CODE_PROSS = 'MOF' => NPAI - Mention d'office|2C1400000010;1999B00408|LRAR Incomplet 2C1400000010
+controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1400408 AND MNTOB_CODE_MENTION = 'CES40' AND MNTOB_DIFFUSABLE = 1 => 1
+controle: SELECT s.EtatDossier + '|' + g.DLGRC_ETAT_DILIGENCE FROM rec.DossierRcs AS s CROSS JOIN v2.DILIGENCE_RCS AS g WHERE s.Id = 1400408 AND g.DLGRC_ID_DLGRC = 1400428 => 2|1
+---
+# NPAI d'une INJONCTION SAGREM (OPE_RETOURLRAR_SURVEILLANCES.cs:296-328 ; DoPreparationObjetsBeforeOperation :386-399) : l'evenement
+# RETOURNOT ; la CES40 (TraitementNpai « MENTION », DLGPA_NPAI « MENTION ») et sa facture MOF (FacturerMofNpai 1) -- impossible ici, le dossier
+# n'a pas d'etablissement adresse : le message de RIG v2, sans facture ; puis le retrait du role par ORDONNANCE (TraitementModaliteRetraitDeRole,
+# Instance.cs:4934-4951, codes NPAI) : RETROLEOP prevue a la reception, l'appel a venir du 15/01/2099 classe RET / O, la note
+# « Retrait du rôle suite à retour NPAI » ; l'edition de l'ordonnance (ROP43) sur la demande du retour. Pas de facture judiciaire : PRETNP43,
+# l'evenement de l'ordonnance, n'a pas d'article ; pas de LOT2_FACTURE (une ordonnance, :496). Jumeau refuse : bloc 3 du jeu principal.
+geste: Agir
+ids: 2C1400000012:1434022
+resultat: fait
+contient: Pli 2C1400000012 (NPAI reçu le {J-9}) validé, demande 
+contient: : évènement RETOURNOT de l'instance 1999SV00410, mention d'office CES40 F
+contient: facture MOF non créée : impossible de trouver l'adresse du client à facturer (aucun établissement référent adressé)
+contient: ordonnance de retrait du rôle RETROLEOP prévue le {J-9}
+contient: éditions : Ord. retrait du rôle NPAI.
+controle: SELECT d.DMND_NOM + '|' + d.DMND_ETAT_DEMANDE + '|' + d.DMND_LES_NUMEROS + '|' + m.DMND_NOM + '|' + m.DMND_NUM_INDICATIF FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1434002 AND d.DMND_CODE_PROSS = 'MOF' => NPAI - Mention d'office|V|2C1400000012;1999B00410;1999SV00410|LRAR NPAI 2C1400000012|1999SV00410
+controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1434002 AND MNTOB_CODE_MENTION = 'CES40' => 1
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1434041 AND DCJDC_TYPE_DECISION = 'RETROLEOP' AND DCJDC_DATE_PREVUE = (SELECT LRARI_DATE_RECEPTION FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000012') => 1
+controle: SELECT APPAF_TYPE_CLASSEMENT + '|' + APPAF_CODE_PLUMITIF FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1434111 => RET|O
+controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1434041 AND INSTN_NOTE_AUDIENCE = 'Retrait du rôle suite à retour NPAI ' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1434041 AND EVNPR_CODE_EVE_PRO = 'RETOURNOT' AND EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1434041 AND EVNPR_CODE_EVE_PRO = 'INJLIMITE' => 0
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ', ') FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1434002 AND d.DMND_CODE_PROSS = 'RETOURLRAR' => Ord. retrait du rôle NPAI
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DSRCS = 1434002 => 0
+---
+# NPAI d'une S123-125 dont le dossier porte deja sa CES40 diffusable (Surveillances.CanGenererMentionCessation, :436-439) : le retour se
+# valide, sans seconde mention ni demande MOF, avec l'avertissement de RIG v2 (Verifier, OPE_RETOURLRAR_SURVEILLANCES.cs:193-201). Jumeau :
+# 2C1400000011 (premier bloc), sans CES40. Reste l'affaire retiree du role.
+geste: Agir
+ids: 2C1400000013:1434023
+resultat: fait
+contient: Pli 2C1400000013 (NPAI reçu le {J-10}) validé, demande 
+contient: Attention : Il existe déjà une mention 'CES40' sur le dossier 1999B00411 en date du {J-30}, il n'en sera pas créé une seconde.
+controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1434003 AND MNTOB_CODE_MENTION = 'CES40' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 1434003 AND DMND_CODE_PROSS = 'MOF' => 0
+controle: SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '2C1400000013' AND LRARI_DATE_VALIDATION_RIG IS NOT NULL => 1
+lignes:
+Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444

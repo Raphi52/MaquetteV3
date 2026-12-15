@@ -62,7 +62,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   dépôt », et le mode PAR LOT (lot 2 du plan) enregistre plusieurs depots d'un coup avec leurs saisies communes (le client
 ///   d'expedition), une transaction par ligne.
 /// Traces : famille « dossier » (le depot), puis la facture et ses editions.
+/// RELU CONTRE RIG v2 (reprise Opus, lot 49 du plan-0b5d53ce, 12/12/2026) -- corrige : le commentaire des articles est la designation SANS
+/// civilite (_commentaireArticle, PROC_DASBEN.cs:125-133) ; la composition d'un titre se lit a sa correspondance a la DATE DE DEPOT (_dateDepot,
+/// :1268-1283), la tarification restant a la date d'arrivee (:1344) ; ajoute : le mode « Tarifer » (:1469, :1495), LA RECLAMATION ET LE REFUS
+/// (RefuserOuReclamerAsync, en-tete de la methode) que l'ecran n'offrait pas. Le KBIS XML : RIG v2 le recompose par l'edition LOT1_KBISXML_1_PDF
+/// que le depot pose (processusEditionKBISXML.Executer, Outils\DLL\PROC_ProcessusEdition\KBIS\processusEditionKBISXML.cs:19-20 :
+/// MiseAjourKBisXml(demande)) -- la V3 pose cette edition, et pas de message batch (MessagesBatchV2), que RIG v2 ne pose pas pour un depot.
+/// RIG_DEV (la copie du 04/12/2026) : DASBEN_ACTIF 0, aucune demande DASBEN -- les depots BEN y passent par le DAS (D1918400463...).
 /// </summary>
+// fix-ok: reprise Opus du lot 7 (lot 49 du plan-0b5d53ce, 12/12/2026) -- cause mesuree en relisant PROC_DASBEN.cs : la reclamation, le refus et
+// « Tarifer » manquaient, le commentaire gardait la civilite, le 822 se cherchait a la correspondance de la date d'arrivee.
 // fix-ok: extension, pas un correctif (lot 7 du plan-0b5d53ce, 03/12/2026) -- le depot s'enregistrait sans facture, editions, reprise
 // dematerialisee ni dates de mise a jour (manque mesure au banc : PROC_DASBEN.gestes blocs 4 et 5, message « ne sont pas reprises ») ;
 // chaque refus nomme desormais son champ (lot 1).
@@ -82,9 +91,10 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
 
     /// <summary>Les cases de l'etape « Éditions » (le tableau des editions de RIG v2).</summary>
     internal const string SansLettreEnvoi = "Sans lettre d'envoi", SansFacture = "Sans facture", SansCertificat = "Sans certificat",
-                          SansBordereau = "Sans bordereau de numérisation", SansKbis = "Sans Kbis";
+                          SansBordereau = "Sans bordereau de numérisation", SansKbis = "Sans Kbis", SansLettreRefus = "Sans lettre de refus",
+                          SansLettreReclamation = "Sans lettre de réclamation";
 
-    internal static readonly string[] CasesEditions = [SansLettreEnvoi, SansFacture, SansCertificat, SansBordereau, SansKbis];
+    internal static readonly string[] CasesEditions = [SansLettreEnvoi, SansFacture, SansCertificat, SansBordereau, SansKbis, SansLettreRefus, SansLettreReclamation];
 
     // fix-ok: mesure le 26/11/2026 (lot 5) -- les numeros de ligne V2 cites venaient d'un extrait sans lignes vides ; relus par
     // grep -n dans PROC_DASBEN\ETP_DEPOT\ETP_DEPOT.cs (le texte est a la ligne 80, le non-inscrit de la demande aux lignes 92-95).
@@ -96,8 +106,8 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     [
         GesteEcran.Cle(EtapeEntreprise, ChampEntreprise), GesteEcran.Cle(EtapeActes, ChampDateArrivee), GesteEcran.Cle(EtapeActes, ChampDateDepot),
         GesteEcran.Cle(EtapeActes, ChampCode), GesteEcran.Cle(EtapeActe, ChampActe), GesteEcran.Cle(EtapeActe, ChampDateActe),
-        GesteEcran.Cle(EtapePieces, ChampDemat), GesteEcran.Cle(EtapePieces, ChampNumerisation),
-        .. FacturationV2.Saisies, .. EditionsRcsV2.Saisies(CasesEditions),
+        GesteEcran.Cle(EtapePieces, ChampDemat), GesteEcran.Cle(EtapePieces, ChampNumerisation), .. ReclamationRefusV2.Saisies,
+        .. FacturationV2.Saisies, GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation), .. EditionsRcsV2.Saisies(CasesEditions),
     ];
 
     public string Procedure => "PROC_DASBEN";
@@ -128,6 +138,15 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         }
         else if (Coche(S(EtapePieces, ChampNumerisation)))
             return Rouge(EtapePieces, ChampNumerisation, "La numérisation manuelle ne vaut que pour un dépôt dématérialisé : saisissez sa demande, ou décochez la case.");
+        // Le mode du tableau de facturation (ULTGroupRadioModeFactu ; PROC_DASBEN.cs:1469 et :1495 : « Tarifer » n'edite pas la facture).
+        var modeFacturation = S(FacturationV2.Etape, FacturationV2.ChampModeFacturation);
+        if (modeFacturation.Length > 0 && modeFacturation is not (FacturationV2.ModeFacturer or FacturationV2.ModeTarifer))
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation,
+                $"« {modeFacturation} » n'est pas un mode de facturation : « {FacturationV2.ModeFacturer} » ou « {FacturationV2.ModeTarifer} ».");
+        var tarifer = modeFacturation == FacturationV2.ModeTarifer;
+        // La reclamation et le refus (etP_RECLAM_REFUS, PROC_DASBEN.cs:371-374 : evenement RINFO, motifs du depot d'actes).
+        if (ReclamationRefusV2.Decision(geste) is { Length: > 0 } decision)
+            return await RefuserOuReclamerAsync(geste, decision == ReclamationRefusV2.Refuser, demat, tarifer, ct);
 
         // 1. Obligatoires et dates (OPE_ACTES.DoVerifier).
         var texteArrivee = S(EtapeActes, ChampDateArrivee);
@@ -169,7 +188,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         if (await NomPieceAsync(geste, acte, ct) is not { } nomPiece) return Rouge(EtapeActe, ChampActe, $"Acte inconnu dans la base du greffe : « {acte} ».");
 
         // 5. La facturation, tarifee a la date d'arrivee (facture.dateReference, PROC_DASBEN.cs:1344).
-        var articles = await ArticlesAsync(geste, entite, code, demat is not null, arrivee, ct);
+        var articles = await ArticlesAsync(geste, entite, code, demat is not null, dateDepot, ct);
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, articles, arrivee, inpi: false, ct);
         if (facturation is null) return refusFacturation!;
 
@@ -177,8 +196,11 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         var reglageEdition = await FacturationV2.ReglageAsync(geste, "DASBEN_EDITION", ct);
         var bordereau = demat is not null ? Coche(S(EtapePieces, ChampNumerisation)) : await FacturationV2.ReglageAsync(geste, "DASBEN_IMP_BNUM", ct) == "1";
         var immediat = await RemboursementLocalAsync(geste, facturation, ct);
+        if (tarifer) geste.Calculer($"Mode « {FacturationV2.ModeTarifer} » : ces articles seront tarifés sans facture ni édition de la facture, facturés plus tard.");
+        IEnumerable<EditionsRcsV2.EditionPrevue> SelonMode(IEnumerable<EditionsRcsV2.EditionPrevue> prevues)
+            => tarifer ? prevues.Where(p => p.Case != SansFacture) : prevues;
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste,
-            EditionsRcsV2.Retenues(geste, Editions(0, entite, bordereau, immediat, demat is not null, null, null)), ct);
+            EditionsRcsV2.Retenues(geste, SelonMode(Editions(0, entite, bordereau, immediat, demat is not null, null, null))), ct);
         if (parametres is null) return refusEdition!;
 
         // Le depot (PROC_DASBEN._CreateDepot, :1057-1104 ; ETP_DEPOT.cs:74-121).
@@ -205,29 +227,156 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
             numeroDemande = r.GetString(0).Trim();
             idAffaire = r.GetInt32(1);
         }
-        var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
-            new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct);
-        if (facture is null) return FacturationV2.Erreur(FacturationV2.ChampArticles, refusFacture!);
+        FacturationV2.Facturation? facture = null;
+        FacturationV2.Tarification? tarification = null;
+        int? idClientCree;
+        int idClientFacture;
+        if (tarifer)
+        {
+            (tarification, idClientCree) = await FacturationV2.TarifierAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct);
+            idClientFacture = facturation.Client.Id ?? idClientCree!.Value;
+        }
+        else
+        {
+            (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
+                new FacturationV2.DemandeAFacturer(depot.IdDemande, numeroDemande, idAffaire), ct);
+            if (facture is null) return FacturationV2.Erreur(FacturationV2.ChampArticles, refusFacture!);
+            idClientFacture = facture.Facture.Client;
+        }
 
         // Les editions : la facture au client facture, le reste au client d'expedition (PROC_DASBEN.cs:1612 : DMND_ID_CLIENT_EXPEDITION).
-        var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, facture.Facture.Client, null, ct);
-        var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != facture.Facture.Client
+        var clientFacture = await EditionsRcsV2.DestinataireAsync(geste, idClientFacture, null, ct);
+        var expedition = facturation.Expedition?.Id is { } idExpedition && idExpedition != idClientFacture
             ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct) : clientFacture;
         if (expedition is not null && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_CLIENT_EXPEDITION", ct))
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CLIENT_EXPEDITION = @c WHERE DMND_ID_DMND = @id", ct,
                 new SqlParameter("@c", expedition.IdClient), new SqlParameter("@id", depot.IdDemande));
         var editions = await EditionsRcsV2.EcrireAsync(geste, entite,
-            [.. EditionsRcsV2.Retenues(geste, Editions(depot.IdDemande, entite, bordereau, immediat, demat is not null, clientFacture, expedition))],
+            [.. EditionsRcsV2.Retenues(geste, SelonMode(Editions(depot.IdDemande, entite, bordereau, immediat, demat is not null, clientFacture, expedition)))],
             parametres, demat is not null ? "" : EditionsRcsV2.FileDifferee(reglageEdition, expedition), ct);
 
         var message = $"Dépôt {depot.NumeroDepot} enregistré dans la base du greffe pour {entite.Designation} ({entite.Numero}), arrivée {depot.NumeroArrivee}" +
                       (demat is null ? "" : $", demande dématérialisée {numeroDemande} validée pour la réponse au portail (flux MAJFO de RIG v2)") +
-                      $" ; {facture.Message()} ; {EditionsRcsV2.Message(editions)}.";
+                      $" ; {(facture is not null ? facture.Message() : tarification!.Message())} ; {EditionsRcsV2.Message(editions)}.";
         if (arrivee < jour.AddMonths(-6)) message += " Attention : La date d'arrivée ne doit pas dater de plus de 6 mois.";
         return IssueGeste.Ecrit(message, [depot.IdDemande.ToString(CultureInfo.InvariantCulture)],
         [
-            DepotsRcsV2.Trace("dépôt bénéficiaires", depot, entite, code), .. facture.Traces(idClientCree), .. EditionsRcsV2.Traces(editions),
+            DepotsRcsV2.Trace("dépôt bénéficiaires", depot, entite, code), .. facture is not null ? facture.Traces(idClientCree) : tarification!.Traces(idClientCree),
+            .. EditionsRcsV2.Traces(editions),
         ]);
+    }
+
+    /// <summary>
+    /// LA RECLAMATION ET LE REFUS du depot (etP_RECLAM_REFUS de PROC_DASBEN : evenement RINFO, motifs du depot d'actes, PROC_DASBEN.cs:371-374 ;
+    /// ecritures du depot, ETP_DEPOT.cs:50-72 ; editions, PROC_DASBEN.cs:1455-1483). Controles avant toute ecriture : l'entreprise, la date
+    /// d'arrivee (le jour si vide, celle du flux en reprise dematerialisee), le motif (ReclamationRefusV2.MotifAsync : obligatoire, ouvert a la
+    /// reclamation ou au refus d'un depot d'actes, R_CODEMOTIF_DAS_RECL / _REF), la facture d'un refus facture et les editions. Ecrit : l'action
+    /// « DASBEN » sans depot en etat 1 et la demande refusee (O) ou reclamee (N) -- la demande du flux en reprise (DepotsRcsV2.EcrireSansDepotAsync) ;
+    /// l'evenement attendu RINFO, son detail et son motif, RETOURNER au refus (OPE_EVT_ATTENDU.cs:74-83) ; la ligne a facturer plus tard
+    /// (AddReclamationRefus, ETP_DEPOT.cs:56-71 : toujours en reclamation, au refus si la demande n'est pas facturee, envoi « LS » -- le parametre
+    /// par defaut, que le DASBEN ne change jamais) ; LE REFUS FACTURE si DASBEN_GENERE_FACTURE_REFUS vaut 1 (MetierFacture : les articles du reglage
+    /// DASBEN_TARIFS_REFUS, commentaire « designation - demande », PROC_DASBEN.cs:1343-1348, les frais non factures des cases) ou tarife
+    /// (« Tarifer ») ; la lettre de refus LOT1_ARECLARET_20_IMP et la facture LOT2_FACTURE, immediates, au client facture ; la lettre de
+    /// reclamation LOT1_ARECLAREJ_8_IMP, immediate, au client d'expedition. NON REPRIS, nomme : l'envoi en recommande (DASBEN_REFUS_LRAR,
+    /// DASBEN_RECLAM_LRAR : sa lettre recommandee a l'adresse de l'etablissement referent, PROC_DASBEN.cs:918-955 -- 0 dans RIG_DEV) refuse le
+    /// geste en le disant ; l'encaissement d'une reclamation (DASBEN_ENCAISSEMENT_RECLAMATION, :1214-1240).
+    /// </summary>
+    private static async Task<IssueGeste> RefuserOuReclamerAsync(GesteEnCours geste, bool refus, DemandeDemat? demat, bool tarifer, CancellationToken ct)
+    {
+        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        var numero = S(EtapeEntreprise, ChampEntreprise).Replace(" ", "", StringComparison.Ordinal);
+        if (numero.Length == 0) return Rouge(EtapeEntreprise, ChampEntreprise, Obligatoire($"{EtapeEntreprise} › {ChampEntreprise}"));
+        if (await DepotsRcsV2.TrouverAsync(geste, numero, ct) is not { } entite) return Rouge(EtapeEntreprise, ChampEntreprise, DepotsRcsV2.Introuvable(numero));
+        if (demat is not null && (demat.IdDossier is { } d && (!entite.EstDossier || entite.Id != d) || demat.IdNonInscrit is { } n && (entite.EstDossier || entite.Id != n)))
+            return Rouge(EtapeEntreprise, ChampEntreprise, $"La demande dématérialisée {S(EtapePieces, ChampDemat)} porte sur une autre entreprise : en dépôt dématérialisé, seule l'entreprise du flux se traite.");
+        var jour = geste.Maintenant.Date;
+        var arrivee = demat?.Arrivee ?? jour;
+        if (S(EtapeActes, ChampDateArrivee) is { Length: > 0 } texte)
+        {
+            if (Date(texte) is not { } lue) return Rouge(EtapeActes, ChampDateArrivee, $"« {EtapeActes} › {ChampDateArrivee} » : date illisible ({texte}).");
+            if (lue.Date > jour) return Rouge(EtapeActes, ChampDateArrivee, "La date d'arrivée doit être antérieure ou égale à la date du jour.");
+            arrivee = lue.Date;
+        }
+        var (motif, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, "R_CODEMOTIF_DAS_RECL", "R_CODEMOTIF_DAS_REF", ct);
+        if (erreursMotif.Count > 0) return IssueGeste.Refuser([.. erreursMotif]);
+        var lrar = refus ? "DASBEN_REFUS_LRAR" : "DASBEN_RECLAM_LRAR";
+        if (await FacturationV2.ReglageAsync(geste, lrar, ct) == "1")
+            return IssueGeste.Refuser(IssueGeste.Champ(ReclamationRefusV2.Etape, ReclamationRefusV2.ChampDecision,
+                $"Le greffe envoie {(refus ? "les refus" : "les réclamations")} des bénéficiaires effectifs en recommandé ({lrar}) : la lettre recommandée à l'établissement référent n'est pas reprise dans la V3, rien n'est enregistré."));
+        var facturer = refus && await FacturationV2.ReglageAsync(geste, "DASBEN_GENERE_FACTURE_REFUS", ct) == "1";
+        if (tarifer && !facturer)
+            return FacturationV2.Erreur(FacturationV2.ChampModeFacturation, refus
+                ? "Le greffe ne facture pas les refus des bénéficiaires effectifs (DASBEN_GENERE_FACTURE_REFUS) : il n'y a rien à tarifer ; videz « Mode de facturation »."
+                : "Une réclamation n'a pas de facturation : il n'y a rien à tarifer ; videz « Mode de facturation ».");
+
+        // Le refus facture : les articles d'UN refus (LstArticlesRefus), commentaire « designation - demande » pose apres la numerotation.
+        const string Marque = "\u0001demande";
+        FacturationV2.Preparation? facturation = null;
+        if (facturer)
+        {
+            var dateDepot = Date(S(EtapeActes, ChampDateDepot))?.Date ?? jour;
+            var (articles, motifArticles) = await FacturationV2.ArticlesDasbenAsync(geste, refus: true, lrar: false, Marque, dateDepot, ct);
+            if (motifArticles is not null) return FacturationV2.Erreur(FacturationV2.ChampArticles, motifArticles);
+            var (prep, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, CodeProcessus, articles, arrivee, inpi: false, ct);
+            if (prep is null) return refusFacturation!;
+            facturation = prep;
+        }
+        var lettre = refus ? "LOT1_ARECLARET_20_IMP" : "LOT1_ARECLAREJ_8_IMP";
+        var caseLettre = refus ? SansLettreRefus : SansLettreReclamation;
+        var prevues = new List<EditionsRcsV2.EditionPrevue> { new(caseLettre, lettre, 0, EditionsRcsV2.TypeEdition.Immediat, " ", null) };
+        if (facturer && !tarifer) prevues.Add(new(SansFacture, "LOT2_FACTURE", 0, EditionsRcsV2.TypeEdition.Immediat, " ", null));
+        var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, prevues), ct);
+        if (parametres is null) return refusEdition!;
+
+        var etat = refus ? "O" : "N";
+        var (action, refusAction) = await DepotsRcsV2.EcrireSansDepotAsync(geste, CodeProcessus, entite, arrivee, etat, ct, demat?.Id);
+        if (action is null) return IssueGeste.Refuser(refusAction!);
+        await ReclamationRefusV2.EcrireAsync(geste, action.IdDemande, "RINFO", etat, motif!, null, ct);
+        if (refus) await ReclamationRefusV2.RetournerAsync(geste, action.IdDemande, geste.Maintenant, ct);
+
+        FacturationV2.Facturation? facture = null;
+        FacturationV2.Tarification? tarification = null;
+        int? idClientCree = null;
+        if (facturation is not null)
+        {
+            var designation = $"{entite.Designation} - {action.NumeroDemande}";
+            facturation = facturation with { Lignes = [.. facturation.Lignes.Select(l => l.Commentaire == Marque ? l with { Commentaire = designation } : l)] };
+            var aFacturer = new FacturationV2.DemandeAFacturer(action.IdDemande, action.NumeroDemande, action.IdAffaire);
+            if (tarifer) (tarification, idClientCree) = await FacturationV2.TarifierAsync(geste, facturation, aFacturer, ct);
+            else
+            {
+                (facture, idClientCree, var refusFacture) = await FacturationV2.EcrireAsync(geste, facturation, aFacturer, ct);
+                if (facture is null) return IssueGeste.Refuser(refusFacture!);
+                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_FACTURE = 1 WHERE DMND_ID_DMND = @id", ct, new SqlParameter("@id", action.IdDemande));
+            }
+        }
+        if (facture is null) await ReclamationRefusV2.AFacturerAsync(geste, entite, action.IdDemande, null, CodeProcessus, etat, "LS", ct);
+
+        // Les editions : la lettre de refus au client facture (_AjouteAdresse(cnx, …, facture.client), :1458), celle de reclamation au client
+        // d'expedition (:1478) ; sans facture, les clients saisis dans « Facturation ».
+        var clientFacture = facture is not null ? await EditionsRcsV2.DestinataireAsync(geste, facture.Facture.Client, null, ct)
+            : facturation?.Client.Id is { } idClient ? await EditionsRcsV2.DestinataireAsync(geste, idClient, null, ct)
+            : await EcrivainDepotsActes.ClientSaisiAsync(geste, FacturationV2.ChampClient, ct);
+        var expedition = facturation?.Expedition?.Id is { } idExpedition ? await EditionsRcsV2.DestinataireAsync(geste, idExpedition, null, ct)
+            : await EcrivainDepotsActes.ClientSaisiAsync(geste, FacturationV2.ChampExpedition, ct) ?? clientFacture;
+        var aEcrire = new List<EditionsRcsV2.EditionPrevue> { new(caseLettre, lettre, action.IdDemande, EditionsRcsV2.TypeEdition.Immediat, " ", refus ? clientFacture : expedition) };
+        if (facture is not null) aEcrire.Add(new(SansFacture, "LOT2_FACTURE", action.IdDemande, EditionsRcsV2.TypeEdition.Immediat, " ", clientFacture));
+        var editions = await EditionsRcsV2.EcrireAsync(geste, entite, [.. EditionsRcsV2.Retenues(geste, aEcrire)], parametres, "", ct);
+
+        var message = $"{(refus ? "Refus" : "Réclamation")} du dépôt de bénéficiaires enregistré dans la base du greffe pour {entite.Designation} ({entite.Numero})" +
+                      (demat is null ? "" : $" (demande dématérialisée {action.NumeroDemande})") + $", arrivée {action.NumeroArrivee}, motif {motif!.Code} ; " +
+                      (facture is not null ? facture.Message() : tarification is not null ? tarification.Message() : "frais à facturer au prochain dépôt (lettre simple)") +
+                      $" ; {EditionsRcsV2.Message(editions)}.";
+        var traces = new List<TraceGeste>
+        {
+            new("dossier", $"{(refus ? "le refus" : "la réclamation")} du dépôt de bénéficiaires de {entite.Numero}", action.IdAction.ToString(CultureInfo.InvariantCulture),
+                "a cree", null, new Dictionary<string, string> { ["Arrivée"] = action.NumeroArrivee, ["État"] = etat, ["Motif"] = motif.Code, ["Demande"] = action.NumeroDemande }),
+        };
+        if (facture is not null) traces.AddRange(facture.Traces(idClientCree));
+        if (tarification is not null) traces.AddRange(tarification.Traces(idClientCree));
+        traces.AddRange(EditionsRcsV2.Traces(editions));
+        return IssueGeste.Ecrit(message, [action.IdDemande.ToString(CultureInfo.InvariantCulture)], [.. traces]);
     }
 
     /// <summary>
@@ -256,19 +405,20 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
 
     /// <summary>
     /// Les articles du depot (PROC_DASBEN._GetArticlesDepotsEtRelances, :1263-1311) : le titre du code (BEN 18-BENIMM, BENH 18-BENHISTO,
-    /// BENM 18-BENMOD), commentaire « numero designation » (_commentaireArticle, :124-133) ; le 822 apres BENH et BENM si la composition de
-    /// l'article (apres correspondance a la date d'arrivee) ne le contient pas deja ; le 902 d'un depot dematerialise (:176-178).
+    /// BENM 18-BENMOD), commentaire « numero designation sans civilite » (_commentaireArticle, :124-133) ; le 822 apres BENH et BENM si la
+    /// composition de l'article, apres correspondance a la DATE DE DEPOT (_dateDepot, :1268-1283), ne le contient pas deja ; le 902 d'un depot
+    /// dematerialise (:1330).
     /// </summary>
     private static async Task<List<FacturationV2.ArticleDemande>> ArticlesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, string code,
-        bool demat, DateTime arrivee, CancellationToken ct)
+        bool demat, DateTime dateDepot, CancellationToken ct)
     {
-        var commentaire = $"{entite.Numero} {entite.Designation}";
+        var commentaire = $"{entite.Numero} {EcrivainDepotsActes.SansCivilite(entite.Designation)}";
         var titre = code switch { "BEN" => "18-BENIMM", "BENH" => "18-BENHISTO", "BENM" => "18-BENMOD", _ => null };
         var articles = new List<FacturationV2.ArticleDemande>();
         if (titre is not null)
         {
             articles.Add(new FacturationV2.ArticleDemande(titre, 1, commentaire));
-            if (code != "BEN" && !await Contient822Async(geste, await FacturationV2.CorrespondanceAsync(geste, titre, arrivee, ct) ?? titre, ct))
+            if (code != "BEN" && !await Contient822Async(geste, await FacturationV2.CorrespondanceAsync(geste, titre, dateDepot, ct) ?? titre, ct))
                 articles.Add(new FacturationV2.ArticleDemande("822", 1));
         }
         if (demat) articles.Add(new FacturationV2.ArticleDemande("902", 1));
@@ -291,12 +441,15 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     /// <summary>
     /// _imprLocalSiRemboursement (PROC_DASBEN.cs:151-159) : le reglage DASBEN_REMBOURSEMENT_IMPR_LOCAL vaut 1, le client facture est un client
     /// divers (D), l'encaissement est negatif et depasse le rompu du greffe (GRPAR_ROMPU), sans lettre-cheque des trop-percus
-    /// (GRPAR_USE_LC_TROP_PERCU) -- soc.ParametreGreffe, la table GREFFE_PARAMETRE reprise.
+    /// (GRPAR_USE_LC_TROP_PERCU) -- soc.ParametreGreffe, la table GREFFE_PARAMETRE reprise. Le DAS a la meme regle (PROC_DAS._IsImpressionLocale
+    /// SiRemboursement, PROC_DAS.cs:191-208), sur son reglage DAS_REMBOURSEMENT_IMPR_LOCAL et pour tout client autre qu'un client en compte (C) :
+    /// <paramref name="reglage"/> et <paramref name="client"/> les donnent.
     /// </summary>
-    private static async Task<bool> RemboursementLocalAsync(GesteEnCours geste, FacturationV2.Preparation p, CancellationToken ct)
+    internal static async Task<bool> RemboursementLocalAsync(GesteEnCours geste, FacturationV2.Preparation p, CancellationToken ct,
+        string reglage = "DASBEN_REMBOURSEMENT_IMPR_LOCAL", Func<string?, bool>? client = null)
     {
-        if (p.Encaissement?.Montant is not { } montant || montant >= 0 || p.Client.Type != "D") return false;
-        if (await FacturationV2.ReglageAsync(geste, "DASBEN_REMBOURSEMENT_IMPR_LOCAL", ct) != "1") return false;
+        if (p.Encaissement?.Montant is not { } montant || montant >= 0 || !(client ?? (t => t == "D"))(p.Client.Type)) return false;
+        if (await FacturationV2.ReglageAsync(geste, reglage, ct) != "1") return false;
         decimal rompu = 0;
         var lettreCheque = false;
         await using (var r = await geste.LireAsync("""

@@ -42,10 +42,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (OPE_LISTE_LOT._CreerDemande, :140-143) : cette demande n'est qu'une trace, remplacee par le journal des gestes (decision du chef du
 /// plan) ; son libelle est l'objet de la trace.
 ///
-/// NON REPRIS (nomme) : « Visualiser » un document du lot (DataGridViewListeLot._ColVoirDocuments_ButtonClick, :142-147 :
-/// Document.AffichageByIdDemandeEdition) -- ouvrir le document d'une edition depuis une ligne est un geste du SOCLE (le lot 5 du
-/// plan-0b5d53ce l'ecrit pour le DCA, route DocumentEdition ; ouvrir depuis une ligne = lot 19, decision du chef du 03/12/2026), pas de
-/// cet ecrivain.
+///   - « Visualiser » un document du lot (DataGridViewListeLot._ColVoirDocuments_ButtonClick, :142-147 : Document.AffichageByIdDemandeEdition) :
+///     rien n'est ecrit ; les documents coches viennent dans le tableau des editions du geste, ou chacun s'ouvre par la route du socle
+///     (DocumentEdition, lot 5) -- lot 50 du plan-0b5d53ce (12/12/2026), VisualiserAsync.
 /// </summary>
 // fix-ok: pas un correctif -- lot 10 du plan-0b5d53ce (03/12/2026) ajoute le choix de l'imprimante en plusieurs passes ; cause de depart
 // mesuree : la synthese de RIG v2 choisit l'imprimante du lot (OPE_EDT_DIFF_LOT.cs:43), la V3 refusait toute cloture d'un lot sans
@@ -59,7 +58,7 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     /// <summary>Les gestes du descripteur, au mot pres : le bouton VALIDER relibelle « Clôturer » (OPE_EDT_DIFF_LOT.cs:26-27) et la
     /// case « Ne pas imprimer » de la grille (DataGridViewListeLot.cs:54-58), cochee ou decochee.</summary>
     internal const string Cloturer = "Clôturer le lot", NePasImprimer = "Ne pas imprimer", Remettre = "Remettre à l'impression",
-                          ChoisirImprimante = "Choisir l'imprimante";
+                          ChoisirImprimante = "Choisir l'imprimante", Visualiser = "Visualiser";
 
     /// <summary>La saisie de l'ecran : la liste « Imprimante » de la synthese du lot (OPE_EDT_DIFF_LOT.Designer.cs:127, MetierTitre).</summary>
     internal const string ChampImprimante = "Imprimante";
@@ -74,16 +73,59 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nom = geste.Demande.Nom;
-        if (nom is not (Cloturer or NePasImprimer or Remettre or ChoisirImprimante)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
+        if (nom is not (Cloturer or NePasImprimer or Remettre or ChoisirImprimante or Visualiser)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0)
             return IssueGeste.Refuser(nom switch
             {
                 Cloturer => "Aucun lot coché : rien n'est clôturé.",
                 ChoisirImprimante => "Aucun lot coché : aucune imprimante n'est choisie.",
+                Visualiser => "Aucun document coché : rien n'est à visualiser.",
                 _ => "Aucun document coché : rien n'est modifié.",
             });
+        if (nom == Visualiser) return await VisualiserAsync(geste, ids, ct);
         return nom is Cloturer or ChoisirImprimante ? await LotsAsync(geste, nom, ids, ct) : await ImpressionAsync(geste, ids, nom == Remettre, ct);
+    }
+
+    /// <summary>
+    /// « Visualiser » des documents du lot : le bouton de la ligne d'un document (DataGridViewListeLot._ColVoirDocuments_ButtonClick, :142-147),
+    /// qui ouvre son document produit (Document.AffichageByIdDemandeEdition) sans rien ecrire. La V3 rend les documents coches dans le tableau
+    /// des editions du geste (ResultatGeste.Editions), ou chacun s'ouvre par la route du socle (RoutesEcransGeneres.DocumentEdition : PDF dans
+    /// l'appli, Word sinon -- decision du chef du lot 5) ; un document que le service d'edition de RIG v2 n'a pas encore produit le dit. Rien
+    /// n'est ecrit dans la base du greffe : la seule trace est celle du journal des gestes (« a ouvert »). Lot 50 du plan-0b5d53ce.
+    /// </summary>
+    private static async Task<IssueGeste> VisualiserAsync(GesteEnCours geste, string[] ids, CancellationToken ct)
+    {
+        var documents = new List<Document>();
+        foreach (var id in ids)
+        {
+            if (!id.StartsWith("E-", StringComparison.Ordinal))
+                return IssueGeste.Refuser($"« {Visualiser} » vaut pour un document du lot, pas pour le lot lui-même ({id}) : dépliez le lot dans « {Documents} ».");
+            if (await DocumentAsync(geste, id, ct) is not { } d) return IssueGeste.Refuser($"Document introuvable parmi ceux des lots ouverts ({id}).");
+            documents.Add(d);
+        }
+        var editions = new List<EditionGeste>();
+        foreach (var d in documents)
+        {
+            await using var r = await geste.LireAsync("""
+                SELECT ISNULL(DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire, ISNULL(DMNED_LOT, '') AS Lot,
+                       CONVERT(bit, CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END) AS Produite
+                FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id
+                """, ct, new SqlParameter("@id", d.Id));
+            if (!await r.ReadAsync(ct)) continue;
+            var produite = Convert.ToBoolean(r["Produite"], CultureInfo.InvariantCulture);
+            editions.Add(new EditionGeste(d.Libelle, FormeLigne.Texte(r, "Destinataire"), FormeLigne.Texte(r, "Lot"),
+                produite ? "produit" : "pas encore produit par le service d'édition de RIG v2") { IdEdition = d.Id, Produite = produite });
+        }
+        var traces = documents.Select(d => new TraceGeste("demande", $"le document « {d.Libelle} » du lot {d.Lot}",
+            d.Id.ToString(CultureInfo.InvariantCulture), "a ouvert", null, null)).ToArray();
+        var ouvrables = editions.Count(e => e.Produite);
+        var message = documents.Count == 1
+            ? ouvrables == 1 ? $"Document « {documents[0].Libelle} » du lot {documents[0].Lot} : ouvrez-le dans le tableau des éditions."
+                             : $"Le document « {documents[0].Libelle} » du lot {documents[0].Lot} n'est pas encore produit par le service d'édition de RIG v2 : rien à ouvrir."
+            : $"{documents.Count} documents : {ouvrables} à ouvrir dans le tableau des éditions"
+              + (ouvrables < documents.Count ? $", {documents.Count - ouvrables} pas encore produit(s) par le service d'édition de RIG v2." : ".");
+        return new IssueGeste.Fait(message, traces, [.. documents.Select(d => "E-" + d.Id.ToString(CultureInfo.InvariantCulture))]) { Editions = [.. editions] };
     }
 
     /// <summary>« Ne pas imprimer » (<paramref name="imprimer"/> faux) ou « Remettre à l'impression » sur des documents (TRAITER).</summary>

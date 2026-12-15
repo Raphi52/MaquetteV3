@@ -1,0 +1,59 @@
+# Les gestes de EcrivainJournauxComptables (« Journaux comptables », PROC_COMPTA_JOURNAUX), sur PROC_CLOTJOURNAUX.sql (le jeu commun du lot 23).
+# Source : frmComptaJournal.frm (cmdValider_Click, cboNature_Click, txtCodeJournal_LostFocus) et frmComptaListeJournaux.frm (suppression, sommeil,
+# réveil). Chaque refus a son jumeau accepté.
+#
+# 1. Rien de saisi. Jumeau accepté : bloc 3.
+geste: Ajouter
+resultat: refuse
+message: La saisie d'un code journal est obligatoire. ; La saisie d'un libellé journal est obligatoire. ; Le choix d'une nature de journal est obligatoire.
+erreur: Code = La saisie d'un code journal est obligatoire.
+erreur: Libellé = La saisie d'un libellé journal est obligatoire.
+erreur: Nature = Le choix d'une nature de journal est obligatoire.
+---
+# 2. Un code déjà pris, un journal de trésorerie sans contrepartie. Jumeau accepté : bloc 3.
+geste: Ajouter
+valeur: Code = L23OD
+valeur: Libellé = Doublon 23
+valeur: Nature = Trésorerie
+resultat: refuse
+message: Le code journal saisie existe déjà dans la base. ; La sélection d'un compte de contrepartie est obligatoire pour un journal de trésorerie.
+erreur: Code = Le code journal saisie existe déjà dans la base.
+erreur: Compte de contrepartie = La sélection d'un compte de contrepartie est obligatoire pour un journal de trésorerie.
+---
+# 3. Un journal de trésorerie neuf sur la caisse 53023000 n'est pas permis (déjà contrepartie de L23CAI) : sur la banque 51423000, il est créé.
+geste: Ajouter
+valeur: Code = L23CCP
+valeur: Libellé = Banque CCP 23
+valeur: Nature = Trésorerie
+valeur: Compte de contrepartie = 51423000
+resultat: fait
+message: Journal L23CCP créé.
+controle: SELECT CONCAT(CJOUR_LIBELLE, '/', CJOUR_NATURE, '/', RTRIM(CJOUR_COMPTE_CONTREPARTIE), '/', CJOUR_CODE_COMPTEUR) FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = 'L23CCP' => Banque CCP 23/TRE/51423000/GENERAL
+---
+# 4. Les favoris et les interdits sont exclusifs. Jumeau accepté : bloc 5.
+geste: Modifier
+ids: L23CCP
+valeur: Comptes favoris = 62623000
+valeur: Comptes interdits = 62623000
+resultat: refuse
+contient: interdit pour le journal
+---
+# 5. Mettre le journal en sommeil (décocher « Actif »).
+geste: Agir Mettre en sommeil
+ids: L23CCP
+resultat: fait
+message: Journal L23CCP mis en sommeil.
+controle: SELECT COUNT(*) FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = 'L23CCP' AND CJOUR_DATE_SOMMEIL IS NOT NULL => 1
+---
+# 6. Supprimer un journal qui a des écritures : refusé. Jumeau accepté : bloc 7.
+geste: Supprimer
+ids: L23OD
+resultat: refuse
+message: Le journal sélectionné comporte des écritures.
+---
+# 7. Supprimer un journal sans écriture.
+geste: Supprimer
+ids: L23CCP
+resultat: fait
+message: Journal L23CCP supprimé.
+controle: SELECT COUNT(*) FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = 'L23CCP' => 0

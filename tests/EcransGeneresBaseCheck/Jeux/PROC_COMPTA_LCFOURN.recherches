@@ -1,0 +1,12 @@
+# « LC des fournisseurs » (LecteurLcFournisseurs, frmComptaLCFournisseurs.frm CmdCharger_Click :426-484) : les écritures payées par lettre-chèque à un
+# fournisseur, sur une banque qui fait les lettres-chèques fournisseurs, pas encore éditées (données : PROC_PASSAGE_COMPTA.sql) -- la ligne déjà
+# éditée (2300025) est écartée ; celle de PROC_COMPTAFOURN.sql (2300015) est au compte 62623000, d'aucune banque.
+critere: Banque = BQ22M
+lignes:
+Pièce n° 2 · FOURNISSEUR ALPHA 23 | 20/06/2009 · Facture F23A juin · FA-23 · 60,00 € · fournisseur F23A · banque BQ22M - BANQUE MODE 22 | Banques | AFaire | []
+Pièce n° 3 · FOURNISSEUR ALPHA 23 | 10/07/2009 · Facture F23A juillet · 25,50 € · fournisseur F23A · banque BQ22M - BANQUE MODE 22 | Banques | AFaire | []
+Pièce n° 5 · FOURNISSEUR ALPHA 23 | 01/08/2009 · Facture F23A août · FA-24 · 33,00 € · fournisseur F23A · banque BQ22M - BANQUE MODE 22 | Banques | AFaire | []
+---
+# Une banque qui ne fait pas les lettres-chèques fournisseurs (BQ22G, même compte) : rien.
+critere: Banque = BQ22G
+lignes:

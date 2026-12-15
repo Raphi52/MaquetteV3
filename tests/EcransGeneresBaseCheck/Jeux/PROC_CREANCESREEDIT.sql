@@ -1,0 +1,3 @@
+-- Jeu du LOT 24 du plan-0b5d53ce (suite, 10/12/2026) : « Créances intégrées d'une PC » (PROC_CREANCESREEDIT, frmCreancesReedit.frm). Aucune ligne
+-- de plus : l'écran lit les créances PC et les contestations intégrées des autres jeux ; ses gestes (Apres) portent sur celles qu'ajoute
+-- « Créances d'une PC » (Apres/PROC_CREANCEPC.gestes, joué avant).

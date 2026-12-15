@@ -1,0 +1,1 @@
+-- « Transfert compte à compte » (PROC_EXPERTTRANSFERT) : ses lignes sont celles de PROC_EXPERTBALANCE.sql (le transfert 2626065/2626066).

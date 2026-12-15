@@ -21,6 +21,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      ne garde que les actes d'une commande web).
 /// CE QUE LA V3 ÉCRIT : le 2, l'état V2 de la ligne, dans la base du greffe. Le 1 est la PARTIE EXTERNE : la base EDI n'est pas dans la
 /// base V3 (FLUX_ENTRANT n'est pas une table de RIG_DEV, lu le 27/11/2026) -- le flux n'est pas annulé d'ici, et le message le dit.
+/// Relu au lot 49 du plan-0b5d53ce (12/12/2026) : la V2 d'aujourd'hui (_isRefusInfogreffeActif = true, l. 20 et 101-108) DEMANDE d'abord
+/// « Annuler la commande et envoyer un refus à Infogreffe ? », puis écrit la réponse KO de la commande à Infogreffe -- un FLUX_SORTANT
+/// « T_CMD_WEB_ANNULATION » de la même base EDI (CmdWebReponseEdiSortant.AnnulerCommande, Edi\DLL\EdiMetier\EdiCmdWeb\
+/// CmdWebReponseEdiSortant.cs:442-490). Ce refus est, lui aussi, dans la base EDI, que la V3 n'atteint pas : il n'est pas envoyé d'ici (dit
+/// au chef) ; seule la ligne de la base du greffe change.
 /// « Afficher le détail de la commande... » (OPE_RESULTATS.Designer.cs:142 ; _tsmiDisplayInfoCommande_Click l. 118-121 et le double-clic
 /// _dgvActs_CellDoubleClick l. 130-135, tous deux _DisplayInfosCommande l. 200-246) : LECTURE SEULE. Le XML du flux (FLUENT_FLUX lu par
 /// FluxEntrant.GetXmlFonctionnel, Edi\DLL\EdiTools\FluxEntrant.cs:265-270 : UTF-8) est une commande « documentParIdentifiantCommande »
@@ -102,7 +107,7 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
         await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_CMDWEB_FLUX_ID = NULL WHERE ACTDP_ID_ACDPS = @id", ct, new SqlParameter("@id", a.Id));
         return IssueGeste.Ecrit(
             $"Commande web de l'acte du dépôt {a.Depot} annulée : l'acte quitte la liste. Le flux EDI n° {a.Flux.ToString(CultureInfo.InvariantCulture)} " +
-            "(base EDI du greffe, hors de la V3) n'est pas annulé d'ici.",
+            "(base EDI du greffe, hors de la V3) n'est pas annulé d'ici, ni le refus de la commande envoyé à Infogreffe.",
             [a.Id.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("dossier", a.Objet, a.IdTrace, "a modifie",
                 new Dictionary<string, string> { ["Commande web (flux)"] = a.Flux.ToString(CultureInfo.InvariantCulture) },

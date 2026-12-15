@@ -1,0 +1,11 @@
+# Les recherches de LecteurChequesPerdus (frmEncRemisRates.frm, ChargeList :283-396).
+# 1. Le numéro de titre de 2267004, écarté de la liste à l'ouverture (l'année d'avant) : la recherche porte sur toutes les années.
+texte: 7806904
+lignes:
+Chèque n° 7806904 · 7,72 € | perdu le {A-1} · Erreur de montant · PERDU ALPHA · affaire 2267201 · banque L22PERD | Chèques perdus | Validee | []
+---
+# 2. L'abrégé du client L22PER1 : 2267001 et 2267004 ; ECARTES 2267002 (client introuvable) et 2267003 (fournisseur) -- jumeau 2267001.
+critere: Abrégé client = L22PER1
+lignes:
+Chèque n° 7806901 · 38,87 € | perdu le {J+0} · Problème lors de l'impression (Lettres chèques des trop perçus) · PERDU ALPHA · affaire 2267201 · banque L22PERD | Chèques perdus | Validee | []
+Chèque n° 7806904 · 7,72 € | perdu le {A-1} · Erreur de montant · PERDU ALPHA · affaire 2267201 · banque L22PERD | Chèques perdus | Validee | []

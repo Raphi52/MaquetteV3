@@ -1,0 +1,474 @@
+# Les gestes de EcrivainGestionCommerciale (« Gestion commerciale », PROC_GCOM), joués dans l'ordre par la route POST, sur PROC_GCOM.sql.
+# Source : FrmGestionGene.frm (MnuRejetEncmt_Click :4943-5042, MnuCancelEncmt_click :5321-5338, MnuModifCommEncmt_Click :4416-4451,
+# EditerRecu :4325-4408) et la contre-passation de FrmSaisieEncmtEvol.frm (m_AnnulerEncaissement :1034-1111). Format : en tête de
+# tests/EcransGeneresBaseCheck/Program.cs. Chaque refus a son jumeau accepté.
+#
+# 1. Rejeter un remboursement (montant négatif) : refusé, la ligne en rouge (FrmGestionGene.frm:4957-4962). Jumeau accepté : bloc 4.
+geste: Agir Rejeter le chèque
+ids: 2260003
+valeur: Motif du rejet = Provision insuffisante
+resultat: refuse
+message: Vous ne pouvez rejeter un encaissement de remboursement !
+erreur: ligne 2260003 = Vous ne pouvez rejeter un encaissement de remboursement !
+---
+# 2. Rejeter sans motif (frmEncmt_Rejet.frm:289-294) : le champ en rouge. Jumeau accepté : bloc 4 (motif saisi).
+geste: Agir Rejeter le chèque
+ids: 2260002
+resultat: refuse
+message: Le motif du rejet n'a pas été renseigné.
+erreur: Motif du rejet = Le motif du rejet n'a pas été renseigné.
+---
+# 3. Rejeter un chèque ventilé sur une affaire tenue par un utilisateur (m_VerifierLiberteTouteVenti, FrmSaisieEncmtEvol.frm:1275-1320).
+# Jumeau accepté : bloc 4 (affaire 2260301 libre).
+geste: Agir Rejeter le chèque
+ids: 2260004
+valeur: Motif du rejet = Provision insuffisante
+resultat: refuse
+message: Toutes les affaires des ventilations de l'encaissement ne sont pas libre. Vous ne pouvez travailler sur cet encaissements tant que cette liste d'affaire ne sera pas libérée : 2260302;
+erreur: ligne 2260004 = Toutes les affaires des ventilations de l'encaissement ne sont pas libre. Vous ne pouvez travailler sur cet encaissements tant que cette liste d'affaire ne sera pas libérée : 2260302;
+---
+# 4. Rejeter le chèque 2260002 avec sa lettre : le rejet (ENCAISSEMENT_RECUS_REJETES, frmEncmt_Rejet.frm:318-330, le client et l'adresse de la
+# PREMIÈRE ventilation, FrmGestionGene.frm:4972-4976), puis la contre-passation : un encaissement de -80,00 en mode RL22CH (« R » + CH de type
+# REG, FrmSaisieEncmtEvol.frm:1060-1066), du jour, même payeur, banque, titre et arrivée, et deux ventilations opposées ; la ventilation au
+# client d'attente (2204203, compte 99999999) passe au client d'annulation 2204204, sur l'opposée ET sur l'origine (:1081-1086).
+geste: Agir Rejeter le chèque
+ids: 2260002
+valeur: Motif du rejet = Provision insuffisante
+valeur: Éditer la lettre de rejet = oui
+resultat: fait
+contient: Chèque (banc 22) n° G22CH02 · 80,00 € rejeté : encaissement n°
+contient: de -80,00 € (RL22CH), rejet n°
+contient: La lettre de rejet est dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_NUM_TITRE = 'G22CH02' AND ENCRR_MONTANT = 80 AND ENCRR_RAISON_REJET = 'Provision insuffisante' AND ENCRR_DESIGNATION_PAYEUR = 'PAYEUR G22B' AND ENCRR_DESIGNATION_BANQUE = 'BANQUE G22' AND ENCRR_CLIENT = 'Anne GCOM ALPHA' AND ENCRR_CLIENT_ADRESSE = '12 rue des Encaissements Bâtiment B|38000 GRENOBLE' => 1
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_MONTANT = -80 AND ENCMT_MODE_PAIEMENT = 'RL22CH' AND ENCMT_NUMERO_TITRE = 'G22CH02' AND ENCMT_DESIGNATION_PAYEUR = 'PAYEUR G22B' AND ENCMT_DESIGNATION_BANQUE = 'BANQUE G22' AND ENCMT_ID_ARRV = 2260901 AND ENCMT_REMIS IS NULL AND ENCMT_ID_BANQU IS NULL AND ENCMT_DATE_COMPTABILISATION IS NULL AND CAST(ENCMT_DATE_ENCAISSEMENT AS date) = CAST(GETDATE() AS date) AND ENCMT_COMMENTAIRE = 'Régul. de l''encmt (Chèque (banc 22) N° G22CH02) du ' + FORMAT(DATEADD(DAY, -10, CAST(GETDATE() AS date)), 'dd-MM-yy') => 1
+controle: SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE e.ENCMT_MODE_PAIEMENT = 'RL22CH' AND v.VENTI_ID_AFFRE = 2260301 AND ((v.VENTI_ID_CLIEN = 2260201 AND v.VENTI_MONTANT = -50) OR (v.VENTI_ID_CLIEN = 2204204 AND v.VENTI_MONTANT = -30)) => 2
+controle: SELECT VENTI_ID_CLIEN FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2260103 => 2204204
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2260002 AND ENCMT_MONTANT = 80 => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ENCREJET' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Rejet.rpt%' => 1
+# NF525 (trg_AfterInsertEncaissement de RIG v2, SignatureNf525V2.cs) : la contre-passation entre dans la file, statut 0, datée du geste.
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND f.DATE_TRAITEMENT IS NULL AND f.DATE_CREATION = e.ENCMT_DATE_ENCAISSEMENT AND e.ENCMT_MODE_PAIEMENT = 'RL22CH' AND e.ENCMT_MONTANT = -80 => 1
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE ID_DOCUMENT = '2260002' => 0
+---
+# 5. Annuler les espèces 2260005 (MnuCancelEncmt_click -> enacm_CclEncmt) : la contre-passation en mode REG (FrmSaisieEncmtEvol.frm:1067-1069),
+# sans rejet enregistré. Jumeau refusé : bloc 3 (affaire tenue).
+geste: Agir Annuler l'encaissement
+ids: 2260005
+resultat: fait
+contient: Espèces (banc 22) · 60,00 € annulé : encaissement n°
+contient: de -60,00 € (REG).
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = -60 AND e.ENCMT_MODE_PAIEMENT = 'REG' AND e.ENCMT_DESIGNATION_PAYEUR = 'PAYEUR G22E' AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_COMMENTAIRE = 'Régul. de l''encmt (Espèces (banc 22)) du ' + FORMAT(DATEADD(DAY, -12, CAST(GETDATE() AS date)), 'dd-MM-yy') AND v.VENTI_ID_AFFRE = 2260301 AND v.VENTI_ID_CLIEN = 2260201 AND v.VENTI_MONTANT = -60 => 1
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_DESIGNATION_PAYEUR = 'PAYEUR G22E' => 0
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MODE_PAIEMENT = 'REG' AND e.ENCMT_MONTANT = -60 AND e.ENCMT_DESIGNATION_PAYEUR = 'PAYEUR G22E' => 1
+---
+# 6. Un commentaire de plus de 199 caractères (frmSaisie) : le champ en rouge. Jumeau accepté : bloc 7.
+geste: Agir Modifier le commentaire
+ids: 2260001
+valeur: Nouveau commentaire = 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789XXXXXXXXXXX
+resultat: refuse
+message: Le commentaire : 199 caractères au plus.
+erreur: Nouveau commentaire = Le commentaire : 199 caractères au plus.
+---
+# 7. Le commentaire du chèque du jour (MnuModifCommEncmt_Click : « UPDATE ENCAISSEMENT SET ENCMT_COMMENTAIRE », :4436-4440).
+geste: Agir Modifier le commentaire
+ids: 2260001
+valeur: Nouveau commentaire = Remis au guichet par le client
+resultat: fait
+message: Commentaire de l'encaissement n° 2260001 modifié.
+controle: SELECT ENCMT_COMMENTAIRE FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2260001 => Remis au guichet par le client
+# NF525 : 2260001, pas signé, modifié, entre dans la file (AFTER UPDATE de trg_AfterInsertEncaissement). Jumeau : bloc 12 (2260003, signé).
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE ID_DOCUMENT = '2260001' AND TABLE_SOURCE = 'ENCAISSEMENT' AND STATUT = 0 => 1
+---
+# 8. Le même commentaire encore : RIG v2 n'écrit rien (:4434) -- refus sans écriture. Jumeau accepté : bloc 7.
+geste: Agir Modifier le commentaire
+ids: 2260001
+valeur: Nouveau commentaire = Remis au guichet par le client
+resultat: refuse
+message: Le commentaire est déjà celui-là : rien n'est modifié.
+---
+# 9. Le reçu de provision du chèque du jour (EditerRecu, Expresso_RECU_PROV.rpt) : posé dans la file des éditions, au client de sa première
+# ventilation. L'encaissement ne change pas.
+geste: Agir Éditer le reçu
+ids: 2260001
+resultat: fait
+message: 1 reçu de provision dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RECU_PROV.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCMT_ID_ENCMT = 2260001%' => 1
+# La trace NF525 de la réédition (lot 23 : TracerJET "156", FrmGestionGene.frm:4399 -> SP_INSERT_JET) : un événement 156 dans JET_P (purgeable),
+# au login de l'agent (UTLST_LOGIN = soc.Compte.CompteWindows), sans poste, non signé (le service de certification signe en aval).
+controle: SELECT COUNT(*) FROM v2.JET_P WHERE JET_CODE_P = N'156' AND JET_INFORMATIONS_P = N'reedition recu de provision' AND JET_LOGIN_P IN (SELECT CompteWindows FROM soc.Compte) AND JET_CODE_CAISSE_P IS NULL AND JET_SIGNATURE_P IS NULL AND CAST(JET_DATE_P AS date) = CAST(GETDATE() AS date) => 1
+controle: SELECT COUNT(*) FROM v2.JET_NP WHERE JET_CODE_NP = N'156' => 0
+---
+# 10. « Editer un état de cette affaire » (MnuEtatAffaire_Click, FrmGestionGene.frm:4261-4298) sur un encaissement dont la ventilation n'a pas
+# d'affaire (2260006) : la ligne en rouge, rien n'est posé. Jumeau accepté : bloc 11 (2260001, ventilé sur 2260301).
+geste: Agir Éditer l'état de l'affaire
+ids: 2260006
+resultat: refuse
+message: Cet encaissement n'est ventilé sur aucune affaire : aucun état d'affaire à éditer.
+erreur: ligne 2260006 = Cet encaissement n'est ventilé sur aucune affaire : aucun état d'affaire à éditer.
+---
+# 11. Deux encaissements de la MÊME affaire (2260001 et 2260002, ventilés sur 2260301) : un seul état, l'affaire n'est éditée qu'une fois
+# (LecteurEtatAffaire.cs, EtatAffaireExpresso ; ses clients, plusieurs après le rejet du bloc 4 : tous, la case « Tous » de frmEtatAffaire).
+geste: Agir Éditer l'état de l'affaire
+ids: 2260001,2260002
+resultat: fait
+message: 1 état d'affaire (2260301) dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire%' AND DMNED_PARAMETRE_GENERATION LIKE '%2260301 AS NUM_AFFAIRE%' => 1
+---
+# 12. Le commentaire d'un encaissement DÉJÀ SIGNÉ (2260003, ENCMT_SIGN_ELEC posé par PROC_GCOM.sql) : écrit, mais il ne revient pas dans la
+# file NF525 (garde « ENCMT_SIGN_ELEC IS NULL OR ENCMT_SIGN_ELEC = '' » de trg_AfterInsertEncaissement, ENCAISSEMENT.sql:199-203). Jumeau : bloc 7.
+geste: Agir Modifier le commentaire
+ids: 2260003
+valeur: Nouveau commentaire = Remboursement signé
+resultat: fait
+message: Commentaire de l'encaissement n° 2260003 modifié.
+controle: SELECT ENCMT_COMMENTAIRE FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2260003 => Remboursement signé
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE ID_DOCUMENT = '2260003' => 0
+---
+# ---- L'ARBRE D'UNE AFFAIRE (GestesGestionCommerciale.cs, lot 22 du 09/12/2026 ; données : fin de PROC_GCOM.sql). Chaque geste ne vise que
+# les nœuds où FrmGestionGene.frm offre son menu (treMaintenance_MouseDown :5546-5856) : une autre ligne cochée est rendue en rouge.
+# 13. La note interne de plus de 199 caractères (frmSaisie) : le champ en rouge. Jumeau accepté : bloc 14.
+geste: Agir Modifier la note interne
+ids: AFFRE2260303
+valeur: Nouvelle note interne = 01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+resultat: refuse
+message: La note interne : 199 caractères au plus.
+erreur: Nouvelle note interne = La note interne : 199 caractères au plus.
+---
+# 14. MnuModNote_Click (:4732-4765) : « UPDATE AFFAIRE SET AFFRE_NOTE_INTERNE » sur l'affaire cochée ; l'encaissement coché avec elle est rendu en
+# rouge (le menu n'est offert que sur le nœud AFFR, :5570-5600), l'affaire est écrite.
+geste: Agir Modifier la note interne
+ids: AFFRE2260303,2260001
+valeur: Nouvelle note interne = Client à relancer
+resultat: fait
+message: Note interne de l'affaire n° 2260303 modifiée. 1 ligne refusée, en rouge.
+erreur: ligne 2260001 = « Modifier la note interne » vise une affaire : cette ligne est un encaissement.
+controle: SELECT AFFRE_NOTE_INTERNE FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = 2260303 => Client à relancer
+---
+# 15. La même note : RIG v2 n'écrit rien (:4747). Jumeau accepté : bloc 14.
+geste: Agir Modifier la note interne
+ids: AFFRE2260303
+valeur: Nouvelle note interne = Client à relancer
+resultat: refuse
+message: La note interne est déjà celle-là : rien n'est modifié.
+erreur: ligne AFFRE2260303 = La note interne est déjà celle-là : rien n'est modifié.
+---
+# 16. MnuModCommFact_Click (:4453-4485) : « UPDATE FACTURE SET FACTU_COMMENTAIRE » ; la tarification cochée avec elle est en rouge. NF525 :
+# trg_AfterInsertFacture est aussi AFTER UPDATE -- la facture, qui a des articles et pas de signature, entre dans la file.
+geste: Agir Modifier le commentaire
+ids: FACT26-GC22-02,TARID22GC0003
+valeur: Nouveau commentaire = Facture contestée
+resultat: fait
+message: Commentaire de la facture n° 26-GC22-02 modifié.
+erreur: ligne TARID22GC0003 = « Modifier le commentaire » vise un encaissement ou une facture ou un avoir : cette ligne est une tarification.
+controle: SELECT FACTU_COMMENTAIRE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '26-GC22-02' => Facture contestée
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE ID_DOCUMENT = '26-GC22-02' AND TABLE_SOURCE = 'FACTURE' AND STATUT = 0 => 1
+---
+# 17. MnuSupprTarif_Click (:4700-4703) : une tarification « MAIS facturée » ne se supprime pas. Jumeau accepté : bloc 18.
+geste: Agir Supprimer la tarification
+ids: TARID22GC0004
+resultat: refuse
+message: Cette tarification a été facturée. La suppression est impossible.
+erreur: ligne TARID22GC0004 = Cette tarification a été facturée. La suppression est impossible.
+---
+# 18. La tarification non facturée D22GC0003 : ses deux articles (ARTICLE_UTILISE.Suppression :542-570) ; l'article facturé 2260505 reste.
+geste: Agir Supprimer la tarification
+ids: TARID22GC0003
+resultat: fait
+message: Tarification de la demande D22GC0003 supprimée (2 articles, 18,00 €).
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D22GC0003' => 0
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2260505 => 1
+---
+# 19. Le passage en profit sans mode paramétré (EXPRESSO_MODE_PAIEMENT_PROFIT vide, PROC_PARAMEXPRESSO.sql) : RIG v2 cache le menu
+# (AffichageMenuPerteProfit :5871-5876). Jumeau accepté : bloc 22 (le réglage posé).
+geste: Agir Passer en profit
+ids: FACT26-GC22-04
+resultat: refuse
+message: Le mode de paiement du passage en profit n'est pas paramétré (EXPRESSO_MODE_PAIEMENT_PROFIT, « Facturation Expresso ») : RIG v2 n'offre alors pas ce geste.
+---
+# 20. Le passage en perte sans réglage EXPRESSO_MODE_PAIEMENT_PERTE (absent du banc, PROC_PARAMEXPRESSO.sql). Jumeau : bloc 22 (même code).
+geste: Agir Passer en perte
+ids: FACT26-GC22-01
+resultat: refuse
+message: Le mode de paiement du passage en perte n'est pas paramétré (EXPRESSO_MODE_PAIEMENT_PERTE, « Facturation Expresso ») : RIG v2 n'offre alors pas ce geste.
+---
+# 21. Le réglage posé (REG), deux factures que RIG v2 n'offre pas au profit : 26-GC22-02 non comptabilisée (:5895-5899) ; 26-GC22-01, dont le
+# client doit 55,00 sur l'affaire 2260303 (10 + 10 + 5 versés, 50 + 30 facturés : RetournerSoldeAffaire :1711-1743, solde négatif :5911).
+# Jumeau accepté : bloc 22.
+reglage: EXPRESSO_MODE_PAIEMENT_PROFIT = REG
+geste: Agir Passer en profit
+ids: FACT26-GC22-02,FACT26-GC22-01
+resultat: refuse
+message: 2 lignes refusées : rien n'est écrit.
+erreur: ligne FACT26-GC22-02 = La facture n° 26-GC22-02 n'est pas comptabilisée : RIG v2 n'offre le passage en profit que sur une facture comptabilisée.
+erreur: ligne FACT26-GC22-01 = Le solde de l'affaire 2260303 pour le client L22CLIA est de -55,00 € : le passage en profit vise un solde créditeur (positif).
+---
+# 22. SolderPerteProfit (:5049-5132) sur 26-GC22-04 (le client a versé 30,00 pour 20,00 facturés) : un encaissement de -10,00 du mode du
+# réglage, « Passage en profit automatique », daté du geste, l'arrivée de la demande, et sa ventilation sur l'affaire et le client de la facture.
+geste: Agir Passer en profit
+ids: FACT26-GC22-04
+resultat: fait
+contient: Facture n° 26-GC22-04 passée en profit : encaissement n°
+contient: de -10,00 € (REG).
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_COMMENTAIRE = 'Passage en profit automatique' AND e.ENCMT_MONTANT = -10 AND e.ENCMT_MODE_PAIEMENT = 'REG' AND e.ENCMT_ID_ARRV = 2260902 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_DESIGNATION_BANQUE IS NULL AND e.ENCMT_REMIS IS NULL AND CAST(e.ENCMT_DATE_ENCAISSEMENT AS date) = CAST(GETDATE() AS date) AND v.VENTI_ID_AFFRE = 2260304 AND v.VENTI_ID_CLIEN = 2260201 AND v.VENTI_MONTANT = -10 AND v.VENTI_ID_PYEUR IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_COMMENTAIRE = 'Passage en profit automatique' => 1
+---
+# 23. Encore : le solde est nul, RIG v2 n'offre plus le profit. Jumeau accepté : bloc 22.
+geste: Agir Passer en profit
+ids: FACT26-GC22-04
+resultat: refuse
+message: Le solde de l'affaire 2260304 pour le client L22CLIA est de 0,00 € : le passage en profit vise un solde créditeur (positif).
+erreur: ligne FACT26-GC22-04 = Le solde de l'affaire 2260304 pour le client L22CLIA est de 0,00 € : le passage en profit vise un solde créditeur (positif).
+---
+# 24. Le réglage remis vide (le jeu rend la base comme il l'a trouvée : PROC_PARAMEXPRESSO le lit ensuite). MnuVerifAffaire_Click (:4089-4092) :
+# sous certification NF525, RIG v2 s'arrête avant toute correction ; la V3 certifie tous les greffes. Pas de jumeau accepté : RIG v2 certifié n'en a pas.
+reglage: EXPRESSO_MODE_PAIEMENT_PROFIT =
+geste: Agir Vérifier l'affaire
+ids: AFFRE2260303
+resultat: refuse
+message: Sous certification NF525, une facture ne peut plus changer de demande. La vérification de l'affaire est annulée.
+erreur: ligne AFFRE2260303 = Sous certification NF525, une facture ne peut plus changer de demande. La vérification de l'affaire est annulée.
+---
+# 25. Le transfert sans client de destination (CLI_RECH_CLI) : le champ en rouge. Jumeau accepté : bloc 29.
+geste: Agir Transférer sur un autre client
+ids: 2260007
+resultat: refuse
+message: Choisissez le client de destination (son abrégé).
+erreur: Client de destination = Choisissez le client de destination (son abrégé).
+---
+# 26. Un client qui n'existe pas. Jumeau accepté : bloc 29 (L22EAB).
+geste: Agir Transférer sur un autre client
+ids: 2260007
+valeur: Client de destination = L22ZZZ
+resultat: refuse
+message: Aucun client d'abrégé « L22ZZZ » dans la base du greffe.
+erreur: Client de destination = Aucun client d'abrégé « L22ZZZ » dans la base du greffe.
+---
+# 27. Un encaissement non comptabilisé (RIG v2 n'offre le transfert que sur le nœud rouge, :5658-5662) et un comptabilisé à deux ventilations
+# (:5354-5357). Jumeau accepté : bloc 29.
+geste: Agir Transférer sur un autre client
+ids: 2260008,2260009
+valeur: Client de destination = L22EAB
+resultat: refuse
+message: 2 lignes refusées : rien n'est écrit.
+erreur: ligne 2260008 = RIG v2 ne transfère qu'un encaissement comptabilisé : celui-ci se modifie (« Modifier les ventilations »).
+erreur: ligne 2260009 = Cet encaissement contient plusieurs ventilations. L'opération est impossible.
+---
+# 28. Le client initial lui-même (:5371-5375). Jumeau accepté : bloc 29.
+geste: Agir Transférer sur un autre client
+ids: 2260007
+valeur: Client de destination = L22CLIA
+resultat: refuse
+message: Le client de destination est identique au client initial.
+erreur: ligne 2260007 = Le client de destination est identique au client initial.
+---
+# 29. Le transfert (:5390-5462) : deux régularisations « REG » datées du jour sans heure, mêmes titre, banque, payeur et arrivée -- -10,00 au client
+# initial (« Régul. de l'encmt du 13-03-2014 ») et +10,00 au client L22EAB (« Transfert de l'encmt du 13-03-2014 »), chacune ventilée sur 2260303.
+geste: Agir Transférer sur un autre client
+ids: 2260007
+valeur: Client de destination = L22EAB
+resultat: fait
+contient: Encaissement n° 2260007 transféré au client L22EAB : régularisations n°
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MODE_PAIEMENT = 'REG' AND e.ENCMT_MONTANT = -10 AND e.ENCMT_COMMENTAIRE = 'Régul. de l''encmt du 13-03-2014' AND e.ENCMT_NUMERO_TITRE = 'G22CH07' AND e.ENCMT_DESIGNATION_PAYEUR = 'PAYEUR G22G' AND e.ENCMT_DESIGNATION_BANQUE = 'BANQUE G22' AND e.ENCMT_ID_ARRV = 2260901 AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_AFFRE = 2260303 AND v.VENTI_ID_CLIEN = 2260201 AND v.VENTI_MONTANT = -10 AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) => 1
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MODE_PAIEMENT = 'REG' AND e.ENCMT_MONTANT = 10 AND e.ENCMT_COMMENTAIRE = 'Transfert de l''encmt du 13-03-2014' AND e.ENCMT_NUMERO_TITRE = 'G22CH07' AND v.VENTI_ID_AFFRE = 2260303 AND v.VENTI_ID_CLIEN = 2272202 AND v.VENTI_MONTANT = 10 => 1
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND e.ENCMT_NUMERO_TITRE = 'G22CH07' AND e.ENCMT_MODE_PAIEMENT = 'REG' => 2
+---
+# 30. Ajouter un encaissement (MnuAjoutEncmt_Click -> FSE enacm_AddEncmt) sans montant : « Le montant de l'encaissement n'est pas saisi. »
+# (m_VerifierSaisie :1890-1896). Jumeau accepté : bloc 35.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = L15CH
+resultat: refuse
+message: Le montant de l'encaissement n'est pas saisi.
+erreur: Montant = Le montant de l'encaissement n'est pas saisi.
+---
+# 31. Sans mode : celui du client (aucun), sinon « CH » (FSE Initialiser :868-884), absent des modes utilisables en saisie du banc (m_cboInit).
+# Jumeau accepté : bloc 35 (L15CH, utilisable en saisie : PROC_GESTMODEPAIEMENT.sql).
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Montant = 5
+resultat: refuse
+message: Le mode de réglement « CH » n'est pas un mode de paiement utilisable en saisie.
+erreur: Mode de paiement = Le mode de réglement « CH » n'est pas un mode de paiement utilisable en saisie.
+---
+# 32. Un montant négatif en chèque (m_VerifierSaisie :1909-1919). Jumeau accepté : bloc 35 (5,00).
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = L15CH
+valeur: Montant = -5
+resultat: refuse
+message: Vous avez saisi un encaissement avec un montant négatif.  Pourtant le mode de réglement choisi n'est ni un remboursement ni une régularisation !
+erreur: Montant = Vous avez saisi un encaissement avec un montant négatif.  Pourtant le mode de réglement choisi n'est ni un remboursement ni une régularisation !
+---
+# 33. Une date après aujourd'hui (m_TesterDate :2487-2491). Jumeau accepté : bloc 35 (la date du jour).
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = L15CH
+valeur: Montant = 5
+valeur: Date d'encaissement = 31/12/2099
+resultat: refuse
+message: La date de l'encaissement ne peut être supérieure à la date du jour.
+erreur: Date d'encaissement = La date de l'encaissement ne peut être supérieure à la date du jour.
+---
+# 34. Deux lignes cochées : un encaissement se saisit depuis UN nœud de l'arbre. Jumeau accepté : bloc 35 (une ligne).
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02,AFFRE2260303
+valeur: Mode de paiement = L15CH
+valeur: Montant = 5
+resultat: refuse
+message: Un encaissement se saisit depuis une seule ligne de l'arbre (une affaire) : cochez-en une seule.
+erreur: ligne AFFRE2260303 = Cochez une seule ligne pour ajouter un encaissement.
+---
+# 35. L'encaissement de 5,00 depuis la facture 26-GC22-02 : son client, le payeur « nom prénom » du client (GenererLigneDesignation), l'arrivée de la
+# première demande de l'affaire (m_MajEncmtArrv :2356-2406), une ventilation de tout le montant (m_GererObjEncmt :1823-1859). NF525 : la file.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = L15CH
+valeur: Montant = 5
+valeur: N° de titre = G22CH13
+valeur: Banque = BANQUE G22
+resultat: fait
+contient: de 5,00 € (L15CH) ventilé sur l'affaire 2260303, client L22CLIA.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'G22CH13' AND e.ENCMT_MONTANT = 5 AND e.ENCMT_MODE_PAIEMENT = 'L15CH' AND e.ENCMT_DESIGNATION_PAYEUR = 'GCOM ALPHA Anne' AND e.ENCMT_DESIGNATION_BANQUE = 'BANQUE G22' AND e.ENCMT_ID_ARRV = 2260901 AND e.ENCMT_COMMENTAIRE IS NULL AND e.ENCMT_REMIS IS NULL AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_DATE_VENTILATION = e.ENCMT_DATE_ENCAISSEMENT AND v.VENTI_ID_AFFRE = 2260303 AND v.VENTI_ID_CLIEN = 2260201 AND v.VENTI_MONTANT = 5 => 1
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND e.ENCMT_NUMERO_TITRE = 'G22CH13' => 1
+---
+# 36. MnuSolder_Click (:5134-5272) sur 26-GC22-05 : le montant qui solde l'affaire 2260305 pour son client (45,00 facturés, 15,00 versés : 30,00).
+geste: Agir Solder la facture
+ids: FACT26-GC22-05
+valeur: Mode de paiement = L15CH
+resultat: fait
+contient: de 30,00 € (L15CH) ventilé sur l'affaire 2260305, client L22CLIA : la facture n° 26-GC22-05 est soldée.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = 30 AND e.ENCMT_MODE_PAIEMENT = 'L15CH' AND e.ENCMT_ID_ARRV = 2260903 AND v.VENTI_ID_AFFRE = 2260305 AND v.VENTI_ID_CLIEN = 2260201 AND v.VENTI_MONTANT = 30 => 1
+---
+# 37. Encore : « Cette facture est déjà soldée. » (:5262-5266). Jumeau accepté : bloc 36.
+geste: Agir Solder la facture
+ids: FACT26-GC22-05
+valeur: Mode de paiement = L15CH
+resultat: refuse
+message: Cette facture est déjà soldée.
+erreur: ligne FACT26-GC22-05 = Cette facture est déjà soldée.
+---
+# 38. Modifier les ventilations d'un encaissement « déjà utilisé » (2260011 : les factures de l'affaire 2260303 dépassent ses autres versements),
+# sans le droit ENCUPDEDU (AllowMiseAJour :3949-3999). Jumeau accepté : bloc 42 (2260008, sur des affaires sans facture).
+geste: Agir Modifier les ventilations
+ids: 2260011
+valeur: Ventilations = 2260303 ; L22CLIA ; 5
+resultat: refuse
+message: Vous n'avez pas le droit de modifier un encaissement déjà utilisé.
+erreur: ligne 2260011 = Vous n'avez pas le droit de modifier un encaissement déjà utilisé.
+---
+# 39. Un encaissement comptabilisé (AllowMiseAJour :3907-3920 : seule l'annulation le passe). Jumeau accepté : bloc 42.
+geste: Agir Modifier les ventilations
+ids: 2260009
+valeur: Ventilations = 2260303 ; L22CLIA ; 20
+resultat: refuse
+message: Cet encaissement a déjà été comptabilisé le 31-03-2014, il ne peut donc pas être modifié.
+erreur: ligne 2260009 = Cet encaissement a déjà été comptabilisé le 31-03-2014, il ne peut donc pas être modifié.
+---
+# 40. Des ventilations qui ne font pas le montant (CmdValiderGlobal_Click :2134-2142). Jumeau accepté : bloc 42.
+geste: Agir Modifier les ventilations
+ids: 2260008
+valeur: Ventilations = 2260306 ; L22CLIA ; 30
+resultat: refuse
+message: Le total de vos ventilations représente : 30 €, alors que votre encaissement est de : 40 € !
+erreur: Ventilations = Le total de vos ventilations représente : 30 €, alors que votre encaissement est de : 40 € !
+---
+# 41. Une ventilation négative sur un encaissement positif (:2076-2083). Jumeau accepté : bloc 42.
+geste: Agir Modifier les ventilations
+ids: 2260008
+valeur: Ventilations = 2260306 ; L22CLIA ; 50
+valeur: Ventilations = 2260301 ; L22CLIA ; -10
+resultat: refuse
+message: Vous essayez de ventiler un encaissement positif avec une ventilation négative. Ceci n'est pas autorisé.
+erreur: Ventilations = Vous essayez de ventiler un encaissement positif avec une ventilation négative. Ceci n'est pas autorisé.
+---
+# 42. Par sa ventilation (m_RecupererObjEncmt :3128-3152 : le nœud parent), la grille de 2260008 réduite à 40,00 sur 2260306 : la ventilation
+# 2260111 modifiée (VENTILATION.MiseAJour), 2260114 supprimée (Suppression). L'encaissement lui-même ne change pas.
+geste: Agir Modifier les ventilations
+ids: VENT2260111
+valeur: Ventilations = 2260306 ; L22CLIA ; 40
+resultat: fait
+message: Encaissement n° 2260008 : 1 ventilation (0 ajoutée, 1 supprimée, 1 modifiée).
+controle: SELECT VENTI_MONTANT FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2260111 => 40.0000
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2260114 => 0
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE ID_DOCUMENT = '2260008' => 0
+---
+# 43. Certification NF525 : le montant d'un encaissement enregistré est figé (FSE Initialiser :1006-1013). Jumeau accepté : bloc 44.
+geste: Agir Modifier l'encaissement
+ids: 2260008
+valeur: Montant = 41
+resultat: refuse
+message: Certification NF525 : le montant d'un encaissement enregistré ne se modifie pas (annulez-le, puis saisissez-en un autre).
+erreur: Montant = Certification NF525 : le montant d'un encaissement enregistré ne se modifie pas (annulez-le, puis saisissez-en un autre).
+---
+# 44. MnuModifEncmt_Click (:4487-4531 -> FSE enacm_UpdEncmt) : le payeur et la banque (ENCAISSEMENT.MiseAJour :607-636). NF525 : l'encaissement
+# modifié, pas signé, entre dans la file (AFTER UPDATE de trg_AfterInsertEncaissement).
+geste: Agir Modifier l'encaissement
+ids: 2260008
+valeur: Payeur = PAYEUR G22H BIS
+valeur: Banque = BANQUE G22 BIS
+resultat: fait
+message: Encaissement n° 2260008 : encaissement modifié.
+controle: SELECT CONCAT(ENCMT_DESIGNATION_PAYEUR, '|', ENCMT_DESIGNATION_BANQUE, '|', ENCMT_MODE_PAIEMENT, '|', ENCMT_NUMERO_TITRE, '|', ENCMT_MONTANT) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2260008 => PAYEUR G22H BIS|BANQUE G22 BIS|L22CH|G22CH08|40.00
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE ID_DOCUMENT = '2260008' AND TABLE_SOURCE = 'ENCAISSEMENT' AND STATUT = 0 => 1
+---
+# 45. « Editer un état de cette affaire » sur le nœud de l'affaire (MnuEtatAffaire, :5570) : l'état de 2260303 posé dans la file des éditions.
+geste: Agir Éditer l'état de l'affaire
+ids: AFFRE2260303
+resultat: fait
+message: 1 état d'affaire (2260303) dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%2260303 AS NUM_AFFAIRE%' => 1
+---
+# 46. L'ENCAISSEMENT REPRIS (mode PV, lot 23 : FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612) sans numéro de titre : le titre désigne la
+# provision reprise (rec.ProvisionReprise = ENCAISSEMENT_REPRIS) -- le champ en rouge. Jumeau accepté : bloc 48.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: Montant = 5
+resultat: refuse
+message: Un encaissement repris doit obligatoirement comporter un numéro de titre : saisissez le numéro de la provision reprise, ou choisissez un autre mode de paiement.
+erreur: N° de titre = Un encaissement repris doit obligatoirement comporter un numéro de titre : saisissez le numéro de la provision reprise, ou choisissez un autre mode de paiement.
+---
+# 47. Une provision déjà consommée (L23PV003, ENRPS_CONSOMMER = 1 ; m_ChargerEncmtRepris :4141-4143) : le message de RIG v2 (:3576-3579), rien
+# d'écrit. Jumeau accepté : bloc 48 (L23PV001, non consommée).
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: N° de titre = L23PV003
+resultat: refuse
+message: L'encaissement L23PV003 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+erreur: N° de titre = L'encaissement L23PV003 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_NUMERO_TITRE = 'L23PV003' => 0
+---
+# 48. La provision L23PV001 (120,50 €) : son montant, son nom de dossier (sans les blancs de fin) et sa banque REMPLACENT la saisie (RIG v2 les
+# verrouille, :3590-3604) ; elle est consommée (Encaissement.cs:708-713, ENRPS_CONSOMMER = 1) dans la même transaction ; NF525 : la file.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: Montant = 5
+valeur: N° de titre = L23PV001
+valeur: Payeur = PAYEUR SAISI
+valeur: Banque = BANQUE SAISIE
+resultat: fait
+contient: de 120,50 € (PV) ventilé sur l'affaire 2260303, client L22CLIA ; la provision reprise L23PV001 est consommée.
+controle: SELECT CONCAT(e.ENCMT_MONTANT, '|', e.ENCMT_DESIGNATION_PAYEUR, '|', e.ENCMT_DESIGNATION_BANQUE, '|', e.ENCMT_MODE_PAIEMENT, '|', v.VENTI_MONTANT, '|', v.VENTI_ID_AFFRE, '|', v.VENTI_ID_CLIEN) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'L23PV001' => 120.50|DOSSIER REPRIS L23|BANQUE REPRISE L23|PV|120.50|2260303|2260201
+controle: SELECT CONCAT(Consommee, '|', Montant) FROM rec.ProvisionReprise WHERE NumeroTitre = 'L23PV001' => 1|120,50
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND e.ENCMT_NUMERO_TITRE = 'L23PV001' => 1
+---
+# 49. La même provision une seconde fois : consommée au bloc 48, elle est refusée comme L23PV003 ; un seul encaissement L23PV001.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: N° de titre = L23PV001
+resultat: refuse
+message: L'encaissement L23PV001 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+erreur: N° de titre = L'encaissement L23PV001 à reprendre n'existe pas ou est déjà utilisé, vous ne pouvez pas en créer de nouveau. Vérifiez votre saisie du numéro de titre ou changez le mode de paiement.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_NUMERO_TITRE = 'L23PV001' => 1
+---
+# 50. Une provision en francs (L23PV002, 655,957 F) : convertie en euros, FRF / 6.55957 arrondi « 0.00 » (m_ChargerEncmtRepris :4151-4157) = 100,00 €.
+geste: Agir Ajouter un encaissement
+ids: FACT26-GC22-02
+valeur: Mode de paiement = PV
+valeur: N° de titre = L23PV002
+resultat: fait
+contient: de 100,00 € (PV) ventilé sur l'affaire 2260303, client L22CLIA ; la provision reprise L23PV002 est consommée.
+controle: SELECT CONCAT(e.ENCMT_MONTANT, '|', e.ENCMT_DESIGNATION_PAYEUR, '|', e.ENCMT_DESIGNATION_BANQUE) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_NUMERO_TITRE = 'L23PV002' => 100.00|DOSSIER FRANCS L23|CREDIT FRANCS
+controle: SELECT Consommee FROM rec.ProvisionReprise WHERE NumeroTitre = 'L23PV002' => 1

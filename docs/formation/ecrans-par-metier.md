@@ -55,10 +55,10 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Audiences | Deliberes | ce qui reste a rendre | `PROC_LISTE_DELIBERES` | a venir |
 | Audiences | Audiences | les dates qui approchent | `PROC_AUDIENCE` | dans la V3 |
 | Décisions | Redaction | ecrire une decision | `PROC_REDA` | dans la V3 |
-| Décisions | Redaction en masse | rediger un lot de decisions | `PROC_REDA_MASSE` | a venir |
+| Décisions | Rédaction en masse | rédiger un lot de décisions | `PROC_REDA_MASSE` | a venir |
 | Décisions | Destinataires | a qui part la decision | `PROC_DEST_REDA` | a venir |
-| Décisions | Signature electronique | signer les decisions | `PROC_SIGNJUD` | a venir |
-| Décisions | Ordonnances a signer | la pile a signer | `PROC_ORDOSIGN` | a venir |
+| Décisions | Signature électronique | signer les décisions | `PROC_SIGNJUD` | a venir |
+| Décisions | Ordonnances à signer | la pile à signer | `PROC_ORDOSIGN` | a venir |
 | Procédures collectives | Nouvelle proc. collective | PC ou prevention | `PROC_NPC` | a venir |
 | Procédures collectives | Depots d'evenement PC | evenement de PC ou prevention | `PROC_DEP` | a venir |
 | Procédures collectives | Depots PC en masse | traiter un lot de depots | `PROC_DEPPCM` | a venir |
@@ -66,7 +66,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Procédures collectives | Integrer des creances | reprise en lot | `PROC_INTEGCREANCE` | a venir |
 | Injonctions de payer | Injonction de payer | creer une IP | `PROC_IPE` | a venir |
 | Injonctions de payer | Injonctions de payer | les IP en attente | `PROC_SURVIP` | a venir |
-| Injonctions de payer | Suivi des preventions | les IP de prevention | `PROC_IPSUIVI` | a venir |
+| Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Suivis | Suivi dematerialisation | ce qui est parti au JAL/BODACC | `PROC_SDEMATJUD` | a venir |
 | Suivis | Requetes metier | executer une requete preparee | `PROC_REQUETES` | a venir |
 | Recherche (Ctrl K) | Depots au tribunal | les depots judiciaires | `PROC_DEPOTJUD` | dans la V3 |
@@ -90,7 +90,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Procédures collectives | Integrer des creances | reprise en lot | `PROC_INTEGCREANCE` | a venir |
 | Injonctions de payer | Injonction de payer | creer une IP | `PROC_IPE` | a venir |
 | Injonctions de payer | Injonctions de payer | les IP en attente | `PROC_SURVIP` | a venir |
-| Injonctions de payer | Suivi des preventions | les IP de prevention | `PROC_IPSUIVI` | a venir |
+| Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Recherche (Ctrl K) | Modifier une creance | corriger une declaration | `PROC_MODCREANCE` | a venir |
 
 ## Tous les métiers — 43 entrée(s) communes (courrier, documents, comptabilité, réglages)
@@ -105,7 +105,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Surveillances | Retour de notification démat | LRAR électroniques revenus | `PROC_RNSURVDEMAT` | a venir |
 | Surveillances | Correction du casier judiciaire | rejets du casier national | `PROC_CJRECT` | a venir |
 | Affaires | Tribunal digital | ce qui vient du portail | `PROC_VTRID` | a venir |
-| Décisions | Editions differees | ce qui partira plus tard | `PROC_EDT_DIFF` | a venir |
+| Décisions | Éditions différées | ce qui partira plus tard | `PROC_EDT_DIFF` | a venir |
 | Procédures collectives | Cloture | fermer une affaire terminee | `PROC_CLOT` | dans la V3 |
 | Injonctions de payer | Inscriptions d'endettement | saisir une inscription ou un lot | `PROC_CINS` | a venir |
 | Suivis | Notifications | echanges entre greffes | `PROC_VNOTIF` | a venir |

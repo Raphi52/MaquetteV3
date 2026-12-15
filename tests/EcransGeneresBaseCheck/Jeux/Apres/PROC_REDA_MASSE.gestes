@@ -1,0 +1,100 @@
+# Jeux/Apres/PROC_REDA_MASSE.gestes -- « Générer la décision » de la « Rédaction en masse », lot 50 du plan-0b5d53ce (12/12/2026). Joue APRES
+# les autres jeux (chaque geste fait ecrit des demandes de plus : decision du chef, lot 16 ; Program.cs, Jeux/Apres) ; ses lignes sont a la fin
+# de PROC_REDA_MASSE.sql (audience 2000813 du 19/07/1990, types RMGEN20 et RMNOMOD20 « avec rédaction » : hors de « Signature électronique »).
+# ===================================================================================== « Générer la décision » (lot 50 du plan-0b5d53ce)
+# La case « Génération décision » (OPE_LISTE_DJ_REDA_MASSE.cs:863-866) et le pipeline (PROC_REDA_MASSE.cs:241-256) ; REDAGenererDoc.
+# CreateDocument (REDAGenererDoc.cs:210-233). Lignes : PROC_REDA_MASSE.sql, fin (audience 2000813 du 19/07/1990).
+# Refus : aucune decision cochee. Jumeau accepte : 2000813 plus bas.
+geste: Decider Générer la décision
+ids:
+resultat: refuse
+message: Aucune décision cochée : rien n'est généré.
+---
+# Refus : 2000801 n'est plus a l'etat 0 (CanCheckGeneration) : une decision generee ne se regenere pas. Jumeau accepte : 2000813 (etat 0).
+geste: Decider Générer la décision
+ids: 2000801
+resultat: refuse
+message: La décision du rôle 2026RM20801 est déjà générée : une décision déjà générée ne se régénère pas.
+erreur: ligne 2000801 = La décision du rôle 2026RM20801 est déjà générée : une décision déjà générée ne se régénère pas.
+---
+# Refus : 2000818 sans delibere (« absence de délibéré et/ou de prononcé: », :345-347). Jumeau accepte : 2000813 (delibere et prononce).
+geste: Decider Générer la décision
+ids: 2000818
+resultat: refuse
+message: absence de délibéré et/ou de prononcé: 2026RM20818
+erreur: ligne 2000818 = absence de délibéré et/ou de prononcé: 2026RM20818
+---
+# Refus : le type de 2000814 (RMNOMOD20) n'a pas de modele par defaut et aucun n'est saisi (« modèle de document non spécifié: », :348-350). Jumeau
+# accepte : 2000814 avec « Modèle de document = MODRM20 », plus bas.
+geste: Decider Générer la décision
+ids: 2000814
+resultat: refuse
+message: modèle de document non spécifié: 2026RM20814
+erreur: ligne 2000814 = modèle de document non spécifié: 2026RM20814
+---
+# Refus : le modele saisi MODRM2X n'est pas actif (ULT_COMBO_MODELE_DOCUMENT) : le parametre en rouge. Jumeau accepte : MODRM20, plus bas.
+geste: Decider Générer la décision
+ids: 2000814
+valeur: Modèle de document = MODRM2X
+resultat: refuse
+message: « MODRM2X » n'est pas un modèle de document actif de la base du greffe.
+erreur: Modèle de document = « MODRM2X » n'est pas un modèle de document actif de la base du greffe.
+---
+# Refus : le document de 2000817 est en erreur (DOCUMENT_DOSSIER_ERREUR, derniere erreur active : GetLastErreurActive), ses champs comme
+# la fenetre de RIG v2 (DocumentREDA.cs:481-483). Jumeau accepte : 2000815 (document produit, sans erreur).
+geste: Decider Générer la décision
+ids: 2000817
+resultat: refuse
+message: Le document de la décision du rôle 2026RM20817 est en erreur dans RIG v2 (document n° 2000817) : Date : 19/07/1990 10:00:00, Classe : REDAGenererDoc, Fonction : CreateDocument, Macro : AutoOpen, Description : Maquette introuvable.
+---
+# « Générer la décision » 2000813 : le modele du type (RMGEN20 -> MODRM20, actif) ; un DOCUMENT_DOSSIER vide a ses defauts de RIG v2, et le
+# message « REDA » de CreateDocument dans la file du greffe : REDA_GenererDoc, priorite d'affichage 20000, parametres entre guillemets dans
+# l'ordre de REDAGenererDoc (le GUID et le numero du document lus par le controle) ; la date de delivrance des grosses = le prononce
+# (19/07/1990 : REDA_DELIVRANCE_GROSSE_DATE_DU_JOUR absent). La decision reste a l'etat 0 : RIG v2 la passe en brouillon au retour du moteur.
+# La demande de l'instance, validee, fille de « REDA en masse ».
+geste: Decider Générer la décision
+ids: 2000813
+resultat: fait
+contient: Génération demandée au moteur de rédaction de RIG v2 pour la décision du rôle 2026RM20813 (document n° 
+contient: , modèle MODRM20). Message « REDA » en file pour REDA_GenererDoc, qui compose le document Word et le range en GED ; la décision passe en brouillon quand elle est reprise après sa génération (« Générer la décision » ou « Valider au greffe »). Demande « REDA en masse » validée.
+controle: SELECT CONCAT(m.CodeGreffe, '|', m.Programme, '|', m.Libelle, '|', REPLACE(STUFF(m.Parametres, CHARINDEX(';GuidDocument=', m.Parametres) + 14, 36, 'G'), ';idDocumentDossier=' + CONVERT(varchar(10), x.DCMDS_ID_DCMDS) + ';', ';idDocumentDossier=D;'), '|', m.Etat, '|', m.Priorite, '|', x.DCMDS_SUPPLEMENT_GROSSE, '|', ISNULL(x.DCMDS_CODE_ENTITE, 'sans entité')) FROM rec.FileMessageBatch AS m JOIN v2.DOCUMENT_DOSSIER AS x ON m.Parametres LIKE '%;idDocumentDossier=' + CONVERT(varchar(10), x.DCMDS_ID_DCMDS) + ';%' WHERE m.Libelle = 'REDA' AND m.Parametres LIKE '%;idDecision=2000813;%' => 9201|REDA_GenererDoc|REDA|"Fonction=CreateDocument;CodeGreffe=9201;idDecision=2000813;idDocumentDossier=D;GuidDocument=G;DateDelivranceGrosse=19/07/1990;CodeModeleDocument=MODRM20"|en attente|20000|0|sans entité
+controle: SELECT DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + ISNULL(CONVERT(varchar(20), DCJDC_NUM_REPERTOIRE), 'sans minute') FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000813 => 000 / sans minute
+controle: SELECT d.DMND_CODE_PROSS + ' ' + d.DMND_ETAT_DEMANDE + ' ' + d.DMND_NOM + ' / mère ' + m.DMND_CODE_PROSS + ' ' + ISNULL(m.DMND_NOM, 'sans nom') FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '2000813' JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE => REDA_MASSE V REDA GEN A / mère REDA_MASSE REDA en masse
+---
+# Refus : 2000813 une seconde fois -- son document est demande au moteur, pas encore produit (le message de la V3 le designe) : rien n'est
+# redemande (RIG v2, synchrone, ne connait pas cet etat). Jumeau accepte : 2000815, son document produit. Meme refus a la validation.
+geste: Decider Générer la décision
+ids: 2000813
+resultat: refuse
+contient: Le document de la décision du rôle 2026RM20813 est en cours de génération par RIG v2 (document n° 
+controle: SELECT CONVERT(varchar(5), COUNT(*)) FROM rec.FileMessageBatch WHERE Libelle = 'REDA' AND Parametres LIKE '%;idDecision=2000813;%' => 1
+---
+geste: Decider Valider au greffe
+ids: 2000813
+resultat: refuse
+contient: Le document de la décision du rôle 2026RM20813 est en cours de génération par RIG v2 (document n° 
+---
+# « Générer la décision » 2000814 avec le modele saisi MODRM20 (le jumeau des refus du modele).
+geste: Decider Générer la décision
+ids: 2000814
+valeur: Modèle de document = MODRM20
+resultat: fait
+contient: Génération demandée au moteur de rédaction de RIG v2 pour la décision du rôle 2026RM20814 (document n° 
+controle: SELECT CONVERT(varchar(5), COUNT(*)) FROM rec.FileMessageBatch WHERE Libelle = 'REDA' AND Parametres LIKE '%;idDecision=2000814;%;CodeModeleDocument=MODRM20"' => 1
+---
+# « Générer la décision » 2000815, son document deja produit par le moteur : « continuer avec ce document existant » (DocumentREDA.cs:
+# 490-496) -- UpdateEtats(Brouillon) : redaction 1, diffusion 1, stabilite 1 (:435-437) ; aucun nouveau document ni message.
+geste: Decider Générer la décision
+ids: 2000815
+resultat: fait
+message: Document déjà produit par RIG v2 repris : décision du rôle 2026RM20815 en brouillon. Demande « REDA en masse » validée.
+controle: SELECT DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000815 => 111
+controle: SELECT CONVERT(varchar(5), COUNT(*)) FROM rec.FileMessageBatch WHERE Libelle = 'REDA' AND Parametres LIKE '%;idDecision=2000815;%' => 0
+---
+# « Valider au greffe » 2000816, a creer, son document produit : elle se valide avec sa generation (CanCheckValidation, :873-875) -- minute
+# du prononce du 19/07/1990 (quantieme 200), etat 3.
+geste: Decider Valider au greffe
+ids: 2000816
+resultat: fait
+message: Minute 9020000001 validée au greffe : révisé à rendre. Courriel de minute simulé, rien n'est envoyé (REDA_MAIL_NUM_MINUTE_TO). L'impression de la minute n'est pas produite par la V3 (moteur REDA de RIG v2).
+controle: SELECT DCJDC_NUM_REPERTOIRE + ' / ' + DCJDC_ETAT_REDACTION + DCJDC_ETAT_DIFFUSION + DCJDC_ETAT_STABILITE + ' / ' + CONVERT(varchar(10), DCJDC_DATE, 103) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000816 => 9020000001 / 312 / 19/07/1990

@@ -161,7 +161,7 @@ internal static class SauvegardeInstanceV2
     /// « role repertoire » (PROC_MJUD.cs:130, PROC_MJUDS.cs:993, PROC_MPCS.cs:1031).
     /// </summary>
     internal static async Task<(DemandeValidee? Demande, string? Refus)> DemandeInstanceAsync(GesteEnCours geste, string codeProcessus, int idInstance,
-        bool numerosAvecProcedure, NomDemande nom, CancellationToken ct)
+        bool numerosAvecProcedure, NomDemande nom, CancellationToken ct, string etat = "V")
     {
         // Une base de banc partielle n'a pas toutes ces colonnes : une colonne absente se lit vide.
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
@@ -201,32 +201,37 @@ internal static class SauvegardeInstanceV2
         if (pc is { } idPc) dossiers.Add(("2P", idPc));
         else if (prevention is { } idPrevention) dossiers.Add(("2R", idPrevention));
         var nomDemande = nom == NomDemande.Parties ? await NomDesPartiesAsync(geste, idInstance, ct) ?? nomCourant : nomCourant;
-        return await EcrireDemandeAsync(geste, codeProcessus, affaire, nomDemande.Length > 0 ? nomDemande : null, role, numeros, dossiers, ct);
+        return await EcrireDemandeAsync(geste, codeProcessus, affaire, nomDemande.Length > 0 ? nomDemande : null, role, numeros, dossiers, ct, etat);
     }
 
     /// <summary>
     /// Une demande validee <paramref name="codeProcessus"/> : numerotee (DMD), ecrite a l'etat V avec <paramref name="dossiers"/>
-    /// (sequenceur, valeur), puis <see cref="ValiderAsync"/>. L'auteur : le nom de l'agent dans DMND_NOM_UTILISATEUR.
+    /// (sequenceur, valeur), puis <see cref="ValiderAsync"/>. L'auteur : le nom de l'agent dans DMND_NOM_UTILISATEUR. <paramref name="numeros"/>
+    /// vide : DMND_LES_NUMEROS nul, comme une demande creee sans numeros (Demande.CreateDemande(affaire, nom, indicatif, code), Demande.cs:546 ;
+    /// la demande RETOURLRAR, EcrivainRetoursLrar, lot 55 du plan-0b5d53ce).
+    /// <paramref name="etat"/> (lot 42 du plan-0b5d53ce, 10/12/2026 : extension, « V » par defaut) : « N », la demande MJUD reclamee
+    /// (ETP_RECLAM_REFUS, Processus.Reclamer) -- ecrite a cet etat, son arrivee, sa categorie et sa ligne du rapport closes a « N », sans
+    /// date de validation.
     /// </summary>
     internal static async Task<(DemandeValidee? Demande, string? Refus)> EcrireDemandeAsync(GesteEnCours geste, string codeProcessus, int? idAffaire,
-        string? nom, string indicatif, string numeros, IEnumerable<(string Sequenceur, int Valeur)> dossiers, CancellationToken ct)
+        string? nom, string indicatif, string numeros, IEnumerable<(string Sequenceur, int Valeur)> dossiers, CancellationToken ct, string etat = "V")
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
         var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
+            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
             ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche,
             // DEMANDE.Sauve retire les blancs du nom (RigBaseGreffe\GREFFE\DEMANDE.cs:655), DMND_NOM_LENGTH = 255.
             ["DMND_NOM"] = nom?.Trim() is not { } n ? null : n.Length <= 255 ? n : n[..255],
-            ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = numeros.Length <= 128 ? numeros : numeros[..128], ["DMND_ID_AFFRE"] = idAffaire,
+            ["DMND_NUM_INDICATIF"] = indicatif, ["DMND_LES_NUMEROS"] = numeros.Length == 0 ? null : numeros.Length <= 128 ? numeros : numeros[..128], ["DMND_ID_AFFRE"] = idAffaire,
         }, ct);
         foreach (var (sequenceur, valeur) in dossiers)
             await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
             {
                 ["DSSDM_ID_DMND"] = id, ["DSSDM_CODE_SEQUENCEUR"] = sequenceur, ["DSSDM_VALEUR_SEQUENCEUR"] = valeur.ToString(CultureInfo.InvariantCulture),
             }, ct);
-        var refusValidation = await ValiderAsync(geste, id, codeProcessus, ct);
+        var refusValidation = await ValiderAsync(geste, id, codeProcessus, ct, etat);
         return refusValidation is null ? (new DemandeValidee(id, numero, idAffaire), null) : (null, refusValidation);
     }
 
@@ -234,10 +239,10 @@ internal static class SauvegardeInstanceV2
     /// Ce qui accompagne une demande validee que la V3 ecrit (voir l'en-tete, 3) : sa date de validation, son arrivee, sa categorie et sa
     /// ligne du rapport general close a « V ». Rend le refus de la numerotation de l'arrivee (le socle annule alors tout le geste), sinon null.
     /// </summary>
-    internal static async Task<string?> ValiderAsync(GesteEnCours geste, int idDemande, string codeProcessus, CancellationToken ct)
+    internal static async Task<string?> ValiderAsync(GesteEnCours geste, int idDemande, string codeProcessus, CancellationToken ct, string etat = "V")
     {
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE", ct);
-        if (colonnes.Contains("DMND_DATE_VALIDATION"))
+        if (etat == "V" && colonnes.Contains("DMND_DATE_VALIDATION"))
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d AND DMND_DATE_VALIDATION IS NULL", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", idDemande));
         // L'agent de la demande : Demande.Sauve pose l'utilisateur courant (DMND_ID_UTLST = UTLST_ID_UTLST, Demande\Demande.cs:605-607) ;
@@ -252,7 +257,7 @@ internal static class SauvegardeInstanceV2
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_UTLST = @u WHERE DMND_ID_DMND = @d AND DMND_ID_UTLST IS NULL", ct,
                     new SqlParameter("@u", agent), new SqlParameter("@d", idDemande));
         }
-        var (_, refus) = await CreationV2.EnregistrerDemandeAsync(geste, idDemande, codeProcessus, "V", ct);
+        var (_, refus) = await CreationV2.EnregistrerDemandeAsync(geste, idDemande, codeProcessus, etat, ct);
         return refus;
     }
 }

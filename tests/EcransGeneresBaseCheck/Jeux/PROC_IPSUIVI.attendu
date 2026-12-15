@@ -1,4 +1,4 @@
-# « Suivi des preventions » (LecteurSuiviIp) : TOUTES les instances de type IP de la base, la plus recente en tete -- la V2 ouvre
+# « Suivi des injonctions de payer » (LecteurSuiviIp) : TOUTES les instances de type IP de la base, la plus recente en tete -- la V2 ouvre
 # n'importe quelle IP par son numero. Ecartee : 1801504 (instance J, au fond).
 # Jeu PROC_IPSUIVI.sql : 1801503 close (desistement survenu), 1801502 signifiee (opposition EXPIREE : sa date maxi ; provision
 # survenue), 1801501 rien de signifie (signification seulement attendue ; ordonnance prevue : sa date prevue).

@@ -1,0 +1,21 @@
+# Du compte 26RJ7401 au compte 26RJ7409, « Tous » : le compte en sommeil 26RJ7409 revient, « en sommeil » ; BCLI03 sort (hors bornes).
+critere: Du compte = 26RJ7401
+critere: Au compte = 26RJ7409
+critere: Etat = Tous
+lignes:
+26RJ7401 | PC 2026RJ7401 · ANCRE BATIMENT · payeur TPG · solde -100,00 € | Comptes PC | AFaire | []
+26RJ7402 | PC 2026RJ7402 · BALISE TRANSPORTS · payeur TPG · solde -50,00 € | Comptes PC | AFaire | []
+26RJ7403 | PC 2026RJ7403 · CORDAGE SERVICES · payeur TPG · solde -30,00 € | Comptes PC | AFaire | []
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · payeur TPG · solde 35,00 € | Comptes PC | EnCours | []
+26RJ7405 | PC 2026RJ7405 · ECOUTE CONSEIL · payeur TPG · solde -25,00 € | Comptes PC | AFaire | []
+26RJ7406 | PC 2026RJ7406 · FOC COMMERCE · payeur TPG · solde 40,00 € | Comptes PC | EnCours | []
+26RJ7407 | PC 2026RJ7407 · GREEMENT FOURNITURES · Pas de payeur · solde 0,00 € | Comptes PC | Validee | []
+26RJ7408 | PC 2026RJ7408 · HAUBAN BOIS · payeur L14A · solde 0,00 € | Comptes PC | Validee | []
+26RJ7409 | PC 2026RJ7409 · ISSAS SOMMEIL · payeur TPG · solde 0,00 € · en sommeil | Comptes PC | Validee | []
+---
+# Au solde de 1,00 à 100,00 : les deux comptes créditeurs (26RJ7404 à 35,00, 26RJ7406 à 40,00).
+critere: Solde de = 1
+critere: Solde à = 100
+lignes:
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · payeur TPG · solde 35,00 € | Comptes PC | EnCours | []
+26RJ7406 | PC 2026RJ7406 · FOC COMMERCE · payeur TPG · solde 40,00 € | Comptes PC | EnCours | []

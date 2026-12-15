@@ -6,5 +6,5 @@ Facturation | 2 paramètres · 2 renseignés | Facturation | Validee | [] | erre
 Taux de base | 3 paramètres · 2 renseignés · à renseigner | Taux de base | AFaire | [] | erreur: Vous devez saisir un taux de base valide
 Trésor public | 1 paramètre · 1 renseigné | Trésor public | Validee | [] | erreur: aucune
 RIB du Trésor | 5 paramètres · 1 renseigné | RIB du Trésor | Validee | []
-Comptabilité | 2 paramètres · 0 renseigné | Comptabilité | Validee | []
+Comptabilité | 2 paramètres · 2 renseignés | Comptabilité | Validee | []
 Comptes | 1 paramètre · 1 renseigné · lus seulement (comptabilité Expresso) | Comptes | Validee | []

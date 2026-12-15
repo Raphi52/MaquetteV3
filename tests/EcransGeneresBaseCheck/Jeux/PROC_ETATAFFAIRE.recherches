@@ -1,0 +1,32 @@
+# Les recherches de LecteurEtatAffaire (frmEtatAffaire.frm, txtID_Validate :232-317, ClientAffaire :319-374 ; l'état :
+# CLI_EDIT_CRYSTAL.cls, LancerEtatAffaireMulti :213-668) sur PROC_ETATAFFAIRE.sql.
+# 1. Le numéro d'affaire 2272301, tous les clients (la case « Tous » de RIG v2) : L22EAA puis L22EAB (les clients des articles, par abrégé) ;
+# pour chacun, ses factures et avoirs, ses versements, puis ses tarifs non facturés par demande. D22EA0003 : 10,00 + 2 x 5,00 à 20 % = HT
+# 20,00 + TVA 4,00 + 2,50 de BODACC = 26,50 -- l'article de 7,00 à 0 % N'ENTRE PAS (AjouteTVATableau :677) ; D22EA0004 : 3 x 3,33 à 20 % =
+# 9,99 + TVA 1,998 arrondie à 2,00 = 11,99. L'avoir (TTC négatif) est « G », sans référence ni commentaire (sa demande n'a ni EXPRIMER ni
+# article) -- jumeau : la facture 26-EA22-001 (« REF-ALPHA », « Dépôt des comptes »). Un versement sans titre : « NO ».
+critere: N° d'affaire, de facture ou de demande = 2272301
+lignes:
+Facture 26-EA22-001 | le 02/05/2016 · 100,00 € · L22EAA · REF-ALPHA · Dépôt des comptes | Factures | Validee | [] | valeurs: 2016-05-02 ; 26-EA22-001 ; Facture ; REF-ALPHA ; Dépôt des comptes ;  ; 100.00 ; L22EAA
+Avoir 26-EA22-002 | le 03/05/2016 · -20,00 € · L22EAA | Avoirs | Validee | []
+Versement Chèque (banc 22) n° EA22CH1 | le 04/05/2016 · 50,00 € · L22EAA · PAYEUR ALPHA | Versements | EnCours | [] | valeurs: 2016-05-04 ; EA22CH1 ; Versement ; PAYEUR ALPHA ;  ; Chèque (banc 22) ; 50.00 ; L22EAA
+Demande D22EA0004 tarifée | le 10/05/2016 · 11,99 € · L22EAA | Tarifs non facturés | AFaire | [] | valeurs: 2016-05-10 ; D22EA0004 ; Tarif ;  ;  ;  ; 11.99 ; L22EAA
+Versement Espèces (banc 22) | le 05/05/2016 · 15,00 € · L22EAB · PAYEUR BETA | Versements | EnCours | [] | valeurs: 2016-05-05 ; NO ; Versement ; PAYEUR BETA ;  ; Espèces (banc 22) ; 15.00 ; L22EAB
+Demande D22EA0003 tarifée | le 06/05/2016 · 26,50 € · L22EAB | Tarifs non facturés | AFaire | [] | valeurs: 2016-05-06 ; D22EA0003 ; Tarif ;  ;  ;  ; 26.50 ; L22EAB
+---
+# 2. Par le numéro de FACTURE (avec un tiret : son affaire, ARTUT_ID_AFFRE de son article) et un client choisi en minuscules (l'abrégé se
+# compare sans la casse) : les seules lignes de L22EAB -- jumeau : bloc 1, tous les clients.
+critere: N° d'affaire, de facture ou de demande = 26-EA22-001
+critere: Nom abrégé du client = l22eab
+lignes:
+Versement Espèces (banc 22) | le 05/05/2016 · 15,00 € · L22EAB · PAYEUR BETA | Versements | EnCours | []
+Demande D22EA0003 tarifée | le 06/05/2016 · 26,50 € · L22EAB | Tarifs non facturés | AFaire | []
+---
+# 3. Par le numéro de DEMANDE, tapé en minuscules (txtID = Trim(UCase(txtID)), :240) : D22EA0001, de l'affaire 2272301 ; le client L22EAA.
+critere: N° d'affaire, de facture ou de demande = d22ea0001
+critere: Nom abrégé du client = L22EAA
+lignes:
+Facture 26-EA22-001 | le 02/05/2016 · 100,00 € · L22EAA · REF-ALPHA · Dépôt des comptes | Factures | Validee | []
+Avoir 26-EA22-002 | le 03/05/2016 · -20,00 € · L22EAA | Avoirs | Validee | []
+Versement Chèque (banc 22) n° EA22CH1 | le 04/05/2016 · 50,00 € · L22EAA · PAYEUR ALPHA | Versements | EnCours | []
+Demande D22EA0004 tarifée | le 10/05/2016 · 11,99 € · L22EAA | Tarifs non facturés | AFaire | []

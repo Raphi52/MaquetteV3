@@ -8,7 +8,7 @@ using static RigV3.Serveur.Socle.EcransGeneres.LecteurSuiviIp;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Suivi des preventions » (PROC_IPSUIVI) : « Valider » sur la fiche d'UNE injonction de payer (Id = l'instance IP, la cle de
+/// « Suivi des injonctions de payer » (PROC_IPSUIVI ; « Modification et suivi des injonctions de payer » dans RIG v2, PROCESSUS_ET_FONCTIONALITE) : « Valider » sur la fiche d'UNE injonction de payer (Id = l'instance IP, la cle de
 /// LecteurSuiviIp.cs) enregistre la date saisie -- desistement, signification (et « à personne »), certificat de non-opposition,
 /// opposition, reception de la LRAR, provision -- ou le 2e executoire, comme RIG v2 : l'evenement attendu SURVIENT (ou EXPIRE hors
 /// delai), l'evenement suivant est cree, l'opposition est enrolee au fond ou une OP de caducite ouverte, les editions partent en
@@ -121,10 +121,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal sealed class EcrivainSuiviIp : IEcrivainEcran
 {
     public string Procedure => "PROC_IPSUIVI";
-    public string Ecran => "Suivi des préventions";
+    public string Ecran => "Suivi des injonctions de payer";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
-    /// <summary>« Date incorrect » : l'erreur de la date de desistement (OPE_IPSUIVI.cs:1766), au mot pres.</summary>
+    /// <summary>« Date incorrect » : l'erreur de la date de desistement (OPE_IPSUIVI.cs:1782), au mot pres.</summary>
     internal const string DateIncorrecte = "Date incorrect";
 
     /// <summary>L'alerte de Remplir_IP sans evenement futur (OPE_IPSUIVI.cs:1031), au mot pres.</summary>

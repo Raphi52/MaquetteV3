@@ -15,12 +15,13 @@ resultat: refuse
 message: Non concerné : la surveillance S123-124 n'a pas de relance.
 erreur: ligne S123-124 = Non concerné : la surveillance S123-124 n'a pas de relance.
 ---
-# Refus : la relance de SDUREE n'est pas encore reprise (sa recherche est une requete de la base du greffe, RIG_DEV) ; rien n'est ecrit.
+# Refus : SDUREE n'a pas de requete de recherche dans la base du banc (NATURE_DILIGENCE_PARAM, SqlSelect) : RIG v2 n'y trouve aucun dossier
+# (NatureDiligence.parametre.cs:876-881), la V3 non plus ; rien n'est enregistre. Jumeau accepte : SAGREM et SPERT, dont la requete est
+# celle de RIG_DEV (dernier bloc).
 geste: Agir Relances
 ids: SDUREE
 resultat: refuse
-message: « Relances » de la surveillance SDUREE n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SDUREE = « Relances » de la surveillance SDUREE n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+message: Aucun dossier à traiter pour « Relances » sur les surveillances cochées : rien n'est enregistré.
 ---
 # Refus : une surveillance du greffe n'a pas d'injonction (le bouton n'existe que pour la gestion INJ, OPE_SURVEILLANCES.cs:44-52).
 geste: Agir Injonctions
@@ -29,27 +30,33 @@ resultat: refuse
 message: La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
 erreur: ligne S123-125 = La surveillance S123-125 est une surveillance du greffe (relance et radiation d'office) : elle n'a pas d'injonction.
 ---
-# Refus : la relance de SAGREM n'est pas reprise. Sa recherche de dossiers est une requete de la base du greffe, a relire dans RIG_DEV : refus verifie sans ecriture.
+# Refus, avec SAGREM coche a cote (lot 43) : la relance 1 de S123-125 part en recommande (TypeRelance « A », RIG_DEV) ; l'imprime LR de La
+# Poste (PROC_RSURV.cs:772-790) n'est pas repris. Une ligne refusee refuse le geste : rien n'est ecrit, SAGREM non plus (son jumeau accepte,
+# dernier bloc). Le controle : aucune diligence SAGREM sur les dossiers du lot 43.
 geste: Agir Relances
+ids: S123-125,SAGREM
+resultat: refuse
+message: La relance 1 de la surveillance S123-125 part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne S123-125 = La relance 1 de la surveillance S123-125 part en recommandé (TypeRelance « A ») : l'imprimé LR de La Poste n'est pas encore repris dans RIG v3, faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS AS g JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC WHERE a.IdDossier BETWEEN 1430401 AND 1430409 => 0
+---
+# Refus : les « Injonctions » de SAGREM (gestion INJ, le moteur ISURV generique) ne sont pas reprises ; rien n'est ecrit. Jumeau : ses
+# « Relances » (dernier bloc).
+geste: Agir Injonctions
 ids: SAGREM
 resultat: refuse
-message: « Relances » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SAGREM = « Relances » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+message: « Injonctions » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne SAGREM = « Injonctions » de la surveillance SAGREM n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
 ---
-# Refus : la relance de SPERT n'est pas reprise, comme SAGREM (refus intérimaire, décision du chef). Rien n'est écrit pour elle.
-geste: Agir Relances
-ids: SPERT
-resultat: refuse
-message: « Relances » de la surveillance SPERT n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
-erreur: ligne SPERT = « Relances » de la surveillance SPERT n'est pas encore reprise dans RIG v3 : faites ce geste dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
----
-# Refus, deux lignes en rouge : SDBE (injonction) n'a pas de radiation d'office ; celle de S123-136 n'est pas encore reprise.
+# Refus, deux lignes en rouge : SDBE (injonction) n'a pas de radiation d'office ; S123-136 n'a pas, dans la base du banc, le code mention
+# d'office de sa nature (CodeMentionOffice, CritereMetier : PROC_ROFSURV.ajoutRadiationOffice, PROC_ROFSURV.cs:394-397). Rien n'est ecrit.
+# La radiation d'office ecrite est prouvee sur la copie de dev (lot 43, compte rendu au chef).
 geste: Agir Radiations d'office
 ids: SDBE,S123-136
 resultat: refuse
-message: La surveillance SDBE n'a pas de radiation d'office ; La radiation d'office de la surveillance S123-136 n'est pas encore reprise dans RIG v3 (la mention d'office CES40 non plus) : faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+message: La surveillance SDBE n'a pas de radiation d'office ; La surveillance S123-136 n'a pas de code mention d'office (réglage CodeMentionOffice de la nature) : RIG v2 n'écrirait aucune mention (« Code mention '' introuvable. »). Rien n'est écrit pour elle : décochez la ligne.
 erreur: ligne SDBE = La surveillance SDBE n'a pas de radiation d'office.
-erreur: ligne S123-136 = La radiation d'office de la surveillance S123-136 n'est pas encore reprise dans RIG v3 (la mention d'office CES40 non plus) : faites-la dans RIG v2 pour l'instant. Rien n'est écrit pour elle : décochez la ligne.
+erreur: ligne S123-136 = La surveillance S123-136 n'a pas de code mention d'office (réglage CodeMentionOffice de la nature) : RIG v2 n'écrirait aucune mention (« Code mention '' introuvable. »). Rien n'est écrit pour elle : décochez la ligne.
 ---
 # Refus : une ligne qui n'est pas une surveillance de la console (SNONVIS est cachee par son parametre VisibleConsole).
 geste: Agir Relances

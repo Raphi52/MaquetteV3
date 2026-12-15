@@ -52,13 +52,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (SauvegardeInstanceV2.DemandeInstanceAsync : 2J puis 2P, sinon 2R, :995-1002 ; « role repertoire », :993 ; date de validation, arrivee
 /// et ligne du rapport general -- RIG_DEV, 1 647 demandes MJUDS validees en 2026, toutes avec arrivee et ligne du rapport, lot 16 du
 /// plan-0b5d53ce). « Marquer » n'en cree pas.
-/// LA FACTURE (plan-0b5d53ce, lot 16, 04/12/2026) : PROC_MJUDS ne facture PAS par defaut -- MetierFacture = faux a l'ouverture
-/// (DoInitObject, PROC_MJUDS.cs:201) et en lot (:239), et le bouton « Facturation » n'est visible que pour une affaire seule (:202 :
+/// LA FACTURE D'UNE AFFAIRE SEULE (plan-0b5d53ce, lot 16 ; relu sur RIG v2 au lot 55, 12/12/2026) : PROC_MJUDS ne facture PAS par
+/// defaut -- MetierFacture = faux (PROC_MJUDS.cs:324), et le bouton « Facturation » n'est visible que pour une affaire seule (:325 :
 /// HasSingleInstance ? Toujours : Jamais). Le moteur n'ouvre le tableau de facturation, ni ne genere les articles, que si ce bouton est
 /// coche (_DoValider, Processus.moteur.cs:1311-1320 ; _AfficherTableauFacture, Processus.Tableaux.cs:112-120). D'ou, dans la V3 : sans
-/// « Facturation », le renvoi s'ecrit sans facture, quels que soient les articles de l'evenement ; avec « Facturation » (Facturer ou
-/// Tarifer, le choix du tableau), une affaire seule -- plusieurs sont refusees au champ --, et les articles de chaque evenement ecrit,
-/// le survenu puis son futur (GenererLesArticles, PROC_MJUDS.cs:1247-1255 : EvenementProcedure.CreateArticles, le premier portant
+/// « Facturation », le renvoi d'une affaire seule s'ecrit sans facture, quels que soient les articles de l'evenement ; avec « Facturation »
+/// (Facturer ou Tarifer, le choix du tableau), les articles de chaque evenement ecrit,
+/// le survenu puis son futur (GenererLesArticles, PROC_MJUDS.cs:1751-1759 : EvenementProcedure.CreateArticles, le premier portant
 /// Instance.CommentaireFacturation : FacturationV2.ArticlesEvenementAsync), tarifes a la saisine, pour le client saisi (« Client a
 /// facturer », son abrege) ou celui que les parties donnent (Client.CreateClientInstance : FacturationV2.ClientInstanceAsync), factures
 /// ou tarifes dans l'affaire de l'instance avec la demande MJUDS (FacturationV2.FacturerInstanceAsync). Mesure du 04/12/2026 sur RIG_DEV :
@@ -68,6 +68,38 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Tout se CONTROLE AVANT la premiere ecriture, comme la citation : les evenements a ecrire sont prevus (EvenementsProcedureV2.
 /// PrevusAsync), leurs articles lus et tarifes pour ce client (FacturationV2.MotifFactureInstanceAsync) ; un article ni PR ni TI ou absent
 /// des tarifs refuse au champ « Facturation », et un « Vérifier » annonce la facture prevue (objection du juge, 04/12/2026).
+/// Facturee (mode Facturer), elle a son EDITION « Facture » comme dans le tableau de facturation (OPE_FACTU_GESTCOM.cs:1452-1548 :
+/// GenererEditionFacture, :1555-1577) : reglage LOT2_FACTURE (RIG_LOT_UN, libelle « Facture »), source l'instance, les destinataires de
+/// l'instance avec le client a facturer coche (ajoute s'il n'y est pas, son courriel : la facture part par courriel quand il en a un),
+/// imprimee d'office (:1548), sauf facturee au compte d'une procedure collective ou d'une prevention liee (:1535-1546 :
+/// GRPAR_EDIT_FACT_COMPTE_PC du greffe). EditionFactureAsync, partagee avec la facturation en masse.
+///
+/// LA FACTURATION EN MASSE (RIG v2, PR 1211 « FACTMASS CLIENT » du 05/10/2026 et PR 1278/1293 « RETAUD MJUDS », d'octobre 2026 ; lot 55
+/// du plan-0b5d53ce) : PLUSIEURS affaires renvoyees ensemble se facturent quand le greffe l'a active (IsFacturationMasse, PROC_MJUDS.cs:
+/// 147-165 : PARAMETRAGE MJUDS_FACTURATION_MASSE = « 1 », desactive par defaut ; RIG_DEV le porte a 1). La V3 traite en masse un renvoi
+/// de plusieurs affaires cochees, et chacune des lignes d'un lot (GesteEcran.Lot : l'ecran les envoie une par ligne) :
+///   - reglage absent ou autre que « 1 » : RIG v2 renvoie le lot sans facture (« comportement historique », :140-146) -- « Facturation »
+///     saisie est refusee au champ (renvoyer l'affaire seule pour la facturer) ;
+///   - active : chaque affaire est facturee a SON client, celui de l'affaire (AFFRE_ID_CLIEN, OPE_AFFAIRES_SELECTIONNEES.cs:139-144) --
+///     « Client à facturer » saisi est refuse au champ ; une affaire sans client, ou dont le client n'est pas actif (statut « A »,
+///     :145-150), n'est pas facturable (sa case « Facture » est decochee et grisee, :367-389) : renvoyee sans facture, le message le dit ;
+///   - les articles : ceux des evenements SURVENUS seulement, un futur n'a pas encore eu lieu (GenererLesArticlesParInstance, :1049-1068),
+///     a la date de reference de l'instance (CreateArticles(DateReferenceFacturation) : la saisine), le premier portant
+///     Instance.CommentaireFacturation (EvenementProcedure.cs:2489-2491) ;
+///   - le MODE du lot, Facturer ou Tarifer, est obligatoire des qu'il y a un article a facturer (_VerifierModeFacturationMasse,
+///     :833-845 : « Mode de facturation non choisi ») -- « Facturation » en rouge ;
+///   - la facture de chaque affaire (FacturerEnMasse, :1140-1225) : Facture.CreateFactureSimpleFactureOuTarife(tarife, affaire, demande
+///     MJUDS de l'instance, articles, client de l'affaire, DateReferenceFacturation, references = le role, commentaire et « a
+///     l'attention de » vides) -- FacturationV2.FacturerInstanceAsync. Un echec n'interrompt pas le lot : il est consigne au compte rendu
+///     (:1218-1222), le renvoi reste ecrit ; la V3 le controle avant d'ecrire (MotifFactureInstanceAsync) et le dit dans le message ;
+///   - l'edition de la facture, en mode Facturer, pour chaque affaire facturee (GenererLesDemandesEdition, :1795-1801 ;
+///     GenererEditionFactureAffaire, :1095-1136) : celle d'une affaire seule, imprimee seulement si « Imprimer les factures » est coche
+///     (OPE_FACTURATION_MASSE.cs:43-45) et jamais pour un client compte de procedure collective (CLIEN_IS_COMPTE_PC, :1131-1132).
+/// NON REPRIS (nommes) : le choix affaire par affaire de la case « Facture » (une affaire facturable du lot est facturee ; une affaire a ne
+/// pas facturer se renvoie seule, sans « Facturation ») ; la demande TECHNIQUE du lot, « MJUDS multi instances » (sans affaire ni numero,
+/// PROC_MJUDS.cs:1474-1478, validee avec les autres, :978 ; relu au lot 55 du plan-0b5d53ce, 12/12/2026) : RIG v2 la cree pour tout renvoi
+/// de plusieurs affaires, « elle corrige le bug du client de la 1re affaire » (:143-144) ; la V3 renvoie un lot ligne par ligne, une
+/// transaction et une demande MJUDS par affaire, sans etat commun aux lignes (decision du plan, « aucun etat garde ») -- dit au chef.
 /// LES EDITIONS de chaque evenement ecrit, le survenu puis son futur (PROC_MJUDS.cs:1273-1281) : elles se calculent par EditionsEvenementV2 (maquettes CEP_EDITION du code, destinataires, source « EP n° <rang> »), sans
 /// groupage automatique (:1278), et vont dans la file des editions, instance par instance dans l'ordre des roles (:1259). Une branche
 /// que EditionsEvenementV2 ne calcule pas refuse le renvoi avec son nom -- d'abord les destinataires PARTIES et AVOCATS de l'instance
@@ -100,8 +132,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (web/src/ecrans/formes/commun.tsx:374) : sans cette saisie, il n'y a pas de calendrier a ecrire ;
 ///   - le choix d'une maquette pour un type de decision sans reglage d'edition (GetCodeMaquetteSaisi, PROC_MJUDS.cs:1343-1352) : sans
 ///     champ a l'ecran, aucune edition, comme RIG v2 quand rien n'est choisi (EcrivainMiseAuPointChambres, meme limite) ;
-///   - la reponse RPVA aux demandes de renvoi (OPE_RESULTAT.cs:627-650) : service externe ; le controle des deliberes repousses et
-///     son courriel a la hotline (:571-603) : courriel externe.
+///   - la reponse RPVA aux demandes de renvoi (OPE_RESULTAT.cs:627-650) : service externe.
+/// Le controle des deliberes repousses et son courriel « [URGENT] RETAUD » a la hotline (OPE_RESULTAT.cs:581-612) ne concerne que les
+/// codes R_CODEPLUMIT_DELIBERE_REPOUSSE : « Renvoyer » n'accepte que des codes de renvoi, et aucun code de renvoi n'en est un dans
+/// RIG_DEV (copie de dev du 04/12/2026 : 0 code RENVOI = 1 et DELIBERE_REPOUSSE = 1 ; lu au lot 55, 12/12/2026) -- rien a envoyer.
 /// </summary>
 internal sealed class EcrivainRetourAudience : IEcrivainEcran
 {
@@ -116,10 +150,30 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
 
     /// <summary>Les parametres du descripteur que « Renvoyer » lit.</summary>
     internal const string ParametreResultat = "Résultat", ParametreProchaine = "Prochaine audience", ParametreType = "Type de décision",
-                          ParametreDatePrevue = "Date prévue", ParametreFacturation = "Facturation", ParametreClient = "Client à facturer";
+                          ParametreDatePrevue = "Date prévue", ParametreFacturation = "Facturation", ParametreClient = "Client à facturer",
+                          ParametreImprimer = "Imprimer les factures";
 
     /// <summary>Les deux choix de « Facturation » : le mode du tableau de facturation de RIG v2 (facture ou tarification).</summary>
     internal const string Facturer = "Facturer", Tarifer = "Tarifer";
+
+    /// <summary>Le reglage qui active la facturation en masse (PARAM_FACTURATION_MASSE, PROC_MJUDS.cs:154-165 : « 1 », « 0 » par defaut).</summary>
+    internal const string ReglageFacturationMasse = "MJUDS_FACTURATION_MASSE";
+
+    /// <summary>Le reglage d'edition de la facture et son libelle (OPE_FACTU_GESTCOM.cs:1562, ParametreEditionFacture : LOT2_FACTURE).</summary>
+    internal const string ReglageEditionFacture = "LOT2_FACTURE", LibelleEditionFacture = "Facture";
+
+    /// <summary>Le refus de RIG v2 quand le mode du lot n'est pas choisi (_VerifierModeFacturationMasse, PROC_MJUDS.cs:840-843).</summary>
+    internal const string ModeNonChoisi = "Mode de facturation non choisi : choisissez « Tarifer » ou « Facturer » avant de valider.";
+
+    /// <summary>Le client de l'affaire d'une instance (GetClientAffaire, OPE_AFFAIRES_SELECTIONNEES.cs:139-144) : null sans client ; Actif =
+    /// statut « A » (IsClientActif, :145-150). Designation (Client.GetDesignation : l'abrege d'edition de sa civilite hors PM, son nom, son
+    /// prenom), courriel et adresse par defaut : ceux de son edition de facture.</summary>
+    private sealed record ClientAffaire(FacturationV2.ClientChoisi Choisi, bool Actif, string Designation, string Email, int? IdAdresse);
+
+    /// <summary>Ce que la facturation en masse retient d'une affaire AVANT toute ecriture : son client (null : non facturable, Motif le dit),
+    /// ses articles survenus et sa date de reference ; Motif : pourquoi elle n'est pas facturee.</summary>
+    private sealed record FactureMasse(Appel Appel, ClientAffaire? Client, IReadOnlyList<FacturationV2.ArticleDemande> Articles, DateTime DateReference,
+                                       string? Motif);
 
     /// <summary>Une affaire au role, telle que les gestes la lisent.</summary>
     private sealed record Appel(int Id, int IdInstance, string Role, string TypeInstance, string? CodePlumitif, string EtatRetour, bool Prononce,
@@ -269,17 +323,25 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
         // demandes MJUDS avec articles depuis 2024, toutes d'une affaire seule). Refus retire, facture sur demande ajoutee.
         var saisiFacturation = geste.Demande.Valeurs.TryGetValue(ParametreFacturation, out var sf) ? sf.Trim() : "";
         var saisiClient = geste.Demande.Valeurs.TryGetValue(ParametreClient, out var sc) ? sc.Trim() : "";
+        var imprimer = geste.Demande.Valeurs.TryGetValue(ParametreImprimer, out var si) && si.Trim() == "oui";
+        if (saisiFacturation.Length > 0 && saisiFacturation is not (Facturer or Tarifer))
+            return IssueGeste.Refuser(new ChampEnErreur(ParametreFacturation, $"« {ParametreFacturation} » vaut « {Facturer} » ou « {Tarifer} » : « {saisiFacturation} » n'en est pas un."));
         FacturationV2.ClientChoisi? clientFacture = null;
         var clientDesParties = false;
         DateTime? saisineFacture = null;
         var articlesFacture = new List<FacturationV2.ArticleDemande>();
-        if (saisiFacturation.Length > 0)
+        // fix-ok: relecture du lot 55 (plan-0b5d53ce, 12/12/2026) sur le RIG v2 du serveur -- le refus « RIG v2 ne facture un renvoi que
+        // sur une seule affaire » etait faux depuis la facturation en masse (PROC_MJUDS.cs:140-165, :1140-1225 ; MJUDS_FACTURATION_MASSE = 1
+        // dans RIG_DEV) : plusieurs affaires, ou une ligne d'un lot, passent par PreparerMasseAsync.
+        List<FactureMasse>? masse = null;
+        if (appels.Count > 1 || geste.Demande.Lot is not null)
         {
-            if (saisiFacturation is not (Facturer or Tarifer))
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreFacturation, $"« {ParametreFacturation} » vaut « {Facturer} » ou « {Tarifer} » : « {saisiFacturation} » n'en est pas un."));
-            if (appels.Count > 1)
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreFacturation, "RIG v2 ne facture un renvoi que sur une seule affaire : renvoyez-la seule pour la facturer, "
-                                                                                 + "ou videz « Facturation » pour renvoyer ces affaires ensemble sans facture."));
+            var (prevue, refusMasse) = await PreparerMasseAsync(geste, appels, instances, prevus, saisiFacturation, saisiClient, ct);
+            if (refusMasse is not null) return refusMasse;
+            masse = prevue;
+        }
+        else if (saisiFacturation.Length > 0)
+        {
             var seule = appels[0];
             var instanceFacture = instances[seule.IdInstance];
             if (instanceFacture.IdAffaire is null)
@@ -408,7 +470,39 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
                     throw new InvalidOperationException($"Renvoi du rôle {seule.Role} : la facture contrôlée avant écriture n'est pas créée : {motif}");
                 compteRenduFacture = facture.Message();
                 traces.AddRange(facture.Traces(idClientCree, demande.Numero));
+                // L'edition de la facture (Facturer seulement, OPE_FACTU_GESTCOM.cs:1452) : imprimee d'office, sauf au compte d'une PC ou
+                // d'une prevention liee quand le greffe ne l'imprime pas (GRPAR_EDIT_FACT_COMPTE_PC, :1535-1546).
+                if (facture.Facture is { } f && await ClientEditionAsync(geste, f.Client, ct) is { } client)
+                {
+                    var compteLie = client.Choisi.Type == "C" && (demande.Instance.IdPc is not null || demande.Instance.IdPrevention is not null);
+                    var impression = !compteLie || await EditionFactureComptePcAsync(geste, ct);
+                    if (await EditionFactureAsync(geste, demande.Instance, client, impression, avecCodeEntite: true, ct) is { } e)
+                        editions.Add((seule.Role, 2, demande.Id, e));
+                }
             }
+        }
+        // La facturation en masse (FacturerEnMasse, PROC_MJUDS.cs:1140-1225), dans l'ordre des roles, chaque affaire a son client.
+        if (masse is not null && saisiFacturation.Length > 0)
+        {
+            var parties = new List<string>();
+            foreach (var m in masse.OrderBy(x => x.Appel.Role, StringComparer.Ordinal))
+            {
+                var demande = demandes[m.Appel.IdInstance];
+                if (m.Motif is not null) { parties.Add($"{m.Appel.Role} sans facture : {m.Motif}"); continue; }
+                var idAffaire = demande.Instance.IdAffaire!.Value;
+                var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, saisiFacturation == Tarifer, idAffaire,
+                    new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), m.Articles, m.Client!.Choisi, m.DateReference,
+                    m.Appel.Role, "", ct);
+                if (facture is null)
+                    throw new InvalidOperationException($"Renvoi du rôle {m.Appel.Role} : la facture contrôlée avant écriture n'est pas créée : {motif}");
+                parties.Add($"{m.Appel.Role} : {facture.Message()}");
+                traces.AddRange(facture.Traces(idClientCree, demande.Numero));
+                // GenererEditionFactureAffaire (:1095-1136) : en mode Facturer, imprimee si « Imprimer les factures », jamais au compte d'une PC.
+                if (facture.Facture is not null
+                    && await EditionFactureAsync(geste, demande.Instance, m.Client, imprimer && !m.Client.Choisi.ComptePc, avecCodeEntite: false, ct) is { } e)
+                    editions.Add((m.Appel.Role, 2, demande.Id, e));
+            }
+            if (parties.Count > 0) compteRenduFacture = string.Join(" ; ", parties);
         }
         // Les editions dans la file, instance par instance dans l'ordre des roles (InstanceModifieurs.OrderBy(INSTN_NUM_ROLE),
         // PROC_MJUDS.cs:1259), la decision avant les evenements (:1260-1281).
@@ -450,6 +544,141 @@ internal sealed class EcrivainRetourAudience : IEcrivainEcran
     {
         var nom = string.Join(" ", new[] { c.Civilite is "PM" or "" ? "" : c.Civilite, c.Nom, c.Prenom ?? "" }.Where(x => x.Length > 0));
         return c.Id is null ? $"le nouveau client divers {nom}" : c.Abrege.Length > 0 ? $"le client {c.Abrege}" : nom;
+    }
+
+    // ------------------------------------------------------------------ LA FACTURATION EN MASSE (voir l'en-tete)
+
+    /// <summary>
+    /// Les controles de la facturation en masse, AVANT toute ecriture (PROC_MJUDS.DoVerifier, :826-880) : le reglage, le client saisi, le
+    /// mode ; puis, affaire par affaire, son client, ses articles survenus et leur tarif. Rend null sans facture a faire (reglage inactif
+    /// et « Facturation » vide, ou aucun mode), le refus d'un champ sinon.
+    /// </summary>
+    private static async Task<(List<FactureMasse>? Masse, IssueGeste? Refus)> PreparerMasseAsync(GesteEnCours geste, List<Appel> appels,
+        Dictionary<int, InstanceRenvoi> instances, Dictionary<int, IReadOnlyList<EditionsEvenementV2.Evenement>> prevus, string mode, string client,
+        CancellationToken ct)
+    {
+        if (await FacturationV2.ReglageAsync(geste, ReglageFacturationMasse, ct) != "1")
+        {
+            // IsFacturationMasse faux (PROC_MJUDS.cs:147-152) : « comportement historique, sans facturation » (:142-144).
+            if (mode.Length > 0 || client.Length > 0)
+                return (null, IssueGeste.Refuser(new ChampEnErreur(mode.Length > 0 ? ParametreFacturation : ParametreClient,
+                    $"La facturation en masse n'est pas activée pour le greffe (réglage {ReglageFacturationMasse}) : RIG v2 renvoie ces affaires "
+                    + $"ensemble sans facture. Renvoyez l'affaire seule pour la facturer, ou videz « {ParametreFacturation} » et « {ParametreClient} ».")));
+            return (null, null);
+        }
+        if (client.Length > 0)
+            return (null, IssueGeste.Refuser(new ChampEnErreur(ParametreClient, "En lot, chaque affaire est facturée au client de son affaire "
+                + $"(facturation en masse de RIG v2) : videz « {ParametreClient} », ou renvoyez l'affaire seule pour choisir son client.")));
+        var masse = new List<FactureMasse>();
+        foreach (var a in appels.GroupBy(x => x.IdInstance).Select(g => g.First()))
+        {
+            var instance = instances[a.IdInstance];
+            DateTime reference;
+            await using (var r = await geste.LireAsync("SELECT INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                                                       new SqlParameter("@i", a.IdInstance)))
+                reference = await r.ReadAsync(ct) && FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE") is { } saisine ? saisine : geste.Maintenant.Date;
+            // Les articles des evenements SURVENUS (GenererLesArticlesParInstance, :1058-1064) : le premier prevu est le survenu du code.
+            var articles = new List<FacturationV2.ArticleDemande>();
+            if (prevus[a.Id] is [var survenu, ..])
+            {
+                var commentaire = (a.Role + " " + instance.NomCourant).Trim();
+                var (lus, refusArticles) = await FacturationV2.ArticlesEvenementAsync(geste, a.IdInstance, survenu.Code, reference,
+                    commentaire.Length > 255 ? commentaire[..255] : commentaire, ct);
+                if (lus is null) return (null, IssueGeste.Refuser(IssueGeste.Ligne(a.Id.ToString(CultureInfo.InvariantCulture), refusArticles!)));
+                articles.AddRange(lus);
+            }
+            var clientAffaire = instance.IdAffaire is { } affaire ? await ClientAffaireAsync(geste, affaire, ct) : null;
+            var motif = clientAffaire is null ? "aucun client sur l'affaire"
+                : !clientAffaire.Actif ? $"le client {clientAffaire.Designation} de l'affaire n'est pas actif"
+                : articles.Count == 0 ? "aucun article à facturer pour l'événement du code"
+                : await FacturationV2.MotifFactureInstanceAsync(geste, articles, clientAffaire.Choisi, reference, ct) is { } tarif ? $"facture non créée ({tarif})"
+                : null;
+            masse.Add(new FactureMasse(a, clientAffaire, articles, reference, motif));
+        }
+        // Le mode du lot, obligatoire des qu'un evenement survenu porte un article (_HasArticlesAFacturer, :68-83 ; :833-845).
+        if (mode.Length == 0)
+            return (null, masse.Any(m => m.Articles.Count > 0) ? IssueGeste.Refuser(new ChampEnErreur(ParametreFacturation, ModeNonChoisi)) : null);
+        var facturees = masse.Where(m => m.Motif is null).ToList();
+        if (facturees.Count > 0)
+            geste.Calculer($"{(mode == Tarifer ? "Frais à tarifer prévus" : "Factures prévues")} : "
+                           + string.Join(" ; ", facturees.Select(m => $"{m.Appel.Role} pour le client {m.Client!.Designation}, articles "
+                               + string.Join(", ", m.Articles.Select(x => x.Quantite == 1 ? x.Code : $"{x.Code} x {x.Quantite}")))) + ".");
+        return (masse, null);
+    }
+
+    /// <summary>Le client de l'affaire (AFFRE_ID_CLIEN) ; null sans client.</summary>
+    private static async Task<ClientAffaire?> ClientAffaireAsync(GesteEnCours geste, int idAffaire, CancellationToken ct)
+    {
+        int idClient;
+        await using (var r = await geste.LireAsync("SELECT AFFRE_ID_CLIEN FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = @a", ct, new SqlParameter("@a", idAffaire)))
+        {
+            if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
+            idClient = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+        }
+        return await ClientEditionAsync(geste, idClient, ct);
+    }
+
+    /// <summary>Le client <paramref name="idClient"/> tel que sa facture et son edition le lisent (voir <see cref="ClientAffaire"/>).</summary>
+    private static async Task<ClientAffaire?> ClientEditionAsync(GesteEnCours geste, int idClient, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT RTRIM(c.Abrege) AS Abrege, RTRIM(c.Type) AS Type, ISNULL(RTRIM(c.Civilite), '') AS Civilite, RTRIM(c.Nom) AS Nom, RTRIM(c.Prenom) AS Prenom,
+                   ISNULL(c.Statut, 'A') AS Statut, CONVERT(bit, ISNULL(c.EstComptePc, 0)) AS ComptePc, ISNULL(RTRIM(c.Email), '') AS Email,
+                   (SELECT TOP (1) ISNULL(RTRIM(cv.R_CIVILITE_ABREGE_EDIT), '') FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = c.Civilite) AS AbregeEdit,
+                   (SELECT TOP (1) a.IdAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS IdAdresse
+            FROM rec.Client AS c WHERE c.Id = @c
+            """, ct, new SqlParameter("@c", idClient));
+        if (!await r.ReadAsync(ct)) return null;
+        string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
+        var civilite = FormeLigne.Texte(r, "Civilite");
+        var choisi = new FacturationV2.ClientChoisi(idClient, FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Type"), civilite, FormeLigne.Texte(r, "Nom"),
+                                                    Opt("Prenom"), null, r["ComptePc"] is true);
+        // Client.GetDesignation (Client.cs) : l'abrege d'edition de la civilite hors PM, le nom, le prenom.
+        var designation = string.Join(" ", new[] { civilite is "" or "PM" ? null : Opt("AbregeEdit") ?? civilite, choisi.Nom, choisi.Prenom }
+                                               .Where(x => !string.IsNullOrEmpty(x)));
+        return new ClientAffaire(choisi, FormeLigne.Texte(r, "Statut") == "A", designation, FormeLigne.Texte(r, "Email"),
+                                 r["IdAdresse"] is DBNull ? null : Convert.ToInt32(r["IdAdresse"], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>GRPAR_EDIT_FACT_COMPTE_PC du greffe (OPE_FACTU_GESTCOM.cs:1537-1546) : la facture au compte d'une PC s'imprime-t-elle ?</summary>
+    private static async Task<bool> EditionFactureComptePcAsync(GesteEnCours geste, CancellationToken ct)
+        => await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) CONVERT(nvarchar(20), Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_EDIT_FACT_COMPTE_PC'", ct)
+            is string v && v.Trim() is "1" or "True" or "true";
+
+    /// <summary>
+    /// L'edition « Facture » de l'instance (OPE_FACTU_GESTCOM.GenererEditionFacture, :1555-1577) : le reglage LOT2_FACTURE (RIG_LOT_UN,
+    /// libelle « Facture », son code CFE-CP), source INSTANCE = le numero source de l'instance, libelle source = son nom ; ses destinataires
+    /// (DestinatairesEditionsLot2.listeEntites sans le document interne, SetDocumentInterneVisibility(false)) avec le client a facturer
+    /// COCHE -- coche s'il y est deja (meme valeur et libelle), ajoute sinon : sa designation, son courriel, l'adresse par defaut (:1452-1515 ;
+    /// GenererEditionFactureAffaire, PROC_MJUDS.cs:1095-1124) ; le code d'entite CODE_ENTITE_DESTINATION du reglage pour une affaire seule
+    /// (:1447), aucun en masse. Null si le reglage n'est pas dans la base (RIG v2 journalise et n'edite rien, :1559-1560).
+    /// </summary>
+    private static async Task<EditionsEvenementV2.Edition?> EditionFactureAsync(GesteEnCours geste, InstanceRenvoi instance, ClientAffaire client,
+        bool impression, bool avecCodeEntite, CancellationToken ct)
+    {
+        if (await EditionsV2.ParametreAsync(geste, ReglageEditionFacture, ct) is not { } parametre) return null;
+        var parametres = (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageEditionFacture, ct))?.Parametres
+                         ?? new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var destinataires = await EditionsEvenementV2.ListeAsync(geste, instance.Editions, new EditionsEvenementV2.Acteurs(true), ct);
+        var valeur = client.Choisi.Id!.Value.ToString(CultureInfo.InvariantCulture);
+        if (destinataires.FirstOrDefault(d => d.Valeur == valeur && d.Libelle == client.Designation) is { } present) present.ParDefaut = "1";
+        else
+            destinataires.Add(new EditionsEvenementV2.Destinataire
+            {
+                ParDefaut = "1", Code = avecCodeEntite ? parametres.GetValueOrDefault("CODE_ENTITE_DESTINATION", "") : "", Valeur = valeur,
+                Libelle = client.Designation, Email = client.Email,
+                Adresse = client.IdAdresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "",
+            });
+        var edition = new EditionsEvenementV2.Edition
+        {
+            Parametres = parametres, Destinataires = destinataires, Impression = impression, TypeGeneration = "RIG_LOT_UN",
+            LibelleImpose = LibelleEditionFacture, LibelleSource = instance.NomCourant, Courriel = client.Email.Length > 0 ? client.Email : null,
+        };
+        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+        edition.Colonnes["DMNED_CODE_CFECP"] = parametre.Cfecp;
+        edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
+        edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = instance.Editions.NumeroSource;
+        return edition;
     }
 
     /// <summary>L'instance telle que la demande et les editions du renvoi la lisent (et celles de la mise au point des chambres,

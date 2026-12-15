@@ -211,40 +211,6 @@ internal static class EvenementsProcedureV2
         return r.IsDBNull(1) ? null : r.GetString(1);
     }
 
-    /// <summary>
-    /// La FACTURE de l'evenement <paramref name="codeEve"/> d'une instance (EvenementProcedure.CreateArticles, EvenementProcedure.cs:
-    /// 2451-2492) : ses articles CEP_ARTICLE de type « I » (listTypeEP d'une instance, :2388-2400), dont la condition est remplie
-    /// (AnalyseCondition, la meme lecture que celle des editions : EditionsEvenementV2.Condition) et dont l'article existe, actif, a la
-    /// date du geste (Article.GetArticle, RigMetier\Facture\Article.cs:185-199). RIG v2 les facture par son tableau de facturation
-    /// dans la meme sauvegarde que le geste (l'annuler annule tout). Rend le refus du geste (<paramref name="objet"/> : « la clôture »...),
-    /// null s'il n'y a rien a facturer, pour un geste qui ne facture pas encore ses evenements ; la facture d'une instance EXISTE dans le
-    /// socle (FacturationV2.ArticlesEvenementAsync, ClientInstanceAsync, FacturerInstanceAsync) : le renvoi et la citation s'en servent
-    /// (lot 16 du plan-0b5d53ce, 04/12/2026), le dernier appelant (EcritureCloture) est a y brancher par son lot.
-    /// </summary>
-    internal static async Task<string?> FactureNonRepriseAsync(GesteEnCours geste, EditionsEvenementV2.Instance inst, string codeEve, string objet,
-                                                               CancellationToken ct)
-    {
-        var articles = new List<(string Article, string Condition)>();
-        await using (var r = await geste.LireAsync("""
-            SELECT CEPAR_CODE_ARTICLE, CEPAR_CONDITION FROM v2.CEP_ARTICLE WHERE CEPAR_CODE_EVE_PRO = @c AND CEPAR_TYPE_EP = 'I'
-            ORDER BY CEPAR_NUM_ORDRE, CEPAR_ID_CEPAR
-            """, ct, new SqlParameter("@c", codeEve)))
-            while (await r.ReadAsync(ct)) articles.Add((FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE"), FormeLigne.Texte(r, "CEPAR_CONDITION")));
-        string Refus(string quoi) => $"{quoi} n'est pas reprise par RIG v3 : rien n'est enregistré, faire {objet} dans RIG v2.";
-        foreach (var (article, condition) in articles)
-        {
-            if (EditionsEvenementV2.Condition(condition, inst) is not { } remplie)
-                return Refus($"La condition « {condition.Trim()} » de l'article {article} de l'événement {codeEve}");
-            if (!remplie) continue;
-            await using var a = await geste.LireAsync("""
-                SELECT COUNT(*) FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @a AND ARTCL_DATE_APPLICATION <= @maintenant AND ARTCL_STATUT = 'A'
-                """, ct, new SqlParameter("@a", article), new SqlParameter("@maintenant", geste.Maintenant));
-            await a.ReadAsync(ct);
-            if (a.GetInt32(0) > 0) return Refus($"La facture de l'article {article} de l'événement {codeEve}");
-        }
-        return null;
-    }
-
     /// <summary>Un delai du code (Outils.cs:495-566) : les mois, sinon les jours, sinon les semaines x 7 ; null sans aucun.</summary>
     internal static DateTime? Delai(DateTime depuis, int? mois, int? jours, int? semaines)
         => mois is { } m ? depuis.AddMonths(m) : jours is { } j ? depuis.AddDays(j) : semaines is { } s ? depuis.AddDays(s * 7) : null;

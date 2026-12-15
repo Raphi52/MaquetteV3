@@ -1,0 +1,3 @@
+# « Clôture des journaux » (LecteurClotureJournaux, frmComptaClotureJournaux.frm m_RafraichirPeriodes :150-190) : par défaut l'exercice ouvert ou
+# pré-clôturé du jour -- L22EX1 de PROC_SUIVIENCAISS.sql, dont aucune écriture n'a de journal : la liste est vide. Le jumeau, l'exercice L23EX :
+# PROC_CLOTJOURNAUX.recherches.

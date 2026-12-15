@@ -1,0 +1,2 @@
+# « Liste des clients » (PROC_CLILISTE, lot 40) : frmEditionListeClient.frm n'a pas de liste, seulement ses critères et « Visualiser » -- aucune
+# ligne à l'ouverture (LecteurListeClientsExpresso.LireAsync). Les lignes d'une recherche : PROC_CLILISTE.recherches.

@@ -16,11 +16,14 @@ public static partial class LectureV2
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MotQuiEcrit();
 
-    /// <summary>Leve si <paramref name="sql"/> n'est pas une lecture pure.</summary>
+    /// <summary>Leve si <paramref name="sql"/> n'est pas une lecture pure. Un SELECT precede de ses tables communes (« WITH x AS (...) SELECT »)
+    /// en est une : sans point-virgule ni mot qui ecrit, WITH ne peut preceder qu'un SELECT (la recherche des surveillances de RIG v2,
+    /// RechercheSurveillancesV2, lot 43 du plan-0b5d53ce).</summary>
     public static void ExigerLecture(string sql)
     {
         var t = sql.Trim();
-        if (!t.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) || t.Contains(';') || MotQuiEcrit().IsMatch(t))
+        if (!(t.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) || t.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase))
+            || t.Contains(';') || MotQuiEcrit().IsMatch(t))
             throw new InvalidOperationException(
                 $"Lecture V2 refusee : seule une requete SELECT seule est permise sur une base V2 (recu : « {Couper(t)} »).");
     }

@@ -44,9 +44,11 @@ message: Paramètres du greffe enregistrés : Code banque = 30001, Code guichet 
 controle: SELECT STRING_AGG(CAST(Valeur AS varchar(20)), '/') WITHIN GROUP (ORDER BY Colonne) FROM soc.ParametreGreffe WHERE Colonne IN ('GRPAR_TPG_CODE_BANQUE', 'GRPAR_TPG_CODE_GUICHET', 'GRPAR_TPG_NUM_COMPT', 'GRPAR_TPG_CLE_RIB') => 76/30001/00064/00000012345
 ---
 # Refus : la centralisation cochee sans compte (cmdValider_Click), et un compte de 9 caracteres (GRPAR_CENTRALISATION_COMPTE varchar(8)).
+# Le jeu part de la centralisation active sur 45450000 (PROC_CENTRAVOC.sql, lot 45) : le compte est vidé.
 geste: Enregistrer
 ids: Comptabilité
 valeur: Comptabilité › Centralisation des comptes avocats = oui
+valeur: Comptabilité › Compte de centralisation avocat =
 resultat: refuse
 message: Vous devez saisir un compte de centralisation avocat valide
 erreur: Comptabilité › Compte de centralisation avocat = Vous devez saisir un compte de centralisation avocat valide
@@ -65,7 +67,7 @@ ids: Comptabilité
 valeur: Comptabilité › Centralisation des comptes avocats = oui
 valeur: Comptabilité › Compte de centralisation avocat = 41100000
 resultat: fait
-message: Paramètres du greffe enregistrés : Centralisation des comptes avocats = oui, Compte de centralisation avocat = 41100000.
+message: Paramètres du greffe enregistrés : Compte de centralisation avocat = 41100000.
 ---
 # Refus : un compte comptable de la fenetre se lit seulement ici (comptabilite d'Expresso, lot 23).
 geste: Enregistrer

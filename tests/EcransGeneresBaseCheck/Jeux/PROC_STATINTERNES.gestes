@@ -1,0 +1,58 @@
+# « Visualiser » une statistique interne (EcrivainStatistiquesInternes ; frmStatInternes.frm cmdImprimer_Click :199-214).
+# 1. Le début après la fin : refusé en rouge, rien ne part. Jumeau accepté : bloc 5.
+geste: Agir Visualiser
+valeur: Période = 1980-12-31|1980-01-01
+resultat: refuse
+message: La date de début ne peut pas être supérieure à la date de fin
+erreur: Période = La date de début ne peut pas être supérieure à la date de fin
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PARAMETRE_GENERATION LIKE N'%Expresso_StatInternes%' => 0
+---
+# 2. Une statistique hors des quatre cases : refusée en rouge.
+geste: Agir Visualiser
+valeur: Période = 1980-01-01|1980-12-31
+valeur: Statistique = Météo
+resultat: refuse
+message: « Statistique » : Statistiques internes, Répartition des JC et OP, Statistiques web, Ouvertures par activité.
+erreur: Statistique = « Statistique » : Statistiques internes, Répartition des JC et OP, Statistiques web, Ouvertures par activité.
+---
+# 3. Un niveau NAF hors de 1 à 4 (cboNiveau, Form_Load :992-996) : refusé en rouge.
+geste: Agir Visualiser
+valeur: Période = 1980-01-01|1980-12-31
+valeur: Statistique = Ouvertures par activité
+valeur: Niveau = 7
+resultat: refuse
+message: « Niveau » : 1, 2, 3 ou 4 (les niveaux NAF de RIG v2).
+erreur: Niveau = « Niveau » : 1, 2, 3 ou 4 (les niveaux NAF de RIG v2).
+---
+# 4. La répartition des JC et OP de 1980, sans décision : le message de RIG v2 (m_GenererRepartJCOP :1032-1039), rien ne part.
+geste: Agir Visualiser
+valeur: Période = 1980-01-01|1980-12-31
+valeur: Statistique = Répartition des JC et OP
+resultat: refuse
+message: Aucun enregistrement ne correspond à vos critères. Veuillez choisir une autre période.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PARAMETRE_GENERATION LIKE N'%Expresso_StatInternesJCOP.rpt%' => 0
+---
+# 5. Les statistiques internes de 1980 : les 39 lignes dans Expresso_StatInternes.rpt, posé dans la file, titre « Statistiques internes » et la période.
+geste: Agir Visualiser
+valeur: Période = 1980-01-01|1980-12-31
+resultat: fait
+message: Statistiques internes du 01/01/1980 au 31/12/1980 : 39 lignes, 1 état placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Statistiques internes%1980%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Expresso_StatInternes.rpt%' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Statistiques internes%1980%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Ouvertures de PC de rétablissement professionnel%' => 1
+---
+# 6. Les statistiques web de 1980 : les 9 lignes dans Expresso_StatWeb.rpt.
+geste: Agir Visualiser
+valeur: Période = 1980-01-01|1980-12-31
+valeur: Statistique = Statistiques web
+resultat: fait
+message: Statistiques web du 01/01/1980 au 31/12/1980 : 9 lignes, 1 état placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PARAMETRE_GENERATION LIKE N'%Expresso_StatWeb.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE N'%Clôtures de procédures%' => 1
+---
+# 7. Les ouvertures par activité de 1980, sans ouverture : le message de RIG v2 (:1993-2000 et :2109-2116), rien ne part.
+geste: Agir Visualiser
+valeur: Période = 1980-01-01|1980-12-31
+valeur: Statistique = Ouvertures par activité
+valeur: Niveau = 2
+resultat: refuse
+message: Aucun enregistrement ne correspond à vos critères. Veuillez choisir une autre période et/ou un autre niveau.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PARAMETRE_GENERATION LIKE N'%Expresso_StatActivites%' => 0

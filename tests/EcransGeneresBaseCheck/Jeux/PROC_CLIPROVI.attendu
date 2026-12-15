@@ -1,0 +1,5 @@
+# Les provisions déjà saisies (LecteurProvisionsClients), la plus récente d'abord : la demande FACT « VENTILATION du Cmpt N° 2545211 » du 10/03/2020 et
+# son encaissement (Validee, les deux marches) ; celle du 09/03/2020, sans encaissement (la saisie annulée, AjoutProvision :383-389) : EnCours, la
+# marche du client seule. Données : PROC_TROPPERCU.sql.
+Provision de L45CPA | compte 41145001 · 250,00 € · L45CH n° 0045001 · le 10/03/2020 | Comptes standard | Validee | [0,1]
+Provision de L45CPA | compte 41145001 · saisie annulée · le 09/03/2020 | Comptes standard | EnCours | [0]

@@ -1,0 +1,33 @@
+# Les recherches de LecteurEncaissementsNonUtilises (frm_EncmtNonUtilise.frm, CalculerAffaires :244-336, TraitNonUtil :338-415) sur
+# PROC_NONUTIL.sql, février 2017, rompu 1,00.
+# 1. Sur la date d'encaissement (le défaut) : 2271301 (20,00 non utilisés sur la ventilation du 10/02, à rembourser) et 2271302 (40,00,
+# affaire en cours). ECARTEES : 2271303 (0,50 sous le rompu) et 2271304 (ventilée le 15/01, hors période) -- jumeaux 2271301 et 2271302.
+critere: Période = 01/02/2017|28/02/2017
+critere: Montant des rompus = 1
+lignes:
+Affaire 2271301 | DIVERS NON UTILISE · ventilé le 10/02/2017 · encaissé 50,00 € · non utilisé 20,00 € · titre NU22B · L22CH | À rembourser | AFaire | [] | valeurs: 2271301 ; 2017-02-10 ; DIVERS NON UTILISE ; 411L22NUD ; NU22B ; L22CH ; 50.00 ; 20.00 ; X
+Affaire 2271302 | DIVERS NON UTILISE · ventilé le 12/02/2017 · encaissé 40,00 € · non utilisé 40,00 € · titre NU22D · L22CH | Non utilisés | EnCours | []
+---
+# 2. Au rompu 0,40 : 2271303 (0,50, STRICTEMENT au-dessus, :297) entre -- son jumeau écarté est le bloc 1 (rompu 1,00).
+critere: Période = 01/02/2017|28/02/2017
+critere: Montant des rompus = 0,40
+lignes:
+Affaire 2271301 | DIVERS NON UTILISE · ventilé le 10/02/2017 · encaissé 50,00 € · non utilisé 20,00 € · titre NU22B · L22CH | À rembourser | AFaire | []
+Affaire 2271302 | DIVERS NON UTILISE · ventilé le 12/02/2017 · encaissé 40,00 € · non utilisé 40,00 € · titre NU22D · L22CH | Non utilisés | EnCours | []
+Affaire 2271303 | DIVERS NON UTILISE · ventilé le 12/02/2017 · encaissé 20,00 € · non utilisé 0,50 € · titre NU22E · L22CH | À rembourser | AFaire | []
+---
+# 3. « Sur date d'affaire » : les affaires FACTURÉES en février (:266-270) -- 2271301 et 2271304 (ventilée le 15/01, facturée le 20/02 : 20,00
+# non utilisés) ; 2271302, sans facture, est ECARTEE (jumeau : bloc 1, sur la date d'encaissement).
+critere: Période = 01/02/2017|28/02/2017
+critere: Montant des rompus = 1
+critere: Sur date d'affaire = Oui
+lignes:
+Affaire 2271301 | DIVERS NON UTILISE · ventilé le 10/02/2017 · encaissé 50,00 € · non utilisé 20,00 € · titre NU22B · L22CH | À rembourser | AFaire | []
+Affaire 2271304 | DIVERS NON UTILISE · ventilé le 15/01/2017 · encaissé 30,00 € · non utilisé 20,00 € · titre NU22F · L22CH | À rembourser | AFaire | []
+---
+# 4. « Seulement ceux qui ne sont pas à rembourser » : 2271301, terminée, est ECARTEE (:346-349) ; reste 2271302 (jumeau : bloc 1).
+critere: Période = 01/02/2017|28/02/2017
+critere: Montant des rompus = 1
+critere: Seulement ceux qui ne sont pas à rembourser = Oui
+lignes:
+Affaire 2271302 | DIVERS NON UTILISE · ventilé le 12/02/2017 · encaissé 40,00 € · non utilisé 40,00 € · titre NU22D · L22CH | Non utilisés | EnCours | []

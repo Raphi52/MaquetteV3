@@ -1,0 +1,36 @@
+# Les gestes de la gestion du BODACC (EcrivainGestionBodacc ; frmBODACCGestion.frm cmdValider_Click :196-381, cmdEdition_Click :105-136).
+# 1. « Créer l'écriture comptable » coché : la pièce comptable n'est pas reprise (socle de la comptabilité générale) -- le champ en rouge. Jumeau : bloc 2.
+geste: Agir Enregistrer le paiement
+ids: F|262601|A
+valeur: Créer l'écriture comptable = oui
+resultat: refuse
+message: La V3 n'écrit pas encore la pièce comptable du paiement (le socle de la comptabilité générale) : décochez « Créer l'écriture comptable » et passez l'écriture en comptabilité.
+erreur: Créer l'écriture comptable = La V3 n'écrit pas encore la pièce comptable du paiement (le socle de la comptabilité générale) : décochez « Créer l'écriture comptable » et passez l'écriture en comptabilité.
+---
+# 2. Le paiement de 262601 (14,00 €) le 01/03/2001, chèque CHQ01 : BODACC_PAIEMENT, sans pièce (BODPA_NUMERO_PIECE NULL).
+geste: Agir Enregistrer le paiement
+ids: F|262601|A
+valeur: Date de paiement = 2001-03-01
+valeur: N° de chèque = CHQ01
+resultat: fait
+message: Votre traitement de 1 paiement(s) a été correctement enregistré : facture 262601 (A, 14,00 €), payée le 01/03/2001 (chèque CHQ01).
+controle: SELECT COUNT(*) FROM v2.BODACC_PAIEMENT WHERE BODPA_NUM_FACTURE = '262601' AND BODPA_DATE_PAIEMENT = '20010301' AND BODPA_NUM_TITRE = 'CHQ01' AND BODPA_MONTANT = 14 AND BODPA_NUMERO_PIECE IS NULL => 1
+---
+# 3. La même facture encore : elle n'est plus à payer, la ligne en rouge. Jumeau accepté : bloc 2.
+geste: Agir Enregistrer le paiement
+ids: F|262601|A
+resultat: refuse
+message: La facture BODACC 262601 n'est plus à payer : relisez la liste.
+erreur: ligne F|262601|A = La facture BODACC 262601 n'est plus à payer : relisez la liste.
+---
+# 4. Le suivi des factures à payer : plus rien dans les six mois -- « Aucun élément correspondant à vos critères... ». Jumeau accepté : bloc 5.
+geste: Agir Éditer le suivi
+resultat: refuse
+message: Aucun élément correspondant à vos critères n'a été trouvé. L'édition est annulée. Veuillez modifier vos critères.
+---
+# 5. Le suivi des factures payées (262601, 262602) : Expresso_BODACC_Suivi.rpt dans la file.
+geste: Agir Éditer le suivi
+valeur: Factures = Payées
+resultat: fait
+contient: BODACC - Factures payées du
+contient: : 2 lignes, 19,50 €, placé dans la file des éditions.

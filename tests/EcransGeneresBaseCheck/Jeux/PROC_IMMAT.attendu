@@ -2,11 +2,18 @@
 # l'interrompue ; la reclamation ; enfin les closes (refusee, validee). Refus de lecture et jumeaux :
 #   1101006 supprimee (X)        pas de ligne     jumeau 1101001 (A, meme guichet)
 #   1101007 formalite A1_C       pas de ligne     jumeau 1101001 (B1_C) ; son refus, nommé, se lit au numéro saisi (bloc 3)
-#   1101014 formalite B1_T       une ligne (transfert, lot 29) ; sa validation se refuse en rouge, rien n'est écrit (bloc 4)
+#   1101014 formalite B1_T       une ligne (transfert, lot 29) ; validée dans le jeu Apres (bloc 2 bis) ; sa vérification (« Vérifier ») passe, rien n'est écrit (bloc 2 septies)
+#   1101015 formalite B1_T       une ligne (transfert) ; réclamée puis refusée dans le jeu Apres (blocs 2 octies, 2 nonies)
+#   1101016 formalite B1_T       une ligne (transfert) ; mise en attente dans le jeu Apres (bloc 2 decies)
+#   3401011 formalite MB2B1      une ligne (transformation d'une immatriculation secondaire, lot 34 ; PROC_IMMATSEC.sql) : son dossier B2 la nomme ;
+#                                validée dans le jeu Apres (bloc 34 A) ; ses refus en rouge, sans écriture (blocs 34 1 à 34 3)
 # Une demande sans nom est nommee par son numero ; une validee, par la denomination de son dossier, avec son numero de gestion et son SIREN.
 Demande D2611001001 | Demande D2611001001 · reçue le {J-1} | Guichet | AFaire | []
 IMMAT11 DELTA VOYAGES J00261100002 | Demande D2611001002 · reçue le {J-2} | Guichet unique (INPI) | AFaire | []
+BOIS ET SCIERIES | Dossier 2024 B 03410 · transformation d'une immatriculation secondaire · SIREN 340 100 049 · reçue le {J-3} | Guichet unique (INPI) | AFaire | []
+IMMAT11 TRANSFERT EN ATTENTE | Demande D2611001016 · transfert depuis un autre ressort · reçue le {J-3} | Guichet | AFaire | []
 Demande D2611001009 | Demande D2611001009 · reçue le {J-3} | Guichet | AFaire | []
+Demande D2611001015 | Demande D2611001015 · transfert depuis un autre ressort · reçue le {J-4} | Guichet | AFaire | []
 IMMAT11 UN TRANSFERT | Demande D2611001014 · transfert depuis un autre ressort · reçue le {J-4} | Guichet | AFaire | []
 IMMAT11 THETA LOGISTIQUE J00261100010 | Demande D2611001010 · reçue le {J-4} | Guichet unique (INPI) | AFaire | []
 IMMAT11 IOTA TRANSPORTS J00261100011 | Demande D2611001011 · reçue le {J-5} | Guichet unique (INPI) | AFaire | []

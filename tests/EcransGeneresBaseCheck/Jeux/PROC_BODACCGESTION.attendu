@@ -1,0 +1,4 @@
+# « Gestion du BODACC » à l'ouverture (frmBODACCGestion.frm Form_Load :382-445 -> RequeteChargement :68-104) : les factures à payer des six
+# derniers mois, par facture, date et type (1re lettre). 262601 : A et A2 réunis (14,00 €). Écartées : 262602 (payée, jumeau), 262603 (facturée
+# il y a 400 jours), 2626104 (non facturée).
+Facture BODACC 262601 · BODACC A | du {J-10} · 2 annonces · 14,00 € · à payer | BODACC A | EnCours | []

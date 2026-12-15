@@ -1,6 +1,8 @@
 // LE TABLEAU DES EDITIONS D'UN GESTE (lot 5 du plan-0b5d53ce, decision du chef : « montrer les editions de la demande, ouvrir le document
 // produit ») : les editions qu'un geste vient de mettre dans la file (ResultatGeste.Editions, EditionsV2.DuGesteAsync) -- document,
 // destinataire, file, etat -- et le document produit : un PDF s'affiche ici, un Word part a Word par le pont (RIG v2 : Document.cs:559).
+// Le bouton s'appelle « Visualiser », comme l'action de RIG v2 qui l'ouvre (Demande.VisualiserFacture / AfficherFacture, RigMetier
+// Demande\Demande.cs:1752-1760 ; « Visualiser le document », frmCmdDAS.Designer.cs:456) : decision du chef pour le lot 47 du plan-0b5d53ce.
 // Sorti du recapitulatif de la Saisie (FormeSaisie.tsx) au lot 8 du plan-0b5d53ce (04/12/2026) pour servir aussi la File : « Intégrer
 // les créances » (PROC_INTEGCREANCE) y pose les avis d'admission, que l'ecran liste ne montrait pas (mesure du controle final).
 
@@ -29,7 +31,7 @@ export function TableauEditionsGeste({ editions }: { editions: readonly EditionG
             <tr key={i}>
               <td>{e.document}</td><td>{e.destinataire}</td><td>{e.file || 'immédiate'}</td><td>{e.etat}</td>
               <td>{e.produite && e.idEdition !== undefined
-                ? <button type="button" className="rig-lm-outil" onClick={() => ouvrir(e)}>Ouvrir</button>
+                ? <button type="button" className="rig-lm-outil" onClick={() => ouvrir(e)}>Visualiser</button>
                 : <span className="rig-eg-note">pas encore produit</span>}</td>
             </tr>
           ))}

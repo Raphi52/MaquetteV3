@@ -4,6 +4,8 @@
 # demande (pli non envoye, relance et radiation : « Aucune ») ; 2C1400000001 a 04 par l'evenement de leur instance (SAGREM, injonction :
 # recu « Reception », non reclame « Citation » par ApresAvise CITA, NPAI « Retrait du role... ») ; 2C1400000004 : affaire deja retiree du
 # role (RETROLE14) -- en rouge, la ligne ne se coche pas, sans solution.
+# Lot 43 : 2C1400000011 a 13, les NPAI de Jeux/Apres/PROC_RNSURVDEMAT.gestes (S123-125 : « Mention d'office de cessation d'activite » ;
+# SAGREM, injonction : « Retrait du role par ordonnance & mention d'office... »), recus les plus anciens (J-8 a J-10).
 # Ecartes, chacun avec son jumeau retenu 2C1400000001 : 2C1400000007 deja valide, 2C1400000008 mode de traitement IMPR, 2C1400000009 sans
 # suivi demat (LRAR_DEMAT) et sans demande.
 Pli 2C1400000005 · SURV EPSILON SARL | Reçu le {J-1} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
@@ -13,3 +15,6 @@ Pli 2C1400000002 · SURV BETA SAS | Non réclamé reçu le {J-4} · SAGREM · r�
 Pli 2C1400000003 · SURV GAMMA SARL | NPAI reçu le {J-5} · SAGREM · rôle 1999SV00443 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
 Pli 2C1400000004 · SURV DELTA SAS | Reçu le {J-6} · SAGREM · rôle 1999SV00444 | Reçu | AFaire | [] | erreur: Modalité de réception enregistrée. Affaire déjà retirée du rôle lié au dossier 1999B00404 et à l'instance 1999SV00444
 Pli 2C1400000010 · SURV THETA SARL | Reçu le {J-7} · S123-125 · Réception et clôture de la surveillance | Reçu | AFaire | []
+Pli 2C1400000011 · SURV IOTA SARL | NPAI reçu le {J-8} · S123-125 · Mention d'office de cessation d'activité | NPAI | AFaire | []
+Pli 2C1400000012 · SURV KAPPA SAS | NPAI reçu le {J-9} · SAGREM · rôle 1999SV00410 · Retrait du rôle par ordonnance & mention d'office de cessation d'activité. | NPAI | AFaire | []
+Pli 2C1400000013 · SURV LAMBDA SARL | NPAI reçu le {J-10} · S123-125 · Mention d'office de cessation d'activité | NPAI | AFaire | []

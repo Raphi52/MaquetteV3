@@ -1,0 +1,12 @@
+# « Étiquettes des clients » (PROC_CLIETIQUETTE, lot 40) : « Visualiser » pose les étiquettes des clients cochés dans la file des éditions
+# (Expresso_ClientEtiquette.rpt, :350 ; processus CLIETIQUETTE ; titre « Etiquettes client », la fenêtre de :351). Refus : Jeux/PROC_CLIETIQUETTE.gestes.
+# 1. Quatre clients cochés, dont L40PC (compte PC, hors de la liste) : sa ligne est rouge, les trois autres partent. Les étiquettes suivent l'ordre
+#    de la liste (abrégé) : L40NOAD, L40STD1, L40STD2 -- deux par ligne (:299-314), la dernière droite vide (nombre impair, :317-320). Nom : civilité
+#    nom prénom (m_insereClient :452) ; adresse : l'adresse par défaut (L40NOAD n'en a pas : nom seul, :465). Le contrôle rejoue la REQUETE posée.
+geste: Agir Visualiser
+ids: 2540001,2540004,2540002,2540006
+resultat: fait
+message: 3 étiquettes placées dans la file des éditions (2 lignes de deux). 1 client en rouge : sans étiquette.
+erreur: ligne 2540004 = Ce client n'est plus un client en compte actif hors compte PC : il ne figure plus dans la liste des étiquettes.
+controle: SELECT CONCAT(e.DMNED_CODE_PROCESSUS, '|', e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', e.p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(100)')) FROM (SELECT DMNED_CODE_PROCESSUS, CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLIETIQUETTE') e => CLIETIQUETTE|Expresso_ClientEtiquette.rpt|2|Etiquettes client
+controle: SET NOCOUNT ON; DECLARE @q nvarchar(max) = (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLIETIQUETTE' ORDER BY DMNED_ID_DMNED DESC); CREATE TABLE #t (N int IDENTITY(1,1), Nom1 nvarchar(512), LigneAdr1 nvarchar(255), SuiteAdr1 nvarchar(255), CP1 nvarchar(35), Ville1 nvarchar(255), Nom2 nvarchar(512), LigneAdr2 nvarchar(255), SuiteAdr2 nvarchar(255), CP2 nvarchar(35), Ville2 nvarchar(255)); INSERT INTO #t (Nom1, LigneAdr1, SuiteAdr1, CP1, Ville1, Nom2, LigneAdr2, SuiteAdr2, CP2, Ville2) EXEC (@q); SELECT STRING_AGG(CONCAT(Nom1, '/', CP1, '/', Ville1, '/', Nom2, '/', SuiteAdr2, '/', CP2, '/', Ville2), ' + ') WITHIN GROUP (ORDER BY N) FROM #t => Mme LISTE SANS ADRESSE Anne///M. LISTE ALPHA Jean/BATIMENT A/75001/PARIS + LISTE BETA/69001/LYON////

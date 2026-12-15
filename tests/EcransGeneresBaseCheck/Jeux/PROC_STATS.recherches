@@ -1,0 +1,12 @@
+# La répartition des encaissements de mars 2001 (ImprimEncaissRepart :233-352) : par mode, triés par part décroissante ; le CH du 01/04 écarté.
+critere: Période = 2001-03-01|2001-03-31
+lignes:
+CH | Répartition des encaissements · 2 · 400,00 € | Encaissements | EnCours | [] | valeurs: CH ; 2 ; 400.00 ; 200.00 ; 300.00 ; 100.00 ; 66,7 % ; 88,9 % du montant
+ES | Répartition des encaissements · 1 · 50,00 € | Encaissements | EnCours | [] | valeurs: ES ; 1 ; 50.00 ; 50.00 ; 50.00 ; 50.00 ; 33,3 % ; 11,1 % du montant
+---
+# L'évolution du CA de mars 2001, par jour (moins de 3 mois) : le nombre et le TTC des factures, et le même jour de 2000 (F26404).
+critere: Période = 2001-03-01|2001-03-31
+critere: Statistique = Évolution du CA
+lignes:
+05/03/01 | Évolution du CA · 2 · 150,00 € | Ventes | Validee | [] | valeurs: 05/03/01 ; 2 ; 150.00 ;  ;  ;  ;  ; année précédente : 1 factures, 10.00
+20/03/01 | Évolution du CA · 1 · 60,00 € | Ventes | Validee | [] | valeurs: 20/03/01 ; 1 ; 60.00 ;  ;  ;  ;  ; année précédente : 0 factures, 0.00

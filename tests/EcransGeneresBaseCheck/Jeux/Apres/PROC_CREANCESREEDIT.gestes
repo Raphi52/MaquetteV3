@@ -1,0 +1,21 @@
+# « Créances intégrées d'une PC » (EcrivainCreancesIntegrees, frmCreancesReedit.frm) : joués après « Créances d'une PC » (Apres/PROC_CREANCEPC.gestes),
+# qui a ajouté sur la PC L12PC0001 une créance admise (CREANCIER L24 ADMIS) et une contestation (CREANCIER L24 CONTESTE, son instance). Les lignes sont
+# celles que donnent les paramètres du geste (« {LIGNE n} » de la recherche).
+# 1. « Générer les éditions » de la contestation (la seule de la PC à ce moment : « Contestations », {LIGNE 1}) : les éditions de ses évènements
+# (LancerEditionContestations, …Debiteur), sur sa demande.
+geste: Agir Générer les éditions
+valeur: N° PC = L12PC0001
+valeur: Contestations = oui
+ids: {LIGNE 1}
+resultat: fait
+contient: Éditions générées : contestation
+---
+# 2. « Supprimer » la contestation (cmdSuppr_Click :513-734) : sa créance transitoire « Supprimée », son instance et ce qui en dépend, son numéro rendu.
+geste: Agir Supprimer
+valeur: N° PC = L12PC0001
+valeur: Contestations = oui
+ids: {LIGNE 1}
+resultat: fait
+contient: 1 créance supprimée : contestation
+contient: de CREANCIER L24 CONTESTE (rôle rendu).
+controle: SELECT CONCAT(t.CRTRA_NATURE_ERREUR, '|', (SELECT COUNT(*) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRTRA = t.CRTRA_ID_CRTRA)) FROM v2.CREANCE_TRANSITOIRE AS t WHERE t.CRTRA_NOM_CR = 'CREANCIER L24 CONTESTE' => Supprimée|0

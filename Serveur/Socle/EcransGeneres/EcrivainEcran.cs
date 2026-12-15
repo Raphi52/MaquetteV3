@@ -131,6 +131,9 @@ public abstract record IssueGeste
 
         /// <summary>Ce que RIG v2 pre-remplit pour les champs restes vides (ResultatGeste.Propositions).</summary>
         public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
+
+        /// <summary>Ce que le refus REMPLACE dans les champs saisis (ResultatGeste.Remplacements, « Compléter » : le numéro proposé).</summary>
+        public IReadOnlyDictionary<string, string> Remplacements { get; init; } = new Dictionary<string, string>();
     }
 
     /// <summary>Un controle de RIG v2 refuse : <paramref name="motif"/>, au mot pres de la V2.</summary>
@@ -208,6 +211,19 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 
     /// <summary>Ce que l'ecrivain a propose et calcule avant sa premiere ecriture (<see cref="Proposer"/>, <see cref="Calculer"/>).</summary>
     internal (IReadOnlyDictionary<string, string> Propositions, IReadOnlyList<string> Calculs) Calcule => (_propositions, _calculs);
+
+    // fix-ok: extension du socle (lot 55 du plan-0b5d53ce, 12/12/2026), pas un correctif -- cause mesuree : RIG v2 envoie a la validation
+    // des courriels que la V3 taisait (« simule ») faute de les demander depuis un geste : le changement de date d'un pli a la hotline
+    // judiciaire (RigGreffe.SendMail, OPE_RETOURLRAR_RECEPTION.cs:920-927) ; le socle des courriels (ServiceCourriels) n'etait pas joignable.
+    private readonly List<Courriels.CourrielCompose> _courriels = [];
+
+    /// <summary>Un courriel a envoyer APRES la validation du geste, comme RIG v2 l'envoie a la sienne (RigGreffe.SendMail, en direct) : par
+    /// le socle des courriels (ServiceCourriels.EnvoyerComposeAsync ; hors production, deposé dans la boite de depot) ; jamais pour un geste
+    /// refuse ou un « Vérifier ». Ce que devient l'envoi s'ajoute au message du geste.</summary>
+    public void EnvoyerApres(Courriels.CourrielCompose courriel) => _courriels.Add(courriel);
+
+    /// <summary>Les courriels demandes par <see cref="EnvoyerApres"/>, dans l'ordre.</summary>
+    internal IReadOnlyList<Courriels.CourrielCompose> CourrielsApres => _courriels;
 
     /// <summary>La valeur SAISIE du champ <paramref name="libelle"/> de la section <paramref name="section"/> ; null si
     /// l'ecran ne l'envoie pas (une Fiche n'envoie que ce qui change).</summary>
@@ -509,8 +525,9 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
     /// <paramref name="agent"/>, puis validee. La route et le banc passent tous deux par ici.
     /// </summary>
     public static Task<ResultatGeste> JouerAsync(IEcrivainEcran ecrivain, SqlConnection baseGreffe, GesteEcran demande, Appelant agent,
-                                                 DateTime maintenant, DistributeurNumeros numeros, CancellationToken ct)
-        => JouerAsync(ecrivain.Ecran, ecrivain.GetType().Name, ecrivain.JouerAsync, baseGreffe, demande, agent, maintenant, numeros, ct);
+                                                 DateTime maintenant, DistributeurNumeros numeros, CancellationToken ct,
+                                                 Func<Courriels.CourrielCompose, CancellationToken, Task<string>>? courriels = null)
+        => JouerAsync(ecrivain.Ecran, ecrivain.GetType().Name, ecrivain.JouerAsync, baseGreffe, demande, agent, maintenant, numeros, ct, courriels);
 
     /// <summary>
     /// Joue un LOT (<see cref="LotGestes"/>) par <paramref name="ecrivain"/> : chaque ligne est le geste unitaire de cette ligne
@@ -523,24 +540,30 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
     /// </summary>
     public static async Task<ResultatLot> JouerLotAsync(IEcrivainEcran ecrivain, SqlConnection baseGreffe, LotGestes lot, Appelant agent,
                                                         Func<DateTime> maintenant, DistributeurNumeros numeros, Action<LigneLot, Exception> signaler,
-                                                        CancellationToken ct)
+                                                        CancellationToken ct, Func<Courriels.CourrielCompose, CancellationToken, Task<string>>? courriels = null)
     {
         var resultats = new List<ResultatLigneLot>(lot.Lignes.Length);
         // Un identifiant commun a toutes les lignes (GesteEcran.Lot) : celui du pont, sinon un pour cet envoi (plan-0b5d53ce, lot 8).
         if (string.IsNullOrWhiteSpace(lot.Identifiant)) lot = lot with { Identifiant = Guid.NewGuid().ToString("N") };
-        foreach (var ligne in lot.Lignes)
+        // La fin du lot (GesteEcran.FinDuLot, lot 52 du plan-0b5d53ce) : sur la derniere ligne d'un envoi qui ferme le lot, si toutes celles d'avant sont
+        // ecrites -- une ligne refusee reste a corriger, et sa revalidation fermera le lot.
+        var precedentesEcrites = true;
+        for (var k = 0; k < lot.Lignes.Length; k++)
         {
+            var ligne = lot.Lignes[k];
             ct.ThrowIfCancellationRequested();
             ResultatGeste resultat;
             try
             {
-                resultat = await JouerAsync(ecrivain, baseGreffe, lot.GesteDe(ligne), agent, maintenant(), numeros, ct);
+                var geste = lot.GesteDe(ligne) with { FinDuLot = lot.Fin && precedentesEcrites && k == lot.Lignes.Length - 1 };
+                resultat = await JouerAsync(ecrivain, baseGreffe, geste, agent, maintenant(), numeros, ct, courriels);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 signaler(ligne, e);
                 resultat = new ResultatGeste(false, $"Rien n'est enregistré pour cette ligne : le serveur a rencontré une erreur ({e.Message}).");
             }
+            precedentesEcrites &= lot.Verifier ? resultat.ControlesPasses : resultat.Fait;
             resultats.Add(new ResultatLigneLot(ligne.Cle, resultat));
         }
         return new ResultatLot([.. resultats]);
@@ -555,7 +578,8 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
     /// </summary>
     public static async Task<ResultatGeste> JouerAsync(string ecran, string auteur, Func<GesteEnCours, CancellationToken, Task<IssueGeste>> jouer,
                                                        SqlConnection baseGreffe, GesteEcran demande, Appelant agent, DateTime maintenant,
-                                                       DistributeurNumeros numeros, CancellationToken ct)
+                                                       DistributeurNumeros numeros, CancellationToken ct,
+                                                       Func<Courriels.CourrielCompose, CancellationToken, Task<string>>? courriels = null)
     {
         await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
         IssueGeste issue;
@@ -593,10 +617,16 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         {
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
-                return new ResultatGeste(true, f.Message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = f.Editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
+                // Les editions qui s'ouvrent (un document produit, un etat que la V3 affiche) portent « Visualiser » (lot 47 du plan-0b5d53ce).
+                var editions = await EditionsV2.VisualisablesAsync(baseGreffe, f.Editions, ct);
+                // Les courriels du geste, apres la validation (GesteEnCours.EnvoyerApres) : ce qu'ils deviennent suit le message.
+                var message = f.Message;
+                foreach (var c in enCours.CourrielsApres)
+                    message += " " + (courriels is null ? $"Courriel « {c.Sujet} » : non envoyé, aucun service de courriels ici." : await courriels(c, ct));
+                return new ResultatGeste(true, message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
-                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions };
+                return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions, Remplacements = r.Remplacements };
             default:
                 await tx.RollbackAsync(CancellationToken.None);
                 throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");

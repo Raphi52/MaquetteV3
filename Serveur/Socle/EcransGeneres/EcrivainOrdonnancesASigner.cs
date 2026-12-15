@@ -98,22 +98,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     puis recree leurs ventilations) : ce report manque au socle de facturation (EcritureFactures.FacturerDemandeAsync ne touche pas
 ///     aux encaissements ; lot 22 des encaissements) -- RIG_DEV : 1 893 des 6 779 factures intercalees depuis 2025 sont creees le jour de la
 ///     signature, les 4 886 autres sont des reeditions, faites ;
-///   - le tri que l'agent fait au tableau des editions de RIG v2 (PROC_TABLEAU_LOT_2) : la signature y pose une edition par destinataire du
-///     calcul, tous les huissiers d'une maquette « H,CFEC » compris (GetSpecifiquesActeursJudiciaires, DestinatairesEditionsLot2.cs:171-
-///     253 : aucune regle n'en garde un seul) ; l'agent retire ensuite ceux qui ne servent pas -- RIG_DEV, demande D2607601113 : les
-///     numeros d'ordre 222-223 (la lettre et la piece de H_ROM) et 226-227 (celles de H_MEZ) manquent autour de H_LAPORTE (224-225). La V3
-///     pose les memes lignes ; les retirer est le geste de l'agent sur la demande ;
-///   - une 12e edition NON EXPLIQUEE : RIG v2 a donne 12 numeros a chacune des 19 ordonnances de cette selection (1-12 ... 217-228 ; apres
-///     la piece de H_LAPORTE, 226-228 manquent, comme 202-204 et 214-216 : relu sur SQL-DEV le 04/12/2026), la V3 en pose 11. RIG_DEV ne
-///     garde aucune trace d'une edition retiree au tableau (le numero est donne en memoire, :2610-3099) : elle ne se lit pas en base. Ecartes
-///     par le code : une notification (elle prendrait 2 numeros avec sa piece, :3059-3066) ; le code-barre (EvenementProcedure.cs:3172-
-///     3215, cree AVANT les maquettes, il passerait avant la prefecture, gardee au 218) ; le depot induit (Instance.cs:5008-5190 : son certificat va au demandeur, en
-///     tete, et il faut un demandeur a dossier RCS) ; une 2e facture (dejaFacturee, :2955-2958, :3067-3077) ; la piece au document interne
-///     (AucunePieceNumAjouter, :3095-3102 : la prefecture a deja la sienne) ; un imprime LRAR (aucune des quatre maquettes n'est en LRAR) ;
-///     la copie executoire (deux exemplaires, :2919-2925). Reste une edition hors notification que RIG v2 a placee apres la piece de
-///     H_LAPORTE (« On édite ce qu'il reste », :3054-3073) : un destinataire coche de plus. Une maquette manquante est ecartee : l'evenement
-///     DCAAASTR15 de RIG_DEV a exactement les 4 maquettes de la replique (CEP_EDITION 1985, 1986, 1987, 2049 ; PROC_ORDOSIGN.sql:432-433,
-///     relu sur SQL-DEV par le controle final le 04/12/2026) ;
+///   - le tri que l'agent fait au tableau des editions de RIG v2 (PROC_TABLEAU_LOT_2) pour une PARTIE : la signature y pose une edition
+///     par destinataire du calcul et l'agent retire ceux qui ne servent pas. Pour les destinataires INSTITUTIONNELS (tous les huissiers d'une
+///     maquette « H,CFEC » : GetSpecifiquesActeursJudiciaires, DestinatairesEditionsLot2.cs:171-253, aucune regle n'en garde un seul), c'est
+///     FAIT au lot 50 par la saisie « Destinataires retirés » (leurs codes ; RIG_DEV, D2607601113 : H_ROM 222-223 et H_MEZ 226-227 retires,
+///     H_LAPORTE 224-225 garde) : leurs lignes ne sont pas posees, leurs numeros restent des trous. Une partie ne se retire pas ainsi (son
+///     identifiant est un GUID, pas un code saisissable) : NOMME AU CHEF ;
+///   - une 12e edition NON EXPLIQUEE SUR RIG_DEV, NI LIGNE SUPPRIMEE NI DESTINATAIRE EN PLUS (lot 50 du plan-0b5d53ce, 12/12/2026 ; SELECT
+///     du chef conv-687 sur RIG_DEV, msg-477b95b2 et msg-b3ec7c51) : les 19 ORDOSIGN du 17/03/2026 (D2607601095 a D2607601113) gardent
+///     chacune 7 numeros sur un pas d'exactement 12 (1-9 : 1,2,3,4,5,8,9 ... 217-225 : 217-221, 224, 225 ; la suivante commence 12 plus
+///     loin) : RIG v2 a donne 12 numeros par ordonnance et l'agent en a retire 5 au tableau, les 6e-7e et les 10e a 12e. La 12e existe en
+///     numero, jamais en ligne gardee : DEMANDE_EDITION_SUPPRIMEE n'a rien pour D2607601112 et D2607601113 ; la liste des destinataires
+///     de l'instance 493187 (DESTINATAIRES_EDITIONS_LOT2 527530) n'a que ses 3 parties et leurs « AV », aucun huissier ni prefet de plus ;
+///     l'evenement DCAAASTR15 a les 4 maquettes de la replique (CEP_EDITION 1985, 1986, 1987, 2049, relu le 04/12/2026). La V3 pose 11
+///     lignes a la reedition : les 7 gardees et les 4 des huissiers H_ROM et H_MEZ retires par l'agent (point precedent). La demande porte
+///     aussi 4 REEDITIONS sans numero du 22/11/2026 (DMNED 4447674 a 4447677). Ecartes par le code : une notification (2 numeros avec sa
+///     piece, :3059-3066) ; le code-barre (EvenementProcedure.cs:3172-3215, avant les maquettes) ; le depot induit (Instance.cs:5008-5190 : il
+///     faut un demandeur a dossier RCS) ; une 2e facture (dejaFacturee, :2955-2958) ; la piece au document interne (AucunePieceNumAjouter,
+///     :3095-3102) ; un imprime LRAR (aucune maquette en LRAR) ; la copie executoire (deux exemplaires, :2919-2925) ;
 ///   - le coffre : RIG v2 l'ecrit a la signature (DMNED_ENVOI_AU_COFFRE = 1, _RemplirDemandeEditionEtAjouter :3608-3613) et le service
 ///     d'envoi au coffre le remet a 0 apres le depot (Batch\EditionLot2EnvoiCoffreFort\EnvoiCoffreFort.cs:104) : RIG_DEV montre 0 sur les
 ///     lignes deja deposees, la V3 pose 1 comme la signature ;
@@ -148,6 +150,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// <summary>La saisie de l'action (ModifierEnvois.cs) : la colonne LRAR de RIG v2.</summary>
     internal const string Lrar = "LRAR";
 
+    /// <summary>La saisie de l'action (ModifierEnvois.cs) : les codes des destinataires institutionnels que l'agent decoche au tableau des
+    /// editions de RIG v2 apres la signature (PROC_TABLEAU_LOT_2 ; un huissier d'une maquette « H,CFEC », que RIG v2 pose pour tous). Leurs
+    /// lignes ne sont pas posees et leurs numeros d'ordre restent des trous, comme dans RIG_DEV (D2607601113 : 222-223, 226-227). Lot 50.</summary>
+    internal const string DestinatairesRetires = "Destinataires retirés";
+
     /// <summary>Les codes affaire dont la colonne LRAR se coche (OPE_LISTE_ORDONNANCES.cs:1608-1611, cases OP et OP liee a une PC).</summary>
     private static readonly HashSet<string> AffairesLrar = new(StringComparer.Ordinal) { "IPCADSO", "IPCAD", "IPNAVSO" };
 
@@ -171,6 +178,18 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
         var date = geste.Maintenant.Date;
         var avecLrar = geste.Demande.Valeurs.TryGetValue(Lrar, out var lrar) && lrar.Trim() is "1" or "true" or "True" or "oui" or "Oui";
+        // Les destinataires que l'agent decoche au tableau des editions de RIG v2 (voir DestinatairesRetires) : chacun est un destinataire
+        // institutionnel du greffe, en rouge sinon, AVANT toute ecriture.
+        var retires = (geste.Demande.Valeurs.GetValueOrDefault(DestinatairesRetires) ?? "")
+            .Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in retires)
+            if (await CompteAsync(geste, "SELECT COUNT(*) FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @a", code, ct) == 0)
+            {
+                var refusCode = $"« {code} » n'est pas un destinataire institutionnel du greffe (le code d'un huissier, de la préfecture...).";
+                return IssueGeste.Refuser(refusCode, [new ChampEnErreur(DestinatairesRetires, refusCode)]);
+            }
+        var retiresVus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var editionsRetirees = 0;
         var reglages = await ReglagesAsync((sql, p) => geste.LireAsync(sql, ct, p), ct);
         var aSigner = new List<(Ordonnance O, Contexte C, DepotInduit? Induit, Intercalees X)>();
         var changements = new Dictionary<int, ChangementJuge>();
@@ -362,6 +381,15 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 // Instance.CreerDepotInduitOPE, Instance.cs:5191-5194) : dans le reste, a la fin.
                 if (induit is not null && x.Accepte && intercalage.ExemplaireGreffe() is { } exemplaire) decoupees.Add(exemplaire);
                 aDeposer = Ordonner(decoupees, parties, ordre, intercalage);
+                // Le tri de l'agent au tableau des editions (PROC_TABLEAU_LOT_2) : les lignes d'un destinataire retire -- sa notification et
+                // sa piece numerisee -- ne sont pas posees ; leurs numeros, deja donnes par Ordonner comme par RIG v2 en memoire, restent des
+                // trous (RIG_DEV, D2607601113 : 217-221, 224, 225).
+                foreach (var retiree in aDeposer.Where(e => e.Cible is { } d && d.Code.StartsWith("INST_", StringComparison.Ordinal) && retires.Contains(d.Valeur)).ToList())
+                {
+                    retiresVus.Add(retiree.Cible!.Valeur);
+                    aDeposer.Remove(retiree);
+                    editionsRetirees++;
+                }
             }
 
             // 4. Les mesures liees des decisions de l'instance.
@@ -412,6 +440,12 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 }));
         }
 
+        // Un destinataire retire qu'aucune edition des ordonnances cochees ne vise : refuse en rouge (tout est annule avec le refus).
+        if (retires.FirstOrDefault(r => !retiresVus.Contains(r)) is { } inutile)
+        {
+            var refusInutile = $"« {inutile} » n'est destinataire d'aucune édition des ordonnances cochées : rien n'est enregistré.";
+            return IssueGeste.Refuser(refusInutile, [new ChampEnErreur(DestinatairesRetires, refusInutile)]);
+        }
         var nombre = aSigner.Count;
         var envoiAuto = await ReglageAsync(geste, "MAIL_AUTO_ORDOSIGN", ct) ?? "1";
         var courriels = new List<string>();
@@ -422,6 +456,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             + (minutes.Count == 0 ? "" : minutes.Count == 1 ? $", minute {minutes[0]}" : $", minutes {string.Join(", ", minutes)}")
             + $". Demande{(demandes.Count > 1 ? "s" : "")} {string.Join(", ", demandes)}"
             + (editions == 0 ? "" : editions == 1 ? " ; 1 édition dans la file des éditions" : $" ; {editions} éditions dans la file des éditions")
+            + (editionsRetirees == 0 ? "" : $" ; {editionsRetirees} retirée{(editionsRetirees > 1 ? "s" : "")} ({string.Join(", ", retiresVus.Order(StringComparer.OrdinalIgnoreCase))})")
             + (mesures.Count == 0 ? "" : $" ; mesure{(mesures.Count > 1 ? "s" : "")} {string.Join(", ", mesures)}") + "."
             + (depotsInduits.Count == 0 ? "" : " " + string.Join(" ", depotsInduits))
             + (courriels.Count == 0 ? "" : $" Courriels simulés, rien n'est envoyé : {string.Join(" ; ", courriels)}.")
