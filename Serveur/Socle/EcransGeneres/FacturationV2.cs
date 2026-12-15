@@ -1621,11 +1621,15 @@ internal static class FacturationV2
             """, ct, new SqlParameter("@c", codeEve)))
             while (await r.ReadAsync(ct)) ceps.Add((FormeLigne.Texte(r, "CEPAR_CODE_ARTICLE"), FormeLigne.Texte(r, "Nombre"), FormeLigne.Texte(r, "Condition")));
         var articles = new List<ArticleDemande>();
+        FaitsInstance? faits = null;
         foreach (var (codeArticle, nombre, condition) in ceps)
         {
-            if (EditionsEvenementV2.Condition(condition, inst) is not { } remplie)
+            // HF, CP et 2P (AnalyseCondition, EvenementProcedure.cs:3844-3854) se lisent sur l'instance ; le reste, par EditionsEvenementV2.
+            var (propres, reste) = TermesInstance(condition);
+            if (propres.Count > 0) faits ??= await FaitsInstanceAsync(geste, idInstance, ct);
+            if (EditionsEvenementV2.Condition(reste, inst) is not { } remplie)
                 return (null, $"La condition « {condition.Trim()} » de l'article {codeArticle} de l'événement {codeEve} n'est pas lue par la V3 : rien n'est enregistré.");
-            if (!remplie) continue;
+            if (!remplie || !propres.All(t => (t.Signe == '+') == faits!.Vrai(t.Code))) continue;
             var code = dateApplication is { } date ? await CorrespondanceAsync(geste, codeArticle, date, ct) : codeArticle;
             if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is null) continue;
             var (quantite, refusNombre) = await NombreArticlesAsync(geste, idInstance, nombre, ct);
@@ -1635,6 +1639,47 @@ internal static class FacturationV2
         }
         if (articles.Count > 0 && commentaire is not null) articles[0] = articles[0] with { Commentaire = commentaire };
         return (articles, null);
+    }
+
+    // fix-ok: extension, pas un correctif (lot 60 du plan-0b5d53ce, 14/12/2026) -- cause lue dans RIG v2 : AnalyseCondition lit HF, CP et 2P
+    // (EvenementProcedure.cs:3844-3854) ; EditionsEvenementV2.Condition ne les lit pas, et un evenement ajoute a une instance (NGF, NGR, RINT,
+    // 4CADM... de CEP_ARTICLE « I ») etait refuse « condition non lue ».
+    /// <summary>Les termes HF, CP et 2P d'une condition d'article (AnalyseCondition, EvenementProcedure.cs:3844-3854), et le reste de la
+    /// condition, a lire par EditionsEvenementV2.Condition. Le decoupage est celui de RIG v2 (« + » et « - » deviennent « ;+ » et « ;- »).</summary>
+    private static (List<(char Signe, string Code)> Propres, string Reste) TermesInstance(string condition)
+    {
+        var propres = new List<(char, string)>();
+        var reste = new System.Text.StringBuilder();
+        foreach (var morceau in condition.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
+                                         .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (morceau.Length == 3 && morceau[0] is '+' or '-' && morceau[1..].ToUpperInvariant() is "HF" or "CP" or "2P")
+                propres.Add((morceau[0], morceau[1..].ToUpperInvariant()));
+            else reste.Append(morceau);
+        }
+        return (propres, reste.ToString());
+    }
+
+    /// <summary>Ce que HF, CP et 2P lisent d'une instance : HF, sa procedure collective n'est pas au forfait (HF(), :4006-4012) ; CP, son
+    /// calendrier de procedure existe (instance.calendrier, Instance.cs:2638-2646) ; 2P, elle a plus de deux parties (is2P, :4013-4019).</summary>
+    private sealed record FaitsInstance(bool HorsForfait, bool Calendrier, bool PlusDeDeuxParties)
+    {
+        public bool Vrai(string code) => code switch { "HF" => HorsForfait, "CP" => Calendrier, _ => PlusDeDeuxParties };
+    }
+
+    private static async Task<FaitsInstance> FaitsInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        var col = await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        var horsForfait = col.Contains("INSTN_ID_PRCLL") && await RelancesRsurv.Scalaire(geste, """
+            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
+            WHERE i.INSTN_ID_INSTN = @i AND ISNULL(p.PRCLL_FORFAIT_FACTURE, 0) = 0
+            """, ct, new SqlParameter("@i", idInstance)) is int h && h > 0;
+        var calendrier = col.Contains("INSTN_CALENDRIER") && await DemandeClotureeV2.TableAsync(geste, "v2.CALENDRIER", ct)
+            && await RelancesRsurv.Scalaire(geste, """
+            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.CALENDRIER AS c ON c.R_CALENDRIER_VALEUR = i.INSTN_CALENDRIER WHERE i.INSTN_ID_INSTN = @i
+            """, ct, new SqlParameter("@i", idInstance)) is int k && k > 0;
+        var parties = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is int n ? n : 0;
+        return new FaitsInstance(horsForfait, calendrier, parties > 2);
     }
 
     /// <summary>GetNombreArticles (EvenementProcedure.cs:2496-2580) : « + » et « - » deviennent « ;+ » et « ;- », chaque morceau est un nombre

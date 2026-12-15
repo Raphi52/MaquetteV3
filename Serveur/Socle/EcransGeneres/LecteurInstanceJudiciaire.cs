@@ -323,7 +323,9 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         var etapes = await EtapesInstanceV2.SectionsAsync(baseGreffe, new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, i.CodeAffaireBrut, Xaff: false),
                                                           maintenant, verrou is null, ct);
         return new FicheEcran(Procedure, id, i.NomCourant.Length > 0 ? i.NomCourant : $"Instance n° {i.Role}",
-            [instance, .. etapes, await EtapesInstanceV2.CoffreFortAsync(baseGreffe, i.Role, ct),
+            // L'etape « Tribunal digital » (lot 60 du plan-0b5d53ce ; ETP_TRIBUNAL_DIGITAL) : les formalites de l'instance et la reponse.
+            [instance, await EtapesMjudV2.SectionTribunalAsync(baseGreffe, mjud, verrou is null, ct), .. etapes,
+             await EtapesInstanceV2.CoffreFortAsync(baseGreffe, i.Role, ct),
              new SectionFiche(SectionNote,
              [
                  new(ChampNotes, "")

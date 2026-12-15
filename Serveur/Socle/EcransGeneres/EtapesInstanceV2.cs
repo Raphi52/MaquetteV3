@@ -124,6 +124,8 @@ internal static class EtapesInstanceV2
     internal const string ChampNumDecision = "N° de la décision", ChampTypeDecision = "Type de décision", ChampDatePrevue = "Date prévue",
                           ChampSensGeneral = "Sens général", ChampJuge = "Juge", ChampGreffier = "Greffier",
                           ChampRelancerEditions = "Relancer les éditions", ChampSupprimerDecision = "Supprimer la décision";
+    /// <summary>La piece scannee d'une decision neuve (OPE_SCAN, « Import. » : le n° d'un document oceriser, lot 60 du plan-0b5d53ce).</summary>
+    internal const string ChampPieceDecision = "Pièce numérisée";
     // La voie de recours d'une decision (OPE_VOIE_RECOURS, titres d'OPE_VOIE_RECOURS.Designer.cs:89-187).
     internal const string ChampTypeRecours = "Type de recours", ChampJuridictionExterieure = "Juridiction extérieure",
                           ChampQualifJuridiction = "Qualifiant juridiction", ChampCodeActeRecours = "Code de l'acte du recours",
@@ -152,7 +154,7 @@ internal static class EtapesInstanceV2
                             ChampReferencesAvocat, ChampCopieDecision, ChampRepertorier, ChampRepertorierAvocat, ChampSupprimerPartie],
         [SectionAppels] = [ChampNumAppel, ChampDateAudience, ChampChambre, ChampHeure, ChampTypeClassement, ChampHeureAppel, ChampCommentaireAudience,
                            ChampSupprimerAppel],
-        [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRelancerEditions,
+        [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRelancerEditions, ChampPieceDecision,
                              ChampTypeRecours, ChampJuridictionExterieure, ChampQualifJuridiction, ChampCodeActeRecours, ChampDateActeRecours,
                              ChampAuteurActe, ChampTexteActe, ChampReceptionRecours, ChampEnvoiRecours, ChampDateDecisionRecours, ChampSensRecours,
                              ChampTexteRecours, ChampSupprimerDecision],
@@ -203,6 +205,9 @@ internal static class EtapesInstanceV2
         internal bool PartiesChangees;
         internal bool AppelsChanges;
         internal bool Vide => Actions.Count == 0;
+        /// <summary>Les codes des evenements que le geste rend SURVENUS (ajoutes dates, ou futurs passes survenus) : ceux dont RIG v2 genere
+        /// les articles de facture (OPE_EVENEMENT.DoGenererLesArticles, :1780-1793), que l'ecrivain calcule avant toute ecriture (lot 60).</summary>
+        internal readonly List<string> SurvenusFactures = [];
     }
 
     /// <summary>Ce qui a ete ecrit : les precisions du message, les traces, et ce dont les editions ont besoin apres la demande.</summary>
@@ -212,6 +217,8 @@ internal static class EtapesInstanceV2
         internal readonly List<TraceGeste> Traces = [];
         internal readonly List<int> EvenementsSurvenus = [];
         internal readonly List<(string Type, string NumeroSource)> DecisionsNeuves = [];
+        /// <summary>Les decisions neuves avec leur piece scannee (lot 60) : leur numero source et le document.</summary>
+        internal readonly List<(string Role, string NumeroSource, EcrivainSuiviIp.DocumentScanne Document)> PiecesDecisions = [];
     }
 
     /// <summary>
@@ -260,11 +267,40 @@ internal static class EtapesInstanceV2
                 deposees++;
             }
         if (deposees > 0) precisions.Add($"{deposees} édition{(deposees > 1 ? "s" : "")} de décision");
+        foreach (var (role, source, doc) in ecrits.PiecesDecisions) precisions.Add(await PieceDecisionAsync(geste, idDemande, role, source, doc, ct));
         var bilans = new List<EditionsEvenement.Bilan>();
         foreach (var id in ecrits.EvenementsSurvenus)
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct));
         if (bilans.Any(b => b.Editions.Count > 0 || b.NonRepris.Count > 0)) precisions.Add(EditionsEvenement.Message(bilans).TrimEnd('.'));
         return precisions;
+    }
+
+    // fix-ok: ajout, pas un correctif a l'aveugle (lot 60 du plan-0b5d53ce, 14/12/2026) -- cause : EcrivainInstanceJudiciaire.cs:75-76 nommait
+    // « impossible ici » la piece d'une decision neuve ; OPE_SCAN choisit un document oceriser de la base (« Import. », PROC_NUM mode SCAN),
+    // que la file VIDIGED_INDEX_TMP_OCR fait archiver par le batch de RIG v2 (EcrivainSuiviIp.PoserEnAttenteAsync, meme voie que le suivi des IP).
+    /// <summary>
+    /// LA PIECE SCANNEE D'UNE DECISION NEUVE (OPE_PREP_DECISION.DoAfterSauve, :612-627 ; _TraitementDocOcDiffere, :629-647 ;
+    /// VidigedTmpOCR.CreateVidigedTmpOCRFromDecision, JUDICIAIRE\VidigedTmpOCR.cs:90-121) : le PDF en GED et la ligne d'attente du batch,
+    /// numero source de la decision, commentaire « Inst : role - Dec : source - Libelle : role - » (_GetCommentaire(decision), :81-86 ;
+    /// Instance.LibelleEntite = le role, Instance.cs:71) ; puis l'edition de la piece a la place de celle de la decision
+    /// (DoGenererLesDemandesEditions, :496-516 : EMISSION_SIMPLE, libelle « nom du fichier date de creation », non imprimee), repointee sur
+    /// la ligne d'attente (source VIDI_IDX_TMP_OCR, son numero GED : :633-638). Un document non marque OCR, RIG v2 l'archive aussitot dans
+    /// VidiGED (_TraitementDocOcSansOCR, :649-692, service hors de la base) : la V3 le pose dans la meme file, sans OCR, que le batch archive
+    /// tel quel (EcrivainSuiviIp.DocumentScanneAsync, en-tete).
+    /// </summary>
+    private static async Task<string> PieceDecisionAsync(GesteEnCours geste, int idDemande, string role, string numeroSource,
+        EcrivainSuiviIp.DocumentScanne doc, CancellationToken ct)
+    {
+        var (numeroGed, idAttente) = await EcrivainSuiviIp.PoserEnAttenteAsync(geste, doc, "VITOC_NUM_SOURCE_DECISION", numeroSource,
+            $"Inst : {role} - Dec : {numeroSource} - Libelle : {role} - ", ct);
+        var libelle = $"{doc.NomFichier} {(doc.Creation is { } c ? c.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")}".Trim();
+        await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
+            idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
+            {
+                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
+                ["DMNED_LES_NUMEROS"] = role,
+            });
+        return $"pièce scannée n° {doc.Id} jointe à la décision, en attente d'archivage différé{(doc.Ocr ? "" : " sans OCR")} (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
     }
 
     // ------------------------------------------------------------------ 1. LES PARTIES
@@ -1157,8 +1193,28 @@ internal static class EtapesInstanceV2
         var relancer = Coche(s, ChampRelancerEditions);
         if (relancer && cible is null)
             erreurs.Add(Erreur(S, ChampRelancerEditions, "Une décision neuve reçoit ses éditions : « Relancer les éditions » vaut pour une décision existante, par son n°."));
+        // La piece scannee (OPE_SCAN, « Import. » : un document oceriser ; lot 60 du plan-0b5d53ce) : RIG v2 ne l'offre que sur une decision
+        // NEUVE dont le type porte une piece numerisee (RefreshOperationScan, OPE_PREP_DECISION.cs:1069-1079) ; le document se controle comme
+        // au suivi des IP (EcrivainSuiviIp.DocumentScanneAsync : present, PDF, libre, pas deja en attente).
+        EcrivainSuiviIp.DocumentScanne? piece = null;
+        if (s.GetValueOrDefault(ChampPieceDecision, "").Trim() is { Length: > 0 } numeroPiece)
+        {
+            if (cible is not null)
+                erreurs.Add(Erreur(S, ChampPieceDecision, $"La pièce numérisée se joint à une décision neuve (RIG v2 ne propose la numérisation qu'à la création) : laissez « {ChampNumDecision} » vide."));
+            else
+            {
+                var (doc, refusDoc) = await EcrivainSuiviIp.DocumentScanneAsync(geste, numeroPiece, ct);
+                if (doc is null) erreurs.Add(Erreur(S, ChampPieceDecision, refusDoc!));
+                piece = doc;
+            }
+        }
         var recours = await RecoursAsync(geste, i, cible, rang, s, erreurs, ct);
         if (erreurs.Count > n0 || lu is null) return;
+        if (piece is not null && !lu.Piece)
+        {
+            erreurs.Add(Erreur(S, ChampPieceDecision, $"Le type de décision {type} ne porte pas de pièce numérisée (TYPE_DECISION) : RIG v2 n'offre pas la numérisation pour ce type."));
+            return;
+        }
         if (relancer && lu.ParametreEdition.Length == 0)
         {
             erreurs.Add(Erreur(S, ChampRelancerEditions, $"Le type de décision {type} n'a pas d'édition (TYPE_DECISION, paramètre d'édition) : rien à relancer."));
@@ -1224,7 +1280,10 @@ internal static class EtapesInstanceV2
                 ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge, ["DCJDC_ID_GRASS"] = greffier,
             };
             await MettreAJourAsync(g, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", creee.Id, maj, c);
-            e.DecisionsNeuves.Add((type, creee.NumeroSource));
+            // Avec sa piece scannee, la decision n'a pas son edition calculee : la piece la remplace (DoGenererLesDemandesEditions,
+            // OPE_PREP_DECISION.cs:475, :496-516), posee apres la demande (EditionsAsync).
+            if (piece is not null) e.PiecesDecisions.Add((role, creee.NumeroSource, piece));
+            else e.DecisionsNeuves.Add((type, creee.NumeroSource));
             e.Precisions.Add($"décision {type} ajoutée{(datePrevue is null ? "" : $", prévue le {FormeLigne.Date(datePrevue)}")}{(mesureLiee is null ? "" : $", mesure {mesureLiee} jointe")}");
             e.Traces.AddRange(creee.Traces);
         });
@@ -1790,6 +1849,7 @@ internal static class EtapesInstanceV2
                 erreurs.Add(Erreur(S, ChampDateEvenement, "Un événement est survenu (sa « Date ») ou futur (ses dates limites), pas les deux."));
                 return;
             }
+            if (date is not null) plan.SurvenusFactures.Add(code);
             plan.Actions.Add(async (g, e, c) =>
             {
                 if (date is { } d)
@@ -1813,6 +1873,7 @@ internal static class EtapesInstanceV2
         if (!cible.Survenu && date is { } passage)
         {
             // Un futur passe en survenu (PasserEnSurvenuEveProFutur), avec le futur lie que son code porte.
+            plan.SurvenusFactures.Add(cible.Code);
             plan.Actions.Add(async (g, e, c) =>
             {
                 var source = cible.Source.Length > 0 ? cible.Source : Guid.NewGuid().ToString().ToUpperInvariant();

@@ -48,6 +48,12 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     // quand la fiche les laisse modifier (lot 16 du plan-0b5d53ce).
                     Champ.Texte("Acte de saisine"), Champ.Date("Date de l'acte").Requis(), Champ.Date("Saisine tribunal").Requis(), Champ.Date("Enrôlement"),
                     Champ.Texte("Délivrance de l'acte de saisine"), Champ.Case("IP Européenne"), Champ.Zone("Note sur l'affaire")),
+                // L'etape « Tribunal digital » de MJUD (ETP_TRIBUNAL_DIGITAL, mode MJUD_TRIDIG, PROC_MJUD.cs:55-60, :92-102 ; titres
+                // d'OPE_TRIBUNAL_DIGITAL.Designer.cs:107-273) : lue et ecrite par Serveur/Socle/EcransGeneres/EtapesMjudV2.cs, partie 3 (lot 60 du
+                // plan-0b5d53ce, 15/12/2026). fix-ok: ajout, pas un correctif a l'aveugle -- cause : le Tribunal digital etait NON REPRIS (lot 42).
+                Marche("Tribunal digital", "Une opposition à injonction de payer reçue du tribunal digital (« à traiter » dans le tableau) : son numéro de demande, puis Accepter (par défaut) ou Refuser. Refuser exige le motif du rejet et le numéro de dossier (15 caractères au plus ; la référence, 30) et n'enregistre rien d'autre ; le type de rejet est REFUS_GREFFE, le seul de RIG v2, posé d'office. Accepter fait survenir l'opposition attendue de l'IP à la date d'arrivée et enregistre les autres étapes sur la demande du tribunal. La réponse est posée pour le flux Tribunal digital de RIG v2, qui l'envoie ; ses retours s'affichent ici.", false,
+                    Champ.Tableau("Formalités du tribunal digital"), "Demande Tribunal digital", Champ.Liste("Réponse", "Accepter", "Refuser"),
+                    Champ.Zone("Motif du rejet"), "Numéro Dossier", "Référence Dossier"),
                 // Les six sous-listes de l'instance (lot 42 du plan-0b5d53ce, 09/12/2026) : saisissables, une a la fois (n° vide = ajouter, son n° =
                 // modifier, case cochee = supprimer), ecrites par Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs (titres et obligatoires des
                 // etapes RIG v2 : OPE_PARTIE, OPE_APP_AFFAIRE_AUDIENCE, OPE_PREP_DECISION, OPE_CHEF_DEMANDE, OPE_CALENDRIER, OPE_EVENEMENT).
@@ -62,9 +68,9 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                 Marche("Appels d'affaire", "Dernier appel passé, prochain appel et liste complète. Un prochain appel se prend à une audience existante : date, chambre, type de classement (l'heure si la chambre a plusieurs audiences ce jour-là). Un appel futur sans résultat se supprime par son n°.", false,
                     Champ.Date("Dernier appel"), Champ.Date("Prochain appel"), Champ.Tableau("Liste des appels"), "N° de l'appel", Champ.Date("Date d'audience"),
                     "Chambre", "Heure", "Type de classement", "Heure d'appel", Champ.Zone("Commentaire pour l'audience"), Champ.Case("Supprimer l'appel")),
-                Marche("Décision judiciaire", "Une décision à la fois : son type (de la liste du code affaire), sa date prévue, son sens général. Une décision neuve reçoit les valeurs de son type, sa mesure liée et son édition. Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision existante par son n° (contrôles du type de recours, événement qu'il crée).", false,
+                Marche("Décision judiciaire", "Une décision à la fois : son type (de la liste du code affaire), sa date prévue, son sens général. Une décision neuve reçoit les valeurs de son type, sa mesure liée et son édition ; si son type porte une pièce numérisée, « Pièce numérisée » prend le n° d'un document numérisé de la base (PDF), qui part à l'archivage différé et remplace l'édition. Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision existante par son n° (contrôles du type de recours, événement qu'il crée).", false,
                     Champ.Tableau("Décisions judiciaires"), Champ.Tableau("Voies de recours"), "N° de la décision", "Type de décision",
-                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", Champ.Case("Relancer les éditions"), "Type de recours",
+                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", Champ.Case("Relancer les éditions"), "Pièce numérisée", "Type de recours",
                     "Juridiction extérieure", "Qualifiant juridiction", "Code de l'acte du recours", Champ.Date("Date de l'acte du recours"),
                     "Auteur de l'acte", "Texte sur l'acte", Champ.Date("Réception du recours"), Champ.Date("Envoi du recours"),
                     Champ.Date("Décision du recours"), "Sens général du recours", Champ.Zone("Texte sur le recours"), Champ.Case("Supprimer la décision")),

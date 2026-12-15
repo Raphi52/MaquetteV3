@@ -6,13 +6,13 @@
 # depuis 2025 : 2 305 demandes MJUD validées ont une facture. Données : l'instance 1200001 (Jeux/PROC_MJUD.sql, saisine au 15/01/2026 par
 # Jeux/PROC_MJUD.gestes bloc 8), EXORD et sa composition (PROC_MESIN.sql), le client en compte L3CPT (PROC_DCA.sql).
 
-# 1. Le client saisi sans article : une instance n'en calcule aucun, « Articles » en rouge, rien n'est écrit. Jumeau : bloc 2.
+# 1. Le client saisi sans article ni événement qui en porte : « Articles » en rouge, rien n'est écrit. Jumeau : bloc 2 (lot 60 : blocs 60-1 et 60-2).
 geste: Enregistrer
 ids: 1200001
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-message: « Facturation › Articles » : une instance ne calcule aucun article : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
-erreur: Facturation › Articles = une instance ne calcule aucun article : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
+message: « Facturation › Articles » : une instance ne calcule d'articles que pour un événement survenu qui en porte : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
+erreur: Facturation › Articles = une instance ne calcule d'articles que pour un événement survenu qui en porte : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
 ---
 # 2. EXORD tarifé à la saisine de l'instance (15/01/2026 : Instance.DateReferenceFacturation, Instance.cs:408-415) devient 24-EXORD
 #    (ARTICLE_CORRESP de PROC_MESIN.sql : 26-EXORD ne vaut qu'à partir du 02/03/2026), absent des tarifs du banc : « Articles » en rouge,
@@ -609,3 +609,148 @@ resultat: fait
 contient: reprise et validée (réponse reçue le 05/12/2026, motifs survenus)
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END, '|', (SELECT STRING_AGG(ISNULL(CONVERT(varchar(8), dt.EVATDT_DATE_RECEPTION, 112), 'sans'), ',') WITHIN GROUP (ORDER BY dt.EVATDT_ID_EVATDT) FROM v2.EVENEMENT_ATTENDU_DETAIL AS dt WHERE dt.EVATDT_ID_EVNAT = ea.EVNAT_ID_EVNAT), '|', (SELECT SUM(CONVERT(int, m.MTFEV_ETAT_SURVENU)) FROM v2.MOTIF_EVENEMENT AS m WHERE m.MTFEV_ID_EVNAT = ea.EVNAT_ID_EVNAT)) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_ATTENDU AS ea ON ea.EVNAT_ID_DMND = d.DMND_ID_DMND AND ea.EVNAT_TYPE_EVENEMENT = 'JURECLAM' WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' => V|validee|20261201,20261205|2
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE dd.DSSDM_CODE_SEQUENCEUR = '2J' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1200001' AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N')) => 0
+---
+# LOT 60 DU PLAN-0B5D53CE (15/12/2026) : ce que le lot 42 laissait (EcrivainInstanceJudiciaire.cs, en-tête). Données : Jeux/Apres/PROC_MJUD.sql.
+# LES ARTICLES D'UN ÉVÉNEMENT RENDU SURVENU (OPE_EVENEMENT.DoGenererLesArticles, :1780-1793 ; RefreshProcessusFacturation_FromArticlesReels,
+# :879-896 : des articles ouvrent la facture de MJUD) -- CEP_ARTICLE « I » du code (FacturationV2.ArticlesEvenementAsync).
+# 60-1. EV60X porte 24-EXORD, absent des tarifs : CreateArticles l'écarte, l'événement n'apporte rien ; le client saisi demande une facture sans
+#       article : « Articles » en rouge, rien n'est écrit (ni l'événement). Jumeau : 60-2.
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV60X
+valeur: Événements › Date = 2026-12-01
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Facturation › Articles = une instance ne calcule d'articles que pour un événement survenu qui en porte : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV60X' => 0
+---
+# 60-2. EV60 survenu le 01/12/2026 : son article 26-23 est facturé au client L3CPT sans être saisi, tarifé à la saisine (bloc 3), sur la demande
+#       MJUD de l'événement.
+geste: Enregistrer
+ids: 1200001
+valeur: Événements › Code évènement de procédure = EV60
+valeur: Événements › Date = 2026-12-01
+valeur: Facturation › Client à facturer = L3CPT
+resultat: fait
+contient: événement EV60 du 01/12/2026 ajouté ; demande D{QUANTIEME}
+contient: pour le client L3CPT, articles 26-23.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV60' AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20261201' => 1
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND d.DMND_FACTURE = 1 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND a.ARTUT_CODE_ARTICLE = '26-23' => 2
+---
+# LA PIÈCE SCANNÉE D'UNE DÉCISION NEUVE (OPE_SCAN, « Import. » : un document océrisé ; OPE_PREP_DECISION._TraitementDocOcDiffere, :629-647 ;
+# VidigedTmpOCR.CreateVidigedTmpOCRFromDecision, :90-121).
+# 60-3. Un n° de document que la base n'a pas : « Pièce numérisée » en rouge, rien n'est écrit. Jumeau : 60-5.
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › Type de décision = JGP60
+valeur: Décision judiciaire › Date prévue = 2099-07-15
+valeur: Décision judiciaire › Pièce numérisée = 1269999
+resultat: refuse
+erreur: Décision judiciaire › Pièce numérisée = Aucun document océrisé ne porte le n° 1269999 dans la base du greffe.
+---
+# 60-4. Une pièce sur une décision dont le type n'en porte pas (JGT42 : R_TYPEDECISI_AVEC_PIECE_NUMERISE vide ; RefreshOperationScan,
+#       OPE_PREP_DECISION.cs:1069-1079 masque la numérisation) : en rouge. Jumeau : 60-5.
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › Type de décision = JGT42
+valeur: Décision judiciaire › Date prévue = 2099-07-15
+valeur: Décision judiciaire › Pièce numérisée = 1260011
+resultat: refuse
+erreur: Décision judiciaire › Pièce numérisée = Le type de décision JGT42 ne porte pas de pièce numérisée (TYPE_DECISION) : RIG v2 n'offre pas la numérisation pour ce type.
+---
+# 60-5. La décision JGP60 et sa pièce 1260011 : la décision marquée « avec pièce numérisée » (nature et déposant de son type), le PDF en GED,
+#       la ligne d'attente du batch au numéro source de la décision, OCR (le tag du document), commentaire « Inst : rôle - Dec : source -
+#       Libelle : rôle - » ; l'édition de la pièce, non imprimée, à la place de celle de la décision, repointée sur la file.
+geste: Enregistrer
+ids: 1200001
+valeur: Décision judiciaire › Type de décision = JGP60
+valeur: Décision judiciaire › Date prévue = 2099-07-15
+valeur: Décision judiciaire › Pièce numérisée = 1260011
+resultat: fait
+contient: décision JGP60 ajoutée, prévue le 15/07/2099
+contient: pièce scannée n° 1260011 jointe à la décision, en attente d'archivage différé (VIDIGED_INDEX_TMP_OCR n°
+controle: SELECT CONCAT(d.DCJDC_AVEC_PIECE_NUMERISE, '|', d.DCJDC_NATURE_DOC_GED, '|', d.DCJDC_TYPE_DEPOSANT_GED, '|', CONVERT(varchar(1), v.VITOC_OCR), '|', CASE WHEN v.VITOC_COMMENTAIRE = CONCAT('Inst : 2026J12001 - Dec : ', d.DCJDC_NUMERO_SOURCE, ' - Libelle : 2026J12001 - ') THEN 'commentaire' ELSE v.VITOC_COMMENTAIRE END, '|', CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN 'sans GED' ELSE 'GED' END) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.VIDIGED_INDEX_TMP_OCR AS v ON v.VITOC_NUM_SOURCE_DECISION = d.DCJDC_NUMERO_SOURCE LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = v.VITOC_NUM_DOCUMENT_GED_RIG WHERE d.DCJDC_ID_INSTN = 1200001 AND d.DCJDC_TYPE_DECISION = 'JGP60' AND v.VITOC_ID_DOC_OCR = 1260011 => 1|JGT|AUTRE|1|commentaire|GED
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.VIDIGED_INDEX_TMP_OCR AS v ON CONVERT(varchar(20), v.VITOC_ID_VITOC) = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_CODE_ENTITE_SOURCE = 'VIDI_IDX_TMP_OCR' AND v.VITOC_ID_DOC_OCR = 1260011 AND e.DMNED_NUM_DOCUMENT_EDITION = v.VITOC_NUM_DOCUMENT_GED_RIG AND e.DMNED_IMPRESSION = 0 => 1
+---
+# LE TRIBUNAL DIGITAL (ETP_TRIBUNAL_DIGITAL, mode MJUD_TRIDIG : OPE_TRIBUNAL_DIGITAL DoVerifier :1107-1216, ValidationSauver :1251-1279).
+# 60-6. Un numéro de demande sans opposition en attente : en rouge. Jumeau : 60-11.
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626999999
+resultat: refuse
+erreur: Tribunal digital › Demande Tribunal digital = Aucune opposition reçue du tribunal digital en attente ne porte le numéro de demande « D2626999999 » (demande MJUD_TRIDIG et sa formalité non traitée).
+---
+# 60-7. L'opposition d'une autre instance (1200002, affaire 2026R12002) : PROC_MJUD.cs:92-96 l'ouvre sur SON instance : en rouge. Jumeau : 60-11.
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000033
+resultat: refuse
+erreur: Tribunal digital › Demande Tribunal digital = La formalité de la demande D2626000033 porte sur une autre instance (affaire « 2026R12002 ») : ouvrez-la sur celle-ci.
+---
+# 60-8. « Refuser » sans motif ni numéro de dossier (MetierObligatoire, OPE_TRIBUNAL_DIGITAL.Designer.cs:179, :201) : les deux en rouge.
+#       Jumeau : 60-9.
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000032
+valeur: Tribunal digital › Réponse = Refuser
+resultat: refuse
+erreur: Tribunal digital › Motif du rejet = « Motif du rejet » est obligatoire.
+erreur: Tribunal digital › Numéro Dossier = « Numéro Dossier » est obligatoire.
+---
+# 60-8 bis. Un refus avec une autre étape : RIG v2 masque les autres étapes au refus (:646-664) et ne sauve pas l'instance (:1239-1245) : en rouge.
+#       Jumeau : 60-9.
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000032
+valeur: Tribunal digital › Réponse = Refuser
+valeur: Tribunal digital › Motif du rejet = Opposition hors délai du banc
+valeur: Tribunal digital › Numéro Dossier = 26IP900032
+valeur: Note sur l'instance › Texte de la note = Note avec le refus
+resultat: refuse
+erreur: Tribunal digital › Réponse = Un refus au tribunal digital n'enregistre que la demande et la formalité : RIG v2 masque les autres étapes. Videz-les, ou acceptez.
+---
+# 60-9. Le refus : la formalité traitée (état demat 2, R, REFUS_GREFFE, le motif, la date, l'instance) que le flux de RIG v2 relit ; la demande
+#       close O, son nom suivi du rejet (« - REJET - Num Dossier : n - Ref dossier : r », comme D2114701404 de RIG_DEV), son indicatif, sa date de
+#       validation. L'opposition attendue reste future (rien d'autre n'est enregistré).
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000032
+valeur: Tribunal digital › Réponse = Refuser
+valeur: Tribunal digital › Motif du rejet = Opposition hors délai du banc
+valeur: Tribunal digital › Numéro Dossier = 26IP900032
+valeur: Tribunal digital › Référence Dossier = REF-BANC
+resultat: fait
+contient: Instance 2026J12001 : opposition reçue du tribunal digital (demande D2626000032) refusée ; le flux Tribunal digital de RIG v2 envoie la réponse ; demande D2626000032 close sans suite (O).
+controle: SELECT CONCAT(DTDCREFO_ETAT_DEMAT, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', DTDCREFO_TYPE_REJET, '|', DTDCREFO_MOTIF_REJET, '|', CASE WHEN DTDCREFO_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END, '|', DTDCREFO_ID_INSTN) FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = 1260042 => 2|R|REFUS_GREFFE|Opposition hors délai du banc|date|1200001
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NOM, '|', DMND_NUM_INDICATIF, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1260032 => O|TD Opposition en injonction de payer : 900032 - BANC - REJET - Num Dossier : 26IP900032 - Ref dossier : REF-BANC|2026J12001|validee
+controle: SELECT CONCAT(EVNPR_SURVENU, '|', ISNULL(INSTN_DEMAT_ORIGINE, 'sans origine')) FROM v2.EVENEMENT_PROCEDURE JOIN v2.INSTANCE ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE EVNPR_ID_EVNPR = 1260061 => 0|sans origine
+---
+# 60-10. « Accepter » avec un motif de rejet (masqué à l'acceptation, :616-623) : en rouge. Jumeau : 60-11.
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000031
+valeur: Tribunal digital › Réponse = Accepter
+valeur: Tribunal digital › Motif du rejet = Motif inutile
+resultat: refuse
+erreur: Tribunal digital › Motif du rejet = « Motif du rejet » se saisit pour un refus : RIG v2 le masque quand la formalité est acceptée.
+---
+# 60-11. L'acceptation (la réponse par défaut, :100-103) : l'opposition IOIP attendue survient à l'arrivée de la formalité (10/12/2026) et son
+#        futur IPAROPOS suit ; la demande MJUD_TRIDIG est validée, nommée « nom des parties + son nom » (D2208400667 de RIG_DEV), son dossier 2J ;
+#        la formalité traitée A ; l'instance d'origine TRIDIG (DoInitZoneSaisie, :127-129).
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000031
+resultat: fait
+contient: opposition IOIP survenue le 10/12/2026
+contient: opposition reçue du tribunal digital (demande D2626000031) acceptée ; le flux Tribunal digital de RIG v2 envoie la réponse ; demande D2626000031 validée
+controle: SELECT CONCAT(DTDCREFO_ETAT_DEMAT, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', ISNULL(DTDCREFO_TYPE_REJET, 'sans rejet'), '|', CASE WHEN DTDCREFO_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END, '|', DTDCREFO_ID_INSTN) FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = 1260041 => 2|A|sans rejet|date|1200001
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CASE WHEN DMND_NOM LIKE '_% TD Opposition en injonction de payer : 900031 - BANC' THEN 'parties + nom' ELSE DMND_NOM END, '|', DMND_NUM_INDICATIF, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1260031 => V|parties + nom|2026J12001|validee
+controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = 1260031 AND DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200001' => 1
+controle: SELECT CONCAT(e.EVNPR_SURVENU, '|', CONVERT(char(8), e.EVNPR_DATE, 112), '|', (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS f WHERE f.EVNPR_ID_INSTN = 1200001 AND f.EVNPR_CODE_EVE_PRO = 'IPAROPOS' AND ISNULL(f.EVNPR_SURVENU, 0) = 0), '|', i.INSTN_DEMAT_ORIGINE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE e.EVNPR_ID_EVNPR = 1260061 => 1|20261210|1|TRIDIG
+---
+# 60-12. La même demande, déjà traitée : plus en attente, en rouge (le flux ne la rouvre pas).
+geste: Enregistrer
+ids: 1200001
+valeur: Tribunal digital › Demande Tribunal digital = D2626000031
+resultat: refuse
+erreur: Tribunal digital › Demande Tribunal digital = Aucune opposition reçue du tribunal digital en attente ne porte le numéro de demande « D2626000031 » (demande MJUD_TRIDIG et sa formalité non traitée).

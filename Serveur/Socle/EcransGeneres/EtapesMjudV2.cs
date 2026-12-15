@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -550,5 +552,296 @@ internal static class EtapesMjudV2
         if (demande is null) return (null, refus);
         await CreationV2.LigneRapportAsync(geste, reprise.Id, "N", ct);
         return (new SauvegardeInstanceV2.DemandeValidee(demande.Id, demande.Numero, demande.IdAffaire == 0 ? null : demande.IdAffaire), null);
+    }
+
+    // =============================================================================================== 3. LE TRIBUNAL DIGITAL (lot 60)
+    // fix-ok: ajout, pas un correctif a l'aveugle (lot 60 du plan-0b5d53ce, 14/12/2026) -- cause : EcrivainInstanceJudiciaire.cs:71-72 nommait le
+    // Tribunal digital NON REPRIS (« aucun ecran V3 ne liste ces formalites ») ; la formalite se designe ici par le numero de sa demande, comme
+    // la requete IPE_TRIDIG de l'injonction (EcrivainInjonctionsDePayer, champ « Demande Tribunal digital »).
+
+    /// <summary>L'etape « Tribunal digital » de MJUD (ETP_TRIBUNAL_DIGITAL, PROC_MJUD.cs:55-60, :92-102) et ses champs, aux titres de
+    /// RIG v2 (OPE_TRIBUNAL_DIGITAL.Designer.cs:156-273) ; reponses et type de rejet : ceux de l'injonction (EcrivainInjonctionsDePayer).</summary>
+    internal const string EtapeTribunalDigital = "Tribunal digital";
+    internal const string ChampDemandeTribunalDigital = "Demande Tribunal digital", ChampReponseTribunal = "Réponse",
+                          ChampMotifRejet = "Motif du rejet", ChampNumeroDossierRejet = "Numéro Dossier", ChampReferenceDossierRejet = "Référence Dossier";
+
+    /// <summary>Les cles de l'etape, que l'ecrivain lit ici et nulle part ailleurs.</summary>
+    internal static readonly string[] SaisiesTribunalDigital =
+        [.. new[] { ChampDemandeTribunalDigital, ChampReponseTribunal, ChampMotifRejet, ChampNumeroDossierRejet, ChampReferenceDossierRejet }
+            .Select(c => GesteEcran.Cle(EtapeTribunalDigital, c))];
+
+    /// <summary>Le code processus de la demande que le flux du Tribunal digital pose pour une opposition a injonction de payer
+    /// (FluxGeneriqueJud._IntegrationCREFO, Edi\DLL\EdiMetier\EdiFluxGeneriqueJud\FluxGeneriques\FluxGeneriqueJud.cs:191-193).</summary>
+    internal const string CodeTribunalDigital = "MJUD_TRIDIG";
+
+    /// <summary>Les codes de l'evenement de reception d'une opposition a IP (TypeEvenement.IPReceptionOpposition, EvenementProcedure.cs:618-620).</summary>
+    private static readonly string[] CodesOpposition = ["IOIP", "IPOPOS"];
+
+    /// <summary>La formalite recue (DEMAT_TRIBUNAL_DIGITAL_CREFO) et sa demande MJUD_TRIDIG ; l'opposition attendue de l'IP, s'il y en a une.</summary>
+    internal sealed record ReponseTribunal(int IdFormalite, int IdDemande, string Numero, string Nom, DateTime Arrivee, bool Refus, string? Motif,
+                                           string NumeroDossier, string ReferenceDossier, (int Id, string Code, string Source, bool Expire)? Opposition,
+                                           int NbOppositions);
+
+    private static string Saisie(GesteEnCours geste, string champ) => (geste.Valeur(EtapeTribunalDigital, champ) ?? "").Trim();
+
+    /// <summary>
+    /// LA REPONSE AU TRIBUNAL DIGITAL, controlee champ par champ avant toute ecriture (OPE_TRIBUNAL_DIGITAL.OnProcessusEventBeforeChild,
+    /// DoVerifier, :1107-1216) ; null sans saisie de l'etape :
+    ///   - la demande : une MJUD_TRIDIG qualifiee (l'etat que le flux lui donne, Demande.Cloturer(Qualifiee), FluxGeneriqueJud.cs:353-358),
+    ///     en attente, en cours ou interrompue, dont la formalite n'est pas encore traitee
+    ///     (DTDCREFO_ETAT_TRAITEMENT_RIG vide) et porte sur CETTE instance (DematTriDigCREFO.Instance : DTDCREFO_ID_INSTN, que le flux pose
+    ///     d'apres le numero d'affaire, FluxGeneriqueJud.cs:220-222 ; PROC_MJUD.cs:92-96 ouvre l'instance de la formalite) ;
+    ///   - la reponse : « Accepter » (par defaut, OPE_TRIBUNAL_DIGITAL.cs:100-103) ou « Refuser » ;
+    ///   - un refus : le motif (obligatoire, Designer :179) et le numero de dossier (obligatoire, 15 caracteres, :200-201), la reference
+    ///     (30 caracteres, :189) ; le type de rejet est le seul de RIG v2, pose d'office (ULT_TRIDIG_TYPE_REJET.cs:15-20). Un refus n'enregistre
+    ///     que la demande et la formalite (les autres etapes masquees, :646-664 ; l'instance non sauvee, DoPreparerSauvegarde :1239-1245) ;
+    ///   - une acceptation : ni motif ni dossier de rejet (masques, :616-623) ; l'opposition attendue ou expiree de l'IP (IOIP, IPOPOS) passe
+    ///     survenue a la date d'arrivee de la formalite (ETP_TRIBUNAL_DIGITAL.cs:89-117 : la premiere ; aucune ou plusieurs, RIG v2 previent).
+    /// </summary>
+    internal static async Task<(ReponseTribunal? Reponse, IReadOnlyList<ChampEnErreur> Erreurs)> PreparerTribunalAsync(GesteEnCours geste, InstanceMjud i,
+        CancellationToken ct)
+    {
+        const string e = EtapeTribunalDigital;
+        var erreurs = new List<ChampEnErreur>();
+        var numero = Saisie(geste, ChampDemandeTribunalDigital);
+        var reponse = Saisie(geste, ChampReponseTribunal);
+        var motif = Saisie(geste, ChampMotifRejet);
+        var dossier = Saisie(geste, ChampNumeroDossierRejet);
+        var reference = Saisie(geste, ChampReferenceDossierRejet);
+        if (numero.Length == 0)
+        {
+            var autre = new[] { (ChampReponseTribunal, reponse), (ChampMotifRejet, motif), (ChampNumeroDossierRejet, dossier), (ChampReferenceDossierRejet, reference) }
+                .FirstOrDefault(c => c.Item2.Length > 0);
+            if (autre.Item1 is not null)
+                erreurs.Add(IssueGeste.Champ(e, autre.Item1, $"La réponse au tribunal digital se donne pour une formalité reçue : saisir « {e} › {ChampDemandeTribunalDigital} »."));
+            return (null, erreurs);
+        }
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO", ct))
+        {
+            erreurs.Add(IssueGeste.Champ(e, ChampDemandeTribunalDigital, "La table des formalités du tribunal digital (DEMAT_TRIBUNAL_DIGITAL_CREFO) est absente de la base du greffe."));
+            return (null, erreurs);
+        }
+        (int IdFormalite, int IdDemande, string Numero, string Nom, DateTime Arrivee, int? Instance, string Affaire)? f = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) f.DTDCREFO_ID_DTDCREFO, d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, ISNULL(d.DMND_NOM, '') AS Nom, f.DTDCREFO_DATE_CREATION,
+                   f.DTDCREFO_ID_INSTN, ISNULL(f.DTDCREFO_NUM_AFFAIRE, '') AS Affaire
+            FROM v2.DEMANDE AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.DMND_ID_DMND
+            WHERE d.DMND_NUM_DEMANDE = @n AND d.DMND_CODE_PROSS = @code AND d.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'C')
+                  AND NULLIF(LTRIM(RTRIM(f.DTDCREFO_ETAT_TRAITEMENT_RIG)), '') IS NULL
+            ORDER BY f.DTDCREFO_ID_DTDCREFO DESC
+            """, ct, new SqlParameter("@n", numero), new SqlParameter("@code", CodeTribunalDigital)))
+            if (await r.ReadAsync(ct))
+                f = (r.GetInt32(0), r.GetInt32(1), FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), FormeLigne.Texte(r, "Nom"),
+                     FormeLigne.DateDe(r, "DTDCREFO_DATE_CREATION") ?? geste.Maintenant, r.IsDBNull(5) ? null : r.GetInt32(5), FormeLigne.Texte(r, "Affaire").Trim());
+        if (f is not { } formalite)
+        {
+            erreurs.Add(IssueGeste.Champ(e, ChampDemandeTribunalDigital,
+                $"Aucune opposition reçue du tribunal digital en attente ne porte le numéro de demande « {numero} » (demande {CodeTribunalDigital} et sa formalité non traitée)."));
+            return (null, erreurs);
+        }
+        if (formalite.Instance != i.Id)
+        {
+            erreurs.Add(IssueGeste.Champ(e, ChampDemandeTribunalDigital, formalite.Instance is null
+                ? $"La formalité de la demande {formalite.Numero} n'est rattachée à aucune instance (affaire « {formalite.Affaire} » introuvable à son arrivée) : RIG v2 ne l'ouvre pas sur une instance."
+                : $"La formalité de la demande {formalite.Numero} porte sur une autre instance (affaire « {formalite.Affaire} ») : ouvrez-la sur celle-ci."));
+            return (null, erreurs);
+        }
+        if (reponse.Length > 0 && reponse != EcrivainInjonctionsDePayer.Accepter && reponse != EcrivainInjonctionsDePayer.Refuser)
+            erreurs.Add(IssueGeste.Champ(e, ChampReponseTribunal, $"« {EcrivainInjonctionsDePayer.Accepter} » ou « {EcrivainInjonctionsDePayer.Refuser} » attendu."));
+        var refus = reponse == EcrivainInjonctionsDePayer.Refuser;
+        if (refus)
+        {
+            if (motif.Length == 0) erreurs.Add(IssueGeste.Champ(e, ChampMotifRejet, CreationV2.Obligatoire(ChampMotifRejet)));
+            if (dossier.Length == 0) erreurs.Add(IssueGeste.Champ(e, ChampNumeroDossierRejet, CreationV2.Obligatoire(ChampNumeroDossierRejet)));
+            else if (dossier.Length > 15) erreurs.Add(IssueGeste.Champ(e, ChampNumeroDossierRejet, $"« {ChampNumeroDossierRejet} » : 15 caractères au plus ({dossier.Length} saisis)."));
+            if (reference.Length > 30) erreurs.Add(IssueGeste.Champ(e, ChampReferenceDossierRejet, $"« {ChampReferenceDossierRejet} » : 30 caractères au plus ({reference.Length} saisis)."));
+        }
+        else
+            foreach (var (champ, valeur) in new[] { (ChampMotifRejet, motif), (ChampNumeroDossierRejet, dossier), (ChampReferenceDossierRejet, reference) })
+                if (valeur.Length > 0)
+                    erreurs.Add(IssueGeste.Champ(e, champ, $"« {champ} » se saisit pour un refus : RIG v2 le masque quand la formalité est acceptée."));
+        if (erreurs.Count > 0) return (null, erreurs);
+
+        // L'opposition attendue ou expiree, non survenue, de l'IP (la premiere, dans l'ordre des evenements futurs de l'instance).
+        var oppositions = new List<(int Id, string Code, string Source, bool Expire)>();
+        if (!refus)
+        {
+            var col = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
+            await using var r = await geste.LireAsync($"""
+                SELECT EVNPR_ID_EVNPR, RTRIM(EVNPR_CODE_EVE_PRO), {(col.Contains("EVNPR_NUMERO_SOURCE") ? "ISNULL(EVNPR_NUMERO_SOURCE, '')" : "''")},
+                       {(col.Contains("EVNPR_DELAI_EXPIRE") ? "CONVERT(bit, ISNULL(EVNPR_DELAI_EXPIRE, 0))" : "CONVERT(bit, 0)")}
+                FROM v2.EVENEMENT_PROCEDURE
+                WHERE EVNPR_ID_INSTN = @i AND ISNULL(EVNPR_SURVENU, 0) = 0 AND RTRIM(EVNPR_CODE_EVE_PRO) IN ('{string.Join("', '", CodesOpposition)}')
+                ORDER BY EVNPR_NUM_ORDRE, EVNPR_ID_EVNPR
+                """, ct, new SqlParameter("@i", i.Id));
+            while (await r.ReadAsync(ct)) oppositions.Add((r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)));
+        }
+        return (new ReponseTribunal(formalite.IdFormalite, formalite.IdDemande, formalite.Numero, formalite.Nom, formalite.Arrivee, refus,
+                                    refus ? motif : null, dossier, reference, oppositions.Count > 0 ? oppositions[0] : null, oppositions.Count), erreurs);
+    }
+
+    /// <summary>
+    /// L'opposition passee survenue a l'arrivee de la formalite (ETP_TRIBUNAL_DIGITAL.cs:89-117 : son expiration retiree, sa date, survenue),
+    /// avec le futur lie que son code porte (« sinon les EP futurs ne se creent pas », :101) : une action du plan de l'instance, pour que ses
+    /// editions et ses articles suivent comme ceux d'un evenement survenu de l'ecran (EtapesInstanceV2).
+    /// </summary>
+    internal static void OppositionSurvenue(EtapesInstanceV2.Plan plan, InstanceMjud i, ReponseTribunal t)
+    {
+        if (t.Refus || t.Opposition is not { } o) return;
+        plan.SurvenusFactures.Add(o.Code);
+        plan.Actions.Add(async (g, ecrits, c) =>
+        {
+            if (o.Expire) await g.EcrireAsync("UPDATE v2.EVENEMENT_PROCEDURE SET EVNPR_DELAI_EXPIRE = 0 WHERE EVNPR_ID_EVNPR = @id", c, new SqlParameter("@id", o.Id));
+            var source = o.Source.Length > 0 ? o.Source : Guid.NewGuid().ToString().ToUpperInvariant();
+            var futur = await EvenementsProcedureV2.PasserEnSurvenuAsync(g, o.Id, i.Id, o.Code, source, t.Arrivee, creerFutur: true, c);
+            ecrits.EvenementsSurvenus.Add(o.Id);
+            ecrits.Precisions.Add($"opposition {o.Code} survenue le {FormeLigne.Date(t.Arrivee)}{(futur is null ? "" : $", futur {futur.Value.Code} créé")}");
+            ecrits.Traces.Add(new("affaire", $"l'événement {o.Code} de l'instance {i.Role}", o.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                new { Code = o.Code, Survenu = false, Expire = o.Expire }, new { Code = o.Code, Survenu = true, Date = FormeLigne.DateFiche(t.Arrivee), Futur = futur?.Code }));
+        });
+    }
+
+    /// <summary>
+    /// LA DEMANDE ET LA FORMALITE TRAITEES (OPE_TRIBUNAL_DIGITAL ValidationSauver, :1251-1279 ; Instance.Lock a l'ouverture, PROC_MJUD.cs:125-133) :
+    /// la demande MJUD_TRIDIG reprise (DepotsRcsV2.ReprendreDemandeAsync), sur l'affaire de l'instance avec une arrivee AUT neuve
+    /// (OPE_INSTANCE.cs:254-262 ; CreationV2.EnregistrerDemandeAsync), « V » acceptee -- nommee
+    /// « nom des parties + son nom » -- ou « O » refusee -- son nom suivi de « - REJET - Num Dossier : n[ - Ref dossier : r] » --, son
+    /// indicatif (le role), ses numeros (« role repertoire »), son dossier 2J, sa date de validation ; la formalite : etat demat « 2 »,
+    /// date et etat de traitement (A ou R), type et motif du rejet, l'instance ; acceptee, l'origine demat TRIDIG de l'instance
+    /// (DoInitZoneSaisie, :127-129). La V3 n'appelle pas le tribunal digital : le flux EDI TRID de RIG v2 relit la formalite traitee et repond.
+    /// </summary>
+    internal static async Task<(SauvegardeInstanceV2.DemandeValidee? Demande, string? Refus, List<TraceGeste> Traces)> EcrireTribunalAsync(GesteEnCours geste,
+        InstanceMjud i, ReponseTribunal t, CancellationToken ct)
+    {
+        var traces = new List<TraceGeste>();
+        var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, t.IdDemande, t.Refus ? "O" : "V", ct);
+        if (demande is null) return (null, refusDemande, traces);
+        string rep;
+        await using (var r = await geste.LireAsync("SELECT ISNULL(INSTN_NUM_REP_GENERAL, '') FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id)))
+            rep = await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
+        var nom = t.Refus
+            ? $"{t.Nom} - REJET - Num Dossier : {t.NumeroDossier}{(t.ReferenceDossier.Length > 0 ? $" - Ref dossier : {t.ReferenceDossier}" : "")}"
+            : $"{await SauvegardeInstanceV2.NomDesPartiesAsync(geste, i.Id, ct)} {t.Nom}";
+        await CreationV2.RattacherAsync(geste, demande, nom.Trim(), i.Role, $"{i.Role} {rep}".Trim(), VerrouDemandeV2.SequenceurInstance,
+            i.Id.ToString(CultureInfo.InvariantCulture), ct);
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_DATE_VALIDATION"))
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m WHERE DMND_ID_DMND = @d", ct,
+                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
+        // L'instance chargee rattache la demande a SON affaire et lui cree une arrivee (OPE_INSTANCE.cs:254-262 : DMND_ID_AFFRE = INSTN_ID_AFFRE,
+        // Arrivee.CreateArrivee hors creation d'affaire), acceptee ou refusee : RIG_DEV, D2114600652 (refusee) et D2208400667 (acceptee) sont sur
+        // l'affaire de leur IP (4291740, 4510952), leur arrivee AUT datee du traitement (A2114600845, A2208700160). L'arrivee, la ligne du rapport
+        // general et le verrou de l'affaire : le socle (CreationV2.EnregistrerDemandeAsync) ; aucune categorie pour MJUD_TRIDIG (RIG_DEV : vide).
+        var idAffaire = demande.IdAffaire == 0 ? (int?)null : demande.IdAffaire;
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_ID_AFFRE")
+            && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_ID_AFFRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id)) is int affaireInstance)
+        {
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AFFRE = @a WHERE DMND_ID_DMND = @d", ct,
+                new SqlParameter("@a", affaireInstance), new SqlParameter("@d", demande.Id));
+            idAffaire = affaireInstance;
+        }
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, CodeTribunalDigital, t.Refus ? "O" : "V", ct);
+        if (refusArrivee is not null) return (null, refusArrivee, traces);
+        await geste.EcrireAsync("""
+            UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = '2', DTDCREFO_DATE_TRAITEMENT_RIG = @maintenant,
+                   DTDCREFO_ETAT_TRAITEMENT_RIG = @etat, DTDCREFO_TYPE_REJET = @type, DTDCREFO_MOTIF_REJET = @motif, DTDCREFO_ID_INSTN = @i
+            WHERE DTDCREFO_ID_DTDCREFO = @f
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", t.Refus ? "R" : "A"),
+            new SqlParameter("@type", t.Refus ? EcrivainInjonctionsDePayer.TypeRejetGreffe : DBNull.Value),
+            new SqlParameter("@motif", (object?)t.Motif ?? DBNull.Value), new SqlParameter("@i", i.Id), new SqlParameter("@f", t.IdFormalite));
+        // DematOrigine.GetOriginesDemat_TriDig(...).FirstOrDefault() : la premiere origine TRIDIG (OPE_TRIBUNAL_DIGITAL.cs:127-129).
+        if (!t.Refus && (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_DEMAT_ORIGINE")
+            && await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_ORIGINE", ct))
+            await geste.EcrireAsync("""
+                UPDATE v2.INSTANCE SET INSTN_DEMAT_ORIGINE = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1 ORDER BY o.DEMOR_VALEUR)
+                WHERE INSTN_ID_INSTN = @i
+                """, ct, new SqlParameter("@i", i.Id));
+        traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
+            new { Numero = demande.Numero, Processus = CodeTribunalDigital, Etat = t.Refus ? "O" : "V", Instance = i.Role, Nom = nom.Trim() }));
+        traces.Add(new("affaire", $"la formalité du tribunal digital de la demande {demande.Numero}", t.IdFormalite.ToString(CultureInfo.InvariantCulture),
+            "a modifie", new { EtatTraitement = "" },
+            new { EtatDemat = "2", EtatTraitement = t.Refus ? "R" : "A", TypeRejet = t.Refus ? EcrivainInjonctionsDePayer.TypeRejetGreffe : null, t.Motif, Instance = i.Role }));
+        return (new SauvegardeInstanceV2.DemandeValidee(demande.Id, demande.Numero, idAffaire), null, traces);
+    }
+
+    /// <summary>La precision du message : la reponse, et ce que RIG v2 previent pour l'opposition (ETP_TRIBUNAL_DIGITAL.cs:107-115).</summary>
+    internal static string Precision(ReponseTribunal t) =>
+        $"opposition reçue du tribunal digital (demande {t.Numero}) {(t.Refus ? "refusée" : "acceptée")}"
+        + (t.Refus ? "" : t.NbOppositions == 0 ? " -- aucun événement d'opposition à IP futur ou expiré n'a été trouvé (avertissement de RIG v2)"
+                        : t.NbOppositions > 1 ? " -- plusieurs oppositions futures ou expirées : seule la première passe survenue, corrigez les autres (avertissement de RIG v2)" : "")
+        + " ; le flux Tribunal digital de RIG v2 envoie la réponse";
+
+    /// <summary>Le tableau des formalites dans la fiche, et ses colonnes.</summary>
+    internal const string ChampFormalitesTribunal = "Formalités du tribunal digital";
+
+    /// <summary>
+    /// L'ETAPE « Tribunal digital » DE LA FICHE (ETP_TRIBUNAL_DIGITAL, OPE_TRIBUNAL_DIGITAL.DoInitZoneSaisie :86-105 et ses zones lues :
+    /// Arrivée le, Etat du flux dématérialisé, Etat traitement, Traitée le, Type et Motif du rejet) : les formalites du tribunal digital de
+    /// l'instance -- rattachees par le flux (DTDCREFO_ID_INSTN, FluxGeneriqueJud.cs:412-430) ou par son traitement --, la plus recente
+    /// d'abord, avec le numero de leur demande ; « à traiter » pour une opposition (MJUD_TRIDIG) dont la demande attend et que le greffe
+    /// n'a pas encore traitee, celle que l'agent designe par son numero. Les RETOURS que le flux EDI de RIG v2 ecrit apres l'envoi
+    /// (_IntegrationMAJFO, FluxGeneriqueJud.cs:236-300 : accusé SES, acceptee ou rejetee par SES et son erreur, transmise, reçue par le
+    /// tribunal ; l'etat du flux 4 ou 9), lus comme RIG v2 les lit (DematTriDigCREFO, colonnes DTDCREFO_DATE_SES_*). Champs saisissables
+    /// quand l'instance n'est pas verrouillee.
+    /// </summary>
+    internal static async Task<SectionFiche> SectionTribunalAsync(SqlConnection cn, InstanceMjud i, bool saisissable, CancellationToken ct)
+    {
+        async Task<bool> TableAsync(string nom)
+        {
+            await using var c = new SqlCommand("SELECT OBJECT_ID(@t)", cn);
+            c.Parameters.AddWithValue("@t", nom);
+            return await c.ExecuteScalarAsync(ct) is not (null or DBNull);
+        }
+        var lignes = new List<string[]>();
+        var col = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var c = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.DEMAT_TRIBUNAL_DIGITAL_CREFO')", cn))
+        await using (var rc = await c.ExecuteReaderAsync(ct))
+            while (await rc.ReadAsync(ct)) col.Add(rc.GetString(0));
+        // Une colonne absente (base partielle d'un banc) se lit vide : la copie de RIG_DEV les a toutes (DEMAT_TRIBUNAL_DIGITAL_CREFO.sql).
+        string C(string colonne, string alias, bool texte = false)
+            => col.Contains(colonne) ? (texte ? $"ISNULL(f.{colonne}, '') AS {alias}" : $"f.{colonne} AS {alias}")
+                                     : (texte ? $"'' AS {alias}" : $"CAST(NULL AS datetime) AS {alias}");
+        if (col.Contains("DTDCREFO_ID_INSTN"))
+        {
+            var etats = !col.Contains("DTDCREFO_ETAT_DEMAT") ? "''"
+                : !await TableAsync("v2.DEMAT_ETAT") ? "ISNULL(f.DTDCREFO_ETAT_DEMAT, '')"
+                : "ISNULL((SELECT TOP (1) e.R_DEMATETAT_LIBELLE_ECRAN FROM v2.DEMAT_ETAT AS e WHERE e.R_DEMATETAT_VALEUR = f.DTDCREFO_ETAT_DEMAT), ISNULL(f.DTDCREFO_ETAT_DEMAT, ''))";
+            await using var r = await LectureV2.LireAsync(cn, $"""
+                SELECT ISNULL(d.DMND_NUM_DEMANDE, '') AS Numero, ISNULL(d.DMND_CODE_PROSS, '') AS Processus, ISNULL(d.DMND_ETAT_DEMANDE, '') AS EtatDemande,
+                       {C("DTDCREFO_TYPE_FORMALITE", "Type", true)}, {C("DTDCREFO_NUM_CREFO", "Formalite", true)}, f.DTDCREFO_DATE_CREATION AS Arrivee,
+                       {etats} AS Flux, {C("DTDCREFO_ETAT_TRAITEMENT_RIG", "Traitement", true)}, {C("DTDCREFO_DATE_TRAITEMENT_RIG", "TraiteeLe")},
+                       {C("DTDCREFO_TYPE_REJET", "TypeRejet", true)}, {C("DTDCREFO_MOTIF_REJET", "MotifRejet", true)},
+                       {C("DTDCREFO_DATE_SES_AR", "SesAr")}, {C("DTDCREFO_DATE_SES_ACCEPTEE", "SesAcceptee")}, {C("DTDCREFO_DATE_SES_REJETEE", "SesRejetee")},
+                       {C("DTDCREFO_DATE_SES_TRANSMISION_TRIDIG", "Transmise")}, {C("DTDCREFO_DATE_TRIDIG_RECU", "Recue")}, {C("DTDCREFO_ERREUR_SES", "ErreurSes", true)}
+                FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = f.DTDCREFO_ID_DMND
+                WHERE f.DTDCREFO_ID_INSTN = @i
+                ORDER BY f.DTDCREFO_DATE_CREATION DESC, f.DTDCREFO_ID_DTDCREFO DESC
+                """, ct, new SqlParameter("@i", i.Id));
+            while (await r.ReadAsync(ct))
+            {
+                var traitement = FormeLigne.Texte(r, "Traitement").Trim();
+                var aTraiter = traitement.Length == 0 && FormeLigne.Texte(r, "Processus").Trim() == CodeTribunalDigital
+                               && FormeLigne.Texte(r, "EtatDemande").Trim() is "Q" or "W" or "I" or "C";
+                var retours = new List<string>();
+                foreach (var (colonne, libelle) in new[] { ("SesAr", "accusé SES"), ("SesAcceptee", "acceptée par SES"), ("SesRejetee", "rejetée par SES"),
+                                                           ("Transmise", "transmise au tribunal"), ("Recue", "reçue par le tribunal") })
+                    if (FormeLigne.DateDe(r, colonne) is { } d) retours.Add($"{libelle} le {FormeLigne.Date(d)}");
+                if (FormeLigne.Texte(r, "ErreurSes").Trim() is { Length: > 0 } erreur) retours.Add($"erreur SES : {erreur.ReplaceLineEndings(" ")}");
+                var rejet = string.Join(" — ", new[] { FormeLigne.Texte(r, "TypeRejet").Trim(), FormeLigne.Texte(r, "MotifRejet").Trim() }.Where(x => x.Length > 0));
+                lignes.Add([FormeLigne.Texte(r, "Numero").Trim(), FormeLigne.Texte(r, "Type").Trim(), FormeLigne.Date(FormeLigne.DateDe(r, "Arrivee")),
+                            FormeLigne.Texte(r, "Formalite").Trim(), FormeLigne.Texte(r, "Flux").Trim(),
+                            aTraiter ? "à traiter" : traitement switch { "A" => "Acceptée", "R" => "Refusée", _ => traitement },
+                            FormeLigne.Date(FormeLigne.DateDe(r, "TraiteeLe")), rejet, string.Join(" ; ", retours)]);
+            }
+        }
+        return new SectionFiche(EtapeTribunalDigital,
+        [
+            new(ChampFormalitesTribunal, "")
+            {
+                Colonnes = ["Demande", "Formalité", "Arrivée le", "N° de formalité", "État du flux", "État traitement", "Traitée le", "Rejet", "Retours du flux"],
+                Lignes = [.. lignes],
+            },
+            .. new[] { ChampDemandeTribunalDigital, ChampReponseTribunal, ChampMotifRejet, ChampNumeroDossierRejet, ChampReferenceDossierRejet }
+                .Select(c => new ChampFiche(c, "") { Modifiable = saisissable }),
+        ]);
     }
 }

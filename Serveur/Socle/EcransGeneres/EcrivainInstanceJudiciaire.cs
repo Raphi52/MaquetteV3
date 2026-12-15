@@ -62,18 +62,25 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     detail et son motif, la lettre MJUD_RECL (MJUD_RECL_LRAR et JLRAR en recommande) au postulant du demandeur ; rien d'autre (une
 ///     etape n'est traitee qu'a la validation, Etape.Moteur.cs:665-672). La demande reclamee se REPREND sur cet ecran : valider exige la
 ///     date de reception (les motifs passent survenus, la demande V), reclamer a nouveau ajoute un detail et une lettre (EtapesMjudV2.cs).
+///   - LE TRIBUNAL DIGITAL (ETP_TRIBUNAL_DIGITAL, le mode MJUD_TRIDIG : PROC_MJUD.cs:55-60, :92-102 ; lot 60 du plan-0b5d53ce, 14-15/12/2026) :
+///     l'opposition a injonction de payer que le flux EDI du Tribunal digital pose (DEMAT_TRIBUNAL_DIGITAL_CREFO TD_OPP_INJ_PAYER et sa demande
+///     MJUD_TRIDIG, FluxGeneriqueJud.cs:191-193), designee par le numero de sa demande (la fiche lit celles de l'instance), acceptee ou
+///     refusee comme OPE_TRIBUNAL_DIGITAL (DoVerifier :1107-1216, ValidationSauver :1251-1279) : la formalite traitee (etat demat 2, etat et
+///     date de traitement, type et motif du rejet, l'instance) que le flux de RIG v2 relit pour repondre au tribunal ; la demande V (nom des
+///     parties + son nom) ou O (« - REJET - Num Dossier : … ») ; acceptee, l'opposition attendue de l'IP survenue a l'arrivee de la
+///     formalite (ETP_TRIBUNAL_DIGITAL.cs:89-117) et les autres etapes enregistrees sur cette demande -- EtapesMjudV2.cs, partie 3 ;
+///   - LA PIECE SCANNEE D'UNE DECISION NEUVE (OPE_SCAN, « Import. » : un document oceriser de la base ; lot 60) : posee pour l'archivage
+///     differe comme RIG v2 (VIDIGED_INDEX_TMP_OCR, son PDF en GED, son edition) -- EtapesInstanceV2.PieceDecisionAsync ;
+///   - LES ARTICLES DE FACTURE D'UN EVENEMENT RENDU SURVENU (OPE_EVENEMENT.DoGenererLesArticles, :1780-1793 ; lot 60) : CEP_ARTICLE « I »
+///     du code (FacturationV2.ArticlesEvenementAsync), proposes a la facture de la demande, qu'ils ouvrent comme RIG v2 (:879-896).
 /// Trace : famille « affaire », « a modifie », avant et apres ; la note et la reponse (« a cree », « a modifie », « a supprime ») ; chaque
 /// partie, appel, decision, voie de recours, chef de demande, calendrier et evenement ; le repertorie cree ; la demande ;
 /// la facture ; le courrier ; la reclamation, sa lettre et son imprime JLRAR.
 ///
-/// NON REPRIS (nommes, repetes dans le message du geste : NonRepris) -- PROC_MJUD declare 23 etapes (PROC_MJUD.Designer.cs:26-48) ;
-/// l'ecran en fait vingt-deux. Restent, signales au chef du plan (lot 42) :
-///   - Tribunal digital (ETP_TRIBUNAL_DIGITAL, 1 483 lignes : le mode MJUD_TRIDIG, PROC_MJUD.cs:55-60, 92-102, ouvert depuis une formalite
-///     du Tribunal digital, DematTriDigCreationFormalite -- aucun ecran V3 ne liste ces formalites) ;
-///   - au coffre-fort, la preuve de depot (telechargee par le service Infogreffe, CoffreFortExtensions.GetSuiviDepot) et la date d'envoi
-///     (base EDI du greffe) : hors de la base V3.
-/// IMPOSSIBLE ICI (signale au chef) : la numerisation de la piece d'une decision neuve (OPE_SCAN : profil du scanner du poste et document
-/// OCR, DOCUMENT_OCERISE, OPE_SCAN.cs:118-182) -- la decision garde DCJDC_AVEC_PIECE_NUMERISE de son type, la piece se rattache ensuite.
+/// NON REPRIS (nommes, repetes dans le message du geste : NonRepris) -- des 23 etapes de PROC_MJUD (PROC_MJUD.Designer.cs:26-48), il ne reste
+/// que deux colonnes du coffre-fort, hors de la base V3, signalees au chef du plan (lots 42 et 60) : la preuve de depot, que RIG v2 telecharge
+/// a la demande par le service web Infogreffe (CoffreFortExtensions.GetSuiviDepot, :25-52 : aucune file, aucune table ne la garde), et la date
+/// d'envoi, lue dans la base EDI du greffe (DematCFEC.DateEnvoieInfoGreffe, DematCFEC.cs:54-71 : FICHIER_SORTANT).
 /// Et, pour toutes les factures de la V3 (socle FacturationV2, son en-tete) : le client de l'affaire et le dernier client facture que
 /// PositionnerCombo propose avant les parties (OPE_FACTU_GESTCOM.cs:700-719), les references, « a l'attention de » et courriel saisis.
 /// SANS OBJET ICI : la correction du code affaire, de la nature et de l'acte -- RIG v2 les grise sur une instance existante
@@ -134,7 +141,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         {
             if (clesFacturation.Contains(cle)) { facturer |= valeur.Trim().Length > 0; continue; }
             if (CourrierJudiciairePcV2.Saisies.Contains(cle)) { courrierSaisi |= valeur.Trim().Length > 0; continue; }
-            if (EtapesMjudV2.SaisiesReclamation.Contains(cle)) continue;
+            if (EtapesMjudV2.SaisiesReclamation.Contains(cle) || EtapesMjudV2.SaisiesTribunalDigital.Contains(cle)) continue;
             if (EtapesInstanceV2.Reconnaitre(cle) is { } etape)
             {
                 if (!etapes.TryGetValue(etape.Section, out var champsEtape)) etapes[etape.Section] = champsEtape = new(StringComparer.Ordinal);
@@ -154,9 +161,27 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         var erreursDecision = new List<ChampEnErreur>();
         var decision = EtapesMjudV2.Decision(geste, reprise, erreursDecision);
         if (erreursDecision.Count > 0) return IssueGeste.Refuser([.. erreursDecision]);
+        // 3 ter. L'opposition recue du tribunal digital (lot 60 : le mode MJUD_TRIDIG, EtapesMjudV2.PreparerTribunalAsync), controlee.
+        var (tribunal, erreursTribunal) = await EtapesMjudV2.PreparerTribunalAsync(geste, mjud, ct);
+        if (erreursTribunal.Count > 0) return IssueGeste.Refuser([.. erreursTribunal]);
+        var autresSaisies = saisis.Count > 0 || facturer || note.Count > 0 || reponse.Count > 0 || etapes.Count > 0 || courrierSaisi;
+        if (tribunal is not null && (decision.Reclamer || reprise is not null))
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapesMjudV2.EtapeTribunalDigital, EtapesMjudV2.ChampDemandeTribunalDigital,
+                "La formalité du tribunal digital se traite par sa propre demande : RIG v2 ne l'ouvre pas avec une demande en réclamation."));
+        if (tribunal is { Refus: true })
+        {
+            // Un refus : les autres etapes sont masquees et l'instance n'est pas sauvee (OPE_TRIBUNAL_DIGITAL.cs:646-664, :1239-1245).
+            if (autresSaisies)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapesMjudV2.EtapeTribunalDigital, EtapesMjudV2.ChampReponseTribunal,
+                    "Un refus au tribunal digital n'enregistre que la demande et la formalité : RIG v2 masque les autres étapes. Videz-les, ou acceptez."));
+            var (refusee, refusEcriture, tracesRefus) = await EtapesMjudV2.EcrireTribunalAsync(geste, mjud, tribunal, ct);
+            if (refusee is null) return IssueGeste.Refuser(refusEcriture!);
+            return IssueGeste.Ecrit($"Instance {i.Role} : {EtapesMjudV2.Precision(tribunal)} ; demande {refusee.Numero} close sans suite (O). {NonRepris}",
+                [id], [.. tracesRefus]);
+        }
         if (decision.Reclamer)
         {
-            if (saisis.Count > 0 || facturer || note.Count > 0 || reponse.Count > 0 || etapes.Count > 0 || courrierSaisi)
+            if (autresSaisies)
                 return IssueGeste.Refuser(IssueGeste.Champ(ReclamationRefusV2.Etape, ReclamationRefusV2.ChampDecision,
                     "Une réclamation n'enregistre que la demande, son motif et sa lettre : RIG v2 n'enregistre pas les autres étapes d'une demande " +
                     "réclamée (Etape.Moteur.cs:665-672). Videz-les, ou enregistrez-les sans réclamer."));
@@ -210,10 +235,27 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         var cible = new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, i.CodeAffaireBrut, Xaff: false);
         var planEtapes = await EtapesInstanceV2.PreparerAsync(geste, cible, etapes, erreursSaisie, ct);
         if (erreursSaisie.Count > 0) return IssueGeste.Refuser([.. erreursSaisie]);
+        if (tribunal is not null) EtapesMjudV2.OppositionSurvenue(planEtapes, mjud, tribunal);
+        // 5 ter. Les articles de facture des evenements que le geste rend survenus (lot 60 du plan-0b5d53ce) : OPE_EVENEMENT les genere
+        // (DoGenererLesArticles, OPE_EVENEMENT.cs:1780-1793 : EvenementProcedure.CreateArticles, sans date) et allume la facture du processus
+        // (RefreshProcessusFacturation_FromArticlesReels, :879-896 : MetierFacture = vrai des qu'il y a des articles, hors MJUDS) ; le premier
+        // porte le commentaire de facturation de l'instance (CreateArticles :2495-2497 ; Instance.CommentaireFacturation, Instance.cs:380-387).
+        var commentaireFacturation = i.NomCourant.Trim().Length == 0 || i.NomCourant.Contains("Aucune partie saisie", StringComparison.Ordinal)
+            ? i.Role + SauvegardeInstanceV2.NomCourantVide : $"{i.Role} {i.NomCourant}".Trim();
+        var articlesEvenements = new List<FacturationV2.ArticleDemande>();
+        foreach (var codeEve in planEtapes.SurvenusFactures)
+        {
+            var (articles, refusArticles) = await FacturationV2.ArticlesEvenementAsync(geste, n, codeEve, null, commentaireFacturation, ct);
+            if (articles is null)
+                return IssueGeste.Refuser(IssueGeste.Champ(EtapesInstanceV2.SectionEvenements, EtapesInstanceV2.ChampCodeEvenement, refusArticles!));
+            articlesEvenements.AddRange(articlesEvenements.Count == 0 ? articles : articles.Select(a => a with { Commentaire = null }));
+        }
+        facturer |= articlesEvenements.Count > 0;
         // Le courrier divers (lot 42), controle avant toute ecriture (son champ en rouge).
         var (courrier, refusCourrier) = await EtapesMjudV2.PreparerCourrierAsync(geste, mjud, ct);
         if (refusCourrier is not null) return refusCourrier;
-        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courrier is null && reprise is null)
+        if (changes.Count == 0 && !facturer && notePrevue is null && reponsePrevue is null && planEtapes.Vide && courrier is null && reprise is null
+            && tribunal is null)
             return IssueGeste.Refuser($"Aucun champ n'est modifié : l'instance {i.Role} garde ses valeurs.");
 
         // 6. La facture, preparee et controlee AVANT toute ecriture (FacturationV2.PreparerAsync : articles saisis -- MJUD n'en calcule
@@ -223,12 +265,12 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         FacturationV2.Preparation? preparation = null;
         if (facturer)
         {
-            if (CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
+            if (articlesEvenements.Count == 0 && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
                 return FacturationV2.Erreur(FacturationV2.ChampArticles,
-                    "une instance ne calcule aucun article : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).");
+                    "une instance ne calcule d'articles que pour un événement survenu qui en porte : saisissez ceux à facturer, un par ligne (« code » ou « code x quantité »).");
             var propose = (await FacturationV2.ClientInstanceAsync(geste, n, ct, recopier: false)).Client;
-            var (prep, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, [], saisine ?? geste.Maintenant.Date, inpi: false, ct,
-                                                                         clientPropose: propose);
+            var (prep, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, articlesEvenements, saisine ?? geste.Maintenant.Date,
+                                                                         inpi: false, ct, clientPropose: propose);
             if (prep is null) return refusFacture!;
             preparation = prep;
         }
@@ -257,10 +299,18 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
 
         // La demande MJUD validee (PROC_MJUD.cs:125-133 : Instance.Lock, numero indicatif = role, numeros = role et repertoire).
         // La demande reclamee reprise (lot 42) : validee, la date de reception sur son dernier detail, ses motifs survenus.
-        var (demande, refusDemande) = reprise is not null
-            ? await EtapesMjudV2.ValiderRepriseAsync(geste, reprise, decision.Reception!.Value, ct)
-            : await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeProcessus, n, numerosAvecProcedure: false,
-                SauvegardeInstanceV2.NomDemande.Parties, ct); // MJUD : le nom des parties (ETP_INFO_DEMANDE.cs:42, :61), pas le nom courant
+        // L'opposition du tribunal digital acceptee (lot 60) : la demande du processus est la MJUD_TRIDIG que le flux a posee, validee et
+        // nommee par OPE_TRIDIG ValidationSauver (:1258-1271), sa formalite traitee ; editions, courrier et facture vont a elle.
+        var tracesTribunal = new List<TraceGeste>();
+        SauvegardeInstanceV2.DemandeValidee? demande;
+        string? refusDemande;
+        if (tribunal is not null)
+            (demande, refusDemande, tracesTribunal) = await EtapesMjudV2.EcrireTribunalAsync(geste, mjud, tribunal, ct);
+        else
+            (demande, refusDemande) = reprise is not null
+                ? await EtapesMjudV2.ValiderRepriseAsync(geste, reprise, decision.Reception!.Value, ct)
+                : await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeProcessus, n, numerosAvecProcedure: false,
+                    SauvegardeInstanceV2.NomDemande.Parties, ct); // MJUD : le nom des parties (ETP_INFO_DEMANDE.cs:42, :61), pas le nom courant
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
 
         var traces = new List<TraceGeste>();
@@ -270,8 +320,10 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         traces.AddRange(ecritesEtapes.Traces);
         // Les editions des decisions neuves et des evenements survenus, rattachees a la demande (DoGenererLesDemandesEditions des etapes).
         var editions = await EtapesInstanceV2.EditionsAsync(geste, ecritesEtapes, demande.Id, demande.Numero, ct);
-        traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), reprise is null ? "a cree" : "a modifie",
-            reprise is null ? null : new { Etat = "N" }, new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role }));
+        if (tribunal is not null) traces.AddRange(tracesTribunal);
+        else
+            traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), reprise is null ? "a cree" : "a modifie",
+                reprise is null ? null : new { Etat = "N" }, new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role }));
         // Le courrier divers, edite sur la demande (lot 42).
         (string Precision, TraceGeste Trace)? courrierEcrit = courrier is null ? null
             : await EtapesMjudV2.EcrireCourrierAsync(geste, courrier, demande.Id, demande.Numero, ct);
@@ -306,8 +358,9 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         precisions.AddRange(ecritesSousListes.Select(e => e.Precision));
         precisions.AddRange(ecritesEtapes.Precisions);
         if (sauvegarde.NomCourantRefait is { } nomRefait) precisions.Add($"nom courant refait des parties : « {nomRefait} »");
-        precisions.Add(reprise is null ? $"demande {demande.Numero} validée"
-                                       : $"demande {demande.Numero} reprise et validée (réponse reçue le {decision.Reception!.Value:dd/MM/yyyy}, motifs survenus)");
+        precisions.Add(tribunal is not null ? $"{EtapesMjudV2.Precision(tribunal)} ; demande {demande.Numero} validée"
+                       : reprise is null ? $"demande {demande.Numero} validée"
+                       : $"demande {demande.Numero} reprise et validée (réponse reçue le {decision.Reception!.Value:dd/MM/yyyy}, motifs survenus)");
         precisions.AddRange(editions);
         if (courrierEcrit is { } cp) precisions.Add(cp.Precision);
         if (facture is not null) precisions.Add(facture);
@@ -317,7 +370,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     private const string CodeProcessus = "MJUD";
 
     /// <summary>Ce que l'ecran ne fait pas encore de PROC_MJUD (voir NON REPRIS), repete a chaque correction enregistree.</summary>
-    internal const string NonRepris = "Non repris par la V3 : Tribunal digital ; au coffre-fort, " +
+    internal const string NonRepris = "Non repris par la V3 : au coffre-fort, " +
         "la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).";
 
     /// <summary>
