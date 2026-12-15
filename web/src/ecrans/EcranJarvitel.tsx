@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ThemeRig } from '../composants/ThemeRig'
 import { appeler } from '../pont'
-import { aAccorder, DemandesJarvitel, type GesteCarnet, type VueCarnet } from './DemandesJarvitel'
+import { aAccorder, DemandesJarvitel, IconeCarnet, type GesteCarnet, type VueCarnet } from './DemandesJarvitel'
 // La fenêtre charge uniquement rig-iles.js. Embarquer la feuille de cette racine dans le module.
 import styles from './Jarvitel.css?inline'
 
@@ -38,6 +38,7 @@ interface Vue {
 /** Les vues du carnet : celles du pilote local, puis les demandes du chat (Pont/CarnetJarvitel.cs). */
 type Onglet = 'interventions' | 'decisions' | 'chat' | 'accorder'
 const ongletsDuChat: Onglet[] = ['chat', 'accorder']
+const ongletsPilote: Onglet[] = ['interventions', 'decisions', ...ongletsDuChat]
 interface Props { theme: string, limite: number, fenetre: (geste: string) => unknown }
 const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' })
 function DateHeure({ instant }: { instant: string }) {
@@ -192,7 +193,7 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
   const verrouCarnet = useRef(false)
   const decisions = onglet === 'decisions'
   const duChat = ongletsDuChat.includes(onglet)
-  const onglets: Onglet[] = pilote ? ['interventions', 'decisions', ...ongletsDuChat] : ongletsDuChat
+  const onglets = pilote ? ongletsPilote : ongletsDuChat
   const aAccorderChat = carnet.demandes.filter(aAccorder)
   const [suivi, selectionner] = useState('')
   const [recherche, chercher] = useState('')
@@ -246,26 +247,30 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
   }, [])
 
   // Les demandes du chat : lecture, ou geste d'Amitel (Accepter, Refuser, Annuler), une requête à la fois.
-  const appelerCarnet = useCallback(async (geste?: { nom: GesteCarnet, fil: string, motif: string }) => {
+  const appelerCarnet = useCallback(async (geste?: { nom: GesteCarnet, fil: string, motif: string }): Promise<VueCarnet | undefined> => {
     if (verrouCarnet.current) return
     verrouCarnet.current = true
     patienterCarnet(true)
-    if (geste) informer('')
     try {
       const action = geste && { fil: geste.fil, motif: geste.motif.trim() || null }
       const vue = !action ? await appeler<VueCarnet>('EcranJarvitel.Demandes')
         : geste.nom === 'Accepter' ? await appeler<VueCarnet>('EcranJarvitel.Accepter', action)
           : geste.nom === 'Refuser' ? await appeler<VueCarnet>('EcranJarvitel.Refuser', action)
             : await appeler<VueCarnet>('EcranJarvitel.Annuler', action)
-      remplirCarnet(vue)
-      alerterCarnet('')
-      if (vue.message) informer(vue.message)
+      // Une réponse peut signaler un refus ou un lancement manqué. Seul l'état lu fait foi.
+      const confirme = geste && vue.demandes.find(v => v.demande.message.fil === geste.fil)?.demande.etat ===
+        ({ Accepter: 'Lancee', Refuser: 'Refusee', Annuler: 'Annulee' })[geste.nom]
+      remplirCarnet(confirme ? vue : { ...vue, message: null })
+      alerterCarnet(confirme ? '' : vue.message ?? '')
+      if (confirme) return vue
     } catch {
+      remplirCarnet(avant => ({ ...avant, message: null }))
       alerterCarnet('Le carnet des demandes du chat ne répond pas. Actualisez avant de réessayer.')
     } finally {
       verrouCarnet.current = false
       patienterCarnet(false)
     }
+    return undefined
   }, [])
 
   const changer = useCallback((attente: boolean) => {
@@ -276,8 +281,9 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
     void appelerServeur()
     void appelerCarnet()
   }, [appelerServeur, appelerCarnet])
-  useEffect(() => {
-    actualiser()
+  useEffect(actualiser, [actualiser])
+  // Hors pilote, Ctrl 2 doit viser « À accorder » dès le premier affichage des deux onglets.
+  useLayoutEffect(() => {
     function clavier(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return
       if (e.key === 'F5') actualiser()
@@ -293,8 +299,7 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
     }
     window.addEventListener('keydown', clavier)
     return () => window.removeEventListener('keydown', clavier)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actualiser, pilote])
+  }, [actualiser, onglets])
 
   const libelles: Record<Onglet, [string, number]> = {
     interventions: ['Carnet des interventions', liste.length],
@@ -303,7 +308,7 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
     accorder: ['À accorder', aAccorderChat.length],
   }
 
-  return <main className="jv" data-rig-theme={theme}>
+  return <main className={duChat ? 'jv jv-carnet' : 'jv'} data-rig-theme={theme}>
     <style>{styles}</style>
     <ThemeRig theme={theme} />
     <div className="rig-filet-marque" />
@@ -320,14 +325,14 @@ export function EcranJarvitel({ theme, limite, fenetre }: Props) {
     <nav aria-label="Vues de l’exploitation">
       {onglets.map((o, i) => <button key={o} aria-pressed={onglet === o} aria-keyshortcuts={'Control+' + (i + 1)}
         onClick={() => { ouvrirOnglet(o); chercher('') }}>
-        {libelles[o][0]} <b>{libelles[o][1]}</b> <kbd>Ctrl {i + 1}</kbd></button>)}
-      <button className="rig-bouton" aria-keyshortcuts="F5" disabled={occupe || occupeCarnet} onClick={actualiser}>
-        Actualiser <kbd>F5</kbd></button>
+        {libelles[o][0]} <b className="jv-nombre">{libelles[o][1]}</b> <kbd>Ctrl {i + 1}</kbd></button>)}
+      <button className="rig-bouton" aria-keyshortcuts="F5" aria-label="Actualiser" disabled={occupe || occupeCarnet} onClick={actualiser}>
+        {duChat && <IconeCarnet nom="actualiser" />}<span>Actualiser</span> <kbd>F5</kbd></button>
     </nav>
     {(duChat ? erreurCarnet : erreur) && <div role="alert">{duChat ? erreurCarnet : erreur}</div>}
-    <div role="status">{occupe || occupeCarnet ? 'Chargement…' : retour}</div>
-    {duChat ? <DemandesJarvitel demandes={carnet.demandes} limite={limite} bloque={occupeCarnet}
-      enAttente={onglet === 'accorder'} agir={(nom, fil, motif) => void appelerCarnet({ nom, fil, motif })} /> :
+    <div role="status">{occupe || occupeCarnet ? 'Chargement…' : !duChat && retour}</div>
+    {duChat ? <DemandesJarvitel carnet={carnet} limite={limite} bloque={occupeCarnet} filtre={filtre}
+      parEcran={onglet === 'accorder'} agir={(nom, fil, motif) => appelerCarnet({ nom, fil, motif })} /> :
     <div className="jv-espace" aria-busy={occupe}>
       <aside aria-label={decisions ? 'Suivis bloqués' : 'Tous les suivis'}>
         <input ref={filtre} type="search" className="rig-saisie-champ__saisie" aria-keyshortcuts="Control+f"
