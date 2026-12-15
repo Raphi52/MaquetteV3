@@ -87,7 +87,7 @@ public sealed class SuivisJarvitel
         {
             Incident = incident with { Fils = [.. incident.Fils, fil] },
             Messages = premier ? [.. d.Messages, message] : d.Messages
-        }, maintenant, d.Etat, Automate, "Signalement SOC-022 rattaché.");
+        }, maintenant, d.Etat, Automate, Rattache);
     }
 
     internal static string EmpreinteSession(string compte, string greffe, string suivi)
@@ -176,11 +176,14 @@ public sealed class SuivisJarvitel
     private static EchangeJarvitel Public(DossierJarvitel d) => new(d.Suivi, d.Revision, d.Etat, d.Messages);
 
     private const string Question = "Précision demandée.";
+    private const string Rattache = "Signalement SOC-022 rattaché.";
 
     // La question rend la main au déclarant, sans bail ni arbitrage de l'exploitation.
     // Completer crée une nouvelle révision en attente et remplace cette dernière trace.
+    // Un autre signalement rattaché ensuite n'y répond pas : sa trace ne compte pas.
     public static bool APrendre(DossierJarvitel d) => d.Etat == Attente &&
-        d.Carnet[^1] is not { Auteur: Automate, Motif: Question };
+        d.Carnet.LastOrDefault(t => t is not { Auteur: Automate, Motif: Rattache })
+            is not { Auteur: Automate, Motif: Question };
 
     public DossierJarvitel Questionner(ReservationJarvitel bail, string diagnostic, string question)
         => Transaction((f, maintenant) =>

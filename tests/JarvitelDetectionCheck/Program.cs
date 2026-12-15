@@ -133,6 +133,15 @@ var etranger = await Signaler(deux, premiere, "Mon défaut indépendant");
 Exiger(file.Lire(etranger) is { Origine: OrigineJarvitel.Signalement } &&
     (await deux.GetAsync(lien)).StatusCode == HttpStatusCode.NotFound && (await Echanges(un)).Length == 1,
     "Un numéro d'erreur d'autrui ne rattache aucun échange à l'incident.");
+// Objection du juge final de plan-9691af36 : la question attend la réponse du déclarant, et le
+// rattachement d'un autre signalement, tracé en dernier au carnet, ne doit pas rendre le travail.
+file.Questionner(reprise, "Diagnostic bêta", "Quelle colonne du tableur ?");
+var encore = await Erreur(un, erreur);
+await Attendre(() => file.Lire(initial.Suivi)?.Incident?.Occurrences == 5, "Nouvelle occurrence après la question.");
+await Signaler(un, encore, "Déclaration gamma");
+Exiger(file.Lire(initial.Suivi) is { Etat: EtatJarvitel.Attente, Incident.Fils.Length: 3 } enAttente &&
+    !SuivisJarvitel.APrendre(enAttente) && file.Reserver(TimeSpan.FromMinutes(1), initial.Suivi) is null,
+    "Une question reste en attente de son déclarant, même après un autre signalement rattaché.");
 await app.StopAsync();
 
 Task<IReadOnlyList<ErreurTechnique>> Journal()
