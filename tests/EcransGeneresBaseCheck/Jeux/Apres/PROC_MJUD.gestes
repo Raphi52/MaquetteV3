@@ -711,7 +711,7 @@ erreur: Tribunal digital › Réponse = Un refus au tribunal digital n'enregistr
 ---
 # 60-9. Le refus : la formalité traitée (état demat 2, R, REFUS_GREFFE, le motif, la date, l'instance) que le flux de RIG v2 relit ; la demande
 #       close O, son nom suivi du rejet (« - REJET - Num Dossier : n - Ref dossier : r », comme D2114701404 de RIG_DEV), son indicatif, sa date de
-#       validation. L'opposition attendue reste future (rien d'autre n'est enregistré).
+#       validation, l'affaire de l'instance et une arrivée (OPE_INSTANCE.cs:254-262 ; RIG_DEV : D2114600652 sur l'affaire de son IP, arrivée AUT). L'opposition attendue reste future (rien d'autre n'est enregistré).
 geste: Enregistrer
 ids: 1200001
 valeur: Tribunal digital › Demande Tribunal digital = D2626000032
@@ -724,6 +724,7 @@ contient: Instance 2026J12001 : opposition reçue du tribunal digital (demande D
 controle: SELECT CONCAT(DTDCREFO_ETAT_DEMAT, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', DTDCREFO_TYPE_REJET, '|', DTDCREFO_MOTIF_REJET, '|', CASE WHEN DTDCREFO_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END, '|', DTDCREFO_ID_INSTN) FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = 1260042 => 2|R|REFUS_GREFFE|Opposition hors délai du banc|date|1200001
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_NOM, '|', DMND_NUM_INDICATIF, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1260032 => O|TD Opposition en injonction de payer : 900032 - BANC - REJET - Num Dossier : 26IP900032 - Ref dossier : REF-BANC|2026J12001|validee
 controle: SELECT CONCAT(EVNPR_SURVENU, '|', ISNULL(INSTN_DEMAT_ORIGINE, 'sans origine')) FROM v2.EVENEMENT_PROCEDURE JOIN v2.INSTANCE ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE EVNPR_ID_EVNPR = 1260061 => 0|sans origine
+controle: SELECT CONCAT(DMND_ID_AFFRE, '|', CASE WHEN DMND_ID_ARRV IS NULL THEN 'sans arrivee' ELSE 'arrivee' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1260032 => 1260054|arrivee
 ---
 # 60-10. « Accepter » avec un motif de rejet (masqué à l'acceptation, :616-623) : en rouge. Jumeau : 60-11.
 geste: Enregistrer
@@ -746,6 +747,7 @@ contient: opposition reçue du tribunal digital (demande D2626000031) acceptée 
 controle: SELECT CONCAT(DTDCREFO_ETAT_DEMAT, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', ISNULL(DTDCREFO_TYPE_REJET, 'sans rejet'), '|', CASE WHEN DTDCREFO_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END, '|', DTDCREFO_ID_INSTN) FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = 1260041 => 2|A|sans rejet|date|1200001
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CASE WHEN DMND_NOM LIKE '_% TD Opposition en injonction de payer : 900031 - BANC' THEN 'parties + nom' ELSE DMND_NOM END, '|', DMND_NUM_INDICATIF, '|', CASE WHEN DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1260031 => V|parties + nom|2026J12001|validee
 controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = 1260031 AND DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1200001' => 1
+controle: SELECT CONCAT(DMND_ID_AFFRE, '|', CASE WHEN DMND_ID_ARRV IS NULL THEN 'sans arrivee' ELSE 'arrivee' END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 1260031 => 1260054|arrivee
 controle: SELECT CONCAT(e.EVNPR_SURVENU, '|', CONVERT(char(8), e.EVNPR_DATE, 112), '|', (SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS f WHERE f.EVNPR_ID_INSTN = 1200001 AND f.EVNPR_CODE_EVE_PRO = 'IPAROPOS' AND ISNULL(f.EVNPR_SURVENU, 0) = 0), '|', i.INSTN_DEMAT_ORIGINE) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE e.EVNPR_ID_EVNPR = 1260061 => 1|20261210|1|TRIDIG
 ---
 # 60-12. La même demande, déjà traitée : plus en attente, en rouge (le flux ne la rouvre pas).
