@@ -434,6 +434,10 @@ internal sealed partial class EcrivainImmatriculation
                     await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordre, null, sceau, ct, nombre, bac, rectoVerso: true, differe: true);
                     editions.Add(libelle);
                 }
+            // Le Kbis XML regenere sans Kbis edite, si la saisie du moteur porte l'ULT 3MAJKBIS (MessagesBatchV2.KbisApresValidationAsync, lot 51).
+            var (kbis, refusKbis) = await MessagesBatchV2.KbisApresValidationAsync(geste, demande.Id, demande.Numero, idDossier, ct);
+            if (refusKbis is not null) return IssueGeste.Refuser(refusKbis);
+            if (kbis is not null) editions.Add(KbisXmlDemande);
             var annonceEcrite = annonce with
             {
                 Etat = BodaccV2.AEnvoyer, StatutRcs = "A", Denomination = null, Forme = null, Sigle = null, AdresseSiege = null, CodeGreffe = greffe,

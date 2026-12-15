@@ -272,26 +272,27 @@ internal static class RelancesRsurv
     // fix-ok: extension, pas un correctif (lot 5, plan-0b5d53ce, 03/12/2026) -- la liste des dossiers relances etait absente de la V3
     // (EcrivainRelancesComptesAnnuels, « un document produit sur le poste ») : RIG v2 la pose en DEMANDE_EDITION a fusionner par son
     // service, ses donnees dans la GED (mesure sur RIG_DEV, demandes d'edition 4448594 et 4427164) ; la V3 pose la meme.
+    // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : cette fonction recopiait la reprise du parametre
+    // et l'insertion de la demande d'edition Word (EditionsV2.RepriseParametreAsync, DemandeEditionWordAsync) ; la copie oubliait
+    // PRMED_NON_SUPPRESSIBLE et PRMED_TRIBUNAL_DIGITAL_NATURE_DOC (DemandeEdition.cs:741, :745) et ecrivait une maquette vide la ou RIG v2 leve
+    // (DemandeEdition.cs:768-770). Le socle les ecrit ; le refus remonte au geste (l'ecrivain n'ecrit rien, comme la sauvegarde RSURV echoue).
     /// <summary>
     /// LA LISTE DES DOSSIERS RELANCES de la relance <paramref name="relance"/> de la nature <paramref name="nature"/>, sur la demande du lot
-    /// <paramref name="idDemandeLot"/> (numero <paramref name="numeroLot"/>), comme CreateDemandeEditionListeDossierRcs (PROC_RSURV.cs:466-500)
-    /// et DemandeEdition.CreateDemandeEditionForDocWord (RigMetier\Edition\DemandeEdition.cs:728-760) : si le reglage EditionListAspose de la
-    /// nature (RSURV, sans numero) vaut « 1 » et que le parametre d'edition de CodeParamEditionListAspose existe (LRNDCA_1_LIST_IMP dans
-    /// RIG_DEV), une demande d'edition FUSION_ASPOSE, phase « I » (PHASE_TRAITEMENT_INITIAL, DemandeEditionPourServices.cs:17), non
-    /// imprimee (:495), libelle source « SDCA. n occurence(s) » (:493), maquette, libelle et reglages du parametre
-    /// (CreateDemandeEditionWithParametreEdition, :~2570), et son FLUX : le XML d'AsposeHelper.ToXML (AmiAspose\AsposeHelper.cs) --
-    /// en-tete (TypeEtNomGreffeMaj), pied (PRMED_ADRESSE_MIN, « | » en « - »), titre (« Surveillance des SDCA », la relance et sa date, le
-    /// nombre de lignes, la demande mere, les criteres : CriteresRechercheSurveillance.ToString), puis une ligne DossierRcsAspose par
-    /// exercice --, zippe dans une GED_RIG de reference DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX (GedRig.CreateGedRig puis ZipFile). Le
-    /// service des editions de RIG v2 fusionne la maquette et produit le document Word. Le libelle du document, null sans liste.
-    /// Le XML est en ISO-8859-1 comme le declare son en-tete ; un caractere hors de ce jeu s'ecrit en entite numerique (RIG v2 l'ecrit dans
-    /// la page de code du poste, ou il n'est plus de l'ISO-8859-1).
+    /// <paramref name="idDemandeLot"/> (numero <paramref name="numeroLot"/>), comme CreateDemandeEditionListeDossierRcs (PROC_RSURV.cs:818-852) :
+    /// si le reglage EditionListAspose de la nature (sans numero) vaut « 1 » (:601) et que le parametre d'edition de CodeParamEditionListAspose
+    /// existe (« if (paramEdition != null) », :837-839 ; LRNDCA_1_LIST_IMP dans RIG_DEV), la demande d'edition Word du socle
+    /// (EditionsV2.DemandeEditionWordAsync = DemandeEdition.CreateDemandeEditionForDocWord, DemandeEdition.cs:759-792 : FUSION_ASPOSE, phase
+    /// « I », sans courriel, reglages du parametre), non imprimee, libelle source « SDCA. n occurence(s) » (:840-844), et son FLUX : le XML
+    /// d'AsposeHelper.ToXML (AmiAspose\AsposeHelper.cs:69-100) -- en-tete (TypeEtNomGreffeMaj), pied (AdresseMin, « | » et « &lt;BR&gt; » en
+    /// « - »), titre (« Surveillance des SDCA », la relance et sa date, le nombre de lignes, la demande mere, les criteres :
+    /// CriteresRechercheSurveillance.ToString, :827-833), puis une ligne DossierRcsAspose par exercice ou par dossier --, range dans la GED
+    /// (EditionsV2.FluxAsync). Le service des editions de RIG v2 fusionne la maquette et produit le document Word. Rend le libelle de la liste
+    /// (null sans liste), ou le refus de RIG v2 (un parametre sans maquette, :768-770).
     /// </summary>
-    internal static async Task<string?> ListeDossiersAsync(GesteEnCours geste, int idDemandeLot, string numeroLot, string nature, int relance,
-        IReadOnlyList<LigneListe> lignes, CancellationToken ct, string processus = "RSURV")
+    internal static async Task<(string? Liste, string? Refus)> ListeDossiersAsync(GesteEnCours geste, int idDemandeLot, string numeroLot, string nature,
+        int relance, IReadOnlyList<LigneListe> lignes, CancellationToken ct, string processus = "RSURV")
     {
-        if (lignes.Count == 0 || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null
-            || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null) return null;
+        if (lignes.Count == 0 || await Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null) return (null, null);
         var criteres = new Dictionary<string, string>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
             SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
@@ -299,28 +300,12 @@ internal static class RelancesRsurv
             """, ct, new SqlParameter("@nature", nature), new SqlParameter("@processus", processus)))
             while (await r.ReadAsync(ct)) criteres[FormeLigne.Texte(r, "NADIP_CODE_PARAM")] = FormeLigne.Texte(r, "NADIP_VALEUR_PARAM").Trim();
         string Critere(string code) => criteres.TryGetValue(code, out var v) ? v : "";
-        if (Critere("EditionListAspose") != "1" || Critere("CodeParamEditionListAspose").Length == 0) return null;
+        if (Critere("EditionListAspose") != "1" || Critere("CodeParamEditionListAspose").Length == 0) return (null, null);
+        // « if (paramEdition != null) » (PROC_RSURV.cs:837-839) : un parametre absent de la base ne donne pas de liste, sans refus.
+        var code = Critere("CodeParamEditionListAspose");
+        if (await EditionsV2.RepriseParametreAsync(geste, code, ct) is not { } reprise) return (null, null);
 
-        var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
-        Dictionary<string, object?>? parametre = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT {Colonne("PRMED_LIBELLE_DOCUMENT")}, {Colonne("PRMED_CODE_MAQUETTE")},
-                   {Colonne("PRMED_LOT")}, {Colonne("PRMED_AFFICHER_AVANT_IMPRESSION")}, {Colonne("PRMED_AGRAFAGE")}, {Colonne("PRMED_GROUPAGE_AUTOMATIQUE")},
-                   {Colonne("PRMED_IMPRIMANTE")}, {Colonne("PRMED_NOMBRE_EXEMPLAIRES")}, {Colonne("PRMED_READ_ONLY")}, {Colonne("PRMED_RECTO_VERSO")},
-                   {Colonne("PRMED_TYPE_PAPIER")}, {Colonne("PRMED_CODE_PROCESSUS")}, {Colonne("PRMED_NATURE_EDITION")}, {Colonne("PRMED_CODE_ENTITE_SOURCE")}
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
-            """, ct, new SqlParameter("@code", Critere("CodeParamEditionListAspose"))))
-            if (await r.ReadAsync(ct))
-            {
-                parametre = new Dictionary<string, object?>(StringComparer.Ordinal);
-                for (var i = 0; i < r.FieldCount; i++) parametre[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
-            }
-        if (parametre is null) return null;
-        object? P(string nom) => parametre.GetValueOrDefault(nom);
-        var libelle = P("PRMED_LIBELLE_DOCUMENT") as string ?? "";
-
-        // Les champs simples (PROC_RSURV.cs:474-483) et le titre, critères compris (CriteresRechercheSurveillance.ToString, :455-505).
+        // Les champs simples et le titre, criteres compris (PROC_RSURV.cs:826-833 ; CriteresRechercheSurveillance.ToString).
         var entete = await GreffeNomAsync(geste, ct) ?? "";
         var pied = await PiedListeAsync(geste, ct);
         var titre = $"Surveillance des {nature}\r\nRelance {relance} en date du {FormeLigne.Date(geste.Maintenant)}\r\n"
@@ -341,36 +326,15 @@ internal static class RelancesRsurv
         }
         var xml = EditionsV2.XmlListeAspose([("EntetePage", entete), ("PiedPage", pied), ("Titre", titre)], lignesXml);
 
-        // Le flux dans la GED (GedRig.CreateGedRig, ZipFile), comme RIG v2 : EditionsV2.FluxAsync.
-        var numeroFlux = await EditionsV2.FluxAsync(geste, xml, ct);
-
-        var valeurs = ValeursEdition(geste, idDemandeLot);
-        valeurs["DMNED_TYPE_GENERATION"] = "FUSION_ASPOSE";
-        valeurs["DMNED_PHASE_TRAITEMENT"] = "I";
-        valeurs["DMNED_LIBELLE_DOCUMENT"] = libelle;
-        valeurs["DMNED_LIBELLE_SOURCE"] = $"{nature}. {lignes.Count} occurence(s)";
-        valeurs["DMNED_NUM_DOCUMENT_FLUX"] = numeroFlux;
-        valeurs["DMNED_IMPRESSION"] = false;
-        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
-        valeurs["DMNED_CODE_MAQUETTE"] = P("PRMED_CODE_MAQUETTE");
-        valeurs["DMNED_CODE_PROCESSUS"] = P("PRMED_CODE_PROCESSUS");
-        valeurs["DMNED_NATURE_EDITION"] = P("PRMED_NATURE_EDITION");
-        valeurs["DMNED_CODE_ENTITE_SOURCE"] = P("PRMED_CODE_ENTITE_SOURCE");
-        valeurs["DMNED_LOT"] = (P("PRMED_LOT") as string)?.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
-        valeurs["DMNED_IMPRIMANTE"] = P("PRMED_IMPRIMANTE");
-        if (P("PRMED_AFFICHER_AVANT_IMPRESSION") is bool afficher) valeurs["DMNED_AFF_AVANT_IMPRESSION"] = afficher;
-        if (P("PRMED_AGRAFAGE") is bool agrafage) valeurs["DMNED_AGRAFAGE"] = agrafage;
-        if (P("PRMED_GROUPAGE_AUTOMATIQUE") is bool groupage) valeurs["DMNED_GROUPAGE_AUTOMATIQUE"] = groupage;
-        if (P("PRMED_READ_ONLY") is bool lecture) valeurs["DMNED_READ_ONLY"] = lecture;
-        if (P("PRMED_RECTO_VERSO") is bool recto) valeurs["DMNED_RECTO_VERSO"] = recto;
-        if (P("PRMED_NOMBRE_EXEMPLAIRES") is { } exemplaires) valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt32(exemplaires, CultureInfo.InvariantCulture);
-        if (P("PRMED_TYPE_PAPIER") is string papier && papier.Trim().Length > 0) valeurs["DMNED_TYPE_PAPIER"] = papier;
-        var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
-            valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        // La demande d'edition Word et son flux dans la GED (CreateDemandeEditionForDocWord), non imprimee, libelle source « nature. n occurence(s) ».
+        var (_, refus) = await EditionsV2.DemandeEditionWordAsync(geste, idDemandeLot, code, ct, new Dictionary<string, object?>
+        {
+            ["DMNED_LIBELLE_SOURCE"] = $"{nature}. {lignes.Count} occurence(s)", ["DMNED_IMPRESSION"] = false,
+        }, xml);
+        if (refus is not null) return (null, refus);
         // Une ligne d'exercice se compte en exercices (SDCA), une ligne de dossier sans exercice en dossiers (SDBE).
         var unite = lignes.All(x => x.Cloture is null) ? "dossier" : "exercice";
-        return $"« {libelle} » ({lignes.Count} {unite}{(lignes.Count > 1 ? "s" : "")})";
+        return ($"« {reprise.Libelle} » ({lignes.Count} {unite}{(lignes.Count > 1 ? "s" : "")})", null);
     }
 
     // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : le pied de page et le XML de la liste SDBE étaient seuls ici ; la liste SRBE

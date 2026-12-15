@@ -487,6 +487,8 @@ internal static class CreationV2
     ///     175 de la V3 est la CATEGORIE 892 de RIG_DEV, le FACT 191 la 910). Une base sans aucune correspondance de CATEGORIE (nee dans la V3,
     ///     un banc) n'a pas d'autre numero que celui de la V3 : il est ecrit ; un type sans equivalent dans une base qui en a (cree dans la V3
     ///     seule, CA03) n'est pas ecrit -- son numero designerait une autre categorie de RIG v2. Aucun type : rien, comme RIG v2 ;
+    ///   - l'AGENT de la demande (MajUtilisateur, Demande.cs:605-619 : DMND_ID_UTLST = l'utilisateur RIG v2 de l'agent, soc.Compte.IdV2),
+    ///     s'il n'y est pas deja ;
     ///   - la LIGNE DU RAPPORT GENERAL (LigneRappGene.CreateLigneRappGene, Demande\LigneRappGene.cs:53-74 : la demande, l'agent, la date du
     ///     jour, ligne 1, l'heure de debut, le poste), close aussitot (LigneRappGene.Cloturer, :82-92 : heure de fin, etat de sortie
     ///     <paramref name="etatSortie"/>) -- les colonnes d'EcritureDemandes.cs:77 ; l'agent : son identifiant RIG v2 (soc.Compte.IdV2) ; le
@@ -534,6 +536,12 @@ internal static class CreationV2
                     new SqlParameter("@c", numero), new SqlParameter("@d", idDemande));
         }
         var idV2 = await IdV2Async(geste, ct);
+        // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : l'agent de la demande (DMND_ID_UTLST) manquait ;
+        // CreateDemande le pose (MajUtilisateur, Demande.cs:503 et :605-619). Copie de RIG_DEV du 04/12 : 1 demande a arrivee AUT sur 2 891
+        // sans agent ; demandes AUT de la V3 depuis le 04/12 : 336 sur 375 sans agent. Une demande qui en porte deja un le garde.
+        if (idV2 is { } utilisateur && colDemande.Contains("DMND_ID_UTLST"))
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_UTLST = @u WHERE DMND_ID_DMND = @d AND DMND_ID_UTLST IS NULL", ct,
+                new SqlParameter("@u", utilisateur), new SqlParameter("@d", idDemande));
         await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
         // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
         if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))

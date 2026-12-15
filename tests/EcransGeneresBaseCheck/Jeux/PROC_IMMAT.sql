@@ -441,7 +441,12 @@ INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE
     (1107049, 1106012, ''1CD02'', 1, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''STC''),
     (1107050, 1106012, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''25/11/2026''),
     (1107051, 1106013, ''1CD02'', 1, ''ACTE_DEPOSE'', ''ABREGE_PIECE'', ''BANQ''),
-    (1107052, 1106013, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''20/11/2026'');';
+    (1107052, 1106013, ''1DT01'', 2, ''ACTE_DEPOSE'', ''DATE'', ''20/11/2026'');
+-- Lot 51 : l''etape ULT 3MAJKBIS de la validation (ULT_3MAJKBIS.PostValidation : le Kbis XML regenere si la demande n''edite pas de Kbis),
+-- sans table ni valeur (la reprise ne la lit pas) ; copiee avec la saisie sur D2611001013 (plus bas), qui edite son Kbis : le jumeau.
+INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES (1105012, ''3VALID'', 30, 1, 1101002);
+INSERT INTO v2.OPERATION (OPRTN_ID_OPRTN, OPRTN_ID_ETP, OPRTN_CODE, OPRTN_NUM_ORDRE) VALUES (1106014, 1105012, ''3VALID'', 1);
+INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE, ULT_ATTRIBUT, ULT_VALEUR) VALUES (1107053, 1106014, ''3MAJKBIS'', 1, NULL, NULL, NULL);';
 
 -- ---------------------------------------------------------------- PAR LOT, LES DEMANDES DE L'INPI ET LA LIGNE DU RAPPORT (lot 11, 3e reprise)
 -- Le lien de la demande validee a l'action des beneficiaires (DMND_ID_ACTION_2, aux types de RIG_DEV : int NULL ; ULT_7FORMALBE.cs:413).

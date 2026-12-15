@@ -258,8 +258,9 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
 
         // La liste des dossiers relances (l. 289-318, 459-500), sur la demande du lot : RelancesRsurv.ListeDossiersAsync compose le XML de la
         // fusion (une ligne par dossier ECRIT) et le range dans la GED ; sans parametre de liste, rien (RIG v2 : « if (paramEdition != null) »).
-        var liste = listeLignes.Count == 0 ? null
+        var (liste, refusListe) = listeLignes.Count == 0 ? (null, null)
             : await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, Nature, 1, listeLignes, ct);
+        if (refusListe is not null) return IssueGeste.Refuser(refusListe);
         if (liste is not null)
             traces.Add(new TraceGeste("demande", $"la liste des {listees} dossier(s) relancé(s)", lot.Id!.Value.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Demande = lot.Numero, Liste = liste }));

@@ -424,13 +424,9 @@ internal static class FormaliteOfficeV2
                 """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@d", d.Id));
             parties.Add("dossier radié");
         }
-        if (await BodaccV2.CodeGreffeAsync(geste, ct) is { Length: > 0 } code)
-        {
-            var id = d.Id.ToString(CultureInfo.InvariantCulture);
-            var (kbis, refusKbis) = await MessagesBatchV2.EnfilerAsync(geste, code, $"Regeneration KBIS de {id}", MessagesBatchV2.ProgrammeKbis,
-                [("CodeGreffe", code), ("IdDossier", id), ("NumDemande", numeroDemande), ("travail", "KBIS"), ("FORCE", "1")], ct);
-            parties.Add(kbis is null ? $"K-bis XML non demandé ({refusKbis})" : "K-bis XML demandé à RIG v2");
-        }
+        // Le K-bis XML regenere, force, avec la demande de la radiation (PROC_ROFSURV.cs:553-556) : la fabrique du socle (lot 51).
+        var (kbis, refusKbis) = await MessagesBatchV2.EnfilerKbisAsync(geste, d.Id, ct, numeroDemande, forcer: true);
+        parties.Add(kbis is null ? $"K-bis XML non demandé ({refusKbis})" : "K-bis XML demandé à RIG v2");
         return (string.Join(", ", parties), null);
     }
 

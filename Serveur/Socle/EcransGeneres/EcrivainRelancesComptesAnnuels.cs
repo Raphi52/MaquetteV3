@@ -362,9 +362,10 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
             .GroupBy(x => x.Relance).OrderBy(g => g.Key);
         foreach (var g in parRelance)
         {
-            var liste = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, "SDCA", g.Key,
+            var (liste, refusListe) = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, "SDCA", g.Key,
                 [.. g.Select(x => new RelancesRsurv.LigneListe(x.NumeroGestion.Trim(), denominations.GetValueOrDefault(x.IdDossier, ""),
                                                                x.Cloture, limites.GetValueOrDefault(x.Id)))], ct);
+            if (refusListe is not null) return IssueGeste.Refuser(refusListe);
             if (liste is not null) listes.Add(liste);
         }
         var message = Message(faites, courriers) + (listes.Count == 0 ? "" : $" Liste des dossiers relancés : {string.Join(", ", listes)}.");

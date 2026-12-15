@@ -12,8 +12,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SOURCE (ancien RIG) :
 ///   - le message : DossierRCS.GenererKBisXml (Source\Outils\DLL\RigMetier\_Dossier\DossierRCS.cs:2838-2852) envoie « Regeneration KBIS de
 ///     <id> », programme KBisXML2PDF, parametres CodeGreffe, IdDossier, [NumDemande], travail=KBIS, [FORCE=1], priorite PrioriteIdleLong ;
-///   - la fabrication : BatchMessage.SendDemande / CreateDemande (Source\Outils\DLL\RigTools\SERVICE\RigMessageQueue\BatchMessage.cs:116-136),
-///     sendDemandeBySGBD (:203-213 : RigMessageBatch.CreateRigMessageBatch, AMIMS_PRIORITE, AMIMS_TIMEOUT) ;
+///   - la fabrication : RIG.TOOLS.BatchMessage.SendDemande (RigTools\TOOLS\BatchMessage.cs:28-43 : le serveur batch et le code reel du
+///     greffe), puis RigMessageQueue.BatchMessage.SendDemande / CreateDemande (RigTools\SERVICE\RigMessageQueue\BatchMessage.cs:116-136),
+///     sendDemandeBySGBD (:203-213 : RigMessageBatch.CreateRigMessageBatch, RigMessageBatch.cs:45-54 et type BATCH :11-13, AMIMS_PRIORITE,
+///     AMIMS_TIMEOUT) ;
 ///   - les valeurs par defaut : RigMessage._Init (RigTools\SERVICE\RigMessage.cs:55-70) : etat NonTraite, timeout 600, code d'erreur 0 ;
 ///   - le parametre : AmiSystem.ListeParametre.ToString, « cle=valeur » joints par « ; » dans l'ordre d'ajout (AmiDLL\AmiSystem\ListeParametre.cs:28-37) ;
 ///   - le service : KBisXML2PDF lit « travail=KBIS » et appelle MiseAjourKBisXml (Outils\Exe\Batch\KBisXML2PDF\KBisXML2PDF.cs:211-212, :474-480).
@@ -50,19 +52,67 @@ public static class MessagesBatchV2
 
     private const string EtatAttente = "en attente", EtatEnvoye = "envoye", EtatMiseDeCote = "mise de cote";
 
+    // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : seule la forme sans demande ni forcage existait,
+    // et la radiation d'office recopiait le message a la main (FormaliteOfficeV2.cs, NumDemande et FORCE=1) ; une seule fabrique, celle de
+    // DossierRCS.GenererKBisXml, avec ses deux parametres facultatifs dans le meme ordre.
     /// <summary>
-    /// Le Kbis XML d'un dossier recompose par KBisXML2PDF (DossierRCS.GenererKBisXml) : « Regeneration KBIS de <paramref name="idDossier"/> », sans
-    /// NumDemande ni FORCE (la liste des beneficiaires, ETP_LIST_BE). Rend l'identifiant de la ligne de la file, ou le refus (code du greffe
-    /// introuvable). Rien n'est ecrit hors de la transaction du geste.
+    /// Le Kbis XML d'un dossier recompose par KBisXML2PDF, comme DossierRCS.GenererKBisXml(idDossier, NumDemande, ForcerRegeneration, codeGreffe)
+    /// (DossierRCS.cs:2838-2852) : « Regeneration KBIS de <paramref name="idDossier"/> », parametres CodeGreffe, IdDossier, NumDemande s'il est
+    /// donne, travail=KBIS, FORCE=1 si <paramref name="forcer"/>, priorite PrioriteIdleLong. Les appelants de RIG v2 et leurs formes :
+    ///   - sans demande ni forcage : la liste des beneficiaires (ETP_LIST_BE.cs:57-63, MiseAjourKBisXml() = MiseAjourKBisXml(null, false),
+    ///     DossierRCS.cs:2739-2747, ce que KBisXML2PDF fait du meme message, KBisXML2PDF.cs:474-480) ;
+    ///   - avec la demande, sans forcage : l'etape ULT 3MAJKBIS d'une formalite qui n'edite pas de Kbis (ULT_3MAJKBIS.cs:15-24) ;
+    ///   - avec la demande, force : la radiation d'office (PROC_ROFSURV.cs:553-556) et la relance d'un beneficiaire decede (PROC_RSURV.cs:203).
+    /// Rend l'identifiant de la ligne de la file, ou le refus (code du greffe introuvable). Rien n'est ecrit hors de la transaction du geste.
     /// </summary>
-    internal static async Task<(int? Id, string? Refus)> EnfilerKbisAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
+    internal static async Task<(int? Id, string? Refus)> EnfilerKbisAsync(GesteEnCours geste, int idDossier, CancellationToken ct,
+        string? numeroDemande = null, bool forcer = false)
     {
         var code = await BodaccV2.CodeGreffeAsync(geste, ct);
         if (string.IsNullOrWhiteSpace(code))
             return (null, "Le code du greffe est introuvable dans la base du greffe : le Kbis XML ne peut pas être demandé à RIG v2. Rien n'est enregistré.");
         var dossier = idDossier.ToString(CultureInfo.InvariantCulture);
-        return await EnfilerAsync(geste, code, $"Regeneration KBIS de {dossier}", ProgrammeKbis,
-                                  [("CodeGreffe", code), ("IdDossier", dossier), ("travail", "KBIS")], ct);
+        var parametres = new List<(string Cle, string Valeur)> { ("CodeGreffe", code), ("IdDossier", dossier) };
+        if (!string.IsNullOrEmpty(numeroDemande)) parametres.Add(("NumDemande", numeroDemande));
+        parametres.Add(("travail", "KBIS"));
+        if (forcer) parametres.Add(("FORCE", "1"));
+        return await EnfilerAsync(geste, code, $"Regeneration KBIS de {dossier}", ProgrammeKbis, [.. parametres], ct);
+    }
+
+    /// <summary>Le code de l'etape ULT qui regenere le Kbis d'une formalite validee (ULT_3MAJKBIS.cs ; le moteur instancie « ULTRIG.ULT_ » + le
+    /// code de l'ULT, CPP\Moteur\infoult.cpp:278-279).</summary>
+    internal const string UltMajKbis = "3MAJKBIS";
+
+    // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : le Kbis XML d'une formalite validee etait « a qualifier »
+    // (EcrivainImmatriculation, lot 18 : 3MAJKBIS sans appelant dans la source). Son appelant est le moteur : il appelle PostValidation sur les ULT
+    // de la saisie de la demande, par leur code (infoult.cpp:278-279) ; la V3 lit cette saisie (v2.ETAPE / OPERATION / ULT de la demande).
+    /// <summary>
+    /// LE KBIS XML APRES LA VALIDATION D'UNE FORMALITE, comme ULT_3MAJKBIS.PostValidation (Bin Ult Dot Net\ULT_RCS_ADMIN_NET\ULT\ULT3\
+    /// ULT_3MAJKBIS.cs:15-24) : si la saisie du moteur de la demande <paramref name="idDemande"/> porte l'ULT « 3MAJKBIS » et que la demande n'a
+    /// pas d'edition Kbis (Demande.GetLigneKBis, Demande.cs:1618-1622 : une ligne d'edition KBISXML_1_PDF, ou d'un modele « K.._n_IMP »,
+    /// LigneEdition.cs:549-553 -- KBISXML_2_PDF n'en est pas une), le message « Regeneration KBIS de &lt;dossier&gt; » avec le numero de la demande, sans
+    /// forcage (GenererKBisXml(idDossier, numeroDemande, false, codeClient)). A appeler APRES l'ecriture des lignes d'edition de la demande.
+    /// Rend l'identifiant du message pose (null : pas d'ULT 3MAJKBIS, ou un Kbis edite), ou le refus de la file.
+    /// </summary>
+    internal static async Task<(int? Id, string? Refus)> KbisApresValidationAsync(GesteEnCours geste, int idDemande, string numeroDemande, int idDossier,
+        CancellationToken ct)
+    {
+        await using (var t = await geste.LireAsync("""
+            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.ETAPE') IS NULL OR OBJECT_ID(N'v2.OPERATION') IS NULL OR OBJECT_ID(N'v2.ULT') IS NULL
+                                       OR OBJECT_ID(N'v2.LIGNE_EDITION') IS NULL THEN 0 ELSE 1 END)
+            """, ct))
+            if (!await t.ReadAsync(ct) || !t.GetBoolean(0)) return (null, null);
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) 1 FROM v2.ETAPE AS e JOIN v2.OPERATION AS o ON o.OPRTN_ID_ETP = e.ETP_ID_ETP JOIN v2.ULT AS u ON u.ULT_ID_OPRTN = o.OPRTN_ID_OPRTN
+            WHERE e.ETP_IDDMD = @d AND LTRIM(RTRIM(u.ULT_CODE)) = @ult
+            """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@ult", UltMajKbis)))
+            if (!await r.ReadAsync(ct)) return (null, null);
+        var lignes = new List<string>();
+        await using (var r = await geste.LireAsync("SELECT ISNULL(LGEDT_CODE_MODELE_DOC, '') FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d", ct,
+                         new SqlParameter("@d", idDemande)))
+            while (await r.ReadAsync(ct)) lignes.Add(r.GetString(0));
+        if (lignes.Any(code => code == "KBISXML_1_PDF" || System.Text.RegularExpressions.Regex.IsMatch(code, "K.._[0-9]*_IMP"))) return (null, null);
+        return await EnfilerKbisAsync(geste, idDossier, ct, numeroDemande);
     }
 
     /// <summary>

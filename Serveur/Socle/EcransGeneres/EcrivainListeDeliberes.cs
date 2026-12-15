@@ -101,7 +101,11 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
         var n = instances.Length;
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", EditionsV2.Texte(id), "a cree", null,
             new { Document = titre, Affaires = n, File = "file des éditions" });
-        return IssueGeste.Ecrit($"« {titre} » ({n} affaire{(n > 1 ? "s" : "")}) : placé dans la file des éditions.", [EditionsV2.Texte(id)], trace);
+        // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : le geste rangeait le Word sans le rendre a l'ecran
+        // (aucune EditionGeste), l'agent ne pouvait pas l'ouvrir ; RIG v2 l'ouvre aussitot dans Word (AfficherWord, frmListeDelibere.cs:263-322).
+        // Le tableau des editions du geste le porte, produit : « Ouvrir » l'ouvre dans Word (EditionsV2.DocumentAsync).
+        return (IssueGeste.Fait)IssueGeste.Ecrit($"« {titre} » ({n} affaire{(n > 1 ? "s" : "")}) : placé dans la file des éditions.", [EditionsV2.Texte(id)], trace)
+            with { Editions = [new EditionGeste(titre, "", "", EditionsV2.Phase("E")) { IdEdition = id, Produite = true }] };
     }
 
     /// <summary>

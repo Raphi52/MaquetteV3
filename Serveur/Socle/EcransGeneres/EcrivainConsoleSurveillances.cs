@@ -415,7 +415,8 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                 traces.Add(new TraceGeste("dossier", $"le dossier {numero}", d.IdDossier.ToString(CultureInfo.InvariantCulture), "a cree", null, details));
             }
             // La liste Word des dossiers relances de la nature, sur la demande du lot (:812-870).
-            var liste = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, nature, relance, lignesListe, ct);
+            var (liste, refusListe) = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, nature, relance, lignesListe, ct);
+            if (refusListe is not null) return IssueGeste.Refuser(refusListe);
             if (liste is not null)
                 traces.Add(new TraceGeste("demande", $"la liste des {lignesListe.Count} dossier(s) relancé(s) {nature}", lot.Id!.Value.ToString(CultureInfo.InvariantCulture),
                     "a cree", null, new { Demande = lot.Numero, Liste = liste }));
@@ -537,7 +538,8 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
             }
             if (dossiers.Count == 0) { parNature.Add($"{nature} : aucun dossier radié."); continue; }
             // La liste Word des dossiers radies de la nature, sur la demande du lot (EditionListAspose, :797-857).
-            var liste = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, nature, r.Relance, lignesListe, ct, RechercheSurveillancesV2.Radiation);
+            var (liste, refusListe) = await RelancesRsurv.ListeDossiersAsync(geste, lot.Id!.Value, lot.Numero!, nature, r.Relance, lignesListe, ct, RechercheSurveillancesV2.Radiation);
+            if (refusListe is not null) return IssueGeste.Refuser(refusListe);
             parNature.Add($"{nature} : {dossiers.Count} {(r.MentionOffice ? "mention" : "radiation")}{(dossiers.Count > 1 ? "s" : "")} d'office -- "
                           + string.Join(" ; ", faites) + "." + (liste is not null ? $" Liste des dossiers dans la file des éditions ({liste})." : ""));
         }

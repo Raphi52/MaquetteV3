@@ -233,9 +233,10 @@ internal static class EditionsV2
         return xml.ToString();
     }
 
-    /// <summary>HtmlEncode de RIG v2 (HttpUtility) : &lt; &gt; " &amp; ' en entites. Au-dela de 255, le caractere s'ecrit en entite numerique
-    /// (le XML est en ISO-8859-1, qui ne le porte pas) ; de 160 a 255, il reste tel quel : l'ISO-8859-1 le porte, et un analyseur XML lit la
-    /// meme valeur que l'entite nommee de RIG v2.</summary>
+    /// <summary>HtmlEncode de RIG v2 (HttpUtility.HtmlEncode, AsposeHelper.cs:87 et :127) : &lt; &gt; " &amp; ' en entites, et de 160 a 255 en
+    /// entite numerique, comme le fait aussi WebUtility.HtmlEncode (flux d'une liste SDBE lu le 15/12/2026, lot 51 : « Num&amp;#233;ro de la
+    /// demande m&amp;#232;re »). Au-dela de 255, RIG v2 laisse le caractere, ecrit dans la page de code du poste (Encoding.Default,
+    /// DemandeEdition.cs:780) ; la V3 l'ecrit en entite numerique : le XML se declare ISO-8859-1, qui ne le porte pas.</summary>
     internal static string EncoderXml(string texte)
     {
         var e = System.Net.WebUtility.HtmlEncode(texte);
@@ -244,13 +245,17 @@ internal static class EditionsV2
         return sb.ToString();
     }
 
+    // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : la demande partait en phase C, celle de
+    // CreateDemandeEdition (:575), alors que CreateDemandeEditionForDocWord la passe ensuite a PHASE_TRAITEMENT_INITIAL (DemandeEdition.cs:789 ;
+    // « I », DemandeEditionPourServices.cs:17) : le service de RIG v2 fusionne d'abord la maquette avec le flux. Banc PROC_SRBE_RAPPEL.gestes.
     /// <summary>
-    /// DemandeEdition.CreateDemandeEditionForDocWord (Edition\DemandeEdition.cs:728-761) : la demande d'edition d'un document Word du
+    /// DemandeEdition.CreateDemandeEditionForDocWord (Edition\DemandeEdition.cs:759-792) : la demande d'edition d'un document Word du
     /// parametre <paramref name="code"/>, sur la demande <paramref name="idDemande"/>. Le parametre doit exister et porter une maquette, sinon
-    /// RIG v2 leve -- ses deux messages, au mot pres (:730, :738), sont rendus en refus. La demande reprend le parametre
-    /// (CreateDemandeEditionWithParametreEdition, :682-717 : libelle, lot, affichage avant impression, agrafage, entite source, maquette,
+    /// RIG v2 leve -- ses deux messages, au mot pres (:761, :769), sont rendus en refus. La demande reprend le parametre
+    /// (CreateDemandeEditionWithParametreEdition, :713-748 : libelle, lot, affichage avant impression, agrafage, entite source, maquette,
     /// processus, groupage, impression, imprimante, nature, exemplaires, non supprimable, lecture seule, recto verso, papier, nature
-    /// Tribunal digital ; « USER » du lot remplace par le compte de l'agent, :689), puis FUSION_ASPOSE, sans courriel, phase C (:756-758).
+    /// Tribunal digital ; « USER » du lot remplace par le compte de l'agent, :720), puis FUSION_ASPOSE, sans courriel, phase « I » a
+    /// fusionner (:787-789).
     /// <paramref name="xmlFlux"/> : le fichier de donnees XML de la fusion (AsposeHelper.ToXML, SetFichierFlux, :743-750), que
     /// <see cref="FluxAsync"/> range dans la GED ; l'appelant le compose avec les lignes de SA liste. Null : la demande part sans flux, et
     /// le service ne fusionne rien de donnees -- l'appelant le nomme dans son en-tete.
@@ -264,6 +269,7 @@ internal static class EditionsV2
         if (!valeurs.ContainsKey("DMNED_CODE_MAQUETTE"))
             return (0, $"Erreur CreateDemandeEditionForDocWord: Aucune maquette n'est associée au paramètre édition {code}.");
         valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
+        valeurs["DMNED_PHASE_TRAITEMENT"] = "I";
         if (xmlFlux is not null) valeurs["DMNED_NUM_DOCUMENT_FLUX"] = await FluxAsync(geste, xmlFlux, ct);
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,

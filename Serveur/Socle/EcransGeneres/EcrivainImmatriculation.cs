@@ -146,13 +146,16 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// NON REPRIS (nommes, le message du geste les repete) : la liasse CFE XML d'un passage du guichet (CFE_LIASSE_XML, generee dans le poste par
 /// l'etape d'emission de RIG v2 : PassageCfeV2, NON REPRIS) ; les numeros de piece d'identite des dirigeants et des representants.
 /// LA COPIE CFE DE LA LETTRE DE REFUS (lot 56) : la case « Copie de la lettre au CFE » (ChampCopieCfe ; 1 refus de B1_C sur 158 dans RIG_DEV).
-/// A QUALIFIER, ni tenu pour fait ni pour manquant (lot 18, 04/12/2026) : le Kbis XML du service Kbis.
-/// fix-ok: lot 18 -- cause mesuree par grep (04/12/2026, D:\RigApplication\Source, tous types de fichiers) : 3MAJKBIS n'apparait que dans ULT_3MAJKBIS.cs et son csproj ; sa configuration en base (dbo.ULT de RIG_DEV) n'est pas relue ici (lecture refusee par le garde-fou).
-/// Lu dans les sources RIG v2 : la regeneration du Kbis (MiseAjourKBisXml, GenererKBisXml) n'a aucun appelant identifie comme une formalite
-/// d'immatriculation : ShowKbis (EtapeRCS\Rig_Etape_Dossier_Rcs\ToolsRcs.cs:112) et AttenteImmatriculation (RCS\Exe,
-/// FrmAttenteImmatriculation.cs:188-216) ne font qu'afficher le Kbis. L'etape ULT « 3MAJKBIS » (ULT_3MAJKBIS.cs:19, regeneration si la demande
-/// n'a pas d'edition KBIS_PDF) n'a aucun appelant dans la source ; si la configuration ULT d'une immatriculation la lance, la V3 la manque : a confirmer par le lot 11.
-/// La formalite PROC_IMMAT n'est pas dans D:\RigApplication\Source : a qualifier par le lot 11 avant tout message.
+/// LE KBIS XML (lot 51, reprise Opus du lot 18, 15/12/2026) : la regeneration du Kbis d'une formalite validee est l'etape ULT « 3MAJKBIS »
+/// (ULT_3MAJKBIS.PostValidation, Bin Ult Dot Net\ULT_RCS_ADMIN_NET\ULT\ULT3\ULT_3MAJKBIS.cs:15-24), que le moteur appelle par le code de l'ULT
+/// (« ULTRIG.ULT_ » + code, CPP\Moteur\infoult.cpp:278-279) : elle n'a donc pas d'appelant dans la source C#, mais un dans la SAISIE de la demande
+/// (v2.ETAPE / OPERATION / ULT). Si cette saisie porte l'ULT 3MAJKBIS et que la demande n'a pas de ligne d'edition Kbis (KBISXML_1_PDF, ou un
+/// modele « K.._n_IMP » : case « Sans Kbis » cochee), le message « Regeneration KBIS de &lt;dossier&gt; » part avec le numero de la demande, sans
+/// forcage (MessagesBatchV2.KbisApresValidationAsync) ; le message du geste le nomme parmi les editions. Une demande dont l'extrait Kbis est
+/// edite n'en pose pas : le service des editions de RIG v2 regenere le Kbis XML pour le produire.
+/// fix-ok: lot 51 (15/12/2026) -- cause mesuree du « A QUALIFIER » du lot 18 : son grep cherchait un appelant C# de ULT_3MAJKBIS ; il n'y en a
+/// pas parce que le moteur C++ instancie l'ULT par son code (infoult.cpp:278, ProgID « ULTRIG.ULT_ » + code), relu le 15/12 avec
+/// ULT_3MAJKBIS.cs:13-24, Demande.cs:1618-1622 et LigneEdition.cs:549-553. Banc PROC_IMMAT : Kbis XML pose (« Sans Kbis ») et son jumeau sans message.
 ///
 /// LE TRANSFERT (B1_T, lot 29, 07/12/2026), mesure sur la demande 7028613 de RIG_DEV (D2608300013, validee le 28/04/2026) et sur les 3 024 B1_T
 /// validees : un dossier de type B1 au motif T ; le siege et l'etablissement principal du greffe (SPM, EPM) ; l'ancien siege (ASM) et l'ancien
@@ -368,6 +371,9 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// <summary>Les cases de l'etape « Éditions ».</summary>
     internal const string SansLettre = "Sans lettre d'envoi", SansFacture = "Sans facture", SansKbis = "Sans Kbis", SansCertificat = "Sans certificat de dépôt";
 
+    /// <summary>Au message, parmi les editions : le Kbis XML que le service de RIG v2 regenere (MessagesBatchV2.KbisApresValidationAsync).</summary>
+    internal const string KbisXmlDemande = "Kbis XML à régénérer par RIG v2";
+
     private static readonly string[] Facturation =
         [FacturationV2.ChampClient, FacturationV2.ChampExpedition, FacturationV2.ChampArticles, FacturationV2.ChampMode, FacturationV2.ChampMontant,
          FacturationV2.ChampTitre, FacturationV2.ChampBanque, FacturationV2.ChampPayeur];
@@ -403,9 +409,6 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// qu'un refus ajoute (158 refus sur 158).</summary>
     internal const string TypeEvenementAttendu = "RINFO", TypeEvenementRetour = "RETOURNER";
 
-    // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : « Kbis XML non repris » était une affirmation non vérifiée (la formalité
-    // PROC_IMMAT n'est pas dans D:\RigApplication\Source, et aucun appel de régénération du Kbis n'y est une formalité d'immatriculation) ;
-    // elle sort de la liste des « non repris » et passe en « à qualifier » (lot 11). Le message du jeu PROC_IMMAT suit.
     /// <summary>Ce que le message du geste rappelle de ce que la V3 ne fait pas encore (voir NON REPRIS).</summary>
     internal const string NonRepris = "Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet, que le générateur de RIG v2 produit ; " +
                                       "les pièces d'identité des dirigeants et des représentants.";
@@ -1438,6 +1441,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                 if (notification) await NotificationGreffeAsync(geste, idLigne, ct);
                 if (!editions.Contains(libelle)) editions.Add(libelle);
             }
+        // Le Kbis XML regenere sans Kbis edite, si la saisie du moteur porte l'ULT 3MAJKBIS (MessagesBatchV2.KbisApresValidationAsync, lot 51).
+        var (kbis, refusKbis) = await MessagesBatchV2.KbisApresValidationAsync(geste, demande.Id, demande.Numero, idDossier, ct);
+        if (refusKbis is not null) return IssueGeste.Refuser(refusKbis);
+        if (kbis is not null) editions.Add(KbisXmlDemande);
         var annonceEcrite = annonce with
         {
             Etat = BodaccV2.AEnvoyer, StatutRcs = "B", Denomination = denomination.Length > 200 ? denomination[..200] : denomination, Forme = forme,

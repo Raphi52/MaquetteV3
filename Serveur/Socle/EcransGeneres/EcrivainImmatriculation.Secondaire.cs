@@ -417,6 +417,10 @@ internal sealed partial class EcrivainImmatriculation
                     if (notification) await NotificationGreffeAsync(geste, idLigne, ct);
                     editions.Add(libelle);
                 }
+            // Le Kbis XML regenere sans Kbis edite, si la saisie du moteur porte l'ULT 3MAJKBIS (MessagesBatchV2.KbisApresValidationAsync, lot 51).
+            var (kbis, refusKbis) = await MessagesBatchV2.KbisApresValidationAsync(geste, demande.Id, demande.Numero, idDossier, ct);
+            if (refusKbis is not null) return IssueGeste.Refuser(refusKbis);
+            if (kbis is not null) editions.Add(KbisXmlDemande);
 
             var message = $"Immatriculation secondaire enregistrée dans la base du greffe : dossier {FormeLigne.NumeroGestion(gestion)} de {denomination} " +
                           $"(SIREN {FormeLigne.Siren(siren)}, immatriculation principale au greffe {greffePrincipal}), demande {demande.Numero} validée, " +
