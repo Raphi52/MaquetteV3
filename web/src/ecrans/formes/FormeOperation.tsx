@@ -22,12 +22,12 @@
 // synthese compte « À corriger : N ». Un champ corrige perd son rouge.
 
 import { useEffect, useMemo, useState } from 'react'
-import { EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
+import { BarreSelection, EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, DEMONSTRATION, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections,
-  TableLignes, cleChamp, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, manquantes, refus, useAnnonce, useErreurs, useFiche,
-  useGeste, useLignes, useRecherche, type Saisies,
+  Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
+  controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
+  useRecherche, type Saisies,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
 import { ObjetUniqueParLot } from './ObjetUniqueParLot'
@@ -62,11 +62,18 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     return apres
   })
   const gestes = gestesDe(d)
-  const confirmer = (geste: string) => {
-    const manque = manquantes(d.sections, saisies)
-    if (manque.length > 0) {
+  // LES CONTROLES AVANT L'ENVOI (lot 1 du plan-0b5d53ce, repasse du lot 46) : chaque champ des sections (exige vide, format faux) et
+  // chaque section obligatoire de la fiche RIG v2 sans aucun champ rempli passent en ROUGE, l'ecran revient aux CONSEQUENCES et l'agent
+  // est amene au premier ; rien ne part. « Vérifier » (verifier vrai) controle les formats seuls, puis l'ecrivain joue ses controles sans
+  // rien ecrire. fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- confirmer ne controlait que les sections obligatoires (manquantes),
+  // sans aucun champ en rouge, et le disait en une phrase sous la liste qui finissait par « Démonstration : rien n'est enregistré » meme
+  // sur un ecran branche a la base ; un champ exige vide ou une date fausse partait a l'ecrivain.
+  const confirmer = (geste: string, verifier = false) => {
+    const fautes = controlerSaisies(d.sections, saisies, !verifier)
+    if (Object.keys(fautes).length > 0) {
       poserTemps(1)
-      annoncer(`Contrôle de la fiche RIG v2 : « ${manque.join(' », « ')} » ${manque.length > 1 ? 'sont obligatoires' : 'est obligatoire'}. ${DEMONSTRATION}.`)
+      rouges.poser(fautes)
+      annoncer({ refus: `${verifier ? 'Vérification : ' : ''}${aCorriger(Object.keys(fautes).length)}` })
       return
     }
     // Les criteres de la recherche partent aussi, sous leur libelle (comme les parametres d'une audience) : un geste RIG v2
@@ -74,8 +81,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
     // sections ont la cle « Section › Libelle », sans collision.
     const remplies = Object.fromEntries([...Object.entries(criteres), ...Object.entries(saisies)].filter(([, v]) => v.trim() !== ''))
     const groupe = choisies[0]?.groupe ?? d.titre
-    void jouer({ type: 'Confirmer', nom: geste, groupe, ids: choisies.map((l) => l.id), valeurs: remplies },
-      refus(geste, `sur ${choisies.length} objet${choisies.length > 1 ? 's' : ''} : rien n’est modifié dans la base`),
+    void jouer({ type: 'Confirmer', nom: geste, groupe, ids: choisies.map((l) => l.id), valeurs: remplies, verifier },
+      refus(verifier ? 'Vérifier' : geste, `sur ${choisies.length} objet${choisies.length > 1 ? 's' : ''} : rien n’est ${verifier ? 'vérifié' : 'modifié'} dans la base`),
       () => { poserCochees(new Set()); poserSaisies({}); poserTemps(0); relire() })
       .then((r) => {
         if (r === null || r.fait || r.controlesPasses) { rouges.poser({}); return }
@@ -120,6 +127,10 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
                          cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher
                            ? new Set(visibles.filter((l) => !figee(l.etat) && (!choisies[0] || l.groupe === choisies[0].groupe)).map((l) => l.i))
                            : new Set()) }} />
+            {/* Les objets coches partent aux CONSEQUENCES par la barre noire de selection sous la liste (regle d'interface du 09/12/2026,
+                conv-2427 : une action sur les lignes cochees n'est ni au pied ni en haut) ; elle n'est la qu'avec au moins un objet coche. */}
+            <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+                            actions={[{ libelle: 'Suivant', fort: true, agir: () => poserTemps(1), titre: 'Voir les conséquences sur les objets cochés' }]} />
           </>
         )}
         {temps === 1 && (
@@ -138,14 +149,20 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           </div>
         )}
         <Annonce texte={annonce} />
-        <PiedListe>
-          <button type="button" className="rig-lm-outil" disabled={temps === 0} onClick={() => poserTemps(temps - 1)}>Précédent</button>
-          {temps < 2 ? (
+        <PiedListe aide={temps === 0 ? 'Cochez les objets, puis « Suivant » dans la barre de sélection.' : undefined}>
+          {temps > 0 && <button type="button" className="rig-lm-outil" onClick={() => poserTemps(temps - 1)}>Précédent</button>}
+          {temps === 0 ? null : temps === 1 ? (
             <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={choisies.length === 0}
                     onClick={() => poserTemps(temps + 1)}>Suivant</button>
-          ) : gestes.map((g, k) => (
-            <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`} onClick={() => confirmer(g)}>{g}</button>
-          ))}
+          ) : (
+            <>
+              <button type="button" className="rig-lm-outil" onClick={() => confirmer(gestes[0]!, true)}
+                      title={`Joue les contrôles de RIG v2 de « ${gestes[0]} », sans rien écrire`}>Vérifier</button>
+              {gestes.map((g, k) => (
+                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`} onClick={() => confirmer(g)}>{g}</button>
+              ))}
+            </>
+          )}
         </PiedListe>
       </ListeModerne>
     </div>

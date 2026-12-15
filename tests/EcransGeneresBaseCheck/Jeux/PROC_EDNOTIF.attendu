@@ -1,0 +1,2 @@
+# « Lettres-chèques des notifications » s'ouvre sans liste : RIG v2 ne charge rien avant « Charger » (CmdCharger_Click,
+# frmEditionNotification.frm:778-809). Aucune ligne ici ; le jumeau (une période choisie) : PROC_EDNOTIF.recherches.

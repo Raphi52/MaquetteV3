@@ -1,5 +1,5 @@
 # Les lignes de « Comptes annuels » (PROC_DCA) apres TOUS les jeux, dans l'ordre du lecteur (LecteurComptesAnnuels.cs : a faire,
-# commence, reclamation, clos ; la plus recente d'abord). PROC_DCA.sql n'ajoute AUCUNE demande DCA (ses dossiers servent aux gestes,
+# commence, reclamation, clos ; la plus recente d'abord). PROC_DCA.sql n'ajoute que les demandes DCA nommees plus bas (ses dossiers servent aux gestes,
 # PROC_DCA.gestes) : ces lignes sont celles du banc (section 1a de Program.cs, les « BANC ») et des demandes DCA que PROC_DCA_INJ.sql
 # (« INJONCTION ») et PROC_DCA_RELANCE.sql (« RELANCE », « R1 », lots 1 et 8) posent, chacune a sa date relative du jeu (DATEADD(DAY, -n)).
 # Ecartees, et absentes ici : la supprimee (X) du banc et de PROC_DCA_INJ, la demande ROF du banc.
@@ -29,3 +29,6 @@ INJONCTION ETA SARL · SIREN 511 000 307 | Dépôt dématérialisé · refusé l
 GAMMA BANC SARL · SIREN 412 000 003 | Exercice clos le 31/12/2024 · déposé le {J-20} | Guichet | Validee | [0,1,3]
 ZETA BANC SAS · SIREN 412 000 006 | refusé le {J-40} | Guichet | Rejetee | [0,1,4]
 RELANCE ETA SARL · SIREN 511 000 407 | refusé le {J-90} | Guichet | Rejetee | [0,1,4]
+# Lot 47 du plan-0b5d53ce (11/12/2026) : le DCA valide D2605103 de TAU (PROC_DCA.sql, « le client propose »), sans date de validation :
+# le dernier depot facture dont « Vérifier » reprend le client et le client d'expedition (PROC_DCA.gestes bloc 61).
+DCA26 TAU SARL · SIREN 526 010 021 | déposé le 15/05/2001 | Guichet | Validee | [0,1,3]

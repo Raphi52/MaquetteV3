@@ -1,0 +1,87 @@
+# Les gestes de EcrivainChequesPerdus (« Chèques émis perdus », PROC_ENCPERDUS), sur PROC_ENCPERDUS.sql : la liste (frmEncRemisRates.frm)
+# et la saisie (frmNewEncRates.frm, cmdValider_Click :91-210). Chaque refus a son jumeau.
+#
+# 1. Ajouter sans titre, montant, affaire, client ni motif, à une date future (cmdValider_Click :92-158) : chaque champ en rouge. Jumeau : bloc 2.
+geste: Ajouter
+valeur: Date = 31/12/2099
+valeur: Banque = L22PERD
+resultat: refuse
+message: Aucun numéro de titre n'a été saisie ; La date saisie est supérieure à la date du jour ; Aucun montant n'a été saisie ; Aucun numéro d'affaire n'a été saisie ; Aucun abrégé client n'a été saisie ; Le motif de la perte n'a pas été renseigné.
+erreur: N° de titre = Aucun numéro de titre n'a été saisie.
+erreur: Date = La date saisie est supérieure à la date du jour.
+erreur: Montant = Aucun montant n'a été saisie.
+erreur: N° d'affaire = Aucun numéro d'affaire n'a été saisie.
+erreur: Abrégé client = Aucun abrégé client n'a été saisie.
+erreur: Motif de la perte = Le motif de la perte n'a pas été renseigné.
+---
+# 2. Ajouter un chèque perdu (INSERT ENCAISSEMENT_EMIS_RATES, :175-186) : le client par son abrégé, la date sans heure.
+geste: Ajouter
+valeur: N° de titre = 7806950
+valeur: Date = 01/12/2026
+valeur: Montant = 38,87
+valeur: N° d'affaire = 2267201
+valeur: Abrégé client = L22PER1
+valeur: Motif de la perte = Chèque perdu par la poste
+valeur: Banque = L22PERD
+resultat: fait
+contient: Chèque perdu n° 7806950 de 38,87 € enregistré (affaire 2267201, L22PER1, banque L22PERD).
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_NUM_TITRE = '7806950' AND ENCER_DATE_CREATION = '20261201' AND ENCER_MONTANT = 38.87 AND ENCER_RAISON_ECHEC = 'Chèque perdu par la poste' AND ENCER_ID_CLIENT = 2267101 AND ENCER_ID_AFFAIRE = 2267201 AND ENCER_ID_BANQUE = 2267301 AND ENCER_ID_CLECR IS NULL => 1
+---
+# 3. Une affaire et un abrégé inconnus (txtNumAffaire_LostFocus :481-517, txtAbrege_LostFocus :322-366) : en rouge. Jumeau : bloc 2.
+geste: Ajouter
+valeur: N° de titre = 7806951
+valeur: Date = 01/12/2026
+valeur: Montant = 5,00
+valeur: N° d'affaire = 2267299
+valeur: Abrégé client = L22INCONNU
+valeur: Motif de la perte = Erreur
+valeur: Banque = L22PERD
+resultat: refuse
+message: L'affaire saisie n'existe pas ; Aucun client ne correspond à cet abrégé !.
+erreur: N° d'affaire = L'affaire saisie n'existe pas.
+erreur: Abrégé client = Aucun client ne correspond à cet abrégé !
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_NUM_TITRE = '7806951' => 0
+---
+# 4. Modifier le motif de 2267001 (cmdValider_Click :165-172 : UPDATE ENCER_RAISON_ECHEC seul).
+geste: Modifier
+ids: 2267001
+valeur: Motif de la perte = Lettre-chèque froissée à l'impression
+resultat: fait
+message: Chèque perdu n° 7806901 : motif modifié.
+controle: SELECT ENCER_RAISON_ECHEC FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_ID_ENCER = 2267001 => Lettre-chèque froissée à l'impression
+---
+# 5. Modifier le montant, zone grisée en modification (Form_Activate :256-293) : le champ en rouge. Jumeau : bloc 4.
+geste: Modifier
+ids: 2267001
+valeur: Montant = 40,00
+resultat: refuse
+message: « Montant » ne se modifie pas : seul le motif de la perte se corrige.
+erreur: Montant = « Montant » ne se modifie pas : seul le motif de la perte se corrige.
+---
+# 6. Une lettre-chèque de fournisseur ne se modifie pas (lvwChequesPerdus_DblClick :402-405, au mot près). Jumeau : bloc 4 (un chèque perdu).
+geste: Modifier
+ids: 2267003
+valeur: Motif de la perte = Autre motif
+resultat: refuse
+message: Ce traitement n'est pas disponible dans le cas des lettres chèques fournisseurs.
+controle: SELECT ENCER_RAISON_ECHEC FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_ID_ENCER = 2267003 => Problème lors de l'impression (Lettres chèques des fournisseurs)
+---
+# 7. Imprimer une liste vide (cmdImprimer_Click :130-133, au mot près). Jumeau : bloc 8.
+geste: Agir Imprimer la liste
+ids:
+resultat: refuse
+message: La liste des chèques est vide
+---
+# 8. Imprimer la liste de deux chèques : le document Word (DocumentWord), rangé en GED, posé dans la file des éditions (phase E).
+geste: Agir Imprimer la liste
+ids: 2267001,2267003
+resultat: fait
+contient: (2 chèques) : placée dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS d INNER JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_EDITION WHERE d.DMNED_LIBELLE_SOURCE = 'Chèques émis perdus' AND d.DMNED_PHASE_TRAITEMENT = 'E' AND d.DMNED_LIBELLE_DOCUMENT LIKE 'LISTE DES CHEQUES EMIS RATES DU %' AND g.GDRG_EXTENSION = 'docx' => 1
+---
+# 9. Supprimer le chèque perdu 2267002 (cmdSupprimer_Click :195-197).
+geste: Supprimer
+ids: 2267002
+resultat: fait
+message: Chèque perdu n° 7806902 supprimé.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_ID_ENCER = 2267002 => 0

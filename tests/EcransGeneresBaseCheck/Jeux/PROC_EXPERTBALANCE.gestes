@@ -1,0 +1,31 @@
+# « Imprimer » des éditions des expertises (EcrivainEditionsExpertises ; frmExpertBalance.frm cmdImprimer_Click :13-180).
+# 1. La fin avant le début : refusé (:20-25). Jumeau accepté : bloc 3.
+geste: Agir Imprimer
+valeur: Période = 2001-12-31|2001-01-01
+resultat: refuse
+message: La date de fin ne peut pas être inférieure à la date de début. Veuillez vérifier la période saisie.
+erreur: Période = La date de fin ne peut pas être inférieure à la date de début. Veuillez vérifier la période saisie.
+---
+# 2. Une banque inconnue : refusé. Jumeau accepté : bloc 3 (CDC26).
+geste: Agir Imprimer
+valeur: Période = 2001-01-01|2001-12-31
+valeur: Banque = INCONNUE
+resultat: refuse
+message: Aucune banque d'expertise « INCONNUE ».
+erreur: Banque = Aucune banque d'expertise « INCONNUE ».
+---
+# 3. La balance de la banque CDC26 : posée dans la file des éditions (Expresso_ExpertBalance.rpt).
+geste: Agir Imprimer
+valeur: Période = 2001-01-01|2001-12-31
+valeur: Banque = CDC26
+resultat: fait
+contient: Balance des expertises (Banque CDC26) du 01 janvier 2001 au 31 décembre 2001 :
+contient: placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Balance des expertises (Banque CDC26)%' => 1
+---
+# 4. Le grand livre de toutes les banques : Expresso_ExpertiseGL.rpt.
+geste: Agir Imprimer
+valeur: Période = 2001-01-01|2001-12-31
+valeur: Édition = Grand livre
+resultat: fait
+contient: Grand Livre des expertises du 01 janvier 2001 au 31 décembre 2001 :

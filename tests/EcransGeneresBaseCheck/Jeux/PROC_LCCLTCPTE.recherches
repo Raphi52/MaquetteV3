@@ -1,0 +1,27 @@
+# Les recherches de LecteurLettresChequesComptes (frmLCCltComptes.frm, LancerRecherche :550-707 et m_CalculSoldeCltCompte :1780-1831) sur
+# PROC_LCCLTCPTE.sql. Ligne : « Compte <abrégé> | à l'ordre de … · débit · crédit · à rembourser | groupe | AFaire ».
+# 1. Les comptes L22CP… au minimum 1,00 : L22CPA (80,00 - 20,00 = 60,00), L22CPB (5,00), L22CPE (compte PC, 70,00 - 25,00 = 45,00), L22CPF (12,00).
+# ECARTES : L22CPC (en sommeil) et L22CPD (sans CLIENT_SOLDE) -- jumeau retenu L22CPA.
+critere: Du compte = L22CP
+critere: Au compte = L22CPZ
+critere: Montant minimum = 1
+lignes:
+Compte L22CPA | à l'ordre de M. COMPTE CREDITEUR A · débit 20,00 € · crédit 80,00 € · à rembourser 60,00 € | Clients en compte | AFaire | []
+Compte L22CPB | à l'ordre de M. COMPTE CREDITEUR B · débit 0,00 € · crédit 5,00 € · à rembourser 5,00 € | Clients en compte | AFaire | []
+Compte L22CPE | à l'ordre de PC EN COMPTE E · débit 25,00 € · crédit 70,00 € · à rembourser 45,00 € | Comptes PC | AFaire | []
+Compte L22CPF | à l'ordre de M. COMPTE CREDITEUR F · débit 0,00 € · crédit 12,00 € · à rembourser 12,00 € | Clients en compte | AFaire | []
+---
+# 2. Au minimum 5,00 : L22CPB (5,00 tout juste) est ECARTE -- le solde doit être STRICTEMENT au-dessus (:657) ; jumeau : bloc 1 (minimum 1).
+critere: Du compte = L22CP
+critere: Au compte = L22CPZ
+critere: Montant minimum = 5
+lignes:
+Compte L22CPA | à l'ordre de M. COMPTE CREDITEUR A · débit 20,00 € · crédit 80,00 € · à rembourser 60,00 € | Clients en compte | AFaire | []
+Compte L22CPE | à l'ordre de PC EN COMPTE E · débit 25,00 € · crédit 70,00 € · à rembourser 45,00 € | Comptes PC | AFaire | []
+Compte L22CPF | à l'ordre de M. COMPTE CREDITEUR F · débit 0,00 € · crédit 12,00 € · à rembourser 12,00 € | Clients en compte | AFaire | []
+---
+# 3. « Du compte » seul : « Au compte » prend la même valeur (txtCmpteDebut_Validate :1628-1634) -- L22CPE seul.
+critere: Du compte = L22CPE
+critere: Montant minimum = 1
+lignes:
+Compte L22CPE | à l'ordre de PC EN COMPTE E · débit 25,00 € · crédit 70,00 € · à rembourser 45,00 € | Comptes PC | AFaire | []

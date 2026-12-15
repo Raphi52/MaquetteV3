@@ -156,8 +156,10 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
             WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.DMND_ETAT_DEMANDE <> 'X'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
-        // DesignationShortAvecCivilite : la civilite devant la denomination quand il y en a une.
-        var designation = $"{FormeLigne.Texte(r, "Civilite")} {FormeLigne.Texte(r, "Denomination")}".Trim();
+        // DesignationShortAvecCivilite (DossierRCS.cs:628) : la civilite devant le nom d'une personne physique ; une personne morale, sa
+        // designation seule (InscritPM.Designation) -- la marque « PM » de rec.Entreprise n'est pas une civilite (lot 49 du plan-0b5d53ce).
+        var civilite = FormeLigne.Texte(r, "Civilite") is var c && c != "PM" ? c : "";
+        var designation = $"{civilite} {FormeLigne.Texte(r, "Denomination")}".Trim();
         return new Dossier(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroGestion"),
             FormeLigne.DateDe(r, "DateImmatriculation") ?? DateTime.MinValue, designation, FormeLigne.Texte(r, "Denomination").Trim());
     }

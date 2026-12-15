@@ -1,4 +1,4 @@
-# « Suivi des preventions » (PROC_IPSUIVI) : « Valider » enregistre la date saisie d'une injonction de payer (EcrivainSuiviIp =
+# « Suivi des injonctions de payer » (PROC_IPSUIVI) : « Valider » enregistre la date saisie d'une injonction de payer (EcrivainSuiviIp =
 # PreparerObjectsEtEditions d'OPE_IPSUIVI.cs:1762-2140, les dates saisies :2769-3017 et les grisages de Remplir_IP, :976-1125). Les IP :
 # PROC_IPSUIVI.sql (18015xx, 18016xx, 18017xx). Les dates saisies sont litterales (2099 : jamais avant la date de l'IP). Lot 8 du
 # plan « RIG v3 100 % fonctionnel », 26-27/11/2026.

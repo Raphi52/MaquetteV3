@@ -1,0 +1,6 @@
+# Les comptes PC dus par le TPG (frmOrdonnanceTresor m_RemplirLsv) : factures ou encaissements TPG non demandés au Trésor. Écartés : 26RJ7401 à
+# 26RJ7403 (factures déjà demandées), 26RJ7408 (payeur L14A), 26RJ7409 (en sommeil). 26RJ7405 a une écriture non comptabilisée : sa ligne est
+# rouge ; 26RJ7406 est créditrice pour le TPG : bloquée.
+26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · facturé TPG 40,00 € · encaissé TPG 0,00 € · solde PC/TPG -40,00 € · solde du compte 35,00 € | Procédures collectives | AFaire | [] | erreur: aucune
+26RJ7405 | PC 2026RJ7405 · ECOUTE CONSEIL · facturé TPG 25,00 € · encaissé TPG 0,00 € · solde PC/TPG -25,00 € · solde du compte -25,00 € | Procédures collectives | EnCours | [] | erreur: Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.
+26RJ7406 | PC 2026RJ7406 · FOC COMMERCE · facturé TPG 20,00 € · encaissé TPG 60,00 € · solde PC/TPG 40,00 € · solde du compte 40,00 € | Procédures collectives | EnAttente | [] | erreur: Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Edition bloquée.

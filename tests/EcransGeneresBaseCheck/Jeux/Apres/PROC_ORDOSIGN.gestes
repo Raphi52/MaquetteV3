@@ -1,0 +1,11 @@
+# Joue APRES les autres jeux (decision du chef, lot 16 : un jeu qui ecrit des demandes de plus decale les numeros des autres) --
+# lot 50 du plan-0b5d53ce. 2000144 (la replique de 2025OP08173, PROC_ORDOSIGN.sql) a deja ete reeditee une fois par PROC_ORDOSIGN.gestes.
+# Jumeau accepte : H_ROM et H_MEZ retires, comme l'agent l'a fait dans RIG v2 pour D2607601113 -- les 7 lignes gardees de RIG_DEV, aux
+# memes rangs (1-5, 8-9 = 217-221, 224-225) ; 6-7 et 10-11 restent des trous. La 12e (228) n'est pas posee : voir l'en-tete
+# d'EcrivainOrdonnancesASigner.cs (NON REPRIS, non expliquee sur RIG_DEV).
+geste: Agir Rééditer la sélection
+ids: 2000144
+valeur: Destinataires retirés = H_ROM; H_MEZ
+resultat: fait
+contient: ; 7 éditions dans la file des éditions ; 4 retirées (H_MEZ, H_ROM).
+controle: SELECT STRING_AGG(RTRIM(CONVERT(varchar(3), e.DMNED_NUM_ORDRE_GROUPE) + ' ' + ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, 'interne') + ' ' + ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '')), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(d.DMND_ID_DMND) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000144' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN') => 1 PART_F 8C576FCA-45D5-46CB-B80A-D5E90E846F02 ; 2 INST_PREFB20 ZH ; 3 INST_PREFB20 ZH ; 4 INST_PREFB20 ZH ; 5 interne ; 8 INST_HB20 H_LAPORTE ; 9 INST_HB20 H_LAPORTE

@@ -1,0 +1,26 @@
+# Bloc 1 : les pièces de l'exercice L23EX (PROC_CLOTJOURNAUX.sql), de la plus récente à la plus ancienne (le 31/03/2011 : la pièce 5 puis la 4) ;
+# une pièce enregistrée a franchi ses deux étapes (Validee [0, 1]). Celle de L23EP (2010) est écartée -- jumeau : bloc 3.
+critere: Exercice = L23EX
+lignes:
+Pièce n° 5 · L23OD | 31/03/2011 · Achat 23 · 3 lignes · débit 60,00 € · crédit 60,00 € · exercice L23EX · modifiable | Opérations diverses | Validee | [0,1]
+Pièce n° 4 · L23OD | 31/03/2011 · Facture 23 · 3 lignes · débit 120,00 € · crédit 120,00 € · exercice L23EX · modifiable | Opérations diverses | Validee | [0,1]
+Pièce n° 3 · L23BQ | 05/03/2011 · Intérêts 23 · 2 lignes · débit 40,00 € · crédit 40,00 € · exercice L23EX · figée | Trésorerie | Validee | [0,1]
+Pièce n° 2 · L23BQ | 15/02/2011 · Virement client 23 · 2 lignes · débit 250,00 € · crédit 250,00 € · exercice L23EX · modifiable | Trésorerie | Validee | [0,1]
+Pièce n° 1 · L23BQ | 10/02/2011 · Frais bancaires 23 · 2 lignes · débit 100,00 € · crédit 100,00 € · exercice L23EX · modifiable | Trésorerie | Validee | [0,1]
+---
+# Bloc 2 : le journal L23BQ et la période de mars.
+critere: Exercice = L23EX
+critere: Journal = L23BQ
+critere: Du = 2011-03-01
+critere: Au = 2011-03-31
+lignes:
+Pièce n° 3 · L23BQ | 05/03/2011 · Intérêts 23 · 2 lignes · débit 40,00 € · crédit 40,00 € · exercice L23EX · figée | Trésorerie | Validee | [0,1]
+---
+# Bloc 3 : l'exercice pré-clôturé L23EP (Form_Load : « Ouvert » ou « Pré-clôturé »).
+critere: Exercice = L23EP
+lignes:
+Pièce n° 1 · L23BQ | 01/06/2010 · Ancien virement 23 · 2 lignes · débit 70,00 € · crédit 70,00 € · exercice L23EP · figée | Trésorerie | Validee | [0,1]
+---
+# Bloc 4 : l'exercice clôturé L23EC n'est pas offert (Form_Load) -- rien.
+critere: Exercice = L23EC
+lignes:

@@ -1,0 +1,45 @@
+# Le retour d'audience (EcrivainRetourAudience), la FACTURATION EN MASSE du renvoi : joue apres les autres jeux (voir plus bas).
+# LA FACTURATION EN MASSE (lot 55 du plan-0b5d53ce, 12/12/2026 ; RIG v2 PROC_MJUDS.cs:140-165, :826-880, :1012-1255) : le greffe l'active
+# (MJUDS_FACTURATION_MASSE = 1, la valeur de RIG_DEV). Données : fin de PROC_RETAUD.sql (1700039 client actif, 1700040 sans client,
+# 1700041 client en sommeil). Dans Jeux/Apres : ces renvois factures ecrivent des demandes et factures de plus, qui decaleraient
+# les numeros des jeux suivants (PROC_XAFF : D{QUANTIEME}00225 devenu 00228, mesure du lot 55).
+
+# M1. Le mode du lot n'est pas choisi alors que l'événement survenu EV17B porte un article : RIG v2 refuse la validation
+#     (_VerifierModeFacturationMasse, :833-845) -- « Facturation » en rouge, rien d'écrit. Jumeau : bloc M2 (Facturer).
+reglage: MJUDS_FACTURATION_MASSE = 1
+geste: Decider Renvoyer
+ids: 1700539,1700540,1700541
+valeur: Résultat = R17B
+resultat: refuse
+message: Mode de facturation non choisi : choisissez « Tarifer » ou « Facturer » avant de valider.
+erreur: Facturation = Mode de facturation non choisi : choisissez « Tarifer » ou « Facturer » avant de valider.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (1700039, 1700040, 1700041) => 0
+---
+# M1b. En masse, chaque affaire est facturée au client de son affaire (GetClientAffaire, OPE_AFFAIRES_SELECTIONNEES.cs:139-144) : un
+#      « Client à facturer » saisi est refusé à son champ. Jumeau : bloc M2 (sans client saisi).
+geste: Decider Renvoyer
+ids: 1700539,1700540
+valeur: Résultat = R17B
+valeur: Facturation = Facturer
+valeur: Client à facturer = L3CPT
+resultat: refuse
+message: En lot, chaque affaire est facturée au client de son affaire (facturation en masse de RIG v2) : videz « Client à facturer », ou renvoyez l'affaire seule pour choisir son client.
+erreur: Client à facturer = En lot, chaque affaire est facturée au client de son affaire (facturation en masse de RIG v2) : videz « Client à facturer », ou renvoyez l'affaire seule pour choisir son client.
+---
+# M2. Facturer en masse, « Imprimer les factures » coché : les trois affaires sont renvoyées ; 1700039 est facturée à L3CPT, le client de
+#     son affaire (ART17B de l'événement survenu, à la saisine, références = le rôle, sans commentaire de facture), avec son édition
+#     « Facture » (LOT2_FACTURE, source l'instance, le client coché par défaut, imprimée) ; 1700040 (sans client) et 1700041 (client en
+#     sommeil) sont renvoyées sans facture, le message le dit (leur case « Facture » est grisée dans RIG v2, :367-389).
+geste: Decider Renvoyer
+ids: 1700539,1700540,1700541
+valeur: Résultat = R17B
+valeur: Facturation = Facturer
+valeur: Imprimer les factures = oui
+resultat: fait
+contient: 3 affaires renvoyées (R17B) ; 1 édition placée dans la file des éditions ; 2026J17039 : facture n°V3-26-
+contient: de 10,00 € TTC pour le client L3CPT, articles ART17B ; 2026J17040 sans facture : aucun client sur l'affaire ; 2026J17041 sans facture : le client RENVOI SOMMEIL SARL de l'affaire n'est pas actif.
+controle: SELECT STRING_AGG(CONCAT(i.INSTN_NUM_ROLE, ':', aa.APPAF_CODE_PLUMITIF), ',') WITHIN GROUP (ORDER BY i.INSTN_NUM_ROLE) FROM v2.APPEL_AFFAIRE AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN WHERE aa.APPAF_ID_APPAF IN (1700539, 1700540, 1700541) => 2026J17039:R17B,2026J17040:R17B,2026J17041:R17B
+controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ID_AFFRE, ':', f.FACTU_REFERENCES_CLIENT, ':', ISNULL(f.FACTU_COMMENTAIRE, ''), ':', c.Abrege, ':', a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, ':', a.ARTUT_COMMENTAIRE) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700039' => MJUDS:1700960:2026J17039::L3CPT:ART17B x 1:2026J17039 RENVOI MASSE CLIENT AUD
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR IN ('1700040', '1700041') => 0
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700039') => Facture|INSTANCE|I1700039|RENVOI MASSE CLIENT AUD|1|RIG_LOT_UN
+controle: SELECT CONCAT(l.x.value('count(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"])', 'int'), '|', l.x.value('(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"]/@VALEUR)[1]', 'varchar(20)'), '|', l.x.value('(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"]/@LIBELLE)[1]', 'varchar(80)'), '|', l.x.value('(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"]/@CODE)[1]', 'varchar(20)')) FROM v2.DEMANDE_EDITION AS e CROSS APPLY (SELECT CONVERT(xml, CONVERT(xml, e.DMNED_PARAMETRE_GENERATION).value('(/PARAMETRES/@LISTE_ENTITE_DESTINATION)[1]', 'nvarchar(max)')) AS x) AS l WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700039') => 1|2603602|CABINET DU BANC LOT3|

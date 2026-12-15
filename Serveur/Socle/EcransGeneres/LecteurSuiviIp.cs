@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Suivi des preventions » (PROC_IPSUIVI) : le suivi d'UNE injonction de payer apres son ordonnance -- les dates des actes
+/// « Suivi des injonctions de payer » (PROC_IPSUIVI) : le suivi d'UNE injonction de payer apres son ordonnance -- les dates des actes
 /// qui la suivent (signification, opposition, accuse de reception, provision, certificat de non-opposition). Mode d'emploi des
 /// lecteurs : LecteurEcran.cs. Plan « RIG v3 100 % fonctionnel », lot 8, 26/11/2026.
 ///

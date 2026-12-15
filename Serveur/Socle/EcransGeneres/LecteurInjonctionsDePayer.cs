@@ -10,9 +10,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// lot 5, 26/11/2026.
 ///
 /// SOURCE (ancien RIG) : PROC_IPE (D:\RigApplication\Source\RIG\DLL\Processus\PROC_IPE, fiche proc_ipe.md). Une saisie est une
-/// DEMANDE de code processus IPE, ou IPE_TRIDIG en circuit Tribunal digital (PROC_IPE.cs:87-90, le suffixe « _TRIDIG ») ;
-/// son instance est celle de l'affaire de la demande (OPE_INSTANCE.CallPrepSauve : INSTN_ID_AFFRE = l'affaire de la demande,
-/// OPE_INSTANCE.cs:1468-1469).
+/// DEMANDE de code processus IPE, ou IPE_TRIDIG en circuit Tribunal digital (PROC_IPE.cs:86-89, le suffixe « _TRIDIG ») ;
+/// son instance est celle de l'affaire de la demande (INSTN_ID_AFFRE = l'affaire de la demande, Rig_Etape_Instance\ETP_INSTANCE\
+/// OPE_INSTANCE.cs:519-520 ; relu le 12/12/2026, lot 50 du plan-0b5d53ce).
 ///
 /// GROUPES (descripteur) : « Saisie directe » = IPE ; « Tribunal digital » = IPE_TRIDIG.
 ///
@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - « Refusée » (Rejetee) : refus (O), le chemin refus de PROC_IPE (PROC_IPE.cs:261-277) ;
 ///   - « En attente du tribunal » (EnAttente) : en attente (W) ;
 ///   - « En cours » (EnCours) : interrompue (I) ou en cours (DMND_EN_COURS) ; ses marches sont lues dans la base : l'instance,
-///     un demandeur (DOIP), un defendeur (FOIP) (Partie.cs:823-830), une decision de l'instance ;
+///     un demandeur (DOIP), un defendeur (FOIP) (Partie.QualifiantPartieToBD, Partie.cs:826-831), une decision de l'instance ;
 ///   - toute autre demande (supprimee X...) n'est pas une saisie a montrer.
 /// ORDRE : la plus recente d'abord (DMND_ID_DMND decroissant).
 /// </summary>

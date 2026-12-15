@@ -1,0 +1,96 @@
+# Jeux/Apres/PROC_DAS.gestes -- reprise Opus du lot 6 (lot 49 du plan-0b5d53ce, 12/12/2026) : ce que EcrivainDepotsActes ne faisait pas comme
+# RIG v2 d'aujourd'hui (D:\RigApplication\Source\RIG\DLL\Processus\PROC_DAS). Joue APRES les autres jeux : chaque bloc accepte ecrit une
+# demande et une facture (ou des articles tarifes) de plus. Dossier GAMMA (2001B15102, B1), client DAS6CLI, codes et types BODACC de
+# PROC_DAS.sql. La « derniere demande DAS » des controles est celle que le bloc vient d'ecrire.
+
+# 1. LE RAPPORT RELATIF A L'IMPOT SUR LES BENEFICES (RIMPO, WI 1156) : l'annonce est un BODACC C au type du code (C0399 dans RIG_DEV, tarif A
+#    100 EUR), SANS categorie (schema CBC, ETP_DEPOT.cs:766) ni oppositions (« . », :747-752), son descriptif pre-rempli de l'avis R. 232-24
+#    (OPE_BODACC.cs:14, :93-95, :129-143) puisque l'agent n'en a pas saisi ; la facture porte le titre 26-RIMPO a la place de 21-RCDAS, la taxe
+#    BODACC 836 hors titre (demande hors INPI : TaxeBodaccInpi.IsAFacturer), la lettre 801 et la taxe INPI 822 -- ni 21-140 ni la lettre
+#    « Publication au BODACC » (ETP_DEPOT.cs:1169-1177, :1206). Les titres du depot d'actes et 836 ne sont pas des articles du banc
+#    (PROC_DAS.sql) : nommes absents des tarifs. GAMMA a deux refus en recommande non factures (PROC_DAS.gestes blocs 24 et 25) : « Ajout
+#    frais refus » est coche d'office (socle de la facture, lot 47) et leur lettre 806 s'ajoute, comme RIG v2 (ETP_DEPOT.cs:324-341).
+#    L'ENTREE QUI FAIT ECHOUER une regle fausse : RIMPO traite comme APAF (A0107/B0003, VAAUM, description exigee, 21-140).
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-20
+valeur: Dépôt › Date d'arrivée = 2025-12-15
+valeur: Évènement RCS › Code de l'évènement = RIMPO
+valeur: Actes déposés › Pièce = STAT15
+valeur: Actes déposés › Date de l'acte = 2026-11-10
+valeur: Facturation › Client à facturer = DAS6CLI
+resultat: fait
+contient: 26-RIMPO
+contient: 836
+contient: annonce BODACC C0399 à envoyer
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', CAST(b.BDCCR_COUT_BODACC AS decimal(9,2)), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', x.BDCRCX_TYPE_FORMALITE, '|', CASE WHEN ISNULL(x.BDCRCX_BODACC_CATEGORIE, '') = '' THEN 'sans categorie' ELSE x.BDCRCX_BODACC_CATEGORIE END, '|', x.BDCRCX_OPPOSITIONS, '|', LEFT(x.BDCRCX_DESCRIPTIF, 28)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => C0399|C|100.00|A|DAS|sans categorie|.|La société ayant son siège à
+controle: SELECT STRING_AGG(ar.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ar.ARTUT_ID_ARTUT) FROM v2.FACTURE AS f JOIN v2.ARTICLE_UTILISE AS ar ON ar.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => 801,822,806,806
+---
+# 2. UN MODE DE FACTURATION INCONNU : le champ en rouge, rien d'ecrit. Jumeau : bloc 3, « Tarifer ».
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-20
+valeur: Dépôt › Date d'arrivée = 2025-12-15
+valeur: Évènement RCS › Code de l'évènement = MOD16
+valeur: Actes déposés › Pièce = STAT15
+valeur: Actes déposés › Date de l'acte = 2026-11-10
+valeur: Facturation › Client à facturer = DAS6CLI
+valeur: Facturation › Mode de facturation = Plus tard
+resultat: refuse
+erreur: Facturation › Mode de facturation = « Plus tard » n'est pas un mode de facturation : « Facturer » ou « Tarifer ».
+---
+# 3. « TARIFER » (ULTGroupRadioModeFactu, visible au DAS : OPE_FACTU_GESTCOM.cs:449) : le depot enregistre, ses articles ecrits SANS facture
+#    (Facture.isTarife : FacturationV2.TarifierAsync), ni edition de la facture (PROC_DAS.cs:1081 : TarifOuFact == "F") ; la lettre d'envoi,
+#    le certificat, le bordereau et le Kbis partent comme d'habitude ; les refus non factures du dossier ne prennent pas de numero
+#    (ETP_DEPOT.cs:324-341 : « s'il y a eu une facture »).
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-20
+valeur: Dépôt › Date d'arrivée = 2025-12-15
+valeur: Évènement RCS › Code de l'évènement = MOD16
+valeur: Actes déposés › Pièce = STAT15
+valeur: Actes déposés › Date de l'acte = 2026-11-10
+valeur: Facturation › Client à facturer = DAS6CLI
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: fait
+contient: frais tarifés
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => 0
+controle: SELECT STRING_AGG(CONCAT(ar.ARTUT_CODE_ARTICLE, ':', ISNULL(ar.ARTUT_NUMERO_FACTURE, 'tarife')), ',') WITHIN GROUP (ORDER BY ar.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS ar JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = ar.ARTUT_NUM_DEMANDE WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => 801:tarife,822:tarife
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => LOT2_ENVOI_FORMA_RCS,LOT2_CDAS_CERTIF_DEP,CDAS_2_IMP,KBIS17
+---
+# 4. « Tarifer » sur une RECLAMATION : elle n'a pas de tableau de facturation (MetierFacture = _IsFacturerRefus, PROC_DAS.cs:186-189) -- le
+#    champ en rouge, rien d'ecrit. Jumeau : bloc 5, « Tarifer » sur un refus facture.
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-20
+valeur: Dépôt › Date d'arrivée = 2025-12-16
+valeur: Évènement RCS › Code de l'évènement = MOD16
+valeur: Actes déposés › Pièce = STAT15
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Facturation › Client à facturer = DAS6CLI
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: refuse
+erreur: Facturation › Mode de facturation = Une réclamation n'a pas de facturation : il n'y a rien à tarifer ; videz « Mode de facturation ».
+---
+# 5. « Tarifer » sur un REFUS FACTURE (DAS_GENERE_FACTURE_REFUS 1, DAS_REFUS_LRAR 0) : les frais du refus tarifes sans facture, la lettre de
+#    refus seule (pas d'edition de la facture : PROC_DAS.cs:1052) ; aucune facture, la demande marquee facturee par la tarification
+#    (FacturationV2.TarifierAsync, comme le DCA) -- donc pas de ligne a facturer plus tard (ETP_DEPOT.cs:371 : DMND_FACTURE faux seulement).
+reglage: DAS_GENERE_FACTURE_REFUS = 1
+reglage: DAS_REFUS_LRAR = 0
+geste: Creer
+valeur: Dossier › N° de gestion ou de non-inscrit = 2001B15102
+valeur: Dépôt › Date de dépôt = 2026-11-20
+valeur: Dépôt › Date d'arrivée = 2025-12-16
+valeur: Évènement RCS › Code de l'évènement = MOD16
+valeur: Actes déposés › Pièce = STAT15
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = LIB15
+valeur: Réclamation ou refus › Motif = Veuillez fournir les statuts signés.
+valeur: Facturation › Client à facturer = DAS6CLI
+valeur: Facturation › Mode de facturation = Tarifer
+resultat: fait
+contient: frais tarifés
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_FACTURE), '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => O|1|0
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => LOT2_ARECLARET_24
+controle: SELECT COUNT(*) FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = (SELECT MAX(DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'DAS') => 0

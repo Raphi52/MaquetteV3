@@ -316,3 +316,102 @@ INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, A
     ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
     (3600521, ''24-PNGDMMC'', ''Mention en marge de gage sans dépossession par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNGDMMC'', 2300191);
 INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (3600521, 3600508, 1), (3600521, 3600503, 1);';
+
+-- ============================================================ LOT 39 (plan-0b5d53ce, 09/12/2026) : L'ARTICLE CALCULE, LES FRAIS POSTAUX, LA PEREMPTION NJD
+-- EcrivainMentionsEnMarge (en-tete) et ArticlesInscriptionV2 : l'article de la mention se CALCULE depuis commun.RIG_PARAMETRE (REC-016). Ses lignes ici
+-- sont des VALEURS DE BANC : la table de COMMUN_RIG n'existe qu'en production (Serveur/Recopie/RepriseCommune.cs), seule sa forme est celle de RIG v2
+-- (Inscription.parametre.cs:597-612, :1503-1522) -- les bornes 7 800 / 20 800 / 41 600 communes (PARAM_CODE_GREFFE NULL) ; V et MM a quatre paliers
+-- (le 4e, 24-PNVFMM, celui de la creance de 72 512,78 EUR de 2026-13701 ; « C » avec les frais postaux : 24-PNVFMMC, deja la) ; N et MM et G corporel
+-- et MM sans palier (24-PNFCMM, 24-PNGDMM) ; aucune ligne pour V et CO, O et MM, G incorporel et MM (les refus, blocs 21, 23, 25). Les articles
+-- 24-PNVFMM et 24-PNFCMMC (titres a 0 de la copie de RIG_DEV, lue le 09/12/2026 : 24-PNVFMM = 24-101 ; 24-PNFCMMC = 802 + 24-101).
+-- La peremption NJD (PROC_MMA.cs:272-286) : 2026-13706 (N, perime le 01/01/2031), sa demande 1317116 ; 2026-13707 (N, une NJD deja inscrite le
+-- 01/01/2025), sa demande 1317117 -- le jumeau qui ne recalcule pas. Le type NJD et NJP de TYPE_MMA, a leurs textes par defaut de RIG_DEV.
+IF COL_LENGTH('v2.TYPE_MMA', 'R_TYPEMMA_TEXTE_PAR_DEFAUT') IS NULL ALTER TABLE v2.TYPE_MMA ADD R_TYPEMMA_TEXTE_PAR_DEFAUT varchar(max) NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.TYPE_MMA (R_TYPEMMA_VALEUR, R_TYPEMMA_LIBELLE_ECRAN, R_TYPEMMA_ISO, R_TYPEMMA_SYNONYME, R_TYPEMMA_TEXTE_PAR_DEFAUT, R_TYPEMMA_CONTESTATION,
+    R_TYPEMMA_SUBROGATION, R_TYPEMMA_RAD_PARTIEL, R_TYPEMMA_RENOUVELLEMENT)
+SELECT v.Valeur, v.Libelle, v.Valeur, v.Valeur, v.Texte, 0, 0, 0, 0 FROM (VALUES
+    (''NJP'', ''Précision  judiciaire provisoire'', ''Inscription de nantissement judiciaire provisoire''),
+    (''NJD'', ''Précision nant judiciaire définitif'', ''Nantissement judiciaire provisoire signifié au Débiteur le *. Inscription de nantissement judiciaire définitif suivant *'')) AS v (Valeur, Libelle, Texte)
+WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_MMA AS t WHERE t.R_TYPEMMA_VALEUR = v.Valeur);
+
+INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_STRING, PARAM_VALEUR_INT, PARAM_VALEUR_TEXT, PARAM_TYPE) VALUES
+    (''BORNE_PALIER_1'', NULL, NULL, 7800, NULL, ''INSCRIPTION_BORNE_PALIER''), (''BORNE_PALIER_2'', NULL, NULL, 20800, NULL, ''INSCRIPTION_BORNE_PALIER''),
+    (''BORNE_PALIER_3'', NULL, NULL, 41600, NULL, ''INSCRIPTION_BORNE_PALIER''),
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNVFMM1'', 1, ''TypeInscr=V;TypeForma=MM'', ''INSCRIPTION_CODE_ARTICLE''),
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNVFMM2'', 2, ''TypeInscr=V;TypeForma=MM'', ''INSCRIPTION_CODE_ARTICLE''),
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNVFMM3'', 3, ''TypeInscr=V;TypeForma=MM'', ''INSCRIPTION_CODE_ARTICLE''),
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNVFMM'', 4, ''TypeInscr=V;TypeForma=MM'', ''INSCRIPTION_CODE_ARTICLE''),
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNFCMM'', 0, ''TypeInscr=N;TypeForma=MM'', ''INSCRIPTION_CODE_ARTICLE''),
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNGDMM'', 0, ''TypeInscr=G;TypeForma=MM;TypeMeuble=Corporel'', ''INSCRIPTION_CODE_ARTICLE'');
+
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (3600531, ''24-PNVFMM'', ''Mention en marge de vendeur de fonds de commerce'', 0, ''TI'', ''20230101'', ''A'', ''24-PNVFMM'', 2300191),
+    (3600532, ''24-PNFCMMC'', ''Mention en marge d''''un nantissement de fonds de commerce par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNFCMMC'', 2300191);
+INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+    (3600531, 3600503, 1), (3600532, 3600508, 1), (3600532, 3600503, 1);
+
+SET IDENTITY_INSERT rec.Inscription ON;
+INSERT INTO rec.Inscription (Id, IdBateau, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion, IdCreance) VALUES
+    (1317006, NULL, ''2026-13706'', ''N'', 0, ''20260101'', ''20310101'', 0, ''C'', ''20260101'', NULL),
+    (1317007, NULL, ''2026-13707'', ''N'', 0, ''20250101'', ''20300101'', 0, ''C'', ''20250101'', NULL);
+SET IDENTITY_INSERT rec.Inscription OFF;
+INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_INSCR, DBEND_NUM_ORDRE, DBEND_DESIGNATION, DBEND_DENOMINATION, DBEND_NUM_SIREN) VALUES
+    (3600116, 1317006, 1, ''EPSILON BANC'', ''Epsilon Banc SARL'', ''987654326''), (3600117, 1317007, 1, ''ZETA BANC'', ''Zeta Banc SARL'', ''987654327'');
+INSERT INTO v2.CREANCIER (CREND_ID_CREND, CREND_ID_INSCR, CREND_ID_ADRBS, CREND_NUM_ORDRE, CREND_SUBROGE, CREND_CIVILITE, CREND_NOM, CREND_RESOLUTION) VALUES
+    (3600306, 1317006, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0), (3600307, 1317007, 3600311, 1, 0, ''PM'', ''BANQUE DU BANC MMA'', 0);
+INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_INSCR, DMND_NOM, DMND_DATE_CREATION) VALUES
+    (1317116, ''26017000016'', ''A'', ''MMA'', 0, 1317006, ''MMA sur l''''inscription 2026-13706'', ''20260202''),
+    (1317117, ''26017000017'', ''A'', ''MMA'', 0, 1317007, ''MMA sur l''''inscription 2026-13707'', ''20260201'');
+INSERT INTO v2.MENTION_MARGINALE (MNMRG_ID_MNMRG, MNMRG_ID_INSCR, MNMRG_DATE, MNMRG_TEXTE_MENTION, MNMRG_TYPE_MMA) VALUES
+    (1317217, 1317007, ''20250101'', ''Nantissement judiciaire definitif du banc'', ''NJD'');';
+
+-- ============================================================ LOT 39 : CE QUE LES GESTES DE PROC_CINS LISENT EN PLUS (joues apres tous les .sql)
+-- Ici et non dans PROC_CINS.sql : ARTICLE_CORRESP et ses periodes sont posees par PROC_DCA.sql, joue apres PROC_CINS.sql. Valeurs de la copie de RIG_DEV
+-- (rigv3_rep_RIGDEV_v3_20261204_110028, lue le 09/12/2026) : les parametres d'edition des editions sur demande (PROC_INSCRIPTION_GENERIQUE.cs:929-940),
+-- le choix des editions de la demande (DMND_TEXTE_PARAMETRE varchar(max)), le titre 26-REQUI du certificat de non-faillite d'une commande d'etat
+-- (CommandeEtatEndettement.cs:368-374 ; TI a 0, sans composition, comme dans RIG_DEV -- 26-1 est deja au banc, 26-2 y passe en 24-2, absent des
+-- tarifs du banc comme PROC_DCA.gestes bloc 13 l'attend : sans correspondance R-REQUI ici, pour ne rien changer aux autres jeux), le 16-98 du
+-- certificat de depot (regroupement R-327 : 16-98 -> 18-98 -> 21-98 -> 24-98 en 2025), la serie EFA 2025 du nantissement N (valeur de banc, lettre A,
+-- comme EWA dans PROC_CINS.sql) et le certificat de transfert de warrant (LOT2_CERTI_TRANSF_WA).
+IF COL_LENGTH('v2.DEMANDE', 'DMND_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_TEXTE_PARAMETRE varchar(max) NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+    PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE)
+SELECT v.Code, v.Libelle, v.Document, v.Code, ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', v.RectoVerso, v.Avant, ''INSCRIPTION'' FROM (VALUES
+    (''LOT2_CINPI_2_IMP'', ''Certificat d''''inscription'', ''Certificat d''''inscription'', 0, 1),
+    (''LOT2_CDEPACT_1_IMP'', ''certificat de dépôt annexé au bordereau '', ''certificat de dépôt annexé au bordereau '', 1, 0),
+    (''LOT2_ARECLAE_4_IMP'', ''lettre de rclamation sans rejet'', ''lettre de réclamation sans rejet'', 0, 0),
+    (''LOT2_REQMMA_1_IMP'', ''certificat de dépôt annexé au bordereau '', ''réquisition de mention en marge'', 0, 0),
+    (''LOT2_CERTI_TRANSF_WA'', ''certificat de transfert de WA'', ''certificat de transfert de WA'', 1, 0)) AS v (Code, Libelle, Document, RectoVerso, Avant)
+WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
+
+INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
+    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
+    (3900501, ''26-REQUI'', ''Commande de pièces diverses'', 0, ''TI'', ''20250101'', ''A'', ''26-REQUI'', 2300191);
+INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+    (3900605, ''16-98'', ''18-98'', ''20180228'', ''R-327'', 3);
+IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFA'' AND Annee = 2025)
+    INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EFA'', 2025, ''ALC'', 4, ''A'', 6, 1);';
+
+-- ============================================================ LOT 52 : CE QUE LES GESTES DE PROC_CINS LISENT EN PLUS (joues apres tous les .sql)
+-- Ici et non dans PROC_CINS.sql : CODE_MOTIF est cree par PROC_DCA.sql, joue apres PROC_CINS.sql. Le motif RSMPIECE, a son code Infogreffe 1 : une formalite
+-- RSM ne prend que les motifs traduisibles vers Infogreffe (R_CODEMOTIF_ID_CMIFG renseigne, ULT_COMBO_CODE_MOTIF.cs:26 ; VALEUR DE BANC, comme les RSM... de la
+-- copie de RIG_DEV : RSMATTAUT 15, RSMAUTRE 6...).
+-- LA VILLE DU RCS : 7501 et 3801, greffes utilisables en saisie (ULT_COMBO_CODE_GREFFE.cs:9-10), aux libellés de la copie de RIG_DEV ; la table a la forme des
+-- autres jeux (PROC_DEP.sql) si aucun ne l'a encore créée.
+IF OBJECT_ID(N'v2.CODE_GREFFE') IS NULL
+    CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL);
+IF COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.CODE_GREFFE ADD R_CODEGREFFE_LIBELLE_ECRAN varchar(128) NULL;
+IF COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.CODE_GREFFE ADD R_CODEGREFFE_UTILISABLE_SAISIE bit NULL;
+IF COL_LENGTH('v2.CODE_MOTIF', 'R_CODEMOTIF_ID_CMIFG') IS NULL ALTER TABLE v2.CODE_MOTIF ADD R_CODEMOTIF_ID_CMIFG int NULL;
+EXEC sp_executesql N'
+INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE, R_CODEMOTIF_ID_CMIFG)
+SELECT ''RSMPIECE'', ''Pièce manquante (RSM)'', ''Une pièce manque à la formalité'', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = ''RSMPIECE'');
+UPDATE v2.CODE_GREFFE SET R_CODEGREFFE_UTILISABLE_SAISIE = 1, R_CODEGREFFE_LIBELLE_ECRAN = ISNULL(R_CODEGREFFE_LIBELLE_ECRAN, CASE R_CODEGREFFE_VALEUR
+    WHEN ''7501'' THEN ''GTAE Paris'' ELSE ''GTC Grenoble'' END) WHERE R_CODEGREFFE_VALEUR IN (''7501'', ''3801'');
+INSERT INTO v2.CODE_GREFFE (R_CODEGREFFE_VALEUR, R_CODEGREFFE_LIBELLE_ECRAN, R_CODEGREFFE_UTILISABLE_SAISIE)
+SELECT v.c, v.l, 1 FROM (VALUES (''7501'', ''GTAE Paris''), (''3801'', ''GTC Grenoble'')) AS v (c, l)
+WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_GREFFE AS g WHERE g.R_CODEGREFFE_VALEUR = v.c);';

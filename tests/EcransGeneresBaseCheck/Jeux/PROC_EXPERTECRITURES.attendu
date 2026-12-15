@@ -1,0 +1,2 @@
+# « Écritures des comptes d'expertises » (LecteurEcrituresExpertises) : RIG v2 ouvre la gestion d'UN compte de mesure (CLI_GERE_MESURE.
+# LancerGestionCompte, frmMesureInstruction.frm) ; sans numéro d'expertise ni d'instance, aucune ligne. Le jumeau : PROC_EXPERTECRITURES.recherches.

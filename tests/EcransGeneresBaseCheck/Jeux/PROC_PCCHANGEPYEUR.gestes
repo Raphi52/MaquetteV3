@@ -1,0 +1,38 @@
+# « Affectation des écritures PC » (EcrivainAffectationEcrituresPc, frmPCChangePyeur.frm) : les refus, rien d'écrit. Les affectations sont dans
+# Apres/PROC_PCCHANGEPYEUR.gestes, jouées après les jeux qui lisent ces écritures (provision multi-compte, Trésor).
+# 1. Sans PC : « Ce N° de PC n'existe pas. » (txtNumPC_Validate :1212), le paramètre en rouge.
+geste: Agir Affecter au tiers payeur
+valeur: Tiers payeur = TPG
+resultat: refuse
+message: Ce N° de PC n'existe pas.
+erreur: N° PC = Ce N° de PC n'existe pas.
+---
+# 2. Une PC dont le compte est en sommeil (26RJ7409) : le refus de RIG v2 (:1027).
+geste: Agir Affecter au tiers payeur
+valeur: N° PC = 26RJ7409
+valeur: Tiers payeur = TPG
+resultat: refuse
+message: Le client de cette procédure est en sommeil. Aucun traitement n'est autorisé sur une procédure en sommeil.
+---
+# 3. Un tiers payeur inconnu : le paramètre en rouge.
+geste: Agir Tout affecter à
+valeur: N° PC = 26RJ7404
+valeur: Tiers payeur = XXINCONNU
+resultat: refuse
+message: Aucun tiers payeur ne correspond à cet abrégé. Si le tiers payeur souhaité est le débiteur lui-même, saisissez 'DEBITEUR'.
+erreur: Tiers payeur = Aucun tiers payeur ne correspond à cet abrégé. Si le tiers payeur souhaité est le débiteur lui-même, saisissez 'DEBITEUR'.
+---
+# 4. « Affecter au tiers payeur » sans écriture cochée.
+geste: Agir Affecter au tiers payeur
+valeur: N° PC = 26RJ7404
+valeur: Tiers payeur = TPG
+resultat: refuse
+message: Aucune écriture n'est cochée : cochez les écritures à affecter.
+---
+# 5. « Passer les factures non soldées à » une PC soldée (26RJ7406 : facturé 20,00, encaissé 60,00) : le refus de RIG v2 (:406-409). Jumeau
+# accepté : Apres, 26RJ7408 (ses factures saisies en masse, rien d'encaissé).
+geste: Agir Passer les factures non soldées à
+valeur: N° PC = 26RJ7406
+valeur: Tiers payeur = TPG
+resultat: refuse
+message: Toutes les factures de cette procédure sont soldées. Aucun changement n'a été effectué.

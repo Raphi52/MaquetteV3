@@ -1,5 +1,5 @@
-# « Actes rejetes » (EcrivainActesRejetes) : les deux gestes du menu de la ligne de RIG v2 (PROC_ACTREJ\RESULTATS\
-# OPE_RESULTATS.cs:112-130). Lignes du jeu : PROC_ACTREJ.sql et .attendu.
+# « Actes rejetes » (EcrivainActesRejetes) : les trois gestes du menu de la ligne de RIG v2 (PROC_ACTREJ\RESULTATS\
+# OPE_RESULTATS.cs:91-146). Lignes du jeu : PROC_ACTREJ.sql et .attendu.
 
 # Refus : « Annuler le rejet » est reserve a l'equipe Amitel (OPE_RESULTATS.cs:38-41) ; l'agent du banc ne l'est pas. Jumeau
 # accepte : aucun sur ce banc -- son agent n'est pas Amitel, et le rendre Amitel changerait l'agent de tous les autres jeux.
@@ -9,20 +9,45 @@ ids: 1801231
 resultat: refuse
 message: L'annulation d'un rejet est réservée à l'équipe Amitel.
 ---
-# Refus : 1801233 n'est plus rejete (deja renvoye, etat 1) ; la V2 ne l'aurait pas dans sa grille. Rien n'est ecrit, pas meme
-# pour 1801232 coche avec lui. Jumeau accepte : 1801232, bloc 3.
+# Refus : 1801233 n'est plus rejete (deja renvoye, etat 1) ; la V2 ne l'aurait pas dans sa grille. Seul coche, rien n'est ecrit, sa
+# ligne en rouge. Jumeau accepte : bloc 3, 1801232 coche avec lui.
+geste: Agir Renvoyer à Infogreffe
+ids: 1801233
+resultat: refuse
+erreur: ligne 1801233 = L'acte 1801233 du dépôt R1801212 n'est plus rejeté : il a déjà été renvoyé ou annulé.
+---
+# LIGNE PAR LIGNE (lot 49 du plan-0b5d53ce) : RIG v2 ecrit chaque acte a part et avale l'erreur d'une ligne (_ExecuteRequete,
+# OPE_RESULTATS.cs:134-146). 1801232 et 1801233 coches : 1801232 renvoye (etat 1, image a transferer), 1801233 en rouge, inchange.
 geste: Agir Renvoyer à Infogreffe
 ids: 1801232,1801233
-resultat: refuse
-message: L'acte 1801233 du dépôt R1801212 n'est plus rejeté : il a déjà été renvoyé ou annulé.
+resultat: fait
+message: Acte déposé renvoyé à Infogreffe : il repart dans la file d'envoi. 1 ligne refusée en rouge : rien n'est écrit pour elle.
+erreur: ligne 1801233 = L'acte 1801233 du dépôt R1801212 n'est plus rejeté : il a déjà été renvoyé ou annulé.
+controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801232 => 1/1
+controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801233 => 1/1
 ---
-# Le renvoi en lot sur DEUX actes : ils repassent a l'etat 1 (Prepare), image a transferer, et quittent la liste relue ;
+# « Envoyer au VGED » (tsmiSendToVged_Click, FDDA 16659, OPE_RESULTATS.cs:91-108) sur DEUX lignes : la V2 ne montre l'entree que sur une
+# ligne choisie (cmsListeRejets_Opening, l. 52-60). Jumeau : le bloc suivant, une seule ligne.
+geste: Agir Envoyer au VGED
+ids: 1801231,1801236
+resultat: refuse
+message: « Envoyer au VGED » n'ouvre la GED que d'un acte à la fois : cochez un seul acte, comme RIG v2 (menu d'une seule ligne choisie).
+---
+# « Envoyer au VGED » sur l'acte rejete 1801231 : la GED de son depot s'ouvre dans l'onglet « Dossier RCS », sur la fiche du dossier ;
+# rien n'est ecrit (l'acte reste rejete, la liste est inchangee).
+geste: Agir Envoyer au VGED
+ids: 1801231
+resultat: fait
+message: GED du dépôt R1801211 ouverte dans l'onglet « Dossier RCS », sur le dossier 2026 B 81201.
+ouvre: PROC_VDOSSIER = Dossier RCS › D-1801201 › Dossier 2026 B 81201
+controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801231 => 9
+---
+# Le renvoi en lot de l'acte 1801231 : il repasse a l'etat 1 (Prepare), image a transferer, et quitte la liste relue ;
 # 1801236, non coche, y reste.
 geste: Agir Renvoyer à Infogreffe
-ids: 1801231,1801232
+ids: 1801231
 resultat: fait
-message: 2 actes déposés renvoyés à Infogreffe : ils repartent dans la file d'envoi.
+message: Acte déposé renvoyé à Infogreffe : il repart dans la file d'envoi.
 lignes:
 ACTES REJETES ALPHA SARL · 2026 B 81201 | Dépôt R1801211 · Procès-verbal d'assemblée · envoyé le {J-21} · rejeté le {J-20} | Rejets Infogreffe | AFaire | []
 controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801231 => 1/1
-controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801232 => 1/1

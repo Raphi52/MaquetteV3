@@ -18,20 +18,22 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     « NC », Non concerne) ;
 ///   - pour une gestion a injonction (NATURE_DILIGENCE_GESTION INJ) « Nb dossiers a enjoindre » et « Date derniere injonction » ; pour
 ///     relance et radiation (RELROF) « Nb dossiers a radier » et « Date derniere radiation », « NC » pour une nature sans relance ;
-///   - aucun ou plusieurs indicateurs pour la nature : « < Erreur > » (« Une erreur est survenue durant la recuperation de la valeur de
-///     l'indicateur. », :186-188) -- la ligne en ROUGE avec ce message (LigneLue.Erreur, lot 1) : le calcul de nuit est a refaire, la
-///     ligne ne se coche pas (FormeFile : une ligne lue en erreur, aucun geste) ; ses relances et injonctions restent dans leurs ecrans
-///     (Relances DCA, DBE...), dont la recherche ne lit pas l'indicateur. Son etat reste celui de ses nombres : aucun lu, « A jour »
-///     (PROC_SURV.attendu, ligne SAGREM). Un indicateur vide : « < ! > » (« La donnee n'a pas pu etre trouvee. », :130-133).
-/// fix-ok: cause lue le 04/12/2026 (objection du controle final) -- nbIndicateurs != 1 ne posait aucune LigneLue.Erreur : la ligne
-/// sortait en vert, sans message. L'erreur est posee ; texte, etat et faites de la ligne restent ceux de PROC_SURV.attendu, que le
-/// controle final interdit de modifier (sa ligne SAGREM ne compare pas l'erreur : la preuve du rouge est la capture de la console).
+///   - aucun ou plusieurs indicateurs pour la nature : « < Erreur > » dans ses six cellules, le message « Une erreur est survenue durant
+///     la recuperation de la valeur de l'indicateur. » en info-bulle (OPE_SURVEILLANCES._SetIndicateursError, :93-106) -- la ligne le dit
+///     (« indicateurs : < Erreur > (...) ») et son etat est « En erreur » (Rejetee), aucune marche faite : RIG v2 n'en dit aucun nombre, la
+///     V3 ne la dit donc pas « A jour » (lot 43 du plan-0b5d53ce : l'ecart du lot 14). La ligne RESTE COCHABLE, comme dans RIG v2, dont
+///     les boutons de la ligne restent actifs (seule « Relance » se verrouille, sans relance : OPE_SURVEILLANCES.cs:170-178) : dans
+///     RIG_DEV, les huit surveillances du greffe (S123-xxx, relance et radiation d'office) ont leurs indicateurs en erreur, et leur
+///     radiation d'office ne se lance que d'ici. Une LigneLue.Erreur (lot 1 : « une ligne lue en erreur, aucun geste », FormeFile.tsx)
+///     les aurait bloquees.
+///     Un indicateur vide : « < ! > » (« La donnee n'a pas pu etre trouvee. », :130-133).
 /// LE ROUGE DES DATES (SurveillancesDataGridView._RowPrePaintDateIndicateur, :399-428, delais de ConsoleSurveillances.DelaiIndicateur) :
 /// une date de derniere relance, d'injonction (President, Juge commis) ou de radiation (Greffe) plus vieille que le delai du groupe
 /// (NATURE_DILIGENCE_GROUPE_PARAM DelaiDateLastRelance, DelaiDateLastInjonction, DelaiDateLastRadiation ; 90 jours dans RIG_DEV ; absent
 /// ou < 1 : pas de couleur) s'ecrit en rouge : la ligne dit « delai depasse » apres cette date. La ligne reste cochable (une alerte, pas
 /// une saisie a corriger : la relancer est justement le geste).
-/// ETAT : des dossiers a relancer (nature avec relance), a enjoindre (INJ) ou a radier (RELROF) -> A traiter ; aucun -> A jour.
+/// ETAT : des dossiers a relancer (nature avec relance), a enjoindre (INJ) ou a radier (RELROF) -> A traiter ; aucun -> A jour ; indicateurs
+/// en erreur -> En erreur (<see cref="EtatEnErreur"/>).
 /// Id = le type de la nature (R_NATUREDILI_VALEUR), que l'ecrivain relit.
 /// NON REPRIS (nomme) : la colonne « Regles metier » (une boite de dialogue de texte) et la source des donnees (Infogreffe ou Amitel, une
 /// image) ; le badge « Derniere mise a jour faite le » du groupe est dans chaque ligne (« calcul du … »).
@@ -101,11 +103,11 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
         }
         var morceaux = new List<string?>();
         var aTraiter = false;
-        string? erreur = null;
+        var enErreur = false;
         if (nbIndicateurs != 1)
         {
             morceaux.Add("indicateurs : < Erreur > (une erreur est survenue durant la récupération de la valeur de l'indicateur)");
-            erreur = IndicateursEnErreur;
+            enErreur = true;
         }
         else
         {
@@ -135,11 +137,13 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
             if (FormeLigne.DateDe(r, "NDILIND_DATEHEURE") is { } calcul)
                 morceaux.Add($"calcul du {FormeLigne.Date(calcul)} {calcul.ToString("HH:mm", CultureInfo.InvariantCulture)}");
         }
+        var etat = enErreur ? EtatEnErreur : aTraiter ? "AFaire" : "Validee";
         return new LigneLue(FormeLigne.Joindre(nature, FormeLigne.Texte(r, "Libelle")), FormeLigne.Joindre([.. morceaux]), FormeLigne.Texte(r, "Groupe"),
-                            aTraiter ? "AFaire" : "Validee", aTraiter ? [] : [0])
-        { Id = nature, Erreur = erreur };
+                            etat, etat == "Validee" ? [0] : [])
+        { Id = nature };
     }
 
-    /// <summary>Le message de RIG v2 sur une surveillance sans indicateur, ou a plusieurs (OPE_SURVEILLANCES.cs:186-188), au mot pres.</summary>
-    internal const string IndicateursEnErreur = "Une erreur est survenue durant la récupération de la valeur de l'indicateur.";
+    /// <summary>L'etat d'une surveillance aux indicateurs en erreur (« En erreur » du descripteur, Pont/EcransGeneres/Surveillances.cs).</summary>
+    internal const string EtatEnErreur = "Rejetee";
+
 }

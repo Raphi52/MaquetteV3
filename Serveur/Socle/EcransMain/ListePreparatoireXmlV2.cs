@@ -52,8 +52,33 @@ internal static class ListePreparatoireXmlV2
         return EditionsV2.XmlListeAspose(page, lignes, NomLigne);
     }
 
-    /// <summary>Les 11 attributs d'une PC, dans l'ordre de la classe sMemoryTraitementsMASSEClotPC de RIG v2.</summary>
-    private static async Task<IReadOnlyList<(string Nom, string Valeur)>> LigneAsync(GesteEnCours geste, int idPc, CancellationToken ct)
+    // fix-ok: ajout, pas un correctif -- lot 36 (plan-0b5d53ce, 08/12/2026) : le fichier de données du RÉCAPITULATIF des enrôlements (CLOT_RECAP),
+    // que l'en-tête d'EcritureCloture.EnrolerAsync nommait « NON REPRIS » : la même ligne, avec l'instance enrôlée.
+    /// <summary>
+    /// Le XML du RÉCAPITULATIF des enrôlements (RecapitulatifSaisine, OPE_SELECT_PC.cs:2350-2377, modes 1 et 2) : la page -- « Résumé des N
+    /// enrôlements sur Saisine d'Office réalisés. » (deux espaces, le texte de RIG v2 pour les deux modes) et le pied, CiviliteNom de l'agent
+    /// (Utilisateur.cs:102 : UTLST_CIVILITE et UTLST_NOM, soc.Compte) -- puis une ligne par enrôlement, la même que la liste préparatoire avec
+    /// l'instance : NumInstance (son n° de rôle), Defendeurs (« - » et le NomComplet de chaque défendeur, Partie.cs:329-336 : l'abrégé de la
+    /// civilité devant, sauf PM et ND) et DateAudience (« jj/mm/aaaa à HH:mm » de l'audience de son premier appel, vide sans appel, PROC_CLOT.cs:710-717).
+    /// </summary>
+    internal static async Task<string> XmlRecapitulatifAsync(GesteEnCours geste, IReadOnlyList<(int Pc, int Instance)> enroles, CancellationToken ct)
+    {
+        var pied = "";
+        await using (var r = await geste.LireAsync("SELECT Civilite, Nom FROM soc.Compte WHERE Id = @id", ct, new SqlParameter("@id", geste.Agent.Id)))
+            if (await r.ReadAsync(ct)) pied = string.Concat(Lire(r, "Civilite") ?? "", " ", Lire(r, "Nom") ?? "");
+        var page = new List<(string Cle, string Valeur)>
+        {
+            ("EntetePage", $"Résumé des {enroles.Count}  enrôlements sur Saisine d'Office réalisés."),
+            ("PiedPage", pied),
+        };
+        var lignes = new List<IReadOnlyList<(string Nom, string Valeur)>>();
+        foreach (var (pc, instance) in enroles) lignes.Add(await LigneAsync(geste, pc, ct, instance));
+        return EditionsV2.XmlListeAspose(page, lignes, NomLigne);
+    }
+
+    /// <summary>Les 11 attributs d'une PC, dans l'ordre de la classe sMemoryTraitementsMASSEClotPC de RIG v2 ; avec <paramref name="idInstance"/>,
+    /// ceux de son instance enrôlée (NumInstance, Defendeurs, DateAudience : le récapitulatif).</summary>
+    private static async Task<IReadOnlyList<(string Nom, string Valeur)>> LigneAsync(GesteEnCours geste, int idPc, CancellationToken ct, int? idInstance = null)
     {
         // NumPC, NomAffaire et la PC principale : la PC à laquelle celle-ci est jointe (GetPCPrincipale, ProcedureCollective.cs:1809-1821).
         string numero = "", nomAffaire = "";
@@ -134,6 +159,35 @@ internal static class ListePreparatoireXmlV2
             if (await r.ReadAsync(ct) && FormeLigne.DateDe(r, "Limite") is { } date)
                 limite = date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
+        // L'instance enrôlée (le récapitulatif) : son n° de rôle, ses défendeurs par ordre, l'audience de son premier appel.
+        string numInstance = "", dateAudience = "";
+        var defendeurs = new List<string>();
+        if (idInstance is { } i)
+        {
+            await using (var r = await geste.LireAsync("""
+                SELECT i.INSTN_NUM_ROLE, a.AUDNC_DATE, a.AUDNC_HEURE FROM v2.INSTANCE AS i
+                OUTER APPLY (SELECT TOP (1) au.AUDNC_DATE, au.AUDNC_HEURE FROM v2.APPEL_AFFAIRE AS ap JOIN v2.AUDIENCE_CABINET AS au ON au.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC
+                             WHERE ap.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY ap.APPAF_NUM_ORDRE, ap.APPAF_ID_APPAF) AS a
+                WHERE i.INSTN_ID_INSTN = @i
+                """, ct, new SqlParameter("@i", i)))
+                if (await r.ReadAsync(ct))
+                {
+                    numInstance = Lire(r, "INSTN_NUM_ROLE")?.Trim() ?? "";
+                    if (FormeLigne.DateDe(r, "AUDNC_DATE") is { } jour)
+                        dateAudience = $"{jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} à {Convert.ToString(r["AUDNC_HEURE"], CultureInfo.InvariantCulture)?.Trim()}";
+                }
+            await using (var r = await geste.LireAsync($"""
+                SELECT p.PRT_CIVILITE, p.PRT_DESIGNATION, {AbregeCivilite("p.PRT_CIVILITE")} AS Abrege FROM v2.PARTIE AS p
+                WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE = 'F' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+                """, ct, new SqlParameter("@i", i)))
+                while (await r.ReadAsync(ct))
+                {
+                    var civ = Lire(r, "PRT_CIVILITE")?.Trim() ?? "";
+                    var designation = Lire(r, "PRT_DESIGNATION")?.Trim() ?? "";
+                    defendeurs.Add("- " + (civ is "" or "PM" or "ND" || Lire(r, "Abrege") is not { } abrege ? designation : $"{abrege.Trim()} {designation}".Trim()));
+                }
+        }
+
         // Les 11 propriétés, dans leur ordre de déclaration. Une chaîne vide s'écrit comme attribut vide (seul le null est omis, ObjectToXml).
         return
         [
@@ -143,10 +197,10 @@ internal static class ListePreparatoireXmlV2
             ("AdressesDir", string.Join("\r\n", adressesDir)),
             ("PCJointes", jointes.Count == 0 ? "-" : string.Join("\r\n", jointes)),
             ("LimiteCloture", limite),
-            ("NumInstance", ""),
-            ("Defendeurs", ""),
+            ("NumInstance", numInstance),
+            ("Defendeurs", string.Join("\r\n", defendeurs)),
             ("Liquidateurs", string.Join("\r\n", liquidateurs)),
-            ("DateAudience", ""),
+            ("DateAudience", dateAudience),
             ("JugesCommissaires", string.Join("\r\n", jugesCommissaires)),
         ];
     }

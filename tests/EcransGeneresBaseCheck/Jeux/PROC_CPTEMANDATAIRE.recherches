@@ -1,0 +1,27 @@
+# Les recherches de LecteurComptesMandataires (m_RemplirLsv :1088-1225) sur PROC_TROPPERCU.sql, réduites au payeur MAND45 par le texte.
+# 1. Arrêté au 31/01/2020 : ses deux comptes PC -- facturé 120,00 + 60,00, TVA 30,00, débours 20,00, encaissé 50,00 + 60,00 ; solde -70,00 (AFaire,
+# débiteur), émoluments HT 180,00 - 30,00 - 20,00.
+texte: MAND45
+critere: Arrêté au = 31/01/2020
+lignes:
+MAND45 | MAITRE MANDATAIRE 45 · 2 comptes PC · facturé 180,00 € · encaissé 110,00 € · solde -70,00 € · émoluments HT 130,00 € · débours 20,00 € | Tiers payeurs | AFaire | []
+---
+# 2. « Que les PC ouvertes » (cboFiltreCloture, :1100-1106) : 26PC4532, clôturée le 05/01/2020, est écartée. Jumeau : bloc 1 (aucun filtre).
+texte: MAND45
+critere: Arrêté au = 31/01/2020
+critere: Clôture des PC = ouvertes
+lignes:
+MAND45 | MAITRE MANDATAIRE 45 · 1 compte PC · facturé 120,00 € · encaissé 50,00 € · solde -70,00 € · émoluments HT 80,00 € · débours 20,00 € | Tiers payeurs | AFaire | []
+---
+# 3. « Que les PC clôturées » : 26PC4532 seule, soldée (EnCours).
+texte: MAND45
+critere: Arrêté au = 31/01/2020
+critere: Clôture des PC = clôturées
+lignes:
+MAND45 | MAITRE MANDATAIRE 45 · 1 compte PC · facturé 60,00 € · encaissé 60,00 € · solde 0,00 € · émoluments HT 50,00 € · débours 0,00 € | Tiers payeurs | EnCours | []
+---
+# 4. Arrêté au 31/12/2019 : rien n'est encore facturé ni encaissé -- aucun compte PC, solde nul. Jumeau : bloc 1.
+texte: MAND45
+critere: Arrêté au = 31/12/2019
+lignes:
+MAND45 | MAITRE MANDATAIRE 45 · 0 compte PC · facturé 0,00 € · encaissé 0,00 € · solde 0,00 € · émoluments HT 0,00 € · débours 0,00 € | Tiers payeurs | EnCours | []

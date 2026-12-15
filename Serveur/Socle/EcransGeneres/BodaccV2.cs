@@ -24,19 +24,25 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   AS, siege 864223, « . », DCA, 31/12/2025, code greffe 9995.
 /// LECTURE V3 : l'inscrit PM est v2.INSCRIT_PM ; un dossier qui n'en a pas (RIG v2 s'arreterait sur InscritPM nul) prend la denomination, la
 /// forme et le sigle de son entreprise (rec.Entreprise, la fiche ENTREPRISE de RIG v2). L'etablissement referent d'une personne morale :
-/// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe, celui de sa
-/// reprise (commun.Reprise.CodeGreffe, comme EcrivainBornes).
-/// NON REPRIS (nomme) : l'etablissement « premier du ressort » d'une societe etrangere ou d'un dossier de type 2 (IsSiegeEtranger, isType1) --
-/// la V3 prend le siege ; le descriptif de la presentation simplifiee (pas de case dans la saisie V3).
+/// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
+/// la base, INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, InfoGreffe), a defaut celui de sa reprise V3 (commun.Reprise) -- CodeGreffeAsync,
+/// seule lecture du code greffe des ecrans (decision du lot 47 du plan-0b5d53ce). Le descriptif d'un DCA : DescriptifDca.
+/// L'ADRESSE DU SIEGE : le premier siege (SPM, HRM) ; le DCA la remplace par celle de l'etablissement referent (ActionRcs.cs:343 : le seul
+/// avis de RigMetier qui la pose, EcrivainComptesAnnuels via DestinataireDossierV2.ReferentAsync -- le premier etablissement du ressort
+/// d'une societe etrangere ou d'un dossier de type 2).
 /// </summary>
 internal static class BodaccV2
 {
     /// <summary>L'etat « a envoyer » et « en attente du SIREN » (Bodacc.ETAT_BODACC, Bodacc.cs:19, :22).</summary>
     internal const string AEnvoyer = "1", AttenteSiren = "7";
 
-    /// <summary>Le descriptif d'un DCA (ActionRcs.cs:326-327) : bilan confidentiel, ou resultat confidentiel (qui l'emporte, ecrit apres).</summary>
-    internal static string? DescriptifDca(bool bilanConfidentiel, bool resultatConfidentiel) =>
-        resultatConfidentiel ? "Les comptes annuels sont accompagnés d'une déclaration de confidentialité en application du premier ou deuxième alinéa de l'article L. 232-25."
+    // fix-ok: repasse Opus du lot 4 (lot 47 du plan-0b5d53ce, 11/12/2026) -- cause lue : ActionRcs.AddBodaccDCA (ActionRcs.cs:344-346) ecrit
+    // aussi le descriptif de la presentation simplifiee, en dernier ; il vivait a part dans EcrivainComptesAnnuels.Descriptif.
+    /// <summary>Le descriptif d'un DCA (ActionRcs.AddBodaccDCA, RigMetier\ActionRcs\ActionRcs.cs:344-346) : bilan confidentiel, resultat
+    /// confidentiel, presentation simplifiee -- chacun ecrit apres le precedent, le dernier l'emporte.</summary>
+    internal static string? DescriptifDca(bool bilanConfidentiel, bool resultatConfidentiel, bool presentationSimplifiee = false) =>
+        presentationSimplifiee ? "Les comptes annuels sont accompagnés d'une présentation simplifiée du bilan et de l'annexe ainsi que d'une déclaration de publication simplifiée en application du troisième alinéa de l'article L. 232-25."
+        : resultatConfidentiel ? "Les comptes annuels sont accompagnés d'une déclaration de confidentialité en application du premier ou deuxième alinéa de l'article L. 232-25."
         : bilanConfidentiel ? "Les comptes annuels sont accompagnés d'une déclaration de confidentialité en application du premier alinéa de l'article L. 232-25."
         : null;
 
@@ -58,35 +64,118 @@ internal static class BodaccV2
         public bool SurNonInscrit { get; init; }
     }
 
-    /// <summary>Les codes evenement d'un depot d'actes qui generent une annonce (ETP_DEPOT.CodesEvenementsBODACC, ETP_DEPOT.cs:606).</summary>
-    internal static readonly string[] CodesDepotActes = ["PSCIS", "PFUTR", "PFUS", "APAF", "PTRAT"];
+    // fix-ok: reprise Opus du lot 6 (lot 49 du plan-0b5d53ce, 12/12/2026) -- cause mesuree en relisant ETP_DEPOT.cs:738-789 et OPE_BODACC.cs du
+    // 02/12/2026 : le type de l'annonce d'un depot d'actes etait fige a A0107, PFUTR avait d'autres oppositions, RIMPO et WI 2439 manquaient.
+    /// <summary>Le code du rapport relatif a l'impot sur les benefices (ETP_DEPOT.CodeEvenementRapportImpotBenefices, ETP_DEPOT.cs:608, WI 1156) :
+    /// son annonce est un BODACC C au schema CBC, type C0399 dans RIG_DEV (R_CODEEVENEM_BODACC_PM1).</summary>
+    internal const string RapportImpotBenefices = "RIMPO";
 
-    /// <summary>Les oppositions de l'annonce d'un depot d'actes selon son code (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:752-758).</summary>
+    /// <summary>Les codes evenement d'un depot d'actes qui generent une annonce (ETP_DEPOT.CodesEvenementsBODACC, ETP_DEPOT.cs:606).</summary>
+    internal static readonly string[] CodesDepotActes = ["PSCIS", "PFUTR", "PFUS", "APAF", "PTRAT", RapportImpotBenefices];
+
+    /// <summary>Le type BODACC d'un code qui n'en porte pas dans R_CODEEVENEM_BODACC_PM1 (ETP_DEPOT._typeBodaccParDefaut, ETP_DEPOT.cs:618).</summary>
+    internal const string TypeDepotActesParDefaut = "A0107";
+
+    /// <summary>Les oppositions de l'annonce d'un depot d'actes selon son code (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:768-775 :
+    /// PFUTR suit PFUS, APAF et PTRAT ; tout autre code, RIMPO compris, « . »).</summary>
     internal static string OppositionsDepotActes(string code) => code switch
     {
-        "PFUS" or "APAF" or "PTRAT" => "Art. L.236-15 du code de commerce",
+        "PFUS" or "APAF" or "PTRAT" or "PFUTR" => "Art. L.236-15 du code de commerce",
         "PSCIS" => "Art. L.236-21 du code de commerce",
-        "PFUTR" => "Art. L.236-25 et suivants du code de commerce",
         _ => ".",
     };
 
+    /// <summary>L'avis de l'article R. 232-24 que RIG v2 pre-remplit dans le descriptif d'une annonce CBC (OPE_BODACC.DescriptifBodaccRapportImpotBenefices,
+    /// PROC_DAS\ETP_BODACC\OPE_BODACC.cs:14) : {0} la ville du siege, {1} le SIREN, {2} la ville du greffe.</summary>
+    internal const string DescriptifRapportImpotBenefices = "La société ayant son siège à {0}, dont le numéro unique d'identification est {1}, a déposé au greffe du tribunal de commerce de {2}, où elle est immatriculée au registre du commerce et des sociétés, le rapport relatif à l'impôt sur les bénéfices en application des dispositions des articles L. 232-6, L. 232-6-1, L. 233-28-1 ou L. 233-28-2 du code de commerce.";
+
     /// <summary>
-    /// CONTROLE, avant toute ecriture : l'annonce d'un DEPOT D'ACTES (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:726-771 ;
-    /// OPE_BODACC._ChargerDonnees, PROC_DAS\ETP_BODACC\OPE_BODACC.cs:74-138) : type d'annonce C, type BODACC A0107, etat 7 pour un dossier sans
-    /// SIREN sinon 1, les oppositions du code, la categorie VAAUM, le tarif PRECEDENT du type si la date d'arrivee est avant
-    /// BODACC_DATE_APPLICATION_TARIF, sinon le tarif en cours ; le detail du dossier (inscrit PM, capital, siege) ou du non-inscrit
-    /// (denomination, forme, sigle, capital, adresse : AP sur NI). Sans type A0107 dans la base, RIG v2 laisse le type vide : refus nomme.
+    /// Le descriptif CBC pre-rempli (OPE_BODACC._DescriptifBodaccCbc, OPE_BODACC.cs:129-143) : la localite postale de l'adresse du siege du dossier,
+    /// son SIREN en groupes de trois (Siren.Format), la ville du greffe (CODE_GREFFE.R_CODEGREFFE_VILLE du code du greffe). Une donnee introuvable
+    /// reste vide, comme RIG v2 (« l'agent la complète à la saisie »).
+    /// </summary>
+    internal static async Task<string> DescriptifRapportImpotAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, CancellationToken ct)
+    {
+        string ville = "", siren = "", villeGreffe = "";
+        if (entite.EstDossier)
+        {
+            // L'ADRESSE_BASE de RIG v2 est rec.Adresse dans la base V3 (ADRBS_LOCALITE_POSTALE : Localite ; DestinataireDossierV2.cs).
+            var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
+            var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE") && await DemandeClotureeV2.ColonneAsync(geste, "rec.Adresse", "Localite", ct)
+                ? $"""
+                  (SELECT TOP (1) a.Localite FROM v2.ETABLISSEMENT AS et JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
+                   WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)
+                  """
+                : "NULL";
+            await using var r = await geste.LireAsync($"SELECT d.Siren, {siege} AS Ville FROM rec.DossierRcs AS d WHERE d.Id = @d", ct, new SqlParameter("@d", entite.Id));
+            if (await r.ReadAsync(ct))
+            {
+                ville = Opt(r, "Ville") ?? "";
+                var chiffres = new string((Opt(r, "Siren") ?? "").Where(char.IsDigit).ToArray());
+                siren = chiffres.Length == 9 ? $"{chiffres[..3]} {chiffres[3..6]} {chiffres[6..]}" : chiffres;
+            }
+        }
+        if (await CodeGreffeAsync(geste, ct) is { Length: > 0 } code && await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_GREFFE", "R_CODEGREFFE_VILLE", ct))
+        {
+            await using var r = await geste.LireAsync("SELECT TOP (1) R_CODEGREFFE_VILLE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c", ct, new SqlParameter("@c", code));
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) villeGreffe = r.GetString(0).Trim();
+        }
+        return string.Format(CultureInfo.InvariantCulture, DescriptifRapportImpotBenefices, ville, siren, villeGreffe);
+    }
+
+    /// <summary>
+    /// TaxeBodaccInpi (Outils\DLL\RigMetier\Bodacc\TaxeBodaccInpi.cs:22-33, :71-75 ; WI 2439) : pour une demande venue de l'INPI, a partir de la date
+    /// DATE_DEBUT_BODACC_INPI (decision INPI/DILA du 25/11/2026), l'INPI encaisse les frais BODACC -- ni taxe facturee, ni cout de l'annonce. La date
+    /// est le PARAM_VALEUR_DATE du parametre COMMUN de RIG v2 (COMMUN_RIG.RIG_PARAMETRE, repris dans commun.RIG_PARAMETRE : REC-016), la ligne du
+    /// greffe d'abord, sinon la ligne commune (RigParametre.GetRigParametre(nom, "", codeGreffe), RigParametreAttribute.cs:56-60) ; absente ou
+    /// sans date : rien n'est encaisse par l'INPI. Avant cette date, RIG v2 lit le panier du greffe dans le flux (PanierGreffeInpi) : la V3 ne le
+    /// lit pas, et garde la taxe et le cout (le cas « panier absent ou illisible » de RIG v2). Vrai : l'INPI encaisse.
+    /// </summary>
+    // fix-ok: lot 49 (plan-0b5d53ce) -- cause mesuree : la 1re ecriture lisait DATE_DEBUT_BODACC_INPI dans soc.Reglage (les PARAMETRAGE du greffe),
+    // alors que RIG v2 la lit dans COMMUN_RIG.RIG_PARAMETRE (TaxeBodaccInpi.GetDateDebutEncaissementInpi, :22-25) : la date n'etait jamais trouvee.
+    internal static async Task<bool> EncaisseeParInpiAsync(GesteEnCours geste, bool inpi, CancellationToken ct)
+    {
+        if (!inpi || !await DemandeClotureeV2.ColonneAsync(geste, ArticlesInscriptionV2.Table, "PARAM_VALEUR_DATE", ct)) return false;
+        DateTime? debut = null;
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) PARAM_VALEUR_DATE FROM {ArticlesInscriptionV2.Table}
+            WHERE PARAM_NOM = 'DATE_DEBUT_BODACC_INPI' AND (PARAM_CODE_GREFFE = @g OR PARAM_CODE_GREFFE IS NULL)
+            ORDER BY CASE WHEN PARAM_CODE_GREFFE IS NULL THEN 1 ELSE 0 END, PARAM_ID
+            """, ct, new SqlParameter("@g", await CodeGreffeAsync(geste, ct) ?? "")))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) debut = r.GetDateTime(0);
+        return debut is { } d && geste.Maintenant >= d;
+    }
+
+    /// <summary>
+    /// CONTROLE, avant toute ecriture : l'annonce d'un DEPOT D'ACTES (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:738-789 ;
+    /// OPE_BODACC._ChargerDonnees, PROC_DAS\ETP_BODACC\OPE_BODACC.cs:89-112) : type d'annonce C, le type BODACC du code
+    /// (R_CODEEVENEM_BODACC_PM1, sinon A0107, :750-754 -- regle de la PR 1641 du 13/11/2026, WI 1156 ; la table des codes de RIG_DEV porte B0003
+    /// pour APAF, C0399 pour RIMPO ; les DAS APAF de RIG_DEV poses avant elle, D2604301593 et D2608301332, sont encore en A0107), etat 7 pour un
+    /// dossier sans SIREN sinon 1, les oppositions du code, la categorie VAAUM -- vide pour RIMPO, dont le schema CBC n'a pas de typeDepot (:778) --,
+    /// le tarif PRECEDENT du type si
+    /// la date d'arrivee est avant BODACC_DATE_APPLICATION_TARIF, sinon le tarif en cours ; le cout a 0 d'une demande de l'INPI dont l'INPI
+    /// encaisse les frais (<paramref name="inpi"/>, OPE_BODACC.DoBeforeSauve :82-88) ; le detail du dossier (inscrit PM, capital, siege) ou du
+    /// non-inscrit (denomination, forme, sigle, capital, adresse : AP sur NI). Un type absent de TYPE_BODACC : RIG v2 laisse le type vide et ne
+    /// tarife pas l'annonce (_UpdateTarificationBodacc lit son TypeBodacc) -- refus nomme.
     /// </summary>
     internal static async Task<(Annonce? Annonce, string? Refus)> PreparerDepotActesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
-        string code, DateTime dateArrivee, CancellationToken ct)
+        string code, DateTime dateArrivee, bool inpi, CancellationToken ct)
     {
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
         var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
-        if (types.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
-            return (null, "Le type BODACC « A0107 » n'existe pas dans la base du greffe : RIG v2 ne peut pas poser l'annonce du dépôt, rien n'est enregistré.");
+        var typeBodacc = TypeDepotActesParDefaut;
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_EVENEMENT_RCS", "R_CODEEVENEM_BODACC_PM1", ct))
+        {
+            await using var r = await geste.LireAsync("SELECT RTRIM(R_CODEEVENEM_BODACC_PM1) FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = @c", ct,
+                new SqlParameter("@c", code));
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0) is { Length: > 0 } lu) typeBodacc = lu;
+        }
+        var sansType = $"Le type BODACC « {typeBodacc} » de l'évènement {code} n'existe pas dans la base du greffe : RIG v2 ne peut pas poser l'annonce du dépôt, rien n'est enregistré.";
+        if (types.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0) return (null, sansType);
         var application = await FacturationV2.ReglageAsync(geste, "BODACC_DATE_APPLICATION_TARIF", ct) is { } d
                           && DateTime.TryParseExact(d, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lue) ? lue : (DateTime?)null;
         var colonneTarif = application is { } a && dateArrivee < a ? "R_TYPEBODACC_TARIF_PRECEDENTE" : "R_TYPEBODACC_TARIF_EN_COURS";
+        var coutNul = await EncaisseeParInpiAsync(geste, inpi, ct);
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
             SELECT b.R_TYPEBODACC_VALEUR AS Type, {(types.Contains(colonneTarif) && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
@@ -94,14 +183,13 @@ internal static class BodaccV2
                    {(types.Contains(colonneTarif) && tarifs.Contains("R_CODETARIFB_MONNAIE") ? "t.R_CODETARIFB_MONNAIE" : "NULL")} AS Monnaie
             FROM v2.TYPE_BODACC AS b
             {(types.Contains(colonneTarif) && tarifs.Count > 0 ? $"LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.{colonneTarif}" : "")}
-            WHERE b.R_TYPEBODACC_VALEUR = 'A0107'
-            """, ct))
+            WHERE b.R_TYPEBODACC_VALEUR = @type
+            """, ct, new SqlParameter("@type", typeBodacc)))
             if (await r.ReadAsync(ct))
-                annonce = new Annonce("A0107", r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
-                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", "VAAUM", "", null, null, null, null, null)
+                annonce = new Annonce(typeBodacc, coutNul ? 0 : r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
+                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", code == RapportImpotBenefices ? "" : "VAAUM", "", null, null, null, null, null)
                 { Oppositions = OppositionsDepotActes(code), TypeFormalite = "DAS" };
-        if (annonce is null)
-            return (null, "Le type BODACC « A0107 » n'existe pas dans la base du greffe : RIG v2 ne peut pas poser l'annonce du dépôt, rien n'est enregistré.");
+        if (annonce is null) return (null, sansType);
         if (entite.EstDossier)
         {
             var (complete, refus) = await CompleterDossierAsync(geste, entite, annonce, ct);
@@ -111,10 +199,10 @@ internal static class BodaccV2
         }
         var ni = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
         string N(string nom) => ni.Contains(nom) ? $"n.{nom}" : "NULL";
+        var codeGreffeNi = await CodeGreffeAsync(geste, ct);
         await using (var r = await geste.LireAsync($"""
             SELECT {N("NINSC_DENOMINATION")} AS Denomination, {N("NINSC_FORME_JURIDIQUE")} AS Forme, {N("NINSC_SIGLE")} AS Sigle,
-                   {N("NINSC_MONTANT")} AS Montant, {N("NINSC_MONNAIE")} AS Monnaie, {N("NINSC_ID_ADRBS")} AS Adresse,
-                   (SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC) AS CodeGreffe
+                   {N("NINSC_MONTANT")} AS Montant, {N("NINSC_MONNAIE")} AS Monnaie, {N("NINSC_ID_ADRBS")} AS Adresse
             FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @n
             """, ct, new SqlParameter("@n", entite.Id)))
         {
@@ -124,7 +212,7 @@ internal static class BodaccV2
             {
                 Etat = AEnvoyer, StatutRcs = "", Denomination = denomination is { Length: > 200 } ? denomination[..200] : denomination,
                 Forme = Opt(r, "Forme"), Sigle = Opt(r, "Sigle"), AdresseSiege = r["Adresse"] is DBNull ? null : Convert.ToInt32(r["Adresse"], CultureInfo.InvariantCulture),
-                CodeGreffe = Opt(r, "CodeGreffe"), Capital = r["Montant"] is DBNull ? null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture),
+                CodeGreffe = codeGreffeNi, Capital = r["Montant"] is DBNull ? null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture),
                 MonnaieCapital = Opt(r, "Monnaie"), SurNonInscrit = true,
             }, null);
         }
@@ -167,23 +255,28 @@ internal static class BodaccV2
     /// en cours de ce type (ActionRcs.cs:262-275) -- la partie de <see cref="PreparerAsync"/> qui ne lit pas le dossier, seule possible avant
     /// qu'une immatriculation l'ait cree (EcrivainImmatriculation.cs). Rend le refus de RIG v2 sans type BODACC.
     /// </summary>
-    internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct)
+    internal static async Task<(Annonce? Annonce, string? Refus)> EvenementAsync(GesteEnCours geste, string evenement, CancellationToken ct,
+        bool personnePhysique = false)
     {
         var evts = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct);
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
         var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
-        if (!evts.Contains("R_CODEEVENEM_BODACC_PM1") || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
+        // Une personne physique (l'immatriculation d'un commercant, lot 29) : le type et la categorie PP de l'evenement (ICRE et IRCRE de RIG_DEV :
+        // R_CODEEVENEM_BODACC_PP1 = A0010, R_CODEEVENEM_BODACC_CATEGORIE_PP = CPP ; leurs colonnes PM sont vides).
+        var (colonneType, colonneCategorie) = personnePhysique ? ("R_CODEEVENEM_BODACC_PP1", "R_CODEEVENEM_BODACC_CATEGORIE_PP")
+                                                               : ("R_CODEEVENEM_BODACC_PM1", "R_CODEEVENEM_BODACC_CATEGORIE_PM");
+        if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
             return (null, SansType(evenement));
         string T(HashSet<string> c, string alias, string nom) => c.Contains(nom) ? $"{alias}.{nom}" : "NULL";
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT RTRIM(e.R_CODEEVENEM_BODACC_PM1) AS Type, {T(evts, "e", "R_CODEEVENEM_BODACC_CATEGORIE_PM")} AS Categorie,
+            SELECT RTRIM(e.{colonneType}) AS Type, {T(evts, "e", colonneCategorie)} AS Categorie,
                    {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
                    {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONTANT") : "NULL")} AS Montant,
                    {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONNAIE") : "NULL")} AS Monnaie
             FROM v2.CODE_EVENEMENT_RCS AS e
             {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0
-                ? "LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.R_CODEEVENEM_BODACC_PM1 LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS"
+                ? $"LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.{colonneType} LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS"
                 : "")}
             WHERE e.R_CODEEVENEM_VALEUR = @e
             """, ct, new SqlParameter("@e", evenement)))
@@ -202,6 +295,7 @@ internal static class BodaccV2
         var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
         var aPm = pm.Contains("INSPM_ID_DSRCS");
         string P(string nom) => aPm && pm.Contains(nom) ? $"pm.{nom}" : "NULL";
+        var codeGreffe = await CodeGreffeAsync(geste, ct);
         var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE")
             ? $"(SELECT TOP (1) et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)"
             : "NULL";
@@ -209,8 +303,7 @@ internal static class BodaccV2
             SELECT CONVERT(bit, CASE WHEN NULLIF(LTRIM(RTRIM(d.Siren)), '') IS NULL THEN 0 ELSE 1 END) AS AvecSiren,
                    CONVERT(bit, {(aPm ? "CASE WHEN pm.INSPM_ID_DSRCS IS NULL THEN 0 ELSE 1 END" : "0")}) AS AvecPm,
                    {P("INSPM_DENOMINATION_USAGE")} AS DenominationPm, {P("INSPM_FORME_JURIDIQUE_UTI")} AS FormePm, {P("INSPM_SIGLE")} AS SiglePm,
-                   e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege,
-                   (SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC) AS CodeGreffe
+                   e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege
             FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
             {(aPm ? "OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id ORDER BY x.INSPM_ID_INSPM) AS pm" : "")}
             WHERE d.Id = @d
@@ -227,7 +320,7 @@ internal static class BodaccV2
                 Forme = avecPm ? Opt(r, "FormePm") : Opt(r, "FormeJuridique"),
                 Sigle = avecPm ? Opt(r, "SiglePm") : Opt(r, "Sigle"),
                 AdresseSiege = r["Siege"] is DBNull ? null : Convert.ToInt32(r["Siege"], CultureInfo.InvariantCulture),
-                CodeGreffe = Opt(r, "CodeGreffe"),
+                CodeGreffe = codeGreffe,
             };
         }
         return (annonce, null);
@@ -271,6 +364,12 @@ internal static class BodaccV2
     internal sealed record Immatriculation(decimal? Capital, string? Monnaie, bool CapitalVariable, string? Activite, DateTime? DebutActivite,
                                            IReadOnlyList<string> Administration);
 
+    /// <summary>Ce que l'annonce de l'immatriculation d'un COMMERCANT (A0010, A1_C ; lot 29 du plan-0b5d53ce) publie a la place du siege et de la
+    /// denomination : son identite, son nom commercial et l'adresse de son etablissement principal. Lu dans RIG_DEV le 08/12/2026 (BODACC 743901 de
+    /// la demande 7035488, relevé du chef conv-687) : statut A, BDCRCX_PATRONYME, _PRENOMS_ETAT_CIVIL, _NOM_USAGE (le patronyme), _NOM_COMMERCIAL,
+    /// _ID_ADRBS_EP, l'activite declaree et le debut d'activite, categorie CPP ; ni siege, ni denomination, ni capital, ni dirigeant.</summary>
+    internal sealed record Commercant(string Patronyme, string Prenoms, string NomUsage, string? NomCommercial, int AdresseEtablissement);
+
     /// <summary>
     /// La phrase BODACC d'un dirigeant personne morale, comme RIG v2 la publie (ULT_GERBODIMR.cls, PublierDirigeantPM, lu le 05/12/2026) :
     /// « Fonction : forme dénomination représenté(e) par <représentant> », majuscule initiale et point final. <paramref name="representant"/> :
@@ -301,21 +400,34 @@ internal static class BodaccV2
     /// ecrit pour une B1_C (GERBODIMR « Gère le bodacc Immat-Modif-Rad » ; lu dans RIG_DEV le 03/12/2026, BODACC 743799 : statut B, denomination,
     /// forme, montant du capital et variable, activite declaree, adresse du siege, debut d'activite, categorie CPMI, code greffe, sans
     /// oppositions ni date de cloture). <paramref name="a"/> est complete par l'ecrivain (etat, statut, denomination, forme, sigle, siege).
+    /// <paramref name="descriptif"/> : le texte publie d'une annonce de transfert (ITRCB, RIG_DEV : BDCRCX_DESCRIPTIF) ; sans lui, aucun.
     /// </summary>
-    internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct)
+    internal static async Task<int> EcrireImmatriculationAsync(GesteEnCours geste, Annonce a, int idAction, Immatriculation i, CancellationToken ct,
+        string? descriptif = null, Commercant? commercant = null)
     {
         var id = await EnteteAsync(geste, a, false, ct);
         var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
         if (detail.Count > 0)
         {
-            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            var valeurs = new Dictionary<string, object?>
             {
                 ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
                 ["BDCRCX_MONTANT"] = i.Capital, ["BDCRCX_MONNAIE"] = i.Capital is null ? null : i.Monnaie, ["BDCRCX_VARIABLE"] = i.CapitalVariable,
                 ["BDCRCX_ACTIVITE_DECLAREE"] = i.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = i.DebutActivite, ["BDCRCX_RADIATION"] = false,
-                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
-            }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_DESCRIPTIF"] = descriptif,
+            };
+            // Un commerçant (lot 29) : son identité, son nom commercial et l'adresse de son établissement principal, sans siège.
+            if (commercant is not null)
+            {
+                valeurs["BDCRCX_PATRONYME"] = commercant.Patronyme;
+                valeurs["BDCRCX_PRENOMS_ETAT_CIVIL"] = commercant.Prenoms;
+                valeurs["BDCRCX_NOM_USAGE"] = commercant.NomUsage;
+                valeurs["BDCRCX_NOM_COMMERCIAL"] = commercant.NomCommercial;
+                valeurs["BDCRCX_ID_ADRBS_EP"] = commercant.AdresseEtablissement;
+            }
+            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX",
+                valeurs.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
             if (det.Contains("BDCRCXD_ID_BDCRCX"))
                 foreach (var phrase in i.Administration.Where(p => p.Length > 0))
@@ -331,17 +443,31 @@ internal static class BodaccV2
     }
 
     /// <summary>L'en-tete v2.BODACC d'une annonce « a envoyer » (ActionRcs.cs:257-333) : type, cout, monnaie, tarif, etat, annonce C, cases a 0 ;
-    /// <paramref name="surNonInscrit"/> : BDCCR_AP_SUR_NI. Commun au DCA, a l'immatriculation et a la modification (lot 32 : extrait tel quel).</summary>
+    /// <paramref name="surNonInscrit"/> : BDCCR_AP_SUR_NI. Commun au DCA, a l'immatriculation et a la modification (lot 32 : extrait tel quel).
+    /// Puis L'IDENTIFIANT CLIENT de l'avis initial, pose des la validation dans la transaction de l'action (ActionRcs.Sauve, RigMetier\ActionRcs\
+    /// ActionRcs.cs:780-786 ; Bodacc.PoserIdentifiantClientSiAbsent et CalculerIdentifiantClient, Bodacc\Bodacc.cs:259-274) : le code du greffe
+    /// suivi du numero de l'annonce sur 10 chiffres -- « 99950000743937 » pour l'annonce 743937 du DCA D2632700087 de RIG_DEV.</summary>
+    // fix-ok: cause lue et mesuree (lot 47 du plan-0b5d53ce, 11/12/2026) -- le DCA de la V3 sur NVO RH (annonce 746030 de la copie de dev)
+    // laissait BDCCR_IDENTIFIANT_CLIENT nul, l'annonce 743937 de RIG v2 sur le meme dossier le porte ; ActionRcs.Sauve le pose.
     private static async Task<int> EnteteAsync(GesteEnCours geste, Annonce a, bool surNonInscrit, CancellationToken ct)
     {
         var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        return await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
         {
             ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
             ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
             ["BDCCR_AP_SUR_NI"] = surNonInscrit, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
         }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        if (entete.Contains("BDCCR_IDENTIFIANT_CLIENT") && a.CodeGreffe is { Length: > 0 } greffe)
+            await geste.EcrireAsync("""
+                UPDATE v2.BODACC SET BDCCR_IDENTIFIANT_CLIENT = @i
+                WHERE BDCCR_ID_BDCRC = @b AND BDCCR_IDENTIFIANT_CLIENT IS NULL AND ISNULL(BDCCR_TYPE_ANNONCE, 'C') IN ('C', '')
+                """, ct, new SqlParameter("@i", IdentifiantClient(greffe, id)), new SqlParameter("@b", id));
+        return id;
     }
+
+    /// <summary>Bodacc.CalculerIdentifiantClient (Bodacc.cs:259-261) : le code du greffe, puis le numero de l'annonce sur 10 chiffres.</summary>
+    internal static string IdentifiantClient(string codeGreffe, long idAnnonce) => codeGreffe + idAnnonce.ToString("0000000000", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// L'article de la TAXE BODACC d'une annonce preparee : celui de son tarif quand le montant est positif (CODE_TARIF_BODACC.CodeArticle :
@@ -406,12 +532,23 @@ internal static class BodaccV2
         return id;
     }
 
-    /// <summary>Le code du greffe de la base (celui de sa reprise, commun.Reprise.CodeGreffe), comme <see cref="PreparerAsync"/>.</summary>
+    // fix-ok: cause mesuree (lot 47 du plan-0b5d53ce, 11/12/2026) -- le code greffe etait lu du seul commun.Reprise, vide sur la copie de dev :
+    // les annonces BODACC des DCA de la V3 y portaient BDCRCX_CODE_GREFFE nul, contre « 9995 » (INFO_GREFFE.CODE_GREFFE de RIG_DEV) pour
+    // celles de RIG v2 (action 1550632). DepotsPcV2 (lot 37) lisait deja INFO_GREFFE d'abord -- mesure du 09/12/2026 : la PUBLICITE 37388
+    // de RIG_DEV porte « 9995 » + « 2025RJ0620 » + sa source (OPE_PUBLICITE.cs:820-825) : une seule lecture, ici (decision du plan).
+    /// <summary>
+    /// LE CODE DU GREFFE DE LA BASE, seule lecture pour les ecrans : INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, celui que ses annonces
+    /// et ses identifiants client portent : 9995 sur RIG_DEV) ; a defaut, le greffe de la reprise V3 (commun.Reprise, la plus recente). Null
+    /// sans l'un ni l'autre (un banc sans greffe).
+    /// </summary>
     internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("CODE_GREFFE"))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(CODE_GREFFE), '') FROM v2.INFO_GREFFE", ct))
+                if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
         if (await EditionsV2.ColonnesAsync(geste, "commun.Reprise", ct) is not { Count: > 0 }) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC", ct);
-        return await r.ReadAsync(ct) ? Opt(r, "CodeGreffe") : null;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC", ct))
+            return await r.ReadAsync(ct) ? Opt(r, "CodeGreffe") : null;
     }
 
     /// <summary>Le compte rendu du message du geste.</summary>

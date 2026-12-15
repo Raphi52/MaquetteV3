@@ -108,7 +108,7 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
     /// Range le document en GED, comme TitreExecutoireV2.RangerAsync : une archive ZIP (une entree, le .docx) dans GDRG_FICHIER, son nom et son
     /// extension, la reference vers la demande d'edition. Rend le numero du document, que l'edition porte (DMNED_NUM_DOCUMENT_EDITION).
     /// </summary>
-    private static async Task<string> RangerAsync(GesteEnCours geste, byte[] document, string nomFichier, CancellationToken ct)
+    internal static async Task<string> RangerAsync(GesteEnCours geste, byte[] document, string nomFichier, CancellationToken ct)
     {
         byte[] archive;
         using (var memoire = new MemoryStream())

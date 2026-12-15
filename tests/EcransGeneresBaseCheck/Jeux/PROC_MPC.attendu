@@ -7,9 +7,16 @@
 # (section 2, radiations d'office).
 # Le type en clair (TYPE_PC, TYPE_PRV) ; « 0 » (1316103) n'a pas de libelle dans ce jeu : le code reste.
 # Les PC L12PC000* sont celles de PROC_ADDCREANCE.sql (lot 12, creances) : cet ecran lit toutes les PC, elles viennent en tete.
+# La PC 2027P16107 (1316107, lot 30 : organes et diffusion, blocs 43 a 61 de PROC_MPC.gestes) est au forfait, comme 1316106.
+# La PC 2027P16108 (1316108, lot 30 : suite de la PC et historique d'état, Apres/PROC_MPC.gestes) est au forfait et non extérieure.
 PC VERROUILLEE GAMMA | PC L12PC0003 · ouverte le 04/01/2016 · bloquée par la demande 26220000401 | Procédure collective (PC) | EnAttente | []
 PC CREANCES BETA | PC L12PC0002 · ouverte le 01/06/2005 | Procédure collective (PC) | AFaire | []
 PC CREANCES ALPHA | PC L12PC0001 · ouverte le 10/03/2015 | Procédure collective (PC) | AFaire | []
+MPC LIJI | PC 2027P16173 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
+MPC LJ TARDIVE | PC 2027P16172 · liquidation judiciaire après RJ · ouverte le 10/01/2026 | Procédure collective (PC) | AFaire | []
+MPC OUVERTURE | PC 2027P16171 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
+MPC THETA | PC 2027P16108 · redressement judiciaire · ouverte le 05/03/2026 | Procédure collective (PC) | AFaire | []
+MPC ETA | PC 2027P16107 · redressement judiciaire · ouverte le 04/03/2026 | Procédure collective (PC) | AFaire | []
 MPC ZETA | PC 2027P16106 · redressement judiciaire · ouverte le 03/03/2026 | Procédure collective (PC) | AFaire | []
 MPC EPSILON | PC 2027P16105 · redressement judiciaire · ouverte le 02/03/2026 | Procédure collective (PC) | AFaire | []
 MPC DELTA | PC 2027P16104 · redressement judiciaire · ouverte le 01/03/2026 | Procédure collective (PC) | AFaire | []
@@ -17,13 +24,28 @@ MPC GAMMA | PC 2027P16103 · 0 · ouverte le 10/02/2026 | Procédure collective 
 MPC BETA | PC 2027P16102 · liquidation judiciaire après RJ | Procédure collective (PC) | Validee | []
 MPC ALPHA | PC 2027P16101 · redressement judiciaire · ouverte le 10/01/2026 · bloquée par la demande 27016000001 | Procédure collective (PC) | EnAttente | []
 # Lot 10 (PROC_COURRIERM.sql) : la PC 2000201 du courrier en masse.
+# Les neuf PC des comptes PC du lot 24 (Jeux/PROC_PCORDTRESOR.sql, 10/12/2026), ouvertes à J-200.
+ISSAS SOMMEIL | PC 2026RJ7409 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+HAUBAN BOIS | PC 2026RJ7408 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+GREEMENT FOURNITURES | PC 2026RJ7407 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+FOC COMMERCE | PC 2026RJ7406 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+ECOUTE CONSEIL | PC 2026RJ7405 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+DRISSE HABITAT | PC 2026RJ7404 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+CORDAGE SERVICES | PC 2026RJ7403 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+BALISE TRANSPORTS | PC 2026RJ7402 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+ANCRE BATIMENT | PC 2026RJ7401 · ouverte le {J-200} | Procédure collective (PC) | AFaire | []
+PC n° 2026PC4532 | PC 2026PC4532 | Procédure collective (PC) | AFaire | []
+PC n° 2026PC4531 | PC 2026PC4531 | Procédure collective (PC) | AFaire | []
 COURRIER PC | PC 2026PC2020 · ouverte le 02/02/2026 | Procédure collective (PC) | AFaire | []
+PC n° 2026PC0045 | PC 2026PC0045 | Procédure collective (PC) | AFaire | []
 PC MD BETA | PC 2026P13112 | Procédure collective (PC) | AFaire | []
 PC MD ALPHA | PC 2026P13111 | Procédure collective (PC) | AFaire | []
 PC n° 2026P00213 | PC 2026P00213 | Procédure collective (PC) | AFaire | []
 PC n° 2026P00212 | PC 2026P00212 | Procédure collective (PC) | AFaire | []
 PC n° 2026P00211 | PC 2026P00211 | Procédure collective (PC) | AFaire | []
 PC DU BANC OS20 | PC 2026OS0601 | Procédure collective (PC) | AFaire | []
+PC BANC PASSAGE PC | PC 1990P19502 | Procédure collective (PC) | AFaire | []
+PC BANC COMPTE PC | PC 1990P19501 | Procédure collective (PC) | AFaire | []
 CHM LAMBDA | PC 1990P14111 | Procédure collective (PC) | AFaire | []
 CHM KAPPA | PC 1990P14110 | Procédure collective (PC) | AFaire | []
 CHM IOTA | PC 1990P14109 | Procédure collective (PC) | AFaire | []

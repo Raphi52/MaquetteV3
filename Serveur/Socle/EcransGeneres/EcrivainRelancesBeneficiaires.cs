@@ -45,7 +45,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LES LIGNES DECOCHEES : RIG v2 cree a une ligne de sa recherche que l'agent DECOCHE une diligence directement close « 8 » (clos non
 ///     regularise), avec sa relance et sa demande, SANS courrier ni envoi EDI (l. 159-166, 196-198 ; GenererLesEditionsRelance :366-369).
 ///     La liste de la V3 n'envoie que les lignes cochees : « Écarter sans courrier » joue cette branche sur les lignes cochees pour ce
-///     geste -- memes ecritures, etat « 8 », aucun courrier ;
+///     geste -- memes ecritures, etat « 8 », aucun courrier ; et depuis RIG v2 du 02/12/2026 (relu au lot 49 du plan-0b5d53ce) : la demande
+///     prefixee « Non relancé - » (PROC_RSURV.cs:38, :676) et TERMINEE, pas validee (_ValiderLesRelances, :340), hors de la liste Word des
+///     dossiers relances (:700-702) ;
 ///   - LA VALEUR ATTENDUE (DLGRC_VALEUR_ATTENDUE = InfosCourrier, l. 189-191) : RIG v2 ne la calcule que pour les natures SADIRPM, SDENODI,
 ///     SFORMDIR et SPERT (NatureDiligenceRecherche, RigMetier Surveillances\NatureDiligence.cs:325-376) ; pour SDBE elle reste vide et
 ///     n'est pas ecrite -- la V3 n'ecrit rien non plus ;
@@ -78,6 +80,9 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     internal const string Generer = "Générer les courriers de relance", Ecarter = "Écarter sans courrier";
 
     private const string Nature = "SDBE";
+
+    /// <summary>Le prefixe du nom de la demande d'une ligne decochee (PROC_RSURV._PREFIXE_NOM_RELANCE_ECARTEE, PROC_RSURV.cs:38 du 02/12/2026).</summary>
+    internal const string PrefixeEcartee = "Non relancé - ";
 
     // Le dossier coche, s'il est encore a relancer (la regle du lecteur).
     private const string Dossier = $"""
@@ -160,8 +165,12 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
             await using (var r = await geste.LireAsync(Dossier, ct, new SqlParameter("@id", idDossier), Jour(jour)))
                 if (await r.ReadAsync(ct))
                 {
+                    // DossierRCS.DesignationShortAvecCivilite (DossierRCS.cs:628) : la designation de l'inscrit PM SANS civilite (InscritPM.Designation,
+                    // la denomination d'usage) ; la civilite ne precede que le nom d'une personne physique -- lot 49 du plan-0b5d53ce : la V3
+                    // ecrivait « PM <denomination> » (RIG_DEV : « Relance 1 SDBE : SCI LES CLEFS DE LA CROIX ROUSSE », D2406415759).
+                    var civilite = FormeLigne.Texte(r, "Civilite") is var c && c != "PM" ? c : "";
                     l = new Ligne(idDossier, FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r),
-                                  string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)),
+                                  string.Join(' ', new[] { civilite, FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)),
                                   r["DateImmatriculation"] is DateTime immatriculation ? immatriculation : null);
                     aRelancer = r["ARelancer"] is int a && a == 1;
                 }
@@ -212,8 +221,9 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
             }, ct);
 
             var parametres = $"NumRelance=1;NatureDiligence={Nature};IdDiligenceRcs={idDiligence}";
-            var fille = await RelancesRsurv.DemandeAsync(geste, l.IdDossier, $"Relance 1 {Nature} : {l.Designation}", l.NumeroGestion, lot.Id,
-                                                         parametres, action, ct);
+            // Une ligne ecartee garde sa demande, prefixee « Non relancé - » et terminee (T), pas validee (PROC_RSURV.cs:676, :340 du 02/12/2026).
+            var fille = await RelancesRsurv.DemandeAsync(geste, l.IdDossier, $"{(ecarter ? PrefixeEcartee : "")}Relance 1 {Nature} : {l.Designation}",
+                                                         l.NumeroGestion, lot.Id, parametres, action, ct, etat: ecarter ? "T" : "V");
             if (fille.Refus is not null) return IssueGeste.Refuser(fille.Refus);
             string? courrier = null;
             if (!ecarter)
@@ -228,7 +238,9 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
                     await DestinataireAsync(geste, fille.Id!.Value, destinataire, l.NumeroGestion, ct);
                 }
             }
-            if (courrier is not null || ecarter)
+            // La liste ne porte que les dossiers dont le courrier est cree : une ligne decochee n'y est pas (PROC_RSURV.cs:700-702, :796-798 ; seule
+            // la nature S123-125 liste toutes les lignes, :694-698).
+            if (courrier is not null)
             {
                 listees++;
                 listeLignes.Add(new RelancesRsurv.LigneListe(l.NumeroGestion, l.Designation, null, null, l.Immatriculation));
@@ -253,7 +265,7 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
                 "a cree", null, new { Demande = lot.Numero, Liste = liste }));
 
         var message = ecarter
-            ? $"{lignes.Count} dossier{(lignes.Count > 1 ? "s" : "")} écarté{(lignes.Count > 1 ? "s" : "")} sans courrier : diligence close (8), relance et demande enregistrées."
+            ? $"{lignes.Count} dossier{(lignes.Count > 1 ? "s" : "")} écarté{(lignes.Count > 1 ? "s" : "")} sans courrier : diligence close (8), relance enregistrée, demande « {PrefixeEcartee}… » terminée."
             : EcrivainRelancesComptesAnnuels.Message(lignes.Select(_ => 1), courriers);
         if (liste is not null) message += $" Liste des dossiers relancés dans la file des éditions ({liste}).";
         return IssueGeste.Ecrit(message, [.. diligences], [.. traces]);

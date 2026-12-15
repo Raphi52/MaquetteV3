@@ -1,0 +1,15 @@
+# « Évolution du CA » (PROC_CLIEVOLSOLDE, lot 40) : « Visualiser » pose l'évolution dans la file des éditions (Expresso_ClientEvolSolde.rpt, :219 ;
+# processus CLIEVOLSOLDEW, le menu de frmLeft.frm). Refus : Jeux/PROC_CLIEVOLSOLDE.gestes. Les lignes : PROC_CLIEVOLSOLDE.recherches (bloc 1).
+
+# 1. Comptes standard, du 15/01/1974 au 15/03/1974 : trois lignes (EVSTD janvier 150, EVDIV février 20, EVSTD mars 70), total 240,00. Le titre de
+#    RIG v2 (:222) : « Evolution du CA des clients en compte », une fin de ligne, « du 01 janvier 1974 au 15 mars 1974 » (le début ramené au 1er du
+#    mois, la fin telle que saisie). Les contrôles relisent la demande posée, puis rejouent sa REQUETE (les colonnes du recordset de :192-193).
+geste: Agir Visualiser
+ids: 1,2,3
+valeur: Date de début = 15/01/1974
+valeur: Date de fin = 15/03/1974
+valeur: Type de comptes = Comptes standard
+resultat: fait
+message: Evolution du CA des clients en compte du 01 janvier 1974 au 15 mars 1974 : 3 lignes, 240,00 € TTC, placé dans la file des éditions.
+controle: SELECT CONCAT(e.DMNED_CODE_PROCESSUS, '|', e.p.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(100)'), '|', e.p.value('(/PARAMETRES/@NB_LIGNES)[1]', 'varchar(10)'), '|', e.p.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)'), '|', REPLACE(e.p.value('(/PARAMETRES/@TitreEtat)[1]', 'varchar(200)'), CHAR(10), ' // ')) FROM (SELECT DMNED_CODE_PROCESSUS, CAST(DMNED_PARAMETRE_GENERATION AS xml) AS p FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLIEVOLSOLDEW') e => CLIEVOLSOLDEW|Expresso_ClientEvolSolde.rpt|3|240.00|Evolution du CA des clients en compte // du 01 janvier 1974 au 15 mars 1974
+controle: SET NOCOUNT ON; DECLARE @q nvarchar(max) = (SELECT TOP (1) CAST(DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@REQUETE)[1]', 'nvarchar(max)') FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CLIEVOLSOLDEW' ORDER BY DMNED_ID_DMNED DESC); CREATE TABLE #t (N int IDENTITY(1,1), CLIEN_ABREGE nvarchar(100), CLIEN_NOM nvarchar(255), CLIEN_PRENOM nvarchar(255), CLIEN_CIVILITE nvarchar(30), annee int, Mois int, SommeMensuelle money, CLIEN_IS_COMPTE_WEB bit); INSERT INTO #t (CLIEN_ABREGE, CLIEN_NOM, CLIEN_PRENOM, CLIEN_CIVILITE, annee, Mois, SommeMensuelle, CLIEN_IS_COMPTE_WEB) EXEC (@q); SELECT STRING_AGG(CONCAT(annee, '-', Mois, '/', CLIEN_ABREGE, '/', SommeMensuelle), ',') WITHIN GROUP (ORDER BY N) FROM #t => 1974-1/EVSTD/150.00,1974-2/EVDIV/20.00,1974-3/EVSTD/70.00

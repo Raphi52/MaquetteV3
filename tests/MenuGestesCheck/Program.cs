@@ -225,11 +225,15 @@ foreach (var (libelle, code) in toutesProcedures)
 // de RIG_DEV, 44 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 // PROC_PARAMETRES (« Paramètres », demande du 09/12/2026) est NEUVE : RIG v2 reglait le scanner par defaut dans la fiche de l'agent
 // (UTLST_SCANNER_DEFAUT, OPE_EDITION_UTILISATEUR.cs:329), pas dans un ecran a lui (Pont/EcranParametres.cs).
+// PROC_IMMATPP (« Immatriculation d'un commerçant », plan-0b5d53ce lot 29) saisit le processus A1_C, formalite du MOTEUR VB6 comme B1_C
+// (MODELE_PROCESSUS 875 de RIG_DEV, 35 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
+// PROC_IMMATSEC (« Immatriculation secondaire d'une société », plan-0b5d53ce lot 34) saisit le processus B2, formalite du MOTEUR VB6 comme B1_C
+// (MODELE_PROCESSUS 967 de RIG_DEV, 28 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 // PROC_VISIBILITE_RECHERCHE (« Qui voit quoi », plan-d1422f81 lot 4, 10/12/2026) est NEUVE : RIG v2 ne cherche pas dans les autres greffes
 // (Pont/EcranVisibiliteRecherche.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
-                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_PARAMETRES",
-                        "PROC_VISIBILITE_RECHERCHE" };
+                        "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
+                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
@@ -252,6 +256,73 @@ sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
 // lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
 sansFiche = [.. sansFiche, "PROC_FIMP"];
+// fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 08/12/2026, travail du lot 21 en 118b9d5a) : « Créances clients »
+// (PROC_CREANCESCLI) n'a pas de fiche proc_creancescli.md ; c'est le menu Expresso CREANCESCLI (frmLeft.frm:919, :1319), frmRelFacImp.frm en mode « Creances ».
+sansFiche = [.. sansFiche, "PROC_CREANCESCLI"];
+// fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 10/12/2026, signalée par le lot 22 sur main 1f6c83a4) : les éditions
+// des clients du lot 40 n'ont pas de fiche proc_*.md ; ce sont les menus Expresso CLILISTE (frmLeft.frm:678-682, frmEditionListeClient.frm),
+// CLIETIQUETTE (frmLeft.frm:691-693, frmClientEtiquettes.frm) et CLIEVOLSOLDEW (frmLeft.frm:1006-1008, frmClientEvolSolde.frm).
+sansFiche = [.. sansFiche, "PROC_CLILISTE", "PROC_CLIETIQUETTE", "PROC_CLIEVOLSOLDE"];
+// fix-ok: cause mesurée au banc MenuGestesCheck (lot 35 du plan-0b5d53ce, 08/12/2026) : « Reprise d'une personne morale » (PROC_REPRIPM,
+// MODELE_PROCESSUS 1321 de RIG_DEV) n'a pas de fiche (D:\RigApplication\Documentation\reference\proc\proc_repripm.md absente, lue le 08/12/2026) ;
+// sa source est D:\RigApplication\Source\Bin Ult Dot Net\ULT_CRIBAUD_NET\ULT_RBEHISTO.cs (Pont/EcransGeneres/FormalitesReprisePm.cs). Même cas que PROC_CLIBALANCE.
+sansFiche = [.. sansFiche, "PROC_REPRIPM"];
+// Même cause (lot 22 du plan-0b5d53ce, 09/12/2026) : « Lettres-chèques groupées » (PROC_LCGROUPEES) n'a pas de fiche proc_lcgroupees.md ; c'est le
+// menu Expresso LCGROUPEES (frmLeft.frm:759-762), frmLCGroupees.frm.
+sansFiche = [.. sansFiche, "PROC_LCGROUPEES"];
+// De même « Suivi des encaissements » (PROC_SUIVIENCAISS, menu Expresso SUIVIENCAISS, frmLeft.frm:972-975, frmSuiviEncaiss.frm) et « Chèques émis
+// perdus » (PROC_ENCPERDUS, menu ENCPERDUS, frmLeft.frm:779-782, frmEncRemisRates.frm) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_SUIVIENCAISS", "PROC_ENCPERDUS"];
+// De même « LC des clients en compte » (PROC_LCCLTCPTE, menu Expresso LCCLTCPTE, frmLeft.frm:775-778, frmLCCltComptes.frm).
+sansFiche = [.. sansFiche, "PROC_LCCLTCPTE"];
+// De même « Encaissements non utilisés » (PROC_NONUTIL, menu Expresso NONUTIL, frmLeft.frm:925-928, frm_EncmtNonUtilise.frm).
+sansFiche = [.. sansFiche, "PROC_NONUTIL"];
+// De même « État d'une affaire » (PROC_ETATAFFAIRE, frmEtatAffaire.frm, ouvert par MnuEtatAffaire de FrmGestionGene.frm:4261-4298 ; frmLeft.frm:472
+// ne fait que le déclarer) : aucun menu Expresso ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_ETATAFFAIRE"];
+// De même les écrans du lot 26 du plan-0b5d53ce (11/12/2026, Pont/EcransGeneres/ExpressoExpertises.cs) : des menus Expresso (frmLeft.frm:1322-1327 pour
+// EXPERTCOMPTES, EXPERTERB, EXPERTBALANCE, GESTBANQEXP, EXPERTTRANSFERT ; BODACC :1320, RELVEBOD :410, EDIFIBEN :424, STATS :124, REGENLIGNE :119),
+// des fenêtres VB6 (frmExpertComptes, frmExpertERB, frmExpertBalance, frmLstBanq/frmExpertBanque, frmExpertTransfert, frmBODACCGestion,
+// FrmReleveBodacc, frmEDI_FIBEN, frmStatistiques, frmGenererLigneEdition) sans fiche proc_*.md (proc_fiben.md et proc_stat.md sont les écrans .NET
+// PROC_FIBEN et PROC_STAT, retirés le 03/12/2026, que ceux-ci ne reprennent pas).
+sansFiche = [.. sansFiche, "PROC_EXPERTCOMPTES", "PROC_EXPERTERB", "PROC_EXPERTBALANCE", "PROC_GESTBANQEXP", "PROC_EXPERTTRANSFERT", "PROC_BODACCGESTION",
+             "PROC_RELVEBOD", "PROC_EDIFIBEN", "PROC_STATS", "PROC_REGENLIGNE"];
+// De même « Vérification de la base » (PROC_VERIFBASE, menu Expresso VERIFBASE, frmLeft.frm:114, frmSupervisionBase.frm) et « Statistiques internes »
+// (PROC_STATINTERNES, menu STATINTERNES, frmLeft.frm:448, frmStatInternes.frm) : ni dossier PROC_* ni fiche.
+sansFiche = [.. sansFiche, "PROC_VERIFBASE", "PROC_STATINTERNES"];
+// De même « Écritures des comptes d'expertises » (PROC_EXPERTECRITURES, lot 26) : les cadres et les menus de la gestion du compte d'une mesure
+// (CLI_FACTURATIONrmMesureInstruction.frm), que le menu Expresso EXPERTCOMPTES ouvre : ni dossier PROC_* ni fiche.
+sansFiche = [.. sansFiche, "PROC_EXPERTECRITURES"];
+// De même les écrans du lot 24 (comptes des PC, créances, Trésor) : les menus Expresso PCENCAISS (frmPCEncaiss.frm), FACTPCMASSE et FACTPCMASSEACTE
+// (frmFactPCEnMasse.frm), PAYEURAFFECT (frmAffectPyeurPC.frm), PCORDTRESOR (frmOrdonnanceTresor.frm), PCLENCAISS (frmPCListeEncaiss.frm) de frmLeft.frm:790-850,
+// la gestion des PC demandées au TPG (menu GESTPCTPG, frmPCTPG.frm : PROC_PCTPG, dont le jeu se joue après celui de PCORDTRESOR), l'état des
+// comptes PC (PCETAT, frmEtatCptPC.frm)
+// et l'ajout d'une créance (frmCreanceNouvelle.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 10/12/2026). Pont/EcransGeneres/ExpressoPc.cs.
+sansFiche = [.. sansFiche, "PROC_PCENCAISS", "PROC_FACTPCMASSE", "PROC_FACTPCMASSEACTE", "PROC_PAYEURAFFECT", "PROC_PCORDTRESOR", "PROC_CREANCEPC", "PROC_PCLENCAISS", "PROC_PCTPG", "PROC_PCETAT"];
+// De même, le 10/12/2026 (lot 24, suite) : la gestion des comptes PC (frmReleveCptePC.frm), l'affectation des écritures (frmPCChangePyeur.frm), les
+// écritures par tiers payeur (frmRecapPCPyeur.frm), la ventilation du coût (frmPCReppart.frm), le contrôle des créances en attente
+// (frmCreanceControle.frm, frmCreanceConstestation.frm) et les créances intégrées d'une PC (frmCreancesReedit.frm) : des fenêtres VB6 d'Expresso,
+// sans dossier PROC_* ni fiche proc_*.md. Pont/EcransGeneres/ExpressoPc.cs.
+sansFiche = [.. sansFiche, "PROC_RELCPTEPC", "PROC_PCCHANGEPYEUR", "PROC_RECAPPCPYEUR", "PROC_PCREPART", "PROC_CREANCECTRL", "PROC_CREANCESREEDIT"];
+// Et les lettres-chèques des notifications (frmEditionNotification.frm, menus Expresso EDNOTIF et EDNOTIFEDI, frmLeft.frm:764-773).
+sansFiche = [.. sansFiche, "PROC_EDNOTIF"];
+// De même les fenêtres clients du lot 45 du plan-0b5d53ce (11/12/2026, Pont/EcransGeneres/ExpressoClients.cs) : les menus Expresso CLIDIVERS
+// (frmLeft.frm:684, frmGestClienDivers.frm), CLIPROVI (:578, FrmAddProviCliCmpte.frm), TROPPERCU (:754, frmGestTropPercus.frm), CPTEMANDATAIRE (:806,
+// frmCpteMandataires.frm) et CENTRAVOC (:948, FrmCentralisationCOmpteAvocat.frm) : ni dossier PROC_* ni fiche proc_*.md (lus le 11/12/2026).
+sansFiche = [.. sansFiche, "PROC_CLIDIVERS", "PROC_CLIPROVI", "PROC_TROPPERCU", "PROC_CPTEMANDATAIRE", "PROC_CENTRAVOC"];
+// Et les onglets « Stats globales » et « Stats de création » de frmGestClienDivers.frm (SSTab1) avec l'export de sa liste : PROC_CLIDIVSTATS.
+sansFiche = [.. sansFiche, "PROC_CLIDIVSTATS"];
+// De même la comptabilité générale et la TVA d'Expresso (lot 23 du plan-0b5d53ce, 10/12/2026) : les menus « compta » de frmLeft.frm:1067-1133
+// (CPTPLAN frmComptaPlan.frm, COMPTA_JOURNAUX frmComptaListeJournaux.frm, COMPTA_EXERCICE FrmComptaExercice1.frm, COMPTA_ECRITURES
+// frmComptaEcritures.frm, PASSAGE_COMPTA FrmComptaPAssageEnCompta.frm, ETAT_RAPPROCHEMENT frmComptaRapproch.frm, EDITION frmComptaEdition.frm,
+// CLOTJOURNAUX frmComptaClotureJournaux.frm, COMPTAFOURN frmComptaFournisseurs.frm), FIGER_EXP (:734-738, FrmComptabilisation.frm) et JTVA
+// (:905-908, FrmEditionTVA.frm) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_CPTPLAN", "PROC_COMPTA_JOURNAUX", "PROC_COMPTA_EXERCICE", "PROC_COMPTA_ECRITURES", "PROC_PASSAGE_COMPTA",
+             "PROC_ETAT_RAPPROCHEMENT", "PROC_COMPTA_EDIT", "PROC_CLOTJOURNAUX", "PROC_JTVA", "PROC_FIGER_EXP", "PROC_COMPTAFOURN"];
+// De même les fenêtres de la comptabilité reprises le 11/12/2026 (lot 23) : frmComptaEcritures (la reprise d'une pièce, PROC_COMPTA_PIECES),
+// frmComptaModele (PROC_COMPTA_MODELES), frmComptaRecherche (PROC_COMPTA_RECHERCHE), frmComptaImport (PROC_COMPTA_IMPORT), frmComptaLCFournisseurs
+// (PROC_COMPTA_LCFOURN) et FrmTraitement (menu MOULINETTEPC, frmLeft.frm:977-980, PROC_MOULINETTEPC) : ni dossier PROC_* ni fiche proc_*.md.
+sansFiche = [.. sansFiche, "PROC_COMPTA_PIECES", "PROC_COMPTA_MODELES", "PROC_COMPTA_RECHERCHE", "PROC_COMPTA_IMPORT", "PROC_COMPTA_LCFOURN", "PROC_MOULINETTEPC"];
 
 if (Directory.Exists(fiches))
 {

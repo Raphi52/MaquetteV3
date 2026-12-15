@@ -1,0 +1,22 @@
+# Les gestes de EcrivainAffairesVerrouillees (« Libérer une affaire », PROC_LIBAFFAIRE), sur PROC_LIBAFFAIRE.sql. Source : FrmLibereAffaire.frm,
+# cmdValider_Click (:11-39) : « UPDATE AFFAIRE SET AFFRE_ID_UTLST_EN_COURS = NULL » sur chaque affaire cochée. Chaque refus a son jumeau.
+#
+# 1. Aucune affaire cochée. Jumeau accepté : bloc 3.
+geste: Agir Libérer
+ids:
+resultat: refuse
+message: Aucune affaire n'est sélectionnée dans la liste.
+---
+# 2. Une affaire déjà libre (1400853) : la ligne en rouge. Jumeau accepté : bloc 3 (1400851, tenue).
+geste: Agir Libérer
+ids: 1400853
+resultat: refuse
+message: L'affaire n° 1400853 est déjà libre : relisez la liste.
+erreur: ligne 1400853 = L'affaire n° 1400853 est déjà libre : relisez la liste.
+---
+# 3. Libérer l'affaire 1400851, tenue par le compte IdV2 1400951.
+geste: Agir Libérer
+ids: 1400851
+resultat: fait
+contient: Affaire n° 1400851 libérée
+controle: SELECT COUNT(*) FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = 1400851 AND AFFRE_ID_UTLST_EN_COURS IS NULL => 1

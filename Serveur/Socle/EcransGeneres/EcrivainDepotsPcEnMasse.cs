@@ -38,7 +38,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// sur la demande fille (FactureArticles, OPE_FACTU_MASSE.cs:71-90 : au compte PC, a la date de reference de la PC) ; le certificat
 /// « Certificat de dépôt PC - n° » sur la demande fille (_GenererEditions, :337-374) ; la « Liste des dépôts PC crées » (LDEPPCM) sur la
 /// demande du lot, ses numeros de PC en libelle source (DoGenererLesDemandesEditions, PROC_DEPPCM.cs:41-60) ; l'annonce BODACC « a envoyer »
-/// de l'evenement, envoi le jour (OPE_BODACC.cs:186-190, DepotsPcV2.EcrireAnnonceAsync). Trace : famille « affaire ».
+/// de l'evenement, envoi le jour (OPE_BODACC.cs:186-190, DepotsPcV2.EcrireAnnonceAsync) ; la PUBLICITE JAL de l'evenement (lot 37 du
+/// plan-0b5d53ce : l'operation de publicite de l'evenement, en mode restreint dans l'etape du lot, ETP_DEPPCM.cs:50 ; le texte calcule, le
+/// journal du greffe ou celui de « Journal d'annonces légales » ; DepotsPcV2.PubliciteJalAsync puis EcrirePubliciteJalAsync, comme PROC_DEP),
+/// dont le texte BODACC lit le journal et la date d'envoi. Trace : famille « affaire ».
 ///
 /// LES PARAMETRES DE GENERATION (DMNED_PARAMETRE_GENERATION, comme ListeParametre.GetXmlParametre) : la liste porte GreffeNom (le nom du
 /// greffe des editions, DepotsPcV2.GreffeNomAsync), HAS_OBSERVATION, NUM_DEMANDE (la demande du lot), SQL (la requete des depots du lot,
@@ -86,7 +89,13 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
         if (facture is null) return refusFacture!;
         var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, EtapeEvenement, code, ct);
         if (refusCertificat is not null) return refusCertificat;
-        var (annonce, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, pc, code, EtapeEvenement, ChampCode, ct);
+        // La publicite JAL de l'evenement (lot 37 du plan-0b5d53ce) : l'operation de publicite de l'evenement reste dans l'etape du lot, en mode
+        // restreint (ETP_DEPPCM.cs:50) ; le texte est le calcul de RIG v2, le journal celui du greffe (« Journal d'annonces légales » s'ils sont
+        // plusieurs). Avant l'annonce BODACC, dont le texte lit le journal et la date d'envoi (DepotsPcV2.PubliciteJalAsync, comme PROC_DEP).
+        var (jal, refusJal) = await DepotsPcV2.PubliciteJalAsync(geste, pc, code, surPrevention: false, date, EtapeEvenement,
+            S(EtapeEvenement, DepotsPcV2.ChampJournal), "", ct);
+        if (refusJal is not null) return refusJal;
+        var (annonce, refusAnnonce) = await DepotsPcV2.AnnonceAsync(geste, pc, code, EtapeEvenement, ChampCode, ct, jal?.Libelle, jal?.DateEnvoi);
         if (refusAnnonce is not null) return refusAnnonce;
         // Le deposant de la piece numerisee, a qui le certificat est adresse (OPE_ENTITE_JUD_RECHERCHE_DEPPCM.cs:359-365) ; vide : le document
         // interne. Les depots en masse de RIG_DEV vont a l'organe deposant (5 591 certificats sur 5 676 depuis 2025).
@@ -125,6 +134,7 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
         var (depot, refus) = await DepotsPcV2.EcrireAsync(geste, "DEPPCM", pc, code, date, lot.Id, ct);
         if (depot is null) return IssueGeste.Refuser(refus!);
         if (deposant is not null) await DepotsPcV2.EcrireDeposantAsync(geste, depot.IdEvenement, deposant, ct);
+        int? idJal = jal is null ? null : await DepotsPcV2.EcrirePubliciteJalAsync(geste, jal, pc, depot, ct);
         FacturationV2.Facturation? facturation = null;
         int? idClientCree = null;
         if (facture.Preparation is { } preparation)
@@ -173,6 +183,9 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
                    (existant is null ? " et liste des dépôts PC créés sur la demande du lot dans la file des éditions."
                                      : $" ; rattaché à la demande du lot {lot.Numero}, dont la liste des dépôts PC créés reprend la PC.");
         if (annonce is not null) message += $" Annonce BODACC {annonce.Type} à envoyer.";
+        if (jal is not null)
+            message += $" Publicité JAL{(jal.TypeJal is null ? "" : " " + jal.TypeJal)}{(jal.Edi ? " à envoyer" : " enregistrée, sans envoi EDI")}" +
+                       $" ({jal.Journal ?? "journal non précisé"}, envoi le {jal.DateEnvoi.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}).";
         if (doublon) message += $" Attention : La PC {pc.Numero} avec le même code évènement et la même date a déja été saisie.";
         List<TraceGeste> traces = [DepotsPcV2.Trace("dépôt PC en masse", depot, pc, code, date)];
         if (facturation is not null) traces.AddRange(facturation.Traces(idClientCree));
@@ -180,6 +193,7 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
             traces.Add(new TraceGeste("demande", $"le certificat de dépôt PC - {depot.NumeroDepot}", ed.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Edition = DepotsPcV2.ParametreCertificat, Depot = depot.NumeroDepot, Demande = depot.NumeroDemande }));
         if (idAnnonce is { } bod) traces.Add(DepotsPcV2.TraceAnnonce(bod, annonce!, depot));
+        if (idJal is { } pubJal) traces.Add(DepotsPcV2.TraceJal(pubJal, jal!, depot));
         traces.Add(existant is null
             ? new TraceGeste("demande", "la liste des dépôts PC crées", idListe.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Edition = ParametreListe, Lot = lot.Numero, Pc = pc.Numero, IdentifiantLot = geste.Demande.Lot, IdDemandeLot = lot.Id, IdListe = idListe })

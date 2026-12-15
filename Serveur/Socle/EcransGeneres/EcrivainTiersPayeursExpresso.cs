@@ -28,15 +28,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // les contrôles de champ sont joués avant de refuser. Aucune écriture avant la fin des contrôles (EcrivainEcran.cs, point 4).
 // LIGNE REFUSEE (suppression) : un refus sans champ met la ligne en rouge.
 //
-// NON REPRIS (nommés) :
-//   - la ville remplie depuis le code postal (frmPayeurFiche.frm:455-478, RigChargerCodePostal, procédure stockée de la base que le
-//     socle n'appelle pas) : la ville se saisit ;
-//   - le nettoyage du code postal de la V2 (OPE_TIERSPAYEURSDETAIL.cs:296) : la fiche VB6 ne nettoie rien, la valeur saisie est écrite ;
-//   - la date de création réécrite à chaque enregistrement de la V2 (Payeur.Sauve, Payeur.cs:242-245) : la fiche VB6 ne la touche pas
-//     à la modification, la V3 non plus ;
-//   - la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la
-//     remplace (décision du plan) ;
-//   - le pré-remplissage depuis un mandataire PC (la combo VB6) : le mandataire se saisit par son abrégé, il doit exister.
+// NON REPRIS (tranché au lot 45, 11/12/2026, nommé au chef) :
+//   - la ville déduite du code postal (frmPayeurFiche.frm:455-478, txtCpAdress_Validate) : RIG v2 appelle RigChargerCodePostal
+//     (RigDatabase/dbo/Stored Procedures/RigChargerCodePostal.sql), qui lit FIC_HEXCOM de la base MediaPoste (HXCOM_CPSTL LIKE cp + '%',
+//     HXCOM_ACTUAL ni 2 ni 3) ; la ville HXCOM_NCMAJ n'est reprise que si UNE seule répond, sinon le champ est vidé. Ni la base du greffe ni la
+//     copie de dev ne portent ce référentiel (127.0.0.1,14330 lu le 11/12/2026 : aucune base MediaPoste, aucune table FIC_HEXCOM ;
+//     EcrivainIntegrationCreances.cs:62). La V3 garde donc la ville SAISIE ; l'importer serait un référentiel neuf, à décider par l'utilisateur ;
+//   - hors périmètre, rien à reprendre : la VB6 ne pré-remplit RIEN depuis un mandataire. frmPayeurFiche.frm:438-451 charge la liste
+//     MANDATAIRE_PC dans cboPayeur (« - Aucun - » en tête) et :402-403 relie le payeur à son mandataire ; la V3 fait ce lien par l'abrégé, en rouge sinon.
+// ÉCARTS À LA V2, hors VB6 (la fiche VB6 ne fait pas ces gestes, voulu) : le nettoyage du code postal (OPE_TIERSPAYEURSDETAIL.cs:296) et la date
+// de création réécrite à chaque enregistrement (Payeur.Sauve, Payeur.cs:242-245).
+// REMPLACÉ : la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la remplace (décision du plan).
 // TRACE : famille « client », « a cree », « a modifie », « a supprime ».
 // ============================================================
 

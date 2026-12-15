@@ -12,21 +12,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « RIG v3 100 % fonctionnel », lot 8, 26/11/2026.
 ///
 /// SOURCE (ancien RIG) : PROC_ISURV, nature SDCA -- UNE injonction PAR EXERCICE trouve du dossier (« on créé 1 instance par exercice et
-/// non pas par dossier », PROC_ISURV.cs:224-233), triees par date de cloture (reglage TriDateCloture « 1 » dans RIG_DEV).
+/// non pas par dossier », PROC_ISURV.cs:218-234, le commentaire :229), triees par date de cloture (reglage TriDateCloture « 1 » dans RIG_DEV).
+/// Relu contre RIG v2 le 11/12/2026 (reprise Opus du lot 5, lot 47 du plan-0b5d53ce) : renvois de lignes corriges ; un dossier SDCA sans
+/// exercice, que RIG v2 saute sans le dire (:222, « continue »), est ici une ligne en rouge (controle 3, exigence 3 du plan).
 ///
 /// CONTROLES, dans l'ordre, avant toute ecriture (un refus n'ecrit rien) :
-///   1. au moins une ligne cochee : « Aucun élément selectionné » (Verifier, PROC_ISURV.cs:221-223) ;
+///   1. au moins une ligne cochee : « Aucun élément selectionné » (Verifier, PROC_ISURV.cs:200) ;
 ///   2. les reglages ISURV SDCA et l'etape « Cabinet et decision » (InjonctionsIsurv.PreparerAsync) ;
 ///   3. chaque ligne est un dossier encore A ENJOINDRE (la recherche du lecteur, relue dans la transaction) : RIG v2 ne propose pas
 ///      les autres ; un depot ou une injonction deja emise n'est pas enjoint ;
 ///   4. chaque dossier a son intervenant (InjonctionsIsurv.DossierAsync).
-/// LE RECAPITULATIF (lot 5 du plan-0b5d53ce, 03/12/2026 ; _EditionRecapitulativeInjonction, PROC_ISURV.cs:742-824, apres la
-/// sauvegarde, :762) : le document Word que RIG v2 cree sur le poste et enregistre dans le repertoire commun du greffe, « Injonctions
-/// traitees le <date et heure> par <agent>.doc » (:871) -- en paysage, le titre « RECAPITULATIF DES INJONCTIONS DU <jour> » en en-tete,
+/// LE RECAPITULATIF (lot 5 du plan-0b5d53ce, 03/12/2026 ; _EditionRecapitulativeInjonction, PROC_ISURV.cs:837-905, apres la
+/// sauvegarde, :784) : le document Word que RIG v2 cree sur le poste et enregistre dans le repertoire commun du greffe, « Injonctions
+/// traitees le <date et heure> par <agent>.doc » (:893) -- en paysage, le titre « RECAPITULATIF DES INJONCTIONS DU <jour> » en en-tete,
 /// un tableau d'une ligne par injonction : numero d'instance (le role), numero de gestion, SIREN, designation (DesignationAvecCivilite,
-/// :283), date de cloture de l'exercice (le texte libre du chef de demande, :390 -- la colonne n'existe que pour SDCA) et numero de facture.
+/// :283), date de cloture de l'exercice (le texte libre du chef de demande, :400 -- la colonne n'existe que pour SDCA) et numero de facture.
 /// La V3 le rend au poste (ResultatGeste.Fichier), au meme nom : un document RTF, que Word ouvre comme le .doc de RIG v2. Sa colonne
-/// « Numéro facture » porte ce que RIG v2 y ecrit (:551-561) : « Tarifé » pour l'injonction tarifee (InjonctionsIsurv.cs, la facture), « Pas
+/// « Numéro facture » porte ce que RIG v2 y ecrit (:573-583) : « Tarifé » pour l'injonction tarifee (Facture.CreateFactureSimpleFactureOuTarife,
+/// RigMetier\Facture\Facture.cs) (InjonctionsIsurv.cs, la facture), « Pas
 /// de facture générée » sans client, vide sans article.
 /// Traces : famille « affaire », « a cree », une par instance.
 /// </summary>
@@ -111,11 +114,11 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
         { Fichier = FichierRecapitulatif(geste, recapitulatif, ColonnesRecapitulatif) };
     }
 
-    /// <summary>Les colonnes du tableau du recapitulatif SDCA (PROC_ISURV.cs:830-846), au mot pres.</summary>
+    /// <summary>Les colonnes du tableau du recapitulatif SDCA (PROC_ISURV.cs:850-872), au mot pres.</summary>
     internal static readonly string[] ColonnesRecapitulatif =
         ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Date clôture exercice(s)", "Numéro facture"];
 
-    /// <summary>Les colonnes du tableau du recapitulatif SDBE (le meme Word, sans la cloture d'exercice : hasSdca faux, PROC_ISURV.cs:830-846).</summary>
+    /// <summary>Les colonnes du tableau du recapitulatif SDBE (le meme Word, sans la cloture d'exercice : hasSdca faux, PROC_ISURV.cs:840, :850).</summary>
     internal static readonly string[] ColonnesRecapitulatifBeneficiaires =
         ["Numéro d'instance", "Numéro de gestion", "Numéro de Siren", "Désignation", "Numéro facture"];
 

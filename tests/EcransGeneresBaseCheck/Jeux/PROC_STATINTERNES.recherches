@@ -1,0 +1,62 @@
+# Les statistiques internes de 1980, où aucun jeu n'écrit : les 39 lignes de ##STATINTERNES (m_GenererStatsInternes :216-983), dans l'ordre
+# de RIG v2, toutes à 0 -- chaque requête tourne sur les tables v2.* du banc (PROC_STATINTERNES.sql).
+critere: Période = 1980-01-01|1980-12-31
+lignes:
+Affaires enrôlées | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Affaires en file R enrôlées | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Affaires en file J enrôlées | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Affaires en file F enrôlées | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Jugement après instruction | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Jugement sur siège | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Autres | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Ordonnances de référé | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Injonctions de payer | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Ordonnances sur requête | Statistiques judiciaires · 0 | Statistiques internes | AFaire | []
+Ouvertures de procédures RJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Ouvertures de procédures LJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+- dont ouvertures de procédures de LJ simplifiée | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Ouvertures de sauvegardes | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Conversion de sauvegarde en RJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Conversion en LJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Plans de cession | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Plans de continuation | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Plans de sauvegarde | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Salariés concernés par les ouvertures de RJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Salariés concernés par les ouvertures de LJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Salariés concernés par les ouvertures de sauvegardes | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Salariés concernés par les ouvertures (total) | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Salariés repris dans les plans | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Chiffre d'affaire des entreprises (K) | Procédures collectives · 0,00 | Statistiques internes | AFaire | []
+Passif déclaré | Procédures collectives · 0,00 | Statistiques internes | AFaire | []
+Actif déclaré | Procédures collectives · 0,00 | Statistiques internes | AFaire | []
+Assignations en RJ ou LJ | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Déssaisissements | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Déboutés | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Ouvertures de PC par assignation | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Ouvertures de PC par saisine du parquet | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Ouvertures de PC par saisine d'office | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Ouvertures de PC de rétablissement professionnel | Procédures collectives · 0 | Statistiques internes | AFaire | []
+Mises au rôle | Statistiques IP · 0 | Statistiques internes | AFaire | []
+Ordonnances IP | Statistiques IP · 0 | Statistiques internes | AFaire | []
+Ordonnances fin inst | Statistiques IP · 0 | Statistiques internes | AFaire | []
+Exécutoires | Statistiques IP · 0 | Statistiques internes | AFaire | []
+Oppositions | Statistiques IP · 0 | Statistiques internes | AFaire | []
+---
+# Les statistiques web de 1980 : les huit familles (m_GenererStatsWeb :1057-1862), puis « Clôtures de procédures » à zéro faute de clôture (:1726-1728).
+critere: Période = 1980-01-01|1980-12-31
+critere: Statistique = Statistiques web
+lignes:
+Ouvertures RJ | Ouvertures · 0 | Statistiques web | AFaire | [] | valeurs: Ouvertures ; Ouvertures RJ ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Ouvertures LJ | Ouvertures · 0 | Statistiques web | AFaire | [] | valeurs: Ouvertures ; Ouvertures LJ ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Ouvertures Sauvegardes | Ouvertures · 0 | Statistiques web | AFaire | [] | valeurs: Ouvertures ; Ouvertures Sauvegardes ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Transformations RJ en LJ | Transformations et conversions · 0 | Statistiques web | AFaire | [] | valeurs: Transformations et conversions ; Transformations RJ en LJ ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Conversions LJ en LJS | Transformations et conversions · 0 | Statistiques web | AFaire | [] | valeurs: Transformations et conversions ; Conversions LJ en LJS ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Plans de continuation | Plans · 0 | Statistiques web | AFaire | [] | valeurs: Plans ; Plans de continuation ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Plans de cession | Plans · 0 | Statistiques web | AFaire | [] | valeurs: Plans ; Plans de cession ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Plans de Sauvegarde | Plans · 0 | Statistiques web | AFaire | [] | valeurs: Plans ; Plans de Sauvegarde ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+Clôtures de procédures | Clôtures · 0 | Statistiques web | AFaire | [] | valeurs: Clôtures ; Clôtures de procédures ; 0 ; CA < 153 : 0 · CA 153-763 : 0 · CA 763-3049 : 0 · CA ≥ 3049 : 0 · sal. 0 : 0 · sal. 1-10 : 0 · sal. 11-50 : 0 · sal. 51-100 : 0 · sal. > 100 : 0
+---
+# Jumeau : la répartition des JC et OP de 1980, sans décision : aucune ligne.
+critere: Période = 1980-01-01|1980-12-31
+critere: Statistique = Répartition des JC et OP
+lignes:

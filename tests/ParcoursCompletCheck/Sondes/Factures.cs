@@ -57,12 +57,15 @@ public sealed class SondeFactures : ISondeEcran
         // Les TTC des articles (ceux de la tarification : 120,00 + 50,00 + 1,38) relus par le pont, comparés à leur SELECT.
         var ttcArticles = await c.Valeur($"SELECT CAST(SUM(ARTUT_MONTANT_TTC) AS decimal(19, 2)) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = '{numero}'");
         var ttcRelu = relue?.Articles?.Sum(a => a.Ttc) ?? -1m;
+        // NF525 (lot 22 du plan-0b5d53ce) : la facture écrite avec ses articles entre UNE fois dans la file FILE_TRAITEMENT que
+        // trg_AfterInsertFacture de RIG v2 remplit (FACTURE.sql, « @Cpt <> 0 » : au base.Sauve qui suit SaveArticleUtilise, Facture.cs:1092-1115).
+        var file = await c.Valeur($"SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'FACTURE' AND ID_DOCUMENT = '{numero}' AND STATUT = 0");
         var jumeau = await EcranFactures.ValiderFactureAsync(client, c.Greffe, avant.Numero);
         var preuve = $"facture n°{numero} relue par le pont sur {Dossier} ({relue?.Articles?.Length} article(s), {ttcRelu.ToString("0.00", CultureInfo.InvariantCulture)} TTC) ; " +
-                     $"SELECT : TTC {ttc}, TVA {tva}, {rattaches} article(s) rattaché(s) ; seconde facture refusée « {jumeau.Message} »";
+                     $"SELECT : TTC {ttc}, TVA {tva}, {rattaches} article(s) rattaché(s), {file} ligne(s) dans la file NF525 ; seconde facture refusée « {jumeau.Message} »";
         return relue is { Mode: "serveur" } && relue.Facture == numero && relue.Articles is { Length: 3 } && ttc == "171.37" && tva == "20.12"
                && rattaches == "3" && ttcArticles == "171.38" && ttcRelu.ToString("0.00", CultureInfo.InvariantCulture) == ttcArticles
-               && !jumeau.Fait && numero.StartsWith("V3-", StringComparison.Ordinal)
+               && file == "1" && !jumeau.Fait && numero.StartsWith("V3-", StringComparison.Ordinal)
             ? new(true, true, $"Valider la facture fait (« {r.Message} ») : {preuve}")
             : new(true, false, $"Valider la facture rendu fait, mais relu faux : {preuve}");
     }

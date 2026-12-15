@@ -174,6 +174,16 @@ internal static class DepotsRcsV2
             : await CreerDemandeAvecArriveeAsync(geste, s.CodeProcessus, "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- creation sans arrivee ni ligne mesuree (CreationV2.cs:386) ; la reprise (ReprendreDemandeAsync) garde la sienne
         if (demande is null) return (null, refusDemande);
         var idDemande = demande.Id;
+        // fix-ok: cause mesuree (lot 64 du plan-0b5d53ce, recette DCA du 12/12/2026) -- les DCA valides par la V3 (D2634600003, D2634699901)
+        // n'avaient ni DMND_DATE_VALIDATION ni DMND_DATE_MODIFICATION, la demande d'un flux ni son agent : la liste affichait « déposé le » sa
+        // date de reception. La demande validee date sa validation et sa modification, comme la sauvegarde de RIG v2 (copie de RIG_DEV du
+        // 04/12 : les 723 DCA validees ont DMND_DATE_VALIDATION, les 74 refusees et 2 reclamees aucune ; D2633600138 : validation = modification).
+        var modification = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_DATE_MODIFICATION", ct)
+            ? ", DMND_DATE_MODIFICATION = @m" : "";
+        await geste.EcrireAsync($"""
+            UPDATE v2.DEMANDE SET DMND_DATE_VALIDATION = @m{modification}, DMND_NOM_UTILISATEUR = ISNULL(DMND_NOM_UTILISATEUR, @agent)
+            WHERE DMND_ID_DMND = @id
+            """, ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", geste.Agent.NomAffiche), new SqlParameter("@id", idDemande));
 
         // L'etat de transmission n'est pas pose ici : le DEFAULT de RIG_DEV (« M », CreationV2.DefautsRigDev) le donne, et la
         // recopie vers la V2 pose le sien a la creation (FichesV3.cs, ReglesObjetsDuRegistre : DPTRC_ETAT_TRANSMISSION 'N').

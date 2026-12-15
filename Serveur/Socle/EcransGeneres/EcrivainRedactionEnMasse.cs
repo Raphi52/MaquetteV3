@@ -51,15 +51,27 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      minute a liberer sans date de decision (RIG v2 rendrait le numero sur l'annee 1) se refuse en le disant.
 /// Traces : famille « affaire », « a modifie », l'etat de redaction, la date, la minute avant et apres, l'evenement, la demande.
 ///
-/// NON REPRIS (nomme) -- LE MOTEUR REDA DE RIG v2, qu'aucun geste de la V3 ne peut mettre en marche : la generation du document Word
-/// (DocumentREDA.GenererDocument, le modele de document choisi dans la grille), l'impression de la minute (ImpressionREDA.Traiter-
-/// Impression(MinuteSeuleEnMasse) : GenererEdition puis la demande d'edition) et les depens (RegenererDocument). Chacun est un MESSAGE
-/// BATCH « REDA » pour le programme REDA_GenererDoc.exe (REDAGenererDoc.CreateDocument, RegenererDocument, GenererEdition,
-/// Outils\DLL\RigReda\Internal\REDAGenererDoc.cs:210-318 : BatchMessage.SendDemande, COMMUN_RIG.dbo.AMIMESSAGE, attendu par .Wait()),
-/// qui compose le Word avec les maquettes .dot du serveur (REDA_TEMPLATES_PATH) et ses macros, puis le range en GED (GED_RIG). La V3
-/// ne peut pas poser ce message : manque du socle deja nomme au plan (lot 7, EcrivainBeneficiairesDossier.cs:65-78 -- aucune table
-/// AMIMESSAGE dans la base V3, aucun transport vers COMMUN_RIG) ; decision du chef du 03/12/2026 : cette file est faite UNE fois, au
-/// lot 18, pour le Kbis XML et pour REDA. Le COURRIEL d'attribution et d'annulation de la minute
+/// LA GENERATION DU DOCUMENT WORD (« Générer la décision », lot 50 du plan-0b5d53ce, 12/12/2026) -- la case « Génération décision » d'une
+/// decision a l'etat 0 (CanCheckGeneration, OPE_LISTE_DJ_REDA_MASSE.cs:863-866 ; pipeline PROC_REDA_MASSE.cs:241-256) :
+///   - controles : le delibere et le prononce, puis le modele (« absence de délibéré et/ou de prononcé: », « modèle de document non
+///     spécifié: », :345-351 ; chaque decision en rouge sur sa ligne) ; le modele = celui du document deja produit, sinon le parametre
+///     « Modèle de document » (la colonne de la grille, ULT_COMBO_MODELE_DOCUMENT : un modele actif), sinon celui du type (:438-445) ;
+///   - ecriture : DocumentREDA.GenererDocument (DocumentREDA.cs:474-514) -> REDAGenererDoc.CreateDocument (Outils\DLL\RigReda\Internal\
+///     REDAGenererDoc.cs:210-233) : un DOCUMENT_DOSSIER vide (CreateDocumentDossier puis Sauve, ses defauts : GREFFE\DOCUMENT_DOSSIER.cs:
+///     110-162), puis le MESSAGE BATCH « REDA » pour REDA_GenererDoc -- Fonction=CreateDocument, CodeGreffe, idDecision, idDocumentDossier,
+///     GuidDocument, DateDelivranceGrosse (DateDelivranceGrosseDefaut, :247-262), CodeModeleDocument, entre guillemets, priorite
+///     d'affichage -- dans la file de RIG v2 (MessagesBatchV2.EnfilerRedaAsync, lot 18) ; les demandes comme a la validation ;
+///   - la REPRISE : RIG v2 attend le document (.Wait(), :228) puis pose signataires et brouillon ; la V3 rend la main. Le document produit
+///     (DCMDS_NUM_DOCUMENT_0 et _1) est repris au geste suivant par le chemin de RIG v2 « document existant » (:490-496) : « Générer la
+///     décision » le passe en brouillon (UpdateEtats(Brouillon), :435-437), « Valider au greffe » le valide directement (une decision a
+///     l'etat 0 se valide avec sa generation, CanCheckValidation :873-875). En cours ou en erreur (DOCUMENT_DOSSIER_ERREUR active), la
+///     decision est refusee en rouge avec l'etat du document.
+/// NON REPRIS (nomme au chef, lot 50) : ce que RIG v2 fait APRES le retour du moteur dans la meme fenetre -- les signataires du document
+/// (_CreateDocument, :517-540 : DCMDS_SIGNATAIRE_1/2, DCMDS_ID_JUG, DCMDS_ID_GRASS) et les annotations de copie executoire
+/// (AnnotationsCopieExecutoireDelivree, :511) -- que le chemin « document existant » de RIG v2 ne pose pas non plus ; l'IMPRESSION DE LA
+/// MINUTE (ImpressionREDA.TraiterImpression(MinuteSeuleEnMasse) : GenererEdition, :285-319, puis la demande d'edition du document produit)
+/// et les DEPENS (RegenererDocument(..., regenererDepens), :278-283) : RIG v2 attend le document d'edition rendu par le moteur pour ecrire
+/// sa demande d'edition ; les poser sans ce retour laisserait une demande d'edition sans document. Le COURRIEL d'attribution et d'annulation de la minute
 /// (Outils.GestionEnvoiMailMinuteAttributionOuAnnulation, JUDICIAIRE\Fonctions diverses\Outils.cs:246-288) : RIG v2 l'envoie lui-meme
 /// en SMTP (RigGreffe.SendMail, RigTools\TOOLS\RigGreffe.cs:1135-1140) a l'adresse REDA_MAIL_NUM_MINUTE_TO, sans file que la V3
 /// pourrait remplir ; le socle des courriels de la V3 (ServiceCourriels) ne part qu'APRES la transaction, ce que la route des ecrans
@@ -78,21 +90,51 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
     /// changes (une ligne « ToSave » sans case cochee, GetDecisionsATraiter, OPE_LISTE_DJ_REDA_MASSE.cs:1188-1196).</summary>
     internal const string Valider = "Valider au greffe", Enregistrer = "Enregistrer délibéré et prononcé";
 
+    /// <summary>La case « Génération décision » de la grille (OPE_LISTE_DJ_REDA_MASSE.cs:863-866 : une decision a l'etat 0), en geste (lot 50).</summary>
+    internal const string Generer = "Générer la décision";
+
     /// <summary>Les parametres de l'ecran qui choisissent le delibere et le prononce (le descripteur, au mot pres).</summary>
     internal const string ChampDelibere = "Date de délibéré", ChampPrononce = "Date de prononcé";
+
+    /// <summary>La colonne « Modèle de document » de la grille (OPE_LISTE_DJ_REDA_MASSE.cs:179-184, ULT_COMBO_MODELE_DOCUMENT), en parametre de
+    /// l'ecran : vide, le modele par defaut du type de decision (R_TYPEDECISI_CODE_MODELE_DOC, s'il est actif, :438-445).</summary>
+    internal const string ChampModele = "Modèle de document";
+
+    /// <summary>L'entite des documents REDA d'une decision (DocumentREDA.cCodeEntite) et les valeurs par defaut d'un DOCUMENT_DOSSIER neuf
+    /// (DocumentDossier.CreateDocumentDossier puis Sauve, REDAGenererDoc.cs:212-213 ; les defauts de GREFFE\DOCUMENT_DOSSIER.cs:110-162).</summary>
+    private const string EntiteReda = "REDA_DECI_JUD";
+
+    private static readonly (string Colonne, object Valeur)[] DefautsDocument =
+    [
+        ("DCMDS_POUR_LE_PRESIDENT", false), ("DCMDS_VALANT_VENTE", false), ("DCMDS_PIECES_JOINTES", (short)0), ("DCMDS_SUPPLEMENT_GROSSE", "0"),
+        ("DCMDS_SUPPLEMENT_COPIE", "0"), ("DCMDS_SUPPLEMENT_EXPEDI", "0"), ("DCMDS_POUR_LE_GREFFIER", false),
+    ];
 
     /// <summary>Le code processus de RIG v2 (PROC_REDA_MASSE.Designer.cs:47) et le nom de l'appelant des courriels de minute (:18).</summary>
     private const string CodeProcessus = "REDA_MASSE";
 
     private sealed record Decision(int Id, int IdInstance, string Role, string Nom, int? IdAffaire, string Etat, string Minute, DateTime? Date,
-                                   string Serie, string Modele, int? Delibere, int? Prononce, DateTime? DatePrononce, string CodeEve);
+                                   string Serie, string Modele, int? Delibere, int? Prononce, DateTime? DatePrononce, string CodeEve, string ModeleType);
+
+    /// <summary>Le document REDA d'une decision : aucun, demande au moteur et pas encore produit, en erreur (la derniere erreur active de
+    /// DOCUMENT_DOSSIER_ERREUR, DocumentDossier.GetLastErreurActive), ou produit (ses deux documents, DCMDS_NUM_DOCUMENT_0 et _1, REDAGenererDoc.
+    /// cs:236-238).</summary>
+    private enum EtatDocument { Aucun, EnCours, Erreur, Produit }
+
+    private sealed record DocumentReda(int? Id, EtatDocument Etat, string? Erreur);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var nom = geste.Demande.Nom;
-        if (nom is not (Valider or Enregistrer)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
+        if (nom is not (Valider or Enregistrer or Generer)) return IssueGeste.Refuser($"Geste inconnu de l'écran « {Ecran} » : {nom}.");
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
-        if (ids.Length == 0) return IssueGeste.Refuser(nom == Valider ? "Aucune décision cochée : rien n'est validé." : "Aucune décision cochée : rien n'est enregistré.");
+        if (ids.Length == 0)
+            return IssueGeste.Refuser(nom switch
+            {
+                Valider => "Aucune décision cochée : rien n'est validé.",
+                Generer => "Aucune décision cochée : rien n'est généré.",
+                _ => "Aucune décision cochée : rien n'est enregistré.",
+            });
 
         // 3. Les dates saisies : un format faux se refuse avant tout.
         var champs = new List<ChampEnErreur>();
@@ -103,14 +145,27 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
         if (nom == Enregistrer && dateDelibere is null && datePrononce is null)
             return IssueGeste.Refuser(RienASaisir, [new ChampEnErreur(ChampDelibere, RienASaisir), new ChampEnErreur(ChampPrononce, RienASaisir)]);
 
+        // Le modele saisi (la colonne de la grille) : un modele de document de la base du greffe, actif -- en rouge sinon.
+        var modeleSaisi = geste.Demande.Valeurs.GetValueOrDefault(ChampModele)?.Trim() ?? "";
+        if (nom == Generer && modeleSaisi.Length > 0 && !await ModeleActifAsync(geste, modeleSaisi, ct))
+            return IssueGeste.Refuser([new ChampEnErreur(ChampModele, $"« {modeleSaisi} » n'est pas un modèle de document actif de la base du greffe.")]);
+
         var decisions = new List<Decision>();
+        var documents = new Dictionary<int, DocumentReda>();
         var lignes = new List<ChampEnErreur>();
         foreach (var id in ids)
         {
             var d = await DecisionAsync(geste, id, ct);
             if (d is null) return IssueGeste.Refuser($"Décision introuvable parmi celles à rédiger de l'audience ({id}).");
-            if (nom == Valider && d.Etat == "0")
-                lignes.Add(IssueGeste.Ligne(id, $"La décision du rôle {d.Role} n'est pas encore générée : la génération du document (modèle REDA, Word) n'est pas reprise par la V3, la générer dans RIG v2."));
+            // Une decision a l'etat 0 se valide AVEC sa generation (CanCheckValidation, :873-875) : RIG v2 attend le document du moteur, la
+            // V3 reprend celui qu'il a produit (le chemin « document existant » de DocumentREDA.GenererDocument, DocumentREDA.cs:490-496).
+            var document = nom == Enregistrer || d.Etat != "0" ? null : documents[d.Id] = await DocumentAsync(geste, d.Id, ct);
+            if (nom == Valider && d.Etat == "0" && document!.Etat != EtatDocument.Produit)
+                lignes.Add(IssueGeste.Ligne(id, PasProduit(d, document)));
+            else if (nom == Generer && d.Etat != "0")
+                lignes.Add(IssueGeste.Ligne(id, $"La décision du rôle {d.Role} est déjà générée : une décision déjà générée ne se régénère pas."));
+            else if (nom == Generer && document!.Etat is EtatDocument.EnCours or EtatDocument.Erreur)
+                lignes.Add(IssueGeste.Ligne(id, PasProduit(d, document)));
             else if (nom == Valider && d.Etat == "3") lignes.Add(IssueGeste.Ligne(id, $"La décision du rôle {d.Role} a déjà sa minute validée ({d.Minute})."));
             else if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", VerrouDemandeV2.SequenceurInstance,
                          d.IdInstance.ToString(CultureInfo.InvariantCulture), ct) is { } verrou)
@@ -146,6 +201,17 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             return IssueGeste.Refuser(decisions.Count > 1 ? "Ces décisions ont déjà ce délibéré et ce prononcé : rien n'est enregistré."
                                                           : $"La décision du rôle {decisions[0].Role} a déjà ce délibéré et ce prononcé : rien n'est enregistré.");
 
+        // La generation (PROC_REDA_MASSE.cs:241-256) : le delibere et le prononce, puis le modele -- les listes de RIG v2 (:345-351), chaque
+        // decision en defaut en rouge sur sa ligne. Le modele : celui du document deja produit, sinon le parametre, sinon celui du type.
+        var modeles = decisions.ToDictionary(d => d.Id, d => d.Modele.Length > 0 ? d.Modele : modeleSaisi.Length > 0 ? modeleSaisi : d.ModeleType);
+        if (nom == Generer)
+        {
+            var sansAppel = decisions.Where(d => appels[d.Id].Delibere is null || appels[d.Id].Prononce is null).ToList();
+            if (sansAppel.Count > 0) return Lignes("absence de délibéré et/ou de prononcé: ", sansAppel);
+            var sansModele = decisions.Where(d => modeles[d.Id].Length == 0).ToList();
+            if (sansModele.Count > 0) return Lignes("modèle de document non spécifié: ", sansModele);
+        }
+
         if (nom == Valider)
         {
             // 4. VerifierSaisie : la liste des roles en defaut, comme RIG v2 (qui passe a la ligne avant elle : le message d'un geste tient
@@ -179,6 +245,25 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
         // Une demande par INSTANCE (DemandesRedaMasse.Any(dem => dem.Instance.ID == ...), PROC_REDA_MASSE.cs:73-82) : deux decisions de la
         // meme instance partagent la sienne.
         var demandesInstance = new Dictionary<int, string>();
+        async Task<(string Numero, IssueGeste? Refus)> DemandeAsync(Decision d)
+        {
+            if (idMere is null)
+            {
+                var (mere, _, refusMere) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, "REDA en masse", ct);
+                if (refusMere is not null) return ("", IssueGeste.Refuser(refusMere));
+                idMere = mere;
+            }
+            if (!demandesInstance.TryGetValue(d.IdInstance, out var numero))
+            {
+                var (idDemande, numeroCree, refusDemande) = await DemandeInstanceAsync(geste, d, supprimee: false, ct);
+                if (refusDemande is not null) return ("", IssueGeste.Refuser(refusDemande));
+                await EditionsV2.LierAsync(geste, idDemande, idMere, [], ct);
+                demandesInstance[d.IdInstance] = numero = numeroCree!;
+            }
+            return (numero, null);
+        }
+        var demandees = new List<string>();
+        var reprises = new List<string>();
         foreach (var d in decisions)
         {
             var (delibere, prononce, jourPrononce) = appels[d.Id];
@@ -193,6 +278,49 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                 if (appelsChanges)
                     traces.Add(new TraceGeste("affaire", $"le délibéré et le prononcé de la décision du rôle {d.Role}", Id(d), "a modifie",
                         new { Delibere = d.Delibere, Prononce = d.Prononce }, new { Delibere = delibere, Prononce = prononce }));
+                continue;
+            }
+
+            if (nom == Generer)
+            {
+                var document = documents[d.Id];
+                if (document.Etat == EtatDocument.Produit)
+                {
+                    // Le document que le moteur a deja produit : « continuer avec ce document existant » (DocumentREDA.GenererDocument, :490-496) --
+                    // UpdateEtats(Brouillon) : redaction 1, diffusion 1 (non diffusable), stabilite 1 (modifiable sans restriction), puis la
+                    // centralisation de l'instance (:435-437, :463-464).
+                    await geste.EcrireAsync("""
+                        UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '1', DCJDC_ETAT_DIFFUSION = '1', DCJDC_ETAT_STABILITE = '1'
+                        WHERE DCJDC_ID_DCJDC = @id
+                        """, ct, new SqlParameter("@id", d.Id));
+                    await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
+                        new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
+                    reprises.Add(d.Role);
+                    traces.Add(new TraceGeste("affaire", $"la rédaction de la décision du rôle {d.Role}", Id(d), "a modifie",
+                        new { EtatRedaction = d.Etat }, new { EtatRedaction = "1", DocumentDossier = document.Id }));
+                }
+                else
+                {
+                    // REDAGenererDoc.CreateDocument (:210-233) : un DOCUMENT_DOSSIER vide, puis le message « REDA » de la fonction CreateDocument.
+                    // RIG v2 l'attend (.Wait()) puis pose signataires et brouillon ; la V3 rend la main, et reprend le document produit au
+                    // geste suivant (ci-dessus, ou « Valider au greffe »).
+                    var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DOCUMENT_DOSSIER", ct);
+                    var idDocument = await geste.InsererAsync("v2.DOCUMENT_DOSSIER", "DCMDS_ID_DCMDS",
+                        DefautsDocument.Where(v => colonnes.Contains(v.Colonne)).ToDictionary(v => v.Colonne, v => (object?)v.Valeur), ct);
+                    var grosse = await DateGrosseAsync(geste, jourPrononce!.Value, ct);
+                    var (idMessage, refusMessage) = await MessagesBatchV2.EnfilerRedaAsync(geste,
+                    [
+                        ("Fonction", "CreateDocument"), ("idDecision", Id(d)), ("idDocumentDossier", idDocument.ToString(CultureInfo.InvariantCulture)),
+                        ("GuidDocument", Guid.NewGuid().ToString().ToUpperInvariant()),
+                        ("DateDelivranceGrosse", grosse.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)), ("CodeModeleDocument", modeles[d.Id]),
+                    ], ct);
+                    if (refusMessage is not null) return IssueGeste.Refuser(refusMessage);
+                    demandees.Add($"{d.Role} (document n° {idDocument}, modèle {modeles[d.Id]})");
+                    traces.Add(new TraceGeste("affaire", $"le document de la décision du rôle {d.Role}", Id(d), "a cree", null,
+                        new { DocumentDossier = idDocument, Modele = modeles[d.Id], MessageReda = idMessage }));
+                }
+                var (_, refusDemandeGeneration) = await DemandeAsync(d);
+                if (refusDemandeGeneration is not null) return refusDemandeGeneration;
                 continue;
             }
 
@@ -246,19 +374,8 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             }
 
             // 4. La demande de l'instance, validee, fille de la demande du processus.
-            if (idMere is null)
-            {
-                var (mere, _, refusMere) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, "REDA en masse", ct);
-                if (refusMere is not null) return IssueGeste.Refuser(refusMere);
-                idMere = mere;
-            }
-            if (!demandesInstance.TryGetValue(d.IdInstance, out var numeroDemande))
-            {
-                var (idDemande, numeroCree, refusDemande) = await DemandeInstanceAsync(geste, d, supprimee: false, ct);
-                if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
-                await EditionsV2.LierAsync(geste, idDemande, idMere, [], ct);
-                demandesInstance[d.IdInstance] = numeroDemande = numeroCree!;
-            }
+            var (numeroDemande, refusDemande) = await DemandeAsync(d);
+            if (refusDemande is not null) return refusDemande;
 
             traces.Add(new TraceGeste("affaire", $"la rédaction de la décision du rôle {d.Role}", Id(d), "a modifie",
                 new { EtatRedaction = d.Etat, Minute = d.Minute, Date = d.Date is { } avant ? FormeLigne.Date(avant) : "", Delibere = d.Delibere, Prononce = d.Prononce },
@@ -270,6 +387,20 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
         }
 
         var nombre = decisions.Count;
+        if (nom == Generer)
+        {
+            var textes = new List<string>();
+            if (demandees.Count > 0)
+                textes.Add((demandees.Count > 1 ? $"Génération demandée au moteur de rédaction de RIG v2 pour {demandees.Count} décisions : {string.Join(", ", demandees)}."
+                                                : $"Génération demandée au moteur de rédaction de RIG v2 pour la décision du rôle {demandees[0]}.")
+                           + " Message « REDA » en file pour REDA_GenererDoc, qui compose le document Word et le range en GED ;"
+                           + " la décision passe en brouillon quand elle est reprise après sa génération (« Générer la décision » ou « Valider au greffe »).");
+            if (reprises.Count > 0)
+                textes.Add((reprises.Count > 1 ? $"Documents déjà produits par RIG v2 repris : décisions des rôles {string.Join(", ", reprises)} en brouillon."
+                                               : $"Document déjà produit par RIG v2 repris : décision du rôle {reprises[0]} en brouillon."));
+            textes.Add("Demande « REDA en masse » validée.");
+            return IssueGeste.Ecrit(string.Join(" ", textes), [.. decisions.Select(Id)], [.. traces]);
+        }
         if (nom == Enregistrer)
         {
             var changees = decisions.Where(d => appels[d.Id].Delibere != d.Delibere || appels[d.Id].Prononce != d.Prononce).ToList();
@@ -336,10 +467,15 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
     private static async Task<Decision?> DecisionAsync(GesteEnCours geste, string id, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await geste.LireAsync("""
+        // Le modele par defaut du type, s'il est actif (OPE_LISTE_DJ_REDA_MASSE.cs:438-445) ; une base sans ces colonnes (un banc) n'en a pas.
+        var modeleType = (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_DECISION", ct)).Contains("R_TYPEDECISI_CODE_MODELE_DOC")
+                         && (await EditionsV2.ColonnesAsync(geste, "v2.MODELE_DOCUMENT", ct)).Contains("MDDCM_ACTIF")
+            ? "(SELECT m.MDDCM_CODE_MODELE_DOCUMENT FROM v2.MODELE_DOCUMENT AS m WHERE m.MDDCM_CODE_MODELE_DOCUMENT = td.R_TYPEDECISI_CODE_MODELE_DOC AND m.MDDCM_ACTIF = 1)"
+            : "NULL";
+        await using var r = await geste.LireAsync($"""
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, d.DCJDC_ETAT_REDACTION,
                    d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, td.R_TYPEDECISI_NUM_REPERTOIRE, td.R_TYPEDECISI_CODE_EVE_PRO, doc.DCMDS_CODE_MODELE_DOCUMENT,
-                   d.DCJDC_ID_APPAF_DELIBERER, d.DCJDC_ID_APPAF_PRONONCER, apr.AUDNC_DATE AS Prononce
+                   d.DCJDC_ID_APPAF_DELIBERER, d.DCJDC_ID_APPAF_PRONONCER, apr.AUDNC_DATE AS Prononce, {modeleType} AS ModeleType
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
@@ -355,8 +491,69 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             FormeLigne.Texte(r, "INSTN_NOM_COURANT"), Entier("INSTN_ID_AFFRE"), FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION"),
             FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE"), FormeLigne.DateDe(r, "DCJDC_DATE"), FormeLigne.Texte(r, "R_TYPEDECISI_NUM_REPERTOIRE"),
             FormeLigne.Texte(r, "DCMDS_CODE_MODELE_DOCUMENT"), Entier("DCJDC_ID_APPAF_DELIBERER"), Entier("DCJDC_ID_APPAF_PRONONCER"),
-            FormeLigne.DateDe(r, "Prononce"), FormeLigne.Texte(r, "R_TYPEDECISI_CODE_EVE_PRO"));
+            FormeLigne.DateDe(r, "Prononce"), FormeLigne.Texte(r, "R_TYPEDECISI_CODE_EVE_PRO"), FormeLigne.Texte(r, "ModeleType").Trim());
     }
+
+    /// <summary>Un modele de document actif de la base du greffe (la liste ULT_COMBO_MODELE_DOCUMENT, MODELE_DOCUMENT).</summary>
+    private static async Task<bool> ModeleActifAsync(GesteEnCours geste, string code, CancellationToken ct)
+        => (await EditionsV2.ColonnesAsync(geste, "v2.MODELE_DOCUMENT", ct)).Contains("MDDCM_ACTIF")
+           && await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM v2.MODELE_DOCUMENT WHERE MDDCM_CODE_MODELE_DOCUMENT = @c AND MDDCM_ACTIF = 1", ct,
+                                           new SqlParameter("@c", code)) is not (null or DBNull);
+
+    /// <summary>DocumentREDA.DateDelivranceGrosseDefaut (DocumentREDA.cs:247-262) : la date du prononce, ou le jour quand le parametre
+    /// REDA_DELIVRANCE_GROSSE_DATE_DU_JOUR est actif et que le prononce est passe.</summary>
+    private static async Task<DateTime> DateGrosseAsync(GesteEnCours geste, DateTime prononce, CancellationToken ct)
+        => await CreationPcV2.ParametreAsync(geste, "REDA_DELIVRANCE_GROSSE_DATE_DU_JOUR", ct) is { Length: > 0 } p && p != "0" && geste.Maintenant >= prononce
+            ? geste.Maintenant.Date : prononce.Date;
+
+    /// <summary>
+    /// Le document REDA de la decision <paramref name="idDecision"/> : celui de son entite (DocumentDossier.GetDocumentDossier(« REDA_DECI_JUD »,
+    /// id), DocumentDossier.cs:51-62), sinon celui qu'un message « REDA » CreateDocument de la V3 a demande pour elle (son idDocumentDossier :
+    /// le moteur ne pose l'entite qu'en le produisant). Son etat : en erreur (la derniere erreur active, GetLastErreurActive), produit (ses deux
+    /// documents, REDAGenererDoc.cs:236-238), sinon en cours.
+    /// </summary>
+    private static async Task<DocumentReda> DocumentAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DOCUMENT_DOSSIER", ct);
+        int? id = null;
+        if (colonnes.Contains("DCMDS_CODE_ENTITE"))
+            id = await RelancesRsurv.Scalaire(geste, """
+                SELECT TOP (1) DCMDS_ID_DCMDS FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = @e AND DCMDS_VALEUR_ID_METIER = @d ORDER BY DCMDS_ID_DCMDS DESC
+                """, ct, new SqlParameter("@e", EntiteReda), new SqlParameter("@d", idDecision)) is int trouve ? trouve : null;
+        if (id is null && (await EditionsV2.ColonnesAsync(geste, "rec.FileMessageBatch", ct)).Contains("Parametres")
+            && await RelancesRsurv.Scalaire(geste, """
+                SELECT TOP (1) Parametres FROM rec.FileMessageBatch
+                WHERE Libelle = 'REDA' AND Programme = @p AND Parametres LIKE @motif ORDER BY Id DESC
+                """, ct, new SqlParameter("@p", MessagesBatchV2.ProgrammeReda),
+                new SqlParameter("@motif", $"\"Fonction=CreateDocument;%;idDecision={idDecision.ToString(CultureInfo.InvariantCulture)};%")) is string parametres
+            && System.Text.RegularExpressions.Regex.Match(parametres, @";idDocumentDossier=(\d+);") is { Success: true } m)
+            id = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        if (id is null) return new(null, EtatDocument.Aucun, null);
+
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.DOCUMENT_DOSSIER_ERREUR", ct)).Contains("DCDERR_DERNIERE_ERREUR_ACTIVE"))
+        {
+            await using var e = await geste.LireAsync("""
+                SELECT TOP (1) DCDERR_DATE_ERREUR, DCDERR_CLASSE, DCDERR_FONCTION, DCDERR_MACRO, DCDERR_ERREUR FROM v2.DOCUMENT_DOSSIER_ERREUR
+                WHERE DCDERR_ID_DCMDS = @id AND DCDERR_DERNIERE_ERREUR_ACTIVE = 1 ORDER BY DCDERR_ID_DCDERR DESC
+                """, ct, new SqlParameter("@id", id.Value));
+            if (await e.ReadAsync(ct))
+                return new(id, EtatDocument.Erreur, $"Date : {Convert.ToDateTime(e["DCDERR_DATE_ERREUR"], CultureInfo.InvariantCulture).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}, Classe : {FormeLigne.Texte(e, "DCDERR_CLASSE")}, Fonction : "
+                    + $"{FormeLigne.Texte(e, "DCDERR_FONCTION")}, Macro : {FormeLigne.Texte(e, "DCDERR_MACRO")}, Description : {FormeLigne.Texte(e, "DCDERR_ERREUR")}");
+        }
+        var produit = colonnes.Contains("DCMDS_NUM_DOCUMENT_0") && colonnes.Contains("DCMDS_NUM_DOCUMENT_1")
+            && await RelancesRsurv.Scalaire(geste, """
+                SELECT 1 FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @id AND DCMDS_NUM_DOCUMENT_0 IS NOT NULL AND DCMDS_NUM_DOCUMENT_1 IS NOT NULL
+                """, ct, new SqlParameter("@id", id.Value)) is not (null or DBNull);
+        return new(id, produit ? EtatDocument.Produit : EtatDocument.EnCours, null);
+    }
+
+    /// <summary>Pourquoi la decision ne se valide ou ne se genere pas encore : son document REDA manque, se genere, ou est en erreur.</summary>
+    private static string PasProduit(Decision d, DocumentReda document) => document.Etat switch
+    {
+        EtatDocument.EnCours => $"Le document de la décision du rôle {d.Role} est en cours de génération par RIG v2 (document n° {document.Id}) : il est repris une fois produit.",
+        EtatDocument.Erreur => $"Le document de la décision du rôle {d.Role} est en erreur dans RIG v2 (document n° {document.Id}) : {document.Erreur}.",
+        _ => $"La décision du rôle {d.Role} n'est pas encore générée : « {Generer} » d'abord.",
+    };
 
     /// <summary>L'appel de l'instance de <paramref name="d"/> a une audience du <paramref name="jour"/> (FormAppelAffaire n'offre que les
     /// appels de l'instance) ; sinon le message du champ en rouge.</summary>

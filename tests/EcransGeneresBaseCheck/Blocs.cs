@@ -49,6 +49,10 @@ sealed class Bloc
     /// <summary>« proposition: aucune » (lot 25 du plan-0b5d53ce) : le refus ne propose RIEN (son jumeau, sans proposition attendue) ;
     /// sans cette ligne, l'absence de proposition n'est pas comparee.</summary>
     public bool PropositionsAucune { get; set; }
+    /// <summary>« remplace: » (lot 21 du plan-0b5d53ce, 07/12/2026) : ce que le refus remplace dans un champ saisi (ResultatGeste.Remplacements), une
+    /// ligne par entree, dans l'ordre ; « remplace: aucun » : rien n'est remplace (le jumeau).</summary>
+    public List<(string Cle, string Valeur)> Remplacements { get; } = [];
+    public bool RemplacementsAucun { get; set; }
     /// <summary>« ouvre: <code> = <groupe> › <id> › <nom> » (lot 19 du plan-0b5d53ce) : l'ecran que le geste fait ouvrir et sa fiche
     /// (ResultatGeste.Ouvrir, « Envoyer au VGED ») ; absent : le geste n'ouvre AUCUN ecran.</summary>
     public (string Code, string Fiche)? Ouvre { get; set; }
@@ -63,7 +67,7 @@ sealed class Bloc
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",
-                                             "erreur:", "verifier:", "proposition:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:"];
+                                             "erreur:", "verifier:", "proposition:", "remplace:", "reglage:", "contient:", "fichier-contient:", "flux-liste-contient:", "document:", "ouvre:"];
 
     /// <summary>« cle = valeur » (le premier « = » precede d'un blanc ; une valeur vide est permise).</summary>
     private static (string, string) Paire(string texte)
@@ -137,6 +141,11 @@ static class Blocs
                     if (v == "aucune") b.PropositionsAucune = true;
                     else b.Propositions.Add(Paire(v));
                     break;
+                // « remplace: » (lot 21 du plan-0b5d53ce, 07/12/2026) : ce que le refus REMPLACE dans un champ saisi (ResultatGeste.Remplacements).
+                case "remplace:":
+                    if (v == "aucun") b.RemplacementsAucun = true;
+                    else b.Remplacements.Add(Paire(v));
+                    break;
                 case "ouvre:": b.Ouvre = Paire(v); break;
                 case "erreur:":
                     var (champ, message) = Paire(v);
@@ -157,9 +166,12 @@ static class Blocs
     /// {QUANTIEME} : l'annee sur deux chiffres et le jour de l'annee sur trois, comme dans les numeros de demande « D26338xxxxx »
     /// (plan-0b5d53ce, 04/12/2026 : ecrits en dur au 337, ces numeros rendaient le banc rouge des minuit).
     /// {R+0} = la date de reference de « Délibérés » (le dernier jour du mois precedent, frmListeDelibere.cs:61-63), {R-90} = 90 jours avant ;
-    /// le suffixe :iso rend la date en aaaammjj, comme un identifiant de ligne (LecteurListeDeliberes.IdLigne), {R+0:iso}.</summary>
+    /// le suffixe :iso rend la date en aaaammjj, comme un identifiant de ligne (LecteurListeDeliberes.IdLigne), {R+0:iso} ; le suffixe :tiret
+    /// en jj-mm-aaaa, comme les « Journée du 10-12-2026 » de la comptabilisation des journées d'Expresso (lot 23 du plan-0b5d53ce,
+    /// FrmComptabilisation.frm:464, Format(…, "DD-MM-YYYY")), {J-1:tiret}. Un second decalage, en jours, suit le premier : {D-1+5} = le 6 du mois
+    /// precedent (« DATEADD(DAY, 5, @mois) » d'un jeu, que ni {J-n} ni {R+n} ne disent tous les mois).</summary>
     public static string Dates(string ligne, DateTime jour) => Regex.Replace(
-        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)(:iso)?\}", m =>
+        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)([+-]\d+)?(:iso|:tiret)?\}", m =>
     {
         var n = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
         var mois = new DateTime(jour.Year, jour.Month, 1).AddMonths(n);
@@ -168,6 +180,12 @@ static class Blocs
             "J" => jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1),
             "R" => new DateTime(jour.Year, jour.Month, 1).AddDays(n - 1), _ => jour.AddYears(n),
         };
-        return m.Groups[3].Success ? date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) : FormeLigne.Date(date);
+        if (m.Groups[3].Success) date = date.AddDays(int.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture));
+        return m.Groups[4].Value switch
+        {
+            ":iso" => date.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture),
+            ":tiret" => date.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            _ => FormeLigne.Date(date),
+        };
     });
 }

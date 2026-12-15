@@ -1,0 +1,17 @@
+# « * TOUS * » (cboNomFichier) : toutes les créances en attente, comme à l'ouverture.
+critere: Fichier = * TOUS *
+lignes:
+CREANCIER ATTENTE B | PC L12PC0001 · RIG : PC CREANCES ALPHA · ADM CHIRO ECHU : 250,75 · fichier AMITEL | Admissions | AFaire | []
+CREANCIER ERREUR C | PC L12PCXXXX · PC introuvable dans RIG · ADM PRIVI ECHU : 10,00 · fichier AMITEL | Admissions | EnCours | []
+CREANCIER CONTESTE D | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 500,00 · fichier AMITEL | Contestations | AFaire | []
+CREANCIER ANCIEN E | PC L12PC0002 · RIG : PC CREANCES BETA · ADM PRIVI ECHU : 300,00 · fichier AMITEL | Admissions | AFaire | []
+Créance transitoire n° 2202107 | PC · PC introuvable dans RIG · fichier CABINET12 | Admissions | EnCours | []
+CREANCIER EN LIGNES F | PC L12PC0001 · RIG : PC CREANCES ALPHA · ADM CHIRO ECHU : 42,00 · fichier AMITEL | Admissions | AFaire | []
+CREANCIER FACTURE F | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 250,00 · fichier AMITEL | Contestations | AFaire | []
+CREANCIER BATCH G | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 120,00 · fichier AMITEL | Contestations | AFaire | []
+CREANCIER BATCH H | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 80,00 · fichier AMITEL | Contestations | AFaire | []
+---
+# Le fichier CABINET12 seul : sa créance sans nom ni PC (PROC_INTEGCREANCE.sql).
+critere: Fichier = CABINET12
+lignes:
+Créance transitoire n° 2202107 | PC · PC introuvable dans RIG · fichier CABINET12 | Admissions | EnCours | []

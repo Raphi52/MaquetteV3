@@ -1,0 +1,48 @@
+# Les gestes de EcrivainLcFournisseurs (« LC des fournisseurs », PROC_COMPTA_LCFOURN), sur PROC_PASSAGE_COMPTA.sql (les écritures 2300021 et 2300023
+# de BQ22M, au compteur de lettres-chèques 300). Source : frmComptaLCFournisseurs.frm (cmdImprimer_Click :499-535, MaJCompteur :844-874,
+# EditListeEcritures :876-965). Chaque refus a son jumeau accepté.
+#
+# 1. Rien de coché. Jumeau accepté : bloc 3.
+geste: Agir Liste des écritures
+resultat: refuse
+message: Aucune écriture n'est sélectionnée dans la liste.
+---
+# 2. Un numéro de lettre-chèque qui n'est pas un nombre. Jumeau accepté : bloc 4.
+geste: Agir Imprimer les lettres-chèques
+ids: 2300021
+valeur: N° de la première lettre-chèque = 12A
+resultat: refuse
+message: Le numéro de la lettre-chèque ne se saisit qu'en chiffres.
+erreur: N° de la première lettre-chèque = Le numéro de la lettre-chèque ne se saisit qu'en chiffres.
+---
+# 3. La liste des écritures (Expresso_ListeLCFourn.rpt) : rien n'est marqué.
+geste: Agir Liste des écritures
+ids: 2300021, 2300023
+resultat: fait
+message: « Liste des lettres chèques fournisseurs à éditer » : 2 écritures, dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE IN (2300021, 2300023) AND CLECR_DATE_EDITION_LC IS NULL => 2
+---
+# 4. La lettre-chèque de 2300021 au n° 501, son n° reporté en référence : l'écriture marquée éditée du jour, le compteur de BQ22M à 502.
+geste: Agir Imprimer les lettres-chèques
+ids: 2300021
+valeur: N° de la première lettre-chèque = 501
+valeur: Reporter le n° du chèque en référence = oui
+resultat: fait
+message: Lettres-chèques fournisseurs n° 501 à 501 (1, 60,00 €) : écritures marquées éditées le {J+0}, n° du chèque reporté en référence ; prochaine lettre-chèque : n° 502. Les lettres sont dans la file des éditions.
+controle: SELECT CLECR_REFERENCE + '|' + CASE WHEN CONVERT(date, CLECR_DATE_EDITION_LC) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE 'autre' END FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300021 => CH N°501|du jour
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2268902 => 502
+---
+# 5. La même, déjà éditée : sa ligne est rouge. Jumeau accepté : bloc 6.
+geste: Agir Imprimer les lettres-chèques
+ids: 2300021
+resultat: refuse
+message: Cette écriture n'a plus de lettre-chèque à éditer (déjà éditée, ou sa banque ne fait plus les lettres-chèques fournisseurs) : relisez la liste.
+erreur: ligne 2300021 = Cette écriture n'a plus de lettre-chèque à éditer (déjà éditée, ou sa banque ne fait plus les lettres-chèques fournisseurs) : relisez la liste.
+---
+# 6. 2300023 au compteur de la banque (502, rien de saisi), sa référence gardée.
+geste: Agir Imprimer les lettres-chèques
+ids: 2300023
+resultat: fait
+message: Lettres-chèques fournisseurs n° 502 à 502 (1, 25,50 €) : écritures marquées éditées le {J+0} ; prochaine lettre-chèque : n° 503. Les lettres sont dans la file des éditions.
+controle: SELECT ISNULL(CLECR_REFERENCE, 'sans') FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300023 => sans
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2268902 => 503

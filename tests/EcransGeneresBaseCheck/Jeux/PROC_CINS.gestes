@@ -219,9 +219,10 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Inscription › N° de l'inscription renouvelée = L'inscription 2026L000101 est de type L : seules les inscriptions du Trésor (T) se renouvellent ici.
 ---
-# 14 bis. Le meme renouvellement SANS article saisi : RIG v2 prend l'article de la formalite REN dans RIG_PARAMETRE (PROC_CINS.cs:424-437),
-#     que la V3 n'a pas ; la colonne R_TYPEINSCRI_ARTICLE_REN_SANS_PALIER (16-PNPTRE) est l'ancien traitement, en commentaire -- EN ROUGE sur
-#     « Facturation › Articles ». Jumeau accepte : bloc 14, l'article saisi.
+# 14 bis. Le meme renouvellement SANS article saisi : RIG v2 prend l'article de la formalite REN dans RIG_PARAMETRE (Inscription.GetCodeArticle,
+#     PROC_CINS.cs:884-897), et la V3 aussi depuis le lot 52 ; le banc n'a pas de ligne « TypeInscr=T;TypeForma=REN » -- EN ROUGE sur « Facturation ›
+#     Articles », le motif de RIG v2, suivi des autres articles calcules a saisir avec lui (ici l'envoi au poids du Tresor, 801). Jumeau accepte :
+#     bloc 14, l'article saisi ; Apres « Lot 28 (C2) », l'article calcule (T et C).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = T · Privilège du trésor
@@ -234,7 +235,7 @@ valeur: Créancier › Ville = Grenoble
 valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Facturation › Articles = L'article d'un renouvellement est lu par RIG v2 dans sa table commune RIG_PARAMETRE (formalité REN), que la V3 ne reprend pas : saisissez l'article du renouvellement (« code » ou « code x quantité »).
+erreur: Facturation › Articles = RIG v2 ne trouve aucun article pour « TypeInscr=T;TypeForma=REN » dans sa table commune RIG_PARAMETRE (commun.RIG_PARAMETRE). Saisissez l'article de l'inscription (« code » ou « code x quantité », une ligne chacun), puis ceux que la V3 a calculés : 801.
 ---
 # 14. Le RENOUVELLEMENT d'une inscription du Tresor (comme D2501401439 de RIG_DEV : 2025T000001 renouvelle 2024T000016) : la nouvelle
 #     2025T000001 (EPT 2025, registre 25e0000003, peremption a 4 ans) liee a l'ancienne, sa mention REN2 ; l'ancienne 2023T000101 non
@@ -344,7 +345,8 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Commande d'état › Types d'inscriptions de l'état = « QQ » n'est pas un type d'inscription de la base du greffe (TYPE_INSCRIPTION).
 ---
-# 21. Un SIREN du SECOND créancier SANS son nom : refusé, en rouge sur le nom. Jumeau accepté : Apres bloc 3 (nom et SIREN saisis).
+# 21. Un SIREN du SECOND créancier SANS son nom (lot 38 : une ligne des « Autres créanciers ») : refusé, en rouge sur la liste, « Ligne 1 ». Jumeau accepté :
+#     Apres bloc 3 (nom et SIREN saisis).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = L · Location
@@ -353,10 +355,10 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
-valeur: Deuxième créancier › SIREN du 2e créancier = 512345678
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"SIREN":"512345678","Adresse":"2 rue du Rang","Code postal":"38000","Ville":"Grenoble"}]
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Deuxième créancier › Nom du 2e créancier = « Nom du 2e créancier » : à saisir avec le SIREN du second créancier, ou videz ce SIREN.
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 1 : « Nom » est obligatoire : un créancier se nomme.
 
 ---
 # 22. Une MISE EN ATTENTE ne se facture pas à sa saisie : des articles saisis sont refusés en rouge sur « Articles » (RIG v2 : PROC_CINS.cs:835-841
@@ -452,7 +454,61 @@ valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Mention et commentaire › Type de la mention = « Type de la mention » : ZZZ n'est pas un type de mention de la base du greffe (TYPE_MMA).
 ---
-# 28. Un nantissement judiciaire NJP : sa mention change la péremption (Inscription.cs:461) : refusée en rouge sur le type. Aucune écriture. Jumeau : bloc 7 (ADR).
+# 28. Un nantissement de fonds de commerce (N) avec la mention NJP SANS la case « Nantissement judiciaire » (lot 39 ; ControleNantissementJudiciaire,
+#     OPEG_INSCRIPTION.cs:461-484 : la case et la mention NJP vont ensemble) : refusé en rouge sur la case. Aucune écriture. Jumeau : Apres, bloc « Lot 39 (N1) »
+#     (la case cochée, la NJP posée d'office).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 15000
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Type de la mention = NJP
+valeur: Mention et commentaire › Texte de la mention = Inscription de nantissement judiciaire provisoire
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Nantissement judiciaire = Une mention NJP (Précision Judiciaire Provisoire) est présente alors que la case « Nantissement judiciaire » n'est pas cochée (OPEG_INSCRIPTION.cs:473-474) : cochez-la, ou changez le type de mention.
+---
+# Lot 39 (R1). La case « Nantissement judiciaire » d'un N avec une AUTRE mention (ADR) : RIG v2 ajouterait une seconde mention, NJP (AddMention,
+#     OPEG_INSCRIPTION.cs:486-494) ; une seule mention se saisit ici -- refusé en rouge sur la case. Aucune écriture. Jumeau : Apres « Lot 39 (N1) ».
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = N · Nantissement fonds de commerce
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Créance › Montant total = 15000
+valeur: Mention et commentaire › Nantissement judiciaire = true
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Transfert du siège
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Nantissement judiciaire = La case « Nantissement judiciaire » exige la mention NJP (Précision judiciaire provisoire, OPEG_INSCRIPTION.cs:467-471) ; une seule mention se saisit avec l'inscription : videz « Type de la mention » (ADR) pour que la mention soit la NJP, ou décochez la case.
+---
+# Lot 39 (R2). La case « Nantissement judiciaire » sur une LOCATION (L) : elle n'est visible que pour un N (OPEG_INSCRIPTION.cs:347) -- refusé en rouge.
+#     Aucune écriture. Jumeau : Apres « Lot 39 (N1) » (un N).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Nantissement judiciaire = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Nantissement judiciaire = « Nantissement judiciaire » ne se coche que pour un nantissement de fonds de commerce (type N, OPEG_INSCRIPTION.cs:347) : décochez la case.
+---
+# Lot 39 (R3). La DEMANDE DE PROVISION avec une mention : le certificat de mention en marge, coché d'office (OPEG_EDITIONS.cs:119-131), et la provision
+#     posent tous deux LOT2_ARECLAE_4_IMP dans le dictionnaire des éditions de RIG v2 (PROC_INSCRIPTION_GENERIQUE.cs:929-940) -- la clé en double arrête sa
+#     validation : refusé en rouge sur la provision. Aucune écriture. Jumeau : Apres « Lot 39 (E1) » (la provision sans mention).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
 valeur: Inscription › Type d'inscription = L · Location
@@ -462,11 +518,26 @@ valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
 valeur: Mention et commentaire › Mention / Commentaire = true
-valeur: Mention et commentaire › Type de la mention = NJP
-valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
+valeur: Mention et commentaire › Type de la mention = ADR
+valeur: Mention et commentaire › Texte de la mention = Transfert du siège
+valeur: Éditions › Demande de provision = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
-erreur: Mention et commentaire › Type de la mention = « NJP » change la date de péremption de l'inscription (Inscription.cs:461, :482-486) : cette mention ne se saisit pas encore dans la V3 (lot 39 du plan).
+erreur: Éditions › Demande de provision = RIG v2 n'édite pas la demande de provision avec le certificat de mention en marge : tous deux posent la lettre LOT2_ARECLAE_4_IMP (PROC_INSCRIPTION_GENERIQUE.cs:929-940), et la clé en double arrête la validation. Décochez « Demande de provision » ou cochez « Sans certificat de mention en marge ».
+---
+# Lot 39 (R4). Le CERTIFICAT INPI demandé avec une mise en attente : les éditions sur demande ne partent qu'à la validation (PROC_CINS.cs:785-804) --
+#     refusé en rouge sur la case. Aucune écriture. Jumeau : Apres « Lot 39 (E1) » (la validation).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Mettre en attente
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Demande de pièces au client
+valeur: Éditions › Certificat INPI = true
+resultat: refuse
+erreur: Éditions › Certificat INPI = « Certificat INPI » ne s'édite qu'à la validation de l'inscription (PROC_CINS.cs:785-804) : décochez-la pour une réclamation, une mise en attente ou un refus.
 ---
 # 29. Une mention saisie sans la case « Mention / Commentaire » : refusée en rouge sur le type (RIG v2 ne montre pas la mention sans la case, OPEG_INSCRIPTION). Aucune écriture. Jumeau : bloc 7 (case cochée).
 geste: Creer
@@ -482,6 +553,22 @@ valeur: Mention et commentaire › Texte de la mention = Mention de test lot 28
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Mention et commentaire › Type de la mention = « Type de la mention » ne se saisit que si la case « Mention / Commentaire » est cochée (OPEG_INSCRIPTION.Designer.cs:179).
+---
+# 29 bis (lot 52). Un commentaire PUBLIABLE sans texte : refusé en rouge sur le texte (OPE_COMMENTAIRE.cs:34-35 : publiable, le texte est obligatoire). Aucune
+#   écriture. Jumeau accepté : bloc 8 de Jeux/Apres/PROC_CINS.gestes (publiable, avec son texte).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Mention et commentaire › Mention / Commentaire = true
+valeur: Mention et commentaire › Commentaire publiable = true
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Mention et commentaire › Texte du commentaire = « Texte du commentaire » est obligatoire quand le commentaire est publiable (« Commentaire publiable » cochée, OPE_COMMENTAIRE.cs:34-35) : saisissez-le, ou décochez la case.
 ---
 # 30. Une DATE de mention sans mention (type et texte) : refusée en rouge sur la date. Aucune écriture. Jumeau : bloc 7 (date avec mention).
 geste: Creer
@@ -515,10 +602,11 @@ valeur: Acte d'endettement › Date de l'acte = 2025-07-01
 resultat: refuse
 erreur: Acte d'endettement › Auteur de l'acte = « Auteur de l'acte » est obligatoire pour l'acte NOT.
 ---
-# Lot 28 (B1). Un DEUXIEME debiteur qui est le MEME dossier que le premier : EN ROUGE sur son numero de gestion, rien d'ecrit. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (B2).
+# Lot 28 (B1). Un DEUXIEME debiteur qui est le MEME dossier que le premier (lot 38 : une ligne des « Autres débiteurs ») : EN ROUGE sur la liste, « Ligne 1 »,
+#   rien d'ecrit. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (B2).
 geste: Creer
 valeur: Débiteur › Numéro de gestion = 2013B13301
-valeur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = 2013B13301
+valeur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = [{"Numéro de gestion":"2013B13301"}]
 valeur: Inscription › Type d'inscription = L · Location
 valeur: Inscription › Date d'inscription = 2025-07-05
 valeur: Créancier › Nom du créancier = CREANCIER DEUX LOT28
@@ -527,7 +615,7 @@ valeur: Créancier › Code postal = 75008
 valeur: Créancier › Ville = Paris
 valeur: Créance › Montant total = 1000
 resultat: refuse
-erreur: Deuxième débiteur › Numéro de gestion du deuxième débiteur = Ce dossier est celui du premier débiteur : saisissez un autre débiteur.
+erreur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = Ligne 1 : LOCATAIRE DU BANC (513133010) est déjà débiteur de cette inscription : saisissez un autre débiteur.
 ---
 # Lot 28 (C1). Un acte d'endettement sur un type SANS acte (T : pas de EtatActeEnd au greffe) : EN ROUGE sur le code, rien d'ecrit. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (C2).
 #   = le bloc (B2) de la saisie du privilege du Tresor sans acte, le bloc « Facturer les frais postaux » ci-dessous.
@@ -630,3 +718,239 @@ valeur: Commande d'état › Certificat de non-faillite = true
 resultat: refuse
 erreur: Commande d'état › Certificat de non-faillite = Bloqué — une mention de procédure collective diffusable figure sur le Kbis de ce dossier secondaire (X2).
 ---
+# LOT 38 (09/12/2026). Refus du lot 38, rien d'écrit ; leurs jumeaux acceptés sont dans Jeux/Apres/PROC_CINS.gestes, blocs « Lot 38 (A) » à « (D) ».
+# Lot 38 (R1). Des ACTES SUIVANTS sur une location (EtatActeEnd 2 du banc : un seul acte) : EN ROUGE sur « Actes suivants ». Jumeau : (A), un gage G (EtatActeEnd 3,
+#   comme RIG_DEV) à trois actes.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Acte d'endettement › Code de l'acte = SSP
+valeur: Acte d'endettement › Actes suivants = [{"Code":"SSP","Date":"02/07/2025"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Acte d'endettement › Actes suivants = Le type L n'admet qu'un acte d'endettement (paramètre EtatActeEnd du greffe à 2 ; 3 ou 4 pour plusieurs actes, Inscription.parametre.cs:525-535) : retirez les actes suivants.
+---
+# Lot 38 (R2). Des PARTS NANTIES sur une location : seuls un gage (G) et un nantissement de parts (NP) en portent (OPEG_BIEN_CONCERNE.cs:95). EN ROUGE sur la liste.
+#   Jumeau : (A), les parts d'un gage.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Parts nanties › Sociétés dont les parts sont nanties = [{"SIREN":"513133100"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Parts nanties › Sociétés dont les parts sont nanties = Des parts nanties ne se saisissent que pour un gage (G) ou un nantissement de parts (NP) (OPEG_BIEN_CONCERNE.cs:95) : le type L n'en porte pas, videz la liste.
+---
+# Lot 38 (R3). Une ligne de parts d'un gage SANS SIREN ni dénomination : le SIREN est obligatoire hors Papeete (OPE_PARTS_NANTIES.cs:63-64), la dénomination
+#   aussi ; deux messages sur la ligne 1. Jumeau : (A), le SIREN d'un dossier du registre qui donne sa dénomination.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = G · Gage sans dépossession
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Acte d'endettement › Code de l'acte = SSP
+valeur: Parts nanties › Sociétés dont les parts sont nanties = [{"Nombre de parts":"10"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Parts nanties › Sociétés dont les parts sont nanties = Ligne 1 : « SIREN » est obligatoire. Le SIREN de la société dont les parts sont nanties.
+erreur: Parts nanties › Sociétés dont les parts sont nanties = Ligne 1 : « Dénomination » est obligatoire : saisissez la dénomination de la société.
+---
+# Lot 38 (R4). Un nantissement de parts (NP) avec une désignation de bien libre et SANS parts : un NP n'a que des parts sociales (catégorie 12 imposée,
+#   OPEG_BIEN_CONCERNE.cs:166-170), et son bien est exigé (EtatBienCon 1, comme RIG_DEV). Deux champs en rouge. Jumeau : (B), un NP à parts.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = NP · Nantissements de parts de sociétés
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Bien concerné › Désignation du bien = Des parts saisies en texte libre
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Bien concerné › Désignation du bien = Un nantissement de parts (NP) ne porte que des parts sociales (catégorie 12 imposée, OPEG_BIEN_CONCERNE.cs:166-170) : videz « Désignation du bien » et saisissez les sociétés dans « Parts nanties ».
+erreur: Parts nanties › Sociétés dont les parts sont nanties = « Sociétés dont les parts sont nanties » est obligatoire pour un nantissement de parts (NP) : le bien concerné est exigé (paramètre EtatBienCon du greffe) et n'est fait que de parts sociales.
+---
+# Lot 38 (R5). Un créancier d'ordre 2 dont l'adresse n'a ni code postal ni ville (la règle « adresse, code postal et ville » de RIG v2, sur la ligne). Jumeau : (A),
+#   des créanciers suivants à l'adresse complète.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SANS VILLE","Adresse":"3 rue sans ville"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 1 : « Code postal » est obligatoire. Une adresse a son code postal.
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 1 : « Ville » est obligatoire. Une adresse a sa ville.
+---
+# Lot 38 (R6). Un débiteur d'ordre 2 dont le numéro de gestion ne désigne aucun dossier : EN ROUGE sur la ligne 2 (la ligne 1, vide, est ignorée). Jumeau : (A).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = [{},{"Numéro de gestion":"2099B99999"}]
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Autres débiteurs › Débiteurs d'ordre 2 et suivants = Ligne 2 : aucun dossier RCS ne porte le numéro de gestion 2099B99999.
+---
+# Lot 38 (R7). Une « demande RSM » déjà validée (D2601313201, la location du jeu) : sa formalité est traitée. Jumeau : (C), la demande RSM D2601313204 à saisir.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-12
+valeur: Inscription › Demande reçue par le flux RSM = D2601313201
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+resultat: refuse
+erreur: Inscription › Demande reçue par le flux RSM = La demande D2601313201 est déjà validée : sa formalité RSM est traitée.
+---
+# Lot 38 (R8). La formalité RSM D2601313204 saisie avec un AUTRE type que le sien (catégorie de sûreté CL -> L, R_TYPEINSCRI_NATIONAL) : EN ROUGE sur le type.
+#   Jumeau : (C), le type L.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = T · Privilège du trésor
+valeur: Inscription › Date d'inscription = 2025-07-12
+valeur: Inscription › Demande reçue par le flux RSM = D2601313204
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+resultat: refuse
+erreur: Inscription › Type d'inscription = La formalité RSM D2601313204 porte une inscription de type L (catégorie de sûreté CL) : choisissez ce type.
+---
+# Lot 38 (R9), revu au lot 52. Une RÉCLAMATION de la formalité RSM au motif 9LIB, qui n'a pas de code Infogreffe : une formalité RSM ne prend que les motifs
+#   traduisibles vers Infogreffe (ULT_COMBO_CODE_MOTIF.cs:26, R_CODEMOTIF_ID_CMIFG) -- EN ROUGE sur le code du motif. Jumeau : Apres « Lot 52 (S1) », le motif RSMPIECE.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Demande reçue par le flux RSM = D2601313204
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Pièce manquante
+resultat: refuse
+erreur: Réclamation ou refus › Code du motif = Le motif « 9LIB » n'est pas proposé pour une réclamation de ce dépôt.
+---
+# Lot 38 (V1). « Vérifier » d'une location SANS « Client à facturer », au créancier À ADRESSE : ses contrôles passent SANS RIEN ÉCRIRE et la facture prévue va au
+#   créancier proposé en client divers (ETP_FACTU_INS.cs:105-120). Avant le lot 38, l'adresse du créancier s'écrivait AVANT la facture : « Vérifier » s'arrêtait
+#   à cette écriture et ne calculait ni articles ni client (ce bloc était rouge : pas de « Facture prévue »).
+geste: Creer
+verifier: oui
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = CREANCIER VERIFIER LOT38
+valeur: Créancier › Adresse du créancier = 5 rue du Contrôle
+valeur: Créancier › Code postal = 69002
+valeur: Créancier › Ville = Lyon
+resultat: verifie
+contient: Facture prévue :
+contient: pour le nouveau client divers PM CREANCIER VERIFIER LOT38
+---
+# Lot 38 (R10). Le PREMIER créancier tenu aux mêmes contrôles que les « Autres créanciers » (colonnes de CREANCIER : forme 10, SIREN, ville du RCS = code
+#   du greffe sur 4) : une ville en toutes lettres, une forme trop longue et un SIREN de 7 chiffres, EN ROUGE sur leurs champs, rien d'écrit. Avant ce bloc,
+#   ils passaient les contrôles et l'écriture cassait sur la colonne (erreur technique, pas de champ rouge). Jumeau : le bloc 4 (SA, 448397042, 7501).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-07-10
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Forme juridique = SOCIETE ANONYME
+valeur: Créancier › SIREN du créancier = 4483970
+valeur: Créancier › Ville du RCS = Grenoble
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Créancier › Forme juridique = « Forme juridique » : 10 caractères au plus (CREND_FORME_JURIDIQUE_UTI).
+erreur: Créancier › SIREN du créancier = « SIREN du créancier » : 9 chiffres (4483970).
+erreur: Créancier › Ville du RCS = « Ville du RCS » : Grenoble n'est pas un greffe de la liste (son code a 4 caractères, CREND_RCS_VILLE).
+---
+---
+# Lot 52 (R1). Le 3e CRÉANCIER SANS ADRESSE : chaque OPE_CREANCIER rend son adresse obligatoire selon IsObliCreancierAdresse (OPE_CREANCIER.cs:333-334 ; le défaut du
+#   banc l'exige) -- RIG_DEV n'a aucun créancier d'ordre 2 et plus sans adresse sur 3 285 (compté par le chef). EN ROUGE sur la ligne. Jumeau accepté : Apres
+#   « Lot 38 (A) », le 3e créancier à son adresse.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT52","Adresse":"2 rue du Banc","Code postal":"38000","Ville":"Grenoble"},{"Nom":"BANQUE TROISIEME LOT52"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 2 : « Adresse » est obligatoire pour le type L (paramètre du greffe IsObliCreancierAdresse), comme pour le premier créancier.
+---
+# Lot 52 (R2). La VILLE DU RCS hors de la liste des greffes (ULT_COMBO_CODE_GREFFE, MetierValeurInexistanteErreur : OPE_CREANCIER.Designer.cs:182) : 9999 n'est
+#   pas un greffe utilisable en saisie -- EN ROUGE, sur le premier créancier et sur la ligne d'un autre. Jumeaux acceptés : bloc 4 (7501), Apres « Lot 38 (A) » (3801).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Ville du RCS = 9999
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Autres créanciers › Créanciers d'ordre 2 et suivants = [{"Nom":"BANQUE SECONDE LOT52","Ville du RCS":"9998 · Greffe inconnu","Adresse":"2 rue du Banc","Code postal":"38000","Ville":"Grenoble"}]
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Créancier › Ville du RCS = « Ville du RCS » : 9999 n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.
+erreur: Autres créanciers › Créanciers d'ordre 2 et suivants = Ligne 1 : « Ville du RCS » : 9998 n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.
+---
+# Lot 52 (R3). L'ACTEUR AVISÉ d'une location : le type L n'a pas d'acteur (paramètre EtatActIns absent, OPEGS_ACTEUR_INSCRIPTION.cs:44-47) -- EN ROUGE sur le premier
+#   champ saisi. Jumeau accepté : Apres bloc 6, le propriétaire avisé d'un warrant à locataire avec avis.
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = L · Location
+valeur: Inscription › Date d'inscription = 2025-06-12
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Acteur avisé › Raison sociale ou nom = PROPRIETAIRE DU BANC
+valeur: Facturation › Client à facturer = L3CPT
+resultat: refuse
+erreur: Acteur avisé › Raison sociale ou nom = « Raison sociale ou nom » : le type L n'a pas d'acteur avisé (paramètre EtatActIns du greffe) : videz cette section.
+---
+# Lot 52 (R4). L'ACTEUR AVISÉ d'un warrant dont le débiteur est PROPRIÉTAIRE : l'acteur d'un warrant n'est visible que pour un locataire avec avis au propriétaire
+#   (OPEGS_ACTEUR_INSCRIPTION.cs:48-53) -- EN ROUGE. Jumeau accepté : Apres bloc 6 (locataire avec avis).
+geste: Creer
+valeur: Débiteur › Numéro de gestion = 2013B13301
+valeur: Inscription › Type d'inscription = W · Warrant
+valeur: Inscription › Date d'inscription = 2025-06-16
+valeur: Créancier › Nom du créancier = PEAC (FRANCE)
+valeur: Créancier › Adresse du créancier = 29 rue du Louvre
+valeur: Créancier › Code postal = 75002
+valeur: Créancier › Ville = Paris
+valeur: Warrant › Qualité du débiteur = Propriétaire usufruitier
+valeur: Acteur avisé › Raison sociale ou nom = PROPRIETAIRE DU BANC
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-PNLM
+resultat: refuse
+erreur: Acteur avisé › Raison sociale ou nom = « Raison sociale ou nom » : l'acteur avisé d'un warrant est le propriétaire avisé d'un locataire avec avis (OPEGS_ACTEUR_INSCRIPTION.cs:48-53) : choisissez la qualité « Locataire avec avis au propriétaire » ou videz cette section.

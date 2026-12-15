@@ -89,6 +89,8 @@ function useCriteresReplies(): boolean {
 }
 /** Remet le panneau replie, comme au demarrage (tests). */
 export function oublierRepliCriteres() { changerRepliCriteres(true) }
+/** Rouvre le panneau : une File dont le geste refuse une saisie de l'action (champ rouge) l'y montre (lot 41 du plan-0b5d53ce). */
+export function rouvrirCriteres() { changerRepliCriteres(false) }
 
 /** Ce que la tete de liste sait du panneau de criteres de son ecran ; null = l'ecran n'en a pas. */
 interface PanneauCriteres {
@@ -282,9 +284,9 @@ export function EnteteListe({ titre, synthese, detail, filtre }: ProprietesEntet
       {panneau && (
         <button type="button" className={`rig-lm-outil rig-lm-criteres${panneau.replie ? '' : ' rig-lm-criteres--ouvert'}`}
                 aria-expanded={!panneau.replie} onClick={panneau.basculer}
-                title={panneau.replie ? 'Afficher les criteres de recherche' : 'Replier les criteres : la liste prend toute la largeur'}>
+                title={panneau.replie ? 'Afficher les critères de recherche' : 'Replier les critères : la liste prend toute la largeur'}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M6 2.5v11" /></svg>
-          Criteres
+          Critères
           {panneau.actifs > 0 && <span className="rig-lm-criteres__compte">{panneau.actifs}</span>}
         </button>
       )}

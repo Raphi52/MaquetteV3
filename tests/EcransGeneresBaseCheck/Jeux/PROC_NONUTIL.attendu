@@ -1,0 +1,2 @@
+# « Encaissements non utilisés » s'ouvre sans liste : la fenêtre de RIG v2 n'en a pas, « Visualiser » calcule sur ses critères
+# (frm_EncmtNonUtilise.frm, cmdImprimer_Click :543-559). Aucune ligne ici ; le jumeau (les critères saisis) : PROC_NONUTIL.recherches.

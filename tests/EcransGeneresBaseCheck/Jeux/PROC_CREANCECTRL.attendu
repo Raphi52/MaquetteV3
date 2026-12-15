@@ -1,0 +1,12 @@
+# Les créances transitoires en attente (CRTRA_DATE_INSERTION_RIG vide), hors défauts de réponse, dans l'ordre de leur numéro (frmCreanceControle
+# et frmCreanceConstestation m_ChargementGrille) : celles de Jeux/Retires/PROC_ADDCREANCE.sql et de PROC_INTEGCREANCE.sql. Une PC introuvable (L12PCXXXX,
+# ou sans numéro : la créance du fichier CABINET12) est en rouge (EnCours) ; les montants au texte de la grille de RIG v2 (« CONTESTE » d'une contestation).
+CREANCIER ATTENTE B | PC L12PC0001 · RIG : PC CREANCES ALPHA · ADM CHIRO ECHU : 250,75 · fichier AMITEL | Admissions | AFaire | []
+CREANCIER ERREUR C | PC L12PCXXXX · PC introuvable dans RIG · ADM PRIVI ECHU : 10,00 · fichier AMITEL | Admissions | EnCours | []
+CREANCIER CONTESTE D | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 500,00 · fichier AMITEL | Contestations | AFaire | []
+CREANCIER ANCIEN E | PC L12PC0002 · RIG : PC CREANCES BETA · ADM PRIVI ECHU : 300,00 · fichier AMITEL | Admissions | AFaire | []
+Créance transitoire n° 2202107 | PC · PC introuvable dans RIG · fichier CABINET12 | Admissions | EnCours | []
+CREANCIER EN LIGNES F | PC L12PC0001 · RIG : PC CREANCES ALPHA · ADM CHIRO ECHU : 42,00 · fichier AMITEL | Admissions | AFaire | []
+CREANCIER FACTURE F | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 250,00 · fichier AMITEL | Contestations | AFaire | []
+CREANCIER BATCH G | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 120,00 · fichier AMITEL | Contestations | AFaire | []
+CREANCIER BATCH H | PC L12PC0001 · RIG : PC CREANCES ALPHA · CONTESTE : 80,00 · fichier AMITEL | Contestations | AFaire | []

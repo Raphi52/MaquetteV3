@@ -65,7 +65,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 ///   - LA FACTURE de chaque injonction (_GenererFacture, :513-576 ; plan-0b5d53ce, lot 5) : une affaire que RIG v2 cree sans la rattacher
 ///     (:528), puis les articles de l'evenement du type de decision (EvenementProcedure.CreateArticles : CEP_ARTICLE de type « I », dans
-///     RIG_DEV DCAINJF -> 16-TDCAINJF et sa composition), TARIFES (sans facture : ORDOSIGN ou le depot qui regularise la facturent) pour le
+///     RIG_DEV DCAINJF -> 16-TDCAINJF et sa composition), FACTURES si le reglage ModeFactu de la nature vaut « F » (RIG_DEV : SDCA), TARIFES
+///     sinon (sans facture : ORDOSIGN ou le depot qui regularise la facturent ; RIG_DEV : SDBE ; PROC_ISURV.cs:567-571, lot 49) pour le
 ///     client des parties (Client.CreateClientInstance : le dossier defendeur a l'adresse de son siege) -- FacturationV2.FacturerInstanceAsync ;
 ///   - LES MOTS DIRECTEURS de l'instance (_AfterSauve, :725-731 : Instance.GenererMotDirecteur) -- MotsDirecteursV2.GenererAsync.
 /// Le recapitulatif des injonctions est rendu au poste pour SDCA (EcrivainInjonctionsComptesAnnuels, lot 5) et pour SDBE (EcrivainInjonctionsBeneficiaires, lot 18).
@@ -85,7 +86,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     l'entite DECI_JUDICIAIRE (« Décision judiciaire », DemandeEdition.LibelleSource) ;
 ///   - LES EDITIONS DES EVENEMENTS DU CODE AFFAIRE (:465-473 : evePro.CreateDemandeEdition) : EditionsEvenementV2.CalculerAsync sur chaque
 ///     evenement de creation ecrit, sans liste ni courriel (RIG_DEV, idem), deposees sur la demande de l'instance ; une maquette que ce calcul ne
-///     reprend pas refuse le geste en la nommant (EditionsEvenementV2.cs, en tete), rien en silence ;
+///     reprend pas refuse le geste en la nommant (EditionsEvenementV2.cs, en tete), rien en silence. L'evenement a PIECE NUMERISEE (INJREQDBE
+///     sur RIG_DEV) a d'abord l'edition du code-barre de sa piece (« Code barre si pièce numérisée et aucun dépôt », _GetEditionsCodeBarre,
+///     EvenementProcedure.cs:2647-2648, :3177-3215 ; EditionsEvenementV2.Acteurs.CodeBarre) -- lot 49 du plan-0b5d53ce : le calcul sans elle
+///     refusait toute injonction DBE de la copie de dev (« Le code-barre de la pièce numérisée de l'événement INJREQDBE n'est pas repris ») ;
 ///   - L'ARRIVEE, LA CATEGORIE ET LA LIGNE DU RAPPORT GENERAL de la demande de l'instance (Demande.CreateDemande, Demande.cs:476-517 ;
 ///     :614-622 : ligne close, etat de sortie « V ») et de la demande du lot (RelancesRsurv.DemandeAsync) : CreationV2.EnregistrerDemandeAsync ;
 ///   - LA CREATION DU CABINET depuis la recherche des cabinets (ParamCreationAudCab = true, OPE_CABINET_INJONCTION.cs:33 ; la creation
@@ -415,9 +419,10 @@ internal static class InjonctionsIsurv
             {
                 string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
                 var pp = r["DRGPP_ID_DRGPP"] is not DBNull;
-                // DesignationShortSansCivilite (Dirigeant.cs:159) : nom d'usage (sinon patronyme) et prenom d'usage (sinon prenoms) d'une
-                // personne physique ; la denomination d'une personne morale (DRGPM_DENOMINATION_USAGE, sinon celle des statuts).
-                var nom = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOM_USAGE") ?? Opt("DRGPP_PRENOMS_ETAT_CIVIL")}".Trim()
+                // PROC_ISURV._GenererNomIntervenant (RIG v2 du 02/12/2026, PROC_ISURV.cs:317, :346, :377-382 ; Metier.cs:329, :335) : nom d'usage (sinon
+                // patronyme) et TOUS les prenoms d'etat civil (sinon le prenom d'usage) d'une personne physique -- avant le 02/12, le prenom
+                // d'usage d'abord (GenererNomPartie) ; la denomination d'une personne morale (DRGPM_DENOMINATION_USAGE, sinon celle des statuts).
+                var nom = pp ? $"{Opt("DRGPP_NOM_USAGE") ?? Opt("DRGPP_PATRONYME")} {Opt("DRGPP_PRENOMS_ETAT_CIVIL") ?? Opt("DRGPP_PRENOM_USAGE")}".Trim()
                              : Opt("DRGPM_DENOMINATION_USAGE") ?? Opt("DRGPM_DENOMINATION_STATUT") ?? "";
                 intervenant = new Intervenant(nom, pp ? Opt("DRGPP_CIVILITE") ?? "" : "PM", Opt("DRGNT_NUM_SIREN"),
                     pp ? FormeLigne.DateDe(r, "DRGPP_DATE_NAISSANCE") : null, pp ? Opt("DRGPP_LIEU_NAISSANCE") : null,
@@ -573,10 +578,13 @@ internal static class InjonctionsIsurv
         var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @g", ct,
                                                                      new SqlParameter("@g", idDiligence)), CultureInfo.InvariantCulture) + 1;
         var typeRelance = c.Nature switch { "SDBE" => "IDBE", "SDCA" => "IDCA", _ => "I" + c.Nature };
+        // fix-ok: mesure du lot 47 (plan-0b5d53ce, 11/12/2026, copie de dev) -- l'injonction du dossier 214724 tombait en erreur 515 : la relance
+        // d'injonction s'ecrivait sans RLCRC_FACTURE, colonne NOT NULL de RIG_DEV ; RIG v2 la pose a faux (DBBool par defaut false,
+        // RigBaseGreffe\GREFFE\RELANCE_RCS.cs:104-109 ; RelanceRcs.CreateRelanceRcs appele par Exercice.CreerRelanceInjonctionDCA, Exercice.cs:355).
         await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
         {
             ["RLCRC_ID_DLGRC"] = idDiligence, ["RLCRC_NUM_ORDRE"] = (short)relances, ["RLCRC_AUTEUR"] = "4", ["RLCRC_INTERVENANT"] = "1",
-            ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = typeRelance, ["RLCRC_ID_INSTN"] = idInstance,
+            ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = typeRelance, ["RLCRC_ID_INSTN"] = idInstance, ["RLCRC_FACTURE"] = false,
         }, ct);
         var etatRelance = (relances * 2).ToString(CultureInfo.InvariantCulture);
         await geste.EcrireAsync("UPDATE v2.DILIGENCE_RCS SET DLGRC_ID_DLGPA = @p, DLGRC_ETAT_RELANCE = @etat WHERE DLGRC_ID_DLGRC = @g", ct,
@@ -629,7 +637,9 @@ internal static class InjonctionsIsurv
             }
             foreach (var eve in evenementsCodeAffaire)
             {
-                var calcul = await EditionsEvenementV2.CalculerAsync(geste, inst, eve, "l'injonction", ct);
+                // Les destinataires institutionnels (sans liste), et le code-barre de la piece numerisee de l'evenement (EvenementProcedure.cs:2647-2648).
+                var calcul = await EditionsEvenementV2.CalculerAsync(geste, inst, eve, "l'injonction", ct,
+                    new EditionsEvenementV2.Acteurs(Parties: false, CodeBarre: eve.AvecPieceNumerisee));
                 if (calcul.NonRepris is { } nonRepris) return (null, nonRepris);
                 foreach (var e in calcul.Editions)
                 {
@@ -643,14 +653,18 @@ internal static class InjonctionsIsurv
         // LA FACTURE (_GenererFacture, PROC_ISURV.cs:513-576 ; FacturationV2.FacturerInstanceAsync), que RIG v2 cree avant de sauver
         // l'instance : d'abord une affaire qu'il ne rattache a rien (Affaire.CreateAffaire, :528 -- son client, pose ensuite, n'est pas
         // sauve) ; les articles de l'evenement de la decision (EveProDecisionJudiciaire.CreateArticles(), sans date : la correspondance est
-        // celle de la saisine, au tarif) ; le client des parties (Client.CreateClientInstance, :531-533) ; TARIFEE (premier argument « true »,
-        // :546). Le commentaire du premier article : le role puis le nom courant, SANS espace (Instance.CommentaireFacturation, Instance.cs:
+        // celle de la saisine, au tarif) ; le client des parties (Client.CreateClientInstance, :531-533) ; FACTUREE si le reglage ModeFactu
+        // de la nature vaut « F », TARIFEE sinon (RIG v2 du 02/12/2026, PROC_ISURV.cs:567-571 : « seul un mode de facturation explicitement
+        // paramétré à "Facturer" génère une facture » ; NatureDiligence.parametre.cs:304-330 ; RIG_DEV : SDCA F, SDBE T ; lot 49 du
+        // plan-0b5d53ce -- la V3 tarifait toujours) ; « numéro de facture » du recapitulatif : « Tarifé » ou le numero (Facture.cs:440-443).
+        // Le commentaire du premier article : le role puis le nom courant, SANS espace (Instance.CommentaireFacturation, Instance.cs:
         // 380-388, l'instance pas encore sauvee : INSTN_NUM_ROLE + GetNomCourantInstance ; mesure dans RIG_DEV, demande D2534301518 :
         // « 2025OP08051Le PRESIDENT DU TRIBUNAL DE COMMERCE DE GRENOBLE # ... »).
         await geste.InsererAsync("v2.AFFAIRE", "AFFRE_ID_AFFRE", new Dictionary<string, object?> { ["AFFRE_DATE_CREATION"] = geste.Maintenant }, ct);
         var numeroFacture = "";
         string? compteRendu = null;
         var tracesFacture = new List<TraceGeste>();
+        var tarifer = c.Reglages["ModeFactu"] != "F";
         if (c.Type.CodeEvePro is { } eveFacture)
         {
             var (articles, refusArticles) = await FacturationV2.ArticlesEvenementAsync(geste, idInstance, eveFacture, null, role + nomCourant, ct);
@@ -661,12 +675,12 @@ internal static class InjonctionsIsurv
                 if (client is null) (numeroFacture, compteRendu) = ("Pas de facture générée", "pas de facture : aucune partie n'a d'adresse");
                 else
                 {
-                    var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, true, demande.IdAffaire,
+                    var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, tarifer, demande.IdAffaire,
                         new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), articles, client, jour, role, role + nomCourant, ct);
                     if (facture is null) (numeroFacture, compteRendu) = (" : Erreur Facturation", $"facture non créée : {motif}");
                     else
                     {
-                        (numeroFacture, compteRendu) = ("Tarifé", facture.Message());
+                        (numeroFacture, compteRendu) = (facture.Facture?.Numero ?? "Tarifé", facture.Message());
                         tracesFacture.AddRange(facture.Traces(idClientCree, demande.Numero));
                     }
                 }

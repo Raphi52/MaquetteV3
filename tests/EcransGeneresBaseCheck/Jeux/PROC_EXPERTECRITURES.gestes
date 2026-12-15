@@ -1,0 +1,145 @@
+# Les gestes des écritures des comptes d'expertises (EcrivainEcrituresExpertises), sur les écritures de PROC_EXPERTCOMPTES.sql et celles que
+# PROC_EXPERTCOMPTES.gestes vient d'écrire sur 2001E26015 (2626015) : DCI 2626081 (400) et DCC 2626082 (300) de GAMMA, TAXESUP 2626089 (600),
+# OP 2626090 (600), DVA 2626092 (200, EXPERT DEUX), RCI 2626093 (1 000, sans demande), VA 2626094 (250), PFE 2626095 (350), DECONS 2626096 (400).
+# Source : CLI_FACTURATION\frmMesureInstruction.frm (menus des trois cadres) et les fenêtres qu'ils ouvrent.
+# 1. Réceptionner une DCI et une DCC ensemble : RIG v2 refuse de sélectionner deux lignes de types différents (lvwDC_Click :1080-1133), les
+#    deux lignes en rouge. Jumeau accepté : bloc 2.
+geste: Agir Réceptionner la consignation
+ids: 2626081,2626082
+resultat: refuse
+message: Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !
+erreur: ligne 2626081 = Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !
+erreur: ligne 2626082 = Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !
+---
+# 2. Réceptionner la DCI le 01/10/2001 (mnuRCI_Click -> frmRecConsign.frm en « CreAssist ») : la partie de la demande (GAMMA), le montant qui
+#    lui manque (400 : la consignation sans demande du 15/09 ne la sert pas, ModEcritures.bas CalculRepartition), RCI liée à la demande
+#    (CPTME_ID_CPTME_LIE, m_CreateRC :637-714), banque par défaut CDC26 ; l'évènement EXRCI ; la demande est acquittée.
+geste: Agir Réceptionner la consignation
+ids: 2626081
+valeur: Date = 2001-10-01
+resultat: fait
+message: Consignation initiale de 400,00 € reçue de Mme GAMMA sur la mesure 2001E26015 le 01/10/2001 (demande initiale de 400,00 € acquittée ; évènement EXRCI).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626098 AND CPTME_TYPE_OPERATION = 'RCI' AND CPTME_MONTANT_TTC = 400 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_CPTME_LIE = 2626081 AND CPTME_ID_CPTME_2 IS NULL AND CPTME_ID_BANQU = 2626051 AND CPTME_MODE_PAIEMENT = 'CH' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_CPTME = 2626098 AND EVNPR_CODE_EVE_PRO = 'EXRCI' AND EVNPR_TEXTE = 'Le 01/10/2001, réception d''une consignation initiale' => 1
+---
+# 3. La même demande, acquittée : RIG v2 n'a plus son menu « Réceptionner » (lvwDC_MouseDown :1237) ; la ligne en rouge. Jumeau accepté : bloc 2.
+geste: Agir Réceptionner la consignation
+ids: 2626081
+resultat: refuse
+message: Cette demande de consignation est acquittée : RIG v2 ne propose plus de la réceptionner.
+erreur: ligne 2626081 = Cette demande de consignation est acquittée : RIG v2 ne propose plus de la réceptionner.
+---
+# 4. Supprimer la demande que la réception désigne (m_SupprimerLigne :2123-2159) : refusé, la ligne en rouge. Jumeau accepté : bloc 12.
+geste: Agir Supprimer l'écriture
+ids: 2626081
+resultat: refuse
+message: Vous ne pouvez pas supprimer cette ligne, car il y a une ligne dans l'état de la mesure.
+erreur: ligne 2626081 = Vous ne pouvez pas supprimer cette ligne, car il y a une ligne dans l'état de la mesure.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626081 => 1
+---
+# 5. Modifier la réception : 350 au lieu de 400 (frmRecConsign.frm m_ModifRC :716-740 : la partie, la date, le montant, la banque par défaut,
+#    le mode ; les champs vides gardent leur valeur).
+geste: Agir Modifier l'écriture
+ids: 2626098
+valeur: Montant = 350
+resultat: fait
+message: Écriture modifiée sur la mesure 2001E26015 : consignation initiale de 350,00 € le 01/10/2001 (RCI).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626098 AND CPTME_MONTANT_TTC = 350 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_CPTME_LIE = 2626081 AND CONVERT(date, CPTME_DATE) = '20011001' => 1
+---
+# 6. La demande n'a plus reçu que 350 : la réceptionner encore propose les 50 qui manquent ; elle redevient acquittée (CalculRepartition : la
+#    seconde réception ne lui apporte que ce qui lui manque).
+geste: Agir Réceptionner la consignation
+ids: 2626081
+valeur: Date = 2001-10-05
+resultat: fait
+message: Consignation initiale de 50,00 € reçue de Mme GAMMA sur la mesure 2001E26015 le 05/10/2001 (demande initiale de 400,00 € acquittée ; évènement EXRCI).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626099 AND CPTME_TYPE_OPERATION = 'RCI' AND CPTME_MONTANT_TTC = 50 AND CPTME_ID_CPTME_LIE = 2626081 => 1
+---
+# 7. « Verser l'acompte » sur une taxation : il ne vaut que pour une demande de versement d'acompte (le menu de lvwOP sur une DVA,
+#    lvwOP_MouseDown :1305-1325). Jumeau accepté : bloc 8.
+geste: Agir Verser l'acompte
+ids: 2626089
+resultat: refuse
+message: « Verser l'acompte » vaut pour une demande de versement d'acompte (DVA), pas pour une taxation des frais.
+erreur: ligne 2626089 = « Verser l'acompte » vaut pour une demande de versement d'acompte (DVA), pas pour une taxation des frais.
+---
+# 8. Verser l'acompte demandé à EXPERT DEUX le 10/10/2001 (mnuCreatAcompte_Click :1524-1526 -> frmMIAcompteExpert.frm « CreAssist ») : le
+#    montant et l'expert de la demande, VA liée à la demande (m_Create :528-564), banque par défaut ; solde 1 400 - 1 000 = 400 : sans
+#    confirmation ; l'évènement EXVA.
+geste: Agir Verser l'acompte
+ids: 2626092
+valeur: Date = 2001-10-10
+resultat: fait
+message: Acompte de 200,00 € versé à Mme EXPERT DEUX sur la mesure 2001E26015 le 10/10/2001 (évènement EXVA).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626100 AND CPTME_TYPE_OPERATION = 'VA' AND CPTME_MONTANT_TTC = 200 AND CPTME_ID_PRTCP = 2626042 AND CPTME_ID_CPTME_LIE = 2626092 AND CPTME_ID_BANQU = 2626051 => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_CPTME = 2626100 AND EVNPR_CODE_EVE_PRO = 'EXVA' => 1
+---
+# 9. Modifier l'acompte pointé « REL26 » : « Ecriture pointée - non modifiable » (BloquerModif), la ligne en rouge. Jumeau accepté : bloc 5.
+geste: Agir Modifier l'écriture
+ids: 2626062
+valeur: Montant = 1
+resultat: refuse
+message: Ecriture pointée - non modifiable (pointée « REL26 »).
+erreur: ligne 2626062 = Ecriture pointée - non modifiable (pointée « REL26 »).
+---
+# 10. Modifier la taxation : 1 200 ; la TVA se recalcule (19,6 % en 2001 : 196,66, txtMontant_LostFocus :397-408), le type aussi (les
+#     taxations, 1 200, n'atteignent plus les consignations, 1 400 : TAXEINF, m_Modif :368-395).
+geste: Agir Modifier l'écriture
+ids: 2626089
+valeur: Montant = 1200
+resultat: fait
+message: Écriture modifiée sur la mesure 2001E26015 : taxation des frais de 1 200,00 € le 10/09/2001 (TAXESUP devient TAXEINF).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626089 AND CPTME_TYPE_OPERATION = 'TAXEINF' AND CPTME_MONTANT_TTC = 1200 AND CPTME_MONTANT_TVA = 196.66 AND CPTME_ID_PRTCP = 2626043 => 1
+---
+# 11. Modifier la demande complémentaire de 2 000 d'ALPHA (2626087, PROC_EXPERTCOMPTES.gestes bloc 13) : la date limite et « Acquittée »
+#     (frmDemConsign.frm m_ModifDC :528-543).
+geste: Agir Modifier l'écriture
+ids: 2626087
+valeur: Date limite = 2001-09-01
+valeur: Acquittée = oui
+resultat: fait
+contient: Écriture modifiée sur la mesure 2001E26011 : demande de consignation complémentaire de 2 000,00 € le
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626087 AND CPTME_ACQUITTE = 1 AND CONVERT(date, CPTME_DATE_LIMITE) = '20010901' AND CPTME_MONTANT_TTC = 2000 AND CPTME_ID_PRT = 2626031 => 1
+---
+# 12. Par lot : supprimer l'ordre de paiement (UPDATE EVENEMENT_PROCEDURE puis DELETE COMPTE_MESURE, m_SupprimerLigne :2123-2159) et l'acompte
+#     pointé, qui n'a pas ce menu (lvwRC_MouseDown :1470) : le premier est supprimé, le second en rouge.
+geste: Agir Supprimer l'écriture
+ids: 2626090,2626062
+resultat: fait
+message: Écriture supprimée de la mesure 2001E26015 : ordre de paiement de 600,00 € (OP). 1 ligne refusée, en rouge.
+erreur: ligne 2626062 = Ecriture pointée - non modifiable (pointée « REL26 ») : RIG v2 ne propose pas de la supprimer.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME IN (2626090, 2626062) => 1
+---
+# 13. Supprimer la déconsignation : son évènement EXDECONS reste, détaché (EVNPR_ID_CPTME vidé avant le DELETE ; m_GererEP « S » :906-911 ne
+#     le retrouve plus).
+geste: Agir Supprimer l'écriture
+ids: 2626096
+resultat: fait
+message: Écriture supprimée de la mesure 2001E26015 : déconsignation de 400,00 € (DECONS).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626096 => 0
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_MSINS = 2626015 AND EVNPR_CODE_EVE_PRO = 'EXDECONS' AND EVNPR_ID_CPTME IS NULL => 1
+---
+# 14. Supprimer la demande d'acompte que l'acompte du bloc 8 désigne : refusé. Jumeau accepté : bloc 13.
+geste: Agir Supprimer l'écriture
+ids: 2626092
+resultat: refuse
+message: Vous ne pouvez pas supprimer cette ligne, car il y a une ligne dans l'état de la mesure.
+erreur: ligne 2626092 = Vous ne pouvez pas supprimer cette ligne, car il y a une ligne dans l'état de la mesure.
+---
+# 15. Modifier le paiement de l'expert à 5 000 : au-delà du solde sans lui (600 + 350 = 950), « Confirmez-vous ? » (frmMIAcompteExpert.frm
+#     CmdValider_Click :304-367, Form_Activate en « Modif » :404-407). Jumeau accepté : bloc 16.
+geste: Agir Modifier l'écriture
+ids: 2626095
+valeur: Montant = 5000
+resultat: refuse
+message: Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+erreur: Confirmer le dépassement = Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
+---
+# 16. Le même à 300, par carte : sous le solde et sous les frais taxés (acomptes 450 + 300 < 1 200) ; PFE, la banque par défaut, le mode.
+geste: Agir Modifier l'écriture
+ids: 2626095
+valeur: Montant = 300
+valeur: Mode de paiement = CB - Carte bancaire
+resultat: fait
+message: Écriture modifiée sur la mesure 2001E26015 : paiement des frais d'expert de 300,00 € le 21/09/2001 (PFE).
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626095 AND CPTME_TYPE_OPERATION = 'PFE' AND CPTME_MONTANT_TTC = 300 AND CPTME_MODE_PAIEMENT = 'CB' AND CPTME_ID_BANQU = 2626051 => 1
