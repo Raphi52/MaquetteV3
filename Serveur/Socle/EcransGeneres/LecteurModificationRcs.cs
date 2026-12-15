@@ -52,11 +52,12 @@ internal sealed class LecteurModificationRcs : ILecteurEcran
         => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
 
     /// <summary>Les marches qu'une MB1 validée a faites : les obligatoires du descripteur (« Demande reçue », « Évènements », « Facturation ») et
-    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 10];
+    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte). Index du descripteur : « Facturation » est la 12e marche
+    /// depuis « Actes déposés » (lot 56), « Réclamation ou refus » la 15e, après « Passage CFE » (lot 56, 14/12/2026).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 11];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 12;
+    internal const int MarcheReclamation = 14;
 
     private static LigneLue Ligne(SqlDataReader r)
     {
