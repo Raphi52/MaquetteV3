@@ -86,8 +86,8 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// B1_T, BEEFFECTIF est facultatif (RIG_DEV : 1 529 des 3 024 B1_T validées en portent une).</summary>
     internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10];
 
-    /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 12;
+    /// <summary>La marche « Réclamation ou refus » du descripteur (la 14e depuis « Passage CFE », lot 56).</summary>
+    internal const int MarcheReclamation = 13;
 
     private static LigneLue Ligne(SqlDataReader r)
     {

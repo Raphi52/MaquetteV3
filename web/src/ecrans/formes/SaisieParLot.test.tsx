@@ -283,3 +283,43 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
       .toEqual({ 'Dossier RCS › Numéro de gestion': '2001B26002', 'Exercices › Date de clôture': '2025-06-30' })
   })
 })
+
+// UN CHAMP PAR LIGNE QUE SA CASE COMMUNE MASQUE (lot 56 du plan-0b5d53ce, 12/12/2026) : comme « Modification d'une société » (PROC_MB1,
+// Pont/EcransGeneres/Formalites.cs), la nouvelle dénomination est par ligne mais ne vaut que si la case DENO, commune, est cochée. Mesure sur le
+// bureau caché (copie de dev, MB1 de capital par lot) : chaque ligne refusée « « Nouvelle dénomination » est obligatoire. » sans DENO cochée.
+describe('Saisie par lot : un champ par ligne masqué par sa case (visibleSi) ne s’exige pas', () => {
+  const mb1: DescripteurEcranVue = {
+    ...dca, code: 'PROC_MB1', titre: 'Modification d’une société', valider: 'Valider la modification',
+    marches: [
+      { titre: 'Demande reçue', consigne: '', obligatoire: true, champs: [champ('N° de la demande', 'Texte', { obligatoire: true })] },
+      { titre: 'Capital', consigne: '', obligatoire: false, champs: [champ('Modification du capital (CAPI)', 'Case'), champ('Nouveau capital', 'Texte', { visibleSi: 'Modification du capital (CAPI)' })] },
+      { titre: 'Dénomination', consigne: '', obligatoire: false, champs: [champ('Modification de la dénomination (DENO)', 'Case'),
+        champ('Nouvelle dénomination', 'Texte', { obligatoire: true, visibleSi: 'Modification de la dénomination (DENO)' })] },
+    ],
+    champsParLigne: ['Demande reçue › N° de la demande', 'Dénomination › Nouvelle dénomination'],
+  }
+  const cocherCommun = (c: HTMLElement, libelle: string) =>
+    fireEvent.click(c.querySelector(`section[aria-label="Champs communs du lot"] input[type="checkbox"][aria-label="${libelle}"]`)!)
+  const lot = () => ({ lignes: [] as unknown[] })
+  const ecrit = (_c: unknown, _g: unknown, _t: unknown, _n: unknown, _co: unknown, lignes: unknown) => ({
+    ...lot(), lignes: (lignes as LigneEnvoyee[]).map((l) => ({ cle: l.cle, resultat: { fait: true, sansEcrivain: false, ids: [], message: 'Modification enregistrée.' } })),
+  })
+
+  it('DENO non cochée : la dénomination vide de chaque ligne ne bloque pas, le lot part ; jumeau : DENO cochée, elle est exigée sur chaque ligne', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': ecrit })
+    const c = await ouvrirParLot(pont, mb1)
+    coller(c, 'D2634656005\nD2634656006')
+    cocherCommun(c, 'Modification du capital (CAPI)')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 0)).toBe('ecrite'))
+    expect([etatDe(c, 0), etatDe(c, 1)]).toEqual(['ecrite', 'ecrite'])
+    expect(appelsA(pont, 'EcranGenere.Lot')).toHaveLength(1)
+    // Le jumeau : DENO cochée, la dénomination de chaque ligne est exigée avant l'envoi -- sa cellule en rouge, rien ne part.
+    coller(c, 'D2634656007')
+    cocherCommun(c, 'Modification de la dénomination (DENO)')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 2)).toBe('refusee'))
+    expect(c.querySelector('input[aria-label="Nouvelle dénomination, ligne 3"]')!.getAttribute('aria-invalid')).toBe('true')
+    expect(appelsA(pont, 'EcranGenere.Lot')).toHaveLength(1)
+  })
+})
