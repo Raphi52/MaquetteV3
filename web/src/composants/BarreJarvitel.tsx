@@ -8,7 +8,7 @@
 // correction, une envie y attend l'accord d'Amitel, et chaque modification s'y lit et s'y annule. Sur un poste d'Amitel
 // (Autowin installe), le bouton « Carnet », juste apres le champ, l'ouvre dans sa fenetre (Pont/CarnetJarvitel.cs). Avant d'ouvrir
 // l'echange, la barre capture l'ecran tel que l'agent le voit : la capture part avec ses messages. L'echange se deplie
-// JUSTE DESSOUS, sur toute la largeur de la barre, sans voile : l'ecran ouvert reste utilisable. Ce champ est la SEULE
+// JUSTE DESSOUS, centre sans voile : l'ecran ouvert reste utilisable. Ce champ est la SEULE
 // saisie (demande du 14/12/2026, conv-2544 : ni bouton « Jarvitel », ni second champ dans l'echange) : tant que
 // l'echange est ouvert, une phrase de la barre le continue. Echap et « Fermer » le referment. Le drapeau de l'accueil
 // et Ctrl Maj D gardent le formulaire direct (SignalementDefaut.tsx). Un appui sur la barre HORS du champ et des
@@ -101,7 +101,7 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
           </button>
         </form>
         {echange && (
-          <section className="rig-impression rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
+          <section className="rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
             <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande} fermer={fermer} />
           </section>
         )}

@@ -85,6 +85,23 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(envois.map(d => [d.fil, d.texte])).toEqual([[null, 'Premier'], ['conv-42', 'Deuxième'], ['conv-42', 'Troisième']])
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Capturer')).toHaveLength(1)
     expect(screen.getByText('conv-42')).toBeTruthy()
+    // La capture reste dans la premiere bulle, meme apres plusieurs echanges.
+    const piece = screen.getByText('Capture de votre écran jointe')
+    expect(screen.getByText('Premier').closest('.rig-chat__msg--agent')?.contains(piece)).toBe(true)
+  })
+
+  it('le gras de Jarvitel ressort sans interpreter le HTML ni reformater la question', async () => {
+    installerFauxPont({
+      'ChatJarvitel.Capturer': () => null,
+      'ChatJarvitel.Envoyer': () => repondu('Pour **Amitel** et **le greffe**. <br>'),
+    })
+    const { ecrire } = rendre()
+    ecrire('Pour **qui** ?')
+    await screen.findByText('Amitel')
+    const log = screen.getByRole('log')
+    expect([...log.querySelectorAll('strong')].map(b => b.textContent)).toEqual(['Amitel', 'le greffe'])
+    expect(log.textContent).toContain('Pour **qui** ?')
+    expect(log.textContent).toContain('Pour Amitel et le greffe. <br>')
   })
 
   it('pendant que Jarvitel reflechit, l\'attente est dite et un second message attend son tour', async () => {
