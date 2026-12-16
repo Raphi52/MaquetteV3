@@ -201,10 +201,13 @@
 }
 .jv-lecteur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .jv-auteur, .jv-source { color: var(--rig-texte-3); font-size: 12.32px; gap: 3px 8px }
-.jv-auteur b, .jv-fiche summary { color: var(--jv-encre) }
+.jv-auteur b { color: var(--jv-encre) }
 .jv-source span { gap: 4px }
 .jv-lecture { display: grid; gap: 7px; color: var(--rig-texte-2); margin-top: 7px; font-size: .96em }
-.jv-lecture h2 { font: 700 17px/1.25 var(--rig-font); letter-spacing: -.02em; color: var(--rig-texte) }
+.jv-lecture h2 {
+  font: 700 17px/1.25 var(--rig-font); letter-spacing: -.02em; color: var(--rig-texte);
+  max-width: 80ch; margin-bottom: 4px; white-space: pre-wrap; user-select: text;
+}
 .jv-lecture h3 { font-size: inherit; margin: 0; color: var(--rig-texte) }
 .jv-lecture p, .jv-duo .jv-changement { max-width: 80ch }
 .jv-lecture .jv-citation { font: 550 14.7px/1.45 var(--rig-font); margin: 3px 0; color: var(--rig-texte) }

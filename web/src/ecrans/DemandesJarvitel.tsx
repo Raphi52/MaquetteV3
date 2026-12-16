@@ -80,21 +80,17 @@ function DetailDemande({ vue, limite, bloque, parEcran, motif, noter, agir }: De
   const [confirmer, demanderConfirmation] = useState(false)
   const etat = statut(vue)
   const attente = aAccorder(vue)
-  const original = <>
-    <p className="jv-citation">« {m.texte} »</p>
-    <div className="jv-source">
-      <span><IconeCarnet nom="chat" taille={14} />Échange dans Autowin · {m.fil}</span>
-      {m.capture && <span><IconeCarnet nom="joindre" taille={14} />capture de l’écran jointe</span>}
-    </div>
-  </>
   return <article className="jv-fiche" aria-label={'Demande ' + m.fil} tabIndex={0}>
     <div className="jv-auteur"><b>{m.ecran}</b><span>{d.nature} · {m.agent}</span>
       {m.greffe && <span>{m.greffe}</span>}<DateHeure instant={m.instant} /></div>
     <div className={parEcran ? 'jv-lecture jv-duo' : 'jv-lecture'}>
-      {parEcran ? <div>{original}</div> : <div>
-        <h2>{extrait(m.texte)}</h2>
-        <details><summary>Demande originale</summary>{original}</details>
-      </div>}
+      <div>
+        {parEcran ? <p className="jv-citation">« {m.texte} »</p> : <h2>{m.texte}</h2>}
+        <div className="jv-source">
+          <span><IconeCarnet nom="chat" taille={14} />Échange dans Autowin · {m.fil}</span>
+          {m.capture && <span><IconeCarnet nom="joindre" taille={14} />capture de l’écran jointe</span>}
+        </div>
+      </div>
       <div>
         <h3>Pourquoi</h3>
         <p>{d.pourquoi || 'Autowin n’a pas donné de raison.'}</p>

@@ -189,6 +189,10 @@ it('hors pilote, montre les demandes du chat : pourquoi, ce qui a changé, accep
   expect(screen.getByRole('button', { name: /À accorder/ }).textContent).toContain('1')
   const article = screen.getByRole('article')
   expect(article.textContent).toContain('En attente d’accord')
+  // La demande complète EST le titre de la fiche : ni extrait au-dessus, ni « Demande originale » à déplier (conv-2628).
+  expect(within(article).getByRole('heading', { level: 2 }).textContent).toBe(envie.demande.message.texte)
+  expect(within(article).getAllByText(/tu peux mettre une meilleure/)).toHaveLength(1)
+  expect(within(article).queryByText('Demande originale')).toBeNull()
   expect(article.textContent).toContain('Un changement d’apparence souhaité.')
   expect(article.textContent).toContain('conv-2543')
   expect(article.textContent).toContain('Rien. Le code n’a pas été modifié.')
