@@ -176,11 +176,13 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
         <Annonce texte={annonce} />
         {(enregistrable || gestes.length > 0) && (
           <PiedListe>
-            {enregistrable && <>
-              <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={enregistrer}>Enregistrer</button>
-              <button type="button" className="rig-lm-outil" onClick={verifier}
-                      title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
-            </>}
+            {enregistrable && (
+              <div className="rig-eg-principaux">
+                <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={enregistrer}>Enregistrer</button>
+                <button type="button" className="rig-lm-outil" onClick={verifier}
+                        title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
+              </div>
+            )}
             {gestes.map((g) => (
               <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g)}>{g}</button>
             ))}

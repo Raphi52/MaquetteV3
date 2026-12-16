@@ -1,7 +1,10 @@
 // Le pied d'une fiche (Enregistrer, Vérifier, gestes nommes) ne se montre que si la fiche a quelque chose a enregistrer (conv-2480,
 // 11/12/2026) : une fiche verrouillee, ou dont aucun champ ne s'enregistre pour cet objet, offrait quand meme Enregistrer, Vérifier,
 // Annuler et « Seuls les champs modifiés sont enregistrés. ». Annuler disparait partout : « ← Résultats » du passeport fait le meme geste.
+// Enregistrer et Vérifier sont grands et a droite (demande d'un agent de greffe, 16/12/2026, conv-2632) ; un geste nomme reste a gauche.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere } from '../EcranGenere'
@@ -9,6 +12,11 @@ import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+// Ce que jsdom ne dessine pas (une hauteur, un alignement) se lit sur la feuille, comme dans ListeModerne.test.tsx.
+const feuille = (nom: string) => readFileSync(join(import.meta.dirname, '../../../../wwwroot', nom), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const regle = (texte: string, selecteur: string) => texte.split('}').find((r) => r.split('{')[0]!.trim() === selecteur)?.split('{')[1] ?? ''
+const hauteur = (declarations: string) => Number(/(?:^|[;\s])height:\s*(\d+)px/.exec(declarations)?.[1])
 
 const descripteur = (gestes: string[] = []): DescripteurEcranVue => ({
   code: 'ECRAN_TEST', titre: 'Dossiers test', forme: 'Fiche', sujet: 'dossiers', recherche: 'Rechercher…', criteres: [],
@@ -61,6 +69,17 @@ describe('Pied d’une fiche lue', () => {
   it('un champ modifiable et un geste nomme : Enregistrer, Vérifier, puis le geste', async () => {
     const { boutons } = await ouvrir(descripteur(['Clôturer']), true)
     expect(boutons()).toEqual(['Enregistrer', 'Vérifier', 'Clôturer'])
+  })
+
+  it('Enregistrer et Vérifier sont grands et à droite ; le geste nommé reste hors de leur groupe, à sa taille', async () => {
+    const { container } = await ouvrir(descripteur(['Clôturer']), true)
+    const groupe = container.querySelector('.rig-lm-pied > .rig-eg-principaux')
+    expect([...groupe?.querySelectorAll('button') ?? []].map((b) => b.textContent)).toEqual(['Enregistrer', 'Vérifier'])
+    const ecrans = feuille('rig-ecrans-generes.css')
+    expect(regle(ecrans, '.rig-eg-principaux')).toMatch(/margin-left:\s*auto/)
+    const ordinaire = hauteur(regle(feuille('rig-listes.css'), '.rig-lm-outil'))
+    expect(ordinaire).toBe(26)
+    expect(hauteur(regle(ecrans, '.rig-eg-principaux > .rig-lm-outil'))).toBeGreaterThanOrEqual(36)
   })
 
   it('fiche en lecture seule (verrou RIG v2) : aucun pied, meme avec un champ modifiable et un geste', async () => {

@@ -325,6 +325,12 @@
 .rig-eg-onglet > .rig-eg-section__consigne { margin: 4px 0 12px; max-width: 72ch; font-size: 12px; }
 .rig-eg-section.rig-eg-onglet.rig-eg-section--erreur { padding: 10px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rig-erreur); }
 
+/* Le pied d'une fiche (FormeFiche.tsx) : Enregistrer et Vérifier, grands et a droite (demande d'un agent de greffe, 16/12/2026, conv-2632 :
+   26 px de haut a gauche, ils se perdaient dans une barre vide). Les gestes nommes (« Supprimer la diligence ») gardent leur taille et restent
+   a gauche, loin d'eux ; au clavier, Enregistrer reste le premier (order ne change que le dessin). */
+.rig-eg-principaux { display: flex; gap: 10px; order: 1; margin-left: auto; }
+.rig-eg-principaux > .rig-lm-outil { height: 38px; padding: 0 22px; border-radius: 9px; font-size: 14px; }
+
 /* Fenetre etroite : le passeport passe au-dessus de la section -- son identite, ses sections en pastilles, son pied (etat, source, bilan) sur
    une ligne. fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg) -- le pied etait masque : l'etat de
    l'objet et « Fiche lue dans la base » disparaissaient sous 900 px, quand l'ancienne barre d'outils les montrait toujours. */
