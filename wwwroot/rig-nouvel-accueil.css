@@ -1,0 +1,982 @@
+/* ============================================================
+   LE NOUVEL ACCUEIL (conv-2630, 16/12/2026) : web/src/accueil/nouveau/.
+   La recherche, huit cartes au plus, la barre du bas.
+
+   UNE UNITE, --na-u : tout y est mesure. Elle suit la place disponible (la
+   largeur ou la hauteur, la plus courte), donc la page garde ses proportions
+   d'une petite fenetre a un grand ecran, sans jamais defiler.
+
+   LES COULEURS viennent du theme : web/src/accueil/nouveau/habits.ts les pose
+   sur .rig-na (--na-surface, --na-relancer, --na-metal-1...). Aucune couleur
+   de theme n'est ecrite ici. Chaque theme a une MATIERE de cartes, une classe
+   rig-na--<matiere> : gravure, horloge, pierres, eclipse, hologramme,
+   vitrail (les six cadrans, rig-na--cadran) et billet (theme petale).
+   ============================================================ */
+
+.rig-na {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  /* Le fond du theme (.rig-fond-theme) se pose derriere la page et devant la
+     couleur du theme : il lui faut un etage a lui. */
+  isolation: isolate;
+  container-type: size;
+  color: var(--na-texte);
+  background: rgb(var(--na-voile));
+}
+.na-page {
+  --na-u: min(100cqw / 72, 100cqh / 41.8, 26px);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--na-u) * .85) calc(var(--na-u) * 2.4) calc(var(--na-u) * .95);
+  font: 400 calc(var(--na-u) * 1.12)/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+/* Le voile du haut : la recherche et le titre se lisent sur tous les fonds. */
+.na-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--na-u) * 8.6);
+  background: linear-gradient(rgba(var(--na-voile), .78), rgba(var(--na-voile), .68) 66%, rgba(var(--na-voile), .46) 86%, rgba(var(--na-voile), 0));
+}
+/* Sans poids (:where) : un bouton venu d'ailleurs (la palette, les reglages) garde sa propre ecriture. */
+:where(.na-page) button { font: inherit; color: inherit; border: 0; background: none; text-align: inherit; cursor: pointer; }
+.na-page button:focus-visible { outline: calc(var(--na-u) * .18) solid var(--na-accent); outline-offset: calc(var(--na-u) * .15); }
+.na-page :is(h1, p, strong, small, b) { margin: 0; }
+.na-page :is(i, em) { font-style: normal; }
+.na-icone { display: block; flex: none; width: 1.2em; height: 1.2em; }
+.na-definitions { position: absolute; }
+
+/* ---------- Le fond du theme ----------
+   web/src/accueil/FondTheme.tsx : marbre, soie, encre, prairie, papier ou
+   lagon. La toile n'apparait qu'une fois dessinee ; avant, et sans WebGL, la
+   page garde la couleur du voile. */
+.rig-fond-theme {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+/* Elle arrive en fondu et part d'un coup : un ecran qui s'ouvre ne la laisse
+   pas depasser le temps d'une transition. */
+.rig-fond-theme--pret { opacity: 1; transition: opacity .6s ease; }
+
+/* ---------- La recherche : la barre de l'accueil, a la taille des cartes ---------- */
+.na-tete { position: relative; z-index: 8; flex: none; }
+.na-tete .rig-recherche--fixe {
+  min-height: calc(var(--na-u) * 3.6);
+  margin: 0;
+  padding: 0 calc(var(--na-u) * 1.2);
+  border: 0;
+  border-radius: calc(var(--na-u) * 1.2);
+  font-size: calc(var(--na-u) * 1.36);
+  background: color-mix(in srgb, var(--na-surface) 94%, transparent);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet), 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .12);
+}
+.na-tete .rig-recherche--fixe:focus-within { box-shadow: inset 0 0 0 calc(var(--na-u) * .16) var(--na-accent), 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .18); }
+.na-tete .rig-recherche--fixe > span:first-child { font-size: calc(var(--na-u) * 1.9) !important; color: var(--na-accent-texte) !important; }
+.na-tete .rig-recherche__saisie { font-size: inherit; color: var(--na-texte); }
+.na-tete .rig-recherche__saisie::placeholder { color: var(--na-second); opacity: 1; }
+.na-tete .rig-recherche--fixe .rig-touche { font-family: inherit; font-size: calc(var(--na-u) * .95); padding: calc(var(--na-u) * .35) calc(var(--na-u) * .7); border-color: transparent; background: var(--na-filet); color: var(--na-second); }
+
+/* ---------- La ligne du titre ---------- */
+.na-resume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--na-u) * 2);
+  height: calc(var(--na-u) * 2.5);
+  margin: calc(var(--na-u) * .35) calc(var(--na-u) * 1.2) 0;
+  color: var(--na-sur-fond);
+  font-size: calc(var(--na-u) * 1.2);
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 calc(var(--na-u) * .7) rgba(var(--na-voile), .95);
+}
+.na-titre { display: flex; align-items: baseline; min-width: 0; }
+.na-titre h1 { font: inherit; }
+.na-titre h1 b { margin-right: calc(var(--na-u) * .3); font-size: calc(var(--na-u) * 1.55); font-weight: 680; letter-spacing: -.02em; color: var(--na-accent-fond); font-variant-numeric: tabular-nums; }
+.na-retour + h1 { font-size: calc(var(--na-u) * 1.65); font-weight: 660; letter-spacing: -.02em; }
+.na-titre span { margin-left: calc(var(--na-u) * .8); opacity: .86; }
+.na-page .na-retour {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: calc(var(--na-u) * 2.1);
+  height: calc(var(--na-u) * 2.1);
+  margin: 0 calc(var(--na-u) * .7) 0 calc(var(--na-u) * -.4);
+  padding: 0;
+  border-radius: calc(var(--na-u) * .65);
+  background: var(--na-surface);
+  color: var(--na-accent-texte);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet);
+}
+.na-page .na-retour:hover { background: var(--na-accent); color: var(--na-sur-accent); }
+.na-chiffres { display: flex; align-items: center; gap: calc(var(--na-u) * 2.1); }
+.na-chiffres b { margin-right: calc(var(--na-u) * .15); font-size: calc(var(--na-u) * 1.55); font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.na-chiffres__alerte { color: var(--na-alerte-fond); }
+/* Les reglages, le signalement d'un defaut et le profil : discrets, au bout de la ligne. */
+.na-outils { position: relative; display: flex; align-items: center; gap: calc(var(--na-u) * .5); text-shadow: none; }
+.na-page .na-outil {
+  display: grid;
+  place-items: center;
+  width: calc(var(--na-u) * 2.2);
+  height: calc(var(--na-u) * 2.2);
+  padding: 0;
+  border-radius: 50%;
+  font-size: calc(var(--na-u) * 1.05);
+  color: var(--na-accent-texte);
+  background: color-mix(in srgb, var(--na-surface) 90%, transparent);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet);
+}
+.na-page .na-outil:is(:hover, .na-outil--ouvert) { background: var(--na-accent); color: var(--na-sur-accent); }
+.na-outils .rig-profil { width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); font-size: calc(var(--na-u) * .85); }
+.na-outils .rig-tuiles-panneau { top: calc(100% + 8px); white-space: normal; line-height: 1.4; }
+
+/* ---------- Les cartes ----------
+   Bords communs avec la recherche et la barre du bas ; les fleches vivent dans
+   la marge. Toujours la meme hauteur, au meme endroit. */
+.na-milieu { position: relative; flex: 1 1 auto; min-height: 0; margin: calc(var(--na-u) * .25) 0 calc(var(--na-u) * 1); }
+.na-cartes { display: grid; grid-auto-rows: calc(var(--na-u) * 11.7); gap: calc(var(--na-u) * 1.1); }
+.na-case { position: relative; min-width: 0; animation: na-arriver .46s cubic-bezier(.2, .8, .25, 1) backwards; }
+.na-case:nth-child(2) { animation-delay: .035s; }
+.na-case:nth-child(3) { animation-delay: .07s; }
+.na-case:nth-child(4) { animation-delay: .105s; }
+.na-case:nth-child(5) { animation-delay: .14s; }
+.na-case:nth-child(6) { animation-delay: .175s; }
+.na-case:nth-child(7) { animation-delay: .21s; }
+.na-case:nth-child(8) { animation-delay: .245s; }
+@keyframes na-arriver { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+.na-page .na-carte { position: absolute; inset: 0; display: block; width: 100%; padding: 0; color: var(--na-texte); border-radius: calc(var(--na-u) * 1.2); }
+.na-page .na-carte strong { display: block; font-weight: 640; line-height: 1.18; letter-spacing: -.012em; }
+.na-page .na-carte small { display: block; line-height: 1.3; }
+.na-vide { grid-column: 1 / -1; align-self: center; justify-self: center; padding: calc(var(--na-u) * 1) calc(var(--na-u) * 2); border-radius: calc(var(--na-u) * 1.2); font-size: calc(var(--na-u) * 1.4); color: var(--na-texte); background: color-mix(in srgb, var(--na-surface) 88%, transparent); }
+.na-page .na-fleche {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: calc(var(--na-u) * 2.4);
+  height: calc(var(--na-u) * 24.5);
+  padding: 0;
+  font-size: calc(var(--na-u) * 1.5);
+  color: var(--na-sur-fond);
+  filter: drop-shadow(0 0 calc(var(--na-u) * .35) rgb(var(--na-voile)));
+}
+.na-fleche--gauche { left: calc(var(--na-u) * -2.4); }
+.na-fleche--droite { right: calc(var(--na-u) * -2.4); }
+.na-fleche .na-icone { transition: transform .18s; }
+.na-fleche:hover .na-icone { transform: scale(1.5); }
+
+/* L'etoile d'un ecran : sous la souris, ou toujours quand il est en favori. */
+.na-page .na-etoile { position: absolute; right: calc(var(--na-u) * .7); bottom: calc(var(--na-u) * .55); z-index: 2; padding: calc(var(--na-u) * .2) calc(var(--na-u) * .35); font-size: calc(var(--na-u) * 1.35); line-height: 1; opacity: 0; color: var(--na-accent-texte); transition: opacity .15s, transform .15s; }
+:is(.rig-na--gravure, .rig-na--eclipse, .rig-na--billet) .na-etoile { color: var(--na-metal-3); }
+.na-case:is(:hover, :focus-within) .na-etoile, .na-page .na-etoile--allumee { opacity: 1; }
+.na-etoile:hover { transform: scale(1.25); }
+
+/* Les trois etats, et les teintes d'une part d'anneau. */
+.na-relancer { --na-c: var(--na-relancer); --na-c-texte: var(--na-relancer-texte); }
+.na-reprendre { --na-c: var(--na-reprendre); --na-c-texte: var(--na-reprendre-texte); }
+.na-traiter { --na-c: var(--na-traiter); --na-c-texte: var(--na-traiter-texte); }
+
+.na-etat i, .na-ligne i { background: var(--na-c, currentColor); }
+
+/* Un nom tient sur deux lignes, un detail sur quatre ; le reste se lit dans l'infobulle. */
+.na-nom > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.na-cote > small { overflow: hidden; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+
+/* ---------- La barre du bas ---------- */
+.na-barre {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: calc(var(--na-u) * 1.2);
+  background: color-mix(in srgb, var(--na-surface) 88%, transparent);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet), 0 calc(var(--na-u) * .6) calc(var(--na-u) * 1.8) rgba(var(--na-ombre), .14);
+  backdrop-filter: blur(calc(var(--na-u) * 1.2)) saturate(1.2);
+}
+.na-onglets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); box-shadow: 0 calc(var(--na-u) * .07) 0 var(--na-filet); }
+.na-page .na-onglets button { display: flex; align-items: center; justify-content: space-between; height: calc(var(--na-u) * 2.8); padding: 0 calc(var(--na-u) * 1.2); font-size: calc(var(--na-u) * 1.15); white-space: nowrap; }
+.na-onglets button + button { box-shadow: calc(var(--na-u) * -.07) 0 0 var(--na-filet); }
+.na-onglets b { font-size: calc(var(--na-u) * 1.24); font-weight: 680; color: var(--na-accent-texte); }
+.na-operations { display: flex; height: calc(var(--na-u) * 5.1); padding: 0 calc(var(--na-u) * .3); }
+.na-page .na-operation { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: calc(var(--na-u) * .4); width: min-content; padding: calc(var(--na-u) * .75) 0 0; font-size: calc(var(--na-u) * .92); line-height: 1.08; text-align: center; }
+.na-operation .na-icone { width: calc(var(--na-u) * 1.65); height: calc(var(--na-u) * 1.65); }
+.na-operation--rcs .na-icone { color: var(--na-domaine-rcs-texte); }
+.na-operation--jud .na-icone { color: var(--na-domaine-jud-texte); }
+.na-operation--surv .na-icone { color: var(--na-domaine-surv-texte); }
+.na-operation--compta .na-icone { color: var(--na-domaine-compta-texte); }
+.na-page .na-barre button:hover { background: var(--na-survol); }
+.na-page .na-barre button[aria-pressed="true"] { background: var(--na-accent); color: var(--na-sur-accent); }
+.na-barre button[aria-pressed="true"] :is(b, .na-icone) { color: inherit; }
+
+/* ---------- La charpente du cadran, la meme pour les six matieres ---------- */
+.rig-na--cadran .na-carte {
+  perspective: calc(var(--na-u) * 70);
+  --na-x: .3;
+  --na-y: .25;
+  --na-rx: 0deg;
+  --na-ry: 0deg;
+  --na-cx: calc(var(--na-u) * 4.7);
+  --na-cy: calc(var(--na-u) * 6.95);
+  --na-taille: calc(var(--na-u) * 8.3);
+  --na-ecrit: var(--na-texte);
+  --na-ecrit-second: var(--na-second);
+  border-radius: calc(var(--na-u) * 1.2);
+}
+.rig-na--cadran .na-carte--info,
+.rig-na--cadran .na-cartes:is([data-cartes="4"], [data-cartes="7"], [data-cartes="8"]) .na-carte--ecran {
+  --na-cx: calc(var(--na-u) * 4.45);
+  --na-cy: calc(var(--na-u) * 7.55);
+  --na-taille: calc(var(--na-u) * 7.1);
+}
+.rig-na--cadran .na-plaque {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  color: var(--na-ecrit);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--na-rx)) rotateY(var(--na-ry));
+  transition: transform .5s cubic-bezier(.3, .8, .3, 1);
+}
+.rig-na--cadran .na-penche .na-plaque { transition-duration: .12s; }
+.rig-na--cadran .na-fond {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 0;
+}
+.rig-na--cadran .na-fond > * { position: absolute; display: block; }
+.rig-na--cadran .na-cadre { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.rig-na--cadran .na-plaque > strong {
+  position: absolute;
+  left: calc(var(--na-u) * 1.15);
+  right: calc(var(--na-u) * .8);
+  top: calc(var(--na-u) * .95);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--na-u) * .55);
+  font-size: calc(var(--na-u) * 1.3);
+  transition: opacity .15s;
+}
+.rig-na--cadran .na-plaque > strong svg {
+  width: calc(var(--na-u) * 1.4);
+  height: calc(var(--na-u) * 1.4);
+  color: var(--na-signe, var(--na-accent-texte));
+}
+.rig-na--cadran :is(.na-carte--ecran, .na-carte--type, .na-carte--info, .na-carte--mesure) .na-plaque > strong {
+  font-size: calc(var(--na-u) * 1.16);
+}
+.rig-na--cadran :is(.na-carte--famille, .na-carte--type, .na-carte--mesure) .na-plaque > strong {
+  white-space: nowrap;
+}
+.rig-na--cadran .na-lecture {
+  position: absolute;
+  left: calc(var(--na-u) * 1.15);
+  right: calc(var(--na-u) * .5);
+  top: calc(var(--na-u) * .95);
+  font-size: calc(var(--na-u) * 1.1);
+  font-weight: 680;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--na-c-texte, var(--na-ecrit));
+  opacity: 0;
+  transition: opacity .15s;
+  pointer-events: none;
+}
+.rig-na--cadran .na-plaque--lit .na-lecture { opacity: 1; }
+.rig-na--cadran .na-plaque--lit > strong { opacity: 0; }
+.rig-na--cadran .na-anneau {
+  position: absolute;
+  left: calc(var(--na-cx) - var(--na-taille)/2);
+  top: calc(var(--na-cy) - var(--na-taille)/2);
+  width: var(--na-taille);
+  height: var(--na-taille);
+  display: grid;
+  grid-template: 100%/100%;
+  place-items: center;
+}
+.rig-na--cadran .na-anneau > *,
+.rig-na--cadran .na-anneau::before {
+  grid-area: 1/1;
+}
+.rig-na--cadran .na-penche .na-anneau { transform: translateZ(calc(var(--na-u) * 1.5)); }
+.rig-na--cadran .na-penche .na-cote { transform: translateZ(calc(var(--na-u) * .7)); }
+.rig-na--cadran .na-tour { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rig-na--cadran .na-zone { fill: transparent; pointer-events: all; cursor: pointer; }
+.rig-na--cadran .na-tour :not(.na-zone) { pointer-events: none; }
+.rig-na--cadran .na-cote {
+  position: absolute;
+  left: calc(var(--na-u) * 9.15);
+  right: calc(var(--na-u) * .75);
+  top: calc(var(--na-u) * 2.75);
+  bottom: calc(var(--na-u) * .85);
+  display: grid;
+  align-content: center;
+  gap: calc(var(--na-u) * .5);
+}
+.rig-na--cadran .na-carte--info .na-cote,
+.rig-na--cadran .na-cartes:is([data-cartes="4"], [data-cartes="7"], [data-cartes="8"]) .na-carte--ecran .na-cote {
+  left: calc(var(--na-u) * 8.65);
+  top: calc(var(--na-u) * 3.9);
+}
+.rig-na--cadran .na-cote small { font-size: calc(var(--na-u) * 1.04); color: var(--na-ecrit-second); }
+.rig-na--cadran .na-etat {
+  display: grid;
+  grid-template-columns: calc(var(--na-u) * .32) 1fr;
+  gap: 0 calc(var(--na-u) * .55);
+  font-size: calc(var(--na-u) * .98);
+  line-height: 1.12;
+  white-space: nowrap;
+  color: var(--na-ecrit-second);
+}
+.rig-na--cadran .na-etat i {
+  grid-row: 1/3;
+  width: calc(var(--na-u) * .32);
+  height: 100%;
+  border-radius: calc(var(--na-u) * 9);
+}
+.rig-na--cadran .na-etat b { font-size: calc(var(--na-u) * 1.36); line-height: 1; color: var(--na-ecrit); }
+.rig-na--cadran .na-nombre {
+  position: relative;
+  font: 640 calc(var(--na-u) * 2.5)/1 "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -.04em;
+}
+.rig-na--cadran .na-nombre.na-nombre--long { font-size: calc(var(--na-u) * 1.45); letter-spacing: -.03em; }
+.rig-na--cadran .na-signe { position: relative; color: var(--na-signe, var(--na-domaine-texte)); }
+.rig-na--cadran .na-signe svg { width: calc(var(--na-u) * 2.6); height: calc(var(--na-u) * 2.6); }
+.rig-na--cadran .na-metal { stroke: url(#na-metal); }
+.rig-na--cadran .na-part { transition: opacity .16s, transform .2s; }
+.rig-na--cadran .na-email {
+  fill: color-mix(in srgb, var(--na-c), var(--na-nuance-vers, #000) var(--na-nuance, 0%));
+}
+.rig-na--cadran .na-brillant { fill: url(#na-brillant); }
+.rig-na--cadran .na-reste { fill: var(--na-vide, var(--na-filet)); }
+.rig-na--cadran .na-tenu { --na-c: #1fa971; --na-c-texte: #1fa971; }
+.rig-na--cadran .na-accent { --na-c: var(--na-accent); --na-c-texte: var(--na-accent-texte); }
+.rig-na--cadran .na-domaine { --na-c: var(--na-domaine); }
+.rig-na--cadran button.na-carte:hover .na-plaque { filter: brightness(1.04); }
+.rig-na--cadran .na-part { animation: na-naitre .5s backwards; }
+.rig-na--cadran .na-part:nth-of-type(2) { animation-delay: .08s; }
+.rig-na--cadran .na-part:nth-of-type(3) { animation-delay: .16s; }
+.rig-na--cadran .na-part:nth-of-type(4) { animation-delay: .24s; }
+@keyframes na-naitre { from { opacity: 0; transform: scale(.8); } }
+.rig-na--cadran:is(.rig-na--gravure, .rig-na--eclipse) .na-carte {
+  --na-relancer: var(--na-relancer-creux);
+  --na-reprendre: var(--na-reprendre-creux);
+  --na-traiter: var(--na-traiter-creux);
+  --na-relancer-texte: var(--na-relancer-creux);
+  --na-reprendre-texte: var(--na-reprendre-creux);
+  --na-traiter-texte: var(--na-traiter-creux);
+  --na-accent: var(--na-metal-3);
+  --na-accent-texte: var(--na-metal-3);
+  --na-domaine: var(--na-metal-3) !important;
+  --na-domaine-texte: var(--na-metal-3) !important;
+  --na-ecrit: #fff;
+  --na-ecrit-second: rgba(255, 255, 255, .8);
+}
+.rig-na--cadran:is(.rig-na--gravure, .rig-na--eclipse) .na-carte.na-carte--presse {
+  --na-domaine: var(--na-relancer-creux) !important;
+  --na-domaine-texte: var(--na-relancer-creux) !important;
+}
+.rig-na--cadran,
+.rig-na--billet {
+  --na-feuille: linear-gradient(115deg, var(--na-metal-1) 0%, var(--na-metal-3) 18%, var(--na-metal-2) 34%, var(--na-metal-3) 50%, var(--na-metal-1) 66%, var(--na-metal-3) 82%, var(--na-metal-2) 100%);
+}
+/* ---------- 1. La gravure : un titre au metal, l'anneau au coeur de la rosace ---------- */
+.rig-na--gravure .na-plaque {
+  background: radial-gradient(95% 120% at 30% 58%, var(--na-creux-1), var(--na-creux-2) 78%);
+  box-shadow: 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2) rgba(var(--na-ombre), .3);
+}
+.rig-na--gravure .na-rosace {
+  left: calc(var(--na-cx) - var(--na-taille) * 1.1);
+  top: calc(var(--na-cy) - var(--na-taille) * 1.1);
+  width: calc(var(--na-taille) * 2.2);
+  height: calc(var(--na-taille) * 2.2);
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/260% 100%;
+  mask-size: 100% 100%;
+  opacity: .95;
+  transform: rotate(calc(var(--na-x) * 14deg));
+  transition: transform .5s;
+}
+.rig-na--gravure .na-voile-gravure {
+  inset: 0;
+  background: linear-gradient(90deg, transparent calc(var(--na-cx) + var(--na-taille) * .36), color-mix(in srgb, var(--na-creux-2) 92%, transparent) calc(var(--na-cx) + var(--na-taille) * .58)), linear-gradient(var(--na-creux-2) 8%, transparent 30%);
+}
+.rig-na--gravure .na-cadre {
+  inset: calc(var(--na-u) * .42);
+  border-radius: calc(var(--na-u) * .85);
+  padding: calc(var(--na-u) * .09);
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/260% 100%;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: .8;
+}
+.rig-na--gravure .na-nombre {
+  font: 400 calc(var(--na-u) * 2.75)/1 "Segoe UI Variable Display Semilight", "Segoe UI Semilight", "Segoe UI", sans-serif;
+  padding: 0 calc(var(--na-u) * .15);
+  color: transparent;
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/300% 100%;
+  background-clip: text;
+}
+.rig-na--gravure .na-nombre.na-nombre--long { font-size: calc(var(--na-u) * 1.6); }
+.rig-na--gravure .na-anneau::before {
+  content: "";
+  width: 60%;
+  height: 60%;
+  border-radius: 50%;
+  background: radial-gradient(var(--na-creux-2) 55%, color-mix(in srgb, var(--na-creux-2) 60%, transparent));
+}
+.rig-na--gravure .na-carte { --na-vide: rgba(255, 255, 255, .1); --na-nuance-vers: var(--na-creux-2); }
+.rig-na--gravure .na-tour:has(.na-lu) .na-part:not(.na-lu) { opacity: .22; }
+.rig-na--gravure .na-part.na-lu { transform: scale(1.07); }
+.rig-na--gravure .na-part.na-lu .na-email { stroke: url(#na-metal); stroke-width: .7; }
+.rig-na--gravure .na-plaque > strong svg { color: var(--na-metal-3); }
+/* ---------- 2. L'horloge : un cadran de montre sur metal brosse ---------- */
+.rig-na--horloge .na-plaque {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .5), transparent 45%), color-mix(in srgb, var(--na-surface) 90%, var(--na-metal-1));
+  box-shadow: inset 0 calc(var(--na-u) * .1) 0 rgba(255, 255, 255, .8), inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-1) 60%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2) rgba(var(--na-ombre), .24);
+}
+.rig-na--horloge .na-fond {
+  background: repeating-linear-gradient(112deg, rgba(var(--na-ombre), 0) 0, rgba(var(--na-ombre), .075) calc(var(--na-u) * 1.5), rgba(255, 255, 255, .55) calc(var(--na-u) * 1.62), rgba(var(--na-ombre), 0) calc(var(--na-u) * 2.5));
+}
+.rig-na--nuit.rig-na--horloge .na-plaque {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .12), transparent 45%), var(--na-surface);
+  box-shadow: inset 0 calc(var(--na-u) * .1) 0 rgba(255, 255, 255, .28), inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 45%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2) rgba(0, 0, 0, .45);
+}
+.rig-na--nuit.rig-na--horloge .na-fond {
+  background: repeating-linear-gradient(112deg, rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, .055) calc(var(--na-u) * 1.5), rgba(0, 0, 0, .22) calc(var(--na-u) * 1.62), rgba(255, 255, 255, 0) calc(var(--na-u) * 2.5));
+}
+.rig-na--horloge .na-carte { --na-vide: rgba(255, 255, 255, .13); --na-nuance-vers: #000; }
+.rig-na--horloge .na-anneau {
+  filter: drop-shadow(0 calc(var(--na-u) * .35) calc(var(--na-u) * .5) rgba(var(--na-ombre), .42));
+}
+.rig-na--horloge .na-anneau::before {
+  content: "";
+  position: absolute;
+  inset: 7.5%;
+  border-radius: 50%;
+  background: conic-gradient(from calc(var(--na-x) * 110deg), rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 34deg 92deg, rgba(255, 255, 255, .2) 128deg, rgba(255, 255, 255, 0) 160deg 190deg, rgba(255, 255, 255, .34) 222deg, rgba(255, 255, 255, 0) 262deg 300deg, rgba(255, 255, 255, .42)), repeating-conic-gradient(rgba(255, 255, 255, .07) 0 .7deg, transparent .9deg 2.3deg), radial-gradient(var(--na-corps-1), var(--na-corps-2) 92%);
+}
+.rig-na--horloge .na-lunette { stroke: url(#na-metal); }
+.rig-na--horloge .na-rehaut { stroke: rgba(0, 0, 0, .45); }
+.rig-na--horloge .na-repere {
+  transform: rotate(var(--na-angle));
+  transition: transform .55s cubic-bezier(.3, 1.5, .4, 1);
+}
+.rig-na--horloge .na-repere path { fill: url(#na-metal); stroke: rgba(0, 0, 0, .35); stroke-width: .2; }
+.rig-na--horloge .na-part :is(.na-email) { --na-c: var(--na-c-creux); }
+.rig-na--horloge .na-relancer { --na-c-creux: var(--na-relancer-creux); }
+.rig-na--horloge .na-reprendre { --na-c-creux: var(--na-reprendre-creux); }
+.rig-na--horloge .na-traiter { --na-c-creux: var(--na-traiter-creux); }
+.rig-na--horloge .na-tenu { --na-c-creux: #37c98c; }
+.rig-na--horloge .na-accent { --na-c-creux: var(--na-metal-3); }
+.rig-na--horloge .na-etat.na-relancer i { background: var(--na-relancer); }
+.rig-na--horloge .na-anneau::after {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 30% -8%, rgba(255, 255, 255, .2) 42%, transparent 43%);
+}
+.rig-na--horloge .na-nombre {
+  font: 500 calc(var(--na-u) * 2.35)/1 "Sitka Display", "Sitka Banner", Cambria, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #fff;
+  margin-top: calc(var(--na-u) * .1);
+}
+.rig-na--horloge .na-nombre.na-nombre--long { font-size: calc(var(--na-u) * 1.4); }
+.rig-na--horloge .na-signe { color: var(--na-metal-2); }
+.rig-na--horloge .na-signe svg { width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); }
+.rig-na--horloge .na-tour:has(.na-lu) .na-part:not(.na-lu) { opacity: .3; }
+.rig-na--horloge .na-objectif { stroke: #fff; stroke-width: .8; }
+/* ---------- 3. Les pierres : un anneau serti ---------- */
+.rig-na--pierres .na-plaque {
+  background: radial-gradient(80% 90% at 22% 12%, #fff, transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-1) 45%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(var(--na-ombre), .22);
+}
+.rig-na--nuit.rig-na--pierres .na-plaque {
+  background: radial-gradient(90% 100% at 25% 20%, color-mix(in srgb, var(--na-corps-1) 80%, #fff 6%), var(--na-corps-2) 85%);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 40%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
+}
+.rig-na--pierres .na-reflet {
+  left: calc(var(--na-cx) - var(--na-taille) * .5);
+  top: calc(var(--na-cy) - var(--na-taille) * .36);
+  width: calc(var(--na-taille) * 1.16);
+  height: calc(var(--na-taille) * 1.05);
+  border-radius: 50%;
+  background: var(--na-tournant);
+  filter: blur(calc(var(--na-u) * 1.1)) saturate(1.4);
+  opacity: .46;
+  mask: radial-gradient(closest-side, transparent 45%, #000 62%, #000 72%, transparent);
+}
+.rig-na--pierres .na-carte--ecran:not(:has(.na-zone)) .na-reflet,
+.rig-na--pierres .na-carte--info .na-reflet {
+  opacity: .2;
+}
+.rig-na--pierres .na-lunette { stroke: url(#na-metal); }
+.rig-na--pierres .na-gorge { stroke: color-mix(in srgb, var(--na-metal-1) 62%, #000); }
+.rig-na--pierres .na-griffe {
+  fill: var(--na-metal-2);
+  stroke: color-mix(in srgb, var(--na-metal-1) 60%, #000);
+  stroke-width: .12;
+}
+.rig-na--pierres .na-anneau {
+  filter: drop-shadow(0 calc(var(--na-u) * .22) calc(var(--na-u) * .3) rgba(var(--na-ombre), .4));
+}
+.rig-na--pierres .na-diamant { --na-c: #dfe6f2; }
+.rig-na--pierres .na-pierre { fill: color-mix(in srgb, var(--na-c), #000 calc(4% + var(--na-nuance, 0%))); }
+.rig-na--pierres .na-diamant .na-facette--f5,
+.rig-na--pierres .na-diamant .na-facette--f6 {
+  fill: #5a6a8c;
+}
+.rig-na--pierres .na-facette--f1 { fill: #fff; fill-opacity: .92; }
+.rig-na--pierres .na-facette--f2 { fill: #fff; fill-opacity: .56; }
+.rig-na--pierres .na-facette--f3 { fill: #fff; fill-opacity: .32; }
+.rig-na--pierres .na-facette--f4 { fill: #fff; fill-opacity: .12; }
+.rig-na--pierres .na-facette--f5 { fill: #000; fill-opacity: .13; }
+.rig-na--pierres .na-facette--f6 { fill: #000; fill-opacity: .34; }
+.rig-na--pierres .na-eclat { fill: #fff; animation: na-luire 4.6s var(--na-retard) infinite; }
+@keyframes na-luire { 0%, 70%, 100% { opacity: 0; } 80% { opacity: 1; } 88% { opacity: .5; } }
+.rig-na--pierres .na-tour:has(.na-lu) .na-part:not(.na-lu) { opacity: .34; }
+.rig-na--pierres .na-part.na-lu { transform: scale(1.09); filter: brightness(1.18) saturate(1.15); }
+.rig-na--pierres .na-nombre { font-weight: 620; font-size: calc(var(--na-u) * 2.4); }
+/* ---------- 4. L'eclipse : un disque noir et sa couronne ---------- */
+.rig-na--eclipse .na-plaque {
+  background: radial-gradient(110% 130% at var(--na-cx) var(--na-cy), color-mix(in srgb, var(--na-creux-1) 55%, #000), #050507 72%);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .08) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(var(--na-ombre), .34);
+}
+.rig-na--eclipse .na-etoiles { inset: 0; background-size: 150% 150%; }
+.rig-na--eclipse .na-halo,
+.rig-na--eclipse .na-rayons {
+  left: calc(var(--na-cx) - var(--na-taille) * 1.15);
+  top: calc(var(--na-cy) - var(--na-taille) * 1.15);
+  width: calc(var(--na-taille) * 2.3);
+  height: calc(var(--na-taille) * 2.3);
+  border-radius: 50%;
+  background: var(--na-tournant);
+}
+.rig-na--eclipse .na-halo {
+  filter: blur(calc(var(--na-u) * .55)) saturate(1.25);
+  opacity: .75;
+  mask: radial-gradient(closest-side, transparent 25%, #000 31%, rgba(0, 0, 0, .34) 44%, transparent 78%);
+}
+.rig-na--eclipse .na-rayons {
+  filter: blur(calc(var(--na-u) * .05)) brightness(1.25);
+  opacity: .9;
+  mask: var(--na-rayons) intersect, radial-gradient(closest-side, transparent 29%, #000 31%, rgba(0, 0, 0, .4) 50%, transparent 92%);
+  transition: opacity .25s;
+}
+.rig-na--eclipse .na-fond::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 54%, rgba(5, 5, 7, .72) 74%), linear-gradient(rgba(5, 5, 7, .7) 10%, transparent 30%);
+}
+.rig-na--eclipse .na-disque { fill: #030304; }
+.rig-na--eclipse .na-carte {
+  --na-vide: rgba(255, 255, 255, .22);
+  --na-domaine: color-mix(in srgb, var(--na-metal-3) 80%, #fff) !important;
+}
+.rig-na--eclipse .na-filament { fill: #fff; fill-opacity: .9; }
+.rig-na--eclipse .na-cercle-domaine { stroke: var(--na-domaine); }
+.rig-na--eclipse .na-etoile-objectif { fill: #fff; }
+.rig-na--eclipse .na-flamme { opacity: .3; transition: opacity .2s, transform .3s; }
+.rig-na--eclipse .na-flamme path { fill: var(--na-c); }
+.rig-na--eclipse .na-tour:has(.na-lu) .na-flamme { opacity: .04; }
+.rig-na--eclipse .na-tour .na-flamme.na-lu { opacity: 1 !important; transform: scale(1.1); }
+.rig-na--eclipse .na-tour:has(.na-lu) .na-part:not(.na-lu) { opacity: .3; }
+.rig-na--eclipse .na-plaque--lit .na-rayons { opacity: .28; }
+.rig-na--eclipse .na-plaque--lit .na-halo { opacity: .3; }
+.rig-na--eclipse .na-nombre {
+  font: 300 calc(var(--na-u) * 2.75)/1 "Segoe UI Variable Display Light", "Segoe UI Light", "Segoe UI", sans-serif;
+  color: #fff;
+  text-shadow: 0 0 calc(var(--na-u) * .9) rgba(255, 255, 255, .35);
+}
+.rig-na--eclipse .na-nombre.na-nombre--long { font-size: calc(var(--na-u) * 1.55); }
+.rig-na--eclipse .na-plaque > strong svg { color: var(--na-metal-3); }
+/* ---------- 5. L'hologramme : un film irise ---------- */
+.rig-na--hologramme .na-plaque {
+  background: #f5f3fb;
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .11) rgba(255, 255, 255, .95), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(var(--na-ombre), .24);
+}
+.rig-na--hologramme .na-carte {
+  --na-film: #ffb0ea 0%, #ffd3a6 7%, #f0ffae 14%, #a6ffdc 21%, #a2d2ff 28%, #cfaaff 35%, #ffb0ea 42%;
+}
+.rig-na--nuit.rig-na--hologramme .na-carte {
+  --na-film: #5c1466 0%, #34208c 7%, #123f8f 14%, #085c72 21%, #0b5a48 26%, #2a2f8f 33%, #5c1466 42%;
+}
+.rig-na--hologramme .na-film {
+  inset: -30%;
+  background: repeating-linear-gradient(calc(98deg + var(--na-x) * 46deg), var(--na-film));
+  background-size: 200% 200%;
+  background-position: calc((var(--na-x) + var(--na-decale)) * 100%) calc((var(--na-y) + var(--na-decale) * .6) * 100%);
+  transition: background-position .3s;
+}
+.rig-na--hologramme .na-trame {
+  inset: 0;
+  mix-blend-mode: soft-light;
+  background: repeating-radial-gradient(circle at var(--na-cx) var(--na-cy), rgba(255, 255, 255, .95) 0 calc(var(--na-u) * .07), rgba(60, 30, 120, .28) calc(var(--na-u) * .2), rgba(255, 255, 255, 0) calc(var(--na-u) * .34) calc(var(--na-u) * .46)), repeating-conic-gradient(from calc(var(--na-x) * 20deg) at var(--na-cx) var(--na-cy), rgba(255, 255, 255, .75) 0 .8deg, rgba(60, 30, 120, .14) 2.4deg, transparent 4deg 6deg);
+}
+.rig-na--hologramme .na-lueur {
+  inset: 0;
+  background: radial-gradient(circle at calc(var(--na-x) * 100%) calc(var(--na-y) * 100%), rgba(255, 255, 255, .78), transparent 46%), linear-gradient(90deg, transparent 48%, rgba(255, 255, 255, .5) 76%), linear-gradient(color-mix(in srgb, var(--na-accent) 15%, transparent), color-mix(in srgb, var(--na-accent) 15%, transparent));
+}
+.rig-na--nuit.rig-na--hologramme .na-plaque {
+  background: #0d0c18;
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .11) rgba(255, 255, 255, .3), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .5);
+}
+.rig-na--nuit.rig-na--hologramme .na-lueur {
+  background: radial-gradient(circle at calc(var(--na-x) * 100%) calc(var(--na-y) * 100%), rgba(255, 255, 255, .24), transparent 46%), linear-gradient(90deg, transparent 46%, rgba(8, 8, 24, .45) 76%);
+}
+.rig-na--nuit.rig-na--hologramme .na-trame { opacity: .55; }
+.rig-na--hologramme .na-lecture {
+  color: color-mix(in srgb, var(--na-c-texte, var(--na-texte)) 70%, var(--na-texte));
+}
+.rig-na--hologramme .na-base { stroke: rgba(255, 255, 255, .86); }
+.rig-na--nuit.rig-na--hologramme .na-base { stroke: rgba(10, 8, 24, .72); }
+.rig-na--hologramme .na-carte {
+  --na-vide: color-mix(in srgb, var(--na-texte) 14%, transparent);
+  --na-nuance-vers: #fff;
+  --na-ecrit-second: color-mix(in srgb, var(--na-texte) 84%, transparent);
+}
+.rig-na--nuit.rig-na--hologramme .na-carte { --na-nuance-vers: #0d0c18; }
+.rig-na--hologramme .na-verni { fill: #fff; fill-opacity: .5; }
+.rig-na--hologramme .na-anneau {
+  filter: drop-shadow(0 calc(var(--na-u) * .25) calc(var(--na-u) * .4) rgba(50, 30, 110, .28));
+}
+.rig-na--hologramme .na-grain { fill: color-mix(in srgb, var(--na-domaine-texte) 82%, #fff); }
+.rig-na--hologramme .na-grain.na-grain--court { fill-opacity: .5; }
+.rig-na--hologramme .na-objectif { stroke: var(--na-texte); stroke-width: 1.1; }
+.rig-na--hologramme .na-tour:has(.na-lu) .na-part:not(.na-lu) .na-email {
+  fill: color-mix(in srgb, var(--na-texte) 26%, var(--na-surface));
+}
+.rig-na--hologramme .na-part.na-lu { transform: scale(1.08); }
+.rig-na--hologramme .na-email { transition: fill .18s; }
+.rig-na--hologramme .na-nombre { font-weight: 760; font-size: calc(var(--na-u) * 2.5); letter-spacing: -.06em; }
+.rig-na--hologramme .na-anneau::before {
+  content: "";
+  width: 56%;
+  height: 56%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .66);
+}
+.rig-na--nuit.rig-na--hologramme .na-anneau::before { background: rgba(10, 8, 24, .6); }
+/* ---------- 6. Le vitrail : une rosace de verre plombe ---------- */
+.rig-na--vitrail .na-carte {
+  --na-plomb: color-mix(in srgb, var(--na-texte) 80%, #000);
+  --na-bandeau: calc(var(--na-u) * 2.85);
+  --na-cx: calc(var(--na-u) * 4.75);
+  --na-cy: calc(var(--na-bandeau) + (calc(var(--na-u) * 11.7) - var(--na-bandeau))/2);
+  --na-taille: calc(var(--na-u) * 8.35);
+  --na-verre: color-mix(in srgb, var(--na-metal-3) 20%, #fff);
+}
+.rig-na--nuit.rig-na--vitrail .na-carte {
+  --na-plomb: #05060e;
+  --na-verre: color-mix(in srgb, var(--na-corps-1) 72%, var(--na-metal-3) 12%);
+}
+.rig-na--vitrail .na-carte.na-carte--info,
+.rig-na--vitrail .na-cartes:is([data-cartes="4"], [data-cartes="7"], [data-cartes="8"]) .na-carte--ecran {
+  --na-bandeau: calc(var(--na-u) * 3.95);
+  --na-cx: calc(var(--na-u) * 4.2);
+  --na-cy: calc(var(--na-bandeau) + (calc(var(--na-u) * 11.7) - var(--na-bandeau))/2);
+  --na-taille: calc(var(--na-u) * 7.35);
+}
+.rig-na--vitrail .na-carte::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 16%;
+  bottom: calc(var(--na-u) * -.7);
+  height: calc(var(--na-u) * 3.4);
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--na-relancer), var(--na-reprendre), var(--na-accent), var(--na-traiter));
+  filter: blur(calc(var(--na-u) * 1));
+  opacity: .4;
+}
+.rig-na--vitrail .na-plaque {
+  background: var(--na-plomb);
+  border-radius: calc(var(--na-u) * .8);
+  box-shadow: 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .24);
+}
+.rig-na--vitrail .na-rose {
+  left: calc(var(--na-u) * .32);
+  top: var(--na-bandeau);
+  width: calc((var(--na-cx) - calc(var(--na-u) * .32)) * 2);
+  bottom: calc(var(--na-u) * .32);
+  overflow: hidden;
+  border-radius: 0 0 0 calc(var(--na-u) * .5);
+  background: var(--na-plomb);
+}
+.rig-na--vitrail .na-rose svg {
+  position: absolute;
+  left: calc(50% - var(--na-taille));
+  top: calc(50% - var(--na-taille));
+  width: calc(var(--na-taille) * 2);
+  height: calc(var(--na-taille) * 2);
+}
+.rig-na--vitrail .na-vitre-fond { stroke: var(--na-plomb); stroke-width: 1.15; }
+.rig-na--vitrail .na-bandeau {
+  background: linear-gradient(120deg, rgba(255, 255, 255, .55), transparent 40%, rgba(255, 255, 255, .3) 70%, transparent), var(--na-verre);
+}
+.rig-na--nuit.rig-na--vitrail .na-bandeau {
+  background: linear-gradient(120deg, rgba(255, 255, 255, .14), transparent 40%, rgba(255, 255, 255, .08) 70%, transparent), var(--na-verre);
+}
+.rig-na--vitrail .na-bandeau {
+  left: calc(var(--na-u) * .32);
+  right: calc(var(--na-u) * .32);
+  top: calc(var(--na-u) * .32);
+  height: calc(var(--na-bandeau) - calc(var(--na-u) * .6));
+  border-radius: calc(var(--na-u) * .5) calc(var(--na-u) * .5) 0 0;
+}
+.rig-na--vitrail .na-jour {
+  inset: calc(var(--na-u) * .32);
+  z-index: 2;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(circle at calc(var(--na-x) * 100%) calc(var(--na-y) * 100%), rgba(255, 255, 255, .9), rgba(255, 240, 200, .4) 28%, transparent 58%);
+}
+.rig-na--vitrail .na-cote {
+  left: calc(var(--na-cx) * 2 - calc(var(--na-u) * .04)) !important;
+  right: calc(var(--na-u) * .32);
+  top: var(--na-bandeau) !important;
+  bottom: calc(var(--na-u) * .32);
+  gap: calc(var(--na-u) * .28);
+  align-content: stretch;
+  grid-auto-rows: 1fr;
+}
+.rig-na--vitrail .na-cote > * {
+  display: grid;
+  align-content: center;
+  padding: 0 calc(var(--na-u) * .4) 0 calc(var(--na-u) * .7);
+  min-height: 0;
+  background: linear-gradient(120deg, rgba(255, 255, 255, .5), transparent 55%), color-mix(in srgb, var(--na-c, var(--na-metal-3)) 20%, var(--na-verre-fond, #fff));
+}
+.rig-na--nuit.rig-na--vitrail .na-cote > * {
+  --na-verre-fond: #12142a;
+  background: linear-gradient(120deg, rgba(255, 255, 255, .12), transparent 55%), color-mix(in srgb, var(--na-c, var(--na-metal-3)) 24%, var(--na-verre-fond));
+}
+.rig-na--vitrail .na-cote > :last-child { border-radius: 0 0 calc(var(--na-u) * .5) 0; }
+.rig-na--vitrail .na-cote .na-etat { grid-template-columns: 1fr; }
+.rig-na--vitrail .na-etat i { display: none; }
+.rig-na--vitrail .na-cote small { color: var(--na-ecrit); }
+.rig-na--vitrail .na-cote > small { padding-left: calc(var(--na-u) * .55); font-size: calc(var(--na-u) * .95); }
+.rig-na--vitrail .na-etat { color: var(--na-ecrit); font-size: calc(var(--na-u) * .96); line-height: 1.08; }
+.rig-na--vitrail .na-etat b { font-size: calc(var(--na-u) * 1.3); }
+.rig-na--vitrail .na-plaque > strong,
+.rig-na--vitrail .na-lecture {
+  top: calc(var(--na-u) * .82);
+}
+.rig-na--vitrail .na-plomb-fond { fill: var(--na-plomb); }
+.rig-na--vitrail .na-oculus { fill: var(--na-verre); }
+.rig-na--vitrail .na-vitre {
+  fill: color-mix(in srgb, var(--na-c), var(--na-vers) var(--na-melange));
+  stroke: var(--na-plomb);
+  stroke-width: .62;
+  transition: fill .2s;
+}
+.rig-na--vitrail .na-verre-clair { --na-c: color-mix(in srgb, var(--na-metal-3) 26%, #fff); }
+.rig-na--nuit.rig-na--vitrail .na-verre-clair { --na-c: #2a2f52; }
+.rig-na--vitrail .na-plomb { stroke: var(--na-plomb); stroke-width: 1.5; }
+.rig-na--vitrail .na-objectif { stroke: var(--na-plomb); stroke-width: 1.8; }
+.rig-na--vitrail .na-tour:has(.na-lu) .na-part:not(.na-lu) { opacity: .3; }
+.rig-na--vitrail .na-part.na-lu .na-vitre {
+  fill: color-mix(in srgb, var(--na-c), #fff calc(var(--na-melange) * .9));
+}
+.rig-na--vitrail .na-part.na-lu { filter: drop-shadow(0 0 1.4px var(--na-c)); }
+.rig-na--vitrail .na-nombre { font-weight: 700; font-size: calc(var(--na-u) * 2.3); }
+.rig-na--vitrail .na-signe svg { width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); }
+/* ---------- Ce qui presse, et la carte principale d'un groupe ---------- */
+.rig-na--cadran .na-carte--presse .na-cadre { box-shadow: inset 0 0 0 calc(var(--na-u) * .2) var(--na-relancer); }
+.rig-na--cadran .na-carte--principale .na-cadre {
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .2) var(--na-metal-3);
+}
+.rig-na--gravure :is(.na-carte--presse, .na-carte--principale) .na-cadre {
+  mask: none;
+  background: none;
+  border-radius: calc(var(--na-u) * .85);
+}
+/* ---------- 7. Le billet : la carte du theme petale, gravee, qui se retourne ---------- */
+.rig-na.rig-na--billet {
+  --na-feuille: linear-gradient(115deg, var(--na-metal-1) 0%, var(--na-metal-3) 18%, var(--na-metal-2) 34%, var(--na-metal-3) 50%, var(--na-metal-1) 66%, var(--na-metal-3) 82%, var(--na-metal-2) 100%);
+}
+.rig-na--billet .na-carte { perspective: calc(var(--na-u) * 60); --na-x: .35; --na-rx: 0deg; --na-ry: 0deg; }
+.rig-na--billet .na-retournable {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--na-rx)) rotateY(var(--na-ry));
+  transition: transform .55s cubic-bezier(.3, .8, .3, 1);
+}
+.rig-na--billet .na-penche .na-retournable { transition-duration: .12s; }
+.rig-na--billet .na-carte--au-dos .na-retournable {
+  transform: rotateX(var(--na-rx)) rotateY(calc(180deg + var(--na-ry)));
+}
+.rig-na--billet .na-recto,
+.rig-na--billet .na-verso {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  overflow: hidden;
+  border-radius: calc(var(--na-u) * 1.1);
+  color: #fff;
+  background: radial-gradient(120% 130% at 84% 70%, var(--na-corps-1), var(--na-corps-2) 78%);
+  box-shadow: 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2) rgba(var(--na-ombre), .3);
+}
+.rig-na--billet .na-verso { transform: rotateY(180deg); }
+.rig-na--billet .na-carte--au-dos .na-recto,
+.rig-na--billet .na-carte:not(.na-carte--au-dos) .na-verso {
+  pointer-events: none;
+}
+.rig-na--billet .na-recto::after,
+.rig-na--billet .na-verso::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--na-u) * .42);
+  border-radius: calc(var(--na-u) * .75);
+  padding: calc(var(--na-u) * .09);
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/260% 100%;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: .75;
+  pointer-events: none;
+}
+.rig-na--billet .na-fleur {
+  position: absolute;
+  right: calc(var(--na-u) * -3.6);
+  top: calc(var(--na-u) * -1.1);
+  width: calc(var(--na-u) * 13.6);
+  height: calc(var(--na-u) * 13.6);
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/260% 100%;
+  mask-size: 100% 100%;
+  opacity: .9;
+}
+.rig-na--billet .na-recto::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, var(--na-corps-2) 26%, transparent 70%);
+  opacity: .86;
+}
+.rig-na--billet .na-recto > :not(.na-fleur) { z-index: 2; }
+.rig-na--billet .na-recto .na-dessin {
+  position: absolute;
+  right: calc(var(--na-u) * 1.35);
+  top: calc(var(--na-u) * 3.85);
+  width: calc(var(--na-u) * 3.7);
+  height: calc(var(--na-u) * 3.7);
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/260% 100%;
+  mask-size: 100% 100%;
+}
+.rig-na--billet .na-recto strong {
+  position: absolute;
+  left: calc(var(--na-u) * 1.35);
+  top: calc(var(--na-u) * 1.3);
+  right: calc(var(--na-u) * 5.4);
+  font-size: calc(var(--na-u) * 1.3);
+  text-shadow: 0 0 calc(var(--na-u) * .5) var(--na-corps-2);
+}
+.rig-na--billet .na-recto .na-nombre {
+  position: absolute;
+  left: calc(var(--na-u) * 1.25);
+  bottom: calc(var(--na-u) * 2.75);
+  font: 350 calc(var(--na-u) * 4.3)/.9 "Segoe UI Variable Display Semilight", "Segoe UI Semilight", "Segoe UI", sans-serif;
+  letter-spacing: -.05em;
+  padding-right: calc(var(--na-u) * .2);
+  color: transparent;
+  background: var(--na-feuille) calc(var(--na-x) * 100%) 0/300% 100%;
+  background-clip: text;
+}
+.rig-na--billet .na-nombre.na-nombre--long { font-size: calc(var(--na-u) * 2.9); }
+.rig-na--billet .na-recto small {
+  position: absolute;
+  left: calc(var(--na-u) * 1.35);
+  bottom: calc(var(--na-u) * 1.25);
+  max-width: calc(var(--na-u) * 9.6);
+  color: rgba(255, 255, 255, .88);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--na-u) * .45);
+  text-shadow: 0 0 calc(var(--na-u) * .5) var(--na-corps-2);
+}
+.rig-na--billet .na-pastille {
+  width: calc(var(--na-u) * .65);
+  height: calc(var(--na-u) * .65);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--na-c) 66%, #fff);
+}
+.rig-na--billet .na-verso {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--na-u) * 1) calc(var(--na-u) * 1.3) calc(var(--na-u) * 1.05);
+}
+.rig-na--billet .na-carte--mesure .na-recto small { max-width: none; white-space: nowrap; }
+.rig-na--billet .na-verso__titre {
+  font-size: calc(var(--na-u) * 1.06);
+  font-weight: 640;
+  color: var(--na-metal-3);
+}
+.rig-na--billet .na-verso .na-lignes { margin-top: calc(var(--na-u) * .25); }
+.rig-na--billet .na-verso .na-ligne {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--na-u) * .45);
+  font-size: calc(var(--na-u) * .99);
+  line-height: 1.38;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .9);
+}
+.rig-na--billet .na-ligne span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.rig-na--billet .na-ligne i {
+  width: calc(var(--na-u) * .6);
+  height: calc(var(--na-u) * .6);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--na-c) 66%, #fff);
+}
+.rig-na--billet .na-ligne b { font-variant-numeric: tabular-nums; color: var(--na-metal-2); }
+.rig-na--billet button.na-ligne:hover { color: var(--na-metal-2); text-decoration: underline; }
+.rig-na--billet .na-verso p { font-size: calc(var(--na-u) * 1.12); margin-top: calc(var(--na-u) * .3); }
+.rig-na--billet .na-bouton {
+  margin-top: auto;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--na-u) * .5);
+  height: calc(var(--na-u) * 1.75);
+  padding: 0 calc(var(--na-u) * .8);
+  border-radius: calc(var(--na-u) * 9);
+  font-size: calc(var(--na-u) * 1.02);
+  font-weight: 640;
+  color: var(--na-corps-2);
+  background: linear-gradient(100deg, var(--na-metal-3), var(--na-metal-2));
+}
+.rig-na--billet .na-bouton:hover { filter: brightness(1.12); }
+.rig-na--billet .na-carte--presse .na-recto {
+  box-shadow: 0 0 0 calc(var(--na-u) * .2) var(--na-relancer), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2) rgba(var(--na-ombre), .3);
+}
+/* Un nombre a trois chiffres (146) reste dans son anneau, petit ou grand. */
+.na-page .na-nombre.na-nombre--trois { font-size: calc(var(--na-u) * 2); letter-spacing: -.06em; }
+.rig-na--cadran .na-carte:is(.na-carte--ecran, .na-carte--info) .na-nombre--trois { font-size: calc(var(--na-taille) * .21); }
+.rig-na--billet .na-nombre.na-nombre--trois { font-size: calc(var(--na-u) * 4); }
+/* Un nom long (une tache) s'ecrit plus petit ; la dentelle s'efface derriere sa seconde ligne. */
+.rig-na--cadran .na-carte--nom-long .na-plaque > strong { font-size: calc(var(--na-u) * 1.04); line-height: 1.14; }
+.rig-na--gravure .na-carte--info .na-voile-gravure {
+  background: linear-gradient(90deg, transparent calc(var(--na-cx) + var(--na-taille) * .36), color-mix(in srgb, var(--na-creux-2) 92%, transparent) calc(var(--na-cx) + var(--na-taille) * .58)), linear-gradient(var(--na-creux-2) 22%, transparent 40%);
+}
+.rig-na--billet .na-carte--nom-long .na-recto strong { font-size: calc(var(--na-u) * 1.12); }
+/* Une ou deux cartes : elles sont larges, leur texte aussi. */
+.rig-na--billet .na-cartes:is([data-cartes="1"], [data-cartes="2"]) .na-recto small { max-width: calc(100% - var(--na-u) * 13); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rig-na * { animation: none !important; }
+}

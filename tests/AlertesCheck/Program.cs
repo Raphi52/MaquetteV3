@@ -122,6 +122,12 @@ Exiger(a.All(x => !string.IsNullOrWhiteSpace(x.Cible)), "chaque alerte porte une
 Exiger(a.All(x => !string.IsNullOrWhiteSpace(x.LibelleCible)),
     "chaque destination est nommee en clair pour l'infobulle");
 
+// Un ecran generique : au menu, avec son descripteur (Pont/EcransGeneres/), qu'EcranGenere.tsx met en page. Les alertes y menent
+// depuis le 16/12/2026 (conv-2630) ; tests/NouvelAccueilCheck joue le clic.
+var menuAccueil = File.ReadAllText(Path.Combine(racine, "Pont/MenuAccueil.cs"));
+var descripteurs = string.Concat(Directory.GetFiles(Path.Combine(racine, "Pont/EcransGeneres"), "*.cs").Select(File.ReadAllText));
+bool EcranGenerique(string code) => menuAccueil.Contains($"\"{code}\"") && descripteurs.Contains($"\"{code}\"");
+
 foreach (var alerte in a)
 {
     if (alerte.Affaire is { Length: > 0 } numero)
@@ -159,7 +165,8 @@ foreach (var alerte in a)
     }
 
     // Une cible d'ecran doit etre aiguillee (web/src/plan/Aiguillage.tsx) ET figurer au
-    // catalogue, sinon le clic tomberait sur « ecran non maquette ».
+    // catalogue, sinon le clic tomberait sur « ecran non maquette ». Ou bien c'est un ecran generique du menu.
+    if (EcranGenerique(alerte.Cible)) continue;
     Exiger(aiguillage.Contains($"case '{alerte.Cible}':"),
         $"l'ecran de « {alerte.Id} » est aiguille ({alerte.Cible})");
     Exiger(Regex.IsMatch(vue, $@"new\(""{alerte.Cible}"",\s*"""),
@@ -505,7 +512,7 @@ Exiger(CatalogueAlertes.Types.All(t => !string.IsNullOrWhiteSpace(t.Cible)),
     "chaque type d'alerte mene a un ecran de traitement");
 Exiger(CatalogueAlertes.Types.All(t => t.Cible.StartsWith("PROC_")),
     "chaque cible est un code de procedure");
-Exiger(CatalogueAlertes.Types.All(t => vue.Contains("\"" + t.Cible + "\"")),
+Exiger(CatalogueAlertes.Types.All(t => vue.Contains("\"" + t.Cible + "\"") || EcranGenerique(t.Cible)),
     "chaque destination du catalogue existe reellement dans l'accueil");
 Exiger(CatalogueAlertes.Types.All(t => CatalogueAlertes.Categories.Contains(t.Categorie)),
     "chaque type appartient a une categorie connue");

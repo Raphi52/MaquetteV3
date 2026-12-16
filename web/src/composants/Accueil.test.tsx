@@ -235,13 +235,13 @@ describe('Accueil : l\'entete', () => {
     const { container, gestes } = rendre(vue)
     expect(container.querySelector('.rig-entete__action')!.className).toBe('rig-entete__action rig-entete__action--ouvert')
     const panneau = container.querySelector('.rig-tuiles-panneau')!
-    // Les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
-    expect(morceaux(panneau)).toEqual(['<label>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
+    // « Ancien accueil » (conv-2630) sous le theme, puis les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
+    expect(morceaux(panneau)).toEqual(['<label>', '<button>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
     expect([...panneau.querySelectorAll('.rig-disposition')].map((b) => b.className)).toEqual(['rig-disposition rig-disposition--actif', 'rig-disposition '])
-    expect([...panneau.querySelectorAll('.rig-bascule')].map((b) => b.className)).toEqual(['rig-bascule rig-bascule--actif', 'rig-bascule '])
+    expect([...panneau.querySelectorAll('.rig-bascule')].map((b) => b.className)).toEqual(['rig-bascule rig-bascule--actif', 'rig-bascule rig-bascule--actif', 'rig-bascule '])
     fireEvent.click(panneau.querySelector('.rig-tuiles-panneau__reset')!)
     fireEvent.click(panneau.querySelectorAll('.rig-disposition')[1]!)
-    fireEvent.click(panneau.querySelectorAll('.rig-bascule')[1]!)
+    fireEvent.click(panneau.querySelectorAll('.rig-bascule')[2]!)
     fireEvent.click(container.querySelector('.rig-voile-clic')!)
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
   })
@@ -263,7 +263,7 @@ describe('Accueil : l\'entete', () => {
     const { container, gestes } = rendre(vue)
     const champ = container.querySelector('.rig-tuiles-panneau')!.firstElementChild!
     expect(champ.className).toBe('rig-saisie-champ rig-tuiles-panneau__theme')
-    expect(champ.querySelector('.rig-saisie-champ__libelle')!.textContent).toBe('Theme')
+    expect(champ.querySelector('.rig-saisie-champ__libelle')!.textContent).toBe('Thème')
     const liste = champ.querySelector<HTMLSelectElement>('select#rig-choix-theme')!
     expect(liste.className).toBe('rig-saisie-champ__saisie')
     expect([...liste.options].map((o) => [o.value, o.textContent])).toEqual([['clair', 'Clair'], ['sombre', 'Sombre']])
@@ -335,7 +335,7 @@ describe('Accueil : la recherche', () => {
   it('la barre est la porte de la palette : un clic l\'ouvre, une frappe l\'ouvre avec la lettre tapee', () => {
     const { container, gestes } = rendre()
     const saisie = container.querySelector<HTMLInputElement>('.rig-recherche__saisie')!
-    expect(saisie.placeholder).toBe('Rechercher un SIREN, une societe, un dirigeant, un n° de demande…')
+    expect(saisie.placeholder).toBe('Rechercher un SIREN, une société, un dirigeant, un n° de demande…')
     // Le clic ne pose pas le curseur dans la barre : la saisie de la palette le prend.
     expect(fireEvent.mouseDown(saisie)).toBe(false)
     fireEvent.change(saisie, { target: { value: 't' } })

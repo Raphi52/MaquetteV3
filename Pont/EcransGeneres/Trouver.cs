@@ -253,7 +253,7 @@ public sealed class DomaineTrouver : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_BEN", Titre = "Rechercher un beneficiaire", Sujet = "bénéficiaires effectifs", Rang = 4,
+            Code = "PROC_BEN", Titre = "Rechercher un bénéficiaire", Sujet = "bénéficiaires effectifs", Rang = 4,
             Forme = FormeEcran.Consultation,
             // Lecteur : Serveur/Socle/EcransGeneres/LecteurRechercheBeneficiaires.cs (lot 6). Critères :
             // OPE_RESULTATS_BEN._BuildRequete (OPE_RESULTATS_BEN.cs:140-163) ; « Dossiers radiés » : oui pour les montrer.

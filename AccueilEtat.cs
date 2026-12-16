@@ -176,6 +176,13 @@ public sealed class AccueilEtat
     /// « metiers ») : le bouton de reinitialisation y revient.</summary>
     public string Disposition { get; set; } = "lateral";
 
+    /// <summary>
+    /// L'agent garde l'ANCIEN accueil (menu de gauche et grille de tuiles). Faux par defaut : le nouvel accueil en cartes
+    /// (Pont/NouvelAccueil.cs, 16/12/2026) est celui qu'on voit ; l'ancien reste entier, un interrupteur des reglages de
+    /// l'accueil le rend.
+    /// </summary>
+    public bool AncienAccueil { get; set; }
+
     public Dictionary<string, bool> Alertes { get; set; } = new();
 
     /// <summary>Les CATEGORIES d'alertes surveillees (« Arrivees », « DCA »...).
@@ -699,7 +706,7 @@ public sealed class AccueilEtat
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),
         nameof(Alertes), nameof(CategoriesAlertes), nameof(CategoriesRepliees), nameof(ReglagesAlertes),
-        nameof(AideVue), nameof(ValeursEditions),
+        nameof(AideVue), nameof(ValeursEditions), nameof(AncienAccueil),
     ];
 
     /// <summary>Ce qui recoit les preferences a chaque ecriture du fichier ; null sans serveur (rien ne part).</summary>

@@ -954,7 +954,7 @@ Exiger(entreeLot is not null && entreeLot.Titre.StartsWith("2 dossiers"),
 var denoIndividuelles = alertesLot
     .Where(x => x.Tache is { } t2 && t2.Code == "DENO")
     .ToArray();
-Exiger(denoIndividuelles.All(x => x.Detail.Contains("signale aujourd hui")),
+Exiger(denoIndividuelles.All(x => x.Detail.Contains("signalé aujourd'hui")),
     "aucune denomination de l ARRIERE ne reste en alerte individuelle : le lot les absorbe");
 Exiger(alertesLot.Any(x => x.Tache is { } t3 && (t3.Code == "DPER" || t3.Code == "DSTE")),
     "le changement de dirigeant reste dossier par dossier (saisie ligne par ligne)");

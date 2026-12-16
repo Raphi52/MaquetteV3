@@ -110,6 +110,37 @@ const DESSINS = {
   'ticket': `<path d='M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z'/><path d='M8 8h8'/><path d='M8 12h8'/><path d='M8 16h5'/>`,
   'personnes': PERSONNES + `<path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/>`,
 
+  // --- Les operations de la comptabilite et leurs ecrans, les familles du nouvel accueil (16/12/2026, conv-2630)
+  'presse-papier-liste': `<rect width='8' height='4' x='8' y='2' rx='1' ry='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M12 11h4'/><path d='M12 16h4'/><path d='M8 11h.01'/><path d='M8 16h.01'/>`,
+  'gomme': `<path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/>`,
+  'jumelles': `<path d='M10 10h4'/><path d='M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3'/><path d='M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2z'/><path d='M22 16H2'/><path d='M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2z'/><path d='M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3'/>`,
+  'double-coche': `<path d='M18 6 7 17l-5-5'/><path d='m22 10-7.5 7.5L13 16'/>`,
+  'sirene': `<path d='M7 18v-6a5 5 0 1 1 10 0v6'/><path d='M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z'/><path d='M21 12h1'/><path d='M18.5 4.5 18 5'/><path d='M2 12h1'/><path d='M12 2v1'/><path d='m4.929 4.929.707.707'/><path d='M12 12v6'/>`,
+  'boutique': `<path d='M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5'/><path d='M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244'/><path d='M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05'/>`,
+  'reprise': `<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/><path d='M12 7v5l4 2'/>`,
+  'tour': `<path d='M12 10h.01'/><path d='M12 14h.01'/><path d='M12 6h.01'/><path d='M16 10h.01'/><path d='M16 14h.01'/><path d='M16 6h.01'/><path d='M8 10h.01'/><path d='M8 14h.01'/><path d='M8 6h.01'/><path d='M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3'/><rect x='4' y='2' width='16' height='20' rx='2'/>`,
+  'personne-ronde': `<path d='M17.925 20.056a6 6 0 0 0-11.851.001'/><circle cx='12' cy='11' r='4'/><circle cx='12' cy='12' r='10'/>`,
+  'tirelire': `<path d='M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z'/><path d='M16 10h.01'/><path d='M2 8v1a2 2 0 0 0 2 2h1'/>`,
+  'liste': `<path d='M3 5h.01'/><path d='M3 12h.01'/><path d='M3 19h.01'/><path d='M8 5h13'/><path d='M8 12h13'/><path d='M8 19h13'/>`,
+  'etiquettes': `<path d='M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z'/><path d='M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193'/><circle cx='10.5' cy='6.5' r='.5' fill='currentColor'/>`,
+  'tendance': `<path d='M16 7h6v6'/><path d='m22 7-8.5 8.5-5-5L2 17'/>`,
+  'loupe': `<path d='m21 21-4.34-4.34'/><circle cx='11' cy='11' r='8'/>`,
+  'sac': `<path d='M16 10a4 4 0 0 1-8 0'/><path d='M3.103 6.034h17.794'/><path d='M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z'/>`,
+  'retour': `<path d='M9 14 4 9l5-5'/><path d='M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11'/>`,
+  'cadenas-ouvert': `<rect width='18' height='11' x='3' y='11' rx='2' ry='2'/><path d='M7 11V7a5 5 0 0 1 9.9-1'/>`,
+  'rafraichir': `<path d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/><path d='M21 3v5h-5'/><path d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/><path d='M8 16H3v5'/>`,
+  'camembert': `<path d='M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z'/><path d='M21.21 15.89A10 10 0 1 1 8 2.83'/>`,
+  'camion': `<path d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/><path d='M15 18H9'/><path d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14'/><circle cx='17' cy='18' r='2'/><circle cx='7' cy='18' r='2'/>`,
+  'rouleau': `<path d='M15 12h-5'/><path d='M15 8h-5'/><path d='M19 17V5a2 2 0 0 0-2-2H4'/><path d='M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3'/>`,
+  'monnaie': `<path d='M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17'/><path d='m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9'/><path d='m2 16 6 6'/><circle cx='16' cy='9' r='2.9'/><circle cx='6' cy='5' r='3'/>`,
+  'poignee-de-main': `<path d='m11 17 2 2a1 1 0 1 0 3-3'/><path d='m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4'/><path d='m21 3 1 11h-2'/><path d='M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3'/><path d='M3 4h8'/>`,
+  'banque': `<path d='M10 18v-7'/><path d='M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z'/><path d='M14 18v-7'/><path d='M18 18v-7'/><path d='M3 22h18'/><path d='M6 18v-7'/>`,
+  'microscope': `<path d='M6 18h8'/><path d='M3 22h18'/><path d='M14 22a7 7 0 1 0 0-14h-1'/><path d='M9 14h2'/><path d='M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z'/><path d='M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3'/>`,
+  'megaphone': `<path d='M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'/><path d='M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14'/><path d='M8 6v8'/>`,
+  'livre-comptes': `<path d='M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'/><path d='M8 11h8'/><path d='M8 7h6'/>`,
+  'recu': `<path d='M13 16H8'/><path d='M14 8H8'/><path d='M16 12H8'/><path d='M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z'/>`,
+  'arborescence': `<path d='M8 5h13'/><path d='M13 12h8'/><path d='M13 19h8'/><path d='M3 10a2 2 0 0 0 2 2h3'/><path d='M3 5v12a2 2 0 0 0 2 2h3'/>`,
+
   // --- Un ecran ou une operation encore sans icone a lui (IconeMenu.test.tsx le refuse) : la feuille.
   'feuille': FEUILLE,
 } as const
@@ -133,6 +164,18 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'Tarifs': 'etiquette',
   'Expresso': 'tasse',
   'Clients': 'fiche-contact',
+  'Éditions des clients': 'rouleau',
+  'Encaissements': 'monnaie',
+  'Comptes de tiers': 'poignee-de-main',
+  'Banque': 'banque',
+  'Expertises': 'microscope',
+  'BODACC et statistiques': 'megaphone',
+  'Comptes PC': 'livre-comptes',
+  'Créances PC': 'recu',
+  'Trésor et états PC': 'coffre',
+  'Comptabilité': 'calculatrice',
+  'Plan et exercices': 'arborescence',
+  'Trésorerie et TVA': 'pourcent',
 }
 
 /** L'icone de chaque ECRAN du menu, par son code (Pont/MenuAccueil.cs), dans l'ordre du menu. */
@@ -144,10 +187,13 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   OUVERTURE_DOSSIER: 'chemise-plus',
   PROC_MMA: 'crayon-ligne',
   PROC_XEX: 'imprimante',
+  PROC_IMMATPP: 'boutique',
   // Dossiers RCS
   PROC_VDOSSIER: 'chemise-ouverte',
   PROC_MB1: 'carre-stylo',
   PROC_MDIL: 'liste-cochee',
+  PROC_REPRIPM: 'reprise',
+  PROC_IMMATSEC: 'tour',
   // DCA
   PROC_DCA: 'calculatrice',
   PROC_DCA_RELANCE: 'cloche',
@@ -233,6 +279,89 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RELCLI: 'feuille-texte',
   PROC_FIMP: 'ticket',
   PROC_GESTTIERSPAYEURS: 'personnes',
+  PROC_CREANCESCLI: 'sablier',
+  PROC_CLIDIVERS: 'personne-ronde',
+  PROC_CLIPROVI: 'tirelire',
+  // Éditions des clients
+  PROC_CLILISTE: 'liste',
+  PROC_CLIETIQUETTE: 'etiquettes',
+  PROC_CLIEVOLSOLDE: 'tendance',
+  // Encaissements
+  PROC_GCOM: 'curseurs',
+  PROC_RECHENC: 'loupe',
+  PROC_REJET: 'feuille-barree',
+  PROC_JCAISSE: 'portefeuille',
+  PROC_JVENTE: 'sac',
+  PROC_NONUTIL: 'retour',
+  PROC_ETATAFFAIRE: 'mallette',
+  PROC_LIBAFFAIRE: 'cadenas-ouvert',
+  // Comptes de tiers
+  PROC_TROPPERCU: 'retour',
+  PROC_CPTEMANDATAIRE: 'personne-cochee',
+  PROC_CENTRAVOC: 'balance',
+  PROC_CLIDIVSTATS: 'histogramme',
+  // Banque
+  PROC_REMBANQ: 'telechargement',
+  PROC_SUIVIENCAISS: 'pouls',
+  PROC_LCGROUPEES: 'calques',
+  PROC_LCCLTCPTE: 'personnes',
+  PROC_EDNOTIF: 'cloche',
+  PROC_EDCHQEMIS: 'avion-papier',
+  PROC_ENCPERDUS: 'feuille-barree',
+  PROC_GESTBANQ: 'carte-bancaire',
+  // Expertises
+  PROC_EXPERTCOMPTES: 'portefeuille',
+  PROC_EXPERTECRITURES: 'carnet-stylo',
+  PROC_EXPERTERB: 'double-coche',
+  PROC_EXPERTBALANCE: 'imprimante',
+  PROC_GESTBANQEXP: 'coffre',
+  PROC_EXPERTTRANSFERT: 'echange',
+  // BODACC et statistiques
+  PROC_BODACCGESTION: 'journal',
+  PROC_RELVEBOD: 'feuille-texte',
+  PROC_EDIFIBEN: 'avion-papier',
+  PROC_STATS: 'histogramme',
+  PROC_STATINTERNES: 'courbe',
+  PROC_REGENLIGNE: 'rafraichir',
+  PROC_VERIFBASE: 'base',
+  // Comptes PC
+  PROC_PCENCAISS: 'calques',
+  PROC_FACTPCMASSE: 'ticket',
+  PROC_FACTPCMASSEACTE: 'marteau',
+  PROC_PAYEURAFFECT: 'personne',
+  PROC_RELCPTEPC: 'curseurs',
+  PROC_PCCHANGEPYEUR: 'echange',
+  // Créances PC
+  PROC_CREANCEPC: 'rond-plus',
+  PROC_CREANCECTRL: 'liste-cochee',
+  PROC_CREANCESREEDIT: 'imprimante',
+  // Trésor et états PC
+  PROC_PCORDTRESOR: 'feuille-signee',
+  PROC_PCTPG: 'rafraichir',
+  PROC_PCETAT: 'feuille-texte',
+  PROC_PCLENCAISS: 'liste',
+  PROC_RECAPPCPYEUR: 'personnes',
+  PROC_PCREPART: 'camembert',
+  // Comptabilité
+  PROC_COMPTA_ECRITURES: 'plume',
+  PROC_COMPTA_PIECES: 'feuilles',
+  PROC_COMPTA_RECHERCHE: 'loupe',
+  PROC_COMPTA_MODELES: 'calques',
+  PROC_COMPTA_IMPORT: 'telechargement',
+  PROC_CLOTJOURNAUX: 'cadenas',
+  // Plan et exercices
+  PROC_CPTPLAN: 'livre-ouvert',
+  PROC_COMPTA_JOURNAUX: 'journal',
+  PROC_COMPTA_EXERCICE: 'calendrier',
+  PROC_COMPTAFOURN: 'camion',
+  PROC_COMPTA_LCFOURN: 'enveloppe',
+  PROC_MOULINETTEPC: 'gomme',
+  // Trésorerie et TVA
+  PROC_FIGER_EXP: 'cadenas',
+  PROC_PASSAGE_COMPTA: 'echange',
+  PROC_ETAT_RAPPROCHEMENT: 'double-coche',
+  PROC_COMPTA_EDIT: 'imprimante',
+  PROC_JTVA: 'feuille-texte',
 }
 
 /** Le trace d'une icone ; un nom inconnu prend la feuille. */
@@ -240,11 +369,11 @@ export function dessinMenu(nom: string): string {
   return (DESSINS as Record<string, string>)[nom] ?? FEUILLE
 }
 
-/** L'icone d'une operation (par son titre) ou d'un ecran (par son code) ; sinon la feuille. */
-export function IconeMenu({ operation, ecran, classe = 'rig-menu__icone' }: {
-  operation?: string, ecran?: string, classe?: string
+/** L'icone d'une operation (par son titre), d'un ecran (par son code) ou un dessin nomme ; sinon la feuille. */
+export function IconeMenu({ operation, ecran, dessin, classe = 'rig-menu__icone' }: {
+  operation?: string, ecran?: string, dessin?: NomIcone, classe?: string
 }) {
-  const nom = (operation !== undefined ? ICONE_OPERATION[operation]
+  const nom = dessin ?? (operation !== undefined ? ICONE_OPERATION[operation]
     : ecran !== undefined ? ICONE_ECRAN[ecran] : undefined) ?? 'feuille'
   return (
     <svg className={classe} viewBox="0 0 24 24" fill="none" stroke="currentColor"

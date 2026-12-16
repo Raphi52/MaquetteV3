@@ -40,8 +40,8 @@ describe('IconeMenu : une icone par operation et par ecran du menu', () => {
   const operations = operationsDuMenu()
   const codes = operations.flatMap((o) => o.codes)
 
-  it('relit les 15 operations du menu et leurs ecrans', () => {
-    expect(operations.length).toBe(15)
+  it('relit les operations du menu et leurs ecrans', () => {
+    expect(operations.length).toBeGreaterThanOrEqual(27)
     expect(codes.length).toBeGreaterThan(80)
     expect(operations.every((o) => o.codes.length > 0)).toBe(true)
   })

@@ -67,8 +67,10 @@ public sealed record ProfilVue(bool Ouvert, string Initiales, string Titre, stri
                                CompteVue[] Comptes);
 public sealed record CompteVue(string Login, string Initiales, string Profil, string Domaines, bool Actif);
 
+/// <param name="Nouveau">Le nouvel accueil en cartes (Pont/NouvelAccueil.cs) ; null quand l'agent garde l'ancien.</param>
 public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Entete,
-                                    ChiffresVue Chiffres, ProueVue? Proue, TuileVue[] Tuiles, SignalVue? Signal);
+                                    ChiffresVue Chiffres, ProueVue? Proue, TuileVue[] Tuiles, SignalVue? Signal,
+                                    NouvelAccueilVue? Nouveau);
 
 /// <param name="FavorisOuverts">L'onglet « Favoris » du menu est montre, au lieu de « Tout ».</param>
 /// <param name="Ecrans">Tous les ecrans du menu que le login voit, a plat avec leur operation, depliee ou non.</param>
@@ -341,6 +343,14 @@ public sealed class SessionAccueil : IAsyncDisposable
     public bool PanneauTuilesOuvert { get; private set; }
 
     private void BasculerPanneauTuiles() => PanneauTuilesOuvert = !PanneauTuilesOuvert;
+
+    /// <summary>Passe du nouvel accueil a l'ancien, et retour. Le choix est retenu ; le panneau des reglages reste ouvert,
+    /// pour revenir d'un clic.</summary>
+    private void BasculerAccueil()
+    {
+        Etat.AncienAccueil = !Etat.AncienAccueil;
+        Etat.Enregistrer();
+    }
 
     /// <summary>
     /// Le theme ne peut pas rester porte par l'accueil : le fond de la page hote
@@ -1208,6 +1218,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             // --- Entete : panneau des tuiles
             case "panneauTuiles": BasculerPanneauTuiles(); return null;
             case "fermerPanneauTuiles": PanneauTuilesOuvert = false; return null;
+            case "ancienAccueil": BasculerAccueil(); return null;
             case "reinitialiser": ReinitialiserDisposition(); return null;
             case "disposition": AppliquerDisposition(Exiger(valeur)); return null;
             case "tuile": BasculerTuile(Exiger(valeur)); return null;
@@ -1387,8 +1398,16 @@ public sealed class SessionAccueil : IAsyncDisposable
 
         return new VuePlanAccueil(MenuReduit, Menu(ctx), entete,
             chiffres, proue, [.. tuiles],
-            TuileASignaler is { } signal ? new SignalVue(signal, NumeroSignal) : null);
+            TuileASignaler is { } signal ? new SignalVue(signal, NumeroSignal) : null,
+            Etat.AncienAccueil ? null : Nouveau());
     }
+
+    /// <summary>Le nouvel accueil : les memes sources que les tuiles, rangees en cartes. Une famille montre TOUTES ses
+    /// alertes, comme les widgets metier : les reglages d'ecoute de la tuile « A traiter » ne s'y appliquent pas.</summary>
+    private NouvelAccueilVue Nouveau()
+        => NouvelAccueil.Vue(Alertes, TachesVues, MomentsVisibles, EcransVisibles, EntreesFavorites(),
+            JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
+            ActualitesTuile().Actifs, MesuresVues());
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

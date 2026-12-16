@@ -15,7 +15,7 @@
 // imprimantes), au bout de la ligne de Jarvitel (components/BoutonsFenetre.tsx), d'ou elle s'ouvre depuis n'importe quel ecran.
 
 import { demanderSignalement } from '../composants/SignalementDefaut'
-import { Liste } from './Liste'
+import { BasculeAccueil, ChoixTheme } from './nouveau/Reglages'
 import { RondProfil } from './RondProfil'
 import { arreter, type EnteteVue, type GesteAccueil, type PhraseVue } from './types'
 
@@ -82,13 +82,9 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
             <div className="rig-tuiles-panneau" onMouseDown={arreter}>
               {/* Le theme etait dans un panneau de la barre du haut ; elle ne porte
                   plus que les onglets depuis le 19/11/2026 (« comme Brave »). */}
-              <label className="rig-saisie-champ rig-tuiles-panneau__theme">
-                <span className="rig-saisie-champ__libelle">Theme</span>
-                <Liste className="rig-saisie-champ__saisie" id="rig-choix-theme"
-                       valeur={panneau.theme} changer={(code) => geste('theme', code)}>
-                  {panneau.themes.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
-                </Liste>
-              </label>
+              <ChoixTheme panneau={panneau} geste={geste} />
+              {/* Le nouvel accueil en cartes, a un clic : eteindre la bascule (16/12/2026). */}
+              <BasculeAccueil ancien geste={geste} />
               <div className="rig-tuiles-panneau__tete">
                 <span className="rig-kicker">Tuiles affichees sur l'accueil</span>
                 {' '}

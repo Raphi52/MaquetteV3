@@ -30,7 +30,7 @@ public sealed record ActionAgent(string Login, DateTime Quand, string Verbe,
         get
         {
             var ecart = DateTime.Now - Quand;
-            if (ecart.TotalMinutes < 1) return "a l instant";
+            if (ecart.TotalMinutes < 1) return "à l'instant";
             if (ecart.TotalMinutes < 60) return $"il y a {(int)ecart.TotalMinutes} min";
             if (ecart.TotalHours < 24) return $"il y a {(int)ecart.TotalHours} h";
             if (ecart.TotalDays < 2) return $"hier {Quand:HH:mm}";
@@ -57,7 +57,7 @@ public static class JournalActions
     /// n entre dans aucun de ces quatre verbes est un geste qu on ne sait pas
     /// encore nommer, et il vaut mieux s en apercevoir ici qu a l ecran.</summary>
     public static readonly string[] Verbes =
-        ["a ouvert", "a modifie", "a valide", "a depose"];
+        ["a ouvert", "a modifié", "a validé", "a déposé"];
 
     /// <summary>
     /// Les gestes de la journee, ecrits du plus ancien au plus recent (la
@@ -68,16 +68,16 @@ public static class JournalActions
     [
         ("cmartin",    312, "a ouvert",  "dossier 004176",            "OUVERTURE_DOSSIER"),
         ("pjudic",     287, "a ouvert",  "affaire 2026B01067",        "PROC_XAFF"),
-        ("mdupuis",    241, "a depose",  "creance sur 004155",        "PROC_CREANCE"),
-        ("astagiaire", 198, "a modifie", "dirigeant du dossier 004182", "PROC_MDIL"),
-        ("cmartin",    174, "a modifie", "denomination du dossier 004176", "PROC_MMA"),
-        ("rvilain",    166, "a valide",  "modification du dossier 004182", "PROC_VDOSSIER"),
-        ("pjudic",     120, "a depose",  "piece au dossier 2026B01067", "PROC_DEPOTJUD"),
+        ("mdupuis",    241, "a déposé",  "créance sur 004155",        "PROC_CREANCE"),
+        ("astagiaire", 198, "a modifié", "dirigeant du dossier 004182", "PROC_MDIL"),
+        ("cmartin",    174, "a modifié", "dénomination du dossier 004176", "PROC_MMA"),
+        ("rvilain",    166, "a validé",  "modification du dossier 004182", "PROC_VDOSSIER"),
+        ("pjudic",     120, "a déposé",  "pièce au dossier 2026B01067", "PROC_DEPOTJUD"),
         ("cmartin",     95, "a ouvert",  "dossier 004151",            "OUVERTURE_DOSSIER"),
-        ("mdupuis",     61, "a modifie", "creance sur 004151",        "PROC_MODCREANCE"),
+        ("mdupuis",     61, "a modifié", "créance sur 004151",        "PROC_MODCREANCE"),
         ("astagiaire",  38, "a ouvert",  "dossier 004168",            "OUVERTURE_DOSSIER"),
-        ("cmartin",     22, "a depose",  "acte au dossier 004151",    "PROC_ACTRET"),
-        ("rvilain",      7, "a valide",  "depot du dossier 004151",   "PROC_VDOSSIER")
+        ("cmartin",     22, "a déposé",  "acte au dossier 004151",    "PROC_ACTRET"),
+        ("rvilain",      7, "a validé",  "dépôt du dossier 004151",   "PROC_VDOSSIER")
     ];
 
     /// <summary>

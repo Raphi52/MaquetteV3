@@ -48,7 +48,7 @@ public sealed class DomaineConfigurer : IDomaineEcrans
     [
         new DescripteurEcran
         {
-            Code = "PROC_REQUETES", Titre = "Requetes metier", Sujet = "requêtes",
+            Code = "PROC_REQUETES", Titre = "Requêtes métier", Sujet = "requêtes",
             // Lot 4 du plan « Copie de dev de RIG v3 enrichie » (29/11/2026) : BRANCHE -- le catalogue (REQUETE, REQUETE_CRITERE de
             // COMMUN_RIG) est repris au schema commun de la base du greffe (lot 3), lu par LecteurRequetesMetier.cs comme un agent du greffe
             // le voit dans RIG v2 (OPE_REQUETE.cs:285-303) ; « Exécuter » joue la requete choisie par EcrivainRequetesMetier.cs (criteres,

@@ -2319,7 +2319,7 @@ internal static class Programme
                && e.Travail[2].EcranLibelle == "Actes numerises" && e.Travail[3].EcranLibelle == "Arrivee du courrier",
             $"jumeau : seule la demande s'attribue ; chaque ligne nomme l'ecran qu'elle ouvre ({string.Join(", ", e.Travail.Select(t => t.EcranLibelle))})");
         Exiger(e.Activite.Length is > 0 and <= 4 && e.Activite.All(a => a.Objet.Contains("004151"))
-               && e.Activite[0] is { Agent: "Raphael", Verbe: "a valide", Objet: "depot du dossier 004151" },
+               && e.Activite[0] is { Agent: "Raphael", Verbe: "a validé", Objet: "dépôt du dossier 004151" },
             "les derniers gestes sur 004151, le plus recent en tete (le greffier voit ceux de toute l'equipe)");
 
         // --- « M'attribuer » : le geste de la palette, la meme regle des deux cotes.

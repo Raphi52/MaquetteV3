@@ -131,7 +131,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_MPC", Titre = "Procedure collective", Sujet = "procédures collectives et préventions",
+            Code = "PROC_MPC", Titre = "Procédure collective", Sujet = "procédures collectives et préventions",
             Forme = FormeEcran.Fiche,
             Recherche = "Rechercher une PC, un débiteur, un numéro de prévention…",
             Criteres = ["Numéro de PC ou de prévention", "Instance liée", "Débiteur"],
@@ -415,7 +415,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_BE", Titre = "Beneficiaires d'un dossier", Sujet = "bénéficiaires effectifs",
+            Code = "PROC_BE", Titre = "Bénéficiaires d'un dossier", Sujet = "bénéficiaires effectifs",
             Forme = FormeEcran.Fiche,
             Recherche = "Rechercher un bénéficiaire, un dossier RCS…",
             Criteres = ["Dossier RCS", "Nom du bénéficiaire", "Type de déclaration"],

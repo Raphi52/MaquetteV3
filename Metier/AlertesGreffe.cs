@@ -97,7 +97,7 @@ public static class CatalogueAlertes
     public static readonly TypeAlerte[] Types =
     [
         new(243, "DAS : Formalites IMR a numeriser",                 Arrivees,      "PROC_ACTES_NUM", "les actes a numeriser"),  // cible approximative : ecran PROC_NUM absent de la maquette
-        new(236, "DAS qualifies a traiter",                          Arrivees,      "PROC_ACTES_NUM", "les actes deposes"),  // cible approximative : ecran PROC_DAS absent de la maquette
+        new(236, "DAS qualifies a traiter",                          Arrivees,      "PROC_DAS", "les actes deposes"),
         new(245, "Formalites IMR numerisees et reclamees a traiter",  Arrivees,      "PROC_DEMANDE",         "les demandes"),
         new(235, "Formalites IMR qualifiees a traiter",              Arrivees,      "PROC_DEMANDE",         "les demandes"),
 
@@ -111,37 +111,37 @@ public static class CatalogueAlertes
         new(231, "Radiations d'office 90P issus des AVISIR",         Formalites,    "PROC_ARCHIRAD",        "les radiations"),
         new(165, "Attentes d'agrement > 25 jours",                   Formalites,    "PROC_DEMANDE",         "les demandes"),
 
-        new(37,  "Notifications inter Greffes",                      Notifications, "PROC_TELETRANS", "le suivi des teletransmissions"),  // cible approximative : ecran PROC_VNOTIF absent de la maquette
-        new(63,  "Notifications rejetees ou en erreur",              Notifications, "PROC_TELETRANS", "le suivi des teletransmissions"),  // cible approximative : ecran PROC_VNOTIF absent de la maquette
-        new(191, "BRIS en attente",                                  Notifications, "PROC_TELETRANS", "le suivi des teletransmissions"),  // cible approximative : ecran PROC_VNOTIF absent de la maquette
+        new(37,  "Notifications inter Greffes",                      Notifications, "PROC_VNOTIF", "les notifications"),
+        new(63,  "Notifications rejetees ou en erreur",              Notifications, "PROC_VNOTIF", "les notifications"),
+        new(191, "BRIS en attente",                                  Notifications, "PROC_VNOTIF", "les notifications"),
         new(null, "Notifications en reclamations > 15 jours",        Notifications, "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_RELANCELOT absent de la maquette
 
-        new(261, "Depot d'actes de societes",                        Das,           "PROC_ACTES_NUM", "les actes deposes"),  // cible approximative : ecran PROC_DAS absent de la maquette
-        new(181, "Regularisations DAS",                              Das,           "PROC_ACTES_NUM", "les actes deposes"),  // cible approximative : ecran PROC_DAS absent de la maquette
+        new(261, "Depot d'actes de societes",                        Das,           "PROC_DAS", "les actes deposes"),
+        new(181, "Regularisations DAS",                              Das,           "PROC_DAS", "les actes deposes"),
         new(null, "DAS en reclamations > 15 jours",                  Das,           "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_RELANCELOT absent de la maquette
         new(190, "Commandes WEB en attente de numerisation",         Das,           "PROC_ACTES_NUM", "les actes a numeriser"),  // cible approximative : ecran PROC_NUM absent de la maquette
         new(213, "Actes non numerises",                              Das,           "PROC_ACTES_NUM",       "les actes a numeriser"),
 
-        new(36,  "Depot des comptes annuels",                        Dca,           "PROC_DOC_DEMAT", "les documents demateralises"),  // cible approximative : ecran PROC_DEP absent de la maquette
-        new(59,  "Regularisations DCA",                              Dca,           "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_DCA_RELANCE absent de la maquette
-        new(null, "DCA en reclamations > 15 jours",                  Dca,           "PROC_TACHES_LOT", "le traitement en lot"),  // cible approximative : ecran PROC_DCA_RELANCE absent de la maquette
-        new(55,  "Rejets saisie des chiffres du bilan",              Dca,           "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // cible approximative : ecran PROC_VCHIFFRES absent de la maquette
-        new(212, "Bilans non numerises",                             Dca,           "PROC_ACTES_NUM", "les actes a numeriser"),  // cible approximative : ecran PROC_REJETS_BILANS absent de la maquette
+        new(36,  "Depot des comptes annuels",                        Dca,           "PROC_DCA", "les comptes annuels"),
+        new(59,  "Regularisations DCA",                              Dca,           "PROC_DCA_RELANCE", "les relances des comptes annuels"),
+        new(null, "DCA en reclamations > 15 jours",                  Dca,           "PROC_DCA_RELANCE", "les relances des comptes annuels"),
+        new(55,  "Rejets saisie des chiffres du bilan",              Dca,           "PROC_VCHIFFRES", "les chiffres des bilans"),
+        new(212, "Bilans non numerises",                             Dca,           "PROC_REJETS_BILANS", "les bilans en rejet"),
 
-        new(185, "Rejets actes deposes Infogreffe",                  Corrections,   "PROC_ACTES_NUM", "les actes deposes"),  // cible approximative : ecran PROC_ACTREJ absent de la maquette
+        new(185, "Rejets actes deposes Infogreffe",                  Corrections,   "PROC_ACTREJ", "les actes rejetes"),
         new(31,  "Rejets BODACC RCS",                                Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_GESTBOD absent de la maquette
-        new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUD absent de la maquette
+        new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_CJRECT", "la correction du casier judiciaire"),
         new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUDINFOG absent de la maquette
         new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // cible approximative : ecran PROC_CORDJRCS absent de la maquette
-        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_BEN absent de la maquette ; compte reel : Serveur AlerteReprisePm.NombreAValiderAsync (REPRIPM a valider, etat Q)
+        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_REPRIPM", "les reprises de personnes morales"),  // compte reel : Serveur AlerteReprisePm.NombreAValiderAsync (REPRIPM a valider, etat Q)
 
         new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
         new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
-        new(210, "Divergences en attente > 1 mois",                  Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_DBEN_ALERT absent de la maquette
+        new(210, "Divergences en attente > 1 mois",                  Surveillances, "PROC_DBEN_ALERT", "les divergences"),
 
         new(38,  "Demandes interrompues",                            Divers,        "PROC_DEMANDE",         "les demandes"),
         new(252, "Erreur envoi mail",                                Divers,        "PROC_GESTEMAIL",       "la gestion des mails"),
-        new(null, "Signalement divergences",                         Divers,        "PROC_DEMANDE", "les demandes")  // cible approximative : ecran PROC_DBEN_ALERT absent de la maquette
+        new(null, "Signalement divergences",                         Divers,        "PROC_DBEN_ALERT", "les divergences")
     ];
 
     /// <summary>L'identifiant stable d'un type : le code quand il existe,
@@ -248,7 +248,7 @@ public sealed class AlertesGreffe
             var plusVieille = horsDelai[0];
             var jours = JeuDemo.JoursDepuis(plusVieille);
             liste.Add(new("delai",
-                $"{horsDelai.Length} demande(s) hors delai legal",
+                horsDelai.Length > 1 ? $"{horsDelai.Length} demandes hors délai légal" : "1 demande hors délai légal",
                 $"la plus ancienne : J+{jours} - {plusVieille.Nom}",
                 "alerte",
                 $"dossier:{plusVieille.Dossier}",
@@ -293,7 +293,7 @@ public sealed class AlertesGreffe
             foreach (var x in duJour)
                 liste.Add(new($"tache-{x.Evt.Code}-{x.Evt.Dossier}".ToLowerInvariant(),
                     recette.Titre,
-                    $"{x.Evt.Dossier} - {x.Affaire!.Nom} - signale aujourd hui",
+                    $"{x.Evt.Dossier} - {x.Affaire!.Nom} - signalé aujourd'hui",
                     "alerte",
                     $"tache:{x.Evt.Code}:{x.Evt.Dossier}",
                     $"la tache {x.Evt.Code} sur {x.Evt.Dossier}",
@@ -304,7 +304,7 @@ public sealed class AlertesGreffe
                 var plusVieux = (int)(JeuDemo.Aujourdhui - lignes[0].Evt.Signale).TotalDays;
                 liste.Add(new($"lot-{recette.Code}".ToLowerInvariant(),
                     $"{lignes.Length} dossiers : {recette.Titre}",
-                    $"le plus ancien signale il y a {plusVieux} j - traitement en lot",
+                    $"le plus ancien signalé il y a {plusVieux} j - traitement en lot",
                     "action",
                     $"lot:{recette.Code}",
                     $"le tableau des {lignes.Length} dossiers",
@@ -317,7 +317,7 @@ public sealed class AlertesGreffe
                 var jours = (int)(JeuDemo.Aujourdhui - x.Evt.Signale).TotalDays;
                 liste.Add(new($"tache-{x.Evt.Code}-{x.Evt.Dossier}".ToLowerInvariant(),
                     recette.Titre,
-                    $"{x.Evt.Dossier} - {x.Affaire!.Nom} - signale il y a {jours} j",
+                    $"{x.Evt.Dossier} - {x.Affaire!.Nom} - signalé il y a {jours} j",
                     "action",
                     $"tache:{x.Evt.Code}:{x.Evt.Dossier}",
                     $"la tache {x.Evt.Code} sur {x.Evt.Dossier}",
@@ -331,7 +331,7 @@ public sealed class AlertesGreffe
             .ToArray();
         if (verrous.Length > 0)
             liste.Add(new("verrou",
-                $"{verrous.Length} dossier(s) ouvert(s) par un tiers",
+                verrous.Length > 1 ? $"{verrous.Length} dossiers ouverts par un tiers" : "1 dossier ouvert par un tiers",
                 $"{verrous[0].Dossier} - {verrous[0].Utilisateur}",
                 "attente",
                 "PROC_VERROUS",
@@ -341,8 +341,8 @@ public sealed class AlertesGreffe
         var rejets = demandes.Where(d => d.Etat == "Rejetee").ToArray();
         if (rejets.Length > 0)
             liste.Add(new("rejet",
-                $"{rejets.Length} demande(s) rejetee(s)",
-                $"a reprendre : {rejets[0].Dossier}",
+                rejets.Length > 1 ? $"{rejets.Length} demandes rejetées" : "1 demande rejetée",
+                $"à reprendre : {rejets[0].Dossier}",
                 "action",
                 "PROC_DEMANDE",
                 "les demandes",
@@ -351,7 +351,7 @@ public sealed class AlertesGreffe
         var anomalies = JeuDemo.Actes.Where(a => !string.IsNullOrWhiteSpace(a.Anomalie)).ToArray();
         if (anomalies.Length > 0)
             liste.Add(new("scan",
-                $"{anomalies.Length} piece(s) numerisee(s) a controler",
+                anomalies.Length > 1 ? $"{anomalies.Length} pièces numérisées à contrôler" : "1 pièce numérisée à contrôler",
                 anomalies[0].Anomalie,
                 "action",
                 "PROC_CONTROLE_VIDIGED",
@@ -361,7 +361,7 @@ public sealed class AlertesGreffe
         var aNumeriser = JeuDemo.Arrivees.Where(a => !a.Numerise).ToArray();
         if (aNumeriser.Length > 0)
             liste.Add(new("courrier",
-                $"{aNumeriser.Length} courrier(s) arrive(s) non numerise(s)",
+                aNumeriser.Length > 1 ? $"{aNumeriser.Length} courriers arrivés non numérisés" : "1 courrier arrivé non numérisé",
                 $"le plus ancien : {aNumeriser[^1].Horodatage}",
                 "attente",
                 "PROC_ARRIVEE",
@@ -370,10 +370,10 @@ public sealed class AlertesGreffe
 
         var edi = JeuDemo.Arrivees.Where(a => a.Mode == "EDI").OrderByDescending(a => a.Instant).ToArray();
         liste.Add(edi.Length > 0
-            ? new("teletr", "Teletransmission au vert",
-                  $"dernier envoi recu le {edi[0].Horodatage}", "ok",
+            ? new("teletr", "Télétransmission au vert",
+                  $"dernier envoi reçu le {edi[0].Horodatage}", "ok",
                   "PROC_TELETRANS", "le suivi des teletransmissions", CatalogueAlertes.Notifications)
-            : new("teletr", "Aucune teletransmission recue",
+            : new("teletr", "Aucune télétransmission reçue",
                   "aucun flux EDI dans le courrier du jour", "action",
                   "PROC_TELETRANS", "le suivi des teletransmissions", CatalogueAlertes.Notifications));
 

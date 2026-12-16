@@ -82,7 +82,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_PREAUD", Titre = "Preparation d'audience", Sujet = "plumitifs",
+            Code = "PROC_PREAUD", Titre = "Préparation d'audience", Sujet = "plumitifs",
             Forme = FormeEcran.Audience,
             // Le mode A / P / C (proc_preaud.md:21-23 ; A et P cherchent des audiences, C des cabinets, ETP.cs:54-62) et la date.
             // Lecteur : Serveur/Socle/EcransGeneres/LecteurPreparationAudience.cs (lot 7). « Valider » attribue les numéros d'appel des
@@ -285,7 +285,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_LISTE_DELIBERES", Titre = "Deliberes", Sujet = "délibérés",
+            Code = "PROC_LISTE_DELIBERES", Titre = "Délibérés", Sujet = "délibérés",
             // Un ÉTAT, pas une audience : RIG v2 n'a pas de fiche, mais son code (Source\Judiciaire\Exe\PROC_LISTE_DELIBERES\
             // frmListeDelibere.cs) est une liste en lecture seule, éditée en Word, sans aucune écriture (lot 7). Lecteur, qui cherche
             // dans la base avec ces paramètres : Serveur/Socle/EcransGeneres/LecteurListeDeliberes.cs. Gestes (lot 1 du plan-f4fb097f, 28/11/2026) :
@@ -440,7 +440,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // RIG v2 relance les dossiers SANS diligence choisis par la requete de reglage NATURE_DILIGENCE_PARAM SDBE / RSURV / 1
             // (SqlSelect de RIG_DEV, traduite dans le lecteur) et leur CREE action, diligence et relance 1 (moteur PROC_RSURV) : les
             // lignes « À relancer » sont ces dossiers, « Générer les courriers de relance » les relance.
-            Code = "PROC_DBE_RELANCE", Titre = "Relances beneficiaires", Sujet = "entreprises en retard de déclaration",
+            Code = "PROC_DBE_RELANCE", Titre = "Relances bénéficiaires", Sujet = "entreprises en retard de déclaration",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une entreprise, un numéro de gestion, un SIREN…",
             // Le critere de la recherche de RIG v2 (numero de gestion ou liste de SIREN, NatureDiligence.parametre.cs:643-651).
@@ -482,7 +482,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // absente des sources ; l'injonction qui tourne est PROC_ISURV, nature SDBE (reglages SDBE / ISURV de RIG_DEV : code affaire
             // INJRBE, decision OPRBEINJAA). Les Parametres sont les saisies de l'etape obligatoire « Cabinet et decision »
             // (ETP_CABINET_DECISION.cs:24-28), envoyees avec le geste, les memes que PROC_DCA_INJ.
-            Code = "PROC_DBE_INJ", Titre = "Injonctions beneficiaires", Sujet = "injonctions DBE",
+            Code = "PROC_DBE_INJ", Titre = "Injonctions bénéficiaires", Sujet = "injonctions DBE",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une entreprise, une relance, un numéro de gestion…",
             Criteres = ["Numéro de gestion ou SIREN", "Relance DBE restée sans effet"],
@@ -556,7 +556,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_ACTRET", Titre = "Retention d'actes", Sujet = "dépôts",
+            Code = "PROC_ACTRET", Titre = "Rétention d'actes", Sujet = "dépôts",
             // fix-ok: mesure (lot 6 du plan-0b5d53ce, 03/12/2026) -- RIG v2 n'ecrit rien sur cet ecran : _RenvoyerAInfogreffe est en
             // commentaire (PROC_ACTRET\RESULTATS\OPE_RESULTATS.cs:89-97), son entree jamais montree (cms_Opening, :43), le processus est
             // sans demande (PROC_ACTRET.cs:5, base(param, false)), VALIDER est masque (FORM_ACTRET.cs:26), les autres gestes ne font que
@@ -596,7 +596,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_ACTREJ", Titre = "Actes rejetes", Sujet = "actes rejetés",
+            Code = "PROC_ACTREJ", Titre = "Actes rejetés", Sujet = "actes rejetés",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un acte rejeté, un dépôt, un numéro de dossier…",
             Criteres = ["Numéro de dossier", "Numéro de dépôt", "Plage de dates et type de date", "Nombre de résultats (200 par défaut)"],
@@ -796,7 +796,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_SDEMATJUD", Titre = "Suivi dematerialisation", Sujet = "décisions transmises",
+            Code = "PROC_SDEMATJUD", Titre = "Suivi dématérialisation", Sujet = "décisions transmises",
             Forme = FormeEcran.File,
             // Les publicités JAL et les annonces BODACC des événements de procédure, les deux onglets de RIG v2 (proc_sdematjud.md,
             // Détail OPE) : lues par Serveur/Socle/EcransGeneres/LecteurSuiviDematerialisation.cs (lot 9), critères par défaut de

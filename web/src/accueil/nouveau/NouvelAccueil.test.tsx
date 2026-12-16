@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { Accueil } from '../../composants/Accueil'
+import { nouvelAccueil, panneauTuiles, vuePlan } from '../../test/accueil'
+import type { GesteIle, VuePlanAccueil } from '../types'
+
+afterEach(cleanup)
+
+// Ce que montre chaque groupe : groupes.test.ts. Ici : les gestes de la page et ceux que remontent les cartes.
+function rendre(theme = 'clair', vue: VuePlanAccueil = vuePlan({ nouveau: nouvelAccueil() })) {
+  const geste = vi.fn<(g: GesteIle) => void>(), r = render(<Accueil vue={vue} geste={geste} theme={theme} />), { container } = r
+  const un = (s: string) => container.querySelector<HTMLElement>(s)!
+  return {
+    ...r, un, gestes: () => geste.mock.calls.map(([g]) => [g.nom, g.valeur]),
+    titre: () => un('.na-titre').textContent, noms: () => [...container.querySelectorAll('.na-carte')].map((c) => c.querySelector('strong')!.textContent),
+    bouton: (nom: string) => [...container.querySelectorAll<HTMLElement>('.na-barre button')].find((b) => b.querySelector('span')!.textContent!.replace(/\s/g, ' ') === nom)!,
+    redessiner: (v: VuePlanAccueil) => r.rerender(<Accueil vue={v} geste={geste} theme={theme} />),
+  }
+}
+
+describe('le nouvel accueil', () => {
+  it('remplace le menu de gauche et les tuiles ; sans lui, l\'ancien accueil revient', () => {
+    const { un, titre, noms, redessiner } = rendre()
+    expect([un('.rig-menu'), un('.rig-plan')]).toEqual([null, null])
+    expect(titre()).toBe('101 dossiers attendent')
+    expect(noms()).toEqual(['Arrivées', 'DCA', 'Corrections'])
+    expect(un('.na-chiffres').textContent).toContain('66 arrivées')
+    redessiner(vuePlan({ nouveau: null }))
+    expect(un('.rig-na')).toBeNull()
+    expect(un('.rig-menu')).not.toBeNull()
+  })
+
+  it('une carte montre son groupe a la meme place ; Revenir et Echap ramenent aux familles', () => {
+    const { container, un, titre, noms, gestes } = rendre()
+    fireEvent.click(container.querySelectorAll('.na-carte')[1]!)
+    expect([titre(), noms()]).toEqual(['DCA34 dossiers', ['Régularisations', 'Comptes à déposer']])
+    fireEvent.click(un('.na-retour'))
+    expect(noms()).toHaveLength(3)
+    fireEvent.click(container.querySelectorAll('.na-carte')[1]!)
+    fireEvent.keyDown(un('.rig-na'), { key: 'Escape' })
+    expect(noms()).toHaveLength(3)
+    expect(gestes()).toEqual([])
+  })
+
+  it('un type ouvre son ecran ; un morceau de l\'anneau aussi, sans ouvrir la famille', () => {
+    const { container, gestes, noms } = rendre()
+    const dca = container.querySelectorAll('.na-carte')[1]!, zone = dca.querySelector('.na-zone')!
+    fireEvent.pointerOver(zone)
+    expect(dca.querySelector('.na-lecture')!.textContent).toBe('22 régularisations')
+    fireEvent.pointerOut(zone)
+    expect(dca.querySelector('.na-lecture')!.textContent).toBe('')
+    fireEvent.click(zone)
+    expect(noms()).toHaveLength(3)
+    fireEvent.click(dca)
+    fireEvent.click(container.querySelectorAll('.na-carte')[1]!)
+    expect(gestes()).toEqual([['alerte', 'alerte-59'], ['alerte', 'alerte-36']])
+  })
+
+  it('la barre du bas : un bouton montre son groupe et le referme, un ecran s\'ouvre, son etoile le met en favori', () => {
+    const { container, bouton, titre, noms, gestes } = rendre()
+    fireEvent.click(bouton('DCA'))
+    expect([bouton('DCA').getAttribute('aria-pressed'), noms()]).toEqual(['true', ['Comptes annuels', 'Relances comptes annuels']])
+    fireEvent.click(container.querySelector('.na-carte')!)
+    fireEvent.click(container.querySelector('.na-etoile')!)
+    expect(gestes()).toEqual([['ouvrir', 'CODE_COMPTES'], ['favori', 'CODE_COMPTES']])
+    fireEvent.click(bouton('DCA'))
+    expect(titre()).toBe('101 dossiers attendent')
+  })
+
+  it('la comptabilite : un bouton, ses operations, puis leurs ecrans ; Revenir remonte d\'un cran', () => {
+    const { container, un, bouton, titre } = rendre()
+    fireEvent.click(bouton('Comptabilité'))
+    fireEvent.click(container.querySelectorAll('.na-carte')[2]!)
+    expect(titre()).toBe('Compta 31 écran')
+    expect(bouton('Comptabilité').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(un('.na-retour'))
+    expect(titre()).toBe('Comptabilité8 opérations')
+  })
+
+  it('les fleches tournent les pages ; une tache s\'ouvre, une actualite s\'ecrit', () => {
+    const { container, un, bouton, titre, noms, gestes } = rendre()
+    fireEvent.click(bouton('Mes tâches'))
+    expect([titre(), noms().length]).toEqual(['Mes tâches du jourpage 1 sur 2', 8])
+    fireEvent.click(un('.na-fleche--droite'))
+    fireEvent.click(un('.na-carte'))
+    fireEvent.click(bouton('Actualités'))
+    expect(container.querySelectorAll('button.na-carte')).toHaveLength(1)
+    fireEvent.click(un('button.na-carte'))
+    expect(gestes()).toEqual([['tache', 'tache-9'], ['rediger', null]])
+  })
+
+  it('theme petale : la carte se retourne, un type s\'ouvre depuis son dos', () => {
+    const { container, gestes, noms } = rendre('petale')
+    const dca = container.querySelectorAll('.na-carte')[1]!
+    expect(dca.querySelector('.na-verso')!.hasAttribute('inert')).toBe(true)
+    fireEvent.click(dca.querySelector('.na-recto')!)
+    expect(dca.className).toContain('na-carte--au-dos')
+    expect([dca.querySelector('.na-recto')!.hasAttribute('inert'), dca.querySelector('.na-verso')!.hasAttribute('inert')]).toEqual([true, false])
+    fireEvent.click(dca.querySelector('.na-ligne')!)
+    expect(gestes()).toEqual([['alerte', 'alerte-59']])
+    fireEvent.click(dca.querySelector('.na-bouton')!)
+    expect(noms()).toEqual(['Régularisations', 'Comptes à déposer'])
+  })
+
+  it('chaque theme dessine ses six genres de groupes sans nombre perdu', () => {
+    for (const theme of ['clair', 'sombre', 'violet', 'orange', 'argile', 'barbie', 'petale', 'rosenoir', 'framboise']) {
+      const { container, bouton, unmount } = rendre(theme)
+      expect([...container.querySelectorAll('.na-nombre')].map((n) => n.textContent)).toEqual(['66', '34', '1'])
+      for (const nom of ['Mes tâches', 'Favoris', 'Équipe', 'Actualités', 'Performance', 'Comptabilité']) {
+        fireEvent.click(bouton(nom))
+        expect(container.querySelectorAll('.na-carte').length, `${theme}, ${nom}`).toBeGreaterThan(0)
+        expect(container.innerHTML, `${theme}, ${nom}`).not.toMatch(/NaN|undefined|Infinity/)
+      }
+      unmount()
+    }
+  })
+
+  it('les reglages : le theme, et « Ancien accueil » qui rend l\'ancien ; l\'ancien a le meme interrupteur', () => {
+    const ouverte = (nouveau: VuePlanAccueil['nouveau']) => {
+      const vue = vuePlan({ nouveau: nouveau ?? null })
+      vue.entete.panneauOuvert = true
+      vue.entete.panneau = panneauTuiles()
+      return vue
+    }
+    const { un, gestes, redessiner } = rendre('clair', ouverte(nouvelAccueil()))
+    fireEvent.change(un('#rig-choix-theme'), { target: { value: 'sombre' } })
+    expect(un('.rig-tuiles-panneau').textContent).not.toContain('Activite')
+    const bascule = () => [...un('.rig-tuiles-panneau').querySelectorAll<HTMLElement>('.rig-bascule')].find((b) => b.textContent!.includes('Ancien accueil'))!
+    expect(bascule().getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(bascule())
+    redessiner(ouverte(null))
+    expect(bascule().getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(bascule())
+    expect(gestes()).toEqual([['theme', 'sombre'], ['ancienAccueil', null], ['ancienAccueil', null]])
+  })
+
+  it('rien n\'attend : la page le dit', () => {
+    const { un, titre } = rendre('clair', vuePlan({ nouveau: nouvelAccueil({ familles: [] }) }))
+    expect([titre(), un('.na-vide').textContent]).toEqual(['0 dossier attend', 'Rien n\'attend.'])
+  })
+})

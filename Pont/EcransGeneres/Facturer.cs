@@ -21,7 +21,7 @@ public sealed class DomaineFacturer : IDomaineEcrans
         // de la ligne. Les onglets Contestations et Défauts de réponse sont des instances : non repris ici.
         new DescripteurEcran
         {
-            Code = "PROC_MODCREANCE", Titre = "Modifier une creance", Sujet = "créances admises",
+            Code = "PROC_MODCREANCE", Titre = "Modifier une créance", Sujet = "créances admises",
             Forme = FormeEcran.Fiche,
             Recherche = "Rechercher une procédure, un numéro, un créancier…",
             // Critères de la recherche de PC (OPE_RECHERCHE_PC, proc_modcreance.md « Requêtes SQL »).
@@ -60,7 +60,7 @@ public sealed class DomaineFacturer : IDomaineEcrans
         // est celui du Détail (proc_integcreance.md). La V3 intègre les admissions ; ce qui crée une instance est nommé.
         new DescripteurEcran
         {
-            Code = "PROC_INTEGCREANCE", Titre = "Integrer des creances", Sujet = "créances à intégrer",
+            Code = "PROC_INTEGCREANCE", Titre = "Intégrer des créances", Sujet = "créances à intégrer",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une créance, un créancier, un numéro de procédure…",
             Criteres = ["Nature : admission, contestation ou défaut de réponse", "Procédure collective (une seule par intégration)", "Fichier de créances"],

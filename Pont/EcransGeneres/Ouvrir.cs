@@ -286,7 +286,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
         // (SaisiesLues), au mot pres. L'ordre des marches 0 a 5 est garde : LecteurDepotsActes.cs les lit par rang.
         new DescripteurEcran
         {
-            Code = "PROC_DAS", Titre = "Depots d'actes RCS", Sujet = "dépôts d'actes",
+            Code = "PROC_DAS", Titre = "Dépôts d'actes RCS", Sujet = "dépôts d'actes",
             Forme = FormeEcran.Saisie,
             Recherche = "Rechercher un dossier RCS, un numéro de gestion, un acte…",
             Criteres = ["Dossier RCS ou non-inscrit", "Date de dépôt", "Type d'acte"],
@@ -342,7 +342,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_DEP", Titre = "Depots d'evenement PC", Sujet = "dépôts d'événement",
+            Code = "PROC_DEP", Titre = "Dépôts d'événement PC", Sujet = "dépôts d'événement",
             Forme = FormeEcran.Saisie,
             Recherche = "Rechercher une procédure collective ou une prévention…",
             Criteres = ["Numéro de procédure", "Débiteur", "Date de l'événement"],
@@ -384,7 +384,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_DEPPCM", Titre = "Depots PC en masse", Sujet = "numéros de PC du lot",
+            Code = "PROC_DEPPCM", Titre = "Dépôts PC en masse", Sujet = "numéros de PC du lot",
             Forme = FormeEcran.Saisie,
             Recherche = "Rechercher un numéro de PC dans le lot…",
             Criteres = ["Numéro de PC", "Code événement", "Date de l'événement"],
@@ -429,7 +429,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_DASBEN", Titre = "Depots beneficiaires", Sujet = "dépôts de bénéficiaires effectifs",
+            Code = "PROC_DASBEN", Titre = "Dépôts bénéficiaires", Sujet = "dépôts de bénéficiaires effectifs",
             Forme = FormeEcran.Saisie,
             Recherche = "Rechercher une entreprise, un numéro de gestion…",
             Criteres = ["Entreprise (RCS ou non-inscrit)", "Date de dépôt", "Code événement"],

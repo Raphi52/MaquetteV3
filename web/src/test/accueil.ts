@@ -1,7 +1,7 @@
 // Une VUE D'ACCUEIL d'exemple pour les tests (forme de Pont/Accueil.cs, VueAccueil) :
 // petite, mais chaque bloc y est present, pour que chaque test n'ecrive que ce qu'il change.
 
-import type { AlerteLigneVue, PanneauTuilesVue, TuileVue, VuePlanAccueil } from '../accueil/types'
+import type { AlerteLigneVue, NouvelAccueilVue, PanneauTuilesVue, TuileVue, VuePlanAccueil } from '../accueil/types'
 
 export function ligne(id: string, nombre: number, titre: string): AlerteLigneVue {
   return { id, nombre, palier: nombre > 10 ? 'fort' : 'faible', titre, detail: 'detail ' + id, libelleCible: 'Ecran ' + id }
@@ -25,6 +25,30 @@ export function panneauTuiles(partiel: Partial<PanneauTuilesVue> = {}): PanneauT
     themes: [{ code: 'clair', libelle: 'Clair' }, { code: 'sombre', libelle: 'Sombre' }],
     dispositions: [{ id: 'lateral', titre: 'Latéral', aide: 'A traiter a droite', actif: true }, { id: 'metiers', titre: 'Par métier', aide: 'un widget', actif: false }],
     tuiles: [{ id: 'alertes', libelle: 'A traiter', titre: null, actif: true }, { id: 'activite', libelle: 'Activite', titre: null, actif: false }],
+    ...partiel,
+  }
+}
+
+/** Le nouvel accueil : trois familles, trois operations dont la comptabilite reunie (huit operations), neuf taches. */
+export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAccueilVue {
+  const regul = { id: 'alerte-59', nom: 'Régularisations', nombre: 22, gravite: 2 }, comptes = { id: 'alerte-36', nom: 'Comptes à déposer', nombre: 12, gravite: 1 }
+  const ecran = (code: string, nom: string, attentes = [] as (typeof regul)[], favori = false) => ({ code, nom, detail: `le detail de ${nom}`, favori, attentes })
+  return {
+    familles: [
+      { code: 'arrivees', nom: 'Arrivées', attentes: [{ id: 'alerte-243', nom: 'IMR à numériser', nombre: 66, gravite: 1 }] },
+      { code: 'dca', nom: 'DCA', attentes: [regul, comptes] },
+      { code: 'corrections', nom: 'Corrections', attentes: [{ id: 'alerte-32', nom: 'Rejets Kbis', nombre: 1, gravite: 3 }] },
+    ],
+    operations: [
+      { nom: 'DCA', domaine: 'rcs', ecrans: [ecran('CODE_COMPTES', 'Comptes annuels', [comptes]), ecran('CODE_RELANCES', 'Relances comptes annuels', [regul], true)] },
+      { nom: 'Audiences', domaine: 'jud', ecrans: [ecran('CODE_ROLE', 'Rôle d\'audience')] },
+      ...Array.from({ length: 8 }, (_, i) => ({ nom: `Compta ${i + 1}`, domaine: 'compta', ecrans: [ecran(`CODE_C${i + 1}`, `Écran comptable ${i + 1}`)] })),
+    ],
+    favoris: [ecran('CODE_RELANCES', 'Relances comptes annuels', [regul], true)],
+    taches: Array.from({ length: 9 }, (_, i) => ({ id: `tache-${i + 1}`, nom: `Tâche ${i + 1}`, detail: 'TRANSNORD SA, signalé il y a 14 j', gravite: i ? 1 : 3 })),
+    equipe: [{ agent: 'C. Martin', verbe: 'a validé', objet: 'le dossier 004151', depuis: 'il y a 5 min' }],
+    actualites: [{ filet: 'act-fraude', type: 'Fraude', titre: 'Alerte fraude', message: 'Ne pas traiter sans validation.', auteur: 'Amitel', horodatage: '08:30' }],
+    mesures: [{ libelle: 'Dossiers traités', valeur: '4 / 11', part: 36, statut: 'alerte', objectif: 82, objectifTexte: 'obj. 9', atteinte: 44 }],
     ...partiel,
   }
 }

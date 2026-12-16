@@ -586,13 +586,15 @@ foreach (var (nom, texte) in feuilles)
     // (web/src/accueil/Entete.tsx) : la barre du haut ne porte plus que les
     // onglets. Le choix passe par la session de l'accueil (Pont/Accueil.cs),
     // <html> recoit le theme par ThemeRig.tsx.
-    var reglagesTsx = File.ReadAllText(Path.Combine(racine, "web", "src", "accueil", "Entete.tsx"));
+    // Le choix du theme est commun aux deux accueils (accueil/nouveau/Reglages.tsx, conv-2630) : l'entete de l'ancien le monte.
+    var reglagesTsx = File.ReadAllText(Path.Combine(racine, "web", "src", "accueil", "Entete.tsx")) + File.ReadAllText(Path.Combine(racine, "web", "src", "accueil", "nouveau", "Reglages.tsx"));
     var themeTsx = File.ReadAllText(Path.Combine(racine, "web", "src", "composants", "ThemeRig.tsx"));
     var pont = File.ReadAllText(Path.Combine(racine, "Pont", "Accueil.cs"));
     Exiger(!home.Contains("BasculerTheme") && !balisagePlan.Contains("Mode sombre")
            && !Regex.IsMatch(reglagesTsx, @">\s*Mode sombre\s*<") && !pont.Contains("BasculerTheme"),
         "la bascule « Mode sombre » a disparu des reglages");
     Exiger(Regex.IsMatch(reglagesTsx, @"<Liste[^>]*id=""rig-choix-theme""[^>]*changer=\{\(code\) => geste\('theme', code\)\}")
+           && Regex.Matches(reglagesTsx, "<ChoixTheme ").Count == 2
            && reglagesTsx.Contains("panneau.themes.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)")
            && pont.Contains("ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle))")
            && pont.Contains("case \"theme\": ChoisirTheme(Texte(valeur));"),

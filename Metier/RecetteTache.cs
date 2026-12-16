@@ -273,7 +273,7 @@ public static class RecettesTaches
 
     public static readonly RecetteTache Deno = new(
         CodeDeno,
-        "Renommer la societe et son nom de domaine",
+        "Renommer la société et son nom de domaine",
         "Evenement DENO - modification de la denomination",
         [
             new("INSCRIT_PM", "DENOMINATION_USAGE", "Denomination d'usage"),
@@ -545,7 +545,7 @@ public static class RecettesTaches
 
     public static readonly RecetteTache Prenoms = new(
         "PRENO",
-        "Modification du prenom d'une personne physique",
+        "Modification du prénom d'une personne physique",
         "Evenement PRENO - modification des prenoms",
         // RELU EN BASE le 16/09/2026 : PRENO declare DEUX champs. Les
         // prenoms d'etat civil ET le prenom d'usage sont obligatoires en
@@ -683,7 +683,7 @@ public static class RecettesTaches
 
     public static readonly RecetteTache CessationActivite = new(
         "CESM",
-        "Cessation totale d'activite d'une personne morale",
+        "Cessation totale d'activité d'une personne morale",
         "Evenement CESM - cessation totale d'activite",
         [new("DOSSIER_RCS", "DATE_CESSATION", "Date de cessation")],
         ["Dossier RCS", "Formalites", "Pieces jointes"],

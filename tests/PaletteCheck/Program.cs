@@ -105,7 +105,7 @@ internal static class Programme
         Exiger(p.Travail.Count(t => t.Numero == "J-00931") == 1 && p.Travail.Count(t => t.Numero == "004155") == 1,
             "une affaire qui est aussi une demande n'apparait qu'une fois");
         var activite = p.Travail[0].Activite;
-        Exiger(activite.Length == 3 && activite[0] is { Agent: "Raphael", Verbe: "a valide" } && activite.All(a => a.Objet.Contains("004151")),
+        Exiger(activite.Length == 3 && activite[0] is { Agent: "Raphael", Verbe: "a validé" } && activite.All(a => a.Objet.Contains("004151")),
             "l'activite recente du dossier, la plus recente d'abord");
         Exiger(p.HorsGreffe.Length == 3 && p.HorsGreffe.All(h => h.Sujet == "TRANSNORD SA · 318 552 007"),
             "hors du greffe : FIBEN, interdits de gerer et beneficiaires sont proposes pour la societe");
@@ -512,7 +512,7 @@ internal static class Programme
                && hg is { Choisie: "RBE", Nom: "TRANSNORD SA", Siren: "318 552 007" } && hg.Numero == dossierTransnord,
             $"le clic ferme la palette et ouvre la page « Hors du greffe » sur la societe ({plan.Vue().Proc?.Code} · {hg?.Choisie} · {hg?.Nom})");
         Exiger(hg?.Sources.Select(s => s.Code + "=" + s.Ecran + "/" + s.EcranLibelle).SequenceEqual(
-                   ["FIBEN=/", "IDG=PROC_FNIG/Demandes FNIG", "RBE=PROC_BE/Beneficiaires d'un dossier"]) == true,
+                   ["FIBEN=/", "IDG=PROC_FNIG/Demandes FNIG", "RBE=PROC_BE/Bénéficiaires d'un dossier"]) == true,
             $"chaque fichier, et l'ecran de RIG qui s'y rapporte ({string.Join(" ; ", hg?.Sources.Select(s => s.Code + "=" + s.Ecran) ?? [])})");
         // Un fichier inconnu, ou une ligne sans SIREN, n'ouvre rien : la page garde la societe d'avant.
         Agir("paletteHorsGreffe", new { code = "XXX", nom = "AUTRE", siren = "111 111 111", numero = "" });

@@ -144,7 +144,7 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
                             geste={geste} plan={gestePlan} />}
       {/* Ouverte depuis la barre de l'accueil, la palette est la liste deroulante
           de cette barre : c'est l'accueil qui la dessine. */}
-      {v.accueil && <Accueil vue={v.accueil} geste={geste} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}
+      {v.accueil && <Accueil vue={v.accueil} geste={geste} theme={v.theme} couvert={Boolean(v.proc || v.dossier)} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}
       {/* ECRANS DE PROCEDURE : le cadre est commun, l'ecran vient de l'aiguillage.
           Ceux des onglets ouverts restent montes, caches hors de leur onglet. */}
       {[...ecrans.current.values()].map((p) => (

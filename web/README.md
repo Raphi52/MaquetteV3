@@ -462,3 +462,16 @@ par demande, l'anneau de la demande la plus pressée. C'est le seul écran qui e
   (`distant`, `Pont/EcranJarvitel.cs`), arrêt quand la fenêtre n'a plus le focus. Mesuré en session
   à distance, 1500 × 900, carte Intel UHD 730 : 63 à 66 images/s pendant un geste.
 - **Placement** (`placement.ts`) : calcul pur, testé ; aucun nom ne doit en toucher un autre.
+
+## Le nouvel accueil en cartes (conv-2630, 16/12/2026)
+
+- **Deux accueils.** `composants/Accueil.tsx` monte le nouveau (`accueil/nouveau/`) quand la vue porte `nouveau`, sinon
+  l'ancien (menu de gauche, tuiles), resté entier. L'agent choisit dans les réglages de l'accueil (« Ancien accueil »,
+  `AccueilEtat.AncienAccueil`, qui le suit d'un poste à l'autre).
+- **Qui fait quoi.** `Pont/NouvelAccueil.cs` range ce que `SessionAccueil` relève déjà ; `groupes.ts` en fait des cartes
+  (fonctions pures) ; `NouvelAccueil.tsx` tient le groupe montré ; `Carte.tsx` et `anneaux.tsx` dessinent ; la feuille est
+  `wwwroot/rig-nouvel-accueil.css`, en unités `--na-u` : la page entière suit la taille de la fenêtre.
+- **Un thème = un fond et une matière de cartes.** Un thème ajouté à `ThemesRig` doit recevoir son fond (`fond/themes.ts`)
+  et son habit (`nouveau/habits.ts`) : `themes.test.ts` et `habits.test.ts` sont rouges sinon, et mesurent les contrastes.
+- **Une alerte ajoutée au catalogue** a besoin d'un nom court (`NouvelAccueil.NomsCourts`) : `tests/NouvelAccueilCheck` le dit.
+  Le même banc, lancé avec `--vue <fichier>`, écrit la vue en JSON pour regarder la page dans un navigateur.

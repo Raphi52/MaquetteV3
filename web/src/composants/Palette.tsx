@@ -163,7 +163,7 @@ export interface ProprietesPalette {
 }
 
 /** Le texte d'attente de la barre de l'accueil, ouverte ou fermee : la meme barre. */
-export const ATTENTE_BARRE = 'Rechercher un SIREN, une societe, un dirigeant, un n° de demande…'
+export const ATTENTE_BARRE = 'Rechercher un SIREN, une société, un dirigeant, un n° de demande…'
 
 export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   // La frappe vit ICI : le champ suit le clavier sans attendre la vue du C#,
@@ -432,7 +432,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     <input ref={champ} className={ancree ? 'rig-recherche__saisie' : 'rig-palette__champ'} value={enGestes ? filtreGestes : saisie}
            onChange={(e) => changerSaisie(e.target.value)} spellCheck={false} autoComplete="off"
            aria-label={enGestes ? 'Filtrer les gestes' : 'Rechercher'}
-           placeholder={enGestes ? 'Filtrer les gestes…' : ancree ? ATTENTE_BARRE : 'Rechercher un SIREN, une societe, un n° de demande, un mot dans les pieces…'} />
+           placeholder={enGestes ? 'Filtrer les gestes…' : ancree ? ATTENTE_BARRE : 'Rechercher un SIREN, une société, un n° de demande, un mot dans les pieces…'} />
   )
   const avisCopie = copie && <span className="rig-palette__copie">{copie}</span>
   // La meme recherche dans un onglet, avec la liseuse des pieces (ecrans/EcranRecherche.tsx).

@@ -66,13 +66,13 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Demandes recues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
+                new("Demandes reçues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
                 new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
-                new("Commandes web",          "traiter les commandes recues",       "PROC_COMMANDES_WEB"),
-                new("Ouvrir un dossier",     "une societe arrive au registre",     "OUVERTURE_DOSSIER"),
+                new("Commandes web",          "traiter les commandes reçues",       "PROC_COMMANDES_WEB"),
+                new("Ouvrir un dossier",     "une société arrive au registre",     "OUVERTURE_DOSSIER"),
                 new("Mentions en marge",      "MMA du registre",                    "PROC_MMA"),
-                new("Édition interne d'un Kbis", "extrait Kbis a usage interne",     "PROC_XEX")
+                new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX")
             ])
         ]),
         // MB1 (lot 32 du plan-0b5d53ce, 07/12/2026) : « Formalités » etait a huit ecrans, le maximum de MenuGestesCheck, et une operation n'a
@@ -95,11 +95,11 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Comptes annuels",        "deposer les comptes de l'exercice",  "PROC_DCA"),
+                new("Comptes annuels",        "déposer les comptes de l'exercice",  "PROC_DCA"),
                 new("Relances comptes annuels", "DCA en retard",                    "PROC_DCA_RELANCE"),
-                new("Injonctions comptes annuels", "passer a l'injonction",         "PROC_DCA_INJ"),
-                new("Bilans en rejet",        "comptes annuels refuses",            "PROC_REJETS_BILANS"),
-                new("Chiffres d'un dossier",  "donnees financieres RCS",            "PROC_VCHIFFRES")
+                new("Injonctions comptes annuels", "passer à l'injonction",         "PROC_DCA_INJ"),
+                new("Bilans en rejet",        "comptes annuels refusés",            "PROC_REJETS_BILANS"),
+                new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES")
             ])
         ]),
         // DBE.
@@ -107,13 +107,13 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Depots beneficiaires",   "actes BEN",                          "PROC_DASBEN"),
-                new("Relances beneficiaires", "DBE en retard",                      "PROC_DBE_RELANCE"),
-                new("Injonctions beneficiaires", "injonction DBE",                  "PROC_DBE_INJ"),
-                new("Rappels RBE",            "registre des beneficiaires",         "PROC_SRBE_RAPPEL"),
-                new("Divergences BEN",        "alertes de coherence",               "PROC_DBEN_ALERT"),
-                new("Beneficiaires d'un dossier", "les BE d'une societe",           "PROC_BE"),
-                new("Rechercher un beneficiaire", "consultation BEN",               "PROC_BEN")
+                new("Dépôts bénéficiaires",   "actes BEN",                          "PROC_DASBEN"),
+                new("Relances bénéficiaires", "DBE en retard",                      "PROC_DBE_RELANCE"),
+                new("Injonctions bénéficiaires", "injonction DBE",                  "PROC_DBE_INJ"),
+                new("Rappels RBE",            "registre des bénéficiaires",         "PROC_SRBE_RAPPEL"),
+                new("Divergences BEN",        "alertes de cohérence",               "PROC_DBEN_ALERT"),
+                new("Bénéficiaires d'un dossier", "les BE d'une société",           "PROC_BE"),
+                new("Rechercher un bénéficiaire", "consultation BEN",               "PROC_BEN")
             ])
         ]),
         // DAS.
@@ -121,11 +121,11 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Depots d'actes RCS",     "actes deposes au registre",          "PROC_DAS"),
-                new("Retention d'actes",      "actes retenus au depot",             "PROC_ACTRET"),
-                new("Actes rejetes",          "rejets Infogreffe",                  "PROC_ACTREJ"),
-                new("Actes web non transmis", "commandes web bloquees avant la GED", "PROC_ACTREJ_CMD_WEB"),
-                new("Actes numerises",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
+                new("Dépôts d'actes RCS",     "actes déposés au registre",          "PROC_DAS"),
+                new("Rétention d'actes",      "actes retenus au dépôt",             "PROC_ACTRET"),
+                new("Actes rejetés",          "rejets Infogreffe",                  "PROC_ACTREJ"),
+                new("Actes web non transmis", "commandes web bloquées avant la GED", "PROC_ACTREJ_CMD_WEB"),
+                new("Actes numérisés",        "ce que le scanner a produit",        "PROC_ACTES_NUM")
             ])
         ]),
         // SURV, RNSURVDEMAT, CJRECT (lot 14 du plan-0b5d53ce, Pont/EcransGeneres/Surveillances.cs). Une operation a elles : « Formalites »
@@ -145,9 +145,9 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Dossier judiciaire",     "instance, PC ou prevention",         "PROC_VJUD"),
+                new("Dossier judiciaire",     "instance, PC ou prévention",         "PROC_VJUD"),
                 new("Correction d'instance",  "corriger une instance existante",    "PROC_XAFF"),
-                new("Enrolement judiciaire",  "mettre l'affaire au role",           "PROC_CJUD"),
+                new("Enrôlement judiciaire",  "mettre l'affaire au rôle",           "PROC_CJUD"),
                 new("Instance judiciaire",    "corriger une instance",              "PROC_MJUD"),
                 new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
                 new("Documents judiciaires",  "la GED du judiciaire",               "PROC_GEDJUD"),
@@ -160,13 +160,13 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Roles et cabinets",      "organiser les audiences a venir",    "PROC_GESTAUDS"),
-                new("Composition",            "qui siege ce jour-la",               "PROC_COMPO"),
-                new("Preparation d'audience", "plumitif avant l'audience",          "PROC_PREAUD"),
+                new("Rôles et cabinets",      "organiser les audiences à venir",    "PROC_GESTAUDS"),
+                new("Composition",            "qui siège ce jour-là",               "PROC_COMPO"),
+                new("Préparation d'audience", "plumitif avant l'audience",          "PROC_PREAUD"),
                 new("Convocations",           "convoquer les parties",              "PROC_GCONV"),
                 new("Mise au point chambres", "audiences de cabinet",               "PROC_MPCS"),
-                new("Retour d'audience",      "saisir ce qui a ete dit",            "PROC_RETAUD"),
-                new("Deliberes",              "ce qui reste a rendre",              "PROC_LISTE_DELIBERES"),
+                new("Retour d'audience",      "saisir ce qui a été dit",            "PROC_RETAUD"),
+                new("Délibérés",              "ce qui reste à rendre",              "PROC_LISTE_DELIBERES"),
                 new("Audiences",              "les dates qui approchent",           "PROC_AUDIENCE")
             ])
         ]),
@@ -175,9 +175,9 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Redaction",              "ecrire une decision",                "PROC_REDA"),
+                new("Rédaction",              "écrire une décision",                "PROC_REDA"),
                 new("Rédaction en masse",     "rédiger un lot de décisions",        "PROC_REDA_MASSE"),
-                new("Destinataires",          "a qui part la decision",             "PROC_DEST_REDA"),
+                new("Destinataires",          "à qui part la décision",             "PROC_DEST_REDA"),
                 new("Signature électronique", "signer les décisions",               "PROC_SIGNJUD"),
                 new("Ordonnances à signer",   "la pile à signer",                   "PROC_ORDOSIGN"),
                 new("Éditions différées",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
@@ -188,12 +188,12 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Nouvelle proc. collective", "PC ou prevention",                "PROC_NPC"),
-                new("Depots d'evenement PC",  "evenement de PC ou prevention",      "PROC_DEP"),
-                new("Depots PC en masse",     "traiter un lot de depots",           "PROC_DEPPCM"),
-                new("Procedure collective",   "corriger une PC ou prevention",      "PROC_MPC"),
-                new("Integrer des creances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
-                new("Cloture",                "fermer une affaire terminee",        "PROC_CLOT")
+                new("Nouvelle proc. collective", "PC ou prévention",                "PROC_NPC"),
+                new("Dépôts d'événement PC",  "événement de PC ou prévention",      "PROC_DEP"),
+                new("Dépôts PC en masse",     "traiter un lot de dépôts",           "PROC_DEPPCM"),
+                new("Procédure collective",   "corriger une PC ou prévention",      "PROC_MPC"),
+                new("Intégrer des créances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
+                new("Clôture",                "fermer une affaire terminée",        "PROC_CLOT")
             ])
         ]),
         // IPE ; CINS et CINSM, les inscriptions d'endettement (Pont/EcransGeneres/Inscriptions.cs, lot 13 du plan-0b5d53ce).
@@ -201,7 +201,7 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Injonction de payer",    "creer une IP",                       "PROC_IPE"),
+                new("Injonction de payer",    "créer une IP",                       "PROC_IPE"),
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
                 new("Suivi des injonctions de payer", "signification, opposition, provision", "PROC_IPSUIVI"),
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS")
@@ -212,12 +212,12 @@ public static class MenuAccueil
         [
             new("",
             [
-                new("Suivi dematerialisation","ce qui est parti au JAL/BODACC",     "PROC_SDEMATJUD"),
-                new("Notifications",          "echanges entre greffes",             "PROC_VNOTIF"),
+                new("Suivi dématérialisation","ce qui est parti au JAL/BODACC",     "PROC_SDEMATJUD"),
+                new("Notifications",          "échanges entre greffes",             "PROC_VNOTIF"),
                 new("Demandes FNIG",          "alimenter le fichier des interdits", "PROC_FNIG"),
-                new("Retours LRAR",           "accuses de reception",               "PROC_RETOURLRAR"),
-                new("Coffre-fort",            "les pieces mises a l'abri",          "PROC_COFFRE_FORT"),
-                new("Requetes metier",        "executer une requete preparee",      "PROC_REQUETES")
+                new("Retours LRAR",           "accusés de réception",               "PROC_RETOURLRAR"),
+                new("Coffre-fort",            "les pièces mises à l'abri",          "PROC_COFFRE_FORT"),
+                new("Requêtes métier",        "exécuter une requête préparée",      "PROC_REQUETES")
             ])
         ]),
         // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les
@@ -228,9 +228,9 @@ public static class MenuAccueil
             new("",
             [
                 new("Articles tarifaires",    "prix et TVA de chaque article",      "PROC_ARTICLE"),
-                new("Catégories d'articles",  "les categories des articles",        "PROC_ARTCAT"),
+                new("Catégories d'articles",  "les catégories des articles",        "PROC_ARTCAT"),
                 new("Groupes d'articles",     "TVA et compte de vente des articles","PROC_ARTGROUPE"),
-                new("Charges",                "BODACC, INPI et debours",            "PROC_ARTGESTION2"),
+                new("Charges",                "BODACC, INPI et débours",            "PROC_ARTGESTION2"),
                 new("Taux de TVA",            "les taux et leurs comptes",          "PROC_ARTTVA"),
                 new("Édition des tarifs",     "le tarif en vigueur, prix TTC",      "PROC_ARTEDITTARIF")
             ])
@@ -241,7 +241,7 @@ public static class MenuAccueil
             [
                 new("Modes de paiement",      "codes, types et banques",            "PROC_GESTMODEPAIEMENT"),
                 new("Paramètres du greffe",   "rompus, Trésor, RIB, lettres-chèques","PROC_PARAM"),
-                new("Facturation Expresso",   "les parametres de facturation",      "PROC_PARAMEXPRESSO"),
+                new("Facturation Expresso",   "les paramètres de facturation",      "PROC_PARAMEXPRESSO"),
                 new("Droits Expresso",        "les menus d'Expresso de chaque compte","PROC_GESTDROITSEXP")
             ])
         ]),
@@ -439,19 +439,19 @@ public static class MenuAccueil
     /// recherche ouvrait encore sont retires de la V3 le 03/12/2026 (<see cref="Retires"/>).</summary>
     public static readonly EntreeMenu[] HorsOperations =
     [
-        new("Courrier du jour",                  "le papier entre ce matin",                "PROC_ARRIVEE"),
-        new("Requisitions",                      "commander des documents",                 "PROC_REQUI"),
-        new("Depots au tribunal",                "les depots judiciaires",                  "PROC_DEPOTJUD"),
+        new("Courrier du jour",                  "le papier entré ce matin",                "PROC_ARRIVEE"),
+        new("Réquisitions",                      "commander des documents",                 "PROC_REQUI"),
+        new("Dépôts au tribunal",                "les dépôts judiciaires",                  "PROC_DEPOTJUD"),
         new("Documents de l'affaire",            "la GED de l'affaire",                     "PROC_DOC_DEMAT"),
-        new("Controle des scans",                "verifier avant de valider",               "PROC_CONTROLE_VIDIGED"),
-        new("Fiches en conflit",                 "modifiees dans les deux RIG",             "PROC_FICHES_CONFLIT"),
+        new("Contrôle des scans",                "vérifier avant de valider",               "PROC_CONTROLE_VIDIGED"),
+        new("Fiches en conflit",                 "modifiées dans les deux RIG",             "PROC_FICHES_CONFLIT"),
         new("Archivage",                         "archiver ou radier",                      "PROC_ARCHIRAD"),
-        new("Factures",                          "ce qui est du",                           "PROC_FACTURE"),
-        new("Modifier une creance",              "corriger une declaration",                "PROC_MODCREANCE"),
-        new("Encaissements",                     "ce qui est rentre",                       "PROC_ENCAISS"),
+        new("Factures",                          "ce qui est dû",                           "PROC_FACTURE"),
+        new("Modifier une créance",              "corriger une déclaration",                "PROC_MODCREANCE"),
+        new("Encaissements",                     "ce qui est rentré",                       "PROC_ENCAISS"),
         new("Acteurs judiciaires",               "juges, parquet, intervenants",            "PROC_ACTEUR_JUD"),
-        new("Fiche client",                      "le detail d'un client",                   "PROC_FCLIENT"),
-        new("Actualites",                        "les messages de l'accueil",               "PROC_ACTUALITES"),
+        new("Fiche client",                      "le détail d'un client",                   "PROC_FCLIENT"),
+        new("Actualités",                        "les messages de l'accueil",               "PROC_ACTUALITES"),
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),

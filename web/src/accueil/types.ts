@@ -184,6 +184,23 @@ export interface TuileVue {
   metier: MetierVue | null
 }
 
+/** Le nouvel accueil (Pont/NouvelAccueil.cs). Un type de dossiers en attente : le geste « alerte » ouvre son ecran. */
+export interface AttenteVue { id: string, nom: string, nombre: number, gravite: number }
+export interface FamilleVue { code: string, nom: string, attentes: AttenteVue[] }
+export interface EcranAttendVue { code: string, nom: string, detail: string, favori: boolean, attentes: AttenteVue[] }
+export interface OperationVue { nom: string, domaine: string, ecrans: EcranAttendVue[] }
+export interface TacheDuJourVue { id: string, nom: string, detail: string, gravite: number }
+/** `equipe` : null pour un compte qui ne voit pas les gestes des autres. */
+export interface NouvelAccueilVue {
+  familles: FamilleVue[]
+  operations: OperationVue[]
+  favoris: EcranAttendVue[]
+  taches: TacheDuJourVue[]
+  equipe: GesteVue[] | null
+  actualites: ActualiteVue[]
+  mesures: MesureVue[]
+}
+
 export interface SignalVue { id: string, numero: number }
 
 export interface VuePlanAccueil {
@@ -194,6 +211,8 @@ export interface VuePlanAccueil {
   proue: ProueVue | null
   tuiles: TuileVue[]
   signal: SignalVue | null
+  /** Le nouvel accueil en cartes ; absent ou null : l'agent garde l'ancien (menu de gauche et tuiles). */
+  nouveau?: NouvelAccueilVue | null
 }
 
 /** Arrete la propagation d'un appui : le `@onmousedown:stopPropagation` de Razor. */
