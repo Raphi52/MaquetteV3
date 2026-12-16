@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Accueil } from '../../composants/Accueil'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../../test/accueil'
 import type { GesteIle, VuePlanAccueil } from '../types'
@@ -17,6 +17,106 @@ function rendre(theme = 'clair', vue: VuePlanAccueil = vuePlan({ nouveau: nouvel
     redessiner: (v: VuePlanAccueil) => r.rerender(<Accueil vue={v} geste={geste} theme={theme} />),
   }
 }
+
+describe("l'aperçu des cartes à l'ouverture", () => {
+  afterEach(() => { vi.useRealTimers() })
+  const avancer = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+  function huitCartes(theme = 'clair') {
+    vi.useFakeTimers()
+    const { familles } = nouvelAccueil()
+    const vue = vuePlan({ nouveau: nouvelAccueil({ familles: Array.from({ length: 8 }, (_, i) => ({ ...familles[i % 3]!, code: String(i) })) }) })
+    const r = rendre(theme, vue)
+    const actives = () => [...r.container.querySelectorAll('.na-case')].flatMap((c, i) => c.matches('.na-penche') || c.querySelector('.na-penche, .na-carte--au-dos') ? [i + 1] : [])
+    return { ...r, vue, actives }
+  }
+
+  it('incline les cartes 1, 2, 4 et 8 une fois, même si les compteurs sont rafraîchis', () => {
+    const { actives, un, gestes, redessiner, vue } = huitCartes()
+    avancer(3999)
+    expect(actives()).toEqual([])
+    redessiner({ ...vue })
+    avancer(1)
+    expect(actives()).toEqual([1])
+    expect(un('.na-penche .na-lecture').textContent).toBe('66 IMR à numériser')
+    avancer(1300)
+    expect(actives()).toEqual([2])
+    expect(un('.na-penche .na-lecture').textContent).toBe('12 comptes à déposer')
+    expect(un('.na-penche .na-part.na-lu')).toBeTruthy()
+    avancer(1300)
+    expect(actives()).toEqual([4])
+    avancer(1300)
+    expect(actives()).toEqual([8])
+    avancer(2199)
+    expect(actives()).toEqual([8])
+    avancer(1)
+    expect(actives()).toEqual([])
+    expect(un('.na-plaque--lit')).toBeNull()
+    avancer(4000)
+    expect(actives()).toEqual([])
+    expect(gestes()).toEqual([])
+  })
+
+  it('Pétale retourne les cartes 1, 4 et 7 puis les repose ensemble', () => {
+    const { actives, gestes } = huitCartes('petale')
+    avancer(4000)
+    expect(actives()).toEqual([1])
+    avancer(1300)
+    expect(actives()).toEqual([1, 4])
+    avancer(1300)
+    expect(actives()).toEqual([1, 4, 7])
+    avancer(2200)
+    expect(actives()).toEqual([])
+    expect(gestes()).toEqual([])
+  })
+
+  it("fermer les réglages après un changement de thème lance l'aperçu du nouveau thème", () => {
+    const { un, rerender, vue, actives } = huitCartes()
+    fireEvent.click(un('.na-outil'))
+    const ouverte = { ...vue, entete: { ...vue.entete, panneauOuvert: true, panneau: panneauTuiles() } }
+    const geste = vi.fn()
+    rerender(<Accueil vue={ouverte} geste={geste} theme="petale" />)
+    avancer(4000)
+    expect(actives()).toEqual([])
+    fireEvent.click(un('.rig-voile-clic'))
+    rerender(<Accueil vue={vue} geste={geste} theme="petale" />)
+    avancer(4000)
+    expect(actives()).toEqual([1])
+  })
+
+  it('un clic sur le verso en cours reste utilisable et arrête la suite', () => {
+    const { un, gestes, actives } = huitCartes('petale')
+    avancer(4000)
+    const bouton = un('.na-carte--au-dos .na-bouton')
+    expect(bouton).toBeTruthy()
+    fireEvent.pointerDown(bouton)
+    expect(bouton.closest('[inert]')).toBeNull()
+    fireEvent.click(bouton)
+    expect(un('.na-titre').textContent).toContain('Arrivées')
+    fireEvent.click(un('.na-retour'))
+    avancer(5300)
+    expect(actives()).toEqual([])
+    expect(gestes()).toEqual([])
+  })
+
+  it('la souris reprend la lecture et le clavier peut empêcher le départ', () => {
+    const { un, actives, unmount } = huitCartes()
+    avancer(4000)
+    const zone = un('.na-case:nth-child(2) .na-zone')
+    fireEvent.pointerOver(zone)
+    fireEvent.pointerMove(zone)
+    avancer(1300)
+    expect(actives()).toEqual([2])
+    expect(un('.na-penche .na-lecture').textContent).toBe('22 régularisations')
+    fireEvent.pointerOut(zone)
+    avancer(1300)
+    expect(actives()).toEqual([])
+    unmount()
+    const autre = huitCartes('petale')
+    fireEvent.keyDown(autre.un('.na-recto'), { key: 'Tab' })
+    avancer(4000)
+    expect(autre.actives()).toEqual([])
+  })
+})
 
 describe('le nouvel accueil', () => {
   it('remplace le menu de gauche et les tuiles ; sans lui, l\'ancien accueil revient', () => {

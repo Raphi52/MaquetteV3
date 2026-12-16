@@ -35,11 +35,40 @@ function Chevron({ vers }: { vers: 'gauche' | 'droite' }) {
   return <svg className="na-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={vers === 'gauche' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} /></svg>
 }
 
+// Maquette de conv-2630, message 21, fin.js (demo). Une seule lecture par thème.
+// Les rangs partent de zéro. Les billets restent au dos jusqu'à la fin de la séquence.
+const CADRANS = [0, 1, 3, 7], BILLETS = [0, 3, 6]
+function useApercu(theme: string, billet: boolean, disponible: boolean, nombre: number) {
+  const [etape, avancer] = useState<number | null>(-1)
+  const suite = billet ? BILLETS : CADRANS
+  const longueur = suite.filter((rang) => rang < nombre).length
+  useEffect(() => { avancer(-1) }, [theme])
+  useEffect(() => {
+    if (!disponible || !longueur || etape === null) return
+    const fin = etape + 1 >= longueur
+    const delai = etape < 0 ? 4000 : fin ? 1300 + 900 : 1300
+    const attente = window.setTimeout(() => avancer(fin ? null : etape + 1), delai)
+    return () => window.clearTimeout(attente)
+  }, [disponible, longueur, etape, theme])
+
+  // Le clic qui ferme les réglages du nouveau thème doit laisser commencer son aperçu.
+  const arreter = disponible && etape !== null ? () => avancer(null) : undefined
+  const apercu = (rang: number) => {
+    if (!disponible || etape === null) return null
+    const i = suite.indexOf(rang)
+    return i >= 0 && (billet ? i <= etape : i === etape) ? i : null
+  }
+  return { apercu, arreter, enCours: etape !== null && etape >= 0 }
+}
+
 export function NouvelAccueil({ vue, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
   const [demande, montrer] = useState('')
   const habit = habitDe(theme), groupe = groupeDe(nouveau, demande), { entete } = vue, { phrase } = entete
   const arrivees = nouveau.familles.find((f) => f.code === 'arrivees')?.attentes.reduce((s, a) => s + a.nombre, 0) ?? 0
   const allume = groupe.groupe && boutonAllume(nouveau, groupe.groupe), attend = totalEnAttente(nouveau)
+  const billet = habit.matiere === 'billet'
+  const { apercu, arreter: interrompre, enCours } = useApercu(theme, billet,
+    !couvert && !groupe.groupe && !palette && !entete.panneauOuvert, groupe.cartes.length)
 
   // `agir` ne change jamais d'un rendu a l'autre : les cartes inchangees ne se redessinent pas.
   const gesteCourant = useRef(geste)
@@ -53,6 +82,7 @@ export function NouvelAccueil({ vue, nouveau, theme, couvert, geste, palette, pl
 
   return (
     <div className={`rig-na rig-na--${habit.matiere}${habit.matiere === 'billet' ? '' : ' rig-na--cadran'}${habit.nuit ? ' rig-na--nuit' : ''}`} style={habit.style}
+         onPointerDownCapture={interrompre} onClickCapture={interrompre} onKeyDownCapture={interrompre}
          onKeyDown={(e) => { if (e.key === 'Escape' && groupe.groupe && !palette && !entete.panneauOuvert) { e.stopPropagation(); montrer(retourDe(nouveau, groupe.groupe)) } }}>
       <Definitions habit={habit} />
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
@@ -90,8 +120,11 @@ export function NouvelAccueil({ vue, nouveau, theme, couvert, geste, palette, pl
         <main className="na-milieu">
           <button type="button" className="na-fleche na-fleche--gauche" aria-label="Groupe précédent" title="Groupe précédent" onClick={() => montrer(voisin(nouveau, groupe.groupe, -1))}><Chevron vers="gauche" /></button>
           {/* Une cle par groupe : ses cartes arrivent l'une apres l'autre, sans herite de l'etat des precedentes. */}
-          <div key={`${groupe.groupe}|${theme}`} className="na-cartes" data-cartes={groupe.cartes.length} style={{ gridTemplateColumns: `repeat(${colonnes(groupe.cartes.length)}, minmax(0, 1fr))` }}>
-            {groupe.cartes.map((carte, rang) => <Carte key={carte.cle} carte={carte} rang={rang} habit={habit} agir={agir} />)}
+          <div key={`${groupe.groupe}|${theme}`} className="na-cartes" data-cartes={groupe.cartes.length} style={{ gridTemplateColumns: `repeat(${colonnes(groupe.cartes.length)}, minmax(0, 1fr))` }}
+               onPointerMove={!billet && interrompre ? (e) => {
+                 if (enCours || (e.target as Element).closest('.na-zone')) interrompre()
+               } : undefined} onFocusCapture={interrompre}>
+            {groupe.cartes.map((carte, rang) => <Carte key={carte.cle} carte={carte} rang={rang} habit={habit} agir={agir} apercu={apercu(rang)} />)}
             {!groupe.cartes.length && <p className="na-vide">{groupe.groupe ? 'Rien à montrer ici pour l\'instant.' : 'Rien n\'attend.'}</p>}
           </div>
           <button type="button" className="na-fleche na-fleche--droite" aria-label="Groupe suivant" title="Groupe suivant" onClick={() => montrer(voisin(nouveau, groupe.groupe, 1))}><Chevron vers="droite" /></button>

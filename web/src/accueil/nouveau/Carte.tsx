@@ -16,6 +16,8 @@ export interface ProprietesCarte {
   carte: CarteAccueil
   /** Son rang dans le groupe : il choisit son dessin. */
   rang: number
+  /** Étape illustrée par cette carte, ou null quand on la manipule soi-même. */
+  apercu: number | null
   habit: Habit
   agir: (action: Action) => void
 }
@@ -88,12 +90,15 @@ function Cadre({ carte, rang, children, agir }: { carte: CarteAccueil, rang: num
   return <button type="button" title={carte.faire ? `${carte.faire} : ${carte.nom}` : carte.nom} {...commun} onClick={() => agir(action)}>{children}</button>
 }
 
-function Cadran({ carte, rang, habit, agir, matiere }: ProprietesCarte & { matiere: MatiereCadran }) {
-  const [lu, lire] = useState<Morceau | null>(null)
-  const parts = partsDuCadran(matiere, carte), contexte = { matiere, carte, parts, rang, habit, lu: lu?.id ?? null }
+function Cadran({ carte, rang, habit, agir, matiere, apercu }: ProprietesCarte & { matiere: MatiereCadran }) {
+  const [survole, lire] = useState<Morceau | null>(null)
+  const parts = partsDuCadran(matiere, carte)
+  const lu = apercu === null ? survole : parts.pleines[Math.min(parts.pleines.length - 1, apercu % 3)]?.morceau
+  const contexte = { matiere, carte, parts, rang, habit, lu: lu?.id ?? null }
+  const pose = apercu === null ? {} : { '--na-x': .2 + apercu * .2, '--na-rx': '3deg', '--na-ry': `${(apercu - 1.5) * 4}deg` }
   return (
     <Cadre carte={carte} rang={rang} agir={agir}>
-      <span className={'na-plaque' + (lu ? ' na-plaque--lit' : '')} style={variables({ '--na-tournant': degradeTournant(parts) })}>
+      <span className={'na-plaque' + (lu ? ' na-plaque--lit' : '')} style={variables({ '--na-tournant': degradeTournant(parts), ...pose })}>
         <span className="na-fond"><FondCadran {...contexte} /></span>
         <strong className="na-nom">{(carte.genre === 'famille' || (carte.genre === 'ecran' && carte.nombre !== undefined)) && <Icone icone={carte.icone} />}<span>{insecable(carte.nom)}</span></strong>
         <span className={`na-lecture${lu ? ` na-${TEINTE_ETAT[lu.gravite]}` : ''}`} aria-live="polite">{lu && `${lu.nombre} ${insecable(enPhrase(lu.nom))}`}</span>
@@ -126,8 +131,9 @@ function Lignes({ carte, agir, lignes }: { carte: CarteAccueil, agir: (a: Action
   )
 }
 
-function Billet({ carte, rang, agir }: ProprietesCarte) {
-  const [auDos, retourner] = useState(false)
+function Billet({ carte, rang, agir, apercu }: ProprietesCarte) {
+  const [retourne, retourner] = useState(false)
+  const auDos = retourne || apercu !== null
   const premier = etats(carte.morceaux)[0], chiffre = carte.nombre !== undefined || carte.valeur !== undefined, masque = (image: string) => ({ maskImage: image })
   const phrase = carte.genre === 'type' ? `${compte(carte.nombre ?? 0, 'dossier')} ${carte.repere}, ${carte.detail}` : carte.detail
   return (
@@ -140,7 +146,9 @@ function Billet({ carte, rang, agir }: ProprietesCarte) {
           <Nombre carte={carte} />
           <small>{chiffre && carte.genre !== 'mesure' && premier ? <><i className={`na-pastille na-${TEINTE_ETAT[premier[0]]}`} />{premier[1]} {NOM_ETAT[premier[0]]}</> : insecable(carte.detail)}</small>
         </button>
-        <div className="na-verso" inert={!auDos} onClick={(e) => { if (e.target === e.currentTarget) retourner(false) }}>
+        {/* Un geste arrête l'aperçu. Garder le verso visé actif entre l'appui et le clic. */}
+        <div className="na-verso" inert={!auDos} onPointerDown={() => retourner(true)} onFocus={() => retourner(true)}
+             onClick={(e) => { if (e.target === e.currentTarget) retourner(false) }}>
           <button type="button" className="na-verso__titre" title="Retourner la carte" onClick={() => retourner(false)}>{insecable(carte.genre === 'type' || carte.genre === 'info' ? carte.repere : carte.nom)}</button>
           <div className="na-lignes">{carte.morceaux.length > 1 ? <Lignes carte={carte} agir={agir} lignes={4} /> : <p>{insecable(phrase)}</p>}</div>
           {carte.action && <button type="button" className="na-bouton" onClick={() => agir(carte.action!)}>{carte.faire}<Fleche /></button>}
@@ -154,9 +162,9 @@ function Billet({ carte, rang, agir }: ProprietesCarte) {
 export const Carte = memo(function Carte(p: ProprietesCarte) {
   const { matiere } = p.habit
   return (
-    <div className="na-case">
+    <div className={p.apercu !== null && matiere !== 'billet' ? 'na-case na-penche' : 'na-case'}>
       {matiere === 'billet' ? <Billet {...p} /> : <Cadran {...p} matiere={matiere} />}
       <Etoile carte={p.carte} agir={p.agir} />
     </div>
   )
-}, (a, b) => a.habit === b.habit && a.rang === b.rang && a.agir === b.agir && JSON.stringify(a.carte) === JSON.stringify(b.carte))
+}, (a, b) => a.habit === b.habit && a.rang === b.rang && a.agir === b.agir && a.apercu === b.apercu && JSON.stringify(a.carte) === JSON.stringify(b.carte))
