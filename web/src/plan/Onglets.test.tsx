@@ -36,6 +36,20 @@ it('garde les titres en 13 px demi-gras, même sur les onglets inactifs et sans 
   }
 })
 
+// 16/12/2026 (conv-2626) : avec 14 onglets, la croix cachee gardait ses 26 px
+// et il restait deux lettres par nom, a cote d'un vide aussi large.
+it('la croix ne prend de la place que la ou elle se voit, le reste va au nom', () => {
+  const css = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+  render(<style>{css}</style>)
+  const { getByRole } = rendre()
+  const place = (nom: string) => {
+    const { width, marginLeft, opacity } = getComputedStyle(getByRole('button', { name: 'Fermer ' + nom }))
+    return { width, marginLeft, opacity }
+  }
+  expect(place('Demandes recues'), 'onglet ouvert').toEqual({ width: '20px', marginLeft: '0px', opacity: '1' })
+  expect(place('Audiences'), 'onglet inactif').toEqual({ width: '0px', marginLeft: '-6px', opacity: '0' })
+})
+
 describe('Onglets : la pastille du verbe', () => {
   it('pastille, titre, croix ; la pastille est celle du menu, a la teinte de son verbe', () => {
     const { container } = rendre()
