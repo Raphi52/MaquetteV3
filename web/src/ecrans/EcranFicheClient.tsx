@@ -53,7 +53,7 @@ import { euros } from '../format'
 import {
   CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, VuesListe, montant, normaliser,
 } from '../composants/ListeModerne'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 /** Un client de la liste du choix (Pont/EcranClientsBase.cs, ClientRcs). */
 interface ClientRcs {
@@ -158,7 +158,12 @@ const Contacts: Contact[] = [
   { abrege: 'DUPONT', nom: 'Marc DUPONT', fonction: 'Avocat', tel: '03 26 77 43 09', mail: 'm.dupont@exemple.fr', principal: true },
 ]
 
+/** « Replier » (Alt+L) vaut pour toutes les zones « À lire » de l'ecran (RepliLireEcran, formes/commun.tsx). */
 export function EcranFicheClient() {
+  return <RepliLireEcran><FicheClient /></RepliLireEcran>
+}
+
+function FicheClient() {
   // Le client choisi : son abrege en demonstration, son numero (rec.Client.Id) en base.
   const [abrege, setAbrege] = useState('LEROY')
   const [ongletCompte, setOngletCompte] = useState(true)
@@ -267,6 +272,18 @@ export function EcranFicheClient() {
     )
   }
 
+  // Un champ que RIG v2 laisse modifier : a saisir en base, une tuile « À lire » sinon (« À saisir / À lire » : formes/commun.tsx).
+  const champ = (libelle: string, cle: ChampModifiable, pleine = false) => {
+    if (!modifiable) return <TuileLue libelle={libelle} valeur={valeurDe(cle)} pleine={pleine} />
+    const commun = { className: 'rig-saisie-champ__saisie', value: valeurDe(cle), onChange: saisir(cle) }
+    return (
+      <label className={`rig-saisie-champ${pleine ? ' rig-saisie-champ--pleine' : ''}`}>
+        <span className="rig-saisie-champ__libelle">{libelle}</span>
+        {cle === 'notes' ? <textarea {...commun} rows={2} /> : <input {...commun} />}
+      </label>
+    )
+  }
+
   return (
     <div className="rig-proc__corps">
 
@@ -278,87 +295,44 @@ export function EcranFicheClient() {
 
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Entreprise</div>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Raison sociale</span>
-            <input className="rig-saisie-champ__saisie" value={valeurDe('nom')} readOnly={!modifiable} onChange={saisir('nom')} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">N de compte</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.compte} readOnly />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Siren</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.siren} readOnly />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Adresse</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2} readOnly value={fiche.adresse} />
-          </label>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Abrege</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.abrege} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Type de compte</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.type} readOnly />
-            </label>
-          </div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Etat du compte</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.etatCompte} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Groupe client</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.groupe} readOnly />
-            </label>
-          </div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Date de naissance</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.naissance} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">N PC ou prevention</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.numPc} readOnly />
-            </label>
-          </div>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">E-mail du client</span>
-            <input className="rig-saisie-champ__saisie" value={valeurDe('mail')} readOnly={!modifiable} onChange={saisir('mail')} />
-          </label>
+          {modifiable && (
+            <ZoneSaisir titre="Entreprise" nombre={2}>
+              {champ('Raison sociale', 'nom', true)}
+              {champ('E-mail du client', 'mail', true)}
+            </ZoneSaisir>
+          )}
+          <ZoneLire titre="Entreprise">
+            {!modifiable && champ('Raison sociale', 'nom', true)}
+            <TuileLue libelle="N de compte" valeur={fiche.compte} />
+            <TuileLue libelle="Siren" valeur={fiche.siren} />
+            <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
+            <TuileLue libelle="Abrege" valeur={fiche.abrege} />
+            <TuileLue libelle="Type de compte" valeur={fiche.type} />
+            <TuileLue libelle="Etat du compte" valeur={fiche.etatCompte} />
+            <TuileLue libelle="Groupe client" valeur={fiche.groupe} />
+            <TuileLue libelle="Date de naissance" valeur={fiche.naissance} />
+            <TuileLue libelle="N PC ou prevention" valeur={fiche.numPc} />
+            {!modifiable && champ('E-mail du client', 'mail', true)}
+          </ZoneLire>
         </div>
 
         {/* v2 : OPE_ENTREPRISE. */}
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Telephones</div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Principal</span>
-              <input className="rig-saisie-champ__saisie" value={valeurDe('telPrincipal')} readOnly={!modifiable} onChange={saisir('telPrincipal')} />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Portable</span>
-              <input className="rig-saisie-champ__saisie" value={valeurDe('telPortable')} readOnly={!modifiable} onChange={saisir('telPortable')} />
-            </label>
-          </div>
+          {modifiable
+            ? <ZoneSaisir titre="Telephones" nombre={2}>{champ('Principal', 'telPrincipal')}{champ('Portable', 'telPortable')}</ZoneSaisir>
+            : <ZoneLire titre="Telephones">{champ('Principal', 'telPrincipal')}{champ('Portable', 'telPortable')}</ZoneLire>}
         </div>
 
         {/* v2 : OPE_PARAMETRAGE. */}
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Parametrage</div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Mode de paiement</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.modePaiement} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Montant de provision</span>
-              <input className="rig-saisie-champ__saisie" value={euros(fiche.provision)} readOnly />
-            </label>
-          </div>
-          <span className={`rig-etat rig-etat--${fiche.releveFacture ? 'ok' : 'attente'}`}>
+          {modifiable && <RienASaisir />}
+          <ZoneLire titre="Parametrage">
+            <TuileLue libelle="Mode de paiement" valeur={fiche.modePaiement} />
+            <TuileLue libelle="Montant de provision" valeur={euros(fiche.provision)} />
+          </ZoneLire>
+          <span className={`rig-etat rig-etat--${fiche.releveFacture ? 'ok' : 'attente'}`} style={{ marginTop: 'var(--rig-esp-2)' }}>
             {fiche.releveFacture ? 'Releve de facture actif' : 'Pas de releve de facture'}
           </span>
         </div>
@@ -366,50 +340,18 @@ export function EcranFicheClient() {
         {/* v2 : OPE_INFORMATIONS. */}
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Informations</div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Premiere facture</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.factuPremiere} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Derniere facture</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.factuDerniere} readOnly />
-            </label>
-          </div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Premier encaissement</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.encaissPremier} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Dernier encaissement</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.encaissDernier} readOnly />
-            </label>
-          </div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Nb factures</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.nbFactures} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Nb encaissements</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.nbEncaissements} readOnly />
-            </label>
-          </div>
-          <div className="rig-criteres__paire">
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Derniere modification</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.derniereModif} readOnly />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Synchro Infogreffe</span>
-              <input className="rig-saisie-champ__saisie" value={fiche.synchroInfogreffe} readOnly />
-            </label>
-          </div>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Notes client</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2} readOnly={!modifiable} value={valeurDe('notes')} onChange={saisir('notes')} />
-          </label>
+          {modifiable && <ZoneSaisir titre="Informations" nombre={1}>{champ('Notes client', 'notes', true)}</ZoneSaisir>}
+          <ZoneLire titre="Informations">
+            <TuileLue libelle="Premiere facture" valeur={fiche.factuPremiere} />
+            <TuileLue libelle="Derniere facture" valeur={fiche.factuDerniere} />
+            <TuileLue libelle="Premier encaissement" valeur={fiche.encaissPremier} />
+            <TuileLue libelle="Dernier encaissement" valeur={fiche.encaissDernier} />
+            <TuileLue libelle="Nb factures" valeur={fiche.nbFactures} />
+            <TuileLue libelle="Nb encaissements" valeur={fiche.nbEncaissements} />
+            <TuileLue libelle="Derniere modification" valeur={fiche.derniereModif} />
+            <TuileLue libelle="Synchro Infogreffe" valeur={fiche.synchroInfogreffe} />
+            {!modifiable && champ('Notes client', 'notes', true)}
+          </ZoneLire>
         </div>
 
         {modifiable && (

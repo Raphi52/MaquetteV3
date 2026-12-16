@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranActualites, type VueActualites } from './EcranActualites'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -33,6 +34,10 @@ describe('EcranActualites', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranActualites.Ouvrir')
     expect(espaces(container.querySelector('.rig-lm-synthese')!.textContent)).toBe('1 actualite · 1 epinglee · 1 alerte')
     expect(screen.getByText('C:\\partage\\bulletins.json')).toBeTruthy()
+    // « À saisir / À lire » (conv-2576).
+    expect(libellesZone(document.querySelector('.rig-criteres > .rig-kicker')!.textContent!, 'à saisir')).toEqual(
+      ['Titre', 'Message', 'Type', 'Signature', 'Retirer apres (jours) — 0 = epingle'])
+    expect(container.querySelector('.rig-eg-zone__detail')!.textContent).toBe('5 champs')
     const choix = container.querySelectorAll('.rig-actualite__choix')
     expect(choix[1]!.className).toBe('rig-actualite__choix rig-actualite__choix--pris')
     expect(choix[0]!.getAttribute('title')).toBe('Vigilance nominative — reste affichee jusqu\'a retrait')
@@ -146,6 +151,7 @@ describe('EcranActualites', () => {
     expect(screen.getByLabelText('Du')).toBeTruthy()
     expect(screen.getByLabelText(/^Au/)).toBeTruthy()
     expect(screen.getByLabelText('Lien')).toBeTruthy()
+    expect(container.querySelector('.rig-eg-zone__detail')!.textContent).toBe('6 champs')
     expect(screen.queryByRole('checkbox')).toBeNull()
     // « Modifier » se grise avec « Retirer » ; « Dupliquer » est ouvert a tous (OPE_RESULTAT._SelectionChanged).
     expect((screen.getAllByRole('button', { name: 'Modifier' }) as HTMLButtonElement[]).map((b) => b.disabled)).toEqual([false, true])

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Demonstration, EcranArchivage, type VueArchivage } from './EcranArchivage'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -56,6 +57,7 @@ describe('EcranArchivage', () => {
     fireEvent.change(screen.getByLabelText('Date maxi.'), { target: { value: '' } })
     expect(synthese(container)).toBe('5 retenues sur 5 · 69 pieces · bordereau non prepare')
 
+    expect(libellesZone('Bordereau', 'à saisir')).toEqual(['Libelle de la liste', 'Nombre de dossiers', 'Imprimante'])
     fireEvent.change(screen.getByLabelText('Nombre de dossiers'), { target: { value: '2' } })
     expect(synthese(container)).toBe('2 retenues sur 5 · 42 pieces · bordereau non prepare')
 
@@ -132,8 +134,9 @@ describe('EcranArchivage branche sur la base', () => {
     const cellules = [...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')].slice(1).map((td) => td.textContent)
     expect(cellules).toEqual(['B1', '03/06/2015', '', '', 'A archiver'])
     // « Nombre de dossiers » est le compte de RIG v2, en lecture ; aucune colonne de pieces inventee au pied.
-    const compteV2 = screen.getByLabelText('Nombre de dossiers') as HTMLInputElement
-    expect([compteV2.value, compteV2.readOnly]).toEqual(['1', true])
+    expect(valeurAffichee('Nombre de dossiers')).toBe('1')
+    expect(libellesZone('Bordereau', 'à lire')).toEqual(['Nombre de dossiers'])
+    expect(libellesZone('Bordereau', 'à saisir')).toEqual(['Libelle de la liste', 'Imprimante'])
     expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('1 formalite affichee')
     expect(container.querySelector('.rig-tcw__exemple')).toBeNull()
   })

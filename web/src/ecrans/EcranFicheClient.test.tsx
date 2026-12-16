@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { EcranFicheClient, type VueClients, type VueFicheClient } from './EcranFicheClient'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -19,7 +20,7 @@ async function ouvrir(liste: VueClients = Demo, fiche?: (id: unknown) => VueFich
 // Milliers : montant() (ListeModerne.tsx) les separe par l'espace insecable U+00A0.
 const lignes = (c: HTMLElement) =>
   [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
-const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+const valeur = valeurAffichee
 const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
 // Les onglets de la fiche, en puces comptees.
 const puce = (nom: RegExp) => screen.getByRole('button', { name: nom })
@@ -101,7 +102,7 @@ describe('EcranFicheClient', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 7)
     expect(screen.queryByText(/LEROY/)).toBeNull()
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: '8' } })
-    await vi.waitFor(() => expect((screen.getByLabelText('Etat du compte') as HTMLInputElement).value).toBe('Bloque'))
+    await vi.waitFor(() => expect(valeur('Etat du compte')).toBe('Bloque'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 8)
   })
 
@@ -136,6 +137,17 @@ describe('EcranFicheClient', () => {
     await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA SARL'))
     const valider = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Valider la fiche' })
     expect(valider().disabled).toBe(true)
+    // « À saisir / À lire » (conv-2576) : les champs que RIG v2 laisse modifier d'un cote, les valeurs lues de l'autre, section par section.
+    expect(libellesZone('Entreprise', 'à saisir')).toEqual(['Raison sociale', 'E-mail du client'])
+    expect(libellesZone('Entreprise', 'à lire')).toEqual(['N de compte', 'Siren', 'Adresse', 'Abrege', 'Type de compte', 'Etat du compte',
+      'Groupe client', 'Date de naissance', 'N PC ou prevention'])
+    expect([libellesZone('Telephones', 'à saisir'), libellesZone('Telephones', 'à lire')]).toEqual([['Principal', 'Portable'], null])
+    expect([libellesZone('Parametrage', 'à saisir'), libellesZone('Parametrage', 'à lire')]).toEqual([null, ['Mode de paiement', 'Montant de provision']])
+    expect(libellesZone('Informations', 'à saisir')).toEqual(['Notes client'])
+    // « Replier » dans une section replie « À lire » dans toute la fiche, jamais « À saisir ».
+    fireEvent.click(screen.getAllByRole('button', { name: /^Replier/ })[0]!)
+    expect([...document.querySelectorAll<HTMLElement>('.rig-eg-lire')].map((z) => z.hidden)).toEqual([true, true, true])
+    fireEvent.click(screen.getAllByRole('button', { name: /^Déplier/ })[0]!)
     fireEvent.change(screen.getByLabelText('Raison sociale'), { target: { value: 'cla renommee' } })
     fireEvent.change(screen.getByLabelText('E-mail du client'), { target: { value: 'cla@exemple.fr' } })
     expect(valider().disabled).toBe(false)
@@ -160,7 +172,11 @@ describe('EcranFicheClient', () => {
   // Sans serveur (démonstration), la fiche reste en lecture et aucun bouton ne s'offre : rien ne s'écrirait (jumeau du précédent).
   it('en démonstration, la fiche reste en lecture, sans « Valider la fiche »', async () => {
     await ouvrir()
-    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).readOnly).toBe(true)
+    // « À saisir / À lire » (conv-2576) : rien a remplir, chaque valeur dans une tuile, aucun champ bloque.
+    expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
+    expect(libellesZone('Telephones', 'à lire')).toEqual(['Principal', 'Portable'])
+    expect(libellesZone('Entreprise', 'à lire')).toEqual(['Raison sociale', 'N de compte', 'Siren', 'Adresse', 'Abrege', 'Type de compte',
+      'Etat du compte', 'Groupe client', 'Date de naissance', 'N PC ou prevention', 'E-mail du client'])
     expect(screen.queryByRole('button', { name: 'Valider la fiche' })).toBeNull()
   })
 })

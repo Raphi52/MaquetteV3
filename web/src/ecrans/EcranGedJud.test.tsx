@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { EcranGedJud, type VueGedJud } from './EcranGedJud'
 import { contexteDossier } from '../test/dossier'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -185,6 +186,17 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Non lies a une decision' }))
     expect(rangees(container).map((r) => r.cells[1]!.textContent)).toEqual(['Conclusions', 'Scan illisible'])
+  })
+
+  it('« Modifier le document » s\'ouvre dans la tuile « À saisir » (conv-2576) ; un rejet y ajoute son motif', async () => {
+    installerFauxPont({ 'EcranGedJud.Documents': () => base,
+      'EcranGedJud.Etats': () => ({ etats: [{ code: 'V', libelle: 'Validé' }, { code: 'R', libelle: 'Rejeté' }] }) })
+    render(<EcranGedJud ouvrirDossier={vi.fn()} />)
+    fireEvent.click(await screen.findByText('Assignation du 01/06'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier le document' }))
+    expect(libellesZone('Modifier le document', 'à saisir')).toEqual(['Etat', 'Libellé'])
+    fireEvent.change(document.querySelector('.rig-eg-saisir select')!, { target: { value: 'R' } })
+    expect(libellesZone('Modifier le document', 'à saisir')).toEqual(['Etat', 'Motif rejet', 'Libellé'])
   })
 
   it('branche : la date de reception seule vaut pour ce jour, le commentaire est cherche (OPE_RECHERCHE_DOC.cs:342-373)', async () => {

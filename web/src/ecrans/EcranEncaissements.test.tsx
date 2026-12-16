@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranEncaissements, type VueEncaissement } from './EcranEncaissements'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -82,7 +83,13 @@ describe('EcranEncaissements', () => {
   it('« Emettre un recu » eteint fait disparaitre l\'adresse du recu', () => {
     ouvrir()
     expect(screen.getByLabelText('Adresse du recu')).toBeTruthy()
+    // « À saisir / À lire » (conv-2576) : le compte de la tuile suit ses champs.
+    const detail = () => document.querySelector('.rig-eg-zone__detail')!.textContent
+    expect(libellesZone('Saisie d\'encaissement', 'à saisir')).toEqual(['Payeur', 'Mode', 'Date de virement', 'Banque', 'N de titre', 'Montant encaisse',
+      'Emettre un recu', 'Adresse du recu', 'Commentaire'])
+    expect(detail()).toBe('9 champs')
     fireEvent.click(screen.getByRole('button', { name: 'Emettre un recu' }))
+    expect(detail()).toBe('8 champs')
     expect(screen.queryByLabelText('Adresse du recu')).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranRequisitions, type ArticlesRequi, type LigneCommandeWebRequi, type VueRequisitions } from './EcranRequisitions'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -282,6 +283,11 @@ describe('EcranRequisitions', () => {
     expect(screen.getByText('KBIS interdit : cette ligne n est pas inscrite au registre.')).toBeTruthy()
     expect(screen.getByText('KBIS').parentElement!.querySelector('input')!.disabled).toBe(true)
     expect(screen.getByText('Travail perime : 78 jour(s), au-dela des 30 jours. Pieces a refaire.')).toBeTruthy()
+
+    // « À saisir / À lire » (conv-2576) : le total des inscriptions est la somme du C#, il se lit.
+    expect(libellesZone('Commande 1', 'à lire')).toEqual(['Qte inscriptions (total)', 'Age du travail'])
+    expect([valeurAffichee('Qte inscriptions (total)'), valeurAffichee('Age du travail')]).toEqual(['2', '78 jour(s), limite 30 jours'])
+    expect(libellesZone('Commande 1', 'à saisir')).toContain('Qte Privilege')
 
     const qte = screen.getByText('Qte Privilege').parentElement!.querySelector('input')!
     expect(qte.value).toBe('2')

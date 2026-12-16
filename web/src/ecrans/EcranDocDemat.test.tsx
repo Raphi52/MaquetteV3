@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranDocDemat, type VueDocDemat } from './EcranDocDemat'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -15,7 +16,10 @@ describe('EcranDocDemat', () => {
     expect(liens(container)).toEqual(['STATStatuts constitutifs', 'CNICarte d\'identite du gerant', 'DOMJustificatif de domiciliation'])
     expect(container.querySelector('.rig-menu__lien--actif')!.textContent).toBe('STATStatuts constitutifs')
     expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('Statuts constitutifs')
-    expect((screen.getByLabelText('Date de la piece') as HTMLInputElement).value).toBe('28/08/2026')
+    expect(valeurAffichee('Date de la piece')).toBe('28/08/2026')
+    // « À lire » seul (conv-2576) : la piece ne se modifie pas ici, aucun champ bloque.
+    expect(libellesZone('Piece dematerialisee', 'à lire')).toEqual(['Abrege de la piece', 'Date de la piece', 'Libelle affiche', 'Etat', 'Controle de la piece'])
+    expect(document.querySelector('.rig-resultats-proc input')).toBeNull()
   })
 
   it('un dossier se deplie et se replie ; la recherche filtre les pieces sans casse', () => {
@@ -35,7 +39,7 @@ describe('EcranDocDemat', () => {
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranDocDemat ouvrirDossier={ouvrirDossier} />)
     fireEvent.click(screen.getByRole('button', { name: 'CNICarte d\'identite du gerant' }))
-    expect((screen.getByLabelText('Controle de la piece') as HTMLInputElement).value).toBe('A verifier')
+    expect(valeurAffichee('Controle de la piece')).toBe('A verifier')
 
     // Aucune action n'enregistre rien : elle le dit, jamais un faux succes (lot 11).
     fireEvent.click(screen.getByRole('button', { name: 'Verifier la carte d\'identite' }))
@@ -61,13 +65,13 @@ describe('EcranDocDemat', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranDocDemat.Pieces')
     expect(liens(container)).toEqual(['KBISExtrait Kbis', 'STATStatuts'])
     expect(container.querySelector('.rig-menu__lien--actif')!.textContent).toBe('KBISExtrait Kbis')
-    expect((screen.getByLabelText('Nom du fichier') as HTMLInputElement).value).toBe('kbis.pdf')
-    expect((screen.getByLabelText('Etat Infogreffe') as HTMLInputElement).value).toBe('ACQ')
+    expect(valeurAffichee('Nom du fichier')).toBe('kbis.pdf')
+    expect(valeurAffichee('Etat Infogreffe')).toBe('ACQ')
     expect(screen.queryByText(/de démonstration/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'STATStatuts' }))
-    expect((screen.getByLabelText('Etat') as HTMLInputElement).value).toBe('Supprimée')
+    expect(valeurAffichee('Etat')).toBe('Supprimée')
     // Sans date de piece (DMCOPJ_DATE_PIECE NULL) : le champ reste vide (capture du 27/11/2026 : « undefined/undefined/ »).
-    expect((screen.getByLabelText('Date de la piece') as HTMLInputElement).value).toBe('')
+    expect(valeurAffichee('Date de la piece')).toBe('—')
   })
 
   it('sans serveur : la demonstration, marquee « exemple » ; en panne : le motif et aucune piece', async () => {

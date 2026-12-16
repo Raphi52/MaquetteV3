@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { EcranRedaction, type Decision, type VueRedaction } from './EcranRedaction'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
 const compte = (c: HTMLElement) => c.querySelector('.rig-resultats-proc__compte')!.textContent
-const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+const valeur = valeurAffichee
 
 // Les decisions que le pont rend (Pont/EcranRedaction.cs) : deux deliberees (sans appel prononce), deux prononcees.
 const decision = (d: Partial<Decision> & Pick<Decision, 'id' | 'numero' | 'affaire' | 'delibere'>): Decision => ({
@@ -65,6 +66,33 @@ describe('EcranRedaction', () => {
     expect(compte(container)).toBe('Decision judiciaire liee a 0 documents')
     expect(valeur('Prononce le')).toBe('20/09/2026')
     expect(screen.getByText('Aucune mesure liee a cette decision.')).toBeTruthy()
+  })
+})
+
+// « À saisir / À lire » (conv-2576) : la decision se lit en tuiles ; « Modifier la décision » ouvre la tuile « À saisir » AVANT elles.
+describe('EcranRedaction : « À saisir / À lire »', () => {
+  it('« Modifier la décision » : les listes et les dates a saisir, l\'anneau des requis, puis « Valider » par le pont', async () => {
+    const listes = [
+      { champ: 'Sens général', obligatoire: true, valeurs: [{ valeur: 'F', libelle: 'Favorable' }] },
+      { champ: 'Ressort', obligatoire: false, valeurs: [{ valeur: 'P', libelle: 'Premier ressort' }] },
+    ]
+    const pont = installerFauxPont({ 'EcranRedaction.Decisions': () => vue(), 'EcranRedaction.Listes': () => ({ listes }),
+      'EcranRedaction.Valider': () => ({ fait: false, message: 'Refus du banc.', sansEcrivain: false, ids: [] }) })
+    render(<EcranRedaction />)
+    const lues = ['Type de decision', 'Sens general', 'Ressort', 'Execution provisoire', 'Avant dire droit', 'Contradictoire', 'Date', 'Date prevue',
+      'Mise en delibere le', 'Prononce le']
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier la décision' }))
+    expect(libellesZone('Decision judiciaire', 'à lire')).toEqual(lues)
+    expect(libellesZone('Décision judiciaire', 'à saisir')).toEqual(['Sens général', 'Ressort', 'Date', 'Date prévue', 'Débats publics', 'Décision publique'])
+    const [saisir, lire] = ['.rig-eg-zone--saisir', '.rig-eg-zone--lire'].map((z) => document.querySelector(z)!)
+    expect(saisir!.compareDocumentPosition(lire!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const anneau = () => document.querySelector('.rig-eg-requis')!.textContent
+    expect(anneau()).toBe('Champs requis 0 / 1')
+    fireEvent.change(screen.getByLabelText('Sens général'), { target: { value: 'F' } })
+    expect(anneau()).toBe('Champs requis 1 / 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus Refus du banc.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranRedaction.Valider', 1, expect.objectContaining({ 'Sens général': 'F', 'Ressort': 'P', 'Débats publics': '1' }))
   })
 })
 

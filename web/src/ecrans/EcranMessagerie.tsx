@@ -45,6 +45,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe } from '../composants/ListeModerne'
+import { TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
 
 export interface ModeleMessage {
   type: string
@@ -217,14 +218,20 @@ const Coupe = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowra
 const Liste = { display: 'flex', flexDirection: 'column', gap: '2px' } as const
 const Pastilles = { display: 'flex', flexWrap: 'wrap', gap: 'var(--rig-esp-2)' } as const
 const Bascules = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', columnGap: 'var(--rig-esp-3)' } as const
+// Dans la grille de la tuile « À saisir » : un groupe et son titre prennent toute la largeur.
+const Pleine = { gridColumn: '1 / -1' } as const
 const Actions = { display: 'flex', flexWrap: 'wrap', gap: 'var(--rig-esp-2)', paddingTop: 'var(--rig-esp-2)' } as const
 const Demande = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--rig-esp-2)' } as const
 const Dictionnaire = { margin: 0, padding: 'var(--rig-esp-2)', fontSize: 'var(--rig-fs-dense)', whiteSpace: 'pre-wrap', border: '1px solid var(--rig-bord)', borderRadius: 'var(--rig-rayon, 4px)' } as const
 const BarreEditeur = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--rig-esp-1)' } as const
 const TitreRequis = { display: 'flex', alignItems: 'center', gap: 'var(--rig-esp-2)' } as const
 const Separateur = { width: '1px', alignSelf: 'stretch', background: 'var(--rig-bord)', margin: '0 var(--rig-esp-1)' } as const
-// La zone editable : le style d'une zone de saisie de la maquette, hauteur de la zone de texte qu'elle remplace (7 lignes).
-const ZoneEditeur = { minHeight: '9.5em', maxHeight: '24em', overflow: 'auto', whiteSpace: 'normal', lineHeight: 1.45, cursor: 'text' } as const
+// La zone editable : une feuille (surface du theme) dans la tuile sombre « À saisir » -- le HTML d'un modele porte ses propres couleurs, ecrites
+// pour un fond clair --, hauteur de la zone de texte qu'elle remplace (7 lignes).
+const ZoneEditeur = {
+  background: 'var(--rig-surface)', color: 'var(--rig-texte)',
+  minHeight: '9.5em', maxHeight: '24em', overflow: 'auto', whiteSpace: 'normal', lineHeight: 1.45, cursor: 'text',
+} as const
 
 const ouiNon = (b: boolean) => (b ? 'Oui' : 'Non')
 const proprietaire = (p: string | null) => (p === '*' ? 'Tous les agents' : p ?? '—')
@@ -375,15 +382,6 @@ const ficheListeDe = (l: ListeDiffusion): FicheListe => ({
 
 const memes = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-function Champ({ libelle, valeur, titre }: { libelle: string; valeur: string; titre?: string }) {
-  return (
-    <label className="rig-saisie-champ">
-      <span className="rig-saisie-champ__libelle">{libelle}</span>
-      <input className="rig-saisie-champ__saisie" value={valeur} title={titre} readOnly />
-    </label>
-  )
-}
-
 function Saisie({ libelle, valeur, changer, requis, taille, lecture, titre }: {
   libelle: string; valeur: string; changer: (v: string) => void; requis?: boolean; taille: number; lecture?: boolean; titre?: string | undefined
 }) {
@@ -484,7 +482,7 @@ function EditeurHtml({ libelle, valeur, changer }: { libelle: string; valeur: st
   }
 
   return (
-    <div className="rig-saisie-champ">
+    <div className="rig-saisie-champ rig-saisie-champ--pleine">
       <span className="rig-saisie-champ__libelle">{libelle}<span className="rig-saisie-champ__requis">requis</span></span>
       <div role="toolbar" aria-label="Mise en forme du texte" style={BarreEditeur}>
         {BoutonsEditeur.map((b, i) => b === null ? <span key={`sep${i}`} style={Separateur} aria-hidden="true"></span> : (
@@ -921,27 +919,28 @@ export function EcranMessagerie() {
                   )}
                 </div>
                 {listeCourante && !listeModifiee && questionSur(`liste:${listeCourante.id}`)}
-                <div className="rig-criteres__paire">
-                  <Saisie libelle="Code" valeur={liste.code} changer={(v) => changerListe('code', v)} requis taille={35} lecture={liste.id !== null} />
+                <ZoneSaisir titre="Liste de distribution">
+                  {liste.id === null && <Saisie libelle="Code" valeur={liste.code} changer={(v) => changerListe('code', v)} requis taille={35} />}
                   <Saisie libelle="Libellé" valeur={liste.libelle} changer={(v) => changerListe('libelle', v)} requis taille={200} />
-                </div>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Adresses (une par ligne)<span className="rig-saisie-champ__requis">requis</span></span>
-                  <textarea className="rig-saisie-champ__saisie" aria-label="Adresses (une par ligne)" rows={4} value={liste.adresses}
-                            onChange={(e) => changerListe('adresses', e.target.value)} />
-                </label>
-                <div style={Bascules}>
-                  <Bascule libelle="Liste RCS" vrai={liste.rcs} basculer={() => changerListe('rcs', !liste.rcs)} />
-                  <Bascule libelle="Liste judiciaire" vrai={liste.judiciaire} basculer={() => changerListe('judiciaire', !liste.judiciaire)} />
-                </div>
-                {/* GroupRadioButtonPrive de la V2 : une liste deja publique ne repasse pas en privee. */}
-                <div style={Bascules} role="group" aria-label="Visibilité"
-                     title="Publique : tout le monde aura accès à cette liste de distribution. Privée : vous seul aurez accès à cette liste de distribution.">
-                  <Bascule libelle="Publique (tous les agents)" vrai={liste.publique} basculer={() => changerListe('publique', true)} />
-                  <Bascule libelle={`Privée (${vue.compte ?? 'vous'})`} vrai={!liste.publique} basculer={() => changerListe('publique', false)}
-                           inactif={liste.id !== null && listeInitiale?.publique === true}
-                           titre={liste.id !== null && listeInitiale?.publique ? 'Une liste publique ne redevient pas privée.' : undefined} />
-                </div>
+                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                    <span className="rig-saisie-champ__libelle">Adresses (une par ligne)<span className="rig-saisie-champ__requis">requis</span></span>
+                    <textarea className="rig-saisie-champ__saisie" aria-label="Adresses (une par ligne)" rows={4} value={liste.adresses}
+                              onChange={(e) => changerListe('adresses', e.target.value)} />
+                  </label>
+                  <div style={{ ...Pleine, ...Bascules }}>
+                    <Bascule libelle="Liste RCS" vrai={liste.rcs} basculer={() => changerListe('rcs', !liste.rcs)} />
+                    <Bascule libelle="Liste judiciaire" vrai={liste.judiciaire} basculer={() => changerListe('judiciaire', !liste.judiciaire)} />
+                  </div>
+                  {/* GroupRadioButtonPrive de la V2 : une liste deja publique ne repasse pas en privee. */}
+                  <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Visibilité"
+                       title="Publique : tout le monde aura accès à cette liste de distribution. Privée : vous seul aurez accès à cette liste de distribution.">
+                    <Bascule libelle="Publique (tous les agents)" vrai={liste.publique} basculer={() => changerListe('publique', true)} />
+                    <Bascule libelle={`Privée (${vue.compte ?? 'vous'})`} vrai={!liste.publique} basculer={() => changerListe('publique', false)}
+                             inactif={liste.id !== null && listeInitiale?.publique === true}
+                             titre={liste.id !== null && listeInitiale?.publique ? 'Une liste publique ne redevient pas privée.' : undefined} />
+                  </div>
+                </ZoneSaisir>
+                {liste.id !== null && <ZoneLire titre="Liste de distribution"><TuileLue libelle="Code" valeur={liste.code} /></ZoneLire>}
               </div>
             )}
           </div>
@@ -965,125 +964,117 @@ export function EcranMessagerie() {
               )}
             </div>
             {courant && !modifie && questionSur(`modele:${courant.type}`)}
-            <div className="rig-criteres__paire">
-              <Saisie libelle="Nom du modèle" valeur={saisie.type} changer={(v) => changer('type', v)} requis taille={40} lecture={saisie.origine !== null} />
+            <ZoneSaisir titre="Modèle de mail">
+              {saisie.origine === null && <Saisie libelle="Nom du modèle" valeur={saisie.type} changer={(v) => changer('type', v)} requis taille={40} />}
               <Saisie libelle="Libellé écran" valeur={saisie.libelleEcran} changer={(v) => changer('libelleEcran', v)} requis taille={100} />
-            </div>
-            <Saisie libelle="Sujet" valeur={saisie.sujet} changer={(v) => changer('sujet', v)} requis taille={200} />
-            {/* OPE_EDIT_EMAILMODEL_ONE_CHOICE : « Saisie libre » ou une boite du greffe, montree par son ADRESSE ; la base garde
-                l'etiquette (« Libellé <[ADRESSE_MAIL_RCS]> »). L'adresse d'une boite se lit, celle de la saisie libre se tape. */}
-            {/* La marque « requis » espacee comme dans le libelle d'un champ (.rig-saisie-champ__libelle : flex, gap esp-2) ;
-                collee au titre sur la capture claire du 2026-11-21 (« EXPÉDITEURREQUIS »). */}
-            <div className="rig-kicker" style={TitreRequis}>Expéditeur<span className="rig-saisie-champ__requis">requis</span></div>
-            <div style={Bascules} role="radiogroup" aria-label="Expéditeur">
-              <Choix libelle="Saisie libre" vrai={saisie.expediteur.boite === null} choisir={() => changerExpediteur({ boite: null })} />
-              {BoitesExpediteur.map((b) => (
-                <Choix key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.expediteur.boite === b}
-                       choisir={() => changerExpediteur({ boite: b })} />
-              ))}
-            </div>
-            <div className="rig-criteres__paire">
+              <Saisie libelle="Sujet" valeur={saisie.sujet} changer={(v) => changer('sujet', v)} requis taille={200} />
+              {/* OPE_EDIT_EMAILMODEL_ONE_CHOICE : « Saisie libre » ou une boite du greffe, montree par son ADRESSE ; la base garde
+                  l'etiquette (« Libellé <[ADRESSE_MAIL_RCS]> »). L'adresse d'une boite se lit, celle de la saisie libre se tape. */}
+              {/* La marque « requis » espacee comme dans le libelle d'un champ (.rig-saisie-champ__libelle : flex, gap esp-2) ;
+                  collee au titre sur la capture claire du 2026-11-21 (« EXPÉDITEURREQUIS »). */}
+              <div className="rig-kicker" style={{ ...Pleine, ...TitreRequis }}>Expéditeur<span className="rig-saisie-champ__requis">requis</span></div>
+              <div style={{ ...Pleine, ...Bascules }} role="radiogroup" aria-label="Expéditeur">
+                <Choix libelle="Saisie libre" vrai={saisie.expediteur.boite === null} choisir={() => changerExpediteur({ boite: null })} />
+                {BoitesExpediteur.map((b) => (
+                  <Choix key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.expediteur.boite === b}
+                         choisir={() => changerExpediteur({ boite: b })} />
+                ))}
+              </div>
               <Saisie libelle="Expéditeur du courrier (libellé du mail)" valeur={saisie.expediteur.libelle} taille={150}
                       changer={(v) => changerExpediteur({ libelle: v })} />
               <Saisie libelle="Expéditeur du courrier (adresse du mail)" taille={200} lecture={saisie.expediteur.boite !== null}
                       valeur={saisie.expediteur.boite === null ? saisie.expediteur.adresse : adresseDe(saisie.expediteur.boite)}
                       titre={saisie.expediteur.boite === null ? undefined : `[${saisie.expediteur.boite}]`}
                       changer={(v) => changerExpediteur({ adresse: v })} />
-            </div>
-
-            {/* MANY_CHOICES « RA » : les memes boites, a cocher ; « ne pas répondre » seule ou rien. */}
-            <div className="rig-kicker">Répondre à</div>
-            <div style={Bascules} role="group" aria-label="Répondre à">
-              {BoitesExpediteur.map((b) => {
-                const autres = saisie.reponse.boites.some((x) => x !== NoReply)
-                const seuleNoReply = saisie.reponse.boites.includes(NoReply) && !autres
-                return (
-                  <Bascule key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.reponse.boites.includes(b)}
-                           inactif={b === NoReply ? autres && !saisie.reponse.boites.includes(NoReply) : seuleNoReply}
-                           basculer={() => basculerReponse(b)} />
-                )
-              })}
-            </div>
-            <Saisie libelle="Répondre à (saisie libre)" valeur={saisie.reponse.libre} taille={200}
-                    lecture={saisie.reponse.boites.includes(NoReply) && saisie.reponse.boites.length === 1}
-                    changer={(v) => changer('reponse', { ...saisie.reponse, libre: v })} />
-
-            {/* MANY_CHOICES « CC » : sans « ne pas répondre », avec les accuses d'envoi du greffe. */}
-            <div className="rig-kicker">Copie cachée</div>
-            <div style={Bascules} role="group" aria-label="Copie cachée">
-              {BoitesCopie.map((b) => (
-                <Bascule key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.copie.boites.includes(b)}
-                         basculer={() => basculerCopie(b)} />
-              ))}
-            </div>
-            <div className="rig-criteres__paire">
+              {/* MANY_CHOICES « RA » : les memes boites, a cocher ; « ne pas répondre » seule ou rien. */}
+              <div className="rig-kicker" style={Pleine}>Répondre à</div>
+              <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Répondre à">
+                {BoitesExpediteur.map((b) => {
+                  const autres = saisie.reponse.boites.some((x) => x !== NoReply)
+                  const seuleNoReply = saisie.reponse.boites.includes(NoReply) && !autres
+                  return (
+                    <Bascule key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.reponse.boites.includes(b)}
+                             inactif={b === NoReply ? autres && !saisie.reponse.boites.includes(NoReply) : seuleNoReply}
+                             basculer={() => basculerReponse(b)} />
+                  )
+                })}
+              </div>
+              <Saisie libelle="Répondre à (saisie libre)" valeur={saisie.reponse.libre} taille={200}
+                      lecture={saisie.reponse.boites.includes(NoReply) && saisie.reponse.boites.length === 1}
+                      changer={(v) => changer('reponse', { ...saisie.reponse, libre: v })} />
+              {/* MANY_CHOICES « CC » : sans « ne pas répondre », avec les accuses d'envoi du greffe. */}
+              <div className="rig-kicker" style={Pleine}>Copie cachée</div>
+              <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Copie cachée">
+                {BoitesCopie.map((b) => (
+                  <Bascule key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.copie.boites.includes(b)}
+                           basculer={() => basculerCopie(b)} />
+                ))}
+              </div>
               <Saisie libelle="Copie cachée à (saisie libre)" valeur={saisie.copie.libre} taille={200}
                       changer={(v) => changer('copie', { ...saisie.copie, libre: v })} />
               <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} />
-            </div>
-            {a && saisie.origine !== null && (
-              <p style={Note} aria-label="Adresses pour ce greffe">
-                Pour ce greffe : de {a.expediteur || '— (à compléter)'}{a.reponse ? ` ; réponse à ${a.reponse}` : ''}{a.copie ? ` ; copie cachée ${a.copie}` : ''}
-              </p>
-            )}
-
-            <div className="rig-kicker">Listes par défaut</div>
-            <div style={Bascules} role="group" aria-label="Listes par défaut">
-              {listesACocher.map((l) => (
-                <Bascule key={l.id} libelle={`${l.code} — ${l.libelle}`} vrai={saisie.listes.includes(l.id)} basculer={() => basculerListeDefaut(l.id)} />
-              ))}
-              {listesACocher.length === 0 && <span style={Note}>Aucune liste de distribution active.</span>}
-            </div>
-
-            <div className="rig-kicker">Utilisation</div>
-            <div style={Bascules} aria-label="Cases du modèle">
-              <Bascule libelle="Utilisable RCS" vrai={saisie.lot1} basculer={() => basculerUtilisable('lot1')} />
-              <Bascule libelle="Utilisable judiciaire" vrai={saisie.lot2} basculer={() => basculerUtilisable('lot2')} />
-              <Bascule libelle="Utilisable privilège" vrai={saisie.inscription} basculer={() => basculerUtilisable('inscription')} />
-              <Bascule libelle="Utilisable comptabilité" vrai={saisie.comptabilite} basculer={() => basculerUtilisable('comptabilite')} />
-              {vue.estAmitel && (
-                <Bascule libelle={DomaineAmitel.libelle} vrai={saisie.reserveAmitel} basculer={() => changer('reserveAmitel', !saisie.reserveAmitel)} />
+              <div className="rig-kicker" style={Pleine}>Listes par défaut</div>
+              <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Listes par défaut">
+                {listesACocher.map((l) => (
+                  <Bascule key={l.id} libelle={`${l.code} — ${l.libelle}`} vrai={saisie.listes.includes(l.id)} basculer={() => basculerListeDefaut(l.id)} />
+                ))}
+                {listesACocher.length === 0 && <span style={Note}>Aucune liste de distribution active.</span>}
+              </div>
+              <div className="rig-kicker" style={Pleine}>Utilisation</div>
+              <div style={{ ...Pleine, ...Bascules }} aria-label="Cases du modèle">
+                <Bascule libelle="Utilisable RCS" vrai={saisie.lot1} basculer={() => basculerUtilisable('lot1')} />
+                <Bascule libelle="Utilisable judiciaire" vrai={saisie.lot2} basculer={() => basculerUtilisable('lot2')} />
+                <Bascule libelle="Utilisable privilège" vrai={saisie.inscription} basculer={() => basculerUtilisable('inscription')} />
+                <Bascule libelle="Utilisable comptabilité" vrai={saisie.comptabilite} basculer={() => basculerUtilisable('comptabilite')} />
+                {vue.estAmitel && (
+                  <Bascule libelle={DomaineAmitel.libelle} vrai={saisie.reserveAmitel} basculer={() => changer('reserveAmitel', !saisie.reserveAmitel)} />
+                )}
+                {/* V2 _SetVisibilityChkEnvoiAuto : l'envoi automatique n'existe que pour un modele RCS. */}
+                {saisie.lot1 && (
+                  <Bascule libelle={LibelleEnvoiAuto} vrai={saisie.envoiAutomatique} basculer={() => changer('envoiAutomatique', !saisie.envoiAutomatique)} />
+                )}
+              </div>
+              {/* La condition de la V2 (LinkDonnees) : l'editeur mis en forme pour un modele HTML quand le greffe a un habillage
+                  regle ; sinon la zone de texte, HTML compris. */}
+              {saisie.editeur ? (
+                <EditeurHtml libelle="Texte du modèle" valeur={saisie.texte} changer={(v) => changer('texte', v)} />
+              ) : (
+                <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                  <span className="rig-saisie-champ__libelle">Texte du modèle<span className="rig-saisie-champ__requis">requis</span></span>
+                  <textarea className="rig-saisie-champ__saisie" aria-label="Texte du modèle" rows={7} value={saisie.texte}
+                            onChange={(e) => changer('texte', e.target.value)} />
+                </label>
               )}
-              {/* V2 _SetVisibilityChkEnvoiAuto : l'envoi automatique n'existe que pour un modele RCS. */}
-              {saisie.lot1 && (
-                <Bascule libelle={LibelleEnvoiAuto} vrai={saisie.envoiAutomatique} basculer={() => changer('envoiAutomatique', !saisie.envoiAutomatique)} />
-              )}
-            </div>
-
-            {/* La condition de la V2 (LinkDonnees) : l'editeur mis en forme pour un modele HTML quand le greffe a un habillage
-                regle ; sinon la zone de texte, HTML compris. */}
-            {saisie.editeur ? (
-              <EditeurHtml libelle="Texte du modèle" valeur={saisie.texte} changer={(v) => changer('texte', v)} />
-            ) : (
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Texte du modèle<span className="rig-saisie-champ__requis">requis</span></span>
-                <textarea className="rig-saisie-champ__saisie" aria-label="Texte du modèle" rows={7} value={saisie.texte}
-                          onChange={(e) => changer('texte', e.target.value)} />
-              </label>
-            )}
-            <p style={Note} aria-label="Format du texte">
-              Format : {saisie.html ? 'HTML' : 'texte'}{saisie.editeur ? ' — éditeur mis en forme (habillage du greffe réglé)' : ''}
-            </p>
-            {/* La barre sous le texte, comme la V2 (ToolbarAddSignature) : le logo, la signature, le dictionnaire. */}
-            <div style={Bascules}>
-              {/* A sa largeur, pas a celle d'une case de la grille (etire sur la capture claire du 2026-11-21). */}
-              <button type="button" className="rig-bouton rig-bouton--plat" style={{ justifySelf: 'start' }} disabled={occupe} onClick={ajouterLogo}>
-                Ajouter le logo
-              </button>
-              <Bascule libelle="Signature active" vrai={saisie.signatureActive} basculer={() => changer('signatureActive', !saisie.signatureActive)} />
-              {vue.dictionnaire && (
-                <button type="button" className="rig-bouton rig-bouton--plat" aria-expanded={voirTags} onClick={() => setVoirTags((x) => !x)}>
-                  Dictionnaire de tags
+              {/* La barre sous le texte, comme la V2 (ToolbarAddSignature) : le logo, la signature, le dictionnaire. */}
+              <div style={{ ...Pleine, ...Bascules }}>
+                {/* A sa largeur, pas a celle d'une case de la grille (etire sur la capture claire du 2026-11-21). */}
+                <button type="button" className="rig-bouton rig-bouton--plat" style={{ justifySelf: 'start' }} disabled={occupe} onClick={ajouterLogo}>
+                  Ajouter le logo
                 </button>
+                <Bascule libelle="Signature active" vrai={saisie.signatureActive} basculer={() => changer('signatureActive', !saisie.signatureActive)} />
+                {vue.dictionnaire && (
+                  <button type="button" className="rig-bouton rig-bouton--plat" aria-expanded={voirTags} onClick={() => setVoirTags((x) => !x)}>
+                    Dictionnaire de tags
+                  </button>
+                )}
+              </div>
+              {saisie.signatureActive && (
+                <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                  <span className="rig-saisie-champ__libelle">Signature</span>
+                  <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={2000} value={saisie.signature}
+                            onChange={(e) => changer('signature', e.target.value)} />
+                </label>
               )}
-            </div>
-            {saisie.signatureActive && (
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Signature</span>
-                <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={2000} value={saisie.signature}
-                          onChange={(e) => changer('signature', e.target.value)} />
-              </label>
-            )}
+            </ZoneSaisir>
+            <ZoneLire titre="Modèle de mail">
+              {saisie.origine !== null && <TuileLue libelle="Nom du modèle" valeur={saisie.type} />}
+              <TuileLue libelle="Format du texte"
+                        valeur={`${saisie.html ? 'HTML' : 'texte'}${saisie.editeur ? ' — éditeur mis en forme (habillage du greffe réglé)' : ''}`} />
+              {a && saisie.origine !== null && (
+                <TuileLue libelle="Adresses pour ce greffe" pleine
+                          valeur={`de ${a.expediteur || '— (à compléter)'}${a.reponse ? ` ; réponse à ${a.reponse}` : ''}${a.copie ? ` ; copie cachée ${a.copie}` : ''}`} />
+              )}
+            </ZoneLire>
             {voirTags && vue.dictionnaire && <pre style={Dictionnaire} aria-label="Dictionnaire de tags">{vue.dictionnaire}</pre>}
 
             {a && saisie.origine !== null && (
@@ -1107,19 +1098,16 @@ export function EcranMessagerie() {
           <p style={Message} role="alert"><span className="rig-etat rig-etat--alerte">Modèle</span>{' '}{fiche.message}</p>
         ) : (
           <div style={Fiche}>
-            <div className="rig-criteres__paire">
-              <Champ libelle="Nom du modèle" valeur={a.modele.type} />
-              <Champ libelle="Libellé écran" valeur={a.modele.libelleEcran ?? ''} />
-            </div>
-            <Champ libelle="Sujet" valeur={a.modele.sujet} />
-            <div className="rig-criteres__paire">
-              <Champ libelle="Expéditeur" valeur={a.expediteur} titre={a.modele.expediteur ?? ''} />
-              <Champ libelle="Répondre à" valeur={a.reponse} titre={a.modele.reponse ?? ''} />
-            </div>
-            <div className="rig-criteres__paire">
-              <Champ libelle="Copie cachée" valeur={a.copie} titre={a.modele.copie ?? ''} />
-              <Champ libelle="Destinataire par défaut" valeur={a.destinataireDefaut} titre={a.modele.destinataireDefaut ?? ''} />
-            </div>
+            <ZoneLire titre="Modèle de mail">
+              <TuileLue libelle="Nom du modèle" valeur={a.modele.type} />
+              <TuileLue libelle="Libellé écran" valeur={a.modele.libelleEcran ?? ''} />
+              <TuileLue libelle="Sujet" valeur={a.modele.sujet} pleine />
+              <TuileLue libelle="Expéditeur" valeur={a.expediteur} titre={a.modele.expediteur ?? ''} />
+              <TuileLue libelle="Répondre à" valeur={a.reponse} titre={a.modele.reponse ?? ''} />
+              <TuileLue libelle="Copie cachée" valeur={a.copie} titre={a.modele.copie ?? ''} />
+              <TuileLue libelle="Destinataire par défaut" valeur={a.destinataireDefaut} titre={a.modele.destinataireDefaut ?? ''} />
+              <TuileLue libelle="Texte du modèle" valeur={versSaisie(a.corps)} pleine />
+            </ZoneLire>
             <p style={Note} aria-label="Listes par défaut">
               Listes par défaut : {a.listesParDefaut.length === 0 ? 'aucune' : a.listesParDefaut.map((l) => `${l.code} (${l.libelle})`).join(', ')}
             </p>
@@ -1141,10 +1129,6 @@ export function EcranMessagerie() {
             )}
             <div className="rig-kicker">Aperçu du courriel{a.habille ? ' — habillage du greffe' : ''}</div>
             <iframe title="Aperçu du courriel" sandbox="" srcDoc={a.rendu} style={Cadre} />
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Texte du modèle</span>
-              <textarea className="rig-saisie-champ__saisie" rows={6} readOnly value={versSaisie(a.corps)} />
-            </label>
             {a.signatureActive && <p style={Note}>Signature : {a.signature ?? ''}</p>}
             <p style={{ ...Note, ...Coupe }} title={a.modele.type}>Format : {a.modele.corpsHtml ? 'HTML' : 'texte'}</p>
           </div>

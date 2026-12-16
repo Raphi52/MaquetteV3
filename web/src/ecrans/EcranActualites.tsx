@@ -39,7 +39,7 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
 import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, type Teinte } from '../composants/ListeModerne'
-import { Exemple } from './formes/commun'
+import { Exemple, ZoneSaisir } from './formes/commun'
 
 /** La pastille du type : la teinte la plus proche de la couleur de son filet (rig-charte.css, .rig-actualite__type--…).
  *  Le socle n'a pas de dore : Procedure prend l'orange, comme Panne. Le tableau d'avant les montrait deja en deux
@@ -148,72 +148,70 @@ export function EcranActualites() {
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</div>
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Titre</span>
-          <Saisie className="rig-saisie-champ__saisie" valeur={vue.titre} changer={(v) => geste('Titre', v)}
-                  placeholder="Alerte CNG fraude : ..." />
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Message</span>
-          <ZoneDeSaisie className="rig-saisie-champ__saisie" rows={4} valeur={vue.message}
-                        changer={(v) => geste('Message', v)}
-                        placeholder="Ce que les utilisateurs doivent savoir." />
-        </label>
-
-        {/* Le TYPE se choisit en premier : il fixe la couleur du filet ET la
-            duree de vie proposee. Une liste deroulante cacherait le code
-            couleur ; des boutons colores le montrent au moment du choix. */}
-        <div className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Type</span>
-          <div className="rig-actualite__types">
-            {vue.types.map((t) => (
-              <button key={t.code} type="button"
-                      className={'rig-actualite__choix' + (t.code === vue.type ? ' rig-actualite__choix--pris' : '')}
-                      title={t.aide}
-                      onClick={() => geste('ChoisirType', t.code)}>
-                <span className={`rig-filet-v rig-filet-v--${t.filet}`}></span>
-                <span className={`rig-actualite__type rig-actualite__type--${t.filet}`}>{t.libelle}</span>
-              </button>
-            ))}
+        <ZoneSaisir titre={edition.titre} nombre={branchee ? 6 : 5}>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Titre</span>
+            <Saisie className="rig-saisie-champ__saisie" valeur={vue.titre} changer={(v) => geste('Titre', v)}
+                    placeholder="Alerte CNG fraude : ..." />
+          </label>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Message</span>
+            <ZoneDeSaisie className="rig-saisie-champ__saisie" rows={4} valeur={vue.message}
+                          changer={(v) => geste('Message', v)}
+                          placeholder="Ce que les utilisateurs doivent savoir." />
+          </label>
+          {/* Le TYPE se choisit en premier : il fixe la couleur du filet ET la
+              duree de vie proposee. Une liste deroulante cacherait le code
+              couleur ; des boutons colores le montrent au moment du choix. */}
+          <div className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Type</span>
+            <div className="rig-actualite__types">
+              {vue.types.map((t) => (
+                <button key={t.code} type="button"
+                        className={'rig-actualite__choix' + (t.code === vue.type ? ' rig-actualite__choix--pris' : '')}
+                        title={t.aide}
+                        onClick={() => geste('ChoisirType', t.code)}>
+                  <span className={`rig-filet-v rig-filet-v--${t.filet}`}></span>
+                  <span className={`rig-actualite__type rig-actualite__type--${t.filet}`}>{t.libelle}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
-        {!branchee && (
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Signature</span>
-            <Saisie className="rig-saisie-champ__saisie" valeur={vue.auteur} changer={(v) => geste('Auteur', v)} />
-          </label>
-        )}
-
-        {branchee ? (
-          <>
-            {/* La saisie de RIG v2 (OPE_SAISIE) : « Du » obligatoire, « Au » facultatif, le lien. Sa case « Actualite activee »
-                n'est pas a l'ecran : « Retirer » la decoche, et une actualite inactive quitte la liste de l'accueil que l'ecran
-                montre -- la recocher n'y serait jamais possible. */}
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Du</span>
-              <Saisie className="rig-saisie-champ__saisie" type="date" quand="change"
-                      valeur={vue.du ?? ''} changer={(v) => geste('Du', v)} />
+          {!branchee && (
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">Signature</span>
+              <Saisie className="rig-saisie-champ__saisie" valeur={vue.auteur} changer={(v) => geste('Auteur', v)} />
             </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Au — vide = sans date de fin</span>
-              <Saisie className="rig-saisie-champ__saisie" type="date" quand="change"
-                      valeur={vue.au ?? ''} changer={(v) => geste('Au', v)} />
+          )}
+          {branchee ? (
+            <>
+              {/* La saisie de RIG v2 (OPE_SAISIE) : « Du » obligatoire, « Au » facultatif, le lien. Sa case « Actualite activee »
+                  n'est pas a l'ecran : « Retirer » la decoche, et une actualite inactive quitte la liste de l'accueil que l'ecran
+                  montre -- la recocher n'y serait jamais possible. */}
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Du</span>
+                <Saisie className="rig-saisie-champ__saisie" type="date" quand="change"
+                        valeur={vue.du ?? ''} changer={(v) => geste('Du', v)} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Au — vide = sans date de fin</span>
+                <Saisie className="rig-saisie-champ__saisie" type="date" quand="change"
+                        valeur={vue.au ?? ''} changer={(v) => geste('Au', v)} />
+              </label>
+              <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                <span className="rig-saisie-champ__libelle">Lien</span>
+                <Saisie className="rig-saisie-champ__saisie" valeur={vue.lien ?? ''} changer={(v) => geste('Lien', v)}
+                        placeholder="https://... (facultatif)" />
+              </label>
+            </>
+          ) : (
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">Retirer apres (jours) — 0 = epingle</span>
+              <Saisie className="rig-saisie-champ__saisie" type="number" min="0" max="365" quand="change"
+                      valeur={vue.jours} changer={(v) => geste('Jours', v)} />
             </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Lien</span>
-              <Saisie className="rig-saisie-champ__saisie" valeur={vue.lien ?? ''} changer={(v) => geste('Lien', v)}
-                      placeholder="https://... (facultatif)" />
-            </label>
-          </>
-        ) : (
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Retirer apres (jours) — 0 = epingle</span>
-            <Saisie className="rig-saisie-champ__saisie" type="number" min="0" max="365" quand="change"
-                    valeur={vue.jours} changer={(v) => geste('Jours', v)} />
-          </label>
-        )}
+          )}
+        </ZoneSaisir>
 
         {/* « Enregistrer » ecrit la modification en cours ; « Publier », une actualite neuve ou la copie en cours. */}
         <button className="rig-bouton rig-bouton--fort" disabled={!vue.peutPublier}

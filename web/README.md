@@ -51,6 +51,10 @@ MainWindow / FenetreVue / FenetreDocument (WPF, controle WebView2 direct)
    Recopie le balisage **à l'identique** : mêmes balises, mêmes classes
    (`class` → `className`), même ordre. Garde en tête le commentaire qui cite
    la procédure RIG v2 (`PROC_XXX`) : `SaisieCheck` l'exige.
+   **« À saisir / À lire »** : un champ que l'agent remplit va dans `<ZoneSaisir>`, une valeur qu'il ne
+   change pas dans `<ZoneLire>` avec `<TuileLue>` (`src/ecrans/formes/commun.tsx`), jamais dans un champ
+   bloqué (`readOnly` sans condition) : `src/regles.test.ts` le refuse. Les critères d'une recherche
+   n'en sont pas. Modèle : `EcranFicheClient.tsx`.
 3. **Le pont** : `Pont/EcranX.cs`, `public static class EcranX` dans
    `namespace RigV3Desktop.Pont`, méthodes `[JSInvokable("EcranX.Methode")]`
    statiques qui **délèguent** à `Metier/` sans le modifier. Un fichier par

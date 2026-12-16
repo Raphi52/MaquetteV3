@@ -39,7 +39,7 @@
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 
@@ -104,7 +104,12 @@ const Exemples: Acteur[] = [
   { abrege: 'MOREAU', civilite: 'Mme', nom: 'MOREAU', prenom: 'Claire', complementNom: '', adresse: '22 rue Chanzy, 51100 Reims', tel: '03 26 77 43 09', fax: '', mail: 'c.moreau@exemple.fr', qualif: 'Expert-comptable', statut: 'Retiree', chambre: '', section: '', debut: '2012-02-01', fin: '2024-12-31', bureau: '', nomCoffre: '', actif: false, type: 'Expert', siren: '', utilisateur: '' },
 ]
 
+/** « Replier » (Alt+L) vaut pour toutes les zones « À lire » de l'ecran (RepliLireEcran, formes/commun.tsx). */
 export function EcranActeurs() {
+  return <RepliLireEcran><Acteurs /></RepliLireEcran>
+}
+
+function Acteurs() {
   const [recherche, setRecherche] = useState('')
   const [critChambre, setCritChambre] = useState('')
   const [critStatut, setCritStatut] = useState('')
@@ -160,6 +165,14 @@ export function EcranActeurs() {
       setEnvoi(false)
     }
   }
+
+  // Une coordonnee, seule chose que RIG v2 laisse modifier ici (« À saisir / À lire » : formes/commun.tsx).
+  const champ = (libelle: string, cle: 'tel' | 'fax' | 'mail', taille?: number) => (
+    <label className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">{libelle}</span>
+      <input className="rig-saisie-champ__saisie" value={coordonnees?.[cle] ?? ''} maxLength={taille} onChange={(ev) => saisir(cle, ev.target.value)} />
+    </label>
+  )
 
   return (
     <div className="rig-proc__corps">
@@ -218,137 +231,71 @@ export function EcranActeurs() {
           <>
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
               <div className="rig-kicker">Identite</div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Civilite</span>
-                  <input className="rig-saisie-champ__saisie" value={a.civilite} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Abrege</span>
-                  <input className="rig-saisie-champ__saisie" value={a.abrege} readOnly />
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Nom</span>
-                  <input className="rig-saisie-champ__saisie" value={a.nom} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Prenom</span>
-                  <input className="rig-saisie-champ__saisie" value={a.prenom} readOnly />
-                </label>
-              </div>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Complement de nom</span>
-                <input className="rig-saisie-champ__saisie" value={a.complementNom} readOnly />
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Adresse</span>
-                <input className="rig-saisie-champ__saisie" value={a.adresse} readOnly />
-              </label>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Telephone</span>
-                  <input className="rig-saisie-champ__saisie" value={coordonnees?.tel ?? a.tel} readOnly={!enBase} maxLength={15}
-                         onChange={(ev) => saisir('tel', ev.target.value)} />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Fax</span>
-                  <input className="rig-saisie-champ__saisie" value={coordonnees?.fax ?? a.fax} readOnly={!enBase} maxLength={15}
-                         onChange={(ev) => saisir('fax', ev.target.value)} />
-                </label>
-              </div>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">E-mail</span>
-                <input className="rig-saisie-champ__saisie" value={coordonnees?.mail ?? a.mail} readOnly={!enBase}
-                       onChange={(ev) => saisir('mail', ev.target.value)} />
-              </label>
               {enBase && (
-                <div className="rig-criteres__actions">
-                  <button className="rig-bouton rig-bouton--fort" onClick={() => void enregistrer()} disabled={envoi}>Enregistrer les coordonnees</button>
-                </div>
+                <>
+                  <ZoneSaisir titre="Identite" nombre={3}>
+                    {champ('Telephone', 'tel', 15)}
+                    {champ('Fax', 'fax', 15)}
+                    {champ('E-mail', 'mail')}
+                  </ZoneSaisir>
+                  <div style={{ padding: 'var(--rig-esp-2) 0' }}>
+                    <button className="rig-bouton rig-bouton--fort" onClick={() => void enregistrer()} disabled={envoi}>Enregistrer les coordonnees</button>
+                  </div>
+                </>
               )}
               <Annonce texte={annonce} />
+              <ZoneLire titre="Identite">
+                <TuileLue libelle="Civilite" valeur={a.civilite} />
+                <TuileLue libelle="Abrege" valeur={a.abrege} />
+                <TuileLue libelle="Nom" valeur={a.nom} />
+                <TuileLue libelle="Prenom" valeur={a.prenom} />
+                <TuileLue libelle="Complement de nom" valeur={a.complementNom} />
+                <TuileLue libelle="Adresse" valeur={a.adresse} />
+                {!enBase && (
+                  <>
+                    <TuileLue libelle="Telephone" valeur={a.tel} />
+                    <TuileLue libelle="Fax" valeur={a.fax} />
+                    <TuileLue libelle="E-mail" valeur={a.mail} />
+                  </>
+                )}
+              </ZoneLire>
             </div>
 
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
               <div className="rig-kicker">Fonction</div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Qualite / profession</span>
-                  <input className="rig-saisie-champ__saisie" value={a.qualif} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Statut</span>
-                  <input className="rig-saisie-champ__saisie" value={a.statut} readOnly />
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Chambre</span>
-                  <input className="rig-saisie-champ__saisie" value={a.chambre} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Section</span>
-                  <input className="rig-saisie-champ__saisie" value={a.section} readOnly />
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Debut de fonction</span>
-                  <input className="rig-saisie-champ__saisie" value={dateCourte(a.debut)} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Fin de fonction</span>
-                  <input className="rig-saisie-champ__saisie" value={a.fin === null ? '' : dateCourte(a.fin)} readOnly />
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Bureau</span>
-                  <input className="rig-saisie-champ__saisie" value={a.bureau} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Nom du coffre</span>
-                  <input className="rig-saisie-champ__saisie" value={a.nomCoffre} readOnly />
-                </label>
-              </div>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Type d'acteur</span>
-                <input className="rig-saisie-champ__saisie" value={a.type} readOnly />
-              </label>
+              {enBase && <RienASaisir />}
+              <ZoneLire titre="Fonction">
+                <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
+                <TuileLue libelle="Statut" valeur={a.statut} />
+                <TuileLue libelle="Chambre" valeur={a.chambre} />
+                <TuileLue libelle="Section" valeur={a.section} />
+                <TuileLue libelle="Debut de fonction" valeur={dateCourte(a.debut)} />
+                <TuileLue libelle="Fin de fonction" valeur={a.fin === null ? '' : dateCourte(a.fin)} />
+                <TuileLue libelle="Bureau" valeur={a.bureau} />
+                <TuileLue libelle="Nom du coffre" valeur={a.nomCoffre} />
+                <TuileLue libelle="Type d'acteur" valeur={a.type} />
+                {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
+                {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
+                {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
+              </ZoneLire>
 
               {/* v2 : OPE_EDITION_GJUGE, onze roles propres au juge. */}
               {a.type === 'Juge' && (
-                <div className="rig-criteres__bloc">
+                <div className="rig-criteres__bloc" style={{ marginTop: 'var(--rig-esp-3)' }}>
                   <div className="rig-kicker">Roles du juge</div>
                   {RolesJuge.map((role) => <span key={role} className="rig-chip">{role}</span>)}
                 </div>
               )}
 
-              {/* v2 : OPE_EDITION_GMANDPC, SIREN et cinq roles. */}
+              {/* v2 : OPE_EDITION_GMANDPC, cinq roles. */}
               {a.type === 'Mandataire' && (
-                <>
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">SIREN</span>
-                    <input className="rig-saisie-champ__saisie" value={a.siren} readOnly />
-                  </label>
-                  <div className="rig-criteres__bloc">
-                    <div className="rig-kicker">Roles du mandataire</div>
-                    {RolesMandataire.map((role) => <span key={role} className="rig-chip">{role}</span>)}
-                  </div>
-                </>
+                <div className="rig-criteres__bloc" style={{ marginTop: 'var(--rig-esp-3)' }}>
+                  <div className="rig-kicker">Roles du mandataire</div>
+                  {RolesMandataire.map((role) => <span key={role} className="rig-chip">{role}</span>)}
+                </div>
               )}
 
-              {/* v2 : OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
-              {a.type === 'Greffier' && (
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Compte utilisateur lie</span>
-                  <input className="rig-saisie-champ__saisie" value={a.utilisateur} readOnly />
-                </label>
-              )}
-
-              <span className={`rig-etat rig-etat--${a.actif ? 'ok' : 'attente'}`}>{a.actif ? 'Actif' : 'Inactif'}</span>
+              <span className={`rig-etat rig-etat--${a.actif ? 'ok' : 'attente'}`} style={{ marginTop: 'var(--rig-esp-2)' }}>{a.actif ? 'Actif' : 'Inactif'}</span>
             </div>
           </>
         ) : (

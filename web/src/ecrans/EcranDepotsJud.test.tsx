@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranDepotsJud } from './EcranDepotsJud'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -69,6 +70,8 @@ describe('EcranDepotsJud', () => {
     const { pont } = await ouvrir()
     expect(screen.queryByLabelText('Evenement survenu')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Nouvel evenement survenu' }))
+    // « À saisir / À lire » (conv-2576).
+    expect(libellesZone('Evenement survenu', 'à saisir')).toEqual(['Evenement survenu', 'Date de l\'evenement', 'Editer un certificat de dépôt'])
     // Aucune instance depliee : pas de code a proposer (la liste de RIG v2 depend du type de l'instance).
     expect((screen.getByLabelText('Evenement survenu') as HTMLSelectElement).value).toBe('')
     expect(screen.queryByRole('button', { name: /^Enregistrer le depot/ })).toBeNull()

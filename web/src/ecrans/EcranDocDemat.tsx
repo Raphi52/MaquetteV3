@@ -25,7 +25,7 @@ import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { refus, type ResultatGesteVue } from './formes/commun'
+import { TuileLue, ZoneLire, refus, type ResultatGesteVue } from './formes/commun'
 
 interface Piece {
   dossier: string
@@ -203,49 +203,19 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
 
         {s ? (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <div className="rig-criteres__paire">
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Abrege de la piece</span>
-                <input className="rig-saisie-champ__saisie" value={s.abrege} readOnly />
-              </label>
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Date de la piece</span>
-                <input className="rig-saisie-champ__saisie" value={s.date ? dateCourte(s.date) : ''} readOnly />
-              </label>
-            </div>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Libelle affiche</span>
-              <input className="rig-saisie-champ__saisie" value={s.libelle} readOnly />
-            </label>
-            <div className="rig-criteres__paire">
-              <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Etat</span>
-                <input className="rig-saisie-champ__saisie" value={s.etat} readOnly />
-              </label>
-              {s.id === undefined ? (
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Controle de la piece</span>
-                  <input className="rig-saisie-champ__saisie" value={s.controle} readOnly />
-                </label>
-              ) : (
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Etat Infogreffe</span>
-                  <input className="rig-saisie-champ__saisie" value={s.infogreffe ?? ''} readOnly />
-                </label>
+            <ZoneLire titre="Piece dematerialisee">
+              <TuileLue libelle="Abrege de la piece" valeur={s.abrege} />
+              <TuileLue libelle="Date de la piece" valeur={s.date ? dateCourte(s.date) : ''} />
+              <TuileLue libelle="Libelle affiche" valeur={s.libelle} />
+              <TuileLue libelle="Etat" valeur={s.etat} />
+              {s.id === undefined ? <TuileLue libelle="Controle de la piece" valeur={s.controle} /> : (
+                <>
+                  <TuileLue libelle="Etat Infogreffe" valeur={s.infogreffe ?? ''} />
+                  <TuileLue libelle="Demat" valeur={s.demat ?? ''} />
+                  <TuileLue libelle="Nom du fichier" valeur={s.fichier ?? ''} />
+                </>
               )}
-            </div>
-            {s.id !== undefined && (
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Demat</span>
-                  <input className="rig-saisie-champ__saisie" value={s.demat ?? ''} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Nom du fichier</span>
-                  <input className="rig-saisie-champ__saisie" value={s.fichier ?? ''} readOnly />
-                </label>
-              </div>
-            )}
+            </ZoneLire>
 
             <div className="rig-criteres__actions">
               <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Voir</button>{' '}

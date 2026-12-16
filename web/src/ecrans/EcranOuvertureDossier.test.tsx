@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranOuvertureDossier, valeurCapital, type LigneDossierOuvert, type ResultatOuverture, type VueOuverture } from './EcranOuvertureDossier'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -19,6 +20,10 @@ describe('EcranOuvertureDossier', () => {
     render(<EcranOuvertureDossier sirenDemande=" 512345678 " />)
     expect((screen.getByLabelText('N° SIREN') as HTMLInputElement).value).toBe('512345678')
     await waitFor(() => expect((screen.getByLabelText('Date d\'immatriculation') as HTMLInputElement).value).toBe('2026-09-09'))
+    // « À saisir / À lire » (conv-2576).
+    expect(libellesZone('Ouverture d\'un dossier', 'à saisir')).toEqual(['D\'ou vient la demande', 'N° SIREN', 'Date d\'immatriculation', 'Denomination',
+      'Forme juridique utilisee', 'Montant du capital', 'Code NAF', 'Monnaie', 'Activites (indiquees sur le Kbis)', 'Adresse du siege', 'Dirigeant', 'Qualite'])
+    expect(document.querySelector('.rig-eg-zone__detail')!.textContent).toBe('12 champs')
     expect(synthese()).toBe('0 dossier(s)')
     expect(screen.getByText('Aucun dossier ouvert pour l\'instant : remplissez la fiche a gauche.')).toBeTruthy()
   })

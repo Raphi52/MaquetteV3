@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranFactures } from './EcranFactures'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 import type { ContexteDossierVue } from '../plan/types'
 
@@ -120,20 +121,29 @@ describe('EcranFactures', () => {
 
   it('« Changer de client » fait defiler les fiches et met la fiche a jour', () => {
     ouvrir()
-    expect((screen.getByLabelText('Abrege') as HTMLInputElement).value).toBe('LEROY')
+    expect(valeurAffichee('Abrege')).toBe('LEROY')
     expect(screen.getByText(/Solde client/).textContent).toBe('Solde client 812,40 EUR')
 
     fireEvent.click(screen.getByRole('button', { name: 'Changer de client' }))
-    expect((screen.getByLabelText('Abrege') as HTMLInputElement).value).toBe('BLANC')
+    expect(valeurAffichee('Abrege')).toBe('BLANC')
     expect((screen.getByLabelText('Nom du client') as HTMLSelectElement).value).toBe('CABINET BLANC')
 
     fireEvent.click(screen.getByRole('button', { name: 'Changer de client' }))
     fireEvent.click(screen.getByRole('button', { name: 'Changer de client' }))
-    expect((screen.getByLabelText('Abrege') as HTMLInputElement).value).toBe('DIVERS')
+    expect(valeurAffichee('Abrege')).toBe('DIVERS')
     expect(screen.getByText(/Solde client/).className).toBe('rig-etat rig-etat--ok')
 
     fireEvent.click(screen.getByRole('button', { name: 'Changer de client' }))
-    expect((screen.getByLabelText('Abrege') as HTMLInputElement).value).toBe('LEROY')
+    expect(valeurAffichee('Abrege')).toBe('LEROY')
+  })
+
+  it('« À saisir / À lire » (conv-2576) : le client choisi se saisit, sa fiche se lit ; l\'identifiant de ventilation aussi', () => {
+    ouvrir()
+    expect(libellesZone('Informations client', 'à saisir')).toEqual(['Nom du client', 'N de demande'])
+    expect(libellesZone('Informations client', 'à lire')).toEqual(['Abrege', 'Type de client', 'Adresse'])
+    expect(libellesZone('Infos complementaires', 'à saisir')).toEqual(['Tiers payeur', 'References client', 'A l\'attention de'])
+    expect(libellesZone('Encaissement', 'à saisir')).toEqual(['Montant encaisse', 'Date d\'encaissement', 'Mode de paiement', 'Banque', 'N de titre', 'Commentaire'])
+    expect(libellesZone('Encaissement', 'à lire')).toEqual(['Identifiant de ventilation'])
   })
 
   it('Facturer / Tarifer : un choix exclusif qui dit ce qu\'il fera', () => {
@@ -191,7 +201,7 @@ function ouvrirPour(dossier: ContexteDossierVue | null) {
 }
 
 
-const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+const valeur = valeurAffichee
 /** La valeur (et son complement) de la carte chiffree de titre `titre`. */
 const carte = (c: HTMLElement, titre: string) =>
   [...c.querySelectorAll('.rig-lm-carte')].find((e) => e.querySelector('.rig-lm-carte__titre')?.textContent === titre)
@@ -203,6 +213,7 @@ function sansRienDeLaDemo(c: HTMLElement) {
   for (const champ of c.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
     expect(champ.value, champ.outerHTML).not.toMatch(/LEROY|D2026-04118|Reims|V-2026-8801/)
   }
+  for (const tuile of c.querySelectorAll('.rig-eg-lu__valeur')) expect(tuile.textContent).not.toMatch(/LEROY|Reims|V-2026-8801/)
   expect(c.textContent).not.toMatch(/Changement de gerant|Refacturation INPI|812,40/)
 }
 
@@ -250,8 +261,8 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     expect(valeur('Abrege')).toBe('AMIENS BILL.')
     expect(valeur('Nom du client')).toBe('AMIENS BILLARDS')
     // Ni type, ni adresse, ni solde : l'affaire ne les dit pas.
-    expect(valeur('Type de client')).toBe('')
-    expect(valeur('Adresse')).toBe('')
+    expect(valeur('Type de client')).toBe('—')
+    expect(valeur('Adresse')).toBe('—')
     expect(screen.queryByText(/Solde client/)).toBeNull()
     // Rien n'est encaisse sur cette facture : tout reste a encaisser.
     expect(compte(container)).toBe('1 article · total TTC 194,85 € · reste a encaisser 194,85 €')
@@ -307,7 +318,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     ]])
     sansFactureNiEncaissement(container)
     expect(valeur('N de demande')).toBe('')
-    expect(valeur('Abrege')).toBe('')
+    expect(valeur('Abrege')).toBe('—')
     expect(valeur('Nom du client')).toBe('')
     sansRienDeLaDemo(container)
   })
@@ -357,7 +368,7 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     })
     render(<EcranFactures dossier={contexteDossier({ numero: 'L12DOS01', nom: 'CLIENT FACTURE BANC' })} />)
     await waitFor(() => expect(screen.getByDisplayValue('D12FAC001')).toBeTruthy())
-    expect(screen.getByDisplayValue('2 rue du Banc 80000 AMIENS')).toBeTruthy()
+    expect(screen.getByText('2 rue du Banc 80000 AMIENS')).toBeTruthy()
     expect(screen.getByText('Solde client', { exact: false }).textContent).toContain('42,50')
     expect(screen.queryByText('SELARL LEROY & ASSOCIES')).toBeNull()
   })
@@ -579,7 +590,7 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', null)
     expect(lignes(container)).toEqual([['Facture vide : ouverte hors d\'un dossier, elle ne reprend aucune demande (RIG v2 l\'ouvre vide).']])
     expect(valeur('N de demande')).toBe('')
-    expect(valeur('Abrege')).toBe('')
+    expect(valeur('Abrege')).toBe('—')
     expect(screen.queryByRole('note')).toBeNull()
     sansFactureNiEncaissement(container)
     sansRienDeLaDemo(container)

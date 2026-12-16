@@ -247,6 +247,40 @@
 .rig-eg-tuile .rig-eg-non-lu { padding: 0; }
 .rig-eg-tuile .rig-eg-tableau { background: var(--rig-surface); }
 .rig-eg-tuile.rig-saisie-champ--erreur { box-shadow: inset 0 0 0 1px var(--rig-erreur); }
+/* LES MEMES ZONES DANS LES ECRANS FAITS MAIN (demande d'un agent de greffe, 15/12/2026, conv-2576 ; ZoneSaisir, ZoneLire et TuileLue de
+   web/src/ecrans/formes/commun.tsx). Dans le panneau de gauche, deux colonnes ; un champ long (--pleine), un groupe (rig-eg-groupe) et une
+   rangee de champs lies (.rig-criteres__paire : une quantite et sa date) prennent toute la largeur. */
+.rig-criteres .rig-champs.rig-eg-saisir { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+.rig-criteres .rig-eg-lire { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rig-eg-saisir > .rig-criteres__paire, .rig-eg-groupe { grid-column: 1 / -1; min-width: 0; }
+.rig-eg-saisir > .rig-criteres__paire { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.rig-eg-groupe > .rig-kicker { margin-bottom: 4px; }
+/* Ce que la tuile sombre porte en plus des champs : titres de groupe, interrupteurs, boutons, indications, refus. */
+.rig-eg-saisir .rig-kicker { color: color-mix(in srgb, var(--rig-or-clair) 60%, var(--rig-rail-texte)); }
+.rig-eg-saisir .rig-saisie-champ__saisie::placeholder { color: var(--rig-rail-texte-3); }
+.rig-eg-saisir > .rig-bascule { grid-column: 1 / -1; }
+.rig-eg-saisir .rig-bascule { padding: 4px; color: var(--rig-rail-texte-2); }
+.rig-eg-saisir .rig-bascule--actif { color: var(--rig-rail-texte); }
+.rig-eg-saisir .rig-bascule:hover { background: color-mix(in srgb, var(--rig-rail-melange) 6%, transparent); color: var(--rig-rail-texte); }
+.rig-eg-saisir .rig-bascule:not(.rig-bascule--actif) .rig-bascule__temoin {
+  background: color-mix(in srgb, var(--rig-rail-melange) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-rail-melange) 38%, transparent);
+}
+.rig-eg-saisir .rig-bascule:not(.rig-bascule--actif) .rig-bascule__temoin::after { background: var(--rig-rail-texte-3); }
+.rig-eg-saisir .rig-bouton { border-color: color-mix(in srgb, var(--rig-rail-melange) 30%, transparent); background: transparent; color: var(--rig-rail-texte-2); }
+.rig-eg-saisir .rig-bouton:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-rail-melange) 10%, transparent); color: var(--rig-rail-texte); }
+.rig-eg-saisir .rig-saisie-champ--refuse .rig-saisie-champ__saisie { border-color: var(--rig-alerte); }
+.rig-eg-saisir .rig-saisie-champ__refus {
+  grid-column: 1 / -1; padding-left: 7px;
+  box-shadow: inset 2px 0 0 var(--rig-erreur);
+  color: color-mix(in srgb, var(--rig-erreur) 35%, var(--rig-rail-texte));
+}
+/* Une fiche ou un formulaire pose SOUS la liste (Enrolements, Documents judiciaires, Factures) : la liste garde son en-tete et deux lignes, la
+   carte defile. fix-ok: capture du 16/12/2026 (conv-2576) -- une demande en attente ouverte a 900 px de haut, la grille (flex 1 1 auto,
+   min-height 0 : rig-accueil.css) cedait toute sa hauteur au detail et ne montrait plus aucune ligne. */
+.rig-lm:has(> .rig-criteres__bloc) > .rig-table-cadre { min-height: 150px; }
+/* Les types d'une actualite ont leurs couleurs propres, lisibles sur une carte : chaque bouton garde la sienne. */
+.rig-eg-saisir .rig-actualite__choix { background: var(--rig-surface); }
 
 /* LA FICHE EN « PASSEPORT ET ONGLETS » (meme /draft ; web/src/ecrans/formes/FicheSommaire.tsx, Fiche et Consultation ; il remplace le
    sommaire sombre aux cartes de conv-2476). A gauche, le passeport, habille comme le menu de gauche (jetons --rig-rail-*) : retour,
