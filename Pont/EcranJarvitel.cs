@@ -16,7 +16,13 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
     public override bool Bords => fenetre.Redimensionnable;
     public override void Ouvrir() => fenetre.AppliquerFond(theme);
     public override IReadOnlyDictionary<string, object?> Proprietes() =>
-        new Dictionary<string, object?> { ["theme"] = theme, ["limite"] = RoutesSupervision.PhraseAuPlus };
+        new Dictionary<string, object?>
+        {
+            ["theme"] = theme,
+            ["limite"] = RoutesSupervision.PhraseAuPlus,
+            // Le ciel du carnet (web/src/ecrans/carnet/scene.ts) ralentit au repos : chaque image traverse le reseau.
+            ["distant"] = System.Windows.SystemParameters.IsRemoteSession,
+        };
 
     public override Task Rappeler(string nom, JsonElement valeur)
     {
@@ -46,6 +52,10 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
     // les gestes d'Amitel. Pas de session serveur : le carnet est un fichier du poste, et les commits sont lus dans git.
     [JSInvokable("EcranJarvitel.Demandes")]
     public static VueCarnet Demandes() => CarnetJarvitel.Lire();
+
+    /// <summary>La capture jointe a une demande, reduite : elle habille sa planete et son panneau (conv-2629).</summary>
+    [JSInvokable("EcranJarvitel.Capture")]
+    public static Task<string?> Capture(string fil) => Task.Run(() => CarnetJarvitel.Capture(fil));
 
     [JSInvokable("EcranJarvitel.Accepter")]
     public static Task<VueCarnet> Accepter(ActionCarnet action) => CarnetJarvitel.Accepter(action);

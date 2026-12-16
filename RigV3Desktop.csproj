@@ -135,6 +135,13 @@
     <Copy SourceFiles="@(_SortieWeb)"
           DestinationFiles="@(_SortieWeb->'$(OutDir)wwwroot/app/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+    <!-- Un morceau charge a la demande (scene 3D du carnet Jarvitel) porte une empreinte dans son nom : sans ce
+         menage, chaque version resterait a cote de la suivante. -->
+    <ItemGroup>
+      <_AncienneSortieWeb Include="$(OutDir)wwwroot/app/**"
+                          Exclude="@(_SortieWeb->'$(OutDir)wwwroot/app/%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Delete Files="@(_AncienneSortieWeb)" />
   </Target>
 
   <ItemGroup>

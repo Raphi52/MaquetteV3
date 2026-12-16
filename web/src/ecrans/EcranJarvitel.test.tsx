@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { EcranJarvitel } from './EcranJarvitel'
 
@@ -168,13 +168,25 @@ const faite = { demande: { message: message('conv-2600', 'l’export sort 20 dos
   decisions: [{ instant: '2026-12-14T09:50:00+01:00', auteur: 'Jarvitel', action: 'Correction lancée (bug)', motif: null }] },
   commits: [commit], annulations: [] }
 
-it('hors pilote, montre les demandes du chat : pourquoi, ce qui a changé, accepter et annuler', async () => {
-  let demandes: unknown[] = [envie, faite]
+const ouvrirCarnet = async (demandes: unknown[], actions = {}) => {
   const pont = installerFauxPont({
     'EcranJarvitel.Lire': () => ({ mode: 'absent', message: null, interventions: [] }),
     'EcranJarvitel.Demandes': () => ({ message: null, demandes }),
+    'EcranJarvitel.Capture': () => null,
+    ...actions,
+  })
+  ouvrir()
+  await screen.findByRole('article')
+  return pont
+}
+const planete = (nom: string) => within(screen.getByRole('group', { name: nom }))
+const enEtat = (v: typeof envie, etat: string) => ({ ...v, demande: { ...v.demande, etat } })
+
+it('hors pilote, montre les demandes du chat : pourquoi, ce qui a changé, accepter et annuler', async () => {
+  let demandes: unknown[] = [envie, faite]
+  const pont = await ouvrirCarnet(demandes, {
     'EcranJarvitel.Accepter': () => {
-      demandes = [{ ...envie, demande: { ...envie.demande, etat: 'Lancee' } }, faite]
+      demandes = [enEtat(envie, 'Lancee'), faite]
       return { message: 'Accordé : Autowin lance la modification.', demandes }
     },
     'EcranJarvitel.Annuler': () => {
@@ -182,35 +194,33 @@ it('hors pilote, montre les demandes du chat : pourquoi, ce qui a changé, accep
       return { message: 'Annulé : 1 modification(s) défaite(s) dans le dépôt local.', demandes }
     },
   })
-  ouvrir()
-  await screen.findByRole('button', { name: /meilleure police/ })
-  // La liste porte la demande entière : c'est la largeur de la ligne qui la coupe, pas 40 caractères (conv-2628).
-  expect(bouton(/meilleure police/).querySelector('.jv-extrait')!.textContent).toBe(envie.demande.message.texte)
-  expect(screen.queryByRole('button', { name: /Carnet des interventions/ })).toBeNull()
+  // Hors pilote, une seule vue : aucun onglet, et l'écran porte ses deux demandes en lunes.
+  expect(screen.queryByRole('navigation')).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(screen.getByRole('button', { name: /À accorder/ }).textContent).toContain('1')
+  expect(planete('Accueil').getAllByRole('button')).toHaveLength(3)
+  expect(planete('Accueil').getByRole('button', { name: /1 à accorder\s*1 faite/ })).toBeTruthy()
   const article = screen.getByRole('article')
-  expect(article.textContent).toContain('En attente d’accord')
   // La demande complète EST le titre de la fiche : ni extrait au-dessus, ni « Demande originale » à déplier (conv-2628).
   expect(within(article).getByRole('heading', { level: 2 }).textContent).toBe(envie.demande.message.texte)
-  expect(within(article).getAllByText(/tu peux mettre une meilleure/)).toHaveLength(1)
-  expect(within(article).queryByText('Demande originale')).toBeNull()
   expect(article.textContent).toContain('Un changement d’apparence souhaité.')
+  expect(article.textContent).toContain('RIG_DEV (3801)')
   expect(article.textContent).toContain('conv-2543')
   expect(article.textContent).toContain('Rien. Le code n’a pas été modifié.')
   fireEvent.change(screen.getByLabelText(/Motif/), { target: { value: 'Validé par Raphaël' } })
   fireEvent.click(bouton(/Accepter et lancer/))
   expect(await screen.findByText('Accordé : Autowin lance la modification.')).toBeTruthy()
   expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Accepter', { fil: 'conv-2543', motif: 'Validé par Raphaël' })
-  expect(screen.getByRole('article').textContent).toContain('Correction en cours')
+  expect(screen.getByRole('complementary').textContent).toContain('Le résultat arrivera ici tout seul.')
 
-  fireEvent.click(screen.getByRole('button', { name: /export sort 20 dossiers/ }))
+  fireEvent.click(bouton(/Modification faite : l’export sort 20 dossiers/))
   const detail = screen.getByRole('article')
   expect(detail.textContent).toContain('Ce qui a changé (1)')
   expect(detail.textContent).toContain('58308eb3')
   expect(detail.textContent).toContain('wwwroot/rig-accueil.css')
+  expect(detail.textContent).toContain('Correction lancée (bug)')
   fireEvent.click(bouton(/Annuler cette modification/))
   expect(pont.appels).not.toHaveBeenCalledWith('EcranJarvitel.Annuler', expect.anything())
+  expect(screen.getByText('Défaire 1 modification(s) ?')).toBeTruthy()
   fireEvent.click(bouton(/Confirmer l’annulation/))
   expect(await screen.findByText(/Annulé : 1 modification/)).toBeTruthy()
   expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Annuler', { fil: 'conv-2600', motif: null })
@@ -223,118 +233,132 @@ const autre = (fil: string, ecran: string, texte: string, etat = 'AAccorder') =>
 })
 const facture = autre('conv-10', 'Facturation', 'Vérifier le total')
 const epingle = autre('conv-11', 'Accueil', 'Épingler les dossiers')
+const lue = () => screen.getByRole('heading', { level: 2 }).textContent
 
-async function ouvrirParEcran(demandes: unknown[], actions = {}) {
-  const pont = installerFauxPont({
-    'EcranJarvitel.Lire': () => ({ mode: 'absent', message: null, interventions: [] }),
-    'EcranJarvitel.Demandes': () => ({ message: null, demandes }),
-    ...actions,
-  })
-  ouvrir()
-  await screen.findByRole('button', { name: /meilleure police/ })
-  fireEvent.keyDown(window, { key: '2', ctrlKey: true })
-  expect(bouton(/À accorder/).getAttribute('aria-pressed')).toBe('true')
-  return pont
-}
-
-it('ouvre le carnet en une lecture et reprend dans l’ordre des écrans quand le groupe est épuisé', async () => {
-  const editions = autre('conv-20', 'Éditions', 'Imprimer un duplicata')
-  const pont = await ouvrirParEcran([envie, facture, editions], {
-    'EcranJarvitel.Refuser': () => ({ message: 'Refus enregistré', demandes: [envie,
-      { ...facture, demande: { ...facture.demande, etat: 'Refusee' } }, editions] }),
-  })
-  expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranJarvitel.Demandes')).toHaveLength(1)
-  fireEvent.click(bouton(/Vérifier le total/))
-  fireEvent.click(bouton(/^Refuser$/))
-  await screen.findByText('Refus enregistré')
-  expect(screen.getByRole('article').textContent).toContain('Imprimer un duplicata')
+it('une planète par écran : la toucher ouvre sa demande en attente, la retoucher passe à la lune suivante', async () => {
+  await ouvrirCarnet([autre('conv-12', 'Accueil', 'Corriger le tri', 'Lancee'), envie, facture, autre('conv-13', 'Éditions', 'Changer le format', 'Refusee')])
+  expect(screen.getAllByRole('group').map(g => g.getAttribute('aria-label')).filter(n => !/Demandes|Décision/.test(n!))).toEqual(['Accueil', 'Facturation', 'Éditions'])
+  expect(document.querySelector('[data-soleil]')!.textContent).toBe('2à accorder')
+  fireEvent.click(planete('Facturation').getByRole('button', { name: /^Facturation/ }))
+  expect(lue()).toBe('Vérifier le total')
+  const accueil = planete('Accueil').getByRole('button', { name: /^Accueil/ })
+  fireEvent.click(accueil)
+  expect(lue()).toBe(envie.demande.message.texte)
+  fireEvent.click(accueil)
+  expect(lue()).toBe('Corriger le tri')
+  // Le panneau porte les mêmes demandes en pastilles.
+  const pastilles = within(screen.getByRole('group', { name: 'Demandes de cet écran' })).getAllByRole('button')
+  expect(pastilles.map(p => p.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+  fireEvent.click(pastilles[1]!)
+  expect(lue()).toBe(envie.demande.message.texte)
 })
 
-it('réunit les demandes par écran et état, filtre la grille et garde les modifications faites dans le chat', async () => {
-  await ouvrirParEcran([envie, facture, epingle, autre('conv-12', 'Accueil', 'Corriger le tri', 'Lancee'),
-    autre('conv-13', 'Éditions', 'Changer le format', 'Refusee'), faite])
-  const grille = within(screen.getByRole('table', { name: 'Par écran' }))
-  expect(grille.getAllByRole('row')).toHaveLength(4)
-  expect(grille.getAllByRole('columnheader').map(c => c.textContent)).toEqual([
-    'Écran', 'En attente d’accord3', 'Correction en cours1', 'Refusée1',
-  ])
-  expect(grille.queryByText(/export sort/)).toBeNull()
-  const accueil = within(grille.getByRole('row', { name: /Accueil/ }))
-  expect(within(accueil.getAllByRole('cell')[0]!).getAllByRole('button')).toHaveLength(2)
-  fireEvent.click(accueil.getByRole('button', { name: 'Accueil' }))
-  expect(grille.getAllByRole('row')).toHaveLength(2)
-  expect(grille.getByRole('columnheader', { name: /En attente/ }).textContent).toContain('2')
-  fireEvent.click(bouton(/Retirer le filtre Accueil/))
+it('cherche sans accents, se vide par Échap et propose d’effacer quand rien ne répond', async () => {
+  await ouvrirCarnet([envie, facture, autre('conv-13', 'Éditions', 'Changer le format', 'Refusee')])
   fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
-  const recherche = screen.getByRole('searchbox')
+  const recherche = screen.getByRole('searchbox') as HTMLInputElement
   expect(document.activeElement).toBe(recherche)
   fireEvent.change(recherche, { target: { value: 'editions' } })
-  expect(screen.getByRole('article').textContent).toContain('Changer le format')
-  expect(screen.getByText('Aucune demande n’attend votre accord pour ce filtre.')).toBeTruthy()
-  fireEvent.keyDown(bouton(/Changer le format/), { key: 'Escape' })
-  expect((recherche as HTMLInputElement).value).toBe('')
-  expect(grille.getAllByRole('row')).toHaveLength(4)
+  expect(lue()).toBe('Changer le format')
+  expect(screen.queryByRole('group', { name: 'Accueil' })).toBeNull()
+  fireEvent.keyDown(recherche, { key: 'Escape' })
+  expect(recherche.value).toBe('')
+  expect(screen.getByRole('group', { name: 'Accueil' })).toBeTruthy()
   fireEvent.change(recherche, { target: { value: 'introuvable' } })
   expect(screen.queryByRole('article')).toBeNull()
-  fireEvent.click(bouton(/Effacer les filtres/))
-  expect(grille.getAllByRole('row')).toHaveLength(4)
-  fireEvent.click(bouton(/Demandes du chat/))
-  expect(bouton(/export sort/)).toBeTruthy()
+  fireEvent.click(screen.getByText('Effacer la recherche'))
+  expect(screen.getByRole('article')).toBeTruthy()
 })
 
-it('passe à la demande du même écran après réponse, permet de relire et conserve un motif par demande', async () => {
+it('après une décision, finit l’écran puis passe au suivant ; on peut relire, et chaque demande garde son motif', async () => {
   const refusee = { ...envie, demande: { ...envie.demande, etat: 'Refusee', decisions: [
     { action: 'Refusée', motif: 'Trop petit', auteur: 'Amitel', instant: envie.demande.message.instant },
   ] } }
-  const pont = await ouvrirParEcran([envie, facture, epingle], {
+  const pont = await ouvrirCarnet([envie, facture, epingle], {
     'EcranJarvitel.Refuser': () => ({ message: 'Refus enregistré', demandes: [refusee, facture, epingle] }),
-    'EcranJarvitel.Accepter': () => ({ message: 'Accord enregistré', demandes: [refusee, facture,
-      { ...epingle, demande: { ...epingle.demande, etat: 'Lancee' } }] }),
+    'EcranJarvitel.Accepter': () => ({ message: 'Accord enregistré', demandes: [refusee, facture, enEtat(epingle, 'Lancee')] }),
   })
+  expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranJarvitel.Demandes')).toHaveLength(1)
   const noter = (value: string) => fireEvent.change(screen.getByLabelText(/Motif/), { target: { value } })
-  fireEvent.click(bouton(/Épingler/))
+  fireEvent.click(bouton(/accord : Épingler/))
   noter('Utile')
-  fireEvent.click(bouton(/meilleure police/))
+  fireEvent.click(bouton(/accord : tu peux mettre une meilleure police/))
   noter('Trop petit')
   fireEvent.click(bouton(/^Refuser$/))
   await screen.findByText('Refus enregistré')
   expect(screen.getByText('Refus enregistré').parentElement?.textContent).toContain('meilleure police')
   expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Refuser', { fil: 'conv-2543', motif: 'Trop petit' })
-  expect(screen.getByRole('article').textContent).toContain('Épingler les dossiers')
+  await waitFor(() => expect(lue()).toBe('Épingler les dossiers'))
   expect(screen.getByDisplayValue('Utile')).toBeTruthy()
   fireEvent.click(bouton(/Relire/))
   expect(screen.queryByText('Refus enregistré')).toBeNull()
   const historique = within(screen.getByRole('article'))
-  expect(historique.getAllByText('Refusée')).toHaveLength(1)
   expect(historique.getByText('Amitel')).toBeTruthy()
   expect(historique.getByText('Trop petit')).toBeTruthy()
   expect(screen.queryByLabelText(/Motif/)).toBeNull()
-  fireEvent.click(bouton(/Épingler/))
+  fireEvent.click(bouton(/accord : Épingler/))
   fireEvent.click(bouton(/Accepter et lancer/))
   await screen.findByText('Accord enregistré')
   expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Accepter', { fil: 'conv-11', motif: 'Utile' })
-  expect(screen.getByRole('article').textContent).toContain('Vérifier le total')
+  await waitFor(() => expect(lue()).toBe('Vérifier le total'))
   expect((screen.getByLabelText(/Motif/) as HTMLTextAreaElement).value).toBe('')
-  fireEvent.click(bouton(/Demandes du chat/))
-  expect(screen.queryByText('Accord enregistré')).toBeNull()
 })
 
-it('attend une décision effective et reste sur l’écran isolé quand il ne reste plus rien à accorder', async () => {
+it('attend une décision effective : un lancement manqué garde la demande, son motif et l’alerte', async () => {
   let essai = 0
-  await ouvrirParEcran([envie, facture], {
-    'EcranJarvitel.Accepter': () => ++essai === 1
-      ? { message: 'Lancement impossible', demandes: [envie, facture] }
-      : { message: 'Accord enregistré', demandes: [{ ...envie, demande: { ...envie.demande, etat: 'Lancee' } }, facture] },
+  await ouvrirCarnet([envie], {
+    'EcranJarvitel.Accepter': () => ++essai === 1 ? { message: 'Lancement impossible', demandes: [envie] }
+      : { message: 'Accord enregistré', demandes: [enEtat(envie, 'Lancee')] },
   })
-  fireEvent.click(bouton(/^Accueil$/))
   fireEvent.change(screen.getByLabelText(/Motif/), { target: { value: 'À conserver' } })
   fireEvent.click(bouton(/Accepter et lancer/))
-  await screen.findByText('Lancement impossible')
+  expect((await screen.findByRole('alert')).textContent).toBe('Lancement impossible')
   expect(screen.getByDisplayValue('À conserver')).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Relire/ })).toBeNull()
   fireEvent.click(bouton(/Accepter et lancer/))
   await screen.findByText('Accord enregistré')
-  expect(screen.getByText('Aucune demande n’attend votre accord sur cet écran.')).toBeTruthy()
-  expect(screen.getByRole('article').textContent).toContain('Correction en cours')
-  expect(screen.queryByRole('button', { name: /Vérifier le total/ })).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.querySelector('[data-soleil]')!.textContent).toBe('0à accorder')
+  expect(screen.getByRole('complementary').textContent).toContain('Correction en cours')
+})
+
+it('relit git tout seul tant qu’une correction est en cours, sans toucher au motif en cours de frappe', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const enCours = autre('conv-12', 'Accueil', 'Corriger le tri', 'Lancee')
+    let demandes: unknown[] = [envie, enCours]
+    const pont = installerFauxPont({
+      'EcranJarvitel.Lire': () => ({ mode: 'absent', message: null, interventions: [] }),
+      'EcranJarvitel.Demandes': () => ({ message: null, demandes }), 'EcranJarvitel.Capture': () => null,
+    })
+    ouvrir()
+    await screen.findByRole('article')
+    fireEvent.change(screen.getByLabelText(/Motif/), { target: { value: 'à moitié écr' } })
+    demandes = [envie, { ...enCours, commits: [commit] }]
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(planete('Accueil').getByRole('button', { name: /1 faite/ })).toBeTruthy()
+    expect(screen.getByDisplayValue('à moitié écr')).toBeTruthy()
+    // Plus rien en cours : la relecture s'arrête.
+    const lectures = () => pont.appels.mock.calls.filter(([nom]) => nom === 'EcranJarvitel.Demandes').length
+    const avant = lectures()
+    await act(() => vi.advanceTimersByTimeAsync(120_000))
+    expect(lectures()).toBe(avant)
+  } finally { vi.useRealTimers() }
+})
+
+it('montre la capture jointe, demandée par le fil et jamais par un chemin', async () => {
+  const image = 'data:image/jpeg;base64,AAAA'
+  const pont = await ouvrirCarnet([autre('conv-77', 'Accueil', 'Voir la capture')], { 'EcranJarvitel.Capture': () => image })
+  await waitFor(() => expect(document.querySelector<HTMLElement>('.jv-capture')!.style.backgroundImage).toContain(image))
+  expect(pont.appels).toHaveBeenCalledWith('EcranJarvitel.Capture', 'conv-77')
+})
+
+it('sous le pilote, les demandes du chat sont le troisième onglet, à Ctrl 3', async () => {
+  installerFauxPont({ 'EcranJarvitel.Lire': () => serveur(dossier), 'EcranJarvitel.Demandes': () => ({ message: null, demandes: [envie] }), 'EcranJarvitel.Capture': () => null })
+  ouvrir()
+  await screen.findByRole('button', { name: /Demandes du chat 1/ })
+  expect(screen.queryByRole('button', { name: /À accorder/ })).toBeNull()
+  fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+  expect(bouton(/Demandes du chat/).getAttribute('aria-pressed')).toBe('true')
+  expect(lue()).toBe(envie.demande.message.texte)
 })

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Media.Imaging;
 using RigV3Desktop.Pont;
 
 // Banc du CHATBOT JARVITEL (Pont/ChatJarvitel.cs, demande du 14/12/2026, conv-2487) : ce que RIG envoie a Autowin,
@@ -285,6 +286,27 @@ internal static class Programme
                    inscrite is { Demande: { Nature: NatureDemande.Envie, Etat: EtatDemande.AAccorder, Pourquoi: "Une préférence d'apparence." } } &&
                    inscrite.Demande.Message.Texte == "la police des onglets est moche",
                    "une envie dite dans le chat entre au carnet, l'agent lit seulement la réponse");
+
+            // i. La capture d'une demande revient reduite, par son fil ; jamais un fichier hors du dossier des captures.
+            Directory.CreateDirectory(ChatJarvitel.DossierCaptures);
+            var capture = Path.Combine(ChatJarvitel.DossierCaptures, $"capture-20200101-000000-{Guid.NewGuid():N}.png");
+            var dehors = Path.Combine(banc, Path.GetFileName(capture));
+            Image(dehors, 1920, 1080);
+            CarnetJarvitel.Inscrire(Message("conv-990007", "avec capture") with { Capture = capture }, NatureDemande.Envie, "x");
+            exiger(CarnetJarvitel.Capture("conv-990007") is null, "une capture effacée du poste rend null, sans erreur");
+            try
+            {
+                File.Copy(dehors, capture);
+                var recue = CarnetJarvitel.Capture("conv-990007");
+                const string Debut = "data:image/jpeg;base64,";
+                exiger(recue?.StartsWith(Debut, StringComparison.Ordinal) == true &&
+                       Largeur(Convert.FromBase64String(recue[Debut.Length..])) == 1000, "la capture jointe revient en JPEG de 1000 points de large");
+            }
+            finally { File.Delete(capture); }
+            CarnetJarvitel.Inscrire(Message("conv-990008", "capture ailleurs") with { Capture = Path.Combine(banc, "secret.png") }, NatureDemande.Envie, "x");
+            Image(Path.Combine(banc, "secret.png"), 8, 8);
+            exiger(CarnetJarvitel.Capture("conv-990008") is null && CarnetJarvitel.Capture("conv-990001") is null && CarnetJarvitel.Capture("conv-1") is null,
+                   "ni un fichier hors du dossier des captures, ni une demande sans capture, ni un fil inconnu ne rend d'image");
         }
         finally
         {
@@ -292,6 +314,20 @@ internal static class Programme
             Environment.SetEnvironmentVariable("FAUX_CODE", null);
             Environment.SetEnvironmentVariable("RIGV3_AUTOWIN", null);
         }
+    }
+
+    private static void Image(string chemin, int largeur, int hauteur)
+    {
+        var encodeur = new PngBitmapEncoder();
+        encodeur.Frames.Add(BitmapFrame.Create(BitmapSource.Create(largeur, hauteur, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, new byte[largeur * hauteur], largeur)));
+        using var flux = File.Create(chemin);
+        encodeur.Save(flux);
+    }
+
+    private static int Largeur(byte[] image)
+    {
+        using var flux = new MemoryStream(image);
+        return BitmapDecoder.Create(flux, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0].PixelWidth;
     }
 
     private static string Git(string depot, params string[] arguments)

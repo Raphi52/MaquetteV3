@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Windows.Media.Imaging;
 
 namespace RigV3Desktop.Pont;
 
@@ -193,6 +194,34 @@ public static class CarnetJarvitel
         }
         catch (IOException) { /* Le carnet reste « lancee » : l'equipe le verra sans commit et pourra relancer depuis Autowin. */ }
         return erreur;
+    }
+
+    private const int LargeurCapture = 1000;
+
+    /// <summary>
+    /// La capture d'une demande, en image JPEG de <see cref="LargeurCapture"/> points de large au plus (« data:image/jpeg;base64,... ») :
+    /// l'original pese 300 Ko, pour une planete et un bandeau. Null si la demande n'en a pas ou si le fichier n'est plus
+    /// la (le dossier temporaire se vide). La page donne un fil, jamais un chemin, et seul le dossier des captures se lit.
+    /// </summary>
+    public static string? Capture(string fil)
+    {
+        try
+        {
+            var capture = LireFichier().FirstOrDefault(d => d.Message.Fil == fil)?.Message.Capture;
+            if (ChatJarvitel.CheminDeCapture(Path.GetFileName(capture)) is not { } chemin) return null;
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = LargeurCapture;
+            image.UriSource = new Uri(chemin);
+            image.EndInit();
+            var encodeur = new JpegBitmapEncoder { QualityLevel = 82 };
+            encodeur.Frames.Add(BitmapFrame.Create(image));
+            using var flux = new MemoryStream();
+            encodeur.Save(flux);
+            return "data:image/jpeg;base64," + Convert.ToBase64String(flux.ToArray());
+        }
+        catch (Exception e) when (e is IOException or JsonException or NotSupportedException or FileFormatException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Le carnet tel que l'ecran le montre : les demandes, la plus recente d'abord, et leurs commits lus dans git.</summary>
