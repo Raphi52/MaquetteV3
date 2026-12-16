@@ -26,8 +26,7 @@ export interface Ciel {
   detruire(): void
 }
 
-const COULEURS: Record<Statut, string> = { AAccorder: '#ffb54a', Lancee: '#6ea6ff', Faite: '#4fdc9f', Refusee: '#9b97b4', Annulee: '#9b97b4' }
-const TEINTES = ['#b9a6ff', '#ffb3c7', '#ffd9a0', '#8fe3ff', '#a9efcf', '#ffc3a6', '#a8c7ff', '#dcb8ff']
+const TEINTES = ['#f0e2c4', '#e0b48a', '#d9c07a', '#a9b8c9', '#b9c9a6', '#d89a7a', '#c9b8a6', '#e8cfa0']
 const TOUR = Math.PI * 2, LUNE = 1.5, VOYAGE = 2.4, ELAN = .75
 
 const doux = (e: number) => e < .5 ? 4 * e ** 3 : 1 - (-2 * e + 2) ** 3 / 2
@@ -47,11 +46,16 @@ interface Planete extends Corps {
 export function creerCiel(racine: HTMLElement, sobre: boolean): Ciel {
   const trouver = <T extends Element>(q: string) => racine.querySelector<T>(q)!
   const toile = trouver<HTMLCanvasElement>('canvas'), zone = trouver<HTMLElement>('[data-zone]'), fil = trouver<SVGPathElement>('[data-lien]')
+  // Les couleurs des etats sont celles des noms et des pastilles : la feuille de style les declare, une seule fois.
+  const style = getComputedStyle(racine), lire = (nom: string) => style.getPropertyValue(nom).trim()
+  const couleurs: Record<Statut, string> = {
+    AAccorder: lire('--jv-attente'), Lancee: lire('--jv-cours'), Faite: lire('--jv-faite'), Refusee: lire('--jv-gris'), Annulee: lire('--jv-gris'),
+  }
   const rendu = new WebGLRenderer({ canvas: toile, antialias: true })
   rendu.outputColorSpace = LinearSRGBColorSpace
   const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 1, 600), fond = new WebGLRenderTarget(2, 2, { depthBuffer: false })
   const systeme = new Group(), soleil = creerSoleil(SOLEIL), etoiles = creerEtoiles(640), trainee = creerTrainee()
-  const traits = anneaux.map((e, i) => creerAnneau(RAYONS[e], COULEURS[e], 2.4, 1 - i * .1, .05))
+  const traits = anneaux.map((e, i) => creerAnneau(RAYONS[e], couleurs[e], 2.4, 1 - i * .1, .05))
   systeme.rotation.order = 'ZXY'
   systeme.add(...traits)
   scene.background = fond.texture
@@ -112,7 +116,7 @@ export function creerCiel(racine: HTMLElement, sobre: boolean): Ciel {
     let i = n % TEINTES.length
     while (prises.size < TEINTES.length && prises.has(i)) i = (i + 1) % TEINTES.length
     teintes.set(nom, i)
-    const trait = creerAnneau(ORBITE, '#cdd2ff', .28, .8, .008), orbite = new Group().add(trait)
+    const trait = creerAnneau(ORBITE, '#f0e0c0', .28, .8, .008), orbite = new Group().add(trait)
     orbite.rotation.set(-1.14 - .06 * (n % 3), n % 2 ? .1 : -.1, .16 * (n % 3 - 1))
     scene.add(orbite)
     return { ...corps(TEINTES[i]!, false), nom, anneau, orbite, trait, angle: n % 7, but: 0, phase: n % 6, lunes: new Map(), voyage: null }
@@ -143,7 +147,7 @@ export function creerCiel(racine: HTMLElement, sobre: boolean): Ciel {
         else if (l.etat !== x.etat) { l.etat = x.etat; l.tour = 0 }
       }
       p.lunes = new Map(m.lunes.map(x => [x.fil, p.lunes.get(x.fil)!]))
-      if (neuve) p.c.set(COULEURS[m.anneau ?? 'Refusee'])
+      if (neuve) p.c.set(couleurs[m.anneau ?? 'Refusee'])
     }
     etiquettes.clear()
     boutons.clear()
@@ -207,7 +211,7 @@ export function creerCiel(racine: HTMLElement, sobre: boolean): Ciel {
     const ecart = aLEcart(astres, cadre), prises: Boite[] = []
 
     for (const p of planetes.values()) {
-      const ici = p.nom === vue.ici, couleur = new Color(COULEURS[p.anneau ?? 'Refusee']), rayon = rayonDe(p), q = p.m.material.uniforms
+      const ici = p.nom === vue.ici, couleur = new Color(couleurs[p.anneau ?? 'Refusee']), rayon = rayonDe(p), q = p.m.material.uniforms
       p.angle = p.voyage ? p.but : suivre(p.angle, p.angle + ecartAngle(p.but - p.angle), 2.8)
       a3(p.anneau ? surAnneau(p.angle, RAYONS[p.anneau], repere) : ecart.get(p.nom) ?? p.p, cible)
       if (p.voyage) {
@@ -259,7 +263,7 @@ export function creerCiel(racine: HTMLElement, sobre: boolean): Ciel {
         }
         x.p.set(ORBITE * Math.cos(a), ORBITE * Math.sin(a), 0).applyMatrix4(p.orbite.matrixWorld)
         x.r = suivre(x.r, lue ? 1.12 : ici ? .82 : Math.max(.38, rayon * .24), 5)
-        if (vireAuNeuf) x.c.lerp(new Color(COULEURS[x.etat]), vers(5))
+        if (vireAuNeuf) x.c.lerp(new Color(couleurs[x.etat]), vers(5))
         if (x.tour !== null) trainee.semer(x.p, x.c, x.r * 1.5)
         eclairer(x, lue ? 7.5 : 5.5, x.etat === 'Refusee' || x.etat === 'Annulee' ? .08 : lue ? .8 : .5)
         ecrire(boutons.get(id), x.p, x.r)

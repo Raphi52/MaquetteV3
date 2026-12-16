@@ -1,5 +1,6 @@
 // LES MATIERES DU CIEL du carnet Jarvitel : astre, planetes, anneaux, etoiles, trainee, fond (conv-2629).
-// Les couleurs sont celles de la maquette retenue : la conversion de couleurs de three.js est coupee.
+// Les couleurs sont celles de la palette retenue (« Or et encre », l'or et l'encre de la charte de RIG) : la conversion
+// de couleurs de three.js est coupee.
 
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, ColorManagement, DoubleSide, Group, Mesh,
@@ -36,7 +37,7 @@ vec3 c=texture2D(carte,vec2(cadre.x+cadre.z*s.x,1.-(cadre.y+cadre.w*(1.-s.y)))).
 c=mix(c*teinte,c*teinte*teinte*1.12,.45);vec3 roche=mix(teinte*(.34+.8*fbm(vO*2.3+3.)),bord*(.55+.5*fbm(vO*3.)),lune);
 c=mix(roche,c,image);l=mix(dot(roche,vec3(.33)),l,image);c=mix(c,vec3(l)*.62,gris);
 vec3 S=normalize(normalize(soleil-vP)*.58+V*.76);float k=dot(N,S),jour=smoothstep(-.12,.75,k),nuit=(1.-l)*smoothstep(.1,.5,1.-l)*image*(1.-gris);
-vec3 o=c*mix(vec3(.19,.16,.36),vec3(1.1),jour)+nuit*vec3(1.,.72,.38)*(1.-smoothstep(-.2,.3,k))*.5;o=mix(o,bord*(.62+.5*jour),lune*.72);
+vec3 o=c*mix(vec3(.20,.19,.18),vec3(1.1),jour)+nuit*vec3(1.,.72,.38)*(1.-smoothstep(-.2,.3,k))*.5;o=mix(o,bord*(.62+.5*jour),lune*.72);
 o+=bord*pow(1.-max(dot(N,V),0.),3.)*(.25+1.1*jour);o+=pow(max(dot(reflect(-S,N),V),0.),60.)*.2*(1.-gris);
 gl_FragColor=vec4(o,1.);}`,
   })
@@ -69,13 +70,13 @@ export interface Vivant { avancer(t: number): void }
 /** L'astre Jarvitel. */
 export function creerSoleil(rayon: number): Group & Vivant {
   const matiere = new ShaderMaterial({
-    uniforms: { t: { value: 0 }, a: { value: new Color('#2c15a8') }, b: { value: new Color('#6a35f0') }, c: { value: new Color('#f3b8ff') }, bord: { value: new Color('#ff86cf') } },
+    uniforms: { t: { value: 0 }, a: { value: new Color('#6e3c08') }, b: { value: new Color('#c8892f') }, c: { value: new Color('#fff0c2') }, bord: { value: new Color('#ffd27a') } },
     vertexShader: GLOBE,
     fragmentShader: `uniform float t;uniform vec3 a,b,c,bord;varying vec3 vN,vP,vO,vV;${BRUIT}
 void main(){float f=1.-max(dot(normalize(vN),normalize(vV)),0.);vec3 q=vO*2.1;float n=fbm(q+vec3(t*.06,0.,t*.09)),m=fbm(q*2.1+n*2.2-t*.07);
 vec3 o=mix(a,b,smoothstep(.3,.66,n));o=mix(o,c,smoothstep(.52,.8,m)*(.35+.65*f));o+=bord*pow(f,2.2)*.95;gl_FragColor=vec4(o,1.);}`,
   })
-  const corps = new Mesh(sphere, matiere), pres = halo('#a06bff', .95, 1.7), loin = halo('#7a36e8', .5, 2.2)
+  const corps = new Mesh(sphere, matiere), pres = halo('#e8a545', .95, 1.7), loin = halo('#a1661f', .5, 2.2)
   corps.scale.setScalar(rayon)
   pres.position.z = -rayon * .2
   loin.position.z = -rayon * .6
@@ -139,7 +140,7 @@ export function creerTrainee() {
   })
   const poussiere = new Points(g, matiere)
   poussiere.frustumCulled = false
-  const onde = new Mesh(new RingGeometry(.93, 1, 80), new MeshBasicMaterial({ opacity: 0, depthTest: false, side: DoubleSide, ...ajoutee }))
+  const onde = new Mesh(new RingGeometry(.97, 1, 96), new MeshBasicMaterial({ opacity: 0, depthTest: false, side: DoubleSide, ...ajoutee }))
   let suivant = 0, age = 9, portee = 1
   return {
     objets: [poussiere, onde],
@@ -165,8 +166,8 @@ export function creerTrainee() {
       for (const nom of ['position', 'ton', 'vie', 'taille']) g.getAttribute(nom).needsUpdate = true
       age += dt
       const e = Math.min(1, age / .9)
-      onde.material.opacity = .9 * (1 - e) ** 2
-      onde.scale.setScalar(portee * (1 + 3.2 * (1 - (1 - e) ** 3)))
+      onde.material.opacity = .7 * (1 - e) ** 2
+      onde.scale.setScalar(portee * (1 + 1.1 * (1 - (1 - e) ** 3)))
     },
   }
 }
@@ -177,8 +178,8 @@ export function peindreFond(rendu: WebGLRenderer, cible: WebGLRenderTarget, tail
     uniforms: { taille: { value: taille }, soleil: { value: soleil } }, depthTest: false,
     vertexShader: `varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy*2.,0.,1.);}`,
     fragmentShader: `varying vec2 p;uniform vec2 taille,soleil;${BRUIT}
-void main(){vec2 q=vec2(p.x,1.-p.y)*taille;float r=length((q-soleil)/vec2(40.,30.));vec3 c=mix(vec3(.17,.075,.50),vec3(.028,.017,.105),smoothstep(0.,.95,r));
-float n=fbm(vec3(q*.055,2.)),m=fbm(vec3(q*.12+n*3.,5.));c+=vec3(.55,.13,.62)*pow(n*m,1.6)*1.15*smoothstep(1.5,.2,r);c+=vec3(.10,.22,.75)*pow(fbm(vec3(q*.05+9.,1.)),3.)*.9;
+void main(){vec2 q=vec2(p.x,1.-p.y)*taille;float r=length((q-soleil)/vec2(40.,30.));vec3 c=mix(vec3(.20,.161,.122),vec3(.031,.035,.055),smoothstep(0.,.95,r));
+float n=fbm(vec3(q*.055,2.)),m=fbm(vec3(q*.12+n*3.,5.));c+=vec3(.541,.325,.094)*pow(n*m,1.6)*1.15*smoothstep(1.5,.2,r);c+=vec3(.153,.212,.369)*pow(fbm(vec3(q*.05+9.,1.)),3.)*.9;
 gl_FragColor=vec4(c+(h3(vec3(p*913.7,1.))-.5)/190.,1.);}`,
   })
   rendu.setRenderTarget(cible)

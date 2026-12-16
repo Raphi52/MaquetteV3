@@ -99,17 +99,19 @@
    carnet/scene.ts pose chaque .jv-astres > * par transform, et --r est le rayon de l'astre en pixels. */
 .jv-carnet {
   --jv-haut: 50px;
-  --jv-encre: #fff; --jv-doux: #d8d2f1; --jv-pale: #bdb6e2;
+  --jv-encre: #fff; --jv-doux: #e8e0d2; --jv-pale: #c2b7a4;
+  /* Où en est une demande : lunes, anneaux, noms, pastilles et bouton. carnet/scene.ts les lit ici. */
+  --jv-attente: #ffac2e; --jv-cours: #72afff; --jv-faite: #36d98f; --jv-gris: #a4aab5;
   position: relative; overflow: hidden; isolation: isolate;
-  background: #0b0820 radial-gradient(circle at 34% 54%, #34228f, #1a1150 42%, #0b0820 80%);
+  background: #08090e radial-gradient(circle at 34% 54%, #33291f, #17140f 42%, #08090e 80%);
   color: var(--jv-encre); color-scheme: dark;
   font: clamp(14px, 5.6px + .62vw, 17px)/1.4 "Segoe UI Variable Text", var(--rig-font);
 }
 .jv-carnet:has(nav) { --jv-haut: 92px }
-.jv-carnet :is([data-etat=AAccorder], [data-anneau=AAccorder]) { --c: #ffb54a }
-.jv-carnet :is([data-etat=Lancee], [data-anneau=Lancee]) { --c: #7db0ff }
-.jv-carnet :is([data-etat=Faite], [data-anneau=Faite]) { --c: #5fe0a8 }
-.jv-carnet :is([data-etat=Refusee], [data-etat=Annulee]) { --c: #aaa6c2 }
+.jv-carnet :is([data-etat=AAccorder], [data-anneau=AAccorder]) { --c: var(--jv-attente) }
+.jv-carnet :is([data-etat=Lancee], [data-anneau=Lancee]) { --c: var(--jv-cours) }
+.jv-carnet :is([data-etat=Faite], [data-anneau=Faite]) { --c: var(--jv-faite) }
+.jv-carnet :is([data-etat=Refusee], [data-etat=Annulee]) { --c: var(--jv-gris) }
 .jv-carnet button { font: inherit; color: inherit; background: none; border: 0; padding: 0 }
 .jv-carnet svg { flex: none }
 .jv-carnet :focus-visible { outline: 2px solid #fff; outline-offset: 2px }
@@ -120,24 +122,24 @@
 .jv-carnet .rig-barre { position: relative; top: 0; z-index: 3; height: 50px; padding: 0; background: none; border: 0 }
 .jv-carnet .jv-titre { padding-left: 24px; gap: 0 12px; align-self: stretch; flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden }
 .jv-carnet h1 { color: #fff; font-size: 1.4em; font-weight: 700; letter-spacing: -.03em }
-.jv-carnet .jv-titre span { font-size: .93em; color: #cfc9ee; overflow: hidden; text-overflow: ellipsis }
+.jv-carnet .jv-titre span { font-size: .93em; color: var(--jv-doux); overflow: hidden; text-overflow: ellipsis }
 .jv-recherche {
   flex: 0 1 17.5em; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 17px;
-  background: rgb(255 255 255/.1); box-shadow: inset 0 0 0 1px rgb(255 255 255/.16); color: #cfc9ee;
+  background: rgb(255 255 255/.1); box-shadow: inset 0 0 0 1px rgb(255 255 255/.16); color: var(--jv-doux);
 }
 .jv-recherche:focus-within { box-shadow: inset 0 0 0 2px #fff }
 .jv .jv-recherche input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font-size: .93em }
-.jv-recherche input::placeholder { color: #cfc9ee; opacity: 1 }
+.jv-recherche input::placeholder { color: var(--jv-doux); opacity: 1 }
 .jv-recherche input::-webkit-search-cancel-button { display: none }
 .jv-relire { width: 38px; height: 34px; margin: 0 4px 0 8px; display: grid; place-items: center; border-radius: 17px; cursor: pointer }
 .jv-relire:enabled:hover { background: rgb(255 255 255/.14) }
 .jv-relire[aria-busy=true] svg { animation: jv-tourner 1s linear infinite }
 @keyframes jv-tourner { to { transform: rotate(1turn) } }
 .jv-carnet .rig-fenetre { margin: 0 8px 0 0 }
-.jv-carnet .rig-fenetre__bouton { color: #e6e2f7 }
+.jv-carnet .rig-fenetre__bouton { color: var(--jv-doux) }
 .jv-carnet .rig-fenetre__bouton:not(.rig-fenetre__bouton--fermer):hover { background: rgb(255 255 255/.14); color: #fff }
 .jv-carnet nav { position: relative; z-index: 3; height: 42px; border: 0; padding: 0 16px }
-.jv-carnet nav button { padding: 6px 12px; border-radius: 17px; font-weight: 600; font-size: .93em; color: #cfc9ee }
+.jv-carnet nav button { padding: 6px 12px; border-radius: 17px; font-weight: 600; font-size: .93em; color: var(--jv-doux) }
 .jv-carnet nav button:hover { color: #fff }
 .jv-carnet nav button[aria-pressed=true] { background: rgb(255 255 255/.16); color: #fff }
 .jv-carnet nav kbd { color: inherit; opacity: .75 }
@@ -164,10 +166,10 @@
 .jv-ciel:not([data-plat]) :is(.jv-planete, .jv-lune) { width: calc(var(--r)*2); height: calc(var(--r)*2); margin: calc(var(--r)*-1) 0 0 calc(var(--r)*-1); border-radius: 50% }
 .jv-soleil {
   display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap;
-  font-weight: 600; line-height: 1.1; text-shadow: 0 0 10px #2c0f7a, 0 0 3px #2c0f7a;
+  font-weight: 600; line-height: 1.1; text-shadow: 0 0 10px #0a0806, 0 0 3px #0a0806;
 }
 .jv-soleil b { font-size: max(2.6em, calc(var(--u, 12px)*4.3)); line-height: .92; font-weight: 700; letter-spacing: -.05em }
-.jv-anneau { color: var(--c); font-weight: 650; font-size: .95em; white-space: nowrap; translate: -50% -50%; text-shadow: 0 0 5px #0b0724, 0 0 10px #0b0724 }
+.jv-anneau { color: var(--c); font-weight: 650; font-size: .95em; white-space: nowrap; translate: -50% -50%; text-shadow: 0 0 5px #0a0806, 0 0 10px #0a0806 }
 .jv-ciel :is(.jv-planete, .jv-lune) { pointer-events: auto; cursor: pointer; outline: 0 }
 .jv-ciel :is(.jv-planete, .jv-lune) { transition: box-shadow .2s }
 /* Une lune de 10 px se vise mal : sa zone de clic en fait au moins 28. */
@@ -175,11 +177,11 @@
 .jv-ciel:not([data-plat]) .jv-planete:hover { box-shadow: 0 0 0 3px rgb(255 255 255/.4) }
 .jv-ciel .jv-lune:hover { box-shadow: 0 0 0 4px rgb(255 255 255/.6) }
 .jv-ciel :is(.jv-planete, .jv-lune):focus-visible { box-shadow: 0 0 0 3px #fff }
-.jv-ciel .jv-lune[aria-pressed=true] { box-shadow: 0 0 0 3px rgb(8 5 30/.6), 0 0 0 6px #fff }
+.jv-ciel .jv-lune[aria-pressed=true] { box-shadow: 0 0 0 3px rgb(6 6 10/.6), 0 0 0 6px #fff }
 .jv-ciel :is(.jv-planete, .jv-lune):hover { z-index: 900!important }
 .jv-ciel .jv-lune:is(:hover, :focus-visible) { z-index: 901!important }
 .jv-ciel em { font-style: normal; text-align: center; white-space: nowrap }
-.jv-planete em { position: absolute; left: 50%; top: calc(100% + .6em); translate: -50% 0; line-height: 1.25; text-shadow: 0 0 5px #080520, 0 0 10px #080520; transition: opacity .2s }
+.jv-planete em { position: absolute; left: 50%; top: calc(100% + .6em); translate: -50% 0; line-height: 1.25; text-shadow: 0 0 5px #0a0806, 0 0 10px #0a0806; transition: opacity .2s }
 .jv-planete[data-cote=haut] em { top: auto; bottom: calc(100% + .6em) }
 .jv-planete[data-cote=droite] em { left: calc(var(--r)*2.5 + 2em); top: 50%; translate: 0 -50%; text-align: left }
 .jv-planete[data-cote=aucun] em { opacity: 0 }
@@ -191,7 +193,7 @@
 .jv-ciel[data-dense]:not([data-plat]) .jv-planete:not([aria-pressed=true], :hover, :focus-visible) span { display: none }
 .jv-lune em {
   position: absolute; left: 50%; bottom: calc(100% + .8em); translate: -50% 0; padding: .3em .9em; border-radius: 2em;
-  background: #0f0930; box-shadow: inset 0 0 0 1px var(--c); font-size: .95em; opacity: 0; visibility: hidden; transition: opacity .15s;
+  background: #13131a; box-shadow: inset 0 0 0 1px var(--c); font-size: .95em; opacity: 0; visibility: hidden; transition: opacity .15s;
 }
 .jv-lune:is(:hover, :focus-visible) em { opacity: 1; visibility: visible }
 
@@ -212,7 +214,7 @@
 /* Le panneau : la demande qu'on lit, et la décision toujours sous les yeux. */
 .jv-panneau {
   grid-area: 1/2; position: relative; z-index: 2; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px;
-  background: linear-gradient(165deg, rgb(62 44 148/.74), rgb(24 15 70/.82)); box-shadow: inset 0 0 0 1px rgb(255 255 255/.2), 0 24px 60px rgb(5 3 20/.45);
+  background: linear-gradient(165deg, rgb(58 49 44/.74), rgb(19 19 26/.82)); box-shadow: inset 0 0 0 1px rgb(255 255 255/.2), 0 24px 60px rgb(6 6 10/.45);
 }
 .jv-panneau > article { flex: 1; min-height: 0; padding: 0 22px 14px; overflow: auto; scrollbar-gutter: auto; scrollbar-color: rgb(255 255 255/.3) transparent }
 .jv-panneau > article:focus-visible { outline-offset: -3px; border-radius: 20px }
@@ -227,17 +229,17 @@
 .jv-pastilles > button { width: 28px; height: 28px; display: grid; place-items: center }
 .jv-pastilles i { display: block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff -20%, var(--c) 55%); transition: transform .15s }
 .jv-pastilles > button:hover i { transform: scale(1.2) }
-.jv-pastilles > button[aria-pressed=true] i { box-shadow: 0 0 0 2px #1c1250, 0 0 0 4px #fff }
+.jv-pastilles > button[aria-pressed=true] i { box-shadow: 0 0 0 2px #3a312c, 0 0 0 4px #fff }
 .jv-pastilles summary { padding: 4px 8px; color: #fff; font-weight: 600; font-size: .93em; list-style: none; border-radius: 14px }
 .jv-pastilles summary:hover, .jv-pastilles li button:hover { background: rgb(255 255 255/.14) }
-.jv-pastilles ul { position: absolute; z-index: 5; left: 14px; right: 14px; max-height: 46vh; overflow: auto; padding: 6px; border-radius: 12px; background: #150c44; box-shadow: 0 0 0 1px rgb(255 255 255/.24), 0 18px 40px rgb(5 3 20/.6) }
+.jv-pastilles ul { position: absolute; z-index: 5; left: 14px; right: 14px; max-height: 46vh; overflow: auto; padding: 6px; border-radius: 12px; background: #13131a; box-shadow: 0 0 0 1px rgb(255 255 255/.24), 0 18px 40px rgb(6 6 10/.6) }
 .jv-pastilles li button { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left }
 .jv-pastilles li button[aria-pressed=true] { background: rgb(255 255 255/.2) }
 .jv-pastilles li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .jv-pastilles li i { width: 10px; height: 10px }
 .jv-carnet :is(time, small, code) { font: inherit; color: inherit }
 .jv-carnet time { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums }
-.jv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: .95em; color: #d0caf0 }
+.jv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: .95em; color: var(--jv-doux) }
 .jv-nature { padding: 1px 12px; border-radius: 20px; background: var(--c); color: #1c1003; font-weight: 700 }
 .jv-carnet h2 {
   margin: 13px 0 9px; font-size: 1.72em; font-weight: 650; line-height: 1.2; letter-spacing: -.018em; color: #fff;
@@ -251,15 +253,15 @@
 .jv-panneau section p { color: var(--jv-doux) }
 .jv-commits p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .jv-commits > li { padding: 2px 0 4px }
-.jv-carnet code { font-family: var(--rig-font-mono); color: #8df0c6 }
+.jv-carnet code { font-family: var(--rig-font-mono); color: var(--jv-faite) }
 .jv-panneau small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88em; color: var(--jv-pale) }
 .jv-decisions li + li { margin-top: 6px }
 .jv-panneau > :is(form, .jv-etat) { padding: 12px 22px 20px; box-shadow: 0 -1px rgb(255 255 255/.12) }
 .jv-panneau textarea {
   display: block; min-height: 42px; height: 42px; margin: 0 0 10px; padding: 10px 14px; resize: none; border: 0; border-radius: 11px; outline: 0;
-  background: rgb(8 5 30/.5); box-shadow: inset 0 0 0 1px rgb(255 255 255/.3); color: #fff;
+  background: rgb(6 6 10/.5); box-shadow: inset 0 0 0 1px rgb(255 255 255/.3); color: #fff;
 }
-.jv-panneau textarea::placeholder { color: #b9b3d8; opacity: 1 }
+.jv-panneau textarea::placeholder { color: var(--jv-doux); opacity: 1 }
 .jv-panneau textarea:focus { box-shadow: inset 0 0 0 2px #fff }
 .jv-carnet fieldset p { margin: 0 0 10px; font-weight: 650; color: #fff }
 .jv-actions { display: flex; gap: 8px }
@@ -268,14 +270,14 @@
   background: rgb(255 255 255/.13); font-size: 1.04em; font-weight: 650; white-space: nowrap; cursor: pointer; transition: filter .15s, background-color .15s;
 }
 .jv-actions button:enabled:hover { background: rgb(255 255 255/.22) }
-.jv-actions .jv-fort { flex: 1; padding-inline: 12px; background: #ffb54a; color: #221203 }
-.jv-actions .jv-fort:enabled:hover { background: #ffc872 }
+.jv-actions .jv-fort { flex: 1; padding-inline: 12px; background: var(--jv-attente); color: #1c1003 }
+.jv-actions .jv-fort:enabled:hover { background: #ffc362 }
 .jv-actions button:disabled { opacity: .55 }
 .jv-etat b { display: block; font-size: 1.14em; color: var(--c) }
 .jv-etat span { color: var(--jv-doux) }
 .jv-retour {
   position: absolute; z-index: 3; left: 24px; top: calc(var(--jv-haut) + 6px); max-width: calc(64% - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
-  padding: 10px 16px; border-radius: 22px; background: rgb(15 9 48/.92); box-shadow: inset 0 0 0 1px rgb(255 255 255/.24); font-weight: 600;
+  padding: 10px 16px; border-radius: 22px; background: rgb(19 19 26/.94); box-shadow: inset 0 0 0 1px rgb(255 255 255/.24); font-weight: 600;
 }
 .jv-retour span + span { font-weight: 400; color: var(--jv-doux) }
 .jv-retour button, .jv-vide button { text-decoration: underline; text-underline-offset: 3px; font-weight: 650; cursor: pointer }
