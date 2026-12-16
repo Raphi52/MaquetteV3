@@ -111,11 +111,22 @@ internal static class Programme
             var texteEnvoye = args[Array.IndexOf(args, "--message") + 1];
             Exiger(texteEnvoye.Contains(Environment.NewLine + "C'est quoi le XAFF ?" + Environment.NewLine) && texteEnvoye.Contains(Path.Combine(ChatJarvitel.DossierCaptures, nom)),
                    "la phrase et la capture partent dans le message");
+            Exiger(!args.Contains("--image"), "un Autowin d'avant le 16/12/2026, qui refuserait --image, reçoit quand même le message");
             Exiger(args.Skip(Array.IndexOf(args, "--attendre")).SequenceEqual(["--attendre", "--delai", "170"]), "le client attend la réponse 170 s");
 
             var suite = await ChatJarvitel.Envoyer(new DemandeChat("conv-77", "Et le MJUD ?", "Accueil", null, null));
             args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
             Exiger(suite.Fil == "conv-77" && args.Take(2).SequenceEqual(["--fil", "conv-77"]), "le message suivant reste dans le même fil");
+
+            // La capture JOINTE (16/12/2026, conv-2626) : elle s'affiche dans le fil Autowin, au lieu d'un chemin à ouvrir.
+            File.AppendAllText(Path.Combine(faux, "scripts", "autowin-client.mjs"), "// connait '--image'\n");
+            await ChatJarvitel.Envoyer(new DemandeChat(null, "Regarde", "Accueil", null, nom));
+            args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
+            Exiger(args.SkipWhile(a => a != "--image").Take(2).SequenceEqual(["--image", Path.Combine(ChatJarvitel.DossierCaptures, nom)]),
+                   "la capture est jointe au message comme une image");
+            await ChatJarvitel.Envoyer(new DemandeChat("conv-77", "Et là ?", "Accueil", null, nom));
+            args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
+            Exiger(!args.Contains("--image"), "le message suivant ne répète pas la même capture, déjà dans le fil");
 
             var refus = false;
             try { await ChatJarvitel.Attendre("conv-1 --nouveau"); } catch (ArgumentException) { refus = true; }
