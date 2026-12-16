@@ -44,4 +44,15 @@ describe('regles de web/src', () => {
       }
     }
   })
+
+  // « À SAISIR / À LIRE » partout (demande d'un agent de greffe, 15/12/2026, conv-2576 : « il reste des views ou ya pas la separation ») :
+  // une valeur que personne ne peut changer se lit dans une tuile (ZoneLire, TuileLue : ecrans/formes/commun.tsx), jamais dans un champ
+  // bloque, qui a l'air d'attendre une saisie. readOnly={condition} reste permis : le champ s'ouvre selon une autre saisie.
+  it('aucun ecran ne montre une valeur a lire dans un champ bloque (readOnly sans condition)', () => {
+    const fautifs = Object.entries(sources)
+      .filter(([chemin]) => chemin.startsWith('./ecrans/'))
+      .filter(([, texte]) => /\breadOnly\b(?!\s*[=:?}])/.test(texte.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')))
+      .map(([chemin]) => chemin.replace(/^\.\/ecrans\/|\.tsx$/g, ''))
+    expect(fautifs).toEqual([])
+  })
 })

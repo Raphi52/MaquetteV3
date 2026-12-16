@@ -42,7 +42,7 @@ import {
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 interface DossierJud {
   affaire: string
@@ -374,22 +374,9 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <div className="rig-kicker">Detail de {s.affaire}</div>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Anomalies</span>
-              <textarea className="rig-saisie-champ__saisie" rows={3} readOnly value={anomaliesDe(s)} placeholder="Aucune anomalie" />
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Motif de rejet</span>
-              <textarea className="rig-saisie-champ__saisie" rows={2} readOnly value={s.motifRejet} />
-            </label>
-            <div className="rig-criteres__actions">
-              <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Visualiser la piece</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setXmlOuvert(!xmlOuvert)}>Visualiser le XML</button>
-            </div>
             {s.etatTraitement === 'En attente' && (
-              <div className="rig-criteres__bloc">
-                <div className="rig-kicker">Saisie de la demande</div>
-                <div className="rig-criteres__paire">
+              <>
+                <ZoneSaisir titre="Saisie de la demande" nombre={traitement.etat === 'R' ? 3 : 1}>
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Etat traitement</span>
                     <select className="rig-saisie-champ__saisie" value={traitement.etat}
@@ -399,28 +386,36 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                     </select>
                   </label>
                   {traitement.etat === 'R' && (
-                    <label className="rig-saisie-champ">
-                      <span className="rig-saisie-champ__libelle">Type rejet</span>
-                      <select className="rig-saisie-champ__saisie" value={traitement.type}
-                              onChange={(e) => setTraitement({ ...traitement, type: e.target.value })}>
-                        <option value="MQPIECE">Manque pièce</option>
-                        <option value="PAIEMENT">Paiement incorrect</option>
-                      </select>
-                    </label>
+                    <>
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">Type rejet</span>
+                        <select className="rig-saisie-champ__saisie" value={traitement.type}
+                                onChange={(e) => setTraitement({ ...traitement, type: e.target.value })}>
+                          <option value="MQPIECE">Manque pièce</option>
+                          <option value="PAIEMENT">Paiement incorrect</option>
+                        </select>
+                      </label>
+                      <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                        <span className="rig-saisie-champ__libelle">Motif rejet</span>
+                        <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={300} value={traitement.motif}
+                                  onChange={(e) => setTraitement({ ...traitement, motif: e.target.value })} />
+                      </label>
+                    </>
                   )}
-                </div>
-                {traitement.etat === 'R' && (
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Motif rejet</span>
-                    <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={300} value={traitement.motif}
-                              onChange={(e) => setTraitement({ ...traitement, motif: e.target.value })} />
-                  </label>
-                )}
-                <div className="rig-criteres__actions">
+                </ZoneSaisir>
+                <div style={{ padding: 'var(--rig-esp-2) 0' }}>
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void traiter(s)}>Valider</button>
                 </div>
-              </div>
+              </>
             )}
+            <ZoneLire titre={`Detail de ${s.affaire}`}>
+              <TuileLue libelle="Anomalies" valeur={anomaliesDe(s) || 'Aucune anomalie'} pleine />
+              <TuileLue libelle="Motif de rejet" valeur={s.motifRejet} pleine />
+            </ZoneLire>
+            <div className="rig-criteres__actions">
+              <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Visualiser la piece</button>{' '}
+              <button className="rig-bouton rig-bouton--plat" onClick={() => setXmlOuvert(!xmlOuvert)}>Visualiser le XML</button>
+            </div>
             <Annonce texte={annonce} />
             {xmlOuvert && <pre className="rig-code">{xmlDe(s)}</pre>}
           </div>

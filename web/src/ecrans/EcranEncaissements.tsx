@@ -37,7 +37,7 @@ import {
   CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, montant as texteMontant, normaliser, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 interface Ventilation {
   identifiant: string
@@ -206,62 +206,56 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
 
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Saisie d'encaissement</div>
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Payeur</span>
-          <input className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => setPayeur(e.target.value)} />
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Mode</span>
-          <select className="rig-saisie-champ__saisie" value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}>
-            <option>Cheque</option>
-            <option>Virement</option>
-            <option>Carte bancaire</option>
-            <option>Especes</option>
-          </select>
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Date de virement</span>
-          <input className="rig-saisie-champ__saisie" type="date"
-                 value={dateVirement ?? ''} onChange={(e) => setDateVirement(e.target.value || null)} />
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Banque</span>
-          <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => setBanque(e.target.value)} />
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">N de titre</span>
-          <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => setNumTitre(e.target.value)} />
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Montant encaisse</span>
-          <input className="rig-saisie-champ__saisie" type="number" step="0.01"
-                 value={montantTexte} onChange={(e) => saisirMontant(e.target.value)} />
-        </label>
-
-        <button className={`rig-bascule${recuDemande ? ' rig-bascule--actif' : ''}`}
-                onClick={() => setRecuDemande(!recuDemande)}>
-          <span className="rig-bascule__temoin"></span>
-          <span>Emettre un recu</span>
-        </button>
-
-        {recuDemande && (
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Adresse du recu</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2}
-                      value={adresseRecu} onChange={(e) => setAdresseRecu(e.target.value)}></textarea>
+        <ZoneSaisir titre="Saisie d'encaissement" nombre={recuDemande ? 9 : 8}>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Payeur</span>
+            <input className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => setPayeur(e.target.value)} />
           </label>
-        )}
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Commentaire</span>
-          <textarea className="rig-saisie-champ__saisie" rows={2}
-                    value={commentaire} onChange={(e) => setCommentaire(e.target.value)}></textarea>
-        </label>
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Mode</span>
+            <select className="rig-saisie-champ__saisie" value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}>
+              <option>Cheque</option>
+              <option>Virement</option>
+              <option>Carte bancaire</option>
+              <option>Especes</option>
+            </select>
+          </label>
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Date de virement</span>
+            <input className="rig-saisie-champ__saisie" type="date"
+                   value={dateVirement ?? ''} onChange={(e) => setDateVirement(e.target.value || null)} />
+          </label>
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Banque</span>
+            <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => setBanque(e.target.value)} />
+          </label>
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">N de titre</span>
+            <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => setNumTitre(e.target.value)} />
+          </label>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Montant encaisse</span>
+            <input className="rig-saisie-champ__saisie" type="number" step="0.01"
+                   value={montantTexte} onChange={(e) => saisirMontant(e.target.value)} />
+          </label>
+          <button className={`rig-bascule${recuDemande ? ' rig-bascule--actif' : ''}`}
+                  onClick={() => setRecuDemande(!recuDemande)}>
+            <span className="rig-bascule__temoin"></span>
+            <span>Emettre un recu</span>
+          </button>
+          {recuDemande && (
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">Adresse du recu</span>
+              <textarea className="rig-saisie-champ__saisie" rows={2}
+                        value={adresseRecu} onChange={(e) => setAdresseRecu(e.target.value)}></textarea>
+            </label>
+          )}
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Commentaire</span>
+            <textarea className="rig-saisie-champ__saisie" rows={2}
+                      value={commentaire} onChange={(e) => setCommentaire(e.target.value)}></textarea>
+          </label>
+        </ZoneSaisir>
 
         {repris !== null && (
           <span className="rig-etat rig-etat--attente">Encaissement repris : {repris}</span>

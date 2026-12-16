@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranAudiences } from './EcranAudiences'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -70,6 +71,11 @@ describe('EcranAudiences', () => {
 
   it('les bascules s\'allument et s\'eteignent : publique allumee, classement admis par defaut', async () => {
     await ouvrir()
+    // « À saisir / À lire » (conv-2576).
+    const aSaisir = libellesZone('Creation d\'une audience', 'à saisir')!
+    expect(aSaisir.slice(0, 7)).toEqual(['Date d\'audience', 'Heure de debut', 'Type d\'audience', 'Chambre', 'Section', 'Audience publique',
+      'Non disponible dans les choix d\'audience web'])
+    expect(document.querySelector('.rig-eg-zone__detail')!.textContent).toBe(`${aSaisir.length} champs`)
     const publique = screen.getByRole('button', { name: 'Audience publique' })
     // La case de RIG v2 : « Non disponible dans les choix d'Audience WEB », decochee par defaut (lot 9 du parcours complet).
     const web = screen.getByRole('button', { name: 'Non disponible dans les choix d\'audience web' })

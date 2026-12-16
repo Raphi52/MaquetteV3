@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranConsultationJud } from './EcranConsultationJud'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 import type { ContexteDossierVue } from '../plan/types'
 
@@ -98,11 +99,22 @@ describe('EcranConsultationJud', () => {
 
     fireEvent.click(screen.getByText('2026J00140'))
     expect(screen.getByText('Detail de 2026J00140')).toBeTruthy()
-    expect((screen.getByLabelText('Anomalies') as HTMLTextAreaElement).value).toBe('Acte de saisine absent du depot')
-    expect((screen.getByLabelText('Motif de rejet') as HTMLTextAreaElement).value).toBe('Dossier incomplet')
+    expect(valeurAffichee('Anomalies')).toBe('Acte de saisine absent du depot')
+    expect(valeurAffichee('Motif de rejet')).toBe('Dossier incomplet')
+
+    // « À saisir / À lire » (conv-2576) : une demande traitee se lit ; une demande en attente se saisit d'abord, puis se lit.
+    expect(libellesZone('Detail de 2026J00140', 'à lire')).toEqual(['Anomalies', 'Motif de rejet'])
+    expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Visualiser la piece' }))
     expect(ouvrirDossier).toHaveBeenCalledWith('2023B01120')
+
+    fireEvent.click(screen.getByText('2026J00134'))
+    expect(libellesZone('Saisie de la demande', 'à saisir')).toEqual(['Etat traitement', 'Type rejet', 'Motif rejet'])
+    fireEvent.change(screen.getByLabelText('Etat traitement'), { target: { value: 'A' } })
+    expect(libellesZone('Saisie de la demande', 'à saisir')).toEqual(['Etat traitement'])
+    expect(libellesZone('Detail de 2026J00134', 'à lire')).toEqual(['Anomalies', 'Motif de rejet'])
+    fireEvent.click(screen.getByText('2026J00140'))
 
     expect(container.querySelector('pre.rig-code')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Visualiser le XML' }))
@@ -215,8 +227,7 @@ describe('EcranConsultationJud', () => {
     expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
       .toEqual(['2 affaires affichees', 'Pieces —', 'En attente 1'])
     fireEvent.click(screen.getByText('2025J00412'))
-    // Une zone de texte ramene « \r\n » a « \n » (regle HTML de sa valeur) : les deux lignes de la V2.
-    await vi.waitFor(() => expect((screen.getByLabelText('Anomalies') as HTMLTextAreaElement).value).toBe(AnomaliesLues.replace(/\r\n/g, '\n')))
+    await vi.waitFor(() => expect(valeurAffichee('Anomalies')).toBe(AnomaliesLues))
     expect(container.textContent).not.toContain('Non lu par RIG v3 : la V2 les calcule')
     fireEvent.click(screen.getByRole('button', { name: 'Visualiser le XML' }))
     await vi.waitFor(() => expect(container.querySelector('pre.rig-code')!.textContent)
@@ -227,7 +238,7 @@ describe('EcranConsultationJud', () => {
     await vi.waitFor(() => expect(container.querySelector('pre.rig-code')!.textContent)
       .toBe('Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).'))
     expect(pont.appels).toHaveBeenCalledWith('EcranConsultationJud.Xml', '1640002')
-    expect((screen.getByLabelText('Anomalies') as HTMLTextAreaElement).value).toBe('Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).')
+    expect(valeurAffichee('Anomalies')).toBe('Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).')
   })
 
   it('base en panne : le motif et aucune ligne, jamais la demonstration', async () => {

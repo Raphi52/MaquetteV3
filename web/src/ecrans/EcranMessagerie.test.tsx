@@ -5,6 +5,7 @@ import {
   type SaisieModele, type VueEcranMessagerie, type VueModeleMessagerie,
 } from './EcranMessagerie'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { libellesZone, valeurAffichee } from '../test/zones'
 
 // jsdom n'a pas les commandes d'edition du navigateur (document.execCommand) : un test de l'editeur les remplace par un espion.
 afterEach(() => { cleanup(); retirerFauxPont(); delete (document as { execCommand?: unknown }).execCommand })
@@ -76,7 +77,7 @@ function apercu(type: string, partiel: Partial<ApercuModele> = {}): VueModeleMes
   return { mode: 'serveur', message: null, apercu: detail }
 }
 
-const valeur = (libelle: string) => (screen.getByLabelText(libelle) as HTMLInputElement).value
+const valeur = valeurAffichee
 const saisir = (libelle: string, texte: string) => fireEvent.change(screen.getByLabelText(libelle), { target: { value: texte } })
 const bouton = (nom: string) => screen.getByRole('button', { name: nom })
 const resultats = () => within(screen.getByRole('list', { name: 'Modèles' })).getAllByRole('button').map((b) => b.textContent)
@@ -110,7 +111,7 @@ describe('EcranMessagerie', () => {
     expect(valeur('Nom du modèle')).toBe('CA')
     expect(valeur('Expéditeur')).toBe('judiciaire@greffe-banc.example')
     expect(valeur('Répondre à')).toBe('ne-pas-repondre@greffe-banc.example')
-    expect((screen.getByLabelText('Texte du modèle') as HTMLTextAreaElement).value).toBe('Maître,\nLe certificat.\n$PieceJointe$')
+    expect(valeur('Texte du modèle')).toBe('Maître,\nLe certificat.\n$PieceJointe$')
     expect(screen.getByLabelText('Listes par défaut').textContent).toContain('MANDATAIRES')
   })
 
@@ -236,10 +237,10 @@ describe('EcranMessagerie', () => {
     await screen.findByTitle('Aperçu du courriel')
     expect(screen.getByText('Lecture seule')).toBeTruthy()
     for (const nom of BoutonsDEcriture) expect(screen.queryByRole('button', { name: nom })).toBeNull()
-    // Chaque champ de la fiche est en lecture (le volet de gauche garde sa recherche).
-    const champs = [...container.querySelector('section.rig-resultats-proc')!.querySelectorAll('input, textarea')] as HTMLInputElement[]
-    expect(champs.length).toBeGreaterThan(5)
-    expect(champs.every((c) => c.readOnly)).toBe(true)
+    // « À lire » seul (conv-2576) : chaque valeur de la fiche dans une tuile, aucun champ (le volet de gauche garde sa recherche).
+    expect(container.querySelector('section.rig-resultats-proc')!.querySelectorAll('input, textarea')).toHaveLength(0)
+    expect(libellesZone('Modèle de mail', 'à lire')).toEqual(['Nom du modèle', 'Libellé écran', 'Sujet', 'Expéditeur', 'Répondre à', 'Copie cachée',
+      'Destinataire par défaut', 'Texte du modèle'])
     fireEvent.click(bouton('Listes de distribution'))
     fireEvent.click(screen.getByText('Mandataires du ressort'))
     for (const nom of BoutonsDEcriture) expect(screen.queryByRole('button', { name: nom })).toBeNull()
@@ -259,7 +260,9 @@ describe('EcranMessagerie', () => {
     // En modification, la boite du greffe se choisit par son ADRESSE (lot 16), la base garde l'etiquette ; le nom ne change plus.
     // fix-ok: lot 16 -- l'expediteur n'est plus une zone ou l'on tape l'etiquette (ce test lisait '[ADRESSE_MAIL_JUDICIAIRE]').
     expect(coche(choix('judiciaire@greffe-banc.example (judiciaire)'))).toBe('true')
-    expect((screen.getByLabelText('Nom du modèle') as HTMLInputElement).readOnly).toBe(true)
+    // « À saisir / À lire » (conv-2576) : le nom d'un modele existant ne change plus, il se lit.
+    expect(libellesZone('Modèle de mail', 'à lire')).toEqual(['Nom du modèle', 'Format du texte', 'Adresses pour ce greffe'])
+    expect(valeur('Nom du modèle')).toBe('CA')
     expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
     saisir('Texte du modèle', 'Maître,\nLe certificat corrigé.\n$PieceJointe$')
     saisir('Sujet', 'Certificat (corrigé)')
@@ -285,7 +288,8 @@ describe('EcranMessagerie', () => {
     await screen.findByTitle('Aperçu du courriel')
     const requis = [...document.querySelectorAll('.rig-saisie-champ__requis')]
       .map((m) => (m.parentElement?.textContent ?? '').replace(/requis$/, ''))
-    expect(requis).toEqual(['Nom du modèle', 'Libellé écran', 'Sujet', 'Expéditeur', 'Texte du modèle'])
+    // Le nom d'un modele existant se lit (« À lire », conv-2576) : il n'est exige qu'a l'ajout, teste avec « Nouveau modèle ».
+    expect(requis).toEqual(['Libellé écran', 'Sujet', 'Expéditeur', 'Texte du modèle'])
   })
 
   it('un refus du serveur : son motif s\'affiche tel quel, la saisie reste a l\'ecran', async () => {
@@ -321,7 +325,8 @@ describe('EcranMessagerie', () => {
     fireEvent.click(bouton('Nouveau modèle'))
     expect(screen.getByText('Ajout d\'un modèle de mail')).toBeTruthy()
     expect(valeur('Nom du modèle')).toBe('')
-    expect((screen.getByLabelText('Nom du modèle') as HTMLInputElement).readOnly).toBe(false)
+    expect(libellesZone('Modèle de mail', 'à saisir')![0]).toBe('Nom du modèle')
+    expect(screen.getByLabelText('Nom du modèle').parentElement!.querySelector('.rig-saisie-champ__requis')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Désactiver' })).toBeNull()
     fireEvent.click(bouton('Annuler'))
     expect(screen.getByText('Choisissez un modèle dans la liste de gauche.')).toBeTruthy()
@@ -608,10 +613,10 @@ describe('EcranMessagerie', () => {
     })
     render(<EcranMessagerie />)
     await screen.findByText('Modèle CA')
-    expect(screen.getByLabelText('Format du texte').textContent).toBe('Format : texte')
+    expect(valeur('Format du texte')).toBe('texte')
     fireEvent.click(bouton('Ajouter le logo'))
     expect((screen.getByLabelText('Texte du modèle') as HTMLTextAreaElement).value).toBe('Maître,\nLe certificat.\n$PieceJointe$\n$LOGO$')
-    expect(screen.getByLabelText('Format du texte').textContent).toBe('Format : HTML')
+    expect(valeur('Format du texte')).toBe('HTML')
     fireEvent.click(bouton('Enregistrer'))
     await screen.findByRole('alert')
     expect(saisieEnvoyee(pont).corps).toBe('Maître,|Le certificat.|$PieceJointe$|$LOGO$')
@@ -764,7 +769,8 @@ describe('EcranMessagerie', () => {
     fireEvent.click(screen.getByText('Mandataires du ressort'))
     expect(screen.getByText('Liste MANDATAIRES')).toBeTruthy()
     expect((bouton('Privée (banc.courriel)') as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByLabelText('Code') as HTMLInputElement).readOnly).toBe(true)
+    expect(libellesZone('Liste de distribution', 'à lire')).toEqual(['Code'])
+    expect(valeur('Code')).toBe('MANDATAIRES')
     // La question de la V2 (OPE_EDIT_LISTEDISTRIBUTIONMAIL.cs:39, :44) : « Non » ne fait rien, « Oui » desactive.
     fireEvent.click(bouton('Désactiver'))
     expect(question().textContent).toContain('Voulez-vous vraiment désactiver cette liste ?')

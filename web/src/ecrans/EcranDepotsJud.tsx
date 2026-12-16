@@ -39,7 +39,7 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
 import {
   CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe, PointEtat,
@@ -212,26 +212,28 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
 
         {etapeCourante === 'ETP_EVENEMENT_SURVENU' && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Evenement survenu</span>
-              <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setEvenement(e.target.value)}
-                      disabled={ouverte === null}>
-                {ouverte === null && <option value="">Depliez une instance de la liste</option>}
-                {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
-              </select>
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Date de l'evenement</span>
-              <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement ?? ''}
-                     onChange={(e) => setDateEvenement(e.target.value || null)} />
-            </label>
-            <label className="rig-tcw__case">
-              <input type="checkbox" checked={certificat} onChange={(e) => setCertificat(e.currentTarget.checked)} />
-              <span>Editer un certificat de dépôt</span>
-            </label>
+            <ZoneSaisir titre="Evenement survenu" nombre={3}>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Evenement survenu</span>
+                <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setEvenement(e.target.value)}
+                        disabled={ouverte === null}>
+                  {ouverte === null && <option value="">Depliez une instance de la liste</option>}
+                  {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date de l'evenement</span>
+                <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement ?? ''}
+                       onChange={(e) => setDateEvenement(e.target.value || null)} />
+              </label>
+              <label className="rig-eg-case">
+                <input type="checkbox" checked={certificat} onChange={(e) => setCertificat(e.currentTarget.checked)} />
+                <span>Editer un certificat de dépôt</span>
+              </label>
+            </ZoneSaisir>
             {ouverte !== null && motifCodes !== null && <p className="rig-eg-note" role="note">{motifCodes}</p>}
             {ouverte !== null && (
-              <div className="rig-criteres__actions">
+              <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
                 <button className="rig-bouton rig-bouton--fort" disabled={envoi || evenement === ''} onClick={() => void deposer(ouverte)}>
                   Enregistrer le depot sur {ouverte}</button>
               </div>

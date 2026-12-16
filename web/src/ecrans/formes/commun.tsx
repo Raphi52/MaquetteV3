@@ -894,12 +894,12 @@ function RequisSection({ faits, total }: { faits: number; total: number }) {
 }
 
 /** Le repli de « À lire » d'un ECRAN, partage par toutes ses Sections (RepliLireEcran). */
-interface RepliLireVue { replie: boolean; poser: (replie: boolean) => void; inscrire: (racine: HTMLElement) => () => void }
+interface RepliLireVue { replie: boolean; poser: (replie: boolean) => void; inscrire: (zone: HTMLElement) => () => void }
 const RepliLire = createContext<RepliLireVue | null>(null)
 
 /**
- * LE REPLI DE « À LIRE », PAR ECRAN (EcranGenere.tsx en pose un par onglet ; hors d'un ecran, chaque Sections porte le sien) : toutes les
- * Sections de l'ecran le partagent -- un mode « par lot » en monte deux, et un bloc monte apres coup (une autre fiche ouverte) demarre sur
+ * LE REPLI DE « À LIRE », PAR ECRAN (EcranGenere.tsx en pose un par onglet, un ecran fait main a plusieurs sections aussi : EcranFicheClient,
+ * EcranActeurs, EcranFactures ; sans lui, chaque Sections ou ZoneLire porte le sien) : toutes les Sections de l'ecran le partagent -- un mode « par lot » en monte deux, et un bloc monte apres coup (une autre fiche ouverte) demarre sur
  * le choix en cours --, celles d'un autre onglet non. Alt+L le bascule si l'ecran est MONTRE (EcranVisible, plan/visibilite.ts : les
  * ecrans des onglets caches restent montes, Application.tsx) et MONTRE une zone « À lire » -- hors d'une section cachee (une fiche n'en
  * montre qu'une, FicheSommaire.tsx).
@@ -913,25 +913,103 @@ const RepliLire = createContext<RepliLireVue | null>(null)
 export function RepliLireEcran({ children }: { children: ReactNode }) {
   const visible = useContext(EcranVisible)
   const [replie, poser] = useState(false)
-  const racines = useRef(new Set<HTMLElement>())
+  const zones = useRef(new Set<HTMLElement>())
   useEffect(() => {
     if (!visible) return
     const touche = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== 'l') return
-      const montree = (r: HTMLElement) => [...r.querySelectorAll('.rig-eg-zone--lire')].some((z) => !z.closest('section[hidden]'))
-      if (![...racines.current].some(montree)) return
+      if (![...zones.current].some((z) => !z.closest('section[hidden]'))) return
       e.preventDefault()
       poser((r) => !r)
     }
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
   }, [visible])
-  const inscrire = useCallback((racine: HTMLElement) => {
-    racines.current.add(racine)
-    return () => { racines.current.delete(racine) }
+  const inscrire = useCallback((zone: HTMLElement) => {
+    zones.current.add(zone)
+    return () => { zones.current.delete(zone) }
   }, [])
   const valeur = useMemo(() => ({ replie, poser, inscrire }), [replie, inscrire])
   return <RepliLire.Provider value={valeur}>{children}</RepliLire.Provider>
+}
+
+/**
+ * LES DEUX ZONES D'UNE VUE, une seule fois pour les ecrans generes (Sections) et les ecrans faits main (web/src/ecrans/Ecran*.tsx, demande
+ * d'un agent de greffe du 15/12/2026, conv-2576) : « À saisir », les champs a remplir dans la tuile sombre ; puis « À lire », chaque valeur
+ * que l'agent ne change pas ici, dans une tuile grise (TuileLue) -- jamais un champ bloque, qui a l'air d'attendre une saisie
+ * (web/src/regles.test.ts le tient). titre nomme la section pour les lecteurs d'ecran. nombre : combien de champs la zone porte.
+ */
+export function ZoneSaisir({ titre, nombre, requis, children }: {
+  titre: string; nombre?: number; requis?: { faits: number; total: number }; children: ReactNode
+}) {
+  return (
+    <div className="rig-eg-zone rig-eg-zone--saisir" role="group" aria-label={`${titre} : à saisir`}>
+      <div className="rig-eg-zone__bande">
+        <span className="rig-eg-zone__nom">À saisir</span>
+        {nombre !== undefined && <span className="rig-eg-zone__detail">{pluriel(nombre, 'champ')}</span>}
+        <i className="rig-eg-zone__trait" />
+        {requis && requis.total > 0 && <RequisSection faits={requis.faits} total={requis.total} />}
+      </div>
+      <div className="rig-champs rig-eg-champs rig-eg-saisir">{children}</div>
+    </div>
+  )
+}
+
+/** Une section d'une vue en saisie qui n'a rien a remplir : elle le dit. */
+export function RienASaisir() {
+  return (
+    <div className="rig-eg-zone__bande rig-eg-zone__bande--rien">
+      <span className="rig-eg-zone__nom">À saisir</span><span className="rig-eg-zone__detail">rien dans cette section</span>
+      <i className="rig-eg-zone__trait" />
+    </div>
+  )
+}
+
+type ProprietesZoneLire = { titre: string; enRouge?: boolean; children: ReactNode }
+
+/** « À lire » : les tuiles d'une section. Elles se replient ensemble dans tout l'ecran (RepliLireEcran), sauf celles qui portent un rouge. */
+export function ZoneLire(props: ProprietesZoneLire) {
+  // Hors d'un ecran qui porte son repli (un ecran a une seule zone, un test), la zone porte le sien.
+  return useContext(RepliLire) ? <ZoneLireDeLEcran {...props} /> : <RepliLireEcran><ZoneLireDeLEcran {...props} /></RepliLireEcran>
+}
+
+function ZoneLireDeLEcran({ titre, enRouge = false, children }: ProprietesZoneLire) {
+  const repli = useContext(RepliLire)!
+  // La zone s'inscrit pour qu'Alt+L sache si l'ecran en montre.
+  const racine = useRef<HTMLDivElement | null>(null)
+  const { inscrire } = repli
+  useEffect(() => (racine.current ? inscrire(racine.current) : undefined), [inscrire])
+  const replie = repli.replie && !enRouge
+  return (
+    <div className="rig-eg-zone rig-eg-zone--lire" role="group" aria-label={`${titre} : à lire`} ref={racine}>
+      <div className="rig-eg-zone__bande">
+        <span className="rig-eg-zone__nom">À lire</span>
+        {/* Le bouton dit ce que montrent les tuiles : une zone gardee ouverte par un rouge, repli demande, est depliee et ne se replie pas. */}
+        <button type="button" className="rig-eg-zone__replier" aria-expanded={!replie} disabled={repli.replie && enRouge}
+                title={repli.replie && enRouge ? 'Une valeur en rouge garde ces tuiles visibles' : 'Alt+L : replier ou déplier « À lire »'}
+                onClick={() => repli.poser(!repli.replie)}>
+          {replie ? 'Déplier' : 'Replier'} <kbd>Alt</kbd><kbd>L</kbd>
+        </button>
+        <i className="rig-eg-zone__trait" />
+      </div>
+      <div className="rig-eg-lire" hidden={replie}>{children}</div>
+    </div>
+  )
+}
+
+/** Une valeur lue, en tuile : son libelle, puis sa valeur (le vide en « — ») ou ce que la section montre a sa place (children : une
+ *  sous-liste, « non lu ») ; un rouge de l'ecrivain dessous. pleine : toute la largeur. */
+export function TuileLue({ libelle, valeur = '', pleine = false, titre, erreur, children }: {
+  libelle: string; valeur?: string | number; pleine?: boolean; titre?: string | undefined; erreur?: string | undefined; children?: ReactNode
+}) {
+  return (
+    <div className={`rig-saisie-champ rig-eg-lu rig-eg-tuile${pleine ? ' rig-saisie-champ--pleine' : ''}${erreur ? ' rig-saisie-champ--erreur' : ''}`}
+         title={titre}>
+      <span className="rig-saisie-champ__libelle">{libelle}</span>
+      {children ?? <span className="rig-eg-lu__valeur" aria-label={libelle}>{valeur === '' ? '—' : valeur}</span>}
+      {erreur && <span className="rig-saisie-champ__erreur">{erreur}</span>}
+    </div>
+  )
 }
 
 type ProprietesSections = {
@@ -970,17 +1048,11 @@ type ProprietesSections = {
  * aucune regle d'affichage n'atteignait la grille (test « Sections : les regles d'affichage de la fiche RIG v2 », rouge sans elles).
  */
 export function Sections(props: ProprietesSections) {
-  // Hors d'un ecran qui porte son repli (un test, une vue isolee), ces Sections portent le leur.
+  // Hors d'un ecran qui porte son repli (un test, une vue isolee), ces Sections portent le leur, commun a leurs zones.
   return useContext(RepliLire) ? <SectionsDeLEcran {...props} /> : <RepliLireEcran><SectionsDeLEcran {...props} /></RepliLireEcran>
 }
 
 function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche = null, erreurs = {}, onglets }: ProprietesSections) {
-  // « À lire » replie : le choix de l'ecran (RepliLireEcran), ou cette Sections s'inscrit pour qu'Alt+L sache si l'ecran a des zones.
-  const repli = useContext(RepliLire)!
-  const lireReplie = repli.replie
-  const racine = useRef<HTMLDivElement | null>(null)
-  const { inscrire } = repli
-  useEffect(() => (racine.current ? inscrire(racine.current) : undefined), [inscrire])
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}${onglets ? ' rig-eg-onglet' : ''}`
   // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps. En onglets, son rang et son titre en grand, et
@@ -1007,13 +1079,8 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     }
     for (const d of s.champs) if (d.visibleSi === libelle && !vus.has(d.libelle)) changerSuivi(s, d.libelle, '', vus)
   }
-  // Une valeur lue, en tuile : son libelle, puis sa valeur, sa sous-liste ou « non lu » ; un rouge de l'ecrivain dessous.
   const tuile = (c: ChampEcranVue, cle: string, valeur: ReactNode) => (
-    <div key={c.libelle} className={`rig-saisie-champ rig-eg-lu rig-eg-tuile${c.type === 'Tableau' || c.type === 'Zone' ? ' rig-saisie-champ--pleine' : ''}${erreurs[cle] ? ' rig-saisie-champ--erreur' : ''}`}>
-      <span className="rig-saisie-champ__libelle">{c.libelle}</span>
-      {valeur}
-      {erreurs[cle] && <span className="rig-saisie-champ__erreur">{erreurs[cle]}</span>}
-    </div>
+    <TuileLue key={c.libelle} libelle={c.libelle} pleine={c.type === 'Tableau' || c.type === 'Zone'} erreur={erreurs[cle]}>{valeur}</TuileLue>
   )
   // Le partage d'une section : ses champs a saisir, ses valeurs a lire.
   const partager = (s: MarcheEcranVue) => {
@@ -1048,46 +1115,18 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
   }
   const corps = (s: MarcheEcranVue) => {
     const { champs, valeurs, lireEnRouge } = partager(s)
-    const { total, faits } = requisDeSection(s, saisies, fiche, lecture)
-    const replie = lireReplie && !lireEnRouge
     return <>
       <p className="rig-eg-section__consigne">{s.consigne}</p>
       {erreurSection(s)}
       {champs.length > 0 && (
-        <div className="rig-eg-zone rig-eg-zone--saisir" role="group" aria-label={`${s.titre} : à saisir`}>
-          <div className="rig-eg-zone__bande">
-            <span className="rig-eg-zone__nom">À saisir</span><span className="rig-eg-zone__detail">{pluriel(champs.length, 'champ')}</span>
-            <i className="rig-eg-zone__trait" />
-            {total > 0 && <RequisSection faits={faits} total={total} />}
-          </div>
-          <div className="rig-champs rig-eg-champs rig-eg-saisir">{champs}</div>
-        </div>
+        <ZoneSaisir titre={s.titre} nombre={champs.length} requis={requisDeSection(s, saisies, fiche, lecture)}>{champs}</ZoneSaisir>
       )}
-      {champs.length === 0 && !lecture && valeurs.length > 0 && (
-        <div className="rig-eg-zone__bande rig-eg-zone__bande--rien">
-          <span className="rig-eg-zone__nom">À saisir</span><span className="rig-eg-zone__detail">rien dans cette section</span>
-          <i className="rig-eg-zone__trait" />
-        </div>
-      )}
-      {valeurs.length > 0 && (
-        <div className="rig-eg-zone rig-eg-zone--lire" role="group" aria-label={`${s.titre} : à lire`}>
-          <div className="rig-eg-zone__bande">
-            <span className="rig-eg-zone__nom">À lire</span>
-            {/* Le bouton dit ce que montrent les tuiles : une zone gardee ouverte par un rouge, repli demande, est depliee et ne se replie pas. */}
-            <button type="button" className="rig-eg-zone__replier" aria-expanded={!replie} disabled={lireReplie && lireEnRouge}
-                    title={lireReplie && lireEnRouge ? 'Une valeur en rouge garde ces tuiles visibles' : 'Alt+L : replier ou déplier « À lire »'}
-                    onClick={() => repli.poser(!lireReplie)}>
-              {replie ? 'Déplier' : 'Replier'} <kbd>Alt</kbd><kbd>L</kbd>
-            </button>
-            <i className="rig-eg-zone__trait" />
-          </div>
-          <div className="rig-eg-lire" hidden={replie}>{valeurs}</div>
-        </div>
-      )}
+      {champs.length === 0 && !lecture && valeurs.length > 0 && <RienASaisir />}
+      {valeurs.length > 0 && <ZoneLire titre={s.titre} enRouge={lireEnRouge}>{valeurs}</ZoneLire>}
     </>
   }
   return (
-    <div className="rig-eg-sections" ref={racine}>
+    <div className="rig-eg-sections">
       {sections.map((s, i) => cadre(s, i, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
     </div>
   )

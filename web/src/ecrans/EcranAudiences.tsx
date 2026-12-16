@@ -29,7 +29,7 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateCourte } from '../criteres'
 import {
@@ -193,7 +193,7 @@ export function EcranAudiences() {
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Creation d'une audience</div>
 
-        <div className="rig-criteres__paire">
+        <ZoneSaisir titre="Creation d'une audience" nombre={7 + Classements.length}>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Date d'audience</span>
             <input className="rig-saisie-champ__saisie" type="date" value={dateAudience ?? ''}
@@ -204,17 +204,13 @@ export function EcranAudiences() {
             <input className="rig-saisie-champ__saisie" type="time" value={heureTexte}
                    onChange={(e) => saisirHeure(e.target.value)} />
           </label>
-        </div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Type d'audience</span>
-          <select className="rig-saisie-champ__saisie" value={typeAudience}
-                  onChange={(e) => setTypeAudience(e.target.value)}>
-            {TypesAudience.map((t) => <option key={t.valeur} value={t.valeur}>{t.libelle}</option>)}
-          </select>
-        </label>
-
-        <div className="rig-criteres__paire">
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Type d'audience</span>
+            <select className="rig-saisie-champ__saisie" value={typeAudience}
+                    onChange={(e) => setTypeAudience(e.target.value)}>
+              {TypesAudience.map((t) => <option key={t.valeur} value={t.valeur}>{t.libelle}</option>)}
+            </select>
+          </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Chambre</span>
             <select className="rig-saisie-champ__saisie" value={chambre} onChange={(e) => setChambre(e.target.value)}>
@@ -228,31 +224,29 @@ export function EcranAudiences() {
               {Sections.map((s) => <option key={s.valeur} value={s.valeur}>{s.libelle}</option>)}
             </select>
           </label>
-        </div>
-
-        <div className="rig-criteres__bloc">
-          <button className={`rig-bascule${publique ? ' rig-bascule--actif' : ''}`}
-                  onClick={() => setPublique(!publique)}>
-            <span className="rig-bascule__temoin"></span>
-            <span>Audience publique</span>
-          </button>
-          <button className={`rig-bascule${nonWeb ? ' rig-bascule--actif' : ''}`}
-                  onClick={() => setNonWeb(!nonWeb)}>
-            <span className="rig-bascule__temoin"></span>
-            <span>Non disponible dans les choix d'audience web</span>
-          </button>
-        </div>
-
-        <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Types de classement admis</div>
-          {Classements.map((c) => (
-            <button key={c.valeur} className={`rig-bascule${admis.has(c.valeur) ? ' rig-bascule--actif' : ''}`}
-                    onClick={() => basculerAdmis(c.valeur)}>
+          <div className="rig-eg-groupe">
+            <button className={`rig-bascule${publique ? ' rig-bascule--actif' : ''}`}
+                    onClick={() => setPublique(!publique)}>
               <span className="rig-bascule__temoin"></span>
-              <span>{c.libelle}</span>
+              <span>Audience publique</span>
             </button>
-          ))}
-        </div>
+            <button className={`rig-bascule${nonWeb ? ' rig-bascule--actif' : ''}`}
+                    onClick={() => setNonWeb(!nonWeb)}>
+              <span className="rig-bascule__temoin"></span>
+              <span>Non disponible dans les choix d'audience web</span>
+            </button>
+          </div>
+          <div className="rig-eg-groupe">
+            <div className="rig-kicker">Types de classement admis</div>
+            {Classements.map((c) => (
+              <button key={c.valeur} className={`rig-bascule${admis.has(c.valeur) ? ' rig-bascule--actif' : ''}`}
+                      onClick={() => basculerAdmis(c.valeur)}>
+                <span className="rig-bascule__temoin"></span>
+                <span>{c.libelle}</span>
+              </button>
+            ))}
+          </div>
+        </ZoneSaisir>
 
         <div className="rig-criteres__actions">
           <button className="rig-bouton rig-bouton--fort" onClick={() => void creer()} disabled={envoi}>Creer l'audience</button>

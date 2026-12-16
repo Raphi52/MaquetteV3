@@ -59,7 +59,7 @@ import {
 } from '../composants/ListeModerne'
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -264,7 +264,12 @@ export interface ProprietesEcranFactures {
   dossier?: ContexteDossierVue | null
 }
 
-export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
+/** « Replier » (Alt+L) vaut pour toutes les zones « À lire » de l'ecran (RepliLireEcran, formes/commun.tsx). */
+export function EcranFactures(props: ProprietesEcranFactures) {
+  return <RepliLireEcran><Factures {...props} /></RepliLireEcran>
+}
+
+function Factures({ dossier = null }: ProprietesEcranFactures) {
   // Ouvert pour une affaire, la facture part d'elle seule : son client et sa demande
   // arrivent du pont (DemandeDe) ; d'ici la, et si elle n'en a pas, ils restent vides.
   const [client, setClient] = useState(dossier ? FicheVide.nom : (Fiches[0] ?? FicheVide).nom)
@@ -440,30 +445,25 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
 
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Informations client</div>
 
-        <div className="rig-criteres__paire">
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Abrege</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.abrege} readOnly />
+        <ZoneSaisir titre="Informations client" nombre={2}>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Nom du client</span>
+            <select className="rig-saisie-champ__saisie" value={client} onChange={(e) => setClient(e.target.value)}>
+              {fiches.map((c) => (
+                <option key={c.nom} value={c.nom}>{c.nom}</option>
+              ))}
+            </select>
           </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Type de client</span>
-            <input className="rig-saisie-champ__saisie" value={fiche.typeClient} readOnly />
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">N de demande</span>
+            <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => setNumDemande(e.target.value)} />
           </label>
-        </div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nom du client</span>
-          <select className="rig-saisie-champ__saisie" value={client} onChange={(e) => setClient(e.target.value)}>
-            {fiches.map((c) => (
-              <option key={c.nom} value={c.nom}>{c.nom}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Adresse</span>
-          <input className="rig-saisie-champ__saisie" value={fiche.adresse} readOnly />
-        </label>
+        </ZoneSaisir>
+        <ZoneLire titre="Informations client">
+          <TuileLue libelle="Abrege" valeur={fiche.abrege} />
+          <TuileLue libelle="Type de client" valeur={fiche.typeClient} />
+          <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
+        </ZoneLire>
 
         {/* Bloc NON flex : bouton et pastille sont en ligne, l'espace qui les
             separe se voit. Razor le gardait ; JSX supprime un blanc qui contient
@@ -477,11 +477,6 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
             </span>
           )}
         </div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">N de demande</span>
-          <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => setNumDemande(e.target.value)} />
-        </label>
 
         {/* v2 : ult_Facturer_Tarifer, un choix exclusif dont la valeur vaut
             « F » (facturer) ou « T » (tarifer). */}
@@ -506,22 +501,24 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
 
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Infos complementaires</div>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Tiers payeur</span>
-            <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => setPayeur(e.target.value)}>
-              {Payeurs.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">References client</span>
-            <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => setReferences(e.target.value)} />
-          </label>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">A l'attention de</span>
-            <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => setAttention(e.target.value)} />
-          </label>
+          <ZoneSaisir titre="Infos complementaires" nombre={3}>
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">Tiers payeur</span>
+              <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => setPayeur(e.target.value)}>
+                {Payeurs.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">References client</span>
+              <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => setReferences(e.target.value)} />
+            </label>
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">A l'attention de</span>
+              <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => setAttention(e.target.value)} />
+            </label>
+          </ZoneSaisir>
         </div>
       </aside>
 
@@ -642,7 +639,7 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
 
         {!sansArticle && <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
           <div className="rig-kicker">Encaissement</div>
-          <div className="rig-criteres__paire">
+          <ZoneSaisir titre="Encaissement" nombre={6}>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Montant encaisse</span>
               <input className="rig-saisie-champ__saisie" type="number" step="0.01"
@@ -653,8 +650,6 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
               <input className="rig-saisie-champ__saisie" type="date"
                      value={dateEncaissement ?? ''} onChange={(e) => setDateEncaissement(e.target.value)} />
             </label>
-          </div>
-          <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Mode de paiement</span>
               <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -669,25 +664,22 @@ export function EcranFactures({ dossier = null }: ProprietesEcranFactures) {
               <span className="rig-saisie-champ__libelle">Banque</span>
               <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => setBanque(e.target.value)} />
             </label>
-          </div>
-          <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">N de titre</span>
               <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => setNumTitre(e.target.value)} />
             </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Identifiant de ventilation</span>
-              <input className="rig-saisie-champ__saisie" value={ventilationId} readOnly />
+            <label className="rig-saisie-champ rig-saisie-champ--pleine">
+              <span className="rig-saisie-champ__libelle">Commentaire</span>
+              <textarea className="rig-saisie-champ__saisie" rows={2} value={commentaire}
+                        onChange={(e) => setCommentaire(e.target.value)}></textarea>
             </label>
-          </div>
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Commentaire</span>
-            <textarea className="rig-saisie-champ__saisie" rows={2} value={commentaire}
-                      onChange={(e) => setCommentaire(e.target.value)}></textarea>
-          </label>
+          </ZoneSaisir>
+          <ZoneLire titre="Encaissement">
+            <TuileLue libelle="Identifiant de ventilation" valeur={ventilationId} />
+          </ZoneLire>
           {/* alignSelf : le bloc est une colonne flex qui ETIRE ses enfants ; la pastille courait sur toute la largeur
               de la carte (capture orange a 900x700, lot 8 des listes modernes ; meme correction qu'Experts au lot 2). */}
-          <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`} style={{ alignSelf: 'flex-start' }}>
+          <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`} style={{ alignSelf: 'flex-start', marginTop: 'var(--rig-esp-2)' }}>
             {reste <= 0 ? 'Facture soldee' : `Solde restant ${euros(reste)} EUR`}
           </span>
         </div>}

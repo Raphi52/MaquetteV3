@@ -33,6 +33,7 @@ import { appeler } from '../pont'
 import { dateSaisie, decimalLisible, useNombreSaisi } from '../saisie'
 import { CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, Pastille, PiedListe, montant, normaliser, type Teinte } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { ZoneSaisir } from './formes/commun'
 
 export interface LigneDossierOuvert {
   numero: string
@@ -176,16 +177,15 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Ouverture d'un dossier</div>
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">D'ou vient la demande</span>
-          <select className="rig-saisie-champ__saisie" value={origine} onChange={(e) => setOrigine(e.target.value)}>
-            {Origines.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-        </label>
-
-        <div className="rig-criteres__paire">
+        <ZoneSaisir titre="Ouverture d'un dossier" nombre={12}>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">D'ou vient la demande</span>
+            <select className="rig-saisie-champ__saisie" value={origine} onChange={(e) => setOrigine(e.target.value)}>
+              {Origines.map((o) => (
+                <option key={o} value={o}>{o}</option>
+              ))}
+            </select>
+          </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">N° SIREN</span>
             <input className="rig-saisie-champ__saisie" value={siren} onChange={(e) => setSiren(e.target.value)} placeholder="9 chiffres" />
@@ -195,14 +195,10 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
             <input className="rig-saisie-champ__saisie" type="date"
                    value={dateImmat ?? ''} onChange={(e) => setDateImmat(e.target.value)} />
           </label>
-        </div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Denomination</span>
-          <input className="rig-saisie-champ__saisie" value={denomination} onChange={(e) => setDenomination(e.target.value)} placeholder="raison sociale" />
-        </label>
-
-        <div className="rig-criteres__paire">
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Denomination</span>
+            <input className="rig-saisie-champ__saisie" value={denomination} onChange={(e) => setDenomination(e.target.value)} placeholder="raison sociale" />
+          </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Forme juridique utilisee</span>
             <select className="rig-saisie-champ__saisie" value={formeJuridique} onChange={(e) => setFormeJuridique(e.target.value)}>
@@ -216,9 +212,6 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
             <input className="rig-saisie-champ__saisie" type="number"
                    value={capital.texte} onChange={(e) => capital.saisir(e.target.value)} />
           </label>
-        </div>
-
-        <div className="rig-criteres__paire">
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Code NAF</span>
             <input className="rig-saisie-champ__saisie" value={codeNaf} onChange={(e) => setCodeNaf(e.target.value)} placeholder="ex. 6201Z" />
@@ -229,19 +222,14 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
               <option>EUR</option><option>CHF</option><option>USD</option>
             </select>
           </label>
-        </div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Activites (indiquees sur le Kbis)</span>
-          <input className="rig-saisie-champ__saisie" value={activite} onChange={(e) => setActivite(e.target.value)} />
-        </label>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Adresse du siege</span>
-          <input className="rig-saisie-champ__saisie" value={adresseSiege} onChange={(e) => setAdresseSiege(e.target.value)} />
-        </label>
-
-        <div className="rig-criteres__paire">
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Activites (indiquees sur le Kbis)</span>
+            <input className="rig-saisie-champ__saisie" value={activite} onChange={(e) => setActivite(e.target.value)} />
+          </label>
+          <label className="rig-saisie-champ rig-saisie-champ--pleine">
+            <span className="rig-saisie-champ__libelle">Adresse du siege</span>
+            <input className="rig-saisie-champ__saisie" value={adresseSiege} onChange={(e) => setAdresseSiege(e.target.value)} />
+          </label>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Dirigeant</span>
             <input className="rig-saisie-champ__saisie" value={dirigeant} onChange={(e) => setDirigeant(e.target.value)} />
@@ -254,7 +242,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
               ))}
             </select>
           </label>
-        </div>
+        </ZoneSaisir>
 
         {/* Le bloc d'actions n'est pas une colonne souple : l'espace entre
             les deux boutons est celui que Razor laissait entre eux. */}

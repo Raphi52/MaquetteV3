@@ -41,7 +41,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import {
   CartesChiffrees, CelluleChevron, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe,
   PointEtat, VuesListe, teinteStatut, type ActionLigne, type Teinte,
@@ -466,7 +466,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             {modif !== null && modif.id === s.id && (
               <div className="rig-criteres__bloc">
                 <div className="rig-kicker">Modifier le document</div>
-                <div className="rig-criteres__paire">
+                <ZoneSaisir titre="Modifier le document" nombre={modif.etat === 'R' ? 3 : 2}>
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Etat</span>
                     <select className="rig-saisie-champ__saisie" value={modif.etat} onChange={(e) => setModif({ ...modif, etat: e.target.value })}>
@@ -480,12 +480,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                              onChange={(e) => setModif({ ...modif, motif: e.target.value })} />
                     </label>
                   )}
-                </div>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Libellé</span>
-                  <input className="rig-saisie-champ__saisie" maxLength={1000} value={modif.commentaire}
-                         onChange={(e) => setModif({ ...modif, commentaire: e.target.value })} />
-                </label>
+                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                    <span className="rig-saisie-champ__libelle">Libellé</span>
+                    <input className="rig-saisie-champ__saisie" maxLength={1000} value={modif.commentaire}
+                           onChange={(e) => setModif({ ...modif, commentaire: e.target.value })} />
+                  </label>
+                </ZoneSaisir>
                 <div className="rig-criteres__actions">
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerDocument()}>Enregistrer</button>{' '}
                   <button className="rig-bouton rig-bouton--plat" onClick={() => setModif(null)}>Annuler</button>

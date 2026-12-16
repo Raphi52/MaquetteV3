@@ -33,7 +33,7 @@
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
 export interface Decision {
   id: number
@@ -66,8 +66,6 @@ export interface VueRedaction {
   /** Branche : combien la base en compte. La lecture s'arrete au plafond (LectureRedaction.Plafond) : au-dela, l'ecran le dit. */
   total?: number
 }
-
-const ou = (valeur: string): string => (valeur === '' ? '—' : valeur)
 
 /** Une liste de la fiche (Pont/EcranRedaction.cs, ListeDecision) : le titre de son champ dans RIG v2 et ses valeurs. */
 interface ListeDecision { champ: string; obligatoire: boolean; valeurs: { valeur: string; libelle: string }[] }
@@ -147,6 +145,7 @@ export function EcranRedaction() {
   const decisions = vue?.decisions ?? []
   const appels = decisions.filter((a) => a.delibere === surDelibere)
   const d = decisions.find((x) => x.id === selection) ?? null
+  const exigees = listes.filter((l) => l.obligatoire)
 
   return (
     <div className="rig-proc__corps">
@@ -196,61 +195,64 @@ export function EcranRedaction() {
 
         {d ? (
           <>
+            {vue?.mode === 'serveur' && listes.length > 0 && (
+              <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
+                {saisie === null ? (
+                  <div>
+                    <button className="rig-bouton" onClick={() => modifier(d)}>Modifier la décision</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="rig-kicker">Décision judiciaire — Valider</div>
+                    <ZoneSaisir titre="Décision judiciaire" nombre={listes.length + 4}
+                                requis={{ total: exigees.length, faits: exigees.filter((l) => (saisie[l.champ] ?? '') !== '').length }}>
+                      {listes.map((l) => (
+                        <label key={l.champ} className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">{l.champ}{l.obligatoire && <span className="rig-saisie-champ__requis">requis</span>}</span>
+                          <select className="rig-saisie-champ__saisie" aria-label={l.champ} value={saisie[l.champ] ?? ''}
+                                  onChange={(e) => setSaisie({ ...saisie, [l.champ]: e.target.value })}>
+                            <option value="">—</option>
+                            {l.valeurs.map((v) => <option key={v.valeur} value={v.valeur}>{v.libelle}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                      {(['Date', 'Date prévue'] as const).map((c) => (
+                        <label key={c} className="rig-saisie-champ">
+                          <span className="rig-saisie-champ__libelle">{c}</span>
+                          <input className="rig-saisie-champ__saisie" type="date" value={saisie[c] ?? ''}
+                                 onChange={(e) => setSaisie({ ...saisie, [c]: e.target.value })} />
+                        </label>
+                      ))}
+                      {(['Débats publics', 'Décision publique'] as const).map((c) => (
+                        <label key={c} className="rig-eg-case">
+                          <input type="checkbox" checked={saisie[c] === '1'} onChange={(e) => setSaisie({ ...saisie, [c]: e.target.checked ? '1' : '0' })} />
+                          <span>{c}</span>
+                        </label>
+                      ))}
+                    </ZoneSaisir>
+                    <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
+                      <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void valider(d)}>Valider</button>{' '}
+                      <button className="rig-bouton rig-bouton--plat" onClick={() => setSaisie(null)}>Annuler</button>
+                    </div>
+                  </>
+                )}
+                <Annonce texte={annonce} />
+              </div>
+            )}
+
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Type de decision</span>
-                  <input className="rig-saisie-champ__saisie" value={d.typeDecision} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Sens general</span>
-                  <input className="rig-saisie-champ__saisie" value={d.sensGeneral} readOnly />
-                </label>
-              </div>
-
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Ressort</span>
-                  <input className="rig-saisie-champ__saisie" value={d.ressort} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Execution provisoire</span>
-                  <input className="rig-saisie-champ__saisie" value={ou(d.executionProvisoire)} readOnly />
-                </label>
-              </div>
-
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Avant dire droit</span>
-                  <input className="rig-saisie-champ__saisie" value={ou(d.avantDireDroit)} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Contradictoire</span>
-                  <input className="rig-saisie-champ__saisie" value={ou(d.contradictoire)} readOnly />
-                </label>
-              </div>
-
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date</span>
-                  <input className="rig-saisie-champ__saisie" value={d.date} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date prevue</span>
-                  <input className="rig-saisie-champ__saisie" value={d.datePrevue} readOnly />
-                </label>
-              </div>
-
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Mise en delibere le</span>
-                  <input className="rig-saisie-champ__saisie" value={ou(d.miseEnDelibere)} readOnly />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Prononce le</span>
-                  <input className="rig-saisie-champ__saisie" value={ou(d.prononce)} readOnly />
-                </label>
-              </div>
+              <ZoneLire titre="Decision judiciaire">
+                <TuileLue libelle="Type de decision" valeur={d.typeDecision} />
+                <TuileLue libelle="Sens general" valeur={d.sensGeneral} />
+                <TuileLue libelle="Ressort" valeur={d.ressort} />
+                <TuileLue libelle="Execution provisoire" valeur={d.executionProvisoire} />
+                <TuileLue libelle="Avant dire droit" valeur={d.avantDireDroit} />
+                <TuileLue libelle="Contradictoire" valeur={d.contradictoire} />
+                <TuileLue libelle="Date" valeur={d.date} />
+                <TuileLue libelle="Date prevue" valeur={d.datePrevue} />
+                <TuileLue libelle="Mise en delibere le" valeur={d.miseEnDelibere} />
+                <TuileLue libelle="Prononce le" valeur={d.prononce} />
+              </ZoneLire>
             </div>
 
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
@@ -263,53 +265,6 @@ export function EcranRedaction() {
                 ))}
               </div>
             </div>
-
-            {vue?.mode === 'serveur' && listes.length > 0 && (
-              <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-                {saisie === null ? (
-                  <div className="rig-criteres__actions">
-                    <button className="rig-bouton" onClick={() => modifier(d)}>Modifier la décision</button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="rig-kicker">Décision judiciaire — Valider</div>
-                    {listes.map((l) => (
-                      <label key={l.champ} className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">{l.champ}{l.obligatoire ? ' *' : ''}</span>
-                        <select className="rig-saisie-champ__saisie" value={saisie[l.champ] ?? ''}
-                                onChange={(e) => setSaisie({ ...saisie, [l.champ]: e.target.value })}>
-                          <option value="">—</option>
-                          {l.valeurs.map((v) => <option key={v.valeur} value={v.valeur}>{v.libelle}</option>)}
-                        </select>
-                      </label>
-                    ))}
-                    <div className="rig-criteres__paire">
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">Date</span>
-                        <input className="rig-saisie-champ__saisie" type="date" value={saisie['Date'] ?? ''}
-                               onChange={(e) => setSaisie({ ...saisie, Date: e.target.value })} />
-                      </label>
-                      <label className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">Date prévue</span>
-                        <input className="rig-saisie-champ__saisie" type="date" value={saisie['Date prévue'] ?? ''}
-                               onChange={(e) => setSaisie({ ...saisie, 'Date prévue': e.target.value })} />
-                      </label>
-                    </div>
-                    {(['Débats publics', 'Décision publique'] as const).map((c) => (
-                      <label key={c} className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">{c}</span>
-                        <input type="checkbox" checked={saisie[c] === '1'} onChange={(e) => setSaisie({ ...saisie, [c]: e.target.checked ? '1' : '0' })} />
-                      </label>
-                    ))}
-                    <div className="rig-criteres__actions">
-                      <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void valider(d)}>Valider</button>{' '}
-                      <button className="rig-bouton rig-bouton--plat" onClick={() => setSaisie(null)}>Annuler</button>
-                    </div>
-                  </>
-                )}
-                <Annonce texte={annonce} />
-              </div>
-            )}
 
             <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
               <div className="rig-kicker">Mesures d'instruction liees</div>
