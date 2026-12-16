@@ -1,0 +1,41 @@
+# Les factures écrites par « Saisie rapide de factures PC » (EcrivainFacturesPcEnMasse, frmFactPCEnMasse.frm m_NouvelleFactTotal :1004-1318) :
+# jouées après les autres jeux (une demande et une facture de plus décaleraient leurs numéros ; lot 16). RIG v2 écrit l'affaire « FACTURE du
+# compte client : <compte> - Saisie en masse », son arrivée, la demande FACT « FACTURE du Cmpt N° <compte> » validée et facturée (Facture = True,
+# :1060), la facture au tiers payeur retenu, la désignation sans « PM », la ligne d'édition FACT_3_IMP de la demande.
+# 1. Le compte 26RJ7408 (payeur de sa PC : L14A), l'article principal L13PR01, une référence et un commentaire.
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L13PR01
+valeur: Facture › Commentaire = Copie du jugement
+valeur: Facture › Référence = REF-L24
+resultat: fait
+contient: Compte 26RJ7408 : facture n° V3-
+contient: (article L13PR01, tiers payeur L14A), sa ligne d'édition FACT_3_IMP.
+controle: SELECT CONCAT(a.AFFRE_LIBELLE, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_CODE_PROSS, '|', CONVERT(int, d.DMND_FACTURE), '|', f.FACTU_ID_PYEUR, '|', f.FACTU_ID_CLIEN, '|', f.FACTU_DESIGNATION_FACTURATION) FROM v2.DEMANDE AS d JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE d.DMND_NOM = 'FACTURE du Cmpt N° 26RJ7408' AND f.FACTU_ID_CLIEN = 2470008 AND d.DMND_ID_DMND = (SELECT MAX(x.DMND_ID_DMND) FROM v2.DEMANDE AS x WHERE x.DMND_NOM = 'FACTURE du Cmpt N° 26RJ7408') => FACTURE du compte client : 26RJ7408 - Saisie en masse|V|FACT|1|2400201|2470008|HAUBAN BOIS
+controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LGEDT_ID_DMND WHERE d.DMND_NOM = 'FACTURE du Cmpt N° 26RJ7408' AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => 1
+---
+# 2. Un TITRE (L15TI0) : la ligne du titre à 0, puis sa composition aux prix de ses articles (:1201-1249).
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L15TI0
+resultat: fait
+contient: (article L15TI0 et sa composition, tiers payeur L14A), sa ligne d'édition FACT_3_IMP.
+---
+# 3. Le TTC saisi recalcule le PUHT (:687-697) ; le tiers payeur saisi l'emporte sur celui de la PC (TPG au lieu de L14A).
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L13PR01
+valeur: Facture › Débours = 2
+valeur: Facture › TTC = 12
+valeur: Facture › T. Payeur = TPG
+resultat: fait
+contient: de 12,00 € TTC (article L13PR01, tiers payeur TPG), sa ligne d'édition FACT_3_IMP.
+---
+# 4. Le tiers payeur « DEBITEUR » : le payeur du client, créé s'il manque (CreateDebiteur, :1121-1137).
+geste: Creer
+valeur: Facture › Compte = 26RJ7402
+valeur: Facture › Code article = L13PR01
+valeur: Facture › T. Payeur = DEBITEUR
+resultat: fait
+contient: Compte 26RJ7402 : facture n° V3-
+controle: SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 2470002 => 1

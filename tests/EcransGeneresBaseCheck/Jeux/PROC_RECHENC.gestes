@@ -1,0 +1,36 @@
+# Les gestes de EcrivainRechercheEncaissements (« Recherche d'encaissements », PROC_RECHENC), sur PROC_RECHENC.sql (lot 22 du plan-0b5d53ce,
+# 09/12/2026). Source : frmEncaissRecherche.frm, cmdImprimer_Click (:13-115) et lvwEncaissements_DblClick (:614-672). Chaque refus a son jumeau.
+#
+# 1. Rien de coché. Jumeau accepté : bloc 2.
+geste: Agir Exporter vers Excel
+ids:
+resultat: refuse
+message: Aucun encaissement n'est coché dans la liste.
+---
+# 2. L'export Excel de L6CHQ001 (1600401) : deux lignes, une par ventilation ; rien n'est écrit en base (RIG v2 ouvre Excel).
+geste: Agir Exporter vers Excel
+ids: 1600401
+resultat: fait
+message: « Recherche d'encaissements » : 2 lignes (1 encaissement), classeur enregistré sur le poste (Recherche-encaissements.xlsx).
+# Les deux lignes du classeur sont les deux ventilations de 1600401, relues en base ; l'export n'y change rien.
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 1600401 => 2
+---
+# 3. L6VIR002 (1600402) n'a aucune ventilation : sa suppression est interdite sous NF525 (:620-624), rien n'est écrit. Jumeau : bloc 5.
+geste: Agir Corriger l'anomalie
+ids: 1600402
+resultat: refuse
+message: Cet encaissement est en anomalie : il n'y a aucune ventilation associée. Certification NF525 active : la suppression d'un encaissement est interdite.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 1600402 => 1
+---
+# 4. L6CHQ001 (1600401) n'est pas en anomalie (ses deux ventilations ne sont pas à 0). Jumeau : bloc 5.
+geste: Agir Corriger l'anomalie
+ids: 1600401
+resultat: refuse
+message: Cet encaissement n'est pas en anomalie (ses ventilations ne sont pas à 0) : rien n'est corrigé.
+---
+# 5. 1600403 a UNE ventilation à 0 (1600413) : elle prend le montant de l'encaissement, 50,00 (UPDATE VENTI_MONTANT, :636-649).
+geste: Agir Corriger l'anomalie
+ids: 1600403
+resultat: fait
+message: Encaissement n° 1600403 corrigé : sa ventilation porte son montant.
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 1600413 AND VENTI_MONTANT = 50 => 1

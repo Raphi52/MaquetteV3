@@ -113,6 +113,39 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(annonce(c)).toBe('Valider le lot : 1 ligne écrite.')
   })
 
+  // Lot 52 du plan-0b5d53ce (12/12/2026, refus du chef) : une ligne rouge corrigée puis revalidée doit rejoindre LA MÊME demande mère et la même
+  // facture (RIG v2 : une mère CINSM et une facture pour toute la grille, PROC_CINSM.cs:382-438). Le pont tirait un identifiant à chaque clic
+  // (Pont/EcranGenere.cs:89, Guid.NewGuid) : la ligne corrigée partait dans un nouveau lot. L'écran tient l'identifiant du lot et dit au serveur
+  // si l'envoi ferme le lot (aucune ligne retenue en rouge à l'écran) ; un lot fermé, toutes ses lignes écrites, le suivant a un autre identifiant.
+  it('une ligne corrigée puis revalidée reste du même lot ; le lot ne se ferme qu’avec sa dernière ligne écrite ; puis un nouveau lot', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': ecrivain() })
+    const c = await ouvrirParLot(pont)
+    coller(c, '2001B26001\n2001B2600X\n2001B26003')
+    saisirCommun(c, 'Date d\'arrivée', '2026-11-02')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 2)).toBe('ecrite'))
+    // 1er envoi : la ligne 2 (format faux) est retenue en rouge à l'écran -- l'envoi ne ferme pas le lot.
+    const [premier] = appelsA(pont, 'EcranGenere.Lot').map((x) => [x[8], x[9]])
+    expect(typeof premier![0] === 'string' && (premier![0] as string).length > 0).toBe(true)
+    expect(premier![1]).toBe(false)
+    // Corrigée sur un numéro que l'écrivain refuse : l'envoi ferme le lot (plus rien retenu), même identifiant ; la ligne est refusée.
+    fireEvent.change(numeroDe(c, 1), { target: { value: '2001B26099' } })
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 1)).toBe('refusee'))
+    // Corrigée encore : écrite, toujours du même lot -- la dernière ligne du lot le ferme.
+    fireEvent.change(numeroDe(c, 1), { target: { value: '2001B26002' } })
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 1)).toBe('ecrite'))
+    // Jumeau : le lot fermé, une nouvelle ligne part dans un AUTRE lot.
+    coller(c, '2001B26007')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 3)).toBe('ecrite'))
+    const envois = appelsA(pont, 'EcranGenere.Lot').map((x) => ({ identifiant: x[8], fin: x[9] }))
+    expect(envois.map((e) => e.fin)).toEqual([false, true, true, true])
+    expect(envois.slice(1, 3).map((e) => e.identifiant)).toEqual([premier![0], premier![0]])
+    expect(envois[3]!.identifiant).not.toBe(premier![0])
+  })
+
   it('un refus de l’écrivain qui nomme le champ de la ligne : la cellule en rouge avec son message ; jumeau : les autres lignes s’écrivent', async () => {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': ecrivain() })
     const c = await ouvrirParLot(pont)
@@ -124,6 +157,10 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(numeroDe(c, 0).getAttribute('aria-invalid')).toBe('true')
     expect(numeroDe(c, 0).closest('td')!.querySelector('.rig-saisie-champ__erreur')!.textContent).toBe('Dossier radié.')
     expect(erreurDe(c, 0)).toBeNull()                                   // nomme sur le champ, pas en double sur la ligne
+    // Rouge sur SON champ, pas la ligne entiere (demande d'origine du lot 2) : la rangee n'est pas teintee ; jumeau ci-dessus, un refus
+    // sans champ (2001B26099) la teinte.
+    expect(rangees(c)[0]!.classList.contains('rig-eg-ligne--erreur')).toBe(false)
+    expect(numeroDe(c, 0).closest('td')!.classList.contains('rig-eg-parlot__cellule--erreur')).toBe(true)
   })
 
   it('les contrôles de la saisie unitaire avant l’envoi : un numéro au format faux reste en rouge et ne part pas ; jumeau : les autres partent', async () => {
@@ -135,6 +172,7 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     await waitFor(() => expect(etatDe(c, 0)).toBe('ecrite'))
     expect(etatDe(c, 1)).toBe('refusee')
     expect(numeroDe(c, 1).closest('td')!.querySelector('.rig-saisie-champ__erreur')!.textContent).toBe(NUMERO_INVALIDE)
+    expect(rangees(c)[1]!.classList.contains('rig-eg-ligne--erreur')).toBe(false)        // le champ, pas la ligne
     expect((appelsA(pont, 'EcranGenere.Lot')[0]![6] as LigneEnvoyee[]).map((l) => l.valeurs['Dossier RCS › Numéro de gestion'])).toEqual(['2001B26001'])
     expect(annonce(c)).toBe('Refus Valider le lot : 1 ligne écrite ; 1 ligne à corriger, en rouge, non envoyée.')
   })
@@ -243,5 +281,45 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     await waitFor(() => expect(appelsA(pont, 'EcranGenere.Lot')).toHaveLength(1))
     expect((appelsA(pont, 'EcranGenere.Lot')[0]![6] as LigneEnvoyee[])[1]!.valeurs)
       .toEqual({ 'Dossier RCS › Numéro de gestion': '2001B26002', 'Exercices › Date de clôture': '2025-06-30' })
+  })
+})
+
+// UN CHAMP PAR LIGNE QUE SA CASE COMMUNE MASQUE (lot 56 du plan-0b5d53ce, 12/12/2026) : comme « Modification d'une société » (PROC_MB1,
+// Pont/EcransGeneres/Formalites.cs), la nouvelle dénomination est par ligne mais ne vaut que si la case DENO, commune, est cochée. Mesure sur le
+// bureau caché (copie de dev, MB1 de capital par lot) : chaque ligne refusée « « Nouvelle dénomination » est obligatoire. » sans DENO cochée.
+describe('Saisie par lot : un champ par ligne masqué par sa case (visibleSi) ne s’exige pas', () => {
+  const mb1: DescripteurEcranVue = {
+    ...dca, code: 'PROC_MB1', titre: 'Modification d’une société', valider: 'Valider la modification',
+    marches: [
+      { titre: 'Demande reçue', consigne: '', obligatoire: true, champs: [champ('N° de la demande', 'Texte', { obligatoire: true })] },
+      { titre: 'Capital', consigne: '', obligatoire: false, champs: [champ('Modification du capital (CAPI)', 'Case'), champ('Nouveau capital', 'Texte', { visibleSi: 'Modification du capital (CAPI)' })] },
+      { titre: 'Dénomination', consigne: '', obligatoire: false, champs: [champ('Modification de la dénomination (DENO)', 'Case'),
+        champ('Nouvelle dénomination', 'Texte', { obligatoire: true, visibleSi: 'Modification de la dénomination (DENO)' })] },
+    ],
+    champsParLigne: ['Demande reçue › N° de la demande', 'Dénomination › Nouvelle dénomination'],
+  }
+  const cocherCommun = (c: HTMLElement, libelle: string) =>
+    fireEvent.click(c.querySelector(`section[aria-label="Champs communs du lot"] input[type="checkbox"][aria-label="${libelle}"]`)!)
+  const lot = () => ({ lignes: [] as unknown[] })
+  const ecrit = (_c: unknown, _g: unknown, _t: unknown, _n: unknown, _co: unknown, lignes: unknown) => ({
+    ...lot(), lignes: (lignes as LigneEnvoyee[]).map((l) => ({ cle: l.cle, resultat: { fait: true, sansEcrivain: false, ids: [], message: 'Modification enregistrée.' } })),
+  })
+
+  it('DENO non cochée : la dénomination vide de chaque ligne ne bloque pas, le lot part ; jumeau : DENO cochée, elle est exigée sur chaque ligne', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(), 'EcranGenere.Lot': ecrit })
+    const c = await ouvrirParLot(pont, mb1)
+    coller(c, 'D2634656005\nD2634656006')
+    cocherCommun(c, 'Modification du capital (CAPI)')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 0)).toBe('ecrite'))
+    expect([etatDe(c, 0), etatDe(c, 1)]).toEqual(['ecrite', 'ecrite'])
+    expect(appelsA(pont, 'EcranGenere.Lot')).toHaveLength(1)
+    // Le jumeau : DENO cochée, la dénomination de chaque ligne est exigée avant l'envoi -- sa cellule en rouge, rien ne part.
+    coller(c, 'D2634656007')
+    cocherCommun(c, 'Modification de la dénomination (DENO)')
+    fireEvent.click(bouton(c, 'Valider le lot'))
+    await waitFor(() => expect(etatDe(c, 2)).toBe('refusee'))
+    expect(c.querySelector('input[aria-label="Nouvelle dénomination, ligne 3"]')!.getAttribute('aria-invalid')).toBe('true')
+    expect(appelsA(pont, 'EcranGenere.Lot')).toHaveLength(1)
   })
 })

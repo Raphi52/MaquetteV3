@@ -38,11 +38,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - « À modifier » (AFaire) : toute autre. « En cours » n'a pas de ligne : une demande en cours sur l'instance est le
 ///     verrou lui-meme.
 ///
-/// FICHE (IFicheEcran) : les sections du descripteur que la V3 lit -- Instance (OPE_INSTANCE, l'etape « Instance » de
-/// MJUD), Parties, Appels d'affaire, Décision et chef de demande (les decisions), Événements, Note sur l'instance (NOTE_PROCEDURE :
-/// 188 811 notes d'instance dans RIG_DEV le 04/12/2026) et Réponse du défendeur (REPONSE_DEFENDEUR, 43 825), ces deux-la saisissables,
-/// puis Facturation. Non lus, et donc absents de la fiche : le chef de demande, le calendrier et le coffre-fort (lot « MJUD complet »,
-/// accepte par le chef du plan, msg-cda97c86 du 04/12/2026).
+/// FICHE (IFicheEcran) : les sections du descripteur -- Instance (OPE_INSTANCE, l'etape « Instance » de MJUD), puis les six sous-listes
+/// saisissables d'EtapesInstanceV2 (lot 42 du plan-0b5d53ce, 09/12/2026 : Parties, Appels d'affaire, Décision judiciaire, Chef de demande,
+/// Calendrier de procédure, Événements -- chacune sa liste puis les champs d'un element), Note sur l'instance (NOTE_PROCEDURE : 188 811
+/// notes d'instance dans RIG_DEV le 04/12/2026) et Réponse du défendeur (REPONSE_DEFENDEUR, 43 825), puis Facturation. PartiesAsync,
+/// DecisionsAsync et EvenementsAsync restent ici pour la fiche d'audience (FichesAudienceV2), en lecture.
 /// </summary>
 // fix-ok: ajout, pas un correctif a l'aveugle (lot 16 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : l'objection du juge (2 des 20 etapes
 // de PROC_MJUD faites) ; la note et la reponse du defendeur n'etaient ni lues ni saisissables, banc Apres\PROC_MJUD.gestes blocs 4 a 14
@@ -257,6 +257,9 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             }
         }
 
+        /// <summary>Le code affaire seul (la fiche le lit « code · libellé »).</summary>
+        public string CodeAffaireBrut => CodeAffaire.Split(" · ", 2)[0].Trim();
+
         /// <summary>La date de l'acte que la V2 controle : celle des defendeurs pour une assignation (la plus ancienne de leurs
         /// actes, Instance.GetDateActeAssignation, Instance.cs:3878-3890), sinon celle de l'instance (OPE_INSTANCE.cs:1326-1331).</summary>
         public DateTime? DateActeControlee(DateTime? dateActe) => Assignation ? DateActeDefendeurs : dateActe;
@@ -302,7 +305,11 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         if (await LireInstanceAsync(baseGreffe, null, n, ct) is not { } i) return null;
         var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct);
+        // La demande MJUD reclamee de l'instance la verrouille (RIG v2) ; seule l'etape « Réclamation ou refus » reste saisissable, pour la
+        // reprendre (lot 42 du plan-0b5d53ce, EtapesMjudV2).
+        var reprise = verrou is null ? null : await EtapesMjudV2.DemandeReclameeAsync(baseGreffe, null, n, ct);
         var modifiables = verrou is null ? i.Modifiables : new HashSet<string>();
+        var mjud = (await EtapesMjudV2.InstanceAsync(baseGreffe, null, n, ct))!;
         ChampFiche Champ(string libelle, string valeur) => new(libelle, valeur) { Modifiable = modifiables.Contains(libelle) };
 
         var instance = new SectionFiche(SectionInstance,
@@ -312,9 +319,13 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             Champ(ChampEnrolement, FormeLigne.DateFiche(i.Enrolement)), Champ(ChampDelivrance, i.Delivrance),
             Champ(ChampIpEuropeenne, FormeLigne.Case(i.IpEuropeenne)), Champ(ChampNote, i.Note ?? ""),
         ]);
+        // Les six sous-listes saisissables (lot 42 du plan-0b5d53ce) : EtapesInstanceV2.SectionsAsync.
+        var etapes = await EtapesInstanceV2.SectionsAsync(baseGreffe, new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, i.CodeAffaireBrut, Xaff: false),
+                                                          maintenant, verrou is null, ct);
         return new FicheEcran(Procedure, id, i.NomCourant.Length > 0 ? i.NomCourant : $"Instance n° {i.Role}",
-            [instance, await PartiesAsync(baseGreffe, n, ct), await AppelsAsync(baseGreffe, n, maintenant, ct),
-             await DecisionsAsync(baseGreffe, n, ct), await EvenementsAsync(baseGreffe, n, ct),
+            // L'etape « Tribunal digital » (lot 60 du plan-0b5d53ce ; ETP_TRIBUNAL_DIGITAL) : les formalites de l'instance et la reponse.
+            [instance, await EtapesMjudV2.SectionTribunalAsync(baseGreffe, mjud, verrou is null, ct), .. etapes,
+             await EtapesInstanceV2.CoffreFortAsync(baseGreffe, i.Role, ct),
              new SectionFiche(SectionNote,
              [
                  new(ChampNotes, "")
@@ -335,9 +346,26 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                  },
                  .. ChampsSaisis(ChampsReponse, ChampSupprimerReponse, verrou is null),
              ]),
-             new SectionFiche(FacturationV2.Etape, [.. ChampsFacturation.Select(c => new ChampFiche(c, "") { Modifiable = verrou is null })])])
+             new SectionFiche(FacturationV2.Etape, [.. ChampsFacturation.Select(c => new ChampFiche(c, "") { Modifiable = verrou is null })]),
+             // Le courrier divers (lot 42 ; ETP_COURRIER_RECLAMATION) : les modeles proposes pour l'instance, le courrier et son destinataire.
+             new SectionFiche(CourrierJudiciairePcV2.Section,
+             [
+                 new(CourrierJudiciairePcV2.ChampModeles, "") { Colonnes = ["Code", "Courrier", "Destinataire"], Lignes = await EtapesMjudV2.LignesModelesAsync(baseGreffe, mjud, ct) },
+                 .. new[] { CourrierJudiciairePcV2.ChampCourrier, CourrierJudiciairePcV2.ChampDestinataire, CourrierJudiciairePcV2.ChampDesignationAutre,
+                            CourrierJudiciairePcV2.ChampAdresseAutre, CourrierJudiciairePcV2.ChampCourrielAutre }
+                     .Select(c => new ChampFiche(c, "") { Modifiable = verrou is null }),
+             ]),
+             // La reclamation (lot 42 ; ETP_RECLAM_REFUS) : « Réclamer » et son motif ; la date de reception pour reprendre la demande reclamee.
+             new SectionFiche(ReclamationRefusV2.Etape,
+             [
+                 new(EtapesMjudV2.ChampDemandeReclamee, reprise is null ? "" : $"{verrou} — saisissez la date de réception de la réponse pour la valider, ou réclamez à nouveau"),
+                 .. new[] { ReclamationRefusV2.ChampDecision, ReclamationRefusV2.ChampCodeMotif, ReclamationRefusV2.ChampMotif,
+                            ReclamationRefusV2.ChampMontantManquant, ReclamationRefusV2.ChampDateReception }
+                     .Select(c => new ChampFiche(c, "") { Modifiable = verrou is null || reprise is not null }),
+                 new(EtapesMjudV2.ChampRecommande, FormeLigne.Case(false)) { Modifiable = verrou is null || reprise is not null },
+             ])])
         {
-            LectureSeule = verrou is not null,
+            LectureSeule = verrou is not null && reprise is null,
             Motif = verrou,
         };
     }
@@ -378,36 +406,6 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             Lignes = [.. toutes.Where(l => l[0] == qualite).Select(l => l[1..])],
         };
         return new SectionFiche(SectionParties, [Liste("Demandeurs", "D"), Liste("Défendeurs", "F"), Liste("Intervenants", "I")]);
-    }
-
-    // APPELS D'AFFAIRE : par date d'audience (Instance.ListeAppelAffaire, Instance.cs:1900-1915) ; passe ou futur selon
-    // l'audience (AudienceCabinet.ModeAudienceCabinet : date passee sans heure, ou date+heure atteinte) ; le dernier appel
-    // passe et le prochain (PROC_MJUD.cs:208-222).
-    private static async Task<SectionFiche> AppelsAsync(SqlConnection cn, int id, DateTime maintenant, CancellationToken ct)
-    {
-        var appels = await LignesAsync(cn, """
-            SELECT a.AUDNC_DATE, a.AUDNC_HEURE
-            FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-            WHERE aa.APPAF_ID_INSTN = @id AND a.AUDNC_DATE IS NOT NULL
-            ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, aa.APPAF_NUM_ORDRE
-            """, id, r =>
-        {
-            var date = FormeLigne.DateDe(r, "AUDNC_DATE")!.Value;
-            var heure = FormeLigne.Texte(r, "AUDNC_HEURE");
-            var passe = heure.Length == 5 && TimeSpan.TryParse(heure + ":00", CultureInfo.InvariantCulture, out var h)
-                ? date.Date.Add(h) <= maintenant
-                : heure.Length == 0 && date.Date < maintenant.Date;
-            // fix-ok: mesure sur le bureau cache (26/11/2026) -- les cellules des sous-listes (appels, decisions, evenements)
-            // s'affichaient « 2026-07-29 » : une cellule se lit comme l'agent l'ecrit (31/12/2026) ; seul un champ date
-            // (Dernier appel, Prochain appel) garde le format d'une fiche, que l'ecran met en jj/mm/aaaa.
-            return [FormeLigne.Date(date), heure, passe ? "passé" : "futur", FormeLigne.DateFiche(date)];
-        }, ct);
-        return new SectionFiche(SectionAppels,
-        [
-            new("Dernier appel", appels.LastOrDefault(a => a[2] == "passé")?[3] ?? ""),
-            new("Prochain appel", appels.FirstOrDefault(a => a[2] == "futur")?[3] ?? ""),
-            new("Liste des appels", "") { Colonnes = ["Date d'audience", "Heure", "Appel"], Lignes = [.. appels.Select(a => a[..3])] },
-        ]);
     }
 
     // DECISIONS : la date rendue, sinon prevue, et le type avec son libelle (FormRechercheInstance.cs:336-337), par ordre.

@@ -61,6 +61,36 @@ public static class RoutesCloture
     /// (LISTE_PREP_ENROLEMENT, OPE_SELECT_PC.cs:2099-2170) : une édition à imprimer par liquidateur (EcritureCloture.ListePreparatoireAsync).</summary>
     public const string ListePreparatoire = "/ecrans-main/{greffe}/cloture/liste-preparatoire";
 
+    /// <summary>
+    /// POST un geste (<c>GesteEcran</c>, Type = Creer, Ids = UNE procédure collective) : le mode « Enrôlement sur requête » de RIG v2
+    /// (eModeCloture.ENROLEMENT_SUR_REQUETE, 2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs : une requête saisie PC par PC, chacune validée et
+    /// enregistrée seule, ValidationUnitaire :540-880). Le PAR LOT de l'écran envoie un geste par PC, chacun dans sa transaction : une PC refusée
+    /// n'annule pas les autres et son refus nomme ses champs (clés « <see cref="SectionRequete"/> › champ », « <see cref="SectionAudience"/> ›
+    /// champ », « Facturation › Articles »). Valeurs : <see cref="ChampSaisine"/>, <see cref="ChampDateActe"/>, <see cref="ChampActe"/>,
+    /// <see cref="ChampNature"/>, <see cref="ChampDemandeur"/> ; l'audience facultative (<see cref="ChampDateAudience"/>, <see cref="ChampHeureAudience"/>,
+    /// <see cref="ChampClassement"/>, <see cref="ChampHeureAppel"/>) ; <see cref="ChampFacturer"/> et les articles saisis. Rend un <c>ResultatGeste</c>
+    /// dont Ids = l'instance créée (422 : le refus). Écriture : Serveur/Socle/EcransMain/EcritureCloture.EnrolerRequeteAsync (lot 36 du plan-0b5d53ce).
+    /// </summary>
+    public const string EnrolementRequete = "/ecrans-main/{greffe}/cloture/enrolement-requete";
+
+    /// <summary>POST un geste (<c>GesteEcran</c>, Type = Agir, Ids = les instances que le lot de requêtes vient de créer) : le récapitulatif des
+    /// enrôlements (CLOT_RECAP) que RIG v2 édite à la validation globale de ses requêtes (EditionsGlobales, OPE_ENROLEMENT_REQUETE.cs:1150-1160 ;
+    /// OPE_SELECT_PC.RecapitulatifSaisine, :2350-2377). Écriture : EcritureCloture.RecapitulerRequetesAsync.</summary>
+    public const string RecapitulatifRequetes = "/ecrans-main/{greffe}/cloture/recapitulatif-requetes";
+
+    /// <summary>Les sections des champs d'une requête : l'instance (OPE_INSTANCE et les parties d'OPE_ENROLEMENT_REQUETE) et son appel
+    /// (OPE_APP_AFFAIRE).</summary>
+    public const string SectionRequete = "Requête", SectionAudience = "Audience";
+
+    /// <summary>Les champs de l'instance d'une requête, aux libellés de l'étape « Instance » de RIG v2 (OPE_INSTANCE.Designer.cs : DateSaisine,
+    /// ultDateActe, cboCodeActeProce, cboNatureAffaire, tous obligatoires) et le bouton « Demandeur » d'OPE_ENROLEMENT_REQUETE (ultDemandeur).</summary>
+    public const string ChampSaisine = "Saisine tribunal", ChampDateActe = "Date de l'acte", ChampActe = "Acte de saisine", ChampNature = "Nature affaire",
+                        ChampDemandeur = "Demandeur";
+
+    /// <summary>La procédure collective d'une requête (la recherche de PC d'OPE_ENROLEMENT_REQUETE, OperationPCRecherche) : un Id du geste qui
+    /// n'est pas un identifiant est lu comme le n° de PC ; inconnue ou bloquée, ce champ est rouge.</summary>
+    public const string ChampPc = "Procédure collective";
+
     /// <summary>Les champs de la ligne du liquidateur dans la grille d'enrôlement de RIG v2 (colDateAudience, colHeureAudience,
     /// colTypeClassement, colHeureAppel : OPE_SELECT_PC.cs:345-397).</summary>
     public const string ChampDateAudience = "Date d'audience", ChampHeureAudience = "Heure d'audience", ChampClassement = "Type de classement",

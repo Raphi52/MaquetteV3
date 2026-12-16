@@ -1,0 +1,30 @@
+# « Transférer » (EcrivainTransfertsExpertises ; frmExpertTransfert.frm cmdValider_Click :17-63).
+# 1. Deux fois la même banque, sans montant : les deux champs en rouge (:21-33). Jumeau accepté : bloc 2.
+geste: Creer
+valeur: Transfert › Banque de départ = CDC26
+valeur: Transfert › Banque de destination = CDC26
+resultat: refuse
+message: La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez selectionner 2 banques différentes pour le transfert ; Le montant n'est pas rempli. Transfert impossible. Veuillez saisir un montant valide.
+erreur: Transfert › Banque de destination = La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez selectionner 2 banques différentes pour le transfert.
+erreur: Transfert › Montant = Le montant n'est pas rempli. Transfert impossible. Veuillez saisir un montant valide.
+---
+# 2. 500 de CDC26 vers CAT26 le 01/05/2001 : un DEBIT sur CDC26 et un CREDIT sur CAT26, sur la mesure EXPERTISE.
+geste: Creer
+valeur: Transfert › Banque de départ = CDC26
+valeur: Transfert › Banque de destination = CAT26
+valeur: Transfert › Montant = 500
+valeur: Transfert › Date = 2001-05-01
+valeur: Transfert › Libellé = Virement 26
+resultat: fait
+message: L'opération a été correctement enregistrée : transfert de 500,00 € de la banque CDC26 vers la banque CAT26 le 01/05/2001.
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626013 AND CPTME_TYPE_OPERATION = 'DEBIT' AND CPTME_MONTANT_TTC = 500 AND CPTME_ID_BANQU = 2626051 AND CPTME_LIBELLE = 'Virement 26' AND CONVERT(date, CPTME_DATE) = '20010501' => 1
+controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626013 AND CPTME_TYPE_OPERATION = 'CREDIT' AND CPTME_MONTANT_TTC = 500 AND CPTME_ID_BANQU = 2626052 AND CPTME_LIBELLE = 'Virement 26' => 1
+---
+# 3. Une banque inconnue : le champ en rouge. Jumeau accepté : bloc 2.
+geste: Creer
+valeur: Transfert › Banque de départ = NULLE26
+valeur: Transfert › Banque de destination = CAT26
+valeur: Transfert › Montant = 10
+resultat: refuse
+message: Aucune banque d'expertise « NULLE26 » : CDC26, CAT26, VIDE26.
+erreur: Transfert › Banque de départ = Aucune banque d'expertise « NULLE26 » : CDC26, CAT26, VIDE26.

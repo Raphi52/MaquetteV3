@@ -79,14 +79,18 @@ resultat: fait
 message: Pli 1A1200004 : date réception mise à jour (Reçu le 26/03/2001).
 controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '1A1200004' => RECEPTION / 26/03/2001
 ---
-# Corriger un retour « pas a gerer » (1A2110102, non envoye) : la V2 previent la hotline judiciaire par courriel (l. 930-950) -- un
-# envoi externe, NON fait par RIG v3, et dit (simule).
+# Corriger un retour « pas a gerer » (1A2110102, non envoye) : la V2 previent la hotline judiciaire par courriel, envoye a la validation
+# (_EnvoyerMailModification, OPE_RETOURLRAR_RECEPTION.cs:920-927 ; objet et texte :1245-1257). Lot 55 du plan-0b5d53ce : la V3 l'envoie
+# apres la validation du geste par le socle des courriels (GesteEnCours.EnvoyerApres) -- hors production, depose dans la boite de depot.
 geste: Confirmer Enregistrer le retour
 ids: 1A2110102
 valeur: Retour › Modalité de retour = Réception
 valeur: Retour › Date de réception = 2001-03-27
 resultat: fait
-message: Pli 1A2110102 : date réception mise à jour (Reçu le 27/03/2001). Courriel de changement à la hotline judiciaire : non envoyé (simulé, RIG v3 n'envoie rien hors du poste).
+contient: Pli 1A2110102 : date réception mise à jour (Reçu le 27/03/2001). Courriel «
+contient: -Changement date
+contient: LRAR par banc.ecrans » à JudiciaireHotline@amitel.fr : hors production, déposé dans la boîte de dépôt (
+controle: SELECT CASE WHEN COUNT(*) > 0 THEN 'trace' ELSE 'aucune' END FROM soc.TraceEnvoi WHERE TypeModele = 'HOTLINE_RETOURLRAR' AND Origine = 'Retours LRAR : changement de date du pli 1A2110102' => trace
 controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '1A2110102' => RECEPTION / 27/03/2001
 ---
 # L'EVENEMENT FUTUR LIE (lot 11, reprise ; en tete d'EcrivainRetoursLrar). Refus : 1A2110123 est le seul pli de l'evenement de
@@ -128,57 +132,6 @@ valeur: Retour › Date de réception = 2001-03-23
 resultat: fait
 message: Pli 1A2110122 : date réception mise à jour (Reçu le 23/03/2001). Impossible de mettre à jour l'évènement procédure futur lié IAROIP de l'instance 1967RA00701. Les recommandés liés à cette instance n'ont pas tous été réceptionnés.
 controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 0
----
-# 1A2110121 recu le 25/03/2001 : l'autre pli de l'evenement est recu, le futur IAROIP passe en survenu a cette date, ses dates
-# s'effacent (PasserEnSurvenuEveProFutur, EvenementProcedure.cs:1968-1984), et son propre futur ICONSOIP se cree, 15 jours maxi
-# plus tard, lie a son numero source (creationEvenementFutur) ; aucune consignation n'etait la (:1007-1012).
-geste: Confirmer Enregistrer le retour
-ids: 1A2110121
-valeur: Retour › Modalité de retour = Réception
-valeur: Retour › Date de réception = 2001-03-25
-resultat: fait
-message: Pli 1A2110121 : date réception mise à jour (Reçu le 25/03/2001). Mise à jour de l'instance 1967RA00701. L'évènement procédure futur lié IAROIP est passé en survenu.
-controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) + CAST(EVNPR_DELAI_EXPIRE AS varchar(1)) + '|' + CONVERT(varchar(10), EVNPR_DATE, 103) + '|' + COALESCE(CONVERT(varchar(10), EVNPR_DATE_MAXI, 103), 'sans date maxi') FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110712 => 10|25/03/2001|sans date maxi
-controle: SELECT CAST(EVNPR_NUM_ORDRE AS varchar(5)) + '|' + CAST(EVNPR_SURVENU AS varchar(1)) + '|' + CONVERT(varchar(10), EVNPR_DATE_MAXI, 103) + '|' + EVNPR_TYPE_EVE_PRO FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2110701 AND EVNPR_CODE_EVE_PRO = 'ICONSOIP' AND EVNPR_NUMERO_SOURCE_EP_LIE = 'B11-LRAR-FUT-1' => 3|0|09/04/2001|I
----
-# LES DATES D'UN AR D'OPPOSITION (lot 16 du plan-0b5d53ce ; OPE_RETOURLRAR_RECEPTION.cs:240-258) : l'evenement de 1A2110124 (recu le
-# 19/03/2001) a pour futur lie l'accuse IAROIP, prevu au plus tard le 15/04/2001. Recu le 16/04 : apres la date prevue -- la date en
-# rouge, rien d'ecrit. Jumeau accepte : bloc suivant (le 26/03, entre les deux bornes).
-geste: Confirmer Enregistrer le retour
-ids: 1A2110124
-valeur: Retour › Modalité de retour = Réception
-valeur: Retour › Date de réception = 2001-04-16
-resultat: refuse
-message: La date de réception de l'AR pour l'IP (1967RA00703) est supéreure à la date prévue(15/04/2001 00:00:00). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
-erreur: Retour › Date de réception = La date de réception de l'AR pour l'IP (1967RA00703) est supéreure à la date prévue(15/04/2001 00:00:00). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
----
-# Recu le 18/03, la veille de la reception de l'opposition (l. 247-250), et revenu NPAI : le controle vaut pour toute modalite. Jumeau
-# accepte : bloc suivant.
-geste: Confirmer Enregistrer le retour
-ids: 1A2110124
-valeur: Retour › Modalité de retour = NPAI
-valeur: Retour › Date de réception = 2001-03-18
-resultat: refuse
-message: La date de réception de l'AR pour l'IP (1967RA00703) est inférieure à la date de réception de l'opposition(19/03/2001). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
-erreur: Retour › Date de réception = La date de réception de l'AR pour l'IP (1967RA00703) est inférieure à la date de réception de l'opposition(19/03/2001). Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
----
-# « Date non renseignée » sur un AR d'opposition (l. 251-254) : les delais de la consignation partent de cette date. Jumeau accepte : bloc
-# suivant, une date.
-geste: Confirmer Enregistrer le retour
-ids: 1A2110124
-valeur: Retour › Modalité de retour = Réception
-valeur: Retour › Date non renseignée = oui
-resultat: refuse
-message: On ne peut pas saisir un retour de LRAR suite à une opposition sur une IP (1967RA00703) sans date, car les délais de réception de la consignation dépendent de la date de réception. Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
-erreur: Retour › Date de réception = On ne peut pas saisir un retour de LRAR suite à une opposition sur une IP (1967RA00703) sans date, car les délais de réception de la consignation dépendent de la date de réception. Le LRAR n'a pas été traité, vous devez corrigez la date et le retraiter
----
-# 1A2110124, seul pli de l'evenement de 2110703, recu : son futur IAROIP passe en survenu, mais un futur de consignation ICONSOIP est
-# deja la sur l'instance (OPE_RETOURLRAR_RECEPTION.cs:1007-1012) : il est relie au futur qui passe, et aucun autre n'est cree.
-geste: Confirmer Enregistrer le retour
-ids: 1A2110124
-valeur: Retour › Modalité de retour = Réception
-valeur: Retour › Date de réception = 2001-03-26
-resultat: fait
-message: Pli 1A2110124 : Reçu le 26/03/2001. Mise à jour de l'instance 1967RA00703. L'évènement procédure futur lié IAROIP est passé en survenu.
-controle: SELECT CAST(EVNPR_SURVENU AS varchar(1)) + '|' + CONVERT(varchar(10), EVNPR_DATE, 103) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 2110716 => 1|26/03/2001
-controle: SELECT CAST(COUNT(*) AS varchar(5)) + '|' + MAX(EVNPR_NUMERO_SOURCE_EP_LIE) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 2110703 AND EVNPR_CODE_EVE_PRO = 'ICONSOIP' => 1|B11-LRAR-FUT-3
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'RETOURLRAR' => 0
+# La suite (le futur lie qui passe en survenu, les dates d'un AR d'opposition) : Jeux/Apres/PROC_RETOURLRAR.gestes -- le passage du
+# futur valide la demande RETOURLRAR de l'instance (lot 55 du plan-0b5d53ce), une demande de plus qui decalerait les numeros de PROC_XAFF.

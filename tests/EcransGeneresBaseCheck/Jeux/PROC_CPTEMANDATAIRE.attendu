@@ -1,0 +1,2 @@
+# « Comptes des mandataires » s'ouvre vide : RIG v2 ne charge rien avant « Charger » (frmCpteMandataires.frm, Form_Load :1071-1086, cmdCharger_Click
+# :504-508). Aucune ligne ici ; le jumeau (« Charger » à un arrêté) : PROC_CPTEMANDATAIRE.recherches.

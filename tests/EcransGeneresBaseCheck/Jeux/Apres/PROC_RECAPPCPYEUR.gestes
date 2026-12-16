@@ -1,0 +1,15 @@
+# « Écritures par tiers payeur » (EcrivainRecapTiersPayeursPc, frmRecapPCPyeur.frm) : joués après l'affectation des écritures, qui a passé les quatre
+# factures de 26RJ7408 au payeur DEBITEUR de son client (Apres/PROC_PCCHANGEPYEUR.gestes, bloc 5) -- un payeur NON principal, rien d'encaissé : la
+# seule ligne de la liste à l'ouverture (« Seulement les débitrices »), « {LIGNE 1} ».
+# 1. « Imprimer » (cmdImprimer_Click :381-407) : le relevé de compte PC de la ligne cochée, à son payeur, avec la lettre d'envoi (cochée par défaut).
+geste: Agir Imprimer
+ids: {LIGNE 1}
+resultat: fait
+contient: Relevé de compte PC : 1 compte,
+contient: placé dans la file des éditions (détaillé, avec lettre d'envoi).
+---
+# 2. « Imprimer la sélection » (cmdImpSelect_Click :425-567) : le document Word du détail, rendu sur le poste, sans écriture en base.
+geste: Agir Imprimer la sélection
+ids: {LIGNE 1}
+resultat: fait
+contient: DETAIL  DU COMPTE SELECTIONNE : le document Word est rendu sur le poste (Détail des comptes sélectionnés le

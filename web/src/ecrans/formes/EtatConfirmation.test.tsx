@@ -65,3 +65,53 @@ describe('Etat : un geste que RIG v2 fait confirmer', () => {
     expect(container.textContent).not.toContain('à vos favoris ?')
   })
 })
+
+// LA GRILLE D'UN ETAT AUX COLONNES DU DESCRIPTEUR (repasse du lot 46, 10/12/2026) : elle porte rig-eg-colonnes, la classe qui lui donne des
+// colonnes a la largeur de leurs valeurs (wwwroot/rig-ecrans-generes.css ; le Journal des ventes coupait « 31/10... » en mise en page
+// fixe). La largeur se mesure a l'ecran (capture du lot 46) ; ce test garde la classe. Jumeau : la liste a identite d'une File n'en a pas.
+describe('Etat : la grille aux colonnes du descripteur', () => {
+  it('porte rig-eg-colonnes, chaque cellule a sa valeur entiere en bulle', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
+    const { container: c } = render(<EcranGenere descripteur={descripteur} />)
+    await waitFor(() => expect(c.querySelector('tbody td')?.textContent).toBe('Affaires du banc lot 4'))
+    const table = c.querySelector('table.rig-eg-table')!
+    expect(table.classList.contains('rig-eg-colonnes')).toBe(true)
+    expect(c.querySelectorAll('tbody td')[1]!.getAttribute('title')).toBe('BANC')
+  })
+
+  it('jumeau : la liste à identité d’une File ne la porte pas', async () => {
+    const file = { ...descripteur, forme: 'File' } as DescripteurEcranVue
+    installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
+    const { container: c } = render(<EcranGenere descripteur={file} />)
+    await waitFor(() => expect(c.querySelector('table.rig-eg-table tbody tr')).not.toBeNull())
+    expect(c.querySelector('table.rig-eg-table')!.classList.contains('rig-eg-colonnes')).toBe(false)
+  })
+})
+
+// LA TABLE DES LIGNES D'UNE LISTE A IDENTITE (TableLignes : File, Audience, Operation...), repasse du lot 46 (10/12/2026) : Groupe et Etat
+// a la largeur de leur contenu (rig-eg-ajuste), le nom et ses precisions prennent le reste (rig-eg-lignes, wwwroot/rig-ecrans-generes.css).
+// Avant, 24 % et 18 % fixes : Gestion commerciale serrait le nom dans 481 px sur 1 008 (mesure a l'ecran, capture du lot 46). La largeur se
+// mesure a l'ecran ; ce test garde les classes dont la regle depend. Jumeau : la grille d'un Etat, aux colonnes du descripteur, ne les porte pas.
+describe('Liste à identité : Groupe et État à la largeur de leur contenu', () => {
+  it('la table d’une File porte rig-eg-lignes, ses colonnes Groupe et État rig-eg-ajuste, sans largeur fixe', async () => {
+    const file = { ...descripteur, forme: 'File', groupes: ['Requêtes préparées', 'Autres'] } as DescripteurEcranVue
+    installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
+    const { container: c } = render(<EcranGenere descripteur={file} />)
+    await waitFor(() => expect(c.querySelector('table.rig-eg-table tbody tr td')).not.toBeNull())
+    const table = c.querySelector('table.rig-eg-table')!
+    expect(table.classList.contains('rig-eg-lignes')).toBe(true)
+    expect([...table.querySelectorAll('thead th.rig-eg-ajuste')].map((th) => th.textContent)).toEqual(['Groupe', 'État'])
+    const rangee = [...table.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes('Affaires du banc lot 4'))!
+    expect([...rangee.querySelectorAll('td.rig-eg-ajuste')].map((td) => td.textContent)).toEqual(['Requêtes préparées', 'Prête à exécuter'])
+    expect([...table.querySelectorAll('col')].some((col) => col.style.width.endsWith('%'))).toBe(false)
+  })
+
+  it('jumeau : la grille d’un État ne les porte pas', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
+    const { container: c } = render(<EcranGenere descripteur={descripteur} />)
+    await waitFor(() => expect(c.querySelector('tbody td')?.textContent).toBe('Affaires du banc lot 4'))
+    const table = c.querySelector('table.rig-eg-table')!
+    expect(table.classList.contains('rig-eg-lignes')).toBe(false)
+    expect(table.querySelector('.rig-eg-ajuste')).toBeNull()
+  })
+})

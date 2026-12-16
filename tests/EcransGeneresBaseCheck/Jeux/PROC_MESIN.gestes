@@ -55,6 +55,12 @@ valeur: Mesure › Informations = Mesure du banc, lot 5
 resultat: fait
 message: Mesure 2026M15901 modifiée dans la base du greffe : « Type de mesure », « Caducité », « Coût prévu de l'expertise », « Informations » ; demande D{QUANTIEME}00125 validée.
 lignes:
+# Les cinq mesures du lot 26 (PROC_EXPERTBALANCE.sql, ouvertes en 2001) : en tête.
+GAMMA c/ DELTA | Mesure 2001E26015 · EXP · ouverte le 01/08/2001 · instance 2001R26002 | Expertise | AFaire | []
+GAMMA c/ DELTA | Mesure 2001M26014 · AUT · ouverte le 01/03/2001 · instance 2001R26002 | Autre mesure | AFaire | []
+Instance créée pour le compte expertise général | Mesure EXPERTISE · EXP · instance EXPERTISE | Expertise | AFaire | []
+GAMMA c/ DELTA | Mesure 2001E26012 · EXP · ouverte le 01/02/2001 · instance 2001R26002 | Expertise | AFaire | []
+ALPHA c/ BETA | Mesure 2001E26011 · EXP · ouverte le 10/01/2001 · instance 2001R26001 | Expertise | AFaire | []
 # IMPLEG A : sa mesure n'a ni numero ni date d'ouverture -- « Impression légale » (retire de la V3 le 03/12/2026) les lui donnait.
 IMPLEG A | instance 2026IL20701 | Autre mesure | AFaire | []
 MESIN EPSILON | Mesure 2026M16901 · Expertise du banc lot 5 · ouverte le 05/03/2026 · instance 2026IP15914 | Expertise | AFaire | []
@@ -163,6 +169,11 @@ valeur: Mesure › Limite de dépôt de l'état des diligences = 2026-11-30
 resultat: fait
 message: Mesure 2026M15904 modifiée dans la base du greffe : « Limite de dépôt de l'état des diligences » ; événement DILIG15 au plus tard le 30/11/2026 ; demande D{QUANTIEME}00129 validée.
 lignes:
+GAMMA c/ DELTA | Mesure 2001E26015 · EXP · ouverte le 01/08/2001 · instance 2001R26002 | Expertise | AFaire | []
+GAMMA c/ DELTA | Mesure 2001M26014 · AUT · ouverte le 01/03/2001 · instance 2001R26002 | Autre mesure | AFaire | []
+Instance créée pour le compte expertise général | Mesure EXPERTISE · EXP · instance EXPERTISE | Expertise | AFaire | []
+GAMMA c/ DELTA | Mesure 2001E26012 · EXP · ouverte le 01/02/2001 · instance 2001R26002 | Expertise | AFaire | []
+ALPHA c/ BETA | Mesure 2001E26011 · EXP · ouverte le 10/01/2001 · instance 2001R26001 | Expertise | AFaire | []
 IMPLEG A | instance 2026IL20701 | Autre mesure | AFaire | []
 MESIN EPSILON | Mesure 2026M16901 · Expertise du banc lot 5 · ouverte le 05/03/2026 · instance 2026IP15914 | Expertise | Validee | []
 Mesure n° 2026M15904 | Mesure 2026M15904 · Autre mesure du banc lot 5 | Autre mesure | Validee | []

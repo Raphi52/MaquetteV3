@@ -1,0 +1,41 @@
+# Les gestes de EcrivainComptesMandataires (« Comptes des mandataires », PROC_CPTEMANDATAIRE), sur PROC_TROPPERCU.sql. Aucune écriture en base : RIG v2
+# ne remplit qu'une table temporaire pour son état (##CPTEMANDATAIRE). Chaque refus a son jumeau accepté.
+#
+# 1. Aucun payeur coché (cmdImprimer_Click :530-542). Jumeau : bloc 3.
+geste: Agir Imprimer
+ids:
+resultat: refuse
+message: Aucun tiers-payeur n'est sélectionné dans la liste.
+---
+# 2. Un seuil illisible (txtSeuil_KeyPress :1298-1313 n'accepte que des chiffres) : en rouge. Jumeau : bloc 3 (sans seuil).
+geste: Agir Imprimer
+ids: 2545931
+valeur: Arrêté au = 31/01/2020
+valeur: Seuil = abc
+resultat: refuse
+message: Le seuil est un montant (deux décimales).
+erreur: Seuil = Le seuil est un montant (deux décimales).
+---
+# 3. Le compte du payeur MAND45 arrêté au 31/01/2020 : ses deux comptes PC (Expresso_CpteMandataire.rpt), dans la file des éditions.
+geste: Agir Imprimer
+ids: 2545931
+valeur: Arrêté au = 31/01/2020
+resultat: fait
+message: Compte de mandataire arrêté au 31 janvier 2020 : 1 payeur, 2 lignes, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CPTEMANDATAIRE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CpteMandataire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%DEBITEUR UN 45%' AND DMNED_PARAMETRE_GENERATION LIKE '%DEBITEUR DEUX 45%' => 1
+---
+# 4. « Débiteurs seulement » (chkOnlyDebit, :720) : 26PC4532, soldée, n'est pas imprimée.
+geste: Agir Imprimer
+ids: 2545931
+valeur: Arrêté au = 31/01/2020
+valeur: Débiteurs seulement = oui
+resultat: fait
+message: Compte de mandataire arrêté au 31 janvier 2020 : 1 payeur, 1 ligne, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CPTEMANDATAIRE' AND DMNED_PARAMETRE_GENERATION LIKE '%DEBITEUR UN 45%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%DEBITEUR DEUX 45%' => 1
+---
+# 5. « Imprimer la sélection » (cmdImpSelect_Click :885-1032) : le tableau des payeurs cochés, rendu au poste.
+geste: Agir Imprimer la sélection
+ids: 2545931
+valeur: Arrêté au = 31/01/2020
+resultat: fait
+message: Le détail du payeur sélectionné au 31/01/2020 est prêt : Comptes des mandataires au 2020-01-31.txt.

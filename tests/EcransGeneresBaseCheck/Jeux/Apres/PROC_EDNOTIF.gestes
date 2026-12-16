@@ -1,0 +1,78 @@
+# Les gestes qui ÉCRIVENT de EcrivainNotificationsLc (« Lettres-chèques des notifications », PROC_EDNOTIF), sur PROC_EDNOTIF.sql, joués après les
+# autres jeux (des encaissements du jour). Source : frmEditionNotification.frm. Les refus et leurs jumeaux : PROC_EDNOTIF.gestes.
+#
+# 1. « Récapitulatif de la sélection » (EditListeNotif :1081-1177) : Expresso_ListeNotif.rpt de 2476801 (3,83) et 2476802 (3,63) ; 2476807
+# est d'un greffe EDI (une liste de RIG v2 n'a qu'un mode) : en rouge. Rien n'est écrit dans les encaissements.
+geste: Agir Récapitulatif de la sélection
+ids: 2476801,2476802,2476807
+resultat: fait
+message: Liste des notifications à régler (2 notifications, 7,46 €) dans la file des éditions. 1 ligne refusée, en rouge.
+erreur: ligne 2476807 = Cette notification est d'un greffe EDI : cochez-la dans la liste des greffes EDI.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'EDNOTIF' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_ListeNotif.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="7.46"%' => 1
+controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML IN (2476801, 2476802, 2476807) AND NTFXML_ID_ENCMT IS NULL => 2
+---
+# 2. « Chèques de paiement », mode normal : une lettre-chèque par notification, n° 7300 (saisi ; banque BQ22) et 7301 (ordre croissant :
+# EXPRESSO_LC_ORDRE_NUM absent). Pour chaque greffe, le client divers créé (« Client créé automatiquement par les LC des notifications », type D,
+# compte 41100100, mode CH, abrégé DI + son id) à l'adresse du greffe (voie, code postal, localité CEDEX, boîte postale). Pour chaque notification,
+# UN encaissement (moins le montant, payeur « GTC » + la ville du greffe 9201, origine NTF, mode L22RBT, banque = son nom, titre = le n° de la
+# lettre, date du jour) et UNE ventilation (même montant, l'affaire, le client du greffe) ; la notification porte l'encaissement ; le compteur à
+# 7302 (Solde_Factures :2105-2190) ; la lettre Expresso_LC_BQ22_Notif.rpt dans la file des éditions.
+geste: Agir Chèques de paiement
+ids: 2476801,2476802
+valeur: Banque de remboursement = BQ22
+valeur: N° de la lettre-chèque = 7300
+resultat: fait
+contient: 2 lettres-chèques, n° 7300 à 7301 (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 2 notifications réglées pour 7,46 €, encaissements n°
+contient: Prochaine lettre-chèque : n° 7302. Les lettres-chèques sont dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ORIGINE = 'NTF' AND ENCMT_MODE_PAIEMENT = 'L22RBT' AND ENCMT_DESIGNATION_PAYEUR = 'GTC BANC' AND ENCMT_DESIGNATION_BANQUE = 'BANQUE DES LETTRES 22' AND ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND ENCMT_COMMENTAIRE IS NULL AND ENCMT_REMIS IS NULL AND ((ENCMT_NUMERO_TITRE = '7300' AND ENCMT_MONTANT = -3.83) OR (ENCMT_NUMERO_TITRE = '7301' AND ENCMT_MONTANT = -3.63)) => 2
+controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML AS n INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = n.NTFXML_ID_ENCMT INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN WHERE c.BlocNotes = 'Client créé automatiquement par les LC des notifications' AND v.VENTI_MONTANT = e.ENCMT_MONTANT AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_PYEUR IS NULL AND ((n.NTFXML_ID_NTFXML = 2476801 AND v.VENTI_ID_AFFRE = 2476401 AND c.Nom = 'TGI DE BANC NORD') OR (n.NTFXML_ID_NTFXML = 2476802 AND v.VENTI_ID_AFFRE = 2476402 AND c.Nom = 'TC DE BANC SUD')) => 2
+controle: SELECT COUNT(*) FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE c.BlocNotes = 'Client créé automatiquement par les LC des notifications' AND c.Type = 'D' AND c.Statut = 'A' AND c.NumeroCompte = '41100100' AND c.ModePaiement = 'CH' AND c.ReleveFacture = 1 AND c.Abrege = 'DI' + RIGHT('00000000' + CAST(c.Id AS varchar(10)), 8) AND a.ParDefaut = 1 AND a.TypeAdresse = 'P' AND a.Pays = 'FRA' AND a.IdAdresse IS NOT NULL AND ((c.Nom = 'TGI DE BANC NORD' AND a.LigneAdresse = '12 rue DES NOTIFICATIONS' AND a.CodePostal = '59000' AND a.Localite = 'LILLE') OR (c.Nom = 'TC DE BANC SUD' AND a.LigneAdresse = '4 rue DU MIDI' + CHAR(13) + CHAR(10) + 'B.P. 24' AND a.CodePostal = '13001' AND a.Localite = 'MARSEILLE CEDEX 01')) => 2
+controle: SELECT COUNT(*) FROM rec.Adresse WHERE NumeroVoie = '12' AND TypeVoie = 'RN24' AND NomVoie = 'DES NOTIFICATIONS' AND CodePostal = '59000' AND Localite = 'LILLE' AND Pays = 'FRA' => 1
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 7302
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'EDNOTIF' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_Notif.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TROIS EUROS%' AND DMNED_PARAMETRE_GENERATION LIKE '%TGI DE BANC NORD%' => 1
+# NF525 : chaque encaissement entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs), statut 0.
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_ORIGINE = 'NTF' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND e.ENCMT_NUMERO_TITRE IN ('7300', '7301') => 2
+---
+# 3. « Paiement par virement », mode EDI (Solde_FacturesEDI :1991-2103) : UN encaissement pour le greffe E243 (moins le cumul 8,04, sans titre,
+# commentaire = le libellé du greffe), une ventilation par notification au client DGREFFE (2209202, PROC_EDCHQEMIS.sql) ; le compteur ne bouge
+# pas (virement), aucune édition.
+geste: Agir Paiement par virement
+ids: 2476807,2476808
+valeur: Banque de remboursement = BQ22
+resultat: fait
+contient: Virement (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 2 notifications réglées pour 8,04 €, encaissement n°
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ORIGINE = 'NTF' AND ENCMT_MODE_PAIEMENT = 'L22RBT' AND ENCMT_MONTANT = -8.04 AND ENCMT_NUMERO_TITRE IS NULL AND ENCMT_COMMENTAIRE = 'TC DE BANC EST' AND ENCMT_DESIGNATION_PAYEUR = 'GTC BANC' => 1
+controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML AS n INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = n.NTFXML_ID_ENCMT INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE e.ENCMT_MONTANT = -8.04 AND v.VENTI_ID_CLIEN = 2209202 AND v.VENTI_MONTANT = -4.02 AND ((n.NTFXML_ID_NTFXML = 2476807 AND v.VENTI_ID_AFFRE = 2476407) OR (n.NTFXML_ID_NTFXML = 2476808 AND v.VENTI_ID_AFFRE = 2476408)) => 2
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 7302
+---
+# 4. « Supprimer » (cmdSupprimer_Click :2219-2224) : 2476809 (à régler, NULL) passe à 1.
+geste: Agir Supprimer
+ids: 2476809
+resultat: fait
+message: 1 lettre-chèque supprimée : affaire 2476409.
+controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476809 => 1
+---
+# 5. « Supprimer » une notification d'un greffe EDI (E243) à NULL : passe à 1 aussi (WHERE … IS NULL OR = 0, :2223).
+geste: Agir Supprimer
+ids: 2476810
+resultat: fait
+message: 1 lettre-chèque supprimée : affaire 2476410.
+controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476810 => 1
+---
+# 6. « Rétablir » (cmdRetablir_Click :1865-1869) : 2476805 et 2476809 reviennent à régler (NULL) ; 2476810, d'un greffe EDI, n'est pas du même
+# mode (en rouge) et reste supprimée.
+geste: Agir Rétablir
+ids: 2476805,2476809,2476810
+resultat: fait
+message: 2 lettres-chèques rétablies : affaire 2476405, affaire 2476409. 1 ligne refusée, en rouge.
+erreur: ligne 2476810 = Cette notification est d'un greffe EDI : cochez-la dans la liste des greffes EDI.
+controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML IN (2476805, 2476809) AND NTFXML_ID_ENCMT IS NULL => 2
+controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476810 => 1
+---
+# 7. « Rétablir » en mode EDI : 2476810 revient à 0 (IIf(binModeEDI, "0", "NULL"), :1866).
+geste: Agir Rétablir
+ids: 2476810
+resultat: fait
+message: 1 lettre-chèque rétablie : affaire 2476410.
+controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476810 => 0
+---

@@ -20,7 +20,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - Articles - Processus : « Relations Articles - Processus au jj/mm/aaaa », Expresso_EditionTarifArtProc.rpt.
 /// LA REQUETE (REQUETE de l'etat) relit EXACTEMENT les lignes editees : celles de la table ##EDITION_TARIF de RIG v2 (prix, TVA et TTC
 /// calcules : LecteurEditionTarifs.RequeteEtat) pour les deux premiers, la requete de m_PreparerRecordset2 (:613-652) pour le troisieme,
-/// limitees aux articles affiches, et RELUE ici dans la base du greffe (son schema v2.) : une requete fausse leve avant toute pose.
+/// limitees aux articles affiches, ECRITE DANS LE SCHEMA v2. DE LA BASE V3 et en texte complet (les criteres en valeurs : PourEtat), puis
+/// RELUE ici telle quelle avant la pose : une requete fausse leve avant toute pose, et l'apercu de la V3 (« Visualiser » du tableau des
+/// editions, ApercuEtatV2.LignesAsync) execute EXACTEMENT celle-ci, comme les autres etats (EcrivainComptesPc.cs, « v2: true »).
+/// fix-ok: cause mesuree (lot 54 du plan-0b5d53ce, 12/12/2026) -- la requete posee portait les noms de RIG v2 sans schema (« FROM ARTICLE »)
+/// et l'apercu rendait 500 « Invalid object name 'ARTICLE' » (journal du serveur, edition 4454724, capture c03).
 /// NB_LIGNES : les lignes qu'elle rend (celles de l'etat) ; TOTAL : la somme des TTC des articles ; TOTAL_HT et TOTAL_TVA en plus (des
 /// montants, EditionsEtatsV2.ListeParametre ; le nombre d'articles est dans le message et la trace).
 /// CONTROLES, avant toute ecriture (un refus rougit son critere) :
@@ -65,12 +69,12 @@ internal sealed class EcrivainEditionTarifs : IEcrivainEcran
         if (articles.Count != ids.Length) return IssueGeste.Refuser(HorsTarif);
 
         var jour = EditionsEtatsV2.Jour(criteres.Jour);
-        string titre, nomRpt, requete, relue;
+        string titre, nomRpt, requete;
         if (criteres.EtatEdite == LecteurEditionTarifs.EtatArticlesProcessus)
         {
             (titre, nomRpt) = ($"Relations Articles - Processus au {jour}", "Expresso_EditionTarifArtProc.rpt");
             string[] codes = [.. articles.Select(a => a.Code)];
-            (requete, relue) = (LecteurEditionTarifs.RequeteArticlesProcessus("", codes), LecteurEditionTarifs.RequeteArticlesProcessus("v2.", codes));
+            requete = LecteurEditionTarifs.RequeteArticlesProcessus("v2.", codes);
         }
         else
         {
@@ -84,12 +88,11 @@ internal sealed class EcrivainEditionTarifs : IEcrivainEcran
             }
             var categories = await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_CATEGORIE", ct)
                              && await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_VENTIL_CATEGORIE", ct);
-            requete = LecteurEditionTarifs.PourEtat(LecteurEditionTarifs.RequeteEtat("", criteres, ids, parProcessus, categories: true), criteres);
-            relue = LecteurEditionTarifs.RequeteEtat("v2.", criteres, ids, parProcessus, categories);
+            requete = LecteurEditionTarifs.PourEtat(LecteurEditionTarifs.RequeteEtat("v2.", criteres, ids, parProcessus, categories), criteres);
         }
-        // 4. Les lignes de l'etat : la requete de l'etat, relue ici dans la base du greffe (la table ##EDITION_TARIF de RIG v2).
+        // 4. Les lignes de l'etat : la requete posee, relue telle quelle dans la base du greffe (la table ##EDITION_TARIF de RIG v2).
         var lignes = 0;
-        await using (var r = await LecteurArticles.Lire(geste.Base, geste.Transaction, relue, ct, [.. LecteurEditionTarifs.Parametres(criteres)]))
+        await using (var r = await LecteurArticles.Lire(geste.Base, geste.Transaction, requete, ct))
             while (await r.ReadAsync(ct)) lignes++;
         if (lignes == 0) return IssueGeste.Refuser(EditionsEtatsV2.AucunElement);
         var total = articles.Sum(a => a.Ttc);
@@ -103,6 +106,8 @@ internal sealed class EcrivainEditionTarifs : IEcrivainEcran
         var nombre = $"{articles.Count} article{(articles.Count > 1 ? "s" : "")}";
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", idTexte, "a cree", null,
             new { Etat = nomRpt, Articles = articles.Count, Total = total, File = "file des éditions" });
-        return IssueGeste.Ecrit($"{titre} : {nombre}, {CriteresConsultation.Euros(total)} TTC, placé dans la file des éditions.", [idTexte], trace);
+        // Le tableau des editions sous le message : « Visualiser » y ouvre l'etat (ApercuEtatV2, lot 47 du plan-0b5d53ce).
+        return new IssueGeste.Fait($"{titre} : {nombre}, {CriteresConsultation.Euros(total)} TTC, placé dans la file des éditions.", [trace], [idTexte])
+            { Editions = await EditionsPosees.LireAsync(geste, [id], ct) };
     }
 }

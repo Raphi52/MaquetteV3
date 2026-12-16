@@ -92,16 +92,25 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             // n'en lisent aucune (la recherche de leur ecran, criteres par defaut).
             Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
                           "Type du cabinet à créer"],
-            // Une surveillance sans dossier a traiter (« A jour ») n'a rien a relancer ni a enjoindre ; les deux autres etats, si.
+            // Une surveillance sans dossier a traiter (« A jour ») n'a rien a relancer ni a enjoindre ; les deux autres etats, si. Une
+            // surveillance sans indicateur, ou a plusieurs (« < Erreur > » de RIG v2), est « En erreur », toujours cochable comme dans RIG v2
+            // (LecteurConsoleSurveillances.EtatEnErreur, lot 43).
             Rang = 5,
-            Etats = EtatsEcran.Trois("À traiter", "En cours", "À jour"),
+            Etats = [.. EtatsEcran.Trois("À traiter", "En cours", "À jour"), new EtatEcran("Rejetee", "En erreur", "rejetee")],
+            // Les boutons d'une ligne aux indicateurs en erreur restent actifs dans RIG v2 (OPE_SURVEILLANCES._SetIndicateursError, :93-106,
+            // ne verrouille rien) : les trois gestes valent aussi pour « En erreur ».
+            EtatsGestes = new Dictionary<string, string[]>
+            {
+                ["Relances"] = ["AFaire", "EnCours", "Rejetee"], ["Injonctions"] = ["AFaire", "EnCours", "Rejetee"],
+                ["Radiations d'office"] = ["AFaire", "EnCours", "Rejetee"],
+            },
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"], // NDILGRP_LIBELLE de RIG_DEV
             Sections =
             [
                 Marche("Indicateurs", "Les nombres de dossiers et les dates viennent du calcul de nuit des surveillances (sa date est dans la ligne). Une date de dernière relance ou d'injonction plus vieille que le délai de son groupe est signalée « délai dépassé ». « NC » : la surveillance n'a pas de relance ou de radiation.", true,
                     "Type", "Libellé", Champ.Nombre("Nb dossiers à relancer"), Champ.Date("Date dernière relance"), Champ.Nombre("Nb dossiers à enjoindre"),
                     Champ.Date("Date dernière injonction"), Champ.Nombre("Nb dossiers à radier"), Champ.Date("Date dernière radiation")),
-                Marche("Relances", "« Relances » relance d'un coup tous les dossiers à relancer des surveillances cochées, avec la recherche de leur écran (Relances comptes annuels, Relances bénéficiaires) : ses courriers, ses demandes, son contrôle des 1 500 relances. Une surveillance sans relance (« NC »), ou dont la relance n'a pas encore d'écran dans RIG v3, est refusée en rouge : décochez-la.", false,
+                Marche("Relances", "« Relances » relance d'un coup tous les dossiers à relancer des surveillances cochées : SDCA et SDBE avec la recherche de leur écran (Relances comptes annuels, Relances bénéficiaires), les autres avec la recherche de RIG v2 (la requête de la surveillance dans la base du greffe), un lot par groupe : courriers, demandes, liste des dossiers relancés, contrôle des 1 500 relances. Une surveillance sans relance (« NC »), dont les dossiers viennent d'Infogreffe ou dont la relance part en recommandé (pas encore repris) est refusée en rouge : décochez-la.", false,
                     "Surveillances cochées"),
                 Marche("Injonctions", "« Injonctions » enjoint d'un coup les dossiers à enjoindre des surveillances cochées du président et du juge commis (Injonctions comptes annuels, Injonctions bénéficiaires) : ordonnance, facture et éditions de leur écran. Une surveillance du greffe (relance et radiation) n'a pas d'injonction : refusée en rouge.", false,
                     "Surveillances cochées"),

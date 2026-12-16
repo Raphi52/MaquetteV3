@@ -1,0 +1,15 @@
+# « Fournisseurs » (LecteurFournisseursCompta) : les filtres de la V3 sur les colonnes (RIG v2 liste tout, m_ChargeListe :497-498).
+# Bloc 1 : le compte associé commençant par 626 -- F23A seul (F23B et le fournisseur de PROC_ENCPERDUS.sql n'ont pas de compte) ; ses 5 écritures de
+# lettre-chèque : 2300015 (PROC_COMPTAFOURN.sql) et les quatre de « LC des fournisseurs » (PROC_PASSAGE_COMPTA.sql).
+critere: Compte = 626
+lignes:
+F23A | FOURNISSEUR ALPHA 23 · 1 rue du Banc 38000 GRENOBLE · compte 62623000 · 5 écritures de lettre-chèque | Fournisseurs | Validee | []
+---
+# Bloc 2 : le code et la désignation -- F23B (son jumeau, sans résultat : le code F23Z).
+critere: Code = F23B
+critere: Désignation = BETA
+lignes:
+F23B | FOURNISSEUR BETA 23 · 2 rue du Banc Bâtiment B 26000 VALENCE · sans compte associé | Fournisseurs | AFaire | []
+---
+critere: Code = F23Z
+lignes:

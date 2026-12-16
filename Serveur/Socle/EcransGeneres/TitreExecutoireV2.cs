@@ -405,10 +405,6 @@ internal static class TitreExecutoireV2
         return clair.ToString();
     }
 
-    /// <summary>RigStringTools.RigCrypter (:69-77), pour les bancs qui posent un catalogue : chaque caractere XOR la cle, en hexadecimal.</summary>
-    internal static string Chiffrer(string clair)
-        => string.Concat(clair.Select((c, i) => ((int)(c ^ CleCryptageVidiged[i % CleCryptageVidiged.Length])).ToString("X2", CultureInfo.InvariantCulture)));
-
     // ------------------------------------------------------------------------------------------------------------- LE SCEAU
 
     /// <summary>L'image du sceau et ses tailles (ELEMENT_FUSION), ou null si l'element n'existe pas (RIG v2 continue sans sceau, :384-386).</summary>

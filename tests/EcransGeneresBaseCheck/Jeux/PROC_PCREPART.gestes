@@ -1,0 +1,16 @@
+# « Ventilation du coût des PC » (EcrivainVentilationCoutPc, frmPCReppart.frm) : les refus, rien d'écrit ; l'état posé est dans
+# Apres/PROC_PCREPART.gestes (une demande d'édition de plus, jouée après les autres jeux, lot 16).
+# 1. Sur une période dont la fin précède le début : le refus de RIG v2 (cmdImprimer_Click :236-239), le paramètre en rouge.
+geste: Agir Visualiser
+valeur: Sur une période = oui
+valeur: Période = 10/12/2026|01/12/2026
+resultat: refuse
+message: La date de fin ne peut pas être inférieure à la date de début.
+erreur: Période = La date de fin ne peut pas être inférieure à la date de début.
+---
+# 2. Une période sans facture (l'année 1990) : RIG v2 n'ouvre aucun état (« If Not rstRecordset.EOF »). Jumeau : Apres, bloc 1.
+geste: Agir Visualiser
+valeur: Sur une période = oui
+valeur: Période = 01/01/1990|31/12/1990
+resultat: refuse
+message: Aucun élément trouvé : aucun compte PC n'a de facture sur ces critères.

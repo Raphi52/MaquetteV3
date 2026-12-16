@@ -29,9 +29,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   1. « « Juge » est obligatoire. » (l'etape de recherche) ; un juge inconnu, inactif ou en double est refuse ;
 ///   2. « Vous devez sélectionner au moins une IP à traiter » (DoVerifier, :506-508), au mot pres ;
 ///   3. par ligne, comme PreparationTraitements, sans arreter les autres (RIG v2 affiche la liste des erreurs, :862-875, et traite
-///      le reste) : l'instance introuvable -- « Impossible de traiter l'instance N. Problème de récupération » (:850) ;
+///      le reste) : l'instance introuvable -- « Impossible de traiter l'instance N. Problème de récupération » (:859) ;
 ///      l'evenement plus futur (survenu ou expire entre-temps) -- « L'évènement futur n'existe plus. Impossible de traiter
-///      l'instance N. Problème de récupération » (:847) ; l'instance verrouillee par une autre demande -- « Impossible de traiter
+///      l'instance N. Problème de récupération » (:855) ; l'instance verrouillee par une autre demande -- « Impossible de traiter
 ///      l'instance N » suivi du motif du verrou (CreateAndLockDemande, :842 ; VerrouDemandeV2) ; l'OP impossible a creer (code
 ///      affaire absent ou mal parametre, juge sans statut : Instance.cs:3403-3420, :3446-3450) -- « Problème à la création de l'OP
 ///      pour l'instance N. » (le message enveloppe que RIG v2 affiche, :3527). Une ligne en erreur n'ecrit rien. Si AUCUNE ligne

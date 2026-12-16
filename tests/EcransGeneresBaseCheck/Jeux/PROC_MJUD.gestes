@@ -66,7 +66,7 @@ ids: 1200001
 valeur: Instance › Saisine tribunal = 2026-01-15
 valeur: Instance › Note sur l'affaire = Note du banc, lot 2
 resultat: fait
-message: Instance 2026J12001 enregistrée dans la base du greffe : « Saisine tribunal », « Note sur l'affaire » ; demande D{QUANTIEME}00130 validée. Non repris par la V3 (lot « MJUD complet ») : les parties, les appels d'affaire, la décision judiciaire, le chef de demande, le calendrier de procédure, Tribunal digital, les événements survenus et futurs, la réclamation et le refus, le courrier divers et le coffre-fort de l'instance.
+message: Instance 2026J12001 enregistrée dans la base du greffe : « Saisine tribunal », « Note sur l'affaire » ; demande D{QUANTIEME}00130 validée. Non repris par la V3 : au coffre-fort, la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).
 lignes:
 GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | En référé | EnAttente | []
 # lot 8 (27/11/2026) : les IP 18019xx de PROC_IPSUIVI.sql et l'instance au fond ou l'OP que PROC_IPSUIVI.gestes cree (provision, caducite)
@@ -115,7 +115,7 @@ ids: 1200007
 valeur: Instance › Saisine tribunal = 2026-02-01
 valeur: Instance › IP Européenne = oui
 resultat: fait
-message: Instance 2026I12007 enregistrée dans la base du greffe : « Saisine tribunal », « IP Européenne » ; demande D{QUANTIEME}00131 validée. Non repris par la V3 (lot « MJUD complet ») : les parties, les appels d'affaire, la décision judiciaire, le chef de demande, le calendrier de procédure, Tribunal digital, les événements survenus et futurs, la réclamation et le refus, le courrier divers et le coffre-fort de l'instance.
+message: Instance 2026I12007 enregistrée dans la base du greffe : « Saisine tribunal », « IP Européenne » ; demande D{QUANTIEME}00131 validée. Non repris par la V3 : au coffre-fort, la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).
 fiche: 1200007
 Instance › IP Européenne = oui
 Instance › Saisine tribunal = 2026-02-01
@@ -135,6 +135,6 @@ geste: Enregistrer
 ids: 1200006
 valeur: Instance › Note sur l'affaire = Note du banc, lot 16
 resultat: fait
-message: Instance 2026J12006 enregistrée dans la base du greffe : « Note sur l'affaire » ; demande D{QUANTIEME}00132 validée. Non repris par la V3 (lot « MJUD complet ») : les parties, les appels d'affaire, la décision judiciaire, le chef de demande, le calendrier de procédure, Tribunal digital, les événements survenus et futurs, la réclamation et le refus, le courrier divers et le coffre-fort de l'instance.
+message: Instance 2026J12006 enregistrée dans la base du greffe : « Note sur l'affaire » ; demande D{QUANTIEME}00132 validée. Non repris par la V3 : au coffre-fort, la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).
 controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200006 AND DATEDIFF(minute, INSTN_DATE_MAJ_INFOG, GETDATE()) >= 50 AND INSTN_TOP_EXPERIAN = 0 => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MJUD' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NUM_INDICATIF = '2026J12006' => 1

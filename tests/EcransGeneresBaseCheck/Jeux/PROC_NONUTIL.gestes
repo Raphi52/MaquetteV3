@@ -1,0 +1,52 @@
+# Les gestes de EcrivainEncaissementsNonUtilises (« Encaissements non utilisés », PROC_NONUTIL), sur PROC_NONUTIL.sql. Source :
+# frm_EncmtNonUtilise.frm (cmdImprimer_Click :543-559, EditListeNonUtil :421-541) : l'état posé dans la file des éditions, sans écriture
+# dans les encaissements. Les lignes sont les ventilations. Chaque refus a son jumeau accepté.
+#
+# 1. Aucune ligne en février 2001 (« Aucun encaissement non utilisé n'a pu être retrouvé sur la période choisie. », :436-438). Jumeau accepté : bloc 4.
+geste: Agir Imprimer
+ids:
+valeur: Période = 01/02/2001|28/02/2001
+resultat: refuse
+message: Aucun encaissement non utilisé n'a pu être retrouvé sur la période choisie.
+---
+# 2. Un rompu qui n'est pas un nombre (txtRompu_Validate :696-706, au mot près) : le champ en rouge. Jumeau accepté : bloc 4 (1).
+geste: Agir Imprimer
+ids: 2271102
+valeur: Période = 01/02/2017|28/02/2017
+valeur: Montant des rompus = abc
+resultat: refuse
+message: Votre saisie n'est pas compatible avec le type de la zone.
+erreur: Montant des rompus = Votre saisie n'est pas compatible avec le type de la zone.
+---
+# 3. L'écran n'envoie qu'une ligne, et hors de la période sur la date d'encaissement (2271106, du 15/01) : RIG v2 relance sa requête
+# (EditListeNonUtil :421-541), l'état porte TOUTES les ventilations des critères -- 2271102 (20,00) et 2271104 (40,00), comme le bloc 4 --
+# et jamais la seule ligne envoyée (l'écran coupe sa liste à 200 lignes).
+geste: Agir Imprimer
+ids: 2271106
+valeur: Période = 01/02/2017|28/02/2017
+valeur: Montant des rompus = 1
+resultat: fait
+message: Encaissements non utilisés entre le mercredi 1 février 2017 et le mardi 28 février 2017 : 2 encaissements, 60,00 € non utilisés, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="60.00"%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%2271106%' => 1
+---
+# 4. L'état de février (Expresso_EncmtNonUtil.rpt), le même que le bloc 3 (deux états posés) : 2271102 (20,00) et 2271104 (40,00), les demandes de leurs affaires, le titre avec les
+# jours en toutes lettres (:518-522).
+geste: Agir Imprimer
+ids: 2271102,2271104
+valeur: Période = 01/02/2017|28/02/2017
+valeur: Montant des rompus = 1
+resultat: fait
+message: Encaissements non utilisés entre le mercredi 1 février 2017 et le mardi 28 février 2017 : 2 encaissements, 60,00 € non utilisés, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EncmtNonUtil.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="60.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%26227140002%' => 2
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE IN (2271301, 2271302) => 4
+---
+# 5. Sur la date d'affaire, détaillé (Expresso_EncmtNonUtilDetail.rpt, avec les codes de processus) : 2271102 et 2271106 (20,00 + 20,00).
+geste: Agir Imprimer
+ids: 2271102,2271106
+valeur: Période = 01/02/2017|28/02/2017
+valeur: Montant des rompus = 1
+valeur: Sur date d'affaire = Oui
+valeur: Affichage détaillé = Oui
+resultat: fait
+message: Encaissements non utilisés entre le mercredi 1 février 2017 et le mardi 28 février 2017 : 2 encaissements, 40,00 € non utilisés, placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EncmtNonUtilDetail.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="40.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%XNU22%' => 1

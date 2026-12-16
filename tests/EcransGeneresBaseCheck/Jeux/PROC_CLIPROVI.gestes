@@ -1,0 +1,68 @@
+# Les gestes de EcrivainProvisionsClients (« Provisionner un compte », PROC_CLIPROVI) qui REFUSENT, sans écriture, sur PROC_CLIPROVI.sql. Ceux qui
+# écrivent (une affaire, une arrivée et une demande FACT par provision) passent après les autres jeux : Jeux/Apres/PROC_CLIPROVI.gestes (décision du
+# lot 16). Source : FrmAddProviCliCmpte.frm (cmdSuite_Click :463-496, m_Controle_Client :528-619) et la fenêtre de saisie de l'encaissement
+# (m_VerifierSaisie, m_TesterDate : GestesGestionCommerciale). Chaque refus a son jumeau accepté dans Jeux/Apres/PROC_CLIPROVI.gestes.
+#
+# 1. Aucun client saisi (cmdSuite_Click :465-472). Jumeau : Apres, bloc 1 (L45CPA).
+geste: Creer
+valeur: Encaissement › Montant = 100
+resultat: refuse
+message: Aucun client n'a été saisi! Poursuite impossible : saisissez un abrégé client ou utilisez la recherche.
+erreur: Client › Client = Aucun client n'a été saisi! Poursuite impossible : saisissez un abrégé client ou utilisez la recherche.
+---
+# 2. Un abrégé inconnu (« Pas de correspondance », :601-607).
+geste: Creer
+valeur: Client › Client = ZZZ45
+valeur: Encaissement › Montant = 100
+resultat: refuse
+message: Aucun client ne correspond à cet abrégé ! Vérifiez votre saisie ou utilisez la recherche de client.
+erreur: Client › Client = Aucun client ne correspond à cet abrégé ! Vérifiez votre saisie ou utilisez la recherche de client.
+---
+# 3. Un client divers (type D) : pas un client en compte (« Mauvais type client », :591-597).
+geste: Creer
+valeur: Client › Client = L45DIV
+valeur: Encaissement › Montant = 100
+resultat: refuse
+message: Le client correspondant à cet abrégé n'est pas un client en compte ! Vérifiez votre saisie ou utilisez la recherche de client.
+erreur: Client › Client = Le client correspondant à cet abrégé n'est pas un client en compte ! Vérifiez votre saisie ou utilisez la recherche de client.
+---
+# 4. Un client en sommeil (:545-553).
+geste: Creer
+valeur: Client › Client = L45CPS
+valeur: Encaissement › Montant = 100
+resultat: refuse
+message: Le client correspondant à cet abrégé est en sommeil ! Vérifiez votre saisie ou utilisez la recherche de client.
+erreur: Client › Client = Le client correspondant à cet abrégé est en sommeil ! Vérifiez votre saisie ou utilisez la recherche de client.
+---
+# 5. Un client bloqué, sans la case : RIG v2 demande « Voulez-vous continuer ? » (:556-565), la V3 met la case en rouge. Jumeau : Apres, bloc 2.
+geste: Creer
+valeur: Client › Client = L45CPB
+valeur: Encaissement › Montant = 100
+resultat: refuse
+message: Le client correspondant à cet abrégé est bloqué. Cochez « Accepter un client bloqué » pour continuer.
+erreur: Client › Accepter un client bloqué = Le client correspondant à cet abrégé est bloqué. Cochez « Accepter un client bloqué » pour continuer.
+---
+# 6. Le montant manquant (m_VerifierSaisie). Jumeau : Apres, bloc 1 (1 500,00).
+geste: Creer
+valeur: Client › Client = L45CPA
+resultat: refuse
+message: Le montant de l'encaissement n'est pas saisi.
+erreur: Encaissement › Montant = Le montant de l'encaissement n'est pas saisi.
+---
+# 7. Un mode de remboursement (type RBT) avec un montant positif. Jumeau : Apres, bloc 1 (le mode du client, L45CH).
+geste: Creer
+valeur: Client › Client = L45CPA
+valeur: Encaissement › Montant = 100
+valeur: Encaissement › Mode de paiement = L45RB
+resultat: refuse
+message: Le mode de paiement choisi est de type 'Remboursement'. Il ne peut être associé qu'à un montant négatif.
+erreur: Encaissement › Montant = Le mode de paiement choisi est de type 'Remboursement'. Il ne peut être associé qu'à un montant négatif.
+---
+# 8. Une date d'encaissement future (m_TesterDate). Jumeau : Apres, bloc 1 (la date du jour, par défaut).
+geste: Creer
+valeur: Client › Client = L45CPA
+valeur: Encaissement › Montant = 100
+valeur: Encaissement › Date d'encaissement = 31/12/2099
+resultat: refuse
+message: La date de l'encaissement ne peut être supérieure à la date du jour.
+erreur: Encaissement › Date d'encaissement = La date de l'encaissement ne peut être supérieure à la date du jour.

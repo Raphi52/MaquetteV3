@@ -1,0 +1,59 @@
+# « Gestion des comptes PC » (EcrivainGestionComptesPc, frmReleveCptePC.frm) : les refus, rien d'écrit. Les gestes qui écrivent (un relevé posé,
+# une mise en sommeil, une provision, une facture, un avoir…) sont dans Apres/PROC_RELCPTEPC.gestes, joués après les autres jeux (lot 16).
+# 1. « Visualiser » sans compte coché (cmdImprimer_Click :1220-1226).
+geste: Agir Visualiser
+resultat: refuse
+message: Aucune PC n'est sélectionnée dans la liste.
+---
+# 2. « Mettre en sommeil » sans compte coché (cmdSommeil_Click :2270-2273).
+geste: Agir Mettre en sommeil
+resultat: refuse
+message: Vous n'avez selectionné aucun compte.
+---
+# 3. « Mettre en sommeil » un compte non soldé (26RJ7402 : sa facture TPG de 50,00, rien d'encaissé) : RIG v2 ignore les comptes non soldés et
+# refuse quand aucun ne l'est (:2275-2281) ; la ligne en rouge. Jumeau accepté : Apres, 26RJ7407 soldé.
+geste: Agir Mettre en sommeil
+ids: 2470002
+resultat: refuse
+message: Ce compte n'est pas soldé. Le traitement est annulé.
+erreur: ligne 2470002 = Le compte 26RJ7402 n'est pas soldé (-50,00 €) : il est ignoré.
+---
+# 4. « Passer toutes les écritures à » sans tiers payeur : le paramètre en rouge. Jumeau accepté : Apres.
+geste: Agir Passer toutes les écritures à
+ids: 2470002
+resultat: refuse
+message: « Tiers payeur » est obligatoire.
+erreur: Tiers payeur = « Tiers payeur » est obligatoire.
+---
+# 5. « Perte/Profit » : le banc n'a pas de mode PERTE (PROC_PARAMEXPRESSO.sql ne le pose pas, exprès) -- le refus de RIG v2 (:2018-2022).
+geste: Agir Perte/Profit
+ids: 2470002
+resultat: refuse
+message: Le mode de paiement PERTE n'a pas été paramétré.
+---
+# 6. « Appliquer provision » sans montant : le paramètre en rouge. Jumeau accepté : Apres.
+geste: Agir Appliquer provision
+ids: 2470002
+resultat: refuse
+message: Saisissez le montant de la provision à demander.
+erreur: Provision = Saisissez le montant de la provision à demander.
+---
+# 7. « Provisionner » porte sur UN compte (le compte sélectionné, :3409-3419).
+geste: Agir Provisionner
+ids: 2470002,2470003
+resultat: refuse
+message: Cochez un seul compte : cette opération porte sur le compte sélectionné.
+---
+# 8. « Provisionner » un compte en sommeil (26RJ7409) : le refus de RIG v2 (:3410-3412), sur sa ligne.
+geste: Agir Provisionner
+ids: 2470009
+valeur: Etat = Tous
+resultat: refuse
+message: Cette opération est interdite sur un compte en sommeil.
+erreur: ligne 2470009 = Cette opération est interdite sur un compte en sommeil.
+---
+# 9. « Avoir global » d'un compte sans article facturé (26RJ7402 : sa facture n'a pas d'article utilisé) : rien à avoir.
+geste: Agir Avoir global
+ids: 2470002
+resultat: refuse
+message: Aucune facture n'est imputée au compte 26RJ7402 : aucun avoir n'est créé.

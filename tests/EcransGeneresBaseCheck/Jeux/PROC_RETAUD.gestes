@@ -380,15 +380,17 @@ controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e CROSS APPLY (SELECT CONVE
 # LA FACTURE DU RENVOI (lot 16 du plan-0b5d53ce, 04/12/2026) : « Facturation » (Facturer ou Tarifer, le mode du tableau de facturation)
 # et « Client à facturer » (son abrégé ; vide : le client tiré des parties, Client.CreateClientInstance). Données : fin de PROC_RETAUD.sql.
 
-# 32. Deux affaires avec « Facturation » : RIG v2 masque le bouton Facturation dès qu'il y a plusieurs instances (PROC_MJUDS.cs:202, :239) ;
-#     refusé au champ, rien d'écrit. Jumeau : bloc 35 (la même affaire seule).
+# 32. Deux affaires avec « Facturation », la facturation en masse NON activée (MJUDS_FACTURATION_MASSE = 0, la valeur par défaut de
+#     RIG v2 : IsFacturationMasse faux, PROC_MJUDS.cs:147-152, le lot se renvoie sans facture) : refusé au champ, rien d'écrit.
+#     Jumeaux : bloc 35 (la même affaire seule) et bloc M2 (le réglage à 1). Lot 55 du plan-0b5d53ce : le refus « RIG v2 ne facture un
+#     renvoi que sur une seule affaire » était faux depuis la facturation en masse de RIG v2 (PR 1211 du 05/10/2026).
 geste: Decider Renvoyer
 ids: 1700534,1700535
 valeur: Résultat = R17B
 valeur: Facturation = Facturer
 resultat: refuse
-message: RIG v2 ne facture un renvoi que sur une seule affaire : renvoyez-la seule pour la facturer, ou videz « Facturation » pour renvoyer ces affaires ensemble sans facture.
-erreur: Facturation = RIG v2 ne facture un renvoi que sur une seule affaire : renvoyez-la seule pour la facturer, ou videz « Facturation » pour renvoyer ces affaires ensemble sans facture.
+message: La facturation en masse n'est pas activée pour le greffe (réglage MJUDS_FACTURATION_MASSE) : RIG v2 renvoie ces affaires ensemble sans facture. Renvoyez l'affaire seule pour la facturer, ou videz « Facturation » et « Client à facturer ».
+erreur: Facturation = La facturation en masse n'est pas activée pour le greffe (réglage MJUDS_FACTURATION_MASSE) : RIG v2 renvoie ces affaires ensemble sans facture. Renvoyez l'affaire seule pour la facturer, ou videz « Facturation » et « Client à facturer ».
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN IN (1700034, 1700035) => 0
 ---
 # 33. Un client sans « Facturation » : il se rapporte à la facture. Jumeau : bloc 36 (le même client, Tarifer).
@@ -451,7 +453,8 @@ resultat: verifie
 message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue pour le client L3CPT, articles ART17B.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700038 => 0
 ---
-# 35. Facturer, sans client saisi : le client tiré des parties (la défenderesse RENVOI FACTURE SARL, à l'adresse 1700871, sans client :
+# 35. (Lot 55 : avec l'édition « Facture » du tableau de facturation, OPE_FACTU_GESTCOM.cs:1438-1548, imprimée, le client coché.)
+#     Facturer, sans client saisi : le client tiré des parties (la défenderesse RENVOI FACTURE SARL, à l'adresse 1700871, sans client :
 #     un client divers créé), les articles de l'événement EV17B (ART17B, le commentaire « rôle nom courant » sur le premier), tarifés à
 #     la saisine, facturés dans l'affaire 1700956 avec la demande MJUDS (références client = le rôle).
 geste: Decider Renvoyer
@@ -460,10 +463,11 @@ valeur: Résultat = R17B
 valeur: Facturation = Facturer
 resultat: fait
 # Le numéro de la facture dépend de celles des jeux joués avant : le message se contrôle de part et d'autre de lui.
-contient: 1 affaire renvoyée (R17B) ; facture n°V3-26-
+contient: 1 affaire renvoyée (R17B) ; 1 édition placée dans la file des éditions ; facture n°V3-26-
 contient: de 10,00 € TTC pour le nouveau client divers RENVOI FACTURE SARL, articles ART17B.
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', a.ARTUT_COMMENTAIRE), ', ') FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700034' => ART17B x 1 facturé | 2026J17034 RENVOI FACTURE DEMANDEUR # RENVOI FACTURE SARL
 controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ID_AFFRE, ':', f.FACTU_REFERENCES_CLIENT, ':', c.Type, ':', c.Nom) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR = '1700034' => MJUDS:1700956:2026J17034:D:RENVOI FACTURE SARL
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', CAST(e.DMNED_IMPRESSION AS int)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT = 'Facture' AND e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700034') => Facture|INSTANCE|I1700034|1
 ---
 # 36. Tarifer, au client saisi L3CPT (en compte) : les articles sont tarifés, sans facture (CreateFactureSimpleFactureOuTarife(true, ...)),
 #     à ce client, dans l'affaire 1700957 ; la demande MJUDS est marquée facturée (demande.SetFacture, Facture.cs:190 ; RIG_DEV :

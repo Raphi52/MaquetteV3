@@ -9,13 +9,14 @@ ids:
 resultat: refuse
 message: Aucune décision cochée : rien n'est validé.
 ---
-# Refus : 2000803 est « à créer » (etat 0) : RIG v2 genere d'abord le document (CanCheckValidation, :873-875), ce que la V3 ne reprend pas.
-# La ligne en rouge. Jumeau accepte : bloc 7, 2000801 (brouillon, etat 1).
+# Refus : 2000803 est « à créer » (etat 0) : elle se valide AVEC sa generation (CanCheckValidation, :873-875) ; son document REDA (2000803)
+# n'a pas encore ses documents, ni d'erreur : en cours de generation (lot 50). La ligne en rouge. Jumeau accepte : bloc 7, 2000801 (brouillon,
+# etat 1) ; et, a la fin, 2000816 (a creer, son document produit).
 geste: Decider Valider au greffe
 ids: 2000803
 resultat: refuse
-message: La décision du rôle 2026RM20803 n'est pas encore générée : la génération du document (modèle REDA, Word) n'est pas reprise par la V3, la générer dans RIG v2.
-erreur: ligne 2000803 = La décision du rôle 2026RM20803 n'est pas encore générée : la génération du document (modèle REDA, Word) n'est pas reprise par la V3, la générer dans RIG v2.
+message: Le document de la décision du rôle 2026RM20803 est en cours de génération par RIG v2 (document n° 2000803) : il est repris une fois produit.
+erreur: ligne 2000803 = Le document de la décision du rôle 2026RM20803 est en cours de génération par RIG v2 (document n° 2000803) : il est repris une fois produit.
 ---
 # Refus : 2000804 a deja sa minute (etat 3, « révisé à rendre »). Jumeau accepte : bloc 7, 2000801 (etat 1).
 geste: Decider Valider au greffe

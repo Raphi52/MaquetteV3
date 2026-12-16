@@ -65,6 +65,9 @@ controle: SELECT g.GDRG_EXTENSION + '/' + g.GDRG_REFERENCE + '/' + CASE WHEN g.G
 # close a l'etat V (la forme des lignes RIG_DEV ; l'agent est l'identifiant V2 du compte du banc).
 controle: SELECT a.ARRV_MODE_ARRIVEE + '/' + CAST(a.ARRV_PAIEMENT_JOINT AS varchar(1)) + '/' + CAST(LEN(a.ARRV_NUM_ARRIVEE) AS varchar(3)) + '/' + LEFT(a.ARRV_NUM_ARRIVEE, 1) + '/' + CASE WHEN CAST(a.ARRV_DATEHEURE AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre jour' END FROM v2.ARRIVEE AS a JOIN v2.DEMANDE AS d ON d.DMND_ID_ARRV = a.ARRV_ID_ARRV WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800201 AND d.DMND_TEXTE_PARAMETRE LIKE 'NumRelance=1;NatureDiligence=SDBE%' => AUT/0/11/A/du jour
 controle: SELECT CAST(l.LRPGN_NUM_LIGNE AS varchar(3)) + '/' + l.LRPGN_ETAT_DEMANDE_SORTIE + '/' + CASE WHEN l.LRPGN_HEURE_FIN IS NULL THEN 'ouverte' ELSE 'close' END + '/' + CASE WHEN l.LRPGN_ID_UTLST IS NULL THEN 'sans agent' ELSE 'agent' END FROM v2.LIGNE_RAPP_GENE AS l JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = l.LRPGN_ID_DMND WHERE d.DMND_CODE_PROSS = 'RSURV' AND d.DMND_ID_DSRCS = 1800201 AND d.DMND_TEXTE_PARAMETRE LIKE 'NumRelance=1;NatureDiligence=SDBE%' => 1/V/close/agent
+# Lot 51 : l'AGENT de la demande (DMND_ID_UTLST, MajUtilisateur, Demande.cs:503 et :605-619), l'utilisateur V2 du compte du banc, sur la relance
+# et sur la demande du lot -- copie de RIG_DEV du 04/12 : 2 890 demandes a arrivee AUT sur 2 891 le portent.
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN soc.Compte AS c ON c.IdV2 = d.DMND_ID_UTLST WHERE d.DMND_CODE_PROSS = 'RSURV' AND (d.DMND_ID_DSRCS = 1800201 OR d.DMND_NOM = 'Relances du groupe Surveillances Président - 2 occurence(s)') AND d.DMND_ETAT_DEMANDE = 'V' => 2
 ---
 # Jumeau refuse du bloc 2 : 1800201 et 1800214 ne sont plus a relancer (leur diligence en cours d'etat relance 2 les ecarte). Toutes les
 # lignes sont refusees : rien n'est ecrit, et chacune passe en rouge avec son motif.

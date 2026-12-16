@@ -23,6 +23,14 @@ public static class RoutesIdentite
     /// developpement et en recette ; en production il l'ignore (SOC-001 CA07).
     /// </summary>
     public const string EnTeteCompte = "X-RigV3-Compte";
+
+    /// <summary>
+    /// En-tete qui porte le nom du POSTE de l'agent (Environment.MachineName de l'application), le pendant de
+    /// AmiEnvironment.MachineName de la V2 : RIG v2 ecrit l'auteur d'une demande « POSTE/login »
+    /// (Demande.MajUtilisateur, Outils\DLL\RigMetier\Demande\Demande.cs:608 et :618). Un libelle, pas une identite :
+    /// le compte reste celui de la session Windows. Lot 54 du plan-0b5d53ce (12/12/2026).
+    /// </summary>
+    public const string EnTetePoste = "X-RigV3-Poste";
 }
 
 /// <summary>Les valeurs de <see cref="IdentiteAgent.Statut"/>, dans l'ordre des controles de la V2.</summary>

@@ -1,0 +1,59 @@
+# Les gestes des banques d'expertises (EcrivainBanquesExpertises ; frmExpertBanque.frm cmdValider_Click :27-150, frmLstBanq.frm cmdSupprimer_Click
+# :221-280), joués après les autres jeux des expertises (ordre des noms).
+# 1. Ajouter sans code ni nom : les deux champs en rouge. Jumeau accepté : bloc 2.
+geste: Ajouter
+resultat: refuse
+message: Création ou modification impossible. Le code doit être saisi ; Création ou modification impossible. Le nom de la banque doit être saisi.
+erreur: Code = Création ou modification impossible. Le code doit être saisi.
+erreur: Nom = Création ou modification impossible. Le nom de la banque doit être saisi.
+---
+# 2. Ajouter NEUF26 par défaut : les autres banques perdent le défaut (« UPDATE BANQUE_EXPERTISE SET BNQEX_DEFAUT = 0 »), modèle Standard, compteur 1.
+geste: Ajouter
+valeur: Code = NEUF26
+valeur: Nom = BANQUE NEUVE 26
+valeur: Par défaut = oui
+resultat: fait
+message: Banque d'expertise NEUF26 créée, banque par défaut.
+controle: SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_CODE = 'NEUF26' AND BNQEX_DEFAUT = 1 AND BNQEX_LC_COMPTEUR = 1 AND BNQEX_LC_MODELE = 'Expresso_LC_Standard' AND BNQEX_POUR_LC = 0 => 1
+controle: SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_DEFAUT = 1 => 1
+---
+# 3. Le même code qu'une autre banque : refusé. Jumeau accepté : bloc 2.
+geste: Ajouter
+valeur: Code = CDC26
+valeur: Nom = AUTRE
+resultat: refuse
+message: Création ou modification impossible. Ce code existe déjà.
+erreur: Code = Création ou modification impossible. Ce code existe déjà.
+---
+# 4. Supprimer CDC26, qui porte des écritures : refusé, la ligne en rouge. Jumeau accepté : bloc 5.
+geste: Supprimer
+ids: 2626051
+resultat: refuse
+message: Impossible de supprimer cette banque car elle est associée à une ou plusieurs écritures d'expertises.
+erreur: ligne 2626051 = Impossible de supprimer cette banque car elle est associée à une ou plusieurs écritures d'expertises.
+---
+# 5. Supprimer VIDE26, sans écriture.
+geste: Supprimer
+ids: 2626053
+resultat: fait
+message: Banque d'expertise VIDE26 supprimée.
+controle: SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_ID_BNQEX = 2626053 => 0
+---
+# 6. Modifier le nom de CAT26 et lui donner des lettres-chèques au modèle CIC.
+geste: Modifier
+ids: 2626052
+valeur: Nom = CAT MODIFIE 26
+valeur: Lettres-chèques = oui
+valeur: Modèle de lettre-chèque = CIC
+resultat: fait
+message: Banque d'expertise CAT26 modifiée.
+controle: SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_ID_BNQEX = 2626052 AND BNQEX_NOM = 'CAT MODIFIE 26' AND BNQEX_POUR_LC = 1 AND BNQEX_LC_MODELE = 'Expresso_LC_CIC' AND BNQEX_DEFAUT = 0 => 1
+---
+# 7. CDC26 redevient la banque par défaut (le rapprochement s'ouvre sur elle) : NEUF26 perd le défaut, une seule banque par défaut.
+geste: Modifier
+ids: 2626051
+valeur: Par défaut = oui
+resultat: fait
+message: Banque d'expertise CDC26 modifiée.
+controle: SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_DEFAUT = 1 AND BNQEX_CODE = 'CDC26' => 1
+controle: SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_DEFAUT = 1 => 1

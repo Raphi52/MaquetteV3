@@ -1,0 +1,59 @@
+# Les gestes de EcrivainPiecesComptables (« Pièces comptables », PROC_COMPTA_PIECES), sur PROC_CLOTJOURNAUX.sql, joués après « Saisie des écritures »
+# (compteur GENERAL de L23EX au n° 8). Source : frmComptaEcritures.frm, la reprise d'une pièce (cmdValider_Click :1210-1305, TestSuppression
+# :1776-1815), mnuCopiePiece_Click (:2778-2880), mnuInvPiece_Click (:2882-2974), mnuAddModele_Click (:2726-2776). Les lignes de la fiche sont
+# celles que l'écran rend (le JSON de la liste modifiable, chaque ligne de la base avec son « id »). Chaque refus a son jumeau accepté.
+#
+# 1. La pièce n° 4 (L23OD) dont un crédit passe à 90,00 : elle ne s'équilibre plus. Jumeau accepté : bloc 2.
+geste: Enregistrer
+ids: L23EX|L23OD|4
+valeur: Lignes › Lignes = [{"id": "2300007", "Date": "31/03/2011", "Compte": "41123000", "Libellé": "Facture 23", "Référence": "", "Débit": "120,00", "Crédit": ""}, {"id": "2300008", "Date": "31/03/2011", "Compte": "70623000", "Libellé": "Facture 23", "Référence": "", "Débit": "", "Crédit": "90,00"}, {"id": "2300009", "Date": "31/03/2011", "Compte": "44571023", "Libellé": "Facture 23", "Référence": "", "Débit": "", "Crédit": "20,00"}]
+resultat: refuse
+message: La pièce n°4 ne semble pas équilibrée.
+erreur: Lignes › Lignes = La pièce n°4 ne semble pas équilibrée.
+---
+# 2. La même, le libellé d'une ligne corrigé : la ligne mise à jour (MiseAJour), au même numéro de pièce.
+geste: Enregistrer
+ids: L23EX|L23OD|4
+valeur: Lignes › Lignes = [{"id": "2300007", "Date": "31/03/2011", "Compte": "41123000", "Libellé": "Facture 23", "Référence": "", "Débit": "120,00", "Crédit": ""}, {"id": "2300008", "Date": "31/03/2011", "Compte": "70623000", "Libellé": "Facture 23 corrigée", "Référence": "", "Débit": "", "Crédit": "100,00"}, {"id": "2300009", "Date": "31/03/2011", "Compte": "44571023", "Libellé": "Facture 23", "Référence": "", "Débit": "", "Crédit": "20,00"}]
+resultat: fait
+message: Pièce n° 4 du journal L23OD enregistrée : 1 ligne modifiée, 0 ajoutée, 0 supprimée.
+controle: SELECT CLECR_LIBELLE + '|' + CONVERT(varchar(20), CLECR_CREDIT) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300008 => Facture 23 corrigée|100.00
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_NUMERO_PIECE = 4 => 3
+---
+# 3. La pièce n° 3 (L23BQ), figée et pointée : sa ligne ne se modifie pas. Jumeau accepté : bloc 2.
+geste: Enregistrer
+ids: L23EX|L23BQ|3
+valeur: Lignes › Lignes = [{"id": "2300005", "Date": "05/03/2011", "Compte": "51203000", "Libellé": "Intérêts 23", "Référence": "", "Débit": "40,00", "Crédit": ""}, {"id": "2300006", "Date": "05/03/2011", "Compte": "70623000", "Libellé": "Intérêts 23 modifiés", "Référence": "", "Débit": "", "Crédit": "40,00"}]
+resultat: refuse
+message: Ligne 2 : Cette ligne d'écriture n'est pas modifiable.
+erreur: Lignes › Lignes = Ligne 2 : Cette ligne d'écriture n'est pas modifiable.
+---
+# 4. Copier la pièce n° 5 (L23OD) : L23EX n'est pas l'exercice du jour, la copie est datée de sa clôture (31/12/2011), au compteur suivant.
+geste: Enregistrer Copier la pièce
+ids: L23EX|L23OD|5
+resultat: fait
+contient: Pièce n° 5 copiée : pièce n° 
+contient: du journal L23OD au 31/12/2011, 3 lignes.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_DATE_COMPTABLE = '20111231' AND CLECR_LIBELLE = 'Achat 23' => 3
+controle: SELECT CONVERT(varchar(20), SUM(CLECR_DEBIT)) + '/' + CONVERT(varchar(20), SUM(CLECR_CREDIT)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_DATE_COMPTABLE = '20111231' AND CLECR_LIBELLE = 'Achat 23' => 60.00/60.00
+---
+# 5. Contrepasser la même : L23EX n'est pas l'exercice du jour (:2890-2895). Jumeau accepté : bloc 4 (la copie).
+geste: Enregistrer Contrepasser la pièce
+ids: L23EX|L23OD|5
+resultat: refuse
+message: Vous ne pouvez pas contrepasser automatiquement une pièce d'un exercice terminé.
+---
+# 6. Créer un modèle sans titre. Jumeau accepté : bloc 7.
+geste: Enregistrer Créer un modèle
+ids: L23EX|L23OD|4
+resultat: refuse
+message: Le titre du modèle est obligatoire. La création du modèle a été annulée.
+erreur: Modèle › Titre du modèle = Le titre du modèle est obligatoire. La création du modèle a été annulée.
+---
+# 7. Le modèle « Modèle facture 23 » : ses trois lignes au journal L23OD (COMPTA_LIGNE_MODELE).
+geste: Enregistrer Créer un modèle
+ids: L23EX|L23OD|4
+valeur: Modèle › Titre du modèle = Modèle facture 23
+resultat: fait
+message: Modèle « Modèle facture 23 » créé depuis la pièce n° 4 du journal L23OD : 3 lignes.
+controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE AS l INNER JOIN v2.COMPTA_MODELE AS m ON m.CMODL_ID_CMODL = l.CLMOD_ID_CMODL WHERE m.CMODL_LIBELLE = 'Modèle facture 23' AND l.CLMOD_CODE_JOURNAL = 'L23OD' => 3

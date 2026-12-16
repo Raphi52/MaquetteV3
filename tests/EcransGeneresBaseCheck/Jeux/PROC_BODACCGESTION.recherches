@@ -1,0 +1,9 @@
+# Les factures payées (la date de facture dans la période) : 262602, son paiement (date, chèque).
+critere: Factures = Payées
+lignes:
+Facture BODACC 262602 · BODACC B | du {J-20} · 1 annonce · 5,50 € · payée le {J-5} (chèque CHQ26) | BODACC B | Validee | []
+---
+# Le numéro de facture : 262601 seule.
+critere: N° de facture = 262601
+lignes:
+Facture BODACC 262601 · BODACC A | du {J-10} · 2 annonces · 14,00 € · à payer | BODACC A | EnCours | []

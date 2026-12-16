@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     (:317-331), nom obligatoire (:334, « Le nom du mandataire doit être saisi. »), abrégé unique sur TOUTE la table PAYEUR
 //     (:346, « Un mandataire ayant cet abrégé existe déjà. ») ; l'abrégé s'écrit en majuscules (UCase, :360 et :364) ;
 //     INSERT (:360-362) : PYEUR_DATE_CREATION = maintenant, PYEUR_IS_PRINCIPAL = 1, PYEUR_ID_MNDPC = le mandataire PC ou NULL,
-//     PYEUR_EMAIL ; les champs vides s'écrivent vides (DQ, modOutilSQL.bas) ; UPDATE (:364-377) : les mêmes colonnes, SANS la date de
+//     PYEUR_EMAIL ; un champ vide s'écrit NULL (DQ("") rend « NULL », modOutilSQL.bas:172-175 ; lot 54) ; UPDATE (:364-377) : les mêmes colonnes, SANS la date de
 //     création ; PYEUR_IS_ACTIF n'est jamais écrit (défaut 1 de la base).
 //   - frmPayeurFiche.frm, Form_Activate (:386-422) : l'abrégé TPG se verrouille (:407) ; le mandataire PC se choisit dans
 //     MANDATAIRE_PC (Form_Load :424-453).
@@ -28,15 +28,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // les contrôles de champ sont joués avant de refuser. Aucune écriture avant la fin des contrôles (EcrivainEcran.cs, point 4).
 // LIGNE REFUSEE (suppression) : un refus sans champ met la ligne en rouge.
 //
-// NON REPRIS (nommés) :
-//   - la ville remplie depuis le code postal (frmPayeurFiche.frm:455-478, RigChargerCodePostal, procédure stockée de la base que le
-//     socle n'appelle pas) : la ville se saisit ;
-//   - le nettoyage du code postal de la V2 (OPE_TIERSPAYEURSDETAIL.cs:296) : la fiche VB6 ne nettoie rien, la valeur saisie est écrite ;
-//   - la date de création réécrite à chaque enregistrement de la V2 (Payeur.Sauve, Payeur.cs:242-245) : la fiche VB6 ne la touche pas
-//     à la modification, la V3 non plus ;
-//   - la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la
-//     remplace (décision du plan) ;
-//   - le pré-remplissage depuis un mandataire PC (la combo VB6) : le mandataire se saisit par son abrégé, il doit exister.
+// NON REPRIS (tranché au lot 45, 11/12/2026, nommé au chef) :
+//   - la ville déduite du code postal (frmPayeurFiche.frm:455-478, txtCpAdress_Validate) : RIG v2 appelle RigChargerCodePostal
+//     (RigDatabase/dbo/Stored Procedures/RigChargerCodePostal.sql), qui lit FIC_HEXCOM de la base MediaPoste (HXCOM_CPSTL LIKE cp + '%',
+//     HXCOM_ACTUAL ni 2 ni 3) ; la ville HXCOM_NCMAJ n'est reprise que si UNE seule répond, sinon le champ est vidé. Ni la base du greffe ni la
+//     copie de dev ne portent ce référentiel (127.0.0.1,14330 lu le 11/12/2026 : aucune base MediaPoste, aucune table FIC_HEXCOM ;
+//     EcrivainIntegrationCreances.cs:62). La V3 garde donc la ville SAISIE ; l'importer serait un référentiel neuf, à décider par l'utilisateur ;
+//   - hors périmètre, rien à reprendre : la VB6 ne pré-remplit RIEN depuis un mandataire. frmPayeurFiche.frm:438-451 charge la liste
+//     MANDATAIRE_PC dans cboPayeur (« - Aucun - » en tête) et :402-403 relie le payeur à son mandataire ; la V3 fait ce lien par l'abrégé, en rouge sinon.
+// ÉCARTS À LA V2, hors VB6 (la fiche VB6 ne fait pas ces gestes, voulu) : le nettoyage du code postal (OPE_TIERSPAYEURSDETAIL.cs:296) et la date
+// de création réécrite à chaque enregistrement (Payeur.Sauve, Payeur.cs:242-245).
+// REMPLACÉ : la demande « GPAYEUR » créée et clôturée à chaque geste (OPE_TIERSPAYEURSDETAIL.cs:209, :235, :276) : le journal des gestes la remplace (décision du plan).
 // TRACE : famille « client », « a cree », « a modifie », « a supprime ».
 // ============================================================
 
@@ -70,6 +72,11 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
 
     private static string? Saisi(GesteEnCours geste, string colonne) => geste.Demande.Valeurs.TryGetValue(colonne, out var v) ? v.Trim() : null;
 
+    /// <summary>Une valeur comme DQ de la fiche VB6 l'écrit : NULL si elle est vide (modOutilSQL.bas:172-175), sinon le texte.
+    /// fix-ok: cause mesurée (lot 54, 12/12/2026) -- le tiers payeur L54TP de la copie de dev portait '' au complément et au courriel, RIG_DEV
+    /// NULL (BARBEY, id 7) : la V3 écrivait la chaîne vide.</summary>
+    private static string? Dq(string valeur) => valeur.Length == 0 ? null : valeur;
+
     private static async Task<IssueGeste> AjouterAsync(GesteEnCours geste, CancellationToken ct)
     {
         var p = new Payeur(0, (Saisi(geste, LecteurTiersPayeurs.ColAbrege) ?? "").ToUpperInvariant(), Saisi(geste, LecteurTiersPayeurs.ColDesignation) ?? "",
@@ -79,11 +86,12 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
         if (await ControlesAsync(geste, p, null, ct) is { } refus) return refus;
         p = p with { IdMandataire = await MandataireAsync(geste, p.Mandataire, ct) };
 
-        var nouveau = await geste.InsererAsync("v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
+        // Les DEFAULT de RIG_DEV (PYEUR_IS_ACTIF, PAYEUR.sql:14) que la base V3 ne porte pas : CreationV2.InsererAsync (lot 54).
+        var nouveau = await CreationV2.InsererAsync(geste, "v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
         {
-            ["PYEUR_ABREGE"] = p.Abrege, ["PYEUR_LIBELLE"] = p.Libelle, ["PYEUR_LIGNE_ADRESSE"] = p.Adresse, ["PYEUR_SUITE_ADRESSE"] = p.Complement,
-            ["PYEUR_CODE_POSTAL"] = p.CodePostal, ["PYEUR_LOCALITE_POSTALE"] = p.Ville, ["PYEUR_DATE_CREATION"] = geste.Maintenant,
-            ["PYEUR_IS_PRINCIPAL"] = true, ["PYEUR_ID_MNDPC"] = p.IdMandataire, ["PYEUR_EMAIL"] = p.Courriel,
+            ["PYEUR_ABREGE"] = p.Abrege, ["PYEUR_LIBELLE"] = p.Libelle, ["PYEUR_LIGNE_ADRESSE"] = Dq(p.Adresse), ["PYEUR_SUITE_ADRESSE"] = Dq(p.Complement),
+            ["PYEUR_CODE_POSTAL"] = Dq(p.CodePostal), ["PYEUR_LOCALITE_POSTALE"] = Dq(p.Ville), ["PYEUR_DATE_CREATION"] = geste.Maintenant,
+            ["PYEUR_IS_PRINCIPAL"] = true, ["PYEUR_ID_MNDPC"] = p.IdMandataire, ["PYEUR_EMAIL"] = Dq(p.Courriel),
         }, ct);
         var id = nouveau.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Tiers payeur {p.Abrege} créé : {p.Libelle}.", [id],
@@ -117,8 +125,9 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
                 PYEUR_CODE_POSTAL = @cp, PYEUR_LOCALITE_POSTALE = @ville, PYEUR_IS_PRINCIPAL = 1, PYEUR_EMAIL = @courriel, PYEUR_ID_MNDPC = @mandataire
             WHERE PYEUR_ID_PYEUR = @id
             """, ct, new SqlParameter("@abrege", apres.Abrege), new SqlParameter("@libelle", apres.Libelle),
-            new SqlParameter("@adresse", apres.Adresse), new SqlParameter("@complement", apres.Complement),
-            new SqlParameter("@cp", apres.CodePostal), new SqlParameter("@ville", apres.Ville), new SqlParameter("@courriel", apres.Courriel),
+            new SqlParameter("@adresse", (object?)Dq(apres.Adresse) ?? DBNull.Value), new SqlParameter("@complement", (object?)Dq(apres.Complement) ?? DBNull.Value),
+            new SqlParameter("@cp", (object?)Dq(apres.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Dq(apres.Ville) ?? DBNull.Value),
+            new SqlParameter("@courriel", (object?)Dq(apres.Courriel) ?? DBNull.Value),
             new SqlParameter("@mandataire", (object?)apres.IdMandataire ?? DBNull.Value), new SqlParameter("@id", n));
         return IssueGeste.Ecrit($"Tiers payeur {apres.Abrege} enregistré.", [id],
             new TraceGeste("client", $"le tiers payeur {apres.Abrege}", id, "a modifie", avant with { IdMandataire = null }, apres with { IdMandataire = null }));

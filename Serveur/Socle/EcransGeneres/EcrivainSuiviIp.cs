@@ -8,7 +8,7 @@ using static RigV3.Serveur.Socle.EcransGeneres.LecteurSuiviIp;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Suivi des preventions » (PROC_IPSUIVI) : « Valider » sur la fiche d'UNE injonction de payer (Id = l'instance IP, la cle de
+/// « Suivi des injonctions de payer » (PROC_IPSUIVI ; « Modification et suivi des injonctions de payer » dans RIG v2, PROCESSUS_ET_FONCTIONALITE) : « Valider » sur la fiche d'UNE injonction de payer (Id = l'instance IP, la cle de
 /// LecteurSuiviIp.cs) enregistre la date saisie -- desistement, signification (et « à personne »), certificat de non-opposition,
 /// opposition, reception de la LRAR, provision -- ou le 2e executoire, comme RIG v2 : l'evenement attendu SURVIENT (ou EXPIRE hors
 /// delai), l'evenement suivant est cree, l'opposition est enrolee au fond ou une OP de caducite ouverte, les editions partent en
@@ -121,10 +121,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal sealed class EcrivainSuiviIp : IEcrivainEcran
 {
     public string Procedure => "PROC_IPSUIVI";
-    public string Ecran => "Suivi des préventions";
+    public string Ecran => "Suivi des injonctions de payer";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
-    /// <summary>« Date incorrect » : l'erreur de la date de desistement (OPE_IPSUIVI.cs:1766), au mot pres.</summary>
+    /// <summary>« Date incorrect » : l'erreur de la date de desistement (OPE_IPSUIVI.cs:1782), au mot pres.</summary>
     internal const string DateIncorrecte = "Date incorrect";
 
     /// <summary>L'alerte de Remplir_IP sans evenement futur (OPE_IPSUIVI.cs:1031), au mot pres.</summary>
@@ -1116,7 +1116,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// (« Fichier introuvable ou corrompu », CreateVidigedIndex), pas un PDF (RIG v2 le convertit, GetFichierPDF ; les 467 documents marques
     /// OCR de RIG_DEV sont des PDF, lu le 03/12/2026), ou deja en attente d'archivage.
     /// </summary>
-    private static async Task<(DocumentScanne? Document, string? Refus)> DocumentScanneAsync(GesteEnCours geste, string saisi, CancellationToken ct)
+    internal static async Task<(DocumentScanne? Document, string? Refus)> DocumentScanneAsync(GesteEnCours geste, string saisi, CancellationToken ct)
     {
         if (!int.TryParse(saisi, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return (null, $"« {saisi} » n'est pas un n° de document océrisé (un nombre).");
@@ -1179,7 +1179,35 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             new SqlParameter("@nature", piece.Nature ?? "ISCAN"), new SqlParameter("@type", (object?)piece.TypeDeposant ?? DBNull.Value),
             new SqlParameter("@nom", piece.TypeDeposant == "AUTRE" && piece.NomDeposant is { } nd ? nd : DBNull.Value), new SqlParameter("@e", idEve));
 
-        // Le PDF en GED, dans une archive ZIP comme GedRig.ZipFile.
+        // Le PDF en GED et la ligne d'attente du batch.
+        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
+                                                  new SqlParameter("@e", idEve)) as string ?? "";
+        var commentaire = $"Ientite : {role} - Evt : {source} - Libelle : {role} - Evènement sur l'instance : {codeEve} - "
+                        + $"{date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}{(piece.Libelle is { } l ? $" - {l}" : "")}";
+        var (numeroGed, idAttente) = await PoserEnAttenteAsync(geste, doc, "VITOC_NUM_SOURCE_EVENEMENT", source, commentaire, ct);
+
+        // L'edition de la piece, non imprimee.
+        var libelle = $"{doc.NomFichier} {(doc.Creation is { } c ? c.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")}".Trim();
+        await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
+            idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
+            {
+                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
+                ["DMNED_LES_NUMEROS"] = role,
+            });
+        return $"pièce scannée n° {doc.Id} rattachée à l'événement {codeEve}, en attente d'archivage différé{(doc.Ocr ? "" : " sans OCR")} (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
+    }
+
+    /// <summary>
+    /// Le PDF du document scanne <paramref name="doc"/> en GED (GedRig.CreateGedRig : le fichier dans une archive ZIP, Divers\GedRig.cs:173-225),
+    /// reference « DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION » pour ne pas etre nettoye, puis sa ligne d'attente VIDIGED_INDEX_TMP_OCR
+    /// (VidigedTmpOCR.CreateVidigedTmpOCRFromEvenement / FromDecision, JUDICIAIRE\VidigedTmpOCR.cs:30-121) : document, GED, numero source de
+    /// l'objet qui porte la piece (<paramref name="colonneSource"/> : VITOC_NUM_SOURCE_EVENEMENT ou VITOC_NUM_SOURCE_DECISION), OCR, pages
+    /// blanches, cle « ||||| », commentaire tronque a la colonne (VerifieLongueurMax(true)). Rend le numero GED et la ligne d'attente.
+    /// Partage par le suivi des IP (evenement) et la decision neuve d'une instance (EtapesInstanceV2, lot 60 du plan-0b5d53ce).
+    /// </summary>
+    internal static async Task<(string NumeroGed, int IdAttente)> PoserEnAttenteAsync(GesteEnCours geste, DocumentScanne doc, string colonneSource,
+        string source, string commentaire, CancellationToken ct)
+    {
         var nomFichier = string.Concat((doc.NomFichier.Length > 0 ? doc.NomFichier : $"document{doc.Id}").Split(Path.GetInvalidFileNameChars()));
         if (!nomFichier.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) nomFichier += ".pdf";
         byte[] archive;
@@ -1198,12 +1226,6 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
             ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);
-
-        // La ligne d'attente du batch.
-        var source = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_NUMERO_SOURCE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
-                                                  new SqlParameter("@e", idEve)) as string ?? "";
-        var commentaire = $"Ientite : {role} - Evt : {source} - Libelle : {role} - Evènement sur l'instance : {codeEve} - "
-                        + $"{date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}{(piece.Libelle is { } l ? $" - {l}" : "")}";
         // VerifieLongueurMax(true) : tronque a la longueur de la colonne (en caracteres ; -1 = max).
         if (await RelancesRsurv.Scalaire(geste, """
                 SELECT CASE WHEN TYPE_NAME(system_type_id) LIKE 'n%' AND max_length > 0 THEN max_length / 2 ELSE max_length END
@@ -1211,22 +1233,19 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                 """, ct) is { } longueur and not DBNull
             && Convert.ToInt32(longueur, CultureInfo.InvariantCulture) is > 0 and var max && commentaire.Length > max)
             commentaire = commentaire[..max];
-        var idAttente = await geste.InsererAsync("v2.VIDIGED_INDEX_TMP_OCR", "VITOC_ID_VITOC", new Dictionary<string, object?>
+        var ligne = new Dictionary<string, object?>
         {
             ["VITOC_DATE_CREATION"] = geste.Maintenant, ["VITOC_ID_DOC_OCR"] = doc.Id, ["VITOC_NUM_DOCUMENT_GED_RIG"] = numeroGed,
-            ["VITOC_NUM_SOURCE_EVENEMENT"] = source, ["VITOC_OCR"] = doc.Ocr, ["VITOC_PAGES_BLANCHES"] = doc.PagesBlanches,
+            [colonneSource] = source, ["VITOC_OCR"] = doc.Ocr, ["VITOC_PAGES_BLANCHES"] = doc.PagesBlanches,
             ["VITOC_IENTITE_KEY"] = "|||||", ["VITOC_COMMENTAIRE"] = commentaire,
-        }, ct);
-
-        // L'edition de la piece, non imprimee.
-        var libelle = $"{doc.NomFichier} {(doc.Creation is { } c ? c.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")}".Trim();
-        await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
-            idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
-            {
-                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
-                ["DMNED_LES_NUMEROS"] = role,
-            });
-        return $"pièce scannée n° {doc.Id} rattachée à l'événement {codeEve}, en attente d'archivage différé{(doc.Ocr ? "" : " sans OCR")} (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
+        };
+        // fix-ok: cause mesuree (lot 60 du plan-0b5d53ce, 15/12/2026, copie de dev) -- l'insertion comptait sur le DEFAULT 0 de RIG_DEV
+        // (DF_VITOC_IS_ERREUR_CRITIQUE), que la copie de dev ne porte pas : « Cannot insert the value NULL into column VITOC_IS_ERREUR_CRITIQUE ».
+        // RIG v2 l'ecrit lui-meme a faux (VIDIGED_INDEX_TMP_OCR.cs:184-185, champ de l'insertion) : la V3 aussi.
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.VIDIGED_INDEX_TMP_OCR", ct)).Contains("VITOC_IS_ERREUR_CRITIQUE"))
+            ligne["VITOC_IS_ERREUR_CRITIQUE"] = false;
+        var idAttente = await geste.InsererAsync("v2.VIDIGED_INDEX_TMP_OCR", "VITOC_ID_VITOC", ligne, ct);
+        return (numeroGed, idAttente);
     }
 
     /// <summary>L'evenement attendu <paramref name="code"/> de l'instance SURVIENT a <paramref name="date"/> (PasserEnSurvenuEveProFutur,

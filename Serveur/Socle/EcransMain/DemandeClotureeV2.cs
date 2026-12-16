@@ -9,9 +9,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// codeProcessus, cnx).Cloturer(eEtatDemande.Validee, cnx) (Outils\DLL\RigMetier\Demande\Demande.cs:546, :725-760) -- numérotée dans
 /// la série DMD (Demande.cs:493), sans affaire (une affaire seulement quand l'écran la donne : PROC_ENCAISS.cs:177), état « V », plus
 /// en cours. Les gestes de la banque (OPE_BANQIDENTITE.cs:63/:73), du client (PROC_FCLIENT.cs:72-74), de l'encaissement
-/// (PROC_ENCAISS.cs:173-177, :190) et de la comptabilisation (OPE_COMPTABILISATION.cs:316-337) l'écrivent ainsi. L'auteur : le nom de
-/// l'agent (DMND_NOM_UTILISATEUR), comme CreationV2.CreerDemandeAsync. Plan « RIG v3 complet, mesuré par le banc du parcours complet »,
-/// lot 12 (28/11/2026).
+/// (PROC_ENCAISS.cs:173-177, :190) et de la comptabilisation (OPE_COMPTABILISATION.cs:316-337) l'écrivent ainsi. L'auteur
+/// (DMND_NOM_UTILISATEUR) : « POSTE/login » comme RIG v2 (Demande.MajUtilisateur, Demande.cs:608 et :618 ; Appelant.AuteurV2, lot 54 du
+/// plan-0b5d53ce : le nom affiché « Prénom Nom » qu'il portait avant n'est pas ce que RIG v2 écrit). Plan « RIG v3 complet, mesuré par le
+/// banc du parcours complet », lot 12 (28/11/2026).
 /// </summary>
 internal static class DemandeClotureeV2
 {
@@ -31,22 +32,26 @@ internal static class DemandeClotureeV2
     /// :594-609), puis l'arrivée AUT numérotée ARRD, la catégorie du processus et la ligne du rapport général close à « V » (Cloturer,
     /// :738-752) par CreationV2.EnregistrerDemandeAsync. Sa date de validation est celle de sa création : le déclencheur
     /// T_DEMANDE_VALIDATION_INS de RIG v2 (DEMANDE.sql:219-233) la pose à GETDATE() sur une demande insérée à « V ». Un refus d'une
-    /// numérotation est rendu tel quel (rien n'est écrit : la transaction du geste est annulée).</summary>
+    /// numérotation est rendu tel quel (rien n'est écrit : la transaction du geste est annulée).
+    /// <paramref name="etat"/> : l'état où le moteur de RIG v2 la clôture (Demande.Cloturer(etat), Demande.cs:749-775 : plus en cours, ligne du
+    /// rapport close à cet état) -- « V » le plus souvent ; « Q » (qualifiée) pour la fiche client, que PROC_FCLIENT crée par CreateDemande
+    /// (état Q, Demande.cs:499) et que le moteur clôture dans son état (Processus.moteur.cs:470, :1217 ; RIG_DEV : 9 GCLIENT sur 9 à Q). Seule
+    /// une demande « V » a une date de validation (le déclencheur T_DEMANDE_VALIDATION_INS ne vise que « V »). Lot 54 du plan-0b5d53ce.</summary>
     internal static async Task<(Ecrite? Demande, string? Refus)> EcrireAsync(GesteEnCours geste, string codeProcessus, string nom, int? idAffaire,
-                                                                              CancellationToken ct)
+                                                                              CancellationToken ct, string etat = "V")
     {
         var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
         if (numero is null) return (null, refus);
         var valeurs = new Dictionary<string, object?>
         {
-            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = "V", ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
-            ["DMND_DATE_VALIDATION"] = geste.Maintenant, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.NomAffiche, ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom,
-            ["DMND_ID_AFFRE"] = idAffaire,
+            ["DMND_NUM_DEMANDE"] = numero, ["DMND_ETAT_DEMANDE"] = etat, ["DMND_CODE_PROSS"] = codeProcessus, ["DMND_DATE_CREATION"] = geste.Maintenant,
+            ["DMND_DATE_VALIDATION"] = etat == "V" ? geste.Maintenant : null, ["DMND_EN_COURS"] = false, ["DMND_NOM_UTILISATEUR"] = geste.Agent.AuteurV2,
+            ["DMND_NOM"] = nom.Length > 255 ? nom[..255] : nom, ["DMND_ID_AFFRE"] = idAffaire,
         };
         if (await ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_UTLST", ct) && await UtilisateurV2Async(geste, ct) is { } utilisateur)
             valeurs["DMND_ID_UTLST"] = utilisateur;
         var id = await CreationV2.InsererAsync(geste, "v2.DEMANDE", "DMND_ID_DMND", valeurs, ct);
-        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, codeProcessus, "V", ct);
+        var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, codeProcessus, etat, ct);
         if (refusArrivee is not null) return (null, refusArrivee);
         return (new Ecrite(id, numero), null);
     }

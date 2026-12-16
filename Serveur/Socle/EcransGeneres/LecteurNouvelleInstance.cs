@@ -34,9 +34,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// FICHE (IFicheEcran) : « Corriger l'instance » (les onze champs que OPE_CORRECT_INSTANCE relie, OPE_CORRECT_INSTANCE.cs:33-43 ; un code
 /// se lit « code · libellé », il se corrige par son code seul),
-/// aux titres de son Designer), puis les sous-listes que PROC_XAFF.SetPhase charge (PROC_XAFF.cs:76-155) : parties, appels,
-/// decisions, evenements survenus, futurs ET expires ensemble (:152-153). Non lus : le calendrier de procedure et le chef de
-/// demande.
+/// aux titres de son Designer), puis les sous-listes que PROC_XAFF.SetPhase charge (PROC_XAFF.cs:76-155), lues et saisissables par
+/// EtapesInstanceV2 (lot 42 du plan-0b5d53ce, 09/12/2026) : parties, appels d'affaire, decision judiciaire, chef de demande, calendrier
+/// de procedure, evenements survenus, futurs et expires.
 /// </summary>
 internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
 {
@@ -46,8 +46,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     internal const string CritereRole = "Numéro de rôle", CritereNom = "Nom courant";
 
     /// <summary>Les sections et champs de la fiche, aux titres du descripteur (Ouvrir.cs) et du Designer de RIG v2.</summary>
-    internal const string SectionInstance = "Corriger l'instance", SectionParties = "Parties", SectionAppels = "Appels de l'affaire",
-                          SectionDecisions = "Décisions judiciaires", SectionEvenements = "Événements";
+    internal const string SectionInstance = "Corriger l'instance";
 
     internal const string ChampRole = "Numéro de rôle", ChampCodeAffaire = "Code affaire", ChampNature = "Nature de l'affaire",
                           ChampNatureParticuliere = "Nature particulière de l'affaire", ChampActe = "Acte de saisine",
@@ -198,84 +197,14 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
         if (await LireInstanceAsync(baseGreffe, null, n, ct) is not { } i) return null;
         var verrou = await VerrouDemandeV2.MotifAsync(baseGreffe, null, "Instance", VerrouDemandeV2.SequenceurInstance, id, ct);
         var champs = i.Valeurs.Select(v => new ChampFiche(v.Key, v.Value) { Modifiable = verrou is null && Modifiables.Contains(v.Key) }).ToArray();
+        // Les sous-listes que PROC_XAFF.SetPhase charge, saisissables (lot 42 du plan-0b5d53ce) : EtapesInstanceV2.SectionsAsync.
+        var etapes = await EtapesInstanceV2.SectionsAsync(baseGreffe, new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, i.CodeAffaireBrut, Xaff: true),
+                                                          maintenant, verrou is null, ct);
         return new FicheEcran(Procedure, id, i.NomCourant.Length > 0 ? i.NomCourant : $"Instance n° {i.Role}",
-            [new SectionFiche(SectionInstance, champs), await PartiesAsync(baseGreffe, n, ct), await AppelsAsync(baseGreffe, n, ct),
-             await DecisionsAsync(baseGreffe, n, ct), await EvenementsAsync(baseGreffe, n, ct)])
+            [new SectionFiche(SectionInstance, champs), .. etapes])
         {
             LectureSeule = verrou is not null,
             Motif = verrou,
         };
-    }
-
-    private static async Task<string[][]> LignesAsync(SqlConnection cn, string sql, int id, Func<SqlDataReader, string[]> ligne, CancellationToken ct)
-    {
-        var lignes = new List<string[]>();
-        await using var r = await LectureV2.LireAsync(cn, sql, ct, new SqlParameter("@id", id));
-        while (await r.ReadAsync(ct)) lignes.Add(ligne(r));
-        return [.. lignes];
-    }
-
-    // PARTIES : demandeurs PRT_QUALIF_PARTIE 'D%' (D, DOIP), defendeurs 'F%', intervenants 'I%' (Partie.cs:823-842), par ordre ;
-    // la civilite devant la designation sauf PM et ND (FormRechercheInstance.cs:318-333).
-    private static async Task<SectionFiche> PartiesAsync(SqlConnection cn, int id, CancellationToken ct)
-    {
-        var toutes = await LignesAsync(cn, """
-            SELECT LEFT(p.PRT_QUALIF_PARTIE, 1) AS Qualite, p.PRT_CIVILITE, p.PRT_DESIGNATION, p.PRT_NOM, p.PRT_SIREN
-            FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @id ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
-            """, id, r =>
-        {
-            var civilite = FormeLigne.Texte(r, "PRT_CIVILITE");
-            var designation = FormeLigne.Texte(r, "PRT_DESIGNATION") is { Length: > 0 } d ? d : FormeLigne.Texte(r, "PRT_NOM");
-            return [FormeLigne.Texte(r, "Qualite"), civilite is "" or "PM" or "ND" ? designation : $"{civilite} {designation}",
-                    FormeLigne.Siren(FormeLigne.Texte(r, "PRT_SIREN"))];
-        }, ct);
-        ChampFiche Liste(string libelle, string qualite) => new(libelle, "")
-        {
-            Colonnes = ["Désignation", "SIREN"], Lignes = [.. toutes.Where(l => l[0] == qualite).Select(l => l[1..])],
-        };
-        return new SectionFiche(SectionParties, [Liste("Demandeurs", "D"), Liste("Défendeurs", "F"), Liste("Intervenants", "I")]);
-    }
-
-    // APPELS : par date d'audience (Instance.ListeAppelAffaire, Instance.cs:1900-1915).
-    private static async Task<SectionFiche> AppelsAsync(SqlConnection cn, int id, CancellationToken ct)
-        => new(SectionAppels,
-        [
-            new("Appels de l'affaire", "")
-            {
-                Colonnes = ["Date d'audience", "Heure"],
-                Lignes = await LignesAsync(cn, """
-                    SELECT a.AUDNC_DATE, a.AUDNC_HEURE
-                    FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-                    WHERE aa.APPAF_ID_INSTN = @id ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, aa.APPAF_NUM_ORDRE
-                    """, id, r => [FormeLigne.Date(FormeLigne.DateDe(r, "AUDNC_DATE")), FormeLigne.Texte(r, "AUDNC_HEURE")], ct),
-            },
-        ]);
-
-    // DECISIONS : date rendue, sinon prevue, et type (FormRechercheInstance.cs:336-337).
-    private static async Task<SectionFiche> DecisionsAsync(SqlConnection cn, int id, CancellationToken ct)
-        => new(SectionDecisions,
-        [
-            new("Décisions judiciaires", "")
-            {
-                Colonnes = ["Date", "Type de décision"],
-                Lignes = await LignesAsync(cn, """
-                    SELECT ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Quand, d.DCJDC_TYPE_DECISION
-                    FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
-                    """, id, r => [FormeLigne.Date(FormeLigne.DateDe(r, "Quand")), FormeLigne.Texte(r, "DCJDC_TYPE_DECISION")], ct),
-            },
-        ]);
-
-    // EVENEMENTS : survenus ; futurs ET expires dans la meme liste (PROC_XAFF.cs:152-153).
-    private static async Task<SectionFiche> EvenementsAsync(SqlConnection cn, int id, CancellationToken ct)
-    {
-        var tous = await LignesAsync(cn, """
-            SELECT e.EVNPR_SURVENU, e.EVNPR_DATE, e.EVNPR_CODE_EVE_PRO
-            FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_INSTN = @id ORDER BY e.EVNPR_NUM_ORDRE, e.EVNPR_ID_EVNPR
-            """, id, r => [r["EVNPR_SURVENU"] is true ? "1" : "0", FormeLigne.Date(FormeLigne.DateDe(r, "EVNPR_DATE")), FormeLigne.Texte(r, "EVNPR_CODE_EVE_PRO")], ct);
-        return new SectionFiche(SectionEvenements,
-        [
-            new("Événements survenus", "") { Colonnes = ["Date", "Événement"], Lignes = [.. tous.Where(e => e[0] == "1").Select(e => e[1..])] },
-            new("Événements futurs et expirés", "") { Colonnes = ["Date", "Événement"], Lignes = [.. tous.Where(e => e[0] == "0").Select(e => e[1..])] },
-        ]);
     }
 }

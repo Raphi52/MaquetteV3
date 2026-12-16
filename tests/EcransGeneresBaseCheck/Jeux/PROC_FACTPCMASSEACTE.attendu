@@ -1,0 +1,4 @@
+# Les demandes « FACTURE du Cmpt N° <compte> » de la saisie rapide (frmFactPCEnMasse m_NouvelleFactTotal :1061), les plus récentes d'abord ; une
+# ligne par demande et sa facture. Écartées : les factures sans demande de PROC_PCORDTRESOR.sql (24-PCM-002, 003, 005, 006).
+FACTURE du Cmpt N° 26RJ7404 | facture 24-PCM-004 · 40,00 € TTC · TPG · le {J-20} | Factures PC | Validee | [0]
+FACTURE du Cmpt N° 26RJ7401 | facture 24-PCM-001 · 100,00 € TTC · TPG · le {J-40} | Factures PC | Validee | [0]

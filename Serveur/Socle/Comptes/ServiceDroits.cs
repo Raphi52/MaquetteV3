@@ -24,6 +24,18 @@ public sealed record Appelant(int Id, string CompteWindows, string NomAffiche, b
     /// </summary>
     public bool Voit(bool reserveAmitel, bool reserveAdministrateur)
         => EstAdministrateur || (EstAmitel ? !reserveAdministrateur : !reserveAmitel && !reserveAdministrateur);
+
+    /// <summary>Le poste de l'agent, tel que son application l'envoie (<see cref="RoutesIdentite.EnTetePoste"/>) ; null sans lui
+    /// (un banc, un automate du serveur).</summary>
+    public string? Poste { get; init; }
+
+    /// <summary>
+    /// L'auteur d'une demande tel que RIG v2 l'ecrit dans DMND_NOM_UTILISATEUR : « POSTE/login »
+    /// (Demande.MajUtilisateur : AmiEnvironment.MachineName + "/" + AmiEnvironment.UserName, Demande.cs:608 et :618 ; RIG_DEV :
+    /// « PCALASSEUR/alasseur »). Sans poste connu : « RIG v3/login », le poste que la ligne du rapport general porte deja
+    /// (CreationV2.EnregistrerDemandeAsync, LRPGN_SERVEUR_APPLI). Lot 54 du plan-0b5d53ce (12/12/2026).
+    /// </summary>
+    public string AuteurV2 => $"{(string.IsNullOrWhiteSpace(Poste) ? "RIG v3" : Poste.Trim())}/{CompteWindows}";
 }
 
 /// <summary>
@@ -123,10 +135,18 @@ public sealed class ServiceDroits(ServiceIdentite identites, CatalogueGreffes ca
             await using var lecteur = await cmd.ExecuteReaderAsync(ct);
             if (await lecteur.ReadAsync(ct))
                 appelant = new Appelant(lecteur.GetInt32(0), agent.CompteWindows, agent.NomAffiche,
-                    lecteur.GetBoolean(1), lecteur.GetBoolean(2), lecteur.GetInt32(3) == 1);
+                    lecteur.GetBoolean(1), lecteur.GetBoolean(2), lecteur.GetInt32(3) == 1) { Poste = PosteDe(contexte) };
         }
         contexte.Items[CleAppelant] = appelant;
         return appelant;
+    }
+
+    /// <summary>Le poste envoye par l'application (<see cref="RoutesIdentite.EnTetePoste"/>) : un nom de machine, lettres, chiffres,
+    /// tiret, point ou soulignement, 63 caracteres au plus (DMND_NOM_UTILISATEUR en garde 255) ; null sinon.</summary>
+    private static string? PosteDe(HttpContext contexte)
+    {
+        var poste = contexte.Request.Headers[RoutesIdentite.EnTetePoste].ToString().Trim();
+        return poste.Length is > 0 and <= 63 && poste.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_') ? poste : null;
     }
 
     /// <summary>

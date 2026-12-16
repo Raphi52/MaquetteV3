@@ -29,11 +29,12 @@
 import { useState } from 'react'
 import { appeler } from '../../pont'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
+import { lireLignes } from './ListeEditable'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSections, envoyerGeste, erreursDeChamps, manquantes, obligatoire,
-  partiesDe, refus, saisissable, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
+  Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps,
+  partiesDe, refus, saisissable, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
   type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, SaisieParLot } from './SaisieParLot'
@@ -55,7 +56,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const etape = etapes[courante]
 
   // Une etape est en erreur quand l'un de ses champs l'est, ou elle-meme (obligatoire, rien de rempli).
-  const enErreur = (titre: string, e: Erreurs) => Object.keys(e).some((cle) => cle === titre || cle.startsWith(`${titre} › `))
+  const enErreur = sectionEnErreur
   // Les erreurs posees, et la saisie menee a la premiere etape fautive (l'agent sur son premier champ : useErreurs).
   const montrer = (e: Erreurs) => {
     rouges.poser(e)
@@ -73,14 +74,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const decisionPrise = (v: Saisies) =>
     (v[cleChamp('Réclamation ou refus', 'Décision')] ?? '').trim() !== '' || (v[cleChamp('Notification CFEC', 'Décision')] ?? '') === 'Refuser'
   // Les controles avant l'envoi d'un jeu de valeurs : les saisies (« Créer »), ou les saisies plus ce que l'ecrivain propose (« Vérifier »).
-  const controlerAvec = (v: Saisies): Erreurs => {
-    const decision = decisionPrise(v)
-    const e: Record<string, string> = {
-      ...controlerSections(etapes, (s, c) => ({ valeur: v[cleChamp(s.titre, c.libelle)] ?? '', saisie: true }), !decision),
-    }
-    if (!decision) for (const titre of manquantes(etapes, v)) if (!enErreur(titre, e)) e[titre] = obligatoire(titre)
-    return e
-  }
+  const controlerAvec = (v: Saisies): Erreurs => controlerSaisies(etapes, v, !decisionPrise(v))
   const controler = (): Erreurs => controlerAvec(saisies)
   const remplies = () => Object.fromEntries(Object.entries(saisies).filter(([, v]) => v.trim() !== ''))
   const bloque = (prefixe = ''): boolean => {
@@ -217,6 +211,22 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   )
 }
 
+/** La valeur d'une saisie telle que le recapitulatif la montre : une liste editable (un tableau JSON d'objets, ListeEditable.tsx -- le
+ *  tableau des editions du DCA, lot 47 du plan-0b5d53ce) une ligne par objet, ses colonnes visibles (leurs titres, avec une majuscule ;
+ *  les cles techniques « id », « code », « propose » sont en minuscules) jointes par « · » ; toute autre valeur telle quelle. */
+function valeurLisible(valeur: string) {
+  if (!valeur.trimStart().startsWith('[')) return valeur
+  const lignes = lireLignes(valeur)
+  if (lignes.length === 0) return valeur
+  return (
+    <ul className="rig-eg-recap__lignes">
+      {lignes.map((l, i) => (
+        <li key={i}>{Object.entries(l).filter(([k]) => k.charAt(0) !== k.charAt(0).toLowerCase()).map(([, v]) => v).join(' · ')}</li>
+      ))}
+    </ul>
+  )
+}
+
 /** Le recapitulatif d'une saisie creee, en lecture seule (RIG v2 la montre ainsi apres la validation) : ce qui a ete saisi, etape par
  *  etape, le message de l'ecrivain et le tableau des editions mises dans la file (document, destinataire, file, etat). */
 function Recapitulatif({ recap, nouvelle }: { recap: { saisies: Saisies; message: string; editions: EditionGesteVue[] }; nouvelle: () => void }) {
@@ -227,7 +237,7 @@ function Recapitulatif({ recap, nouvelle }: { recap: { saisies: Saisies; message
       <p className="rig-eg-recap__message">{recap.message}</p>
       <dl className="rig-eg-recap__saisies">
         {saisies.map(([cle, valeur]) => (
-          <div key={cle} className="rig-eg-recap__saisie"><dt>{cle}</dt><dd>{valeur}</dd></div>
+          <div key={cle} className="rig-eg-recap__saisie"><dt>{cle}</dt><dd>{valeurLisible(valeur)}</dd></div>
         ))}
       </dl>
       {/* Le tableau des editions et le document produit (TableauEditionsGeste.tsx, partage avec la File). */}

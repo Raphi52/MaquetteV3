@@ -23,22 +23,22 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
     [
         new DescripteurEcran
         {
-            Code = "PROC_REDA_MASSE", Titre = "Redaction en masse", Sujet = "décisions judiciaires",
+            Code = "PROC_REDA_MASSE", Titre = "Rédaction en masse", Sujet = "décisions judiciaires",
             // Forme Audience (lot 10, plan-676a4b19) : RIG v2 lance la rédaction en masse depuis le retour d'UNE audience, avec ses
             // décisions (OPE_INFORMATIONS_AUDIENCE.GetDJForRedaMasse, PROC_RETAUD, :586-608 ; proc_reda_masse.md, Détail OPE). Lecteur et
             // geste : Serveur/Socle/EcransGeneres/LecteurRedactionEnMasse.cs, EcrivainRedactionEnMasse.cs (la validation greffe : la
-            // minute, sa libération, l'événement de procédure ; le délibéré et le prononcé) ; la génération Word, l'impression de la
-            // minute et les dépens (moteur REDA, un message batch de RIG v2) ne sont pas repris.
+            // minute, sa libération, l'événement de procédure ; le délibéré et le prononcé ; la génération Word, un message « REDA » pour
+            // le moteur de RIG v2, lot 50 du plan-0b5d53ce) ; l'impression de la minute et les dépens ne sont pas repris (nommés au chef).
             // Les dates de délibéré et de prononcé : les colonnes boutons de la grille (FormAppelAffaire, :585-639), saisies ici pour les
             // décisions cochées (lot 10 du plan-0b5d53ce) ; la recherche ne lit que la date de l'audience et la chambre.
             Forme = FormeEcran.Audience,
-            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Date("Date de délibéré"), Champ.Date("Date de prononcé")],
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Date("Date de délibéré"), Champ.Date("Date de prononcé"), "Modèle de document"],
             Recherche = "Rechercher une décision, un numéro de rôle, une partie…",
             Criteres = ["Date de l'audience", "Chambre"],
             Valider = "Valider au greffe",
             // La case « Validation greffe » de la grille (OPE_LISTE_DJ_REDA_MASSE.cs:120-123) ; une ligne dont seuls les appels changent
-            // (« ToSave », GetDecisionsATraiter :1188-1196).
-            Gestes = ["Valider au greffe", "Enregistrer délibéré et prononcé"],
+            // (« ToSave », GetDecisionsATraiter :1188-1196) ; la case « Génération décision » (:863-866), un message REDA (lot 50).
+            Gestes = ["Valider au greffe", "Enregistrer délibéré et prononcé", "Générer la décision"],
             Rang = 2,
             Etats = EtatsEcran.Trois("À générer", "Brouillon ou révision", "Minute validée"), // États de rédaction 0, 1-2, 3 (:853-875).
             Groupes = ["Jugements", "Ordonnances"],
@@ -48,7 +48,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
                     "Date de délibéré", "Date de prononcé"),
                 Marche("Modèle", "Le modèle du document de la décision est obligatoire pour la valider.", true,
                     "Modèle de document"),
-                Marche("Génération", "Génère le document à partir du modèle, pour une décision encore à générer. Une décision déjà générée ne se régénère pas. La génération se fait dans RIG v2.", true,
+                Marche("Génération", "« Générer la décision » demande le document Word au moteur de rédaction de RIG v2, pour une décision encore à générer, avec le modèle du type de décision ou celui saisi. Une décision déjà générée ne se régénère pas. Une fois le document produit, la décision passe en brouillon ou se valide.", true,
                     "Génération de la décision"),
                 Marche("Validation greffe", "Attribue le numéro de minute d'une décision en brouillon ou en révision, puis la passe « projet révisé à rendre ». Un échec est signalé ; les autres décisions continuent.", true,
                     "Numéro de minute"),
@@ -113,7 +113,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_SIGNJUD", Titre = "Signature electronique", Sujet = "décisions à signer",
+            Code = "PROC_SIGNJUD", Titre = "Signature électronique", Sujet = "décisions à signer",
             // Les deux onglets de RIG v2 (juge, greffier) en deux groupes, aux états Oodrive (proc_signjud.md, Détail OPE). Lecteur et
             // gestes : LecteurSignatureElectronique.cs, EcrivainSignatureElectronique.cs (lot 10) -- Oodrive et CertSign ne sont jamais
             // appelés : leur partie est simulée et le dit, l'état de RIG v2 est écrit.
@@ -162,7 +162,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_ORDOSIGN", Titre = "Ordonnances a signer", Sujet = "ordonnances à signer",
+            Code = "PROC_ORDOSIGN", Titre = "Ordonnances à signer", Sujet = "ordonnances à signer",
             // Les cases de la recherche de RIG v2 (OPE_RECHERCHE.Designer.cs, MetierTitre), une par groupe ; « Signer la sélection »
             // rend les décisions cochées à la date du jour et attribue leur minute (OPE_LISTE_ORDONNANCES.cs, proc_ordosign.md Détail
             // OPE). Lecteur et geste : LecteurOrdonnancesASigner.cs, EcrivainOrdonnancesASigner.cs (lot 10) ; les éditions et courriels de
@@ -172,7 +172,10 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             Criteres = ["Type ordonnance", "N° rôle d'une ordonnance à rééditer"],
             // La colonne LRAR de RIG v2 (OPE_LISTE_ORDONNANCES.cs:1608-1611, :2692-2696 ; lot 10 du plan-0b5d53ce) : cochée, la signature
             // prend l'événement « <code>LR » du type ; elle ne vaut que pour les affaires IPCADSO, IPCAD, IPNAVSO des cases OP.
-            Parametres = [Champ.Case("LRAR")],
+            // « Destinataires retirés » : les destinataires institutionnels (un huissier, la préfecture : leur code) que l'agent décoche au
+            // tableau des éditions de RIG v2 (PROC_TABLEAU_LOT_2) après la signature ; leurs lignes ne sont pas posées, leur numéro d'ordre
+            // reste un trou comme dans RIG_DEV (lot 50 du plan-0b5d53ce : D2607601113, 222-223 et 226-227 retirés).
+            Parametres = [Champ.Case("LRAR"), "Destinataires retirés"],
             Valider = "Signer la sélection",
             // « Rééditer la sélection » (2e passage du lot 10) : les ordonnances signées que le critère « N° rôle d'une ordonnance à
             // rééditer » liste (_ChargerInstanceDejaSigne, OPE_LISTE_ORDONNANCES.cs:807-860), rejouées sans changer date ni minute.
@@ -210,7 +213,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
 
         new DescripteurEcran
         {
-            Code = "PROC_EDT_DIFF", Titre = "Editions differees", Sujet = "lots d'éditions",
+            Code = "PROC_EDT_DIFF", Titre = "Éditions différées", Sujet = "lots d'éditions",
             // fix-ok: constate par le chef du plan sur 8bc0a99 (27/11/2026) -- les descripteurs du lot 10 omettaient des fonctions de RIG v2 :
             // le detail d'un lot ici, les volets Préventions et Mesures des courriers, l'ajout et la suppression d'un destinataire divers.
             // Une ligne par lot d'éditions différées ouvert (MetierEdtDiff.GetLotEdtActifs, :19-24) et, dans « Documents des lots », le
@@ -224,8 +227,10 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             Parametres = ["Imprimante"],
             Valider = "Clôturer le lot",
             // Le bouton VALIDER relibellé « Clôturer » (OPE_EDT_DIFF_LOT.cs:26-27) ; la case « Ne pas imprimer » de la grille, cochée ou
-            // décochée puis TRAITER (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) ; la liste des imprimantes de la synthèse.
-            Gestes = ["Clôturer le lot", "Ne pas imprimer", "Remettre à l'impression", "Choisir l'imprimante"],
+            // décochée puis TRAITER (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) ; la liste des imprimantes de la synthèse ; le bouton
+            // « Visualiser » d'un document (DataGridViewListeLot._ColVoirDocuments_ButtonClick, :142-147 ; lot 50 du plan-0b5d53ce) : il
+            // n'écrit rien, le document s'ouvre depuis le tableau des éditions du geste.
+            Gestes = ["Clôturer le lot", "Ne pas imprimer", "Remettre à l'impression", "Choisir l'imprimante", "Visualiser"],
             Rang = 2,
             // Un document barré reste dans son lot ouvert et se rétablit (OPE_LISTE_LOT._TraiterEditionsCochees, :53-78) : « Ne pas
             // imprimer » est donc EnCours, cochable, et non un état figé (commun.tsx:78) qui ôterait sa case à l'écran.

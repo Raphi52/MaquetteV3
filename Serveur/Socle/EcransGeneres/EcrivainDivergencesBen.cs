@@ -21,7 +21,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   DIVER_COMMENTAIRES_MOTIF le commentaire (OPE_TERMINER.cs:41) ; puis la demande du signalement, TERMINEE (ETP_TERMINER.cs:71-75) :
 ///   une demande DBEN « Divergence sur le dossier <numero> déclarer par <demandeur> » (le nom de PROC_DBEN.cs:705, au mot pres), sur le
 ///   dossier, etat T. La divergence quitte la liste (le lecteur ne lit que DIVER_STATUS = 0).
-/// CONTROLES, dans l'ordre, avant toute ecriture (un refus n'ecrit rien, la ligne fautive passe en rouge) :
+/// CONTROLES, dans l'ordre, avant toute ecriture (la ligne fautive passe en rouge, rien n'est ecrit pour elle ; les autres lignes cochees
+/// sont terminees dans la meme transaction -- RIG v2 termine un signalement a la fois, la V3 en fait un lot, resultat ligne par ligne :
+/// lot 49 du plan-0b5d53ce) :
 ///   1. au moins une ligne cochee ; le motif est l'un des trois (a defaut, « Terminé ») ;
 ///   2. chaque divergence existe et est OUVERTE (statut 0) -- une divergence traitee ou terminee n'est pas « terminable »
 ///      (_AllowTerminer, OPE_SIGNALEMENTS.cs:769-775) ;
@@ -70,7 +72,7 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
             else if (d.Demat) refus.Add(IssueGeste.Ligne(id, $"La divergence du dossier {FormeLigne.NumeroGestion(d.NumeroGestion)} est un signalement dématérialisé : RIG v2 ne le termine pas ici, il se clôt par sa réponse au portail."));
             else lues.Add(d);
         }
-        if (refus.Count > 0) return IssueGeste.Refuser([.. refus]);
+        if (lues.Count == 0) return IssueGeste.Refuser([.. refus]);
 
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DIVERGENCE", ct);
         var traces = new List<TraceGeste>();
@@ -96,9 +98,10 @@ internal sealed class EcrivainDivergencesBen : IEcrivainEcran
                 new Dictionary<string, string> { ["Statut"] = "terminé", ["Motif"] = texteMotif, ["Demande"] = demande.Numero }));
         }
         var nb = lues.Count;
-        return IssueGeste.Ecrit($"{(nb > 1 ? $"{nb} signalements de divergence terminés" : "Signalement de divergence terminé")} ({texteMotif}) : " +
-                                $"{(nb > 1 ? "ils quittent" : "il quitte")} la liste des divergences ouvertes.",
-            [.. lues.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+        var message = $"{(nb > 1 ? $"{nb} signalements de divergence terminés" : "Signalement de divergence terminé")} ({texteMotif}) : " +
+                      $"{(nb > 1 ? "ils quittent" : "il quitte")} la liste des divergences ouvertes.";
+        if (refus.Count > 0) message += refus.Count > 1 ? $" {refus.Count} lignes refusées en rouge : rien n'est écrit pour elles." : " 1 ligne refusée en rouge : rien n'est écrit pour elle.";
+        return new IssueGeste.Fait(message, [.. traces], [.. lues.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))]) { Erreurs = [.. refus] };
     }
 
     /// <summary>La divergence <paramref name="id"/>, verrouillee pour le geste : son dossier, son demandeur, son statut, et si elle est

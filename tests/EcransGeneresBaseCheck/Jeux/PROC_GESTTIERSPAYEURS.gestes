@@ -60,6 +60,9 @@ valeur: Mandataire PC = L14MND
 resultat: fait
 message: Tiers payeur L14N créé : TIERS BANC NOUVEAU.
 controle: SELECT CONCAT(PYEUR_CODE_POSTAL, '/', CAST(PYEUR_IS_PRINCIPAL AS int), '/', CAST(PYEUR_ID_MNDPC AS varchar(12))) FROM v2.PAYEUR WHERE PYEUR_ABREGE = 'L14N' => 75-002/1/2400361
+# Lot 54 : les cases laissees vides s'ecrivent NULL comme DQ("") de la fiche VB6 (modOutilSQL.bas:172-175), et PYEUR_IS_ACTIF prend le
+# DEFAULT 1 de RIG_DEV (PAYEUR.sql:14 ; CreationV2.DefautsRigDev).
+controle: SELECT CONCAT(CASE WHEN PYEUR_LIGNE_ADRESSE IS NULL AND PYEUR_SUITE_ADRESSE IS NULL AND PYEUR_EMAIL IS NULL THEN 'NULL' ELSE 'vide' END, '/', CAST(PYEUR_IS_ACTIF AS int)) FROM v2.PAYEUR WHERE PYEUR_ABREGE = 'L14N' => NULL/1
 ---
 # Refus : l'abrege reserve TPG ne se modifie pas (verrouille, frmPayeurFiche.frm:407). Jumeau accepte : bloc 12 (L14A, un abrege ordinaire).
 geste: Modifier
@@ -139,4 +142,7 @@ L14C | abrégé L14C · 69001 Lyon | Tiers payeurs | AFaire | []
 TIERS BANC MANDATE | abrégé L14F · 75008 Paris | Tiers payeurs | Validee | []
 TIERS BANC FACTURE | abrégé L14G · 75009 Paris | Tiers payeurs | Validee | []
 TIERS BANC NOUVEAU | abrégé L14N · 75-002 Paris | Tiers payeurs | Validee | []
+TP PRINCIPAL BANC | abrégé L6TPP · adresse à compléter | Tiers payeurs | EnCours | []
+MAITRE MANDATAIRE 45 | abrégé MAND45 · 38000 GRENOBLE | Tiers payeurs | Validee | []
+PAYEUR PC 45 | abrégé PAYPC45 · adresse à compléter | Tiers payeurs | EnCours | []
 TRESOR PUBLIC BANC | abrégé TPG · 75001 Paris | Tiers payeurs | Validee | []

@@ -36,7 +36,7 @@ erreur: Dossier RCS › Numéro de gestion = Le dossier 2021 B 03202 est de type
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 resultat: refuse
-erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP) et la modification du capital (CAPI). Les autres modifications ne se valident pas encore dans la V3.
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL)…
 erreur: Évènements › Date d'effet = « Évènements › Date d'effet » est obligatoire.
 erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
 ---
@@ -45,7 +45,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Dirigeants qui partent = DG ; INCONNU
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "INCONNU"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
 message: Aucun dirigeant actif « DG » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
@@ -84,6 +84,19 @@ resultat: refuse
 message: Le siège est déjà à cette adresse : un transfert change l'adresse du siège.
 erreur: Nouveau siège › Voie = Le siège est déjà à cette adresse : un transfert change l'adresse du siège.
 ---
+# Lot 56 : un nouveau dirigeant personne morale à la forme inconnue (« XX »), et un représentant permanent rattaché à une deuxième personne morale
+# qui n'est pas saisie : chacun en rouge dans sa grille, avec son rang ; rien n'est écrit (jumeau : MB1 HOLDING, AS, et son représentant, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Dirigeants › Nouveaux dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Forme juridique": "XX", "Siège — voie": "3 rue du Holding", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}]
+valeur: Dirigeants › Représentants permanents = [{"Dirigeant personne morale n°": "2", "Civilité": "MR", "Nom": "Lemaire", "Prénoms": "Paul", "Date de naissance": "01/02/1970", "Lieu de naissance": "PARIS", "Domicile — voie": "12 avenue Verte", "Domicile — code postal": "69003", "Domicile — commune": "Lyon"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Nouveaux dirigeants personnes morales = Ligne 1 : la forme juridique « XX » n'existe pas dans RIG v2 (FORME_JURIDIQUE_UTI) : saisissez son code (AS pour une SAS, RL pour une SARL…).
+erreur: Dirigeants › Représentants permanents = Ligne 1 : aucun dirigeant personne morale n° 2 n'est saisi (1 dirigeant personne morale).
+---
 # Une modification du capital le change : le capital inscrit (10 000 EUR) est refusé (jumeau : 25 000, Apres).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001003
@@ -100,7 +113,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001003
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-25
-valeur: Dirigeants › Dirigeants qui partent = PRPM ; MARTIN
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "PRPM", "Nom": "MARTIN"}]
 valeur: Capital › Nouveau capital = 25000
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
@@ -114,7 +127,7 @@ verifier: oui
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Dirigeants qui partent = DG ; Durand
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "Durand"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 contient: Facture prévue : 4 articles, 173,97
@@ -133,3 +146,309 @@ valeur: Éditions › Sans annonce BODACC = true
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
 contient: Facture prévue : 3 articles, 57,97
+---
+# LOT 44 -- DOMID : le dirigeant habite déjà à cette adresse (MARTIN Paul, 3 place des Dirigeants 38100 GRENOBLE) : refusé en rouge sur la voie
+# (jumeau : 14 boulevard des Déménagés, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › N° de voie = 3
+valeur: Adresse d'un dirigeant › Voie = Place des dirigeants
+valeur: Adresse d'un dirigeant › Code postal = 38100
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le dirigeant habite déjà à cette adresse : un changement d'adresse la change.
+erreur: Adresse d'un dirigeant › Voie = Le dirigeant habite déjà à cette adresse : un changement d'adresse la change.
+---
+# DOMID : le dirigeant doit être inscrit au dossier, le code postal a cinq chiffres -- deux champs rouges à la fois (jumeaux : « PRPM ; Martin »
+# et 38000, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; INCONNU
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 380
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Adresse d'un dirigeant › Code postal = « 380 » n'est pas un code postal : cinq chiffres.
+erreur: Adresse d'un dirigeant › Dirigeant = Aucun dirigeant actif « PRPM » nommé « INCONNU » n'est inscrit au dossier 2020 B 03201 : saisissez sa fonction et son nom tels qu'ils sont inscrits.
+---
+# « Vérifier » d'un DOMID seul : ni dépôt d'actes ni annonce (2 articles, 50,71 TTC : 26-RCMPM + 26-44, comme 75 des 381 DOMID seules de
+# RIG_DEV, facture 26-019321 de D2608201517 sans ses articles des bénéficiaires effectifs ni de dépôt), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 38000
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 2 articles, 50,71
+---
+# LOT 56 -- LA COPIE DE LA LETTRE AU CFE cochée sur une réclamation : elle n'accompagne que la lettre d'un refus ; rien n'est écrit (jumeau : le
+# refus après réclamation, avec sa copie ARECLARET_33_IMP au rang 2, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001010
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Le procès-verbal de la décision manque.
+valeur: Réclamation ou refus › Copie de la lettre au CFE = true
+resultat: refuse
+erreur: Réclamation ou refus › Copie de la lettre au CFE = La copie au CFE accompagne la lettre d'un refus : décochez-la pour « Réclamer ».
+---
+# LOT 56 -- LES ACTES DÉPOSÉS (2RACT). Un DOMID seul n'a pas de dépôt (DOMID n'est pas objet du dépôt) : un acte saisi est refusé sur la grille,
+# rien n'est écrit (jumeau : la DENO, objet du dépôt, avec ses deux actes, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 38000
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Actes déposés › Actes déposés = [{"Pièce": "STMJ"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Aucun évènement coché (DOMID) n'est objet d'un dépôt d'actes (CODE_EVENEMENT_RCS) : la modification n'a pas de dépôt où porter ces actes. Videz la liste, ou cochez l'évènement que les actes déposent.
+erreur: Actes déposés › Actes déposés = Aucun évènement coché (DOMID) n'est objet d'un dépôt d'actes (CODE_EVENEMENT_RCS) : la modification n'a pas de dépôt où porter ces actes. Videz la liste, ou cochez l'évènement que les actes déposent.
+---
+# Une pièce inconnue de ABREGE_PIECE et une date d'acte après le jour : chaque ligne fautive en rouge sur la grille, avec son rang (jumeaux : STMJ
+# sans date et DASU datée du 08/09/2025, connues, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
+valeur: Actes déposés › Actes déposés = [{"Pièce": "ZZZ"}, {"Pièce": "STMJ", "Date de l'acte": "31/12/2099"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Actes déposés › Actes déposés = Ligne 1 : la pièce « ZZZ » n'existe pas dans RIG v2 (ABREGE_PIECE) : saisissez son abrégé (STMJ statuts mis à jour, AGE procès-verbal d'assemblée générale extraordinaire, DASU décision de l'associé unique…).
+erreur: Actes déposés › Actes déposés = Ligne 2 : « 31/12/2099 » n'est pas une date d'acte (jj/mm/aaaa) antérieure ou égale à la date du jour.
+---
+# CESM : la cessation ne se valide pas avec un transfert du siège, le devenir de l'établissement est un code de RIG v2 -- deux champs rouges
+# (jumeau : la cessation seule, devenir vide = fermé, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Cessation d'activité › Devenir de l'établissement principal = Démoli
+valeur: Nouveau siège › Transfert du siège (TSSEP) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Nouveau siège › Voie = rue Nouvelle
+valeur: Nouveau siège › Code postal = 38000
+valeur: Nouveau siège › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Cessation d'activité › Cessation totale d'activité (CESM) = La cessation d'activité ferme l'établissement principal que le transfert du siège recopie à la nouvelle adresse : validez le transfert dans une autre modification.
+erreur: Cessation d'activité › Devenir de l'établissement principal = « Démoli » n'est pas un devenir de l'établissement : « Fermé », « Supprimé », « Vendu », « Autre ».
+---
+# « Vérifier » d'une CESM seule : l'annonce sans dépôt d'actes (3 articles, 166,71 TTC : 26-RCMPM + 26-44 + 833, la facture 26-015841 de la
+# CESM D2606500664 de RIG_DEV), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 3 articles, 166,71
+---
+# LOT 44 -- l'annonce d'une société DISPENSÉE de publication (INSCRIT_PM.BODACC_PUBLIER 6, associé unique dirigeant), décidée par RIG v2 et
+# non par l'agent (ULT_GESTBTNBOD.cs:41-78). Aucun évènement saisi n'est publié pour un associé unique (CESM : R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE
+# 0, comme dans RIG_DEV) : pas d'annonce, la case « Sans annonce BODACC » vide -- 2 articles, 50,71 TTC, comme la CESM D2607601747 de RIG_DEV
+# (R.M. MACONNERIE, BODACC_PUBLIER 6, facture 26-018047 : 26-RCMPM + 26-44, sans annonce ; et les 78 CESM seules à BODACC_PUBLIER 6 sur 78,
+# lot44-bodacc6.txt R1). Jumeau : la même CESM d'une société publiée (BODACC_PUBLIER 1), « Vérifier » ci-dessus : 3 articles, 166,71.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001008
+valeur: Dossier RCS › Numéro de gestion = 2022 B 03204
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Sans annonce BODACC, comme RIG v2 : société dispensée de publication (associé unique dirigeant, BODACC_PUBLIER 6) et aucun évènement saisi (CESM) publié pour un associé unique.
+contient: Facture prévue : 2 articles, 50,71
+---
+# LOT 44 -- la même société dispensée, avec un évènement publié pour un associé unique : RIG v2 décoche « Sans annonce BODACC » (#SANS_BODACC
+# 0, ULT_GESTBTNBOD.cs:58-63) ; l'annonce est posée, la case cochée ne compte pas -- 4 articles, 173,97 TTC (26-RCMPM, 26-44, 833, 26-52). AU
+# BANC SEULEMENT, CAPI porte R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE 1 (PROC_MB1.sql : aucun des 7 codes de la V3 ne l'a dans RIG_DEV). Jumeau :
+# une société publiée (BODACC_PUBLIER 1) garde sa case, « Vérifier » d'un transfert sans annonce BODACC ci-dessus : 3 articles, 57,97.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001008
+valeur: Dossier RCS › Numéro de gestion = 2022 B 03204
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Capital › Nouveau capital = 2000
+valeur: Éditions › Sans annonce BODACC = true
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Annonce BODACC posée, comme RIG v2 : société dispensée de publication (associé unique dirigeant, BODACC_PUBLIER 6), mais CAPI est publié pour un associé unique : la case « Sans annonce BODACC » ne compte pas.
+contient: Facture prévue : 4 articles, 173,97
+---
+# LOT 44 -- une société que l'inscrit ne publie jamais (BODACC_PUBLIER 0) : pas d'annonce, la case vide (BodaccPublier, ULT_GERBODIMR.cls:
+# 244-251 et :355-360 ; IsPubliable :4131-4138 : seuls 1 et 6 sont publiables) -- 2 articles, 50,71. Jumeau : BODACC_PUBLIER 1, la CESM
+# publiée ci-dessus.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632001008
+valeur: Dossier RCS › Numéro de gestion = 2022 B 03205
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Sans annonce BODACC, comme RIG v2 : société jamais publiée au BODACC (BODACC_PUBLIER 0).
+contient: Facture prévue : 2 articles, 50,71
+---
+# DISS : le journal d'annonces légales est un code de JOURNAL_ANNONCES, sa date de parution n'est pas après le jour, la liquidation chez le
+# liquidateur en exige un -- trois champs rouges à la fois (jumeaux : AF.FR, le 02/12/2026, au siège, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Dissolution › Dissolution (DISS) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Dissolution › Journal d'annonces légales = XXX
+valeur: Dissolution › Date de parution au JAL = 2099-01-01
+valeur: Dissolution › Lieu de liquidation = Adresse du liquidateur
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dissolution › Journal d'annonces légales = Le journal « XXX » n'existe pas dans RIG v2 (JOURNAL_ANNONCES) : saisissez son code (AF.FR, INFO…).
+erreur: Dissolution › Date de parution au JAL = La date de parution au JAL doit être antérieure ou égale à la date du jour.
+erreur: Dissolution › Lieu de liquidation = Aucun liquidateur (fonction LIQ) n'est nommé dans « Dirigeants » : nommez-le, ou choisissez « Siège » ou « Autre adresse ».
+---
+# Le dirigeant qui change de fonction : la nouvelle fonction est un code de FONCTION_DIRIGEANT (jumeau : GERAN Leroy devenu LIQ, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Dirigeants › Dirigeants qui changent de fonction = [{"Fonction": "GERAN", "Nom": "Leroy", "Nouvelle fonction": "XYZ"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Ligne 1 : la fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
+erreur: Dirigeants › Dirigeants qui changent de fonction = Ligne 1 : la fonction « XYZ » n'existe pas dans RIG v2 (FONCTION_DIRIGEANT) : saisissez son code (LIQ, PRPM, DG, GERAN…).
+---
+# LOT 44 -- DENO : la dénomination doit changer (BodaccDeno, ULT_GERBODIMR.cls:1689 : RIG v2 ne publie qu'une dénomination changée, comparée
+# telle quelle) : la dénomination inscrite est refusée en rouge (jumeau : « ALPHA DISTRIBUTION GROUPE », Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = MB1 ALPHA DISTRIBUTION
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La société s'appelle déjà « MB1 ALPHA DISTRIBUTION » : saisissez sa nouvelle dénomination.
+erreur: Dénomination › Nouvelle dénomination = La société s'appelle déjà « MB1 ALPHA DISTRIBUTION » : saisissez sa nouvelle dénomination.
+---
+# DENO : la nouvelle dénomination est obligatoire (jumeau : « ALPHA DISTRIBUTION GROUPE », Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « Dénomination › Nouvelle dénomination » est obligatoire.
+erreur: Dénomination › Nouvelle dénomination = « Dénomination › Nouvelle dénomination » est obligatoire.
+---
+# DENO : une nouvelle dénomination sans la case serait ignorée -- deux champs rouges, la case et le champ (jumeau : la case cochée, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+erreur: Dirigeants › Modification des dirigeants (DSTE) = Cochez au moins une modification : la V3 valide la modification des dirigeants (DSTE), le transfert du siège (TSSEP), la modification du capital (CAPI), l'adresse d'un dirigeant (DOMID), la cessation d'activité (CESM), la dissolution (DISS) et la dénomination (DENO). Les autres ne se valident pas encore dans la V3 : statuts (MSTA), bénéficiaires effectifs (MBE), non-dissolution (PERT), activités (MACTM), société devenue unipersonnelle (RLUNI), adjonction d'activité (AACT), forme juridique (FORM), cession de parts (CPAR), commissaires aux comptes (CAC), exercice social (EXER), société devenue pluripersonnelle (UNIRL)…
+erreur: Dénomination › Nouvelle dénomination = « Modification de la dénomination (DENO) » n'est pas cochée : cochez-la, ou videz ce champ.
+---
+# DENO : la fiche entreprise garde 512 caractères au plus (ENTREPRISE.ENTRP_DESIGNATION varchar(512), RigDatabase\dbo\Tables\ENTREPRISE.sql:5) :
+# 513 sont refusés en rouge (jumeau : 512, « Vérifier » ci-dessous).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ABCDEFGHIJKLMNOPQRS
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La dénomination a 513 caractères : la fiche entreprise de RIG v2 en garde 512 au plus (ENTRP_DESIGNATION).
+erreur: Dénomination › Nouvelle dénomination = La dénomination a 513 caractères : la fiche entreprise de RIG v2 en garde 512 au plus (ENTRP_DESIGNATION).
+---
+# « Vérifier » d'une DENO de 512 caractères (le jumeau du refus à 513) : l'annonce et le dépôt d'actes (4 articles, 173,97 TTC : 26-RCMPM +
+# 26-44 + 833 + 26-52, comme 20 des 46 DENO seules de RIG_DEV, facture 26-015763 de D2604700617), rien n'est écrit.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ALPHA DISTRIBUTION ABCDEFGHIJKLMNOPQR
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+contient: Facture prévue : 4 articles, 173,97
+---
+# LOT 56 (14/12/2026) -- LE PASSAGE CFE (étape RM0, PassageCfeV2.cs). Une demande du guichet unique (INPI) arrive avec son passage « J » :
+# l'étape lui est refusée en rouge sur le centre (jumeau : la CAPI D2632001003 du guichet, son passage par le greffe, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001001
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Capital › Nouveau capital = 25000
+valeur: Passage CFE › Centre de formalités = Greffe
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: La demande D2632001001 vient du guichet unique (INPI) : son passage CFE « J » est posé par le flux à son arrivée. Videz l'étape « Passage CFE ».
+erreur: Passage CFE › Centre de formalités = La demande D2632001001 vient du guichet unique (INPI) : son passage CFE « J » est posé par le flux à son arrivée. Videz l'étape « Passage CFE ».
+---
+# Avec la transmission EDI, la correspondance est obligatoire (ULT_0CONDRM0.cls:59-65) : rouge sur « Correspondance » (jumeau : « Siège », la CAPI
+# D2632001003, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Capital › Nouveau capital = 25000
+valeur: Passage CFE › Centre de formalités = Greffe
+valeur: Passage CFE › Signataire = Représentant légal
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Avec la transmission EDI, l'adresse de correspondance est obligatoire (RIG v2, ULT_0CONDRM0.cls:59-65) : Siège, Premier dirigeant ou Le mandataire.
+erreur: Passage CFE › Correspondance = Avec la transmission EDI, l'adresse de correspondance est obligatoire (RIG v2, ULT_0CONDRM0.cls:59-65) : Siège, Premier dirigeant ou Le mandataire.
+---
+# Un passage par la chambre de commerce n'a pas de signataire (ni info CFE, ni émission EDI : les 9 MB1 « C » de la copie de RIG_DEV) : rouge sur
+# « Signataire » (jumeau : la DOMID D2632000911 par la chambre de commerce, sans signataire, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Capital › Nouveau capital = 25000
+valeur: Passage CFE › Centre de formalités = Chambre de commerce
+valeur: Passage CFE › Signataire = Le mandataire
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Un passage par la chambre de commerce n'a ni signataire, ni correspondance, ni transmission EDI du greffe : ce centre transmet lui-même la liasse. Videz ce champ.
+erreur: Passage CFE › Signataire = Un passage par la chambre de commerce n'a ni signataire, ni correspondance, ni transmission EDI du greffe : ce centre transmet lui-même la liasse. Videz ce champ.
+---
+# Un signataire sans centre : rouge sur le centre (jumeau : le centre « Greffe » de la CAPI D2632001003, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001003
+valeur: Capital › Modification du capital (CAPI) = true
+valeur: Évènements › Date d'effet = 2026-11-25
+valeur: Capital › Nouveau capital = 25000
+valeur: Passage CFE › Signataire = Représentant légal
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Choisissez le centre de formalités du passage CFE (« Signataire » saisi), ou videz l'étape : sans centre, la demande n'a pas de passage CFE.
+erreur: Passage CFE › Centre de formalités = Choisissez le centre de formalités du passage CFE (« Signataire » saisi), ou videz l'étape : sans centre, la demande n'a pas de passage CFE.
+---
+# Le passage se pose à la validation (RM0) : saisi avec une réclamation, il est refusé en rouge (jumeau : la réclamation de D2632001010 sans
+# passage, Apres).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632001010
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Passage CFE › Centre de formalités = Greffe
+resultat: refuse
+message: Le passage CFE se pose à la validation de la formalité : videz l'étape « Passage CFE » pour réclamer, mettre en attente ou refuser.
+erreur: Passage CFE › Centre de formalités = Le passage CFE se pose à la validation de la formalité : videz l'étape « Passage CFE » pour réclamer, mettre en attente ou refuser.

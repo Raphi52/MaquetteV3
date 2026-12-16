@@ -1,0 +1,7 @@
+# Le 1er trimestre 2001 : gratuites (A 2626202, P 2626205) et payantes (A 2626201, rectificatif B 2626203, C non reversée 2626204, publiée le 31/03
+# à 18:00 : la borne de fin est 23:59:59). Écartée : 2626206 (2e trimestre).
+critere: Trimestre = 1er
+critere: Année = 2001
+lignes:
+Annonces gratuites | 1er trimestre 2001 · 2 annonces | Gratuites | EnCours | [] | valeurs: Gratuites ; 1 ; 0 ; 0 ; 0 ; 0 ; 0 ; 1 ; 0 ; 0
+Annonces payantes | 1er trimestre 2001 · 3 annonces | Payantes | Validee | [] | valeurs: Payantes ; 1 ; 0 ; 0 ; 1 ; 0 ; 0 ; 0 ; 0 ; 1

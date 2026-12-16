@@ -35,7 +35,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// DiligenceRcs.cs:352-376 et ActionRcs.cs:798-836 : ses exercices rendus a la surveillance (EXRCC_DATE_RELANCE vide, EXRCC_ETAT_DCA
 /// « 00 », EXRCC_ID_DLGRC vide), ses relances, la diligence, ses parametres (apres elle : DLGRC_ID_DLGPA est sa cle etrangere dans
 /// RIG_DEV), puis son action : les demandes, evenements, notes, autres diligences et divergences qui la citent sont detaches, l'action
-/// est supprimee. Une action qu'une autre table cite encore (mention, casier, lettre recommandee, liasse CFE... : cles etrangeres NO
+/// est supprimee -- SAUF si elle porte d'autres diligences (une SDCA : une par exercice) : elle reste alors intacte (DiligenceRcs.cs:377-382,
+/// _IsActionPartagee :392-403 ; lot 56). Une action qu'une autre table cite encore (mention, casier, lettre recommandee, liasse CFE... : cles etrangeres NO
 /// ACTION de RIG_DEV, lues le 04/12/2026) est refusee : la base de RIG v2 refuserait la suppression. Trace : « a supprime ».
 ///
 /// NON REPRIS (nommes) : la demande MDIL (« Modification des diligences … », PROC_MDIL.cs:28-30), non facturee
@@ -178,8 +179,17 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     {
         if (geste.Demande.Valeurs.Count > 0)
             return IssueGeste.Refuser($"« {Supprimer} » ne s'accompagne d'aucune modification : enregistrez-les à part, ou supprimez la diligence sans rien changer.");
+        // Une action qui porte d'autres diligences (une SDCA : une diligence par exercice) reste, intacte : RIG v2 ne la supprime qu'avec sa
+        // DERNIERE diligence (DiligenceRcs.Delete, DiligenceRcs.cs:377-382 ; _IsActionPartagee :392-403, lue AVANT la suppression).
+        // fix-ok: cause mesuree (lot 56, 12/12/2026) -- la V3 detachait les autres diligences de l'action (Detachees) puis la supprimait :
+        // une diligence SDCA voisine perdait son action, donc son dossier dans la liste (LecteurDiligencesRcs.Dossier).
+        var actionPartagee = false;
+        if (d.IdAction is { } actionLue)
+            await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_ACTRC = @a AND DLGRC_ID_DLGRC <> @d", ct,
+                             new SqlParameter("@a", actionLue), new SqlParameter("@d", d.Id)))
+                actionPartagee = await r.ReadAsync(ct);
         // Une action qu'une autre table cite encore : la base de RIG v2 refuserait sa suppression (cle etrangere NO ACTION).
-        if (d.IdAction is { } action)
+        if (d.IdAction is { } action && !actionPartagee)
             foreach (var (table, colonne, libelle) in CitentAction)
                 if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
                 {
@@ -200,7 +210,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         if (supprimees != 1) throw new InvalidOperationException($"Diligence {d.Id} : {supprimees} ligne(s) supprimée(s) au lieu d'une.");
         if (d.IdParametre is { } parametre)
             await geste.EcrireAsync("DELETE FROM v2.DILIGENCE_RCS_PARAMETRE WHERE DLGPA_ID_DLGPA = @p", ct, new SqlParameter("@p", parametre));
-        if (d.IdAction is { } idAction)
+        if (d.IdAction is { } idAction && !actionPartagee)
         {
             foreach (var (table, colonne) in Detachees)
                 if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
@@ -209,7 +219,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         }
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Diligence {d.Nature} du dossier {d.Dossier} supprimée de la base du greffe, avec {relances} relance{(relances > 1 ? "s" : "")}" +
-                                $"{(d.IdParametre is null ? "" : ", ses paramètres")}{(d.IdAction is null ? "" : " et son action RCS")} ; ses exercices reviennent à la surveillance des dépôts.",
+                                $"{(d.IdParametre is null ? "" : ", ses paramètres")}{(d.IdAction is null ? "" : actionPartagee ? " ; son action RCS, qui porte d'autres diligences, est gardée" : " et son action RCS")} ; ses exercices reviennent à la surveillance des dépôts.",
             [idTexte], new TraceGeste("dossier", $"la diligence {d.Nature} du dossier {d.Dossier}", idTexte, "a supprime", d.Valeurs, null));
     }
 }

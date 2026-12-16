@@ -1,0 +1,55 @@
+# Les recherches de LecteurStatistiquesClientsDivers (frmGestClienDivers.frm, onglets « Stats globales » et « Stats de création ») sur PROC_CLIDIVSTATS.sql.
+# Le texte STATQ borne chaque liste aux clients du jeu (la V3 cherche le nom ou l'abrégé) ; RIG v2 lit toute la base.
+# 1. « Doublons » (optDuplique, :2207-2297) : DI45S01 (deux liens vers sa même adresse), DI45S02 et DI45S03, de même nom et de même adresse :
+#    un groupe de 4 lignes (le GROUP BY de RIG v2 compte chaque lien), ses identifiants dans l'Id de la ligne.
+texte: STATQ
+critere: Liste = Doublons
+lignes:
+M. STATQCINQ Paul | 12 rue Stat 45 38000 GRENOBLE · 4 exemplaires | Doublons | AFaire | []
+---
+# 2. « Inutilisés » (optInutile, :2163-2205) : aucune ligne ne les cite -- DI45S07 (une ventilation), DI45S08 et DI45S09 (une facture) n'y sont pas ;
+#    par date de dernière modification. Jumeau : bloc 1 (les doublons, autre liste).
+texte: STATQ
+critere: Liste = Inutilisés
+lignes:
+MME STATQCREA Ana | abrégé DI45S10 · 7 rue Crea 45 59000 LILLE · modifié le 11/03/2019 · en sommeil | Inutilisés | EnCours | []
+MME STATQCREB Eva | abrégé DI45S11 · 8 rue Crea 45 59000 LILLE · modifié le 11/03/2019 · en sommeil | Inutilisés | EnCours | []
+MME STATQCREC Ida | abrégé DI45S12 · 9 rue Crea 45 59000 LILLE · modifié le 12/03/2019 · en sommeil | Inutilisés | EnCours | []
+M. STATQCINQ Paul | abrégé DI45S01 · 12 rue Stat 45 38000 GRENOBLE · modifié le 02/11/2026 | Inutilisés | AFaire | []
+M. STATQCINQ Paul | abrégé DI45S02 · 12 rue Stat 45 38000 GRENOBLE · modifié le 03/11/2026 | Inutilisés | AFaire | []
+M. STATQCINQ Paul | abrégé DI45S03 · 12 rue Stat 45 38000 GRENOBLE · modifié le 04/11/2026 | Inutilisés | AFaire | []
+M. STATQUNUTIL Marc | abrégé DI45S06 · 3 rue Seule 45 69001 LYON · modifié le 05/11/2026 | Inutilisés | AFaire | []
+---
+# 3. « Sans mouvement » (optArchive, :2299-2394) : actifs, modifiés il y a plus de deux ans, sans facture ni encaissement depuis, soldés --
+#    DI45S08 (10 € facturés, 10 € encaissés en 2019) ; DI45S09 (facture impayée) n'est pas soldé, DI45S10 à S12 sont en sommeil.
+texte: STATQ
+critere: Liste = Sans mouvement
+lignes:
+M. STATQDORT Leo | abrégé DI45S08 · 5 rue Dort 45 13001 MARSEILLE · modifié le 01/01/2019 · dernier mouvement le 03/01/2019 | Sans mouvement | AFaire | []
+---
+# 4. « Créateurs » (CmdCharger_Click :1417-1447) du 11/03/2019 au 12/03/2019 : l'agent du banc, deux clients divers avec une adresse de base
+#    (DI45S12 n'en a pas : RIG v2 exige CLIAD_ID_ADRBS) ; le total de la période. Une ligne lue seulement (Validee).
+critere: Liste = Créateurs
+critere: Du = 11/03/2019
+critere: Au = 12/03/2019
+lignes:
+M. BANC Ecrans | 2 clients divers · total de la période : 2 · banc.ecrans | Créateurs | Validee | []
+---
+# 5. Jumeau du bloc 4 : le 12/03/2019 seul -- DI45S12 n'a pas d'adresse de base, aucun créateur.
+critere: Liste = Créateurs
+critere: Du = 12/03/2019
+critere: Au = 12/03/2019
+lignes:
+---
+# 6. « Clients divers » (la liste de l'onglet « Gestion détaillée », la recherche de PROC_CLIDIVERS) : le nom STATQCINQ, par nom puis abrégé.
+texte: STATQCINQ
+critere: Liste = Clients divers
+lignes:
+M. STATQCINQ Paul | abrégé DI45S01 · 12 rue Stat 45 38000 GRENOBLE | Clients divers | AFaire | []
+M. STATQCINQ Paul | abrégé DI45S02 · 12 rue Stat 45 38000 GRENOBLE | Clients divers | AFaire | []
+M. STATQCINQ Paul | abrégé DI45S03 · 12 rue Stat 45 38000 GRENOBLE | Clients divers | AFaire | []
+---
+# 7. Une liste inconnue : aucune ligne. Jumeau : bloc 6.
+texte: STATQCINQ
+critere: Liste = Archives
+lignes:

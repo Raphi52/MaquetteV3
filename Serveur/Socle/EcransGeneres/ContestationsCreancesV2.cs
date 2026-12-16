@@ -491,7 +491,7 @@ internal static class ContestationsCreancesV2
         => (await CreationPcV2.ParametreAsync(geste, RegCodeAdmission, ct))?.Trim() is { Length: > 0 } c ? c : null;
 
     /// <summary>Les qualifications de juridiction et de procedure d'un code affaire (R_CODEAFFAIR_QUALIF_*) ; null si la base ne les porte pas.</summary>
-    private static async Task<(string? Jurid, string? Proc)> QualifsAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
+    internal static async Task<(string? Jurid, string? Proc)> QualifsAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
     {
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct);
         if (!colonnes.Contains("R_CODEAFFAIR_QUALIF_JURIDICTION") || !colonnes.Contains("R_CODEAFFAIR_QUALIF_PROCEDURE")) return (null, null);

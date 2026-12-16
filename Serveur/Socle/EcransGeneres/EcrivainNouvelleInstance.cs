@@ -48,23 +48,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     la V3 suit le code.
 /// Trace : famille « affaire », « a modifie », avant et apres ; la demande.
 ///
-/// NON REPRIS (nommes, repetes dans le message du geste : NonRepris ; objection du juge, 04/12/2026) -- PROC_XAFF declare 17 etapes
-/// (PROC_XAFF.Designer.cs:26-42) ; l'ecran en fait cinq (recherche ETP_INSTANCE_RECHERCHE, selection ETP_ENTITE_JUDICIAIRE_READONLY,
-/// demande ETP_INFO_DEMANDE, correction ETP_CORRECT_INSTANCE, recapitulatif ETP_POST_VALIDATION_JUDICIAIRE). Les douze autres, que
-/// PROC_XAFF.SetPhase charge en saisie (PROC_XAFF.cs:69-162), sont renvoyees au lot « MJUD complet » (memes etapes Rig_Etape_Instance que
-/// PROC_MJUD, accepte par le chef pour MJUD : conv-2314, msg-cda97c86 ; XAFF y est ajoute par le compte rendu du lot 16) :
-///   - la note sur l'instance (ETP_NOTE_INS, Designer :26, 99 notes au plus :48 ; son chargement est en commentaire, PROC_XAFF.cs:158-162)
-///     et la reponse du defendeur (ETP_REPONSE_DEFENDEUR, :29 ; region vide, PROC_XAFF.cs:141-143) : EcrivainInstanceJudiciaire les
-///     ecrit deja pour MJUD, a partager quand XAFF les reprendra ;
-///   - le chef de demande (ETP_CHEF_DEMANDE, :30 ; PROC_XAFF.cs:128-139 : absent d'une RP sans chef, etape unique d'une IP ou RP sans
-///     chef de decision) ;
-///   - le calendrier de procedure (ETP_CALENDRIER_PROCEDURE, :37 ; PROC_XAFF.cs:75-82, seulement si l'instance a des etapes) ;
-///   - les parties : demandeurs, defendeurs, intervenants (ETP_DEMANDEUR, _DEFENDEUR, _INTERVENANT, :34-36 ; PROC_XAFF.cs:84-104, pas
-///     d'intervenant sur une IP) ;
-///   - les appels d'affaire, dernier et prochain (ETP_DERNIER_APP_AFFAIRE, _PROCHAIN_, :32-33 ; PROC_XAFF.cs:106-118) ;
-///   - la decision judiciaire (ETP_PREP_DECISION, :31 ; PROC_XAFF.cs:120-126) ;
-///   - les evenements survenus et futurs (ETP_EVENEMENT_INSTANCE_SURVENU et _FUTUR, :27-28 ; PROC_XAFF.cs:145-156).
-/// L'ecran V3 les montre en lecture seule ou pas du tout ; aucun n'est saisi ni ecrit.
+/// LES SOUS-LISTES (lot 42 du plan-0b5d53ce, 09/12/2026) : les etapes que PROC_XAFF.SetPhase charge (PROC_XAFF.cs:69-162) -- parties
+/// (modifiees ou supprimees : XAFF n'en ajoute pas, OPE_PARTIE.cs:460-466), appels d'affaire, decision judiciaire, chef de demande,
+/// calendrier de procedure et evenements survenus et futurs avec leurs editions -- se saisissent et s'ecrivent par EtapesInstanceV2.cs
+/// (son en-tete), apres l'instance, comme les sous-listes d'Instance.Sauve ; XAFF n'ouvre le prochain appel, la decision, le chef de
+/// demande d'une RP et le calendrier que s'ils existent deja (MetierNature = Entree sinon) : il n'en cree pas le premier.
+/// SANS OBJET : la note sur l'instance (son chargement est en commentaire, PROC_XAFF.cs:158-162) et la reponse du defendeur (region vide,
+/// PROC_XAFF.cs:141-143) -- RIG v2 ne les charge pas en XAFF ; elles se saisissent par l'ecran « Instance judiciaire » (MJUD).
+/// Les zones de chaque sous-liste sont celles de PROC_MJUD (EtapesInstanceV2, en-tete : avocats, adresse, repertorie, naissance et aide
+/// juridictionnelle d'une partie ; heure d'appel et commentaire ; juge, greffier, relance des editions et voie de recours d'une decision ;
+/// auteur et texte d'un evenement). PROC_XAFF declare 17 etapes (PROC_XAFF.Designer.cs:26-42) : toutes sont faites ou sans objet ; aucune
+/// n'est renvoyee, le message du geste n'a plus de « Non repris ».
 /// </summary>
 internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
 {
@@ -108,8 +102,16 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
 
         var prefixe = GesteEcran.Cle(SectionInstance, "");
         var saisis = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Les sous-listes de l'instance que PROC_XAFF charge (lot 42 du plan-0b5d53ce : EtapesInstanceV2).
+        var etapes = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var (cle, valeur) in geste.Demande.Valeurs)
         {
+            if (EtapesInstanceV2.Reconnaitre(cle) is { } etape)
+            {
+                if (!etapes.TryGetValue(etape.Section, out var champsEtape)) etapes[etape.Section] = champsEtape = new(StringComparer.Ordinal);
+                champsEtape[etape.Champ] = valeur.Trim();
+                continue;
+            }
             var libelle = cle.StartsWith(prefixe, StringComparison.Ordinal) ? cle[prefixe.Length..] : null;
             if (libelle is null || !Modifiables.Contains(libelle))
                 return IssueGeste.Refuser($"« {cle} » ne se modifie pas sur l'instance {i.Role} dans la V3.");
@@ -165,12 +167,15 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         if (saisis.TryGetValue(ChampDelivrance, out var delivrance) && delivrance.Length > 0
             && !await ExisteAsync(geste, "SELECT COUNT(*) FROM v2.DELIVRANCE WHERE R_DELIVRANCE_VALEUR = @v", delivrance, ct))
             erreurs.Add(Erreur(ChampDelivrance, $"« {ChampDelivrance} » : « {delivrance} » n'est pas une délivrance de la table DELIVRANCE."));
+        // Les sous-listes, controlees avant toute ecriture.
+        var cible = new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, Code(code), Xaff: true);
+        var planEtapes = await EtapesInstanceV2.PreparerAsync(geste, cible, etapes, erreurs, ct);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         var avant = i.Valeurs;
         string Avant(string champ) => bruts.TryGetValue(champ, out var b) ? b : avant[champ];
         var changes = saisis.Where(s => Avant(s.Key) != s.Value).ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
-        if (changes.Count == 0) return IssueGeste.Refuser($"Aucun champ n'est modifié : l'instance {i.Role} garde ses valeurs.");
+        if (changes.Count == 0 && planEtapes.Vide) return IssueGeste.Refuser($"Aucun champ n'est modifié : l'instance {i.Role} garde ses valeurs.");
 
         var affectations = new List<string>();
         var parametres = new List<SqlParameter>();
@@ -183,26 +188,30 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         // instance.Sauve puis demande.Sauve (OPE_CORRECT_INSTANCE.cs:95-98) : Instance.Sauve (SauvegardeInstanceV2), puis la demande XAFF
         // validee, ses numeros poses par l'etape de selection (Instance.Demande_LesNumeros : role, repertoire, puis la PC).
         var sauvegarde = await SauvegardeInstanceV2.SauverAsync(geste, n, affectations, parametres, ct);
+        var ecritesEtapes = await EtapesInstanceV2.EcrireAsync(geste, cible, planEtapes, ct);
         var (demande, refusDemande) = await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeProcessus, n, numerosAvecProcedure: true,
             SauvegardeInstanceV2.NomDemande.NomCourant, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
 
+        var editions = await EtapesInstanceV2.EditionsAsync(geste, ecritesEtapes, demande.Id, demande.Numero, ct);
+
         var champs = string.Join(", ", Colonnes.Where(x => changes.ContainsKey(x.Champ)).Select(x => $"« {x.Champ} »"));
-        var precisions = new List<string> { champs };
+        var precisions = new List<string>();
+        if (champs.Length > 0) precisions.Add(champs);
+        precisions.AddRange(ecritesEtapes.Precisions);
         if (sauvegarde.NomCourantRefait is { } nomRefait) precisions.Add($"nom courant refait des parties : « {nomRefait} »");
         precisions.Add($"demande {demande.Numero} validée");
-        return IssueGeste.Ecrit($"Instance {i.Role} corrigée dans la base du greffe : {string.Join(" ; ", precisions)}. {NonRepris}", [id],
-            new TraceGeste("affaire", $"l'instance {i.Role}", id, "a modifie", changes.Keys.ToDictionary(x => x, Avant), changes),
-            new TraceGeste("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role }));
+        precisions.AddRange(editions);
+        var traces = new List<TraceGeste>();
+        if (changes.Count > 0) traces.Add(new TraceGeste("affaire", $"l'instance {i.Role}", id, "a modifie", changes.Keys.ToDictionary(x => x, Avant), changes));
+        traces.AddRange(ecritesEtapes.Traces);
+        traces.Add(new TraceGeste("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+            new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role }));
+        return IssueGeste.Ecrit($"Instance {i.Role} corrigée dans la base du greffe : {string.Join(" ; ", precisions)}.", [id], [.. traces]);
     }
 
     private const string CodeProcessus = "XAFF";
 
-    /// <summary>Ce que l'ecran ne fait pas encore de PROC_XAFF (voir NON REPRIS), repete a chaque correction enregistree.</summary>
-    internal const string NonRepris = "Non repris par la V3 (lot « MJUD complet ») : la note sur l'instance, la réponse du défendeur, " +
-        "le chef de demande, le calendrier de procédure, les parties, les appels d'affaire, la décision judiciaire et les événements " +
-        "survenus et futurs.";
 
     private static async Task<bool> ExisteAsync(GesteEnCours geste, string sql, string valeur, CancellationToken ct)
     {

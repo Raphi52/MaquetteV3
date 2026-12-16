@@ -1,0 +1,54 @@
+# Les recherches de LecteurNotificationsLc (frmEditionNotification.frm, ChargementDonnees :811-967), sur PROC_EDNOTIF.sql.
+# 1. Le mode normal, factures du 14 au 15/03/1978 : 2476801 (N241 : 24-98, la correspondance de 21-98 à sa date CFE du 15/01/2025, 3,19 x
+# 1,20 = 3,83), 2476802 (N242 : 21-98 à sa date d'arrivée de 1978, 3,35 x 1,085 = 3,63, la TVA du greffe destinataire), 2476804 (rejetée :
+# retenue par « Inclure les rejets », cochée par défaut ; sa ligne rouge : bloc 5).
+# ECARTEES : 2476803 (gratuite), 2476805 (supprimée), 2476806 (payée) -- jumeaux au bloc 2 ; 2476809 (facture du 20/03, hors période) --
+# jumeau 2476801 ; 2476807, 2476808, 2476810 (greffe EDI E243 : un client actif) -- jumeau au bloc 3.
+critere: Du = 14/03/1978
+critere: Au = 15/03/1978
+lignes:
+Affaire 2476401 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76801 · N24 · TGI DE BANC NORD · 3,83 € · facture 78-NT24-001 · L24DEPOS · à régler | Notifications | AFaire | []
+Affaire 2476402 | 12/03/1978 · dossier 1978B76102 · BETA NOTIF SAS · chrono 1978M76802 · N24 · TC DE BANC SUD · 3,63 € · facture 78-NT24-002 · L24DEPOS · à régler | Notifications | AFaire | []
+Affaire 2476404 | 12/03/1978 · dossier 1978A76103 · GAMMA Paul · chrono 1978M76804 · N24 · TGI DE BANC NORD · 4,02 € · facture 78-NT24-004 · L24DEPOS · rejetée | Notifications | AFaire | []
+---
+# 2. Les gratuites, les supprimées et les payées incluses (chkGratuites, chkSuppr, chkPayees) : 2476803 (gratuite, 0,00 : ne se coche pas),
+# 2476805 (supprimée : à rétablir), 2476806 (payée : Réglée). Sans les rejets : 2476804 ECARTEE -- jumeau au bloc 1.
+critere: Du = 14/03/1978
+critere: Au = 15/03/1978
+critere: Inclure les rejets = non
+critere: Inclure les gratuites = oui
+critere: Inclure les supprimées = oui
+critere: Inclure les payées = oui
+lignes:
+Affaire 2476401 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76801 · N24 · TGI DE BANC NORD · 3,83 € · facture 78-NT24-001 · L24DEPOS · à régler | Notifications | AFaire | []
+Affaire 2476402 | 12/03/1978 · dossier 1978B76102 · BETA NOTIF SAS · chrono 1978M76802 · N24 · TC DE BANC SUD · 3,63 € · facture 78-NT24-002 · L24DEPOS · à régler | Notifications | AFaire | []
+Affaire 2476403 | 12/03/1978 · dossier 1978A76103 · GAMMA Paul · chrono 1978M76803 · G24 · TGI DE BANC NORD · 0,00 € · facture 78-NT24-003 · L24DEPOS · gratuite | Notifications | EnCours | []
+Affaire 2476405 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76805 · N24 · TGI DE BANC NORD · 4,02 € · facture 78-NT24-005 · L24DEPOS · supprimée | Notifications | EnCours | []
+Affaire 2476406 | 12/03/1978 · dossier 1978B76102 · BETA NOTIF SAS · chrono 1978M76806 · N24 · TGI DE BANC NORD · 4,02 € · facture 78-NT24-006 · L24DEPOS · réglée | Notifications | Validee | []
+---
+# 3. Les greffes EDI (binModeEDI, NTFXML_ID_ENCMT = 0 et un client du greffe actif) : 2476807 et 2476808 (E243). ECARTEE : 2476810 (E243 mais
+# NULL : ni EDI ni normal) -- jumeau 2476807 ; les notifications des greffes N241 et N242 (sans client) -- jumeau au bloc 1.
+critere: Greffes EDI = oui
+critere: Du = 14/03/1978
+critere: Au = 15/03/1978
+lignes:
+Affaire 2476407 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76807 · N24 · TC DE BANC EST · 4,02 € · facture 78-NT24-007 · L24DEPOS · à régler | Notifications EDI | AFaire | []
+Affaire 2476408 | 12/03/1978 · dossier 1978B76102 · BETA NOTIF SAS · chrono 1978M76808 · N24 · TC DE BANC EST · 4,02 € · facture 78-NT24-008 · L24DEPOS · à régler | Notifications EDI | AFaire | []
+---
+# 4. Un SIREN (524761010, ALPHA NOTIF) inclut tous les états (:840-848) : 2476801 (à régler) et 2476805 (supprimée) ; la période reste
+# (2476809, facture du 20/03, ECARTEE -- jumeau 2476801), les autres dossiers aussi (2476802 -- jumeau 2476801).
+critere: Du = 14/03/1978
+critere: Au = 15/03/1978
+critere: SIREN = 524 761 010
+lignes:
+Affaire 2476401 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76801 · N24 · TGI DE BANC NORD · 3,83 € · facture 78-NT24-001 · L24DEPOS · à régler | Notifications | AFaire | []
+Affaire 2476405 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76805 · N24 · TGI DE BANC NORD · 4,02 € · facture 78-NT24-005 · L24DEPOS · supprimée | Notifications | EnCours | []
+---
+# 5. Les lignes rouges (LigneLue.Erreur) du bloc 1 : la rejetée 2476804, refusée par le greffe destinataire (NotificationSESRCS.cs:258-264 ;
+# RIG v2 la montre en rouge et la coche, :939-943) ; jumeaux sans erreur : 2476801 et 2476802 (à régler).
+critere: Du = 14/03/1978
+critere: Au = 15/03/1978
+lignes:
+Affaire 2476401 | 12/03/1978 · dossier 1978B76101 · ALPHA NOTIF SARL · chrono 1978M76801 · N24 · TGI DE BANC NORD · 3,83 € · facture 78-NT24-001 · L24DEPOS · à régler | Notifications | AFaire | [] | erreur: aucune
+Affaire 2476402 | 12/03/1978 · dossier 1978B76102 · BETA NOTIF SAS · chrono 1978M76802 · N24 · TC DE BANC SUD · 3,63 € · facture 78-NT24-002 · L24DEPOS · à régler | Notifications | AFaire | [] | erreur: aucune
+Affaire 2476404 | 12/03/1978 · dossier 1978A76103 · GAMMA Paul · chrono 1978M76804 · N24 · TGI DE BANC NORD · 4,02 € · facture 78-NT24-004 · L24DEPOS · rejetée | Notifications | AFaire | [] | erreur: Notification refusée par le greffe destinataire : décochez-la si elle ne se paie pas.

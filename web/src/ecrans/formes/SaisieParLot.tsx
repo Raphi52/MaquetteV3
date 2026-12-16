@@ -123,6 +123,11 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()
   const suivant = useRef(0)
+  // L'IDENTIFIANT DU LOT (lot 52 du plan-0b5d53ce, 12/12/2026) : le meme pour chaque envoi tant que le lot n'est pas ferme, si bien qu'une ligne
+  // rouge corrigee puis revalidee rejoint les lignes deja ecrites (la demande mere et la facture uniques d'un lot d'inscriptions, PROC_CINSM.cs:
+  // 382-438). Avant, le pont en tirait un a chaque clic (Pont/EcranGenere.cs, Guid.NewGuid) : la ligne corrigee partait dans un autre lot. Un envoi
+  // FERME le lot quand l'ecran ne retient aucune ligne en rouge ; toutes ses lignes ecrites, le lot suivant prend un nouvel identifiant.
+  const identifiantLot = useRef(crypto.randomUUID())
   // Apres un envoi qui laisse des lignes en rouge : l'agent sur la premiere (useErreurs ne suit que les champs communs).
   const [tour, poserTour] = useState(0)
   useEffect(() => {
@@ -198,6 +203,13 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     const e: Record<string, string> = {}
     const allegee = decision || reprend(r)
     for (const x of parLigne) {
+      // Un champ masque par sa case (visibleSi : la case de son etape, commune ou de la ligne) ne se controle pas, comme dans la saisie
+      // unitaire (controlerSections, commun.tsx). fix-ok: mesure sur le bureau cache (lot 56, 12/12/2026) -- une MB1 de capital par lot
+      // refusait chaque ligne « « Nouvelle dénomination » est obligatoire. » sans la case DENO cochee (SaisieParLot.test, rouge puis vert).
+      if (x.champ.visibleSi) {
+        const commande = cleChamp(x.etape.titre, x.champ.visibleSi)
+        if ((r.valeurs[commande] ?? communes[commande] ?? '') !== 'oui') continue
+      }
       const m = controleChamp(allegee ? { ...x.champ, obligatoire: false } : x.champ, r.valeurs[x.cle] ?? '')
       if (m) e[x.cle] = m
     }
@@ -257,10 +269,12 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       return
     }
     poserOccupe(true)
+    // Cet envoi ferme le lot si l'ecran ne retient aucune ligne : le serveur le dit a la derniere ligne, si toutes celles d'avant sont ecrites.
+    const fin = fautives.size === 0
     let lot: ResultatLotVue | null
     try {
       lot = await appeler<ResultatLotVue>('EcranGenere.Lot', d.code, groupe, 'Creer', null, remplies(communes),
-        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier)
+        parties.map((r) => ({ cle: r.cle, ids: [], valeurs: remplies(r.valeurs) })), verifier, identifiantLot.current, fin)
     } catch {
       lot = null
     } finally {
@@ -294,6 +308,8 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     const demo = demonstrations > 0 ? ` ; ${pluriel(demonstrations, 'ligne', 'lignes')} en démonstration, rien d’enregistré` : ''
     const texte = `${geste} : ${faits}${refusDuLot}${nonParties}${demo}.${verifier ? ' Rien n’est écrit.' : ''}`
     annoncer(refusees + fautives.size + demonstrations > 0 ? { refus: texte } : texte)
+    // Le lot est ferme : toutes ses lignes ecrites. Les lignes ajoutees ensuite forment un nouveau lot.
+    if (!verifier && fin && ecrites > 0 && refusees + demonstrations === 0) identifiantLot.current = crypto.randomUUID()
     if (refusees + fautives.size > 0) poserTour((t) => t + 1)
     if (ecrites > 0) relire()
   }
@@ -313,20 +329,23 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const nbColonnes = 3 + (avecRepere ? 1 : 0) + parLigne.length
   const libelles = parLigne.map((x) => x.champ.libelle)
 
+  // ROUGE SUR SON CHAMP, PAS LA LIGNE ENTIERE (demande d'origine du lot 2) : un refus qui nomme un champ par ligne ne rougit que sa
+  // cellule (le champ et son message dessous) ; seule une erreur de la ligne entiere (erreurs[''] : un refus sans champ, une etape
+  // commune manquante) teinte la rangee et ecrit son message dessous.
+  // fix-ok: cause lue le 10/12/2026 (repasse du lot 46) -- la rangee prenait rig-eg-ligne--erreur des que la ligne etait refusee, si bien
+  // qu'un numero de gestion refuse teintait toute la ligne (fond rouge sur chaque cellule, rig-ecrans-generes.css).
   const rangee = (r: Rang, k: number) => {
     const ecrite = r.etat === 'ecrite'
-    const erreurLigne = r.erreurs[''] ?? null
-    const enRouge = r.etat === 'refusee'
+    const erreurLigne = r.etat === 'refusee' ? r.erreurs[''] ?? null : null
     return [
-      <tr key={r.cle} className={`${enRouge ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-parlot__ecrite' : ''}`.trim() || undefined}
-          data-etat={r.etat} tabIndex={enRouge && erreurLigne ? -1 : undefined} aria-label={`Ligne ${k + 1}`}>
+      <tr key={r.cle} className={`${erreurLigne ? 'rig-eg-ligne--erreur' : ''}${ecrite ? ' rig-eg-parlot__ecrite' : ''}`.trim() || undefined}
+          data-etat={r.etat} tabIndex={erreurLigne ? -1 : undefined} aria-label={`Ligne ${k + 1}`}>
         <td className="rig-eg-parlot__rang">{k + 1}</td>
         {avecRepere && <td className="rig-eg-parlot__repere" title={r.repere}>{r.repere ?? ''}</td>}
         {parLigne.map((x) => (
           <td key={x.cle} className={r.erreurs[x.cle] ? 'rig-eg-parlot__cellule rig-eg-parlot__cellule--erreur' : 'rig-eg-parlot__cellule'}>
             <ChampSaisie compact champ={{ ...x.champ, libelle: `${x.champ.libelle}, ligne ${k + 1}` }} valeur={r.valeurs[x.cle] ?? ''}
                          lecture={ecrite || occupe} erreur={r.erreurs[x.cle]} changer={(v) => changerRang(r.cle, x.cle, v)} />
-            {r.erreurs[x.cle] && <span className="rig-saisie-champ__erreur">{r.erreurs[x.cle]}</span>}
           </td>
         ))}
         <td><PointEtat teinte={ETATS[r.etat].teinte}>{ETATS[r.etat].libelle}</PointEtat></td>
@@ -335,7 +354,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
                               disabled={occupe} onClick={() => retirer(r.cle)}>✕</button>}
         </td>
       </tr>,
-      enRouge && erreurLigne
+      erreurLigne
         ? <tr key={`${r.cle}-erreur`} className="rig-eg-ligne-erreur"><td colSpan={nbColonnes}><span className="rig-eg-ligne__erreur">{erreurLigne}</span></td></tr>
         : null,
       (ecrite || r.etat === 'verifiee' || r.etat === 'demonstration') && r.message

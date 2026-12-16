@@ -1,0 +1,160 @@
+# Les gestes de « Immatriculation d'un commerçant » (PROC_IMMATPP, processus A1_C de RIG v2 ; EcrivainImmatriculation.Commercant.cs ; lot 29 du
+# plan-0b5d53ce, 09/12/2026), joués dans l'ordre par la route POST, sur les demandes de PROC_IMMATPP.sql. Format : en tête de
+# tests/EcransGeneresBaseCheck/Program.cs (section 6). ICI, les refus et les vérifications : ils n'écrivent rien (lignes et journal inchangés,
+# vérifié par le banc). Leurs jumeaux acceptés, qui écrivent une demande, une facture et des numéros de plus, sont dans Apres/PROC_IMMATPP.gestes
+# (joué après tous les autres jeux : le rang des factures et des numéros des autres jeux ne bouge pas). Ce qu'une A1_C validée écrit est relevé
+# dans RIG_DEV (demandes 7035488, micro-entrepreneur, et 7028686, facture 26-019280 : EcrivainImmatriculation.Commercant.cs).
+
+# 1. Une formalité neuve du guichet (sans numéro de demande), hors micro-entreprise, vérifiée : les contrôles passent, la facture est calculée
+#    comme celle de D2608300090 dans RIG_DEV (26-RCIPP « PP <NOM> », 26-41 : 21,74 € TTC dont 3,62 € de TVA), rien n'est écrit. Jumeau validé :
+#    bloc A du jeu Apres (la même saisie sur la demande D2629001001).
+geste: Creer
+verifier: oui
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 290100031
+valeur: Commerçant › Civilité = MR
+valeur: Commerçant › Nom = Garnier
+valeur: Commerçant › Prénoms = Hugo Louis
+valeur: Commerçant › Date de naissance = 1990-04-02
+valeur: Commerçant › Lieu de naissance = GRENOBLE
+valeur: Commerçant › Département de naissance = 38
+valeur: Commerçant › Domicile — voie = 8 rue Neuve
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-25
+valeur: Activité › Activité déclarée = Création et entretien de jardins.
+valeur: Activité › Code NAF = 8130Z
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+message: Vérification : les contrôles de RIG v2 passent, rien n'est écrit. Facture prévue : 2 articles, 21,74 € TTC dont 3,62 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant « Créer ».
+---
+# 2. LES CHAMPS EN ROUGE, tous à la fois (la capture d'écran du lot les montre) : le SIREN à la clé fausse (G1SIR02), une civilité qui n'est
+#    pas celle d'un commerçant, une naissance après le jour (VRFAGEPP, bloquant), le code postal du domicile sur trois chiffres, un établissement
+#    hors du domicile sans sa commune, un NIC de quatre chiffres, l'activité déclarée oubliée, un motif inconnu. Rien n'est écrit.
+#    Jumeau : bloc 1, la même saisie juste.
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 290100032
+valeur: Dossier RCS › Motif = Ouverture
+valeur: Commerçant › Civilité = PM
+valeur: Commerçant › Nom = Garnier
+valeur: Commerçant › Prénoms = Hugo Louis
+valeur: Commerçant › Date de naissance = 2099-04-02
+valeur: Commerçant › Lieu de naissance = GRENOBLE
+valeur: Commerçant › Domicile — voie = 8 rue Neuve
+valeur: Commerçant › Domicile — code postal = 380
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Voie = place du Marché
+valeur: Établissement principal › Code postal = 38000
+valeur: Établissement principal › NIC = 0001
+valeur: Établissement principal › Date de début d'activité = 2026-11-25
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: Le numéro de Siren est non valide ; « Ouverture » n'est pas un motif d'immatriculation d'un commerçant : « Nouveau commerçant » ou « Reprise après cessation » ; La civilité « PM » n'est pas celle d'un commerçant dans RIG v2 : MR ou MME ; La date de naissance doit être inférieure à la date du jour ; Le code postal « 380 » doit compter cinq chiffres ; « Établissement principal › Commune » est obligatoire quand l'établissement n'est pas au domicile (videz son adresse pour l'y mettre) ; Le NIC « 0001 » compte cinq chiffres (le SIRET moins le SIREN) ; « Activité › Activité déclarée » est obligatoire.
+erreur: Dossier RCS › SIREN = Le numéro de Siren est non valide
+erreur: Dossier RCS › Motif = « Ouverture » n'est pas un motif d'immatriculation d'un commerçant : « Nouveau commerçant » ou « Reprise après cessation ».
+erreur: Commerçant › Civilité = La civilité « PM » n'est pas celle d'un commerçant dans RIG v2 : MR ou MME.
+erreur: Commerçant › Date de naissance = La date de naissance doit être inférieure à la date du jour.
+erreur: Commerçant › Domicile — code postal = Le code postal « 380 » doit compter cinq chiffres.
+erreur: Établissement principal › Commune = « Établissement principal › Commune » est obligatoire quand l'établissement n'est pas au domicile (videz son adresse pour l'y mettre).
+erreur: Établissement principal › NIC = Le NIC « 0001 » compte cinq chiffres (le SIRET moins le SIREN).
+erreur: Activité › Activité déclarée = « Activité › Activité déclarée » est obligatoire.
+---
+# 3. Un SIREN déjà porté par un dossier du greffe (le commerçant 2026 A 02800), le client oublié. Jumeau : bloc 1 (SIREN libre, client saisi).
+geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
+valeur: Dossier RCS › SIREN = 290100015
+valeur: Commerçant › Civilité = MR
+valeur: Commerçant › Nom = Garnier
+valeur: Commerçant › Prénoms = Hugo Louis
+valeur: Commerçant › Date de naissance = 1990-04-02
+valeur: Commerçant › Lieu de naissance = GRENOBLE
+valeur: Commerçant › Domicile — voie = 8 rue Neuve
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-25
+valeur: Activité › Activité déclarée = Création et entretien de jardins.
+resultat: refuse
+message: Le SIREN 290 100 015 est déjà porté par le dossier 2026 A 02800 du greffe : une immatriculation principale crée un dossier neuf ; Le client à facturer est obligatoire : une immatriculation se rattache au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+erreur: Dossier RCS › SIREN = Le SIREN 290 100 015 est déjà porté par le dossier 2026 A 02800 du greffe : une immatriculation principale crée un dossier neuf.
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : une immatriculation se rattache au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).
+---
+# 4. Une demande d'immatriculation de société (B1_C) saisie à l'écran du commerçant : refusée par son nom, l'écran qui la valide nommé.
+#    Jumeau : bloc 5, une A1_C (refusée, elle, parce qu'elle est déjà validée).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2611001003
+resultat: refuse
+message: La demande D2611001003 est l'immatriculation d'une société (B1_C) : elle se valide à l'écran « Immatriculation d'une société ».
+erreur: Demande reçue › N° de la demande = La demande D2611001003 est l'immatriculation d'une société (B1_C) : elle se valide à l'écran « Immatriculation d'une société ».
+---
+# 5. Une A1_C déjà validée (son dossier est immatriculé). Jumeau : bloc A du jeu Apres, une demande arrivée (A).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2629001003
+resultat: refuse
+message: La demande D2629001003 est déjà validée : son dossier est immatriculé.
+erreur: Demande reçue › N° de la demande = La demande D2629001003 est déjà validée : son dossier est immatriculé.
+---
+# 6. Une A1_C refusée : elle ne se valide plus. Jumeau : bloc A du jeu Apres.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2629001004
+resultat: refuse
+message: La demande D2629001004 est refusée : elle ne se valide plus.
+erreur: Demande reçue › N° de la demande = La demande D2629001004 est refusée : elle ne se valide plus.
+---
+# 7. Un motif saisi sans décision : ni validation (le motif serait perdu), ni réclamation. Jumeaux : bloc 1 (sans motif), blocs C à F du jeu
+#    Apres (avec décision).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2629001006
+valeur: Réclamation ou refus › Code du motif = 9LIB
+resultat: refuse
+message: Un motif est saisi sans décision : choisissez « Réclamer », « Refuser » ou « Mettre en attente », ou videz le motif pour valider la formalité.
+erreur: Réclamation ou refus › Décision = Un motif est saisi sans décision : choisissez « Réclamer », « Refuser » ou « Mettre en attente », ou videz le motif pour valider la formalité.
+---
+# 8. Une date de réception sur une demande qui n'a jamais été réclamée. Jumeau : bloc D du jeu Apres, la réponse à une réclamation.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2629001006
+valeur: Réclamation ou refus › Date de réception = 2026-12-01
+resultat: refuse
+message: La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation.
+erreur: Réclamation ou refus › Date de réception = La demande n'est ni en réclamation ni en attente : la date de réception ne sert qu'à la réponse à une réclamation.
+---
+# 9. Un refus sans client à facturer, sans lettre de refus : un refus se facture et se notifie (refus A1_C D2607900022 de RIG_DEV : 26-RCRET,
+#    lettre ARECLARET_22_IMP). Jumeau : bloc E du jeu Apres.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2629001007
+valeur: Réclamation ou refus › Décision = Refuser
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Pièce d'identité illisible.
+resultat: refuse
+message: La lettre de refus est obligatoire : « Réclamation non régularisée », « Non-conformité » ou « Demande du client » (les notifications de refus de RIG v2) ; Le client à facturer est obligatoire : un refus d'immatriculation est facturé (décision de refus, avec la réclamation qui l'a précédé).
+erreur: Réclamation ou refus › Lettre de refus = La lettre de refus est obligatoire : « Réclamation non régularisée », « Non-conformité » ou « Demande du client » (les notifications de refus de RIG v2).
+erreur: Facturation › Client à facturer = Le client à facturer est obligatoire : un refus d'immatriculation est facturé (décision de refus, avec la réclamation qui l'a précédé).
+---
+# 10. PAR LOT, la demande du guichet unique D2629001002 seule (ce qu'une ligne de « Par lot » envoie : son numéro ; le client, champ commun),
+#     vérifiée : l'écrivain prend ce que le flux INPI a posé dans SA saisie (v2.ULT, comme l'A1_C D2608300073 de RIG_DEV) et le propose ; un
+#     micro-entrepreneur sans réclamation n'a pas de facture (ULT_ART_MICROE.cs). Rien n'est écrit. Jumeau validé : bloc B du jeu Apres.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2629001002
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+proposition: Demande reçue › Date d'arrivée = 2026-12-01
+proposition: Dossier RCS › SIREN = 290100023
+proposition: Dossier RCS › Motif = Nouveau commerçant
+proposition: Dossier RCS › Micro-entrepreneur = true
+proposition: Commerçant › Civilité = MME
+proposition: Commerçant › Nom = MARCHAND
+proposition: Commerçant › Prénoms = Léa Marie
+proposition: Commerçant › Date de naissance = 1995-05-12
+proposition: Commerçant › Lieu de naissance = GRENOBLE
+proposition: Commerçant › Département de naissance = 38
+proposition: Commerçant › Pays de naissance = FRA
+proposition: Commerçant › Nationalité = FRA
+proposition: Commerçant › Nom commercial = Livraisons Léa
+proposition: Commerçant › Domicile — voie = 3 rue des Lilas
+proposition: Commerçant › Domicile — code postal = 38000
+proposition: Commerçant › Domicile — commune = GRENOBLE
+proposition: Établissement principal › Date de début d'activité = 2026-11-28
+proposition: Établissement principal › NIC = 00014
+proposition: Activité › Activité déclarée = Livraison de repas à domicile.
+proposition: Activité › Code NAF = 5320Z

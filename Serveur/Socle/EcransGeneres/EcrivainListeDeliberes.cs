@@ -101,14 +101,18 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
         var n = instances.Length;
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", EditionsV2.Texte(id), "a cree", null,
             new { Document = titre, Affaires = n, File = "file des éditions" });
-        return IssueGeste.Ecrit($"« {titre} » ({n} affaire{(n > 1 ? "s" : "")}) : placé dans la file des éditions.", [EditionsV2.Texte(id)], trace);
+        // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : le geste rangeait le Word sans le rendre a l'ecran
+        // (aucune EditionGeste), l'agent ne pouvait pas l'ouvrir ; RIG v2 l'ouvre aussitot dans Word (AfficherWord, frmListeDelibere.cs:263-322).
+        // Le tableau des editions du geste le porte, produit : « Ouvrir » l'ouvre dans Word (EditionsV2.DocumentAsync).
+        return (IssueGeste.Fait)IssueGeste.Ecrit($"« {titre} » ({n} affaire{(n > 1 ? "s" : "")}) : placé dans la file des éditions.", [EditionsV2.Texte(id)], trace)
+            with { Editions = [new EditionGeste(titre, "", "", EditionsV2.Phase("E")) { IdEdition = id, Produite = true }] };
     }
 
     /// <summary>
     /// Range le document en GED, comme TitreExecutoireV2.RangerAsync : une archive ZIP (une entree, le .docx) dans GDRG_FICHIER, son nom et son
     /// extension, la reference vers la demande d'edition. Rend le numero du document, que l'edition porte (DMNED_NUM_DOCUMENT_EDITION).
     /// </summary>
-    private static async Task<string> RangerAsync(GesteEnCours geste, byte[] document, string nomFichier, CancellationToken ct)
+    internal static async Task<string> RangerAsync(GesteEnCours geste, byte[] document, string nomFichier, CancellationToken ct)
     {
         byte[] archive;
         using (var memoire = new MemoryStream())

@@ -41,15 +41,35 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                     Champ.Requis("Acte de saisine"), Champ.Date("Date d'enrôlement").Requis(), Champ.Date("Date saisine tribunal").Requis(),
                     Champ.Date("Date première audience"), "Nom courant",
                     Champ.Date("Date acte introductif"), "Délivrance de l'acte", Champ.Zone("Texte sur l'acte introductif")),
-                // Les sous-listes que SetPhase charge (PROC_XAFF.cs:76-155) ; pas d'intervenant pour une IP (:97-103).
-                Marche("Parties", "Demandeurs, défendeurs et intervenants de l'instance (pas d'intervenant pour une injonction de payer).", false,
-                    Champ.Tableau("Demandeurs"), Champ.Tableau("Défendeurs"), Champ.Tableau("Intervenants")),
-                Marche("Appels de l'affaire", "Les appels de l'affaire, par date d'audience.", false,
-                    Champ.Tableau("Appels de l'affaire")),
-                Marche("Décisions judiciaires", "Les décisions rendues ou prévues.", false,
-                    Champ.Tableau("Décisions judiciaires")),
-                Marche("Événements", "Événements survenus, puis futurs et expirés dans la même liste.", false,
-                    Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs et expirés")),
+                // Les sous-listes que SetPhase charge (PROC_XAFF.cs:69-162), saisissables une a la fois (lot 42 du plan-0b5d53ce, 09/12/2026 :
+                // Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs, les memes champs que PROC_MJUD) ; pas d'intervenant pour une IP (:97-103) ;
+                // XAFF n'ajoute pas de partie (OPE_PARTIE.cs:460-466) ni le premier prochain appel, la premiere decision ou le calendrier.
+                Marche("Parties", "Une partie à la fois, par sa liste et son n° : la modifier ou la supprimer. XAFF n'en ajoute pas (« Veuillez aller en MJUD »). Le nom courant suit les premières parties. Une partie répertoriée remplit ses zones ; l'avocat se choisit par son abrégé quand la représentation en prend un ; l'adresse se saisit voie, code postal et ville ensemble.", false,
+                    Champ.Tableau("Demandeurs"), Champ.Tableau("Défendeurs"), Champ.Tableau("Intervenants"),
+                    Champ.Liste("Partie", "Demandeur", "Défendeur", "Intervenant"), "N° de la partie", "Partie répertoriée", "Qualifiant partie", "Civilité",
+                    "Désignation", "N° de Siren", "Représentation", Champ.Date("Date acte"), "Délivrance acte de saisine", "Références", "Courriel",
+                    "Téléphone/SMS", "Adresse", "Code postal", "Ville", Champ.Date("Date de naissance"), "Lieu de naissance", "Département de naissance",
+                    "Arrondissement de naissance", "Pays de naissance", Champ.Liste("Aide juridictionnelle", "Aucune", "Totale", "Partielle"), "Numéro AJ",
+                    Champ.Zone("Assistants sans pouvoir représenter"), "Avocat postulant", "Avocat plaidant", "Références de l'avocat",
+                    Champ.Case("Copie décision"), "Répertorier sous l'abrégé", Champ.Case("Répertorier avec son avocat"), Champ.Case("Supprimer la partie")),
+                Marche("Appels d'affaire", "Dernier appel, prochain appel et liste. Un autre prochain appel se prend à une audience existante (date, chambre, type de classement, l'heure s'il le faut) quand l'instance en a déjà un ; un appel futur sans résultat se supprime par son n°.", false,
+                    Champ.Date("Dernier appel"), Champ.Date("Prochain appel"), Champ.Tableau("Liste des appels"), "N° de l'appel", Champ.Date("Date d'audience"),
+                    "Chambre", "Heure", "Type de classement", "Heure d'appel", Champ.Zone("Commentaire pour l'audience"), Champ.Case("Supprimer l'appel")),
+                Marche("Décision judiciaire", "Les décisions de l'instance, modifiables par leur n° (type, date prévue, sens général) ; une autre décision s'ajoute quand l'instance en a déjà une, avec sa pièce numérisée si son type en porte (n° d'un document numérisé de la base). Juge et greffier par leur abrégé ; une voie de recours s'ajoute à une décision par son n°.", false,
+                    Champ.Tableau("Décisions judiciaires"), Champ.Tableau("Voies de recours"), "N° de la décision", "Type de décision",
+                    Champ.Date("Date prévue"), "Sens général", "Juge", "Greffier", Champ.Case("Relancer les éditions"), "Pièce numérisée", "Type de recours",
+                    "Juridiction extérieure", "Qualifiant juridiction", "Code de l'acte du recours", Champ.Date("Date de l'acte du recours"),
+                    "Auteur de l'acte", "Texte sur l'acte", Champ.Date("Réception du recours"), Champ.Date("Envoi du recours"),
+                    Champ.Date("Décision du recours"), "Sens général du recours", Champ.Zone("Texte sur le recours"), Champ.Case("Supprimer la décision")),
+                Marche("Chef de demande", "Un chef de demande à la fois : le code chef du code affaire ; le texte de la demande vide reprend le modèle du code.", false,
+                    Champ.Tableau("Chefs de demande"), "N° du chef de demande", "Code chef", Champ.Montant("Somme"), Champ.Montant("Somme 1"), Champ.Date("Date 1"),
+                    Champ.Date("Date 2"), "Type d'intérêts", "Taux d'intérêts", "Texte libre", Champ.Zone("Demande"), Champ.Case("Supprimer le chef de demande")),
+                Marche("Calendrier de procédure", "Les étapes du calendrier de l'instance ; XAFF ne crée pas de calendrier, il supprime celui qui existe.", false,
+                    Champ.Tableau("Étapes du calendrier"), "Calendrier", Champ.Date("Point de départ"), Champ.Case("Supprimer le calendrier")),
+                Marche("Événements", "Un événement à la fois : code et date pour un survenu (futur lié et éditions suivent) ; « Pour le », « Au plus tôt le » ou « Au plus tard le » pour un futur ; le n° d'un futur et une date pour le dire survenu ; le n° et la case pour supprimer.", false,
+                    Champ.Tableau("Événements survenus"), Champ.Tableau("Événements futurs"), "N° de l'événement", "Code évènement de procédure", Champ.Date("Date"),
+                    Champ.Date("Pour le"), Champ.Date("Au plus tôt le"), Champ.Date("Au plus tard le"), "Auteur", Champ.Zone("Texte"),
+                    Champ.Case("Supprimer l'événement")),
             ],
             Lignes =
             [
@@ -289,14 +309,16 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 Marche("Comptes annuels", "Pour un code qui modifie l'exercice : l'exercice non déposé se désigne par sa date de clôture (vide : un exercice neuf). NACO : cochez la non-approbation des comptes. PEEXE, PEXE, EXER : saisissez la nouvelle date de clôture (limites d'AGO et de dépôt recalculées, exercice dérogatoire pour PEXE et PEEXE).", false,
                     Champ.Date("Exercice clos le"), Champ.Date("Nouvelle date de clôture"), Champ.Case("Non-approbation des comptes")),
                 // L'etape de RIG v2 (etpFactuGestcom) ecrite par la V3 : FacturationV2.cs (lot 3 du plan-0b5d53ce), branchee sur DAS au lot 6.
-                Marche("Facturation", "Un dépôt enregistré est toujours facturé : 21-RCDAS, la lettre, l'annonce BODACC et sa lettre, la taxe INPI (822) ou l'EIRL. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse. Articles saisis (un par ligne, « code » ou « code x quantité ») : ils remplacent les calculés. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés (21-RCDASRET, 21-RCDASREJ). Un refus est facturé si le greffe l'a réglé (DAS_GENERE_FACTURE_REFUS), sinon ses frais attendent le prochain dépôt.", false,
+                // Lot 49 du plan-0b5d53ce (12/12/2026) : le mode « Tarifer » (ULTGroupRadioModeFactu, OPE_FACTU_GESTCOM.cs:449), et RIMPO.
+                Marche("Facturation", "Un dépôt enregistré est toujours facturé : 21-RCDAS, la lettre, l'annonce BODACC et sa lettre, la taxe INPI (822) ou l'EIRL ; le rapport relatif à l'impôt sur les bénéfices (RIMPO) : 26-RIMPO et la taxe BODACC 836, sauf pour une demande de l'INPI dont l'INPI encaisse les frais. Client à facturer : son abrégé ; vide, celui du dernier dépôt facturé, sinon le siège avec son adresse. Articles saisis (un par ligne, « code » ou « code x quantité ») : ils remplacent les calculés. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés (21-RCDASRET, 21-RCDASREJ). Un refus est facturé si le greffe l'a réglé (DAS_GENERE_FACTURE_REFUS), sinon ses frais attendent le prochain dépôt. « Mode de facturation » : « Tarifer » écrit les articles sans facture ni édition de la facture (ils seront facturés plus tard). Un remboursement à un client qui n'est pas en compte imprime les éditions au greffe, si le greffe l'a réglé.", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
-                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus"),
+                    Champ.Liste("Mode de facturation", "Facturer", "Tarifer")),
                 // L'etape partagee des depots (ReclamationRefusV2.cs, lot 5 du plan-0b5d53ce), au mot pres de ses champs.
                 Marche("Réclamation ou refus", "Vide : le dépôt est enregistré. « Réclamer » ou « Refuser » : un motif du référentiel est obligatoire (son texte d'office, modifiable ; un « 9PAY… » exige le montant manquant), un motif ouvert à la réclamation ou au refus d'un dépôt d'actes ; la lettre de refus (et la facture si le greffe facture les refus) ou la lettre de réclamation part au client. Rien n'est numéroté comme dépôt. Réponse à une réclamation (demande reprise en réclamation) : la date de réception est obligatoire pour enregistrer le dépôt.", false,
                     Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"),
                     Champ.Date("Date de réception")),
-                Marche("BODACC", "Une fusion, une scission ou un apport (PSCIS, PFUTR, PFUS, APAF, PTRAT) pose l'annonce BODACC du dépôt (type A0107, oppositions selon le code) : la description des modifications est obligatoire.", false,
+                Marche("BODACC", "Une fusion, une scission ou un apport (PSCIS, PFUTR, PFUS, APAF, PTRAT) pose l'annonce BODACC du dépôt (le type BODACC du code, A0107 s'il n'en a pas ; oppositions selon le code) : la description des modifications est obligatoire. Le rapport relatif à l'impôt sur les bénéfices (RIMPO) pose une annonce sans catégorie ni oppositions ; vide, sa description prend l'avis de l'article R. 232-24 (ville du siège, SIREN, ville du greffe). Une demande de l'INPI dont l'INPI encaisse les frais BODACC a une annonce à coût nul.", false,
                     Champ.Zone("Description des modifications")),
                 // Le tableau des editions de RIG v2 (PROC_DAS et ETP_DEPOT._DoGenererLesEditions), ecrit par EditionsRcsV2.cs.
                 Marche("Éditions", "À l'enregistrement : la lettre d'envoi, la facture, le certificat de dépôt d'actes, le bordereau de numérisation si le greffe l'imprime et le Kbis d'un dossier, dans la file des éditions de RIG v2 ; au refus, la lettre de refus ; à la réclamation, la lettre de réclamation ; et, si le greffe les envoie en recommandé, la lettre recommandée (imprimé LRAR La Poste) au client d'expédition. Cochez « Sans … » pour en retirer une, comme dans le tableau des éditions de RIG v2.", false,
@@ -333,13 +355,15 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 // (ULT_COMBO_CODE_EVE_PRO.cs:79). Creer : EcrivainDepotsEvenementPc.cs ; la liste : LecteurDepotsEvenementPc.cs.
                 Marche("Procédure", "Le numéro d'une procédure collective ou d'une prévention (dépôt sur prévention : facture au compte de la prévention, certificat de dépôt Prévention). Verrouillée pour la saisie : si un autre utilisateur la tient, elle s'ouvre en lecture seule.", true,
                     "Numéro de procédure"),
-                Marche("Organes et dirigeants", "La grille des organes : un organe par ligne, sa fonction puis l'abrégé du mandataire ou du juge (« LIQ ABREGE », « JCT ABREGE », « ADJ ABREGE ASS » avec la mission d'un administrateur). « Organes ajoutés » : ils prennent leur mission à la date de l'événement ; « Fins de mission » : un organe en mission sur la procédure la termine à cette date. Une fonction inconnue, un mandataire ou un juge inactif passent le champ en rouge. La saisie des dirigeants n'est pas reprise par la V3.", false,
-                    Champ.Zone("Organes ajoutés"), Champ.Zone("Fins de mission"), "Dirigeants"),
+                Marche("Organes et dirigeants", "La grille des organes : un organe par ligne, sa fonction puis l'abrégé du mandataire ou du juge (« LIQ ABREGE », « JCT ABREGE », « ADJ ABREGE ASS » avec la mission d'un administrateur). « Organes ajoutés » : ils prennent leur mission à la date de l'événement ; « Fins de mission » : un organe en mission sur la procédure la termine à cette date. Une fonction inconnue, un mandataire ou un juge inactif passent le champ en rouge. « Dirigeants » : un dirigeant par ligne, « FONCTION ; CIVILITÉ ; NOM ; PRÉNOMS » (personne morale : « FONCTION ; PM ; DÉNOMINATION ; SIGLE »), puis « naissance=jj/mm/aaaa ; lieu=… ; département=… ; nationalité=… ; adresse=voie, code postal commune ; précision=… » au besoin (personne morale : « représentant=… »). « Dirigeants retirés » : un par ligne, PDIR (le premier) ou DIR2, DIR3… Une fonction ou une civilité inconnue, une naissance future, un lieu et un département qui ne s'accordent pas passent le champ en rouge.", false,
+                    // Lot 37 du plan-0b5d53ce (08/12/2026) : les dirigeants (ETP_DIRIGEANTS_PC ; DepotsPcV2.DirigeantsAsync / EcrireDirigeantsAsync).
+                    Champ.Zone("Organes ajoutés"), Champ.Zone("Fins de mission"), Champ.Zone("Dirigeants"), Champ.Zone("Dirigeants retirés")),
                 // Lot 8 du plan-0b5d53ce (03/12/2026) : le certificat, l'evenement a venir automatique et la facture au compte PC
                 // (DepotsPcV2.cs : CertificatPrevuAsync, FuturLieAsync, PreparerFactureAsync ; FacturationV2.cs pour les champs de facture).
-                Marche("Événement survenu", "Un dépôt PC est obligatoire sur chaque événement survenu : seuls les codes avec dépôt PC sont proposés ; le numéro de dépôt est attribué à l'enregistrement. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée ; cochez « Sans certificat de dépôt » pour le retirer. Un code à mention pose son texte, la mention d'office au RCS et l'envoi Banque de France ; « Texte de la mention d'office » remplace le texte calculé (à saisir quand il reste à compléter). Une pièce numérisée déposée par un organe : sa fonction (« LIQ », ou « LIQ ABRÉGÉ » s'ils sont plusieurs) dans « Déposant de la pièce numérisée », à qui le certificat est adressé ; vide, le certificat est un document interne. D'autres destinataires de la procédure (le débiteur « PC », un dirigeant « DIR », un créancier « CREAN »…) dans « Autres destinataires du certificat », un par ligne (« CODE/valeur » s'ils sont plusieurs) : chacun reçoit son certificat.", true,
+                Marche("Événement survenu", "Un dépôt PC est obligatoire sur chaque événement survenu : seuls les codes avec dépôt PC sont proposés ; le numéro de dépôt est attribué à l'enregistrement. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée ; cochez « Sans certificat de dépôt » pour le retirer. Un code à mention pose son texte, la mention d'office au RCS et l'envoi Banque de France ; « Texte de la mention d'office » remplace le texte calculé (à saisir quand il reste à compléter). Un code à publicité JAL pose sa publicité : « Journal d'annonces légales » (à saisir quand plusieurs journaux sont actifs) et « Texte de la publicité JAL » qui remplace le texte calculé. Une pièce numérisée déposée par un organe : sa fonction (« LIQ », ou « LIQ ABRÉGÉ » s'ils sont plusieurs) dans « Déposant de la pièce numérisée », à qui le certificat est adressé ; vide, le certificat est un document interne. D'autres destinataires de la procédure (le débiteur « PC », un dirigeant « DIR », un créancier « CREAN »…) dans « Autres destinataires du certificat », un par ligne (« CODE/valeur » s'ils sont plusieurs) : chacun reçoit son certificat.", true,
                     "Code de l'événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"),
-                    Champ.Zone("Texte de la mention d'office"), "Déposant de la pièce numérisée", Champ.Zone("Autres destinataires du certificat")),
+                    Champ.Zone("Texte de la mention d'office"), "Déposant de la pièce numérisée", Champ.Zone("Autres destinataires du certificat"),
+                    "Journal d'annonces légales", Champ.Zone("Texte de la publicité JAL")),
                 Marche("Événement à venir", "Créé tout seul à l'enregistrement quand le code de l'événement en prévoit un (son délai PC). Pour en ajouter à la main : un par ligne, son code puis sa date au plus tard (« 2RAP 15/06/2026 ») ; un code inconnu ou une ligne illisible passe le champ en rouge.", false,
                     Champ.Zone("Événement à venir")),
                 Marche("Facturation", "Une procédure au forfait n'est pas facturée. Sinon, les articles de l'événement (selon ses conditions : hors forfait, salariés, organes…) au compte de la procédure, avec son tiers payeur ; un événement sans article n'est pas facturé. Client à facturer : vide, le compte PC ; Articles : saisis, un par ligne (« code » ou « code x quantité »), ils remplacent ceux de l'événement. Encaissement : le mode, le montant (vide : le total). « Sans facture » : comme le bouton Facturation relâché de RIG v2.", false,
@@ -376,8 +400,10 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 Marche("Numéro de PC", "Obligatoire : une étape sans numéro bloque la validation (« PC manquante »).", true,
                     "Numéro de PC"),
                 // Lot 5 (26/11/2026) : codes avec depot PC (ETP_DEPPCM.cs:49). Creer : EcrivainDepotsPcEnMasse.cs, une etape par geste.
-                Marche("Événement", "Code de l'événement (avec dépôt PC) et date. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée.", true,
-                    "Code événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"), "Déposant de la pièce numérisée"),
+                // Lot 37 du plan-0b5d53ce (08/12/2026) : la publicite JAL de l'evenement (ETP_DEPPCM.cs:50 ; DepotsPcV2.PubliciteJalAsync).
+                Marche("Événement", "Code de l'événement (avec dépôt PC) et date. Le certificat de dépôt part dans la file des éditions quand la catégorie du dépôt le prévoit, toujours si l'événement a une pièce numérisée. Un code à publicité JAL pose sa publicité au texte calculé ; « Journal d'annonces légales » à saisir quand plusieurs journaux sont actifs.", true,
+                    "Code événement", Champ.Date("Date"), "Catégorie de dépôt", Champ.Case("Sans certificat de dépôt"), "Déposant de la pièce numérisée",
+                    "Journal d'annonces légales"),
                 Marche("Doublon", "Même numéro, même code et même date déjà déposés : un avertissement dans le compte rendu, comme RIG v2.", false,
                     "Contrôle de doublon"),
                 // Lot 8 du plan-0b5d53ce (03/12/2026) : la facture de chaque PC (OPE_FACTU_MASSE) et la liste LDEPPCM (DepotsPcV2.cs).
@@ -408,7 +434,8 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Recherche = "Rechercher une entreprise, un numéro de gestion…",
             Criteres = ["Entreprise (RCS ou non-inscrit)", "Date de dépôt", "Code événement"],
             Valider = "Enregistrer le dépôt",
-            Etats = EtatsEcran.Trois("À saisir", "En cours", "Enregistré"),
+            // Lot 49 du plan-0b5d53ce (12/12/2026) : le refus (etP_RECLAM_REFUS de PROC_DASBEN) donne l'etat « Refusé », comme le DAS.
+            Etats = [.. EtatsEcran.Trois("À saisir", "En cours", "Enregistré"), new EtatEcran("Rejetee", "Refusé", "rejetee")],
             Groupes = ["Dossier RCS", "Non-inscrit"],
             // Lot 7 du plan-0b5d53ce (03/12/2026) : seules les saisies que lit EcrivainDepotsBeneficiaires.cs (SaisiesLues) -- la fiche de
             // l'entreprise et le numéro du dépôt de RIG v2 s'affichent sans se saisir ; les montants « Précédents refus / réclamations »
@@ -428,13 +455,19 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 Marche("Pièces", "Dépôt dématérialisé : le numéro de la demande arrivée par le flux (Infogreffe). Le dépôt valide alors CETTE demande, sur l'entreprise du flux, pour la réponse au portail ; la date d'arrivée reste à saisir (celle du flux) ; le traitement de la pièce (902) est facturé. « Numérisation manuelle » imprime le bordereau de numérisation.", false,
                     "Demande dématérialisée", Champ.Case("Numérisation manuelle")),
                 // L'étape de RIG v2 (etP_FACTU_GESTCOM_DCA) écrite par FacturationV2.cs (lot 3), au mot près de ses champs.
-                Marche("Facturation", "Un dépôt enregistré est facturé : BEN (18-BENIMM), BENH (18-BENHISTO et 822), BENM (18-BENMOD et 822), à la date d'arrivée. Client à facturer : son abrégé ; vide, celui du dernier dépôt de bénéficiaires facturé, sinon le siège. Articles : vides, ceux de RIG v2 ; saisis, un par ligne, ils les remplacent. Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés du dossier. Une erreur met son champ en rouge, rien n'est enregistré.", false,
+                Marche("Facturation", "Un dépôt enregistré est facturé : BEN (18-BENIMM), BENH (18-BENHISTO et 822), BENM (18-BENMOD et 822), à la date d'arrivée. Client à facturer : son abrégé ; vide, celui du dernier dépôt de bénéficiaires facturé, sinon le siège. Articles : vides, ceux de RIG v2 ; saisis, un par ligne, ils les remplacent. Encaissement : le mode, le montant (vide : le total), le titre, la banque, le payeur. « Ajout frais refus » et « Ajout frais réclamation » ajoutent les refus et réclamations non facturés du dossier. « Mode de facturation » : « Tarifer » écrit les articles sans facture ni édition de la facture. Un refus est facturé si le greffe l'a réglé (DASBEN_GENERE_FACTURE_REFUS), sinon ses frais attendent le prochain dépôt. Une erreur met son champ en rouge, rien n'est enregistré.", false,
                     "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), "Mode de paiement", Champ.Montant("Montant encaissé"),
-                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus")),
+                    "N° de titre", "Banque", "Payeur", Champ.Case("Ajout frais réclamation"), Champ.Case("Ajout frais refus"),
+                    Champ.Liste("Mode de facturation", "Facturer", "Tarifer")),
+                // L'etape partagee des depots (ReclamationRefusV2.cs) : etP_RECLAM_REFUS de PROC_DASBEN (lot 49 du plan-0b5d53ce).
+                Marche("Réclamation ou refus", "Vide : le dépôt est enregistré. « Réclamer » ou « Refuser » : un motif du référentiel est obligatoire (son texte d'office, modifiable), un motif ouvert à la réclamation ou au refus d'un dépôt d'actes ; la lettre de refus (et la facture si le greffe facture les refus) ou la lettre de réclamation part au client, aussitôt. Rien n'est numéroté comme dépôt.", false,
+                    Champ.Liste("Décision", "Réclamer", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"),
+                    Champ.Date("Date de réception")),
                 // Le tableau des éditions de RIG v2 (PROC_DASBEN._DoGenererLesEditions), écrit par EditionsRcsV2.cs (lot 4).
-                Marche("Éditions", "À l'enregistrement, le dépôt met dans la file des éditions de RIG v2 : la lettre d'envoi, la facture, le certificat bénéficiaire effectif, le bordereau de numérisation si le greffe l'imprime, et le Kbis d'un dossier. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une. Après l'enregistrement, la saisie repart vide pour un autre dépôt.", false,
+                Marche("Éditions", "À l'enregistrement, le dépôt met dans la file des éditions de RIG v2 : la lettre d'envoi, la facture, le certificat bénéficiaire effectif, le bordereau de numérisation si le greffe l'imprime, et le Kbis d'un dossier (RIG v2 recompose le Kbis XML en produisant cette édition). Au refus, la lettre de refus ; à la réclamation, la lettre de réclamation. Toutes sont produites d'office ; cochez « Sans … » pour en retirer une. Après l'enregistrement, la saisie repart vide pour un autre dépôt.", false,
                     Champ.Case("Sans lettre d'envoi"), Champ.Case("Sans facture"), Champ.Case("Sans certificat"),
-                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis")),
+                    Champ.Case("Sans bordereau de numérisation"), Champ.Case("Sans Kbis"), Champ.Case("Sans lettre de refus"),
+                    Champ.Case("Sans lettre de réclamation")),
             ],
             Lignes =
             [

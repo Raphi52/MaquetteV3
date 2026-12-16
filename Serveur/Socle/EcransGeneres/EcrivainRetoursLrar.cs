@@ -43,18 +43,26 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (ICONSOIP / IPCONSOPOS, :1007-1012) est relie au futur qui passe, et aucun autre futur n'est cree ; puis le futur passe en
 ///     survenu a la date de reception (aujourd'hui avec « Date non renseignée », :1001), avec son propre futur lie sinon
 ///     (PasserEnSurvenuEveProFutur, EvenementsProcedureV2.PasserEnSurvenuAsync) ; la V2 dit « Mise à jour de l'instance <role>.
-///     L'évènement procédure futur lié <code> est passé en survenu. » (:1019). La demande RETOURLRAR de lockInstance, creee puis
-///     validee dans le meme geste (_demande.Cloturer, :1020) : une trace, que le journal des gestes remplace (decision du chef,
-///     plan-676a4b19).
+///     L'évènement procédure futur lié <code> est passé en survenu. » (:1019). La demande RETOURLRAR qui verrouille l'instance
+///     (lockInstance, :801, creee au VALIDER par _VerrouillerInstances, :1060-1078) est VALIDEE quand le futur passe, une seule fois
+///     par instance (PasserEPlieEnSurvenu, :1338-1345 ; RIG v2 fusionne du 30/11/2026) : la V3 l'ecrit (DemandeRetourAsync ; lot 55 du
+///     plan-0b5d53ce, 12/12/2026 -- jusque-la remplacee par le journal des gestes, decision du plan-676a4b19 que le plan-0b5d53ce
+///     remplace : « ecris ce que RIG v2 ecrit, dans les memes tables »). Le verrou d'une instance dont le futur ne passe pas est
+///     supprime par RIG v2 apres la validation (_LibererVerrous, :1135-1153) : rien a ecrire.
 /// LES DATES D'UN AR D'OPPOSITION (lot 16 du plan-0b5d53ce) : RefusAccuseOppositionAsync (l. 240-258), avant toute ecriture, la date en rouge.
-/// NON REPRIS (nomme) : le pli dont l'evenement a ete supprime (ChangementDateEveProSupprime, l. 1087) suit la regle commune ; le courriel a la hotline judiciaire quand
-/// une modalite « pas a gerer » change (l. 914-933) -- RIG v2 l'envoie en SMTP direct (RigGreffe.SendMail), sans file a reprendre : NON
-/// envoye, la V3 le dit dans son message (simule). L'envoi de courriels par la V3 attend une decision de l'utilisateur (chef du
-/// plan-0b5d53ce, msg-3ce26169, 04/12/2026). Mesure pour qui le fera (lot 16) : a JudiciaireHotline@amitel.fr (cle de registre du poste
-/// mail\HOTLINEJUD), de rig@amitel.fr (HotlineJud, defaut Mail\RIG, RigGreffe.cs:1164-1170), objet « <greffe>-Changement date <ancienne
-/// modalite> LRAR par <compte> », la nouvelle date absente du texte (ajoutee au message a l'ecran, :927-929), une date vide au 01/01/1800.
-/// fix-ok: documentation seule ce tour (l'envoi ajoute puis retire sur decision du chef) -- cause mesuree : RIG v2 n'ecrit le courriel dans
-/// aucune table (RigGreffe.SendMail), il n'y a donc rien a poser pour un service ; le code de ce fichier est celui du commit precedent.
+/// LE COURRIEL A LA HOTLINE JUDICIAIRE (lot 55 du plan-0b5d53ce, 12/12/2026 ; relu sur le RIG v2 du serveur, ecran fusionne #2404 du
+/// 30/11/2026) : quand la modalite d'origine d'un pli deja revenu est « pas a gerer » (PRMLI_A_GERER = 0) et que sa modalite ou sa date
+/// change, RIG v2 envoie a la validation (« la réception (et le mail à la hotline) n'est enregistrée qu'au VALIDER », OPE_RETOURLRAR_
+/// RECEPTION.cs:1234 ; _EnvoyerMailModification, :920-927) un courriel EN DIRECT (RigGreffe.SendMail, aucune table) : a la cle de registre
+/// mail\HOTLINEJUD du poste, JudiciaireHotline@amitel.fr par defaut (:925), de l'adresse HotlineJud (GetEmailFromKey, RigGreffe.cs:1287-
+/// 1292 : rig@amitel.fr par defaut), objet « <greffe>-Changement date <ancienne modalite> LRAR par <compte> » (:1248), texte « Numéro
+/// LRAR », « Nom utilisateur », « Ancienne date '<modalite>' : <date> », « Nouvelle date '<modalite>' : » (:1250-1253 : la nouvelle date
+/// n'y est pas). La V3 l'envoie apres la validation du geste par le socle des courriels (GesteEnCours.EnvoyerApres ; hors production, il
+/// est depose dans la boite de depot), aux adresses par defaut de RIG v2 (la V3 n'a pas la base de registre du poste) ; le message dit
+/// ce qu'il est devenu.
+/// NON REPRIS (nomme) : le pli dont l'evenement a ete supprime (ChangementDateEveProSupprime) suit la regle commune ; un type de retour SANS
+/// parametre dans PARAM_LRAR_INFOS, que RIG v2 remet en phase E sauf evenement supprime (_AppliquerReception, :903-906) -- les sept types
+/// de la copie de dev en ont un (RECEPTION, NPAI, REFUSE... : PRMLI_A_GERER lu le 12/12/2026), la V3 ne remet rien pour un type inconnu.
 /// </summary>
 internal sealed class EcrivainRetoursLrar : IEcrivainEcran
 {
@@ -66,6 +74,9 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
 
     /// <summary>Le bouton du descripteur et la section saisie, au mot pres.</summary>
     internal const string Enregistrer = "Enregistrer le retour", Section = "Retour";
+
+    /// <summary>Le code processus de la demande qui verrouille l'instance (lockInstance, OPE_RETOURLRAR_RECEPTION.cs:801).</summary>
+    internal const string CodeProcessus = "RETOURLRAR";
 
     /// <summary>Les messages de RIG v2, au mot pres (en tete du fichier).</summary>
     internal const string SansNumero = "Veuillez saisir le numéro du recommandé";
@@ -148,6 +159,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         var traces = new List<TraceGeste>();
         var dits = new List<string>();
         var passes = new HashSet<int>();
+        var instancesValidees = new HashSet<int>();
         foreach (var p in plis)
         {
             await geste.EcrireAsync("UPDATE v2.LRAR_INFOS SET LRARI_TYPE_DATE = @c, LRARI_DATE_RECEPTION = @d WHERE LRARI_NUM_LRAR = @n", ct,
@@ -162,11 +174,11 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             var lu = date is { } d ? $"{libelleNouveau} {FormeLigne.Date(d)}" : FormeLigne.Joindre(LecteurRetoursLrar.Sans(libelleNouveau), LecteurRetoursLrar.DateNonPrecisee);
             var deja = p.Modalite.Length > 0;
             var (ancienLibelle, ancienAGerer) = parametres.GetValueOrDefault(p.Modalite, ("", true));
-            var courriel = deja && !ancienAGerer && (p.Modalite != code || p.Date != date)
-                ? " Courriel de changement à la hotline judiciaire : non envoyé (simulé, RIG v3 n'envoie rien hors du poste)." : "";
+            // Le courriel a la hotline judiciaire (voir l'en-tete), envoye apres la validation.
+            if (deja && !ancienAGerer && (p.Modalite != code || p.Date != date))
+                geste.EnvoyerApres(await CourrielHotlineAsync(geste, p.Numero, p.Modalite, p.Date, code, ct));
             dits.Add((deja ? $"Pli {p.Numero} : date {Nouveau(code)} mise à jour ({lu})." : $"Pli {p.Numero} : {lu}.")
-                     + (remises > 0 ? $" {remises} demande{(remises > 1 ? "s" : "")} d'édition remise{(remises > 1 ? "s" : "")} en file d'émission." : "")
-                     + courriel);
+                     + (remises > 0 ? $" {remises} demande{(remises > 1 ? "s" : "")} d'édition remise{(remises > 1 ? "s" : "")} en file d'émission." : ""));
             traces.Add(new TraceGeste("affaire", $"le retour du recommandé {p.Numero}", p.Numero, deja ? "a modifie" : "a cree",
                 deja ? new { Modalite = p.Modalite, Date = FormeLigne.Date(p.Date), Libelle = ancienLibelle } : null,
                 new { Modalite = code, Date = FormeLigne.Date(date), Libelle = lu, DemandesRemises = remises }));
@@ -194,6 +206,8 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             dits.Add($"Mise à jour de l'instance {l.Role}. L'évènement procédure futur lié {l.CodeFutur} est passé en survenu.");
             traces.Add(new TraceGeste("affaire", $"l'évènement {l.CodeFutur} de l'instance {l.Role}", l.IdFutur.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { Survenu = false }, new { Survenu = true, Date = FormeLigne.Date(survenu), FuturCree = futur?.Code, FuturRelie = consignation }));
+            // La demande RETOURLRAR qui verrouillait l'instance, validee une seule fois par instance (PasserEPlieEnSurvenu, :1338-1345).
+            if (instancesValidees.Add(l.IdInstance) && await DemandeRetourAsync(geste, l, ct) is { } refusDemande) return IssueGeste.Refuser(refusDemande);
         }
         return IssueGeste.Ecrit(string.Join(" ", dits), [.. plis.Select(p => p.Numero)], [.. traces]);
     }
@@ -326,5 +340,48 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             WHERE de.DMNED_NUM_LRAR = @n
             """, ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
+    }
+
+    /// <summary>
+    /// La demande RETOURLRAR de l'instance (lockInstance, OPE_RETOURLRAR_RECEPTION.cs:801 : Instance.CreateAndLockDemande, Instance.cs ;
+    /// Demande.CreateDemande(affaire, nom courant, role, « RETOURLRAR »), Demande.cs:546 -- sans numeros --, verrouillee par le seul
+    /// dossier 2J (ISqlLockable.Lock : SetOldLock du sequenceur de l'instance)), validee quand le futur lie passe en survenu (:1340) :
+    /// SauvegardeInstanceV2.EcrireDemandeAsync (numero DMD, arrivee, categorie, ligne du rapport general close a « V »). Rend le refus
+    /// de la numerotation, sinon null.
+    /// </summary>
+    private static async Task<string?> DemandeRetourAsync(GesteEnCours geste, Lie lie, CancellationToken ct)
+    {
+        int? affaire;
+        string nom;
+        await using (var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                                                   new SqlParameter("@i", lie.IdInstance)))
+        {
+            if (!await r.ReadAsync(ct)) return null;
+            affaire = r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture);
+            nom = r["INSTN_NOM_COURANT"] as string ?? "";
+        }
+        var (_, refus) = await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeProcessus, affaire, nom.Length > 0 ? nom : null, lie.Role, "",
+            [(VerrouDemandeV2.SequenceurInstance, lie.IdInstance)], ct);
+        return refus;
+    }
+
+    /// <summary>Les adresses par defaut de RIG v2 : la hotline judiciaire (cle mail\HOTLINEJUD, OPE_RETOURLRAR_RECEPTION.cs:925) et
+    /// l'expediteur HotlineJud (GetEmailFromKey, RigGreffe.cs:1287-1292).</summary>
+    internal const string HotlineJudiciaire = "JudiciaireHotline@amitel.fr", ExpediteurHotline = "rig@amitel.fr";
+
+    /// <summary>Le courriel du changement de date d'un pli (OPE_RETOURLRAR_RECEPTION.cs:1245-1257 ; voir l'en-tete) ; une date vide se lit
+    /// comme le DBDate nul de RIG v2, le 01/01/1800.</summary>
+    private static async Task<Courriels.CourrielCompose> CourrielHotlineAsync(GesteEnCours geste, string numero, string ancienne, DateTime? ancienneDate,
+                                                                            string nouvelle, CancellationToken ct)
+    {
+        var greffe = await BodaccV2.CodeGreffeAsync(geste, ct) ?? "";
+        var compte = geste.Agent.CompteWindows;
+        // System.Environment.NewLine de RIG v2 (un poste Windows) : « \r\n ».
+        var texte = $"Numéro LRAR : {numero}\r\nNom utilisateur : {compte}\r\n"
+                    + $"Ancienne date '{ancienne}' : {(ancienneDate ?? new DateTime(1800, 1, 1)).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}\r\n"
+                    + $"Nouvelle date '{nouvelle}' : ";
+        return new Courriels.CourrielCompose("HOTLINE_RETOURLRAR", ExpediteurHotline, HotlineJudiciaire, $"{greffe}-Changement date {ancienne} LRAR par {compte}",
+            texte, System.Net.WebUtility.HtmlEncode(texte).Replace("\r\n", "<br/>", StringComparison.Ordinal), Mode: "AUTO",
+            Origine: $"Retours LRAR : changement de date du pli {numero}", Agent: compte);
     }
 }

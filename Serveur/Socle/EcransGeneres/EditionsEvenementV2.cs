@@ -264,18 +264,23 @@ internal static class EditionsEvenementV2
         await CodeBarreAsync(x, editions, ct);
         await GroupeAsync(x, "P", editions, manques, toutOuRien: false, ct);
         if (eve.Id is { } idEve)
-            foreach (var (type, table, colonne, source, destJal) in new[]
+            // fix-ok: cle (lot 37, 08/12/2026) -- la cle de v2.BODACC est BDCCR_ID_BDCRC (colonne identite de RIG_DEV, comme BodaccV2.cs:340),
+            // pas « BDCCR_ID_BDCCR » : trier par « {colonne}_ID_{colonne} » rendait l'erreur SQL 207 a tout depot PC dont le code pose une annonce
+            // BODACC (mesure sur la copie de dev : 4PROJREP, POST PROC_DEP en 500) ; le banc ne la voyait pas, son v2.BODACC porte une cle
+            // BDCCR_ID_BDCCR qui n'existe pas dans RIG v2 (Jeux/PROC_DCA.sql:238).
+            foreach (var (type, table, colonne, cle, source, destJal) in new[]
                      {
-                         ("B", "v2.BODACC", "BDCCR", "BDCCR_NUMERO_SOURCE", (string?)null), ("J", "v2.PUBLICITE", "PBLCT", "PBLCT_NUMERO_SOURCE", "PBLCT_DESTINATAIRE"),
-                         ("C", "v2.CASIER_JUDICIAIRE", "CSRJD", "CSRJD_NUMERO_SOURCE", null),
+                         ("B", "v2.BODACC", "BDCCR", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE", (string?)null),
+                         ("J", "v2.PUBLICITE", "PBLCT", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE", "PBLCT_DESTINATAIRE"),
+                         ("C", "v2.CASIER_JUDICIAIRE", "CSRJD", "CSRJD_ID_CSRJD", "CSRJD_NUMERO_SOURCE", null),
                      })
             {
                 var col = await RelancesRsurv.ColonnesAsync(geste, table, ct);
-                if (!Toutes(col, colonne + "_ID_EVNPR", source)) continue;
+                if (!Toutes(col, colonne + "_ID_EVNPR", source, cle)) continue;
                 var lignes = new List<(string Source, string Jal)>();
                 await using (var r = await geste.LireAsync($"""
                     SELECT {source}, {(destJal is not null && col.Contains(destJal) ? destJal : "CAST(NULL AS varchar(20))")}
-                    FROM {table} WHERE {colonne}_ID_EVNPR = @e ORDER BY {colonne}_ID_{colonne}
+                    FROM {table} WHERE {colonne}_ID_EVNPR = @e ORDER BY {cle}
                     """, ct, new SqlParameter("@e", idEve)))
                     while (await r.ReadAsync(ct)) lignes.Add((FormeLigne.Texte(r, source), r.IsDBNull(1) ? "" : FormeLigne.Texte(r, destJal!)));
                 foreach (var (valeur, jal) in lignes)

@@ -1,0 +1,19 @@
+# « Correction d'erreur » (LecteurCorrectionErreur, FrmTraitement.frm) : Form_Load n'affiche rien ; les boutons « Etat » comptent les PC sans compte
+# client (cmdEtat_Click :364-375) et les factures sans demande (cmdEtat2_Click :377-389) -- ici, la recherche. Bloc 1 : les PC 1990P19501 et
+# 1990P19502 de PROC_GCLIENT.sql, sans client ni débiteur reconnu.
+texte: 1990P1950
+lignes:
+PC 1990P19501 | sans compte client | PC sans compte client | AFaire | []
+PC 1990P19502 | sans compte client | PC sans compte client | AFaire | []
+---
+# Bloc 2 : les factures de PROC_CLIBALANCE.sql dont la demande n'existe pas (BALD1, BALD3, BALD7), de la plus ancienne à la plus récente.
+texte: BALF
+lignes:
+Facture BALF1 | 05/03/1973 · 1 200,00 € · demande BALD1 introuvable | Factures sans demande | AFaire | []
+Facture BALF3 | 12/03/1973 · 360,00 € · demande BALD3 introuvable | Factures sans demande | AFaire | []
+Facture BALF7 | 18/03/1973 · 200,00 € · demande BALD7 introuvable | Factures sans demande | AFaire | []
+---
+# Bloc 3 : l'année « 73- » d'une facture (le critère de cmdEtat2_Click) écarte BALF* (numéros sans « 73- ») ; aucune PC ne porte « BALF ».
+texte: BALF
+critere: Année (AA) = 73
+lignes:

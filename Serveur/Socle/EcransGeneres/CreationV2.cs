@@ -55,6 +55,20 @@ internal static class CreationV2
                 ["EVNPR_AVEC_PIECE_NUMERISE"] = false, ["EVNPR_DELAI_EXPIRE"] = false, ["EVNPR_SURVENU"] = false,
             },
             ["v2.DEPOT_PC"] = new Dictionary<string, object> { ["DPTPC_TOP_EXPERIAN"] = false },
+            // Lot 54 du plan-0b5d53ce (12/12/2026) : le tiers payeur d'Expresso (frmPayeurFiche.frm:360-362) laisse PYEUR_IS_ACTIF a son DEFAULT
+            // (RigDatabase\dbo\Tables\PAYEUR.sql:14, DEFAULT ((1)) ; :10, PYEUR_IS_PRINCIPAL DEFAULT ((0))) ; la copie V3 de la base de dev refusait
+            // l'ajout d'un tiers payeur (erreur 515 sur PYEUR_IS_ACTIF, capture e08 et journal du serveur, meme jour).
+            ["v2.PAYEUR"] = new Dictionary<string, object> { ["PYEUR_IS_ACTIF"] = true, ["PYEUR_IS_PRINCIPAL"] = false },
+            // Lot 24 du plan-0b5d53ce (10/12/2026, lus dans la copie rigv3_rep_RIGDEV_20261204_110028) : la créance transitoire d'Expresso
+            // (PlugsEtcrea.insertionGenerique) et la décision de l'ordonnance au Trésor (frmOrdonnanceTresor CreeOrdoPartieDecision) les laissent à
+            // leur DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).
+            ["v2.CREANCE_TRANSITOIRE"] = new Dictionary<string, object> { ["CRTRA_INTEG_APRES"] = false },
+            ["v2.DECISION_JUDICIAIRE"] = new Dictionary<string, object>
+            {
+                ["DCJDC_AVEC_PIECE_NUMERISE"] = false, ["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"] = false, ["DCJDC_DEBAT_PUBLIC"] = false,
+                ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
+                ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
+            },
             ["v2.DEPOT_RCS"] = new Dictionary<string, object>
             {
                 ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_ENVOI_INPI"] = false,
@@ -468,7 +482,13 @@ internal static class CreationV2
     ///   - l'ARRIVEE (Arrivee.CreateArrivee, Demande\Arrivee.cs:28-42) : mode « AUT », date et heure du geste, numero de la serie ARRD du
     ///     jour (Numerotation.Generer(greffe, « ARRD », annee, quantieme), la serie d'EcritureArrivee.cs), et son lien DMND_ID_ARRV ;
     ///   - la CATEGORIE (Metier.CategorieId, Divers\Metier.cs:116-140 : la CATEGORIE dont CTGR_REFERENCE est le code du processus) -- dans la
-    ///     base V3, le type de demande rec.TypeDemande par sa Reference (REC-019, Recopie\FichesV3.cs:220) ; aucun type : rien, comme RIG v2 ;
+    ///     base V3, le type de demande rec.TypeDemande par sa Reference (REC-019, Recopie\FichesV3.cs:220), ECRIT SOUS SON NUMERO RIG v2 : celui
+    ///     que rec.Correspondance de la base donne a ce type (CATEGORIE, comme TypesDemande.NumeroV2Async, Recopie\TypesDemande.cs:20-27 ; le DCA
+    ///     175 de la V3 est la CATEGORIE 892 de RIG_DEV, le FACT 191 la 910). Une base sans aucune correspondance de CATEGORIE (nee dans la V3,
+    ///     un banc) n'a pas d'autre numero que celui de la V3 : il est ecrit ; un type sans equivalent dans une base qui en a (cree dans la V3
+    ///     seule, CA03) n'est pas ecrit -- son numero designerait une autre categorie de RIG v2. Aucun type : rien, comme RIG v2 ;
+    ///   - l'AGENT de la demande (MajUtilisateur, Demande.cs:605-619 : DMND_ID_UTLST = l'utilisateur RIG v2 de l'agent, soc.Compte.IdV2),
+    ///     s'il n'y est pas deja ;
     ///   - la LIGNE DU RAPPORT GENERAL (LigneRappGene.CreateLigneRappGene, Demande\LigneRappGene.cs:53-74 : la demande, l'agent, la date du
     ///     jour, ligne 1, l'heure de debut, le poste), close aussitot (LigneRappGene.Cloturer, :82-92 : heure de fin, etat de sortie
     ///     <paramref name="etatSortie"/>) -- les colonnes d'EcritureDemandes.cs:77 ; l'agent : son identifiant RIG v2 (soc.Compte.IdV2) ; le
@@ -509,11 +529,19 @@ internal static class CreationV2
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.TypeDemande WHERE Reference = @p ORDER BY Id", ct,
                              new SqlParameter("@p", codeProcessus)))
                 categorie = await r.ReadAsync(ct) ? Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture) : null;
-            if (categorie is { } c)
+            // fix-ok: cause mesuree (decision du lot 47 du plan-0b5d53ce, signalee par le lot 22, 11/12/2026) -- la copie de dev portait
+            // DMND_ID_CTGR = 175 (rec.TypeDemande.Id du DCA) sur les DCA de la V3, la ou RIG v2 ecrit 892, son numero de CATEGORIE (rec.Correspondance).
+            if (categorie is { } c && await NumeroCategorieV2Async(geste, c, ct) is { } numero)
                 await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_CTGR = @c WHERE DMND_ID_DMND = @d", ct,
-                    new SqlParameter("@c", c), new SqlParameter("@d", idDemande));
+                    new SqlParameter("@c", numero), new SqlParameter("@d", idDemande));
         }
         var idV2 = await IdV2Async(geste, ct);
+        // fix-ok: lot 51 (reprise Opus du lot 18, plan-0b5d53ce, 15/12/2026) -- cause mesuree : l'agent de la demande (DMND_ID_UTLST) manquait ;
+        // CreateDemande le pose (MajUtilisateur, Demande.cs:503 et :605-619). Copie de RIG_DEV du 04/12 : 1 demande a arrivee AUT sur 2 891
+        // sans agent ; demandes AUT de la V3 depuis le 04/12 : 336 sur 375 sans agent. Une demande qui en porte deja un le garde.
+        if (idV2 is { } utilisateur && colDemande.Contains("DMND_ID_UTLST"))
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_UTLST = @u WHERE DMND_ID_DMND = @d AND DMND_ID_UTLST IS NULL", ct,
+                new SqlParameter("@u", utilisateur), new SqlParameter("@d", idDemande));
         await EcrireLigneRapportAsync(geste, idDemande, idV2, 1, etatSortie, ct);
         // Le verrou de l'affaire d'une demande qui reste ouverte (VerrouillageAffaire, Affaire.cs:246).
         if (etatSortie is null && idV2 is { } agent && (await RelancesRsurv.ColonnesAsync(geste, "v2.AFFAIRE", ct)).Contains("AFFRE_ID_UTLST_EN_COURS"))
@@ -522,6 +550,23 @@ internal static class CreationV2
                 WHERE AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d)
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
+    }
+
+    /// <summary>Le numero RIG v2 (CATEGORIE.CTGR_ID_CTGR) du type de demande V3 <paramref name="idType"/> : sa correspondance dans la base
+    /// (rec.Correspondance, la plus recente) ; sans aucune correspondance de CATEGORIE dans la base, son identifiant V3 ; null pour un type
+    /// sans equivalent dans une base qui en a (voir EnregistrerDemandeAsync).</summary>
+    private static async Task<int?> NumeroCategorieV2Async(GesteEnCours geste, int idType, CancellationToken ct)
+    {
+        if ((await EditionsV2.ColonnesAsync(geste, "rec.Correspondance", ct)).Count == 0) return idType;
+        await using var r = await geste.LireAsync("""
+            SELECT (SELECT TOP (1) c.IdV2 FROM rec.Correspondance AS c WHERE c.TableV3 = N'rec.TypeDemande' AND c.IdV3 = @id AND c.TableV2 = N'CATEGORIE'
+                    ORDER BY c.Le DESC) AS Numero,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rec.Correspondance AS c WHERE c.TableV3 = N'rec.TypeDemande' AND c.TableV2 = N'CATEGORIE')
+                                     THEN 1 ELSE 0 END) AS AvecNumerosV2
+            """, ct, new SqlParameter("@id", idType.ToString(CultureInfo.InvariantCulture)));
+        if (!await r.ReadAsync(ct)) return idType;
+        if (r["Numero"] is string n && int.TryParse(n, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numero)) return numero;
+        return r["AvecNumerosV2"] is true ? null : idType;
     }
 
     // fix-ok: ajout au socle (lot 11, plan-0b5d53ce, 03/12/2026) -- cause mesuree : une demande DEJA arrivee (guichet, flux INPI) traitee par
@@ -540,6 +585,22 @@ internal static class CreationV2
         await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)))
             lignes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
         await EcrireLigneRapportAsync(geste, idDemande, await IdV2Async(geste, ct), lignes + 1, etatSortie, ct);
+    }
+
+    /// <summary>
+    /// LA SESSION OUVERTE d'une demande créée à l'état Q (sa ligne 1, ouverte par EnregistrerDemandeAsync) se ferme à l'état de sortie : la
+    /// demande d'un processus lancé sur un dossier n'a qu'UNE ligne du rapport, ouverte à sa création et close à sa validation (RIG_DEV,
+    /// D2608301388 : ligne 1, de 15:59:29 à 16:08:25, sortie V). Une demande reçue garde sa ligne (flux EDI) et y ajoute la session
+    /// (LigneRapportAsync). Sans table de rapport, rien.
+    /// </summary>
+    internal static async Task CloreSessionAsync(GesteEnCours geste, int idDemande, string etatSortie, CancellationToken ct)
+    {
+        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct)).Count == 0) return;
+        await geste.EcrireAsync("""
+            UPDATE v2.LIGNE_RAPP_GENE SET LRPGN_HEURE_FIN = @maintenant, LRPGN_ETAT_DEMANDE_SORTIE = @etat
+            WHERE LRPGN_ID_DMND = @demande AND LRPGN_HEURE_FIN IS NULL
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatSortie),
+            new SqlParameter("@demande", idDemande));
     }
 
     /// <summary>L'identifiant RIG v2 de l'agent du geste (soc.Compte.IdV2), null s'il n'en a pas.</summary>

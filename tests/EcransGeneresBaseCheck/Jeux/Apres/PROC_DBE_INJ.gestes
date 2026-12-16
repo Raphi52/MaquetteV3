@@ -1,0 +1,18 @@
+# « Injonctions bénéficiaires » (PROC_DBE_INJ), joue APRES tous les autres jeux (Jeux/Apres, Program.cs) : l'injonction TARIFEE.
+# Ses donnees : Jeux/Apres/PROC_DBE_INJ.sql (article 26-2 de l'evenement RBEI18). Lot 49 du plan-0b5d53ce (12/12/2026).
+
+# 1. FAIT : SDBE est reglee « Tarifer » (ModeFactu T, PROC_DBE_INJ.sql ; RIG_DEV idem) -- l'injonction de 1100102 a ses frais TARIFES :
+#    l'article 26-2 de l'evenement RBEI18 est ecrit SANS numero de facture, aucune facture pour sa demande (PROC_ISURV.cs:567-568 :
+#    doitTarifer = ModeFacturation != F ; ORDOSIGN ou le depot qui regularise les facturent). Jumeau : Jeux/Apres/PROC_DCA_INJ.gestes (SDCA
+#    en F : facture numerotee).
+geste: Agir Générer les injonctions
+ids: 1100102
+valeur: Date du cabinet = 2099-01-15
+valeur: Cabinet = CB18
+valeur: Heure d'appel = 09:45
+valeur: Date prévue = 2099-01-15
+resultat: fait
+contient: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP
+contient: frais tarifés (facturés plus tard)
+contient: articles 26-2
+controle: SELECT CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, ':', ISNULL(NULLIF(a.ARTUT_NUMERO_FACTURE, ''), 'sans facture'), ':', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE), ' facture') FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'OPE' AND d.DMND_ID_DSRCS = 1100102 => 26-2 x 1:sans facture:0 facture

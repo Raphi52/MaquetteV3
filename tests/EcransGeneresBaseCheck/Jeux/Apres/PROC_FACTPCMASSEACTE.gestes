@@ -1,0 +1,9 @@
+# La facture écrite par « Saisie rapide d'actes d'huissiers » (EcrivainActesHuissiersPc) : joué après les autres jeux (lot 16).
+# 1. Un acte : l'article et ses débours (12,50), le PUHT de l'article.
+geste: Creer
+valeur: Facture › Compte = 26RJ7408
+valeur: Facture › Code article = L13PR01
+valeur: Facture › Débours = 12.50
+resultat: fait
+contient: Compte 26RJ7408 : facture n° V3-
+contient: (article L13PR01, tiers payeur L14A), sa ligne d'édition FACT_3_IMP.

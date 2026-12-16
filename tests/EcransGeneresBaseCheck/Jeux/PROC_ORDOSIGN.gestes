@@ -291,18 +291,17 @@ controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ' -> ' + ISNULL(e.DMNED_C
 # ORDONNANCE_OP_TC) ; 225 sa piece numerisee -> H_LAPORTE (CFECP ORDONNANCE_OP_TC). La V3 numerote de 1 en 1 : 1-5 = 217-221, 8-9 =
 # 224-225, et 6-7 (la lettre de H_ROM, sans coffre, et sa piece) = les numeros 222-223 que RIG v2 a donnes et que l'agent a retires au
 # tableau des editions (aucune regle du code ne garde un seul huissier : EcrivainOrdonnancesASigner.cs, NON REPRIS) ; 10-11 (H_MEZ, au
-# coffre) = 226-227. RIG v2 a donne 12 numeros a chacune des 19 ordonnances de la selection (1-12, 13-24 ... 217-228 ; apres la piece de
-# H_LAPORTE, 3 numeros manquent : 226-228, comme 202-204 et 214-216 dans les deux demandes precedentes -- relu sur SQL-DEV par le controle
-# final, 04/12/2026), la V3 en pose 11 : le 12e (228) reste NON EXPLIQUE, ses candidats ecartes sont nommes dans
-# EcrivainOrdonnancesASigner.cs (NON REPRIS) -- RIG_DEV ne garde aucune trace d'une edition retiree au tableau. Ecarts nommes : DMNED_ENVOI_AU_COFFRE vaut 1 a la signature et le service du coffre le remet a 0
-# apres le depot (EnvoiCoffreFort.cs:104 : RIG_DEV 0) ; la facture est recto verso dans RIG_DEV parce que l'instance 493187 a une relance
-# SDCA (:2817-2821), que la replique n'a pas (une diligence de plus entrerait dans les listes des autres jeux) : rv 0, le reglage ;
-# IMPRESSION, AFF_AVANT_IMPRESSION, NOMBRE_EXEMPLAIRE, MODE_ENVOI et HAS_OBSERVATION de RIG_DEV sont ceux d'apres l'emission (phase E). La
-# demande supprimee D2620014401, facturee et validee apres, n'est pas reeditee (hors supprimees, :2730).
-# Les « 11 éditions » attendues ci-dessous ne sont PAS le compte de RIG_DEV, meme si la demande 7020441 en porte aussi 11 : dans RIG_DEV,
-# 7 lignes numerotees (217-221, 224-225) et 4 lignes SANS numero d'ordre (DMNED 4447674 a 4447677), creees plus tard (sans doute une
-# reedition) ; dans la V3, ces 7 lignes plus les 4 des huissiers H_ROM et H_MEZ (6-7, 10-11) que l'agent a retirees dans RIG v2. Relu
-# sur SQL-DEV par le controle final le 04/12/2026 (fix-ok: precision demandee par le controle final ; ce lot ne lit plus RIG_DEV).
+# coffre) = les numeros que RIG v2 a donnes apres la piece de H_LAPORTE, retires de meme. Ecarts nommes : DMNED_ENVOI_AU_COFFRE vaut 1 a
+# la signature et le service du coffre le remet a 0 apres le depot (EnvoiCoffreFort.cs:104 : RIG_DEV 0) ; la facture est recto verso dans
+# RIG_DEV parce que l'instance 493187 a une relance SDCA (:2817-2821), que la replique n'a pas (une diligence de plus entrerait dans les
+# listes des autres jeux) : rv 0, le reglage ; IMPRESSION, AFF_AVANT_IMPRESSION, NOMBRE_EXEMPLAIRE, MODE_ENVOI et HAS_OBSERVATION de
+# RIG_DEV sont ceux d'apres l'emission (phase E). La demande supprimee D2620014401, facturee et validee apres, n'est pas reeditee (hors
+# supprimees, :2730).
+# LA 12e EDITION, NON EXPLIQUEE SUR RIG_DEV (lot 50 du plan-0b5d53ce, 12/12/2026 ; SELECT du chef conv-687, msg-477b95b2 et msg-b3ec7c51) :
+# les 19 ORDOSIGN du 17/03/2026 (D2607601095 a D2607601113) gardent chacune 7 numeros sur un pas de 12 exact ; 5 retires au tableau par
+# l'agent (6e-7e, 10e a 12e). Ni DEMANDE_EDITION_SUPPRIMEE, ni destinataire de plus dans la liste de l'instance 493187 (3 parties et leurs
+# « AV ») : la 12e ne se nomme pas sur les donnees. D2607601113 porte aussi 4 REEDITIONS sans numero du 22/11/2026 (DMNED 4447674 a
+# 4447677). Les « 11 éditions » ci-dessous : les 7 gardees dans RIG v2 et les 4 des huissiers H_ROM et H_MEZ que l'agent y retire.
 geste: Agir Rééditer la sélection
 ids: 2000144
 resultat: fait
@@ -312,6 +311,25 @@ controle: SELECT STRING_AGG(CONVERT(varchar(3), e.DMNED_NUM_ORDRE_GROUPE) + ' ' 
 controle: SELECT CONVERT(varchar(5), COUNT(DISTINCT g.GDRG_NUM_DOCUMENT)) + ' ' + MIN(CONVERT(varchar(40), g.GDRG_GUID_VIDIGED)) + ' ' + MIN(g.GDRG_BASE_VIDIGED) + ' ' + MIN(g.GDRG_EXTENSION) + ' ' + MIN(ISNULL(g.GDRG_REFERENCE, '-')) + ' fichiers ' + CONVERT(varchar(5), SUM(CASE WHEN g.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END)) FROM v2.DEMANDE_EDITION AS e JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000144' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' => 4 C45C2117-2E35-456F-990E-8C97A7646E8C JUDICIAIRE pdf DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION fichiers 0
 controle: SELECT STRING_AGG(DMND_NUM_DEMANDE + ' ' + DMND_NOM, ' ; ') WITHIN GROUP (ORDER BY DMND_NUM_DEMANDE) FROM v2.DEMANDE WHERE DMND_NUM_DEMANDE IN ('D2620014400', 'D2620014401') => D2620014400 ORDO QWARK ; D2620014401 SUPPRIMEE QWARK
 controle: SELECT STRING_AGG(ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-') + ' / ' + ISNULL(e.DMNED_NOM_COFFRE_FORT, '-'), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_NUM_ORDRE_GROUPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2J' AND s.DSSDM_VALEUR_SEQUENCEUR = '2000144' WHERE d.DMND_CODE_PROSS = 'ORDOSIGN' AND e.DMNED_CODE_ENTITE_DESTINATAIRE LIKE 'INST%' => Service accueil des entreprises|BP 1046|38021 GRENOBLE CEDEX / - ; Service accueil des entreprises|BP 1046|38021 GRENOBLE CEDEX / - ; Service accueil des entreprises|BP 1046|38021 GRENOBLE CEDEX / - ; Huissier de Justice|BP 5020|38821 GRENOBLE CEDEX 2 / - ; Huissier de Justice|BP 5020|38821 GRENOBLE CEDEX 2 / - ; 8 Place Paul Mistral|38000 GRENOBLE / 3801_GRENOBLE_CJLAPORTE ; 8 Place Paul Mistral|38000 GRENOBLE / 3801_GRENOBLE_CJLAPORTE ; Huissier de Justice|16 rue Jean-Jacques Rousseau|38000 GRENOBLE / 3801_GRENOBLE_CJMEZAGHRANI ; Huissier de Justice|16 rue Jean-Jacques Rousseau|38000 GRENOBLE / 3801_GRENOBLE_CJMEZAGHRANI
+---
+# LE TRI DE L'AGENT AU TABLEAU DES EDITIONS (lot 50 du plan-0b5d53ce ; PROC_TABLEAU_LOT_2) : « Destinataires retirés » nomme les
+# destinataires institutionnels que l'agent decoche apres la signature. Refus 1 : un code qui n'est pas un destinataire institutionnel du
+# greffe, en rouge sur la saisie, rien n'est ecrit.
+geste: Agir Rééditer la sélection
+ids: 2000144
+valeur: Destinataires retirés = H_INCONNU20
+resultat: refuse
+message: « H_INCONNU20 » n'est pas un destinataire institutionnel du greffe (le code d'un huissier, de la préfecture...).
+erreur: Destinataires retirés = « H_INCONNU20 » n'est pas un destinataire institutionnel du greffe (le code d'un huissier, de la préfecture...).
+---
+# Refus 2 : un destinataire institutionnel du greffe qu'aucune edition de l'ordonnance ne vise (OS20TC, le tresor du banc 10) : en rouge,
+# tout le geste est annule.
+geste: Agir Rééditer la sélection
+ids: 2000144
+valeur: Destinataires retirés = OS20TC
+resultat: refuse
+message: « OS20TC » n'est destinataire d'aucune édition des ordonnances cochées : rien n'est enregistré.
+erreur: Destinataires retirés = « OS20TC » n'est destinataire d'aucune édition des ordonnances cochées : rien n'est enregistré.
 ---
 # LA COPIE EXECUTOIRE DU PREMIER DEMANDEUR (lot 20 du plan-0b5d53ce, 3e passage ; OPE_LISTE_ORDONNANCES.cs:2921-2950, 3651-3687) :
 # « Rééditer la sélection » sur 2000148 (PROC_ORDOSIGN.sql, fin : copie executoire au demandeur, un exemplaire, piece numerisee dans la

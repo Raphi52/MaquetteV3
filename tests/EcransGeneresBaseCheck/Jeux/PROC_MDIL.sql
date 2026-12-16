@@ -36,18 +36,21 @@ INSERT INTO v2.DILIGENCE_RCS_PARAMETRE (DLGPA_ID_DLGPA, DLGPA_EDITIONS_DIFFEREES
 -- n'a pas de dossier.
 SET IDENTITY_INSERT rec.Entreprise ON;
 INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1313001, '513130001', '', N'MDIL ALPHA SARL', 'C', 0), (1313002, '513130002', '', N'MDIL BETA SAS', 'C', 0);
+    (1313001, '513130001', '', N'MDIL ALPHA SARL', 'C', 0), (1313002, '513130002', '', N'MDIL BETA SAS', 'C', 0),
+    (1313005, '513130005', '', N'PARTAGE GAMMA SAS', 'C', 0);
 SET IDENTITY_INSERT rec.Entreprise OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
     SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
 SELECT v.Id, v.Id, 'B1', '2027B' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Siren, '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1313001, '513130001'), (1313002, '513130002')) AS v (Id, Siren);
+FROM (VALUES (1313001, '513130001'), (1313002, '513130002'), (1313005, '513130005')) AS v (Id, Siren);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1313001, 1313001, NULL, 'AIMPA', 'C', 'V', 0), (1313003, NULL, NULL, 'AIMPA', 'C', 'V', 0);
+    (1313001, 1313001, NULL, 'AIMPA', 'C', 'V', 0), (1313003, NULL, NULL, 'AIMPA', 'C', 'V', 0),
+    -- Lot 56 : l'action 1313004 du dossier 1313005 porte DEUX diligences (1313104, 1313105), comme une SDCA qui en porte une par exercice.
+    (1313004, 1313005, NULL, 'SDCA', 'C', 'V', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 
 -- Les diligences. 1313101 par son action (dossier 1313001), avec ses parametres et deux relances : « Avec relance ».
@@ -58,7 +61,9 @@ INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIG
     DLGRC_ORIGINE_INFO, DLGRC_MOTIF_DILIGENCE, DLGRC_DATE_REGULARISATION, DLGRC_VALEUR_ATTENDUE, DLGRC_ID_DLGPA) VALUES
     (1313101, 1313001, ''AIMPA'', ''Z'', ''R'', ''GRF'', ''M1'', NULL, ''Un extrait'', 1313301),
     (1313102, NULL, ''JMOAP'', ''Z'', NULL, NULL, NULL, ''20260115'', NULL, NULL),
-    (1313103, 1313003, ''AIMPA'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL);
+    (1313103, 1313003, ''AIMPA'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL),
+    (1313104, 1313004, ''JMOAP'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL),
+    (1313105, 1313004, ''JMOAP'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL);
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DLGRC, EXRCC_ID_DSRCS) VALUES (1313401, ''20251231'', 1313102, 1313002);
 INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE) VALUES
     (1313201, 1313101, 1, ''20260201'', ''20260301'', ''RIMM''), (1313202, 1313101, 2, ''20260305'', NULL, ''RIMM'');';

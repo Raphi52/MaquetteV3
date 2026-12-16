@@ -25,7 +25,7 @@ message: L'acte 200113 n'attend plus de commande web : il est déjà rangé dans
 geste: Agir Annuler
 ids: 200112
 resultat: fait
-message: Commande web de l'acte du dépôt W200122 annulée : l'acte quitte la liste. Le flux EDI n° 5002 (base EDI du greffe, hors de la V3) n'est pas annulé d'ici.
+message: Commande web de l'acte du dépôt W200122 annulée : l'acte quitte la liste. Le flux EDI n° 5002 (base EDI du greffe, hors de la V3) n'est pas annulé d'ici, ni le refus de la commande envoyé à Infogreffe.
 lignes:
 ACTES WEB ALPHA SARL · 2020 B 10101 | Dépôt W200121 · Statuts mis à jour · SIREN 512 000 101 · commande du {J+0} | Commandes du jour | AFaire | []
 controle: SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 200112 AND ACTDP_CMDWEB_FLUX_ID IS NULL => 1

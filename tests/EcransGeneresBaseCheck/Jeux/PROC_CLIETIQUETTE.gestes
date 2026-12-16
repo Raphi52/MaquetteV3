@@ -1,0 +1,16 @@
+# « Étiquettes des clients » (PROC_CLIETIQUETTE, lot 40) : les REFUS de « Visualiser » (rien n'est posé). La pose : Jeux/Apres/PROC_CLIETIQUETTE.gestes.
+# Source : frmClientEtiquettes.frm, cmdImprimer_Click (:268-376). Les clients : PROC_CLILISTE.sql.
+
+# 1. Aucun client coché. Jumeau : trois clients cochés (Apres bloc 1).
+geste: Agir Visualiser
+ids:
+resultat: refuse
+message: Aucun client n'est coché : cochez au moins un client.
+---
+# 2. Le seul client coché n'est plus dans la liste des étiquettes (L40SOM, en sommeil : ChargeList :177 ne le charge pas) : sa ligne est rouge,
+#    aucune étiquette n'est posée. Jumeau : L40STD1, actif (Apres bloc 1).
+geste: Agir Visualiser
+ids: 2540003
+resultat: refuse
+message: Aucune étiquette n'est posée : les lignes en rouge disent pourquoi.
+erreur: ligne 2540003 = Ce client n'est plus un client en compte actif hors compte PC : il ne figure plus dans la liste des étiquettes.

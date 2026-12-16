@@ -1,0 +1,13 @@
+# La PC par son numéro abrégé (txtNumPC_Validate) : sans payeur par défaut, « Sans payeur par défaut » (EnCours, la procédure seule).
+texte: 26RJ7407
+lignes:
+PC 2026RJ7407 | compte 26RJ7407 · aucun payeur · GREEMENT FOURNITURES | Procédures collectives | EnCours | [0]
+---
+# Avec son compte et son payeur : « Affectée ».
+critere: N° PC = 2026RJ7408
+lignes:
+PC 2026RJ7408 | compte 26RJ7408 · payeur L14A · HAUBAN BOIS | Procédures collectives | Validee | [0,1]
+---
+# Refus : un numéro de PC inconnu -- jumeau accepté : le bloc 1.
+texte: 26RJ7499
+lignes:

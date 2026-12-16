@@ -1,0 +1,75 @@
+# Les gestes de EcrivainLettresChequesGroupees (« Lettres-chèques groupées », PROC_LCGROUPEES), sur PROC_LCGROUPEES.sql. Source :
+# frmLCGroupees.frm (cmdImprimer_Click :1475-1541, EditLettreChq :1170-1461, Solde_Factures :1665-1752, EditListeRemb :1007-1168). Les lignes
+# sont « affaire:client ». Format : en tête de tests/EcransGeneresBaseCheck/Program.cs. Chaque refus a son jumeau accepté.
+#
+# 1. Aucune affaire cochée (TestCoche, :1484-1490). Jumeau accepté : bloc 5.
+geste: Agir Lettre-chèque
+ids:
+resultat: refuse
+message: Aucune affaire n'est sélectionnée dans la liste.
+---
+# 2. Une affaire qui n'est pas terminée (2265303 : une demande en cours, VerifFinAffaire) : la ligne en rouge, rien n'est écrit. Jumeau
+# accepté : bloc 5 (2265301, terminée).
+geste: Agir Lettre-chèque
+ids: 2265303:2265201
+resultat: refuse
+message: L'affaire n° 2265303 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
+erreur: ligne 2265303:2265201 = L'affaire n° 2265303 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
+---
+# 3. Une banque qui n'est pas de remboursement (BQ22N : BANQU_POUR_LC = 0, absente de la liste de RIG v2, :1824-1834) : le champ en rouge.
+# Jumeau accepté : bloc 5 (la banque par défaut, BQ22).
+geste: Agir Lettre-chèque
+ids: 2265301:2265201
+valeur: Banque de remboursement = BQ22N
+resultat: refuse
+message: « BQ22N » n'est pas une banque de remboursement : BQ22 - BANQUE DES LETTRES 22 (L22RBT), BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT).
+erreur: Banque de remboursement = « BQ22N » n'est pas une banque de remboursement : BQ22 - BANQUE DES LETTRES 22 (L22RBT), BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT).
+---
+# 4. Un numéro de lettre-chèque qui n'est pas en chiffres (frmLettresChequesInit.frm, txtNumCheque_KeyPress :180-183). Jumeau accepté :
+# bloc 5 (le compteur de la banque).
+geste: Agir Lettre-chèque
+ids: 2265301:2265201
+valeur: N° de la lettre-chèque = 45A0
+resultat: refuse
+message: Le numéro de la lettre-chèque ne se saisit qu'en chiffres.
+erreur: N° de la lettre-chèque = Le numéro de la lettre-chèque ne se saisit qu'en chiffres.
+---
+# 5. La liste des trop-perçus des deux affaires (EditListeRemb, Expresso_TropPercu.rpt) : rien n'est écrit dans les encaissements.
+geste: Agir Liste des remboursements
+ids: 2265301:2265201,2265304:2265201
+resultat: fait
+message: Liste des trop perçus (2 affaires, 65,00 €) dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="65.00"%' => 1
+controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE IN (2265301, 2265304) AND VENTI_MONTANT < 0 => 0
+---
+# 6. UNE lettre-chèque pour 2265301 (40,00) et 2265304 (25,00) : le numéro = le compteur de BQ22 (4500), l'encaissement de -65,00 (date du
+# jour sans heure, banque = nom de la banque, payeur = l'intitulé du greffe, arrivée de la demande de 2265301, mode L22RBT), une ventilation
+# négative par affaire au client divers, le compteur à 4501 (Solde_Factures :1676-1747) ; la lettre-chèque Expresso_LC_BQ22_TropPercu.rpt
+# dans la file des éditions (EditLettreChq :1427-1430).
+geste: Agir Lettre-chèque
+ids: 2265301:2265201,2265304:2265201
+resultat: fait
+contient: Lettre-chèque n° 4500 de 65,00 € (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : encaissement n°
+contient: , 2 affaires remboursées. Prochaine lettre-chèque : n° 4501.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_MONTANT = -65 AND ENCMT_NUMERO_TITRE = '4500' AND ENCMT_MODE_PAIEMENT = 'L22RBT' AND ENCMT_DESIGNATION_BANQUE = 'BANQUE DES LETTRES 22' AND ENCMT_DESIGNATION_PAYEUR = 'Greffe du banc 22' AND ENCMT_ID_ARRV = 2265801 AND ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND ENCMT_REMIS IS NULL AND ENCMT_COMMENTAIRE IS NULL => 1
+# NF525 : l'encaissement de remboursement entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs), statut 0.
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MONTANT = -65 AND e.ENCMT_NUMERO_TITRE = '4500' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' => 1
+controle: SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = '4500' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_CLIEN = 2265201 AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_PYEUR IS NULL AND ((v.VENTI_ID_AFFRE = 2265301 AND v.VENTI_MONTANT = -40) OR (v.VENTI_ID_AFFRE = 2265304 AND v.VENTI_MONTANT = -25)) => 2
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 4501
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%SOIXANTE CINQ EUROS***%' => 1
+---
+# 7. Les mêmes affaires, remboursées : plus de trop-perçu, refusées en rouge, rien n'est écrit. Jumeau accepté : bloc 6.
+geste: Agir Virement
+ids: 2265301:2265201
+resultat: refuse
+message: L'affaire n° 2265301 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
+erreur: ligne 2265301:2265201 = L'affaire n° 2265301 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
+---
+# 8. Le virement de 2265306 (10,00) : le même encaissement, sans numéro de titre, et le compteur de la banque ne bouge pas (:1745-1747).
+geste: Agir Virement
+ids: 2265306:2265201
+resultat: fait
+contient: Virement de 10,00 € (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : encaissement n°
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = -10 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_AFFRE = 2265306 AND v.VENTI_MONTANT = -10 => 1
+controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MONTANT = -10 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' => 1
+controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 4501

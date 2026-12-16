@@ -5,11 +5,16 @@
 # DSTE (D2632001001, guichet unique) : DURAND Julie (DG) part, NOUVEAU Jean Marc devient directeur général. Comme la DSTE D2608301583 de RIG_DEV
 # (action 1549904) : un évènement DSTE, sa mention, l'inscription M, le dépôt A, le partant P au rang + 100000, le nouveau N, son casier IRC,
 # la facture 26-RCMPM + 26-44 + 833 + 26-52 (173,97 TTC), les éditions EFORMA1 1, FACT_3 2, KBISXML_1 3 (x3), CDAS_1 6, l'annonce B0003.
+# Lot 56 (12/12/2026) : un dirigeant PERSONNE MORALE arrive aussi (MB1 HOLDING, AS, président, représenté par LEMAIRE Paul) : DIRIGEANT « N » au siège
+# de la personne morale (rang 3 et numéro Infogreffe 4 : les suivants après NOUVEAU, qui prend le 3 -- MARTIN 1, DURAND 2 --, entrée et effet
+# à la date d'effet), DIRIGEANT_PM, REPRESENTANT_PM rang 1, sans casier ;
+# sa phrase BODACC « <forme> <dénomination> devient <fonction> représenté(e) par … » (BodaccDirigeantPM, ULT_GERBODIMR.cls:2559-2563). Le
+# refus de sa forme inconnue est dans PROC_MB1.gestes (son jumeau ici). Articles et éditions inchangés : un dirigeant de plus ne se facture pas.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001001
 valeur: Dirigeants › Modification des dirigeants (DSTE) = true
 valeur: Évènements › Date d'effet = 2026-11-15
-valeur: Dirigeants › Dirigeants qui partent = DG ; durand
+valeur: Dirigeants › Dirigeants qui partent = [{"Fonction": "DG", "Nom": "durand"}]
 valeur: Dirigeants › Nouveau dirigeant = true
 valeur: Dirigeants › Fonction = DG
 valeur: Dirigeants › Civilité = MR
@@ -22,8 +27,13 @@ valeur: Dirigeants › Nationalité = FRA
 valeur: Dirigeants › Domicile — voie = 5 rue Neuve
 valeur: Dirigeants › Domicile — code postal = 38000
 valeur: Dirigeants › Domicile — commune = Grenoble
+valeur: Dirigeants › Nouveaux dirigeants personnes morales = [{"Fonction": "PRPM", "Dénomination": "MB1 HOLDING", "Forme juridique": "AS", "Siège — voie": "3 rue du Holding", "Siège — code postal": "38000", "Siège — commune": "Grenoble"}]
+valeur: Dirigeants › Représentants permanents = [{"Dirigeant personne morale n°": "1", "Civilité": "MR", "Nom": "Lemaire", "Prénoms": "Paul", "Date de naissance": "01/02/1970", "Lieu de naissance": "PARIS", "Domicile — voie": "12 avenue Verte", "Domicile — code postal": "69003", "Domicile — commune": "Lyon"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
+contient: arrivée de MB1 HOLDING (PRPM, représentée par LEMAIRE Paul)
+controle: SELECT CONCAT(g.DRGNT_FONCTION_DIRIGEANT, '|', g.DRGNT_MODIF_DIRIGEANT_CFE, '|', CONVERT(int, g.DRGNT_PERSONNE_PHYSIQUE), '|', g.DRGNT_NUM_ORDRE, '|', g.DRGNT_NUM_INFOGREFFE, '|', CONVERT(char(10), g.DRGNT_DATE_ENTREE, 23), '|', p.DRGPM_DENOMINATION_USAGE, '|', p.DRGPM_FORME_JURIDIQUE_UTI, '|', r.RPPM_PATRONYME, '|', r.RPPM_PRENOMS_ETAT_CIVIL, '|', r.RPPM_NUM_ORDRE) FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PM AS p ON p.DRGPM_ID_DRGNT = g.DRGNT_ID_DRGNT LEFT JOIN v2.REPRESENTANT_PM AS r ON r.RPPM_ID_DRGPM = p.DRGPM_ID_DRGPM WHERE g.DRGNT_ID_ACTRC = 3201001 AND g.DRGNT_PERSONNE_PHYSIQUE = 0 => PRPM|N|0|3|4|2026-11-15|MB1 HOLDING|AS|LEMAIRE|Paul|1
+controle: SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = 3201001 => 1
 contient: Modification enregistrée dans la base du greffe : dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION, demande D2632001001 validée, arrivée 2026003201
 contient: évènement DSTE (départ de DURAND Julie (DG) ; arrivée de NOUVEAU Jean Marc (DG), casier judiciaire à interroger
 contient: 173,97
@@ -39,7 +49,7 @@ controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTU
 controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001001' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201001 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rec.ActionRegistre AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3201001 => B0003|MODIF|Modification de l'administration.
-controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général.
+controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général. / AS MB1 HOLDING devient président représenté(e) par LEMAIRE Paul nom d'usage : LEMAIRE.
 ---
 # TSSEP (D2632001002, guichet unique) : le siège et l'établissement principal vont au 12 avenue du Nouveau Siège 38100 GRENOBLE, NIC 00025. Comme
 # la TSSEP D2604900963 de RIG_DEV (action 1542442) : l'ancien SPM et l'ancien EPM passent ASM et AEPM, supprimés, rang 100001 ; le nouveau SPM et
@@ -68,11 +78,20 @@ controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', d.NomVoie) FROM rec.ActionRegi
 ---
 # CAPI (D2632001003, guichet, sans action : un numéro d'arrivée RA1 est donné) : le capital passe de 10 000 à 25 000 EUR. Comme la CAPI
 # D2605101633 de RIG_DEV (action 1543005) : v2.CAPITAL modifié sur place, l'annonce « Modification du capital. » avec le nouveau capital.
+# Lot 56 (14/12/2026) : son PASSAGE CFE par le greffe (RM0, PassageCfeV2.cs), comme la MB1 du guichet D2628600015 de la copie de RIG_DEV :
+# PASSAGE_CFE « G », état 0, liasse M2, émission EDI, non direct, le numéro de liaison de la série LIAI aussi sur la demande ; INFO_CFE au
+# représentant légal recopié -- le premier dirigeant non partant, MARTIN Paul André (rang 1, civilité MR : « M. », ULT_COPIADRSIG.cls:224) --,
+# lieu de signature, la correspondance au siège (la dénomination du dossier, l'adresse de l'établissement référent : une autre que celle du
+# signataire, comme D2628600015), signal incomplet 0. Jumeaux des refus « correspondance », « centre » et « signataire » de PROC_MB1.gestes.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001003
 valeur: Capital › Modification du capital (CAPI) = true
 valeur: Évènements › Date d'effet = 2026-11-25
 valeur: Capital › Nouveau capital = 25000
+valeur: Passage CFE › Centre de formalités = Greffe
+valeur: Passage CFE › Signataire = Représentant légal
+valeur: Passage CFE › Lieu de signature = Grenoble
+valeur: Passage CFE › Correspondance = Siège
 # Les articles que « Vérifier » a posés, renvoyés tels quels par l'agent : la taxe 833 reste sans prix (FacturationV2.ArticleDemande.SansPrix).valeur: Facturation › Articles = 26-RCMPMvaleur: Facturation › Articles = 26-44valeur: Facturation › Articles = 833valeur: Facturation › Articles = 26-52
 valeur: Facturation › Articles = 26-RCMPM
 valeur: Facturation › Articles = 26-44
@@ -83,6 +102,10 @@ resultat: fait
 contient: demande D2632001003 validée, arrivée
 contient: évènement CAPI (capital 25 000,00 EUR)
 contient: articles 26-RCMPM, 26-44, 833, 26-52
+contient: ; passage CFE greffe (liasse M2, liaison G9201
+contient: à émettre en EDI, signé par M. MARTIN Paul André (Représentant légal)). Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet
+controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', CAST(p.PSSGC_EMISSION_EDI AS int), '|', CAST(p.PSSGC_DIRECT AS int), '|', CASE WHEN p.PSSGC_NUM_LIAISON = d.DMND_NUM_LIAISON AND p.PSSGC_NUM_LIAISON LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.PSSGC_NUM_LIAISON, 'null') END, '|', CASE WHEN CAST(p.PSSGC_DATE_CFE AS date) = CAST(GETDATE() AS date) THEN 'le jour' ELSE 'autre' END) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE d.DMND_ID_DMND = 3201003 => G|0|M2|1|0|liaison|le jour
+controle: SELECT CONCAT(f.INFCF_SIGNATAIRE, '|', f.INFCF_QUALITE_SIGNATAIRE, '|', f.INFCF_LIEU_SIGNATURE, '|', CAST(f.INFCF_REPRSENTANT_LEGAL AS int), CAST(f.INFCF_MANDATAIRE AS int), CAST(f.INFCF_AUTRE_PERSONNE AS int), CAST(f.INFCF_LE_DECLARANT AS int), '|', f.INFCF_DENOMINATION_CORRESPONDANCE, '|', CASE WHEN f.INFCF_ID_ADRBS_CORRESPONDANCE IS NULL OR f.INFCF_ID_ADRBS_SIGNATAIRE IS NULL THEN 'adresse manquante' WHEN f.INFCF_ID_ADRBS_SIGNATAIRE = f.INFCF_ID_ADRBS_CORRESPONDANCE THEN 'meme adresse' ELSE 'autre adresse' END, '|', CAST(f.INFCF_SIGNAL_INCOMPLET AS int), CAST(f.INFCF_NON_DIFFUSION_PUBLIC AS int)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF WHERE d.DMND_ID_DMND = 3201003 => M. MARTIN Paul André|Représentant légal|Grenoble|1000|MB1 ALPHA DISTRIBUTION|autre adresse|00
 controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001003' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
 controle: SELECT CONCAT(CAST(CPTL_MONTANT AS int), '|', CPTL_MONNAIE, '|', CPTL_VARIABLE) FROM v2.CAPITAL WHERE CPTL_ID_CPTL = 3201001 => 25000|EUR|0
 controle: SELECT COUNT(*) FROM v2.CAPITAL AS c JOIN v2.INSCRIT_PM AS p ON p.INSPM_ID_INSPM = c.CPTL_ID_INSPM WHERE p.INSPM_ID_DSRCS = 3201001 => 1
@@ -113,16 +136,142 @@ message: « Non-conformité » notifie un refus direct, sans réclamation : cett
 erreur: Réclamation ou refus › Lettre de refus = « Non-conformité » notifie un refus direct, sans réclamation : cette demande a été réclamée. Choisissez « Réclamation non régularisée » ou « Demande du client ».
 ---
 # Refus après la réclamation (comme les 1 404 refus MB1 de RIG_DEV facturés RCREJ + RCRET) : la demande passe O, la facture, la lettre 23,
-# la facture et la lettre recommandée au rang 7.
+# la facture et la lettre recommandée au rang 7. Lot 56 : avec sa copie au CFE, ARECLARET_33_IMP au rang 2 juste après la lettre, comme le refus
+# D2530901341 de RIG_DEV (ARECLAREJ_9 1, ARECLARET_23 1, ARECLARET_33 2, ILRARRET_1 7, FACT_3 8 ; rigdev-lot56-b.txt, Q5c).
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2632001010
 valeur: Réclamation ou refus › Décision = Refuser
 valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = La pièce réclamée n'a pas été produite.
 valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
+valeur: Réclamation ou refus › Copie de la lettre au CFE = true
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Refus de la modification du dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION enregistré dans la base du greffe : demande D2632001010 refusée
+contient: lettre de refus, copie de la lettre de refus au CFE, facture
 controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 3201010 => O
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,FACT_3_IMP:8,ILRARRET_1_IMP:7
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,ARECLARET_33_IMP:2,FACT_3_IMP:8,ILRARRET_1_IMP:7
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = 3201010 AND EVNAT_TYPE_EVENEMENT = 'RETOURNER' => 1
+---
+# LOT 44 -- DOMID (D2632000911, guichet, sans action) : MARTIN Paul André (PRPM) déménage au 14 boulevard des Déménagés 38000 GRENOBLE. Comme
+# la DOMID D2608201517 de RIG_DEV (action 1549633) : un évènement DOMID (pas objet du dépôt), sa mention (Kbis 0, historique 1), la ligne du
+# dirigeant modifiée sur place (« M », la nouvelle adresse, la date d'effet, l'action ; dirigeant 365654), pas de dépôt d'actes ni d'annonce
+# (DOMID sans type BODACC : 0 sur 381), la facture 26-RCMPM + 26-44 (50,71 TTC, comme 75 des 381 DOMID seules), les éditions EFORMA1 1, FACT_3 2,
+# KBISXML_1 3 (x3), comme 108 d'entre elles. Ce qui diffère de D2608201517 : ses articles des bénéficiaires effectifs (BEEMOD, 84-2, 801) et
+# son dépôt d'actes (26-52, CDAS_1 : 8 DOMID seules sur 381), le second Kbis KBISXML_2_PDF -- non repris, nommés dans l'écrivain.
+# Lot 56 (14/12/2026) : son passage CFE par la CHAMBRE DE COMMERCE, liasse M3, comme les 9 MB1 du guichet « C » de la copie de RIG_DEV : ni info
+# CFE, ni numéro de liaison (vide), ni émission EDI ; la demande garde son numéro de liaison vide. Jumeau du refus « signataire » de PROC_MB1.gestes.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Passage CFE › Centre de formalités = Chambre de commerce
+valeur: Passage CFE › Type de liasse = M3 — modification des dirigeants
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › N° de voie = 14
+valeur: Adresse d'un dirigeant › Type de voie = BD
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 38000
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: demande D2632000911 validée, arrivée
+contient: sans dépôt d'actes, évènement DOMID (nouvelle adresse de MARTIN Paul André (PRPM) : 14 BD des Déménagés, 38000 GRENOBLE)
+contient: articles 26-RCMPM, 26-44
+contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis ; sans annonce BODACC ; passage CFE chambre de commerce (liasse M3, sans transmission EDI).
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', RIGHT(DMND_LES_NUMEROS, 1)) FROM v2.DEMANDE WHERE DMND_ID_DMND = 3200911 => V|-
+controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', CAST(p.PSSGC_EMISSION_EDI AS int), '|', CAST(p.PSSGC_DIRECT AS int), '|[', p.PSSGC_NUM_LIAISON, ']|', COALESCE(CAST(p.PSSGC_ID_INFCF AS varchar(10)), 'sans info CFE'), '|[', ISNULL(d.DMND_NUM_LIAISON, ''), ']') FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE d.DMND_ID_DMND = 3200911 => C|0|M3|0|0|[]|sans info CFE|[]
+controle: SELECT CONCAT(e.EVNRC_CODE_EVENEMENT_RCS, '|', CAST(e.EVNRC_OBJET_DEPOT AS int), '|', e.EVNRC_TEXTE_EVENEMENT) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200911 => DOMID|0|Modification adresse personnelle dirigeant du 28/11/2026
+controle: SELECT CONCAT(m.MNTOB_CODE_MENTION, '|', CAST(m.MNTOB_DIFFUSABLE AS int), '|', CAST(m.MNTOB_DIFFUSABLE_HISTO AS int)) FROM v2.DEMANDE AS d JOIN v2.MENTION_OBSERVATION AS m ON m.MNTOB_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200911 => DOMID|0|1
+controle: SELECT CONCAT(g.DRGNT_MODIF_DIRIGEANT_CFE, '|', CAST(g.DRGNT_SUPPRIME AS int), '|', g.DRGNT_NUM_ORDRE, '|', CONVERT(varchar(10), g.DRGNT_DATE_EFFET_MODIF, 103), '|', CONCAT_WS(' ', a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite), '|', CASE WHEN g.DRGNT_ID_ACTRC = d.DMND_ID_ACTRC THEN 'action de la demande' ELSE 'autre action' END) FROM v2.DIRIGEANT AS g JOIN rec.Adresse AS a ON a.Id = g.DRGNT_ID_ADRBS JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = 3200911 WHERE g.DRGNT_ID_DRGNT = 3201001 => M|0|1|28/11/2026|14 BD des Déménagés 38000 GRENOBLE|action de la demande
+controle: SELECT CONCAT(COALESCE(CAST(a.IdDepot AS varchar(20)), 'sans dépôt'), '|', COALESCE(CAST(a.IdAnnonceBodacc AS varchar(20)), 'sans annonce')) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200911 => sans dépôt|sans annonce
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000911' => 26-RCMPM,26-44
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200911 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3
+controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(DateMaj AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), DateMaj, 103) END) FROM rec.DossierRcs WHERE Id = 3201001 => 1|mis à jour le jour
+---
+# CESM + DISS + DSTE (D2632000912, guichet unique) : la combinaison la plus fréquente de RIG_DEV (1 064 MB1 validées depuis 2025) -- l'activité
+# cesse le 30/11/2026, la société est dissoute le même jour, son gérant LEROY Marc devient liquidateur, liquidation au siège, avis au JAL AF.FR
+# du 02/12/2026. Comme la CESM+DISS+DSTE D2607200294 (action 1547695) et la DISS+DSTE D2606100800 (action 1544799) : les évènements CESM 1 (pas
+# objet du dépôt), DISS 2, DSTE 3 et leurs mentions (Kbis 1/1/0, historique 1) ; le dossier « en sommeil » (2) avec sa date de cessation et la
+# date de la formalité ; l'établissement principal fermé (AEPM, rang 100001, état CFE F, devenir F, fin par l'action), le siège gardé ;
+# l'inscrit PM dissous (date, formalité, lieu S, adresse du siège, AF.FR et sa date) ; le gérant clos « F » (rang 100001, fin à la date
+# d'effet) et sa copie « Z » LIQ (ancienne fonction GERAN, rang 1, numéro Infogreffe suivant, même domicile), sans casier judiciaire ; la
+# facture 26-RCMPM + 26-44 + 833 + 26-52 (173,97 TTC) ; les éditions EFORMA1 1, FACT_3 2, KBISXML_1 3 (x3), CDAS_1 6 ; l'annonce B0003
+# « Cessation d'activité de la société. Dissolution de la société. Modification de l'administration. » avec le capital (5 000 EUR) et deux
+# phrases « n'est plus gérant » / « devient liquidateur ». Ce qui diffère de D2607200294 : son liquidateur était un nouveau dirigeant « N »
+# (41 sur 1 064 ; ici le gérant « Z », 1 010 sur 1 064), et l'ordre de ses phrases DIRI (partant PM, nouveau, partant PP) n'est pas reproduit.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000912
+valeur: Cessation d'activité › Cessation totale d'activité (CESM) = true
+valeur: Dissolution › Dissolution (DISS) = true
+valeur: Dirigeants › Modification des dirigeants (DSTE) = true
+valeur: Évènements › Date d'effet = 2026-11-30
+valeur: Dirigeants › Dirigeants qui changent de fonction = [{"Fonction": "GERAN", "Nom": "Leroy", "Nouvelle fonction": "LIQ"}]
+valeur: Dissolution › Journal d'annonces légales = af.fr
+valeur: Dissolution › Date de parution au JAL = 2026-12-02
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: demande D2632000912 validée, arrivée 2026003209
+contient: évènements CESM, DISS, DSTE (changement de fonction de LEROY Marc (GERAN devient LIQ) ; activité cessée le 30/11/2026, établissement principal fermé, dossier en sommeil ; dissolution du 30/11/2026, liquidation au siège, journal AF.FR du 02/12/2026)
+contient: articles 26-RCMPM, 26-44, 833, 26-52
+contient: 173,97
+contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis, certificat de dépôt des actes ; annonce BODACC B0003 à envoyer.
+controle: SELECT STRING_AGG(CONCAT(EVNRC_NUM_ORDRE, ':', EVNRC_CODE_EVENEMENT_RCS, ':', CAST(EVNRC_OBJET_DEPOT AS int)), ',') WITHIN GROUP (ORDER BY EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = 3200901 => 1:CESM:0,2:DISS:1,3:DSTE:1
+controle: SELECT STRING_AGG(EVNRC_TEXTE_EVENEMENT, ' / ') WITHIN GROUP (ORDER BY EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = 3200901 => Cessation totale d'activité sans disparition de la personne morale du 30/11/2026 / Dissolution de la personne morale du 30/11/2026 / Modification relative aux dirigeants d'une société du 30/11/2026
+controle: SELECT STRING_AGG(CONCAT(MNTOB_CODE_MENTION, ':', CAST(MNTOB_DIFFUSABLE AS int), ':', CAST(MNTOB_DIFFUSABLE_HISTO AS int)), ',') WITHIN GROUP (ORDER BY MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_ACTRC = 3200901 => CESM:1:1,DISS:1:1,DSTE:0:1
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(varchar(10), DateCessation, 103), '|', CASE WHEN CAST(DateFormaliteCessation AS date) = CAST(GETDATE() AS date) THEN 'formalité du jour' ELSE CONVERT(varchar(10), DateFormaliteCessation, 103) END) FROM rec.DossierRcs WHERE Id = 3200901 => 2|30/11/2026|formalité du jour
+controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', CAST(ETBLS_SUPPRIME AS int), '|', ETBLS_NUM_ORDRE, '|', ETBLS_ETAT_ETBLS_CFE, '|', ETBLS_DESTINATION_ETBLS_CFE, '|', ETBLS_ID_ACTRC_FIN), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = 3200901 => SPM|0|1|||,AEPM|1|100001|F|F|3200901
+controle: SELECT CONCAT(CONVERT(varchar(10), INSPM_DATE_DISSOLUTION, 103), '|', CASE WHEN CAST(INSPM_DATE_FORMALITE_DISSOLUTION AS date) = CAST(GETDATE() AS date) THEN 'formalité du jour' ELSE 'autre jour' END, '|', INSPM_LIEU_LIQUIDATION_CFE, '|', INSPM_ID_ADRBS, '|', INSPM_JOURNAL_ANNONCES, '|', CONVERT(varchar(10), INSPM_DISSO_JAL_DATE, 103)) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 3200901 => 30/11/2026|formalité du jour|S|3201503|AF.FR|02/12/2026
+controle: SELECT CONCAT(DRGNT_MODIF_DIRIGEANT_CFE, '|', CAST(DRGNT_SUPPRIME AS int), '|', DRGNT_NUM_ORDRE, '|', CONVERT(varchar(10), DRGNT_SUPPRIM_DATE_FIN, 103), '|', DRGNT_ID_ACTRC) FROM v2.DIRIGEANT WHERE DRGNT_ID_DRGNT = 3200901 => F|1|100001|30/11/2026|3200901
+controle: SELECT CONCAT(g.DRGNT_FONCTION_DIRIGEANT, '|', g.DRGNT_ANC_FONCTION_DIRIGEANT, '|', g.DRGNT_NUM_ORDRE, '|', g.DRGNT_NUM_INFOGREFFE, '|', CAST(g.DRGNT_SUPPRIME AS int), '|', CONVERT(varchar(10), g.DRGNT_DATE_EFFET_MODIF, 103), '|', g.DRGNT_ID_ADRBS, '|', p.DRGPP_PATRONYME) FROM v2.DIRIGEANT AS g JOIN v2.DIRIGEANT_PP AS p ON p.DRGPP_ID_DRGNT = g.DRGNT_ID_DRGNT WHERE g.DRGNT_ID_ACTRC = 3200901 AND g.DRGNT_MODIF_DIRIGEANT_CFE = 'Z' => LIQ|GERAN|1|2|0|30/11/2026|3201504|LEROY
+controle: SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = 3200901 => 0
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000912' => 26-RCMPM,26-44,833,26-52
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200912 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', CAST(x.BDCRCX_MONTANT AS int), '|', x.BDCRCX_MONNAIE) FROM rec.ActionRegistre AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3200901 => B0003|Cessation d'activité de la société. Dissolution de la société. Modification de l'administration.|5000|EUR
+controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3200901 => LEROY Marc nom d'usage : LEROY n'est plus gérant. / LEROY Marc nom d'usage : LEROY devient liquidateur.
+---
+# LOT 44 -- DENO (D2632000913, guichet, sans action ; joué en DERNIER : il renomme la société ALPHA que les blocs d'avant citent) : « MB1
+# ALPHA DISTRIBUTION » devient « ALPHA DISTRIBUTION GROUPE ». Comme les DENO seules de RIG_DEV (lot44-deno.txt : D2604700617, action 1541932,
+# BODACC 742313 ; D2628600015, action 1550543) : un évènement DENO objet du dépôt, sa mention (Kbis 0, historique 1), l'inscription M, le dépôt
+# A ; l'inscrit PM à la nouvelle dénomination, l'ancienne dans INSPM_DENOMINATION_USAGE_ANC ; la fiche entreprise à la nouvelle (46 sur 46) ;
+# la facture 26-RCMPM (commentaire : l'ANCIENNE dénomination, comme « ROSIN GROUPE » et « ADBO Group ») + 26-44 + 833 + 26-52 (173,97 TTC,
+# comme 20 des 46) ; les éditions EFORMA1 1, FACT_3 2, KBISXML_1 3 (x3), CDAS_1 6 (comme 24 des 46) ; l'annonce B0003 « Modification de la
+# dénomination. » à la NOUVELLE dénomination, avec la forme, sans capital ni siège ni détail. Ce qui diffère : la mention de D2604300395 est
+# diffusable au Kbis (1/1 : la case changée à l'écran de RIG v2 ; CODE_MENTION en donne 0/1) ; les articles des bénéficiaires effectifs
+# (D2604300395 : BEEMOD, 84-2, 801), le second Kbis KBISXML_2_PDF et la taxe INPI 822 (D2628600015) -- non repris, nommés dans l'écrivain.
+# Lot 56 (14/12/2026) : son PASSAGE CFE par le greffe signé par une AUTRE personne (son nom saisi, rien recopié, pas d'adresse du signataire :
+# ULT_COPIADRSIG.cls:96) et la correspondance au MANDATAIRE (ULT_COPIADRCOR.cls:184-216 : le client facturé, « civilité nom prénom » -- la
+# civilité PM n'est pas abrégée, :246-251 -- et son adresse par défaut) : le jumeau accepté des refus « correspondance » de PROC_MB1.gestes.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000913
+valeur: Dénomination › Modification de la dénomination (DENO) = true
+valeur: Évènements › Date d'effet = 2026-12-01
+valeur: Dénomination › Nouvelle dénomination = ALPHA DISTRIBUTION GROUPE
+valeur: Actes déposés › Actes déposés = [{"Pièce": "stmj"}, {"Pièce": "DASU", "Date de l'acte": "08/09/2025"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+valeur: Passage CFE › Centre de formalités = Greffe
+valeur: Passage CFE › Signataire = Autre signataire
+valeur: Passage CFE › Nom du signataire = DUPUIS Anne
+valeur: Passage CFE › Correspondance = Le mandataire
+resultat: fait
+contient: Modification enregistrée dans la base du greffe : dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION, demande D2632000913 validée, arrivée
+contient: (2 actes : STMJ, DASU)
+contient: évènement DENO (dénomination « MB1 ALPHA DISTRIBUTION » devenue « ALPHA DISTRIBUTION GROUPE »)
+contient: articles 26-RCMPM, 26-44, 833, 26-52
+contient: 173,97
+contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis, certificat de dépôt des actes ; annonce BODACC B0003 à envoyer ; passage CFE greffe (liasse M2, liaison G9201
+contient: à émettre en EDI, signé par DUPUIS Anne (Autre signataire)).
+controle: SELECT CONCAT(f.INFCF_SIGNATAIRE, '|', f.INFCF_QUALITE_SIGNATAIRE, '|', CAST(f.INFCF_REPRSENTANT_LEGAL AS int), CAST(f.INFCF_MANDATAIRE AS int), CAST(f.INFCF_AUTRE_PERSONNE AS int), CAST(f.INFCF_LE_DECLARANT AS int), '|', COALESCE(CAST(f.INFCF_ID_ADRBS_SIGNATAIRE AS varchar(20)), 'sans adresse'), '|', f.INFCF_DENOMINATION_CORRESPONDANCE, '|', CAST(f.INFCF_ID_ADRBS_CORRESPONDANCE AS varchar(20))) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe JOIN v2.INFO_CFE AS f ON f.INFCF_ID_INFCF = p.PSSGC_ID_INFCF WHERE d.DMND_ID_DMND = 3200913 => DUPUIS Anne|Autre signataire|0010|sans adresse|FORMALITES DU BANC|1103501
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', CASE WHEN DMND_LES_NUMEROS LIKE '%-_%' THEN 'chrono-dépôt' ELSE DMND_LES_NUMEROS END) FROM v2.DEMANDE WHERE DMND_ID_DMND = 3200913 => V|chrono-dépôt
+controle: SELECT CONCAT(e.EVNRC_NUM_ORDRE, '|', e.EVNRC_CODE_EVENEMENT_RCS, '|', CAST(e.EVNRC_OBJET_DEPOT AS int), '|', e.EVNRC_TEXTE_EVENEMENT) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200913 => 1|DENO|1|Modification de la dénomination de la personne morale du 01/12/2026
+controle: SELECT CONCAT(m.MNTOB_CODE_MENTION, '|', CAST(m.MNTOB_DIFFUSABLE AS int), '|', CAST(m.MNTOB_DIFFUSABLE_HISTO AS int)) FROM v2.DEMANDE AS d JOIN v2.MENTION_OBSERVATION AS m ON m.MNTOB_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200913 => DENO|0|1
+controle: SELECT CONCAT(i.INSRC_TYPE_INS_RCS, '|', p.DPTRC_CATEGORIE_DEPOT, '|', p.DPTRC_ETAT_VAX, '|', CAST(p.DPTRC_SANS_BODACC AS int)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = a.IdInscriptionRegistre JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot WHERE d.DMND_ID_DMND = 3200913 => M|A|0101|0
+# Lot 56 : les actes du dépôt (2RACT), comme le dépôt A2025/012461 de RIG_DEV -- l'abrégé en majuscules, nombre 1, commandables ; la
+# description = le libellé développé de la pièce (DASU et ses deux blancs de fin), suivi de « du <date> » quand l'acte est daté.
+controle: SELECT STRING_AGG(CONCAT(ad.ACTDP_NUM_ORDRE, ':', ad.ACTDP_ABREGE_PIECE, ':', ad.ACTDP_NOMBRE, ':', ISNULL(CONVERT(varchar(10), ad.ACTDP_DATE, 23), 'sans date'), ':', CAST(ad.ACTDP_COMMANDABLE AS int), ':[', ad.ACTDP_DESCRIPTION, ']'), ',') WITHIN GROUP (ORDER BY ad.ACTDP_NUM_ORDRE) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = a.IdDepot WHERE d.DMND_ID_DMND = 3200913 => 1:STMJ:1:sans date:1:[Statuts mis à jour],2:DASU:1:2025-09-08:1:[Décision(s) de l'associé unique   du 08/09/2025]
+controle: SELECT CONCAT(INSPM_DENOMINATION_USAGE, '|', INSPM_DENOMINATION_USAGE_ANC, '|', INSPM_FORME_JURIDIQUE_UTI) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 3201001 => ALPHA DISTRIBUTION GROUPE|MB1 ALPHA DISTRIBUTION|SAS
+controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = 3201001 => ALPHA DISTRIBUTION GROUPE|SAS
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_COMMENTAIRE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000913' => 26-RCMPM:MB1 ALPHA DISTRIBUTION,26-44:,833:,26-52:
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200913 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', COALESCE(CAST(x.BDCRCX_MONTANT AS varchar(20)), 'sans capital'), '|', COALESCE(CAST(x.BDCRCX_ID_ADRBS_SP AS varchar(20)), 'sans siège'), '|', (SELECT COUNT(*) FROM v2.BODACC_RCS_XML_DET AS t WHERE t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.DMND_ID_DMND = 3200913 => B0003|Modification de la dénomination.|ALPHA DISTRIBUTION GROUPE|SAS|sans capital|sans siège|0
+controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(DateMaj AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), DateMaj, 103) END) FROM rec.DossierRcs WHERE Id = 3201001 => 1|mis à jour le jour

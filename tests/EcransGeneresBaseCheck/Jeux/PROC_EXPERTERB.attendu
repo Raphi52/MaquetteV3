@@ -1,0 +1,6 @@
+# « Rapprochement des expertises » (LecteurRapprochementExpertises, frmExpertERB.frm GetEcritures :268-358) : à l'ouverture, la banque par défaut
+# (CDC26) et ses écritures non pointées, par date. Écartées : la VA 600 (pointée REL26, jumeau), la CREDIT et la RCC de CAT26 (autre banque).
+Écriture du 15/01/2001 · RCI · 1 500,00 € | expertise 2001E26011 · ALPHA · titre 0045871 · non pointée | Crédits | AFaire | []
+Écriture du 05/02/2001 · RCI · 200,00 € | expertise 2001E26012 · GAMMA · non pointée | Crédits | AFaire | []
+Écriture du 01/04/2001 · DEBIT · 2 000,00 € | expertise EXPERTISE · Placement · titre T26 · non pointée | Débits | AFaire | []
+Écriture du 15/06/2001 · DECONS · 200,00 € | expertise 2001E26012 · GAMMA · non pointée | Débits | AFaire | []

@@ -1,0 +1,5 @@
+# L'état « Liste des encaissements PC » (Expresso_PCListeEncaiss.rpt) posé dans la file des éditions : joué après les autres jeux (lot 16).
+# 1. La période par défaut (du 1er janvier à aujourd'hui) : les deux ventilations du jeu, et celles de la provision multi-compte (Apres/PROC_PCENCAISS) et la provision de 60,00 € du compte PC 26PC0045 (Apres/PROC_CLIPROVI.gestes, bloc 3, lot 45).
+geste: Agir Visualiser
+resultat: fait
+contient: : 6 ventilations, 375,00 €, placée dans la file des éditions.

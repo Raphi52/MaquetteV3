@@ -27,16 +27,29 @@ public static class NumerosSpeciaux
     public static async Task<NumeroFini> LiaisonAsync(DistributeurNumeros numeros, SqlConnection cn, SqlTransaction? tx,
                                                        string? compte, string? poste, CancellationToken ct = default)
     {
-        await using var cmd = new SqlCommand(
-            "SELECT TOP (1) c.CodeGreffe FROM num.Compteur AS c " +
-            "WHERE c.Type = 'LIAI' AND EXISTS (SELECT 1 FROM num.CodeLiaison AS l " +
-            "                                  WHERE l.Code = ISNULL(c.Lettre, '') + ISNULL(c.CodeGreffe, '')) " +
-            "ORDER BY c.Annee DESC, c.Jour DESC;", cn, tx);
+        await using var cmd = new SqlCommand(CodeLiaisonSql, cn, tx);
         var code = await cmd.ExecuteScalarAsync(ct) as string;
-        if (string.IsNullOrEmpty(code))
-            return new NumeroFini(new NumeroAttribue(CodesNumerotation.TypeInconnu, "LIAI", null, 0, 0, null, false, null), null,
-                "Numero de liaison : le compteur LIAI ne porte aucun code de liaison du greffe (num.CodeLiaison) ; rien n'a ete donne.");
-        var brut = await numeros.AttribuerAsync(cn, tx, new DemandeNumero("LIAI", CodeGreffe: code), compte, poste, ct);
+        if (string.IsNullOrEmpty(code)) return SansCodeLiaison;
+        return FinirLiaison(await numeros.AttribuerAsync(cn, tx, new DemandeNumero("LIAI", CodeGreffe: code), compte, poste, ct));
+    }
+
+    /// <summary>Le code du compteur LIAI qui est un code de liaison du greffe (voir <see cref="LiaisonAsync"/>) ; aucune ligne sans lui.
+    /// Un geste d'ecran le lit dans sa transaction et demande le numero par GesteEnCours.AttribuerNumeroAsync (FormaliteOfficeV2) :
+    /// sans point-virgule, que la lecture d'un geste refuse (LectureV2.ExigerLecture).</summary>
+    public const string CodeLiaisonSql =
+        "SELECT TOP (1) c.CodeGreffe FROM num.Compteur AS c " +
+        "WHERE c.Type = 'LIAI' AND EXISTS (SELECT 1 FROM num.CodeLiaison AS l " +
+        "                                  WHERE l.Code = ISNULL(c.Lettre, '') + ISNULL(c.CodeGreffe, '')) " +
+        "ORDER BY c.Annee DESC, c.Jour DESC";
+
+    /// <summary>Le refus sans code de liaison du greffe (NUM-019 CA02) : rien n'est donne.</summary>
+    public static NumeroFini SansCodeLiaison { get; } =
+        new(new NumeroAttribue(CodesNumerotation.TypeInconnu, "LIAI", null, 0, 0, null, false, null), null,
+            "Numero de liaison : le compteur LIAI ne porte aucun code de liaison du greffe (num.CodeLiaison) ; rien n'a ete donne.");
+
+    /// <summary>Le numero de liaison <paramref name="brut"/> rendu par le compteur, fini avec sa cle (FinitionV2.AvecCleLiaison).</summary>
+    public static NumeroFini FinirLiaison(NumeroAttribue brut)
+    {
         if (brut.Code != CodesNumerotation.Ok || brut.Numero is null) return new NumeroFini(brut, null, brut.Message);
         var fini = FinitionV2.AvecCleLiaison(brut.Numero);
         return fini.Contains('*') || fini == brut.Numero

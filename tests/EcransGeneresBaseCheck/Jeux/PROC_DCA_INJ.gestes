@@ -212,3 +212,7 @@ controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar
 controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800710 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ KAPPA|1800783
 controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800711 AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ LAMBDA|sans adresse
 controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM v2.PARTIE AS p JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = p.PRT_ID_INSTN WHERE r.RLCRC_ID_DLGRC = 1800712 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ MU|1800787
+# La relance d'injonction porte RLCRC_FACTURE a faux (RIG v2 : DBBool NOT NULL par defaut false, RELANCE_RCS.cs:104-109). Le banc cree la
+# colonne nullable (PROC_DBE_INJ.sql:19) : sans ce controle, une injonction qui l'omet passe ici et tombe en erreur 515 sur RIG_DEV (lot 47,
+# copie de dev, 11/12/2026, dossier 214724).
+controle: SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC IN (1800709, 1800710, 1800711, 1800712) AND RLCRC_TYPE_RELANCE = 'IDCA' AND RLCRC_FACTURE = 0 => 4

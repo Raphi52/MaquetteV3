@@ -1,0 +1,3 @@
+-- Jeu du LOT 24 du plan-0b5d53ce (suite, 10/12/2026) : « Contrôle des créances en attente » (PROC_CREANCECTRL, frmCreanceControle.frm,
+-- frmCreanceConstestation.frm). Aucune ligne de plus : une créance en attente de plus entrerait aussi dans « Intégrer des créances »
+-- (PROC_INTEGCREANCE.attendu, la même liste de RIG v2). L'écran lit celles de PROC_INTEGCREANCE.sql et de PROC_PCORDTRESOR.sql.

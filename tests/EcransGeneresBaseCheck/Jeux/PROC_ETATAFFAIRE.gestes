@@ -1,0 +1,91 @@
+# Les gestes de EcrivainEtatAffaire (« État d'une affaire », PROC_ETATAFFAIRE), sur PROC_ETATAFFAIRE.sql. Source : frmEtatAffaire.frm
+# (txtID_Validate :232-317, cmdImprimer_Click :180-205) et CLI_EDIT_CRYSTAL.cls (LancerEtatAffaireMulti :213-668) : l'état posé dans la file des
+# éditions, sans écriture dans les factures ni les encaissements. Les refus de RIG v2 au mot près, sur le champ en rouge. Chaque refus a son
+# jumeau accepté (blocs 8 et 9).
+#
+# 1. Rien de saisi (« Cette affaire est invalide. », :184-188). Jumeau accepté : bloc 8.
+geste: Agir Imprimer
+ids:
+resultat: refuse
+message: Cette affaire est invalide.
+erreur: N° d'affaire, de facture ou de demande = Cette affaire est invalide.
+---
+# 2. Ni « D… », ni tiret, ni nombre (:298-305). Jumeau accepté : bloc 8 (un nombre).
+geste: Agir Imprimer
+ids:
+valeur: N° d'affaire, de facture ou de demande = ABC
+resultat: refuse
+message: Votre saisie ne correspond pas à un format valide.
+erreur: N° d'affaire, de facture ou de demande = Votre saisie ne correspond pas à un format valide.
+---
+# 3. Une demande qui n'existe pas (:246-255). Jumeau accepté : PROC_ETATAFFAIRE.recherches, bloc 3 (D22EA0001).
+geste: Agir Imprimer
+ids:
+valeur: N° d'affaire, de facture ou de demande = D22EA9999
+resultat: refuse
+message: Cette demande n'existe pas.
+erreur: N° d'affaire, de facture ou de demande = Cette demande n'existe pas.
+---
+# 4. Une facture SANS article utilisé (la requête de :266 joint ARTICLE_UTILISE) : 26-EA22-002 existe, mais n'a pas d'article. Jumeau accepté :
+# bloc 9 (26-EA22-001, qui en a un).
+geste: Agir Imprimer
+ids:
+valeur: N° d'affaire, de facture ou de demande = 26-EA22-002
+resultat: refuse
+message: Cette facture n'existe pas.
+erreur: N° d'affaire, de facture ou de demande = Cette facture n'existe pas.
+---
+# 5. Une affaire qui n'existe pas (:281-290). Jumeau accepté : bloc 8 (2272301).
+geste: Agir Imprimer
+ids:
+valeur: N° d'affaire, de facture ou de demande = 2272399
+resultat: refuse
+message: Cette affaire n'existe pas.
+erreur: N° d'affaire, de facture ou de demande = Cette affaire n'existe pas.
+---
+# 6. Une affaire sans article ni ventilation : aucun client (:309-316). Jumeau accepté : bloc 8.
+geste: Agir Imprimer
+ids:
+valeur: N° d'affaire, de facture ou de demande = 2272302
+resultat: refuse
+message: Aucun client correspondant à votre saisie n'a été retrouvé.
+erreur: N° d'affaire, de facture ou de demande = Aucun client correspondant à votre saisie n'a été retrouvé.
+---
+# 7. Un client qui n'est pas de l'affaire (« Ce client est invalide. », :189-193) : le champ du client en rouge. Jumeau accepté : bloc 9 (L22EAA).
+geste: Agir Imprimer
+ids: F:26-EA22-001
+valeur: N° d'affaire, de facture ou de demande = 2272301
+valeur: Nom abrégé du client = L22XXX
+resultat: refuse
+message: Ce client est invalide.
+erreur: Nom abrégé du client = Ce client est invalide.
+---
+# 8. L'état des deux clients (« Tous ») : Expresso_Etat_AffaireMulti.rpt, 6 lignes, 183,49 (100,00 - 20,00 + 50,00 + 11,99 + 15,00 + 26,50) ;
+# la requête relit les lignes, rangées par client, avec le client de la dernière facture (L22EAA), les demandes non terminées (D22EA0003).
+geste: Agir Imprimer
+ids: F:26-EA22-001,F:26-EA22-002,V:2272101,T:D22EA0004:2272201,V:2272102,T:D22EA0003:2272202
+valeur: N° d'affaire, de facture ou de demande = 2272301
+resultat: fait
+message: Etat de l'affaire n° 2272301 : 6 lignes, 2 clients (Expresso_Etat_AffaireMulti.rpt), placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_AffaireMulti.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="6"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="183.49"%' AND DMNED_PARAMETRE_GENERATION LIKE '%D22EA0003%' AND DMNED_PARAMETRE_GENERATION LIKE '%ORDER BY CLIENT_ID, ORDRE%' => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '26-EA22-%' => 2
+---
+# 9. Par la facture 26-EA22-001 et le client L22EAA : un seul client -> Expresso_Etat_Affaire.rpt (avec prénom et civilité), 4 lignes, 141,99.
+geste: Agir Imprimer
+ids: F:26-EA22-001,F:26-EA22-002,V:2272101,T:D22EA0004:2272201
+valeur: N° d'affaire, de facture ou de demande = 26-EA22-001
+valeur: Nom abrégé du client = L22EAA
+resultat: fait
+message: Etat de l'affaire n° 2272301 : 4 lignes, 1 client (Expresso_Etat_Affaire.rpt), placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="4"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="141.99"%' AND DMNED_PARAMETRE_GENERATION LIKE '%CLIENT_PRENOM, CLIENT_CIVIL%' => 1
+---
+# 10. L'écran n'envoie qu'UNE ligne (le versement de L22EAB, V:2272102), pour le seul client L22EAA : RIG v2 relance sa requête
+# (LancerEtatAffaireMulti), l'état porte TOUTES les lignes relues de L22EAA (4 lignes, 141,99, comme le bloc 9), jamais la seule ligne
+# envoyée (l'écran coupe sa liste à 200 lignes).
+geste: Agir Imprimer
+ids: V:2272102
+valeur: N° d'affaire, de facture ou de demande = 2272301
+valeur: Nom abrégé du client = L22EAA
+resultat: fait
+message: Etat de l'affaire n° 2272301 : 4 lignes, 1 client (Expresso_Etat_Affaire.rpt), placé dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="4"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="141.99"%' => 2

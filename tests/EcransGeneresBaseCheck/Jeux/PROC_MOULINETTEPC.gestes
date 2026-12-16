@@ -1,0 +1,38 @@
+# Les gestes de EcrivainCorrectionErreur (« Correction d'erreur », PROC_MOULINETTEPC). Source : FrmTraitement.frm (cmdLancer_Click :391-459,
+# m_CreeCLiCompteFromEntreprise :760-860, cmdLancer2_Click :461-600). Les refus seulement : les corrections acceptées (un compte client, une
+# demande FACT de plus) sont jouées sur la base des captures du lot 23 (compte rendu) -- ici, même jouées après les autres jeux (Apres/), la
+# demande de plus décalerait les numéros D{QUANTIEME}… d'Apres/PROC_MPC, PROC_RELCLI, PROC_REPRIPM et PROC_XAFF, joués après elle.
+#
+# 1. « Créer le compte client » sans PC cochée.
+geste: Agir Créer le compte client
+resultat: refuse
+message: Cochez au moins une PC sans compte client.
+---
+# 2. « Créer la demande » sans facture cochée.
+geste: Agir Créer la demande
+resultat: refuse
+message: Cochez au moins une facture sans demande.
+---
+# 3. Une facture inconnue : sa ligne est rouge, rien n'est écrit.
+geste: Agir Créer la demande
+ids: 99-INCONNUE
+resultat: refuse
+message: La facture 99-INCONNUE a déjà une demande, ou n'a pas d'article : relisez la liste.
+erreur: ligne 99-INCONNUE = La facture 99-INCONNUE a déjà une demande, ou n'a pas d'article : relisez la liste.
+---
+# 4. Une PC inconnue : sa ligne est rouge.
+geste: Agir Créer le compte client
+ids: 999999999
+resultat: refuse
+message: Cette procédure n'est plus en base : relisez la liste.
+erreur: ligne 999999999 = Cette procédure n'est plus en base : relisez la liste.
+---
+# 5. La PC 2027P16171 (PROC_MPC.sql) : son débiteur ALPHA BANC SARL n'a pas d'adresse (m_CreeCLiCompteFromEntreprise :790-800) ; sa ligne est
+# rouge, aucun client n'est créé. Son jumeau accepté (une PC dont le débiteur a une adresse) est joué sur la base des captures du lot 23 : aucun
+# jeu n'en a une sans compte client.
+geste: Agir Créer le compte client
+ids: 1316171
+resultat: refuse
+message: Impossible de trouver l'adresse de la PC, pas d'adresse dans l'entreprise. NumPC : 2027P16171
+erreur: ligne 1316171 = Impossible de trouver l'adresse de la PC, pas d'adresse dans l'entreprise. NumPC : 2027P16171
+controle: SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = 1316171 AND PRCLL_ID_CLIEN IS NULL => 1

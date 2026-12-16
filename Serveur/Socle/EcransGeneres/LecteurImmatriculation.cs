@@ -15,7 +15,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// rec.Entreprise) et son numero de gestion (DMND_NUM_INDICATIF).
 ///
 /// FILTRES : les codes B1_C et B1_T (une immatriculation par transfert, lot 29) ; une demande supprimee (X) n'est pas une ligne. Une
-/// demande A1_C (commerçant) n'est pas une ligne : son refus, nommé, se lit au numéro saisi (EcrivainImmatriculation.RefusCode).
+/// demande A1_C (commerçant) n'est pas une ligne ici : elle est celle de l'écran « Immatriculation d'un commerçant » (LecteurImmatriculationCommercant,
+/// plus bas) ; saisie ici, son refus nomme cet écran (EcrivainImmatriculation.RefusCode).
 /// Ordre : ce qui reste a faire (arrivee, qualifiee, reservee), puis ce qui est commence, les reclamations, enfin ce qui est clos ; dans
 /// chaque bloc, la plus recente en tete.
 ///
@@ -41,6 +42,17 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// Lu dans l'extrait RIG_DEV de la demande 7035361 (conv-687, 04/12/2026).</summary>
     internal const string CodeTransfert = "B1_T";
 
+    /// <summary>Le code processus de l'immatriculation d'un commerçant (A1_C, MODELE_PROCESSUS 875 : « Immatriculation principale personne physique
+    /// - création ») : son écran est « Immatriculation d'un commerçant » (<see cref="LecteurImmatriculationCommercant"/>).</summary>
+    internal const string CodeCommercant = "A1_C";
+
+    /// <summary>Le code processus d'une immatriculation secondaire de société (B2, MODELE_PROCESSUS 967, catégorie 847 « B2 Immatriculation secondaire
+    /// d'une société commerciale ») : son écran est « Immatriculation secondaire d'une société » (<see cref="LecteurImmatriculationSecondaire"/>).
+    /// Et celui de la transformation d'une immatriculation secondaire en principale (MB2B1, MODELE_PROCESSUS 1189, catégorie 1013 « Transformation
+    /// d'un B2 en B1 ») : une ligne de cet écran, saisie comme un transfert (marche « Transfert depuis un autre ressort »). Lot 34, relevé RIG_DEV
+    /// du 09/12/2026 : 427 B2 créées depuis 2025 (371 validées), 45 MB2B1 (35 validées), toutes venues du guichet unique sauf une B2.</summary>
+    internal const string CodeSecondaire = "B2", CodeTransformation = "MB2B1";
+
     /// <summary>Les groupes du descripteur, au mot pres.</summary>
     internal const string Guichet = "Guichet", GuichetUnique = "Guichet unique (INPI)";
 
@@ -52,7 +64,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        WHERE d.DMND_CODE_PROSS IN ('B1_C', 'B1_T') AND d.DMND_ETAT_DEMANDE <> 'X'
+        WHERE d.DMND_CODE_PROSS IN ('B1_C', 'B1_T', 'MB2B1') AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
                       WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
@@ -70,17 +82,19 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     /// <summary>La marche « Transfert depuis un autre ressort » du descripteur (B1_T) : obligatoire pour un transfert, sans objet pour une création.</summary>
     internal const int MarcheTransfert = 4;
 
-    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert ».</summary>
-    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert », sans « Bénéficiaires effectifs » (7) : au modèle
+    /// B1_T, BEEFFECTIF est facultatif (RIG_DEV : 1 529 des 3 024 B1_T validées en portent une).</summary>
+    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10];
 
-    /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 12;
+    /// <summary>La marche « Réclamation ou refus » du descripteur (la 14e depuis « Passage CFE », lot 56).</summary>
+    internal const int MarcheReclamation = 13;
 
     private static LigneLue Ligne(SqlDataReader r)
     {
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         var avecDossier = FormeLigne.Texte(r, "NumeroGestion").Length > 0;
-        var transfert = FormeLigne.Texte(r, "DMND_CODE_PROSS") == CodeTransfert;
+        var transformation = FormeLigne.Texte(r, "DMND_CODE_PROSS") == CodeTransformation;
+        var transfert = transformation || FormeLigne.Texte(r, "DMND_CODE_PROSS") == CodeTransfert;
         var (etat, faites) = Etat(etatV2, avecDossier, transfert);
         var gestion = FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"));
         var liaison = FormeLigne.Texte(r, "DMND_NUM_LIAISON");
@@ -96,7 +110,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         var siren = FormeLigne.Siren(FormeLigne.Texte(r, "Siren"));
         var precisions = FormeLigne.Joindre(
             gestion.Length > 0 ? $"Dossier {gestion}" : $"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}",
-            transfert ? "transfert depuis un autre ressort" : null,
+            transformation ? "transformation d'une immatriculation secondaire" : transfert ? "transfert depuis un autre ressort" : null,
             siren.Length > 0 ? $"SIREN {siren}" : null, quand);
         var nom = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } denomination ? denomination
                 : FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nomDemande ? nomDemande
@@ -116,4 +130,96 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
         "O" => ("Rejetee", [0, MarcheReclamation]),
         _ => ("EnCours", avecDossier ? [0, 1] : [0]),
     };
+}
+
+/// <summary>
+/// « Immatriculation d'un commerçant » (PROC_IMMATPP, processus A1_C de RIG v2, lot 29 du plan-0b5d53ce, 08/12/2026) : les demandes
+/// d'immatriculation principale d'une personne physique par création, arrivées au guichet ou venues du guichet unique (INPI). Même règle
+/// d'ordre, de groupes et d'états que les sociétés (LecteurImmatriculation, plus haut), sur les marches de l'écran du commerçant
+/// (Pont/EcransGeneres/Formalites.cs) : 0 « Demande reçue », 1 « Dossier RCS », 2 « Commerçant », 3 « Établissement principal »,
+/// 4 « Activité », 5 « Facturation » (obligatoires), 6 « Éditions », 7 « Réclamation ou refus ».
+/// Lu dans RIG_DEV le 08/12/2026 (relevé du chef conv-687) : 5 648 A1_C créées depuis 2025 -- V 3 760, O 1 704, N 98, Q 84, I 2 ; une demande du
+/// guichet unique porte son numéro de liaison (« Lais Zeghoubi J00261560692 », demande 7035488) ; validée, son dossier A1 et son entreprise
+/// (désignation « ZEGHOUBI Lais »).
+/// </summary>
+internal sealed class LecteurImmatriculationCommercant() : LecteurDemandesFormalite("PROC_IMMATPP", LecteurImmatriculation.CodeCommercant, Obligatoires,
+                                                                                     MarcheReclamation, "immatriculé")
+{
+    /// <summary>Les marches obligatoires de l'écran du commerçant (0 à 5) et la marche « Réclamation ou refus » (7).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 4, 5];
+    internal const int MarcheReclamation = 7;
+}
+
+/// <summary>
+/// « Immatriculation secondaire d'une société » (PROC_IMMATSEC, processus B2 de RIG v2, lot 34 du plan-0b5d53ce, 10/12/2026) : les demandes
+/// d'immatriculation secondaire d'une société immatriculée dans un autre greffe (un établissement secondaire dans le ressort), arrivées au guichet
+/// ou venues du guichet unique (INPI). Même règle que les commerçants, sur les marches de l'écran (Pont/EcransGeneres/Formalites.cs) : 0 « Demande
+/// reçue », 1 « Dossier RCS », 2 « Entreprise », 3 « Immatriculation principale », 4 « Établissement secondaire », 5 « Activité », 6 « Facturation »
+/// (obligatoires), 7 « Éditions », 8 « Réclamation ou refus ». Relevé RIG_DEV du 09/12/2026 (chef conv-687, lot34\q-b2-rigdev.txt) : 427 B2 créées
+/// depuis 2025 -- V 371, O 51, Q 3, N 1, W 1 ; validée, son dossier B2 et son entreprise (D2608300552 : dossier 2026B00882, NOW CONNECTED).
+/// </summary>
+internal sealed class LecteurImmatriculationSecondaire() : LecteurDemandesFormalite("PROC_IMMATSEC", LecteurImmatriculation.CodeSecondaire, Obligatoires,
+                                                                                     MarcheReclamation, "immatriculée")
+{
+    /// <summary>Les marches obligatoires de l'écran de l'immatriculation secondaire (0 à 6) et la marche « Réclamation ou refus » (8).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 4, 5, 6];
+    internal const int MarcheReclamation = 8;
+}
+
+/// <summary>Les demandes d'UNE formalité d'immatriculation (code processus de RIG v2) d'un écran à elle : commerçant (A1_C), immatriculation
+/// secondaire (B2). Ordre, groupes et états de LecteurImmatriculation ; une demande supprimée (X) n'est pas une ligne.</summary>
+internal abstract class LecteurDemandesFormalite(string procedure, string code, int[] obligatoires, int marcheReclamation, string immatricule) : ILecteurEcran
+{
+    public string Procedure => procedure;
+
+    private const string Requete = """
+        SELECT TOP (@plafond)
+               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_ETAT_DEMANDE, d.DMND_NUM_LIAISON, d.DMND_DATE_CREATION,
+               d.DMND_DATE_VALIDATION, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Denomination,
+               COUNT(*) OVER () AS Total
+        FROM v2.DEMANDE AS d
+        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        WHERE d.DMND_CODE_PROSS = @code AND d.DMND_ETAT_DEMANDE <> 'X'
+        ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
+                      WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
+                      WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 3
+                      ELSE 1 END,
+                 d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
+        """;
+
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
+        => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@code", code));
+
+    private LigneLue Ligne(SqlDataReader r)
+    {
+        var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
+        var avecDossier = FormeLigne.Texte(r, "NumeroGestion").Length > 0;
+        var (etat, faites) = etatV2 switch
+        {
+            "A" or "Q" or "R" => ("AFaire", Array.Empty<int>()),
+            "V" or "T" => ("Validee", obligatoires),
+            "N" or "W" => ("EnAttente", [0, marcheReclamation]),
+            "O" => ("Rejetee", [0, marcheReclamation]),
+            _ => ("EnCours", avecDossier ? [0, 1] : [0]),
+        };
+        var gestion = FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"));
+        var creee = FormeLigne.DateDe(r, "DMND_DATE_CREATION");
+        var close = FormeLigne.DateDe(r, "DMND_DATE_VALIDATION") ?? creee;
+        var quand = etat switch
+        {
+            "Validee" => $"{immatricule} le {FormeLigne.Date(FormeLigne.DateDe(r, "DateImmatriculation") ?? close)}",
+            "EnAttente" => etatV2 == "W" ? "en attente" : "en réclamation",
+            "Rejetee" => $"refusée le {FormeLigne.Date(close)}",
+            _ => creee is null ? "" : $"reçue le {FormeLigne.Date(creee)}",
+        };
+        var siren = FormeLigne.Siren(FormeLigne.Texte(r, "Siren"));
+        var precisions = FormeLigne.Joindre(gestion.Length > 0 ? $"Dossier {gestion}" : $"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}",
+            siren.Length > 0 ? $"SIREN {siren}" : null, quand);
+        var nom = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } designation ? designation
+                : FormeLigne.Texte(r, "DMND_NOM") is { Length: > 0 } nomDemande ? nomDemande
+                : $"Demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}";
+        return new LigneLue(nom, precisions, LecteurImmatriculation.Origine(FormeLigne.Texte(r, "DMND_NUM_LIAISON")), etat, faites)
+        { Id = FormeLigne.Texte(r, "DMND_ID_DMND") };
+    }
 }

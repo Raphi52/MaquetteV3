@@ -9,7 +9,7 @@ valeur: Banque du mode › Banque = L15CIC
 resultat: fait
 message: Mode L15CH associé à la banque L15CIC.
 controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500102
-controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Modification de liaison à la banque pour mode de paiement L15CH' => PARAMEXPRESSO|V|0|Ecrans BANC
+controle: SELECT CONCAT(DMND_CODE_PROSS, '|', DMND_ETAT_DEMANDE, '|', CAST(DMND_EN_COURS AS int), '|', DMND_NOM_UTILISATEUR) FROM v2.DEMANDE WHERE DMND_NOM = 'Modification de liaison à la banque pour mode de paiement L15CH' => PARAMEXPRESSO|V|0|RIG v3/banc.ecrans
 ---
 # 3c. « Aucune » : la banque nulle de la V2 (MetierBanques.cs:40-41) -- le lien supprime, « Suppression de liaison … » (:88-92).
 geste: Enregistrer

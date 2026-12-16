@@ -1,0 +1,24 @@
+# Les recherches de LecteurJournalVente (frmJournalVente.frm m_PreparerRecordset :711-1064) sur PROC_JVENTE.sql : la facture L22F017 du
+# 17/03/2025, son TITRE 26-DCA (TI) et les deux articles qui lui sont liés, plus un article seul (lot 22 du plan-0b5d53ce, 10/12/2026).
+# 1. Détaillée (le défaut) : les quatre articles tels quels, le titre à 0,00. Jumeau : bloc 2, par titre.
+critere: Période = 17/03/2025|17/03/2025
+lignes:
+26-DCA · Titre banc | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 1 × 0,00 € HT | Articles facturés | EnCours | []
+L22C1 · Composant banc un | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 2 × 5,00 € HT | Articles facturés | EnCours | []
+L22C2 · Composant banc deux | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 1 × 3,00 € HT | Articles facturés | EnCours | []
+L22SEUL · Article seul banc | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 3 × 1,00 € HT | Articles facturés | EnCours | []
+---
+# 2. « Titre seulement » (optTitre) : les articles liés au titre sont ÉCARTÉS (« AND ARTUT_ID_TITRE_LIE IS NULL », :878) ; le titre porte la
+# somme de sa composition (13,00 HT : :963-1052) ; chaque ligne une quantité de 1 et son HT entier (l'article seul : 3,00). Jumeau : bloc 1.
+critere: Période = 17/03/2025|17/03/2025
+critere: Édition = Titre seulement
+lignes:
+26-DCA · Titre banc | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 13,00 € HT | Articles facturés | EnCours | [] | valeurs: 2025-03-17 ; L22F017 ; 26-DCA ; Titre banc ; CLIENT VENTE A ; 1 ; 13.00 ; 17.10
+L22SEUL · Article seul banc | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 3,00 € HT | Articles facturés | EnCours | []
+---
+# 3. « Résumé par titre » (optResumTitre) : les mêmes lignes, chacune avec sa quantité (:998-1002). Jumeau : bloc 2.
+critere: Période = 17/03/2025|17/03/2025
+critere: Édition = Résumé par titre
+lignes:
+26-DCA · Titre banc | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 13,00 € HT | Articles facturés | EnCours | []
+L22SEUL · Article seul banc | facture L22F017 · le 17/03/2025 · CLIENT VENTE A · 3 × 1,00 € HT | Articles facturés | EnCours | []

@@ -31,6 +31,11 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        // L'alerte 223 de RIG v2 : le compte réel des reprises REPRIPM à valider du greffe. L'accueil le lit à chaque minute (Pont/Accueil.cs).
+        routes.MapGet(RoutesEcransGeneres.ReprisesAValider, async (string greffe, CatalogueGreffes c, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn => Results.Ok(new AlerteReprisesAValider(await AlerteReprisePm.NombreAValiderAsync(cn, ct)))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         routes.MapGet(RoutesEcransGeneres.Lignes, async (string greffe, string procedure, string? texte, string[]? critere, HttpContext http,
                                                          CatalogueGreffes c, LecteursEcrans lecteurs, ServiceDroits droits, BaseRig commune,
                                                          CancellationToken ct) =>
@@ -94,7 +99,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
             {
                 var moi = await droits.AppelantAsync(http, commune, cn, ct);
                 if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
-                var resultat = await EcrivainsEcrans.JouerAsync(ecrivain, cn, geste, moi, DateTime.Now, numeros, ct);
+                var resultat = await EcrivainsEcrans.JouerAsync(ecrivain, cn, geste, moi, DateTime.Now, numeros, ct, Courriels(http, greffe));
                 // « Vérifier » dont les controles passent : rien d'ecrit, mais rien de refuse (200, ControlesPasses).
                 return resultat.Fait || resultat.ControlesPasses ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
             });
@@ -123,10 +128,35 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 if (moi is null) return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
                 return Results.Ok(await EcrivainsEcrans.JouerLotAsync(ecrivain, cn, lot, moi, () => DateTime.Now, numeros,
                     (ligne, e) => journal.LogError(e, "Lot {Procedure} du greffe {Greffe}, ligne {Cle} : erreur, ligne annulee.", procedure, greffe, ligne.Cle),
-                    ct));
+                    ct, Courriels(http, greffe)));
             });
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
+
+    /// <summary>
+    /// L'envoi des courriels d'un geste ecrit (GesteEnCours.EnvoyerApres), apres sa validation, par le socle des courriels du greffe
+    /// (ServiceCourriels.EnvoyerComposeAsync : hors production, un .eml dans la boite de depot) ; rend la phrase du message du geste. Le geste
+    /// est deja enregistre : une panne de l'envoi est dite, jamais levee (comme RejetCommandesWeb.NotifierAsync). Lot 55 du plan-0b5d53ce.
+    /// </summary>
+    private static Func<RigV3.Serveur.Socle.Courriels.CourrielCompose, CancellationToken, Task<string>> Courriels(HttpContext http, string greffe)
+        => async (courriel, ct) =>
+        {
+            try
+            {
+                var envoi = await http.RequestServices.GetRequiredService<RigV3.Serveur.Socle.Courriels.ServiceCourriels>().EnvoyerComposeAsync(greffe, courriel, ct);
+                return envoi.Etat switch
+                {
+                    RigV3.Contrats.Socle.EtatsCourriel.Envoye => $"Courriel « {courriel.Sujet} » envoyé à {courriel.Destinataires}.",
+                    RigV3.Contrats.Socle.EtatsCourriel.Ignore => $"Courriel « {courriel.Sujet} » à {courriel.Destinataires} : hors production, déposé dans la boîte de dépôt ({envoi.FichierDepot}).",
+                    _ => $"Courriel « {courriel.Sujet} » NON envoyé : {envoi.Erreur ?? "le courriel n'a pas pu partir"}.",
+                };
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                http.RequestServices.GetRequiredService<ILogger<ModuleEcransGeneres>>().LogError(e, "Courriel « {Sujet} » NON envoye apres un geste du greffe {Greffe}.", courriel.Sujet, greffe);
+                return $"Courriel « {courriel.Sujet} » NON envoyé : {e.Message}";
+            }
+        };
 
     /// <summary>
     /// <paramref name="faire"/> sur la base V3 du greffe <paramref name="greffe"/>. La politique AgentAdmis vient d'ouvrir la

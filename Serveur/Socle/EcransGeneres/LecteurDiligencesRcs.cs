@@ -69,20 +69,39 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         """;
 
+    // fix-ok: lot 56 (plan-0b5d53ce, 14/12/2026) -- cause mesuree de la liste lente (57 s a la reception du lot 12) : pour CHAQUE diligence, la
+    // liste relisait v2.EXERCICE (OUTER APPLY TOP 1), v2.RELANCE_RCS (COUNT) et soc.Journal (EXISTS), trois tables que la copie V3 n'indexe pas
+    // sur ces colonnes (RIG v2 les indexe : EXERCICE.sql:36-37 IDX_EXRCC_ID_DLGRC, RELANCE_RCS.sql:28 IDX_RLCRC_ID_DLGRC ; la V3 n'a que leurs
+    // cles primaires) ; et COUNT(*) OVER () fait calculer toutes les lignes avant le TOP. Le cout croissait comme diligences x exercices.
+    // La liste les regroupe une seule fois (le premier exercice de chaque diligence, ses relances, les diligences modifiees par cet ecran)
+    // et les joint : meme resultat, un passage par table. MESURE (14/12/2026, base jetable aux volumes de RIG_DEV lus par le chef :
+    // 156 699 diligences, 648 368 exercices dont 115 597 d'une diligence, 213 827 relances, 1 522 930 actions, 210 873 dossiers ; SQL Server
+    // 2022, MAXDOP 1, cache vide, deux passages) : journal de 300 000 gestes, 2,1 a 2,3 s avant, 0,42 a 0,62 s apres ; journal de 3 000 000
+    // de gestes, 13,7 a 15,5 s avant, 0,89 a 0,92 s apres ; les 200 lignes et le total (156 699) identiques, aucun ecart. L'ancienne requete
+    // croissait avec le journal, que chaque geste de chaque agent allonge. La fiche d'UNE diligence garde la jointure Dossier (une ligne).
+    private const string DossierListe = """
+        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        LEFT JOIN (SELECT ex.EXRCC_ID_DLGRC, MIN(ex.EXRCC_ID_EXRCC) AS Premier FROM v2.EXERCICE AS ex
+                   WHERE ex.EXRCC_ID_DLGRC IS NOT NULL GROUP BY ex.EXRCC_ID_DLGRC) AS px ON px.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC
+        LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = px.Premier
+        JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
+        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        """;
+
     private const string Requete = $"""
         SELECT TOP (@plafond) g.DLGRC_ID_DLGRC, g.DLGRC_NATURE_DILIGENCE, n.R_NATUREDILI_LIBELLE_ECRAN, ed.R_ETATDILIGE_LIBELLE_ECRAN,
-               er.R_ETATRELANC_LIBELLE_ECRAN, s.NumeroGestion, s.Siren, e.Denomination, rel.Relances,
-               CASE WHEN EXISTS (SELECT 1 FROM soc.Journal AS j
-                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), g.DLGRC_ID_DLGRC))
-                    THEN 1 ELSE 0 END AS Modifiee,
+               er.R_ETATRELANC_LIBELLE_ECRAN, s.NumeroGestion, s.Siren, e.Denomination, ISNULL(rel.Relances, 0) AS Relances,
+               CASE WHEN jm.IdObjet IS NULL THEN 0 ELSE 1 END AS Modifiee,
                COUNT(*) OVER () AS Total
         FROM v2.DILIGENCE_RCS AS g
-        {Dossier}
+        {DossierListe}
         LEFT JOIN v2.NATURE_DILIGENCE AS n ON n.R_NATUREDILI_VALEUR = g.DLGRC_NATURE_DILIGENCE
         LEFT JOIN v2.ETAT_DILIGENCE AS ed ON ed.R_ETATDILIGE_VALEUR = g.DLGRC_ETAT_DILIGENCE
         LEFT JOIN v2.ETAT_RELANCE AS er ON er.R_ETATRELANC_VALEUR = g.DLGRC_ETAT_RELANCE
-        OUTER APPLY (SELECT COUNT(*) AS Relances
-                     FROM v2.RELANCE_RCS AS r WHERE r.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC) AS rel
+        LEFT JOIN (SELECT r.RLCRC_ID_DLGRC, COUNT(*) AS Relances FROM v2.RELANCE_RCS AS r GROUP BY r.RLCRC_ID_DLGRC) AS rel
+               ON rel.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
+        LEFT JOIN (SELECT DISTINCT j.IdObjet FROM soc.Journal AS j WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie') AS jm
+               ON jm.IdObjet = CONVERT(varchar(40), g.DLGRC_ID_DLGRC)
         WHERE 1 = 1 /*recherche*/
         ORDER BY s.NumeroGestion DESC, g.DLGRC_ID_DLGRC
         """;

@@ -59,6 +59,12 @@ public sealed record GesteEcran(TypeGeste Type, string[] Ids, IReadOnlyDictionar
     /// par lui (PROC_DEPPCM : une demande de lot et une liste pour le lot, PROC_DEPPCM.cs:41-60). Decision du chef, plan-0b5d53ce, lot 8.</summary>
     public string? Lot { get; init; }
 
+    /// <summary>Vrai sur la DERNIERE ligne d'un envoi qui ferme son lot (<see cref="LotGestes.Fin"/>) quand toutes les lignes jouees avant elle dans
+    /// cet envoi ont ete ecrites (pour « Vérifier » : ont passe leurs controles) : apres elle, aucune ligne du lot n'attend. Un ecrivain qui, comme
+    /// RIG v2, cloture le lot une fois (la facture unique de la demande mere d'un lot d'inscriptions, PROC_CINSM.cs:382-438) le fait a cette ligne ;
+    /// une ligne rouge corrigee et revalidee (meme <see cref="Lot"/>) le rejoint donc avant sa cloture. Lot 52 du plan-0b5d53ce (12/12/2026).</summary>
+    public bool FinDuLot { get; init; }
+
     /// <summary>La cle d'un champ de section dans <see cref="Valeurs"/> : « Section › Libelle » (celle de l'ecran,
     /// web/src/ecrans/formes/commun.tsx, cleChamp).</summary>
     public static string Cle(string section, string libelle) => $"{section} › {libelle}";
@@ -85,9 +91,15 @@ public sealed record LotGestes(TypeGeste Type, IReadOnlyDictionary<string, strin
     /// <summary>Vrai : « Vérifier » chaque ligne (<see cref="GesteEcran.Verifier"/>) : ses controles, rien d'ecrit.</summary>
     public bool Verifier { get; init; }
 
-    /// <summary>L'identifiant commun a toutes les lignes du lot (<see cref="GesteEcran.Lot"/>) : pose une fois par le pont avant le
-    /// decoupage en paquets ; absent, le serveur en donne un a l'envoi.</summary>
+    /// <summary>L'identifiant commun a toutes les lignes du lot (<see cref="GesteEcran.Lot"/>) : celui que l'ecran tient tant que le lot n'est
+    /// pas ferme (une ligne corrigee puis revalidee reste du lot, SaisieParLot.tsx), sinon pose par le pont avant le decoupage en paquets ;
+    /// absent, le serveur en donne un a l'envoi.</summary>
     public string? Identifiant { get; init; }
+
+    /// <summary>Vrai (par defaut) : apres cet envoi, aucune ligne du lot n'attend -- l'ecran n'en retient aucune en rouge, ou l'appelant envoie le
+    /// lot entier d'un coup. Faux : des lignes restent a corriger, le lot reste ouvert. Le serveur le dit a la derniere ligne
+    /// (<see cref="GesteEcran.FinDuLot"/>). Lot 52 du plan-0b5d53ce (12/12/2026).</summary>
+    public bool Fin { get; init; } = true;
 
     /// <summary>Le geste unitaire de <paramref name="ligne"/> : ses objets, les valeurs communes puis les siennes (une valeur de la ligne
     /// prime sur la valeur commune de meme cle), le nom et « Vérifier » du lot.</summary>
@@ -147,6 +159,12 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// Lot 3 du meme plan : un « Vérifier » dont les controles passent rend aussi ce que l'ecrivain a CALCULE avant d'ecrire
     /// (GesteEnCours.Proposer) -- les articles du tableau de facturation de RIG v2, que l'agent voit et modifie avant « Créer ».</summary>
     public IReadOnlyDictionary<string, string> Propositions { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Ce que l'ecran REMPLACE dans un champ deja saisi, par cle « Section › Libelle » (<see cref="GesteEcran.Cle"/>) : le numero de
+    /// compte que « Compléter » (frmClient.frm cmdCompleteCompte :2006) propose a partir du prefixe tape. Au refus comme au « Vérifier » ;
+    /// l'ecran pose la valeur MEME si l'agent a deja tape quelque chose (Propositions ne remplit que les champs vides). Vide : rien a remplacer.
+    /// Lot 21 du plan-0b5d53ce (07/12/2026) : le socle ne remplaçait pas le préfixe tapé.</summary>
+    public IReadOnlyDictionary<string, string> Remplacements { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Les editions qu'un geste FAIT a mises dans la file (v2.DEMANDE_EDITION de ses demandes), comme le tableau des editions que
     /// RIG v2 montre apres la validation : document, destinataire, file, etat. Vide : aucune edition, ou un ecrivain qui ne les rend pas.
