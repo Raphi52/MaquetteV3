@@ -46,7 +46,16 @@ $ErrorActionPreference = 'Stop'
 # decrit encore l'ancienne version de .NET (NETSDK1005 apres un changement de
 # TargetFramework) et la compilation echoue avant le premier `error CS`.
 # La restauration n'ecrit que dans obj\ : l'exe de bin reste intact.
-& dotnet msbuild "$PSScriptRoot\RigV3Desktop.csproj" -restore "-t:ResolveReferences;PrepareResources;Compile" -v:m -nologo
+#
+# POURQUOI UN DOSSIER A PART, obj\compiler ET bin\compiler (16/12/2026, conv-2628).
+# dotnet watch (dev.ps1) suit les fichiers GENERES de obj\Debug. Ce script les effacait puis les
+# regenerait (MainWindow.g.cs, FenetreVue.g.cs...) : watch y lisait « suppression de MainWindow.Vue »
+# (ENC0033) et redemarrait l'application ouverte, sans aucun changement de code. Puis sa compilation
+# et celle-ci ecrivaient la meme dll (CS2012) : watch abandonnait, la fenetre ne revenait pas, et ce
+# script rendait un faux rouge. Ici rien n'est ecrit dans obj\Debug ni bin\Debug. Les deux dossiers
+# restent SOUS obj\ et bin\ : ailleurs, le projet compilerait leurs .g.cs en double (CS0579).
+$aPart = '-p:IntermediateOutputPath=obj\compiler\', '-p:OutputPath=bin\compiler\'
+& dotnet msbuild "$PSScriptRoot\RigV3Desktop.csproj" -restore "-t:ResolveReferences;PrepareResources;Compile" @aPart -v:m -nologo
 $codeCs = $LASTEXITCODE
 
 # POURQUOI LE SERVEUR AUSSI (27/11/2026, plan-676a4b19).
@@ -57,7 +66,7 @@ $codeCs = $LASTEXITCODE
 # depuis sa propre sortie sous %LOCALAPPDATA% : aucun verrou.
 $serveur = Join-Path $PSScriptRoot 'Serveur\RigV3.Serveur.csproj'
 if (Test-Path $serveur) {
-    & dotnet msbuild $serveur -restore -t:Compile -v:m -nologo
+    & dotnet msbuild $serveur -restore -t:Compile @aPart -v:m -nologo
     if ($LASTEXITCODE -ne 0) { $codeCs = $LASTEXITCODE }
 }
 

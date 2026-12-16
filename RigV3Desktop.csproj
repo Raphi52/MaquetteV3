@@ -14,6 +14,13 @@
          par « dotnet watch ». L'exclure ICI, et pas par un Remove apres coup,
          evite aussi que chaque evaluation du projet parcoure node_modules. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);web\**</DefaultItemExcludes>
+    <!-- PAS D'EMPREINTE DU COMMIT EN DEBUG (16/12/2026, conv-2628). Le SDK ecrit le commit en tete
+         dans obj\Debug\...\RigV3Desktop.AssemblyInfo.cs. Apres CHAQUE commit, la construction suivante
+         (un banc, le serveur de donnees-dev.ps1 pour Contrats) reecrivait donc ce fichier ; dotnet
+         watch, qui suit aussi les fichiers generes, y voyait un attribut change (ENC0003, « requiert
+         le redemarrage ») et redemarrait l'application ouverte, sans aucun changement de code.
+         Une livraison (Release) garde l'empreinte ; le serveur aussi (donnees-dev.ps1 la lit). -->
+    <IncludeSourceRevisionInInformationalVersion Condition="'$(Configuration)' == 'Debug'">false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

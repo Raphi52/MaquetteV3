@@ -186,11 +186,13 @@
 .jv-demande + .jv-demande:not([aria-pressed=true]) { border-top-color: var(--rig-bord); margin-top: 2px }
 .jv-extrait { font-weight: 550; text-wrap: pretty; overflow-wrap: anywhere }
 .jv-demande[aria-pressed=true] .jv-extrait { font-weight: 700 }
-.jv-liste { display: grid; gap: 4px }
+/* Heure, écran et état prennent leur place, alignés d'une ligne à l'autre ; le texte de la demande a tout le reste. */
+.jv-liste { display: grid; gap: 4px 14px; grid-template-columns: auto fit-content(22%) minmax(0, 1fr) auto }
 .jv-suivi .jv-entree {
-  display: grid; grid-template-columns: auto .75fr 2fr 1fr; font-size: .94em;
+  display: grid; grid-column: 1/-1; grid-template-columns: subgrid; gap: 0 14px; font-size: .94em;
   background: var(--rig-surface); padding: 6px 8px; border: var(--jv-trait);
 }
+.jv-entree .jv-extrait { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .jv-entree [data-etat] { font-size: .94em }
 .jv-fin { padding-top: 9px; font-size: 12px; font-weight: 600 }
 .jv-suivi .jv-retour { background: var(--jv-teinte); font-size: .94em; font-weight: 600; color: var(--jv-encre) }
@@ -251,7 +253,8 @@
   .jv-suivi th div { gap: 2px }
   .jv-suivi th div > span > span { display: none }
   .jv-suivi th div > span::first-letter { text-transform: uppercase }
-  .jv-suivi .jv-entree { grid-template-columns: auto 1fr; gap: 3px 7px }
+  .jv-liste { grid-template-columns: auto minmax(0, 1fr) }
+  .jv-suivi .jv-entree { gap: 3px 7px }
   .jv-entree span { grid-column: 1/-1 }
 }
 @media (max-width: 510px) {

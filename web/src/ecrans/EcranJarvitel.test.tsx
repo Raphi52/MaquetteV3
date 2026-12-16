@@ -184,6 +184,8 @@ it('hors pilote, montre les demandes du chat : pourquoi, ce qui a changé, accep
   })
   ouvrir()
   await screen.findByRole('button', { name: /meilleure police/ })
+  // La liste porte la demande entière : c'est la largeur de la ligne qui la coupe, pas 40 caractères (conv-2628).
+  expect(bouton(/meilleure police/).querySelector('.jv-extrait')!.textContent).toBe(envie.demande.message.texte)
   expect(screen.queryByRole('button', { name: /Carnet des interventions/ })).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('button', { name: /À accorder/ }).textContent).toContain('1')

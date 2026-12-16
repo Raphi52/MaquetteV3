@@ -116,7 +116,43 @@ Write-Host "Ecrans React (.tsx) : Vite sur $adresseVite. C#, CSS : repris automa
 #    lancement, la relancer ne la reparera pas. On s'arrete.
 # Ctrl+C dans cette console arrete tout. Dans TOUS les cas, le serveur Vite
 # lance plus haut (pid lance ici, et lui seul) est arrete en sortant.
-function Get-AppRig { Get-Process -Name 'RigV3Desktop' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
+#
+# L'APPLICATION, C'EST LA FENETRE LANCEE PAR CE WATCH (16/12/2026, conv-2628) :
+# watch -> dotnet-watch -> « dotnet run » -> RigV3Desktop.exe. Le carnet Jarvitel
+# (RigV3Desktop.exe --jarvitel, lance par l'application) et l'instance d'un agent
+# sur un bureau cache ont le MEME exe : reconnus a leur chemin, ils etaient pris
+# pour elle. Rejoue : fenetre principale fermee, carnet ouvert -> ce script ne
+# voyait rien, la compilation suivante echouait (MSB3027, dll tenue par le
+# carnet) et la fenetre ne revenait jamais.
+function Get-AppRig([int]$idWatch) {
+    $tous = @{}
+    Get-CimInstance Win32_Process -Filter "Name='dotnet.exe' or Name='RigV3Desktop.exe'" -ErrorAction SilentlyContinue |
+        ForEach-Object { $tous[[int]$_.ProcessId] = $_ }
+    foreach ($p in @($tous.Values | Where-Object { $_.ExecutablePath -eq $exe })) {
+        $parent = $tous[[int]$p.ParentProcessId]
+        while ($parent -and $parent.Name -eq 'dotnet.exe') {
+            if ([int]$parent.ProcessId -eq $idWatch) { return Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue }
+            $parent = $tous[[int]$parent.ParentProcessId]
+        }
+    }
+}
+# Vrai tant que watch compile ou lance (« dotnet build » / « dotnet run », enfants de dotnet-watch).
+function Test-WatchTravaille([int]$idWatch) {
+    $tous = @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" -ErrorAction SilentlyContinue)
+    $outil = @($tous | Where-Object { $_.ParentProcessId -eq $idWatch } | ForEach-Object { $_.ProcessId })
+    [bool]($tous | Where-Object { $outil -contains $_.ParentProcessId })
+}
+# Arrete watch SANS emporter le carnet. « dotnet watch » tient dotnet-watch et tout ce qui en descend
+# dans un Job Windows qui tue a sa fermeture : tue en premier, il fermait le carnet de l'utilisateur
+# (rejoue le 16/12/2026). dotnet-watch arrete d'abord, « dotnet watch » finit seul et libere ce Job.
+function Stop-Watch($watch) {
+    Get-CimInstance Win32_Process -Filter "ParentProcessId=$($watch.Id) and Name='dotnet.exe'" -ErrorAction SilentlyContinue |
+        ForEach-Object { & taskkill /PID $_.ProcessId /T /F | Out-Null }
+    if (-not $watch.WaitForExit(5000)) {
+        & taskkill /PID $watch.Id /T /F | Out-Null
+        $watch.WaitForExit(10000) | Out-Null
+    }
+}
 function Get-ParentRig($app) {
     $idParent = (Get-CimInstance Win32_Process -Filter "ProcessId=$($app.Id)" -ErrorAction SilentlyContinue).ParentProcessId
     if (-not $idParent) { return $null }
@@ -128,42 +164,64 @@ function Get-ParentRig($app) {
 $codeSortie = 0
 try {
     $plantagesAuDemarrage = 0
+    # UNE FENETRE ATTENDUE QUI NE REVIENT PAS (16/12/2026, conv-2628). Apres un redemarrage, si
+    # la compilation de watch echoue parce qu'un fichier est tenu un instant (compiler.ps1 ou un
+    # banc lance en meme temps : CS2012 ; instance d'un agent sur le meme exe : MSB3027), watch
+    # affiche « Fix the error to continue » et n'essaie plus jamais seul. Sans compilation ni
+    # fenetre pendant ~16 s, on le relance, 5 fois au plus ; ensuite (vraie erreur de code) on le
+    # laisse attendre la correction, comme avant.
+    $attendue = $false; $relances = 0
     while ($true) {
         $watch = Start-Process dotnet -NoNewWindow -PassThru -ArgumentList @(
             'watch', 'run', '--project', "`"$PSScriptRoot\RigV3Desktop.csproj`"", '--non-interactive')
-        $app = $null; $parent = $null; $vue = $false; $absente = 0
+        $app = $null; $parent = $null; $vue = $false; $absente = 0; $repos = 0
         while (-not $watch.HasExited) {
             Start-Sleep -Seconds 2
-            $vivante = Get-AppRig | Select-Object -First 1
+            if ($app -and -not $app.HasExited) { continue }
+            $vivante = Get-AppRig $watch.Id
             if ($vivante) {
-                if (-not $app -or $app.Id -ne $vivante.Id) {
-                    # Les handles ouverts pendant que les processus vivent gardent leur
-                    # code et leur heure de sortie lisibles : sans eux, ils restent vides.
-                    $app = $vivante; $null = $app.Handle
-                    $parent = Get-ParentRig $app
-                }
-                $vue = $true; $absente = 0
+                # Les handles ouverts pendant que les processus vivent gardent leur
+                # code et leur heure de sortie lisibles : sans eux, ils restent vides.
+                $app = $vivante; $null = $app.Handle
+                $parent = Get-ParentRig $app
+                $vue = $true; $absente = 0; $attendue = $false; $relances = 0
                 continue
             }
-            if (-not $app) { continue }
+            if (-not $app) {
+                if (-not $attendue -or $relances -ge 5) { continue }
+                if (Test-WatchTravaille $watch.Id) { $repos = 0 } else { $repos++ }
+                if ($repos -lt 8) { continue }
+                break
+            }
             $absente++
             # « dotnet run » suit l'application de quelques ms : on l'attend ~6 s au plus.
             if ($parent -and -not $parent.HasExited -and $absente -lt 3) { continue }
             if ($parent -and $parent.HasExited -and $parent.ExitTime -le $app.ExitTime) {
                 Write-Host 'Redemarrage par dotnet watch : la fenetre revient apres la compilation.' -ForegroundColor DarkGray
-                $app = $null; $parent = $null; $absente = 0
+                $app = $null; $parent = $null; $absente = 0; $attendue = $true; $repos = 0
                 continue
             }
             break
         }
-        if (-not $vue) { break }  # watch mort sans jamais lancer l'app : erreur de build, on s'arrete
-        if (-not $watch.HasExited) {
-            & taskkill /PID $watch.Id /T /F | Out-Null
-            $watch.WaitForExit(10000) | Out-Null
+        if (-not $vue -and -not $attendue) { break }  # watch mort sans jamais lancer l'app : erreur de build, on s'arrete
+        if (-not $watch.HasExited) { Stop-Watch $watch }
+        if ($attendue) {
+            # Ici avec 5 relances, watch s'est arrete de lui-meme : recommencer tournerait en rond.
+            if ($relances -ge 5) { $codeSortie = 1; break }
+            $relances++
+            Write-Host "La fenetre n'est pas revenue (fichier tenu par une autre compilation ou une autre instance) : relance de dotnet watch ($relances/5)..." -ForegroundColor Yellow
+            continue
         }
         if (-not $app -or -not $app.HasExited) { continue }  # watch tombe seul : on le relance, comme avant
         if ($app.ExitCode -eq 0) {
             Write-Host 'Application fermee : fin du mode developpement.' -ForegroundColor Yellow
+            # Un carnet encore ouvert charge sa page depuis CE Vite : on le sert jusqu'a sa fermeture.
+            $carnets = @(Get-CimInstance Win32_Process -Filter "Name='RigV3Desktop.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -like '*--jarvitel*' })
+            if ($carnets) {
+                Write-Host 'Le carnet est encore ouvert : le serveur Vite s''arretera avec lui.' -ForegroundColor DarkGray
+                Wait-Process -Id $carnets.ProcessId -ErrorAction SilentlyContinue
+            }
             break
         }
         if (($app.ExitTime - $app.StartTime).TotalSeconds -lt 30) { $plantagesAuDemarrage++ } else { $plantagesAuDemarrage = 0 }

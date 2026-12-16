@@ -250,7 +250,8 @@ function Suivi({ carnet, limite, bloque, parEcran, filtre, agir, motifs, noter }
   function afficher(v: VueDemande) {
     const m = v.demande.message
     const temps = <time dateTime={m.instant}>{heure.format(new Date(m.instant))}</time>
-    const titre = <span className="jv-extrait">{extrait(m.texte)}</span>
+    // La grille « Par écran » a des cases étroites ; dans la liste, la ligne entière est au texte (Jarvitel.css le coupe au bord).
+    const titre = <span className="jv-extrait">{parEcran ? extrait(m.texte) : m.texte}</span>
     return <button key={m.fil} className={parEcran ? 'jv-demande' : 'jv-entree'} aria-pressed={actif === m.fil}
       ref={actif === m.fil ? selection : null} title={m.texte} onClick={() => choisir(m.fil)}>
       {parEcran ? <>{titre}{temps}</> : <>{temps}<b>{m.ecran}</b>{titre}<span data-etat={statut(v)}>{libelles[statut(v)]}</span></>}
