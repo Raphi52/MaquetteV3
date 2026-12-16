@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import scene from './scene.ts?raw'
 import { decompte, filtrer, lunes, LUNES_AU_PLUS, mondes, prochaine, statut, type CommitCarnet, type DemandeCarnet, type VueDemande } from './modele'
 import { aLEcart, boites, caler, dansLeCadre, jeu, RAYONS, surAnneau, type Astre, type Cadre, type Repere } from './placement'
 
@@ -46,6 +49,14 @@ describe('le rangement des demandes', () => {
     expect(filtrer(liste, ' ')).toBe(liste)
     expect(statut(liste[1]!)).toBe('Faite')
   })
+})
+
+it('chaque couleur d’état que la scène lit est déclarée dans la feuille de style', () => {
+  // Lue sur le disque : vitest rend vide toute feuille importée, même en ?raw.
+  const feuille = readFileSync(join(import.meta.dirname, '../Jarvitel.css'), 'utf8')
+  const lues = Array.from(scene.matchAll(/lire\('(--jv-[a-z]+)'\)/g), m => m[1]!)
+  expect(new Set(lues).size).toBe(4)
+  for (const nom of lues) expect(feuille, nom).toMatch(new RegExp(nom + ': #[0-9a-f]{6};'))
 })
 
 describe('le placement des planètes', () => {
