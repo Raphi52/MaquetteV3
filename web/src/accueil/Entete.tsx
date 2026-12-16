@@ -12,7 +12,7 @@
 // Application.tsx) prend l'ecran, le greffe, la version et l'heure, il n'ecrit qu'une phrase. Ctrl Maj D fait de meme.
 //
 // Le reglage de l'accueil porte le glyphe des TUILES (11/12/2026) : la roue dentee est le signe des « Paramètres » (scanners,
-// imprimantes), dans la barre des onglets (components/BarreRig.tsx), d'ou elle s'ouvre depuis n'importe quel ecran.
+// imprimantes), au bout de la ligne de Jarvitel (components/BoutonsFenetre.tsx), d'ou elle s'ouvre depuis n'importe quel ecran.
 
 import { demanderSignalement } from '../composants/SignalementDefaut'
 import { Liste } from './Liste'

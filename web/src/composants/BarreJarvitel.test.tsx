@@ -11,13 +11,15 @@ const CAPTURE = 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png'
 
 function rendre() {
   const geste = vi.fn<(g: GesteIle) => void>()
-  const r = render(<BarreJarvitel ecran={{ nom: 'Factures', code: 'PROC_FACTURE' }} geste={geste} />)
+  const plan = vi.fn()
+  const r = render(<BarreJarvitel ecran={{ nom: 'Factures', code: 'PROC_FACTURE' }} ecranParametres="code-des-parametres"
+                                  geste={geste} plan={plan} />)
   const saisie = screen.getByRole('textbox', { name: 'Écrire à Jarvitel' }) as HTMLInputElement
   const ecrire = (texte: string) => {
     fireEvent.change(saisie, { target: { value: texte } })
     fireEvent.submit(saisie.form!)
   }
-  return { ...r, geste, saisie, ecrire }
+  return { ...r, geste, plan, saisie, ecrire }
 }
 
 const repondu = (texte: string, fil = 'conv-42'): ReponseChat => ({ fil, texte, enCours: false, erreur: null })
@@ -83,6 +85,23 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(envois.map(d => [d.fil, d.texte])).toEqual([[null, 'Premier'], ['conv-42', 'Deuxième'], ['conv-42', 'Troisième']])
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Capturer')).toHaveLength(1)
     expect(screen.getByText('conv-42')).toBeTruthy()
+    // La capture reste dans la premiere bulle, meme apres plusieurs echanges.
+    const piece = screen.getByText('Capture de votre écran jointe')
+    expect(screen.getByText('Premier').closest('.rig-chat__msg--agent')?.contains(piece)).toBe(true)
+  })
+
+  it('le gras de Jarvitel ressort sans interpreter le HTML ni reformater la question', async () => {
+    installerFauxPont({
+      'ChatJarvitel.Capturer': () => null,
+      'ChatJarvitel.Envoyer': () => repondu('Pour **Amitel** et **le greffe**. <br>'),
+    })
+    const { ecrire } = rendre()
+    ecrire('Pour **qui** ?')
+    await screen.findByText('Amitel')
+    const log = screen.getByRole('log')
+    expect([...log.querySelectorAll('strong')].map(b => b.textContent)).toEqual(['Amitel', 'le greffe'])
+    expect(log.textContent).toContain('Pour **qui** ?')
+    expect(log.textContent).toContain('Pour Amitel et le greffe. <br>')
   })
 
   it('pendant que Jarvitel reflechit, l\'attente est dite et un second message attend son tour', async () => {
@@ -143,6 +162,27 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(geste).not.toHaveBeenCalled()
   })
 
+  // Les boutons de la fenetre remontes sur la ligne de Jarvitel (demande du 14/12/2026, conv-2544) ; la roue
+  // « Parametres » (demande du 11/12/2026) ouvre l'ecran par le code du C# (geste « ouvrirCode » du plan de travail).
+  it('au bout de la ligne : la roue « Paramètres », Reduire, Agrandir, Fermer -- sans deplacer la fenetre', () => {
+    installerFauxPont({})
+    const { container, geste, plan } = rendre()
+    const ligne = container.querySelector('.rig-jarvitel')!
+    const fenetre = ligne.querySelector('.rig-fenetre')!
+    expect(ligne.lastElementChild).toBe(fenetre)
+    const roue = fenetre.firstElementChild!
+    expect([roue.className, roue.getAttribute('aria-label'), roue.getAttribute('title')])
+      .toEqual(['rig-barre__parametres', 'Paramètres', 'Paramètres : scanners, imprimantes'])
+    expect(roue.querySelector('svg')).not.toBeNull()
+    expect([...fenetre.children].slice(1).map((b) => [b.getAttribute('title'), b.textContent]))
+      .toEqual([['Reduire', '–'], ['Agrandir', '□'], ['Fermer', '✕']])
+    for (const b of fenetre.children) { fireEvent.mouseDown(b); fireEvent.click(b) }
+    expect(geste.mock.calls.map(([g]) => [g.nom, g.valeur])).toEqual([['reduire', null], ['agrandir', null], ['fermer', null]])
+    expect(plan.mock.calls.map(([nom, valeur]) => [nom, valeur])).toEqual([['ouvrirCode', 'code-des-parametres']])
+    fireEvent.mouseDown(fenetre)
+    expect(geste.mock.calls.at(-1)![0]).toEqual({ nom: 'deplacer', valeur: null })
+  })
+
   it('une seule barre de saisie : ni bouton « Jarvitel » ni second champ dans l\'echange ; Echap et « Fermer » le referment', async () => {
     installerFauxPont({ 'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => repondu('Oui.') })
     const { saisie, ecrire } = rendre()
@@ -161,8 +201,11 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
 
   it('sur un poste d\'Amitel, « Carnet » ouvre le carnet Jarvitel sans deplacer la fenetre ; ailleurs, pas de bouton', async () => {
     const pont = installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'CarnetJarvitel.Ouvrir': () => null })
-    const { geste } = rendre()
+    const { container, geste } = rendre()
     const carnet = await screen.findByRole('button', { name: 'Carnet' })
+    // L'ordre de la ligne : champ, Carnet, puis roue, Reduire, Agrandir, Fermer (conv-2544).
+    expect(carnet.previousElementSibling).toBe(container.querySelector('.rig-jarvitel__zone'))
+    expect(carnet.nextElementSibling).toBe(container.querySelector('.rig-jarvitel .rig-fenetre'))
     fireEvent.mouseDown(carnet)
     fireEvent.click(carnet)
     expect(geste).not.toHaveBeenCalled()

@@ -2,9 +2,8 @@
 
 ## Compiler : `.\compiler.ps1` — JAMAIS `dotnet build`
 
-Pour savoir si le code compile, lance **`.\compiler.ps1`** (c'est-à-dire
-`dotnet msbuild RigV3Desktop.csproj -t:Compile`, puis la même cible sur
-`Serveur\RigV3.Serveur.csproj`). Exit 0 = l'application ET le serveur compilent, exit 1 =
+Pour savoir si le code compile, lance **`.\compiler.ps1`** (la cible `Compile` de
+`RigV3Desktop.csproj`, puis de `Serveur\RigV3.Serveur.csproj`). Exit 0 = l'application ET le serveur compilent, exit 1 =
 les `error CS` sont dans la sortie. Le serveur n'y était pas avant le 2026-11-27 : un
 « compiler.ps1 = 0 » plus ancien ne prouve rien sur `Serveur\` (10 erreurs passées ainsi
 à la réunion des lots 7 et 8, vues par le seul banc EcransGeneresBaseCheck).
@@ -18,6 +17,11 @@ La cible `Compile` s'arrête **avant** l'édition de liens et la copie : le comp
 tourne, toutes les erreurs remontent, l'exe n'est jamais touché. Mesuré le 2026-09-17,
 application ouverte : `-t:Compile` rend 0 sans que la date de l'exe bouge ; une erreur
 de type introduite rend 1 avec son `error CS`.
+
+Il compile dans ses propres dossiers (`obj\compiler\`, `bin\compiler\`), jamais dans
+`obj\Debug` : `dotnet watch` (`dev.ps1`) suit les fichiers générés de `obj\Debug`, et les
+réécrire redémarrait l'application ouverte (rejoué le 2026-12-16, conv-2628). N'appelle donc
+pas `dotnet msbuild` à la main à sa place.
 
 `compiler.ps1` vérifie aussi les écrans React (`web/`) : `npm run typecheck` (TypeScript
 strict), `error TS` dans la sortie. Il ne construit pas `wwwroot/app/` : la construction

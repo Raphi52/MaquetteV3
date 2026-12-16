@@ -8,7 +8,7 @@
 // second tour dans le meme fil). L'echange n'a PAS de champ a lui : chaque message vient de la barre, seule saisie
 // (demande du 14/12/2026, conv-2544).
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
 import type { EcranOuvert } from './SignalementDefaut'
 
@@ -42,6 +42,42 @@ interface Message {
 
 /** Jarvitel peut travailler plus longtemps que l'attente d'un appel (170 s) : la page relance, au plus autant de fois. */
 const RELANCES_AU_PLUS = 3
+
+function MarqueJarvitel() {
+  return (
+    <svg className="rig-chat__marque" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M2 8a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6h-5.8l-5.9 3 .6-4A6 6 0 0 1 2 14Z" />
+      <path fill="none" stroke="var(--rig-surface)" strokeWidth="2.1" strokeLinecap="round" d="M10 7h6m-2 0v5.5a3 3 0 0 1-5.8 1.1" />
+    </svg>
+  )
+}
+
+function CaptureJointe() {
+  return (
+    <span className="rig-chat__piece">
+      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+           strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m8 12.5 7.8-7.8a3.7 3.7 0 0 1 5.2 5.2L10.8 20a5.2 5.2 0 0 1-7.4-7.4L14 2m3 6-9.2 9a1.7 1.7 0 0 1-2.4-2.4L14 6" />
+      </svg>
+      Capture de votre écran jointe
+    </span>
+  )
+}
+
+/** Seuls les passages entre ** ressortent. Le contenu reste du texte, meme s'il contient des balises. */
+function texteReponse(texte: string) {
+  return texte.split(/\*\*([^*\n]+)\*\*/g).map((partie, i) => i % 2 ? <strong key={i}>{partie}</strong> : partie)
+}
+
+function ReponseJarvitel({ de, texte }: { de: 'jarvitel' | 'erreur' | 'attente'; texte: string }) {
+  const role = de === 'erreur' ? 'alert' : de === 'attente' ? 'status' : undefined
+  return (
+    <div className={'rig-chat__reponse rig-chat__msg--' + de} role={role}>
+      <MarqueJarvitel />
+      <span>{de === 'jarvitel' ? texteReponse(texte) : texte}</span>
+    </div>
+  )
+}
 
 export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChatJarvitel) {
   const [messages, setMessages] = useState<Message[]>([])
@@ -114,25 +150,24 @@ export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChat
     if (l) l.scrollTop = l.scrollHeight
   }, [messages, attente])
 
-  const premierMessage = messages.findIndex(m => m.de === 'agent')
   return (
     <>
       <div className="rig-chat__tete">
-        <strong>Jarvitel</strong>
-        <span className="rig-kicker">Autowin</span>
-        {fil && <span className="rig-chat__fil" title="Le fil d’Autowin de cet échange">{fil}</span>}
-        <button type="button" className="rig-bouton" onClick={fermer}>Fermer</button>
+        <strong className="rig-chat__titre"><MarqueJarvitel />Jarvitel</strong>
+        <span className="rig-chat__fil">
+          <span className="rig-kicker">Autowin</span>
+          {fil && <span title="Le fil d’Autowin de cet échange">{fil}</span>}
+        </span>
+        <button type="button" className="rig-chat__fermer" onClick={fermer}>Fermer</button>
       </div>
       <div ref={liste} className="rig-chat__liste" role="log" aria-label="Échange avec Jarvitel">
-        {messages.map((m, i) => (
-          <Fragment key={i}>
-            <div className={'rig-chat__msg rig-chat__msg--' + m.de} role={m.de === 'erreur' ? 'alert' : undefined}>
-              {m.texte}
-            </div>
-            {capture && i === premierMessage && <div className="rig-chat__piece">Capture de votre écran jointe</div>}
-          </Fragment>
-        ))}
-        {attente && <div className="rig-chat__msg rig-chat__msg--attente" role="status">Jarvitel réfléchit… (une à deux minutes)</div>}
+        {messages.map((m, i) => m.de === 'agent' ? (
+          <div className="rig-chat__msg--agent" key={i}>
+            <span>{m.texte}</span>
+            {capture && i === 0 && <CaptureJointe />}
+          </div>
+        ) : <ReponseJarvitel key={i} de={m.de} texte={m.texte} />)}
+        {attente && <ReponseJarvitel de="attente" texte="Jarvitel réfléchit… (une à deux minutes)" />}
       </div>
     </>
   )

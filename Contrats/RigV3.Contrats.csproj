@@ -15,6 +15,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>RigV3.Contrats</RootNamespace>
+    <!-- Pas d'empreinte du commit en Debug : meme raison que RigV3Desktop.csproj (dotnet watch). -->
+    <IncludeSourceRevisionInInformationalVersion Condition="'$(Configuration)' == 'Debug'">false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
 </Project>

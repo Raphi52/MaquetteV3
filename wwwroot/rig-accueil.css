@@ -1198,8 +1198,8 @@
 
 /* ============================================================
    BARRE DE TITRE, « comme Brave » (19/11/2026)
-   Les onglets des vues ouvertes, puis les boutons de la fenetre : rien
-   d'autre. Pleine largeur : tout appui HORS d'un onglet ou d'un bouton
+   Les onglets des vues ouvertes : rien d'autre (les boutons de la fenetre
+   sont sur la ligne de Jarvitel depuis le 14/12/2026). Pleine largeur : tout appui HORS d'un onglet ou d'un bouton
    deplace la fenetre. Son fond est le « cadre » (teinte du texte a 7 %) ;
    l'onglet actif prend le fond de la page et se fond dans l'ecran ouvert.
    ============================================================ */
@@ -1225,10 +1225,8 @@
   z-index: 90;
   background: color-mix(in srgb, var(--rig-fond) 93%, var(--rig-texte));
 }
-/* Les boutons de la fenetre poussent a droite ; leur marge gauche reste une
-   zone de deplacement meme quand les onglets remplissent la barre. */
-.rig-barre .rig-fenetre { margin-left: auto; padding-left: 40px; align-self: stretch; }
-/* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre, donc apres sa marge de
+/* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre (BoutonsFenetre.tsx, au bout de
+   la ligne de Jarvitel depuis le 14/12/2026, rig-jarvitel.css), donc apres sa marge de
    deplacement ; meme hauteur et meme survol que « Reduire », un ecart de 8 px pour ne pas le viser
    a sa place. Le glyphe est celui de la roue retiree de l'entete de l'accueil. */
 .rig-barre__parametres {
@@ -3250,9 +3248,12 @@
    des groupes du menu), un peu effacee sauf sur l'onglet ouvert ou survole. */
 .rig-vonglet:hover .rig-vonglet__verbe,
 .rig-vonglet--actif .rig-vonglet__verbe { opacity: 1; }
-/* La croix : toujours sur l'onglet actif, au survol sur les autres. */
+/* La croix : toujours sur l'onglet actif, au survol sur les autres. Cachee,
+   elle ne prend AUCUNE place (16/12/2026) : largeur nulle, et une marge qui
+   annule l'ecart de 6 px de l'onglet. Elle gardait ses 26 px, et quatorze
+   onglets ouverts ne montraient que deux lettres de chaque nom. */
 .rig-vonglet__fermer {
-  flex: none; width: 20px; height: 20px;
+  flex: none; width: 0; height: 20px; margin: 0 0 0 -6px; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center;
   border: none; background: transparent; color: var(--rig-texte-2);
   cursor: pointer; padding: 0; border-radius: 50%;
@@ -3260,7 +3261,7 @@
 }
 .rig-vonglet:hover .rig-vonglet__fermer,
 .rig-vonglet--actif .rig-vonglet__fermer,
-.rig-vonglet__fermer:focus-visible { opacity: 1; }
+.rig-vonglet__fermer:focus-visible { width: 20px; margin-left: 0; opacity: 1; }
 .rig-vonglet__fermer:hover { background: color-mix(in srgb, var(--rig-texte) 12%, transparent); color: var(--rig-texte); }
 /* 14 px a un trait de 2/24 : 1,2 px a l'ecran, un peu plus fin que le « + »
    (15 px a 1,5/16, 1,4 px), de sa couleur (--rig-texte-2). Branches de 7 px.

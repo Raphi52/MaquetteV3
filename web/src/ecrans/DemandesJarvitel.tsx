@@ -1,146 +1,157 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useCapture } from './carnet/captures'
+import { Ciel, sansWebGL } from './carnet/Ciel'
+import {
+  aAccorder, extrait, fil, filtrer, libelles, lunes, mondes, prochaine, statut,
+  type CommitCarnet, type GesteCarnet, type MessageDuChat, type Monde, type VueCarnet, type VueDemande,
+} from './carnet/modele'
 
-// LES DEMANDES DU CHAT JARVITEL dans le carnet (demande du 14/12/2026, conv-2487) : « ou je vois ce qui a ete fait,
-// pourquoi, avec option de revert ? ». Les donnees viennent de Pont/CarnetJarvitel.cs : chaque bug ou envie reconnu
-// par Autowin dans la barre Jarvitel, et ce qu'il a change, lu dans git (commits marques « (conv-N) »).
-
-export interface MessageDuChat {
-  fil: string, instant: string, ecran: string, codeEcran: string | null, agent: string
-  greffe: string | null, texte: string, capture: string | null
-}
-export interface DecisionCarnet { instant: string, auteur: string, action: string, motif: string | null }
-export interface DemandeCarnet {
-  message: MessageDuChat, nature: 'Bug' | 'Envie', pourquoi: string
-  etat: 'AAccorder' | 'Lancee' | 'Refusee' | 'Annulee', decisions: DecisionCarnet[], annulation: string[]
-}
-export interface CommitCarnet { sha: string, court: string, instant: string, sujet: string, fichiers: string[] }
-export interface VueDemande { demande: DemandeCarnet, commits: CommitCarnet[], annulations: CommitCarnet[] }
-export interface VueCarnet { message: string | null, demandes: VueDemande[] }
-export type GesteCarnet = 'Accepter' | 'Refuser' | 'Annuler'
+// LE CARNET JARVITEL, « la 1 avec des lunes » (conv-2629, 16/12/2026) : le ciel des demandes a gauche, celle qu'on lit
+// dans le panneau. Il remplace la liste « Demandes du chat » et la grille « A accorder » (conv-2580).
 
 const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 function DateHeure({ instant }: { instant: string }) {
   return <time dateTime={instant}>{format.format(new Date(instant))}</time>
 }
 
-/** Le statut montre : l'etat du carnet, et pour une modification lancee, ce que git en montre deja. */
-export function statut(v: VueDemande): [string, 'ok' | 'alerte' | 'attente'] {
-  switch (v.demande.etat) {
-    case 'AAccorder': return ['En attente d’accord', 'alerte']
-    case 'Refusee': return ['Refusée', 'attente']
-    case 'Annulee': return ['Annulée', 'attente']
-    default: return v.commits.length ? ['Modification faite', 'ok'] : ['Correction en cours', 'attente']
-  }
+const traces = {
+  actualiser: 'M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 1M19 16a8 8 0 0 1-14-1', effacer: 'm6 6 12 12M18 6 6 18',
+  chercher: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6', accord: 'm4 12 5 5L20 6',
+  joindre: 'm10 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l8-8a6 6 0 0 1 9 8l-9 9', chat: 'M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6',
 }
-
-export function aAccorder(v: VueDemande) { return v.demande.etat === 'AAccorder' }
-
-function Statut({ vue }: { vue: VueDemande }) {
-  const [libelle, couleur] = statut(vue)
-  return <span className={'rig-etat rig-etat--' + couleur}>{libelle}</span>
+export function IconeCarnet({ nom, taille = 16 }: { nom: keyof typeof traces, taille?: number }) {
+  return <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={traces[nom]} /></svg>
 }
-
-const natures = { Bug: 'Bug', Envie: 'Envie' } as const
 
 function Commits({ titre, commits }: { titre: string, commits: CommitCarnet[] }) {
   return <section>
     <h3>{titre}</h3>
     <ol className="jv-commits">{commits.map(c => <li key={c.sha}>
-      <div className="jv-ligne"><code>{c.court}</code><span>{c.sujet}</span><DateHeure instant={c.instant} /></div>
-      {c.fichiers.length > 0 && <ul>{c.fichiers.map(f => <li key={f}><code>{f}</code></li>)}</ul>}
+      <p title={c.sujet}><code>{c.court}</code> {c.sujet}</p>
+      <small title={c.fichiers.join('\n')}><DateHeure instant={c.instant} />{c.fichiers.length > 0 && ' · ' + c.fichiers.join(', ')}</small>
     </li>)}</ol>
   </section>
 }
 
-interface Detail {
-  vue: VueDemande, limite: number, bloque: boolean
-  agir: (geste: GesteCarnet, fil: string, motif: string) => void
+/** Les demandes d'un ecran : une pastille par lune, et la liste entiere quand il y en a trop pour des lunes. */
+function Pastilles({ monde, choisie, choisir }: { monde: Monde, choisie: string, choisir: (fil: string) => void }) {
+  const montrees = lunes(monde, choisie)
+  if (monde.demandes.length < 2) return null
+  return <div className="jv-pastilles" role="group" aria-label="Demandes de cet écran">
+    {montrees.map(v => <button key={fil(v)} type="button" data-etat={statut(v)} aria-pressed={fil(v) === choisie}
+      title={libelles[statut(v)] + ' · ' + extrait(v.demande.message.texte)} aria-label={libelles[statut(v)] + ', ' + extrait(v.demande.message.texte)}
+      onClick={() => choisir(fil(v))}><i /></button>)}
+    {monde.demandes.length > montrees.length && <details>
+      <summary title="Toutes les demandes de cet écran">+{monde.demandes.length - montrees.length}</summary>
+      <ul>{monde.demandes.map(v => <li key={fil(v)}><button type="button" aria-pressed={fil(v) === choisie} onClick={e => {
+        e.currentTarget.closest('details')?.removeAttribute('open')
+        choisir(fil(v))
+      }}><i data-etat={statut(v)} /><span>{v.demande.message.texte}</span><DateHeure instant={v.demande.message.instant} /></button></li>)}</ul>
+    </details>}
+  </div>
 }
 
-function DetailDemande({ vue, limite, bloque, agir }: Detail) {
-  const d = vue.demande
-  const m = d.message
-  const [motif, noter] = useState('')
+interface Detail {
+  vue: VueDemande, monde: Monde, limite: number, bloque: boolean
+  motif: string, noter: (valeur: string) => void, agir: (geste: GesteCarnet) => void, choisir: (fil: string) => void
+}
+
+function Panneau({ vue, monde, limite, bloque, motif, noter, agir, choisir }: Detail) {
+  const d = vue.demande, m = d.message, etat = statut(vue)
   const [confirmer, demanderConfirmation] = useState(false)
-  const annulable = d.etat === 'Lancee' && vue.commits.length > 0
-  return <article aria-label={'Demande ' + m.fil} tabIndex={0}>
-    <div className="jv-ligne"><h2>{natures[d.nature]}</h2><Statut vue={vue} />
-      <span>{m.ecran}{m.greffe ? ' · ' + m.greffe : ''} · {m.agent}</span><DateHeure instant={m.instant} /></div>
-    <p className="jv-objet">« {m.texte} »</p>
-    <section>
-      <h3>Pourquoi</h3>
-      <p>{d.pourquoi || 'Autowin n’a pas donné de raison.'}</p>
-      <p className="jv-discret">Échange dans Autowin : <code>{m.fil}</code>{m.capture ? ' · capture de l’écran jointe' : ''}</p>
-    </section>
-    {vue.commits.length > 0 ? <Commits titre={'Ce qui a changé (' + vue.commits.length + ')'} commits={vue.commits} /> :
-      <section><h3>Ce qui a changé</h3><p>{d.etat === 'Lancee'
-        ? 'Rien encore : Autowin travaille sur la correction.' : 'Rien : le code n’a pas été modifié.'}</p></section>}
-    {vue.annulations.length > 0 && <Commits titre="Annulé par" commits={vue.annulations} />}
-    {(d.etat === 'AAccorder' || annulable) && <form onSubmit={e => e.preventDefault()}>
-      <fieldset disabled={bloque}>
-        <legend>{d.etat === 'AAccorder' ? 'Décision d’Amitel' : 'Revenir en arrière'}</legend>
-        <p>{d.etat === 'AAccorder'
-          ? 'Accepter lance la modification par Autowin. Refuser la clôt sans rien modifier.'
-          : 'Annuler défait ces modifications dans le dépôt, par de nouveaux commits : rien n’est effacé.'}</p>
-        <label htmlFor="jv-motif">Motif · facultatif</label>
-        <textarea id="jv-motif" className="rig-saisie-champ__saisie" rows={2} maxLength={limite} value={motif}
-          onChange={e => noter(e.target.value)} />
-        <div className="jv-ligne">
-          {d.etat === 'AAccorder' ? <>
-            <button type="button" className="rig-bouton" onClick={() => agir('Refuser', m.fil, motif)}>Refuser</button>
-            <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => agir('Accepter', m.fil, motif)}>
-              Accepter et lancer</button>
-          </> : confirmer ? <>
-            <span>Défaire {vue.commits.length} modification(s) ?</span>
-            <button type="button" className="rig-bouton" onClick={() => demanderConfirmation(false)}>Garder</button>
-            <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => agir('Annuler', m.fil, motif)}>
-              Confirmer l’annulation</button>
-          </> : <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => demanderConfirmation(true)}>
-            ↶ Annuler cette modification</button>}
-        </div>
+  const capture = useCapture(m.fil, m.capture !== null)
+  return <aside className="jv-panneau" data-panneau>
+    <article aria-label={'Demande ' + m.fil} tabIndex={0}>
+      {capture !== null && <div className="jv-capture" style={capture ? { backgroundImage: `url("${capture}")` } : undefined} />}
+      <div className="jv-tete"><b>{m.ecran}</b><Pastilles monde={monde} choisie={m.fil} choisir={choisir} /></div>
+      <div className="jv-meta"><span className="jv-nature" data-etat={etat}>{d.nature}</span>
+        <span>{m.agent}{m.greffe && ' · ' + m.greffe} · <DateHeure instant={m.instant} /></span></div>
+      <h2 className={m.texte.length > 90 ? 'jv-long' : undefined}>{m.texte}</h2>
+      <p className="jv-source"><IconeCarnet nom={m.capture ? 'joindre' : 'chat'} taille={14} />
+        {m.capture ? 'capture de l’écran jointe · ' : 'Échange dans Autowin · '}{m.fil}</p>
+      <section><h3>Pourquoi</h3><p>{d.pourquoi || 'Autowin n’a pas donné de raison.'}</p></section>
+      {vue.commits.length > 0 ? <Commits titre={'Ce qui a changé (' + vue.commits.length + ')'} commits={vue.commits} /> :
+        <section><h3>Ce qui a changé</h3><p>{etat === 'Lancee'
+          ? 'Rien encore. Autowin travaille sur la correction.' : 'Rien. Le code n’a pas été modifié.'}</p></section>}
+      {vue.annulations.length > 0 && <Commits titre="Annulé par" commits={vue.annulations} />}
+      {d.decisions.length > 0 && <section><h3>Décisions</h3>
+        <ol className="jv-decisions" aria-label="Décisions">{d.decisions.map((x, i) => <li key={i}>
+          <p>{x.action}{x.motif && <> · <span>{x.motif}</span></>}</p><small><span>{x.auteur}</span> · <DateHeure instant={x.instant} /></small>
+        </li>)}</ol></section>}
+    </article>
+    {(etat === 'AAccorder' || etat === 'Faite') ? <form onSubmit={e => e.preventDefault()}>
+      <fieldset disabled={bloque} aria-label={etat === 'AAccorder' ? 'Décision d’Amitel' : 'Revenir en arrière'}>
+        {(etat === 'AAccorder' || confirmer) && <textarea rows={1} maxLength={limite} aria-label="Motif, facultatif" placeholder="Motif · facultatif"
+          value={motif} onChange={e => noter(e.target.value)} />}
+        {confirmer && <p>Défaire {vue.commits.length} modification(s) ?</p>}
+        <div className="jv-actions">{etat === 'AAccorder' ? <>
+          <button type="button" title="Clôt la demande sans rien modifier." onClick={() => agir('Refuser')}>Refuser</button>
+          <button type="button" className="jv-fort" title="Autowin lance la modification." onClick={() => agir('Accepter')}>
+            <IconeCarnet nom="accord" />Accepter et lancer</button>
+        </> : confirmer ? <>
+          <button type="button" onClick={() => demanderConfirmation(false)}>Garder</button>
+          <button type="button" className="jv-fort" onClick={() => agir('Annuler')}>Confirmer l’annulation</button>
+        </> : <button type="button" className="jv-fort" title="Défait ces modifications par de nouveaux commits : rien n’est effacé."
+          onClick={() => demanderConfirmation(true)}>↶ Annuler cette modification</button>}</div>
       </fieldset>
-    </form>}
-    {d.decisions.length > 0 && <section>
-      <h3>Décisions</h3>
-      <ol className="jv-historique">{d.decisions.map((x, i) => <li key={i}>
-        <div className="jv-ligne"><strong>{x.action}</strong><span>{x.auteur}</span><DateHeure instant={x.instant} /></div>
-        {x.motif && <p>{x.motif}</p>}
-      </li>)}</ol>
-    </section>}
-  </article>
+    </form> : <div className="jv-etat" data-etat={etat}><b>{libelles[etat]}</b>
+      {etat === 'Lancee' ? <span>Le résultat arrivera ici tout seul.</span> : !d.decisions.at(-1)?.motif && <span>Aucun motif renseigné.</span>}</div>}
+  </aside>
 }
 
 interface Proprietes {
-  demandes: VueDemande[], limite: number, bloque: boolean, enAttente: boolean
-  agir: (geste: GesteCarnet, fil: string, motif: string) => void
+  carnet: VueCarnet, limite: number, bloque: boolean, recherche: string, sobre: boolean, effacer: () => void
+  agir: (geste: GesteCarnet, fil: string, motif: string) => Promise<VueCarnet | undefined>
 }
 
-/** La liste des demandes du chat (toutes, ou celles qui attendent l'accord d'Amitel) et le detail de la choisie. */
-export function DemandesJarvitel({ demandes, limite, bloque, enAttente, agir }: Proprietes) {
-  const [fil, choisir] = useState('')
-  const [recherche, chercher] = useState('')
-  const filtre = recherche.trim().toLowerCase()
-  const visibles = (enAttente ? demandes.filter(aAccorder) : demandes).filter(v =>
-    [v.demande.message.fil, v.demande.message.texte, v.demande.message.ecran, v.demande.message.agent, statut(v)[0]]
-      .join(' ').toLowerCase().includes(filtre))
-  const choisie = visibles.find(v => v.demande.message.fil === fil) ?? visibles[0]
-  return <div className="jv-espace" aria-busy={bloque}>
-    <aside aria-label={enAttente ? 'Demandes à accorder' : 'Demandes du chat'}>
-      <input type="search" className="rig-saisie-champ__saisie" placeholder="Phrase, écran, agent…"
-        aria-label="Filtrer les demandes" value={recherche} onChange={e => chercher(e.target.value)} />
-      <ul>{visibles.map(v => <li key={v.demande.message.fil}>
-        <button aria-current={choisie?.demande.message.fil === v.demande.message.fil}
-          onClick={() => choisir(v.demande.message.fil)}>
-          <span className="jv-ligne"><b>{natures[v.demande.nature]}</b><Statut vue={v} /></span>
-          <span className="jv-resume">{v.demande.message.texte}</span>
-          <span className="jv-ligne"><span>{v.demande.message.ecran} · {v.demande.message.agent}</span>
-            <DateHeure instant={v.demande.message.instant} /></span>
-        </button>
-      </li>)}</ul>
-    </aside>
-    {choisie ? <DetailDemande key={choisie.demande.message.fil + choisie.demande.etat} vue={choisie} limite={limite}
-      bloque={bloque} agir={agir} /> :
-      <p className="jv-vide">{filtre ? 'Aucune demande correspondante.' : enAttente
-        ? 'Aucune demande n’attend votre accord.' : 'Aucune demande du chat pour l’instant.'}</p>}
-  </div>
+/** Avant de passer a la demande suivante, le temps de voir la lune faire son tour, puis sa planete changer d'anneau (carnet/scene.ts). */
+const TOUR_DE_LUNE = 1700, VOYAGE = 3300
+const debut = { fil: '', dernier: null as MessageDuChat | null, suite: null as { fil: string, delai: number } | null }
+
+export function DemandesJarvitel({ carnet, limite, bloque, recherche, sobre, effacer, agir }: Proprietes) {
+  const [motifs, modifier] = useState<Record<string, string>>({})
+  const [lecture, changer] = useState(debut)
+  const liste = filtrer(carnet.demandes, recherche), tous = mondes(liste)
+  const choisie = liste.find(v => fil(v) === lecture.fil) ?? liste.find(aAccorder) ?? liste[0]
+  const actif = choisie && fil(choisie)
+  const monde = choisie && tous.find(m => m.nom === choisie.demande.message.ecran)
+  const choisir = (id: string) => changer({ ...debut, fil: id })
+  const noter = (id: string, texte: string) => modifier(avant => ({ ...avant, [id]: texte }))
+  // Toucher une planete ouvre sa demande qui attend ; la retoucher passe a la lune suivante.
+  const choisirMonde = (m: Monde) => {
+    const montrees = lunes(m, actif ?? null), rang = montrees.findIndex(v => fil(v) === actif)
+    choisir(fil(rang >= 0 ? montrees[(rang + 1) % montrees.length]! : montrees.find(aAccorder) ?? montrees[0]!))
+  }
+
+  async function decider(geste: GesteCarnet) {
+    if (!choisie || !actif) return
+    const reponse = await agir(geste, actif, motifs[actif] ?? '')
+    if (!reponse) return
+    noter(actif, '')
+    const message = choisie.demande.message
+    const apres = filtrer(reponse.demandes, recherche), suivante = geste === 'Annuler' ? null : prochaine(apres, message.ecran)
+    const voyage = mondes(apres).find(m => m.nom === message.ecran)?.anneau !== monde?.anneau
+    const suite = suivante ? { fil: suivante, delai: sansWebGL() ? 0 : voyage ? VOYAGE : TOUR_DE_LUNE } : null
+    // Une reponse tardive ne doit pas deplacer l'utilisateur s'il lit deja une autre demande.
+    changer(avant => avant === lecture ? { fil: actif, dernier: message, suite } : avant)
+  }
+  useEffect(() => {
+    const { suite } = lecture
+    if (!suite) return
+    const attente = setTimeout(() => changer(avant => avant === lecture ? { ...lecture, fil: suite.fil, suite: null } : avant), suite.delai)
+    return () => clearTimeout(attente)
+  }, [lecture])
+
+  const { dernier } = lecture
+  return <Ciel mondes={tous} ici={monde?.nom ?? null} choisie={actif ?? null} sobre={sobre} choisirMonde={choisirMonde} choisir={choisir}>
+    {dernier && carnet.message && <div role="status" className="jv-retour">
+      <IconeCarnet nom="accord" /><span>{carnet.message}</span><span>« {extrait(dernier.texte)} »</span>
+      {actif !== dernier.fil && liste.some(v => fil(v) === dernier.fil) && <button type="button" onClick={() => choisir(dernier.fil)}>Relire</button>}
+    </div>}
+    {choisie && actif && monde ? <Panneau key={actif + choisie.demande.etat} vue={choisie} monde={monde} limite={limite} bloque={bloque}
+      motif={motifs[actif] ?? ''} noter={texte => noter(actif, texte)} agir={geste => void decider(geste)} choisir={choisir} /> :
+      !bloque && <p className="jv-vide">{recherche ? <>Aucune demande trouvée. <button type="button" onClick={effacer}>Effacer la recherche</button></> :
+        'Aucune demande du chat pour l’instant.'}</p>}
+  </Ciel>
 }

@@ -60,11 +60,12 @@ internal sealed class Regle
             Si un détail manque au déclarant, action "question" et champ question, une seule question française simple
             commençant par Quel, Quelle, Que, Où, Quand, Comment ou Pouvez-vous, sans nom, code, chiffre ni annonce de succès.
             Si un choix est requis ou sans solution fiable, action "decision" avec options (deux phrases distinctes indiquant
-            choix et conséquence) et recommandation (1 ou 2), ou motif précis sans options si aucune solution.
+            choix et conséquence) et recommandation (le nombre 1 ou 2), ou motif précis sans options si aucune solution.
             Seulement si la copie texteCsv.ts est fournie ET le défaut compris, action "proposition" et modifie uniquement
-            les littéraux du format CSV dans texteCsv.ts. Conserve les fins de ligne et la structure. Les trois champs
-            obligatoires sont action, diagnostic et message (phrase courte au déclarant après vérification locale).
-            Avant de soumettre, lance node jarvitel.cjs controler. Code 3 : rien envoyé, complète les champs signalés.
+            les littéraux du format CSV dans texteCsv.ts. Conserve les fins de ligne et la structure. Une proposition a
+            exactement action, diagnostic et message (phrase courte au déclarant après vérification locale). Seule la
+            proposition porte un message. Avant de soumettre, lance node jarvitel.cjs controler. Code 3 : rien envoyé,
+            corrige les champs signalés (manquants, interdits ou invalides).
             Soumets une fois par node jarvitel.cjs rendre. Le service vérifie et informe lui-même. En cas de refus, arrête.
             Contrôle obligatoire du suivi par le service, sans reprendre de dossier. Exécute exactement cette assertion PowerShell :
             npm test; if ($LASTEXITCODE -ne 0) { exit 1 }; exit 0
@@ -130,17 +131,40 @@ internal sealed class Regle
         const demande = { action, ticket: execution }
         if (action !== 'prendre') {
           demande.retour = lire('retour.json')
-          // Une soumission consomme la réservation. Signaler une omission localement
-          // sans envoyer, sans générer le diagnostic et sans préjuger du contrôle serveur.
+          // Une soumission consomme la réservation. Signaler une omission ou un champ que le
+          // service refuse pour cette action (Retour.cs), localement, sans envoyer, sans
+          // générer le diagnostic et sans préjuger du reste du contrôle serveur.
           const retour = JSON.parse(demande.retour)
           if (action !== 'bilan') {
             const requis = ['action', 'diagnostic']
             if (retour?.action === 'proposition') requis.push('message')
             if (retour?.action === 'question') requis.push('question')
             const manquants = requis.filter(k => typeof retour?.[k] !== 'string' || !retour[k].trim())
-            if (manquants.length || action === 'controler') {
-              console.log(JSON.stringify({envoye:false, manquants}))
-              process.exit(manquants.length ? 3 : 0)
+            const propres = {question: ['question'], decision: ['options', 'recommandation', 'motif'],
+              proposition: ['message']}[retour?.action]
+            const interdits = !propres ? ['action'] : Object.keys(retour)
+              .filter(k => !['action', 'diagnostic', ...propres].includes(k))
+            // Même forme que Retour.Phrase, la question et la décision côté service.
+            const phrase = t => typeof t === 'string' && /^[\p{L}\p{M} ,’'()«»\-–:;.!?"“”]{5,180}$/u.test(t) &&
+              !/https?:|www\.|mot de passe|jeton|clé api|cmd\.exe|powershell|javascript:/i.test(t)
+            const invalides = ['diagnostic', 'question', 'message', 'motif']
+              .filter(k => retour?.[k] !== undefined && !manquants.includes(k) && !phrase(retour[k]))
+            if (retour?.action === 'question' && phrase(retour.question) &&
+                (!/^(Quell?e?s?|Que|Où|Quand|Comment|Pouvez-vous) [\p{L} ,’'\-]+\?$/u.test(retour.question) ||
+                 /corrig|livr|répar|résolu|succès|réussi|vérifi|valid|commande|exécut|secret|passe|identif|nom\b|adresse|téléphone|courriel/i.test(retour.question)))
+              invalides.push('question')
+            if (retour?.action === 'decision') {
+              const avecOptions = retour.options !== undefined || retour.recommandation !== undefined
+              if (avecOptions && !(Array.isArray(retour.options) && retour.options.length === 2 &&
+                  retour.options.every(phrase) && retour.options[0].toLowerCase() !== retour.options[1].toLowerCase()))
+                invalides.push('options')
+              if (avecOptions && ![1, 2].includes(retour.recommandation)) invalides.push('recommandation')
+              if (avecOptions ? retour.motif !== undefined : !phrase(retour.motif)) invalides.push('motif')
+            }
+            const refus = manquants.length + interdits.length + invalides.length
+            if (refus || action === 'controler') {
+              console.log(JSON.stringify({envoye:false, manquants, interdits, invalides: [...new Set(invalides)]}))
+              process.exit(refus ? 3 : 0)
             }
           }
           if (fs.existsSync('texteCsv.ts') && retour.action === 'proposition')

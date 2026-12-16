@@ -446,3 +446,19 @@ Une procédure du menu qui n'a pas son écran à part se décrit en **données**
   la procédure porte un descripteur, sinon `EcranNonMaquette`.
 - **Les règles** : les états qui portent les gestes sont `AFaire`, `EnCours` et `Validee` ; le
   titre est le libellé du menu. `.\tests.ps1 EcransGeneres` contrôle tout cela.
+
+## La 3D : le carnet Jarvitel (conv-2629, 16/12/2026)
+
+`src/ecrans/carnet/` dessine le carnet en système solaire : une planète par écran de RIG, une lune
+par demande, l'anneau de la demande la plus pressée. C'est le seul écran qui emploie **three.js**.
+
+- **Chargé à la demande.** `Ciel.tsx` importe `scene.ts` par `import()` : three.js part dans son
+  propre morceau (`wwwroot/app/scene-<empreinte>.js`, 660 Ko), lu à l'ouverture du carnet. Un
+  `import` ordinaire de `three` ailleurs le remettrait dans `rig-iles.js`, donc dans toutes les fenêtres.
+- **React garde la main.** Planètes et lunes sont de vrais boutons posés par React ; `scene.ts` ne
+  fait que les déplacer et peindre derrière. Sans WebGL, les mêmes boutons se rangent à plat
+  (`data-plat`) : les tests (jsdom) jouent ce chemin-là.
+- **Cadence.** Pleine vitesse pendant un geste, 30 images/s au repos, une douzaine en bureau à distance
+  (`distant`, `Pont/EcranJarvitel.cs`), arrêt quand la fenêtre n'a plus le focus. Mesuré en session
+  à distance, 1500 × 900, carte Intel UHD 730 : 63 à 66 images/s pendant un geste.
+- **Placement** (`placement.ts`) : calcul pur, testé ; aucun nom ne doit en toucher un autre.

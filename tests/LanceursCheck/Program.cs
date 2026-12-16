@@ -210,6 +210,65 @@ var (construction, arret, demarrage) = (relance.IndexOf("& dotnet build", String
 Exiger(construction > 0 && arret > construction && demarrage > arret,
     $"donnees-dev.ps1, Start-ServeurDev : construction dans un dossier neuf (caractere {construction}), PUIS arret de l'ancien ({arret}), PUIS demarrage ({demarrage})");
 
+// 6. dev.ps1 reconnait SON application (2026-12-16, conv-2628). Le carnet (RigV3Desktop.exe --jarvitel, enfant de
+// l'application) et l'instance d'un agent ont le meme exe. Reconnus a leur chemin, ils passaient pour elle : fenetre
+// principale fermee, carnet ouvert, dev.ps1 ne voyait rien et la fenetre ne revenait jamais. Le banc lit les fonctions DANS
+// dev.ps1 et leur montre un faux arbre de processus, le meme que le vrai : watch -> dotnet-watch -> « dotnet run » -> application -> carnet.
+var faux = Path.Combine(Path.GetTempPath(), "rigv3-banc-arbre-" + Guid.NewGuid().ToString("N")[..8]);
+Directory.CreateDirectory(faux);
+try
+{
+    var harnaisArbre = Path.Combine(faux, "harnais.ps1");
+    File.WriteAllText(harnaisArbre, """
+        param([string]$Script)
+        $arbre = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
+        foreach ($f in $arbre.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($f.Name -in 'Get-AppRig', 'Test-WatchTravaille') { . ([scriptblock]::Create($f.Extent.Text)) }
+        }
+        $exe = 'C:\depot\bin\RigV3Desktop.exe'
+        function Proc($id, $parent, $nom, $chemin, $options = '') {
+            [pscustomobject]@{ ProcessId = $id; ParentProcessId = $parent; Name = $nom; ExecutablePath = $chemin; CommandLine = "$chemin $options"; Id = $id; Path = $chemin }
+        }
+        function Get-CimInstance { param($Classe, $Filter, $ErrorAction) $script:processus | Where-Object { $Filter -like "*'$($_.Name)'*" } }
+        function Get-Process { param($Id, $Name, $ErrorAction) $script:processus | Where-Object { if ($Id) { $_.ProcessId -eq $Id } else { $_.Name -eq "$Name.exe" } } }
+        $dotnet = 'C:\dotnet\dotnet.exe'
+        $watch = (Proc 10 1 'dotnet.exe' $dotnet), (Proc 11 10 'dotnet.exe' $dotnet)
+        $run = Proc 12 11 'dotnet.exe' $dotnet
+        $app = Proc 90 12 'RigV3Desktop.exe' $exe
+        $carnet = Proc 20 90 'RigV3Desktop.exe' $exe '--jarvitel'      # pid plus petit : Get-Process le rendait en premier
+        $agent = Proc 21 5 'RigV3Desktop.exe' $exe
+        $autreWatch = (Proc 30 1 'dotnet.exe' $dotnet), (Proc 31 30 'RigV3Desktop.exe' $exe)
+        function Lire($nom, $liste) {
+            $script:processus = @($liste | ForEach-Object { $_ })
+            "$nom=$(@(Get-AppRig 10 | ForEach-Object { $_.Id }) -join ',') $([bool](Get-Command Test-WatchTravaille -ErrorAction SilentlyContinue) -and (Test-WatchTravaille 10))"
+        }
+        Lire 'ouverte' @($watch, $run, $app, $carnet, $agent, $autreWatch)
+        Lire 'fermee' @($watch, $carnet, $agent, $autreWatch)
+        Lire 'compilation' @($watch, $run, $carnet)
+        """);
+    var (codeArbre, lu) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", harnaisArbre,
+        "-Script", Path.Combine(racine, "dev.ps1")], TimeSpan.FromSeconds(60));
+    var arbres = lu.Split('\n', StringSplitOptions.TrimEntries).Where(l => l.Contains('=')).Select(l => l.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
+    foreach (var (cas, attendu, quoi) in new[] {
+        ("ouverte", "90 True", "application, carnet et instance d'un agent ouverts : l'application est celle que watch a lancee"),
+        ("fermee", " False", "application fermee, carnet et instance d'un agent encore ouverts : plus d'application, watch au repos"),
+        ("compilation", " True", "application fermee, watch compile ou relance : pas d'application, watch travaille") })
+        Exiger(arbres.GetValueOrDefault(cas) == attendu, $"dev.ps1, {quoi} (lu : « {arbres.GetValueOrDefault(cas, $"rien, code {codeArbre} : {lu.Split('\n')[0]}")} »)");
+}
+finally { Directory.Delete(faux, recursive: true); }
+
+// 7. Un commit ne redemarre pas l'application ouverte (2026-12-16, conv-2628). L'empreinte du commit ecrite dans l'AssemblyInfo genere
+// changeait apres chaque commit : dotnet watch y lisait un « redemarrage requis » (ENC0003) a la compilation suivante. Absente en
+// Debug des deux projets que watch suit ; gardee en livraison, et par le serveur, dont donnees-dev.ps1 lit le commit.
+foreach (var (projet, configuration, attendu) in new[] {
+    ("RigV3Desktop.csproj", "Debug", "false"), ("Contrats/RigV3.Contrats.csproj", "Debug", "false"),
+    ("RigV3Desktop.csproj", "Release", "true"), ("Serveur/RigV3.Serveur.csproj", "Debug", "true") })
+{
+    var (_, valeur) = await LancerAsync("dotnet", ["msbuild", Path.Combine(racine, projet), $"-p:Configuration={configuration}",
+        "-getProperty:IncludeSourceRevisionInInformationalVersion"], TimeSpan.FromSeconds(60));
+    Exiger(valeur == attendu, $"{projet} en {configuration} : commit dans la version = {attendu} (lu : {valeur})");
+}
+
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "LanceursCheck : VERT" : $"LanceursCheck : {echecs.Count} ECHEC(S)");
 return echecs.Count == 0 ? 0 : 1;

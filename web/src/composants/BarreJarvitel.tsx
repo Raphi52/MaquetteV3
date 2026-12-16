@@ -1,28 +1,35 @@
 // JARVITEL VIT DANS SA BARRE, AU-DESSUS DES ONGLETS (demande du 14/12/2026, conv-2487) : un champ toujours visible,
-// sur TOUTE la largeur de la barre, d'ou l'agent ecrit a Jarvitel depuis n'importe quel ecran. Pleine largeur parce
-// qu'en bureau a distance plein ecran la barre de connexion RDP cache le haut-centre : le texte reste a gauche.
+// sur toute la largeur de la barre jusqu'aux boutons de la fenetre, d'ou l'agent ecrit a Jarvitel depuis n'importe quel
+// ecran. Pleine largeur parce qu'en bureau a distance plein ecran la barre de connexion RDP cache le haut-centre : le
+// texte reste a gauche. Cette ligne est la premiere de la fenetre : elle porte, a droite, « Carnet », la roue « Paramètres » et
+// Reduire, Agrandir, Fermer (BoutonsFenetre.tsx, remontes de la barre des onglets le 14/12/2026, conv-2544).
 // Jarvitel est un CHATBOT : Entree envoie la phrase a Autowin, qui repond (ChatJarvitel.tsx, Pont/ChatJarvitel.cs) ;
 // un bug ou une envie decrit dans le chat entre au CARNET JARVITEL, sans rapport ni formulaire : un bug y part en
 // correction, une envie y attend l'accord d'Amitel, et chaque modification s'y lit et s'y annule. Sur un poste d'Amitel
-// (Autowin installe), le bouton « Carnet » au bout de la barre l'ouvre dans sa fenetre (Pont/CarnetJarvitel.cs). Avant d'ouvrir
+// (Autowin installe), le bouton « Carnet », juste apres le champ, l'ouvre dans sa fenetre (Pont/CarnetJarvitel.cs). Avant d'ouvrir
 // l'echange, la barre capture l'ecran tel que l'agent le voit : la capture part avec ses messages. L'echange se deplie
-// JUSTE DESSOUS, sur toute la largeur de la barre, sans voile : l'ecran ouvert reste utilisable. Ce champ est la SEULE
+// JUSTE DESSOUS, centre sans voile : l'ecran ouvert reste utilisable. Ce champ est la SEULE
 // saisie (demande du 14/12/2026, conv-2544 : ni bouton « Jarvitel », ni second champ dans l'echange) : tant que
 // l'echange est ouvert, une phrase de la barre le continue. Echap et « Fermer » le referment. Le drapeau de l'accueil
-// et Ctrl Maj D gardent le formulaire direct (SignalementDefaut.tsx). Un appui sur la barre HORS du champ deplace la
-// fenetre, comme sur la barre des onglets (BarreRig.tsx).
+// et Ctrl Maj D gardent le formulaire direct (SignalementDefaut.tsx). Un appui sur la barre HORS du champ et des
+// boutons deplace la fenetre, comme sur la barre des onglets (BarreRig.tsx).
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { arreter, type GesteIle } from '../accueil/types'
 import { appeler } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
+import type { GestePlan } from '../plan/types'
+import { BoutonsFenetre } from './BoutonsFenetre'
 import { ChatJarvitel, type DemandeJarvitel } from './ChatJarvitel'
 import { PHRASE_AU_PLUS, type EcranOuvert } from './SignalementDefaut'
 
 export interface ProprietesBarreJarvitel {
   /** L'ecran ouvert sous la barre : l'echange part de lui. */
   ecran: EcranOuvert
+  /** Le code de l'ecran « Paramètres » (scanners, imprimantes) que la roue ouvre. */
+  ecranParametres: string
   geste: (g: GesteIle) => void
+  plan: GestePlan
 }
 
 interface Echange {
@@ -39,7 +46,7 @@ async function capturer(): Promise<string | null> {
   catch { return null }
 }
 
-export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
+export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: ProprietesBarreJarvitel) {
   const [saisie, setSaisie] = useState('')
   const [echange, setEchange] = useState<Echange | null>(null)
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
@@ -94,7 +101,7 @@ export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
           </button>
         </form>
         {echange && (
-          <section className="rig-impression rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
+          <section className="rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
             <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande} fermer={fermer} />
           </section>
         )}
@@ -106,6 +113,7 @@ export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
           Carnet
         </button>
       )}
+      <BoutonsFenetre ecranParametres={ecranParametres} geste={geste} plan={plan} />
     </div>
   )
 }

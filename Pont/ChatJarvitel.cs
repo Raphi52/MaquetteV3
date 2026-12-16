@@ -104,15 +104,18 @@ public static class ChatJarvitel
         if (demande.Fil is not null && !NomDeFil.IsMatch(demande.Fil)) throw new ArgumentException("Fil Autowin illisible.", nameof(demande));
 
         var contexte = EcranSignalement.Preparer(demande.Ecran, demande.CodeEcran);
-        var message = Composer(texte, contexte, CheminDeCapture(demande.Capture), Depot());
+        var capture = CheminDeCapture(demande.Capture);
+        var message = Composer(texte, contexte, capture, Depot());
         var arguments = demande.Fil is null
             ? new List<string> { "--nouveau", "--titre", Titre(demande.Ecran, texte), "--message", message }
             : new List<string> { "--fil", demande.Fil, "--message", message };
+        // La capture s'affiche dans le fil Autowin, jointe au PREMIER message : c'est la meme pour tout l'echange.
+        if (demande.Fil is null && capture is not null && ClientJointUneImage()) arguments.AddRange(["--image", capture]);
         arguments.AddRange(["--attendre", "--delai", AttenteS.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         var (reponse, sortie) = await Client(arguments, demande.Fil);
         if (reponse.Fil is { } fil)
             Derniers[fil] = new MessageDuChat(fil, DateTimeOffset.Now, demande.Ecran, demande.CodeEcran, contexte.Agent,
-                                              contexte.Greffe, texte, CheminDeCapture(demande.Capture));
+                                              contexte.Greffe, texte, capture);
         Consigner(reponse, sortie);
         return reponse;
     }
@@ -159,11 +162,20 @@ public static class ChatJarvitel
     }
 
     /// <summary>Le client d'Autowin est-il sur ce poste ? C'est lui qui distingue un poste d'Amitel (Pont/CarnetJarvitel.cs).</summary>
-    public static bool AutowinPresent() => File.Exists(Path.Combine(DossierAutowin(), "scripts", "autowin-client.mjs"));
+    public static bool AutowinPresent() => File.Exists(CheminDuClient());
+
+    private static string CheminDuClient() => Path.Combine(DossierAutowin(), "scripts", "autowin-client.mjs");
+
+    /// <summary>
+    /// Le client d'Autowin sait-il joindre une image (option --image, 16/12/2026) ? Un Autowin plus ancien refuse toute
+    /// option inconnue, et le message de l'agent ne partirait pas : il recoit alors le seul chemin, dans le texte.
+    /// </summary>
+    private static bool ClientJointUneImage()
+        => AutowinPresent() && File.ReadAllText(CheminDuClient()).Contains("'--image'", StringComparison.Ordinal);
 
     private static async Task<(ReponseChat Reponse, string Sortie)> Client(IReadOnlyList<string> arguments, string? fil)
     {
-        var client = Path.Combine(DossierAutowin(), "scripts", "autowin-client.mjs");
+        var client = CheminDuClient();
         if (!File.Exists(client))
             return (new ReponseChat(fil, null, false, $"Jarvitel ne trouve pas Autowin sur ce poste ({DossierAutowin()})."), string.Empty);
         var info = new ProcessStartInfo("node")
