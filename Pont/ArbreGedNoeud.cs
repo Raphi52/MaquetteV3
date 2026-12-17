@@ -14,8 +14,9 @@ namespace RigV3Desktop.Pont;
 /// <param name="Groupe">La teinte du LISERE (1 a 8) de la rubrique qui range la ligne, 0 hors rubrique :
 /// tout ce qui va ensemble porte le meme filet de couleur (demande du 19/11/2026).</param>
 /// <param name="NiveauGroupe">Le niveau de la tete de la rubrique : le lisere se pose a son retrait.</param>
-/// <param name="Date">Une PIECE : sa date de depot (jj/mm/aaaa), vide sinon. Le classeur de
-/// l'arbre (19/11/2026, /draft « Chronologie ») la montre et range ses pieces par date.</param>
+/// <param name="Date">Une PIECE : sa date de depot (jj/mm/aaaa) ; un depot ou une formalite du greffe :
+/// la sienne ; vide sinon. Le classeur de l'arbre (19/11/2026, /draft « Chronologie ») la montre et
+/// range ses pieces par date.</param>
 /// <param name="Pages">Une PIECE : son nombre de pages, 0 sinon.</param>
 /// <param name="Derniere">Un DOSSIER : la date de sa piece la plus recente (jj/mm/aaaa), vide
 /// s'il n'en a aucune de datee -- la carte fermee d'une rubrique l'annonce.</param>
@@ -108,7 +109,7 @@ public static class ArbreGedNoeud
                   && !noeud.EstPiece && !noeud.EstFiche,
             Groupe: groupe,
             NiveauGroupe: niveauGroupe,
-            Date: noeud.EstPiece ? noeud.Date : "",
+            Date: noeud.Date,
             Pages: noeud.EstPiece ? noeud.Pages : 0,
             Derniere: noeud.EstPiece || noeud.EstFiche
                 ? ""

@@ -35,7 +35,7 @@ public static class BaseV2Jetable
         CREATE TABLE dbo.HABILIT_ROLE_USER (HROLE_NOM_ROLE varchar(40) NOT NULL PRIMARY KEY, HROLE_LIBELLE varchar(80) NOT NULL,
             HROLE_ONLYAMITEL bit NOT NULL, HROLE_ONLYADMIN bit NOT NULL);
         CREATE TABLE dbo.PROCESSUS_ET_FONCTIONALITE (PROCF_CODE_PROC varchar(40) NOT NULL PRIMARY KEY, PROCF_TYPE varchar(40) NOT NULL,
-            PROCF_LIBELLE varchar(110) NOT NULL, PROCF_ONLYAMITEL bit NOT NULL, PROCF_ONLYADMIN bit NOT NULL, PROCF_DOMAINE int NULL);
+            PROCF_LIBELLE varchar(110) NOT NULL, PROCF_ONLYAMITEL bit NOT NULL, PROCF_ONLYADMIN bit NOT NULL, PROCF_DOMAINE int NULL, PROCF_NOM_CAT_VGED varchar(100) NULL);
         CREATE TABLE dbo.HABILIT_ROLE_USER_PROCESSUS (HRFON_ID_HRFON int IDENTITY(1,1) PRIMARY KEY, HRFON_NOM_ROLE varchar(40) NOT NULL, HRFON_CODE_PROC varchar(40) NOT NULL);
         CREATE TABLE dbo.HABILIT_UTILISATEUR_ROLE_USER (HUROL_ID_HUROL int IDENTITY(1,1) PRIMARY KEY, HUROL_ID_UTLST int NOT NULL, HUROL_NOM_ROLE varchar(40) NOT NULL);
         CREATE TABLE dbo.CATEGORIE (CTGR_ID_CTGR int NOT NULL PRIMARY KEY, CTGR_ID_CTGR_DOMAINE int NULL, CTGR_ID_CTGR_ACTIVITE int NULL,
@@ -65,17 +65,17 @@ public static class BaseV2Jetable
             ('FACT : STANDARD', 'FACT : STANDARD', 0, 0),
             ('ADMINAMITEL', 'Administration par Amitel', 1, 0),
             ('ADMINRIG', 'Reserve aux administrateurs', 0, 1);
-        INSERT INTO dbo.PROCESSUS_ET_FONCTIONALITE (PROCF_CODE_PROC, PROCF_TYPE, PROCF_LIBELLE, PROCF_ONLYAMITEL, PROCF_ONLYADMIN, PROCF_DOMAINE) VALUES
-            ('RCS_CONSULT',   'DLL',     'Consultation RCS', 0, 0, 2),
-            ('FACT',          'DLL',     'Facturation', 0, 0, 16),
-            ('ENCUPDDEL',     'FONCVB6', 'ENCUPDDEL', 0, 0, 16),
-            ('ACTJUD',        'FONCVB6', 'ACTJUD', 0, 0, 4),
-            ('PRCJUD',        'OLD',     'PRCJUD', 0, 0, 4),
-            ('GESTDROITSEXP', 'EXE',     'Gestion des droits Expresso', 0, 0, 16),
-            ('FACT_EXP',      'EXE',     'Factures Expresso', 0, 0, 16),
-            ('MENUVB6',       'FONCVB6', 'Menu de comptabilite sur une fonction VB6', 0, 0, 16),
-            ('DEUXDOM',       'DLL',     'Registre et judiciaire', 0, 0, 6),
-            ('SANSDOM',       'DLL',     'Sans domaine', 0, 0, NULL);
+        INSERT INTO dbo.PROCESSUS_ET_FONCTIONALITE (PROCF_CODE_PROC, PROCF_TYPE, PROCF_LIBELLE, PROCF_ONLYAMITEL, PROCF_ONLYADMIN, PROCF_DOMAINE, PROCF_NOM_CAT_VGED) VALUES
+            ('RCS_CONSULT',   'DLL',     'Consultation RCS', 0, 0, 2, 'FORMALITE'),
+            ('FACT',          'DLL',     'Facturation', 0, 0, 16, 'IGNORE'),
+            ('ENCUPDDEL',     'FONCVB6', 'ENCUPDDEL', 0, 0, 16, NULL),
+            ('ACTJUD',        'FONCVB6', 'ACTJUD', 0, 0, 4, NULL),
+            ('PRCJUD',        'OLD',     'PRCJUD', 0, 0, 4, NULL),
+            ('GESTDROITSEXP', 'EXE',     'Gestion des droits Expresso', 0, 0, 16, NULL),
+            ('FACT_EXP',      'EXE',     'Factures Expresso', 0, 0, 16, NULL),
+            ('MENUVB6',       'FONCVB6', 'Menu de comptabilite sur une fonction VB6', 0, 0, 16, NULL),
+            ('DEUXDOM',       'DLL',     'Registre et judiciaire', 0, 0, 6, 'DEPOT_ACTES'),
+            ('SANSDOM',       'DLL',     'Sans domaine', 0, 0, NULL, NULL);
         INSERT INTO dbo.HABILIT_ROLE_USER_PROCESSUS (HRFON_NOM_ROLE, HRFON_CODE_PROC) VALUES
             ('RCSNIV01', 'RCS_CONSULT'), ('GREFFIER', 'RCS_CONSULT'), ('FACT : STANDARD', 'FACT');
         INSERT INTO dbo.HABILIT_UTILISATEUR_ROLE_USER (HUROL_ID_UTLST, HUROL_NOM_ROLE) VALUES

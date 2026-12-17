@@ -640,7 +640,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
           <span className="rig-palette__t1">{e.p.libelle}</span>
           <span className="rig-palette__extrait">« {e.p.avant}<mark>{e.p.trouve}</mark>{e.p.apres} »</span>
         </span>
-        <span className="rig-palette__meta">{e.p.passages > 1 ? `${e.p.passages} passages` : `${e.p.pages} p.`}</span>
+        <span className="rig-palette__meta">{e.p.passages > 1 ? `${e.p.passages} passages` : e.p.pages > 0 && `${e.p.pages} p.`}</span>
       </>
       break
     case 'annonce':
@@ -807,7 +807,7 @@ function Apercu({ element: e, vue, saisie, plan, chercher }: {
       return <>
         <div className="rig-palette__titre">Apercu · {p.annonce ? 'annonce' : 'piece'}</div>
         <div className="rig-palette__nom">{p.libelle}</div>
-        <div className="rig-palette__para">{p.lieu} · {vue.dossierDesPieces}<br />{p.pages} {p.pages > 1 ? 'pages' : 'page'} · {p.date} · {p.origine}</div>
+        <div className="rig-palette__para">{p.lieu} · {vue.dossierDesPieces}<br />{p.pages > 0 && `${p.pages} ${p.pages > 1 ? 'pages' : 'page'} · `}{p.date} · {p.origine}</div>
         <div className="rig-palette__page" aria-label="Passage trouve dans la piece">
           <i></i><i className="rig-palette__l2"></i>
           <span>{p.avant}<mark>{p.trouve}</mark>{p.apres}</span>

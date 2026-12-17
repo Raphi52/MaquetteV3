@@ -1,5 +1,15 @@
 namespace RigV3Desktop;
 
+/// <summary>
+/// Ou en est le document d'une piece lue dans la base d'un greffe (Pont/DossierDuGreffePieces.cs) : son vrai fichier, ou ce qui se dit
+/// a sa place. Une piece de la demonstration n'en a pas : son apercu est le texte du jeu.
+/// </summary>
+/// <param name="Etat">« lecture », « affiche » (<paramref name="Adresse"/>), « externe » (un format que la page n'affiche pas),
+/// « web » (publie sur un site), « absent » ou « panne ».</param>
+/// <param name="Adresse">L'adresse du fichier que la page affiche ; vide sinon.</param>
+/// <param name="Bouton">Le geste qui l'ouvre ailleurs, ou relit ; null s'il n'y en a pas.</param>
+public sealed record DocumentPiece(string Etat, string Titre, string Texte, string Adresse = "", string? Bouton = null);
+
 /// <summary>Ce qu'une fenetre detachee affiche : sa piece et ce que le
 /// formulaire a renseigne dessus. Un emplacement par fenetre ouverte.</summary>
 public sealed class DocumentDetache
@@ -20,6 +30,21 @@ public sealed class DocumentDetache
     /// <summary>Ce que le formulaire porte sur une piece : la session de l'affaire
     /// le calcule au moment ou la fenetre change de piece.</summary>
     private Func<NoeudGed, IReadOnlyList<(string Libelle, string Valeur)>>? _valeursDe;
+
+    /// <summary>Le vrai document d'une piece du greffe ; null sur la demonstration (la session de l'affaire le tient).</summary>
+    private Func<NoeudGed, DocumentPiece?>? _documentDe;
+
+    /// <summary>Fait lire le document d'une piece du greffe : sa fenetre est prevenue quand il arrive.</summary>
+    private Action<NoeudGed>? _lire;
+
+    /// <summary>Ou en est le document de la piece affichee ; null s'il n'est pas celui d'un greffe.</summary>
+    public DocumentPiece? Document => Piece is { } p ? _documentDe?.Invoke(p) : null;
+
+    internal void PoserDocuments(Func<NoeudGed, DocumentPiece?> documentDe, Action<NoeudGed> lire)
+    {
+        _documentDe = documentDe;
+        _lire = lire;
+    }
 
     /// <summary>Les pieces du sommaire, dans l'ordre : leur rang ici est la cle que la page renvoie.</summary>
     public IReadOnlyList<NoeudGed> PiecesDuSommaire()
@@ -42,6 +67,7 @@ public sealed class DocumentDetache
         if (cle < 0 || cle >= pieces.Count) return false;
         Piece = pieces[cle];
         Valeurs = _valeursDe?.Invoke(Piece) ?? [];
+        _lire?.Invoke(Piece);
         Prevenir();
         return true;
     }

@@ -87,9 +87,10 @@ async Task<List<string>> Textes(string cs, string sql)
     while (await l.ReadAsync()) lignes.Add(l.GetString(0));
     return lignes;
 }
-// Le domaine de chaque fonction (SOC-024), dans la V2 et dans la V3 (sans les fonctions neuves de la V3) ; puis tout le reste de la ligne V3.
-Task<List<string>> DomainesV2(string cs) => Textes(cs, "SELECT CONCAT(UPPER(PROCF_CODE_PROC), '|', PROCF_DOMAINE) FROM dbo.PROCESSUS_ET_FONCTIONALITE ORDER BY UPPER(PROCF_CODE_PROC);");
-Task<List<string>> DomainesV3(string cs) => Textes(cs, "SELECT CONCAT(UPPER(Code), '|', Domaine) FROM soc.Fonction WHERE TypeV2 <> 'V3' ORDER BY UPPER(Code);");
+// Le domaine (SOC-024) et la categorie des editions (SOC-025) de chaque fonction, dans la V2 et dans la V3 (sans les fonctions neuves de la
+// V3) ; puis tout le reste de la ligne V3.
+Task<List<string>> DomainesV2(string cs) => Textes(cs, "SELECT CONCAT(UPPER(PROCF_CODE_PROC), '|', PROCF_DOMAINE, '|', PROCF_NOM_CAT_VGED) FROM dbo.PROCESSUS_ET_FONCTIONALITE ORDER BY UPPER(PROCF_CODE_PROC);");
+Task<List<string>> DomainesV3(string cs) => Textes(cs, "SELECT CONCAT(UPPER(Code), '|', Domaine, '|', CategorieGed) FROM soc.Fonction WHERE TypeV2 <> 'V3' ORDER BY UPPER(Code);");
 Task<List<string>> FonctionsSansDomaine(string cs) => Textes(cs, "SELECT CONCAT(Code, '|', Libelle, '|', TypeV2, '|', Comptabilite, '|', ReserveAmitel, '|', ReserveAdministrateur) FROM soc.Fonction ORDER BY Code;");
 async Task Executer(string cs, string sql)
 {
@@ -154,25 +155,25 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
     Exiger(bilan is { Comptes: 8, Services: 2, Roles: 6, Fonctions: 10, RolesAttribues: 10 },
         $"reprise du jeu V2 : 8 comptes, 2 services, 6 roles, 10 fonctions, 10 roles attribues ({bilan})");
 
-    // ---------------- SOC-024 : le domaine entier des fonctions, sur une base neuve puis sur une base deja reprise --------
+    // ---------------- SOC-024, SOC-025 : le domaine et la categorie des fonctions, sur une base neuve puis sur une base deja reprise --------
     var domainesV2 = await DomainesV2(v2.Connexion);
     var domainesNeuve = await DomainesV3(v3.Connexion);
-    Exiger(domainesNeuve.SequenceEqual(domainesV2) && domainesV2.Contains("DEUXDOM|6") && domainesV2.Contains("SANSDOM|")
+    Exiger(domainesNeuve.SequenceEqual(domainesV2) && domainesV2.Contains("DEUXDOM|6|DEPOT_ACTES") && domainesV2.Contains("SANSDOM||")
            && (await FonctionsSansDomaine(v3.Connexion)).Contains("deuxdom|Deja la|DLL|0|0|0"),
-        $"SOC-024 : a la reprise, chaque fonction a le domaine de la V2, vide s'il y est vide, meme celle qui etait deja dans la V3 et garde son libelle ({string.Join(", ", domainesNeuve)})");
-    // L'etat d'une base reprise avant la migration : la colonne est la, vide. Un libelle y a change depuis.
-    await Executer(v3.Connexion, "UPDATE soc.Fonction SET Domaine = NULL; UPDATE soc.Fonction SET Libelle = 'Change dans la V3' WHERE Code = 'SANSDOM';");
+        $"SOC-024, SOC-025 : a la reprise, chaque fonction a le domaine et la categorie de la V2, vides s'ils y sont vides, meme celle qui etait deja dans la V3 et garde son libelle ({string.Join(", ", domainesNeuve)})");
+    // L'etat d'une base reprise avant ces migrations : les colonnes sont la, vides. Un libelle y a change depuis.
+    await Executer(v3.Connexion, "UPDATE soc.Fonction SET Domaine = NULL, CategorieGed = NULL; UPDATE soc.Fonction SET Libelle = 'Change dans la V3' WHERE Code = 'SANSDOM';");
     var (fonctionsAvant, lignesAvant) = (await FonctionsSansDomaine(v3.Connexion), await LignesDe(v3.Connexion));
-    var completees = await RepriseDroits.CompleterDomainesAsync(v2.Connexion, v3.Connexion);
+    var completees = await RepriseDroits.CompleterFonctionsAsync(v2.Connexion, v3.Connexion);
     var (fonctionsApres, lignesApres) = (await FonctionsSansDomaine(v3.Connexion), await LignesDe(v3.Connexion));
     var domainesCompletes = await DomainesV3(v3.Connexion);
-    var denouveau = await RepriseDroits.CompleterDomainesAsync(v2.Connexion, v3.Connexion);
+    var denouveau = await RepriseDroits.CompleterFonctionsAsync(v2.Connexion, v3.Connexion);
     Exiger(domainesCompletes.SequenceEqual(domainesV2) && completees == 9 && denouveau == 0 && lignesApres == lignesAvant && fonctionsApres.SequenceEqual(fonctionsAvant)
            && fonctionsApres.Contains("SANSDOM|Change dans la V3|DLL|0|0|0"),
-        $"SOC-024 : une base deja reprise recoit le domaine de ses fonctions, et rien d'autre n'y change ; un second passage n'ecrit rien ({completees}, puis {denouveau})");
+        $"SOC-024, SOC-025 : une base deja reprise recoit le domaine et la categorie de ses fonctions, et rien d'autre n'y change ; un second passage n'ecrit rien ({completees}, puis {denouveau})");
     Exiger(await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction WHERE TypeV2 = 'V3'") > 0
-           && await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction WHERE TypeV2 = 'V3' AND Domaine IS NOT NULL") == 0,
-        "SOC-024 : une fonction neuve de la V3 n'a pas de domaine");
+           && await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction WHERE TypeV2 = 'V3' AND (Domaine IS NOT NULL OR CategorieGed IS NOT NULL)") == 0,
+        "SOC-024, SOC-025 : une fonction neuve de la V3 n'a ni domaine ni categorie");
 
     // ---------------- SOC-004 CA08 : services et rattachements repris a l'identique -------------------
     var services = new List<string>();
@@ -626,8 +627,9 @@ if (oracle is not null)
     var duree = DateTime.UtcNow - debut;
     Console.WriteLine($"       reprise de {nomV2} : {bilan} en {duree.TotalSeconds:0.0} s");
     var (domainesV2, domainesV3) = (await DomainesV2(csV2), await DomainesV3(rig.Connexion));
-    Exiger(domainesV2.Count > 500 && domainesV3.SequenceEqual(domainesV2) && domainesV2.Any(d => d.EndsWith("|2", StringComparison.Ordinal)) && domainesV2.Any(d => d.EndsWith("|20", StringComparison.Ordinal)),
-        $"SOC-024 : {nomV2} repris -- les {domainesV2.Count} fonctions ont leur domaine de la V2 ({domainesV2.Except(domainesV3).Count()} ecart)");
+    Exiger(domainesV2.Count > 500 && domainesV3.SequenceEqual(domainesV2) && domainesV2.Any(d => d.Contains("|2|", StringComparison.Ordinal)) && domainesV2.Any(d => d.Contains("|20|", StringComparison.Ordinal))
+           && domainesV2.Any(d => d.EndsWith("|DEPOT_COMPTES_ANNUELS", StringComparison.Ordinal)),
+        $"SOC-024, SOC-025 : {nomV2} repris -- les {domainesV2.Count} fonctions ont leur domaine et leur categorie de la V2 ({domainesV2.Except(domainesV3).Count()} ecart)");
 
     var idsV3 = new Dictionary<int, int>();
     var comparaisons = 0;

@@ -4,19 +4,26 @@
 // autre ecran ; PLUSIEURS documents peuvent l'etre en meme temps, un rappel
 // liste les fenetres ouvertes.
 
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { ApercuKbis } from '../composants/ApercuKbis'
+import { AvisGreffe } from '../composants/AvisGreffe'
+import { ExtraitNational } from '../composants/ExtraitNational'
 import type { ApercuColonneVue, GestePlan } from './types'
 
+/** Un geste grisé le dit dans son info-bulle, à la place de son nom. */
+const geste = (nom: string, refus: string | null | undefined) => ({ title: refus ?? nom, disabled: !!refus })
+
 export function Apercu({ colonne, plan }: { colonne: ApercuColonneVue, plan: GestePlan }) {
-  const a = colonne.apercu
+  const [feuilles, compter] = useState(0)   // celles de l'extrait d'un vrai dossier, connues une fois dessine
+  const a = colonne.apercu?.kbis?.national ? { ...colonne.apercu, pages: feuilles } : colonne.apercu
+  const refus = a?.refus
   return (
     <div className="rig-vged__guide rig-vged__apercu">
       {colonne.detachees > 0 && (
         <div className="rig-guide__entete rig-vged__detachees">
           <div>
             <div className="rig-kicker">Documents sortis</div>{' '}
-            <div className="rig-guide__source">{colonne.detachees}{' fenetre(s) ouverte(s) — chacune revient toujours a la meme place.'}</div>
+            <div className="rig-guide__source">{colonne.detachees}{' fenêtre(s) ouverte(s) — chacune revient toujours à la même place.'}</div>
           </div>{' '}
           <button className="rig-bouton" onClick={() => plan('rattacher')}>Tout rattacher</button>
         </div>
@@ -25,43 +32,48 @@ export function Apercu({ colonne, plan }: { colonne: ApercuColonneVue, plan: Ges
         <div className="rig-apercu">
           <div className="rig-apercu__entete">
             <div>
-              <div className="rig-kicker">{a.extension}{' · '}{a.pages}{' page(s) · '}{a.date}</div>{' '}
+              {/* Une pièce du greffe dont la base n'a pas compté les pages n'en annonce pas zéro. */}
+              <div className="rig-kicker">{a.extension}{a.pages > 0 && <>{' · '}{a.pages}{' page(s)'}</>}{a.date && <>{' · '}{a.date}</>}</div>{' '}
               <div className="rig-apercu__titre" title={a.libelle}>{a.libelle}</div>
+              {a.origine && <div className="rig-guide__source">{a.origine}</div>}
             </div>{' '}
             <div className="rig-apercu__actions">
               {/* Icones + info-bulle (demande du 15/09/2026 : les libelles en
                   toutes lettres etaient juges laids). */}
-              <button className="rig-bouton rig-bouton--icone rig-bouton--fort" title="Imprimer" aria-label="Imprimer" onClick={() => plan('imprimer')}>
+              <button className="rig-bouton rig-bouton--icone rig-bouton--fort" {...geste('Imprimer', refus?.imprimer)} aria-label="Imprimer" onClick={() => plan('imprimer')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><rect x="7" y="14" width="10" height="7"></rect></svg>
               </button>{' '}
               {/* Un courrier ecrit pour l'affaire n'a aucun formulaire a ouvrir : pas de « Editer ». */}
               {a.editable && (
                 <>
-                  <button className="rig-bouton rig-bouton--icone" title="Editer" aria-label="Editer" onClick={() => plan('editer')}>
+                  <button className="rig-bouton rig-bouton--icone" title="Éditer" aria-label="Éditer" onClick={() => plan('editer')}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>
                   </button>{' '}
                 </>
               )}
-              <button className="rig-bouton rig-bouton--icone" title="Detacher dans une fenetre" aria-label="Detacher" onClick={() => plan('detacher')}>
+              <button className="rig-bouton rig-bouton--icone" {...geste('Détacher dans une fenêtre', refus?.detacher)} aria-label="Détacher" onClick={() => plan('detacher')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-9 9"></path><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"></path></svg>
               </button>{' '}
-              <button className="rig-bouton rig-bouton--icone" title="Sauvegarder" aria-label="Sauvegarder" onClick={() => plan('sauvegarder')}>
+              <button className="rig-bouton rig-bouton--icone" {...geste('Sauvegarder', refus?.sauvegarder)} aria-label="Sauvegarder" onClick={() => plan('sauvegarder')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l4 4v13a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z"></path><path d="M8 3v5h7V3"></path><rect x="7" y="13" width="10" height="8"></rect></svg>
               </button>{' '}
-              <button className="rig-bouton rig-bouton--icone" title="Envoyer par mail" aria-label="Envoyer par mail" onClick={() => plan('envoiMail')}>
+              <button className="rig-bouton rig-bouton--icone" {...geste('Envoyer par mail', refus?.envoiMail)} aria-label="Envoyer par mail" onClick={() => plan('envoiMail')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14"></path><path d="M21 3l-7 18-4-7-7-4z"></path></svg>
               </button>{' '}
-              <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'apercu" aria-label="Fermer" onClick={() => plan('fermerApercu')}>
+              <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'aperçu" aria-label="Fermer" onClick={() => plan('fermerApercu')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
               </button>
             </div>
           </div>
           {a.message.length > 0 && <div className="rig-apercu__message">{a.message}</div>}
           <div className={'rig-apercu__pages ' + (a.pdf ? 'rig-apercu__pages--pdf' : '')}>
+            {a.document && <AvisGreffe avis={a.document} agir={() => plan('documentOuvrir')} />}
             {a.pdf
               // La cle force un nouveau chargement : le lecteur PDF ne suit pas un simple
               // changement de #page sur un cadre deja ouvert.
               ? <iframe key={a.fichier + '#' + a.page} className="rig-apercu__pdf" src={a.fichier + '#page=' + a.page + '&view=FitH'} title={a.libelle}></iframe>
+              : a.kbis?.national
+                ? <ExtraitNational vue={a.kbis} national={a.kbis.national} compter={compter} />
               : a.kbis
                 ? (
                   <div className="rig-apercu__feuille rig-apercu__feuille--kbis">

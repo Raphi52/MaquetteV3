@@ -124,7 +124,7 @@ describe('ClasseurArbre : les intercalaires', () => {
     const hors = container.querySelector('section.rig-int--hors')!
     expect(hors.querySelector('.rig-int__onglet .rig-arbre__texte')!.textContent).toBe('Dossier RCS')
     expect(hors.querySelector('.rig-int__n')!.textContent).toBe('1')
-    expect(hors.querySelector('.rig-int__n')!.getAttribute('title')).toBe('1 piece')
+    expect(hors.querySelector('.rig-int__n')!.getAttribute('title')).toBe('1 pièce')
     expect(hors.querySelector('.rig-int__date')!.textContent).toBe('hors rubrique')
     expect(hors.querySelector('.rig-int__tete')!.getAttribute('role')).toBeNull()
     expect(textes(hors, '.rig-arbre__ligne .rig-arbre__texte')).toEqual(['Kbis a jour', 'Informations du dossier'])
@@ -142,7 +142,7 @@ describe('ClasseurArbre : les intercalaires', () => {
     expect([...pj.querySelector('.rig-int__onglet')!.children].map((e) => e.className))
       .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-int__n', 'rig-arbre__chevron'])
     expect(pj.querySelector('.rig-int__n')!.textContent).toBe('4')
-    expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('4 pieces')
+    expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('4 pièces')
     expect(pj.querySelector('.rig-int__date')!.textContent).toBe('15/09/2026')
     const tete = pj.querySelector('.rig-int__tete')!
     expect(tete.getAttribute('aria-expanded')).toBe('false')
@@ -157,7 +157,7 @@ describe('ClasseurArbre : les intercalaires', () => {
     const { container } = rendre(d)
     const pj = cartes(container).find((c) => c.getAttribute('aria-label') === 'Pieces jointes')!
     expect(pj.querySelector('.rig-int__n')!.textContent).toBe('0')
-    expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('aucune piece')
+    expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('aucune pièce')
     expect(pj.querySelector('.rig-int__date')).toBeNull()
   })
 

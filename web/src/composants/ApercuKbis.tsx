@@ -16,6 +16,10 @@
 export interface LigneKbisVue {
   titre: string
   libelle: string
+  /** « », « seul », « suite », « filet » ou « saut » : l'extrait d'un vrai dossier (ExtraitNational.tsx). */
+  genre?: string
+  gras?: boolean
+  retrait?: boolean
 }
 
 /** Une section, avec ses seules lignes renseignees (SectionKbisVue). */
@@ -34,15 +38,16 @@ export interface VueKbis {
   villeRcs: string
   horodatage: string
   numero: string
-  /** Les libelles de la feuille nationale, pour l'extrait d'un vrai dossier ; absent sur la demonstration. */
+  /** L'en-tete de l'extrait d'un vrai dossier, que dessine ExtraitNational.tsx ; absent sur la demonstration et l'edition interne. */
   national?: EnTeteNationalVue | null
 }
 
 /** L'en-tete au registre qui tient le dossier (EnTeteNationalVue). */
 export interface EnTeteNationalVue {
   titre: string
-  registre: string
   sigle: string
+  /** La mention « Extrait Kbis » : le registre du commerce seul la porte. */
+  kbis: boolean
 }
 
 export interface ProprietesApercuKbis {
@@ -50,24 +55,23 @@ export interface ProprietesApercuKbis {
 }
 
 export function ApercuKbis({ vue }: ProprietesApercuKbis) {
-  const n = vue.national
   return (
     <div className="rig-kbis">
       <div className="rig-kbis__entete">
         <div className="rig-kbis__greffe-libelle">{vue.greffeLibelle}</div>
         {' '}
-        <div className="rig-kbis__greffe-libelle">{n?.registre ?? 'Registre du Commerce et des Societes'}</div>
+        <div className="rig-kbis__greffe-libelle">{'Registre du Commerce et des Societes'}</div>
         {vue.greffeAdresse.length > 0 && (
           <div>{vue.greffeAdresse}</div>
         )}
-        <div className="rig-kbis__gestion">{n ? 'Numéro de gestion ' : 'Numero de gestion '}{vue.gestion}</div>
+        <div className="rig-kbis__gestion">Numero de gestion {vue.gestion}</div>
       </div>
       {' '}
       <div className="rig-kbis__kbis">Extrait Kbis</div>
       {' '}
-      <div className="rig-kbis__titre">{n?.titre ?? "EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES"}</div>
+      <div className="rig-kbis__titre">EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES</div>
       {' '}
-      <div className="rig-kbis__fraicheur">{n ? 'à jour au ' : 'a jour au '}{vue.fraicheur}</div>
+      <div className="rig-kbis__fraicheur">a jour au {vue.fraicheur}</div>
       {' '}
       <table className="rig-kbis__corps">
         <colgroup><col className="rig-kbis__col-titre" /><col /></colgroup>
@@ -97,7 +101,7 @@ export function ApercuKbis({ vue }: ProprietesApercuKbis) {
       </div>
       {' '}
       <div className="rig-kbis__pied">
-        <span>{(n?.sigle ?? 'R.C.S.') + ' '}{vue.villeRcs} - {vue.horodatage}&nbsp;&nbsp;&nbsp;&nbsp;{vue.numero}</span>
+        <span>R.C.S. {vue.villeRcs} - {vue.horodatage}&nbsp;&nbsp;&nbsp;&nbsp;{vue.numero}</span>
         {' '}
         <span>page 1/1</span>
       </div>

@@ -400,6 +400,8 @@ export interface DossierVue {
   scellement?: ScellementVue | null
   /** Un dossier du greffe : ou en est la lecture de ses informations ; absent sur la demonstration. */
   avis?: AvisDossierVue | null
+  /** Un dossier du greffe dont les pieces se lisent encore, ou n'ont pas pu l'etre. */
+  avisPieces?: AvisDossierVue | null
 }
 /** Prochain dossier non valide pret a monter de la pile apres scellement. */
 export interface DossierSuivantVue {
@@ -714,6 +716,28 @@ export interface ApercuVue {
   feuilles: FeuilleApercuVue[]
   /** « Editer » ouvre le formulaire de la piece ; faux pour un courrier ecrit pour l'affaire, qui n'en a aucun. */
   editable: boolean
+  /** Une piece du greffe : ce qui la situe (son depot, sa formalite, le destinataire d'une edition) ; vide sur la demonstration. */
+  origine?: string
+  /** Une piece du greffe dont le fichier ne s'affiche pas : ce qui se dit a sa place. */
+  document?: DocumentPiece | null
+  /** Les gestes grises, avec leur raison ; null sur la demonstration. */
+  refus?: RefusGestesVue | null
+}
+/** Ou en est le document d'une piece du greffe (Metier/DocumentPartage.cs, DocumentPiece). */
+export interface DocumentPiece {
+  etat: 'lecture' | 'affiche' | 'externe' | 'web' | 'absent' | 'panne'
+  titre: string
+  texte: string
+  adresse: string
+  /** Le geste « documentOuvrir » : l'ouvrir dans son logiciel ou sur son site, ou le relire. */
+  bouton: string | null
+}
+/** Pourquoi un geste sur le document est grise ; null : il agit. */
+export interface RefusGestesVue {
+  imprimer: string | null
+  detacher: string | null
+  sauvegarder: string | null
+  envoiMail: string | null
 }
 export interface FeuilleApercuVue { numero: number, total: number, texte: string, valeurs: ValeurApercuVue[] | null }
 export interface ValeurApercuVue { libelle: string, valeur: string }
@@ -752,4 +776,6 @@ export interface MenuNoeudVue {
   /** Ce que « Copier » met dans le presse-papiers : le numero d'un dossier numerote, sinon le libelle. */
   copie: string
   copieNumero: boolean
+  /** Les gestes grises sur cet element d'un dossier du greffe, avec leur raison ; null sur la demonstration. */
+  refus?: RefusGestesVue | null
 }

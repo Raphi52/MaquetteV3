@@ -748,6 +748,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (!n.EstPiece) return;
         OuvrirDepuisHistorique(n);
         if (!ReferenceEquals(ApercuNoeud, n)) OuvrirApercu(n);
+        // Un document du greffe en cours de lecture sort quand il arrive.
+        if (DetacherQuandLu(n)) return;
         DetacherDocument();
     }
 
@@ -759,7 +761,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var numero = n.EstPiece || n.EstFiche ? null : AccesGed.NumeroDe(libelle);
         return new MenuNoeudVue(libelle, MenuX, MenuY, n.EstPiece,
                                 n.EstPiece || n.EstFiche ? 0 : PiecesDe(n).Count,
-                                numero ?? libelle, numero is not null);
+                                numero ?? libelle, numero is not null) { Refus = RefusDuGreffe(n) };
     }
 
     /// <summary>La date d'un element cree dans l'arbre : celle du jeu sur la demonstration, le jour meme sur un dossier du greffe.</summary>
@@ -804,6 +806,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         SuivreEtape(EtapeDuNoeud(n));
         // Son PDF s'ouvre en page 1 (la page « Recherche » la change ensuite).
         ApercuPage = 1;
+        LireLeDocument(n);
         PublierDocument();
     }
 
@@ -908,7 +911,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// </summary>
     private void DetacherDocument()
     {
-        if (ApercuNoeud is null) return;
+        if (ApercuNoeud is null || DetachementRefuse()) return;
         // Le rang libre se prend sur TOUTES les fenetres de document ouvertes (celles d'un autre onglet sorti,
         // un document recu du serveur, SOC-013) : sur les seules siennes, deux fenetres liraient le meme emplacement.
         var rang = Partage!.RangLibre(FenetreDocument.RangsOuverts());
@@ -917,6 +920,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // Demande du 03/12/2026 : la fenetre sortie porte sur le cote la liste des pieces du
         // dossier, pour passer d'un document a l'autre sans revenir a la fenetre principale.
         Partage!.PoserSommaire(rang, SommaireDocuments(), n => ValeursDocument(n));
+        if (Reel(DossierOuvert?.Numero) is { } reel) Partage!.Emplacement(rang).PoserDocuments(n => DocumentDuGreffe(reel.Greffe, n), n => LireLeDocument(n));
         var fenetre = new FenetreDocument(rang);
         fenetre.Closed += (_, _) =>
         {
@@ -1012,7 +1016,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     private void Sauvegarder()
     {
-        if (GesteNonBranche("Enregistrer")) return;
+        if (EnregistrerLeDocument() || GesteNonBranche("Enregistrer")) return;
         ApercuMessage = $"Enregistre sous {ApercuNoeud?.Libelle}.{ApercuNoeud?.Extension.ToLowerInvariant()}.";
     }
 
@@ -1617,7 +1621,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         // Une affaire purement judiciaire n ouvre QUE la branche Judiciaire :
         // v2 n ajoute « Dossier RCS » que si l affaire a un dossier RCS.
-        Arbre = Reel(d.Numero) is { } reel ? ArbreDuGreffe(reel)
+        Arbre = Reel(d.Numero) is { } reel ? AvecSesPieces(reel, ArbreDuGreffe(reel))
             : ArbreDemo.Racine(d.Numero, d.Objet, d.Siren, avecDossierRcs: !d.SansDossierRcs);
 
         // L'arbre est reconstruit a neuf : on y repose ce que l'utilisateur

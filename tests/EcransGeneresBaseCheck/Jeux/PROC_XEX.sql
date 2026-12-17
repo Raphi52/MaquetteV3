@@ -9,7 +9,8 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD 
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
 SET IDENTITY_INSERT rec.Entreprise ON;
 INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2300601, '523006010', '', N'KBIS INTERNE ALPHA SARL', 'C', 0), (2300602, '523006020', '', N'KBIS INTERNE BETA SAS', 'C', 0);
+    (2300601, '523006010', '', N'KBIS INTERNE ALPHA SARL', 'C', 0), (2300602, '523006020', '', N'KBIS INTERNE BETA SAS', 'C', 0),
+    (2300603, '523006030', '', N'KBIS INTERNE Gamma', 'C', 0);
 SET IDENTITY_INSERT rec.Entreprise OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
@@ -19,7 +20,9 @@ INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, Dat
     (2300601, 2300601, 'B1', '2013B60001', '523006010', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
     -- ECARTE de la liste a l'ouverture : aucun Kbis interne -- jumeau retenu 2300601 ; retrouve par son numero ; radie, admis par la
     -- V2 (MetierTestEntiteRadiee = false)
-    (2300602, 2300602, 'B1', '2013B60002', '523006020', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, '20200630');
+    (2300602, 2300602, 'B1', '2013B60002', '523006020', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, '20200630'),
+    -- ECARTE de la liste a l'ouverture, comme 2300602 ; le dossier d'une personne physique (INSCRIT_PP, sans INSCRIT_PM)
+    (2300603, 2300603, 'A1', '2013A60003', '523006030', '20130101', 'C', 0, 0, '20130101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_DSRCS, DMND_DATE_CREATION,
@@ -30,6 +33,13 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_
 -- L'EXTRAIT KBIS de 2300601 (LecteurKbisInterne, section « Extrait Kbis » de la fiche ; l'ecran la dessine par Pont/ApercuKbisDossier.cs).
 -- Les tables de RIG v2 que l'extrait lit, aux types de RIG_DEV (lus le 27/11/2026), creees ou completees si un autre jeu ne l'a pas fait ;
 -- les lignes passent par sp_executesql (colonnes ajoutees dans ce meme lot). 2300602 n'a rien : sa designation, le reste vide (jumeau).
+-- L'inscrit personne physique : la definition de PROC_IMMATPP.sql, qui joue avant celui-ci ou apres.
+IF OBJECT_ID(N'v2.INSCRIT_PP') IS NULL
+    CREATE TABLE v2.INSCRIT_PP (INSPP_ID_INSPP int NOT NULL PRIMARY KEY, INSPP_ID_DSRCS int NULL, INSPP_ID_ADRBS int NULL, INSPP_CIVILITE varchar(7) NOT NULL,
+        INSPP_PATRONYME varchar(70) NOT NULL, INSPP_PRENOMS_ETAT_CIVIL varchar(70) NOT NULL, INSPP_NOM_USAGE varchar(70) NULL, INSPP_PRENOM_USAGE varchar(70) NULL,
+        INSPP_NOM_COMMERCIAL varchar(512) NULL, INSPP_DATE_NAISSANCE datetime NULL, INSPP_LIEU_NAISSANCE varchar(50) NULL, INSPP_DEPARTEMENT_NAISS varchar(3) NULL,
+        INSPP_PAYS varchar(3) NULL, INSPP_NATIONALITE varchar(15) NULL, INSPP_CONJOINT_COLLABO bit NOT NULL, INSPP_ETAT_INFO varchar(1) NOT NULL,
+        INSPP_CESS_DECES bit NULL, INSPP_TUTELLE bit NOT NULL, INSPP_CURATELLE bit NOT NULL, INSPP_CONJOINT_SALARIE bit NOT NULL, INSPP_FORAIN bit NOT NULL);
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_STATUT') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_STATUT varchar(max) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL;
 IF OBJECT_ID(N'v2.FORME_JURIDIQUE_UTI') IS NULL
@@ -72,6 +82,10 @@ INSERT INTO v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR, R_ORIGINEFON_LIBELLE_ECRAN) V
 INSERT INTO v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR, R_MODEEXPLOI_LIBELLE_ECRAN) VALUES (''L13E'', N''Exploitation directe'');
 INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECRAN, R_FONCTIONDI_REP_LEGAL) VALUES
     (''L13P'', N''Président'', 1), (''L13G'', N''Gérant'', 1);
+-- 2300603, personne physique ; 2300601 en a une aussi, que sa personne morale efface (jumeau)
+INSERT INTO v2.INSCRIT_PP (INSPP_ID_INSPP, INSPP_ID_DSRCS, INSPP_CIVILITE, INSPP_PATRONYME, INSPP_PRENOMS_ETAT_CIVIL, INSPP_CONJOINT_COLLABO, INSPP_ETAT_INFO, INSPP_TUTELLE,
+    INSPP_CURATELLE, INSPP_CONJOINT_SALARIE, INSPP_FORAIN) VALUES
+    (2300623, 2300603, ''MME'', ''KBIS INTERNE'', ''Gamma'', 0, ''C'', 0, 0, 0, 0), (2300624, 2300601, ''MR'', ''ANCIEN'', ''Exploitant'', 0, ''C'', 0, 0, 0, 0);
 SET IDENTITY_INSERT v2.INSCRIT_PM ON;
 -- la plus recente inscription PM (2300621) -- jumeau ecarte 2300620, plus ancienne
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_INSPM, INSPM_ID_DSRCS, INSPM_DENOMINATION_STATUT, INSPM_FORME_JURIDIQUE_UTI) VALUES

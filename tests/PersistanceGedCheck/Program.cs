@@ -173,6 +173,8 @@ Exiger(image is { Libelle: "Carte d'identite", Extension: "PNG", Pages: 1 } && A
 Exiger(AccesGed.NumeroDe("Depot n A2024/038654") == "A2024/038654"
        && AccesGed.NumeroDe("Instance n 2022J00114 - AMIENS BILLARDS / SCI DU PARC") == "2022J00114"
        && AccesGed.NumeroDe("Formalite n J00092709138") == "J00092709138"
+       // Les libelles de la base d'un greffe collent le numero au signe.
+       && AccesGed.NumeroDe("Actes du dépôt n°A2024/038654") == "A2024/038654"
        && AccesGed.NumeroDe("Pieces jointes") is null && AccesGed.NumeroDe("Jonctions et disjonctions") is null,
     "le numero d'un dossier numerote se lit dans son libelle ; un dossier sans numero n'en a pas");
 
@@ -263,6 +265,21 @@ Exiger(Greffes.Trouver("8001 - AMIENS").Ville == "AMIENS", "le code greffe saisi
 Exiger(Greffes.Trouver("7501 - PARIS").Libelle.Contains("Paris"), "un autre greffe change l'entete");
 Exiger(Greffes.Trouver("").Code == Greffes.Defaut.Code, "sans saisie, l'entete garde le greffe par defaut");
 Exiger(Greffes.Choix.Length == Greffes.Tous.Length, "le formulaire propose tous les greffes");
+
+// ---------- Un dossier du greffe : ce que l'agent a fait suit la piece, par son identite (NoeudGed.Cle, plan-000b8029 lot 5) ----------
+NoeudGed PieceLue(int id, string libelle = "Procès-verbal") => new(libelle, "piece", "01/03/2026", 2, "PDF", "", "", []) { Cle = $"acte-{id}" };
+NoeudGed ArbreLu(params NoeudGed[] pieces) => new("2022B00004 ZEIT", "dossier", "", 0, "", "", "", [new NoeudGed("Dépôts d'actes", "dossier", "", 0, "", "", "", pieces)]);
+var lu1 = ArbreLu(PieceLue(1), PieceLue(2), PieceLue(3));
+var (ajoutsLus, masquesLus, libellesLus) = (AccesGed.NouveauxAjouts(), AccesGed.NouveauxMasques(), AccesGed.NouveauxLibelles());
+masquesLus.Add(lu1.Enfants[0].Enfants[1]);
+libellesLus[lu1.Enfants[0].Enfants[2]] = "PV du conseil";
+var conserve = PersistanceGed.Capturer(lu1, ajoutsLus, masquesLus, libellesLus);
+// Depuis : un acte au meme libelle depose devant, et le libelle de l'acte 2 corrige dans RIG v2.
+var lu2 = ArbreLu(PieceLue(9), PieceLue(1), PieceLue(2, "Procès-verbal d'assemblée"), PieceLue(3));
+var (ajoutsRelus, masquesRelus, libellesRelus) = (AccesGed.NouveauxAjouts(), AccesGed.NouveauxMasques(), AccesGed.NouveauxLibelles());
+PersistanceGed.Appliquer(lu2, conserve, ajoutsRelus, masquesRelus, libellesRelus);
+Exiger(masquesRelus.Select(n => n.Cle).SequenceEqual(["acte-2"]) && libellesRelus.Select(l => (l.Key.Cle, l.Value)).SequenceEqual([("acte-3", "PV du conseil")]),
+    $"dossier du greffe : le masque et le renommage suivent l'acte, ni son rang ni son libelle ({string.Join(", ", masquesRelus.Select(n => n.Cle))} ; {string.Join(", ", libellesRelus.Keys.Select(n => n.Cle))})");
 
 try { Directory.Delete(dossierTemp, true); } catch { }
 

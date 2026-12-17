@@ -389,7 +389,7 @@ try
     Exiger(Geste("Trouver un écran : le menu des opérations") is { } g1 && MenuAccueil.Moments.All(m => g1.Comment.Contains(m.Titre))
            && Geste("Lancer une recherche")?.Touche == "Entrée, F5 ou F7" && EcranCorrespondances.TouchesDeRecherche.SetEquals(["Entree", "F5", "F7"])
            && Geste("Rechercher partout")?.Touche == "Ctrl K" && page.Contains("e.key.toLowerCase() !== 'k'")
-           && Geste("Ouvrir une pièce dans sa propre fenêtre") is { } g4 && g4.Comment.Contains("« Détacher »") && apercu.Contains("aria-label=\"Detacher\"")
+           && Geste("Ouvrir une pièce dans sa propre fenêtre") is { } g4 && g4.Comment.Contains("« Détacher »") && apercu.Contains("aria-label=\"Détacher\"")
            && Geste("Fermer")?.Touche == "Échap" && clavier.Contains("e.key !== 'Escape'") && Geste("Voir les touches")?.Touche == "?"
            && Geste("Signaler un défaut")?.Touche == EcranCorrespondances.ToucheSignalement,
         $"SOC-026 CA06 : l'aide montre les gestes principaux, chacun tenu par le code de la V3 : {string.Join(" ; ", vueAide.Gestes.Select(g => $"{g.Titre} [{g.Touche ?? "souris"}]"))}");

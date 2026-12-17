@@ -138,7 +138,7 @@ internal sealed class RepriseDesComptesEtDroits : ReprisePhase1, IRepriseTransfe
 
     /// <summary>RepriseDroits ne se joue qu'une fois, sur une base V3 sans compte : une base qui en a deja n'est pas
     /// reprise une seconde fois (« deja faite »), ses correspondances et ses comptes sont seulement verifies, et ses
-    /// fonctions recoivent leur domaine s'il leur manque (SOC-024, ajoutee apres les premieres reprises).</summary>
+    /// fonctions recoivent leur domaine et leur categorie s'ils leur manquent (SOC-024, SOC-025, ajoutees apres les premieres reprises).</summary>
     public async Task<BilanRepriseTransfert> ExecuterAsync(ContexteReprise c, CancellationToken ct)
     {
         int comptes;
@@ -150,8 +150,8 @@ internal sealed class RepriseDesComptesEtDroits : ReprisePhase1, IRepriseTransfe
         string detail;
         if (comptes > 0)
         {
-            var domaines = await RepriseDroits.CompleterDomainesAsync(c.ConnexionInstantane, c.ConnexionV3, ct);
-            detail = $"{comptes} comptes deja dans la base V3, domaine ecrit sur {domaines} fonctions";
+            var fonctions = await RepriseDroits.CompleterFonctionsAsync(c.ConnexionInstantane, c.ConnexionV3, ct);
+            detail = $"{comptes} comptes deja dans la base V3, domaine et categorie ecrits sur {fonctions} fonctions";
         }
         else
         {

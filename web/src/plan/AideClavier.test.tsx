@@ -111,10 +111,10 @@ describe('L\'aide des raccourcis (« ? »)', () => {
       [...s.querySelectorAll('li')].map((l) => l.querySelector('kbd')!.textContent + ' ' + l.querySelector('span')!.textContent),
     ])
     expect(sections).toEqual([
-      ['Delivrer', ['K Kbis a jour', 'I Imprimer le Kbis', "P Imprimer l'arborescence", 'R Requisitions - commande de documents', 'W Commandes web']],
+      ['Délivrer', ['K Kbis à jour', 'I Imprimer le Kbis', "P Imprimer l'arborescence", 'R Requisitions - commande de documents', 'W Commandes web']],
       ['Enregistrer', ['D Demandes', 'B BODACC', 'O Cloture', 'A Archivage / radiation']],
       ['Facturer', ['F Factures']],
-      ['Ecrire', ['M Envoyer le dossier par mail']],
+      ['Écrire', ['M Envoyer le dossier par mail']],
       ['Suivre', ['N Copier le n°', 'S Copier le SIREN', 'V Dossiers verrouilles', 'T Teletransmissions (EDI)']],
       ['Toute la page', ['Ctrl K Rechercher partout, et agir sur ce dossier', '? Afficher ou fermer cette aide',
                          'Echap Fermer : cette aide, un menu, la liste des points, puis l affaire']],

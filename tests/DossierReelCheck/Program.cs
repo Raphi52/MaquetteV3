@@ -4,7 +4,6 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
 using RigV3Desktop;
@@ -17,9 +16,9 @@ using RigV3Desktop.Pont;
 // aucun de ses textes ne peut être un texte de la démonstration (arbre, pièces, éditions, sociétés, agents, fiches du jeu), hors la
 // liste nommée des mots du cadre (MotsDuCadre). Et les cas qui ramenaient la démonstration : numéro inconnu, affaire judiciaire, panne,
 // numéro qui est aussi celui d'une affaire de démonstration, onglet rouvert au démarrage, réponse tardive.
-// La lecture elle-même (SQL) : tests/EcransMainBaseCheck/Dossier.cs.
+// La lecture elle-même (SQL) : tests/EcransMainBaseCheck/Dossier.cs. Ses pièces : Pieces.cs.
 
-internal static class Programme
+internal static partial class Programme
 {
     private static readonly List<string> Echecs = [];
     private const string Greffe = "3801";
@@ -118,14 +117,14 @@ internal static class Programme
             $"le bandeau est celui de la base ({string.Join(" · ", zeit.Sommaire.Champs.Select(c => c.Libelle + " " + c.Valeur))})");
         var kbis = zeit.Apercu?.Apercu?.Kbis;
         Exiger(kbis is { GreffeLibelle: "Greffe du Tribunal de Commerce de Grenoble", GreffeAdresse: "Place Firmin Gautier - CS 90150 38019 GRENOBLE Cedex 1", Gestion: "2022B00004", VilleRcs: "Grenoble",
-                         National: { Registre: "Registre du Commerce et des Sociétés", Titre: "EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES" } },
+                         National: { Sigle: "R.C.S.", Kbis: true, Titre: "EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES" } },
             $"l'extrait porte le greffe du dossier, jamais Amiens ({kbis?.GreffeLibelle}, {kbis?.GreffeAdresse})");
         Exiger(Ligne(zeit, "Immatriculation au RCS, numéro") == "908 738 420 R.C.S. Grenoble" && Ligne(zeit, "Date d'immatriculation") == "03/01/2022" && Ligne(zeit, "Dénomination ou raison sociale") == "ZEIT"
-               && Ligne(zeit, "Capital social") == 1000m.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " EUR" && Ligne(zeit, "Adresse du siège") == "3 Rue Blanc Fontaine 38000 GRENOBLE"
-               && Ligne(zeit, "Qualité") == "Président" && Ligne(zeit, "Nom commercial") == "Zeit pâtisserie de saison" && Ligne(zeit, "Date de commencement d'activité") == "03/01/2022"
+               && Ligne(zeit, "Adresse du siège") == "3 Rue Blanc Fontaine 38000 Grenoble" && Ligne(zeit, "Nom, prénoms") == "DELAUNAY Andréa" && Ligne(zeit, "Nom commercial") == "Zeit pâtisserie de saison" && Ligne(zeit, "Date de commencement d'activité") == "03/01/2022"
                && Ligne(zeit, "Origine du fonds ou de l'activité") == "Création" && Ligne(zeit, "Immatriculation radiée le") == "(absente)",
-            "l'extrait : les valeurs lues, aux libellés accentués de la feuille nationale");
-        Exiger(zeit.Historique is [{ Libelle: "Kbis à jour", Origine: "Base du greffe" }] && zeit.Pieces == 1 && zeit.Apercu?.Apercu is { Editable: false, Pages: 1 },
+            "l'extrait : les rubriques du serveur, telles quelles");
+        Exiger(kbis!.Sections[1].Lignes is [{ Genre: "seul", Gras: true, Retrait: false, Libelle: "Président" }, { Genre: "", Retrait: true }, ..], "l'extrait : la mise en page de chaque ligne arrive jusqu'à l'écran");
+        Exiger(zeit.Historique is [{ Libelle: "Kbis à jour", Origine: "Base du greffe" }] && zeit.Pieces == 1 && zeit.Apercu?.Apercu is { Editable: false, Pages: 0 },
             $"l'arbre et l'historique ne montrent que l'extrait ({string.Join(", ", zeit.Historique.Select(h => h.Libelle))})");
         Exiger(zeit.Editions.Length == 0 && zeit.EditionsVide == "Aucune édition en attente" && serveur.Requetes.Count(r => r.Contains("editions-attente?numero=2022B00004&siren=908738420")) == 1,
             $"ses éditions sont celles de la file, lues une fois par son numéro et son SIREN (« {zeit.EditionsVide} »)");
@@ -154,10 +153,17 @@ internal static class Programme
                == ("Personne physique", "Monsieur", "9 Rue Aimé Requet 38000 GRENOBLE", "Personne Physique", "28/10/2026"),
             $"personne physique : son nom, sa civilité, son établissement ({string.Join(" · ", lais.Sommaire.Champs.Select(c => c.Libelle + " " + c.Valeur))})");
         Exiger(lais.Apercu?.Apercu?.Kbis?.Sections[0].Titre == "IDENTIFICATION DE LA PERSONNE PHYSIQUE" && Ligne(lais, "Nom, prénoms") == "ZEGHOUBI Lais"
-               && Ligne(lais, "Date et lieu de naissance") == "le 29/06/2008 à GRENOBLE (38)" && Ligne(lais, "Domicile personnel") == "9 Rue Aimé Requet 38000 GRENOBLE"
+               && Ligne(lais, "Date et lieu de naissance") == "Le 29/06/2008 à Grenoble (38)" && Ligne(lais, "Domicile personnel") == "9 Rue Aimé Requet 38000 Grenoble"
                && Ligne(lais, "Dénomination ou raison sociale") == "(absente)" && Ligne(lais, "Capital social") == "(absente)" && Ligne(lais, "Activité(s) exercée(s)").StartsWith("Activité de livraison", StringComparison.Ordinal),
             "son extrait : une personne physique, ni dénomination ni capital, l'activité de son établissement");
         RienDeLaDemonstration(lais, "2026A00932 ZEGHOUBI");
+
+        // ---- 3 bis. TREIZE DIRIGEANTS (2014B01417, comme GRENOBLE FOOT 38) : tous nommés, dans l'ordre, à l'écran comme dans le texte de la fenêtre détachée.
+        Ouvrir(plan, "2014B01417");
+        var foot = D(plan);
+        var nommes = foot.Apercu!.Apercu!.Kbis!.Sections.Single(s => s.Titre.StartsWith("GESTION", StringComparison.Ordinal)).Lignes.Where(l => l.Titre is "Nom, prénoms" or "Dénomination").Select(l => l.Libelle).ToArray();
+        Exiger(nommes.SequenceEqual(Treize), $"treize dirigeants nommés, dans l'ordre du serveur ({string.Join(", ", nommes)})");
+        RienDeLaDemonstration(foot, "2014B01417, treize dirigeants");
 
         // ---- 4. RADIÉ, et un siège immatriculé ailleurs dans un greffe que la base ne décrit pas.
         Ouvrir(plan, "2001B01015");
@@ -261,6 +267,7 @@ internal static class Programme
 
         foreach (var s in new[] { sans, plan, demain }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
         AffairesOuvertes.Oublier();
+        JouerLesPieces(interdits);
     }
 
     // ================= Le relevé des textes =================
@@ -308,6 +315,9 @@ internal static class Programme
 
     // ================= Le faux serveur =================
 
+    /// <summary>Cinq personnes et huit sociétés, dont deux qui reviennent à deux titres, comme au dossier 2014B01417 ; noms inventés.</summary>
+    private static readonly string[] Treize = ["ROUSSET Paul", "FABRE Luc", "ROUSSET Paul", "ASSOCIATION", "SODEBANC", "YBANC", "STEBANC", "GOBANC", "PROXIBANC", "INVESTBANC", "FABRE Luc", "TISSOT Jean", "AUDITBANC"];
+
     /// <summary>La route du dossier et celle de ses éditions en attente, aux contrats du vrai serveur. 2022B00004, 2026A00932 et 2001B01015 sont
     /// ceux de la copie de RIG_DEV (lus le 17/12/2026) ; les autres sont nommés ci-dessous.</summary>
     private sealed class FauxServeur : HttpMessageHandler
@@ -332,27 +342,42 @@ internal static class Programme
                 blocs["INSCRIT_PM"] = new("INSCRIT_PM", [Ligne(20, "", ("DENOMINATION_USAGE", "ZEIT"))]);
                 blocs["DIRIGEANT"] = new("DIRIGEANT", [Ligne(30, "Président — GAY Clémentine", ("FONCTION_DIRIGEANT", "Président"), ("DATE_ENTREE", "03/01/2022")), Ligne(31, "Directeur général — ROCHE Paul (supprimé)", ("FONCTION_DIRIGEANT", "Directeur général"), ("DATE_ENTREE", ""))]);
             }
-            if (d.Complement.Physique is not null) blocs["INSCRIT_PP"] = new("INSCRIT_PP", [Ligne(40, "", ("PATRONYME", "ZEGHOUBI"), ("DATE_NAISSANCE", "29/06/2008"))]);
+            if (d.Physique) blocs["INSCRIT_PP"] = new("INSCRIT_PP", [Ligne(40, "", ("PATRONYME", "ZEGHOUBI"), ("DATE_NAISSANCE", "29/06/2008"))]);
             return new(d.Id, d.Numero, [.. blocs.Values]);
         }
 
         private static readonly GreffeLu Grenoble = new("Greffe du Tribunal de Commerce de Grenoble", "Grenoble", "Place Firmin Gautier - CS 90150 38019 GRENOBLE Cedex 1");
 
-        private static SectionFiche Kbis(params (string Libelle, string Valeur)[] champs) => new("Extrait Kbis", [.. champs.Select(c => new ChampFiche(c.Libelle, c.Valeur))]);
+        // Les lignes de la feuille nationale, comme le serveur les rend : « * » la valeur en gras, « > » en retrait, « = » entre le titre et la valeur ; sans « = », une ligne seule.
+        private static RubriqueKbisLue Rubrique(string titre, params string[] lignes) => new(titre, [.. lignes.Select(l =>
+        {
+            var (gras, retrait, texte) = (l.Contains('*'), l.Contains('>'), l.TrimStart('*', '>'));
+            return texte.Length == 0 ? new LigneKbisLue("", "", "filet") : texte.Split('=', 2) is [var t, var v] ? new LigneKbisLue(t, v, "", gras, retrait) : new LigneKbisLue("", texte, "seul", gras, retrait);
+        })]);
+
+        private const string Gestion = "GESTION, DIRECTION, ADMINISTRATION, CONTROLE, ASSOCIES OU MEMBRES", Principal = "RENSEIGNEMENTS RELATIFS A L'ACTIVITE ET A L'ETABLISSEMENT PRINCIPAL";
+        private static readonly RegistreLu Rcs = new(Grenoble, "RCS", false);
 
         private static readonly Dictionary<string, DossierLu> Dossiers = new()
         {
-            ["2022B00004"] = new(182769, "2022B00004", "908738420", "ZEIT",
-                new("Sté par actions simplifiée", "", "", "Personne Morale", "3 Rue Blanc Fontaine 38000 GRENOBLE", "", new DateTime(2022, 1, 3), null, null, new DateTime(2026, 5, 7)),
-                Kbis(("SIREN", "908 738 420"), ("Code greffe", "3801"), ("Date d'immatriculation", "2022-01-03"), ("Dénomination", "ZEIT"), ("Forme juridique", "Sté par actions simplifiée"), ("Capital", "1000.00"),
-                     ("Capital variable", ""), ("Monnaie", "EUR"), ("Adresse du siège", "3 R Blanc Fontaine 38000 GRENOBLE"), ("Qualité du dirigeant", "Président"), ("Code NAF", "1071D")),
-                new(Grenoble, "RCS", false, "Grenoble", "3 Rue Blanc Fontaine 38000 GRENOBLE", null,
-                    new("3 Rue Blanc Fontaine 38000 GRENOBLE", "Zeit pâtisserie de saison", "", "Fabrication et distribution de pâtisseries", new DateTime(2022, 1, 3), "Création", "Exploitation directe"))),
-            ["2026A00932"] = new(214710, "2026A00932", "107492001", "ZEGHOUBI Lais",
-                new("Personne Physique", "", "", "Monsieur", "9 Rue Aimé Requet 38000 GRENOBLE", "", new DateTime(2026, 10, 28), null, null, new DateTime(2026, 10, 28)),
-                Kbis(("SIREN", "107 492 001"), ("Date d'immatriculation", "2026-10-28"), ("Dénomination", "ZEGHOUBI Lais"), ("Forme juridique", "Personne Physique"), ("Code NAF", "5320Z")),
-                new(Grenoble, "RCS", false, "Grenoble", "", new("ZEGHOUBI Lais", "", "le 29/06/2008 à GRENOBLE (38)", "français", "9 Rue Aimé Requet 38000 GRENOBLE"),
-                    new("9 Rue Aimé Requet 38000 GRENOBLE", "Livreur flash", "", "Activité de livraison de repas et de courses à domicile", new DateTime(2026, 7, 20), "Création", "Exploitation directe"))),
+            ["2022B00004"] = new(182769, "2022B00004", "908738420", "ZEIT", false,
+                new("Sté par actions simplifiée", "", "", "Personne Morale", "3 Rue Blanc Fontaine 38000 GRENOBLE", "", new DateTime(2022, 1, 3), null, null, new DateTime(2026, 5, 7)), Rcs,
+                [
+                    Rubrique("IDENTIFICATION DE LA PERSONNE MORALE", "Immatriculation au RCS, numéro=908 738 420 R.C.S. Grenoble", "Date d'immatriculation=03/01/2022", "*Dénomination ou raison sociale=ZEIT",
+                             "Forme juridique=Société par actions simplifiée (Société à associé unique)", "Capital social=1 000,00 Euros", "Adresse du siège=3 Rue Blanc Fontaine 38000 Grenoble"),
+                    Rubrique(Gestion, "*Président", ">Nom, prénoms=DELAUNAY Andréa", ">Nationalité=Française"),
+                    Rubrique(Principal, "Adresse de l'établissement=3 Rue Blanc Fontaine 38000 Grenoble", "Nom commercial=Zeit pâtisserie de saison", "Activité(s) exercée(s)=Fabrication et distribution de pâtisseries",
+                             "Date de commencement d'activité=03/01/2022", "Origine du fonds ou de l'activité=Création", "Mode d'exploitation=Exploitation directe"),
+                ]),
+            ["2026A00932"] = new(214710, "2026A00932", "107492001", "ZEGHOUBI Lais", true,
+                new("Personne Physique", "", "", "Monsieur", "9 Rue Aimé Requet 38000 GRENOBLE", "", new DateTime(2026, 10, 28), null, null, new DateTime(2026, 10, 28)), Rcs,
+                [
+                    Rubrique("IDENTIFICATION DE LA PERSONNE PHYSIQUE", "Immatriculation au RCS, numéro=107 492 001 R.C.S. Grenoble", "Date d'immatriculation=28/10/2026", "*Nom, prénoms=ZEGHOUBI Lais",
+                             "Date et lieu de naissance=Le 29/06/2008 à Grenoble (38)", "Nationalité=Française", "Domicile personnel=9 Rue Aimé Requet 38000 Grenoble"),
+                    Rubrique(Principal, "Adresse de l'établissement=9 Rue Aimé Requet 38000 Grenoble", "Nom commercial=Livreur flash", "Activité(s) exercée(s)=Activité de livraison de repas et de courses à domicile"),
+                ]),
+            ["2014B01417"] = Simple("2014B01417", "518990999", "CLUB AUX TREIZE DIRIGEANTS",
+                autres: Rubrique(Gestion, [.. Treize.SelectMany((nom, i) => new[] { i == 0 ? "*Président du conseil d'administration" : "*Administrateur", (nom.Contains(' ') ? ">Nom, prénoms=" : ">Dénomination=") + nom, "" })])),
             ["2001B01015"] = Simple("2001B01015", "439000222", "A.B. COPIES - SCRIPT - SHIRT", radie: new DateTime(2025, 10, 6)),
             // Un siège hors ressort, sans aucune adresse dans la base.
             ["1997B00271"] = Simple("1997B00271", "392000111", "C & L COMMUNICATION", secondaire: true),
@@ -360,16 +385,20 @@ internal static class Programme
             ["2026B01067"] = Simple("2026B01067", "999999999", "HOMONYME DU GREFFE"),
         };
 
-        private static DossierLu Simple(string numero, string siren, string nom, DateTime? radie = null, bool secondaire = false)
-            => new(1, numero, siren, nom, new("Sarl", "", "", "Personne Morale", secondaire ? "" : "1 Rue du Banc 38000 GRENOBLE", "", new DateTime(2001, 5, 2), null, radie, null),
-                   Kbis(("SIREN", $"{siren[..3]} {siren[3..6]} {siren[6..]}"), ("Date d'immatriculation", "2001-05-02"), ("Dénomination", nom), ("Forme juridique", "Sarl")),
-                   new(Grenoble, "RCS", secondaire, secondaire ? "Lyon" : "Grenoble", "", null, null));
+        public static DossierLu? Dossier(string numero) => Dossiers.GetValueOrDefault(numero);
+
+        private static DossierLu Simple(string numero, string siren, string nom, DateTime? radie = null, bool secondaire = false, params RubriqueKbisLue[] autres)
+            => new(1, numero, siren, nom, false, new("Sarl", "", "", "Personne Morale", secondaire ? "" : "1 Rue du Banc 38000 GRENOBLE", "", new DateTime(2001, 5, 2), null, radie, null), Rcs with { Secondaire = secondaire },
+                   [Rubrique("IDENTIFICATION DE LA PERSONNE MORALE", [$"Immatriculation au RCS, numéro={siren[..3]} {siren[3..6]} {siren[6..]} R.C.S. {(secondaire ? "Lyon" : "Grenoble")}", "Date d'immatriculation=02/05/2001",
+                             .. radie is { } jour ? new[] { $"Immatriculation radiée le={jour:dd/MM/yyyy}" } : [], "*Dénomination ou raison sociale=" + nom, "Forme juridique=Société à responsabilité limitée"]), .. autres]);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
             var chemin = requete.RequestUri!.AbsolutePath;
             Requetes.Add($"{requete.Method} {chemin}{Uri.UnescapeDataString(requete.RequestUri.Query)}");
             const string Route = "/ecrans-main/3801/dossiers/";
+            // Aucune pièce dans ces dossiers : elles ont leur banc (Pieces.cs).
+            if (chemin.StartsWith(Route, StringComparison.Ordinal) && chemin.EndsWith("/pieces", StringComparison.Ordinal)) return Reponse(new PiecesDemandees([]));
             if (chemin.StartsWith(Route, StringComparison.Ordinal))
             {
                 if (Retenue is { } r) await r.Task.WaitAsync(ct);

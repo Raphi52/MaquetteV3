@@ -214,26 +214,26 @@ try
         $"un second passage impose ajoute {second?.Copie} ligne a la copie et {second?.V3} a la base V3, aucune table ne change{(change.Count == 0 ? "" : " SAUF " + string.Join(", ", change.Take(5)))} ; non impose, il n'est pas joue");
 
     // ====================================================================================================
-    // 5. Une base V3 faite avant une migration (SOC-024, la colonne du domaine des fonctions)
+    // 5. Une base V3 faite avant deux migrations (SOC-024, SOC-025 : le domaine et la categorie des fonctions)
     // ====================================================================================================
-    const string Migration = "SOC-024_domaine_fonction";
+    const string Migration = "SOC-024_domaine_fonction", Suivante = "SOC-025_categorie_ged_fonction";
     var dits = new List<string>();
     async Task<List<string>> MettreAJour() { dits.Clear(); await PreparationDonneesDev.MettreAJourAsync(copie, v3, null, migrations, dits.Add, CancellationToken.None); return [.. dits]; }
-    const string DomainesV3 = "SELECT UPPER(Code), Domaine FROM soc.Fonction WHERE TypeV2 <> 'V3' ORDER BY UPPER(Code)", DomainesCopie = "SELECT UPPER(PROCF_CODE_PROC), PROCF_DOMAINE FROM dbo.PROCESSUS_ET_FONCTIONALITE ORDER BY UPPER(PROCF_CODE_PROC)";
+    const string DomainesV3 = "SELECT UPPER(Code), Domaine, CategorieGed FROM soc.Fonction WHERE TypeV2 <> 'V3' ORDER BY UPPER(Code)", DomainesCopie = "SELECT UPPER(PROCF_CODE_PROC), PROCF_DOMAINE, PROCF_NOM_CAT_VGED FROM dbo.PROCESSUS_ET_FONCTIONALITE ORDER BY UPPER(PROCF_CODE_PROC)";
     var (complete, dejaAJour) = (await Etat(v3), await MettreAJour());
-    await Executer(v3, $"ALTER TABLE soc.Fonction DROP COLUMN Domaine; DELETE FROM rigv3.Migration WHERE Id = '{Migration}';");
+    await Executer(v3, $"ALTER TABLE soc.Fonction DROP COLUMN Domaine, CategorieGed; DELETE FROM rigv3.Migration WHERE Id IN ('{Migration}', '{Suivante}');");
     var enRetard = await Etat(v3);
     var miseAJour = await MettreAJour();
     var domaines = await Lignes(copie, DomainesCopie);
     // Une colonne ajoutee change l'empreinte de sa table : soc.Fonction se compare a son etat d'avant le retrait, les autres a juste avant.
     var apres = await Etat(v3);
     var touchees = apres.Except(enRetard).Except(complete).ToList();
-    Exiger(dejaAJour.Count == 0 && miseAJour.Count == 2 && miseAJour[0].Contains(Migration, StringComparison.Ordinal) && domaines.Count > 500 && (await Lignes(v3, DomainesV3)).SequenceEqual(domaines)
+    Exiger(dejaAJour.Count == 0 && miseAJour.Count == 2 && miseAJour[0].Contains(Migration, StringComparison.Ordinal) && miseAJour[0].Contains(Suivante, StringComparison.Ordinal) && domaines.Count > 500 && (await Lignes(v3, DomainesV3)).SequenceEqual(domaines)
            && (await Lignes(v3, Preferences)).SequenceEqual(preferences) && touchees.Count <= 1 && touchees.All(t => t.Contains("rigv3", StringComparison.OrdinalIgnoreCase)),
-        $"une base V3 sans la migration {Migration} la recoit avec le domaine de ses {domaines.Count} fonctions, les {preferences.Count} preferences intactes ({string.Join(" ; ", miseAJour)}){(touchees.Count == 0 ? "" : " ; tables changees : " + string.Join(", ", touchees))} ; a jour, rien n'est ecrit");
-    await Executer(v3, $"UPDATE rigv3.Migration SET Empreinte = REPLICATE('0', 64) WHERE Id = '{Migration}'; UPDATE soc.Fonction SET Domaine = NULL;");
+        $"une base V3 sans les migrations {Migration} et {Suivante} les recoit avec le domaine et la categorie de ses {domaines.Count} fonctions, les {preferences.Count} preferences intactes ({string.Join(" ; ", miseAJour)}){(touchees.Count == 0 ? "" : " ; tables changees : " + string.Join(", ", touchees))} ; a jour, rien n'est ecrit");
+    await Executer(v3, $"UPDATE rigv3.Migration SET Empreinte = REPLICATE('0', 64) WHERE Id = '{Migration}'; UPDATE soc.Fonction SET Domaine = NULL, CategorieGed = NULL;");
     var refusee = await MettreAJour();
-    Exiger(refusee.Count == 1 && refusee[0].StartsWith("ATTENTION", StringComparison.Ordinal) && refusee[0].Contains(Migration, StringComparison.Ordinal) && await Nombre(v3, "SELECT COUNT(*) FROM soc.Fonction WHERE Domaine IS NOT NULL") == 0,
+    Exiger(refusee.Count == 1 && refusee[0].StartsWith("ATTENTION", StringComparison.Ordinal) && refusee[0].Contains(Migration, StringComparison.Ordinal) && await Nombre(v3, "SELECT COUNT(*) FROM soc.Fonction WHERE Domaine IS NOT NULL OR CategorieGed IS NOT NULL") == 0,
         $"une migration dont le texte a change est dite, rien n'est ecrit et le jeu s'ouvre quand meme ({string.Join(" ; ", refusee)})");
 }
 finally

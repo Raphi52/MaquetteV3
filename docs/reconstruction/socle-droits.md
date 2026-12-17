@@ -69,7 +69,8 @@ ne touche pas un compte Amitel) ; `RigMetier\Admin\ExpressoMenu.cs:26-39`.
 | Couche | Fichier | Rôle |
 |---|---|---|
 | Base | `Base\migrations\SOC-002_droits.sql` | `soc.Fonction` (code sans majuscules, domaine Comptabilité), `soc.RoleFonction`, `soc.CompteFonction`, vue `soc.Droit` ; rôle `GestionDesHabilitations` |
-| Base | `Base\migrations\SOC-024_domaine_fonction.sql` | `soc.Fonction.Domaine` : le domaine entier de RIG v2 (`PROCF_DOMAINE`), que lisent les alertes 33, 251 et 252 de l'accueil ; une base déjà reprise le reçoit par `RepriseDroits.CompleterDomainesAsync` |
+| Base | `Base\migrations\SOC-024_domaine_fonction.sql` | `soc.Fonction.Domaine` : le domaine entier de RIG v2 (`PROCF_DOMAINE`), que lisent les alertes 33, 251 et 252 de l'accueil ; une base déjà reprise le reçoit par `RepriseDroits.CompleterFonctionsAsync` |
+| Base | `Base\migrations\SOC-025_categorie_ged_fonction.sql` | `soc.Fonction.CategorieGed` (`PROCF_NOM_CAT_VGED`) : la rubrique du dossier qui range les éditions de la fonction (`LecturePiecesDossier.cs`) ; reprise de la même façon |
 | Base | `Base\migrations\SOC-004_services.sql` | distribution des services (direction, distribution spécifique et automatique, heure), date de création du compte |
 | Base | `Base\migrations\SOC-005_journal.sql` | `soc.JournalDroits`, `soc.EvenementTechnique`, déclencheurs « ajout seul » |
 | Base | `Base\migrations\SOC-016_gestes.sql` | `soc.FamilleJournal` (durées), `soc.Journal`, déclencheurs, `soc.PurgerJournal`, fonction `JOURNAL_GESTES` |

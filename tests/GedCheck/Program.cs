@@ -112,9 +112,10 @@ foreach (var colonne in new[] { "Visualisation du dossier" })
 // Demande du 10/09/2026 : les colonnes « Nb pages » et « Date » de v2 avaient ete
 // RETIREES de l'arbre. REVUE le 19/11/2026 : l'utilisateur a choisi le classeur
 // « Chronologie » (/draft, conv-2009), qui range les pieces PAR DATE et montre leurs
-// pages. Ce ne sont plus des colonnes de tableau, et ces valeurs viennent du metier.
+// pages. Ce ne sont plus des colonnes de tableau, et ces valeurs viennent du metier. Depuis le 17/12/2026 (plan-000b8029, lot 5), un
+// depot ou une formalite du greffe montre aussi sa date : celle de son noeud, vide pour un dossier de la demonstration.
 Exiger(!vue.Contains("Nb pages")
-       && pontArbre.Contains("Date: noeud.EstPiece ? noeud.Date") && pontArbre.Contains("Pages: noeud.EstPiece ? noeud.Pages")
+       && pontArbre.Contains("Date: noeud.Date") && pontArbre.Contains("Pages: noeud.EstPiece ? noeud.Pages")
        && tsxArbre.Contains("rig-classeur__date") && tsxArbre.Contains("rig-classeur__pages"),
     "la date et les pages d'une piece viennent du metier et s'affichent sur sa ligne, pas en colonne « Nb pages »");
 
@@ -198,9 +199,9 @@ Exiger(Regex.IsMatch(vue, @"if \(DonneesVisible\)\s*\{\s*(if \([^)]*\) )?morceau
     "les colonnes se recalculent quand une zone se ferme");
 // Borne courte : sans elle, le motif traversait tout le fichier et trouvait
 // la METHODE DetacherDocument, bouton supprime ou non (mesure du 14/09).
-Exiger(Regex.IsMatch(balisage, @"rig-apercu__actions[\s\S]{0,3000}?aria-label=""Detacher"" onClick=\{\(\) => plan\('detacher'\)\}")
+Exiger(Regex.IsMatch(balisage, @"rig-apercu__actions[\s\S]{0,3000}?aria-label=""Détacher"" onClick=\{\(\) => plan\('detacher'\)\}")
        && codePlan.Contains("case \"detacher\": DetacherDocument(); break;"),
-    "le document porte le bouton « Detacher »");
+    "le document porte le bouton « Détacher »");
 // Demande du 15/09/2026 : detacher ferme la colonne de droite, fermer la
 // fenetre y renvoie le document.
 var corpsDetacher = Regex.Match(vue, @"private void DetacherDocument\(\)[\s\S]*?\n    \}").Value;

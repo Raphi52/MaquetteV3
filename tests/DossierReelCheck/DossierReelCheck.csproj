@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- Les vraies pieces du dossier : l'arbre, l'historique, l'apercu (plan-000b8029, lot 5). -->
+    <Compile Include="Pieces.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
   </ItemGroup>
 </Project>

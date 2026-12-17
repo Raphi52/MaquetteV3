@@ -215,16 +215,29 @@ internal sealed partial class BancInformations
         return ecarts.Count == 0 ? 0 : 1;
     }
 
-    /// <summary>L'extrait Kbis et la fiche du même dossier ne se contredisent pas : chaque valeur imprimée est celle d'une ligne de la fiche.</summary>
+    /// <summary>L'extrait Kbis et la fiche du même dossier ne se contredisent pas : chaque valeur imprimée est celle d'une ligne de la fiche. Chacun garde
+    /// ses mots, ceux de RIG v2 : l'extrait imprime « Société par actions simplifiée » et « Grenoble » (R_..._DEVELOPPE_EDIT, R_COMMUNE_COMMUNE_MIN), la
+    /// fiche montre « Sté par actions simplifiée » et « GRENOBLE » (R_..._LIBELLE_ECRAN, l'adresse saisie).</summary>
     private static async Task<List<string>> FaceAuKbisAsync(SqlConnection v3, string greffe, string numero, Dictionary<(string Table, int Ligne, string Colonne), string> fiche)
     {
         var kbis = ApercuKbisDossier.Vue((await LectureDossier.LireAsync(v3, greffe, numero, CancellationToken.None))!, greffe).Sections.SelectMany(s => s.Lignes).ToArray();
-        (string Titre, string Table, string Colonne)[] paires =
+        // Le libellé d'écran d'un code et ce que l'extrait en imprime.
+        var imprimes = new Dictionary<(string Colonne, string Ecran), string>();
+        await using (var cmd = new SqlCommand("""
+            SELECT 'FORME_JURIDIQUE_UTI', R_FORMEJURID_LIBELLE_ECRAN, R_FORMEJURID_DEVELOPPE_EDIT FROM v2.FORME_JURIDIQUE_UTI
+            UNION ALL SELECT 'NATIONALITE', R_NATIONALIT_LIBELLE_ECRAN, R_NATIONALIT_LIBELLE_1MAJ FROM v2.NATIONALITE
+            """, v3))
+        await using (var r = await cmd.ExecuteReaderAsync())
+            while (await r.ReadAsync())
+                if (!r.IsDBNull(1) && !r.IsDBNull(2)) imprimes.TryAdd((r.GetString(0), Serre(r.GetString(1))), Serre(r.GetString(2)));
+        (string Titre, string[] Tables, string Colonne)[] paires =
         [
-            ("Date d'immatriculation", "DOSSIER_RCS", "DATE_IMMAT"), ("Dénomination ou raison sociale", "INSCRIT_PM", "DENOMINATION_USAGE"), ("Forme juridique", "INSCRIT_PM", "FORME_JURIDIQUE_UTI"),
-            ("Adresse du siège", "ETABLISSEMENT", "ID_ADRBS"), ("Qualité", "DIRIGEANT", "FONCTION_DIRIGEANT"), ("Nom commercial", "ETABLISSEMENT", "NOM_COMMERCIAL"), ("Activité(s) exercée(s)", "ACTIVITE", "ACTIVITE_DECLAREE"),
-            ("Origine du fonds ou de l'activité", "ETABLISSEMENT", "ORIGINE_FONDS"), ("Mode d'exploitation", "ETABLISSEMENT", "MODE_EXPLOITATION"), ("Code NAF", "ACTIVITE", "CODE_NAF"), ("Domicile personnel", "INSCRIT_PP", "ID_ADRBS"),
-            ("Nationalité", "INSCRIT_PP", "NATIONALITE"), ("Date de commencement d'activité", "ETABLISSEMENT", "DATE_DEBUT"), ("Capital social", "CAPITAL", "MONTANT"),
+            ("Date d'immatriculation", ["DOSSIER_RCS"], "DATE_IMMAT"), ("Dénomination ou raison sociale", ["INSCRIT_PM"], "DENOMINATION_USAGE"), ("Dénomination", ["DIRIGEANT_PM", "REPRESENTANT_PM"], "DENOMINATION_USAGE"),
+            ("Nom, prénoms", ["INSCRIT_PP", "DIRIGEANT_PP", "REPRESENTANT_PM"], "PATRONYME"), ("Forme juridique", ["INSCRIT_PM", "DIRIGEANT_PM", "REPRESENTANT_PM"], "FORME_JURIDIQUE_UTI"),
+            ("Adresse du siège", ["ETABLISSEMENT"], "ID_ADRBS"), ("Adresse de l'établissement", ["ETABLISSEMENT"], "ID_ADRBS"), ("Adresse", ["DIRIGEANT", "REPRESENTANT_PM"], "ID_ADRBS"),
+            ("Domicile personnel", ["INSCRIT_PP", "DIRIGEANT", "REPRESENTANT_PM"], "ID_ADRBS"), ("Nationalité", ["INSCRIT_PP", "DIRIGEANT_PP", "REPRESENTANT_PM"], "NATIONALITE"),
+            ("Nom commercial", ["ETABLISSEMENT"], "NOM_COMMERCIAL"), ("Activité(s) exercée(s)", ["ACTIVITE"], "ACTIVITE_DECLAREE"), ("Date de commencement d'activité", ["ETABLISSEMENT"], "DATE_DEBUT"),
+            ("Mode d'exploitation", ["ETABLISSEMENT"], "MODE_EXPLOITATION"), ("Capital social", ["CAPITAL"], "MONTANT"),
         ];
         var (fautes, vus) = (new List<string>(), 0);
         foreach (var l in kbis)
@@ -232,12 +245,27 @@ internal sealed partial class BancInformations
             {
                 vus++;
                 var imprimee = Serre(l.Libelle);
-                // L'extrait n'imprime que le code NAF, et le capital avec sa monnaie.
-                bool Meme(string valeur) => valeur.Length > 0 && (valeur == imprimee || p.Colonne == "CODE_NAF" && valeur.StartsWith(imprimee, StringComparison.Ordinal) || p.Colonne == "MONTANT" && imprimee.StartsWith(valeur, StringComparison.Ordinal));
-                if (!fiche.Any(f => f.Key.Table == p.Table && f.Key.Colonne == p.Colonne && Meme(Serre(f.Value)))) fautes.Add($"{numero} : l'extrait imprime « {l.Titre} : {imprimee} », la fiche ne l'a pas ({p.Table}.{p.Colonne})");
+                bool Meme(string valeur) => valeur.Length > 0 && p.Colonne switch
+                {
+                    "ID_ADRBS" => Adresse(valeur) == Adresse(imprimee),
+                    "FORME_JURIDIQUE_UTI" => imprimes.GetValueOrDefault((p.Colonne, valeur)) is { } forme && (imprimee == forme || imprimee == forme + " (Société à associé unique)"),
+                    "NATIONALITE" => imprimes.GetValueOrDefault((p.Colonne, valeur)) == imprimee,
+                    "PATRONYME" => imprimee.StartsWith(valeur + " ", StringComparison.Ordinal),
+                    "MONTANT" => imprimee.StartsWith(valeur, StringComparison.Ordinal),   // avec sa monnaie
+                    _ => valeur == imprimee,
+                };
+                if (!fiche.Any(f => p.Tables.Contains(f.Key.Table) && f.Key.Colonne == p.Colonne && Meme(Serre(f.Value)))) fautes.Add($"{numero} : l'extrait imprime « {l.Titre} : {imprimee} », la fiche ne l'a pas ({string.Join(" ou ", p.Tables)}.{p.Colonne})");
             }
         Console.WriteLine($"{numero} : {vus} lignes de l'extrait Kbis cherchées dans la fiche, {fautes.Count} contredites.");
         return fautes;
+
+        // « 38400 Saint-Martin-d'Hères » et « 38400 ST MARTIN D HERES » : la même commune, sans casse, accent, tiret ni apostrophe.
+        static string Adresse(string texte)
+        {
+            var lettres = string.Concat(texte.Normalize(System.Text.NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                                                                                           .Select(c => char.IsLetterOrDigit(c) ? char.ToUpperInvariant(c) : ' '));
+            return string.Join(' ', lettres.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(m => m switch { "SAINT" => "ST", "SAINTE" => "STE", _ => m }));
+        }
     }
 
     /// <summary>Les tables de la fiche, telles que la base V3 de développement les porte : la première partie de Jeux/informations-dossier.sql.</summary>

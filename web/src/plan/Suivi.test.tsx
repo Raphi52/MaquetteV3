@@ -45,7 +45,7 @@ describe('Vue du dossier : l\'arbre se replie en rail', () => {
     const rail = container.querySelector('.rig-vged__rail-arbre > .rig-suivi__rouvrir')!
     expect(rail.getAttribute('aria-label')).toBe('Rouvrir l\'arbre du dossier')
     expect(rail.textContent).toBe('Arbre42')
-    expect(rail.querySelector('.rig-suivi__nombre')!.getAttribute('title')).toBe('42 pieces')
+    expect(rail.querySelector('.rig-suivi__nombre')!.getAttribute('title')).toBe('42 pièces')
     fireEvent.click(rail)
     expect(gestes()).toEqual([['arbreDeplier', null]])
   })
@@ -73,7 +73,7 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
     expect(messages[0]!.querySelector('.rig-fil__tete')!.textContent).toBe('C. BENIERhier 16:20')
     expect(messages[0]!.querySelector('.rig-fil__bulle')!.textContent).toBe('Le PV d\'assemblee est arrive.')
     expect(messages[1]!.className).toBe('rig-fil__message rig-fil__message--modif')
-    expect(messages[1]!.querySelector('.rig-fil__tete')!.textContent).toBe('R. VILAIN a modifie Montant du capital10:42')
+    expect(messages[1]!.querySelector('.rig-fil__tete')!.textContent).toBe('R. VILAIN a modifié Montant du capital10:42')
     expect(messages[1]!.querySelector('.rig-fil__diff')!.textContent).toBe('15000 → 40000')
   })
 

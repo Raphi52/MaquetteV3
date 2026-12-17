@@ -149,8 +149,8 @@ function action(code: string, libelle: string, touche: string | null, ecran: boo
 export function actionsRcs(): VerbeActionsVue[] {
   // principale : l'action que le verbe garde en bouton replie (Metier/ActionsDossier.cs : Principale).
   return [
-    { verbe: 'Delivrer', principale: 'kbis', actions: [
-      action('kbis', 'Kbis a jour', 'K', false), action('imprimerKbis', 'Imprimer le Kbis', 'I', false),
+    { verbe: 'Délivrer', principale: 'kbis', actions: [
+      action('kbis', 'Kbis à jour', 'K', false), action('imprimerKbis', 'Imprimer le Kbis', 'I', false),
       action('imprimerArborescence', "Imprimer l'arborescence", 'P', false),
       action('requisitions', 'Requisitions - commande de documents', 'R', true), action('commandesWeb', 'Commandes web', 'W', true),
     ] },
@@ -160,7 +160,7 @@ export function actionsRcs(): VerbeActionsVue[] {
     ] },
     { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
     // Aucun courrier divers : ils sont judiciaires, et aucune lettre type RCS n'existe (Metier/CourriersDivers.cs).
-    { verbe: 'Ecrire', principale: 'envoyerDossier', actions: [action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false)] },
+    { verbe: 'Écrire', principale: 'envoyerDossier', actions: [action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false)] },
     { verbe: 'Suivre', principale: null, actions: [
       action('copierNumero', 'Copier le n°', 'N', false, '004176'), action('copierSiren', 'Copier le SIREN', 'S', false, '812 445 901'),
       action('verrous', 'Dossiers verrouilles', 'V', true), action('teletransmissions', 'Teletransmissions (EDI)', 'T', true),
@@ -172,10 +172,10 @@ export function actionsRcs(): VerbeActionsVue[] {
  *  « Ecrire » propose le courrier divers de sa nature, joue dans la page (Metier/CourriersDivers.cs). */
 export function actionsJud(): VerbeActionsVue[] {
   return [
-    { verbe: 'Delivrer', principale: 'imprimerArborescence', actions: [action('imprimerArborescence', "Imprimer l'arborescence", 'P', false)] },
+    { verbe: 'Délivrer', principale: 'imprimerArborescence', actions: [action('imprimerArborescence', "Imprimer l'arborescence", 'P', false)] },
     { verbe: 'Enregistrer', principale: null, actions: [action('depotsJudiciaires', 'Depots judiciaires', 'D', true), action('bodacc', 'BODACC', 'B', true)] },
     { verbe: 'Facturer', principale: 'factures', actions: [action('factures', 'Factures', 'F', true), action('encaissements', 'Encaissements', null, true)] },
-    { verbe: 'Ecrire', principale: 'courrier:CD_NOTIF', actions: [
+    { verbe: 'Écrire', principale: 'courrier:CD_NOTIF', actions: [
       action('courrier:CD_NOTIF', 'Notification au mandataire', 'C', false), action('redaction', "Redaction d'une decision", 'R', true),
       action('envoyerDossier', 'Envoyer le dossier par mail', 'M', false),
     ] },

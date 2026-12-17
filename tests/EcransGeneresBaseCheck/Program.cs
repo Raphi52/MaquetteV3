@@ -2173,6 +2173,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     Exiger(sansSiege.Kbis is { VilleRcs: var ville } && ville == RigV3Desktop.Greffes.Trouver(Greffe).Ville
            && !sansSiege.Kbis.Sections.Any(s => s.Titre.StartsWith("GESTION", StringComparison.Ordinal)),
         $"apercu Kbis PROC_XEX, jumeau sans siege ni dirigeant : le greffe de la session, aucune section de direction ({sansSiege.Kbis?.VilleRcs})");
+    // Une personne physique n'y est plus presentee comme une societe (plan-000b8029, lot 9) ; la personne morale de 2300601 prime sur son ancien exploitant.
+    var physique = await ApercuKbisDossier.DossierAsync(client, Greffe, "PROC_XEX", "Dossiers RCS", "2300603");
+    Exiger(physique.Kbis?.Sections[0] is { Titre: "IDENTIFICATION DE LA PERSONNE PHYSIQUE", Lignes: var identite } && identite.Any(l => l is { Titre: "Nom, prenoms", Libelle: "KBIS INTERNE Gamma" })
+           && !identite.Any(l => l.Titre.StartsWith("Denomination", StringComparison.Ordinal)) && kbis.Kbis!.Sections[0].Titre == "IDENTIFICATION DE LA PERSONNE MORALE",
+        $"apercu Kbis PROC_XEX d'une personne physique : son nom, ni denomination ni capital ({physique.Kbis?.Sections.FirstOrDefault()?.Titre})");
     Exiger((await ApercuKbisDossier.DossierAsync(null, null, "PROC_XEX", "Dossiers RCS", "2300601")) is { Mode: "exemple", Kbis: null, Message: not null },
         "apercu Kbis PROC_XEX sans serveur : aucun extrait, le motif");
 }

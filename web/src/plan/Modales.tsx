@@ -14,6 +14,9 @@ import type { EnvoiMailVue, GestePlan, ImpressionVue, MenuNoeudVue, NouveauVue }
 
 function retenir(e: MouseEvent): void { e.stopPropagation() }
 
+/** Un geste qu'un dossier du greffe n'a pas : grise, sa raison dans l'info-bulle. */
+const refuse = (raison: string | null | undefined) => (raison ? { disabled: true, title: raison } : {})
+
 /** L'ecart garde entre le menu du clic droit et le bord de la fenetre. */
 const MARGE_MENU = 8
 
@@ -140,7 +143,7 @@ export function MenuNoeud({ vue, plan }: { vue: MenuNoeudVue, plan: GestePlan })
   }
   // Une fiche, un dossier vide : rien a imprimer ni a envoyer.
   const contenu = vue.estPiece || vue.pieces > 0
-  const combien = vue.estPiece ? '' : ' (' + vue.pieces + (vue.pieces === 1 ? ' piece)' : ' pieces)')
+  const combien = vue.estPiece ? '' : ' (' + vue.pieces + (vue.pieces === 1 ? ' pièce)' : ' pièces)')
   // Pose sous le pointeur, mais DANS la fenetre : ouvert sur une carte du bas, le menu
   // passait sous son bord et « Supprimer » n'etait plus atteignable (vu en capture,
   // 20/11/2026). Mesure avant d'etre peint, il remonte (ou recule) de ce qui depasse.
@@ -161,18 +164,18 @@ export function MenuNoeud({ vue, plan }: { vue: MenuNoeudVue, plan: GestePlan })
            onContextMenu={(e) => { e.preventDefault(); plan('fermerMenu') }}></div>{' '}
       <div ref={cadre} className="rig-ctx" style={{ left: `${place.x}px`, top: `${place.y}px` }} onClick={retenir}>
         <div className="rig-ctx__titre">{vue.titre}</div>{' '}
-        {vue.estPiece && <button className="rig-ctx__item" onClick={() => plan('menuFenetre')}>Ouvrir dans une fenetre</button>}
-        {contenu && <button className="rig-ctx__item" onClick={() => plan('menuImprimer')}>{'Imprimer' + combien}</button>}
-        {contenu && <button className="rig-ctx__item" onClick={() => plan('menuEnvoyer')}>{'Envoyer par mail' + combien}</button>}
+        {vue.estPiece && <button className="rig-ctx__item" {...refuse(vue.refus?.detacher)} onClick={() => plan('menuFenetre')}>Ouvrir dans une fenêtre</button>}
+        {contenu && <button className="rig-ctx__item" {...refuse(vue.refus?.imprimer)} onClick={() => plan('menuImprimer')}>{'Imprimer' + combien}</button>}
+        {contenu && <button className="rig-ctx__item" {...refuse(vue.refus?.envoiMail)} onClick={() => plan('menuEnvoyer')}>{'Envoyer par mail' + combien}</button>}
         <button className="rig-ctx__item" title={vue.copie} onClick={copier}>
-          {copieImpossible ? 'Copie impossible' : vue.copieNumero ? 'Copier le n° ' + vue.copie : 'Copier le libelle'}
+          {copieImpossible ? 'Copie impossible' : vue.copieNumero ? 'Copier le n° ' + vue.copie : 'Copier le libellé'}
         </button>
         <div className="rig-ctx__filet"></div>{' '}
         <button className="rig-ctx__item" onClick={() => plan('menuRenommer')}>Renommer</button>
         {!vue.estPiece && (
           <>
-            <button className="rig-ctx__item" onClick={() => plan('menuNouveauSous')}>{'Nouvel element ici…'}</button>{' '}
-            <button className="rig-ctx__item" onClick={() => plan('menuDeplier')}>Tout deplier</button>{' '}
+            <button className="rig-ctx__item" onClick={() => plan('menuNouveauSous')}>{'Nouvel élément ici…'}</button>{' '}
+            <button className="rig-ctx__item" onClick={() => plan('menuDeplier')}>Tout déplier</button>{' '}
             <button className="rig-ctx__item" onClick={() => plan('menuReplier')}>Tout replier</button>
           </>
         )}

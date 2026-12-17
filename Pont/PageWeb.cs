@@ -118,6 +118,8 @@ public static class PageWeb
         Directory.CreateDirectory(AccueilEtat.DossierPiecesJointes);
         coeur.SetVirtualHostNameToFolderMapping(PiecesJointes.Hote, AccueilEtat.DossierPiecesJointes,
                                                 CoreWebView2HostResourceAccessKind.DenyCors);
+        // Les documents lus dans la base d'un greffe, le temps de l'application (Pont/DocumentsDuGreffe.cs).
+        coeur.SetVirtualHostNameToFolderMapping(DocumentsDuGreffe.Hote, DocumentsDuGreffe.Dossier(), CoreWebView2HostResourceAccessKind.DenyCors);
 
         // Rien d'autre que la page ne se charge dans la fenetre : une autre
         // origine aurait acces au pont.

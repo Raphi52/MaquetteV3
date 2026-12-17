@@ -2992,6 +2992,32 @@
 .rig-kbis__pied {
   display: flex; justify-content: space-between; font-size: 1.344cqw; padding-top: 2cqw;
 }
+/* L'extrait d'un vrai dossier (composants/ExtraitNational.tsx) : chaque feuille est composee a 794 px (21 cm), puis reduite a sa
+   colonne par le svg ; rien n'est jamais rogne. fix-ok: hauteurs mesurees le 17/12/2026 sur le PDF que le moteur de RIG v2 (FOP 1.1,
+   nfop11.dll) tire de la meme feuille -- avec l'interligne de la demonstration (18,5 pt), 2022B00004 passait sur 2 pages, RIG v2 l'imprime
+   sur une. Une ligne : 9 pt par ligne de texte + 4 pt, 14 pt au moins ; un titre de rubrique : 10 + 9,9 + 8 pt. Ainsi, 466 des 469
+   extraits gardes dans RIG_DEV ont le nombre de pages de RIG v2 (les 3 autres : il coupe une longue ligne en deux, ou en resserre les espaces). */
+.rig-kbis-feuille { display: block; width: 100%; height: auto; }
+.rig-kbis-a4, .rig-kbis-essai { container-type: inline-size; }
+.rig-kbis-a4 { height: 100%; }
+.rig-kbis-essai { position: absolute; left: 0; top: 0; width: 794px; visibility: hidden; pointer-events: none; }
+.rig-kbis--page { position: relative; inset: auto; min-height: 100%; box-sizing: border-box; padding-top: 0; padding-bottom: 0; overflow: visible; }
+.rig-kbis--page .rig-kbis__entete { box-sizing: border-box; flex: none; min-height: 13.33cqw; padding-top: 2.02cqw; }   /* 2,8 cm */
+.rig-kbis--suite .rig-kbis__entete { min-height: 16.67cqw; }                                                            /* 3,5 cm */
+.rig-kbis__intitule { flex: none; }
+.rig-kbis--page .rig-kbis__section {
+  padding: 1.68cqw 0 1.344cqw; border: 0;
+  background: linear-gradient(#000, #000) 0 calc(100% - 1.26cqw) / 100% .15cqw no-repeat;
+}
+.rig-kbis--page .rig-kbis__ligne { height: 2.352cqw; }
+.rig-kbis--page .rig-kbis__ligne td { padding: 0 0 .672cqw !important; line-height: .9; }
+.rig-kbis__gras { font-weight: bold; }
+.rig-kbis--page .rig-kbis__ligne td.rig-kbis__retrait { padding-left: 4.76cqw !important; }                                         /* 1 cm */
+.rig-kbis__filet td { padding: 0; height: 2.335cqw; background: linear-gradient(#000, #000) center / 100% .5px no-repeat; }
+.rig-kbis__saut td { padding: 0; height: 1.176cqw; }                                                                    /* 7 pt */
+.rig-kbis--page .rig-kbis__bas { margin-top: 0; }
+.rig-kbis--page .rig-kbis__signature { line-height: 2.016cqw; margin: 1.68cqw 0 13.73cqw; }                              /* la place du sceau : 60 pt */
+.rig-kbis--page .rig-kbis__pied { margin-top: auto; padding: .823cqw 0 3.662cqw; }                                       /* 1,25 cm */
 
 
 /* ===== MODE TACHE (task driven) =====
@@ -5451,6 +5477,8 @@ button.rig-int__tete:hover .rig-int__onglet,
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal;
 }
 .rig-vged .rig-apercu__entete .rig-apercu__actions { grid-column: 2; margin-left: 0; justify-content: flex-end; }
+/* Le depot, la formalite ou la demande d'une piece du greffe : sous son titre, sur toute la largeur. */
+.rig-vged .rig-apercu__entete .rig-guide__source { grid-column: 1 / -1; grid-row: 3; }
 .rig-vged__donnees .rig-guide__source {
   margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

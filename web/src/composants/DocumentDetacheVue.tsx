@@ -21,6 +21,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { AvisGreffe, type AvisGreffeVue } from './AvisGreffe'
 import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
 
 /** Une valeur du formulaire portee au document (ValeurDocumentVue). */
@@ -45,6 +46,8 @@ export interface PieceDetacheeVue {
   fichier: string
   valeurs: ValeurDocumentVue[]
   feuilles: FeuilleDocumentVue[]
+  /** Une piece du greffe dont le fichier ne s'affiche pas : ce qui se dit a sa place (le bouton, lui, reste dans la page). */
+  document?: AvisGreffeVue | null
 }
 
 /** Une piece de la liste laterale (PieceSommaireVue) : sa cle est ce que « choisir » renvoie. */
@@ -89,7 +92,7 @@ export function filtrerSommaire(sommaire: GroupeSommaireVue[], filtre: string): 
     .filter((g) => g.pieces.length > 0)
 }
 
-const nombreDePieces = (n: number) => n + (n > 1 ? ' pieces' : ' piece')
+const nombreDePieces = (n: number) => n + (n > 1 ? ' pièces' : ' pièce')
 
 /** Les domaines (onglets) dans l'ordre de la liste. */
 export const domainesDuSommaire = (sommaire: GroupeSommaireVue[]) => [...new Set(sommaire.map((g) => g.domaine))]
@@ -203,15 +206,15 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
     )
   }
   return (
-    <aside className="rig-detache__pieces" aria-label="Pieces du dossier">
+    <aside className="rig-detache__pieces" aria-label="Pièces du dossier">
       <div className="rig-detache__pieces-entete">
-        <span className="rig-kicker">Pieces du dossier &middot; {total}</span>
+        <span className="rig-kicker">Pièces du dossier &middot; {total}</span>
         <button type="button" className="rig-detache__bascule" title="Masquer la liste des pieces"
                 aria-label="Masquer la liste des pieces" onClick={replier}>&lsaquo;</button>
       </div>
       <div className="rig-arbre__recherche">
-        <input type="search" className="rig-arbre__filtre" placeholder="Filtrer les pieces..."
-               aria-label="Filtrer les pieces" value={filtre} onChange={(e) => setFiltre(e.target.value)} />
+        <input type="search" className="rig-arbre__filtre" placeholder="Filtrer les pièces..."
+               aria-label="Filtrer les pièces" value={filtre} onChange={(e) => setFiltre(e.target.value)} />
         {filtre && (
           <button type="button" className="rig-arbre__filtre-effacer" title="Effacer le filtre"
                   aria-label="Effacer le filtre" onClick={() => setFiltre('')}>&times;</button>
@@ -276,7 +279,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
             </section>
           )
         })}
-        {duDomaine.length === 0 && <div className="rig-classeur__vide">Aucune piece ne correspond.</div>}
+        {duDomaine.length === 0 && <div className="rig-classeur__vide">Aucune pièce ne correspond.</div>}
       </nav>
     </aside>
   )
@@ -290,15 +293,15 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
     <div className="rig-guide__entete">
       <div>
         <div className="rig-kicker">Document</div>
-        <h3 className="rig-guide__titre">Aucune piece ouverte</h3>
-        <div className="rig-guide__source">Cliquez une piece dans l'arbre de la fenetre principale.</div>
+        <h3 className="rig-guide__titre">Aucune pièce ouverte</h3>
+        <div className="rig-guide__source">Cliquez une pièce dans l'arbre de la fenêtre principale.</div>
       </div>
     </div>
   ) : (
     <div className="rig-apercu rig-apercu--detache">
       <div className="rig-apercu__entete">
         <div>
-          <div className="rig-kicker">{piece.extension} &middot; {piece.pages} page(s) &middot; {piece.date}</div>
+          <div className="rig-kicker">{piece.extension}{piece.pages > 0 && <> &middot; {piece.pages} page(s)</>}{piece.date && <> &middot; {piece.date}</>}</div>
           <div className="rig-apercu__titre">{piece.libelle}</div>
         </div>
       </div>
@@ -306,6 +309,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
         <CadrePdf key={piece.fichier} fichier={piece.fichier} titre={piece.libelle} />
       ) : (
         <div className="rig-apercu__pages">
+          {piece.document && <AvisGreffe avis={piece.document} />}
           {piece.feuilles.map((feuille) => (
             <div key={feuille.numero} className="rig-apercu__feuille">
               {feuille.numero === 1 && (

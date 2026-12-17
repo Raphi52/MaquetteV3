@@ -22,6 +22,7 @@ import { RaccourcisDossier } from './AideClavier'
 import { Apercu } from './Apercu'
 import { EditionsDossier } from './Editions'
 import { Bilan, Etapes } from './Etapes'
+import { AvisPieces } from './Historique'
 import { CompteurScellement, SceauCire, useScellementCire } from './ScellementCire'
 import { EnCoursDossier, ResteAFaire, SuiviDossier, titreEnCours } from './Suivi'
 import { TacheDossier } from './Tache'
@@ -85,6 +86,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   // la barre ; un avis bref le confirme a la suite des puces.
   const [avisCopie, copier] = useCopie()
   const enCours = d.enCours.travail.length
+  const avisPieces = d.avisPieces ? { numero: d.numero, avis: d.avisPieces } : null
   // Le code de la tache ouverte, rappele dans la pastille quelle que soit sa teinte.
   const puceTache = d.tache && (
     <span className="rig-vged__defauts-tache" title={'Tache ouverte : ' + d.tache.titre}>{d.tache.code}</span>
@@ -223,7 +225,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                     aria-label="Rouvrir l'arbre du dossier" onClick={() => plan('arbreDeplier')}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v14a2 2 0 0 0 2 2h3"></path><path d="M5 9h5"></path><rect x="11" y="6.5" width="8" height="5" rx="1"></rect><rect x="11" y="16.5" width="8" height="5" rx="1"></rect></svg>
               <span className="rig-suivi__rouvrir-libelle">Arbre</span>
-              <b className="rig-suivi__nombre" title={d.pieces + (d.pieces === 1 ? ' piece' : ' pieces')}>{d.pieces}</b>
+              <b className="rig-suivi__nombre" title={d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}>{d.pieces}</b>
             </button>
           </div>
         )}
@@ -232,8 +234,8 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         {!d.arbreReplie && (
         <div className="rig-vged__arbre" ref={colonneArbre}>
           <div className="rig-arbre__entete">
-            <span className="rig-arbre__libelle">Visualisation du dossier <span className="rig-arbre__pieces">{'· ' + d.pieces + (d.pieces === 1 ? ' piece' : ' pieces')}</span></span>{' '}
-            <button className="rig-arbre__nouveau" title="Ajouter un dossier ou une piece dans l'arbre"
+            <span className="rig-arbre__libelle">Visualisation du dossier <span className="rig-arbre__pieces">{'· ' + d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}</span></span>{' '}
+            <button className="rig-arbre__nouveau" title="Ajouter un dossier ou une pièce dans l'arbre"
                     onClick={() => plan('ouvrirNouveau')}>+ Nouveau</button>{' '}
             <button type="button" className="rig-arbre__replier" title="Replier l'arbre" aria-label="Replier l'arbre"
                     onClick={() => plan('arbreReplier')}>
@@ -253,6 +255,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           {/* LE CLASSEUR (/draft du 19/11/2026, « Chronologie ») : un onglet par
               domaine, un intercalaire par rubrique, la piece ouverte rappelee. */}
           <div className="rig-arbre">
+            {avisPieces && <AvisPieces {...avisPieces} plan={plan} />}
             <ClasseurArbre arbre={d.arbre} chemin={d.chemin} filtre={d.filtre} tri={d.triClasseur}
                            trier={(tri) => plan('arbreTri', tri)}
                            activer={(id) => plan('arbreActiver', id)}
@@ -328,7 +331,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         )}
 
         {/* ---- ZONE 4 : LE FIL puis L'HISTORIQUE ---- toujours a droite. */}
-        <SuiviDossier historique={d.historique} fil={d.fil} replie={d.suiviReplie} plan={plan} />
+        <SuiviDossier historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} plan={plan} />
 
         {d.voile && (
           <div className="rig-vged__voile"

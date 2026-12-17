@@ -136,7 +136,7 @@ public sealed class DomaineFacturer : IDomaineEcrans
                     "SIREN", "Code greffe", Champ.Date("Date d'immatriculation"), "Dénomination", "Forme juridique", Champ.Montant("Capital"),
                     Champ.Case("Capital variable"), "Monnaie", "Adresse du siège", Champ.Date("Date de début"), "Origine du fonds",
                     "Mode d'exploitation", "Qualité du dirigeant", Champ.Date("Entrée en fonction"), "SIREN du dirigeant",
-                    Champ.Zone("Activité"), Champ.Date("Début d'activité"), "Code NAF"),
+                    Champ.Zone("Activité"), Champ.Date("Début d'activité"), "Code NAF", Champ.Case("Personne physique")),
             ],
             ApercuKbis = "Extrait Kbis",
             // Le nom d'une ligne est le numéro de gestion : c'est lui qu'on saisit (opération sur UN objet).

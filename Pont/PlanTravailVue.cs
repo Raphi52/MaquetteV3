@@ -143,6 +143,10 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
     /// <summary>Ce qu'un dossier du greffe dit a la place de ses informations : lecture en cours, numero inconnu, panne, pas encore lues
     /// (Pont/DossierDuGreffe.cs) ; null sur la demonstration.</summary>
     public AvisDossierVue? Avis { get; init; }
+
+    /// <summary>Ou en est la lecture des pieces d'un dossier du greffe : en cours ou en panne (Pont/DossierDuGreffePieces.cs) ; null quand elles
+    /// sont la, et sur la demonstration.</summary>
+    public AvisDossierVue? AvisPieces { get; init; }
 }
 // fix-ok: champ neuf (EditionsDocuments), pas un correctif -- mesure (plan-b3b4f134 lot 4) : la vue ne portait pas les DocumentsProposables lus.
 
@@ -259,7 +263,19 @@ public sealed record ApercuColonneVue(int Detachees, ApercuVue? Apercu);
 /// qui n'en a aucun (SessionPlanTravail.HorsSaisie).</param>
 public sealed record ApercuVue(string Extension, int Pages, string Date, string Libelle, string Message,
                                bool Pdf, string Fichier, int Page, VueKbis? Kbis, FeuilleApercuVue[] Feuilles,
-                               bool Editable);
+                               bool Editable)
+{
+    /// <summary>Une piece du greffe : ce qui la situe (« Dépôt n°A2025/008570 du 10/07/2025 ») ; vide sur la demonstration.</summary>
+    public string Origine { get; init; } = "";
+
+    /// <summary>Une piece du greffe dont le fichier ne s'affiche pas : ce qui se dit a sa place, et le geste qui l'ouvre ailleurs.</summary>
+    public DocumentPiece? Document { get; init; }
+
+    /// <summary>Les gestes grises sur cette piece, avec leur raison ; null sur la demonstration, ou tous sont simules.</summary>
+    public RefusGestesVue? Refus { get; init; }
+}
+/// <summary>Pourquoi un geste sur le document est grise ; null : il agit.</summary>
+public sealed record RefusGestesVue(string? Imprimer, string? Detacher, string? Sauvegarder, string? EnvoiMail);
 public sealed record FeuilleApercuVue(int Numero, int Total, string Texte, ValeurApercuVue[]? Valeurs);
 public sealed record ValeurApercuVue(string Libelle, string Valeur);
 
@@ -277,7 +293,11 @@ public sealed record NatureVue(string Code, string Titre, string Extension);
 /// <param name="Copie">Ce que « Copier » met dans le presse-papiers, joue par la page : le numero d'un
 /// dossier numerote (<paramref name="CopieNumero"/>), sinon le libelle.</param>
 public sealed record MenuNoeudVue(string Titre, double X, double Y, bool EstPiece,
-                                  int Pieces, string Copie, bool CopieNumero);
+                                  int Pieces, string Copie, bool CopieNumero)
+{
+    /// <summary>Les gestes grises sur cet element d'un dossier du greffe, avec leur raison ; null sur la demonstration.</summary>
+    public RefusGestesVue? Refus { get; init; }
+}
 
 public sealed partial class SessionPlanTravail
 {
@@ -521,6 +541,7 @@ public sealed partial class SessionPlanTravail
         {
             Scellement = reel is null ? VueScellement(d) : null,
             Avis = DonneesVisible ? AvisDuGreffe(reel) : null,
+            AvisPieces = AvisDesPieces(reel),
             EditionsEnvois = EnvoisReussis,
         };
     }
@@ -1002,6 +1023,7 @@ public sealed partial class SessionPlanTravail
             case "imprimer": OuvrirImpression(); break;
             case "editer": EditerPiece(); break;
             case "detacher": DetacherDocument(); break;
+            case "documentOuvrir": OuvrirLeDocumentAilleurs(); break;
             case "sauvegarder": Sauvegarder(); break;
             case "envoiMail": OuvrirEnvoiMail(); break;
             case "fermerApercu": FermerApercu(); break;

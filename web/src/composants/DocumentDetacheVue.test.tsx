@@ -27,15 +27,23 @@ describe('DocumentDetacheVue', () => {
     const fond = container.firstElementChild as HTMLElement
     expect(fond.getAttribute('data-rig-theme')).toBe('sombre')
     expect(fond.getAttribute('style')).toBe('background: var(--rig-fond); color: var(--rig-texte); height: 100vh; overflow: auto;')
-    expect(screen.getByText('Aucune piece ouverte').className).toBe('rig-guide__titre')
+    expect(screen.getByText('Aucune pièce ouverte').className).toBe('rig-guide__titre')
     expect(container.querySelector('.rig-guide__source')!.textContent)
-      .toBe("Cliquez une piece dans l'arbre de la fenetre principale.")
+      .toBe("Cliquez une pièce dans l'arbre de la fenêtre principale.")
+  })
+
+  it('une piece du greffe sans fichier : elle le dit, aucune feuille a sa place', () => {
+    const { container } = render(<DocumentDetacheVue piece={{ ...piece, pages: 0, feuilles: [], valeurs: [],
+      document: { etat: 'absent', titre: 'Document conservé dans VidiGED', texte: 'Il s\'ouvre dans RIG v2.', bouton: null } }} />)
+    expect(container.querySelector('.rig-apercu__entete .rig-kicker')!.textContent).toBe('PDF · 19/11/2026')
+    expect(container.querySelector('.rig-vged__avis--absent')!.textContent).toBe('Document conservé dans VidiGEDIl s\'ouvre dans RIG v2.')
+    expect(container.querySelector('.rig-apercu__feuille, iframe')).toBeNull()
   })
 
   it('une piece : entete en morceaux Razor, feuilles, valeurs sur la 1re seulement, folios', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} />)
     expect(morceaux(container.querySelector('.rig-apercu__entete .rig-kicker')))
-      .toEqual(['PDF', ' · ', '2', ' page(s) · ', '19/11/2026'])
+      .toEqual(['PDF', ' · ', '2', ' page(s)', ' · ', '19/11/2026'])
     expect(container.querySelector('.rig-apercu__titre')!.textContent).toBe('Kbis a jour')
     const feuilles = container.querySelectorAll('.rig-apercu__feuille')
     expect(feuilles).toHaveLength(2)
@@ -99,8 +107,8 @@ describe('DocumentDetacheVue', () => {
     const { container } = render(
       <DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={(cle) => choix.push(cle)} />)
     const liste = container.querySelector('aside.rig-detache__pieces')!
-    expect(liste.getAttribute('aria-label')).toBe('Pieces du dossier')
-    expect(liste.querySelector('.rig-detache__pieces-entete .rig-kicker')!.textContent).toBe('Pieces du dossier · 6')
+    expect(liste.getAttribute('aria-label')).toBe('Pièces du dossier')
+    expect(liste.querySelector('.rig-detache__pieces-entete .rig-kicker')!.textContent).toBe('Pièces du dossier · 6')
     // Les onglets : le domaine de la piece affichee est choisi, chacun compte ses pieces.
     const onglets = screen.getAllByRole('tab')
     expect(onglets.map((o) => o.textContent)).toEqual(['Dossier RCS 5', 'Judiciaire 1'])
@@ -114,7 +122,7 @@ describe('DocumentDetacheVue', () => {
       .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-int__n'])
     expect(hors.querySelector('.rig-int__onglet .rig-arbre__texte')!.textContent).toBe('Dossier RCS')
     expect(hors.querySelector('.rig-int__n')!.textContent).toBe('2')
-    expect(hors.querySelector('.rig-int__n')!.getAttribute('title')).toBe('2 pieces')
+    expect(hors.querySelector('.rig-int__n')!.getAttribute('title')).toBe('2 pièces')
     expect(hors.querySelector('.rig-int__date')!.textContent).toBe('hors rubrique')
     // Puis les rubriques, fermees, a la couleur du classeur : nom et pastille dans l'onglet, date a droite.
     const cartes = intercalaires(liste)
@@ -196,10 +204,10 @@ describe('DocumentDetacheVue', () => {
 
   it('le filtre : sans casse ni accents, chaque rubrique qui garde une piece s\'ouvre, l\'onglet suit, la croix l\'efface', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={() => {}} />)
-    const filtre = screen.getByLabelText('Filtrer les pieces') as HTMLInputElement
+    const filtre = screen.getByLabelText('Filtrer les pièces') as HTMLInputElement
     fireEvent.change(filtre, { target: { value: 'introuvable' } })
     expect([...container.querySelectorAll('.rig-detache__piece')]).toHaveLength(0)
-    expect(container.querySelector('.rig-classeur__vide')!.textContent).toBe('Aucune piece ne correspond.')
+    expect(container.querySelector('.rig-classeur__vide')!.textContent).toBe('Aucune pièce ne correspond.')
     expect(screen.getAllByRole('tab').map((o) => o.textContent)).toEqual(['Dossier RCS 0', 'Judiciaire 0'])
     fireEvent.change(filtre, { target: { value: 'pièce' } })
     expect(pieces(container)).toEqual(["Pièce d'identité du président"])

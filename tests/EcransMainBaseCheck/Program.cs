@@ -48,6 +48,8 @@ var jour = DateTime.Today;
 if (args is ["dossier-copie", ..]) return await BancDossier.ComparerCopieAsync(args[1..]);   // la page d'un dossier face a RIG v2 (Dossier.cs)
 if (args is ["informations-copie", ..]) return await BancInformations.ComparerCopieAsync(args[1..]);   // sa fiche, champ par champ (InformationsDossierCopie.cs)
 if (args is ["informations-tables"]) return await BancInformations.EcrireTablesAsync();
+if (args is ["kbis-v2", ..]) return await ComparaisonExtraitKbis.JouerAsync(racine, args[1..]);   // l'extrait Kbis face a celui que RIG v2 garde (ExtraitKbisV2.cs)
+if (args is ["pieces-copie", ..]) return await BancPieces.ComparerCopieAsync(args[1..]);     // ses pieces, de meme (PiecesDossier.cs)
 if (args is ["alertes-copie", ..]) return await BancAlertes.ComparerCopieAsync(racine, args.ElementAtOrDefault(1) ?? "arthur.lepley");
 
 // ============================================================ 0. LES BASES, LE GREFFE, LES AGENTS
@@ -1789,6 +1791,8 @@ await new BancDossier(Exiger, racine, commune.Connexion, client, http, json, Age
 
 // ============================================================ 31. SES INFORMATIONS (InformationsDossier.cs, plan-000b8029 lot 4), sur une base a elles.
 await new BancInformations(Exiger, racine, commune.Connexion, client, http, json, Agent).JouerAsync();
+// ============================================================ 32. LES PIECES D'UN DOSSIER RCS (PiecesDossier.cs, plan-000b8029 lot 5), sur une base a elles.
+await BancPieces.JouerAsync(Exiger, racine, commune.Connexion, client, http, json, Agent);
 
 // ============================================================ 29. L'ACCUEIL : les comptes des alertes (Alertes.cs, plan-000b8029), sur une base a lui.
 await new BancAlertes(Exiger, racine, commune.Connexion, client, http, json, Agent).JouerAsync();

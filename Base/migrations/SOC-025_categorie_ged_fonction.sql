@@ -1,0 +1,12 @@
+-- SOC-025 : LA CATEGORIE DES EDITIONS D'UNE FONCTION, telle que RIG v2 l'ecrit (plan-000b8029, lot 5, 17/12/2026).
+-- apres: SOC-024
+--
+-- PROCESSUS_ET_FONCTIONALITE.PROCF_NOM_CAT_VGED dit ou la visionneuse d'un dossier range les editions d'une demande (PROC_VDOSSIER,
+-- ETP_VGED/OPE_VGED.cs, _AutresEditions) : sous les depots d'actes, les comptes annuels, les formalites, les inscriptions, les
+-- requisitions, les surveillances, ou nulle part (« IGNORE »). Ses valeurs sont les cles de v2.CATEGORIE_VGED. Lue par
+-- Serveur/Socle/EcransMain/LecturePiecesDossier.cs.
+--
+-- Nullable comme dans RIG v2 (RigDatabase/dbo/Tables/PROCESSUS_ET_FONCTIONALITE.sql:26) ; vide aussi pour une fonction neuve de la V3. Les
+-- valeurs viennent de la base V2 du greffe : RepriseDroits.cs les ecrit au passage, et RepriseDroits.CompleterFonctionsAsync sur une base
+-- deja reprise.
+ALTER TABLE soc.Fonction ADD CategorieGed varchar(100) NULL;   -- PROCF_NOM_CAT_VGED

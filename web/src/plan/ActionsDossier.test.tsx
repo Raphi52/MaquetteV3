@@ -49,11 +49,11 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
     const barre = container.querySelector('.rig-vged__agir')!
     expect(barre.getAttribute('role')).toBe('toolbar')
     expect(lire(barre)).toEqual([
-      ['Delivrer', ['Kbis a jour [K]', 'Imprimer le Kbis [I]', "Imprimer l'arborescence [P]",
+      ['Délivrer', ['Kbis à jour [K]', 'Imprimer le Kbis [I]', "Imprimer l'arborescence [P]",
         'Requisitions - commande de documents [R] (ecran)', 'Commandes web [W] (ecran)']],
       ['Enregistrer', ['Demandes [D] (ecran)', 'BODACC [B] (ecran)', 'Cloture [O] (ecran)', 'Archivage / radiation [A] (ecran)']],
       ['Facturer', ['Factures [F] (ecran)', 'Encaissements (ecran)']],
-      ['Ecrire', ['Envoyer le dossier par mail [M]']],
+      ['Écrire', ['Envoyer le dossier par mail [M]']],
       ['Suivre', ['Copier le n° [N]', 'Copier le SIREN [S]', 'Dossiers verrouilles [V] (ecran)', 'Teletransmissions (EDI) [T] (ecran)']],
     ])
     // Rien a mesurer (pas de mise en page) : la forme la plus compacte, menus fermes.
@@ -64,7 +64,7 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
   it('affaire judiciaire : ni Kbis ni SIREN ; depots, redaction, role, audiences, GED judiciaire', () => {
     const { container } = rendre(actionsJud())
     const lu = lire(container.querySelector('.rig-vged__agir')!)
-    expect(lu.map(([v]) => v)).toEqual(['Delivrer', 'Enregistrer', 'Facturer', 'Ecrire', 'Suivre'])
+    expect(lu.map(([v]) => v)).toEqual(['Délivrer', 'Enregistrer', 'Facturer', 'Écrire', 'Suivre'])
     const toutes = lu.flatMap(([, a]) => a).join(' | ')
     expect(toutes).not.toContain('Kbis')
     expect(toutes).not.toContain('SIREN')
@@ -81,9 +81,9 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
 
   it('une action locale ou d\'ecran remonte son code par « actionDossier » et referme le menu', () => {
     const { container, gestes } = rendre(actionsRcs())
-    const delivrer = menu(container, 'Delivrer')
+    const delivrer = menu(container, 'Délivrer')
     delivrer.open = true
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Kbis a jour K', hidden: true }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Kbis à jour K', hidden: true }))
     expect(delivrer.open).toBe(false)
     const facturer = menu(container, 'Facturer')
     facturer.open = true
@@ -120,7 +120,7 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
     const auDocument = vi.fn()
     document.addEventListener('keydown', auDocument)
     try {
-      const ecrire = menu(container, 'Ecrire')
+      const ecrire = menu(container, 'Écrire')
       ecrire.open = true
       fireEvent.keyDown(ecrire, { key: 'Escape' })
       expect(ecrire.open).toBe(false)
@@ -135,7 +135,7 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
 
   it('un menu qui s\'ouvre referme l\'autre ; un clic ailleurs referme celui qui est ouvert', () => {
     const { container } = rendre(actionsRcs())
-    const delivrer = menu(container, 'Delivrer')
+    const delivrer = menu(container, 'Délivrer')
     const suivre = menu(container, 'Suivre')
     delivrer.open = true
     fireEvent(delivrer, new Event('toggle'))
@@ -153,11 +153,11 @@ describe('ActionsDossier : sans mise en page mesurable, un menu par verbe', () =
 describe('ActionsDossier : des boutons groupes par verbe, un menu seulement si la place manque', () => {
   // La page mesure : la largeur de l'entete, et dans la couche de mesure chaque verbe
   // deplie (boutons) puis replie (menu). Ici, ces largeurs sont posees a la main.
-  const DEPLIE: Record<string, number> = { Delivrer: 700, Enregistrer: 420, Facturer: 230, Ecrire: 330, Suivre: 520 }
+  const DEPLIE: Record<string, number> = { Délivrer: 700, Enregistrer: 420, Facturer: 230, Écrire: 330, Suivre: 520 }
   const REPLIE = 80
   // La forme « action principale » (lot 6) : le bouton de l'action frequente, et le chevron du
   // reste du verbe. Enregistrer et Suivre n'en ont pas (actionsRcs : principale null).
-  const PRINCIPALE: Record<string, number> = { Delivrer: 120, Facturer: 110, Ecrire: 100 }
+  const PRINCIPALE: Record<string, number> = { Délivrer: 120, Facturer: 110, Écrire: 100 }
   let largeurEntete = 0
   // Chaque enfant de la rangee des puces de l'identite (puces, mention, avis de copie).
   let largeurPuce = 0
@@ -255,7 +255,7 @@ describe('ActionsDossier : des boutons groupes par verbe, un menu seulement si l
     const facturer = screen.getByRole('group', { name: 'Facturer' })
     expect([...facturer.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Factures', 'Encaissements'])
     fireEvent.click(screen.getByRole('button', { name: 'Factures' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Kbis a jour' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kbis à jour' }))
     expect(plan.mock.calls).toEqual([['actionDossier', 'factures'], ['actionDossier', 'kbis']])
     // La couche de mesure double chaque bouton, mais reste hors de l'arbre
     // d'accessibilite : un seul « Factures » s'y trouve.
@@ -273,7 +273,7 @@ describe('ActionsDossier : des boutons groupes par verbe, un menu seulement si l
     redimensionner(300)
     expect(screen.getByRole('menuitem', { name: /^Factures/ }).getAttribute('title')).toBe('Factures (infobulle) — touche F')
     expect(container.querySelector('.rig-vged__agir > details summary')!.getAttribute('title'))
-      .toBe("Kbis a jour (K) · Imprimer le Kbis (I) · Imprimer l'arborescence (P) · Requisitions - commande de documents (R) · Commandes web (W)")
+      .toBe("Kbis à jour (K) · Imprimer le Kbis (I) · Imprimer l'arborescence (P) · Requisitions - commande de documents (R) · Commandes web (W)")
   })
 
   it('la largeur manque : les verbes qui ne tiennent plus se replient en menu, et se redeplient quand elle revient', () => {
@@ -291,7 +291,7 @@ describe('ActionsDossier : des boutons groupes par verbe, un menu seulement si l
     expect(formes(container)).toBe('MMMMM')
     // Les deux derniers menus deroulent vers la gauche.
     expect([...container.querySelectorAll('.rig-vged__agir-verbe--droite > summary')].map((s) => s.textContent))
-      .toEqual(['Ecrire', 'Suivre'])
+      .toEqual(['Écrire', 'Suivre'])
     redimensionner(3000)
     expect(formes(container)).toBe('BBBBB')
   })
@@ -384,17 +384,17 @@ describe('ActionsDossier : des boutons groupes par verbe, un menu seulement si l
     const { container, plan } = rendreAffaire(5)
     expect(formes(container)).toBe('PMPPM')
     expect(lignesDesPuces([300, 300, 300, 300, 300], 0, 1400 - largeurBarre(container))).toBe(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Kbis a jour' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kbis à jour' }))
     fireEvent.click(screen.getByRole('button', { name: 'Factures' }))
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer le dossier par mail' }))
     // (La zone des etapes de la visionneuse remonte aussi « etapeVisible » : seules les actions comptent.)
     const actions = () => plan.mock.calls.filter(([geste]) => geste === 'actionDossier')
     expect(actions()).toEqual([['actionDossier', 'kbis'], ['actionDossier', 'factures'], ['actionDossier', 'envoyerDossier']])
-    expect(screen.getByRole('group', { name: 'Ecrire' }).querySelector('details')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Écrire' }).querySelector('details')).toBeNull()
     // Le reste du verbe sous son chevron, nomme par le verbe, chaque action avec sa lettre.
-    const suite = screen.getByRole('group', { name: 'Delivrer' }).querySelector('details')!
-    expect(suite.querySelector('summary')!.getAttribute('aria-label')).toBe('Delivrer : toutes les actions')
-    expect(suite.querySelector('[role="menu"]')!.getAttribute('aria-label')).toBe('Delivrer')
+    const suite = screen.getByRole('group', { name: 'Délivrer' }).querySelector('details')!
+    expect(suite.querySelector('summary')!.getAttribute('aria-label')).toBe('Délivrer : toutes les actions')
+    expect(suite.querySelector('[role="menu"]')!.getAttribute('aria-label')).toBe('Délivrer')
     expect([...suite.querySelectorAll('[role="menuitem"] kbd')].map((k) => k.textContent).join('')).toBe('KIPRW')
     // Menu ouvert, sa lettre joue l'action, comme dans un verbe replie.
     suite.open = true

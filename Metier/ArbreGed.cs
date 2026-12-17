@@ -43,6 +43,10 @@ public sealed record NoeudGed(string Libelle, string Icone, string Date, int Pag
     /// </summary>
     public bool APdf => Fichier.Length > 0;
 
+    /// <summary>L'identite d'un element lu dans la base d'un greffe (« acte-1932529 »), vide sur la demonstration et sur ce que
+    /// l'agent ajoute. Ce qu'il a supprime ou renomme est retenu par elle (PersistanceGed), jamais par un libelle ni un rang.</summary>
+    public string Cle { get; init; } = "";
+
     public bool EstPiece => Enfants.Length == 0 && Extension.Length > 0;
 
     /// <summary>
@@ -665,13 +669,13 @@ public static class AccesGed
     }
 
     /// <summary>
-    /// Le NUMERO que porte le libelle d'un dossier (« Depot n A2024/038654 » -> « A2024/038654 »,
+    /// Le NUMERO que porte le libelle d'un dossier (« Depot n A2024/038654 » ou « Actes du dépôt n°A2024/038654 » -> « A2024/038654 »,
     /// « Instance n 2022J00114 - AMIENS... » -> « 2022J00114 ») : ce que « Copier le n° » met dans le
     /// presse-papiers (_Copy de RIG v2). Null quand le libelle n'en porte pas (« Pieces jointes »).
     /// </summary>
     public static string? NumeroDe(string libelle)
     {
-        var m = System.Text.RegularExpressions.Regex.Match(libelle, @"(?:^|\s)n°?\s+(?<n>[A-Za-z]*\d[\w/.\-]*)",
+        var m = System.Text.RegularExpressions.Regex.Match(libelle, @"(?:^|\s)n(?:°\s*|\s+)(?<n>[A-Za-z]*\d[\w/.\-]*)",
                                                             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return m.Success ? m.Groups["n"].Value : null;
     }
@@ -896,7 +900,9 @@ public static class PiecesJointes
 // survit pas a la fermeture de l'application, et l'arbre est reconstruit
 // a neuf a chaque ouverture d'affaire (ArbreDemo.Racine). La clef
 // ECRITE est donc un CHEMIN de libelles depuis la racine, re-resolu sur
-// l'arbre neuf a la relecture.
+// l'arbre neuf a la relecture. Un element lu dans la base d'un greffe y figure
+// par son IDENTITE (NoeudGed.Cle) : une piece deposee avant elle, ou un libelle
+// corrige dans RIG v2, ne fait pas glisser un masquage sur une autre piece.
 // ============================================================
 
 /// <summary>Un element cree a la main dans l'arbre, tel qu'il est conserve.</summary>
@@ -970,10 +976,14 @@ public static class PersistanceGed
             var rangs = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var e in Tous(parent, ajouts))
             {
-                rangs.TryGetValue(e.Libelle, out var rang);
-                rangs[e.Libelle] = rang + 1;
+                var rang = 0;
+                if (e.Cle.Length == 0)
+                {
+                    rangs.TryGetValue(e.Libelle, out rang);
+                    rangs[e.Libelle] = rang + 1;
+                }
                 if (chemins.ContainsKey(e)) continue;
-                chemins[e] = chemins[parent] + "/" + Segment(e.Libelle, rang);
+                chemins[e] = chemins[parent] + "/" + (e.Cle.Length > 0 ? "#" + e.Cle : Segment(e.Libelle, rang));
                 pile.Push(e);
             }
         }

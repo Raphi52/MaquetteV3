@@ -79,8 +79,8 @@ describe('Modales du plan de travail', () => {
     expect(menu.style.left).toBe('300px')
     expect(menu.style.top).toBe('400.5px')
     expect(morceaux(menu)).toEqual(['<div>', ' ', '<button>', '<button>', '<button>', '<div>', ' ', '<button>', '<button>', ' ', '<button>', ' ', '<button>', '<button>', ' ', '<div>', ' ', '<button>'])
-    expect(items(menu)).toEqual(['Imprimer (2 pieces)', 'Envoyer par mail (2 pieces)', 'Copier le n° A2024/038654',
-      'Renommer', 'Nouvel element ici…', 'Tout deplier', 'Tout replier', 'Dupliquer', 'Supprimer'])
+    expect(items(menu)).toEqual(['Imprimer (2 pièces)', 'Envoyer par mail (2 pièces)', 'Copier le n° A2024/038654',
+      'Renommer', 'Nouvel élément ici…', 'Tout déplier', 'Tout replier', 'Dupliquer', 'Supprimer'])
     fireEvent.click(menu.querySelectorAll('button')[0]!)
     fireEvent.click(menu.querySelectorAll('button')[1]!)
     expect(gestes()).toEqual([['menuImprimer', null], ['menuEnvoyer', null]])
@@ -89,11 +89,22 @@ describe('Modales du plan de travail', () => {
   it('une piece s\'ouvre dans une fenetre, s\'imprime, s\'envoie, se copie par son libelle ; pas d\'operation de dossier', () => {
     const { plan, gestes } = geste()
     const { container } = render(<MenuNoeud plan={plan} vue={piece} />)
-    expect(items(container)).toEqual(['Ouvrir dans une fenetre', 'Imprimer', 'Envoyer par mail', 'Copier le libelle', 'Renommer', 'Dupliquer', 'Supprimer'])
+    expect(items(container)).toEqual(['Ouvrir dans une fenêtre', 'Imprimer', 'Envoyer par mail', 'Copier le libellé', 'Renommer', 'Dupliquer', 'Supprimer'])
     fireEvent.click(container.querySelectorAll('.rig-ctx button')[0]!)
     fireEvent.contextMenu(container.querySelector('.rig-voile')!)
     fireEvent.click(container.querySelector('.rig-ctx__item--danger')!)
     expect(gestes()).toEqual([['menuFenetre', null], ['fermerMenu', null], ['menuSupprimer', null]])
+  })
+
+  it('une piece du greffe : les gestes qu\'elle n\'a pas sont grises, leur raison dans l\'info-bulle', () => {
+    const { plan, gestes } = geste()
+    const { container } = render(<MenuNoeud plan={plan} vue={{ ...piece, refus: { imprimer: 'Pas encore branchée', detacher: null, sauvegarder: null, envoiMail: 'Pas encore branché' } }} />)
+    const [fenetre, imprimer, envoyer] = container.querySelectorAll<HTMLButtonElement>('.rig-ctx button')
+    expect([fenetre!.disabled, imprimer!.disabled, envoyer!.disabled]).toEqual([false, true, true])
+    expect(imprimer!.title).toBe('Pas encore branchée')
+    fireEvent.click(imprimer!)
+    fireEvent.click(fenetre!)
+    expect(gestes()).toEqual([['menuFenetre', null]])
   })
 
   it('ouvert pres du bord (carte du bas), le menu remonte et recule pour rester entier dans la fenetre', () => {
@@ -110,9 +121,9 @@ describe('Modales du plan de travail', () => {
   it('une fiche ou un dossier vide : rien a imprimer ni a envoyer ; un dossier d\'une piece le dit au singulier', () => {
     const { plan } = geste()
     const { container, rerender } = render(<MenuNoeud plan={plan} vue={{ ...dossier, titre: 'Informations des depots', pieces: 0, copie: 'Informations des depots', copieNumero: false }} />)
-    expect(items(container)).toEqual(['Copier le libelle', 'Renommer', 'Nouvel element ici…', 'Tout deplier', 'Tout replier', 'Dupliquer', 'Supprimer'])
+    expect(items(container)).toEqual(['Copier le libellé', 'Renommer', 'Nouvel élément ici…', 'Tout déplier', 'Tout replier', 'Dupliquer', 'Supprimer'])
     rerender(<MenuNoeud plan={plan} vue={{ ...dossier, titre: 'Depot n 2024/0141', pieces: 1, copie: '2024/0141' }} />)
-    expect(items(container).slice(0, 3)).toEqual(['Imprimer (1 piece)', 'Envoyer par mail (1 piece)', 'Copier le n° 2024/0141'])
+    expect(items(container).slice(0, 3)).toEqual(['Imprimer (1 pièce)', 'Envoyer par mail (1 pièce)', 'Copier le n° 2024/0141'])
   })
 
   it('Copier : le n° du dossier part au presse-papiers et le menu se ferme ; un presse-papiers refuse se dit', async () => {

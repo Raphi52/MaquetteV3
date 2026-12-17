@@ -38,6 +38,10 @@
     <!-- « Informations du dossier » (LectureInformationsDossier.cs), plan-000b8029 lot 4 : le banc, et la comparaison « informations-copie ». -->
     <Compile Include="InformationsDossier.cs" />
     <Compile Include="InformationsDossierCopie.cs" />
+    <!-- L'extrait Kbis face a celui que RIG v2 garde (« kbis-v2 »), plan-000b8029 lot 9. -->
+    <Compile Include="ExtraitKbisV2.cs" />
+    <!-- Les pieces d'un dossier RCS (LecturePiecesDossier.cs), plan-000b8029 lot 5. -->
+    <Compile Include="PiecesDossier.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

@@ -11,7 +11,11 @@ public sealed record FeuilleDocumentVue(int Numero, string Texte);
 /// <param name="Feuilles">Au moins une feuille, meme pour une piece sans page.</param>
 public sealed record PieceDetacheeVue(string Extension, int Pages, string Date, string Libelle,
                                       bool APdf, string Fichier, ValeurDocumentVue[] Valeurs,
-                                      FeuilleDocumentVue[] Feuilles);
+                                      FeuilleDocumentVue[] Feuilles)
+{
+    /// <summary>Une piece du greffe dont le fichier ne s'affiche pas : pourquoi, a la place du document.</summary>
+    public DocumentPiece? Document { get; init; }
+}
 
 /// <summary>Une piece de la liste laterale de la fenetre detachee.</summary>
 /// <param name="Cle">Son rang dans DocumentDetache.PiecesDuSommaire : ce que la page renvoie au clic.</param>
@@ -62,6 +66,12 @@ public static class DocumentDetacheVue
     {
         var piece = emplacement.Piece;
         if (piece is null) return null;
+        // Une piece du greffe : son vrai fichier, ou ce qui se dit a sa place ; jamais un texte de demonstration.
+        if (emplacement.Document is { } document)
+            return new PieceDetacheeVue(piece.Extension, piece.Pages, piece.Date, piece.Libelle, document.Adresse.Length > 0, document.Adresse, [], [])
+            {
+                Document = document.Adresse.Length > 0 ? null : document,
+            };
         // Un texte plus long que ses pages annoncees se montre en entier (l'extrait Kbis d'un dossier du greffe, Pont/DossierDuGreffe.cs).
         var total = Math.Max(Math.Max(1, piece.Pages), DocumentPartage.PagesDuTexte(piece.Apercu));
         return new PieceDetacheeVue(

@@ -52,10 +52,10 @@ public sealed record ActionDossier(string Code, string Verbe, string Libelle, ch
 
 public static class ActionsDossier
 {
-    public const string Delivrer = "Delivrer";
+    public const string Delivrer = "Délivrer";
     public const string Enregistrer = "Enregistrer";
     public const string Facturer = "Facturer";
-    public const string Ecrire = "Ecrire";
+    public const string Ecrire = "Écrire";
     public const string Suivre = "Suivre";
 
     /// <summary>L'ordre des groupes dans la barre.</summary>
@@ -83,16 +83,16 @@ public static class ActionsDossier
     public static readonly ActionDossier[] Catalogue =
     [
         // ---- Delivrer : ce qui sort du greffe vers le demandeur ----
-        new(Kbis, Delivrer, "Kbis a jour", 'K', null, Tous,
+        new(Kbis, Delivrer, "Kbis à jour", 'K', null, Tous,
             "Affiche le Kbis en vigueur dans la colonne du document", Frequente: true),
         new(ImprimerKbis, Delivrer, "Imprimer le Kbis", 'I', null, Tous,
-            "Affiche le Kbis a jour et ouvre le choix de l'imprimante"),
+            "Affiche le Kbis à jour et ouvre le choix de l'imprimante"),
         new(ImprimerArborescence, Delivrer, "Imprimer l'arborescence", 'P', null, Tous,
-            "Imprime la liste des dossiers et des pieces de l'affaire"),
+            "Imprime la liste des dossiers et des pièces de l'affaire"),
         new("requisitions", Delivrer, "Requisitions - commande de documents", 'R', "PROC_REQUI", Rcs,
             "Commander des documents pour ce dossier (nouvel onglet)"),
         new("commandesWeb", Delivrer, "Commandes web", 'W', "PROC_COMMANDES_WEB", Rcs,
-            "Traiter les commandes web recues pour ce dossier (nouvel onglet)"),
+            "Traiter les commandes web reçues pour ce dossier (nouvel onglet)"),
 
         // ---- Enregistrer : ce qui entre au registre ou au role ----
         new("demandes", Enregistrer, "Demandes", 'D', "PROC_DEMANDE", Rcs,
@@ -116,9 +116,9 @@ public static class ActionsDossier
         new(Courriers, Ecrire, "Courriers divers", 'C', null, Jud,
             "Les courriers types qui valent pour la nature de l'affaire", Frequente: true),
         new("redaction", Ecrire, "Redaction d'une decision", 'R', "PROC_REDA", Jud,
-            "Rediger une decision pour cette affaire (nouvel onglet)"),
+            "Rédiger une décision pour cette affaire (nouvel onglet)"),
         new(EnvoyerDossier, Ecrire, "Envoyer le dossier par mail", 'M', null, Tous,
-            "Envoie le dossier entier, toutes ses pieces, par courriel"),
+            "Envoie le dossier entier, toutes ses pièces, par courriel"),
 
         // ---- Suivre ----
         new(CopierNumero, Suivre, "Copier le n°", 'N', null, Tous,
@@ -169,7 +169,7 @@ public static class ActionsDossier
                 .First(c => char.IsAsciiLetterUpper(c) && !lettres.Contains(c));
             lettres.Add(touche);
             return new ActionDossier(PrefixeCourrier + m.Code, Ecrire, m.Libelle, touche, null, famille.Types,
-                "Ecrit ce courrier pour l'affaire et l'affiche dans la colonne du document", Frequente: i == 0 && famille.Frequente);
+                "Écrit ce courrier pour l'affaire et l'affiche dans la colonne du document", Frequente: i == 0 && famille.Frequente);
         }).ToArray();
     }
 }

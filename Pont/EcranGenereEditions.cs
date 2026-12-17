@@ -63,5 +63,5 @@ public static partial class EcranGenere
     }
 
     /// <summary>Ouvre <paramref name="chemin"/> dans le logiciel que Windows lui associe (Word pour un .doc).</summary>
-    private static void OuvrirParWindows(string chemin) => Process.Start(new ProcessStartInfo(chemin) { UseShellExecute = true });
+    internal static void OuvrirParWindows(string chemin) => Process.Start(new ProcessStartInfo(chemin) { UseShellExecute = true });
 }

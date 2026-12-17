@@ -108,7 +108,7 @@ public sealed partial class SessionPlanTravail
         if (Reel(affaire.Numero) is not { Etat: EtatDuGreffe.Lu })
             Retenir(new(greffe, affaire, EtatDuGreffe.Lecture, Message: "Lecture du dossier dans la base du greffe…"));
         OuvrirDossier(affaire);
-        LectureDuDossier = LireDossierAsync(serveur, greffe, affaire.Numero);
+        LectureDuDossier = Task.WhenAll(LireDossierAsync(serveur, greffe, affaire.Numero), LirePiecesAsync(serveur, greffe, affaire.Numero));
     }
 
     /// <summary>Lit le dossier, puis pose la réponse sur le fil de la page.</summary>
@@ -179,7 +179,7 @@ public sealed partial class SessionPlanTravail
         [
             Branche("Dossier RCS",
             [
-                new NoeudGed(LibelleKbisDuGreffe, "piece", Jour(DateTime.Today), 1, "EXTRAIT",
+                new NoeudGed(LibelleKbisDuGreffe, "piece", Jour(DateTime.Today), 0, "EXTRAIT",   // ses pages se comptent une fois dessiné (ExtraitNational.tsx)
                              "Base du greffe", texte, []),
                 NoeudFiche(InformationsDossier.LibelleNoeud),
                 // Les deux autres fiches de RIG v2, à leur place ; pas encore lues, elles le disent (DossierDuGreffeInformations.cs).
@@ -192,7 +192,7 @@ public sealed partial class SessionPlanTravail
     /// <summary>L'extrait en texte : ce que montrent sa fenêtre détachée et la recherche dans les pièces.</summary>
     private static string TexteDuKbis(VueKbis k)
         => string.Join("\n", new[] { k.GreffeLibelle, $"Extrait Kbis, numéro de gestion {k.Gestion}, à jour au {k.Fraicheur}" }
-            .Concat(k.Sections.SelectMany(s => s.Lignes.Select(l => $"{l.Titre} : {l.Libelle}").Prepend("\n" + s.Titre))));
+            .Concat(k.Sections.SelectMany(s => s.Lignes.Where(l => l.Libelle.Length > 0).Select(l => l.Titre.Length > 0 ? $"{l.Titre} : {l.Libelle}" : l.Libelle).Prepend("\n" + s.Titre))));
 
     /// <summary>Le Kbis à jour, sur la démonstration comme sur un dossier du greffe.</summary>
     private static bool EstKbisAJour(NoeudGed n) => n.Libelle is ArbreDemo.LibelleKbisAJour or LibelleKbisDuGreffe;
@@ -201,10 +201,16 @@ public sealed partial class SessionPlanTravail
     private ApercuVue ApercuDuGreffe(DossierDuGreffe reel, NoeudGed n)
     {
         var kbis = EstKbisAJour(n) && reel.Lu is { } lu ? ApercuKbisDossier.Vue(lu, reel.Greffe) : null;
-        FeuilleApercuVue[] feuilles = kbis is not null || EstKbisAJour(n) || n.APdf ? []
+        var document = DocumentDuGreffe(reel.Greffe, n);
+        var adresse = document?.Adresse ?? n.Fichier;
+        // Un texte : celui d'un courrier écrit depuis la page (PlanTravailActions.cs), le seul élément sans fichier qui en porte un.
+        FeuilleApercuVue[] feuilles = document is not null || EstKbisAJour(n) || n.APdf ? []
             : [.. Enumerable.Range(1, Math.Max(1, n.Pages)).Select(f => new FeuilleApercuVue(f, Math.Max(1, n.Pages), TextePage(n, f), null))];
         return new ApercuVue(n.Extension, n.Pages, n.Date, n.Libelle, reel.Lu is null && EstKbisAJour(n) ? "Lecture de l'extrait Kbis…" : ApercuMessage,
-                             n.APdf, n.Fichier, ApercuPage, kbis, feuilles, Editable: false);
+                             adresse.Length > 0, adresse, ApercuPage, kbis, feuilles, Editable: false)
+        {
+            Origine = n.Cle.Length > 0 ? n.Origine : "", Document = adresse.Length > 0 ? null : document, Refus = RefusDuGreffe(n),
+        };
     }
 
     /// <summary>La fiche sommaire d'un dossier du greffe : ce que la base a rendu, et elle seule.</summary>
@@ -224,11 +230,11 @@ public sealed partial class SessionPlanTravail
         return
         [
             ("SIREN", OuNon(SirenEspace(lu.Siren)), true),
-            ("Type", lu.Complement.Physique is null ? "Personne morale" : "Personne physique", false),
+            ("Type", lu.Physique ? "Personne physique" : "Personne morale", false),
             ("Forme juridique", OuNon(s.FormeJuridique), false),
             ("Sigle", s.Sigle, false),
             ("Nom commercial", s.NomCommercial, false),
-            ("Civilité", lu.Complement.Physique is null ? "" : s.Civilite, false),
+            ("Civilité", lu.Physique ? s.Civilite : "", false),
             ("Désignation", OuNon(s.Designation), false),
             ("Adresse", OuNon(s.Adresse), false),
             ("Immatriculation", OuNon(s.Immatriculation), true),
@@ -255,7 +261,7 @@ public sealed partial class SessionPlanTravail
     /// <summary>Le greffe en tête des courriers d'un dossier du greffe : celui de sa base ; null sur la démonstration.</summary>
     private Greffe? GreffeDuDossier(Dossier d)
         => Reel(d.Numero) is not { } reel ? null
-         : reel.Lu?.Complement.Greffe is { Nom.Length: > 0 } g ? new Greffe(reel.Greffe, g.Ville, g.Nom, g.Adresse)
+         : reel.Lu?.Registre.Greffe is { Nom.Length: > 0 } g ? new Greffe(reel.Greffe, g.Ville, g.Nom, g.Adresse)
          : Greffes.Tous.FirstOrDefault(g => g.Code == reel.Greffe) ?? new Greffe(reel.Greffe, "", $"Greffe {reel.Greffe}", "");
 
     /// <summary>Imprimer, envoyer par mail et enregistrer ne sont que simulés dans cette page, avec les imprimantes et les destinataires de

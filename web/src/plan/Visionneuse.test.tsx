@@ -108,7 +108,7 @@ describe('Visionneuse : l\'historique des pieces, dans l\'onglet Suivi', () => {
     const milieu = container.querySelector('.rig-vged__corps > .rig-vged__milieu')!
     expect([...milieu.children].map((e) => e.className)).toEqual(['rig-vged__guide rig-vged__donnees rig-accordeon'])
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
-    expect(suivi.querySelector('.rig-chrono__titre')!.textContent).toBe('Historique des pieces · 9')
+    expect(suivi.querySelector('.rig-chrono__titre')!.textContent).toBe('Historique des pièces · 9')
     const pieces = suivi.querySelectorAll('.rig-chrono__piece')
     expect(pieces).toHaveLength(9)
     // Plus de « tout voir » : la liste defile dans sa carte.
@@ -144,6 +144,19 @@ describe('Visionneuse : l\'historique des pieces, dans l\'onglet Suivi', () => {
     const { container, gestes } = rendre()
     fireEvent.click(container.querySelectorAll('.rig-chrono__piece')[3]!)
     expect(gestes()).toEqual([['historiqueOuvrir', 'n13']])
+  })
+
+  it('un dossier du greffe : la lecture des pieces se dit dans l\'arbre et l\'historique ; en panne, elle se relance', () => {
+    const avis = { etat: 'lecture' as const, titre: 'Pièces du dossier', texte: 'Lecture des pièces dans la base du greffe…', relire: false }
+    const { container, gestes, plan, rerender } = rendre(dossier({ historique: [], avisPieces: avis }))
+    expect([...container.querySelectorAll('.rig-vged__avis--lecture p')].map((p) => p.textContent)).toEqual([avis.texte, avis.texte])
+    expect(container.querySelector('.rig-vged__arbre .rig-vged__avis, .rig-chrono .rig-vged__avis')).not.toBeNull()
+    expect(container.querySelector('.rig-vged__avis button')).toBeNull()
+    const panne = { ...avis, etat: 'panne' as const, texte: 'La base du greffe 3801 ne répond pas.', relire: true }
+    rerender(<Visionneuse dossier={dossier({ avisPieces: panne })} pagination={0} defilement={null} defilementJoue={{ current: 0 }} plan={plan} />)
+    expect(container.querySelectorAll('.rig-chrono__piece').length).toBeGreaterThan(0)
+    fireEvent.click(container.querySelector('.rig-chrono .rig-vged__avis--panne button')!)
+    expect(gestes()).toEqual([['ouvrirNumero', '004176']])
   })
 
   it('aucune piece datee : pas d\'historique', () => {
@@ -236,7 +249,7 @@ describe('Visionneuse : les colonnes', () => {
   it('l\'entete de l\'arbre, le filtre et sa croix', () => {
     const { container, gestes, rerender, plan } = rendre()
     expect(morceaux(container.querySelector('.rig-arbre__entete')!)).toEqual(['<span>', ' ', '<button>', ' ', '<button>'])
-    expect(container.querySelector('.rig-arbre__entete .rig-arbre__libelle')!.textContent).toBe('Visualisation du dossier · 42 pieces')
+    expect(container.querySelector('.rig-arbre__entete .rig-arbre__libelle')!.textContent).toBe('Visualisation du dossier · 42 pièces')
     const filtre = container.querySelector('.rig-arbre__filtre') as HTMLInputElement
     expect(filtre.getAttribute('placeholder')).toBe("Filtrer l'arbre...")
     expect(container.querySelector('.rig-arbre__filtre-effacer')).toBeNull()
@@ -490,9 +503,9 @@ describe('Visionneuse : le document et le mode tache', () => {
   it('l\'apercu : kicker en morceaux, six actions nommees, valeurs saisies sur la 1re feuille, folio', () => {
     const { container, gestes } = rendre()
     const a = container.querySelector('.rig-apercu')!
-    expect(morceaux(a.querySelector('.rig-kicker')!)).toEqual(['PDF', ' · ', '2', ' page(s) · ', '12/03/2024'])
+    expect(morceaux(a.querySelector('.rig-kicker')!)).toEqual(['PDF', ' · ', '2', ' page(s)', ' · ', '12/03/2024'])
     const actions = [...a.querySelectorAll('.rig-apercu__actions button')]
-    expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Imprimer', 'Editer', 'Detacher', 'Sauvegarder', 'Envoyer par mail', 'Fermer'])
+    expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Imprimer', 'Éditer', 'Détacher', 'Sauvegarder', 'Envoyer par mail', 'Fermer'])
     actions.forEach((b) => fireEvent.click(b))
     expect(gestes().map(([n]) => n)).toEqual(['imprimer', 'editer', 'detacher', 'sauvegarder', 'envoiMail', 'fermerApercu'])
     const feuilles = a.querySelectorAll('.rig-apercu__feuille')
@@ -505,7 +518,7 @@ describe('Visionneuse : le document et le mode tache', () => {
   it('un document qu\'aucune etape ne remplit (courrier ecrit pour l\'affaire) n\'a pas « Editer » ; les autres actions restent', () => {
     const { container, gestes } = rendre(dossier({ apercu: { detachees: 0, apercu: apercu({ editable: false }) } }))
     const actions = [...container.querySelectorAll('.rig-apercu__actions button')]
-    expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Imprimer', 'Detacher', 'Sauvegarder', 'Envoyer par mail', 'Fermer'])
+    expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Imprimer', 'Détacher', 'Sauvegarder', 'Envoyer par mail', 'Fermer'])
     actions.forEach((b) => fireEvent.click(b))
     expect(gestes().map(([n]) => n)).toEqual(['imprimer', 'detacher', 'sauvegarder', 'envoiMail', 'fermerApercu'])
   })
@@ -513,6 +526,28 @@ describe('Visionneuse : le document et le mode tache', () => {
   it('un PDF s ouvre a sa page : celle du passage lu quand la page Recherche l a ouvert', () => {
     const { container } = rendre(dossier({ apercu: { detachees: 0, apercu: apercu({ pdf: true, fichier: 'documents/synthese.pdf', page: 4, feuilles: [] }) } }))
     expect(container.querySelector('iframe.rig-apercu__pdf')!.getAttribute('src')).toBe('documents/synthese.pdf#page=4&view=FitH')
+  })
+
+  it('une piece du greffe sans fichier : l\'apercu dit lequel et pourquoi, situe la piece, et grise les gestes avec leur raison', () => {
+    const refus = { imprimer: 'L\'impression n\'est pas branchée.', detacher: 'Rien à montrer.', sauvegarder: 'Aucun fichier.', envoiMail: 'L\'envoi n\'est pas branché.' }
+    const { container, gestes } = rendre(dossier({ apercu: { detachees: 0, apercu: apercu({ editable: false, pages: 0, feuilles: [], origine: 'Dépôt n°A2025/008570 du 10/07/2025', refus,
+      document: { etat: 'absent', titre: 'Document conservé dans VidiGED', texte: 'Il s\'ouvre dans RIG v2.', adresse: '', bouton: null } }) } }))
+    const a = container.querySelector('.rig-apercu')!
+    expect(a.querySelector('.rig-kicker')!.textContent).toBe('PDF · 12/03/2024')
+    expect(a.querySelector('.rig-apercu__entete .rig-guide__source')!.textContent).toBe('Dépôt n°A2025/008570 du 10/07/2025')
+    expect(a.querySelector('.rig-vged__avis--absent p')!.textContent).toBe('Il s\'ouvre dans RIG v2.')
+    expect(a.querySelector('.rig-vged__avis button, .rig-apercu__feuille, iframe')).toBeNull()
+    const actions = [...a.querySelectorAll<HTMLButtonElement>('.rig-apercu__actions button')]
+    expect(actions.map((b) => [b.disabled, b.title])).toEqual([[true, refus.imprimer], [true, refus.detacher], [true, refus.sauvegarder], [true, refus.envoiMail], [false, 'Fermer l\'aperçu']])
+    actions.forEach((b) => fireEvent.click(b))
+    expect(gestes()).toEqual([['fermerApercu', null]])
+  })
+
+  it('un Word de la base : un bouton l\'ouvre dans son logiciel', () => {
+    const { container, gestes } = rendre(dossier({ apercu: { detachees: 0, apercu: apercu({ feuilles: [],
+      document: { etat: 'externe', titre: 'Document Word', texte: 'Il ne s\'affiche pas dans cette page.', adresse: '', bouton: 'Ouvrir dans son logiciel' } }) } }))
+    fireEvent.click(container.querySelector('.rig-vged__avis button')!)
+    expect(gestes()).toEqual([['documentOuvrir', null]])
   })
 
   it('sans valeur saisie, la liste reste VIDE (rig-apercu__saisie:empty la masque)', () => {
@@ -523,7 +558,7 @@ describe('Visionneuse : le document et le mode tache', () => {
   it('les documents sortis : leur nombre et « Tout rattacher » ; un message sous l\'entete', () => {
     const { container, gestes } = rendre(dossier({ apercu: { detachees: 2, apercu: apercu({ message: 'Envoye a FILE1' }) } }))
     expect(morceaux(container.querySelector('.rig-vged__detachees .rig-guide__source')!))
-      .toEqual(['2', ' fenetre(s) ouverte(s) — chacune revient toujours a la meme place.'])
+      .toEqual(['2', ' fenêtre(s) ouverte(s) — chacune revient toujours à la même place.'])
     expect(container.querySelector('.rig-apercu__message')!.textContent).toBe('Envoye a FILE1')
     fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Tout rattacher')!)
     expect(gestes()).toEqual([['rattacher', null]])

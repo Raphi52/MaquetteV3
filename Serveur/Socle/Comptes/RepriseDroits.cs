@@ -97,35 +97,37 @@ public static class RepriseDroits
     }
 
     /// <summary>
-    /// Le domaine de la V2 (SOC-024) pour les fonctions d'une base V3 DEJA reprise : ReprendreAsync la refuse, et la colonne, ajoutee depuis,
-    /// y est vide. Rien d'autre de la ligne n'est touche, aucune fonction n'est ajoutee ; un second passage n'ecrit rien.
+    /// Le domaine (SOC-024) et la categorie des editions (SOC-025) de la V2 pour les fonctions d'une base V3 DEJA reprise : ReprendreAsync la
+    /// refuse, et ces colonnes, ajoutees depuis, y sont vides. Rien d'autre de la ligne n'est touche, aucune fonction n'est ajoutee ; un
+    /// second passage n'ecrit rien.
     /// </summary>
-    /// <returns>Le nombre de fonctions dont le domaine a change.</returns>
-    public static async Task<int> CompleterDomainesAsync(string connexionV2, string connexionV3, CancellationToken ct = default)
+    /// <returns>Le nombre de fonctions qui ont change.</returns>
+    public static async Task<int> CompleterFonctionsAsync(string connexionV2, string connexionV3, CancellationToken ct = default)
     {
-        var domaines = new List<(string Code, int? Domaine)>();
+        var fonctions = new List<(string Code, int? Domaine, string? CategorieGed)>();
         await using (var v2 = new SqlConnection(new SqlConnectionStringBuilder(connexionV2) { ApplicationIntent = ApplicationIntent.ReadOnly }.ConnectionString))
         {
             await v2.OpenAsync(ct);
-            await using var lire = new SqlCommand("SELECT PROCF_CODE_PROC, PROCF_DOMAINE FROM dbo.PROCESSUS_ET_FONCTIONALITE;", v2);
+            await using var lire = new SqlCommand("SELECT PROCF_CODE_PROC, PROCF_DOMAINE, PROCF_NOM_CAT_VGED FROM dbo.PROCESSUS_ET_FONCTIONALITE;", v2);
             await using var l = await lire.ExecuteReaderAsync(ct);
-            while (await l.ReadAsync(ct)) domaines.Add((l.GetString(0), l.IsDBNull(1) ? null : l.GetInt32(1)));
+            while (await l.ReadAsync(ct)) fonctions.Add((l.GetString(0), l.IsDBNull(1) ? null : l.GetInt32(1), l.IsDBNull(2) ? null : l.GetString(2)));
         }
         await using var cn = new SqlConnection(connexionV3);
         await cn.OpenAsync(ct);
-        return await EcrireDomainesAsync(cn, null, domaines, ct);
+        return await CompleterAsync(cn, null, fonctions, ct);
     }
 
-    /// <summary>Pose sur chaque fonction de la V3 le domaine que lui donne la V2, s'il differe (vide compris). Rend le nombre de lignes changees.</summary>
-    private static async Task<int> EcrireDomainesAsync(SqlConnection cn, SqlTransaction? tx, IEnumerable<(string Code, int? Domaine)> domaines, CancellationToken ct)
+    /// <summary>Pose sur chaque fonction de la V3 le domaine et la categorie que lui donne la V2, s'ils different (vide compris). Rend le nombre
+    /// de lignes changees.</summary>
+    private static async Task<int> CompleterAsync(SqlConnection cn, SqlTransaction? tx, IEnumerable<(string Code, int? Domaine, string? CategorieGed)> fonctions, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            UPDATE f SET Domaine = v2.Domaine
+            UPDATE f SET Domaine = v2.Domaine, CategorieGed = v2.CategorieGed
             FROM soc.Fonction AS f
-            JOIN OPENJSON(@domaines) WITH (Code varchar(40), Domaine int) AS v2 ON v2.Code COLLATE SQL_Latin1_General_CP1_CI_AS = f.Code
-            WHERE EXISTS (SELECT f.Domaine EXCEPT SELECT v2.Domaine);
+            JOIN OPENJSON(@fonctions) WITH (Code varchar(40), Domaine int, CategorieGed varchar(100)) AS v2 ON v2.Code COLLATE SQL_Latin1_General_CP1_CI_AS = f.Code
+            WHERE EXISTS (SELECT f.Domaine, f.CategorieGed EXCEPT SELECT v2.Domaine, v2.CategorieGed COLLATE DATABASE_DEFAULT);
             """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@domaines", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(domaines.Select(d => new { d.Code, d.Domaine })) });
+        cmd.Parameters.Add(new SqlParameter("@fonctions", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(fonctions.Select(f => new { f.Code, f.Domaine, f.CategorieGed })) });
         return await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -230,16 +232,16 @@ public static class RepriseDroits
         }
 
         var fonctions = Table(("Code", typeof(string)), ("Libelle", typeof(string)), ("TypeV2", typeof(string)), ("Comptabilite", typeof(bool)),
-            ("ReserveAmitel", typeof(bool)), ("ReserveAdministrateur", typeof(bool)), ("Domaine", typeof(int)));
+            ("ReserveAmitel", typeof(bool)), ("ReserveAdministrateur", typeof(bool)), ("Domaine", typeof(int)), ("CategorieGed", typeof(string)));
         var dejaLa = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("SELECT Code FROM soc.Fonction;", cn, tx))
         await using (var l = await cmd.ExecuteReaderAsync(ct))
             while (await l.ReadAsync(ct)) dejaLa.Add(l.GetString(0));
         foreach (var f in v2.Fonctions.Where(f => !dejaLa.Contains(f.Code)))
             // Domaine Comptabilite de la V2 : le bit 16 (ProcessusEtFonctionalite.cs:42-43).
-            fonctions.Rows.Add(f.Code, f.Libelle, f.Type, ((f.Domaine ?? 0) & 16) != 0, f.ReserveAmitel, f.ReserveAdministrateur, (object?)f.Domaine ?? DBNull.Value);
+            fonctions.Rows.Add(f.Code, f.Libelle, f.Type, ((f.Domaine ?? 0) & 16) != 0, f.ReserveAmitel, f.ReserveAdministrateur, (object?)f.Domaine ?? DBNull.Value, (object?)f.CategorieGed ?? DBNull.Value);
         await Copier(cn, tx, "soc.Fonction", fonctions, ct);
-        await EcrireDomainesAsync(cn, tx, v2.Fonctions.Select(f => (f.Code, f.Domaine)), ct);   // celles qui etaient deja la
+        await CompleterAsync(cn, tx, v2.Fonctions.Select(f => (f.Code, f.Domaine, f.CategorieGed)), ct);   // celles qui etaient deja la
 
         var roleFonction = Table(("Role", typeof(string)), ("Fonction", typeof(string)));
         foreach (var (role, code) in v2.RoleFonctions) roleFonction.Rows.Add(role, code);
@@ -327,7 +329,7 @@ public sealed class DonneesV2
     public sealed record Utilisateur(int Id, int? IdService, string? CodeGreffe, string Abrege, string Civilite, string Login,
                                      string Nom, string Prenom, bool Desactive, DateTime? DateCreation, bool EstAmitel, bool EstAdministrateur, bool EstAssistance);
     public sealed record Role(string Nom, string Libelle, bool ReserveAmitel, bool ReserveAdministrateur);
-    public sealed record Fonction(string Code, string Type, string Libelle, int? Domaine, bool ReserveAmitel, bool ReserveAdministrateur);
+    public sealed record Fonction(string Code, string Type, string Libelle, int? Domaine, bool ReserveAmitel, bool ReserveAdministrateur, string? CategorieGed);
     public sealed record Categorie(int Id, string Reference, int Niveau, int? IdDomaine, int? IdActivite);
 
     public required List<Service> Services { get; init; }
@@ -415,9 +417,9 @@ public sealed class DonneesV2
             Roles = await Lire($"SELECT HROLE_NOM_ROLE, HROLE_LIBELLE, HROLE_ONLYAMITEL, HROLE_ONLYADMIN FROM {b}HABILIT_ROLE_USER;",
                 l => new Role(l.GetString(0), l.GetString(1), l.GetBoolean(2), l.GetBoolean(3))),
             Fonctions = await Lire($"""
-                SELECT PROCF_CODE_PROC, PROCF_TYPE, PROCF_LIBELLE, PROCF_DOMAINE, PROCF_ONLYAMITEL, PROCF_ONLYADMIN
+                SELECT PROCF_CODE_PROC, PROCF_TYPE, PROCF_LIBELLE, PROCF_DOMAINE, PROCF_ONLYAMITEL, PROCF_ONLYADMIN, PROCF_NOM_CAT_VGED
                 FROM {b}PROCESSUS_ET_FONCTIONALITE;
-                """, l => new Fonction(l.GetString(0), l.GetString(1), l.GetString(2), Int(l, 3), l.GetBoolean(4), l.GetBoolean(5))),
+                """, l => new Fonction(l.GetString(0), l.GetString(1), l.GetString(2), Int(l, 3), l.GetBoolean(4), l.GetBoolean(5), Str(l, 6))),
             RoleFonctions = await Lire($"SELECT HRFON_NOM_ROLE, HRFON_CODE_PROC FROM {b}HABILIT_ROLE_USER_PROCESSUS;",
                 l => (l.GetString(0), l.GetString(1))),
             ComptesRoles = await Lire($"SELECT HUROL_ID_UTLST, HUROL_NOM_ROLE FROM {b}HABILIT_UTILISATEUR_ROLE_USER{Filtre("HUROL_ID_UTLST")};",

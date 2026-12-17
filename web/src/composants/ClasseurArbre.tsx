@@ -55,7 +55,7 @@ export interface LigneArbreVue {
   groupe: number
   /** Le niveau de la tete de sa rubrique. */
   niveauGroupe: number
-  /** Une piece : sa date de depot (jj/mm/aaaa), vide sinon. */
+  /** Une piece : sa date de depot (jj/mm/aaaa) ; un depot ou une formalite du greffe : la sienne ; vide sinon. */
   date: string
   /** Une piece : son nombre de pages, 0 sinon. */
   pages: number
@@ -214,7 +214,7 @@ function souris(id: string, e: MouseEvent<HTMLButtonElement>): SourisArbre {
 export const estDossier = (l: LigneArbreVue) => l.icone === 'dossier'
 /** La tete d'une rubrique : le pont lui donne sa teinte (dossier pose sous un domaine). */
 export const estRubrique = (l: LigneArbreVue) => l.groupe > 0 && l.niveau === l.niveauGroupe
-const pieces = (n: number) => n + (n > 1 ? ' pieces' : ' piece')
+const pieces = (n: number) => n + (n > 1 ? ' pièces' : ' pièce')
 const teinte = (groupe: number) => ({ '--g': `var(--rig-groupe-${groupe})` }) as CSSProperties
 
 /** Les pieces sous cette ligne (pendant une recherche : celles que le filtre garde). */
@@ -306,9 +306,10 @@ function Contenu({ lignes, profondeur, p, depot }: { lignes: LigneArbreVue[], pr
               <EmojiPiece nature="dossier" />
               <Libelle ligne={l} renommer={p.renommer} />
               {l.compte !== null && <b className="rig-classeur__it-n">{l.compte}</b>}
+              {l.date && <span className="rig-classeur__date">{l.date}</span>}
               <Actions ligne={l} menuContextuel={p.menuContextuel} />
             </div>
-            {ouvert && l.vide && <div className="rig-classeur__vide" style={{ '--p': profondeur + 1 } as CSSProperties}>aucune piece</div>}
+            {ouvert && l.vide && <div className="rig-classeur__vide" style={{ '--p': profondeur + 1 } as CSSProperties}>aucune pièce</div>}
             {ouvert && <Contenu key={l.id + ':c'} lignes={l.enfants} profondeur={profondeur + 1} p={p} depot={depot} />}
           </Fragment>
         )
@@ -344,7 +345,7 @@ function Chronologie({ rubrique, p }: { rubrique: LigneArbreVue, p: ProprietesCl
       ])}
       {sansDate.length > 0 && <div className="rig-classeur__an rig-classeur__an--sans">sans date</div>}
       {sansDate.map((x) => evenement(x, ''))}
-      {datees.length + sansDate.length === 0 && <div className="rig-classeur__vide">aucune piece</div>}
+      {datees.length + sansDate.length === 0 && <div className="rig-classeur__vide">aucune pièce</div>}
     </div>
   )
 }
@@ -360,7 +361,7 @@ function periode(rubrique: LigneArbreVue): string {
 
 /** Le nombre de pieces, en pastille dans l'onglet (le texte entier en infobulle). */
 function Pastille({ n }: { n: number }) {
-  return <span className="rig-int__n" title={n === 0 ? 'aucune piece' : pieces(n)}>{n}</span>
+  return <span className="rig-int__n" title={n === 0 ? 'aucune pièce' : pieces(n)}>{n}</span>
 }
 
 function Rubrique({ r, p, depot }: { r: LigneArbreVue, p: ProprietesClasseurArbre, depot: Depot }) {
@@ -393,7 +394,7 @@ function Rubrique({ r, p, depot }: { r: LigneArbreVue, p: ProprietesClasseurArbr
                       aria-pressed={tri === 'date'} onClick={() => { if (tri !== 'date') trier('date') }}>Par date</button>
             </span>
           </div>
-          {r.vide && <div className="rig-classeur__vide">aucune piece</div>}
+          {r.vide && <div className="rig-classeur__vide">aucune pièce</div>}
           {tri === 'date' ? <Chronologie rubrique={r} p={p} /> : <Contenu lignes={r.enfants} profondeur={0} p={p} depot={depot} />}
           {/* Au pied de la carte, sur toute sa largeur : dans la barre des outils, il coupait la periode. */}
           <button type="button" className="rig-classeur__joindre" title={'Joindre un PDF ou une image a « ' + r.texte + ' » (ou le glisser sur la carte)'}
@@ -522,7 +523,7 @@ export function ClasseurArbre(p: ProprietesClasseurArbre) {
         </section>
       )}
       {rubriques.map((r) => <Rubrique key={r.id} r={r} p={p} depot={depot} />)}
-      {affiche.enfants.length === 0 && <div className="rig-classeur__vide">aucune piece</div>}
+      {affiche.enfants.length === 0 && <div className="rig-classeur__vide">aucune pièce</div>}
     </div>
   )
 }

@@ -18,11 +18,21 @@
 // c'est la suite des PIECES.
 
 import type { CSSProperties } from 'react'
-import type { GestePlan, PieceHistoriqueVue } from './types'
+import { AvisGreffe } from '../composants/AvisGreffe'
+import type { AvisDossierVue, GestePlan, PieceHistoriqueVue } from './types'
 
 export interface ProprietesHistorique {
   pieces: PieceHistoriqueVue[]
   plan: GestePlan
+  /** Un dossier du greffe dont les pièces se lisent encore, ou n'ont pas pu l'être. */
+  avis?: AvisPiecesVue | null
+}
+
+/** Où en est la lecture des pièces du dossier `numero`, que « Réessayer » relit. */
+export interface AvisPiecesVue { numero: string, avis: AvisDossierVue }
+
+export function AvisPieces({ numero, avis, plan }: AvisPiecesVue & { plan: GestePlan }) {
+  return <AvisGreffe avis={{ ...avis, bouton: avis.relire ? 'Réessayer' : null }} agir={() => plan('ouvrirNumero', numero)} />
 }
 
 /** « 19/11/2026 » : « 2026 ». */
@@ -35,13 +45,14 @@ function point(p: PieceHistoriqueVue): { className: string, style?: CSSPropertie
     : { className: base }
 }
 
-export function HistoriqueDossier({ pieces, plan }: ProprietesHistorique) {
-  if (pieces.length === 0) return null
+export function HistoriqueDossier({ pieces, plan, avis }: ProprietesHistorique) {
+  if (pieces.length === 0 && !avis) return null
   return (
-    <section className="rig-chrono" aria-label="Historique des pieces">
+    <section className="rig-chrono" aria-label="Historique des pièces">
       <div className="rig-chrono__entete">
-        <span className="rig-chrono__titre">Historique des pieces · {pieces.length}</span>
+        <span className="rig-chrono__titre">Historique des pièces · {pieces.length}</span>
       </div>
+      {avis && <AvisPieces {...avis} plan={plan} />}
       <ol className="rig-chrono__liste">
         {pieces.map((p, i) => [
           // L'ANNEE en tete de ses pieces (le draft du 19/11/2026) : la date de

@@ -34,7 +34,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// InjonctionsIsurv.cs:253) et son adresse (rec.Adresse), le premier DIRIGEANT non supprime (DRGNT_NUM_ORDRE), la premiere ACTIVITE
 /// non supprimee (ACTVT_SUPPRIM_DATE_FIN vide) ; codes par le libelle de leur table (FORME_JURIDIQUE_UTI, FONCTION_DIRIGEANT,
 /// ORIGINE_FONDS, MODE_EXPLOITATION), le code s'il n'en a pas. L'apercu V3 n'a qu'UNE ligne de dirigeant et d'activite : le premier,
-/// a defaut des autres (l'extrait de RIG v2 les liste tous, XSL du Kbis).
+/// a defaut des autres. La page d'un dossier, elle, montre l'extrait entier de RIG v2 (EcransMain/LectureExtraitKbis.cs).
+/// UNE PERSONNE PHYSIQUE (INSCRIT_PP sans INSCRIT_PM, DossierRCS.cs:686-747) le dit : son extrait n'est pas celui d'une societe.
 /// fix-ok: mesure par le controle final du lot 13 (27/11/2026) -- grep « ApercuKbis » : seul Pont/PlanTravailVue.cs:692 l'appelait ;
 /// l'edition interne n'imprimait aucun extrait du dossier choisi, faute de lire ce que l'extrait montre.
 /// </summary>
@@ -54,7 +55,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
                           KbisCapitalVariable = "Capital variable", KbisMonnaie = "Monnaie", KbisAdresse = "Adresse du siège",
                           KbisDebutSiege = "Date de début", KbisOrigine = "Origine du fonds", KbisExploitation = "Mode d'exploitation",
                           KbisQualite = "Qualité du dirigeant", KbisEntree = "Entrée en fonction", KbisSirenDirigeant = "SIREN du dirigeant",
-                          KbisActivite = "Activité", KbisDebutActivite = "Début d'activité", KbisNaf = "Code NAF";
+                          KbisActivite = "Activité", KbisDebutActivite = "Début d'activité", KbisNaf = "Code NAF", KbisPhysique = "Personne physique";
 
     // L'extrait d'UN dossier (@id) : une ligne, chaque table de RIG v2 par OUTER APPLY (absente : ses colonnes vides).
     private const string RequeteKbis = $"""
@@ -65,7 +66,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
                COALESCE(ofd.R_ORIGINEFON_LIBELLE_ECRAN, et.ETBLS_ORIGINE_FONDS) AS Origine,
                COALESCE(me.R_MODEEXPLOI_LIBELLE_ECRAN, et.ETBLS_MODE_EXPLOITATION) AS Exploitation,
                COALESCE(fd.R_FONCTIONDI_LIBELLE_ECRAN, dg.DRGNT_FONCTION_DIRIGEANT) AS Qualite, dg.DRGNT_DATE_ENTREE, dg.DRGNT_NUM_SIREN,
-               ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_DATE_DEBUT, ac.ACTVT_CODE_NAF
+               ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_DATE_DEBUT, ac.ACTVT_CODE_NAF,
+               CASE WHEN pm.INSPM_ID_INSPM IS NULL AND EXISTS (SELECT 1 FROM v2.INSCRIT_PP AS ip WHERE ip.INSPP_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Physique
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.INSPM_ID_INSPM, p.INSPM_DENOMINATION_STATUT, p.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS p
@@ -146,9 +148,8 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         ]);
     }
 
-    /// <summary>La section « Extrait Kbis » du dossier <paramref name="id"/> (format des valeurs : Contrats/EcransGeneres/FicheEcran.cs).
-    /// La page du dossier la lit aussi et la complète (Serveur/Socle/EcransMain/LectureDossier.cs).</summary>
-    internal static async Task<SectionFiche> ExtraitKbisAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
+    /// <summary>La section « Extrait Kbis » du dossier <paramref name="id"/> (format des valeurs : Contrats/EcransGeneres/FicheEcran.cs).</summary>
+    private static async Task<SectionFiche> ExtraitKbisAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, RequeteKbis, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return new SectionFiche(SectionKbis, []);
@@ -163,7 +164,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
             new(KbisAdresse, T("Adresse")), new(KbisDebutSiege, D("ETBLS_DATE_DEBUT")), new(KbisOrigine, T("Origine")),
             new(KbisExploitation, T("Exploitation")), new(KbisQualite, T("Qualite")), new(KbisEntree, D("DRGNT_DATE_ENTREE")),
             new(KbisSirenDirigeant, T("DRGNT_NUM_SIREN")), new(KbisActivite, T("ACTVT_ACTIVITE_DECLAREE")),
-            new(KbisDebutActivite, D("ACTVT_DATE_DEBUT")), new(KbisNaf, T("ACTVT_CODE_NAF")),
+            new(KbisDebutActivite, D("ACTVT_DATE_DEBUT")), new(KbisNaf, T("ACTVT_CODE_NAF")), new(KbisPhysique, FormeLigne.Case(Convert.ToInt32(r["Physique"], CultureInfo.InvariantCulture) == 1)),
         ]);
     }
 }

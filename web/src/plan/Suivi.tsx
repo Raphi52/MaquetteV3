@@ -12,13 +12,15 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { HistoriqueDossier } from './Historique'
+import { HistoriqueDossier, type AvisPiecesVue } from './Historique'
 import type {
   EnCoursDossierVue, GestePlan, LienDefautVue, MessageFilVue, PieceHistoriqueVue, TravailDossierVue,
 } from './types'
 
 export interface ProprietesSuivi {
   historique: PieceHistoriqueVue[]
+  /** Où en est la lecture des pièces d'un dossier du greffe ; rien quand elles sont là. */
+  avisPieces?: AvisPiecesVue | null
   fil: MessageFilVue[]
   /** Repliee a droite (geste « suiviReplier ») : il n'en reste qu'un rail pour la rouvrir. */
   replie?: boolean
@@ -33,7 +35,7 @@ export function titreEnCours(e: EnCoursDossierVue): string {
 
 const titreMessages = (n: number) => n + (n === 1 ? ' message' : ' messages')
 
-export function SuiviDossier({ historique, fil, replie = false, plan }: ProprietesSuivi) {
+export function SuiviDossier({ historique, avisPieces = null, fil, replie = false, plan }: ProprietesSuivi) {
   // REPLIEE A DROITE (demande du 19/11/2026) : un rail, tout entier bouton pour la
   // rouvrir, qui garde le nombre de messages du fil. Les points a corriger ne sont
   // plus ici : la pastille de l'entete les montre, colonne repliee ou non.
@@ -52,7 +54,7 @@ export function SuiviDossier({ historique, fil, replie = false, plan }: Propriet
   return (
     <aside className="rig-vged__suivi" aria-label="Fil et historique du dossier">
       <FilDossier messages={fil} plan={plan} />
-      <HistoriqueDossier pieces={historique} plan={plan} />
+      <HistoriqueDossier pieces={historique} avis={avisPieces} plan={plan} />
     </aside>
   )
 }
@@ -204,7 +206,7 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
         </div>
       </div>
       {messages.length === 0
-        ? <div className="rig-suivi__vide rig-fil__vide">Aucun message sur ce dossier. Une note ecrite ici reste attachee au dossier ; les valeurs changees dans le formulaire s'y ajoutent seules.</div>
+        ? <div className="rig-suivi__vide rig-fil__vide">Aucun message sur ce dossier. Une note écrite ici reste attachée au dossier ; les valeurs changées dans le formulaire s'y ajoutent seules.</div>
         : (
           <ol className="rig-fil__liste" ref={liste}>
             {messages.map((m, i) => (
@@ -213,7 +215,7 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
                 <div className="rig-fil__corps">
                   <div className="rig-fil__tete">
                     {m.modification
-                      ? <span><b>{m.auteur}</b>{' a modifie '}<b>{m.champ}</b></span>
+                      ? <span><b>{m.auteur}</b>{' a modifié '}<b>{m.champ}</b></span>
                       : <b>{m.auteur}</b>}
                     <span className="rig-fil__quand">{m.quand}</span>
                   </div>
@@ -230,7 +232,7 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
           </ol>
         )}
       <div className="rig-fil__saisie">
-        <textarea className="rig-fil__champ" rows={2} placeholder="Ecrire au fil..." aria-label="Ecrire au fil"
+        <textarea className="rig-fil__champ" rows={2} placeholder="Écrire au fil…" aria-label="Écrire au fil"
                   value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={touche}></textarea>
         <button type="button" className="rig-bouton rig-bouton--fort rig-fil__envoyer"
                 disabled={texte.trim().length === 0} onClick={envoyer}>Envoyer</button>

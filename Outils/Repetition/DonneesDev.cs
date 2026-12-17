@@ -168,7 +168,7 @@ public static class PreparationDonneesDev
 
     /// <summary>
     /// Un jeu deja pret recoit les migrations ecrites depuis sa preparation, comme la base d'un greffe a une mise a jour, puis ce que leurs
-    /// colonnes attendent de la copie : le domaine des fonctions (SOC-024). Les lignes en place restent, preferences des agents comprises ; un
+    /// colonnes attendent de la copie : le domaine et la categorie des fonctions (SOC-024, SOC-025). Les lignes en place restent, preferences des agents comprises ; un
     /// second passage n'ecrit rien. Un echec est dit et n'empeche pas d'ouvrir le jeu en place : une migration jouee est entiere ou absente.
     /// fix-ok: cause mesuree le 17/12/2026 -- rien ne jouait une migration neuve sur un jeu en place : la base V3 de dev du 01/12 en avait 29
     /// sur 34 (REC-013 a REC-016 et SOC-023 manquaient), et -Refaire, le seul chemin, perd les preferences.
@@ -183,8 +183,8 @@ public static class PreparationDonneesDev
                 var jouees = (await Migrateur.AppliquerAsync(connexion, dossierMigrations, ct: ct)).Jouees;
                 if (jouees.Count > 0) noter($"{new SqlConnectionStringBuilder(connexion).InitialCatalog} : {jouees.Count} migration(s) nouvelle(s) jouee(s), sans rien refaire ({string.Join(", ", jouees)})");
             }
-            var domaines = await RepriseDroits.CompleterDomainesAsync(copie, baseV3, ct);
-            if (domaines > 0) noter($"domaine de RIG v2 ecrit sur {domaines} fonctions de la base V3 (soc.Fonction.Domaine)");
+            var fonctions = await RepriseDroits.CompleterFonctionsAsync(copie, baseV3, ct);
+            if (fonctions > 0) noter($"domaine et categorie de RIG v2 ecrits sur {fonctions} fonctions de la base V3 (soc.Fonction)");
         }
         catch (Exception e) when (e is ErreurMigration or SqlException)
         {
