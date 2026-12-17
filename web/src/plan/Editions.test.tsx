@@ -1259,3 +1259,95 @@ describe('Panneau des editions : ranger par document ou par destinataire', () =>
     expect(ajouts(container).map((b) => b.textContent)).toEqual(['Ajouter un destinataire'])
   })
 })
+
+// FILTRER ET COCHER PLUSIEURS LIGNES (plan-d19f5870, lot 6) : des deux lignes, un filtre au-dessus du tableau et une case ronde par
+// ligne (« Tout cocher » dans la premiere colonne de l'en-tete) ; la barre de selection retire ou retablit les lignes cochees.
+describe('Panneau des editions : filtre et sélection de plusieurs lignes', () => {
+  afterEach(() => { sessionStorage.clear() })
+  const rangs = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__rang:not(.rig-editions__rang--tete)')]
+  const noms = (c: HTMLElement) => rangs(c).map((r) => r.querySelector('.rig-editions__dest')!.textContent)
+  const filtre = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[aria-label="Filtrer les lignes"]')
+  const toutCocher = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('.rig-editions__rang--tete [role="checkbox"][aria-label="Tout cocher"]')
+  const cases = (c: HTMLElement) => rangs(c).map((r) => r.querySelector('.rig-editions__qui [role="checkbox"]') as HTMLButtonElement)
+  const barre = (c: HTMLElement) => c.querySelector('.rig-lm-selection')
+  const actions = (c: HTMLElement) => [...(barre(c)?.querySelectorAll('.rig-lm-selection__action') ?? [])] as HTMLButtonElement[]
+
+  it('le filtre resserre les lignes sur le nom, le document et les valeurs des canaux ; Échap le vide', () => {
+    const { container } = rendre()
+    expect(filtre(container)!.getAttribute('placeholder')).toBe('Filtrer les lignes…')
+    // Au-dessus du tableau, pas dedans : la grille et ses colonnes ne changent pas.
+    expect(filtre(container)!.closest('.rig-editions__tableau')).toBeNull()
+    fireEvent.change(filtre(container)!, { target: { value: 'sivéra' } })
+    expect(noms(container)).toEqual(['Mme SIVERA Brigitte'])
+    // La valeur d'un canal : l'adresse du courriel du Procureur.
+    fireEvent.change(filtre(container)!, { target: { value: 'PARQUET@' } })
+    expect(noms(container)).toEqual(['Monsieur le Procureur'])
+    fireEvent.change(filtre(container)!, { target: { value: 'personne' } })
+    expect(noms(container)).toEqual([])
+    expect(container.querySelector('.rig-editions__tableau .rig-suivi__vide')!.textContent).toBe('Aucune ligne ne correspond au filtre.')
+    expect(toutCocher(container)!.disabled).toBe(true)
+    fireEvent.keyDown(filtre(container)!, { key: 'Escape' })
+    expect(noms(container)).toEqual(['Monsieur le Procureur', 'Mme SIVERA Brigitte', 'SCI DU PARC'])
+  })
+
+  it('les cases vivent dans les cellules : en-tête « Destinataire », cases et grille inchangées', () => {
+    const { container } = rendre()
+    expect(container.querySelector('.rig-editions__titre')!.textContent).toBe('Destinataire')
+    expect(rangs(container).map((r) => [...r.children].map((c) => c.className))[0]).toEqual([
+      'rig-editions__qui', 'rig-editions__case', 'rig-editions__case', 'rig-editions__case', 'rig-editions__case', 'rig-editions__geste',
+    ])
+    expect(cases(container).map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-checked')])).toEqual([
+      ['Sélectionner Monsieur le Procureur', 'false'], ['Sélectionner Mme SIVERA Brigitte', 'false'], ['Sélectionner SCI DU PARC', 'false'],
+    ])
+    expect(barre(container)).toBeNull()
+  })
+
+  it('« Tout cocher » : partiel puis toutes ; une ligne sortie par le filtre quitte la sélection', () => {
+    const { container } = rendre()
+    fireEvent.click(cases(container)[1]!)
+    expect(toutCocher(container)!.getAttribute('aria-checked')).toBe('mixed')
+    expect(rangs(container)[1]!.classList.contains('rig-lm-cochee')).toBe(true)
+    expect(barre(container)!.querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1')
+    fireEvent.click(toutCocher(container)!)
+    expect(toutCocher(container)!.getAttribute('aria-checked')).toBe('true')
+    expect(barre(container)!.querySelector('.rig-lm-selection__nombre')!.textContent).toBe('3')
+    fireEvent.change(filtre(container)!, { target: { value: 'sci' } })
+    expect(barre(container)!.querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1')
+    fireEvent.change(filtre(container)!, { target: { value: '' } })
+    expect(cases(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+  })
+
+  it('la barre retire les lignes cochées qui se retirent et rétablit les retirées, chacune par son geste', () => {
+    // SIVERA retiree ; la SCI, que RIG v2 refuse de supprimer.
+    const lignes = editions.map((e, i) => i === 3 ? { ...e, retiree: true } : i === 5 ? { ...e, nonSupprimable: 'Édition déjà émise' } : e)
+    const { container, gestes } = rendre(lignes)
+    fireEvent.click(toutCocher(container)!)
+    expect(actions(container).map((a) => [a.textContent, a.disabled])).toEqual([['Retirer (1)', false], ['Rétablir (1)', false]])
+    fireEvent.click(actions(container)[0]!)
+    expect(gestes()).toEqual([['editionSupprimer', { ligne: 2 }]])
+    // Le geste fait, la selection se vide.
+    expect(barre(container)).toBeNull()
+    fireEvent.click(cases(container)[2]!)
+    expect(actions(container).map((a) => [a.textContent, a.disabled, a.title])).toEqual([
+      ['Retirer', true, 'Aucun destinataire coché ne se retire'], ['Rétablir', true, "Aucun destinataire coché n'est retiré"],
+    ])
+    fireEvent.click(cases(container)[1]!)
+    fireEvent.click(actions(container)[1]!)
+    expect(gestes()).toEqual([['editionSupprimer', { ligne: 2 }], ['editionRetablir', { ligne: 3 }]])
+  })
+
+  it("une seule ligne : ni filtre, ni case, ni barre", () => {
+    const { container } = rendre([groupe('Processus : MPC', 0), edition('Monsieur le Procureur', DOC)])
+    expect(filtre(container)).toBeNull()
+    expect(container.querySelector('.rig-editions__tableau [role="checkbox"]')).toBeNull()
+    expect(container.querySelector('.rig-editions__titre')!.children).toHaveLength(0)
+  })
+
+  it('en enveloppes : ni filtre ni cases', () => {
+    sessionStorage.setItem('rig-editions-enveloppes', 'oui')
+    const { container } = rendre()
+    expect(container.querySelector('section')!.className).toContain('rig-vged__editions--scene')
+    expect(filtre(container)).toBeNull()
+    expect(container.querySelector('[aria-label="Tout cocher"]')).toBeNull()
+  })
+})

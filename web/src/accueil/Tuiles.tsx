@@ -9,13 +9,14 @@
 // Toutes les valeurs viennent de SessionAccueil (Pont/Accueil.cs) ; chaque
 // geste lui remonte par `geste`.
 
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { IconeNouveaute } from '../composants/IconeNouveaute'
+import { BarreChoixMultiples, normaliser } from '../composants/ListeModerne'
 import { Saisie } from '../session'
 import { Liste } from './Liste'
 import {
   arreter, type ActiviteTuileVue, type ActualitesTuileVue, type AlerteLigneVue, type AlertesBisVue,
-  type AlertesTuileVue, type GesteAccueil, type GroupeAlertesVue, type MesureVue, type MetierVue,
+  type AlertesTuileVue, type BasculeVue, type GesteAccueil, type GroupeAlertesVue, type MesureVue, type MetierVue,
   type NouveauteVue, type PanneauDemandesVue, type ReglagesVue,
 } from './types'
 
@@ -451,6 +452,33 @@ export function AlertesBis({ vue, geste }: { vue: AlertesBisVue, geste: GesteAcc
   )
 }
 
+/** Une liste de bascules des reglages (categories, alertes, mesures). Des deux choix (plan-d19f5870, lot 6), BarreChoixMultiples
+ *  au-dessus : « Tout » / « Aucun » remonte le geste de la liste (`nom`) pour chaque choix montre qui doit changer -- le C# ne
+ *  connait que la bascule d'un choix --, et le filtre sur le libelle des quatre choix. */
+function Bascules({ etiquette, choix, nom, geste }: { etiquette: string, choix: BasculeVue[], nom: string, geste: GesteAccueil }) {
+  const [filtre, poserFiltre] = useState('')
+  const cherche = normaliser(filtre.trim())
+  const montres = cherche === '' ? choix : choix.filter((c) => normaliser(c.libelle).includes(cherche))
+  return (
+    <>
+      {choix.length >= 2 && (
+        <BarreChoixMultiples etiquette={etiquette} total={choix.length} visibles={montres.length}
+                             actifs={montres.filter((c) => c.actif).length} filtre={filtre} changerFiltre={poserFiltre}
+                             basculerTout={(cocher) => { for (const c of montres) if (c.actif !== cocher) geste(nom, c.id) }} />
+      )}
+      {montres.map((c) => (
+        <button key={c.id} className={'rig-bascule ' + (c.actif ? 'rig-bascule--actif' : '')}
+                title={c.titre ?? undefined}
+                onClick={() => geste(nom, c.id)}>
+          <span className="rig-bascule__temoin"></span>
+          {' '}
+          <span>{c.libelle}</span>
+        </button>
+      ))}
+    </>
+  )
+}
+
 const MARGE_HAUT = { marginBottom: 'var(--rig-esp-2)' }
 const MARGE_SECTION = { margin: 'var(--rig-esp-3) 0 var(--rig-esp-2)' }
 
@@ -462,25 +490,9 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
       {vue.genre === 'alertes' && (
         <>
           <div className="rig-kicker" style={MARGE_HAUT}>Categories surveillees</div>
-          {vue.categories.map((c) => (
-            <button key={c.id} className={'rig-bascule ' + (c.actif ? 'rig-bascule--actif' : '')}
-                    title={c.titre ?? undefined}
-                    onClick={() => geste('categorie', c.id)}>
-              <span className="rig-bascule__temoin"></span>
-              {' '}
-              <span>{c.libelle}</span>
-            </button>
-          ))}
+          <Bascules etiquette="catégories surveillées" choix={vue.categories} nom="categorie" geste={geste} />
           <div className="rig-kicker" style={MARGE_SECTION}>Alertes surveillees</div>
-          {vue.alertes.map((a) => (
-            <button key={a.id} className={'rig-bascule ' + (a.actif ? 'rig-bascule--actif' : '')}
-                    title={a.titre ?? undefined}
-                    onClick={() => geste('surveiller', a.id)}>
-              <span className="rig-bascule__temoin"></span>
-              {' '}
-              <span>{a.libelle}</span>
-            </button>
-          ))}
+          <Bascules etiquette="alertes surveillées" choix={vue.alertes} nom="surveiller" geste={geste} />
           <div className="rig-kicker" style={MARGE_SECTION}>Ce que la tuile affiche</div>
           {' '}
           <label className="rig-saisie-champ">
@@ -522,14 +534,7 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
       {vue.genre === 'performance' && (
         <>
           <div className="rig-kicker" style={MARGE_HAUT}>Mesures affichees</div>
-          {vue.mesures.map((m) => (
-            <button key={m.id} className={'rig-bascule ' + (m.actif ? 'rig-bascule--actif' : '')}
-                    onClick={() => geste('mesure', m.id)}>
-              <span className="rig-bascule__temoin"></span>
-              {' '}
-              <span>{m.libelle}</span>
-            </button>
-          ))}
+          <Bascules etiquette="mesures affichées" choix={vue.mesures} nom="mesure" geste={geste} />
         </>
       )}
       {vue.genre === 'aucun' && (

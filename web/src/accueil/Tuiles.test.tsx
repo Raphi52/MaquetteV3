@@ -201,4 +201,67 @@ describe('corps des tuiles', () => {
     expect(container.querySelector('.rig-vide')!.textContent!.replace(/\s+/g, ' ').trim())
       .toBe("Cette tuile n'a pas de reglage propre. Pour la retirer de l'accueil, ouvrir les reglages en haut a droite.")
   })
+
+  // Les listes a choix multiples des reglages (plan-d19f5870, lot 6) : « Tout » / « Aucun » remonte le geste de la liste pour chaque
+  // choix montre qui doit changer, et le filtre sur le libelle des quatre choix.
+  const bascule = (id: string, libelle: string, actif: boolean) => ({ id, libelle, titre: null, actif })
+  const reglagesAlertes = {
+    genre: 'alertes' as const, niveauMini: 1, tri: 'gravite', limite: 5, afficherDetail: false, mesures: [],
+    categories: [bascule('Arrivees', 'Arrivees', true), bascule('DCA', 'DCA', false)],
+    alertes: [bascule('a1', 'DAS à numériser', false), bascule('a2', 'DAS qualifiés', true), bascule('a3', 'Dépôts des comptes', false),
+      bascule('a4', 'Radiations', false)],
+  }
+
+  it('Reglages : « Tout » coche chaque choix encore décoché, « Aucun » décoche les cochés, par le geste de la liste', () => {
+    const { geste, gestes } = espion()
+    const { container, rerender } = render(<Reglages vue={reglagesAlertes} geste={geste} />)
+    const barres = [...container.querySelectorAll('.rig-choix-multiples')]
+    expect(barres).toHaveLength(2)
+    // Deux categories : pas de filtre ; quatre alertes : le filtre.
+    expect(barres.map((b) => b.querySelector('.rig-choix-multiples__filtre')?.getAttribute('aria-label') ?? null))
+      .toEqual([null, 'Filtrer alertes surveillées'])
+    const tout = (i: number) => container.querySelectorAll<HTMLButtonElement>('.rig-choix-multiples__tout')[i]!
+    expect([tout(0).textContent, tout(0).getAttribute('aria-label')]).toEqual(['Tout', 'Tout cocher (catégories surveillées)'])
+    fireEvent.click(tout(0))
+    fireEvent.click(tout(1))
+    expect(gestes()).toEqual([['categorie', 'DCA'], ['surveiller', 'a1'], ['surveiller', 'a3'], ['surveiller', 'a4']])
+    // Tout coche : le bouton dit « Aucun » et decoche chacun.
+    rerender(<Reglages vue={{ ...reglagesAlertes, categories: reglagesAlertes.categories.map((c) => ({ ...c, actif: true })) }} geste={geste} />)
+    expect(tout(0).textContent).toBe('Aucun')
+    fireEvent.click(tout(0))
+    expect(gestes().slice(4)).toEqual([['categorie', 'Arrivees'], ['categorie', 'DCA']])
+  })
+
+  it('Reglages : le filtre des alertes ne garde que les libellés qui le contiennent, et « Tout » ne porte que sur eux', () => {
+    const { geste, gestes } = espion()
+    const { container } = render(<Reglages vue={reglagesAlertes} geste={geste} />)
+    const filtre = container.querySelector<HTMLInputElement>('input[aria-label="Filtrer alertes surveillées"]')!
+    fireEvent.change(filtre, { target: { value: 'das' } })
+    const libelles = () => [...container.querySelectorAll('.rig-bascule')].map((b) => b.textContent!.trim())
+    expect(libelles()).toEqual(['Arrivees', 'DCA', 'DAS à numériser', 'DAS qualifiés', 'Afficher le detail sous chaque alerte'])
+    fireEvent.click(container.querySelectorAll('.rig-choix-multiples__tout')[1]!)
+    expect(gestes()).toEqual([['surveiller', 'a1']])
+    fireEvent.change(filtre, { target: { value: 'depot' } })
+    expect(libelles()).toContain('Dépôts des comptes')
+    fireEvent.keyDown(filtre, { key: 'Escape' })
+    expect(libelles()).toHaveLength(7)
+  })
+
+  it('Reglages de « Performance » : « Tout » sur les mesures affichées remonte « mesure »', () => {
+    const { geste, gestes } = espion()
+    const vue = {
+      genre: 'performance' as const, niveauMini: 0, tri: '', limite: 0, afficherDetail: false, categories: [], alertes: [],
+      mesures: [bascule('Dossiers traités', 'Dossiers traités', true), bascule('Hors délai', 'Hors délai', false)],
+    }
+    const { container } = render(<Reglages vue={vue} geste={geste} />)
+    fireEvent.click(container.querySelector('.rig-choix-multiples__tout')!)
+    expect(gestes()).toEqual([['mesure', 'Hors délai']])
+  })
+
+  it('Reglages : une liste d\'un seul choix n\'a pas de barre', () => {
+    const { geste } = espion()
+    const vue = { ...reglagesAlertes, categories: [bascule('Arrivees', 'Arrivees', true)], alertes: [bascule('a1', 'DAS', false)] }
+    const { container } = render(<Reglages vue={vue} geste={geste} />)
+    expect(container.querySelector('.rig-choix-multiples')).toBeNull()
+  })
 })

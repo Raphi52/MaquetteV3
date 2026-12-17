@@ -61,10 +61,17 @@
 // LES ENVELOPPES (/draft conv-2687, 17/12/2026) : un troisieme choix, « Enveloppes », remplace le tableau par une scene ou chaque
 // destinataire est une enveloppe qu'on relit puis qu'on cachette (enveloppes/Enveloppes.tsx). Elle couvre la vue du dossier ; la barre et
 // « Envoyer » ne changent pas, et le tableau revient d'un clic. Pas dans une commande web (`integre`), ou le panneau est dans la page.
+// FILTRER ET COCHER PLUSIEURS LIGNES (plan-d19f5870, lot 6, 17/12/2026 : « dans toutes mes listes je dois pouvoir les filtrer et tout
+// selectionner ») : des que le tableau du document (ou du destinataire) a au moins deux lignes, un champ « Filtrer les lignes… » les
+// resserre (nom de la ligne, document, destinataire, valeurs des canaux) et chaque ligne a sa case ronde (useSelectionListe), « Tout
+// cocher » dans l'en-tete de la premiere colonne. Les cases vivent DANS les cellules existantes : la grille, ses separateurs et ses
+// colonnes ne changent pas. Sous le tableau, la barre de selection retire (« editionSupprimer ») ou retablit (« editionRetablir ») les
+// lignes cochees qui s'y pretent, une par une comme la corbeille. Une seule ligne, ou les enveloppes : rien de tout cela.
 
 import { Fragment, useId, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
+import { BarreSelection, normaliser, useSelectionListe, type ActionLigne, type EtatSelection } from '../composants/ListeModerne'
 import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { Saisie } from '../session'
@@ -227,6 +234,14 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
     }
   })
   const affiche = entrees.find((d) => d.nom === choisies[par]) ?? entrees[0]
+  // Le filtre et la selection des lignes du tableau, des deux lignes (lot 6) : les lignes montrees, et les cles (`ligne`) cochables.
+  const [filtreLignes, poserFiltreLignes] = useState('')
+  const plusieurs = affiche !== undefined && affiche.lignes.length >= 2
+  const cherche = plusieurs ? normaliser(filtreLignes.trim()) : ''
+  const montrees = affiche === undefined ? [] : cherche === '' ? affiche.lignes
+    : affiche.lignes.filter(({ e }) => normaliser(texteLigne(e)).includes(cherche))
+  const selection = useSelectionListe(plusieurs ? montrees.map(({ ligne }) => String(ligne)) : [])
+  const cochees = montrees.filter(({ ligne }) => selection.estCochee(String(ligne)))
   // fix-ok: cause mesuree (Editions.test.tsx:900 rouge) -- une colonne rouverte restait ouverte au retour sur le document : les rouvertes valent pour UNE entree.
   const ouvertes = affiche !== undefined && rouvertes.entree === affiche.nom ? rouvertes.canaux : []
   const repliees = affiche === undefined ? [] : CANAUX.filter((c) => !ouvertes.includes(c.code) && sansAdresse(affiche.lignes, c.code))
@@ -267,7 +282,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   const replier = () => poserRouvertes({ entree: '', canaux: [] })
   const choisir = (nom: string) => {
     poserChoisies((c) => ({ ...c, [par]: nom }))
-    if (nom !== affiche?.nom) replier()
+    if (nom !== affiche?.nom) { replier(); poserFiltreLignes('') }
   }
   // L'autre rangement s'ouvre sur ce qu'on regardait : l'entree qu'on y avait choisie si elle a une des lignes affichees, sinon celle
   // de la premiere. Revenir retrouve donc le choix quitte.
@@ -279,6 +294,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
     poserPar(vers)
     sessionStorage.setItem(CLE_RANGEMENT, vers)
     replier()
+    poserFiltreLignes('')
   }
   // Sans edition, il n'y a pas d'enveloppe : le panneau dit pourquoi, comme avant.
   const scene = enEnveloppes && !integre && affiche !== undefined
@@ -404,6 +420,15 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                 {repliees.map((c) => <span key={c.code} className="rig-editions__note">{c.icone}{c.nom} : aucune adresse, colonne repliée</span>)}
               </div>
             )}
+            {plusieurs && (
+              <div className="rig-choix-multiples rig-editions__filtre">
+                <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer les lignes…" aria-label="Filtrer les lignes"
+                       spellCheck={false} autoComplete="off" value={filtreLignes} onChange={(ev) => poserFiltreLignes(ev.target.value)}
+                       onKeyDown={(ev) => {
+                         if (ev.key === 'Escape' && filtreLignes !== '') { ev.preventDefault(); ev.stopPropagation(); poserFiltreLignes('') }
+                       }} />
+              </div>
+            )}
             <div className="rig-editions__tableau" role="table" aria-label="Éditions à envoyer"
                  style={{ '--rig-editions-cols': gabarit } as CSSProperties}>
               {affiche === undefined
@@ -411,7 +436,10 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                 : (
                   <>
                     <div className="rig-editions__rang rig-editions__rang--tete" role="row">
-                      <div ref={cellules[mots.colonne]} className="rig-editions__titre" role="columnheader">{nomColonne(mots.colonne)}</div>
+                      <div ref={cellules[mots.colonne]} className="rig-editions__titre" role="columnheader">
+                        {plusieurs && <CaseLignes etat={selection.etat} desactive={montrees.length === 0} basculer={selection.basculerToutes} />}
+                        {nomColonne(mots.colonne)}
+                      </div>
                       {colonnes.map((c) => {
                         if (repliees.includes(c)) {
                           return (
@@ -436,13 +464,19 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       <div role="columnheader" aria-label="Retirer ou rétablir"></div>
                       {separateurs}
                     </div>
-                    {affiche.lignes.map(({ e, ligne }) => {
+                    {montrees.map(({ e, ligne }) => {
                       const [nomSeul, qualite] = par === 'document' ? nomEtQualite(e.destinataire) : [e.nomDocument, null]
+                      const cochee = plusieurs && selection.estCochee(String(ligne))
                       return (
                         <div key={ligne} role="row"
-                             className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')}>
+                             className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')
+                               + (cochee ? ' rig-lm-cochee' : '')}>
                           <div className="rig-editions__qui" role="cell" title={infobulleDestinataire(e)}>
                             <span className="rig-editions__nom">
+                              {plusieurs && (
+                                <CaseLignes cochee={cochee} libelle={`Sélectionner ${mots.ligne(e)}`}
+                                            basculer={(plage) => selection.basculer(String(ligne), plage)} />
+                              )}
                               <b className={'rig-editions__dest' + (par === 'destinataire' ? ' rig-editions__dest--document' : '')}>{nomSeul}</b>
                               {e.nouvelle && !e.retiree && <span className="rig-editions__nouvelle">nouvelle</span>}
                             </span>
@@ -467,18 +501,69 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                         </div>
                       )
                     })}
+                    {montrees.length === 0 && <div className="rig-suivi__vide" role="status">Aucune ligne ne correspond au filtre.</div>}
                     <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan}
                                        pour={par === 'destinataire' ? destinataires.find((d) => d.nom === affiche.nom) : undefined}
                                        montrer={(destinataire, document) => choisir(par === 'document' ? document : destinataire)} />
                   </>
                 )}
             </div>
+            {plusieurs && <BarreSelection nombre={cochees.length} actions={actionsLot(cochees, mots, plan, selection.vider)} vider={selection.vider} />}
           </div>
         </div>
       </div>
       {barre}
     </section>
   )
+}
+
+/** Ce que le filtre des lignes lit : le destinataire, le document et la valeur de chaque canal. */
+function texteLigne(e: LigneEdition): string {
+  return [e.destinataire, e.nomDocument, ...CANAUX.map((c) => etatCanal(e, c.code).valeur)].join(' ')
+}
+
+const COCHE = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
+
+/** La case ronde des lignes (celle de ListeModerne, rig-lm-case) posee dans une cellule de la grille : CelluleCase et EnteteCase
+ *  rendent un <td>/<th>, que le tableau en grille n'a pas. Sans `cochee` : la case « Tout cocher » de l'en-tete, « mixed » quand
+ *  une partie des lignes montrees l'est. */
+function CaseLignes(p: { cochee: boolean, libelle: string, basculer: (plage: boolean) => void }
+  | { etat: EtatSelection, desactive: boolean, basculer: () => void }) {
+  if ('cochee' in p) {
+    return (
+      <button type="button" role="checkbox" aria-checked={p.cochee} aria-label={p.libelle}
+              className={p.cochee ? 'rig-lm-case rig-lm-case--cochee' : 'rig-lm-case'}
+              onMouseDown={(ev) => { if (ev.shiftKey) ev.preventDefault() }} onClick={(ev) => p.basculer(ev.shiftKey)}>
+        {COCHE}
+      </button>
+    )
+  }
+  const coche = p.desactive ? false : p.etat === 'toutes' ? true : p.etat === 'partielle' ? 'mixed' : false
+  return (
+    <button type="button" role="checkbox" aria-checked={coche} aria-label="Tout cocher" disabled={p.desactive}
+            className={!p.desactive && p.etat !== 'aucune' ? 'rig-lm-case rig-lm-case--cochee' : 'rig-lm-case'}
+            onClick={() => p.basculer()}>
+      {!p.desactive && p.etat === 'partielle' ? <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6" /></svg> : COCHE}
+    </button>
+  )
+}
+
+/** Les actions de la barre de selection : retirer les lignes cochees qui se retirent (ni deja retirees ni refusees par RIG v2),
+ *  retablir celles qui sont retirees ; chaque ligne part par le meme geste que sa corbeille ou son « Retablir ». */
+function actionsLot(cochees: readonly { e: LigneEdition, ligne: number }[], mots: MotsRangement, plan: GestePlan, vider: () => void): ActionLigne[] {
+  const aRetirer = cochees.filter(({ e }) => !e.retiree && !e.nonSupprimable)
+  const aRetablir = cochees.filter(({ e }) => e.retiree)
+  const lot = (geste: string, lignes: typeof cochees) => () => {
+    for (const { ligne } of lignes) plan(geste, { ligne })
+    vider()
+  }
+  const nom = mots.colonne === 'dest' ? 'destinataire' : 'document'
+  return [
+    { libelle: aRetirer.length > 0 ? `Retirer (${aRetirer.length})` : 'Retirer', fort: true, desactive: aRetirer.length === 0,
+      titre: aRetirer.length > 0 ? undefined : `Aucun ${nom} coché ne se retire`, agir: lot('editionSupprimer', aRetirer) },
+    { libelle: aRetablir.length > 0 ? `Rétablir (${aRetablir.length})` : 'Rétablir', desactive: aRetablir.length === 0,
+      titre: aRetablir.length > 0 ? undefined : `Aucun ${nom} coché n'est retiré`, agir: lot('editionRetablir', aRetablir) },
+  ]
 }
 
 /** Le geste de la ligne, dans sa derniere colonne : la corbeille ; « Retablir » sur une ligne retiree ; un cadenas, son motif en

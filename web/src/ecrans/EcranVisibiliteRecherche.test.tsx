@@ -134,4 +134,62 @@ describe('EcranVisibiliteRecherche', () => {
     await screen.findByRole('table', { name: 'Qui voit quoi' })
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  // Le filtre des greffes et « Tout » / « Aucun » des familles (plan-d19f5870, lot 6).
+  it('le filtre des greffes resserre lignes et colonnes, la diagonale suit ; rien ne correspond : il le dit, Relire reste', async () => {
+    pont()
+    render(<EcranVisibiliteRecherche />)
+    const grille = await screen.findByRole('table', { name: 'Qui voit quoi' })
+    const filtre = screen.getByRole('textbox', { name: 'Filtrer les greffes' }) as HTMLInputElement
+    expect(filtre.placeholder).toBe('Filtrer les greffes…')
+    fireEvent.change(filtre, { target: { value: 'étienne' } })
+    expect(within(grille).getAllByRole('rowheader').map((c) => c.querySelector('.rig-visibilite__greffe')?.textContent)).toEqual(['ST_ETIENNE_QUALIF'])
+    expect(within(grille).getAllByRole('columnheader').map((c) => c.querySelector('.rig-visibilite__greffe')?.textContent))
+      .toEqual([undefined, 'ST_ETIENNE_QUALIF'])
+    expect(grille.querySelectorAll('.rig-visibilite__case--soi')).toHaveLength(1)
+    fireEvent.change(filtre, { target: { value: 'e' } })
+    expect(grille.querySelectorAll('.rig-visibilite__case--soi')).toHaveLength(3)
+    fireEvent.change(filtre, { target: { value: 'nulle part' } })
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Aucun greffe ne correspond au filtre.')
+    expect(screen.getByRole('button', { name: 'Relire' })).toHaveProperty('disabled', false)
+    fireEvent.keyDown(filtre, { key: 'Escape' })
+    expect(within(await screen.findByRole('table', { name: 'Qui voit quoi' })).getAllByRole('rowheader')).toHaveLength(3)
+  })
+
+  it('« Toute la ligne » d\'un greffe filtré règle toujours la ligne entière', async () => {
+    const faux = pont()
+    render(<EcranVisibiliteRecherche />)
+    await screen.findByRole('table', { name: 'Qui voit quoi' })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer les greffes' }), { target: { value: 'recette' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Toute la ligne RECETTE' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Toute la ligne RECETTE' })).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranVisibiliteRecherche.Modifier', [
+      { quiCherche: 'RECETTE', vu: 'DEV', types: [] },
+      { quiCherche: 'RECETTE', vu: 'ST_ETIENNE_QUALIF', types: [] },
+    ]))
+  })
+
+  it('« Tout » coche toutes les familles avant « Appliquer », « Aucun » les décoche', async () => {
+    const faux = pont()
+    render(<EcranVisibiliteRecherche />)
+    await screen.findByRole('table', { name: 'Qui voit quoi' })
+    fireEvent.click(screen.getByRole('button', { name: 'Toute la colonne DEV' }))
+    const colonne = screen.getByRole('group', { name: 'Toute la colonne DEV' })
+    const tout = within(colonne).getByRole('button', { name: 'Tout cocher (familles)' })
+    expect(tout.textContent).toBe('Tout')
+    fireEvent.click(tout)
+    expect([coche(colonne, 'RCS').checked, coche(colonne, 'Procédures').checked]).toEqual([true, true])
+    const aucun = within(colonne).getByRole('button', { name: 'Tout décocher (familles)' })
+    expect(aucun.textContent).toBe('Aucun')
+    fireEvent.click(aucun)
+    expect([coche(colonne, 'RCS').checked, coche(colonne, 'Procédures').checked]).toEqual([false, false])
+    fireEvent.click(within(colonne).getByRole('button', { name: 'Tout cocher (familles)' }))
+    fireEvent.click(within(colonne).getByRole('button', { name: 'Appliquer' }))
+    const toutes = [...rcs, 'dossier_judiciaire', 'partie']
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranVisibiliteRecherche.Modifier', [
+      { quiCherche: 'RECETTE', vu: 'DEV', types: toutes },
+      { quiCherche: 'ST_ETIENNE_QUALIF', vu: 'DEV', types: toutes },
+    ]))
+  })
 })

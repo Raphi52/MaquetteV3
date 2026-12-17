@@ -10,8 +10,14 @@
 // Le SERVEUR decide de tout (Pont/EcranVisibiliteRecherche.cs, route /recherche/visibilite) : qui peut modifier (comptes
 // d'Amitel et administrateurs ; les autres voient la grille grisee, avec la regle), ce qu'une regle peut dire, le journal des
 // gestes. Chaque clic est enregistre aussitot ; un refus du serveur s'affiche avec son motif, la grille relue telle qu'elle est.
+//
+// FILTRER ET TOUT COCHER (plan-d19f5870, lot 6, 17/12/2026) : « Filtrer les greffes… », au-dessus de la grille, ne garde que les
+// greffes dont le nom (sans casse ni accents) contient le texte, en ligne comme en colonne -- la diagonale suit. « Toute la ligne » et
+// « Toute la colonne » reglent toujours la ligne ou la colonne ENTIERE, greffes masques compris : c'est ce que leur nom promet. Leur
+// choix des familles a un bouton « Tout » / « Aucun » (BarreChoixMultiples) avant « Appliquer ».
 
 import { useCallback, useEffect, useState } from 'react'
+import { BarreChoixMultiples, normaliser } from '../composants/ListeModerne'
 import { appeler } from '../pont'
 
 /** Ce qu'un greffe voit d'un autre (Contrats/Socle/RechercheNationale.cs, RegleVisibilite). */
@@ -124,6 +130,8 @@ function ToutUnGreffe({ sens, greffe, familles, inactif, onAppliquer }: {
               aria-label={`${titre} ${greffe}`} onClick={() => setOuvert(!ouvert)}>{titre}…</button>
       {ouvert && (
         <span className="rig-visibilite__tout-choix" role="group" aria-label={`${titre} ${greffe}`}>
+          <BarreChoixMultiples etiquette="familles" total={familles.length} actifs={choisis.length}
+                               basculerTout={(cocher) => setChoisis(cocher ? familles.map((f) => f.nom) : [])} />
           {familles.map((f) => (
             <Coche key={f.nom} libelle={f.nom} coche={choisis.includes(f.nom)} inactif={false}
                    onChange={() => setChoisis(choisis.includes(f.nom) ? choisis.filter((c) => c !== f.nom) : [...choisis, f.nom])} />
@@ -143,6 +151,7 @@ export function EcranVisibiliteRecherche() {
   const [enCours, setEnCours] = useState(false)
   // Les cases depliees (« QUI>VU »).
   const [deplies, setDeplies] = useState<string[]>([])
+  const [filtre, setFiltre] = useState('')
 
   const lire = useCallback(() => {
     let perime = false
@@ -160,6 +169,8 @@ export function EcranVisibiliteRecherche() {
   const m = vue?.matrice ?? null
   const inactif = enCours || !m?.peutModifier
   const regleDe = (q: string, v: string) => m?.regles.find((r) => r.quiCherche === q && r.vu === v)
+  const cherche = normaliser(filtre.trim())
+  const montres = m === null ? [] : cherche === '' ? m.greffes : m.greffes.filter((g) => normaliser(g).includes(cherche))
   const deplier = (cle: string) => setDeplies(deplies.includes(cle) ? deplies.filter((d) => d !== cle) : [...deplies, cle])
 
   return (
@@ -176,12 +187,20 @@ export function EcranVisibiliteRecherche() {
       )}
       {vue?.refus && <p className="rig-visibilite__alerte" role="alert">{vue.refus}</p>}
       {m && (
+        <div className="rig-choix-multiples rig-visibilite__filtre">
+          <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer les greffes…" aria-label="Filtrer les greffes"
+                 spellCheck={false} autoComplete="off" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+                 onKeyDown={(e) => { if (e.key === 'Escape' && filtre !== '') { e.preventDefault(); e.stopPropagation(); setFiltre('') } }} />
+        </div>
+      )}
+      {m && montres.length === 0 && <p className="rig-vide" role="status">Aucun greffe ne correspond au filtre.</p>}
+      {m && montres.length > 0 && (
         <div className="rig-visibilite__cadre">
           <table className="rig-visibilite__grille" aria-label="Qui voit quoi">
             <thead>
               <tr>
                 <th scope="col" className="rig-visibilite__coin">Qui cherche ↓ · voit →</th>
-                {m.greffes.map((vu) => (
+                {montres.map((vu) => (
                   <th key={vu} scope="col">
                     <span className="rig-visibilite__greffe">{vu}</span>
                     <ToutUnGreffe sens="colonne" greffe={vu} familles={m.familles} inactif={inactif}
@@ -191,14 +210,14 @@ export function EcranVisibiliteRecherche() {
               </tr>
             </thead>
             <tbody>
-              {m.greffes.map((q) => (
+              {montres.map((q) => (
                 <tr key={q}>
                   <th scope="row">
                     <span className="rig-visibilite__greffe">{q}</span>
                     <ToutUnGreffe sens="ligne" greffe={q} familles={m.familles} inactif={inactif}
                                   onAppliquer={(types) => regler(m.greffes.filter((v) => v !== q).map((v) => ({ quiCherche: q, vu: v, types })))} />
                   </th>
-                  {m.greffes.map((v) => (
+                  {montres.map((v) => (
                     <Case key={v} quiCherche={q} vu={v} regle={regleDe(q, v)} familles={m.familles} inactif={inactif}
                           deplie={deplies.includes(`${q}>${v}`)} onDeplier={() => deplier(`${q}>${v}`)}
                           onRegler={(types) => regler([{ quiCherche: q, vu: v, types }])} />
