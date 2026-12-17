@@ -671,6 +671,9 @@ internal static class Programme
 
         var plan = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
         plan.Initialiser();
+        // L'onglet laisse ouvert par la section d'avant relit son dossier dans la base (Pont/DossierDuGreffe.cs) : ce n'est pas la recherche.
+        plan.LectureDuDossier.GetAwaiter().GetResult();
+        serveur.Requetes.Clear();
         void Agir(string geste, object? valeur = null) => plan.Agir(geste, Valeur(valeur));
         NationalePaletteVue? N() => plan.Vue().Palette?.Nationale;
         void Attendre() => plan.RechercheNationaleEnCours.GetAwaiter().GetResult();

@@ -563,7 +563,8 @@ public sealed partial class SessionPlanTravail
         }
         if (!EditionsDeLaBase || DossierOuvert is not { } d || FileDe(d) is not { } file)
         {
-            AvisEditions = AvisEnvoiNonBranche;
+            // Un dossier du greffe pas encore lu (Pont/DossierDuGreffe.cs) n'a pas d'exemples : il dit pourquoi il n'a pas d'editions.
+            AvisEditions = EditionsDeLaBase ? VideEditions : AvisEnvoiNonBranche;
             return;
         }
         if (EnvoiEditions is not null || !EditionsLues.TryGetValue(d.Numero, out var lues)) return;

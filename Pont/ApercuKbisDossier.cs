@@ -1,4 +1,6 @@
+using System.Globalization;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
 using RigV3Desktop.Pont.EcransGeneres;
 
 namespace RigV3Desktop.Pont;
@@ -46,14 +48,37 @@ public static class ApercuKbisDossier
         return new VueApercuKbisDossier(lue.Mode, null, Vue(fiche, section, greffe));
     }
 
+    /// <summary>L'extrait d'un dossier ouvert dans sa page (Pont/DossierDuGreffe.cs) : la même section, complétée de ce que la base sait
+    /// du greffe, de la personne physique et de l'établissement principal (LectureDossier.cs).</summary>
+    public static VueKbis Vue(DossierLu d, string greffe)
+    {
+        static string Date(DateTime? jour, string forme) => jour?.ToString(forme, CultureInfo.InvariantCulture) ?? "";
+        var (c, e) = (d.Complement, d.Complement.Etablissement);
+        // Le greffe tel que sa base le décrit ; à défaut son code -- jamais un autre greffe (Greffes.Trouver replie sur Amiens).
+        var enTete = c.Greffe.Nom.Length > 0 ? new Greffe(greffe, c.Greffe.Ville, c.Greffe.Nom, c.Greffe.Adresse)
+            : Greffes.Tous.FirstOrDefault(g => g.Code == greffe) ?? new Greffe(greffe, "", $"Greffe {greffe}", "");
+        // La section ne lit que le siège : l'établissement principal a l'activité, son commencement, l'origine et le mode d'exploitation.
+        var lus = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["ETBLS_ID_ADRBS"] = c.AdresseSiege, ["ACTVT_ACTIVITE_DECLAREE"] = e?.Activite ?? "", ["ACTVT_DATE_DEBUT"] = Date(e?.Debut, "yyyy-MM-dd"),
+            ["ETBLS_ORIGINE_FONDS"] = e?.Origine ?? "", ["ETBLS_MODE_EXPLOITATION"] = e?.Exploitation ?? "",
+        };
+        return Vue(new FicheEcran("", d.Id.ToString(CultureInfo.InvariantCulture), d.Numero, [d.Kbis]), d.Kbis.Titre, greffe, lus,
+            new ComplementKbis(enTete, c.Registre, c.Secondaire, c.VilleRegistre, Date(d.Identite.Radiation, "dd/MM/yyyy"),
+                c.Physique is { } p ? new PersonnePhysiqueKbis(p.NomPrenoms, p.NomUsage, p.Naissance, p.Nationalite, p.Domicile) : null,
+                e?.Adresse ?? "", e?.NomCommercial ?? "", e?.Enseigne ?? ""));
+    }
+
     /// <summary>L'extrait de la fiche <paramref name="fiche"/>, depuis sa section <paramref name="section"/>.</summary>
-    internal static VueKbis Vue(FicheEcran fiche, string section, string? greffe)
+    /// <param name="lus">Des colonnes mieux lues ailleurs : non vides, elles passent devant la section.</param>
+    internal static VueKbis Vue(FicheEcran fiche, string section, string? greffe, IReadOnlyDictionary<string, string>? lus = null, ComplementKbis? reel = null)
     {
         var champs = fiche.Sections.FirstOrDefault(s => s.Titre == section)?.Champs ?? [];
         string Champ(string libelle) => champs.FirstOrDefault(c => c.Libelle == libelle)?.Valeur ?? "";
         string Lire(string etape, string colonne)
         {
             if (colonne == "DSSRC_NUM_GESTION") return fiche.Nom;
+            if (lus?.GetValueOrDefault(colonne) is { Length: > 0 } lu) return lu;
             var valeur = Champs.TryGetValue(colonne, out var libelle) ? Champ(libelle) : "";
             return colonne switch
             {
@@ -63,6 +88,6 @@ public static class ApercuKbisDossier
                 _ => valeur,
             };
         }
-        return ApercuKbis.Vue(fiche.Nom, Champ("SIREN"), Champ("Dénomination"), Champ("Forme juridique"), Lire);
+        return ApercuKbis.Vue(fiche.Nom, Champ("SIREN"), Champ("Dénomination"), Champ("Forme juridique"), Lire, reel);
     }
 }

@@ -45,6 +45,7 @@ void Exiger(bool ok, string quoi)
 var jour = DateTime.Today;
 
 // « EcransMainBaseCheck.exe alertes-copie [agent] » : les comptes de l'accueil face aux requetes de RIG v2, sur la copie de RIG_DEV (Alertes.cs).
+if (args is ["dossier-copie", ..]) return await BancDossier.ComparerCopieAsync(args[1..]);   // la page d'un dossier face a RIG v2 (Dossier.cs)
 if (args is ["alertes-copie", ..]) return await BancAlertes.ComparerCopieAsync(racine, args.ElementAtOrDefault(1) ?? "arthur.lepley");
 
 // ============================================================ 0. LES BASES, LE GREFFE, LES AGENTS
@@ -1780,6 +1781,9 @@ await new BancScanners((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client
 
 // ============================================================ 28. PARAMETRES : la recherche sur le reseau (RechercheReseau.cs, 10/12/2026), sans base.
 await new BancRechercheReseau(Exiger).JouerAsync();
+
+// ============================================================ 30. LA PAGE D'UN DOSSIER RCS (Dossier.cs, plan-000b8029 lot 3), sur une base a elle.
+await new BancDossier(Exiger, racine, commune.Connexion, client, http, json, Agent).JouerAsync();
 
 // ============================================================ 29. L'ACCUEIL : les comptes des alertes (Alertes.cs, plan-000b8029), sur une base a lui.
 await new BancAlertes(Exiger, racine, commune.Connexion, client, http, json, Agent).JouerAsync();

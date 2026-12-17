@@ -146,8 +146,9 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         ]);
     }
 
-    /// <summary>La section « Extrait Kbis » du dossier <paramref name="id"/> (format des valeurs : Contrats/EcransGeneres/FicheEcran.cs).</summary>
-    private static async Task<SectionFiche> ExtraitKbisAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
+    /// <summary>La section « Extrait Kbis » du dossier <paramref name="id"/> (format des valeurs : Contrats/EcransGeneres/FicheEcran.cs).
+    /// La page du dossier la lit aussi et la complète (Serveur/Socle/EcransMain/LectureDossier.cs).</summary>
+    internal static async Task<SectionFiche> ExtraitKbisAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, RequeteKbis, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return new SectionFiche(SectionKbis, []);

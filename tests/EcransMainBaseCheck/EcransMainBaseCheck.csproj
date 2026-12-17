@@ -33,6 +33,8 @@
     <Compile Include="RechercheReseau.cs" />
     <!-- Le banc des comptes de l'accueil (LectureAlertes.cs) : un fichier a lui, appele a la fin de Program.cs, et la comparaison « alertes-copie ». -->
     <Compile Include="Alertes.cs" />
+    <!-- Un dossier RCS par son numero (LectureDossier.cs), plan-000b8029 lot 3. -->
+    <Compile Include="Dossier.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

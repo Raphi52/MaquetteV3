@@ -129,7 +129,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                 <span className="rig-vged__puce-libelle">{c.libelle}</span>{' '}
                 <span className={'rig-vged__puce-valeur' + (c.mono ? ' rig-vged__puce-valeur--mono' : '')}>{c.valeur}</span>
               </>
-              return c.libelle === 'SIREN'
+              return c.libelle === 'SIREN' && /\d/.test(c.valeur)
                 ? <button key={i} type="button" className="rig-vged__puce rig-vged__puce--copie" title="Copier le SIREN"
                           onClick={() => copier(c.valeur, 'SIREN')}>{contenu}</button>
                 : <span key={i} className="rig-vged__puce">{contenu}</span>
@@ -287,8 +287,18 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             d'informations quand une fiche est choisie dans l'arbre, sinon les etapes
             de la saisie (le controle est dans leur pied). L'historique des pieces est
             dans la colonne de droite, sous le fil. */}
-        {(d.fiche || d.etapes) && (
+        {(d.fiche || d.etapes || d.avis) && (
           <div className="rig-vged__milieu">
+            {/* Un dossier du greffe : ou en est la lecture de ses informations (Pont/DossierDuGreffe.cs). */}
+            {d.avis && (
+              <div key="avis" className={'rig-vged__avis rig-vged__avis--' + d.avis.etat} role={d.avis.etat === 'panne' ? 'alert' : 'status'}>
+                <div className="rig-kicker">{d.avis.titre}</div>
+                <p>{d.avis.texte}</p>
+                {d.avis.relire && (
+                  <button type="button" className="rig-bouton" onClick={() => plan('ouvrirNumero', d.numero)}>Réessayer</button>
+                )}
+              </div>
+            )}
             {d.fiche && (
               <div key="fiche" className="rig-vged__guide rig-vged__donnees">
                 <FicheInformationsDossier key={d.fiche.session} session={d.fiche.session} version={d.fiche.version}

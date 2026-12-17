@@ -36,7 +36,8 @@ public sealed partial class SessionPlanTravail
     /// libelle le rattacherait a une etape au hasard (EtapeDuNoeud : « mandataire » = CONTROLE) :
     /// ni valeur de formulaire (apercu, fenetre detachee : ValeursDocument), ni « Editer ».</summary>
     // fix-ok: PlanTravailCheck rouge sur main 71f90e9 -- « Editer » sur le courrier ouvrait CONTROLE.
-    private bool HorsSaisie(NoeudGed n) => ReferenceEquals(n, CourrierRedige);
+    // Une piece d'un dossier du greffe non plus (Pont/DossierDuGreffe.cs) : le formulaire est celui de la demonstration.
+    private bool HorsSaisie(NoeudGed n) => ReferenceEquals(n, CourrierRedige) || Reel(AffaireChargee?.Numero) is not null;
 
     /// <summary>Les actions que la barre montre sur cette affaire : celles de son type,
     /// moins celles qui n'y auraient pas d'effet ou pas de droit ; la famille des courriers
@@ -70,7 +71,7 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>Le Kbis a jour, s'il est dans l'arbre que ce login a le droit de voir.</summary>
     private NoeudGed? KbisVisible()
-        => ArbreVisible().FirstOrDefault(n => n.EstPiece && n.Libelle == ArbreDemo.LibelleKbisAJour);
+        => ArbreVisible().FirstOrDefault(n => n.EstPiece && EstKbisAJour(n));
 
     /// <summary>La barre : un groupe par verbe, dans l'ordre du catalogue ; un verbe sans
     /// action disponible n'apparait pas. Chaque verbe nomme l'action qu'il garde en bouton
@@ -164,7 +165,7 @@ public sealed partial class SessionPlanTravail
         var texte = CourriersDivers.Rediger(modele,
             new AffaireCourrier(d.Numero, sommaire.Designation, sommaire.Adresse),
             DestinataireDu(modele, sommaire),
-            Greffes.Trouver(LireSaisie("SIEGE", "ETBLS_CODE_GREFFE")), DateTime.Today);
+            GreffeDuDossier(d) ?? Greffes.Trouver(LireSaisie("SIEGE", "ETBLS_CODE_GREFFE")), DateTime.Today);
         // La nature « Courrier » du bouton Nouveau : son dessin et son extension.
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", DateTime.Today.ToString("dd/MM/yyyy")) with
         {

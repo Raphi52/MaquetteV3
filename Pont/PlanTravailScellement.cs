@@ -54,6 +54,8 @@ public sealed partial class SessionPlanTravail
                 var o = onglets[(depart + k) % onglets.Count];
                 if (o.Detache || NumeroDOngletAffaire(o.Code) is not { } num) continue;
                 if (num == courant.Numero || EstValide(num)) continue;
+                // Un dossier du greffe ne se valide pas d'ici (Pont/DossierDuGreffe.cs) : il n'est jamais le suivant de la pile.
+                if (VientDuGreffe(num)) continue;
                 var d = DossierDeNumero(num);
                 if (d.SansDossierRcs) continue;
                 return new DossierSuivantVue(d.Numero, d.Objet, d.Siren);
@@ -69,7 +71,7 @@ public sealed partial class SessionPlanTravail
         for (var k = 1; k <= fonds.Length; k++)
         {
             var d = fonds[(indexCourant + k) % fonds.Length];
-            if (d.Numero == courant.Numero || d.SansDossierRcs || EstValide(d.Numero)) continue;
+            if (d.Numero == courant.Numero || d.SansDossierRcs || EstValide(d.Numero) || Reel(d.Numero) is not null) continue;
             return new DossierSuivantVue(d.Numero, d.Objet, d.Siren);
         }
 

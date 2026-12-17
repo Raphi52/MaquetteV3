@@ -326,6 +326,15 @@ export interface LigneEcranVue {
 }
 
 // ---- La visionneuse d'affaire ----
+/** Ce qu'un dossier du greffe dit a la place de ses informations (Pont/DossierDuGreffe.cs, AvisDossierVue). */
+export interface AvisDossierVue {
+  etat: 'lecture' | 'lu' | 'inconnu' | 'autre' | 'panne'
+  titre: string
+  texte: string
+  /** La page propose « Réessayer », qui relit la base. */
+  relire: boolean
+}
+
 export interface DossierVue {
   numero: string
   objet: string
@@ -389,6 +398,8 @@ export interface DossierVue {
   editionsDocuments: DocumentAjoutable[]
   /** Compteur de dossiers valides, code greffe grave et dossier suivant a enchainer (Pont/PlanTravailScellement.cs). */
   scellement?: ScellementVue | null
+  /** Un dossier du greffe : ou en est la lecture de ses informations ; absent sur la demonstration. */
+  avis?: AvisDossierVue | null
 }
 /** Prochain dossier non valide pret a monter de la pile apres scellement. */
 export interface DossierSuivantVue {

@@ -204,7 +204,8 @@ public sealed partial class SessionPlanTravail
                         // Un dossier RCS rendu par la base est d'abord retenu : il rejoint alors le fonds, ou
                         // OuvrirParNumero le trouve avec son SIREN et sa denomination.
                         if (g.Nature == "aff") RetenirDossierRcs(g.Cle);
-                        OuvrirParNumero(g.Cle);
+                        // Les autres lignes au numero d'une affaire de demonstration SONT la demonstration.
+                        OuvrirParNumero(g.Cle, exemple: NumeroDeDemonstration(g.Cle) && DossiersRcsRetenus().All(d => d.Numero != g.Cle));
                         break;
                 }
                 break;
@@ -465,8 +466,7 @@ public sealed partial class SessionPlanTravail
     // Le dossier trouve s'ajoute aux affaires de la palette ; l'ouvrir le retient (Metier/AffairesOuvertes.cs,
     // OuvrirDeLaBase) et l'ouvre dans la vue, onglet a sa denomination, avec son numero de gestion et son SIREN reels --
     // les deux cles de ses editions en attente (Contrats/Socle/EditionsAttente.cs).
-    // Le reste de la vue (arbre, fiche sommaire, saisie, editions) reste celui de toute affaire ouverte aujourd'hui : la
-    // demonstration, a ce numero.
+    // Sa page est celle d'un dossier du greffe (Pont/DossierDuGreffe.cs) : ce que la base en a rendu, et rien d'autre.
     // Sans serveur ou sans greffe ouvert, rien n'est cherche ni retenu : la palette et le fonds sont ceux d'avant. Un numero
     // de la demonstration (FondsDemo, demandes du jeu, dossiers nes de « Ouvrir un dossier », affaires de
     // Pont/EcranRechAffaires.cs) n'est jamais rapproche d'un dossier reel : un dossier de la base qui le porterait n'est ni
@@ -592,11 +592,15 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>Les dossiers RCS de la base deja ouverts, pour le greffe de la session (le fonds, Pont/PlanTravail.cs) ;
-    /// aucun sans serveur. Un numero de la demonstration n'en sort jamais.</summary>
+    /// aucun sans serveur. Un numero de la demonstration n'en sort que si la base l'a rendu pendant la session (Pont/DossierDuGreffe.cs) ;
+    /// un dossier lu que le registre a refuse de retenir en sort aussi : ses editions se lisent.</summary>
     private IEnumerable<Dossier> DossiersRcsRetenus()
-        => Base() is (_, var greffe)
-            ? AffairesOuvertes.DeLaBase(greffe).Where(a => !NumeroDeDemonstration(a.Numero))
-                              .Select(a => new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut))
-            : [];
+    {
+        if (Base() is not (_, var greffe)) return [];
+        var lus = DossiersDuGreffe.Values.Where(d => d.Greffe == greffe && d.Etat == EtatDuGreffe.Lu).Select(d => d.Affaire).ToList();
+        var retenus = AffairesOuvertes.DeLaBase(greffe).Where(a => !NumeroDeDemonstration(a.Numero) || lus.Any(d => d.Numero == a.Numero))
+                                      .Select(a => new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut)).ToList();
+        return retenus.Concat(lus.Where(d => retenus.All(r => r.Numero != d.Numero)));
+    }
 
 }

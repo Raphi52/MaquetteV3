@@ -62,7 +62,8 @@ public static class DocumentDetacheVue
     {
         var piece = emplacement.Piece;
         if (piece is null) return null;
-        var total = Math.Max(1, piece.Pages);
+        // Un texte plus long que ses pages annoncees se montre en entier (l'extrait Kbis d'un dossier du greffe, Pont/DossierDuGreffe.cs).
+        var total = Math.Max(Math.Max(1, piece.Pages), DocumentPartage.PagesDuTexte(piece.Apercu));
         return new PieceDetacheeVue(
             piece.Extension, piece.Pages, piece.Date, piece.Libelle, piece.APdf, piece.Fichier,
             (emplacement.Valeurs ?? []).Select(v => new ValeurDocumentVue(v.Libelle, v.Valeur)).ToArray(),

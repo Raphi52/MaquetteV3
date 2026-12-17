@@ -139,6 +139,10 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
     /// <summary>Combien d'envois des editions le serveur a acceptes depuis l'ouverture de la fenetre : l'ecran fait partir ses
     /// enveloppes quand ce nombre monte, et seulement la (web/src/plan/enveloppes/, conv-2687).</summary>
     public int EditionsEnvois { get; init; }
+
+    /// <summary>Ce qu'un dossier du greffe dit a la place de ses informations : lecture en cours, numero inconnu, panne, pas encore lues
+    /// (Pont/DossierDuGreffe.cs) ; null sur la demonstration.</summary>
+    public AvisDossierVue? Avis { get; init; }
 }
 // fix-ok: champ neuf (EditionsDocuments), pas un correctif -- mesure (plan-b3b4f134 lot 4) : la vue ne portait pas les DocumentsProposables lus.
 
@@ -423,12 +427,13 @@ public sealed partial class SessionPlanTravail
     {
         if (DossierOuvert is not { } d) return null;
 
+        var reel = Reel(d.Numero);
         var fs = SommaireDu(d);
         // UN SEUL FLUX, pas de grille : chaque champ VIDE disparait --
         // libelle compris (demande du 17/09/2026). Les champs passent en puces
         // dans l'entete, SOUS le numero de gestion qui en est le titre : il n'y
         // figure donc plus une seconde fois (proposition 5 du /draft du 19/11/2026).
-        var champs = new (string Libelle, string Valeur, bool Mono)[]
+        var champs = reel is not null ? ChampsDuGreffe(reel, fs) : new (string Libelle, string Valeur, bool Mono)[]
         {
             ("SIREN", d.Siren, true),
             ("Type", d.Type, false),
@@ -449,7 +454,7 @@ public sealed partial class SessionPlanTravail
             fs.Mention);
 
         BandeauDefautsVue? bandeau = null;
-        if (!DossierValide && TousLesDefauts() is { Count: > 0 } defautsBandeau)
+        if (reel is null && !DossierValide && TousLesDefauts() is { Count: > 0 } defautsBandeau)
         {
             bandeau = new BandeauDefautsVue(defautsBandeau.Count, defautsBandeau.Any(x => !x.EstManquant),
                 defautsBandeau.GroupBy(x => (x.IndexEtape, x.Etape, x.Fiche, x.Unite))
@@ -476,7 +481,9 @@ public sealed partial class SessionPlanTravail
 
         FicheColonneVue? fiche = null;
         EtapesVue? etapes = null;
-        if (DonneesVisible && NoeudSelectionne is { EstFiche: true })
+        // Un dossier du greffe n'a ni la fiche ni le formulaire de la demonstration : sa colonne dit ou en est la lecture (Avis).
+        var donnees = DonneesVisible && reel is null;
+        if (donnees && NoeudSelectionne is { EstFiche: true })
         {
             fiche = NoeudSelectionne.Libelle == InformationsFormalite.LibelleNoeud
                 ? VueSessionFiche("formalites", new ParametresFiche(d.Numero, "Formalites",
@@ -491,7 +498,7 @@ public sealed partial class SessionPlanTravail
                       InformationsDossier.ProcessusSources, RecetteActive, LigneCourante, Etat,
                       RecetteActive is null));
         }
-        else if (DonneesVisible)
+        else if (donnees)
         {
             etapes = VueEtapes(d);
         }
@@ -506,11 +513,12 @@ public sealed partial class SessionPlanTravail
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
-            VueActions(d), VueEnCours(d), Editions, EditionsReplie, HauteurEditions,
+            reel is null or { Etat: EtatDuGreffe.Lu } ? VueActions(d) : [], reel is null ? VueEnCours(d) : new EnCoursDossierVue([], 0, []), Editions, EditionsReplie, HauteurEditions,
             ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d),
             DestinatairesProposables(d), DocumentsProposables(d))
         {
-            Scellement = VueScellement(d),
+            Scellement = reel is null ? VueScellement(d) : null,
+            Avis = DonneesVisible ? AvisDuGreffe(reel) : null,
             EditionsEnvois = EnvoisReussis,
         };
     }
@@ -715,6 +723,7 @@ public sealed partial class SessionPlanTravail
     private ApercuVue? VueApercu(Dossier d)
     {
         if (ApercuNoeud is not { } n) return null;
+        if (Reel(d.Numero) is { } reel) return ApercuDuGreffe(reel, n);
         VueKbis? kbis = null;
         var feuilles = new List<FeuilleApercuVue>();
         if (!n.APdf && EstKbis(n))

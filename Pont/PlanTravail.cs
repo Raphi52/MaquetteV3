@@ -528,7 +528,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         if (DossierOuvert is null) return;
         var cartes = CartesOuvertes();
-        Etat.EnregistrerArbreGed(CleAffaire,
+        Etat.EnregistrerArbreGed(CleDeLArbre(CleAffaire),
             PersistanceGed.Capturer(Arbre, AjoutsArbre, MasquesArbre, LibellesArbre, SousDossiersReplies, cartes));
         CartesRetenues.Clear();
         CartesRetenues.UnionWith(cartes);
@@ -762,7 +762,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                                 numero ?? libelle, numero is not null);
     }
 
-    private const string DateDepot = "10/09/2026";
+    /// <summary>La date d'un element cree dans l'arbre : celle du jeu sur la demonstration, le jour meme sur un dossier du greffe.</summary>
+    private string DateDepot => Reel(DossierOuvert?.Numero) is null ? "10/09/2026" : Jour(DateTime.Today);
     private const string Greffe = "9999";
 
     /// <summary>Theme d'affichage courant (code de ThemesRig), tenu par la session
@@ -873,6 +874,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     private void OuvrirImpression()
     {
+        if (GesteNonBranche("Imprimer")) return;
         // La piece ouverte, sauf si la barre d'actions vise autre chose ensuite (ImpressionDe).
         ImpressionDe = null;
         ImpressionOuverte = true;
@@ -1009,7 +1011,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     }
 
     private void Sauvegarder()
-        => ApercuMessage = $"Enregistre sous {ApercuNoeud?.Libelle}.{ApercuNoeud?.Extension.ToLowerInvariant()}.";
+    {
+        if (GesteNonBranche("Enregistrer")) return;
+        ApercuMessage = $"Enregistre sous {ApercuNoeud?.Libelle}.{ApercuNoeud?.Extension.ToLowerInvariant()}.";
+    }
 
     // ---- Envoi par mail (demande du 15/09/2026, remplace « Transferer »).
     // MAQUETTE : les messages types viennent d'une table en base dans RIG ;
@@ -1028,6 +1033,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     private void OuvrirEnvoiMail()
     {
+        if (GesteNonBranche("Envoyer par mail")) return;
         MailDestinataire = "";
         MailMessageIndex = 0;
         // La piece ouverte, sauf si la barre d'actions vise le dossier entier ensuite (EnvoiDe).
@@ -1237,6 +1243,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// </summary>
     private Sommaire SommaireDu(Dossier d)
     {
+        // Un dossier du greffe : ce que la base en a rendu, sans un mot du jeu (Pont/DossierDuGreffe.cs).
+        if (Reel(d.Numero) is { } reel) return SommaireDuGreffe(reel);
         var deduite = d.Objet.Contains(" - ")
             ? d.Objet[(d.Objet.IndexOf(" - ", StringComparison.Ordinal) + 3)..]
             : d.Objet;
@@ -1588,8 +1596,9 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
         // Historique de consultation : horodate a l'instant du clic, jamais
         // reconstitue a l'affichage. C'est ce que la tuile « Mes affaires
-        // recentes » lit.
-        Etat.Consulter(d.Numero, d.Objet, d.Siren, d.Type, d.Statut);
+        // recentes » lit. Un dossier du greffe pas encore nomme y entre quand la base l'a lu (Remplir).
+        var reel = Reel(d.Numero);
+        if (reel is null || d.Objet.Length > 0) Etat.Consulter(d.Numero, d.Objet, d.Siren, d.Type, d.Statut);
 
         // Ouvrir une affaire tombe sur l'arbre, jamais sur la saisie : c'est
         // l'ecran d'entree de VGED dans RIG v2.
@@ -1597,17 +1606,24 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         EtapesOuvertes.Clear();
         EtapesOuvertes.Add(0);
         Pagination++;
+        // Un dossier du greffe lit les siennes ; avant l'arbre, dont rien ne depend d'elles.
+        Editions = reel is not null ? EditionsDuGreffe(d) : EditionsDe(d);
+        MonterArbre(d);
+    }
 
+    /// <summary>L'arbre de l'affaire et ce qui s'ouvre avec elle : ses informations au milieu, son Kbis dans la colonne du document. Rejoue
+    /// quand la base a rendu un dossier du greffe (Pont/DossierDuGreffe.cs).</summary>
+    private void MonterArbre(Dossier d)
+    {
         // Une affaire purement judiciaire n ouvre QUE la branche Judiciaire :
         // v2 n ajoute « Dossier RCS » que si l affaire a un dossier RCS.
-        Arbre = ArbreDemo.Racine(d.Numero, d.Objet, d.Siren,
-                                 avecDossierRcs: !d.SansDossierRcs);
-        Editions = EditionsDe(d);
+        Arbre = Reel(d.Numero) is { } reel ? ArbreDuGreffe(reel)
+            : ArbreDemo.Racine(d.Numero, d.Objet, d.Siren, avecDossierRcs: !d.SansDossierRcs);
 
         // L'arbre est reconstruit a neuf : on y repose ce que l'utilisateur
         // avait ajoute, masque, renomme, replie ou laisse ouvert lors d'une session precedente.
         var cartes = AccesGed.NouveauxMasques();
-        PersistanceGed.Appliquer(Arbre, Etat.ArbreGedDe(d.Numero),
+        PersistanceGed.Appliquer(Arbre, Etat.ArbreGedDe(CleDeLArbre(d.Numero)),
                                  AjoutsArbre, MasquesArbre, LibellesArbre, SousDossiersReplies, cartes);
 
         // La racine et tous les dossiers servis sont deplies d'entree :
@@ -1623,7 +1639,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
         // KBIS A JOUR (demande du 18/09/2026) : le dossier s'ouvre sur
         // « Informations du dossier » au milieu et le KBIS en vigueur a droite.
-        var kbis = Arbre.Descendants().FirstOrDefault(n => n.Libelle == ArbreDemo.LibelleKbisAJour);
+        var kbis = Arbre.Descendants().FirstOrDefault(EstKbisAJour);
         var fiche = Arbre.Descendants().FirstOrDefault(n => n.EstFiche
                                                           && n.Libelle == InformationsDossier.LibelleNoeud);
         if (kbis is not null && fiche is not null)
@@ -1998,6 +2014,9 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// « Dans tous les greffes » (Pont/RechercheNationale.cs), sinon celle d'une demande du jeu de
     /// demonstration (son nom, son SIREN), sinon le numero seul.</summary>
     private Dossier DossierDeNumero(string numeroDossier)
+        => VientDuGreffe(numeroDossier) ? AffaireDuGreffe(numeroDossier) : AffaireDeDemonstration(numeroDossier);
+
+    private Dossier AffaireDeDemonstration(string numeroDossier)
     {
         if (Fonds.FirstOrDefault(f => f.Numero == numeroDossier) is { } connu) return connu;
         if (DossierNational(numeroDossier) is { } national) return national;
@@ -2014,11 +2033,16 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// dossier, la page se charge de retrouver l affaire et d ouvrir la
     /// visionneuse. Les ecrans n ont ainsi rien a savoir de la visionneuse.
     /// </summary>
-    private void OuvrirParNumero(string numeroDossier)
+    /// <param name="exemple">L'affaire de demonstration choisie dans la recherche, meme si le greffe a un dossier a ce numero.</param>
+    private void OuvrirParNumero(string numeroDossier, bool exemple = false)
     {
         if (string.IsNullOrWhiteSpace(numeroDossier)) return;
 
-        var connu = DossierDeNumero(numeroDossier);
+        // Avec le serveur, un numero du greffe s'ouvre depuis sa base (Pont/DossierDuGreffe.cs), jamais sur la demonstration.
+        if (!exemple && VientDuGreffe(numeroDossier)) { OuvrirDossierDuGreffe(numeroDossier); return; }
+        if (exemple) OublierDuGreffe(numeroDossier);
+
+        var connu = AffaireDeDemonstration(numeroDossier);
 
         // On QUITTE la vue courante sans fermer les onglets : comme un
         // navigateur, ils restent la et on y revient d un clic.
@@ -2532,7 +2556,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         // Ceinture ET bretelles : le bouton est deja desactive, mais un
         // dossier ne doit pas pouvoir etre valide par un autre chemin.
-        if (TousLesDefauts().Count > 0) return;
+        // Un dossier du greffe n'a pas de saisie ici, donc rien a valider.
+        if (Reel(CleAffaire) is not null || TousLesDefauts().Count > 0) return;
         Etat.Valides.Add(CleAffaire);
         Etat.Enregistrer();
         Etat.Journaliser(CleAffaire, "Dossier VALIDE au controle final");
