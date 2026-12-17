@@ -86,10 +86,21 @@ export function cachetees(toutes: readonly Enveloppe[], releve: Releve): string[
   return releve.cachets.filter((c) => toutes.some((e) => e.cle === c.cle && e.documents.length > 0 && contenu(e) === c.contenu)).map((c) => c.cle)
 }
 
-/** Celles qui restent a relire, a partir de la suivante de `depuis`, puis les precedentes ; jamais `depuis` ni une enveloppe vide. */
+/** Les envois, dans l'ordre ou ils se relisent (« 4 · Glisser pour cacheter », /draft conv-2693) : les recommandes d'abord. */
+export const CATEGORIES = [['lrar', 'LRAR'], ['lr', 'LR'], ['simple', 'Simple'], ['mixte', 'Mixte'], ['courriel', 'Courriel']] as const
+export type Categorie = typeof CATEGORIES[number][0]
+/** Son envoi : le mode de son impression ; sans impression (numerique, ou plus aucun document), son mode est null : courriel. */
+export const categorie = (e: Enveloppe): Categorie => e.mode ?? 'courriel'
+const rang = (e: Enveloppe) => CATEGORIES.findIndex(([c]) => c === categorie(e))
+
+/** Prete : elle a des documents et rien a regler ; seule une enveloppe prete se cachette. */
+const prete = (e: Enveloppe) => e.documents.length > 0 && e.erreurs.length === 0
+
+/** Celles qui restent a relire, par envoi puis dans l'ordre du tableau : a partir de la suivante de `depuis`, puis les precedentes
+ *  (les fleches) ; jamais `depuis` ni une enveloppe vide. */
 export function aRelire(toutes: readonly Enveloppe[], releve: Releve, depuis: string | null): Enveloppe[] {
-  const i = toutes.findIndex((e) => e.cle === depuis), faites = cachetees(toutes, releve)
-  return [...toutes.slice(i + 1), ...toutes.slice(0, Math.max(0, i))].filter((e) => e.documents.length > 0 && !faites.includes(e.cle))
+  const ordre = [...toutes].sort((a, b) => rang(a) - rang(b)), i = ordre.findIndex((e) => e.cle === depuis), faites = cachetees(toutes, releve)
+  return [...ordre.slice(i + 1), ...ordre.slice(0, Math.max(0, i))].filter((e) => e.documents.length > 0 && !faites.includes(e.cle))
 }
 
 /** L'enveloppe sous la lumiere : celle qu'on a choisie, sinon la premiere a relire ; null quand tout est cachete. */
@@ -98,13 +109,48 @@ export function enLumiere(toutes: readonly Enveloppe[], releve: Releve): Envelop
   return toutes.find((e) => e.cle === releve.choisie && !faites.includes(e.cle)) ?? aRelire(toutes, releve, null)[0] ?? null
 }
 
-/** Cachetee : elle rejoint la pile, la suivante passe sous la lumiere. Vide ou en erreur, elle ne se cachette pas. */
-export function cacheter(toutes: readonly Enveloppe[], releve: Releve, cle: string): Releve {
-  const e = toutes.find((x) => x.cle === cle)
-  if (!e || e.documents.length === 0 || e.erreurs.length > 0) return releve
-  const suite: Releve = { choisie: null, cachets: [...releve.cachets.filter((c) => c.cle !== cle), { cle, contenu: contenu(e) }] }
-  return { ...suite, choisie: aRelire(toutes, suite, cle)[0]?.cle ?? null }
+/** Un rang de la colonne de gauche : un envoi, ses enveloppes a traiter, et combien sont pretes (« Cacheter les N » des 2). */
+export interface Rangee { categorie: Categorie, nom: string, enveloppes: Enveloppe[], pretes: number }
+/** La colonne de gauche : celles a traiter, sans la choisie ni les cachetees, par envoi ; un envoi sans enveloppe n'a pas de rang. */
+export function rangees(toutes: readonly Enveloppe[], releve: Releve): Rangee[] {
+  const lumiere = enLumiere(toutes, releve), restent = aRelire(toutes, releve, null).filter((e) => e !== lumiere)
+  return CATEGORIES.map(([c, nom]) => {
+    const siennes = restent.filter((e) => categorie(e) === c)
+    return { categorie: c, nom, enveloppes: siennes, pretes: siennes.filter(prete).length }
+  }).filter((r) => r.enveloppes.length > 0)
 }
 
-/** Une enveloppe touchee passe sous la lumiere ; cachetee, elle se rouvre. */
+/** Les enveloppes posees sur la pile, dans cet ordre ; un ancien cachet de l'une d'elles (sa ligne changee depuis) est remplace. */
+const poser = (releve: Releve, l: readonly Enveloppe[]): Releve =>
+  ({ ...releve, cachets: [...releve.cachets.filter((c) => !l.some((e) => e.cle === c.cle)), ...l.map((e) => ({ cle: e.cle, contenu: contenu(e) }))] })
+
+/** Cachetee : elle rejoint la pile, la premiere a relire passe sous la lumiere. Vide ou en erreur, elle ne se cachette pas. */
+export function cacheter(toutes: readonly Enveloppe[], releve: Releve, cle: string): Releve {
+  const e = toutes.find((x) => x.cle === cle)
+  if (!e || !prete(e)) return releve
+  const suite = poser(releve, [e])
+  return { ...suite, choisie: aRelire(toutes, suite, null)[0]?.cle ?? null }
+}
+
+/** « Cacheter les N » : les pretes de cet envoi dans la colonne de gauche rejoignent la pile ; la choisie reste ouverte, celles en
+ *  erreur restent a gauche. */
+export function cacheterTous(toutes: readonly Enveloppe[], releve: Releve, envoi: Categorie): Releve {
+  const pretes = rangees(toutes, releve).find((r) => r.categorie === envoi)?.enveloppes.filter(prete) ?? []
+  return pretes.length === 0 ? releve : poser(releve, pretes)
+}
+
+/** Glissee de gauche sur la pile : elle se cachette sans rien ouvrir. La choisie glissee, c'est Cacheter. */
+export function cacheterSansOuvrir(toutes: readonly Enveloppe[], releve: Releve, cle: string): Releve {
+  if (cle === enLumiere(toutes, releve)?.cle) return cacheter(toutes, releve, cle)
+  const e = toutes.find((x) => x.cle === cle)
+  return e && prete(e) ? poser(releve, [e]) : releve
+}
+
+/** Une enveloppe touchee, ou tiree de la pile vers la gauche, passe sous la lumiere ; cachetee, elle se rouvre. */
 export const ouvrir = (releve: Releve, cle: string): Releve => ({ choisie: cle, cachets: releve.cachets.filter((c) => c.cle !== cle) })
+
+/** Ctrl+Z : la derniere cachetee se rouvre, sous la lumiere ; sans cachet, rien ne change. */
+export function annuler(releve: Releve): Releve {
+  const derniere = releve.cachets.at(-1)
+  return derniere ? ouvrir(releve, derniere.cle) : releve
+}
