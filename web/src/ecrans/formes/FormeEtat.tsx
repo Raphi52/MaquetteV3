@@ -18,7 +18,9 @@
 // la periode filtre le tableau sur sa premiere colonne date, quand il en a une.
 
 import { useState } from 'react'
-import { EnteteListe, ListeModerne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, EnteteCase, EnteteListe, ListeModerne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
+} from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferentiel'
@@ -76,6 +78,11 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
     return jour === '' || ((du === '' || jour >= du) && (au === '' || jour <= au))
   })
   const visibles = retenues.filter((l) => groupe === Tous || l.groupe === groupe)
+  // La case de chaque ligne (plan-d19f5870, lot 2) : copier ou exporter les lignes cochees. Les gestes de l'Etat, eux, portent toujours
+  // sur toutes les lignes affichees, comme RIG v2 imprime le registre entier.
+  const selection = useSelectionListe(visibles.map((l) => String(l.i)))
+  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i)))
+    .map((l) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v)))
   // Les totaux : chaque colonne montant ou nombre, en tout et par groupe -- sauf une colonne qui ne s'additionne pas (moyenne, plus gros :
   // ChampEcran.SansTotal), dont Statistiques affichait le « Total moyenne ».
   const totalisees = d.colonnes.map((c, k) => ({ c, k }))
@@ -166,11 +173,16 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table rig-eg-table rig-eg-colonnes">
             <thead>
-              <tr>{d.colonnes.map((c) => <th key={c.libelle} title={c.libelle} className={c.type === 'Montant' || c.type === 'Nombre' ? 'rig-lm-droite' : undefined}>{c.libelle}</th>)}</tr>
+              <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={visibles.length === 0} />
+                {d.colonnes.map((c) => <th key={c.libelle} title={c.libelle} className={c.type === 'Montant' || c.type === 'Nombre' ? 'rig-lm-droite' : undefined}>{c.libelle}</th>)}
+              </tr>
             </thead>
             <tbody>
               {visibles.map((l) => (
                 <tr key={l.i}>
+                  <CelluleCase cochee={selection.estCochee(String(l.i))} basculer={(plage) => selection.basculer(String(l.i), plage)}
+                               libelle={`Cocher ${l.nom}`} />
                   {sansValeurs(l) ? <CasesSansValeurs d={d} vue={vue} l={l} /> : cellules(d, l).map((v, k) => {
                     const c = d.colonnes[k]!
                     return (
@@ -183,13 +195,15 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
                 </tr>
               ))}
               {visibles.length === 0 && (
-                <tr><td colSpan={d.colonnes.length} className="rig-table__vide">
+                <tr><td colSpan={d.colonnes.length + 1} className="rig-table__vide">
                   {vue === null ? 'Lecture des lignes…' : lignes.length === 0 ? 'Aucune ligne dans la base du greffe.' : 'Rien pour ces paramètres.'}
                 </td></tr>
               )}
             </tbody>
           </table>
         </div>
+        <BarreSelection nombre={selection.cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({ fichier: `${d.titre}.csv`, entetes: d.colonnes.map((c) => c.libelle), lignes: lignesCochees })} />
         <GroupesVides vue={vue} />
         <PiedListe>
           <span><b>{visibles.length}</b> ligne{visibles.length > 1 ? 's' : ''}</span>

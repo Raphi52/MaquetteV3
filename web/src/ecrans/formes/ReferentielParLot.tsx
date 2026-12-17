@@ -17,6 +17,7 @@ import {
   Annonce, ChampSaisie, NoteRecherche, Provenance, Sections, TableLignes, champLu, cleChamp, cleLigne, deLaBase, envoyerGeste, erreursDeChamps,
   figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LigneTenue, type LignesTenues,
   type Saisies, type TypeGesteVue,
+  actionsCopieLignes, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { SANS_CRITERE, useModifiables, type Modifiables } from './FicheParLot'
@@ -63,7 +64,8 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
   const [refusNeuves, poserRefusNeuves] = useState<Record<number, RefusNeuve>>({})
   const [rougesCommunsNeuves, poserRougesCommunsNeuves] = useState<Erreurs>({})
 
-  const choisies = lignes.filter((l) => cochees.has(l.i))
+  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
+  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   const modifiables = useModifiables(d, vue, choisies, (fiche, etat) => modifiablesDeRef(d, fiche, etat))
   // Ce qui se saisit une fois pour les lignes cochees : les colonnes et les champs de section qu'une ligne au moins laisse modifier.
   const colonnesCommunes = d.colonnes.filter((c) => modifiables.saisit(c.libelle))
@@ -246,6 +248,7 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
           ...(d.suppression !== false
             ? [{ libelle: 'Supprimer le lot', desactive: occupe, agir: () => void lot('Supprimer le lot', 'Supprimer', undefined, {}, false) }] : []),
           ...d.gestes.map((g) => ({ libelle: g, desactive: occupe, agir: () => void lot(g, 'Agir', g, {}, false) })),
+          ...actionsCopieLignes(d, () => choisies),
         ]} />
         <Annonce texte={annonce} />
         {/* Les lignes neuves ne se cochent pas : leurs gestes restent au pied. */}

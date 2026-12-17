@@ -31,7 +31,8 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { appeler } from '../../pont'
 import { EcranVisible } from '../../plan/visibilite'
 import {
-  AuPied, BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
+  AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser,
+  telechargerTexte, useSelectionListe, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { ListeEditable } from './ListeEditable'
@@ -811,6 +812,7 @@ const lue = (c: ChampEcranVue, valeur: string) =>
  */
 function TableauLu({ champ, choix }: { champ: ChampFicheVue; choix?: { valeur: string; choisir: (v: string) => void } | undefined }) {
   if (champ.lignes.length === 0) return <div className="rig-eg-tableau" role="note">Aucune ligne dans la base du greffe.</div>
+  if (!choix && champ.lignes.length > 1) return <TableauLuEnLot champ={champ} />
   return (
     <>
       <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
@@ -832,6 +834,55 @@ function TableauLu({ champ, choix }: { champ: ChampFicheVue; choix?: { valeur: s
           {`Ligne n° ${choix.valeur} : les champs ci-dessous s’appliquent à elle.`}
         </BarreSelection>
       )}
+    </>
+  )
+}
+
+/** Le nombre de lignes a partir duquel une sous-liste lue montre son champ de filtre. */
+const FILTRE_DES = 5
+
+/**
+ * Une sous-liste lue de plusieurs lignes, sans choix unique (plan-d19f5870, lot 2) : un filtre texte des 5 lignes (sans casse ni accents,
+ * sur toutes les cellules), une case par ligne et « Tout cocher », et la barre noire qui copie ou exporte les lignes cochees. La selection
+ * se resserre sur les lignes affichees (useSelectionListe) : une ligne sortie par le filtre n'est plus copiee.
+ */
+function TableauLuEnLot({ champ }: { champ: ChampFicheVue }) {
+  const [filtre, poserFiltre] = useState('')
+  const cherche = normaliser(filtre.trim())
+  const visibles = champ.lignes.map((l, k) => ({ l, cle: String(k) }))
+    .filter(({ l }) => cherche === '' || l.some((v) => normaliser(v).includes(cherche)))
+  const selection = useSelectionListe(visibles.map((v) => v.cle))
+  const cochees = () => visibles.filter((v) => selection.estCochee(v.cle)).map((v) => v.l)
+  return (
+    <>
+      {champ.lignes.length >= FILTRE_DES && (
+        <div className="rig-choix-multiples">
+          <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label={`Filtrer ${champ.libelle}`}
+                 spellCheck={false} autoComplete="off" value={filtre} onChange={(e) => poserFiltre(e.target.value)} />
+        </div>
+      )}
+      <table className="rig-table rig-eg-tableau-lu" aria-label={champ.libelle}>
+        <thead>
+          <tr>
+            <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={visibles.length === 0} />
+            {champ.colonnes.map((c) => <th key={c}>{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {visibles.map(({ l, cle }) => (
+            <tr key={cle} aria-selected={selection.estCochee(cle)}>
+              <CelluleCase cochee={selection.estCochee(cle)} basculer={(plage) => selection.basculer(cle, plage)}
+                           libelle={`Cocher la ligne ${l[0] === '' ? Number(cle) + 1 : l[0]}`} />
+              {l.map((v, j) => <td key={j}>{v === '' ? '—' : v}</td>)}
+            </tr>
+          ))}
+          {visibles.length === 0 && (
+            <tr><td colSpan={champ.colonnes.length + 1} className="rig-table__vide">Rien ne correspond au filtre.</td></tr>
+          )}
+        </tbody>
+      </table>
+      <BarreSelection nombre={selection.cochees.length} vider={selection.vider}
+                      actions={actionsExportCopie({ fichier: `${champ.libelle}.csv`, entetes: champ.colonnes, lignes: cochees })} />
     </>
   )
 }
@@ -1299,8 +1350,8 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
             {cases && (
               <th className="rig-eg-case-cellule">
                 {cases.toutes && (
-                  <input type="checkbox" aria-label="Tout cocher" checked={toutesCochees} disabled={cochables.length === 0}
-                         onChange={(e) => cases.toutes?.(e.target.checked)} />
+                  <CaseToutCocher toutes={toutesCochees} partielle={!toutesCochees && cochables.some((l) => cases.cochees.has(l.i))}
+                                  desactive={cochables.length === 0} cocher={cases.toutes} />
                 )}
               </th>
             )}
@@ -1316,6 +1367,43 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
         </tbody>
       </table>
     </div>
+  )
+}
+
+/**
+ * Les lignes cochees d'une forme qui coche par l.i (File, Audience, Operation, Fiche et Referentiel par lot), resserrees sur les lignes
+ * AFFICHEES, comme useSelectionListe (composants/ListeModerne.tsx) : cocher puis filtrer ne laisse jamais une ligne masquee dans la
+ * selection, et elle ne revient pas cochee quand le filtre s'enleve (plan-d19f5870, lot 2).
+ */
+export function useCocheesVisibles(visibles: readonly LigneTenue[], cochees: ReadonlySet<number>,
+                                   poser: (cochees: ReadonlySet<number>) => void): LigneTenue[] {
+  const montrees = new Set(visibles.map((l) => l.i))
+  const restantes = [...cochees].filter((i) => montrees.has(i))
+  useEffect(() => { if (restantes.length !== cochees.size) poser(new Set(restantes)) })
+  return visibles.filter((l) => cochees.has(l.i))
+}
+
+/** Copier et Exporter des lignes d'une TableLignes : les colonnes qu'elle montre (le sujet, ses precisions, le groupe quand l'ecran en
+ *  reunit plusieurs, l'etat), lues au clic. */
+export function actionsCopieLignes(d: DescripteurEcranVue, lignes: () => readonly LigneTenue[]): ActionLigne[] {
+  const avecGroupe = d.groupes.length > 1
+  return actionsExportCopie({
+    fichier: `${d.titre}.csv`,
+    entetes: [d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1), 'Précisions', ...(avecGroupe ? ['Groupe'] : []), 'État'],
+    lignes: () => lignes().map((l) => [l.nom, l.precisions, ...(avecGroupe ? [l.groupe] : []), etatDe(d, l)?.libelle ?? l.etat]),
+  })
+}
+
+/** La case « Tout cocher » d'une TableLignes : a demi cochee (indeterminate, aria-checked « mixed ») quand une partie seulement des lignes
+ *  cochables l'est ; la cocher coche toutes les lignes affichees, la decocher les decoche (plan-d19f5870, lot 2). */
+function CaseToutCocher({ toutes, partielle, desactive, cocher }: {
+  toutes: boolean; partielle: boolean; desactive: boolean; cocher: (cocher: boolean) => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = partielle }, [partielle])
+  return (
+    <input ref={ref} type="checkbox" aria-label="Tout cocher" checked={toutes} disabled={desactive}
+           aria-checked={partielle ? 'mixed' : toutes} onChange={(e) => cocher(e.target.checked)} />
   )
 }
 

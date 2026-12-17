@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere, type VueLignesEcran } from '../EcranGenere'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { premiereDonnee } from '../../test/cellules'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -34,7 +35,7 @@ const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button
 async function visualiserRefuse(reponse: unknown) {
   installerFauxPont({ 'EcranGenere.Lignes': base, 'EcranGenere.Geste': () => reponse })
   const { container } = render(<EcranGenere descripteur={descripteur} />)
-  await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toContain('26-1'))
+  await waitFor(() => expect(premiereDonnee(container)?.textContent).toContain('26-1'))
   fireEvent.change(parametre(container, TypeEtat)!, { target: { value: 'Processus - Articles' } })
   fireEvent.click(bouton(container, 'Visualiser')!)
   return container

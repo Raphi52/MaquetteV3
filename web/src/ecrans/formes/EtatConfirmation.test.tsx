@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere, type VueLignesEcran } from '../EcranGenere'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { cellulesDonnees, premiereDonnee } from '../../test/cellules'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -73,10 +74,10 @@ describe('Etat : la grille aux colonnes du descripteur', () => {
   it('porte rig-eg-colonnes, chaque cellule a sa valeur entiere en bulle', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
     const { container: c } = render(<EcranGenere descripteur={descripteur} />)
-    await waitFor(() => expect(c.querySelector('tbody td')?.textContent).toBe('Affaires du banc lot 4'))
+    await waitFor(() => expect(premiereDonnee(c)?.textContent).toBe('Affaires du banc lot 4'))
     const table = c.querySelector('table.rig-eg-table')!
     expect(table.classList.contains('rig-eg-colonnes')).toBe(true)
-    expect(c.querySelectorAll('tbody td')[1]!.getAttribute('title')).toBe('BANC')
+    expect(cellulesDonnees(c.querySelector('tbody tr'))[1]!.getAttribute('title')).toBe('BANC')
   })
 
   it('jumeau : la liste à identité d’une File ne la porte pas', async () => {
@@ -111,7 +112,7 @@ describe('Liste à identité : État à la largeur de son contenu', () => {
   it('jumeau : la grille d’un État ne les porte pas', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
     const { container: c } = render(<EcranGenere descripteur={descripteur} />)
-    await waitFor(() => expect(c.querySelector('tbody td')?.textContent).toBe('Affaires du banc lot 4'))
+    await waitFor(() => expect(premiereDonnee(c)?.textContent).toBe('Affaires du banc lot 4'))
     const table = c.querySelector('table.rig-eg-table')!
     expect(table.classList.contains('rig-eg-lignes')).toBe(false)
     expect(table.querySelector('.rig-eg-ajuste')).toBeNull()

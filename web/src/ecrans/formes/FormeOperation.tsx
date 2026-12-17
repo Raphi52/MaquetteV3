@@ -28,6 +28,7 @@ import {
   Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
   controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   useRecherche, type Saisies,
+  actionsCopieLignes, useCocheesVisibles,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
 import { useRechercheEtFacettes } from './facettes'
@@ -54,7 +55,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const rouges = useErreurs()
 
   const { visibles, enBase, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
-  const choisies = lignes.filter((l) => cochees.has(l.i))
+  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
+  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   const basculer = (i: number) => poserCochees((avant) => {
     const ligne = lignes.find((l) => l.i === i)
     const autre = ligne && choisies[0] && ligne.groupe !== choisies[0].groupe
@@ -132,7 +134,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
             {/* Les objets coches partent aux CONSEQUENCES par la barre noire de selection sous la liste (regle d'interface du 09/12/2026,
                 conv-2427 : une action sur les lignes cochees n'est ni au pied ni en haut) ; elle n'est la qu'avec au moins un objet coche. */}
             <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
-                            actions={[{ libelle: 'Suivant', fort: true, agir: () => poserTemps(1), titre: 'Voir les conséquences sur les objets cochés' }]} />
+                            actions={[{ libelle: 'Suivant', fort: true, agir: () => poserTemps(1), titre: 'Voir les conséquences sur les objets cochés' },
+                                     ...actionsCopieLignes(d, () => choisies)]} />
           </>
         )}
         {temps === 1 && (

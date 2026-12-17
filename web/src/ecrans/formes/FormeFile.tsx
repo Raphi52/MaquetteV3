@@ -31,13 +31,15 @@
 
 import { useMemo, useState } from 'react'
 import {
-  BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, rouvrirCriteres, type CarteChiffree, type Teinte,
+  BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, rouvrirCriteres, type ActionLigne, type CarteChiffree,
+  type Teinte,
 } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
+  actionsCopieLignes, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
@@ -98,7 +100,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // Les gestes en lot et leurs saisies : ceux de la procedure de l'ecran.
   const champs = d.parametres
   const gestes = gestesDe(d)
-  const choisies = lignes.filter((l) => cochees.has(l.i))
+  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
+  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   // Un geste vise une ligne dans un etat qu'il declare (gesteVaut : a faire et en cours par defaut). Une ligne se coche si
   // au moins un geste la vise : « Désactiver » une demande FNIG envoyee (lot 16). Une ligne lue en erreur, aucun (CanSignature).
   const vaut = (geste: string, l: LigneTenue) => !l.erreur && gestes.includes(geste) && gesteVaut(d, geste, l.etat)
@@ -238,11 +241,11 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
             pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}
         <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
                         question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAConfirmer(null) }}
-                        actions={gestes.map((g, k) => {
+                        actions={[...gestes.map((g, k): ActionLigne => {
                           const visees = portee(g)
                           return { libelle: g, fort: k === 0, desactive: visees.length === 0, agir: () => demander(g, visees),
                                    titre: visees.length === 0 ? pourquoiGrise(g) : undefined }
-                        })} />
+                        }), ...actionsCopieLignes(d, () => choisies)]} />
         <PiedListe aide="Cochez des lignes, puis choisissez l’action.">
           {/* Le geste qui ajoute a la file ne vise aucune ligne cochee : il reste au pied, sans selection. */}
           {gesteAjout && <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>}

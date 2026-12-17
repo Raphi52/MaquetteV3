@@ -9,6 +9,7 @@ import { cleanup, render, waitFor } from '@testing-library/react'
 import { EcranGenere, type VueLignesEcran } from '../EcranGenere'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { cellulesDonnees } from '../../test/cellules'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -27,8 +28,8 @@ const base = (lignes: LigneEcranVue[]): VueLignesEcran => ({ mode: 'base', messa
 
 /** Les cellules lues de la ligne <code>, sans sa colonne d'actions. */
 function cellules(c: HTMLElement, code: string): string[] {
-  const tr = [...c.querySelectorAll('tbody tr')].find((t) => t.querySelector('td')?.textContent?.startsWith(code))
-  return [...(tr?.querySelectorAll('td:not(.rig-lm-cellule-menu)') ?? [])].map((td) => td.textContent?.trim() ?? '')
+  const tr = [...c.querySelectorAll('tbody tr')].find((t) => t.querySelector('td.rig-lm-cellule-case') && cellulesDonnees(t)[0]?.textContent?.startsWith(code))
+  return cellulesDonnees(tr).filter((td) => !td.matches('.rig-lm-cellule-menu')).map((td) => td.textContent?.trim() ?? '')
 }
 
 describe('Referentiel, colonne Case lue de la base', () => {

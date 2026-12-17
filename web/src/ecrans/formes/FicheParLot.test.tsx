@@ -126,7 +126,8 @@ describe('Fiche par lot : la meme decision sur plusieurs lignes, une transaction
     const barre = container.querySelector('[role=toolbar][aria-label="Actions sur la sélection"]')!
     expect(barre.querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1')
     expect([...barre.querySelectorAll('.rig-lm-selection__action')].map((b) => [b.textContent, b.classList.contains('rig-lm-selection__action--fort')]))
-      .toEqual([['Enregistrer le lot', true], ['Vérifier le lot', false], ['Nouvelle mention sur l’inscription', false]])
+      .toEqual([['Enregistrer le lot', true], ['Vérifier le lot', false], ['Nouvelle mention sur l’inscription', false],
+                ['Copier', false], ['Exporter', false]])
     fireEvent.click(barre.querySelector('button[aria-label="Vider la sélection"]')!)
     expect(container.querySelector('.rig-lm-selection')).toBeNull()
   })

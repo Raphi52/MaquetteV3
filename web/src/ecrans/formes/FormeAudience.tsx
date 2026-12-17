@@ -25,6 +25,7 @@ import {
   Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, envoyerGeste,
   erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes,
   versLaBase, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
+  actionsCopieLignes, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { lisible } from './FormeReferentiel'
@@ -49,7 +50,8 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
 
   // Les parametres choisissent le role dans la base ; a l'ecran, seul le texte filtre (une date ne se lit pas dans une ligne).
   const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, audience, { criteresALEcran: false })
-  const choisies = lignes.filter((l) => cochees.has(l.i))
+  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
+  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   const choix = d.parametres.filter((p) => (audience[p.libelle] ?? '').trim() !== '').map((p) => enClair(p, (audience[p.libelle] ?? '').trim()))
   const enLot = useGesteEnLot(d, vue, annoncer)
   const remplies = () => Object.fromEntries(Object.entries(audience).filter(([, v]) => v.trim() !== ''))
@@ -176,7 +178,8 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
         {/* Les gestes sur les affaires cochees : la barre noire de selection sous la liste, a la place de la barre d'actions en haut
             (decision du 09/12/2026 avec le chef du plan-0b5d53ce, conv-2427). */}
         <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
-                        actions={gestesDe(d).map((g, k) => ({ libelle: g, fort: k === 0, desactive: occupe, agir: () => jouer(g, choisies) }))}>
+                        actions={[...gestesDe(d).map((g, k) => ({ libelle: g, fort: k === 0, desactive: occupe, agir: () => jouer(g, choisies) })),
+                                 ...actionsCopieLignes(d, () => choisies)]}>
           {choisies.length > 1 && d.parLot !== false && (
             <span role="note">Par lot : une affaire par ligne, une affaire refusée n’arrête pas les autres.</span>
           )}

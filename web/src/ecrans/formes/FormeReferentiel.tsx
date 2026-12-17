@@ -43,7 +43,9 @@
 // (Modifier, Supprimer, un geste nomme), ou ajoute des lignes neuves (Ajouter). Le mode unitaire reste ici, inchange.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, EnteteCase, EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
+} from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, controleChamp, controlerSaisies,
@@ -131,7 +133,11 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
 
   const { visibles: trouvees, enBase, filtre } = useRecherche(lues, texte, SansCritere)
   const visibles = trouvees.filter((l) => groupe === Tous || l.groupe === groupe)
-  const nbColonnes = d.colonnes.length + 1
+  // La case de chaque ligne (plan-d19f5870, lot 2) : la selection se resserre sur les lignes affichees (recherche, onglet de groupe).
+  const selection = useSelectionListe(visibles.map((l) => String(l.i)))
+  const nbColonnes = d.colonnes.length + 2
+  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i)))
+    .map((l) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v)))
   const enModification = edition && edition.cle !== 'nouvelle' ? lignes.find((l) => l.i === edition.cle) : undefined
   // La fiche lue : celle de la ligne modifiee, ou de la ligne copiee (ses champs pre-remplissent la copie).
   const { fiche: vueFiche } = useFiche(d, enModification ?? edition?.source, vue)
@@ -270,6 +276,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const ligneEnEdition = (cle: number | 'nouvelle', l?: LigneTenue) => edition && edition.cle === cle && (
     <Fragment key={`edition-${cle}`}>
       <tr className="rig-eg-ligne--edition">
+        <td />
         {d.colonnes.map((c, k) => (
           <td key={c.libelle}>
             {cle === 'nouvelle' || modifiable(k)
@@ -345,9 +352,10 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         <div className="rig-table-cadre" ref={mesurerCadre}>
           <table className="rig-table rig-lm-table rig-eg-table rig-eg-grille">
             {/* En saisie, chaque champ garde la meme largeur : c'est la mise en page fixe, boutons dans le cadre (rig-ecrans-generes.css). */}
-            {!edition && <colgroup>{parts.map((width, k) => <col key={d.colonnes[k]!.libelle} style={{ width }} />)}<col /></colgroup>}
+            {!edition && <colgroup><col style={{ width: '34px' }} />{parts.map((width, k) => <col key={d.colonnes[k]!.libelle} style={{ width }} />)}<col /></colgroup>}
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={visibles.length === 0} />
                 {d.colonnes.map((c) => <th key={c.libelle} title={c.libelle} className={c.type === 'Montant' ? 'rig-lm-droite' : undefined}>{c.libelle}</th>)}
                 <th aria-label="Actions" style={{ width: edition ? '270px' : '40px' }} />
               </tr>
@@ -356,6 +364,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
               {ligneEnEdition('nouvelle')}
               {visibles.map((l) => ligneEnEdition(l.i, l) || (
                 <tr key={l.i} onDoubleClick={() => modifier(l)}>
+                  <CelluleCase cochee={selection.estCochee(String(l.i))} basculer={(plage) => selection.basculer(String(l.i), plage)}
+                               libelle={`Cocher ${l.nom}`} />
                   {sansValeurs(l) ? <CasesSansValeurs d={d} vue={vue} l={l} /> : cellules(d, l).map((v, k) => {
                     const c = d.colonnes[k]!
                     return (
@@ -387,6 +397,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             </tbody>
           </table>
         </div>
+        <BarreSelection nombre={selection.cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({ fichier: `${d.titre}.csv`, entetes: d.colonnes.map((c) => c.libelle), lignes: lignesCochees })} />
         <GroupesVides vue={vue} />
         <PiedListe aide="Double-cliquez une ligne pour la modifier.">
           <span><b>{visibles.length}</b> ligne{visibles.length > 1 ? 's' : ''}</span>

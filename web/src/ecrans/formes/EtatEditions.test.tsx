@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere, type VueLignesEcran } from '../EcranGenere'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { premiereDonnee } from '../../test/cellules'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -34,7 +35,7 @@ const tableau = (c: HTMLElement) => c.querySelector('table[aria-label="Éditions
 async function visualiser(reponse: unknown) {
   const pont = installerFauxPont({ 'EcranGenere.Lignes': base, 'EcranGenere.Geste': () => reponse })
   const { container } = render(<EcranGenere descripteur={descripteur} />)
-  await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toContain('101'))
+  await waitFor(() => expect(premiereDonnee(container)?.textContent).toContain('101'))
   fireEvent.click(bouton(container, 'Visualiser')[0]!)
   return { container, pont }
 }

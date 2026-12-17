@@ -9,10 +9,13 @@
 // aussi, sur les valeurs que la fiche lue affiche.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChampsFiche, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat, type ActionLigne } from '../../composants/ListeModerne'
+import {
+  BarreSelection, ChampsFiche, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat, useSelectionListe,
+  type ActionLigne,
+} from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
-  Annonce, NoteRecherche, PanneauCriteres, Provenance, TableLignes, cleLigne, deLaBase, etatDe, synthese, teinteEtat, teinteGroupe, useFiche,
+  Annonce, NoteRecherche, PanneauCriteres, Provenance, TableLignes, actionsCopieLignes, cleLigne, deLaBase, etatDe, synthese, teinteEtat, teinteGroupe, useFiche,
   type CompteRendu, type FicheVue, type LignesTenues, type LigneTenue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
@@ -84,6 +87,9 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
   const montrer = (l: LigneTenue | undefined) => { if (l) poserApercue(cleDApercu(l)) }
   const parcourir = (sens: 1 | -1) => montrer(visibles[ligne ? Math.min(visibles.length - 1, Math.max(0, rang + sens)) : 0])
   const valider = () => { if (ligne) ouvrir(ligne); else montrer(visibles[0]) }
+  // Les lignes cochees, par leur objet (cleDApercu) : une relecture renumerote l.i ; sorties par un filtre, elles quittent la selection.
+  const selection = useSelectionListe(visibles.map(cleDApercu))
+  const cochees = new Set(visibles.filter((l) => selection.estCochee(cleDApercu(l))).map((l) => l.i))
   return (
     <div className="rig-proc__corps rig-eg" data-forme={forme} ref={corps}>
       <PanneauCriteres d={d} criteres={criteres} changer={(c, v) => poserCriteres((avant) => ({ ...avant, [c]: v }))}
@@ -94,7 +100,13 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
         <Annonce texte={annonce} />
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} ouverte={ligne?.i} ouvrirEntiere={ouvrir}
                      ouvrir={(l) => poserApercue(apercue === cleDApercu(l) ? null : cleDApercu(l))}
-                     clavier={{ parcourir, valider, fermer: ligne ? () => poserApercue(null) : undefined }} />
+                     clavier={{ parcourir, valider, fermer: ligne ? () => poserApercue(null) : undefined }}
+                     cases={{
+                       cochees, cochable: () => true, toutes: () => selection.basculerToutes(),
+                       basculer: (i) => { const l = visibles.find((x) => x.i === i); if (l) selection.basculer(cleDApercu(l)) },
+                     }} />
+        <BarreSelection nombre={selection.cochees.length} vider={selection.vider}
+                        actions={actionsCopieLignes(d, () => visibles.filter((l) => selection.estCochee(cleDApercu(l))))} />
         {ligne && <Apercu d={d} l={ligne} vue={vue} fermer={() => poserApercue(null)} ouvrir={() => ouvrir(ligne)} gestes={gestes} />}
         <PiedListe aide={invite}>
           {vue && <Provenance vue={vue} />}

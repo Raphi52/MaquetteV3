@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { EcranGenere, type VueLignesEcran } from './EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue, FormeEcranVue, LigneEcranVue, TypeChampVue } from '../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { cellulesDonnees, premiereDonnee } from '../test/cellules'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -385,8 +386,12 @@ describe('Forme Referentiel : une grille editable', () => {
   })
   it('les colonnes de la fiche, les cellules de chaque ligne (sans valeurs : le nom, puis ses precisions)', async () => {
     const { container } = await monter(ref())
-    expect([...container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Code', 'Libellé', 'Actif', ''])
-    const rangees = [...container.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].slice(0, -1).map((td) => td.textContent))
+    // En tete, la case « Tout cocher » (plan-d19f5870, lot 2), puis les colonnes de la fiche et celle du menu.
+    const entetes = [...container.querySelectorAll('thead th')]
+    expect(entetes).toHaveLength(5)
+    expect(entetes[0]!.querySelector('[role=checkbox]')?.getAttribute('aria-label')).toBe('Tout cocher')
+    expect(entetes.slice(1).map((t) => t.textContent)).toEqual(['Code', 'Libellé', 'Actif', ''])
+    const rangees = [...container.querySelectorAll('tbody tr')].map((tr) => cellulesDonnees(tr).slice(0, -1).map((td) => td.textContent))
     expect(rangees).toEqual([['ESP', 'Espèces', 'Oui'], ['Chèque', 'CHQ · remise en banque']])
   })
   // Controle final du lot 1 (25/11/2026, conv-2142 msg-878e557c) : les lecteurs de la base (Serveur/Socle/EcransGeneres/
@@ -397,14 +402,14 @@ describe('Forme Referentiel : une grille editable', () => {
     const d = descripteur({ forme: 'Referentiel', colonnes: [champ('Désignation'), champ('Abrégé'), champ('SIREN'), champ('Actif', 'Case')] })
     const lue = { nom: 'Me Irène Ardoise', precisions: 'abrégé ARD · SIREN 412 000 001 · CNBF 7788', groupe: 'Fond', etat: 'Validee', faites: [0], valeurs: [] }
     const { container } = await monter(d, vueExemple(d, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
-    const cases = [...container.querySelector('tbody tr')!.querySelectorAll('td')].slice(0, -1)
+    const cases = cellulesDonnees(container.querySelector('tbody tr')).slice(0, -1)
     expect(cases.map((td) => td.textContent)).toEqual(['Me Irène Ardoise', 'abrégé ARD · SIREN 412 000 001 · CNBF 7788'])
     expect(cases[1]!.colSpan).toBe(3)
     // Une seule colonne : les precisions suivent le nom dans la meme case.
     const seule = descripteur({ forme: 'Referentiel', colonnes: [champ('Désignation')] })
     cleanup()
     const r = await monter(seule, vueExemple(seule, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
-    expect(r.container.querySelector('tbody tr td')!.textContent).toBe('Me Irène Ardoise abrégé ARD · SIREN 412 000 001 · CNBF 7788')
+    expect(premiereDonnee(r.container)!.textContent).toBe('Me Irène Ardoise abrégé ARD · SIREN 412 000 001 · CNBF 7788')
   })
   it('Ajouter ouvre une ligne de champs ; Enregistrer dit « Demonstration » et la ligne reste a l’ecran', async () => {
     const { container, bouton, annonce } = await monter(ref())
@@ -506,7 +511,7 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
     const d = etat()
     const lue = { nom: 'Bordereau 2026-014', precisions: 'édité le 03/03/2026 · 12 plis', groupe: 'Espèces', etat: 'Validee', faites: [], valeurs: [] }
     const { container } = await monter(d, vueExemple(d, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
-    const cases = [...container.querySelector('tbody tr')!.querySelectorAll('td')]
+    const cases = cellulesDonnees(container.querySelector('tbody tr'))
     expect(cases.map((td) => td.textContent)).toEqual(['Bordereau 2026-014', 'édité le 03/03/2026 · 12 plis'])
     expect(cases[1]!.colSpan).toBe(2)
     expect(pied(container)).toContain('Total montant —')
@@ -1055,7 +1060,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       expect(container.textContent).toContain('La recherche et les filtres cherchent aussi dans la base du greffe.')
       fireEvent.change(container.querySelector('aside input[aria-label="Dates d\'acte : du"]')!, { target: { value: '2025-03-10' } })
       await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Chercher', 'ECRAN_TEST', '', { "Dates d'acte": '2025-03-10|' }))
-      await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toBe('2025R00009'))
+      await waitFor(() => expect(premiereDonnee(container)?.textContent).toBe('2025R00009'))
     })
 
     it('lecteur qui cherche, registre coupe : le refus propose de resserrer les parametres ; un registre complet s’imprime par son onglet', async () => {
@@ -1099,7 +1104,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       })
       const { container } = render(<EcranGenere descripteur={ref} />)
       const o = outils(container)
-      await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toBe('Chèque'))
+      await waitFor(() => expect(premiereDonnee(container)?.textContent).toBe('Chèque'))
       fireEvent.doubleClick(container.querySelector('tbody tr')!)
       await waitFor(() => expect((edition(container).querySelector('input[aria-label="Libellé"]') as HTMLInputElement).value).toBe('Chèque'))
       expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Fiche', 'ECRAN_TEST', 'Fond', '1200501')
@@ -1118,7 +1123,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       installerFauxPont({ 'EcranGenere.Lignes': () => base([cheque]), 'EcranGenere.Fiche': () => fiche({ lectureSeule: true, motif: 'Mode utilisé par une demande en cours' }) })
       const { container } = render(<EcranGenere descripteur={ref} />)
       const o = outils(container)
-      await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toBe('Chèque'))
+      await waitFor(() => expect(premiereDonnee(container)?.textContent).toBe('Chèque'))
       fireEvent.doubleClick(container.querySelector('tbody tr')!)
       await waitFor(() => expect(container.textContent).toContain('Ligne en lecture seule : Mode utilisé par une demande en cours.'))
       expect(edition(container).querySelector('input')).toBeNull()
@@ -1132,11 +1137,11 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
         'EcranGenere.Chercher': () => base([virement], { recherche: true, cherchees: ['Fond'] }),
       })
       const { container } = render(<EcranGenere descripteur={ref} />)
-      await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toBe('Chèque'))
+      await waitFor(() => expect(premiereDonnee(container)?.textContent).toBe('Chèque'))
       expect(container.textContent).toContain('La recherche et les filtres cherchent aussi dans la base du greffe.')
       fireEvent.change(filtreTexte(container), { target: { value: 'compte 512' } })
       await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Chercher', 'ECRAN_TEST', 'compte 512', {}))
-      await waitFor(() => expect(container.querySelector('tbody tr td')?.textContent).toBe('Virement'))
+      await waitFor(() => expect(premiereDonnee(container)?.textContent).toBe('Virement'))
     })
   })
 

@@ -18,6 +18,7 @@ import {
   Annonce, NoteRecherche, Provenance, Sections, TableLignes, aCorriger, cleChamp, cleLigne, controlerSections, deLaBase, envoyerGeste,
   erreursDeChamps, figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LignesTenues,
   type LigneTenue, type Saisies, type VueFicheEcran, type VueLignesEcran,
+  actionsCopieLignes, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 
@@ -94,7 +95,8 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
   // etait refusee « Vérifiez-les » sans que ses articles soient montres ni renvoyables (FicheParLot.test, rouge puis vert).
   const [proposees, poserProposees] = useState<Record<string, { pour: string; valeurs: Saisies }>>({})
 
-  const choisies = lignes.filter((l) => cochees.has(l.i))
+  // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
+  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   const modifiables = useModifiables(d, vue, choisies)
   // Ce qui se saisit une fois pour le lot : les champs que la fiche d'une ligne cochee au moins laisse modifier, sans les tableaux (ils
   // se lisent dans chaque fiche). Rien de coche : rien a saisir.
@@ -216,6 +218,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
           { libelle: 'Vérifier le lot', desactive: occupe, agir: () => void jouer(undefined, true),
             titre: 'Joue les contrôles de RIG v2 sur chaque ligne, sans rien enregistrer' },
           ...d.gestes.map((g) => ({ libelle: g, desactive: occupe, agir: () => void jouer(g, false) })),
+          ...actionsCopieLignes(d, () => choisies),
         ]} />
         <Annonce texte={annonce} />
         <PiedListe aide="Cochez des lignes, saisissez ce qui leur est commun, puis choisissez le geste." />
