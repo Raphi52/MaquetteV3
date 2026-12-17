@@ -11,7 +11,17 @@ public static class RoutesCommandesWeb
 {
     public const string Commandes = "/ecrans-main/{greffe}/commandes-web";
     public const string Tableau = "/ecrans-main/{greffe}/commandes-web/tableau";
+    /// <summary>Les dossiers les plus vraisemblables pour une commande que l'automate n'a pas rattachée : POST
+    /// <see cref="RecherchePropositions"/>, rend <see cref="EntreprisesLues"/>, le plus vraisemblable d'abord.</summary>
+    public const string Propositions = "/ecrans-main/{greffe}/commandes-web/propositions";
 }
+
+/// <summary>
+/// Ce que la commande a reçu (SIREN, nom, n° de gestion), et le <paramref name="Texte"/> que l'agent tape dans le champ du dossier. Vide : les
+/// dossiers qui ressemblent à la commande (Metier/VraisemblanceDossier.cs). Rempli : ceux qui portent tous ses mots -- nom, SIREN, n° de
+/// gestion ou ville --, classés de la même façon.
+/// </summary>
+public sealed record RecherchePropositions(string Siren, string Nom, string Gestion, string Texte = "");
 
 /// <summary>
 /// Les tableaux de l'écran, que ses tuiles choisissent (TableauCommandes de Metier/TraitementCommandes.cs, du même nom) : une saisie au

@@ -74,6 +74,8 @@ public sealed class CommandeRecue
     public string Siren { get; set; } = string.Empty;
     public string Requerant { get; set; } = string.Empty;
     public string NumeroGestion { get; init; } = string.Empty;
+    /// <summary>Le code produit recu (CMDWB_TYPE_PRODUIT : « ET-CP », « CNO-RC »…).</summary>
+    public string TypeProduit { get; init; } = string.Empty;
     public string NumeroAffaire { get; init; } = string.Empty;
     public string ReferenceClient { get; init; } = string.Empty;
     public string[] AdresseLivraison { get; init; } = [];
@@ -572,6 +574,21 @@ public static class TraitementCommandes
     public static bool? RaisonConcorde(CommandeRecue c, EntiteRapprochee e) =>
         c.Denomination.Length > 0 ? Normaliser(c.Denomination) == Normaliser(e.Designation) : null;
 
+    /// <summary>Le dossier face a ce que la commande a recu : ce qui le classe dans les propositions (VraisemblanceDossier.cs).</summary>
+    internal static Vraisemblance VraisemblanceDe(CommandeRecue c, EntiteRapprochee e) =>
+        VraisemblanceDossier.Evaluer(c.Siren, c.Denomination, c.NumeroGestion, e.Siren, e.Designation, e.Gestion, e.Radie);
+
+    /// <summary>Le type de certificat de non-opposition que nomme le code produit recu, comme NéoRIG (RIG.Domain/Rcs/CommandesWeb/
+    /// Certificats.cs:31-34) ; null pour un autre produit.</summary>
+    public static SousTypeCno? SousTypeDuProduit(string? code) => (code ?? "").Trim().ToUpperInvariant() switch
+    {
+        "CNO-RC" => SousTypeCno.ReductionCapital,
+        "CNO-TUP" => SousTypeCno.TransmissionUniverselle,
+        "CNO-FS" => SousTypeCno.FusionScission,
+        "CNO-IP" => SousTypeCno.InjonctionDePayer,
+        _ => null,
+    };
+
     /// <summary>Le SIREN reçu est-il celui de l'entite ? null quand l'un des deux manque.</summary>
     public static bool? SirenConcorde(CommandeRecue c, EntiteRapprochee e) =>
         Chiffres(c.Siren) is { Length: > 0 } recu && Chiffres(e.Siren) is { Length: > 0 } connu ? recu == connu : null;
@@ -963,22 +980,12 @@ public static class TraitementCommandes
 
     // ----------------------------------------------------------------- outils
 
-    public static string Chiffres(string? s) => new((s ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+    public static string Chiffres(string? s) => VraisemblanceDossier.Chiffres(s);
 
     private static string SansBlancs(string s) => string.Concat(s.Where(ch => !char.IsWhiteSpace(ch)));
 
     /// <summary>Majuscules sans accents ni ponctuation, espaces simples : pour comparer deux noms.</summary>
-    public static string Normaliser(string? s)
-    {
-        var decompose = (s ?? string.Empty).Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder();
-        foreach (var ch in decompose)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
-            sb.Append(char.IsLetterOrDigit(ch) ? char.ToUpperInvariant(ch) : ' ');
-        }
-        return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
-    }
+    public static string Normaliser(string? s) => VraisemblanceDossier.Normaliser(s);
 
     /// <summary>Les mots qui designent : trois lettres au moins, hors formes sociales et articles.</summary>
     private static List<string> MotsSignificatifs(string? s) =>

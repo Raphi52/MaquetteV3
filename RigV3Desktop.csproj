@@ -24,6 +24,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Le banc joue la regle interne des propositions (Metier/VraisemblanceDossier.cs), liee aussi au serveur qu'il reference. -->
+    <InternalsVisibleTo Include="CommandesWebCheck" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Le banc de controle (tests/) a son propre projet : il ne fait pas partie de l'application. -->
     <Compile Remove="tests/**" />
     <Content Remove="tests/**" />

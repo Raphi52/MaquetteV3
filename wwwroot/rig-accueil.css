@@ -4005,50 +4005,89 @@
 .rig-tcw__ligne-statut--attente { --tcw-statut: var(--rig-alerte); }
 .rig-tcw__ligne-statut--rejet { --tcw-statut: var(--rig-erreur); }
 
-/* Correspondance du rapprochement, debiteur comme dossier concerne (/draft du
-   19/11/2026, proposition 5) : la commande et le dossier trouve cote a cote, champ par champ (coche verte = pareil, « ≠ »
-   d'alerte = different), puis le verdict, ligne de statut verte ou d'alerte, et
-   « Retenir » au bout. Une carte par dossier ; le retenu a le filet vert. */
-.rig-tcw__corresp { display: flex; flex-direction: column; gap: var(--rig-esp-2); }
-.rig-tcw__corresp + .rig-tcw__corresp { padding-top: var(--rig-esp-2); border-top: 1px dashed var(--rig-bord); }
-.rig-tcw__comparaison {
-  display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr) minmax(0, 1.4fr);
-  border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm); overflow: hidden;
-  font-size: var(--rig-fs-dense);
+/* LE FACE-A-FACE (web/src/ecrans/commandesWeb/FaceAFace.tsx, demande du 17/12/2026 : « comparatif de pourquoi l'automate a pas valide ») :
+   la commande a gauche, UN dossier du greffe a droite, un fil entre les deux par ligne. Le fil dit s'ils concordent par sa forme autant que
+   par sa couleur : plein et parcouru d'une lueur (pareil), en tirets d'alerte (presque), coupe par « ≠ » (different), en pointilles gris
+   (la commande n'en dit rien). La case cerclee d'accent est le champ qui propose les dossiers. */
+.rig-tcw__face { display: flex; flex-direction: column; gap: 6px; container: tcw-face / inline-size; font-size: var(--rig-fs-dense); }
+.rig-tcw__face-pourquoi {
+  margin: 0; padding: 7px 10px; border-radius: var(--rig-radius-sm); color: var(--rig-texte);
+  background: color-mix(in srgb, var(--rig-alerte) 10%, transparent); box-shadow: inset 3px 0 0 0 var(--rig-alerte);
 }
-.rig-tcw__comparaison > span {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0;
-  padding: 6px 10px; border-bottom: 1px solid var(--rig-bord-faible); color: var(--rig-texte);
+.rig-tcw__face-tete, .rig-tcw__face-ligne {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(34px, 11%, 118px) minmax(0, 1fr);
 }
-.rig-tcw__comparaison > span:nth-last-child(-n+3) { border-bottom: 0; }
-.rig-tcw__comparaison > .rig-tcw__comp-tete { background: var(--rig-zebre); border-bottom-color: var(--rig-bord); }
-.rig-tcw__corresp--retenue .rig-tcw__comparaison { box-shadow: inset 3px 0 0 0 var(--rig-palier-vide); }
-.rig-tcw__comparaison > .rig-tcw__comp-champ {
-  font: 600 9.5px/1.3 var(--rig-font-mono); letter-spacing: var(--rig-ls-kicker);
-  text-transform: uppercase; color: var(--rig-texte-3);
+.rig-tcw__face-titre {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0;
+  font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--rig-accent);
 }
-.rig-tcw__comp-tete .rig-tcw__pastille { margin-left: 0; }
-.rig-tcw__comp-code { font: 11px var(--rig-font-mono); color: var(--rig-texte-2); }
-.rig-tcw__comp-mono { font-family: var(--rig-font-mono); font-size: 11px; }
+.rig-tcw__face-titre:last-child { grid-column: 3; letter-spacing: 0; }
+.rig-tcw__face-titre .rig-tcw__pastille { margin-left: 0; }
+.rig-tcw__comp-code { font: 600 12px var(--rig-font-mono); color: var(--rig-accent); }
+.rig-tcw__niveau {
+  margin-left: auto; padding: 1px 8px; border-radius: 999px; font: 600 11px/18px var(--rig-font); text-transform: none; white-space: nowrap;
+  color: var(--rig-texte); background: color-mix(in srgb, var(--tcw-niveau) 18%, transparent); box-shadow: inset 0 0 0 1px var(--tcw-niveau);
+}
+.rig-tcw__niveau--haut { --tcw-niveau: var(--rig-palier-vide); }
+.rig-tcw__niveau--moyen { --tcw-niveau: var(--rig-alerte); }
+.rig-tcw__niveau--bas { --tcw-niveau: var(--rig-erreur); }
+.rig-tcw__face-ligne { --tcw-fil: var(--rig-texte-3); align-items: stretch; }
+.rig-tcw__face-ligne[data-lien="pareil"] { --tcw-fil: var(--rig-palier-vide); }
+.rig-tcw__face-ligne[data-lien="proche"] { --tcw-fil: var(--rig-alerte); }
+.rig-tcw__face-ligne[data-lien="different"] { --tcw-fil: var(--rig-erreur); }
+.rig-tcw__face-case {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; min-width: 0; min-height: 32px; box-sizing: border-box; padding: 5px 10px;
+  border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm); background: var(--rig-zebre); color: var(--rig-texte);
+}
+.rig-tcw__face-ligne:not([data-lien="absent"]) > .rig-tcw__face-case:last-child { border-color: color-mix(in srgb, var(--tcw-fil) 55%, var(--rig-bord)); }
+.rig-tcw__face--retenue .rig-tcw__face-ligne > .rig-tcw__face-case:last-child { box-shadow: inset 3px 0 0 0 var(--rig-palier-vide); }
+.rig-tcw__face-libelle { flex: none; font-size: 11px; color: var(--rig-texte-3); }
+.rig-tcw__face-mono { font: 600 12px var(--rig-font-mono); }
+.rig-tcw__face-ecart {
+  padding: 0 1px; border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--rig-alerte) 34%, transparent);
+  box-shadow: 0 2px 0 0 var(--rig-alerte);
+}
+.rig-tcw__fil { position: relative; display: grid; place-items: center; min-width: 0; }
+.rig-tcw__fil svg { display: block; width: 100%; height: 26px; overflow: visible; }
+.rig-tcw__fil path { fill: none; stroke: var(--tcw-fil); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rig-tcw__fil--pareil .rig-tcw__fil-trait { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tcw-fil) 70%, transparent)); }
+.rig-tcw__fil--proche .rig-tcw__fil-trait { stroke-dasharray: 8 5; animation: rig-tcw-fil 1.4s linear infinite; }
+.rig-tcw__fil--absent .rig-tcw__fil-trait { stroke-width: 1.6; stroke-dasharray: 1 6; opacity: .7; }
+.rig-tcw__fil path.rig-tcw__fil-lueur { filter: brightness(1.9); stroke-dasharray: 10 400; animation: rig-tcw-lueur 2.6s linear infinite; }
+.rig-tcw__fil > b {
+  position: absolute; width: 18px; height: 18px; border-radius: 50%; font: 700 12px/18px var(--rig-font); text-align: center;
+  color: var(--rig-surface); background: var(--tcw-fil);
+}
+@keyframes rig-tcw-fil { to { stroke-dashoffset: -13; } }
+@keyframes rig-tcw-lueur { from { stroke-dashoffset: 10; } to { stroke-dashoffset: -190; } }
+.rig-tcw__face-infos {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin-left: calc(50% + clamp(17px, 5.5%, 59px));
+  padding: 2px 10px; font-size: 11.5px; color: var(--rig-texte-2);
+}
+.rig-tcw__face-infos .rig-tcw__face-libelle { text-transform: lowercase; }
+.rig-tcw__face-infos .rig-tcw__face-libelle::first-letter { text-transform: uppercase; }
 .rig-tcw__coche {
   width: 13px; height: 13px; flex: 0 0 auto;
   fill: none; stroke: var(--rig-palier-vide); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
 }
-.rig-tcw__difference { color: var(--rig-alerte); font-weight: 700; flex: 0 0 auto; }
+.rig-tcw__difference { color: var(--tcw-fil, var(--rig-alerte)); font-weight: 700; flex: 0 0 auto; }
 .rig-tcw__verdict { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rig-esp-2); }
 .rig-tcw__verdict > .rig-bouton { margin-left: auto; }
-.rig-tcw__verdict-ecarts { display: flex; flex-direction: column; gap: 2px; }
-/* Plusieurs dossiers concordent tous avec la commande : ce qui departage chacun
-   (n° de gestion, adresse…) est surligne dans sa carte — libelle a l'accent,
-   valeur sur fond d'accent — et nomme au bout du verdict. */
-.rig-tcw__comparaison > .rig-tcw__comp-champ.rig-tcw__distingue { color: var(--rig-focus); }
-.rig-tcw__comparaison span.rig-tcw__distingue:not(.rig-tcw__comp-champ),
-.rig-tcw__comparaison b.rig-tcw__distingue {
+/* Plusieurs dossiers concordent tous avec la commande : ce qui departage celui-ci (n° de gestion, adresse…) est surligne — libelle a
+   l'accent, valeur sur fond d'accent — et nomme au bout du verdict. */
+.rig-tcw__face-libelle.rig-tcw__distingue { color: var(--rig-accent); font-weight: 700; }
+.rig-tcw__face .rig-tcw__distingue:not(.rig-tcw__face-libelle) {
   padding: 1px 6px; border-radius: var(--rig-radius-sm); font-weight: 700; color: var(--rig-texte);
   background: color-mix(in srgb, var(--rig-focus) 16%, transparent);
 }
 .rig-tcw__verdict-distinctions { color: var(--rig-texte-2); }
-.rig-tcw__verdict-distinctions::before { content: "·"; margin-right: var(--rig-esp-2); }
+.rig-tcw__verdict-distinctions b { color: var(--rig-accent); }
+* + .rig-tcw__verdict-distinctions::before { content: "·"; margin-right: var(--rig-esp-2); }
+/* Panneau etroit : le fil se raccourcit, le libelle passe au-dessus de sa valeur. */
+@container tcw-face (max-width: 520px) {
+  .rig-tcw__face-libelle { flex: 1 1 100%; }
+  .rig-tcw__face-infos { margin-left: 0; }
+}
 
 .rig-tcw__case { display: flex; align-items: center; gap: var(--rig-esp-2); color: var(--rig-texte); cursor: pointer; }
 .rig-tcw__case input { accent-color: var(--rig-focus); margin: 0; }
@@ -4157,6 +4196,8 @@
   background: linear-gradient(135deg, var(--rig-or), var(--rig-or-clair));
 }
 .rig-tcw__valider:not(:disabled):hover, .rig-tcw__retenir:not(:disabled):hover { filter: brightness(1.06); }
+/* Un dossier douteux (SIREN different, nom lointain) se retient encore, mais son bouton n'y invite pas. */
+.rig-tcw__retenir.rig-tcw__retenir--prudent { border-color: var(--rig-bord); background: transparent; color: var(--rig-texte-2); box-shadow: none; }
 .rig-tcw__valider-compte {
   margin-left: 8px; padding: 0 6px; border-radius: 999px;
   font: 600 10px/16px var(--rig-font-mono);
@@ -4628,6 +4669,44 @@
   flex: none; width: 14px; height: 14px; fill: none; stroke: var(--rig-accent);
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
+/* LE CHAMP QUI PROPOSE LE PLUS PROBABLE (composants/ChampProbable.tsx, 17/12/2026) : une case cerclee d'accent, sa fleche ; sa liste porte
+   par ligne le nom et sa marque (« Le plus probable »), son detail, ses raisons en pastilles (vert : pareil, alerte : proche, rouge :
+   different) et sa ressemblance en jauge. */
+.rig-probable { position: relative; display: flex; min-width: 0; }
+.rig-probable__champ {
+  flex: 1 1 auto; min-width: 0; width: 100%; min-height: 32px; box-sizing: border-box; padding: 4px 30px 4px 10px;
+  border: 1.5px solid var(--rig-accent); border-radius: var(--rig-radius-sm); outline: 0; cursor: pointer; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--rig-accent) 6%, var(--rig-surface)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-accent) 16%, transparent);
+  font: 600 12.5px var(--rig-font-mono); color: var(--rig-accent);
+}
+.rig-probable__champ::placeholder { font: 12.5px var(--rig-font); color: var(--rig-texte-3); }
+.rig-probable__champ:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-accent) 28%, transparent); }
+.rig-probable__champ[aria-expanded="true"] { cursor: text; background: var(--rig-surface); font-family: var(--rig-font); color: var(--rig-texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-accent) 34%, transparent); }
+.rig-probable__fleche {
+  position: absolute; right: 10px; top: 50%; width: 13px; height: 13px; margin-top: -6px; pointer-events: none;
+  fill: none; stroke: var(--rig-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-suggestions--probable { box-shadow: inset 0 0 0 1px var(--rig-accent), var(--rig-ombre-saisie); }
+.rig-suggestions__option--probable { align-items: center; gap: 14px; padding: 7px 10px; white-space: normal; }
+.rig-suggestions__option--probable + .rig-suggestions__option--probable { border-top: 1px solid var(--rig-bord-faible); border-radius: 0 0 5px 5px; }
+.rig-suggestions__option--probable .rig-suggestions__valeur { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; color: var(--rig-texte); }
+.rig-suggestions__option--probable .rig-suggestions__valeur b { font-weight: 600; }
+.rig-suggestions__option--probable .rig-suggestions__valeur b b { color: var(--rig-accent); }
+.rig-suggestions__marque { padding: 0 8px; border-radius: 999px; font: 700 10.5px/17px var(--rig-font); color: var(--rig-surface); background: var(--rig-accent); }
+.rig-suggestions__indices { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.rig-suggestions__indice {
+  padding: 0 7px; border-radius: 999px; font: 600 10.5px/17px var(--rig-font); color: var(--rig-texte);
+  background: color-mix(in srgb, var(--rig-indice) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-indice) 60%, transparent);
+}
+.rig-suggestions__indice--pareil { --rig-indice: var(--rig-palier-vide); }
+.rig-suggestions__indice--proche { --rig-indice: var(--rig-alerte); }
+.rig-suggestions__indice--different { --rig-indice: var(--rig-erreur); }
+.rig-suggestions__jauge { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; width: 64px; font-size: 12px; color: var(--rig-texte-2); }
+.rig-suggestions__jauge meter { width: 100%; height: 6px; border: 0; border-radius: 999px; background: var(--rig-fond-2); }
+.rig-suggestions__jauge meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 999px; background: var(--rig-fond-2); }
+.rig-suggestions__jauge meter::-webkit-meter-optimum-value { border-radius: 999px; background: var(--rig-palier-vide); }
+.rig-suggestions__jauge meter::-webkit-meter-suboptimum-value { border-radius: 999px; background: var(--rig-alerte); }
+.rig-suggestions__jauge meter::-webkit-meter-even-less-good-value { border-radius: 999px; background: var(--rig-erreur); }
 /* LE BOUTON « + Ajouter une imprimante… » en bas de la liste (05/12/2026) : en couleur d'accent, colle au bas de la liste
    meme quand elle defile (fond plein), separe des suggestions par un filet ; sa fleche dit qu'il ouvre un menu. */
 .rig-suggestions__pied {

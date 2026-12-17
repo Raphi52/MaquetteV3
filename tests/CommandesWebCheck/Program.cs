@@ -135,6 +135,46 @@ var inconnu = TraitementCommandes.Rechercher("999888777", "DUVAL TRANSPORTS");
 Exiger(inconnu.Entites.Count == 0 && inconnu.Message!.StartsWith("Aucun dossier RCS ni non-inscrit ne correspond"),
     "rien trouve : la creation du non-inscrit se fait dans RIG V2");
 
+// LA VRAISEMBLANCE d'un dossier (Metier/VraisemblanceDossier.cs, demande du 17/12/2026 : « un champ qui propose la valeur la plus
+// probable ») : ce qui classe les propositions du champ. Mesure sur la copie de dev : 140 des 150 commandes que l'automate rate ont un
+// SIREN absent du greffe, et le nom le plus ressemblant y est une AUTRE societe (« LIFE 01 » / « LIFE 01 INVEST »). L'entree qui ferait
+// echouer : un homonyme au SIREN different annonce « Probable » -- un certificat partirait sur la mauvaise societe.
+Vraisemblance Vr(string siren, string nom, string sirenLu, string nomLu, bool radie = false, string gestion = "", string gestionLue = "2020B1")
+    => VraisemblanceDossier.Evaluer(siren, nom, gestion, sirenLu, nomLu, gestionLue, radie);
+var exact = Vr("318552007", "TRANSNORD SA", "318 552 007", "TRANSNORD SA");
+var inverse = Vr("318550207", "Transnord", "318552007", "TRANSNORD SA");
+var chiffre = Vr("318552008", "TRANSNORD", "318552007", "TRANSNORD SA");
+var homonyme = Vr("843922113", "LIFE 01", "882875149", "LIFE 01 INVEST");
+var memeNom = Vr("843922113", "LIFE 01", "882875149", "LIFE 01");
+var sansSiren = Vr("", "GARAGE DU DRAC", "318552007", "SARL GARAGE DU DRAC");
+Exiger(exact is { Pourcent: 100, Niveau: "Très probable", Conseil: null } && exact.Indices.All(i => i.Sorte == SorteIndice.Pareil),
+    $"vraisemblance : meme SIREN et meme nom, 100 % ({exact.Pourcent} {exact.Niveau})");
+Exiger(inverse.Probable && chiffre.Probable && inverse.Pourcent < exact.Pourcent
+       && inverse.Indices[0] is { Texte: "SIREN à deux chiffres inversés", Sorte: SorteIndice.Proche }
+       && chiffre.Indices[0] is { Texte: "SIREN à un chiffre près", Sorte: SorteIndice.Proche },
+    $"vraisemblance : SIREN a un chiffre pres ou inverse et meme nom, probable, la raison dite ({inverse.Pourcent} « {inverse.Indices[0].Texte} », {chiffre.Pourcent})");
+Exiger(new[] { homonyme, memeNom }.All(v => !v.Probable && v.Niveau == "À vérifier" && v.Indices[0] is { Texte: "SIREN différent", Sorte: SorteIndice.Different }
+                                            && v.Conseil == "SIREN différent : sans doute une autre société."),
+    $"vraisemblance : un homonyme au SIREN different n'est JAMAIS probable, meme au nom identique ({homonyme.Pourcent}, {memeNom.Pourcent})");
+Exiger(sansSiren.Probable && sansSiren.Pourcent < 85 && sansSiren.Conseil == "Aucun SIREN à comparer : vérifiez l'adresse avant de retenir.",
+    $"vraisemblance : sans SIREN recu, le nom seul fait un dossier probable, jamais « très probable » ({sansSiren.Pourcent})");
+Exiger(Vr("318552007", "TRANSNORD SA", "318552007", "TRANSNORD SA", radie: true) is { Pourcent: 90 } radie && radie.Indices[^1].Texte == "Radié"
+       && Vr("", "", "318552007", "SCI DU PARC", gestion: "2020 b 1") is { Probable: true, Indices: [{ Texte: "Même n° de gestion" }] },
+    "vraisemblance : un dossier radie passe apres l'actif ; le n° de gestion recu designe son dossier");
+Exiger(VraisemblanceDossier.SirenValide("318552007") && !VraisemblanceDossier.SirenValide("318552008") && !VraisemblanceDossier.SirenValide("31855200"),
+    "cle du SIREN (Luhn) : un chiffre faux se voit sans chercher le dossier");
+Exiger(VraisemblanceDossier.SirensProches("318552007") is { Count: > 80 } proches && proches.Contains("318550207") && !proches.Contains("318552007")
+       && VraisemblanceDossier.SirensProches("18552007").Contains("018552007"),
+    "SIREN proches : un chiffre change, deux voisins inverses, un chiffre perdu (le zero de tete) ; jamais lui-meme");
+Exiger(VraisemblanceDossier.Ressemblance("Société Transports du Drac", "TRANSPORTS DU DRAC SARL") == 1
+       && VraisemblanceDossier.Ressemblance("BOULANGERIE VERCORS", "GARAGE OISANS") < .3
+       && VraisemblanceDossier.Ressemblance("FONCIERE SAINTEX", "FONCIÈRE SAINT-EX") is > .6 and < 1,
+    "noms : les formes sociales et les articles ne comptent pas, une graphie voisine ressemble, deux noms etrangers non");
+Exiger(TraitementCommandes.SousTypeDuProduit("CNO-RC") == SousTypeCno.ReductionCapital && TraitementCommandes.SousTypeDuProduit("cno-tup ") == SousTypeCno.TransmissionUniverselle
+       && TraitementCommandes.SousTypeDuProduit("CNO-FS") == SousTypeCno.FusionScission && TraitementCommandes.SousTypeDuProduit("CNO-IP") == SousTypeCno.InjonctionDePayer
+       && TraitementCommandes.SousTypeDuProduit("ET-CP") is null,
+    "type de non-opposition : le code produit recu le nomme, comme NéoRIG (Certificats.cs:31-34)");
+
 var entiteBillards = billards.Entites[0];
 Exiger(TraitementCommandes.LignesVisibles(entiteBillards, false, false).Select(l => l.Nature).SequenceEqual(new[] { TraitementCommandes.NatureSiege }),
     "R1/R4 : par defaut, le siege seul");
@@ -622,6 +662,20 @@ Exiger(concordants.Length == 2
                                && e.Lignes.Length == 1 && e.Lignes.All(l => l.Distingue)),
     "distinctions : les deux dossiers TRANSNORD SA concordants se departagent par n° de gestion et adresse (lu : "
     + string.Join(" ; ", concordants.Select(e => $"{e.Cle}={string.Join("|", e.Distinctions)}")) + ")");
+// Le face-a-face et le champ du dossier sans serveur (Pont/EcranCommandesWebPropositions.cs) : meme regle, sur le jeu d'exemple.
+var rf = vue.Panneau!.Rapprochement!;
+Exiger(rf.Face is { LienGestion: "absent", LienSiren: "pareil", LienRaison: "pareil", Ressemblance: 100 } && rf.Propositions.Length == 2
+       && rf.Propositions[0] is { Marque: "Le plus probable" } && rf.Propositions[0].Cle == rf.Face.Dossier.Cle && rf.Face.Dossier.Distinctions.Length == 2
+       && rf.Pourquoi == "2 dossiers répondent, un seul est attendu : c'est à vous de choisir.",
+    $"face-a-face : TRANSNORD SA face a son dossier le plus vraisemblable, l'autre dans le champ (« {rf.Pourquoi} », {rf.Face?.Dossier.Cle})");
+Geste("Comparer", rf.Propositions[1].Cle);
+Exiger(vue.Panneau!.Rapprochement is { ARetenue: false, Face: { } change } && change.Dossier.Cle == rf.Propositions[1].Cle,
+    "face-a-face : prendre l'autre dossier dans le champ le compare sans le retenir");
+Geste("Proposer", "amiens bil");
+Exiger(vue.Panneau!.Rapprochement is { TexteDossier: "amiens bil", Propositions: [{ Designation: "AMIENS BILLARDS", Marque: null }] } && vue.Panneau.Rapprochement.Face!.Dossier.Cle == rf.Propositions[1].Cle,
+    "face-a-face : taper cherche d'autres dossiers, sans changer celui qu'on compare");
+Geste("Proposer", "");
+Exiger(vue.Panneau!.Rapprochement!.Propositions.Length == 2, "face-a-face : champ vide, les propositions de la commande reviennent");
 Geste("Choisir", 1);
 Geste("OuvrirBande", "Rejeter");
 Exiger(vue.Panneau?.Pied?.Bande is { Rejet: true, ConfirmerRefuse: true }, "joue : la bande de rejet s'ouvre, confirmation fermee sans motif");

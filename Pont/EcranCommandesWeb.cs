@@ -85,15 +85,19 @@ public sealed record RetenueCw(string Code, string Designation, bool Radie, stri
 /// CommandeRaison et CommandeGestion : ce que la commande a reçu, la colonne
 /// « Commande » de la vue « Correspondance » (/draft du 19/11/2026), commune aux
 /// deux ; le n° de gestion n'y figure que pour le certificat de non-faillite
-/// (Faillite). RechercheOuverte : ses champs de recherche sont montres (replies
-/// tant qu'un dossier est trouve).
+/// (Faillite). RechercheOuverte : ses champs de recherche sont montres (le lien
+/// « Chercher un autre dossier »). Face : le dossier compare a la commande ;
+/// Propositions : celles du champ du dossier, la plus vraisemblable d'abord, pour
+/// TexteDossier (ce que l'agent y tape) ; Pourquoi : ce qui a arrete l'automate
+/// (EcranCommandesWebPropositions.cs).
 /// </summary>
 public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue, bool Deplie, bool Traitee,
                                      RetenueCw? Retenue, string RechSiren, string RechRaison,
                                      bool TousDebiteurs, bool TousEtablissements, string? Message,
                                      EntiteCw[] Entites, string ResumeRapprochement,
                                      string CommandeSiren, string CommandeRaison, string CommandeGestion,
-                                     bool RechercheOuverte);
+                                     bool RechercheOuverte, FaceCw? Face, PropositionCw[] Propositions,
+                                     string TexteDossier, string? Pourquoi);
 
 public sealed record ItemTypeCw(bool Regroupement, string Code, string Libelle, bool Enfant, bool Coche);
 /// <summary>Les types commandes ; <c>NonReconnus</c> : les types recus sans case (Inscriptions_NonReconnus de NeoRIG), nul sinon.</summary>
@@ -103,8 +107,11 @@ public sealed record SousTypeCw(string Valeur, string Libelle, bool Inerte, bool
 public sealed record ControleCw(string DerniereFormalite, string Delai, int Seuil, string Issue, string? Motif);
 /// <param name="SansControle">Pourquoi <paramref name="Controle"/> est absent : aucun type coche, ou en base
 /// (<see cref="SessionCommandesWeb.SansControleDelivrance"/>) ; nul quand le controle est montre.</param>
+/// <param name="Produit">Le code produit recu (« CNO-RC »), et <paramref name="TypeProbable"/>, le type qu'il nomme (une valeur de
+/// <paramref name="SousTypes"/>) ; vide et nul quand la commande n'en dit rien.</param>
 public sealed record NonOppositionCw(SousTypeCw[] SousTypes, int Quantite, bool QuantiteActive,
-                                     bool CertificatDOpposition, ControleCw? Controle, string? SansControle = null);
+                                     bool CertificatDOpposition, ControleCw? Controle, string? SansControle = null,
+                                     string Produit = "", string? TypeProbable = null);
 
 public sealed record CertificatCw(string Valeur, string Libelle, int Quantite, bool Actif, bool Bloque, string? Motif);
 public sealed record CertificatsCw(string DateTravail, CertificatCw[] Lignes, bool BasculeFaillite, bool CertificatDeFaillite);
@@ -460,6 +467,7 @@ public sealed partial class SessionCommandesWeb
         Resultat = new([], null);
         if (EnBase) RechercheDemandee = (c.Siren, c.Denomination);
         else Resultat = TraitementCommandes.RechercherPour(c);
+        RemettrePropositions();
 
         var choix = ChoixCommande.ParDefaut(c);
         TypesCoches.Clear();
@@ -537,6 +545,7 @@ public sealed partial class SessionCommandesWeb
     {
         if (EnBase) RechercheDemandee = (RechSiren, RechRaison);
         else Resultat = TraitementCommandes.Rechercher(RechSiren, RechRaison);
+        RemettrePropositions();
     }
 
     private void Retenir(EntiteRapprochee e)
@@ -873,6 +882,8 @@ public sealed partial class SessionCommandesWeb
 
             // ---- zones
             case "RelancerRapprochement": RelancerRapprochement(); break;
+            case "Proposer": Proposer(Texte(valeur)); break;
+            case "Comparer": Comparer(Entite(Texte(valeur)) ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
             case "Retenir": Retenir(Entite(Texte(valeur))
                                     ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
             case "CocherTous":
@@ -1206,9 +1217,7 @@ public sealed partial class SessionCommandesWeb
     {
         var retenue = Entite(c.CibleRetenue);
         var entites = Resultat.Entites;
-        var affichees = entites.Select(e => (Entite: e, Lignes: debiteur
-                ? TraitementCommandes.LignesVisibles(e, TousDebiteurs, TousEtablissements)
-                : e.Lignes.ToList())).ToList();
+        var affichees = entites.Select(e => (Entite: e, Lignes: LignesDe(e))).ToList();
 
         RetenueCw? vueRetenue = null;
         if (retenue is not null)
@@ -1225,27 +1234,28 @@ public sealed partial class SessionCommandesWeb
         // CHAQUE dossier trouve se compare a la commande (son verdict « Aucun
         // écart avec la commande » ou ses ≠), debiteur comme dossier concerne.
         var distinctions = Distinctions(c, affichees);
-        var vueEntites = affichees.Select((a, i) =>
-        {
-            var e = a.Entite;
-            var (champs, adresses) = distinctions[i];
-            return new EntiteCw(e.Cle, e.NonInscrit, e.Gestion, e.Designation, TraitementCommandes.FormaterSiren(e.Siren),
+        EntiteCw Vue(EntiteRapprochee e, List<LigneEntite> lignes, string[] champs, bool[] adresses) =>
+            new(e.Cle, e.NonInscrit, e.Gestion, e.Designation, TraitementCommandes.FormaterSiren(e.Siren),
                 e.Type, e.Radie, e.Cle == c.CibleRetenue,
-                a.Lignes.Select((l, k) => new LigneEntiteCw(l.Nature, l.Adresse, l.NbInscriptions, adresses[k])).ToArray(),
+                lignes.Select((l, k) => new LigneEntiteCw(l.Nature, l.Adresse, l.NbInscriptions, adresses[k])).ToArray(),
                 TraitementCommandes.Ecarts(c, e).ToArray(), e.Lignes.Count, e.NbInscriptions,
                 TraitementCommandes.SirenConcorde(c, e), TraitementCommandes.RaisonConcorde(c, e),
                 TraitementCommandes.GestionConcorde(c, e), champs);
-        }).ToArray();
-
-        // Recherche repliee tant qu'il y a des dossiers a comparer et aucun
-        // message de la recherche a lire ; sinon ses champs restent la.
-        var rechercheOuverte = RechercheRapprochementOuverte || entites.Count == 0 || Resultat.Message is not null;
+        var vueEntites = affichees.Select((a, i) => Vue(a.Entite, a.Lignes, distinctions[i].Champs, distinctions[i].Adresses)).ToArray();
+        // Le dossier compare : un dossier trouve garde ce qui le distingue ; un dossier propose n'a pas de jumeau a departager.
+        List<LigneEntite> LignesDe(EntiteRapprochee e) => debiteur ? TraitementCommandes.LignesVisibles(e, TousDebiteurs, TousEtablissements) : e.Lignes.ToList();
+        EntiteCw VueDe(EntiteRapprochee e)
+        {
+            if (vueEntites.FirstOrDefault(v => v.Cle == e.Cle) is { } trouvee) return trouvee;
+            var lignes = LignesDe(e);
+            return Vue(e, lignes, [], new bool[lignes.Count]);
+        }
         return new RapprochementCw(debiteur, c.Famille == FamilleCommande.Faillite, retenue is not null,
             RapprochementDeplie, c.EstTraitee, vueRetenue, RechSiren, RechRaison, TousDebiteurs, TousEtablissements,
-            Resultat.Message, vueEntites,
+            PannePropositions ?? Resultat.Message, vueEntites,
             entites.Count > 0 ? TraitementCommandes.ResumeRapprochement(entites, affichees.Sum(a => a.Lignes.Count)) : "",
             Tiret(TraitementCommandes.FormaterSiren(c.Siren)), Tiret(c.Denomination), Tiret(c.NumeroGestion.Trim()),
-            rechercheOuverte);
+            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c));
     }
 
     /// <summary>Les champs d'identite d'un dossier, sous la forme qui sert a les comparer.</summary>
@@ -1319,7 +1329,8 @@ public sealed partial class SessionCommandesWeb
         var vueControle = controle is null ? null : new ControleCw(
             controle.DerniereFormalite?.ToString("dd/MM/yyyy") ?? "—", TraitementCommandes.Delai(controle),
             controle.Seuil, controle.Issue.ToString(), controle.Motif);
-        return new NonOppositionCw(sousTypes, QuantiteCno, !CertificatDOpposition, CertificatDOpposition, vueControle, sansControle);
+        return new NonOppositionCw(sousTypes, QuantiteCno, !CertificatDOpposition, CertificatDOpposition, vueControle, sansControle,
+                                   c.TypeProduit.Trim(), TraitementCommandes.SousTypeDuProduit(c.TypeProduit)?.ToString());
     }
 
     /// <summary>Ce que lisait le RenderFragment ZoneCertificats du .razor.</summary>

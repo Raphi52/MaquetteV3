@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type VueCommandesWeb } from './EcranCommandesWeb'
+import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 import type { LigneEdition } from '../plan/types'
@@ -578,7 +578,8 @@ describe('EcranCommandesWeb', () => {
     const raison = 'Contrôle de délivrance non joué : il cherche l\'entreprise du SIREN de la commande.'
     session({ ...vueDeBase(), panneau: { ...panneau(), type: 'Non-opposition', certificats: null,
       nonOpposition: { sousTypes: [{ valeur: 'ReductionCapital', libelle: 'CNO-RC — Réduction de capital', inerte: false, coche: true }],
-                       quantite: 1, quantiteActive: true, certificatDOpposition: false, controle: null, sansControle: raison },
+                       quantite: 1, quantiteActive: true, certificatDOpposition: false, controle: null, sansControle: raison,
+                       produit: 'CNO-RC', typeProbable: 'ReductionCapital' },
       etapes: [
         { nom: 'Dossier concerné', faite: false, resume: '', manque: 'Sélectionnez le dossier concerné pour rattacher le certificat.' },
         { nom: 'Type de certificat de non-opposition', faite: false, resume: '', manque: raison },
@@ -766,213 +767,43 @@ describe('EcranCommandesWeb', () => {
     ])
   })
 
-  // « Correspondance » (/draft du 19/11/2026, proposition 5) : la commande et le
-  // dossier trouve cote a cote, le verdict, « Retenir » ; la recherche repliee.
-  it('debiteur : la commande et chaque dossier se comparent, la recherche se replie derriere un lien', async () => {
-    const entite = (cle: string, designation: string, siren: string, ecarts: string[]) => ({
-      cle, nonInscrit: false, gestion: cle, designation, siren, type: 'PM', radie: false, retenue: false,
-      lignes: [{ nature: 'SIÈGE', adresse: '12 rue des Trois Cailloux, 80000 AMIENS', nbInscriptions: 14, distingue: false }], ecarts,
-      nbAdresses: 2, nbInscriptions: 17, sirenConcorde: ecarts.length === 0, raisonConcorde: true, gestionConcorde: null, distinctions: [],
-    })
-    const rapprochement = {
+  // LE FACE-A-FACE (commandesWeb/FaceAFace.tsx, demande du 17/12/2026) : ses lignes, ses fils et son champ sont joues par
+  // commandesWeb/FaceAFace.test.tsx ; ici, sa place dans l'escalier, et les gestes qui partent a la session.
+  it('rapprochement : pourquoi l\'automate n\'a pas valide, le face-a-face, et la recherche par criteres derriere un lien', async () => {
+    const rapprochement: RapprochementCw = {
       debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
       rechSiren: '402118447', rechRaison: 'AMIENS BILLARDS', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '2 ligne(s) · 2 PM · 0 NI',
-      commandeSiren: '402 118 447', commandeRaison: 'AMIENS BILLARDS', commandeGestion: '—', rechercheOuverte: false,
-      entites: [entite('2026B01067', 'AMIENS BILLARDS', '402 118 447', []),
-                entite('004151', 'AMIENS BILLARDS', '334 771 018', ['SIREN reçu : 402 118 447 ≠ 334 771 018'])],
+      message: 'Aucun dossier RCS ni non-inscrit ne correspond.', resumeRapprochement: '', commandeSiren: '402 118 447', commandeRaison: 'AMIENS BILLARDS',
+      commandeGestion: '—', rechercheOuverte: false, entites: [], face: null, propositions: [], texteDossier: '',
+      pourquoi: 'L\'automate n\'a pas validé : le SIREN 402 118 447 n\'est dans aucun dossier du greffe.',
     }
     const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement } }, (v, geste) => {
       if (geste === 'Basculer') v.panneau!.rapprochement!.rechercheOuverte = !v.panneau!.rapprochement!.rechercheOuverte
       return v
     })
     const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('Débiteur — rapprochement')
+    const zone = (await screen.findByText('Débiteur — rapprochement')).closest('.rig-tcw__zone')!
+    expect(zone.querySelector('.rig-tcw__face-pourquoi')!.textContent).toBe(rapprochement.pourquoi)
+    expect(zone.querySelector('.rig-tcw__face-pourquoi')!.compareDocumentPosition(zone.querySelector('.rig-tcw__face')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // Aucun dossier : le message de la recherche reste lu (la creation du non-inscrit se fait ailleurs).
+    expect(zone.textContent).toContain('Aucun dossier RCS ni non-inscrit ne correspond.')
 
-    // Une carte par dossier, l'ancien tableau a disparu ; le verdict suit les ecarts.
-    expect(container.querySelector('.rig-tcw__rappro')).toBeNull()
-    const cartes = [...container.querySelectorAll('.rig-tcw__corresp')]
-    expect(cartes).toHaveLength(2)
-    const [conforme, ecart] = cartes as [Element, Element]
-    expect(conforme.querySelector('.rig-tcw__verdict')!.className).toContain('rig-tcw__ligne-statut--ok')
-    expect(conforme.textContent).toContain('Aucun écart avec la commande')
-    expect(conforme.querySelectorAll('.rig-tcw__comparaison .rig-tcw__coche')).toHaveLength(2)
-    expect(conforme.textContent).toContain('17· PM · 2 adresse(s)')
-    // Le n° de gestion ne se compare que pour le certificat de non-faillite : ici
-    // il reste dans l'entete du dossier.
-    expect(conforme.textContent).not.toContain('N° de gestion')
-    expect(conforme.querySelector('.rig-tcw__comp-code')!.textContent).toBe('2026B01067')
-    expect(ecart.querySelector('.rig-tcw__verdict')!.className).toContain('rig-tcw__ligne-statut--attente')
-    expect(ecart.textContent).toContain('≠ SIREN reçu : 402 118 447 ≠ 334 771 018')
-    expect(ecart.querySelector('.rig-tcw__difference')).not.toBeNull()
-
-    // Recherche repliee : ni champ ni interrupteur tant que le lien n'est pas clique.
-    expect(screen.queryByPlaceholderText('SIREN')).toBeNull()
-    expect(screen.queryByText('Tous les débiteurs')).toBeNull()
+    expect(screen.queryByPlaceholderText('Raison sociale')).toBeNull()
     const lien = screen.getByText('Chercher un autre dossier')
     expect(lien.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(lien)
-    await screen.findByPlaceholderText('SIREN')
+    await screen.findByPlaceholderText('Raison sociale')
+    expect(screen.getByText('Tous les débiteurs')).toBeTruthy()
     expect(screen.getByText('Masquer la recherche').getAttribute('aria-expanded')).toBe('true')
+    expect(gestes).toEqual([['Basculer', 'RechercheRapprochementOuverte']])
+    expect(container.querySelector('.rig-tcw__corresp')).toBeNull()
 
-    fireEvent.click(ecart.querySelector('.rig-tcw__verdict button')!)
-    expect(gestes).toEqual([['Basculer', 'RechercheRapprochementOuverte'], ['Retenir', '004151']])
-  })
-
-  // Meme « Correspondance » pour le dossier concerne (non-opposition, faillite) :
-  // son ancien tableau disparait, sa recherche se replie, sans les interrupteurs du debiteur.
-  it('dossier concerne : meme Correspondance que le debiteur, recherche repliee sans interrupteurs', async () => {
-    const rapprochement = {
-      debiteur: false, faillite: true, aRetenue: false, deplie: false, traitee: false, retenue: null,
-      rechSiren: '512004331', rechRaison: 'SCI DU PARC', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '1 ligne(s) · 1 PM · 0 NI',
-      commandeSiren: '512 004 331', commandeRaison: 'SCI DU PARC', commandeGestion: '004176', rechercheOuverte: false,
-      entites: [{
-        cle: '004176', nonInscrit: false, gestion: '004176', designation: 'SCI DU PARC', siren: '512 004 331', type: 'PM',
-        radie: false, retenue: false,
-        lignes: [{ nature: 'SIÈGE', adresse: '18 rue du Parc, 80480 DURY', nbInscriptions: 6, distingue: false }], ecarts: [],
-        nbAdresses: 1, nbInscriptions: 6, sirenConcorde: true, raisonConcorde: true, gestionConcorde: true, distinctions: [],
-      }],
-    }
-    const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement } }, (v, geste) => {
-      if (geste === 'Basculer') v.panneau!.rapprochement!.rechercheOuverte = !v.panneau!.rapprochement!.rechercheOuverte
-      return v
-    })
-    render(<EcranCommandesWeb />)
-    const zone = (await screen.findByText('Dossier concerné', { selector: '.rig-tcw__section' })).closest('.rig-tcw__zone')!
-
-    expect(zone.querySelector('table')).toBeNull()
-    const cartes = [...zone.querySelectorAll('.rig-tcw__corresp')]
-    expect(cartes).toHaveLength(1)
-    // Certificat de non-faillite : le n° de gestion reçu face a celui du dossier, en
-    // premiere ligne (c'est lui qui resout le dossier), puis SIREN et raison sociale.
-    const champs = [...cartes[0]!.querySelectorAll('.rig-tcw__comparaison > .rig-tcw__comp-champ:not(.rig-tcw__comp-tete)')]
-    expect(champs.map((c) => c.textContent)).toEqual(['N° de gestion', 'SIREN', 'Raison sociale', 'SIÈGE', 'Inscriptions'])
-    // Cette ligne le montre deja : l'entete ne garde que la pastille.
-    const tete = cartes[0]!.querySelectorAll('.rig-tcw__comp-tete')[2]!
-    expect(tete.querySelector('.rig-tcw__comp-code')).toBeNull()
-    expect(tete.textContent).toBe('DOSSIER RCS')
-    const gestion = champs[0]!
-    expect(gestion.nextElementSibling!.textContent).toBe('004176')
-    expect(gestion.nextElementSibling!.nextElementSibling!.querySelector('.rig-tcw__coche')).not.toBeNull()
-    expect(cartes[0]!.querySelectorAll('.rig-tcw__comparaison .rig-tcw__coche')).toHaveLength(3)
-    expect(cartes[0]!.querySelector('.rig-tcw__verdict')!.textContent).toBe('Aucun écart avec la commandeRetenir')
-    // Les textes de NeoRIG propres au dossier concerne restent : sa consigne en tete, l'invite au-dessus des cartes.
-    expect(zone.textContent).toContain('Résolution directe par le n° de gestion reçu')
-    expect(zone.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe('Sélectionnez le dossier concerné pour rattacher le certificat.')
-    expect(zone.querySelector('.rig-tcw__resume')!.textContent).toBe('1 ligne(s) · 1 PM · 0 NI')
-
-    expect(screen.queryByPlaceholderText('SIREN')).toBeNull()
-    fireEvent.click(screen.getByText('Chercher un autre dossier'))
-    await screen.findByPlaceholderText('SIREN')
-    expect(screen.queryByText('Tous les débiteurs')).toBeNull()
-
-    fireEvent.click(zone.querySelector('.rig-tcw__corresp .rig-tcw__verdict button')!)
-    expect(gestes).toEqual([['Basculer', 'RechercheRapprochementOuverte'], ['Retenir', '004176']])
-  })
-
-  it('certificat de non-faillite : un n° de gestion different porte « ≠ » et son ecart au verdict', async () => {
-    const ecart = 'N° de gestion reçu : 004176 ≠ 2026B01067'
-    const rapprochement = {
-      debiteur: false, faillite: true, aRetenue: false, deplie: false, traitee: false, retenue: null,
-      rechSiren: '', rechRaison: 'AMIENS BILLARDS', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '1 ligne(s) · 1 PM · 0 NI',
-      commandeSiren: '512 004 331', commandeRaison: 'SCI DU PARC', commandeGestion: '004176', rechercheOuverte: true,
-      entites: [{
-        cle: '2026B01067', nonInscrit: false, gestion: '2026B01067', designation: 'AMIENS BILLARDS', siren: '402 118 447',
-        type: 'PM', radie: false, retenue: false,
-        lignes: [{ nature: 'SIÈGE', adresse: '12 rue des Trois Cailloux, 80000 AMIENS', nbInscriptions: 14, distingue: false }], ecarts: [ecart],
-        nbAdresses: 2, nbInscriptions: 17, sirenConcorde: false, raisonConcorde: false, gestionConcorde: false, distinctions: [],
-      }],
-    }
-    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement } })
-    const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('2026B01067', { selector: '.rig-tcw__comp-mono' })
-    const gestion = [...container.querySelectorAll('.rig-tcw__comp-champ')].find((c) => c.textContent === 'N° de gestion')!
-    const dossier = gestion.nextElementSibling!.nextElementSibling!
-    expect(dossier.querySelector('.rig-tcw__difference')!.textContent).toBe('≠')
-    expect(dossier.querySelector('.rig-tcw__coche')).toBeNull()
-    expect(container.querySelector('.rig-tcw__verdict-ecarts')!.textContent).toBe(`≠ ${ecart}`)
-  })
-
-  it('plusieurs dossiers concordants : chaque carte met en avant ce qui la distingue des autres', async () => {
-    // Certificat de non-faillite TRANSNORD SA : deux dossiers sans ecart avec la
-    // commande, que seuls le n° de gestion et l'adresse departagent.
-    const carte = (cle: string, nature: string, adresse: string, nbInscriptions: number) => ({
-      cle, nonInscrit: false, gestion: cle, designation: 'TRANSNORD SA', siren: '334 771 018', type: 'PM',
-      radie: false, retenue: false, lignes: [{ nature, adresse, nbInscriptions, distingue: true }], ecarts: [],
-      nbAdresses: 1, nbInscriptions, sirenConcorde: true, raisonConcorde: true, gestionConcorde: null,
-      distinctions: ['gestion', 'adresse'],
-    })
-    const rapprochement = {
-      debiteur: false, faillite: true, aRetenue: false, deplie: false, traitee: false, retenue: null,
-      rechSiren: '334771018', rechRaison: 'TRANSNORD SA', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '2 ligne(s) · 2 PM · 0 NI',
-      commandeSiren: '334 771 018', commandeRaison: 'TRANSNORD SA', commandeGestion: '—', rechercheOuverte: false,
-      entites: [carte('004151', 'SIÈGE', 'ZI Nord, 80440 BOVES', 21),
-                carte('004155', 'ÉTABLISSEMENT', 'Quai de Somme, 80100 ABBEVILLE', 2)],
-    }
-    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement } })
-    const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('004155', { selector: '.rig-tcw__comp-mono > .rig-tcw__distingue' })
-    const cartes = [...container.querySelectorAll('.rig-tcw__corresp')]
-    expect(cartes).toHaveLength(2)
-
-    for (const [i, c] of cartes.entries()) {
-      // Ce qui departage est surligne (la valeur du dossier et son libelle) ; ce qui
-      // est commun (SIREN, raison sociale) ne l'est pas.
-      const surlignes = [...c.querySelectorAll('.rig-tcw__distingue')].map((s) => s.textContent)
-      expect(surlignes).toEqual(i === 0
-        ? ['N° de gestion', '004151', 'SIÈGE', 'ZI Nord, 80440 BOVES']
-        : ['N° de gestion', '004155', 'ÉTABLISSEMENT', 'Quai de Somme, 80100 ABBEVILLE'])
-      expect(c.querySelector('.rig-tcw__verdict')!.textContent)
-        .toBe('Aucun écart avec la commandeSe distingue par : n° de gestion, adresseRetenir')
-    }
-  })
-
-  it('un seul dossier, ou des dossiers en ecart : rien n\'est surligne', async () => {
-    const rapprochement = {
-      debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
-      rechSiren: '', rechRaison: '', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '1 ligne(s) · 1 PM · 0 NI',
-      commandeSiren: '402 118 447', commandeRaison: 'AMIENS BILLARDS', commandeGestion: '—', rechercheOuverte: false,
-      entites: [{
-        cle: '2026B01067', nonInscrit: false, gestion: '2026B01067', designation: 'AMIENS BILLARDS', siren: '402 118 447',
-        type: 'PM', radie: false, retenue: false,
-        lignes: [{ nature: 'SIÈGE', adresse: '12 rue des Trois Cailloux, 80000 AMIENS', nbInscriptions: 14, distingue: false }],
-        ecarts: [], nbAdresses: 2, nbInscriptions: 17, sirenConcorde: true, raisonConcorde: true, gestionConcorde: null,
-        distinctions: [],
-      }],
-    }
-    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement } })
-    const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('2026B01067', { selector: '.rig-tcw__comp-code' })
-    expect(container.querySelector('.rig-tcw__distingue')).toBeNull()
-    expect(container.querySelector('.rig-tcw__verdict')!.textContent).toBe('Aucun écart avec la commandeRetenir')
-  })
-
-  it('debiteur : le n° de gestion qui departage est surligne dans l\'entete de la carte', async () => {
-    const carte = (cle: string) => ({
-      cle, nonInscrit: false, gestion: cle, designation: 'TRANSNORD SA', siren: '334 771 018', type: 'PM',
-      radie: false, retenue: false, lignes: [{ nature: 'SIÈGE', adresse: 'ZI Nord, 80440 BOVES', nbInscriptions: 21, distingue: false }],
-      ecarts: [], nbAdresses: 1, nbInscriptions: 21, sirenConcorde: true, raisonConcorde: true, gestionConcorde: null,
-      distinctions: ['gestion'],
-    })
-    const rapprochement = {
-      debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
-      rechSiren: '', rechRaison: '', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '2 ligne(s) · 2 PM · 0 NI',
-      commandeSiren: '334 771 018', commandeRaison: 'TRANSNORD SA', commandeGestion: '—', rechercheOuverte: false,
-      entites: [carte('004151'), carte('004155')],
-    }
-    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement } })
-    const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('004155', { selector: '.rig-tcw__comp-code' })
-    const surlignes = [...container.querySelectorAll('.rig-tcw__distingue')].map((s) => s.textContent)
-    expect(surlignes).toEqual(['004151', '004155'])
-    expect(container.querySelector('.rig-tcw__comp-code.rig-tcw__distingue')).not.toBeNull()
-    expect(container.querySelector('.rig-tcw__verdict')!.textContent)
-      .toBe('Aucun écart avec la commandeSe distingue par : n° de gestionRetenir')
+    // La cause de l'automate en tete du panneau : elle porte ce pourquoi, a la place de la consigne que le pied repete, et la zone ne le redit pas.
+    cleanup()
+    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, raison: 'Aucun débiteur trouvé', consigne: 'Retenez le débiteur dans le rapprochement.' } }, (v) => v)
+    const avecCause = render(<EcranCommandesWeb />).container
+    await waitFor(() => expect(avecCause.querySelector('.rig-tcw__raison-tete')?.textContent).toBe(`Aucun débiteur trouvé — ${rapprochement.pourquoi}`))
+    expect(avecCause.querySelector('.rig-tcw__face-pourquoi')).toBeNull()
   })
 
   it('un message se ferme par sa croix ; sa severite donne sa classe', async () => {

@@ -51,7 +51,7 @@
 // et les regles de l'ancien @code vivent dans Pont/EcranCommandesWeb.cs
 // (SessionCommandesWeb) ; cet ecran affiche la vue et remonte chaque geste.
 
-import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler } from '../pont'
 import { EcranVisible } from '../plan/visibilite'
@@ -61,6 +61,7 @@ import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEdition
 import { toucheDeRecherche } from '../plan/clavier'
 import { EditionsDossier } from '../plan/Editions'
 import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
+import { FaceAFace, FaceType, type FaceCw, type PropositionCw } from './commandesWeb/FaceAFace'
 import { Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
 
 export interface OptionCw { valeur: string; libelle: string }
@@ -146,8 +147,15 @@ export interface RapprochementCw {
   commandeRaison: string
   /** Seul le certificat de non-faillite (faillite) montre et compare le n° de gestion. */
   commandeGestion: string
-  /** Les champs de recherche du debiteur sont montres. */
+  /** Les champs de recherche sont montres (le lien « Chercher un autre dossier »). */
   rechercheOuverte: boolean
+  /** Le dossier mis face a la commande ; null quand rien ne lui ressemble (commandesWeb/FaceAFace.tsx). */
+  face: FaceCw | null
+  /** Les dossiers du champ, le plus vraisemblable d'abord, pour ce que l'agent y a tape (texteDossier ; vide : pour la commande). */
+  propositions: PropositionCw[]
+  texteDossier: string
+  /** Pourquoi l'automate n'a pas valide cette commande, en clair ; null quand rien ne bloque ici. */
+  pourquoi: string | null
 }
 export interface ItemTypeCw { regroupement: boolean; code: string; libelle: string; enfant: boolean; coche: boolean }
 /** nonReconnus : les types recus sans case (« Types reçus sans case correspondante : … »), nul sinon. */
@@ -162,6 +170,9 @@ export interface NonOppositionCw {
   controle: ControleCw | null
   /** Pourquoi le controle n'est pas montre : aucun type coche, ou en base (Pont/EcranCommandesWeb.cs, SansControle). */
   sansControle?: string | null
+  /** Le code produit recu (« CNO-RC ») et le type qu'il nomme ; vide et null quand la commande n'en dit rien. */
+  produit: string
+  typeProbable: string | null
 }
 export interface CertificatCw { valeur: string; libelle: string; quantite: number; actif: boolean; bloque: boolean; motif: string | null }
 export interface CertificatsCw { dateTravail: string; lignes: CertificatCw[]; basculeFaillite: boolean; certificatDeFaillite: boolean }
@@ -288,116 +299,18 @@ function Documents({ documents, titreLigne, colonneOrigine = 'Origine de la règ
   )
 }
 
-const Coche = () => (
-  <svg className="rig-tcw__coche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-)
-
-/** Coche si la commande et le dossier disent la meme chose, « ≠ » sinon, rien sans comparaison. */
-function Concorde({ ok }: { ok: boolean | null }) {
-  if (ok === null) return null
-  return ok ? <Coche /> : <span className="rig-tcw__difference" title="Ne correspond pas à la commande">≠</span>
-}
-
-/** Surligne une valeur qui departage le dossier des autres dossiers trouves ; sinon le texte nu. */
-function MisEnAvant({ si, children }: { si: boolean; children: string }) {
-  return si ? <span className="rig-tcw__distingue">{children}</span> : <>{children}</>
-}
-
-/** Les cles de EntiteCw.distinctions, nommees dans le verdict. */
-const NomDistinction: Record<string, string> = {
-  gestion: 'n° de gestion', siren: 'SIREN', raison: 'raison sociale', adresse: 'adresse',
-}
-
-/**
- * La « Correspondance » du rapprochement (/draft du 19/11/2026, proposition 5),
- * pour le debiteur comme pour le dossier concerne (non-opposition, faillite) : la
- * commande et le dossier trouve cote a cote, champ par champ, puis le verdict
- * et « Retenir ». Une carte par dossier trouve ; le double-clic retient, comme
- * dans le tableau d'avant.
- */
-function Correspondance({ r, e, geste }: { r: RapprochementCw; e: EntiteCw; geste: Geste }) {
-  // Ce qui departage ce dossier des autres dossiers concordants : son libelle et
-  // sa valeur sont surlignes, et le verdict le nomme.
-  const distingue = (cle: string) => e.distinctions.includes(cle) ? 'rig-tcw__distingue' : ''
-  const gestion = e.gestion.length > 0 ? e.gestion : '—'
-  return (
-    <div className={`rig-tcw__corresp ${e.retenue ? 'rig-tcw__corresp--retenue' : ''}`}
-         onDoubleClick={() => geste('Retenir', e.cle)}>
-      <div className="rig-tcw__comparaison">
-        <span className="rig-tcw__comp-tete"></span>
-        <span className="rig-tcw__comp-tete rig-tcw__comp-champ">Commande</span>
-        <span className="rig-tcw__comp-tete">
-          <span className="rig-tcw__pastille rig-tcw__pastille--accent">{e.nonInscrit ? 'NON-INSCRIT' : 'DOSSIER RCS'}</span>
-          {/* Le certificat de non-faillite montre le n° dans sa ligne « N° de gestion » : pas deux fois. */}
-          {!r.faillite && <span className={`rig-tcw__comp-code ${distingue('gestion')}`}>{e.gestion.length > 0 ? e.gestion : 'NI'}</span>}
-          {e.radie && <span className="rig-tcw__pastille rig-tcw__pastille--radie">RADIÉ</span>}
-          {e.retenue && <span className="rig-tcw__pastille rig-tcw__pastille--retenue">RETENUE</span>}
-        </span>
-        {/* Le certificat de non-faillite resout son dossier par le n° de gestion
-            reçu : il ouvre la comparaison (et quitte l'entete ci-dessus). */}
-        {r.faillite && (
-          <>
-            <span className={`rig-tcw__comp-champ ${distingue('gestion')}`}>N° de gestion</span>
-            <span className="rig-tcw__comp-mono">{r.commandeGestion}</span>
-            <span className="rig-tcw__comp-mono">
-              <Concorde ok={e.gestionConcorde} /><MisEnAvant si={distingue('gestion') !== ''}>{gestion}</MisEnAvant>
-            </span>
-          </>
-        )}
-        <span className={`rig-tcw__comp-champ ${distingue('siren')}`}>SIREN</span>
-        <span className="rig-tcw__comp-mono">{r.commandeSiren}</span>
-        <span className="rig-tcw__comp-mono">
-          <Concorde ok={e.sirenConcorde} /><MisEnAvant si={distingue('siren') !== ''}>{e.siren.length > 0 ? e.siren : '—'}</MisEnAvant>
-        </span>
-        <span className={`rig-tcw__comp-champ ${distingue('raison')}`}>Raison sociale</span>
-        <span>{r.commandeRaison}</span>
-        <span><Concorde ok={e.raisonConcorde} /><b className={distingue('raison') || undefined}>{e.designation}</b></span>
-        {e.lignes.map((l, i) => (
-          <Fragment key={i}>
-            <span className={`rig-tcw__comp-champ ${l.distingue ? 'rig-tcw__distingue' : ''}`}>{l.nature}</span>
-            <span className="rig-tcw__discret">—</span>
-            <span><MisEnAvant si={l.distingue}>{l.adresse}</MisEnAvant><span className="rig-tcw__discret">· {l.nbInscriptions} ins.</span></span>
-          </Fragment>
-        ))}
-        <span className="rig-tcw__comp-champ">Inscriptions</span>
-        <span className="rig-tcw__discret">—</span>
-        <span><b className="rig-tcw__comp-mono">{e.nbInscriptions}</b><span className="rig-tcw__discret">· {e.type} · {e.nbAdresses} adresse(s)</span></span>
-      </div>
-      <div className={`rig-tcw__ligne-statut rig-tcw__ligne-statut--${e.ecarts.length === 0 ? 'ok' : 'attente'} rig-tcw__verdict`}>
-        {e.ecarts.length === 0 ? (
-          <>
-            <Coche /><span>Aucun écart avec la commande</span>
-            {e.distinctions.length > 0 && (
-              <span className="rig-tcw__verdict-distinctions">
-                Se distingue par : {e.distinctions.map((d) => NomDistinction[d] ?? d).join(', ')}
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="rig-tcw__verdict-ecarts" title="Voir ce qui ne correspond pas à la commande">
-            {e.ecarts.map((ecart, i) => <span key={i}>≠ {ecart}</span>)}
-          </span>
-        )}
-        {!e.retenue && (
-          <button className="rig-bouton rig-tcw__bouton rig-tcw__retenir" onClick={() => geste('Retenir', e.cle)}>Retenir</button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function ZoneRapprochement({ r, geste }: { r: RapprochementCw; geste: Geste }) {
+/** `dite` : la raison de l'automate est deja en tete du panneau, la zone ne la repete pas. */
+function ZoneRapprochement({ r, dite, geste }: { r: RapprochementCw; dite: boolean; geste: Geste }) {
   const resume = r.aRetenue && !r.deplie
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
-  // La recherche se replie derriere ce lien tant que des dossiers sont a
-  // comparer ; sans dossier ou avec un message, elle reste ouverte (le C# la force).
-  const lienRecherche = !resume && r.entites.length > 0 && r.message === null
+  // La recherche par criteres (SIREN, elements du nom, tous les debiteurs) se replie derriere ce lien : le champ du dossier cherche deja.
+  const lienRecherche = !resume
   const lienDossier = r.aRetenue && !r.traitee
   return (
     <section className="rig-tcw__zone">
       <div className="rig-tcw__zone-tete">
         <span className="rig-tcw__section">{r.debiteur ? 'Débiteur — rapprochement' : 'Dossier concerné'}</span>
-        {!r.debiteur && !resume && (
+        {!r.debiteur && !resume && r.pourquoi === null && (
           <span className="rig-tcw__discret">{r.faillite
             ? 'Résolution directe par le n° de gestion reçu : aucune recherche à faire dans le cas nominal.'
             : 'Un seul dossier attendu. Si la recherche ne ramène rien, la création du non-inscrit se fait dans RIG V2.'}</span>
@@ -447,19 +360,12 @@ function ZoneRapprochement({ r, geste }: { r: RapprochementCw; geste: Geste }) {
               </>
             )}
           </div>}
-          {r.message !== null ? (
+          {r.pourquoi !== null && !dite && <p className="rig-tcw__face-pourquoi">{r.pourquoi}</p>}
+          {r.message !== null && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
             <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info">{r.message}</div>
-          ) : !r.debiteur && !r.aRetenue && r.entites.length > 0 ? (
-            <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info">{r.entites.length === 1
-              ? 'Sélectionnez le dossier concerné pour rattacher le certificat.'
-              : 'Plusieurs entités répondent alors qu\'un seul dossier est attendu : désignez la bonne.'}</div>
-          ) : null}
-          {r.entites.length > 0 && (
-            <>
-              {r.entites.map((e) => <Correspondance key={e.cle} r={r} e={e} geste={geste} />)}
-              <div className="rig-tcw__resume">{r.resumeRapprochement}</div>
-            </>
           )}
+          <FaceAFace r={r} geste={geste} />
+          {r.rechercheOuverte && r.entites.length > 0 && <div className="rig-tcw__resume">{r.resumeRapprochement}</div>}
         </>
       )}
     </section>
@@ -508,6 +414,7 @@ function ZoneNonOpposition({ n, geste }: { n: NonOppositionCw; geste: Geste }) {
     <>
       <section className="rig-tcw__zone">
         <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Type de certificat de non-opposition</span></div>
+        <FaceType n={n} geste={geste} />
         <div className="rig-tcw__discret">Coché d'après le sous-type reçu dans le flux ; les autres s'ajoutent à la main. CNO-IP reste affiché mais non sélectionnable : il relève du processus IP suivi.</div>
         {n.sousTypes.map((st) => (
           <label key={st.valeur} className={`rig-tcw__case ${st.inerte ? 'rig-tcw__case--inerte' : ''}`}>
@@ -614,6 +521,9 @@ function Suivant({ suivante, geste }: { suivante: LigneCw | null; geste: Geste }
 function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivante: LigneCw | null; geste: Geste; sortant?: boolean }) {
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
   const pied = p.pied
+  // Le rapprochement sait POURQUOI (« le SIREN … n'est dans aucun dossier du greffe ») : il le dit en tete, a la place de la consigne que le
+  // pied repete deja.
+  const suite = p.rapprochement?.pourquoi ?? p.consigne
   const [dossier, choix, edition] = p.etapes
   return (
     <section className="rig-tcw__panneau" aria-label={p.titre} inert={sortant}>
@@ -661,7 +571,7 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
         {/* La raison en tete : ce que l'automate a dit de cette commande a traiter (lot 2 du plan de l'automate). */}
         {p.raison && (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">
-            <b>{p.raison}</b>{p.consigne && <span className="rig-tcw__consigne"> — {p.consigne}</span>}
+            <b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}
           </div>
         )}
         {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
@@ -735,7 +645,7 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
             {pied && dossier && choix && edition && (
               <div className="rig-tcw__escalier">
                 <Marche e={dossier}>
-                  {p.rapprochement && <ZoneRapprochement r={p.rapprochement} geste={geste} />}
+                  {p.rapprochement && <ZoneRapprochement r={p.rapprochement} dite={!!p.raison} geste={geste} />}
                 </Marche>
                 <Marche e={choix}>
                   {choix.faite && !p.choixDeplie ? (

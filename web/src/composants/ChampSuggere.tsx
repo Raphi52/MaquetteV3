@@ -18,11 +18,12 @@
 // fix-ok: remplace le <datalist> natif des editions, pas un correctif ; le menu en est extrait (MenuRecherche), pas un correctif.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
+import type { FocusEvent, KeyboardEvent, RefObject } from 'react'
 import { Saisie } from '../session'
 import type { ProprietesSaisie } from '../session'
 import { contient, Libelle, MenuRecherche, phraseDabord, plat } from './MenuRecherche'
 import type { EntreeMenu } from './MenuRecherche'
+import { usePlaceListe } from './placeListe'
 
 const pareil = (a: string, b: string) => plat(a.trim()) === plat(b.trim())
 
@@ -48,9 +49,6 @@ ${e.valeur}`, valeur: e.valeur, detail: e.detail,
     ...(e.ecart ? { inactive: true, alerte: e.ecart } : dejaDansLaListe ? { marque: 'Dans la liste' } : {}),
   }
 }
-
-/** La hauteur maximale de la liste, en pixels. */
-const HAUTEUR_MAX = 264
 
 /** Une liste ouverte : ce qui la filtre (vide : tout), et la valeur du champ, cochee dans la liste. */
 interface Ouverture { filtre: string, courante: string }
@@ -86,9 +84,6 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
   const [ouverture, poserOuverture] = useState<Ouverture | null>(null)
   const [enMenu, poserEnMenu] = useState(false)
   const [active, poserActive] = useState(-1)
-  const [place, poserPlace] = useState<CSSProperties>({})
-  // Le cote ou la liste s'est ouverte, que son menu reprend (« la popup doit etre du meme cote », 05/12/2026).
-  const listeDessous = useRef(true)
   const menu = catalogue !== undefined && catalogue.entrees.length > 0 ? catalogue : null
   const inerte = saisie.readOnly === true || saisie.disabled === true || (suggestions.length === 0 && menu === null)
   const ouvert = ouverture !== null && !inerte
@@ -100,6 +95,9 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
   const listeOuverte = !menuOuvert && nombre > 0
   const ouverte = menuOuvert || listeOuverte
   const idOption = (i: number) => `${id}-${i}`
+  // La place de la liste ; et le cote ou elle s'est ouverte, que son menu (MenuRecherche) reprend (« la popup doit etre du meme cote »,
+  // 05/12/2026).
+  const { place, dessous: listeDessous } = usePlaceListe({ ouverte: listeOuverte, voulue: nombre * 32 + 10, cadre: () => ancre?.current ?? champ.current, liste })
 
   // Toutes les valeurs, celle du champ cochee et choisie (clic dans le champ, fleches).
   const ouvrirTout = (el: HTMLInputElement, sinon: number) => {
@@ -142,31 +140,6 @@ export function ChampSuggere({ suggestions, ancre, catalogue, changer, onKeyDown
     const vers = e.relatedTarget as Node | null
     return vers !== null && (vers === champ.current || liste.current?.contains(vers) === true)
   }
-
-  // La place de la liste, recalculee quand elle s'ouvre, change de taille, ou que la page defile dessous. Elle se met dessous si
-  // elle y tient (ou s'il y a plus de place) ; son menu (MenuRecherche) reprend ce cote.
-  useLayoutEffect(() => {
-    if (!listeOuverte) return
-    const caler = () => {
-      const cadre = ancre?.current ?? champ.current
-      if (!cadre) return
-      const r = cadre.getBoundingClientRect()
-      const dessous = window.innerHeight - r.bottom - 8
-      const dessus = r.top - 8
-      const enBas = dessous >= Math.min(HAUTEUR_MAX, nombre * 32 + 10) || dessous >= dessus
-      listeDessous.current = enBas
-      poserPlace({
-        left: r.left, minWidth: r.width, maxWidth: Math.max(r.width, window.innerWidth - r.left - 8),
-        ...(enBas ? { top: r.bottom + 4, maxHeight: Math.min(HAUTEUR_MAX, dessous) }
-                  : { bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(HAUTEUR_MAX, dessus) }),
-      })
-    }
-    caler()
-    const surDefile = (e: Event) => { if (!liste.current?.contains(e.target as Node)) caler() }
-    window.addEventListener('scroll', surDefile, true)
-    window.addEventListener('resize', caler)
-    return () => { window.removeEventListener('scroll', surDefile, true); window.removeEventListener('resize', caler) }
-  }, [listeOuverte, nombre, ancre])
 
   // La ligne choisie au clavier reste visible dans une longue liste.
   useLayoutEffect(() => {

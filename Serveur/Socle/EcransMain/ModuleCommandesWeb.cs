@@ -31,6 +31,11 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
                 ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, ct)))
                 : Task.FromResult(Results.Json(new { motif = $"Tableau inconnu : « {recherche.Tableau} »." }, statusCode: StatusCodes.Status400BadRequest)))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        // Les dossiers les plus vraisemblables d'une commande que l'automate n'a pas rattachée, et ceux que l'agent cherche dans son champ
+        // (PropositionsCommandesWeb.cs) : lus, jamais retenus d'office.
+        routes.MapPost(RoutesCommandesWeb.Propositions, (string greffe, RecherchePropositions recherche, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await PropositionsCommandesWeb.LireAsync(cn, recherche, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
                               EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),

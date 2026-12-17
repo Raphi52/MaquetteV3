@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
@@ -74,6 +75,7 @@ public static class LectureEntreprisesRequi
           AND (@codePostal = '' OR a.CodePostal LIKE @codePostal + '%')
           AND (@ville = '' OR a.Localite LIKE '%' + @ville + '%')
           AND (@radies = 1 OR s.DateRadiation IS NULL)
+          AND (@ids IS NULL OR s.Id IN (SELECT CAST(j.value AS int) FROM OPENJSON(@ids) AS j))
         ORDER BY {Nom}, s.NumeroGestion
         """;
 
@@ -85,6 +87,22 @@ public static class LectureEntreprisesRequi
         if (T(r.RaisonSociale).Length == 0 && siren.Length == 0 && T(r.NumVoie).Length == 0 && T(r.Adresse).Length == 0
             && T(r.CodePostal).Length == 0 && T(r.Ville).Length == 0)
             return new EntreprisesLues([], 0);
+        return await LireAsync(baseGreffe, r, null, ct);
+    }
+
+    /// <summary>Les dossiers d'identifiants <paramref name="ids"/>, dans leur ordre, lus comme ceux de la recherche
+    /// (PropositionsCommandesWeb.cs les a choisis).</summary>
+    internal static async Task<EntrepriseLue[]> LireParIdsAsync(SqlConnection baseGreffe, IReadOnlyList<int> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var lus = await LireAsync(baseGreffe, new RechercheEntreprises("", "", "", "", "", "", InclureRadies: true, LimiteMin), ids, ct);
+        return [.. ids.Select(id => lus.Lignes.FirstOrDefault(l => l.Id == id)).OfType<EntrepriseLue>()];
+    }
+
+    private static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RechercheEntreprises r, IReadOnlyList<int>? ids, CancellationToken ct)
+    {
+        string T(string? s) => (s ?? "").Trim();
+        var siren = T(r.Siren).Replace(" ", "");
         var lignes = new List<EntrepriseLue>();
         var total = 0;
         await using var lu = await LectureV2.LireAsync(baseGreffe, Requete, ct,
@@ -95,7 +113,8 @@ public static class LectureEntreprisesRequi
             new SqlParameter("@adresse", SqlDbType.VarChar, 70) { Value = T(r.Adresse) },
             new SqlParameter("@codePostal", SqlDbType.VarChar, 10) { Value = T(r.CodePostal) },
             new SqlParameter("@ville", SqlDbType.VarChar, 70) { Value = T(r.Ville) },
-            new SqlParameter("@radies", SqlDbType.Bit) { Value = r.InclureRadies });
+            new SqlParameter("@radies", SqlDbType.Bit) { Value = r.InclureRadies },
+            new SqlParameter("@ids", SqlDbType.NVarChar, -1) { Value = ids is null ? DBNull.Value : JsonSerializer.Serialize(ids) });
         while (await lu.ReadAsync(ct))
         {
             total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);

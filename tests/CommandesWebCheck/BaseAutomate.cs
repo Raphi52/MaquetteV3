@@ -480,6 +480,67 @@ internal static class BancAutomate
             Exiger(ouverte.Panneau is { Raison: "Plusieurs débiteurs possibles", Consigne: debiteur, Pied: not null },
                 $"accueil : le detail d'une ratee porte en tete sa cause puis la consigne de l'escalier, avec Valider en pied "
                 + $"({ouverte.Panneau?.Raison} — {ouverte.Panneau?.Consigne})");
+            // LE FACE-A-FACE et LE CHAMP DU DOSSIER (demande du 17/12/2026, Pont/EcranCommandesWebPropositions.cs), par le pont et le vrai
+            // serveur. L'entree qui ferait echouer : une commande sans dossier trouve reste sans rien a comparer, ou un homonyme au SIREN
+            // different est annonce « Le plus probable ».
+            static string Dites(RapprochementCw? r) => r is null ? "sans rapprochement" : $"« {r.Pourquoi} » face {r.Face?.Dossier.Cle} {r.Face?.LienSiren}/{r.Face?.LienRaison} ["
+                + string.Join(" ; ", r.Propositions.Select(p => $"{p.Cle} {p.Ressemblance} {p.Marque} {string.Join(",", p.Indices.Select(i => i.Texte))}")) + $"] {r.Message}";
+            var gamma = ouverte.Panneau?.Rapprochement;
+            Exiger(gamma is { Face: { LienSiren: "absent", LienRaison: "proche" }, Propositions: [{ Marque: "Le plus probable" }, { Marque: null }] }
+                   && gamma.Propositions[0].Cle == gamma.Face.Dossier.Cle && gamma.Pourquoi == "L'automate n'a pas validé : 2 dossiers répondent, un seul est attendu : c'est à vous de choisir.",
+                $"propositions : plusieurs dossiers, le plus vraisemblable d'abord et deja face a la commande ({Dites(gamma)})");
+            var inconnue = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Choisir", V(3190402))).Panneau?.Rapprochement;
+            Exiger(inconnue is { Face: null, Propositions: [], RechercheOuverte: false } && inconnue.Pourquoi!.StartsWith("L'automate n'a pas validé : le SIREN 419 999 999 ", StringComparison.Ordinal)
+                   && inconnue.Pourquoi.EndsWith("et aucun dossier ne s'appelle « PERSONNE INCONNUE ».", StringComparison.Ordinal),
+                $"propositions : rien ne ressemble, rien n'est propose, et l'ecran dit pourquoi ({Dites(inconnue)})");
+            var tapee = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("delta"))).Panneau?.Rapprochement;
+            var parNumero = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("419 000 005"))).Panneau?.Rapprochement;
+            var parVille = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("gamma parad"))).Panneau?.Rapprochement;
+            Exiger(tapee is { TexteDossier: "delta", Face: null, Propositions: [{ Cle: "D3190005", Marque: null, Niveau: "À vérifier" }] }
+                   && parNumero?.Propositions is [{ Cle: "D3190005" }] && parVille?.Propositions.Length == 2,
+                $"propositions : l'agent tape un nom, un SIREN ou un nom et une ville, tout le greffe repond ({Dites(tapee)} / {Dites(parNumero)} / {Dites(parVille)})");
+            // Une ville qui porte le mot tape ne passe pas devant un NOM qui le porte (« fontaine » : 279 dossiers a Fontaine sur la copie de dev).
+            await Sql("UPDATE rec.Adresse SET Localite = 'DELTAVILLE' WHERE Id = 3190801");
+            var nomAvantVille = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("delta"))).Panneau?.Rapprochement;
+            await Sql("UPDATE rec.Adresse SET Localite = 'PARADOU' WHERE Id = 3190801");
+            Exiger(nomAvantVille?.Propositions is [{ Cle: "D3190005" }, { Cle: "D3190001" }], $"propositions : le nom passe avant la ville ({Dites(nomAvantVille)})");
+            var comparee = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Comparer", V("D3190005"))).Panneau?.Rapprochement;
+            Exiger(comparee is { ARetenue: false, TexteDossier: "", Face: { Dossier.Cle: "D3190005", LienSiren: "different", Conseil: "SIREN différent : sans doute une autre société." } },
+                $"propositions : le dossier pris dans le champ passe face a la commande, RIEN n'est retenu ({Dites(comparee)})");
+            var prise = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Retenir", V("D3190005"))).Panneau?.Rapprochement;
+            Exiger(prise is { ARetenue: true, Retenue.Code: "2022B19005" }, $"propositions : « Retenir » rattache le dossier propose ({prise?.Retenue?.Code})");
+            // Une faute de frappe : deux chiffres du SIREN inverses, le nom mal ecrit. La recherche du rapprochement ne trouve rien.
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = '419000010', CMDWB_DENOMINATION = 'ALFA AUTOMAT' WHERE CMDWB_ID_CMDWB = 3190402");
+            var fautive = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+            var frappe = (await EcranCommandesWeb.AgirAsync(client, Greffe, fautive.Session, "Choisir", V(3190402))).Panneau?.Rapprochement;
+            EcranCommandesWeb.Fermer(fautive.Session);
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = '419999999', CMDWB_DENOMINATION = 'PERSONNE INCONNUE' WHERE CMDWB_ID_CMDWB = 3190402");
+            Exiger(frappe is { Entites: [], Face: { Dossier.Cle: "D3190001", LienSiren: "proche", LienRaison: "proche" }, Propositions: [{ Marque: "Le plus probable", Cle: "D3190001" } p0, ..] }
+                   && p0.Indices[0] is { Texte: "SIREN à deux chiffres inversés", Sorte: "proche" },
+                $"propositions : une faute de frappe dans le SIREN et le nom retrouve son dossier, la raison dite ({Dites(frappe)})");
+            // Le code produit recu nomme le type de non-opposition (3190404 : la commande de type CNO du jeu).
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_TYPE_PRODUIT = 'CNO-RC' WHERE CMDWB_ID_CMDWB = 3190404");
+            var cno = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+            var typeCno = (await EcranCommandesWeb.AgirAsync(client, Greffe, cno.Session, "Choisir", V(3190404))).Panneau;
+            EcranCommandesWeb.Fermer(cno.Session);
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_TYPE_PRODUIT = 'CNO-IP' WHERE CMDWB_ID_CMDWB = 3190404");
+            var ip = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+            var pourquoiIp = (await EcranCommandesWeb.AgirAsync(client, Greffe, ip.Session, "Choisir", V(3190404))).Panneau?.Rapprochement?.Pourquoi;
+            EcranCommandesWeb.Fermer(ip.Session);
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_TYPE_PRODUIT = 'ET-CP' WHERE CMDWB_ID_CMDWB = 3190404");
+            Exiger(pourquoiIp?.EndsWith("la commande demande un CNO-IP : ce certificat relève du processus IP suivi, il ne se délivre pas ici.", StringComparison.Ordinal) == true,
+                $"propositions : un CNO-IP ne se délivre pas ici, l'ecran le dit au lieu d'envoyer choisir un type (« {pourquoiIp} »)");
+            // Deux noms voisins, aucun au SIREN recu (« MIG » sur la copie de dev) : l'ecran ne fait pas choisir entre deux autres societes.
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = '387596729' WHERE CMDWB_ID_CMDWB = 3190403");
+            var voisins = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+            var pourquoiVoisins = (await EcranCommandesWeb.AgirAsync(client, Greffe, voisins.Session, "Choisir", V(3190403))).Panneau?.Rapprochement?.Pourquoi;
+            EcranCommandesWeb.Fermer(voisins.Session);
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = NULL WHERE CMDWB_ID_CMDWB = 3190403");
+            Exiger(pourquoiVoisins?.Contains("aucun n'a le SIREN 387 596 729", StringComparison.Ordinal) == true,
+                $"propositions : des noms voisins sans le bon SIREN ne se choisissent pas (« {pourquoiVoisins} »)");
+            Exiger(typeCno is { NonOpposition: { Produit: "CNO-RC", TypeProbable: "ReductionCapital" } n, Rapprochement.Pourquoi: { } manque } && n.SousTypes.All(t => !t.Coche)
+                   && manque == "L'automate n'a pas validé : le dossier est trouvé, il manque le type de certificat : voyez l'étape suivante.",
+                $"propositions : CNO-RC propose « Réduction de capital » sans le cocher ({typeCno?.NonOpposition?.Produit} {typeCno?.NonOpposition?.TypeProbable} « {typeCno?.Rapprochement?.Pourquoi} »)");
             var validees = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirOnglet", V("Validee"));
             Exiger(validees.Lignes.SingleOrDefault(l => l.Id == 3190401)?.ValideePar == SessionCommandesWeb.Automate
                    && validees.Lignes.SingleOrDefault(l => l.Id == 3190409)?.ValideePar == "Agent BANC"

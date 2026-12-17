@@ -121,6 +121,12 @@ public static partial class EcranCommandesWeb
         }
         if (branche && s.PrendreRechercheDemandee() is { } cherche)
             s.PoserRapprochement(await RechercherAsync(serveur!, greffe!, cherche.Siren, cherche.Raison));
+        // Les dossiers proches (aucun trouve), ou ceux que l'agent tape dans le champ : une frappe deja suivie d'une autre ne se cherche pas.
+        if (branche && s.PrendrePropositionsDemandees() is { } proposees && (proposees.Texte.Length == 0 || Volatile.Read(ref s.GestesEnAttente) == 0))
+        {
+            var (entites, panne) = await ProposerAsync(serveur!, greffe!, proposees);
+            s.PoserPropositions(proposees, entites, panne);
+        }
         s.SuivreGuichet();
         return s.Vue(session);
     }
@@ -422,7 +428,7 @@ public sealed partial class SessionCommandesWeb
     {
         if (!EnBase) return TraitementCommandes.Entite(cle);
         if (string.IsNullOrEmpty(cle)) return null;
-        return Resultat.Entites.FirstOrDefault(e => e.Cle == cle) ?? Retenues.GetValueOrDefault(cle);
+        return Resultat.Entites.FirstOrDefault(e => e.Cle == cle) ?? Proposes.GetValueOrDefault(cle) ?? Retenues.GetValueOrDefault(cle);
     }
 
     /// <summary>Les comptes de toute la base aux criteres lus (LectureCommandesWeb.LireTableauAsync) ; null sans eux.</summary>
@@ -533,7 +539,11 @@ public sealed partial class SessionCommandesWeb
     }
 
     /// <summary>Le rapprochement lu en base pour la commande ouverte.</summary>
-    internal void PoserRapprochement(ResultatRapprochement r) => Resultat = r;
+    internal void PoserRapprochement(ResultatRapprochement r)
+    {
+        Resultat = r;
+        ChercherProches();
+    }
 
     /// <summary>Le geste du serveur quand <paramref name="geste"/> met en attente la commande ouverte d'une session lue en base ;
     /// null pour tout autre geste (il se joue sur la session).</summary>
@@ -770,6 +780,7 @@ public sealed partial class SessionCommandesWeb
         AdresseLivraison = c.Livraison ?? [],
         ReferenceClient = c.ReferenceClient,
         NumeroGestion = c.NumeroGestion,
+        TypeProduit = c.TypeProduit,
         NumeroAffaire = c.NumeroAffaire,
         Email = c.Email,
         DateTraitement = c.DateTraitement,
