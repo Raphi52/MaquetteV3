@@ -547,7 +547,7 @@ describe('EcranCommandesWeb', () => {
     // (Pont/EcranCommandesWebEditions.cs, case "imp") ; le Courriel de la premiere ligne s'eteint par le geste « Edition ».
     expect(within(editions).queryAllByRole('switch', { name: 'Coffre-fort pour CABINET MARTIN' })).toEqual([])
     expect([...editions.querySelectorAll('.rig-editions__repli')].map((r) => r.getAttribute('aria-label'))).toEqual(['Coffre-fort', 'Tribunal digital'])
-    expect(within(editions).queryByRole('radiogroup')).toBeNull()
+    expect(within(editions).getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label'))).toEqual(['Ranger les éditions par'])
     const courriel = within(editions).getAllByRole('switch', { name: 'Courriel pour CABINET MARTIN' })
     expect(courriel.map((c) => c.getAttribute('aria-checked'))).toEqual(['true'])
     fireEvent.click(courriel[0]!)

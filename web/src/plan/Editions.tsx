@@ -54,6 +54,10 @@
 // LES « + » A DROITE ET LE SEPARATEUR (demandes du 10/12/2026, conv-2446, plan-b3a40c25 lot 4) : les colonnes repliees passent
 // apres les ouvertes, juste avant la corbeille ; entre deux colonnes ouvertes de l'en-tete, un separateur (PoigneeColonne) donne a
 // celle de gauche ce qu'il prend a sa voisine. Ces largeurs valent par canal tant que le panneau est monte, sans passer par le C#.
+// DOCUMENTS OU DESTINATAIRES (demande du 17/12/2026, conv-2682 : « dans la partie de gauche il me faut pouvoir choisir entre document
+// et destinataire et que ca switch le bloc de mode ») : en tete de la liste de gauche, deux choix (RANGEMENTS). Par document, rien ne
+// change ; par destinataire, la liste porte les destinataires (nom, qualite, nombre de documents, canaux, « à régler ») et le tableau
+// les documents de celui qu'on choisit, memes cases et memes gestes ; sous le tableau, « Ajouter un document » les lui propose.
 
 import { Fragment, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
@@ -118,12 +122,44 @@ export const CANAUX: readonly Canal[] = [
     icone: icone(<><path d="M3.5 9.5h17L12 4z"></path><path d="M6 10v7M10 10v7M14 10v7M18 10v7M3.5 19.5h17"></path></>) },
 ]
 
-/** Une colonne que le separateur de l'en-tete regle : le destinataire, ou un canal ouvert. */
-type CleColonne = 'dest' | CodeCanal
+/** Ce que la liste de gauche range : les documents (au depart) ou les destinataires ; le tableau montre l'autre, ligne a ligne. */
+type Rangement = 'document' | 'destinataire'
+/** Ce qui change d'un rangement a l'autre. */
+interface MotsRangement {
+  /** Le choix en tete de la liste, et le nom de celle-ci. */
+  nom: string
+  /** Ce que chaque entree de la liste compte : ses lignes qui partiront. */
+  compte: (n: number) => string
+  /** Ce qui range une ligne du tableau du C# dans la liste, et ce que sa premiere colonne montre. */
+  entree: (e: LigneEdition) => string
+  ligne: (e: LigneEdition) => string
+  /** La premiere colonne : sa cle (sa largeur), et son article pour les infobulles (« ce document »). */
+  colonne: 'dest' | 'doc'
+  ce: string
+  /** L'infobulle des cases d'une ligne retiree, inertes jusqu'a « Retablir ». */
+  retiree: string
+}
+const RANGEMENTS: Record<Rangement, MotsRangement> = {
+  document: {
+    nom: 'Documents', compte: (n) => nombreDestinataires(n), entree: (e) => e.nomDocument, ligne: (e) => e.destinataire,
+    colonne: 'dest', ce: 'ce destinataire', retiree: 'Destinataire retiré : rétablissez-le pour modifier cette case.',
+  },
+  destinataire: {
+    nom: 'Destinataires', compte: (n) => nombreDocuments(n), entree: (e) => e.destinataire, ligne: (e) => e.nomDocument,
+    colonne: 'doc', ce: 'ce document', retiree: 'Document retiré : rétablissez-le pour modifier cette case.',
+  },
+}
+/** Le dernier rangement choisi, retenu par la fenetre (sessionStorage) : le panneau est remonte a chaque affaire et la page peut se
+ *  recharger (dev.ps1), le choix reste, comme le repli et la hauteur que tient le C#. */
+const CLE_RANGEMENT = 'rig-editions-rangement'
+const rangementRetenu = (): Rangement => sessionStorage.getItem(CLE_RANGEMENT) === 'destinataire' ? 'destinataire' : 'document'
+
+/** Une colonne que le separateur de l'en-tete regle : la premiere (le destinataire ou le document), ou un canal ouvert. */
+type CleColonne = MotsRangement['colonne'] | CodeCanal
 /** La largeur d'origine de chaque colonne ouverte : un minimum lisible, puis sa part (fr) de la place qui reste. Une colonne repliee
  *  prend 34 px, la corbeille 76 px. */
 const LARGEURS: Record<CleColonne, { min: number, part: number }> = {
-  dest: { min: 170, part: 1.1 }, imp: { min: 250, part: 1.4 }, cof: { min: 150, part: 1 }, mel: { min: 170, part: 1.1 }, trib: { min: 140, part: .8 },
+  dest: { min: 170, part: 1.1 }, doc: { min: 200, part: 1.7 }, imp: { min: 250, part: 1.4 }, cof: { min: 150, part: 1 }, mel: { min: 170, part: 1.1 }, trib: { min: 140, part: .8 },
 }
 /** La part d'une colonne : celle que l'agent a reglee, sinon celle d'origine. */
 const partDe = (parts: Partial<Record<CleColonne, number>>, cle: CleColonne) => parts[cle] ?? LARGEURS[cle].part
@@ -183,9 +219,6 @@ function nombreEditions(n: number): string {
   return n + (n === 1 ? ' édition' : ' éditions')
 }
 
-/** L'infobulle des cases d'une ligne retiree, inertes jusqu'a « Retablir ». */
-const RETIREE = 'Destinataire retiré : rétablissez-le pour modifier cette case.'
-
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
   vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
   plan, integre = false }: ProprietesEditions) {
@@ -194,38 +227,44 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
   // meme quand il passe sur le document ou sort de la fenetre.
   const glisse = useRef<{ y: number, hauteur: number } | null>(null)
-  // Le document que l'agent a choisi dans la liste (null : le premier), et les colonnes repliees qu'il a rouvertes pour un document.
-  const [choisi, poserChoisi] = useState<string | null>(null)
-  const [rouvertes, poserRouvertes] = useState<{ document: string, canaux: readonly CodeCanal[] }>({ document: '', canaux: [] })
+  // Ce que la liste range, l'entree que l'agent a choisie dans chaque rangement (null : la premiere), et les colonnes repliees qu'il
+  // a rouvertes pour une entree.
+  const [par, poserPar] = useState(rangementRetenu)
+  const [choisies, poserChoisies] = useState<Record<Rangement, string | null>>({ document: null, destinataire: null })
+  const [rouvertes, poserRouvertes] = useState<{ entree: string, canaux: readonly CodeCanal[] }>({ entree: '', canaux: [] })
+  const mots = RANGEMENTS[par]
   // Les parts que l'agent a donnees aux colonnes avec les separateurs, par canal (pas par document), et la cellule d'en-tete de
   // chaque colonne ouverte : le separateur y lit la largeur rendue au debut de son geste.
   const [parts, poserParts] = useState<Partial<Record<CleColonne, number>>>({})
   const cellules: Record<CleColonne, RefObject<HTMLDivElement | null>> = {
-    dest: useRef(null), imp: useRef(null), cof: useRef(null), mel: useRef(null), trib: useRef(null),
+    dest: useRef(null), doc: useRef(null), imp: useRef(null), cof: useRef(null), mel: useRef(null), trib: useRef(null),
   }
   // Les lignes du tableau (retirees comprises : elles restent jusqu'a Envoyer, qui les supprime), et celles qui partiront.
   const lignes = editions.filter((e) => !e.estGroupe).length
   const nombre = editions.filter((e) => !e.estGroupe && !e.retiree).length
   // Chaque ligne garde sa place dans le tableau du C# (`ligne`, groupes compris) : les gestes et les erreurs s'y rapportent.
   const parLigne = editions.flatMap((e, ligne) => e.estGroupe ? [] : [{ e, ligne }])
-  const documentsDuTableau = [...new Set(parLigne.map(({ e }) => e.nomDocument))].map((nom) => {
-    const siennes = parLigne.filter(({ e }) => e.nomDocument === nom)
+  const nomsDe = (r: Rangement) => [...new Set(parLigne.map(({ e }) => RANGEMENTS[r].entree(e)))]
+  const entrees = nomsDe(par).map((nom) => {
+    const siennes = parLigne.filter(({ e }) => mots.entree(e) === nom)
     const actives = siennes.filter(({ e }) => !e.retiree)
+    // « Nom (Qualité) » : un destinataire seulement, un document garde son nom entier (« … (EP n 16) »).
+    const [titre, qualite] = par === 'destinataire' ? nomEtQualite(nom) : [nom, null]
     return {
-      nom, lignes: siennes, compte: actives.length,
+      nom, titre, qualite, lignes: siennes, compte: actives.length,
       canaux: CANAUX.filter((c) => actives.some(({ e }) => etatCanal(e, c.code).coche)),
       aRegler: erreurs.some((x) => actives.some(({ ligne }) => ligne === x.ligne)),
     }
   })
-  const affiche = documentsDuTableau.find((d) => d.nom === choisi) ?? documentsDuTableau[0]
-  // fix-ok: cause mesuree (Editions.test.tsx:900 rouge) -- une colonne rouverte restait ouverte au retour sur le document : les rouvertes valent pour UN document.
-  const ouvertes = affiche !== undefined && rouvertes.document === affiche.nom ? rouvertes.canaux : []
+  const affiche = entrees.find((d) => d.nom === choisies[par]) ?? entrees[0]
+  // fix-ok: cause mesuree (Editions.test.tsx:900 rouge) -- une colonne rouverte restait ouverte au retour sur le document : les rouvertes valent pour UNE entree.
+  const ouvertes = affiche !== undefined && rouvertes.entree === affiche.nom ? rouvertes.canaux : []
   const repliees = affiche === undefined ? [] : CANAUX.filter((c) => !ouvertes.includes(c.code) && sansAdresse(affiche.lignes, c.code))
   // L'ordre des colonnes, en-tete, lignes et grille ensemble : les ouvertes dans l'ordre des canaux, puis les « + » des repliees,
   // toujours a droite, juste avant la corbeille (capture de l'utilisateur du 10/12/2026, demande-plus-a-droite.png).
   const deplies = CANAUX.filter((c) => !repliees.includes(c))
   const colonnes = [...deplies, ...repliees]
-  const reglables: CleColonne[] = ['dest', ...deplies.map((c) => c.code)]
+  const reglables: CleColonne[] = [mots.colonne, ...deplies.map((c) => c.code)]
   const gabarit = [
     ...reglables.map((cle) => `minmax(${LARGEURS[cle].min}px, ${partDe(parts, cle)}fr)`), ...repliees.map(() => '34px'), '76px',
   ].join(' ')
@@ -244,7 +283,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
       return { ...p, [gauche]: part, [droite]: arrondi(somme - part) }
     })
   }
-  const nomColonne = (cle: CleColonne) => cle === 'dest' ? 'Destinataire' : CANAUX.find((c) => c.code === cle)!.nom
+  const nomColonne = (cle: CleColonne) => cle === 'dest' ? 'Destinataire' : cle === 'doc' ? 'Document' : CANAUX.find((c) => c.code === cle)!.nom
   // Un separateur au bord droit de chaque colonne ouverte qui a une colonne ouverte a sa droite : ni sur un « + », ni sur la corbeille.
   const separateurs = reglables.slice(0, -1).map((gauche, i) => {
     const droite = reglables[i + 1]!
@@ -254,10 +293,22 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       min={LARGEURS[gauche].min} resteMin={LARGEURS[droite].min} changer={regler(gauche, droite)} />
     )
   })
-  // Un autre document : ses colonnes vides sont repliees de nouveau.
+  // Une autre entree : ses colonnes vides sont repliees de nouveau.
+  const replier = () => poserRouvertes({ entree: '', canaux: [] })
   const choisir = (nom: string) => {
-    poserChoisi(nom)
-    if (nom !== affiche?.nom) poserRouvertes({ document: '', canaux: [] })
+    poserChoisies((c) => ({ ...c, [par]: nom }))
+    if (nom !== affiche?.nom) replier()
+  }
+  // L'autre rangement s'ouvre sur ce qu'on regardait : l'entree qu'on y avait choisie si elle a une des lignes affichees, sinon celle
+  // de la premiere. Revenir retrouve donc le choix quitte.
+  const ranger = (vers: Rangement) => {
+    if (vers === par) return
+    const liees = affiche?.lignes.map(({ e }) => RANGEMENTS[vers].entree(e)) ?? []
+    const avant = choisies[vers]
+    poserChoisies({ ...choisies, [par]: affiche?.nom ?? null, [vers]: avant !== null && liees.includes(avant) ? avant : liees[0] ?? null })
+    poserPar(vers)
+    sessionStorage.setItem(CLE_RANGEMENT, vers)
+    replier()
   }
 
   // LA BARRE, toujours en bas, repliee comme depliee : a gauche la bascule (le chevron dit dans quel
@@ -318,14 +369,23 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
       <div className="rig-editions__panneau">
         <div className="rig-editions__carte rig-editions__corps">
           {affiche !== undefined && (
-            <nav className="rig-editions__docs" aria-label="Documents">
-              <div className="rig-editions__docs-titre">Documents · {documentsDuTableau.length}</div>
-              {documentsDuTableau.map((d) => (
+            <nav className="rig-editions__docs" aria-label={mots.nom}>
+              <div className="rig-editions__par" role="radiogroup" aria-label="Ranger les éditions par">
+                {(Object.keys(RANGEMENTS) as Rangement[]).map((r) => (
+                  <button key={r} type="button" role="radio" aria-checked={r === par}
+                          className={'rig-editions__par-choix' + (r === par ? ' rig-editions__par-choix--actif' : '')} onClick={() => ranger(r)}>
+                    {RANGEMENTS[r].nom} <span className="rig-editions__par-nombre">{nomsDe(r).length}</span>
+                  </button>
+                ))}
+              </div>
+              {entrees.map((d) => (
                 <button key={d.nom} type="button" className={'rig-editions__document' + (d === affiche ? ' rig-editions__document--choisi' : '')}
                         aria-current={d === affiche ? 'true' : undefined} onClick={() => choisir(d.nom)}>
-                  <span className="rig-editions__document-nom">{d.nom}</span>
+                  <span className="rig-editions__document-nom">
+                    {d.titre}{d.qualite !== null && <> <span className="rig-editions__document-qualite">{d.qualite}</span></>}
+                  </span>
                   <span className="rig-editions__document-pied">
-                    <span className="rig-editions__document-compte">{nombreDestinataires(d.compte)}</span>
+                    <span className="rig-editions__document-compte">{mots.compte(d.compte)}</span>
                     {d.canaux.length > 0 && (
                       <span className="rig-editions__document-canaux" title={'Part par : ' + d.canaux.map((c) => c.nom).join(', ')}>
                         {d.canaux.map((c) => <Fragment key={c.code}>{c.icone}</Fragment>)}
@@ -340,8 +400,8 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
           <div className="rig-editions__droite">
             {affiche !== undefined && (
               <div className="rig-editions__entete">
-                <b className="rig-editions__doc">{affiche.nom}</b>
-                <span className="rig-editions__compte">{nombreDestinataires(affiche.compte)}</span>
+                <b className="rig-editions__doc">{affiche.titre}</b>
+                <span className="rig-editions__compte">{affiche.qualite !== null && `${affiche.qualite} · `}{mots.compte(affiche.compte)}</span>
                 {repliees.map((c) => <span key={c.code} className="rig-editions__note">{c.icone}{c.nom} : aucune adresse, colonne repliée</span>)}
               </div>
             )}
@@ -352,13 +412,13 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                 : (
                   <>
                     <div className="rig-editions__rang rig-editions__rang--tete" role="row">
-                      <div ref={cellules.dest} className="rig-editions__titre" role="columnheader">Destinataire</div>
+                      <div ref={cellules[mots.colonne]} className="rig-editions__titre" role="columnheader">{nomColonne(mots.colonne)}</div>
                       {colonnes.map((c) => {
                         if (repliees.includes(c)) {
                           return (
                             <div key={c.code} className="rig-editions__repli" role="columnheader" aria-label={c.nom}>
                               <button type="button" className="rig-editions__deplier" title={`${c.nom} : aucune adresse — cliquer pour ouvrir la colonne`}
-                                      onClick={() => poserRouvertes({ document: affiche.nom, canaux: [...ouvertes, c.code] })}>
+                                      onClick={() => poserRouvertes({ entree: affiche.nom, canaux: [...ouvertes, c.code] })}>
                                 {PLUS}{c.icone}
                               </button>
                             </div>
@@ -378,13 +438,13 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                       {separateurs}
                     </div>
                     {affiche.lignes.map(({ e, ligne }) => {
-                      const [nomSeul, qualite] = nomEtQualite(e.destinataire)
+                      const [nomSeul, qualite] = par === 'document' ? nomEtQualite(e.destinataire) : [e.nomDocument, null]
                       return (
                         <div key={ligne} role="row"
                              className={'rig-editions__rang' + (e.retiree ? ' rig-editions__rang--retiree' : e.nouvelle ? ' rig-editions__rang--nouvelle' : '')}>
                           <div className="rig-editions__qui" role="cell" title={infobulleDestinataire(e)}>
                             <span className="rig-editions__nom">
-                              <b className="rig-editions__dest">{nomSeul}</b>
+                              <b className={'rig-editions__dest' + (par === 'destinataire' ? ' rig-editions__dest--document' : '')}>{nomSeul}</b>
                               {e.nouvelle && !e.retiree && <span className="rig-editions__nouvelle">nouvelle</span>}
                             </span>
                             {qualite !== null && <span className="rig-editions__qualite">{qualite}</span>}
@@ -393,22 +453,24 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                           {colonnes.map((c) => (
                             <div key={c.code} className="rig-editions__case" role="cell">
                               {!repliees.includes(c) && (
-                                <ChampCanal edition={e} ligne={ligne} canal={c} plan={plan} suggestions={suggestions[c.code]}
+                                <ChampCanal edition={e} ligne={ligne} pour={mots.ligne(e)} canal={c} plan={plan} suggestions={suggestions[c.code]}
                                             catalogue={c.code === 'imp' || c.code === 'cof' ? suggestions.catalogue[c.code] : []}
                                             modeles={c.code === 'mel' ? suggestions.modeles ?? [] : []} modes={!integre}
                                             modeFige={figees.find((x) => x.ligne === ligne && x.canal === 'mode')?.motif}
                                             erreur={e.retiree ? undefined : erreurs.find((x) => x.ligne === ligne && x.canal === c.code)?.message}
                                             figee={e.retiree
-                                              ? { ligne, canal: c.code, cibleSeule: false, motif: RETIREE }
+                                              ? { ligne, canal: c.code, cibleSeule: false, motif: mots.retiree }
                                               : figees.find((x) => x.ligne === ligne && x.canal === c.code)} />
                               )}
                             </div>
                           ))}
-                          <div className="rig-editions__geste" role="cell"><GesteLigne edition={e} ligne={ligne} plan={plan} /></div>
+                          <div className="rig-editions__geste" role="cell"><GesteLigne edition={e} ligne={ligne} mots={mots} plan={plan} /></div>
                         </div>
                       )
                     })}
-                    <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan} montrer={choisir} />
+                    <AjoutDestinataire editions={editions} destinataires={destinataires} documents={documents} plan={plan}
+                                       pour={par === 'destinataire' ? destinataires.find((d) => d.nom === affiche.nom) : undefined}
+                                       montrer={(destinataire, document) => choisir(par === 'document' ? document : destinataire)} />
                   </>
                 )}
             </div>
@@ -422,22 +484,23 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
 
 /** Le geste de la ligne, dans sa derniere colonne : la corbeille ; « Retablir » sur une ligne retiree ; un cadenas, son motif en
  *  infobulle, sur une ligne que RIG v2 refuse de supprimer (DemandeEdition.IsEditionSupprimable, edition emise ou en cours). */
-function GesteLigne({ edition: e, ligne, plan }: { edition: LigneEdition, ligne: number, plan: GestePlan }) {
+function GesteLigne({ edition: e, ligne, mots, plan }: { edition: LigneEdition, ligne: number, mots: MotsRangement, plan: GestePlan }) {
+  const nom = mots.ligne(e)
   if (e.retiree) {
     return (
-      <button type="button" className="rig-editions__retablir" aria-label={`Rétablir ${e.destinataire}`}
-              title="Remettre ce destinataire dans les éditions" onClick={() => plan('editionRetablir', { ligne })}>Rétablir</button>
+      <button type="button" className="rig-editions__retablir" aria-label={`Rétablir ${nom}`}
+              title={`Remettre ${mots.ce} dans les éditions`} onClick={() => plan('editionRetablir', { ligne })}>Rétablir</button>
     )
   }
   if (e.nonSupprimable) {
     return (
-      <span className="rig-editions__verrou" role="img" aria-label={`${e.destinataire} ne se retire pas`} title={e.nonSupprimable}>
+      <span className="rig-editions__verrou" role="img" aria-label={`${nom} ne se retire pas`} title={e.nonSupprimable}>
         <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
       </span>
     )
   }
   return (
-    <button type="button" className="rig-editions__retirer" aria-label={`Retirer ${e.destinataire}`} title="Retirer ce destinataire"
+    <button type="button" className="rig-editions__retirer" aria-label={`Retirer ${nom}`} title={`Retirer ${mots.ce}`}
             onClick={() => plan('editionSupprimer', { ligne })}>
       <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}>
         <path d="M4 7h16"></path><path d="M9.5 7V4.5h5V7"></path><path d="M6.5 7l1 13h9l1-13"></path><path d="M10 11v5.5M14 11v5.5"></path>
@@ -454,6 +517,8 @@ function detailDestinataire(d: DestinataireEdition): string {
 
 /** « 1 destinataire », « 3 destinataires ». */
 const nombreDestinataires = (n: number) => n + (n === 1 ? ' destinataire' : ' destinataires')
+/** « 1 document », « 3 documents ». */
+const nombreDocuments = (n: number) => n + (n === 1 ? ' document' : ' documents')
 
 /** LE BOUTON « + Ajouter un destinataire », sous le tableau, et son menu : le destinataire (ceux du dossier, puis les institutionnels,
  *  comme les deux listes d'OPE_ChoixDestinataire), puis le document quand l'affaire en a plusieurs (OPE_ChoixEdition : la nouvelle
@@ -461,15 +526,19 @@ const nombreDestinataires = (n: number) => n + (n === 1 ? ' destinataire' : ' de
  *  que le tableau ne porte pas, suivent, tous ceux d'un meme nom s'il y en a plusieurs -- choisis, ils partent avec leur code). Un
  *  destinataire qui recoit deja un document (meme nom) y est
  *  marque et ne s'y ajoute pas ; celui qui les recoit tous l'est des le premier menu. Sans destinataire a proposer ni edition, pas
- *  de bouton. Le destinataire ajoute, la liste des documents passe sur le sien (`montrer`). */
-function AjoutDestinataire({ editions, destinataires, documents: lus, plan, montrer }:
+ *  de bouton. L'edition ajoutee, la liste passe sur elle (`montrer`). `pour` : le destinataire que la liste montre, par destinataire ;
+ *  devant, un bouton « + Ajouter un document » ouvre alors le menu sur ses documents, sans passer par le choix du destinataire. */
+function AjoutDestinataire({ editions, destinataires, documents: lus, plan, pour, montrer }:
   { editions: readonly LigneEdition[], destinataires: readonly DestinataireEdition[], documents: readonly DocumentAjoutable[],
-    plan: GestePlan, montrer: (document: string) => void }) {
+    plan: GestePlan, pour: DestinataireEdition | undefined, montrer: (destinataire: string, document: string) => void }) {
   const id = useId()
-  const bouton = useRef<HTMLButtonElement>(null)
+  const boutonDestinataire = useRef<HTMLButtonElement>(null)
+  const boutonDocument = useRef<HTMLButtonElement>(null)
   const cadre = useRef<HTMLDivElement>(null)
-  // Ferme (null), sur les destinataires (choisi null), ou sur le document du destinataire choisi.
-  const [ouvert, poserOuvert] = useState<{ choisi: DestinataireEdition | null } | null>(null)
+  // Ferme (null), sur les destinataires (choisi null), ou sur le document du destinataire choisi ; `direct` : ouvert par « Ajouter un
+  // document », sans destinataire a rechoisir.
+  const [ouvert, poserOuvert] = useState<{ choisi: DestinataireEdition | null, direct: boolean } | null>(null)
+  const bouton = ouvert?.direct ? boutonDocument : boutonDestinataire
   const actives = editions.filter((e) => !e.estGroupe && !e.retiree)
   const documents = [...new Set(actives.map((e) => e.nomDocument))]
   if (destinataires.length === 0 || documents.length === 0) return null
@@ -489,8 +558,8 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
     poserOuvert(null)
     bouton.current?.focus()
     plan('editionAjouterDestinataire', { destinataire: d.id, document, ...(code === null ? {} : { code }) })
-    // La liste passe sur ce document : sa nouvelle ligne s'y montre des que le C# l'a ajoutee.
-    montrer(document)
+    // La liste passe sur ce document ou ce destinataire : sa nouvelle ligne s'y montre des que le C# l'a ajoutee.
+    montrer(d.nom, document)
   }
   const choisi = ouvert?.choisi ?? null
   // Le focus qui quitte la recherche pour le bouton (qui referme) ou pour le menu ne referme rien ; ailleurs, le menu se ferme.
@@ -511,7 +580,7 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
         })),
       }
     : {
-        titre: `Document pour ${choisi.nom}`, recherche: 'Rechercher un document', retour: () => poserOuvert({ choisi: null }),
+        titre: `Document pour ${choisi.nom}`, recherche: 'Rechercher un document', retour: ouvert?.direct ? undefined : () => poserOuvert({ choisi: null, direct: false }),
         entrees: [
           ...documents.map((doc) => ({
             cle: doc, valeur: doc, detail: nombreDestinataires(actives.filter((e) => e.nomDocument === doc).length),
@@ -529,17 +598,24 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
   const choisir = (e: Entree) => {
     if (choisi !== null) ajouter(choisi, e.valeur, e.code)
     else if (e.destinataire !== null && documents.length === 1 && autres.length === 0) ajouter(e.destinataire, documents[0]!, null)
-    else if (e.destinataire !== null) poserOuvert({ choisi: e.destinataire })
+    else if (e.destinataire !== null) poserOuvert({ choisi: e.destinataire, direct: false })
+  }
+  const boutonAjouter = (libelle: string, direct: boolean, depart: DestinataireEdition | null) => {
+    const leSien = ouvert?.direct === direct
+    return (
+      <button ref={direct ? boutonDocument : boutonDestinataire} type="button" className="rig-editions__ajouter" aria-haspopup="dialog"
+              aria-expanded={leSien} aria-controls={leSien ? id : undefined} onClick={() => poserOuvert(leSien ? null : { choisi: depart, direct })}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg>
+        {libelle}
+      </button>
+    )
   }
   return (
     <>
       {/* Tout en bas du tableau, comme la derniere ligne : defile avec les lignes (05/12/2026). */}
       <div className="rig-editions__pied">
-        <button ref={bouton} type="button" className="rig-editions__ajouter" aria-haspopup="dialog" aria-expanded={ouvert !== null}
-                aria-controls={ouvert ? id : undefined} onClick={() => poserOuvert(ouvert ? null : { choisi: null })}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg>
-          Ajouter un destinataire
-        </button>
+        {pour !== undefined && boutonAjouter('Ajouter un document', true, pour)}
+        {boutonAjouter('Ajouter un destinataire', false, null)}
       </div>
       {ouvert && (
         <MenuRecherche id={id} cadre={cadre} ancre={bouton} dessous largeur={440} fermer={fermer} sortie={sortie}
@@ -550,7 +626,7 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
 }
 
 /** Le champ d'un canal, qui porte son interrupteur. `ligne` : la place de l'edition dans le tableau
- *  du C#, groupes compris. Fige (`figee`), il ne change plus : interrupteur et champs inertes, ou le
+ *  du C#, groupes compris ; `pour` : ce que sa ligne montre (le destinataire, ou le document par destinataire), qui nomme ses champs. Fige (`figee`), il ne change plus : interrupteur et champs inertes, ou le
  *  seul champ de la cible (`cibleSeule` : l'imprimante d'une edition deja groupee). `suggestions` : les valeurs
  *  du canal, que la cible figee n'ouvre pas ; leur liste se cale sous le cadre de la case. `catalogue` : ce que
  *  le menu de son bouton « Ajouter » propose (vide : pas de bouton). `modeles` : pour le courriel, les modeles du greffe
@@ -558,8 +634,8 @@ function AjoutDestinataire({ editions, destinataires, documents: lus, plan, mont
  *  le couvre jusqu'au focus (la feuille etale le champ sous lui). `modes` : l'Impression qui part porte, dans sa pastille apres
  *  l'imprimante, le choix Simple · LR · LRAR (ModesEnvoi ; maquette c3-5 du /draft conv-2446) ; `modeFige` : le motif qui fige ce
  *  seul choix (case figee du canal « mode », une edition de la base dont RIG v2 pose le mode a la creation), la case restant libre. */
-function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue, modeles, modes, modeFige, erreur, figee }:
-  { edition: LigneEdition, ligne: number, canal: Canal, plan: GestePlan, suggestions: readonly string[],
+function ChampCanal({ edition: e, ligne, pour, canal: c, plan, suggestions, catalogue, modeles, modes, modeFige, erreur, figee }:
+  { edition: LigneEdition, ligne: number, pour: string, canal: Canal, plan: GestePlan, suggestions: readonly string[],
     catalogue: readonly EntreeCatalogue[], modeles: readonly EntreeCatalogue[], modes: boolean, modeFige: string | undefined,
     erreur: string | undefined, figee: EditionFigee | undefined }) {
   const cadre = useRef<HTMLDivElement>(null)
@@ -579,7 +655,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
          title={infobulle || undefined}>
       {etat === 'vide' && <span className="rig-editions__tiret" aria-hidden="true">—</span>}
       <button type="button" role="switch" aria-checked={coche} className="rig-editions__inter"
-              aria-label={`${c.nom} pour ${e.destinataire}`} disabled={toutFige}
+              aria-label={`${c.nom} pour ${pour}`} disabled={toutFige}
               onClick={() => plan('editionModifier', { ligne, canal: c.code, coche: !coche })}>
         {c.icone}
       </button>
@@ -588,7 +664,7 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
       {c.code === 'imp' && etat !== 'vide' && (
         <span className="rig-editions__ex">
           ×<Saisie className="rig-editions__ex-saisie" valeur={String(e.exemplaires)} inputMode="numeric"
-                   aria-label={`Exemplaires pour ${e.destinataire}`} readOnly={toutFige}
+                   aria-label={`Exemplaires pour ${pour}`} readOnly={toutFige}
                    changer={(v) => {
                      const n = Number.parseInt(v, 10)
                      if (Number.isFinite(n)) plan('editionModifier', { ligne, canal: 'imp', exemplaires: n })
@@ -599,12 +675,12 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
       <ChampSuggere className="rig-editions__saisie" valeur={valeur} placeholder={c.mot} spellCheck={false}
                     suggestions={figee === undefined ? suggestions : []} ancre={cadre}
                     catalogue={menu}
-                    aria-label={`${c.nom} : cible pour ${e.destinataire}`} readOnly={figee !== undefined}
+                    aria-label={`${c.nom} : cible pour ${pour}`} readOnly={figee !== undefined}
                     changer={(v) => plan('editionModifier', { ligne, canal: c.code, valeur: v })} />
       {c.code === 'mel' && (coche || (e.detail?.modeleCourriel ?? '') !== '') && (
-        <ModeleCourriel edition={e} ligne={ligne} plan={plan} modeles={modeles} fige={figee !== undefined} />
+        <ModeleCourriel edition={e} ligne={ligne} pour={pour} plan={plan} modeles={modeles} fige={figee !== undefined} />
       )}
-      {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} plan={plan} inerte={toutFige} motif={modeFige} />}
+      {modes && c.code === 'imp' && coche && <ModesEnvoi edition={e} ligne={ligne} pour={pour} plan={plan} inerte={toutFige} motif={modeFige} />}
     </div>
   )
 }
@@ -615,11 +691,11 @@ function ChampCanal({ edition: e, ligne, canal: c, plan, suggestions, catalogue,
  *  leur `motif` (edition de la base : le mode lu reste montre), dit dans l'infobulle de chaque cran.
  *  fix-ok: sans `motif`, les crans d'une edition de la base restaient cliquables et muets (Editions.test.tsx, cas « case figee du
  *  canal mode », vu rouge sur la version d'avant : disabled false, titre sans motif) ; le C# envoie la case figee canal « mode ». */
-function ModesEnvoi({ edition: e, ligne, plan, inerte, motif }:
-  { edition: LigneEdition, ligne: number, plan: GestePlan, inerte: boolean, motif: string | undefined }) {
+function ModesEnvoi({ edition: e, ligne, pour, plan, inerte, motif }:
+  { edition: LigneEdition, ligne: number, pour: string, plan: GestePlan, inerte: boolean, motif: string | undefined }) {
   const actif = e.modeEnvoi ?? 'simple'
   return (
-    <span className="rig-editions__modes" role="radiogroup" aria-label={`Envoi de l'impression pour ${e.destinataire}`}>
+    <span className="rig-editions__modes" role="radiogroup" aria-label={`Envoi de l'impression pour ${pour}`}>
       {MODES.map((m) => (
         <button key={m.code} type="button" role="radio" aria-checked={m.code === actif} disabled={inerte || motif !== undefined}
                 title={[m.titre, motif].filter(Boolean).join(SAUT)}
@@ -637,8 +713,8 @@ function ModesEnvoi({ edition: e, ligne, plan, inerte, motif }:
  *  TreeviewEditions._GetMails), le type affiche, son libelle a cote dans la liste ; « modèle… » quand il n'y en a pas. Le modele
  *  de l'edition reste propose meme s'il n'est plus dans la liste du greffe. Choisir part au C# (geste « editionModifier », champ
  *  `modele`) sans toucher a l'interrupteur. Montree quand le courriel part ou qu'un modele est pose. */
-function ModeleCourriel({ edition: e, ligne, plan, modeles, fige }:
-  { edition: LigneEdition, ligne: number, plan: GestePlan, modeles: readonly EntreeCatalogue[], fige: boolean }) {
+function ModeleCourriel({ edition: e, ligne, pour, plan, modeles, fige }:
+  { edition: LigneEdition, ligne: number, pour: string, plan: GestePlan, modeles: readonly EntreeCatalogue[], fige: boolean }) {
   const modele = e.detail?.modeleCourriel ?? ''
   const options = modele === '' || modeles.some((m) => m.valeur === modele) ? modeles : [...modeles, { valeur: modele, detail: '' }]
   const libelle = options.find((m) => m.valeur === modele)?.detail ?? ''
@@ -646,7 +722,7 @@ function ModeleCourriel({ edition: e, ligne, plan, modeles, fige }:
     <>
       <span className="rig-editions__sep" aria-hidden="true">·</span>
       <select className={'rig-editions__modele' + (modele === '' ? ' rig-editions__modele--vide' : '')} value={modele} disabled={fige}
-              aria-label={`Modèle du courriel pour ${e.destinataire}`}
+              aria-label={`Modèle du courriel pour ${pour}`}
               title={modele === '' ? 'Choisir le modèle du courriel' : `Modèle du courriel : ${libelle && libelle !== modele ? libelle : modele}`}
               onChange={(ev) => plan('editionModifier', { ligne, canal: 'mel', modele: ev.target.value })}>
         <option value="">modèle…</option>

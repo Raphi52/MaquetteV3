@@ -4306,7 +4306,7 @@
 /* LA PROPOSITION 5 « COLONNE VIDE REPLIEE » (/draft conv-2446, plan-b3a40c25 lot 1) : dans la carte, a gauche la liste des documents,
    a droite le titre du document choisi et son tableau ; chacun defile seul. Sans edition, le tableau (son message) prend toute la carte. */
 .rig-editions__corps {
-  flex: 1 1 auto; display: grid; grid-template-columns: minmax(150px, 21%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto; display: grid; grid-template-columns: minmax(200px, 21%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
 }
 .rig-editions__droite { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-left: 12px; }
 .rig-editions__droite:only-child { grid-column: 1 / -1; padding-left: 0; }
@@ -4316,10 +4316,20 @@
   display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; overflow-y: auto;
   padding: 0 6px 0 0; border-right: 1px solid var(--rig-bord-faible);
 }
-.rig-editions__docs-titre {
-  flex: none; padding: 2px 8px 6px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em;
-  text-transform: uppercase; color: var(--rig-accent);
+/* LE RANGEMENT (demande du 17/12/2026, conv-2682) : « Documents » ou « Destinataires », en tete de la liste qu'il range. Il reste en
+   haut quand elle defile, sur le fond de la carte, comme l'en-tete du tableau. */
+.rig-editions__par { flex: none; position: sticky; top: 0; z-index: 1; display: flex; gap: 2px; padding: 0 0 6px; background: var(--rig-surface); }
+.rig-editions__par-choix {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 26px; padding: 0 6px;
+  border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); cursor: pointer;
+  font: 600 11.5px var(--rig-font); color: var(--rig-texte-3); white-space: nowrap;
 }
+.rig-editions__par-choix:hover { color: var(--rig-texte); background: var(--rig-survol-ligne); }
+.rig-editions__par-choix--actif, .rig-editions__par-choix--actif:hover {
+  color: var(--rig-texte); background: color-mix(in srgb, var(--rig-or) 16%, transparent); box-shadow: inset 0 0 0 1px var(--rig-or);
+}
+.rig-editions__par-choix:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: -2px; }
+.rig-editions__par-nombre { font: 600 10.5px var(--rig-font-mono); color: var(--rig-accent); }
 .rig-editions__document {
   flex: none; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 8px 7px 11px;
   border: 0; border-radius: 0 8px 8px 0; background: none; text-align: left; font: inherit; color: var(--rig-texte-2); cursor: pointer;
@@ -4331,6 +4341,8 @@
 .rig-editions__document:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: -2px; }
 .rig-editions__document-nom { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
 .rig-editions__document--choisi .rig-editions__document-nom { font-weight: 650; color: var(--rig-texte); }
+/* Par destinataire : la qualite, en gris, a la suite du nom ; au tableau, le nom d'un document tient sur deux lignes au plus. */
+.rig-editions__document-qualite { display: inline-block; font-size: 10.5px; font-weight: 400; color: var(--rig-texte-3); }
 .rig-editions__document-pied { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10.5px; color: var(--rig-texte-3); }
 .rig-editions__document-canaux { display: inline-flex; gap: 3px; margin-left: auto; }
 .rig-editions__document-canaux .rig-editions__icone { width: 12px; height: 12px; }
@@ -4417,6 +4429,9 @@
 .rig-editions__qui { min-width: 0; display: flex; flex-direction: column; padding: 2px 6px; }
 .rig-editions__dest, .rig-editions__qualite { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig-editions__dest { font-size: 12.5px; font-weight: 600; color: var(--rig-texte); }
+.rig-editions__dest--document {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;
+}
 .rig-editions__qualite { font-size: 10.5px; color: var(--rig-texte-3); }
 .rig-editions__case { min-width: 0; display: flex; align-items: center; gap: 4px; }
 /* LE CHAMP QUI PORTE SON INTERRUPTEUR, en PASTILLE (proposition 5 du /draft conv-2446) : allume (le canal part : fond orange, bord
@@ -4526,14 +4541,12 @@
   outline: 2px solid var(--rig-accent); outline-offset: 2px;
 }
 /* Derniere ligne du tableau, tout en bas de la liste (demande du 05/12/2026 : « met la tout en bas comme si c'était la derniere ligne ») :
-   elle defile avec les lignes d'edition, meme grille, meme hauteur et meme filet superieur. */
+   elle defile avec les lignes d'edition, meme hauteur et meme filet superieur ; par destinataire, elle porte aussi « Ajouter un document ». */
 .rig-editions__pied {
-  flex: none; display: grid; align-items: center; gap: 0 8px; min-height: 48px;
-  grid-template-columns: var(--rig-editions-cols);
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 48px; box-sizing: border-box; padding: 6px;
   border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-editions__ajouter {
-  grid-column: 1 / -1; justify-self: start; margin-left: 6px;
   display: inline-flex; align-items: center; gap: 7px; height: 30px;
   padding: 0 14px 0 10px; border: 1px dashed var(--rig-bord); border-radius: 8px; background: none;
   font: 600 12px var(--rig-font); color: var(--rig-accent); cursor: pointer;
@@ -4547,14 +4560,16 @@
 /* FENETRE ETROITE (moins de 640 px de panneau) : la liste des documents passe au-dessus du tableau, en etiquettes (le nom seul). */
 @container rig-editions (max-width: 639px) {
   .rig-editions__corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  /* Une hauteur FIXE (le titre et deux rangs d'etiquettes), la liste defile au-dela : un pourcentage, dans la rangee « auto »,
+  /* Une hauteur FIXE (le rangement et deux rangs d'etiquettes), la liste defile au-dela : un pourcentage, dans la rangee « auto »,
      ne se resolvait pas -- la rangee prenait les huit etiquettes, la liste coupee a 30 % laissait un vide et le tableau
      n'avait plus de place (capture du 10/12/2026, affaire 004176 en fenetre de 620 px). */
   .rig-editions__docs {
-    flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 4px; max-height: 76px; padding: 0 0 8px; border-right: 0;
+    flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 4px; max-height: 88px; padding: 0 0 8px; border-right: 0;
     border-bottom: 1px solid var(--rig-bord-faible);
   }
-  .rig-editions__docs-titre { flex-basis: 100%; padding: 0 2px 2px; }
+  .rig-editions__par { flex-basis: 100%; padding: 0 0 2px; }
+  .rig-editions__par-choix { flex: none; padding: 0 12px; }
+  .rig-editions__document-qualite { display: none; }
   .rig-editions__document { max-width: 100%; padding: 3px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); }
   .rig-editions__document--choisi, .rig-editions__document--choisi:hover {
     background: color-mix(in srgb, var(--rig-or) 16%, transparent); box-shadow: inset 0 0 0 1px var(--rig-or);

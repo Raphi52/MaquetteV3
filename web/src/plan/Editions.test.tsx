@@ -868,7 +868,7 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     const erreurs = [{ ligne: 5, canal: 'mel', message: "Le courriel coché n'a pas d'adresse." }]
     const { container, gestes } = rendre(lignes, false, 360, { erreurs })
     const liste = container.querySelector('.rig-editions__docs')!
-    expect([liste.getAttribute('aria-label'), liste.querySelector('.rig-editions__docs-titre')!.textContent]).toEqual(['Documents', 'Documents · 3'])
+    expect(liste.getAttribute('aria-label')).toBe('Documents')
     expect(documents(container).map((d) => [
       d.querySelector('.rig-editions__document-nom')!.textContent, d.querySelector('.rig-editions__document-compte')!.textContent,
       d.querySelector('.rig-editions__document-canaux')?.getAttribute('title') ?? null,
@@ -1106,5 +1106,156 @@ describe('Panneau des editions : liste des documents, colonne repliée, mode d\'
     fireEvent.click(entrees()[1]!)
     expect(gestes()).toEqual([['editionAjouterDestinataire', { destinataire: 'URSSAF', document: 'Avis au BODACC' }]])
     expect(documents(container).map((d) => d.getAttribute('aria-current'))).toEqual([null, 'true', null])
+  })
+})
+
+// DOCUMENTS OU DESTINATAIRES (demande du 17/12/2026, conv-2682 : « dans la partie de gauche il me faut pouvoir choisir entre document
+// et destinataire et que ca switch le bloc de mode ») : en tete de la liste de gauche, deux choix. En « Destinataires », la liste porte
+// les destinataires et le tableau les documents de celui qu'on choisit ; les gestes visent toujours la ligne du tableau du C#.
+describe('Panneau des editions : ranger par document ou par destinataire', () => {
+  const OUVERTURE = "Notification du jugement d'ouverture"
+  const BODACC = 'Avis au BODACC'
+  const MARTIN = 'M. MARTIN Paul (Dirigeant)'
+  const SERRANO = 'Me SERRANO Philippe (Liquidateur judiciaire)'
+  const lignes: LigneEdition[] = [
+    groupe('Processus : LJ', 0),
+    edition(MARTIN, OUVERTURE),
+    edition(SERRANO, OUVERTURE, { imprimer: false, coffreFort: true, detail: { ...vide, coffreFort: '3801_MANDATAIRE' } }),
+    edition('OFFICE SPECIAL DE PUBLICITE (Bodacc)', BODACC),
+    edition(SERRANO, BODACC, { imprimer: false, imprimante: '', envoiParMail: true, detail: { ...vide, courriel: 'serrano@mandataire.fr' } }),
+    edition('SCI DU PARC', 'Facture'),
+  ]
+  const choix = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__par [role="radio"]')] as HTMLButtonElement[]
+  const entrees = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__document')] as HTMLButtonElement[]
+  const choisie = (c: HTMLElement) => c.querySelector('.rig-editions__document[aria-current="true"] .rig-editions__document-nom')!.textContent
+  const rangs = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__rang:not(.rig-editions__rang--tete)')]
+  const noms = (c: HTMLElement) => rangs(c).map((r) => r.querySelector('.rig-editions__dest')!.textContent)
+  const menu = () => [...document.querySelectorAll('.rig-suggestions--menu [role="option"]')]
+  const ajouts = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__ajouter')] as HTMLButtonElement[]
+
+  // Le choix tient d'un panneau a l'autre, comme le repli et la hauteur : chaque cas repart des documents.
+  afterEach(() => { sessionStorage.clear() })
+
+  it('en tête de la liste, les deux choix et leur nombre ; Documents au départ', () => {
+    const { container } = rendre(lignes)
+    const groupeDeChoix = container.querySelector('.rig-editions__docs')!.firstElementChild!
+    expect([groupeDeChoix.getAttribute('role'), groupeDeChoix.getAttribute('aria-label')]).toEqual(['radiogroup', 'Ranger les éditions par'])
+    expect(choix(container).map((b) => [b.textContent, b.getAttribute('aria-checked')])).toEqual([['Documents 3', 'true'], ['Destinataires 4', 'false']])
+    expect(container.querySelector('.rig-editions__titre')!.textContent).toBe('Destinataire')
+  })
+
+  it('Destinataires : à gauche chaque destinataire, sa qualité, ses documents et ses canaux ; à droite ses documents', () => {
+    const erreurs = [{ ligne: 4, canal: 'mel', message: 'Le courriel coché n\'a pas de modèle.' }]
+    const { container, gestes } = rendre(lignes, false, 360, { erreurs })
+    fireEvent.click(choix(container)[1]!)
+    expect(choix(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(container.querySelector('.rig-editions__docs')!.getAttribute('aria-label')).toBe('Destinataires')
+    expect(entrees(container).map((d) => [
+      d.querySelector('.rig-editions__document-nom')!.textContent, d.querySelector('.rig-editions__document-compte')!.textContent,
+      d.querySelector('.rig-editions__document-canaux')?.getAttribute('title') ?? null, d.querySelector('.rig-editions__a-regler')?.textContent ?? null,
+    ])).toEqual([
+      ['M. MARTIN Paul Dirigeant', '1 document', 'Part par : Impression', null],
+      ['Me SERRANO Philippe Liquidateur judiciaire', '2 documents', 'Part par : Coffre-fort, Courriel', 'à régler'],
+      ['OFFICE SPECIAL DE PUBLICITE Bodacc', '1 document', 'Part par : Impression', null],
+      ['SCI DU PARC', '1 document', 'Part par : Impression', null],
+    ])
+    fireEvent.click(entrees(container)[1]!)
+    expect([container.querySelector('.rig-editions__entete .rig-editions__doc')!.textContent, container.querySelector('.rig-editions__entete .rig-editions__compte')!.textContent])
+      .toEqual(['Me SERRANO Philippe', 'Liquidateur judiciaire · 2 documents'])
+    expect(container.querySelector('.rig-editions__titre')!.textContent).toBe('Document')
+    expect(noms(container)).toEqual([OUVERTURE, BODACC])
+    expect([...container.querySelectorAll('.rig-editions__total')].map((t) => t.textContent)).toEqual(['0', '1', '1'])
+    // Chaque case se nomme par SON document, et son geste vise la ligne du tableau du C#.
+    const courriel = rangs(container)[1]!.querySelector('[aria-label="Courriel pour Avis au BODACC"]')!
+    expect(courriel.closest('.rig-editions__champ--erreur')).not.toBeNull()
+    fireEvent.click(courriel)
+    const corbeille = rangs(container)[0]!.querySelector('.rig-editions__retirer')!
+    expect([corbeille.getAttribute('aria-label'), corbeille.getAttribute('title')]).toEqual(['Retirer ' + OUVERTURE, 'Retirer ce document'])
+    fireEvent.click(corbeille)
+    expect(gestes()).toEqual([['editionModifier', { ligne: 4, canal: 'mel', coche: false }], ['editionSupprimer', { ligne: 2 }]])
+  })
+
+  it('une ligne retirée, par destinataire : ses cases et son bouton parlent du document', () => {
+    const { container } = rendre(lignes.map((e, i) => i === 5 ? { ...e, retiree: true } : e))
+    fireEvent.click(choix(container)[1]!)
+    fireEvent.click(entrees(container)[3]!)
+    expect(entrees(container)[3]!.querySelector('.rig-editions__document-compte')!.textContent).toBe('0 documents')
+    expect(rangs(container)[0]!.querySelector('.rig-editions__champ')!.getAttribute('title')).toContain('Document retiré : rétablissez-le')
+    const retablir = rangs(container)[0]!.querySelector('.rig-editions__retablir')!
+    expect([retablir.getAttribute('aria-label'), retablir.getAttribute('title')]).toEqual(['Rétablir Facture', 'Remettre ce document dans les éditions'])
+  })
+
+  it('changer de rangement suit la ligne affichée, et revenir retrouve le choix quitté', () => {
+    const { container } = rendre(lignes)
+    fireEvent.click(entrees(container)[1]!)
+    expect(choisie(container)).toBe(BODACC)
+    // L'Avis au BODACC part d'abord a l'OFFICE SPECIAL.
+    fireEvent.click(choix(container)[1]!)
+    expect(choisie(container)).toBe('OFFICE SPECIAL DE PUBLICITE Bodacc')
+    // SERRANO recoit l'ouverture puis l'avis : l'avis, quitte plus tot, est l'un des siens.
+    fireEvent.click(entrees(container)[1]!)
+    fireEvent.click(choix(container)[0]!)
+    expect([choisie(container), noms(container)]).toEqual([BODACC, ['OFFICE SPECIAL DE PUBLICITE', 'Me SERRANO Philippe']])
+    // SCI DU PARC n'a pas l'avis : la liste passe sur son document.
+    fireEvent.click(choix(container)[1]!)
+    fireEvent.click(entrees(container)[3]!)
+    fireEvent.click(choix(container)[0]!)
+    expect(choisie(container)).toBe('Facture')
+  })
+
+  it("le rangement tient d'une affaire à l'autre (le panneau est remonté)", () => {
+    const premier = rendre(lignes)
+    fireEvent.click(choix(premier.container)[1]!)
+    premier.unmount()
+    const { container } = rendre(editions)
+    expect(choix(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(entrees(container)).toHaveLength(3)
+  })
+
+  // Vu dans l'application le 17/12/2026 : une feuille de style modifiee recharge la page (dev.ps1), et le panneau revenait aux documents.
+  it('le rangement survit au rechargement de la page : il se relit du navigateur', () => {
+    const premier = rendre(lignes)
+    fireEvent.click(choix(premier.container)[1]!)
+    expect(Object.values({ ...sessionStorage })).toEqual(['destinataire'])
+    const [cle] = Object.keys({ ...sessionStorage })
+    premier.unmount()
+    const remonte = () => {
+      const { container, unmount } = rendre(lignes)
+      const lu = choix(container).map((b) => b.getAttribute('aria-checked'))
+      unmount()
+      return lu
+    }
+    expect(remonte()).toEqual(['false', 'true'])
+    // Une valeur inconnue, ou rien : les documents.
+    sessionStorage.setItem(cle!, 'autre')
+    expect(remonte()).toEqual(['true', 'false'])
+    sessionStorage.clear()
+    expect(remonte()).toEqual(['true', 'false'])
+  })
+
+  it('par destinataire, « Ajouter un document » propose les documents à celui qui est choisi ; « Ajouter un destinataire » reste', () => {
+    const destinataires: DestinataireEdition[] = [
+      { id: 'DIR', nom: MARTIN, institutionnel: false, detail: vide }, { id: 'URSSAF', nom: 'URSSAF Rhône-Alpes', institutionnel: true, detail: vide },
+    ]
+    const { container, gestes, rerender, plan } = rendre(lignes, false, 360, { destinataires })
+    expect(ajouts(container).map((b) => b.textContent)).toEqual(['Ajouter un destinataire'])
+    fireEvent.click(choix(container)[1]!)
+    expect(ajouts(container).map((b) => b.textContent)).toEqual(['Ajouter un document', 'Ajouter un destinataire'])
+    fireEvent.click(ajouts(container)[0]!)
+    expect(document.querySelector('.rig-suggestions--menu')!.textContent).toContain('Document pour ' + MARTIN)
+    expect(menu().map((e) => [e.querySelector('.rig-suggestions__valeur')!.textContent, e.querySelector('.rig-suggestions__deja')?.textContent ?? null]))
+      .toEqual([[OUVERTURE, 'Déjà destinataire'], [BODACC, null], ['Facture', null]])
+    fireEvent.click(menu()[1]!)
+    expect([gestes(), choisie(container)]).toEqual([[['editionAjouterDestinataire', { destinataire: 'DIR', document: BODACC }]], 'M. MARTIN Paul Dirigeant'])
+    // Un nouveau destinataire : la liste passe sur lui des que le C# l'a ajoute.
+    fireEvent.click(ajouts(container)[1]!)
+    fireEvent.click(menu()[1]!)
+    fireEvent.click(menu()[2]!)
+    expect(gestes()[1]).toEqual(['editionAjouterDestinataire', { destinataire: 'URSSAF', document: 'Facture' }])
+    rerender(<EditionsDossier editions={[...lignes, edition('URSSAF Rhône-Alpes', 'Facture', { nouvelle: true })]} plan={plan} destinataires={destinataires} />)
+    expect([choisie(container), noms(container)]).toEqual(['URSSAF Rhône-Alpes', ['Facture']])
+    // Un destinataire que le greffe ne propose pas ne recoit pas de document d'ici.
+    fireEvent.click(entrees(container)[3]!)
+    expect(ajouts(container).map((b) => b.textContent)).toEqual(['Ajouter un destinataire'])
   })
 })
