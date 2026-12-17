@@ -187,7 +187,8 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
 
     // L'apercu de la ligne choisie (la premiere) dit ce qu'elle regroupe et en liste le detail.
     const apercu = p.container.querySelector('.rig-palette__apercu')!
-    expect(apercu.textContent).toContain('Apercu · societe du greffe ST_ETIENNE_QUALIF')
+    // L'apercu du Verre liquide (conv-2723) : « Apercu » seul en titre, la sorte et le greffe dans sa premiere phrase.
+    expect(apercu.textContent).toContain('Societe du greffe ST_ETIENNE_QUALIF')
     expect(apercu.textContent).toContain('Regroupe · 4 établissements · 11 dossiers')
     expect(apercu.querySelectorAll('.rig-nationale__sous-ligne')).toHaveLength(4)
   })

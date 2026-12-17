@@ -62,9 +62,12 @@ public sealed record AgentPaletteVue(string Signature, string Initiales, string 
 /// <param name="EnCours">Encore a faire : une demande en cours se confie a un agent.</param>
 /// <param name="Attribuable">Une demande en cours qui n'est pas encore au login courant.</param>
 /// <param name="EcranLibelle">Le nom de l'ecran du traitement, lu dans le catalogue du menu (jamais son code).</param>
+/// <param name="Jours">Les jours passes depuis la date de la ligne (creation, arrivee, depot).</param>
+/// <param name="DelaiLegal">Le delai legal en jours quand <paramref name="Delai"/> est dit, 0 sinon : l'apercu en dessine
+/// la jauge, une case par jour, les <paramref name="Jours"/> passes remplies.</param>
 public sealed record TravailPaletteVue(string Nature, string Numero, string Cle, string Ecran, string EcranLibelle, string Titre,
                                        string Detail, string Etat, string Ton, string Filet, AgentPaletteVue? Qui,
-                                       bool AMoi, bool EnCours, bool Attribuable, string? Delai, string Siren,
+                                       bool AMoi, bool EnCours, bool Attribuable, string? Delai, int Jours, int DelaiLegal, string Siren,
                                        ActivitePaletteVue[] Activite);
 public sealed record ActivitePaletteVue(string Agent, string Verbe, string Objet, string Depuis);
 /// <param name="Chemin">Libelles depuis la racine : le geste « palettePiece » deplie l'arbre jusqu'a la piece.</param>
@@ -314,7 +317,7 @@ public sealed partial class SessionPlanTravail
                 t.Qui == moi,
                 t.EnCours,
                 RecherchePalette.Attribuable(t, moi),
-                t.Delai, t.Siren,
+                t.Delai, t.Jours, t.Delai is null ? 0 : JeuDemo.DelaiLegalJours, t.Siren,
                 [.. RecherchePalette.Activite(t.Cle, compte)
                     .Select(a => new ActivitePaletteVue(a.Agent, a.Verbe, a.Objet, a.Depuis))]))],
             gardees.Length,

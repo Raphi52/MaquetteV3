@@ -3,7 +3,17 @@
    « Empilee » du tour 3, propositions 3 (Mon travail) et 6 (Pieces).
    « Blanche » = la surface du theme : blanc pur en clair (et violet, orange,
    argile), #282828 en sombre. Liseré or en haut, voile sur l'ecran dessous.
-   Toutes les teintes viennent des variables du theme (rig-charte.css). */
+   Toutes les teintes viennent des variables du theme (rig-charte.css).
+
+   « VERRE LIQUIDE » (/draft du 17/12/2026, conv-2723, proposition 6) : la palette
+   est une plaque de verre sur une lumiere qui derive (la toile .rig-palette__lumiere,
+   dessinee par Palette.tsx), la liste et l'apercu deux panneaux de verre BOMBES
+   dessus ; la plaque de la ligne choisie et la pastille de l'onglet actif coulent
+   d'une place a l'autre (Palette.tsx, couler). Le blanc des reflets est le meme dans
+   tous les themes, comme sur la maquette : c'est la lumiere, pas une teinte.
+   Pas de garde « prefers-reduced-motion » : l'ecoulement et la lumiere SONT le
+   choix, et le poste de l'utilisateur a ce reglage actif (meme choix que les
+   anneaux de l'accueil, rig-accueil.css). */
 
 .rig-palette__voile {
   position: fixed;
@@ -20,20 +30,44 @@
 
 .rig-palette {
   --rig-palette-choisi: color-mix(in srgb, var(--rig-or) 16%, transparent);
+  position: relative;
+  isolation: isolate;
   width: min(900px, 100%);
-  max-height: min(640px, 82vh);
+  /* Une hauteur FIXE, comme la maquette : passer d'une source a une autre ne fait pas sauter la palette. */
+  height: min(640px, 82vh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   container-type: inline-size;
-  background: var(--rig-surface);
+  background: var(--rig-fond);
   color: var(--rig-texte);
-  border: 1px solid var(--rig-bord);
-  border-top: 2px solid var(--rig-or);
-  border-radius: 12px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .30), 0 2px 8px rgba(0, 0, 0, .22);
+  border-radius: 22px;
+  box-shadow: 0 24px 62px color-mix(in srgb, var(--rig-texte) 18%, transparent), 0 2px 8px rgba(0, 0, 0, .16);
   font: 13px/1.45 var(--rig-font);
 }
+/* La lumiere : une petite toile etiree sous tout le reste (Palette.tsx, Lumiere) ; saturee comme derriere le verre de
+   la maquette (backdrop-filter saturate). */
+.rig-palette__lumiere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: saturate(1.7);
+}
+/* Le verre par-dessus la lumiere : la surface du theme a 42 %, son liseré et le reflet du haut. */
+.rig-palette::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--rig-surface) 42%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), inset 0 2px 0 color-mix(in srgb, #FFFFFF 65%, transparent);
+}
+.rig-palette > :not(.rig-palette__lumiere) { position: relative; z-index: 1; }
 .rig-palette mark {
   background: color-mix(in srgb, var(--rig-or) 32%, transparent);
   color: inherit;
@@ -60,8 +94,7 @@
   align-items: center;
   gap: 10px;
   height: 50px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--rig-bord);
+  padding: 0 18px;
   flex: none;
 }
 .rig-palette__saisie > .rig-palette__picto { width: 18px; height: 18px; color: var(--rig-focus); }
@@ -112,13 +145,71 @@
   flex: none;
 }
 
-/* ---- les filtres de « Mon travail » ---- */
+/* ---- les sources, en onglets : la pastille de verre coule sous l'onglet actif ---- */
+.rig-palette__onglets {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 16px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: none;
+}
+.rig-palette__source {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rig-texte-2);
+  font: 13.5px var(--rig-font);
+  cursor: pointer;
+  transition: color .2s;
+}
+.rig-palette__source b { font: 600 11px/1 var(--rig-font-mono); color: var(--rig-focus); }
+.rig-palette__source--vide { color: var(--rig-texte-3); }
+.rig-palette__source--vide b { color: var(--rig-texte-3); font-weight: 400; }
+.rig-palette__source--active { color: var(--rig-texte); font-weight: 650; }
+.rig-palette__source:hover { color: var(--rig-texte); }
+.rig-palette__pastille {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 0;
+  width: 0;
+  height: 30px;
+  margin-top: -13px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+  background: linear-gradient(180deg, color-mix(in srgb, #FFFFFF 70%, var(--rig-surface)), color-mix(in srgb, var(--rig-surface) 75%, transparent));
+  box-shadow: inset 0 2px 2.5px color-mix(in srgb, #FFFFFF 90%, transparent), inset 0 -2px 4px color-mix(in srgb, var(--rig-focus) 25%, transparent),
+              0 6px 17px color-mix(in srgb, var(--rig-focus) 30%, transparent);
+}
+/* Le bilan du jour, en deux chiffres au bout des onglets. */
+.rig-palette__mini {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-left: 12px;
+  font-size: 12px;
+  color: var(--rig-texte-2);
+}
+.rig-palette__mini b { margin-right: 5px; font-size: 18px; font-weight: 500; color: var(--rig-focus); }
+
+/* ---- les filtres de « Mon travail », en tete du panneau de la liste ---- */
 .rig-palette__filtres {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--rig-bord);
+  padding: 10px 10px 4px;
   white-space: nowrap;
   overflow: hidden;
   flex: none;
@@ -149,35 +240,48 @@
   opacity: 1;
 }
 .rig-palette__filtre--actif b { color: var(--rig-or-clair); }
-.rig-palette__moi {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  color: var(--rig-texte-3);
-}
 
-/* ---- le corps : liste a gauche, apercu a droite ---- */
-.rig-palette__corps { display: flex; min-height: 0; flex: 1; }
-.rig-palette__liste {
-  flex: 1.35;
+/* ---- le corps : la liste a gauche, l'apercu a droite, deux panneaux de verre bombes ---- */
+.rig-palette__corps { display: flex; gap: 16px; min-height: 0; flex: 1; padding: 4px 16px 2px; }
+.rig-palette__gauche,
+.rig-palette__apercu {
   min-width: 0;
+  border-radius: 24px;
+  box-shadow: inset 0 3.5px 4.5px color-mix(in srgb, #FFFFFF 60%, transparent), inset 0 -4.5px 9px color-mix(in srgb, var(--rig-texte) 10%, transparent),
+              inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 80%, transparent), 0 17px 37px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+}
+.rig-palette__gauche {
+  flex: 1.3;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--rig-surface) 38%, transparent);
+  overflow: hidden;
+}
+.rig-palette__liste {
+  position: relative;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-width: none;
   /* Arrivee en bas (la suite des greffes s'y charge), la molette ne fait pas defiler la page dessous :
      la palette accrochee a la barre de l'accueil partirait avec elle hors de l'ecran. */
   overscroll-behavior: contain;
-  padding: 4px 8px 10px;
+  padding: 2px 8px 10px;
+}
+/* Des lignes restent dessous : le bas s'estompe (Palette.tsx, marquerDebord), la barre de defilement est cachee. */
+.rig-palette__liste[data-deborde="oui"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
 }
 .rig-palette__apercu {
   flex: 1;
-  min-width: 0;
   overflow-y: auto;
-  border-left: 1px solid var(--rig-bord);
-  padding: 4px 16px 14px;
+  scrollbar-width: none;
+  padding: 14px 18px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  background: color-mix(in srgb, var(--rig-surface) 50%, transparent);
 }
 @container (max-width: 640px) { .rig-palette__apercu { display: none; } }
 
@@ -215,6 +319,31 @@
   background: var(--rig-palette-choisi);
   box-shadow: inset 3px 0 0 var(--rig-focus);
 }
+.rig-palette .rig-palette__ligne { position: relative; z-index: 1; min-height: 42px; border-radius: 17px; }
+.rig-palette .rig-palette__ligne--choisie { background: none; box-shadow: none; }
+/* La plaque de verre sous la ligne choisie : une seule, qui coule d'une ligne a l'autre. Son reflet prend le ton de la
+   ligne (les couleurs des filets, rig-charte.css), l'accent du theme hors du travail. */
+.rig-palette__plaque {
+  --g: var(--rig-focus);
+  position: absolute;
+  top: 0;
+  left: 6px;
+  right: 6px;
+  z-index: 0;
+  height: 0;
+  border-radius: 17px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+  background: linear-gradient(180deg, color-mix(in srgb, #FFFFFF 65%, var(--rig-surface)), color-mix(in srgb, var(--rig-surface) 80%, transparent));
+  box-shadow: inset 0 2.5px 3px color-mix(in srgb, #FFFFFF 90%, transparent), inset 0 -2.5px 5px color-mix(in srgb, var(--g) 22%, transparent),
+              inset 0 0 0 1px color-mix(in srgb, var(--g) 40%, transparent), 0 9px 22px color-mix(in srgb, var(--g) 30%, transparent);
+}
+.rig-palette__plaque[data-ton="alerte"] { --g: #D93B3B; }
+.rig-palette__plaque[data-ton="action"] { --g: #E08A3C; }
+.rig-palette__plaque[data-ton="attente"] { --g: #D4A94F; }
+.rig-palette__plaque[data-ton="ok"],
+.rig-palette__plaque[data-ton="neutre"] { --g: var(--rig-texte-3); }
 .rig-palette__filet {
   width: 4px;
   min-height: 26px;
@@ -222,6 +351,7 @@
   border-radius: 2px;
   flex: none;
 }
+.rig-palette__filet--source { background: color-mix(in srgb, var(--rig-focus) 55%, transparent); }
 .rig-palette__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rig-palette__t1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig-palette__t2 {
@@ -276,6 +406,9 @@
   box-shadow: none;
   color: #2F8A60;
 }
+.rig-palette .rig-palette__etat { background: color-mix(in srgb, var(--rig-texte) 6%, transparent); }
+.rig-palette .rig-palette__etat--al { background: color-mix(in srgb, var(--rig-alerte) 13%, transparent); }
+.rig-palette .rig-palette__etat--ok { background: none; box-shadow: none; color: var(--rig-texte-3); }
 :is([data-rig-theme="sombre"], [data-rig-theme="framboise"], [data-rig-theme="laque"], [data-rig-theme="bouquet"], [data-rig-theme="paon"], [data-rig-theme="amethyste"], [data-rig-theme="automne"], [data-rig-theme="foret"], [data-rig-theme="vague"], [data-rig-theme="abysses"], [data-rig-theme="aurore"], [data-rig-theme="etoiles"]) .rig-palette__etat--ok { color: #5CCB95; }
 .rig-palette__vers {
   width: 22px;
@@ -292,6 +425,7 @@
 }
 .rig-palette__ligne--choisie .rig-palette__vers,
 .rig-palette__ligne:hover .rig-palette__vers { visibility: visible; }
+.rig-palette .rig-palette__ligne--choisie:not(:hover) .rig-palette__vers { visibility: hidden; }
 .rig-palette__vers:hover { background: var(--rig-survol-ligne); color: var(--rig-focus); }
 
 .rig-palette__avatar {
@@ -319,40 +453,65 @@
   font-size: 14px;
 }
 
-/* ---- l'apercu ---- */
-.rig-palette__nom { font-size: 17px; font-weight: 800; line-height: 1.3; }
-.rig-palette__nom .rig-palette__num { font-size: 13px; }
+/* ---- l'apercu : picto et numero, ce que c'est en grand (le nom en gras), son detail, puis ses gestes en bas ---- */
+.rig-palette__an { display: flex; align-items: center; gap: 9px; margin-top: 4px; }
+.rig-palette__an .rig-palette__picto { width: 17px; height: 17px; }
+.rig-palette__an .rig-palette__num { margin: 0; font-size: 14px; color: var(--rig-texte-2); }
+.rig-palette__aq { font-size: 21px; font-weight: 300; line-height: 1.2; overflow-wrap: anywhere; }
+.rig-palette__aq b {
+  display: block;
+  font-weight: 650;
+  background: linear-gradient(95deg, var(--rig-texte) 30%, var(--rig-focus));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.rig-palette__ad { font-size: 12.5px; line-height: 1.5; color: var(--rig-texte-3); }
+.rig-palette__aj { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 12.5px; }
+.rig-palette__aj .rig-palette__al { font-weight: 650; }
+.rig-palette__jauge { display: inline-flex; gap: 3px; }
+.rig-palette__jauge i { width: 12px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--rig-texte) 13%, transparent); }
+.rig-palette__jauge .rig-palette__plein { background: #E08A3C; }
+.rig-palette__jauge--depasse .rig-palette__plein { background: #D93B3B; }
+.rig-palette__jauge--depasse { filter: drop-shadow(0 0 4px color-mix(in srgb, #D93B3B 55%, transparent)); }
+.rig-palette__aw { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--rig-texte-2); }
+.rig-palette__aw .rig-palette__avatar { width: 30px; height: 30px; font-size: 10.5px; line-height: 30px; }
+.rig-palette__ag { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 10px; }
+.rig-palette__geste {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 32px;
+  padding: 0 7px 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rig-surface) 60%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rig-bord);
+  color: var(--rig-texte-2);
+  font: 13px var(--rig-font);
+  text-align: left;
+  cursor: pointer;
+}
+.rig-palette__geste span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rig-palette__geste:hover { color: var(--rig-texte); box-shadow: inset 0 0 0 1px var(--rig-focus); }
+.rig-palette__geste--fort,
+.rig-palette__geste--fort:hover {
+  background: linear-gradient(100deg, var(--rig-focus), color-mix(in srgb, var(--rig-focus) 60%, var(--rig-verbe-trouver)));
+  color: var(--rig-surface);
+  font-weight: 600;
+  box-shadow: inset 0 2.5px 3px color-mix(in srgb, #FFFFFF 45%, transparent), inset 0 -2.5px 4.5px color-mix(in srgb, var(--rig-texte) 25%, transparent),
+              0 6px 17px color-mix(in srgb, var(--rig-focus) 35%, transparent);
+}
+.rig-palette__geste--fort .rig-palette__touche { background: color-mix(in srgb, var(--rig-surface) 22%, transparent); box-shadow: none; color: var(--rig-surface); }
 .rig-palette__para { margin: 2px 0; font-size: 12.5px; color: var(--rig-texte-2); line-height: 1.5; }
 .rig-palette__pale { color: var(--rig-texte-3); font-size: 12px; }
 .rig-palette__centre { text-align: center; }
 .rig-palette__al { color: var(--rig-alerte) !important; }
-.rig-palette__qui {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 0 2px;
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-.rig-palette__qui .rig-palette__avatar { width: 32px; height: 32px; font-size: 11px; line-height: 32px; }
-.rig-palette__delai { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--rig-texte-2); }
-.rig-palette__delai .rig-palette__picto { color: currentColor; }
 .rig-palette__activite { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; padding: 2px 0; color: var(--rig-texte-2); }
 .rig-palette__activite b { color: var(--rig-texte); }
 .rig-palette__point { width: 6px; height: 6px; border-radius: 50%; background: #3FA776; flex: none; align-self: center; }
 .rig-palette__quand { margin-left: auto; font: 11px var(--rig-font-mono); color: var(--rig-texte-3); white-space: nowrap; }
-.rig-palette__chiffres {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid var(--rig-bord);
-  border-bottom: 1px solid var(--rig-bord);
-}
-.rig-palette__chiffres span { display: flex; flex-direction: column; font-size: 11.5px; color: var(--rig-texte-3); }
-.rig-palette__chiffres b { font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--rig-focus); }
-.rig-palette__sources { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--rig-texte-2); }
-.rig-palette__sources span { display: flex; align-items: center; gap: 8px; }
 .rig-palette__page {
   align-self: center;
   width: 100%;
@@ -377,17 +536,6 @@
   border-radius: 2px;
   padding: 3px 5px;
 }
-.rig-palette__form {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 10px;
-  align-items: center;
-  font-size: 12.5px;
-  color: var(--rig-texte-3);
-  margin: 6px 0;
-}
-.rig-palette__form b { color: var(--rig-texte); font-family: var(--rig-font-mono); }
-.rig-palette__form i { height: 18px; border-radius: 4px; background: var(--rig-fond-2); box-shadow: inset 0 0 0 1px var(--rig-bord); }
 
 /* ---- le pied ---- */
 .rig-palette__pied {
@@ -395,12 +543,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  padding: 8px 16px;
-  border-top: 1px solid var(--rig-bord);
+  padding: 8px 20px 12px;
   font-size: 12px;
   color: var(--rig-texte-3);
   flex: none;
 }
+.rig-palette__raccourci { display: inline-flex; align-items: center; gap: 8px; }
+/* Sans objet pour la ligne choisie (rien a m'attribuer, rien a copier) : grise, a sa place. */
+.rig-palette__raccourci--off { opacity: .45; }
 
 /* La pastille « Ctrl K » de la recherche de l'accueil est un BOUTON : elle
    ouvre la palette, pour qui ne connait pas encore le raccourci. */
@@ -416,6 +566,16 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   --rig-palette-choisi: color-mix(in srgb, var(--rig-or) 16%, transparent);
 }
 .rig-recherche--palette .rig-palette__fil { max-width: 40%; }
+/* Ouverte, la barre est le haut de la plaque de verre (maquette Verre liquide) : un liseré clair, un reflet en haut et
+   une ombre douce a la place de l'anneau d'accent du focus (rig-accueil.css, rig-nouvel-accueil.css) ; « Ouvrir en
+   page » suit la taille du texte de la barre. */
+.rig-recherche--fixe.rig-recherche--palette,
+.rig-recherche--fixe.rig-recherche--palette:focus-within,
+.na-tete .rig-recherche--fixe.rig-recherche--palette:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 80%, transparent), inset 0 2px 0 color-mix(in srgb, #FFFFFF 60%, transparent),
+              0 12px 36px color-mix(in srgb, var(--rig-texte) 12%, transparent);
+}
+.rig-recherche--palette > .rig-palette__enpage { font-size: max(12px, .7em); }
 .rig-palette--ancree {
   position: absolute;
   left: 0;
@@ -423,11 +583,10 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   top: calc(100% + 6px);
   z-index: 41;
   width: auto;
-  max-height: min(620px, 72vh);
-  border-top: 1px solid var(--rig-bord);
-  border-radius: 14px;
+  height: min(620px, 72vh);
+  border-radius: 22px;
   cursor: default;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .12);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--rig-texte) 18%, transparent), 0 2px 6px rgba(0, 0, 0, .12);
 }
 :is([data-rig-theme="sombre"], [data-rig-theme="framboise"], [data-rig-theme="laque"], [data-rig-theme="bouquet"], [data-rig-theme="paon"], [data-rig-theme="amethyste"], [data-rig-theme="automne"], [data-rig-theme="foret"], [data-rig-theme="vague"], [data-rig-theme="abysses"], [data-rig-theme="aurore"], [data-rig-theme="etoiles"]) .rig-palette--ancree { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .40); }
 
