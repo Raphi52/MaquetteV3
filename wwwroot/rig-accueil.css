@@ -3683,6 +3683,7 @@
 /* LISTE REPLIEE (demande du 17/12/2026) : la colonne se resserre en un rail de 40 px, menee par --tcw-rail (0 = la liste, 1 = le rail). */
 @property --tcw-rail { syntax: "<number>"; inherits: false; initial-value: 0; }
 .rig-tcw__scene {
+  --tcw-encre-entete: var(--rig-texte);
   --tcw-panneau-min: 420px;
   --tcw-colonne: calc((1 - var(--tcw-rail)) * clamp(210px, var(--tcw-liste, 26%), calc(100% - var(--tcw-panneau-min) - var(--rig-esp-2)))
     + var(--tcw-rail) * 40px);
@@ -3816,6 +3817,7 @@
 
 /* Les precisions d'une commande (reference, date, SIREN) sous son nom, dans le tableau resserre. */
 .rig-tcw__cmd-precisions {
+  display: block;
   font: 11px var(--rig-font-mono); color: var(--rig-texte-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Les marches faites de l'escalier (« 2/3 ») apres le nom : texte secondaire
@@ -3839,23 +3841,27 @@
 .rig-tcw__raison .rig-lm-montant__barre { flex: 0 0 140px; }
 .rig-tcw__raison .rig-lm-montant__texte { flex: 0 0 2.5em; text-align: right; }
 .rig-tcw__raison-texte { min-width: 0; color: var(--rig-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Le tableau defile seul sous les statistiques ; son en-tete colle a la carte, puis au rail une commande ouverte. */
-.rig-tcw__tableau .rig-table thead th { background: var(--rig-surface); }
+/* Le cadre exterieur contient deja les statistiques et l'action de saisie. Seule la grille defile. */
+.rig-tcw__liste > .rig-lm { margin: 0; background: transparent; box-shadow: none; }
+.rig-tcw__liste .rig-tcw__tableau { min-height: 0; }
+.rig-tcw__tableau .rig-lm-etat { max-width: 100%; }
+.rig-tcw__tableau .rig-lm-etat > span { overflow: hidden; text-overflow: ellipsis; }
 /* La ligne de la commande ouverte, amenee dans la vue (Tableaux.tsx), s'arrete sous l'en-tete colle. */
-.rig-tcw__tableau { scroll-padding-top: 32px; }
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table thead th { background: var(--rig-rail); }
-.rig-tcw__tableau .rig-lm-etat, .rig-tcw__tableau .rig-lm-identite { max-width: 100%; }
+.rig-tcw__tableau { scroll-padding-top: 40px; }
 /* Les colonnes courtes a leur largeur ; le nom et la derniere colonne (raison, validee par, etat) se partagent le reste. */
 .rig-tcw__tableau th.rig-tcw__col-date { width: 96px; }
 .rig-tcw__tableau th.rig-tcw__col-ref { width: 140px; }
 .rig-tcw__tableau th.rig-tcw__col-nom { width: 26%; }
-.rig-tcw__tableau th.rig-tcw__col-famille { width: 200px; }
-/* Resserre (commande ouverte) : une seule cellule sur trois lignes -- nom et marches, precisions, raison. */
-.rig-table tbody td.rig-tcw__compact {
-  height: auto; max-width: none; padding: 6px 10px;
-  display: flex; flex-direction: column; gap: 2px; white-space: normal;
-}
-.rig-tcw__compact .rig-lm-etat { font-size: 11.5px; }
+.rig-tcw__tableau th.rig-tcw__col-famille { width: 230px; }
+/* La colonne resserree garde les textes et le fond du menu. Les cartes utilisent son voile
+   et l'en-tete conserve l'encre du theme, y compris quand le menu est sombre sur une page claire. */
+.rig-tcw__scene--ouverte .rig-tcw__tableau { --rig-fond: transparent; }
+.rig-tcw__scene--ouverte .rig-tcw__tableau thead { --rig-texte: var(--tcw-encre-entete); }
+/* Sur ce fond transparent, l'ombre du socle ne masque pas les lignes au-dessus de l'en-tete. */
+.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table thead th { top: 0; }
+.rig-tcw__scene--ouverte .rig-tcw__tableau tbody { --rig-surface: var(--rig-rail-voile); }
+.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-lm-identite { padding: 6px 0; }
+.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-lm-etat { font-size: 11.5px; white-space: normal; overflow-wrap: anywhere; }
 /* La raison de l'automate en tete du detail d'une commande a traiter. */
 .rig-tcw__raison-tete { font-weight: 600; }
 /* Apres la cause en tete du detail, la consigne de l'escalier, en graisse normale. */

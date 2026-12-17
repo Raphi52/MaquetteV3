@@ -12,8 +12,8 @@
 // de l'ecran : EcranCommandesWeb.tsx). Briques et couleurs de la charte des listes
 // (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
 
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { CartesChiffrees, VuesListe, type Teinte } from '../../composants/ListeModerne'
+import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { CartesChiffrees, CelluleIdentite, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, type Teinte } from '../../composants/ListeModerne'
 import type { Geste } from '../../session'
 
 export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
@@ -49,28 +49,44 @@ const TeinteEtat: Record<string, Teinte> = {
   'À traiter': 'bleu', 'Mise en attente': 'orange', 'Validée': 'vert', 'Rejetée': 'rouge', 'Saisie manuelle': 'gris',
 }
 
-/** Une colonne : son titre, sa cellule, la classe de sa cellule et celle de son en-tete (sa largeur). */
-interface Colonne { titre: string; cellule: (l: LigneCw) => ReactNode; classe?: string; largeur?: string }
+/** Chaque colonne rend sa cellule entière, y compris les cellules d'identité du socle. */
+interface Colonne { titre: string; cellule: (l: LigneCw) => ReactNode; largeur?: string }
 
-const Recue: Colonne = { titre: 'Reçue le', cellule: (l) => l.date, classe: 'rig-table__mono', largeur: 'rig-tcw__col-date' }
-const Reference: Colonne = { titre: 'Référence', cellule: (l) => l.reference, classe: 'rig-table__mono', largeur: 'rig-tcw__col-ref' }
+const Recue: Colonne = { titre: 'Reçue le', cellule: (l) => <td className="rig-table__mono">{l.date}</td>, largeur: 'rig-tcw__col-date' }
+const Reference: Colonne = { titre: 'Référence', cellule: (l) => <td className="rig-table__mono" title={l.reference}>{l.reference}</td>, largeur: 'rig-tcw__col-ref' }
 const Debiteur: Colonne = {
   titre: 'Débiteur',
   largeur: 'rig-tcw__col-nom',
   cellule: (l) => (
-    <span className="rig-lm-identite">
-      <span className="rig-lm-identite__nom" title={l.nom}>{l.nom}</span>
-      {l.direct && <span className="rig-lm-pastille rig-lm-t-vert" title="Un seul dossier correspond à la commande.">Rapprochement direct</span>}
-    </span>
+    <CelluleIdentite nom={l.nom} titre={l.nom} avatar={l.nom !== '—'}
+                     objet={l.direct ? <Pastille teinte="vert" titre="Un seul dossier correspond à la commande.">Rapprochement direct</Pastille> : undefined} />
   ),
 }
-const Famille: Colonne = { titre: 'Famille', largeur: 'rig-tcw__col-famille', cellule: (l) => <span className={`rig-lm-pastille rig-lm-t-${TeinteRang[l.rang] ?? 'gris'}`} title={l.type}>{l.type}</span> }
+const Famille: Colonne = {
+  titre: 'Famille', largeur: 'rig-tcw__col-famille',
+  cellule: (l) => <td><Pastille teinte={TeinteRang[l.rang] ?? 'gris'} titre={l.type}>{l.type}</Pastille></td>,
+}
+function raison(l: LigneCw) {
+  return l.raison === null ? null : (
+    <PointEtat teinte={TeinteRaison[l.sorteRaison ?? ''] ?? 'gris'}><span title={l.raison}>{l.raison}</span></PointEtat>
+  )
+}
 const Raison = (titre: string): Colonne => ({
   titre,
-  cellule: (l) => l.raison === null ? '—' : (
-    <span className={`rig-lm-etat rig-lm-t-${TeinteRaison[l.sorteRaison ?? ''] ?? 'gris'}`} title={l.raison}><i />{l.raison}</span>
-  ),
+  cellule: (l) => <td>{raison(l) ?? '—'}</td>,
 })
+
+const Compacte: Colonne = {
+  titre: 'Commande',
+  cellule: (l) => (
+    <CelluleIdentite nom={l.nom} titre={`${l.nom} · ${l.precisions}`} avatar={l.nom !== '—'}
+                     objet={<><span className="rig-tcw__cmd-precisions">{l.precisions}</span>{raison(l)}</>}
+                     apres={l.avancement !== null && (
+                       <span className={`rig-tcw__avancement ${l.prete ? 'rig-tcw__avancement--prete' : ''}`}
+                             title="Marches faites : dossier, choix, édition">{l.avancement}</span>
+                     )} />
+  ),
+}
 
 /** Les colonnes de chaque tableau (le nom de la tuile, TableauCommandes du pont). */
 const Colonnes: Record<string, Colonne[]> = {
@@ -80,14 +96,12 @@ const Colonnes: Record<string, Colonne[]> = {
     { ...Recue, titre: 'Traitée le' }, Reference, Debiteur, Famille,
     {
       titre: 'Validée par',
-      cellule: (l) => l.valideePar === 'Automate'
-        ? <span className="rig-lm-pastille rig-lm-t-vert"><i />Automate</span>
-        : l.valideePar,
+      cellule: (l) => <td>{l.valideePar === 'Automate' ? <Pastille teinte="vert">Automate</Pastille> : l.valideePar}</td>,
     },
   ],
   Manuelles: [
     { ...Recue, titre: 'Saisie le' }, Reference, { ...Debiteur, titre: 'Client' },
-    { titre: 'État', cellule: (l) => <span className={`rig-lm-etat rig-lm-t-${TeinteEtat[l.etat] ?? 'gris'}`}><i />{l.etat}</span> },
+    { titre: 'État', cellule: (l) => <td><PointEtat teinte={TeinteEtat[l.etat] ?? 'gris'}>{l.etat}</PointEtat></td> },
   ],
 }
 
@@ -153,41 +167,30 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
 
 /** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison. */
 export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; lignes: LigneCw[]; compact: boolean; geste: Geste }) {
-  const colonnes = Colonnes[tableau] ?? Colonnes.ATraiter!
+  const colonnes = compact ? [Compacte] : Colonnes[tableau] ?? Colonnes.ATraiter!
   // La commande ouverte reste visible dans la liste : « Suivant », ou l'enchainement apres une decision, avance sans clic sur sa ligne.
   const ouverte = lignes.find((l) => l.active)?.id
   const ligneOuverte = useRef<HTMLTableRowElement>(null)
   useEffect(() => { ligneOuverte.current?.scrollIntoView?.({ block: 'nearest' }) }, [ouverte])
   return (
-    <div className="rig-table-cadre rig-tcw__tableau">
-      <table className="rig-table rig-lm-table" aria-label="Commandes">
-        <thead>
-          <tr>{compact ? <th>Commande</th> : colonnes.map((c) => <th key={c.titre} className={c.largeur}>{c.titre}</th>)}</tr>
-        </thead>
-        <tbody>
-          {lignes.map((l) => (
-            <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
-                ref={l.active ? ligneOuverte : undefined}
-                onClick={() => geste('Choisir', l.id)}>
-              {compact ? (
-                <td className="rig-tcw__compact">
-                  <span className="rig-lm-identite">
-                    <span className="rig-lm-identite__nom" title={l.nom}>{l.nom}</span>
-                    {l.avancement !== null && (
-                      <span className={`rig-tcw__avancement ${l.prete ? 'rig-tcw__avancement--prete' : ''}`}
-                            title="Marches faites : dossier, choix, édition">{l.avancement}</span>
-                    )}
-                  </span>
-                  <span className="rig-tcw__cmd-precisions">{l.precisions}</span>
-                  {l.raison !== null && (
-                    <span className={`rig-lm-etat rig-lm-t-${TeinteRaison[l.sorteRaison ?? ''] ?? 'gris'}`} title={l.raison}><i />{l.raison}</span>
-                  )}
-                </td>
-              ) : colonnes.map((c) => <td key={c.titre} className={c.classe}>{c.cellule(l)}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ListeModerne>
+      <div className="rig-table-cadre rig-tcw__tableau">
+        <table className="rig-table rig-lm-table" aria-label="Commandes">
+          <thead>
+            <tr>{colonnes.map((c) => <th key={c.titre} className={c.largeur}>{c.titre}</th>)}</tr>
+          </thead>
+          <tbody>
+            {lignes.map((l) => (
+              <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
+                  ref={l.active ? ligneOuverte : undefined}
+                  onClick={() => geste('Choisir', l.id)}>
+                {colonnes.map((c) => <Fragment key={c.titre}>{c.cellule(l)}</Fragment>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <PiedListe><span><b>{lignes.length}</b>{lignes.length === 1 ? ' commande affichée' : ' commandes affichées'}</span></PiedListe>
+    </ListeModerne>
   )
 }

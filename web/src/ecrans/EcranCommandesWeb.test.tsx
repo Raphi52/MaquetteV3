@@ -86,6 +86,11 @@ function session(depart: VueCommandesWeb, reagir: (vue: VueCommandesWeb, geste: 
   return { gestes, pont }
 }
 
+// Les initiales décoratives sont contrôlées à part du texte de la cellule.
+function texteCellule(c: Element) {
+  return (c.querySelector('.rig-lm-identite__textes') ?? c).textContent
+}
+
 describe('EcranCommandesWeb', () => {
   it('la recherche en pilule ouvre l\'ecran, sans en-tete au-dessus (ni date, ni compte « à traiter »)', async () => {
     session(vueDeBase())
@@ -118,13 +123,18 @@ describe('EcranCommandesWeb', () => {
 
     // « À traiter » : reçue le, référence, débiteur, famille, raison ; la raison de l'automate et le motif du rejet, teintés.
     const tableau = container.querySelector('.rig-tcw__scene > .rig-tcw__liste table.rig-table')!
+    // Sans le cadre .rig-lm, le tableau perd les cartes et l'en-tête communs aux listes.
+    expect(tableau.matches('.rig-lm .rig-table-cadre > .rig-lm-table')).toBe(true)
     expect([...tableau.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Reçue le', 'Référence', 'Débiteur', 'Famille', 'Raison'])
     const lignes = [...tableau.querySelectorAll('tbody tr')]
-    expect(lignes.map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent))).toEqual([
+    expect(lignes.map((l) => [...l.querySelectorAll('td')].map(texteCellule))).toEqual([
       ['12/11/2026', 'IG-12345', 'TRANSNORD SARapprochement direct', 'État d\'endettement',
        'Aucun débiteur trouvé'],
       ['13/11/2026', 'IG-12399', 'SCI DU PARC', 'Non-opposition', 'Rejetée : doublon'],
     ])
+    expect(lignes.map((l) => l.querySelector('.rig-lm-avatar[aria-hidden="true"]')?.textContent)).toEqual(['T', 'P'])
+    expect(lignes[0]!.querySelector('.rig-lm-identite__objet .rig-lm-pastille')?.textContent).toBe('Rapprochement direct')
+    expect(container.querySelector('.rig-lm-pied')?.textContent).toBe('2 commandes affichées')
     expect(lignes[0]!.querySelector('td:nth-child(4) .rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
     expect(lignes[0]!.querySelector('td:nth-child(5) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(lignes[1]!.querySelector('td:nth-child(5) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
@@ -154,8 +164,22 @@ describe('EcranCommandesWeb', () => {
     const deux = render(<EcranCommandesWeb />)
     await screen.findByText('DECOR LOISIRS')
     expect([...deux.container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Saisie le', 'Référence', 'Client', 'État'])
-    expect([...deux.container.querySelectorAll('tbody td')].map((c) => c.textContent)).toEqual(['01/10/2026', 'MAN-3801-0001', 'DECOR LOISIRS', 'Validée'])
+    expect([...deux.container.querySelectorAll('tbody td')].map(texteCellule)).toEqual(['01/10/2026', 'MAN-3801-0001', 'DECOR LOISIRS', 'Validée'])
+    expect(deux.container.querySelector('.rig-lm-avatar')?.textContent).toBe('DL')
+    expect(deux.container.querySelector('.rig-lm-pied')?.textContent).toBe('1 commande affichée')
     expect(deux.container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
+  })
+
+  it('en attente sans dénomination : conserve le tiret sans inventer d’initiales et affiche le motif', async () => {
+    const vue = vueDeBase()
+    session({ ...vue, tableau: 'EnAttente', statistiques: null, lignes: [
+      { ...vue.lignes[0]!, nom: '—', direct: false, raison: 'Pièce manquante', sorteRaison: 'motif' },
+    ] })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByRole('columnheader', { name: 'Motif' })
+    expect(container.querySelector('.rig-lm-identite__nom')?.textContent).toBe('—')
+    expect(container.querySelector('.rig-lm-avatar')).toBeNull()
+    expect(container.querySelector('.rig-lm-etat span')?.getAttribute('title')).toBe('Pièce manquante')
   })
 
   it('les etiquettes de famille remontent leur famille (« Toutes » : vide) ; « Lancer l\'automate » remonte son geste', async () => {
@@ -234,6 +258,10 @@ describe('EcranCommandesWeb', () => {
     expect(container.querySelector('tr.rig-ligne--valide')!.getAttribute('aria-current')).toBe('true')
     // Resserre : une colonne, le nom, ses precisions et sa raison ; les statistiques laissent la place au detail.
     expect([...container.querySelectorAll('.rig-tcw__liste thead th')].map((t) => t.textContent)).toEqual(['Commande'])
+    const choisie = container.querySelector('.rig-lm .rig-lm-table tr[aria-current="true"]')!
+    expect(choisie.querySelector('.rig-lm-avatar')?.textContent).toBe('P')
+    expect(choisie.querySelector('.rig-tcw__cmd-precisions')?.textContent).toBe('IG-12399 · 13/11')
+    expect(choisie.querySelector('.rig-tcw__avancement--prete')?.textContent).toBe('3/3')
     expect(container.querySelector('tr.rig-ligne--valide .rig-lm-etat')!.textContent).toBe('Rejetée : doublon')
     expect(container.querySelector('.rig-tcw__statistiques')).toBeNull()
     // En tete du detail : la cause de l'automate, puis la consigne de l'escalier.
