@@ -35,6 +35,9 @@
     <Compile Include="Alertes.cs" />
     <!-- Un dossier RCS par son numero (LectureDossier.cs), plan-000b8029 lot 3. -->
     <Compile Include="Dossier.cs" />
+    <!-- « Informations du dossier » (LectureInformationsDossier.cs), plan-000b8029 lot 4 : le banc, et la comparaison « informations-copie ». -->
+    <Compile Include="InformationsDossier.cs" />
+    <Compile Include="InformationsDossierCopie.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

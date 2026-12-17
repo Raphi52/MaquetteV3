@@ -209,7 +209,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             page.Agir("ouvrirNumero", JsonSerializer.SerializeToElement("2022B00001"));
             await page.LectureDuDossier;
             var v = page.Vue().Dossier;
-            exiger(v is { Objet: "ZEIT", Avis.Etat: "lu", Bandeau: null, Pieces: 1 } && v.Apercu?.Apercu?.Kbis is { GreffeLibelle: "Greffe du Tribunal de Commerce du Banc", VilleRcs: "Le Banc" } k
+            exiger(v is { Objet: "ZEIT", Avis: null, Fiche: not null, Bandeau: null, Pieces: 1 } && v.Apercu?.Apercu?.Kbis is { GreffeLibelle: "Greffe du Tribunal de Commerce du Banc", VilleRcs: "Le Banc" } k
                    && k.Sections.SelectMany(s => s.Lignes).Any(l => l is { Titre: "Adresse du siège", Libelle: "3 bis Rue Blanc Fontaine 38000 GRENOBLE" }),
                 $"la page, par la route et la base : {v?.Numero} {v?.Objet}, l'extrait au greffe de sa base");
         }
@@ -257,7 +257,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         WHERE s.DSSRC_NUM_GESTION = @numero
         """;
 
-    private const string AdresseV2 = """
+    internal const string AdresseV2 = """
         SELECT CONCAT_WS(' ', NULLIF(a.ADRBS_PRE_ADRESSE, ''), NULLIF(a.ADRBS_NUM_VOIE, ''), NULLIF(a.ADRBS_COMPLEMENT_NO, ''), NULLIF(v.R_TYPEVOIE_LIBELLE_ECRAN, ''), NULLIF(a.ADRBS_NOM_VOIE, ''),
                       'BP ' + NULLIF(a.ADRBS_BOITE_POSTALE, ''), NULLIF(a.ADRBS_SUITE_ADRESSE, ''), NULLIF(a.ADRBS_CODE_POSTAL, ''), NULLIF(a.ADRBS_LOCALITE_POSTALE, ''),
                       'CEDEX' + CASE WHEN a.ADRBS_CEDEX = '.' THEN '' ELSE ' ' + NULLIF(a.ADRBS_CEDEX, '') END,

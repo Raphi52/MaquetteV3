@@ -82,7 +82,7 @@ public static class LectureDossier
         FROM rec.Adresse AS a
         LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = a.TypeVoie
         LEFT JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = a.Pays
-        WHERE a.Id IN (@a, @b, @c)
+        WHERE a.Id IN (/*ids*/)
         """;
 
     // Les memes colonnes d'adresse, sous les memes noms : une seule mise en forme (Ligne).
@@ -179,13 +179,14 @@ public static class LectureDossier
         return lus;
     }
 
-    private static async Task<Dictionary<int, (string Texte, string Pays)>> AdressesAsync(SqlConnection baseGreffe, int?[] ids, CancellationToken ct)
+    /// <summary>Ces adresses, sur une ligne, et leur pays. « Informations du dossier » lit les siennes ici : une adresse s'écrit de la même façon
+    /// dans le bandeau, sur l'extrait et dans la fiche.</summary>
+    internal static async Task<Dictionary<int, (string Texte, string Pays)>> AdressesAsync(SqlConnection baseGreffe, IEnumerable<int?> ids, CancellationToken ct)
     {
         var lues = new Dictionary<int, (string, string)>();
-        if (ids.All(i => i is null)) return lues;
-        static object Valeur(int? i) => i is { } v ? v : DBNull.Value;
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteAdresses, ct,
-            new SqlParameter("@a", Valeur(ids[0])), new SqlParameter("@b", Valeur(ids[1])), new SqlParameter("@c", Valeur(ids[2])));
+        var cles = ids.OfType<int>().Distinct().ToArray();
+        if (cles.Length == 0) return lues;
+        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteAdresses.Replace("/*ids*/", string.Join(", ", cles), StringComparison.Ordinal), ct);
         while (await r.ReadAsync(ct)) lues[Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture)] = (Ligne(r), FormeLigne.Texte(r, "Pays").Trim());
         return lues;
     }

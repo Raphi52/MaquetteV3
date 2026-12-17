@@ -20,7 +20,7 @@ namespace RigV3Desktop.Pont;
 // ============================================================
 
 /// <summary>Ce que la page d'un dossier du greffe dit à la place de ses informations : la lecture en cours, un numéro inconnu, un type de
-/// dossier pas encore lu, une panne, ou les informations pas encore lues.</summary>
+/// dossier ou une fiche pas encore lus, une panne ; au-dessus d'elles, une relecture qui a échoué (« lu »).</summary>
 /// <param name="Etat">« lecture », « lu », « inconnu », « autre » ou « panne ».</param>
 /// <param name="Relire">La page propose « Réessayer » (le geste « ouvrirNumero », qui relit la base).</param>
 public sealed record AvisDossierVue(string Etat, string Titre, string Texte, bool Relire);
@@ -116,6 +116,8 @@ public sealed partial class SessionPlanTravail
     {
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "ce dossier", (s, g) => s.LireAsync<DossierDemande>(RoutesDossier.Pour(g, numero)));
         Planifier(() => PoserDossierLu(greffe, numero, lu));
+        // Ses informations, une fois le dossier trouvé : la page est déjà là quand elles arrivent.
+        if (lu is { DuServeur: true, Valeur.Dossier: not null }) await LireInformationsAsync(serveur, greffe, numero);
     }
 
     private void PoserDossierLu(string greffe, string numero, LectureEcranMain<DossierDemande> lu)
@@ -179,7 +181,10 @@ public sealed partial class SessionPlanTravail
             [
                 new NoeudGed(LibelleKbisDuGreffe, "piece", Jour(DateTime.Today), 1, "EXTRAIT",
                              "Base du greffe", texte, []),
-                new NoeudGed(InformationsDossier.LibelleNoeud, ArbreDemo.IconeFicheDossier, "", 0, "", "", "", []),
+                NoeudFiche(InformationsDossier.LibelleNoeud),
+                // Les deux autres fiches de RIG v2, à leur place ; pas encore lues, elles le disent (DossierDuGreffeInformations.cs).
+                Branche("Dépôts d'actes", [NoeudFiche(LibelleInfosDepots)]),
+                Branche("Formalités", [NoeudFiche(LibelleInfosFormalites)]),
             ], ArbreDemo.DomaineRcs),
         ]);
     }
@@ -237,11 +242,11 @@ public sealed partial class SessionPlanTravail
     private static string SirenEspace(string siren) => siren.Length == 9 ? $"{siren[..3]} {siren[3..6]} {siren[6..]}" : siren;
 
     /// <summary>Ce que la colonne des données dit tant que les informations du dossier ne sont pas lues ; null sur la démonstration.</summary>
-    private static AvisDossierVue? AvisDuGreffe(DossierDuGreffe? reel) => reel?.Etat switch
+    private AvisDossierVue? AvisDuGreffe(DossierDuGreffe? reel) => reel?.Etat switch
     {
         null => null,
         EtatDuGreffe.Lecture => new("lecture", TitreInformations, reel.Message, false),
-        EtatDuGreffe.Lu => new("lu", TitreInformations, reel.Message.Length > 0 ? reel.Message : "Elles ne sont pas encore lues dans la base du greffe.", reel.Message.Length > 0),
+        EtatDuGreffe.Lu => AvisDesInformations(reel),
         EtatDuGreffe.Inconnu => new("inconnu", "Dossier introuvable", reel.Message, true),
         EtatDuGreffe.NonLu => new("autre", "Dossier pas encore lu", reel.Message, false),
         _ => new("panne", "Dossier non lu", reel.Message, true),

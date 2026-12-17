@@ -2880,6 +2880,26 @@
 .rig-infos__section .rig-saisie-champ__colonne { opacity: 0; transition: opacity .12s ease; }
 .rig-infos__section .rig-saisie-champ:hover .rig-saisie-champ__colonne,
 .rig-infos__section .rig-saisie-champ__saisie:focus ~ .rig-saisie-champ__colonne { opacity: 1; }
+/* Un dossier DU GREFFE : un bloc montre toutes les lignes de sa table (33 dirigeants), chacune sur UNE ligne a son nom, a deplier.
+   Le nom reste en casse normale : c'est une donnee, pas un titre de groupe. */
+/* Pas d'aimantation sur ces listes longues : a chaque lettre du filtre, elle ramenait un bloc en haut et sortait le filtre de l'ecran. */
+.rig-infos--greffe { scroll-snap-type: none; scroll-behavior: auto; }
+.rig-infos__deplier { cursor: pointer; padding: 0 8px; border: 1px solid var(--rig-bord-faible); border-radius: 999px; background: transparent;
+    color: var(--rig-texte-2); font: 500 11px/18px var(--rig-font); letter-spacing: 0; text-transform: none; }
+.rig-infos__deplier:hover { color: var(--rig-texte); border-color: var(--rig-accent, #E8A317); }
+.rig-infos__ligne { border-top: 1px solid var(--rig-bord-faible); padding: 4px 0; }
+.rig-infos__ligne[open] { padding-bottom: 12px; }
+.rig-infos__ligne-nom { display: flex; align-items: baseline; gap: 8px; cursor: pointer;
+    color: var(--rig-texte); font: var(--rig-fs-dense)/1.5 var(--rig-font); }
+.rig-infos__ligne-nom:hover { color: var(--rig-accent, #E8A317); }
+.rig-infos__rang { flex: none; min-width: 2ch; text-align: right; font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
+.rig-infos__ligne .rig-champs { padding-left: calc(2ch + 8px); }
+.rig-infos__rien { margin: 0; grid-column: 1 / -1; font-size: 11px; color: var(--rig-texte-3); }
+/* Une valeur longue (adresse, texte d'une mention) prend la largeur du bloc et la hauteur de son texte : jamais coupee. */
+.rig-infos__section .rig-saisie-champ:has(.rig-infos__long) { grid-column: 1 / -1; }
+.rig-infos__section .rig-infos__long { field-sizing: content; width: 100%; box-sizing: border-box; min-height: 0; resize: none; overflow: hidden;
+    font: var(--rig-fs-dense)/1.45 var(--rig-font); color: inherit; }
+.rig-infos__absents { font-size: 11px; line-height: 1.45; color: var(--rig-texte-2); }
 
 /* Les POINTS A CORRIGER du dossier ouvert (2026-09-15) : une pastille dans
    l'entete depuis le 19/11/2026 (proposition 5 du /draft), qui deroule un lien

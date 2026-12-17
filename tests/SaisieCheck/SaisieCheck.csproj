@@ -42,4 +42,9 @@
   <ItemGroup>
     <Compile Include="../../Pont/JSInvokable.cs" Link="Pont/JSInvokable.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Ce que la base du greffe rend a la fiche (InformationsDossierLues), que Pont/FicheInformationsDossier.cs montre. -->
+    <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
+  </ItemGroup>
+
 </Project>

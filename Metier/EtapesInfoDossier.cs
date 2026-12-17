@@ -18,13 +18,13 @@ public static class EtapesInfoDossier
 {
     public static readonly EtapeInfoDossier[] Etapes =
     [
-        new("Identite", [
+        new("Identité", [
             "DOSSIER_RCS", "INSCRIT_PP", "INSCRIT_PM",
             "SITUATION_MATRIMO", "INSAISISSABILITE"]),
-        new("Activite et etablissements", [
+        new("Activité et établissements", [
             "ACTIVITE", "ACTIVITE_CONDITIONS_EXERCICE", "BRANCHE_ACTIVITE",
             "ETABLISSEMENT", "MUTATION_FONDS", "LOI_1956"]),
-        new("Personnes liees", [
+        new("Personnes liées", [
             "DIRIGEANT", "DIRIGEANT_PP", "DIRIGEANT_PM", "REPRESENTANT_PM",
             "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL", "ENTOURAGE",
             "TNS", "TNS_BENEFICIAIRE"]),
@@ -33,7 +33,7 @@ public static class EtapesInfoDossier
         new("Mentions et observations", [
             "NOTE_DOSSIER_RCS", "MENTION_OBSERVATION", "OBSERVATION_RCS",
             "MENTION_SPECIAL", "HORS_RESSORT"]),
-        new("Procedures et offices", ["OFFICE_PC", "OFFICE_AUTRE"]),
+        new("Procédures et offices", ["OFFICE_PC", "OFFICE_AUTRE"]),
     ];
 
     /// <summary>L'etape qui porte cette table, ou la derniere par defaut.</summary>

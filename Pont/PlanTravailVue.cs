@@ -481,7 +481,8 @@ public sealed partial class SessionPlanTravail
 
         FicheColonneVue? fiche = null;
         EtapesVue? etapes = null;
-        // Un dossier du greffe n'a ni la fiche ni le formulaire de la demonstration : sa colonne dit ou en est la lecture (Avis).
+        // Un dossier du greffe n'a pas le formulaire de la demonstration : sa colonne montre sa fiche, remplie par la base
+        // (DossierDuGreffeInformations.cs), ou dit ou en est la lecture (Avis).
         var donnees = DonneesVisible && reel is null;
         if (donnees && NoeudSelectionne is { EstFiche: true })
         {
@@ -502,6 +503,7 @@ public sealed partial class SessionPlanTravail
         {
             etapes = VueEtapes(d);
         }
+        else if (DonneesVisible && reel is not null) fiche = FicheDuGreffe(reel);
 
         return new DossierVue(d.Numero, d.Objet, d.Siren, d.Type, d.Statut,
             !GuideVisible && DocumentAReafficher is not null, sommaire, bandeau, StyleCorps, VueTache(),

@@ -110,7 +110,7 @@ internal static class Programme
         Exiger(plan.Vue().Dossier is null && plan.Vue().Onglets?.Single(o => o.Code == "AFFAIRE:2022B00004") is { Libelle: "ZEIT", Actif: false }, "la réponse nomme l'onglet sans reprendre l'écran à l'agent");
         Ouvrir(plan, "2022B00004");
         var zeit = D(plan);
-        Exiger(zeit is { Numero: "2022B00004", Objet: "ZEIT", Siren: "908738420", Bandeau: null, Scellement: null, Etapes: null, Fiche: null, Tache: null, Avis: { Etat: "lu", Relire: false } }
+        Exiger(zeit is { Numero: "2022B00004", Objet: "ZEIT", Siren: "908738420", Bandeau: null, Scellement: null, Etapes: null, Fiche: not null, Tache: null, Avis: null }
                && zeit.EnCours is { Travail.Length: 0, HorsDelai: 0, Activite.Length: 0 },
             $"lue : le nom à la place du numéro répété ({zeit.Numero} {zeit.Objet}), ni points à corriger, ni « validé », ni saisie");
         Exiger((Champ(zeit, "SIREN"), Champ(zeit, "Forme juridique"), Champ(zeit, "Désignation"), Champ(zeit, "Adresse"), Champ(zeit, "Immatriculation"), Champ(zeit, "Type"))
@@ -182,7 +182,7 @@ internal static class Programme
         serveur.EnPanne = false;
         Agir(plan, "ouvrirNumero", "2001B00251");
         plan.LectureDuDossier.GetAwaiter().GetResult();
-        Exiger(D(plan) is { Objet: "SOCIETE REVENUE", Avis.Etat: "lu" }, "« Réessayer » relit la base et remplit la page");
+        Exiger(D(plan) is { Objet: "SOCIETE REVENUE", Avis: null, Fiche: not null }, "« Réessayer » relit la base et remplit la page");
         serveur.EnPanne = true;
         Ouvrir(plan, "2001B00251");
         Exiger(D(plan) is { Objet: "SOCIETE REVENUE", Avis: { Relire: true } relu } && relu.Texte.StartsWith("Relecture impossible", StringComparison.Ordinal), "une relecture en panne garde ce qui a été lu, et le dit");
@@ -197,13 +197,63 @@ internal static class Programme
         Agir(plan, "ouvrirNumero", "004176");
         Exiger(D(plan) is { Avis: null, Objet: "Modification - SCI DU PARC", Pieces: > 20 }, "une affaire de démonstration, dont le numéro n'est pas celui d'un greffe, reste la démonstration");
 
+        // ---- 6 bis. SES INFORMATIONS (lot 4) : la fiche de la démonstration, remplie par la base, et elle seule.
+        static VueFiche F(DossierVue d) => FicheInformationsDossier.Vue(d.Fiche!.Session);
+        static IEnumerable<string> TextesDeLaFiche(VueFiche f) => f.Sections.SelectMany(s => s.Champs.Concat(s.Lignes.SelectMany(l => l.Champs)).Select(c => c.Valeur).Concat(s.Lignes.Select(l => l.Nom)));
+        Ouvrir(plan, "2022B00004");
+        var fiche = F(D(plan));
+        Exiger(fiche is { DuGreffe: true, LectureSeule: true, Numero: "2022B00004", Lignes: 4, Remplissage: { Remplis: 6, Total: > 523 } } && fiche.Sections[0].Champs.Select(c => c.Valeur).SequenceEqual(["908 738 420", "03/01/2022"]),
+            $"la fiche montre ce que la base a rendu (Renseignés {fiche.Remplissage?.Remplis}, {fiche.Lignes} lignes)");
+        Exiger(TextesDeLaFiche(fiche).All(t => !interdits.Contains(t)), "la fiche : aucun texte de la démonstration");
+        Exiger(D(plan).Bandeau is null, "aucun « point à corriger » : un dossier du greffe n'est pas jugé sur la saisie de la démonstration");
+        // Une valeur que ce poste a retenue du même numéro, du temps où sa page montrait la démonstration.
+        var retenu = AccueilEtat.Charger();
+        retenu.NoterModification("2022B00004", new ModificationChamp(DateTime.Now, "banc", "Informations du dossier > Dossier RCS", "N° SIREN", "DOSSIER_RCS.SIREN", "", "111 111 111"));
+        var revenue = Session(client);
+        Ouvrir(revenue, "2022B00004");
+        Exiger(TextesDeLaFiche(F(D(revenue))).Contains("908 738 420") && !TextesDeLaFiche(F(D(revenue))).Contains("111 111 111"), "ce que le poste a retenu du même numéro en démonstration ne revient pas dans la fiche");
+        revenue.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        // Une demande commencée sur un dossier ne passe pas sur un autre, et n'est pas perdue par un geste de la page.
+        FicheInformationsDossier.Agir(D(plan).Fiche!.Session, "demanderModification", Valeur(null));
+        Exiger(F(D(plan)) is { LectureSeule: false, Verrou.EnEdition: true }, "« Demander une modification » ouvre les champs d'un dossier du greffe");
+        Ouvrir(plan, "2026A00932");
+        Exiger(F(D(plan)) is { LectureSeule: true, Numero: "2026A00932", Verrou.EnEdition: false } && TextesDeLaFiche(F(D(plan))).Contains("ZEGHOUBI"), "le dossier suivant s'ouvre en lecture seule, avec ses valeurs");
+
+        // Les deux autres fiches de l'arbre : pas encore lues, elles le disent, sans un champ.
+        static LigneArbreVue? Noeud(LigneArbreVue? n, string libelle) => n is null ? null : n.Texte == libelle ? n : n.Enfants.Select(e => Noeud(e, libelle)).FirstOrDefault(e => e is not null);
+        Agir(plan, "arbreDeplier");
+        foreach (var (rubrique, libelle) in new[] { ("Dépôts d'actes", "Informations des dépôts"), ("Formalités", "Informations des formalités") })
+        {
+            // Ouvrir sa carte ouvre sa fiche, comme dans la démonstration.
+            Agir(plan, "arbreRubrique", Noeud(D(plan).Arbre, rubrique)!.Id);
+            Exiger(D(plan) is { Fiche: null, Etapes: null, Avis: { Etat: "autre", Relire: false } a } && a.Titre == libelle && a.Texte.Contains("ne les lit pas encore", StringComparison.Ordinal), $"« {libelle} » : « {D(plan).Avis?.Texte} »");
+            RienDeLaDemonstration(D(plan), libelle);
+        }
+        Agir(plan, "arbreActiver", Noeud(D(plan).Arbre, "Informations du dossier")!.Id);
+        Exiger(D(plan) is { Fiche: not null, Avis: null }, "« Informations du dossier » revient d'un clic dans l'arbre");
+
+        // La lecture des informations en cours, en panne, puis relue : la page du dossier, elle, est là.
+        var autre = Session(client);
+        serveur.InformationsRetenues = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Agir(autre, "ouvrirNumero", "2001B01015");
+        Exiger(SpinWait.SpinUntil(() => D(autre).Objet.Length > 0, 5000) && D(autre) is { Fiche: null, Avis: { Etat: "lecture", Relire: false } en } && en.Texte.Contains("informations", StringComparison.Ordinal), $"le dossier est lu, ses informations pas encore : « {D(autre).Avis?.Texte} »");
+        serveur.InformationsEnPanne = true;
+        serveur.InformationsRetenues.SetResult();
+        serveur.InformationsRetenues = null;
+        autre.LectureDuDossier.GetAwaiter().GetResult();
+        Exiger(D(autre) is { Fiche: null, Avis: { Etat: "panne", Relire: true } panne } && panne.Texte.Contains("ne répond pas", StringComparison.Ordinal), $"informations en panne : dites, avec « Réessayer » (« {D(autre).Avis?.Texte} »)");
+        autre.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        Ouvrir(plan, "2022B00004");
+        Exiger(D(plan) is { Fiche: not null, Avis: { Etat: "lu", Relire: true } garde } && garde.Texte.StartsWith("Relecture impossible", StringComparison.Ordinal) && F(D(plan)).Remplissage!.Remplis == 6, "une relecture en panne garde les informations déjà lues, et le dit");
+        serveur.InformationsEnPanne = false;
+
         // ---- 7. ROUVERT AU DÉMARRAGE : l'onglet actif relit la base, avec le nom retenu en attendant.
         Ouvrir(plan, "2022B00004");
         AffairesOuvertes.Relire();
         var lectures = serveur.Requetes.Count(r => r.EndsWith("/dossiers/2022B00004", StringComparison.Ordinal));
         var demain = Session(client);
         demain.LectureDuDossier.GetAwaiter().GetResult();
-        Exiger(D(demain) is { Numero: "2022B00004", Objet: "ZEIT", Avis.Etat: "lu" } && serveur.Requetes.Count(r => r.EndsWith("/dossiers/2022B00004", StringComparison.Ordinal)) == lectures + 1,
+        Exiger(D(demain) is { Numero: "2022B00004", Objet: "ZEIT", Avis: null, Fiche: not null } && serveur.Requetes.Count(r => r.EndsWith("/dossiers/2022B00004", StringComparison.Ordinal)) == lectures + 1,
             "au démarrage suivant, l'onglet actif relit son dossier dans la base");
         demain.EchangeEditions.GetAwaiter().GetResult();
         RienDeLaDemonstration(D(demain), "2022B00004 rouvert au démarrage");
@@ -266,6 +316,25 @@ internal static class Programme
         /// <summary>Retient la réponse d'un dossier : la page est lue avant qu'elle arrive.</summary>
         public TaskCompletionSource? Retenue { get; set; }
         public bool EnPanne { get; set; } = true;
+        /// <summary>La même chose pour les seules informations du dossier (RoutesInformationsDossier).</summary>
+        public TaskCompletionSource? InformationsRetenues { get; set; }
+        public bool InformationsEnPanne { get; set; }
+
+        private static LigneInformationsLue Ligne(int id, string nom, params (string Colonne, string Valeur)[] v) => new(id, nom, v.ToDictionary(x => x.Colonne, x => x.Valeur));
+
+        /// <summary>Les informations de quelques dossiers : une poignée de champs, et un bloc à deux lignes. Les autres n'ont que leur dossier.</summary>
+        private static InformationsDossierLues Informations(DossierLu d)
+        {
+            var dossier = Ligne(d.Id, "", ("DATE_IMMAT", d.Identite.Immatriculation?.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? ""), ("SIREN", $"{d.Siren[..3]} {d.Siren[3..6]} {d.Siren[6..]}"), ("DATE_RADIATION", ""));
+            var blocs = InformationsDossier.Sections.ToDictionary(s => s.Table, s => new BlocInformationsLu(s.Table, s.Table == "DOSSIER_RCS" ? [dossier] : []));
+            if (d.Numero == "2022B00004")
+            {
+                blocs["INSCRIT_PM"] = new("INSCRIT_PM", [Ligne(20, "", ("DENOMINATION_USAGE", "ZEIT"))]);
+                blocs["DIRIGEANT"] = new("DIRIGEANT", [Ligne(30, "Président — GAY Clémentine", ("FONCTION_DIRIGEANT", "Président"), ("DATE_ENTREE", "03/01/2022")), Ligne(31, "Directeur général — ROCHE Paul (supprimé)", ("FONCTION_DIRIGEANT", "Directeur général"), ("DATE_ENTREE", ""))]);
+            }
+            if (d.Complement.Physique is not null) blocs["INSCRIT_PP"] = new("INSCRIT_PP", [Ligne(40, "", ("PATRONYME", "ZEGHOUBI"), ("DATE_NAISSANCE", "29/06/2008"))]);
+            return new(d.Id, d.Numero, [.. blocs.Values]);
+        }
 
         private static readonly GreffeLu Grenoble = new("Greffe du Tribunal de Commerce de Grenoble", "Grenoble", "Place Firmin Gautier - CS 90150 38019 GRENOBLE Cedex 1");
 
@@ -305,6 +374,13 @@ internal static class Programme
             {
                 if (Retenue is { } r) await r.Task.WaitAsync(ct);
                 var numero = chemin[Route.Length..];
+                if (numero.EndsWith("/informations", StringComparison.Ordinal))
+                {
+                    if (InformationsRetenues is { } i) await i.Task.WaitAsync(ct);
+                    return InformationsEnPanne
+                        ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"La base du greffe 3801 ne répond pas.\"}") }
+                        : Reponse(new InformationsDossierDemande(Dossiers.GetValueOrDefault(numero[..numero.IndexOf('/')]) is { } lu ? Informations(lu) : null));
+                }
                 return numero == "2001B00251" && EnPanne
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"La base du greffe 3801 ne répond pas.\"}") }
                     : Reponse(new DossierDemande(Dossiers.GetValueOrDefault(numero)));

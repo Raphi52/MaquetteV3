@@ -144,8 +144,8 @@ public static class ArbreDemo
     /// > « Informations des Formalites » (demandes du 15/09/2026). Null sinon.
     /// </summary>
     public static NoeudGed? FicheADeplier(NoeudGed dossier)
-        => dossier.DomaineRequis == DomaineRcs || dossier.Libelle == "Formalites"
-           || dossier.Libelle == "Depots d'actes"
+        // Accentuees : les branches d'un dossier du greffe (Pont/DossierDuGreffe.cs).
+        => dossier.DomaineRequis == DomaineRcs || dossier.Libelle is "Formalites" or "Depots d'actes" or "Formalités" or "Dépôts d'actes"
             ? dossier.Enfants.FirstOrDefault(e => e.EstFiche)
             : null;
 

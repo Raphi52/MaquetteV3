@@ -88,7 +88,7 @@ public static class InformationsDossier
             new("Texte mention observation", "TEXTE_MENTION", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
         ]),
 
-        new("MENTION_SPECIAL", "Mentions speciales",
+        new("MENTION_SPECIAL", "Mentions spéciales",
         [
             new("Date du jugement", "JUGEMENT_EN_DATE_DU", "REPRIPP REPRIPP2 REPRIPM2"),
             new("Durée de l'interdiction (mois)", "DUREE_INTERDICTION", "REPRIPP REPRIPP2 REPRIPM2"),
@@ -103,7 +103,7 @@ public static class InformationsDossier
             new("Adresse", "ID_ADRBS", "REPRIAC REPRIPP"),
         ]),
 
-        new("INSCRIT_PP", "Identite de la personne physique",
+        new("INSCRIT_PP", "Identité de la personne physique",
         [
             new("Civilité", "CIVILITE", "REPRIAC REPRIPP REPRIPP2 XACORRI"),
             new("Patronyme", "PATRONYME", "REPRIAC REPRIPP REPRIPP2 XACORRI"),
@@ -137,7 +137,7 @@ public static class InformationsDossier
             new("Lieu de publication", "LIEU_INSAISISSABILITE", "XACORRI"),
         ]),
 
-        new("INSAISISSABILITE", "Insaisissabilite",
+        new("INSAISISSABILITE", "Insaisissabilité",
         [
             new("Lieu de publication des déclarations d'insaisissabilité d'autres biens fonciers", "LIEU_PUBLI", "REPRIAC REPRIPP REPRIPP2"),
         ]),
@@ -172,7 +172,7 @@ public static class InformationsDossier
             new("Occulter adresse domicile", "ADRESSE_OCCULTEE", "XBCORRI"),
         ]),
 
-        new("TNS", "Travailleur non salarie",
+        new("TNS", "Travailleur non salarié",
         [
             new("N° de sécu.", "NO_SS", "REPRIAC REPRIPP REPRIPP2"),
             new("Clef no ss", "CLEF_NO_SS", "REPRIAC REPRIPP REPRIPP2"),
@@ -229,7 +229,7 @@ public static class InformationsDossier
             new("Expirant le", "DATE_EXPIR_SEJOUR", "REPRIAC REPRIPP REPRIPP2"),
         ]),
 
-        new("ENTOURAGE", "Entourage (conjoint, fondes de pouvoir, heritiers...)",
+        new("ENTOURAGE", "Entourage (conjoint, fondés de pouvoir, héritiers…)",
         [
             new("Type Modification", "MODIF_DIRIGEANT_CFE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2"),
             new("Numéro d'ordre à l'édition", "NUM_ORDRE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
@@ -270,7 +270,7 @@ public static class InformationsDossier
             new("Supprimé", "SUPPRIME", "XACORRI XBCORRI"),
         ]),
 
-        new("INSCRIT_PM", "Identite de la personne morale",
+        new("INSCRIT_PM", "Identité de la personne morale",
         [
             new("Dénomination d'usage", "DENOMINATION_USAGE", "REPRIAC REPRIPM2 XBCORRI"),
             new("Sigle", "SIGLE", "REPRIAC REPRIPM2 XBCORRI"),
@@ -334,7 +334,7 @@ public static class InformationsDossier
             new("État relance DCA", "ETAT_DCA", "XBCORRI"),
         ]),
 
-        new("LOI_1956", "Loi de 1956 (location-gerance)",
+        new("LOI_1956", "Loi de 1956 (location-gérance)",
         [
             new("Date de l'acte", "DATE_ACTE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Texte sur l'acte loi de 56", "TEXTE_ACTE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
@@ -349,7 +349,7 @@ public static class InformationsDossier
             new("Date JAL 2", "DATE_JAL_2", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
         ]),
 
-        new("ACTIVITE", "Principales activites",
+        new("ACTIVITE", "Principales activités",
         [
             new("Date début", "DATE_DEBUT", "REPRIAC XACORRI XBCORRI"),
             new("Code NAF", "CODE_NAF", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
@@ -368,14 +368,14 @@ public static class InformationsDossier
             new("Act. foraine", "ACTIVITE_FORAINE", "XBCORRI"),
         ]),
 
-        new("ACTIVITE_CONDITIONS_EXERCICE", "Conditions d'exercice de l'activite",
+        new("ACTIVITE_CONDITIONS_EXERCICE", "Conditions d'exercice de l'activité",
         [
             new("Autorité", "AUTORITE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Date de délivrance", "DATE_DELIVRANCE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Date d'échéance", "DATE_ECHEANCE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
         ]),
 
-        new("BRANCHE_ACTIVITE", "Branches d'activite",
+        new("BRANCHE_ACTIVITE", "Branches d'activité",
         [
             new("Supprimé", "SUPPRIME", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Numéro d'ordre à l'édition", "NUM_ORDRE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
@@ -401,7 +401,7 @@ public static class InformationsDossier
             new("Act. foraine", "ACTIVITE_FORAINE", "XACORRI XBCORRI"),
         ]),
 
-        new("ETABLISSEMENT", "Siege et etablissements",
+        new("ETABLISSEMENT", "Siège et établissements",
         [
             new("Cette demande concerne", "ETAT_ETBLS_CFE", "REPRIAC REPRIPP REPRIPP2 REPRIPM2"),
             new("Supprimé", "SUPPRIME", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
@@ -481,7 +481,7 @@ public static class InformationsDossier
             new("BODACC préalable", "BODACC_PREA", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
         ]),
 
-        new("AFFECTATION_PATRIMOINE", "Declaration d'affectation de patrimoine (EIRL)",
+        new("AFFECTATION_PATRIMOINE", "Déclaration d'affectation de patrimoine (EIRL)",
         [
             new("Registre Immatriculation", "REGISTRE_IMMAT", "REPRIAC REPRIPP REPRIPP2 XACORRI"),
             new("Dénomination", "DENOMINATION", "REPRIAC REPRIPP REPRIPP2 XACORRI"),
@@ -592,7 +592,7 @@ public static class InformationsDossier
             new("Engage la société", "ENGAGE_STE", "XBCORRI"),
         ]),
 
-        new("REPRESENTANT_PM", "Representants des personnes morales",
+        new("REPRESENTANT_PM", "Représentants des personnes morales",
         [
             new("N° ordre", "NUM_ORDRE", "XBCORRI"),
             new("Supprimé", "SUPPRIME", "XBCORRI"),
@@ -618,7 +618,7 @@ public static class InformationsDossier
             new("Occulter adresse domicile", "ADRESSE_OCCULTEE", "XBCORRI"),
         ]),
 
-        new("BENEFICIAIRE_EFFECTIF", "Beneficiaires effectifs",
+        new("BENEFICIAIRE_EFFECTIF", "Bénéficiaires effectifs",
         [
             new("Date d'effet", "DATE_EFFET", "XBCORRI"),
             new("Civilité", "CIVILITE", "XBCORRI"),
@@ -634,7 +634,7 @@ public static class InformationsDossier
             new("Adresse", "ID_ADRBS", "XBCORRI"),
         ]),
 
-        new("BEN_EFFEC_MODAL_CTRL", "Modalites de controle des beneficiaires effectifs",
+        new("BEN_EFFEC_MODAL_CTRL", "Modalités de contrôle des bénéficiaires effectifs",
         [
             new("Titulaire", "TITULAIRE", "XBCORRI"),
             new("Vocation", "VOCATION", "XBCORRI"),
@@ -676,7 +676,7 @@ public static class InformationsDossier
             new("A défaut, représentant légal", "REPLEGAL", "XBCORRI"),
         ]),
 
-        new("OFFICE_PC", "Procedure collective",
+        new("OFFICE_PC", "Procédure collective",
         [
             new("Texte mention d'office PC", "TEXTE_MENTION", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
         ]),

@@ -56,20 +56,58 @@ public static class ColonnesRig
     // 1 072 etablissements. Le champ existe, mais la donnee est rare -- une
     // tache qui l'EXIGE (recette DENO) demandera souvent une saisie neuve.
 
+    //
+    // LES 25 AUTRES TABLES DE « INFORMATIONS DU DOSSIER » (17/12/2026, plan-000b8029,
+    // lot 4) : les 523 champs de la fiche cherches un a un dans INFORMATION_SCHEMA.COLUMNS
+    // de la copie de RIG_DEV ; tous y sont, sous ces prefixes. Une colonne par table, lue
+    // par la fiche d'un dossier du greffe (LectureInformationsDossier.cs) :
+    //   NDSRC_TEXTE_NOTE, MNTOB_DATE_MENTION, OBSRC_TEXTE_MENTION, MNTSP_DUREE_INTERDICTION,
+    //   COAPP_DENOMINATION, INSAI_LIEU_PUBLI, MTRMN_NOM_CONJOINT, TNS_NO_SS, TNSBE_PATRONYME,
+    //   ENTRG_ROLE_ENTOURAGE, CPTL_MONTANT, EXRCC_DATE_CLOTURE, LOI56_DATE_ACTE,
+    //   ACTVT_ACTIVITE_DECLAREE, ACTCE_AUTORITE, BRACT_PARTIE_ACTIVITE, MTFND_NATURE_ACTE,
+    //   AFFPA_REGISTRE_IMMAT, HRRSS_NUM_GESTION, DRGPM_DENOMINATION_USAGE, RPPM_PATRONYME,
+    //   BENEF_DATE_EFFET, BENMC_CAPITAL_PCT_TOTAL, OFFPC_TEXTE_MENTION, OFFAU_TEXTE_MENTION.
+
     /// <summary>
-    /// Prefixe reel de chaque table utilisee par les recettes. Une table
-    /// ABSENTE d'ici n'est pas devinee : elle est refusee, bruyamment.
+    /// Prefixe reel de chaque table utilisee par les recettes et par la fiche
+    /// « Informations du dossier ». Une table ABSENTE d'ici n'est pas devinee :
+    /// elle est refusee, bruyamment.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Prefixes =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["ACTIVITE"] = "ACTVT",
+            ["ACTIVITE_CONDITIONS_EXERCICE"] = "ACTCE",
             ["ADRESSE_BASE"] = "ADRBS",
+            ["AFFECTATION_PATRIMOINE"] = "AFFPA",
+            ["BENEFICIAIRE_EFFECTIF"] = "BENEF",
+            ["BEN_EFFEC_MODAL_CTRL"] = "BENMC",
+            ["BRANCHE_ACTIVITE"] = "BRACT",
+            ["CAPITAL"] = "CPTL",
+            ["CONTRAT_APPUI"] = "COAPP",
             ["DIRIGEANT"] = "DRGNT",
+            ["DIRIGEANT_PM"] = "DRGPM",
             ["DIRIGEANT_PP"] = "DRGPP",
             ["DOSSIER_RCS"] = "DSSRC",
+            ["ENTOURAGE"] = "ENTRG",
             ["ETABLISSEMENT"] = "ETBLS",
+            ["EXERCICE"] = "EXRCC",
+            ["HORS_RESSORT"] = "HRRSS",
+            ["INSAISISSABILITE"] = "INSAI",
             ["INSCRIT_PM"] = "INSPM",
             ["INSCRIT_PP"] = "INSPP",
+            ["LOI_1956"] = "LOI56",
+            ["MENTION_OBSERVATION"] = "MNTOB",
+            ["MENTION_SPECIAL"] = "MNTSP",
+            ["MUTATION_FONDS"] = "MTFND",
+            ["NOTE_DOSSIER_RCS"] = "NDSRC",
+            ["OBSERVATION_RCS"] = "OBSRC",
+            ["OFFICE_AUTRE"] = "OFFAU",
+            ["OFFICE_PC"] = "OFFPC",
+            ["REPRESENTANT_PM"] = "RPPM",
+            ["SITUATION_MATRIMO"] = "MTRMN",
+            ["TNS"] = "TNS",
+            ["TNS_BENEFICIAIRE"] = "TNSBE",
         };
 
     /// <summary>

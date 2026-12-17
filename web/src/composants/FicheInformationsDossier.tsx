@@ -14,8 +14,12 @@
 // quand un rendu de l'accueil change ce que la fiche affiche. Chaque geste part
 // a la session ; les rappels qu'il leve (champModifie, toutAffiche) reviennent
 // dans la vue et sont remontes a la coquille.
+//
+// Un dossier DU GREFFE (17/12/2026, plan-000b8029) s'y lit aussi : les valeurs viennent de sa
+// base (Pont/DossierDuGreffeInformations.cs), et un bloc montre TOUTES ses lignes, chacune
+// nommee -- 33 dirigeants, 33 lignes a deplier (LignesDuBloc).
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { appeler } from '../pont'
 import { Saisie } from '../session'
 
@@ -52,6 +56,8 @@ export interface RemplissageVue {
   total: number
   aucunChamp: boolean
   guide: boolean
+  /** Faux sur un dossier du greffe en lecture seule : rien a saisir. */
+  guidePossible: boolean
 }
 
 export interface GuideVue {
@@ -86,6 +92,20 @@ export interface SectionFicheVue {
   titre: string
   table: string
   champs: ChampFicheVue[]
+  /** Les lignes de la base que ce bloc montre, chacune nommee ; vide sur la demonstration. */
+  lignes: LigneFicheVue[]
+  /** Combien il en a pour ce dossier : un filtre peut n'en montrer qu'une partie. */
+  nbLignes: number
+}
+
+/** Un dirigeant, un etablissement, une mention. */
+export interface LigneFicheVue {
+  /** Sa cle dans la base : deux lignes de meme nom restent deux lignes. */
+  l: number
+  /** Sa place dans le bloc, a partir de 1 ; un filtre ne la change pas. */
+  rang: number
+  nom: string
+  champs: ChampFicheVue[]
 }
 
 export interface VueFiche {
@@ -107,6 +127,12 @@ export interface VueFiche {
   sections: SectionFicheVue[]
   /** Les rappels que le dernier geste leve ; vide hors geste. */
   rappels: string[]
+  /** Les valeurs sont celles de la base du greffe, pas la demonstration. */
+  duGreffe: boolean
+  /** Les lignes lues, tous blocs confondus : un champ y compte une fois par ligne. */
+  lignes: number
+  /** Les blocs et les champs que la base de ce greffe n'a pas. */
+  absents: string[]
 }
 
 export interface ProprietesFicheInformationsDossier {
@@ -167,16 +193,23 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
   // Le dernier focus rendu au champ guide (RendreFocus du .razor) : un compteur
   // de la session qui avance quand le champ doit reprendre la main.
   const focusRendu = useRef(0)
+  // Un dossier du greffe a des etapes longues (33 dirigeants) : l'etape, la vue ou le filtre qui
+  // change se lit depuis le haut, pas du milieu de la precedente.
+  const corps = useRef<HTMLDivElement>(null)
+  const lecture = vue?.duGreffe ? `${vue.frise?.page} ${vue.remplissage?.choix} ${vue.filtre}` : ''
+  useLayoutEffect(() => { if (lecture !== '' && corps.current) corps.current.scrollTop = 0 }, [lecture])
   if (vue === null) return null
 
   return (
     <>
       <div className="rig-guide__entete">
         <div>
-          <div className="rig-kicker">{vue.domaine} &middot; {vue.champs} champs &middot; {vue.etapes} &eacute;tapes &middot; {vue.blocs} blocs</div>
+          <div className="rig-kicker">{vue.domaine} &middot; {vue.champs} champs &middot; {vue.etapes} &eacute;tapes &middot; {vue.blocs} blocs{vue.duGreffe && ` · ${vue.lignes} lignes`}</div>
           <h3 className="rig-guide__titre">{vue.titre}</h3>
           {/* Une ligne, coupee en « … » dans une colonne etroite : le texte entier en infobulle. */}
-          <div className="rig-guide__source" title={'source RIG v2 : ' + vue.sources}>{vue.numero} &middot; source RIG v2 : {vue.sources}</div>
+          {vue.duGreffe
+            ? <div className="rig-guide__source">{vue.numero} &middot; lu dans la base du greffe</div>
+            : <div className="rig-guide__source" title={'source RIG v2 : ' + vue.sources}>{vue.numero} &middot; source RIG v2 : {vue.sources}</div>}
         </div>
         {/* Ni « Actions » ni « Historique » ici (04/12/2026) : le panneau de droite
             les porte deja (le Fil de l'affaire reprend les modifications). */}
@@ -185,7 +218,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         </div>
       </div>
 
-      <div className="rig-infos">
+      <div className={vue.duGreffe ? 'rig-infos rig-infos--greffe' : 'rig-infos'} ref={corps}>
         {/* MODE TACHE : la recette declare les champs a modifier ; la fiche ne
             montre qu'eux. Le bouton rouvre les 523 champs SANS fermer la tache. */}
         {vue.tache !== null && (
@@ -194,11 +227,11 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             <span className="rig-tache__titre">{vue.tache.titre}</span>
             <button className="rig-bouton rig-bouton--plat rig-tache__tout"
                     aria-pressed={vue.tache.tousChamps ? 'true' : undefined}
-                    title="Afficher tous les champs de la fiche sans quitter la tache"
+                    title="Afficher tous les champs de la fiche sans quitter la tâche"
                     onClick={() => geste('tousChamps')}>
               {vue.tache.tousChamps
-                ? 'Revenir aux champs de la tache'
-                : 'Afficher tous les champs (' + vue.tache.caches + ' masques)'}
+                ? 'Revenir aux champs de la tâche'
+                : 'Afficher tous les champs (' + vue.tache.caches + ' masqués)'}
             </button>
           </div>
         )}
@@ -211,11 +244,11 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             {vue.verrou.enAttente ? (
               <>
                 <span className="rig-verrou__badge">Modification en attente</span>
-                <span className="rig-verrou__texte">{vue.verrou.attente} champ(s) soumis a la validation d'un responsable &mdash; le KBIS affiche reste celui en vigueur.</span>
+                <span className="rig-verrou__texte">{vue.verrou.attente} champ(s) soumis à la validation d'un responsable &mdash; le KBIS affiché reste celui en vigueur.</span>
               </>
             ) : vue.verrou.enEdition ? (
               <>
-                <span className="rig-verrou__texte">Modification en cours &mdash; {vue.verrou.brouillon} champ(s) modifie(s).</span>
+                <span className="rig-verrou__texte">Modification en cours &mdash; {vue.verrou.brouillon} champ(s) modifié(s).</span>
                 <button className="rig-bouton rig-bouton--plat" onClick={() => geste('annulerEdition')}>Annuler</button>
                 <button className="rig-bouton rig-bouton--fort" disabled={vue.verrou.brouillon === 0}
                         onClick={() => geste('envoyerDemande')}>Envoyer la demande</button>
@@ -230,9 +263,13 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
           </div>
         )}
         <Saisie className="rig-saisie-champ__saisie rig-infos__filtre" type="search"
-                placeholder="Filtrer un champ (libelle ou colonne)..."
-                title="Filtrer un champ (libelle ou colonne)"
+                placeholder={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur…' : 'Filtrer un champ (libellé ou colonne)…'}
+                title={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur' : 'Filtrer un champ (libellé ou colonne)'}
                 valeur={vue.filtre} changer={(texte) => geste('filtre', texte)} />
+
+        {vue.absents.length > 0 && (
+          <div className="rig-infos__absents" role="status">La base de ce greffe n'a pas : {vue.absents.join(', ')}.</div>
+        )}
 
         {/* FRISE A JAUGES, la meme que l'ecran de saisie d'une formalite
             (Home.razor, .rig-frise--h) : pastille OK / numero, libelle,
@@ -244,18 +281,20 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         {/* Le VIDE est un choix, plus un mur : par defaut on ne montre que les
             champs RENSEIGNES (41 sur 523 dans un dossier courant). */}
         {vue.remplissage !== null && (
-          <div className="rig-infos__vue">
+          <div className="rig-infos__vue" title={vue.duGreffe && vue.lignes > 0 ? 'Un champ compte une fois par ligne : pour 33 dirigeants, 33 fois.' : undefined}>
             <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 0 ? 'rig-infos__vue-choix--actif' : ''}`}
-                    onClick={() => geste('remplissage', 0)}>Renseignes {vue.remplissage.remplis}</button>
+                    onClick={() => geste('remplissage', 0)}>Renseignés {vue.remplissage.remplis}</button>
             <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 1 ? 'rig-infos__vue-choix--actif' : ''}`}
-                    onClick={() => geste('remplissage', 1)}>A saisir {vue.remplissage.aSaisir}</button>
+                    onClick={() => geste('remplissage', 1)}>À saisir {vue.remplissage.aSaisir}</button>
             <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 2 ? 'rig-infos__vue-choix--actif' : ''}`}
                     onClick={() => geste('remplissage', 2)}>Tous {vue.remplissage.total}</button>
             {/* SAISIE GUIDEE : un champ a la fois, au clavier. Elle prend TOUS
                 les champs de l'etape (pas seulement ceux de la vue courante). */}
-            <button className={`rig-infos__vue-guide ${vue.remplissage.guide ? 'rig-infos__vue-guide--actif' : ''}`}
-                    title="Saisir les champs de l'etape un par un, au clavier"
-                    onClick={() => geste('guide')}>{vue.remplissage.guide ? 'Quitter la saisie guidee' : 'Saisie guidee'}</button>
+            {vue.remplissage.guidePossible && (
+              <button className={`rig-infos__vue-guide ${vue.remplissage.guide ? 'rig-infos__vue-guide--actif' : ''}`}
+                      title="Saisir les champs de l'étape un par un, au clavier"
+                      onClick={() => geste('guide')}>{vue.remplissage.guide ? 'Quitter la saisie guidée' : 'Saisie guidée'}</button>
+            )}
           </div>
         )}
 
@@ -265,41 +304,43 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         {vue.guide === null && vue.remplissage?.aucunChamp && (
           <div className="rig-infos__vide">
             <b>{vue.remplissage.choix === 0 && vue.remplissage.remplis === 0
-              ? 'Aucun champ renseigne pour ce dossier.'
+              ? 'Aucun champ renseigné pour ce dossier.'
               : 'Aucun champ dans cette vue.'}</b>
             {vue.remplissage.choix !== 1 && vue.remplissage.aSaisir > 0 && (
               <button className="rig-bouton rig-bouton--plat" onClick={() => geste('remplissage', 1)}>
-                Voir les champs a saisir ({vue.remplissage.aSaisir})
+                Voir les champs à saisir ({vue.remplissage.aSaisir})
               </button>
             )}
             {vue.remplissage.choix !== 0 && vue.remplissage.remplis > 0 && (
               <button className="rig-bouton rig-bouton--plat" onClick={() => geste('remplissage', 0)}>
-                Voir les champs renseignes ({vue.remplissage.remplis})
+                Voir les champs renseignés ({vue.remplissage.remplis})
               </button>
             )}
           </div>
         )}
         {vue.guide !== null ? (
           vue.guide.vide
-            ? <div className="rig-guidee__vide">Cette etape n'a aucun champ a saisir.</div>
+            ? <div className="rig-guidee__vide">Cette étape n'a aucun champ à saisir.</div>
             : <Guidee guide={vue.guide} geste={geste} focusRendu={focusRendu} />
-        ) : vue.sections.map((bloc) => (
+        ) : vue.sections.map((bloc) => bloc.lignes.length > 0 ? (
+          <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={vue.lectureSeule} geste={geste} />
+        ) : (
           <details key={bloc.s} className="rig-infos__section" open>
             <summary className="rig-infos__titre">
               {bloc.titre}
-              <span className="rig-infos__table">{bloc.table}</span>
+              <span className="rig-infos__table">{vue.duGreffe ? (bloc.nbLignes === 0 ? 'aucune ligne dans ce dossier' : '') : bloc.table}</span>
               <span className="rig-infos__compte">{bloc.champs.length}</span>
             </summary>
             <div className="rig-champs">
               {bloc.champs.map((c) => (
-                <label key={c.c} className="rig-saisie-champ rig-saisie-champ--moitie" title={c.processus}>
-                  <span className="rig-saisie-champ__libelle">{c.libelle}</span>
-                  <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={vue.lectureSeule}
-                          quand="change" changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
-                  {/* Sous le champ : la cle de trace. En infobulle, la COLONNE
-                      REELLE de la base -- « INSPP_PATRONYME » et non « PATRONYME ». */}
-                  <span className="rig-saisie-champ__colonne" title={c.titreColonne}>{c.cle}</span>
-                </label>
+                <CaseChamp key={c.c} champ={c}>
+                  {vue.duGreffe && estLongue(c.valeur) ? (
+                    <SaisieLongue valeur={c.valeur} readOnly={vue.lectureSeule} changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
+                  ) : (
+                    <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={vue.lectureSeule}
+                            quand="change" changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
+                  )}
+                </CaseChamp>
               ))}
             </div>
           </details>
@@ -309,11 +350,81 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
   )
 }
 
+/** Un champ : son libelle, sa case, et sa cle au survol. */
+function CaseChamp({ champ: c, children }: { champ: ChampFicheVue, children: ReactNode }) {
+  return (
+    <label className="rig-saisie-champ rig-saisie-champ--moitie" title={c.processus}>
+      <span className="rig-saisie-champ__libelle">{c.libelle}</span>
+      {children}
+      {/* Sous le champ : la cle de trace. En infobulle, la COLONNE
+          REELLE de la base -- « INSPP_PATRONYME » et non « PATRONYME ». */}
+      <span className="rig-saisie-champ__colonne" title={c.titreColonne}>{c.cle}</span>
+    </label>
+  )
+}
+
+/** Une valeur de la base qui ne tient pas dans une case : une adresse, le texte d'une mention. Elle se lit en entier. */
+const estLongue = (valeur: string) => valeur.length > 22 || valeur.includes('\n')
+
+/** La case d'une valeur longue : elle grandit avec son texte (rig-infos__long) et part au meme moment qu'une case, en la quittant. */
+function SaisieLongue({ valeur, readOnly, changer }: { valeur: string, readOnly: boolean, changer: (texte: string) => void }) {
+  return (
+    <textarea key={valeur} className="rig-saisie-champ__saisie rig-infos__long" rows={1} defaultValue={valeur} readOnly={readOnly}
+              onBlur={(e) => { if (!readOnly && e.currentTarget.value !== valeur) changer(e.currentTarget.value) }} />
+  )
+}
+
+/**
+ * Un bloc d'un dossier du greffe : toutes ses lignes, chacune nommee. Seule, une ligne est ouverte ;
+ * des deux, le bloc s'ouvre sur la liste de leurs NOMS, a deplier (33 dirigeants deplies ne se
+ * parcourent pas). Un filtre les ouvre (toutes) : ce qu'il a trouve est dedans.
+ */
+function LignesDuBloc({ bloc, toutes, lectureSeule, geste }: { bloc: SectionFicheVue, toutes: boolean, lectureSeule: boolean, geste: Geste }) {
+  const [choix, setChoix] = useState<boolean | null>(null)
+  const ouvertes = toutes || (choix ?? bloc.nbLignes === 1)
+  const n = bloc.lignes.length
+  return (
+    <details className="rig-infos__section" open>
+      <summary className="rig-infos__titre">
+        {bloc.titre}
+        <span className="rig-infos__compte">{n < bloc.nbLignes ? `${n} sur ${bloc.nbLignes} lignes` : n === 1 ? '1 ligne' : `${n} lignes`}</span>
+        {n > 1 && !toutes && (
+          <button type="button" className="rig-infos__deplier"
+                  onClick={(e) => { e.preventDefault(); setChoix(!ouvertes) }}>{ouvertes ? 'Tout replier' : 'Tout déplier'}</button>
+        )}
+      </summary>
+      {bloc.lignes.map((ligne) => (
+        // La cle change avec « Tout deplier » et le filtre : chacun repose l'etat de toutes les lignes, un clic garde la sienne.
+        <details key={`${ligne.l} ${ouvertes}`} className="rig-infos__ligne" open={ouvertes}>
+          <summary className="rig-infos__ligne-nom">
+            <span className="rig-infos__rang">{ligne.rang}</span>
+            <span>{ligne.nom}</span>
+            <span className="rig-infos__compte">{ligne.champs.length}</span>
+          </summary>
+          <div className="rig-champs">
+            {ligne.champs.map((c) => {
+              const changer = (texte: string) => geste('saisir', { s: bloc.s, l: ligne.l, c: c.c, valeur: texte })
+              return (
+                <CaseChamp key={c.c} champ={c}>
+                  {estLongue(c.valeur)
+                    ? <SaisieLongue valeur={c.valeur} readOnly={lectureSeule} changer={changer} />
+                    : <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={lectureSeule} quand="change" changer={changer} />}
+                </CaseChamp>
+              )
+            })}
+            {ligne.champs.length === 0 && <p className="rig-infos__rien">Rien n'est renseigné sur cette ligne.</p>}
+          </div>
+        </details>
+      ))}
+    </details>
+  )
+}
+
 function Frise({ frise, geste }: { frise: FriseFicheVue, geste: Geste }) {
   return (
     <ol className="rig-frise rig-frise--h rig-infos__frise">
       <li className="rig-frise__fleche">
-        <button className="rig-frise__fleche-bouton" title="Etape precedente"
+        <button className="rig-frise__fleche-bouton" title="Étape précédente"
                 disabled={frise.precedentInactif}
                 onClick={() => geste('page', frise.page - 1)}>&#8249;</button>
       </li>
@@ -333,7 +444,7 @@ function Frise({ frise, geste }: { frise: FriseFicheVue, geste: Geste }) {
         </li>
       ))}
       <li className="rig-frise__fleche">
-        <button className="rig-frise__fleche-bouton" title="Etape suivante"
+        <button className="rig-frise__fleche-bouton" title="Étape suivante"
                 disabled={frise.suivantInactif}
                 onClick={() => geste('page', frise.page + 1)}>&#8250;</button>
       </li>
@@ -415,14 +526,14 @@ function Guidee({ guide, geste, focusRendu }: ProprietesGuidee) {
                geste('clavierGuide', { key: e.key, shiftKey: e.shiftKey, saisie: texte })
              }} />
       <div className="rig-guidee__aide">
-        <span><b>Entree</b> valider et suivant</span>
-        <span><b>Maj+Entree</b> revenir</span>
-        <span><b>Echap</b> tout voir</span>
+        <span><b>Entrée</b> valider et suivant</span>
+        <span><b>Maj+Entrée</b> revenir</span>
+        <span><b>Échap</b> tout voir</span>
         <span className="rig-guidee__suivant">suivant : {guide.suivant}</span>
       </div>
       <div className="rig-guidee__pied">
         <button className="rig-bouton rig-bouton--plat" disabled={guide.rang === 1}
-                onClick={() => geste('precedentGuide')}>&#8249; Precedent</button>
+                onClick={() => geste('precedentGuide')}>&#8249; Précédent</button>
         <button className="rig-bouton rig-bouton--plat" disabled={guide.rang === guide.total}
                 onClick={valider}>Suivant &#8250;</button>
         <span className="rig-guidee__colonne">{guide.cle}</span>
