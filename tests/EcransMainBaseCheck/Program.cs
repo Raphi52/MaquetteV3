@@ -44,6 +44,9 @@ void Exiger(bool ok, string quoi)
 }
 var jour = DateTime.Today;
 
+// « EcransMainBaseCheck.exe alertes-copie [agent] » : les comptes de l'accueil face aux requetes de RIG v2, sur la copie de RIG_DEV (Alertes.cs).
+if (args is ["alertes-copie", ..]) return await BancAlertes.ComparerCopieAsync(racine, args.ElementAtOrDefault(1) ?? "arthur.lepley");
+
 // ============================================================ 0. LES BASES, LE GREFFE, LES AGENTS
 
 await using var commune = await BaseJetable.CreerAsync("EcrMainCommune");
@@ -1777,6 +1780,9 @@ await new BancScanners((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client
 
 // ============================================================ 28. PARAMETRES : la recherche sur le reseau (RechercheReseau.cs, 10/12/2026), sans base.
 await new BancRechercheReseau(Exiger).JouerAsync();
+
+// ============================================================ 29. L'ACCUEIL : les comptes des alertes (Alertes.cs, plan-000b8029), sur une base a lui.
+await new BancAlertes(Exiger, racine, commune.Connexion, client, http, json, Agent).JouerAsync();
 
 // BASES GARDEES pour une preuve a l'ecran (meme regle que tests/EcransGeneresBaseCheck/Program.cs, lot 12) : avec RIGV3_BANC_GARDER =
 // <fichier>, le banc ecrit dans ce fichier sa base commune, son greffe et son agent, puis attend que ce fichier disparaisse. Un serveur

@@ -75,6 +75,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
 
 export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
   return {
+    comptes: { connus: true, note: null, detail: null },
     menuReduit: false,
     menu: {
       favorisOuverts: false,

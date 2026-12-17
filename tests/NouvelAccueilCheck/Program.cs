@@ -73,6 +73,30 @@ try
     Exiger(NouvelAccueil.Vue([conflits], [], _ => [], [], null, [], []).Familles.Single().Attentes.Single() is { Nom: "Fiches en conflit", Nombre: 3 },
         "les fiches en conflit, relevees par le serveur, ont aussi un nom court : le nombre n'y est pas ecrit deux fois");
 
+    // ---- Les comptes du greffe (Pont/ComptesAlertes.cs) : en lecture, lus, en partie, en panne
+    Exiger(Vue().Comptes is { Connus: true, Note: "exemple" }, "sans serveur, les comptes sont la demonstration, marquee « exemple »");
+    var comptesLus = new TaskCompletionSource<LectureEcranMain<AlertesLues>>();
+    var duGreffe = new SessionAccueil(AccueilEtat.Charger()) { SourceComptes = () => comptesLus.Task, SourceConflits = () => Task.FromResult<AlerteFichesEnConflit?>(null) };
+    var prevenu = 0;
+    duGreffe.Change += () => prevenu++;
+    (ComptesVue Dit, int Total, FamilleVue[] Familles) Montre() { var v = duGreffe.Vue(new ContexteAccueil(false, null)).Accueil; return (v.Comptes, v.Nouveau!.Familles.Sum(f => f.Attentes.Sum(a => a.Nombre)), v.Nouveau!.Familles); }
+    void Releve(string mode, string? message, params CompteAlerte[] c) { comptesLus = new(); comptesLus.SetResult(new(mode, message, "3801", mode == "serveur" ? new AlertesLues(c) : null)); duGreffe.ReleverAlertes(); }
+    duGreffe.ReleverAlertes();
+    Exiger(Montre() is { Dit: { Connus: false, Note.Length: > 0 }, Total: 0, Familles.Length: 0 } && duGreffe.Vue(new ContexteAccueil(false, null)).Accueil is { Chiffres.Arrivees: null, Entete.Phrase.Arrivees: null },
+        "tant que le serveur n'a pas repondu : aucun compte, aucun zero, et l'accueil dit qu'il lit");
+    comptesLus.SetResult(new("serveur", null, "3801", new AlertesLues([new(213, 21), new(212, 26), new(38, 1), new(270, 0)])));
+    await duGreffe.ReleveComptes;
+    Exiger(Montre() is { Dit: { Connus: true, Note: null }, Total: 48 } lus && lus.Familles.SelectMany(f => f.Attentes).Select(a => (a.Nom, a.Nombre)).SequenceEqual([("Bilans non numérisés", 26), ("Actes non numérisés", 21), ("Demandes interrompues", 1)]) && prevenu == 1,
+        "les comptes du greffe, et eux seuls : le total, la liste par famille ; la page est redessinee");
+    Releve("serveur", null, new(213, 21), new(212, 26), new(38, 1), new(270, 0));
+    Exiger(prevenu == 1, "des comptes inchanges ne redessinent pas la page");
+    Releve("serveur", null, new(213, 21), new(212, null), new(38, 1));
+    Exiger(Montre() is { Total: 22, Dit: { Connus: true, Note: "1 liste non comptée" } } partiels && partiels.Dit.Detail!.Contains("Bilans non numérisés", StringComparison.Ordinal), "une alerte que la base n'a pas comptee n'a pas de chiffre, et l'accueil la nomme");
+    Releve("erreur", "Le serveur de RIG ne répond pas.");
+    Exiger(Montre() is { Total: 22, Dit: { Connus: true, Detail: "Le serveur de RIG ne répond pas." } } anciens && anciens.Dit.Note!.StartsWith("comptés à ", StringComparison.Ordinal), $"le serveur ne repond plus : les derniers comptes restent, avec leur heure ({Montre().Dit.Note})");
+    Releve("refuse", "Vous n'avez pas accès aux données du greffe 3801.");
+    Exiger(Montre() is { Total: 0, Familles.Length: 0, Dit: { Connus: false, Note: "Dossiers en attente non comptés", Detail.Length: > 0 } }, "un acces retire, ou une panne des la premiere lecture : aucun compte, et le motif");
+
     var ecrans = n.Operations.SelectMany(o => o.Ecrans).ToArray();
     Exiger(n.Operations.Length == MenuAccueil.Moments.Length && ecrans.Length == MenuAccueil.Moments.Sum(m => m.Ecrans.Length), $"toutes les operations du menu et leurs ecrans ({n.Operations.Length}, {ecrans.Length})");
     Exiger(ecrans.All(e => e.Attentes.Sum(a => a.Nombre) == releve.Where(a => a.Cible == e.Code).Sum(a => a.Nombre)) && ecrans.Single(e => e.Code == "PROC_DCA_RELANCE").Attentes.Single().Nom == "Régularisations",

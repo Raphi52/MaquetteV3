@@ -59,16 +59,13 @@ Exiger(catalogue.Where(x => x.Nombre == 0)
 Exiger(catalogue.Zip(sonde.Relever()).All(c => c.First.Nombre == c.Second.Nombre),
     "le compte d'une ligne ne change pas d'un affichage a l'autre");
 
-// L'ALERTE 223 (RBE reprise d'historique - REPRIPM à valider) porte son COMPTE RÉEL (les reprises à l'état Q, lues au serveur) : il remplace
-// la démonstration, son statut suit ce compte (zéro = ok), et les autres alertes gardent leur démonstration.
-var id223 = CatalogueAlertes.IdentifiantDe(CatalogueAlertes.Types.Single(t => t.Code == CatalogueAlertes.CodeReprisesAValider));
-var avecDeux = sonde.Relever(new Dictionary<int, int> { [CatalogueAlertes.CodeReprisesAValider] = 2 });
-var avecZero = sonde.Relever(new Dictionary<int, int> { [CatalogueAlertes.CodeReprisesAValider] = 0 });
-Exiger(avecDeux.Single(x => x.Id == id223).Nombre == 2, "l'alerte 223 affiche son compte réel (2), pas la démonstration");
-Exiger(avecDeux.Single(x => x.Id == id223).Statut != "ok", "une reprise à valider rend l'alerte 223 active (pas ok)");
-Exiger(avecZero.Single(x => x.Id == id223).Statut == "ok", "zéro reprise à valider : l'alerte 223 est ok");
-Exiger(avecDeux.Where(x => x.Id != id223).Zip(catalogue.Where(x => x.Id != id223)).All(c => c.First.Nombre == c.Second.Nombre),
-    "les autres alertes gardent leur compte de démonstration");
+// LES COMPTES DU GREFFE (Serveur/Socle/EcransMain/LectureAlertes.cs, plan-000b8029, 17/12/2026) remplacent la demonstration EN ENTIER :
+// une alerte sans compte (eteinte dans ce greffe, ou en panne) n'est pas relevee, une alerte « a creer » reste a zero.
+var sansCode = CatalogueAlertes.Types.Count(t => t.Code is null);
+var reels = sonde.Relever(new Dictionary<int, int> { [270] = 182, [212] = 0 });
+Exiger(reels.Length == sansCode + 2 && reels.Single(x => x.Id == "alerte-270") is { Nombre: 182, Statut: "attente" } && reels.Single(x => x.Id == "alerte-212") is { Nombre: 0, Statut: "ok" },
+    $"avec les comptes du greffe, seules les alertes comptees sont relevees, a leur nombre ({reels.Length})");
+Exiger(reels.Sum(x => x.Nombre) == 182 && sonde.Relever(new Dictionary<int, int>()).All(x => x.Nombre == 0), "aucun chiffre de demonstration ne s'ajoute aux comptes du greffe");
 Exiger(!vue.Contains("rig-filet-v--@a.Statut") && !balisage.Contains("rig-alerte") && corpsAlertes.Length > 0 && !corpsAlertes.Contains("rig-filet-v"),
     "la barre verticale a disparu des lignes de « A traiter »");
 // Depuis le 17/09/2026 la pastille est coloree par le PALIER de charge
@@ -475,9 +472,9 @@ Exiger(vue.Contains("OuvrirAlerte(") && vue.Contains("case Pont.DemandeAccueil.O
        && pont.Contains("case \"alerte\": return new(DemandeAccueil.OuvrirAlerte, Alerte: Trouver(Alertes, Exiger(valeur)));")
        && corpsAlertes.Contains("onClick={() => geste('alerte', a.id)}"),
     "le plan de travail branche le clic d'une alerte");
-Exiger(pont.Contains("SondeAlertes.Relever(ComptesReels())") && pont.Contains("ReleveReprises = RelireReprisesAsync();")
-       && pont.Contains("SourceReprisesAValider { get; init; } = CompteReprisesPm.Lire;"),
-    "la session de l'accueil releve les alertes par la sonde, et l'alerte 223 avec son compte réel lu au serveur (chaque minute)");
+Exiger(pont.Contains("=> Comptes.Alertes(SondeAlertes)") && Regex.Matches(pont, @"ReleveComptes = RelireComptesAsync\(\);").Count == 2
+       && pont.Contains("SourceComptes { get; init; } = ComptesAlertes.Lire;"),
+    "la session de l'accueil releve les alertes par la sonde, avec les comptes lus au serveur a l'ouverture puis chaque minute");
 Exiger(!Regex.IsMatch(vue + pont + balisage, @"new\(""delai"",\s*""3 demandes"),
     "plus d'alertes ecrites en dur dans la vue");
 
@@ -583,6 +580,7 @@ var vide = a.FirstOrDefault(x => x.Nombre == 0);
 Exiger(PanneauMetier.Lignes(grosse).Length
         == Math.Min(Math.Min(grosse.Nombre, PanneauMetier.LignesMax), JeuDemo.Demandes.Length),
     "le panneau de droite montre autant de demandes que l'alerte en annonce, plafonne");
+Exiger(pont.Contains("if (!Comptes.Demo) return [];"), "ces demandes sont des exemples : le panneau ne les montre pas sous un vrai compte");
 Exiger(PanneauMetier.Lignes(grosse).Select(l => l.Chrono).Distinct().Count()
         == PanneauMetier.Lignes(grosse).Length,
     "le panneau de droite ne montre jamais deux fois le meme dossier");

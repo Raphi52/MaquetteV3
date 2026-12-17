@@ -516,9 +516,18 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 | ce que lisent délais, audiences, ordonnances, collègues, arrivées | `Pont/WidgetsAccueil.cs`, par les lectures des écrans existants |
 | les tâches de l'agent : ses demandes qui attendent un geste | `Serveur/Socle/EcransMain/LectureTaches.cs` (la règle et ses sources RIG v2 y sont dites) |
 | la grille, la note et les tâches cochées de l'agent | `GrilleAccueil`, dans `AccueilEtat.cs` (préférence `Grille`) |
+| les comptes : le total, sa liste par famille, les pastilles du dock | `Serveur/Socle/EcransMain/LectureAlertes.cs`, lus par `Pont/ComptesAlertes.cs` |
 
 - **Le total « dossiers attendent »** ouvre tout ce qui attend, famille par famille (`nouveau/EnAttente.tsx`) : certains types n'ont pas d'écran
   dans le dock.
+- **D'où viennent ces comptes** : des requêtes de RIG v2 (`COMMUN_RIG.dbo.DESCRIPTION_ALERTE`), aux noms de la base V3, une par alerte du
+  catalogue (`CatalogueAlertes.Types`). Comme dans RIG v2, une alerte limitée à certains greffes ne se montre pas ailleurs. `LectureAlertes.cs`
+  dit lesquelles ne se comptent pas encore et pourquoi ; elles ne s'affichent pas.
+- **Quand ils sont lus** : à l'ouverture, puis chaque minute ; une seule lecture par greffe, partagée entre ses accueils (`ComptesPartages`).
+  Une requête en échec ou trop lente n'emporte pas les autres. Le serveur ne répond plus : les derniers comptes restent, avec leur heure.
+  Aucun chiffre d'exemple sous un serveur ; sans serveur, la démonstration est marquée « exemple ».
+- **Ajouter une alerte** : sa requête d'origine dans `tests/EcransMainBaseCheck/Jeux/alertes-rigv2.json`, la nôtre dans `LectureAlertes.Requetes`,
+  ses lignes dans `Jeux/alertes.sql`. Le banc joue les deux ; `EcransMainBaseCheck.exe alertes-copie` les compare sur la copie de RIG_DEV.
 - **Rien d'orphelin** : `styles.test.ts` refuse un style sans composant, une classe sans style et une couleur que personne ne lit.
 - **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), son nom dans `GrilleAccueil.Widgets`.
 - **Vérifier** : `grille.test.ts` joue tous les gestes possibles de chaque grille de départ ; le glisser se joue à la vraie souris avec

@@ -99,22 +99,3 @@ internal sealed class LecteurReprisePm : IRechercheEcran
         };
     }
 }
-
-/// <summary>
-/// Le COMPTE RÉEL de l'alerte 223 de RIG v2, « RBE reprise d'historique - REPRIPM à valider » (Metier/AlertesGreffe.cs, CatalogueAlertes.Types) :
-/// le nombre de demandes REPRIPM à valider, état Q, c'est-à-dire la liste « À valider » de LecteurReprisePm. Valider une reprise (état V) la
-/// sort de l'alerte. L'accueil lit ce compte au serveur (RoutesEcransGeneres.ReprisesAValider, Pont/CompteReprisesPm.cs) et l'affiche à la place de
-/// la démonstration (CatalogueAlertes.NombreDemo) ; les autres alertes gardent la démonstration, leur branchement reste commun. Plan-0b5d53ce, lot 35 (08/12/2026).
-/// </summary>
-public static class AlerteReprisePm
-{
-    /// <summary>Le compte : les demandes REPRIPM à l'état Q, dans la base du greffe.</summary>
-    public const string RequeteNombre = "SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'REPRIPM' AND DMND_ETAT_DEMANDE = 'Q'";
-
-    /// <summary>Le nombre de reprises à valider du greffe de <paramref name="cnx"/>.</summary>
-    public static async Task<int> NombreAValiderAsync(SqlConnection cnx, CancellationToken ct)
-    {
-        await using var commande = new SqlCommand(RequeteNombre, cnx);
-        return Convert.ToInt32(await commande.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
-    }
-}

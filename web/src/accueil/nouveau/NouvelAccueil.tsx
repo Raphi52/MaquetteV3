@@ -32,7 +32,7 @@ export interface ProprietesNouvelAccueil {
   plan?: GestePlan
 }
 
-export function NouvelAccueil({ vue: { entete }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
+export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
   const habit = habitDe(theme), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
@@ -48,7 +48,7 @@ export function NouvelAccueil({ vue: { entete }, nouveau, theme, couvert, geste,
         <div className="na-tete">
           <Recherche geste={geste} palette={palette} {...(plan ? { plan } : {})} />
           <div className="na-resume">
-            <EnAttente vue={nouveau} agir={agir} />
+            <EnAttente vue={nouveau} comptes={comptes} agir={agir} />
             <div className="na-droite">
               <BoutonsGrille grille={grille} />
               <span className="na-outils">

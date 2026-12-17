@@ -36,8 +36,12 @@ function Phrase({ phrase }: { phrase: PhraseVue }) {
           <span className="rig-proue__point">{'·'}</span>
         </>
       )}
-      <b>{phrase.arrivees}{' '}{phrase.arrivees > 1 ? 'arrivees' : 'arrivee'}</b>
-      {' a traiter\n'}
+      {phrase.arrivees !== null && (
+        <>
+          <b>{phrase.arrivees}{' '}{phrase.arrivees > 1 ? 'arrivees' : 'arrivee'}</b>
+          {' a traiter\n'}
+        </>
+      )}
       {phrase.traites !== null && (
         <>
           <span className="rig-proue__point">{'·'}</span>

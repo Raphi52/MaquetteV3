@@ -39,7 +39,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
           </span>
           {' '}
           <span className="rig-chiffre__texte">
-            <b className="rig-chiffre__valeur">{vue.arrivees}</b>
+            <b className="rig-chiffre__valeur">{vue.arrivees ?? '-'}</b>
             {' '}
             <span className="rig-chiffre__detail" title={vue.titreDetail1 ?? undefined}>{vue.detail1}</span>
           </span>

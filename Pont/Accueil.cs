@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using RigV3.Contrats.EcransMain;
 
 namespace RigV3Desktop.Pont;
 
@@ -68,9 +69,10 @@ public sealed record ProfilVue(bool Ouvert, string Initiales, string Titre, stri
 public sealed record CompteVue(string Login, string Initiales, string Profil, string Domaines, bool Actif);
 
 /// <param name="Nouveau">Le nouvel accueil (Pont/NouvelAccueil.cs) ; null quand l'agent garde l'ancien.</param>
+/// <param name="Comptes">Ce que les deux accueils disent de leurs comptes (ComptesAlertes.cs).</param>
 public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Entete,
                                     ChiffresVue Chiffres, ProueVue? Proue, TuileVue[] Tuiles, SignalVue? Signal,
-                                    NouvelAccueilVue? Nouveau);
+                                    NouvelAccueilVue? Nouveau, ComptesVue Comptes);
 
 /// <param name="FavorisOuverts">L'onglet « Favoris » du menu est montre, au lieu de « Tout ».</param>
 /// <param name="Ecrans">Tous les ecrans du menu que le login voit, a plat avec leur operation, depliee ou non.</param>
@@ -98,8 +100,9 @@ public sealed record EntreeVue(string Code, string Libelle, string Detail, bool 
 public sealed record EnteteVue(string Date, string Utilisateur, string? Greffe, PhraseVue Phrase, bool PanneauOuvert,
                                PanneauTuilesVue? Panneau, ProfilVue? Profil);
 /// <param name="HorsDelaiConnu">La mesure « Hors delai legal » est relevee.</param>
+/// <param name="Arrivees">Null tant qu'elles ne sont pas comptees.</param>
 /// <param name="Traites">La valeur de « Dossiers traites », null tant qu'elle n'est pas relevee.</param>
-public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int Arrivees, string? Traites);
+public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int? Arrivees, string? Traites);
 /// <param name="Theme">Le theme choisi ; <paramref name="Themes"/> ceux de ThemesRig. Le choix vit ICI
 /// depuis que la barre du haut ne porte plus que les onglets (19/11/2026).</param>
 public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
@@ -108,7 +111,7 @@ public sealed record DispositionVue(string Id, string Titre, string Aide, bool A
 
 /// <summary>Les trois tuiles chiffrees. Les styles des anneaux sont ecrits ici, en
 /// culture invariante (un « 33,3% » casserait le degrade).</summary>
-public sealed record ChiffresVue(int? Deplie, int Arrivees, string Detail1, string? TitreDetail1, string Anneau1,
+public sealed record ChiffresVue(int? Deplie, int? Arrivees, string Detail1, string? TitreDetail1, string Anneau1,
                                  int Cible2, string Valeur2, string? Objectif2,
                                  bool Alerte3, int Cible3, string Valeur3, string? Objectif3);
 
@@ -166,7 +169,8 @@ public sealed record MetierVue(bool Deploye, string Registre, string Titre, int 
                                int Urgents, int Demat, AlerteLigneVue[] Lignes, string? Active,
                                PanneauDemandesVue? Panneau);
 /// <param name="Ouverte">L'alerte ouverte ; null = « Choisir une alerte a gauche ».</param>
-public sealed record PanneauDemandesVue(AlerteLigneVue? Ouverte, DemandeVue[] Demandes, string TitreFermer);
+/// <param name="SansListe">L'accueil ne lit pas ces demandes dans la base du greffe : leur ecran les montre.</param>
+public sealed record PanneauDemandesVue(AlerteLigneVue? Ouverte, DemandeVue[] Demandes, string TitreFermer, bool SansListe);
 public sealed record DemandeVue(string Chrono, string Societe, string Siren, string Type, string RecuLe,
                                 int Anciennete, string Etat);
 public sealed record AlertesBisVue(bool Vide, GroupeAlertesVue[] Groupes, string? Active, PanneauDemandesVue Panneau);
@@ -231,18 +235,13 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     private AlerteGreffe? AlerteConflits;
 
-    // --- Alerte 223 (RBE reprise d'historique - REPRIPM à valider) : son compte est RÉEL, lu au serveur du greffe chaque minute.
-    /// <summary>Le compte réel de l'alerte 223 (reprises REPRIPM à valider), null sans serveur : l'alerte ne s'affiche pas alors.</summary>
-    public Func<Task<int?>> SourceReprisesAValider { get; init; } = CompteReprisesPm.Lire;
+    /// <summary>D'où viennent les comptes des alertes (ComptesAlertes.cs) ; un banc y branche les siens.</summary>
+    public Func<Task<LectureEcranMain<AlertesLues>>> SourceComptes { get; init; } = ComptesAlertes.Lire;
 
-    /// <summary>La derniere releve de ce compte, lancee par <see cref="ReleverAlertes"/> et chaque minute.</summary>
-    public Task ReleveReprises { get; private set; } = Task.CompletedTask;
+    /// <summary>La derniere releve des comptes, lancee par <see cref="ReleverAlertes"/> et chaque minute.</summary>
+    public Task ReleveComptes { get; private set; } = Task.CompletedTask;
 
-    private int? NombreReprises;
-
-    /// <summary>L'alerte 223 du catalogue, dont le compte est réel (son identifiant dans la tuile).</summary>
-    private static readonly string IdReprisesAValider = CatalogueAlertes.IdentifiantDe(
-        CatalogueAlertes.Types.Single(t => t.Code == CatalogueAlertes.CodeReprisesAValider));
+    private ComptesAlertes Comptes = ComptesAlertes.EnLecture;
 
     /// <summary>Lit l'alerte au serveur. Le clic mene a la liste (l'ecran « Fiches en conflit »). Sans ecart a revoir, pas de
     /// ligne. Serveur injoignable : l'alerte garde son dernier etat, la releve suivante (une minute) reessaie.</summary>
@@ -260,16 +259,15 @@ public sealed class SessionAccueil : IAsyncDisposable
         Change?.Invoke();
     }
 
-    /// <summary>Lit le compte réel de l'alerte 223 au serveur. Serveur injoignable : le compte garde sa dernière valeur, la releve suivante
-    /// (une minute) réessaie. Un compte inchangé ne relance pas la vue.</summary>
-    private async Task RelireReprisesAsync()
+    /// <summary>Lit les comptes des alertes. Des comptes inchangés ne relancent pas la vue.</summary>
+    private async Task RelireComptesAsync()
     {
-        int? nouveau;
-        try { nouveau = await SourceReprisesAValider(); }
-        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or ErreurServeur) { return; }
-        if (nouveau == NombreReprises) return;
-        NombreReprises = nouveau;
-        Alertes = AlertesOuvertes();
+        var lu = await SourceComptes();
+        var avant = Comptes.Vue();
+        Comptes = Comptes.Apres(lu, DateTime.Now);
+        var alertes = AlertesOuvertes();
+        if (alertes.SequenceEqual(Alertes) && Comptes.Vue() == avant) return;
+        Alertes = alertes;
         Change?.Invoke();
     }
 
@@ -346,7 +344,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             ReleveActualites();
             // Les fiches en conflit vivent sur le serveur : une minute suffit aussi (la releve previent la vue a sa fin).
             ReleveConflits = RelireConflitsAsync();
-            ReleveReprises = RelireReprisesAsync();
+            ReleveComptes = RelireComptesAsync();
             Change?.Invoke();
         }, null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
     }
@@ -690,8 +688,8 @@ public sealed class SessionAccueil : IAsyncDisposable
         Etat.Enregistrer();
     }
 
-    // --- Alertes : relevees sur les dossiers connus (AlertesGreffe), jamais
-    // ecrites en dur, et chacune s'allume ou s'eteint independamment.
+    // --- Alertes : celles du catalogue (AlertesGreffe), comptees dans la base du
+    // greffe (ComptesAlertes) ; chacune s'allume ou s'eteint independamment.
     private readonly AlertesGreffe SondeAlertes = new();
     public AlerteGreffe[] Alertes { get; private set; } = [];
 
@@ -705,7 +703,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         Alertes = AlertesOuvertes();
         Taches = TachesOuvertes();
         ReleveConflits = RelireConflitsAsync();
-        ReleveReprises = RelireReprisesAsync();
+        ReleveComptes = RelireComptesAsync();
     }
 
     /// <summary>
@@ -724,17 +722,11 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// Sans ce filtre, la file redonnerait une tache faite au redemarrage.
     /// </summary>
     public AlerteGreffe[] AlertesOuvertes()
-        => SondeAlertes.Relever(ComptesReels())
+        => Comptes.Alertes(SondeAlertes)
             .Where(a => a.Tache is not { } t || !TacheDejaFaite(t.Code, t.Dossier))
-            // L'alerte 223 n'a de tuile que son compte réel : sans serveur, elle ne s'affiche pas (jamais le compte de démonstration).
-            .Where(a => a.Id != IdReprisesAValider || NombreReprises is not null)
             // Les fiches modifiees des deux cotes (REC-004 CA02) : relevees au serveur, pour l'agent designe seulement.
             .Concat(AlerteConflits is { } conflits ? [conflits] : Array.Empty<AlerteGreffe>())
             .ToArray();
-
-    /// <summary>Le compte réel de l'alerte 223, s'il est lu ; les autres alertes gardent leur démonstration.</summary>
-    private IReadOnlyDictionary<int, int>? ComptesReels()
-        => NombreReprises is { } n ? new Dictionary<int, int> { [CatalogueAlertes.CodeReprisesAValider] = n } : null;
 
     /// <summary>
     /// Vrai si la tache portee par ce code a deja ete terminee sur cette
@@ -1150,9 +1142,11 @@ public sealed class SessionAccueil : IAsyncDisposable
         => MetierFiltre.TryGetValue(idTuile, out var f) ? f : "";
 
     /// <summary>Les lignes du panneau de droite, filtrees par la recherche du
-    /// widget (numero de chrono ou societe).</summary>
+    /// widget (numero de chrono ou societe). Des exemples : sans serveur
+    /// seulement, sous un vrai compte elles seraient fausses.</summary>
     private DemandeAlerte[] MetierDemandes(string idTuile, AlerteGreffe alerte)
     {
+        if (!Comptes.Demo) return [];
         var filtre = MetierFiltreDe(idTuile).Trim();
         var lignes = PanneauMetier.Lignes(alerte);
         return filtre.Length == 0
@@ -1369,9 +1363,10 @@ public sealed class SessionAccueil : IAsyncDisposable
         var chiffreTraites = MesureNommee(MesuresPerf.LibelleTraites);
         var chiffreHorsDelai = MesureNommee(MesuresPerf.LibelleHorsDelai);
         var horsDelaiNombre = chiffreHorsDelai is null ? 0 : JeuDemo.DemandesHorsDelai().Length;
+        var comptes = Comptes.Vue();
 
         var entete = new EnteteVue(DateDuJour, Utilisateur, SessionAgent.Greffe?.Libelle,
-            new PhraseVue(chiffreHorsDelai is not null, horsDelaiNombre, chiffreArriveesTotal, chiffreTraites?.Valeur),
+            new PhraseVue(chiffreHorsDelai is not null, horsDelaiNombre, comptes.Connus ? chiffreArriveesTotal : null, chiffreTraites?.Valeur),
             PanneauTuilesOuvert,
             PanneauTuilesOuvert
                 ? new PanneauTuilesVue(
@@ -1382,8 +1377,8 @@ public sealed class SessionAccueil : IAsyncDisposable
                 : null,
             ctx.Recouvert ? null : Profil());
 
-        var chiffres = new ChiffresVue(ChiffreDeplie, chiffreArriveesTotal,
-            chiffreEnTete is null ? "rien a traiter" : $"{chiffreEnTete.Nombre} : {chiffreEnTete.Titre}",
+        var chiffres = new ChiffresVue(ChiffreDeplie, comptes.Connus ? chiffreArriveesTotal : null,
+            !comptes.Connus ? "" : chiffreEnTete is null ? "rien a traiter" : $"{chiffreEnTete.Nombre} : {chiffreEnTete.Titre}",
             chiffreEnTete?.Titre, AnneauArrivees(chiffreArrivees),
             Math.Clamp(chiffreTraites?.Atteinte ?? 0, 0, 100), chiffreTraites?.Valeur ?? "-", chiffreTraites?.ObjectifTexte,
             horsDelaiNombre > 0, chiffreHorsDelai?.Part ?? 0, chiffreHorsDelai?.Valeur ?? "-", chiffreHorsDelai?.ObjectifTexte);
@@ -1394,7 +1389,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             var resumes = TuilesEnResume.Select(def => new ResumeTuileVue(def.Id, def.Titre, ResumeTuile(def))).ToArray();
             proue = deplie switch
             {
-                1 => new ProueVue(1, chiffreArriveesTotal.ToString(), TuileVisible("alertes"),
+                1 => new ProueVue(1, comptes.Connus ? chiffreArriveesTotal.ToString() : "-", TuileVisible("alertes"),
                                   chiffreArrivees.Select(Ligne).ToArray(), [], [], resumes),
                 2 => new ProueVue(2, chiffreTraites?.Valeur ?? "-", TuileVisible("performance"),
                                   [], MesuresVues(), [], resumes),
@@ -1431,7 +1426,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         return new VuePlanAccueil(MenuReduit, Menu(ctx), entete,
             chiffres, proue, [.. tuiles],
             TuileASignaler is { } signal ? new SignalVue(signal, NumeroSignal) : null,
-            Etat.AncienAccueil ? null : Nouveau(!ctx.Recouvert));
+            Etat.AncienAccueil ? null : Nouveau(!ctx.Recouvert), comptes);
     }
 
     /// <summary>Le nouvel accueil : les memes sources que les tuiles, rangees pour le dock et les widgets. Une famille montre TOUTES ses
@@ -1487,7 +1482,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     // vivent dans les reglages de la tuile (bouton engrenage de son entete),
     // pas dans la lecture courante.
     private AlertesTuileVue AlertesTuile()
-        => new(AlertesVues.Length == 0, ReglagesAlertes.AfficherDetail, Groupes());
+        => new(AlertesVues.Length == 0 && Comptes.Vue().Connus, ReglagesAlertes.AfficherDetail, Groupes());
 
     /// <summary>« A traiter BIS » : l'arbre de toutes les categories (comme
     /// « A traiter ») a gauche ; le clic sur une alerte la SELECTIONNE et montre
@@ -1496,7 +1491,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     {
         const string id = "alertes-bis";
         var ouverte = MetierOuverte(id);
-        return new AlertesBisVue(AlertesVues.Length == 0, Groupes(), ouverte?.Id, PanneauDemandes(id, ouverte));
+        return new AlertesBisVue(AlertesVues.Length == 0 && Comptes.Vue().Connus, Groupes(), ouverte?.Id, PanneauDemandes(id, ouverte));
     }
 
     /// <summary>Le panneau de droite : les demandes de l'alerte ouverte. PARTAGE
@@ -1506,7 +1501,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                ouverte is null ? [] : MetierDemandes(idTuile, ouverte)
                    .Select(d => new DemandeVue(d.Chrono, d.Societe, d.Siren, d.Type, d.RecuLe, d.Anciennete, d.Etat))
                    .ToArray(),
-               MetierEstDeploye(idTuile) ? "Reduire le widget" : "Fermer le panneau");
+               MetierEstDeploye(idTuile) ? "Reduire le widget" : "Fermer le panneau", !Comptes.Demo);
 
     /// <summary>
     /// Le corps d'un widget metier : deux panneaux, comme la maquette metier du

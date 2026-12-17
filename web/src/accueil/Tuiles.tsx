@@ -251,7 +251,7 @@ function PanneauDemandes({ idTuile, panneau, geste }: { idTuile: string, panneau
                 {' '}
                 <span className="rig-metier__droite-titre">{ouverte.titre}</span>
                 {' '}
-                <span className="rig-metier__droite-compte">{panneau.demandes.length}{' demande(s)'}</span>
+                {!panneau.sansListe && <span className="rig-metier__droite-compte">{panneau.demandes.length}{' demande(s)'}</span>}
                 {' '}
                 <button className="rig-metier__ouvrir" type="button"
                         title={'Aller vers ' + ouverte.libelleCible}
@@ -264,7 +264,7 @@ function PanneauDemandes({ idTuile, panneau, geste }: { idTuile: string, panneau
                         onMouseDown={arreter}>{'×'}</button>
               </div>
               {panneau.demandes.length === 0
-                ? <div className="rig-vide">Aucune demande ne correspond à la recherche.</div>
+                ? <div className="rig-vide">{panneau.sansListe ? 'Ouvrir l\'écran pour voir ces dossiers.' : 'Aucune demande ne correspond à la recherche.'}</div>
                 : (
                   // Les blancs entre cellules du .razor ne sont pas recopies : un
                   // tableau ne dessine pas le texte blanc entre ses lignes.
@@ -404,7 +404,7 @@ export function Metier({ id, vue, geste }: { id: string, vue: MetierVue, geste: 
         </div>
         {' '}
         <div className="rig-kicker">Alertes</div>
-        {vue.lignes.length === 0 && <div className="rig-vide">Aucune alerte declaree dans cette categorie.</div>}
+        {vue.lignes.length === 0 && <div className="rig-vide">Aucune alerte comptée dans cette catégorie.</div>}
         {vue.lignes.map((a) => (
           <button key={a.id} className={'rig-metier__ligne ' + (vue.active === a.id ? 'rig-metier__ligne--active' : '')}
                   type="button"

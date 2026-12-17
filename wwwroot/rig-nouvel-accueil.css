@@ -111,7 +111,9 @@
   white-space: nowrap;
   text-shadow: 0 0 calc(var(--na-u) * .7) rgba(var(--na-voile), .95);
 }
-.na-resume h1 { font: inherit; }
+.na-resume h1 { display: flex; align-items: center; font: inherit; }
+.na-resume h1 small { font-size: calc(var(--na-u) * 1.06); opacity: .8; }
+.na-resume h1 > :not(small) + small { margin-left: calc(var(--na-u) * .6); }
 .na-resume h1 b { margin-right: calc(var(--na-u) * .3); font-size: calc(var(--na-u) * 1.55); font-weight: 680; letter-spacing: -.02em; color: var(--na-accent-fond); font-variant-numeric: tabular-nums; }
 /* Le total ouvre tout ce qui attend, famille par famille. */
 .na-page .na-total { display: block; padding: calc(var(--na-u) * .2) calc(var(--na-u) * .6); margin-left: calc(var(--na-u) * -.6); border-radius: calc(var(--na-u) * .7); text-shadow: inherit; }

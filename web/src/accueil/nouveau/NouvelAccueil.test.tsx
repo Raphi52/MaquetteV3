@@ -74,4 +74,17 @@ describe('le nouvel accueil', () => {
     const { un, titre } = rendre('clair', vuePlan({ nouveau: nouvelAccueil({ familles: [] }) }))
     expect([titre(), un('.na-total')]).toEqual(['0 dossier attend', null])
   })
+
+  it('les comptes pas encore lus, ou en panne : la note a la place du total, jamais un zero ni un exemple', () => {
+    const comptes = { connus: false, note: 'Dossiers en attente non comptés', detail: 'La base du greffe 3801 ne répond pas.' }
+    const { un, titre, redessiner } = rendre('clair', vuePlan({ comptes, nouveau: nouvelAccueil({ familles: [] }) }))
+    expect([titre(), un('.na-total'), un('h1 small').title]).toEqual(['Dossiers en attente non comptés', null, 'La base du greffe 3801 ne répond pas.'])
+    redessiner(vuePlan({ comptes, nouveau: null }))
+    expect(un('.rig-plan > .rig-vide').textContent).toBe('Dossiers en attente non comptés')
+  })
+
+  it('des comptes d\'il y a un moment, ou a qui il en manque un : le total reste, et la note le dit a cote', () => {
+    const { un } = rendre('clair', vuePlan({ comptes: { connus: true, note: 'comptés à 14 h 02', detail: 'Le serveur de RIG ne répond pas.' }, nouveau: nouvelAccueil() }))
+    expect([un('.na-total').textContent, un('h1 small').textContent]).toEqual(['101 dossiers attendent', 'comptés à 14 h 02'])
+  })
 })

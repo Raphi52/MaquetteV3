@@ -96,7 +96,7 @@ describe('corps des tuiles', () => {
   })
 
   const panneau: PanneauDemandesVue = {
-    ouverte: ligne('a1', 22, 'DAS a numeriser'), titreFermer: 'Reduire le widget',
+    ouverte: ligne('a1', 22, 'DAS a numeriser'), titreFermer: 'Reduire le widget', sansListe: false,
     demandes: [{ chrono: '004131', societe: 'BODACC', siren: '-', type: 'BODACC', recuLe: '07/08/2026', anciennete: 33, etat: 'Validee' }],
   }
   const metier: MetierVue = {
@@ -151,6 +151,15 @@ describe('corps des tuiles', () => {
     const ouvrir = container.querySelectorAll('.rig-metier__menu-ligne')[1]!
     expect(ouvrir.hasAttribute('disabled')).toBe(true)
     expect(ouvrir.getAttribute('title')).toBe("Choisir une alerte d'abord")
+  })
+
+  it('sous un vrai compte, le panneau n\'invente pas de demandes : il renvoie a l\'ecran', () => {
+    const { geste, gestes } = espion()
+    const { container } = render(<Metier id="metier-das" vue={{ ...metier, panneau: { ...panneau, demandes: [], sansListe: true } }} geste={geste} />)
+    const droite = container.querySelector('.rig-metier__droite')!
+    expect([droite.querySelector('.rig-metier__droite-compte'), droite.querySelector('.rig-vide')!.textContent]).toEqual([null, 'Ouvrir l\'écran pour voir ces dossiers.'])
+    fireEvent.click(droite.querySelector('.rig-metier__ouvrir')!)
+    expect(gestes()).toEqual([['metierAlerte', 'metier-das']])
   })
 
   it('« A traiter BIS » : choisir une alerte la SELECTIONNE (geste bisChoisir)', () => {

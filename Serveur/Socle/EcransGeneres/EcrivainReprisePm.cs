@@ -67,7 +67,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     lot 18) que RIG v2 relit pour recomposer le Kbis XML du dossier, bloc &lt;rbe&gt; compris (RIG_DEV : généré 11 s après la validation).
 ///     La V3 ne compose pas ce XML : 3 039 reprises depuis 2025 en ont un ;
 ///   - la trace du journal : famille « dossier », « a créé », la demande et ses éditions.
-///   - l'alerte 223 (demandes REPRIPM à valider, AlerteReprisePm) : la reprise validée n'y compte plus.
+///   - l'alerte 223 (demandes REPRIPM à valider, LectureAlertes) : la reprise validée n'y compte plus.
 ///
 /// PAS DE FACTURE (décision du chef du plan, 08/12/2026) : RIG v2 ne facture pas la reprise (MDPRC_FACTURATION = 0 ; 0 facture et 0 article
 /// pour les demandes depuis 2025) ; la V3 non plus. Pas de BODACC, de réclamation ni de refus non plus : RIG v2 n'en a aucun pour cette

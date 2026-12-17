@@ -219,6 +219,15 @@ describe('Accueil : l\'entete', () => {
     expect(morceaux(container.querySelector('.rig-titre'))).toEqual(['\n                    Bonjour ', '<b>'])
   })
 
+  it('les arrivees pas encore comptees : ni dans la phrase, ni un zero dans leur tuile', () => {
+    const vue = vuePlan()
+    vue.entete.phrase.arrivees = null
+    vue.chiffres = { ...vue.chiffres, arrivees: null, detail1: '' }
+    const { container } = rendre(vue)
+    expect(container.querySelector('.rig-proue__phrase')!.textContent).not.toContain('arrivee')
+    expect(container.querySelector('.rig-chiffre--1 .rig-chiffre__valeur')!.textContent).toBe('-')
+  })
+
   it('au singulier, puis sans hors-delai ni traites releves', () => {
     const vue = vuePlan()
     vue.entete.phrase = { horsDelaiConnu: true, horsDelai: 0, arrivees: 1, traites: null }

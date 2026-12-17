@@ -43,7 +43,7 @@ export interface EcranMenuVue extends EntreeVue { operation: string }
 /** `favorisOuverts` : l'onglet « Favoris » est montre, au lieu de « Tout ». */
 export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[], ecrans: EcranMenuVue[] }
 
-export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, arrivees: number, traites: string | null }
+export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, /** Null tant qu'elles ne sont pas comptees. */ arrivees: number | null, traites: string | null }
 export interface DispositionVue { id: string, titre: string, aide: string, actif: boolean }
 export interface BasculeVue { id: string, libelle: string, titre: string | null, actif: boolean }
 export interface PanneauTuilesVue {
@@ -62,7 +62,8 @@ export interface EnteteVue {
 
 export interface ChiffresVue {
   deplie: number | null
-  arrivees: number
+  /** Null tant qu'elles ne sont pas comptees. */
+  arrivees: number | null
   detail1: string
   titreDetail1: string | null
   anneau1: string
@@ -131,7 +132,8 @@ export interface DemandeVue {
   anciennete: number
   etat: string
 }
-export interface PanneauDemandesVue { ouverte: AlerteLigneVue | null, demandes: DemandeVue[], titreFermer: string }
+/** `sansListe` : l'accueil ne lit pas ces demandes dans la base du greffe, leur ecran les montre. */
+export interface PanneauDemandesVue { ouverte: AlerteLigneVue | null, demandes: DemandeVue[], titreFermer: string, sansListe: boolean }
 export interface MetierVue {
   deploye: boolean
   registre: string
@@ -226,7 +228,11 @@ export interface NouvelAccueilVue {
 
 export interface SignalVue { id: string, numero: number }
 
+/** Ce que l'accueil dit de ses comptes (Pont/ComptesAlertes.cs). `connus` faux : la note remplace le total, jamais un zero. */
+export interface ComptesVue { connus: boolean, note: string | null, detail: string | null }
+
 export interface VuePlanAccueil {
+  comptes: ComptesVue
   menuReduit: boolean
   menu: MenuVue
   entete: EnteteVue

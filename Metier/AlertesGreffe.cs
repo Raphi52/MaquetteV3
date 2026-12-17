@@ -80,8 +80,8 @@ public static class CatalogueAlertes
     public const string Surveillances = "Surveillances Greffe";
     public const string Divers = "Divers";
 
-    /// <summary>Le code RIG de l'alerte « RBE reprise d'historique - REPRIPM à valider » : son compte est RÉEL (le serveur,
-    /// AlerteReprisePm.NombreAValiderAsync, via l'accueil) ; les autres alertes restent en démonstration.</summary>
+    /// <summary>Le code RIG de l'alerte « RBE reprise d'historique - REPRIPM à valider » : la seule sans chiffre de démonstration
+    /// (Pont/ComptesAlertes.cs).</summary>
     public const int CodeReprisesAValider = 223;
 
     /// <summary>L'ordre d'affichage des categories dans la tuile : celui de
@@ -133,7 +133,7 @@ public static class CatalogueAlertes
         new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_CJRECT", "la correction du casier judiciaire"),
         new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_CJUDINFOG absent de la maquette
         new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // cible approximative : ecran PROC_CORDJRCS absent de la maquette
-        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_REPRIPM", "les reprises de personnes morales"),  // compte reel : Serveur AlerteReprisePm.NombreAValiderAsync (REPRIPM a valider, etat Q)
+        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_REPRIPM", "les reprises de personnes morales"),
 
         new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
         new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // cible approximative : ecran PROC_SURVMES absent de la maquette
@@ -153,15 +153,6 @@ public static class CatalogueAlertes
             : "alerte-" + new string(t.Titre.ToLowerInvariant()
                 .Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()).Trim('-');
 
-    /// <summary>
-    /// Le NOMBRE d'elements en attente sur ce type d'alerte. En attendant le
-    /// branchement sur RIG (une requete par CODE_ALERTE), c'est une valeur de
-    /// DEMONSTRATION : elle est DERIVEE du code alerte, donc stable d'un
-    /// affichage a l'autre -- un tirage au hasard ferait danser les chiffres
-    /// a chaque rafraichissement, et la maquette mentirait sur la charge.
-    /// Une alerte « a creer » (sans code RIG) ne compte rien : elle n'existe
-    /// pas encore en base, afficher un chiffre serait une invention.
-    /// </summary>
     /// <summary>
     /// La GRAVITE d'un type d'alerte, lue dans son libelle metier. Toutes les
     /// alertes etaient creees « attente » en dur : les pastilles rondes
@@ -186,6 +177,12 @@ public static class CatalogueAlertes
         return "attente";
     }
 
+    /// <summary>
+    /// Le compte de DEMONSTRATION d'une alerte, sans serveur seulement : branche, l'accueil montre ceux de la base du greffe
+    /// (Serveur/Socle/EcransMain/LectureAlertes.cs). DERIVE du code alerte, donc stable d'un affichage a l'autre.
+    /// Une alerte « a creer » (sans code RIG) ne compte rien : elle n'existe pas encore en base, afficher un chiffre
+    /// serait une invention.
+    /// </summary>
     public static int NombreDemo(TypeAlerte t)
         => t.Code is int c ? c * 7 % 23 : 0;
 
@@ -217,15 +214,14 @@ public sealed class AlertesGreffe
     /// calcules sur le jeu de demonstration. Ces derniers restent disponibles
     /// par <see cref="ReleverCalculees"/>, qui n'alimente plus l'accueil.
     /// </summary>
-    /// <param name="comptesReels">Le compte RÉEL des alertes qui en ont un, par code RIG (ex. 223, AlerteReprisePm) : il remplace leur compte
-    /// de démonstration. Les autres alertes gardent la démonstration.</param>
-    public AlerteGreffe[] Relever(IReadOnlyDictionary<int, int>? comptesReels = null)
+    /// <param name="comptes">Les comptes lus dans la base du greffe, par code RIG : une alerte qui n'en a pas n'est pas relevée (jamais
+    /// son chiffre de démonstration), une alerte « à créer » reste à zéro. Null, sans serveur : la démonstration.</param>
+    public AlerteGreffe[] Relever(IReadOnlyDictionary<int, int>? comptes = null)
         => CatalogueAlertes.Types
+            .Where(t => comptes is null || t.Code is not int code || comptes.ContainsKey(code))
             .Select(t =>
             {
-                var nombre = t.Code is int code && comptesReels is not null && comptesReels.TryGetValue(code, out var reel)
-                    ? reel
-                    : CatalogueAlertes.NombreDemo(t);
+                var nombre = comptes is not null && t.Code is int code ? comptes[code] : CatalogueAlertes.NombreDemo(t);
                 return new AlerteGreffe(CatalogueAlertes.IdentifiantDe(t), t.Titre,
                     t.Code is int c ? $"code alerte {c}" : "alerte a creer - pas encore de code RIG",
                     CatalogueAlertes.StatutDe(t, nombre), t.Cible, t.LibelleCible, t.Categorie, nombre);
@@ -488,8 +484,8 @@ public static class PanneauMetier
 
     /// <summary>
     /// Les demandes qui attendent sous une alerte. Comme
-    /// <see cref="CatalogueAlertes.NombreDemo"/>, c'est de la DEMONSTRATION en
-    /// attendant la requete RIG par CODE_ALERTE : les lignes sont DERIVEES des
+    /// <see cref="CatalogueAlertes.NombreDemo"/>, c'est de la DEMONSTRATION, sans
+    /// serveur seulement (Pont/Accueil.cs, MetierDemandes) : les lignes sont DERIVEES des
     /// dossiers connus (JeuDemo.Demandes), prises en boucle a partir d'un rang
     /// fixe par l'identifiant de l'alerte. Donc stables d'un affichage a
     /// l'autre -- une tuile qui redistribue ses dossiers a chaque rendu

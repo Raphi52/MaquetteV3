@@ -56,6 +56,7 @@ export function Accueil({ vue, geste, theme = 'clair', couvert = false, palette 
           <Recherche geste={agir} palette={palette} {...(plan ? { plan } : {})} />
         </div>
         {' '}
+        {vue.comptes.note && <div className="rig-vide" title={vue.comptes.detail ?? undefined}>{vue.comptes.note}</div>}
         <Chiffres vue={vue.chiffres} geste={agir} />
         {vue.proue && <Proue proue={vue.proue} geste={agir} />}
         <Grille tuiles={vue.tuiles} repliee={vue.chiffres.deplie !== null} signal={vue.signal} geste={agir} />

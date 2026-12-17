@@ -31,6 +31,8 @@
     <Compile Include="Scanners.cs" />
     <!-- La recherche des scanners et imprimantes sur le reseau (« Parametres », 10/12/2026), sans base : un fichier a lui. -->
     <Compile Include="RechercheReseau.cs" />
+    <!-- Le banc des comptes de l'accueil (LectureAlertes.cs) : un fichier a lui, appele a la fin de Program.cs, et la comparaison « alertes-copie ». -->
+    <Compile Include="Alertes.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
