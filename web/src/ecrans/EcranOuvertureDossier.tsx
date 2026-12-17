@@ -23,7 +23,7 @@
 //
 // LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 3) : la liste des dossiers ouverts
 // prend les briques de composants/ListeModerne.tsx. Tete (synthese : nombre, capital ; « Aller a un dossier… »
-// Ctrl K, le registre grandit a chaque ouverture), une ligne par dossier : la denomination avec son avatar, le
+// Ctrl K, le registre grandit a chaque ouverture), une ligne par dossier : la denomination en gras, le
 // numero de gestion et le SIREN en gris, la forme et l'origine en pastilles, la date, le capital avec sa
 // mini-barre (par monnaie), et un pied. Pas de vues ni de cartes : la colonne de gauche est une fiche a remplir,
 // pas des criteres. La fiche, ses controles et l'ouverture ne changent pas.

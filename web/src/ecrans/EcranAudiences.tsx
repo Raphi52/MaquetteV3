@@ -297,7 +297,8 @@ export function EcranAudiences() {
                     <td className="rig-lm-droite">{a.nbAffaires}</td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} champs={[
+                    <LigneDetail nom={`Audience du ${dateCourte(a.date)}`} precisions={`${a.heure} · ${a.type}`} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} champs={[
                       { libelle: 'Section', valeur: a.section },
                       { libelle: 'Publiee sur le web', valeur: a.web ? 'oui' : '' },
                     ]} />

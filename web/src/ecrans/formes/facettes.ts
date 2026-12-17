@@ -1,0 +1,94 @@
+// LES FILTRES QU'OFFRENT LES LIGNES D'UN ECRAN GENERE (/draft du 17/12/2026, conv-2696, « La barre ») : ses etats, ses groupes, les
+// annees de ses numeros et les natures qui reviennent, chacun avec son compte. Ils sont lus DANS les lignes : aucun descripteur ne les
+// declare, donc tout ecran genere les a. La barre (composants/BarreListe.tsx) les montre en puces, les complete a la frappe, et en fait
+// des jetons une fois poses.
+//
+// Un etat, un groupe, une nature filtrent les lignes a l'ecran, comme les tuiles d'une File ; la liste etant plafonnee (« les 200 premieres
+// lignes sur 712 », dit au pied), une ANNEE part en plus chercher dans la base tant qu'aucun texte ne s'y cherche : « 2023 » ecrit dans le
+// champ y trouvait deja tous les dossiers de 2023. Une base qui ne cherche pas dans les numeros ne rend rien : l'annee reste a l'ecran.
+
+import { useEffect, useState } from 'react'
+import { normaliser, type Facette } from '../../composants/ListeModerne'
+import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
+import { etatDe, teinteEtat, teinteGroupe, useRecherche, type LignesTenues, type LigneTenue, type Saisies } from './commun'
+
+type Genre = 'etat' | 'groupe' | 'annee' | 'nature'
+
+/** Combien de puces un genre montre ; les autres valeurs se posent en les ecrivant. */
+const MONTREES: Record<Genre, number> = { etat: 6, groupe: 4, annee: 4, nature: 3 }
+
+/** L'annee d'un numero de dossier ou de role : « 2024 B 00408 », « 2026F00123 ». Une date n'en est pas un. */
+const NUMERO = /\b((?:19|20)\d{2})(?=\s?[A-Z]{1,2}\s?\d)/
+
+export const anneeDe = (l: LigneEcranVue): string | null => NUMERO.exec(`${l.nom} ${l.precisions}`)?.[1] ?? null
+
+/** Ce qui classe une ligne dans ses precisions : les morceaux sans chiffre, hors son etat et son groupe (« Retour de courrier »). */
+export function naturesDe(d: DescripteurEcranVue, l: LigneEcranVue): string[] {
+  const dits = [l.groupe, etatDe(d, l)?.libelle ?? ''].map(normaliser)
+  return l.precisions.split(' · ').map((m) => m.trim()).filter((m) => m.length > 2 && !/\d/.test(m) && !dits.includes(normaliser(m)))
+}
+
+/** « À modifier » s'ecrit « à modifier » dans la barre ; un sigle (« RCS ») garde ses capitales. */
+const enMinuscule = (t: string) => (/^.[A-Z]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1))
+
+export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenues, texte: string, criteres: Saisies,
+                                       { criteresALEcran = true, etats = true }: {
+                                         criteresALEcran?: boolean
+                                         /** Faux : les etats ont deja leurs tuiles (File). */
+                                         etats?: boolean
+                                       } = {}): {
+  visibles: LigneTenue[]; enBase: boolean
+  /** Une recherche, un critere ou une puce filtre la liste. */
+  filtre: boolean
+  facettes: Facette[]
+} {
+  const { vue, cherchee } = lues
+  const [poses, poser] = useState<Partial<Record<Genre, string>>>({})
+  const [anneeAuDehors, poserAnneeAuDehors] = useState(false)
+  const annee = poses.annee
+  const anneeEnBase = annee !== undefined && vue?.recherche === true && texte.trim() === '' && !anneeAuDehors
+  const r = useRecherche(lues, anneeEnBase ? annee : texte, criteres, criteresALEcran)
+
+  // La liste de travail (sans recherche) : les autres annees et leurs comptes restent offerts quand la base n'a rendu que celle qui est posee.
+  const [travail, poserTravail] = useState<LigneTenue[]>([])
+  useEffect(() => { if (vue !== null && cherchee === null) poserTravail(lues.lignes) }, [vue, cherchee])
+  const baseMuette = anneeEnBase && cherchee?.texte === annee && r.visibles.length === 0
+  useEffect(() => { if (baseMuette) poserAnneeAuDehors(true) }, [baseMuette])
+
+  const valeurs = (genre: Genre, l: LigneTenue): string[] =>
+    genre === 'etat' ? [l.etat] : genre === 'groupe' ? [l.groupe] : genre === 'nature' ? naturesDe(d, l) : [anneeDe(l) ?? '']
+  const passe = (l: LigneTenue, sauf?: Genre) =>
+    (Object.entries(poses) as [Genre, string][]).every(([genre, v]) => genre === sauf || valeurs(genre, l).includes(v))
+
+  const facette = (genre: Genre, v: string, libelle: string, reste: Partial<Facette> = {}): Facette => {
+    const parmi = anneeEnBase && genre === 'annee' && v !== annee ? travail : r.visibles
+    return {
+      cle: `${genre}-${v}`, libelle, actif: poses[genre] === v, ...reste,
+      compte: parmi.filter((l) => passe(l, genre) && valeurs(genre, l).includes(v)).length,
+      basculer: () => poser((avant) => {
+        const { [genre]: pose, ...autres } = avant
+        return pose === v ? autres : { ...autres, [genre]: v }
+      }),
+    }
+  }
+  // Les valeurs offertes sont celles de la liste de travail ET des lignes trouvees : « en c » cherche dans la base ne rend que « GREEN
+  // CATCH », et « en cours » doit rester offert a celui qui est en train de l'ecrire.
+  const toutes = [...travail, ...lues.lignes]
+  const distinctes = (genre: Genre) => [...new Set(toutes.flatMap((l) => valeurs(genre, l)))].filter((v) => v !== '')
+  // Un genre qui ne separe rien (un seul etat, une seule annee) n'a pas de puce, une valeur sans ligne non plus : elles s'ecrivent.
+  const genre = (nom: Genre, offertes: Facette[], utile = (f: Facette) => f.compte! > 0): Facette[] => {
+    const utiles = new Set(offertes.filter((f) => f.actif || utile(f)))
+    const separe = utiles.size > 1 || [...utiles].some((f) => f.actif)
+    let place = MONTREES[nom]
+    return offertes.map((f) => ({ ...f, discrete: !f.actif && !(separe && utiles.has(f) && place-- > 0) }))
+  }
+  const facettes = [
+    ...(etats ? genre('etat', d.etats.map((e) => facette('etat', e.code, enMinuscule(e.libelle), { teinte: teinteEtat(e) }))) : []),
+    ...(d.groupes.length > 1 ? genre('groupe', distinctes('groupe').map((g) => facette('groupe', g, enMinuscule(g), { teinte: teinteGroupe(d, g) }))) : []),
+    ...genre('annee', distinctes('annee').sort().reverse().map((a) => facette('annee', a, a, { annee: true }))),
+    // Une nature que toutes les lignes portent ne trie rien.
+    ...genre('nature', distinctes('nature').map((n) => facette('nature', n, enMinuscule(n))).sort((a, b) => b.compte! - a.compte!),
+             (f) => f.compte! > 0 && f.compte! < r.visibles.length),
+  ]
+  return { visibles: r.visibles.filter((l) => passe(l)), enBase: r.enBase, filtre: r.filtre || Object.keys(poses).length > 0, facettes }
+}

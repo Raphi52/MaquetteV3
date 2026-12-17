@@ -18,14 +18,14 @@
 // les briques de composants/ListeModerne.tsx.
 //   - Zone haute, les commandes web : tete (titre, synthese), vues = la bascule « Masquer les traitees » d'avant
 //     (Toutes, A traiter), « Trier » sur les 9 cles du pont et « Marquer traitee » dans la barre ; societe visee en
-//     avatar + nom, famille en pastille, etat en point colore. Neuf colonnes : origine, demandeur, EDI et SIREN passent
+//     nom en gras, famille en pastille, etat en point colore. Neuf colonnes : origine, demandeur, EDI et SIREN passent
 //     dans la ligne depliee par le chevron, avec « Rapprocher d'un dossier » (le double-clic, toujours la).
 //     Ni pied ni filtre Ctrl K ici : le compte est deja dans la synthese, il n'y a aucun montant a totaliser, l'aide
 //     reste l'infobulle de la ligne, et la bande est bornee a 32vh (rig-accueil.css, .rig-cmdweb) ; Ctrl K appartient
 //     a la liste des resultats, un seul champ par ecran.
 //   - A droite : les onglets Resultats, Panier, Articles devenus des puces de vues (meme geste « Volet »), tete avec
 //     le compteur du pont, « Aller a une societe… » Ctrl K qui filtre les resultats affiches. Resultats : societe en
-//     avatar + nom (gestion et SIREN en gris), type en pastille, etat (radiee, non inscrite, inscrite) en point colore ;
+//     nom en gras (gestion et SIREN en gris), type en pastille, etat (radiee, non inscrite, inscrite) en point colore ;
 //     l'Id, le SIREN, la gestion et l'adresse detaillee sont dans la ligne depliee, avec « Ajouter au panier » (le
 //     double-clic). Panier : meme identite ; pied de liste sous chacun. Le volet Articles est un formulaire, pas une
 //     liste : il ne change pas.
@@ -333,7 +333,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                       </td>
                     </tr>
                     {ouverte && (
-                      <LigneDetail colonnes={NbColonnesWeb} champs={[
+                      <LigneDetail nom={web.societe} precisions={web.numero} fermer={() => setWebOuverte(null)}
+                                   colonnes={NbColonnesWeb} champs={[
                         { libelle: 'Origine', valeur: <>{web.origine}</> },
                         { libelle: 'Demandeur', valeur: web.demandeur },
                         { libelle: 'EDI', valeur: <span className="rig-table__mono">{web.codeEdi}</span> },
@@ -447,7 +448,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
       </aside>
 
       <ListeModerne etiquette={TitreVolet[vue.volet] ?? 'Resultats'}>
-        <EnteteListe titre={TitreVolet[vue.volet] ?? 'Resultats'} synthese={vue.compteur}
+        <EnteteListe titreMontre titre={TitreVolet[vue.volet] ?? 'Resultats'} synthese={vue.compteur}
                      filtre={vue.volet === 'resultats'
                        ? { valeur: rapide, changer: setRapide, indication: 'Aller a une societe…' } : undefined} />
         {vue.volet === 'resultats' && vue.aRecherche && (
@@ -504,7 +505,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                           <td className="rig-lm-droite">{soc.nbInscriptions}</td>
                         </tr>
                         {ouverte && (
-                          <LigneDetail colonnes={NbColonnesResultats} champs={[
+                          <LigneDetail nom={soc.designation} precisions={soc.gestion} fermer={() => setSocieteOuverte(null)}
+                                       colonnes={NbColonnesResultats} champs={[
                             { libelle: 'Id', valeur: <span className="rig-table__mono">{soc.id}</span> },
                             { libelle: 'Siren', valeur: <span className="rig-table__mono">{soc.siren}</span> },
                             { libelle: 'Gestion', valeur: <span className="rig-table__mono">{soc.gestion}</span> },

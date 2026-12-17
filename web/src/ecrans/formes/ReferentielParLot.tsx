@@ -15,10 +15,11 @@ import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../comp
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, Provenance, Sections, TableLignes, champLu, cleChamp, cleLigne, deLaBase, envoyerGeste, erreursDeChamps,
-  figee, refus, saisissable, synthese, useAnnonce, useErreurs, useRecherche, type Erreurs, type FicheVue, type LigneTenue, type LignesTenues,
+  figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LigneTenue, type LignesTenues,
   type Saisies, type TypeGesteVue,
 } from './commun'
-import { useModifiables, type Modifiables } from './FicheParLot'
+import { useRechercheEtFacettes } from './facettes'
+import { SANS_CRITERE, useModifiables, type Modifiables } from './FicheParLot'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
@@ -49,7 +50,7 @@ interface RefusNeuve { message: string; champs: Erreurs }
 export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: LignesTenues; mode: ReactNode }) {
   const { vue, lignes, relire } = lues
   const [texte, poserTexte] = useState('')
-  const { visibles, enBase } = useRecherche(lues, texte, {})
+  const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE)
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [communs, poserCommuns] = useState<Saisies>({})
   const [occupe, poserOccupe] = useState(false)
@@ -170,9 +171,8 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Referentiel" data-par-lot="oui" ref={rouges.racine}>
       <ListeModerne etiquette={`${d.titre} — par lot`}>
-        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, rouges.erreurs)}
-                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
-        <div className="rig-lm-outils">{mode}</div>
+        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, { erreurs: rouges.erreurs, montrees: filtre ? visibles.length : undefined })}
+                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} facettes={facettes} mode={mode} />
         <p className="rig-eg-note" role="note">
           Par lot : cochez les {d.sujet}, saisissez une fois ce qui leur est commun, puis choisissez le geste. Chaque ligne est jouée seule,
           dans sa transaction : une ligne refusée passe en rouge avec son message et n’arrête pas les autres. Les lignes neuves se saisissent

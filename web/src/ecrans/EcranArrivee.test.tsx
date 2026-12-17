@@ -110,19 +110,23 @@ describe('EcranArrivee en liste moderne', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Teletransmises 2' }))
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'EDI', critNonNumerise: false }))
-    expect((screen.getByLabelText(/Mode d/) as HTMLSelectElement).value).toBe('EDI')
+    expect((screen.getByLabelText(/^Mode d/) as HTMLSelectElement).value).toBe('EDI')
 
     const carte = (titre: string) => [...container.querySelectorAll('.rig-lm-carte')]
       .find((c) => c.querySelector('.rig-lm-carte__titre')!.textContent === titre) as HTMLElement
-    fireEvent.click(carte('Reste a numeriser'))
+    // « Reste a numeriser » est deja une vue : pas une seconde puce. Ecrit dans la barre, il s'ajoute au mode pose.
+    expect(carte('Reste a numeriser')).toBeUndefined()
+    fireEvent.change(screen.getByLabelText('Aller a une arrivee…'), { target: { value: 'reste' } })
+    fireEvent.keyDown(screen.getByLabelText('Aller a une arrivee…'), { key: 'Tab' })
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'EDI', critNonNumerise: true }))
     expect(screen.getByRole('button', { name: 'Reste a numeriser' }).className).toBe('rig-bascule rig-bascule--actif')
     // La carte des modes, filtree sur EDI, se vide d'un clic.
     fireEvent.click(carte('Modes d arrivee'))
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: '' }))
-    fireEvent.click(carte('Modes d arrivee').querySelector('.rig-lm-legende__entree')!)
+    fireEvent.click(carte('Modes d arrivee').querySelector('.rig-lm-part')!)
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'POSTE' }))
-    fireEvent.click(carte('Paiement joint'))
+    fireEvent.change(screen.getByLabelText('Aller a une arrivee…'), { target: { value: 'paiement' } })
+    fireEvent.keyDown(screen.getByLabelText('Aller a une arrivee…'), { key: 'Tab' })
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critPaiement: true }))
   })
 

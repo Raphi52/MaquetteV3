@@ -22,17 +22,26 @@ describe('EcranDocDemat', () => {
     expect(document.querySelector('.rig-resultats-proc input')).toBeNull()
   })
 
-  it('un dossier se deplie et se replie ; la recherche filtre les pieces sans casse', () => {
+  it('un dossier se deplie et se replie ; la recherche ouvre les dossiers trouves, par piece ou par numero', () => {
     const { container } = render(<EcranDocDemat ouvrirDossier={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /2019B00233/ }))
     expect(liens(container)).toHaveLength(5)
     expect(container.querySelectorAll('.rig-menu__groupe--ouvert')).toHaveLength(2)
 
-    fireEvent.change(screen.getByLabelText('Rechercher'), { target: { value: 'stat' } })
-    expect(liens(container)).toEqual(['STATStatuts constitutifs', 'STATStatuts mis a jour'])
-
     fireEvent.click(screen.getByRole('button', { name: /2026B00811/ }))
-    expect(liens(container)).toEqual(['STATStatuts mis a jour'])
+    expect(liens(container)).toHaveLength(2)
+
+    const champ = screen.getByLabelText('Rechercher une pièce, un dossier…')
+    fireEvent.change(champ, { target: { value: 'stat' } })
+    expect(liens(container)).toEqual(['STATStatuts constitutifs', 'STATStatuts mis a jour'])
+    expect(container.querySelectorAll('.rig-menu__tete')).toHaveLength(2)
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('2 pièces')
+    fireEvent.change(champ, { target: { value: '2011b' } })
+    expect(liens(container)).toEqual(['CPTComptes annuels 2025'])
+    fireEvent.change(champ, { target: { value: 'zzz' } })
+    expect(screen.getByText('Aucune pièce ne contient « zzz ».')).toBeTruthy()
+    fireEvent.change(champ, { target: { value: '' } })
+    expect(liens(container)).toHaveLength(2)
   })
 
   it('une piece choisie s\'affiche ; « Voir » remonte son dossier, les actions s\'annoncent', () => {

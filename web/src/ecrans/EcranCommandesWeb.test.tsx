@@ -99,7 +99,7 @@ describe('EcranCommandesWeb', () => {
     // L'ordre : pilule, tuiles, etiquettes de famille, puis tableau et detail. L'en-tete date + compte a ete
     // retire (conv-2010) : il prenait de la place, les tuiles donnent ces chiffres.
     expect([...container.querySelector('.rig-tcw')!.children].map((e) => e.className.trim()))
-      .toEqual(['rig-tcw__cherche', 'rig-tcw__tuiles', 'rig-tcw__etiquettes', 'rig-tcw__scene'])
+      .toEqual(['rig-lm-tete', 'rig-tcw__tuiles', 'rig-tcw__etiquettes', 'rig-tcw__scene'])
     expect(container.querySelector('.rig-proue')).toBeNull()
     expect(container.textContent).not.toContain('commandes à traiter')
   })
@@ -132,7 +132,7 @@ describe('EcranCommandesWeb', () => {
        'Aucun débiteur trouvé'],
       ['13/11/2026', 'IG-12399', 'SCI DU PARC', 'Non-opposition', 'Rejetée : doublon'],
     ])
-    expect(lignes.map((l) => l.querySelector('.rig-lm-avatar[aria-hidden="true"]')?.textContent)).toEqual(['T', 'P'])
+    expect(lignes.map((l) => l.querySelector('.rig-lm-identite__nom')?.textContent)).toEqual(['TRANSNORD SA', 'SCI DU PARC'])
     expect(lignes[0]!.querySelector('.rig-lm-identite__objet .rig-lm-pastille')?.textContent).toBe('Rapprochement direct')
     expect(container.querySelector('.rig-lm-pied')?.textContent).toBe('2 commandes affichées')
     expect(lignes[0]!.querySelector('td:nth-child(4) .rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
@@ -165,7 +165,7 @@ describe('EcranCommandesWeb', () => {
     await screen.findByText('DECOR LOISIRS')
     expect([...deux.container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Saisie le', 'Référence', 'Client', 'État'])
     expect([...deux.container.querySelectorAll('tbody td')].map(texteCellule)).toEqual(['01/10/2026', 'MAN-3801-0001', 'DECOR LOISIRS', 'Validée'])
-    expect(deux.container.querySelector('.rig-lm-avatar')?.textContent).toBe('DL')
+    expect(deux.container.querySelector('.rig-lm-identite__nom')?.textContent).toBe('DECOR LOISIRS')
     expect(deux.container.querySelector('.rig-lm-pied')?.textContent).toBe('1 commande affichée')
     expect(deux.container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
   })
@@ -259,7 +259,7 @@ describe('EcranCommandesWeb', () => {
     // Resserre : une colonne, le nom, ses precisions et sa raison ; les statistiques laissent la place au detail.
     expect([...container.querySelectorAll('.rig-tcw__liste thead th')].map((t) => t.textContent)).toEqual(['Commande'])
     const choisie = container.querySelector('.rig-lm .rig-lm-table tr[aria-current="true"]')!
-    expect(choisie.querySelector('.rig-lm-avatar')?.textContent).toBe('P')
+    expect(choisie.querySelector('.rig-lm-identite__nom')?.textContent).toBe('SCI DU PARC')
     expect(choisie.querySelector('.rig-tcw__cmd-precisions')?.textContent).toBe('IG-12399 · 13/11')
     expect(choisie.querySelector('.rig-tcw__avancement--prete')?.textContent).toBe('3/3')
     expect(container.querySelector('tr.rig-ligne--valide .rig-lm-etat')!.textContent).toBe('Rejetée : doublon')
@@ -474,13 +474,13 @@ describe('EcranCommandesWeb', () => {
     expect(container.querySelector('table')).toBeNull()
   })
 
-  it('la pilule filtre a chaque frappe et montre le texte de la session ; Ctrl K y pose le curseur', async () => {
+  it('la barre filtre a chaque frappe et montre le texte de la session ; Ctrl K y pose le curseur', async () => {
     const { gestes } = session({ ...vueDeBase(), rapide: 'tra' })
     const { container } = render(<EcranCommandesWeb />)
     const champ = await screen.findByPlaceholderText('Rechercher une commande, un SIREN, un n° IG-…') as HTMLInputElement
-    expect(champ.closest('.rig-recherche')!.className).toBe('rig-recherche rig-recherche--fixe rig-tcw__pilule')
+    expect(container.querySelectorAll('.rig-lm-tete')).toHaveLength(1)
     expect(champ.value).toBe('tra')
-    expect(container.querySelector('.rig-tcw__pilule .rig-touche')!.textContent).toBe('Ctrl K')
+    expect(champ.title).toMatch(/^Tapez ce que vous avez/)
 
     fireEvent.input(champ, { target: { value: 'parc' } })
     expect(gestes).toEqual([['FiltrerRapide', 'parc']])
@@ -492,6 +492,23 @@ describe('EcranCommandesWeb', () => {
     champ.blur()
     fireEvent.keyDown(window, { key: 'j', ctrlKey: true })
     expect(document.activeElement).not.toBe(champ)
+  })
+
+  it('la famille choisie et les criteres sont des jetons de la barre ; un clic les retire, une famille s\'ecrit', async () => {
+    const base = vueDeBase()
+    const { gestes } = session({ ...base, recherche: { ...base.recherche, siren: '412' },
+                                 etiquettes: base.etiquettes.map((e, i) => ({ ...e, active: i === 1 })) })
+    const { container } = render(<EcranCommandesWeb />)
+    const champ = await screen.findByPlaceholderText('Rechercher une commande, un SIREN, un n° IG-…') as HTMLInputElement
+    expect([...container.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)).toEqual(['SIREN : 412', base.etiquettes[1]!.libelle])
+    for (const j of container.querySelectorAll('.rig-lm-jeton')) fireEvent.click(j)
+    const autre = base.etiquettes[2]!
+    fireEvent.input(champ, { target: { value: autre.libelle.slice(0, -1) } })
+    fireEvent.keyDown(champ, { key: 'Tab' })
+    expect(gestes).toEqual([
+      ['Texte', { champ: 'SirenCherche', valeur: '' }], ['Rechercher', null], ['ChoisirFamille', ''],
+      ['FiltrerRapide', autre.libelle.slice(0, -1)], ['FiltrerRapide', ''], ['ChoisirFamille', autre.famille],
+    ])
   })
 
   it('commande validee lue en base : « Ce qui a été envoyé » dit le dossier et la demande de sa validation (lot 7)', async () => {
@@ -748,7 +765,7 @@ describe('EcranCommandesWeb', () => {
     })
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
-    const pastille = container.querySelector('.rig-tcw__chercher')!
+    const pastille = container.querySelector('.rig-lm-criteres')!
     expect(pastille.getAttribute('aria-expanded')).toBe('false')
     expect(pastille.getAttribute('title')).toBe('Tous les types')
     fireEvent.click(pastille)
@@ -872,10 +889,10 @@ describe('EcranCommandesWeb ouvert depuis une affaire', () => {
   it('sans affaire, ou une affaire sans SIREN : aucun geste a l\'ouverture', async () => {
     const { gestes } = session(vueDeBase())
     const sans = render(<EcranCommandesWeb dossier={null} />)
-    await waitFor(() => expect(sans.container.querySelector('.rig-tcw__cherche')).not.toBeNull())
+    await waitFor(() => expect(sans.container.querySelector('.rig-lm-tete')).not.toBeNull())
     sans.unmount()
     const vide = render(<EcranCommandesWeb dossier={contexteDossier({ siren: '' })} />)
-    await waitFor(() => expect(vide.container.querySelector('.rig-tcw__cherche')).not.toBeNull())
+    await waitFor(() => expect(vide.container.querySelector('.rig-lm-tete')).not.toBeNull())
     await new Promise((r) => setTimeout(r, 20))
     expect(gestes).toEqual([])
   })

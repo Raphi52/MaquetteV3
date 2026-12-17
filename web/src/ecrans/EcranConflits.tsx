@@ -16,7 +16,7 @@
 //
 // LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 6) : la liste des ecarts prend les briques
 // de composants/ListeModerne.tsx -- tete (synthese, « Aller a une fiche… » Ctrl K qui filtre la liste affichee), vues
-// = le critere « Ecarts » existant (A traiter, Deja traites), fiche en avatar + nom, type en pastille, etat en point
+// = le critere « Ecarts » existant (A traiter, Deja traites), nom de la fiche en gras, type en pastille, etat en point
 // colore, pied. Cinq colonnes : pas de ligne depliee, le detail de l'ecart reste sous la liste. La table des champs du
 // detail n'est pas une liste de resultats : elle garde le restyle commun des tableaux.
 // fix-ok: application du socle des listes en plusieurs editions (lot 6), pas un correctif a l'aveugle.

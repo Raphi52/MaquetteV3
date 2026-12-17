@@ -48,7 +48,7 @@ function monter() {
 
 async function ouvrir(c: HTMLElement) {
   await waitFor(() => expect([...c.querySelectorAll('tr')].some((tr) => tr.textContent?.includes(ligne.nom))).toBe(true))
-  fireEvent.click([...c.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === ligne.nom)!)
+  fireEvent.doubleClick([...c.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === ligne.nom)!)
   await waitFor(() => expect(c.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
 }
 

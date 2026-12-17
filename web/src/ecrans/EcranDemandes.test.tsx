@@ -58,10 +58,10 @@ describe('EcranDemandes', () => {
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('Demande D2')
     expect(container.querySelector('tbody')!.textContent).not.toContain('PROC_')
-    // Carte a deux etages (/draft conv-2427) : le traitement en gras, son dossier dessous.
+    // Une cellule double (/draft conv-2696) : le traitement en gras, son dossier a la suite.
     const traitement = rangees(container)[0]!.querySelectorAll('td')[3]!
-    expect(traitement.querySelector('.rig-lm-etages__haut')!.textContent).toBe('Demandes')
-    expect(traitement.querySelector('.rig-lm-etages__bas')!.textContent).toBe('Dossier 004151')
+    expect(traitement.querySelector('.rig-lm-double__haut')!.textContent).toBe('Demandes')
+    expect(traitement.querySelector('.rig-lm-double__bas')!.textContent).toBe('Dossier 004151')
     const liste = screen.getByRole('combobox', { name: 'Processus' })
     expect([...liste.querySelectorAll('option')].map((o) => [o.value, o.textContent]))
       .toEqual([['', 'Tous'], ['PROC_DEMANDE', 'Demandes'], ['PROC_DEPOTJUD', 'Depots judiciaires']])
@@ -174,15 +174,19 @@ describe('EcranDemandes en liste moderne', () => {
     const carte = (titre: string) => [...container.querySelectorAll('.rig-lm-carte')]
       .find((c) => c.querySelector('.rig-lm-carte__titre')!.textContent === titre) as HTMLElement
 
-    fireEvent.click(carte('En cours'))
+    // « En cours » et « En alerte » sont deja des vues, sans seconde puce : ecrits dans la barre, ils s'ajoutent aux criteres poses.
+    expect([carte('En cours'), carte('En alerte')]).toEqual([undefined, undefined])
+    const champ = screen.getByLabelText('Aller a une demande…')
+    const ecrire = (debut: string) => { fireEvent.change(champ, { target: { value: debut } }); fireEvent.keyDown(champ, { key: 'Tab' }) }
+    ecrire('en cours')
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEnCours: true }))
     expect(screen.getByRole('button', { name: 'En cours uniquement' }).className).toBe('rig-bascule rig-bascule--actif')
-    fireEvent.click(carte('En cours'))
+    fireEvent.keyDown(champ, { key: 'Backspace' })
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEnCours: false }))
 
-    fireEvent.click(carte('Etats').querySelector('.rig-lm-legende__entree')!)
+    fireEvent.click(carte('Etats').querySelector('.rig-lm-part')!)
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEtats: ['En controle'] }))
-    fireEvent.click(carte('En alerte'))
+    ecrire('en alerte')
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critAlerte: true, critEtats: ['En controle'] }))
   })
 
@@ -221,9 +225,9 @@ describe('EcranDemandes en liste moderne', () => {
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('Demande D2')
     const [avec, sans] = rangees(container)
-    expect(avec!.querySelectorAll('.rig-lm-etages__bas').length).toBe(2)
+    expect(avec!.querySelectorAll('.rig-lm-double__bas').length).toBe(2)
     expect(avec!.querySelector('.rig-lm-ouvrir')).not.toBeNull()
-    expect(sans!.querySelectorAll('.rig-lm-etages__bas').length).toBe(0)
+    expect(sans!.querySelectorAll('.rig-lm-double__bas').length).toBe(0)
     expect(sans!.querySelector('.rig-lm-ouvrir')).toBeNull()
   })
 

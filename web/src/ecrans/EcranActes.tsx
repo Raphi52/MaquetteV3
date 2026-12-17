@@ -312,7 +312,8 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={actions} champs={[
+                    <LigneDetail nom={a.denomination} precisions={`${a.dossier} · ${a.depot}`} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={actions} champs={[
                       { libelle: 'N', valeur: String(a.rang) },
                       { libelle: 'N Dossier', valeur: a.dossier },
                       { libelle: 'N Depot', valeur: a.depot },

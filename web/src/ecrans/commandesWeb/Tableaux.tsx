@@ -58,7 +58,7 @@ const Debiteur: Colonne = {
   titre: 'Débiteur',
   largeur: 'rig-tcw__col-nom',
   cellule: (l) => (
-    <CelluleIdentite nom={l.nom} titre={l.nom} avatar={l.nom !== '—'}
+    <CelluleIdentite nom={l.nom} titre={l.nom}
                      objet={l.direct ? <Pastille teinte="vert" titre="Un seul dossier correspond à la commande.">Rapprochement direct</Pastille> : undefined} />
   ),
 }
@@ -79,7 +79,7 @@ const Raison = (titre: string): Colonne => ({
 const Compacte: Colonne = {
   titre: 'Commande',
   cellule: (l) => (
-    <CelluleIdentite nom={l.nom} titre={`${l.nom} · ${l.precisions}`} avatar={l.nom !== '—'}
+    <CelluleIdentite nom={l.nom} titre={`${l.nom} · ${l.precisions}`}
                      objet={<><span className="rig-tcw__cmd-precisions">{l.precisions}</span>{raison(l)}</>}
                      apres={l.avancement !== null && (
                        <span className={`rig-tcw__avancement ${l.prete ? 'rig-tcw__avancement--prete' : ''}`}
@@ -142,10 +142,10 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
     <section className="rig-tcw__statistiques" aria-label="Statistiques de l'automate">
       <CartesChiffrees cartes={[
         { cle: 'reussies', titre: 'Réussies', valeur: s.reussies, complement: 'validées par l\'automate',
-          anneau: { part: s.reussies, total: passees, teinte: 'vert' } },
+          teinte: 'vert' },
         // Le verdict de son dernier passage, pas l'etat du jour : une ratee qu'un agent a validee depuis reste comptee ici.
         { cle: 'ratees', titre: 'Ratées', valeur: s.ratees, complement: 'non validées par l\'automate',
-          anneau: { part: s.ratees, total: passees, teinte: 'rouge' } },
+          teinte: 'rouge' },
         { cle: 'taux', titre: 'Taux de réussite', valeur: `${s.taux} %`, complement: `sur ${passees} passage(s)` },
         { cle: 'attente', titre: 'Pas encore passées', valeur: s.nonPassees, complement: 'par l\'automate' },
       ]} />

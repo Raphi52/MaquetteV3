@@ -6,8 +6,7 @@ import { libellesZone, valeurAffichee } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
-// Valeurs attendues : celles de l'ecran Blazor (EcranActeurs.razor) : 5 acteurs dont 4 actifs,
-// LEROY (mandataire) choisi au depart.
+// Valeurs attendues : celles de l'ecran Blazor (EcranActeurs.razor) : 5 acteurs dont 4 actifs.
 const valeur = valeurAffichee
 const puces = (c: HTMLElement) => [...c.querySelectorAll('.rig-chip')].map((p) => p.textContent)
 
@@ -17,9 +16,13 @@ async function ouvrir(v: VueActeurs = Demo) {
   const pont = installerFauxPont({ 'EcranActeurs.Acteurs': () => v })
   const r = render(<EcranActeurs />)
   await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranActeurs.Acteurs'))
-  await vi.waitFor(() => expect(r.container.querySelector('.rig-resultats-proc__compte')!.textContent).not.toBe('aucun acteur selectionne'))
+  await vi.waitFor(() => expect(compte(r.container)).not.toBe('0 acteur'))
   return r
 }
+const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
+const lignes = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('tbody tr')]
+const ligne = (nom: string) => fireEvent.click(screen.getAllByText(nom, { selector: '.rig-lm-identite__nom' })[0]!)
+const fiche = (c: HTMLElement) => c.querySelector('.rig-lm-fiche__nom')?.textContent ?? null
 
 /** Un acteur lu en base, aux champs du pont. */
 const lu = (abrege: string, type: string, cle: string, actif = true) => ({
@@ -28,10 +31,13 @@ const lu = (abrege: string, type: string, cle: string, actif = true) => ({
 })
 
 describe('EcranActeurs', () => {
-  it('affiche les acteurs actifs et la fiche du mandataire LEROY', async () => {
+  it('affiche les acteurs actifs ; un clic montre la fiche du mandataire LEROY a droite, un second la ferme', async () => {
     const { container } = await ouvrir()
-    expect(screen.getByText('Resultats (4)')).toBeTruthy()
-    expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('LEROY')
+    expect(compte(container)).toBe('4 acteurs')
+    expect(lignes(container)).toHaveLength(4)
+    expect(fiche(container)).toBeNull()
+    ligne('Maitre LEROY Antoine')
+    expect(fiche(container)).toBe('Maitre LEROY Antoine')
     expect(valeur('Debut de fonction')).toBe('08/01/2018')
     expect(valeur('Fin de fonction')).toBe('—')
     expect(valeur('SIREN')).toBe('402 118 553')
@@ -43,33 +49,58 @@ describe('EcranActeurs', () => {
     expect([...(screen.getByLabelText('Statut', { selector: 'select' }) as HTMLSelectElement).options].map((o) => o.text))
       .toEqual(['Tous', 'En fonction', 'Retiree'])
     expect(screen.getByRole('note').textContent).toContain('de démonstration')
+    ligne('Maitre LEROY Antoine')
+    expect(fiche(container)).toBeNull()
+  })
+
+  it('la barre cherche un nom, parcourt la liste aux fleches, et les types d\'acteur en sont les puces', async () => {
+    const { container } = await ouvrir()
+    const champ = screen.getByLabelText('Rechercher un nom, un abrégé…') as HTMLInputElement
+    fireEvent.change(champ, { target: { value: 'bla' } })
+    expect(lignes(container)).toHaveLength(1)
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(fiche(container)).toBe('Maitre BLANC Sophie')
+    fireEvent.change(champ, { target: { value: '' } })
+    fireEvent.keyDown(champ, { key: 'ArrowUp' })
+    expect(fiche(container)).toBe('Maitre LEROY Antoine')
+    // Les types presents parmi les actifs, avec leur compte ; un mot ecrit dans la barre pose aussi un choix du panneau.
+    expect([...container.querySelectorAll('.rig-lm-vue')].map((p) => p.textContent)).toEqual(['Greffier 1', 'Juge 1', 'Mandataire 2'])
+    // « manda » ne trouve aucun nom : le type reste offert, Tab le pose.
+    fireEvent.change(champ, { target: { value: 'manda' } })
+    expect(compte(container)).toBe('0 acteur')
+    fireEvent.keyDown(champ, { key: 'Tab' })
+    expect(compte(container)).toBe('2 acteurs')
+    fireEvent.change(champ, { target: { value: '2e' } })
+    fireEvent.keyDown(champ, { key: 'Tab' })
+    expect([...container.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)).toEqual(['Chambre : 2e', 'Mandataire'])
+    expect(lignes(container)).toHaveLength(1)
   })
 
   it('le type commande les champs : juge, greffier, expert inactif', async () => {
     const { container } = await ouvrir()
-    fireEvent.click(screen.getByRole('button', { name: 'PETIT — PETIT' }))
+    ligne('M. PETIT Jean')
     expect(screen.queryByLabelText('SIREN')).toBeNull()
     expect(puces(container)).toHaveLength(12)
 
-    fireEvent.click(screen.getByRole('button', { name: 'DUVAL — DUVAL' }))
+    ligne('Mme DUVAL Helene')
     expect(valeur('Compte utilisateur lie')).toBe('hduval')
 
     fireEvent.click(screen.getByRole('button', { name: 'Acteurs actifs uniquement' }))
-    expect(screen.getByText('Resultats (5)')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'MOREAU — MOREAU' }))
+    expect(compte(container)).toBe('5 acteurs')
+    ligne('Mme MOREAU Claire')
     expect(valeur('Fin de fonction')).toBe('31/12/2024')
-    expect(screen.getByText('Inactif').className).toBe('rig-etat rig-etat--attente')
+    expect(container.querySelector('.rig-lm-fiche__etat .rig-lm-etat')!.textContent).toBe('Inactif')
   })
 
   // Branche sur la base (lot 14) : les acteurs du pont, sans un exemple ; deux acteurs de meme abrege (deux tables) restent deux.
   it('en base, les acteurs lus et eux seuls, chacun par sa cle ; en panne, le motif et aucun acteur', async () => {
     const enBase: VueActeurs = { mode: 'serveur', message: null, total: 3,
       acteurs: [lu('J14A', 'Juge', 'Juge-1'), lu('J14A', 'Mandataire', 'Mandataire-1'), lu('X14', 'Expert', 'Expert-2', false)] }
-    await ouvrir(enBase)
-    expect(screen.getByText('Resultats (2)')).toBeTruthy()
+    const { container } = await ouvrir(enBase)
+    expect(compte(container)).toBe('2 acteurs')
     expect(screen.queryByText(/LEROY/)).toBeNull()
     expect(screen.queryByRole('note')).toBeNull()
-    fireEvent.click(screen.getAllByRole('button', { name: 'J14A — J14ANOM' })[1]!)
+    fireEvent.click(lignes(container)[1]!)
     expect(valeur('Type d\'acteur')).toBe('Mandataire')
     cleanup()
     retirerFauxPont()
@@ -93,6 +124,8 @@ describe('EcranActeurs', () => {
     })
     render(<EcranActeurs />)
     await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranActeurs.Acteurs'))
+    await screen.findByText('MR J14ANOM')
+    ligne('MR J14ANOM')
     const tel = await screen.findByLabelText('Telephone') as HTMLInputElement
     // « À saisir / À lire » (conv-2576) : les trois coordonnees se saisissent, le reste de la fiche se lit.
     expect(libellesZone('Identite', 'à saisir')).toEqual(['Telephone', 'Fax', 'E-mail'])
@@ -111,6 +144,7 @@ describe('EcranActeurs', () => {
     cleanup()
     retirerFauxPont()
     await ouvrir()
+    ligne('Maitre LEROY Antoine')
     expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
     expect(libellesZone('Identite', 'à lire')).toContain('Telephone')
     expect(screen.queryByRole('button', { name: 'Enregistrer les coordonnees' })).toBeNull()
@@ -120,8 +154,8 @@ describe('EcranActeurs', () => {
 async function ouvrirPanne() {
   const panne: VueActeurs = { mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.', acteurs: [], total: 0 }
   const pont = installerFauxPont({ 'EcranActeurs.Acteurs': () => panne })
-  render(<EcranActeurs />)
+  const { container } = render(<EcranActeurs />)
   await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranActeurs.Acteurs'))
   await vi.waitFor(() => expect(screen.getByText(/ne répond pas/)).toBeTruthy())
-  expect(screen.getByText('Resultats (0)')).toBeTruthy()
+  expect(compte(container)).toBe('0 acteur')
 }

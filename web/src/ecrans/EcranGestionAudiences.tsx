@@ -407,7 +407,8 @@ export function EcranGestionAudiences() {
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} champs={[
+                    <LigneDetail nom={`Audience du ${x.date}`} precisions={`${x.heure} · ${x.type}`} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} champs={[
                       { libelle: 'Code de cabinet', valeur: vide(x.codeCabinet) },
                       // La colonne « Greffier » n'existe en v2 qu'en recherche par cabinets.
                       ...(modeCabinet ? [{ libelle: 'Greffier', valeur: vide(x.greffier) }] : []),

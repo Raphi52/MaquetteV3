@@ -54,6 +54,20 @@ describe('EcranRedaction', () => {
     expect(compte(container)).toBe('Decision judiciaire liee a 0 documents')
   })
 
+  it('la barre cherche dans la liste, par numero ou par affaire ; Entree choisit la premiere trouvee', async () => {
+    installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
+    const { container } = render(<EcranRedaction />)
+    await screen.findByText('Expertise n°26EXP00114')
+    const champ = screen.getByLabelText('Rechercher une affaire, un numéro…')
+    const appels = () => container.querySelectorAll('.rig-criteres .rig-bascule').length
+    fireEvent.change(champ, { target: { value: 'martin' } })
+    expect([appels(), screen.queryByText('Aucune décision ne contient « martin ».') !== null]).toEqual([0, true])
+    fireEvent.click(screen.getByRole('button', { name: 'Prononce' }))
+    expect(appels()).toBe(1)
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(valeur('Prononce le')).toBe('20/09/2026')
+  })
+
   it('l\'onglet Prononce liste les decisions prononcees ; une decision sans mesure le dit', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)

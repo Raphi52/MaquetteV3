@@ -1,0 +1,172 @@
+// LA BARRE D'UNE LISTE (/draft du 17/12/2026, conv-2696, proposition 4 « La barre », choisie « partout ») : le titre, les criteres
+// poses et la recherche dans UN seul objet. Un critere pose est un jeton qu'un clic retire ; un critere s'ecrit aussi dans le
+// champ : le debut d'un mot connu (« en c… ») montre sa suite, Tab ou la fleche droite le pose, l'espace aussi quand il est entier
+// (« 2024 » puis espace) ; Retour arriere dans un champ vide retire le dernier.
+//
+// Elle ne sait rien des ecrans : EnteteListe (ListeModerne.tsx) lui donne les jetons poses et les criteres offerts, qu'elle prend aux
+// cartes chiffrees, aux vues, au panneau « Criteres » et aux lignes. Styles : wwwroot/rig-listes.css, classes rig-lm-tete et suivantes.
+
+import { useContext, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { normaliser } from '../format'
+import { EcranVisible } from '../plan/visibilite'
+
+export interface FiltreRapide {
+  valeur: string
+  changer: (valeur: string) => void
+  /** Le texte gris du champ : « Aller a une affaire… ». */
+  indication: string
+  /** Au survol du champ ; par defaut, sa touche. */
+  infobulle?: string | undefined
+  /** Faux : Ctrl K reste a la palette de l'application (la page Recherche, qui en est la version etalee). */
+  ctrlK?: boolean | undefined
+  /** Entree dans le champ (aller a la ligne trouvee). */
+  valider?: (() => void) | undefined
+  /** Fleche bas (1) ou haut (-1) dans le champ : passer d'une ligne a l'autre sans le quitter. */
+  parcourir?: ((sens: 1 | -1) => void) | undefined
+}
+
+/** Un critere pose, montre dans la barre ; un clic le retire. */
+export interface Jeton { cle: string; libelle: string; retirer: () => void }
+
+/** Un critere que le champ sait completer. */
+export interface Offert {
+  cle: string
+  libelle: string
+  poser: () => void
+  /** Une annee : elle peut n'etre que le debut d'un numero de dossier (« 2026 B 00490 »). */
+  annee?: boolean | undefined
+}
+
+/** Le critere que la fin du texte est en train d'ecrire, et la longueur de ce qui en est deja ecrit ; null : aucun. */
+export function enCoursDEcriture(texte: string, offerts: readonly Offert[]): { offert: Offert; ecrit: number } | null {
+  const mots = normaliser(texte).trim().split(/\s+/)
+  for (let i = 0; i < mots.length; i++) {
+    const fin = mots.slice(i).join(' ')
+    if (fin.length < 2) continue
+    const offert = offerts.find((o) => normaliser(o.libelle).startsWith(fin))
+    if (offert) return { offert, ecrit: fin.length }
+  }
+  return null
+}
+
+/** La suite d'une annee posee a l'espace qui trahit un numero de dossier : « B 00490 », « F123 ». */
+const SUITE_DE_NUMERO = /^\s*[a-z]{1,2}\s?\d/i
+
+const Croix = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
+
+/**
+ * Ctrl K pose le curseur dans le champ : ecoute a la CAPTURE avec preventDefault, comme Commandes web, pour passer avant la palette de
+ * l'application (Application.tsx), et seulement quand l'ecran est MONTRE (plan/visibilite.ts) -- un onglet cache volerait sinon la touche
+ * a l'ecran visible. L'ecoute est posee A L'AFFICHAGE (useLayoutEffect) : posee par un effet differe, une frappe arrivee entre l'affichage
+ * du champ et cet effet n'etait pas prise (rouge intermittent d'EcranSupervision.test.tsx sous charge, reproduit par le test « des que le
+ * champ est affiche »).
+ */
+export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons = [], offerts = [], children }: {
+  titre: string
+  /** Montre a cote du champ ; sinon, avec un champ, il n'est que lu par un lecteur d'ecran. */
+  titreMontre?: boolean | undefined
+  synthese?: ReactNode
+  detail?: string | undefined
+  filtre?: FiltreRapide | undefined
+  jetons?: readonly Jeton[] | undefined
+  offerts?: readonly Offert[] | undefined
+  /** A droite du compte : le bouton « Criteres », le choix « Un dossier | Par lot ». */
+  children?: ReactNode
+}) {
+  const visible = useContext(EcranVisible)
+  const champ = useRef<HTMLInputElement>(null)
+  // L'annee que l'espace vient de poser, tant que la suite peut encore en faire un numero de dossier.
+  const anneePosee = useRef<string | null>(null)
+  const avecCtrlK = filtre !== undefined && filtre.ctrlK !== false
+  useLayoutEffect(() => {
+    if (!visible || !avecCtrlK) return
+    const surTouche = (e: globalThis.KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k' || !champ.current) return
+      e.preventDefault()
+      champ.current.focus()
+      champ.current.select()
+    }
+    window.addEventListener('keydown', surTouche, true)
+    return () => window.removeEventListener('keydown', surTouche, true)
+  }, [visible, avecCtrlK])
+
+  const suite = filtre ? enCoursDEcriture(filtre.valeur, offerts) : null
+  const reste = suite && !/\s$/.test(filtre!.valeur) ? suite.offert.libelle.slice(suite.ecrit) : null
+
+  /** Le mot devient un jeton : il quitte le texte, ce qui le precede y reste. */
+  function poser(offert: Offert, texte: string, ecrit: number) {
+    const avant = texte.trimEnd()
+    filtre!.changer(avant.slice(0, avant.length - ecrit).trimStart())
+    offert.poser()
+  }
+  function saisir(texte: string) {
+    const annee = anneePosee.current
+    if (annee !== null && SUITE_DE_NUMERO.test(texte)) {
+      anneePosee.current = null
+      jetons.find((j) => j.libelle === annee)?.retirer()
+      filtre!.changer(`${annee} ${texte.trimStart()}`)
+      return
+    }
+    if (/\S\s$/.test(texte)) {
+      const entier = enCoursDEcriture(texte, offerts)
+      if (entier && normaliser(entier.offert.libelle).length === entier.ecrit) {
+        anneePosee.current = entier.offert.annee ? entier.offert.libelle : null
+        poser(entier.offert, texte, entier.ecrit)
+        return
+      }
+    }
+    filtre!.changer(texte)
+  }
+  function surTouche(e: KeyboardEvent<HTMLInputElement>) {
+    if (!filtre) return
+    const auBout = champ.current?.selectionStart === filtre.valeur.length
+    if (suite && reste !== null && !e.shiftKey && (e.key === 'Tab' || (e.key === 'ArrowRight' && auBout))) {
+      e.preventDefault()
+      poser(suite.offert, filtre.valeur, suite.ecrit)
+    } else if (e.key === 'Backspace' && filtre.valeur === '' && jetons.length > 0) {
+      e.preventDefault()
+      jetons[jetons.length - 1]!.retirer()
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && filtre.parcourir) {
+      e.preventDefault()
+      filtre.parcourir(e.key === 'ArrowDown' ? 1 : -1)
+    } else if (e.key === 'Enter' && filtre.valider) { e.preventDefault(); filtre.valider() }
+    // Echap vide d'abord le champ ; il n'atteint pas l'application (qui fermerait l'ecran).
+    else if (e.key === 'Escape' && filtre.valeur !== '') { e.preventDefault(); filtre.changer('') }
+  }
+
+  return (
+    <div className={filtre ? 'rig-lm-tete' : 'rig-lm-tete rig-lm-tete--sans-champ'}>
+      <span className="rig-lm-tete__tour" aria-hidden="true"><i /></span>
+      {filtre && <svg className="rig-lm-tete__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>}
+      {jetons.length > 0 && (
+        <span className="rig-lm-jetons" role="group" aria-label="Critères posés">
+          {jetons.map((j) => (
+            <button key={j.cle} type="button" className="rig-lm-jeton" title={`Retirer « ${j.libelle} »`} aria-label={`Retirer le critère ${j.libelle}`}
+                    onClick={() => { j.retirer(); champ.current?.focus() }}>
+              <span>{j.libelle}</span>{Croix}
+            </button>
+          ))}
+        </span>
+      )}
+      {filtre && (
+        <label className="rig-lm-cherche">
+          {reste !== null && (
+            <span className="rig-lm-cherche__suite" aria-hidden="true"><i>{filtre.valeur}</i>{reste}<kbd className="rig-lm-touche">Tab</kbd></span>
+          )}
+          <input ref={champ} className="rig-lm-cherche__saisie" aria-label={filtre.indication} placeholder={filtre.indication}
+                 title={filtre.infobulle ?? (avecCtrlK ? 'Ctrl K' : undefined)} aria-keyshortcuts={avecCtrlK ? 'Control+K' : undefined}
+                 spellCheck={false} autoComplete="off" value={filtre.valeur} onChange={(e) => saisir(e.target.value)} onKeyDown={surTouche} />
+        </label>
+      )}
+      {filtre && filtre.valeur !== '' && (
+        <button type="button" className="rig-lm-tete__vider" aria-label="Effacer la recherche" title="Effacer la recherche (Échap)"
+                onClick={() => { filtre.changer(''); champ.current?.focus() }}>{Croix}</button>
+      )}
+      <div className="rig-lm-tete__textes">
+        <div className={filtre && !titreMontre ? 'rig-lm-titre rig-lm-lu' : 'rig-lm-titre'}>{titre}</div>
+        {synthese !== undefined && <div className="rig-lm-synthese" title={detail}>{synthese}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}

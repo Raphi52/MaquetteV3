@@ -24,7 +24,7 @@
 // briques de composants/ListeModerne.tsx. Tete (choisies, ventile sur encaisse, reste, « Aller a une ventilation… »
 // Ctrl K, Entree coche ou decoche la ventilation restee seule), trois cartes : Ventile
 // (anneau sur le montant encaisse ; le clic montre les seules ventilations choisies), Montants par client (le clic
-// sur un client filtre), A ventiler. Une ligne par ventilation (client en avatar et abrege, montant avec sa
+// sur un client filtre), A ventiler. Une ligne par ventilation (client et abrege, montant avec sa
 // mini-barre, ventile en point vert), pied de totaux. Le clic qui coche ou decoche une ventilation, la saisie et
 // le compte rendu de ventilation ne changent pas ; les filtres montrent, ils ne cochent rien.
 
@@ -282,10 +282,10 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
 
         <CartesChiffrees cartes={[
           { cle: 'ventile', titre: 'Ventile', valeur: euro(ventile), complement: `sur ${euro(montant)}`,
-            anneau: { part: Math.min(ventile, montant), total: montant, teinte: 'vert' },
+            teinte: 'vert',
             actif: seulementChoisies, choisir: () => setSeulementChoisies(!seulementChoisies),
             indication: seulementChoisies ? 'Toutes les ventilations' : 'Seulement les ventilations choisies' },
-          { cle: 'clients', titre: 'Montants par client', valeur: euro(lignes.reduce((s, l) => s + l.montant, 0)), legende: true,
+          { cle: 'clients', titre: 'Montants par client', valeur: euro(lignes.reduce((s, l) => s + l.montant, 0)),
             ...(filtreClient !== null ? { choisir: () => setFiltreClient(null), indication: 'Tous les clients' } : {}),
             segments: clients.map((abrege, i) => ({
               cle: abrege, libelle: abrege, valeur: parClient(abrege), texte: euro(parClient(abrege)),

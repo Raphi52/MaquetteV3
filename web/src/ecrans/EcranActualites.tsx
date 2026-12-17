@@ -10,7 +10,7 @@
 //
 // LISTE MODERNE (24/11/2026, plan des listes modernes, lot 7) : la liste des actualites publiees prend
 // les briques de composants/ListeModerne.tsx -- tete (synthese : epinglees, alertes), type en pastille
-// de la couleur de son filet, signature en avatar d'initiales, pied. Sans « Aller a… » : une actualite
+// de la couleur de son filet, signature en gras, pied. Sans « Aller a… » : une actualite
 // se retire seule apres 1 a 30 jours (Metier/Actualites.cs), la liste en compte quelques-unes. La
 // redaction (gauche), « Publier » et « Retirer » ne changent pas.
 //

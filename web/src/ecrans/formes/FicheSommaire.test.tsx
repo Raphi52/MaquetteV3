@@ -52,7 +52,7 @@ const installerPont = (geste?: () => unknown) => installerFauxPont({
 /** Ouvre la fiche de la ligne dans l'ecran rendu dans c. */
 async function ouvrirFiche(c: HTMLElement) {
   await waitFor(() => expect(c.querySelector('.rig-lm-identite__nom')).not.toBeNull())
-  fireEvent.click([...c.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom'))!)
+  fireEvent.doubleClick([...c.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom'))!)
   await waitFor(() => expect(c.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
 }
 

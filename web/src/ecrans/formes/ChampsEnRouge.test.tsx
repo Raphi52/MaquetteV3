@@ -76,7 +76,7 @@ describe('Fiche : les champs exiges, en rouge avant l’envoi, et les refus de l
     })
     const { container } = render(<EcranGenere descripteur={mma} />)
     await waitFor(() => expect(container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
-    fireEvent.click([...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom'))!)
+    fireEvent.doubleClick([...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom'))!)
     await waitFor(() => expect(container.textContent).toContain('Fiche lue dans la base du greffe 9201.'))
     return { container, pont }
   }

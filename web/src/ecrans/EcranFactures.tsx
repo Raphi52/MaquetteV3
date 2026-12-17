@@ -548,7 +548,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
 
         {!sansArticle && (
           <CartesChiffrees cartes={[
-            { cle: 'total', titre: 'Total TTC', valeur: montant(total / 100), legende: true,
+            { cle: 'total', titre: 'Total TTC', valeur: montant(total / 100),
               ...(filtre === 'retenus' || filtre === 'retires' ? { choisir: () => setFiltre(null), indication: 'Tous les articles' } : {}),
               segments: [
                 { cle: 'retenus', libelle: 'Retenus', valeur: total, teinte: 'vert', texte: montant(total / 100),
@@ -557,9 +557,8 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                   actif: filtre === 'retires', choisir: basculerFiltre('retires') },
               ] },
             { cle: 'encaisse', titre: 'Encaisse', valeur: montant(encaisseTotal / 100), complement: `sur ${montant(du / 100)}`,
-              anneau: { part: Math.min(encaisseTotal, du), total: du, teinte: 'vert' } },
+              teinte: 'vert' },
             { cle: 'frais', titre: 'BODACC · INPI · Autre', valeur: montant((frais('bodacc') + frais('inpi') + frais('autre')) / 100),
-              legende: true,
               ...(filtreFrais ? { choisir: () => setFiltre(null), indication: 'Tous les articles' } : {}),
               segments: [
                 { cle: 'bodacc', libelle: 'BODACC', valeur: frais('bodacc'), teinte: 'bleu', texte: montant(frais('bodacc') / 100),
@@ -604,7 +603,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                   <Fragment key={art.cle}>
                   <tr className={classes || undefined} onClick={() => basculer(art.cle)}>
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : art.cle)} />
-                    <CelluleIdentite avatar={false} nom={art.libelle} objet={art.code} titre={`${art.libelle} · ${art.code}`} />
+                    <CelluleIdentite nom={art.libelle} objet={art.code} titre={`${art.libelle} · ${art.code}`} />
                     <td className="rig-table__centre">{art.quantite}</td>
                     <td><PointEtat teinte={retire ? 'gris' : 'vert'}>{retire ? 'Retire' : 'Retenu'}</PointEtat></td>
                     <td className="rig-lm-droite" title={montant(art.ttc)}>
@@ -619,7 +618,8 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={[{ ...action, fort: true }]} champs={[
+                    <LigneDetail nom={art.libelle} precisions={art.code} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={[{ ...action, fort: true }]} champs={[
                       { libelle: 'Prix UHT', valeur: nombre(art.prixUht, 2) },
                       { libelle: 'Taux TVA', valeur: `${nombre(art.tauxTva, 1)} %` },
                       { libelle: 'BODACC', valeur: nombre(art.bodacc, 2) },

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDeuxEtages, CelluleIdentite, ChoixTri,
+  AuPied, BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, ChoixTri,
   EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre,
   Pastille, PiedListe, PointEtat, TeintesAvatar, VuesListe, initiales, montant, normaliser, oublierVuesDeSession, rangAvatar,
   oublierRepliCriteres, teinteStatut, texteCsv, useSelectionListe, useVuesDeSession, type ActionLigne, type VuesDeSession,
@@ -223,7 +223,8 @@ describe('EnteteListe', () => {
     const valider = vi.fn()
     render(<EnteteListe titre="Affaires" synthese={<>15 resultats</>} detail="7 instance"
                         filtre={{ valeur: 'sci', changer, indication: 'Aller a une affaire…', valider }} />)
-    expect(screen.getByText('Affaires').className).toBe('rig-lm-titre')
+    // L'onglet dit deja le titre : avec un champ, il n'est que lu par un lecteur d'ecran.
+    expect(screen.getByText('Affaires').className).toBe('rig-lm-titre rig-lm-lu')
     expect(screen.getByText('15 resultats').title).toBe('7 instance')
     const champ = screen.getByLabelText('Aller a une affaire…')
     fireEvent.change(champ, { target: { value: 'scib' } })
@@ -287,6 +288,13 @@ describe('EnteteListe', () => {
     expect(document.activeElement).not.toBe(screen.getByLabelText('Aller a…'))
   })
 
+  it('le titre se montre quand il dit plus que l\'onglet (titreMontre), ou quand il n\'y a pas de champ', () => {
+    const filtre = { valeur: '', changer: vi.fn(), indication: 'Aller a…' }
+    render(<><EnteteListe titre="Contacts" titreMontre filtre={filtre} /><EnteteListe titre="Articles de la facture F1" /></>)
+    expect(screen.getByText('Contacts').className).toBe('rig-lm-titre')
+    expect(screen.getByText('Articles de la facture F1').className).toBe('rig-lm-titre')
+  })
+
   it('sans filtre, ni champ ni Ctrl K', () => {
     render(<EnteteListe titre="Factures" />)
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -297,28 +305,39 @@ describe('EnteteListe', () => {
 })
 
 describe('CartesChiffrees', () => {
-  it('clic carte, segment ou legende : chacun son filtre, le segment ne declenche pas la carte', () => {
+  // Sept natures pleines et une vide (GED judiciaire en montrait onze sur trois lignes) : six puces, les plus fournies, dans l'ordre de l'ecran.
+  it('une carte montre ses six parts les plus fournies, jamais une vide, sauf celle qui est posee', () => {
+    const parts = (posee?: string) => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'vide'].map((l, i) => ({
+      cle: l, libelle: l, valeur: l === 'vide' ? 0 : i + 1, teinte: 'bleu' as const, actif: l === posee, choisir: vi.fn() }))
+    const { container, rerender } = render(<CartesChiffrees cartes={[{ cle: 'n', titre: 'Nature', valeur: 7, segments: parts() }]} />)
+    const puces = () => [...container.querySelectorAll('.rig-lm-part')].map((p) => p.textContent)
+    expect(puces()).toEqual(['b', 'c', 'd', 'e', 'f', 'g'])
+    expect(container.querySelector('.rig-lm-carte__valeur')).toBeNull()
+    rerender(<CartesChiffrees cartes={[{ cle: 'n', titre: 'Nature', valeur: 7, segments: parts('vide') }]} />)
+    expect(puces()).toEqual(['c', 'd', 'e', 'f', 'g', 'vide'])
+  })
+
+  it('clic carte ou part : chacun son filtre, la part ne declenche pas la carte', () => {
     const carte = vi.fn()
     const instance = vi.fn()
     const mesure = vi.fn()
     const { container } = render(<CartesChiffrees cartes={[
-      { cle: 'solde', titre: 'Solde total', valeur: '1 379,30 €', legende: true, choisir: carte, actif: false, segments: [
+      { cle: 'solde', titre: 'Solde total', valeur: '1 379,30 €', choisir: carte, actif: false, segments: [
         { cle: 'instance', libelle: 'Instance', valeur: 334.3, teinte: 'bleu', texte: '334,30 €', actif: true, choisir: instance },
-        { cle: 'mesure', libelle: 'Mesure', valeur: 0, teinte: 'vert', texte: '0,00 €', choisir: mesure },
+        { cle: 'mesure', libelle: 'Mesure', valeur: 12, teinte: 'vert', texte: '12,00 €', choisir: mesure },
       ] },
-      { cle: 'en-cours', titre: 'En cours', valeur: 12, complement: 'sur 15', anneau: { part: 12, total: 15 } },
+      { cle: 'en-cours', titre: 'En cours', valeur: 12, complement: 'sur 15', teinte: 'bleu' },
+      { cle: 'ventile', titre: 'Ventile', valeur: '200,00 €', complement: 'sur 500,00 €' },
     ]} />)
 
-    // Un segment a zero ne se dessine pas (largeur nulle), sa legende reste et filtre.
-    const segments = container.querySelectorAll('.rig-lm-segment')
-    expect(segments).toHaveLength(1)
-    expect(segments[0]!.className).toContain('rig-lm-t-bleu')
-    expect(segments[0]!.className).toContain('rig-lm-segment--actif')
-    fireEvent.click(segments[0]!)
+    const parts = container.querySelectorAll('.rig-lm-part')
+    expect([...parts].map((p) => p.textContent)).toEqual(['Instance 334,30 €', 'Mesure 12,00 €'])
+    expect(parts[0]!.className).toBe('rig-lm-part rig-lm-t-bleu rig-lm-part--active')
+    fireEvent.click(parts[0]!)
     expect(instance).toHaveBeenCalledTimes(1)
     expect(carte).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mesure 0,00 €' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mesure 12,00 €' }))
     expect(mesure).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Instance 334,30 €', pressed: true })).toBeTruthy()
 
@@ -327,18 +346,20 @@ describe('CartesChiffrees', () => {
     fireEvent.keyDown(screen.getByText('Solde total').parentElement!, { key: 'Enter' })
     expect(carte).toHaveBeenCalledTimes(2)
 
-    // La carte sans filtre n'est pas un bouton ; son anneau dit 12 sur 15.
+    // La carte sans filtre n'est pas un bouton. Un compte se lit seul, son total au survol ; un montant garde son total a cote.
     const enCours = screen.getByText('En cours').parentElement!
     expect(enCours.getAttribute('role')).toBeNull()
-    expect(enCours.textContent).toBe('En cours12 sur 15')
-    const plein = enCours.querySelector('.rig-lm-anneau__plein')!.getAttribute('stroke-dasharray')!
-    expect(Number(plein.split(' ')[0]) / Number(plein.split(' ')[1])).toBeCloseTo(12 / 15, 2)
+    expect(enCours.textContent).toBe('En cours12')
+    expect(enCours.title).toBe('12 sur 15')
+    expect(enCours.querySelector('.rig-lm-carte__point')!.className).toBe('rig-lm-carte__point rig-lm-t-bleu')
+    expect(screen.getByText('Ventile').parentElement!.textContent).toBe('Ventile200,00 € sur 500,00 €')
   })
 
   // Vu par le chef en fenetre etroite (Encaissements) : une carte retrecie coupait son montant (« 200,00 … »).
-  // Entree qui ferait echouer ce test : une carte restee en min-width:0.
-  it('une carte ne retrecit pas sous son contenu : elle passe a la ligne au lieu de couper son chiffre', () => {
-    expect(declarations('.rig-lm-carte')['min-width']).toBe('min-content')
+  // Entree qui ferait echouer ce test : une puce qui revient a la ligne, ou une ligne de puces qui ne passe pas a la suivante.
+  it('une puce ne coupe pas son chiffre : la ligne de puces passe a la suivante', () => {
+    expect(regles().find((r) => r.selecteurs.includes('.rig-lm-carte'))!.declarations['white-space']).toBe('nowrap')
+    expect(declarations('.rig-lm-suggestions')['flex-wrap']).toBe('wrap')
     expect(declarations('.rig-lm-cartes')['flex-wrap']).toBe('wrap')
   })
 })
@@ -456,30 +477,18 @@ describe('useVuesDeSession', () => {
 })
 
 describe('cellules du tableau', () => {
-  it('identite, pastille, point d\'etat : avatar d\'initiales a teinte stable, nom gras, objet gris', () => {
+  it('identite, pastille, point d\'etat : nom gras, objet gris, sans rond d\'initiales', () => {
     const { container } = dansUneLigne(<>
       <CelluleIdentite nom="SCI DU PARC" objet="Modification · 004176" titre="tout" apres={<span className="rig-badge">V2</span>} />
       <td><Pastille teinte="orange">Procedure collective</Pastille></td>
       <td><PointEtat teinte="rouge">Radiee</PointEtat></td>
     </>)
-    const avatar = container.querySelector('.rig-lm-avatar')!
-    expect(avatar.textContent).toBe('P')
-    expect(avatar.className).toContain(`rig-lm-avatar--${rangAvatar('SCI DU PARC')}`)
+    expect(container.querySelector('.rig-lm-avatar')).toBeNull()
     expect(screen.getByText('SCI DU PARC').tagName).toBe('B')
     expect(screen.getByText('Modification · 004176').className).toBe('rig-lm-identite__objet')
     expect(container.querySelector('td')!.title).toBe('tout')
     expect(screen.getByText('Procedure collective').className).toBe('rig-lm-pastille rig-lm-t-orange')
     expect(screen.getByText('Radiee').className).toBe('rig-lm-etat rig-lm-t-rouge')
-  })
-
-  // Lot 4 (Factures) : un article de facture n'est ni un client ni un dossier, il n'a pas d'avatar ; l'ecran
-  // ecrivait la cellule a la main. Entree qui ferait echouer ce test : avatar={false}, ignore par l'ancien composant.
-  it('CelluleIdentite sans avatar : nom en gras et objet en gris, sans rond d\'initiales', () => {
-    const { container } = dansUneLigne(<CelluleIdentite avatar={false} nom="Frais de greffe" objet="FG01" titre="FG01 Frais de greffe" />)
-    expect(container.querySelector('.rig-lm-avatar')).toBeNull()
-    expect(screen.getByText('Frais de greffe').className).toBe('rig-lm-identite__nom')
-    expect(screen.getByText('FG01').className).toBe('rig-lm-identite__objet')
-    expect(container.querySelector('td')!.title).toBe('FG01 Frais de greffe')
   })
 
   // Lot 5 (Correspondances, capture orange) : un etat revenu a la ligne centrait son point ENTRE les deux lignes.
@@ -527,21 +536,44 @@ describe('cellules du tableau', () => {
     expect(surDouble).not.toHaveBeenCalled()
   })
 
-  it('LigneDetail couvre toutes les colonnes : champs (vide = tiret), actions', () => {
+  it('LigneDetail couvre toutes les colonnes : la fiche a droite, son nom et son avatar, champs (vide = tiret), actions, fermeture', () => {
     const ouvrir = vi.fn()
+    const fermer = vi.fn()
     const { container } = render(<table><tbody>
-      <LigneDetail colonnes={7} champs={[{ libelle: 'Id instance', valeur: '55210' }, { libelle: 'SIREN', valeur: '' }]}
+      <LigneDetail nom="SCI DU PARC" precisions="004176" fermer={fermer}
+                   colonnes={7} champs={[{ libelle: 'Id instance', valeur: '55210' }, { libelle: 'SIREN', valeur: '' }]}
                    actions={[{ libelle: 'Ouvrir', fort: true, agir: ouvrir }, { libelle: 'Historique', agir: vi.fn(), desactive: true }]}>
         <span>compte rendu</span>
       </LigneDetail>
     </tbody></table>)
     expect(container.querySelector('tr.rig-lm-detail > td')!.getAttribute('colspan')).toBe('7')
+    const fiche = screen.getByRole('complementary', { name: 'Fiche — SCI DU PARC' })
+    expect(fiche.querySelector('.rig-lm-fiche__precisions')!.textContent).toBe('004176')
+    const avatar = fiche.querySelector('.rig-lm-avatar')!
+    expect(avatar.textContent).toBe('P')
+    expect(avatar.className).toContain(`rig-lm-avatar--${rangAvatar('SCI DU PARC')}`)
     expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent)).toEqual(['Id instance55210', 'SIREN—'])
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }))
     expect(ouvrir).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Ouvrir' }).className).toContain('rig-lm-outil--fort')
     expect((screen.getByRole('button', { name: 'Historique' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('compte rendu')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer la fiche' }))
+    // Echap la ferme aussi, sans aller plus loin (il fermerait l'ecran).
+    expect(fireEvent.keyDown(fiche, { key: 'Escape' })).toBe(false)
+    expect(fermer).toHaveBeenCalledTimes(2)
+  })
+
+  // La fiche est ecrite DANS le tableau qui defile, et se lit a cote de lui : ancree a son cadre, posee dans la liste. Entree qui ferait
+  // echouer ce test : une feuille ou la fiche n'a plus d'ancre, ou un cadre positionne (elle serait alors coupee par lui).
+  it('la fiche s\'ancre au cadre du tableau, qui lui laisse sa place', () => {
+    const fiche = declarations('.rig-lm-fiche')
+    expect(fiche).toMatchObject({ position: 'absolute', 'position-anchor': '--rig-lm-tableau', top: 'anchor(top)', bottom: 'anchor(bottom)' })
+    expect(declarations('.rig-lm').position).toBe('relative')
+    expect(declarations('.rig-table-cadre', null, feuilleEcrans).position).toBeUndefined()
+    const laisse = regles().filter((r) => r.declarations['anchor-name'] === '--rig-lm-tableau')
+    expect(laisse).toHaveLength(1)
+    expect(laisse[0]!.declarations['margin-right']).toContain('var(--rig-lm-fiche)')
   })
 
   it('MenuLigne : « … » ouvre les actions sans toucher a la ligne ; une action ferme le menu ; Echap ne va pas plus loin', () => {
@@ -573,70 +605,76 @@ describe('cellules du tableau', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('PiedListe : les totaux puis l\'aide', () => {
+  it('PiedListe : les totaux, l\'aide, puis d\'ou viennent les lignes', () => {
     const { container } = render(<PiedListe aide="Double-clic…"><span><b>15</b> affaires</span></PiedListe>)
     expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('15 affairesDouble-clic…')
     expect(screen.getByText('Double-clic…').className).toBe('rig-lm-pied__aide')
+    cleanup()
+    // AuPied, ecrit n'importe ou dans la liste, se pose au bout du pied ; sans pied, il reste ou il est ecrit.
+    const r = render(<ListeModerne><AuPied><p>provenance</p></AuPied><PiedListe aide="aide" /></ListeModerne>)
+    expect(r.container.querySelector('.rig-lm-pied__source')!.textContent).toBe('provenance')
+    cleanup()
+    render(<ListeModerne etiquette="L"><AuPied><p>provenance</p></AuPied></ListeModerne>)
+    expect(screen.getByRole('region', { name: 'L' }).textContent).toBe('provenance')
   })
 })
 
-// /draft du 09/12/2026 (conv-2427) : Raphael a choisi « Capture resserree » (une carte par ligne, deux etages, 44 px)
-// avec la selection de la 5 et la barre d'en-tete noire de la 6. Entree qui ferait echouer ces tests : l'ancien socle
-// (tableau a filets de 32 px, nom et objet sur une meme ligne, aucune case ni barre de selection).
-describe('cartes a deux etages', () => {
-  it('chaque ligne est une carte de 44 px separee de la suivante, sur le fond de l\'ecran', () => {
-    const P = '.rig-lm .rig-table.rig-lm-table'
+// /draft du 17/12/2026 (conv-2696) : Raphael a choisi « La barre », partout -- des lignes sur UN etage, un trait de la couleur de l'etat,
+// plus de carte par ligne ni d'en-tete noir (conv-2427, dont reste la selection). Entree qui ferait echouer ces tests : le socle du 09/12.
+describe('lignes a un etage', () => {
+  const P = '.rig-lm .rig-table.rig-lm-table'
+  it('une ligne tient en 34 px, un filet la separe de la suivante', () => {
     expect(declarations(P)).toMatchObject({ 'border-collapse': 'separate', 'border-spacing': '0' })
-    const cellule = declarations(`${P} tbody td`)
-    expect(cellule).toMatchObject({ 'box-sizing': 'border-box', height: '50px', 'border-top': '6px solid transparent',
-                                    'background-clip': 'padding-box', 'background-color': 'var(--rig-surface)' })
-    expect(declarations(`${P} tbody td:first-child`)['border-left']).toBe('1px solid var(--rig-bord)')
-    expect(declarations(`${P} tbody td:last-child`)['border-right']).toBe('1px solid var(--rig-bord)')
-    expect(declarations('.rig-lm .rig-table-cadre:has(> .rig-lm-table)').background).toBe('var(--rig-fond)')
-    // La ligne depliee prolonge SA carte : ni ecart au-dessus, ni coins hauts.
-    expect(declarations(`${P} tbody tr.rig-lm-detail td`)).toMatchObject({ 'border-top': '0', 'border-radius': '0 0 9px 9px' })
+    expect(declarations(`${P} tbody td`)).toMatchObject({ 'box-sizing': 'border-box', height: '34px', background: 'transparent',
+                                                          'border-bottom': '1px solid var(--rig-bord-faible)' })
+    // La rangee qui porte la fiche a droite ne prend aucune hauteur dans le tableau.
+    expect(declarations(`${P} tbody tr.rig-lm-detail td`)).toMatchObject({ height: '0', padding: '0', border: '0' })
   })
 
-  it('l\'en-tete est une barre noire arrondie ; la colonne triee se lit en accent', () => {
-    const P = '.rig-lm .rig-table.rig-lm-table'
-    expect(declarations(`${P} thead th`).background).toBe('var(--rig-texte)')
-    expect(declarations(`${P} thead th:first-child`)['border-radius']).toBe('8px 0 0 8px')
-    expect(declarations(`${P} thead th[aria-sort="ascending"]`).color).toContain('var(--rig-or)')
-    expect(declarations(`${P} thead th[aria-sort="descending"]`).color).toContain('var(--rig-or)')
+  it('le trait de gauche prend la couleur de l\'etat que la ligne porte, dans les sept teintes ; une alerte et une erreur passent devant', () => {
+    for (const t of ['bleu', 'orange', 'ardoise', 'vert', 'rouge', 'violet', 'gris'])
+      expect(declarations(`${P} tbody tr:has(.rig-lm-etat.rig-lm-t-${t})`)['--rig-lm-trait']).toBe(`var(--rig-liste-${t})`)
+    expect(declarations(`${P} tbody tr.rig-table__ligne--alerte`)['--rig-lm-trait']).toBe('var(--rig-alerte)')
+    expect(declarations(`${P} tbody tr.rig-eg-ligne--erreur`)['--rig-lm-trait']).toBe('var(--rig-erreur)')
+    expect(declarations(`${P} tbody td:first-child::before`).background).toBe('var(--rig-lm-trait)')
+  })
+
+  it('les titres de colonne sont discrets ; la colonne triee se lit en accent', () => {
+    expect(declarations(`${P} thead th`)).toMatchObject({ background: 'var(--rig-lm-fond)', color: 'var(--rig-texte-3)' })
+    expect(declarations(`${P} thead th[aria-sort="ascending"]`).color).toBe('var(--rig-accent)')
+    expect(declarations(`${P} thead th[aria-sort="descending"]`).color).toBe('var(--rig-accent)')
   })
 
   // Demande du 09/12/2026 : « regarde bien les vues que le lot d'Arthur a generees ». Les ecrans generes
   // (web/src/ecrans/formes, TableLignes) posent le meme tableau du socle, avec leurs propres rangees : ligne en erreur et son
-  // message dessous, ligne depliee rig-eg-detail, case native. Entree qui ferait echouer ce test : une carte dont le fond
-  // efface le rouge de rig-ecrans-generes.css (moins precis), ou un message d'erreur pose en carte separee de sa ligne.
-  it('ecrans generes : la ligne en erreur garde son rouge, son message et son detail restent dans sa carte', () => {
-    const P = '.rig-lm .rig-table.rig-lm-table'
-    expect(declarations(`${P} tbody tr.rig-eg-ligne--erreur td`)['background-color']).toContain('var(--rig-erreur)')
-    expect(declarations(`${P} tbody tr.rig-eg-ligne-erreur td`)).toMatchObject({ 'border-top': '0', 'border-radius': '0 0 9px 9px' })
-    expect(declarations(`${P} tbody tr.rig-eg-detail td`)).toMatchObject({ 'border-top': '0', 'border-radius': '0 0 9px 9px' })
-    // La rangee suivie de sa suite ne ferme pas sa carte (selecteur :has, coupe aux virgules par le lecteur de feuille).
-    const ouvertes = regles().filter((r) => r.selecteurs.some((s) => s.includes('tr:has(+ tr.rig-lm-detail')))
-    expect(ouvertes.some((r) => r.declarations['border-bottom-width'] === '0')).toBe(true)
+  // message dessous, ligne depliee rig-eg-detail, case native. Entree qui ferait echouer ce test : une ligne dont le fond
+  // efface le rouge de rig-ecrans-generes.css (moins precis), ou un message d'erreur separe de sa ligne par un filet.
+  it('ecrans generes : la ligne en erreur garde son rouge, son message et son detail se lisent avec elle', () => {
+    expect(regles().some((r) => r.selecteurs.some((s) => s.startsWith(`${P} tbody tr:is(.rig-eg-ligne--erreur`))
+      && r.declarations.background?.includes('var(--rig-erreur)'))).toBe(true)
+    // La rangee suivie de sa suite n'a pas de filet (selecteur :has, coupe aux virgules par le lecteur de feuille).
+    const suivies = regles().filter((r) => r.selecteurs.some((s) => s.includes('tr:has(+ tr.rig-eg-detail')))
+    expect(suivies.some((r) => r.declarations['border-bottom-width'] === '0')).toBe(true)
     expect(declarations('.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]')['border-radius']).toBe('50%')
   })
 
-  it('CelluleIdentite : le nom au-dessus de l\'objet, dans une meme colonne', () => {
-    const { container } = dansUneLigne(<CelluleIdentite avatar={false} nom="SCI DU PARC" objet="Modification · 004176" />)
-    const textes = container.querySelector('.rig-lm-identite__textes')!
-    expect([...textes.children].map((e) => e.className)).toEqual(['rig-lm-identite__nom', 'rig-lm-identite__objet'])
-    expect(declarations('.rig-lm-identite__textes')['flex-direction']).toBe('column')
+  it('CelluleIdentite : l\'objet a la suite du nom ; il cede la place le premier, sans disparaitre', () => {
+    const { container } = dansUneLigne(<CelluleIdentite nom="SCI DU PARC" objet="Modification · 004176" />)
+    expect([...container.querySelector('.rig-lm-identite')!.children].map((e) => e.className)).toEqual(['rig-lm-identite__nom', 'rig-lm-identite__objet'])
+    expect(declarations('.rig-lm-identite__nom').flex).toBe('0 1 auto')
+    expect(declarations('.rig-lm-identite__objet')).toMatchObject({ flex: '0 20 auto', 'min-width': 'min(70px, 30%)' })
   })
 
-  it('CelluleDeuxEtages : un haut en gras, un bas en gris ; la date peut etre en chasse fixe', () => {
+  it('CelluleDouble : un haut en gras, un bas en gris a la suite ; la date peut etre en chasse fixe', () => {
     const { container } = dansUneLigne(<>
-      <CelluleDeuxEtages haut="Demandes" bas="Dossier 004176" titre="Demandes" />
-      <CelluleDeuxEtages haut="01/09/2026" bas="R. VILAIN" mono />
+      <CelluleDouble haut="Demandes" bas="Dossier 004176" titre="Demandes" />
+      <CelluleDouble haut="01/09/2026" bas="R. VILAIN" mono />
     </>)
     const [traitement, creation] = [...container.querySelectorAll('td')]
     expect(traitement!.title).toBe('Demandes')
-    expect(traitement!.querySelector('b.rig-lm-etages__haut')!.textContent).toBe('Demandes')
-    expect(traitement!.querySelector('.rig-lm-etages__bas')!.textContent).toBe('Dossier 004176')
-    expect(creation!.querySelector('.rig-lm-etages')!.className).toBe('rig-lm-etages rig-lm-etages--mono')
+    expect(traitement!.querySelector('b.rig-lm-double__haut')!.textContent).toBe('Demandes')
+    expect(traitement!.querySelector('.rig-lm-double__bas')!.textContent).toBe('Dossier 004176')
+    expect(creation!.querySelector('.rig-lm-double')!.className).toBe('rig-lm-double rig-lm-double--mono')
   })
 
   it('BoutonOuvrir et le chevron de droite : agissent sans choisir la ligne', () => {
@@ -740,7 +778,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
   afterEach(() => { act(() => oublierRepliCriteres()) })
 
   /** Un ecran comme les vrais : le panneau de criteres et la liste, freres dans le corps de l'ecran. */
-  function Ecran({ avecPanneau = true, children }: { avecPanneau?: boolean; children?: ReactNode }) {
+  function Ecran({ avecPanneau = true, criteres, children }: { avecPanneau?: boolean; criteres?: ReactNode; children?: ReactNode }) {
     return (
       <div className="rig-proc__corps">
         {avecPanneau && (
@@ -748,6 +786,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
             <input aria-label="N° Affaire" />
             <select aria-label="Nature" defaultValue=""><option value="">Toutes</option><option value="c">Collective</option></select>
             <input aria-label="Nombre maxi" type="number" defaultValue="50" />
+            {criteres}
           </aside>
         )}
         <ListeModerne etiquette="Affaires"><EnteteListe titre="Affaires" />{children}</ListeModerne>
@@ -794,6 +833,29 @@ describe('panneau de criteres replie derriere un bouton', () => {
     expect(bouton()!.textContent).toBe('Critères1')
   })
 
+  it('chaque critere rempli est un jeton de la barre ; un clic le vide dans le panneau et relance la recherche de l\'ecran', async () => {
+    const rechercher = vi.fn()
+    render(<Ecran criteres={<><label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Depuis le</span><input type="date" /></label>
+                            <button type="button" className="rig-bouton rig-bouton--fort" onClick={rechercher}>Rechercher</button></>} />)
+    const jetons = () => [...document.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)
+    expect(jetons()).toEqual([])
+    fireEvent.change(screen.getByLabelText('N° Affaire'), { target: { value: '004176' } })
+    fireEvent.change(screen.getByLabelText('Nature'), { target: { value: 'c' } })
+    fireEvent.change(screen.getByLabelText('Depuis le'), { target: { value: '2026-12-01' } })
+    expect(jetons()).toEqual(['N° Affaire : 004176', 'Nature : Collective', 'Depuis le : 01/12/2026'])
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le critère Nature : Collective' }))
+    expect((screen.getByLabelText('Nature') as HTMLSelectElement).value).toBe('')
+    expect(jetons()).toEqual(['N° Affaire : 004176', 'Depuis le : 01/12/2026'])
+    await vi.waitFor(() => expect(rechercher).toHaveBeenCalledTimes(1))
+  })
+
+  it('une saisie de l\'ACTION, dans le meme panneau, se compte au bouton mais n\'est pas un critere de la barre', () => {
+    render(<Ecran criteres={<div data-saisies-action><input aria-label="Cabinet" /></div>} />)
+    fireEvent.change(screen.getByLabelText('Cabinet'), { target: { value: 'CB18' } })
+    expect(bouton()!.textContent).toBe('Critères1')
+    expect(document.querySelector('.rig-lm-jeton')).toBeNull()
+  })
+
   it('la feuille cache le panneau et donne toute la largeur a la liste quand il est replie', () => {
     const regle = (selecteur: string) => {
       const i = feuille.indexOf(selecteur + ' {')
@@ -801,5 +863,125 @@ describe('panneau de criteres replie derriere un bouton', () => {
     }
     expect(regle('.rig-proc__corps:has(> .rig-lm--criteres-replies) > .rig-criteres')).toMatch(/display:\s*none/)
     expect(regle('.rig-proc__corps:has(> .rig-lm--criteres-replies)')).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  })
+})
+
+// La barre (/draft du 17/12/2026, conv-2696, proposition 4) : les criteres s'ecrivent dans le champ.
+describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
+  /** Une liste avec un champ, deux vues, une carte qui filtre et des facettes : ses filtres poses sont les siens. */
+  function Liste({ annees = ['2026', '2024'] }: { annees?: string[] }) {
+    const [texte, poserTexte] = useState('')
+    const [vue, poserVue] = useState('toutes')
+    const [enCours, poserEnCours] = useState(false)
+    const [annee, poserAnnee] = useState<string | null>(null)
+    return (
+      <ListeModerne etiquette="Diligences">
+        <EnteteListe titre="Diligences" filtre={{ valeur: texte, changer: poserTexte, indication: 'Rechercher…' }}
+                     facettes={annees.map((a, i) => ({ cle: a, libelle: a, compte: 9, actif: annee === a, annee: true, discrete: i > 0, basculer: () => poserAnnee(annee === a ? null : a) }))} />
+        <CartesChiffrees cartes={[{ cle: 'ec', titre: 'En cours', valeur: 3, actif: enCours, choisir: () => poserEnCours(!enCours) }]} />
+        <VuesListe vues={[{ cle: 'toutes', libelle: 'Toutes' }, { cle: 'clo', libelle: 'Clôturées', compte: 2 }]} active={vue} choisir={poserVue} />
+      </ListeModerne>
+    )
+  }
+  const champ = () => screen.getByLabelText('Rechercher…') as HTMLInputElement
+  const ecrire = (value: string) => fireEvent.change(champ(), { target: { value } })
+  const jetons = () => [...document.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)
+  const suite = () => document.querySelector('.rig-lm-cherche__suite')?.textContent ?? null
+
+  it('cartes, vues et facettes se rangent sous la barre ; une valeur discrete n\'a pas de puce', () => {
+    render(<Liste />)
+    const ligne = document.querySelector('.rig-lm-tete + .rig-lm-suggestions')!
+    expect([...ligne.querySelectorAll('.rig-lm-vue, .rig-lm-carte')].map((p) => p.textContent)).toEqual(['2026 9', 'En cours3', 'Toutes', 'Clôturées 2'])
+  })
+
+  it('le debut d\'un critere montre sa suite ; Tab le pose, ce qui le precede reste la recherche', () => {
+    render(<Liste />)
+    ecrire('opale en c')
+    expect(suite()).toBe('opale en coursTab')
+    expect(fireEvent.keyDown(champ(), { key: 'Tab' })).toBe(false)
+    // L'espace reste : le mot ecrit ensuite ne se colle pas a « opale ».
+    expect(champ().value).toBe('opale ')
+    expect(jetons()).toEqual(['En cours'])
+    expect(suite()).toBeNull()
+  })
+
+  it('sans accent ni casse, et une valeur discrete se complete aussi ; sans critere en vue, Tab quitte le champ', () => {
+    render(<Liste />)
+    ecrire('CLOT')
+    fireEvent.keyDown(champ(), { key: 'Tab' })
+    expect(jetons()).toEqual(['Clôturées'])
+    ecrire('202')
+    expect(suite()).toBe('2026Tab')
+    ecrire('2024')
+    fireEvent.keyDown(champ(), { key: 'Tab' })
+    expect(jetons()).toEqual(['2024', 'Clôturées'])
+    ecrire('atria')
+    expect(suite()).toBeNull()
+    expect(fireEvent.keyDown(champ(), { key: 'Tab' })).toBe(true)
+  })
+
+  it('l\'espace pose un critere entier, pas un debut de mot', () => {
+    render(<Liste />)
+    ecrire('en c ')
+    expect(champ().value).toBe('en c ')
+    ecrire('en cours ')
+    expect([champ().value, jetons()]).toEqual(['', ['En cours']])
+  })
+
+  // Le geste le plus courant de RIG : un numero de dossier ecrit avec ses espaces. Entree qui ferait echouer ce test : l'annee gardee en
+  // critere, et « B 00490 » cherche seul.
+  it('« 2026 B 00490 » est un numero de dossier : l\'annee posee a l\'espace redevient du texte', () => {
+    render(<Liste />)
+    ecrire('2026')
+    ecrire('2026 ')
+    expect([champ().value, jetons()]).toEqual(['', ['2026']])
+    ecrire('B')
+    expect([champ().value, jetons()]).toEqual(['B', ['2026']])
+    ecrire('B 0')
+    expect([champ().value, jetons()]).toEqual(['2026 B 0', []])
+    ecrire('2026 B 00490')
+    expect([champ().value, jetons()]).toEqual(['2026 B 00490', []])
+  })
+
+  it('un jeton se retire d\'un clic, ou par Retour arriere dans un champ vide ; la vue neutre n\'en est pas un', () => {
+    render(<Liste />)
+    expect(jetons()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Clôturées 2' }))
+    fireEvent.click(screen.getByText('En cours'))
+    expect(jetons()).toEqual(['En cours', 'Clôturées'])
+    ecrire('a')
+    expect(fireEvent.keyDown(champ(), { key: 'Backspace' })).toBe(true)
+    ecrire('')
+    fireEvent.keyDown(champ(), { key: 'Backspace' })
+    expect(jetons()).toEqual(['En cours'])
+    expect(screen.getByRole('button', { name: 'Toutes' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le critère En cours' }))
+    expect(jetons()).toEqual([])
+    expect(document.activeElement).toBe(champ())
+  })
+
+  it('des vues sans « Toutes » sont des onglets : la vue montree n\'est pas un critere qu\'on retire', () => {
+    render(<ListeModerne><EnteteListe titre="Annonces" filtre={{ valeur: '', changer: vi.fn(), indication: 'Aller a…' }} />
+      <VuesListe vues={[{ cle: 'a', libelle: 'A envoyer' }, { cle: 'b', libelle: 'Deja envoyees' }]} active="a" choisir={vi.fn()} /></ListeModerne>)
+    expect(jetons()).toEqual([])
+  })
+
+  it('la croix vide la recherche et rend le curseur au champ ; les fleches passent a l\'ecran', () => {
+    const changer = vi.fn()
+    const parcourir = vi.fn()
+    render(<EnteteListe titre="A" filtre={{ valeur: 'opale', changer, indication: 'Aller a…', parcourir }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+    expect(changer).toHaveBeenCalledWith('')
+    expect(document.activeElement).toBe(screen.getByLabelText('Aller a…'))
+    fireEvent.keyDown(screen.getByLabelText('Aller a…'), { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByLabelText('Aller a…'), { key: 'ArrowUp' })
+    expect(parcourir.mock.calls).toEqual([[1], [-1]])
+  })
+
+  // Le tour de lumiere : au repos, rien ne se redessine (RIG se sert aussi en bureau a distance). Entree qui ferait echouer ce test : une
+  // animation sans fin, ou posee hors du focus.
+  it('le tour de lumiere ne tourne que lorsque le curseur entre dans la barre, et s\'arrete', () => {
+    expect(declarations('.rig-lm-tete__tour i').animation).toBeUndefined()
+    expect(declarations('.rig-lm-tete:focus-within .rig-lm-tete__tour i').animation).toMatch(/linear 3$/)
   })
 })

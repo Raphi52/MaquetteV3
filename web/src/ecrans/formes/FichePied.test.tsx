@@ -41,7 +41,7 @@ async function ouvrir(d: DescripteurEcranVue, commentaireModifiable: boolean, le
   })
   const { container } = render(<EcranGenere descripteur={d} />)
   await waitFor(() => expect(container.querySelector('.rig-lm-identite__nom')?.textContent).toBe('Alpha SARL'))
-  fireEvent.click([...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === 'Alpha SARL')!)
+  fireEvent.doubleClick([...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === 'Alpha SARL')!)
   await waitFor(() => expect(container.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
   const boutons = () => [...container.querySelectorAll('.rig-lm-pied button')].map((b) => b.textContent)
   return { container, boutons }

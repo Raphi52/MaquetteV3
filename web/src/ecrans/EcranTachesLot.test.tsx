@@ -5,7 +5,7 @@ import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { morceaux } from '../test/morceaux'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
-// fix-ok: tests suivis sur la liste moderne (lot 6 des listes) : tete, avatar, point d'etat, pied, filtre Ctrl K -- pas un correctif.
+// fix-ok: tests suivis sur la liste moderne (lot 6 des listes) : tete, point d'etat, pied, filtre Ctrl K -- pas un correctif.
 
 // Les regles (lots, saisie dans la trace DU dossier, cloture par dossier) vivent
 // dans Pont/EcranTachesLot.cs, executees par tests/GedCheck. Ici : l'ecran lit la
@@ -66,8 +66,8 @@ describe('EcranTachesLot', () => {
     expect((incomplet!.querySelector('.rig-tache__terminer') as HTMLButtonElement).disabled).toBe(true)
     expect(pret!.getAttribute('title')).toBe('Pret a terminer')
     expect((pret!.querySelector('.rig-tache__terminer') as HTMLButtonElement).disabled).toBe(false)
-    // La societe en avatar + nom, son numero en gris ; l'etat du dossier en point colore.
-    expect(incomplet!.querySelectorAll('td')[0]!.textContent).toBe('TTRANSNORD SA004151')
+    // La societe en gras, son numero en gris ; l'etat du dossier en point colore.
+    expect(incomplet!.querySelectorAll('td')[0]!.textContent).toBe('TRANSNORD SA004151')
     expect(incomplet!.querySelectorAll('td')[2]!.textContent).toBe('3 a traiter')
     expect(incomplet!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(pret!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
@@ -84,7 +84,7 @@ describe('EcranTachesLot', () => {
     expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(false)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: '004176' } })
-    expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')!.textContent)).toEqual(['PSCI DU PARC004176'])
+    expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')!.textContent)).toEqual(['SCI DU PARC004176'])
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 1 dossier(s) · 1 pret(s) a terminer')
     fireEvent.change(champ, { target: { value: 'zzz' } })
     expect(screen.getByText('Aucun des 2 dossiers ne contient « zzz ».')).toBeTruthy()

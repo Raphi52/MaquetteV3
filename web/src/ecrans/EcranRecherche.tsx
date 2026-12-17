@@ -23,6 +23,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
+import { BarreListe } from '../composants/BarreListe'
 import { annonceRepond, Avatar, ouvrirHorsGreffe, Picto, Surligne, Touche } from '../composants/Palette'
 import {
   ChoixGreffes, clicFiche, compteNationale, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe, EtatNationale,
@@ -148,17 +149,12 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
 
   return (
     <div className="rig-rp" onKeyDown={surTouche}>
-      {/* ---- La barre : la meme que celle de l'accueil, en grand ---- */}
+      {/* ---- La barre des listes ; Ctrl K y reste a la palette, dont cette page est la version etalee ---- */}
       <div className="rig-rp__tete">
-        <div className="rig-recherche rig-recherche--fixe rig-rp__barre">
-          <span style={{ font: '13px var(--rig-font-mono)', color: 'var(--rig-focus)' }}>{'⌕'}</span>
-          {' '}
-          <input className="rig-recherche__saisie" value={saisie} aria-label="Rechercher" spellCheck={false} autoComplete="off"
-                 placeholder="Rechercher un SIREN, une societe, un n° de demande, un mot dans les pieces…"
-                 onChange={(e) => { poserSaisie(e.target.value); plan('rechercheTexte', e.target.value) }} />
-          {' '}
-          <Touche>F3</Touche>
-        </div>
+        <BarreListe titre="Recherche" filtre={{
+          valeur: saisie, changer: chercher, ctrlK: false, infobulle: 'F3 : passage suivant dans la piece lue',
+          indication: 'Rechercher un SIREN, une societe, un n° de demande, un mot dans les pieces…',
+        }} />
         <div className="rig-rp__som">
           {texte.length === 0
             ? <>Tape un nom, un numero ou un mot : la recherche fouille aussi le <b>texte des pieces</b>.</>

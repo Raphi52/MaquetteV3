@@ -461,7 +461,7 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
 }
 .rig-rp mark { background: color-mix(in srgb, var(--rig-or) 32%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 .rig-rp__tete { display: flex; flex-direction: column; gap: 6px; flex: none; }
-.rig-rp__barre { margin: 0; }
+.rig-rp__tete .rig-lm-tete { margin: 0; }
 .rig-rp__som { font-size: 12.5px; color: var(--rig-texte-3); padding-left: 10px; }
 .rig-rp__som b { color: var(--rig-texte); }
 .rig-rp__corps { flex: 1; min-height: 0; display: flex; gap: 12px; }

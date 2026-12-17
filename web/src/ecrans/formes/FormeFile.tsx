@@ -37,8 +37,9 @@ import type { DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
-  useRecherche, type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
+  type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
 } from './commun'
+import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 
 /** Le libelle de la tuile des lignes en rouge, et la cle de son filtre quand aucun etat ne le porte. */
@@ -73,7 +74,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // a la recherche dans la base avec ces criteres ; ils ne filtrent pas les lignes a l'ecran (dates, cases : le serveur les applique).
   // Un objet stable : la recherche part a chaque nouvel objet.
   const envoyes = useMemo(() => (d.parametresCherchent ? { ...criteres, ...saisies } : criteres), [d.parametresCherchent, criteres, saisies])
-  const { visibles: trouvees, enBase } = useRecherche({ ...lues, lignes }, texte, envoyes, false)
+  const { visibles: trouvees, enBase, filtre, facettes } = useRechercheEtFacettes(d, { ...lues, lignes }, texte, envoyes, { criteresALEcran: false, etats: false })
   // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
   const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
   const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null
@@ -83,7 +84,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     const nombre = comptees.filter((l) => dansTuile(code, l)).length
     return {
       cle: code, titre: libelle, valeur: nombre, complement: `sur ${comptees.length}`,
-      anneau: { part: nombre, total: comptees.length, teinte },
+      teinte,
       actif: etatChoisi === code, choisir: () => poserEtatChoisi(etatChoisi === code ? null : code),
       indication: etatChoisi === code ? 'Retirer ce filtre' : `Ne montrer que « ${libelle} »`,
     }
@@ -182,13 +183,13 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
 
   const effacer = () => { poserCriteres({}); poserSaisies({}); rouges.retirer(...champs.map((c) => c.libelle)) }
   const saisiesAction = champs.length > 0 && (
-    <>
+    <div className="rig-eg-saisies-action" data-saisies-action>
       <div className="rig-kicker">Saisies de l’action</div>
       {champs.map((c) => (
         <ChampSaisie key={c.libelle} champ={c} valeur={saisies[c.libelle] ?? ''} erreur={rouges.erreurs[c.libelle]}
                      changer={(v) => { poserSaisies((avant) => ({ ...avant, [c.libelle]: v })); rouges.retirer(c.libelle) }} />
       ))}
-    </>
+    </div>
   )
 
   return (
@@ -207,8 +208,9 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         </aside>
       )}
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, rouges.erreurs)}
-                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
+        <EnteteListe titre={d.titre}
+                     synthese={synthese(d, vue, lignes, { erreurs: rouges.erreurs, montrees: filtre || etatChoisi !== null ? visibles.length : undefined })}
+                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} facettes={facettes} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
         <CartesChiffrees cartes={cartes} />

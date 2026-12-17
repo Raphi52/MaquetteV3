@@ -27,11 +27,11 @@
 // et l'ouvre aussitot, lue par sa route sans recherche (useFicheOuverte : FormeConsultation, FormeFiche). fix-ok: cause mesuree le 04/12/2026
 // par le serveur du lot 19 sur la copie de dev -- la 1re version CHERCHAIT le depot (500 apres 120 s, delai SQL) ; la fiche « D-100 » : 0,09 s.
 
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
 import { EcranVisible } from '../../plan/visibilite'
 import {
-  BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, Pastille, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
+  AuPied, BarreSelection, CelluleChevron, CelluleIdentite, MenuLigne, PointEtat, normaliser, telechargerTexte, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { ListeEditable } from './ListeEditable'
@@ -243,9 +243,9 @@ export function useRecherche(lues: LignesTenues, texte: string, criteres: Saisie
   return { visibles, enBase, filtre: cherche !== '' || Object.values(criteres).some((v) => v.trim() !== '') }
 }
 
-/** Ce que dit un ecran dont la recherche part aussi dans la base. */
+/** Ce que dit un ecran dont la recherche part aussi dans la base : au pied de la liste, apres la provenance des lignes. */
 export function NoteRecherche({ enBase }: { enBase: boolean }) {
-  return enBase ? <p className="rig-eg-note" role="note">La recherche et les critères cherchent aussi dans la base du greffe.</p> : null
+  return enBase ? <AuPied><p className="rig-eg-note" role="note">La recherche et les critères cherchent aussi dans la base du greffe.</p></AuPied> : null
 }
 
 /** La ligne vient-elle de la base (son groupe est branche, et elle porte l'identifiant de son objet) ? */
@@ -439,16 +439,18 @@ export function Provenance({ vue }: { vue: VueLignesEcran }) {
   const suite = vue.message ? ` ${vue.message}` : ''
   if (vue.mode === 'base' || vue.mode === 'mixte') {
     return (
-      <p className="rig-eg-note" role="note">
-        Lignes de la base du greffe {vue.greffe}
-        {vue.mode === 'mixte' && <>, sauf les groupes marqués <Exemple /></>}.{suite}
-      </p>
+      <AuPied>
+        <p className="rig-eg-note" role="note">
+          Lignes de la base du greffe {vue.greffe}
+          {vue.mode === 'mixte' && <>, sauf les groupes marqués <Exemple /></>}.{suite}
+        </p>
+      </AuPied>
     )
   }
   return (
-    <p className="rig-eg-note" role="note">
-      <Exemple /> Lignes d’exemple : noms fictifs, aucun dossier réel.{suite}
-    </p>
+    <AuPied>
+      <p className="rig-eg-note" role="note"><Exemple /> Lignes d’exemple : noms fictifs, aucun dossier réel.{suite}</p>
+    </AuPied>
   )
 }
 
@@ -1186,9 +1188,13 @@ export interface ProprietesTableLignes {
   } | undefined
   /** Le detail d'une ligne depliee (chevron) ; absent, pas de chevron. */
   detail?: ((l: LigneTenue) => ReactNode) | undefined
-  /** Clic sur la ligne : l'ouvrir (Fiche, Consultation, Document). */
+  /** Clic sur la ligne : montrer sa fiche (Fiche, Consultation), rouvrir son document (Saisie). */
   ouvrir?: ((l: LigneTenue) => void) | undefined
-  /** La ligne ouverte, soulignee. */
+  /** Double-clic : la fiche entiere. */
+  ouvrirEntiere?: ((l: LigneTenue) => void) | undefined
+  /** La liste au clavier, une fois le curseur dessus (un clic l'y met) : fleches, Entree, et Echap tant qu'une fiche est montree. */
+  clavier?: { parcourir: (sens: 1 | -1) => void; valider: () => void; fermer?: (() => void) | undefined } | undefined
+  /** La ligne dont la fiche est montree. */
   ouverte?: number | null | undefined
   /** Les actions du menu « … » de la ligne. */
   actions?: ((l: LigneTenue) => ActionLigne[]) | undefined
@@ -1200,14 +1206,15 @@ export interface ProprietesTableLignes {
 const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] ?? l.erreur ?? null
 
 /**
- * La table des lignes d'un ecran genere : identite (nom, precisions), procedure ou groupe, etat. Une ligne EN ERREUR (lue avec son erreur,
- * ou refusee par un geste) est rouge, son message sur une rangee dessous ; lue en erreur, elle ne se coche pas (CanSignature de RIG v2).
- * Groupe et etat a la largeur de leur contenu (rig-eg-ajuste), l'identite prend le reste (rig-eg-lignes, wwwroot/rig-ecrans-generes.css).
+ * La table des lignes d'un ecran genere : identite (nom, precisions, puis la procedure ou le groupe quand l'ecran en reunit plusieurs) et
+ * etat. Une ligne EN ERREUR (lue avec son erreur, ou refusee par un geste) est rouge, son message sur une rangee dessous ; lue en erreur,
+ * elle ne se coche pas (CanSignature de RIG v2). L'etat a la largeur de son contenu (rig-eg-ajuste), l'identite prend le reste
+ * (rig-eg-lignes, wwwroot/rig-ecrans-generes.css). Deux colonnes se lisent sans titre : l'en-tete n'est montre que s'il porte « Tout cocher ».
  */
-export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrirEntiere, clavier, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
-  const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (avecGroupe ? 1 : 0) + (actions ? 1 : 0)
+  const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (actions ? 1 : 0)
   const cochable = cases?.cochable ?? ((l: LigneTenue) => !figee(l.etat) && !l.erreur)
   const cochables = cases ? lignes.filter(cochable) : []
   const toutesCochees = cases !== undefined && cochables.length > 0 && cochables.every((l) => cases.cochees.has(l.i))
@@ -1228,10 +1235,13 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
     const etat = etatDe(d, l)
     const ouverteIci = depliees.has(l.i)
     const erreur = erreurDeLigne(l, erreurs)
+    // « BANDE JAUNE · SIREN 984 398 883 » : le nom seul est en gras, ses numeros se lisent avec les precisions.
+    const [nom = '', ...numeros] = l.nom.split(' · ')
     const classes = [ouvrir ? 'rig-eg-ligne--ouvrable' : '', ouverte === l.i ? 'rig-eg-ligne--ouverte' : '', erreur ? 'rig-eg-ligne--erreur' : '']
     return [
       <tr key={l.i} className={classes.join(' ').trim() || undefined} tabIndex={erreur ? -1 : undefined}
-          aria-current={ouverte === l.i ? 'true' : undefined} onClick={ouvrir ? () => ouvrir(l) : undefined}>
+          aria-current={ouverte === l.i ? 'true' : undefined}
+          onClick={ouvrir ? (e) => { if (e.detail < 2) ouvrir(l) } : undefined} onDoubleClick={ouvrirEntiere ? () => ouvrirEntiere(l) : undefined}>
         {cases && (
           <td className="rig-eg-case-cellule" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" aria-label={`Cocher ${l.nom}`} checked={cases.cochees.has(l.i)} disabled={!cochable(l)}
@@ -1240,13 +1250,8 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
           </td>
         )}
         {detail && <CelluleChevron ouverte={ouverteIci} basculer={() => basculerDepliee(l.i)} />}
-        <CelluleIdentite nom={l.nom} objet={l.precisions} titre={`${l.nom} — ${l.precisions}`} />
-        {avecGroupe && (
-          <td className="rig-eg-ajuste" title={l.groupe}>
-            <Pastille teinte={teinteGroupe(d, l.groupe)}>{l.groupe}</Pastille>
-            {enExemple(vue, l) && <> <Exemple /></>}
-          </td>
-        )}
+        <CelluleIdentite nom={nom} objet={[...numeros, l.precisions, avecGroupe ? l.groupe : ''].filter((t) => t !== '').join(' · ')}
+                         apres={avecGroupe && enExemple(vue, l) && <Exemple />} titre={`${l.nom} — ${l.precisions}`} />
         <td className="rig-eg-ajuste"><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
         {actions && <td className="rig-lm-cellule-menu"><MenuLigne actions={actions(l)} libelle={`Actions — ${l.nom}`} /></td>}
       </tr>,
@@ -1256,14 +1261,20 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
       detail && ouverteIci ? <tr key={`${l.i}-detail`} className="rig-eg-detail"><td colSpan={nbColonnes}>{detail(l)}</td></tr> : null,
     ]
   }
+  const auClavier = clavier && ((e: ToucheReact<HTMLDivElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') clavier.parcourir(e.key === 'ArrowDown' ? 1 : -1)
+    else if (e.key === 'Enter') clavier.valider()
+    else if (e.key === 'Escape' && clavier.fermer) clavier.fermer()
+    else return
+    e.preventDefault()
+  })
   return (
-    <div className="rig-table-cadre">
-      <table className="rig-table rig-lm-table rig-eg-table rig-eg-lignes">
+    <div className="rig-table-cadre" tabIndex={clavier ? 0 : undefined} onKeyDown={auClavier}>
+      <table className={`rig-table rig-lm-table rig-eg-table rig-eg-lignes${cases ? '' : ' rig-lm-table--sans-titres'}`}>
         <colgroup>
           {cases && <col style={{ width: '34px' }} />}
           {detail && <col style={{ width: '30px' }} />}
           <col />
-          {avecGroupe && <col />}
           <col />
           {actions && <col style={{ width: '40px' }} />}
         </colgroup>
@@ -1279,7 +1290,6 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouve
             )}
             {detail && <th aria-label="Déplier" />}
             <th>{d.sujet.charAt(0).toUpperCase() + d.sujet.slice(1)}</th>
-            {avecGroupe && <th className="rig-eg-ajuste">Groupe</th>}
             <th className="rig-eg-ajuste">État</th>
             {actions && <th aria-label="Actions" />}
           </tr>
@@ -1302,9 +1312,16 @@ export function GroupesVides({ vue }: { vue: VueLignesEcran | null }) {
 
 /** La synthese d'une liste : les lignes reelles, et a part celles en exemple ; puis « À corriger : N », les lignes en rouge -- lues en
  *  erreur ou refusees par un geste (erreurs, par ligne), plus enPlus (la ligne en edition d'un Referentiel dont une cellule est refusee) :
- *  decision du chef du plan-0b5d53ce, « une liste avec des lignes rouges montre aussi leur nombre » (lot 10, 03/12/2026). */
-export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[], erreurs: Erreurs = {}, enPlus = 0): ReactNode {
+ *  decision du chef du plan-0b5d53ce, « une liste avec des lignes rouges montre aussi leur nombre » (lot 10, 03/12/2026).
+ *  montrees : une recherche ou un filtre est pose, le compte devient « 9 sur 200 ». */
+export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lignes: LigneTenue[],
+                         { erreurs = {}, enPlus = 0, montrees }: { erreurs?: Erreurs; enPlus?: number; montrees?: number | undefined } = {}): ReactNode {
   const exemples = lignes.filter((l) => enExemple(vue, l)).length
   const rouges = lignes.filter((l) => !enExemple(vue, l) && erreurDeLigne(l, erreurs)).length + enPlus
-  return <><b>{lignes.length - exemples}</b> {d.sujet}{exemples > 0 && <> · {exemples} en exemple</>}{rouges > 0 && <> · À corriger : {rouges}</>}</>
+  return (
+    <>
+      {montrees !== undefined ? <><b>{montrees}</b> sur {lignes.length}</> : <><b>{lignes.length - exemples}</b> {d.sujet}</>}
+      {exemples > 0 && <> · {exemples} en exemple</>}{rouges > 0 && <> · À corriger : {rouges}</>}
+    </>
+  )
 }

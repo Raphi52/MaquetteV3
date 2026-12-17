@@ -202,7 +202,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
       </aside>
 
       <ListeModerne etiquette="Instances">
-        <EnteteListe titre={Etapes.find((e) => e.code === etapeCourante)!.libelle}
+        <EnteteListe titreMontre titre={Etapes.find((e) => e.code === etapeCourante)!.libelle}
                      synthese={<>{trouvees.length}{trouvees.length > 1 ? ' instances · ' : ' instance · '}<b>{enCours}</b>
                        {' en cours · '}<b>{aFacturer}</b>{' a facturer'}</>}
                      filtre={{ valeur: numInstance, changer: setNumInstance, indication: 'Aller a une instance…',
@@ -280,7 +280,8 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={actions} champs={[
+                    <LigneDetail nom={inst.denomination} precisions={inst.numero} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={actions} champs={[
                       { libelle: 'Chambre', valeur: inst.chambre },
                       { libelle: 'A facturer', valeur: inst.aFacturer ? 'oui' : '' },
                       { libelle: 'Dossier', valeur: inst.dossier },

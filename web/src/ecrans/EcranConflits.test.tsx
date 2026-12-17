@@ -37,8 +37,8 @@ describe('EcranConflits', () => {
     render(<EcranConflits ouvrirDossier={() => {}} ouvrir={() => {}} />)
     expect(await screen.findByText(/^2 écart\(s\) — greffe 8002/)).toBeTruthy()
     const lignes = screen.getAllByRole('row').slice(1, 3)
-    // La fiche en avatar + nom, sa sorte en gris ; le type en pastille ; l'etat en point colore.
-    expect(lignes[0]!.querySelector('td')!.textContent).toBe('DDUPONTclient 3001')
+    // La fiche, son nom en gras, sa sorte en gris ; le type en pastille ; l'etat en point colore.
+    expect(lignes[0]!.querySelector('td')!.textContent).toBe('DUPONTclient 3001')
     expect(lignes[0]!.querySelector('td')!.getAttribute('title')).toBe('client 3001 — DUPONT')
     expect(lignes[0]!.textContent).toContain('À traiter')
     expect(lignes[1]!.textContent).toContain('En retard')
