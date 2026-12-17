@@ -658,11 +658,11 @@ describe('lignes a un etage', () => {
     expect(declarations('.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]')['border-radius']).toBe('50%')
   })
 
-  it('CelluleIdentite : l\'objet a la suite du nom ; il cede la place le premier, sans disparaitre', () => {
+  it('CelluleIdentite : l\'objet a la suite du nom ; il prend ce que le nom laisse, sans disparaitre', () => {
     const { container } = dansUneLigne(<CelluleIdentite nom="SCI DU PARC" objet="Modification · 004176" />)
     expect([...container.querySelector('.rig-lm-identite')!.children].map((e) => e.className)).toEqual(['rig-lm-identite__nom', 'rig-lm-identite__objet'])
     expect(declarations('.rig-lm-identite__nom').flex).toBe('0 1 auto')
-    expect(declarations('.rig-lm-identite__objet')).toMatchObject({ flex: '0 20 auto', 'min-width': 'min(70px, 30%)' })
+    expect(declarations('.rig-lm-identite__objet')).toMatchObject({ flex: '1 1 0', 'min-width': 'min(70px, 30%)', 'max-width': 'max-content' })
   })
 
   it('CelluleDouble : un haut en gras, un bas en gris a la suite ; la date peut etre en chasse fixe', () => {

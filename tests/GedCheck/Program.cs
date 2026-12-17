@@ -66,7 +66,8 @@ var css = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-accueil.css"));
 // 03/12/2026 (conv-2338), en bas de la vue : canaux et detail du destinataire se lisent
 // dans web/src/plan/Editions.tsx. L'ecran a part (web/src/ecrans/EcranTableauEditions.tsx),
 // qu'aucun bouton n'ouvrait plus, est retire.
-var editions = LireSource("web/src/plan/Editions.tsx");
+// Les canaux d'envoi (Impression, Coffre-fort...) sont partages avec les enveloppes depuis le 17/12/2026 : leur propre fichier.
+var editions = LireSource("web/src/plan/Editions.tsx") + LireSource("web/src/plan/canauxEdition.tsx");
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)

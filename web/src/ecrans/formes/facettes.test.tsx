@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 
 const ligne = (id: string, nom: string, numero: string, suite: string, etat = 'AFaire'): LigneEcranVue =>
   ({ nom, precisions: `Dossier RCS ${numero} · ${suite}`, groupe: 'Diligences', etat, faites: [], id })
-const travail = [
+const listeDeTravail = [
   ligne('1', 'BANDE JAUNE', '2024 B 00408', 'en cours'), ligne('2', 'ATRIA GROUPE', '2024 B 00378', 'en cours', 'Modifiee'),
   ligne('3', 'NOVEA', '2023 D 00713', 'clôturée'),
 ]
@@ -20,7 +20,7 @@ const diligences: DescripteurEcranVue = {
   etats: [{ code: 'AFaire', libelle: 'À modifier', icone: 'a-traiter' }, { code: 'Modifiee', libelle: 'Modifiée', icone: 'validee' }],
 }
 
-async function ouvrir() {
+async function ouvrir(travail = listeDeTravail) {
   const base = (lignes: LigneEcranVue[], cherchees: string[] = []) =>
     ({ mode: 'base', message: null, greffe: '3801', lignes, exemples: [], recherche: true, cherchees })
   const pont = installerFauxPont({
@@ -31,7 +31,7 @@ async function ouvrir() {
   })
   const { container } = render(<EcranGenere descripteur={diligences} />)
   const noms = () => [...container.querySelectorAll('.rig-lm-identite__nom')].map((n) => n.textContent)
-  await waitFor(() => expect(noms()).toHaveLength(3))
+  await waitFor(() => expect(noms()).toHaveLength(travail.length))
   const champ = container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!
   return {
     pont, champ, noms,
@@ -48,6 +48,15 @@ describe('les filtres offerts par les lignes', () => {
     expect(e.puces()).toEqual(['à modifier 2', 'modifiée 1', '2024 2', '2023 1', 'en cours 2', 'clôturée 1'])
     fireEvent.click([...document.querySelectorAll('.rig-lm-vue')].find((p) => p.textContent === 'clôturée 1')!)
     expect([e.jetons(), e.noms()]).toEqual([['clôturée'], ['NOVEA']])
+  })
+
+  // Vu dans l'application le 17/12/2026 : « abrégé AACE 1 », « adminkebbabi 1 », « la SARL CM COMMUNICATION 1 » en puces. Ce qui est propre a
+  // une ligne l'identifie, il ne la classe pas ; il se trouve toujours en l'ecrivant.
+  it('ce qui est propre a une ligne n\'est pas une puce ; une nature qui revient en est une, meme seule', async () => {
+    const clients = Array.from({ length: 24 }, (_, i) => ligne(`c${i}`, `CLIENT ${i}`, `2024 B ${10000 + i}`, `abrégé ${'ABCDEFGHIJKLMNOPQRSTUVWX'[i]}${i < 6 ? ' · retour de courrier' : ''}`))
+    expect((await ouvrir(clients)).puces()).toEqual(['retour de courrier 6'])
+    cleanup(); retirerFauxPont()
+    expect((await ouvrir(clients.slice(6, 10))).puces()).toEqual([])
   })
 
   // Entree qui ferait echouer ce test (vue dans l'application le 17/12/2026) : « en c » part chercher dans la base, qui ne rend que

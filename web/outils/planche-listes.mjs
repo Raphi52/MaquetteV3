@@ -7,7 +7,7 @@
 // RIGV3_VITE=http://127.0.0.1:5296/ (CLAUDE.md, « Lancer l'application pour la voir »), avant ou apres lui. WebView2 159 n'ouvre plus le
 // port de debogage : c'est le serveur de page qui porte les questions et les reponses, et hdesk-observe.ps1 (Autowin) qui photographie.
 // Les codes viennent du menu (Pont/EcransGeneres) et de l'aiguillage des ecrans faits main ; --fiche clique aussi la premiere ligne et
-// photographie sa fiche a droite. Controle, par ecran a liste : une barre par liste, rien qui sorte de la fenetre, des lignes sur un seul
+// photographie sa fiche a droite. Controle : une liste ou une barre sur chaque ecran (sauf SANS_LISTE), une barre par liste, rien qui sorte de la fenetre, des lignes sur un seul
 // etage, un nom lisible, aucun filtre propose deux fois, la fiche dans la fenetre. --partout photographie aussi les ecrans sans liste ;
 // --ecrire tape ce texte dans la barre avant la photo. Fenetre etroite : WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--force-device-scale-factor=1.6.
 // --part 1/4 ne joue qu'un quart des ecrans : quatre bancs, quatre ports et quatre bureaux, sans photo, tiennent en une minute. Codes : 0 tout passe, 1 un defaut (liste a la fin), 2 usage ou application absente.
@@ -44,6 +44,8 @@ const CORRESPONDANT = `
   import.meta.hot.send('planche:la', {})`
 let numero = 0
 const codesJoues = new Map(), attentes = new Map(), erreurs = []
+// Les ecrans qui n'ont, a raison, ni liste ni barre ; tout autre releve vide est un defaut, jamais un ecran « sans liste » passe au vert.
+const SANS_LISTE = ['PROC_PARAMETRES', 'PROC_PREMIERS_PAS', 'PROC_VISIBILITE_RECHERCHE', 'PROC_FICHES_CONFLIT']
 const serveur = await createServer({
   root: join(racine, 'web'), logLevel: 'error', server: { port, strictPort: true, host: '127.0.0.1' },
   plugins: [{
@@ -53,7 +55,8 @@ const serveur = await createServer({
     transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'module', src: '/@planche.js' }, injectTo: 'body' }],
   }],
 })
-const la = new Promise((ok) => serveur.ws.on('planche:la', ok))
+// La page rechargee (Vite prepare ses dependances au premier lancement) a perdu les questions en cours : elles lui sont reposees.
+const la = new Promise((ok) => serveur.ws.on('planche:la', () => { ok(); for (const n of attentes.keys()) serveur.ws.send('planche:jouer', { n }) }))
 serveur.ws.on('planche:erreur', (e) => erreurs.push(e))
 serveur.ws.on('planche:rendu', (r) => { attentes.get(r.n)?.(r); attentes.delete(r.n); codesJoues.delete(r.n) })
 await serveur.listen()
@@ -96,6 +99,8 @@ const RELEVE = `(() => {
     if (redits.length) defauts.push('puce en double : ' + redits.join(', '))
     const noms = lignes.map((t) => t.querySelector('.rig-lm-identite__nom')).filter((n) => n && n.clientWidth < 60 && n.scrollWidth > n.clientWidth + 1)
     if (noms.length) defauts.push(noms.length + ' nom(s) illisible(s) (' + noms[0].clientWidth + ' px)')
+    const serres = lignes.map((t) => t.querySelector('.rig-lm-identite__nom')).filter((n) => n && n.scrollWidth > n.clientWidth + 1 && (n.nextElementSibling?.clientWidth ?? 0) > 90)
+    if (serres.length) defauts.push(serres.length + ' nom(s) coupe(s) alors que le texte gris a de la place (' + serres[0].textContent + ')')
   }
   for (const f of tous('.rig-lm-fiche')) { deborde(f, 'fiche'); const r = f.getBoundingClientRect(); if (r.height < 160 || r.bottom > innerHeight + 1) defauts.push('fiche haute de ' + Math.round(r.height) + ', bas a ' + Math.round(r.bottom)) }
   return { listes: listes.length, barres: tous('.rig-lm-tete').length, lignes: tous('.rig-lm-table tbody tr').length, puces: tous('.rig-lm-suggestions :is(.rig-lm-vue, .rig-lm-part, .rig-lm-carte)').length, fiche: tous('.rig-lm-fiche').length, defauts }
@@ -118,15 +123,24 @@ const ECRIRE = `(() => {
 })()`
 
 mkdirSync(sortie, { recursive: true })
+// L'application est la quand son accueil est monte (web/src/racine.tsx), pas quand sa page repond : sur un poste charge, « Chargement... » reste
+// une minute, et chaque ecran se lirait vide.
+let montee = false
+for (let i = 0; i < 240 && !montee; i++) { montee = await jouer(`!!document.querySelector('#app [data-ile]')?.innerText.trim()`); if (!montee) await pause(500) }
+if (!montee) { console.error("L'application est restee sur « Chargement... » pendant deux minutes."); await finir(2) }
 await pause(2500)
+// Les onglets qu'un passage interrompu a laisses au compte d'essai : fermer l'ecran controle activerait le suivant, deja ouvert.
+for (let i = 0; i < 300 && await jouer(`(() => { const f = document.querySelector('[data-rig-onglet] .rig-vonglet__fermer'); f?.click(); return !!f })()`); i++) await pause(150)
 const bilan = []
 for (const code of codes.filter((_, i) => i % parts === part - 1)) {
   erreurs.length = 0
   await jouer(QUITTER)
   await plan('ouvrirCode', code)
-  // L'ecran est la quand ses lignes sont lues : plus de « Lecture… », et un releve stable. Sans barre ni liste, il n'est peut-etre pas encore
-  // charge (Commandes web, Fiche client, poste occupe) : le releve vide n'est cru qu'au bout de trois secondes.
-  let releve = null, avant = ''
+  // L'ecran est la quand son onglet est actif (sur un poste charge, l'application met des secondes a l'ouvrir) et ses lignes lues : plus de
+  // « Lecture… », et un releve stable. Sans barre ni liste, il n'est peut-etre pas encore charge (Commandes web, Fiche client) : le releve
+  // vide n'est cru qu'au bout de trois secondes d'onglet ouvert.
+  let releve = null, avant = '', ouvert = false
+  for (let i = 0; i < 150 && !ouvert; i++) { ouvert = await jouer(`!!document.querySelector('[data-rig-onglet="${code}"].rig-vonglet--actif')`); if (!ouvert) await pause(110) }
   for (let i = 0; i < 150; i++) {
     await pause(110)
     releve = await jouer(RELEVE)
@@ -134,7 +148,8 @@ for (const code of codes.filter((_, i) => i % parts === part - 1)) {
     if (!releve.quitte && i > (releve.listes + releve.barres > 0 ? 2 : 22) && vu === avant && !vu.endsWith('true')) break
     avant = vu
   }
-  if (releve.quitte) releve.defauts.push("l'ecran ne s'est pas ouvert")
+  if (releve.quitte || !ouvert) releve.defauts.push("l'ecran ne s'est pas ouvert")
+  else if (!releve.listes && !releve.barres && !SANS_LISTE.includes(code)) releve.defauts.push('ni liste ni barre')
   if (theme) await jouer(`document.querySelectorAll('[data-rig-theme]').forEach((e) => e.setAttribute('data-rig-theme', ${JSON.stringify(theme)}))`)
   if (releve.listes > 0 || releve.barres > 0 || args.includes('--partout')) {
     if (opt('ecrire', '')) await jouer(ECRIRE)
@@ -155,6 +170,5 @@ for (const code of codes.filter((_, i) => i % parts === part - 1)) {
 }
 writeFileSync(join(sortie, `bilan-${part}.json`), JSON.stringify(bilan, null, 1))
 const fautifs = bilan.filter((b) => b.defauts.length)
-console.log(`\nsans liste ni barre : ${bilan.filter((b) => !b.listes && !b.barres).map((b) => b.code).join(', ') || 'aucun'}`)
 console.log(`${bilan.length} ecrans, ${bilan.filter((b) => b.listes).length} avec une liste, ${fautifs.length} avec un defaut. Images : ${sortie}`)
 await finir(fautifs.length ? 1 : 0)

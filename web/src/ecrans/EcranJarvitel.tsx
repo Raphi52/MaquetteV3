@@ -1,3 +1,6 @@
+// LE CARNET JARVITEL, dans sa propre fenetre (Pont/EcranJarvitel.cs en est la racine) : les demandes faites a Jarvitel et ou elles en sont.
+// Sans origine RIG v2 : ce geste est ne dans la V3.
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ThemeRig } from '../composants/ThemeRig'
 import { appeler } from '../pont'

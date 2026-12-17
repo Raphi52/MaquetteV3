@@ -115,9 +115,13 @@ internal static class Programme
                               .Where(f => !f.EndsWith(".test.tsx")).Select(Path.GetFileNameWithoutExtension).ToArray();
         var montes = ecrans.Where(n => Regex.IsMatch(aiguillage, $@"import \{{ {n} \}} from '\.\./ecrans/{n}'")
                                        && Regex.IsMatch(aiguillage, $@"<{n}[\s/>]")).ToArray();
+        // Un ecran qui a SA fenetre (le carnet Jarvitel) n'est pas un onglet : sa racine C# le monte (RacineWeb.Composant).
+        var fenetres = ecrans.Except(montes).Where(n => File.Exists(Path.Combine(racine, $"Pont/{n}.cs"))
+            && File.ReadAllText(Path.Combine(racine, $"Pont/{n}.cs")).Contains($"public override string Composant => nameof({n});")).ToArray();
         // 37 ecrans faits main avant le 03/12/2026, puis 18 retires de la V3 (seule la recherche les ouvrait, conv-2336).
-        Exiger(montes.Length == ecrans.Length && ecrans.Length >= 30,
-            $"les ecrans React sont montes DIRECTEMENT par l'aiguillage, sans coquille .razor ({montes.Length}/{ecrans.Length})");
+        Exiger(montes.Length + fenetres.Length == ecrans.Length && ecrans.Length >= 30,
+            $"les ecrans React sont montes DIRECTEMENT par l'aiguillage, ou par la racine de leur fenetre, sans coquille .razor "
+            + $"({montes.Length} + {fenetres.Length}/{ecrans.Length} ; ni l'un ni l'autre : {string.Join(", ", ecrans.Except(montes).Except(fenetres))})");
         // Sur le CODE de l'aiguillage : ses commentaires citent Home.razor et les coquilles.
         var codeAiguillage = Regex.Replace(aiguillage, @"/\*[\s\S]*?\*/|//[^\n]*", "");
         Exiger(!codeAiguillage.Contains("IleReact") && !Regex.IsMatch(codeAiguillage, @"\.razor|Components/"),
