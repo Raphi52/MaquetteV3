@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Outils.Copie;
 using RigV3.Serveur.Recopie;
+using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Courriels;
 
 namespace RigV3.Repetition;
@@ -59,8 +60,9 @@ public sealed record DonneesDev(
 ///  5. Les modeles de courriel du greffe (<see cref="ReprendreCourrielsAsync"/>, plan « RIG v3 complet », lot 20, 28/11/2026) : ni le
 ///     transfert ni ses reprises ne les copient (RepriseCourriels n'etait appelee que par son banc, tests/SocleCourrielsCheck), la
 ///     messagerie de la copie n'en avait donc aucun. Ils sont repris de la copie, avec leurs listes de diffusion.
-/// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait, sauf les
-/// modeles de courriel d'un jeu prepare avant le lot 20 (sa base V3 n'a aucun modele de la V2) : ils sont repris une fois. Et quand
+/// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait. La base V3 et la
+/// base commune recoivent les migrations ecrites depuis (<see cref="MettreAJourAsync"/>) ; les modeles de courriel d'un jeu prepare avant
+/// le lot 20 (sa base V3 n'a aucun modele de la V2) sont repris une fois. Et quand
 /// <see cref="PreparationDonneesDev.Elargissement"/> a change depuis : les lignes qu'il demande en plus sont AJOUTEES aux deux bases en place
 /// (CompleterCopie.cs), sans rien y modifier ; la source injoignable, le jeu en place sert tel quel, et c'est dit.
 /// Tout s'ecrit sur le serveur des bancs de ce poste (<see cref="BaseJetable.ExigerServeurLocal"/>), jamais ailleurs.
@@ -86,6 +88,7 @@ public static class PreparationDonneesDev
             if (manque is null)
             {
                 Noter($"donnees de developpement deja pretes ({precedentes.PrepareesLe:dd/MM/yyyy HH:mm}) : {precedentes.BaseV3}, agent {precedentes.Compte} ; --refaire pour les refaire");
+                if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
                 // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
                 if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
                     Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
@@ -160,6 +163,32 @@ public static class PreparationDonneesDev
         {
             foreach (var nom in new[] { commune, b.BaseV3, b.Copie }) await Repetition.SupprimerAsync(chaine(nom));
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Un jeu deja pret recoit les migrations ecrites depuis sa preparation, comme la base d'un greffe a une mise a jour, puis ce que leurs
+    /// colonnes attendent de la copie : le domaine des fonctions (SOC-024). Les lignes en place restent, preferences des agents comprises ; un
+    /// second passage n'ecrit rien. Un echec est dit et n'empeche pas d'ouvrir le jeu en place : une migration jouee est entiere ou absente.
+    /// fix-ok: cause mesuree le 17/12/2026 -- rien ne jouait une migration neuve sur un jeu en place : la base V3 de dev du 01/12 en avait 29
+    /// sur 34 (REC-013 a REC-016 et SOC-023 manquaient), et -Refaire, le seul chemin, perd les preferences.
+    /// </summary>
+    public static async Task MettreAJourAsync(string copie, string baseV3, string? commune, string dossierMigrations, Action<string> noter, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var connexion in new[] { commune, baseV3 }.OfType<string>())
+            {
+                BaseJetable.ExigerServeurLocal(connexion);
+                var jouees = (await Migrateur.AppliquerAsync(connexion, dossierMigrations, ct: ct)).Jouees;
+                if (jouees.Count > 0) noter($"{new SqlConnectionStringBuilder(connexion).InitialCatalog} : {jouees.Count} migration(s) nouvelle(s) jouee(s), sans rien refaire ({string.Join(", ", jouees)})");
+            }
+            var domaines = await RepriseDroits.CompleterDomainesAsync(copie, baseV3, ct);
+            if (domaines > 0) noter($"domaine de RIG v2 ecrit sur {domaines} fonctions de la base V3 (soc.Fonction.Domaine)");
+        }
+        catch (Exception e) when (e is ErreurMigration or SqlException)
+        {
+            noter($"ATTENTION : bases NON mises a jour ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
         }
     }
 

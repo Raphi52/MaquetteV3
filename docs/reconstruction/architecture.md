@@ -101,7 +101,7 @@ d'avant remis, rouge).
 .\lancer.ps1                   # compile puis lance l'exe, sur les données de dev
 .\dev.ps1 -Demo                # (ou .\lancer.ps1 -Demo) la démonstration, Metier\JeuDemo.cs, sans serveur
 .\donnees-dev.ps1 -Completer   # chercher de nouveau tout ce que l'élargissement demande, ajouter ce qui manque
-.\donnees-dev.ps1 -Refaire     # refaire la copie (migration nouvelle) : les préférences des agents y sont perdues
+.\donnees-dev.ps1 -Refaire     # refaire la copie en entier : les préférences des agents y sont perdues
 .\donnees-dev.ps1 -Arreter     # arrêter le serveur lancé par le script
 ```
 
@@ -115,6 +115,12 @@ appeler `& .\donnees-dev.ps1` dans le même PowerShell avant de la lancer.
 | Agent | la même commande | un compte **actif, administrateur d'Amitel**, avec un service et des rôles (les quatre contrôles de SOC-001), qui gère les droits s'il y en a un. Ta session Windows n'est pas forcément un tel compte de RIG_DEV : l'app ouvre donc le greffe par `RIGV3_COMPTE`, que seul un serveur en `Development` écoute. Il est aussi inscrit dans la base commune (routes communes). |
 | Serveur | `donnees-dev.ps1` | compilé dans un dossier neuf, `%LOCALAPPDATA%\RigV3\serveur-dev-<date>` (il ne verrouille ni `Serveur\bin` ni `bin\Debug`, et la dll du serveur en cours ne bloque pas la compilation suivante), lancé sur `http://127.0.0.1:5080` avec la base commune, l'accès aux bases des greffes par le compte `sa` du Docker, en `Development` ; au lancement suivant, **repris tel quel si son code est à jour, relancé sinon** (paragraphe suivant) ; `-Arreter` l'arrête, lui seul (reconnu à sa ligne de commande : une dll de `%LOCALAPPDATA%\RigV3\serveur-dev*` sur l'adresse du port ; aucune note sur disque, dont la perte empêchait toute relance). |
 | App | `donnees-dev.ps1` | `RIGV3_SERVEUR`, `RIGV3_COMPTE`, `RIGV3_GREFFES=3801` posées dans le processus PowerShell : `dotnet watch` (via `dev.ps1`) ou l'exe (`-Lancer`) en hérite. |
+
+**Une migration nouvelle entre dans les bases en place, sans les refaire** (2026-12-17, `PreparationDonneesDev.MettreAJourAsync`) : au
+`donnees-dev.ps1` suivant, la base V3 et la base commune reçoivent les migrations de `Base\migrations` qu'elles n'ont pas, puis ce que
+leurs colonnes attendent de la copie (`soc.Fonction.Domaine`, SOC-024). Les lignes en place restent, préférences comprises. Ces bases
+servent à toutes les copies de travail du poste : **une migration jouée ne se modifie plus**, la finir avant d'appeler `donnees-dev.ps1`
+ou `verifier-copie.ps1`. Une migration refusée est dite (« ATTENTION »), et le jeu s'ouvre tel quel.
 
 **Les bases en place se complètent, sans être refaites** (2026-12-17, `Outils\Repetition\CompleterCopie.cs`). Refaire la
 copie coûte ses préférences à chaque agent (`soc.Preference` : onglets, grille, thème) et son serveur à chaque fil. Pour

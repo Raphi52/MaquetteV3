@@ -73,7 +73,9 @@ public static class BaseV2Jetable
             ('PRCJUD',        'OLD',     'PRCJUD', 0, 0, 4),
             ('GESTDROITSEXP', 'EXE',     'Gestion des droits Expresso', 0, 0, 16),
             ('FACT_EXP',      'EXE',     'Factures Expresso', 0, 0, 16),
-            ('MENUVB6',       'FONCVB6', 'Menu de comptabilite sur une fonction VB6', 0, 0, 16);
+            ('MENUVB6',       'FONCVB6', 'Menu de comptabilite sur une fonction VB6', 0, 0, 16),
+            ('DEUXDOM',       'DLL',     'Registre et judiciaire', 0, 0, 6),
+            ('SANSDOM',       'DLL',     'Sans domaine', 0, 0, NULL);
         INSERT INTO dbo.HABILIT_ROLE_USER_PROCESSUS (HRFON_NOM_ROLE, HRFON_CODE_PROC) VALUES
             ('RCSNIV01', 'RCS_CONSULT'), ('GREFFIER', 'RCS_CONSULT'), ('FACT : STANDARD', 'FACT');
         INSERT INTO dbo.HABILIT_UTILISATEUR_ROLE_USER (HUROL_ID_UTLST, HUROL_NOM_ROLE) VALUES

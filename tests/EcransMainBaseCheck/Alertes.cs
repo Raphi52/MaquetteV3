@@ -43,20 +43,19 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
     /// <summary>Les alertes du catalogue que la V3 ne compte pas, et pourquoi (LectureAlertes.cs, « PAS COMPTÉES ICI »).</summary>
     private static readonly Dictionary<int, string> NonComptees = new()
     {
-        [30] = "éteinte, aucun greffe « XXXX »", [35] = "éteinte, aucun greffe « 1234 »", [216] = "éteinte, aucun greffe « 1234 »",
-        [33] = "domaine du traitement absent de la V3", [251] = "domaine du traitement absent de la V3", [252] = "domaine du traitement absent de la V3"
+        [30] = "éteinte, aucun greffe « XXXX »", [35] = "éteinte, aucun greffe « 1234 »", [216] = "éteinte, aucun greffe « 1234 »"
     };
 
     /// <summary>Ce que chaque alerte doit compter dans Jeux/alertes.sql.</summary>
     private static readonly Dictionary<int, int> Attendus = new()
     {
         [243] = 1, [236] = 1, [245] = 2, [235] = 2,
-        [270] = 1, [282] = 1, [217] = 1, [231] = 1, [165] = 3,
+        [270] = 1, [282] = 1, [217] = 1, [251] = 3, [33] = 4, [231] = 1, [165] = 3,
         [37] = 2, [63] = 3, [191] = 1,
         [261] = 2, [181] = 1, [190] = 1, [213] = 1,
         [36] = 1, [59] = 1, [55] = 2, [212] = 6,
         [185] = 1, [31] = 1, [32] = 1, [127] = 1, [223] = 1,
-        [279] = 1, [210] = 1, [38] = 1
+        [279] = 1, [210] = 1, [38] = 1, [252] = 5
     };
 
     private static string Jeu(string racine, string nom) => File.ReadAllText(Path.Combine(racine, "tests", "EcransMainBaseCheck", "Jeux", nom));
@@ -95,7 +94,7 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
         await ExecuterAsync(cn, $"CREATE VIEW dbo.DOSSIER_RCS AS SELECT Id AS DSSRC_ID_DSRCS, NumeroGestion AS DSSRC_NUM_GESTION, Siren AS DSSRC_SIREN, TypeRcs AS DSSRC_TYPE_RCS, DateImmatriculation AS DSSRC_DATE_IMMAT, DateRadiation AS DSSRC_DATE_RADIATION FROM {source}rec.DossierRcs");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.ACTION_RCS AS SELECT Id AS ACTRC_ID_ACTRC, IdDossier AS ACTRC_ID_DSRCS, IdDepot AS ACTRC_ID_DPTRC, IdPassageCfe AS ACTRC_ID_PSSCF FROM {source}rec.ActionRegistre");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.PARAMETRAGE AS SELECT Code AS PARAM_CODE, Valeur AS PARAM_VALEUR FROM {source}soc.Reglage");
-        await ExecuterAsync(cn, $"CREATE VIEW dbo.PROCESSUS_ET_FONCTIONALITE AS SELECT Code AS PROCF_CODE_PROC FROM {source}soc.Fonction");
+        await ExecuterAsync(cn, $"CREATE VIEW dbo.PROCESSUS_ET_FONCTIONALITE AS SELECT Code AS PROCF_CODE_PROC, Domaine AS PROCF_DOMAINE FROM {source}soc.Fonction");
         await ExecuterAsync(cn, $"""
             CREATE VIEW dbo.CATEGORIE AS SELECT TRY_CONVERT(int, c.IdV2) AS CTGR_ID_CTGR, t.Reference AS CTGR_REFERENCE, TRY_CONVERT(int, a.IdV2) AS CTGR_ID_CTGR_ACTIVITE
             FROM {source}rec.Correspondance AS c INNER JOIN {source}rec.TypeDemande AS t ON t.Id = TRY_CONVERT(int, c.IdV3)

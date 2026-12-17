@@ -3,6 +3,7 @@
 // par une reponse calculee une fois par compte, la verification de la recopie l'appelant pour les 876 fonctions du catalogue de
 // RIG_DEV (lu le 2026-11-20, SOC-002 sources).
 using System.Data;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
 namespace RigV3.Serveur.Socle.Comptes;
@@ -93,6 +94,39 @@ public static class RepriseDroits
     {
         var v2 = await DonneesV2.LireAsync(connexionV2, ct);
         return await EcrireAsync(v2, connexionV3, ct);
+    }
+
+    /// <summary>
+    /// Le domaine de la V2 (SOC-024) pour les fonctions d'une base V3 DEJA reprise : ReprendreAsync la refuse, et la colonne, ajoutee depuis,
+    /// y est vide. Rien d'autre de la ligne n'est touche, aucune fonction n'est ajoutee ; un second passage n'ecrit rien.
+    /// </summary>
+    /// <returns>Le nombre de fonctions dont le domaine a change.</returns>
+    public static async Task<int> CompleterDomainesAsync(string connexionV2, string connexionV3, CancellationToken ct = default)
+    {
+        var domaines = new List<(string Code, int? Domaine)>();
+        await using (var v2 = new SqlConnection(new SqlConnectionStringBuilder(connexionV2) { ApplicationIntent = ApplicationIntent.ReadOnly }.ConnectionString))
+        {
+            await v2.OpenAsync(ct);
+            await using var lire = new SqlCommand("SELECT PROCF_CODE_PROC, PROCF_DOMAINE FROM dbo.PROCESSUS_ET_FONCTIONALITE;", v2);
+            await using var l = await lire.ExecuteReaderAsync(ct);
+            while (await l.ReadAsync(ct)) domaines.Add((l.GetString(0), l.IsDBNull(1) ? null : l.GetInt32(1)));
+        }
+        await using var cn = new SqlConnection(connexionV3);
+        await cn.OpenAsync(ct);
+        return await EcrireDomainesAsync(cn, null, domaines, ct);
+    }
+
+    /// <summary>Pose sur chaque fonction de la V3 le domaine que lui donne la V2, s'il differe (vide compris). Rend le nombre de lignes changees.</summary>
+    private static async Task<int> EcrireDomainesAsync(SqlConnection cn, SqlTransaction? tx, IEnumerable<(string Code, int? Domaine)> domaines, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            UPDATE f SET Domaine = v2.Domaine
+            FROM soc.Fonction AS f
+            JOIN OPENJSON(@domaines) WITH (Code varchar(40), Domaine int) AS v2 ON v2.Code COLLATE SQL_Latin1_General_CP1_CI_AS = f.Code
+            WHERE EXISTS (SELECT f.Domaine EXCEPT SELECT v2.Domaine);
+            """, cn, tx);
+        cmd.Parameters.Add(new SqlParameter("@domaines", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(domaines.Select(d => new { d.Code, d.Domaine })) });
+        return await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Le degre final de l'ancien systeme pour un compte et une fonction, ou null si la V2 leverait
@@ -196,15 +230,16 @@ public static class RepriseDroits
         }
 
         var fonctions = Table(("Code", typeof(string)), ("Libelle", typeof(string)), ("TypeV2", typeof(string)), ("Comptabilite", typeof(bool)),
-            ("ReserveAmitel", typeof(bool)), ("ReserveAdministrateur", typeof(bool)));
+            ("ReserveAmitel", typeof(bool)), ("ReserveAdministrateur", typeof(bool)), ("Domaine", typeof(int)));
         var dejaLa = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("SELECT Code FROM soc.Fonction;", cn, tx))
         await using (var l = await cmd.ExecuteReaderAsync(ct))
             while (await l.ReadAsync(ct)) dejaLa.Add(l.GetString(0));
         foreach (var f in v2.Fonctions.Where(f => !dejaLa.Contains(f.Code)))
             // Domaine Comptabilite de la V2 : le bit 16 (ProcessusEtFonctionalite.cs:42-43).
-            fonctions.Rows.Add(f.Code, f.Libelle, f.Type, ((f.Domaine ?? 0) & 16) != 0, f.ReserveAmitel, f.ReserveAdministrateur);
+            fonctions.Rows.Add(f.Code, f.Libelle, f.Type, ((f.Domaine ?? 0) & 16) != 0, f.ReserveAmitel, f.ReserveAdministrateur, (object?)f.Domaine ?? DBNull.Value);
         await Copier(cn, tx, "soc.Fonction", fonctions, ct);
+        await EcrireDomainesAsync(cn, tx, v2.Fonctions.Select(f => (f.Code, f.Domaine)), ct);   // celles qui etaient deja la
 
         var roleFonction = Table(("Role", typeof(string)), ("Fonction", typeof(string)));
         foreach (var (role, code) in v2.RoleFonctions) roleFonction.Rows.Add(role, code);

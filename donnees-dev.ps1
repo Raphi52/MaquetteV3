@@ -5,7 +5,7 @@
 #                                serveur V3, pose RIGV3_SERVEUR / RIGV3_COMPTE / RIGV3_GREFFES
 #   .\donnees-dev.ps1 -Lancer    ... puis lance l'application (bin\Debug) branchee
 #   .\donnees-dev.ps1 -Completer cherche de nouveau TOUT ce que l'elargissement demande, et ajoute ce qui manque
-#   .\donnees-dev.ps1 -Refaire   refait la copie (migration nouvelle) : les preferences des agents y sont perdues
+#   .\donnees-dev.ps1 -Refaire   refait la copie en entier : les preferences des agents y sont perdues
 #   .\donnees-dev.ps1 -Arreter   arrete le serveur lance par ce script
 #   .\dev.ps1, .\lancer.ps1      l'appellent d'office (mode par defaut depuis le 2026-11-24 ;
 #                                -Demo pour la demonstration)
@@ -32,6 +32,10 @@
 # n'entre pas ; une ligne dont l'application a deja pris l'identifiant entre dans la copie, pas dans la base V3
 # (comptee a l'ecran, notee dans rec.Rejet). Compter 5 minutes si tout est a chercher, une seule fois.
 # RIG_DEV injoignable : c'est dit, et le jeu en place sert tel quel.
+#
+# Une migration nouvelle (Base\migrations) est jouee sur la base V3 et la base commune en place, des l'appel suivant,
+# sans rien refaire (DonneesDev.cs, MettreAJourAsync, 2026-12-17). Ces bases servent a toutes les copies de travail du
+# poste : une migration jouee ne se modifie plus, la finir avant d'appeler ce script ou verifier-copie.ps1.
 #
 # Le serveur tourne depuis sa PROPRE sortie (%LOCALAPPDATA%\RigV3\serveur-dev-<date>) : il ne
 # verrouille ni Serveur\bin ni bin\Debug, que les bancs et l'app recompilent. Il reste

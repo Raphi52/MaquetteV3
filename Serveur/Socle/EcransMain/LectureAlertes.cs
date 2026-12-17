@@ -24,11 +24,11 @@ public sealed record RequeteAlerte(int Code, string Depuis)
 ///
 /// GREFFES : DESCALRT_GREFFE (codes séparés par « ; », vide = tous) limite une alerte, et RIG v2 ne la montre pas ailleurs (:243-253).
 ///
-/// PAS COMPTÉES ICI :
-///   - 30 (« XXXX »), 35 et 216 (« 1234 ») : aucun greffe ne porte ces codes, elles sont éteintes partout. 216 a d'ailleurs la requête
-///     de 270, et 35 contient 279 : les compter ferait payer deux fois le même dossier dans le total ;
-///   - 33, 251 et 252 : elles ne gardent que le domaine RCS du traitement (PROCF_DOMAINE &amp; 2), et la base V3 n'en reprend que le bit 16
-///     (soc.Fonction.Comptabilite, RepriseDroits.cs:206). Sans lui, elles compteraient aussi le judiciaire et les inscriptions.
+/// PAS COMPTÉES ICI : 30 (« XXXX »), 35 et 216 (« 1234 »). Aucun greffe ne porte ces codes, elles sont éteintes partout. 216 a d'ailleurs la
+/// requête de 270, et 35 contient 279 : les compter ferait payer deux fois le même dossier dans le total.
+///
+/// DOMAINE : 33, 251 et 252 ne gardent que les traitements du registre, par soc.Fonction.Domaine (PROCF_DOMAINE, SOC-024). RIG v2 lit un
+/// domaine vide comme 1, « non défini » : ni lui ni un traitement absent du catalogue n'est compté.
 ///
 /// PANNES : chaque requête a <see cref="Delai"/>, toutes ensemble <see cref="DelaiTotal"/>. Celle qui échoue ou traîne rend un compte
 /// null, et les suivantes sont lues quand même.
@@ -36,7 +36,8 @@ public sealed record RequeteAlerte(int Code, string Depuis)
 public static class LectureAlertes
 {
     /// <summary>L'accueil attend une réponse trente secondes (ClientServeur). La plus longue, 212, en prend 5 sur RIG_DEV entier, et toutes
-    /// ensemble 13 (mesuré le 17/12/2026, avec les index de RIG v2 ; le transfert ne les recopie pas dans la base V3, recopie.md).</summary>
+    /// ensemble 13 (mesuré le 17/12/2026, avec les index de RIG v2 ; le transfert ne les recopie pas dans la base V3, recopie.md). 33, 251 et 252 y
+    /// ajoutent une seconde, et moins de 5 en parcourant leurs tables en entier, sans index.</summary>
     public static readonly TimeSpan Delai = TimeSpan.FromSeconds(12), DelaiTotal = TimeSpan.FromSeconds(25);
 
     /// <summary>L'essai du guichet d'arrivée numérisé (235, 236, 243, 245).</summary>
@@ -115,6 +116,18 @@ public static class LectureAlertes
             WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND EXISTS (SELECT 1 FROM v2.DEMAT_MAJFO INNER JOIN v2.DEMAT_LIASSE_CFE
                     ON DMTLCF_ID_DMTLCF = MAJFO_ID_DMTLCF AND DMTLCF_ID_DMND_PJ IS NULL AND DMTLCF_NUM_LIAISON_EMETTEUR LIKE 'J%'
                 WHERE MAJFO_ID_DMND = d.DMND_ID_DMND AND MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= {DerniereRelance})
+            """),
+        // Payées sur le site du greffe : le registre seul (2 exactement), une fois par demande.
+        new(251, """
+            FROM v2.DEMANDE AS d LEFT OUTER JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
+            WHERE d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N') AND ISNULL(f.Domaine, 1) = 2
+              AND EXISTS (SELECT 1 FROM v2.TRANSACTION_BANQUE WHERE TRSCT_ID_DMND = d.DMND_ID_DMND AND TRSCT_RESULTAT_TRSCT = N'00000')
+            """),
+        // La dernière ligne du rapport général finie il y a plus de quinze jours : une fois par demande, même si deux lignes ont cette heure.
+        new(33, """
+            FROM v2.DEMANDE AS d INNER JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
+            WHERE d.DMND_ETAT_DEMANDE = 'N' AND (ISNULL(f.Domaine, 1) & 2) > 0
+              AND (SELECT MAX(LRPGN_HEURE_FIN) FROM v2.LIGNE_RAPP_GENE WHERE LRPGN_ID_DMND = d.DMND_ID_DMND) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
             FROM v2.AVISIR INNER JOIN rec.DossierRcs AS s ON s.Siren = AVSIR_SIREN
@@ -215,13 +228,22 @@ public static class LectureAlertes
               AND DIVER_DATE_CREATION < DATEADD(mm, CONVERT(int, (SELECT Valeur FROM soc.Reglage WHERE Code = 'CWMOIS')), CAST(GETDATE() AS date))
             """) { Greffes = ["9999"] },
 
-        // ---- Divers : les demandes interrompues d'un traitement que le menu de RIG v2 range dans l'onglet RCS.
+        // ---- Divers
+        // Les demandes interrompues d'un traitement que le menu de RIG v2 range dans l'onglet RCS.
         new(38, """
             FROM v2.DEMANDE AS d
             WHERE d.DMND_ETAT_DEMANDE = 'I' AND EXISTS (SELECT 1 FROM soc.Fonction
                 INNER JOIN v2.MENU_SOUSMENU_PROCESSUS ON MSMP_PROCF_CODE_PROC = Code INNER JOIN v2.MENU_SOUSMENU ON MSSMNU_NOM = MSMP_MSSMNU_NOM
                 INNER JOIN v2.MENU_ONGLET_SOUSMENU ON MOSM_MSSMNU_NOM = MSSMNU_NOM INNER JOIN v2.MENU_ONGLET ON MONGL_NOM = MOSM_MONGL_NOM
                 WHERE Code = d.DMND_CODE_PROSS AND MONGL_NOM = 'RCS')
+            """),
+        // Un par courriel en erreur : jamais parti, ou parti puis relancé sans être à renvoyer.
+        new(252, """
+            FROM v2.DEMANDE_EDITION_EMAIL INNER JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMNED = DMEEE_ID_DMNED
+            LEFT OUTER JOIN v2.DEMANDE ON DMND_ID_DMND = DMNED_ID_DMND LEFT OUTER JOIN soc.Fonction AS f ON f.Code = DMND_CODE_PROSS
+            WHERE (ISNULL(f.Domaine, 1) & 2) > 0 AND DMEEE_ERREUR IS NOT NULL AND DMNED_PHASE_TRAITEMENT IN ('P', 'E')
+              AND ((DMEEE_DATE_ENVOI IS NULL AND DMNED_ID_EMAIL_ENVOYE IS NULL)
+                   OR (DMEEE_DATE_ENVOI IS NOT NULL AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION_EMAIL_RETRY WHERE DMEER_ID_DMEEE = DMEEE_ID_DMEEE AND DMEER_DATE_ENVOI IS NULL AND DMEER_IS_A_RENVOYER = 0)))
             """)
     ];
 

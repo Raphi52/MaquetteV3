@@ -1,0 +1,13 @@
+-- SOC-024 : LE DOMAINE ENTIER D'UNE FONCTION, tel que RIG v2 l'ecrit (plan-000b8029, lot 7, 17/12/2026).
+-- apres: SOC-002
+--
+-- SOC-002 n'a repris de PROCESSUS_ET_FONCTIONALITE.PROCF_DOMAINE que le bit 16 (soc.Fonction.Comptabilite). Trois alertes de l'accueil
+-- en lisent un autre : 33 et 252 (bit 2), 251 (2 exactement) ; Serveur/Socle/EcransMain/LectureAlertes.cs.
+--
+-- Des bits qui s'additionnent (RigMetier/Habilitation/ProcessusEtFonctionalite.cs:32-44) : 1 non defini, 2 registre (RCS), 4 judiciaire,
+-- 8 inscriptions, 16 comptabilite. Nullable comme dans RIG v2 (RigDatabase/dbo/Tables/PROCESSUS_ET_FONCTIONALITE.sql:21), dont les requetes
+-- lisent le vide comme 1. Vide aussi pour une fonction neuve de la V3.
+--
+-- Comptabilite reste : d'autres ecrans la lisent. Les valeurs viennent de la base V2 du greffe : RepriseDroits.cs les ecrit au passage, et
+-- RepriseDroits.CompleterDomainesAsync sur une base deja reprise.
+ALTER TABLE soc.Fonction ADD Domaine int NULL;   -- PROCF_DOMAINE

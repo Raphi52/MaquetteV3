@@ -77,6 +77,20 @@ async Task<Exception?> Lever(Func<Task> action)
     try { await action(); return null; }
     catch (Exception e) { return e; }
 }
+async Task<List<string>> Textes(string cs, string sql)
+{
+    await using var cn = new SqlConnection(cs);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand(sql, cn);
+    await using var l = await cmd.ExecuteReaderAsync();
+    var lignes = new List<string>();
+    while (await l.ReadAsync()) lignes.Add(l.GetString(0));
+    return lignes;
+}
+// Le domaine de chaque fonction (SOC-024), dans la V2 et dans la V3 (sans les fonctions neuves de la V3) ; puis tout le reste de la ligne V3.
+Task<List<string>> DomainesV2(string cs) => Textes(cs, "SELECT CONCAT(UPPER(PROCF_CODE_PROC), '|', PROCF_DOMAINE) FROM dbo.PROCESSUS_ET_FONCTIONALITE ORDER BY UPPER(PROCF_CODE_PROC);");
+Task<List<string>> DomainesV3(string cs) => Textes(cs, "SELECT CONCAT(UPPER(Code), '|', Domaine) FROM soc.Fonction WHERE TypeV2 <> 'V3' ORDER BY UPPER(Code);");
+Task<List<string>> FonctionsSansDomaine(string cs) => Textes(cs, "SELECT CONCAT(Code, '|', Libelle, '|', TypeV2, '|', Comptabilite, '|', ReserveAmitel, '|', ReserveAdministrateur) FROM soc.Fonction ORDER BY Code;");
 async Task Executer(string cs, string sql)
 {
     await using var cn = new SqlConnection(cs);
@@ -134,9 +148,31 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
         INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, '{RoutesDroits.RoleGestionDesDroits}' FROM soc.Compte;
         """);
 
+    // Une fonction de la V2 deja au catalogue de la V3 avant la reprise, sous un libelle a elle.
+    await Executer(v3.Connexion, "INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('deuxdom', 'Deja la', 'DLL');");
     var bilan = await RepriseDroits.ReprendreAsync(v2.Connexion, v3.Connexion);
-    Exiger(bilan is { Comptes: 8, Services: 2, Roles: 6, Fonctions: 8, RolesAttribues: 10 },
-        $"reprise du jeu V2 : 8 comptes, 2 services, 6 roles, 8 fonctions, 10 roles attribues ({bilan})");
+    Exiger(bilan is { Comptes: 8, Services: 2, Roles: 6, Fonctions: 10, RolesAttribues: 10 },
+        $"reprise du jeu V2 : 8 comptes, 2 services, 6 roles, 10 fonctions, 10 roles attribues ({bilan})");
+
+    // ---------------- SOC-024 : le domaine entier des fonctions, sur une base neuve puis sur une base deja reprise --------
+    var domainesV2 = await DomainesV2(v2.Connexion);
+    var domainesNeuve = await DomainesV3(v3.Connexion);
+    Exiger(domainesNeuve.SequenceEqual(domainesV2) && domainesV2.Contains("DEUXDOM|6") && domainesV2.Contains("SANSDOM|")
+           && (await FonctionsSansDomaine(v3.Connexion)).Contains("deuxdom|Deja la|DLL|0|0|0"),
+        $"SOC-024 : a la reprise, chaque fonction a le domaine de la V2, vide s'il y est vide, meme celle qui etait deja dans la V3 et garde son libelle ({string.Join(", ", domainesNeuve)})");
+    // L'etat d'une base reprise avant la migration : la colonne est la, vide. Un libelle y a change depuis.
+    await Executer(v3.Connexion, "UPDATE soc.Fonction SET Domaine = NULL; UPDATE soc.Fonction SET Libelle = 'Change dans la V3' WHERE Code = 'SANSDOM';");
+    var (fonctionsAvant, lignesAvant) = (await FonctionsSansDomaine(v3.Connexion), await LignesDe(v3.Connexion));
+    var completees = await RepriseDroits.CompleterDomainesAsync(v2.Connexion, v3.Connexion);
+    var (fonctionsApres, lignesApres) = (await FonctionsSansDomaine(v3.Connexion), await LignesDe(v3.Connexion));
+    var domainesCompletes = await DomainesV3(v3.Connexion);
+    var denouveau = await RepriseDroits.CompleterDomainesAsync(v2.Connexion, v3.Connexion);
+    Exiger(domainesCompletes.SequenceEqual(domainesV2) && completees == 9 && denouveau == 0 && lignesApres == lignesAvant && fonctionsApres.SequenceEqual(fonctionsAvant)
+           && fonctionsApres.Contains("SANSDOM|Change dans la V3|DLL|0|0|0"),
+        $"SOC-024 : une base deja reprise recoit le domaine de ses fonctions, et rien d'autre n'y change ; un second passage n'ecrit rien ({completees}, puis {denouveau})");
+    Exiger(await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction WHERE TypeV2 = 'V3'") > 0
+           && await Scalaire<int>(v3.Connexion, "SELECT COUNT(*) FROM soc.Fonction WHERE TypeV2 = 'V3' AND Domaine IS NOT NULL") == 0,
+        "SOC-024 : une fonction neuve de la V3 n'a pas de domaine");
 
     // ---------------- SOC-004 CA08 : services et rattachements repris a l'identique -------------------
     var services = new List<string>();
@@ -237,7 +273,7 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
         }
     }
     Exiger(ecartsJeu.Count == 0 && oracleJeu.ComptesActifs.Count == 7,
-        $"SOC-002 CA02 : sur le jeu, la V3 et l'algorithme de la V2 repondent pareil pour 7 comptes actifs x 8 fonctions ({ecartsJeu.Count} ecart(s) {string.Join(", ", ecartsJeu)})");
+        $"SOC-002 CA02 : sur le jeu, la V3 et l'algorithme de la V2 repondent pareil pour 7 comptes actifs x 10 fonctions ({ecartsJeu.Count} ecart(s) {string.Join(", ", ecartsJeu)})");
 
     // ---------------- SOC-002 CA05 : fonction inconnue -----------------------------------------------
     async Task<long> LignesDeLaBase() => await Scalaire<long>(v3.Connexion, """
@@ -589,6 +625,9 @@ if (oracle is not null)
     var bilan = await RepriseDroits.ReprendreAsync(csV2, rig.Connexion);
     var duree = DateTime.UtcNow - debut;
     Console.WriteLine($"       reprise de {nomV2} : {bilan} en {duree.TotalSeconds:0.0} s");
+    var (domainesV2, domainesV3) = (await DomainesV2(csV2), await DomainesV3(rig.Connexion));
+    Exiger(domainesV2.Count > 500 && domainesV3.SequenceEqual(domainesV2) && domainesV2.Any(d => d.EndsWith("|2", StringComparison.Ordinal)) && domainesV2.Any(d => d.EndsWith("|20", StringComparison.Ordinal)),
+        $"SOC-024 : {nomV2} repris -- les {domainesV2.Count} fonctions ont leur domaine de la V2 ({domainesV2.Except(domainesV3).Count()} ecart)");
 
     var idsV3 = new Dictionary<int, int>();
     var comparaisons = 0;

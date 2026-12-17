@@ -35,6 +35,11 @@ CREATE TABLE v2.BODACC (BDCCR_ETAT_BODACC varchar(2) NULL, BDCCR_ID_EVNPR int NU
     BDCCR_TYPE_BODACC varchar(5) NULL, BDCCR_DATE_PUBLICITE datetime NULL);
 CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
 CREATE TABLE v2.KBIS_XML (KBIS_LIBELLE_ERREUR varchar(max) NULL, KBIS_IS_LAST bit NOT NULL, KBIS_CATEGORIE_ERREUR varchar(2) NULL);
+CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_HEURE_FIN datetime NULL);
+CREATE TABLE v2.TRANSACTION_BANQUE (TRSCT_ID_DMND int NULL, TRSCT_RESULTAT_TRSCT nvarchar(100) NULL);
+CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNED_ID_EMAIL_ENVOYE int NULL);
+CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_DATE_ENVOI datetime NULL);
+CREATE TABLE v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEEE int NOT NULL, DMEER_DATE_ENVOI datetime NULL, DMEER_IS_A_RENVOYER bit NOT NULL);
 CREATE TABLE v2.MENU_ONGLET (MONGL_NOM varchar(40) NOT NULL PRIMARY KEY);
 CREATE TABLE v2.MENU_SOUSMENU (MSSMNU_NOM varchar(40) NOT NULL PRIMARY KEY);
 CREATE TABLE v2.MENU_ONGLET_SOUSMENU (MOSM_MONGL_NOM varchar(40) NOT NULL, MOSM_MSSMNU_NOM varchar(40) NOT NULL);
@@ -91,7 +96,25 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ID_CTGR, DMND_ETAT_
     (47, 'D47', NULL, 'V', 'REPRIPM', NULL),  -- validee
     (48, 'D48', NULL, 'I', 'ALERTRCS', NULL), -- compte 38, une fois pour ses deux sous-menus
     (49, 'D49', NULL, 'I', 'ALERTJUD', NULL), -- range dans un autre onglet
-    (50, 'D50', NULL, 'Q', 'ALERTRCS', NULL); -- pas interrompue
+    (50, 'D50', NULL, 'Q', 'ALERTRCS', NULL), -- pas interrompue
+    (51, 'D51', NULL, 'N', 'ALERTREG', NULL), -- compte 33, une fois pour ses deux dernieres lignes ; compte 251
+    (52, 'D52', NULL, 'N', 'ALERTMIX', NULL), -- compte 33 : registre et tribunal
+    (53, 'D53', NULL, 'N', 'ALERTREG', NULL), -- compte 33 : finie la veille du quinzieme jour, une minute avant minuit
+    (54, 'D54', NULL, 'N', 'ALERTREG', NULL), -- compte 33 : sa ligne pas encore finie n'efface pas la precedente
+    (55, 'D55', NULL, 'N', 'ALERTREG', NULL), -- finie il y a quinze jours, pas plus
+    (56, 'D56', NULL, 'N', 'ALERTREG', NULL), -- reprise depuis : sa DERNIERE ligne est d'hier
+    (57, 'D57', NULL, 'N', 'ALERTREG', NULL), -- aucune ligne finie
+    (58, 'D58', NULL, 'Q', 'ALERTREG', NULL), -- plus en reclamation
+    (59, 'D59', NULL, 'N', 'ALERTJUD', NULL), -- un traitement du tribunal
+    (60, 'D60', NULL, 'N', 'ALERTNUL', NULL), -- un traitement sans domaine : RIG v2 lit 1, « non defini »
+    (61, 'D61', NULL, 'N', 'ALERTXXX', NULL), -- un traitement absent du catalogue
+    (62, 'D62', NULL, 'W', 'ALERTREG', NULL), -- compte 251, une fois pour ses deux paiements
+    (63, 'D63', NULL, 'I', 'ALERTREG', NULL), -- compte 251
+    (64, 'D64', NULL, 'W', 'ALERTMIX', NULL), -- payee, mais registre ET tribunal : 251 veut le registre seul
+    (65, 'D65', NULL, 'W', 'ALERTNUL', NULL), -- payee, sans domaine
+    (66, 'D66', NULL, 'W', NULL, NULL),       -- payee, sans traitement
+    (67, 'D67', NULL, 'W', 'ALERTREG', NULL), -- paiement refuse
+    (68, 'D68', NULL, 'V', 'ALERTREG', NULL); -- payee, deja validee
 INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_ORIGINE, DMTLCF_NUM_LIAISON_EMETTEUR, DMTLCF_ID_DMND_PJ) VALUES
     (1, 1, 'ARRIVEE', NULL, NULL), (2, 2, 'ARRIVEE', NULL, NULL), (3, 3, 'ARRIVEE', NULL, NULL), (4, 4, 'ARRIVEE', NULL, NULL), (5, 5, 'ARRIVEE', NULL, NULL), (6, 6, 'ARRIVEE', NULL, NULL),
     (7, 7, 'ARRIVEE', NULL, NULL), (10, 10, 'ARRIVEE', NULL, NULL), (11, 11, 'ARRIVEE', NULL, NULL),
@@ -111,7 +134,33 @@ INSERT INTO v2.DEMAT_NOTIF (DMTNTF_ID_DMND) VALUES (40), (41), (42);
 INSERT INTO v2.BRIS_NOTIF (BRSNTF_ID_DMND, BRSNTF_ETAT_TRAITEMENT) VALUES (43, '1'), (44, '2');
 INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ETAT_TRAITMENT) VALUES ('5'), ('8'), ('9'), ('1'), (NULL);   -- compte 63 : les trois premieres
 INSERT INTO v2.RBE_DATA (idDmnd) VALUES (45), (45), (47);
-INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('ALERTRCS', 'Un traitement du registre', 'DLL'), ('ALERTJUD', 'Un traitement du tribunal', 'DLL');
+-- Le domaine est celui de RIG v2 : 2 registre, 4 tribunal, 6 les deux, vide non renseigne. ALERTREG n'est dans aucun menu (alerte 38).
+INSERT INTO soc.Fonction (Code, Libelle, TypeV2, Domaine) VALUES ('ALERTRCS', 'Un traitement du registre', 'DLL', 2), ('ALERTJUD', 'Un traitement du tribunal', 'DLL', 4),
+    ('ALERTREG', 'Un traitement du registre, hors menu', 'DLL', 2), ('ALERTMIX', 'Un traitement du registre et du tribunal', 'DLL', 6), ('ALERTNUL', 'Un traitement sans domaine', 'DLL', NULL);
+INSERT INTO v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND, LRPGN_HEURE_FIN) VALUES
+    (51, DATEADD(day, -40, @j)), (51, DATEADD(day, -40, @j)), (51, DATEADD(day, -60, @j)), (52, DATEADD(day, -40, @j)), (53, DATEADD(minute, -1, CONVERT(datetime, DATEADD(day, -15, @j)))),
+    (54, DATEADD(day, -40, @j)), (54, NULL), (55, DATEADD(day, -15, @j)), (56, DATEADD(day, -40, @j)), (56, DATEADD(day, -1, @j)), (57, NULL),
+    (58, DATEADD(day, -40, @j)), (59, DATEADD(day, -40, @j)), (60, DATEADD(day, -40, @j)), (61, DATEADD(day, -40, @j)), (NULL, DATEADD(day, -40, @j));
+INSERT INTO v2.TRANSACTION_BANQUE (TRSCT_ID_DMND, TRSCT_RESULTAT_TRSCT) VALUES (51, N'00000'), (62, N'00000'), (62, N'00000'), (63, N'00000'), (63, N'00008'), (64, N'00000'), (65, N'00000'),
+    (66, N'00000'), (67, N'00008'), (67, NULL), (68, N'00000'), (NULL, N'00000');
+INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_ID_EMAIL_ENVOYE) VALUES
+    (1, 62, 'E', NULL), (2, 52, 'P', 900), (3, 62, 'G', NULL), (4, 59, 'E', NULL), (5, NULL, 'E', NULL), (6, 60, 'E', NULL), (7, 61, 'E', NULL);
+INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE, DMEEE_ID_DMNED, DMEEE_ERREUR, DMEEE_DATE_ENVOI) VALUES
+    (1, 1, 'boite pleine', NULL), (2, 1, 'adresse inconnue', NULL),   -- compte 252, deux fois : deux envois en erreur de la meme edition
+    (3, 2, 'refuse', '20260110'),        -- compte 252, une fois pour ses deux relances : registre et tribunal, envoi refuse, pas a renvoyer
+    (4, 1, 'refuse', '20260110'),        -- compte 252 : la meme edition, envoi refuse, pas a renvoyer
+    (5, 1, 'boite pleine', NULL),        -- compte 252
+    (10, 1, NULL, NULL),                 -- sans erreur
+    (11, 2, 'boite pleine', NULL),       -- pas envoye, mais l'edition est partie par un autre courriel
+    (12, 1, 'refuse', '20260110'),       -- envoye, jamais relance
+    (13, 1, 'refuse', '20260110'),       -- envoye, a renvoyer
+    (14, 1, 'refuse', '20260110'),       -- envoye, relance deja partie
+    (15, 3, 'boite pleine', NULL),       -- edition pas encore prete
+    (16, 4, 'boite pleine', NULL),       -- un traitement du tribunal
+    (17, 5, 'boite pleine', NULL),       -- une edition sans demande
+    (18, 6, 'boite pleine', NULL),       -- un traitement sans domaine
+    (19, 7, 'boite pleine', NULL);       -- un traitement absent du catalogue
+INSERT INTO v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEEE, DMEER_DATE_ENVOI, DMEER_IS_A_RENVOYER) VALUES (3, NULL, 0), (3, NULL, 0), (4, NULL, 0), (13, NULL, 1), (14, '20260111', 0);
 INSERT INTO v2.MENU_ONGLET (MONGL_NOM) VALUES ('RCS'), ('JUDICIAIRE');
 INSERT INTO v2.MENU_SOUSMENU (MSSMNU_NOM) VALUES ('FORMALITES'), ('SUIVI'), ('AUDIENCES');
 INSERT INTO v2.MENU_ONGLET_SOUSMENU (MOSM_MONGL_NOM, MOSM_MSSMNU_NOM) VALUES ('RCS', 'FORMALITES'), ('RCS', 'SUIVI'), ('JUDICIAIRE', 'AUDIENCES');
