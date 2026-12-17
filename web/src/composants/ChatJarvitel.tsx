@@ -6,7 +6,9 @@
 // l'echange ne s'ouvre par-dessus, part avec chaque message. Un echange = un fil Autowin, garde jusqu'a la fermeture.
 // Les messages se suivent : un message ecrit pendant que Jarvitel repond attend son tour (Autowin refuserait un
 // second tour dans le meme fil). L'echange n'a PAS de champ a lui : chaque message vient de la barre, seule saisie
-// (demande du 14/12/2026, conv-2544).
+// (demande du 14/12/2026, conv-2544). Un echange rouvert depuis « Conversations » (HistoriqueJarvitel.tsx) reprend
+// ses messages et son fil : la barre le continue la ou il s'etait arrete (conv-2655). L'agent ne connait pas Autowin :
+// la fenetre n'en ecrit jamais le nom, et montre le numero de SA conversation, pas celui du fil (conv-2674).
 
 import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
@@ -18,6 +20,8 @@ export interface ReponseChat {
   texte: string | null
   enCours: boolean
   erreur: string | null
+  /** Le numero de la conversation de l'agent (1 pour sa premiere), ou null tant que rien n'est note. */
+  numero: number | null
 }
 
 /** Un message a faire partir, numerote : la barre en envoie un nouveau a chaque Entree. */
@@ -26,12 +30,21 @@ export interface DemandeJarvitel {
   n: number
 }
 
+/** Un echange passe, rouvert depuis la liste des conversations : son fil Autowin et ce que l'agent y a lu. */
+export interface RepriseJarvitel {
+  fil: string
+  numero: number
+  messages: { de: 'agent' | 'jarvitel', texte: string }[]
+}
+
 export interface ProprietesChatJarvitel {
   ecran: EcranOuvert
   /** Le nom de la capture prise par la barre au debut de l'echange (ChatJarvitel.Capturer), ou null. */
   capture: string | null
   /** Le dernier message tape dans la barre ; il part une seule fois. */
   demande: DemandeJarvitel | null
+  /** L'echange passe a continuer, ou rien pour un echange neuf. */
+  reprise?: RepriseJarvitel | undefined
   fermer: () => void
 }
 
@@ -43,7 +56,7 @@ interface Message {
 /** Jarvitel peut travailler plus longtemps que l'attente d'un appel (170 s) : la page relance, au plus autant de fois. */
 const RELANCES_AU_PLUS = 3
 
-function MarqueJarvitel() {
+export function MarqueJarvitel() {
   return (
     <svg className="rig-chat__marque" viewBox="0 0 24 24" aria-hidden="true">
       <path fill="currentColor" d="M2 8a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6h-5.8l-5.9 3 .6-4A6 6 0 0 1 2 14Z" />
@@ -79,11 +92,11 @@ function ReponseJarvitel({ de, texte }: { de: 'jarvitel' | 'erreur' | 'attente';
   )
 }
 
-export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChatJarvitel) {
-  const [messages, setMessages] = useState<Message[]>([])
+export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: ProprietesChatJarvitel) {
+  const [messages, setMessages] = useState<Message[]>(() => reprise?.messages ?? [])
   const [attente, setAttente] = useState(false)
-  const [fil, setFil] = useState<string | null>(null)
-  const filCourant = useRef<string | null>(null)
+  const [numero, setNumero] = useState<number | null>(reprise?.numero ?? null)
+  const filCourant = useRef<string | null>(reprise?.fil ?? null)
   const aEnvoyer = useRef<string[]>([])
   const occupe = useRef(false)
   const monte = useRef(true)
@@ -97,20 +110,21 @@ export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChat
 
   const ajouter = (m: Message) => { if (monte.current) setMessages(l => [...l, m]) }
 
+  const suivre = (r: ReponseChat) => {
+    if (r.fil) filCourant.current = r.fil
+    if (r.numero && monte.current) setNumero(r.numero)
+  }
+
   const repondre = async (texte: string): Promise<void> => {
     let r = await appeler<ReponseChat>('ChatJarvitel.Envoyer',
       { fil: filCourant.current, texte, ecran: ecran.nom, codeEcran: ecran.code, capture })
+    suivre(r)
     for (let i = 0; r.enCours && r.fil && i < RELANCES_AU_PLUS && monte.current; i++) {
-      filCourant.current = r.fil
-      if (monte.current) setFil(r.fil)
       r = await appeler<ReponseChat>('ChatJarvitel.Attendre', r.fil)
-    }
-    if (r.fil) {
-      filCourant.current = r.fil
-      if (monte.current) setFil(r.fil)
+      suivre(r)
     }
     if (r.texte) ajouter({ de: 'jarvitel', texte: r.texte })
-    else if (r.enCours) ajouter({ de: 'erreur', texte: 'Jarvitel travaille encore. Sa réponse arrivera dans Autowin.' })
+    else if (r.enCours) ajouter({ de: 'erreur', texte: 'Jarvitel travaille encore. Réécrivez-lui dans quelques minutes.' })
     else ajouter({ de: 'erreur', texte: r.erreur ?? 'Jarvitel n’a pas répondu.' })
   }
 
@@ -154,10 +168,7 @@ export function ChatJarvitel({ ecran, capture, demande, fermer }: ProprietesChat
     <>
       <div className="rig-chat__tete">
         <strong className="rig-chat__titre"><MarqueJarvitel />Jarvitel</strong>
-        <span className="rig-chat__fil">
-          <span className="rig-kicker">Autowin</span>
-          {fil && <span title="Le fil d’Autowin de cet échange">{fil}</span>}
-        </span>
+        {numero && <span className="rig-chat__fil"><span className="rig-kicker">Conversation</span> n° {numero}</span>}
         <button type="button" className="rig-chat__fermer" onClick={fermer}>Fermer</button>
       </div>
       <div ref={liste} className="rig-chat__liste" role="log" aria-label="Échange avec Jarvitel">

@@ -13,14 +13,18 @@
 // l'echange est ouvert, une phrase de la barre le continue. Echap et « Fermer » le referment. Le drapeau de l'accueil
 // et Ctrl Maj D gardent le formulaire direct (SignalementDefaut.tsx). Un appui sur la barre HORS du champ et des
 // boutons deplace la fenetre, comme sur la barre des onglets (BarreRig.tsx).
+// Juste avant « Carnet », « Conversations » (demande du 16/12/2026, conv-2655) deplie, au meme endroit que l'echange,
+// la liste de tous les echanges passes avec Jarvitel (HistoriqueJarvitel.tsx) : un clic en rouvre un, que la barre continue.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { arreter, type GesteIle } from '../accueil/types'
 import { appeler } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
 import type { GestePlan } from '../plan/types'
 import { BoutonsFenetre } from './BoutonsFenetre'
-import { ChatJarvitel, type DemandeJarvitel } from './ChatJarvitel'
+import { ChatJarvitel, type DemandeJarvitel, type RepriseJarvitel } from './ChatJarvitel'
+import { HistoriqueJarvitel, type EchangeJarvitel } from './HistoriqueJarvitel'
 import { PHRASE_AU_PLUS, type EcranOuvert } from './SignalementDefaut'
 
 export interface ProprietesBarreJarvitel {
@@ -38,6 +42,8 @@ interface Echange {
   capture: string | null
   /** Un echange ferme puis rouvert est un echange neuf : un autre fil Autowin. */
   numero: number
+  /** Un echange passe, rouvert depuis « Conversations » : la barre le continue dans son fil. */
+  reprise?: RepriseJarvitel
 }
 
 /** Capture l'ecran avant que l'echange ne le couvre ; sans capture, le message part quand meme. */
@@ -50,11 +56,12 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
   const [saisie, setSaisie] = useState('')
   const [echange, setEchange] = useState<Echange | null>(null)
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
+  const [historique, setHistorique] = useState(false)
   const [carnet, setCarnet] = useState(false)
   const numero = useRef(0)
   const ouverture = useRef(false)
 
-  // Le carnet n'existe que sur un poste d'Amitel : la ou Autowin est installe.
+  // Le carnet et les conversations n'existent que sur un poste d'Amitel : la ou Autowin est installe.
   useEffect(() => {
     let vivant = true
     appeler<boolean>('CarnetJarvitel.Disponible').then(oui => { if (vivant) setCarnet(oui === true) }, () => {})
@@ -64,15 +71,30 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
     if (ouverture.current) return
     ouverture.current = true
     try {
+      // La capture montre l'ecran, pas la liste des conversations : celle-ci se referme d'abord.
+      if (historique) flushSync(() => setHistorique(false))
       const capture = await capturer()
       setEchange({ ecran, capture, numero: ++numero.current })
       setDemande({ texte: premier, n: numero.current * 1000 })
     } finally { ouverture.current = false }
   }
-  const fermer = useCallback(() => { setEchange(null); setDemande(null) }, [])
+  const fermer = useCallback(() => { setEchange(null); setDemande(null); setHistorique(false) }, [])
 
-  // Echap ferme l'echange seul : l'ecran ou l'affaire dessous restent ouverts.
-  const ouvert = echange !== null
+  const basculerHistorique = () => {
+    const montrer = !historique
+    setEchange(null)
+    setDemande(null)
+    setHistorique(montrer)
+  }
+  const reprendre = (e: EchangeJarvitel) => {
+    setHistorique(false)
+    setDemande(null)
+    setEchange({ ecran, capture: null, numero: ++numero.current,
+                 reprise: { fil: e.fil, numero: e.numero, messages: e.messages.map(({ de, texte }) => ({ de, texte })) } })
+  }
+
+  // Echap ferme l'echange ou la liste seuls : l'ecran ou l'affaire dessous restent ouverts.
+  const ouvert = echange !== null || historique
   useEffect(() => (ouvert ? ecouterEchapDabord(fermer) : undefined), [ouvert, fermer])
 
   const envoyer = (e: FormEvent) => {
@@ -102,10 +124,27 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
         </form>
         {echange && (
           <section className="rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
-            <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande} fermer={fermer} />
+            <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande}
+                          reprise={echange.reprise} fermer={fermer} />
+          </section>
+        )}
+        {historique && !echange && (
+          <section className="rig-jarvitel__panneau" role="dialog" aria-label="Conversations avec Jarvitel">
+            <HistoriqueJarvitel ouvrir={reprendre} fermer={fermer} />
           </section>
         )}
       </div>
+      {carnet && (
+        <button type="button" className="rig-jarvitel__conversations" onMouseDown={arreter}
+                aria-label="Conversations" aria-pressed={historique} title="Toutes vos conversations avec Jarvitel"
+                onClick={basculerHistorique}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+               strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2zM5 6h6M5 8.2h4" />
+          </svg>
+          <span>Conversations</span>
+        </button>
+      )}
       {carnet && (
         <button type="button" className="rig-jarvitel__carnet" onMouseDown={arreter}
                 title="Carnet Jarvitel : ce qui a été demandé, ce qui a changé, et l’annuler"

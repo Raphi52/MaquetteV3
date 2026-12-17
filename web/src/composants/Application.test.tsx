@@ -329,7 +329,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     const pont = installerFauxPont({
       'EcranAide.AOuvrirAuDemarrage': () => null,
       'ChatJarvitel.Capturer': () => 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
-      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null }),
+      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null, numero: 1 }),
     })
     const affaire = dossier()
     const { geste } = rendre(vueApplication({ barre: true, dossier: affaire }))
