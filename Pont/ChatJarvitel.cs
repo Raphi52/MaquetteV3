@@ -20,8 +20,9 @@ public sealed record DemandeChat(string? Fil, string Texte, string Ecran, string
 /// <param name="Fil">Le fil Autowin de l'echange, a renvoyer avec le message suivant.</param>
 /// <param name="Texte">La reponse de Jarvitel ; null tant qu'elle n'est pas arrivee ou si elle a echoue.</param>
 /// <param name="EnCours">Vrai quand Jarvitel travaille encore : la page rappelle <see cref="ChatJarvitel.Attendre"/>.</param>
-/// <param name="Erreur">Pourquoi Jarvitel n'a pas repondu, dit pour l'agent ; null sinon.</param>
-public sealed record ReponseChat(string? Fil, string? Texte, bool EnCours, string? Erreur);
+/// <param name="Erreur">Pourquoi Jarvitel n'a pas repondu, dit pour l'agent (sans nommer Autowin, qu'il ne connait pas) ; null sinon.</param>
+/// <param name="Numero">Le numero de la conversation de l'agent (Pont/HistoriqueJarvitel.cs), que la fenetre montre ; null si rien n'a ete note.</param>
+public sealed record ReponseChat(string? Fil, string? Texte, bool EnCours, string? Erreur, int? Numero = null);
 
 /// <summary>
 /// LE CHATBOT JARVITEL (demande du 14/12/2026, conv-2487) : la barre Jarvitel (web/src/composants/BarreJarvitel.tsx)
@@ -37,6 +38,8 @@ public sealed record ReponseChat(string? Fil, string? Texte, bool EnCours, strin
 /// protocole ni l'attente de fin de tour : le client sait deja reconnaitre un tour fini, arrete, en echec ou une
 /// question posee, et reprendre l'attente apres un redemarrage d'Autowin. Chaque echange de la barre est UN fil
 /// Autowin, visible dans l'app (« Jarvitel · ... »).
+///
+/// Chaque echange est aussi note pour l'agent, tel qu'il l'a lu (Pont/HistoriqueJarvitel.cs, bouton « Conversations »).
 ///
 /// Ou est Autowin : RIGV3_AUTOWIN (le dossier du depot d'Autowin), sinon D:\AutoWinOS, son emplacement sur les
 /// postes d'Amitel. Sans Autowin lance, la barre le dit et rien n'est perdu de ce que l'agent a ecrit.
@@ -112,10 +115,14 @@ public static class ChatJarvitel
         // La capture s'affiche dans le fil Autowin, jointe au PREMIER message : c'est la meme pour tout l'echange.
         if (demande.Fil is null && capture is not null && ClientJointUneImage()) arguments.AddRange(["--image", capture]);
         arguments.AddRange(["--attendre", "--delai", AttenteS.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        var envoye = DateTimeOffset.Now;
         var (reponse, sortie) = await Client(arguments, demande.Fil);
         if (reponse.Fil is { } fil)
+        {
             Derniers[fil] = new MessageDuChat(fil, DateTimeOffset.Now, demande.Ecran, demande.CodeEcran, contexte.Agent,
                                               contexte.Greffe, texte, capture);
+            reponse = reponse with { Numero = Garder(fil, demande.Ecran, new MessageEchange("agent", texte, envoye), reponse) };
+        }
         Consigner(reponse, sortie);
         return reponse;
     }
@@ -126,8 +133,23 @@ public static class ChatJarvitel
     {
         if (!NomDeFil.IsMatch(fil ?? string.Empty)) throw new ArgumentException("Fil Autowin illisible.", nameof(fil));
         var (reponse, sortie) = await Client(["--fil", fil!, "--attendre", "--delai", AttenteS.ToString(System.Globalization.CultureInfo.InvariantCulture)], fil);
+        reponse = reponse with { Numero = Garder(fil!, null, null, reponse) };
         Consigner(reponse, sortie);
         return reponse;
+    }
+
+    /// <summary>
+    /// Note l'echange dans les conversations de l'agent (Pont/HistoriqueJarvitel.cs) : sa phrase, et la reponse qu'il a lue.
+    /// Une erreur ou une attente ne s'y note pas : elle ne fait pas partie de la conversation. Rend le numero de la conversation.
+    /// </summary>
+    private static int? Garder(string fil, string? ecran, MessageEchange? phrase, ReponseChat reponse)
+    {
+        var messages = new List<MessageEchange>(2);
+        if (phrase is not null) messages.Add(phrase);
+        if (reponse.Texte is { Length: > 0 } texte) messages.Add(new MessageEchange("jarvitel", texte, DateTimeOffset.Now));
+        try { return HistoriqueJarvitel.Noter(fil, ecran, messages); }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException)
+        { return null; /* La reponse arrive quand meme a l'agent ; un fichier illisible est dit par la liste « Conversations » (Lister). */ }
     }
 
     /// <summary>
@@ -177,7 +199,7 @@ public static class ChatJarvitel
     {
         var client = CheminDuClient();
         if (!File.Exists(client))
-            return (new ReponseChat(fil, null, false, $"Jarvitel ne trouve pas Autowin sur ce poste ({DossierAutowin()})."), string.Empty);
+            return (new ReponseChat(fil, null, false, "Jarvitel n'est pas installé sur ce poste."), string.Empty);
         var info = new ProcessStartInfo("node")
         {
             RedirectStandardOutput = true,
@@ -195,7 +217,7 @@ public static class ChatJarvitel
         try { processus = Process.Start(info) ?? throw new Win32Exception("node n'a pas démarré."); }
         catch (Win32Exception)
         {
-            return (new ReponseChat(fil, null, false, "Jarvitel a besoin de Node.js sur ce poste pour joindre Autowin."), string.Empty);
+            return (new ReponseChat(fil, null, false, "Jarvitel a besoin de Node.js sur ce poste pour répondre."), string.Empty);
         }
         using (processus)
         {
@@ -223,11 +245,11 @@ public static class ChatJarvitel
         {
             CodeOk or CodeQuestionPosee => new ReponseChat(filVu, Extraire(sortie), false, null),
             CodeDelaiDepasse => new ReponseChat(filVu, null, true, null),
-            CodeAbsent or CodeJetonRefuse => new ReponseChat(filVu, null, false, "Autowin n'est pas lancé sur ce poste : Jarvitel ne peut pas répondre pour l'instant."),
+            CodeAbsent or CodeJetonRefuse => new ReponseChat(filVu, null, false, "Jarvitel n'est pas lancé sur ce poste : il ne peut pas répondre pour l'instant."),
             CodeFilOccupe => new ReponseChat(filVu, null, false, "Jarvitel répond encore à votre message précédent. Réessayez dans un instant."),
-            CodeTourArrete => new ReponseChat(filVu, null, false, "La réponse de Jarvitel a été interrompue dans Autowin."),
-            CodeNonDemarre or CodeTourEchoue => new ReponseChat(filVu, null, false, "Jarvitel n'a pas pu répondre. Réessayez ; le détail est dans Autowin."),
-            _ => new ReponseChat(filVu, null, false, "Jarvitel n'a pas pu joindre Autowin (code " + code + ")."),
+            CodeTourArrete => new ReponseChat(filVu, null, false, "La réponse de Jarvitel a été interrompue. Réessayez."),
+            CodeNonDemarre or CodeTourEchoue => new ReponseChat(filVu, null, false, "Jarvitel n'a pas pu répondre. Réessayez."),
+            _ => new ReponseChat(filVu, null, false, "Jarvitel est injoignable pour l'instant (code " + code + ")."),
         };
     }
 

@@ -5,7 +5,8 @@
    connexion RDP cache le haut-centre de l'ecran ; le debut du texte reste
    visible a gauche, l'envoi a droite (demande du 14/12/2026). Le champ est
    la seule saisie : ni bouton « Jarvitel », ni champ dans l'echange (conv-2544).
-   Apres le champ, « Carnet » (poste d'Amitel seulement), puis, au bout de
+   Apres le champ, « Conversations » et « Carnet » (poste d'Amitel
+   seulement ; « Conversations » : conv-2655), puis, au bout de
    la ligne, la roue « Parametres » et les boutons de la fenetre
    (BoutonsFenetre.tsx, remontes de la barre des onglets le 14/12/2026) :
    Fermer touche le bord droit, comme sous Windows. Les 8 px du bord gauche
@@ -83,8 +84,11 @@
 
 .rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
-/* « Carnet », juste apres le champ et avant la roue, sur un poste d'Amitel seulement
-   (Pont/CarnetJarvitel.cs) : ouvre le carnet Jarvitel dans sa fenetre. Meme hauteur que le champ. */
+/* « Conversations » puis « Carnet », juste apres le champ et avant la roue, sur un poste
+   d'Amitel seulement. « Conversations » deplie la liste des echanges passes avec
+   Jarvitel (HistoriqueJarvitel.tsx) ; « Carnet » ouvre le carnet Jarvitel dans sa
+   fenetre (Pont/CarnetJarvitel.cs). Meme hauteur que le champ. */
+.rig-jarvitel__conversations,
 .rig-jarvitel__carnet {
   flex: 0 0 auto;
   height: 28px;
@@ -97,8 +101,20 @@
   font: 13px / 1 var(--rig-font);
   cursor: pointer;
 }
+.rig-jarvitel__conversations:hover,
 .rig-jarvitel__carnet:hover { color: var(--rig-texte); border-color: var(--rig-focus); }
+.rig-jarvitel__conversations:focus-visible,
 .rig-jarvitel__carnet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+/* Liste ouverte : le bouton reste marque, comme un onglet choisi. */
+.rig-jarvitel__conversations[aria-pressed="true"] { color: var(--rig-texte); border-color: var(--rig-focus); }
+/* L'icone ne remplace le mot que dans une fenetre etroite, ou le champ manquerait de place. */
+.rig-jarvitel__conversations { display: inline-flex; align-items: center; }
+.rig-jarvitel__conversations svg { display: none; width: 15px; height: 15px; }
+@media (max-width: 640px) {
+  .rig-jarvitel__conversations { padding-inline: 8px; }
+  .rig-jarvitel__conversations svg { display: block; }
+  .rig-jarvitel__conversations span { display: none; }
+}
 
 /* A 320 px avec « Carnet », les commandes de fenetre laissaient 26 px
    pour le champ entier : la fleche d'envoi debordait sur « Carnet ». */
@@ -222,6 +238,46 @@
   border-right-color: var(--rig-accent);
   border-radius: 50%;
 }
+
+/* La liste des conversations (HistoriqueJarvitel.tsx) : meme colonne que l'echange,
+   une ligne par echange, la phrase de l'agent puis l'ecran, la date et le nombre de messages. */
+.rig-conversations {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 8px 10px 12px;
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rig-conversations__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rig-conversations__echange {
+  display: grid; gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--rig-texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rig-conversations__echange:hover { background: var(--rig-fond-2); }
+.rig-conversations__echange:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+.rig-conversations__phrase {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.rig-conversations__meta {
+  display: flex; flex-wrap: wrap; gap: 4px 12px;
+  font-size: var(--rig-fs-dense);
+  color: var(--rig-texte-3);
+}
+.rig-conversations__vide { margin: 0; padding: 14px 12px; color: var(--rig-texte-2); }
 
 @container (max-width: 480px) {
   .rig-chat__liste { padding: var(--rig-esp-3); }

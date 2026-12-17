@@ -273,33 +273,9 @@ public static class CarnetJarvitel
 
     // --- Le fichier du carnet : verrou entre les deux fenetres (barre et carnet), ecriture par remplacement. ---
 
-    private static T Modifier<T>(Func<List<DemandeCarnet>, T> changement)
-    {
-        Directory.CreateDirectory(AccueilEtat.DossierReglages);
-        using var verrou = Verrouiller();
-        var liste = LireFichier();
-        var resultat = changement(liste);
-        var provisoire = Chemin + ".ecriture";
-        File.WriteAllText(provisoire, JsonSerializer.Serialize(liste, Options), new UTF8Encoding(false));
-        File.Move(provisoire, Chemin, overwrite: true);
-        return resultat;
-    }
+    private static T Modifier<T>(Func<List<DemandeCarnet>, T> changement) => FichierPartage.Modifier(Chemin, Options, changement);
 
-    private static List<DemandeCarnet> LireFichier()
-    {
-        if (!File.Exists(Chemin)) return [];
-        return JsonSerializer.Deserialize<List<DemandeCarnet>>(File.ReadAllText(Chemin, Encoding.UTF8), Options) ?? [];
-    }
-
-    private static FileStream Verrouiller()
-    {
-        var chemin = Chemin + ".verrou";
-        for (var essai = 0; ; essai++)
-        {
-            try { return new FileStream(chemin, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-            catch (IOException) when (essai < 40) { Thread.Sleep(50); }
-        }
-    }
+    private static List<DemandeCarnet> LireFichier() => FichierPartage.Lire<DemandeCarnet>(Chemin, Options);
 
     /// <summary>Applique un changement a la demande d'un fil si elle est dans l'etat attendu ; rend sinon pourquoi non.</summary>
     private static string? Changer(List<DemandeCarnet> liste, string fil, EtatDemande attendu, Func<DemandeCarnet, DemandeCarnet> changement)

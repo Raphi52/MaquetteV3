@@ -38,8 +38,10 @@ internal static class Programme
         var long_ = ChatJarvitel.Lire(6, "", "Fil conv-9 créé.\nDélai de 170 s dépassé", null);
         Exiger(long_ is { Fil: "conv-9", Texte: null, EnCours: true, Erreur: null }, "code 6 : la page reprend l'attente du même fil");
         Exiger(ChatJarvitel.Lire(6, "", "", "conv-5").Fil == "conv-5", "un fil connu reste celui de l'échange");
-        Exiger(ChatJarvitel.Lire(3, "", "Autowin n'est pas lancé", null).Erreur?.Contains("Autowin n'est pas lancé sur ce poste") == true,
+        Exiger(ChatJarvitel.Lire(3, "", "Autowin n'est pas lancé", null).Erreur?.Contains("Jarvitel n'est pas lancé sur ce poste") == true,
                "code 3 : Autowin absent, dit à l'agent");
+        Exiger(Enumerable.Range(1, 20).All(code => ChatJarvitel.Lire(code, "", "", null).Erreur?.Contains("Autowin", StringComparison.OrdinalIgnoreCase) != true),
+               "aucun échec ne nomme Autowin à l'agent (conv-2674)");
         Exiger(ChatJarvitel.Lire(5, "", "", "conv-5").Erreur?.Contains("répond encore") == true, "code 5 : fil occupé");
         Exiger(ChatJarvitel.Lire(8, "", "", "conv-5").Erreur?.Contains("n'a pas pu répondre") == true, "code 8 : tour en échec");
         Exiger(ChatJarvitel.Lire(10, "Il me faut le numéro du dossier.\n\nQuestion : Lequel ?", "", "conv-5").Texte?.Contains("Lequel ?") == true,
@@ -119,6 +121,17 @@ internal static class Programme
             args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
             Exiger(suite.Fil == "conv-77" && args.Take(2).SequenceEqual(["--fil", "conv-77"]), "le message suivant reste dans le même fil");
 
+            // Les conversations de l'agent (Pont/HistoriqueJarvitel.cs, conv-2655) : ce qu'il a écrit et lu, rien d'autre.
+            var echange = HistoriqueJarvitel.Lister().Single(e => e.Fil == "conv-77");
+            Exiger(echange.Ecran == "Accueil" && echange.Messages.Select(m => (m.De, m.Texte)).SequenceEqual(
+                       [("agent", "C'est quoi le XAFF ?"), ("jarvitel", "Le XAFF, c’est « Correction d’instance »."),
+                        ("agent", "Et le MJUD ?"), ("jarvitel", "Le XAFF, c’est « Correction d’instance ».")]),
+                   "l'échange est gardé tel que l'agent l'a lu : sa phrase, puis la réponse sans le cadre ni le compte rendu");
+            Exiger(echange.Debut == echange.Messages[0].Instant && echange.Dernier == echange.Messages[^1].Instant,
+                   "l'échange porte son début et son dernier message");
+            Exiger(r.Numero == 1 && suite.Numero == 1 && echange.Numero == 1,
+                   "la première conversation de l'agent est la n° 1, et la suite du même échange garde ce numéro");
+
             // La capture JOINTE (16/12/2026, conv-2626) : elle s'affiche dans le fil Autowin, au lieu d'un chemin à ouvrir.
             File.AppendAllText(Path.Combine(faux, "scripts", "autowin-client.mjs"), "// connait '--image'\n");
             await ChatJarvitel.Envoyer(new DemandeChat(null, "Regarde", "Accueil", null, nom));
@@ -140,9 +153,55 @@ internal static class Programme
             Exiger((await ChatJarvitel.Envoyer(new DemandeChat(null, new string('a', 1001), "Accueil", null, null))).Erreur?.Contains("1000") == true,
                    "un message trop long ne part pas");
 
+            // Une réponse longue : la phrase est notée à l'envoi, la réponse quand Attendre la reçoit ; une erreur n'est pas notée.
+            File.WriteAllText(Path.Combine(faux, "scripts", "autowin-client.mjs"), """
+                const a = process.argv.slice(2)
+                if (a.includes('--message')) { process.stderr.write('Fil conv-88 créé.\n'); process.exit(6) }
+                process.stdout.write('[RIG]\nPris en charge.\n[/RIG]\n')
+                """);
+            var longue = await ChatJarvitel.Envoyer(new DemandeChat(null, "L'export plante", "Factures", null, null));
+            Exiger(longue is { Fil: "conv-88", EnCours: true, Numero: > 1 }, "réponse longue : le fil et le numéro sont rendus, la page attendra");
+            Exiger(HistoriqueJarvitel.Lister().Single(e => e.Fil == "conv-88").Messages.Select(m => m.De).SequenceEqual(["agent"]),
+                   "la phrase est gardée avant même la réponse");
+            Exiger((await ChatJarvitel.Attendre("conv-88")).Numero == longue.Numero, "la réponse tardive garde le numéro de sa conversation");
+            var apres = HistoriqueJarvitel.Lister();
+            Exiger(apres[0].Fil == "conv-88" && apres[0].Ecran == "Factures" &&
+                   apres[0].Messages.Select(m => (m.De, m.Texte)).SequenceEqual([("agent", "L'export plante"), ("jarvitel", "Pris en charge.")]),
+                   "la réponse reçue par Attendre rejoint son échange, le plus récent en tête de liste");
+
             Environment.SetEnvironmentVariable("RIGV3_AUTOWIN", Path.Combine(faux, "absent"));
-            Exiger((await ChatJarvitel.Envoyer(new DemandeChat(null, "Bonjour", "Accueil", null, null))).Erreur?.Contains("ne trouve pas Autowin") == true,
+            var avantAbsent = HistoriqueJarvitel.Lister().Length;
+            Exiger((await ChatJarvitel.Envoyer(new DemandeChat(null, "Bonjour", "Accueil", null, null))).Erreur == "Jarvitel n'est pas installé sur ce poste.",
                    "sans Autowin sur le poste, la barre le dit");
+            Exiger(HistoriqueJarvitel.Lister().Length == avantAbsent, "un message qui n'a ouvert aucun fil n'entre pas aux conversations");
+
+            // Au-delà du plafond, les plus anciens échanges sortent ; les plus récents restent.
+            for (var n = 0; n <= HistoriqueJarvitel.EchangesAuPlus; n++)
+                HistoriqueJarvitel.Noter("conv-5" + n.ToString("D4"), "Accueil",
+                                         [new MessageEchange("agent", "n° " + n, DateTimeOffset.Now.AddDays(1).AddMinutes(n))]);
+            var plafond = HistoriqueJarvitel.Lister();
+            Exiger(plafond.Length == HistoriqueJarvitel.EchangesAuPlus && plafond[0].Fil == "conv-50200" && plafond.All(e => e.Fil != "conv-77"),
+                   $"au plus {HistoriqueJarvitel.EchangesAuPlus} échanges, les plus anciens sortent");
+            Exiger(plafond.Select(e => e.Numero).Distinct().Count() == plafond.Length && plafond[0].Numero == plafond.Max(e => e.Numero) &&
+                   plafond[0].Numero > HistoriqueJarvitel.EchangesAuPlus,
+                   "au-delà du plafond, les numéros continuent et aucun ne se répète");
+
+            // Un fichier d'avant les numéros (16/12/2026) : le plus ancien échange devient le n° 1, et la suite les garde.
+            File.WriteAllText(HistoriqueJarvitel.Chemin, """
+                [{"fil":"conv-902","ecran":"Accueil","debut":"2026-12-15T09:00:00+01:00","dernier":"2026-12-15T09:01:00+01:00","messages":[]},
+                 {"fil":"conv-901","ecran":"Accueil","debut":"2026-12-14T09:00:00+01:00","dernier":"2026-12-16T09:01:00+01:00","messages":[]}]
+                """);
+            Exiger(HistoriqueJarvitel.Lister().Select(e => (e.Fil, e.Numero)).SequenceEqual([("conv-901", 1), ("conv-902", 2)]),
+                   "un fichier sans numéros : numérotés du plus ancien au plus récent");
+            Exiger(HistoriqueJarvitel.Noter("conv-903", "Accueil", [new MessageEchange("agent", "Bonjour", DateTimeOffset.Now)]) == 3 &&
+                   HistoriqueJarvitel.Noter("conv-902", null, [new MessageEchange("agent", "Encore", DateTimeOffset.Now)]) == 2 &&
+                   HistoriqueJarvitel.Noter("conv-902", null, []) is null,
+                   "le nouvel échange prend le numéro suivant, l'ancien garde le sien");
+            File.WriteAllText(HistoriqueJarvitel.Chemin, "{ pas du json");
+            var illisible = false;
+            try { HistoriqueJarvitel.Lister(); } catch (System.Text.Json.JsonException) { illisible = true; }
+            Exiger(illisible, "un fichier illisible est signalé, pas rendu comme une liste vide");
+            File.Delete(HistoriqueJarvitel.Chemin);
         }
         finally
         {
