@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranEncaissements, type VueEncaissement } from './EcranEncaissements'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone } from '../test/zones'
@@ -15,7 +15,7 @@ function ouvrir() {
 }
 // La synthese de la tete de liste : choisies, ventile sur encaisse, reste.
 const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent!.trim()
-const identifiants = (c: HTMLElement) => [...c.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')!.textContent)
+const identifiants = (c: HTMLElement) => [...c.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td:not(.rig-lm-cellule-case)')!.textContent)
 
 describe('EcranEncaissements', () => {
   it('affiche la saisie, la date du pont et une ventilation complete', async () => {
@@ -26,9 +26,9 @@ describe('EcranEncaissements', () => {
     expect(compte(container)).toBe('2 choisie(s) sur 4 · 357,57 € ventile(s) sur 357,57 € · solde nul')
     expect(container.querySelectorAll('tbody tr.rig-ligne--valide')).toHaveLength(2)
     // Client en gras et abrege, montant avec sa mini-barre, ventile en point vert.
-    expect([...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')].map((td) => td.textContent))
+    expect([...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
       .toEqual(['V-2026-8801', 'SELARL LEROY & ASSOCIESLEROY', '2026B00811 — Immatriculation', '194,85 €', '194,85 / 812,40', 'oui'])
-    expect(container.querySelectorAll('tbody tr')[2]!.querySelectorAll('td')[5]!.textContent).toBe('')
+    expect(container.querySelectorAll('tbody tr')[2]!.querySelectorAll('td:not(.rig-lm-cellule-case)')[5]!.textContent).toBe('')
     expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('4 ventilations affichees')
     expect(screen.getByText('Encaissement entierement ventile').className).toBe('rig-etat rig-etat--ok')
     expect(screen.getByText(/Encaissement repris : E-2026-0447/)).toBeTruthy()
@@ -107,7 +107,7 @@ describe('EcranEncaissements ouvert depuis une affaire', () => {
     const { container } = rendre(contexteDossier({ numero: '2019B00233', nom: 'SCI DU MOULIN' }))
     expect((screen.getByLabelText('N de dossier') as HTMLInputElement).value).toBe('2019B00233')
     const cochees = container.querySelectorAll('tbody tr.rig-ligne--valide')
-    expect([...cochees].map((tr) => tr.querySelector('td')!.textContent)).toEqual(['V-2026-8802'])
+    expect([...cochees].map((tr) => tr.querySelector('td:not(.rig-lm-cellule-case)')!.textContent)).toEqual(['V-2026-8802'])
   })
 
   it('une affaire sans ventilation n\'en coche aucune ; sans affaire, les deux d\'avant', () => {
@@ -167,5 +167,42 @@ describe('EcranEncaissements : provenance de l encaissement', () => {
     render(<EcranEncaissements />)
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(screen.queryByText('SELARL LEROY & ASSOCIES')).toBeNull()
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranEncaissements — sélection multiple', () => {
+  it('la case coche pour copier sans ventiler ; « Tout cocher » ; le filtre resserre la selection', async () => {
+    const { container } = ouvrir()
+    await screen.findByDisplayValue('2026-09-09')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la ventilation V-2026-8803' }))
+    // La case ne touche pas a la ventilation : toujours deux lignes ventilees.
+    expect(container.querySelectorAll('tbody tr.rig-ligne--valide')).toHaveLength(2)
+    expect(barreSelection().textContent).toContain('1sélectionnée')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(4)
+    expect(container.querySelectorAll('tbody tr.rig-ligne--valide.rig-lm-cochee')).toHaveLength(2)
+    const texte = (await copierLaSelection()).split('\r\n')
+    expect(texte[0]).toBe('N identifiant\tClient\tAbrege\tAffaire\tMontant\tSolde affaire\tSolde client\tVentile')
+    expect(texte[1]).toBe('V-2026-8801\tSELARL LEROY & ASSOCIES\tLEROY\t2026B00811 — Immatriculation\t194,85\t194,85\t812,40\toui')
+    expect(texte).toHaveLength(5)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une ventilation…' }), { target: { value: '8804' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

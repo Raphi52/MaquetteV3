@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranOuvertureDossier, valeurCapital, type LigneDossierOuvert, type ResultatOuverture, type VueOuverture } from './EcranOuvertureDossier'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone } from '../test/zones'
@@ -120,7 +120,7 @@ describe('EcranOuvertureDossier et la base du greffe', () => {
     await screen.findByText('ALPHA BASE SARL')
     expect(exemple()).toBeNull()
     expect(synthese()).toBe('1 dossier(s)')
-    const cellules = [...document.querySelectorAll('tbody tr td')]
+    const cellules = [...document.querySelectorAll('tbody tr td:not(.rig-lm-cellule-case)')]
     expect(cellules[2]!.textContent).toBe('')
     expect(cellules[4]!.textContent).toBe('')
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir le dossier/ }))
@@ -132,5 +132,40 @@ describe('EcranOuvertureDossier et la base du greffe', () => {
     installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: [ouvert], mode: 'demo', message: null }) })
     render(<EcranOuvertureDossier />)
     await waitFor(() => expect(exemple()?.textContent).toBe('exemple'))
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranOuvertureDossier — sélection multiple', () => {
+  it('« Tout cocher » sur les dossiers ouverts ; Copier ; le filtre resserre la selection', async () => {
+    const autre: LigneDossierOuvert = { ...ouvert, numero: '2026B00002', siren: '512345679', denomination: 'SOCIETE Y', capital: '', monnaie: 'EUR' }
+    installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: [ouvert, autre] }) })
+    const { container } = render(<EcranOuvertureDossier />)
+    await screen.findByText('SOCIETE Y')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      'Dossier\tSIREN\tDenomination\tForme\tOrigine\tImmatriculation\tCapital\tMonnaie',
+      '2026B00001\t512345678\tSOCIETE Z\tSAS\tGuichet unique (INPI)\t09/09/2026\t1 000\tEUR',
+      '2026B00002\t512345679\tSOCIETE Y\tSAS\tGuichet unique (INPI)\t09/09/2026\t\tEUR',
+    ])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un dossier…' }), { target: { value: 'societe y' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

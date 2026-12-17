@@ -14,7 +14,10 @@
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import type { ContexteDossierVue } from '../plan/types'
-import { CelluleIdentite, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, teinteStatut } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, actionsExportCopie, normaliser,
+  teinteStatut, useSelectionListe,
+} from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 
 export interface LigneVerrou {
@@ -52,6 +55,9 @@ export function societeEtObjet(nom: string): { societe: string; objet: string } 
   return tiret < 0 ? { societe: nom, objet: '' } : { societe: nom.slice(tiret + 3), objet: nom.slice(0, tiret) }
 }
 
+/** Les colonnes du tableau : case, Dossier, Etat, Detenu par, Depuis. */
+const NbColonnes = 5
+
 export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranVerrous) {
   const [utilisateur, setUtilisateur] = useState('R. VILAIN')
   const [moiCompris, setMoiCompris] = useState(false)
@@ -78,8 +84,13 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
   // « Aller a un dossier… » (Ctrl K) : filtre la liste AFFICHEE, sans redemander au pont.
   const [rapide, setRapide] = useState('')
   const cherche = normaliser(rapide.trim())
-  const affiches = cherche === '' ? verrouilles
-    : verrouilles.filter((v) => normaliser(`${v.dossier} ${v.nom} ${v.utilisateur}`).includes(cherche))
+  // Cle par rang dans la liste lue (un dossier peut porter plusieurs demandes) : stable quand le filtre rapide change.
+  const verrouillesAvecCle = verrouilles.map((v, i) => ({ v, cle: `${i}:${v.dossier}` }))
+  const affichesAvecCle = cherche === '' ? verrouillesAvecCle
+    : verrouillesAvecCle.filter(({ v }) => normaliser(`${v.dossier} ${v.nom} ${v.utilisateur}`).includes(cherche))
+  const affiches = affichesAvecCle.map((x) => x.v)
+  const selection = useSelectionListe(affichesAvecCle.map((x) => x.cle))
+  const coches = affichesAvecCle.filter((x) => selection.estCochee(x.cle)).map((x) => x.v)
   const detenteurs = new Set(affiches.map((v) => v.utilisateur)).size
   const plusAncien = affiches.reduce((m, v) => (v.age > m ? v.age : m), 0)
 
@@ -133,10 +144,11 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col /><col style={{ width: '20%' }} /><col style={{ width: '22%' }} /><col style={{ width: '12%' }} />
+              <col style={{ width: 34 }} /><col /><col style={{ width: '20%' }} /><col style={{ width: '22%' }} /><col style={{ width: '12%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
                 <th>Dossier</th>
                 <th>Etat</th>
                 <th>Detenu par</th>
@@ -145,11 +157,13 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
             </thead>
             <tbody>
               {/* Cle par rang : un dossier peut porter plusieurs demandes. */}
-              {affiches.map((v, i) => {
+              {affichesAvecCle.map(({ v, cle }) => {
                 const { societe, objet } = societeEtObjet(v.nom)
+                const cochee = selection.estCochee(cle)
                 return (
-                  <tr key={`${i}:${v.dossier}`} onClick={() => ouvrirDossier(v.dossier)}
+                  <tr key={cle} onClick={() => ouvrirDossier(v.dossier)} className={cochee ? 'rig-lm-cochee' : undefined}
                       title={`Ouvrir l'affaire ${v.dossier}`}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher le dossier ${v.dossier}`} />
                     <CelluleIdentite nom={societe} titre={`${v.nom} · ${v.dossier}`}
                                      objet={<>{objet}{objet !== '' ? ' · ' : ''}<span>{v.dossier}</span></>} />
                     <td title={v.etat}><PointEtat teinte={teinteStatut(v.statut)}>{v.etat}</PointEtat></td>
@@ -159,16 +173,23 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
                 )
               })}
               {vue && verrouilles.length === 0 && (
-                <tr><td colSpan={4} className="rig-table__vide">
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">
                   {filtre ? `Le dossier ${filtre.numero} n'est retenu par aucun autre poste.` : "Aucun dossier n'est retenu par un autre poste."}
                 </td></tr>
               )}
               {verrouilles.length > 0 && affiches.length === 0 && (
-                <tr><td colSpan={4} className="rig-table__vide">{`Aucun des ${verrouilles.length} dossiers ne contient « ${rapide.trim()} ».`}</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">{`Aucun des ${verrouilles.length} dossiers ne contient « ${rapide.trim()} ».`}</td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={coches.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'verrous-selection.csv',
+                          entetes: ['Dossier', 'Nom', 'Etat', 'Detenu par', 'Depuis (jours)'],
+                          lignes: () => coches.map((v) => [v.dossier, v.nom, v.etat, v.utilisateur, String(v.age)]),
+                        })} />
 
         <PiedListe aide="Clic sur une ligne pour ouvrir l'affaire.">
           <span><b>{affiches.length}</b>{' dossier(s) affiche(s)'}</span>

@@ -39,7 +39,10 @@ import { appeler } from '../pont'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, entierLisible, estBlanc } from '../criteres'
-import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
+  actionsExportCopie, useSelectionListe, type Teinte,
+} from '../composants/ListeModerne'
 
 interface LigneArchi {
   dossier: string
@@ -88,6 +91,7 @@ const VuesType: { cle: string; libelle: string }[] = [
 ]
 const TeinteType: Record<string, Teinte> = { PM: 'bleu', PP: 'orange' }
 const NomType: Record<string, string> = { PM: 'Personne morale', PP: 'Personne physique' }
+const NbColonnes = 7
 
 export interface ProprietesEcranArchivage {
   /** Remonte le NUMERO de dossier de la formalite cliquee : l'ecran ne connait pas la visionneuse. */
@@ -167,6 +171,8 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
   const affichees = estBlanc(filtreRapide) ? retenues
     : retenues.filter((l) => contientSansCasse(`${l.dossier} ${l.denomination}`, filtreRapide.trim()))
   const pieces = affichees.reduce((s, l) => s + (l.pieces ?? 0), 0)
+  const selection = useSelectionListe(affichees.map((l) => l.dossier))
+  const cochees = affichees.filter((l) => selection.estCochee(l.dossier))
 
   return (
     <div className="rig-proc__corps">
@@ -276,11 +282,12 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col /><col style={{ width: '14%' }} /><col style={{ width: '15%' }} /><col style={{ width: '13%' }} />
+              <col style={{ width: 34 }} /><col /><col style={{ width: '14%' }} /><col style={{ width: '15%' }} /><col style={{ width: '13%' }} />
               <col style={{ width: '8%' }} /><col style={{ width: '16%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 <th>Dossier</th>
                 <th>Type RCS</th>
                 <th>Date de radiation</th>
@@ -290,27 +297,41 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
               </tr>
             </thead>
             <tbody>
-              {affichees.map((ligne) => (
-                <tr key={ligne.dossier} onClick={() => ouvrirDossier(ligne.dossier)}>
-                  <CelluleIdentite nom={ligne.denomination} objet={ligne.dossier} titre={`${ligne.denomination} · ${ligne.dossier}`} />
-                  <td><Pastille teinte={TeinteType[ligne.type] ?? 'gris'} titre={NomType[ligne.type]}>{ligne.type}</Pastille></td>
-                  <td className="rig-table__mono">{dateCourte(ligne.radiation)}</td>
-                  <td className="rig-table__mono">{ligne.dernierDepot ? dateCourte(ligne.dernierDepot) : ''}</td>
-                  <td className="rig-table__centre">{ligne.pieces ?? ''}</td>
-                  <td><PointEtat teinte="orange">A archiver</PointEtat></td>
-                </tr>
-              ))}
+              {affichees.map((ligne) => {
+                const cochee = selection.estCochee(ligne.dossier)
+                return (
+                  <tr key={ligne.dossier} className={cochee ? 'rig-lm-cochee' : undefined} onClick={() => ouvrirDossier(ligne.dossier)}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(ligne.dossier, plage)} libelle={`Cocher le dossier ${ligne.dossier}`} />
+                    <CelluleIdentite nom={ligne.denomination} objet={ligne.dossier} titre={`${ligne.denomination} · ${ligne.dossier}`} />
+                    <td><Pastille teinte={TeinteType[ligne.type] ?? 'gris'} titre={NomType[ligne.type]}>{ligne.type}</Pastille></td>
+                    <td className="rig-table__mono">{dateCourte(ligne.radiation)}</td>
+                    <td className="rig-table__mono">{ligne.dernierDepot ? dateCourte(ligne.dernierDepot) : ''}</td>
+                    <td className="rig-table__centre">{ligne.pieces ?? ''}</td>
+                    <td><PointEtat teinte="orange">A archiver</PointEtat></td>
+                  </tr>
+                )
+              })}
               {retenues.length === 0 && (
-                <tr><td colSpan={6} className="rig-table__vide">Aucune formalite dans cette plage de radiation.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune formalite dans cette plage de radiation.</td></tr>
               )}
               {retenues.length > 0 && affichees.length === 0 && (
-                <tr><td colSpan={6} className="rig-table__vide">
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">
                   {`Aucune des ${retenues.length} formalites ne contient « ${filtreRapide.trim()} ».`}
                 </td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'archivage-selection.csv',
+                          entetes: ['Dossier', 'Dénomination', 'Type RCS', 'Date de radiation', 'Dernier dépôt', 'Pièces', 'État'],
+                          lignes: () => cochees.map((l) => [
+                            l.dossier, l.denomination, l.type, dateCourte(l.radiation),
+                            l.dernierDepot ? dateCourte(l.dernierDepot) : '', l.pieces !== undefined ? String(l.pieces) : '', 'A archiver',
+                          ]),
+                        })} />
 
         <PiedListe>
           <span><b>{affichees.length}</b>{affichees.length > 1 ? ' formalites affichees' : ' formalite affichee'}</span>

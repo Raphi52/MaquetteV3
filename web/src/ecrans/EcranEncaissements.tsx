@@ -34,7 +34,8 @@ import { centimes, euros } from '../format'
 import { PourLeDossier } from '../composants/PourLeDossier'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import {
-  CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, montant as texteMontant, normaliser, type Teinte,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat,
+  actionsExportCopie, montant as texteMontant, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
@@ -197,6 +198,9 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
   const clients = [...new Set(lignes.map((l) => l.abrege))]
   const parClient = (abrege: string) => lignes.filter((l) => l.abrege === abrege).reduce((s, l) => s + l.montant, 0)
   const euro = (c: number) => texteMontant(c / 100)
+  // La case coche une ligne pour la copier ou l'exporter ; le clic sur la ligne, lui, la ventile (choisies).
+  const selection = useSelectionListe(affichees.map((l) => l.identifiant))
+  const cochees = affichees.filter((l) => selection.estCochee(l.identifiant))
 
   return (
     <div className="rig-proc__corps">
@@ -298,11 +302,12 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: '15%' }} /><col /><col style={{ width: '24%' }} /><col style={{ width: '16%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: '15%' }} /><col /><col style={{ width: '24%' }} /><col style={{ width: '16%' }} />
               <col style={{ width: '17%' }} /><col style={{ width: '10%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 <th>N identifiant</th>
                 <th>Client</th>
                 <th>Affaire</th>
@@ -314,9 +319,13 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
             <tbody>
               {affichees.map((ligne) => {
                 const choisi = choisies.has(ligne.identifiant)
+                const cochee = selection.estCochee(ligne.identifiant)
+                const classe = [choisi ? 'rig-ligne--valide' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                 return (
-                  <tr key={ligne.identifiant} className={choisi ? 'rig-ligne--valide' : ''}
+                  <tr key={ligne.identifiant} className={classe}
                       onClick={() => basculer(ligne.identifiant)}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(ligne.identifiant, plage)}
+                                 libelle={`Cocher la ventilation ${ligne.identifiant}`} />
                     <td className="rig-table__mono">{ligne.identifiant}</td>
                     <CelluleIdentite nom={ligne.client} objet={ligne.abrege} titre={`${ligne.client} — ${ligne.abrege}`} />
                     <td title={ligne.affaire}>{ligne.affaire}</td>
@@ -329,11 +338,21 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                 )
               })}
               {affichees.length === 0 && (
-                <tr><td colSpan={6} className="rig-table__vide">Aucune ventilation ne repond a ce filtre.</td></tr>
+                <tr><td colSpan={7} className="rig-table__vide">Aucune ventilation ne repond a ce filtre.</td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'encaissement-ventilations-selection.csv',
+                          entetes: ['N identifiant', 'Client', 'Abrege', 'Affaire', 'Montant', 'Solde affaire', 'Solde client', 'Ventile'],
+                          lignes: () => cochees.map((l) => [
+                            l.identifiant, l.client, l.abrege, l.affaire, euros(l.montant), euros(l.soldeAffaire), euros(l.soldeClient),
+                            choisies.has(l.identifiant) ? 'oui' : '',
+                          ]),
+                        })} />
 
         <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
           <span className={`rig-etat rig-etat--${nonVentile === 0 && choisies.size > 0 ? 'ok' : 'attente'}`}>

@@ -51,7 +51,8 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateCourte } from '../criteres'
 import { euros } from '../format'
 import {
-  CartesChiffrees, CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat, VuesListe, montant, normaliser,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, MontantBarre, PiedListe, PointEtat,
+  VuesListe, actionsExportCopie, montant, normaliser, useSelectionListe,
 } from '../composants/ListeModerne'
 import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 
@@ -238,9 +239,23 @@ function FicheClient() {
   const [filtreSens, setFiltreSens] = useState<'debit' | 'credit' | null>(null)
   const [filtreRapide, setFiltreRapide] = useState('')
   const cherche = normaliser(filtreRapide.trim())
-  const mouvementsAffiches = mouvementsClient.filter((m) =>
+  // Cle de ligne = rang dans le compte : stable quand un filtre change, la selection reste sur les memes mouvements.
+  const mouvementsAvecCle = mouvementsClient.map((m, i) => ({ m, cle: String(i) }))
+  const mouvementsAffichesAvecCle = mouvementsAvecCle.filter(({ m }) =>
     (filtreSens === null || m[filtreSens] > 0)
     && (cherche === '' || normaliser(`${m.libelle} ${dateCourte(m.date)}`).includes(cherche)))
+  const mouvementsAffiches = mouvementsAffichesAvecCle.map((x) => x.m)
+  const selectionMouvements = useSelectionListe(mouvementsAffichesAvecCle.map((x) => x.cle))
+  const mouvementsCoches = mouvementsAffichesAvecCle.filter((x) => selectionMouvements.estCochee(x.cle)).map((x) => x.m)
+  // « Aller a un contact… » (Ctrl K) sur l'onglet Contacts : nom, role, e-mail, telephone.
+  const [filtreContacts, setFiltreContacts] = useState('')
+  const chercheContact = normaliser(filtreContacts.trim())
+  const contactsAvecCle = contactsClient.map((c, i) => ({ c, cle: `${i}:${c.nom}` }))
+  const contactsAffichesAvecCle = chercheContact === '' ? contactsAvecCle
+    : contactsAvecCle.filter(({ c }) => normaliser(`${c.nom} ${c.fonction} ${c.mail} ${c.tel}`).includes(chercheContact))
+  const contactsAffiches = contactsAffichesAvecCle.map((x) => x.c)
+  const selectionContacts = useSelectionListe(contactsAffichesAvecCle.map((x) => x.cle))
+  const contactsCoches = contactsAffichesAvecCle.filter((x) => selectionContacts.estCochee(x.cle)).map((x) => x.c)
   const totalDebit = mouvementsClient.reduce((s, m) => s + m.debit, 0)
   const totalCredit = mouvementsClient.reduce((s, m) => s + m.credit, 0)
   const mouvementMax = mouvementsAffiches.reduce((x, m) => Math.max(x, m.debit, m.credit), 0)
@@ -375,7 +390,8 @@ function FicheClient() {
         ) : (
           <EnteteListe titre="Contacts"
                        synthese={<>{contactsClient.length}{contactsClient.length > 1 ? ' contacts' : ' contact'}{' · '}
-                         <b>{principaux}</b>{' principal'}</>} />
+                         <b>{principaux}</b>{' principal'}</>}
+                       filtre={{ valeur: filtreContacts, changer: setFiltreContacts, indication: 'Aller a un contact…' }} />
         )}
 
         {ongletCompte && (
@@ -402,10 +418,12 @@ function FicheClient() {
           <div className="rig-table-cadre">
             <table className="rig-table rig-lm-table">
               <colgroup>
-                <col style={{ width: '14%' }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '19%' }} /><col style={{ width: '19%' }} />
+                <col style={{ width: 34 }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '19%' }} />
+                <col style={{ width: '19%' }} />
               </colgroup>
               <thead>
                 <tr>
+                  <EnteteCase etat={selectionMouvements.etat} basculer={selectionMouvements.basculerToutes} desactive={mouvementsAffiches.length === 0} />
                   <th>Date</th>
                   <th>Mouvement</th>
                   <th className="rig-lm-droite">Debit</th>
@@ -414,8 +432,10 @@ function FicheClient() {
                 </tr>
               </thead>
               <tbody>
-                {mouvementsAffiches.map((m, i) => (
-                  <tr key={i}>
+                {mouvementsAffichesAvecCle.map(({ m, cle }) => (
+                  <tr key={cle} className={selectionMouvements.estCochee(cle) ? 'rig-lm-cochee' : undefined}>
+                    <CelluleCase cochee={selectionMouvements.estCochee(cle)} basculer={(plage) => selectionMouvements.basculer(cle, plage)}
+                                 libelle={`Cocher le mouvement ${m.libelle} du ${dateCourte(m.date)}`} />
                     <td className="rig-table__mono">{dateCourte(m.date)}</td>
                     <td title={m.libelle}>{m.libelle}</td>
                     <td className="rig-lm-droite">{m.debit > 0 && <MontantBarre valeur={m.debit} max={mouvementMax} texte={euro(m.debit)} />}</td>
@@ -424,10 +444,10 @@ function FicheClient() {
                   </tr>
                 ))}
                 {mouvementsClient.length === 0 && (
-                  <tr><td colSpan={5} className="rig-table__vide">Aucun mouvement sur ce compte.</td></tr>
+                  <tr><td colSpan={6} className="rig-table__vide">Aucun mouvement sur ce compte.</td></tr>
                 )}
                 {mouvementsClient.length > 0 && mouvementsAffiches.length === 0 && (
-                  <tr><td colSpan={5} className="rig-table__vide">Aucun mouvement ne repond a ce filtre.</td></tr>
+                  <tr><td colSpan={6} className="rig-table__vide">Aucun mouvement ne repond a ce filtre.</td></tr>
                 )}
               </tbody>
             </table>
@@ -435,9 +455,12 @@ function FicheClient() {
         ) : (
           <div className="rig-table-cadre">
             <table className="rig-table rig-lm-table">
-              <colgroup><col /><col style={{ width: '20%' }} /><col style={{ width: '30%' }} /><col style={{ width: '13%' }} /></colgroup>
+              <colgroup>
+                <col style={{ width: 34 }} /><col /><col style={{ width: '20%' }} /><col style={{ width: '30%' }} /><col style={{ width: '13%' }} />
+              </colgroup>
               <thead>
                 <tr>
+                  <EnteteCase etat={selectionContacts.etat} basculer={selectionContacts.basculerToutes} desactive={contactsAffiches.length === 0} />
                   <th>Contact</th>
                   <th>Telephone</th>
                   <th>E-mail</th>
@@ -445,8 +468,10 @@ function FicheClient() {
                 </tr>
               </thead>
               <tbody>
-                {contactsClient.map((c) => (
-                  <tr key={c.nom}>
+                {contactsAffichesAvecCle.map(({ c, cle }) => (
+                  <tr key={cle} className={selectionContacts.estCochee(cle) ? 'rig-lm-cochee' : undefined}>
+                    <CelluleCase cochee={selectionContacts.estCochee(cle)} basculer={(plage) => selectionContacts.basculer(cle, plage)}
+                                 libelle={`Cocher le contact ${c.nom}`} />
                     <CelluleIdentite nom={c.nom} objet={c.fonction} titre={`${c.nom} — ${c.fonction}`} />
                     <td className="rig-table__mono">{c.tel}</td>
                     <td className="rig-table__mono" title={c.mail}>{c.mail}</td>
@@ -454,11 +479,32 @@ function FicheClient() {
                   </tr>
                 ))}
                 {contactsClient.length === 0 && (
-                  <tr><td colSpan={4} className="rig-table__vide">Aucun contact enregistre.</td></tr>
+                  <tr><td colSpan={5} className="rig-table__vide">Aucun contact enregistre.</td></tr>
+                )}
+                {contactsClient.length > 0 && contactsAffiches.length === 0 && (
+                  <tr><td colSpan={5} className="rig-table__vide">{`Aucun des ${contactsClient.length} contacts ne contient « ${filtreContacts.trim()} ».`}</td></tr>
                 )}
               </tbody>
             </table>
           </div>
+        )}
+
+        {ongletCompte ? (
+          <BarreSelection nombre={mouvementsCoches.length} vider={selectionMouvements.vider}
+                          actions={actionsExportCopie({
+                            fichier: `compte-${abrege}-selection.csv`,
+                            entetes: ['Date', 'Mouvement', 'Debit', 'Credit', 'Solde'],
+                            lignes: () => mouvementsCoches.map((m) => [
+                              dateCourte(m.date), m.libelle, m.debit > 0 ? euros(m.debit) : '', m.credit > 0 ? euros(m.credit) : '', euros(m.solde),
+                            ]),
+                          })} />
+        ) : (
+          <BarreSelection nombre={contactsCoches.length} vider={selectionContacts.vider}
+                          actions={actionsExportCopie({
+                            fichier: `contacts-${abrege}-selection.csv`,
+                            entetes: ['Contact', 'Role', 'Telephone', 'E-mail', 'Principal'],
+                            lignes: () => contactsCoches.map((c) => [c.nom, c.fonction, c.tel, c.mail, c.principal ? 'oui' : '']),
+                          })} />
         )}
 
         {ongletCompte ? (
@@ -470,7 +516,7 @@ function FicheClient() {
           </PiedListe>
         ) : (
           <PiedListe>
-            <span><b>{contactsClient.length}</b>{contactsClient.length > 1 ? ' contacts' : ' contact'}</span>
+            <span><b>{contactsAffiches.length}</b>{contactsAffiches.length > 1 ? ' contacts' : ' contact'}</span>
             <span>Principal <b>{principaux}</b></span>
           </PiedListe>
         )}

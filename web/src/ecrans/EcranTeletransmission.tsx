@@ -19,7 +19,10 @@
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import type { ContexteDossierVue } from '../plan/types'
-import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, normaliser } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
+  actionsExportCopie, normaliser, useSelectionListe,
+} from '../composants/ListeModerne'
 import { teinteModeArrivee } from './EcranArrivee'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 
@@ -52,8 +55,8 @@ export interface ProprietesEcranTeletransmission {
 /** Les valeurs du critere « Mode », dans l'ordre de sa liste : ce sont aussi les vues de la liste. */
 const Modes: ReadonlyArray<readonly [code: string, libelle: string]> = [['EDI', 'Teletransmis (EDI)'], ['TOUS', 'Tous les modes']]
 
-/** Les colonnes du tableau : Emetteur, Mode, Demande, Numerise, Recu le. */
-const NbColonnes = 5
+/** Les colonnes du tableau : case, Emetteur, Mode, Demande, Numerise, Recu le. */
+const NbColonnes = 6
 
 export function EcranTeletransmission({ ouvrirDossier, dossier = null }: ProprietesEcranTeletransmission) {
   const [mode, setMode] = useState('EDI')
@@ -92,8 +95,13 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
   const [filtreRapide, setFiltreRapide] = useState('')
   const cherche = filtreRapide.trim()
   const chercheNormal = normaliser(cherche)
-  const affiches = cherche === '' ? flux : flux.filter((f) => normaliser(
+  // Un numero de flux peut revenir : la cle de ligne garde son rang dans la liste recue.
+  const fluxAvecCle = flux.map((f, i) => ({ f, cle: `${i}:${f.numero}` }))
+  const affichesAvecCle = cherche === '' ? fluxAvecCle : fluxAvecCle.filter(({ f }) => normaliser(
     [f.numero, f.nom, f.references, f.numDemande, f.modeLisible].join(' ')).includes(chercheNormal))
+  const affiches = affichesAvecCle.map((x) => x.f)
+  const selection = useSelectionListe(affichesAvecCle.map((x) => x.cle))
+  const coches = affichesAvecCle.filter((x) => selection.estCochee(x.cle)).map((x) => x.f)
 
   /** Un flux sans demande rattachee ne mene nulle part. */
   function aller(f: LigneFlux) {
@@ -157,11 +165,12 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col /><col style={{ width: '14%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} />
+              <col style={{ width: 34 }} /><col /><col style={{ width: '14%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} />
               <col style={{ width: '20%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
                 <th>Emetteur</th>
                 <th>Mode</th>
                 <th>Demande</th>
@@ -170,9 +179,11 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
               </tr>
             </thead>
             <tbody>
-              {affiches.map((f, i) => (
-                <tr key={`${i}:${f.numero}`} onClick={() => aller(f)}
+              {affichesAvecCle.map(({ f, cle }) => (
+                <tr key={cle} onClick={() => aller(f)} className={selection.estCochee(cle) ? 'rig-lm-cochee' : undefined}
                     title={f.numDemande.length > 0 ? `Ouvrir l'affaire ${f.numDemande}` : 'Aucune affaire rattachee'}>
+                  <CelluleCase cochee={selection.estCochee(cle)} basculer={(plage) => selection.basculer(cle, plage)}
+                               libelle={`Cocher le flux ${f.numero}`} />
                   <CelluleIdentite nom={f.nom}
                                    objet={<>{f.references}{f.references !== '' ? ' · ' : ''}<span>{f.numero}</span></>} />
                   <td title={f.modeLisible}><Pastille teinte={teinteModeArrivee(f.modeLisible)}>{f.modeLisible}</Pastille></td>
@@ -194,6 +205,13 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={coches.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'teletransmissions-selection.csv',
+                          entetes: ['N Flux', 'Emetteur', 'References', 'Mode', 'Demande', 'Numerise', 'Recu le'],
+                          lignes: () => coches.map((f) => [f.numero, f.nom, f.references, f.modeLisible, f.numDemande, f.numerise ? 'oui' : 'non', f.horodatage]),
+                        })} />
 
         <PiedListe aide="Clic sur un flux pour ouvrir son affaire.">
           <span><b>{affiches.length}</b>{affiches.length > 1 ? ' flux affiches' : ' flux affiche'}</span>

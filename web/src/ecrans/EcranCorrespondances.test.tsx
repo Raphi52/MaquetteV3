@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AideTouchesEcran, EcranCorrespondances, RETOUR_A_LA_LIGNE, repond, type LigneCorrespondance, type VueEcranCorrespondances } from './EcranCorrespondances'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
@@ -66,7 +66,7 @@ describe('EcranCorrespondances', () => {
     expect(await synthese()).toBe('1 raccourci · 0 nouvelle touche · 0 supprimée')
     // Le texte entier est dans la cellule (pas seulement dans une infobulle), et rien ne le coupe.
     expect(screen.getByText(longue).tagName).toBe('TD')
-    for (const cellule of container.querySelectorAll<HTMLElement>('.rig-fiche-touches th, .rig-fiche-touches td'))
+    for (const cellule of container.querySelectorAll<HTMLElement>('.rig-fiche-touches th:not(.rig-lm-cellule-case), .rig-fiche-touches td:not(.rig-lm-cellule-case)'))
       expect([cellule.style.textOverflow, cellule.style.overflow, cellule.style.whiteSpace]).toEqual(['', '', ''])
     // La regle de la page : pour les en-tetes, les cellules, les points d'etat (« Nouveau dans la V3 ») et les boutons.
     expect(container.querySelector('style')!.textContent).toBe(RETOUR_A_LA_LIGNE)
@@ -103,7 +103,7 @@ describe('EcranCorrespondances', () => {
     fireEvent.click(puce('Supprimée'))
     expect((screen.getByLabelText('Dans la V3') as HTMLSelectElement).value).toBe('supprimee')
     expect(puce('Supprimée').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getAllByRole('row').slice(1).map((l) => l.firstElementChild!.textContent)).toEqual(['Facture'])
+    expect(screen.getAllByRole('row').slice(1).map((l) => l.querySelector('td:not(.rig-lm-cellule-case)')!.textContent)).toEqual(['Facture'])
     // La recherche saisie compte dans le compte des puces.
     fireEvent.change(screen.getByLabelText('Chercher une touche, un écran, un geste'), { target: { value: 'f7' } })
     expect(puce('Tout').textContent).toBe('Tout 1')
@@ -121,7 +121,7 @@ describe('EcranCorrespondances', () => {
     expect(touche.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: 'f7' } })
-    expect(screen.getAllByRole('row').slice(1).map((l) => l.firstElementChild!.textContent)).toEqual(['Réquisitions'])
+    expect(screen.getAllByRole('row').slice(1).map((l) => l.querySelector('td:not(.rig-lm-cellule-case)')!.textContent)).toEqual(['Réquisitions'])
     expect(await synthese()).toBe('1 sur 4 · 1 nouvelle touche · 0 supprimée')
     expect((screen.getByLabelText('Chercher une touche, un écran, un geste') as HTMLInputElement).value).toBe('')
     fireEvent.keyDown(champ, { key: 'Enter' })
@@ -161,7 +161,7 @@ describe('AideTouchesEcran', () => {
     fireEvent.keyDown(document.body, { key: '?' })
     const aide = await screen.findByRole('dialog', { name: 'Touches de cet écran' })
     expect(pont.appels).toHaveBeenCalledWith('EcranCorrespondances.DeLEcran', 'CODE_REQUI')
-    const cellules = aide.querySelectorAll('tbody tr td')
+    const cellules = aide.querySelectorAll('tbody tr td:not(.rig-lm-cellule-case)')
     expect(cellules[0]!.textContent).toBe('Entrée')
     expect(cellules[1]!.textContent).toBe('F7')
     fireEvent.keyDown(document.body, { key: 'Escape' })
@@ -173,7 +173,7 @@ describe('AideTouchesEcran', () => {
     render(<AideTouchesEcran code="CODE_REQUI" actif />)
     fireEvent.keyDown(document.body, { key: '?' })
     const aide = await screen.findByRole('dialog', { name: 'Touches de cet écran' })
-    const statut = aide.querySelector('tbody tr td')!.firstElementChild!
+    const statut = aide.querySelector('tbody tr td:not(.rig-lm-cellule-case)')!.firstElementChild!
     expect([statut.textContent, statut.className]).toEqual(['Supprimée', 'rig-lm-etat rig-lm-t-rouge'])
     expect(aide.querySelector('.rig-etat')).toBeNull()
   })
@@ -206,5 +206,39 @@ describe('AideTouchesEcran', () => {
     fireEvent.keyDown(screen.getByLabelText('champ'), { key: '?' })
     expect(pont.appels).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranCorrespondances — sélection multiple', () => {
+  it('« Tout cocher » sur les raccourcis affiches ; Copier ; la vue choisie resserre la selection', async () => {
+    installerFauxPont({ 'EcranCorrespondances.Ouvrir': () => vue() })
+    const { container } = render(<EcranCorrespondances ouvrir={() => {}} />)
+    await synthese()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('.rig-fiche-touches tbody tr.rig-lm-cochee')).toHaveLength(4)
+    expect(barreSelection().textContent).toContain('4sélectionnées')
+    const texte = (await copierLaSelection()).split('\r\n')
+    expect(texte[0]).toBe('Écran de l\'ancien RIG\tAncienne touche\tCe qu\'elle faisait\tDans la V3\tNouvelle touche\tÉcran de la V3\tComment')
+    expect(texte[2]).toBe('Facture\tF10\tMasquer ou montrer les encaissements repris\tSupprimée\t—\tFactures\tL\'écran de la V3 n\'a pas cette fonction.')
+    fireEvent.click(puce('Supprimée'))
+    expect(barreSelection().textContent).toContain('1sélectionnée')
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('true')
   })
 })

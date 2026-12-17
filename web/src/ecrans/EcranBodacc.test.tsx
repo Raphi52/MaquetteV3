@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranBodacc, type VueBodacc } from './EcranBodacc'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
@@ -16,9 +16,9 @@ function ouvrir(ouvrirDossier = vi.fn()) {
 }
 
 const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
-const entetes = (c: HTMLElement) => [...c.querySelectorAll('thead th')].map((th) => th.textContent)
+const entetes = (c: HTMLElement) => [...c.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((th) => th.textContent)
 const rangees = (c: HTMLElement) => [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')]
-const cellules = (tr: Element) => [...tr.querySelectorAll('td')].map((td) => td.textContent)
+const cellules = (tr: Element) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent)
 /** « Num annonce / dossier », filtre sur place : le champ « Aller a… » de la tete (decision du plan, lot 2). */
 const champ = () => screen.getByRole('textbox', { name: 'Aller a une annonce…' })
 /** La puce d'un onglet v2 : son nom est suivi de son compte. */
@@ -88,7 +88,8 @@ describe('EcranBodacc', () => {
     expect(puce('BODACC deja envoye').textContent).toBe('BODACC deja envoye 0')
     fireEvent.change(champ(), { target: { value: 'rien' } })
     const vide = screen.getByText('Aucune annonce ne repond a ces filtres.')
-    expect(vide.getAttribute('colspan')).toBe('6')
+    // Six colonnes et la case de selection.
+    expect(vide.getAttribute('colspan')).toBe('7')
 
     fireEvent.change(screen.getByLabelText('Num bordereau'), { target: { value: 'BD' } })
     fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
@@ -187,5 +188,43 @@ describe('EcranBodacc et la base du greffe', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(screen.queryByText('Immatriculation SARL LES TILLEULS')).toBeNull()
     expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune annonce ne repond a ces filtres.'])
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranBodacc — sélection multiple', () => {
+  it('« a envoyer » : « Tout cocher », Copier des annonces cochees ; changer d\'onglet vide la selection', async () => {
+    const { container, ouvrirDossier } = ouvrir()
+    await screen.findByText('Immatriculation SARL LES TILLEULS')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    expect(rangees(container).every((tr) => tr.classList.contains('rig-lm-cochee'))).toBe(true)
+    // La surbrillance du retard reste, a cote de la coche.
+    expect(rangees(container)[0]!.className).toBe('rig-table__ligne--alerte rig-lm-cochee')
+    expect(barreSelection().textContent).toContain('3sélectionnées')
+    const texte = (await copierLaSelection()).split('\r\n')
+    expect(texte[0]).toBe('Num ann.\tDossier\tNum PC ou prevention\tCode eve pro\tDate eve pro\tTexte Bodacc\tDate prevue d\'envoi\tType annonce')
+    expect(texte).toHaveLength(4)
+    expect(texte.some((l) => l.includes('\tPC2026-041\tIMM\t02/09/2026\tImmatriculation SARL LES TILLEULS\t08/09/2026\tImmatriculation'))).toBe(true)
+
+    fireEvent.change(champ(), { target: { value: 'rien' } })
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    expect((screen.getByRole('checkbox', { name: 'Tout cocher' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

@@ -168,7 +168,7 @@ describe('EcranMessagerie', () => {
     // Une ligne : libelle (avatar) et code, domaines en pastilles, proprietaire en clair, etat en point colore, adresses.
     const lignes = () => [...container.querySelectorAll('tbody tr')].map((tr) => [
       tr.querySelector('.rig-lm-identite__nom')!.textContent, tr.querySelector('.rig-lm-identite__objet')!.textContent,
-      ...[...tr.querySelectorAll('td')].slice(1).map((td) => td.textContent)])
+      ...[...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].slice(1).map((td) => td.textContent)])
     expect(lignes()).toEqual([
       ['Mandataires du ressort', 'MANDATAIRES', 'Judiciaire', 'Tous les agents', 'Active', 'a@etude.example ; b@etude.example'],
       ['Ma liste', 'COMPTA_PERSO', '—', 'banc.courriel', 'Active', 'a@etude.example ; b@etude.example'],
@@ -807,5 +807,121 @@ describe('EcranMessagerie', () => {
     fireEvent.click(bouton('Enregistrer'))
     expect((await screen.findByRole('alert')).textContent).toContain('Démonstration : sans serveur, aucun modèle n\'est enregistré.')
     expect(valeur('Sujet')).toBe('Essai')
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranMessagerie — sélection multiple et choix multiples', () => {
+  it('listes de distribution : cases, « Tout cocher », Copier ; sans GESTEMAIL ni Désactiver ni Réactiver', async () => {
+    installerFauxPont({ 'EcranMessagerie.Ouvrir': () => vue(), 'EcranMessagerie.Modele': (t) => apercu(t as string) })
+    const { container } = render(<EcranMessagerie />)
+    await screen.findByText('3 modèle(s) — greffe 3801')
+    fireEvent.click(bouton('Listes de distribution'))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
+    expect(within(barreSelection()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Copier', 'Exporter', ''])
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      'Code\tListe\tRCS\tJudiciaire\tPropriétaire\tÉtat\tAdresses',
+      'MANDATAIRES\tMandataires du ressort\tNon\tOui\tTous les agents\tActive\ta@etude.example ; b@etude.example',
+      'COMPTA_PERSO\tMa liste\tNon\tNon\tbanc.courriel\tActive\ta@etude.example ; b@etude.example',
+    ])
+  })
+
+  it('listes de distribution (GESTEMAIL) : Désactiver puis Réactiver en lot, apres la question de la V2', async () => {
+    let listes = listesDuGreffe
+    const pont = installerFauxPont({
+      'EcranMessagerie.Ouvrir': () => gestionnaire(),
+      'EcranMessagerie.Modele': (t) => apercu(t as string),
+      'EcranMessagerie.ActiverListe': (id, a): ResultatMessagerie => {
+        listes = listes.map((l) => (l.id === id ? { ...l, actif: a as boolean } : l))
+        return { ok: true, message: 'ok', fiche: null, vue: gestionnaire({ listes }) }
+      },
+    })
+    const { container } = render(<EcranMessagerie />)
+    await screen.findByTitle('Aperçu du courriel')
+    fireEvent.click(bouton('Listes de distribution'))
+    fireEvent.click(bouton('Toutes 3'))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    const barre = () => within(barreSelection())
+    // Deux actives et une desactivee cochees : les deux gestes sont offerts.
+    expect((barre().getByRole('button', { name: 'Désactiver' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((barre().getByRole('button', { name: 'Réactiver' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(barre().getByRole('button', { name: 'Désactiver' }))
+    const questionLot = screen.getByRole('alertdialog', { name: 'Confirmer « Désactiver »' })
+    expect(questionLot.textContent).toContain('Voulez-vous vraiment désactiver ces 2 listes ?')
+    fireEvent.click(within(questionLot).getByRole('button', { name: 'Non' }))
+    expect(pont.appels).not.toHaveBeenCalledWith('EcranMessagerie.ActiverListe', 7, false)
+    fireEvent.click(barre().getByRole('button', { name: 'Désactiver' }))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Confirmer « Désactiver »' })).getByRole('button', { name: 'Oui' }))
+    expect((await screen.findByRole('status')).textContent).toContain('2 listes désactivée(s).')
+    expect(pont.appels).toHaveBeenCalledWith('EcranMessagerie.ActiverListe', 7, false)
+    expect(pont.appels).toHaveBeenCalledWith('EcranMessagerie.ActiverListe', 8, false)
+    expect(pont.appels).not.toHaveBeenCalledWith('EcranMessagerie.ActiverListe', 9, false)
+    expect([...container.querySelectorAll('tbody tr .rig-lm-etat')].map((e) => e.textContent)).toEqual(['Désactivée', 'Désactivée', 'Désactivée'])
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la liste VIEILLE' }))
+    expect((barre().getByRole('button', { name: 'Désactiver' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(barre().getByRole('button', { name: 'Réactiver' }))
+    expect(screen.getByRole('alertdialog', { name: 'Confirmer « Réactiver »' }).textContent).toContain('Voulez-vous vraiment réactiver cette liste ?')
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Confirmer « Réactiver »' })).getByRole('button', { name: 'Oui' }))
+    expect((await screen.findByRole('status')).textContent).toContain('1 liste réactivée(s).')
+    expect(pont.appels).toHaveBeenCalledWith('EcranMessagerie.ActiverListe', 9, true)
+  })
+
+  it('formulaire d\'un modele : « Tout » / « Aucun » et filtre sur Copie cachée, Listes par défaut et Utilisation', async () => {
+    installerFauxPont({ 'EcranMessagerie.Ouvrir': () => gestionnaire(), 'EcranMessagerie.Modele': (t) => apercu(t as string) })
+    render(<EcranMessagerie />)
+    await screen.findByText('Modèle CA')
+    const actifs = (groupe: string) => dansGroupe(groupe).filter((b) => coche(b) === 'true').length
+
+    // Copie cachée : huit boites, le filtre (des 4 choix) et « Tout » sur les seules boites visibles.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer Copie cachée' }), { target: { value: 'accus' } })
+    expect(dansGroupe('Copie cachée').map((b) => b.getAttribute('title'))).toEqual(['[ADRESSE_MAIL_ACCUSE_ENVOI_JUD]',
+      '[ADRESSE_MAIL_ACCUSE_ENVOI_RCS]', '[ADRESSE_MAIL_ACCUSE_ENVOI_NANT]', '[ADRESSE_MAIL_ACCUSE_ENVOI_CPT]'])
+    fireEvent.click(bouton('Tout cocher (Copie cachée)'))
+    expect(actifs('Copie cachée')).toBe(4)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer Copie cachée' }), { target: { value: '' } })
+    expect(actifs('Copie cachée')).toBe(4)
+    fireEvent.click(bouton('Tout cocher (Copie cachée)'))
+    expect(actifs('Copie cachée')).toBe(8)
+    fireEvent.click(bouton('Tout décocher (Copie cachée)'))
+    expect(actifs('Copie cachée')).toBe(0)
+
+    // Listes par défaut : moins de 4 listes actives, « Tout » sans champ de filtre.
+    expect(screen.queryByRole('textbox', { name: 'Filtrer Listes par défaut' })).toBeNull()
+    fireEvent.click(bouton('Tout cocher (Listes par défaut)'))
+    expect(actifs('Listes par défaut')).toBe(2)
+    fireEvent.click(bouton('Tout décocher (Listes par défaut)'))
+    expect(actifs('Listes par défaut')).toBe(0)
+
+    // Utilisation : « Tout » garde la regle de la V2 (cocher « Utilisable X » coche l'accuse X en copie cachee).
+    const cases = () => within(screen.getByLabelText('Cases du modèle')).getAllByRole('button')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer Utilisation' }), { target: { value: 'compta' } })
+    expect(cases().map((b) => b.textContent)).toEqual(['Utilisable comptabilité'])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer Utilisation' }), { target: { value: '' } })
+    fireEvent.click(bouton('Tout cocher (Utilisation)'))
+    expect(cases().slice(0, 4).map(coche)).toEqual(['true', 'true', 'true', 'true'])
+    // « Utilisable judiciaire » l'etait deja (modele CA) : seules les trois cases cochees ajoutent leur accuse.
+    expect(dansGroupe('Copie cachée').filter((b) => coche(b) === 'true').map((b) => b.getAttribute('title'))).toEqual([
+      '[ADRESSE_MAIL_ACCUSE_ENVOI_RCS]', '[ADRESSE_MAIL_ACCUSE_ENVOI_NANT]', '[ADRESSE_MAIL_ACCUSE_ENVOI_CPT]'])
+    fireEvent.click(bouton('Tout décocher (Utilisation)'))
+    expect(cases().slice(0, 4).map(coche)).toEqual(['false', 'false', 'false', 'false'])
   })
 })

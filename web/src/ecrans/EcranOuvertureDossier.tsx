@@ -31,7 +31,10 @@
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { dateSaisie, decimalLisible, useNombreSaisi } from '../saisie'
-import { CelluleIdentite, EnteteListe, ListeModerne, MontantBarre, Pastille, PiedListe, montant, normaliser, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, MontantBarre, Pastille, PiedListe,
+  actionsExportCopie, montant, normaliser, useSelectionListe, type Teinte,
+} from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { ZoneSaisir } from './formes/commun'
 
@@ -93,8 +96,8 @@ export function valeurCapital(capital: string): number {
   return chiffres === '' ? 0 : Number(chiffres)
 }
 
-/** Les colonnes du tableau : Dossier, Forme, Origine, Immatriculation, Capital. */
-const NbColonnes = 5
+/** Les colonnes du tableau : case, Dossier, Forme, Origine, Immatriculation, Capital. */
+const NbColonnes = 6
 
 export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuvertureDossier) {
   const [origine, setOrigine] = useState(Origines[0]!)
@@ -162,6 +165,8 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   const chercheNormal = normaliser(cherche)
   const affiches = cherche === '' ? tous : tous.filter((d) => normaliser(
     [d.numero, d.siren, d.denomination, d.forme, d.origine].join(' ')).includes(chercheNormal))
+  const selection = useSelectionListe(affiches.map((d) => d.numero))
+  const coches = affiches.filter((d) => selection.estCochee(d.numero))
   // Le capital se compare et s'additionne dans sa monnaie : une barre EUR ne se mesure pas a un capital CHF.
   // Un capital non lu (dossier de la base : cellule vide) ne compte ni dans les totaux ni dans les barres.
   const monnaies = [...new Set(affiches.filter((d) => d.capital !== '').map((d) => d.monnaie))]
@@ -273,11 +278,12 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col /><col style={{ width: '13%' }} /><col style={{ width: '22%' }} /><col style={{ width: '15%' }} />
+              <col style={{ width: 34 }} /><col /><col style={{ width: '13%' }} /><col style={{ width: '22%' }} /><col style={{ width: '15%' }} />
               <col style={{ width: '20%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
                 <th>Dossier</th>
                 <th>Forme</th>
                 <th>Origine</th>
@@ -287,7 +293,9 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
             </thead>
             <tbody>
               {affiches.map((d) => (
-                <tr key={d.numero}>
+                <tr key={d.numero} className={selection.estCochee(d.numero) ? 'rig-lm-cochee' : undefined}>
+                  <CelluleCase cochee={selection.estCochee(d.numero)} basculer={(plage) => selection.basculer(d.numero, plage)}
+                               libelle={`Cocher le dossier ${d.numero}`} />
                   <CelluleIdentite nom={d.denomination} titre={`${d.denomination} · ${d.numero} · SIREN ${d.siren}`}
                                    objet={<><span>{d.numero}</span>{' · SIREN '}{d.siren}</>} />
                   <td><Pastille teinte={TeinteForme[d.forme] ?? 'gris'}>{d.forme}</Pastille></td>
@@ -313,6 +321,13 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={coches.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'dossiers-ouverts-selection.csv',
+                          entetes: ['Dossier', 'SIREN', 'Denomination', 'Forme', 'Origine', 'Immatriculation', 'Capital', 'Monnaie'],
+                          lignes: () => coches.map((d) => [d.numero, d.siren, d.denomination, d.forme, d.origine, d.immatriculation, d.capital, d.monnaie]),
+                        })} />
 
         {ouverts && (
           <PiedListe>

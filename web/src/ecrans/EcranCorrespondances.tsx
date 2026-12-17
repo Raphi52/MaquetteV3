@@ -25,7 +25,10 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import { ecouterEchapDabord, ecouterRaccourcis } from '../plan/clavier'
-import { EnteteListe, ListeModerne, PiedListe, PointEtat, VuesListe, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, VuesListe,
+  actionsExportCopie, useSelectionListe, type Teinte,
+} from '../composants/ListeModerne'
 
 export interface LigneCorrespondance {
   numero: number
@@ -133,12 +136,16 @@ export function EcranCorrespondances({ ouvrir }: ProprietesEcranCorrespondances)
     return () => { vivant = false }
   }, [])
 
-  if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement de la fiche…</p></div>
-
   /** Les lignes que montre un statut (« » = tous), la recherche saisie comprise : la fiche, et le compte de chaque vue. */
-  const avecStatut = (s: string) => vue.lignes.filter((l) => (s === '' || l.statut === s) && repond(l, recherche))
+  const lignesVue = vue?.lignes ?? []
+  const avecStatut = (s: string) => lignesVue.filter((l) => (s === '' || l.statut === s) && repond(l, recherche))
   const trouvees = avecStatut(statut)
   const affichees = trouvees.filter((l) => repond(l, filtreRapide))
+  const selection = useSelectionListe(affichees.map((l) => String(l.numero)))
+  const cochees = affichees.filter((l) => selection.estCochee(String(l.numero)))
+
+  if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement de la fiche…</p></div>
+
   const compte = (s: LigneCorrespondance['statut']) => vue.lignes.filter((l) => l.statut === s).length
   const parmiAffichees = (s: LigneCorrespondance['statut']) => affichees.filter((l) => l.statut === s).length
   const nouvelles = parmiAffichees('nouvelle-touche')
@@ -192,43 +199,59 @@ export function EcranCorrespondances({ ouvrir }: ProprietesEcranCorrespondances)
           <style>{RETOUR_A_LA_LIGNE}</style>
           <table className="rig-table rig-lm-table rig-fiche-touches">
             <colgroup>
-              <col style={{ width: '14%' }} /><col style={{ width: '10%' }} /><col style={{ width: '15%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: '14%' }} /><col style={{ width: '10%' }} /><col style={{ width: '15%' }} />
               <col style={{ width: '11%' }} /><col style={{ width: '10%' }} /><col style={{ width: '13%' }} /><col />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 {['Écran de l\'ancien RIG', 'Ancienne touche', 'Ce qu\'elle faisait', 'Dans la V3', 'Nouvelle touche', 'Écran de la V3', 'Comment']
                   .map((t) => <th key={t}>{t}</th>)}
               </tr>
             </thead>
             <tbody>
-              {affichees.map((l) => (
-                <tr key={l.numero}>
-                  <td>{l.ecranV2}</td>
-                  <td><Touche t={l.ancienneTouche} /></td>
-                  <td>{l.geste}</td>
-                  <td><PointEtat teinte={TEINTES_STATUT[l.statut]}>{STATUTS[l.statut].libelle}</PointEtat></td>
-                  <td><Touche t={l.nouvelleTouche} /></td>
-                  <td>
-                    {l.nomEcranV3 && l.ouvrable && l.ecranV3
-                      ? <button type="button" className="rig-bouton rig-bouton--plat" title={`Ouvrir « ${l.nomEcranV3} » pour essayer la touche`}
-                                onClick={() => ouvrir(l.ecranV3!)}>{l.nomEcranV3}</button>
-                      : <span>{l.nomEcranV3 ?? '—'}</span>}
-                  </td>
-                  <td style={Explication}>{l.explication}</td>
-                </tr>
-              ))}
+              {affichees.map((l) => {
+                const cle = String(l.numero)
+                const cochee = selection.estCochee(cle)
+                return (
+                  <tr key={l.numero} className={cochee ? 'rig-lm-cochee' : undefined}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)}
+                                 libelle={`Cocher le raccourci ${l.ecranV2} — ${l.ancienneTouche}`} />
+                    <td>{l.ecranV2}</td>
+                    <td><Touche t={l.ancienneTouche} /></td>
+                    <td>{l.geste}</td>
+                    <td><PointEtat teinte={TEINTES_STATUT[l.statut]}>{STATUTS[l.statut].libelle}</PointEtat></td>
+                    <td><Touche t={l.nouvelleTouche} /></td>
+                    <td>
+                      {l.nomEcranV3 && l.ouvrable && l.ecranV3
+                        ? <button type="button" className="rig-bouton rig-bouton--plat" title={`Ouvrir « ${l.nomEcranV3} » pour essayer la touche`}
+                                  onClick={() => ouvrir(l.ecranV3!)}>{l.nomEcranV3}</button>
+                        : <span>{l.nomEcranV3 ?? '—'}</span>}
+                    </td>
+                    <td style={Explication}>{l.explication}</td>
+                  </tr>
+                )
+              })}
               {trouvees.length === 0 && (
-                <tr><td colSpan={7} className="rig-table__vide">Aucun raccourci ne répond à cette recherche.</td></tr>
+                <tr><td colSpan={8} className="rig-table__vide">Aucun raccourci ne répond à cette recherche.</td></tr>
               )}
               {trouvees.length > 0 && affichees.length === 0 && (
-                <tr><td colSpan={7} className="rig-table__vide">
+                <tr><td colSpan={8} className="rig-table__vide">
                   {`Aucun des ${trouvees.length} raccourcis ne contient « ${filtreRapide.trim()} ».`}
                 </td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'correspondances-touches-selection.csv',
+                          entetes: ['Écran de l\'ancien RIG', 'Ancienne touche', 'Ce qu\'elle faisait', 'Dans la V3', 'Nouvelle touche', 'Écran de la V3', 'Comment'],
+                          lignes: () => cochees.map((l) => [
+                            l.ecranV2, l.ancienneTouche, l.geste, STATUTS[l.statut].libelle, l.nouvelleTouche ?? '—', l.nomEcranV3 ?? '—', l.explication,
+                          ]),
+                        })} />
 
         <PiedListe aide="Un clic sur l'écran de la V3 l'ouvre pour essayer.">
           <span><b>{affichees.length}</b>{affichees.length > 1 ? ' raccourcis affichés' : ' raccourci affiché'}</span>

@@ -44,8 +44,8 @@ import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import type { ContexteDossierVue } from '../plan/types'
 import {
-  CelluleChevron, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe, PointEtat,
-  VuesListe, type ActionLigne, type Teinte,
+  BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe, PointEtat,
+  VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 
@@ -98,8 +98,9 @@ const TeinteType: Record<string, Teinte> = {
   Immatriculation: 'vert', Modification: 'bleu', 'Procedure collective': 'orange', Radiation: 'rouge', 'Depot des comptes': 'ardoise',
 }
 
-/** Les colonnes de « deja envoye » a une ligne : chevron, Annonce, Type, Date envoi, Date parution, Num parution, menu. */
-const NbColonnesEnvoye = 7
+/** Les colonnes de « a envoyer » (case + 6) et de « deja envoye » (case, chevron, Annonce, Type, Date envoi, Date parution, Num parution, menu). */
+const NbColonnesAEnvoyer = 7
+const NbColonnesEnvoye = 8
 
 export interface ProprietesEcranBodacc {
   /** Remonte le NUMERO de dossier de l'annonce cliquee : l'ecran ne connait pas la visionneuse. */
@@ -152,6 +153,8 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
     return q
   }
   const trouvees = filtrees(aEnvoyer)
+  const selection = useSelectionListe(aujourdhui === null ? [] : trouvees.map((l) => l.numAnnonce))
+  const cochees = aujourdhui === null ? [] : trouvees.filter((l) => selection.estCochee(l.numAnnonce))
   // La ligne depliee de « deja envoye » (une a la fois).
   const [ouverte, setOuverte] = useState<string | null>(null)
 
@@ -225,12 +228,12 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
           <table className="rig-table rig-lm-table">
             {aEnvoyer ? (
               <colgroup>
-                <col style={{ width: '14%' }} /><col style={{ width: '9%' }} /><col style={{ width: '11%' }} /><col />
+                <col style={{ width: 34 }} /><col style={{ width: '14%' }} /><col style={{ width: '9%' }} /><col style={{ width: '11%' }} /><col />
                 <col style={{ width: '15%' }} /><col style={{ width: '19%' }} />
               </colgroup>
             ) : (
               <colgroup>
-                <col style={{ width: 30 }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '12%' }} />
+                <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '12%' }} />
                 <col style={{ width: '13%' }} /><col style={{ width: '12%' }} /><col style={{ width: 34 }} />
               </colgroup>
             )}
@@ -238,6 +241,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
               {aEnvoyer ? (
                 // Colonnes de BodaccToSendRigDataGridView.cs (RIG v2).
                 <tr>
+                  <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={aujourdhui === null || trouvees.length === 0} />
                   <th>Num PC ou prevention</th>
                   <th>Code eve pro</th>
                   <th>Date eve pro</th>
@@ -248,6 +252,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
               ) : (
                 // Colonnes de BodaccAlreadySentRigDataGridView.cs (RIG v2) : les secondaires sont dans la ligne depliee.
                 <tr>
+                  <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={aujourdhui === null || trouvees.length === 0} />
                   <th aria-label="Deplier"></th>
                   <th>Texte Bodacc</th>
                   <th>Type annonce</th>
@@ -261,11 +266,14 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
             <tbody>
               {aujourdhui !== null && trouvees.map((ligne) => {
                 const retard = aEnvoyer && ligne.prevueEnvoi < aujourdhui
+                const cochee = selection.estCochee(ligne.numAnnonce)
                 const type = <Pastille teinte={TeinteType[ligne.typeAnnonce] ?? 'gris'}>{ligne.typeAnnonce}</Pastille>
                 if (aEnvoyer) {
+                  const classe = [retard ? 'rig-table__ligne--alerte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                   return (
-                    <tr key={ligne.numAnnonce} className={retard ? 'rig-table__ligne--alerte' : ''}
+                    <tr key={ligne.numAnnonce} className={classe}
                         onClick={() => ouvrirDossier(ligne.dossier)}>
+                      <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(ligne.numAnnonce, plage)} libelle={`Cocher l'annonce ${ligne.numAnnonce}`} />
                       <td className="rig-table__mono">{ligne.numPc}</td>
                       <td className="rig-table__mono">{ligne.codeEvePro}</td>
                       <td className="rig-table__mono">{dateCourte(ligne.dateEvePro)}</td>
@@ -278,10 +286,12 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                   )
                 }
                 const estOuverte = ouverte === ligne.numAnnonce
+                const classe = [estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                 const ouvrir: ActionLigne = { libelle: 'Ouvrir le dossier', fort: true, agir: () => ouvrirDossier(ligne.dossier) }
                 return (
                   <Fragment key={ligne.numAnnonce}>
-                    <tr className={estOuverte ? 'rig-lm-ouverte' : ''} onClick={() => ouvrirDossier(ligne.dossier)}>
+                    <tr className={classe} onClick={() => ouvrirDossier(ligne.dossier)}>
+                      <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(ligne.numAnnonce, plage)} libelle={`Cocher l'annonce ${ligne.numAnnonce}`} />
                       <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : ligne.numAnnonce)} />
                       <td title={ligne.texte}>{ligne.texte}</td>
                       <td title={ligne.typeAnnonce}>{type}</td>
@@ -312,11 +322,28 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                 )
               })}
               {aujourdhui !== null && trouvees.length === 0 && (
-                <tr><td colSpan={aEnvoyer ? 6 : NbColonnesEnvoye} className="rig-table__vide">Aucune annonce ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={aEnvoyer ? NbColonnesAEnvoyer : NbColonnesEnvoye} className="rig-table__vide">Aucune annonce ne repond a ces filtres.</td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie(aEnvoyer ? {
+                          fichier: 'bodacc-a-envoyer-selection.csv',
+                          entetes: ['Num ann.', 'Dossier', 'Num PC ou prevention', 'Code eve pro', 'Date eve pro', 'Texte Bodacc', 'Date prevue d\'envoi', 'Type annonce'],
+                          lignes: () => cochees.map((l) => [
+                            l.numAnnonce, l.dossier, l.numPc, l.codeEvePro, dateCourte(l.dateEvePro), l.texte, dateCourte(l.prevueEnvoi), l.typeAnnonce,
+                          ]),
+                        } : {
+                          fichier: 'bodacc-envoyees-selection.csv',
+                          entetes: ['Num ann.', 'Dossier', 'Num PC ou prevention', 'Code eve pro', 'Date eve pro', 'Texte Bodacc', 'Type annonce',
+                                    'Date envoi', 'Date trans.', 'Date parution', 'Num parution', 'Num bord.', 'Num fact.'],
+                          lignes: () => cochees.map((l) => [
+                            l.numAnnonce, l.dossier, l.numPc, l.codeEvePro, dateCourte(l.dateEvePro), l.texte, l.typeAnnonce,
+                            date(l.envoi), date(l.transmission), date(l.parution), l.numParution, l.numBord, l.numFact,
+                          ]),
+                        })} />
 
         <PiedListe aide="Clic sur une annonce pour ouvrir son dossier.">
           <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' annonces affichees' : ' annonce affichee'}</span>

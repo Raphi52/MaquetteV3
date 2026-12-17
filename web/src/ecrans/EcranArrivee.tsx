@@ -29,8 +29,9 @@ import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { dateSaisie, useNombreSaisi } from '../saisie'
 import {
-  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille,
-  PiedListe, PointEtat, VuesListe, exporterCsv, normaliser, useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
+  MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, exporterCsv, normaliser, useSelectionListe, useVuesDeSession,
+  type ActionLigne, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
@@ -125,8 +126,18 @@ export function teinteModeArrivee(libelle: string): Teinte {
   }
 }
 
-/** Les colonnes du tableau a une ligne : chevron, Expediteur, Mode, N Demande, Numerisation, Date et heure, menu. */
-const NbColonnes = 7
+/** Les colonnes du tableau a une ligne : case, chevron, Expediteur, Mode, N Demande, Numerisation, Date et heure, menu. */
+const NbColonnes = 8
+
+const EntetesArrivees = [
+  'N Arrivee', 'Date et heure', 'Mode', 'Nom', 'References', 'Case', 'Paiement', 'N Demande', 'Type de demande',
+  'Utilisateur designe', 'Numerisation', 'Attestation',
+] as const
+
+const ligneArriveeCsv = (a: LigneArrivee) => [
+  a.numero, a.horodatage, a.modeLisible, a.nom, a.references, a.case, a.paiementJoint ? 'oui' : '',
+  a.numDemande, a.typeDemande, a.utilisateur, a.numerise ? 'faite' : 'a faire', a.attestation ? 'oui' : '',
+]
 
 export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
   const [critNumArrivee, setCritNumArrivee] = useState('')
@@ -179,8 +190,12 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
   const [filtreRapide, setFiltreRapide] = useState('')
   const cherche = filtreRapide.trim()
   const chercheNormal = normaliser(cherche)
-  const affichees = cherche === '' ? trouvees : trouvees.filter((a) => normaliser(
+  const trouveesAvecCle = trouvees.map((a, i) => ({ a, cle: `${i}:${a.numero}` }))
+  const afficheesAvecCle = cherche === '' ? trouveesAvecCle : trouveesAvecCle.filter(({ a }) => normaliser(
     [a.numero, a.nom, a.references, a.numDemande, a.typeDemande, a.case, a.utilisateur].join(' ')).includes(chercheNormal))
+  const affichees = afficheesAvecCle.map((x) => x.a)
+  const selection = useSelectionListe(afficheesAvecCle.map((x) => x.cle))
+  const cochees = afficheesAvecCle.filter((x) => selection.estCochee(x.cle)).map((x) => x.a)
 
   // Les vues : les preposees, puis celles de la session. Leur compte est demande au pont, critere par critere,
   // avec la meme limite d'affichage : c'est le nombre de lignes que la vue MONTRERAIT.
@@ -250,11 +265,7 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
   }
 
   function exporter() {
-    exporterCsv('arrivees.csv',
-      ['N Arrivee', 'Date et heure', 'Mode', 'Nom', 'References', 'Case', 'Paiement', 'N Demande', 'Type de demande',
-       'Utilisateur designe', 'Numerisation', 'Attestation'],
-      affichees.map((a) => [a.numero, a.horodatage, a.modeLisible, a.nom, a.references, a.case, a.paiementJoint ? 'oui' : '',
-                            a.numDemande, a.typeDemande, a.utilisateur, a.numerise ? 'faite' : 'a faire', a.attestation ? 'oui' : '']))
+    exporterCsv('arrivees.csv', EntetesArrivees, affichees.map(ligneArriveeCsv))
   }
 
   return (
@@ -403,11 +414,12 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} />
               <col style={{ width: '14%' }} /><col style={{ width: '17%' }} /><col style={{ width: 34 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Expediteur</th>
                 <th>Mode</th>
@@ -418,18 +430,19 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
               </tr>
             </thead>
             <tbody>
-              {affichees.map((a, i) => {
-                const cle = `${i}:${a.numero}`
+              {afficheesAvecCle.map(({ a, cle }) => {
                 const liee = a.numDemande.trim() !== ''
                 const estOuverte = ouverte === cle
+                const cochee = selection.estCochee(cle)
                 const classe = [a.numerise ? '' : 'rig-table__ligne--alerte', liee ? '' : 'rig-table__ligne--inerte',
-                                estOuverte ? 'rig-lm-ouverte' : ''].filter((c) => c !== '').join(' ')
+                                estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter((c) => c !== '').join(' ')
                 const ouvrirDemande: ActionLigne = { libelle: 'Ouvrir la demande', fort: true, desactive: !liee, agir: () => ouvrir(a) }
                 return (
                   <Fragment key={cle}>
                   <tr className={classe || undefined}
                       title={liee ? `Ouvrir la demande ${a.numDemande}` : 'Aucune demande rattachee a cette arrivee'}
                       onClick={() => ouvrir(a)}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher l'arrivée ${a.numero}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                     <CelluleIdentite nom={a.nom}
                                      objet={<>{a.typeDemande}{a.typeDemande !== '' ? ' · ' : ''}<span>{a.numero}</span></>} />
@@ -476,6 +489,9 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({ fichier: 'arrivees-selection.csv', entetes: EntetesArrivees, lignes: () => cochees.map(ligneArriveeCsv) })} />
 
         <PiedListe aide="Clic sur une arrivee pour ouvrir sa demande.">
           <span><b>{affichees.length}</b>{affichees.length > 1 ? ' arrivees affichees' : ' arrivee affichee'}</span>

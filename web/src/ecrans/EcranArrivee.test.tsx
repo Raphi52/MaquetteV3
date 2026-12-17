@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranArrivee, type LigneArrivee, type VueArrivee } from './EcranArrivee'
 import { oublierVuesDeSession } from '../composants/ListeModerne'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -210,5 +210,74 @@ describe('EcranArrivee et la base du greffe', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Base injoignable La base du greffe 3801 ne répond pas.')
     expect(container.querySelectorAll('tbody tr .rig-lm-identite')).toHaveLength(0)
     expect(exemple(container)).toBeNull()
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranArrivee — sélection multiple', () => {
+  it('« Tout cocher » coche les arrivees affichees ; Copier et Exporter reprennent les colonnes de l\'export ; le filtre resserre la selection', async () => {
+    installerFauxPont({ 'EcranArrivee.Trouver': vue })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranArrivee ouvrirDossier={ouvrirDossier} />)
+    await screen.findByText('A1')
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(rangees(container).map((tr) => tr.classList.contains('rig-lm-cochee'))).toEqual([true, true])
+    expect(barreSelection().textContent).toContain('2sélectionnées')
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    const entetes = 'N Arrivee\tDate et heure\tMode\tNom\tReferences\tCase\tPaiement\tN Demande\tType de demande\tUtilisateur designe\tNumerisation\tAttestation'
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      entetes,
+      'A1\t09/09/2026 08:12\tPoste\tSCI DU PARC\tREF\t12\toui\t004176\tIMMAT\tR. VILAIN\tfaite\t',
+      'A2\t09/09/2026 08:12\tPoste\tSCI DU PARC\tREF\t12\toui\t\tIMMAT\tR. VILAIN\ta faire\t',
+    ])
+
+    // « Exporter » de la selection : le meme CSV que l'export de la liste, ligne d'en-tete comprise.
+    const urlAvant = URL.createObjectURL
+    const revoquerAvant = URL.revokeObjectURL
+    const blobs: Blob[] = []
+    URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:test' })
+    URL.revokeObjectURL = vi.fn()
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Exporter' }))
+      const exporterListe = screen.getAllByRole('button', { name: 'Exporter' }).find((b) => !barreSelection().contains(b))!
+      fireEvent.click(exporterListe)
+      expect(blobs).toHaveLength(2)
+      const lire = (b: Blob) => new Promise<string>((ok) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.readAsText(b, 'utf-8') })
+      const [selection, liste] = await Promise.all(blobs.map(lire))
+      expect(selection).toBe(liste)
+      expect(selection!.split('\r\n')[0]).toBe(entetes.split('\t').join(';'))
+    } finally {
+      clic.mockRestore()
+      URL.createObjectURL = urlAvant
+      URL.revokeObjectURL = revoquerAvant
+    }
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une arrivee…' }), { target: { value: 'A2' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une arrivee…' }), { target: { value: '' } })
+    // A1, sortie par le filtre, a quitte la selection.
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'arrivée A1' }))
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('true')
+    expect(ouvrirDossier).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranFicheClient, type VueClients, type VueFicheClient } from './EcranFicheClient'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
@@ -19,7 +19,7 @@ async function ouvrir(liste: VueClients = Demo, fiche?: (id: unknown) => VueFich
 // Valeurs attendues : celles de l'ecran Blazor (EcranFicheClient.razor), fiche LEROY au depart.
 // Milliers : montant() (ListeModerne.tsx) les separe par l'espace insecable U+00A0.
 const lignes = (c: HTMLElement) =>
-  [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
+  [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
 const valeur = valeurAffichee
 const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
 // Les onglets de la fiche, en puces comptees.
@@ -178,5 +178,64 @@ describe('EcranFicheClient', () => {
     expect(libellesZone('Entreprise', 'à lire')).toEqual(['Raison sociale', 'N de compte', 'Siren', 'Adresse', 'Abrege', 'Type de compte',
       'Etat du compte', 'Groupe client', 'Date de naissance', 'N PC ou prevention', 'E-mail du client'])
     expect(screen.queryByRole('button', { name: 'Valider la fiche' })).toBeNull()
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranFicheClient — sélection multiple et filtre des contacts', () => {
+  it('Compte : « Tout cocher » sur les mouvements affiches, Copier ; la carte Debits resserre la selection', async () => {
+    const { container } = await ouvrir()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(3)
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      'Date\tMouvement\tDebit\tCredit\tSolde',
+      '04/07/2026\tFacture FA-44120\t194,85\t\t194,85',
+      '28/07/2026\tEncaissement CH-4471\t\t194,85\t0,00',
+      '19/08/2026\tFacture FA-45120\t812,40\t\t812,40',
+    ])
+    const [, debits] = [...container.querySelectorAll<HTMLElement>('.rig-lm-carte')]
+    fireEvent.click(debits!)
+    expect(barreSelection().textContent).toContain('2sélectionnées')
+  })
+
+  it('Contacts : « Aller a un contact… » filtre nom, role, e-mail et telephone ; « Tout cocher », Copier', async () => {
+    const { container } = await ouvrir()
+    fireEvent.click(puce(/^Contacts/))
+    const champ = screen.getByRole('textbox', { name: 'Aller a un contact…' })
+    fireEvent.change(champ, { target: { value: 'assistante' } })
+    expect(lignes(container).map((l) => l[0])).toEqual(['Sarah HUETAssistante'])
+    fireEvent.change(champ, { target: { value: 'a.leroy@' } })
+    expect(lignes(container).map((l) => l[0])).toEqual(['Antoine LEROYMandataire'])
+    fireEvent.change(champ, { target: { value: '11 25' } })
+    expect(lignes(container).map((l) => l[0])).toEqual(['Sarah HUETAssistante'])
+    fireEvent.change(champ, { target: { value: 'zzz' } })
+    expect(screen.getByText('Aucun des 2 contacts ne contient « zzz ».')).toBeTruthy()
+    fireEvent.change(champ, { target: { value: '' } })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      'Contact\tRole\tTelephone\tE-mail\tPrincipal',
+      'Antoine LEROY\tMandataire\t03 26 40 11 22\ta.leroy@exemple.fr\toui',
+      'Sarah HUET\tAssistante\t03 26 40 11 25\ts.huet@exemple.fr\t',
+    ])
+    fireEvent.change(champ, { target: { value: 'huet' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

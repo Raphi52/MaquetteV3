@@ -45,7 +45,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { BarreListe } from '../composants/BarreListe'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
-import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe } from '../composants/ListeModerne'
+import {
+  BarreChoixMultiples, BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat,
+  VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type QuestionSelection,
+} from '../composants/ListeModerne'
 import { TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
 
 export interface ModeleMessage {
@@ -205,6 +208,11 @@ const AccuseDe = {
   comptabilite: 'ADRESSE_MAIL_ACCUSE_ENVOI_CPT',
 } as const
 type CaseUtilisable = keyof typeof AccuseDe
+/** Les cases « Utilisable … » du formulaire, dans l'ordre de la V2. */
+const CasesUtilisables: { cle: CaseUtilisable; libelle: string }[] = [
+  { cle: 'lot1', libelle: 'Utilisable RCS' }, { cle: 'lot2', libelle: 'Utilisable judiciaire' },
+  { cle: 'inscription', libelle: 'Utilisable privilège' }, { cle: 'comptabilite', libelle: 'Utilisable comptabilité' },
+]
 
 /** Le refus du serveur sous habillage (ReglesCourriels.ControlerModele), dit des le clic sur « Ajouter le logo ». */
 const RefusLogo = 'Le tag $LOGO$ est interdit quand un template est actif (le logo est positionné dans le template).'
@@ -551,6 +559,12 @@ export function EcranMessagerie() {
   const [question, setQuestion] = useState<QuestionEnCours | null>(null)
   // « Aller à une liste… » (Ctrl K) : filtre la liste des listes de distribution AFFICHEE, sans toucher aux criteres.
   const [filtreListes, setFiltreListes] = useState('')
+  // La question de « Désactiver » / « Réactiver » sur les listes cochees (la V2 la pose liste par liste).
+  const [questionLot, setQuestionLot] = useState<QuestionSelection | null>(null)
+  // Les filtres des groupes a choix multiples du formulaire d'un modele (des 4 choix).
+  const [filtreCopie, setFiltreCopie] = useState('')
+  const [filtreListesDefaut, setFiltreListesDefaut] = useState('')
+  const [filtreUtilisation, setFiltreUtilisation] = useState('')
 
   const modifie = saisie !== null && !memes(saisie, initiale)
   const listeModifiee = liste !== null && !memes(liste, listeInitiale)
@@ -617,6 +631,12 @@ export function EcranMessagerie() {
     }
   }
 
+  const listes = (vue?.listes ?? []).filter((l) => inactifs || l.actif)
+  const listesAffichees = estBlanc(filtreListes) ? listes
+    : listes.filter((l) => contientSansCasse(`${l.code} ${l.libelle} ${l.adresses}`, filtreListes.trim()))
+  const selectionListes = useSelectionListe(listesAffichees.map((l) => String(l.id)))
+  const listesCochees = listesAffichees.filter((l) => selectionListes.estCochee(String(l.id)))
+
   if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement des modèles de courriel…</p></div>
 
   if (vue.mode !== 'serveur' && vue.mode !== 'demo') {
@@ -647,9 +667,6 @@ export function EcranMessagerie() {
     trouves = trouves.filter((m) => contientSansCasse(m.type, t) || contientSansCasse(m.libelleEcran ?? '', t))
   }
   if (critDomaines.size > 0) trouves = trouves.filter((m) => domaines.some((d) => critDomaines.has(d.nom) && d.vrai(m)))
-  const listes = vue.listes.filter((l) => inactifs || l.actif)
-  const listesAffichees = estBlanc(filtreListes) ? listes
-    : listes.filter((l) => contientSansCasse(`${l.code} ${l.libelle} ${l.adresses}`, filtreListes.trim()))
   const publiques = listesAffichees.filter((l) => l.proprietaire === '*').length
   const desactivees = listesAffichees.filter((l) => !l.actif).length
   const a = fiche?.apercu
@@ -764,6 +781,72 @@ export function EcranMessagerie() {
     if (liste?.id === null) { setListe(null); setListeInitiale(null); return }
     setListe(listeInitiale)
   }
+  /** « Désactiver » / « Réactiver » en lot : la question de la V2 une fois, puis EcranMessagerie.ActiverListe liste par liste ;
+   *  la vue relue est celle du dernier geste reussi, et le compte rendu dit combien ont ete refusees. */
+  const activerListes = (cibles: ListeDiffusion[], actif: boolean) => {
+    const geste = actif ? 'Réactiver' : 'Désactiver'
+    setQuestionLot({
+      geste,
+      texte: `Voulez-vous vraiment ${actif ? 'réactiver' : 'désactiver'} ${cibles.length > 1 ? `ces ${cibles.length} listes` : 'cette liste'} ?`,
+      non: () => setQuestionLot(null),
+      oui: () => {
+        setQuestionLot(null)
+        if (!libre()) return
+        setOccupe(true)
+        void (async () => {
+          let derniere: VueEcranMessagerie | null = null
+          const refus: string[] = []
+          try {
+            for (const l of cibles) {
+              const r = await appeler<ResultatMessagerie>('EcranMessagerie.ActiverListe', l.id, actif)
+              if (r.ok) { if (r.vue) derniere = r.vue } else refus.push(`${l.code} : ${r.message}`)
+            }
+          } finally {
+            if (derniere) poserVue(derniere)
+            setOccupe(false)
+          }
+          const faites = cibles.length - refus.length
+          setResultat(refus.length === 0
+            ? { ok: true, texte: `${faites} ${faites > 1 ? 'listes' : 'liste'} ${actif ? 'réactivée(s)' : 'désactivée(s)'}.` }
+            : { ok: false, texte: `${faites} sur ${cibles.length} ${actif ? 'réactivée(s)' : 'désactivée(s)'}. Refus — ${refus.join(' ; ')}` })
+          selectionListes.vider()
+        })()
+      },
+    })
+  }
+  const actionsListes: ActionLigne[] = [
+    ...(ecriture ? [
+      { libelle: 'Désactiver', desactive: occupe || !listesCochees.some((l) => l.actif),
+        agir: () => activerListes(listesCochees.filter((l) => l.actif), false) },
+      { libelle: 'Réactiver', desactive: occupe || !listesCochees.some((l) => !l.actif),
+        agir: () => activerListes(listesCochees.filter((l) => !l.actif), true) },
+    ] : []),
+    ...actionsExportCopie({
+      fichier: 'listes-distribution-selection.csv',
+      entetes: ['Code', 'Liste', 'RCS', 'Judiciaire', 'Propriétaire', 'État', 'Adresses'],
+      lignes: () => listesCochees.map((l) => [
+        l.code, l.libelle, ouiNon(l.rcs), ouiNon(l.judiciaire), proprietaire(l.proprietaire), l.actif ? 'Active' : 'Désactivée', adresses(l.adresses),
+      ]),
+    }),
+  ]
+
+  // Les groupes a choix multiples du formulaire : ce que montre leur filtre, et « Tout » / « Aucun » sur ces choix-la.
+  const copieVisibles = BoitesCopie.filter((b) => estBlanc(filtreCopie) || contientSansCasse(`${b} ${libelleBoite(b, adresseDe(b))}`, filtreCopie.trim()))
+  const listesDefautVisibles = listesACocher.filter((l) => estBlanc(filtreListesDefaut) || contientSansCasse(`${l.code} ${l.libelle}`, filtreListesDefaut.trim()))
+  const utilisationVisibles = CasesUtilisables.filter((d) => estBlanc(filtreUtilisation) || contientSansCasse(d.libelle, filtreUtilisation.trim()))
+  const toutCopie = (cocher: boolean) => setSaisie((f) => (f ? {
+    ...f, copie: { ...f.copie, boites: cocher ? [...new Set([...f.copie.boites, ...copieVisibles])] : f.copie.boites.filter((b) => !copieVisibles.includes(b)) },
+  } : f))
+  const toutListesDefaut = (cocher: boolean) => setSaisie((f) => {
+    if (!f) return f
+    const ids = listesDefautVisibles.map((l) => l.id)
+    return { ...f, listes: cocher ? [...new Set([...f.listes, ...ids])] : f.listes.filter((x) => !ids.includes(x)) }
+  })
+  /** « Tout » / « Aucun » sur les cases « Utilisable … » visibles, avec leurs regles (accuse en copie, envoi automatique). */
+  const toutUtilisation = (cocher: boolean) => {
+    for (const d of utilisationVisibles) if (saisie && saisie[d.cle] !== cocher) basculerUtilisable(d.cle)
+  }
+
   const activerListe = (l: ListeDiffusion) => setQuestion({
     objet: `liste:${l.id}`, texte: `Voulez-vous vraiment ${l.actif ? 'désactiver' : 'activer'} cette liste ?`,
     oui: () => void agir(() => appeler<ResultatMessagerie>('EcranMessagerie.ActiverListe', l.id, !l.actif), (r) => {
@@ -875,15 +958,21 @@ export function EcranMessagerie() {
               <div className="rig-table-cadre">
                 <table className="rig-table rig-lm-table">
                   <colgroup>
-                    <col style={{ width: '30%' }} /><col style={{ width: '18%' }} /><col style={{ width: '15%' }} />
+                    <col style={{ width: 34 }} /><col style={{ width: '30%' }} /><col style={{ width: '18%' }} /><col style={{ width: '15%' }} />
                     <col style={{ width: '12%' }} /><col />
                   </colgroup>
                   <thead>
-                    <tr>{['Liste', 'Domaines', 'Propriétaire', 'État', 'Adresses'].map((t) => <th key={t}>{t}</th>)}</tr>
+                    <tr>
+                      <EnteteCase etat={selectionListes.etat} basculer={selectionListes.basculerToutes} desactive={listesAffichees.length === 0} />
+                      {['Liste', 'Domaines', 'Propriétaire', 'État', 'Adresses'].map((t) => <th key={t}>{t}</th>)}
+                    </tr>
                   </thead>
                   <tbody>
                     {listesAffichees.map((l) => (
-                      <tr key={l.id} aria-selected={liste?.id === l.id} onClick={() => ouvrirListe(l)}>
+                      <tr key={l.id} aria-selected={liste?.id === l.id} onClick={() => ouvrirListe(l)}
+                          className={selectionListes.estCochee(String(l.id)) ? 'rig-lm-cochee' : undefined}>
+                        <CelluleCase cochee={selectionListes.estCochee(String(l.id))} basculer={(plage) => selectionListes.basculer(String(l.id), plage)}
+                                     libelle={`Cocher la liste ${l.code}`} />
                         <CelluleIdentite nom={l.libelle} objet={l.code} titre={`${l.libelle} · ${l.code}`} />
                         <td title={`RCS : ${ouiNon(l.rcs)}, judiciaire : ${ouiNon(l.judiciaire)}`}>
                           {l.rcs && <Pastille teinte="bleu">RCS</Pastille>}{l.rcs && l.judiciaire && ' '}
@@ -896,14 +985,15 @@ export function EcranMessagerie() {
                       </tr>
                     ))}
                     {listes.length === 0 && (
-                      <tr><td colSpan={5} className="rig-table__vide">Aucune liste de distribution dans ce greffe.</td></tr>
+                      <tr><td colSpan={6} className="rig-table__vide">Aucune liste de distribution dans ce greffe.</td></tr>
                     )}
                     {listes.length > 0 && listesAffichees.length === 0 && (
-                      <tr><td colSpan={5} className="rig-table__vide">{`Aucune des ${listes.length} listes ne contient « ${filtreListes.trim()} ».`}</td></tr>
+                      <tr><td colSpan={6} className="rig-table__vide">{`Aucune des ${listes.length} listes ne contient « ${filtreListes.trim()} ».`}</td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
+              <BarreSelection nombre={listesCochees.length} vider={selectionListes.vider} actions={actionsListes} question={questionLot} />
               <PiedListe>
                 <span><b>{listesAffichees.length}</b>{listesAffichees.length > 1 ? ' listes affichées' : ' liste affichée'}</span>
               </PiedListe>
@@ -1007,8 +1097,13 @@ export function EcranMessagerie() {
                       changer={(v) => changer('reponse', { ...saisie.reponse, libre: v })} />
               {/* MANY_CHOICES « CC » : sans « ne pas répondre », avec les accuses d'envoi du greffe. */}
               <div className="rig-kicker" style={Pleine}>Copie cachée</div>
+              <div style={Pleine}>
+                <BarreChoixMultiples etiquette="Copie cachée" total={BoitesCopie.length} visibles={copieVisibles.length}
+                                     actifs={copieVisibles.filter((b) => saisie.copie.boites.includes(b)).length} basculerTout={toutCopie}
+                                     filtre={filtreCopie} changerFiltre={setFiltreCopie} />
+              </div>
               <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Copie cachée">
-                {BoitesCopie.map((b) => (
+                {copieVisibles.map((b) => (
                   <Bascule key={b} libelle={libelleBoite(b, adresseDe(b))} titre={`[${b}]`} vrai={saisie.copie.boites.includes(b)}
                            basculer={() => basculerCopie(b)} />
                 ))}
@@ -1017,18 +1112,29 @@ export function EcranMessagerie() {
                       changer={(v) => changer('copie', { ...saisie.copie, libre: v })} />
               <Saisie libelle="Destinataire par défaut" valeur={saisie.destinataireDefaut} changer={(v) => changer('destinataireDefaut', v)} taille={200} />
               <div className="rig-kicker" style={Pleine}>Listes par défaut</div>
+              {listesACocher.length > 0 && (
+                <div style={Pleine}>
+                  <BarreChoixMultiples etiquette="Listes par défaut" total={listesACocher.length} visibles={listesDefautVisibles.length}
+                                       actifs={listesDefautVisibles.filter((l) => saisie.listes.includes(l.id)).length} basculerTout={toutListesDefaut}
+                                       filtre={filtreListesDefaut} changerFiltre={setFiltreListesDefaut} />
+                </div>
+              )}
               <div style={{ ...Pleine, ...Bascules }} role="group" aria-label="Listes par défaut">
-                {listesACocher.map((l) => (
+                {listesDefautVisibles.map((l) => (
                   <Bascule key={l.id} libelle={`${l.code} — ${l.libelle}`} vrai={saisie.listes.includes(l.id)} basculer={() => basculerListeDefaut(l.id)} />
                 ))}
                 {listesACocher.length === 0 && <span style={Note}>Aucune liste de distribution active.</span>}
               </div>
               <div className="rig-kicker" style={Pleine}>Utilisation</div>
+              <div style={Pleine}>
+                <BarreChoixMultiples etiquette="Utilisation" total={CasesUtilisables.length} visibles={utilisationVisibles.length}
+                                     actifs={utilisationVisibles.filter((d) => saisie[d.cle]).length} basculerTout={toutUtilisation}
+                                     filtre={filtreUtilisation} changerFiltre={setFiltreUtilisation} />
+              </div>
               <div style={{ ...Pleine, ...Bascules }} aria-label="Cases du modèle">
-                <Bascule libelle="Utilisable RCS" vrai={saisie.lot1} basculer={() => basculerUtilisable('lot1')} />
-                <Bascule libelle="Utilisable judiciaire" vrai={saisie.lot2} basculer={() => basculerUtilisable('lot2')} />
-                <Bascule libelle="Utilisable privilège" vrai={saisie.inscription} basculer={() => basculerUtilisable('inscription')} />
-                <Bascule libelle="Utilisable comptabilité" vrai={saisie.comptabilite} basculer={() => basculerUtilisable('comptabilite')} />
+                {utilisationVisibles.map((d) => (
+                  <Bascule key={d.cle} libelle={d.libelle} vrai={saisie[d.cle]} basculer={() => basculerUtilisable(d.cle)} />
+                ))}
                 {vue.estAmitel && (
                   <Bascule libelle={DomaineAmitel.libelle} vrai={saisie.reserveAmitel} basculer={() => changer('reserveAmitel', !saisie.reserveAmitel)} />
                 )}

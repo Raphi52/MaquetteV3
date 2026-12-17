@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranVerrous, societeEtObjet, type LigneVerrou, type VueVerrous } from './EcranVerrous'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
@@ -34,7 +34,7 @@ describe('EcranVerrous', () => {
     const rangees = container.querySelectorAll('tbody tr')
     expect(rangees).toHaveLength(2)
     // Une ligne : la societe en gras, l'objet et le numero en gris ; l'etat en point colore.
-    expect([...rangees[0]!.querySelectorAll('td')].map((td) => td.textContent))
+    expect([...rangees[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
       .toEqual(['TRANSNORD SADepot de bilan · 004151', 'En controle', 'C. BENIER', '11 j'])
     expect(rangees[0]!.querySelector('.rig-lm-avatar')).toBeNull()
     expect(rangees[0]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
@@ -117,7 +117,7 @@ describe('EcranVerrous ouvert depuis une affaire', () => {
     installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} dossier={contexteDossier()} />)
     await waitFor(() => expect(synthese(container)).toMatch(/^1 dossier\(s\)/))
-    expect([...container.querySelectorAll('tbody tr td')].map((td) => td.textContent).slice(0, 3))
+    expect([...container.querySelectorAll('tbody tr td:not(.rig-lm-cellule-case)')].map((td) => td.textContent).slice(0, 3))
       .toEqual(['SCI DU PARCModification · 004176', 'En controle', 'M. DURAND'])
 
     const bascule = screen.getByRole('button', { name: 'Dossier 004176 seulement' })
@@ -191,5 +191,45 @@ describe('EcranVerrous : provenance des verrous', () => {
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(container.querySelectorAll('tbody tr.rig-lm-ligne')).toHaveLength(0)
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranVerrous — sélection multiple', () => {
+  it('cle par rang : deux demandes d\'un meme dossier se cochent a part ; Copier ; le filtre resserre la selection', async () => {
+    const doublees: LigneVerrou[] = [...lignes, { ...lignes[0]!, nom: 'Modification - TRANSNORD SA', utilisateur: 'M. DURAND', age: 2 }]
+    installerFauxPont({ 'EcranVerrous.Verrouilles': (): VueVerrous => ({ lignes: doublees, detenteurs: [] }) })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranVerrous ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(4))
+    const cases = screen.getAllByRole('checkbox', { name: 'Cocher le dossier 004151' })
+    expect(cases).toHaveLength(2)
+    fireEvent.click(cases[1]!)
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.classList.contains('rig-lm-cochee'))).toEqual([false, false, false, true])
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      'Dossier\tNom\tEtat\tDetenu par\tDepuis (jours)',
+      '004151\tModification - TRANSNORD SA\tEn controle\tM. DURAND\t2',
+    ])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(barreSelection().textContent).toContain('4sélectionnées')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un dossier…' }), { target: { value: 'durand' } })
+    expect(barreSelection().textContent).toContain('2sélectionnées')
   })
 })

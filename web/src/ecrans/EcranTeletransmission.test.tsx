@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranTeletransmission, type VueTeletransmission } from './EcranTeletransmission'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
@@ -155,5 +155,42 @@ describe('EcranTeletransmission et la base du greffe', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Aucun greffe ouvert Aucun greffe n’est ouvert dans cette session.')
     expect(screen.queryByText('Canal au vert')).toBeNull()
     expect(exemple(container)).toBeNull()
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranTeletransmission — sélection multiple', () => {
+  it('la case n\'ouvre pas l\'affaire ; « Tout cocher » ; Copier ; le filtre resserre la selection', async () => {
+    installerFauxPont({ 'EcranTeletransmission.Flux': vue })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranTeletransmission ouvrirDossier={ouvrirDossier} />)
+    await screen.findByText('Canal au vert')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher le flux A7' }))
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
+    expect((await copierLaSelection()).split('\r\n')).toEqual([
+      'N Flux\tEmetteur\tReferences\tMode\tDemande\tNumerise\tRecu le',
+      'A7\tINFOGREFFE\tR1\tEdi\t004151\tnon\t09/09/2026 09:12',
+      'A8\tINPI\tR2\tEdi\t\toui\t09/09/2026 09:30',
+    ])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un flux…' }), { target: { value: 'inpi' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranControleVidiged, actualiserDemo, resumeTaille, type ControlesVidigedLus, type CriteresVidiged, type VueControleVidiged } from './EcranControleVidiged'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 const compte = (c: HTMLElement) => (c.querySelector('.rig-lm-synthese')!.textContent ?? '').replace(/\s/g, ' ')
 const rangees = (c: HTMLElement) => [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')]
 // La premiere cellule est le chevron : Count, Date d'archivage, Type, GuidVidiged, CD, Info, Taille suivent.
-const guids = (c: HTMLElement) => rangees(c).map((tr) => tr.querySelectorAll('td')[4]?.textContent)
+const guids = (c: HTMLElement) => rangees(c).map((tr) => tr.querySelectorAll('td:not(.rig-lm-cellule-case)')[4]?.textContent)
 
 // La lecture et le geste vivent au serveur (Serveur/Socle/EcransMain/LectureControleVidiged.cs, EcritureControleVidiged.cs), prouves par
 // la sonde du parcours complet (tests/ParcoursCompletCheck/Sondes/ControleVidiged.cs) sur le jeu du banc. Ici : l'ecran affiche ce que le
@@ -37,7 +37,7 @@ describe('EcranControleVidiged', () => {
     expect(screen.getByRole('button', { name: '9201' }).className).toBe('rig-bascule rig-bascule--actif')
     expect(screen.getByRole('button', { name: '7501' }).className).toBe('rig-bascule')
     expect(rangees(container)[1]!.className).toBe('rig-table__ligne--alerte')
-    expect(rangees(container)[0]!.querySelectorAll('td')[7]!.textContent).toBe('75,20')
+    expect(rangees(container)[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')[7]!.textContent).toBe('75,20')
     expect(screen.getByText(/Traitements en cours/).textContent).toContain('9201 / DEPOT (dernier document 300004)')
     expect(container.querySelector('[role="note"] .rig-lm-etat')).toBeNull()
     expect((screen.getByRole('button', { name: 'Poursuivre' }) as HTMLButtonElement).disabled).toBe(true)
@@ -118,5 +118,42 @@ describe('regles du controle (RIG v2, OPE_RESULTATS.cs)', () => {
     expect(resumeTaille(259045)).toBe('252,974 Ko')
     expect(resumeTaille(5 * 1024 * 1024)).toBe('5,000 Mo')
     expect(resumeTaille(2 * 1024 * 1024 * 1000)).toBe('2,000 Go')
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranControleVidiged — sélection multiple', () => {
+  it('« Tout cocher » sur les controles affiches ; Copier ; le filtre resserre la selection', async () => {
+    installerFauxPont({ 'EcranControleVidiged.Controles': (): VueControleVidiged => ({ mode: 'serveur', message: null, controles: lus() }) })
+    const { container } = render(<EcranControleVidiged />)
+    await waitFor(() => expect(guids(container)).toHaveLength(2))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(rangees(container).map((tr) => tr.classList.contains('rig-lm-cochee'))).toEqual([true, true])
+    // La ligne sans CD garde son alerte.
+    expect(rangees(container)[1]!.className).toBe('rig-table__ligne--alerte rig-lm-cochee')
+    const texte = (await copierLaSelection()).split('\r\n').map((l) => l.split('\t'))
+    expect(texte[0]).toEqual(['Count', 'Date', 'Date d\'archivage', 'Greffe', 'Type', 'GuidVidiged', 'CD', 'Id CD', 'Info', 'Taille (Ko)'])
+    expect(texte.slice(1).map((c) => [c[5], c[6], c[8], c[9]])).toEqual([
+      ['6f1c1e2a-0000-4000-8000-000000300004', 'CD-2026-09', 'Archive', '75,20'],
+      ['6f1c1e2a-0000-4000-8000-000000300001', 'Sans CD', 'PDF lisible', '177,78'],
+    ])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un controle…' }), { target: { value: '300001' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

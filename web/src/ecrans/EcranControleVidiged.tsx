@@ -22,7 +22,10 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ResultatGesteVue } from './formes/commun'
 import { contientSansCasse, entierLisible, estBlanc } from '../criteres'
 import { nombre } from '../format'
-import { CelluleChevron, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat,
+  actionsExportCopie, useSelectionListe, type Teinte,
+} from '../composants/ListeModerne'
 
 /** Une ligne de la grille (Contrats/EcransMain/ControleVidiged.cs, ControleVidigedLu). */
 export interface ControleVidigedLu {
@@ -132,8 +135,8 @@ function dateHeure(iso: string | null): string {
 
 const TeintesBase: Record<string, Teinte> = { DEPOT: 'bleu', FORMALITE: 'violet', INSCRIPTION: 'vert', REQUISITION: 'orange' }
 
-/** Les colonnes : chevron, Count, Date d'archivage, Type, GuidVidiged, CD, Info, Taille. */
-const NbColonnes = 8
+/** Les colonnes : case, chevron, Count, Date d'archivage, Type, GuidVidiged, CD, Info, Taille. */
+const NbColonnes = 9
 
 export function EcranControleVidiged() {
   const [vue, setVue] = useState<VueControleVidiged | null>(null)
@@ -163,6 +166,8 @@ export function EcranControleVidiged() {
   const greffesConnus = lus?.greffesConnus ?? []
   const bases = lus?.bases ?? BasesV2
   const visibles = (lus?.lignes ?? []).filter((l) => estBlanc(recherche) || contientSansCasse(l.guid, recherche.trim()) || contientSansCasse(l.info, recherche.trim()))
+  const selection = useSelectionListe(visibles.map((l) => String(l.id)))
+  const cochees = visibles.filter((l) => selection.estCochee(String(l.id)))
   const page = demande?.page ?? 1
 
   function basculer(liste: 'greffes' | 'bases', valeur: string) {
@@ -264,11 +269,12 @@ export function EcranControleVidiged() {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col style={{ width: 56 }} /><col style={{ width: 112 }} /><col style={{ width: 120 }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col style={{ width: 56 }} /><col style={{ width: 112 }} /><col style={{ width: 120 }} />
               <col style={{ width: '27%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: 96 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={visibles.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th className="rig-lm-droite">Count</th>
                 <th>Date d'archivage</th>
@@ -282,9 +288,12 @@ export function EcranControleVidiged() {
             <tbody>
               {visibles.map((l) => {
                 const estOuverte = ouverte === l.id
+                const cle = String(l.id)
+                const cochee = selection.estCochee(cle)
                 return (
                   <Fragment key={l.id}>
-                    <tr className={[l.cd === '' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')}>
+                    <tr className={[l.cd === '' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')}>
+                      <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher le contrôle ${l.guid}`} />
                       <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : l.id)} />
                       <td className="rig-lm-droite">{l.rang}</td>
                       <td className="rig-table__mono">{dateHeure(l.dateArchivage)}</td>
@@ -311,6 +320,16 @@ export function EcranControleVidiged() {
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({
+                          fichier: 'controle-vidiged-selection.csv',
+                          entetes: ['Count', 'Date', 'Date d\'archivage', 'Greffe', 'Type', 'GuidVidiged', 'CD', 'Id CD', 'Info', 'Taille (Ko)'],
+                          lignes: () => cochees.map((l) => [
+                            String(l.rang), dateHeure(l.date), dateHeure(l.dateArchivage), l.greffe, l.base, l.guid,
+                            l.cd || 'Sans CD', String(l.idCd), l.info, nombre(Math.round((l.tailleOctets / 1024) * 100) / 100, 2),
+                          ]),
+                        })} />
 
         {lus !== null && lus.enCours.length > 0 && (
           <p className="rig-eg-note" role="note">

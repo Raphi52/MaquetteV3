@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Demonstration, EcranArchivage, type VueArchivage } from './EcranArchivage'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
@@ -28,7 +28,7 @@ describe('EcranArchivage', () => {
     expect(synthese(container)).toBe('4 retenues sur 5 · 58 pieces · bordereau non prepare')
     expect(container.querySelector('.rig-tcw__exemple')!.textContent).toBe('exemple')
     const premiere = container.querySelectorAll('tbody tr')[0]!
-    const cellules = premiere.querySelectorAll('td')
+    const cellules = premiere.querySelectorAll('td:not(.rig-lm-cellule-case)')
     expect(cellules).toHaveLength(6)
     // Dossier : denomination en gras, numero de dossier en gris.
     expect(cellules[0]!.querySelector('.rig-lm-avatar')).toBeNull()
@@ -131,7 +131,7 @@ describe('EcranArchivage branche sur la base', () => {
     await screen.findByText('ALPHA BASE SARL')
     expect(pont.appels).toHaveBeenCalledWith('EcranArchivage.Dossiers', '2012-01-01', '2016-12-31', 'B', '')
     expect(synthese(container)).toBe('1 retenue sur 1 · bordereau non prepare')
-    const cellules = [...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')].slice(1).map((td) => td.textContent)
+    const cellules = [...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')].slice(1).map((td) => td.textContent)
     expect(cellules).toEqual(['B1', '03/06/2015', '', '', 'A archiver'])
     // « Nombre de dossiers » est le compte de RIG v2, en lecture ; aucune colonne de pieces inventee au pied.
     expect(valeurAffichee('Nombre de dossiers')).toBe('1')
@@ -199,5 +199,45 @@ describe('EcranArchivage branche sur la base', () => {
     render(<EcranArchivage ouvrirDossier={vi.fn()} />)
     await screen.findByText(/La base du greffe 3801 ne répond pas/)
     expect(screen.queryByText('SARL MENUISERIE COLLIN')).toBeNull()
+  })
+})
+
+/** La barre noire de la selection (BarreSelection du socle). */
+const barreSelection = () => screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+/** « Copier » de la barre : rend le texte tabule envoye au presse-papiers. */
+async function copierLaSelection(): Promise<string> {
+  const ecrire = vi.fn().mockResolvedValue(undefined)
+  const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+  try {
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    return ecrire.mock.calls[0]![0] as string
+  } finally {
+    if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+}
+
+describe('EcranArchivage — sélection multiple', () => {
+  it('« Tout cocher » coche les formalites affichees, la case n\'ouvre pas le dossier ; Copier ; le filtre resserre la selection', async () => {
+    const ouvrirDossier = vi.fn()
+    const { container } = await ouvrir(ouvrirDossier)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher le dossier 1998B00214' }))
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    expect(barreSelection().textContent).toContain('1sélectionnée')
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(4)
+    expect(barreSelection().textContent).toContain('4sélectionnées')
+    const texte = (await copierLaSelection()).split('\r\n')
+    expect(texte[0]).toBe('Dossier\tDénomination\tType RCS\tDate de radiation\tDernier dépôt\tPièces\tÉtat')
+    expect(texte).toContain('1998B00214\tSARL MENUISERIE COLLIN\tPM\t12/03/2014\t04/11/2013\t18\tA archiver')
+    expect(texte).toHaveLength(5)
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une formalite…' }), { target: { value: 'collin' } })
+    expect(barreSelection().textContent).toContain('1sélectionnée')
+    fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Vider la sélection' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
   })
 })
