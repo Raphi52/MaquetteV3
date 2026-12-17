@@ -643,16 +643,17 @@
   box-shadow: inset 0 0 0 calc(var(--na-u) * .11) rgba(255, 255, 255, .95), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(var(--na-ombre), .24);
 }
 .rig-na--hologramme .na-carte {
-  --na-film: #ffb0ea 0%, #ffd3a6 7%, #f0ffae 14%, #a6ffdc 21%, #a2d2ff 28%, #cfaaff 35%, #ffb0ea 42%;
+  --na-film: #ffb0ea 0%, #ffd3a6 4.67%, #f0ffae 9.33%, #a6ffdc 14%, #a2d2ff 18.67%, #cfaaff 23.33%, #ffb0ea 28%;
 }
 .rig-na--nuit.rig-na--hologramme .na-carte {
-  --na-film: #5c1466 0%, #34208c 7%, #123f8f 14%, #085c72 21%, #0b5a48 26%, #2a2f8f 33%, #5c1466 42%;
+  --na-film: #5c1466 0%, #34208c 4.67%, #123f8f 9.33%, #085c72 14%, #0b5a48 17.33%, #2a2f8f 22%, #5c1466 28%;
 }
 .rig-na--hologramme .na-film {
   inset: -30%;
   background: repeating-linear-gradient(calc(98deg + var(--na-x) * 46deg), var(--na-film));
-  background-size: 200% 200%;
-  background-position: calc((var(--na-x) + var(--na-decale)) * 100%) calc((var(--na-y) + var(--na-decale) * .6) * 100%);
+  /* Souris + decalage vont jusqu'a 2 largeurs : le film en fait 3, sinon son bord coupe la carte d'un trait droit. */
+  background-size: 300% 300%;
+  background-position: calc((var(--na-x) + var(--na-decale)) * 50%) calc((var(--na-y) + var(--na-decale) * .6) * 50%);
   transition: background-position .3s;
 }
 .rig-na--hologramme .na-trame {
