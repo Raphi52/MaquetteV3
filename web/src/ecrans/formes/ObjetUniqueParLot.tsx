@@ -75,8 +75,7 @@ export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Operation" data-par-lot="oui">
       <ListeModerne etiquette={`${d.titre} — par lot`}>
-        <EnteteListe titre={d.titre} synthese={<><b>{liste.length}</b> numéro{liste.length > 1 ? 's' : ''}</>} />
-        <div className="rig-lm-outils">{mode}</div>
+        <EnteteListe titre={d.titre} synthese={<><b>{liste.length}</b> numéro{liste.length > 1 ? 's' : ''}</>} mode={mode} />
         <p className="rig-eg-note" role="note">
           Par lot : collez un « {critere} » par ligne, puis « {d.valider} ». Chaque numéro est joué seul, dans sa
           transaction, comme à l’unité : un numéro refusé passe en rouge avec son message et n’arrête pas les autres.

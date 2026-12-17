@@ -320,14 +320,16 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Referentiel" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={synthese(d, vue, lignes, {}, edition && Object.keys(rouges.erreurs).length > 0 ? 1 : 0)}
-                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
+        <EnteteListe titre={d.titre}
+                     synthese={synthese(d, vue, lignes, { enPlus: edition && Object.keys(rouges.erreurs).length > 0 ? 1 : 0,
+                                                          montrees: filtre || groupe !== Tous ? visibles.length : undefined })}
+                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }}
+                     mode={d.parLot !== false && <ChoixMode parLot={false} basculer={poserParLot} />} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
         <VuesListe vues={[{ cle: Tous, libelle: 'Toutes', compte: lignes.length },
                           ...d.groupes.map((g) => ({ cle: g, libelle: g, compte: lignes.filter((l) => l.groupe === g).length }))]}
                    active={groupe} choisir={poserGroupe}>
-          {d.parLot !== false && <ChoixMode parLot={false} basculer={poserParLot} />}
           {/* Sans « Ajouter » quand la fiche RIG v2 n'ajoute pas de ligne (descripteur.ajout faux : Dates de travail). */}
           {d.ajout !== false && !modificationSeule(groupe) && (
             <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={edition?.cle === 'nouvelle'}

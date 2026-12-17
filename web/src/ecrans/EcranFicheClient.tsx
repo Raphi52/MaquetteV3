@@ -28,7 +28,7 @@
 // prennent les briques de composants/ListeModerne.tsx. Les onglets Compte / Contacts deviennent des puces
 // comptees (decision du lot 7). Compte : tete (mouvements, solde actuel, « Aller a un mouvement… » Ctrl K),
 // trois cartes (Solde actuel ; Debits et Credits, dont le clic filtre), debit, credit et solde avec leur
-// mini-barre, pied de totaux. Contacts : avatar, nom et fonction, principal en point vert. La fiche de gauche
+// mini-barre, pied de totaux. Contacts : nom et fonction, principal en point vert. La fiche de gauche
 // ne change pas.
 //
 // BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026) : le choix vient de la liste des clients
@@ -368,7 +368,7 @@ function FicheClient() {
 
       <ListeModerne etiquette={ongletCompte ? 'Compte' : 'Contacts'}>
         {ongletCompte ? (
-          <EnteteListe titre="Compte"
+          <EnteteListe titreMontre titre="Compte"
                        synthese={<>{mouvementsClient.length}{mouvementsClient.length > 1 ? ' mouvements' : ' mouvement'}
                          {' · solde actuel '}<b>{euro(solde)}</b></>}
                        filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un mouvement…' }} />

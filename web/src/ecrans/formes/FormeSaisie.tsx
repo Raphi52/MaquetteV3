@@ -158,8 +158,8 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>} />
-        {lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />}
+        <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>}
+                     mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
         <div className="rig-saisie rig-eg-saisie">
           <ol className="rig-frise" aria-label="Étapes de la saisie">
             {etapes.map((e, k) => {

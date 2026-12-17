@@ -352,21 +352,21 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Documents" /> : <ProvenanceEcran mode="demo" quoi="Documents" />}
 
         <CartesChiffrees cartes={[
-          { cle: 'etat', titre: 'Etat', valeur: trouves.length, complement: trouves.length > 1 ? 'documents' : 'document', legende: true,
+          { cle: 'etat', titre: 'Etat', valeur: trouves.length, complement: trouves.length > 1 ? 'documents' : 'document',
             ...(critEtat !== '' ? { choisir: () => setCritEtat(''), indication: 'Tous les etats' } : {}),
             segments: etats.map((e) => ({
               cle: e, libelle: e, valeur: parEtat(e), texte: String(parEtat(e)), teinte: TeinteEtat[e] ?? 'gris',
               actif: critEtat === e, choisir: basculer(critEtat, e, setCritEtat),
             })) },
           { cle: 'nature', titre: 'Nature du document', valeur: distinctsTries(trouves.map((d) => d.nature)).length,
-            complement: 'natures', legende: true,
+            complement: 'natures',
             ...(critNature !== '' ? { choisir: () => setCritNature(''), indication: 'Toutes les natures' } : {}),
             segments: distinctsTries(docs.map((d) => d.nature)).map((n) => ({
               cle: n, libelle: n, valeur: parNature(n), texte: String(parNature(n)), teinte: TeinteNature[n] ?? 'gris',
               actif: critNature === n, choisir: basculer(critNature, n, setCritNature),
             })) },
           { cle: 'sans-decision', titre: 'Non lies a une decision', valeur: nonLies, complement: `sur ${trouves.length}`,
-            anneau: { part: nonLies, total: trouves.length, teinte: 'orange' },
+            teinte: 'orange',
             actif: sansDecision, choisir: () => setSansDecision(!sansDecision),
             indication: sansDecision ? 'Tous les documents' : 'Seulement les documents non lies a une decision' },
         ]} />
@@ -426,7 +426,8 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={actions} champs={doc.id === undefined ? [
+                    <LigneDetail nom={doc.decision} precisions={doc.instance} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={actions} champs={doc.id === undefined ? [
                       { libelle: 'Numero minute', valeur: doc.minute },
                       { libelle: 'Date prevue de la decision', valeur: dateCourte(doc.datePrevue) },
                       { libelle: 'Dossier', valeur: doc.dossier },

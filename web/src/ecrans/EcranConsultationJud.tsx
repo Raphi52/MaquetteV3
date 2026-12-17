@@ -286,18 +286,17 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
 
         <CartesChiffrees cartes={[
           { cle: 'traitement', titre: 'Etat de traitement', valeur: trouves.length,
-            complement: trouves.length > 1 ? 'affaires' : 'affaire', legende: true,
+            complement: trouves.length > 1 ? 'affaires' : 'affaire',
             ...(critTraitement !== '' ? { choisir: () => setCritTraitement(''), indication: 'Tous les etats de traitement' } : {}),
             segments: distinctsTries(source.map((d) => d.etatTraitement)).map((e) => ({
               cle: e, libelle: e, valeur: parTraitement(e), texte: String(parTraitement(e)), teinte: TeinteTraitement[e] ?? 'gris',
               actif: critTraitement === e, choisir: basculer(critTraitement, e, setCritTraitement),
             })) },
           { cle: 'rejets', titre: 'Rejets', valeur: rejets, complement: `sur ${trouves.length}`,
-            anneau: { part: rejets, total: trouves.length, teinte: 'rouge' },
+            teinte: 'rouge',
             actif: rejetsSeuls, choisir: () => setRejetsSeuls(!rejetsSeuls),
             indication: rejetsSeuls ? 'Toutes les affaires' : 'Seulement les rejets' },
           { cle: 'demat', titre: 'Dematerialisation', valeur: parDemat('Validé'), complement: `${parDemat('Validé') > 1 ? 'validés' : 'validé'} sur ${trouves.length}`,
-            legende: true,
             ...(critDemat !== '' ? { choisir: () => setCritDemat(''), indication: 'Tous les etats de dematerialisation' } : {}),
             segments: distinctsTries(source.map((d) => d.etatDemat)).map((e) => ({
               cle: e, libelle: e, valeur: parDemat(e), texte: String(parDemat(e)), teinte: TeinteDemat[e] ?? 'gris',
@@ -354,7 +353,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={actions} champs={[
+                    <LigneDetail nom={dos.denomination} precisions={dos.affaire} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={actions} champs={[
                       { libelle: 'Type de rejet', valeur: dos.typeRejet },
                       { libelle: 'Date traitement', valeur: dos.traitement ? dateCourte(dos.traitement) : '' },
                       { libelle: 'Dossier', valeur: dos.dossier },

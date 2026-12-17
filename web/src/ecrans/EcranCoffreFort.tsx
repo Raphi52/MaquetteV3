@@ -21,7 +21,7 @@
 // composants/ListeModerne.tsx. Tete (compte, depots en erreur, « Aller a un depot… » Ctrl K -- ce champ EST le
 // critere « Code ou destinataire » de gauche, meme etat : un seul champ pour un seul filtre), les onglets
 // « A transmettre / Deja transmis » deviennent des puces comptees (sans « + Nouvelle vue » : ce sont deux listes,
-// pas un jeu de criteres), une ligne par depot (avatar et destinataire, code · abrege ; etat en point colore),
+// pas un jeu de criteres), une ligne par depot (destinataire, code · abrege ; etat en point colore),
 // les six dates de suivi, le coffre et le type de decision dans la ligne depliee. Aucun montant : pas de carte.
 // Le clic qui montre l'historique, la ligne en alerte et les autres criteres ne changent pas.
 //
@@ -310,7 +310,8 @@ export function EcranCoffreFort() {
                     <td title={dep.erreur}>{dep.erreur}</td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes}
+                    <LigneDetail nom={dep.destinataire} precisions={`${dep.code} · ${dep.abrege}`} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes}
                                  actions={[{ libelle: 'Voir l\'historique', fort: true, agir: () => setSelection(dep) },
                                            ...(enBase && !aTransmettre
                                              ? [{ libelle: 'Re-transmettre', desactive: envoi, agir: () => { void retransmettre(dep) } }] : [])]} champs={[

@@ -121,7 +121,7 @@ describe('EcranActes', () => {
     expect(objets()).toEqual(['PV · 004171 · D1', 'PV · 004172 · D2'])
     fireEvent.change(champ, { target: { value: '004171' } })
     expect(objets()).toEqual(['PV · 004171 · D1'])
-    expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['1 acte affiche', 'Sans image 0', 'Anomalies 0'])
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(ouvrirDossier).toHaveBeenCalledWith('004171')

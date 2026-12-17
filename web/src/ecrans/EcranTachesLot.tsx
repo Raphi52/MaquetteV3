@@ -20,7 +20,7 @@
 //
 // LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 6) : la grille du lot prend les briques de
 // composants/ListeModerne.tsx -- tete (titre de la recette, synthese, « Aller a un dossier… » Ctrl K qui filtre les
-// lignes affichees : un lot compte parfois quarante dossiers), societe en avatar + nom et numero en gris, etat du
+// lignes affichees : un lot compte parfois quarante dossiers), societe en gras et numero en gris, etat du
 // dossier en point colore (ce que disait seulement l'infobulle de la ligne), pied. Les champs de la recette RESTENT en
 // colonnes, meme au-dela de sept : c'est la saisie en lot elle-meme, les replier dans une ligne depliee la casserait.
 // Aucun critere d'etat ou de type : pas de vues. Saisie, propagation et cloture par dossier ne changent pas.
@@ -155,7 +155,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
       </aside>
 
       <ListeModerne etiquette="Traitement en lot">
-        <EnteteListe titre={recette?.titre ?? 'Traitement en lot'}
+        <EnteteListe titreMontre titre={recette?.titre ?? 'Traitement en lot'}
                      synthese={<>
                        {recette !== null && <>{recette.evenements}{' · '}</>}
                        {affiches.length}{' dossier(s)'}

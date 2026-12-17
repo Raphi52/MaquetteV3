@@ -8,7 +8,7 @@
 //
 // LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 6) : la liste prend les briques de
 // composants/ListeModerne.tsx -- tete (synthese, « Aller a un dossier… » Ctrl K qui filtre la liste affichee),
-// societe en avatar + nom, objet et numero en gris, etat en point colore, pied. Cinq colonnes : pas de ligne
+// societe en gras, objet et numero en gris, etat en point colore, pied. Cinq colonnes : pas de ligne
 // depliee ; aucun critere d'etat ou de type : pas de vues. Le clic ouvre toujours l'affaire.
 
 import { useEffect, useState } from 'react'

@@ -22,6 +22,7 @@
 // relit les pieces.
 
 import { useEffect, useState } from 'react'
+import { BarreListe } from '../composants/BarreListe'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -139,7 +140,6 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
   }
 
   const pieces = vue ? vue.pieces.map(depuisBase) : Pieces
-  const groupes = groupesDe(pieces)
 
   function basculerGroupe(d: string) {
     setOuverts((avant) => {
@@ -149,28 +149,26 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
     })
   }
 
-  const correspond = (p: Piece): boolean =>
-    estBlanc(recherche)
-    || contientSansCasse(p.libelle, recherche.trim())
-    || contientSansCasse(p.abrege, recherche.trim())
+  // Une recherche ouvre les dossiers qui ont une piece trouvee, et eux seuls : repliees, ses pieces ne se verraient pas.
+  const enRecherche = !estBlanc(recherche)
+  const correspond = (p: Piece): boolean => !enRecherche || [p.libelle, p.abrege, p.dossier].some((t) => contientSansCasse(t, recherche.trim()))
+  const groupes = groupesDe(pieces.filter(correspond))
 
+  const trouvees = groupes.reduce((n, [, duGroupe]) => n + duGroupe.length, 0)
   const s = selection
   const memePiece = (a: Piece | null, b: Piece) => a !== null && (a.id !== undefined ? a.id === b.id : a === b)
 
   return (
     <div className="rig-proc__corps">
+      <BarreListe titre="Pièces dématérialisées" synthese={<><b>{trouvees}</b>{trouvees > 1 ? ' pièces' : ' pièce'}</>}
+                  filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une pièce, un dossier…' }} />
 
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dossiers dematerialises</div>
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Pièces" /> : <ProvenanceEcran mode="demo" quoi="Pièces" />}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Rechercher</span>
-          <input className="rig-saisie-champ__saisie" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-        </label>
-
         {groupes.map(([groupe, piecesDuGroupe]) => {
-          const ouvert = ouverts.has(groupe)
+          const ouvert = enRecherche || ouverts.has(groupe)
           return (
             <div key={groupe} className={`rig-menu__groupe${ouvert ? ' rig-menu__groupe--ouvert' : ''}`}>
               <button className="rig-menu__tete" onClick={() => basculerGroupe(groupe)}>
@@ -180,7 +178,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
               </button>
               {ouvert && (
                 <ul className="rig-menu__liste">
-                  {piecesDuGroupe.filter(correspond).map((piece) => (
+                  {piecesDuGroupe.map((piece) => (
                     <li key={piece.id ?? piece.abrege + piece.libelle}>
                       <button className={`rig-menu__lien${memePiece(selection, piece) ? ' rig-menu__lien--actif' : ''}`}
                               onClick={() => { setSelection(piece); setConfirmation(null) }}>
@@ -193,6 +191,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
             </div>
           )
         })}
+        {enRecherche && trouvees === 0 && <div className="rig-table__vide">{`Aucune pièce ne contient « ${recherche.trim()} ».`}</div>}
       </aside>
 
       <section className="rig-resultats-proc">

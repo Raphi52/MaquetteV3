@@ -30,14 +30,14 @@ describe('EcranArchivage', () => {
     const premiere = container.querySelectorAll('tbody tr')[0]!
     const cellules = premiere.querySelectorAll('td')
     expect(cellules).toHaveLength(6)
-    // Dossier : avatar d'initiales, denomination en gras, numero de dossier en gris.
-    expect(cellules[0]!.querySelector('.rig-lm-avatar')!.textContent).toBe('MC')
+    // Dossier : denomination en gras, numero de dossier en gris.
+    expect(cellules[0]!.querySelector('.rig-lm-avatar')).toBeNull()
     expect(cellules[0]!.querySelector('.rig-lm-identite__nom')!.textContent).toBe('SARL MENUISERIE COLLIN')
     expect(cellules[0]!.querySelector('.rig-lm-identite__objet')!.textContent).toBe('1998B00214')
     expect(cellules[1]!.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
     expect([...cellules].slice(1).map((td) => td.textContent)).toEqual(['PM', '12/03/2014', '04/11/2013', '18', 'A archiver'])
     expect(premiere.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
-    expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('4 formalites affichees' + 'Pieces 58')
+    expect([...container.querySelectorAll('.rig-lm-pied > span')].map((s) => s.textContent)).toEqual(['4 formalites affichees', 'Pieces 58'])
   })
 
   it('« Preparer le bordereau » n ecrit rien et le dit : « Demonstration » sans serveur, jamais « Sur bordereau »', async () => {

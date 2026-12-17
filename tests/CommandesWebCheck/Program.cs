@@ -382,25 +382,25 @@ Exiger(tsx.Contains("'EcranCommandesWeb.Ouvrir'") && tsx.Contains("'EcranCommand
         && pont.Contains("[JSInvokable(\"EcranCommandesWeb.Fermer\")]"),
     "l'ecran React appelle les trois methodes de SON pont, et le pont les expose");
 // La mise en page choisie au /draft du 19/11/2026 (« Proue », qui remplace la
-// « Boite de tri » du 18/11) : la recherche en pilule EN HAUT, une tuile chiffree
+// « Boite de tri » du 18/11) : la barre des listes (BarreListe.tsx) EN HAUT, une tuile chiffree
 // (.rig-chiffre, grand rond et anneau) par onglet d'etat, puis la liste et le
 // panneau A COTE ; decisions dans l'ordre de la maquette. En React, le panneau est
 // le composant <Panneau>, pose dans la scene APRES la liste ; c'est lui qui porte
 // rig-tcw__panneau. L'en-tete date + compte « à traiter » (.rig-proue) qui
-// surmontait la pilule a ete retire (conv-2010) : il prenait de la place.
+// surmontait la recherche a ete retire (conv-2010) : il prenait de la place.
 Exiger(!codeTsx.Contains("rig-proue") && !codeTsx.Contains("rig-tcw__barre") && !pont.Contains("Proue(")
-        && pont.Contains("TraitementCommandes.Onglets(") && pont.Contains("TraitementCommandes.Ordonner(") && tsx.Contains("rig-tcw__chercher")
+        && pont.Contains("TraitementCommandes.Onglets(") && pont.Contains("TraitementCommandes.Ordonner(") && tsx.Contains("geste('Basculer', 'RechercheOuverte')")
         // ({} : ce qui reste d'un commentaire JSX une fois les commentaires otes)
-        && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<div className=""rig-tcw__cherche"">")
-        && Regex.IsMatch(tsx, @"rig-tcw__pilule[\s\S]*rig-tcw__tuiles[\s\S]*<Etiquettes\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b")
+        && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<BarreListe\b")
+        && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__tuiles[\s\S]*<Etiquettes\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b")
         && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?rig-chiffre rig-chiffre--[\s\S]*?rig-chiffre__anneau")
         && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau"""),
-    "mise en page « Proue » : recherche en pilule en haut (sans en-tete au-dessus), une tuile par tableau, les etiquettes, le tableau et le panneau a cote");
+    "mise en page « Proue » : la barre en haut (sans en-tete au-dessus), une tuile par tableau, les etiquettes, le tableau et le panneau a cote");
 // Une tuile est un FILTRE : son clic remonte « ChoisirOnglet » avec son etat ; la
-// pilule remonte chaque frappe (« FiltrerRapide »). Le filtre est dans le pont.
+// barre remonte chaque frappe (« FiltrerRapide »). Le filtre est dans le pont.
 Exiger(codeTsx.Contains("geste('ChoisirOnglet', t.etat)") && codeTsx.Contains("geste('FiltrerRapide', texte)")
         && pont.Contains("case \"FiltrerRapide\":") && !codeTsx.Contains("Deposer") && !pont.Contains("Deposer"),
-    "les tuiles choisissent le tableau par « ChoisirOnglet », la pilule filtre par « FiltrerRapide » ; plus aucun glisser-deposer");
+    "les tuiles choisissent le tableau par « ChoisirOnglet », la barre filtre par « FiltrerRapide » ; plus aucun glisser-deposer");
 var decisions = new[] { ">Rejeter…<", ">Mettre en attente…<", ">Valider<" }.Select(l => tsx.IndexOf(l, StringComparison.Ordinal)).ToList();
 Exiger(decisions.All(i => i > 0) && decisions.SequenceEqual(decisions.Order()),
     "decisions dans l'ordre de la maquette : Rejeter…, Mettre en attente…, Valider");

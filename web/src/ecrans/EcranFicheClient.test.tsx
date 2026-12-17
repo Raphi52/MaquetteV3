@@ -62,10 +62,10 @@ describe('EcranFicheClient', () => {
     expect(puce(/^Contacts/).getAttribute('aria-pressed')).toBe('true')
     expect(puce(/^Compte/).getAttribute('aria-pressed')).toBe('false')
     expect(synthese(container)).toBe('2 contacts · 1 principal')
-    // Avatar d'initiales, nom puis fonction ; principal en point vert.
+    // Nom en gras puis fonction ; principal en point vert.
     expect(lignes(container)).toEqual([
-      ['ALAntoine LEROYMandataire', '03 26 40 11 22', 'a.leroy@exemple.fr', 'oui'],
-      ['SHSarah HUETAssistante', '03 26 40 11 25', 's.huet@exemple.fr', ''],
+      ['Antoine LEROYMandataire', '03 26 40 11 22', 'a.leroy@exemple.fr', 'oui'],
+      ['Sarah HUETAssistante', '03 26 40 11 25', 's.huet@exemple.fr', ''],
     ])
     expect(container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
   })

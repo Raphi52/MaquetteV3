@@ -39,7 +39,7 @@ describe('EcranCloture', () => {
     // Les colonnes principales ; les secondaires de v2 sont dans la ligne depliee (test suivant).
     expect(entetes(container)).toEqual(['', 'Nom de l\'Affaire', 'Date d\'audience', 'Type de classement', 'Limite Examen', 'A facturer', 'Forfait', ''])
     expect(lignes(container)[0]!.slice(1, 7)).toEqual([
-      'BDSARL BOULANGERIE DUVALPC-2024-0118 · 1re', '15/09/2026 09:00', 'Insuffisance d\'actif', '12/09/2026', 'oui', '450,00 €'])
+      'SARL BOULANGERIE DUVALPC-2024-0118 · 1re', '15/09/2026 09:00', 'Insuffisance d\'actif', '12/09/2026', 'oui', '450,00 €'])
     await vi.waitFor(() => expect(alertes(container)).toHaveLength(1))
     expect(pont.appels).toHaveBeenCalledWith('EcranCloture.Affaires', '', '')
     expect(alertes(container)[0]!.textContent).toContain('SAS TRANSPORTS MARNE')
@@ -80,7 +80,7 @@ describe('EcranCloture', () => {
     expect(screen.getByText('Enrolement et requete')).toBeTruthy()
     expect(entetes(container)).toEqual(['Defendeur', 'Demandeur', 'Acte de saisine', 'Audience', 'Depot', 'Facturation'])
     expect(lignes(container)[0]).toEqual([
-      'BDSARL BOULANGERIE DUVAL2024/00318 · PC-2024-0118', 'Me LEROY', 'Assignation', '15/09/2026', '04/03/2026', 'Facturee'])
+      'SARL BOULANGERIE DUVAL2024/00318 · PC-2024-0118', 'Me LEROY', 'Assignation', '15/09/2026', '04/03/2026', 'Facturee'])
     // Une pastille trop longue est coupee sans « … » (decision du plan, lot 3) : l'acte entier est au survol de sa cellule.
     expect(container.querySelector('tbody .rig-lm-pastille')!.closest('td')!.getAttribute('title')).toBe('Assignation')
     fireEvent.change(screen.getByLabelText('Aller a une affaire…'), { target: { value: 'zzz' } })
@@ -91,7 +91,8 @@ describe('EcranCloture', () => {
     const { container } = await ouvrir()
     await vi.waitFor(() => expect(alertes(container)).toHaveLength(1))
     const valeurs = () => [...container.querySelectorAll('.rig-lm-carte__valeur')].map((v) => v.textContent)
-    expect(valeurs()).toEqual(['2\u00a0350,00 €', '3 sur 5', '1 sur 5'])
+    // « A facturer » et « Limite d'examen depassee » sont deja des vues : elles n'ont pas de seconde puce, et s'ecrivent dans la barre.
+    expect(valeurs()).toEqual(['2\u00a0350,00 €'])
     // Insuffisance d'actif : DUVAL et PLOMBERIE NORD, 450 + 450.
     fireEvent.click(screen.getByRole('button', { name: 'Insuffisance d\'actif 900,00 €', pressed: false }))
     expect(screen.getByRole('button', { name: 'Insuffisance d\'actif' }).className).toBe('rig-bascule rig-bascule--actif')
@@ -99,12 +100,14 @@ describe('EcranCloture', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Forfaits/ }))
     expect(numerosPc(container)).toHaveLength(5)
 
-    const [, carteAFacturer, carteExamen] = [...container.querySelectorAll<HTMLElement>('.rig-lm-carte')]
-    fireEvent.click(carteAFacturer!)
+    const champ = screen.getByLabelText('Aller a une affaire…')
+    const ecrire = (debut: string) => { fireEvent.change(champ, { target: { value: debut } }); fireEvent.keyDown(champ, { key: 'Tab' }) }
+    ecrire('a fact')
     expect(screen.getByRole('button', { name: 'A facturer uniquement' }).className).toBe('rig-bascule rig-bascule--actif')
     expect(numerosPc(container)).toEqual(['PC-2024-0118', 'PC-2023-0920', 'PC-2022-0876'])
-    fireEvent.click(carteAFacturer!)
-    fireEvent.click(carteExamen!)
+    fireEvent.keyDown(champ, { key: 'Backspace' })
+    expect(numerosPc(container)).toHaveLength(5)
+    ecrire('limite')
     expect(screen.getByRole('button', { name: 'Limite d\'examen depassee' }).className).toBe('rig-bascule rig-bascule--actif')
     expect(numerosPc(container)).toEqual(['PC-2024-0207'])
   })
@@ -172,7 +175,7 @@ describe('EcranCloture ouvert depuis une affaire', () => {
   it('ne montre qu\'elle, le critere deja rempli', async () => {
     const { container } = await rendre(contexteDossier({ numero: '2025B00044', nom: 'SCI DU MOULIN' }))
     expect(resultat(container)).toBe('1 affaire sur 5 · 0 a facturer · forfaits 380,00 €')
-    expect(lignes(container)[0]![1]).toBe('MSCI DU MOULINPC-2025-0044 · 3e')
+    expect(lignes(container)[0]![1]).toBe('SCI DU MOULINPC-2025-0044 · 3e')
     expect((screen.getByLabelText('Aller a une affaire…') as HTMLInputElement).value).toBe('SCI DU MOULIN')
   })
 
@@ -232,7 +235,8 @@ describe('EcranCloture branche sur la base', () => {
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toContain('1 au forfait')
     const cartes = [...container.querySelectorAll('.rig-lm-carte')]
     expect(cartes[0]!.textContent).toContain('Au forfait')
-    expect(cartes[0]!.querySelector('.rig-lm-carte__valeur')!.textContent).toBe('1 sur 2')
+    expect(cartes[0]!.querySelector('.rig-lm-carte__valeur')!.textContent).toBe('1')
+    expect((cartes[0] as HTMLElement).title).toMatch(/1 sur 2$/)
     expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('Au forfait 1')
   })
 

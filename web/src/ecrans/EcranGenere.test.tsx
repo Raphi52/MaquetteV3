@@ -63,7 +63,7 @@ function outils(container: HTMLElement) {
     container,
     bouton,
     noms: () => [...container.querySelectorAll('.rig-lm-identite__nom')].map((n) => n.textContent),
-    ligne: (nom: string) => [...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === nom)!,
+    ligne: (nom: string) => [...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === nom.split(' · ')[0])!,
     tuiles: () => [...container.querySelectorAll('.rig-lm-carte')].map((c) => [c.querySelector('.rig-lm-carte__titre')!.textContent, c.querySelector('.rig-lm-carte__valeur')!.firstChild!.textContent]),
     annonce: () => container.querySelector('.rig-eg-annonce')?.textContent ?? null,
     forme: () => container.querySelector('[data-forme]')?.getAttribute('data-forme'),
@@ -226,7 +226,7 @@ describe('Forme File : une file de travail', () => {
 describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
   it('une ligne ouverte montre un formulaire aux vrais champs (texte, date, liste, case), sans escalier', async () => {
     const { container, ligne, bouton } = await monter(descripteur({ forme: 'Fiche' }))
-    fireEvent.click(ligne('Alpha SARL'))
+    fireEvent.doubleClick(ligne('Alpha SARL'))
     expect(container.querySelector('input[aria-label="Code affaire"]')!.getAttribute('type')).toBe('text')
     expect(container.querySelector('input[aria-label="Date de l’audience"]')!.getAttribute('type')).toBe('date')
     expect(container.querySelector('select[aria-label="Sens"]')!.textContent).toBe('—AccepteRejette')
@@ -243,7 +243,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
   // ouverte sur une affaire repondait « Instance est obligatoire » (controle final du lot 1, 25/11/2026).
   it('Enregistrer : un champ vide garde la valeur de la base, rien n’est redemande ; puis « Demonstration »', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Fiche' }))
-    fireEvent.click(ligne('Alpha SARL'))
+    fireEvent.doubleClick(ligne('Alpha SARL'))
     fireEvent.click(bouton('Enregistrer'))
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Enregistrer » : aucun champ n’est modifié, « Alpha SARL » garde les valeurs de la base.')
     expect(annonce()).not.toContain('obligatoire')
@@ -255,7 +255,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
 
   it('« ← Résultats » revient aux resultats ; une ligne figee s’ouvre en lecture seule, sans pied d’enregistrement', async () => {
     const { container, ligne, bouton, noms } = await monter(descripteur({ forme: 'Fiche' }))
-    fireEvent.click(ligne('Gamma SARL'))
+    fireEvent.doubleClick(ligne('Gamma SARL'))
     // fix-ok: mesure (vitest, TypeError sur .disabled de null) -- une fiche figee se lit (dl), elle ne pose aucun champ desactive.
     expect(container.querySelectorAll('.rig-eg-sections input, .rig-eg-sections select')).toHaveLength(0)
     expect(container.querySelector('.rig-eg-note')!.textContent).toBe('Fiche figée (Relancé) : elle s’ouvre en lecture seule.')
@@ -276,7 +276,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
 describe('Forme Consultation : une fiche en lecture seule', () => {
   it('la fiche ouverte n’a aucun champ de saisie ; ses gestes disent « Demonstration »', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Consultation', gestes: ['Exporter'] }))
-    fireEvent.click(ligne('Bêta SAS'))
+    fireEvent.doubleClick(ligne('Bêta SAS'))
     expect(container.querySelectorAll('.rig-eg-sections input, .rig-eg-sections select, .rig-eg-sections textarea')).toHaveLength(0)
     // Lue sans saisie : ses valeurs en tuiles « À lire » (Sections, conv-2477), aucune zone « À saisir ».
     expect([...container.querySelectorAll('.rig-eg-tuile > .rig-saisie-champ__libelle')].map((t) => t.textContent)).toContain('Code affaire')
@@ -310,7 +310,7 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
       const { container } = render(<EcranGenere descripteur={d} />)
       const o = outils(container)
       await waitFor(() => expect(o.noms()).toEqual(['Liste des instances par évènement futur']))
-      fireEvent.click(o.ligne('Liste des instances par évènement futur'))
+      fireEvent.doubleClick(o.ligne('Liste des instances par évènement futur'))
       fireEvent.click(o.bouton('Exporter'))
       await waitFor(() => expect(o.annonce()).toBe('Fichier exporté : exportListeExcel_IEF.sql.'))
       expect(noms).toEqual(['exportListeExcel_IEF.sql'])
@@ -344,7 +344,7 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
       const { container } = render(<EcranGenere descripteur={d} />)
       const o = outils(container)
       await waitFor(() => expect(o.noms()).toEqual(['Liste des instances']))
-      fireEvent.click(o.ligne('Liste des instances'))
+      fireEvent.doubleClick(o.ligne('Liste des instances'))
       fireEvent.click(o.bouton('Exporter'))
       await waitFor(() => expect(o.annonce()).toBe('Classeur enregistré.'))
       expect(noms).toEqual(['Liste des instances du 01-03-1968 au 31-03-1968.xlsx'])
@@ -672,7 +672,8 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     const d = descripteur()
     const { container, noms, tuiles, pont } = await monter(d, { mode: 'base', message: null, greffe: '3801', lignes: lignesDeLaBase, exemples: [] })
     expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Lignes', 'ECRAN_TEST')
-    expect(noms()).toEqual(['HKO DUPRAT SARL · SIREN 412 000 001', 'XQN NEGOCE SAS · SIREN 412 000 002'])
+    expect(noms()).toEqual(['HKO DUPRAT SARL', 'XQN NEGOCE SAS'])
+    expect(container.querySelector('.rig-lm-identite__objet')!.textContent).toBe('SIREN 412 000 001 · reçu le 02/03/2026 · Fond')
     expect(noms().some((n) => nomsExemple.includes(n!))).toBe(false)
     expect(tuiles().map((t) => t[1])).toEqual(['1', '0', '1'])
     expect(provenance(container)).toBe('Lignes de la base du greffe 3801.')
@@ -730,7 +731,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'reçu le 02/03/2026', groupe: 'Fond', etat: 'AFaire', faites: [] }
     const exemple = d.lignes.filter((l) => l.groupe === 'Référé')
     const { container, noms, ligne } = await monter(d, { mode: 'mixte', message: null, greffe: '3801', lignes: [reelle, ...exemple], exemples: ['Référé'] })
-    expect(noms()).toEqual(['HKO DUPRAT SARL · SIREN 412 000 001', 'Bêta SAS'])
+    expect(noms()).toEqual(['HKO DUPRAT SARL', 'Bêta SAS'])
     expect(provenance(container)).toBe('Lignes de la base du greffe 3801, sauf les groupes marqués exemple.')
     expect(ligne('HKO DUPRAT SARL · SIREN 412 000 001').querySelector('.rig-tcw__exemple')).toBeNull()
     expect(ligne('Bêta SAS').querySelector('.rig-tcw__exemple')).not.toBeNull()
@@ -748,7 +749,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
   it('un redessin de la racine (descripteur neuf, meme procedure) ne relit pas la base et garde la fiche ouverte', async () => {
     const d = descripteur({ forme: 'Fiche' })
     const { container, pont, rendu, ligne } = await monter(d, { mode: 'base', message: null, greffe: '3801', lignes: lignesDeLaBase, exemples: [] })
-    fireEvent.click(ligne('HKO DUPRAT SARL · SIREN 412 000 001'))
+    fireEvent.doubleClick(ligne('HKO DUPRAT SARL · SIREN 412 000 001'))
     rendu.rerender(<EcranGenere descripteur={{ ...d, lignes: [...d.lignes] }} />)
     await act(async () => {})
     expect(pont.appels).toHaveBeenCalledTimes(1)
@@ -799,7 +800,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     const rendu = render(<EcranGenere descripteur={instance} />)
     const o = outils(rendu.container)
     await waitFor(() => expect(o.noms()).toEqual(['DUPONT c/ MARTIN']))
-    fireEvent.click(o.ligne('DUPONT c/ MARTIN'))
+    fireEvent.doubleClick(o.ligne('DUPONT c/ MARTIN'))
     await waitFor(() => expect(rendu.container.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
     return { ...o, pont }
   }
@@ -883,7 +884,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     const rendu = render(<EcranGenere descripteur={instance} />)
     const o = outils(rendu.container)
     await waitFor(() => expect(o.noms()).toEqual(['DUPONT c/ MARTIN']))
-    fireEvent.click(o.ligne('DUPONT c/ MARTIN'))
+    fireEvent.doubleClick(o.ligne('DUPONT c/ MARTIN'))
     await waitFor(() => expect(saisine(rendu.container)).not.toBeNull())
     expect(o.bouton('Enregistrer').disabled).toBe(false)
     expect(rendu.container.textContent).not.toContain('Fiche figée')

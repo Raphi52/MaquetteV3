@@ -352,7 +352,6 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
         {vue && (
           <CartesChiffrees cartes={[
             { cle: 'modes', titre: 'Modes d arrivee', valeur: affichees.length, complement: affichees.length > 1 ? 'arrivees' : 'arrivee',
-              legende: true,
               ...(critMode !== '' ? { choisir: () => setCritMode(''), indication: 'Tous les modes' } : {}),
               // Seuls les modes presents (ou le mode choisi) : la legende des huit modes noierait la carte.
               segments: modes.filter((m) => parMode(m.libelle) > 0 || m.code === critMode).map((m) => ({
@@ -361,11 +360,11 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
                 actif: critMode === m.code, choisir: () => setCritMode(critMode === m.code ? '' : m.code),
               })) },
             { cle: 'a-numeriser', titre: 'Reste a numeriser', valeur: aNumeriser, complement: `sur ${affichees.length}`,
-              anneau: { part: aNumeriser, total: affichees.length, teinte: 'orange' },
+              teinte: 'orange',
               actif: critNonNumerise, choisir: () => setCritNonNumerise(!critNonNumerise),
               indication: critNonNumerise ? 'Toutes les arrivees' : 'Seulement les arrivees a numeriser' },
             { cle: 'paiement', titre: 'Paiement joint', valeur: avecPaiement, complement: `sur ${affichees.length}`,
-              anneau: { part: avecPaiement, total: affichees.length, teinte: 'vert' },
+              teinte: 'vert',
               actif: critPaiement, choisir: () => setCritPaiement(!critPaiement),
               indication: critPaiement ? 'Toutes les arrivees' : 'Seulement les arrivees avec paiement joint' },
           ]} />
@@ -448,7 +447,8 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
                     </td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={[ouvrirDemande]} champs={[
+                    <LigneDetail nom={a.nom} precisions={a.numero} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={[ouvrirDemande]} champs={[
                       { libelle: 'N Arrivee', valeur: a.numero },
                       { libelle: 'References', valeur: a.references },
                       { libelle: 'Case', valeur: a.case },

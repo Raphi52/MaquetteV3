@@ -12,27 +12,29 @@
 //
 // Mode d'emploi pour un ecran :
 //   <ListeModerne etiquette="Affaires">                    le cadre (carte de surface)
-//     <EnteteListe titre synthese filtre />                  la tete ; filtre = « Aller a… » + Ctrl K
-//     <CartesChiffrees cartes />                             3 cartes ; clic carte, segment ou legende = filtre
+//     <EnteteListe titre synthese filtre />                  LA BARRE (BarreListe.tsx) ; filtre = la recherche + Ctrl K
+//     <CartesChiffrees cartes />                             puces chiffrees ; clic puce ou part = filtre
 //     <VuesListe vues active choisir enregistrer>            puces de vues + « + Nouvelle vue »
 //       <ChoixTri … /> <button className="rig-lm-outil">Exporter</button>
 //     </VuesListe>
 //     <div className="rig-table-cadre"><table className="rig-table rig-lm-table">
 //       <tr> <CelluleChevron/> <CelluleIdentite/> <td><Pastille/></td> <td><PointEtat/></td>
 //            <td><MontantBarre/></td> <td className="rig-lm-cellule-menu"><MenuLigne/></td> </tr>
-//       <LigneDetail colonnes champs actions />              sous la rangee ouverte
+//       <LigneDetail nom fermer colonnes champs actions />   la fiche de la rangee ouverte, a droite de la liste
 //     </table></div>
 //     <PiedListe aide>…totaux…</PiedListe>
 //   </ListeModerne>
 // Une liste sans affaire (factures, comptes…) prend les briques dont elle a besoin, pas toutes.
 //
-// UNE CARTE PAR LIGNE (/draft du 09/12/2026, conv-2427 : « Capture resserree » + la selection de la 5 + la barre
-// d'en-tete noire de la 6). La feuille fait de chaque rangee de .rig-lm-table une carte de 44 px a deux etages,
-// posee sur le fond de l'ecran, sous une barre d'en-tete noire dont la colonne triee (EnteteTriable) est en accent.
-// Briques de cette maniere, a prendre par l'ecran qui en a l'usage :
-//   <CelluleDeuxEtages haut bas mono? />              « Demandes » en gras, « Dossier 004176 » en gris dessous
+// LA BARRE, PARTOUT (/draft du 17/12/2026, conv-2696, proposition 4) : le titre, les criteres et la recherche ne font qu'une barre ;
+// dessous, une ligne de puces (cartes chiffrees, vues, et les etats, annees et natures des ecrans generes), les lignes sur UN seul
+// etage avec un trait de la couleur de leur etat, et la fiche d'une ligne qui glisse a droite. Les puces vont sous la barre toutes
+// seules (la fente « suggestions » du cadre), leurs filtres poses y deviennent des jetons : rien a faire dans l'ecran. Elle remplace
+// les cartes a deux etages et l'en-tete noir du 09/12/2026 (conv-2427), dont restent la selection et les briques ci-dessous.
+// Briques a prendre par l'ecran qui en a l'usage :
+//   <CelluleDouble haut bas mono? />                  « Demandes » en gras, « Dossier 004176 » en gris a la suite
 //   <td className="rig-lm-cellule-actions"><div className="rig-lm-actions"><BoutonOuvrir/><MenuLigne/></div></td>
-//   <CelluleChevron aDroite />                       le chevron en bout de carte (bas / haut), comme la maquette
+//   <CelluleChevron aDroite />                       le chevron en bout de ligne
 //   useSelectionListe(cles) + <EnteteCase/> + <CelluleCase/> (rangee cochee : classe rig-lm-cochee)
 //   <BarreSelection nombre actions vider question? /> la barre noire des actions sur les lignes cochees (vues generees aussi)
 //
@@ -42,19 +44,23 @@
 //   useVuesDeSession(ecran, prereglees, criteres, memes)   vues de la session : { vues, active, enregistrer }
 //   teinteStatut('ok' | 'alerte' | 'action' | 'attente')   la teinte du PointEtat d'un statut de la charte (rig-etat--*)
 //   montant(valeur, { devise, decimales })                  « 1 379,30 € » ; « 50 000 CHF » avec { devise: 'CHF', decimales: 0 }
-//   <CelluleIdentite avatar={false} />   une ligne sans personne ni dossier (article de facture) : nom et objet seuls
 //   <VuesListe etiquette="Vues des mesures" />              un second groupe de puces dans la meme liste
 //
 // Le panneau de criteres (aside.rig-criteres, frere de <ListeModerne> dans .rig-proc__corps) est REPLIE par defaut :
-// la tete de la liste porte un bouton « Criteres » qui le rouvre (demande du 25/11/2026, conv-2132 : la maquette
-// « Tout reuni » n'a pas de panneau, la liste y prend toute la largeur). Rien a faire dans l'ecran : le cadre trouve
-// son panneau tout seul. Le choix vaut pour la session et tous les ecrans ; oublierRepliCriteres() le remet (tests).
+// la barre porte un bouton « Criteres » qui le rouvre (demande du 25/11/2026, conv-2132 : la maquette « Tout reuni »
+// n'a pas de panneau, la liste y prend toute la largeur). Rien a faire dans l'ecran : le cadre trouve son panneau tout
+// seul, montre chaque critere rempli en jeton dans la barre, et offre ses listes et ses bascules a la frappe. Le choix
+// vaut pour la session et tous les ecrans ; oublierRepliCriteres() le remet (tests).
 
 import {
-  createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
+  createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties, type KeyboardEvent, type ReactNode,
 } from 'react'
-import { EcranVisible } from '../plan/visibilite'
+import { createPortal } from 'react-dom'
+import { normaliser } from '../format'
+import { BarreListe, enCoursDEcriture, type FiltreRapide, type Jeton, type Offert } from './BarreListe'
+
+export { normaliser }
 
 /** Les teintes de la palette des listes, declarees par theme dans rig-listes.css (--rig-liste-<teinte>). */
 export type Teinte = 'bleu' | 'orange' | 'ardoise' | 'vert' | 'rouge' | 'violet' | 'gris'
@@ -92,70 +98,204 @@ export function oublierRepliCriteres() { changerRepliCriteres(true) }
 /** Rouvre le panneau : une File dont le geste refuse une saisie de l'action (champ rouge) l'y montre (lot 41 du plan-0b5d53ce). */
 export function rouvrirCriteres() { changerRepliCriteres(false) }
 
-/** Ce que la tete de liste sait du panneau de criteres de son ecran ; null = l'ecran n'en a pas. */
+/** Un filtre qu'une puce pose ou retire : une carte chiffree, une part de carte, une vue, un etat ou une annee des lignes. */
+export interface Facette {
+  cle: string
+  libelle: string
+  compte?: number | undefined
+  teinte?: Teinte | undefined
+  actif: boolean
+  /** Pose le filtre, ou le retire s'il est pose. */
+  basculer: () => void
+  /** Une annee : voir Offert.annee (BarreListe.tsx). */
+  annee?: boolean | undefined
+  /** Offert a la frappe, sans puce : la cinquieme annee d'une liste, sa quatrieme nature. */
+  discrete?: boolean | undefined
+  /** Pose, il ne devient pas un jeton : une vue sans « Toutes » (des onglets), ou dont les criteres sont deja ceux du panneau. */
+  sansJeton?: boolean | undefined
+}
+
+/** Un critere rempli dans le panneau de l'ecran. */
+interface CritereRempli {
+  cle: string; libelle: string; retirer: () => void
+  /** Une saisie de l'action d'une File (data-saisies-action), dans le meme panneau : comptee au bouton, elle ne filtre rien, donc pas de jeton. */
+  action: boolean
+}
+
+/** Ce que la barre sait du panneau de criteres de son ecran ; null = l'ecran n'en a pas. */
 interface PanneauCriteres {
   replie: boolean
   /** Les criteres remplis : un filtre cache par le repli ne doit pas passer inapercu. */
-  actifs: number
+  remplis: CritereRempli[]
+  /** Les choix du panneau qui se posent a la frappe : les valeurs de ses listes, ses bascules. */
+  offerts: () => Offert[]
   basculer: () => void
 }
 const ContexteCriteres = createContext<PanneauCriteres | null>(null)
 
+/**
+ * Ce que les briques d'une liste partagent : deux FENTES (la ligne de puces sous la barre, le bout du pied) ou les puces et la
+ * provenance des lignes vont se poser ou qu'elles soient ecrites dans l'ecran, et le registre de leurs filtres, que la barre lit.
+ */
+interface PartageListe {
+  suggestions: HTMLElement | null
+  poserSuggestions: (e: HTMLElement | null) => void
+  pied: HTMLElement | null
+  poserPied: (e: HTMLElement | null) => void
+  filtres: Map<string, readonly Facette[]>
+  signaler: () => void
+}
+const ContexteListe = createContext<PartageListe | null>(null)
+
+/** Donne a la barre les filtres de cette brique ; hors d'une liste, sans effet. */
+function useFiltresDeLaBarre(facettes: readonly Facette[]) {
+  const liste = useContext(ContexteListe)
+  const source = useId()
+  const filtres = liste?.filtres, signaler = liste?.signaler
+  const vues = facettes.map((f) => [f.cle, f.libelle, f.compte, f.teinte, f.actif, f.sansJeton].join('|')).join('\n')
+  // A chaque rendu : les gestes lus par la barre sont ceux du dernier etat de l'ecran. La barre ne se redessine que si ce qu'elle montre change.
+  useLayoutEffect(() => { filtres?.set(source, facettes) })
+  useLayoutEffect(() => { signaler?.() }, [signaler, vues])
+  useLayoutEffect(() => () => { filtres?.delete(source); signaler?.() }, [filtres, source, signaler])
+}
+
+/** Pose son contenu au bout du pied de la liste (la provenance des lignes) ; sans pied, la ou il est ecrit. */
+export function AuPied({ children }: { children: ReactNode }) {
+  const fente = useContext(ContexteListe)?.pied
+  return fente ? createPortal(children, fente) : children
+}
+
+/** Pose son contenu dans la ligne de puces sous la barre ; hors d'une liste a barre, il reste la ou il est ecrit. */
+function SousLaBarre({ children }: { children: ReactNode }) {
+  const fente = useContext(ContexteListe)?.suggestions
+  return fente ? createPortal(children, fente) : children
+}
+
+// ---- Les champs du panneau de criteres, lus sur l'ecran : une trentaine de panneaux ecrits a la main, aucun ne declare ses criteres.
+type ChampCritere = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
+const texteDe = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim()
+const aBascule = (c: ChampCritere): boolean => c instanceof HTMLButtonElement || c.type === 'checkbox' || c.type === 'radio'
+
 // La valeur de depart d'un champ du panneau : vide pour une saisie de texte ou de date (« ex. 55339 » n'est qu'une
 // indication), la valeur affichee au premier regard pour le reste (« Nombre maxi 50 », « Toutes », une bascule).
 const departs = new WeakMap<Element, string>()
-function etatChamp(champ: Element): string {
-  if (champ instanceof HTMLInputElement) return champ.type === 'checkbox' || champ.type === 'radio' ? String(champ.checked) : champ.value
-  if (champ instanceof HTMLSelectElement || champ instanceof HTMLTextAreaElement) return champ.value
-  return String(champ.classList.contains('rig-bascule--actif'))
+function etatChamp(champ: ChampCritere): string {
+  if (champ instanceof HTMLButtonElement) return String(champ.classList.contains('rig-bascule--actif'))
+  return aBascule(champ) ? String((champ as HTMLInputElement).checked) : champ.value
 }
-function compterCriteres(panneau: HTMLElement): number {
-  let actifs = 0
-  for (const champ of panneau.querySelectorAll('input, select, textarea, button.rig-bascule')) {
-    if (!departs.has(champ)) {
-      const texte = champ instanceof HTMLTextAreaElement
-        || (champ instanceof HTMLInputElement && ['text', 'search', 'date', 'email', 'tel', ''].includes(champ.type))
-      departs.set(champ, texte ? '' : etatChamp(champ))
-    }
-    if (etatChamp(champ) !== departs.get(champ)) actifs++
+function champsDuPanneau(panneau: HTMLElement): ChampCritere[] {
+  const champs = [...panneau.querySelectorAll<ChampCritere>('input, select, textarea, button.rig-bascule')]
+  for (const champ of champs) {
+    if (departs.has(champ)) continue
+    const texte = champ instanceof HTMLTextAreaElement
+      || (champ instanceof HTMLInputElement && ['text', 'search', 'date', 'email', 'tel', ''].includes(champ.type))
+    departs.set(champ, texte ? '' : etatChamp(champ))
   }
-  return actifs
+  return champs
+}
+function libelleChamp(champ: ChampCritere): string {
+  if (champ instanceof HTMLButtonElement) return texteDe(champ)
+  const etiquette = champ.closest('label')
+  return champ.getAttribute('aria-label') ?? texteDe(etiquette?.querySelector('.rig-saisie-champ__libelle') ?? etiquette)
+}
+function valeurLisible(champ: ChampCritere): string {
+  if (champ instanceof HTMLSelectElement) return texteDe(champ.selectedOptions[0]) || champ.value
+  const jour = champ.type === 'date' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(champ.value) : null
+  return jour ? `${jour[3]}/${jour[2]}/${jour[1]}` : champ.value.trim()
+}
+/** Ecrit dans un champ comme l'agent : React recoit la saisie. Puis relance la recherche d'un ecran qui ne cherche qu'a la demande. */
+function ecrireChamp(panneau: HTMLElement, champ: ChampCritere, valeur: string) {
+  if (aBascule(champ)) champ.click()
+  else {
+    const type = champ instanceof HTMLSelectElement ? HTMLSelectElement : champ instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement
+    Object.getOwnPropertyDescriptor(type.prototype, 'value')!.set!.call(champ, valeur)
+    champ.dispatchEvent(new Event(champ instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
+  }
+  const relance = [...panneau.querySelectorAll<HTMLButtonElement>('button.rig-bouton--fort')].find((b) => /^(rechercher|actualiser)$/i.test(texteDe(b)))
+  if (relance) setTimeout(() => relance.click(), 0)
+}
+function criteresRemplis(panneau: HTMLElement): CritereRempli[] {
+  return champsDuPanneau(panneau).flatMap((champ, i) => {
+    if (etatChamp(champ) === departs.get(champ)) return []
+    // Un bouton radio eteint n'est pas un critere : celui qui l'a remplace l'est.
+    const radio = champ.type === 'radio'
+    if (radio && !(champ as HTMLInputElement).checked) return []
+    // Une liste que l'ecran vient de remplir peut se vider : rien de choisi, pas de critere.
+    if (!aBascule(champ) && valeurLisible(champ) === '') return []
+    const nom = libelleChamp(champ)
+    const libelle = !aBascule(champ) ? `${nom} : ${valeurLisible(champ)}` : etatChamp(champ) === 'true' ? nom : `${nom} : non`
+    const retirer = () => {
+      // Relu au clic : un ecran redessine peut avoir remplace l'element.
+      const champs = champsDuPanneau(panneau)
+      const ici = champs[i]
+      const deDepart = radio && ici ? champs.find((c) => c.type === 'radio' && c.name === ici.name && departs.get(c) === 'true') : ici
+      if (deDepart) ecrireChamp(panneau, deDepart, departs.get(deDepart) ?? '')
+    }
+    return [{ cle: String(i), libelle, retirer, action: champ.closest('[data-saisies-action]') !== null }]
+  })
+}
+function criteresOfferts(panneau: HTMLElement): Offert[] {
+  return champsDuPanneau(panneau).flatMap((champ, i): Offert[] => {
+    if (champ.closest('[data-saisies-action]')) return []
+    if (aBascule(champ)) {
+      return etatChamp(champ) === 'true' || libelleChamp(champ) === '' ? []
+        : [{ cle: `panneau-${i}`, libelle: libelleChamp(champ), poser: () => ecrireChamp(panneau, champ, '') }]
+    }
+    if (!(champ instanceof HTMLSelectElement)) return []
+    return [...champ.options].filter((o) => o.value !== champ.value && o.value !== departs.get(champ) && texteDe(o) !== '')
+      .map((o) => ({ cle: `panneau-${i}-${o.value}`, libelle: texteDe(o), poser: () => ecrireChamp(panneau, champ, o.value) }))
+  })
 }
 
 /**
- * Le cadre d'une liste moderne : la colonne des resultats en carte de surface (.rig-lm), a cote du panneau
- * de criteres. C'est aussi le composant qui donne son nom au fichier (regle de web/src : registre iles.ts).
+ * Le cadre d'une liste moderne : la colonne des resultats (.rig-lm), a cote du panneau de criteres. C'est aussi le composant
+ * qui donne son nom au fichier (regle de web/src : registre iles.ts).
  * Il trouve le panneau de criteres de son ecran (son frere aside.rig-criteres) et le replie : la feuille
- * (rig-listes.css) le cache et donne alors toute la largeur a la liste ; le bouton de la tete le rouvre.
+ * (rig-listes.css) le cache et donne alors toute la largeur a la liste ; le bouton de la barre le rouvre.
  */
 export function ListeModerne({ etiquette, children }: { etiquette?: string | undefined; children?: ReactNode }) {
   const cadre = useRef<HTMLElement>(null)
   const [panneau, setPanneau] = useState<HTMLElement | null>(null)
-  const [actifs, setActifs] = useState(0)
+  const [remplis, setRemplis] = useState<CritereRempli[]>([])
   const replie = useCriteresReplies()
-  // A chaque rendu de l'ecran (un critere change = un rendu) : le panneau est-il la, et combien de criteres remplis ?
+  const relire = useCallback((p: HTMLElement | null) => {
+    const lus = p ? criteresRemplis(p) : []
+    setRemplis((avant) => (avant.length === lus.length && lus.every((c, i) => c.libelle === avant[i]!.libelle && c.cle === avant[i]!.cle) ? avant : lus))
+  }, [])
+  // A chaque rendu de l'ecran (un critere change = un rendu) : le panneau est-il la, et quels criteres sont remplis ?
   useLayoutEffect(() => {
     const trouve = cadre.current?.parentElement?.querySelector<HTMLElement>(':scope > .rig-criteres') ?? null
     if (trouve !== panneau) setPanneau(trouve)
-    const compte = trouve ? compterCriteres(trouve) : 0
-    if (compte !== actifs) setActifs(compte)
+    relire(trouve)
   })
   // Et a chaque frappe dans le panneau, meme d'un champ que l'ecran ne suit pas.
   useEffect(() => {
     if (!panneau) return
-    const recompter = () => setActifs(compterCriteres(panneau))
+    const recompter = () => relire(panneau)
     panneau.addEventListener('input', recompter)
     panneau.addEventListener('change', recompter)
     return () => {
       panneau.removeEventListener('input', recompter)
       panneau.removeEventListener('change', recompter)
     }
-  }, [panneau])
-  const etat: PanneauCriteres | null = panneau && { replie, actifs, basculer: () => changerRepliCriteres(!replie) }
+  }, [panneau, relire])
+  const etat: PanneauCriteres | null = panneau
+    && { replie, remplis, offerts: () => criteresOfferts(panneau), basculer: () => changerRepliCriteres(!replie) }
+
+  const [suggestions, poserSuggestions] = useState<HTMLElement | null>(null)
+  const [pied, poserPied] = useState<HTMLElement | null>(null)
+  const [filtres] = useState(() => new Map<string, readonly Facette[]>())
+  const [tour, setTour] = useState(0)
+  const signaler = useCallback(() => setTour((n) => n + 1), [])
+  // tour : un filtre pose ou un compte change donne une valeur neuve, que la barre relit.
+  const partage = useMemo<PartageListe>(() => ({ suggestions, poserSuggestions, pied, poserPied, filtres, signaler }),
+                                        [suggestions, pied, filtres, signaler, tour])
   return (
     <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}`}
              aria-label={etiquette}>
-      <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
+      <ContexteListe.Provider value={partage}>
+        <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
+      </ContexteListe.Provider>
     </section>
   )
 }
@@ -178,14 +318,6 @@ export interface FormeMontant {
 export function montant(valeur: number, { devise = '€', decimales = 2 }: FormeMontant = {}): string {
   const nombre = valeur.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales })
   return `${nombre.replace(/\u202f/g, '\u00a0')} ${devise}`
-}
-
-/**
- * Un texte sans casse ni accents : la cle de comparaison du filtre « Aller a… » (« dépôt » trouve « Depot au guichet »,
- * « CLOTUREE » trouve « Clôturée »). contientSansCasse (criteres.ts) garde, elle, les accents.
- */
-export function normaliser(texte: string): string {
-  return texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
 
 // Ni une forme juridique, ni un mot de liaison, ni une civilite ne donnent une initiale : « SCI DU PARC » -> « P »,
@@ -228,80 +360,91 @@ export function rangAvatar(nom: string): number {
 
 // ---------------------------------------------------------------- tete de liste
 
-export interface FiltreRapide {
-  valeur: string
-  changer: (valeur: string) => void
-  /** Le texte gris du champ : « Aller a une affaire… ». */
-  indication: string
-  /** Entree dans le champ (aller a la ligne trouvee). */
-  valider?: (() => void) | undefined
-}
-
 export interface ProprietesEnteteListe {
   titre: string
-  /** La phrase sous le titre : « 15 resultats · 12 en cours · solde 1 379,30 € ». */
+  /** La barre montre le titre a cote du champ : il dit plus que l'onglet (l'etape, le volet, l'une des listes de l'ecran). Sinon, avec un
+   *  champ, l'onglet le dit deja : il n'est que lu par un lecteur d'ecran. */
+  titreMontre?: boolean | undefined
+  /** Le compte, a droite du champ : « 15 resultats · 12 en cours · solde 1 379,30 € ». */
   synthese?: ReactNode
   /** Infobulle de la synthese (le detail qu'elle resume). */
   detail?: string | undefined
-  /** Le champ « Aller a… » ; absent, pas de champ ni de Ctrl K. */
+  /** Le champ de recherche ; absent, le titre prend sa place, sans Ctrl K. */
   filtre?: FiltreRapide | undefined
+  /** Les filtres propres aux lignes de l'ecran (etats, annees, natures), en puces sous la barre. */
+  facettes?: readonly Facette[] | undefined
+  /** A droite de la barre : « Un dossier | Par lot ». */
+  mode?: ReactNode
 }
 
+const motsUtiles = (texte: string) => normaliser(texte).split(/[^a-z0-9]+/).filter((m) => m.length > 2)
+
 /**
- * Titre, synthese et champ de filtre rapide. Ctrl K pose le curseur dans le champ : ecoute a la
- * CAPTURE avec preventDefault, comme Commandes web, pour passer avant la palette de l'application
- * (Application.tsx), et seulement quand l'ecran est MONTRE (plan/visibilite.ts) -- un onglet cache
- * volerait sinon la touche a l'ecran visible. L'ecoute est posee A L'AFFICHAGE (useLayoutEffect) : posee par un
- * effet differe, une frappe arrivee entre l'affichage du champ et cet effet n'etait pas prise (rouge intermittent
- * d'EcranSupervision.test.tsx sous charge, reproduit par le test « des que le champ est affiche »).
+ * La tete de liste : la barre (BarreListe.tsx), puis la ligne de puces ou se posent les cartes chiffrees, les vues et les facettes.
+ * Les criteres du panneau et les filtres poses par une puce y sont des jetons ; un meme critere tenu par les deux (la carte « En cours »
+ * et la bascule « En cours uniquement ») n'en fait qu'un. Les filtres non poses s'offrent a la frappe, avec les choix du panneau.
  */
-export function EnteteListe({ titre, synthese, detail, filtre }: ProprietesEnteteListe) {
-  const visible = useContext(EcranVisible)
+export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, facettes = [], mode }: ProprietesEnteteListe) {
   const panneau = useContext(ContexteCriteres)
-  const champ = useRef<HTMLInputElement>(null)
-  const avecFiltre = filtre !== undefined
-  useLayoutEffect(() => {
-    if (!visible || !avecFiltre) return
-    const surTouche = (e: globalThis.KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k' || !champ.current) return
-      e.preventDefault()
-      champ.current.focus()
-      champ.current.select()
-    }
-    window.addEventListener('keydown', surTouche, true)
-    return () => window.removeEventListener('keydown', surTouche, true)
-  }, [visible, avecFiltre])
-
-  function surTouche(e: KeyboardEvent<HTMLInputElement>) {
-    if (!filtre) return
-    if (e.key === 'Enter' && filtre.valider) { e.preventDefault(); filtre.valider() }
-    // Echap vide d'abord le champ ; il n'atteint pas l'application (qui fermerait l'ecran).
-    else if (e.key === 'Escape' && filtre.valeur !== '') { e.preventDefault(); filtre.changer('') }
-  }
-
+  const liste = useContext(ContexteListe)
+  const toutes = [...facettes, ...(liste ? [...liste.filtres.values()].flat() : [])]
+  // Un champ du panneau qui est AUSSI la recherche (Depots judiciaires) est deja dans la barre.
+  const cherche = filtre?.valeur.trim() ?? ''
+  const remplis = (panneau?.remplis ?? []).filter((c) => !c.action && (cherche === '' || !c.libelle.endsWith(` : ${cherche}`)))
+  const dejaDit = (f: Facette) => remplis.some((c) => {
+    const la = motsUtiles(c.libelle), mots = motsUtiles(f.libelle)
+    return mots.length > 0 && mots.every((m) => la.includes(m))
+  })
+  const jetons: Jeton[] = [
+    ...remplis.map((c) => ({ ...c, cle: `panneau-${c.cle}` })),
+    ...toutes.filter((f) => f.actif && !f.sansJeton && !dejaDit(f)).map((f) => ({ cle: f.cle, libelle: f.libelle, retirer: f.basculer })),
+  ]
+  const puces = facettes.filter((f) => !f.discrete)
+  // Lus seulement quand l'agent ecrit : le panneau d'un ecran peut porter des listes de plusieurs centaines de valeurs.
+  const offerts: Offert[] = cherche === '' ? [] : [
+    // Une vue remplace tous les criteres, la carte du meme nom s'y ajoute : la carte d'abord.
+    ...toutes.filter((f) => !f.actif).sort((a, b) => Number(a.cle.startsWith('vue-')) - Number(b.cle.startsWith('vue-')))
+      .map((f) => ({ cle: f.cle, libelle: f.libelle, poser: f.basculer, annee: f.annee })),
+    ...(panneau?.offerts() ?? []),
+  ]
+  const ecrit = enCoursDEcriture(cherche, offerts)?.offert.cle
   return (
-    <div className="rig-lm-tete">
-      {panneau && (
-        <button type="button" className={`rig-lm-outil rig-lm-criteres${panneau.replie ? '' : ' rig-lm-criteres--ouvert'}`}
-                aria-expanded={!panneau.replie} onClick={panneau.basculer}
-                title={panneau.replie ? 'Afficher les critères de recherche' : 'Replier les critères : la liste prend toute la largeur'}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M6 2.5v11" /></svg>
-          Critères
-          {panneau.actifs > 0 && <span className="rig-lm-criteres__compte">{panneau.actifs}</span>}
-        </button>
-      )}
-      <div className="rig-lm-tete__textes">
-        <div className="rig-lm-titre">{titre}</div>
-        {synthese !== undefined && <div className="rig-lm-synthese" title={detail}>{synthese}</div>}
+    <>
+      <BarreListe titre={titre} titreMontre={titreMontre} synthese={synthese} detail={detail} filtre={filtre} jetons={jetons} offerts={offerts}>
+        {panneau && (
+          <button type="button" className={`rig-lm-outil rig-lm-criteres${panneau.replie ? '' : ' rig-lm-criteres--ouvert'}`}
+                  aria-expanded={!panneau.replie} onClick={panneau.basculer}
+                  title={panneau.replie ? 'Afficher les critères de recherche' : 'Replier les critères : la liste prend toute la largeur'}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M6 2.5v11" /></svg>
+            Critères
+            {panneau.remplis.length > 0 && <span className="rig-lm-criteres__compte">{panneau.remplis.length}</span>}
+          </button>
+        )}
+        {mode}
+      </BarreListe>
+      <div className="rig-lm-suggestions" ref={liste?.poserSuggestions}>
+        {puces.length > 0 && (
+          <div className="rig-lm-vues" role="group" aria-label="Filtres proposés">
+            {puces.map((f) => <Puce key={f.cle} libelle={f.libelle} compte={f.compte} teinte={f.teinte} actif={f.actif} ecrite={f.cle === ecrit} choisir={f.basculer} />)}
+          </div>
+        )}
       </div>
-      {filtre && (
-        <label className="rig-lm-cherche">
-          <input ref={champ} className="rig-lm-cherche__saisie" aria-label={filtre.indication} placeholder={filtre.indication}
-                 value={filtre.valeur} onChange={(e) => filtre.changer(e.target.value)} onKeyDown={surTouche} />
-          <span className="rig-lm-touche">Ctrl K</span>
-        </label>
-      )}
-    </div>
+    </>
+  )
+}
+
+/** Une puce : un filtre, son point de couleur, son compte. */
+function Puce({ libelle, compte, teinte, actif, ecrite = false, choisir }: {
+  libelle: string; compte?: number | undefined; teinte?: Teinte | undefined; actif: boolean; choisir: () => void
+  /** Le champ est en train de l'ecrire : Tab la pose. */
+  ecrite?: boolean | undefined
+}) {
+  return (
+    <button type="button" aria-pressed={actif} title={libelle} onClick={choisir}
+            className={`rig-lm-vue${actif ? ' rig-lm-vue--active' : ''}${ecrite ? ' rig-lm-vue--ecrite' : ''}${teinte ? ` rig-lm-t-${teinte}` : ''}`}>
+      {teinte && <i />}<span className="rig-lm-vue__nom">{libelle}</span>
+      {compte !== undefined && <>{' '}<span className="rig-lm-vue__compte">{compte}</span></>}
+    </button>
   )
 }
 
@@ -309,16 +452,16 @@ export function EnteteListe({ titre, synthese, detail, filtre }: ProprietesEntet
 
 export interface SegmentCarte {
   cle: string
-  /** Le nom du segment, dans la legende : « Instance ». */
+  /** Le nom de la part : « Instance ». */
   libelle: string
-  /** Sa part dans la barre (un montant, un compte). */
+  /** Ce qu'elle vaut (un montant, un compte). */
   valeur: number
   teinte: Teinte
-  /** Ce que la legende affiche apres le libelle (« 334,30 € ») ; absent, rien. */
+  /** Ce que la puce affiche apres le libelle (« 334,30 € ») ; absent, rien. */
   texte?: string | undefined
-  /** Le filtre de ce segment est pose. */
+  /** Le filtre de cette part est pose. */
   actif?: boolean | undefined
-  /** Clic sur le segment ou sur sa legende : le filtre. */
+  /** Clic sur la puce de la part : le filtre. */
   choisir?: (() => void) | undefined
 }
 
@@ -326,81 +469,85 @@ export interface CarteChiffree {
   cle: string
   titre: string
   valeur: ReactNode
-  /** Petit texte gris apres la valeur : « sur 15 ». */
-  complement?: ReactNode
+  /** Petit texte gris apres la valeur : « demandes ». Un « sur 15 » se lit au survol : la barre dit deja le total. */
+  complement?: string | undefined
+  /** Les parts de la carte, chacune sa puce. */
   segments?: SegmentCarte[] | undefined
-  /** Montrer la legende sous la barre. */
-  legende?: boolean | undefined
-  /** Un anneau a gauche de la valeur : part sur total. */
-  anneau?: { part: number; total: number; teinte?: Teinte | undefined } | undefined
-  /** Le filtre de la carte est pose. */
+  /** La teinte du point de la puce. */
+  teinte?: Teinte | undefined
+  /** Le filtre de la carte est pose ; absent, la carte n'en pose pas (son clic, s'il existe, retire celui de ses parts). */
   actif?: boolean | undefined
-  /** Clic sur la carte (hors segment) : le filtre. */
+  /** Clic sur la carte (hors part) : le filtre. */
   choisir?: (() => void) | undefined
   /** Infobulle : ce que fait le clic. */
   indication?: string | undefined
 }
 
-const Circonference = 2 * Math.PI * 15
-
-function Anneau({ part, total, teinte }: { part: number; total: number; teinte: Teinte }) {
-  const plein = total > 0 ? Math.min(1, Math.max(0, part / total)) * Circonference : 0
-  return (
-    <svg className={`rig-lm-anneau rig-lm-t-${teinte}`} viewBox="0 0 36 36" aria-hidden="true">
-      <circle cx="18" cy="18" r="15" className="rig-lm-anneau__fond" />
-      <circle cx="18" cy="18" r="15" className="rig-lm-anneau__plein"
-              strokeDasharray={`${plein.toFixed(1)} ${Circonference.toFixed(1)}`} transform="rotate(-90 18 18)" />
-    </svg>
-  )
+/** Combien de parts une carte montre : les plus fournies, dans leur ordre ; les autres et les vides se posent en les ecrivant. */
+const PARTS_MONTREES = 6
+function partsMontrees(parts: readonly SegmentCarte[]): SegmentCarte[] {
+  const pleines = parts.filter((p) => p.valeur !== 0 || p.actif)
+  const retenues = new Set([...pleines].sort((a, b) => Number(b.actif ?? false) - Number(a.actif ?? false) || b.valeur - a.valeur).slice(0, PARTS_MONTREES))
+  return pleines.filter((p) => retenues.has(p))
 }
 
-/** Les cartes chiffrees de la tete de liste. Une carte, un segment ou une entree de legende qui sait filtrer est cliquable. */
+/** Les filtres d'une carte : le sien, et celui de chacune de ses parts. */
+function filtresDeCarte(c: CarteChiffree): Facette[] {
+  const sien: Facette[] = c.choisir && c.actif !== undefined
+    ? [{ cle: c.cle, libelle: c.titre, compte: typeof c.valeur === 'number' ? c.valeur : undefined, teinte: c.teinte, actif: c.actif, basculer: c.choisir }]
+    : []
+  return [...sien, ...(c.segments ?? []).flatMap((p): Facette[] => (p.choisir
+    ? [{ cle: `${c.cle}-${p.cle}`, libelle: p.libelle, compte: p.valeur, teinte: p.teinte, actif: p.actif === true, basculer: p.choisir }] : []))]
+}
+
+/**
+ * Les chiffres de la liste, en puces sous la barre : un titre, sa valeur, puis une puce par part. Ce qui sait filtrer se clique ; pose,
+ * il devient aussi un jeton de la barre. Une carte ou une part qui pose le meme filtre qu'une vue (« Reste a numeriser ») n'a pas de
+ * seconde puce, sauf un montant, que la vue ne dit pas : elle s'ecrit dans la barre, et s'y ajoute alors aux criteres poses. Le total
+ * d'une carte a parts se lit au survol.
+ */
 export function CartesChiffrees({ cartes }: { cartes: CarteChiffree[] }) {
+  useFiltresDeLaBarre(cartes.flatMap(filtresDeCarte))
+  const filtres = [...(useContext(ContexteListe)?.filtres.values() ?? [])].flat()
+  const enVue = (titre: string) => filtres.some((f) => f.cle.startsWith('vue-') && normaliser(f.libelle) === normaliser(titre))
   return (
-    <div className="rig-lm-cartes">
-      {cartes.map((c) => {
-        const cliquable = c.choisir !== undefined
-        const agir = c.choisir
-        return (
-          <div key={c.cle} className={`rig-lm-carte${cliquable ? ' rig-lm-carte--cliquable' : ''}${c.actif ? ' rig-lm-carte--active' : ''}`}
-               {...(agir ? {
-                 role: 'button', tabIndex: 0, 'aria-pressed': c.actif ? true : false, title: c.indication,
-                 onClick: agir,
-                 onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-                   if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); agir() }
-                 },
-               } : {})}>
-            <div className="rig-lm-carte__titre">{c.titre}</div>
-            <div className="rig-lm-carte__ligne">
-              {c.anneau && <Anneau part={c.anneau.part} total={c.anneau.total} teinte={c.anneau.teinte ?? 'bleu'} />}
-              <div className="rig-lm-carte__valeur">{c.valeur}{c.complement !== undefined && <small> {c.complement}</small>}</div>
+    <SousLaBarre>
+      <div className="rig-lm-cartes">
+        {cartes.filter((c) => c.choisir === undefined || c.actif === undefined || !enVue(c.titre)).map((c) => {
+          const agir = c.choisir
+          const parts = partsMontrees(c.segments ?? []).filter((p) => p.choisir === undefined || !/^\d*$/.test(p.texte ?? '') || !enVue(p.libelle))
+          const surTotal = typeof c.valeur === 'number' && (parts.length > 0 || /^sur /.test(c.complement ?? ''))
+          const titre = [c.indication, surTotal ? `${c.valeur} ${c.complement ?? ''}`.trim() : ''].filter((t) => t).join(' — ')
+          return (
+            <div key={c.cle} className={`rig-lm-carte${agir ? ' rig-lm-carte--cliquable' : ''}${c.actif ? ' rig-lm-carte--active' : ''}`}
+                 title={titre || undefined}
+                 {...(agir ? {
+                   role: 'button', tabIndex: 0, 'aria-pressed': c.actif ? true : false, onClick: agir,
+                   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+                     if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); agir() }
+                   },
+                 } : {})}>
+              {c.teinte && <i className={`rig-lm-carte__point rig-lm-t-${c.teinte}`} />}
+              <span className="rig-lm-carte__titre">{c.titre}</span>
+              {parts.length > 0 && surTotal ? null
+                : <b className="rig-lm-carte__valeur">{c.valeur}{c.complement !== undefined && !surTotal && <small> {c.complement}</small>}</b>}
+              {parts.length > 0 && (
+                <span className="rig-lm-parts">
+                  {parts.map((p) => (
+                    <button key={p.cle} type="button" aria-pressed={p.actif ? true : false} title={`${p.libelle}${p.texte ? ' ' + p.texte : ''}`}
+                            className={`rig-lm-part rig-lm-t-${p.teinte}${p.actif ? ' rig-lm-part--active' : ''}`}
+                            disabled={!p.choisir} onClick={(e) => { e.stopPropagation(); p.choisir?.() }}>
+                      <i /><span className="rig-lm-vue__nom">{p.libelle}</span>
+                      {p.texte !== undefined && <>{' '}<span className="rig-lm-vue__compte">{p.texte}</span></>}
+                    </button>
+                  ))}
+                </span>
+              )}
             </div>
-            {c.segments && c.segments.length > 0 && (
-              <div className="rig-lm-carte__barre">
-                {c.segments.filter((s) => s.valeur > 0).map((s) => (
-                  <button key={s.cle} type="button" tabIndex={-1} aria-label={`${s.libelle}${s.texte ? ' ' + s.texte : ''}`}
-                          title={`${s.libelle}${s.texte ? ' ' + s.texte : ''}`}
-                          className={`rig-lm-segment rig-lm-t-${s.teinte}${s.actif ? ' rig-lm-segment--actif' : ''}`}
-                          style={{ flex: `${s.valeur} 1 0` }}
-                          onClick={(e) => { e.stopPropagation(); s.choisir?.() }} />
-                ))}
-              </div>
-            )}
-            {c.legende && c.segments && (
-              <div className="rig-lm-legende">
-                {c.segments.map((s) => (
-                  <button key={s.cle} type="button" aria-pressed={s.actif ? true : false}
-                          className={`rig-lm-legende__entree rig-lm-t-${s.teinte}${s.actif ? ' rig-lm-legende__entree--active' : ''}`}
-                          disabled={!s.choisir} onClick={(e) => { e.stopPropagation(); s.choisir?.() }}>
-                    <i />{s.libelle}{s.texte ? ' ' + s.texte : ''}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )
-      })}
-    </div>
+          )
+        })}
+      </div>
+    </SousLaBarre>
   )
 }
 
@@ -437,15 +584,18 @@ export function VuesListe({ etiquette = 'Vues', vues, active, choisir, enregistr
     setNommer(false)
     setNom('')
   }
+  // « Toutes » est la vue neutre : une autre vue, posee, se retire vers elle. Sans elle, les vues sont des onglets : jamais un jeton.
+  // Les criteres d'une vue qui remplit le panneau y sont deja des jetons.
+  const neutre = vues.find((v) => /^tou(t|s|te|tes)\b/.test(normaliser(v.libelle)))
+  const avecPanneau = useContext(ContexteCriteres) !== null
+  useFiltresDeLaBarre(vues.filter((v) => v !== neutre).map((v): Facette => ({
+    cle: `vue-${v.cle}`, libelle: v.libelle, compte: v.compte, actif: v.cle === active, sansJeton: neutre === undefined || avecPanneau,
+    basculer: () => choisir(v.cle === active && neutre ? neutre.cle : v.cle),
+  })))
   return (
-    <div className="rig-lm-barre">
+    <SousLaBarre><div className="rig-lm-barre">
       <div className="rig-lm-vues" role="group" aria-label={etiquette}>
-        {vues.map((v) => (
-          <button key={v.cle} type="button" aria-pressed={v.cle === active}
-                  className={`rig-lm-vue${v.cle === active ? ' rig-lm-vue--active' : ''}`} onClick={() => choisir(v.cle)}>
-            {v.libelle}{v.compte !== undefined && <>{' '}<span className="rig-lm-vue__compte">{v.compte}</span></>}
-          </button>
-        ))}
+        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
         {enregistrer && !nommer && (
           <button type="button" className="rig-lm-vue rig-lm-vue--plus" onClick={() => setNommer(true)}>+ Nouvelle vue</button>
         )}
@@ -459,7 +609,7 @@ export function VuesListe({ etiquette = 'Vues', vues, active, choisir, enregistr
         )}
       </div>
       {children !== undefined && <div className="rig-lm-outils">{children}</div>}
-    </div>
+    </div></SousLaBarre>
   )
 }
 
@@ -574,11 +724,8 @@ export function telechargerTexte(nomFichier: string, texte: string | Uint8Array<
 // ---------------------------------------------------------------- cellules du tableau
 
 export interface ProprietesCelluleIdentite {
-  /** Le nom, en gras ; il donne l'avatar. */
+  /** Le nom, en gras. */
   nom: string
-  /** L'avatar d'initiales (oui par defaut) ; false pour une ligne dont le sujet n'est ni une personne, ni une
-   *  societe, ni un dossier (un article de facture) : nom et objet seuls. */
-  avatar?: boolean | undefined
   /** En gris apres le nom : « Modification · 004176 ». */
   objet?: ReactNode
   /** Apres l'objet, jamais coupe : un badge. */
@@ -587,24 +734,21 @@ export interface ProprietesCelluleIdentite {
   titre?: string | undefined
 }
 
-/** La cellule « qui » : avatar rond d'initiales (teinte stable tiree du nom), nom en gras, objet en gris DESSOUS. */
-export function CelluleIdentite({ nom, objet, apres, titre, avatar = true }: ProprietesCelluleIdentite) {
+/** La cellule « qui » : nom en gras, objet en gris a la suite, sur un seul etage. */
+export function CelluleIdentite({ nom, objet, apres, titre }: ProprietesCelluleIdentite) {
   return (
     <td title={titre}>
       <div className="rig-lm-identite">
-        {avatar && <span className={`rig-lm-avatar rig-lm-avatar--${rangAvatar(nom)}`} aria-hidden="true">{initiales(nom)}</span>}
-        <span className="rig-lm-identite__textes">
-          <b className="rig-lm-identite__nom">{nom}</b>
-          {objet !== undefined && <span className="rig-lm-identite__objet">{objet}</span>}
-        </span>
+        <b className="rig-lm-identite__nom">{nom}</b>
+        {objet !== undefined && <span className="rig-lm-identite__objet">{objet}</span>}
         {apres}
       </div>
     </td>
   )
 }
 
-/** Une cellule a deux etages : le haut en gras (un traitement, une date), le bas en gris (le dossier, l'utilisateur). */
-export function CelluleDeuxEtages({ haut, bas, titre, mono = false }: {
+/** Une cellule double : le haut en gras (un traitement, une date), le bas en gris a la suite (le dossier, l'utilisateur). */
+export function CelluleDouble({ haut, bas, titre, mono = false }: {
   haut: ReactNode
   bas?: ReactNode
   titre?: string | undefined
@@ -613,15 +757,15 @@ export function CelluleDeuxEtages({ haut, bas, titre, mono = false }: {
 }) {
   return (
     <td title={titre}>
-      <div className={mono ? 'rig-lm-etages rig-lm-etages--mono' : 'rig-lm-etages'}>
-        <b className="rig-lm-etages__haut">{haut}</b>
-        {bas !== undefined && <span className="rig-lm-etages__bas">{bas}</span>}
+      <div className={mono ? 'rig-lm-double rig-lm-double--mono' : 'rig-lm-double'}>
+        <b className="rig-lm-double__haut">{haut}</b>
+        {bas !== undefined && <span className="rig-lm-double__bas">{bas}</span>}
       </div>
     </td>
   )
 }
 
-/** Le rond « ouvrir » d'une carte : il ouvre sans choisir la ligne (son clic ne remonte pas a la rangee). */
+/** Le rond « ouvrir » d'une ligne : il ouvre sans choisir la ligne (son clic ne remonte pas a la rangee). */
 export function BoutonOuvrir({ libelle, agir }: { libelle: string; agir: () => void }) {
   return (
     <button type="button" className="rig-lm-ouvrir" aria-label={libelle} title={libelle}
@@ -799,37 +943,76 @@ export interface ChampDetail {
   valeur: ReactNode
 }
 
-export interface ProprietesLigneDetail {
-  /** Le nombre de colonnes du tableau : la ligne les couvre toutes. */
-  colonnes: number
-  champs: ChampDetail[]
+export interface ProprietesFicheLaterale {
+  /** Le nom de la ligne : il donne l'avatar. */
+  nom: string
+  /** Sous le nom, en gris : ses numeros. */
+  precisions?: ReactNode
+  fermer: () => void
   actions?: ActionLigne[] | undefined
-  /** Sous les actions : un compte rendu. */
   children?: ReactNode
 }
 
-/** La ligne depliee, sous sa rangee : les colonnes secondaires et les actions de la ligne. */
-export function LigneDetail({ colonnes, champs, actions, children }: ProprietesLigneDetail) {
+/**
+ * LA FICHE A DROITE : ce que dit une ligne, sans quitter la liste. Elle se pose sur la hauteur du tableau, qui lui laisse sa place (la
+ * feuille le voit : un cadre de tableau qui porte la fiche, ou que la fiche suit). Echap la ferme quand le curseur y est.
+ */
+export function FicheLaterale({ nom, precisions, fermer, actions, children }: ProprietesFicheLaterale) {
+  return (
+    <aside className="rig-lm-fiche" aria-label={`Fiche — ${nom}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+           onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer() } }}>
+      <header className="rig-lm-fiche__tete">
+        <span className={`rig-lm-avatar rig-lm-avatar--${rangAvatar(nom)}`} aria-hidden="true">{initiales(nom)}</span>
+        <div className="rig-lm-fiche__qui">
+          <b className="rig-lm-fiche__nom">{nom}</b>
+          {precisions !== undefined && <span className="rig-lm-fiche__precisions">{precisions}</span>}
+        </div>
+        <button type="button" className="rig-lm-fiche__fermer" aria-label="Fermer la fiche" title="Fermer la fiche" onClick={fermer}>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
+        </button>
+      </header>
+      <div className="rig-lm-fiche__corps">{children}</div>
+      {actions && actions.length > 0 && (
+        <footer className="rig-lm-fiche__actions">
+          {actions.map((a) => (
+            <button key={a.libelle} type="button" className={a.fort ? 'rig-lm-outil rig-lm-outil--fort' : 'rig-lm-outil'}
+                    title={a.titre} disabled={a.desactive} onClick={a.agir}>{a.libelle}</button>
+          ))}
+        </footer>
+      )}
+    </aside>
+  )
+}
+
+/** Les champs d'une fiche a droite : le libelle en gris, la valeur dessous ; vide, un tiret. */
+export function ChampsFiche({ champs }: { champs: ChampDetail[] }) {
+  return (
+    <div className="rig-lm-fiche__champs">
+      {champs.map((c) => (
+        <div key={c.libelle} className="rig-lm-champ">
+          <span className="rig-lm-champ__libelle">{c.libelle}</span>
+          <div className="rig-lm-champ__valeur">{c.valeur === '' ? '—' : c.valeur}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export interface ProprietesLigneDetail extends ProprietesFicheLaterale {
+  /** Le nombre de colonnes du tableau : la ligne les couvre toutes. */
+  colonnes: number
+  champs: ChampDetail[]
+}
+
+/** La fiche de la ligne depliee : ses colonnes secondaires et ses actions. Elle s'ecrit sous sa rangee, et se lit a droite. */
+export function LigneDetail({ colonnes, champs, children, ...fiche }: ProprietesLigneDetail) {
   return (
     <tr className="rig-lm-detail">
       <td colSpan={colonnes}>
-        <div className="rig-lm-detail__champs">
-          {champs.map((c) => (
-            <div key={c.libelle} className="rig-lm-champ">
-              <span className="rig-lm-champ__libelle">{c.libelle}</span>
-              <div className="rig-lm-champ__valeur">{c.valeur === '' ? '—' : c.valeur}</div>
-            </div>
-          ))}
-        </div>
-        {actions && actions.length > 0 && (
-          <div className="rig-lm-detail__actions">
-            {actions.map((a) => (
-              <button key={a.libelle} type="button" className={a.fort ? 'rig-lm-outil rig-lm-outil--fort' : 'rig-lm-outil'}
-                      disabled={a.desactive} onClick={a.agir}>{a.libelle}</button>
-            ))}
-          </div>
-        )}
-        {children}
+        <FicheLaterale {...fiche}>
+          <ChampsFiche champs={champs} />
+          {children}
+        </FicheLaterale>
       </td>
     </tr>
   )
@@ -884,12 +1067,14 @@ export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { action
   )
 }
 
-/** Le pied de liste : les totaux (enfants), puis l'aide a droite. */
+/** Le pied de liste : les totaux (enfants), l'aide, et a droite d'ou viennent les lignes (AuPied). */
 export function PiedListe({ aide, children }: { aide?: ReactNode; children?: ReactNode }) {
+  const liste = useContext(ContexteListe)
   return (
     <div className="rig-lm-pied">
       {children}
       {aide !== undefined && <span className="rig-lm-pied__aide">{aide}</span>}
+      <div className="rig-lm-pied__source" ref={liste?.poserPied} />
     </div>
   )
 }

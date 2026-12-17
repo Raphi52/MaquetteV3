@@ -38,7 +38,7 @@ describe('Fiche lue, champ Case affiche en lecture', () => {
     })
     const { container } = render(<EcranGenere descripteur={fiche} />)
     await waitFor(() => expect(container.querySelector('.rig-lm-identite__nom')?.textContent).toBe('Me DURAND'))
-    fireEvent.click([...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === 'Me DURAND')!)
+    fireEvent.doubleClick([...container.querySelectorAll('tr')].find((tr) => tr.querySelector('.rig-lm-identite__nom')?.textContent === 'Me DURAND')!)
     await waitFor(() => expect(container.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
     const valeur = (libelle: string) => container.querySelector(`.rig-eg-lu__valeur[aria-label="${libelle}"]`)?.textContent
     expect(valeur('Inactif')).toBe('Non')

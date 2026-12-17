@@ -3580,20 +3580,10 @@
 }
 
 /* --- Proue (/draft du 19/11/2026, direction « Proue ») : en haut, la
-   recherche en pilule de l'accueil, puis une tuile chiffree par etat, qui
-   filtre la liste. L'en-tete date + compte « à traiter » a ete retire le
-   19/11/2026 (conv-2010) : les tuiles donnent deja ces chiffres. --- */
-
-/* La pilule : celle de l'accueil (.rig-recherche--fixe), sans sa grande marge
-   basse ; « Critères », a sa droite, ouvre la recherche detaillee. */
-.rig-tcw__cherche { display: flex; align-items: center; gap: var(--rig-esp-3); }
-.rig-tcw__pilule { flex: 1 1 auto; min-width: 0; margin: 0; padding: 9px 18px; }
-.rig-tcw__pilule .rig-recherche__saisie { flex: 1 1 auto; min-width: 0; }
-.rig-tcw__loupe { display: inline-flex; }
-.rig-tcw__loupe svg {
-  width: 15px; height: 15px; fill: none; stroke: currentColor;
-  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-}
+   barre des listes (composants/BarreListe.tsx, rig-listes.css), puis une tuile
+   chiffree par etat, qui filtre la liste. L'en-tete date + compte « à traiter » a
+   ete retire le 19/11/2026 (conv-2010) : les tuiles donnent deja ces chiffres. --- */
+.rig-tcw > .rig-lm-tete { margin: 0; }
 
 /* Les tuiles : la tuile chiffree de l'accueil (teintes par theme, anneau qui
    se remplit de la part de l'etat), COUCHEE — anneau a gauche, libelle,
@@ -3607,18 +3597,6 @@
 .rig-tcw__tuile { flex-direction: row; align-items: center; gap: 14px; padding: 12px 16px; }
 .rig-tcw__tuile .rig-chiffre__libelle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig-tcw__tuile .rig-chiffre__valeur { font-size: 32px; }
-
-.rig-tcw__chercher {
-  display: inline-flex; align-items: center; gap: 6px;
-  border: 1px solid var(--rig-bord); border-radius: 999px; background: transparent; cursor: pointer;
-  color: var(--rig-texte-3); font: var(--rig-fs-dense) var(--rig-font); padding: 4px 12px;
-}
-.rig-tcw__chercher:hover, .rig-tcw__chercher--ouvert { border-color: var(--rig-focus); color: var(--rig-texte); }
-/* Des criteres restreignent plus que l'onglet : la pastille le dit (accent + point). */
-.rig-tcw__chercher--affinee { border-color: var(--rig-focus); color: var(--rig-focus); font-weight: 600; }
-.rig-tcw__chercher--affinee::after {
-  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--rig-focus);
-}
 
 /* --- Carte de recherche : criteres a gauche, date de travail a droite --- */
 .rig-tcw__recherche {
@@ -3799,7 +3777,7 @@
 /* Commande ouverte : « Nouvelle commande » a gauche, qui passe a la ligne au besoin, et le repli de la liste dans le coin. */
 .rig-tcw__scene--ouverte .rig-tcw__liste-entete { flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; }
 .rig-tcw__scene--ouverte .rig-tcw__liste-entete > .rig-tcw__espace { display: none; }
-.rig-tcw__chercher svg, .rig-tcw__enveloppe svg {
+.rig-tcw__enveloppe svg {
   width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }

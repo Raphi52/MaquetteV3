@@ -295,7 +295,8 @@ export function EcranControleVidiged() {
                       <td className="rig-lm-droite">{nombre(Math.round((l.tailleOctets / 1024) * 100) / 100, 2)}</td>
                     </tr>
                     {estOuverte && (
-                      <LigneDetail colonnes={NbColonnes} champs={[
+                      <LigneDetail nom={l.base} precisions={l.guid} fermer={() => setOuverte(null)}
+                                   colonnes={NbColonnes} champs={[
                         { libelle: 'Date', valeur: dateHeure(l.date) },
                         { libelle: 'Greffe', valeur: l.greffe },
                         { libelle: 'Identifiant du CD', valeur: String(l.idCd) },

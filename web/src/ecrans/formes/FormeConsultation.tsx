@@ -12,7 +12,8 @@ import { ListeModerne, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
 import { FicheSommaire } from './FicheSommaire'
-import { Annonce, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes } from './commun'
+import { Annonce, type Erreurs, etatDe, gestesDe, refus, teinteEtat, useAnnonce, useFiche, useFicheOuverte, useGeste, useLignes, type LigneTenue,
+} from './commun'
 
 /** Une fiche en lecture n'a jamais de rouge : le meme objet a chaque rendu (FicheSommaire compare ses rouges d'un rendu a l'autre). */
 const AUCUN_ROUGE: Erreurs = {}
@@ -28,12 +29,14 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const sel = ouverteParGeste ?? (ouverte === null ? undefined : lignes.find((l) => l.i === ouverte))
   const { fiche } = useFiche(d, sel, vue)
 
+  const gestes = gestesDe(d).filter((g) => g !== 'Valider' && g !== 'Rechercher')
+  const agir = (g: string, l: LigneTenue) => void jouer({ type: 'Agir', nom: g, groupe: l.groupe, ids: [l.id], valeurs: {} }, refus(g, `: « ${l.nom} »`), relire)
   if (!sel) {
-    return <Resultats d={d} lignes={lues} forme="Consultation" invite="Choisissez une ligne pour lire sa fiche."
+    return <Resultats d={d} lignes={lues} forme="Consultation" invite="Choisissez une ligne pour lire sa fiche." annonce={annonce}
+                      gestes={{ ouvrir: () => 'Ouvrir la fiche', gestes: (l) => gestes.map((g) => ({ libelle: g, agir: () => agir(g, l) })) }}
                       ouvrir={(l) => { poserOuverte(l.i); annoncer(null) }} />
   }
   const etat = etatDe(d, sel)
-  const gestes = gestesDe(d).filter((g) => g !== 'Valider' && g !== 'Rechercher')
   const retour = () => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
@@ -45,9 +48,7 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
               ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : d.gestes seul
               n'affichait rien. */}
           {gestes.map((g) => (
-            <button key={g} type="button" className="rig-lm-outil"
-                    onClick={() => void jouer({ type: 'Agir', nom: g, groupe: sel.groupe, ids: [sel.id], valeurs: {} },
-                                              refus(g, `: « ${sel.nom} »`), relire)}>{g}</button>
+            <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g, sel)}>{g}</button>
           ))}
         </div>}
         <Annonce texte={annonce} />

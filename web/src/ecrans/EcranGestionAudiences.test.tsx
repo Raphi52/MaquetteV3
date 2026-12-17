@@ -133,7 +133,7 @@ describe('EcranGestionAudiences', () => {
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: 'faure' } })
     expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Mardi'])
-    expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['1 audience affichee', 'Publiques 0', 'Supprimees 0'])
     // Sans casse ni accents, comme la Recherche d'affaires : « procédure » trouve les deux « Audience de procedure ».
     fireEvent.change(champ, { target: { value: 'procédure' } })

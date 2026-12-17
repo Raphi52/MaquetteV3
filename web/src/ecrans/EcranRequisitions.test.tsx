@@ -139,7 +139,7 @@ describe('EcranRequisitions', () => {
     const ligne = (await screen.findByText('IG-1')).closest('tr')!
     expect(ligne.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-orange')
     expect(ligne.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
-    expect(ligne.querySelector('.rig-lm-identite')!.textContent).toBe('TTRANSNORD SA412 345 678')
+    expect(ligne.querySelector('.rig-lm-identite')!.textContent).toBe('TRANSNORD SA412 345 678')
     fireEvent.click(within(ligne).getByRole('button', { name: 'Deplier la ligne' }))
     const detail = container.querySelector('.rig-cmdweb tr.rig-lm-detail')!
     expect(detail.textContent).toContain('OrigineInfogreffe')
@@ -216,8 +216,8 @@ describe('EcranRequisitions', () => {
     const ligne = (await screen.findByText('2001B00042')).closest('tr')!
     expect(ligne.className).toBe('rig-table__ligne--inerte')
     expect(ligne.getAttribute('title')).toBe('TRANSNORD SA\nDossier radie')
-    // La societe en avatar + nom, gestion et SIREN en gris ; le type en pastille, l'etat en point colore.
-    expect(ligne.querySelector('.rig-lm-identite')!.textContent).toBe('TTRANSNORD SA2001B00042 · 412 345 678')
+    // La societe en gras, gestion et SIREN en gris ; le type en pastille, l'etat en point colore.
+    expect(ligne.querySelector('.rig-lm-identite')!.textContent).toBe('TRANSNORD SA2001B00042 · 412 345 678')
     expect(ligne.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
     expect(ligne.querySelector('.rig-lm-etat')!.textContent).toBe('Radiee')
     expect(document.querySelector('.rig-resultats-proc .rig-lm-pied')!.textContent)

@@ -42,7 +42,7 @@ describe('EcranConsultationJud', () => {
     const lignes = rangees(container)
     expect(lignes).toHaveLength(4)
     const rejetee = lignes[2]!
-    expect(rejetee.querySelector('.rig-lm-avatar')!.textContent).toBe('CM')
+    expect(rejetee.querySelector('.rig-lm-avatar')).toBeNull()
     expect(rejetee.querySelector('.rig-lm-identite__nom')!.textContent).toBe('EURL COIFFURE MARIE')
     expect(rejetee.querySelector('.rig-lm-identite__objet')!.textContent).toBe('2026J00140')
     const pastille = rejetee.querySelector('.rig-lm-pastille')!
@@ -184,19 +184,23 @@ describe('EcranConsultationJud', () => {
 
     // Cartes : la legende du traitement pose l'etat, la carte des rejets la bascule.
     const cartes = container.querySelectorAll('.rig-lm-carte')
-    expect([...cartes].map((c) => espaces(c.querySelector('.rig-lm-carte__valeur')!.textContent))).toEqual(['4 affaires', '1 sur 4', '1 validé sur 4'])
-    fireEvent.click(cartes[0]!.querySelector('.rig-lm-legende__entree.rig-lm-t-vert')!)
+    // Une carte a parts dit son total au survol ; « Rejets » et « En attente », deja des vues, n'ont pas de seconde puce.
+    expect([...cartes].map((c) => espaces(c.querySelector('.rig-lm-carte__titre')!.textContent))).toEqual(['Etat de traitement', 'Dematerialisation'])
+    expect([...cartes].map((c) => espaces((c as HTMLElement).title))).toEqual(['4 affaires', '1 validé sur 4'])
+    expect([...cartes[0]!.querySelectorAll('.rig-lm-vue__nom')].map((p) => p.textContent)).not.toContain('En attente')
+    fireEvent.click(cartes[0]!.querySelector('.rig-lm-part.rig-lm-t-vert')!)
     expect((screen.getByLabelText('Etat de traitement') as HTMLSelectElement).value).toBe('Accepté')
     expect(synthese(container)).toBe('1 affaire · 0 en attente · 0 rejet')
     fireEvent.click(cartes[0]!)
     expect((screen.getByLabelText('Etat de traitement') as HTMLSelectElement).value).toBe('')
-    fireEvent.click(cartes[1]!)
+    fireEvent.change(screen.getByLabelText('Aller a une affaire…'), { target: { value: 'rejets' } })
+    fireEvent.keyDown(screen.getByLabelText('Aller a une affaire…'), { key: 'Tab' })
     expect(screen.getByRole('button', { name: 'Rejets uniquement' }).className).toBe('rig-bascule rig-bascule--actif')
   })
 
   it('le pied compte les affaires affichees, leurs pieces et les en attente', async () => {
     const { container } = await ouvrir()
-    expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['4 affaires affichees', 'Pieces 20', 'En attente 2'])
   })
 
@@ -224,7 +228,7 @@ describe('EcranConsultationJud', () => {
     expect(synthese(container)).toBe('2 affaires · 1 en attente · 0 rejet')
     expect(container.textContent).not.toMatch(/exemple/i)
     expect(rangees(container)[0]!.querySelectorAll('td')[5]!.textContent).toBe('—')
-    expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['2 affaires affichees', 'Pieces —', 'En attente 1'])
     fireEvent.click(screen.getByText('2025J00412'))
     await vi.waitFor(() => expect(valeurAffichee('Anomalies')).toBe(AnomaliesLues))

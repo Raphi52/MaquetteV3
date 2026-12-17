@@ -23,9 +23,10 @@ import { appeler } from '../../pont'
 import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, envoyerGeste,
-  erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes, useRecherche,
+  erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes,
   versLaBase, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
+import { useRechercheEtFacettes } from './facettes'
 import { lisible } from './FormeReferentiel'
 import type { ResultatLotVue } from './SaisieParLot'
 
@@ -47,7 +48,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const rouges = useErreurs()
 
   // Les parametres choisissent le role dans la base ; a l'ecran, seul le texte filtre (une date ne se lit pas dans une ligne).
-  const { visibles, enBase } = useRecherche(lues, texte, audience, false)
+  const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, audience, { criteresALEcran: false })
   const choisies = lignes.filter((l) => cochees.has(l.i))
   const choix = d.parametres.filter((p) => (audience[p.libelle] ?? '').trim() !== '').map((p) => enClair(p, (audience[p.libelle] ?? '').trim()))
   const enLot = useGesteEnLot(d, vue, annoncer)
@@ -162,8 +163,8 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
         </div>
       </aside>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre}
-                     synthese={<>{synthese(d, vue, lignes, rouges.erreurs)}{choix.length > 0 ? ` · audience ${choix.join(' · ')}` : ' · choisissez l’audience'}</>}
+        <EnteteListe titre={d.titre} facettes={facettes}
+                     synthese={<>{synthese(d, vue, lignes, { erreurs: rouges.erreurs, montrees: filtre ? visibles.length : undefined })}{choix.length > 0 ? ` · audience ${choix.join(' · ')}` : ' · choisissez l’audience'}</>}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />

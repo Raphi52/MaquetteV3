@@ -158,7 +158,7 @@ describe('EcranDepotsJud', () => {
     expect(rangees(container).map((r) => r.querySelector('b')!.textContent)).toEqual(['EURL COIFFURE MARIE'])
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(ouvrirDossier).toHaveBeenCalledWith('2023B01120')
-    expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['1 instance affichee', 'En cours 0', 'A facturer 1'])
 
     fireEvent.change(champ, { target: { value: '2026J' } })

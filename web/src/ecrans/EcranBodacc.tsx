@@ -296,7 +296,8 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                       </td>
                     </tr>
                     {estOuverte && (
-                      <LigneDetail colonnes={NbColonnesEnvoye} actions={[ouvrir]} champs={[
+                      <LigneDetail nom={ligne.typeAnnonce} precisions={`Annonce ${ligne.numAnnonce}`} fermer={() => setOuverte(null)}
+                                   colonnes={NbColonnesEnvoye} actions={[ouvrir]} champs={[
                         { libelle: 'Num ann.', valeur: ligne.numAnnonce },
                         { libelle: 'Dossier', valeur: ligne.dossier },
                         { libelle: 'Num PC ou prevention', valeur: ligne.numPc },

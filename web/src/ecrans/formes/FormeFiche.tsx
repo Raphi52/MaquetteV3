@@ -37,7 +37,7 @@ import { Resultats } from './Resultats'
 import { ChoixMode } from './SaisieParLot'
 import {
   Annonce, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
-  useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type ResultatGesteVue, type Saisies,
+  useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
 
 export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
@@ -59,11 +59,32 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const { fiche: vueFiche, relire: relireFiche } = useFiche(d, sel, vue)
   const fiche = vueFiche?.fiche ?? null
 
+  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
+  // Un geste nomme part avec ce que l'agent VOIT (la saisie, sinon la valeur lue) : un champ rouge « obligatoire » ne peut pas etre un
+  // champ affiche rempli. Il part de la fiche ouverte, ou de l'apercu d'une ligne, sans rien saisir.
+  const agir = (geste: string, l: LigneTenue, lueIci: FicheVue | null, saisiesIci: Saisies) => {
+    const affiches = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
+      const cle = cleChamp(s.titre, c.libelle)
+      const lu = lueIci ? champLu(lueIci, s.titre, c.libelle) : undefined
+      if (lueIci ? !lu?.modifiable : c.type === 'Tableau') return null
+      const v = saisiesIci[cle] ?? lu?.valeur ?? ''
+      return v.trim() !== '' ? [cle, v] as const : null
+    }).filter((x): x is readonly [string, string] => x !== null)))
+    void jouer({ type: 'Enregistrer', nom: geste, groupe: l.groupe, ids: [l.id], valeurs: affiches },
+      refus(geste, `: « ${l.nom} » n’est pas modifiée dans la base`),
+      () => { fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+  }
+
   if (!sel) {
     const lotOffert = d.parLot !== false
     if (lotOffert && parLot) return <FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} />
-    return <Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour ouvrir sa fiche."
-                      outils={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined}
+    return <Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour voir sa fiche, double-cliquez pour la modifier."
+                      mode={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined} annonce={annonce}
+                      gestes={{
+                        ouvrir: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? 'Ouvrir la fiche' : 'Modifier'),
+                        gestes: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? []
+                          : d.gestes.map((g) => ({ libelle: g, agir: () => agir(g, l, lueIci, {}) }))),
+                      }}
                       ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null); rouges.poser({}) }} />
   }
 
@@ -73,7 +94,6 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   // remodifie une instance autant de fois qu'il faut (une demande MJUD par fois). Fiche LUE : la base decide (verrou de
   // RIG v2 = LectureSeule) ; sans fiche (ligne d'exemple), l'etat de la ligne fige comme avant.
   const lecture = fiche ? fiche.lectureSeule : figee(sel.etat)
-  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
   // Les champs CHANGES : une saisie qui differe de la valeur lue (sans fiche lue : tout champ rempli).
   const changes = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
     const cle = cleChamp(s.titre, c.libelle)
@@ -134,19 +154,6 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     const cles = Object.keys(p).filter((c) => affiche(c)?.trim() === '')
     if (cles.length > 0) poserSaisies((avant) => ({ ...avant, ...Object.fromEntries(cles.map((c) => [c, p[c]!])) }))
   }
-  // Un geste nomme part avec ce que l'agent VOIT : un champ rouge « obligatoire » ne peut pas etre un champ affiche rempli.
-  const affiches = Object.fromEntries(d.sections.flatMap((s) => s.champs.map((c) => {
-    const cle = cleChamp(s.titre, c.libelle)
-    const lu = fiche ? champLu(fiche, s.titre, c.libelle) : undefined
-    if (fiche ? !lu?.modifiable : c.type === 'Tableau') return null
-    const v = saisies[cle] ?? lu?.valeur ?? ''
-    return v.trim() !== '' ? [cle, v] as const : null
-  }).filter((x): x is readonly [string, string] => x !== null)))
-  const agir = (geste: string) => {
-    void jouer({ type: 'Enregistrer', nom: geste, groupe: sel.groupe, ids: [sel.id], valeurs: affiches },
-      refus(geste, `: « ${sel.nom} » n’est pas modifiée dans la base`),
-      () => { fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
-  }
   const changer = (cle: string, v: string) => {
     poserSaisies((avant) => ({ ...avant, [cle]: v }))
     rouges.retirer(cle, cle.split(' › ')[0]!)
@@ -184,7 +191,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
               </div>
             )}
             {gestes.map((g) => (
-              <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g)}>{g}</button>
+              <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g, sel, fiche, saisies)}>{g}</button>
             ))}
           </PiedListe>
         )}

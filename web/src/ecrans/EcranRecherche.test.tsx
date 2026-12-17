@@ -57,7 +57,7 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     fireEvent.keyDown(racine, { key: 'N', shiftKey: true })
     expect(p.courant()).toBe(p.marques()[1])
     // Dans la saisie, « n » s'ecrit ; F3 passe quand meme au passage suivant.
-    const champ = p.container.querySelector<HTMLInputElement>('.rig-recherche__saisie')!
+    const champ = p.container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!
     fireEvent.keyDown(champ, { key: 'n' })
     expect(p.courant()).toBe(p.marques()[1])
     fireEvent.keyDown(champ, { key: 'F3' })
@@ -90,7 +90,7 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
       ecrans: [{ code: 'CODE_TELETRANS', libelle: 'Teletransmissions (EDI)' }],
       elements: [{ libelle: 'Depot n 2024/0141', chemin: ['Dossier RCS', 'Depots d\'actes', 'Depot n 2024/0141'], lieu: 'Depots d\'actes', piece: false }],
     })
-    fireEvent.change(p.container.querySelector('.rig-recherche__saisie')!, { target: { value: 'dupont jean' } })
+    fireEvent.change(p.container.querySelector('.rig-lm-cherche__saisie')!, { target: { value: 'dupont jean' } })
     fireEvent.click(p.getByText('Depot de bilan - TRANSNORD SA'))
     fireEvent.click(p.getByText('Teletransmissions (EDI)'))
     fireEvent.click(p.getByText('Depot n 2024/0141'))
@@ -228,7 +228,7 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     fireEvent.click(ligne('MARTIN SARL'))
     fireEvent.click(ligne('MARTIN SAS'))
     // La saisie suit : la barre montre le SIREN cherche.
-    expect(p.container.querySelector<HTMLInputElement>('.rig-recherche__saisie')!.value).toBe('517528204')
+    expect(p.container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!.value).toBe('517528204')
     fireEvent.click(ligne('MARTIN Paul'))
     expect(ligne('MARTIN Paul').className).toContain('rig-rp__inerte')
     // Deplier, puis cliquer la sous-ligne : son affaire, au SIREN de sa societe.

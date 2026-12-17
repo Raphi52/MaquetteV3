@@ -45,7 +45,7 @@ describe('EcranActualites', () => {
     expect(container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')[5]!.textContent).toBe('—')
   })
 
-  it('liste moderne : type en pastille de sa couleur, signature en avatar, pied des totaux', async () => {
+  it('liste moderne : type en pastille de sa couleur, signature en gras, pied des totaux', async () => {
     // fix-ok: test ajoute pour le socle des listes modernes (lot 7), pas un correctif.
     installerFauxPont({
       'EcranActualites.Ouvrir': () => vue({
@@ -65,7 +65,7 @@ describe('EcranActualites', () => {
     const rangees = [...container.querySelectorAll('tbody tr')]
     // Procedure (filet dore) prend l'orange, la teinte du socle la plus proche ; un type inconnu reste lisible, en gris.
     expect(rangees.map((r) => r.querySelector('.rig-lm-pastille')!.className.split(' ')[1])).toEqual(['rig-lm-t-rouge', 'rig-lm-t-bleu', 'rig-lm-t-orange', 'rig-lm-t-gris'])
-    expect(rangees.map((r) => r.querySelector('.rig-lm-avatar')!.textContent)).toEqual(['G', 'LM', 'G', 'G'])
+    expect(rangees.map((r) => r.querySelector('.rig-lm-identite__nom')!.textContent)).toEqual(['Greffe', 'Lucie Martin', 'Greffe', 'Greffe'])
     expect(rangees[1]!.querySelectorAll('td')[2]!.title).toBe('Le greffe ferme a 16 h.')
     expect(container.querySelectorAll('col')).toHaveLength(7)
     expect(espaces(container.querySelector('.rig-lm-pied')!.textContent)).toBe('4 actualites affichees' + 'Epinglees 1' + 'Alertes 1')
@@ -89,7 +89,7 @@ describe('EcranActualites', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Fraude' }))
     // Choisir un type REPOSITIONNE la duree : le champ suit la session.
-    await waitFor(() => expect((screen.getByLabelText(/Retirer apres/) as HTMLInputElement).value).toBe('0'))
+    await waitFor(() => expect((screen.getByLabelText(/^Retirer apres/) as HTMLInputElement).value).toBe('0'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Publier l\'actualite' }))
     await screen.findByText('Actualite publiee : elle s\'affichera sur l\'accueil des postes.')

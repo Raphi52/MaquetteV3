@@ -368,8 +368,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       <ListeModerne etiquette={`${d.titre} — par lot`}>
         <EnteteListe titre={d.titre}
                      synthese={<>Par lot · <b>{rangs.length}</b> {rangs.length > 1 ? 'lignes' : 'ligne'}{ecrites > 0 && <> · {ecrites} écrite{ecrites > 1 ? 's' : ''}</>}
-                       {aCorrigerN > 0 && <> · À corriger : {aCorrigerN}</>}</>} />
-        {mode}
+                       {aCorrigerN > 0 && <> · À corriger : {aCorrigerN}</>}</>} mode={mode} />
         <div className="rig-eg-parlot">
           <section className="rig-eg-parlot__communs" aria-label="Champs communs du lot">
             <h3 className="rig-eg-parlot__titre">Saisis une fois pour tout le lot</h3>

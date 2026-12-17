@@ -30,6 +30,7 @@ import {
   useRecherche, type Saisies,
 } from './commun'
 import { ApercuKbisLu } from './ApercuKbisLu'
+import { useRechercheEtFacettes } from './facettes'
 import { ObjetUniqueParLot } from './ObjetUniqueParLot'
 import { ChoixMode } from './SaisieParLot'
 
@@ -52,7 +53,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   // En rouge : les champs des sections (par cle « Section › Libelle ») et les objets refuses (par cleLigne).
   const rouges = useErreurs()
 
-  const { visibles, enBase } = useRecherche(lues, texte, criteres)
+  const { visibles, enBase, facettes } = useRechercheEtFacettes(d, lues, texte, criteres)
   const choisies = lignes.filter((l) => cochees.has(l.i))
   const basculer = (i: number) => poserCochees((avant) => {
     const ligne = lignes.find((l) => l.i === i)
@@ -104,7 +105,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
                          effacer={() => poserCriteres({})} />
       )}
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<><b>{choisies.length}</b> choisi{choisies.length > 1 ? 's' : ''}
+        <EnteteListe titre={d.titre} facettes={temps === 0 ? facettes : undefined}
+                     synthese={<><b>{choisies.length}</b> choisi{choisies.length > 1 ? 's' : ''}
                        {Object.keys(rouges.erreurs).length > 0 && <> · À corriger : {Object.keys(rouges.erreurs).length}</>}</>}
                      filtre={temps === 0 ? { valeur: texte, changer: poserTexte, indication: d.recherche } : undefined} />
         <ol className="rig-frise rig-frise--h rig-eg-temps" aria-label="Temps de l’opération">
@@ -231,8 +233,8 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Operation">
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={<>{critere} : <b>{objet?.nom ?? '—'}</b>{etat ? ` · ${etat.libelle}` : ''}</>} />
-        {lotOffert && <div className="rig-lm-outils"><ChoixMode parLot={false} basculer={poserParLot} /></div>}
+        <EnteteListe titre={d.titre} synthese={<>{critere} : <b>{objet?.nom ?? '—'}</b>{etat ? ` · ${etat.libelle}` : ''}</>}
+                     mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
         <ol className="rig-frise rig-frise--h rig-eg-temps" aria-label="Temps de l’opération">
           {tempsMontres.map((t, k) => (
             <li key={t} className={`rig-frise__pas${k < temps ? ' rig-frise__pas--complet' : ''}${k === temps ? ' rig-frise__pas--courant' : ''}`}>

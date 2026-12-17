@@ -27,9 +27,9 @@
 // le pont le fait ecrire par le serveur (Pont/EcranDemandesBase.cs, Serveur/Socle/EcransMain/EcritureDemandes.cs). Fait, la liste est
 // RELUE ; refuse, le motif s'affiche en refus.
 //
-// UNE CARTE PAR DEMANDE (/draft du 09/12/2026, conv-2427 : « Capture resserree » + la selection de la 5 + la barre
-// d'en-tete noire de la 6). Chaque demande est une carte de 44 px a deux etages : l'etat en tete, la societe en gras
-// sur « objet · numero », le traitement sur « Dossier N », la date de creation sur l'utilisateur ; au bout, le rond
+// UNE LIGNE PAR DEMANDE (/draft du 17/12/2026, conv-2696, « La barre » ; la selection vient de celui du 09/12, conv-2427) :
+// l'etat en tete, la societe en gras puis « objet · numero », le traitement puis « Dossier N », la date de creation puis
+// l'utilisateur ; au bout, le rond
 // « ouvrir », le menu « … » et le chevron. Les titres Etat, Demande, Traitement et Creation trient la liste affichee
 // (la colonne triee en accent). Une case ronde coche plusieurs demandes ; la barre noire agit alors sur elles :
 // « Supprimer l'etat en cours » (sur celles qui sont en cours) et « Exporter la selection ». Le traitement se lit en
@@ -40,7 +40,7 @@ import { appeler } from '../pont'
 import { dateSaisie, useNombreSaisi } from '../saisie'
 import type { ContexteDossierVue } from '../plan/types'
 import {
-  BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDeuxEtages, CelluleIdentite, EnteteCase,
+  BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, EnteteCase,
   EnteteListe, LigneDetail, ListeModerne, MenuLigne, PiedListe, PointEtat, VuesListe, exporterCsv, normaliser, useSelectionListe,
   useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
@@ -391,7 +391,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
 
         {vue && (
           <CartesChiffrees cartes={[
-            { cle: 'etats', titre: 'Etats', valeur: affichees.length, complement: affichees.length > 1 ? 'demandes' : 'demande', legende: true,
+            { cle: 'etats', titre: 'Etats', valeur: affichees.length, complement: affichees.length > 1 ? 'demandes' : 'demande',
               ...(critEtats.length > 0 ? { choisir: () => setCritEtats([]), indication: 'Tous les etats' } : {}),
               segments: etats.map((e) => ({
                 cle: e, libelle: e, teinte: teinteDEtat(e),
@@ -400,11 +400,11 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                 actif: critEtats.includes(e), choisir: () => basculerEtat(e),
               })) },
             { cle: 'en-cours', titre: 'En cours', valeur: enCours, complement: `sur ${affichees.length}`,
-              anneau: { part: enCours, total: affichees.length, teinte: 'bleu' },
+              teinte: 'bleu',
               actif: critEnCours, choisir: () => setCritEnCours(!critEnCours),
               indication: critEnCours ? 'Toutes les demandes' : 'Seulement les demandes en cours' },
             { cle: 'alerte', titre: 'En alerte', valeur: alertes, complement: `sur ${affichees.length}`,
-              anneau: { part: alertes, total: affichees.length, teinte: 'rouge' },
+              teinte: 'rouge',
               actif: critAlerte, choisir: () => setCritAlerte(!critAlerte),
               indication: critAlerte ? 'Toutes les demandes' : 'Seulement les demandes en alerte' },
           ]} />
@@ -448,13 +448,13 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                   <tr className={classes || undefined} onClick={() => ouvrir(dem.dossier)}>
                     <CelluleCase cochee={cochee} basculer={() => selection.basculer(dem.numero)} libelle={`Cocher la demande ${dem.numero}`} />
                     <td title={dem.etat}><PointEtat teinte={teinteDEtat(dem.etat)}>{dem.etat}</PointEtat></td>
-                    <CelluleIdentite avatar={false} nom={societe} titre={`${dem.nom} · ${dem.numero}`}
+                    <CelluleIdentite nom={societe} titre={`${dem.nom} · ${dem.numero}`}
                                      objet={<>{objet}{objet !== '' ? ' · ' : ''}<span>{dem.numero}</span></>} />
                     {/* Une demande sans dossier (fiche article, mode de paiement : vu en base le 09/12/2026) n'a ni
                         « Dossier » vide dessous ni rond « ouvrir » : il n'y a rien a ouvrir. */}
-                    <CelluleDeuxEtages haut={dem.traitementLibelle} bas={dem.dossier !== '' ? `Dossier ${dem.dossier}` : undefined}
+                    <CelluleDouble haut={dem.traitementLibelle} bas={dem.dossier !== '' ? `Dossier ${dem.dossier}` : undefined}
                                        titre={dem.traitementLibelle} />
-                    <CelluleDeuxEtages mono haut={dem.creation} bas={dem.utilisateur !== '' ? dem.utilisateur : undefined}
+                    <CelluleDouble mono haut={dem.creation} bas={dem.utilisateur !== '' ? dem.utilisateur : undefined}
                                        titre={dem.utilisateur !== '' ? `${dem.creation} · ${dem.utilisateur}` : dem.creation} />
                     <td className="rig-lm-cellule-actions">
                       <div className="rig-lm-actions">
@@ -469,7 +469,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                     <CelluleChevron aDroite ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
+                    <LigneDetail nom={societe} precisions={dem.numero} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
                       { libelle: 'N Demande', valeur: dem.numero },
                       { libelle: 'N Dossier', valeur: dem.dossier },
                       { libelle: 'Siren', valeur: dem.siren },

@@ -36,12 +36,13 @@
 // LISTE MODERNE (24/11/2026, plan des listes modernes, lot 5) : la liste des listes de distribution (onglet « Listes de
 // distribution ») prend les briques de composants/ListeModerne.tsx -- tete (synthese, « Aller à une liste… » Ctrl K qui
 // filtre la liste affichee, Entree ouvre la liste restee seule), vues = le critere existant « éléments inactifs »
-// (Actives / Toutes), avatar + libelle + code, domaines (RCS, judiciaire) en pastilles, etat en point colore, pied ;
+// (Actives / Toutes), libelle + code, domaines (RCS, judiciaire) en pastilles, etat en point colore, pied ;
 // « Nouvelle liste » passe dans les outils de la liste. La liste des modeles reste dans le volet de gauche (ce n'est pas
 // un tableau) et la fiche d'un modele n'est pas une liste. Les criteres, le clic sur une liste et l'ecriture ne changent
 // pas. fix-ok: ajout du socle des listes en plusieurs pas (lot 5), pas un correctif.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { BarreListe } from '../composants/BarreListe'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe } from '../composants/ListeModerne'
@@ -775,13 +776,15 @@ export function EcranMessagerie() {
 
   return (
     <div className="rig-proc__corps">
+      {/* La barre des modeles ; l'onglet des listes de distribution a la sienne, sur son tableau. */}
+      {onglet === 'modele' && (
+        <BarreListe titre="Modèles de mail" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' modèles' : ' modèle'}</>}
+                    filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher un modèle : nom ou libellé…' }}
+                    jetons={[...critDomaines].map((d) => ({ cle: d, libelle: d, retirer: () => basculerDomaine(d) }))}
+                    offerts={domaines.filter((d) => !critDomaines.has(d.nom)).map((d) => ({ cle: d.nom, libelle: d.nom, poser: () => basculerDomaine(d.nom) }))} />
+      )}
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Modèles de mail</div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nom ou libellé</span>
-          <input className="rig-saisie-champ__saisie" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-        </label>
 
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Domaine</div>
@@ -856,7 +859,7 @@ export function EcranMessagerie() {
         {onglet === 'listes' ? (
           <div style={Fiche}>
             <ListeModerne etiquette="Listes de distribution">
-              <EnteteListe titre="Listes de distribution"
+              <EnteteListe titreMontre titre="Listes de distribution"
                            synthese={<>{listesAffichees.length}{listesAffichees.length > 1 ? ' listes' : ' liste'}
                              {' · '}<b>{publiques}</b>{publiques > 1 ? ' publiques' : ' publique'}
                              {desactivees > 0 && <>{' · '}<b>{desactivees}</b>{desactivees > 1 ? ' désactivées' : ' désactivée'}</>}</>}

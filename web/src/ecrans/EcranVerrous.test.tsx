@@ -33,10 +33,10 @@ describe('EcranVerrous', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranVerrous.Verrouilles', 'R. VILAIN', false)
     const rangees = container.querySelectorAll('tbody tr')
     expect(rangees).toHaveLength(2)
-    // Une ligne : la societe en avatar + nom, l'objet et le numero en gris ; l'etat en point colore.
+    // Une ligne : la societe en gras, l'objet et le numero en gris ; l'etat en point colore.
     expect([...rangees[0]!.querySelectorAll('td')].map((td) => td.textContent))
-      .toEqual(['TTRANSNORD SADepot de bilan · 004151', 'En controle', 'C. BENIER', '11 j'])
-    expect(rangees[0]!.querySelector('.rig-lm-avatar')!.textContent).toBe('T')
+      .toEqual(['TRANSNORD SADepot de bilan · 004151', 'En controle', 'C. BENIER', '11 j'])
+    expect(rangees[0]!.querySelector('.rig-lm-avatar')).toBeNull()
     expect(rangees[0]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
     expect(rangees[0]!.getAttribute('title')).toBe('Ouvrir l\'affaire 004151')
     expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('2 dossier(s) affiche(s)Clic sur une ligne pour ouvrir l\'affaire.')
@@ -118,7 +118,7 @@ describe('EcranVerrous ouvert depuis une affaire', () => {
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} dossier={contexteDossier()} />)
     await waitFor(() => expect(synthese(container)).toMatch(/^1 dossier\(s\)/))
     expect([...container.querySelectorAll('tbody tr td')].map((td) => td.textContent).slice(0, 3))
-      .toEqual(['PSCI DU PARCModification · 004176', 'En controle', 'M. DURAND'])
+      .toEqual(['SCI DU PARCModification · 004176', 'En controle', 'M. DURAND'])
 
     const bascule = screen.getByRole('button', { name: 'Dossier 004176 seulement' })
     expect(bascule.className).toBe('rig-bascule rig-bascule--actif')

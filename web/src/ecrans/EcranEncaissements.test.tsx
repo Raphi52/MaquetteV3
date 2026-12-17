@@ -25,9 +25,9 @@ describe('EcranEncaissements', () => {
     expect((screen.getByLabelText('Payeur') as HTMLInputElement).value).toBe('SELARL LEROY & ASSOCIES')
     expect(compte(container)).toBe('2 choisie(s) sur 4 · 357,57 € ventile(s) sur 357,57 € · solde nul')
     expect(container.querySelectorAll('tbody tr.rig-ligne--valide')).toHaveLength(2)
-    // Client en avatar et abrege, montant avec sa mini-barre, ventile en point vert.
+    // Client en gras et abrege, montant avec sa mini-barre, ventile en point vert.
     expect([...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')].map((td) => td.textContent))
-      .toEqual(['V-2026-8801', 'LASELARL LEROY & ASSOCIESLEROY', '2026B00811 — Immatriculation', '194,85 €', '194,85 / 812,40', 'oui'])
+      .toEqual(['V-2026-8801', 'SELARL LEROY & ASSOCIESLEROY', '2026B00811 — Immatriculation', '194,85 €', '194,85 / 812,40', 'oui'])
     expect(container.querySelectorAll('tbody tr')[2]!.querySelectorAll('td')[5]!.textContent).toBe('')
     expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('4 ventilations affichees')
     expect(screen.getByText('Encaissement entierement ventile').className).toBe('rig-etat rig-etat--ok')

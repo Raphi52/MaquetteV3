@@ -150,10 +150,14 @@
 .rig-eg-tableau-lu { width: 100%; font-size: 12px; }
 .rig-eg-tableau-lu th { text-align: left; font-weight: 600; color: var(--rig-texte-3); }
 
+/* Les saisies de l'action d'une File, dans le panneau des criteres : un groupe sans boite (elles s'espacent comme les criteres). */
+.rig-eg-saisies-action { display: contents; }
+
 /* LE MODE « PAR LOT » D'UNE SAISIE (lot 2 du plan-0b5d53ce, 03/12/2026, web/src/ecrans/formes/SaisieParLot.tsx) : le choix « Un dossier |
-   Par lot » en tete, les champs communs saisis une fois, la liste a coller, puis la grille -- une ligne par dossier, son resultat. Bloc
+   Par lot » a droite de la barre, les champs communs saisis une fois, la liste a coller, puis la grille -- une ligne par dossier, son resultat. Bloc
    distinct de .rig-lm-selection, la barre noire des gestes sur les lignes cochees. Le rouge d'une ligne : LES CHAMPS EN ROUGE, plus bas. */
-.rig-eg-mode { display: flex; gap: 4px; padding: 6px 14px; border-bottom: 1px solid var(--rig-bord-faible); }
+.rig-eg-mode { display: flex; gap: 2px; flex: none; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+.rig-eg-mode .rig-lm-outil { height: 24px; background: transparent; box-shadow: none; }
 .rig-eg-mode .rig-lm-outil[aria-pressed="true"] { background: var(--rig-texte); color: var(--rig-surface); box-shadow: none; font-weight: 600; }
 .rig-eg-parlot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
 .rig-eg-parlot__titre { margin: 0 14px; font-size: 12px; font-weight: 600; color: var(--rig-texte-3); }

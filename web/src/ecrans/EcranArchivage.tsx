@@ -17,7 +17,7 @@
 //
 // LISTE MODERNE (24/11/2026, plan des listes modernes, lot 5) : les formalites retenues prennent les briques de
 // composants/ListeModerne.tsx -- tete (synthese, « Aller a une formalite… » Ctrl K qui filtre la liste affichee,
-// Entree ouvre le dossier reste seul), vues = le critere Type RCS existant, avatar + denomination + numero de
+// Entree ouvre le dossier reste seul), vues = le critere Type RCS existant, denomination + numero de
 // dossier, type en pastille, etat en point colore, pied. Les criteres, le clic sur une ligne et le bordereau ne
 // changent pas. fix-ok: ajout du socle des listes en plusieurs pas (lot 5), pas un correctif.
 //

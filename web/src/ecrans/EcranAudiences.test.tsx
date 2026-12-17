@@ -60,7 +60,7 @@ describe('EcranAudiences', () => {
     expect(deplier(rangees(container)[1]!)).toEqual([['Section', 'A'], ['Publiee sur le web', '—']])
     // Une ligne depliee a la fois.
     expect(container.querySelectorAll('.rig-lm-detail')).toHaveLength(1)
-    expect([...container.querySelector('.rig-lm-pied')!.children].map((e) => espaces(e.textContent)))
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['3 audiences affichees', 'Publiques 2', 'Affaires 29'])
     // Le @bind d'un TimeOnly ecrivait « HH:mm:ss ».
     expect((container.querySelector('input[type="time"]') as HTMLInputElement).value).toBe('09:00:00')

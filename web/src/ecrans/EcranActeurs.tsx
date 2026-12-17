@@ -23,9 +23,9 @@
 //       OPE_EDITION_EXPERT    expert    -> qualification professionnelle
 // La maquette rend ce choix visible : le type commande les champs affiches.
 //
-// Porte depuis Components/Ecrans/EcranActeurs.razor (lot 4) : meme balisage,
-// memes classes CSS. L'ecran ne lisait rien dans Metier/ : ses acteurs de
-// demonstration l'ont suivi ici.
+// LISTE MODERNE (17/12/2026, /draft de conv-2696, « La barre » partout) : le nom ou l'abrege se cherche dans la barre, les types
+// d'acteur en sont les puces, la liste tient sur un etage, et la fiche d'un acteur s'ouvre a droite. La chambre, le statut et les
+// inactifs restent dans le panneau « Criteres », et se posent aussi en les ecrivant dans la barre.
 //
 // BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026) : les acteurs viennent du pont
 // (Pont/EcranActeursBase.cs) -- les six types de RIG v2 lus dans la base du greffe (Serveur/Socle/EcransMain/LectureActeurs.cs),
@@ -37,9 +37,10 @@
 // controles de RIG v2 de la fiche du type (Serveur/Socle/EcransMain/EcritureActeurs.cs) ; fait, l'ecran relit la base ; refuse, le motif.
 // check: branchement neuf (lot 14), pas un correctif -- plusieurs remplacements cibles, prouves par EcranActeurs.test.tsx (vitest).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CelluleIdentite, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat, type Facette, type Teinte } from '../composants/ListeModerne'
 import { appeler } from '../pont'
-import { Annonce, RepliLireEcran, RienASaisir, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 
@@ -81,6 +82,12 @@ export interface VueActeurs {
 }
 
 const cleDe = (a: Acteur) => a.cle ?? a.abrege
+const qui = (a: Acteur) => [a.civilite, a.nom, a.prenom].filter((m) => m !== '').join(' ')
+
+/** La teinte d'un type d'acteur (les six de RIG v2). */
+const TeinteType: Record<string, Teinte> = {
+  Juge: 'bleu', Mandataire: 'violet', Greffier: 'vert', Parquetier: 'rouge', Intervenant: 'ardoise', Expert: 'orange',
+}
 
 // Roles declares dans OPE_EDITION_GJUGE.Designer.cs (RIG v2).
 const RolesJuge = [
@@ -95,6 +102,8 @@ const RolesMandataire = [
   'Administrateur judiciaire', 'Commissaire a l\'execution du plan',
   'Commissaire priseur', 'Mandataire conciliation', 'RDC liquidation MDJ',
 ]
+
+const Roles: Record<string, string[]> = { Juge: RolesJuge, Mandataire: RolesMandataire }
 
 const Exemples: Acteur[] = [
   { abrege: 'LEROY', civilite: 'Maitre', nom: 'LEROY', prenom: 'Antoine', complementNom: 'Selarl LEROY & associes', adresse: '12 rue du Palais, 51100 Reims', tel: '03 26 40 11 22', fax: '03 26 40 11 23', mail: 'a.leroy@exemple.fr', qualif: 'Mandataire judiciaire', statut: 'En fonction', chambre: '1re', section: 'A', debut: '2018-01-08', fin: null, bureau: 'B-104', nomCoffre: 'COFFRE_LEROY', actif: true, type: 'Mandataire', siren: '402 118 553', utilisateur: '' },
@@ -114,6 +123,7 @@ function Acteurs() {
   const [critChambre, setCritChambre] = useState('')
   const [critStatut, setCritStatut] = useState('')
   const [actifsSeuls, setActifsSeuls] = useState(true)
+  const [critType, setCritType] = useState('')
   const [cleChoisie, setCleChoisie] = useState<string | null>(null)
 
   // La vue du pont : null tant qu'il n'a pas repondu (aucun acteur).
@@ -126,10 +136,6 @@ function Acteurs() {
   const Acteurs: Acteur[] = vue === null ? [] : vue.mode === 'serveur' ? vue.acteurs : vue.mode === 'demo' ? Exemples : []
   const Statuts = distinctsTries(Acteurs.map((a) => a.statut).filter((s) => s !== ''))
   const Chambres = distinctsTries(Acteurs.map((a) => a.chambre).filter((c) => c !== ''))
-  // Le premier acteur est choisi au depart, comme avant le branchement.
-  const selection = Acteurs.find((x) => cleDe(x) === cleChoisie) ?? (cleChoisie === null ? Acteurs[0] ?? null : null)
-  const setSelection = (x: Acteur) => setCleChoisie(cleDe(x))
-
   let trouves = Acteurs
   if (!estBlanc(recherche)) {
     const t = recherche.trim()
@@ -138,7 +144,22 @@ function Acteurs() {
   if (critChambre !== '') trouves = trouves.filter((a) => a.chambre === critChambre)
   if (critStatut !== '') trouves = trouves.filter((a) => a.statut === critStatut)
   if (actifsSeuls) trouves = trouves.filter((a) => a.actif)
-  const a = selection
+  const sansType = trouves
+  if (critType !== '') trouves = trouves.filter((a) => a.type === critType)
+  // Un type sans acteur dans la recherche n'a pas de puce, mais s'ecrit encore : « juge » ne doit pas s'effacer en le tapant.
+  const types: Facette[] = distinctsTries(Acteurs.map((a) => a.type)).map((t) => {
+    const compte = sansType.filter((a) => a.type === t).length
+    return { cle: t, libelle: t, compte, teinte: TeinteType[t] ?? 'gris', actif: critType === t, discrete: compte === 0 && critType !== t,
+             basculer: () => setCritType(critType === t ? '' : t) }
+  })
+
+  // La fiche d'un acteur sorti de la liste se ferme, sauf pendant qu'on y saisit.
+  const rang = trouves.findIndex((x) => cleDe(x) === cleChoisie)
+  const a = trouves[rang] ?? null
+  const corps = useRef<HTMLDivElement>(null)
+  useEffect(() => { corps.current?.querySelector('tr[aria-current]')?.scrollIntoView?.({ block: 'nearest' }) }, [cleChoisie])
+  const montrer = (x: Acteur | undefined) => { if (x) { setCleChoisie(cleDe(x)); setAnnonce(null) } }
+  const parcourir = (sens: 1 | -1) => montrer(trouves[a ? Math.min(trouves.length - 1, Math.max(0, rang + sens)) : 0])
 
   // Les coordonnees saisies de l'acteur choisi (en base seulement) : son brouillon, sinon ses valeurs lues.
   const enBase = vue?.mode === 'serveur'
@@ -175,17 +196,10 @@ function Acteurs() {
   )
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" ref={corps}>
 
       <aside className="rig-criteres">
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Acteurs" />
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'un acteur</div>
-
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nom ou abrege</span>
-          <input className="rig-saisie-champ__saisie" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-        </label>
-
         <div className="rig-criteres__paire">
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Chambre</span>
@@ -208,102 +222,90 @@ function Acteurs() {
           <span className="rig-bascule__temoin"></span>
           <span>Acteurs actifs uniquement</span>
         </button>
-
-        <div className="rig-criteres__bloc">
-          <div className="rig-kicker">Resultats ({trouves.length})</div>
-          {trouves.map((acteur) => (
-            <button key={cleDe(acteur)} className={`rig-bascule${selection !== null && cleDe(selection) === cleDe(acteur) ? ' rig-bascule--actif' : ''}`}
-                    onClick={() => setSelection(acteur)}>
-              <span className="rig-bascule__temoin"></span>
-              <span>{acteur.abrege} — {acteur.nom}</span>
-            </button>
-          ))}
-        </div>
       </aside>
 
-      <section className="rig-resultats-proc">
-        <div className="rig-resultats-proc__entete">
-          <div className="rig-kicker">Edition d'un acteur</div>
-          <span className="rig-resultats-proc__compte">{selection === null ? 'aucun acteur selectionne' : selection.abrege}</span>
+      <ListeModerne etiquette="Acteurs judiciaires">
+        <EnteteListe titre="Acteurs judiciaires" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' acteurs' : ' acteur'}</>}
+                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher un nom, un abrégé…', parcourir,
+                               valider: () => { if (!a) montrer(trouves[0]) } }}
+                     facettes={types} />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Acteurs" />
+        <div className="rig-table-cadre">
+          <table className="rig-table rig-lm-table" aria-label="Acteurs">
+            <colgroup><col style={{ width: '46%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /></colgroup>
+            <thead><tr><th>Acteur</th><th>Type</th><th>Chambre</th><th>Statut</th></tr></thead>
+            <tbody>
+              {trouves.map((x) => (
+                <tr key={cleDe(x)} tabIndex={0} aria-current={x === a ? 'true' : undefined} className={x === a ? 'rig-table__ligne--choisie' : undefined}
+                    onClick={() => (x === a ? setCleChoisie(null) : montrer(x))}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); montrer(x) } }}>
+                  <CelluleIdentite nom={qui(x)} objet={[x.abrege, x.qualif].filter((t) => t !== '').join(' · ')} titre={`${qui(x)} (${x.abrege})`} />
+                  <td><Pastille teinte={TeinteType[x.type] ?? 'gris'}>{x.type}</Pastille></td>
+                  <td>{[x.chambre, x.section].filter((t) => t !== '').join(' · ') || '—'}</td>
+                  <td><PointEtat teinte={x.actif ? 'vert' : 'gris'}>{x.statut || (x.actif ? 'Actif' : 'Inactif')}</PointEtat></td>
+                </tr>
+              ))}
+              {vue !== null && trouves.length === 0 && (
+                <tr><td colSpan={4} className="rig-table__vide">{Acteurs.length === 0 ? 'Aucun acteur.' : 'Aucun acteur ne correspond à cette recherche.'}</td></tr>
+              )}
+            </tbody>
+          </table>
         </div>
-
-        {a ? (
-          <>
-            <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <div className="rig-kicker">Identite</div>
-              {enBase && (
+        {a && (
+          <FicheLaterale nom={qui(a)} precisions={[a.abrege, a.qualif].filter((t) => t !== '').join(' · ')} fermer={() => setCleChoisie(null)}
+                         actions={enBase ? [{ libelle: 'Enregistrer les coordonnees', fort: true, desactive: envoi, agir: () => void enregistrer() }] : []}>
+            <p className="rig-lm-fiche__etat">
+              <PointEtat teinte={a.actif ? 'vert' : 'gris'}>{a.actif ? 'Actif' : 'Inactif'}</PointEtat>
+              <Pastille teinte={TeinteType[a.type] ?? 'gris'}>{a.type}</Pastille>
+            </p>
+            <Annonce texte={annonce} />
+            {enBase && (
+              <ZoneSaisir titre="Identite" nombre={3}>
+                {champ('Telephone', 'tel', 15)}
+                {champ('Fax', 'fax', 15)}
+                {champ('E-mail', 'mail')}
+              </ZoneSaisir>
+            )}
+            <ZoneLire titre="Identite">
+              <TuileLue libelle="Civilite" valeur={a.civilite} />
+              <TuileLue libelle="Abrege" valeur={a.abrege} />
+              <TuileLue libelle="Nom" valeur={a.nom} />
+              <TuileLue libelle="Prenom" valeur={a.prenom} />
+              <TuileLue libelle="Complement de nom" valeur={a.complementNom} />
+              <TuileLue libelle="Adresse" valeur={a.adresse} />
+              {!enBase && (
                 <>
-                  <ZoneSaisir titre="Identite" nombre={3}>
-                    {champ('Telephone', 'tel', 15)}
-                    {champ('Fax', 'fax', 15)}
-                    {champ('E-mail', 'mail')}
-                  </ZoneSaisir>
-                  <div style={{ padding: 'var(--rig-esp-2) 0' }}>
-                    <button className="rig-bouton rig-bouton--fort" onClick={() => void enregistrer()} disabled={envoi}>Enregistrer les coordonnees</button>
-                  </div>
+                  <TuileLue libelle="Telephone" valeur={a.tel} />
+                  <TuileLue libelle="Fax" valeur={a.fax} />
+                  <TuileLue libelle="E-mail" valeur={a.mail} />
                 </>
               )}
-              <Annonce texte={annonce} />
-              <ZoneLire titre="Identite">
-                <TuileLue libelle="Civilite" valeur={a.civilite} />
-                <TuileLue libelle="Abrege" valeur={a.abrege} />
-                <TuileLue libelle="Nom" valeur={a.nom} />
-                <TuileLue libelle="Prenom" valeur={a.prenom} />
-                <TuileLue libelle="Complement de nom" valeur={a.complementNom} />
-                <TuileLue libelle="Adresse" valeur={a.adresse} />
-                {!enBase && (
-                  <>
-                    <TuileLue libelle="Telephone" valeur={a.tel} />
-                    <TuileLue libelle="Fax" valeur={a.fax} />
-                    <TuileLue libelle="E-mail" valeur={a.mail} />
-                  </>
-                )}
-              </ZoneLire>
-            </div>
-
-            <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-              <div className="rig-kicker">Fonction</div>
-              {enBase && <RienASaisir />}
-              <ZoneLire titre="Fonction">
-                <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
-                <TuileLue libelle="Statut" valeur={a.statut} />
-                <TuileLue libelle="Chambre" valeur={a.chambre} />
-                <TuileLue libelle="Section" valeur={a.section} />
-                <TuileLue libelle="Debut de fonction" valeur={dateCourte(a.debut)} />
-                <TuileLue libelle="Fin de fonction" valeur={a.fin === null ? '' : dateCourte(a.fin)} />
-                <TuileLue libelle="Bureau" valeur={a.bureau} />
-                <TuileLue libelle="Nom du coffre" valeur={a.nomCoffre} />
-                <TuileLue libelle="Type d'acteur" valeur={a.type} />
-                {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
-                {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
-                {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
-              </ZoneLire>
-
-              {/* v2 : OPE_EDITION_GJUGE, onze roles propres au juge. */}
-              {a.type === 'Juge' && (
-                <div className="rig-criteres__bloc" style={{ marginTop: 'var(--rig-esp-3)' }}>
-                  <div className="rig-kicker">Roles du juge</div>
-                  {RolesJuge.map((role) => <span key={role} className="rig-chip">{role}</span>)}
-                </div>
-              )}
-
-              {/* v2 : OPE_EDITION_GMANDPC, cinq roles. */}
-              {a.type === 'Mandataire' && (
-                <div className="rig-criteres__bloc" style={{ marginTop: 'var(--rig-esp-3)' }}>
-                  <div className="rig-kicker">Roles du mandataire</div>
-                  {RolesMandataire.map((role) => <span key={role} className="rig-chip">{role}</span>)}
-                </div>
-              )}
-
-              <span className={`rig-etat rig-etat--${a.actif ? 'ok' : 'attente'}`} style={{ marginTop: 'var(--rig-esp-2)' }}>{a.actif ? 'Actif' : 'Inactif'}</span>
-            </div>
-          </>
-        ) : (
-          <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
-            Choisissez un acteur dans la liste de gauche.
-          </div>
+            </ZoneLire>
+            <ZoneLire titre="Fonction">
+              <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
+              <TuileLue libelle="Statut" valeur={a.statut} />
+              <TuileLue libelle="Chambre" valeur={a.chambre} />
+              <TuileLue libelle="Section" valeur={a.section} />
+              <TuileLue libelle="Debut de fonction" valeur={dateCourte(a.debut)} />
+              <TuileLue libelle="Fin de fonction" valeur={a.fin === null ? '' : dateCourte(a.fin)} />
+              <TuileLue libelle="Bureau" valeur={a.bureau} />
+              <TuileLue libelle="Nom du coffre" valeur={a.nomCoffre} />
+              <TuileLue libelle="Type d'acteur" valeur={a.type} />
+              {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
+              {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
+              {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
+            </ZoneLire>
+            {/* v2 : OPE_EDITION_GJUGE, onze roles propres au juge ; OPE_EDITION_GMANDPC, cinq. */}
+            {Roles[a.type] && (
+              <section>
+                <h3 className="rig-lm-fiche__section">{a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire'}</h3>
+                {Roles[a.type]!.map((role) => <span key={role} className="rig-chip">{role}</span>)}
+              </section>
+            )}
+          </FicheLaterale>
         )}
-      </section>
+        <PiedListe aide="Choisissez un acteur pour voir sa fiche." />
+      </ListeModerne>
     </div>
   )
 }

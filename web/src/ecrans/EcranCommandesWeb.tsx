@@ -51,10 +51,10 @@
 // et les regles de l'ancien @code vivent dans Pont/EcranCommandesWeb.cs
 // (SessionCommandesWeb) ; cet ecran affiche la vue et remonte chaque geste.
 
-import { useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { BarreListe, type Jeton, type Offert } from '../composants/BarreListe'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler } from '../pont'
-import { EcranVisible } from '../plan/visibilite'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
@@ -857,7 +857,6 @@ export interface ProprietesEcranCommandesWeb {
 export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWeb) {
   const [vue, geste] = useSession(pont)
   const { bascule, sortant } = useBascule(vue?.panneau ?? null)
-  const pilule = useRef<HTMLDivElement>(null)
   // Largeur de la liste choisie a la poignee (px), null = celle d'origine (26 %).
   // Reglage d'affichage : il tient tant que l'ecran est ouvert, d'une commande a
   // l'autre, sans passer par la session.
@@ -865,7 +864,6 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   const [largeurListe, poserLargeurListe] = useState<number | null>(null)
   // La liste REPLIEE en un rail a gauche de la commande ouverte (demande du 17/12/2026) : meme sorte de reglage que sa largeur.
   const [listeRepliee, poserListeRepliee] = useState(false)
-  const visible = useContext(EcranVisible)
 
   // Ouvert depuis une affaire : des que la session repond, ses commandes sont
   // cherchees par son SIREN (critere « SIREN » puis « Rechercher », les gestes de
@@ -889,25 +887,10 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     return () => window.clearInterval(minuterie)
   }, [automateEnCours, geste])
 
-  // Ctrl K pose le curseur dans la pilule, comme sa touche l'annonce. Pas
-  // quand l'onglet est cache (src/plan/visibilite.ts) : la touche irait au
-  // champ invisible au lieu de l'ecran montre.
-  // A la CAPTURE (19/11/2026) : la palette Ctrl K de l'application ecoute la
-  // meme touche ; l'ecran passe ainsi avant elle, et elle lui cede la touche
-  // (preventDefault) -- sur cet ecran, Ctrl K reste sa propre recherche.
-  useEffect(() => {
-    if (!visible) return
-    const surTouche = (e: globalThis.KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return
-      const champ = pilule.current?.querySelector('input')
-      if (!champ) return
-      e.preventDefault()
-      champ.focus()
-      champ.select()
-    }
-    window.addEventListener('keydown', surTouche, true)
-    return () => window.removeEventListener('keydown', surTouche, true)
-  }, [visible])
+  // Le texte de la barre : la frappe est tenue ici, la session la rejoint (comme Saisie, session.tsx, reecrite quand la session change).
+  const [rapide, poserRapide] = useState('')
+  const rapideTenu = vue?.rapide ?? ''
+  useLayoutEffect(() => { poserRapide(rapideTenu) }, [rapideTenu])
 
   // Avant la premiere reponse du pont : le cadre seul, sans aucune valeur fausse.
   if (!vue) return <div className="rig-tcw"></div>
@@ -920,35 +903,45 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     if (toucheDeRecherche(e)) rechercher()
   }
 
+  // Les criteres de la barre : la famille choisie sous les tuiles, et ceux de la recherche detaillee. Ils s'y retirent d'un clic ; une
+  // famille s'y pose aussi en l'ecrivant. La periode, jamais vide, reste dans « Critères », qui dit quand la recherche est affinee.
+  const vider = (cle: string, nom: string, valeur: string, champ: string): Jeton[] => (valeur.trim() === '' ? []
+    : [{ cle, libelle: `${nom} : ${valeur.trim()}`, retirer: () => { geste('Texte', { champ, valeur: '' }); rechercher() } }])
+  const jetons: Jeton[] = [
+    ...(r.famille === '' ? [] : [{
+      cle: 'type', libelle: `Type : ${r.familles.find((f) => f.valeur === r.famille)?.libelle ?? r.famille}`,
+      retirer: () => { geste('Famille', ''); rechercher() },
+    }]),
+    ...vider('siren', 'SIREN', r.siren, 'SirenCherche'),
+    ...vider('reference', 'N° commande', r.reference, 'ReferenceCherchee'),
+    ...(r.enAttenteEnvoi ? [{ cle: 'envoi', libelle: "Validées en attente d'envoi", retirer: () => geste('Basculer', 'EnAttenteEnvoi') }] : []),
+    ...vue.etiquettes.filter((e) => e.active && e.famille !== '')
+      .map((e) => ({ cle: `famille-${e.famille}`, libelle: e.libelle, retirer: () => geste('ChoisirFamille', '') })),
+  ]
+  const offerts: Offert[] = vue.etiquettes.filter((e) => !e.active && e.famille !== '')
+    .map((e) => ({ cle: `famille-${e.famille}`, libelle: e.libelle, poser: () => geste('ChoisirFamille', e.famille) }))
+
   const suivante = commandeSuivante(vue.lignes)
   // Le rail n'existe qu'a cote d'une commande ouverte : sans elle, la liste EST l'ecran.
   const enRail = listeRepliee && vue.panneau !== null
 
   return (
     <div className="rig-tcw">
-      {/* La recherche en pilule de l'accueil : chaque frappe filtre tuiles et
-          liste. « Critères » ouvre la recherche detaillee (type, periode…). */}
-      <div className="rig-tcw__cherche">
-        <div className="rig-recherche rig-recherche--fixe rig-tcw__pilule" ref={pilule}>
-          <span className="rig-tcw__loupe" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
-          </span>
-          {/* L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
-              Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs). */}
-          <Saisie className="rig-recherche__saisie" aria-label="Rechercher une commande"
-                  title={'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
-                    + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre."}
-                  placeholder="Rechercher une commande, un SIREN, un n° IG-…"
-                  valeur={vue.rapide} quand="input" changer={(texte) => geste('FiltrerRapide', texte)} />
-          <span className="rig-touche">Ctrl K</span>
-        </div>
-        <button className={`rig-tcw__chercher ${vue.rechercheOuverte ? 'rig-tcw__chercher--ouvert' : ''} ${vue.rechercheAffinee ? 'rig-tcw__chercher--affinee' : ''}`}
-                title={vue.resumeCriteres} aria-expanded={vue.rechercheOuverte ? 'true' : 'false'}
-                onClick={() => geste('Basculer', 'RechercheOuverte')}>
+      {/* La barre des listes : chaque frappe filtre tuiles et liste. « Critères » ouvre la recherche detaillee (type, periode…).
+          L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
+          Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs). */}
+      <BarreListe titre="Commandes web" jetons={jetons} offerts={offerts}
+                  filtre={{
+                    valeur: rapide, changer: (texte) => { poserRapide(texte); geste('FiltrerRapide', texte) }, indication: 'Rechercher une commande, un SIREN, un n° IG-…',
+                    infobulle: 'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
+                      + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre.",
+                  }}>
+        <button type="button" title={vue.resumeCriteres} aria-expanded={vue.rechercheOuverte} onClick={() => geste('Basculer', 'RechercheOuverte')}
+                className={`rig-lm-outil rig-lm-criteres${vue.rechercheOuverte || vue.rechercheAffinee ? ' rig-lm-criteres--ouvert' : ''}`}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-          <span>Critères</span>
+          Critères
         </button>
-      </div>
+      </BarreListe>
 
       {vue.rechercheOuverte && (
         <section className="rig-tcw__recherche" onKeyDown={surToucheRecherche}>
@@ -997,7 +990,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
         </section>
       )}
 
-      {/* D'ou viennent les commandes (lot 20) : sous la recherche, la pilule reste en haut. */}
+      {/* D'ou viennent les commandes (lot 20) : sous la barre, qui reste en haut. */}
       <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" />
 
       {/* Une tuile chiffree par tableau : elle CHOISIT le tableau montre ; la tuile active porte l'anneau d'or. */}

@@ -92,17 +92,19 @@ describe('Etat : la grille aux colonnes du descripteur', () => {
 // a la largeur de leur contenu (rig-eg-ajuste), le nom et ses precisions prennent le reste (rig-eg-lignes, wwwroot/rig-ecrans-generes.css).
 // Avant, 24 % et 18 % fixes : Gestion commerciale serrait le nom dans 481 px sur 1 008 (mesure a l'ecran, capture du lot 46). La largeur se
 // mesure a l'ecran ; ce test garde les classes dont la regle depend. Jumeau : la grille d'un Etat, aux colonnes du descripteur, ne les porte pas.
-describe('Liste à identité : Groupe et État à la largeur de leur contenu', () => {
-  it('la table d’une File porte rig-eg-lignes, ses colonnes Groupe et État rig-eg-ajuste, sans largeur fixe', async () => {
+describe('Liste à identité : État à la largeur de son contenu', () => {
+  it('la table d’une File porte rig-eg-lignes, sa colonne État rig-eg-ajuste, sans largeur fixe', async () => {
     const file = { ...descripteur, forme: 'File', groupes: ['Requêtes préparées', 'Autres'] } as DescripteurEcranVue
     installerFauxPont({ 'EcranGenere.Lignes': () => base([ligne]), 'EcranGenere.Chercher': () => base([ligne]) })
     const { container: c } = render(<EcranGenere descripteur={file} />)
     await waitFor(() => expect(c.querySelector('table.rig-eg-table tbody tr td')).not.toBeNull())
     const table = c.querySelector('table.rig-eg-table')!
     expect(table.classList.contains('rig-eg-lignes')).toBe(true)
-    expect([...table.querySelectorAll('thead th.rig-eg-ajuste')].map((th) => th.textContent)).toEqual(['Groupe', 'État'])
+    expect([...table.querySelectorAll('thead th.rig-eg-ajuste')].map((th) => th.textContent)).toEqual(['État'])
     const rangee = [...table.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes('Affaires du banc lot 4'))!
-    expect([...rangee.querySelectorAll('td.rig-eg-ajuste')].map((td) => td.textContent)).toEqual(['Requêtes préparées', 'Prête à exécuter'])
+    expect([...rangee.querySelectorAll('td.rig-eg-ajuste')].map((td) => td.textContent)).toEqual(['Prête à exécuter'])
+    // Le groupe se lit a la suite des precisions, et se filtre d'une puce.
+    expect(rangee.querySelector('.rig-lm-identite__objet')!.textContent).toMatch(/ · Requêtes préparées$/)
     expect([...table.querySelectorAll('col')].some((col) => col.style.width.endsWith('%'))).toBe(false)
   })
 

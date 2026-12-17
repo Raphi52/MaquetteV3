@@ -3,10 +3,10 @@
 //   « serveur »  les lignes viennent de la base du greffe : rien a dire, l'ecran est inchange ;
 //   « demo »     sans serveur, la demonstration s'affiche : la mention « exemple » des ecrans generes (formes/commun.tsx) ;
 //   autre        greffe absent, acces refuse, base ou serveur muet : le motif, en alerte, et aucune ligne.
-// Une seule ligne au-dessus de la liste : la mise en page de l'ecran ne change pas.
+// En demonstration, la mention va au pied de la liste, a droite (/draft du 17/12/2026, conv-2696) ; un motif de panne reste en tete.
 
 import { Exemple } from './ecrans/formes/commun'
-import { PointEtat } from './composants/ListeModerne'
+import { AuPied, PointEtat } from './composants/ListeModerne'
 
 /** Le mode de lecture d'un ecran fait main (Pont/LectureEcranMain.cs). */
 export type ModeLecture = 'serveur' | 'demo' | 'sans-greffe' | 'refuse' | 'erreur'
@@ -22,9 +22,11 @@ export function ProvenanceEcran({ mode, message, quoi }: {
   if (mode === undefined || mode === 'serveur') return null
   if (mode === 'demo') {
     return (
-      <p className="rig-eg-note" role="note">
-        <Exemple /> {quoi} de démonstration : sans serveur, aucune ne vient de la base du greffe.
-      </p>
+      <AuPied>
+        <p className="rig-eg-note" role="note">
+          <Exemple /> {quoi} de démonstration : sans serveur, aucune ne vient de la base du greffe.
+        </p>
+      </AuPied>
     )
   }
   const etat = mode === 'refuse' ? 'Accès refusé' : mode === 'sans-greffe' ? 'Aucun greffe ouvert' : 'Base injoignable'

@@ -26,7 +26,7 @@
 // reste seul ; ce champ EST le critere « Affaire » de gauche -- nom ou n de role, meme etat, il pose aussi les vues
 // et se remplit depuis une affaire : un seul champ pour un seul filtre), trois cartes qui POSENT les criteres
 // existants (Forfaits par classement, A facturer, Limite d'examen depassee), des vues = jeux de criteres
-// dont « + Nouvelle vue » pour la session. « Selection PC » : une ligne par affaire (avatar, nom, N PC · chambre ;
+// dont « + Nouvelle vue » pour la session. « Selection PC » : une ligne par affaire (nom, N PC · chambre ;
 // classement en pastille ; limite en point rouge si depassee ; forfait avec sa mini-barre), heures, courrier,
 // dirigeants, liquidateurs, huissier et ville dans la ligne depliee. « Enrolement / requete » : 6 colonnes, N Role
 // et N PC sous le defendeur. Criteres, clic qui ouvre le dossier et ligne en alerte ne changent pas.
@@ -635,7 +635,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                   onClick={() => setEtapeSelection(false)}>Enrolement / requete</button>
         </div>
 
-        <EnteteListe titre={etapeSelection ? 'Selection des procedures collectives' : convocations ? 'Convocations a imprimer' : 'Enrolement et requete'}
+        <EnteteListe titreMontre titre={etapeSelection ? 'Selection des procedures collectives' : convocations ? 'Convocations a imprimer' : 'Enrolement et requete'}
                      synthese={ongletEnrolementsEnBase
                        ? <>{instancesAffichees.length}{convocations
                              ? (instancesAffichees.length > 1 ? ' instances a imprimer en convocation' : ' instance a imprimer en convocation')
@@ -651,8 +651,8 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         {/* Les cartes et les vues chiffrent la sélection de PC : absentes de l'onglet des instances relues en base. */}
         {!ongletEnrolementsEnBase && <CartesChiffrees cartes={[
           enBase ? { cle: 'au-forfait', titre: 'Au forfait', valeur: auForfait, complement: `sur ${trouvees.length}`,
-                     anneau: { part: auForfait, total: trouvees.length, teinte: 'ardoise' } } :
-          { cle: 'forfaits', titre: 'Forfaits', valeur: montant(forfaits), legende: true,
+                     teinte: 'ardoise' } :
+          { cle: 'forfaits', titre: 'Forfaits', valeur: montant(forfaits),
             ...(critTypes.size > 0 ? { choisir: () => setCritTypes(new Set()), indication: 'Tous les classements' } : {}),
             segments: Classements.map((c) => {
               const somme = parClassement(c).reduce((s, l) => s + forfaitDe(l), 0)
@@ -660,11 +660,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                        actif: critTypes.has(c), choisir: () => basculer(c) }
             }) },
           { cle: 'a-facturer', titre: 'A facturer', valeur: aFacturer, complement: `sur ${trouvees.length}`,
-            anneau: { part: aFacturer, total: trouvees.length, teinte: 'orange' },
+            teinte: 'orange',
             actif: critAFacturer, choisir: () => setCritAFacturer(!critAFacturer),
             indication: critAFacturer ? 'Toutes les affaires' : 'Seulement les affaires a facturer' },
           { cle: 'examen', titre: 'Limite d\'examen depassee', valeur: depassees, complement: `sur ${trouvees.length}`,
-            anneau: { part: depassees, total: trouvees.length, teinte: 'rouge' },
+            teinte: 'rouge',
             actif: critExamenDepasse, choisir: () => setCritExamenDepasse(!critExamenDepasse),
             indication: critExamenDepasse ? 'Toutes les affaires' : 'Seulement les limites depassees' },
         ]} />}
@@ -814,7 +814,8 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                     )}
                   </tr>
                   {estOuverte && (
-                    <LigneDetail colonnes={NbColonnesSelection} actions={[{ ...ouvrir, fort: true }]} champs={[
+                    <LigneDetail nom={ligne.affaire} precisions={ligne.numPc} fermer={() => setOuverte(null)}
+                                 colonnes={NbColonnesSelection} actions={[{ ...ouvrir, fort: true }]} champs={[
                       { libelle: 'Heure de debut', valeur: ligne.heureDebut },
                       { libelle: 'Dernier courrier envoye', valeur: ligne.dernierCourrier },
                       { libelle: 'Dirigeants', valeur: ligne.dirigeants },

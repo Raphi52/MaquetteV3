@@ -36,3 +36,11 @@ export function centimes(euros: number): number {
 export function euros(centimesEntiers: number): string {
   return nombre(centimesEntiers / 100, 2)
 }
+
+/**
+ * Un texte sans casse ni accents : la cle de comparaison du filtre « Aller a… » (« dépôt » trouve « Depot au guichet »,
+ * « CLOTUREE » trouve « Clôturée »). contientSansCasse (criteres.ts) garde, elle, les accents.
+ */
+export function normaliser(texte: string): string {
+  return texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}

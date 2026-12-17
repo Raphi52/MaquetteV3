@@ -41,7 +41,7 @@ describe('EcranBodacc', () => {
     expect(lignes[1]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-bleu')
     expect(lignes[0]!.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-vert')
     expect(container.querySelector('tbody .rig-lm-avatar')).toBeNull()
-    expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('3 annonces afficheesEn retard 2Clic sur une annonce pour ouvrir son dossier.')
+    expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => e.textContent).join('')).toBe('3 annonces afficheesEn retard 2Clic sur une annonce pour ouvrir son dossier.')
   })
 
   it('n\'affiche aucune ligne tant que la date du jour n\'est pas connue', () => {

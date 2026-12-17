@@ -31,6 +31,8 @@
 // (Serveur/Socle/EcransMain/EcritureRedaction.cs) ; la decision se relit ensuite.
 
 import { useEffect, useState } from 'react'
+import { BarreListe } from '../composants/BarreListe'
+import { contientSansCasse } from '../criteres'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
@@ -92,6 +94,7 @@ export function EcranRedaction() {
   const [selection, setSelection] = useState<number | null>(null)
   // « Valider » de OPE_DECISION_JUDICIAIRE (lot 8 du plan « parcours complet ») : les listes de la base, la saisie, le compte rendu.
   const [relecture, setRelecture] = useState(0)
+  const [recherche, setRecherche] = useState('')
   const [listes, setListes] = useState<ListeDecision[]>([])
   const [saisie, setSaisie] = useState<Record<string, string> | null>(null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
@@ -143,12 +146,15 @@ export function EcranRedaction() {
   }
 
   const decisions = vue?.decisions ?? []
-  const appels = decisions.filter((a) => a.delibere === surDelibere)
+  const appels = decisions.filter((a) => a.delibere === surDelibere && contientSansCasse(`${a.numero} ${a.affaire}`, recherche.trim()))
   const d = decisions.find((x) => x.id === selection) ?? null
   const exigees = listes.filter((l) => l.obligatoire)
 
   return (
     <div className="rig-proc__corps">
+      <BarreListe titre="Rédaction des décisions" synthese={<><b>{appels.length}</b>{appels.length > 1 ? ' décisions' : ' décision'}</>}
+                  filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une affaire, un numéro…',
+                            valider: () => { if (appels[0]) setSelection(appels[0].id) } }} />
 
       <aside className="rig-criteres">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Appels d'affaires</div>
@@ -179,7 +185,8 @@ export function EcranRedaction() {
           {vue && appels.length === 0 && (
             // Messages repris mot pour mot de la v2.
             <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>
-              {surDelibere ? 'Aucun appel d\'affaire delibere' : 'Aucun appel d\'affaire prononce'}
+              {recherche.trim() !== '' ? `Aucune décision ne contient « ${recherche.trim()} ».`
+                : surDelibere ? 'Aucun appel d\'affaire delibere' : 'Aucun appel d\'affaire prononce'}
             </div>
           )}
         </div>
