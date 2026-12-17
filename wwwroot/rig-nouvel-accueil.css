@@ -43,6 +43,35 @@
   inset: 0 0 auto;
   height: calc(var(--na-u) * 8.6);
   background: linear-gradient(rgba(var(--na-voile), .78), rgba(var(--na-voile), .68) 66%, rgba(var(--na-voile), .46) 86%, rgba(var(--na-voile), 0));
+  pointer-events: none;
+}
+
+/* Continuite du fond vivant derriere Jarvitel et les galets d'onglets (conv-2724,
+   « 3 · Galets Libres sur Marbre ») : la toile WebGL couvre la fenetre des y = 0,
+   la page garde sa place et ses proportions sous --rig-bandeau-h. */
+.rig-barre ~ .rig-na {
+  margin-top: calc(var(--rig-bandeau-h) * -1);
+}
+.rig-barre ~ .rig-na .na-page {
+  --na-u: min(100cqw / 72, (100cqh - var(--rig-bandeau-h)) / 43.6, 26px);
+  inset: var(--rig-bandeau-h) 0 0 0;
+  padding-top: calc(var(--na-u) * .55);
+}
+.rig-barre ~ .rig-na.rig-na--tableau .na-page {
+  --na-u: min(100cqw / 84, (100cqh - var(--rig-bandeau-h)) / 49, 26px);
+  padding-top: calc(var(--na-u) * 1.1);
+}
+.rig-barre ~ .rig-na .na-page::before {
+  inset: calc(var(--rig-bandeau-h) * -1) 0 auto;
+  height: calc(var(--rig-bandeau-h) + var(--na-u) * 8.6);
+  background: linear-gradient(rgba(var(--na-voile), .16), rgba(var(--na-voile), .48) var(--rig-bandeau-h), rgba(var(--na-voile), .66) calc(var(--rig-bandeau-h) + var(--na-u) * 5.2), rgba(var(--na-voile), .42) calc(var(--rig-bandeau-h) + var(--na-u) * 7.4), rgba(var(--na-voile), 0));
+}
+.rig-barre ~ .rig-na.rig-na--tableau .na-page::before {
+  height: calc(var(--rig-bandeau-h) + var(--na-u) * 10.5);
+  background: linear-gradient(rgba(var(--na-voile), .10), rgba(var(--na-voile), .44) var(--rig-bandeau-h), rgba(var(--na-voile), .64) calc(var(--rig-bandeau-h) + var(--na-u) * 6), rgba(var(--na-voile), .36) calc(var(--rig-bandeau-h) + var(--na-u) * 8.6), rgba(var(--na-voile), 0));
+}
+.rig-barre ~ .rig-na.rig-na--tableau.rig-na--nuit .na-page::before {
+  background: linear-gradient(rgba(var(--na-voile), .08), rgba(var(--na-voile), .38) var(--rig-bandeau-h), rgba(var(--na-voile), .54) calc(var(--rig-bandeau-h) + var(--na-u) * 6), rgba(var(--na-voile), .28) calc(var(--rig-bandeau-h) + var(--na-u) * 8.6), rgba(var(--na-voile), 0));
 }
 /* Sans poids (:where) : un bouton venu d'ailleurs (la palette, les reglages) garde sa propre ecriture. */
 :where(.na-page) button { font: inherit; color: inherit; border: 0; background: none; text-align: inherit; cursor: pointer; }

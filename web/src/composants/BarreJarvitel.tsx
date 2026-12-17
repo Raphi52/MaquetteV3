@@ -110,6 +110,10 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
     <div className="rig-jarvitel" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       <div className="rig-jarvitel__zone" onMouseDown={arreter}>
         <form className="rig-jarvitel__champ" onSubmit={envoyer}>
+          <svg className="rig-jarvitel__etoile" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+               strokeWidth="1.4" strokeLinejoin="round">
+            <path d="M8 1.6 9.55 6.45 14.4 8 9.55 9.55 8 14.4 6.45 9.55 1.6 8 6.45 6.45z" />
+          </svg>
           <input className="rig-jarvitel__saisie" type="text" value={saisie} maxLength={PHRASE_AU_PLUS}
                  aria-label="Écrire à Jarvitel" autoComplete="off" spellCheck
                  placeholder="Une question, un problème ? Écrivez à Jarvitel…"

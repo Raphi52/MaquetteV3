@@ -82,4 +82,14 @@ describe('Onglets : la pastille du verbe', () => {
     fireEvent.click(container.querySelector('[data-rig-onglet="PROC_AUDIENCE"] .rig-vonglet__verbe')!)
     expect(plans()).toEqual([['ongletActiver', 'PROC_AUDIENCE']])
   })
+
+  it('Galets Libres sur Marbre (conv-2724) : barre transparente sans rail, galets arrondis et fond vivant continu', () => {
+    const accueilCss = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+    const nouvelAccueilCss = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-nouvel-accueil.css'), 'utf8')
+    expect(accueilCss).toMatch(/\.rig-barre\s*\{[^}]*background:\s*transparent/)
+    expect(accueilCss).toMatch(/\.rig-vonglet\s*\{[^}]*border-radius:\s*15px/)
+    expect(accueilCss).not.toContain('.rig-vonglet--actif::before')
+    expect(nouvelAccueilCss).toContain('.rig-barre ~ .rig-na')
+    expect(nouvelAccueilCss).toContain('margin-top: calc(var(--rig-bandeau-h) * -1)')
+  })
 })

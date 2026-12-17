@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { BarreJarvitel } from './BarreJarvitel'
@@ -327,5 +329,18 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     rendre()
     fireEvent.click(await screen.findByRole('button', { name: 'Conversations' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Vos conversations ne se lisent pas pour l’instant.')
+  })
+
+  it('Galets Libres sur Marbre (conv-2724) : etoile decorative dans la capsule, bandeaux transparents et fond continu des y = 0', () => {
+    installerFauxPont({})
+    const { container } = rendre()
+    const etoile = container.querySelector('.rig-jarvitel__champ .rig-jarvitel__etoile')
+    expect(etoile).not.toBeNull()
+    expect(etoile!.getAttribute('aria-hidden')).toBe('true')
+    const css = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-jarvitel.css'), 'utf8')
+    expect(css).toContain('--rig-bandeau-h: 86px')
+    expect(css).toMatch(/\.rig-filet-marque\s*\{\s*height:\s*0\s*;\s*\}/)
+    expect(css).toMatch(/\.rig-jarvitel\s*\{[^}]*background:\s*transparent/)
+    expect(css).toMatch(/\.rig-jarvitel\s+\.rig-barre__parametres\s*\{[^}]*border-radius:\s*50%/)
   })
 })

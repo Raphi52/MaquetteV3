@@ -14,115 +14,219 @@
    L'echange se deplie au centre sous la ligne, sans voile.
    ============================================================ */
 
-/* Le bandeau colle en haut grandit de la barre : filet 4 + Jarvitel 37 +
-   onglets 35 (rig-charte.css et rig-accueil.css). Les ecrans pleins
-   (.rig-proc, .rig-vged) commencent a --rig-bandeau-h : ils restent sous les
-   deux barres. Sans barre (fenetre d'un onglet sorti), rien ne change. */
-:root:has(.rig-jarvitel) { --rig-bandeau-h: 76px; }
+/* Le bandeau colle en haut (conv-2724, « 3 · Galets Libres sur Marbre ») :
+   plus de filet opaque ni de double barre grise — Jarvitel 48 + galets
+   d'onglets 38 = 86 px posés en lévitation sur le fond vivant du thème.
+   Les ecrans pleins (.rig-proc, .rig-vged) commencent a --rig-bandeau-h : ils
+   restent sous les deux rangées. Sans barre (fenetre d'un onglet sorti), rien ne change. */
+:root:has(.rig-jarvitel) {
+  --rig-bandeau-h: 86px;
+  --rig-verre-surf: var(--rig-surface);
+  --rig-verre-spec: color-mix(in srgb, var(--rig-or-clair) 26%, rgba(255, 255, 255, .28));
+  --rig-verre-ombre: rgba(0, 0, 0, .38);
+  --rig-verre-bord: color-mix(in srgb, var(--rig-or) 34%, var(--rig-bord));
+}
+html:has([data-rig-theme="clair"]):has(.rig-jarvitel),
+html:has([data-rig-theme="violet"]):has(.rig-jarvitel),
+html:has([data-rig-theme="argile"]):has(.rig-jarvitel),
+html:has([data-rig-theme="barbie"]):has(.rig-jarvitel),
+html:has([data-rig-theme="petale"]):has(.rig-jarvitel),
+html:has([data-rig-theme="rosenoir"]):has(.rig-jarvitel),
+html:has([data-rig-theme="sakura"]):has(.rig-jarvitel),
+html:has([data-rig-theme="glycine"]):has(.rig-jarvitel),
+html:has([data-rig-theme="nuages"]):has(.rig-jarvitel),
+html:has([data-rig-theme="dunes"]):has(.rig-jarvitel),
+html:has([data-rig-theme="glacier"]):has(.rig-jarvitel),
+html:has([data-rig-theme="nympheas"]):has(.rig-jarvitel),
+html:has([data-rig-theme="fresque"]):has(.rig-jarvitel),
+html:has([data-rig-theme="porcelaine"]):has(.rig-jarvitel),
+html:has([data-rig-theme="kintsugi"]):has(.rig-jarvitel),
+html:has([data-rig-theme="paravent"]):has(.rig-jarvitel) {
+  --rig-verre-spec: rgba(255, 255, 255, .86);
+  --rig-verre-ombre: rgba(46, 34, 16, .14);
+}
+/* En sombre, le nouvel accueil porte une soie bleu nuit (#171D34 dans habits.ts) :
+   le verre du haut prend cette meme teinte pour se fondre dans les widgets. */
+[data-rig-theme="sombre"]:has(.rig-na) {
+  --rig-verre-surf: #171D34;
+}
+:root:has(.rig-jarvitel) .rig-filet-marque { height: 0; }
 
 .rig-jarvitel {
   flex: 0 0 auto;
-  display: flex; align-items: center;
-  /* 36 px + la bordure (box-sizing de rig-charte.css). */
-  height: 37px;
-  padding: 0 0 0 8px;
-  border-bottom: 1px solid var(--rig-bord);
+  display: flex; align-items: center; gap: 6px;
+  /* 8 px haut + 34 px capsules + 6 px bas = 48 px. */
+  height: 48px;
+  padding: 8px 12px 6px 12px;
+  border-bottom: 0;
   user-select: none;
   cursor: default;
-  /* Collee sous le filet, comme la barre des onglets qu'elle pousse d'autant. */
+  /* Collee tout en haut : le fond vivant passe derriere sans filet opaque. */
   position: sticky;
-  top: 4px;
+  top: 0;
   /* Au-dessus des ecrans pleins (88, 89) et de la barre des onglets (90) :
      l'echange deplie passe par-dessus ; sous les voiles des fenetres (92+). */
   z-index: 91;
-  background: color-mix(in srgb, var(--rig-fond) 93%, var(--rig-texte));
+  background: transparent;
 }
-.rig-jarvitel ~ .rig-barre { top: 41px; }
+.rig-jarvitel ~ .rig-barre { top: 48px; }
 
 /* La zone n'est pas positionnee : l'echange se cale sur la ligne entiere
    (.rig-jarvitel, collante donc positionnee), boutons de la fenetre compris. */
 .rig-jarvitel__zone { flex: 1 1 auto; min-width: 0; }
-/* Les boutons de la fenetre a droite du champ ; l'ecart qui les precede
+/* Orbe « Parametres » puis pilule fenetre unifiee a droite ; l'ecart devant
    reste une zone de deplacement. */
-.rig-jarvitel .rig-fenetre { flex: 0 0 auto; margin-left: 0; padding-left: 24px; align-self: stretch; }
+.rig-jarvitel .rig-fenetre {
+  flex: 0 0 auto;
+  margin-left: 0;
+  padding-left: 4px;
+  gap: 0;
+  align-self: center;
+}
+.rig-jarvitel .rig-barre__parametres {
+  width: 34px; height: 34px;
+  margin-right: 6px;
+  border-radius: 50%;
+  color: var(--rig-accent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 82%, transparent), color-mix(in srgb, var(--rig-verre-surf) 68%, transparent));
+  backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 40%, var(--rig-bord)), 0 5px 14px var(--rig-verre-ombre);
+  transition: box-shadow .14s ease, background .14s ease, color .14s ease;
+}
+.rig-jarvitel .rig-barre__parametres:hover {
+  color: var(--rig-texte);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 94%, transparent), color-mix(in srgb, var(--rig-or-clair) 16%, color-mix(in srgb, var(--rig-verre-surf) 88%, transparent)));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1.5px var(--rig-or), 0 5px 16px color-mix(in srgb, var(--rig-or) 28%, transparent);
+}
+.rig-jarvitel .rig-fenetre__bouton {
+  width: 34px; height: 34px;
+  font-size: 13px;
+  color: var(--rig-texte-2);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 82%, transparent), color-mix(in srgb, var(--rig-verre-surf) 68%, transparent));
+  backdrop-filter: blur(16px) saturate(1.25);
+  border-top: 1px solid color-mix(in srgb, var(--rig-or) 26%, var(--rig-bord));
+  border-bottom: 1px solid color-mix(in srgb, var(--rig-or) 26%, var(--rig-bord));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), 0 5px 14px var(--rig-verre-ombre);
+  transition: background .12s ease, color .12s ease, border-color .12s ease;
+}
+.rig-jarvitel .rig-barre__parametres + .rig-fenetre__bouton {
+  border-left: 1px solid color-mix(in srgb, var(--rig-or) 26%, var(--rig-bord));
+  border-radius: 17px 0 0 17px;
+  padding-left: 2px;
+}
+.rig-jarvitel .rig-fenetre__bouton--fermer {
+  border-right: 1px solid color-mix(in srgb, var(--rig-or) 26%, var(--rig-bord));
+  border-radius: 0 17px 17px 0;
+  padding-right: 2px;
+}
+.rig-jarvitel .rig-fenetre__bouton:hover {
+  background: color-mix(in srgb, var(--rig-verre-surf) 94%, var(--rig-or-clair));
+  color: var(--rig-texte);
+}
+.rig-jarvitel .rig-fenetre__bouton--fermer:hover {
+  background: #C0392B;
+  border-color: #C0392B;
+  color: #FFFFFF;
+}
 
 .rig-jarvitel__champ {
-  display: flex; align-items: center; gap: 2px;
-  height: 28px;
-  padding: 0 3px;
-  border: 1px solid var(--rig-bord);
-  border-radius: 14px;
-  background: var(--rig-fond);
-  transition: border-color .12s ease;
+  display: flex; align-items: center; gap: 7px;
+  height: 34px;
+  padding: 0 5px 0 12px;
+  border: 0;
+  border-radius: 17px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rig-verre-surf) 82%, transparent), color-mix(in srgb, var(--rig-verre-surf) 68%, transparent));
+  backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1.5px color-mix(in srgb, var(--rig-or) 72%, transparent), 0 7px 18px var(--rig-verre-ombre);
+  transition: box-shadow .14s ease, background .14s ease;
 }
-.rig-jarvitel__champ:focus-within { border-color: var(--rig-focus); }
+.rig-jarvitel__champ:focus-within {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rig-verre-surf) 94%, transparent), color-mix(in srgb, var(--rig-verre-surf) 86%, transparent));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1.5px var(--rig-or), 0 6px 22px color-mix(in srgb, var(--rig-or) 30%, transparent);
+}
+.rig-jarvitel__etoile {
+  width: 14px; height: 14px;
+  flex: none;
+  color: var(--rig-or);
+  display: block;
+}
 
 .rig-jarvitel__saisie {
   flex: 1 1 auto; min-width: 0;
   height: 100%;
-  /* Le texte commence apres l'arrondi du champ (rayon 14 px). */
-  padding: 0 8px 0 11px;
+  padding: 0 4px 0 0;
   border: 0; outline: 0;
   background: transparent;
   color: var(--rig-texte);
   font: 13px / 1 var(--rig-font);
 }
-.rig-jarvitel__saisie::placeholder { color: var(--rig-texte-3); }
+.rig-jarvitel__saisie::placeholder { color: var(--rig-texte-2); opacity: .78; }
 
 .rig-jarvitel__envoyer {
-  width: 26px; height: 22px;
+  width: 24px; height: 24px;
   display: inline-flex; align-items: center; justify-content: center;
+  flex: none;
   border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--rig-texte-2);
+  border-radius: 50%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rig-or) 22%, transparent), color-mix(in srgb, var(--rig-or) 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 32%, transparent);
+  color: var(--rig-accent);
   cursor: pointer;
+  transition: background .12s ease, color .12s ease, opacity .12s ease;
 }
-.rig-jarvitel__envoyer svg { width: 14px; height: 14px; display: block; }
-.rig-jarvitel__envoyer:not(:disabled):hover { background: var(--rig-fond-2); color: var(--rig-texte); }
-.rig-jarvitel__envoyer:disabled { opacity: .35; cursor: default; }
+.rig-jarvitel__envoyer svg { width: 13px; height: 13px; display: block; }
+.rig-jarvitel__envoyer:not(:disabled):hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rig-or) 36%, transparent), color-mix(in srgb, var(--rig-or) 18%, transparent));
+  color: var(--rig-texte);
+}
+.rig-jarvitel__envoyer:disabled { opacity: .45; cursor: default; }
 
 .rig-jarvitel__envoyer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 
-/* « Conversations » puis « Carnet », juste apres le champ et avant la roue, sur un poste
-   d'Amitel seulement. « Conversations » deplie la liste des echanges passes avec
-   Jarvitel (HistoriqueJarvitel.tsx) ; « Carnet » ouvre le carnet Jarvitel dans sa
-   fenetre (Pont/CarnetJarvitel.cs). Meme hauteur que le champ. */
+/* « Conversations » puis « Carnet », en bulles satellites flottantes juste apres
+   la capsule Jarvitel et avant l'orbe « Parametres », sur un poste d'Amitel seulement. */
 .rig-jarvitel__conversations,
 .rig-jarvitel__carnet {
   flex: 0 0 auto;
-  height: 28px;
-  margin-left: 6px;
-  padding: 0 12px;
-  border: 1px solid var(--rig-bord);
-  border-radius: 14px;
-  background: var(--rig-fond);
-  color: var(--rig-texte-2);
-  font: 13px / 1 var(--rig-font);
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px;
+  margin-left: 0;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 17px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 82%, transparent), color-mix(in srgb, var(--rig-verre-surf) 68%, transparent));
+  backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1px var(--rig-verre-bord), 0 5px 14px var(--rig-verre-ombre);
+  color: var(--rig-texte);
+  font: 600 12.5px / 1 var(--rig-font);
   cursor: pointer;
+  transition: box-shadow .14s ease, background .14s ease, color .14s ease;
 }
 .rig-jarvitel__conversations:hover,
-.rig-jarvitel__carnet:hover { color: var(--rig-texte); border-color: var(--rig-focus); }
+.rig-jarvitel__carnet:hover {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 95%, transparent), color-mix(in srgb, var(--rig-or-clair) 16%, color-mix(in srgb, var(--rig-verre-surf) 88%, transparent)));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1.5px var(--rig-or), 0 5px 16px color-mix(in srgb, var(--rig-or) 26%, transparent);
+}
 .rig-jarvitel__conversations:focus-visible,
 .rig-jarvitel__carnet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
-/* Liste ouverte : le bouton reste marque, comme un onglet choisi. */
-.rig-jarvitel__conversations[aria-pressed="true"] { color: var(--rig-texte); border-color: var(--rig-focus); }
-/* L'icone ne remplace le mot que dans une fenetre etroite, ou le champ manquerait de place. */
-.rig-jarvitel__conversations { display: inline-flex; align-items: center; }
-.rig-jarvitel__conversations svg { display: none; width: 15px; height: 15px; }
+/* Liste ouverte : la bulle s'entoure d'or, comme l'onglet choisi. */
+.rig-jarvitel__conversations[aria-pressed="true"] {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 96%, transparent), color-mix(in srgb, var(--rig-or-clair) 22%, color-mix(in srgb, var(--rig-verre-surf) 90%, transparent)));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1.5px var(--rig-or), 0 5px 16px color-mix(in srgb, var(--rig-or) 30%, transparent);
+}
+.rig-jarvitel__conversations svg { display: block; width: 14px; height: 14px; color: var(--rig-or); flex: none; }
 @media (max-width: 640px) {
-  .rig-jarvitel__conversations { padding-inline: 8px; }
-  .rig-jarvitel__conversations svg { display: block; }
+  .rig-jarvitel__conversations { padding-inline: 10px; }
   .rig-jarvitel__conversations span { display: none; }
 }
 
-/* A 320 px avec « Carnet », les commandes de fenetre laissaient 26 px
-   pour le champ entier : la fleche d'envoi debordait sur « Carnet ». */
+/* A 320 px avec « Carnet », garder de la place pour la capsule de saisie. */
 @media (max-width: 420px) {
-  .rig-jarvitel__carnet { padding-inline: 7px; }
-  .rig-jarvitel .rig-fenetre { padding-left: 8px; }
-  .rig-jarvitel .rig-barre__parametres { width: 32px; margin-right: 0; }
-  .rig-jarvitel .rig-fenetre__bouton { width: 32px; }
+  .rig-jarvitel { padding-inline: 6px; gap: 4px; }
+  .rig-jarvitel__carnet { padding-inline: 8px; }
+  .rig-jarvitel .rig-fenetre { padding-left: 2px; }
+  .rig-jarvitel .rig-barre__parametres { width: 30px; height: 30px; margin-right: 4px; }
+  .rig-jarvitel .rig-fenetre__bouton { width: 28px; height: 30px; }
 }
 
 /* Dialogue (conv-2579) : la barre garde toute sa largeur. Le panneau se
@@ -130,18 +234,19 @@
 .rig-jarvitel__panneau {
   position: absolute;
   top: calc(100% + 2px);
-  inset-inline: 8px;
+  inset-inline: 12px;
   margin-inline: auto;
   max-width: 1020px;
-  max-height: calc(100vh - 56px);
+  max-height: calc(100vh - 64px);
   display: flex;
   flex-direction: column;
   container-type: inline-size;
   overflow: hidden;
   overflow-wrap: anywhere;
-  border: 1px solid var(--rig-bord);
-  border-radius: 11px;
-  background: var(--rig-surface);
+  border: 1px solid color-mix(in srgb, var(--rig-or) 32%, var(--rig-bord));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--rig-verre-surf) 94%, transparent);
+  backdrop-filter: blur(18px) saturate(1.25);
   color: var(--rig-texte);
   box-shadow: var(--rig-ombre);
   font: var(--rig-fs-corps) / var(--rig-lh) var(--rig-font);

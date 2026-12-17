@@ -1203,27 +1203,26 @@
    deplace la fenetre. Son fond est le « cadre » (teinte du texte a 7 %) ;
    l'onglet actif prend le fond de la page et se fond dans l'ecran ouvert.
    ============================================================ */
+/* ============================================================
+   BARRE DES ONGLETS — « 3 · Galets Libres sur Marbre » (/draft conv-2724)
+   Zéro rail opaque : chaque onglet (maison, vues ouvertes, « + ») flotte en
+   galet de cristal autonome directement sur le fond vivant du thème. Tout
+   appui HORS d'un galet deplace la fenetre.
+   ============================================================ */
 .rig-barre {
-  display: flex; align-items: center; gap: 0;
-  padding: 0 0 0 8px;
-  /* 34 px + la bordure : la boite compte sa bordure (box-sizing de
-     rig-charte.css), et --rig-bandeau-h (39 px) attend filet 4 + 34 + 1.
-     A 34 px, il restait 1 px vide entre la barre et l'ecran ouvert, ou la
-     page d'accueil transparaissait en un trait sombre sous l'onglet actif. */
-  height: 35px;
-  border-bottom: 1px solid var(--rig-bord);
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 12px 8px 12px;
+  /* 30 px galets + 8 px respiration basse = 38 px. */
+  height: 38px;
+  border-bottom: 0;
   user-select: none;
   cursor: default;
-  /* Elle reste en haut quand la page defile : c'est la seule zone de
-     deplacement de la fenetre, la perdre en defilant la rend inutilisable.
-     Fond opaque obligatoire, sinon le contenu se lit au travers. */
   position: sticky;
-  top: 4px;                /* sous le filet de marque, lui aussi colle */
-  /* AU-DESSUS des ecrans pleins (`.rig-proc`, z-index 88) : la barre cree un
-     contexte d'empilement, donc son panneau de reglages descendrait DERRIERE
-     l'ecran ouvert avec une valeur plus basse. */
+  top: 4px;
+  /* AU-DESSUS des ecrans pleins (`.rig-proc`, z-index 88) et de la toile du fond. */
   z-index: 90;
-  background: color-mix(in srgb, var(--rig-fond) 93%, var(--rig-texte));
+  background: transparent;
 }
 /* La roue « Parametres » (11/12/2026) : premiere du bloc de la fenetre (BoutonsFenetre.tsx, au bout de
    la ligne de Jarvitel depuis le 14/12/2026, rig-jarvitel.css), donc apres sa marge de
@@ -3222,73 +3221,57 @@
 .rig-activite__texte b { color: var(--rig-texte); }
 .rig-activite__quand { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); white-space: nowrap; }
 
-/* ============ ONGLETS DE VUES (dans la barre du haut) ============
-   Un onglet par vue ouverte, comme dans Brave : ils vivent DANS la barre
-   de titre (19/11/2026), qui garde donc sa hauteur -- --rig-bandeau-h ne
-   bouge plus quand un onglet s'ouvre. Distincts de .rig-onglet, qui sert
-   aux onglets INTERNES d une procedure. */
+/* ============ ONGLETS DE VUES — « 3 · Galets Libres sur Marbre » (/draft conv-2724) ============
+   Chaque vue ouverte est un galet de cristal autonome pose directement sur le fond
+   vivant : on le saisit naturellement pour le reordonner ou l'arracher sur un autre ecran.
+   Distincts de .rig-onglet, qui sert aux onglets INTERNES d une procedure. */
 .rig-vonglets {
-  display: flex; align-items: flex-end; gap: 0;
-  align-self: stretch; flex: 0 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 6px;
+  align-self: center; flex: 0 1 auto; min-width: 0;
 }
 /* Comme un navigateur, les onglets RETRECISSENT quand la barre se remplit
    au lieu de defiler. Largeur en `width` et non en flex-basis : la barre
-   d'onglets se dimensionne sur la largeur de ses onglets, qui ignore la
-   flex-basis -- avec `flex: 0 1 220px`, chaque onglet tombait a la largeur
-   de son titre et le coupait (capture du 19/11/2026). */
+   d'onglets se dimensionne sur la largeur de ses onglets. */
 .rig-vonglet {
   position: relative;
   display: flex; align-items: center; gap: 6px;
-  width: 220px; flex: 0 1 auto; min-width: 0; height: 28px;
-  padding: 0 4px 0 12px; box-sizing: border-box; overflow: hidden;
-  border: 1px solid transparent; border-bottom: none;
-  border-radius: 8px 8px 0 0;
-  background: transparent; color: var(--rig-texte-2);
+  width: 210px; flex: 0 1 auto; min-width: 0; height: 30px;
+  padding: 0 6px 0 11px; box-sizing: border-box; overflow: hidden;
+  border: 0;
+  border-radius: 15px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 66%, transparent), color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 52%, transparent));
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec, rgba(255, 255, 255, .45)), inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 24%, var(--rig-bord)), 0 4px 11px var(--rig-verre-ombre, rgba(20, 24, 35, .12));
+  color: var(--rig-texte-2);
   font-size: var(--rig-fs-dense); cursor: pointer;
   user-select: none; touch-action: none; white-space: nowrap;
+  transition: background .14s ease, box-shadow .14s ease, color .14s ease;
 }
-.rig-vonglet:hover { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-fond) 55%, transparent); }
-/* Filet entre deux onglets inactifs, efface autour de l'onglet actif. */
-.rig-vonglet:not(.rig-vonglet--actif) + .rig-vonglet:not(.rig-vonglet--actif)::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 1px;
-  background: var(--rig-bord);
+.rig-vonglet:hover {
+  color: var(--rig-texte);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 86%, transparent), color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 74%, transparent));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec, rgba(255, 255, 255, .6)), inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 52%, var(--rig-bord)), 0 5px 14px var(--rig-verre-ombre, rgba(20, 24, 35, .16));
 }
-/* L'onglet actif a le fond de la page et descend d'1 px sur la bordure de
-   la barre : il ne fait qu'un avec l'ecran ouvert dessous. « Onglet fondu »
-   (19/11/2026) : un lisere d'accent plat en haut, qui suit l'arrondi, et deux
-   conges inverses a son pied qui le font couler dans l'ecran. */
+/* L'onglet actif brille en galet nacre lumineux cercle d'or (1,5 px) avec aura douce. */
 .rig-vonglet--actif,
 .rig-vonglet--actif:hover {
-  background: var(--rig-fond);
-  border-color: var(--rig-bord);
-  border-top: 2px solid var(--rig-or);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 95%, transparent), color-mix(in srgb, var(--rig-or-clair) 24%, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 92%, transparent)));
+  box-shadow: inset 0 1px 0 var(--rig-verre-spec, rgba(255, 255, 255, .75)), inset 0 0 0 1.5px var(--rig-or), 0 5px 16px color-mix(in srgb, var(--rig-or) 30%, transparent);
   color: var(--rig-texte);
-  margin-bottom: -1px; height: 29px;
-  /* Les conges debordent de 8 px de chaque cote : l'onglet ouvert ne coupe
-     donc plus ce qui depasse ; z-index pour passer au-dessus de ses voisins. */
-  overflow: visible; z-index: 1;
+  height: 30px;
+  z-index: 1;
 }
 /* Un onglet de vue ouvert garde la place de sa pastille et de sa croix. Pas
-   la maison (40 px, une icone seule), qui est aussi un .rig-vonglet--actif. */
+   la maison (38 px, une icone seule), qui est aussi un .rig-vonglet--actif. */
 .rig-vonglets > .rig-vonglet--actif { min-width: 72px; }
-/* Un conge = un carre de 9 px a cote du pied de l'onglet, rempli du fond de
-   la page HORS d'un quart de cercle centre sur son coin haut exterieur. Le
-   carre recouvre la colonne du bord de l'onglet : la bordure verticale
-   s'arrete ou l'arc commence, et l'arc (anneau de 8 a 9 px, couleur du bord)
-   rejoint le filet bas de la barre. */
-.rig-vonglet--actif::before,
-.rig-vonglet--actif::after {
-  content: ''; position: absolute; bottom: 0; width: 9px; height: 9px;
-  pointer-events: none;
-  --conge: transparent 7.6px, var(--rig-bord) 8px, var(--rig-bord) 8.6px, var(--rig-fond) 9px;
-}
-.rig-vonglet--actif::before { left: -9px;  background: radial-gradient(circle at 0 0, var(--conge)); }
-.rig-vonglet--actif::after  { right: -9px; background: radial-gradient(circle at 100% 0, var(--conge)); }
 .rig-vonglet--sorti { color: var(--rig-texte-3); opacity: .7; font-style: italic; }
 .rig-vonglet--glisse { opacity: .95; }
 /* Pendant le glisser l onglet suit le pointeur (transform pose par le JS) :
    il passe au-dessus des autres et ne s anime pas, sinon il trainerait. */
-.rig-vonglet--suit { position: relative; z-index: 2; transition: none; box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: grabbing; }
+.rig-vonglet--suit {
+  position: relative; z-index: 2; transition: none; cursor: grabbing;
+  box-shadow: inset 0 0 0 1.5px var(--rig-or), 0 10px 24px rgba(0, 0, 0, .28);
+}
 .rig-vonglet__titre {
   flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   font-family: "Segoe UI Variable Text", var(--rig-font);
@@ -3317,37 +3300,22 @@
 .rig-vonglet__fermer:hover { background: color-mix(in srgb, var(--rig-texte) 12%, transparent); color: var(--rig-texte); }
 /* 14 px a un trait de 2/24 : 1,2 px a l'ecran, un peu plus fin que le « + »
    (15 px a 1,5/16, 1,4 px), de sa couleur (--rig-texte-2). Branches de 7 px.
-   Dessin « Fine », choisi par l'utilisateur parmi cinq le 19/11/2026 ; a 12 px
-   et 1,9/16 (essai du meme jour), les branches etaient trop courtes pour leur
-   trait et le centre faisait une tache (« moche »). */
+   Dessin « Fine », choisi par l'utilisateur parmi cinq le 19/11/2026. */
 .rig-vonglet__fermer svg { width: 14px; height: 14px; display: block; }
-/* La maison, premier onglet (retour a l'accueil) : une icone seule, etroite.
-   Elle est HORS de .rig-vonglets : collee au bas de la barre comme les
-   onglets, et le filet qui la separe du premier onglet est pose ici. */
+/* La maison, premier galet (retour a l'accueil) : une icone seule, etroite. */
 .rig-vonglet--maison {
-  width: 40px; flex: none; align-self: flex-end;
+  width: 38px; flex: none; align-self: center;
   padding: 0; justify-content: center; font: inherit;
 }
 .rig-vonglet--maison svg { width: 15px; height: 15px; display: block; }
-.rig-vonglet--maison:not(.rig-vonglet--actif) + .rig-vonglets > .rig-vonglet:first-child:not(.rig-vonglet--actif)::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 1px;
-  background: var(--rig-bord);
-}
-/* LE « + », dernier onglet (19/11/2026) : la forme d'un onglet inactif, comme
-   la maison -- colle au bas de la barre, coins hauts arrondis, fond d'onglet
-   au survol -- et non plus un rond centre dans la barre (« doit ressembler a
-   un onglet »). Le filet qui le separe du dernier onglet s'efface quand cet
-   onglet est l'onglet ouvert. Sans onglet, la regle des voisins
-   (.rig-vonglet + .rig-vonglet) pose le filet entre la maison et lui. */
+/* LE « + », dernier galet : il ouvre l'accueil sans fermer les onglets. */
 .rig-vonglet--plus {
-  width: 40px; flex: none; align-self: flex-end;
+  width: 32px; flex: none; align-self: center;
   padding: 0; justify-content: center; font: inherit;
+  border-radius: 14px;
+  color: var(--rig-accent);
 }
 .rig-vonglet--plus svg { width: 15px; height: 15px; display: block; }
-.rig-vonglets:has(> .rig-vonglet:last-child:not(.rig-vonglet--actif)) + .rig-vonglet--plus::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 1px;
-  background: var(--rig-bord);
-}
 .rig-vonglet--plus:focus-visible { outline: 2px solid var(--rig-focus, var(--rig-or)); outline-offset: -2px; }
 
 /* ---------- Parcours guide « requis d'abord » ----------------------
