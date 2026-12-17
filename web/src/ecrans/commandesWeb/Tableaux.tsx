@@ -12,7 +12,7 @@
 // de l'ecran : EcranCommandesWeb.tsx). Briques et couleurs de la charte des listes
 // (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
 
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { CartesChiffrees, VuesListe, type Teinte } from '../../composants/ListeModerne'
 import type { Geste } from '../../session'
 
@@ -154,6 +154,10 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
 /** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison. */
 export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; lignes: LigneCw[]; compact: boolean; geste: Geste }) {
   const colonnes = Colonnes[tableau] ?? Colonnes.ATraiter!
+  // La commande ouverte reste visible dans la liste : « Suivant », ou l'enchainement apres une decision, avance sans clic sur sa ligne.
+  const ouverte = lignes.find((l) => l.active)?.id
+  const ligneOuverte = useRef<HTMLTableRowElement>(null)
+  useEffect(() => { ligneOuverte.current?.scrollIntoView?.({ block: 'nearest' }) }, [ouverte])
   return (
     <div className="rig-table-cadre rig-tcw__tableau">
       <table className="rig-table rig-lm-table" aria-label="Commandes">
@@ -163,6 +167,7 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
         <tbody>
           {lignes.map((l) => (
             <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
+                ref={l.active ? ligneOuverte : undefined}
                 onClick={() => geste('Choisir', l.id)}>
               {compact ? (
                 <td className="rig-tcw__compact">

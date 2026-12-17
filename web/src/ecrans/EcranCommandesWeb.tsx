@@ -589,10 +589,29 @@ function Marche({ e, children }: { e: EtapeCw; children: ReactNode }) {
   )
 }
 
+/** La commande sous celle qui est ouverte, dans l'ordre du tableau montre ; la premiere quand la commande ouverte n'y est plus (la
+ *  recherche l'a filtree) ; null a la derniere. */
+function commandeSuivante(lignes: LigneCw[]): LigneCw | null {
+  return lignes[lignes.findIndex((l) => l.active) + 1] ?? null
+}
+
+/** « Suivant », en bas a droite du detail (demande du 17/12/2026) : ouvre la commande suivante sans rien decider de celle-ci, comme un
+ *  clic sur sa ligne -- y compris la liste repliee. */
+function Suivant({ suivante, geste }: { suivante: LigneCw | null; geste: Geste }) {
+  return (
+    <button className="rig-bouton rig-tcw__bouton rig-tcw__suivant" disabled={suivante === null}
+            title={suivante === null ? 'Dernière commande de la liste' : `Commande suivante : ${suivante.nom}`}
+            onClick={() => { if (suivante) geste('Choisir', suivante.id) }}>
+      Suivant
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+    </button>
+  )
+}
+
 /** `sortant` : la commande vient d'etre fermee ; le panneau reste le temps de la
  *  bascule, INERTE (ni clic ni focus : la session ne la connait plus) et cache aux
  *  lecteurs d'ecran, pendant que la CSS le fait ressortir. */
-function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; sortant?: boolean }) {
+function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivante: LigneCw | null; geste: Geste; sortant?: boolean }) {
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
   const pied = p.pied
   const [dossier, choix, edition] = p.etapes
@@ -756,7 +775,12 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
         )}
       </div>
 
-      {pied && (
+      {!pied ? (
+        // Rien a decider (commande traitee, ou saisie en cours) : le pied ne garde que « Suivant ».
+        <footer className="rig-tcw__pied">
+          <div className="rig-tcw__pied-ligne"><Suivant suivante={suivante} geste={geste} /></div>
+        </footer>
+      ) : (
         <footer className="rig-tcw__pied">
           {pied.bande && (
             <div className={`rig-tcw__bande ${pied.bande.rejet ? 'rig-tcw__bande--rejet' : 'rig-tcw__bande--attente'}`}>
@@ -790,6 +814,7 @@ function Panneau({ p, geste, sortant = false }: { p: PanneauCw; geste: Geste; so
               <button className="rig-bouton rig-bouton--fort rig-tcw__valider" disabled={pied.blocage !== null}
                       {...(pied.blocage !== null ? { title: pied.blocage } : {})} onClick={() => geste('Decider', 'Valider')}>{p.guichet ? p.guichet.valider : <>Valider</>}<b className="rig-tcw__valider-compte">{pied.avancement}</b></button>
             </div>
+            <Suivant suivante={suivante} geste={geste} />
           </div>
           {pied.blocage !== null && <div className="rig-tcw__blocage">{pied.blocage}</div>}
         </footer>
@@ -928,6 +953,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   // l'autre, sans passer par la session.
   const liste = useRef<HTMLElement>(null)
   const [largeurListe, poserLargeurListe] = useState<number | null>(null)
+  // La liste REPLIEE en un rail a gauche de la commande ouverte (demande du 17/12/2026) : meme sorte de reglage que sa largeur.
+  const [listeRepliee, poserListeRepliee] = useState(false)
   const visible = useContext(EcranVisible)
 
   // Ouvert depuis une affaire : des que la session repond, ses commandes sont
@@ -982,6 +1009,10 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     // Entree, F5 ou F7 dans un critere lance la recherche (plan/clavier.ts : les touches de l'ancien RIG).
     if (toucheDeRecherche(e)) rechercher()
   }
+
+  const suivante = commandeSuivante(vue.lignes)
+  // Le rail n'existe qu'a cote d'une commande ouverte : sans elle, la liste EST l'ecran.
+  const enRail = listeRepliee && vue.panneau !== null
 
   return (
     <div className="rig-tcw">
@@ -1078,16 +1109,32 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
           en colonne (nom et marches faites) au lieu d'etre recouverte. La poignee
           entre les deux regle la largeur de la liste (--tcw-liste). L'ouverture et
           la fermeture sont une BASCULE animee (--bascule, --tcw-duree). */}
-      <div className={['rig-tcw__scene', vue.panneau && 'rig-tcw__scene--ouverte', bascule && 'rig-tcw__scene--bascule']
+      <div className={['rig-tcw__scene', vue.panneau && 'rig-tcw__scene--ouverte', bascule && 'rig-tcw__scene--bascule',
+                       listeRepliee && 'rig-tcw__scene--repliee']
                         .filter(Boolean).join(' ')}
            style={{ '--tcw-duree': `${DureeBascule}ms`,
                     ...(largeurListe === null ? {} : { '--tcw-liste': `${largeurListe}px` }) } as CSSProperties}>
         <section className="rig-tcw__liste" aria-label="Commandes" ref={liste}>
+          {enRail ? (
+            // Le rail de l'arbre du dossier (plan/Visionneuse.tsx) : tout entier bouton pour rouvrir, il garde le nombre de commandes.
+            <button type="button" className="rig-suivi__rouvrir" title="Rouvrir la liste des commandes"
+                    aria-label="Rouvrir la liste des commandes" onClick={() => poserListeRepliee(false)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              <span className="rig-suivi__rouvrir-libelle">Commandes</span>
+              <b className="rig-suivi__nombre">{vue.lignes.length}</b>
+            </button>
+          ) : <>
           {vue.statistiques && vue.panneau === null && <Statistiques s={vue.statistiques} />}
           <div className="rig-tcw__liste-entete">
             {/* Au-dela du plafond de la lecture, l'ecran le dit : combien sont montrees, sur combien, et que la recherche atteint les autres. */}
             <span className="rig-tcw__espace rig-tcw__discret" role={vue.plafond ? 'note' : undefined}>{vue.plafond}</span>
             <button className="rig-bouton rig-tcw__bouton rig-tcw__nouvelle" onClick={() => geste('NouvelleCommande')}>+&nbsp;&nbsp;Nouvelle commande saisie au guichet</button>
+            {vue.panneau && (
+              <button type="button" className="rig-arbre__replier" title="Replier la liste des commandes"
+                      aria-label="Replier la liste des commandes" onClick={() => poserListeRepliee(true)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+              </button>
+            )}
           </div>
 
           {vue.lignes.length === 0 ? (
@@ -1095,12 +1142,13 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
           ) : (
             <Tableau tableau={vue.tableau} lignes={vue.lignes} compact={vue.panneau !== null} geste={geste} />
           )}
+          </>}
         </section>
 
         {/* resteMin : a 420 px, les trois decisions du pied (Rejeter…, Mettre en
             attente…, Valider) tiennent encore sur une ligne ; le reste du panneau
             passe a la ligne (vu sur capture, bureau cache, 19/11/2026). */}
-        {vue.panneau && (
+        {vue.panneau && !enRail && (
           <PoigneeColonne className="rig-tcw__poignee" libelle="Largeur de la liste des commandes"
                           colonne={liste} min={210} resteMin={420} changer={poserLargeurListe} />
         )}
@@ -1109,8 +1157,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
             nouveau et repart en haut de son defilement. Une commande qui vient
             d'etre fermee garde le sien (meme key : rien ne se remonte) le temps
             de ressortir. */}
-        {vue.panneau ? <Panneau key={vue.panneau.id} p={vue.panneau} geste={geste} />
-          : sortant && <Panneau key={sortant.id} p={sortant} geste={geste} sortant />}
+        {vue.panneau ? <Panneau key={vue.panneau.id} p={vue.panneau} suivante={suivante} geste={geste} />
+          : sortant && <Panneau key={sortant.id} p={sortant} suivante={suivante} geste={geste} sortant />}
       </div>
 
       {vue.coordonnees && <Coordonnees d={vue.coordonnees} geste={geste} />}

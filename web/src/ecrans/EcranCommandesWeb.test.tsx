@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type VueCommandesWeb } from './EcranCommandesWeb'
@@ -326,6 +328,107 @@ describe('EcranCommandesWeb', () => {
     fireEvent.doubleClick(poignee)
     expect(scene.style.getPropertyValue('--tcw-liste')).toBe('')
     expect(gestes).toEqual([])
+  })
+
+  it('« Suivant », en bas a droite du detail, ouvre la commande sous celle qui est ouverte ; a la derniere, il s\'eteint', async () => {
+    const ouvrir = (v: VueCommandesWeb, id: unknown) => {
+      v.lignes.forEach((l) => { l.active = l.id === id })
+      const l = v.lignes.find((x) => x.id === id)!
+      v.panneau = { ...panneau(), id: l.id, nom: l.nom }
+      return v
+    }
+    const { gestes } = session(ouvrir(vueDeBase(), 3), (v, geste, valeur) => geste === 'Choisir' ? ouvrir(v, valeur) : v)
+    const { container } = render(<EcranCommandesWeb />)
+    const suivant = await screen.findByRole<HTMLButtonElement>('button', { name: 'Suivant' })
+    // Le bout droit du pied, apres les decisions : il avance sans rien decider.
+    expect(container.querySelector('.rig-tcw__pied-ligne')!.lastElementChild).toBe(suivant)
+    expect(suivant.disabled).toBe(false)
+    expect(suivant.title).toBe('Commande suivante : SCI DU PARC')
+    fireEvent.click(suivant)
+    await waitFor(() => expect(container.querySelector('.rig-tcw__titre')!.textContent).toBe('SCI DU PARC'))
+    expect(gestes).toEqual([['Choisir', 7]])
+    const dernier = screen.getByRole<HTMLButtonElement>('button', { name: 'Suivant' })
+    expect(dernier.disabled).toBe(true)
+    expect(dernier.title).toBe('Dernière commande de la liste')
+  })
+
+  it('« Suivant » : une commande deja traitee, sans decision, le garde en pied ; hors de la liste filtree, il ouvre la premiere', async () => {
+    const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), certificats: null, pied: null, etapes: [],
+      traitee: { rejetee: true, motif: 'doublon', reference: 'D26', envoyes: [] } } })
+    const { container } = render(<EcranCommandesWeb />)
+    const suivant = await screen.findByRole('button', { name: 'Suivant' })
+    expect(suivant.closest('.rig-tcw__pied')).not.toBeNull()
+    expect(container.querySelector('.rig-tcw__decisions')).toBeNull()
+    fireEvent.click(suivant)
+    await waitFor(() => expect(gestes).toEqual([['Choisir', 3]]))
+  })
+
+  it('la liste de gauche se replie en un rail, qui la rouvre ; elle reste repliee d\'une commande a l\'autre, sans geste de session', async () => {
+    const { gestes } = session({ ...vueDeBase(), panneau: panneau() }, (v, geste, valeur) => {
+      if (geste === 'Choisir') v.panneau = { ...panneau(), id: valeur as number }
+      if (geste === 'FermerPanneau') v.panneau = null
+      return v
+    })
+    const { container } = render(<EcranCommandesWeb />)
+    const scene = () => container.querySelector('.rig-tcw__scene')!
+    fireEvent.click(await screen.findByRole('button', { name: 'Replier la liste des commandes' }))
+    expect(scene().classList.contains('rig-tcw__scene--repliee')).toBe(true)
+    expect(container.querySelector('.rig-tcw__liste table')).toBeNull()
+    expect(screen.queryByRole('separator')).toBeNull()
+    const rail = screen.getByRole('button', { name: 'Rouvrir la liste des commandes' })
+    expect(rail.textContent).toBe('Commandes2')
+    expect(gestes).toEqual([])
+
+    // « Suivant » avance, la liste reste repliee.
+    fireEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    await waitFor(() => expect(gestes).toEqual([['Choisir', 3]]))
+    expect(screen.getByRole('button', { name: 'Rouvrir la liste des commandes' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rouvrir la liste des commandes' }))
+    expect(scene().classList.contains('rig-tcw__scene--repliee')).toBe(false)
+    expect(container.querySelectorAll('.rig-tcw__liste tbody tr')).toHaveLength(2)
+    expect(screen.getByRole('separator', { name: 'Largeur de la liste des commandes' })).toBeTruthy()
+
+    // Repliee puis commande fermee : la liste est tout l'ecran, elle se montre entiere, sans bouton de repli.
+    fireEvent.click(screen.getByRole('button', { name: 'Replier la liste des commandes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(container.querySelectorAll('.rig-tcw__liste thead th')).toHaveLength(5))
+    expect(screen.queryByRole('button', { name: /la liste des commandes$/ })).toBeNull()
+  })
+
+  it('la croix « Fermer » reste a droite de l\'en-tete : l\'espace qui l\'y pousse n\'est retire que dans l\'en-tete de la liste', async () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+    document.head.appendChild(style)
+    try {
+      session({ ...vueDeBase(), panneau: panneau() })
+      const { container } = render(<EcranCommandesWeb />)
+      const croix = await screen.findByRole('button', { name: 'Fermer' })
+      const espace = croix.previousElementSibling!
+      expect(espace.className).toBe('rig-tcw__espace')
+      expect(getComputedStyle(espace).display).not.toBe('none')
+      expect(getComputedStyle(espace).flexGrow).toBe('1')
+      expect(getComputedStyle(container.querySelector('.rig-tcw__liste-entete > .rig-tcw__espace')!).display).toBe('none')
+    } finally { style.remove() }
+  })
+
+  it('la ligne de la commande ouverte reste visible dans la liste quand « Suivant » avance', async () => {
+    const original = Element.prototype.scrollIntoView
+    const montrees: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) { montrees.push(this.querySelector('.rig-lm-identite__nom')!.textContent!) }
+    try {
+      const depart = vueDeBase()
+      depart.lignes[0]!.active = true
+      session({ ...depart, panneau: { ...panneau(), id: 3 } }, (v, geste) => {
+        if (geste === 'Choisir') { v.lignes[0]!.active = false; v.lignes[1]!.active = true; v.panneau = panneau() }
+        return v
+      })
+      render(<EcranCommandesWeb />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Suivant' }))
+      await waitFor(() => expect(montrees).toEqual(['TRANSNORD SA', 'SCI DU PARC']))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it('sans commande ouverte, pas de poignee : la liste occupe toute la largeur', async () => {

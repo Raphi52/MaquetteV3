@@ -1187,7 +1187,7 @@ public sealed partial class SessionCommandesWeb
 
         return new PanneauCw(c.Id, TraitementCommandes.Titre(c), Rang(c), TraitementCommandes.Libelle(c.Famille),
             c.Etat != EtatCommande.ATraiter ? new EtatCw(TraitementCommandes.IconeEtat(c.Etat), TraitementCommandes.Libelle(c.Etat)) : null,
-            Tiret(c.Denomination), TraitementCommandes.LigneReference(c), vueEnveloppe, saisie, donnees, traitee,
+            Tiret(DebiteurDe(c)), TraitementCommandes.LigneReference(c), vueEnveloppe, saisie, donnees, traitee,
             enCours && c.Etat == EtatCommande.EnAttente && c.Motif.Length > 0 ? c.Motif : null,
             rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie, VueGuichet(c),
             c.Etat == EtatCommande.ATraiter ? RaisonDe(c).Texte : null, c.Etat == EtatCommande.ATraiter ? ConsigneDe(c) : null);

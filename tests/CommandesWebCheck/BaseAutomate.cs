@@ -489,6 +489,12 @@ internal static class BancAutomate
                    && validees.Lignes.SingleOrDefault(l => l.Id == 3190409)?.Nom == "NOM RECU BANC",
                 $"accueil : « Validée », le debiteur d'une commande recue sans nom est le dossier retenu, une commande nommee garde son nom "
                 + $"({string.Join(" | ", validees.Lignes.Select(l => $"{l.Id} {l.Nom}"))})");
+            // Le TITRE du detail est le nom de sa ligne (demande du 17/12/2026 : 61001-DXPCE, « MAELE » dans la liste, « — » en titre).
+            var sansNom = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Choisir", V(3190401));
+            var nommee = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Choisir", V(3190409));
+            Exiger(sansNom.Panneau?.Nom == "ALPHA AUTOMATE SARL" && nommee.Panneau?.Nom == "NOM RECU BANC",
+                $"accueil : une validee ouverte porte en titre le nom de sa ligne, recue sans nom comprise ({sansNom.Panneau?.Nom} | {nommee.Panneau?.Nom})");
+            await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "FermerPanneau", V(null));
             var manuelles = await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "ChoisirOnglet", V("Manuelles"));
             Exiger(Ids(manuelles) == "3190405", $"accueil : « Commandes manuelles » montre la saisie au guichet ({Ids(manuelles)})");
             // « Lancer l'automate » : la passe tourne sur le serveur, l'ecran dit « en cours » puis, relue par « SuivreAutomate », son bilan.
