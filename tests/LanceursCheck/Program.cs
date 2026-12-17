@@ -52,6 +52,24 @@ if (codeAbsent != 0)
         $"« {string.Join(" / ", sortie.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4))} »");
 }
 
+// 5. verifier-copie.ps1 (conv-2689, 17/12/2026) refuse l'agent de l'utilisateur AVANT de rien compiler ni lancer : ses onglets et
+// sa grille suivraient. Un donnees-dev.json et un Autowin postiches : ni Docker, ni bureau cache.
+var poste = Path.Combine(Path.GetTempPath(), "rigv3-banc-verifier-" + Guid.NewGuid().ToString("N")[..8]);
+try
+{
+    Directory.CreateDirectory(Path.Combine(poste, "RigV3"));
+    Directory.CreateDirectory(Path.Combine(poste, "scripts"));
+    File.WriteAllText(Path.Combine(poste, "RigV3", "donnees-dev.json"), "{\"compte\":\"AGENT.DU.POSTE\"}");
+    File.WriteAllText(Path.Combine(poste, "scripts", "hdesk-lancer.ps1"), "throw 'lance'");
+    foreach (var (options, attendu) in new[] { (Array.Empty<string>(), "Passer -Compte"), (["-Compte", "agent.du.poste"], "est l'agent de l'utilisateur") })
+    {
+        var (code, sortie) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(racine, "verifier-copie.ps1"),
+            "-Fil", "banc-lanceurs", "-Autowin", poste, .. options], TimeSpan.FromSeconds(60), new() { ["LOCALAPPDATA"] = poste });
+        Exiger(code == 1 && sortie.Contains(attendu) && !sortie.Contains("lance'"), $"verifier-copie.ps1 {string.Join(' ', options)} : code {code}, « {sortie.Split('\n')[0].Trim()} »");
+    }
+}
+finally { Directory.Delete(poste, recursive: true); }
+
 // 4. Le serveur de dev suit le code (2026-11-25, conv-2155). Les deux fonctions sont lues DANS donnees-dev.ps1 (arbre
 // syntaxique de PowerShell, rien d'autre du script ne tourne : ni Docker, ni le serveur partage du port 5080), puis
 // jouees sur un depot git jetable dont chaque commit ne touche qu'un dossier.

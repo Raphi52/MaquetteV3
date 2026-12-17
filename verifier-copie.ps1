@@ -1,0 +1,83 @@
+# VOIR UNE COPIE DE TRAVAIL dans la vraie application, sur les donnees de developpement, en UNE commande (conv-2689,
+# 17/12/2026) : le serveur de CETTE copie (sa route neuve y est, le serveur partage du port 5080 ne l'a pas encore),
+# l'application de cette copie, et le bureau cache d'Autowin.
+#
+#   .\verifier-copie.ps1 -Compte arthur.lepley                  compile, demarre le serveur et l'application
+#   .\verifier-copie.ps1 -Compte arthur.lepley -Capture a.png   ... et photographie la fenetre
+#   .\verifier-copie.ps1 -Fermer                                referme l'application, le serveur, le dossier temporaire
+#
+# Rejoue apres une retouche, il referme d'abord ce qu'il avait ouvert : jamais l'ancien code a l'ecran.
+# Cliquer ensuite : <Autowin>\scripts\hdesk-act.ps1 -InstanceId <id> -X .. -Y .. ; photographier : hdesk-observe.ps1.
+#
+# Rien de l'utilisateur n'est touche : ni sa fenetre ni bin\Debug (l'application se compile dans tests\...\binverif), ni
+# ses reglages (RIGV3_ETAT = une copie), ni le serveur du port 5080 (un port libre a partir de 5101), ni ses preferences :
+# elles suivent l'AGENT sur le serveur (Pont/PreferencesServeur.cs), donc -Compte refuse le sien. Les comptes :
+# GET /socle/3801/comptes, en-tete X-RigV3-Compte.
+
+[CmdletBinding()]
+param(
+    [string]$Compte = '',
+    [string]$Capture = '',
+    [switch]$Fermer,
+    # Le bureau cache : « chat-<fil> », le nom que les consignes d'Autowin donnent a ce fil.
+    [string]$Fil = $(if ($env:AUTOWIN_FIL_DU_CHAT) { $env:AUTOWIN_FIL_DU_CHAT } else { $env:AUTOWIN_CONVERSATION_ID }),
+    [string]$Id = $(if ($Fil) { "chat-$Fil" } else { '' }),
+    [string]$Autowin = $(if ($env:AUTOWIN_OS_WORKSPACE) { $env:AUTOWIN_OS_WORKSPACE } else { 'D:\AutoWinOS' })
+)
+
+$ErrorActionPreference = 'Stop'
+if ($Id -notmatch '^[a-zA-Z0-9_-]+$' -or -not $Fil) { throw 'Passer -Fil <conv-NNN> : aucun fil Autowin dans l''environnement.' }
+$scripts = Join-Path $Autowin 'scripts'
+if (-not (Test-Path (Join-Path $scripts 'hdesk-lancer.ps1'))) { throw "Autowin introuvable dans $Autowin : passer -Autowin <dossier>." }
+$temp = Join-Path $env:TEMP "rigv3-verif-$Id"
+$note = Join-Path $temp 'port.txt'
+
+function Close-Verification {
+    if (Test-Path (Join-Path $env:LOCALAPPDATA "autowin-hdesk\$Id.json")) {
+        # Deux passages : un processus WebView2 met parfois quelques secondes a mourir apres son arret (code 6, mesure le 17/12/2026).
+        foreach ($essai in 1, 2) {
+            & powershell -NoProfile -File (Join-Path $scripts 'hdesk-fermer.ps1') -Id $Id -Conversation $Fil | Out-Null
+            if ($LASTEXITCODE -eq 0) { break }
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Le bureau cache $Id ne s'est pas referme (code $LASTEXITCODE)." }
+    }
+    if (Test-Path $note) { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Arreter -Port ([int](Get-Content $note)) }
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+}
+
+if ($Fermer) { Close-Verification; Write-Host "Verification $Id refermee."; return }
+
+# L'agent d'abord : rien n'est compile ni lance pour un compte refuse.
+$donnees = Join-Path $env:LOCALAPPDATA 'RigV3\donnees-dev.json'
+$sien = if (Test-Path $donnees) { (Get-Content $donnees -Raw | ConvertFrom-Json).compte } else { '' }
+if (-not $Compte) { throw "Passer -Compte <compte Windows de la copie> (pas $sien : c'est l'agent de l'utilisateur)." }
+if ($Compte -eq $sien) { throw "$Compte est l'agent de l'utilisateur : ses onglets et sa grille suivraient. Passer un autre -Compte." }
+
+Close-Verification
+New-Item -ItemType Directory -Force $temp | Out-Null
+
+# L'application : le banc la reference, OutputPath l'envoie hors de bin\ (meme geste que tests.ps1).
+$sortie = Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\binverif\Debug\net10.0-windows\'
+& dotnet build (Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\NouvelAccueilCheck.csproj') --nologo -v:q "-p:OutputPath=$sortie" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "L'application ne compile pas (lignes au-dessus)." }
+
+# Le serveur de la copie. La note d'abord : un demarrage rate se referme quand meme par -Fermer.
+$pris = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
+$port = 5101..5199 | Where-Object { $_ -notin $pris } | Select-Object -First 1
+Set-Content $note $port
+& (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Port $port
+
+$reglages = Join-Path $env:APPDATA 'RigV3\accueil.json'
+$env:RIGV3_ETAT = Join-Path $temp 'accueil.json'
+if (Test-Path $reglages) { Copy-Item $reglages $env:RIGV3_ETAT }
+$env:RIGV3_COMPTE = $Compte
+Remove-Item Env:RIGV3_VITE -ErrorAction SilentlyContinue   # la page construite avec cette copie, pas celle d'un dev.ps1 ouvert
+& powershell -NoProfile -File (Join-Path $scripts 'hdesk-lancer.ps1') -Id $Id -Executable (Join-Path $sortie 'RigV3Desktop.exe') `
+    -Conversation $Fil -AttenteSecondes 60 -Travail "RIG V3 : verifier une copie de travail (agent $Compte)"
+if ($LASTEXITCODE -ne 0) { throw "L'application ne s'est pas ouverte dans $Id (code $LASTEXITCODE : 3 aucune fenetre, 4 arretee)." }
+if ($Capture) {
+    Start-Sleep -Seconds 8   # la page, puis ses lectures au serveur
+    & powershell -NoProfile -File (Join-Path $scripts 'hdesk-observe.ps1') -InstanceId $Id -Output ([IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $Capture)))
+    if ($LASTEXITCODE -ne 0) { throw "La capture a echoue (code $LASTEXITCODE)." }
+}
+Write-Host "Serveur http://127.0.0.1:$port, agent $Compte, bureau $Id. Refermer : .\verifier-copie.ps1 -Fermer"
