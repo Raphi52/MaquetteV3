@@ -60,14 +60,77 @@ const poser = (e: HTMLElement, nom: string, valeur: string | undefined) => {
   if (valeur === undefined) e.removeAttribute(`data-${nom}`)
   else if (e.getAttribute(`data-${nom}`) !== valeur) e.setAttribute(`data-${nom}`, valeur)
 }
+const estInjecte = (e: Element) => e.matches('.rig-filtre-tout, .rig-filtre-colonne-cherche')
 const bascules = (colonne: Element) => [...colonne.querySelectorAll<HTMLButtonElement>(':scope > .rig-bascule')]
+const basculesVisibles = (colonne: Element) => bascules(colonne).filter((b) => !b.hidden && !b.disabled)
+
+/** A partir de quatre choix, une colonne a bascules recoit un champ de filtre local. */
+const SEUIL_FILTRE_COLONNE = 4
+
+interface ColonneValeurs {
+  bloc: HTMLElement
+  titre: string
+  total: number
+  visibles: number
+  actifs: number
+}
+
+function estBlocValeurs(bloc: HTMLElement): { titre: HTMLElement; bascules: HTMLButtonElement[] } | null {
+  const lesBascules = bascules(bloc)
+  const titre = bloc.querySelector<HTMLElement>(':scope > .rig-kicker')
+  const injectes = [...bloc.children].filter(estInjecte).length
+  const autres = bloc.childElementCount - lesBascules.length - (titre ? 1 : 0) - injectes
+  return titre && autres === 0 && lesBascules.length > 1 ? { titre, bascules: lesBascules } : null
+}
+
+/** Applique le filtre texte de chaque colonne multi-choix sur ses bascules et lit son etat courant (visibles / actives). */
+function lireColonnesValeurs(panneau: HTMLElement, filtres: ReadonlyMap<HTMLElement, string>): ColonneValeurs[] {
+  const sortie: ColonneValeurs[] = []
+  for (const bloc of panneau.querySelectorAll<HTMLElement>('.rig-criteres__bloc')) {
+    const info = estBlocValeurs(bloc)
+    if (!info) continue
+    const saisie = info.bascules.length >= SEUIL_FILTRE_COLONNE ? normaliser((filtres.get(bloc) ?? '').trim()) : ''
+    let nbVisibles = 0
+    let nbActifs = 0
+    for (const b of info.bascules) {
+      const masque = saisie !== '' && !normaliser(texteDe(b)).includes(saisie)
+      if (b.hidden !== masque) b.hidden = masque
+      if (!masque && !b.disabled) {
+        nbVisibles++
+        if (etatChamp(b) === 'true') nbActifs++
+      }
+    }
+    sortie.push({ bloc, titre: texteDe(info.titre), total: info.bascules.length, visibles: nbVisibles, actifs: nbActifs })
+  }
+  return sortie
+}
+
+const memesColonnesValeurs = (a: readonly ColonneValeurs[], b: readonly ColonneValeurs[]) => a.length === b.length && a.every((x, i) => {
+  const y = b[i]!
+  return x.bloc === y.bloc && x.titre === y.titre && x.total === y.total && x.visibles === y.visibles && x.actifs === y.actifs
+})
+
+/** Coche toutes les bascules visibles d'une colonne, ou les decoche toutes si elles sont deja toutes actives. */
+function basculerColonne(bloc: HTMLElement) {
+  const initiales = basculesVisibles(bloc)
+  if (initiales.length === 0) return
+  const cible = initiales.every((b) => etatChamp(b) === 'true') ? 'false' : 'true'
+  // Relues a chaque pas : l'ecran se redessine entre deux clics (comme suivreLeTire).
+  const nombre = bascules(bloc).length
+  for (let i = 0; i < nombre; i++) {
+    const b = bascules(bloc)[i]
+    if (b && !b.hidden && !b.disabled && etatChamp(b) !== cible) flushSync(() => b.click())
+  }
+}
 
 /** Dit a la feuille ce qu'est chaque bloc du panneau : une colonne (data-colonne), des valeurs a cocher (data-valeurs), un champ vide. Un
  *  compte est lu dans les lignes AFFICHEES : nul, il ne dit pas que la base n'a rien (50 demandes montrees sur 9 681), il ne s'ecrit pas. */
 function marquer(panneau: HTMLElement, courtes: readonly ListeCourte[], connues: ReadonlyMap<string, Facette>) {
   for (const e of panneau.querySelectorAll<HTMLElement>('label.rig-saisie-champ')) poser(e, 'colonne', courtes.some((l) => l.etiquette === e) ? '' : undefined)
   for (const bloc of panneau.querySelectorAll<HTMLElement>('.rig-criteres__bloc')) {
-    const lesBascules = bascules(bloc), titre = bloc.querySelector(':scope > .rig-kicker'), autres = bloc.childElementCount - lesBascules.length - (titre ? 1 : 0)
+    const lesBascules = bascules(bloc), titre = bloc.querySelector(':scope > .rig-kicker')
+    const injectes = [...bloc.children].filter(estInjecte).length
+    const autres = bloc.childElementCount - lesBascules.length - (titre ? 1 : 0) - injectes
     poser(bloc, 'colonne', titre || (autres === 0 && lesBascules.length > 1) ? '' : undefined)
     poser(bloc, 'sans-titre', titre ? undefined : '')
     poser(bloc, 'valeurs', titre && autres === 0 && lesBascules.length > 1 ? '' : undefined)
@@ -82,11 +145,16 @@ function marquer(panneau: HTMLElement, courtes: readonly ListeCourte[], connues:
   for (const b of panneau.querySelectorAll('button')) if (texteDe(b) === 'Effacer') poser(b, 'effacer', '')
   for (const champ of panneau.querySelectorAll<HTMLElement>('.rig-saisie-champ')) poser(champ, 'haut', champ.querySelector('table') ? '4' : champ.querySelector('textarea') ? '2' : undefined)
   for (const paire of panneau.querySelectorAll<HTMLElement>('.rig-criteres__paire')) poser(paire, 'eclatee', paire.querySelector('[data-colonne]') ? '' : undefined)
-  for (const champ of champsDuPanneau(panneau)) if (champ instanceof HTMLInputElement) poser(champ, 'vide', champ.value === '' ? '' : undefined)
+  for (const champ of champsDuPanneau(panneau)) {
+    if (champ instanceof HTMLInputElement && !champ.matches('.rig-filtre-colonne-cherche, .rig-choix-multiples__filtre')) {
+      poser(champ, 'vide', champ.value === '' ? '' : undefined)
+    }
+  }
 }
 
-const visibles = (e: Element) => [...e.children].filter((c) => !c.matches('.rig-kicker, .rig-saisie-champ__libelle, select'))
+const visibles = (e: Element) => [...e.children].filter((c) => !c.matches('.rig-kicker, .rig-saisie-champ__libelle, select, .rig-filtre-tout, .rig-filtre-colonne-cherche'))
 const places = (colonne: Element) => visibles(colonne).reduce((n, c) => n + (c.matches('.rig-criteres__paire') ? c.childElementCount : Number((c as HTMLElement).dataset.haut ?? 1)), 0)
+const enteteColonne = (colonne: HTMLElement) => (colonne.dataset.sansTitre === undefined ? 1 : 0) + (colonne.querySelector(':scope > .rig-filtre-colonne-cherche') ? 1 : 0)
 
 /**
  * Le moins de rangees qui fait tenir toutes les colonnes dans la largeur de la barre ; puis la barre prend la hauteur du panneau.
@@ -96,7 +164,7 @@ function ranger(panneau: HTMLElement, plafond: number, dernierRecours: boolean):
   const barre = panneau.parentElement?.querySelector<HTMLElement>(':scope > .rig-lm > .rig-lm-tete')
   if (!barre) return true
   poser(panneau, 'flux', undefined)
-  const toutes = [...panneau.querySelectorAll<HTMLElement>('[data-colonne]')].map((e) => ({ e, n: places(e), sans: e.dataset.sansTitre === undefined ? 1 : 0 }))
+  const toutes = [...panneau.querySelectorAll<HTMLElement>('[data-colonne]')].map((e) => ({ e, n: places(e), sans: enteteColonne(e) }))
   // Une colonne sans rien a choisir (aucun detenteur, aucun greffe) ne montre pas son titre seul.
   for (const { e, n } of toutes) poser(e, 'vacante', n === 0 ? '' : undefined)
   const colonnes = toutes.filter((c) => c.n > 0)
@@ -135,14 +203,19 @@ function suivreLeTire(panneau: HTMLElement): () => void {
   let tire: { colonne: Element; de: number; avant: string[]; pose: string; fait: boolean } | null = null
   let avaler = false
   const viser = (e: Event) => {
-    const b = (e.target as Element).closest<HTMLButtonElement>('[data-valeurs] > .rig-bascule')
-    return b && { colonne: b.parentElement!, rang: bascules(b.parentElement!).indexOf(b) }
+    const cible = e.target instanceof Element ? e.target : null
+    if (!cible || cible.closest('.rig-filtre-colonne-cherche, .rig-filtre-tout')) return null
+    const b = cible.closest<HTMLButtonElement>('[data-valeurs] > .rig-bascule:not([hidden])')
+    if (!b || b.hidden || b.disabled) return null
+    const colonne = b.parentElement!
+    const rang = basculesVisibles(colonne).indexOf(b)
+    return rang >= 0 ? { colonne, rang } : null
   }
   const debut = (e: PointerEvent) => {
     const la = e.button === 0 ? viser(e) : null
     avaler = false
     if (!la) return
-    const avant = bascules(la.colonne).map(etatChamp)
+    const avant = basculesVisibles(la.colonne).map(etatChamp)
     tire = { colonne: la.colonne, de: la.rang, avant, pose: avant[la.rang] === 'true' ? 'false' : 'true', fait: false }
     const visee = e.target as Element
     if (visee.hasPointerCapture?.(e.pointerId)) visee.releasePointerCapture(e.pointerId)
@@ -154,7 +227,7 @@ function suivreLeTire(panneau: HTMLElement): () => void {
     const [du, au] = [Math.min(la.rang, tire.de), Math.max(la.rang, tire.de)]
     // Relues a chaque pas : l'ecran se redessine entre deux clics, et une bascule peut en eteindre une autre.
     tire.avant.forEach((avant, i) => {
-      const b = bascules(tire!.colonne)[i]
+      const b = basculesVisibles(tire!.colonne)[i]
       if (b && etatChamp(b) !== (i >= du && i <= au ? tire!.pose : avant)) flushSync(() => b.click())
     })
   }
@@ -224,6 +297,8 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
   replier: () => void
 }) {
   const [courtes, setCourtes] = useState<readonly ListeCourte[]>([])
+  const [valeursMulti, setValeursMulti] = useState<readonly ColonneValeurs[]>([])
+  const [filtresColonnes, setFiltresColonnes] = useState<ReadonlyMap<HTMLElement, string>>(() => new Map())
   // Combien de listes courtes restent deroulantes, les plus larges d'abord, pour que la barre reste basse.
   const [deroulantes, setDeroulantes] = useState(0)
   const largeur = useRef(0)
@@ -232,24 +307,52 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
   const gestes = useRef({ replier, facettes })
   const [, setMesure] = useState(0)
 
+  const saisirFiltreColonne = (bloc: HTMLElement, texte: string) => {
+    setFiltresColonnes((avant) => {
+      const apres = new Map(avant)
+      if (texte === '') apres.delete(bloc)
+      else apres.set(bloc, texte)
+      return apres
+    })
+  }
+
   // A chaque rendu de l'ecran : ses listes peuvent venir de se remplir, ses valeurs de changer.
   useLayoutEffect(() => {
     gestes.current = { replier, facettes: [...colonnes.values()].flat() }
     const lues = listesCourtes(panneau, deroulantes)
-    if (!memesListes(lues, courtes)) { setCourtes(lues); return }
+    const multi = lireColonnesValeurs(panneau, filtresColonnes)
+    const majCourtes = !memesListes(lues, courtes)
+    const majMulti = !memesColonnesValeurs(multi, valeursMulti)
+    if (majCourtes || majMulti) {
+      if (majCourtes) setCourtes(lues)
+      if (majMulti) setValeursMulti(multi)
+      return
+    }
     marquer(panneau, courtes, connues)
     poser(panneau, 'poses', poses ? '' : undefined)
     if (!ranger(panneau, courtes.length === 0 ? RANGEES_MAX : RANGEES_HAUTES, courtes.length === 0)) setDeroulantes(deroulantes + 1)
   })
   useLayoutEffect(() => {
     const arreter = suivreLeTire(panneau)
-    // « Effacer » vide les filtres de l'ecran ; ceux des lignes sont dans le meme panneau, ils partent avec.
+    // « Effacer » vide les filtres de l'ecran ; ceux des lignes et la saisie de filtre des colonnes partent avec.
     const effacer = (e: Event) => {
-      if (texteDe((e.target as Element).closest('button')) === 'Effacer') for (const f of gestes.current.facettes) if (f.actif) f.basculer()
+      if (texteDe((e.target as Element).closest('button')) === 'Effacer') {
+        for (const f of gestes.current.facettes) if (f.actif) f.basculer()
+        for (const b of panneau.querySelectorAll<HTMLElement>('.rig-criteres__bloc > .rig-bascule[hidden]')) b.hidden = false
+        setFiltresColonnes((avant) => (avant.size === 0 ? avant : new Map()))
+      }
     }
     const touche = (e: globalThis.KeyboardEvent) => {
-      // Une liste de suggestions ouverte se referme d'abord.
+      // Une liste de suggestions ouverte se referme d'abord ; un champ de filtre de colonne non vide se vide d'abord.
       if (e.key !== 'Escape' || (e.target as Element).getAttribute('aria-expanded') === 'true') return
+      const cible = e.target
+      if (cible instanceof HTMLInputElement && cible.classList.contains('rig-filtre-colonne-cherche') && cible.value !== '') {
+        e.preventDefault()
+        e.stopPropagation()
+        const bloc = cible.closest<HTMLElement>('.rig-criteres__bloc')
+        if (bloc) saisirFiltreColonne(bloc, '')
+        return
+      }
       e.preventDefault()
       e.stopPropagation()
       gestes.current.replier()
@@ -269,6 +372,7 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
       observateur?.disconnect()
       panneau.removeEventListener('click', effacer)
       panneau.removeEventListener('keydown', touche)
+      for (const b of panneau.querySelectorAll<HTMLElement>('.rig-criteres__bloc > .rig-bascule[hidden]')) b.hidden = false
     }
   }, [panneau])
 
@@ -280,6 +384,25 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
           return <Valeur key={v.valeur} libelle={v.libelle} posee={posee} compte={f?.compte || undefined} teinte={f?.teinte}
                          choisir={() => ecrireChamp(panneau, l.select, posee ? l.neutre ?? departs.get(l.select) ?? l.choisie : v.valeur)} />
         }), l.etiquette, `liste-${i}`))}
+      {valeursMulti.map((col, i) => {
+        const toutActif = col.visibles > 0 && col.actifs === col.visibles
+        const libelleBouton = toutActif ? `Tout décocher (${col.titre})` : `Tout cocher (${col.titre})`
+        const saisie = filtresColonnes.get(col.bloc) ?? ''
+        return createPortal(
+          <>
+            <button type="button" className="rig-filtre-tout" aria-label={libelleBouton} title={libelleBouton}
+                    disabled={col.visibles === 0} onClick={() => { basculerColonne(col.bloc); setMesure((n) => n + 1) }}>
+              {toutActif ? 'Aucun' : 'Tout'}
+            </button>
+            {col.total >= SEUIL_FILTRE_COLONNE && (
+              <input type="text" className="rig-filtre-colonne-cherche" placeholder="Filtrer…" aria-label={`Filtrer ${col.titre}`}
+                     spellCheck={false} autoComplete="off" value={saisie} onChange={(e) => saisirFiltreColonne(col.bloc, e.target.value)} />
+            )}
+          </>,
+          col.bloc,
+          `valeurs-${i}`,
+        )
+      })}
       {[...colonnes].map(([titre, valeurs]) => createPortal(
         <div className="rig-filtres-colonne" data-colonne="" role="group" aria-label={titre}>
           <div className="rig-kicker">{titre}</div>

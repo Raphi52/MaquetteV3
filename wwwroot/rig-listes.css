@@ -266,6 +266,10 @@
     grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); margin: 0;
     font: 12px var(--rig-font); letter-spacing: normal; text-transform: none; color: var(--rig-texte-3); white-space: nowrap;
   }
+  & [data-valeurs] > .rig-kicker { justify-self: start; padding-right: 48px; }
+  & [data-valeurs] > .rig-filtre-tout { grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); justify-self: end; }
+  & [data-valeurs] > .rig-filtre-colonne-cherche { grid-row: 2; grid-column: 1 / span var(--rig-filtres-cote, 1); }
+  & [data-valeurs] > .rig-bascule[hidden] { display: none; }
   & [data-colonne] > select { display: none; }
   & [data-vacante] { display: none; }
   /* A l'etroit, sans liste a replier : les colonnes passent a la ligne au lieu de s'allonger (ColonnesFiltres.tsx, data-flux). */
@@ -348,6 +352,55 @@
 .rig-criteres [data-teinte="rouge"] { --rig-lm-teinte: var(--rig-liste-rouge); }
 .rig-criteres [data-teinte="violet"] { --rig-lm-teinte: var(--rig-liste-violet); }
 .rig-criteres [data-teinte="gris"] { --rig-lm-teinte: var(--rig-liste-gris); }
+
+/* Bouton discret « Tout / Aucun » et filtre texte d'une colonne multi-choix (ColonnesFiltres.tsx). */
+.rig-filtre-tout {
+  height: 20px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent;
+  font: 500 11px var(--rig-font); color: var(--rig-texte-3); white-space: nowrap; cursor: pointer;
+  transition: background-color .12s, color .12s;
+}
+.rig-filtre-tout:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rig-accent) 11%, transparent);
+  color: var(--rig-accent);
+}
+.rig-filtre-tout:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
+.rig-filtre-tout:disabled { opacity: .45; cursor: default; }
+
+.rig-filtre-colonne-cherche {
+  width: 100%; min-width: 120px; height: 22px; box-sizing: border-box;
+  padding: 0 6px; border: 0; border-bottom: 1px solid var(--rig-bord); border-radius: 0;
+  background: transparent; color: var(--rig-texte);
+  font: 12px var(--rig-font); outline: 0;
+}
+.rig-filtre-colonne-cherche::placeholder { color: var(--rig-texte-3); opacity: 1; }
+.rig-filtre-colonne-cherche:hover { border-color: var(--rig-texte-3); }
+.rig-filtre-colonne-cherche:focus { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
+
+/* Barre d'une liste a choix multiples hors ColonnesFiltres (BarreChoixMultiples). */
+.rig-choix-multiples {
+  display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+  margin-bottom: 6px;
+}
+.rig-choix-multiples__filtre {
+  flex: 1 1 80px; min-width: 0; height: 24px; box-sizing: border-box;
+  padding: 0 7px; border: 0; border-bottom: 1px solid var(--rig-bord); border-radius: 0;
+  background: transparent; color: var(--rig-texte);
+  font: 12px var(--rig-font); outline: 0;
+}
+.rig-choix-multiples__filtre::placeholder { color: var(--rig-texte-3); opacity: 1; }
+.rig-choix-multiples__filtre:hover { border-color: var(--rig-texte-3); }
+.rig-choix-multiples__filtre:focus { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
+.rig-choix-multiples__tout {
+  flex: none; height: 22px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent;
+  font: 500 11.5px var(--rig-font); color: var(--rig-texte-3); white-space: nowrap; cursor: pointer;
+  transition: background-color .12s, color .12s;
+}
+.rig-choix-multiples__tout:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rig-accent) 11%, transparent);
+  color: var(--rig-accent);
+}
+.rig-choix-multiples__tout:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
+.rig-choix-multiples__tout:disabled { opacity: .45; cursor: default; }
 
 /* ---------- La ligne de puces : cartes chiffrees, vues, filtres des lignes, puis les outils a droite ---------- */
 .rig-lm-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: none; padding: 9px 16px 5px; }
@@ -688,9 +741,10 @@
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-texte) 28%, transparent);
 }
 .rig-lm-case svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
-.rig-lm-case:hover { box-shadow: inset 0 0 0 1.5px var(--rig-or); }
+.rig-lm-case:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--rig-or); }
+.rig-lm-case:disabled { opacity: .35; cursor: default; }
 .rig-lm-case:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
-.rig-lm-case--cochee, .rig-lm-case--cochee:hover { background: var(--rig-or); box-shadow: none; }
+.rig-lm-case--cochee, .rig-lm-case--cochee:hover:not(:disabled) { background: var(--rig-or); box-shadow: none; }
 .rig-lm-case--cochee svg { opacity: 1; }
 /* La case NATIVE des ecrans generes prend la meme forme ronde (la coche est tracee par ::before, aux couleurs du theme). */
 .rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"] {

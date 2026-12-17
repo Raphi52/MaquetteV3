@@ -199,3 +199,134 @@ describe('les filtres des ecrans generes', () => {
     expect(titreDesGroupes(['Sans réponse', 'Réclamation'])).toBe('Groupe')
   })
 })
+
+describe('colonne multi-choix : bouton Tout / Aucun et filtre local', () => {
+  it('injecte « Tout / Aucun » en tete de chaque colonne [data-valeurs] : coche puis decoche toutes les bascules via flushSync', () => {
+    render(<Ecran enPlus={
+      <div className="rig-criteres__bloc">
+        <div className="rig-kicker">Controle</div>
+        {['Oui', 'Non'].map((c) => <button key={c} className="rig-bascule"><span>{c}</span></button>)}
+      </div>
+    } />)
+    ouvrir()
+    // Etats (4 bascules) : bouton Tout + champ de filtre.
+    const boutonEtats = screen.getByRole('button', { name: 'Tout cocher (Etats)' })
+    expect(boutonEtats.className).toBe('rig-filtre-tout')
+    expect(boutonEtats.textContent).toBe('Tout')
+    expect(screen.getByRole('textbox', { name: 'Filtrer Etats' })).toBeTruthy()
+    // Controle (2 bascules < 4) : bouton Tout seul, aucun champ de filtre.
+    expect(screen.getByRole('button', { name: 'Tout cocher (Controle)' }).textContent).toBe('Tout')
+    expect(screen.queryByRole('textbox', { name: 'Filtrer Controle' })).toBeNull()
+
+    // Clic sur « Tout » coche les 4 etats malgre la fermeture etat de l'ecran, et le bouton passe a « Aucun ».
+    fireEvent.click(boutonEtats)
+    expect(poses()).toEqual(ETATS)
+    const boutonAucun = screen.getByRole('button', { name: 'Tout décocher (Etats)' })
+    expect(boutonAucun.textContent).toBe('Aucun')
+
+    // Clic sur « Aucun » decoche les 4 etats et revient a « Tout ».
+    fireEvent.click(boutonAucun)
+    expect(poses()).toEqual([])
+    expect(screen.getByRole('button', { name: 'Tout cocher (Etats)' }).textContent).toBe('Tout')
+  })
+
+  it('filtre les bascules par [hidden] sans creer de jeton ; Tout/Aucun porte uniquement sur les bascules visibles', () => {
+    render(<Ecran />)
+    ouvrir()
+    const champ = screen.getByRole('textbox', { name: 'Filtrer Etats' }) as HTMLInputElement
+    expect(champ.className).toBe('rig-filtre-colonne-cherche')
+    expect(champ.placeholder).toBe('Filtrer…')
+
+    // Cocher « Refus » avant de filtrer : il restera coche mais masque par le filtre « ee ».
+    fireEvent.click(etat('Refus'))
+    expect(poses()).toEqual(['Refus'])
+
+    // Saisie sans accent ni casse : « EE » garde « Arrivée » et « Validée » (masque « Refus » et « En attente »).
+    fireEvent.change(champ, { target: { value: 'EE' } })
+    expect(ETATS.map((e) => etat(e).hidden)).toEqual([false, true, false, true])
+    // La saisie du filtre local ne devient ni un jeton ni un critere compte au bouton Filtres.
+    expect(jetons()).toEqual(['Refus'])
+    expect(screen.getByRole('button', { name: /^Filtres/ }).textContent).toBe('Filtres1')
+
+    // « Tout » coche seulement les bascules visibles (« Arrivée » et « Validée »), sans toucher a « En attente ».
+    fireEvent.click(screen.getByRole('button', { name: 'Tout cocher (Etats)' }))
+    expect(poses()).toEqual(['Arrivée', 'Refus', 'Validée'])
+    expect(screen.getByRole('button', { name: 'Tout décocher (Etats)' }).textContent).toBe('Aucun')
+
+    // « Aucun » decoche seulement les visibles (« Arrivée » et « Validée ») et preserve « Refus » (masque).
+    fireEvent.click(screen.getByRole('button', { name: 'Tout décocher (Etats)' }))
+    expect(poses()).toEqual(['Refus'])
+
+    // Filtre sans correspondance : toutes les bascules masquees, bouton desactive, colonne jamais « vacante ».
+    fireEvent.change(champ, { target: { value: 'introuvable' } })
+    expect(ETATS.every((e) => etat(e).hidden)).toBe(true)
+    expect((screen.getByRole('button', { name: 'Tout cocher (Etats)' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(champ.closest('[data-colonne]')!.hasAttribute('data-vacante')).toBe(false)
+  })
+
+  it('Effacer, Echap dans le champ et la fermeture des filtres reinitialisent la saisie et reaffichent toutes les bascules', () => {
+    render(<Ecran />)
+    ouvrir()
+    const champ = () => screen.getByRole('textbox', { name: 'Filtrer Etats' }) as HTMLInputElement
+
+    // 1. Echap dans le champ non vide vide d'abord la saisie sans refermer les filtres ; un second Echap referme.
+    fireEvent.change(champ(), { target: { value: 'val' } })
+    expect(ETATS.map((e) => etat(e).hidden)).toEqual([true, true, false, true])
+    fireEvent.keyDown(champ(), { key: 'Escape' })
+    expect(champ().value).toBe('')
+    expect(ETATS.every((e) => !etat(e).hidden)).toBe(true)
+    expect(document.querySelector('.rig-lm')!.classList.contains('rig-lm--filtres')).toBe(true)
+
+    // 2. Effacer reinitialise le filtre de colonne et reaffiche toutes les bascules.
+    fireEvent.click(etat('Validée'))
+    fireEvent.change(champ(), { target: { value: 'val' } })
+    expect(etat('Refus').hidden).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
+    expect(champ().value).toBe('')
+    expect(ETATS.every((e) => !etat(e).hidden)).toBe(true)
+
+    // 3. Fermer puis rouvrir les filtres reaffiche tout et remet le champ vide.
+    fireEvent.change(champ(), { target: { value: 'ref' } })
+    expect(etat('Arrivée').hidden).toBe(true)
+    ouvrir() // referme
+    expect(ETATS.every((e) => !etat(e).hidden)).toBe(true)
+    ouvrir() // rouvre
+    expect(champ().value).toBe('')
+    expect(ETATS.every((e) => !etat(e).hidden)).toBe(true)
+  })
+
+  it('ranger() compte le champ de filtre en ligne 2 et suivreLeTire ignore les bascules [hidden] et le champ', () => {
+    render(<Ecran enPlus={
+      <div className="rig-criteres__bloc">
+        <div className="rig-kicker">Courts</div>
+        {['A', 'B', 'C'].map((c) => <button key={c} className="rig-bascule"><span>{c}</span></button>)}
+      </div>
+    } />)
+    ouvrir()
+    // Avec 5 rangees : Etats a titre + filtre (2 rangees d'en-tete) + 4 valeurs -> 3 valeurs/cote -> 2 cotes.
+    // Courts a titre seul (1 rangee d'en-tete) + 3 valeurs -> 4 valeurs/cote -> 1 cote.
+    const blocEtats = etat('Arrivée').closest<HTMLElement>('[data-colonne]')!
+    const blocCourts = [...panneau().querySelectorAll<HTMLElement>('[data-colonne]')].find((c) => c.querySelector('.rig-kicker')?.textContent === 'Courts')!
+    expect(blocEtats.style.getPropertyValue('--rig-filtres-cote')).toBe('2')
+    expect(blocCourts.style.getPropertyValue('--rig-filtres-cote')).toBe('1')
+
+    // Filtrer sur « e » qui masque « Refus » ? « a » garde Arrivée, Validée, En attente (masque « Refus »).
+    const champ = screen.getByRole('textbox', { name: 'Filtrer Etats' })
+    fireEvent.change(champ, { target: { value: 'a' } })
+    expect(ETATS.map((e) => etat(e).hidden)).toEqual([false, true, false, false])
+
+    // Tirer de « Arrivée » a « Validée » saute « Refus » (masque), qui ne doit jamais etre coche.
+    fireEvent.pointerDown(etat('Arrivée'), { button: 0 })
+    fireEvent.pointerOver(etat('Refus'))
+    fireEvent.pointerOver(champ)
+    fireEvent.pointerOver(etat('Validée'))
+    fireEvent.pointerUp(window)
+    expect(poses()).toEqual(['Arrivée', 'Validée'])
+
+    // Un pointerdown sur le champ de filtre ou le bouton Tout ne lance aucun tire.
+    fireEvent.pointerDown(champ, { button: 0 })
+    fireEvent.pointerOver(etat('En attente'))
+    fireEvent.pointerUp(window)
+    expect(poses()).toEqual(['Arrivée', 'Validée'])
+  })
+})

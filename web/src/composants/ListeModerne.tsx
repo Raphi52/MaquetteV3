@@ -59,7 +59,7 @@ import { createPortal } from 'react-dom'
 import { normaliser } from '../format'
 import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type Jeton, type Offert } from './BarreListe'
 import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
-import { criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
+import { champsDuPanneau, criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
 
 export { normaliser }
 
@@ -185,7 +185,8 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   const [remplis, setRemplis] = useState<CritereRempli[]>([])
   const replie = useCriteresReplies()
   const relire = useCallback((p: HTMLElement | null) => {
-    const lus = p ? criteresRemplis(p) : []
+    const champs = p ? champsDuPanneau(p) : []
+    const lus = p ? criteresRemplis(p).filter((c) => !champs[Number(c.cle)]?.matches('.rig-filtre-colonne-cherche, .rig-choix-multiples__filtre')) : []
     setRemplis((avant) => (avant.length === lus.length && lus.every((c, i) => c.libelle === avant[i]!.libelle && c.cle === avant[i]!.cle) ? avant : lus))
   }, [])
   // A chaque rendu de l'ecran (un critere change = un rendu) : le panneau est-il la, et quels criteres sont remplis ?
@@ -648,6 +649,89 @@ export function exporterCsv(nomFichier: string, entetes: readonly string[], lign
   telechargerTexte(nomFichier, '﻿' + texteCsv(entetes, lignes), 'text/csv;charset=utf-8')
 }
 
+/** Le texte tabule (TSV) d'une liste, collable tel quel dans Excel : cellules separees par \t, lignes par \r\n. */
+export function texteTsv(entetes: readonly string[], lignes: ReadonlyArray<readonly string[]>): string {
+  const cellule = (v: string) => v.replace(/\r\n|[\r\n\t]/g, ' ')
+  return [entetes, ...lignes].map((l) => l.map(cellule).join('\t')).join('\r\n')
+}
+
+/** Copie la selection en texte tabule (TSV) dans le presse-papiers ; repli sur execCommand si l'API Clipboard manque. */
+export async function copierSelection(entetes: readonly string[], lignes: ReadonlyArray<readonly string[]>): Promise<boolean> {
+  const texte = texteTsv(entetes, lignes)
+  const ecrire = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
+  if (typeof ecrire === 'function') {
+    try {
+      await ecrire.call(navigator.clipboard, texte)
+      return true
+    } catch {
+      // Repli ci-dessous si le presse-papiers asynchrone refuse (permission, contexte).
+    }
+  }
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false
+  const actif = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const zone = document.createElement('textarea')
+  zone.value = texte
+  zone.style.position = 'fixed'
+  zone.style.opacity = '0'
+  document.body.appendChild(zone)
+  try {
+    zone.select()
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    zone.remove()
+    actif?.focus()
+  }
+}
+
+const IconeCopier = (
+  <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8}
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+    <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
+  </svg>
+)
+
+const IconeExporter = (
+  <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8}
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" />
+  </svg>
+)
+
+export interface OptionsExportCopie {
+  fichier: string
+  entetes: readonly string[]
+  /** Les lignes a copier/exporter, ou une fonction qui les lit au clic. */
+  lignes: ReadonlyArray<readonly string[]> | (() => ReadonlyArray<readonly string[]>)
+  libelleCopier?: string | undefined
+  libelleExporter?: string | undefined
+  /** Appele apres la tentative de copie (vrai si le presse-papiers a recu le texte). */
+  apresCopie?: ((ok: boolean) => void) | undefined
+}
+
+/** Les deux actions standard d'une BarreSelection : Copier (TSV Excel) et Exporter (CSV UTF-8 BOM). */
+export function actionsExportCopie({
+  fichier, entetes, lignes, libelleCopier = 'Copier', libelleExporter = 'Exporter', apresCopie,
+}: OptionsExportCopie): ActionLigne[] {
+  const lire = () => (typeof lignes === 'function' ? lignes() : lignes)
+  return [
+    {
+      libelle: libelleCopier,
+      icone: IconeCopier,
+      titre: 'Copier la sélection (collable dans Excel)',
+      agir: () => { void copierSelection(entetes, lire()).then((ok) => apresCopie?.(ok)) },
+    },
+    {
+      libelle: libelleExporter,
+      icone: IconeExporter,
+      titre: 'Exporter la sélection en CSV',
+      agir: () => { exporterCsv(fichier, entetes, lire()) },
+    },
+  ]
+}
+
 /** Enregistre <texte> sur le poste sous <nomFichier> (le telechargement de la fenetre) : un export de liste, un fichier qu'un geste rend
  *  -- son texte, ou ses octets (un classeur .xlsx de l'Export Excel, lot 21 du plan-f4fb097f). */
 export function telechargerTexte(nomFichier: string, texte: string | Uint8Array<ArrayBuffer>, type = 'text/plain;charset=utf-8'): void {
@@ -767,7 +851,8 @@ export interface SelectionListe {
   cochees: string[]
   etat: EtatSelection
   estCochee: (cle: string) => boolean
-  basculer: (cle: string) => void
+  /** Bascule la ligne ; avec plage = true (Shift+clic), coche/decoche l'intervalle entre la derniere cle basculee et cle. */
+  basculer: (cle: string, plage?: boolean) => void
   /** Coche toutes les lignes affichees ; si elles l'etaient toutes, les decoche. */
   basculerToutes: () => void
   vider: () => void
@@ -779,11 +864,13 @@ export interface SelectionListe {
  */
 export function useSelectionListe(cles: readonly string[]): SelectionListe {
   const [choisies, setChoisies] = useState<ReadonlySet<string>>(() => new Set())
+  const derniere = useRef<string | null>(null)
   const visibles = new Set(cles)
   const restantes = [...choisies].filter((c) => visibles.has(c))
   // La selection se resserre sur les lignes affichees : revenue apres un filtre, une ligne n'est plus cochee.
   useEffect(() => {
     if (restantes.length !== choisies.size) setChoisies(new Set(restantes))
+    if (derniere.current !== null && !visibles.has(derniere.current)) derniere.current = null
   })
   const cochees = cles.filter((c) => choisies.has(c))
   const etat: EtatSelection = cochees.length === 0 ? 'aucune' : cochees.length === cles.length ? 'toutes' : 'partielle'
@@ -791,26 +878,49 @@ export function useSelectionListe(cles: readonly string[]): SelectionListe {
     cochees,
     etat,
     estCochee: (cle) => visibles.has(cle) && choisies.has(cle),
-    basculer: (cle) => setChoisies((avant) => {
-      const apres = new Set(avant)
-      if (apres.has(cle)) apres.delete(cle)
-      else apres.add(cle)
-      return apres
-    }),
-    basculerToutes: () => setChoisies(etat === 'toutes' ? new Set() : new Set(cles)),
-    vider: () => setChoisies(new Set()),
+    basculer: (cle, plage = false) => {
+      const ancre = derniere.current
+      derniere.current = cle
+      setChoisies((avant) => {
+        const apres = new Set(avant)
+        const cocher = !avant.has(cle)
+        const debut = plage && ancre !== null ? cles.indexOf(ancre) : -1
+        const fin = debut >= 0 ? cles.indexOf(cle) : -1
+        if (debut >= 0 && fin >= 0) {
+          const [de, a] = debut <= fin ? [debut, fin] : [fin, debut]
+          for (let i = de; i <= a; i++) {
+            const k = cles[i]!
+            if (cocher) apres.add(k)
+            else apres.delete(k)
+          }
+        } else {
+          if (cocher) apres.add(cle)
+          else apres.delete(cle)
+        }
+        return apres
+      })
+    },
+    basculerToutes: () => {
+      derniere.current = null
+      setChoisies(etat === 'toutes' ? new Set() : new Set(cles))
+    },
+    vider: () => {
+      derniere.current = null
+      setChoisies(new Set())
+    },
   }
 }
 
 const Coche = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
 
-/** La case ronde d'une rangee : la cocher ne choisit pas la ligne et n'ouvre rien. */
-export function CelluleCase({ cochee, basculer, libelle }: { cochee: boolean; basculer: () => void; libelle: string }) {
+/** La case ronde d'une rangee : la cocher ne choisit pas la ligne et n'ouvre rien ; Shift+clic transmet plage = true. */
+export function CelluleCase({ cochee, basculer, libelle }: { cochee: boolean; basculer: (plage?: boolean) => void; libelle: string }) {
   return (
     <td className="rig-lm-cellule-case">
       <button type="button" role="checkbox" aria-checked={cochee} aria-label={libelle}
               className={cochee ? 'rig-lm-case rig-lm-case--cochee' : 'rig-lm-case'}
-              onClick={(e) => { e.stopPropagation(); basculer() }} onDoubleClick={(e) => e.stopPropagation()}>
+              onMouseDown={(e) => { if (e.shiftKey) e.preventDefault() }}
+              onClick={(e) => { e.stopPropagation(); basculer(e.shiftKey) }} onDoubleClick={(e) => e.stopPropagation()}>
         {Coche}
       </button>
     </td>
@@ -818,15 +928,65 @@ export function CelluleCase({ cochee, basculer, libelle }: { cochee: boolean; ba
 }
 
 /** La case de l'en-tete : coche toutes les lignes affichees, ou les decoche ; « mixed » quand une partie l'est. */
-export function EnteteCase({ etat, basculer }: { etat: EtatSelection; basculer: () => void }) {
-  const coche = etat === 'toutes' ? true : etat === 'partielle' ? 'mixed' : false
+export function EnteteCase({ etat, basculer, desactive = false }: {
+  etat: EtatSelection
+  basculer: () => void
+  /** Liste vide : bouton desactive et non coche. */
+  desactive?: boolean | undefined
+}) {
+  const coche = desactive ? false : etat === 'toutes' ? true : etat === 'partielle' ? 'mixed' : false
   return (
     <th className="rig-lm-cellule-case">
-      <button type="button" role="checkbox" aria-checked={coche} aria-label="Tout cocher"
-              className={etat === 'aucune' ? 'rig-lm-case' : 'rig-lm-case rig-lm-case--cochee'} onClick={basculer}>
-        {etat === 'partielle' ? <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6" /></svg> : Coche}
+      <button type="button" role="checkbox" aria-checked={coche} aria-label="Tout cocher" disabled={desactive}
+              className={!desactive && etat !== 'aucune' ? 'rig-lm-case rig-lm-case--cochee' : 'rig-lm-case'}
+              onClick={desactive ? undefined : basculer}>
+        {!desactive && etat === 'partielle' ? <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6" /></svg> : Coche}
       </button>
     </th>
+  )
+}
+
+export interface ProprietesBarreChoixMultiples {
+  /** Nom du groupe (pour les aria-label : « Filtrer <etiquette> », « Tout cocher (<etiquette>) »). */
+  etiquette: string
+  /** Nombre total de choix ; le champ de filtre se montre des total >= 4 si changerFiltre est fourni. */
+  total: number
+  /** Nombre de choix actifs (parmi les visibles si un filtre est pose). */
+  actifs: number
+  /** Nombre de choix visibles apres filtre ; egal a total par defaut. */
+  visibles?: number | undefined
+  /** Coche tous les choix visibles (cocher = true) ou les decoche tous (cocher = false). */
+  basculerTout: (cocher: boolean) => void
+  /** Valeur courante du filtre texte (optionnel). */
+  filtre?: string | undefined
+  /** Changement du filtre texte ; fourni avec total >= 4, montre le champ de filtre. */
+  changerFiltre?: ((valeur: string) => void) | undefined
+  /** Indication du champ de filtre : « Filtrer… » par defaut. */
+  indication?: string | undefined
+  /** Desactive le bouton « Tout » / « Aucun ». */
+  desactive?: boolean | undefined
+  className?: string | undefined
+}
+
+/** Petite barre reutilisable pour une liste a choix multiples hors ColonnesFiltres : filtre texte (des 4 choix) et bouton « Tout » / « Aucun ». */
+export function BarreChoixMultiples({
+  etiquette, total, actifs, visibles = total, basculerTout, filtre = '', changerFiltre, indication = 'Filtrer…', desactive = false, className,
+}: ProprietesBarreChoixMultiples) {
+  const avecFiltre = changerFiltre !== undefined && total >= 4
+  const toutActif = visibles > 0 && actifs >= visibles
+  const libelleBouton = toutActif ? `Tout décocher (${etiquette})` : `Tout cocher (${etiquette})`
+  return (
+    <div className={className ? `rig-choix-multiples ${className}` : 'rig-choix-multiples'}>
+      {avecFiltre && (
+        <input type="text" className="rig-choix-multiples__filtre" placeholder={indication} aria-label={`Filtrer ${etiquette}`}
+               spellCheck={false} autoComplete="off" value={filtre} onChange={(e) => changerFiltre(e.target.value)}
+               onKeyDown={(e) => { if (e.key === 'Escape' && filtre !== '') { e.preventDefault(); e.stopPropagation(); changerFiltre('') } }} />
+      )}
+      <button type="button" className="rig-choix-multiples__tout" aria-label={libelleBouton} title={libelleBouton}
+              disabled={desactive || visibles === 0} onClick={() => basculerTout(!toutActif)}>
+        {toutActif ? 'Aucun' : 'Tout'}
+      </button>
+    </div>
   )
 }
 

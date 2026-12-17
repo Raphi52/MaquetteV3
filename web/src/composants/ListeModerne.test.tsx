@@ -3,10 +3,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  AuPied, BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, ChoixTri,
+  AuPied, BarreChoixMultiples, BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, ChoixTri,
   EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre,
-  Pastille, PiedListe, PointEtat, TeintesAvatar, VuesListe, initiales, montant, normaliser, oublierVuesDeSession, rangAvatar,
-  oublierRepliCriteres, teinteStatut, texteCsv, useSelectionListe, useVuesDeSession, type ActionLigne, type VuesDeSession,
+  Pastille, PiedListe, PointEtat, TeintesAvatar, VuesListe, actionsExportCopie, copierSelection, initiales, montant, normaliser, oublierVuesDeSession, rangAvatar,
+  oublierRepliCriteres, teinteStatut, texteCsv, texteTsv, useSelectionListe, useVuesDeSession, type ActionLigne, type VuesDeSession,
 } from './ListeModerne'
 import { EcranVisible } from '../plan/visibilite'
 import { readFileSync } from 'node:fs'
@@ -984,5 +984,202 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
   it('le tour de lumiere ne tourne que lorsque le curseur entre dans la barre, et s\'arrete', () => {
     expect(declarations('.rig-lm-tete__tour i').animation).toBeUndefined()
     expect(declarations('.rig-lm-tete:focus-within .rig-lm-tete__tour i').animation).toMatch(/linear 3$/)
+  })
+})
+
+describe('texteTsv, copierSelection et actionsExportCopie', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('texteTsv : cellules separees par \\t, lignes par \\r\\n, sauts de ligne et tabulations internes remplaces par un espace', () => {
+    expect(texteTsv(['N°\tDossier', 'Libellé\nComplet'], [
+      ['004176', 'Ligne 1\r\nLigne 2\tSuite'],
+      ['004177', 'Autre\rcas\nfin'],
+    ])).toBe('N° Dossier\tLibellé Complet\r\n004176\tLigne 1 Ligne 2 Suite\r\n004177\tAutre cas fin')
+  })
+
+  it('copierSelection : passe par navigator.clipboard.writeText puis repli sur si absent ou refuse', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      await expect(copierSelection(['A', 'B'], [['1', '2']])).resolves.toBe(true)
+      expect(ecrire).toHaveBeenCalledWith('A\tB\r\n1\t2')
+
+      // API absente et execCommand absent : repli sur -> false sans exception.
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+      await expect(copierSelection(['A'], [['1']])).resolves.toBe(false)
+
+      // API qui rejette + execCommand present : repli execCommand('copy').
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('refuse')) } })
+      const execAvant = (document as { execCommand?: ((cmd: string) => boolean) | undefined }).execCommand
+      const execCopie = vi.fn(() => true)
+      ;(document as { execCommand?: (cmd: string) => boolean }).execCommand = execCopie
+      try {
+        await expect(copierSelection(['A'], [['1']])).resolves.toBe(true)
+        expect(execCopie).toHaveBeenCalledWith('copy')
+      } finally {
+        if (execAvant === undefined) delete (document as { execCommand?: (cmd: string) => boolean }).execCommand
+        else document.execCommand = execAvant
+      }
+    } finally {
+      if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
+  it('actionsExportCopie : Copier (TSV) et Exporter (CSV BOM), icones SVG 13x13 trait 1.8, libelles personnalisables', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const urlAvant = URL.createObjectURL
+    const revoquerAvant = URL.revokeObjectURL
+    const blobs: Blob[] = []
+    URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:test' })
+    URL.revokeObjectURL = vi.fn()
+    const apresCopie = vi.fn()
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const actions = actionsExportCopie({
+        fichier: 'selection.csv',
+        entetes: ['Code', 'Nom'],
+        lignes: () => [['D1', 'Alpha'], ['D2', 'Beta;Plus']],
+        apresCopie,
+      })
+      expect(actions.map((a) => a.libelle)).toEqual(['Copier', 'Exporter'])
+
+      const { container } = render(<BarreSelection nombre={2} actions={actions} vider={vi.fn()} />)
+      const svgs = [...container.querySelectorAll('.rig-lm-selection__action svg')]
+      expect(svgs).toHaveLength(2)
+      for (const svg of svgs) {
+        expect(svg.getAttribute('width')).toBe('13')
+        expect(svg.getAttribute('height')).toBe('13')
+        expect(svg.getAttribute('stroke-width')).toBe('1.8')
+      }
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+      await vi.waitFor(() => expect(apresCopie).toHaveBeenCalledWith(true))
+      expect(ecrire).toHaveBeenCalledWith('Code\tNom\r\nD1\tAlpha\r\nD2\tBeta;Plus')
+
+      const clicLien = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+      expect(clicLien).toHaveBeenCalledTimes(1)
+      expect(blobs).toHaveLength(1)
+      const contenuCsv = await new Promise<string>((ok) => {
+        const lecteur = new FileReader()
+        lecteur.onload = () => ok(String(lecteur.result))
+        lecteur.readAsText(blobs[0]!, 'utf-8')
+      })
+      expect(contenuCsv).toBe('Code;Nom\r\nD1;Alpha\r\nD2;"Beta;Plus"')
+
+      const perso = actionsExportCopie({
+        fichier: 'f.csv', entetes: ['A'], lignes: [['1']],
+        libelleCopier: 'Copier 2 lignes', libelleExporter: 'Exporter CSV',
+      })
+      expect(perso.map((a) => a.libelle)).toEqual(['Copier 2 lignes', 'Exporter CSV'])
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+      URL.createObjectURL = urlAvant
+      URL.revokeObjectURL = revoquerAvant
+    }
+  })
+})
+
+describe('selection par plage (Shift+clic), EnteteCase desactive et BarreChoixMultiples', () => {
+  function ListePlage({ cles }: { cles: string[] }) {
+    const selection = useSelectionListe(cles)
+    return (
+      <>
+        <table>
+          <thead><tr><EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={cles.length === 0} /></tr></thead>
+          <tbody>
+            {cles.map((c) => (
+              <tr key={c}>
+                <CelluleCase cochee={selection.estCochee(c)} basculer={(plage) => selection.basculer(c, plage)} libelle={`Cocher ${c}`} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <output data-testid="cochees">{selection.cochees.join(',')}</output>
+        <button type="button" onClick={selection.vider}>Vider</button>
+      </>
+    )
+  }
+
+  it('Shift+clic coche ou decoche tout l\'intervalle entre la derniere cle basculee et la cle cliquee', () => {
+    render(<ListePlage cles={['D1', 'D2', 'D3', 'D4', 'D5']} />)
+    const cochees = () => screen.getByTestId('cochees').textContent
+    // Sans ancre prealable, Shift+clic bascule seulement la ligne cliquee.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D2' }), { shiftKey: true })
+    expect(cochees()).toBe('D2')
+    // Plage descendante : D2 -> D4 coche D2, D3, D4.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D4' }), { shiftKey: true })
+    expect(cochees()).toBe('D2,D3,D4')
+    // Plage ascendante pour decocher : clic normal sur D4 (decoche D4), puis Shift+clic sur D3 decoche D3 et D4.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D4' }))
+    expect(cochees()).toBe('D2,D3')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D3' }), { shiftKey: true })
+    expect(cochees()).toBe('D2')
+    // Plage ascendante pour cocher : clic sur D5 puis Shift+clic sur D3 coche D3, D4, D5 (D2 reste coche).
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D5' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D3' }), { shiftKey: true })
+    expect(cochees()).toBe('D2,D3,D4,D5')
+    // Apres vider(), l'ancre est oubliee.
+    fireEvent.click(screen.getByRole('button', { name: 'Vider' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D4' }), { shiftKey: true })
+    expect(cochees()).toBe('D4')
+  })
+
+  it('EnteteCase desactive : bouton disabled, aria-checked false et clic sans effet', () => {
+    const basculer = vi.fn()
+    render(<table><thead><tr><EnteteCase etat="toutes" basculer={basculer} desactive /></tr></thead></table>)
+    const tout = screen.getByRole('checkbox', { name: 'Tout cocher' }) as HTMLButtonElement
+    expect(tout.disabled).toBe(true)
+    expect(tout.getAttribute('aria-checked')).toBe('false')
+    expect(tout.className).toBe('rig-lm-case')
+    fireEvent.click(tout)
+    expect(basculer).not.toHaveBeenCalled()
+  })
+
+  it('BarreChoixMultiples : filtre texte des 4 choix, bouton Tout/Aucun avec aria-label explicite', () => {
+    const basculerTout = vi.fn()
+    const changerFiltre = vi.fn()
+    // Moins de 4 choix : aucun champ de filtre, bouton « Tout » seul.
+    const { rerender } = render(
+      <BarreChoixMultiples etiquette="Etats" total={3} actifs={1} basculerTout={basculerTout} filtre="" changerFiltre={changerFiltre} />)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    const bouton = screen.getByRole('button', { name: 'Tout cocher (Etats)' })
+    expect(bouton.textContent).toBe('Tout')
+    fireEvent.click(bouton)
+    expect(basculerTout).toHaveBeenLastCalledWith(true)
+
+    // A partir de 4 choix avec changerFiltre : champ de filtre + bouton « Aucun » quand tous les visibles sont actifs.
+    rerender(
+      <BarreChoixMultiples etiquette="Inscriptions" total={6} visibles={2} actifs={2}
+                           basculerTout={basculerTout} filtre="nant" changerFiltre={changerFiltre} />)
+    const champ = screen.getByRole('textbox', { name: 'Filtrer Inscriptions' }) as HTMLInputElement
+    expect(champ.placeholder).toBe('Filtrer…')
+    fireEvent.change(champ, { target: { value: 'gage' } })
+    expect(changerFiltre).toHaveBeenLastCalledWith('gage')
+    // Echap vide le champ non vide sans propager.
+    expect(fireEvent.keyDown(champ, { key: 'Escape' })).toBe(false)
+    expect(changerFiltre).toHaveBeenLastCalledWith('')
+    const aucun = screen.getByRole('button', { name: 'Tout décocher (Inscriptions)' })
+    expect(aucun.textContent).toBe('Aucun')
+    fireEvent.click(aucun)
+    expect(basculerTout).toHaveBeenLastCalledWith(false)
+
+    // Aucun choix visible : bouton desactive.
+    rerender(<BarreChoixMultiples etiquette="Inscriptions" total={6} visibles={0} actifs={0} basculerTout={basculerTout} />)
+    expect((screen.getByRole('button', { name: 'Tout cocher (Inscriptions)' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('rig-listes.css : styles des nouveaux composants presents et sans couleur en dur', () => {
+    for (const sel of ['.rig-filtre-tout', '.rig-filtre-colonne-cherche', '.rig-choix-multiples', '.rig-choix-multiples__filtre', '.rig-choix-multiples__tout']) {
+      const style = declarations(sel)
+      expect(Object.keys(style).length, sel).toBeGreaterThan(0)
+      for (const valeur of Object.values(style)) {
+        expect(valeur, sel).not.toMatch(/#[0-9a-f]{3,8}\b|\brgba?\(/i)
+      }
+    }
   })
 })
