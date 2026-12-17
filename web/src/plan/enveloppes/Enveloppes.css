@@ -1,0 +1,148 @@
+/* LE MODE « ENVELOPPES » DU PANNEAU DES EDITIONS (conv-2687) : la scene couvre la vue du dossier, sous son entete ; la barre reste en bas.
+   La palette est celle du carnet (« Or et encre »), la meme dans tous les themes.
+   LES MESURES sont celles de scene.ts (mesurer) : `--u`, une unite du cadre de 72 x 45 ; `--bord`, ce qu'un panneau large laisse de chaque
+   cote. Calculees ici, elles valent des la premiere image : posees par la scene, la fiche sautait quand elle arrivait. Les textes suivent
+   `--t`, bornee pour rester lisibles. */
+.rig-vged__editions--scene { grid-row: 2 / -1; grid-column: 1; z-index: 6; max-height: none; padding-top: 10px }
+/* L'arbre, le document et le suivi gardent leur place (et leur etat) dessous, sans se dessiner ni prendre le clavier. */
+.rig-vged:has(> .rig-vged__editions--scene) > .rig-vged__corps { grid-row: 2; grid-column: 1; visibility: hidden }
+.rig-env {
+  --or: #d8963c; --encre: #08090e; --creme: #f7efdf; --doux: #dccfb4;
+  container-type: size; flex: 1 1 auto; min-height: 0; margin-bottom: 8px; position: relative; isolation: isolate; overflow: hidden; border-radius: 14px;
+  background: var(--encre); color: var(--creme); user-select: none;
+}
+.rig-env > * {
+  --u: min(100cqw/72, 100cqh/45); --bord: min(13*var(--u), (100cqw - 72*var(--u))/2); --t: clamp(11.5px, var(--u), 13.5px);
+  font: 400 calc(var(--t)*1.13)/1.36 var(--rig-font);
+}
+.rig-env * { box-sizing: border-box }
+.rig-env :is(h3, p, ul, ol, dl, dd) { margin: 0; padding: 0 }
+.rig-env :is(ul, ol) { list-style: none }
+.rig-env [hidden] { display: none !important }
+.rig-env svg { width: 1.25em; height: 1.25em; flex: none; display: block }
+.rig-env button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: left }
+.rig-env button:disabled { cursor: default }
+.rig-env :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px }
+.rig-env > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+.rig-env__zones { position: absolute; inset: 0; pointer-events: none }
+.rig-env__zones > button { position: absolute; left: 0; top: 0; padding: 0; pointer-events: auto }
+.rig-env__zones > [data-feuille] { cursor: zoom-in }
+.rig-env__zones > [data-sceau] {
+  width: calc(var(--u)*6.8); height: calc(var(--u)*15.5); margin: calc(var(--u)*-12.5) 0 0 calc(var(--u)*-3.4);
+  border-radius: calc(var(--u)*3); z-index: 950; touch-action: none;
+}
+.rig-env[data-appui] .rig-env__zones > :not([data-sceau]) { pointer-events: none }
+
+/* Le choix Documents · Destinataires · Enveloppes : celui du tableau, sur fond d'encre. */
+.rig-env__choix { position: absolute; left: 14px; top: 12px; z-index: 1200 }
+.rig-env__choix .rig-editions__par {
+  position: static; padding: 3px; gap: 0; border-radius: 99px; background: rgb(255 246 228/.1); box-shadow: inset 0 0 0 1px rgb(255 236 200/.2);
+}
+.rig-env__choix .rig-editions__par-choix { padding: 0 12px; box-shadow: none; color: var(--doux); font-size: 12.5px }
+.rig-env__choix .rig-editions__par-choix:hover { color: #fff; background: rgb(255 246 228/.12) }
+.rig-env__choix .rig-editions__par-choix--actif, .rig-env__choix .rig-editions__par-choix--actif:hover { background: var(--or); color: #1d1204; box-shadow: none }
+.rig-env__choix .rig-editions__par-nombre { color: inherit; opacity: .8 }
+
+/* La fiche de l'enveloppe ouverte, a gauche de la lumiere. */
+.rig-env__fiche, .rig-env__lecture { position: absolute; z-index: 1100; display: flex; flex-direction: column; gap: calc(var(--t)*.7) }
+.rig-env__fiche {
+  left: calc(50% - 34*var(--u) - var(--bord)); top: max(58px, calc(50% - 17.4*var(--u))); bottom: 14px; width: calc(var(--u)*18.4);
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 236 200/.3) transparent; padding: 4px; margin: -4px;
+}
+.rig-env__fiche > * { flex: none }
+.rig-env__fiche > *, .rig-env__lecture > *, .rig-env__parties > * { animation: rig-env-vient .42s both cubic-bezier(.2, .8, .2, 1) }
+.rig-env__fiche > :nth-child(n+4), .rig-env__lecture > :nth-child(n+3) { animation-delay: .07s }
+@keyframes rig-env-vient { from { opacity: 0; transform: translateY(8px) } }
+.rig-env h3 { font-size: calc(var(--t)*1.95); line-height: 1.12; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere }
+.rig-env p { color: var(--doux) }
+.rig-env p b { color: var(--creme) }
+.rig-env__jetons { display: flex; flex-wrap: wrap; gap: calc(var(--t)*.42) }
+.rig-env__jetons button {
+  width: calc(var(--t)*1.4); height: calc(var(--t)*1.4); padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px #a58c60;
+  transition: transform .2s, background-color .4s;
+}
+.rig-env__jetons button:hover { transform: scale(1.2) }
+.rig-env__jetons [data-etat=cachetee] { background: #b3202a; box-shadow: inset 0 0 0 2px #ff8d84 }
+.rig-env__jetons [data-etat=erreur] { box-shadow: inset 0 0 0 2.5px #ff5a36 }
+.rig-env__jetons [aria-current] { outline: 2px solid #fff; outline-offset: 2px }
+.rig-env .rig-env__compte { margin-top: calc(var(--t)*-.3); font-size: .95em }
+.rig-env__canaux { display: flex; flex-wrap: wrap; gap: calc(var(--t)*.42) }
+.rig-env__canaux > li {
+  display: inline-flex; align-items: center; gap: .45em; max-width: 100%; min-height: calc(var(--t)*2.1); padding: .15em .85em .15em .6em;
+  border-radius: 99px; background: rgb(216 150 60/.2); box-shadow: inset 0 0 0 1px var(--or);
+}
+.rig-env__canaux > [data-erreur] { background: rgb(255 90 54/.18); box-shadow: inset 0 0 0 1px #ff7a5c }
+.rig-env__canaux > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rig-env__modes { display: inline-flex; padding: 2px; border-radius: 99px; background: rgb(8 9 14/.5) }
+.rig-env__modes button { padding: .1em .65em; border-radius: 99px; font-weight: 600; color: var(--doux) }
+.rig-env__modes button:hover:not(:disabled) { color: #fff }
+.rig-env__modes [aria-checked=true], .rig-env__modes [aria-checked=true]:hover:not(:disabled) { background: var(--or); color: #1d1204; font-weight: 700 }
+.rig-env__alerte, .rig-env__erreurs p { display: flex; gap: .5em; color: #ffd9cf }
+.rig-env :is(.rig-env__alerte, .rig-env__erreurs) svg { color: #ff8a6d; margin-top: .1em }
+.rig-env__erreurs { display: flex; flex-direction: column; align-items: flex-start; gap: .5em; padding: .65em .8em; border-radius: 10px; background: rgb(255 90 54/.16) }
+.rig-env__erreurs select {
+  max-width: 100%; height: calc(var(--t)*2.4); padding: 0 .6em; border: 0; border-radius: 99px; background: var(--or); color: #1d1204;
+  font: 650 1em var(--rig-font); cursor: pointer;
+}
+.rig-env__erreurs option { background: #fff; color: #1d1204 }
+.rig-env__documents { display: flex; flex-direction: column; margin: 0 -7px }
+.rig-env__documents li { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 7px; border-radius: 8px }
+.rig-env__documents li:hover { background: rgb(255 246 228/.1) }
+.rig-env .rig-env__document { flex: 1; min-width: 0; padding: .42em 0; font-weight: 600; line-height: 1.22; overflow-wrap: anywhere }
+.rig-env__document em { margin-left: .6em; font-style: normal; font-weight: 600; font-size: .86em; color: #ffc56e }
+.rig-env [data-retire] .rig-env__document { font-weight: 400; color: #a99c83; text-decoration: line-through }
+.rig-env :is(.rig-env__retirer, .rig-env__verrou) { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; color: #cdbfa3 }
+.rig-env .rig-env__retirer:hover { background: rgb(255 90 54/.28); color: #fff }
+.rig-env .rig-env__lien {
+  align-self: flex-start; padding: .2em 0; color: #ffc56e; font-weight: 600;
+  text-decoration: underline; text-underline-offset: .2em; text-decoration-color: rgb(255 197 110/.45);
+}
+.rig-env .rig-env__lien:hover { color: #ffe0ae; text-decoration-color: currentColor }
+
+.rig-env .rig-env__bouton {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: calc(var(--t)*2.5); padding: 0 1.2em;
+  border-radius: 99px; overflow: hidden; background: rgb(255 246 228/.16); font-weight: 650; white-space: nowrap; transition: filter .16s, background-color .16s;
+}
+.rig-env .rig-env__bouton:hover { background: rgb(255 246 228/.26) }
+.rig-env .rig-env__bouton--or, .rig-env .rig-env__bouton--or:hover { background: var(--or); color: #1d1204 }
+.rig-env .rig-env__bouton--or:hover { filter: brightness(1.12) }
+.rig-env__bas {
+  position: absolute; z-index: 1100; left: calc(50% + 5.5*var(--u)); translate: -50% 0; bottom: max(8px, calc(50% - 22*var(--u)));
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+}
+.rig-env__bas > button { pointer-events: auto; box-shadow: 0 4px 14px rgb(0 0 0/.4) }
+.rig-env .rig-env__rond { display: grid; place-items: center; width: calc(var(--t)*2.6); height: calc(var(--t)*2.6); padding: 0; border-radius: 50%; background: rgb(30 24 18/.88) }
+.rig-env .rig-env__rond:hover:not(:disabled) { background: rgb(70 54 36/.95) }
+.rig-env .rig-env__rond:disabled { opacity: .45 }
+.rig-env .rig-env__tenir { min-height: calc(var(--t)*2.9); padding: 0 1.7em; touch-action: none }
+.rig-env .rig-env__tenir[aria-disabled=true] { opacity: .45; cursor: default }
+.rig-env__tenir i { position: absolute; inset: 0; background: #c21d1a; transform-origin: 0 50%; transform: scaleX(var(--appui, 0)) }
+.rig-env__tenir span { position: relative }
+.rig-env[data-appui] .rig-env__tenir { color: #fff }
+
+/* Un document lu en grand, et l'arrivee. */
+.rig-env__lecture {
+  right: calc(50% - 33.5*var(--u) - var(--bord)/2); top: max(58px, calc(50% - 15*var(--u))); bottom: 14px; width: calc(var(--u)*24);
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 236 200/.3) transparent;
+}
+.rig-env__lecture > * { flex: none }
+.rig-env__lecture dl { display: flex; flex-direction: column; gap: .55em }
+.rig-env__lecture dt { display: flex; align-items: center; gap: .5em; color: var(--doux) }
+.rig-env__lecture dd { font-weight: 600; overflow-wrap: anywhere }
+.rig-env__aussi { display: flex; flex-direction: column; color: var(--doux) }
+.rig-env .rig-env__note { font-size: .95em; color: #c0b296 }
+.rig-env__gestes { display: flex; align-items: center; gap: 8px }
+.rig-env__parties { position: absolute; z-index: 1100; inset: 0 12%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center }
+.rig-env__parties b { font-size: calc(var(--t)*2.4); line-height: 1.15; font-weight: 650; letter-spacing: -.02em; text-wrap: balance }
+.rig-env .rig-env__mot {
+  position: absolute; z-index: 1150; right: 18px; top: 16px; max-width: 40%; text-align: right; font-weight: 600; color: var(--creme);
+  text-shadow: 0 0 8px var(--encre), 0 0 2px var(--encre);
+}
+
+/* Sans WebGL : les memes textes et boutons, a plat, l'un sous l'autre. */
+.rig-env[data-plat] { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding: 12px 14px }
+.rig-env[data-plat] > canvas { display: none }
+.rig-env[data-plat] > :is(.rig-env__choix, .rig-env__fiche, .rig-env__lecture, .rig-env__bas, .rig-env__parties, .rig-env__mot) {
+  position: static; translate: none; width: auto; max-width: 640px; margin: 0; text-align: left; overflow: visible;
+}
+.rig-env[data-plat] > .rig-env__choix { align-self: flex-start }

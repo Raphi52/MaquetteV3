@@ -135,6 +135,10 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
 {
     /// <summary>Compteur de dossiers valides, code greffe grave et dossier suivant pret a enchainer (Pont/PlanTravailScellement.cs).</summary>
     public ScellementVue? Scellement { get; init; }
+
+    /// <summary>Combien d'envois des editions le serveur a acceptes depuis l'ouverture de la fenetre : l'ecran fait partir ses
+    /// enveloppes quand ce nombre monte, et seulement la (web/src/plan/enveloppes/, conv-2687).</summary>
+    public int EditionsEnvois { get; init; }
 }
 // fix-ok: champ neuf (EditionsDocuments), pas un correctif -- mesure (plan-b3b4f134 lot 4) : la vue ne portait pas les DocumentsProposables lus.
 
@@ -507,6 +511,7 @@ public sealed partial class SessionPlanTravail
             DestinatairesProposables(d), DocumentsProposables(d))
         {
             Scellement = VueScellement(d),
+            EditionsEnvois = EnvoisReussis,
         };
     }
 

@@ -1136,11 +1136,11 @@ describe('Panneau des editions : ranger par document ou par destinataire', () =>
   // Le choix tient d'un panneau a l'autre, comme le repli et la hauteur : chaque cas repart des documents.
   afterEach(() => { sessionStorage.clear() })
 
-  it('en tête de la liste, les deux choix et leur nombre ; Documents au départ', () => {
+  it('en tête de la liste, les trois choix et leur nombre ; Documents au départ', () => {
     const { container } = rendre(lignes)
     const groupeDeChoix = container.querySelector('.rig-editions__docs')!.firstElementChild!
     expect([groupeDeChoix.getAttribute('role'), groupeDeChoix.getAttribute('aria-label')]).toEqual(['radiogroup', 'Ranger les éditions par'])
-    expect(choix(container).map((b) => [b.textContent, b.getAttribute('aria-checked')])).toEqual([['Documents 3', 'true'], ['Destinataires 4', 'false']])
+    expect(choix(container).map((b) => [b.textContent, b.getAttribute('aria-checked')])).toEqual([['Documents 3', 'true'], ['Destinataires 4', 'false'], ['Enveloppes 4', 'false']])
     expect(container.querySelector('.rig-editions__titre')!.textContent).toBe('Destinataire')
   })
 
@@ -1148,7 +1148,7 @@ describe('Panneau des editions : ranger par document ou par destinataire', () =>
     const erreurs = [{ ligne: 4, canal: 'mel', message: 'Le courriel coché n\'a pas de modèle.' }]
     const { container, gestes } = rendre(lignes, false, 360, { erreurs })
     fireEvent.click(choix(container)[1]!)
-    expect(choix(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(choix(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
     expect(container.querySelector('.rig-editions__docs')!.getAttribute('aria-label')).toBe('Destinataires')
     expect(entrees(container).map((d) => [
       d.querySelector('.rig-editions__document-nom')!.textContent, d.querySelector('.rig-editions__document-compte')!.textContent,
@@ -1208,7 +1208,7 @@ describe('Panneau des editions : ranger par document ou par destinataire', () =>
     fireEvent.click(choix(premier.container)[1]!)
     premier.unmount()
     const { container } = rendre(editions)
-    expect(choix(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(choix(container).map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
     expect(entrees(container)).toHaveLength(3)
   })
 
@@ -1225,12 +1225,12 @@ describe('Panneau des editions : ranger par document ou par destinataire', () =>
       unmount()
       return lu
     }
-    expect(remonte()).toEqual(['false', 'true'])
+    expect(remonte()).toEqual(['false', 'true', 'false'])
     // Une valeur inconnue, ou rien : les documents.
     sessionStorage.setItem(cle!, 'autre')
-    expect(remonte()).toEqual(['true', 'false'])
+    expect(remonte()).toEqual(['true', 'false', 'false'])
     sessionStorage.clear()
-    expect(remonte()).toEqual(['true', 'false'])
+    expect(remonte()).toEqual(['true', 'false', 'false'])
   })
 
   it('par destinataire, « Ajouter un document » propose les documents à celui qui est choisi ; « Ajouter un destinataire » reste', () => {

@@ -4338,7 +4338,7 @@
 }
 /* LE RANGEMENT (demande du 17/12/2026, conv-2682) : « Documents » ou « Destinataires », en tete de la liste qu'il range. Il reste en
    haut quand elle defile, sur le fond de la carte, comme l'en-tete du tableau. */
-.rig-editions__par { flex: none; position: sticky; top: 0; z-index: 1; display: flex; gap: 2px; padding: 0 0 6px; background: var(--rig-surface); }
+.rig-editions__par { flex: none; position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 2px; padding: 0 0 6px; background: var(--rig-surface); }
 .rig-editions__par-choix {
   flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 26px; padding: 0 6px;
   border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--rig-bord-faible); cursor: pointer;

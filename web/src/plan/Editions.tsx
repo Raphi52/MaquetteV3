@@ -58,17 +58,25 @@
 // et destinataire et que ca switch le bloc de mode ») : en tete de la liste de gauche, deux choix (RANGEMENTS). Par document, rien ne
 // change ; par destinataire, la liste porte les destinataires (nom, qualite, nombre de documents, canaux, « à régler ») et le tableau
 // les documents de celui qu'on choisit, memes cases et memes gestes ; sous le tableau, « Ajouter un document » les lui propose.
+// LES ENVELOPPES (/draft conv-2687, 17/12/2026) : un troisieme choix, « Enveloppes », remplace le tableau par une scene ou chaque
+// destinataire est une enveloppe qu'on relit puis qu'on cachette (enveloppes/Enveloppes.tsx). Elle couvre la vue du dossier ; la barre et
+// « Envoyer » ne changent pas, et le tableau revient d'un clic. Pas dans une commande web (`integre`), ou le panneau est dans la page.
 
 import { Fragment, useId, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
 import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { Saisie } from '../session'
+import { CANAUX, etatCanal, MODES, nomEtQualite, trait, type Canal, type CodeCanal } from './canauxEdition'
+import { Enveloppes } from './enveloppes/Enveloppes'
+import { RELEVE_VIDE, type Releve } from './enveloppes/modele'
 import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere'
 import type {
-  DestinataireEdition, DetailEdition, DocumentAjoutable, EditionErreur, EditionFigee, GestePlan, LigneEdition, ModeEnvoi, SuggestionsEditions,
+  DestinataireEdition, DetailEdition, DocumentAjoutable, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions,
 } from './types'
+
+export { CANAUX, etatCanal } from './canauxEdition'
 
 export interface ProprietesEditions {
   editions: LigneEdition[]
@@ -90,12 +98,17 @@ export interface ProprietesEditions {
   destinataires?: readonly DestinataireEdition[]
   /** Les documents de l'affaire lus dans la base, que le choix du document propose apres ceux du tableau. */
   documents?: readonly DocumentAjoutable[]
+  /** L'affaire, que portent les enveloppes et leurs feuilles. */
+  affaire?: { numero: string, objet: string }
+  /** Combien d'envois ont reussi sur l'affaire : les enveloppes s'envolent quand il monte. */
+  envois?: number
   plan: GestePlan
   /** Monte dans un autre ecran (la marche « Edition » d'une commande web) : ni poignee ni hauteur fixee, et pas d'« Envoyer »,
    *  l'ecran a le sien (Valider). */
   integre?: boolean
 }
 
+const SANS_AFFAIRE = { numero: '', objet: '' }
 const SANS_SUGGESTION: SuggestionsEditions = { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] } }
 
 /** Le menu du bouton « Ajouter » de chaque canal qui en a un : ses mots ; ses entrees viennent du catalogue du C#. */
@@ -103,24 +116,6 @@ const MENUS: Partial<Record<CodeCanal, Omit<CatalogueChamp, 'entrees' | 'ajouter
   imp: { bouton: 'Ajouter une imprimante', titre: 'Imprimantes du greffe', recherche: 'Rechercher une imprimante' },
   cof: { bouton: 'Ajouter un coffre-fort', titre: 'Coffres-forts du greffe', recherche: 'Rechercher un coffre-fort ou son titulaire' },
 }
-
-/** Un canal d'envoi : son code pour le C#, son nom de colonne, le mot gris d'un champ vide. */
-type CodeCanal = 'imp' | 'cof' | 'mel' | 'trib'
-interface Canal { code: CodeCanal, nom: string, mot: string, icone: ReactNode }
-
-const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-const icone = (chemins: ReactNode) => <svg className="rig-editions__icone" viewBox="0 0 24 24" aria-hidden="true" {...trait}>{chemins}</svg>
-
-export const CANAUX: readonly Canal[] = [
-  { code: 'imp', nom: 'Impression', mot: 'impression',
-    icone: icone(<><path d="M7 9V4h10v5"></path><rect x="3.5" y="9" width="17" height="8" rx="2"></rect><path d="M7.5 14h9v6h-9z"></path></>) },
-  { code: 'cof', nom: 'Coffre-fort', mot: 'coffre',
-    icone: icone(<><rect x="3.5" y="4" width="17" height="16" rx="2.5"></rect><circle cx="12" cy="12" r="3.5"></circle><path d="M12 8.5v1.2M12 14.3v1.2M8.5 12h1.2M14.3 12h1.2"></path></>) },
-  { code: 'mel', nom: 'Courriel', mot: 'courriel',
-    icone: icone(<><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="M4 7.5l8 5.5 8-5.5"></path></>) },
-  { code: 'trib', nom: 'Tribunal digital', mot: 'tribunal',
-    icone: icone(<><path d="M3.5 9.5h17L12 4z"></path><path d="M6 10v7M10 10v7M14 10v7M18 10v7M3.5 19.5h17"></path></>) },
-]
 
 /** Ce que la liste de gauche range : les documents (au depart) ou les destinataires ; le tableau montre l'autre, ligne a ligne. */
 type Rangement = 'document' | 'destinataire'
@@ -152,6 +147,8 @@ const RANGEMENTS: Record<Rangement, MotsRangement> = {
 /** Le dernier rangement choisi, retenu par la fenetre (sessionStorage) : le panneau est remonte a chaque affaire et la page peut se
  *  recharger (dev.ps1), le choix reste, comme le repli et la hauteur que tient le C#. */
 const CLE_RANGEMENT = 'rig-editions-rangement'
+/** Le choix « Enveloppes », retenu de meme : le rangement d'avant reste, pour y revenir. */
+const CLE_ENVELOPPES = 'rig-editions-enveloppes'
 const rangementRetenu = (): Rangement => sessionStorage.getItem(CLE_RANGEMENT) === 'destinataire' ? 'destinataire' : 'document'
 
 /** Une colonne que le separateur de l'en-tete regle : la premiere (le destinataire ou le document), ou un canal ouvert. */
@@ -175,41 +172,11 @@ const ALERTE = (
   </svg>
 )
 
-/** Les trois crans de l'Impression qui part ; le mode absent d'une edition est « simple » (masque DMNED_MODE_ENVOI de RIG v2). */
-const MODES: readonly { code: ModeEnvoi, nom: string, titre: string }[] = [
-  { code: 'simple', nom: 'Simple', titre: 'Lettre simple' },
-  { code: 'lr', nom: 'LR', titre: 'Lettre recommandée' },
-  { code: 'lrar', nom: 'LRAR', titre: 'Lettre recommandée avec accusé de réception' },
-]
-
-/** « Nom (Qualité) », la forme des destinataires de RIG v2 : le nom, puis sa qualite dessous ; sans parenthese finale, le nom seul. */
-function nomEtQualite(destinataire: string): [nom: string, qualite: string | null] {
-  const m = /^(.*\S)\s*\(([^()]+)\)\s*$/.exec(destinataire)
-  return m ? [m[1]!, m[2]!.trim()] : [destinataire, null]
-}
-
 /** Un canal sans adresse ni coche sur aucune de ces lignes : sa colonne se replie. */
 const sansAdresse = (lignes: readonly { e: LigneEdition }[], code: CodeCanal) => lignes.every(({ e }) => {
   const { coche, valeur } = etatCanal(e, code)
   return !coche && valeur.trim().length === 0
 })
-
-/** « Pas de tribunal » est le choix « aucun » de la liste de RIG v2 (OPE_DESTINATAIRE) : le champ
- *  le montre vide, avec son mot gris, comme un canal qu'on n'utilise pas. */
-const AUCUN_TRIBUNAL = 'Pas de tribunal'
-
-/** Ce qu'un canal d'une edition coche, et ce qu'il vise. */
-export function etatCanal(e: LigneEdition, code: CodeCanal): { coche: boolean, valeur: string } {
-  switch (code) {
-    case 'imp': return { coche: e.imprimer, valeur: e.imprimante }
-    case 'cof': return { coche: e.coffreFort, valeur: e.detail?.coffreFort ?? '' }
-    case 'mel': return { coche: e.envoiParMail, valeur: e.detail?.courriel ?? '' }
-    case 'trib': {
-      const v = e.detail?.tribunalDigital ?? ''
-      return { coche: e.tribunalDigital, valeur: v === AUCUN_TRIBUNAL ? '' : v }
-    }
-  }
-}
 
 /** Le saut de ligne d'une infobulle. */
 const SAUT = String.fromCharCode(10)
@@ -221,7 +188,7 @@ function nombreEditions(n: number): string {
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
   vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
-  plan, integre = false }: ProprietesEditions) {
+  affaire = SANS_AFFAIRE, envois = 0, plan, integre = false }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -233,6 +200,9 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   const [choisies, poserChoisies] = useState<Record<Rangement, string | null>>({ document: null, destinataire: null })
   const [rouvertes, poserRouvertes] = useState<{ entree: string, canaux: readonly CodeCanal[] }>({ entree: '', canaux: [] })
   const mots = RANGEMENTS[par]
+  // Les enveloppes a la place du tableau, et ou en est leur relecture : elle survit a un detour par le tableau.
+  const [enEnveloppes, poserEnEnveloppes] = useState(() => sessionStorage.getItem(CLE_ENVELOPPES) === 'oui')
+  const [releve, poserReleve] = useState<Releve>(RELEVE_VIDE)
   // Les parts que l'agent a donnees aux colonnes avec les separateurs, par canal (pas par document), et la cellule d'en-tete de
   // chaque colonne ouverte : le separateur y lit la largeur rendue au debut de son geste.
   const [parts, poserParts] = useState<Partial<Record<CleColonne, number>>>({})
@@ -310,6 +280,33 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
     sessionStorage.setItem(CLE_RANGEMENT, vers)
     replier()
   }
+  // Sans edition, il n'y a pas d'enveloppe : le panneau dit pourquoi, comme avant.
+  const scene = enEnveloppes && !integre && affiche !== undefined
+  const montrerEnveloppes = (oui: boolean) => {
+    poserEnEnveloppes(oui)
+    if (oui) sessionStorage.setItem(CLE_ENVELOPPES, 'oui')
+    else sessionStorage.removeItem(CLE_ENVELOPPES)
+  }
+  // Des enveloppes au tableau : sur les documents de ce destinataire, ou toutes les cases se modifient.
+  const versTableau = (destinataire: string) => {
+    montrerEnveloppes(false)
+    poserChoisies((c) => ({ ...c, destinataire }))
+    poserPar('destinataire')
+    sessionStorage.setItem(CLE_RANGEMENT, 'destinataire')
+    replier()
+  }
+  const choix = (nom: string, nombreChoix: number, actif: boolean, prendre: () => void) => (
+    <button key={nom} type="button" role="radio" aria-checked={actif}
+            className={'rig-editions__par-choix' + (actif ? ' rig-editions__par-choix--actif' : '')} onClick={prendre}>
+      {nom} <span className="rig-editions__par-nombre">{nombreChoix}</span>
+    </button>
+  )
+  const rangements = (
+    <div className="rig-editions__par" role="radiogroup" aria-label="Ranger les éditions par">
+      {(Object.keys(RANGEMENTS) as Rangement[]).map((r) => choix(RANGEMENTS[r].nom, nomsDe(r).length, !scene && r === par, () => { montrerEnveloppes(false); ranger(r) }))}
+      {!integre && choix('Enveloppes', nomsDe('destinataire').length, scene, () => montrerEnveloppes(true))}
+    </div>
+  )
 
   // LA BARRE, toujours en bas, repliee comme depliee : a gauche la bascule (le chevron dit dans quel
   // sens le panneau s'ouvre), a droite l'avis, les erreurs et les boutons, fixes.
@@ -349,6 +346,15 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
       </section>
     )
   }
+  if (scene) {
+    return (
+      <section className={classe + ' rig-vged__editions--scene'} aria-label={nom}>
+        <Enveloppes editions={editions} erreurs={erreurs} figees={figees} modeles={suggestions.modeles ?? []} affaire={affaire} releve={releve}
+                    poserReleve={poserReleve} envois={envois} avis={avis} plan={plan} versTableau={versTableau}>{rangements}</Enveloppes>
+        {barre}
+      </section>
+    )
+  }
 
   return (
     <section className={classe} aria-label={nom} style={integre ? undefined : { height: hauteur }}>
@@ -370,14 +376,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
         <div className="rig-editions__carte rig-editions__corps">
           {affiche !== undefined && (
             <nav className="rig-editions__docs" aria-label={mots.nom}>
-              <div className="rig-editions__par" role="radiogroup" aria-label="Ranger les éditions par">
-                {(Object.keys(RANGEMENTS) as Rangement[]).map((r) => (
-                  <button key={r} type="button" role="radio" aria-checked={r === par}
-                          className={'rig-editions__par-choix' + (r === par ? ' rig-editions__par-choix--actif' : '')} onClick={() => ranger(r)}>
-                    {RANGEMENTS[r].nom} <span className="rig-editions__par-nombre">{nomsDe(r).length}</span>
-                  </button>
-                ))}
-              </div>
+              {rangements}
               {entrees.map((d) => (
                 <button key={d.nom} type="button" className={'rig-editions__document' + (d === affiche ? ' rig-editions__document--choisi' : '')}
                         aria-current={d === affiche ? 'true' : undefined} onClick={() => choisir(d.nom)}>

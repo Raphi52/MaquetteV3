@@ -1,0 +1,129 @@
+// VOIR ET ESSAYER LES ENVELOPPES DES ÉDITIONS (conv-2687) : le vrai panneau, dans un Chrome invisible, avec de vrais gestes.
+//
+//   node outils/planche-enveloppes.mjs [--taille 1500x860] [--theme clair] [--sortie <dossier>] [--seul <nom,nom>] [--fluide]
+//
+// Joue chaque scène de SCENES sur une page neuve (souris et clavier de Chrome, comme un agent), vérifie ce que le panneau a demandé,
+// et garde une image. --fluide mesure aussi les images par seconde pendant un coup de sceau.
+// Code de sortie : 0 tout passe, 1 une scène échoue ou une erreur est dans la console, 2 usage.
+
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+const args = process.argv.slice(2), opt = (nom, defaut) => { const i = args.indexOf(`--${nom}`); return i < 0 ? defaut : args[i + 1] }
+const [large, haut] = opt('taille', '1500x860').split('x').map(Number), theme = opt('theme', 'clair'), sortie = opt('sortie', join(tmpdir(), 'planche-enveloppes'))
+const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
+if (!chrome || !large || !haut) { console.error("Usage : voir l'en-tête de outils/planche-enveloppes.mjs (Chrome est nécessaire)"); process.exit(2) }
+
+const TENIR = '.rig-env__tenir', DIT = (texte) => `document.querySelector('.rig-env__mot').textContent.includes(${JSON.stringify(texte)})`
+const FICHE = (nom) => `document.querySelector('.rig-env__fiche h3')?.textContent===${JSON.stringify(nom)}`, COMPTE = (n) => `document.querySelector('.rig-env__compte')?.textContent.startsWith('${n} sur')`
+const VU = (cle) => `!!document.querySelector('[data-feuille*=${JSON.stringify(cle)}]:not([hidden])')`, DEMANDE = (geste) => `JSON.stringify(gestes).includes(${JSON.stringify(JSON.stringify(geste))})`
+/** Cachette tout en un clic de lecteur d'écran, sauf la facture, dont on choisit d'abord le modèle. */
+const TOUT = `(async()=>{for(let i=0;i<12&&!document.querySelector('[aria-label="Toutes les enveloppes sont cachetées"]');i++){const s=document.querySelector('.rig-env__erreurs select');if(s){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'Facture');s.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('.rig-env__tenir').click();await new Promise(r=>setTimeout(r,60))}})()`
+const SCENES = {
+  ouverture: async (p) => { await p.voir(FICHE('Me SERRANO Philippe')); await p.voir(VU('BODACC')) },
+  relacher: async (p) => { await p.voir(VU('BODACC')); await p.appuyer(TENIR); await p.pause(500); await p.lacher(); await p.voir(DIT('Restez appuyé')); await p.voir(COMPTE(0)) },
+  frappe: async (p) => { await p.voir(VU('BODACC')); await p.appuyer(TENIR); await p.voir(`getComputedStyle(document.querySelector('.rig-env')).getPropertyValue('--appui')==1`); await p.pause(180) },
+  cachetee: async (p) => { await p.voir(VU('BODACC')); await p.appuyer(TENIR); await p.voir(COMPTE(1)); await p.lacher(); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')); await p.voir(VU('Procureur')) },
+  sceau: async (p) => { await p.voir(VU('BODACC')); await p.appuyer('[data-sceau]'); await p.voir(COMPTE(1)); await p.lacher() },
+  clavier: async (p) => { await p.voir(VU('BODACC')); await p.dire(`document.querySelector('${TENIR}').focus()`); await p.touche('keyDown', ' '); await p.voir(COMPTE(1)); await p.touche('keyUp', ' '); await p.touche('keyDown', 'ArrowRight'); await p.voir(FICHE('Mme SIVERA Brigitte')); await p.pause(2600) },
+  lecture: async (p) => { await p.voir(VU('RCS')); await p.cliquer('[data-feuille*="RCS"]'); await p.voir(`document.querySelector('.rig-env__lecture h3')?.textContent.includes('RCS')`); await p.pause(900) },
+  file: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('[data-env^="Monsieur le Procureur"]'); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')) },
+  erreur: async (p) => {
+    await p.cliquer('[data-env-liste="TRANSNORD SA"]'); await p.voir(VU('Facture')); await p.appuyer(TENIR); await p.lacher(); await p.voir(DIT('À régler avant')); await p.photo('erreur-montree')
+    await p.choisir('.rig-env__erreurs select', 'Facture'); await p.voir(DEMANDE(['editionModifier', { ligne: 13, canal: 'mel', modele: 'Facture' }])); await p.voir(`!document.querySelector('.rig-env__erreurs')`)
+  },
+  mode: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__modes button:first-child'); await p.voir(DEMANDE(['editionModifier', { ligne: 5, canal: 'imp', mode: 'simple' }])); await p.voir(`document.querySelector('.rig-env__modes [aria-checked=true]').textContent==='Simple'`) },
+  retirer: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('[aria-label="Retirer Duplicata BODACC"]'); await p.voir(DEMANDE(['editionSupprimer', { ligne: 5 }])); await p.voir(`!!document.querySelector('[data-retire]')`); await p.pause(700) },
+  tout: async (p) => { await p.dire(TOUT); await p.voir(`document.querySelector('.rig-env__fiche h3').textContent==='Tout est cacheté'`); await p.pause(1800) },
+  envoi: async (p) => { await p.dire(TOUT); await p.pause(1500); await p.cliquer('.rig-editions__valider'); await p.pause(1900); await p.photo('envoi-vol'); await p.voir(`!!document.querySelector('.rig-env__parties')`); await p.pause(500); await p.photo('envoi-arrive'); await p.cliquer('.rig-env__parties button'); await p.voir(COMPTE(0)); await p.voir(VU('BODACC')) },
+  tableau: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__fiche > .rig-env__lien'); await p.voir(`!document.querySelector('.rig-env')&&document.querySelector('.rig-editions__doc').textContent==='Me SERRANO Philippe'`); await p.photo('tableau-vu'); await p.cliquer('.rig-editions__par-choix:last-child'); await p.voir(VU('BODACC')) },
+  foule: async (p) => { await p.voir(FICHE('Creancier numero 1')); await p.voir(VU('numero 9')) },
+}
+const voulues = opt('seul', '') ? opt('seul', '').split(',') : Object.keys(SCENES)
+
+const racine = fileURLToPath(new URL('..', import.meta.url)), pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
+const serveur = await createServer({
+  root: racine, configFile: join(racine, 'vite.config.ts'), cacheDir: join(racine, 'node_modules/.vite-enveloppes'), logLevel: 'silent', server: { port: 0, strictPort: false, hmr: false },
+  optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'three'] },
+})
+await serveur.listen()
+const base = `http://127.0.0.1:${serveur.httpServer.address().port}/outils/planche-enveloppes.html?theme=${theme}`
+const profil = mkdtempSync(join(tmpdir(), 'planche-enveloppes-'))
+const navigateur = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--hide-scrollbars', '--enable-gpu', '--use-angle=d3d11', 'about:blank'], { stdio: 'ignore', windowsHide: true })
+let fautes = 0
+try {
+  const temoin = join(profil, 'DevToolsActivePort')
+  for (let i = 0; !existsSync(temoin) && i < 200; i++) await pause(100)
+  const cible = (await (await fetch(`http://127.0.0.1:${readFileSync(temoin, 'utf8').split('\n')[0]}/json`)).json()).find((c) => c.type === 'page')
+  const fil = new WebSocket(cible.webSocketDebuggerUrl), attendues = new Map()
+  let numero = 0, plaintes = []
+  await new Promise((ok, non) => { fil.onopen = ok; fil.onerror = non })
+  fil.onmessage = ({ data }) => {
+    const m = JSON.parse(data)
+    if (m.id) { attendues.get(m.id)?.(m); attendues.delete(m.id) }
+    else if (m.method === 'Runtime.exceptionThrown') plaintes.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') plaintes.push(m.params.args.map((x) => x.value ?? x.description).join(' '))
+  }
+  const cdp = (method, params = {}) => new Promise((ok, non) => {
+    attendues.set(++numero, (m) => (m.error ? non(new Error(`${method} : ${m.error.message}`)) : ok(m.result)))
+    fil.send(JSON.stringify({ id: numero, method, params }))
+  })
+  const dire = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value }
+  mkdirSync(sortie, { recursive: true })
+  let souris = [0, 0]
+  const pointer = (type, plus = {}) => cdp('Input.dispatchMouseEvent', { type, x: souris[0], y: souris[1], button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1, ...plus })
+  const page = {
+    dire, pause,
+    async voir(condition, ms = 9000) { for (const fin = Date.now() + ms; Date.now() < fin; await pause(60)) if (await dire(condition)) return; throw new Error(`jamais vu : ${condition}`) },
+    /** Le centre visible d'un élément, vérifié : c'est bien lui que la souris touche. */
+    async viser(q) {
+      await page.voir(`(e=>e&&!e.hidden&&e.getBoundingClientRect().width>0)(document.querySelector(${JSON.stringify(q)}))`)
+      const point = await dire(`(()=>{const e=document.querySelector(${JSON.stringify(q)}),r=e.getBoundingClientRect();for(const [a,b] of [[.5,.5],[.5,.25],[.3,.6],[.7,.6],[.5,.85],[.2,.3],[.85,.8],[.9,.5]]){const x=r.left+r.width*a,y=r.top+r.height*b;if(e.contains(document.elementFromPoint(x,y)))return [x,y]}return null})()`)
+      if (!point) throw new Error(`recouvert : ${q}`)
+      souris = point
+      await pointer('mouseMoved')
+    },
+    async appuyer(q) { await page.viser(q); await pointer('mousePressed') },
+    lacher: () => pointer('mouseReleased'),
+    async cliquer(q) { await page.appuyer(q); await page.lacher() },
+    choisir: (q, v) => dire(`(e=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,${JSON.stringify(v)});e.dispatchEvent(new Event('change',{bubbles:true}))})(document.querySelector(${JSON.stringify(q)}))`),
+    touche: (type, key) => cdp('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: key === ' ' ? 32 : 39 }),
+    async photo(nom) { writeFileSync(join(sortie, `${nom}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')) },
+  }
+  await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await cdp('Emulation.setDeviceMetricsOverride', { width: large, height: haut, deviceScaleFactor: 1, mobile: false })
+  // La premiere page attend que Vite prepare ses paquets : hors du temps des scenes.
+  await cdp('Page.navigate', { url: base })
+  await page.voir(`!!document.querySelector('[data-env]:not([hidden])')`, 90000)
+  for (const nom of voulues) {
+    plaintes = []
+    const debut = Date.now()
+    try {
+      await cdp('Page.navigate', { url: base + (nom === 'foule' ? '&foule' : '') + `&n=${nom}` })
+      await page.voir(`document.readyState==='complete'&&location.search.includes('n=${nom}')&&!!document.querySelector('.rig-env canvas')`, 20000)
+      await SCENES[nom](page)
+    } catch (e) { plaintes.push(e.message) }
+    await page.photo(nom)
+    await page.lacher()
+    if (plaintes.length) fautes++
+    console.log(`${plaintes.length ? 'ECHEC' : 'ok   '} ${nom} ${Date.now() - debut} ms ${plaintes.join(' | ').slice(0, 700)}`)
+  }
+  if (args.includes('--fluide')) {
+    await page.voir(`!!document.querySelector('${TENIR}')`)
+    await page.appuyer(TENIR)
+    const d = await dire(`new Promise(ok=>{const f=[];let a=performance.now();const t=m=>{f.push(m-a);a=m;f.length<150?requestAnimationFrame(t):ok(f.slice(5).sort((x,y)=>x-y))};requestAnimationFrame(t)})`)
+    await page.lacher()
+    console.log(`fluidité : ${Math.round(1000 / (d.reduce((s, x) => s + x, 0) / d.length))} images/s, la plus lente ${Math.round(d.at(-1))} ms`)
+  }
+  console.log(sortie)
+  await Promise.race([cdp('Browser.close').catch(() => undefined), pause(1500)])
+} finally {
+  navigateur.kill()
+  await Promise.race([serveur.close(), pause(1500)])
+  try { rmSync(profil, { recursive: true, force: true, maxRetries: 3 }) } catch { /* Chrome n'a pas encore tout lâché : le dossier temporaire sera balayé. */ }
+}
+process.exit(fautes ? 1 : 0)

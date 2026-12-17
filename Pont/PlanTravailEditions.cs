@@ -162,6 +162,9 @@ public sealed partial class SessionPlanTravail
     private string? EnvoiEditions;
     internal const string AvisEnvoi = "Envoi des éditions…";
 
+    /// <summary>Les envois que le serveur a acceptes (DossierVue.EditionsEnvois) : jamais ceux de la demonstration, ou rien ne part.</summary>
+    private int EnvoisReussis;
+
     /// <summary>La derniere lecture ou le dernier envoi parti vers la file : un banc l'attend avant de relire la vue.</summary>
     public Task EchangeEditions { get; private set; } = Task.CompletedTask;
 
@@ -475,7 +478,8 @@ public sealed partial class SessionPlanTravail
         Planifier(() =>
         {
             if (AffaireChargee?.Numero == affaire.Numero) AvisEditions = resultat.Message;
-            if (!resultat.Fait) EnvoiEditions = null;
+            if (resultat.Fait) EnvoisReussis++;
+            else EnvoiEditions = null;
         });
         if (!resultat.Fait) return;
         try { await LireFileAsync(serveur, greffe, affaire); }

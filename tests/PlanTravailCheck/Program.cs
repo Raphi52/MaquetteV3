@@ -703,7 +703,7 @@ internal static class Programme
         Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
         Exiger(plan.Vue().Dossier!.EditionsErreurs.Length == 0, "jumeau : une file differee suffit sans imprimante (Production (PS))");
         Agir("editionsValider");
-        Exiger(plan.Vue().Dossier!.EditionsAvis == NonEnvoye && Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" },
+        Exiger(plan.Vue().Dossier! is { EditionsAvis: NonEnvoye, EditionsEnvois: 0 } && Proc() is { EnvoiParMail: true, Detail.Courriel: "greffe@justice.fr" },
             $"sans erreur, Envoyer dit que rien n'est envoye sur la demonstration, et garde les changements ({plan.Vue().Dossier!.EditionsAvis})");
 
         // AJOUTER ET RETIRER UN DESTINATAIRE (demande du 05/12/2026, « faut pouvoir ajouter et supprimer un destinataire aussi »,
@@ -1381,7 +1381,7 @@ internal static class Programme
                && premier.Changements.SequenceEqual([new ChangementEditionAttente(101, Exemplaires: 3, AdresseCourriel: "greffe@justice.fr"),
                                                       new ChangementEditionAttente(103, CoffreFort: false)]),
             $"Envoyer poste les seuls changements, edition par edition, a la route du lot 2 ({JsonSerializer.Serialize(serveur.Envois.LastOrDefault())})");
-        Exiger(D().EditionsAvis == serveur.Refus && serveur.Lectures().Length == 1 && D().Editions[0] is { Exemplaires: 3 },
+        Exiger(D().EditionsAvis == serveur.Refus && D().EditionsEnvois == 0 && serveur.Lectures().Length == 1 && D().Editions[0] is { Exemplaires: 3 },
             $"le refus du serveur s'affiche mot pour mot dans la barre ; la file n'est pas relue, les changements restent ({D().EditionsAvis})");
 
         // --- E. Envoyer, ENREGISTRE : le message du serveur, puis la file relue (ce qu'elle porte desormais).
@@ -1395,7 +1395,7 @@ internal static class Programme
             $"pendant l'envoi, le mode d'envoi ne change pas (envoi fini : {plan.EchangeEditions.IsCompleted} ; {D().Editions[2].ModeEnvoi})");
         relecture.SetResult();
         Attendre();
-        Exiger(D().EditionsAvis == "2 éditions enregistrées." && serveur.Lectures().Length == 2
+        Exiger(D() is { EditionsAvis: "2 éditions enregistrées.", EditionsEnvois: 1 } && serveur.Lectures().Length == 2
                && D().Editions[0] is { Exemplaires: 3, Detail.Courriel: "greffe@justice.fr" } && D().Editions[2] is { CoffreFort: false },
             $"enregistrees : la barre dit combien (message du serveur), et la file relue montre ce qui est en base ({D().EditionsAvis})");
         Agir("editionsValider");

@@ -467,6 +467,29 @@ par demande, l'anneau de la demande la plus pressée. C'est le seul écran qui e
   à distance, 1500 × 900, carte Intel UHD 730 : 63 à 66 images/s pendant un geste.
 - **Placement** (`placement.ts`) : calcul pur, testé ; aucun nom ne doit en toucher un autre.
 
+## Les enveloppes des éditions (conv-2687, 17/12/2026)
+
+Le panneau des éditions a trois choix : **Documents**, **Destinataires** (le tableau) et **Enveloppes**, une scène 3D où chaque
+destinataire est une enveloppe qu'on relit puis qu'on cachette en restant appuyé. Le tableau n'a pas changé.
+
+| Quoi | Où |
+|---|---|
+| ranger les lignes en enveloppes, dire laquelle passe ensuite | `src/plan/enveloppes/modele.ts` (calcul pur, testé) |
+| les textes, les boutons, l'état | `Enveloppes.tsx` et `Enveloppes.css` |
+| le dessin : mouvements, sceau, éclats | `scene.ts`, chargé à l'ouverture du mode ; `objets.ts` pour les formes et les textures |
+| les canaux, partagés avec le tableau | `src/plan/canauxEdition.tsx` |
+
+- **Cacheter est un repère de relecture**, gardé par la page tant que l'affaire reste ouverte : rien ne part au C#. Une ligne changée depuis rouvre son enveloppe.
+  Le mode d'envoi, le modèle du courriel, retirer et rétablir sont les gestes du tableau, sur les mêmes lignes.
+- **Elles ne s'envolent que sur un envoi réussi** (`DossierVue.EditionsEnvois`, compté par `Pont/PlanTravailEditions.cs`) : jamais sur la
+  démonstration, où rien ne part.
+- **Une feuille est un schéma** : titre, affaire, destinataire et envoi sont vrais ; le texte du courrier n'est pas connu ici, ce sont des traits gris.
+- **Les couleurs** : l'accueil et le carnet coupent la conversion de couleurs de three.js pour toute la page ; `lin()` (objets.ts) la refait.
+- **Sans WebGL** (et dans les tests), les mêmes boutons à plat, et un clic cachette.
+
+Voir et essayer, depuis `web/` : `node outils/planche-enveloppes.mjs` joue chaque geste à la souris dans un Chrome invisible et garde
+une image par scène (`--seul frappe,envoi`, `--taille 1100x640`, `--fluide`).
+
 ## Le nouvel accueil en cartes (conv-2630, 16/12/2026)
 
 - **Deux accueils.** `composants/Accueil.tsx` monte le nouveau (`accueil/nouveau/`) quand la vue porte `nouveau`, sinon
