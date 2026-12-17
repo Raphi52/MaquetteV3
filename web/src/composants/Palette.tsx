@@ -121,7 +121,6 @@ const TRACES: Record<string, ReactNode> = {
   siren: <><path d="M3 3h10v10H3z" /><path d="M8 5.5v5M5.5 8h5" /></>,
   loupe: <><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></>,
   ecran: <><path d="M2 3h12v8H2z" /><path d="M6 14h4M8 11v3" /></>,
-  horloge: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>,
   agir: <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />,
 }
 
@@ -986,8 +985,8 @@ function Lumiere() {
   const toile = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = toile.current
-    // jsdom n'a pas de toile 2D : il crierait « not implemented » a chaque test.
-    const g = c && typeof CanvasRenderingContext2D !== 'undefined' && !/jsdom/i.test(navigator.userAgent) ? c.getContext('2d') : null
+    // jsdom n'a pas de toile 2D (CanvasRenderingContext2D absent) : getContext y crierait « not implemented » a chaque test.
+    const g = c && typeof CanvasRenderingContext2D !== 'undefined' ? c.getContext('2d') : null
     if (!c || !g) return
     const style = getComputedStyle(c)
     /** Un jeton du theme en r, g, b : la toile normalise toute couleur CSS en #rrggbb. */

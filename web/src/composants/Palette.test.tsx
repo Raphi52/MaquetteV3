@@ -489,7 +489,6 @@ describe('Palette : Verre liquide', () => {
   it('la plaque et la pastille COULENT : a mi-course elles couvrent l ancienne place et la nouvelle, un peu ecrasees', () => {
     // jsdom ne place rien et n'a pas Web Animations : les lignes sont posees a 50 px l'une de l'autre, les onglets a 100 px.
     const rang = (e: Element, choix: string) => [...document.querySelectorAll(choix)].indexOf(e)
-    const proto = HTMLElement.prototype as unknown as Record<string, unknown>
     const avant = ['offsetTop', 'offsetHeight', 'offsetLeft', 'offsetWidth', 'animate', 'getAnimations'].map((k) => [k, Object.getOwnPropertyDescriptor(HTMLElement.prototype, k)] as const)
     const mesure = (f: (e: HTMLElement) => number) => ({ configurable: true, get(this: HTMLElement) { return f(this) } })
     Object.defineProperty(HTMLElement.prototype, 'offsetTop', mesure((e) => Math.max(0, rang(e, '.rig-palette__ligne')) * 50))
@@ -497,8 +496,8 @@ describe('Palette : Verre liquide', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetLeft', mesure((e) => Math.max(0, rang(e, '.rig-palette__source')) * 100))
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', mesure(() => 90))
     const animer = vi.fn()
-    proto.animate = animer
-    proto.getAnimations = () => []
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, writable: true, value: animer })
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', { configurable: true, writable: true, value: () => [] })
     try {
       const p = rendre()
       const plaque = p.container.querySelector<HTMLElement>('.rig-palette__plaque')!
@@ -524,7 +523,7 @@ describe('Palette : Verre liquide', () => {
     } finally {
       for (const [k, d] of avant) {
         if (d) Object.defineProperty(HTMLElement.prototype, k, d)
-        else delete proto[k]
+        else Reflect.deleteProperty(HTMLElement.prototype, k)
       }
     }
   })
