@@ -2812,6 +2812,8 @@
 .rig-infos__frise { margin-top: 0; padding: 0 0 var(--rig-esp-2);
     border-top: 0; border-bottom: 1px solid var(--rig-bord, rgba(255,255,255,.12));
     position: sticky; top: 0; z-index: 3; background: var(--rig-fond); }
+/* Colonne etroite : les etapes defilent SOUS les fleches, qui restent aux deux bords (« › » partait hors de vue avec les dernieres). */
+.rig-infos__frise .rig-frise__fleche { position: sticky; left: 0; right: 0; z-index: 1; background: var(--rig-fond); }
 /* Les trois vues de remplissage : renseignes / a saisir / tous. */
 .rig-infos__vue { display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
     flex: none; padding: var(--rig-esp-2) 0 0;

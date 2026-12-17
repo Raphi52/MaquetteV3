@@ -284,6 +284,29 @@ describe('FicheInformationsDossier', () => {
     expect(await defiler(vue(), etape2(vue()))).toBe(300)
   })
 
+  it('colonne etroite : l\'etape courante est ramenee au milieu de la frise, pas laissee hors de vue', async () => {
+    // jsdom ne met rien en page : une barre de 380 px, des etapes de 94 px tous les 102 px.
+    const largeurs = [vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(380),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(94),
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.parentElement ? [...this.parentElement.children].indexOf(this) * 102 : 0
+      })]
+    try {
+      const noms = ['Identite', 'Activite', 'Personnes liees', 'Capital', 'Mentions', 'Procedures']
+      const { container } = monter({
+        'FicheInformationsDossier.Vue': () => vue({
+          frise: {
+            page: 4, precedentInactif: false, suivantInactif: false,
+            pas: noms.map((titre, index) => ({ index, titre, blocs: 1, remplis: 1, total: 2, etat: 'partiel', courant: index === 4, bloquants: 0, jauge: 50 })),
+          },
+        }),
+      })
+      await screen.findByText('Mentions')
+      // « Mentions » commence a 510 px : sans defilement, elle est au-dela des 380 px visibles.
+      expect(container.querySelector('.rig-infos__frise')!.scrollLeft).toBe(510 - (380 - 94) / 2)
+    } finally { largeurs.forEach((l) => l.mockRestore()) }
+  })
+
   it('dossier du greffe : une demande de modification part de la valeur de la base et nomme sa ligne', async () => {
     const edition = duGreffe(dirigeants(2), { lectureSeule: false, verrou: { enAttente: false, attente: 0, enEdition: true, brouillon: 0 } })
     const agir = vi.fn(() => edition)

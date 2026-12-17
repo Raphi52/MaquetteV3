@@ -421,8 +421,16 @@ function LignesDuBloc({ bloc, toutes, lectureSeule, geste }: { bloc: SectionFich
 }
 
 function Frise({ frise, geste }: { frise: FriseFicheVue, geste: Geste }) {
+  // Colonne etroite : les etapes defilent entre les deux fleches, et l'etape ouverte revient au milieu. Sans cela, sur un
+  // dossier du greffe (6 etapes, 418 px), « Mentions et observations » s'ouvrait hors de vue.
+  const barre = useRef<HTMLOListElement>(null)
+  const courante = frise.pas.findIndex((g) => g.courant)
+  useLayoutEffect(() => {
+    const pas = barre.current?.querySelectorAll<HTMLElement>('.rig-frise__pas')[courante]
+    if (barre.current && pas) barre.current.scrollLeft = pas.offsetLeft - (barre.current.clientWidth - pas.offsetWidth) / 2
+  }, [courante])
   return (
-    <ol className="rig-frise rig-frise--h rig-infos__frise">
+    <ol ref={barre} className="rig-frise rig-frise--h rig-infos__frise">
       <li className="rig-frise__fleche">
         <button className="rig-frise__fleche-bouton" title="Étape précédente"
                 disabled={frise.precedentInactif}
