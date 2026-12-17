@@ -41,7 +41,8 @@ import { dateSaisie, useNombreSaisi } from '../saisie'
 import type { ContexteDossierVue } from '../plan/types'
 import {
   BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, EnteteCase,
-  EnteteListe, LigneDetail, ListeModerne, MenuLigne, PiedListe, PointEtat, VuesListe, exporterCsv, normaliser, useSelectionListe,
+  EnteteListe, LigneDetail, ListeModerne, MenuLigne, PiedListe, PointEtat, VuesListe, actionsExportCopie, exporterCsv, normaliser,
+  useSelectionListe,
   useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
 import { EnteteTriable } from '../composants/EnteteTriable'
@@ -294,13 +295,15 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const cochees = rangees.filter((d) => selection.estCochee(d.numero))
   const cocheesEnCours = cochees.filter((d) => d.enCours)
 
+  const entetesExport = ['N Demande', 'Nom de la demande', 'N Dossier', 'Siren', 'Client', 'Traitement', 'Etat', 'En cours',
+                         'Date de creation', 'Date de validation', 'Utilisateur']
+  const ligneExport = (d: LigneDemande) => [d.numero, d.nom, d.dossier, d.siren, d.client, d.traitementLibelle, d.etat,
+                                            d.enCours ? 'oui' : '', d.creation, d.validation, d.utilisateur]
   function exporter(lignes: readonly LigneDemande[], fichier: string) {
-    exporterCsv(fichier,
-      ['N Demande', 'Nom de la demande', 'N Dossier', 'Siren', 'Client', 'Traitement', 'Etat', 'En cours',
-       'Date de creation', 'Date de validation', 'Utilisateur'],
-      lignes.map((d) => [d.numero, d.nom, d.dossier, d.siren, d.client, d.traitementLibelle, d.etat, d.enCours ? 'oui' : '',
-                         d.creation, d.validation, d.utilisateur]))
+    exporterCsv(fichier, entetesExport, lignes.map(ligneExport))
   }
+  // « Copier » de la barre de selection (texte tabule collable dans Excel) : les memes colonnes que l'export.
+  const [copier] = actionsExportCopie({ fichier: 'demandes-selection.csv', entetes: entetesExport, lignes: () => cochees.map(ligneExport) })
 
   return (
     <div className="rig-proc__corps">
@@ -502,6 +505,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
           { libelle: 'Supprimer l’état en cours', desactive: cocheesEnCours.length === 0,
             icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 7v4.5M9.5 7v4.5M4.5 4.5l.7 9h5.6l.7-9M6.2 4.5V2.8h3.6v1.7" /></svg>,
             agir: () => { void supprimerEtatEnCours(cocheesEnCours.map((d) => d.numero)) } },
+          copier!,
           { libelle: 'Exporter la selection',
             icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" /></svg>,
             agir: () => exporter(cochees, 'demandes-selection.csv') },

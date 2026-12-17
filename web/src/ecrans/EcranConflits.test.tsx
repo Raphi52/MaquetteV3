@@ -38,8 +38,9 @@ describe('EcranConflits', () => {
     expect(await screen.findByText(/^2 écart\(s\) — greffe 8002/)).toBeTruthy()
     const lignes = screen.getAllByRole('row').slice(1, 3)
     // La fiche, son nom en gras, sa sorte en gris ; le type en pastille ; l'etat en point colore.
-    expect(lignes[0]!.querySelector('td')!.textContent).toBe('DUPONTclient 3001')
-    expect(lignes[0]!.querySelector('td')!.getAttribute('title')).toBe('client 3001 — DUPONT')
+    // La premiere cellule est la case ronde de la selection ; la fiche suit.
+    expect(lignes[0]!.querySelector('td:not(.rig-lm-cellule-case)')!.textContent).toBe('DUPONTclient 3001')
+    expect(lignes[0]!.querySelector('td:not(.rig-lm-cellule-case)')!.getAttribute('title')).toBe('client 3001 — DUPONT')
     expect(lignes[0]!.textContent).toContain('À traiter')
     expect(lignes[1]!.textContent).toContain('En retard')
     expect(lignes.map((l) => l.querySelector('.rig-lm-pastille')!.className))
@@ -178,6 +179,53 @@ describe('EcranConflits, liste moderne', () => {
     expect(pont.appels.mock.calls.length).toBe(appels)
     fireEvent.change(champ, { target: { value: 'zzz' } })
     expect(screen.getByText('Aucune des 2 fiches ne contient « zzz ».')).toBeTruthy()
+  })
+
+  it('selection multiple : Tout cocher, « Marquer traités » appelle le pont pour chaque ecart, Copier et Exporter', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const pont = installerFauxPont({
+      'EcranConflits.Ouvrir': () => vue(),
+      'EcranConflits.Traiter': (id) => vue({ ecarts: id === 7 ? [vue().ecarts[1]!] : [], message: `écart ${String(id)} traité.` }),
+    })
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const { container } = render(<EcranConflits ouvrirDossier={() => {}} ouvrir={() => {}} />)
+      await screen.findByText(/^2 écart\(s\) — greffe 8002/)
+      expect(container.querySelectorAll('.rig-lm-table colgroup col')).toHaveLength(6)
+      fireEvent.change(screen.getByLabelText('Aller à une fiche…'), { target: { value: 'zzz' } })
+      expect(screen.getByText('Aucune des 2 fiches ne contient « zzz ».').getAttribute('colspan')).toBe('6')
+      fireEvent.change(screen.getByLabelText('Aller à une fiche…'), { target: { value: '' } })
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+      expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('true')
+      expect([...container.querySelectorAll('.rig-lm-table tbody tr')].every((tr) => tr.className.includes('rig-lm-cochee'))).toBe(true)
+      const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+      expect([...barre.querySelectorAll('button.rig-lm-selection__action')].map((b) => b.textContent)).toEqual(['Marquer traités', 'Copier', 'Exporter'])
+
+      fireEvent.click(within(barre).getByRole('button', { name: 'Copier' }))
+      await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      expect(ecrire.mock.calls[0]![0]).toContain('client 3001 — DUPONT\tClient\t21/11/2026 10:15\t1\tÀ traiter')
+
+      fireEvent.click(within(barre).getByRole('button', { name: 'Marquer traités' }))
+      expect(await screen.findByText('écart 6 traité.')).toBeTruthy()
+      expect(pont.appels).toHaveBeenCalledWith('EcranConflits.Traiter', 7, false, null)
+      expect(pont.appels).toHaveBeenCalledWith('EcranConflits.Traiter', 6, false, null)
+      expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
+  it('sans le droit de traiter, la barre de selection ne propose que Copier et Exporter', async () => {
+    installerFauxPont({ 'EcranConflits.Ouvrir': () => vue({ peutTraiter: false }) })
+    render(<EcranConflits ouvrirDossier={() => {}} ouvrir={() => {}} />)
+    await screen.findByText(/^2 écart\(s\) — greffe 8002/)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'écart client 3001 — DUPONT' }))
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+    const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+    expect([...barre.querySelectorAll('button.rig-lm-selection__action')].map((b) => b.textContent)).toEqual(['Copier', 'Exporter'])
   })
 
   it('nomDeFiche separe le nom de la sorte de fiche', () => {

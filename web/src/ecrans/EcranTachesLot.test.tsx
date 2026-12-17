@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranTachesLot, type VueTachesLot } from './EcranTachesLot'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -60,15 +60,17 @@ describe('EcranTachesLot', () => {
     expect(screen.getByText('Denomination').getAttribute('title')).toBe('INSCRIT_PM.DENOMINATION')
 
     const [incomplet, pret] = [...container.querySelectorAll('tbody tr')]
+    // La premiere cellule est la case ronde de la selection : les colonnes de donnees suivent.
+    const cellules = (tr: Element) => tr.querySelectorAll('td:not(.rig-lm-cellule-case)')
     expect(incomplet!.getAttribute('title')).toBe('1 champ(s) et 2 publication(s) a traiter')
-    expect(incomplet!.querySelectorAll('td')[3]!.textContent).toBe('0 / 2 tout')
-    expect(morceaux(incomplet!.querySelectorAll('td')[3]!)).toEqual(['0', ' / ', '2', ' ', '<button>'])
+    expect(cellules(incomplet!)[3]!.textContent).toBe('0 / 2 tout')
+    expect(morceaux(cellules(incomplet!)[3]!)).toEqual(['0', ' / ', '2', ' ', '<button>'])
     expect((incomplet!.querySelector('.rig-tache__terminer') as HTMLButtonElement).disabled).toBe(true)
     expect(pret!.getAttribute('title')).toBe('Pret a terminer')
     expect((pret!.querySelector('.rig-tache__terminer') as HTMLButtonElement).disabled).toBe(false)
     // La societe en gras, son numero en gris ; l'etat du dossier en point colore.
-    expect(incomplet!.querySelectorAll('td')[0]!.textContent).toBe('TRANSNORD SA004151')
-    expect(incomplet!.querySelectorAll('td')[2]!.textContent).toBe('3 a traiter')
+    expect(cellules(incomplet!)[0]!.textContent).toBe('TRANSNORD SA004151')
+    expect(cellules(incomplet!)[2]!.textContent).toBe('3 a traiter')
     expect(incomplet!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(pret!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
     expect(container.querySelector('.rig-lm-pied')!.textContent)
@@ -84,7 +86,7 @@ describe('EcranTachesLot', () => {
     expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(false)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: '004176' } })
-    expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')!.textContent)).toEqual(['SCI DU PARC004176'])
+    expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td:not(.rig-lm-cellule-case)')!.textContent)).toEqual(['SCI DU PARC004176'])
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 1 dossier(s) · 1 pret(s) a terminer')
     fireEvent.change(champ, { target: { value: 'zzz' } })
     expect(screen.getByText('Aucun des 2 dossiers ne contient « zzz ».')).toBeTruthy()
@@ -140,6 +142,50 @@ describe('EcranTachesLot', () => {
     expect(morceaux(container.querySelector('.rig-resultats-proc .rig-vide'))).toEqual([
       '« ', 'Changer un dirigeant', ' » se saisit ', '<b>', ' (plusieurs ', 'dirigeant',
       's par dossier). Ouvrir chaque affaire depuis la file d\'alertes.'])
+  })
+
+  it('selection multiple : Tout cocher, Tout propager et Terminer sur les seuls dossiers concernes, Copier', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const pont = installerFauxPont({ 'EcranTachesLot.Vue': () => vueDeno(), 'EcranTachesLot.Agir': () => vueDeno() })
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const { container } = render(<EcranTachesLot session="s1" version={0} />)
+      await screen.findByText('TRANSNORD SA')
+      expect(container.querySelectorAll('colgroup col')).toHaveLength(6)
+      expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+      expect([...container.querySelectorAll('tbody tr')].every((tr) => tr.className === 'rig-lm-cochee')).toBe(true)
+      const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+      const action = (nom: string) => [...barre.querySelectorAll('button')].find((b) => b.textContent === nom) as HTMLButtonElement
+
+      // Tout propager : le seul dossier qui a encore des publications (004151) ; Terminer : le seul pret (004176).
+      fireEvent.click(action('Tout propager'))
+      await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranTachesLot.Agir', 's1', 'ToutPropager', '004151'))
+      expect(pont.appels).not.toHaveBeenCalledWith('EcranTachesLot.Agir', 's1', 'ToutPropager', '004176')
+      fireEvent.click(action('Terminer'))
+      await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranTachesLot.Agir', 's1', 'Terminer', '004176'))
+      expect(pont.appels).not.toHaveBeenCalledWith('EcranTachesLot.Agir', 's1', 'Terminer', '004151')
+
+      fireEvent.click(action('Copier'))
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      expect(ecrire.mock.calls[0]![0]).toBe('Dossier\tSociété\tDenomination\tÉtat\tPropagation\r\n'
+        + '004151\tTRANSNORD SA\t\t3 à traiter\t0 / 2\r\n004176\tSCI DU PARC\tNOUVEAU NOM\tPrêt\t2 / 2')
+      expect(action('Exporter')).toBeTruthy()
+
+      // Un dossier sorti par le filtre quitte la selection : la barre ne compte plus que le dossier affiche.
+      fireEvent.change(screen.getByLabelText('Aller a un dossier…'), { target: { value: '004176' } })
+      expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1')
+      const restante = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+      const bouton = (nom: string) => [...restante.querySelectorAll('button')].find((b) => b.textContent === nom) as HTMLButtonElement
+      expect(bouton('Tout propager').disabled).toBe(true)
+      expect(bouton('Tout propager').title).toBe('Aucun dossier coché n\'a de publication à traiter')
+      expect(bouton('Terminer').disabled).toBe(false)
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
   })
 
   it('une nouvelle version (la coquille a change de recette) relit la vue', async () => {

@@ -265,6 +265,34 @@ describe('EcranDemandes en liste moderne', () => {
     expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
   })
 
+  it('« Copier » s\'insere entre « Supprimer l\'etat en cours » et « Exporter la selection », et copie les demandes cochees', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    installerFauxPont({
+      'EcranDemandes.Trouver': (): VueDemandes => ({
+        traitements: ['PROC_DEMANDE'], etats: [], total: 2, libellesTraitements: ['Demandes'],
+        lignes: ['D1', 'D2'].map((n) => ligne(n, `00${n}`, false)),
+      }),
+    })
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      render(<EcranDemandes valides={[]} ouvrir={() => {}} />)
+      await screen.findByText('Demande D2')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la demande D2' }))
+      const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+      expect([...barre.querySelectorAll('button.rig-lm-selection__action')].map((b) => b.textContent))
+        .toEqual(['Supprimer l’état en cours', 'Copier', 'Exporter la selection'])
+      fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      const [entetes, ...lignes] = (ecrire.mock.calls[0]![0] as string).split('\r\n')
+      expect(entetes!.split('\t')[0]).toBe('N Demande')
+      expect(lignes.map((l) => l.split('\t')[0])).toEqual(['D2'])
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
   it('une demande se lit par sa societe, son objet et son numero', () => {
     expect(identiteDemande('Modification - SCI DU PARC')).toEqual({ societe: 'SCI DU PARC', objet: 'Modification' })
     expect(identiteDemande('Demande D2')).toEqual({ societe: 'Demande D2', objet: '' })

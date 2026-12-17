@@ -33,7 +33,8 @@ import type { ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateSaisie, useNombreSaisi } from '../saisie'
 import {
-  CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, normaliser,
+  BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
+  MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, normaliser, useSelectionListe,
   type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
 
@@ -97,8 +98,9 @@ export function teinteCategorie(libelle: string): Teinte {
   return 'gris'
 }
 
-/** Les colonnes du tableau a une ligne : chevron, Acte, Categorie, Date de depot, Demat., Anomalies, menu. */
-const NbColonnes = 7
+/** Les colonnes du tableau a une ligne : case, chevron, Acte, Categorie, Date de depot, Demat., Anomalies, menu. */
+const NbColonnes = 8
+const cleActe = (a: LigneActe) => a.id ?? String(a.rang)
 
 export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
   const [critActeCritere, setCritActeCritere] = useState('')
@@ -128,14 +130,30 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
     return () => { perime = true }
   }, [critActeCritere, critAbrege, critTypeDepot, critDu, critAu, critNonNumerisables, critAnomalies, topMax.valeur, relecture])
 
-  async function definirNumerisable(a: LigneActe) {
+  async function definirNumerisables(actes: readonly LigneActe[], sansDocument: boolean) {
+    if (actes.length === 0) return
     setEnvoi(true)
+    const dits: string[] = []
+    const refus: string[] = []
+    let faits = 0
     try {
-      const r = await appeler<ResultatGesteVue>('EcranActes.ModifierSansDocument', a.id, a.numerisable)
-      setAnnonce(r.message)
-      if (r.fait) setRelecture((n) => n + 1)
-    } catch {
-      setAnnonce("Le pont n'a pas répondu : rien n'est enregistré.")
+      for (const a of actes) {
+        try {
+          const r = await appeler<ResultatGesteVue>('EcranActes.ModifierSansDocument', a.id, sansDocument)
+          if (r.fait) faits++
+          if (r.fait || r.sansEcrivain) dits.push(r.message)
+          else refus.push(r.message)
+        } catch {
+          refus.push(actes.length === 1
+            ? "Le pont n'a pas répondu : rien n'est enregistré."
+            : `${a.depot || a.id} : le pont n'a pas répondu, rien n'est enregistré.`)
+        }
+      }
+      if (refus.length > 0) setAnnonce(refus.join(' '))
+      else setAnnonce(faits > 1
+        ? `${faits} actes définis comme ${sansDocument ? 'non numérisables' : 'numérisables'}.`
+        : dits[0] ?? null)
+      if (faits > 0) setRelecture((n) => n + 1)
     } finally {
       setEnvoi(false)
     }
@@ -152,6 +170,11 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
   // Les chiffres de la tete et du pied : sur la liste AFFICHEE.
   const sansImage = affiches.filter((a) => !a.demat).length
   const anomalies = affiches.filter((a) => a.anomalie !== '').length
+  const selection = useSelectionListe(affiches.map(cleActe))
+  const cochees = affiches.filter((a) => selection.estCochee(cleActe(a)))
+  const cocheesBase = cochees.filter((a) => Boolean(a.id))
+  const aRendreNonNum = cocheesBase.filter((a) => a.numerisable)
+  const aRendreNum = cocheesBase.filter((a) => !a.numerisable)
 
   /**
    * Un acte numerise mene au dossier qui le porte. Un acte NON
@@ -263,11 +286,12 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '20%' }} /><col style={{ width: '12%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '20%' }} /><col style={{ width: '12%' }} />
               <col style={{ width: '9%' }} /><col style={{ width: '18%' }} /><col style={{ width: 34 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Acte</th>
                 <th>Categorie de depot</th>
@@ -279,14 +303,16 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
             </thead>
             <tbody>
               {affiches.map((a, i) => {
+                const cle = cleActe(a)
                 const estOuverte = ouverte === a.rang
+                const cochee = selection.estCochee(cle)
                 const classe = [a.anomalie === '' ? '' : 'rig-table__ligne--alerte', a.numerisable ? '' : 'rig-table__ligne--inerte',
-                                estOuverte ? 'rig-lm-ouverte' : ''].filter((c) => c !== '').join(' ')
+                                estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter((c) => c !== '').join(' ')
                 const actions: ActionLigne[] = [
                   { libelle: 'Ouvrir le dossier', fort: true, desactive: !a.numerisable, agir: () => ouvrir(a) },
                   ...(a.id ? [{
                     libelle: a.numerisable ? 'Définir le document comme non numérisable' : 'Définir le document comme numérisable',
-                    desactive: envoi, agir: () => { void definirNumerisable(a) },
+                    desactive: envoi, agir: () => { void definirNumerisables([a], a.numerisable) },
                   }] : []),
                 ]
                 return (
@@ -294,6 +320,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                   <tr className={classe || undefined}
                       title={a.numerisable ? `Ouvrir le dossier ${a.dossier}` : `Acte non numerisable : ${a.anomalie}`}
                       onClick={() => ouvrir(a)}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher l'acte ${a.depot}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : a.rang)} />
                     <CelluleIdentite nom={a.denomination}
                                      objet={<>{a.abrege}{' · '}<span>{a.dossier}</span>{' · '}<span>{a.depot}</span></>} />
@@ -342,6 +369,27 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
+          ...(aRendreNonNum.length > 0 ? [{
+            libelle: 'Définir non numérisables',
+            desactive: envoi,
+            agir: () => { void definirNumerisables(aRendreNonNum, true) },
+          }] : []),
+          ...(aRendreNum.length > 0 ? [{
+            libelle: 'Définir numérisables',
+            desactive: envoi,
+            agir: () => { void definirNumerisables(aRendreNum, false) },
+          }] : []),
+          ...actionsExportCopie({
+            fichier: 'actes-selection.csv',
+            entetes: ['N', 'N Dossier', 'N Depot', 'Denomination', 'Categorie', 'Abrege', 'Description', 'Date de depot', 'Demat.', 'Anomalies'],
+            lignes: () => cochees.map((a) => [
+              String(a.rang), a.dossier, a.depot, a.denomination, a.categorieLisible, a.abrege, a.description, a.depose,
+              a.demat ? 'oui' : 'non', a.anomalie,
+            ]),
+          }),
+        ]} />
 
         <PiedListe>
           <span><b>{affiches.length}</b>{affiches.length > 1 ? ' actes affiches' : ' acte affiche'}</span>

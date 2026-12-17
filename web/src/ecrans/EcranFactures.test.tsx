@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranFactures } from './EcranFactures'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -21,7 +21,7 @@ const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textCont
 const solde = (c: HTMLElement) => c.querySelector<HTMLElement>('section > .rig-criteres__bloc > .rig-etat')!
 /** Les cellules de chaque ligne d'article affichee (hors lignes depliees) ; la cellule d'identite en « libelle · code ». */
 const lignes = (c: HTMLElement) =>
-  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td')].map((td) =>
+  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) =>
     [...td.querySelectorAll('.rig-lm-identite__nom, .rig-lm-identite__objet')].map((e) => e.textContent).join(' · ') || td.textContent))
 /** Le code de chaque article affiche (en gris dans sa cellule) ; la ligne « Aucun article… » n'est pas un article. */
 const codes = (c: HTMLElement) =>
@@ -41,19 +41,20 @@ describe('EcranFactures', () => {
 
   it('ecrit les colonnes de la grille a la francaise ; les secondaires sont dans la ligne depliee', () => {
     const { container } = ouvrir()
-    // Chevron, Article (libelle et code reunis), Quantite, Etat, Montant TTC, Commentaire, menu.
-    expect([...container.querySelectorAll('thead th')].map((th) => th.textContent))
+    // Chevron, Article (libelle et code reunis), Quantite, Etat, Montant TTC, Commentaire, menu (hors colonne case).
+    expect([...container.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((th) => th.textContent))
       .toEqual(['', 'Article', 'Quantite', 'Etat', 'Montant TTC', 'Commentaire', ''])
     expect(lignes(container)[0]).toEqual(['', 'Immatriculation societe · IMM01', '1', 'Retenu', '194,85 €', '', ''])
     // Un article n'est ni un client ni un dossier : la cellule d'identite du socle SANS avatar (lot 8), libelle en
     // gras, code en gris, le tout entier au survol.
     expect(container.querySelector('tbody .rig-lm-avatar')).toBeNull()
-    const article = container.querySelector('tbody tr')!.querySelectorAll('td')[1]!
+    const article = container.querySelector('tbody tr')!.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!
     expect(article.querySelector('.rig-lm-identite__nom')!.textContent).toBe('Immatriculation societe')
     expect(article.querySelector('.rig-lm-identite__objet')!.textContent).toBe('IMM01')
     expect(article.getAttribute('title')).toBe('Immatriculation societe · IMM01')
     expect(lignes(container)[1]![5]).toBe('Changement de gerant')
     fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    expect(container.querySelector('tr.rig-lm-detail td')!.getAttribute('colspan')).toBe('8')
     expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
       .toEqual(['Prix UHT37,45', 'Taux TVA20,0 %', 'BODACC105,90', 'INPI0,00', 'Autre0,00'])
   })
@@ -594,5 +595,49 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     expect(screen.queryByRole('note')).toBeNull()
     sansFactureNiEncaissement(container)
     sansRienDeLaDemo(container)
+  })
+
+  it('filtre rapide et selection multiple : Tout cocher, Retirer/Remettre du total en lot, Copier et Exporter', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const { container } = ouvrir()
+      const champ = screen.getByLabelText('Aller a un article…')
+
+      // Filtre sur commentaire, code ou libelle.
+      fireEvent.change(champ, { target: { value: 'gerant' } })
+      expect(codes(container)).toEqual(['MOD02'])
+      fireEvent.change(champ, { target: { value: 'inpi' } })
+      expect(codes(container)).toEqual(['INP04'])
+      fireEvent.change(champ, { target: { value: '' } })
+      expect(codes(container)).toHaveLength(5)
+
+      // Cocher 2 articles sans les retirer du total, puis Retirer du total en lot.
+      fireEvent.click(screen.getByRole('checkbox', { name: "Cocher l'article IMM01" }))
+      fireEvent.click(screen.getByRole('checkbox', { name: "Cocher l'article MOD02" }))
+      expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+      expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+      expect(screen.queryByRole('button', { name: 'Remettre dans le total' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer du total' }))
+      expect(compte(container)).toBe('5 articles · 2 retires · total TTC 101,06 € · reste a encaisser 0,00 €')
+      expect(screen.queryByRole('button', { name: 'Retirer du total' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      expect(ecrire.mock.calls[0]![0]).toContain('IMM01\tImmatriculation societe')
+      expect(screen.getByRole('button', { name: 'Exporter' })).toBeTruthy()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remettre dans le total' }))
+      expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')
+
+      // Filtrer resserre la selection aux seuls articles visibles.
+      fireEvent.change(champ, { target: { value: 'IMM01' } })
+      await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
   })
 })

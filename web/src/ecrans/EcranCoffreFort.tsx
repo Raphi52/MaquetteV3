@@ -42,7 +42,8 @@ import type { ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, distinctsTries, entierLisible, estBlanc } from '../criteres'
 import {
-  CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, PiedListe, PointEtat, VuesListe, teinteStatut,
+  BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
+  PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe,
 } from '../composants/ListeModerne'
 
 interface DepotCoffre {
@@ -109,8 +110,8 @@ const Natures = ['Archive', 'Audience', 'Erreur', 'GED judiciaire', 'Message', '
 
 const jour = (d: string | null) => (d === null ? '' : dateCourte(d))
 
-/** Colonnes : chevron, Destinataire, Etat, Date envoi infogreffe, Code de depot, Erreur. */
-const NbColonnes = 6
+/** Colonnes : case, chevron, Destinataire, Etat, Date envoi infogreffe, Code de depot, Erreur. */
+const NbColonnes = 7
 
 /** Un depot est « a transmettre » s'il n'est jamais parti ou s'il est en erreur (l'onglet de l'ecran) ; lu en base, il est parti. */
 const aTransmettreLe = (d: DepotCoffre) => d.aTransmettre ?? (d.envoiInfogreffe === null || d.erreur !== '')
@@ -148,10 +149,11 @@ export function EcranCoffreFort() {
     return () => { perime = true }
   }, [relecture])
 
-  async function retransmettre(dep: DepotCoffre) {
+  async function retransmettre(codes: readonly string[]) {
+    if (codes.length === 0) return
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranCoffreFort.RelancerTransmission', [dep.code])
+      const r = await appeler<ResultatGesteVue>('EcranCoffreFort.RelancerTransmission', [...codes])
       setAnnonce(r.message)
       if (r.fait) setRelecture((n) => n + 1)
     } catch {
@@ -191,6 +193,8 @@ export function EcranCoffreFort() {
   }
 
   const trouves = filtrer(aTransmettre)
+  const selectionListe = useSelectionListe(trouves.map((d) => d.code))
+  const cochees = trouves.filter((d) => selectionListe.estCochee(d.code))
   const s = selection
   const enErreur = trouves.filter((d) => d.erreur !== '').length
 
@@ -281,11 +285,12 @@ export function EcranCoffreFort() {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '15%' }} /><col style={{ width: '17%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '15%' }} /><col style={{ width: '17%' }} />
               <col style={{ width: '15%' }} /><col style={{ width: '20%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selectionListe.etat} basculer={selectionListe.basculerToutes} desactive={trouves.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Destinataire</th>
                 <th>Etat</th>
@@ -297,10 +302,12 @@ export function EcranCoffreFort() {
             <tbody>
               {trouves.map((dep) => {
                 const estOuverte = ouverte === dep.code
-                const classes = [dep.erreur === '' ? '' : 'rig-table__ligne--alerte', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
+                const cochee = selectionListe.estCochee(dep.code)
+                const classes = [dep.erreur === '' ? '' : 'rig-table__ligne--alerte', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                 return (
                   <Fragment key={dep.code}>
                   <tr className={classes} onClick={() => setSelection(dep)}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selectionListe.basculer(dep.code, plage)} libelle={`Cocher le dépôt ${dep.code}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : dep.code)} />
                     <CelluleIdentite nom={dep.destinataire} objet={`${dep.code} · ${dep.abrege}`}
                                      titre={`${dep.destinataire} — ${dep.code} · ${dep.abrege}`} />
@@ -314,7 +321,7 @@ export function EcranCoffreFort() {
                                  colonnes={NbColonnes}
                                  actions={[{ libelle: 'Voir l\'historique', fort: true, agir: () => setSelection(dep) },
                                            ...(enBase && !aTransmettre
-                                             ? [{ libelle: 'Re-transmettre', desactive: envoi, agir: () => { void retransmettre(dep) } }] : [])]} champs={[
+                                             ? [{ libelle: 'Re-transmettre', desactive: envoi, agir: () => { void retransmettre([dep.code]) } }] : [])]} champs={[
                       { libelle: 'Date AR Infogreffe', valeur: jour(dep.arInfogreffe) },
                       { libelle: 'Date AR destinataire', valeur: jour(dep.arDestinataire) },
                       { libelle: 'Date lecture destinataire', valeur: jour(dep.lectureDestinataire) },
@@ -334,6 +341,19 @@ export function EcranCoffreFort() {
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selectionListe.vider} actions={[
+          ...(enBase && !aTransmettre
+            ? [{ libelle: 'Re-transmettre', fort: true, desactive: envoi, agir: () => { void retransmettre(cochees.map((d) => d.code)) } }]
+            : []),
+          ...actionsExportCopie({
+            fichier: 'coffre-fort-selection.csv',
+            entetes: ['Code', 'Abrege', 'Destinataire', 'Coffre', 'Type de decision', 'Etat', 'Date envoi infogreffe', 'Code de depot', 'Erreur'],
+            lignes: () => cochees.map((d) => [
+              d.code, d.abrege, d.destinataire, d.coffre, d.typeDecision, d.etat, jour(d.envoiInfogreffe), d.codeDepot, d.erreur,
+            ]),
+          }),
+        ]} />
 
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>

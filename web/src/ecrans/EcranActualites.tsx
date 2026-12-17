@@ -34,11 +34,14 @@
 // retiree (« Retirer » la remplace), les champs passent par Saisie.
 // fix-ok: pas un correctif -- branchement neuf sur NEWS_RIG (banc du parcours : PROC_ACTUALITES montrait le fichier partage), en plusieurs edits.
 
-import { useEffect, useRef, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type TextareaHTMLAttributes } from 'react'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Saisie, useSession, type PontDeSession, type VueDeSession } from '../session'
-import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe,
+  actionsExportCopie, normaliser, useSelectionListe, type Teinte,
+} from '../composants/ListeModerne'
 import { Exemple, ZoneSaisir } from './formes/commun'
 
 /** La pastille du type : la teinte la plus proche de la couleur de son filet (rig-charte.css, .rig-actualite__type--…).
@@ -49,8 +52,8 @@ const TeinteType: Record<string, Teinte> = {
 }
 /** Les types qui signalent un service en defaut (le compte rendu les dit en « alerte », Pont/EcranActualites.cs). */
 const FiletsAlerte = new Set(['act-fraude', 'act-panne'])
-/** Les colonnes : Type, Titre, Message, Signature, Publie, Retire, le bouton « Retirer ». */
-const NbColonnes = 7
+/** Les colonnes : case, Type, Titre, Message, Signature, Publie, Retire, le bouton « Retirer ». */
+const NbColonnes = 8
 
 export interface TypeActualiteVue {
   code: string
@@ -134,10 +137,21 @@ function ZoneDeSaisie({ valeur, changer, ...attributs }: AttributsZone & { valeu
 
 export function EcranActualites() {
   const [vue, geste] = useSession(pont)
+  const [filtreRapide, setFiltreRapide] = useState('')
+  const liste = vue?.liste ?? []
+  const cherche = filtreRapide.trim()
+  const chercheNormal = normaliser(cherche)
+  const lignesIndexees = liste.map((b, idx) => ({ b, idx, cle: String(b.id ?? idx) }))
+  const affichees = cherche === ''
+    ? lignesIndexees
+    : lignesIndexees.filter(({ b }) => normaliser([b.libelle, b.titre, b.message, b.auteur].join(' ')).includes(chercheNormal))
+  const selection = useSelectionListe(affichees.map((x) => x.cle))
   if (vue === null) return null
-  const n = vue.liste.length
-  const epinglees = vue.liste.filter((b) => b.retire === '—').length
-  const alertes = vue.liste.filter((b) => FiletsAlerte.has(b.filet)).length
+  const n = affichees.length
+  const epinglees = affichees.filter(({ b }) => b.retire === '—').length
+  const alertes = affichees.filter(({ b }) => FiletsAlerte.has(b.filet)).length
+  const cochees = affichees.filter((x) => selection.estCochee(x.cle))
+  const cocheesRetirables = cochees.filter(({ b }) => !b.pourquoiPas)
   // Branchee (ou en panne) : la saisie de RIG v2, signee du compte Windows ; sans serveur, le fichier partage.
   const branchee = vue.mode !== undefined && vue.mode !== 'demo'
   const edition = Editions[branchee ? vue.edition ?? 'ajout' : 'ajout']
@@ -238,7 +252,8 @@ export function EcranActualites() {
       <ListeModerne etiquette="Actualites publiees">
         <EnteteListe titre="Actualites publiees" detail={vue.cheminPartage}
                      synthese={<><b>{n}</b>{n > 1 ? ' actualites · ' : ' actualite · '}<b>{epinglees}</b>{epinglees > 1 ? ' epinglees · ' : ' epinglee · '}
-                       <b>{alertes}</b>{alertes > 1 ? ' alertes' : ' alerte'}</>} />
+                       <b>{alertes}</b>{alertes > 1 ? ' alertes' : ' alerte'}</>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une actualite…' }} />
         {vue.sourceV2 && <p className="rig-eg-note" role="note">{vue.sourceV2}</p>}
         {branchee && <ProvenanceEcran mode={vue.mode} message={vue.motifLecture} quoi="Actualités" />}
         {vue.mode === 'serveur' && vue.motifLecture && <p className="rig-eg-note" role="alert">{vue.motifLecture}</p>}
@@ -246,13 +261,14 @@ export function EcranActualites() {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 112 }} /><col style={{ width: '24%' }} /><col /><col style={{ width: '20%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 112 }} /><col style={{ width: '24%' }} /><col /><col style={{ width: '20%' }} />
               {/* Retire : 96 comme Publie -- lue en base, la date de fin est entiere (jj/mm/aaaa), coupee a 64. Branchee, la
                   derniere colonne porte les trois gestes du menu de RIG v2 repris : Modifier, Dupliquer, Retirer. */}
               <col style={{ width: 96 }} /><col style={{ width: 96 }} /><col style={{ width: branchee ? 236 : 84 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 <th>Type</th>
                 <th>Titre</th>
                 <th>Message</th>
@@ -263,8 +279,11 @@ export function EcranActualites() {
               </tr>
             </thead>
             <tbody>
-              {vue.liste.map((b, i) => (
-                <tr key={i}>
+              {affichees.map(({ b, idx, cle }) => {
+                const cochee = selection.estCochee(cle)
+                return (
+                <tr key={cle} className={cochee ? 'rig-lm-cochee' : undefined}>
+                  <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher l'actualité ${b.titre}`} />
                   <td title={b.libelle}><Pastille teinte={TeinteType[b.filet] ?? 'gris'}>{b.libelle}</Pastille></td>
                   <td title={b.titre}><b>{b.titre}</b>{b.exemple && <> <Exemple /></>}</td>
                   <td title={b.message}>{b.message}</td>
@@ -277,22 +296,47 @@ export function EcranActualites() {
                     {branchee && (
                       <>
                         <button className="rig-lm-outil" title={b.pourquoiPas || 'Corriger cette actualite (une nouvelle version la remplace)'}
-                                disabled={!!b.pourquoiPas} onClick={() => geste('Modifier', i)}>Modifier</button>{' '}
+                                disabled={!!b.pourquoiPas} onClick={() => geste('Modifier', idx)}>Modifier</button>{' '}
                         <button className="rig-lm-outil" title="Publier une copie de cette actualite pour ce greffe"
-                                onClick={() => geste('Dupliquer', i)}>Dupliquer</button>{' '}
+                                onClick={() => geste('Dupliquer', idx)}>Dupliquer</button>{' '}
                       </>
                     )}
                     <button className="rig-lm-outil" title={b.pourquoiPas || "Retirer cette actualite de l'accueil"}
-                            disabled={!!b.pourquoiPas} onClick={() => geste('Retirer', i)}>Retirer</button>
+                            disabled={!!b.pourquoiPas} onClick={() => geste('Retirer', idx)}>Retirer</button>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
               {vue.liste.length === 0 && (
                 <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune actualite. La premiere publiee s'affichera sur l'accueil de tous les postes.</td></tr>
+              )}
+              {vue.liste.length > 0 && affichees.length === 0 && (
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">
+                  {`Aucune des ${vue.liste.length} actualites ne contient « ${cherche} ».`}
+                </td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
+          {
+            libelle: 'Retirer la sélection',
+            desactive: cocheesRetirables.length === 0,
+            titre: cocheesRetirables.length === 0
+              ? (cochees[0]?.b.pourquoiPas || 'Aucune actualité sélectionnée ne peut être retirée')
+              : undefined,
+            agir: () => {
+              const indices = cocheesRetirables.map((x) => x.idx).sort((a, b) => b - a)
+              for (const idx of indices) geste('Retirer', idx)
+            },
+          },
+          ...actionsExportCopie({
+            fichier: 'actualites-selection.csv',
+            entetes: ['Type', 'Titre', 'Message', 'Signature', 'Publie', 'Retire'],
+            lignes: () => cochees.map(({ b }) => [b.libelle, b.titre, b.message, b.auteur, b.horodatage, b.retire]),
+          }),
+        ]} />
 
         <PiedListe>
           <span><b>{n}</b>{n > 1 ? ' actualites affichees' : ' actualite affichee'}</span>

@@ -23,7 +23,10 @@
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
-import { CelluleIdentite, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, normaliser, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
+  actionsExportCopie, normaliser, useSelectionListe, type Teinte,
+} from '../composants/ListeModerne'
 
 /** Un instant du serveur en « 21/11/2026 14:05 » ; la valeur brute si elle ne se lit pas. */
 function quand(instant: string): string {
@@ -141,6 +144,13 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
     return () => { vivant = false }
   }, [])
 
+  const cherche = normaliser(rapide.trim())
+  const ecarts = vue?.ecarts ?? []
+  const affiches = cherche === '' ? ecarts
+    : ecarts.filter((e) => normaliser(`${e.fiche} ${e.libelleTable}`).includes(cherche))
+  // Les ecarts coches, toujours parmi les lignes affichees : un ecart sorti par le filtre quitte la selection.
+  const selectionListe = useSelectionListe(affiches.map((e) => String(e.id)))
+
   if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement des fiches en conflit…</p></div>
 
   if (vue.mode === 'refuse' || vue.mode === 'erreur' || vue.mode === 'sans-greffe') {
@@ -163,15 +173,25 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
     setOccupe(true)
     try { setVue(await appeler<VueEcranConflits>('EcranConflits.Traiter', id, vue.traites, vue.table)); setChoisi(null) } finally { setOccupe(false) }
   }
+  // Marquer traites les ecarts coches : un appel par ecart, l'un apres l'autre ; la vue rendue par le dernier fait foi.
+  const traiterLot = async (ids: readonly number[]) => {
+    setOccupe(true)
+    try {
+      let rendue: VueEcranConflits | null = null
+      for (const id of ids) rendue = await appeler<VueEcranConflits>('EcranConflits.Traiter', id, vue.traites, vue.table)
+      if (rendue) setVue(rendue)
+      setChoisi(null)
+      selectionListe.vider()
+    } finally { setOccupe(false) }
+  }
   const ouvrirFiche = (e: EcartRecopie) => {
     const d = destination(e.cible)
     if (d?.genre === 'dossier') ouvrirDossier(d.valeur)
     else if (d?.genre === 'ecran') ouvrir(d.valeur)
   }
 
-  const cherche = normaliser(rapide.trim())
-  const affiches = cherche === '' ? vue.ecarts
-    : vue.ecarts.filter((e) => normaliser(`${e.fiche} ${e.libelleTable}`).includes(cherche))
+  const cochees = affiches.filter((e) => selectionListe.estCochee(String(e.id)))
+  const aTraiter = cochees.filter((e) => !e.traiteLe)
   const detail = vue.ecarts.find((e) => e.id === choisi) ?? affiches[0] ?? null
   const a = vue.alerte
   const enRetard = affiches.filter((e) => !e.traiteLe && e.enRouge).length
@@ -249,19 +269,25 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col /><col style={{ width: '150px' }} /><col style={{ width: '124px' }} /><col style={{ width: '70px' }} />
+              <col style={{ width: 34 }} /><col /><col style={{ width: '150px' }} /><col style={{ width: '124px' }} /><col style={{ width: '70px' }} />
               <col style={{ width: '130px' }} />
             </colgroup>
             <thead>
-              <tr>{['Fiche', 'Type de fiche', 'Vu le', 'Champs', 'État'].map((t) =>
-                <th key={t} title={t} style={Coupe} className={t === 'Champs' ? 'rig-lm-droite' : undefined}>{t}</th>)}</tr>
+              <tr>
+                <EnteteCase etat={selectionListe.etat} basculer={selectionListe.basculerToutes} desactive={affiches.length === 0} />
+                {['Fiche', 'Type de fiche', 'Vu le', 'Champs', 'État'].map((t) =>
+                  <th key={t} title={t} style={Coupe} className={t === 'Champs' ? 'rig-lm-droite' : undefined}>{t}</th>)}
+              </tr>
             </thead>
             <tbody>
               {affiches.map((e) => {
                 const { nom, objet } = nomDeFiche(e.fiche)
+                const cochee = selectionListe.estCochee(String(e.id))
+                const classes = [detail?.id === e.id ? 'rig-ligne--valide' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                 return (
                   <tr key={e.id} onClick={() => setChoisi(e.id)} aria-selected={detail?.id === e.id}
-                      className={detail?.id === e.id ? 'rig-ligne--valide' : undefined}>
+                      className={classes || undefined}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selectionListe.basculer(String(e.id), plage)} libelle={`Cocher l'écart ${e.fiche}`} />
                     <CelluleIdentite nom={nom} objet={objet} titre={e.fiche} />
                     <td title={e.libelleTable}><Pastille teinte={teinteType(e.tableV2)}>{e.libelleTable}</Pastille></td>
                     <td>{quand(e.detecteLe)}</td>
@@ -275,16 +301,33 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
                 )
               })}
               {vue.ecarts.length === 0 && (
-                <tr><td colSpan={5} className="rig-table__vide">
+                <tr><td colSpan={6} className="rig-table__vide">
                   {vue.traites ? 'Aucun écart traité pour ce filtre.' : 'Aucune fiche modifiée des deux côtés : rien à revoir.'}
                 </td></tr>
               )}
               {vue.ecarts.length > 0 && affiches.length === 0 && (
-                <tr><td colSpan={5} className="rig-table__vide">{`Aucune des ${vue.ecarts.length} fiches ne contient « ${rapide.trim()} ».`}</td></tr>
+                <tr><td colSpan={6} className="rig-table__vide">{`Aucune des ${vue.ecarts.length} fiches ne contient « ${rapide.trim()} ».`}</td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selectionListe.vider} actions={[
+          ...(vue.peutTraiter
+            ? [{ libelle: 'Marquer traités', fort: true, desactive: occupe || aTraiter.length === 0,
+                 titre: aTraiter.length === 0 ? 'Aucun écart coché n\'est à traiter' : `Marquer ${aTraiter.length} écart(s) traité(s)`,
+                 agir: () => { void traiterLot(aTraiter.map((e) => e.id)) } }]
+            : []),
+          ...actionsExportCopie({
+            fichier: 'fiches-en-conflit-selection.csv',
+            entetes: ['Fiche', 'Type de fiche', 'Vu le', 'Champs', 'État', 'Ancien RIG', 'V3'],
+            lignes: () => cochees.map((e) => [
+              e.fiche, e.libelleTable, quand(e.detecteLe), String(e.champs.length),
+              e.traiteLe ? 'Traité' : e.enRouge ? 'En retard' : 'À traiter',
+              `${quand(e.dateV2)}${e.auteurV2 ? ` par ${e.auteurV2}` : ''}`, `${quand(e.dateV3)} par ${e.auteurV3}`,
+            ]),
+          }),
+        ]} />
 
         <PiedListe aide="Clic sur une ligne pour voir ses champs ci-dessous.">
           <span><b>{affiches.length}</b>{' écart(s) affiché(s)'}</span>

@@ -19,7 +19,7 @@ async function ouvrir(v: VueCoffreFort = Demo) {
 // Valeurs attendues : celles de l'ecran Blazor (EcranCoffreFort.razor) : 4 depots, dont 2
 // « A transmettre » (jamais envoye, ou en erreur) et 2 « Deja transmis ».
 const lignes = (c: HTMLElement) =>
-  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
+  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
 // Le code de chaque depot affiche : le debut de l'objet de sa cellule (« CF-2026-0603 · MARIE »).
 const codes = (c: HTMLElement) =>
   [...c.querySelectorAll('tbody .rig-lm-identite__objet')].map((o) => o.textContent!.split(' · ')[0])
@@ -31,7 +31,7 @@ describe('EcranCoffreFort', () => {
   it('affiche les depots a transmettre, le depot en erreur en alerte', async () => {
     const { container } = await ouvrir()
     expect(compte(container)).toBe('2 depots a transmettre · 1 en erreur')
-    expect([...container.querySelectorAll('thead th')].map((th) => th.textContent))
+    expect([...container.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((th) => th.textContent))
       .toEqual(['', 'Destinataire', 'Etat', 'Date envoi infogreffe', 'Code de depot', 'Erreur'])
     expect(codes(container)).toEqual(['CF-2026-0603', 'CF-2026-0610'])
     expect(container.querySelectorAll('tbody tr')[1]!.className).toBe('rig-table__ligne--alerte')
@@ -127,5 +127,39 @@ describe('EcranCoffreFort branche sur la base', () => {
     render(<EcranCoffreFort />)
     await screen.findByText(/La base du greffe 3801 ne répond pas/)
     expect(screen.queryByText('Me LEROY')).toBeNull()
+  })
+
+  it('selection multiple : Tout cocher, Re-transmettre en un appel sur la base, Copier et Exporter', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const second = { ...lu, code: '2160002', destinataire: 'MANDATAIRE DEUX' }
+    const pont = installerFauxPont({
+      'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu, second], total: 2 }),
+      'EcranCoffreFort.RelancerTransmission': () => ({ fait: true, message: '2 dépôts remis en file.', sansEcrivain: false, ids: ['2160001', '2160002'] }),
+    })
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const { container } = render(<EcranCoffreFort />)
+      await screen.findByText('MANDATAIRE DEUX')
+      fireEvent.click(container.querySelector('tbody .rig-lm-chevron')!)
+      expect(container.querySelector('tr.rig-lm-detail td')!.getAttribute('colspan')).toBe('7')
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+      expect(screen.queryByText(/^Historique de/)).toBeNull()
+      expect([...container.querySelectorAll('tbody tr:not(.rig-lm-detail)')].every((tr) => tr.className.includes('rig-lm-cochee'))).toBe(true)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+      await vi.waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      expect(ecrire.mock.calls[0]![0]).toContain('2160001\t2004J00007\tMANDATAIRE BANC')
+      expect(screen.getByRole('button', { name: 'Exporter' })).toBeTruthy()
+
+      const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
+      fireEvent.click(barre.querySelector('button.rig-lm-selection__action--fort')!)
+      await screen.findByText('2 dépôts remis en file.')
+      expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.RelancerTransmission', ['2160001', '2160002'])
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
   })
 })

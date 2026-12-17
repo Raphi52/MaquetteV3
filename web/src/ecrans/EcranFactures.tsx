@@ -54,8 +54,9 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { centimes, euros, nombre } from '../format'
 import {
-  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre, PiedListe, PointEtat,
-  montant, type ActionLigne,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail,
+  ListeModerne, MenuLigne, MontantBarre, PiedListe, PointEtat, actionsExportCopie, montant, normaliser, useSelectionListe,
+  type ActionLigne,
 } from '../composants/ListeModerne'
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
@@ -183,8 +184,8 @@ const FicheVide: FicheClient = { nom: '', abrege: '', typeClient: '', adresse: '
 /** Les filtres des cartes : articles retenus ou retires, articles qui portent un frais. */
 type FiltreArticles = 'retenus' | 'retires' | 'bodacc' | 'inpi' | 'autre'
 
-/** Les colonnes du tableau : chevron, Article (libelle et code), Quantite, Etat, Montant TTC, Commentaire, menu. */
-const NbColonnes = 7
+/** Les colonnes du tableau : case, chevron, Article (libelle et code), Quantite, Etat, Montant TTC, Commentaire, menu. */
+const NbColonnes = 8
 
 /** Un article lu dans la base (Contrats/EcransMain/LectureFactures.cs, ArticleDeFacture) : les montants de la LIGNE, sauf le prix
  *  UHT (une unite), comme la grille de RIG v2 (ArticlesDataGridView.cs:597-622). */
@@ -298,9 +299,10 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const [encaisse, setEncaisse] = useState(dossier ? 0 : 200)
   const [dateEncaissement, setDateEncaissement] = useState<string | null>(null)
   const [retires, setRetires] = useState<ReadonlySet<string>>(new Set())
-  // La ligne depliee par son chevron, et le filtre pose par une carte.
+  // La ligne depliee par son chevron, le filtre pose par une carte et le filtre rapide de l'en-tete.
   const [ouverte, setOuverte] = useState<string | null>(null)
   const [filtre, setFiltre] = useState<FiltreArticles | null>(null)
+  const [filtreRapide, setFiltreRapide] = useState('')
   // « Valider la facture » (le geste de RIG v2, écrit par le serveur : Pont/EcranFactures.cs, Facturer) : son compte rendu, et la
   // relecture de la demande qu'il déclenche (elle porte alors SA facture).
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
@@ -366,6 +368,22 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     })
   }
 
+  function retirerArticles(cles: readonly string[]) {
+    setRetires((avant) => {
+      const apres = new Set(avant)
+      for (const cle of cles) apres.add(cle)
+      return apres
+    })
+  }
+
+  function remettreArticles(cles: readonly string[]) {
+    setRetires((avant) => {
+      const apres = new Set(avant)
+      for (const cle of cles) apres.delete(cle)
+      return apres
+    })
+  }
+
   function saisirEncaisse(texte: string) {
     setEncaisseTexte(texte)
     const valeur = Number.parseFloat(texte)
@@ -425,14 +443,21 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const retenus = articles.filter((a) => !retires.has(a.cle))
   const totalRetires = ttcDe(articles.filter((a) => retires.has(a.cle)))
   const frais = (champ: 'bodacc' | 'inpi' | 'autre') => retenus.reduce((s, a) => s + centimes(a[champ]), 0)
+  const cherche = filtreRapide.trim()
+  const chercheNormal = normaliser(cherche)
   const affiches = articles.filter((a) => {
     switch (filtre) {
-      case 'retenus': return !retires.has(a.cle)
-      case 'retires': return retires.has(a.cle)
-      case 'bodacc': case 'inpi': case 'autre': return a[filtre] > 0
-      default: return true
+      case 'retenus': if (retires.has(a.cle)) return false; break
+      case 'retires': if (!retires.has(a.cle)) return false; break
+      case 'bodacc': case 'inpi': case 'autre': if (a[filtre] <= 0) return false; break
+      default: break
     }
+    return cherche === '' || normaliser([a.code, a.libelle, a.commentaire].join(' ')).includes(chercheNormal)
   })
+  const selection = useSelectionListe(affiches.map((a) => a.cle))
+  const cochees = affiches.filter((a) => selection.estCochee(a.cle))
+  const cocheesRetenues = cochees.filter((a) => !retires.has(a.cle))
+  const cocheesRetirees = cochees.filter((a) => retires.has(a.cle))
   const ttcMax = affiches.reduce((m, a) => Math.max(m, a.ttc), 0)
   const basculerFiltre = (f: FiltreArticles) => () => setFiltre(filtre === f ? null : f)
   const filtreFrais = filtre === 'bodacc' || filtre === 'inpi' || filtre === 'autre'
@@ -523,11 +548,12 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
       </aside>
 
       <ListeModerne etiquette="Articles de la facture">
-        <EnteteListe titre={demande?.facture ? `Articles de la facture ${demande.facture}` : 'Articles de la facture'}
+        <EnteteListe titreMontre titre={demande?.facture ? `Articles de la facture ${demande.facture}` : 'Articles de la facture'}
                      synthese={sansArticle ? 'Aucun article' : <>
                        {articles.length}{articles.length > 1 ? ' articles' : ' article'}
                        {retires.size > 0 && ` · ${retires.size} retire${retires.size > 1 ? 's' : ''}`}
-                       {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste a encaisser '}<b>{montant(reste / 100)}</b></>} />
+                       {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste a encaisser '}<b>{montant(reste / 100)}</b></>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un article…' }} />
         <ProvenanceEcran mode={provenance} message={demande?.message} quoi="Lignes de facture" />
 
         {/* fix-ok: ajout du geste, cause constatée par le chef à la réception du lot 12 (29/11/2026) : aucun appel à
@@ -574,11 +600,12 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '9%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '9%' }} />
               <col style={{ width: '12%' }} /><col style={{ width: '18%' }} /><col style={{ width: '20%' }} /><col style={{ width: 34 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Article</th>
                 <th className="rig-table__centre">Quantite</th>
@@ -597,11 +624,13 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
               {affiches.map((art) => {
                 const retire = retires.has(art.cle)
                 const estOuverte = ouverte === art.cle
+                const cochee = selection.estCochee(art.cle)
                 const action: ActionLigne = { libelle: retire ? 'Remettre dans le total' : 'Retirer du total', agir: () => basculer(art.cle) }
-                const classes = [retire ? 'rig-table__ligne--inerte' : '', estOuverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
+                const classes = [retire ? 'rig-table__ligne--inerte' : '', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                 return (
                   <Fragment key={art.cle}>
                   <tr className={classes || undefined} onClick={() => basculer(art.cle)}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(art.cle, plage)} libelle={`Cocher l'article ${art.code}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : art.cle)} />
                     <CelluleIdentite nom={art.libelle} objet={art.code} titre={`${art.libelle} · ${art.code}`} />
                     <td className="rig-table__centre">{art.quantite}</td>
@@ -631,11 +660,33 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                 )
               })}
               {!sansArticle && affiches.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun article ne repond a ce filtre.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">
+                  {cherche !== '' ? `Aucun des ${articles.length} articles ne contient « ${cherche} ».` : 'Aucun article ne repond a ce filtre.'}
+                </td></tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
+          ...(cocheesRetenues.length > 0 ? [{
+            libelle: 'Retirer du total',
+            agir: () => retirerArticles(cocheesRetenues.map((a) => a.cle)),
+          }] : []),
+          ...(cocheesRetirees.length > 0 ? [{
+            libelle: 'Remettre dans le total',
+            agir: () => remettreArticles(cocheesRetirees.map((a) => a.cle)),
+          }] : []),
+          ...actionsExportCopie({
+            fichier: 'facture-articles-selection.csv',
+            entetes: ['Code', 'Article', 'Quantite', 'Etat', 'Prix UHT', 'TVA', 'BODACC', 'INPI', 'Autre', 'Montant TTC', 'Commentaire'],
+            lignes: () => cochees.map((a) => [
+              a.code, a.libelle, String(a.quantite), retires.has(a.cle) ? 'Retire' : 'Retenu',
+              nombre(a.prixUht, 2), `${nombre(a.tauxTva, 1)} %`, nombre(a.bodacc, 2), nombre(a.inpi, 2), nombre(a.autre, 2),
+              montant(a.ttc), a.commentaire,
+            ]),
+          }),
+        ]} />
 
         {!sansArticle && <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
           <div className="rig-kicker">Encaissement</div>

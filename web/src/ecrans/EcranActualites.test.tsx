@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranActualites, type VueActualites } from './EcranActualites'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone } from '../test/zones'
@@ -42,7 +42,7 @@ describe('EcranActualites', () => {
     expect(choix[1]!.className).toBe('rig-actualite__choix rig-actualite__choix--pris')
     expect(choix[0]!.getAttribute('title')).toBe('Vigilance nominative — reste affichee jusqu\'a retrait')
     expect((screen.getByRole('button', { name: 'Publier l\'actualite' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')[5]!.textContent).toBe('—')
+    expect(container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')[5]!.textContent).toBe('—')
   })
 
   it('liste moderne : type en pastille de sa couleur, signature en gras, pied des totaux', async () => {
@@ -66,8 +66,8 @@ describe('EcranActualites', () => {
     // Procedure (filet dore) prend l'orange, la teinte du socle la plus proche ; un type inconnu reste lisible, en gris.
     expect(rangees.map((r) => r.querySelector('.rig-lm-pastille')!.className.split(' ')[1])).toEqual(['rig-lm-t-rouge', 'rig-lm-t-bleu', 'rig-lm-t-orange', 'rig-lm-t-gris'])
     expect(rangees.map((r) => r.querySelector('.rig-lm-identite__nom')!.textContent)).toEqual(['Greffe', 'Lucie Martin', 'Greffe', 'Greffe'])
-    expect(rangees[1]!.querySelectorAll('td')[2]!.title).toBe('Le greffe ferme a 16 h.')
-    expect(container.querySelectorAll('col')).toHaveLength(7)
+    expect(rangees[1]!.querySelectorAll<HTMLTableCellElement>('td:not(.rig-lm-cellule-case)')[2]!.title).toBe('Le greffe ferme a 16 h.')
+    expect(container.querySelectorAll('col')).toHaveLength(8)
     expect(espaces(container.querySelector('.rig-lm-pied')!.textContent)).toBe('4 actualites affichees' + 'Epinglees 1' + 'Alertes 1')
   })
 
@@ -152,7 +152,7 @@ describe('EcranActualites', () => {
     expect(screen.getByLabelText(/^Au/)).toBeTruthy()
     expect(screen.getByLabelText('Lien')).toBeTruthy()
     expect(container.querySelector('.rig-eg-zone__detail')!.textContent).toBe('6 champs')
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(within(container.querySelector('aside')!).queryByRole('checkbox')).toBeNull()
     // « Modifier » se grise avec « Retirer » ; « Dupliquer » est ouvert a tous (OPE_RESULTAT._SelectionChanged).
     expect((screen.getAllByRole('button', { name: 'Modifier' }) as HTMLButtonElement[]).map((b) => b.disabled)).toEqual([false, true])
     expect((screen.getAllByRole('button', { name: 'Dupliquer' }) as HTMLButtonElement[]).map((b) => b.disabled)).toEqual([false, false])
@@ -225,5 +225,80 @@ describe('EcranActualites', () => {
     render(<EcranActualites />)
     await screen.findByText(/La base du greffe 9201 ne répond pas/)
     expect(screen.getByText(/Aucune actualite/)).toBeTruthy()
+  })
+
+  it('filtre rapide dans EnteteListe : filtre sur type, titre, message, auteur et garde la synthese coherente', async () => {
+    installerFauxPont({
+      'EcranActualites.Ouvrir': () => vue({
+        liste: [
+          { filet: 'act-fraude', libelle: 'Fraude', titre: 'Alerte CNG', message: 'Vigilance', auteur: 'Greffe', horodatage: '17/09 08:40', retire: '—', id: 1 },
+          { filet: 'act-info', libelle: 'Info', titre: 'Fermeture jeudi', message: 'Le greffe ferme a 16 h.', auteur: 'Lucie Martin', horodatage: '18/09 09:10', retire: '25/09', id: 2 },
+        ],
+      }),
+    })
+    const { container } = render(<EcranActualites />)
+    await screen.findByText('Fermeture jeudi')
+    const champ = screen.getByLabelText('Aller a une actualite…')
+    fireEvent.change(champ, { target: { value: 'lucie' } })
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(screen.getByText('Fermeture jeudi')).toBeTruthy()
+    expect(espaces(container.querySelector('.rig-lm-synthese')!.textContent)).toBe('1 actualite · 0 epinglee · 0 alerte')
+    fireEvent.change(champ, { target: { value: 'vigilance' } })
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(screen.getByText('Alerte CNG')).toBeTruthy()
+    expect(espaces(container.querySelector('.rig-lm-synthese')!.textContent)).toBe('1 actualite · 1 epinglee · 1 alerte')
+    fireEvent.change(champ, { target: { value: 'introuvable' } })
+    expect(screen.getByText('Aucune des 2 actualites ne contient « introuvable ».')).toBeTruthy()
+    expect(container.querySelector('tbody td.rig-table__vide')!.getAttribute('colspan')).toBe('8')
+  })
+
+  it('selection multiple : Tout cocher, Retirer la selection en ordre decroissant, grisé si non retirable, Copier et Exporter', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const retires: number[] = []
+    const pont = installerFauxPont({
+      'EcranActualites.Ouvrir': () => vue({
+        mode: 'serveur',
+        liste: [
+          { filet: 'act-fraude', libelle: 'Fraude', titre: 'Actu 0', message: 'M0', auteur: 'A0', horodatage: '17/09', retire: '—', id: 10, pourquoiPas: '' },
+          { filet: 'act-info', libelle: 'Info', titre: 'Actu 1', message: 'M1', auteur: 'A1', horodatage: '18/09', retire: '25/09', id: 20, pourquoiPas: 'Autre greffe' },
+          { filet: 'act-info', libelle: 'Info', titre: 'Actu 2', message: 'M2', auteur: 'A2', horodatage: '19/09', retire: '26/09', id: 30, pourquoiPas: '' },
+        ],
+      }),
+      'EcranActualites.Agir': (_s: unknown, geste: unknown, valeur: unknown) => {
+        if (geste === 'Retirer') retires.push(Number(valeur))
+        return vue({
+          mode: 'serveur',
+          liste: [{ filet: 'act-info', libelle: 'Info', titre: 'Actu 1', message: 'M1', auteur: 'A1', horodatage: '18/09', retire: '25/09', id: 20, pourquoiPas: 'Autre greffe' }],
+        })
+      },
+    })
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const { container } = render(<EcranActualites />)
+      await screen.findByText('Actu 2')
+      expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+
+      // Cocher uniquement la ligne non retirable : le bouton est grise avec son infobulle.
+      fireEvent.click(screen.getByRole('checkbox', { name: "Cocher l'actualité Actu 1" }))
+      const btnRetirer = screen.getByRole('button', { name: 'Retirer la sélection' }) as HTMLButtonElement
+      expect(btnRetirer.disabled).toBe(true)
+      expect(btnRetirer.title).toBe('Autre greffe')
+
+      // Tout cocher -> toutes les lignes portent rig-lm-cochee, Copier copie les 3 lignes en TSV, Retirer agit en ordre decroissant (2 puis 0).
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+      expect([...container.querySelectorAll('tbody tr')].every((tr) => tr.className.includes('rig-lm-cochee'))).toBe(true)
+      fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      expect(ecrire.mock.calls[0]![0]).toContain('Type\tTitre\tMessage\tSignature\tPublie\tRetire\r\nFraude\tActu 0')
+      expect(screen.getByRole('button', { name: 'Exporter' })).toBeTruthy()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer la sélection' }))
+      await waitFor(() => expect(retires).toEqual([2, 0]))
+      expect(pont.appels.mock.calls.filter((c) => c[2] === 'Retirer').map((c) => c[3])).toEqual([2, 0])
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
   })
 })

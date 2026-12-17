@@ -96,7 +96,7 @@ public static class EcranCorrespondances
     /// </summary>
     public static readonly IReadOnlySet<string> RechercheAuFilDeLaSaisie = new HashSet<string>
     {
-        "PROC_ACTES_NUM", "PROC_DEMANDE", "PROC_GEDJUD", "PROC_COFFRE_FORT",
+        "PROC_ACTES_NUM", "PROC_ACTUALITES", "PROC_DEMANDE", "PROC_GEDJUD", "PROC_COFFRE_FORT",
     };
 
     /// <summary>

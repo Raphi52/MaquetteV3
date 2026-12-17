@@ -68,12 +68,12 @@ describe('EcranActes', () => {
     expect(premiere!.querySelector('.rig-lm-identite__objet')!.textContent).toBe('PV · 004171 · D1')
     const categorie = premiere!.querySelector('.rig-lm-pastille')!
     expect([categorie.textContent, categorie.className]).toEqual(['Depots actes', 'rig-lm-pastille rig-lm-t-bleu'])
-    expect([...premiere!.querySelectorAll('td')].slice(3, 6).map((td) => td.textContent)).toEqual(['01/09/2026', 'oui', 'aucune'])
+    expect([...premiere!.querySelectorAll('td:not(.rig-lm-cellule-case)')].slice(3, 6).map((td) => td.textContent)).toEqual(['01/09/2026', 'oui', 'aucune'])
 
     fireEvent.click(within(premiere!).getByRole('button', { name: 'Deplier la ligne' }))
     expect(ouvrirDossier).not.toHaveBeenCalled()
     const detail = premiere!.nextElementSibling as HTMLElement
-    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('7')
+    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('8')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
       c.querySelector('.rig-lm-champ__libelle')!.textContent, c.querySelector('.rig-lm-champ__valeur')!.textContent]))
       .toEqual([['N', '1'], ['N Dossier', '004171'], ['N Depot', 'D1'], ['Abrege', 'PV'], ['Description', 'Proces-verbal'],
@@ -152,5 +152,56 @@ describe('EcranActes', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/La base du greffe 3801 ne répond pas/)
     expect(screen.getByText('Aucun acte ne repond a ces filtres.')).toBeTruthy()
     expect(rangees(container)).toHaveLength(1)
+  })
+
+  it('selection multiple : Tout cocher, Definir (non) numerisables en lot avec relecture, Copier et Exporter', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const etats = new Map<string, boolean>([['101', true], ['102', true], ['103', false]])
+    const pont = installerFauxPont({
+      'EcranActes.Trouver': (): VueActes => ({
+        categories: [{ code: 'A', libelle: 'Depots actes' }],
+        mode: 'serveur',
+        message: null,
+        lignes: [
+          { ...ligne(1, etats.get('101')!), id: '101' },
+          { ...ligne(2, etats.get('102')!), id: '102' },
+          { ...ligne(3, etats.get('103')!), id: '103' },
+        ],
+      }),
+      'EcranActes.ModifierSansDocument': (id: unknown, sansDoc: unknown) => {
+        etats.set(String(id), !sansDoc)
+        return { fait: true, message: `Acte ${String(id)} mis a jour.`, sansEcrivain: false, ids: [String(id)] }
+      },
+    })
+    const ouvrirDossier = vi.fn()
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+      const { container } = render(<EcranActes ouvrirDossier={ouvrirDossier} />)
+      await screen.findByText('D3')
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+      expect(ouvrirDossier).not.toHaveBeenCalled()
+      expect(rangees(container).every((r) => r.className.includes('rig-lm-cochee'))).toBe(true)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      expect(ecrire.mock.calls[0]![0]).toContain('N\tN Dossier\tN Depot')
+      expect(screen.getByRole('button', { name: 'Exporter' })).toBeTruthy()
+
+      // 2 numerisables + 1 non numerisable : les deux boutons sont proposes.
+      fireEvent.click(screen.getByRole('button', { name: 'Définir non numérisables' }))
+      await screen.findByText('2 actes définis comme non numérisables.')
+      expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranActes.ModifierSansDocument').map((c) => c.slice(1)))
+        .toEqual([['101', true], ['102', true]])
+
+      // Maintenant tous les 3 sont non numerisables : seul « Définir numérisables » reste.
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Définir non numérisables' })).toBeNull())
+      fireEvent.click(screen.getByRole('button', { name: 'Définir numérisables' }))
+      await screen.findByText('3 actes définis comme numérisables.')
+    } finally {
+      if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
   })
 })

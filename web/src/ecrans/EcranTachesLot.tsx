@@ -29,7 +29,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
 import { Saisie } from '../session'
-import { CelluleIdentite, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, actionsExportCopie,
+  normaliser, useSelectionListe,
+} from '../composants/ListeModerne'
 
 export interface LotVue {
   code: string
@@ -113,16 +116,22 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
   // « Aller a un dossier… » (Ctrl K) : filtre les lignes AFFICHEES, sans rien demander a la session. Il ne vaut que
   // pour la recette ou il a ete tape : une autre tache (clic a gauche, ou la coquille) repart sans filtre.
   const [filtreDe, setFiltreDe] = useState({ recette: '', texte: '' })
+  const recette = vue?.recette ?? null
+  const rapide = filtreDe.recette === (recette?.code ?? '') ? filtreDe.texte : ''
+  const cherche = normaliser(rapide.trim())
+  const dossiers = vue?.dossiers ?? []
+  const affiches = cherche === '' ? dossiers : dossiers.filter((d) => normaliser(`${d.dossier} ${d.nom}`).includes(cherche))
+  // Les dossiers coches, toujours parmi les lignes affichees : un dossier sorti par le filtre quitte la selection.
+  const selectionListe = useSelectionListe(recette === null || recette.aRepetition ? [] : affiches.map((d) => d.dossier))
   if (vue === null) return null
 
-  const recette = vue.recette
-  const rapide = filtreDe.recette === (recette?.code ?? '') ? filtreDe.texte : ''
   const setRapide = (texte: string) => setFiltreDe({ recette: recette?.code ?? '', texte })
-  const cherche = normaliser(rapide.trim())
-  const affiches = cherche === '' ? vue.dossiers : vue.dossiers.filter((d) => normaliser(`${d.dossier} ${d.nom}`).includes(cherche))
   const prets = affiches.filter((d) => d.pret).length
-  // Societe, champs de la recette, etat, propagation, cloture.
-  const nbColonnes = (recette?.champs.length ?? 0) + 4
+  const cochees = affiches.filter((d) => selectionListe.estCochee(d.dossier))
+  const aPropager = cochees.filter((d) => d.effetsRestants > 0)
+  const aTerminer = cochees.filter((d) => d.pret)
+  // Case, societe, champs de la recette, etat, propagation, cloture.
+  const nbColonnes = (recette?.champs.length ?? 0) + 5
 
   return (
     <div className="rig-proc__corps">
@@ -178,12 +187,14 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
             <div className="rig-table-cadre">
               <table className="rig-table rig-lm-table">
                 <colgroup>
+                  <col style={{ width: 34 }} />
                   <col style={{ width: '24%' }} />
                   {recette.champs.map((_, j) => <col key={j} />)}
                   <col style={{ width: '120px' }} /><col style={{ width: '104px' }} /><col style={{ width: '104px' }} />
                 </colgroup>
                 <thead>
                   <tr>
+                    <EnteteCase etat={selectionListe.etat} basculer={selectionListe.basculerToutes} desactive={affiches.length === 0} />
                     <th>Dossier</th>
                     {recette.champs.map((c, j) => (
                       <th key={j} title={c.colonne}>{c.libelle}</th>
@@ -195,8 +206,10 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                 </thead>
                 <tbody>
                   {affiches.map((d) => (
-                    <tr key={d.dossier}
+                    <tr key={d.dossier} className={selectionListe.estCochee(d.dossier) ? 'rig-lm-cochee' : undefined}
                         title={d.pret ? 'Pret a terminer' : `${d.restants} champ(s) et ${d.effetsRestants} publication(s) a traiter`}>
+                      <CelluleCase cochee={selectionListe.estCochee(d.dossier)} basculer={(plage) => selectionListe.basculer(d.dossier, plage)}
+                                   libelle={`Cocher le dossier ${d.dossier}`} />
                       <CelluleIdentite nom={d.nom} objet={<span>{d.dossier}</span>} titre={`${d.nom} · ${d.dossier}`} />
                       {recette.champs.map((_, j) => (
                         <td key={j}>
@@ -235,6 +248,23 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                 </tbody>
               </table>
             </div>
+            <BarreSelection nombre={cochees.length} vider={selectionListe.vider} actions={[
+              { libelle: 'Tout propager', desactive: aPropager.length === 0,
+                titre: aPropager.length === 0 ? 'Aucun dossier coché n\'a de publication à traiter'
+                  : `Marquer les publications de ${aPropager.length} dossier(s) comme traitées`,
+                agir: () => { for (const d of aPropager) geste('ToutPropager', d.dossier) } },
+              { libelle: 'Terminer', fort: true, desactive: aTerminer.length === 0,
+                titre: aTerminer.length === 0 ? 'Aucun dossier coché n\'est prêt à terminer' : `Terminer la tâche sur ${aTerminer.length} dossier(s)`,
+                agir: () => { for (const d of aTerminer) geste('Terminer', d.dossier) } },
+              ...actionsExportCopie({
+                fichier: 'traitement-en-lot-selection.csv',
+                entetes: ['Dossier', 'Société', ...recette.champs.map((c) => c.libelle), 'État', 'Propagation'],
+                lignes: () => cochees.map((d) => [
+                  d.dossier, d.nom, ...recette.champs.map((_, j) => d.valeurs[j] ?? ''),
+                  d.pret ? 'Prêt' : `${d.restants + d.effetsRestants} à traiter`, `${recette.effets - d.effetsRestants} / ${recette.effets}`,
+                ]),
+              }),
+            ]} />
             {vue.dernierMessage.length > 0 && (
               <div className="rig-fiche__note">{vue.dernierMessage}</div>
             )}
