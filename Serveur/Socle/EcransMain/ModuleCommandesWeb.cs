@@ -28,10 +28,10 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         // tableau de sa tuile (LectureCommandesWeb.LireTableauAsync) ; un tableau inconnu est refusé (400).
         routes.MapPost(RoutesCommandesWeb.Tableau, (string greffe, RechercheCommandesWeb recherche, CatalogueGreffes c, CancellationToken ct)
             => LectureCommandesWeb.TableauConnu(recherche.Tableau)
-                ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, ct)))
+                ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, greffe, ct)))
                 : Task.FromResult(Results.Json(new { motif = $"Tableau inconnu : « {recherche.Tableau} »." }, statusCode: StatusCodes.Status400BadRequest)))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        // Les dossiers les plus vraisemblables d'une commande que l'automate n'a pas rattachée, et ceux que l'agent cherche dans son champ
+        // Les dossiers et les non-inscrits les plus vraisemblables d'une commande que l'automate n'a pas rattachée, et ceux que l'agent cherche dans son champ
         // (PropositionsCommandesWeb.cs) : lus, jamais retenus d'office.
         routes.MapPost(RoutesCommandesWeb.Propositions, (string greffe, RecherchePropositions recherche, CatalogueGreffes c, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await PropositionsCommandesWeb.LireAsync(cn, recherche, ct))))

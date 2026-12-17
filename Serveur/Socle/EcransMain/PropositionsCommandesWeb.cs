@@ -16,8 +16,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// comparer. Ici la base rend large (un SIREN à une faute près, le n° de gestion, un nom qui partage le début d'un mot), puis la règle
 /// commune à l'écran (Metier/VraisemblanceDossier.cs) classe et écarte ce qui ne ressemble à rien. Les dossiers gardés sont relus par
 /// LectureEntreprisesRequi : mêmes adresses, inscriptions et procédures collectives que le rapprochement.
-/// LIMITE : un nom dont le début de CHAQUE mot est faux, sans SIREN proche, n'est pas trouvé ; l'agent le tape dans le champ. Les
-/// non-inscrits ne sont pas cherchés (LectureEntreprisesRequi non plus).
+/// LES NON-INSCRITS AUSSI (demande du 17/12/2026), comme le rapprochement de NéoRIG (CibleRattachementRepository.cs:329-332) : sur RIG_DEV,
+/// 94 commandes sans aucun dossier RCS ont un non-inscrit à leur SIREN. À ressemblance égale, le dossier RCS passe devant (l'ordre V2).
+/// LIMITE : un nom dont le début de CHAQUE mot est faux, sans SIREN proche, n'est pas trouvé ; l'agent le tape dans le champ.
 /// </summary>
 public static class PropositionsCommandesWeb
 {
@@ -38,34 +39,38 @@ public static class PropositionsCommandesWeb
 
     private static string ParMot(string joint, Func<string, string> test) => string.Join(joint, Enumerable.Range(0, MotsMax).Select(i => test($"@m{i}")));
 
-    private const string Dossiers = $"""
-        FROM rec.DossierRcs AS s
-        JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN rec.Adresse AS a ON a.Id = e.IdAdresse
-        CROSS APPLY (SELECT {LectureEntreprisesRequi.Nom} AS Designation, REPLACE(ISNULL(s.NumeroGestion, ''), ' ', '') AS Gestion) AS d
+    private static string Lues(int nonInscrit, string fiches, string adresse) => $"""
+        SELECT {nonInscrit} AS NonInscrit, s.Id, s.Siren, REPLACE(ISNULL(s.NumeroGestion, ''), ' ', '') AS Gestion, {LectureEntreprisesRequi.Nom} AS Designation,
+               a.Localite, CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END AS Radie
+        FROM {fiches} AS s JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise LEFT JOIN rec.Adresse AS a ON a.Id = {adresse}
+        """;
+
+    /// <summary>Les dossiers RCS et, quand la base en porte, les non-inscrits.</summary>
+    private static string Fiches(bool nonInscrits) => $"""
+        FROM ({Lues(0, "rec.DossierRcs", "e.IdAdresse")}{(nonInscrits ? " UNION ALL " + Lues(1, LectureEntreprisesRequi.FicheNonInscrit, "s.IdAdresse") : "")}) AS d
         CROSS APPLY (SELECT ' ' + d.Designation {SansAccent} AS Nom) AS n
         """;
 
-    private const string Colonnes = "s.Id, s.Siren, d.Gestion, d.Designation, CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END AS Radie";
+    private const string Colonnes = "d.NonInscrit, d.Id, d.Siren, d.Gestion, d.Designation, d.Radie";
 
     /// <summary>Un numéro qui s'approche, ou un nom qui partage le début d'un mot (des lettres et des chiffres : VraisemblanceDossier.Normaliser) ;
     /// d'abord ceux qui en partagent le plus.</summary>
-    private static readonly string Ressemblants = $"""
+    private static string Ressemblants(bool nonInscrits) => $"""
         SELECT TOP (@plafond) {Colonnes}
-        {Dossiers}
-        LEFT JOIN (SELECT DISTINCT j.Siren FROM OPENJSON(@sirens) WITH (Siren varchar(14) '$') AS j) AS p ON p.Siren = s.Siren
+        {Fiches(nonInscrits)}
+        LEFT JOIN (SELECT DISTINCT j.Siren FROM OPENJSON(@sirens) WITH (Siren varchar(14) '$') AS j) AS p ON p.Siren = d.Siren
         WHERE p.Siren IS NOT NULL OR (@gestion <> '' AND d.Gestion = @gestion) OR {ParMot(" OR ", m => $"n.Nom LIKE '%[^0-9A-Za-z]' + {m} + '%'")}
         ORDER BY CASE WHEN p.Siren IS NOT NULL OR d.Gestion = @gestion THEN 0 ELSE 1 END,
-                 {ParMot(" + ", m => $"CASE WHEN n.Nom LIKE '%[^0-9A-Za-z]' + {m} + '%' THEN 1 ELSE 0 END")} DESC, s.Id DESC
+                 {ParMot(" + ", m => $"CASE WHEN n.Nom LIKE '%[^0-9A-Za-z]' + {m} + '%' THEN 1 ELSE 0 END")} DESC, d.NonInscrit, d.Id DESC
         """;
 
     /// <summary>Tous les mots tapés, chacun dans le nom, le SIREN, le n° de gestion ou la ville ; les noms avant les villes.</summary>
-    private static readonly string Tapes = $"""
+    private static string Tapes(bool nonInscrits) => $"""
         SELECT TOP (@plafond) {Colonnes}, r.Rang
-        {Dossiers}
+        {Fiches(nonInscrits)}
         CROSS APPLY (SELECT CASE WHEN n.Nom LIKE ' ' + @debut + '%' THEN 0 WHEN {ParMot(" AND ", m => $"({m} IS NULL OR n.Nom LIKE '%[^0-9A-Za-z]' + {m} + '%')")} THEN 1 ELSE 2 END AS Rang) AS r
-        WHERE {ParMot(" AND ", m => $"({m} IS NULL OR n.Nom LIKE '%[^0-9A-Za-z]' + {m} + '%' OR s.Siren LIKE {m} + '%' OR d.Gestion LIKE '%' + {m} + '%' OR ISNULL(a.Localite, '') {SansAccent} LIKE {m} + '%')")}
-        ORDER BY r.Rang, d.Designation, s.Id DESC
+        WHERE {ParMot(" AND ", m => $"({m} IS NULL OR n.Nom LIKE '%[^0-9A-Za-z]' + {m} + '%' OR d.Siren LIKE {m} + '%' OR d.Gestion LIKE '%' + {m} + '%' OR ISNULL(d.Localite, '') {SansAccent} LIKE {m} + '%')")}
+        ORDER BY r.Rang, d.Designation, d.NonInscrit, d.Id DESC
         """;
 
     public static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RecherchePropositions r, CancellationToken ct)
@@ -91,20 +96,21 @@ public static class PropositionsCommandesWeb
                 new("@gestion", SqlDbType.VarChar, 40) { Value = gestion },
             },
         ];
-        var lus = new List<(int Id, Vraisemblance V, bool Radie, int Rang)>();
-        await using (var lu = await LectureV2.LireAsync(baseGreffe, tape.Length == 0 ? Ressemblants : Tapes, ct, parametres))
+        var lus = new List<((bool NonInscrit, int Id) Cle, Vraisemblance V, bool Radie, int Rang)>();
+        var nonInscrits = await LectureEntreprisesRequi.AvecNonInscritsAsync(baseGreffe, ct);
+        await using (var lu = await LectureV2.LireAsync(baseGreffe, tape.Length == 0 ? Ressemblants(nonInscrits) : Tapes(nonInscrits), ct, parametres))
             while (await lu.ReadAsync(ct))
             {
                 var radie = Convert.ToInt32(lu["Radie"]) == 1;
-                lus.Add((Convert.ToInt32(lu["Id"]),
+                lus.Add(((Convert.ToInt32(lu["NonInscrit"]) == 1, Convert.ToInt32(lu["Id"])),
                          VraisemblanceDossier.Evaluer(r.Siren, r.Nom, r.Gestion, lu["Siren"] as string ?? "", lu["Designation"] as string ?? "",
                                                       lu["Gestion"] as string ?? "", radie), radie, tape.Length == 0 ? 0 : Convert.ToInt32(lu["Rang"])));
             }
         // Les tris sont stables. Pour la commande, du plus au moins ressemblant. Pour ce que l'agent tape, un dossier vraiment probable
         // d'abord, puis ceux dont le NOM porte son texte avant ceux dont c'est la ville, et dans chaque lot le plus ressemblant en tete.
         var gardes = tape.Length > 0 ? lus.OrderByDescending(d => d.V.Probable).ThenBy(d => d.Rang).ThenByDescending(d => d.V.Pourcent).ToList()
-            : lus.Where(d => VraisemblanceDossier.AProposer(d.V)).OrderByDescending(d => d.V.Pourcent).ThenBy(d => d.Radie).ToList();
-        var ids = gardes.Take(tape.Length == 0 ? Nombre : NombreTape).Select(d => d.Id).ToList();
+            : lus.Where(d => VraisemblanceDossier.AProposer(d.V)).OrderByDescending(d => d.V.Pourcent).ThenBy(d => d.Radie).ThenBy(d => d.Cle.NonInscrit).ToList();
+        var ids = gardes.Take(tape.Length == 0 ? Nombre : NombreTape).Select(d => d.Cle).ToList();
         return new EntreprisesLues(await LectureEntreprisesRequi.LireParIdsAsync(baseGreffe, ids, ct), gardes.Count);
     }
 }

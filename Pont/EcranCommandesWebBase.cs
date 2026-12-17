@@ -229,7 +229,8 @@ public static partial class EcranCommandesWeb
     /// son rapprochement (CibleRattachementRepository.cs:19-23, « Entonnoir du REQUI V2 (CriteresEntreprise) : SIREN, puis
     /// dénomination »). L'ordre et les messages sont ceux de l'ecran (TraitementCommandes.Rechercher, Rapprochement_* de NéoRIG) : le
     /// SIREN d'abord, puis la raison sociale ; les dossiers radies sont montres (marques), comme NéoRIG (EstRadie). NON REPRIS, nommes
-    /// par LectureEntreprisesRequi.cs : les non-inscrits, les etablissements secondaires, la phonetique et les mots directeurs.
+    /// par LectureEntreprisesRequi.cs : les non-inscrits (le champ du dossier les cherche, lui : PropositionsCommandesWeb.cs), les
+    /// etablissements secondaires, la phonetique et les mots directeurs.
     /// LA RECHERCHE PAR ELEMENTS (lot 3 du plan-d8defb72 ; PR 1951 de NéoRIG, US 2571 : SearchSyntax.cs, ElementsCase.cs) : dans la raison
     /// sociale, « + » separe des elements tous exiges, dans n'importe quel ordre ; dans un element, chaque mot est exige (contenu, casse et
     /// accents neutres), et un texte entre guillemets est exige EXACT -- ses mots entiers, dans l'ordre, cote a cote (un seul caractere qui
@@ -369,8 +370,8 @@ public sealed partial class SessionCommandesWeb
     private readonly Dictionary<string, EntiteRapprochee> Retenues = new(StringComparer.Ordinal);
 
     /// <summary>Le dossier et la demande d'une commande lue en base (le numero de sa demande, le n° de gestion qu'elle porte, le nom du
-    /// dossier retenu).</summary>
-    private readonly Dictionary<int, (string Demande, string Dossier, string Nom)> Rattachements = [];
+    /// dossier retenu) ; NonInscrit : c'est un non-inscrit, et son numero.</summary>
+    private readonly Dictionary<int, (string Demande, string Dossier, string Nom, bool NonInscrit)> Rattachements = [];
 
     /// <summary>Le dernier passage de l'automate sur chaque commande lue en base qui en a un (soc.Journal, lu par le serveur) : les
     /// statistiques, les reussies et la raison des ratees ; vide en demonstration.</summary>
@@ -414,12 +415,20 @@ public sealed partial class SessionCommandesWeb
     /// <summary>La cle d'un dossier RCS de la base dans le rapprochement.</summary>
     public static string CleDossier(int id) => "D" + id.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Un dossier RCS de la base (LectureEntreprisesRequi) en entite du rapprochement : son siege, ses inscriptions, sa
-    /// procedure collective et sa radiation lus par les regles de RIG v2.</summary>
+    /// <summary>La cle d'un non-inscrit de la base : son identifiant n'est pas celui d'un dossier RCS.</summary>
+    public static string CleNonInscrit(int id) => "N" + id.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>L'identifiant en base du dossier RCS ou du non-inscrit retenu (le nombre de sa cle) ; null pour une entite de la
+    /// demonstration.</summary>
+    private static int? IdEnBase(EntiteRapprochee e)
+        => e.Cle.StartsWith(e.NonInscrit ? 'N' : 'D') && int.TryParse(e.Cle[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    /// <summary>Un dossier RCS ou un non-inscrit de la base (LectureEntreprisesRequi) en entite du rapprochement : son adresse, ses
+    /// inscriptions, sa procedure collective et sa radiation lus par les regles de RIG v2.</summary>
     internal static EntiteRapprochee Entite(EntrepriseLue e)
     {
         var adresse = string.Join(", ", new[] { e.Adresse, $"{e.CodePostal} {e.Ville}".Trim() }.Where(x => x.Length > 0));
-        return new EntiteRapprochee(CleDossier(e.Id), e.Gestion, e.Designation, e.Siren, e.Personne, NonInscrit: false, e.Radie,
+        return new EntiteRapprochee(e.NonInscrit ? CleNonInscrit(e.Id) : CleDossier(e.Id), e.Gestion, e.Designation, e.Siren, e.Personne, e.NonInscrit, e.Radie,
                                     e.ProcedureCollective, [new LigneEntite(TraitementCommandes.NatureSiege, adresse, e.NbInscriptions)]);
     }
 
@@ -450,7 +459,7 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Les comptes du serveur en comptes de l'ecran ; null sans base.</summary>
     private List<Compte>? ComptesEnBase() => EnBase && ComptesLus is { } lus
         ? [.. lus.Select(l => new Compte(Enum.Parse<TableauCommandes>(l.Tableau), FamilleDe(l.Famille), EtatDe(l.Etat), l.Reussi, l.Raison,
-                                         l.Candidats, l.Nombre))]
+                                         l.Candidats, l.Nombre, l.AutreGreffe))]
         : null;
 
     /// <summary>Les lignes du tableau lu par le serveur, dans son ordre ; null sans base.</summary>
@@ -519,7 +528,7 @@ public sealed partial class SessionCommandesWeb
         foreach (var c in Toutes.Where(c => CiblesGuichet.ContainsKey(c.Id))) c.CibleRetenue = CiblesGuichet[c.Id];
         foreach (var c in lignes)
         {
-            Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande, c.NomDossier);
+            Rattachements[c.Id] = (c.NumeroDemande, c.DossierDemande, c.NomDossier, c.DossierNonInscrit);
             TypesLus[c.Id] = c.Types ?? [];
             // Inscriptions_NonReconnus (DetailCommandeWebNode.cs:1238-1243, :1292-1295) : un type recu dont aucun code n'a de case.
             if ((c.Types ?? []).Where(t => !t.CodesRig.Any(code => CasePour(code) is not null)).Select(t => t.Libelle).ToArray()
@@ -578,25 +587,25 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>
     /// Le geste du serveur quand <paramref name="geste"/> valide la commande ouverte d'une session lue en base ET que son escalier
-    /// est fait (un dossier RCS retenu, le choix, l'edition) ; null sinon -- Agir dit alors la marche qui manque, rien n'est envoye.
+    /// est fait (un dossier RCS ou un non-inscrit retenu, le choix, l'edition) ; null sinon -- Agir dit alors la marche qui manque, rien n'est envoye.
     /// </summary>
     internal GesteEcran? ValidationEnBase(string geste, JsonElement valeur)
         => EnBase && Action(geste, valeur) == ActionCommande.Valider && Selection is { } c
-           && BlocageValider(c, DocumentsEnCours(c)) is null && Entite(c.CibleRetenue) is { NonInscrit: false } cible
-           && cible.Cle.StartsWith('D') && int.TryParse(cible.Cle[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var dossier)
-            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], ValeursValidation(c, cible, dossier)) { Nom = "Valider" }
+           && BlocageValider(c, DocumentsEnCours(c)) is null && Entite(c.CibleRetenue) is { } cible && IdEnBase(cible) is { } id
+            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], ValeursValidation(c, cible, id)) { Nom = "Valider" }
             : null;
 
     /// <summary>
-    /// Ce que Valider envoie : le dossier retenu, et LE CHOIX dont le serveur compose les documents a editer (lot 19 du plan, comme
+    /// Ce que Valider envoie : le dossier (ou le non-inscrit) retenu, et LE CHOIX dont le serveur compose les documents a editer (lot 19 du plan, comme
     /// l'ecran de NeoRIG passe ses documents a TraiterCommandeWebService.ValiderAsync) -- un etat d'endettement : les codes RIG des types
     /// recus dont la case est restee cochee (CasesTypeInscription.TypesEdites, CasesTypeInscription.cs:79-104) et la quantite ; un
     /// certificat de non-faillite : la quantite de chaque certificat, zero quand il est bloque sur le dossier retenu (comme
     /// <see cref="DocumentsEnCours(CommandeRecue)"/>), et le certificat de faillite delivre a la place.
     /// </summary>
-    private Dictionary<string, string> ValeursValidation(CommandeRecue c, EntiteRapprochee cible, int dossier)
+    private Dictionary<string, string> ValeursValidation(CommandeRecue c, EntiteRapprochee cible, int id)
     {
-        var valeurs = new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier.ToString(CultureInfo.InvariantCulture) };
+        var champ = cible.NonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier;
+        var valeurs = new Dictionary<string, string> { [champ] = id.ToString(CultureInfo.InvariantCulture) };
         switch (TraitementCommandes.Groupe(c.Famille))
         {
             case FamilleCommande.EtatEndettement:
@@ -707,10 +716,10 @@ public sealed partial class SessionCommandesWeb
     private string DebiteurDe(CommandeRecue c)
         => string.IsNullOrWhiteSpace(c.Denomination) && Rattachements.TryGetValue(c.Id, out var r) ? r.Nom : c.Denomination;
 
-    /// <summary>La ligne « Rattachée au dossier … » d'une commande validee lue en base ; null sinon.</summary>
+    /// <summary>La ligne « Rattachée au dossier … » (ou « au non-inscrit … ») d'une commande validee lue en base ; null sinon.</summary>
     private string? RattachementDe(CommandeRecue c)
         => EnBase && c.Etat == EtatCommande.Validee && Rattachements.TryGetValue(c.Id, out var r) && r.Dossier.Length > 0
-            ? $"Rattachée au dossier {r.Dossier} · demande n° {r.Demande}" : null;
+            ? $"Rattachée au {(r.NonInscrit ? "non-inscrit" : "dossier")} {r.Dossier} · demande n° {r.Demande}" : null;
 
     /// <summary>L'etape « Type de certificat de non-opposition » et le cadre du controle, tant qu'aucun type n'est coche.</summary>
     public const string SansTypeCoche = EscalierCommande.SansTypeCoche;
@@ -785,5 +794,6 @@ public sealed partial class SessionCommandesWeb
         Email = c.Email,
         DateTraitement = c.DateTraitement,
         ValideePar = c.ValideePar,
+        AutreGreffe = c.AutreGreffe,
     };
 }

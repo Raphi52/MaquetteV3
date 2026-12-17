@@ -221,8 +221,11 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>L'identifiant du dossier RCS retenu pour la commande (sa clé « D&lt;id&gt; »), null sinon.</summary>
     private int? DossierDe(CommandeRecue c)
-        => Entite(c.CibleRetenue) is { NonInscrit: false } e && e.Cle.StartsWith('D')
-           && int.TryParse(e.Cle[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+        => Entite(c.CibleRetenue) is { NonInscrit: false } e ? IdEnBase(e) : null;
+
+    /// <summary>Une commande au guichet rattachée à un non-inscrit (que le champ du dossier propose) : le serveur ne valide pas encore une
+    /// saisie sur lui (GuichetCommandesWeb.cs) ; l'écran le dit, au lieu de réclamer un produit déjà coché.</summary>
+    public const string GuichetSansNonInscrit = "RIG v3 ne valide pas encore une saisie au guichet sur un non-inscrit. Validez-la dans RIG v2.";
 
     private static string CodeFamille(FamilleCommande f) => f switch
     {
@@ -355,7 +358,7 @@ public sealed partial class SessionCommandesWeb
             {
                 var libelle = LibelleDossier(c);
                 if (c.Id != affichee.Id) ChoisirSurSaTuile(c);
-                Message = ($"Le dossier « {libelle} » ne peut pas partir : {manque ?? "cochez au moins un produit (types d'inscription, CNO ou certificats)."}",
+                Message = ($"Le dossier « {libelle} » ne peut pas partir : {manque ?? (cible is { NonInscrit: true } ? GuichetSansNonInscrit : "cochez au moins un produit (types d'inscription, CNO ou certificats).")}",
                            "avertissement");
                 return;
             }

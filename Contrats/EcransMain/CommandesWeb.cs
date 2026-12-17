@@ -68,6 +68,10 @@ public static class RoutesTraitementCommandesWeb
     /// <summary>La clé du dossier RCS retenu (son identifiant, <c>EntrepriseLue.Id</c>) dans les Valeurs de « Valider ».</summary>
     public const string ChampDossier = "Dossier";
 
+    /// <summary>À la place de <see cref="ChampDossier"/>, la clé du NON-INSCRIT retenu (NON_INSCRIT.NINSC_ID_NINSC, <c>EntrepriseLue.Id</c>
+    /// d'une ligne <c>NonInscrit</c>) dans les Valeurs de « Valider » (CibleRattachement.NonInscrit de NéoRIG).</summary>
+    public const string ChampNonInscrit = "NonInscrit";
+
     // CE QUE LA VALIDATION ÉDITE (lot 19 du plan « RIG v3 complet ») : le choix de l'agent, d'où le serveur compose les documents
     // (DocumentsValidation de NéoRIG). Sans aucune de ces clés, l'appelant ne décrit pas ce qu'il produit : la validation n'est pas
     // contrôlée sur ses documents et n'édite rien (TraiterCommandeWebService.ValiderAsync, paramètre « documents » nul).

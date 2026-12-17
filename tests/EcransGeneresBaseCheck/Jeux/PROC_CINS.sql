@@ -401,6 +401,12 @@ EXEC('INSERT INTO v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR, R_TYPEINSCRI_LIBELLE
     (''NP'', ''Nantissements de parts de sociétés'', ''ENPS'')) AS v (a, b, c) WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_INSCRIPTION AS t WHERE t.R_TYPEINSCRI_VALEUR = v.a);
 UPDATE v2.TYPE_INSCRIPTION SET R_TYPEINSCRI_NATIONAL = CASE R_TYPEINSCRI_VALEUR WHEN ''L'' THEN ''CL'' WHEN ''G'' THEN ''GD'' WHEN ''NP'' THEN ''NP'' WHEN ''T'' THEN ''TR'' END
     WHERE R_TYPEINSCRI_VALEUR IN (''L'', ''G'', ''NP'', ''T'');');
+-- Le code que la commande web envoie (typePrivilege) pour chacun des types de ce jeu : R_TYPEINSCRI_PARIS, aux valeurs de RIG_DEV (lues le 17/12/2026).
+-- Cause mesuree (conv-2688) : sans lui, la sonde des commandes web du parcours complet, qui ne cree un type que s'il manque, trouvait « N » deja la mais
+-- sans code : son « 01 » restait sans case.
+EXEC('UPDATE v2.TYPE_INSCRIPTION SET R_TYPEINSCRI_PARIS = v.p
+      FROM (VALUES (''N'', ''01''), (''T'', ''04''), (''E'', ''06''), (''W'', ''08''), (''L'', ''17''), (''H'', ''24''), (''G'', ''27''), (''NP'', ''38'')) AS v (t, p)
+      WHERE R_TYPEINSCRI_VALEUR = v.t AND R_TYPEINSCRI_PARIS IS NULL;');
 INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION, INEDTP_PARAM_NOM, INEDTP_PARAM_VALEUR, INEDTP_PARAM_DATE_ACTIVATION) VALUES
     (1313970, 'G', 'TypeNumeroMetier', 'EGD', '18000101'), (1313971, 'G', 'EtatActeEnd', '3', '18000101'), (1313972, NULL, 'EtatBienCon', '1', '18000101'),
     (1313973, 'NP', 'TypeNumeroMetier', 'ENPS', '18000101');

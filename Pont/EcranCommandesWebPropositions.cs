@@ -10,10 +10,11 @@ public sealed record IndiceCw(string Texte, string Sorte);
 /// <summary>
 /// Une ligne du champ du dossier : le dossier, sa <paramref name="Ressemblance"/> a la commande (0 a 100), son <paramref name="Niveau"/>
 /// (« Très probable », « Probable », « À vérifier ») et ses raisons. <paramref name="Marque"/> : « Le plus probable » sur la premiere, quand
-/// elle l'est vraiment ; « Le plus proche » sinon (Metier/VraisemblanceDossier.cs) ; nulle sur les autres.
+/// elle l'est vraiment ; « Le plus proche » sinon (Metier/VraisemblanceDossier.cs) ; nulle sur les autres. <paramref name="NonInscrit"/> : un
+/// non-inscrit, pas un dossier RCS ; <paramref name="Gestion"/> est son numero.
 /// </summary>
 public sealed record PropositionCw(string Cle, string Gestion, string Designation, string Siren, string Adresse, int Ressemblance,
-                                   string Niveau, IndiceCw[] Indices, string? Marque);
+                                   string Niveau, IndiceCw[] Indices, string? Marque, bool NonInscrit = false);
 
 /// <summary>
 /// Le dossier mis face a la commande, et comment chaque ligne s'y relie : « pareil », « proche », « different », ou « absent » (la commande
@@ -43,8 +44,8 @@ public static partial class EcranCommandesWeb
 /// LE CHAMP DU DOSSIER ET LE FACE-A-FACE (demande du 17/12/2026, conv-2688 : « comparatif de pourquoi l'automate n'a pas validé, avec un
 /// champ qui propose la valeur la plus probable »). La commande est comparee a UN dossier a la fois (<see cref="Face"/>) : celui que l'agent
 /// prend dans le champ, sinon le retenu, sinon le plus vraisemblable. Le champ les propose tous, classes (Metier/VraisemblanceDossier.cs) :
-/// ceux de la recherche du rapprochement et, quand elle ne trouve rien, ceux qui ressemblent a la commande ; l'agent tape, il cherche tout
-/// le greffe. Comparer ne retient rien : « Retenir » reste le geste qui rattache.
+/// ceux de la recherche du rapprochement et, quand elle ne trouve rien ou seulement des noms voisins au mauvais SIREN, ceux qui ressemblent a
+/// la commande -- dossiers RCS et NON-INSCRITS ; l'agent tape, il cherche tout le greffe. Comparer ne retient rien : « Retenir » reste le geste qui rattache.
 /// </summary>
 public sealed partial class SessionCommandesWeb
 {
@@ -74,11 +75,12 @@ public sealed partial class SessionCommandesWeb
         if (!EnBase) ChercherProches();
     }
 
-    /// <summary>Une recherche du rapprochement vient de finir sans rien trouver : les dossiers qui ressemblent a la commande.</summary>
+    /// <summary>Une recherche du rapprochement vient de finir sans rien trouver, ou sans trouver le SIREN recu (« MIG » : trois noms voisins ; le
+    /// bon peut etre un non-inscrit, qu'elle ne cherche pas) : les dossiers et les non-inscrits qui ressemblent a la commande.</summary>
     private void ChercherProches()
     {
         Proches = [];
-        if (Selection is not { } c || !EnCours(c) || Resultat.Entites.Count > 0) return;
+        if (Selection is not { } c || !EnCours(c) || Resultat.Entites.Any(e => TraitementCommandes.SirenConcorde(c, e) != false)) return;
         if (EnBase) PropositionsDemandees = new RecherchePropositions(c.Siren, c.Denomination, c.NumeroGestion);
         else Proches = [.. TraitementCommandes.Entites.Where(e => VraisemblanceDossier.AProposer(TraitementCommandes.VraisemblanceDe(c, e)))];
     }
@@ -150,7 +152,7 @@ public sealed partial class SessionCommandesWeb
             : Classer(c, Resultat.Entites.Concat(Proches));
         return [.. classes.Select((x, i) => new PropositionCw(x.Entite.Cle, x.Entite.Gestion, x.Entite.Designation, TraitementCommandes.FormaterSiren(x.Entite.Siren),
             x.Entite.Lignes.Select(l => l.Adresse).FirstOrDefault(a => a.Length > 0) ?? "", x.V.Pourcent, x.V.Niveau, Indices(x.V),
-            i > 0 ? null : x.V.Probable ? "Le plus probable" : TexteDossier.Length > 0 ? null : "Le plus proche"))];
+            i > 0 ? null : x.V.Probable ? "Le plus probable" : TexteDossier.Length > 0 ? null : "Le plus proche", x.Entite.NonInscrit))];
     }
 
     private static IndiceCw[] Indices(Vraisemblance v) => [.. v.Indices.Select(i => new IndiceCw(i.Texte, SorteDe(i.Sorte)))];
@@ -166,12 +168,20 @@ public sealed partial class SessionCommandesWeb
     /// </summary>
     private string? Pourquoi(CommandeRecue c)
     {
+        // Adressee a un autre greffe : c'est la raison, avant ce que la recherche a trouve ici.
+        if (c.AutreGreffe.Length > 0)
+            return $"Cette commande est adressée au {TraitementCommandes.GreffeDe(c.AutreGreffe)} : elle ne relève pas de ce greffe."
+                   + (Resultat.Entites.Concat(Proches).FirstOrDefault(e => TraitementCommandes.SirenConcorde(c, e) == true) is { } ici
+                       ? $" Un {(ici.NonInscrit ? "non-inscrit" : "dossier")} d'ici porte pourtant son SIREN : à vous de juger." : "");
         var nombre = Resultat.Entites.Count;
         // Un dossier retenu, meme pris ailleurs que dans la recherche, repond a la question du dossier.
         var dossier = Entite(c.CibleRetenue) ?? (nombre == 1 ? Resultat.Entites[0] : null);
         string? constat;
+        // Un non-inscrit au SIREN recu, que la recherche de l'automate ne voit pas, meme quand elle a trouve un nom voisin.
+        if (Entite(c.CibleRetenue) is null && Proches.FirstOrDefault(e => e.NonInscrit && TraitementCommandes.SirenConcorde(c, e) == true) is { } nonInscrit)
+            constat = $"aucun dossier RCS n'a le SIREN {TraitementCommandes.FormaterSiren(c.Siren)}, mais un non-inscrit l'a : {nonInscrit.Designation} ({nonInscrit.Gestion}).";
         // « MIG » (commande 61001-XBMMR de la copie de dev) : trois noms qui commencent pareil, aucun au SIREN recu. Ne pas y faire choisir.
-        if (dossier is null && nombre > 1)
+        else if (dossier is null && nombre > 1)
             constat = Resultat.Entites.All(e => TraitementCommandes.SirenConcorde(c, e) == false)
                 ? $"{nombre} dossiers ont un nom voisin, mais aucun n'a le SIREN {TraitementCommandes.FormaterSiren(c.Siren)} : le bon n'est sans doute pas dans ce greffe."
                 : $"{nombre} dossiers répondent, un seul est attendu : c'est à vous de choisir.";
@@ -187,15 +197,17 @@ public sealed partial class SessionCommandesWeb
         return Passages.GetValueOrDefault(c.Id) is { Reussi: false } ? "L'automate n'a pas validé : " + constat : char.ToUpperInvariant(constat[0]) + constat[1..];
     }
 
-    private static string Introuvable(CommandeRecue c)
+    /// <summary>Rien au SIREN ni au nom recus ; « ni non-inscrit » seulement quand la recherche qui les lit a repondu.</summary>
+    private string Introuvable(CommandeRecue c)
     {
+        var ni = PannePropositions is null ? " ni non-inscrit" : "";
         var siren = TraitementCommandes.Chiffres(c.Siren);
         var nom = c.Denomination.Trim();
         if (siren.Length == 0 && nom.Length == 0) return "la commande ne porte ni SIREN ni nom.";
-        if (siren.Length == 0) return $"aucun SIREN reçu, et aucun dossier du greffe ne s'appelle « {nom} ».";
+        if (siren.Length == 0) return $"aucun SIREN reçu, et aucun dossier{ni} du greffe ne s'appelle « {nom} ».";
         var numero = siren.Length == 9 && !VraisemblanceDossier.SirenValide(siren)
             ? $"le SIREN {TraitementCommandes.FormaterSiren(siren)} est faux (sa clé de contrôle ne correspond pas)"
-            : $"le SIREN {TraitementCommandes.FormaterSiren(siren)} n'est dans aucun dossier du greffe";
-        return numero + (nom.Length == 0 ? ", et la commande ne porte pas de nom." : $", et aucun dossier ne s'appelle « {nom} ».");
+            : $"le SIREN {TraitementCommandes.FormaterSiren(siren)} n'est dans aucun dossier{ni} du greffe";
+        return numero + (nom.Length == 0 ? ", et la commande ne porte pas de nom." : $", et aucun dossier{ni} ne s'appelle « {nom} ».");
     }
 }

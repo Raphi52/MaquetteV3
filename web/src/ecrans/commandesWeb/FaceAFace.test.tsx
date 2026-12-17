@@ -22,9 +22,9 @@ const face = (f: Partial<FaceCw> = {}): FaceCw => ({
 })
 const propositions: PropositionCw[] = [
   { cle: 'D1', gestion: '004151', designation: 'TRANSNORD SA', siren: '318 552 007', adresse: 'ZI Nord, 80440 BOVES', ressemblance: 100, niveau: 'Très probable',
-    indices: [{ texte: 'Même SIREN', sorte: 'pareil' }, { texte: 'Même nom', sorte: 'pareil' }], marque: 'Le plus probable' },
+    indices: [{ texte: 'Même SIREN', sorte: 'pareil' }, { texte: 'Même nom', sorte: 'pareil' }], marque: 'Le plus probable', nonInscrit: false },
   { cle: 'D2', gestion: '004155', designation: 'TRANSNORD LOGISTIQUE', siren: '882 875 149', adresse: '', ressemblance: 24, niveau: 'À vérifier',
-    indices: [{ texte: 'SIREN différent', sorte: 'different' }, { texte: 'Nom proche', sorte: 'proche' }], marque: null },
+    indices: [{ texte: 'SIREN différent', sorte: 'different' }, { texte: 'Nom proche', sorte: 'proche' }], marque: null, nonInscrit: false },
 ]
 function rapprochement(r: Partial<RapprochementCw> = {}): RapprochementCw {
   return {
@@ -82,7 +82,7 @@ describe('FaceAFace : la commande face a un dossier', () => {
     const champ = screen.getByRole<HTMLInputElement>('combobox')
     expect(champ.placeholder).toBe('Chercher un nom, un SIREN, une ville…')
     fireEvent.click(champ)
-    expect(screen.getByRole('listbox').textContent).toContain('Aucun dossier du greffe ne ressemble à cette commande.')
+    expect(screen.getByRole('listbox').textContent).toContain('Aucun dossier ni non-inscrit du greffe ne ressemble à cette commande.')
   })
 
   it('certificat de non-faillite bloque : la procedure collective est une ligne coupee', () => {
@@ -146,6 +146,14 @@ describe('FaceType : le type que nomme le code produit', () => {
     sousTypes: [['FusionScission', 'Fusion ou scission', false], ['ReductionCapital', 'Réduction de capital', false], ['InjonctionDePayer', 'Injonction de payer', true]]
       .map(([valeur, libelle, inerte]) => ({ valeur: valeur as string, libelle: libelle as string, inerte: inerte as boolean, coche: false })),
     quantite: 1, quantiteActive: true, certificatDOpposition: false, controle: null, produit: 'CNO-RC', typeProbable: 'ReductionCapital', ...n,
+  })
+
+  it('un non-inscrit se dit non-inscrit, dans la liste comme en tete du comparatif', () => {
+    const ni = { cle: 'N7', gestion: '2026NI00186', designation: 'GAMBIER Clément', nonInscrit: true }
+    const { container } = render(<FaceAFace geste={vi.fn()} r={rapprochement({ face: face({ dossier: dossier(ni) }), propositions: [{ ...propositions[0]!, ...ni }] })} />)
+    expect(container.querySelector('.rig-tcw__face-tete')!.textContent).toContain('NON-INSCRIT2026NI00186')
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByRole('option').textContent).toContain('Non-inscrit 2026NI00186 · SIREN 318 552 007')
   })
 
   it('CNO-RC propose « Réduction de capital » en premier, sa raison dite ; le prendre coche la case', () => {

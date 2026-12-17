@@ -35,7 +35,11 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// posé par « Valider » (EcritureCommandesWeb.cs, lot 7 du plan « RIG v3 complet ») -- le dossier auquel la commande validée est
 /// rattachée -- et, pour une commande VALIDÉE, les éditions posées dans la file pour cette demande (DEMANDE_EDITION, lot 19 : « Ce
 /// qui a été envoyé », comme le Tableau des éditions de RIG v2 les montre). Le rapprochement (chercher le débiteur) est la recherche
-/// de « Réquisitions » (LectureEntreprisesRequi.cs), appelée par le pont.
+/// de « Réquisitions » (LectureEntreprisesRequi.cs), appelée par le pont. Validée sur un NON-INSCRIT (EcritureCommandesWeb.cs), la demande
+/// n'a pas de dossier et porte son numéro : son nom vient de NON_INSCRIT.
+/// LE GREFFE À QUI LA COMMANDE EST ADRESSÉE (demande du 17/12/2026, conv-2688) : le codeGreffe de son flux, que NéoRIG ne lit pas. Mesuré le
+/// 17/12/2026 sur RIG_DEV (greffe 3801) : toute commande reçue en porte un ; des 3 263 à traiter, 2 484 sont adressées à un autre greffe, et
+/// presque aucune de celles-là n'a de dossier ici, alors que 750 des 779 adressées à 3801 en ont un (<see cref="AutresGreffesAsync"/>).
 /// </summary>
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f), fichier ecrit en plusieurs passes. Cause mesuree : capture
 // lot7\commandes-web-8 « Aucun type d'inscription n'a été reçu » alors que le flux CMDWB_FLUX de RIG_DEV en porte (commande 252,
@@ -59,7 +63,10 @@ public static class LectureCommandesWeb
         SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, OBJECT_ID('v2.TYPE_INSCRIPTION') AS Types,
                COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
                CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rec.DossierRcs') IS NOT NULL
-                         AND OBJECT_ID('rec.Entreprise') IS NOT NULL THEN 1 END AS Dossier
+                         AND OBJECT_ID('rec.Entreprise') IS NOT NULL THEN 1 END AS Dossier,
+               OBJECT_ID('v2.NON_INSCRIT') AS NonInscrits,
+               CASE WHEN COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_VILLE') IS NOT NULL AND COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_ETAT') IS NOT NULL
+                    THEN 1 END AS Greffes, OBJECT_ID('v2.ANCIEN_CODE_GREFFE') AS AnciensGreffes
         """;
 
     /// <summary>Le nom du dossier retenu par la demande (DMND_ID_DSRCS, posé par « Valider ») : celui de la recherche du débiteur
@@ -69,8 +76,14 @@ public static class LectureCommandesWeb
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         """;
 
+    /// <summary>Le non-inscrit retenu par une demande sans dossier RCS : celui dont elle porte le numéro (EcritureCommandesWeb.ValiderAsync).</summary>
+    private const string JointureNonInscrit = $"""
+        OUTER APPLY (SELECT TOP (1) {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS i JOIN rec.Entreprise AS e ON e.Id = i.IdEntreprise
+                     WHERE d.DMND_ID_DSRCS IS NULL AND i.NumeroGestion = d.DMND_NUM_INDICATIF ORDER BY i.Id DESC) AS ni
+        """;
+
     /// <summary>Ce que la sonde a trouvé dans la base.</summary>
-    private sealed record Portee(bool Flux, bool Types, bool Agent, bool Journal, bool Dossier);
+    private sealed record Portee(bool Flux, bool Types, bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Greffes, bool AnciensGreffes);
 
     /// <summary>Les commandes de la base qui répondent à <paramref name="filtre"/> (une condition sur <c>c</c>), dans l'ordre
     /// <paramref name="ordre"/>, au plus @plafond quand <paramref name="plafonnee"/> ; Total : toutes celles du filtre.</summary>
@@ -80,10 +93,12 @@ public static class LectureCommandesWeb
                c.CMDWB_MOTIF, c.CMDWB_DATE_TRAITEMENT, d.DMND_NUM_DEMANDE AS NumeroDemande, d.DMND_NUM_INDICATIF AS DossierDemande,
                c.CMDWB_ID_DMND, {(b.Flux ? "c.CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")},
                {(b.Agent ? "d.DMND_NOM_UTILISATEUR" : "CAST(NULL AS varchar(255))")} AS ValideePar,
-               {(b.Dossier ? LectureEntreprisesRequi.Nom : "CAST(NULL AS varchar(255))")} AS NomDossier, COUNT(*) OVER () AS Total
+               {(b.Dossier ? LectureEntreprisesRequi.Nom : "CAST(NULL AS varchar(255))")} AS NomDossier,
+               {(b.Dossier && b.NonInscrits ? "ni.Nom" : "CAST(NULL AS varchar(255))")} AS NomNonInscrit, COUNT(*) OVER () AS Total
         FROM v2.COMMANDE_WEB AS c
         LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND
         {(b.Dossier ? JointureDossier : "")}
+        {(b.Dossier && b.NonInscrits ? JointureNonInscrit : "")}
         WHERE c.CMDWB_FAMILLE IN {Familles} AND ({filtre})
         ORDER BY {ordre}
         """;
@@ -177,27 +192,31 @@ public static class LectureCommandesWeb
     /// deux mots ; le SIREN égal. LIMITE CONNUE, celle de NéoRIG (commandes-web-loupe-saisie-unique.md) : la dénomination que seul le flux XML
     /// porte n'est pas cherchée (RIG_DEV, 03/12/2026 : aucune des 1 719 commandes sans dénomination en colonne n'en a une dans son flux).
     /// </summary>
-    public static async Task<CommandesWebLues> LireTableauAsync(SqlConnection baseGreffe, RechercheCommandesWeb r, CancellationToken ct)
+    /// <param name="greffe">Le code de ce greffe : une commande adressée à un autre le dit (<see cref="CommandeWebLue.AutreGreffe"/>).</param>
+    public static async Task<CommandesWebLues> LireTableauAsync(SqlConnection baseGreffe, RechercheCommandesWeb r, string greffe, CancellationToken ct)
     {
         var b = await SonderAsync(baseGreffe, ct);
         var criteres = new CriteresSql(r);
+        var autresGreffes = b.Flux && b.Greffes ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : [];
+        var parGreffe = autresGreffes.Count > 0;
 
         var comptes = new List<CompteCommandesWebLu>();
         await using (var lu = await LectureV2.LireAsync(baseGreffe, $"""
                          SELECT {TableauSql} AS Tableau, c.CMDWB_FAMILLE AS Famille, c.CMDWB_ETAT AS Etat,
                                 {(b.Journal ? "p.Reussi, ISNULL(p.Raison, N'') AS Raison, ISNULL(p.Candidats, 0) AS Candidats"
-                                            : "CAST(NULL AS bit) AS Reussi, N'' AS Raison, 0 AS Candidats")}, COUNT(*) AS Nombre
+                                            : "CAST(NULL AS bit) AS Reussi, N'' AS Raison, 0 AS Candidats")}, {(parGreffe ? "g.Code" : "''")} AS CodeGreffe, COUNT(*) AS Nombre
                          FROM v2.COMMANDE_WEB AS c
                          {(b.Journal ? $"LEFT JOIN ({PassagesComptes}) AS p ON p.IdObjet = CAST(c.CMDWB_ID_CMDWB AS varchar(40))" : "")}
+                         {(parGreffe ? CodeGreffeSql : "")}
                          WHERE c.CMDWB_FAMILLE IN {Familles} AND {criteres.Communs}
-                         GROUP BY {TableauSql}, c.CMDWB_FAMILLE, c.CMDWB_ETAT{(b.Journal ? ", p.Reussi, p.Raison, p.Candidats" : "")}
+                         GROUP BY {TableauSql}, c.CMDWB_FAMILLE, c.CMDWB_ETAT{(parGreffe ? ", g.Code" : "")}{(b.Journal ? ", p.Reussi, p.Raison, p.Candidats" : "")}
                          """, ct, criteres.Parametres(journal: b.Journal)))
         {
             while (await lu.ReadAsync(ct))
                 comptes.Add(new CompteCommandesWebLu(lu.GetString(0), Convert.ToInt32(lu["Famille"], CultureInfo.InvariantCulture),
                     FormeLigne.Texte(lu, "Etat").Trim(), lu["Reussi"] is DBNull ? null : Convert.ToBoolean(lu["Reussi"], CultureInfo.InvariantCulture),
                     FormeLigne.Texte(lu, "Raison"), Convert.ToInt32(lu["Candidats"], CultureInfo.InvariantCulture),
-                    Convert.ToInt32(lu["Nombre"], CultureInfo.InvariantCulture)));
+                    Convert.ToInt32(lu["Nombre"], CultureInfo.InvariantCulture), autresGreffes.ContainsKey(FormeLigne.Texte(lu, "CodeGreffe").Trim())));
         }
 
         var (lues, total) = await LireLignesAsync(baseGreffe, Requete(b, criteres.DuTableau, Ordre(r.Tableau), true), ct,
@@ -233,7 +252,7 @@ public static class LectureCommandesWeb
                 "c.CMDWB_ID_CMDWB IN (SELECT j.Id FROM OPENJSON(@manquantes) WITH (Id int '$') AS j)", "c.CMDWB_ID_CMDWB", false), ct,
             new SqlParameter("@manquantes", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(manquantes) })).Lues;
 
-        var toutes = await CompleterAsync(baseGreffe, b, [.. lues, .. autres], ct);
+        var toutes = await CompleterAsync(baseGreffe, b, [.. lues, .. autres], ct, autresGreffes);
         return new CommandesWebLues([.. toutes.Take(lues.Count)], total, await PassagesAsync(baseGreffe, b, toutes, ct), [.. comptes],
                                     [.. toutes.Skip(lues.Count)], ouverteRetenue);
     }
@@ -243,7 +262,8 @@ public static class LectureCommandesWeb
     {
         await using var s = await LectureV2.LireAsync(baseGreffe, Sonde, ct);
         await s.ReadAsync(ct);
-        return new Portee(s["Flux"] is not DBNull, s["Types"] is not DBNull, s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull);
+        return new Portee(s["Flux"] is not DBNull, s["Types"] is not DBNull, s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull,
+                          s["NonInscrits"] is not DBNull, s["Greffes"] is not DBNull, s["AnciensGreffes"] is not DBNull);
     }
 
     /// <summary>Les lignes de <paramref name="requete"/> (<see cref="Requete"/>), leur flux et leur demande ; le Total de la requête.</summary>
@@ -265,15 +285,18 @@ public static class LectureCommandesWeb
                 T("CMDWB_ETAT"), T("CMDWB_MOTIF"), FormeLigne.DateDe(r, "CMDWB_DATE_TRAITEMENT"), T("NumeroDemande"), T("DossierDemande"),
                 Livraison: [.. flux.Livraison], ReferenceClient: flux.ReferenceClient ?? "", NumeroGestion: flux.NumeroGestion ?? "",
                 NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible, Email: flux.EmailLivraison ?? "",
-                ValideePar: T("ValideePar"), NomDossier: T("NomDossier")),
+                ValideePar: T("ValideePar"), NomDossier: T("NomNonInscrit") is { Length: > 0 } nonInscrit ? nonInscrit : T("NomDossier"),
+                DossierNonInscrit: T("NomNonInscrit").Length > 0),
                 flux, r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture)));
         }
         return (lues, total);
     }
 
-    /// <summary>Les lignes lues avec leurs types d'inscription traduits et, pour une validée, les éditions de sa demande.</summary>
+    /// <summary>Les lignes lues avec leurs types d'inscription traduits, pour une validée les éditions de sa demande et, quand l'appelant donne
+    /// les <paramref name="autresGreffes"/>, celui à qui une commande est adressée si c'est l'un d'eux.</summary>
     private static async Task<CommandeWebLue[]> CompleterAsync(SqlConnection baseGreffe, Portee b,
-                                                              List<(CommandeWebLue Ligne, FluxCommandeWeb Flux, int? Demande)> lues, CancellationToken ct)
+                                                              List<(CommandeWebLue Ligne, FluxCommandeWeb Flux, int? Demande)> lues, CancellationToken ct,
+                                                              IReadOnlyDictionary<string, string>? autresGreffes = null)
     {
         var referentiel = b.Types && lues.Any(l => l.Flux.TypesPrivilege.Count > 0) ? await ReferentielAsync(baseGreffe, ct) : [];
         var demandes = lues.Where(l => l.Ligne.Etat == "V" && l.Demande is not null).Select(l => l.Demande!.Value).Distinct().ToArray();
@@ -281,8 +304,40 @@ public static class LectureCommandesWeb
         return [.. lues.Select(l => l.Ligne with
         {
             Types = [.. l.Flux.TypesPrivilege.Select(code => Traduire(code, referentiel))],
+            AutreGreffe = l.Flux.CodeGreffe is { } code ? autresGreffes?.GetValueOrDefault(code) ?? "" : "",
             Editions = l.Ligne.Etat == "V" && l.Demande is { } d && editions.TryGetValue(d, out var e) ? [.. e] : [],
         })];
+    }
+
+    /// <summary>Le codeGreffe du flux (g.Code), lu SANS l'analyser comme du XML, pour les comptes de toute la base : les quatre caractères de la
+    /// première balise sans préfixe, ceux que lit <see cref="FluxCommandeWeb"/>, cherchés dans le début du flux (il précède l'objet commandé) ;
+    /// vide sans elle, et pour une commande validée, que les raisons des ratées ne comptent pas. Mesuré sur les 3 490 commandes de RIG_DEV le
+    /// 17/12/2026 : le flux entier, trois fois par commande, ajoutait 100 à 200 ms à chaque lecture.</summary>
+    private const string CodeGreffeSql = """
+        CROSS APPLY (SELECT CASE WHEN c.CMDWB_ETAT <> 'V' THEN CAST(SUBSTRING(c.CMDWB_FLUX, 1, 8000) AS varchar(8000)) END AS Debut) AS x
+        CROSS APPLY (SELECT CASE WHEN CHARINDEX('<codeGreffe>', x.Debut) > 0 THEN SUBSTRING(x.Debut, CHARINDEX('<codeGreffe>', x.Debut) + 12, 4) ELSE '' END AS Code) AS g
+        """;
+
+    /// <summary>
+    /// Les AUTRES greffes du référentiel (CODE_GREFFE), par code, sous le nom que l'écran montre : « Toulon (8305) ». N'y sont pas, pour ne
+    /// jamais dire à tort qu'une commande est ailleurs : ce greffe, ses anciens codes (ANCIEN_CODE_GREFFE : les greffes fusionnés dans le sien) et
+    /// les greffes d'essai (état « 0 » : 9995 DEV, 9999 RECETTE). Un code inconnu du référentiel n'y est pas non plus.
+    /// </summary>
+    private static async Task<Dictionary<string, string>> AutresGreffesAsync(SqlConnection baseGreffe, Portee b, string greffe, CancellationToken ct)
+    {
+        var autres = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"""
+            SELECT g.R_CODEGREFFE_VALEUR AS Code, COALESCE(NULLIF(LTRIM(RTRIM(g.R_CODEGREFFE_VILLE)), ''), g.R_CODEGREFFE_LIBELLE_ECRAN) AS Ville
+            FROM v2.CODE_GREFFE AS g
+            WHERE g.R_CODEGREFFE_VALEUR <> @greffe AND ISNULL(g.R_CODEGREFFE_ETAT, '') <> '0'
+              {(b.AnciensGreffes ? "AND NOT EXISTS (SELECT 1 FROM v2.ANCIEN_CODE_GREFFE AS a WHERE a.ANCIEN_CODE = g.R_CODEGREFFE_VALEUR AND a.NOUVEAU_CODE = @greffe)" : "")}
+            """, ct, new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = greffe });
+        while (await r.ReadAsync(ct))
+        {
+            var code = FormeLigne.Texte(r, "Code").Trim();
+            autres[code] = $"{FormeLigne.Texte(r, "Ville").Trim()} ({code})";
+        }
+        return autres;
     }
 
     /// <summary>Le dernier passage de l'automate sur chacune des <paramref name="lignes"/> qui en a un ; aucun sans journal des gestes.</summary>
@@ -452,6 +507,9 @@ internal sealed record FluxCommandeWeb
     public string? NumeroAffaire { get; init; }
     public string? Denomination { get; init; }
 
+    /// <summary>Le greffe à qui la commande est adressée (codeGreffe de l'objet commandé : « 8305 ») ; nul quand le flux n'en dit rien.</summary>
+    public string? CodeGreffe { get; init; }
+
     /// <summary>Les codes typePrivilege reçus, sans blancs, sans doublon, dans l'ordre du flux.</summary>
     public IReadOnlyList<string> TypesPrivilege { get; init; } = [];
 
@@ -502,6 +560,7 @@ internal sealed record FluxCommandeWeb
             Denomination = Texte(document.Root, "nomDenoRequisition"),
             TypeProduit = Texte(identifiant, "typeDeProduit"),
             SirenDocument = Texte(identifiant, "siren"),
+            CodeGreffe = Texte(identifiant, "codeGreffe"),
             NomRequerant = Texte(livraison, "adresseLigne1"),
             EmailLivraison = Texte(livraison, "adresseEmail"),
             TypesPrivilege =

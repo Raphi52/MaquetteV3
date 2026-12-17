@@ -11,7 +11,7 @@ public static class RoutesCommandesWeb
 {
     public const string Commandes = "/ecrans-main/{greffe}/commandes-web";
     public const string Tableau = "/ecrans-main/{greffe}/commandes-web/tableau";
-    /// <summary>Les dossiers les plus vraisemblables pour une commande que l'automate n'a pas rattachée : POST
+    /// <summary>Les dossiers RCS et les non-inscrits les plus vraisemblables pour une commande que l'automate n'a pas rattachée : POST
     /// <see cref="RecherchePropositions"/>, rend <see cref="EntreprisesLues"/>, le plus vraisemblable d'abord.</summary>
     public const string Propositions = "/ecrans-main/{greffe}/commandes-web/propositions";
 }
@@ -53,9 +53,11 @@ public sealed record RechercheCommandesWeb(string Tableau, int? Famille = null, 
 /// Un compte de la base, pour les tuiles, les étiquettes et les statistiques : <paramref name="Nombre"/> commandes du tableau
 /// <paramref name="Tableau"/>, de la famille <paramref name="Famille"/> (code) et de l'état <paramref name="Etat"/> (lettre), dont le dernier
 /// passage de l'automate est réussi (<paramref name="Reussi"/> vrai), raté (faux, avec sa <paramref name="Raison"/> et ses
-/// <paramref name="Candidats"/> : 0, 1, ou 2 pour « plusieurs ») ou absent (nul).
+/// <paramref name="Candidats"/> : 0, 1, ou 2 pour « plusieurs ») ou absent (nul) ; <paramref name="AutreGreffe"/> : adressées à un autre
+/// greffe (<see cref="CommandeWebLue.AutreGreffe"/>).
 /// </summary>
-public sealed record CompteCommandesWebLu(string Tableau, int Famille, string Etat, bool? Reussi, string Raison, int Candidats, int Nombre);
+public sealed record CompteCommandesWebLu(string Tableau, int Famille, string Etat, bool? Reussi, string Raison, int Candidats, int Nombre,
+                                          bool AutreGreffe = false);
 
 /// <summary>
 /// Une commande web (table COMMANDE_WEB) : identifiant, référence et numéro de suivi, date, famille (code de
@@ -69,7 +71,10 @@ public sealed record CompteCommandesWebLu(string Tableau, int Famille, string Et
 /// éditions (DEMANDE_EDITION) pour la demande d'une commande VALIDÉE, vide sinon. <paramref name="ValideePar"/> : l'agent que la demande
 /// de la commande nomme (DMND_NOM_UTILISATEUR ; « Automate des commandes web » pour une validation de l'automate), vide sans demande.
 /// <paramref name="NomDossier"/> : le nom du dossier que la validation a retenu (DMND_ID_DSRCS de la demande), vide sans demande -- le
-/// débiteur d'une commande validée reçue sans dénomination (un certificat de non-faillite commandé par son seul SIREN).
+/// débiteur d'une commande validée reçue sans dénomination (un certificat de non-faillite commandé par son seul SIREN) ;
+/// <paramref name="DossierNonInscrit"/> : la validation a retenu un non-inscrit, <paramref name="DossierDemande"/> est son numéro.
+/// <paramref name="AutreGreffe"/> : le greffe à qui la commande est ADRESSÉE (codeGreffe du flux) quand ce n'est pas celui-ci --
+/// « Toulon (8305) » ; vide quand elle relève de ce greffe, ou quand le flux ou le référentiel ne permet pas de l'affirmer.
 /// </summary>
 public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi, DateTime? DateCommande, int Famille, string TypeProduit,
                                     string Origine, string Siren, string Denomination, string Requerant, string Etat, string Motif,
@@ -77,7 +82,7 @@ public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi
                                     TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
                                     EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "",
-                                    string NomDossier = "");
+                                    string NomDossier = "", bool DossierNonInscrit = false, string AutreGreffe = "");
 
 /// <summary>
 /// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre

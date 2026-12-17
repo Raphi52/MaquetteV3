@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
@@ -153,7 +154,12 @@ public static class EcritureCommandesWeb
                 new { Etat = "A" }, new { Etat = "T", Motif = motif }));
     }
 
-    /// <summary>Valide la commande Ids[0] sur le dossier RCS retenu (Valeurs[ChampDossier], son identifiant).</summary>
+    /// <summary>
+    /// Valide la commande Ids[0] sur le dossier RCS retenu (Valeurs[ChampDossier], son identifiant) ou, à sa place, sur le NON-INSCRIT retenu
+    /// (Valeurs[ChampNonInscrit]), comme NéoRIG (CibleRattachement) : la demande porte alors son numéro et AUCUN dossier RCS
+    /// (CommandeWebTraitementRepository.RenseignerCibleAsync :70-112), l'entreprise est celle de son répertoire, les certificats ont leurs
+    /// maquettes (CodeModeleDocCertificat.Pour) et les éditions aucune source de dossier (EcritureRequiV2.DossierAsync, :108-116).
+    /// </summary>
     public static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, CancellationToken ct)
     {
         if (!int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
@@ -162,9 +168,11 @@ public static class EcritureCommandesWeb
         var (mails, refusMail) = EnvoisCommandesWeb.Resoudre(geste.Demande.Valeurs);
         if (refusMail is not null) return IssueGeste.Refuser(refusMail);
         // La cible ensuite, sans base (TraiterCommandeWebService.cs:374).
-        if (!geste.Demande.Valeurs.TryGetValue(RoutesTraitementCommandesWeb.ChampDossier, out var cible) || string.IsNullOrWhiteSpace(cible))
-            return IssueGeste.Refuser(CibleNonRetenue);
-        if (!int.TryParse(cible.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idDossier)) return IssueGeste.Refuser(CibleDisparue);
+        var valeurs = geste.Demande.Valeurs;
+        var nonInscrit = !string.IsNullOrWhiteSpace(valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampNonInscrit));
+        var cible = valeurs.GetValueOrDefault(nonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier);
+        if (string.IsNullOrWhiteSpace(cible)) return IssueGeste.Refuser(CibleNonRetenue);
+        if (!int.TryParse(cible.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idCible)) return IssueGeste.Refuser(CibleDisparue);
 
         string etat, reference, origine;
         int famille;
@@ -194,15 +202,17 @@ public static class EcritureCommandesWeb
         if (etat is not ("A" or "T")) return IssueGeste.Refuser(DejaTraitee);
         if (famille == 13) return IssueGeste.Refuser(SansControleDelivrance);
         // Les documents décrits font foi : rien à délivrer, rien d'écrit (TraiterCommandeWebService.cs:433-438).
-        var documents = Composer(geste.Demande.Valeurs, famille);
+        var documents = Composer(valeurs, famille, nonInscrit);
         if (documents is not null && documents.All(d => d.Maquette == MaquetteLettre)) return IssueGeste.Refuser(RienADelivrer);
 
         string gestion, designation, siren;
         int? entreprise;
-        await using (var r = await geste.LireAsync("""
-            SELECT d.NumeroGestion, d.IdEntreprise, ISNULL(e.Denomination, '') AS Denomination, ISNULL(NULLIF(e.Siren, ''), ISNULL(d.Siren, '')) AS Siren
-            FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
-            """, ct, new SqlParameter("@d", idDossier)))
+        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return IssueGeste.Refuser(CibleDisparue);
+        await using (var r = await geste.LireAsync($"""
+            SELECT d.NumeroGestion, d.IdEntreprise, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, '') AS Denomination,
+                   ISNULL(NULLIF(e.Siren, ''), ISNULL(d.Siren, '')) AS Siren
+            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            """, ct, new SqlParameter("@d", idCible)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(CibleDisparue);
             gestion = FormeLigne.Texte(r, "NumeroGestion").Trim();
@@ -239,12 +249,13 @@ public static class EcritureCommandesWeb
                                   DMND_NUM_INDICATIF = LEFT(@gestion, 14)
             WHERE DMND_ID_DMND = @demande
             """, ct, new SqlParameter("@nom", nomDemande), new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value),
-            new SqlParameter("@dossier", idDossier), new SqlParameter("@gestion", gestion), new SqlParameter("@demande", demande.Id));
+            new SqlParameter("@dossier", SqlDbType.Int) { Value = nonInscrit ? DBNull.Value : idCible }, new SqlParameter("@gestion", gestion),
+            new SqlParameter("@demande", demande.Id));
         await geste.EcrireAsync("UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = @demande WHERE CMDWB_ID_CMDWB = @id", ct,
             new SqlParameter("@demande", demande.Id), new SqlParameter("@id", id));
 
         // L'édition, APRÈS la validation et sans pouvoir la défaire (TraiterCommandeWebService.cs:160-170).
-        var validee = new Validee(demande.Id, demande.Numero, idDossier, gestion, entreprise, designation, siren, famille,
+        var validee = new Validee(demande.Id, demande.Numero, nonInscrit ? null : idCible, gestion, entreprise, designation, siren, famille,
                                   flux is null ? null : FluxCommandeWeb.Lire(flux), operateur);
         var (editees, echec) = await EditerAsync(geste, validee, documents, mails, ct);
         // Le mail, APRÈS l'édition et sans pouvoir la défaire (TraiterCommandeWebService.cs:181-187) : EnvoisCommandesWeb.DemanderAsync.
@@ -257,7 +268,7 @@ public static class EcritureCommandesWeb
                                + "service d'édition de RIG v2.";
         // Documents non édités ou mail non demandé : la commande est validée, et l'écran le dit en avertissement
         // (CommandesWebViewModel.cs:2377-2383, :2416-2427).
-        return new IssueGeste.Fait(EnvoisCommandesWeb.Dire($"Commande {nom} validée et rattachée au dossier {gestion} (demande {demande.Numero}). {edition}",
+        return new IssueGeste.Fait(EnvoisCommandesWeb.Dire($"Commande {nom} validée et rattachée au {(nonInscrit ? "non-inscrit" : "dossier")} {gestion} (demande {demande.Numero}). {edition}",
                                                             mails, echecMail),
             [new TraceGeste("demande", $"la commande web {nom}", id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Etat = etat, Demande = demandeReception },
@@ -284,6 +295,15 @@ public static class EcritureCommandesWeb
     private const string ParametreSignature = "NOM_FICHIER_SIGNATURE";
     private const string ParametreSceau = "NOM_FICHIER_SCEAU_ET_SIGNATURE";
 
+    /// <summary>Les certificats de la famille faillite sur un NON-INSCRIT (CodeModeleDocCertificat.Pour, cible non inscrite : « ACNF_2_IMP »,
+    /// « CNIRC_1_IMP » ; le registre des agents commerciaux n'a pas de variante). Celui de non-inscription au RCS ne demande pas
+    /// d'établissement ici : il s'édite.</summary>
+    private static readonly IReadOnlyDictionary<string, (string Maquette, string? NonRepris)> CertificatsNonInscrit =
+        new Dictionary<string, (string, string?)>(StringComparer.Ordinal)
+        {
+            ["NonFaillite"] = ("ACNF_2_IMP", null), ["NonRsac"] = ("CNIRC_2_IMP", null), ["NonRcs"] = ("CNIRC_1_IMP", null),
+        };
+
     /// <summary>Les certificats de la famille faillite sur un dossier RCS (CodeModeleDocCertificat.Pour, cible inscrite), par nom de
     /// certificat (RoutesTraitementCommandesWeb.ChampCertificats) ; le motif quand la V3 ne l'édite pas encore.</summary>
     private static readonly IReadOnlyDictionary<string, (string Maquette, string? NonRepris)> Certificats =
@@ -298,8 +318,8 @@ public static class EcritureCommandesWeb
     /// ses exemplaires, les codes TYPE_INSCRIPTION d'un état ; <c>NonRepris</c> : pourquoi la V3 ne l'édite pas encore.</summary>
     internal sealed record DocumentValidation(string Maquette, int Exemplaires, IReadOnlyList<string> Types, string? NonRepris = null);
 
-    /// <summary>Ce que l'édition sait de la validation écrite.</summary>
-    private sealed record Validee(int Demande, string NumeroDemande, int Dossier, string Gestion, int? Entreprise, string Designation,
+    /// <summary>Ce que l'édition sait de la validation écrite ; <c>Dossier</c> nul : un non-inscrit, <c>Gestion</c> est alors son numéro.</summary>
+    private sealed record Validee(int Demande, string NumeroDemande, int? Dossier, string Gestion, int? Entreprise, string Designation,
                                   string Siren, int Famille, FluxCommandeWeb? Flux, int? Operateur);
 
     /// <summary>
@@ -307,7 +327,7 @@ public static class EcritureCommandesWeb
     /// types cochés et une quantité), les certificats commandés (famille 5), puis la lettre d'accompagnement. Null quand le geste ne
     /// décrit aucun choix (l'appelant ne dit pas ce qu'il produit).
     /// </summary>
-    internal static List<DocumentValidation>? Composer(IReadOnlyDictionary<string, string> valeurs, int famille)
+    internal static List<DocumentValidation>? Composer(IReadOnlyDictionary<string, string> valeurs, int famille, bool nonInscrit = false)
     {
         string[] champs = [RoutesTraitementCommandesWeb.ChampTypes, RoutesTraitementCommandesWeb.ChampQuantite,
                            RoutesTraitementCommandesWeb.ChampCertificats, RoutesTraitementCommandesWeb.ChampCertificatDeFaillite];
@@ -331,7 +351,7 @@ public static class EcritureCommandesWeb
             foreach (var part in (valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampCertificats) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var (cle, quantite) = (part.Split('=')[0].Trim(), Entier(part.Split('=').ElementAtOrDefault(1)?.Trim()));
-                if (quantite <= 0 || !Certificats.TryGetValue(cle, out var certificat) || (faillite && cle == "NonFaillite")) continue;
+                if (quantite <= 0 || !(nonInscrit ? CertificatsNonInscrit : Certificats).TryGetValue(cle, out var certificat) || (faillite && cle == "NonFaillite")) continue;
                 documents.Add(new(certificat.Maquette, quantite, [], certificat.NonRepris));
             }
         }
@@ -462,19 +482,19 @@ public static class EcritureCommandesWeb
     }
 
     /// <summary>Une ligne lot un (LIGNE_EDITION) et la demande d'édition RIG_LOT_UN qui la désigne, sourcée sur le dossier
-    /// (EditionCertificatsRequi.AjouterAsync :530-556, EcritureRequiV2.Entete et Sourcer).</summary>
+    /// (EditionCertificatsRequi.AjouterAsync :530-556, EcritureRequiV2.Entete et Sourcer) ; sur un non-inscrit, sans source ni numéros.</summary>
     private static async Task Lot1Async(GesteEnCours geste, Validee v, (string Nom, string Bloc, string? CodePostal, string? Localite) destinataire,
                                         int idDestinataire, string maquette, string libelle, int exemplaires, string sceau, string bac, int numOrdre,
                                         bool rectoVerso, string imprimante, Dictionary<string, object?> sortie, CancellationToken ct)
     {
         var ligne = await LignesEditionV2.AjouterAsync(geste, v.Demande, maquette, (short)numOrdre, imprimante, sceau.Trim(), ct, (short)exemplaires, bac,
                                                        rectoVerso, idDestinataire, v.Operateur);
-        await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(libelle, "RIG_LOT_UN"), libelle, "DOSSIER_RCS",
-            EditionsV2.Texte(v.Dossier), sortie.GetValueOrDefault("DMNED_LOT") as string, imprimante, ct, Entete(v, destinataire, exemplaires, rectoVerso, bac,
+        await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(libelle, "RIG_LOT_UN"), libelle, v.Dossier is null ? null : "DOSSIER_RCS",
+            v.Dossier is { } dossier ? EditionsV2.Texte(dossier) : null, sortie.GetValueOrDefault("DMNED_LOT") as string, imprimante, ct, Entete(v, destinataire, exemplaires, rectoVerso, bac,
                 $"<PARAMETRES GARDER_EDITION_LOT1=\"1\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(sortie, StringComparer.OrdinalIgnoreCase)
                 {
                     ["DMNED_CODE_MAQUETTE"] = maquette, ["DMNED_CODE_PROCESSUS"] = "REQUI", ["DMNED_ID_LGEDT"] = ligne,
-                    ["DMNED_LIBELLE_SOURCE"] = v.NumeroDemande, ["DMNED_LES_NUMEROS"] = v.Gestion,
+                    ["DMNED_LIBELLE_SOURCE"] = v.NumeroDemande, ["DMNED_LES_NUMEROS"] = v.Dossier is null ? null : v.Gestion,
                 }));
     }
 

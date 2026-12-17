@@ -98,6 +98,9 @@ public sealed class CommandeRecue
     public DateTime? DateTraitement { get; set; }
     /// <summary>L'agent qui a valide sa demande (DMND_NOM_UTILISATEUR), lu en base ; vide sinon.</summary>
     public string ValideePar { get; init; } = string.Empty;
+    /// <summary>Le greffe a qui la commande est adressee quand ce n'est pas celui-ci, « Toulon (8305) » (CommandeWebLue.AutreGreffe) ; vide
+    /// quand elle releve de ce greffe, ou quand rien ne permet de l'affirmer.</summary>
+    public string AutreGreffe { get; init; } = string.Empty;
 
     public bool EstTraitee => Etat is EtatCommande.Validee or EtatCommande.Rejetee;
     public string[] AdresseEnVigueur => AdresseCorrigee.Length > 0 ? AdresseCorrigee : AdresseLivraison;
@@ -413,6 +416,22 @@ public static class TraitementCommandes
         EscalierCommande.FluxIllisible => "Flux XML illisible",
         _ => raison,
     };
+
+    /// <summary>La raison des commandes adressees a un autre greffe, dans les statistiques.</summary>
+    public const string AutreGreffe = "Autre greffe";
+
+    /// <summary>La raison d'une commande a traiter adressee a un autre greffe, avant toute autre : « Autre greffe : Toulon (8305) ».</summary>
+    public static string RaisonAutreGreffe(CommandeRecue c) => $"{AutreGreffe} : {c.AutreGreffe}";
+
+    /// <summary>« Toulon (8305) » : « greffe de Toulon » ; « greffe d'Annecy », « greffe du Havre » : la ville accordee, sans son code.</summary>
+    public static string GreffeDe(string autreGreffe)
+    {
+        var ville = autreGreffe.LastIndexOf(" (", StringComparison.Ordinal) is > 0 and var code ? autreGreffe[..code] : autreGreffe;
+        return ville.StartsWith("Le ", StringComparison.OrdinalIgnoreCase) ? "greffe du " + ville[3..]
+            : ville.StartsWith("Les ", StringComparison.OrdinalIgnoreCase) ? "greffe des " + ville[4..]
+            : ville.Length > 0 && "AEIOUY".Contains(Normaliser(ville[..1]), StringComparison.Ordinal) ? "greffe d'" + ville
+            : "greffe de " + ville;
+    }
 
     /// <summary>La raison d'une commande rejetee, dans le tableau « À traiter » : son motif.</summary>
     public static string RaisonRejet(CommandeRecue c) => string.IsNullOrWhiteSpace(c.Motif) ? "Rejetée." : $"Rejetée : {c.Motif.Trim()}";

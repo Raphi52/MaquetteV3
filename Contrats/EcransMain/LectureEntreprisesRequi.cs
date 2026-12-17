@@ -16,9 +16,12 @@ public sealed record RechercheEntreprises(string RaisonSociale, string Siren, st
 
 /// <summary>Un dossier RCS trouve : son id, SIREN, numero de gestion, designation, « PM » (une denomination) ou « PP », forme
 /// juridique, adresse du siege, radie ou non, son nombre d'inscriptions (RechercheDossier.NombreInscription de la V2) et une
-/// procedure collective qui bloque le certificat de non-faillite (VerifSiPC « ENTR » de la V2).</summary>
+/// procedure collective qui bloque le certificat de non-faillite (VerifSiPC « ENTR » de la V2). <paramref name="NonInscrit"/> : un
+/// NON-INSCRIT, pas un dossier RCS -- <paramref name="Id"/> est alors celui de NON_INSCRIT et <paramref name="Gestion"/> son numero
+/// (« 2026NI00186 ») ; seul le champ du dossier de « Commandes web » en rend (PropositionsCommandesWeb.cs).</summary>
 public sealed record EntrepriseLue(int Id, string Siren, string Gestion, string Designation, string Personne, string FormeJuridique,
-                                   string Adresse, string CodePostal, string Ville, bool Radie, int NbInscriptions, bool ProcedureCollective);
+                                   string Adresse, string CodePostal, string Ville, bool Radie, int NbInscriptions, bool ProcedureCollective,
+                                   bool NonInscrit = false);
 
 /// <summary>Les dossiers lus (au plus la limite) et leur total.</summary>
 public sealed record EntreprisesLues(EntrepriseLue[] Lignes, int Total);

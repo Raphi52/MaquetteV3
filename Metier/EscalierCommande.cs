@@ -204,8 +204,16 @@ internal static class EscalierCommande
     /// <summary>Le modele RCS de la V2, retenu quand le greffe n'a rien pose pour la maquette (RegleModeleMailParDefaut.TypeRcs).</summary>
     private const string TypeRcs = "RCS";
 
-    /// <summary>La maquette du document ; null quand la commande ne le retouche pas.</summary>
-    public static string? Maquette(string document) => Maquettes.GetValueOrDefault(document);
+    /// <summary>Les certificats qu'un NON-INSCRIT edite sous une autre maquette (CodeModeleDocCertificat.Pour, cible non inscrite).</summary>
+    private static readonly IReadOnlyDictionary<string, string> MaquettesNonInscrit = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [DocumentNonFaillite] = "ACNF_2_IMP", ["Certificat de non RCS"] = "CNIRC_1_IMP",
+    };
+
+    /// <summary>La maquette du document, selon que la commande est rattachee a un dossier RCS ou a un non-inscrit ; null quand la commande ne
+    /// le retouche pas.</summary>
+    public static string? Maquette(string document, bool nonInscrit = false)
+        => nonInscrit && MaquettesNonInscrit.TryGetValue(document, out var propre) ? propre : Maquettes.GetValueOrDefault(document);
 
     /// <summary>Un document delivre (l'etat ou un certificat), et non la lettre ou la facture qui l'accompagnent.</summary>
     public static bool EstDelivre(string document) => document == DocumentEtat || document.StartsWith("Certificat", StringComparison.Ordinal);
@@ -214,12 +222,12 @@ internal static class EscalierCommande
         : envois.Modeles.FirstOrDefault(m => string.Equals(m.Type.Trim(), type.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>RegleModeleMailParDefaut.DuGreffe : le modele de la maquette, sinon le modele RCS, s'ils sont proposes.</summary>
-    public static string? ModeleDuGreffe(string document, EnvoisCommandesWebLus envois)
-        => (Trouver(envois, Maquette(document) is { } m ? envois.ParMaquette.GetValueOrDefault(m) : null) ?? Trouver(envois, TypeRcs))?.Type;
+    public static string? ModeleDuGreffe(string document, EnvoisCommandesWebLus envois, bool nonInscrit = false)
+        => (Trouver(envois, Maquette(document, nonInscrit) is { } m ? envois.ParMaquette.GetValueOrDefault(m) : null) ?? Trouver(envois, TypeRcs))?.Type;
 
     /// <summary>RegleModeleMailParDefaut.Pour : d'office, seulement en production et pour un document delivre.</summary>
-    public static string? ModeleDoffice(string document, EnvoisCommandesWebLus envois)
-        => envois.EnvoiParDefaut && EstDelivre(document) ? ModeleDuGreffe(document, envois) : null;
+    public static string? ModeleDoffice(string document, EnvoisCommandesWebLus envois, bool nonInscrit = false)
+        => envois.EnvoiParDefaut && EstDelivre(document) ? ModeleDuGreffe(document, envois, nonInscrit) : null;
 
     /// <summary>
     /// Ce qui part par mail quand l'agent ne touche a rien (l'ecran : ModeleDeLaLigne et ParMailEnVigueur sans choix) : chaque document

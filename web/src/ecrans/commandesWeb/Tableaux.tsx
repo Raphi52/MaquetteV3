@@ -41,8 +41,8 @@ export interface LigneCw {
 /** La teinte de la famille (le rang de son groupe, comme la couleur du detail) : endettement, non-faillite, non-opposition. */
 const TeinteRang: Record<number, Teinte> = { 1: 'bleu', 4: 'orange', 5: 'violet' }
 
-/** La teinte d'une raison : laissee par l'automate, pas encore examinee, rejetee, motif d'attente. */
-const TeinteRaison: Record<string, Teinte> = { automate: 'orange', attente: 'gris', rejet: 'rouge', motif: 'ardoise' }
+/** La teinte d'une raison : laissee par l'automate, pas encore examinee, rejetee, motif d'attente, adressee a un autre greffe. */
+const TeinteRaison: Record<string, Teinte> = { automate: 'orange', attente: 'gris', rejet: 'rouge', motif: 'ardoise', greffe: 'violet' }
 
 /** La teinte de l'etat d'une commande manuelle. */
 const TeinteEtat: Record<string, Teinte> = {

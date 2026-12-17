@@ -67,14 +67,17 @@ public sealed partial class SessionCommandesWeb
     // La maquette, le document délivré et le modèle d'office : la règle commune à l'écran et à l'automate du serveur (Metier/EscalierCommande.cs).
     private static bool EstDelivre(DocumentEdite d) => EscalierCommande.EstDelivre(d.Document);
 
-    private static string? Maquette(DocumentEdite d) => EscalierCommande.Maquette(d.Document);
+    /// <summary>La commande ouverte est rattachée à un non-inscrit : ses certificats ont leurs maquettes (EscalierCommande.Maquette).</summary>
+    private bool SurNonInscrit => Entite(Selection?.CibleRetenue) is { NonInscrit: true };
+
+    private string? Maquette(DocumentEdite d) => EscalierCommande.Maquette(d.Document, SurNonInscrit);
 
     private ModeleMailLu? Trouver(string? type) => string.IsNullOrWhiteSpace(type) ? null
         : Envois.Modeles.FirstOrDefault(m => string.Equals(m.Type.Trim(), type.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private string? DuGreffe(DocumentEdite d) => EscalierCommande.ModeleDuGreffe(d.Document, Envois);
+    private string? DuGreffe(DocumentEdite d) => EscalierCommande.ModeleDuGreffe(d.Document, Envois, SurNonInscrit);
 
-    private string? Doffice(DocumentEdite d) => EscalierCommande.ModeleDoffice(d.Document, Envois);
+    private string? Doffice(DocumentEdite d) => EscalierCommande.ModeleDoffice(d.Document, Envois, SurNonInscrit);
 
     private EnvoiLigne ChoixDe(DocumentEdite d) => EnvoisLignes.GetValueOrDefault(d.Document) ?? new EnvoiLigne(null, null, null);
 

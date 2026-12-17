@@ -29,7 +29,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// diffusion (R_CODECLOTUR_ARRET_DIFF_INFO) ou si son etat est « N ». Le rouge de la designation (VerifSiPC « DOSS ») n'est pas
 /// porte a part : l'ecran n'a qu'un drapeau.
 /// NON REPRIS, nommes : la phonetique et l'extension de la recherche, le dirigeant et l'activite (le moteur de la V2), les
-/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme), les non-inscrits.
+/// etablissements secondaires (« Tous les etablissements », TODO #275 de la V2 elle-meme) ; les non-inscrits ne sont pas dans la recherche
+/// de « Réquisitions », le champ du dossier de « Commandes web » les lit par leurs identifiants (<see cref="LireParIdsAsync"/>).
 /// ORDRE : designation, puis numero de gestion.
 /// </summary>
 public static class LectureEntreprisesRequi
@@ -39,7 +40,22 @@ public static class LectureEntreprisesRequi
 
     internal const string Nom = "COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))))";
 
-    private const string Requete = $"""
+    /// <summary>Un NON-INSCRIT sous les noms de colonnes d'un dossier RCS : son numero, l'entreprise de son repertoire (NINSC_ID_RPRTR), son
+    /// SIREN celui de l'entreprise, sinon le sien (CibleRattachementRepository.cs:329-332 de NéoRIG lit celui de l'entreprise).</summary>
+    internal const string FicheNonInscrit = """
+        (SELECT n.NINSC_ID_NINSC AS Id, COALESCE(NULLIF(LTRIM(RTRIM(r.Siren)), ''), n.NINSC_NUM_SIREN) AS Siren, n.NINSC_NUM_NON_INSCRIT AS NumeroGestion,
+                n.NINSC_DATE_RADIATION AS DateRadiation, n.NINSC_ID_RPRTR AS IdEntreprise, COALESCE(n.NINSC_ID_ADRBS, r.IdAdresse) AS IdAdresse
+         FROM v2.NON_INSCRIT AS n JOIN rec.Entreprise AS r ON r.Id = n.NINSC_ID_RPRTR)
+        """;
+
+    private static readonly string Requete = Lire("rec.DossierRcs", "e.IdAdresse"), RequeteNonInscrits = Lire(FicheNonInscrit, "s.IdAdresse");
+
+    /// <summary>La base porte-t-elle des non-inscrits ? (Une base de banc peut ne pas avoir leur table.)</summary>
+    internal static async Task<bool> AvecNonInscritsAsync(SqlConnection baseGreffe, CancellationToken ct)
+        => await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.NON_INSCRIT') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+
+    /// <summary>La lecture des <paramref name="fiches"/> (les dossiers RCS, ou <see cref="FicheNonInscrit"/>), a leur <paramref name="adresse"/>.</summary>
+    private static string Lire(string fiches, string adresse) => $"""
         SELECT TOP (@limite) s.Id, s.Siren, s.NumeroGestion, {Nom} AS Designation, e.FormeJuridique,
                CASE WHEN NULLIF(LTRIM(RTRIM(e.Denomination)), '') IS NULL THEN 'PP' ELSE 'PM' END AS Personne,
                LTRIM(RTRIM(CONCAT(a.NumeroVoie, ' ', a.TypeVoie, ' ', a.NomVoie))) AS Adresse, a.CodePostal, a.Localite,
@@ -57,9 +73,9 @@ public static class LectureEntreprisesRequi
                                    AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
                                    AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N') THEN 1
                     ELSE 0 END AS ProcedureCollective
-        FROM rec.DossierRcs AS s
+        FROM {fiches} AS s
         JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN rec.Adresse AS a ON a.Id = e.IdAdresse
+        LEFT JOIN rec.Adresse AS a ON a.Id = {adresse}
         CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DTTRV_DATE_FRAICHEUR, da.DTTRV_DATE_FRAICHEUR, dd.DTTRV_DATE_FRAICHEUR)
                                      FROM rec.TypeDemande AS t
                                      LEFT JOIN rec.TypeDemande AS td ON td.Id = t.IdDomaine
@@ -87,25 +103,27 @@ public static class LectureEntreprisesRequi
         if (T(r.RaisonSociale).Length == 0 && siren.Length == 0 && T(r.NumVoie).Length == 0 && T(r.Adresse).Length == 0
             && T(r.CodePostal).Length == 0 && T(r.Ville).Length == 0)
             return new EntreprisesLues([], 0);
-        return await LireAsync(baseGreffe, r, null, ct);
+        return await LireAsync(baseGreffe, r, null, false, ct);
     }
 
-    /// <summary>Les dossiers d'identifiants <paramref name="ids"/>, dans leur ordre, lus comme ceux de la recherche
-    /// (PropositionsCommandesWeb.cs les a choisis).</summary>
-    internal static async Task<EntrepriseLue[]> LireParIdsAsync(SqlConnection baseGreffe, IReadOnlyList<int> ids, CancellationToken ct)
+    /// <summary>Les dossiers RCS et les non-inscrits d'identifiants <paramref name="ids"/>, dans leur ordre, lus comme ceux de la recherche
+    /// (PropositionsCommandesWeb.cs les a choisis) : memes inscriptions, meme regle de procedure collective.</summary>
+    internal static async Task<EntrepriseLue[]> LireParIdsAsync(SqlConnection baseGreffe, IReadOnlyList<(bool NonInscrit, int Id)> ids, CancellationToken ct)
     {
-        if (ids.Count == 0) return [];
-        var lus = await LireAsync(baseGreffe, new RechercheEntreprises("", "", "", "", "", "", InclureRadies: true, LimiteMin), ids, ct);
-        return [.. ids.Select(id => lus.Lignes.FirstOrDefault(l => l.Id == id)).OfType<EntrepriseLue>()];
+        var lus = new List<EntrepriseLue>();
+        foreach (var sorte in ids.GroupBy(i => i.NonInscrit, i => i.Id))
+            lus.AddRange((await LireAsync(baseGreffe, new RechercheEntreprises("", "", "", "", "", "", InclureRadies: true, LimiteMin), [.. sorte], sorte.Key, ct)).Lignes);
+        return [.. ids.Select(i => lus.FirstOrDefault(l => l.NonInscrit == i.NonInscrit && l.Id == i.Id)).OfType<EntrepriseLue>()];
     }
 
-    private static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RechercheEntreprises r, IReadOnlyList<int>? ids, CancellationToken ct)
+    private static async Task<EntreprisesLues> LireAsync(SqlConnection baseGreffe, RechercheEntreprises r, IReadOnlyList<int>? ids, bool nonInscrits,
+                                                         CancellationToken ct)
     {
         string T(string? s) => (s ?? "").Trim();
         var siren = T(r.Siren).Replace(" ", "");
         var lignes = new List<EntrepriseLue>();
         var total = 0;
-        await using var lu = await LectureV2.LireAsync(baseGreffe, Requete, ct,
+        await using var lu = await LectureV2.LireAsync(baseGreffe, nonInscrits ? RequeteNonInscrits : Requete, ct,
             new SqlParameter("@limite", SqlDbType.Int) { Value = Math.Clamp(r.Limite, LimiteMin, LimiteMax) },
             new SqlParameter("@raison", SqlDbType.VarChar, 512) { Value = T(r.RaisonSociale) },
             new SqlParameter("@siren", SqlDbType.VarChar, 14) { Value = siren },
@@ -121,7 +139,7 @@ public static class LectureEntreprisesRequi
             lignes.Add(new EntrepriseLue(Convert.ToInt32(lu["Id"], CultureInfo.InvariantCulture), Chaine(lu, "Siren"), Chaine(lu, "NumeroGestion"),
                 Chaine(lu, "Designation"), Chaine(lu, "Personne"), Chaine(lu, "FormeJuridique"), Chaine(lu, "Adresse"), Chaine(lu, "CodePostal"), Chaine(lu, "Localite"),
                 Convert.ToInt32(lu["Radie"], CultureInfo.InvariantCulture) == 1, Convert.ToInt32(lu["NbInscriptions"], CultureInfo.InvariantCulture),
-                Convert.ToInt32(lu["ProcedureCollective"], CultureInfo.InvariantCulture) == 1));
+                Convert.ToInt32(lu["ProcedureCollective"], CultureInfo.InvariantCulture) == 1, nonInscrits));
         }
         return new EntreprisesLues([.. lignes], total);
     }

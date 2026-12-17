@@ -4,7 +4,7 @@
 //   pareil     fil vert, une lueur le parcourt          proche    fil d'alerte en pointilles serres (un chiffre pres, nom voisin)
 //   different  fil rouge coupe par « ≠ »                absent    pointilles gris : la commande n'en dit rien, rien a comparer
 // La case du n° de gestion, cerclee d'or, est LE CHAMP : elle propose les dossiers du plus au moins vraisemblable (composants/
-// ChampProbable.tsx) et cherche dans tout le greffe. Prendre un dossier le compare, « Retenir » seul le rattache.
+// ChampProbable.tsx) et cherche dans tout le greffe, dossiers RCS et non-inscrits. Prendre un dossier le compare, « Retenir » seul le rattache.
 // Il remplace les cartes empilees « Correspondance » (/draft du 19/11/2026, proposition 5) : memes lignes, memes verdicts, un seul dossier
 // a la fois, les autres dans le champ. Les comparaisons, l'ordre et les phrases viennent du pont (Pont/EcranCommandesWebPropositions.cs).
 
@@ -37,6 +37,8 @@ export interface PropositionCw {
   niveau: string
   indices: IndiceOption[]
   marque: string | null
+  /** Un non-inscrit, pas un dossier RCS : `gestion` est son numero. */
+  nonInscrit: boolean
 }
 
 /** Les cles de EntiteCw.distinctions, nommees dans le verdict. */
@@ -128,12 +130,12 @@ export function FaceAFace({ r, geste }: { r: RapprochementCw, geste: Geste }) {
         <ChampProbable etiquette={r.debiteur ? 'Dossier du débiteur' : 'Dossier concerné'} valeur={gestion} invite="Chercher un nom, un SIREN, une ville…"
                        options={r.propositions.map((p) => ({
                          cle: p.cle, titre: p.designation, marque: p.marque, indices: p.indices, ressemblance: p.ressemblance,
-                         detail: [p.gestion || 'NI', p.siren && `SIREN ${p.siren}`, p.adresse].filter(Boolean).join(' · '),
+                         detail: [p.nonInscrit ? `Non-inscrit ${p.gestion}`.trim() : p.gestion || 'NI', p.siren && `SIREN ${p.siren}`, p.adresse].filter(Boolean).join(' · '),
                        }))}
                        choisie={e?.cle} choisir={(cle) => geste('Comparer', cle)}
                        texte={r.texteDossier} chercher={(t) => geste('Proposer', t)}
-                       vide={r.texteDossier === '' ? 'Aucun dossier du greffe ne ressemble à cette commande. Tapez un nom, un SIREN, un n° de gestion ou une ville.'
-                         : `Aucun dossier pour « ${r.texteDossier} » dans ce greffe.`} />
+                       vide={r.texteDossier === '' ? 'Aucun dossier ni non-inscrit du greffe ne ressemble à cette commande. Tapez un nom, un SIREN, un n° de gestion ou une ville.'
+                         : `Aucun dossier ni non-inscrit pour « ${r.texteDossier} » dans ce greffe.`} />
       </Ligne>
       <Ligne libelle="SIREN" recu={r.commandeSiren} mono lien={f ? f.lienSiren : r.commandeSiren === '—' ? 'absent' : 'different'} surligne={distingue('siren')}>
         {e ? <span className="rig-tcw__face-mono">{f.lienSiren === 'proche' ? <ChiffresMarques lu={e.siren} recu={r.commandeSiren} /> : e.siren || '—'}</span>

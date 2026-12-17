@@ -521,5 +521,8 @@ internal static class BancDocuments
                 + $"{Lue(3180402)} ; ecran {string.Join(" / ", envoyesC)} | {string.Join(" / ", envoyesD)})");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
+
+        // 7 bis. Les non-inscrits et les commandes d'un autre greffe, sur cette base (BaseNonInscrits.cs).
+        await BancNonInscrits.JouerAsync(exiger, (requete, p) => Sql(requete, p), Valeur, client, Greffe);
     }
 }

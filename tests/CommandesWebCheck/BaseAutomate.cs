@@ -491,7 +491,7 @@ internal static class BancAutomate
                 $"propositions : plusieurs dossiers, le plus vraisemblable d'abord et deja face a la commande ({Dites(gamma)})");
             var inconnue = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Choisir", V(3190402))).Panneau?.Rapprochement;
             Exiger(inconnue is { Face: null, Propositions: [], RechercheOuverte: false } && inconnue.Pourquoi!.StartsWith("L'automate n'a pas validé : le SIREN 419 999 999 ", StringComparison.Ordinal)
-                   && inconnue.Pourquoi.EndsWith("et aucun dossier ne s'appelle « PERSONNE INCONNUE ».", StringComparison.Ordinal),
+                   && inconnue.Pourquoi.EndsWith("et aucun dossier ni non-inscrit ne s'appelle « PERSONNE INCONNUE ».", StringComparison.Ordinal),
                 $"propositions : rien ne ressemble, rien n'est propose, et l'ecran dit pourquoi ({Dites(inconnue)})");
             var tapee = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("delta"))).Panneau?.Rapprochement;
             var parNumero = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("419 000 005"))).Panneau?.Rapprochement;

@@ -390,19 +390,19 @@ public sealed partial class SessionCommandesWeb
     // anciennes tous etats confondus (RIG_DEV complet : 3 490 commandes, relu sur SQL-DEV le 03/12/2026). Banc tests/CommandesWebCheck/BaseVolume.cs.
     /// <summary>
     /// Un compte des commandes aux criteres sauf le tableau et la famille : son tableau, sa famille, son etat et le dernier passage de
-    /// l'automate (reussi, rate avec sa raison et ses candidats, ou aucun). Tuiles, etiquettes, leur petit texte et statistiques en sont
+    /// l'automate (reussi, rate avec sa raison et ses candidats, ou aucun), et si elles sont adressees a un autre greffe. Tuiles, etiquettes, leur petit texte et statistiques en sont
     /// tires (<see cref="Rafraichir"/>) : en base, ceux du serveur, comptes sur TOUTE la base (LectureCommandesWeb.LireTableauAsync) ; sans
     /// base, ceux des commandes de la session.
     /// </summary>
     private sealed record Compte(TableauCommandes Tableau, FamilleCommande Famille, EtatCommande Etat, bool? Reussi, string Raison,
-                                 int Candidats, int Nombre);
+                                 int Candidats, int Nombre, bool AutreGreffe);
 
     private List<Compte> Comptes = [];
 
     /// <summary>Une commande de la session, comptee seule.</summary>
     private Compte CompteDe(CommandeRecue c) => Passages.GetValueOrDefault(c.Id) is { Reussi: false } rate
-        ? new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, false, rate.Raison, rate.Candidats, 1)
-        : new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, Passages.GetValueOrDefault(c.Id)?.Reussi, "", 0, 1);
+        ? new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, false, rate.Raison, rate.Candidats, 1, c.AutreGreffe.Length > 0)
+        : new(TraitementCommandes.Tableau(c), c.Famille, c.Etat, Passages.GetValueOrDefault(c.Id)?.Reussi, "", 0, 1, c.AutreGreffe.Length > 0);
 
     /// <summary>Les comptes de la famille posee (toutes sans etiquette).</summary>
     private IEnumerable<Compte> DeLaFamille => Comptes.Where(g => Appliques.Famille is null || g.Famille == Appliques.Famille);
@@ -1090,7 +1090,8 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>
     /// La raison d'une commande du tableau « À traiter » et sa sorte : rejetee, son motif (« rejet ») ; a traiter, ce que l'automate
-    /// en a dit a son dernier passage (« automate »), ou qu'il ne l'a pas encore examinee (« attente »). Dans « Mise en attente », le
+    /// en a dit a son dernier passage (« automate »), ou qu'il ne l'a pas encore examinee (« attente ») -- et avant cela, qu'elle est adressee
+    /// a un AUTRE GREFFE (« greffe ») : ni l'automate ni l'agent n'y trouveront son dossier. Dans « Mise en attente », le
     /// motif de la mise en attente (« motif »). Nulle ailleurs, et pour une commande a traiter dont le dernier passage est reussi
     /// (validee puis rouverte hors de l'ecran : rien a en dire).
     /// </summary>
@@ -1100,6 +1101,7 @@ public sealed partial class SessionCommandesWeb
         if (tableau == TableauCommandes.EnAttente) return (Tiret(c.Motif), "motif");
         if (tableau != TableauCommandes.ATraiter) return (null, null);
         if (c.Etat == EtatCommande.Rejetee) return (TraitementCommandes.RaisonRejet(c), "rejet");
+        if (c.AutreGreffe.Length > 0) return (TraitementCommandes.RaisonAutreGreffe(c), "greffe");
         return Passages.GetValueOrDefault(c.Id) switch
         {
             { Reussi: false } p => (TraitementCommandes.CauseAutomate(p.Raison, p.Candidats), "automate"),
@@ -1111,7 +1113,8 @@ public sealed partial class SessionCommandesWeb
     /// <summary>
     /// Les statistiques de l'automate sur les commandes recues des criteres (famille, recherche ; les saisies au guichet, qu'il ne
     /// traite pas, a part) : son dernier passage sur chacune -- reussi ou rate --, le taux de reussite, les raisons des ratees classees
-    /// par nombre (puis par texte) ; et les commandes a traiter qu'il n'a pas encore examinees.
+    /// par nombre (puis par texte), « Autre greffe » avant toute autre comme dans la liste (<see cref="RaisonDe"/>) ; et les commandes a
+    /// traiter qu'il n'a pas encore examinees.
     /// </summary>
     private StatistiquesCw VueStatistiques()
     {
@@ -1119,7 +1122,8 @@ public sealed partial class SessionCommandesWeb
         var recues = DeLaFamille.Where(g => g.Tableau != TableauCommandes.Manuelles).ToList();
         var reussies = recues.Where(g => g.Reussi == true).Sum(g => g.Nombre);
         var ratees = recues.Where(g => g.Reussi == false).Sum(g => g.Nombre);
-        var parRaison = recues.Where(g => g.Reussi == false).GroupBy(g => TraitementCommandes.CauseAutomate(g.Raison, g.Candidats))
+        var parRaison = recues.Where(g => g.Reussi == false)
+            .GroupBy(g => g.AutreGreffe ? TraitementCommandes.AutreGreffe : TraitementCommandes.CauseAutomate(g.Raison, g.Candidats))
             .Select(g => (Texte: g.Key, Nombre: g.Sum(x => x.Nombre))).OrderByDescending(r => r.Nombre).ThenBy(r => r.Texte, StringComparer.Ordinal).ToList();
         var plus = parRaison.Count == 0 ? 1 : parRaison[0].Nombre;
         var raisons = parRaison.Select(r => new RaisonCw(r.Texte, r.Nombre, (int)Math.Round(r.Nombre * 100.0 / plus))).ToArray();
