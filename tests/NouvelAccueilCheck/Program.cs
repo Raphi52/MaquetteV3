@@ -175,8 +175,9 @@ try
     var s = Brancher(route => route switch
     {
         _ when route.EndsWith("/taches", StringComparison.Ordinal) => new TachesLues([
-            new("D10", "SARL LANA", "2006B01930", "Dépôt des comptes annuels", GestesTache.Relancer, jour.AddDays(-20)), new("D11", "CARROSSERIE DU PRE", "2022B3", "Modification", GestesTache.Reprendre, jour.AddDays(-3)),
-            new("D12", "D2632800089", "2026A00932", "Requisitions", GestesTache.Terminer, jour), new("D13", "OR'TEST", "", "Inscription", GestesTache.Traiter, jour.AddDays(-1)), new("D14", "GALAUP", "", "Inscription", GestesTache.Traiter, jour.AddDays(-30))], 5, 3, jour.AddDays(-14)),
+            new("D10", "SARL LANA", "2006B01930", "DCA", "Dépôt des comptes annuels", GestesTache.Relancer, jour.AddDays(-20)), new("D11", "CARROSSERIE DU PRE", "2022B3", "MB1", "Modification", GestesTache.Reprendre, jour.AddDays(-3)),
+            new("D12", "D2632800089", "2026A00932", "REQUI", "Requisitions", GestesTache.Terminer, jour), new("D13", "OR'TEST", "", "CMD_WEB", "Commande infogreffe", GestesTache.Traiter, jour.AddDays(-1)), new("D14", "GALAUP", "", "IPIR", "Inscription", GestesTache.Traiter, jour.AddDays(-30)),
+            new("D15", "BANQUE", "2023RJ0021", "INTCREA", "Créance", GestesTache.Prendre, jour.AddDays(-14)), new("D16", "MMA", "2024G1", "MMA", "Inscription", GestesTache.Prendre, jour.AddDays(-1))], 9),
         _ when route.EndsWith("/demandes", StringComparison.Ordinal) => new DemandesLues([Demande("SCI DU PARC", "B1_C", "2026B1", 2), Demande("D2632800086;D2632800087", "REQUI", "1990B00687", 23), Demande("Commande n° 61002", "CMD_WEB", "", 80), Demande("MARTIN EURL", "MMA", "", 7)], 4, [], [], []),
         _ when route.EndsWith("/audiences", StringComparison.Ordinal) => new AudiencesProgrammeesLues([new(jour, "10:15", "contentieux général", "Audience de mise en état", "", true, false, 1), new(jour.AddDays(1), "14:00", "Audience de référé", "2", "", true, false, 0)], 2, [], [], [], []),
         _ when route.EndsWith("/verrous", StringComparison.Ordinal) => new VerrousLus([new("2026B1", "K2 Innovation", "D3", "MB1", "En cours", "durand", jour), new("2026B2", "La mienne", "D4", "MB1", "En cours", "admin", jour)], 2),
@@ -187,11 +188,11 @@ try
             new { nom = "DEJA SIGNEE", precisions = "Rôle 2026OP3 · Injonction", groupe = "IP", etat = "Validee", faites = Array.Empty<string>(), id = "3", valeurs = Array.Empty<string>(), saisies = new { } } } },
     });
     Exiger(new[] { s.Taches, s.Delais, s.Audiences, s.Ordonnances, s.Collegues, s.Arrivees }.All(x => x is { Mode: "serveur", Message: null }), "branches au serveur, les six widgets le disent : plus un seul exemple");
-    Exiger(s.Taches!.Lignes.Select(x => (x.Id, x.Nom, x.Detail, x.Repere, x.Gravite, x.Numero)).SequenceEqual([
-            ("D14", "GALAUP", "À traiter : Inscription", "30 j", 3, (string?)null), ("D10", "SARL LANA", "À relancer : Dépôt des comptes annuels", "20 j", 3, "2006B01930"),
-            ("D11", "CARROSSERIE DU PRE", "À reprendre : Modification", "3 j", 2, "2022B3"), ("D12", "Dossier 2026A00932", "À terminer : Requisitions", "ce jour", 2, "2026A00932"),
-            ("D13", "OR'TEST", "À traiter : Inscription", "1 j", 1, null), ("sans-agent", "3 demandes sans agent", "À prendre, de la plus ancienne à la plus récente", "14 j", 2, null)]) && s.Taches.Total == 6,
-        "les taches : ce qui presse d'abord, chacune avec le geste qu'elle attend ; les demandes de personne en une ligne, a la fin");
+    Exiger(s.Taches!.Lignes.Select(x => (x.Id, x.Nom, x.Detail, x.Repere, x.Gravite, x.Numero, x.Ecran)).SequenceEqual([
+            ("D14", "GALAUP", "À traiter : Inscription", "30 j", 3, (string?)null, (string?)null), ("D10", "SARL LANA", "À relancer : Dépôt des comptes annuels", "20 j", 3, "2006B01930", null),
+            ("D11", "CARROSSERIE DU PRE", "À reprendre : Modification", "3 j", 2, "2022B3", null), ("D12", "Dossier 2026A00932", "À terminer : Requisitions", "ce jour", 2, "2026A00932", null),
+            ("D13", "OR'TEST", "À traiter : Commande infogreffe", "1 j", 1, null, "PROC_COMMANDES_WEB"), ("D15", "BANQUE", "À prendre : Créance", "14 j", 2, "2023RJ0021", null), ("D16", "MMA", "À prendre : Inscription", "1 j", 1, "2024G1", null)]) && s.Taches.Total == 9,
+        "les taches : ce qui presse d'abord, chacune avec le geste qu'elle attend ; celles de personne a la fin ; une commande web ouvre son ecran");
     Exiger(s.Delais!.Lignes.Select(x => (x.Nom, x.Repere, x.Gravite, x.Numero)).SequenceEqual([("Dossier 1990B00687", "+16 j", 3, (string?)"1990B00687"), ("MARTIN EURL", "ce soir", 2, null), ("SCI DU PARC", "5 j", 1, "2026B1")]) && s.Delais.Total == 3,
         "les delais : la plus en retard d'abord, sans les commandes web ; une demande sans nom prend celui de son dossier");
     Exiger(s.Audiences is { Total: 1 } && s.Audiences.Lignes[0] is { Nom: "Contentieux général", Detail: "Audience de mise en état, 1 affaire", Repere: "10 h 15", Heure: 10.25 } && s.Audiences.Lignes[1] is { Nom: "Référé", Detail: "14 h, 2 chambre", Repere: "demain", Heure: null },

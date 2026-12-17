@@ -109,6 +109,13 @@ describe('ce que montre chaque widget', () => {
     expect(gestes()).toEqual([['numero', '004151'], ['ouvrir', 'CODE_DEMANDES'], ['ouvrir', 'CODE_ORDONNANCES'], ['numero', '004176']])
   })
 
+  it('une tache sans dossier ouvre son propre ecran (une commande web), sinon celui du widget', () => {
+    const sansDossier = liste({ ecran: 'CODE_DEMANDES', total: 2, lignes: [ligneWidget({ id: 'D1', ecran: 'CODE_COMMANDES' }), ligneWidget({ id: 'D2' })] })
+    const { w, gestes } = rendre(avec({ grille: seul('taches', 6, 4) }, { taches: sansDossier }))
+    w('taches').querySelectorAll('.na-w__texte').forEach((l) => fireEvent.click(l))
+    expect(gestes()).toEqual([['ouvrir', 'CODE_COMMANDES'], ['ouvrir', 'CODE_DEMANDES']])
+  })
+
   it('une tache se coche pour la journee, ou s\'ouvre ; cochee, elle ne compte plus', () => {
     const { w, gestes, redessiner } = rendre(avec({ grille: seul('taches') }))
     expect(w('taches').querySelector('header em')!.textContent).toBe('9')

@@ -17,11 +17,12 @@ namespace RigV3Desktop.Pont;
 /// <summary>Une ligne d'un widget.</summary>
 /// <param name="Repere">Ce qui se lit à droite : « +4 j », « 14 h », « 18 déc. ».</param>
 /// <param name="Gravite">3 en retard, 2 presse, 1 à faire, 0 passé ou sans objet.</param>
-/// <param name="Numero">Le dossier qu'un clic ouvre ; null : le clic ouvre l'écran du widget.</param>
+/// <param name="Numero">Le dossier qu'un clic ouvre ; null : le clic ouvre <paramref name="Ecran"/>.</param>
 /// <param name="Heure">L'heure d'une audience du jour (10,25 = 10 h 15), pour la poser sur la journée.</param>
 /// <param name="Nombre">Combien d'arrivées sur ce mode.</param>
 /// <param name="Id">Ce qui reconnaît une tâche d'un jour à l'autre, pour la cocher ; vide pour les autres widgets.</param>
-public sealed record LigneWidget(string Nom, string Detail, string Repere = "", int Gravite = 1, string? Numero = null, double? Heure = null, int Nombre = 0, string Id = "");
+/// <param name="Ecran">L'écran d'une ligne sans dossier ; null : celui du widget.</param>
+public sealed record LigneWidget(string Nom, string Detail, string Repere = "", int Gravite = 1, string? Numero = null, double? Heure = null, int Nombre = 0, string Id = "", string? Ecran = null);
 
 /// <summary>Ce que montre un widget lu dans la base.</summary>
 /// <param name="Mode">« serveur », « demo » (exemple), « lecture » (pas encore lu) ; tout autre mode est une panne, dite par <paramref name="Message"/>.</param>
@@ -115,34 +116,29 @@ public sealed class WidgetsAccueil
         return new LecturesWidgets(await Fin(taches), await Fin(delais), await Fin(audiences), await Fin(ordonnances), await Fin(collegues), await Fin(arrivees));
     }
 
-    /// <summary>Les demandes qui attendent CET agent, la plus pressante d'abord ; celles que personne n'a prises, en une ligne, à la fin.</summary>
+    /// <summary>Les demandes qui attendent CET agent, la plus pressante d'abord ; puis celles que personne n'a prises.</summary>
     private static async Task<ListeWidget> TachesAsync(ClientServeur? serveur, string? greffe, string agent, DateTime jour)
     {
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "vos tâches", (s, g) => s.LireAsync<TachesLues>(RoutesEcransMain.Pour(RoutesTaches.Taches, g)));
         var v = lu.Mode != LectureEcransMain.Demo ? lu.Valeur : new TachesLues(
-            [.. JeuDemo.Demandes.Where(d => d.EnCours && d.Utilisateur == agent).OrderBy(d => d.Creation2).Select(d => { var (nom, type) = Separer(d.Nom); return new TacheLue(d.Numero, nom, d.Dossier, type, GestesTache.Traiter, d.Creation2); })],
-            JeuDemo.Demandes.Count(d => d.EnCours && d.Utilisateur == agent), 0, null);
+            [.. JeuDemo.Demandes.Where(d => d.EnCours && d.Utilisateur == agent).OrderBy(d => d.Creation2).Select(d => { var (nom, type) = Separer(d.Nom); return new TacheLue(d.Numero, nom, d.Dossier, d.Traitement, type, GestesTache.Traiter, d.Creation2); })],
+            JeuDemo.Demandes.Count(d => d.EnCours && d.Utilisateur == agent));
         if (v is null) return new ListeWidget(lu.Mode, lu.Message, "PROC_DEMANDE", 0, []);
 
         int Age(DateTime depuis) => Math.Max(0, (int)(jour.Date - depuis.Date).TotalDays);
-        var lignes = v.Lignes.Select(t =>
+        LigneWidget[] lignes = [.. v.Lignes.Select(t =>
         {
             var age = Age(t.Depuis);
             var (verbe, gravite) = t.Geste switch
             {
                 GestesTache.Relancer => ("À relancer", 3), GestesTache.Reprendre => ("À reprendre", 2), GestesTache.Terminer => ("À terminer", 2),
+                GestesTache.Prendre => ("À prendre", age > JeuDemo.DelaiLegalJours ? 2 : 1),
                 _ => ("À traiter", JeuDemo.DelaiLegalJours - age is < 0 ? 3 : JeuDemo.DelaiLegalJours - age < 2 ? 2 : 1)
             };
-            return (age, Ligne: new LigneWidget(NomOuDossier(t.Nom, t.Dossier), t.TraitementLibelle.Length > 0 ? $"{verbe} : {t.TraitementLibelle}" : verbe, age == 0 ? "ce jour" : $"{age} j", gravite,
-                t.Dossier.Length > 0 ? t.Dossier : null, Id: t.Demande));
-        }).OrderByDescending(x => x.Ligne.Gravite).ThenByDescending(x => x.age).Select(x => x.Ligne).ToList();
-        if (v.SansAgent > 0)
-        {
-            var age = v.SansAgentDepuis is { } d ? Age(d) : 0;
-            lignes.Add(new LigneWidget(v.SansAgent == 1 ? "1 demande sans agent" : $"{v.SansAgent} demandes sans agent", v.SansAgent == 1 ? "À prendre" : "À prendre, de la plus ancienne à la plus récente",
-                age == 0 ? "ce jour" : $"{age} j", age > JeuDemo.DelaiLegalJours ? 2 : 1, Id: "sans-agent"));
-        }
-        return new ListeWidget(lu.Mode, null, "PROC_DEMANDE", v.Total + (v.SansAgent > 0 ? 1 : 0), [.. lignes]);
+            return (Geste: t.Geste, age, Ligne: new LigneWidget(NomOuDossier(t.Nom, t.Dossier), t.TraitementLibelle.Length > 0 ? $"{verbe} : {t.TraitementLibelle}" : verbe, age == 0 ? "ce jour" : $"{age} j", gravite,
+                t.Dossier.Length > 0 ? t.Dossier : null, Id: t.Demande, Ecran: t.Traitement == CommandesWeb ? "PROC_COMMANDES_WEB" : null));
+        }).OrderBy(x => x.Geste == GestesTache.Prendre).ThenByDescending(x => x.Ligne.Gravite).ThenByDescending(x => x.age).Select(x => x.Ligne)];
+        return new ListeWidget(lu.Mode, null, "PROC_DEMANDE", v.Total, lignes);
     }
 
     /// <summary>RIG v2 nomme certaines demandes de leurs seuls numéros (« D2632800086;D2632800087 ») : le dossier en dit plus.</summary>

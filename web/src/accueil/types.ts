@@ -190,7 +190,7 @@ export interface FamilleVue { code: string, nom: string, attentes: AttenteVue[] 
 export interface EcranAttendVue { code: string, nom: string, detail: string, favori: boolean, attentes: AttenteVue[] }
 export interface OperationVue { nom: string, domaine: string, ecrans: EcranAttendVue[] }
 /** Une ligne d'un widget. `numero` : le dossier qu'un clic ouvre ; `heure` : 10.25 = 10 h 15, une audience du jour. */
-export interface LigneWidgetVue { nom: string, detail: string, repere: string, gravite: number, numero: string | null, heure: number | null, nombre: number, /** Ce qui reconnait une tache, pour la cocher. */ id: string }
+export interface LigneWidgetVue { nom: string, detail: string, repere: string, gravite: number, numero: string | null, heure: number | null, nombre: number, /** Ce qui reconnait une tache, pour la cocher. */ id: string, /** L'ecran d'une ligne sans dossier ; null : celui du widget. */ ecran: string | null }
 /** Ce qu'un widget lit dans la base. `mode` : « serveur », « demo » (exemple), « lecture » (en cours) ; sinon une panne, dite par `message`. */
 export interface ListeWidgetVue { mode: string, message: string | null, ecran: string, total: number, lignes: LigneWidgetVue[], heures: number[] }
 /** Une lecture null : le profil de l'agent n'a pas cet ecran, le widget ne lui est pas propose. */

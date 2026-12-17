@@ -1146,22 +1146,24 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     sansAgentAvant = await Compte("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_UTLST IS NULL AND DMND_EN_COURS = 0 AND DMND_ETAT_DEMANDE IN ('A','Q') AND DMND_DATE_CREATION >= DATEADD(day, -90, CONVERT(date, SYSDATETIME())) AND ISNULL(DMND_CODE_PROSS, '') <> 'CMD_WEB' AND DMND_ID_DMND NOT BETWEEN 1910000 AND 1910099");
     var moi = await Compte("SELECT Id FROM soc.Compte WHERE IdV2 = 2700001");
     var taches = await LectureTaches.LireAsync(cn, moi, DateTime.Today, CancellationToken.None);
-    var miennes = taches.Lignes.Where(l => l.Demande.StartsWith("D19100", StringComparison.Ordinal)).ToArray();
+    var miennes = taches.Lignes.Where(l => l.Geste != GestesTache.Prendre && l.Demande.StartsWith("D19100", StringComparison.Ordinal)).ToArray();
+    var dePersonne = taches.Lignes.Where(l => l.Geste == GestesTache.Prendre && l.Demande.StartsWith("D19100", StringComparison.Ordinal)).ToArray();
     Exiger(miennes.Select(l => (l.Demande, l.Geste, (int)(DateTime.Today - l.Depuis).TotalDays)).SequenceEqual([
             ("D1910005", GestesTache.Relancer, 20), ("D1910006", GestesTache.Relancer, 16), ("D1910004", GestesTache.Reprendre, 10), ("D1910001", GestesTache.Traiter, 3), ("D1910002", GestesTache.Traiter, 2), ("D1910003", GestesTache.Terminer, 1)]),
         $"taches : celles de l'agent qui attendent un geste, la plus ancienne d'abord ; une reclamation compte depuis sa derniere modification ({string.Join(",", miennes.Select(l => l.Demande + " " + l.Geste))})");
     Exiger(miennes[0] is { Nom: "TACHE RECLAMEE", Dossier: "T05", TraitementLibelle: "Depot des comptes annuels" } && miennes.Single(l => l.Demande == "D1910002") is { Dossier: "", TraitementLibelle: "INCONNU" },
         "taches : le traitement par son libelle, son code s'il n'en a pas");
-    Exiger(taches.SansAgent == sansAgentAvant + 2 && taches.SansAgentDepuis <= DateTime.Today.AddDays(-14), $"taches : deux demandes de personne, sans la commande web ni la vieille ({taches.SansAgent}, dont {sansAgentAvant} des autres controles)");
+    Exiger(dePersonne.Select(l => l.Demande).SequenceEqual(["D1910013", "D1910014"]) && taches.Total == miennes.Length + 2 + sansAgentAvant && taches.Lignes.SkipWhile(l => l.Geste != GestesTache.Prendre).All(l => l.Geste == GestesTache.Prendre),
+        $"taches : deux demandes de personne, apres les siennes, sans la commande web ni la vieille ({taches.Total}, dont {sansAgentAvant} des autres controles)");
     var une = await LectureTaches.LireAsync(cn, moi, DateTime.Today, CancellationToken.None, plafond: 1);
     Exiger(une.Lignes.Length == 1 && une.Total == taches.Total && taches.Total == taches.Lignes.Length, $"taches : plafond 1 -> une ligne, total {taches.Total} ({une.Total})");
-    Exiger((await LectureTaches.LireAsync(cn, -1, DateTime.Today, CancellationToken.None)) is { Lignes.Length: 0, Total: 0, SansAgent: > 0 }, "taches : un compte sans demande n'a que celles de personne");
+    Exiger((await LectureTaches.LireAsync(cn, -1, DateTime.Today, CancellationToken.None)) is { Total: > 0 } autre && autre.Lignes.All(l => l.Geste == GestesTache.Prendre), "taches : un compte sans demande n'a que celles de personne");
 }
 var tachesRoute = await http.GetFromJsonAsync<TachesLues>(RoutesEcransMain.Pour(RoutesTaches.Taches, Greffe), json);
 Exiger(tachesRoute is not null && tachesRoute.Lignes.Any(l => l.Demande == "D1910005") && tachesRoute.Lignes.All(l => l.Demande != "D1910012"), "route des taches : celles de l'agent de la session, jamais celles d'un autre");
 Exiger((await http.GetAsync(RoutesEcransMain.Pour(RoutesTaches.Taches, GreffeAbsent))).StatusCode == HttpStatusCode.NotFound, "route des taches : greffe absent -> 404, sans repli");
 var widgets = await WidgetsAccueil.LireAsync(client, Greffe, _ => true, Agent);
-Exiger(widgets.Taches is { Mode: "serveur" } && widgets.Taches.Lignes.Any(l => l is { Id: "D1910005", Gravite: 3, Numero: "T05", Repere: "20 j" }) && widgets.Taches.Lignes[^1].Id == "sans-agent",
+Exiger(widgets.Taches is { Mode: "serveur" } && widgets.Taches.Lignes.Any(l => l is { Id: "D1910005", Gravite: 3, Numero: "T05", Repere: "20 j" }) && widgets.Taches.Lignes[^1].Detail.StartsWith("À prendre", StringComparison.Ordinal),
     "accueil branche : le widget montre les vraies taches de l'agent, puis les demandes sans agent");
 
 // ============================================================ 11. REDACTION D'UNE DECISION (LectureRedaction.cs, lot 10)

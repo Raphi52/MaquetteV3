@@ -29,7 +29,7 @@ export function panneauTuiles(partiel: Partial<PanneauTuilesVue> = {}): PanneauT
   }
 }
 
-export const ligneWidget = (partiel: Partial<LigneWidgetVue> = {}): LigneWidgetVue => ({ nom: 'TRANSNORD SA', detail: 'Dépôt de bilan', repere: '', gravite: 1, numero: null, heure: null, nombre: 0, id: '', ...partiel })
+export const ligneWidget = (partiel: Partial<LigneWidgetVue> = {}): LigneWidgetVue => ({ nom: 'TRANSNORD SA', detail: 'Dépôt de bilan', repere: '', gravite: 1, numero: null, heure: null, nombre: 0, id: '', ecran: null, ...partiel })
 const lecture = (ecran: string, lignes: Partial<LigneWidgetVue>[], partiel: Partial<ListeWidgetVue> = {}): ListeWidgetVue => ({ mode: 'serveur', message: null, ecran, total: lignes.length, lignes: lignes.map(ligneWidget), heures: [], ...partiel })
 
 /** Les widgets lus dans la base du greffe, chacun avec quelques lignes ; rien n'est encore range. */

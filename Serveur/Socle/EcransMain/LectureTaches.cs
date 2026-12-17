@@ -25,7 +25,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// Une demande en attente (W), réservée (R), refusée (O), terminée (T), validée (V) ou supprimée (X) n'attend rien de lui.
 /// DEPUIS : la création ; pour I et N, la dernière modification (DMND_DATE_MODIFICATION, vide sur une demande que la V3 a écrite) : une
 /// réclamation envoyée hier sur une demande de mars n'est pas en retard.
-/// SANS AGENT : les demandes A ou Q sans DMND_ID_UTLST, hors commandes web (CMD_WEB), qui ont leur file et leur écran.
+/// SANS AGENT, « prendre » : les demandes A ou Q sans DMND_ID_UTLST, hors commandes web (CMD_WEB), qui ont leur file et leur écran ;
+/// après les siennes.
 /// FENÊTRES : un an pour les siennes, quatre-vingt-dix jours pour celles de personne (RIG_DEV garde des demandes ouvertes depuis 2001).
 /// </summary>
 public static class LectureTaches
@@ -36,25 +37,20 @@ public static class LectureTaches
     public const int JoursAvantRelance = 15;
     public const int JoursDeLAgent = 365, JoursSansAgent = 90;
 
-    private const string Siennes = """
+    private const string Requete = """
         SELECT TOP (@plafond) t.*, COUNT(*) OVER () AS Total
         FROM (SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_NOM, d.DMND_NUM_INDICATIF, d.DMND_CODE_PROSS, f.Libelle AS ProcessusLibelle,
-                     CASE WHEN d.DMND_EN_COURS = 1 THEN 'C' ELSE d.DMND_ETAT_DEMANDE END AS Etat,
+                     CASE WHEN d.DMND_ID_UTLST IS NULL THEN 'P' WHEN d.DMND_EN_COURS = 1 THEN 'C' ELSE d.DMND_ETAT_DEMANDE END AS Etat,
                      CASE WHEN d.DMND_EN_COURS = 0 AND d.DMND_ETAT_DEMANDE IN ('I', 'N')
                           THEN ISNULL(d.DMND_DATE_MODIFICATION, d.DMND_DATE_CREATION) ELSE d.DMND_DATE_CREATION END AS Depuis
               FROM v2.DEMANDE AS d
-              JOIN soc.Compte AS u ON u.IdV2 = d.DMND_ID_UTLST AND u.Id = @agent
               LEFT JOIN soc.Fonction AS f ON f.Code = d.DMND_CODE_PROSS
-              WHERE d.DMND_DATE_CREATION >= @depuis AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'I', 'N'))) AS t
+              WHERE (d.DMND_ID_UTLST = (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.Id = @agent) AND d.DMND_DATE_CREATION >= @depuis
+                     AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'I', 'N')))
+                 OR (d.DMND_ID_UTLST IS NULL AND d.DMND_DATE_CREATION >= @sansAgent AND d.DMND_EN_COURS = 0
+                     AND d.DMND_ETAT_DEMANDE IN ('A', 'Q') AND ISNULL(d.DMND_CODE_PROSS, '') <> 'CMD_WEB')) AS t
         WHERE t.Etat <> 'N' OR t.Depuis < @relance
-        ORDER BY t.Depuis, t.DMND_ID_DMND
-        """;
-
-    private const string DePersonne = """
-        SELECT COUNT(*) AS N, MIN(d.DMND_DATE_CREATION) AS Depuis
-        FROM v2.DEMANDE AS d
-        WHERE d.DMND_ID_UTLST IS NULL AND d.DMND_EN_COURS = 0 AND d.DMND_ETAT_DEMANDE IN ('A', 'Q')
-          AND d.DMND_DATE_CREATION >= @depuis AND ISNULL(d.DMND_CODE_PROSS, '') <> 'CMD_WEB'
+        ORDER BY CASE t.Etat WHEN 'P' THEN 1 ELSE 0 END, t.Depuis, t.DMND_ID_DMND
         """;
 
     /// <summary>Ce qui attend l'agent <paramref name="agent"/> (soc.Compte.Id) le jour <paramref name="jour"/>.</summary>
@@ -63,18 +59,16 @@ public static class LectureTaches
         static SqlParameter Date(string nom, DateTime d) => new(nom, SqlDbType.DateTime) { Value = d.Date };
         var lignes = new List<TacheLue>();
         var total = 0;
-        await using (var lu = await LectureV2.LireAsync(baseGreffe, Siennes, ct, new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
-                         new SqlParameter("@agent", SqlDbType.Int) { Value = agent }, Date("@depuis", jour.AddDays(-JoursDeLAgent)), Date("@relance", jour.AddDays(-JoursAvantRelance))))
+        await using (var lu = await LectureV2.LireAsync(baseGreffe, Requete, ct, new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
+                         new SqlParameter("@agent", SqlDbType.Int) { Value = agent }, Date("@depuis", jour.AddDays(-JoursDeLAgent)), Date("@sansAgent", jour.AddDays(-JoursSansAgent)), Date("@relance", jour.AddDays(-JoursAvantRelance))))
             while (await lu.ReadAsync(ct))
             {
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-                lignes.Add(new TacheLue(Chaine(lu, "DMND_NUM_DEMANDE"), Chaine(lu, "DMND_NOM"), Chaine(lu, "DMND_NUM_INDICATIF"),
+                lignes.Add(new TacheLue(Chaine(lu, "DMND_NUM_DEMANDE"), Chaine(lu, "DMND_NOM"), Chaine(lu, "DMND_NUM_INDICATIF"), Chaine(lu, "DMND_CODE_PROSS"),
                     Chaine(lu, "ProcessusLibelle") is { Length: > 0 } libelle ? libelle : Chaine(lu, "DMND_CODE_PROSS"),
-                    Chaine(lu, "Etat") switch { "C" => GestesTache.Terminer, "I" => GestesTache.Reprendre, "N" => GestesTache.Relancer, _ => GestesTache.Traiter },
+                    Chaine(lu, "Etat") switch { "C" => GestesTache.Terminer, "I" => GestesTache.Reprendre, "N" => GestesTache.Relancer, "P" => GestesTache.Prendre, _ => GestesTache.Traiter },
                     (DateTime)lu["Depuis"]));
             }
-        await using var seules = await LectureV2.LireAsync(baseGreffe, DePersonne, ct, Date("@depuis", jour.AddDays(-JoursSansAgent)));
-        await seules.ReadAsync(ct);
-        return new TachesLues([.. lignes], total, Convert.ToInt32(seules["N"], CultureInfo.InvariantCulture), seules["Depuis"] as DateTime?);
+        return new TachesLues([.. lignes], total);
     }
 }

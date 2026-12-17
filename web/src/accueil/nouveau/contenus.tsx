@@ -100,7 +100,7 @@ const lu = (quoi: Lecture, Dessin: (p: ProprietesContenu & { liste: ListeWidgetV
   },
 })
 
-const ouvrirLigne = (agir: (a: Action) => void, ecran: string, l: LigneWidgetVue) => () => agir(l.numero ? { geste: 'numero', valeur: l.numero } : { geste: 'ouvrir', valeur: ecran })
+const ouvrirLigne = (agir: (a: Action) => void, ecran: string, l: LigneWidgetVue) => () => agir(l.numero ? { geste: 'numero', valeur: l.numero } : { geste: 'ouvrir', valeur: l.ecran ?? ecran })
 const lignes = (liste: ListeWidgetVue, agir: (a: Action) => void, avatar = false) => liste.lignes.map((l, i) => (
   <Ligne key={i} nom={l.nom} detail={l.detail} repere={l.repere} gravite={l.gravite} calme={l.gravite < 2} {...(avatar ? { avatar: l.detail.charAt(0).toUpperCase() } : {})} ouvrir={ouvrirLigne(agir, liste.ecran, l)} />
 ))
