@@ -1,6 +1,10 @@
 // LES OBJETS DE LA SCENE DES ENVELOPPES (/draft conv-2687, « Le coup de sceau ») : l'enveloppe et son rabat, la cire, une feuille
 // pliee en deux, le sceau de laiton, le faisceau, les eclats et le fond. Formes et textures sont dessinees ici, sans fichier.
 //
+// LE PAPIER (/draft conv-2693, maquette 4, « Glisser pour cacheter ») : du vrai papier blanc satine, pour une lettre comme pour un
+// courriel. La lettre porte l'empreinte rouge d'une machine a affranchir, le courriel un cachet bleu « @ » ; la doublure est grise et
+// lignee ; la cire reste rouge.
+//
 // LES COULEURS : l'accueil et le carnet coupent la conversion de couleurs de three.js (ColorManagement.enabled = false) pour toute la
 // page. Cette scene eclaire de vraies matieres, qui en ont besoin : `lin` la fait elle-meme, que le reglage soit coupe ou non.
 
@@ -32,7 +36,11 @@ const hasard = (graine: number) => () => { graine = (graine * 16807) % 214748364
 
 const ajoutee = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const
 const plan = new PlaneGeometry(1, 1)
-const POLICE = '"Segoe UI",system-ui,sans-serif', SERIF = 'Cambria,Georgia,serif', IVOIRE = '#f1e7d2'
+const POLICE = '"Segoe UI",system-ui,sans-serif', SERIF = 'Cambria,Georgia,serif'
+/** Le papier des enveloppes : un blanc satine, aux fibres fines et rares. */
+const SATINE = '#fbfaf6', FINES = 1200
+/** Les marques de la maquette (empreinte, cachet) sont dessinees pour une toile de 1024 de large : `w / MAQUETTE` les met a l'echelle. */
+const MAQUETTE = 1024
 const BRUIT = `
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -61,11 +69,6 @@ function papier(g: Dessin, w: number, h: number, couleur: string, fibres = 2600)
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); g.stroke()
   }
 }
-function quadrillage(g: Dessin, w: number, h: number, couleur: string) {
-  g.strokeStyle = couleur
-  g.lineWidth = 1.5
-  for (let i = 0; i < w; i += 26) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke() }
-}
 /** Ecrit `t` sur des lignes de `large` au plus, `lignes` au plus ; rend l'ordonnee qui suit. */
 function paragraphe(g: Dessin, t: string, x: number, y: number, large: number, pas: number, lignes: number): number {
   const mots = t.split(/\s+/).filter(Boolean)
@@ -81,28 +84,28 @@ export interface Affaire { numero: string, objet: string }
 /** Ce que le recto d'une enveloppe porte. */
 export interface Recto { adresse: readonly string[], mode: ModeEnvoi | 'mixte' | null, numerique: boolean, affaire: Affaire }
 
-/** Le recto : l'affaire, le timbre, la recommandation, l'adresse. */
-export function dessinerRecto({ adresse, mode, numerique, affaire }: Recto): CanvasTexture {
+/** Le recto, en papier blanc satine borde d'un filet gris : l'affaire, l'affranchissement (le cachet « @ » d'un courriel), la
+ *  recommandation, l'adresse. `avecAdresse: false` laisse vide la place du nom et de l'adresse, pour un texte pose sur l'enveloppe. */
+export function dessinerRecto({ adresse, mode, numerique, affaire }: Recto, { avecAdresse = true }: { avecAdresse?: boolean } = {}): CanvasTexture {
   const t = texte(916, 648, (g, w, h) => {
-    const encre = numerique ? '#d8ecff' : '#2a2118'
-    if (numerique) {
-      g.fillStyle = 'rgba(40,96,190,.66)'; g.fillRect(0, 0, w, h); quadrillage(g, w, h, 'rgba(150,200,255,.22)')
-      g.strokeStyle = '#a9d2ff'; g.lineWidth = 9; g.strokeRect(5, 5, w - 10, h - 10)
-    } else papier(g, w, h, IVOIRE)
-    g.fillStyle = encre; g.font = `600 25px ${POLICE}`; g.fillText('GREFFE DU TRIBUNAL DE COMMERCE', 44, 62)
-    g.fillStyle = numerique ? '#9ccaff' : '#a5701f'; g.fillRect(44, 78, 130, 5)
+    const encre = '#2a2118', entete = 'GREFFE DU TRIBUNAL DE COMMERCE', reference = [affaire.numero, affaire.objet].filter(Boolean).join(' · ')
+    papier(g, w, h, SATINE, FINES)
+    g.strokeStyle = 'rgba(60,60,70,.18)'; g.lineWidth = 3; g.strokeRect(14, 14, w - 28, h - 28)
+    g.fillStyle = encre; g.font = `600 25px ${POLICE}`; g.fillText(entete, 44, 62)
+    let ecrit = g.measureText(entete).width
+    g.fillStyle = '#a5701f'; g.fillRect(44, 78, 130, 5)
     g.font = `400 23px ${POLICE}`; g.fillStyle = encre
-    g.fillText([affaire.numero, affaire.objet].filter(Boolean).join(' · '), 44, 116, 440)
-    if (numerique) {
-      g.font = `300 190px ${POLICE}`; g.fillStyle = '#bfe0ff'; g.textAlign = 'center'; g.fillText('@', w - 130, 178); g.textAlign = 'left'
-    } else timbre(g, w)
+    g.fillText(reference, 44, 116, 440)
+    ecrit = Math.max(ecrit, Math.min(440, g.measureText(reference).width))
+    if (numerique) arobase(g, w); else affranchi(g, w, mode, 44 + ecrit + 18)
     if (mode === 'lr' || mode === 'lrar') {
-      g.fillStyle = '#fffdf7'; g.fillRect(44, 160, 270, 132)
+      g.save(); g.shadowColor = 'rgba(40,25,5,.3)'; g.shadowBlur = 6; g.shadowOffsetY = 2; g.fillStyle = '#fffdf7'; g.fillRect(44, 160, 270, 132); g.restore()
       g.fillStyle = mode === 'lrar' ? '#e2552b' : '#e08a10'; g.fillRect(44, 160, 270, 46)
       g.fillStyle = '#fff'; g.font = `700 31px ${POLICE}`; g.fillText(mode === 'lrar' ? 'LRAR' : 'LR', 58, 195)
       g.fillStyle = '#1c1611'
       for (let x = 58, i = 0; x < 300; i++) { const l = 2 + (i * 7 % 5); g.fillRect(x, 218, l, 60); x += l + 2 + (i * 5 % 4) }
     }
+    if (!avecAdresse) return
     g.fillStyle = encre
     adresse.forEach((a, i) => { g.font = `${i ? 400 : 650} ${i ? 33 : 37}px ${POLICE}`; g.fillText(a, 350, 372 + i * 50, w - 380) })
   })
@@ -111,19 +114,40 @@ export function dessinerRecto({ adresse, mode, numerique, affaire }: Recto): Can
   t.repeat.x = -1
   return t
 }
-function timbre(g: Dessin, w: number) {
-  const x = w - 178, y = 34, l = 134, h = 162, cx = x + l / 2, cy = y + 66
-  g.fillStyle = '#fffaf0'; g.fillRect(x, y, l, h); g.fillStyle = '#c8892f'; g.fillRect(x + 10, y + 10, l - 20, h - 20)
-  g.fillStyle = IVOIRE
-  const dent = (a: number, b: number) => { g.beginPath(); g.arc(a, b, 5, 0, 7); g.fill() }
-  for (let i = 0; i <= 9; i++) { dent(x + i * l / 9, y); dent(x + i * l / 9, y + h) }
-  for (let i = 0; i <= 11; i++) { dent(x, y + i * h / 11); dent(x + l, y + i * h / 11) }
-  g.strokeStyle = '#fff3d4'; g.lineWidth = 5; g.lineCap = 'round'
-  g.beginPath(); g.moveTo(cx, cy - 28); g.lineTo(cx, cy + 36); g.moveTo(cx - 34, cy - 16); g.lineTo(cx + 34, cy - 16); g.moveTo(cx - 18, cy + 38); g.lineTo(cx + 18, cy + 38); g.stroke()
-  for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 34, cy + 4, 16, 0, Math.PI); g.stroke() }
-  g.fillStyle = '#fff3d4'; g.font = `700 24px ${POLICE}`; g.textAlign = 'center'; g.fillText('RIG', cx, y + 142); g.textAlign = 'left'
-  g.strokeStyle = 'rgba(40,30,20,.45)'; g.lineWidth = 3
-  for (let i = 0; i < 4; i++) { g.beginPath(); for (let a = 0; a < 250; a += 6) g.lineTo(w - 330 + a * .8, 70 + i * 22 + Math.sin(a / 14) * 5); g.stroke() }
+/** L'empreinte rouge d'une machine a affranchir, en haut a droite : son cadre, son cachet date et sa flamme, qui commence apres
+ *  `libre` pour ne pas barrer l'en-tete. Ni prix ni ville : le tarif change chaque annee et le recto ne sait pas quel greffe envoie ;
+ *  elle porte le port paye, le produit de l'envoi et la date du jour. */
+function affranchi(g: Dessin, w: number, mode: Recto['mode'], libre: number) {
+  const k = w / MAQUETTE, x0 = w - 330 * k, c = '#c42a3a', jour = new Date()
+  const produit = mode === 'lrar' ? 'RECOMMANDÉ AR' : mode === 'lr' ? 'RECOMMANDÉ' : mode === 'simple' ? 'LETTRE VERTE' : 'LETTRE'
+  g.save(); g.translate(x0, 40 * k); g.scale(k, k)
+  g.strokeStyle = c; g.fillStyle = c; g.globalAlpha = .88; g.lineWidth = 3.5; g.textAlign = 'center'
+  g.strokeRect(160, 0, 136, 118)
+  g.font = `700 22px ${POLICE}`; g.fillText('LA POSTE', 228, 30)
+  g.font = `800 26px ${POLICE}`; g.fillText('PORT PAYÉ', 228, 70, 124)
+  g.font = `600 17px ${POLICE}`; g.fillText(produit, 228, 100, 124)
+  g.beginPath(); g.arc(70, 59, 54, 0, TOUR); g.stroke()
+  g.font = `600 16px ${POLICE}`; g.fillText('GREFFE', 70, 50)
+  g.font = `700 19px ${POLICE}`; g.fillText([jour.getDate(), jour.getMonth() + 1, jour.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.'), 70, 76)
+  g.lineWidth = 2.5
+  for (let i = 0; i < 4; i++) {
+    g.beginPath()
+    for (let a = Math.max(0, Math.ceil((libre - x0) / k + 160)); a <= 150; a += 5) g.lineTo(a - 160, 30 + i * 18 + Math.sin(a / 11) * 4)
+    g.stroke()
+  }
+  g.restore()
+}
+/** Un courriel n'a pas de timbre : un cachet bleu « @ ». */
+function arobase(g: Dessin, w: number) {
+  const k = w / MAQUETTE, c = '#2c56b8'
+  g.save(); g.translate(w - 125 * k, 112 * k); g.scale(k, k)
+  g.strokeStyle = c; g.fillStyle = c; g.globalAlpha = .85
+  g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 70, 0, TOUR); g.stroke()
+  g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 60, 0, TOUR); g.stroke()
+  g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.font = `300 78px ${POLICE}`; g.fillText('@', 0, -4)
+  g.font = `700 15px ${POLICE}`; g.fillText('COURRIEL', 0, 44)
+  g.restore()
 }
 
 /** Ce qu'une feuille porte : ce que le tableau dit de l'edition. */
@@ -174,25 +198,25 @@ function traits(g: Dessin, titre: string, x: number, y: number, large: number, b
 /* ---------- l'enveloppe ---------- */
 
 type Forme = BufferGeometry
-interface Moules { poche: Forme, rabat: Forme, dos: Forme, cire: Forme, matieres: { poche: MeshStandardMaterial, doublure: MeshStandardMaterial, rabat: MeshStandardMaterial, doublureRabat: MeshStandardMaterial, verre: MeshBasicMaterial }, creux: Texture }
-/** Ce que toutes les enveloppes d'une scene partagent. */
+interface Moules { poche: Forme, rabat: Forme, dos: Forme, cire: Forme, matieres: { poche: MeshStandardMaterial, doublure: MeshStandardMaterial, rabat: MeshStandardMaterial, doublureRabat: MeshStandardMaterial }, creux: Texture }
+/** Ce que toutes les enveloppes d'une scene partagent : la poche et le rabat en papier blanc satine, la doublure grise lignee. */
 export function creerMoules(): Moules {
   const poche = texte(916, 648, (g, w, h) => {
-    papier(g, w, h, IVOIRE)
-    const d = g.createLinearGradient(0, h * .3, 0, h); d.addColorStop(0, 'rgba(90,60,20,.18)'); d.addColorStop(.5, 'rgba(90,60,20,0)'); g.fillStyle = d; g.fillRect(0, 0, w, h)
+    papier(g, w, h, SATINE, FINES)
+    // Le V de la poche : une ombre douce, le pli, un fil de lumiere.
+    const d = g.createLinearGradient(0, h * .3, 0, h); d.addColorStop(0, 'rgba(80,50,15,.16)'); d.addColorStop(.5, 'rgba(80,50,15,0)'); g.fillStyle = d; g.fillRect(0, 0, w, h)
     for (const [c, l, o] of [['rgba(80,50,15,.13)', 12, 5], ['rgba(80,50,15,.34)', 2.5, 0], ['rgba(255,255,255,.55)', 2.5, -4]] as const) {
       g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(0, h + o); g.quadraticCurveTo(w * .43, h * .56 + o, w / 2, h * .56 + o); g.quadraticCurveTo(w * .57, h * .56 + o, w, h + o); g.stroke()
     }
   })
   const doublure = texte(916, 648, (g, w, h) => {
-    g.fillStyle = '#1a1c2c'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(214,160,74,.75)'; g.lineWidth = 2
-    for (let y = -1; y < 17; y++) for (let x = -1; x < 23; x++) for (const r of [19, 10]) { g.beginPath(); g.arc(x * 42 + (y % 2) * 21, y * 42, r, .3, 2.84); g.stroke() }
+    papier(g, w, h, '#e7e5e0'); g.fillStyle = 'rgba(60,60,70,.09)'
+    for (let y = 0; y < h; y += 7) g.fillRect(0, y, w, 2)
   })
   const rabat = texte(916, 648, (g, w, h) => {
-    papier(g, w, h, '#ece0c8')
-    const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(255,255,255,.35)'); d.addColorStop(.7, 'rgba(110,75,25,.12)'); g.fillStyle = d; g.fillRect(0, 0, w, h)
+    papier(g, w, h, SATINE, FINES)
+    const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(255,255,255,.32)'); d.addColorStop(.7, 'rgba(110,75,25,.12)'); g.fillStyle = d; g.fillRect(0, 0, w, h)
   })
-  const verre = texte(916, 648, (g, w, h) => { g.fillStyle = 'rgba(52,112,210,.34)'; g.fillRect(0, 0, w, h); quadrillage(g, w, h, 'rgba(160,208,255,.35)') })
   // Le relief du cachet : son cercle et « RIG », en creux dans la cire.
   const creux = texte(256, 256, (g) => {
     g.fillStyle = '#777'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(128, 128, 88, 0, 7); g.stroke()
@@ -215,31 +239,28 @@ export function creerMoules(): Moules {
   return {
     poche: poser(new ShapeGeometry(s, 16)), rabat: poser(new ShapeGeometry(r, 16), HAUT / 2), dos: new PlaneGeometry(LARGE, HAUT),
     cire: new ExtrudeGeometry(c, { depth: .016, bevelEnabled: true, bevelThickness: .022, bevelSize: .02, bevelSegments: 5 }),
-    matieres: {
-      poche: mat(poche, { side: DoubleSide }), doublure: mat(doublure), rabat: mat(rabat), doublureRabat: mat(doublure, { side: BackSide }),
-      verre: new MeshBasicMaterial({ map: verre, transparent: true, side: DoubleSide, depthWrite: false }),
-    },
+    matieres: { poche: mat(poche, { side: DoubleSide }), doublure: mat(doublure), rabat: mat(rabat), doublureRabat: mat(doublure, { side: BackSide }) },
     creux,
   }
 }
 
-const CIRE = { papier: { corps: '#a3161f', ombre: '#3a0305' }, verre: { corps: '#3f86ff', ombre: '#1d4fb8' } }
-/** Une enveloppe vue du dos ; son recto est derriere. `pivot` porte le rabat et la cire. */
-export function creerEnveloppe(moules: Moules, recto: Texture, numerique: boolean) {
-  const { matieres: m } = moules, groupe = new Group(), corps = new Group(), pivot = new Group(), teinte = numerique ? CIRE.verre : CIRE.papier
-  const piece = (forme: Forme, matiere: MeshStandardMaterial | MeshBasicMaterial, z: number) => {
+const CIRE = { corps: '#a3161f', ombre: '#3a0305' }
+/** Une enveloppe vue du dos ; son recto est derriere. `pivot` porte le rabat et la cire. Lettre ou courriel, c'est le meme papier et
+ *  la meme cire : le troisieme argument (le courriel, autrefois de verre bleu) n'y change plus rien. */
+export function creerEnveloppe(moules: Moules, recto: Texture, _courriel?: boolean) {
+  const { matieres: m } = moules, groupe = new Group(), corps = new Group(), pivot = new Group()
+  const piece = (forme: Forme, matiere: MeshStandardMaterial, z: number) => {
     const o = new Mesh(forme, matiere)
-    o.castShadow = o.receiveShadow = !numerique
+    o.castShadow = o.receiveShadow = true
     o.position.z = z
     return o
   }
-  const face = numerique ? new MeshBasicMaterial({ map: recto, transparent: true, side: BackSide }) : new MeshStandardMaterial({ map: recto, roughness: .86, side: BackSide })
-  corps.add(piece(moules.dos, face, -.012), piece(moules.dos, numerique ? m.verre : m.doublure, -.01), piece(moules.poche, numerique ? m.verre : m.poche, .034), pivot)
-  pivot.add(piece(moules.rabat, numerique ? m.verre : m.rabat, 0))
-  if (!numerique) pivot.add(piece(moules.rabat, m.doublureRabat, -.003))
-  const froide = lin(teinte.ombre), cire = new Mesh(moules.cire, new MeshStandardMaterial({ color: lin(teinte.corps), emissive: froide.clone(), roughness: .28, metalness: .08, bumpMap: moules.creux, bumpScale: 2.2 }))
+  const face = new MeshStandardMaterial({ map: recto, roughness: .86, side: BackSide })
+  corps.add(piece(moules.dos, face, -.012), piece(moules.dos, m.doublure, -.01), piece(moules.poche, m.poche, .034), pivot)
+  pivot.add(piece(moules.rabat, m.rabat, 0), piece(moules.rabat, m.doublureRabat, -.003))
+  const froide = lin(CIRE.ombre), cire = new Mesh(moules.cire, new MeshStandardMaterial({ color: lin(CIRE.corps), emissive: froide.clone(), roughness: .28, metalness: .08, bumpMap: moules.creux, bumpScale: 2.2 }))
   cire.position.set(0, -.93, .004)
-  cire.castShadow = !numerique
+  cire.castShadow = true
   pivot.add(cire)
   pivot.position.y = HAUT / 2
   groupe.add(corps)
