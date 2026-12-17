@@ -235,7 +235,7 @@ public static class EcranCorrespondances
         "ouvrir-ligne" => "Ouvrir la ligne choisie",
         "liste-entree" => "Rester sur la ligne (Entrée ne descend pas)",
         "actualiser" => "Actualiser la liste",
-        "effacer-criteres" => "Effacer les critères",
+        "effacer-criteres" => "Effacer les filtres",
         "fermer" => "Fermer ou annuler",
         "arreter-chargement" => "Arrêter le chargement de l'arbre",
         "adresse" => "Saisir l'adresse",
@@ -284,16 +284,16 @@ public static class EcranCorrespondances
             {
                 // Sur un ecran ou F5 efface les criteres (Requisitions), seules Entree et F7 lancent la recherche.
                 var f5Efface = F5EffaceLesCriteres.Contains(ecranV3);
-                var lancent = f5Efface ? "Entrée et F7 la lancent ; F5 y efface les critères" : "Entrée, F5 et F7 la lancent toutes les trois";
+                var lancent = f5Efface ? "Entrée et F7 la lancent ; F5 y efface les filtres" : "Entrée, F5 et F7 la lancent toutes les trois";
                 return TouchesDeRecherche.Contains(touche) && !(f5Efface && touche == "F5")
-                    ? (Lisible(touche), StatutsCorrespondance.Identique, $"{Lisible(touche)} dans un critère lance la recherche, comme avant ; {lancent}.")
+                    ? (Lisible(touche), StatutsCorrespondance.Identique, $"{Lisible(touche)} dans un filtre lance la recherche, comme avant ; {lancent}.")
                     : ("Entrée", StatutsCorrespondance.NouvelleTouche, $"{Lisible(touche)} n'est pas repris pour la recherche : {lancent}.");
             }
             case "rechercher" when RechercheAuFilDeLaSaisie.Contains(ecranV3):
-                return (null, StatutsCorrespondance.Geste, "La liste se filtre au fil de la saisie des critères : plus besoin de la lancer.");
+                return (null, StatutsCorrespondance.Geste, "La liste se filtre au fil de la saisie des filtres : plus besoin de la lancer.");
             case "rechercher" when construit:
                 return (null, StatutsCorrespondance.Supprimee,
-                        "L'écran de la V3 n'a pas de critère de recherche : il montre sa liste entière (écart à valider).");
+                        "L'écran de la V3 n'a pas de filtre de recherche : il montre sa liste entière (écart à valider).");
             case "valider-saisie" when construit:
                 return (null, StatutsCorrespondance.Geste, "Plus besoin de valider le champ : la V3 prend la saisie au fil de la frappe.");
             case "valider-ligne" or "ouvrir-ligne" when ecranV3 == PageRecherche:
@@ -305,9 +305,9 @@ public static class EcranCorrespondances
                 return (null, StatutsCorrespondance.Geste,
                         ecranV3 == Accueil ? "Les tuiles de l'accueil se relisent seules." : "La liste se relit à l'ouverture de l'écran et après chaque geste ; relancer la recherche la relit.");
             case "effacer-criteres" when touche == "F5" && F5EffaceLesCriteres.Contains(ecranV3):
-                return ("F5", StatutsCorrespondance.Identique, "F5 dans un critère efface les critères et la liste, comme avant (bouton Réinitialiser).");
+                return ("F5", StatutsCorrespondance.Identique, "F5 dans un filtre efface les filtres et la liste, comme avant (bouton Réinitialiser).");
             case "effacer-criteres" when construit:
-                return (null, StatutsCorrespondance.Geste, "Vider les champs des critères : la V3 n'a pas de touche pour tout effacer.");
+                return (null, StatutsCorrespondance.Geste, "Vider les filtres : la V3 n'a pas de touche pour tout effacer.");
             case "arreter-chargement" when construit:
                 return ("Échap", StatutsCorrespondance.NouvelleTouche, "Échap ferme l'affaire, et avec elle ce qu'elle chargeait.");
             case "adresse" when ecranV3 == "PROC_FCLIENT":

@@ -57,7 +57,7 @@ describe('EcranCoffreFort', () => {
     expect(puce(/^Deja transmis/).textContent).toBe('Deja transmis 1')
     expect(puce(/^A transmettre/).textContent).toBe('A transmettre 0')
     fireEvent.change(screen.getByLabelText('Aller a un depot…'), { target: { value: 'leroy' } })
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun depot ne repond a ces criteres.')
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun depot ne repond a ces filtres.')
   })
 
   it('un clic sur un depot montre son historique, borne par le nombre de lignes', async () => {

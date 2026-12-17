@@ -245,7 +245,7 @@ export function useRecherche(lues: LignesTenues, texte: string, criteres: Saisie
 
 /** Ce que dit un ecran dont la recherche part aussi dans la base : au pied de la liste, apres la provenance des lignes. */
 export function NoteRecherche({ enBase }: { enBase: boolean }) {
-  return enBase ? <AuPied><p className="rig-eg-note" role="note">La recherche et les critères cherchent aussi dans la base du greffe.</p></AuPied> : null
+  return enBase ? <AuPied><p className="rig-eg-note" role="note">La recherche et les filtres cherchent aussi dans la base du greffe.</p></AuPied> : null
 }
 
 /** La ligne vient-elle de la base (son groupe est branche, et elle porte l'identifiant de son objet) ? */
@@ -1149,20 +1149,36 @@ export function passeCriteres(l: LigneEcranVue, criteres: Saisies): boolean {
   return Object.values(criteres).every((v) => v.trim() === '' || texte.includes(normaliser(v.trim())))
 }
 
-/** Le panneau des criteres de la fiche RIG v2 (aside.rig-criteres, replie par defaut par la liste moderne). */
+/** Le second mot d'un filtre a deux bornes, par le premier : « Date du » et « Date au », « Montant entre » et « Montant et ». */
+const BORNES: Record<string, string> = { du: 'au', entre: 'et', minimum: 'maximum', 'début': 'fin' }
+
+/** Les filtres d'un ecran, deux bornes qui se suivent en une seule ligne. */
+export function enPaires(criteres: readonly string[]): (readonly [string] | readonly [string, string])[] {
+  const lignes: (readonly [string] | readonly [string, string])[] = []
+  for (let i = 0; i < criteres.length; i++) {
+    const c = criteres[i]!, suivant = criteres[i + 1], dernier = c.lastIndexOf(' ')
+    const fin = BORNES[c.slice(dernier + 1)]
+    if (dernier > 0 && fin !== undefined && suivant === `${c.slice(0, dernier)} ${fin}`) { lignes.push([c, suivant]); i++ } else lignes.push([c])
+  }
+  return lignes
+}
+
+/** Le panneau des criteres de la fiche RIG v2 (aside.rig-criteres), que la liste moderne range dans sa barre. */
 export function PanneauCriteres({ d, criteres, changer, effacer, children }: {
   d: DescripteurEcranVue; criteres: Saisies; changer: (critere: string, valeur: string) => void; effacer: () => void
   children?: ReactNode
 }) {
+  const champ = (c: string, montre = c) => (
+    <label key={c} className="rig-saisie-champ">
+      <span className="rig-saisie-champ__libelle">{montre}</span>
+      <input className="rig-saisie-champ__saisie" aria-label={c} value={criteres[c] ?? ''} onChange={(e) => changer(c, e.target.value)} />
+    </label>
+  )
   return (
-    <aside className="rig-criteres" aria-label={`Critères — ${d.titre}`}>
-      <div className="rig-kicker">Critères</div>
-      {d.criteres.map((c) => (
-        <label key={c} className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">{c}</span>
-          <input className="rig-saisie-champ__saisie" aria-label={c} value={criteres[c] ?? ''} onChange={(e) => changer(c, e.target.value)} />
-        </label>
-      ))}
+    <aside className="rig-criteres" aria-label={`Filtres — ${d.titre}`}>
+      <div className="rig-kicker">Filtres</div>
+      {enPaires(d.criteres).map(([c, fin]) => (fin === undefined ? champ(c)
+        : <div key={c} className="rig-criteres__paire">{champ(c)}{champ(fin, fin.slice(fin.lastIndexOf(' ') + 1))}</div>))}
       {children}
       <div className="rig-criteres__actions">
         <button type="button" className="rig-bouton rig-bouton--plat" onClick={effacer}>Effacer</button>

@@ -46,11 +46,10 @@
 //   montant(valeur, { devise, decimales })                  « 1 379,30 € » ; « 50 000 CHF » avec { devise: 'CHF', decimales: 0 }
 //   <VuesListe etiquette="Vues des mesures" />              un second groupe de puces dans la meme liste
 //
-// Le panneau de criteres (aside.rig-criteres, frere de <ListeModerne> dans .rig-proc__corps) est REPLIE par defaut :
-// la barre porte un bouton « Criteres » qui le rouvre (demande du 25/11/2026, conv-2132 : la maquette « Tout reuni »
-// n'a pas de panneau, la liste y prend toute la largeur). Rien a faire dans l'ecran : le cadre trouve son panneau tout
-// seul, montre chaque critere rempli en jeton dans la barre, et offre ses listes et ses bascules a la frappe. Le choix
-// vaut pour la session et tous les ecrans ; oublierRepliCriteres() le remet (tests).
+// Le panneau de filtres (aside.rig-criteres, frere de <ListeModerne> dans .rig-proc__corps) est REPLIE par defaut : le bouton « Filtres »
+// de la barre le range DANS la barre, en colonnes (ColonnesFiltres.tsx, conv-2714) ; un panneau de saisie s'ouvre a gauche, comme avant.
+// Rien a faire dans l'ecran : le cadre trouve son panneau tout seul, montre chaque filtre rempli en jeton dans la barre, et offre ses
+// listes et ses bascules a la frappe. Le choix vaut pour la session et tous les ecrans ; oublierRepliCriteres() le remet (tests).
 
 import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
@@ -58,7 +57,9 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { normaliser } from '../format'
-import { BarreListe, enCoursDEcriture, type FiltreRapide, type Jeton, type Offert } from './BarreListe'
+import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type Jeton, type Offert } from './BarreListe'
+import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
+import { criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
 
 export { normaliser }
 
@@ -113,18 +114,18 @@ export interface Facette {
   discrete?: boolean | undefined
   /** Pose, il ne devient pas un jeton : une vue sans « Toutes » (des onglets), ou dont les criteres sont deja ceux du panneau. */
   sansJeton?: boolean | undefined
-}
-
-/** Un critere rempli dans le panneau de l'ecran. */
-interface CritereRempli {
-  cle: string; libelle: string; retirer: () => void
-  /** Une saisie de l'action d'une File (data-saisies-action), dans le meme panneau : comptee au bouton, elle ne filtre rien, donc pas de jeton. */
-  action: boolean
+  /** Le titre de sa colonne dans les filtres ouverts (« État », « Année ») ; absent, il reste une puce sous la barre. */
+  colonne?: string | undefined
 }
 
 /** Ce que la barre sait du panneau de criteres de son ecran ; null = l'ecran n'en a pas. */
 interface PanneauCriteres {
+  element: HTMLElement
   replie: boolean
+  /** Ouvert dans la barre, en colonnes ; faux pour un panneau de saisie, qui s'ouvre a gauche. */
+  enColonnes: boolean
+  /** Un panneau de saisie (encaisser, facturer) : son bouton dit « Saisie », il ne filtre rien. */
+  formulaire: boolean
   /** Les criteres remplis : un filtre cache par le repli ne doit pas passer inapercu. */
   remplis: CritereRempli[]
   /** Les choix du panneau qui se posent a la frappe : les valeurs de ses listes, ses bascules. */
@@ -171,91 +172,16 @@ function SousLaBarre({ children }: { children: ReactNode }) {
   return fente ? createPortal(children, fente) : children
 }
 
-// ---- Les champs du panneau de criteres, lus sur l'ecran : une trentaine de panneaux ecrits a la main, aucun ne declare ses criteres.
-type ChampCritere = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
-const texteDe = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim()
-const aBascule = (c: ChampCritere): boolean => c instanceof HTMLButtonElement || c.type === 'checkbox' || c.type === 'radio'
-
-// La valeur de depart d'un champ du panneau : vide pour une saisie de texte ou de date (« ex. 55339 » n'est qu'une
-// indication), la valeur affichee au premier regard pour le reste (« Nombre maxi 50 », « Toutes », une bascule).
-const departs = new WeakMap<Element, string>()
-function etatChamp(champ: ChampCritere): string {
-  if (champ instanceof HTMLButtonElement) return String(champ.classList.contains('rig-bascule--actif'))
-  return aBascule(champ) ? String((champ as HTMLInputElement).checked) : champ.value
-}
-function champsDuPanneau(panneau: HTMLElement): ChampCritere[] {
-  const champs = [...panneau.querySelectorAll<ChampCritere>('input, select, textarea, button.rig-bascule')]
-  for (const champ of champs) {
-    if (departs.has(champ)) continue
-    const texte = champ instanceof HTMLTextAreaElement
-      || (champ instanceof HTMLInputElement && ['text', 'search', 'date', 'email', 'tel', ''].includes(champ.type))
-    departs.set(champ, texte ? '' : etatChamp(champ))
-  }
-  return champs
-}
-function libelleChamp(champ: ChampCritere): string {
-  if (champ instanceof HTMLButtonElement) return texteDe(champ)
-  const etiquette = champ.closest('label')
-  return champ.getAttribute('aria-label') ?? texteDe(etiquette?.querySelector('.rig-saisie-champ__libelle') ?? etiquette)
-}
-function valeurLisible(champ: ChampCritere): string {
-  if (champ instanceof HTMLSelectElement) return texteDe(champ.selectedOptions[0]) || champ.value
-  const jour = champ.type === 'date' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(champ.value) : null
-  return jour ? `${jour[3]}/${jour[2]}/${jour[1]}` : champ.value.trim()
-}
-/** Ecrit dans un champ comme l'agent : React recoit la saisie. Puis relance la recherche d'un ecran qui ne cherche qu'a la demande. */
-function ecrireChamp(panneau: HTMLElement, champ: ChampCritere, valeur: string) {
-  if (aBascule(champ)) champ.click()
-  else {
-    const type = champ instanceof HTMLSelectElement ? HTMLSelectElement : champ instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement
-    Object.getOwnPropertyDescriptor(type.prototype, 'value')!.set!.call(champ, valeur)
-    champ.dispatchEvent(new Event(champ instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
-  }
-  const relance = [...panneau.querySelectorAll<HTMLButtonElement>('button.rig-bouton--fort')].find((b) => /^(rechercher|actualiser)$/i.test(texteDe(b)))
-  if (relance) setTimeout(() => relance.click(), 0)
-}
-function criteresRemplis(panneau: HTMLElement): CritereRempli[] {
-  return champsDuPanneau(panneau).flatMap((champ, i) => {
-    if (etatChamp(champ) === departs.get(champ)) return []
-    // Un bouton radio eteint n'est pas un critere : celui qui l'a remplace l'est.
-    const radio = champ.type === 'radio'
-    if (radio && !(champ as HTMLInputElement).checked) return []
-    // Une liste que l'ecran vient de remplir peut se vider : rien de choisi, pas de critere.
-    if (!aBascule(champ) && valeurLisible(champ) === '') return []
-    const nom = libelleChamp(champ)
-    const libelle = !aBascule(champ) ? `${nom} : ${valeurLisible(champ)}` : etatChamp(champ) === 'true' ? nom : `${nom} : non`
-    const retirer = () => {
-      // Relu au clic : un ecran redessine peut avoir remplace l'element.
-      const champs = champsDuPanneau(panneau)
-      const ici = champs[i]
-      const deDepart = radio && ici ? champs.find((c) => c.type === 'radio' && c.name === ici.name && departs.get(c) === 'true') : ici
-      if (deDepart) ecrireChamp(panneau, deDepart, departs.get(deDepart) ?? '')
-    }
-    return [{ cle: String(i), libelle, retirer, action: champ.closest('[data-saisies-action]') !== null }]
-  })
-}
-function criteresOfferts(panneau: HTMLElement): Offert[] {
-  return champsDuPanneau(panneau).flatMap((champ, i): Offert[] => {
-    if (champ.closest('[data-saisies-action]')) return []
-    if (aBascule(champ)) {
-      return etatChamp(champ) === 'true' || libelleChamp(champ) === '' ? []
-        : [{ cle: `panneau-${i}`, libelle: libelleChamp(champ), poser: () => ecrireChamp(panneau, champ, '') }]
-    }
-    if (!(champ instanceof HTMLSelectElement)) return []
-    return [...champ.options].filter((o) => o.value !== champ.value && o.value !== departs.get(champ) && texteDe(o) !== '')
-      .map((o) => ({ cle: `panneau-${i}-${o.value}`, libelle: texteDe(o), poser: () => ecrireChamp(panneau, champ, o.value) }))
-  })
-}
-
 /**
  * Le cadre d'une liste moderne : la colonne des resultats (.rig-lm), a cote du panneau de criteres. C'est aussi le composant
  * qui donne son nom au fichier (regle de web/src : registre iles.ts).
- * Il trouve le panneau de criteres de son ecran (son frere aside.rig-criteres) et le replie : la feuille
- * (rig-listes.css) le cache et donne alors toute la largeur a la liste ; le bouton de la barre le rouvre.
+ * Il trouve le panneau de filtres de son ecran (son frere aside.rig-criteres) et le replie : la feuille (rig-listes.css) le cache ; le
+ * bouton de la barre l'y range en colonnes, la liste garde toute la largeur (un panneau de saisie s'ouvre a gauche, il n'est pas un filtre).
  */
 export function ListeModerne({ etiquette, children }: { etiquette?: string | undefined; children?: ReactNode }) {
   const cadre = useRef<HTMLElement>(null)
   const [panneau, setPanneau] = useState<HTMLElement | null>(null)
+  const [formulaire, setFormulaire] = useState(false)
   const [remplis, setRemplis] = useState<CritereRempli[]>([])
   const replie = useCriteresReplies()
   const relire = useCallback((p: HTMLElement | null) => {
@@ -266,6 +192,7 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   useLayoutEffect(() => {
     const trouve = cadre.current?.parentElement?.querySelector<HTMLElement>(':scope > .rig-criteres') ?? null
     if (trouve !== panneau) setPanneau(trouve)
+    setFormulaire(trouve !== null && estFormulaire(trouve))
     relire(trouve)
   })
   // Et a chaque frappe dans le panneau, meme d'un champ que l'ecran ne suit pas.
@@ -280,7 +207,7 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
     }
   }, [panneau, relire])
   const etat: PanneauCriteres | null = panneau
-    && { replie, remplis, offerts: () => criteresOfferts(panneau), basculer: () => changerRepliCriteres(!replie) }
+    && { element: panneau, replie, enColonnes: !replie && !formulaire, formulaire, remplis, offerts: () => criteresOfferts(panneau), basculer: () => changerRepliCriteres(!replie) }
 
   const [suggestions, poserSuggestions] = useState<HTMLElement | null>(null)
   const [pied, poserPied] = useState<HTMLElement | null>(null)
@@ -291,7 +218,7 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   const partage = useMemo<PartageListe>(() => ({ suggestions, poserSuggestions, pied, poserPied, filtres, signaler }),
                                         [suggestions, pied, filtres, signaler, tour])
   return (
-    <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}`}
+    <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}${etat?.enColonnes ? ' rig-lm--filtres' : ''}`}
              aria-label={etiquette}>
       <ContexteListe.Provider value={partage}>
         <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
@@ -399,7 +326,9 @@ export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, face
     ...remplis.map((c) => ({ ...c, cle: `panneau-${c.cle}` })),
     ...toutes.filter((f) => f.actif && !f.sansJeton && !dejaDit(f)).map((f) => ({ cle: f.cle, libelle: f.libelle, retirer: f.basculer })),
   ]
-  const puces = facettes.filter((f) => !f.discrete)
+  // Ouverts, les filtres des lignes ont leur colonne dans la barre : pas de seconde puce dessous.
+  const enColonne = new Set(panneau?.enColonnes ? [...facettesEnColonnes(toutes, panneau.element).values()].flat().map((f) => f.cle) : [])
+  const puces = facettes.filter((f) => !f.discrete && !enColonne.has(f.cle))
   // Lus seulement quand l'agent ecrit : le panneau d'un ecran peut porter des listes de plusieurs centaines de valeurs.
   const offerts: Offert[] = cherche === '' ? [] : [
     // Une vue remplace tous les criteres, la carte du meme nom s'y ajoute : la carte d'abord.
@@ -410,18 +339,25 @@ export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, face
   const ecrit = enCoursDEcriture(cherche, offerts)?.offert.cle
   return (
     <>
-      <BarreListe titre={titre} titreMontre={titreMontre} synthese={synthese} detail={detail} filtre={filtre} jetons={jetons} offerts={offerts}>
+      <BarreListe titre={titre} titreMontre={titreMontre} synthese={synthese} detail={detail} filtre={filtre} jetons={jetons} offerts={offerts}
+                  montrerTout={panneau?.replie ? panneau.basculer : undefined}>
         {panneau && (
           <button type="button" className={`rig-lm-outil rig-lm-criteres${panneau.replie ? '' : ' rig-lm-criteres--ouvert'}`}
-                  aria-expanded={!panneau.replie} onClick={panneau.basculer}
-                  title={panneau.replie ? 'Afficher les critères de recherche' : 'Replier les critères : la liste prend toute la largeur'}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M6 2.5v11" /></svg>
-            Critères
+                  aria-expanded={!panneau.replie} title={`${panneau.replie ? 'Afficher' : 'Replier'} ${panneau.formulaire ? 'la saisie' : 'les filtres'}`}
+                  onClick={(e) => {
+                    panneau.basculer()
+                    // Ouverts au clavier, la frappe continue dans le premier filtre.
+                    if (panneau.replie && e.detail === 0) setTimeout(() => panneau.element.querySelector<HTMLElement>('input, select, button')?.focus(), 0)
+                  }}>
+            {panneau.formulaire ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9.5 4v16" /></svg> : Filtrer}
+            {panneau.formulaire ? 'Saisie' : 'Filtres'}
             {panneau.remplis.length > 0 && <span className="rig-lm-criteres__compte">{panneau.remplis.length}</span>}
           </button>
         )}
         {mode}
       </BarreListe>
+      {panneau?.enColonnes && <ColonnesFiltres panneau={panneau.element} facettes={toutes}
+                                                  poses={panneau.remplis.length > 0 || toutes.some((f) => f.actif && enColonne.has(f.cle))} replier={panneau.basculer} />}
       <div className="rig-lm-suggestions" ref={liste?.poserSuggestions}>
         {puces.length > 0 && (
           <div className="rig-lm-vues" role="group" aria-label="Filtres proposés">
@@ -481,6 +417,8 @@ export interface CarteChiffree {
   choisir?: (() => void) | undefined
   /** Infobulle : ce que fait le clic. */
   indication?: string | undefined
+  /** Le titre de la colonne ou cette carte se range quand les filtres sont ouverts : voir Facette.colonne. */
+  colonne?: string | undefined
 }
 
 /** Combien de parts une carte montre : les plus fournies, dans leur ordre ; les autres et les vides se posent en les ecrivant. */
@@ -494,10 +432,10 @@ function partsMontrees(parts: readonly SegmentCarte[]): SegmentCarte[] {
 /** Les filtres d'une carte : le sien, et celui de chacune de ses parts. */
 function filtresDeCarte(c: CarteChiffree): Facette[] {
   const sien: Facette[] = c.choisir && c.actif !== undefined
-    ? [{ cle: c.cle, libelle: c.titre, compte: typeof c.valeur === 'number' ? c.valeur : undefined, teinte: c.teinte, actif: c.actif, basculer: c.choisir }]
+    ? [{ cle: c.cle, libelle: c.titre, compte: typeof c.valeur === 'number' ? c.valeur : undefined, teinte: c.teinte, actif: c.actif, basculer: c.choisir, colonne: c.colonne }]
     : []
   return [...sien, ...(c.segments ?? []).flatMap((p): Facette[] => (p.choisir
-    ? [{ cle: `${c.cle}-${p.cle}`, libelle: p.libelle, compte: p.valeur, teinte: p.teinte, actif: p.actif === true, basculer: p.choisir }] : []))]
+    ? [{ cle: `${c.cle}-${p.cle}`, libelle: p.libelle, compte: p.valeur, teinte: p.teinte, actif: p.actif === true, basculer: p.choisir, colonne: c.titre }] : []))]
 }
 
 /**
@@ -509,11 +447,14 @@ function filtresDeCarte(c: CarteChiffree): Facette[] {
 export function CartesChiffrees({ cartes }: { cartes: CarteChiffree[] }) {
   useFiltresDeLaBarre(cartes.flatMap(filtresDeCarte))
   const filtres = [...(useContext(ContexteListe)?.filtres.values() ?? [])].flat()
+  // Filtres ouverts : une part ou une carte qui a sa colonne dans la barre ne se redit pas dessous.
+  const ouverts = useContext(ContexteCriteres)?.enColonnes === true
+  const enColonne = (c: CarteChiffree) => ouverts && (c.colonne !== undefined || (c.actif === undefined && (c.segments ?? []).some((p) => p.choisir)))
   const enVue = (titre: string) => filtres.some((f) => f.cle.startsWith('vue-') && normaliser(f.libelle) === normaliser(titre))
   return (
     <SousLaBarre>
       <div className="rig-lm-cartes">
-        {cartes.filter((c) => c.choisir === undefined || c.actif === undefined || !enVue(c.titre)).map((c) => {
+        {cartes.filter((c) => !enColonne(c) && (c.choisir === undefined || c.actif === undefined || !enVue(c.titre))).map((c) => {
           const agir = c.choisir
           const parts = partsMontrees(c.segments ?? []).filter((p) => p.choisir === undefined || !/^\d*$/.test(p.texte ?? '') || !enVue(p.libelle))
           const surTotal = typeof c.valeur === 'number' && (parts.length > 0 || /^sur /.test(c.complement ?? ''))

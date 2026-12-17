@@ -85,7 +85,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return {
       cle: code, titre: libelle, valeur: nombre, complement: `sur ${comptees.length}`,
       teinte,
-      actif: etatChoisi === code, choisir: () => poserEtatChoisi(etatChoisi === code ? null : code),
+      actif: etatChoisi === code, choisir: () => poserEtatChoisi(etatChoisi === code ? null : code), colonne: 'État',
       indication: etatChoisi === code ? 'Retirer ce filtre' : `Ne montrer que « ${libelle} »`,
     }
   }
@@ -125,7 +125,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
       const parLigne = erreursDeLignes(resultats)
       const parChamp = Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))
       rouges.poser(Object.assign({}, parLigne, parChamp))
-      // Les saisies de l'action vivent dans le panneau « Criteres », replie pour la session : un champ rouge l'ouvre (une ligne rouge, non).
+      // Les saisies de l'action vivent dans le panneau « Filtres », replie pour la session : un champ rouge l'ouvre (une ligne rouge, non).
       if (Object.keys(parChamp).length > 0) rouvrirCriteres()
       // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
       // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.

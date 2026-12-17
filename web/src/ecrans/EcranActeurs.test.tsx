@@ -72,7 +72,7 @@ describe('EcranActeurs', () => {
     expect(compte(container)).toBe('2 acteurs')
     fireEvent.change(champ, { target: { value: '2e' } })
     fireEvent.keyDown(champ, { key: 'Tab' })
-    expect([...container.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)).toEqual(['Chambre : 2e', 'Mandataire'])
+    expect([...container.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)).toEqual(['Mandataire', 'Chambre : 2e'])
     expect(lignes(container)).toHaveLength(1)
   })
 

@@ -544,7 +544,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres d'examen</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres d'examen</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Chambre</span>
@@ -762,7 +762,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               ))}
               {ongletEnrolementsEnBase && instancesAffichees.length === 0 && (
                 <tr><td colSpan={NbColonnesEnrolement + (convocations ? 1 : 0)} className="rig-table__vide">
-                  {lignesEnrol.length > 0 ? 'Aucune instance ne repond a ce critere.'
+                  {lignesEnrol.length > 0 ? 'Aucune instance ne repond a ce filtre.'
                                           : enrolements?.message ?? 'Aucune instance de clôture enrôlée.'}
                 </td></tr>
               )}
@@ -828,7 +828,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 )
               })}
               {!ongletEnrolementsEnBase && trouvees.length === 0 && (
-                <tr><td colSpan={nbColonnes} className="rig-table__vide">Aucune affaire ne repond a ces criteres.</td></tr>
+                <tr><td colSpan={nbColonnes} className="rig-table__vide">Aucune affaire ne repond a ces filtres.</td></tr>
               )}
             </tbody>
           </table>

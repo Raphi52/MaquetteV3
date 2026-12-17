@@ -13,7 +13,7 @@ function vue(partiel: Partial<VueEcranAide> = {}): VueEcranAide {
     gestes: [
       { titre: 'Trouver un écran : le menu des opérations', touche: null, comment: 'À gauche, vos opérations.' },
       { titre: 'Rechercher partout', touche: 'Ctrl K', comment: 'De n\'importe quel écran.' },
-      { titre: 'Lancer une recherche', touche: 'Entrée, F5 ou F7', comment: 'Dans un critère.' },
+      { titre: 'Lancer une recherche', touche: 'Entrée, F5 ou F7', comment: 'Dans un filtre.' },
       { titre: 'Ouvrir une pièce dans sa propre fenêtre', touche: null, comment: '« Détacher ».' },
       { titre: 'Signaler un défaut', touche: 'Ctrl Maj D', comment: 'Ou le bouton de l\'accueil.' },
     ],

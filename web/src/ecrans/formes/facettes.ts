@@ -14,6 +14,13 @@ import { etatDe, teinteEtat, teinteGroupe, useRecherche, type LignesTenues, type
 
 type Genre = 'etat' | 'groupe' | 'annee' | 'nature'
 
+/** Le titre d'une colonne de groupes : le mot que tous portent (« Avec relance », « Sans relance » : Relance), sinon « Groupe ». */
+export function titreDesGroupes(groupes: readonly string[]): string {
+  const mots = groupes.map((g) => g.split(/[^\p{L}]+/u).filter((m) => m.length > 3))
+  const commun = mots[0]?.find((m) => mots.every((l) => l.some((x) => normaliser(x) === normaliser(m))))
+  return commun ? commun.charAt(0).toUpperCase() + commun.slice(1) : 'Groupe'
+}
+
 /** Combien de puces un genre montre ; les autres valeurs se posent en les ecrivant. */
 const MONTREES: Record<Genre, number> = { etat: 6, groupe: 4, annee: 4, nature: 3 }
 
@@ -87,8 +94,9 @@ export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenue
   const genre = (nom: Genre, offertes: Facette[], utile = (f: Facette) => f.compte! > 0): Facette[] => {
     const utiles = new Set(offertes.filter((f) => f.actif || utile(f)))
     const separe = utiles.size > (nom === 'nature' ? 0 : 1) || [...utiles].some((f) => f.actif)
+    const colonne = nom === 'etat' ? 'État' : nom === 'annee' ? 'Année' : nom === 'nature' ? 'Nature' : titreDesGroupes(d.groupes)
     let place = MONTREES[nom]
-    return offertes.map((f) => ({ ...f, discrete: !f.actif && !(separe && utiles.has(f) && place-- > 0) }))
+    return offertes.map((f) => ({ ...f, colonne: separe && utiles.has(f) ? colonne : undefined, discrete: !f.actif && !(separe && utiles.has(f) && place-- > 0) }))
   }
   const facettes = [
     ...(etats ? genre('etat', d.etats.map((e) => facette('etat', e.code, enMinuscule(e.libelle), { teinte: teinteEtat(e) }))) : []),

@@ -110,7 +110,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["Expertises", "Autres mesures"],
             Sections =
             [
-                Marche("Critères", "Les mesures ouvertes avant l'arrêté (aujourd'hui par défaut), en cours par défaut, d'expertise par défaut ; le " +
+                Marche("Filtres", "Les mesures ouvertes avant l'arrêté (aujourd'hui par défaut), en cours par défaut, d'expertise par défaut ; le " +
                     "numéro d'expertise, la liste des instances, l'année (les 4 premiers caractères du numéro), les seules non soldées, ou un solde " +
                     "inférieur au seuil.", true, "N° d'expertise", "N° d'instance", "Année", "État", "Type", "Arrêté au", "Non soldées", "Seuil"),
                 Marche("Approvisionner", "Une consignation initiale (RCI) ou complémentaire (RCC) reçue d'une partie de l'instance : le montant " +
@@ -202,8 +202,8 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["Demandes de consignation", "Taxations, ordres et demandes d'acompte", "Écritures du compte"],
             Sections =
             [
-                Marche("Critères", "Le numéro d'expertise (complété comme dans RIG v2 : « 01E26011 » -> 2001E26011 ; plusieurs, séparés par « ; ») ou " +
-                    "d'instance : toutes les écritures de ces comptes, dans l'ordre du compte. RIG v2 ouvre la gestion d'UN compte : sans critère, " +
+                Marche("Filtres", "Le numéro d'expertise (complété comme dans RIG v2 : « 01E26011 » -> 2001E26011 ; plusieurs, séparés par « ; ») ou " +
+                    "d'instance : toutes les écritures de ces comptes, dans l'ordre du compte. RIG v2 ouvre la gestion d'UN compte : sans filtre, " +
                     "aucune ligne.", true, "N° d'expertise", "N° d'instance"),
                 Marche("Réceptionner la consignation", "Sur une ou deux demandes de consignation du même type et non acquittées : la consignation " +
                     "initiale (RCI) ou complémentaire (RCC) reçue, liée aux demandes ; la partie de la demande, le montant qui leur manque, la date du " +
@@ -259,7 +259,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["Crédits", "Débits"],
             Sections =
             [
-                Marche("Critères", "La banque d'expertise (la banque par défaut à l'ouverture), les écritures non pointées par défaut, pointées ou " +
+                Marche("Filtres", "La banque d'expertise (la banque par défaut à l'ouverture), les écritures non pointées par défaut, pointées ou " +
                     "toutes ; les soldes comptable et bancaire de la banque s'affichent au-dessus de la liste.", true, "Banque", "Écritures"),
                 Marche("Pointage", "Les écritures cochées prennent la référence et la date de pointage (« Référence de pointage absente. » sans " +
                     "référence) ; « Dépointer » les efface.", false, "Référence de pointage", "Date de pointage"),
@@ -299,7 +299,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["Comptes", "Écritures"],
             Sections =
             [
-                Marche("Critères", "Du 1er janvier au jour par défaut (la fin ne précède pas le début : « La date de fin ne peut pas être inférieure à " +
+                Marche("Filtres", "Du 1er janvier au jour par défaut (la fin ne précède pas le début : « La date de fin ne peut pas être inférieure à " +
                     "la date de début. ») ; toutes les banques ou le code d'une banque d'expertise ; les expertises par défaut.", true,
                     "Période", "Banque", "Type"),
                 Marche("Édition", "La balance des comptes (solde précédent, débit et crédit de la période ; les seules non soldées, ou non soldées et " +
@@ -426,7 +426,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["BODACC A", "BODACC B", "BODACC C", "BODACC P", "Autres annonces"],
             Sections =
             [
-                Marche("Critères", "Les factures à payer (par défaut), payées (par date de facture ou de paiement) ou les annonces non facturées, sur " +
+                Marche("Filtres", "Les factures à payer (par défaut), payées (par date de facture ou de paiement) ou les annonces non facturées, sur " +
                     "la période (les six derniers mois par défaut). Une ligne par facture (ou par jour d'envoi des non facturées) et type d'annonce.",
                     true, "Factures", "Du", "Au", "Date des payées"),
                 Marche("Paiement", "Les factures à payer cochées prennent la date de paiement et le numéro de chèque : un paiement par facture, à " +
@@ -470,7 +470,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["Gratuites", "Payantes"],
             Sections =
             [
-                Marche("Critères", "Le trimestre et l'année (le trimestre en cours par défaut) ; les prix de l'année sont proposés comme RIG v2 et se " +
+                Marche("Filtres", "Le trimestre et l'année (le trimestre en cours par défaut) ; les prix de l'année sont proposés comme RIG v2 et se " +
                     "corrigent.", true, "Trimestre", "Année"),
                 Marche("Prix", "Les prix unitaires des annonces A, B, C et A des procédures collectives, la taxe des rectificatifs et le prix des " +
                     "annonces gratuites. Le relevé (Expresso_ReleveBodacc2.rpt) est posé dans la file des éditions.", false,
@@ -557,7 +557,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = ["Encaissements", "Ventes"],
             Sections =
             [
-                Marche("Critères", "La période (la fin après le début : « La date de fin doit être supérieure à la date de début ») et l'une des six " +
+                Marche("Filtres", "La période (la fin après le début : « La date de fin doit être supérieure à la date de début ») et l'une des six " +
                     "statistiques ; les évolutions se donnent par jour sur moins de trois mois, par mois au-delà, avec l'année précédente ; les " +
                     "ventes par catégorie peuvent exclure les clients internes.", true, "Période", "Statistique", "Exclure les clients internes"),
                 Marche("Édition", "La statistique de la période, posée dans la file des éditions (Expresso_Stat_*.rpt).", false),
@@ -596,7 +596,7 @@ public sealed class DomaineExpressoExpertises : IDomaineEcrans
             Groupes = StatistiquesInternes,
             Sections =
             [
-                Marche("Critères", "La période (aujourd'hui par défaut ; « La date de début ne peut pas être supérieure à la date de fin »), l'une des " +
+                Marche("Filtres", "La période (aujourd'hui par défaut ; « La date de début ne peut pas être supérieure à la date de fin »), l'une des " +
                     "quatre statistiques de RIG v2 et, pour les ouvertures par activité, le niveau NAF (1 à 4).", true, "Période", "Statistique", "Niveau"),
                 Marche("Édition", "La statistique de la période, posée dans la file des éditions (Expresso_StatInternes.rpt, Expresso_StatInternesJCOP.rpt, " +
                     "Expresso_StatWeb.rpt ; les ouvertures par activité en deux états, par salariés puis par chiffre d'affaires).", false),

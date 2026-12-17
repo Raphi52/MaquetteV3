@@ -154,7 +154,7 @@ describe('EcranCloture', () => {
     fireEvent.change(champ, { target: { value: '2024/00318' } })
     expect(numerosPc(container)).toEqual(['PC-2024-0118'])
     fireEvent.change(champ, { target: { value: 'zzz' } })
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune affaire ne repond a ces criteres.')
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune affaire ne repond a ces filtres.')
     // « Effacer » le vide comme les autres criteres, et la vue « Toutes » revient.
     fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
     expect(champ.value).toBe('')
@@ -181,7 +181,7 @@ describe('EcranCloture ouvert depuis une affaire', () => {
 
   it('une affaire sans procedure le dit ; sans affaire, les cinq', async () => {
     const avec = await rendre(contexteDossier())
-    expect(screen.getByText('Aucune affaire ne repond a ces criteres.')).toBeTruthy()
+    expect(screen.getByText('Aucune affaire ne repond a ces filtres.')).toBeTruthy()
     avec.unmount()
     retirerFauxPont()
 
@@ -247,7 +247,7 @@ describe('EcranCloture branche sur la base', () => {
     render(<EcranCloture ouvrirDossier={vi.fn()} />)
     await screen.findByText(/La base du greffe 3801 ne répond pas/)
     expect(screen.queryByText('SARL BOULANGERIE DUVAL')).toBeNull()
-    expect(screen.getByText('Aucune affaire ne repond a ces criteres.')).toBeTruthy()
+    expect(screen.getByText('Aucune affaire ne repond a ces filtres.')).toBeTruthy()
   })
 
   it('sans serveur : les affaires d exemple sont marquees « exemple »', async () => {

@@ -497,7 +497,7 @@ try
     // Ou F5 efface les criteres, la fiche ne dit nulle part que F5 y lance la recherche.
     var f5DitLancer = fiche.Where(l => l.EcranV3 is { } e && EcranCorrespondances.F5EffaceLesCriteres.Contains(e)
                                        && Regex.IsMatch(l.Explication, @"F5[^;.]*la lancent|F5 ou F7")).ToList();
-    Exiger(f5DitLancer.Count == 0 && fiche.Any(l => l.EcranV3 == "PROC_REQUI" && l.AncienneTouche == "Entrée" && l.Explication.Contains("F5 y efface les critères")),
+    Exiger(f5DitLancer.Count == 0 && fiche.Any(l => l.EcranV3 == "PROC_REQUI" && l.AncienneTouche == "Entrée" && l.Explication.Contains("F5 y efface les filtres")),
         $"SOC-027 CA02 : sur Requisitions, la fiche dit que F5 efface les criteres, jamais qu'il lance la recherche ({string.Join(" | ", f5DitLancer.Select(l => $"{l.Numero} {l.AncienneTouche}"))})");
     var rechargeDite = fiche.Where(l => l.Explication.Contains("recharge", StringComparison.OrdinalIgnoreCase)).ToList();
     var f5f7NonIdentiques = fiche.Where(l => l.AncienneTouche is "F5" or "F7" && l.EcranV3 is { } e && EcranCorrespondances.EntreeLanceLaRecherche.Contains(e)
@@ -510,7 +510,7 @@ try
     var clavier = File.ReadAllText(Path.Combine(racine, "web", "src", "plan", "clavier.ts"));
     Exiger(application.Contains("e.key.toLowerCase() !== 'k'") && clavier.Contains("e.key !== 'Escape'") && aiguillage.Contains("case 'PROC_TOUCHES':"),
         "SOC-027 CA04 : les touches communes annoncees existent (Ctrl K : la palette ; Echap : la fermeture ; « ? » : l'ecran de la fiche)");
-    var ecartsCritere = fiche.Count(l => l.Explication.Contains("n'a pas de critère de recherche"));
+    var ecartsCritere = fiche.Count(l => l.Explication.Contains("n'a pas de filtre de recherche"));
     if (ecartsCritere > 0)
         Reste($"SOC-027 CA04 : {ecartsCritere} touche(s) de recherche de la V2 visent un ecran construit sans critere de recherche (ecart a valider).");
 

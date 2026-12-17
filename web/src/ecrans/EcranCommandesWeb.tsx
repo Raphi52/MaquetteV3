@@ -52,7 +52,7 @@
 // (SessionCommandesWeb) ; cet ecran affiche la vue et remonte chaque geste.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { BarreListe, type Jeton, type Offert } from '../composants/BarreListe'
+import { BarreListe, Filtrer, type Jeton, type Offert } from '../composants/BarreListe'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler } from '../pont'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
@@ -904,7 +904,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   }
 
   // Les criteres de la barre : la famille choisie sous les tuiles, et ceux de la recherche detaillee. Ils s'y retirent d'un clic ; une
-  // famille s'y pose aussi en l'ecrivant. La periode, jamais vide, reste dans « Critères », qui dit quand la recherche est affinee.
+  // famille s'y pose aussi en l'ecrivant. La periode, jamais vide, reste dans « Filtres », qui dit quand la recherche est affinee.
   const vider = (cle: string, nom: string, valeur: string, champ: string): Jeton[] => (valeur.trim() === '' ? []
     : [{ cle, libelle: `${nom} : ${valeur.trim()}`, retirer: () => { geste('Texte', { champ, valeur: '' }); rechercher() } }])
   const jetons: Jeton[] = [
@@ -925,12 +925,61 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   // Le rail n'existe qu'a cote d'une commande ouverte : sans elle, la liste EST l'ecran.
   const enRail = listeRepliee && vue.panneau !== null
 
+  // Les filtres, dans la barre sous le champ (conv-2714) ; la periode n'est jamais vide.
+  const filtres = (
+    <section className="rig-tcw__recherche" onKeyDown={surToucheRecherche}>
+      <div className="rig-tcw__criteres">
+        <label className="rig-saisie-champ rig-tcw__champ">
+          <span className="rig-saisie-champ__libelle">Type</span>
+          <select className="rig-saisie-champ__saisie" value={r.famille} onChange={(e) => geste('Famille', e.currentTarget.value)}>
+            <option value="">Toutes</option>
+            {r.familles.map((f) => <option key={f.valeur} value={f.valeur}>{f.libelle}</option>)}
+          </select>
+        </label>
+
+        <div className="rig-saisie-champ rig-tcw__champ">
+          <span className="rig-saisie-champ__libelle">Période du</span>
+          <div className="rig-tcw__periode">
+            <Saisie type="date" className="rig-saisie-champ__saisie" aria-label="Période du" quand="change"
+                    valeur={r.du} changer={(v) => geste('Du', v)} />
+            <span className="rig-tcw__discret">au</span>
+            <Saisie type="date" className="rig-saisie-champ__saisie" aria-label="au" quand="change"
+                    valeur={r.au} changer={(v) => geste('Au', v)} />
+          </div>
+        </div>
+
+        <label className="rig-saisie-champ rig-tcw__champ rig-tcw__champ--court">
+          <span className="rig-saisie-champ__libelle">SIREN</span>
+          <Saisie className="rig-saisie-champ__saisie" placeholder="123456789" valeur={r.siren} changer={texte('SirenCherche')} />
+        </label>
+
+        <label className="rig-saisie-champ rig-tcw__champ rig-tcw__champ--court">
+          <span className="rig-saisie-champ__libelle">N° commande</span>
+          <Saisie className="rig-saisie-champ__saisie" placeholder="IG-12345" valeur={r.reference} changer={texte('ReferenceCherchee')} />
+        </label>
+
+        <button className={`rig-bascule ${r.enAttenteEnvoi ? 'rig-bascule--actif' : ''} rig-tcw__bascule-recherche`}
+                onClick={() => geste('Basculer', 'EnAttenteEnvoi')}>
+          <span className="rig-bascule__temoin"></span><span>Validées en attente d'envoi</span>
+        </button>
+
+        <button className="rig-bouton rig-bouton--fort" onClick={rechercher}>Rechercher</button>
+      </div>
+
+      <div className="rig-tcw__date">
+        <span className="rig-tcw__libelle-fiche">Date de travail</span>
+        <b className="rig-tcw__date-valeur">{r.dateTravail}</b>
+      </div>
+    </section>
+  )
+
   return (
     <div className="rig-tcw">
-      {/* La barre des listes : chaque frappe filtre tuiles et liste. « Critères » ouvre la recherche detaillee (type, periode…).
+      {/* La barre des listes : chaque frappe filtre tuiles et liste. « Filtres » ouvre la recherche detaillee (type, periode…).
           L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
           Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs). */}
-      <BarreListe titre="Commandes web" jetons={jetons} offerts={offerts}
+      <BarreListe titre="Commandes web" jetons={jetons} offerts={offerts} dessous={vue.rechercheOuverte ? filtres : undefined}
+                  montrerTout={vue.rechercheOuverte ? undefined : () => geste('Basculer', 'RechercheOuverte')}
                   filtre={{
                     valeur: rapide, changer: (texte) => { poserRapide(texte); geste('FiltrerRapide', texte) }, indication: 'Rechercher une commande, un SIREN, un n° IG-…',
                     infobulle: 'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
@@ -938,57 +987,10 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
                   }}>
         <button type="button" title={vue.resumeCriteres} aria-expanded={vue.rechercheOuverte} onClick={() => geste('Basculer', 'RechercheOuverte')}
                 className={`rig-lm-outil rig-lm-criteres${vue.rechercheOuverte || vue.rechercheAffinee ? ' rig-lm-criteres--ouvert' : ''}`}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-          Critères
+          {Filtrer}
+          Filtres
         </button>
       </BarreListe>
-
-      {vue.rechercheOuverte && (
-        <section className="rig-tcw__recherche" onKeyDown={surToucheRecherche}>
-          <div className="rig-tcw__criteres">
-            <label className="rig-saisie-champ rig-tcw__champ">
-              <span className="rig-saisie-champ__libelle">Type</span>
-              <select className="rig-saisie-champ__saisie" value={r.famille} onChange={(e) => geste('Famille', e.currentTarget.value)}>
-                <option value="">Toutes</option>
-                {r.familles.map((f) => <option key={f.valeur} value={f.valeur}>{f.libelle}</option>)}
-              </select>
-            </label>
-
-            <div className="rig-saisie-champ rig-tcw__champ">
-              <span className="rig-saisie-champ__libelle">Période du</span>
-              <div className="rig-tcw__periode">
-                <Saisie type="date" className="rig-saisie-champ__saisie" aria-label="Période du" quand="change"
-                        valeur={r.du} changer={(v) => geste('Du', v)} />
-                <span className="rig-tcw__discret">au</span>
-                <Saisie type="date" className="rig-saisie-champ__saisie" aria-label="au" quand="change"
-                        valeur={r.au} changer={(v) => geste('Au', v)} />
-              </div>
-            </div>
-
-            <label className="rig-saisie-champ rig-tcw__champ rig-tcw__champ--court">
-              <span className="rig-saisie-champ__libelle">SIREN</span>
-              <Saisie className="rig-saisie-champ__saisie" placeholder="123456789" valeur={r.siren} changer={texte('SirenCherche')} />
-            </label>
-
-            <label className="rig-saisie-champ rig-tcw__champ rig-tcw__champ--court">
-              <span className="rig-saisie-champ__libelle">N° commande</span>
-              <Saisie className="rig-saisie-champ__saisie" placeholder="IG-12345" valeur={r.reference} changer={texte('ReferenceCherchee')} />
-            </label>
-
-            <button className={`rig-bascule ${r.enAttenteEnvoi ? 'rig-bascule--actif' : ''} rig-tcw__bascule-recherche`}
-                    onClick={() => geste('Basculer', 'EnAttenteEnvoi')}>
-              <span className="rig-bascule__temoin"></span><span>Validées en attente d'envoi</span>
-            </button>
-
-            <button className="rig-bouton rig-bouton--fort" onClick={rechercher}>Rechercher</button>
-          </div>
-
-          <div className="rig-tcw__date">
-            <span className="rig-tcw__libelle-fiche">Date de travail</span>
-            <b className="rig-tcw__date-valeur">{r.dateTravail}</b>
-          </div>
-        </section>
-      )}
 
       {/* D'ou viennent les commandes (lot 20) : sous la barre, qui reste en haut. */}
       <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" />

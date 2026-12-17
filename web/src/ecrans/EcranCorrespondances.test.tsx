@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 function ligne(partiel: Partial<LigneCorrespondance> = {}): LigneCorrespondance {
   return {
     numero: 1, ecranV2: 'Réquisitions', ancienneTouche: 'F7', geste: 'Lancer la recherche', nouvelleTouche: 'Entrée',
-    statut: 'nouvelle-touche', explication: 'F7 n\'est pas repris : Entrée dans un critère lance la recherche.',
+    statut: 'nouvelle-touche', explication: 'F7 n\'est pas repris : Entrée dans un filtre lance la recherche.',
     ecranV3: 'CODE_REQUI', nomEcranV3: 'Requisitions - commande de documents', ouvrable: true, construit: true, source: 'frmREQUI.cs:424',
     ...partiel,
   }

@@ -57,7 +57,7 @@ public static class EcranAide
             new GesteAide("Rechercher partout", "Ctrl K",
                 "De n'importe quel écran : affaires, écrans et pièces ; les flèches choisissent la ligne, Entrée l'ouvre."),
             new GesteAide("Lancer une recherche", recherche,
-                "Dans un critère d'un écran de recherche, comme dans l'ancien RIG ; F5 ne recharge plus la fenêtre."),
+                "Dans un filtre d'un écran de recherche, comme dans l'ancien RIG ; F5 ne recharge plus la fenêtre."),
             new GesteAide("Ouvrir une pièce dans sa propre fenêtre", null,
                 "Sur l'aperçu d'une pièce, « Détacher » l'ouvre dans une fenêtre de document ; un onglet glissé hors de la barre part dans sa fenêtre, sur un autre écran."),
             new GesteAide("Fermer", "Échap", "Ce qui est ouvert : une fenêtre, l'affaire, puis l'écran."),

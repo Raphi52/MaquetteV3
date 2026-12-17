@@ -121,7 +121,7 @@ describe('EcranGedJud', () => {
     fireEvent.change(champ, { target: { value: '2024j00507' } })
     expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Copie conforme'])
     fireEvent.change(champ, { target: { value: '2024/1188' } })
-    expect(screen.getByText('Aucun document ne repond a ces criteres.')).toBeTruthy()
+    expect(screen.getByText('Aucun document ne repond a ces filtres.')).toBeTruthy()
     fireEvent.change(champ, { target: { value: '' } })
 
     const groupe = screen.getByRole('group', { name: 'Vues' })
@@ -223,6 +223,6 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
     installerFauxPont({ 'EcranGedJud.Documents': () => ({ mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.', lignes: [], total: 0 }) })
     const panne = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('La base du greffe 3801 ne répond pas.'))
-    expect(rangees(panne.container).map((r) => r.textContent)).toEqual(['Aucun document ne repond a ces criteres.'])
+    expect(rangees(panne.container).map((r) => r.textContent)).toEqual(['Aucun document ne repond a ces filtres.'])
   })
 })

@@ -175,7 +175,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Standard", "Greffes"],
             Sections =
             [
-                Marche("Critères", "Statut, type de compte et solde minimum, celui du greffe par défaut. Rien n'est calculé avant Rechercher.", true,
+                Marche("Filtres", "Statut, type de compte et solde minimum, celui du greffe par défaut. Rien n'est calculé avant Rechercher.", true,
                     "Statut", "Type de compte", "Solde minimum"),
                 Marche("Sélection", "Les comptes à valider se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
                     "Case à cocher", "Client", "Compte"),
@@ -228,7 +228,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Factures impayées"],
             Sections =
             [
-                Marche("Critères", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
+                Marche("Filtres", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
                     "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client, utilisateur qui a créé la facture. " +
                     "« INPI » et « Autres » filtrent les affaires en attente de paiement INPI : vide ou « oui » = coché, « non » = décoché. Un numéro de " +
                     "moins de 9 caractères se complète (« 650 » devient 26-000650). Une recherche par numéro ignore seulement la période ; le niveau, " +
@@ -276,7 +276,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Factures impayées"],
             Sections =
             [
-                Marche("Critères", "Mode « créances » : les critères des factures impayées, sans abaissement ni lettres. Les ventilations ne comptent " +
+                Marche("Filtres", "Mode « créances » : les critères des factures impayées, sans abaissement ni lettres. Les ventilations ne comptent " +
                     "qu'à la date de fin de période. « INPI » et « Autres » : vide ou « oui » = coché, « non » = décoché. Rien n'est lu avant Rechercher.", true,
                     "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
             ],
@@ -333,7 +333,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Standard"],
             Sections =
             [
-                Marche("Critères", "La période : du 1er du mois à aujourd'hui par défaut. La date de fin ne peut pas précéder la date de début. " +
+                Marche("Filtres", "La période : du 1er du mois à aujourd'hui par défaut. La date de fin ne peut pas précéder la date de début. " +
                     "Le type de balance : Cptes standard par défaut ; WEB, PC, greffes ou clients divers (un seul à la fois).", true,
                     "Date de début", "Date de fin", "Type de balance"),
                 Marche("Options", "Compte d'attente (99999999) et clients en sommeil : exclus par défaut. Paiements PV : inclus par défaut. Soldes nuls : écartés par défaut.",
@@ -386,7 +386,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Standard", "Compte PC", "Compte WEB"],
             Sections =
             [
-                Marche("Critères", "Groupes : leurs codes séparés par des virgules (vide : tous les groupes). Statut « Actif » par défaut (tout sauf en " +
+                Marche("Filtres", "Groupes : leurs codes séparés par des virgules (vide : tous les groupes). Statut « Actif » par défaut (tout sauf en " +
                     "sommeil), type « Standard » par défaut, tri par compte, avec adresse : une ligne par adresse du client, et seuls les clients qui ont " +
                     "une adresse. Un groupe inconnu est refusé en rouge.", true,
                     "Groupes de clients", "Statut", "Type de clients", "Tri", "Type d'édition"),
@@ -468,7 +468,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Comptes WEB", "Comptes standard", "Comptes PC"],
             Sections =
             [
-                Marche("Critères", "La période : le début est ramené au 1er de son mois, la fin va jusqu'au dernier jour de son mois ; elle ne peut pas " +
+                Marche("Filtres", "La période : le début est ramené au 1er de son mois, la fin va jusqu'au dernier jour de son mois ; elle ne peut pas " +
                     "précéder le début. Le type de comptes : WEB par défaut, ou standard, ou PC.", true, "Date de début", "Date de fin", "Type de comptes"),
                 Marche("Visualiser", "Visualiser place l'évolution dans la file des éditions : une ligne par client et par mois, le total des articles TTC " +
                     "facturés. Sans ligne : « Aucun élément trouvé ».", true, Champ.Nombre("Lignes"), Champ.Montant("Total TTC")),
@@ -568,7 +568,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Clients divers", "Doublons", "Inutilisés", "Sans mouvement", "Créateurs"],
             Sections =
             [
-                Marche("Critères", "Liste : « Clients divers » (vide : la recherche de l'écran « Clients divers », avec Contenant, Statut, Du et Au), " +
+                Marche("Filtres", "Liste : « Clients divers » (vide : la recherche de l'écran « Clients divers », avec Contenant, Statut, Du et Au), " +
                     "« Doublons » (mêmes civilité, nom, prénom et adresse, sans casse ni accents), « Inutilisés » (aucune facture, aucun encaissement, " +
                     "aucune demande ne les cite), « Sans mouvement » (actifs, soldés, ni modifiés ni mouvementés depuis deux ans) ou « Créateurs » " +
                     "(les agents qui ont créé ou modifié des clients divers du « Du » au « Au »). Rien n'est lu avant Rechercher.", true,
@@ -649,7 +649,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Trop-perçus"],
             Sections =
             [
-                Marche("Critères", "La période (hier par défaut) porte sur les ventilations, et aussi sur les factures si « Recherche étendue » est " +
+                Marche("Filtres", "La période (hier par défaut) porte sur les ventilations, et aussi sur les factures si « Recherche étendue » est " +
                     "cochée ; « Toute la base » l'ignore ; des numéros de facture (« 650 » devient 26-000650) l'ignorent aussi. Rompu : le trop-perçu " +
                     "minimum (EXPRESSO_REMBOURSEMENT, sinon GRPAR_ROMPU) ; « Rompu maximum » l'exclut au-delà. Services : ADM, ENDETT, LEGAL, JUDIC, " +
                     "PROCOLL, RCS (vide : tous). Utilisateur : le login de l'auteur de la dernière facture. Rien n'est lu avant Rechercher.", true,
@@ -695,7 +695,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Tiers payeurs"],
             Sections =
             [
-                Marche("Critères", "L'arrêté : le dernier jour du mois précédent par défaut. La clôture des PC : vide (toutes), « clôturées » ou « ouvertes ». " +
+                Marche("Filtres", "L'arrêté : le dernier jour du mois précédent par défaut. La clôture des PC : vide (toutes), « clôturées » ou « ouvertes ». " +
                     "Un payeur principal par ligne : ses comptes PC, le facturé, l'encaissé, le solde, les émoluments HT et les débours.", true,
                     "Arrêté au", "Clôture des PC"),
                 Marche("Imprimer", "Le compte de chaque payeur coché (Expresso_CpteMandataire.rpt), un compte PC par ligne, dans la file des éditions. " +
@@ -732,7 +732,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Groupes = ["Avocats"],
             Sections =
             [
-                Marche("Critères", "La période : un mois (mm/aaaa), celui qui suit la dernière période validée par défaut. L'avocat : son abrégé (vide : " +
+                Marche("Filtres", "La période : un mois (mm/aaaa), celui qui suit la dernière période validée par défaut. L'avocat : son abrégé (vide : " +
                     "tous les avocats, groupe AV, hors compte central GRPAR_CENTRALISATION_COMPTE).", true, "Période", "Avocat"),
                 Marche("Valider la période", "Demande le droit comptable (EXPCOMPTA). Le mois doit être terminé, pas déjà validé, et le précédent " +
                     "validé ; le solde du compte central (dernier solde + provisions + encaissements des avocats - factures) s'écrit au 1er du mois suivant.",

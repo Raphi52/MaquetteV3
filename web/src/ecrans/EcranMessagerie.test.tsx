@@ -143,7 +143,7 @@ describe('EcranMessagerie', () => {
     fireEvent.change(screen.getByLabelText('Rechercher un modèle : nom ou libellé…'), { target: { value: 'compta' } })
     fireEvent.keyDown(screen.getByLabelText('Rechercher un modèle : nom ou libellé…'), { key: 'Tab' })
     expect(resultats()).toEqual(['RELANCE — Relance de facture'])
-    fireEvent.click(screen.getByRole('button', { name: 'Retirer le critère Comptabilité' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Comptabilité' }))
     fireEvent.click(screen.getByRole('button', { name: 'Afficher les éléments inactifs' }))
     expect(resultats()).toHaveLength(4)
     expect(resultats()).toContain('ANCIEN — Ancien modèle (désactivé)')

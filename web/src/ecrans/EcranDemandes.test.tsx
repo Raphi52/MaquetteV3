@@ -380,7 +380,7 @@ describe('EcranDemandes et la base du greffe', () => {
       message: 'Vous n’avez pas accès aux données du greffe 3801.' }) })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toBe('Accès refusé Vous n’avez pas accès aux données du greffe 3801.')
-    expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune demande ne repond a ces criteres.'])
+    expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune demande ne repond a ces filtres.'])
     expect(exemple(container)).toBeNull()
   })
 })

@@ -443,7 +443,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                 )
               })}
               {trouves.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun document ne repond a ces criteres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun document ne repond a ces filtres.</td></tr>
               )}
             </tbody>
           </table>
