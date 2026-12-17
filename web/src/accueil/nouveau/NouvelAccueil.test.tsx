@@ -234,6 +234,20 @@ describe('le nouvel accueil', () => {
     expect(gestes()).toEqual([['theme', 'sombre'], ['ancienAccueil', null], ['ancienAccueil', null]])
   })
 
+  it('les neuf vignettes montrent le thème actif et envoient le code du fond choisi', () => {
+    const themes = ['clair', 'sombre', 'violet', 'orange', 'argile', 'barbie', 'petale', 'rosenoir', 'framboise']
+    const noms = ['Clair', 'Sombre', 'Violet pilules', 'Noir et orange', 'Argile et corail', 'Barbie', 'Pétale poudré', 'Rose et noir', 'Nuit framboise']
+    const vue = vuePlan({ nouveau: nouvelAccueil() })
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles({ theme: 'violet', themes: themes.map((code, i) => ({ code, libelle: noms[i]! })) })
+    const { container, un, gestes } = rendre('violet', vue)
+    const boutons = [...container.querySelectorAll<HTMLButtonElement>('.na-themes button')]
+    expect(boutons.map(b => b.textContent)).toEqual([...noms.slice(0, 6), 'Pétale', 'Rose et noir', 'Framboise'])
+    expect(un('.na-themes button[aria-pressed=true]').textContent).toBe('Violet pilules')
+    for (const b of boutons) fireEvent.click(b)
+    expect(gestes()).toEqual(themes.map(code => ['theme', code]))
+  })
+
   it('rien n\'attend : la page le dit', () => {
     const { un, titre } = rendre('clair', vuePlan({ nouveau: nouvelAccueil({ familles: [] }) }))
     expect([titre(), un('.na-vide').textContent]).toEqual(['0 dossier attend', 'Rien n\'attend.'])

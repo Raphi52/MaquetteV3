@@ -138,15 +138,44 @@
 }
 .na-page .na-outil:is(:hover, .na-outil--ouvert) { background: var(--na-accent); color: var(--na-sur-accent); }
 .na-outils .rig-profil { width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); font-size: calc(var(--na-u) * .85); }
-.na-outils .rig-tuiles-panneau { top: calc(100% + 8px); white-space: normal; line-height: 1.4; }
+.na-outils .rig-tuiles-panneau {
+  top: calc(100% + 8px);
+  box-sizing: border-box;
+  width: min(1352px, calc(100cqw - var(--na-u) * 4.8));
+  max-height: 72cqh;
+  overflow: auto;
+  color: var(--rig-texte);
+  white-space: normal;
+  font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+.na-themes { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin: 4px 3px 10px; }
+.na-themes button { min-width: 0; padding: 0 0 4px; color: var(--rig-texte-2); font: 500 11.5px/1.25 "Segoe UI", system-ui, sans-serif; text-align: center; }
+.na-themes span {
+  display: grid;
+  place-content: center;
+  grid-template-columns: minmax(69px, 100%);
+  height: 44px;
+  margin-bottom: 5px;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--rig-bord);
+}
+.na-themes i { display: block; width: 100%; aspect-ratio: 36 / 23; background: url("rig-fonds-accueil.webp") center / 100% 900% no-repeat; }
+.na-themes button:is(:hover, [aria-pressed="true"]) { color: var(--rig-texte); }
+.na-themes button[aria-pressed="true"] { font-weight: 650; }
+.na-themes button[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--rig-fond), 0 0 0 4px var(--na-accent); }
+.na-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.na-options .rig-tuiles-panneau__theme { flex-direction: row; align-items: center; gap: 10px; margin: 0; }
+.na-options :is(.rig-saisie-champ__saisie, .rig-bascule) { width: auto; }
+@container (max-width: 960px) { .na-themes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container (max-width: 540px) { .na-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---------- Les cartes ----------
    Bords communs avec la recherche et la barre du bas ; les fleches vivent dans
    la marge. Toujours la meme hauteur, au meme endroit. */
 .na-milieu { position: relative; flex: 1 1 auto; min-height: 0; margin: calc(var(--na-u) * .25) 0 calc(var(--na-u) * 1); }
 .na-cartes { display: grid; grid-auto-rows: calc(var(--na-u) * 11.7); gap: calc(var(--na-u) * 1.1); }
-/* L'entrée, les anneaux et les éclats de la maquette restent animés même en mouvements réduits.
-   Le fond du thème conserve son réglage indépendant dans FondTheme.tsx. */
+/* L'entrée, les anneaux et les éclats de la maquette restent animés même en mouvements réduits. */
 .na-case { position: relative; min-width: 0; animation: na-arriver .46s cubic-bezier(.2, .8, .25, 1) backwards; }
 .na-case:nth-child(2) { animation-delay: .035s; }
 .na-case:nth-child(3) { animation-delay: .07s; }

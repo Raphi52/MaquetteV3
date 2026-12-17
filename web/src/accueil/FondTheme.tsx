@@ -17,7 +17,7 @@ export function FondTheme({ theme, visible }: { theme: string, visible: boolean 
     let parti = false, dessine: FondAnime | null = null
     void import('./fond/scene').then(({ creerFond }) => {
       if (parti || !toile.current) return
-      dessine = creerFond(toile.current, theme, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      dessine = creerFond(toile.current, theme)
       retenir(dessine)
     }).catch((erreur: unknown) => console.error('[accueil] fond du theme non dessine', erreur))
     return () => {

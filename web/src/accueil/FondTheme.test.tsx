@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { Accueil } from '../composants/Accueil'
 import { nouvelAccueil, vuePlan } from '../test/accueil'
-import { sansCarte } from './fond/scene'
+import { intervalleFond, sansCarte } from './fond/scene'
 
 const { creerFond, detruire, animer } = vi.hoisted(() => {
   const detruire = vi.fn(), animer = vi.fn()
@@ -38,13 +38,14 @@ describe('le fond du theme, derriere l\'accueil', () => {
     avecWebGL()
     const { container } = render(<Accueil vue={vue()} geste={vi.fn()} theme="argile" />)
     await waitFor(() => expect(toile(container)!.className).toContain('rig-fond-theme--pret'))
-    expect(creerFond).toHaveBeenCalledWith(toile(container), 'argile', false)
+    expect(creerFond).toHaveBeenCalledWith(toile(container), 'argile')
   })
 
-  it('moins d\'animations demandees a Windows : l\'image est fixe', async () => {
+  it('même en mouvements réduits, le fond démarre avec la même animation', async () => {
     avecWebGL(true)
-    render(<Accueil vue={vue()} geste={vi.fn()} theme="sombre" />)
-    await waitFor(() => expect(creerFond).toHaveBeenCalledWith(expect.anything(), 'sombre', true))
+    const { container } = render(<Accueil vue={vue()} geste={vi.fn()} theme="sombre" />)
+    await waitFor(() => expect(animer).toHaveBeenLastCalledWith(true))
+    expect(creerFond).toHaveBeenCalledWith(toile(container), 'sombre')
   })
 
   it('changer de theme detruit le fond precedent et en dessine un sur une toile neuve', async () => {
@@ -70,6 +71,13 @@ describe('le fond du theme, derriere l\'accueil', () => {
     expect(animer).toHaveBeenLastCalledWith(true)
     expect(toile(container)!.className).toContain('rig-fond-theme--pret')
     expect(creerFond).toHaveBeenCalledTimes(1)
+  })
+
+  it('un fond coûteux reste animé dans le même budget de dessin par seconde', () => {
+    expect(intervalleFond(5)).toBeCloseTo(1000 / 30)
+    expect(intervalleFond(14)).toBeCloseTo(1000 / 30)
+    expect(intervalleFond(28)).toBeCloseTo(1000 / 15)
+    expect(intervalleFond(70)).toBeCloseTo(1000 / 6)
   })
 
   it('reconnait un poste sans carte graphique (session RDS)', () => {

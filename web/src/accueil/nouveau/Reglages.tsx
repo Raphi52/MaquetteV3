@@ -3,7 +3,26 @@
 // (Entete.tsx), au-dessus de ses tuiles. Memes classes que ce panneau-la (rig-accueil.css).
 
 import { Liste } from '../Liste'
+import { FONDS } from '../fond/themes'
 import { arreter, type GesteAccueil, type PanneauTuilesVue } from '../types'
+
+// Une seule image pour les neuf vignettes de la maquette : fonds rendus à t = 6 s,
+// en 720 × 460 puis réduits de moitié. Seul le fond choisi occupe la carte graphique.
+const vignettes = Object.keys(FONDS)
+const nomsCourts: Record<string, string> = { petale: 'Pétale', framboise: 'Framboise' }
+
+function ApercusThemes({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
+  return (
+    <div className="na-themes" role="group" aria-label="Fonds animés">
+      {panneau.themes.map(({ code, libelle }) => (
+        <button type="button" key={code} aria-pressed={panneau.theme === code} onClick={() => geste('theme', code)}>
+          <span aria-hidden="true"><i style={{ backgroundPositionY: `${100 * vignettes.indexOf(code) / (vignettes.length - 1)}%` }} /></span>
+          {nomsCourts[code] ?? libelle}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
   return (
@@ -34,8 +53,11 @@ export function Reglages({ panneau, ancien, geste }: { panneau: PanneauTuilesVue
       {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
       <div className="rig-voile-clic" onClick={() => geste('fermerPanneauTuiles')} onMouseDown={arreter}></div>
       <div className="rig-tuiles-panneau" role="dialog" aria-label="Réglages de l'accueil" onMouseDown={arreter}>
-        <ChoixTheme panneau={panneau} geste={geste} />
-        <BasculeAccueil ancien={ancien} geste={geste} />
+        <ApercusThemes panneau={panneau} geste={geste} />
+        <div className="na-options">
+          <ChoixTheme panneau={panneau} geste={geste} />
+          <BasculeAccueil ancien={ancien} geste={geste} />
+        </div>
       </div>
     </>
   )

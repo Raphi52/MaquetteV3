@@ -2,8 +2,8 @@
 // Il ne doit jamais couter au travail de l'agent :
 // - trente images par seconde au plus, aucune quand la fenetre est cachee ou qu'un ecran couvre l'accueil ;
 // - sans carte graphique (une session RDS, un poste nu), UNE image fixe : calculer une animation au processeur
-//   chargerait le serveur partage du greffe. Meme chose quand l'agent demande moins d'animations a Windows ;
-// - une carte trop lente rend d'abord moins de points, puis passe elle aussi a l'image fixe.
+//   chargerait le serveur partage du greffe ;
+// - une carte trop lente rend d'abord moins de points, puis moins d'images par seconde.
 // Ce fichier et three.js ne se chargent qu'apres l'affichage de l'accueil (import() de FondTheme.tsx).
 
 import { LinearSRGBColorSpace, Mesh, Points, WebGLRenderer, type Material, type Texture } from 'three'
@@ -17,20 +17,22 @@ export interface FondAnime {
 }
 
 const IMAGE = 1000 / 30, ELAN = 3.2, POINTS = 2.2e6
-/** Le rendu d'une image doit tenir dans ce temps (ms), mesure jusqu'a ce que la carte ait fini. */
+/** Budget (ms) par image à 30 images/s, mesuré jusqu'à ce que la carte ait fini. */
 const LENT = 14
+/** À définition minimale, espacer les images à coût égal par seconde, sans figer le décor. */
+export const intervalleFond = (ms: number) => IMAGE * Math.max(1, ms / LENT)
 
 /** Vrai quand WebGL est calcule par le processeur, faute de carte graphique. */
 export const sansCarte = (nom: string) => /swiftshader|llvmpipe|software|basic render/i.test(nom)
 
 /** Leve si la fenetre n'a pas de WebGL : l'accueil garde alors la couleur unie de son theme. */
-export function creerFond(toile: HTMLCanvasElement, theme: string, sobre: boolean): FondAnime {
+export function creerFond(toile: HTMLCanvasElement, theme: string): FondAnime {
   const zone = toile.parentElement!, rendu = new WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'low-power' })
   rendu.outputColorSpace = LinearSRGBColorSpace
   const decor = creerDecor(fondDe(theme)), u = decor.uniformes, gl = rendu.getContext()
   const infos = gl.getExtension('WEBGL_debug_renderer_info')
-  let fixe = sobre || sansCarte(String(gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
-  let actif = true, finesse = 1, demande = 0, precedente = 0, t = 4, depart = -ELAN, largeur = 0, hauteur = 0, mesures: number[] = []
+  let fixe = sansCarte(String(gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
+  let actif = true, finesse = 1, demande = 0, precedente = 0, t = 6, depart = -ELAN, largeur = 0, hauteur = 0, mesures: number[] = []
   const but = { x: 0, y: 0 }
 
   function dessiner() {
@@ -51,23 +53,24 @@ export function creerFond(toile: HTMLCanvasElement, theme: string, sobre: boolea
     // Changer la taille efface la toile : elle se redessine aussitot, sinon le fond clignote.
     dessiner()
   }
-  /** Les premieres images sont chronometrees : la carte suit, ou on l'allege, ou le fond se fige. */
+  /** Les premières images déterminent la définition puis la cadence du fond. */
+  let intervalle = IMAGE, juge = false
   function juger(ms: number) {
     mesures.push(ms)
     if (mesures.length < 8) return
     const milieu = mesures.slice(2).sort((a, b) => a - b)[3]!
     mesures = []
-    if (milieu <= LENT) { juge = true; return }
-    if (finesse > .3) { finesse *= .5; mesurer() } else fixe = true
+    if (milieu > LENT && finesse > .3) { finesse *= .5; mesurer(); return }
+    intervalle = intervalleFond(milieu)
+    juge = true
   }
-  let juge = false
   const temoin = new Uint8Array(4)
   function tourner(instant: number) {
     demande = 0
     if (fixe || !actif || document.hidden) return
     demande = requestAnimationFrame(tourner)
-    if (instant - precedente < IMAGE - 4) return
-    const dt = Math.min(.1, (instant - precedente) / 1000)
+    if (instant - precedente < intervalle - 4) return
+    const dt = Math.min(Math.max(100, intervalle), instant - precedente) / 1000
     precedente = instant
     if (largeur < 40 || hauteur < 40) return
     t += dt
