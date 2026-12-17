@@ -430,7 +430,12 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0)
   }
   function revenir() { passerEnGestes(false); poserFiltreGestes('') }
-  function changerSource(s: Source) { poserSource(s); choisir(0) }
+  // Une autre source ou un autre filtre change la liste : la ligne choisie redevient la premiere, et les gestes ouverts
+  // se referment avec l'ancienne ligne.
+  // fix-ok: cause mesuree -- sans revenir() ici, les gestes restaient ouverts et passaient a la premiere ligne de la
+  //   nouvelle liste : Entree jouait un geste sur une ligne jamais choisie (test « un onglet ou un filtre… », rouge puis vert).
+  function nouvelleListe() { revenir(); choisir(0) }
+  function changerSource(s: Source) { poserSource(s); nouvelleListe() }
   function sourceSuivante(sens: number) {
     const i = SOURCES.findIndex(([k]) => k === source)
     changerSource(SOURCES[(i + sens + SOURCES.length) % SOURCES.length]![0])
@@ -564,7 +569,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
                   <button key={f.code} type="button" tabIndex={-1}
                           className={'rig-palette__filtre' + (f.code === vue.filtre ? ' rig-palette__filtre--actif' : '')
                                      + (f.nombre === 0 ? ' rig-palette__filtre--vide' : '')}
-                          onClick={() => { plan('paletteFiltre', f.code); choisir(0); champ.current?.focus() }}>
+                          onClick={() => { plan('paletteFiltre', f.code); nouvelleListe(); champ.current?.focus() }}>
                     {f.libelle}<b>{f.nombre}</b>
                   </button>
                 ))}

@@ -474,6 +474,25 @@ describe('Palette : Verre liquide', () => {
     expect(eteints()).toEqual(["Ctrl Mm'attribuer", 'Ctrl Ccopier'])
   })
 
+  // fix-ok: cause mesuree -- un clic d'onglet ou de filtre pendant les gestes ramenait la ligne choisie a la premiere de
+  //   la nouvelle liste sans quitter les gestes : ils passaient en silence a une autre ligne (ce test, rouge sans le correctif).
+  it('un onglet ou un filtre clique pendant les gestes en sort : les gestes ne passent pas a la ligne d une autre liste', () => {
+    const p = rendre()
+    const fil = () => p.container.querySelector('.rig-palette__fil')?.textContent ?? null
+    p.touche('ArrowDown'); p.touche('ArrowRight')
+    expect(fil()).toBe('J-00931 · Depot de bilan›')
+    fireEvent.click(p.getByRole('tab', { name: 'Mon travail2' }))
+    // La premiere ligne de « Mon travail » est 004151 : on revient a la liste, ses gestes ne s'ouvrent pas a sa place.
+    expect(fil()).toBeNull()
+    expect(p.titres()).toEqual(['Le plus urgent d abord2'])
+    expect(p.choisie()).toContain('004151')
+    p.touche('ArrowDown'); p.touche('ArrowRight')
+    expect(fil()).toBe('J-00931 · Depot de bilan›')
+    fireEvent.click(p.getByRole('button', { name: 'Hors delai1' }))
+    expect(p.appels().at(-1)).toEqual(['paletteFiltre', 'horsDelai'])
+    expect(fil()).toBeNull()
+  })
+
   it('la jauge du delai : une case par jour du delai legal, les jours passes remplis, sans rouge avant le depassement', () => {
     const p = rendre(vue({ travail: [ligne({ jours: 4, ton: '', filet: 'action', etat: 'En controle', delai: 'Reste 3 jours sur le delai legal' })], travailTrouve: 1 }))
     const jauge = p.container.querySelector('.rig-palette__jauge')!
