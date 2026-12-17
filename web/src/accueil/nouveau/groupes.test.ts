@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nouvelAccueil } from '../../test/accueil'
-import { boutonAllume, boutonsOperations, CARTES_AU_PLUS, colonnes, etats, groupeDe, onglets, retourDe, totalEnAttente, voisin } from './groupes'
+import { boutonAllume, boutonsOperations, CARTES_AU_PLUS, cartesDe, colonnes, etats, groupeDe, onglets, retourDe, totalEnAttente, voisin } from './groupes'
 
 const vue = nouvelAccueil()
 const noms = (demande: string) => groupeDe(vue, demande).cartes.map((c) => c.nom)
@@ -34,6 +34,8 @@ describe('les groupes du nouvel accueil', () => {
 
   it('un domaine trop fourni tient en un bouton, qui montre ses operations ; le retour y ramene', () => {
     expect(boutonsOperations(vue).map((b) => b.groupe)).toEqual(['op:DCA', 'op:Audiences', 'dom:compta'])
+    expect(boutonsOperations(vue).map((b) => b.morceaux.map((m) => m.nombre))).toEqual([[12, 22], [], []])
+    expect(cartesDe(vue, 'dom:compta')).toHaveLength(8)
     expect(groupeDe(vue, 'dom:compta')).toMatchObject({ titre: 'Comptabilité', detail: '8 opérations', pages: 1 })
     expect(groupeDe(vue, 'dom:compta').cartes[2]).toMatchObject({ nom: 'Compta 3', detail: '1 écran', action: { groupe: 'op:Compta 3' } })
     expect([boutonAllume(vue, 'op:Compta 3'), boutonAllume(vue, 'op:DCA'), boutonAllume(vue, 'taches#2')]).toEqual(['dom:compta', 'op:DCA', 'taches'])

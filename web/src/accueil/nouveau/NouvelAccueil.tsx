@@ -1,8 +1,8 @@
-// LE NOUVEL ACCUEIL (conv-2630, 16/12/2026) : la recherche sur toute la largeur, huit cartes au plus, et une barre en
-// bas qui change de groupe. Ni menu de gauche, ni grille de tuiles : l'ancien accueil les garde (composants/Accueil.tsx),
+// LE NOUVEL ACCUEIL (conv-2630, 16/12/2026) : la recherche sur toute la largeur, huit cartes au plus, et un dock en
+// bas (Dock.tsx) qui ouvre un ecran ou change de groupe. Ni menu de gauche, ni grille de tuiles : l'ancien accueil les garde (composants/Accueil.tsx),
 // un interrupteur des reglages passe de l'un a l'autre.
 //
-// Au repos, une carte par famille de dossiers qui attend. Un bouton de la barre, une fleche ou une carte montre un autre
+// Au repos, une carte par famille de dossiers qui attend. Un bouton du dock, une fleche ou une carte montre un autre
 // groupe, TOUJOURS a la meme place. Le contenu vient de Pont/NouvelAccueil.cs, range par groupes.ts ; chaque theme a sa
 // matiere de cartes (habits.ts) et son fond (../fond/). Le groupe montre n'est pas retenu : l'accueil s'ouvre au repos.
 
@@ -17,7 +17,8 @@ import { RondProfil } from '../RondProfil'
 import { arreter, type GesteAccueil, type NouvelAccueilVue, type VuePlanAccueil } from '../types'
 import { Definitions } from './anneaux'
 import { Carte } from './Carte'
-import { boutonAllume, boutonsOperations, colonnes, groupeDe, onglets, retourDe, totalEnAttente, voisin, type Action } from './groupes'
+import { Dock } from './Dock'
+import { boutonAllume, colonnes, groupeDe, retourDe, totalEnAttente, voisin, type Action } from './groupes'
 import { habitDe } from './habits'
 import { Reglages } from './Reglages'
 
@@ -131,21 +132,7 @@ export function NouvelAccueil({ vue, nouveau, theme, couvert, geste, palette, pl
           <button type="button" className="na-fleche na-fleche--droite" aria-label="Groupe suivant" title="Groupe suivant" onClick={() => montrer(voisin(nouveau, groupe.groupe, 1))}><Chevron vers="droite" /></button>
         </main>
 
-        <nav className="na-barre" aria-label="Groupes de l'accueil">
-          <div className="na-onglets">
-            {onglets(nouveau).map((o) => (
-              <button key={o.groupe} type="button" aria-pressed={allume === o.groupe} onClick={() => basculer(o.groupe)}><span>{o.nom}</span><b>{o.nombre}</b></button>
-            ))}
-          </div>
-          <div className="na-operations">
-            {boutonsOperations(nouveau).map((b) => (
-              <button key={b.groupe} type="button" className={`na-operation na-operation--${b.domaine}`} title={b.ecrans} aria-pressed={allume === b.groupe} onClick={() => basculer(b.groupe)}>
-                {b.operation ? <IconeMenu operation={b.operation} classe="na-icone" /> : <IconeMenu dessin="calculatrice" classe="na-icone" />}
-                <span>{b.nom.replace(' de ', ' de ')}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
+        <Dock vue={nouveau} allume={allume} couvert={couvert} basculer={basculer} agir={agir} />
       </div>
     </div>
   )

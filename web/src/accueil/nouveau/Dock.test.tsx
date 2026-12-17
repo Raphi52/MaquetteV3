@@ -1,0 +1,178 @@
+// Le dock et ses deux volets : survol, molette, clavier, et ce que chaque clic ouvre. La place des volets et la loupe
+// dependent de vraies tailles : elles se verifient dans l'application, pas ici.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react'
+import { Accueil } from '../../composants/Accueil'
+import { nouvelAccueil, vuePlan } from '../../test/accueil'
+import type { GesteIle, NouvelAccueilVue } from '../types'
+
+beforeEach(() => { vi.useFakeTimers() })
+afterEach(() => { cleanup(); vi.useRealTimers() })
+
+function rendre(nouveau: NouvelAccueilVue = nouvelAccueil()) {
+  const geste = vi.fn<(g: GesteIle) => void>(), r = render(<Accueil vue={vuePlan({ nouveau })} geste={geste} theme="clair" />), { container } = r
+  const un = (s: string) => container.querySelector<HTMLElement>(s)!, tous = (s: string) => [...container.querySelectorAll<HTMLElement>(s)]
+  const pastille = (nom: string) => tous('.na-touche').find((b) => b.querySelector(':scope > span')!.textContent === nom)!
+  /** jsdom n'a pas de PointerEvent avec une position : un evenement de souris du meme nom en porte une. */
+  const bouger = (e: Element, x = 0, y = 0) => act(() => { e.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y })) })
+  const attendre = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+  return {
+    un, tous, pastille, bouger, attendre,
+    gestes: () => geste.mock.calls.map(([g]) => [g.nom, g.valeur]),
+    survoler: (nom: string) => { bouger(pastille(nom)); attendre(90) },
+    /** Vers le haut : negatif. Rend vrai si la page a retenu le defilement. */
+    molette: (deltaY: number) => { const e = createEvent.wheel(un('.na-barre'), { deltaY }); fireEvent(un('.na-barre'), e); return e.defaultPrevented },
+    ligne: (nom: string) => tous('.na-ecrans__liste button').find((b) => b.querySelector('span')!.textContent === nom)!,
+    visee: () => un('.na-ecran--vise')?.querySelector('span')!.textContent ?? null,
+    titre: () => un('.na-titre').textContent,
+    texte: (s: string) => un(s).textContent!.replace(/\s/g, ' '),
+  }
+}
+
+describe('le dock du nouvel accueil', () => {
+  it('ses classes ne sont qu\'a lui : une carte qui porterait la meme changerait de taille avec lui (na-pastille, theme petale)', () => {
+    const lire = (f: string) => readFileSync(join(import.meta.dirname, f), 'utf8')
+    const siennes = new Set([...lire('Dock.tsx').matchAll(/\bna-[a-z]+(?:__[a-z]+|--[a-z]+)?/g)].map((m) => m[0]!))
+    const autres = lire('Carte.tsx') + lire('anneaux.tsx') + lire('NouvelAccueil.tsx')
+    expect([...siennes].filter((c) => c !== 'na-icone' && new RegExp(`\\b${c}(?![\\w-])`).test(autres))).toEqual([])
+  })
+
+  it('une pastille par operation, avec ce qui y attend ; rien quand rien n\'attend', () => {
+    const { tous, pastille } = rendre()
+    expect(tous('.na-touche')).toHaveLength(3)
+    expect(pastille('DCA').querySelector('i b')!.textContent).toBe('34')
+    expect(pastille('DCA').querySelectorAll('.na-cerne circle')).toHaveLength(3)
+    expect(pastille('Audiences').querySelector('i b')).toBeNull()
+  })
+
+  it('un court arret ouvre les deux volets : les ecrans, et ce qui attend dans le premier', () => {
+    const { un, tous, pastille, bouger, attendre, visee, texte } = rendre()
+    bouger(pastille('DCA'))
+    attendre(89)
+    expect(un('.na-volets')).toBeNull()
+    attendre(1)
+    expect(tous('.na-ecrans__liste button').map((b) => b.textContent)).toEqual(['Comptes annuels12', 'Relances comptes annuels22'])
+    expect([texte('.na-ecrans__titre'), visee()]).toEqual(['DCA34 en attente', null])
+    expect(texte('.na-volet')).toBe('Comptes annuelsLe detail de Comptes annuels12 en attenteComptes à déposer12Ouvrir l\'écran')
+    expect(pastille('DCA').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('le temps court depuis l\'entree sur la pastille : une main qui tremble ne le relance pas', () => {
+    const { un, pastille, bouger, attendre, survoler, texte } = rendre()
+    for (const x of [0, 1, 2]) { bouger(pastille('DCA'), x); attendre(30) }
+    expect(texte('.na-ecrans__titre')).toContain('DCA')
+    // Partie avant l'ouverture, puis revenue : le temps repart.
+    survoler('Audiences')
+    bouger(pastille('DCA'), 9)
+    fireEvent.pointerLeave(un('.na-barre'))
+    attendre(300)
+    expect(un('.na-volets')).toBeNull()
+    survoler('DCA')
+    expect(texte('.na-ecrans__titre')).toContain('DCA')
+  })
+
+  it('la molette passe d\'un ecran a l\'autre, en boucle, et un clic sur la pastille ouvre celui qui est vise', () => {
+    const { un, survoler, molette, visee, pastille, gestes, titre } = rendre()
+    expect(molette(-100)).toBe(false)
+    survoler('DCA')
+    expect(molette(-100)).toBe(true)
+    expect(visee()).toBe('Comptes annuels')
+    for (let i = 0; i < 4; i++) molette(-20)
+    expect(visee()).toBe('Relances comptes annuels')
+    molette(-100)
+    expect(visee()).toBe('Comptes annuels')
+    molette(100)
+    expect([visee(), un('.na-volet strong').textContent]).toEqual(['Relances comptes annuels', 'Relances comptes annuels'])
+    fireEvent.click(pastille('DCA'))
+    expect([gestes(), titre(), un('.na-volets')]).toEqual([[['ouvrir', 'CODE_RELANCES']], '101 dossiers attendent', null])
+  })
+
+  it('sans ecran vise, le clic montre les cartes ; les volets ne reviennent pas sous la souris immobile', () => {
+    const { un, survoler, pastille, bouger, attendre, titre } = rendre()
+    survoler('DCA')
+    fireEvent.click(pastille('DCA'))
+    expect(titre()).toBe('DCA2 écrans, 34 en attente')
+    bouger(pastille('DCA'), 2, 0)
+    attendre(500)
+    expect(un('.na-volets')).toBeNull()
+    fireEvent.pointerLeave(un('.na-barre'))
+    attendre(300)
+    survoler('DCA')
+    expect(un('.na-volets')).not.toBeNull()
+  })
+
+  it('un clic ouvre l\'ecran, un type de dossiers, ou les cartes depuis le titre', () => {
+    const { un, survoler, ligne, bouger, texte, gestes, titre } = rendre()
+    survoler('DCA')
+    bouger(ligne('Relances comptes annuels'), 0, 9)
+    expect(texte('.na-volet')).toContain('22 en attenteRégularisations22')
+    fireEvent.click(un('.na-volet__lignes button'))
+    survoler('Audiences')
+    expect([texte('.na-ecrans__titre'), texte('.na-volet')]).toEqual(['Audiences1 écran', 'Rôle d\'audienceLe detail de Rôle d\'audienceRien en attente ici.Ouvrir l\'écran'])
+    fireEvent.click(un('.na-volet__ouvrir'))
+    survoler('DCA')
+    fireEvent.click(ligne('Comptes annuels'))
+    expect(gestes()).toEqual([['alerte', 'alerte-59'], ['ouvrir', 'CODE_ROLE'], ['ouvrir', 'CODE_COMPTES']])
+    survoler('Audiences')
+    fireEvent.click(un('.na-ecrans__titre'))
+    expect([titre(), un('.na-volets')]).toEqual(['Audiences1 écran', null])
+  })
+
+  it('la comptabilite : ses operations, et les ecrans de celle qu\'on vise', () => {
+    const { un, tous, survoler, molette, texte, gestes, ligne, titre } = rendre()
+    survoler('Comptabilité')
+    expect([tous('.na-ecrans__liste button').length, texte('.na-ecrans__titre')]).toEqual([8, 'Comptabilité8 opérations'])
+    molette(-100); molette(-100); molette(-100)
+    expect(texte('.na-volet')).toBe('Compta 31 écranÉcran comptable 3Voir les cartes')
+    fireEvent.click(un('.na-volet__lignes button'))
+    expect(gestes()).toEqual([['ouvrir', 'CODE_C3']])
+    survoler('DCA'); survoler('Comptabilité')
+    fireEvent.click(ligne('Compta 5'))
+    expect(titre()).toBe('Compta 51 écran')
+  })
+
+  it('les volets attendent avant de se refermer ; la souris qui monte frole une autre pastille sans l\'ouvrir', () => {
+    const { un, survoler, pastille, bouger, attendre, texte } = rendre()
+    survoler('DCA')
+    bouger(pastille('DCA'), 100, 100)
+    bouger(pastille('Audiences'), 104, 80)
+    attendre(200)
+    expect(texte('.na-ecrans__titre')).toContain('DCA')
+    fireEvent.pointerLeave(un('.na-barre'))
+    attendre(200)
+    fireEvent.pointerEnter(un('.na-barre'))
+    attendre(500)
+    expect(un('.na-volets')).not.toBeNull()
+    fireEvent.pointerLeave(un('.na-barre'))
+    attendre(280)
+    expect(un('.na-volets')).toBeNull()
+  })
+
+  it('le clavier : les fleches ouvrent et visent ; Echap ferme les volets, puis revient aux familles', () => {
+    const { un, pastille, visee, titre, gestes } = rendre()
+    fireEvent.click(pastille('Audiences'))
+    fireEvent.keyDown(pastille('DCA'), { key: 'ArrowUp' })
+    expect(visee()).toBe('Comptes annuels')
+    fireEvent.keyDown(pastille('DCA'), { key: 'ArrowUp' })
+    expect(visee()).toBe('Relances comptes annuels')
+    fireEvent.keyDown(pastille('DCA'), { key: 'Escape' })
+    expect([un('.na-volets'), titre()]).toEqual([null, 'Audiences1 écran'])
+    fireEvent.keyDown(pastille('DCA'), { key: 'Escape' })
+    expect(titre()).toBe('101 dossiers attendent')
+    fireEvent.keyDown(pastille('DCA'), { key: 'ArrowDown' })
+    fireEvent.click(pastille('DCA'))
+    expect(gestes()).toEqual([['ouvrir', 'CODE_COMPTES']])
+  })
+
+  it('au-dela de cinq types, les moins pressants se reunissent et ouvrent l\'ecran', () => {
+    const attentes = Array.from({ length: 7 }, (_, i) => ({ id: `alerte-${i}`, nom: `Type ${i}`, nombre: 10 - i, gravite: i ? 1 : 3 }))
+    const { tous, survoler, gestes } = rendre(nouvelAccueil({ operations: [{ nom: 'Formalités', domaine: 'rcs', ecrans: [{ code: 'CODE_F', nom: 'Demandes reçues', detail: 'ce qui arrive', favori: false, attentes }] }] }))
+    survoler('Formalités')
+    expect(tous('.na-volet__lignes button').map((b) => b.textContent)).toEqual(['Type 010', 'Type 19', 'Type 28', 'Type 37', '3 autres types15'])
+    fireEvent.click(tous('.na-volet__lignes button')[4]!)
+    expect(gestes()).toEqual([['ouvrir', 'CODE_F']])
+  })
+})

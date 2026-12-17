@@ -2,7 +2,7 @@
 // carte dit ce qu'elle est (nom, detail), combien (nombre), de quoi c'est fait (morceaux) et ce qu'un clic ouvre (action).
 // Fonctions pures : les cartes ne font que dessiner (Carte.tsx), la page tient le groupe montre (NouvelAccueil.tsx).
 
-import type { AttenteVue, EcranAttendVue, NouvelAccueilVue } from '../types'
+import type { AttenteVue, EcranAttendVue, NouvelAccueilVue, OperationVue } from '../types'
 import type { NomIcone } from '../IconeMenu'
 
 /** Un clic mene a un autre groupe de l'accueil, ou remonte un geste a la session (Pont/Accueil.cs, Agir). */
@@ -61,7 +61,7 @@ const ICONE_MESURE: Readonly<Record<string, NomIcone>> = {
 const ICONE_ACTUALITE: Readonly<Record<string, NomIcone>> = { 'act-fraude': 'triangle-alerte', 'act-panne': 'nuage-barre', 'act-procedure': 'liste-cochee', 'act-retabli': 'double-coche' }
 const ICONE_VERBE: Readonly<Record<string, NomIcone>> = { 'a validé': 'double-coche', 'a déposé': 'feuille-depot', 'a ouvert': 'chemise-ouverte', 'a modifié': 'crayon-ligne' }
 
-const somme = (l: readonly { nombre: number }[]) => l.reduce((s, x) => s + x.nombre, 0)
+export const somme = (l: readonly { nombre: number }[]) => l.reduce((s, x) => s + x.nombre, 0)
 /** « 1 dossier », « 22 dossiers ». */
 export const compte = (n: number, nom: string) => `${n} ${nom}${n > 1 ? 's' : ''}`
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -88,7 +88,10 @@ function carteEcran(e: EcranAttendVue, domaine: string): CarteAccueil {
 
 // ---------------- La barre du bas ----------------
 
-export interface BoutonOperation { groupe: string, nom: string, domaine: string, operation?: string, ecrans: string }
+/** `morceaux` : tout ce qui attend dans ses ecrans, pour l'anneau et le compteur de sa pastille. */
+export interface BoutonOperation { groupe: string, nom: string, domaine: string, operation?: string, morceaux: Morceau[] }
+
+const attendus = (o: OperationVue) => morceaux(o.ecrans.flatMap((e) => e.attentes))
 
 /** Une operation par bouton ; un domaine trop fourni en a un seul, qui montre ses operations en cartes. */
 export function boutonsOperations(vue: NouvelAccueilVue): BoutonOperation[] {
@@ -96,9 +99,9 @@ export function boutonsOperations(vue: NouvelAccueilVue): BoutonOperation[] {
   for (const domaine of new Set(vue.operations.map((o) => o.domaine))) {
     const siennes = vue.operations.filter((o) => o.domaine === domaine)
     if (siennes.length > OPERATIONS_AU_PLUS) {
-      boutons.push({ groupe: `dom:${domaine}`, nom: NOM_DOMAINE[domaine] ?? domaine, domaine, ecrans: siennes.map((o) => o.nom).join(', ') })
+      boutons.push({ groupe: `dom:${domaine}`, nom: NOM_DOMAINE[domaine] ?? domaine, domaine, morceaux: siennes.flatMap(attendus) })
     } else {
-      boutons.push(...siennes.map((o) => ({ groupe: `op:${o.nom}`, nom: o.nom, domaine, operation: o.nom, ecrans: o.ecrans.map((e) => e.nom).join(', ') })))
+      boutons.push(...siennes.map((o) => ({ groupe: `op:${o.nom}`, nom: o.nom, domaine, operation: o.nom, morceaux: attendus(o) })))
     }
   }
   return boutons
@@ -225,6 +228,9 @@ function contenu(vue: NouvelAccueilVue, groupe: string): Omit<Groupe, 'page' | '
     })),
   }
 }
+
+/** Toutes les cartes d'un groupe, sans pages : ce que les volets du dock mettent en lignes (Dock.tsx). */
+export const cartesDe = (vue: NouvelAccueilVue, groupe: string): CarteAccueil[] => contenu(vue, groupe).cartes
 
 /** Le groupe demande, a la page demandee. Un groupe qui n'existe plus (famille traitee, droit retire) rend les familles. */
 export function groupeDe(vue: NouvelAccueilVue, demande: string): Groupe & { groupe: string } {

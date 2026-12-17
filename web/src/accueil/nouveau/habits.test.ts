@@ -22,12 +22,19 @@ describe('les habits du nouvel accueil', () => {
 
   it.each(Object.keys(PALETTES))('%s : chaque texte se lit sur ce qui le porte', (theme) => {
     const p = PALETTES[theme]!, c = couleurs(p), voile = '#' + p.voile.map((v) => v.toString(16).padStart(2, '0')).join('')
+    // Les volets du dock (rig-nouvel-accueil.css) : du verre a 80 % sur les cartes, elles-memes voilees a 35 %.
+    const verre = meler(c.surface!, meler(c['creux-2']!, voile, .35), .2)
     const couples: [string, string, string, number][] = [
+      ['verre des volets', c.texte!, verre, 4.5], ['second des volets', meler(c.second!, c.texte!, .3), verre, 4.5],
       ['texte', c.texte!, c.surface!, 7], ['second', c.second!, c.surface!, 4.5], ['accent', c['accent-texte']!, c.surface!, 4.5],
       ['bouton allume', c['sur-accent']!, c.accent!, 4.5], ['titre sur le fond', c['sur-fond']!, voile, 7],
       ['alerte sur le fond', c['alerte-fond']!, voile, 4.5], ['nombre sur le fond', c['accent-fond']!, voile, 4.5],
       ...['relancer', 'reprendre', 'traiter'].map((e): [string, string, string, number] => [e, c[`${e}-texte`]!, c.surface!, 4.5]),
       ...['rcs', 'jud', 'surv', 'compta'].map((d): [string, string, string, number] => [d, c[`domaine-${d}-texte`]!, c.surface!, 4.5]),
+      ...['rcs', 'jud', 'surv', 'compta'].flatMap((d): [string, string, string, number][] => {
+        const teinte = c[`domaine-${d}-texte`]!, volet = meler(c.surface!, teinte, .2)
+        return [[`titre des volets ${d}`, meler(teinte, c.texte!, .28), verre, 4.5], [`detail ${d}`, c.texte!, volet, 4.5], [`second du detail ${d}`, meler(c.second!, c.texte!, .45), volet, 4.5]]
+      }),
       ['blanc sur la carte gravee', '#FFFFFF', meler(c['creux-1']!, c['creux-2']!, .4), 7],
     ]
     expect(couples.filter(([, a, b, seuil]) => contraste(a, b) < seuil).map(([nom, a, b]) => `${nom} ${a} sur ${b} : ${contraste(a, b).toFixed(2)}`)).toEqual([])
