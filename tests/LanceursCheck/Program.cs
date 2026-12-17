@@ -210,6 +210,50 @@ var (construction, arret, demarrage) = (relance.IndexOf("& dotnet build", String
 Exiger(construction > 0 && arret > construction && demarrage > arret,
     $"donnees-dev.ps1, Start-ServeurDev : construction dans un dossier neuf (caractere {construction}), PUIS arret de l'ancien ({arret}), PUIS demarrage ({demarrage})");
 
+// Le serveur lance par ce script se reconnait a sa LIGNE DE COMMANDE. Reconnu a une note sur disque, il devenait « pas le notre »
+// des que la note disparaissait : perime, jamais relance, et l'ecran appelait une adresse qu'il n'avait pas (404). Get-ServeurDev, lue
+// dans donnees-dev.ps1, regarde de faux processus, sans aucune note ; les jumeaux, proches d'une lettre, ne sont pas les notres.
+var processus = Path.Combine(Path.GetTempPath(), "rigv3-banc-serveur-" + Guid.NewGuid().ToString("N")[..8]);
+Directory.CreateDirectory(processus);
+try
+{
+    var harnaisServeur = Path.Combine(processus, "harnais.ps1");
+    File.WriteAllText(harnaisServeur, """
+        param([string]$Script, [string]$Reglages)
+        $arbre = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
+        foreach ($f in $arbre.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($f.Name -eq 'Get-ServeurDev') { . ([scriptblock]::Create($f.Extent.Text)) }
+        }
+        $reglages = $Reglages; $adresse = 'http://127.0.0.1:5080'
+        function Get-CimInstance { param($Classe, $Filter, $ErrorAction) $script:processus | Where-Object { $Filter -like "*'$($_.Name)'*" } }
+        function Get-Process { param($Id, $ErrorAction) [pscustomobject]@{ Id = $Id } }
+        function Lire($nom, $ligne, $programme = 'dotnet.exe') {
+            $script:processus = @([pscustomobject]@{ ProcessId = 1; Name = 'dotnet.exe'; CommandLine = $null },   # un dotnet d'une autre session : ligne illisible
+                                  [pscustomobject]@{ ProcessId = 7; Name = $programme; CommandLine = $ligne })
+            "$nom=$((Get-ServeurDev).Id)"
+        }
+        $dll = "$reglages\serveur-dev-20261216-192540\RigV3.Serveur.dll"
+        Lire 'notre' "dotnet  `"$dll`" --urls $adresse "
+        Lire 'port' "dotnet  `"$dll`" --urls http://127.0.0.1:5099 "
+        Lire 'portlong' "dotnet  `"$dll`" --urls http://127.0.0.1:50801 "
+        Lire 'depot' "dotnet  `"C:\depot\Serveur\bin\RigV3.Serveur.dll`" --urls $adresse "
+        Lire 'lot' "dotnet  `"$reglages\serveur-lot4\RigV3.Serveur.dll`" --urls $adresse "
+        Lire 'cmd' "cmd.exe /c `"dotnet `"$dll`" --urls $adresse`"" 'cmd.exe'
+        """);
+    var (codeServeur, lu) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", harnaisServeur,
+        "-Script", Path.Combine(racine, "donnees-dev.ps1"), "-Reglages", processus], TimeSpan.FromSeconds(60));
+    var reconnus = lu.Split('\n', StringSplitOptions.TrimEntries).Where(l => l.Contains('=')).Select(l => l.Split('=', 2)).ToLookup(x => x[0], x => x[1]);
+    foreach (var (cas, attendu, quoi) in new[] {
+        ("notre", "7", "le serveur lance par ce script, sans aucune note sur disque : reconnu, donc relance quand il est perime"),
+        ("port", "", "le meme programme sur un autre port : pas celui-ci"),
+        ("portlong", "", "un port qui commence pareil (50801) : pas celui-ci"),
+        ("depot", "", "un serveur lance a la main depuis le depot : jamais arrete"),
+        ("lot", "", "un serveur d'essai range a cote (serveur-lot4) : jamais arrete"),
+        ("cmd", "", "le cmd qui tient le journal : ce n'est pas le serveur") })
+        Exiger(reconnus[cas].FirstOrDefault() == attendu, $"donnees-dev.ps1, Get-ServeurDev, {quoi} (lu : « {reconnus[cas].FirstOrDefault() ?? $"rien, code {codeServeur} : {lu.Split('\n')[0]}"} »)");
+}
+finally { Directory.Delete(processus, recursive: true); }
+
 // 6. dev.ps1 reconnait SON application (2026-12-16, conv-2628). Le carnet (RigV3Desktop.exe --jarvitel, enfant de
 // l'application) et l'instance d'un agent ont le meme exe. Reconnus a leur chemin, ils passaient pour elle : fenetre
 // principale fermee, carnet ouvert, dev.ps1 ne voyait rien et la fenetre ne revenait jamais. Le banc lit les fonctions DANS

@@ -26,7 +26,7 @@
 # verrouille ni Serveur\bin ni bin\Debug, que les bancs et l'app recompilent. Il reste
 # lance apres ce script, et apres la session qui l'a appele : lance par WMI, il n'est pas dans
 # son Job (une session d'agent Autowin en est un, qui tue ses processus a sa fermeture).
-# -Arreter l'arrete, lui seul (pid note a son lancement, chemin verifie).
+# -Arreter l'arrete, lui seul (reconnu a sa ligne de commande : Get-ServeurDev).
 # Un second appel le reprend tel quel si son code est a jour, et le RELANCE s'il a ete construit
 # sur un code serveur plus ancien que celui du depot (2026-11-25 : sinon les ecrans branches par
 # les autres fils restaient sur leurs exemples) : le commit apres "+" dans la version de /sante
@@ -52,33 +52,27 @@ $ErrorActionPreference = 'Stop'
 $racine = $PSScriptRoot
 $reglages = Join-Path $env:LOCALAPPDATA 'RigV3'
 $fichierDonnees = Join-Path $reglages 'donnees-dev.json'
-# Une note par port : un serveur lance avec -Port <autre> n'efface pas celle du 5080 (qui deviendrait alors
-# "pas le notre", et ne serait plus jamais relance).
-$fichierServeur = Join-Path $reglages $(if ($Port -eq 5080) { 'serveur-dev.json' } else { "serveur-dev-$Port.json" })
-$dllAvant = Join-Path $reglages 'serveur-dev\RigV3.Serveur.dll'   # la sortie unique d'avant le 2026-11-25 (note sans "dll")
 $adresse = "http://127.0.0.1:$Port"
 # Le compte sa du SQL Server Docker (docker-compose.yml, Base\BaseJetable.cs) : RIGV3_SQL_MDP s'il est change.
 $mdp = if ($env:RIGV3_SQL_MDP) { $env:RIGV3_SQL_MDP } else { 'RigV3_dev_2026!' }
 
 function Ecrire($texte, $couleur = 'Gray') { Write-Host $texte -ForegroundColor $couleur }
 
-# Le serveur que CE script a lance sur ce port, s'il vit encore : le pid note, et le meme programme
-# (dotnet qui charge la dll notee, sous %LOCALAPPDATA%\RigV3\serveur-dev*). Jamais un autre processus.
+# Le serveur que CE script a lance sur ce port, s'il vit encore : le dotnet qui charge une dll de
+# %LOCALAPPDATA%\RigV3\serveur-dev* sur cette adresse, ce que Start-ServeurDev est seul a lancer. Jamais un autre
+# processus. Reconnu a sa ligne de commande, pas a une note sur disque : la note perdue, notre serveur passait pour
+# celui d'un autre ; perime, il n'etait plus jamais relance, et l'ecran appelait une adresse qu'il n'avait pas (404).
 function Get-ServeurDev {
-    if (-not (Test-Path $fichierServeur)) { return $null }
-    $note = Get-Content $fichierServeur -Raw | ConvertFrom-Json
-    if ($note.port -and $note.port -ne $Port) { return $null }
-    $dll = if ($note.dll) { "$($note.dll)" } else { $dllAvant }
-    if (-not $dll.StartsWith((Join-Path $reglages 'serveur-dev'), [StringComparison]::OrdinalIgnoreCase)) { return $null }
-    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($note.pid)" -ErrorAction SilentlyContinue
-    if ($p -and $p.Name -eq 'dotnet.exe' -and $p.CommandLine -like "*$dll*") { return Get-Process -Id $note.pid -ErrorAction SilentlyContinue }
+    $lancement = [regex]::Escape((Join-Path $reglages 'serveur-dev')) + '[^\\"]*\\RigV3\.Serveur\.dll"?\s+--urls\s+' + [regex]::Escape($adresse) + '\s*$'
+    $p = Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match $lancement } | Select-Object -First 1
+    if ($p) { return Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue }
     return $null
 }
 
 function Stop-ServeurDev {
     $s = Get-ServeurDev
     if ($s) { $s.Kill(); $null = $s.WaitForExit(10000); Ecrire "Serveur de developpement arrete (pid $($s.Id))." }
-    Remove-Item $fichierServeur -ErrorAction SilentlyContinue
 }
 
 # La sante du serveur sur ce port : $null si rien ne repond.
@@ -208,21 +202,12 @@ function Start-ServeurDev {
     # Par cmd, qui ecrit le journal : le serveur ne tient pas les canaux de CE processus, sinon un appelant qui lit la
     # sortie du script (pipe, Tee-Object, un lanceur) attend la fin du serveur, c'est-a-dire jamais (mesure le 2026-11-24 :
     # 14 s bloquees sur un processus de 15 s, 0 s par cmd).
-    # Un journal par port, comme la note ($fichierServeur) : le cmd du 5080 tient serveur-dev.log en ecriture tant que
+    # Un journal par port : le cmd du 5080 tient serveur-dev.log en ecriture tant que
     # son serveur vit, et le cmd d'un autre port, qui ne pouvait pas y rediriger, mourait sans rien dire (2026-11-25).
     $journal = Join-Path $reglages $(if ($Port -eq 5080) { 'serveur-dev.log' } else { "serveur-dev-$Port.log" })
     $pidCmd = Start-HorsSession 'cmd.exe' "/c `"dotnet `"$dll`" --urls $adresse 1>`"$journal`" 2>`"$journal.err`"`"" $neuf $env_serveur
-    $p = $null
     $sante = $null
     for ($i = 0; $i -lt 60; $i++) {
-        if (-not $p) {   # le serveur : le dotnet que ce cmd vient de lancer
-            $enfant = Get-CimInstance Win32_Process -Filter "ParentProcessId=$pidCmd AND Name='dotnet.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($enfant) {
-                $p = Get-Process -Id $enfant.ProcessId -ErrorAction SilentlyContinue
-                @{ pid = $enfant.ProcessId; port = $Port; base = $d.commune; dll = $dll; lanceLe = (Get-Date).ToString('s') } |
-                    ConvertTo-Json | Set-Content $fichierServeur -Encoding UTF8
-            }
-        }
         $sante = Get-Sante
         if ($sante -or -not (Get-Process -Id $pidCmd -ErrorAction SilentlyContinue)) { break }
         Start-Sleep -Milliseconds 500
@@ -240,7 +225,7 @@ function Start-ServeurDev {
         Remove-Item $sortie.FullName -Recurse -Force -ErrorAction SilentlyContinue
     }
     $commit = if ("$($sante.version)" -match '\+([0-9a-fA-F]{7})') { $Matches[1] } else { "version $($sante.version)" }
-    return [pscustomobject]@{ pid = $p.Id; sante = $sante; commit = $commit; coupure = $(if ($ancien) { $coupure } else { $null }) }
+    return [pscustomobject]@{ pid = (Get-ServeurDev).Id; sante = $sante; commit = $commit; coupure = $(if ($ancien) { $coupure } else { $null }) }
 }
 
 $sante = Get-Sante
