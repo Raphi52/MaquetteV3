@@ -36,11 +36,16 @@ Exiger(new AccueilEtat().Theme == "clair", "un etat neuf est en theme CLAIR");
 Exiger(AccueilEtat.Charger().Theme == "clair",
     "sans fichier d'etat, l'application ouvre en theme CLAIR");
 
-// ---------- La liste des reglages : neuf themes, codes uniques ----------
-// Les quatre roses (barbie, petale, rosenoir, framboise) s'ajoutent le 11/12/2026 (conv-2474).
+// ---------- La liste des reglages : vingt-neuf themes, codes uniques ----------
+// Les quatre roses (barbie, petale, rosenoir, framboise) s'ajoutent le 11/12/2026 (conv-2474),
+// les vingt tableaux vivants le 17/12/2026 (conv-2681) : dix de jour puis dix de nuit.
 Exiger(ThemesRig.Tous.Select(t => t.Code).SequenceEqual(new[] { "clair", "sombre", "violet", "orange", "argile",
-                                                                 "barbie", "petale", "rosenoir", "framboise" }),
-    "la liste propose clair, sombre, violet, orange, argile, barbie, petale, rosenoir et framboise, dans cet ordre");
+                                                                 "barbie", "petale", "rosenoir", "framboise",
+                                                                 "sakura", "glycine", "nuages", "dunes", "glacier",
+                                                                 "nympheas", "fresque", "porcelaine", "kintsugi", "paravent",
+                                                                 "laque", "bouquet", "paon", "amethyste", "automne",
+                                                                 "foret", "vague", "abysses", "aurore", "etoiles" }),
+    "la liste propose les neuf premiers themes, puis les vingt tableaux vivants, dans cet ordre");
 Exiger(ThemesRig.Tous.Select(t => t.Code).Distinct().Count() == ThemesRig.Tous.Count,
     "chaque code de theme est unique");
 Exiger(ThemesRig.Tous.All(t => !string.IsNullOrWhiteSpace(t.Libelle)),

@@ -1,4 +1,4 @@
-// LES SIX MATIERES DU FOND DE L'ACCUEIL (conv-2630). Cinq sont une image calculee point par point (`plein`), la
+// LES SIX MATIERES CALCULEES DU FOND DE L'ACCUEIL (conv-2630) ; la septieme, les tableaux, est dans tableau.ts. Cinq sont une image calculee point par point (`plein`), la
 // prairie est une vraie scene : ciel, sol, brins d'herbe et pollen. Les couleurs viennent de themes.ts.
 // Uniformes communs : `t` le temps en secondes ; `o` l'elan d'un clic, de 1 a 0 ; `oc` l'endroit du clic ; `s` la souris.
 
@@ -8,7 +8,7 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Points, RepeatWrapping, Scene, ShaderMaterial,
   SphereGeometry, Vector2, type IUniform,
 } from 'three'
-import type { Fond, Matiere, Teintes } from './themes'
+import type { FondCalcule, Matiere, Teintes } from './themes'
 
 // Les couleurs sont deja celles de l'ecran : three.js ne les convertit pas.
 ColorManagement.enabled = false
@@ -22,7 +22,7 @@ export interface Decor {
 }
 
 /** Un hasard qui rend la meme suite a chaque ouverture : l'herbe ne change pas de place d'un jour a l'autre. */
-function hasard(graine: number) {
+export function hasard(graine: number) {
   return () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647 }
 }
 
@@ -51,12 +51,12 @@ function grain(): DataTexture {
   return texture
 }
 
-const BRUIT = `
+export const BRUIT = `
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+vec2(7.1,3.7);a*=.5;}return s;}`
 /** Un grain final, plus fin qu'une nuance : sans lui, les degrades font des marches. */
-const FIN = 'c+=(h1(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}'
+export const FIN = 'c+=(h1(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(c,1.);}'
 
 function communs(teintes: Teintes): Decor['uniformes'] {
   const couleurs = Object.fromEntries(Object.entries(teintes).map(([nom, c]) =>
@@ -67,9 +67,10 @@ function communs(teintes: Teintes): Decor['uniformes'] {
   }
 }
 
-/** Une image calculee sur toute la toile. `v` : la hauteur va de 0 a 1, la largeur de 0 a `cote`. */
-function plein(dessin: string, teintes: Teintes): Decor {
-  const uniformes = communs(teintes), scene = new Scene()
+/** Une image calculee sur toute la toile. `v` : la hauteur va de 0 a 1, la largeur de 0 a `cote`. `autres` : les uniformes
+    que le dessin declare lui-meme. */
+export function plein(dessin: string, teintes: Teintes, autres: Record<string, IUniform> = {}): Decor {
+  const uniformes = { ...communs(teintes), ...autres }, scene = new Scene()
   const declarer = Object.entries(teintes).map(([nom, c]) => `uniform vec3 ${nom}${Array.isArray(c) ? `[${c.length}]` : ''};`).join('')
   const toile = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: uniformes,
@@ -215,4 +216,4 @@ c+=vec3(.30,.20,.07)*exp(-pow((xz.x-(6.-xz.y)*.30)/14.,2.))*smoothstep(.35,1.,y)
 
 const DESSINS: Record<Exclude<Matiere, 'prairie'>, string> = { lagon: LAGON, papier: PAPIER, marbre: MARBRE, soie: SOIE, encre: ENCRE }
 
-export const creerDecor = ({ matiere, teintes }: Fond): Decor => matiere === 'prairie' ? prairie() : plein(DESSINS[matiere], teintes)
+export const creerDecor = ({ matiere, teintes }: FondCalcule): Decor => matiere === 'prairie' ? prairie() : plein(DESSINS[matiere], teintes)

@@ -10,7 +10,9 @@
     "watch": "vite build --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "comparer": "node outils/comparer-captures.mjs"
+    "comparer": "node outils/comparer-captures.mjs",
+    "fonds": "node outils/planche-fonds.mjs",
+    "charte": "node outils/charte-tableaux.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

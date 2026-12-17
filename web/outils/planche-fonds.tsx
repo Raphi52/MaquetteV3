@@ -1,0 +1,35 @@
+// La page de planche-fonds.mjs : ?theme=<code>, et &accueil pour le vrai accueil par-dessus (&reglages : panneau ouvert).
+// Chaque famille porte plusieurs états : c'est là que les couleurs d'un thème se jugent.
+
+import { createRoot } from 'react-dom/client'
+import { Accueil } from '../src/composants/Accueil'
+import { FondTheme } from '../src/accueil/FondTheme'
+import { FONDS } from '../src/accueil/fond/themes'
+import { nouvelAccueil, panneauTuiles, vuePlan } from '../src/test/accueil'
+
+const demande = new URLSearchParams(location.search), theme = demande.get('theme') ?? 'clair', rien = () => undefined
+document.documentElement.setAttribute('data-rig-theme', theme)
+
+const attente = (nom: string, nombre: number, gravite: number) => ({ id: nom, nom, nombre, gravite })
+const familles = [
+  { code: 'arrivees', nom: 'Arrivées', attentes: [attente('IMR à numériser', 66, 1), attente('DAS à numériser', 22, 2)] },
+  { code: 'dca', nom: 'DCA', attentes: [attente('Régularisations', 22, 2), attente('Comptes à déposer', 12, 1), attente('Relances hors délai', 4, 3)] },
+  { code: 'corrections', nom: 'Corrections', attentes: [attente('Rejets Kbis', 6, 3), attente('Adresses', 9, 2)] },
+  { code: 'actes', nom: 'Actes et statuts', attentes: [attente('Statuts à lire', 31, 1)] },
+  { code: 'audiences', nom: 'Audiences', attentes: [attente('Renvois', 8, 2), attente('Rôles à éditer', 3, 1)] },
+  { code: 'injonctions', nom: 'Injonctions de payer', attentes: [attente('Ordonnances', 17, 1), attente('Oppositions', 5, 3)] },
+  { code: 'radiations', nom: 'Radiations', attentes: [attente('Radiations d\'office', 14, 2)] },
+  { code: 'facturation', nom: 'Facturation', attentes: [attente('Avoirs', 2, 1), attente('Impayés', 11, 2)] },
+]
+
+function Page() {
+  if (!demande.has('accueil')) return <div style={{ position: 'fixed', inset: 0, isolation: 'isolate' }}><FondTheme theme={theme} visible /></div>
+  const vue = vuePlan({ nouveau: nouvelAccueil({ familles }) })
+  if (demande.has('reglages')) {
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles({ theme, themes: Object.keys(FONDS).map((code) => ({ code, libelle: code })) })
+  }
+  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><Accueil vue={vue} geste={rien} theme={theme} /></div>
+}
+
+createRoot(document.getElementById('app')!).render(<Page />)

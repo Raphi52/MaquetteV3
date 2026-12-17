@@ -479,3 +479,31 @@ par demande, l'anneau de la demande la plus pressée. C'est le seul écran qui e
   et son habit (`nouveau/habits.ts`) : `themes.test.ts` et `habits.test.ts` sont rouges sinon, et mesurent les contrastes.
 - **Une alerte ajoutée au catalogue** a besoin d'un nom court (`NouvelAccueil.NomsCourts`) : `tests/NouvelAccueilCheck` le dit.
   Le même banc, lancé avec `--vue <fichier>`, écrit la vue en JSON pour regarder la page dans un navigateur.
+
+## Les vingt tableaux vivants de l'accueil (conv-2681, 17/12/2026)
+
+Vingt thèmes posent derrière le nouvel accueil une **peinture animée** : dix de jour, dix de nuit. Les neuf premiers
+thèmes gardent leur fond calculé (`matieres.ts`).
+
+| Quoi | Où |
+|---|---|
+| la peinture et son relief | `wwwroot/fonds/<theme>.webp` (1672 × 941) et `<theme>-relief.webp` |
+| ce qui bouge, et de combien | `Vie`, dans `src/accueil/fond/themes.ts` |
+| le moteur : relief sous la souris, eau, vent, or, étoiles, pétales | `src/accueil/fond/tableau.ts` |
+| les cartes et leurs couleurs | `PALETTES`, dans `src/accueil/nouveau/habits.ts` |
+| les couleurs du reste de l'application | **calculées** depuis la palette, par `src/accueil/nouveau/charte.ts` |
+| la liste proposée à l'agent | `ThemesRig`, dans `AccueilEtat.cs` |
+
+Les peintures ont été générées avec ChatGPT, sans texte, sans personnage et sans ville. Leur relief est estimé par Depth
+Anything V2 ; l'eau et l'or y sont repérés à la main, peinture par peinture.
+
+Commandes, depuis `web/` :
+
+    npm run charte                                  repose les couleurs calculées dans rig-charte.css
+    npm run fonds -- --vignettes                    refait les vignettes du panneau des réglages
+    npm run fonds -- --accueil --themes laque       capture le vrai accueil dans un Chrome invisible (voir l'en-tête)
+    python outils/relief-tableaux.py laque          refait un relief
+
+**Ajouter un tableau** : la peinture dans `wwwroot/fonds/`, ses zones dans `outils/relief-tableaux.py`, sa vie dans
+`themes.ts`, sa palette dans `habits.ts`, sa ligne dans `AccueilEtat.cs`, son code dans `rig-listes.css` (jour) ou
+`rig-palette.css` (nuit). Puis les quatre commandes. Les tests nomment ce qui manque.

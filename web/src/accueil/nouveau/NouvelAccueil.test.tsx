@@ -234,15 +234,15 @@ describe('le nouvel accueil', () => {
     expect(gestes()).toEqual([['theme', 'sombre'], ['ancienAccueil', null], ['ancienAccueil', null]])
   })
 
-  it('les neuf vignettes montrent le thème actif et envoient le code du fond choisi', () => {
-    const themes = ['clair', 'sombre', 'violet', 'orange', 'argile', 'barbie', 'petale', 'rosenoir', 'framboise']
-    const noms = ['Clair', 'Sombre', 'Violet pilules', 'Noir et orange', 'Argile et corail', 'Barbie', 'Pétale poudré', 'Rose et noir', 'Nuit framboise']
+  it('les vignettes montrent le thème actif et envoient le code du fond choisi ; les tableaux vivants viennent en tête', () => {
+    const themes = ['laque', 'clair', 'sombre', 'violet', 'orange', 'argile', 'barbie', 'petale', 'rosenoir', 'framboise']
+    const noms = ['Laque et nacre', 'Clair', 'Sombre', 'Violet pilules', 'Noir et orange', 'Argile et corail', 'Barbie', 'Pétale poudré', 'Rose et noir', 'Nuit framboise']
     const vue = vuePlan({ nouveau: nouvelAccueil() })
     vue.entete.panneauOuvert = true
-    vue.entete.panneau = panneauTuiles({ theme: 'violet', themes: themes.map((code, i) => ({ code, libelle: noms[i]! })) })
+    vue.entete.panneau = panneauTuiles({ theme: 'violet', themes: [...themes.keys()].slice(1).concat(0).map((i) => ({ code: themes[i]!, libelle: noms[i]! })) })
     const { container, un, gestes } = rendre('violet', vue)
     const boutons = [...container.querySelectorAll<HTMLButtonElement>('.na-themes button')]
-    expect(boutons.map(b => b.textContent)).toEqual([...noms.slice(0, 6), 'Pétale', 'Rose et noir', 'Framboise'])
+    expect(boutons.map(b => b.textContent)).toEqual([...noms.slice(0, 7), 'Pétale', 'Rose et noir', 'Framboise'])
     expect(un('.na-themes button[aria-pressed=true]').textContent).toBe('Violet pilules')
     for (const b of boutons) fireEvent.click(b)
     expect(gestes()).toEqual(themes.map(code => ['theme', code]))

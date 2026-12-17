@@ -15,10 +15,13 @@ export function FondTheme({ theme, visible }: { theme: string, visible: boolean 
   useEffect(() => {
     if (sansWebGL()) return
     let parti = false, dessine: FondAnime | null = null
-    void import('./fond/scene').then(({ creerFond }) => {
+    void import('./fond/scene').then(async ({ creerFond }) => {
       if (parti || !toile.current) return
-      dessine = creerFond(toile.current, theme)
-      retenir(dessine)
+      const cree = await creerFond(toile.current, theme)
+      // Le theme a change pendant que la peinture se chargeait.
+      if (parti) { cree.detruire(); return }
+      dessine = cree
+      retenir(cree)
     }).catch((erreur: unknown) => console.error('[accueil] fond du theme non dessine', erreur))
     return () => {
       parti = true

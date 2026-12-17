@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
 import { FondTheme } from '../FondTheme'
+import { fondDe } from '../fond/themes'
 import { IconeMenu } from '../IconeMenu'
 import { Recherche } from '../Recherche'
 import { RondProfil } from '../RondProfil'
@@ -81,7 +82,7 @@ export function NouvelAccueil({ vue, nouveau, theme, couvert, geste, palette, pl
   const basculer = (g: string) => montrer(allume === g ? '' : g)
 
   return (
-    <div className={`rig-na rig-na--${habit.matiere}${habit.matiere === 'billet' ? '' : ' rig-na--cadran'}${habit.nuit ? ' rig-na--nuit' : ''}`} style={habit.style}
+    <div className={`rig-na rig-na--${habit.matiere}${habit.matiere === 'billet' ? '' : ' rig-na--cadran'}${habit.nuit ? ' rig-na--nuit' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}`} style={habit.style}
          onPointerDownCapture={interrompre} onClickCapture={interrompre} onKeyDownCapture={interrompre}
          onKeyDown={(e) => { if (e.key === 'Escape' && groupe.groupe && !palette && !entete.panneauOuvert) { e.stopPropagation(); montrer(retourDe(nouveau, groupe.groupe)) } }}>
       <Definitions habit={habit} />

@@ -17,7 +17,8 @@ public sealed record ThemeRig(string Code, string Libelle, string Fond);
 /// la liste deroulante, le fond de la fenetre et le banc CharteCheck la lisent,
 /// et chaque entree a son bloc <c>[data-rig-theme="code"]</c> dans rig-charte.css.
 /// Violet, orange et argile viennent des maquettes jointes le 18/11/2026 ; les
-/// quatre roses, du /draft « theme girly rose » du 11/12/2026 (conv-2474).
+/// quatre roses, du /draft « theme girly rose » du 11/12/2026 (conv-2474) ; les
+/// vingt tableaux vivants, de la demande du 17/12/2026 (conv-2681).
 /// </summary>
 public static class ThemesRig
 {
@@ -34,6 +35,28 @@ public static class ThemesRig
         new("petale",    "Pétale poudré",    "#FAF1F2"),
         new("rosenoir",  "Rose et noir",     "#F6EFF0"),
         new("framboise", "Nuit framboise",   "#221A1F"),
+
+        // Les vingt tableaux vivants (17/12/2026, conv-2681) : dix de jour, dix de nuit. Leur fond est calcule (npm run charte).
+        new("sakura",    "Cerisier",        "#FCF4F6"),
+        new("glycine",   "Glycine",         "#F9F5FC"),
+        new("nuages",    "Mer de nuages",   "#FFF4EE"),
+        new("dunes",     "Dunes",           "#FFF2E7"),
+        new("glacier",   "Glacier",         "#EFF9FB"),
+        new("nympheas",  "Nymphéas",        "#F5F4FA"),
+        new("fresque",   "Fresque",         "#FBF7EE"),
+        new("porcelaine", "Porcelaine",     "#F8F9FC"),
+        new("kintsugi",  "Kintsugi",        "#F2F8F2"),
+        new("paravent",  "Paravent d'or",   "#FDF5DF"),
+        new("laque",     "Laque et nacre",  "#15110E"),
+        new("bouquet",   "Nature morte",    "#211411"),
+        new("paon",      "Plumes de paon",  "#0B1C1E"),
+        new("amethyste", "Améthyste",       "#1D112C"),
+        new("automne",   "Érables",         "#210F0C"),
+        new("foret",     "Forêt ancienne",  "#101E14"),
+        new("vague",     "Vague",           "#092122"),
+        new("abysses",   "Abysses",         "#09182C"),
+        new("aurore",    "Aurore boréale",  "#0C1B21"),
+        new("etoiles",   "Voie lactée",     "#12152A"),
     ];
 
     /// <summary>Le theme d'un code ; un code inconnu ou vide rend le clair.</summary>

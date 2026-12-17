@@ -6,21 +6,35 @@ import { Liste } from '../Liste'
 import { FONDS } from '../fond/themes'
 import { arreter, type GesteAccueil, type PanneauTuilesVue } from '../types'
 
-// Une seule image pour les neuf vignettes de la maquette : fonds rendus à t = 6 s,
-// en 720 × 460 puis réduits de moitié. Seul le fond choisi occupe la carte graphique.
+// Une seule image pour toutes les vignettes, dans l'ordre de FONDS : « npm run fonds -- --vignettes » la refait depuis les
+// vrais fonds. Seul le fond choisi occupe la carte graphique.
 const vignettes = Object.keys(FONDS)
 const nomsCourts: Record<string, string> = { petale: 'Pétale', framboise: 'Framboise' }
+const estTableau = (code: string) => FONDS[code]?.matiere === 'tableau'
+
+function Apercus({ titre, themes, panneau, geste }: { titre: string, themes: PanneauTuilesVue['themes'], panneau: PanneauTuilesVue, geste: GesteAccueil }) {
+  if (!themes.length) return null
+  return (
+    <>
+      <p className="na-themes__titre">{titre}</p>
+      <div className="na-themes" role="group" aria-label={titre}>
+        {themes.map(({ code, libelle }) => (
+          <button type="button" key={code} aria-pressed={panneau.theme === code} onClick={() => geste('theme', code)}>
+            <span aria-hidden="true"><i style={{ backgroundPositionY: `${100 * vignettes.indexOf(code) / (vignettes.length - 1)}%` }} /></span>
+            {nomsCourts[code] ?? libelle}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
 
 function ApercusThemes({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
   return (
-    <div className="na-themes" role="group" aria-label="Fonds animés">
-      {panneau.themes.map(({ code, libelle }) => (
-        <button type="button" key={code} aria-pressed={panneau.theme === code} onClick={() => geste('theme', code)}>
-          <span aria-hidden="true"><i style={{ backgroundPositionY: `${100 * vignettes.indexOf(code) / (vignettes.length - 1)}%` }} /></span>
-          {nomsCourts[code] ?? libelle}
-        </button>
-      ))}
-    </div>
+    <>
+      <Apercus titre="Tableaux vivants" themes={panneau.themes.filter((t) => estTableau(t.code))} panneau={panneau} geste={geste} />
+      <Apercus titre="Matières" themes={panneau.themes.filter((t) => !estTableau(t.code))} panneau={panneau} geste={geste} />
+    </>
   )
 }
 

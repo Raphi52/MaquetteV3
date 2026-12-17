@@ -6,8 +6,9 @@
 // - une carte trop lente rend d'abord moins de points, puis moins d'images par seconde.
 // Ce fichier et three.js ne se chargent qu'apres l'affichage de l'accueil (import() de FondTheme.tsx).
 
-import { LinearSRGBColorSpace, Mesh, Points, WebGLRenderer, type Material, type Texture } from 'three'
+import { LinearSRGBColorSpace, Mesh, Points, Texture, WebGLRenderer, type Material } from 'three'
 import { creerDecor } from './matieres'
+import { creerTableau } from './tableau'
 import { fondDe } from './themes'
 
 export interface FondAnime {
@@ -25,11 +26,12 @@ export const intervalleFond = (ms: number) => IMAGE * Math.max(1, ms / LENT)
 /** Vrai quand WebGL est calcule par le processeur, faute de carte graphique. */
 export const sansCarte = (nom: string) => /swiftshader|llvmpipe|software|basic render/i.test(nom)
 
-/** Leve si la fenetre n'a pas de WebGL : l'accueil garde alors la couleur unie de son theme. */
-export function creerFond(toile: HTMLCanvasElement, theme: string): FondAnime {
+/** Leve sans WebGL ou sans l'image d'un tableau : l'accueil garde alors la couleur unie de son theme. */
+export async function creerFond(toile: HTMLCanvasElement, theme: string): Promise<FondAnime> {
+  const fond = fondDe(theme), decor = fond.matiere === 'tableau' ? await creerTableau(theme, fond.vie) : creerDecor(fond)
   const zone = toile.parentElement!, rendu = new WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'low-power' })
   rendu.outputColorSpace = LinearSRGBColorSpace
-  const decor = creerDecor(fondDe(theme)), u = decor.uniformes, gl = rendu.getContext()
+  const u = decor.uniformes, gl = rendu.getContext()
   const infos = gl.getExtension('WEBGL_debug_renderer_info')
   let fixe = sansCarte(String(gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
   let actif = true, finesse = 1, demande = 0, precedente = 0, t = 6, depart = -ELAN, largeur = 0, hauteur = 0, mesures: number[] = []
@@ -123,7 +125,7 @@ export function creerFond(toile: HTMLCanvasElement, theme: string): FondAnime {
         objet.geometry.dispose()
         ;(objet.material as Material).dispose()
       })
-      ;(u.T!.value as Texture).dispose()
+      for (const { value } of Object.values(u)) if (value instanceof Texture) value.dispose()
       rendu.dispose()
     },
   }
