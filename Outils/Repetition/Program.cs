@@ -22,11 +22,13 @@ using RigV3.Repetition;
 //       chronometre, le controle de nuit ensuite et sa contre-epreuve ; rapport retour-<date>.json et .md.
 //   RigV3.Repetition supprimer --base rigv3_rep_<...>
 //       supprime une base gardee par --garder, sur le serveur des bancs de ce poste seulement.
-//   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire]
+//   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai]
 //                    [--fichier <json>] [--rapport <dossier>]
 //       les donnees de developpement de l'app (DonneesDev.cs) : copie de RIG_DEV (par defaut), transferee dans une
 //       base V3, base commune avec le greffe au catalogue, agent choisi ; ecrit %LOCALAPPDATA%\RigV3\donnees-dev.json, que
-//       donnees-dev.ps1 relit pour lancer le serveur. Deja pretes : rien n'est refait (--refaire pour les refaire).
+//       donnees-dev.ps1 relit pour lancer le serveur. Deja pretes : rien n'est refait (--refaire pour les refaire) ; si l'elargissement
+//       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
+//       --essai : de meme, puis tout annuler.
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
@@ -111,6 +113,8 @@ switch (args.FirstOrDefault())
                 DossierMigrations = Opt("migrations") ?? Dossier("Base", "migrations"),
                 Fichier = Opt("fichier") ?? PreparationDonneesDev.FichierParDefaut,
                 Refaire = o.ContainsKey("refaire"),
+                Completer = o.ContainsKey("completer") || o.ContainsKey("essai"),
+                Essai = o.ContainsKey("essai"),
                 Sortie = Console.Out,
             });
             Console.WriteLine($"Pretes : greffe {d.Greffe} ({d.NomGreffe}), base V3 {d.BaseV3}, base commune {d.Commune}, agent {d.Compte} ({d.NomAgent}).");
@@ -139,7 +143,7 @@ switch (args.FirstOrDefault())
         Console.Error.WriteLine("        RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ] [--attendues 40] [--fenetre 10] [--parallele 1]");
         Console.Error.WriteLine("        RigV3.Repetition retour (--source <chaine> --accord <BASE> | --copie <chaine> --mois N) --rapport <dossier> [--max-lignes N] [--mois N] [--garder]");
         Console.Error.WriteLine("        RigV3.Repetition supprimer --base rigv3_rep_<...>");
-        Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire]");
+        Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai]");
         return 2;
 }
 

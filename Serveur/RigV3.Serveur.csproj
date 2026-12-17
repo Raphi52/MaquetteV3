@@ -13,6 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Completer la copie de dev ecrit une ligne comme le transfert l'aurait ecrite (Outils/Repetition/CompleterCopie.cs) : memes noms, memes
+         identifiants de correspondance (Recopie/Catalogue.cs, Sql), sans en faire une seconde version. -->
+    <InternalsVisibleTo Include="RigV3.Repetition" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Contrats/RigV3.Contrats.csproj" />
     <ProjectReference Include="../Base/RigV3.Migrations.csproj" />
   </ItemGroup>

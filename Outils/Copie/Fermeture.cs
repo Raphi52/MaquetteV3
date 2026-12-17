@@ -140,6 +140,15 @@ internal sealed class FermetureSurLesCles
     public bool DejaCopiee(int table, object[] valeurs)
         => _identites[table].Any(i => Normaliser(valeurs, i.Rangs, i.Colonnes) is { } k && i.Presentes.Contains(k));
 
+    /// <summary>La ligne de cle primaire <paramref name="cle"/> (d'une colonne) est-elle dans la copie ?</summary>
+    public bool Presente(int table, object cle)
+        => _identites[table] is [{ Rangs.Length: 1 } pk, ..] && Normaliser([cle], [0], pk.Colonnes) is { } k && pk.Presentes.Contains(k);
+
+    /// <summary>Les rangs des colonnes que <see cref="Noter"/> lit dans une ligne de la table : ce qui l'identifie et ce qui vise un parent.
+    /// Une copie deja faite se note en ne relisant qu'elles (Complement.cs).</summary>
+    public int[] RangsNotes(int table)
+        => [.. _identites[table].SelectMany(i => i.Rangs).Concat(_parEnfant[table].SelectMany(l => l.ColonnesEnfant)).Distinct().Order()];
+
     /// <summary>Note une ligne ecrite dans la copie, par ses valeurs SOURCE.</summary>
     public void Noter(int table, object[] valeurs)
     {
@@ -177,10 +186,10 @@ internal sealed class FermetureSurLesCles
     /// Les lectures qui ramenent les lignes de <paramref name="table"/> dont les colonnes <paramref name="filtre"/> valent une des
     /// <paramref name="valeurs"/> (les lignes parentes manquantes d'un lien, ou les lignes enfants d'un lien enfant) : un SELECT seul par
     /// paquet (au plus 2 000 parametres, la limite du serveur est 2 100), parametres au type de la colonne filtree (l'index de la source
-    /// sert). <paramref name="selection"/> : ce que la copie lit de chaque colonne de la table.
+    /// sert). <paramref name="selection"/> : ce que la copie lit de chaque colonne de la table ; <paramref name="suite"/> : ce qui s'ajoute a la condition.
     /// </summary>
     public static IEnumerable<(string Sql, SqlParameter[] Parametres)> Lectures(TableSql table, ColonneSql[] filtre, IReadOnlyList<string> selection,
-                                                                               List<object[]> valeurs)
+                                                                               List<object[]> valeurs, string suite = "")
     {
         var select = $"SELECT {string.Join(", ", selection)} FROM {table.Complet} WITH (NOLOCK) WHERE ";
         var parPaquet = Math.Max(1, 2000 / filtre.Length);
@@ -196,9 +205,17 @@ internal sealed class FermetureSurLesCles
             var where = filtre.Length == 1
                 ? $"{Ddl.Q(filtre[0].Nom)} IN ({string.Join(", ", paquet.Select(v => Param(0, v[0])))})"
                 : string.Join(" OR ", paquet.Select(v => "(" + string.Join(" AND ", filtre.Select((c, i) => $"{Ddl.Q(c.Nom)} = {Param(i, v[i])}")) + ")"));
-            yield return (select + where, [.. p]);
+            yield return ($"{select}({where}){suite}", [.. p]);
         }
     }
+
+    /// <summary>Une cle lue dans la copie (entier ou texte), ecrite dans une condition de la source.</summary>
+    internal static string Litteral(object v) => v switch
+    {
+        int or long or short or byte => Convert.ToString(v, CultureInfo.InvariantCulture)!,
+        string s => $"'{s.Replace("'", "''")}'",
+        _ => throw new InvalidOperationException($"racine d'un type non prevu : {v.GetType().Name}"),
+    };
 
     private static SqlParameter Parametre(string nom, ColonneSql c, object valeur) => c.Type switch
     {

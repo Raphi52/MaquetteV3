@@ -100,7 +100,8 @@ d'avant remis, rouge).
 .\dev.ps1                      # mode développement (reprise à chaud) sur les données de dev
 .\lancer.ps1                   # compile puis lance l'exe, sur les données de dev
 .\dev.ps1 -Demo                # (ou .\lancer.ps1 -Demo) la démonstration, Metier\JeuDemo.cs, sans serveur
-.\donnees-dev.ps1 -Refaire     # refaire la copie (RIG_DEV a changé, migration nouvelle)
+.\donnees-dev.ps1 -Completer   # chercher de nouveau tout ce que l'élargissement demande, ajouter ce qui manque
+.\donnees-dev.ps1 -Refaire     # refaire la copie (migration nouvelle) : les préférences des agents y sont perdues
 .\donnees-dev.ps1 -Arreter     # arrêter le serveur lancé par le script
 ```
 
@@ -110,10 +111,38 @@ appeler `& .\donnees-dev.ps1` dans le même PowerShell avant de la lancer.
 
 | Étape | Qui la fait | Ce qui se passe |
 |---|---|---|
-| Bases | `RigV3.Repetition donnees-dev` (`Outils\Repetition\DonneesDev.cs`) | RIG_DEV est **lu** sur `SQL-DEV\DEV` (SELECT seul) ; la copie s'écrit **telle quelle** sur le SQL Docker du poste (`Outils\Copie` : vrais noms, vrais documents), réduite à 200 lignes par table et fermée sur ses clés, **élargie** (tables de référence entières, lignes enfants des liens métier, cas des gestes du parcours : `PreparationDonneesDev.Elargissement`), **sauf** les tables que lisent les reprises du transfert (21 au 24/11 : comptes, droits, réglages, compteurs, catégories, correspondances des anciens numéros), copiées en entier ; elle est transférée dans une base V3 (comptes, droits, réglages, compteurs : les reprises de la phase 1) ; une base commune porte le greffe **3801** au catalogue, base V2 = la copie, base V3 = la base transférée. ~24 min la première fois (23 min 36 s le 29/11/2026, 905 169 lignes transférées) ; ensuite, quelques secondes (bases retrouvées). |
+| Bases | `RigV3.Repetition donnees-dev` (`Outils\Repetition\DonneesDev.cs`) | RIG_DEV est **lu** sur `SQL-DEV\DEV` (SELECT seul) ; la copie s'écrit **telle quelle** sur le SQL Docker du poste (`Outils\Copie` : vrais noms, vrais documents), réduite à 200 lignes par table et fermée sur ses clés, **élargie** (tables de référence entières, lignes enfants des liens métier, cas des gestes du parcours, dossiers entiers des demandes qui attendent : `PreparationDonneesDev.Elargissement`), **sauf** les tables que lisent les reprises du transfert (21 au 24/11 : comptes, droits, réglages, compteurs, catégories, correspondances des anciens numéros), copiées en entier ; elle est transférée dans une base V3 (comptes, droits, réglages, compteurs : les reprises de la phase 1) ; une base commune porte le greffe **3801** au catalogue, base V2 = la copie, base V3 = la base transférée. ~24 min la première fois (23 min 36 s le 29/11/2026, 905 169 lignes transférées) ; ensuite, quelques secondes (bases retrouvées). |
 | Agent | la même commande | un compte **actif, administrateur d'Amitel**, avec un service et des rôles (les quatre contrôles de SOC-001), qui gère les droits s'il y en a un. Ta session Windows n'est pas forcément un tel compte de RIG_DEV : l'app ouvre donc le greffe par `RIGV3_COMPTE`, que seul un serveur en `Development` écoute. Il est aussi inscrit dans la base commune (routes communes). |
 | Serveur | `donnees-dev.ps1` | compilé dans un dossier neuf, `%LOCALAPPDATA%\RigV3\serveur-dev-<date>` (il ne verrouille ni `Serveur\bin` ni `bin\Debug`, et la dll du serveur en cours ne bloque pas la compilation suivante), lancé sur `http://127.0.0.1:5080` avec la base commune, l'accès aux bases des greffes par le compte `sa` du Docker, en `Development` ; au lancement suivant, **repris tel quel si son code est à jour, relancé sinon** (paragraphe suivant) ; `-Arreter` l'arrête, lui seul (reconnu à sa ligne de commande : une dll de `%LOCALAPPDATA%\RigV3\serveur-dev*` sur l'adresse du port ; aucune note sur disque, dont la perte empêchait toute relance). |
 | App | `donnees-dev.ps1` | `RIGV3_SERVEUR`, `RIGV3_COMPTE`, `RIGV3_GREFFES=3801` posées dans le processus PowerShell : `dotnet watch` (via `dev.ps1`) ou l'exe (`-Lancer`) en hérite. |
+
+**Les bases en place se complètent, sans être refaites** (2026-12-17, `Outils\Repetition\CompleterCopie.cs`). Refaire la
+copie coûte ses préférences à chaque agent (`soc.Preference` : onglets, grille, thème) et son serveur à chaque fil. Pour
+amener des lignes de RIG_DEV qui manquent, on change donc seulement `PreparationDonneesDev.Elargissement` : au
+`donnees-dev.ps1` suivant, les lignes demandées en plus sont **ajoutées** aux deux bases en place, la copie (`dbo.X`) et la
+base V3 (`v2.X` ou sa fiche, avec les règles et les correspondances du transfert). Trois façons de demander :
+
+| Dans `Elargissement` | Ce que ça amène | Exemple |
+|---|---|---|
+| `Cas` | des lignes choisies par une condition jouée sur RIG_DEV | les pièces de la procédure 2023RJ0021 |
+| `Enfants`, `LiensNonDeclares` | les enfants (ou le parent sans clé déclarée) de **toute** ligne de la copie | les parties d'une instance |
+| `Grappes` | des lignes choisies d'après ce que **la copie contient** : ses racines se lisent dans la copie et dans la base V3 | les dossiers RCS des demandes qui attendent un agent |
+
+Les garanties, chacune jouée par `.\tests.ps1 CompleterCopie` (bases jetables, 1 min 30) :
+
+- aucune ligne existante modifiée ni supprimée : chaque table touchée est relue avant de valider (nombre et empreinte), une
+  seule transaction couvre les deux bases ; les déclencheurs de RIG v2 ne jouent pas, les clés de la copie sont vérifiées de nouveau ;
+- un second passage n'ajoute rien ; chaque élément de l'élargissement déjà reçu est noté dans la copie et n'est plus cherché
+  (`-Completer` les cherche tous de nouveau) ;
+- **la copie est une photo** : une ligne née dans RIG_DEV après elle n'entre pas, sauf le parent qu'une ligne exige ;
+- **un identifiant déjà pris n'est jamais partagé** : l'application numérote ses lignes à la suite de la copie, RIG_DEV a donné les
+  mêmes numéros à d'autres. Une telle ligne entre dans la copie, pas dans la base V3, qui la note dans `rec.Rejet` ; une ligne qui la
+  vise entre avec ce lien vide, noté dans `rec.LienCasse` (« sans equivalent dans la V3 »). Le script les compte.
+
+Mesuré le 17/12/2026 sur la copie du 01/12 : 71 000 lignes de 94 tables, 4 min 30 de lecture de RIG_DEV, 35 s d'écriture dont 20 sur la
+base V3, le serveur en service tout du long. Les deux bases sont sauvegardées juste avant (`<base>_avant_complement.bak`, dossier de
+sauvegarde du conteneur `rigv3-sql` ; le complément suivant remplace le fichier). RIG_DEV injoignable : le script le dit et ouvre le jeu en place tel quel. Pour voir
+sans rien garder : `dotnet run --project Outils\Repetition\RigV3.Repetition.csproj -- donnees-dev --essai`.
 
 **Le serveur suit le code du dépôt** (2026-11-25). Avant, un serveur déjà lancé était repris tel quel, même construit
 sur un code d'avant les derniers lots : le 25/11 à 10h25, `/sante` rendait `0b39f4f`, sans le lot 2 (`7feba2c`), et
@@ -159,7 +188,8 @@ les accepte.
 
 Ce que ces données ne donnent pas : les écrans qui n'ont pas encore de partie serveur (actes, audiences,
 facturation… : phase 3) restent sur leur démonstration ; hors socle, la copie est réduite (200 premières lignes par
-table et leurs parents), pas le volume de RIG_DEV.
+table, leurs parents et l'élargissement), pas le volume de RIG_DEV. Un dossier RCS n'y est donc entier que si une demande de
+la copie l'attend.
 
 Le serveur est lancé par `cmd`, qui écrit son journal, sans redirection côté PowerShell : redirigé, il héritait des
 canaux du script, et un appelant qui lisait sa sortie (pipe, `Tee-Object`, un lanceur) attendait la fin du serveur,

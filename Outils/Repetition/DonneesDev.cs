@@ -24,6 +24,10 @@ public sealed record OptionsDonneesDev
     public required string Fichier { get; init; }
     /// <summary>Refaire les bases meme si celles du fichier sont la (les anciennes sont supprimees APRES la reussite).</summary>
     public bool Refaire { get; init; }
+    /// <summary>Completer les bases en place meme si elles ont deja l'elargissement du jour ; un echec est alors une erreur, pas un avertissement.</summary>
+    public bool Completer { get; init; }
+    /// <summary>Jouer ce complement puis l'annuler (OptionsCompleter.Essai).</summary>
+    public bool Essai { get; init; }
     public TextWriter? Sortie { get; init; }
 }
 
@@ -56,7 +60,9 @@ public sealed record DonneesDev(
 ///     transfert ni ses reprises ne les copient (RepriseCourriels n'etait appelee que par son banc, tests/SocleCourrielsCheck), la
 ///     messagerie de la copie n'en avait donc aucun. Ils sont repris de la copie, avec leurs listes de diffusion.
 /// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait, sauf les
-/// modeles de courriel d'un jeu prepare avant le lot 20 (sa base V3 n'a aucun modele de la V2) : ils sont repris une fois.
+/// modeles de courriel d'un jeu prepare avant le lot 20 (sa base V3 n'a aucun modele de la V2) : ils sont repris une fois. Et quand
+/// <see cref="PreparationDonneesDev.Elargissement"/> a change depuis : les lignes qu'il demande en plus sont AJOUTEES aux deux bases en place
+/// (CompleterCopie.cs), sans rien y modifier ; la source injoignable, le jeu en place sert tel quel, et c'est dit.
 /// Tout s'ecrit sur le serveur des bancs de ce poste (<see cref="BaseJetable.ExigerServeurLocal"/>), jamais ailleurs.
 /// </summary>
 public static class PreparationDonneesDev
@@ -83,6 +89,7 @@ public static class PreparationDonneesDev
                 // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
                 if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
                     Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
+                await CompleterAsync(o, precedentes, chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
                 return precedentes;
             }
             Noter($"la base {manque} du jeu precedent n'existe plus : le jeu est refait");
@@ -133,6 +140,7 @@ public static class PreparationDonneesDev
             // 5. Les modeles de courriel du greffe.
             var courriels = await ReprendreCourrielsAsync(chaine(b.Copie), chaine(b.BaseV3), seulementSiAbsents: false, ct);
             Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
+            if (o.MaxLignes is not null) await CompleterCopie.NoterAsync(chaine(b.Copie), Elargissement, ct);
 
             // 4. Le fichier, puis l'ancien jeu supprime.
             var pretes = new DonneesDev(new SqlConnectionStringBuilder(serveur).DataSource, b.Copie, b.BaseV3, commune, o.Greffe, nomGreffe,
@@ -152,6 +160,41 @@ public static class PreparationDonneesDev
         {
             foreach (var nom in new[] { commune, b.BaseV3, b.Copie }) await Repetition.SupprimerAsync(chaine(nom));
             throw;
+        }
+    }
+
+    /// <summary>Un jeu deja pret recoit ce que l'elargissement du jour demande en plus (CompleterCopie.cs). Une copie entiere n'a rien a recevoir ;
+    /// une copie faite d'une autre source ne se complete pas de celle-ci. Un echec (RIG_DEV injoignable) n'empeche pas d'ouvrir le jeu en place,
+    /// sauf si le complement est demande expressement (<see cref="OptionsDonneesDev.Completer"/>).</summary>
+    private static async Task CompleterAsync(OptionsDonneesDev o, DonneesDev d, string copie, string baseV3, Action<string> noter, CancellationToken ct)
+    {
+        var source = new SqlConnectionStringBuilder(o.Source);
+        if (d.MaxLignes is null) return;
+        var nonRecus = (await CompleterCopie.NonRecusAsync(copie, Elargissement, ct)).Count;
+        if (nonRecus == 0 && !o.Completer) return;
+        if (!string.Equals(d.Source, $"{source.DataSource} / {source.InitialCatalog}", StringComparison.OrdinalIgnoreCase))
+        {
+            noter($"jeu non complete : il vient de {d.Source}, pas de {source.DataSource} / {source.InitialCatalog}");
+            return;
+        }
+        noter(o.Completer ? "tout l'elargissement est cherche de nouveau : ce qui manque aux bases en place va y etre ajoute, sans rien refaire"
+                          : $"{nonRecus} element(s) de l'elargissement que les bases en place n'ont pas encore recus : leurs lignes vont y etre ajoutees, sans rien refaire (5 minutes au plus)");
+        try
+        {
+            var b = await CompleterCopie.CompleterAsync(new OptionsCompleter
+            {
+                Source = o.Source, Accord = o.Accord, Copie = copie, BaseV3 = baseV3, Elargir = Elargissement, Forcer = o.Completer, Essai = o.Essai,
+                Sortie = o.Sortie,
+            }, ct);
+            if (b is null) { noter("bases completees entre-temps par un autre appel"); return; }
+            foreach (var t in b.Tables.Where(t => t.Copie + t.Refusees > 0))
+                noter($"  {t.Table} : +{t.Copie} dans la copie, +{t.V3} dans la base V3{(t.Refusees == 0 ? "" : $", {t.Refusees} rejetee(s) de la base V3 (identifiant pris par l'application)")}");
+            foreach (var n in b.Notes) noter($"  note : {n}");
+            noter($"{(o.Essai ? "essai de complement (rien n'est garde)" : "bases completees")} en {b.DureeMs / 1000.0:0} s (ecriture : {b.DureeEcritureMs / 1000.0:0.0} s) : {b.Copie} lignes ajoutees a la copie, {b.V3} a la base V3, {b.Refusees} rejetees de la base V3");
+        }
+        catch (Exception e) when (!o.Completer && e is InvalidOperationException or SqlException or IOException or RefusCopie)
+        {
+            noter($"ATTENTION : bases NON completees, rien n'y a ete ecrit ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
         }
     }
 
@@ -342,6 +385,123 @@ public static class PreparationDonneesDev
         WHERE CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
         """;
 
+    // LES DOSSIERS DES DEMANDES QUI ATTENDENT (lot 2 du plan-000b8029, 17/12/2026). La page d'un dossier ouvert depuis « Mes tâches du jour » n'avait
+    // rien a montrer : dans la base V3 de dev, aucun des huit dossiers des taches n'avait une ligne dans INSCRIT_PM, INSCRIT_PP, ETABLISSEMENT ni
+    // DIRIGEANT ; dans RIG_DEV ils les ont tous (2014B01417 : 33 dirigeants, 4 etablissements, 43 actions, 69 actes, 62 editions). RIG_DEV a
+    // 13 416 demandes qui attendent, sur 3 479 dossiers : ce sont les demandes DE LA COPIE qui disent lesquels (37 dossiers le 17/12/2026).
+
+    /// <summary>Les dossiers a avoir en entier : ceux des demandes de la copie qui attendent un agent (memes etats et meme annee que « Mes tâches
+    /// du jour », LectureTaches.cs), et celui du debiteur de <see cref="ProcedureTemoin"/>.</summary>
+    private const string DossiersQuiAttendent = $"""
+        SELECT d.DMND_ID_DSRCS FROM dbo.DEMANDE AS d
+        WHERE d.DMND_DATE_CREATION >= DATEADD(DAY, -365, CONVERT(date, GETDATE())) AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'I', 'N'))
+        UNION SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = {ProcedureTemoin}
+        """;
+
+    /// <summary>La procedure collective des demandes INTCREA et DEPPC de la base de dev, et l'inscription de sa demande MMA.</summary>
+    private const string ProcedureTemoin = "'2023RJ0021'", InscriptionTemoin = "'2024G000001'";
+
+    /// <summary>Le dossier RCS en entier : les tables qu'ouvre « Informations du dossier » (Metier/InformationsDossier.cs, Sections ; colonnes
+    /// relevees dans RIG_DEV), ses actions avec leurs evenements et leurs notes, ses editions. Suivent par leurs cles, sans cas : le depot et ses
+    /// actes, l'annonce BODACC, le passage au CFE, l'observation, les offices, l'origine du fonds, les adresses, et le document d'une edition
+    /// (GED_RIG : 1 740 pour ces dossiers, 8 Mo en tout, 141 Ko au plus, mesure du 17/12/2026). VIDIGED_INDEX n'a aucune ligne de dossier
+    /// RCS (INSTANCE, PROCEDURE_COLLECTIVE, PREVENTION, MESURE, AUDIENCE seulement) : les actes y sont par leur GUID (ACTDP_GUID_VIDIGED).</summary>
+    private static CasCopie[] DossierEntier()
+    {
+        const string r = GrappeCopie.Marque;
+        static string Cle(string colonne, string table, string ou) => $"SELECT {colonne} FROM dbo.{table} WHERE {ou}";
+        var pm = Cle("INSPM_ID_INSPM", "INSCRIT_PM", $"INSPM_ID_DSRCS IN ({r})");
+        var pp = Cle("INSPP_ID_INSPP", "INSCRIT_PP", $"INSPP_ID_DSRCS IN ({r})");
+        var etablissements = Cle("ETBLS_ID_ETBLS", "ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({r})");
+        var activites = Cle("ACTVT_ID_ACTVT", "ACTIVITE", $"ACTVT_ID_DSRCS IN ({r})");
+        var branches = Cle("BRACT_ID_ANACT", "BRANCHE_ACTIVITE", $"BRACT_ID_ACTVT IN ({activites}) OR BRACT_ID_ETBLS IN ({etablissements})");
+        var entourage = Cle("ENTRG_ID_ENTRG", "ENTOURAGE", $"ENTRG_ID_INSPM IN ({pm}) OR ENTRG_ID_ETBLS IN ({etablissements})");
+        var dirigeants = Cle("DRGNT_ID_DRGNT", "DIRIGEANT", $"DRGNT_ID_DSRCS IN ({r})");
+        var dirigeantsPp = Cle("DRGPP_ID_DRGPP", "DIRIGEANT_PP", $"DRGPP_ID_DRGNT IN ({dirigeants})");
+        var dirigeantsPm = Cle("DRGPM_ID_DRGPM", "DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({dirigeants})");
+        var tns = $"TNS_ID_INSPP IN ({pp}) OR TNS_ID_DRGPP IN ({dirigeantsPp})";
+        var actions = Cle("ACTRC_ID_ACTRC", "ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})");
+        (string Table, string Filtre)[] tables =
+        [
+            ("NOTE_DOSSIER_RCS", $"NDSRC_ID_DSRCS IN ({r})"),
+            ("MENTION_OBSERVATION", $"MNTOB_ID_DSRCS IN ({r})"),
+            ("MENTION_SPECIAL", $"MNTSP_ID_MNOBS IN ({Cle("MNTOB_ID_MNOBS", "MENTION_OBSERVATION", $"MNTOB_ID_DSRCS IN ({r})")})"),
+            ("CONTRAT_APPUI", $"COAPP_ID_DSRCS IN ({r})"),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({r})"),
+            ("INSAISISSABILITE", $"INSAI_ID_INSPP IN ({pp})"),
+            ("SITUATION_MATRIMO", $"MTRMN_ID_INSPP IN ({pp})"),
+            ("TNS", tns),
+            ("TNS_BENEFICIAIRE", $"TNSBE_ID_TNS IN ({Cle("TNS_ID_TNS", "TNS", tns)})"),
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({r})"),
+            ("CAPITAL", $"CPTL_ID_INSPM IN ({pm})"),
+            ("ENTOURAGE", $"ENTRG_ID_INSPM IN ({pm}) OR ENTRG_ID_ETBLS IN ({etablissements})"),
+            ("EXERCICE", $"EXRCC_ID_DSRCS IN ({r})"),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({r})"),
+            ("ACTIVITE", $"ACTVT_ID_DSRCS IN ({r})"),
+            ("BRANCHE_ACTIVITE", $"BRACT_ID_ACTVT IN ({activites}) OR BRACT_ID_ETBLS IN ({etablissements})"),
+            ("ACTIVITE_CONDITIONS_EXERCICE", $"ACTCE_ID_ETBLS IN ({etablissements}) OR ACTCE_ID_ANACT IN ({branches})"),
+            ("LOI_1956", $"LOI56_ID_ENTRG IN ({entourage}) OR LOI56_ID_ANACT IN ({branches})"),
+            ("MUTATION_FONDS", $"MTFND_ID_ENTRG IN ({entourage}) OR MTFND_ID_ANACT IN ({branches})"),
+            ("AFFECTATION_PATRIMOINE", $"AFFPA_ID_DSRCS IN ({r})"),
+            ("HORS_RESSORT", $"HRRSS_ID_DSRCS IN ({r})"),
+            ("DIRIGEANT", $"DRGNT_ID_DSRCS IN ({r})"),
+            ("DIRIGEANT_PP", $"DRGPP_ID_DRGNT IN ({dirigeants})"),
+            ("DIRIGEANT_PM", $"DRGPM_ID_DRGNT IN ({dirigeants})"),
+            ("REPRESENTANT_PM", $"RPPM_ID_DRGPM IN ({dirigeantsPm})"),
+            ("BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})"),
+            ("BEN_EFFEC_MODAL_CTRL", $"BENMC_ID_BENEF IN ({Cle("BENEF_ID_BENEF", "BENEFICIAIRE_EFFECTIF", $"BENEF_ID_DSRCS IN ({r})")})"),
+            ("ACTION_RCS", $"ACTRC_ID_DSRCS IN ({r})"),
+            ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})"),
+            ("NOTE_ACTION_RCS", $"NACRC_ID_ACTRC IN ({actions})"),
+            // Par sa demande : DMNED_ID_DSRCS n'est rempli sur aucune des lignes de RIG_DEV (17/12/2026).
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({Cle("DMND_ID_DMND", "DEMANDE", $"DMND_ID_DSRCS IN ({r})")})"),
+        ];
+        return [.. tables.Select(t => new CasCopie($"dossier des taches : {t.Table}", t.Table, t.Filtre, 20_000))];
+    }
+
+    /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
+    /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
+    private static CasCopie[] ProcedureEtInscription()
+    {
+        const string pc = $"SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = {ProcedureTemoin}";
+        const string instances = $"SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc})";
+        const string inscription = $"SELECT INEDT_ID_INSCR FROM dbo.INSCRIPTION WHERE INEDT_NUM_INSCRIPTION = {InscriptionTemoin}";
+        (string Table, string Filtre)[] tables =
+        [
+            ("PROCEDURE_COLLECTIVE", $"PRCLL_NUM_PC = {ProcedureTemoin}"),
+            ("CHIFFRES_PC", $"CHFPC_ID_PRCLL IN ({pc})"),
+            ("CREANCE_PC", $"CRNPC_ID_PRCLL IN ({pc})"),
+            ("DIRIGEANT_PC", $"DRGPC_ID_PRCLL IN ({pc})"),
+            ("ELEMENT_ACTIF", $"ELMAC_ID_PRCLL IN ({pc})"),
+            ("ENTOURAGE_PC", $"ERGPC_ID_PRCLL IN ({pc})"),
+            ("ETABLISSEMENT_PC", $"ETBPC_ID_PRCLL IN ({pc})"),
+            ("INTERVENANT_PC", $"INTRP_ID_PRCLL IN ({pc})"),
+            ("NOTE_PROCEDURE", $"NTPRC_ID_PRCLL IN ({pc}) OR NTPRC_ID_INSTN IN ({instances})"),
+            ("PC_ETAT_HISTO", $"PETHT_ID_PRCLL IN ({pc})"),
+            ("RIG_MOTS_DIRECTEUR_PCINST", $"MDPCI_ID_PRCLL IN ({pc}) OR MDPCI_ID_INSTN IN ({instances})"),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})"),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})"),
+            ("CHEF_DEMANDE", $"CHFDM_ID_INSTN IN ({instances})"),
+            // La piece numerisee d'une procedure ou d'une instance : son index, le document est dans VidiGED.
+            ("VIDIGED_INDEX", $"(VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE' AND VGIDX_ID_ENTITE IN ({pc})) OR (VGIDX_TYPE_ENTITE = 'INSTANCE' AND VGIDX_ID_ENTITE IN ({instances}))"),
+            ("INSCRIPTION", $"INEDT_NUM_INSCRIPTION = {InscriptionTemoin}"),
+            ("ACTE_ENDETTEMENT", $"ACEND_ID_INSCR IN ({inscription})"),
+            ("ACTEUR_INSCRIPTION", $"ACTINS_ID_INSCR IN ({inscription})"),
+            ("BIEN_CONCERNE", $"BNCNC_ID_INSCR IN ({inscription})"),
+            ("CREANCIER", $"CREND_ID_INSCR IN ({inscription})"),
+            ("DEBITEUR_END", $"DBEND_ID_INSCR IN ({inscription})"),
+            ("DOCUMENT_FIGE", $"DCMFG_ID_INSCR IN ({inscription})"),
+            ("FORMALITE_ENDETTEMENT", $"FMEDT_ID_INSCR IN ({inscription})"),
+            ("INSCRIPTION_GED_ANNEXES", $"INSGA_ID_INSCR IN ({inscription})"),
+            ("MENTION_MARGINALE", $"MNMRG_ID_INSCR IN ({inscription})"),
+            ("RADIATION_TOTALE", $"RDTTL_ID_INSCR IN ({inscription})"),
+            ("WARRANT", $"WARRAN_ID_INSCR IN ({inscription})"),
+            ("ZONE_NOTE", $"ZNNT_ID_INSCR IN ({inscription})"),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN (SELECT DMND_ID_DMND FROM dbo.DEMANDE WHERE DMND_ID_INSCR IN ({inscription}))"),
+        ];
+        return [.. tables.Select(t => new CasCopie($"procedure et inscription des taches : {t.Table}", t.Table, t.Filtre, 5_000))];
+    }
+
     /// <summary>
     /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
     /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
@@ -353,7 +513,10 @@ public static class PreparationDonneesDev
     ///  - les lignes ENFANTS des lignes copiees, pour les liens metier : les parties d'une instance (export Excel des instances), les
     ///    lignes d'une facture, les pieces d'un depot, la ventilation d'un encaissement, et d'une procedure collective ses instances,
     ///    evenements, juges-commissaires et mandataires ; les evenements d'une instance ;
-    ///  - des lignes choisies pour chaque cas qu'un geste du parcours exige (<see cref="CasCopie"/>), mesures sur RIG_DEV le 29/11/2026.
+    ///  - des lignes choisies pour chaque cas qu'un geste du parcours exige (<see cref="CasCopie"/>), mesures sur RIG_DEV le 29/11/2026 ;
+    ///  - les dossiers entiers derriere les demandes qui attendent (<see cref="DossierEntier"/>), la procedure collective et l'inscription des
+    ///    taches judiciaires (<see cref="ProcedureEtInscription"/>). Sans lien enfant sur DOSSIER_RCS : la copie a 11 355 dossiers.
+    /// Le changer suffit : le prochain donnees-dev.ps1 ajoute ce qui manque aux bases en place (<see cref="CompleterCopie"/>).
     /// </summary>
     public static ElargissementCopie Elargissement { get; } = new()
     {
@@ -429,8 +592,9 @@ public static class PreparationDonneesDev
             new("editions des commandes web validees", "DEMANDE_EDITION",
                 $"DMNED_ID_DMND IN (SELECT c.CMDWB_ID_DMND FROM dbo.COMMANDE_WEB c WHERE {CommandesWebValidees.Replace("CMDWB_", "c.CMDWB_")})", 200),   // 69
             // Voir un PDF : les archives PDF les plus recentes, de 2 Mo au plus (16 285 PDF archives dans RIG_DEV, aucun parmi les 200 premiers).
+            // Cherchees parmi les 100 000 dernieres entrees : sur toute la table (6,8 millions de lignes, 8 Go), ce cas prenait 236 s (17/12/2026).
             new("archives GED en PDF", "GED_RIG",
-                "LOWER(LTRIM(RTRIM(GDRG_EXTENSION))) = 'pdf' AND GDRG_FICHIER IS NOT NULL AND DATALENGTH(GDRG_FICHIER) <= 2000000", 20,
+                "GDRG_ID_GED_RIG > (SELECT MAX(g.GDRG_ID_GED_RIG) - 100000 FROM dbo.GED_RIG g) AND LOWER(LTRIM(RTRIM(GDRG_EXTENSION))) = 'pdf' AND GDRG_FICHIER IS NOT NULL AND DATALENGTH(GDRG_FICHIER) <= 2000000", 20,
                 "GDRG_DATE_ARCHIVAGE DESC"),
             // Lot 8 du meme plan (29/11/2026), mesures sur RIG_DEV ; sur la copie d'avant, ces trois ecrans montraient 0 ligne ou refusaient.
             // Surveillance BODACC : les annonces a corriger au controle qualite (LecteurRejetsBodacc.cs ; 2 dans RIG_DEV, ids 715481 et
@@ -471,7 +635,9 @@ public static class PreparationDonneesDev
                 $"AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat}))", 80),
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
+            .. ProcedureEtInscription(),
         ],
+        Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],
     };
 
     private static string Bilan(BilanRepriseCourriels b)

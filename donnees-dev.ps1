@@ -4,7 +4,8 @@
 #   .\donnees-dev.ps1            prepare les bases (la 1re fois : ~24 min), demarre le
 #                                serveur V3, pose RIGV3_SERVEUR / RIGV3_COMPTE / RIGV3_GREFFES
 #   .\donnees-dev.ps1 -Lancer    ... puis lance l'application (bin\Debug) branchee
-#   .\donnees-dev.ps1 -Refaire   refait la copie (RIG_DEV a change, migration nouvelle)
+#   .\donnees-dev.ps1 -Completer cherche de nouveau TOUT ce que l'elargissement demande, et ajoute ce qui manque
+#   .\donnees-dev.ps1 -Refaire   refait la copie (migration nouvelle) : les preferences des agents y sont perdues
 #   .\donnees-dev.ps1 -Arreter   arrete le serveur lance par ce script
 #   .\dev.ps1, .\lancer.ps1      l'appellent d'office (mode par defaut depuis le 2026-11-24 ;
 #                                -Demo pour la demonstration)
@@ -13,14 +14,24 @@
 #   - RIG_DEV est LU sur SQL-DEV\DEV (SELECT seul) ; la copie s'ecrit TELLE QUELLE
 #     sur le SQL Server Docker de ce poste (vrais noms, vrais documents) ;
 #   - elle garde 200 lignes par table et leurs parents, ELARGIE aux tables de reference entieres,
-#     aux lignes enfants des liens metier (parties d'une instance, lignes d'une facture...) et
-#     aux cas des gestes du parcours (DonneesDev.cs, Elargissement) ;
+#     aux lignes enfants des liens metier (parties d'une instance, lignes d'une facture...),
+#     aux cas des gestes du parcours et aux dossiers entiers des demandes qui attendent
+#     (DonneesDev.cs, Elargissement) ;
 #   - elle est transferee dans une base V3 (comptes, droits, reglages, compteurs) ;
 #   - une base commune porte le greffe 3801 au catalogue ;
 #   - l'agent est un administrateur d'Amitel de la copie (ta session Windows n'en est pas
 #     forcement un dans RIG_DEV, d'ou RIGV3_COMPTE et un serveur en
 #     Development, seul a ecouter ce changement de compte).
 # Les noms des bases et de l'agent : %LOCALAPPDATA%\RigV3\donnees-dev.json.
+#
+# L'elargissement a change depuis (un cas, un lien, une grappe de plus dans DonneesDev.cs) : les lignes qu'il
+# demande en plus sont AJOUTEES aux deux bases en place, des l'appel suivant, sans rien refaire
+# (Outils\Repetition\CompleterCopie.cs, 2026-12-17) : aucune ligne existante modifiee ni supprimee, les preferences
+# des agents restent, un second passage n'ajoute rien, le serveur n'est pas arrete. Une sauvegarde des deux bases
+# est prise avant (BACKUP DATABASE, dossier de sauvegarde du conteneur). Une ligne de RIG_DEV nee apres la copie
+# n'entre pas ; une ligne dont l'application a deja pris l'identifiant entre dans la copie, pas dans la base V3
+# (comptee a l'ecran, notee dans rec.Rejet). Compter 5 minutes si tout est a chercher, une seule fois.
+# RIG_DEV injoignable : c'est dit, et le jeu en place sert tel quel.
 #
 # Le serveur tourne depuis sa PROPRE sortie (%LOCALAPPDATA%\RigV3\serveur-dev-<date>) : il ne
 # verrouille ni Serveur\bin ni bin\Debug, que les bancs et l'app recompilent. Il reste
@@ -44,6 +55,7 @@
 param(
     [switch]$Lancer,
     [switch]$Refaire,
+    [switch]$Completer,
     [switch]$Arreter,
     [int]$Port = 5080
 )
@@ -155,6 +167,7 @@ for ($i = 0; $i -lt 60 -and ((& docker ps --filter 'name=^rigv3-sql$' --format '
 Ecrire 'Donnees de developpement : verification des bases (la premiere preparation prend ~24 min)...'
 $options = @('run', '--project', (Join-Path $racine 'Outils\Repetition\RigV3.Repetition.csproj'), '--', 'donnees-dev', '--fichier', $fichierDonnees)
 if ($Refaire) { $options += '--refaire' }
+if ($Completer) { $options += '--completer' }
 & dotnet @options
 if ($LASTEXITCODE -ne 0) { throw "Les donnees de developpement ne sont pas pretes (code $LASTEXITCODE) : voir les lignes au-dessus." }
 $d = Get-Content $fichierDonnees -Raw | ConvertFrom-Json
