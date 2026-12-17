@@ -1,5 +1,10 @@
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
 
@@ -8,6 +13,7 @@ using RigV3Desktop.Pont;
 //  1. Le catalogue : chaque alerte a un nom court, et mene a un ecran qui existe ; deux cartes voisines ne se confondent pas.
 //  2. La vue : les familles comptent EXACTEMENT les alertes relevees, un ecran porte les alertes dont il est la destination.
 //  3. Le choix de l'accueil : nouveau par defaut, l'ancien par un geste, retenu dans accueil.json et dans les preferences.
+//  4. Les widgets (Pont/WidgetsAccueil.cs) : ce que chacun lit, la grille retenue, les droits, et quand la base est relue.
 //
 //  NouvelAccueilCheck.exe --vue <fichier> : ecrit aussi la vue de l'application en JSON (ce que la page recoit), pour
 //  regarder l'accueil dans un navigateur, sans la fenetre.
@@ -34,12 +40,6 @@ string CibleDe(int code) => types.Single(t => t.Code == code).Cible;
 Exiger(CibleDe(236) == "PROC_DAS" && CibleDe(37) == "PROC_VNOTIF" && CibleDe(59) == "PROC_DCA_RELANCE" && CibleDe(212) == "PROC_REJETS_BILANS"
        && CibleDe(185) == "PROC_ACTREJ" && CibleDe(210) == "PROC_DBEN_ALERT" && CibleDe(CatalogueAlertes.CodeReprisesAValider) == "PROC_REPRIPM",
     "une alerte mene a SON ecran : actes deposes, notifications, relances DCA, bilans en rejet, actes rejetes, divergences, reprises");
-
-Exiger(NouvelAccueil.DetailCourt("004155 - Depot d actes - TRANSNORD SA - signalé il y a 14 j") == "TRANSNORD SA, signalé il y a 14 j"
-       && NouvelAccueil.DetailCourt("la plus ancienne : J+11 - Depot de bilan - TRANSNORD SA") == "la plus ancienne : J+11, TRANSNORD SA"
-       && NouvelAccueil.DetailCourt("le plus ancien signalé il y a 2 j - traitement en lot") == "le plus ancien signalé il y a 2 j"
-       && NouvelAccueil.DetailCourt("page 3 illisible") == "page 3 illisible" && NouvelAccueil.DetailCourt("004176 - M. DURAND") == "004176 - M. DURAND",
-    "le detail d'une tache garde la societe et l'attente, et rien d'autre");
 
 // ============================================================ 2 et 3. LA SESSION, dans un bac a sable : JAMAIS l'etat reel de l'utilisateur
 
@@ -70,7 +70,7 @@ try
     Exiger(n.Familles.All(f => f.Code != "corrections" || f.Attentes.All(a => a.Nom != "Reprises à valider")), "les reprises n'ont de carte que leur compte reel : sans serveur, aucune");
 
     var conflits = new AlerteGreffe(SessionAccueil.IdAlerteConflits, "3 fiche(s) modifiee(s) des deux cotes", "", "", EcranConflits.Code, "", CatalogueAlertes.Corrections, 3);
-    Exiger(NouvelAccueil.Vue([conflits], [], [], _ => [], [], null, [], []).Familles.Single().Attentes.Single() is { Nom: "Fiches en conflit", Nombre: 3 },
+    Exiger(NouvelAccueil.Vue([conflits], [], _ => [], [], null, [], []).Familles.Single().Attentes.Single() is { Nom: "Fiches en conflit", Nombre: 3 },
         "les fiches en conflit, relevees par le serveur, ont aussi un nom court : le nombre n'y est pas ecrit deux fois");
 
     var ecrans = n.Operations.SelectMany(o => o.Ecrans).ToArray();
@@ -95,13 +95,132 @@ try
     Exiger(Vue().Nouveau!.Favoris.Single() is { Code: "PROC_DCA", Favori: true } && Vue().Nouveau!.Operations.SelectMany(o => o.Ecrans).Single(e => e.Code == "PROC_DCA").Favori, "un ecran etoile est dans les favoris, et garde son etoile dans son operation");
     Agir("favori", "PROC_DCA");
 
-    Exiger(n.Taches.Select(t => t.Id).SequenceEqual(accueil.Taches.OrderByDescending(a => a.Gravite).ThenBy(a => a.Titre, StringComparer.OrdinalIgnoreCase).Select(a => a.Id)), $"les taches du jour, la plus grave en tete ({n.Taches.Length})");
     Exiger(n.Mesures.Length == 6 && n.Mesures[0].Libelle == "Dossiers traités" && Vue().Entete.Phrase.Traites == n.Mesures[0].Valeur, "les six mesures, nommees avec leurs accents, aux memes valeurs que la phrase du jour");
     Exiger(n.Equipe is { Length: > 0 }, "le greffier voit les derniers gestes de l'equipe");
     var autre = JeuDemo.Comptes.First(c => !JournalActions.VisiblePour(c));
     Agir("login", autre.Login);
     Exiger(Vue().Nouveau!.Equipe is null, $"un compte qui ne valide pas ({autre.Login}) ne les voit pas, et ne sait pas qu'ils existent");
     Agir("login", JeuDemo.Comptes[0].Login);
+
+    // ======================================================== 4. LES WIDGETS
+    WidgetsVue Widgets() => Vue().Nouveau!.Widgets!;
+    void Refuse(string geste, object valeur, string quoi)
+    {
+        var avant = JsonSerializer.Serialize(Etat());
+        var refuse = false;
+        try { Agir(geste, valeur); } catch (InvalidOperationException) { refuse = true; }
+        Exiger(refuse && JsonSerializer.Serialize(Etat()) == avant, quoi);
+    }
+    static GrilleAccueil Etat() => AccueilEtat.Charger().Grille;
+    object Grille(string metier, params (string Id, int X, int Y, int L, int H)[] places) => new { metier, places = places.Select(p => new { id = p.Id, x = p.X, y = p.Y, l = p.L, h = p.H }) };
+
+    var w = Widgets();
+    var l = w.Lectures;
+    Exiger(w is { Metier: "responsable", Grille.Length: 0, Note: "", Rappel: "", Cochees.Length: 0 }, "a la premiere ouverture : la grille de depart du greffier, rien de range, rien de note");
+    Exiger(new[] { l.Taches, l.Delais, l.Audiences, l.Ordonnances, l.Collegues, l.Arrivees }.All(x => x is { Mode: "demo", Message: null }), "sans serveur, les six widgets lus montrent la demonstration, et la disent");
+    Exiger(l.Taches!.Total == JeuDemo.Demandes.Count(d => d.EnCours && d.Utilisateur == JeuDemo.Comptes[0].Signature) && l.Taches.Lignes.All(x => x.Id.Length > 0 && x.Detail.StartsWith("À traiter : ", StringComparison.Ordinal)) && l.Taches.Lignes[0].Repere == "4 j",
+        $"les taches : les demandes en cours de l'agent, et de lui seul ({l.Taches.Total})");
+    Exiger(l.Delais!.Lignes[0] is { Nom: "TRANSNORD SA", Repere: "+4 j", Gravite: 3, Numero: "004151" } && l.Delais.Lignes.Count(x => x.Gravite == 3) == JeuDemo.DemandesHorsDelai().Length && l.Delais.Total == JeuDemo.Demandes.Count(d => d.EnCours),
+        $"les delais : le plus en retard d'abord, autant de retards que l'accueil en compte ({l.Delais.Total} demandes)");
+    Exiger(l.Audiences is { Total: 0 } au && au.Lignes.Length == 3 && au.Lignes[0] is { Nom: "Procedure collective", Detail: "9 h, 1re chambre, 14 affaires", Repere: "15 sept.", Heure: null },
+        "les audiences : aucune aujourd'hui, la prochaine avec sa date, son heure et ses affaires");
+    Exiger(l.Ordonnances!.Total == l.Ordonnances.Lignes.Length && l.Ordonnances.Total > 0 && l.Ordonnances.Lignes.All(x => x.Detail.Length > 0 && !x.Detail.StartsWith("Rôle", StringComparison.Ordinal)), $"les ordonnances a signer, chacune avec son objet ({l.Ordonnances.Total})");
+    Exiger(l.Collegues!.Lignes.Length > 0 && l.Collegues.Lignes.All(x => x.Detail != JeuDemo.Comptes[0].Signature && x.Numero is not null), $"les dossiers tenus par un AUTRE agent, jamais les siens ({l.Collegues.Total})");
+    Exiger(l.Arrivees!.Total == JeuDemo.Arrivees.Count(a => a.Instant.Date == JeuDemo.Aujourdhui) && l.Arrivees.Heures.Sum() == l.Arrivees.Total && l.Arrivees.Lignes.Sum(x => x.Nombre) == l.Arrivees.Total && l.Arrivees.Total > 0,
+        $"les arrivees du jour, par heure et par mode, une fois chacune ({l.Arrivees.Total})");
+
+    // La grille de l'agent : retenue, et suivie d'un poste a l'autre.
+    Agir("grille", Grille("tribunal", ("audiences", 0, 0, 6, 4), ("note", 6, 0, 6, 2)));
+    Exiger(Widgets() is { Metier: "tribunal", Grille: [{ Id: "audiences", L: 6, H: 4 }, { Id: "note", X: 6 }] } && Etat().Places.Count == 2 && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.Grille)), "la grille rangee est retenue, et suit l'agent d'un poste a l'autre");
+    Refuse("grille", Grille("tribunal", ("audiences", 0, 0, 6, 4), ("note", 5, 0, 6, 2)), "deux widgets l'un sur l'autre : refuse, la grille d'avant reste");
+    Refuse("grille", Grille("tribunal", ("audiences", 8, 0, 6, 4)), "un widget hors du cadre : refuse");
+    Refuse("grille", Grille("tribunal", ("audiences", 0, 0, 1, 4)), "un widget trop etroit : refuse");
+    Refuse("grille", Grille("tribunal", ("meteo", 0, 0, 4, 4)), "un widget inconnu : refuse");
+    Refuse("grille", Grille("cuisine", ("note", 0, 0, 4, 4)), "un metier inconnu : refuse");
+    Agir("grille", Grille("formalites"));
+    Exiger(Widgets() is { Metier: "formalites", Grille.Length: 0 }, "repartir d'un metier : plus rien de range, la page reprend sa grille de depart");
+
+    Agir("note", new { texte = "Rappeler Me Lefevre", rappel = "2026-12-17T16:00" });
+    Exiger(Widgets() is { Note: "Rappeler Me Lefevre", Rappel: "2026-12-17T16:00" } && Etat() is { Note: "Rappeler Me Lefevre" }, "le pense-bete et son heure sont retenus");
+    Refuse("note", new { texte = "x", rappel = "2026-12-17T25:99" }, "une heure qui n'existe pas : refuse");
+    Agir("note", new { texte = new string('a', 3000), rappel = "" });
+    Exiger(Widgets().Note.Length == GrilleAccueil.NoteAuPlus, "un texte colle trop long est coupe");
+
+    var tache = l.Taches!.Lignes[0].Id;
+    Agir("cocher", tache);
+    Exiger(Widgets().Cochees.SequenceEqual([tache]) && Etat().CocheesLe(DateTime.Today.AddDays(1)).Length == 0, "une tache cochee le reste aujourd'hui, elle revient demain");
+    Agir("cocher", tache);
+    Exiger(Widgets().Cochees.Length == 0, "un second clic la decoche");
+
+    // Les droits : un profil sans l'ecran n'a pas le widget.
+    var registre = JeuDemo.Comptes.First(c => !PerimetreProfil.Visible("PROC_ORDOSIGN", c.Domaines));
+    Agir("login", registre.Login);
+    Exiger(Widgets().Lectures is { Ordonnances: null, Audiences: null, Delais: not null }, $"un agent du registre ({registre.Login}) n'a ni ordonnances ni audiences");
+    Agir("login", JeuDemo.Comptes[0].Login);
+    Exiger(Widgets().Lectures.Ordonnances is not null, "le greffier les retrouve");
+    Exiger(WidgetsAccueil.MetierPropose("Service Judiciaire", registre) == "tribunal" && WidgetsAccueil.MetierPropose("Registre du Commerce et des sociétés", registre) == "formalites"
+           && WidgetsAccueil.MetierPropose("Cabinet des Greffiers", registre) == "responsable" && WidgetsAccueil.MetierPropose("Amitel", registre) == "tribunal" && WidgetsAccueil.MetierPropose(null, registre) == "formalites",
+        "la grille de depart suit le service de la fiche de l'agent (les services de RIG_DEV)");
+
+    // Branche au serveur : des lignes de la forme de celles que rend la copie de RIG_DEV.
+    var jour = DateTime.Today;
+    DemandeLue Demande(string nom, string traitement, string dossier, int age) => new("D1", nom, dossier, "", "", traitement, "Libellé " + traitement, "Qualifiée", false, jour.AddDays(-age), null, "");
+    var recues = new List<string>();
+    LecturesWidgets Brancher(Func<string, object?> repondre)
+    {
+        recues.Clear();
+        var serveur = new ClientServeur(new Uri("http://banc/"), new FauxServeur((route, corps) => { recues.Add(route + " " + corps); return repondre(route); }));
+        return WidgetsAccueil.LireAsync(serveur, "3801", _ => true, "ADMIN").GetAwaiter().GetResult();
+    }
+    var s = Brancher(route => route switch
+    {
+        _ when route.EndsWith("/taches", StringComparison.Ordinal) => new TachesLues([
+            new("D10", "SARL LANA", "2006B01930", "Dépôt des comptes annuels", GestesTache.Relancer, jour.AddDays(-20)), new("D11", "CARROSSERIE DU PRE", "2022B3", "Modification", GestesTache.Reprendre, jour.AddDays(-3)),
+            new("D12", "D2632800089", "2026A00932", "Requisitions", GestesTache.Terminer, jour), new("D13", "OR'TEST", "", "Inscription", GestesTache.Traiter, jour.AddDays(-1)), new("D14", "GALAUP", "", "Inscription", GestesTache.Traiter, jour.AddDays(-30))], 5, 3, jour.AddDays(-14)),
+        _ when route.EndsWith("/demandes", StringComparison.Ordinal) => new DemandesLues([Demande("SCI DU PARC", "B1_C", "2026B1", 2), Demande("D2632800086;D2632800087", "REQUI", "1990B00687", 23), Demande("Commande n° 61002", "CMD_WEB", "", 80), Demande("MARTIN EURL", "MMA", "", 7)], 4, [], [], []),
+        _ when route.EndsWith("/audiences", StringComparison.Ordinal) => new AudiencesProgrammeesLues([new(jour, "10:15", "contentieux général", "Audience de mise en état", "", true, false, 1), new(jour.AddDays(1), "14:00", "Audience de référé", "2", "", true, false, 0)], 2, [], [], [], []),
+        _ when route.EndsWith("/verrous", StringComparison.Ordinal) => new VerrousLus([new("2026B1", "K2 Innovation", "D3", "MB1", "En cours", "durand", jour), new("2026B2", "La mienne", "D4", "MB1", "En cours", "admin", jour)], 2),
+        _ when route.EndsWith("/arrivees", StringComparison.Ordinal) => new ArriveesLues([new("A1", jour.AddHours(9), "PTT", "Poste", "", "", "", false, "", "", "", true, false), new("A2", jour.AddHours(9.5), "PTT", "Poste", "", "", "", false, "", "", "", true, false), new("A3", jour.AddHours(11), "EDI", "Edi", "", "", "", false, "", "", "", true, false)], 3, 0, []),
+        _ => new { branchee = true, total = 2, lignes = new object[] {
+            new { nom = "Juge Commissaire # GARAGE VIALLE", precisions = $"Rôle 2026OP1 · Ordonnance de caducité · prévue le {jour.AddDays(1):dd/MM/yyyy} · non numérisée", groupe = "OP", etat = "AFaire", faites = Array.Empty<string>(), id = "1", valeurs = Array.Empty<string>(), saisies = new { } },
+            new { nom = "ALLIMAND", precisions = $"Rôle 2026OP2 · Injonction · prévue le {jour.AddDays(-1):dd/MM/yyyy}", groupe = "IP", etat = "AFaire", faites = Array.Empty<string>(), id = "2", valeurs = Array.Empty<string>(), saisies = new { } },
+            new { nom = "DEJA SIGNEE", precisions = "Rôle 2026OP3 · Injonction", groupe = "IP", etat = "Validee", faites = Array.Empty<string>(), id = "3", valeurs = Array.Empty<string>(), saisies = new { } } } },
+    });
+    Exiger(new[] { s.Taches, s.Delais, s.Audiences, s.Ordonnances, s.Collegues, s.Arrivees }.All(x => x is { Mode: "serveur", Message: null }), "branches au serveur, les six widgets le disent : plus un seul exemple");
+    Exiger(s.Taches!.Lignes.Select(x => (x.Id, x.Nom, x.Detail, x.Repere, x.Gravite, x.Numero)).SequenceEqual([
+            ("D14", "GALAUP", "À traiter : Inscription", "30 j", 3, (string?)null), ("D10", "SARL LANA", "À relancer : Dépôt des comptes annuels", "20 j", 3, "2006B01930"),
+            ("D11", "CARROSSERIE DU PRE", "À reprendre : Modification", "3 j", 2, "2022B3"), ("D12", "Dossier 2026A00932", "À terminer : Requisitions", "ce jour", 2, "2026A00932"),
+            ("D13", "OR'TEST", "À traiter : Inscription", "1 j", 1, null), ("sans-agent", "3 demandes sans agent", "À prendre, de la plus ancienne à la plus récente", "14 j", 2, null)]) && s.Taches.Total == 6,
+        "les taches : ce qui presse d'abord, chacune avec le geste qu'elle attend ; les demandes de personne en une ligne, a la fin");
+    Exiger(s.Delais!.Lignes.Select(x => (x.Nom, x.Repere, x.Gravite, x.Numero)).SequenceEqual([("Dossier 1990B00687", "+16 j", 3, (string?)"1990B00687"), ("MARTIN EURL", "ce soir", 2, null), ("SCI DU PARC", "5 j", 1, "2026B1")]) && s.Delais.Total == 3,
+        "les delais : la plus en retard d'abord, sans les commandes web ; une demande sans nom prend celui de son dossier");
+    Exiger(s.Audiences is { Total: 1 } && s.Audiences.Lignes[0] is { Nom: "Contentieux général", Detail: "Audience de mise en état, 1 affaire", Repere: "10 h 15", Heure: 10.25 } && s.Audiences.Lignes[1] is { Nom: "Référé", Detail: "14 h, 2 chambre", Repere: "demain", Heure: null },
+        "les audiences : celle du jour a son heure sur la journee, celle de demain son jour");
+    Exiger(s.Ordonnances!.Lignes.Select(x => (x.Nom, x.Detail, x.Repere, x.Gravite)).SequenceEqual([("ALLIMAND", "Injonction", "hier", 3), ("GARAGE VIALLE", "Ordonnance de caducité, Juge Commissaire", "demain", 1)]),
+        "les ordonnances : la societe en tete, la date prevue la plus ancienne d'abord, sans celles deja signees");
+    Exiger(s.Collegues!.Lignes.Single() is { Nom: "K2 Innovation", Detail: "durand", Repere: "ce jour" }, "mes propres dossiers ouverts ne sont pas ceux d'un collegue, quelle que soit la casse du compte");
+    Exiger(s.Arrivees!.Heures[9] == 2 && s.Arrivees.Heures[11] == 1 && s.Arrivees.Lignes.Select(x => (x.Nom, x.Nombre)).SequenceEqual([("Poste", 2), ("Edi", 1)]), "les arrivees : par heure et par mode");
+    Exiger(recues.Count == 6 && recues.Where(x => x.Contains("/arrivees", StringComparison.Ordinal)).All(x => x.Contains(jour.ToString("yyyy-MM-dd"), StringComparison.Ordinal)), "une lecture par widget ; les arrivees ne demandent que le jour");
+    var panne = Brancher(route => route.EndsWith("/verrous", StringComparison.Ordinal) ? new VerrousLus([], 0) : null);
+    Exiger(new[] { panne.Taches, panne.Delais, panne.Audiences, panne.Ordonnances, panne.Arrivees }.All(x => x is { Mode: "erreur", Message.Length: > 0, Lignes.Length: 0, Total: 0 }) && panne.Collegues is { Mode: "serveur" },
+        "un serveur en panne : chaque widget dit le motif, sans jamais montrer un exemple a la place ; les autres restent");
+
+    // Quand la base est relue : au premier dessin, au retour sur l'accueil, jamais sous un ecran ouvert.
+    var lectures = 0;
+    var reponse = new TaskCompletionSource<LecturesWidgets>();
+    var dessins = 0;
+    var lecteur = new WidgetsAccueil { Source = (_, _) => { lectures++; return reponse.Task; } };
+    var branche = new SessionAccueil(AccueilEtat.Charger(), lecteur);
+    branche.Change += () => dessins++;
+    WidgetsVue Dessiner(bool recouvert) => branche.Vue(new ContexteAccueil(recouvert, null)).Accueil.Nouveau!.Widgets!;
+    Dessiner(recouvert: true);
+    Exiger(lectures == 0, "sous un ecran ouvert, l'accueil ne lit rien");
+    Exiger(Dessiner(recouvert: false).Lectures.Delais is { Mode: "lecture" } && lectures == 1, "au premier dessin il lit, et dit qu'il lit");
+    Dessiner(recouvert: false);
+    Exiger(lectures == 1 && dessins == 0, "redessine pendant la lecture, il n'en lance pas une autre");
+    reponse.SetResult(l);
+    await lecteur.Releve;
+    Exiger(dessins == 1 && Dessiner(recouvert: false).Lectures.Delais!.Total == l.Delais.Total && lectures == 1, "la lecture arrivee, l'accueil se redessine une fois");
 
     // --- L'ancien accueil, garde a un clic
     Agir("ancienAccueil");
@@ -116,7 +235,9 @@ try
     if (args is ["--vue", var fichier])
     {
         Agir("favori", "PROC_COMMANDES_WEB");
-        Agir("panneauTuiles");
+        Agir("panneauTuiles");   // la page ne montre le panneau que sur demande (planche-fonds --reglages)
+        Agir("grille", Grille("tribunal"));
+        Agir("note", new { texte = "Rappeler Me Lefèvre, dossier SCI DU PARC", rappel = "" });
         var vue = plan.Vue();
         File.WriteAllText(fichier, JsonSerializer.Serialize(vue with { Accueil = Vue() }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
         Console.WriteLine("vue ecrite : " + fichier);
@@ -130,3 +251,15 @@ finally
 
 Console.WriteLine(echecs.Count == 0 ? "\nTOUT EST VERT" : $"\n{echecs.Count} ECHEC(S)");
 return echecs.Count == 0 ? 0 : 1;
+
+/// <summary>Le serveur vu du client : une reponse par route, null = 500.</summary>
+internal sealed class FauxServeur(Func<string, string, object?> repondre) : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage demande, CancellationToken ct)
+    {
+        var corps = demande.Content is null ? "" : await demande.Content.ReadAsStringAsync(ct);
+        var reponse = repondre(demande.RequestUri!.AbsolutePath, corps);
+        return reponse is null ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(reponse, new JsonSerializerOptions(JsonSerializerDefaults.Web)), Encoding.UTF8, "application/json") };
+    }
+}

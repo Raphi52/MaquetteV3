@@ -189,16 +189,39 @@ export interface AttenteVue { id: string, nom: string, nombre: number, gravite: 
 export interface FamilleVue { code: string, nom: string, attentes: AttenteVue[] }
 export interface EcranAttendVue { code: string, nom: string, detail: string, favori: boolean, attentes: AttenteVue[] }
 export interface OperationVue { nom: string, domaine: string, ecrans: EcranAttendVue[] }
-export interface TacheDuJourVue { id: string, nom: string, detail: string, gravite: number }
+/** Une ligne d'un widget. `numero` : le dossier qu'un clic ouvre ; `heure` : 10.25 = 10 h 15, une audience du jour. */
+export interface LigneWidgetVue { nom: string, detail: string, repere: string, gravite: number, numero: string | null, heure: number | null, nombre: number, /** Ce qui reconnait une tache, pour la cocher. */ id: string }
+/** Ce qu'un widget lit dans la base. `mode` : « serveur », « demo » (exemple), « lecture » (en cours) ; sinon une panne, dite par `message`. */
+export interface ListeWidgetVue { mode: string, message: string | null, ecran: string, total: number, lignes: LigneWidgetVue[], heures: number[] }
+/** Une lecture null : le profil de l'agent n'a pas cet ecran, le widget ne lui est pas propose. */
+export interface LecturesWidgetsVue {
+  taches: ListeWidgetVue | null
+  delais: ListeWidgetVue | null
+  audiences: ListeWidgetVue | null
+  ordonnances: ListeWidgetVue | null
+  collegues: ListeWidgetVue | null
+  arrivees: ListeWidgetVue | null
+}
+/** La grille de l'agent (Pont/WidgetsAccueil.cs). `grille` vide : rien de range, la page montre la grille de depart du `metier`. */
+export interface WidgetsVue {
+  metier: string
+  grille: { id: string, x: number, y: number, l: number, h: number }[]
+  note: string
+  /** « 2026-12-17T16:00 », vide sans rappel. */
+  rappel: string
+  /** Les taches cochees aujourd'hui. */
+  cochees: string[]
+  lectures: LecturesWidgetsVue
+}
 /** `equipe` : null pour un compte qui ne voit pas les gestes des autres. */
 export interface NouvelAccueilVue {
   familles: FamilleVue[]
   operations: OperationVue[]
   favoris: EcranAttendVue[]
-  taches: TacheDuJourVue[]
   equipe: GesteVue[] | null
   actualites: ActualiteVue[]
   mesures: MesureVue[]
+  widgets: WidgetsVue
 }
 
 export interface SignalVue { id: string, numero: number }
@@ -211,7 +234,7 @@ export interface VuePlanAccueil {
   proue: ProueVue | null
   tuiles: TuileVue[]
   signal: SignalVue | null
-  /** Le nouvel accueil en cartes ; absent ou null : l'agent garde l'ancien (menu de gauche et tuiles). */
+  /** Le nouvel accueil et ses widgets ; absent ou null : l'agent garde l'ancien (menu de gauche et tuiles). */
   nouveau?: NouvelAccueilVue | null
 }
 

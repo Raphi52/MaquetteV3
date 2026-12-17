@@ -1,4 +1,4 @@
-// LES REGLAGES communs aux deux accueils (conv-2630) : le theme -- il donne au nouvel accueil son fond et ses cartes --
+// LES REGLAGES communs aux deux accueils (conv-2630) : le theme -- il donne au nouvel accueil son fond et ses couleurs --
 // et l'interrupteur « Ancien accueil ». Le nouvel accueil les ouvre dans ce panneau ; l'ancien les a en tete du sien
 // (Entete.tsx), au-dessus de ses tuiles. Memes classes que ce panneau-la (rig-accueil.css).
 
@@ -49,7 +49,7 @@ export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, gest
   )
 }
 
-/** Allume : l'ancien accueil, son menu de gauche et ses tuiles. Eteint : les cartes. */
+/** Allume : l'ancien accueil, son menu de gauche et ses tuiles. Eteint : la grille de widgets. */
 export function BasculeAccueil({ ancien, geste }: { ancien: boolean, geste: GesteAccueil }) {
   return (
     <button type="button" className={'rig-bascule ' + (ancien ? 'rig-bascule--actif' : '')} aria-pressed={ancien}

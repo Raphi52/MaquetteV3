@@ -83,7 +83,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
               {/* Le theme etait dans un panneau de la barre du haut ; elle ne porte
                   plus que les onglets depuis le 19/11/2026 (« comme Brave »). */}
               <ChoixTheme panneau={panneau} geste={geste} />
-              {/* Le nouvel accueil en cartes, a un clic : eteindre la bascule (16/12/2026). */}
+              {/* Le nouvel accueil, a un clic : eteindre la bascule (16/12/2026). */}
               <BasculeAccueil ancien geste={geste} />
               <div className="rig-tuiles-panneau__tete">
                 <span className="rig-kicker">Tuiles affichees sur l'accueil</span>

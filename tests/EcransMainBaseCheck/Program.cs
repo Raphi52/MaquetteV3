@@ -1109,6 +1109,61 @@ Exiger((await EcranVerrous.VerrouillesAsync(null, null, "R. VILAIN", false, jour
 Exiger((await EcranVerrous.VerrouillesAsync(client, GreffeAbsent, "R. VILAIN", false, jourVerrous)) is { Mode: "erreur", Lignes.Length: 0, Message: not null },
     "pont Verrous, greffe absent : le motif, AUCUNE ligne");
 
+// ============================================================ 10 bis. LES TACHES D'UN AGENT (LectureTaches.cs, conv-2689)
+// Le widget « Mes tâches du jour » de l'accueil : les demandes de l'agent de la session (DMND_ID_UTLST) qui attendent un geste. Les dates
+// suivent le jour : la route compte depuis aujourd'hui. Identifiants : 1 910 000 a 1 910 099.
+await Sql("ALTER TABLE v2.DEMANDE ADD DMND_DATE_MODIFICATION datetime NULL;");
+// Siennes (2700001) : 01 qualifiee, 02 arrivee, 03 en cours, 04 interrompue, 05 reclamation modifiee il y a 20 jours, 06 reclamation sans
+// modification, creee il y a 16 jours. Jumeaux ecartes : 07 reclamation creee il y a 40 jours mais MODIFIEE hier, 08 validee, 09 refusee,
+// 10 en attente, 11 qualifiee d'il y a deux ans, 12 qualifiee d'un AUTRE agent. Sans agent : 13 et 14 ; ecartees : 15 commande web, 16 vieille.
+await Sql("""
+    DECLARE @j datetime = CONVERT(date, SYSDATETIME());
+    INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_UTLST,
+        DMND_DATE_CREATION, DMND_DATE_MODIFICATION) VALUES
+        (1910001, 'D1910001', 'TACHE QUALIFIEE', 'T01', 'Q', 0, 'DCA', 2700001, DATEADD(day, -3, @j), DATEADD(day, -1, @j)),
+        (1910002, 'D1910002', 'TACHE ARRIVEE', NULL, 'A', 0, 'INCONNU', 2700001, DATEADD(day, -2, @j), NULL),
+        (1910003, 'D1910003', 'TACHE EN COURS', 'T03', 'V', 1, 'IMMAT', 2700001, DATEADD(day, -1, @j), NULL),
+        (1910004, 'D1910004', 'TACHE INTERROMPUE', 'T04', 'I', 0, 'IMMAT', 2700001, DATEADD(day, -60, @j), DATEADD(day, -10, @j)),
+        (1910005, 'D1910005', 'TACHE RECLAMEE', 'T05', 'N', 0, 'DCA', 2700001, DATEADD(day, -90, @j), DATEADD(day, -20, @j)),
+        (1910006, 'D1910006', 'TACHE RECLAMEE V3', 'T06', 'N', 0, 'DCA', 2700001, DATEADD(day, -16, @j), NULL),
+        (1910007, 'D1910007', 'RECLAMEE HIER', 'T07', 'N', 0, 'DCA', 2700001, DATEADD(day, -40, @j), DATEADD(day, -1, @j)),
+        (1910008, 'D1910008', 'VALIDEE', 'T08', 'V', 0, 'DCA', 2700001, DATEADD(day, -3, @j), NULL),
+        (1910009, 'D1910009', 'REFUSEE', 'T09', 'O', 0, 'DCA', 2700001, DATEADD(day, -3, @j), NULL),
+        (1910010, 'D1910010', 'EN ATTENTE', 'T10', 'W', 0, 'DCA', 2700001, DATEADD(day, -3, @j), NULL),
+        (1910011, 'D1910011', 'OUBLIEE', 'T11', 'Q', 0, 'DCA', 2700001, DATEADD(day, -700, @j), NULL),
+        (1910012, 'D1910012', 'D UN AUTRE', 'T12', 'Q', 0, 'DCA', 2700002, DATEADD(day, -3, @j), NULL),
+        (1910013, 'D1910013', 'DE PERSONNE 1', 'T13', 'A', 0, 'DCA', NULL, DATEADD(day, -14, @j), NULL),
+        (1910014, 'D1910014', 'DE PERSONNE 2', 'T14', 'Q', 0, NULL, NULL, DATEADD(day, -5, @j), NULL),
+        (1910015, 'D1910015', 'COMMANDE WEB', NULL, 'Q', 0, 'CMD_WEB', NULL, DATEADD(day, -30, @j), NULL),
+        (1910016, 'D1910016', 'VIEILLE', 'T16', 'Q', 0, 'DCA', NULL, DATEADD(day, -200, @j), NULL);
+    """);
+var sansAgentAvant = 0;
+await using (var cn = new SqlConnection(greffe.Connexion))
+{
+    await cn.OpenAsync();
+    async Task<int> Compte(string sql) => Convert.ToInt32(await new SqlCommand(sql, cn).ExecuteScalarAsync());
+    // Les jeux des autres controles ont leurs propres demandes sans agent : on ne juge que l'ajout.
+    sansAgentAvant = await Compte("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_UTLST IS NULL AND DMND_EN_COURS = 0 AND DMND_ETAT_DEMANDE IN ('A','Q') AND DMND_DATE_CREATION >= DATEADD(day, -90, CONVERT(date, SYSDATETIME())) AND ISNULL(DMND_CODE_PROSS, '') <> 'CMD_WEB' AND DMND_ID_DMND NOT BETWEEN 1910000 AND 1910099");
+    var moi = await Compte("SELECT Id FROM soc.Compte WHERE IdV2 = 2700001");
+    var taches = await LectureTaches.LireAsync(cn, moi, DateTime.Today, CancellationToken.None);
+    var miennes = taches.Lignes.Where(l => l.Demande.StartsWith("D19100", StringComparison.Ordinal)).ToArray();
+    Exiger(miennes.Select(l => (l.Demande, l.Geste, (int)(DateTime.Today - l.Depuis).TotalDays)).SequenceEqual([
+            ("D1910005", GestesTache.Relancer, 20), ("D1910006", GestesTache.Relancer, 16), ("D1910004", GestesTache.Reprendre, 10), ("D1910001", GestesTache.Traiter, 3), ("D1910002", GestesTache.Traiter, 2), ("D1910003", GestesTache.Terminer, 1)]),
+        $"taches : celles de l'agent qui attendent un geste, la plus ancienne d'abord ; une reclamation compte depuis sa derniere modification ({string.Join(",", miennes.Select(l => l.Demande + " " + l.Geste))})");
+    Exiger(miennes[0] is { Nom: "TACHE RECLAMEE", Dossier: "T05", TraitementLibelle: "Depot des comptes annuels" } && miennes.Single(l => l.Demande == "D1910002") is { Dossier: "", TraitementLibelle: "INCONNU" },
+        "taches : le traitement par son libelle, son code s'il n'en a pas");
+    Exiger(taches.SansAgent == sansAgentAvant + 2 && taches.SansAgentDepuis <= DateTime.Today.AddDays(-14), $"taches : deux demandes de personne, sans la commande web ni la vieille ({taches.SansAgent}, dont {sansAgentAvant} des autres controles)");
+    var une = await LectureTaches.LireAsync(cn, moi, DateTime.Today, CancellationToken.None, plafond: 1);
+    Exiger(une.Lignes.Length == 1 && une.Total == taches.Total && taches.Total == taches.Lignes.Length, $"taches : plafond 1 -> une ligne, total {taches.Total} ({une.Total})");
+    Exiger((await LectureTaches.LireAsync(cn, -1, DateTime.Today, CancellationToken.None)) is { Lignes.Length: 0, Total: 0, SansAgent: > 0 }, "taches : un compte sans demande n'a que celles de personne");
+}
+var tachesRoute = await http.GetFromJsonAsync<TachesLues>(RoutesEcransMain.Pour(RoutesTaches.Taches, Greffe), json);
+Exiger(tachesRoute is not null && tachesRoute.Lignes.Any(l => l.Demande == "D1910005") && tachesRoute.Lignes.All(l => l.Demande != "D1910012"), "route des taches : celles de l'agent de la session, jamais celles d'un autre");
+Exiger((await http.GetAsync(RoutesEcransMain.Pour(RoutesTaches.Taches, GreffeAbsent))).StatusCode == HttpStatusCode.NotFound, "route des taches : greffe absent -> 404, sans repli");
+var widgets = await WidgetsAccueil.LireAsync(client, Greffe, _ => true, Agent);
+Exiger(widgets.Taches is { Mode: "serveur" } && widgets.Taches.Lignes.Any(l => l is { Id: "D1910005", Gravite: 3, Numero: "T05", Repere: "20 j" }) && widgets.Taches.Lignes[^1].Id == "sans-agent",
+    "accueil branche : le widget montre les vraies taches de l'agent, puis les demandes sans agent");
+
 // ============================================================ 11. REDACTION D'UNE DECISION (LectureRedaction.cs, lot 10)
 // « Rédaction d'une décision » (PROC_REDA), branchee au lot 10 du plan : les decisions des instances des series JRCT, JRPC, JRREF
 // (PROC_REDA.InitParam), sans date d'abord puis « date ou date prevue » decroissante puis id decroissant (PROC_REDA.cs:106-110) ;

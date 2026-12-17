@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -80,6 +81,73 @@ public sealed class PoseTuile
     /// dessous.
     /// </summary>
     public int Ordre { get; set; }
+}
+
+/// <summary>Un widget posé : sa place en cases, (0, 0) en haut à gauche, L colonnes sur H lignes.</summary>
+public sealed record PlaceWidget(string Id, int X, int Y, int L, int H);
+
+/// <summary>Ce que l'agent a rangé et noté, retenu dans accueil.json et dans ses préférences (AccueilEtat.Grille).</summary>
+public sealed class GrilleAccueil
+{
+    public const int Colonnes = 12, Lignes = 6, Mini = 2;
+
+    /// <summary>Les widgets de la page (web/src/accueil/nouveau/contenus.tsx).</summary>
+    public static readonly IReadOnlyList<string> Widgets =
+        ["taches", "delais", "audiences", "ordonnances", "collegues", "arrivees", "actualites", "note", "performance", "favoris", "equipe"];
+
+    public static readonly IReadOnlyList<string> Metiers = ["formalites", "tribunal", "comptabilite", "responsable"];
+
+    /// <summary>Vide : l'agent n'a rien choisi, son service décide (WidgetsAccueil.MetierPropose).</summary>
+    public string Metier { get; set; } = string.Empty;
+    public List<PlaceWidget> Places { get; set; } = [];
+    public string Note { get; set; } = string.Empty;
+    /// <summary>Le jour et l'heure du rappel, « 2026-12-17T16:00 » ; vide sans rappel.</summary>
+    public string Rappel { get; set; } = string.Empty;
+    /// <summary>Le jour des tâches cochées : le lendemain, elles reviennent toutes.</summary>
+    public string JourCoche { get; set; } = string.Empty;
+    public List<string> Cochees { get; set; } = [];
+
+    /// <summary>Le pense-bête est une note, pas un document.</summary>
+    public const int NoteAuPlus = 2000;
+
+    public string[] CocheesLe(DateTime jour) => JourCoche == Jour(jour) ? [.. Cochees] : [];
+
+    public void Cocher(string tache, DateTime jour)
+    {
+        if (JourCoche != Jour(jour)) { JourCoche = Jour(jour); Cochees.Clear(); }
+        if (!Cochees.Remove(tache)) Cochees.Add(tache);
+    }
+
+    /// <summary>Retient la grille reçue de la page. Elle est vérifiée ici aussi : une grille abîmée ne s'écrit jamais.</summary>
+    public void Poser(string metier, IReadOnlyList<PlaceWidget> places)
+    {
+        if (!Metiers.Contains(metier)) throw new InvalidOperationException($"Grille de départ inconnue : {metier}.");
+        for (var i = 0; i < places.Count; i++)
+        {
+            var p = places[i];
+            if (!Widgets.Contains(p.Id)) throw new InvalidOperationException($"Widget inconnu de l'accueil : {p.Id}.");
+            if (p.X < 0 || p.Y < 0 || p.L < Mini || p.H < Mini || p.X + p.L > Colonnes || p.Y + p.H > Lignes)
+                throw new InvalidOperationException($"Le widget {p.Id} sort de la grille.");
+            for (var j = 0; j < i; j++)
+            {
+                var q = places[j];
+                if (q.Id == p.Id || (p.X < q.X + q.L && q.X < p.X + p.L && p.Y < q.Y + q.H && q.Y < p.Y + p.H))
+                    throw new InvalidOperationException($"Les widgets {q.Id} et {p.Id} se chevauchent.");
+            }
+        }
+        Metier = metier;
+        Places = [.. places];
+    }
+
+    public void Noter(string note, string rappel)
+    {
+        if (rappel.Length > 0 && !DateTime.TryParseExact(rappel, "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            throw new InvalidOperationException($"Rappel illisible : {rappel}.");
+        Note = note.Length > NoteAuPlus ? note[..NoteAuPlus] : note;
+        Rappel = rappel;
+    }
+
+    private static string Jour(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
 /// <summary>Ou se pose une fenetre detachee : coin haut-gauche et taille,
@@ -200,11 +268,14 @@ public sealed class AccueilEtat
     public string Disposition { get; set; } = "lateral";
 
     /// <summary>
-    /// L'agent garde l'ANCIEN accueil (menu de gauche et grille de tuiles). Faux par defaut : le nouvel accueil en cartes
+    /// L'agent garde l'ANCIEN accueil (menu de gauche et grille de tuiles). Faux par defaut : le nouvel accueil en widgets
     /// (Pont/NouvelAccueil.cs, 16/12/2026) est celui qu'on voit ; l'ancien reste entier, un interrupteur des reglages de
     /// l'accueil le rend.
     /// </summary>
     public bool AncienAccueil { get; set; }
+
+    /// <summary>Les widgets du nouvel accueil : leur place, le pense-bete et les taches cochees (Pont/WidgetsAccueil.cs).</summary>
+    public GrilleAccueil Grille { get; set; } = new();
 
     public Dictionary<string, bool> Alertes { get; set; } = new();
 
@@ -729,7 +800,7 @@ public sealed class AccueilEtat
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),
         nameof(Alertes), nameof(CategoriesAlertes), nameof(CategoriesRepliees), nameof(ReglagesAlertes),
-        nameof(AideVue), nameof(ValeursEditions), nameof(AncienAccueil),
+        nameof(AideVue), nameof(ValeursEditions), nameof(AncienAccueil), nameof(Grille),
     ];
 
     /// <summary>Ce qui recoit les preferences a chaque ecriture du fichier ; null sans serveur (rien ne part).</summary>

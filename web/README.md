@@ -490,18 +490,40 @@ destinataire est une enveloppe qu'on relit puis qu'on cachette en restant appuy�
 Voir et essayer, depuis `web/` : `node outils/planche-enveloppes.mjs` joue chaque geste à la souris dans un Chrome invisible et garde
 une image par scène (`--seul frappe,envoi`, `--taille 1100x640`, `--fluide`).
 
-## Le nouvel accueil en cartes (conv-2630, 16/12/2026)
+## Le nouvel accueil (conv-2630, 16/12/2026)
 
 - **Deux accueils.** `composants/Accueil.tsx` monte le nouveau (`accueil/nouveau/`) quand la vue porte `nouveau`, sinon
   l'ancien (menu de gauche, tuiles), resté entier. L'agent choisit dans les réglages de l'accueil (« Ancien accueil »,
   `AccueilEtat.AncienAccueil`, qui le suit d'un poste à l'autre).
-- **Qui fait quoi.** `Pont/NouvelAccueil.cs` range ce que `SessionAccueil` relève déjà ; `groupes.ts` en fait des cartes
-  (fonctions pures) ; `NouvelAccueil.tsx` tient le groupe montré ; `Carte.tsx` et `anneaux.tsx` dessinent ; la feuille est
+- **Qui fait quoi.** `Pont/NouvelAccueil.cs` range ce que `SessionAccueil` relève déjà ; `operations.ts` en fait les boutons du
+  dock (fonctions pures) ; `NouvelAccueil.tsx` pose la page, `Dock.tsx` le dock et ses volets, `Widgets.tsx` le milieu ; la feuille est
   `wwwroot/rig-nouvel-accueil.css`, en unités `--na-u` : la page entière suit la taille de la fenêtre.
-- **Un thème = un fond et une matière de cartes.** Un thème ajouté à `ThemesRig` doit recevoir son fond (`fond/themes.ts`)
+- **Un thème = un fond et des couleurs.** Un thème ajouté à `ThemesRig` doit recevoir son fond (`fond/themes.ts`)
   et son habit (`nouveau/habits.ts`) : `themes.test.ts` et `habits.test.ts` sont rouges sinon, et mesurent les contrastes.
 - **Une alerte ajoutée au catalogue** a besoin d'un nom court (`NouvelAccueil.NomsCourts`) : `tests/NouvelAccueilCheck` le dit.
   Le même banc, lancé avec `--vue <fichier>`, écrit la vue en JSON pour regarder la page dans un navigateur.
+
+### La grille de widgets (conv-2689, 17/12/2026)
+
+Au milieu de l'accueil : douze colonnes, six lignes, jamais de défilement. Tirer un widget le déplace, tirer
+un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
+
+| Quoi | Où |
+|---|---|
+| le rangement (fonctions pures), les grilles de départ par métier | `nouveau/grille.ts` |
+| la souris, le clavier, les menus, le pense-bête et son rappel | `nouveau/Widgets.tsx` |
+| ce que montre chaque widget selon sa taille | `WIDGETS`, dans `nouveau/contenus.tsx` |
+| ce que lisent délais, audiences, ordonnances, collègues, arrivées | `Pont/WidgetsAccueil.cs`, par les lectures des écrans existants |
+| les tâches de l'agent : ses demandes qui attendent un geste | `Serveur/Socle/EcransMain/LectureTaches.cs` (la règle et ses sources RIG v2 y sont dites) |
+| la grille, la note et les tâches cochées de l'agent | `GrilleAccueil`, dans `AccueilEtat.cs` (préférence `Grille`) |
+
+- **Le total « dossiers attendent »** ouvre tout ce qui attend, famille par famille (`nouveau/EnAttente.tsx`) : certains types n'ont pas d'écran
+  dans le dock.
+- **Rien d'orphelin** : `styles.test.ts` refuse un style sans composant, une classe sans style et une couleur que personne ne lit.
+- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), son nom dans `GrilleAccueil.Widgets`.
+- **Vérifier** : `grille.test.ts` joue tous les gestes possibles de chaque grille de départ ; le glisser se joue à la vraie souris avec
+  `npm run fonds -- --themes sakura --gestes outils/gestes-grille.json` (une image par étape), et `--vue <json>` montre la vue qu'écrit
+  `NouvelAccueilCheck.exe --vue <json>`.
 
 ## Les vingt tableaux vivants de l'accueil (conv-2681, 17/12/2026)
 
@@ -513,7 +535,7 @@ thèmes gardent leur fond calculé (`matieres.ts`).
 | la peinture et son relief | `wwwroot/fonds/<theme>.webp` (1672 × 941) et `<theme>-relief.webp` |
 | ce qui bouge, et de combien | `Vie`, dans `src/accueil/fond/themes.ts` |
 | le moteur : relief sous la souris, eau, vent, or, étoiles, pétales | `src/accueil/fond/tableau.ts` |
-| les cartes et leurs couleurs | `PALETTES`, dans `src/accueil/nouveau/habits.ts` |
+| les couleurs du nouvel accueil | `PALETTES`, dans `src/accueil/nouveau/habits.ts` |
 | les couleurs du reste de l'application | **calculées** depuis la palette, par `src/accueil/nouveau/charte.ts` |
 | la liste proposée à l'agent | `ThemesRig`, dans `AccueilEtat.cs` |
 

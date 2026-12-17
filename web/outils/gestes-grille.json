@@ -1,0 +1,61 @@
+[
+  {"exige": "document.querySelectorAll('.na-w').length === 8", "quoi": "huit widgets au milieu"},
+  {"image": "1-repos"},
+
+  {"glisser": "[data-widget=audiences] header", "de": [0.8, 0.5], "dans": ".na-grille", "x": 0.35, "y": 0, "tenir": true, "pause": 450, "image": "2-deplace"},
+  {"exige": "document.querySelector('.na-w--deplace') && document.querySelector('.na-grille__place') && gestes.length === 0", "quoi": "tenu : le cadre montre la place, rien n'est encore retenu"},
+  {"lacher": true, "pause": 500},
+  {"exige": "gestes.length === 1 && gestes[0].nom === 'grille' && gestes[0].valeur.places.find(p => p.id === 'audiences').x === 4 && gestes[0].valeur.places.find(p => p.id === 'ordonnances').x === 0", "quoi": "audiences a pris la place des ordonnances, qui se sont ecartees", "vaut": "gestes.at(-1)"},
+
+  {"glisser": "[data-widget=arrivees] .na-w__poignee--se", "dans": ".na-grille", "x": 0.17, "y": 0, "tenir": true, "pause": 450, "image": "3-agrandit"},
+  {"lacher": true, "pause": 500},
+  {"exige": "gestes.length === 2 && gestes[1].valeur.places.find(p => p.id === 'arrivees').l === 4", "quoi": "arrivees agrandie de deux colonnes", "vaut": "gestes.at(-1).valeur.places"},
+  {"exige": "(l => l.every((a, i) => l.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)))([...document.querySelectorAll('.na-w')].map(e => e.getBoundingClientRect()))", "quoi": "a l'ecran, aucun widget sur un autre"},
+
+  {"glisser": "[data-widget=delais] .na-w__poignee--o", "dans": ".na-grille", "x": -0.15, "y": 0, "tenir": true, "pause": 200},
+  {"touche": "Escape", "pause": 400},
+  {"lacher": true},
+  {"exige": "gestes.length === 2 && !document.querySelector('.na-grille--prise')", "quoi": "Echap pendant le geste : rien ne bouge"},
+
+  {"survol": "[data-widget=actualites]", "pause": 250},
+  {"clic": "[data-widget=actualites] .na-w__oter", "pause": 450},
+  {"exige": "document.querySelectorAll('.na-w').length === 7 && gestes.at(-1).valeur.places.length === 7", "quoi": "la croix retire, les voisins prennent la place"},
+  {"clic": ".na-menu:last-child .na-menu__bouton", "image": "4-ajouter"},
+  {"clic": ".na-menu:last-child .na-menu__liste button", "pause": 450},
+  {"exige": "document.querySelectorAll('.na-w').length === 8 && !document.querySelector('.na-menu__liste')", "quoi": "« Ajouter un widget » en pose un, le menu se referme"},
+
+  {"clic": ".na-menus > .na-menu__bouton", "pause": 450},
+  {"exige": "document.querySelectorAll('.na-w').length === 7", "quoi": "« Annuler » revient en arriere"},
+
+  {"clic": ".na-menu:nth-of-type(1) .na-menu__bouton"},
+  {"clic": ".na-menu:nth-of-type(1) .na-menu__liste button:nth-child(2)", "pause": 450},
+  {"exige": "gestes.at(-1).valeur.metier === 'tribunal' && gestes.at(-1).valeur.places.length === 0 && document.querySelectorAll('.na-w').length === 8", "quoi": "repartir de la grille du tribunal"},
+
+  {"clic": "[data-widget=delais] .na-w__ligne"},
+  {"exige": "gestes.at(-1).nom === 'numero'", "quoi": "un clic sur une ligne ouvre son dossier"},
+  {"clic": "[data-widget=taches] .na-w__case"},
+  {"exige": "gestes.at(-1).nom === 'cocher'", "quoi": "la case se coche"},
+  {"clic": "[data-widget=note] textarea"},
+  {"texte": "Rappeler Me Lefevre", "pause": 900},
+  {"exige": "gestes.at(-1).nom === 'note' && gestes.at(-1).valeur.texte.startsWith('Rappeler')", "quoi": "le pense-bete se retient quand on s'arrete d'ecrire"},
+
+  {"survol": ".na-touche:nth-child(1)", "pause": 250},
+  {"clic": ".na-touche:nth-child(1)", "pause": 200},
+  {"survol": ".rig-recherche--fixe", "pause": 600},
+  {"exige": "document.querySelector('.na-volets') && document.querySelector('.na-w')", "quoi": "un clic du dock garde ses volets ouverts, la grille reste", "image": "5-volets"},
+  {"touche": "Escape"},
+  {"exige": "!document.querySelector('.na-volets')", "quoi": "Echap les referme"},
+
+  {"clic": ".na-total", "pause": 300, "image": "6-en-attente"},
+  {"exige": "document.querySelectorAll('.na-attente section').length > 1 && document.querySelectorAll('.na-w').length === 8", "quoi": "le total ouvre la liste par famille, la grille reste"},
+  {"exige": "(l => l.scrollWidth <= l.clientWidth + 1)(document.querySelector('.na-attente').parentElement)", "quoi": "la liste ne deborde pas sur le cote"},
+  {"clic": ".na-attente button", "pause": 200},
+  {"exige": "gestes.at(-1).nom === 'alerte' && !document.querySelector('.na-attente')", "quoi": "un type ouvre son ecran, la liste se referme"},
+
+  {"survol": ".na-touche:last-child", "pause": 300},
+  {"clic": ".na-ecrans__liste button:first-child", "pause": 200, "image": "7-comptabilite"},
+  {"survol": ".rig-recherche--fixe", "pause": 600},
+  {"exige": "document.querySelector('.na-volets') && gestes.at(-1).nom === 'alerte'", "quoi": "une operation de la comptabilite montre ses ecrans et reste ouverte"},
+  {"clic": ".na-volet__lignes button"},
+  {"exige": "gestes.at(-1).nom === 'ouvrir' && !document.querySelector('.na-volets')", "quoi": "un de ses ecrans s'ouvre"}
+]

@@ -1,4 +1,4 @@
-// L'ACCUEIL DE RIG. Depuis le 16/12/2026 (conv-2630), deux accueils : le NOUVEAU, en cartes (accueil/nouveau/), que la vue
+// L'ACCUEIL DE RIG. Depuis le 16/12/2026 (conv-2630), deux accueils : le NOUVEAU, en widgets (accueil/nouveau/), que la vue
 // porte par defaut, et l'ANCIEN, dessine ici, pour l'agent qui le garde (reglages de l'accueil, « Ancien accueil »).
 //
 // L'ancien : le menu de gauche (les metiers du greffe) et le plan de
@@ -23,7 +23,7 @@ import type { GestePlan, PaletteVue } from '../plan/types'
 export interface ProprietesAccueil {
   vue: VuePlanAccueil
   geste: (g: GesteIle) => void
-  /** Le theme choisi : il donne au nouvel accueil son fond et ses cartes. */
+  /** Le theme choisi : il donne au nouvel accueil son fond et ses couleurs. */
   theme?: string
   /** Un ecran ou un dossier est ouvert par-dessus l'accueil. */
   couvert?: boolean

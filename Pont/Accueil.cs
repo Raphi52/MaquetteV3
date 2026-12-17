@@ -67,7 +67,7 @@ public sealed record ProfilVue(bool Ouvert, string Initiales, string Titre, stri
                                CompteVue[] Comptes);
 public sealed record CompteVue(string Login, string Initiales, string Profil, string Domaines, bool Actif);
 
-/// <param name="Nouveau">Le nouvel accueil en cartes (Pont/NouvelAccueil.cs) ; null quand l'agent garde l'ancien.</param>
+/// <param name="Nouveau">Le nouvel accueil (Pont/NouvelAccueil.cs) ; null quand l'agent garde l'ancien.</param>
 public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Entete,
                                     ChiffresVue Chiffres, ProueVue? Proue, TuileVue[] Tuiles, SignalVue? Signal,
                                     NouvelAccueilVue? Nouveau);
@@ -183,11 +183,38 @@ public sealed record BasculeVue(string Id, string Libelle, string? Titre, bool A
 /// </summary>
 public sealed class SessionAccueil : IAsyncDisposable
 {
-    public SessionAccueil(AccueilEtat etat)
+    /// <param name="widgets">Les lectures des widgets ; un banc y passe les siennes.</param>
+    public SessionAccueil(AccueilEtat etat, WidgetsAccueil? widgets = null)
     {
         Etat = etat;
         Theme = etat.Theme;
+        Widgets = widgets ?? new();
+        Widgets.Change += () => Change?.Invoke();
     }
+
+    // ================= Les widgets du nouvel accueil (WidgetsAccueil.cs) =================
+    /// <summary>Ce que les widgets lisent dans la base du greffe.</summary>
+    public WidgetsAccueil Widgets { get; }
+
+    /// <summary>L'agent tel que RIG v2 l'inscrit sur ses dossiers : son compte Windows, ou la signature du login de demonstration.</summary>
+    private string Signature => SessionAgent.Identite is { Admis: true } i ? i.Compte : CompteCourant.Signature;
+
+    private WidgetsVue WidgetsDe(bool visible)
+    {
+        Widgets.Montrer(visible, code => PerimetreProfil.Visible(code, Domaines), Signature);
+        var g = Etat.Grille;
+        return new WidgetsVue(g.Metier.Length > 0 ? g.Metier : WidgetsAccueil.MetierPropose(SessionAgent.Identite?.Agent?.Service, CompteCourant),
+            [.. g.Places], g.Note, g.Rappel, g.CocheesLe(DateTime.Today), Widgets.Lectures);
+    }
+
+    private void RetenirGrille(Action<GrilleAccueil> geste)
+    {
+        geste(Etat.Grille);
+        Etat.Enregistrer();
+    }
+
+    private static PlaceWidget[] Places(JsonElement v)
+        => v.GetProperty("places").Deserialize<PlaceWidget[]>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
 
     // ================= Fiches en conflit (REC-004 CA02) =================
     // fix-ok: refus du chef (21/11) : l'alerte des fiches modifiees des deux cotes etait servie par le serveur mais absente de
@@ -373,6 +400,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     {
         LoginCourant = login;
         PanneauProfilOuvert = false;
+        Widgets.Oublier();
     }
 
     // ================= Menu de gauche =================
@@ -1219,6 +1247,10 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "panneauTuiles": BasculerPanneauTuiles(); return null;
             case "fermerPanneauTuiles": PanneauTuilesOuvert = false; return null;
             case "ancienAccueil": BasculerAccueil(); return null;
+            // --- Nouvel accueil : la grille de widgets
+            case "grille": RetenirGrille(g => g.Poser(Champ(valeur, "metier"), Places(valeur))); return null;
+            case "note": RetenirGrille(g => g.Noter(Champ(valeur, "texte"), Champ(valeur, "rappel"))); return null;
+            case "cocher": RetenirGrille(g => g.Cocher(Exiger(valeur), DateTime.Today)); return null;
             case "reinitialiser": ReinitialiserDisposition(); return null;
             case "disposition": AppliquerDisposition(Exiger(valeur)); return null;
             case "tuile": BasculerTuile(Exiger(valeur)); return null;
@@ -1399,15 +1431,15 @@ public sealed class SessionAccueil : IAsyncDisposable
         return new VuePlanAccueil(MenuReduit, Menu(ctx), entete,
             chiffres, proue, [.. tuiles],
             TuileASignaler is { } signal ? new SignalVue(signal, NumeroSignal) : null,
-            Etat.AncienAccueil ? null : Nouveau());
+            Etat.AncienAccueil ? null : Nouveau(!ctx.Recouvert));
     }
 
-    /// <summary>Le nouvel accueil : les memes sources que les tuiles, rangees en cartes. Une famille montre TOUTES ses
+    /// <summary>Le nouvel accueil : les memes sources que les tuiles, rangees pour le dock et les widgets. Une famille montre TOUTES ses
     /// alertes, comme les widgets metier : les reglages d'ecoute de la tuile « A traiter » ne s'y appliquent pas.</summary>
-    private NouvelAccueilVue Nouveau()
-        => NouvelAccueil.Vue(Alertes, TachesVues, MomentsVisibles, EcransVisibles, EntreesFavorites(),
+    private NouvelAccueilVue Nouveau(bool visible)
+        => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues());
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible) };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

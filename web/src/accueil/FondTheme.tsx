@@ -1,4 +1,4 @@
-// LE FOND DE L'ACCUEIL, UN PAR THEME (conv-2630) : une toile derriere les cartes du nouvel accueil, qui ne se clique
+// LE FOND DE L'ACCUEIL, UN PAR THEME (conv-2630) : une toile derriere les widgets du nouvel accueil, qui ne se clique
 // pas. Le dessin (fond/scene.ts et three.js) arrive apres l'accueil ; tant qu'il n'est pas la, et pour de bon sans
 // WebGL, on voit la couleur unie du theme (--rig-fond), comme avant. Un ecran ouvert couvre l'accueil sans le demonter :
 // `visible` devient faux, la toile se cache (elle depasserait au-dessus de l'ecran) et ne dessine plus.

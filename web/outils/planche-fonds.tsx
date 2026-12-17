@@ -1,13 +1,19 @@
 // La page de planche-fonds.mjs : ?theme=<code>, et &accueil pour le vrai accueil par-dessus (&reglages : panneau ouvert).
-// Chaque famille porte plusieurs états : c'est là que les couleurs d'un thème se jugent.
+// Chaque famille porte plusieurs états : c'est là que les couleurs d'un thème se jugent. &vue=<adresse> : la vue que
+// l'application envoie (NouvelAccueilCheck.exe --vue, ou une session réelle) au lieu de l'exemple.
+// Les gestes remontés au C# sont gardés dans window.gestes : planche-fonds.mjs --gestes les vérifie.
 
 import { createRoot } from 'react-dom/client'
 import { Accueil } from '../src/composants/Accueil'
 import { FondTheme } from '../src/accueil/FondTheme'
 import { FONDS } from '../src/accueil/fond/themes'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../src/test/accueil'
+import type { GesteIle, VuePlanAccueil } from '../src/accueil/types'
 
-const demande = new URLSearchParams(location.search), theme = demande.get('theme') ?? 'clair', rien = () => undefined
+const demande = new URLSearchParams(location.search), theme = demande.get('theme') ?? 'clair', gestes: GesteIle[] = []
+Object.assign(window, { gestes })
+const remonter = (g: GesteIle) => { gestes.push(g) }, adresse = demande.get('vue')
+const reelle = adresse ? (await (await fetch(adresse)).json() as { accueil: VuePlanAccueil }).accueil : null
 document.documentElement.setAttribute('data-rig-theme', theme)
 
 const attente = (nom: string, nombre: number, gravite: number) => ({ id: nom, nom, nombre, gravite })
@@ -24,12 +30,13 @@ const familles = [
 
 function Page() {
   if (!demande.has('accueil')) return <div style={{ position: 'fixed', inset: 0, isolation: 'isolate' }}><FondTheme theme={theme} visible /></div>
-  const vue = vuePlan({ nouveau: nouvelAccueil({ familles }) })
-  if (demande.has('reglages')) {
+  const vue = reelle ?? vuePlan({ nouveau: nouvelAccueil({ familles }) })
+  if (reelle) reelle.entete.panneauOuvert = demande.has('reglages')
+  else if (demande.has('reglages')) {
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles({ theme, themes: Object.keys(FONDS).map((code) => ({ code, libelle: code })) })
   }
-  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><Accueil vue={vue} geste={rien} theme={theme} /></div>
+  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><Accueil vue={vue} geste={remonter} theme={theme} /></div>
 }
 
 createRoot(document.getElementById('app')!).render(<Page />)

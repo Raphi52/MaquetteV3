@@ -1,11 +1,10 @@
 namespace RigV3Desktop.Pont;
 
 // ============================================================
-// LE NOUVEL ACCUEIL (conv-2630, 16/12/2026) : des cartes au lieu du menu de
-// gauche et de la grille de tuiles. Il s'ouvre sur une carte par FAMILLE qui
-// attend (DCA, Corrections, Arrivees...) ; la barre du bas montre les cartes
-// d'une operation du terrain, des taches du jour, de l'equipe, des actualites
-// ou de la performance. Un groupe a la fois, toujours a la meme place.
+// LE NOUVEL ACCUEIL (conv-2630, 16/12/2026) : ni menu de gauche, ni grille de
+// tuiles. Il s'ouvre sur la grille de widgets de l'agent (WidgetsAccueil.cs,
+// conv-2689), au-dessus d'un dock : une pastille par operation du terrain, ses
+// ecrans et ce qui y attend. Le total en attente ouvre la liste par famille.
 //
 // Il ne releve RIEN lui-meme : il range autrement ce que SessionAccueil tient
 // deja (alertes, taches, mesures, journal, actualites, menu). Le rendu est
@@ -15,7 +14,7 @@ namespace RigV3Desktop.Pont;
 
 /// <summary>Un type de dossiers en attente : une alerte du catalogue qui compte au moins un dossier.</summary>
 /// <param name="Id">L'identifiant de l'alerte : le geste « alerte » ouvre son ecran.</param>
-/// <param name="Nom">Son nom court, qui tient sur une carte.</param>
+/// <param name="Nom">Son nom court, qui tient sur une ligne du dock.</param>
 /// <param name="Gravite">3 a relancer (un delai est passe), 2 a reprendre (rejet, erreur, regularisation), 1 a traiter.</param>
 public sealed record AttenteVue(string Id, string Nom, int Nombre, int Gravite);
 
@@ -26,20 +25,21 @@ public sealed record FamilleVue(string Code, string Nom, AttenteVue[] Attentes);
 public sealed record EcranAttendVue(string Code, string Nom, string Detail, bool Favori, AttenteVue[] Attentes);
 
 /// <summary>Une operation du terrain et ses ecrans visibles pour ce login.</summary>
-/// <param name="Domaine">La teinte du menu (rcs, jud, surv, compta) : la couleur de ses cartes.</param>
+/// <param name="Domaine">La teinte du menu (rcs, jud, surv, compta) : la couleur de sa pastille.</param>
 public sealed record OperationVue(string Nom, string Domaine, EcranAttendVue[] Ecrans);
-
-/// <summary>Une tache du jour : un constat calcule sur les dossiers ; le geste « tache » l'ouvre.</summary>
-public sealed record TacheDuJourVue(string Id, string Nom, string Detail, int Gravite);
 
 /// <summary>Tout ce que montre le nouvel accueil ; null dans la vue quand l'agent garde l'ancien.</summary>
 /// <param name="Equipe">Les derniers gestes de l'equipe ; null pour un compte qui ne les voit pas (JournalActions.VisiblePour).</param>
 public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Operations, EcranAttendVue[] Favoris,
-                                      TacheDuJourVue[] Taches, GesteVue[]? Equipe, ActualiteVue[] Actualites, MesureVue[] Mesures);
+                                      GesteVue[]? Equipe, ActualiteVue[] Actualites, MesureVue[] Mesures)
+{
+    /// <summary>La grille de l'agent et ce que lisent ses widgets (WidgetsAccueil.cs) ; null hors de SessionAccueil.</summary>
+    public WidgetsVue? Widgets { get; init; }
+}
 
 public static class NouvelAccueil
 {
-    /// <summary>Les familles dans l'ordre du catalogue : leur code (l'icone de la carte) et leur nom, court et accentue.</summary>
+    /// <summary>Les familles dans l'ordre du catalogue : leur code et leur nom, court et accentue.</summary>
     private static readonly (string Categorie, string Code, string Nom)[] Familles =
     [
         (CatalogueAlertes.Arrivees,      "arrivees",      "Arrivées"),
@@ -53,7 +53,7 @@ public static class NouvelAccueil
     ];
 
     /// <summary>Le nom court d'une alerte, par son CODE_ALERTE : le titre de la feuille metier (« Condition suspensive
-    /// d'immatriculation au RM > 30 jours ») ne tient pas sur une carte. Une alerte sans nom ici garde son titre
+    /// d'immatriculation au RM > 30 jours ») ne tient pas sur une ligne du dock. Une alerte sans nom ici garde son titre
     /// (tests/NouvelAccueilCheck verifie que tout le catalogue en a un).</summary>
     private static readonly Dictionary<int, string> NomsCourts = new()
     {
@@ -100,20 +100,8 @@ public static class NouvelAccueil
         => alertes.Where(a => a.Nombre > 0).OrderByDescending(a => a.Gravite).ThenByDescending(a => a.Nombre)
                   .Select(Attente).ToArray();
 
-    /// <summary>Le detail d'une tache, reduit a ce qui tient sur une carte : la societe et l'attente. Le releve l'ecrit
-    /// « affaire - type - societe - signalé il y a 14 j » ; l'affaire et son type se lisent en l'ouvrant.</summary>
-    public static string DetailCourt(string detail)
-    {
-        var bouts = detail.Split(" - ", StringSplitOptions.TrimEntries);
-        if (bouts.Length < 2) return detail;
-        // Un dossier : la societe, puis l'attente.
-        if (bouts.Length >= 3 && bouts[^1].StartsWith("signalé", StringComparison.Ordinal)) return $"{bouts[^2]}, {bouts[^1]}";
-        // « la plus ancienne : J+11 - type - societe », « le plus ancien signalé il y a 2 j - traitement en lot ».
-        return bouts.Length >= 3 ? $"{bouts[0]}, {bouts[^1]}" : bouts[0].Contains("ancien", StringComparison.Ordinal) ? bouts[0] : detail;
-    }
-
     /// <summary>La vue du nouvel accueil, rangee depuis ce que la session tient deja.</summary>
-    public static NouvelAccueilVue Vue(AlerteGreffe[] alertes, AlerteGreffe[] taches, IEnumerable<MomentMenu> operations,
+    public static NouvelAccueilVue Vue(AlerteGreffe[] alertes, IEnumerable<MomentMenu> operations,
         Func<MomentMenu, EntreeMenu[]> ecransVisibles, IReadOnlyList<EntreeMenu> favoris, GesteVue[]? equipe,
         ActualiteVue[] actualites, MesureVue[] mesures)
     {
@@ -128,7 +116,6 @@ public static class NouvelAccueil
                     .ToArray(),
             operations.Select(o => new OperationVue(o.Titre, o.Teinte, ecransVisibles(o).Select(Ecran).ToArray())).ToArray(),
             favoris.Select(Ecran).ToArray(),
-            taches.Select(t => new TacheDuJourVue(t.Id, t.Titre, DetailCourt(t.Detail), t.Gravite)).ToArray(),
             equipe, actualites,
             mesures.Select(m => m with { Libelle = NomsMesures.GetValueOrDefault(m.Libelle, m.Libelle) }).ToArray());
     }

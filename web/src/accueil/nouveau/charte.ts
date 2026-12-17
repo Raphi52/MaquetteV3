@@ -27,7 +27,7 @@ export const fondDePage = (p: Palette) => (p.nuit ? meler(p.surface, '#000000', 
 export function jetons(p: Palette): Record<string, string> {
   const fond = fondDePage(p), nuit = Boolean(p.nuit), [rcs, jud, surv, compta] = p.domaines, [sombre, eclat, moyen] = p.metal
   const accent = lisible(p.accent, nuit ? p.surface : fond, p.texte, 4.8), second = lisible(p.second, nuit ? p.surface : fond, p.texte, 4.7)
-  // Le menu de gauche de l'ancien accueil : le corps des cartes, assez sombre pour porter du blanc ; la nuit, plus sombre que la page.
+  // Le menu de gauche de l'ancien accueil : le corps du theme, assez sombre pour porter du blanc ; la nuit, plus sombre que la page.
   const corps = nuit ? meler(p.corps[1], fond, .18) : p.corps[0]
   const haut = assombrir(corps, (c) => contraste(c, '#FFFFFF') >= 9 && (!nuit || clartePercue(fond) - clartePercue(c) >= 5.2))
   const bas = assombrir(p.corps[1], (c) => clarte(c) <= clarte(haut))

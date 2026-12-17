@@ -1,19 +1,18 @@
 // LE DOCK du nouvel accueil et ses DEUX VOLETS (/draft conv-2680, 17/12/2026, version « Les volets »). Une pastille par
 // operation, cernee de ce qui y attend ; elle grossit sous la souris et ouvre deux volets : ses ecrans d'un cote, ce qui
-// attend dans l'ecran vise de l'autre. Aller a un ecran ne passe donc plus par ses cartes.
+// attend dans l'ecran vise de l'autre. Le milieu de la page garde toujours les widgets (conv-2689).
 //
 //   survol ou fleches haut et bas   ouvre les volets, vise un ecran
 //   molette                         passe d'un ecran a l'autre sans quitter la pastille
-//   clic sur la pastille            ouvre l'ecran vise ; sans ecran vise, montre le groupe en cartes
-//   clic dans un volet              ouvre l'ecran, ou directement un type de dossiers
+//   clic sur la pastille            ouvre l'ecran vise ; sans ecran vise, garde les volets ouverts (un second clic les ferme)
+//   clic dans un volet              ouvre l'ecran, ou directement un type de dossiers ; l'etoile le met en favori
 //
 // La loupe et la place des volets s'ecrivent a meme les elements : rien ne se redessine a chaque pas de souris.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { IconeMenu } from '../IconeMenu'
 import type { NouvelAccueilVue } from '../types'
-import { TEINTE_ETAT } from './geometrie'
-import { boutonsOperations, cartesDe, compte, etats, insecable, onglets, somme, type Action, type BoutonOperation, type CarteAccueil, type Morceau } from './groupes'
+import { boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type LigneDock, type Morceau } from './operations'
 
 /** Le temps d'arret qui ouvre un bouton, qui passe au suivant volets ouverts, et celui qui les referme. */
 const OUVRIR = 90, CHANGER = 60, FERMER = 280
@@ -51,50 +50,47 @@ function Nom({ nom }: { nom: string }) {
 }
 
 /** Le second volet : ce qui attend dans l'ecran vise ; pour une operation de la comptabilite, ses ecrans. */
-function Detail({ vue, ligne, faire }: { vue: NouvelAccueilVue, ligne: CarteAccueil, faire: (a: Action) => void }) {
-  const { action, morceaux } = ligne, ecrans = action && 'groupe' in action ? cartesDe(vue, action.groupe) : null
+function Detail({ ligne, faire, agir }: { ligne: LigneDock, /** Ferme les volets, puis agit. */ faire: (a: Action) => void, agir: (a: Action) => void }) {
+  const { ouvrir, morceaux, ecrans, favori } = ligne
   const types = morceaux.length > TYPES_AU_PLUS ? morceaux.slice(0, TYPES_AU_PLUS - 1) : morceaux, reste = morceaux.slice(types.length)
   return (
     <div className="na-volet" aria-live="polite">
       <header>
         <i><IconeMenu {...ligne.icone} classe="na-icone" /></i>
         <div><strong>{ligne.nom}</strong><small>{ligne.detail}</small></div>
+        {ouvrir && <button type="button" className={'na-etoile' + (favori ? ' na-etoile--allumee' : '')} title={favori ? 'Retirer des favoris' : 'Mettre en favori'} aria-label={`${favori ? 'Retirer des favoris' : 'Mettre en favori'} : ${ligne.nom}`}
+                           aria-pressed={favori} onClick={() => agir({ geste: 'favori', valeur: ligne.cle })}>{favori ? '★' : '☆'}</button>}
       </header>
       {morceaux.length > 0 && (
         <>
-          <p className="na-volet__total"><b>{ligne.nombre}</b> en attente</p>
+          <p className="na-volet__total"><b>{somme(morceaux)}</b> en attente</p>
           <span className="na-jauge" aria-hidden="true">{etats(morceaux).map(([g, n]) => <i key={g} className={`na-${TEINTE_ETAT[g]}`} style={{ flexGrow: n }} />)}</span>
           <div className="na-volet__lignes">
             {types.map((m) => (
               <button key={m.id} type="button" className={`na-${TEINTE_ETAT[m.gravite]}`} onClick={() => faire({ geste: 'alerte', valeur: m.id })}><i /><span>{insecable(m.nom)}</span><b>{m.nombre}</b></button>
             ))}
-            {reste.length > 0 && action && <button type="button" onClick={() => faire(action)}><i /><span>{compte(reste.length, 'autre')} {reste.length > 1 ? 'types' : 'type'}</span><b>{somme(reste)}</b></button>}
+            {reste.length > 0 && ouvrir && <button type="button" onClick={() => faire(ouvrir)}><i /><span>{compte(reste.length, 'autre')} {reste.length > 1 ? 'types' : 'type'}</span><b>{somme(reste)}</b></button>}
           </div>
         </>
       )}
       {ecrans
-        ? <div className="na-volet__lignes">{ecrans.map((e) => e.action && <button key={e.cle} type="button" onClick={() => faire(e.action!)}><span>{e.nom}</span>{e.morceaux.length > 0 && <Nombre morceaux={e.morceaux} />}</button>)}</div>
+        ? <div className="na-volet__lignes">{ecrans.map((e) => <button key={e.cle} type="button" onClick={() => e.ouvrir && faire(e.ouvrir)}><span>{e.nom}</span>{e.morceaux.length > 0 && <Nombre morceaux={e.morceaux} />}</button>)}</div>
         : !morceaux.length && <p>Rien en attente ici.</p>}
-      {action && !(ecrans && ecrans.length > 6) && <button type="button" className="na-volet__ouvrir" onClick={() => faire(action)}>{ecrans ? 'Voir les cartes' : 'Ouvrir l\'écran'}</button>}
+      {ouvrir && <button type="button" className="na-volet__ouvrir" onClick={() => faire(ouvrir)}>Ouvrir l'écran</button>}
     </div>
   )
 }
 
-export function Dock({ vue, allume, couvert, basculer, agir }: {
+export function Dock({ vue, couvert, agir }: {
   vue: NouvelAccueilVue
-  /** Le groupe montre en cartes. */
-  allume: string
   /** Un ecran est ouvert par-dessus : les volets se referment. */
   couvert: boolean
-  basculer: (groupe: string) => void
   agir: (action: Action) => void
 }) {
-  const boutons = useMemo(() => boutonsOperations(vue), [vue])
-  // `choix` : la ligne visee, -1 tant que rien n'est vise (le clic montre alors les cartes).
-  const [ouvert, poser] = useState<{ groupe: string, choix: number } | null>(null)
-  const groupe = ouvert?.groupe ?? ''
-  const bouton: BoutonOperation | undefined = boutons.find((b) => b.groupe === groupe)
-  const lignes = useMemo(() => groupe ? cartesDe(vue, groupe) : [], [vue, groupe])
+  const boutons = useMemo(() => boutonsDuDock(vue), [vue])
+  // `choix` : la ligne visee, -1 tant que rien n'est vise. `garde` : un clic a epingle les volets, la souris peut partir.
+  const [ouvert, poser] = useState<{ cle: string, choix: number, garde?: boolean } | null>(null)
+  const cle = ouvert?.cle ?? '', bouton = boutons.find((b) => b.cle === cle), lignes = useMemo(() => bouton?.lignes ?? [], [bouton])
   const choix = Math.min(ouvert?.choix ?? -1, lignes.length - 1)
   // Rien de vise : le volet montre le premier ecran ou quelque chose attend, sans le choisir.
   const montree = choix >= 0 ? choix : Math.max(0, lignes.findIndex((l) => l.morceaux.length > 0)), ligne = lignes[montree]
@@ -123,7 +119,7 @@ export function Dock({ vue, allume, couvert, basculer, agir }: {
 
   const fermer = useCallback(() => { renoncer(); poser(null); loupe(null) }, [loupe, renoncer])
   const viser = (rang: number) => poser((o) => o && { ...o, choix: rang })
-  const faire = (action: Action) => { muet.current = groupe; fermer(); agir(action) }
+  const faire = (action: Action) => { muet.current = cle; fermer(); agir(action) }
   useEffect(() => renoncer, [renoncer])
   useEffect(() => { if (couvert) fermer() }, [couvert, fermer])
 
@@ -132,7 +128,7 @@ export function Dock({ vue, allume, couvert, basculer, agir }: {
   // La molette : un ecouteur a nous, celui de React ne peut pas retenir le defilement.
   useEffect(() => {
     const element = barre.current
-    if (!groupe || !element) return
+    if (!cle || !element) return
     let pas = 0
     const tourner = (e: WheelEvent) => {
       if (e.ctrlKey) return
@@ -144,10 +140,10 @@ export function Dock({ vue, allume, couvert, basculer, agir }: {
     }
     element.addEventListener('wheel', tourner, { passive: false })
     return () => element.removeEventListener('wheel', tourner)
-  }, [groupe, choisir])
+  }, [cle, choisir])
 
-  /** Les volets au-dessus de leur pastille, le detail du cote ou il y a la place ; les onglets qu'elle toucherait s'effacent. */
-  const rang = boutons.findIndex((b) => b.groupe === groupe)
+  /** Les volets au-dessus de leur pastille, le detail du cote ou il y a la place. */
+  const rang = boutons.findIndex((b) => b.cle === cle)
   useLayoutEffect(() => {
     const p = volets.current, b = dock.current?.querySelectorAll<HTMLElement>('.na-touche')[rang], element = barre.current
     if (!p || !b || !element) return
@@ -158,20 +154,18 @@ export function Dock({ vue, allume, couvert, basculer, agir }: {
     p.style.left = `${gauche}px`
     p.style.setProperty('--na-bec', `${borner(u * 1.6, centre - gauche, total - u * 1.6)}px`)
     element.style.setProperty('--na-visee', `${centre}px`)
-    const touches = [...element.querySelectorAll<HTMLElement>('.na-onglets button')].filter((o) => o.offsetLeft < centre + u * 5 && o.offsetLeft + o.offsetWidth > centre - u * 4)
-    for (const o of touches) o.classList.add('na-onglet--efface')
-    return () => { for (const o of touches) o.classList.remove('na-onglet--efface') }
   }, [rang, lignes])
 
   const suivre = (e: PointerEvent<HTMLDivElement>) => {
-    const g = (e.target as Element).closest<HTMLElement>('.na-touche')?.dataset.groupe, dx = e.clientX - souris.current.x, dy = e.clientY - souris.current.y
+    const g = (e.target as Element).closest<HTMLElement>('.na-touche')?.dataset.cle, dx = e.clientX - souris.current.x, dy = e.clientY - souris.current.y
     souris.current = { x: e.clientX, y: e.clientY }
     loupe(e.clientX - e.currentTarget.getBoundingClientRect().left)
-    if (!g || g === groupe || g === muet.current) return renoncer()
+    if (ouvert?.garde) return
+    if (!g || g === cle || g === muet.current) return renoncer()
     muet.current = ''
     // La souris monte vers les volets : elle frole d'autres pastilles sans les ouvrir.
-    if (groupe && dy < 0 && -dy > Math.abs(dx) * .8) return renoncer()
-    if (g !== prochain.current) attendre(groupe ? CHANGER : OUVRIR, () => poser({ groupe: g, choix: -1 }), g)
+    if (cle && dy < 0 && -dy > Math.abs(dx) * .8) return renoncer()
+    if (g !== prochain.current) attendre(cle ? CHANGER : OUVRIR, () => poser({ cle: g, choix: -1 }), g)
   }
   const parcourir = (e: PointerEvent<HTMLDivElement>) => {
     const r = (e.target as Element).closest<HTMLElement>('[data-rang]')?.dataset.rang, cote = Math.abs(e.clientX - souris.current.x) > 1.6 * Math.abs(e.clientY - souris.current.y)
@@ -183,39 +177,34 @@ export function Dock({ vue, allume, couvert, basculer, agir }: {
     const b = (e.target as Element).closest<HTMLElement>('.na-touche')
     if (!b || !b.matches(':focus-visible')) return
     loupe(b.offsetLeft + b.offsetWidth / 2)
-    poser({ groupe: b.dataset.groupe!, choix: -1 })
+    poser({ cle: b.dataset.cle!, choix: -1 })
   }
   const touche = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape' && ouvert) { e.stopPropagation(); fermer() }
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-    const g = (e.target as Element).closest<HTMLElement>('.na-touche')?.dataset.groupe
+    const g = (e.target as Element).closest<HTMLElement>('.na-touche')?.dataset.cle
     if (!ouvert && !g) return
     e.preventDefault()
     if (ouvert) choisir(e.key === 'ArrowUp' ? 1 : -1)
-    else poser({ groupe: g!, choix: 0 })
+    else poser({ cle: g!, choix: 0 })
   }
   const cliquer = (g: string) => {
-    const action = g === groupe && choix >= 0 ? lignes[choix]?.action : undefined
-    muet.current = g
-    fermer()
-    if (action) agir(action)
-    else basculer(g)
+    const action = g === cle && choix >= 0 ? lignes[choix]?.ouvrir : undefined
+    if (action) return faire(action)
+    if (g === cle && ouvert?.garde) { muet.current = g; return fermer() }
+    renoncer()
+    poser({ cle: g, choix: g === cle ? choix : -1, garde: true })
   }
 
   return (
-    <nav ref={barre} className={'na-barre' + (bouton ? ' na-barre--ouverte' : '')} aria-label="Groupes de l'accueil" onKeyDown={touche}
-         onPointerEnter={renoncer} onPointerLeave={() => { muet.current = ''; loupe(null); attendre(FERMER, fermer) }}
+    <nav ref={barre} className={'na-barre' + (bouton ? ' na-barre--ouverte' : '')} aria-label="Opérations" onKeyDown={touche}
+         onPointerEnter={renoncer} onPointerLeave={() => { muet.current = ''; loupe(null); if (!ouvert?.garde) attendre(FERMER, fermer) }}
          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) fermer() }}>
       <span className="na-barre__voile" aria-hidden="true" />
-      <div className="na-onglets">
-        {onglets(vue).map((o) => (
-          <button key={o.groupe} type="button" aria-pressed={allume === o.groupe} onClick={() => basculer(o.groupe)}><span>{o.nom}</span><b>{o.nombre}</b></button>
-        ))}
-      </div>
       <div ref={dock} className="na-dock" onPointerMove={suivre} onFocus={auClavier}>
         {boutons.map((b) => (
-          <button key={b.groupe} type="button" data-groupe={b.groupe} className={`na-touche na-teinte--${b.domaine}${b.groupe === groupe ? ' na-touche--visee' : ''}`}
-                  aria-pressed={allume === b.groupe} aria-expanded={b.groupe === groupe} onClick={() => cliquer(b.groupe)}>
+          <button key={b.cle} type="button" data-cle={b.cle} className={`na-touche na-teinte--${b.domaine}${b.cle === cle ? ' na-touche--visee' : ''}`}
+                  aria-expanded={b.cle === cle} onClick={() => cliquer(b.cle)}>
             <i className="na-touche__rond">
               <Cerne morceaux={b.morceaux} />
               {b.operation ? <IconeMenu operation={b.operation} classe="na-icone" /> : <IconeMenu dessin="calculatrice" classe="na-icone" />}
@@ -228,19 +217,19 @@ export function Dock({ vue, allume, couvert, basculer, agir }: {
       {bouton && ligne && (
         <div ref={volets} className={`na-volets na-teinte--${bouton.domaine}`} role="group" aria-label={`Écrans de ${bouton.nom}`}>
           <div className="na-ecrans" onPointerMove={parcourir}>
-            <button type="button" className="na-ecrans__titre" title="Voir les cartes" onClick={() => faire({ groupe: bouton.groupe })}>
+            <p className="na-ecrans__titre">
               <strong>{bouton.nom}</strong>
               <span>{bouton.morceaux.length ? `${somme(bouton.morceaux)} en attente` : compte(nombre, bouton.operation ? 'écran' : 'opération')}</span>
-            </button>
+            </p>
             <div className={'na-ecrans__liste' + (nombre > 8 ? ' na-ecrans__liste--double' : '')}>
               {lignes.map((l, i) => (
-                <button key={l.cle} type="button" data-rang={i} className={i === choix ? 'na-ecran--vise' : i === montree ? 'na-ecran--montre' : ''} onClick={() => l.action && faire(l.action)}>
+                <button key={l.cle} type="button" data-rang={i} className={i === choix ? 'na-ecran--vise' : i === montree ? 'na-ecran--montre' : ''} onClick={() => l.ouvrir ? faire(l.ouvrir) : poser({ cle, choix: i, garde: true })}>
                   <IconeMenu {...l.icone} classe="na-icone" /><span>{l.nom}</span>{l.morceaux.length > 0 && <Nombre morceaux={l.morceaux} />}
                 </button>
               ))}
             </div>
           </div>
-          <Detail vue={vue} ligne={ligne} faire={faire} />
+          <Detail ligne={ligne} faire={faire} agir={agir} />
         </div>
       )}
     </nav>

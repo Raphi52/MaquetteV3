@@ -3,6 +3,14 @@
 //   node outils/planche-fonds.mjs [--themes sakura,laque] [--accueil] [--reglages] [--taille 1920x1080]
 //                                 [--souris .5,-.3] [--clic .5,.5] [--attente 900] [--sortie <dossier>]
 //                                 [--sans-carte]   comme une session RDS : une image fixe, calculée par le processeur
+//                                 [--vue <json>]   la vue de l'application (tests/NouvelAccueilCheck --vue <json>)
+//                                 [--gestes <json>] joue des gestes à la vraie souris dans le vrai accueil, et les vérifie
+//
+// --gestes : une liste d'étapes, jouées dans l'ordre sur chaque thème (--accueil est implicite).
+//   {"clic": "sélecteur"}  {"survol": "sélecteur"}  {"touche": "Escape", "avec": "Alt Shift"}  {"texte": "à taper"}  {"pause": 400}
+//   {"glisser": "sélecteur", "de": [.5, .1], "dans": "sélecteur", "x": .33, "y": -.2, "tenir": true}   de : où le prendre, en part
+//          de l'élément ; x, y : le trajet, en part de l'élément « dans » ; tenir : le bouton reste enfoncé (pour l'image)
+//   {"lacher": true}   {"image": "nom"}   {"exige": "expression JavaScript vraie dans la page", "quoi": "ce qu'elle prouve"}
 //   node outils/planche-fonds.mjs --vignettes        refait wwwroot/rig-fonds-accueil.webp (panneau des réglages)
 //
 // Monte la VRAIE page (Vite, composants de src/) dans un Chrome invisible : seul le fond, ou le vrai accueil avec
@@ -13,7 +21,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
@@ -22,6 +30,7 @@ const args = process.argv.slice(2), a = (nom) => args.includes(`--${nom}`)
 const opt = (nom, defaut) => { const i = args.indexOf(`--${nom}`); return i < 0 ? defaut : args[i + 1] }
 const couple = (nom) => opt(nom, '').split(',').map(Number)
 const [large, haut] = a('vignettes') ? [VIGNETTE.large * 2, VIGNETTE.haut * 2] : opt('taille', '1920x1080').split('x').map(Number)
+const gestes = a('gestes') ? JSON.parse(readFileSync(opt('gestes'), 'utf8')) : [], accueil = a('accueil') || a('vue') || gestes.length > 0
 const sortie = opt('sortie', join(tmpdir(), 'planche-fonds')), attente = Number(opt('attente', '900'))
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
 if (!chrome || !large || !haut || !attente) { console.error('Usage : voir l\'en-tête de outils/planche-fonds.mjs (Chrome est nécessaire)'); process.exit(2) }
@@ -30,6 +39,7 @@ const racine = fileURLToPath(new URL('..', import.meta.url)), pause = (ms) => ne
 const serveur = await createServer({
   // Son propre cache : celui du serveur de dev (dev.ps1) ne doit pas changer sous une fenêtre ouverte.
   root: racine, configFile: join(racine, 'vite.config.ts'), cacheDir: join(racine, 'node_modules/.vite-planche'), logLevel: 'silent', server: { port: 0, strictPort: false, hmr: false },
+  plugins: a('vue') ? [{ name: 'vue-reelle', configureServer: (s) => { s.middlewares.use('/vue-reelle.json', (_, reponse) => { reponse.setHeader('Content-Type', 'application/json'); reponse.end(readFileSync(resolve(opt('vue')))) }) } }] : [],
   // Annoncés d'avance : découverts en route, ils feraient recharger une page que rien ne recharge ici.
   optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'three'] },
 })
@@ -64,13 +74,40 @@ try {
   await dire('Runtime.enable'); await dire('Log.enable'); await dire('Page.enable')
   await dire('Emulation.setDeviceMetricsOverride', { width: large, height: haut, deviceScaleFactor: 1, mobile: false })
   mkdirSync(sortie, { recursive: true })
+  const photographier = async (nom) => { const { data } = await dire('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(sortie, `${nom}.png`), Buffer.from(data, 'base64')) }
+
+  let main = { x: 0, y: 0 }
+  const souris = (type, plus = {}) => dire('Input.dispatchMouseEvent', { type, ...main, ...plus })
+  const versElement = async (selecteur, [px, py] = [.5, .5]) => {
+    const r = await lire(`(e=>{if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width*${px},y:r.top+r.height*${py}}})(document.querySelector(${JSON.stringify(selecteur)}))`)
+    if (!r) throw new Error(`introuvable : ${selecteur}`)
+    main = r
+    await souris('mouseMoved')
+  }
+  const TOUCHES = { Alt: 1, Control: 2, Shift: 8 }
+  const jouer = async (g, theme) => {
+    if (g.clic) { await versElement(g.clic, g.de); await souris('mousePressed', { button: 'left', clickCount: 1 }); await souris('mouseReleased', { button: 'left', clickCount: 1 }) }
+    if (g.survol) await versElement(g.survol, g.de)
+    if (g.glisser) {
+      await versElement(g.glisser, g.de)
+      await souris('mousePressed', { button: 'left', buttons: 1, clickCount: 1 })
+      const depart = { ...main }, [l, h] = await lire(`(e=>[e.clientWidth,e.clientHeight])(document.querySelector(${JSON.stringify(g.dans)}))`)
+      for (let i = 1; i <= 16; i++) { main = { x: depart.x + (g.x ?? 0) * l * i / 16, y: depart.y + (g.y ?? 0) * h * i / 16 }; await souris('mouseMoved', { button: 'left', buttons: 1 }); await pause(12) }
+    }
+    if (g.lacher || (g.glisser && !g.tenir)) await souris('mouseReleased', { button: 'left', clickCount: 1 })
+    if (g.touche) for (const type of ['keyDown', 'keyUp']) await dire('Input.dispatchKeyEvent', { type, key: g.touche, code: g.touche, modifiers: (g.avec ?? '').split(' ').reduce((s, t) => s + (TOUCHES[t] ?? 0), 0) })
+    if (g.texte) await dire('Input.insertText', { text: g.texte })
+    await pause(g.pause ?? 120)
+    if (g.image) await photographier(`${theme}-${g.image}`)
+    if (g.exige) { const vrai = await lire(`Boolean(${g.exige})`); console.log(`${vrai ? 'ok   ' : 'ECHEC'}   ${theme} : ${g.quoi ?? g.exige}`); if (!vrai) plaintes.push(`geste refusé : ${g.quoi ?? g.exige} (vaut ${JSON.stringify(await lire(String(g.vaut ?? g.exige)))})`) }
+  }
 
   const images = []
   for (const theme of themes) {
     plaintes = []
-    await dire('Page.navigate', { url: `${base}?theme=${theme}${a('accueil') ? '&accueil' : ''}${a('reglages') ? '&accueil&reglages' : ''}` })
+    await dire('Page.navigate', { url: `${base}?theme=${theme}${accueil ? '&accueil' : ''}${a('reglages') ? '&accueil&reglages' : ''}${a('vue') ? '&vue=/vue-reelle.json' : ''}` })
     let pret = false
-    for (let i = 0; !pret && !plaintes.length && i < (a('sans-carte') ? 300 : 100); i++) { await pause(100); pret = await lire(`!!document.querySelector('.rig-fond-theme--pret')`) }
+    for (let i = 0; !pret && !plaintes.length && i < 300; i++) { await pause(100); pret = await lire(`!!document.querySelector('.rig-fond-theme--pret')`) }
     if (!pret && !plaintes.length) plaintes.push(await lire(`location.href+' : '+document.readyState+' '+document.getElementById('app')?.innerHTML.slice(0,200)+' WebGL2 '+typeof WebGL2RenderingContext`))
     const [x, y] = couple('souris'), [cx, cy] = couple('clic')
     if (y !== undefined) await dire('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (x + 1) / 2 * large, y: (1 - y) / 2 * haut })
@@ -79,6 +116,7 @@ try {
       for (const type of ['mousePressed', 'mouseReleased']) await dire('Input.dispatchMouseEvent', { type, x: cx * large, y: cy * haut, button: 'left', clickCount: 1 })
       await pause(900)
     }
+    if (pret) for (const g of gestes) await jouer(g, theme).catch((e) => plaintes.push(`${JSON.stringify(g)} : ${e.message}`))
     const { data } = await dire('Page.captureScreenshot', { format: 'png' })
     // La taille de la toile dit si la carte graphique tient : scene.ts la divise quand une image coûte trop cher.
     const mouvement = await lire(`(t=>t?t.dataset.mouvement+' '+t.width+'x'+t.height:'')(document.querySelector('.rig-fond-theme'))`)
