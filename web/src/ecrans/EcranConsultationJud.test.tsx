@@ -162,7 +162,7 @@ describe('EcranConsultationJud', () => {
     fireEvent.change(champ, { target: { value: '2026j00140' } })
     expect(rangees(container).map((r) => r.querySelector('b')!.textContent)).toEqual(['EURL COIFFURE MARIE'])
     fireEvent.change(champ, { target: { value: '2023B01120' } })
-    expect(screen.getByText('Aucune affaire ne repond a ces criteres.')).toBeTruthy()
+    expect(screen.getByText('Aucune affaire ne repond a ces filtres.')).toBeTruthy()
   })
 
   it('les vues et les cartes posent les criteres d\'etat de gauche', async () => {
@@ -251,7 +251,7 @@ describe('EcranConsultationJud', () => {
     await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranConsultationJud.Vue'))
     await screen.findByText(/La base du greffe 3801 ne répond pas/)
     expect(rangees(container)).toHaveLength(1)
-    expect(screen.getByText('Aucune affaire ne repond a ces criteres.')).toBeTruthy()
+    expect(screen.getByText('Aucune affaire ne repond a ces filtres.')).toBeTruthy()
     expect(screen.queryByText('SARL BOULANGERIE DUVAL')).toBeNull()
   })
 })

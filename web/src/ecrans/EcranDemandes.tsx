@@ -306,7 +306,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres de recherche</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Demande</span>
@@ -485,7 +485,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
               {vue && trouvees.length === 0 && (
                 <tr>
                   <td colSpan={NbColonnes} className="rig-table__vide">
-                    Aucune demande ne repond a ces criteres.
+                    Aucune demande ne repond a ces filtres.
                   </td>
                 </tr>
               )}

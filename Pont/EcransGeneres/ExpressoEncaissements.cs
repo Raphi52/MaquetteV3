@@ -113,8 +113,8 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = [.. GroupesModes, "Affaires", "Demandes", "Tarifications", "Factures", "Avoirs", "Ventilations"],
             Sections =
             [
-                Marche("Critères", "Un critère au moins (FrmGestionGene.frm:1105-1160) : un numéro (affaire, facture, demande, chèque), un payeur, un " +
-                    "montant, un mode, ou une période d'encaissement ; un client se cherche avec une période. Sans critère : les encaissements du jour.",
+                Marche("Filtres", "Un filtre au moins (FrmGestionGene.frm:1105-1160) : un numéro (affaire, facture, demande, chèque), un payeur, un " +
+                    "montant, un mode, ou une période d'encaissement ; un client se cherche avec une période. Sans filtre : les encaissements du jour.",
                     true, "N° d'affaire", "N° de facture", "Payeur", "Encaissé du", "Encaissé au"),
                 Marche("Rejet d'un chèque", "Seul un chèque positif se rejette (« Vous ne pouvez rejeter un encaissement de remboursement ! »). " +
                     "Le motif est obligatoire. Le rejet est enregistré (chèques rejetés), puis l'encaissement est contre-passé : un encaissement " +
@@ -197,7 +197,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Sections =
             [
                 // Les sections de la fiche d'un encaissement (LecteurEncaissements.LireFicheAsync) : les colonnes de la grille de RIG v2.
-                Marche("Encaissement", "Les encaissements du jour à l'ouverture, une ligne par ventilation ; un critère pour chercher ailleurs. " +
+                Marche("Encaissement", "Les encaissements du jour à l'ouverture, une ligne par ventilation ; un filtre pour chercher ailleurs. " +
                     "« Exporter vers Excel » rend au poste le classeur des lignes cochées (les 17 colonnes de RIG v2) ; « Corriger l'anomalie » : " +
                     "une ventilation à 0 prend le montant de l'encaissement s'il n'en a qu'une, un encaissement sans ventilation ne se supprime " +
                     "pas (certification NF525).", true,
@@ -314,7 +314,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = ["Chèques", "Espèces", "Cartes bancaires", "Virements", "Remboursements", "Autres modes"],
             Sections =
             [
-                Marche("Critères", "Les encaissements du jour, de tous les utilisateurs, de toutes les banques, hors régularisations (REG) et " +
+                Marche("Filtres", "Les encaissements du jour, de tous les utilisateurs, de toutes les banques, hors régularisations (REG) et " +
                     "provisions reprises (PV), d'un mode associé à une banque ; « Déjà remis inclus » (oui) ajoute ceux qui ont un remis.", true,
                     "Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur"),
                 Marche("Bordereau définitif", "Un numéro de remis par banque et par mode (le suivant du plus grand), coupé tous les " +
@@ -402,7 +402,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = ["Trop-perçus"],
             Sections =
             [
-                Marche("Critères", "Un client divers (abrégé) est obligatoire. Les affaires terminées dont les encaissements du client dépassent ses " +
+                Marche("Filtres", "Un client divers (abrégé) est obligatoire. Les affaires terminées dont les encaissements du client dépassent ses " +
                     "factures d'au moins le rompu (EXPRESSO_REMBOURSEMENT, sinon GRPAR_ROMPU), ventilées ou facturées dans la période, des services " +
                     "choisis (ADM, ENDETT, LEGAL, JUDIC, PROCOLL, RCS ; tous par défaut).", true, "Client divers", "Du", "Au", "Rompu"),
                 Marche("Lettre-chèque ou virement", "UN encaissement de remboursement pour toutes les affaires cochées (montant négatif, payeur = le " +
@@ -446,9 +446,9 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = ["Clients en compte", "Comptes PC"],
             Sections =
             [
-                Marche("Critères", "« Charger » : les clients en compte actifs dont le crédit dépasse le débit de plus que le montant minimum " +
+                Marche("Filtres", "« Charger » : les clients en compte actifs dont le crédit dépasse le débit de plus que le montant minimum " +
                     "(EXPRESSO_REMBOURSEMENT, sinon GRPAR_ROMPU) ; un compte standard part de son dernier solde, un compte PC de toutes ses " +
-                    "ventilations et factures. Les comptes se bornent par abrégé, ou par deux numéros de PC. Sans critère : tous les clients.",
+                    "ventilations et factures. Les comptes se bornent par abrégé, ou par deux numéros de PC. Sans filtre : tous les clients.",
                     true, "Du compte", "Au compte", "Montant minimum"),
                 Marche("Lettres-chèques ou virement", "Pour CHAQUE compte coché : une demande « LC Comptes » (affaire, arrivée, demande FACT " +
                     "validée), un encaissement de remboursement (montant négatif, payeur = le greffe, banque de remboursement, numéro de la " +
@@ -619,7 +619,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = ["À rembourser", "Non utilisés"],
             Sections =
             [
-                Marche("Critères", "Du 1er du mois à aujourd'hui par défaut, sur la date d'encaissement (la ventilation) ou sur la date d'affaire (ses " +
+                Marche("Filtres", "Du 1er du mois à aujourd'hui par défaut, sur la date d'encaissement (la ventilation) ou sur la date d'affaire (ses " +
                     "factures). Les clients qui ne sont pas en compte, et le client d'attente ; au-dessus du rompu (GRPAR_ROMPU). « Seulement ceux qui ne " +
                     "sont pas à rembourser » écarte les affaires terminées.", true, "Période", "Sur date d'affaire", "Montant des rompus"),
                 Marche("Imprimer", "« Encaissements non utilisés » (Expresso_EncmtNonUtil.rpt, ou Expresso_EncmtNonUtilDetail.rpt avec l'affichage détaillé : " +
@@ -706,7 +706,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = GroupesModes,
             Sections =
             [
-                Marche("Critères", "Du jour au jour par défaut, l'utilisateur ou « Tous ». Sans case cochée : ni régularisations ni remboursements ; " +
+                Marche("Filtres", "Du jour au jour par défaut, l'utilisateur ou « Tous ». Sans case cochée : ni régularisations ni remboursements ; " +
                     "« Espèces seulement » ne vaut que sans régularisation, trié par utilisateur ou par mode.", true,
                     "Période", "Utilisateur", "Régularisations", "Remboursements", "Espèces seulement"),
                 Marche("Tri et impression", "Par utilisateur (Expresso_JCaisse.rpt), par mode (Expresso_JCaisseMode.rpt), par montant ou par date " +
@@ -755,7 +755,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Groupes = ["Articles facturés", "Articles tarifés"],
             Sections =
             [
-                Marche("Critères", "Les articles facturés dans la période (date de la facture), et ceux seulement tarifés (date de l'article) si la " +
+                Marche("Filtres", "Les articles facturés dans la période (date de la facture), et ceux seulement tarifés (date de l'article) si la " +
                     "case est cochée ; clients standard par défaut (ni PC, ni WEB : « Standard » ne filtre pas, comme RIG v2), sauf un client choisi.",
                     true, "Période", "Utilisateur", "Client (abrégé)", "Clients"),
                 Marche("Édition", "Détaillée (Expresso_JVente.rpt, ou Expresso_JVentePC.rpt pour les comptes PC), résumée, par facture, " +

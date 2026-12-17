@@ -109,7 +109,7 @@ describe('EcranGestionAudiences', () => {
   it('dit qu\'aucune audience ne repond, sur toute la largeur', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2027-01-01' } })
-    const vide = screen.getByText('Aucune audience ne repond a ces criteres.')
+    const vide = screen.getByText('Aucune audience ne repond a ces filtres.')
     expect(vide.getAttribute('colspan')).toBe(String(entetes(container).length))
     expect(vide.parentElement!.className).toBe('rig-table__ligne--inerte')
     expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimee')
@@ -177,7 +177,7 @@ describe('EcranGestionAudiences', () => {
     expect(valeurs('Type de classement')).toEqual([['', 'Tous'], ['R1', 'R1'], ['X1', 'X1']])
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
     expect((await screen.findByRole('status')).textContent).toContain('Aucune recherche')
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune audience ne repond a ces criteres.')
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune audience ne repond a ces filtres.')
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-03-01' } })
     fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-03-31' } })
     fireEvent.change(screen.getByLabelText('Chambre'), { target: { value: 'K' } })

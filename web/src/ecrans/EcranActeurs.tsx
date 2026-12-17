@@ -149,7 +149,7 @@ function Acteurs() {
   // Un type sans acteur dans la recherche n'a pas de puce, mais s'ecrit encore : « juge » ne doit pas s'effacer en le tapant.
   const types: Facette[] = distinctsTries(Acteurs.map((a) => a.type)).map((t) => {
     const compte = sansType.filter((a) => a.type === t).length
-    return { cle: t, libelle: t, compte, teinte: TeinteType[t] ?? 'gris', actif: critType === t, discrete: compte === 0 && critType !== t,
+    return { cle: t, libelle: t, compte, colonne: compte > 0 || critType === t ? 'Type' : undefined, teinte: TeinteType[t] ?? 'gris', actif: critType === t, discrete: compte === 0 && critType !== t,
              basculer: () => setCritType(critType === t ? '' : t) }
   })
 

@@ -177,7 +177,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Critere</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">N Dossier / N Depot</span>
@@ -330,7 +330,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
               {vue && trouves.length === 0 && (
                 <tr>
                   <td colSpan={NbColonnes} className="rig-table__vide">
-                    Aucun acte ne repond a ces criteres.
+                    Aucun acte ne repond a ces filtres.
                   </td>
                 </tr>
               )}

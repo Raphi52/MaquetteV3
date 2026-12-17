@@ -424,7 +424,7 @@ export function EcranGestionAudiences() {
               })}
               {trouvees.length === 0 && (
                 <tr className="rig-table__ligne--inerte">
-                  <td colSpan={NbColonnes} className="rig-table__vide">Aucune audience ne repond a ces criteres.</td>
+                  <td colSpan={NbColonnes} className="rig-table__vide">Aucune audience ne repond a ces filtres.</td>
                 </tr>
               )}
               {trouvees.length > 0 && affichees.length === 0 && (

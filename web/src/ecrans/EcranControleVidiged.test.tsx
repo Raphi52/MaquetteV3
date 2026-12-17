@@ -63,7 +63,7 @@ describe('EcranControleVidiged', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre de zéro' }))
     await screen.findByText(/Reprise de zéro : 2 contrôle/)
     expect(pont.appels).toHaveBeenCalledWith('EcranControleVidiged.ReprendreDeZero', ['9201'], ['DEPOT'], false)
-    await waitFor(() => expect(container.querySelector('.rig-table__vide')?.textContent).toBe('Aucun controle ne repond a ces criteres.'))
+    await waitFor(() => expect(container.querySelector('.rig-table__vide')?.textContent).toBe('Aucun controle ne repond a ces filtres.'))
     expect(compte(container)).toBe('0 / 0 résultats · 0,000 Ko')
   })
 

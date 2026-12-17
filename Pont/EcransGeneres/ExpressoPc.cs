@@ -463,7 +463,7 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
             Groupes = ["Comptes PC"],
             Sections =
             [
-                Marche("Critères", "Les procédures actives (par défaut), ou les factures d'une période (du 1er du mois à aujourd'hui par défaut). Par compte PC : le TTC, le HT " +
+                Marche("Filtres", "Les procédures actives (par défaut), ou les factures d'une période (du 1er du mois à aujourd'hui par défaut). Par compte PC : le TTC, le HT " +
                     "et la TVA de ses factures, ses huissiers, son journal, ses notifications, ses autres débours, son BODACC et son INPI ; les cases choisissent les " +
                     "colonnes de l'état. « Visualiser » pose l'état « Ventilation du coût des PC » dans la file des éditions.", true,
                     Champ.Case("Sur une période"), Champ.Periode("Période")),
@@ -583,7 +583,7 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
             Groupes = ["Notifications", "Notifications EDI"],
             Sections =
             [
-                Marche("Critères", "Les notifications RCS envoyées aux autres greffes dont la facture est de la période (« Du », « Au » : la veille, six mois en EDI), " +
+                Marche("Filtres", "Les notifications RCS envoyées aux autres greffes dont la facture est de la période (« Du », « Au » : la veille, six mois en EDI), " +
                     "à régler, avec les rejetées (cochées par défaut), et à la demande les supprimées, les payées, les gratuites ; un SIREN les montre toutes. « Greffes " +
                     "EDI » : les greffes qui ont un client actif (une lettre-chèque par greffe), sinon les autres (une par notification) ; « Greffe » : son code, en EDI. " +
                     "Services : ADM, ENDETT, LEGAL, JUDIC, PROCOLL, RCS (tous par défaut). Le montant : le tarif du type de notification à la date CFE, TTC au taux " +

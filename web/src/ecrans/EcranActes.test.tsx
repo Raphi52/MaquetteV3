@@ -150,7 +150,7 @@ describe('EcranActes', () => {
     installerFauxPont({ 'EcranActes.Trouver': () => ({ categories: [], lignes: [], mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.', total: 0 }) })
     const { container } = render(<EcranActes ouvrirDossier={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toMatch(/La base du greffe 3801 ne répond pas/)
-    expect(screen.getByText('Aucun acte ne repond a ces criteres.')).toBeTruthy()
+    expect(screen.getByText('Aucun acte ne repond a ces filtres.')).toBeTruthy()
     expect(rangees(container)).toHaveLength(1)
   })
 })

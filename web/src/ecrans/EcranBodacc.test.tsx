@@ -48,7 +48,7 @@ describe('EcranBodacc', () => {
     installerFauxPont({ 'EcranBodacc.Annonces': () => new Promise<VueBodacc>(() => {}) })
     const { container } = render(<EcranBodacc ouvrirDossier={vi.fn()} />)
     expect(container.querySelectorAll('tbody tr')).toHaveLength(0)
-    expect(screen.queryByText('Aucune annonce ne repond a ces criteres.')).toBeNull()
+    expect(screen.queryByText('Aucune annonce ne repond a ces filtres.')).toBeNull()
     expect(container.querySelector('.rig-lm-synthese')).toBeNull()
   })
 
@@ -87,7 +87,7 @@ describe('EcranBodacc', () => {
     // Les puces comptent avec les memes criteres.
     expect(puce('BODACC deja envoye').textContent).toBe('BODACC deja envoye 0')
     fireEvent.change(champ(), { target: { value: 'rien' } })
-    const vide = screen.getByText('Aucune annonce ne repond a ces criteres.')
+    const vide = screen.getByText('Aucune annonce ne repond a ces filtres.')
     expect(vide.getAttribute('colspan')).toBe('6')
 
     fireEvent.change(screen.getByLabelText('Num bordereau'), { target: { value: 'BD' } })
@@ -123,7 +123,7 @@ describe('EcranBodacc ouvert depuis une affaire', () => {
 
   it('une affaire sans annonce le dit ; sans affaire, toute la liste', async () => {
     const avec = rendre(contexteDossier())
-    expect(await screen.findByText('Aucune annonce ne repond a ces criteres.')).toBeTruthy()
+    expect(await screen.findByText('Aucune annonce ne repond a ces filtres.')).toBeTruthy()
     expect(compte(avec.container)).toBe('0 annonce(s) a envoyer · 0 en retard')
     avec.unmount()
     retirerFauxPont()
@@ -186,6 +186,6 @@ describe('EcranBodacc et la base du greffe', () => {
     const { container } = render(<EcranBodacc ouvrirDossier={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(screen.queryByText('Immatriculation SARL LES TILLEULS')).toBeNull()
-    expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune annonce ne repond a ces criteres.'])
+    expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune annonce ne repond a ces filtres.'])
   })
 })

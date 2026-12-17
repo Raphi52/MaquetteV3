@@ -1,7 +1,7 @@
 // VOIR TOUTES LES VUES A LISTE DE L'APPLICATION (conv-2696) : chaque ecran ouvert dans la vraie application, photographie et controle.
 //
 //   node outils/planche-listes.mjs --bureau chat-conv-N --autowin D:/AutoWinOS [--port 5296] [--seul PROC_MDIL,PROC_DEMANDE]
-//                                  [--part 1/4] [--theme sombre] [--ecrire "en c"] [--fiche] [--partout] [--sans-photo] [--sortie <dossier>]
+//                                  [--part 1/4] [--theme sombre] [--ecrire "en c"] [--fiche] [--filtres [--jouer gestes.js]] [--partout] [--sans-photo] [--sortie <dossier>]
 //
 // Il sert la page (Vite) sur ce port, avec un petit correspondant dedans : lance l'application sur un bureau cache avec
 // RIGV3_VITE=http://127.0.0.1:5296/ (CLAUDE.md, « Lancer l'application pour la voir »), avant ou apres lui. WebView2 159 n'ouvre plus le
@@ -10,6 +10,9 @@
 // photographie sa fiche a droite. Controle : une liste ou une barre sur chaque ecran (sauf SANS_LISTE), une barre par liste, rien qui sorte de la fenetre, des lignes sur un seul
 // etage, un nom lisible, aucun filtre propose deux fois, la fiche dans la fenetre. --partout photographie aussi les ecrans sans liste ;
 // --ecrire tape ce texte dans la barre avant la photo. Fenetre etroite : WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--force-device-scale-factor=1.6.
+// --filtres ouvre les filtres de chaque ecran qui en a (bouton de la barre), photographie <code>-filtres.png, compte les lignes encore
+// entieres a l'ecran et controle leurs colonnes : rien qui deborde de la barre, rien de coupe, rien qui se recouvre.
+// --jouer y joue un fichier (une expression, asynchrone au besoin) dans la page avant la photo, et ecrit ce qu'elle rend.
 // --part 1/4 ne joue qu'un quart des ecrans : quatre bancs, quatre ports et quatre bureaux, sans photo, tiennent en une minute. Codes : 0 tout passe, 1 un defaut (liste a la fin), 2 usage ou application absente.
 
 import { execFile } from 'node:child_process'
@@ -20,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
 const args = process.argv.slice(2), opt = (nom, defaut) => { const i = args.indexOf(`--${nom}`); return i < 0 ? defaut : args[i + 1] }
-const port = Number(opt('port', 5296)), sortie = opt('sortie', join(tmpdir(), 'planche-listes')), theme = opt('theme', ''), avecFiche = args.includes('--fiche')
+const port = Number(opt('port', 5296)), sortie = opt('sortie', join(tmpdir(), 'planche-listes')), theme = opt('theme', ''), avecFiche = args.includes('--fiche'), avecFiltres = args.includes('--filtres')
 const [part, parts] = opt('part', '1/1').split('/').map(Number)
 const bureau = opt('bureau', ''), autowin = opt('autowin', '')
 if (!port || !bureau || !autowin) { console.error("Usage : voir l'en-tete de outils/planche-listes.mjs"); process.exit(2) }
@@ -122,6 +125,37 @@ const ECRIRE = `(() => {
   champ.dispatchEvent(new Event('input', { bubbles: true })); return true
 })()`
 
+const OUVRIR_FILTRES = `(() => {
+  const b = [...document.querySelectorAll('.rig-lm-criteres')].find((e) => e.checkVisibility()); if (!b) return false
+  if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true
+})()`
+/** Les filtres ouverts : leur place, ce qu'ils laissent a la liste, et ce qui cloche dans leurs colonnes. */
+const RELEVE_FILTRES = `(() => {
+  const vu = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 0, p = [...document.querySelectorAll('.rig-criteres')].find(vu), defauts = []
+  // Un ecran sans panneau (Commandes web) pose ses filtres sous le champ, dans la barre : rien a ranger en colonnes.
+  const dessous = [...document.querySelectorAll('.rig-lm-tete__dessous')].find(vu)
+  if (!p && dessous) return { place: 'sous le champ', lignes: '-', champs: dessous.querySelectorAll('input, select').length, listes: '', bascules: dessous.querySelectorAll('.rig-bascule').length, defauts: dessous.scrollWidth > dessous.clientWidth + 1 ? ['filtres plus larges que la barre'] : [] }
+  if (!p) return { defauts: ['filtres ouverts, panneau introuvable'] }
+  const corps = p.parentElement, q = p.getBoundingClientRect(), cadre = [...corps.querySelectorAll('.rig-lm .rig-table-cadre')].find(vu)?.getBoundingClientRect()
+  const entieres = cadre ? [...corps.querySelectorAll('.rig-lm-table tbody tr')].filter(vu).map((t) => t.getBoundingClientRect()).filter((t) => t.height > 8 && t.top >= cadre.top - 1 && t.bottom <= Math.min(cadre.bottom, innerHeight) + 1).length : 0
+  if (p.scrollWidth > p.clientWidth + 1) defauts.push('filtres plus larges que la barre de ' + (p.scrollWidth - p.clientWidth))
+  const utiles = [...p.querySelectorAll('input, select, textarea, button, .rig-kicker, .rig-saisie-champ__libelle')].filter(vu).filter((e) => !e.closest('[hidden], .rig-lm-lu'))
+  const boites = utiles.map((e) => [e, e.getBoundingClientRect()])
+  const dehors = boites.filter(([, b]) => b.right > q.right + 1 || b.left < q.left - 1 || b.bottom > q.bottom + 1)
+  // Un panneau de saisie (a gauche, hors de la barre) defile dans sa colonne : c'est sa forme.
+  const defile = p.scrollHeight > p.clientHeight + 1
+  if (dehors.length && !defile && corps.querySelector(':scope > .rig-lm--filtres')) defauts.push(dehors.length + ' filtre(s) hors de la barre (' + (dehors[0][0].textContent || dehors[0][0].getAttribute('aria-label') || dehors[0][0].tagName).trim().slice(0, 30) + ')')
+  const gestes = boites.filter(([e]) => !e.matches('.rig-kicker, .rig-saisie-champ__libelle'))
+  for (let i = 0; i < gestes.length; i++) for (let j = i + 1; j < gestes.length; j++) {
+    const [a, x] = gestes[i], [b, y] = gestes[j]; if (a.contains(b) || b.contains(a)) continue
+    if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 3 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) { defauts.push('deux filtres se recouvrent (' + (a.textContent || a.getAttribute('aria-label') || a.tagName).trim().slice(0, 24) + ')'); i = gestes.length; break }
+  }
+  const coupes = boites.filter(([e]) => e.matches('button, .rig-kicker, .rig-saisie-champ__libelle') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')
+  if (coupes.length) defauts.push(coupes.length + ' nom(s) de filtre coupe(s) (' + coupes[0][0].textContent.trim().slice(0, 30) + ')')
+  return { place: [q.left, q.top, q.width, q.height].map(Math.round).join(' '), fenetre: innerWidth + 'x' + innerHeight, lignes: entieres, champs: p.querySelectorAll('input:not([type=checkbox]):not([type=radio])').length,
+           listes: [...p.querySelectorAll('select')].map((s) => s.options.length).join(','), bascules: p.querySelectorAll('.rig-bascule').length, saisie: !!p.querySelector('.rig-eg-zone, [data-saisies-action]'), defile, defauts }
+})()`
+
 mkdirSync(sortie, { recursive: true })
 // L'application est la quand son accueil est monte (web/src/racine.tsx), pas quand sa page repond : sur un poste charge, « Chargement... » reste
 // une minute, et chaque ecran se lirait vide.
@@ -162,6 +196,15 @@ for (const code of codes.filter((_, i) => i % parts === part - 1)) {
       releve = { ...apres, defauts: [...new Set([...releve.defauts, ...apres.defauts])] }
       await photo(`${code}-fiche`)
     }
+  }
+  if (avecFiltres && releve.barres > 0 && await jouer(OUVRIR_FILTRES)) {
+    await pause(args.includes('--sans-photo') ? 450 : 800)
+    if (opt('jouer', '')) { console.log(code.padEnd(26), 'joue', JSON.stringify(await jouer(readFileSync(opt('jouer', ''), 'utf8')))); await pause(500) }
+    const f = await jouer(RELEVE_FILTRES)
+    console.log(code.padEnd(26), `filtres ${f.place} lignes ${f.lignes} | champs ${f.champs} listes [${f.listes}] bascules ${f.bascules}${f.saisie ? ' SAISIE' : ''}${f.defile ? ' DEFILE' : ''}`)
+    releve = { ...releve, filtres: f, defauts: [...releve.defauts, ...f.defauts] }
+    await photo(`${code}-filtres`)
+    await jouer(`(() => { const b = [...document.querySelectorAll('.rig-lm-criteres')].find((e) => e.checkVisibility()); if (b?.getAttribute('aria-expanded') === 'true') b.click() })()`)
   }
   if (erreurs.length) releve.defauts.push(...erreurs.map((e) => `erreur : ${e}`))
   bilan.push({ code, ...releve })

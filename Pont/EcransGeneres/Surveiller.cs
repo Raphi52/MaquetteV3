@@ -532,7 +532,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Groupes = ["Rappel", "Relance 1"],
             Sections =
             [
-                Marche("Critères", "Date d'immatriculation (avant, à partir de, ou intervalle) et plage de numéros de gestion. Entrée ou F7 lancent la recherche.", true,
+                Marche("Filtres", "Date d'immatriculation (avant, à partir de, ou intervalle) et plage de numéros de gestion. Entrée ou F7 lancent la recherche.", true,
                     "Date d'immatriculation", "Numéros de gestion"),
                 Marche("Dossiers", "Les cases « avec activité » et « sans activité » cochent les dossiers en masse. Un dossier provisoirement sans activité est signalé en orange.", true,
                     "Sélection", "Dossier sans activité"),
@@ -576,7 +576,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             [
                 // La recherche de RIG v2 (OPE_SEARCH) est celle des criteres de la liste (Criteres, LecteurRetentionActes) : la fiche ne la
                 // refait pas (regle des Consultations, tests/EcransGeneresCheck).
-                Marche("Pièces", "Bilan (BILA), déclaration de confidentialité (CONFI), compte de résultat (RESUL) : un dépôt est complet quand ses pièces attendues sont numérisées. Le critère « Anomalies sur les pièces » de la liste prend « Non numérisées », « Absentes », « Marquées à ne pas envoyer », séparées par des virgules.", true,
+                Marche("Pièces", "Bilan (BILA), déclaration de confidentialité (CONFI), compte de résultat (RESUL) : un dépôt est complet quand ses pièces attendues sont numérisées. Le filtre « Anomalies sur les pièces » de la liste prend « Non numérisées », « Absentes », « Marquées à ne pas envoyer », séparées par des virgules.", true,
                     "Bilan", "Déclaration de confidentialité", "Compte de résultat"),
                 Marche("Sortie de rétention", "RIG v2 n'écrit rien ici (son « Renvoyer à Infogreffe » est vide) : un dépôt quitte la rétention quand ses pièces attendues sont numérisées et prêtes à l'envoi, dans « Actes numérisés » ou la GED.", true,
                     "Pièces attendues"),
@@ -617,7 +617,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Groupes = ["Rejets Infogreffe"],
             Sections =
             [
-                Marche("Recherche", "Les rejets se filtrent par numéro de dossier, numéro de dépôt, plage de dates et type de date. À l'ouverture, la liste se remplit seule sur les critères par défaut (200 résultats).", true,
+                Marche("Recherche", "Les rejets se filtrent par numéro de dossier, numéro de dépôt, plage de dates et type de date. À l'ouverture, la liste se remplit seule sur les filtres par défaut (200 résultats).", true,
                     "Numéro de dossier", "Numéro de dépôt", "Date du", "Date au", "Type de date"),
                 // Le menu de la ligne (proc_actrej.md, OPE_RESULTATS). La section s'appelait « Resultats » et repetait la grille
                 // que la file affiche deja (controle final du lot 1, 25/11/2026) : elle ne garde que ce menu.
@@ -825,7 +825,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Groupes = ["JAL (journal d'annonces légales)", "BODACC"],
             Sections =
             [
-                Marche("Critères", "Type de date (décision, envoi EDI ou parution) et plage de dates. Par défaut : les décisions du dernier mois, et celles sans date.", true,
+                Marche("Filtres", "Type de date (décision, envoi EDI ou parution) et plage de dates. Par défaut : les décisions du dernier mois, et celles sans date.", true,
                     "Type de date", "Date du", "Date au"),
                 Marche("Journal", "Pour le JAL : le journal destinataire. Le BODACC n'a pas de journal.", false,
                     "Journal destinataire"),

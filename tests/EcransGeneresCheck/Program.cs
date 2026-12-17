@@ -360,7 +360,7 @@ Exiger(formesCommun.Contains("export const DEMONSTRATION = 'Démonstration : rie
 static bool RefaitLaRecherche(DescripteurEcran d, MarcheEcran s)
 {
     var saisis = s.Champs.Where(c => c.Type != TypeChamp.Tableau).Select(c => c.Libelle).ToList();
-    return s.Titre is "Critères" or "Recherche" || (s.Obligatoire && saisis.Count > 0 && saisis.All(d.Criteres.Contains));
+    return s.Titre is "Filtres" or "Recherche" || (s.Obligatoire && saisis.Count > 0 && saisis.All(d.Criteres.Contains));
 }
 
 var ParForme = descripteurs.GroupBy(d => d.Forme).ToDictionary(g => g.Key, g => g.Count());

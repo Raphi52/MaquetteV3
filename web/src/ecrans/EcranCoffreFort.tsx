@@ -198,7 +198,7 @@ export function EcranCoffreFort() {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres de recherche</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Nom du coffre</span>
@@ -329,7 +329,7 @@ export function EcranCoffreFort() {
                 )
               })}
               {trouves.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun depot ne repond a ces criteres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun depot ne repond a ces filtres.</td></tr>
               )}
             </tbody>
           </table>

@@ -312,7 +312,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                 )
               })}
               {aujourdhui !== null && trouvees.length === 0 && (
-                <tr><td colSpan={aEnvoyer ? 6 : NbColonnesEnvoye} className="rig-table__vide">Aucune annonce ne repond a ces criteres.</td></tr>
+                <tr><td colSpan={aEnvoyer ? 6 : NbColonnesEnvoye} className="rig-table__vide">Aucune annonce ne repond a ces filtres.</td></tr>
               )}
             </tbody>
           </table>

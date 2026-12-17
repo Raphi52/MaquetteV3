@@ -3,8 +3,10 @@
 // champ : le debut d'un mot connu (« en c… ») montre sa suite, Tab ou la fleche droite le pose, l'espace aussi quand il est entier
 // (« 2024 » puis espace) ; Retour arriere dans un champ vide retire le dernier.
 //
+// Trop de jetons pour la largeur : les plus anciens se rangent dans un « +2 » (conv-2714), le dernier pose reste toujours lisible.
+//
 // Elle ne sait rien des ecrans : EnteteListe (ListeModerne.tsx) lui donne les jetons poses et les criteres offerts, qu'elle prend aux
-// cartes chiffrees, aux vues, au panneau « Criteres » et aux lignes. Styles : wwwroot/rig-listes.css, classes rig-lm-tete et suivantes.
+// cartes chiffrees, aux vues, au panneau de filtres et aux lignes. Styles : wwwroot/rig-listes.css, classes rig-lm-tete et suivantes.
 
 import { useContext, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { normaliser } from '../format'
@@ -52,6 +54,8 @@ export function enCoursDEcriture(texte: string, offerts: readonly Offert[]): { o
 /** La suite d'une annee posee a l'espace qui trahit un numero de dossier : « B 00490 », « F123 ». */
 const SUITE_DE_NUMERO = /^\s*[a-z]{1,2}\s?\d/i
 
+/** Trois traits de plus en plus courts : filtrer. */
+export const Filtrer = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M7.5 12h9M10.5 17.5h3" /></svg>
 const Croix = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
 
 /**
@@ -61,7 +65,7 @@ const Croix = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 
  * du champ et cet effet n'etait pas prise (rouge intermittent d'EcranSupervision.test.tsx sous charge, reproduit par le test « des que le
  * champ est affiche »).
  */
-export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons = [], offerts = [], children }: {
+export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons: recus = [], offerts = [], montrerTout, dessous, children }: {
   titre: string
   /** Montre a cote du champ ; sinon, avec un champ, il n'est que lu par un lecteur d'ecran. */
   titreMontre?: boolean | undefined
@@ -70,7 +74,11 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   filtre?: FiltreRapide | undefined
   jetons?: readonly Jeton[] | undefined
   offerts?: readonly Offert[] | undefined
-  /** A droite du compte : le bouton « Criteres », le choix « Un dossier | Par lot ». */
+  /** Clic sur « +2 » : ouvrir les filtres, ou tous se lisent ; deja ouverts, rien. */
+  montrerTout?: (() => void) | undefined
+  /** Sous le champ, dans la barre : les filtres d'un ecran qui n'a pas de panneau (Commandes web). */
+  dessous?: ReactNode
+  /** A droite du compte : le bouton « Filtres », le choix « Un dossier | Par lot ». */
   children?: ReactNode
 }) {
   const visible = useContext(EcranVisible)
@@ -89,6 +97,33 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
     window.addEventListener('keydown', surTouche, true)
     return () => window.removeEventListener('keydown', surTouche, true)
   }, [visible, avecCtrlK])
+
+  // Dans l'ordre ou l'agent les a poses : Retour arriere retire le dernier, et c'est lui qui reste lisible.
+  const ordre = useRef<string[]>([])
+  ordre.current = [...ordre.current.filter((cle) => recus.some((j) => j.cle === cle)), ...recus.map((j) => j.cle).filter((cle) => !ordre.current.includes(cle))]
+  const jetons = [...recus].sort((a, b) => ordre.current.indexOf(a.cle) - ordre.current.indexOf(b.cle))
+  const barre = useRef<HTMLDivElement>(null)
+  const ranger = () => {
+    const l = barre.current?.querySelector<HTMLElement>('.rig-lm-jetons'), plus = l?.querySelector<HTMLElement>('.rig-lm-jetons__plus')
+    if (!l || !plus) return
+    const tous = [...l.querySelectorAll<HTMLElement>('.rig-lm-jeton')]
+    plus.hidden = true
+    for (const j of tous) j.hidden = false
+    for (let n = 0; n < tous.length - 1 && l.scrollWidth > l.clientWidth + 1; n++) {
+      tous[n]!.hidden = true
+      plus.hidden = false
+      plus.textContent = `+${n + 1}`
+      plus.setAttribute('aria-label', `${n + 1} autre${n > 0 ? 's' : ''} filtre${n > 0 ? 's' : ''} posé${n > 0 ? 's' : ''}`)
+      plus.title = tous.slice(0, n + 1).map((j) => j.innerText || j.textContent).join(' · ')
+    }
+  }
+  useLayoutEffect(ranger)
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !barre.current) return
+    const observateur = new ResizeObserver(ranger)
+    observateur.observe(barre.current)
+    return () => observateur.disconnect()
+  }, [])
 
   const suite = filtre ? enCoursDEcriture(filtre.valeur, offerts) : null
   const reste = suite && !/\s$/.test(filtre!.valeur) ? suite.offert.libelle.slice(suite.ecrit) : null
@@ -135,13 +170,14 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   }
 
   return (
-    <div className={filtre ? 'rig-lm-tete' : 'rig-lm-tete rig-lm-tete--sans-champ'}>
+    <div ref={barre} className={`rig-lm-tete${filtre ? '' : ' rig-lm-tete--sans-champ'}${dessous ? ' rig-lm-tete--dessous' : ''}`}>
       <span className="rig-lm-tete__tour" aria-hidden="true"><i /></span>
       {filtre && <svg className="rig-lm-tete__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>}
       {jetons.length > 0 && (
-        <span className="rig-lm-jetons" role="group" aria-label="Critères posés">
+        <span className="rig-lm-jetons" role="group" aria-label="Filtres posés">
+          <button type="button" className="rig-lm-jetons__plus" hidden onClick={montrerTout} />
           {jetons.map((j) => (
-            <button key={j.cle} type="button" className="rig-lm-jeton" title={`Retirer « ${j.libelle} »`} aria-label={`Retirer le critère ${j.libelle}`}
+            <button key={j.cle} type="button" className="rig-lm-jeton" title={`Retirer « ${j.libelle} »`} aria-label={`Retirer le filtre ${j.libelle}`}
                     onClick={() => { j.retirer(); champ.current?.focus() }}>
               <span>{j.libelle}</span>{Croix}
             </button>
@@ -167,6 +203,7 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
         {synthese !== undefined && <div className="rig-lm-synthese" title={detail}>{synthese}</div>}
       </div>
       {children}
+      {dessous && <div className="rig-lm-tete__dessous">{dessous}</div>}
     </div>
   )
 }

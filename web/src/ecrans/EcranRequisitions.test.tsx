@@ -52,11 +52,11 @@ describe('EcranRequisitions', () => {
     installerFauxPont({ 'EcranRequisitions.Ouvrir': () => new Promise<VueRequisitions>((r) => { repondre = r }) })
     const { container } = render(<EcranRequisitions />)
     expect(container.querySelector('.rig-proc__corps.rig-proc__corps--cmdweb')).not.toBeNull()
-    expect(screen.queryByText('Saisissez un critere puis lancez la recherche.')).toBeNull()
+    expect(screen.queryByText('Remplissez un filtre puis lancez la recherche.')).toBeNull()
 
     repondre(vueDeBase())
     expect(await screen.findByText('Commandes web a traiter')).toBeTruthy()
-    expect(screen.getByText('Saisissez un critere puis lancez la recherche.')).toBeTruthy()
+    expect(screen.getByText('Remplissez un filtre puis lancez la recherche.')).toBeTruthy()
     expect(container.querySelector('.rig-cmdweb .rig-lm-synthese')!.textContent).toBe('2 a traiter · 2 affichee(s)')
     expect(container.querySelector('.rig-resultats-proc .rig-lm-synthese')!.textContent).toBe('recherche non lancee')
     // Neuf colonnes d'avant : origine, demandeur, EDI et SIREN sont dans la ligne depliee (et dans « Trier »).
@@ -73,7 +73,7 @@ describe('EcranRequisitions', () => {
   it('branchee a la base, pas de zone des commandes web ni de note « exemple » : les criteres et les resultats seuls', async () => {
     installerFauxPont({ 'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), commandesWeb: [], nbATraiter: 0, zoneCommandesWeb: false }) })
     const { container } = render(<EcranRequisitions />)
-    expect(await screen.findByText('Saisissez un critere puis lancez la recherche.')).toBeTruthy()
+    expect(await screen.findByText('Remplissez un filtre puis lancez la recherche.')).toBeTruthy()
     expect(screen.queryByText('Commandes web a traiter')).toBeNull()
     expect(screen.queryByText(/Commandes web de démonstration/)).toBeNull()
     expect(container.querySelector('.rig-cmdweb')).toBeNull()

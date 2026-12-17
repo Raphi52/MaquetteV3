@@ -261,7 +261,7 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres de recherche</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Arrivee</span>
@@ -464,7 +464,7 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
               {vue && trouvees.length === 0 && (
                 <tr>
                   <td colSpan={NbColonnes} className="rig-table__vide">
-                    Aucune arrivee ne repond a ces criteres.
+                    Aucune arrivee ne repond a ces filtres.
                   </td>
                 </tr>
               )}

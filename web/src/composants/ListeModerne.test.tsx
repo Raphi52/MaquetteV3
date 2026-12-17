@@ -793,7 +793,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
       </div>
     )
   }
-  const bouton = () => screen.queryByRole('button', { name: /Critères/ })
+  const bouton = () => screen.queryByRole('button', { name: /Filtres/ })
   const cadre = (c: HTMLElement) => c.querySelector('section.rig-lm')!
 
   it('sans panneau de criteres a cote, aucun bouton : la liste est deja pleine largeur', () => {
@@ -824,13 +824,13 @@ describe('panneau de criteres replie derriere un bouton', () => {
 
   it('le bouton compte les criteres remplis : un filtre cache ne passe pas inapercu', () => {
     render(<Ecran />)
-    expect(bouton()!.textContent).toBe('Critères')
+    expect(bouton()!.textContent).toBe('Filtres')
     fireEvent.change(screen.getByLabelText('N° Affaire'), { target: { value: '004176' } })
     fireEvent.change(screen.getByLabelText('Nature'), { target: { value: 'c' } })
-    expect(bouton()!.textContent).toBe('Critères2')
+    expect(bouton()!.textContent).toBe('Filtres2')
     // Une valeur par defaut (Nombre maxi 50) n'est pas un critere rempli ; remise a vide, le compte redescend.
     fireEvent.change(screen.getByLabelText('N° Affaire'), { target: { value: '' } })
-    expect(bouton()!.textContent).toBe('Critères1')
+    expect(bouton()!.textContent).toBe('Filtres1')
   })
 
   it('chaque critere rempli est un jeton de la barre ; un clic le vide dans le panneau et relance la recherche de l\'ecran', async () => {
@@ -843,7 +843,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
     fireEvent.change(screen.getByLabelText('Nature'), { target: { value: 'c' } })
     fireEvent.change(screen.getByLabelText('Depuis le'), { target: { value: '2026-12-01' } })
     expect(jetons()).toEqual(['N° Affaire : 004176', 'Nature : Collective', 'Depuis le : 01/12/2026'])
-    fireEvent.click(screen.getByRole('button', { name: 'Retirer le critère Nature : Collective' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Nature : Collective' }))
     expect((screen.getByLabelText('Nature') as HTMLSelectElement).value).toBe('')
     expect(jetons()).toEqual(['N° Affaire : 004176', 'Depuis le : 01/12/2026'])
     await vi.waitFor(() => expect(rechercher).toHaveBeenCalledTimes(1))
@@ -852,7 +852,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
   it('une saisie de l\'ACTION, dans le meme panneau, se compte au bouton mais n\'est pas un critere de la barre', () => {
     render(<Ecran criteres={<div data-saisies-action><input aria-label="Cabinet" /></div>} />)
     fireEvent.change(screen.getByLabelText('Cabinet'), { target: { value: 'CB18' } })
-    expect(bouton()!.textContent).toBe('Critères1')
+    expect(bouton()!.textContent).toBe('Filtres1')
     expect(document.querySelector('.rig-lm-jeton')).toBeNull()
   })
 
@@ -914,7 +914,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     expect(suite()).toBe('2026Tab')
     ecrire('2024')
     fireEvent.keyDown(champ(), { key: 'Tab' })
-    expect(jetons()).toEqual(['2024', 'Clôturées'])
+    expect(jetons()).toEqual(['Clôturées', '2024'])
     ecrire('atria')
     expect(suite()).toBeNull()
     expect(fireEvent.keyDown(champ(), { key: 'Tab' })).toBe(true)
@@ -946,8 +946,9 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
   it('un jeton se retire d\'un clic, ou par Retour arriere dans un champ vide ; la vue neutre n\'en est pas un', () => {
     render(<Liste />)
     expect(jetons()).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Clôturées 2' }))
+    // Dans l'ordre ou l'agent les pose : Retour arriere retire le dernier.
     fireEvent.click(screen.getByText('En cours'))
+    fireEvent.click(screen.getByRole('button', { name: 'Clôturées 2' }))
     expect(jetons()).toEqual(['En cours', 'Clôturées'])
     ecrire('a')
     expect(fireEvent.keyDown(champ(), { key: 'Backspace' })).toBe(true)
@@ -955,7 +956,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     fireEvent.keyDown(champ(), { key: 'Backspace' })
     expect(jetons()).toEqual(['En cours'])
     expect(screen.getByRole('button', { name: 'Toutes' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Retirer le critère En cours' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le filtre En cours' }))
     expect(jetons()).toEqual([])
     expect(document.activeElement).toBe(champ())
   })

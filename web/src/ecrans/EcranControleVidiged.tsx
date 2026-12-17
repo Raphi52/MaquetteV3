@@ -192,7 +192,7 @@ export function EcranControleVidiged() {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres">
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Greffes</div>
@@ -306,7 +306,7 @@ export function EcranControleVidiged() {
                 )
               })}
               {visibles.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun controle ne repond a ces criteres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun controle ne repond a ces filtres.</td></tr>
               )}
             </tbody>
           </table>

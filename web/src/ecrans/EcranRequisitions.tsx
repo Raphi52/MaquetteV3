@@ -356,7 +356,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
 
 
       <aside className="rig-criteres" onKeyDown={surToucheCritere}>
-        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Criteres de recherche</div>
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Raison sociale</span>
@@ -520,7 +520,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   })}
                   {vue.trouvees.length === 0 && (
                     <tr><td colSpan={NbColonnesResultats} className="rig-table__vide">
-                      {vue.aRecherche ? 'Aucune societe ne repond a ces criteres.' : 'Saisissez un critere puis lancez la recherche.'}
+                      {vue.aRecherche ? 'Aucune societe ne repond a ces filtres.' : 'Remplissez un filtre puis lancez la recherche.'}
                     </td></tr>
                   )}
                   {vue.trouvees.length > 0 && trouvees.length === 0 && (

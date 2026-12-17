@@ -353,7 +353,7 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
             Groupes = ["Classe 1", "Classe 2", "Classe 3", "Classe 4", "Classe 5", "Classe 6", "Classe 7", "Autres classes"],
             Sections =
             [
-                Marche("Critères", "L'exercice (celui du jour par défaut), la période (l'exercice entier par défaut), les journaux et les racines de comptes " +
+                Marche("Filtres", "L'exercice (celui du jour par défaut), la période (l'exercice entier par défaut), les journaux et les racines de comptes " +
                     "séparés par des virgules (vides : tous). La liste montre la balance des comptes de la période, hors journal de clôture.", true,
                     "Exercice", "Du", "Au", "Journaux", "Comptes"),
                 Marche("Visualiser", "Pose l'édition choisie dans la file des éditions, avec le titre de RIG v2 : le journal des écritures " +
@@ -618,7 +618,7 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
             Groupes = ["Écritures"], // un seul : « Éditer la recherche » en une édition (LecteurRechercheEcritures.Groupe)
             Sections =
             [
-                Marche("Critères", "Au moins un critère (sinon rien n'est cherché) : l'exercice, le journal, le compte (exact, ou commençant par), la " +
+                Marche("Filtres", "Au moins un filtre (sinon rien n'est cherché) : l'exercice, le journal, le compte (exact, ou commençant par), la " +
                     "période, le montant (de 0 : à partir de 0,01) au débit, au crédit ou l'un ou l'autre, les numéros de pièce, un texte du libellé ou de " +
                     "la référence, la lettre-chèque d'un fournisseur (son code, « * » pour toutes), les dates de pointage et de création.", false,
                     "Exercice", "Journal", "Compte", "Compte commençant par", "Date du", "Date au", "Montant entre", "Montant et", "Sens", "N° pièce entre",

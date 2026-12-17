@@ -90,7 +90,7 @@
   .rig-proc__corps > .rig-resultats-proc.rig-lm { flex: 1 0 auto; }
 }
 
-/* ---------- Panneau de criteres replie (demande du 25/11/2026, conv-2132) ----------
+/* ---------- Panneau de filtres replie (demande du 25/11/2026, conv-2132) ----------
    La maquette « Tout reuni » n'a pas de panneau : replie, il disparait et la liste prend TOUTE la largeur du corps
    de l'ecran (grille 320px + reste de rig-accueil.css ramenee a une colonne ; en fenetre etroite, le corps empile
    ses blocs et le panneau n'y est simplement plus). Le cadre pose la classe, le bouton de la barre la retire. */
@@ -139,13 +139,20 @@
 .rig-lm-tete__loupe { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--rig-accent); stroke-width: 2; stroke-linecap: round; }
 
 /* Les criteres poses : un jeton chacun, un clic le retire. */
-.rig-lm-jetons { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 1 auto; min-width: 0; }
+.rig-lm-jetons { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .rig-lm-jeton {
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; max-width: 260px; padding: 0 8px 0 11px; border: 0; border-radius: 9px;
   background: linear-gradient(120deg, var(--rig-accent), color-mix(in srgb, var(--rig-accent) 62%, var(--rig-liste-violet)));
   color: var(--rig-surface); font: 600 13.5px var(--rig-font); white-space: nowrap; cursor: pointer;
   animation: rig-lm-jeton .28s cubic-bezier(.2, 1.5, .4, 1);
+}
+.rig-lm-jetons > * { flex: none; }
+.rig-lm-jetons > [hidden] { display: none; }
+/* Trop de jetons pour la barre : les plus anciens se rangent dans « +2 », aucun n'est coupe. */
+.rig-lm-jetons__plus {
+  height: 28px; padding: 0 11px; border: 0; border-radius: 9px; cursor: pointer;
+  background: color-mix(in srgb, var(--rig-accent) 16%, var(--rig-surface)); color: var(--rig-accent); font: 600 13.5px var(--rig-font);
 }
 .rig-lm-jeton > span { overflow: hidden; text-overflow: ellipsis; }
 .rig-lm-jeton svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; opacity: .75; }
@@ -191,8 +198,25 @@
 /* Lu par un lecteur d'ecran, pas montre. */
 .rig-lm-lu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* Les filtres d'un ecran sans panneau (Commandes web) : sous le champ, dans la meme barre. */
+.rig-lm-tete--dessous { flex-wrap: wrap; row-gap: 0; }
+.rig-lm-tete__dessous { flex: 1 0 100%; padding: 9px 6px 9px 0; border-top: 1px solid var(--rig-bord-faible); margin-top: 3px; animation: rig-filtres-arrive .24s backwards; }
+.rig-lm-tete__dessous .rig-tcw__recherche { padding: 0; border: 0; background: none; align-items: center; }
+.rig-lm-tete__dessous .rig-tcw__criteres { align-items: center; gap: 8px 22px; }
+.rig-lm-tete__dessous .rig-saisie-champ { flex-direction: row; align-items: center; gap: 9px; width: auto; border-bottom: 1px solid var(--rig-bord); white-space: nowrap; }
+.rig-lm-tete__dessous .rig-saisie-champ:focus-within { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
+.rig-lm-tete__dessous .rig-saisie-champ__libelle { font-size: 12px; color: var(--rig-texte-3); }
+.rig-lm-tete__dessous .rig-saisie-champ__saisie { height: 25px; min-width: 0; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; box-shadow: none; font: 600 13px var(--rig-font); }
+.rig-lm-tete__dessous .rig-tcw__periode .rig-saisie-champ__saisie { width: 112px; }
+.rig-lm-tete__dessous .rig-tcw__champ { min-width: 0; }
+.rig-lm-tete__dessous .rig-tcw__champ > select { width: 130px; }
+.rig-lm-tete__dessous .rig-tcw__champ--court > .rig-saisie-champ__saisie { width: 92px; }
+.rig-lm-tete__dessous .rig-bouton { height: 26px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; line-height: 1; }
+.rig-lm-tete__dessous .rig-bascule { width: auto; padding: 0; gap: 8px; font: 500 13px var(--rig-font); }
+.rig-lm-tete__dessous .rig-bascule__temoin { --piste-l: 26px; --piste-h: 15px; --palet: 10px; }
+.rig-lm-tete__dessous .rig-tcw__date { flex-direction: row; align-items: baseline; gap: 8px; }
 .rig-lm-criteres { flex: none; }
-.rig-lm-criteres svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.rig-lm-criteres svg { width: 14px; height: 14px; fill: none; stroke: var(--rig-accent); stroke-width: 2; stroke-linecap: round; }
 .rig-lm-criteres--ouvert {
   background: color-mix(in srgb, var(--rig-focus) 12%, var(--rig-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-focus) 50%, transparent);
@@ -204,6 +228,126 @@
   background: var(--rig-texte); color: var(--rig-surface);
   font-size: 10.5px; font-weight: 700;
 }
+
+/* ============================================================
+   LES COLONNES (/draft du 17/12/2026, conv-2714, proposition 3) : « Filtres » fait grandir la barre, et le panneau de l'ecran s'y range,
+   un filtre par colonne, son titre au-dessus, tout sur les memes rangees. Le panneau reste un frere de la liste dans la page (l'ecran
+   l'ecrit, ColonnesFiltres.tsx le lit) : il est pose sur la barre, ancre a ses bords, et elle prend sa hauteur (--rig-filtres-h).
+   ============================================================ */
+.rig-proc__corps:has(> .rig-lm--filtres) { position: relative; anchor-scope: --rig-barre; grid-template-columns: minmax(0, 1fr); }
+.rig-lm--filtres > .rig-lm-tete { anchor-name: --rig-barre; padding-bottom: calc(4px + var(--rig-filtres-h, 0px)); transition: padding-bottom .2s cubic-bezier(.2, .9, .25, 1); }
+.rig-proc__corps:has(> .rig-lm--filtres) > .rig-criteres {
+  --rig-rangee: 27px;
+  position: absolute; z-index: 1; box-sizing: border-box;
+  position-anchor: --rig-barre; left: anchor(left); right: anchor(right); top: auto; bottom: anchor(bottom);
+  max-height: max(170px, 100% - 380px); margin: 0; padding: 8px calc(24px + var(--rig-filtres-gestes, 60px)) 12px 18px; border-radius: 0 0 16px 16px;
+  background: linear-gradient(90deg, var(--rig-bord), color-mix(in srgb, var(--rig-accent) 45%, transparent), var(--rig-bord)) 18px 0 / calc(100% - 36px) 1px no-repeat;
+  box-shadow: none; overflow: hidden auto;
+  display: grid; grid-auto-flow: column dense; justify-content: start; align-content: start;
+  grid-template-rows: repeat(var(--rig-filtres-rangees, 5), var(--rig-rangee)); gap: 0 22px;
+  animation: rig-filtres-arrive .24s .04s backwards;
+}
+@keyframes rig-filtres-arrive { from { opacity: 0; transform: translateY(-6px); } }
+:is(.rig-proc__corps:has(> .rig-lm--filtres) > .rig-criteres) {
+  & > .rig-kicker { display: none; }
+  & > .rig-criteres__bloc, & [data-eclatee] { display: contents; }
+  & .rig-criteres__bloc:not([data-colonne]) > .rig-kicker { display: none; }
+
+  /* Une colonne : son titre, puis ses valeurs, sur autant de cotes qu'il en faut (--rig-filtres-cote). */
+  & [data-colonne] {
+    order: 1; grid-row: 1 / span var(--rig-filtres-rangees, 5); min-width: max-content;
+    display: grid; grid-auto-flow: column; justify-content: start; align-items: center; width: auto;
+    grid-template-rows: repeat(var(--rig-filtres-rangees, 5), var(--rig-rangee)); gap: 0 20px;
+    margin: 0; padding: 0 0 0 20px; border: 0; box-shadow: inset 1px 0 0 var(--rig-bord-faible);
+  }
+  & [data-premiere] { padding-left: 0; box-shadow: none; }
+  & [data-saisies-action] { order: 2; }
+  & [data-colonne] > :is(.rig-kicker, .rig-saisie-champ__libelle) {
+    grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); margin: 0;
+    font: 12px var(--rig-font); letter-spacing: normal; text-transform: none; color: var(--rig-texte-3); white-space: nowrap;
+  }
+  & [data-colonne] > select { display: none; }
+  & [data-vacante] { display: none; }
+  /* A l'etroit, sans liste a replier : les colonnes passent a la ligne au lieu de s'allonger (ColonnesFiltres.tsx, data-flux). */
+  &[data-flux] { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 10px 22px; }
+  &[data-flux] > :not([data-colonne], .rig-criteres__actions, .rig-kicker) { flex: 0 0 auto; }
+  &[data-flux] [data-colonne] { padding-bottom: 4px; }
+  & .rig-criteres__bloc[data-colonne] > .rig-saisie-champ { width: 215px; }
+
+  /* Une valeur : un mot, son point de couleur, son compte a droite. Posee, elle est pleine, comme son jeton. */
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) {
+    display: flex; align-items: center; gap: 7px; width: calc(100% + 16px); max-width: 260px; height: 24px; box-sizing: border-box;
+    margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 7px; background: none;
+    font: 500 13px var(--rig-font); color: var(--rig-texte); text-align: left; white-space: nowrap; cursor: pointer; user-select: none;
+    transition: background-color .12s;
+  }
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule) > span:not(.rig-bascule__temoin) { overflow: hidden; text-overflow: ellipsis; }
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):hover { background: color-mix(in srgb, var(--rig-accent) 11%, transparent); }
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule):focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -1px; }
+  & .rig-filtre-valeur[data-teinte]::before, & [data-valeurs] > .rig-bascule[data-teinte]::before {
+    content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rig-lm-teinte);
+  }
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule)[data-compte]::after {
+    content: attr(data-compte); margin-left: auto; padding-left: 4px; font-size: 11.5px; font-weight: 400; color: var(--rig-texte-3); font-variant-numeric: tabular-nums;
+  }
+  & [data-valeurs] > .rig-bascule > .rig-bascule__temoin { display: none; }
+  & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif) {
+    background: linear-gradient(120deg, var(--rig-accent), color-mix(in srgb, var(--rig-accent) 62%, var(--rig-liste-violet))); color: var(--rig-surface);
+  }
+  & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)::after { color: inherit; opacity: .8; }
+  & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)::before { box-shadow: 0 0 0 2px var(--rig-surface); }
+
+  /* Un filtre qui s'ecrit : son nom et sa saisie sur la meme ligne, soulignes ; rempli, le trait prend l'accent. */
+  & .rig-saisie-champ:not([data-colonne]) {
+    display: flex; flex-direction: row; align-items: center; gap: 9px; width: 270px; min-width: 0; height: 25px; box-sizing: border-box;
+    margin: 0; border-bottom: 1px solid var(--rig-bord); white-space: nowrap;
+  }
+  & .rig-saisie-champ:not([data-colonne]):hover { border-color: var(--rig-texte-3); }
+  & .rig-saisie-champ:not([data-colonne]):is(:focus-within, :has(> input:not([data-vide], [type="number"]))) { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
+  & .rig-saisie-champ:not([data-colonne]) > .rig-saisie-champ__libelle { flex: none; margin: 0; font-size: 12px; color: var(--rig-texte-3); }
+  & .rig-saisie-champ:not([data-colonne]) .rig-saisie-champ__saisie {
+    flex: 1 1 60px; width: 0; min-width: 60px; height: 24px; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; box-shadow: none;
+    font: 600 13px var(--rig-font); color: var(--rig-texte);
+  }
+  & .rig-saisie-champ:not([data-colonne]) .rig-saisie-champ__saisie[data-vide] { font-weight: 400; color: var(--rig-texte-3); }
+  & .rig-criteres__paire:not([data-eclatee]) { display: flex; gap: 12px; width: max-content; min-width: 270px; }
+  & [data-colonne] > .rig-criteres__paire:not([data-eclatee]) { display: contents; }
+  & .rig-criteres__paire:not([data-eclatee]) > .rig-saisie-champ:not([data-colonne]) { flex: 1 1 auto; width: auto; min-width: 129px; }
+  & .rig-saisie-champ:not([data-colonne]) > input[type="date"] { min-width: 108px; }
+  & [data-colonne] > .rig-criteres__paire > .rig-saisie-champ:not([data-colonne]) { width: 150px; }
+  & .rig-saisie-champ:has(> .rig-eg-periode) { width: 330px; }
+  & .rig-eg-periode { flex: 1; display: flex; align-items: center; gap: 8px; }
+  /* Une zone de texte ou un tableau a remplir prend plusieurs rangees (data-haut). */
+  & .rig-saisie-champ[data-haut]:not([data-colonne]) { grid-row: span var(--rig-haut); height: calc(var(--rig-rangee) * var(--rig-haut) - 2px); align-items: flex-start; }
+  & [data-haut="2"] { --rig-haut: 2; }
+  & .rig-saisie-champ[data-haut="4"]:not([data-colonne]) { --rig-haut: 4; width: 470px; overflow: auto; }
+  & [data-haut] > .rig-saisie-champ__libelle { line-height: 24px; }
+  & .rig-saisie-champ[data-haut]:not([data-colonne]) textarea.rig-saisie-champ__saisie { height: 100%; resize: none; line-height: 23px; }
+  & .rig-bouton { height: 24px; padding: 0 10px; font-size: 12px; line-height: 1; }
+  /* D'ou vient la valeur dans la base : une note de formulaire, pas de filtre. */
+  & .rig-saisie-champ__colonne { display: none; }
+  & .rig-saisie-champ--erreur { border-color: var(--rig-erreur); }
+
+  /* Une bascule seule garde son interrupteur, en petit. */
+  & .rig-bascule { width: auto; padding: 0; gap: 8px; font: 500 13px var(--rig-font); color: var(--rig-texte); white-space: nowrap; background: none; }
+  & .rig-bascule__temoin { --piste-l: 26px; --piste-h: 15px; --palet: 10px; }
+
+  & :is(.rig-filtre-valeur, [data-valeurs] > .rig-bascule)[data-compte="0"]:not([aria-pressed="true"], .rig-bascule--actif) { opacity: .45; }
+  /* « Effacer » : un mot souligne, la seulement quand un filtre est pose. */
+  & button[data-effacer] { padding: 3px 2px; border: 0; background: none; font: 12.5px var(--rig-font); color: var(--rig-texte-2); text-decoration: underline; text-underline-offset: 3px; text-align: right; }
+  & button[data-effacer]:hover { color: var(--rig-accent); background: none; }
+  &:not([data-poses]) button[data-effacer] { visibility: hidden; }
+  & [data-colonne] > .rig-criteres__actions { margin: 0; padding: 0; border: 0; display: flex; gap: 6px; }
+  & > .rig-criteres__actions { position: absolute; top: 9px; right: 12px; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+}
+/* Les teintes, dites par un attribut : la classe d'une bascule est a l'ecran, qui la recrit. */
+.rig-criteres [data-teinte="bleu"] { --rig-lm-teinte: var(--rig-liste-bleu); }
+.rig-criteres [data-teinte="orange"] { --rig-lm-teinte: var(--rig-liste-orange); }
+.rig-criteres [data-teinte="ardoise"] { --rig-lm-teinte: var(--rig-liste-ardoise); }
+.rig-criteres [data-teinte="vert"] { --rig-lm-teinte: var(--rig-liste-vert); }
+.rig-criteres [data-teinte="rouge"] { --rig-lm-teinte: var(--rig-liste-rouge); }
+.rig-criteres [data-teinte="violet"] { --rig-lm-teinte: var(--rig-liste-violet); }
+.rig-criteres [data-teinte="gris"] { --rig-lm-teinte: var(--rig-liste-gris); }
 
 /* ---------- La ligne de puces : cartes chiffrees, vues, filtres des lignes, puis les outils a droite ---------- */
 .rig-lm-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: none; padding: 9px 16px 5px; }
