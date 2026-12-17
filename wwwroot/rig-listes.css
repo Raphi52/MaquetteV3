@@ -285,8 +285,10 @@
 .rig-lm-chevron:hover { background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
 .rig-lm-chevron svg { width: 12px; height: 12px; fill: none; stroke: var(--rig-texte-3); stroke-width: 1.7; }
 
-/* Un seul etage (17/12/2026, conv-2696) : le nom en gras, l'objet en gris a la suite. L'objet cede le premier, sans jamais disparaitre :
-   ses numeros restent devines, et la cellule les dit en entier au survol (title). */
+/* Un seul etage (17/12/2026, conv-2696) : le nom en gras, l'objet en gris a la suite. Le nom s'ecrit en entier, l'objet prend ce qui reste,
+   sans jamais disparaitre : ses numeros restent devines, et la cellule les dit en entier au survol (title).
+   fix-ok: cause lue le 17/12/2026 (Divergences BEN, Surveillances) -- l'objet cedait vingt fois plus vite que le nom, mais sur un texte
+   long cette part d'un vingtieme suffisait a couper « SDBE » en « SD… ». Il part de zero et grandit : le nom ne cede qu'a son plancher. */
 .rig-lm-identite { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
 .rig-lm-identite__nom {
   flex: 0 1 auto; min-width: 0;
@@ -294,7 +296,7 @@
   overflow: hidden; text-overflow: ellipsis;
 }
 .rig-lm-identite__objet {
-  flex: 0 20 auto; min-width: min(70px, 30%);
+  flex: 1 1 0; min-width: min(70px, 30%); max-width: max-content;
   font-size: 12px; color: var(--rig-texte-3);
   overflow: hidden; text-overflow: ellipsis;
 }

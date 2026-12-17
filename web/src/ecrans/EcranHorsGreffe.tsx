@@ -1,6 +1,6 @@
 // LA PAGE « HORS DU GREFFE » : ce que la recherche ouvre quand on clique une ligne « Hors du greffe » (FIBEN, Interdits de
 // gerer, Beneficiaires effectifs), dans la palette Ctrl K ou la page « Recherche » (10/12/2026). Avant, la ligne copiait
-// le SIREN, ou ne faisait rien.
+// le SIREN, ou ne faisait rien. Sans origine RIG v2 : cette page est nee dans la V3.
 //
 // Aucun de ces fichiers n'est branche : la page le dit pour chacun, sans rien inventer, et donne ce qui se fait deja pour
 // la societe -- son dossier quand la recherche le connait, la copie de son SIREN, l'ecran de RIG qui tient, cote greffe,

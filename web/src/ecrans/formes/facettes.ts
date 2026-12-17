@@ -75,10 +75,18 @@ export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenue
   // CATCH », et « en cours » doit rester offert a celui qui est en train de l'ecrire.
   const toutes = [...travail, ...lues.lignes]
   const distinctes = (genre: Genre) => [...new Set(toutes.flatMap((l) => valeurs(genre, l)))].filter((v) => v !== '')
-  // Un genre qui ne separe rien (un seul etat, une seule annee) n'a pas de puce, une valeur sans ligne non plus : elles s'ecrivent.
+  // Une nature CLASSE des lignes : elle revient. Ce qui est propre a chacune l'identifie (« abrégé AACE », « adminkebbabi »), et un nom porte
+  // par trois lignes sur deux cents (« KLM CAFE ») n'en est pas une non plus.
+  const base = travail.length > 0 ? travail : lues.lignes
+  const portee = new Map<string, number>()
+  for (const l of base) for (const n of new Set(valeurs('nature', l))) portee.set(n, (portee.get(n) ?? 0) + 1)
+  const revient = [...portee.values()].some((n) => n > 1 && n < base.length)
+  const classe = (n: string) => revient && (portee.get(n) ?? 0) * 20 >= base.length
+  // Un genre qui ne separe rien (un seul etat, une seule annee) n'a pas de puce, une valeur sans ligne non plus : elles s'ecrivent. Une
+  // seule nature separe les lignes qui la portent des autres.
   const genre = (nom: Genre, offertes: Facette[], utile = (f: Facette) => f.compte! > 0): Facette[] => {
     const utiles = new Set(offertes.filter((f) => f.actif || utile(f)))
-    const separe = utiles.size > 1 || [...utiles].some((f) => f.actif)
+    const separe = utiles.size > (nom === 'nature' ? 0 : 1) || [...utiles].some((f) => f.actif)
     let place = MONTREES[nom]
     return offertes.map((f) => ({ ...f, discrete: !f.actif && !(separe && utiles.has(f) && place-- > 0) }))
   }
@@ -88,7 +96,7 @@ export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenue
     ...genre('annee', distinctes('annee').sort().reverse().map((a) => facette('annee', a, a, { annee: true }))),
     // Une nature que toutes les lignes portent ne trie rien.
     ...genre('nature', distinctes('nature').map((n) => facette('nature', n, enMinuscule(n))).sort((a, b) => b.compte! - a.compte!),
-             (f) => f.compte! > 0 && f.compte! < r.visibles.length),
+             (f) => f.compte! > 0 && f.compte! < r.visibles.length && classe(f.cle.slice('nature-'.length))),
   ]
   return { visibles: r.visibles.filter((l) => passe(l)), enBase: r.enBase, filtre: r.filtre || Object.keys(poses).length > 0, facettes }
 }

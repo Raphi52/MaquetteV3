@@ -42,7 +42,7 @@
 // Saisie (d.parLot !== false). Par lot, ReferentielParLot.tsx coche des lignes, saisit leurs champs communs une fois et joue le geste sur chacune
 // (Modifier, Supprimer, un geste nomme), ou ajoute des lignes neuves (Ajouter). Le mode unitaire reste ici, inchange.
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
@@ -50,6 +50,7 @@ import {
   controlerSections, enExemple, Exemple, nombreDe, erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   useRecherche, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
 } from './commun'
+import { largeurs, useCadre } from './colonnes'
 import { ReferentielParLot } from './ReferentielParLot'
 import { ChoixMode } from './SaisieParLot'
 
@@ -121,6 +122,10 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   // Le mode « Par lot » (ChoixMode) : une table qui le propose (d.parLot) s'y traite ligne a ligne ou par lot.
   const [parLot, poserParLot] = useState(false)
   const [annonce, annoncer] = useAnnonce()
+  // Sur TOUTES les lignes, pas les seules trouvees : chercher ne fait pas bouger les colonnes.
+  const [mesurerCadre, cadre] = useCadre()
+  const parts = useMemo(() => largeurs(d.colonnes.map((c) => c.libelle), d.colonnes.map((c, k) => lignes.map((l) => lisible(c, l.valeurs?.[k] ?? ''))), cadre),
+                        [d, lignes, cadre])
   // En rouge (lot 10 du plan-0b5d53ce, mecanisme du lot 1) : les cellules de la ligne en edition que l'ecrivain refuse, par libelle de colonne.
   const rouges = useErreurs()
 
@@ -337,8 +342,10 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
           )}
         </VuesListe>
         <Annonce texte={annonce} />
-        <div className="rig-table-cadre">
+        <div className="rig-table-cadre" ref={mesurerCadre}>
           <table className="rig-table rig-lm-table rig-eg-table rig-eg-grille">
+            {/* En saisie, chaque champ garde la meme largeur : c'est la mise en page fixe, boutons dans le cadre (rig-ecrans-generes.css). */}
+            {!edition && <colgroup>{parts.map((width, k) => <col key={d.colonnes[k]!.libelle} style={{ width }} />)}<col /></colgroup>}
             <thead>
               <tr>
                 {d.colonnes.map((c) => <th key={c.libelle} title={c.libelle} className={c.type === 'Montant' ? 'rig-lm-droite' : undefined}>{c.libelle}</th>)}
