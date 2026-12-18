@@ -1,0 +1,9 @@
+{
+  "presence_signature": { "fichier": "3-Procès-verbal.pdf", "reponse": "non", "page": 1, "citation": "Fait à Lyon le 10/12/2024" },
+  "verification_identifiant_entreprise": { "fichier": "1-Bilan Complet.pdf", "reponse": "987 654 321", "page": 9, "citation": "SIREN 987 654 321", "valeur": "987654321" },
+  "total_bilan": { "fichier": "1-Bilan Complet.pdf", "reponse": "400 000", "page": 1, "citation": "TOTAL GENERAL 400 000", "valeur": "400000" },
+  "chiffre_affaires": { "fichier": "1-Bilan Complet.pdf", "reponse": "2 000 000", "page": 3, "citation": "Chiffre d'affaires net 2 000 000", "valeur": "2000000" },
+  "capital_social": { "fichier": "1-Bilan Complet.pdf", "reponse": "40 000", "page": 2, "citation": "Capital social ou individuel 40 000", "valeur": "40000" },
+  "resultat_bilan": { "fichier": "1-Bilan Complet.pdf", "reponse": "-12 000", "page": 2, "citation": "Résultat de l'exercice (bénéfice ou perte) -12 000", "valeur": "-12000" },
+  "resultat_affectation": { "fichier": "3-Procès-verbal.pdf", "reponse": "-15 000", "page": 1, "citation": "affecter la perte de l'exercice, soit -15 000 euros", "valeur": "-15000" }
+}

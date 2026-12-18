@@ -1,0 +1,32 @@
+{
+  "description": "La page 2 du bilan est un scan sans texte : ce qu'elle pourrait porter (bilan passif, compte de résultat) rend « Je ne sais pas : pièce illisible (fichier, page 2) », les autres contrôles tournent ; la société a passé son terme statutaire (alerte sans motif) ; pas de lecture IA : à revoir.",
+  "etat": "Finie",
+  "synthese": "AReviser",
+  "reclamation": null,
+  "controles": {
+    "verification_siren": { "verdict": "Conforme", "trouve": "444555666", "source": "DMTDCA_CODE_IDENTIFIANT", "attendu": "444555666", "sourceAttendue": "rec.DossierRcs.Siren" },
+    "verification_denomination": { "verdict": "Conforme", "trouve": "SCIERIE DU PLATEAU", "source": "annualAccount.companyName", "attendu": "SCIERIE DU PLATEAU", "sourceAttendue": "INSPM_DENOMINATION_STATUT" },
+    "verification_date_cloture": { "verdict": "Conforme", "trouve": "31/12/2024", "source": "comptesAnnuels.dateCloture", "attendu": "31/12/2024", "sourceAttendue": "dateFinExerciceComptable", "raison": "exercice neuf pour le dossier" },
+    "cloture_statutaire": { "verdict": "Conforme", "trouve": "31/12", "source": "comptesAnnuels.dateCloture", "attendu": "31/12", "sourceAttendue": "INSPM_CLOTURE_STATUTAIRE" },
+    "verification_date_fin_societe": { "verdict": "NonConforme", "trouve": "31/12/2024", "source": "comptesAnnuels.dateCloture", "attendu": "clôture au plus tard le 30/06/2024", "sourceAttendue": "INSPM_EXPIRATION_PM", "motif": "aucun", "raison": "vérifier une prorogation" },
+    "verification_continuite_exercices": { "verdict": "Conforme", "trouve": "01/01/2024", "source": "dateDebutExerciceComptable", "attendu": "01/01/2024", "sourceAttendue": "exercice 30, clos le 31/12/2023" },
+    "verification_exercice_deja_depose": { "verdict": "Conforme", "trouve": "aucun dépôt DCA", "source": "v2.EXERCICE / v2.DEPOT_RCS", "attendu": "exercice non déposé", "sourceAttendue": "comptesAnnuels.dateCloture" },
+    "coherence_niveau_confidentialite": { "verdict": "Conforme", "trouve": "bilan confidentiel non, résultat confidentiel non, présentation simplifiée non", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "niveau 0 « non confidentiel »", "sourceAttendue": "niveauConfidentialite" },
+    "coherence_holding": { "verdict": "SansObjet", "trouve": "niveau 0", "source": "niveauConfidentialite", "attendu": "une confidentialité demandée", "sourceAttendue": "niveauConfidentialite" },
+    "fichiers_declares": { "verdict": "Conforme", "trouve": "1-Bilan Complet.pdf", "source": "dossier des pièces du flux", "attendu": "1-Bilan Complet.pdf", "sourceAttendue": "DMTDCA_NOM_FICHIER" },
+    "bilan_lisible": { "verdict": "JeNeSaisPas", "raison": "pièce illisible (1-Bilan Complet.pdf, page 2 : page sans texte)" },
+    "presence_bilan_actif": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Complet.pdf, page 1", "attendu": "présente", "sourceAttendue": "L.232-21" },
+    "presence_bilan_passif": { "verdict": "JeNeSaisPas", "raison": "pièce illisible (1-Bilan Complet.pdf, page 2 : page sans texte) : le bilan passif y est peut-être" },
+    "presence_compte_de_resultat": { "verdict": "JeNeSaisPas", "raison": "pièce illisible (1-Bilan Complet.pdf, page 2 : page sans texte) : le compte de résultat y est peut-être" },
+    "presence_annexes": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Complet.pdf, page 3", "attendu": "présente", "sourceAttendue": "DMTDCA_DISPENSE_ANNEXE" },
+    "presence_declaration_confidentialite": { "verdict": "SansObjet", "trouve": "aucune confidentialité demandée", "source": "niveauConfidentialite", "attendu": "non exigé", "sourceAttendue": "niveauConfidentialite" },
+    "presence_bilan_simplifie": { "verdict": "SansObjet", "trouve": "pas de présentation simplifiée", "source": "niveauConfidentialite", "attendu": "non exigé", "sourceAttendue": "niveauConfidentialite" },
+    "presence_rapport_cac": { "verdict": "SansObjet", "trouve": "aucun commissaire aux comptes déclaré", "source": "interventionCAC", "attendu": "non exigé", "sourceAttendue": "interventionCAC" },
+    "presence_affectation_resultat": { "verdict": "Conforme", "trouve": "présente", "source": "2-Procès-verbal.pdf, page 1", "attendu": "présente", "sourceAttendue": "L.232-21" },
+    "presence_signature": { "verdict": "JeNeSaisPas", "raison": "lecture IA non branchée" },
+    "verification_identifiant_entreprise": { "verdict": "JeNeSaisPas", "raison": "lecture IA non branchée" },
+    "taille_entreprise": { "verdict": "SansObjet", "trouve": "niveau 0", "source": "niveauConfidentialite", "attendu": "une confidentialité ou une présentation simplifiée demandée", "sourceAttendue": "niveauConfidentialite" },
+    "capital_social_bilan_vs_kbis": { "verdict": "JeNeSaisPas", "raison": "capital au bilan : lecture IA non branchée" },
+    "valeur_bilan_vs_pvag": { "verdict": "JeNeSaisPas", "raison": "résultat au bilan : lecture IA non branchée" }
+  }
+}

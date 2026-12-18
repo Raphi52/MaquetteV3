@@ -1,0 +1,25 @@
+{
+  "emplacement": "\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900002",
+  "pieces": [
+    {
+      "fichier": "1-Bilan Complet.pdf",
+      "pages": [
+        { "numero": 1, "texte": "FINANCIERE DU TEST - SIREN 987 654 321\nBILAN - ACTIF au 30/06/2024\nImmobilisations financières 380 000\nTOTAL GENERAL 400 000" },
+        { "numero": 2, "texte": "BILAN - PASSIF au 30/06/2024\nCapital social ou individuel 40 000\nRésultat de l'exercice (bénéfice ou perte) -12 000\nTOTAL GENERAL 400 000" },
+        { "numero": 3, "texte": "COMPTE DE RÉSULTAT DE L'EXERCICE\nChiffre d'affaires net 2 000 000\nRésultat de l'exercice -12 000" }
+      ],
+      "reperages": [
+        { "nature": "BilanActif", "page": 1, "phrase": "BILAN - ACTIF au 30/06/2024" },
+        { "nature": "BilanPassif", "page": 2, "phrase": "BILAN - PASSIF au 30/06/2024" },
+        { "nature": "CompteResultat", "page": 3, "phrase": "COMPTE DE RÉSULTAT DE L'EXERCICE" }
+      ]
+    },
+    {
+      "fichier": "3-Procès-verbal.pdf",
+      "pages": [
+        { "numero": 1, "texte": "DÉCISIONS DE L'ASSOCIÉ UNIQUE\nL'associé unique décide d'affecter la perte de l'exercice, soit -15 000 euros, au compte report à nouveau.\nFait à Lyon le 10/12/2024" }
+      ],
+      "reperages": [ { "nature": "AffectationResultat", "page": 1, "phrase": "L'associé unique décide d'affecter la perte de l'exercice" } ]
+    }
+  ]
+}

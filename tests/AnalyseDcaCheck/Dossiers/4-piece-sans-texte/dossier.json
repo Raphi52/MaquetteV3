@@ -1,0 +1,26 @@
+{
+  "flux": {
+    "idFlux": 900004, "idDemande": 700004, "origine": "INPI_DCA", "emetteur": "INPI", "siren": "444555666", "numeroGestion": "1995B00012",
+    "raisonSociale": "SCIERIE DU PLATEAU", "formeJuridique": "", "typeCompte": "", "millesime": "2024", "dureeMois": null,
+    "dateCloture": null, "dateCreation": "2025-06-20T14:00:00", "confidentialite": false, "resultatConfidentiel": false,
+    "presentationSimplifiee": false, "dispenseAnnexes": false,
+    "fichiers": [ { "colonne": "DMTDCA_NOM_FICHIER", "nom": "1-Bilan Complet.pdf" } ]
+  },
+  "inpi": {
+    "lu": true, "siren": "444555666", "denomination": "SCIERIE DU PLATEAU", "dateCloture": "2024-12-31", "dateDebut": "2024-01-01",
+    "dateFin": "2024-12-31", "niveauConfidentialite": 0, "bilanConfidentiel": false, "resultatConfidentiel": false, "depotSimplifie": false,
+    "nbSalaries": 25, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": false, "depotRectificatif": false
+  },
+  "demande": { "id": 700004, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": 5004, "nom": "SCIERIE DU PLATEAU (31/12/2024)" },
+  "dossier": {
+    "id": 5004, "numeroGestion": "1995B00012", "siren": "444555666", "typeRcs": "B1", "denomination": "SCIERIE DU PLATEAU",
+    "denominationUsage": "", "codeForme": "RL", "forme": "Société à responsabilité limitée", "dateImmatriculation": "1995-06-30",
+    "dateRadiation": null, "dateFinSociete": "2024-06-30", "sansDuree": false, "clotureStatutaire": "3112", "capital": 15000,
+    "capitalVariable": false, "monnaie": "Euros", "activite": "Sciage et rabotage du bois", "codeNaf": "1610A"
+  },
+  "dirigeants": [ { "nom": "BERNARD Luc", "fonction": "Gérant" } ],
+  "exercices": [
+    { "id": 30, "dateCloture": "2023-12-31", "depose": true, "type": "2", "dureeMois": 12,
+      "autreDepot": { "numero": "2024/3030", "date": "2024-07-01", "confidentiel": false, "resultatConfidentiel": false, "evenement": "DCA" } }
+  ]
+}

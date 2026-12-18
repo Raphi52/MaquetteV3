@@ -1,0 +1,41 @@
+{
+  "description": "Holding (NAF 64.20Z) qui demande la confidentialité des comptes, déclaration absente, exercice déjà déposé, début d'exercice décalé, procès-verbal non signé, résultat affecté différent du bilan, taille hors micro-entreprise : à réclamer, avec pièce et page. S'y ajoutent des alertes sans motif (clôture hors date statutaire, fichier déclaré absent, capital différent) et une réponse IA qui cite une page absente (« Je ne sais pas »).",
+  "etat": "Finie",
+  "synthese": "AReclamer",
+  "reclamation": [
+    "FINANCIERE DU TEST (SIREN 987654321), exercice clos le 30/06/2024",
+    "La confidentialité des comptes n'est pas ouverte à une société dont l'activité consiste à gérer des titres de participations",
+    "Pièce manquante : la déclaration de confidentialité",
+    "ont déjà été déposés (dépôt n° 2024/9999 du 01/10/2024)",
+    "ne suit pas la clôture de l'exercice précédent (30/06/2023)",
+    "Le procès-verbal d'approbation des comptes n'est pas signé. (pièce « 3-Procès-verbal.pdf », page 1)",
+    "(-15 000 €) n'est pas le résultat de l'exercice inscrit au bilan (-12 000 €). (pièce « 3-Procès-verbal.pdf », page 1)",
+    "(pièce « 1-Bilan Complet.pdf », page 1)"
+  ],
+  "controles": {
+    "verification_siren": { "verdict": "Conforme", "trouve": "987654321", "source": "DMTDCA_CODE_IDENTIFIANT", "attendu": "987654321", "sourceAttendue": "rec.DossierRcs.Siren" },
+    "verification_denomination": { "verdict": "Conforme", "trouve": "FINANCIERE DU TEST", "source": "annualAccount.companyName", "attendu": "FINANCIERE DU TEST", "sourceAttendue": "INSPM_DENOMINATION_STATUT" },
+    "verification_date_cloture": { "verdict": "Conforme", "trouve": "30/06/2024", "source": "comptesAnnuels.dateCloture", "attendu": "30/06/2024", "sourceAttendue": "v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice 11)" },
+    "cloture_statutaire": { "verdict": "NonConforme", "trouve": "30/06", "source": "comptesAnnuels.dateCloture", "attendu": "31/12", "sourceAttendue": "INSPM_CLOTURE_STATUTAIRE", "motif": "aucun", "raison": "lettre d'avertissement" },
+    "verification_date_fin_societe": { "verdict": "Conforme", "trouve": "30/06/2024", "source": "comptesAnnuels.dateCloture", "attendu": "aucune date de fin inscrite", "sourceAttendue": "INSPM_EXPIRATION_PM" },
+    "verification_continuite_exercices": { "verdict": "NonConforme", "trouve": "01/08/2023", "source": "dateDebutExerciceComptable", "attendu": "01/07/2023", "sourceAttendue": "exercice 10, clos le 30/06/2023", "motif": "La date de début de l'exercice (01/08/2023)" },
+    "verification_exercice_deja_depose": { "verdict": "NonConforme", "trouve": "dépôt 2024/9999 du 01/10/2024", "source": "v2.DEPOT_RCS de l'exercice 11", "attendu": "aucun dépôt antérieur", "sourceAttendue": "comptesAnnuels.dateCloture", "motif": "ont déjà été déposés" },
+    "coherence_niveau_confidentialite": { "verdict": "Conforme", "trouve": "bilan confidentiel oui, résultat confidentiel non", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "niveau 1", "sourceAttendue": "niveauConfidentialite" },
+    "coherence_holding": { "verdict": "NonConforme", "trouve": "NAF 6420Z", "source": "ACTVT_CODE_NAF", "attendu": "société non holding", "sourceAttendue": "niveauConfidentialite", "motif": "article L.232-25 du code de commerce" },
+    "fichiers_declares": { "verdict": "NonConforme", "trouve": "1-Bilan Complet.pdf, 3-Procès-verbal.pdf", "source": "dossier des pièces du flux", "attendu": "2-Déclaration de confidentialité.pdf", "sourceAttendue": "DMTDCA_NOM_FICHIER", "motif": "aucun", "raison": "2-Déclaration de confidentialité.pdf (DMTDCA_NOM_FICHIER_DECLA_CONFI)" },
+    "bilan_lisible": { "verdict": "Conforme", "trouve": "2 pièce(s), 4 page(s)", "source": "dossier des pièces du flux", "attendu": "chaque page lisible", "sourceAttendue": "dossier des pièces du flux" },
+    "presence_bilan_actif": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Complet.pdf, page 1", "attendu": "présente", "sourceAttendue": "L.232-21" },
+    "presence_bilan_passif": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Complet.pdf, page 2", "attendu": "présente", "sourceAttendue": "L.232-21" },
+    "presence_compte_de_resultat": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Complet.pdf, page 3", "attendu": "présente", "sourceAttendue": "L.232-21" },
+    "presence_annexes": { "verdict": "SansObjet", "trouve": "dispense d'annexe déclarée", "source": "dispenseDepotAnnexes", "attendu": "non exigé", "sourceAttendue": "dispenseDepotAnnexes" },
+    "presence_declaration_confidentialite": { "verdict": "NonConforme", "trouve": "absente (« 1-Bilan Complet.pdf », « 3-Procès-verbal.pdf »)", "source": "dossier des pièces du flux", "attendu": "présente", "sourceAttendue": "niveauConfidentialite", "motif": "Pièce manquante : la déclaration de confidentialité" },
+    "presence_bilan_simplifie": { "verdict": "SansObjet", "trouve": "pas de présentation simplifiée", "source": "niveauConfidentialite", "attendu": "non exigé", "sourceAttendue": "niveauConfidentialite" },
+    "presence_rapport_cac": { "verdict": "SansObjet", "trouve": "aucun commissaire aux comptes déclaré", "source": "interventionCAC", "attendu": "non exigé", "sourceAttendue": "interventionCAC" },
+    "presence_affectation_resultat": { "verdict": "Conforme", "trouve": "présente", "source": "3-Procès-verbal.pdf, page 1", "attendu": "présente", "sourceAttendue": "L.232-21" },
+    "presence_signature": { "verdict": "NonConforme", "trouve": "non", "source": "3-Procès-verbal.pdf, page 1", "attendu": "oui", "sourceAttendue": "règle du banc", "motif": "n'est pas signé" },
+    "verification_identifiant_entreprise": { "verdict": "JeNeSaisPas", "raison": "la réponse cite la page 9, absente de la pièce « 1-Bilan Complet.pdf »" },
+    "taille_entreprise": { "verdict": "NonConforme", "trouve": "total du bilan 400 000 €", "source": "1-Bilan Complet.pdf, page 1", "attendu": "micro-entreprise", "sourceAttendue": "niveauConfidentialite", "motif": "« micro-entreprise »", "raison": "2 seuils sur 3 dépassés" },
+    "capital_social_bilan_vs_kbis": { "verdict": "NonConforme", "trouve": "40 000 €", "source": "1-Bilan Complet.pdf, page 2", "attendu": "50 000 €", "sourceAttendue": "v2.CAPITAL.CPTL_MONTANT", "motif": "aucun" },
+    "valeur_bilan_vs_pvag": { "verdict": "NonConforme", "trouve": "-15 000 €", "source": "3-Procès-verbal.pdf, page 1", "attendu": "-12 000 €", "sourceAttendue": "1-Bilan Complet.pdf, page 2", "motif": "Le résultat affecté par l'assemblée" }
+  }
+}
