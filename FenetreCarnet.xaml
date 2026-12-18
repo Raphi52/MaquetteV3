@@ -1,0 +1,25 @@
+<Window x:Class="RigV3Desktop.FenetreCarnet"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Seal - Carnet Jarvitel"
+        Icon="rig.ico"
+        Height="900" Width="1500"
+        WindowStyle="None"
+        WindowStartupLocation="Manual"
+        Background="#0C0F16">
+    <!-- Meme cadre que la fenetre principale (MainWindow.xaml) : la page du carnet
+         porte sa propre barre (deplacer, reduire, agrandir, fermer) et ses bandes
+         de bord, menees par FenetreInterop sur CETTE fenetre. -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="6"
+                            CornerRadius="0"
+                            GlassFrameThickness="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <Grid>
+        <wv2:WebView2 x:Name="Vue" />
+    </Grid>
+</Window>

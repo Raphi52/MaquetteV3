@@ -6,11 +6,13 @@ using System.Windows.Media;
 namespace RigV3Desktop;
 
 /// <summary>
-/// Commandes de la fenetre principale, menees pour la page : la barre de titre native
-/// est supprimee (WindowStyle=None), l'interface porte donc elle-meme
-/// deplacement, reduction, agrandissement et fermeture.
+/// Commandes d'une fenetre sans barre de titre native (WindowStyle=None), menees
+/// pour sa page : l'interface porte elle-meme deplacement, reduction,
+/// agrandissement et fermeture. Par defaut la fenetre principale (App.Fenetre) ;
+/// le carnet Jarvitel nomme la sienne (FenetreCarnet).
 /// </summary>
-public sealed class FenetreInterop
+/// <param name="fenetre">La fenetre commandee ; absente, la fenetre principale.</param>
+public sealed class FenetreInterop(Func<Window?>? fenetre = null)
 {
     private const int WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 2;
@@ -21,7 +23,7 @@ public sealed class FenetreInterop
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
 
-    private static Window? Fenetre => Application.Current?.MainWindow;
+    private Window? Fenetre => fenetre is null ? Application.Current?.MainWindow : fenetre();
 
     public void Deplacer()
     {
@@ -79,7 +81,7 @@ public sealed class FenetreInterop
 
     private Window? suivie;
 
-    /// <summary>Branche <see cref="EtatChange"/> sur la fenetre principale,
+    /// <summary>Branche <see cref="EtatChange"/> sur la fenetre commandee,
     /// une seule fois.</summary>
     public void SuivreEtat()
     {

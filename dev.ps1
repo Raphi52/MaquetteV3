@@ -119,7 +119,8 @@ Write-Host "Ecrans React (.tsx) : Vite sur $adresseVite. C#, CSS : repris automa
 #
 # L'APPLICATION, C'EST LA FENETRE LANCEE PAR CE WATCH (16/12/2026, conv-2628) :
 # watch -> dotnet-watch -> « dotnet run » -> RigV3Desktop.exe. Le carnet Jarvitel
-# (RigV3Desktop.exe --jarvitel, lance par l'application) et l'instance d'un agent
+# (RigV3Desktop.exe --jarvitel, lance par l'application jusqu'au 18/12/2026 ; depuis,
+# une fenetre de l'application, FenetreCarnet) et l'instance d'un agent
 # sur un bureau cache ont le MEME exe : reconnus a leur chemin, ils etaient pris
 # pour elle. Rejoue : fenetre principale fermee, carnet ouvert -> ce script ne
 # voyait rien, la compilation suivante echouait (MSB3027, dll tenue par le
@@ -215,13 +216,6 @@ try {
         if (-not $app -or -not $app.HasExited) { continue }  # watch tombe seul : on le relance, comme avant
         if ($app.ExitCode -eq 0) {
             Write-Host 'Application fermee : fin du mode developpement.' -ForegroundColor Yellow
-            # Un carnet encore ouvert charge sa page depuis CE Vite : on le sert jusqu'a sa fermeture.
-            $carnets = @(Get-CimInstance Win32_Process -Filter "Name='RigV3Desktop.exe'" -ErrorAction SilentlyContinue |
-                Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -like '*--jarvitel*' })
-            if ($carnets) {
-                Write-Host 'Le carnet est encore ouvert : le serveur Vite s''arretera avec lui.' -ForegroundColor DarkGray
-                Wait-Process -Id $carnets.ProcessId -ErrorAction SilentlyContinue
-            }
             break
         }
         if (($app.ExitTime - $app.StartTime).TotalSeconds -lt 30) { $plantagesAuDemarrage++ } else { $plantagesAuDemarrage = 0 }

@@ -26,6 +26,12 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
 
     public override Task Rappeler(string nom, JsonElement valeur)
     {
+        // Les bandes de bord (Bords) tirent la fenetre ; agrandie entre-temps, ses bords ne se tirent plus.
+        if (nom == "bord")
+        {
+            if (fenetre.Redimensionnable) fenetre.Redimensionner(Enum.Parse<BordFenetre>(valeur.GetString() ?? string.Empty));
+            return Task.CompletedTask;
+        }
         if (nom != "fenetre") return base.Rappeler(nom, valeur);
         switch (valeur.GetString())
         {
@@ -50,21 +56,23 @@ public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
 
     // Les demandes du chat Jarvitel (Pont/CarnetJarvitel.cs) : ce qui a ete demande, pourquoi, ce qui a change, et
     // les gestes d'Amitel. Pas de session serveur : le carnet est un fichier du poste, et les commits sont lus dans git.
+    // Hors du fil de la fenetre : le carnet vit dans l'application ouverte (FenetreCarnet), et git (log, revert) y
+    // figerait la fenetre principale -- la relecture repasse toutes les 30 s tant qu'une correction est en cours.
     [JSInvokable("EcranJarvitel.Demandes")]
-    public static VueCarnet Demandes() => CarnetJarvitel.Lire();
+    public static Task<VueCarnet> Demandes() => Task.Run(CarnetJarvitel.Lire);
 
     /// <summary>La capture jointe a une demande, reduite : elle habille sa planete et son panneau (conv-2629).</summary>
     [JSInvokable("EcranJarvitel.Capture")]
     public static Task<string?> Capture(string fil) => Task.Run(() => CarnetJarvitel.Capture(fil));
 
     [JSInvokable("EcranJarvitel.Accepter")]
-    public static Task<VueCarnet> Accepter(ActionCarnet action) => CarnetJarvitel.Accepter(action);
+    public static Task<VueCarnet> Accepter(ActionCarnet action) => Task.Run(() => CarnetJarvitel.Accepter(action));
 
     [JSInvokable("EcranJarvitel.Refuser")]
-    public static VueCarnet Refuser(ActionCarnet action) => CarnetJarvitel.Refuser(action);
+    public static Task<VueCarnet> Refuser(ActionCarnet action) => Task.Run(() => CarnetJarvitel.Refuser(action));
 
     [JSInvokable("EcranJarvitel.Annuler")]
-    public static VueCarnet Annuler(ActionCarnet action) => CarnetJarvitel.Annuler(action);
+    public static Task<VueCarnet> Annuler(ActionCarnet action) => Task.Run(() => CarnetJarvitel.Annuler(action));
 
     public static Task<VueJarvitel> LireAsync(ClientServeur? client) =>
         Appeler(client, c => c.LireAsync<InterventionJarvitel[]>(DecisionJarvitel.Route));

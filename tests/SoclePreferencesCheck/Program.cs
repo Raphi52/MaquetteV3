@@ -213,7 +213,9 @@ try
     // Le branchement de l'app : relu AVANT l'accueil, et l'imprimante suivie par la boite d'impression (CA05).
     var fenetre = File.ReadAllText(Path.Combine(racine, "MainWindow.xaml.cs"));
     var avantBrancher = fenetre.IndexOf("PreferencesServeur.BrancherSessionAsync", StringComparison.Ordinal);
-    Exiger(avantBrancher > 0 && avantBrancher < fenetre.IndexOf("PageWeb.Brancher(Vue", StringComparison.Ordinal)
+    // La page de l'APPLICATION (Ouverture ?? Racine) : celle du pilote d'exploitation (--jarvitel), branchee plus haut, ne lit
+    // aucune preference -- elle ouvre la base commune, sans greffe.
+    Exiger(avantBrancher > 0 && avantBrancher < fenetre.IndexOf("PageWeb.Brancher(Vue, Ouverture ?? Racine)", StringComparison.Ordinal)
            && Regex.Matches(fenetre, @"PreferencesServeur\.BrancherSessionAsync").Count == 2 && fenetre.Contains("PreferencesServeur.FermerAsync()"),
         "SOC-013 T03 : l'app relit les preferences avant de monter l'accueil (greffe du lancement et ecran de choix), et les envoie a la fermeture");
     // Les documents recus : l'app s'abonne avant la session, et chaque document ouvre une fenetre de document au rang

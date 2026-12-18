@@ -66,13 +66,9 @@ public static class CarnetJarvitel
     [JSInvokable("CarnetJarvitel.Disponible")]
     public static bool Disponible() => ChatJarvitel.AutowinPresent();
 
-    /// <summary>Ouvre l'ecran du carnet dans sa propre fenetre : l'application relancee en mode --jarvitel.</summary>
+    /// <summary>Ouvre l'ecran du carnet dans sa fenetre, dans l'application ouverte (FenetreCarnet), ou ramene celle qui l'est.</summary>
     [JSInvokable("CarnetJarvitel.Ouvrir")]
-    public static void Ouvrir()
-    {
-        if (Environment.ProcessPath is not { } exe) return;
-        Process.Start(new ProcessStartInfo(exe, "--jarvitel") { UseShellExecute = false })?.Dispose();
-    }
+    public static void Ouvrir() => FenetreCarnet.Ouvrir();
 
     public static VueCarnet Lire() => Vue(null);
 
