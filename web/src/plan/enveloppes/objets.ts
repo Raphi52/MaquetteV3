@@ -88,7 +88,9 @@ export function dessinerRecto({ adresse, mode, numerique, affaire }: Recto, { av
     g.font = `400 23px ${POLICE}`; g.fillStyle = encre
     g.fillText(reference, 44, 116, 440)
     ecrit = Math.max(ecrit, Math.min(440, g.measureText(reference).width))
-    if (numerique) arobase(g, w); else affranchi(g, w, mode, 44 + ecrit + 18)
+    if (numerique) arobase(g, w); else affranchi(g, w, 44 + ecrit + 18)
+    // La vignette collee d'une recommandee, comme sur la maquette (« LR » ou « LRAR » et son code-barres) : c'est elle qui dit l'envoi,
+    // l'empreinte est la meme sur toutes les lettres.
     if (mode === 'lr' || mode === 'lrar') {
       g.save(); g.shadowColor = 'rgba(40,25,5,.3)'; g.shadowBlur = 6; g.shadowOffsetY = 2; g.fillStyle = '#fffdf7'; g.fillRect(44, 160, 270, 132); g.restore()
       g.fillStyle = mode === 'lrar' ? '#e2552b' : '#e08a10'; g.fillRect(44, 160, 270, 46)
@@ -105,18 +107,18 @@ export function dessinerRecto({ adresse, mode, numerique, affaire }: Recto, { av
   t.repeat.x = -1
   return t
 }
-/** L'empreinte rouge d'une machine a affranchir, en haut a droite : son cadre, son cachet date et sa flamme, qui commence apres
- *  `libre` pour ne pas barrer l'en-tete. Ni prix ni ville : le tarif change chaque annee et le recto ne sait pas quel greffe envoie ;
- *  elle porte le port paye, le produit de l'envoi et la date du jour. */
-function affranchi(g: Dessin, w: number, mode: Recto['mode'], libre: number) {
+/** L'empreinte rouge d'une machine a affranchir, en haut a droite, celle de la maquette (t8/habits.js, affranchi) sur toute lettre,
+ *  Simple, LR ou LRAR (choix de Raphael Vilain, 18/12) : son cadre « LA POSTE », « 1,39 € » en gros, « LETTRE VERTE », son cachet rond
+ *  date du jour et sa flamme, qui commence apres `libre` pour ne pas barrer l'en-tete. Le cachet dit « GREFFE », pas une ville : le recto
+ *  ne sait pas quel greffe envoie. */
+function affranchi(g: Dessin, w: number, libre: number) {
   const k = w / MAQUETTE, x0 = w - 330 * k, c = '#c42a3a', jour = new Date()
-  const produit = mode === 'lrar' ? 'RECOMMANDÉ AR' : mode === 'lr' ? 'RECOMMANDÉ' : mode === 'simple' ? 'LETTRE VERTE' : 'LETTRE'
   g.save(); g.translate(x0, 40 * k); g.scale(k, k)
   g.strokeStyle = c; g.fillStyle = c; g.globalAlpha = .88; g.lineWidth = 3.5; g.textAlign = 'center'
   g.strokeRect(160, 0, 136, 118)
   g.font = `700 22px ${POLICE}`; g.fillText('LA POSTE', 228, 30)
-  g.font = `800 26px ${POLICE}`; g.fillText('PORT PAYÉ', 228, 70, 124)
-  g.font = `600 17px ${POLICE}`; g.fillText(produit, 228, 100, 124)
+  g.font = `800 34px ${POLICE}`; g.fillText('1,39 €', 228, 72, 124)
+  g.font = `600 17px ${POLICE}`; g.fillText('LETTRE VERTE', 228, 100, 124)
   g.beginPath(); g.arc(70, 59, 54, 0, TOUR); g.stroke()
   g.font = `600 16px ${POLICE}`; g.fillText('GREFFE', 70, 50)
   g.font = `700 19px ${POLICE}`; g.fillText([jour.getDate(), jour.getMonth() + 1, jour.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.'), 70, 76)

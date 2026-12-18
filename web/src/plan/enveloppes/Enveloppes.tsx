@@ -88,6 +88,8 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
   const [arrivee, arriver] = useState(false)
   const [mot, dire] = useState<string | null>(null)
   const [tirage, poserTirage] = useState<Cote | null>(null)
+  /** Ce que la fenetre de la colonne de gauche cache de l'escalier, plus haut et plus bas (la scene le dit). */
+  const [cache, cacher] = useState({ haut: 0, bas: 0 })
   const tire = useRef<Tire | null>(null), glissee = useRef(false), molette = useRef(0)
 
   const toutes = useMemo(() => enveloppes(editions, erreurs, figees), [editions, erreurs, figees])
@@ -116,7 +118,7 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
     let parti = false
     void import('./scene').then(({ creerScene }) => {
       if (parti || !racine.current) return
-      scene.current = creerScene(racine.current)
+      scene.current = creerScene(racine.current, { cache: cacher })
       annoncer(true)
     }).catch((erreur: unknown) => {
       console.error('[éditions] scène des enveloppes non dessinée', erreur)
@@ -127,6 +129,7 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
       scene.current?.detruire()
       scene.current = null
       annoncer(false)
+      cacher({ haut: 0, bas: 0 })
     }
   }, [plat])
   useEffect(() => { if (prete) scene.current?.montrer(JSON.parse(cleVue) as VueScene) }, [prete, cleVue])
@@ -317,6 +320,9 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
 
       <div className="rig-env__gauche" role="group" aria-label="À traiter">
         {gauche.length > 0 && <p className="rig-env__astuce" data-bandeau="astuce">Glissez sur la pile pour cacheter →</p>}
+        {/* L'escalier ne tient plus dans la colonne : la molette le fait defiler, ces reperes disent ce qui est cache. */}
+        {!plat && cache.haut > 0 && <p className="rig-env__plus" data-bandeau="plus-haut">{cache.haut} de plus plus haut</p>}
+        {!plat && cache.bas > 0 && <p className="rig-env__plus" data-bandeau="plus-bas">{cache.bas} de plus plus bas</p>}
         {rangs.map((r) => (
           <div key={r.categorie} className="rig-env__rang" role="group" aria-label={r.nom}>
             <div className="rig-env__bandeau" data-bandeau={r.categorie} data-categorie={r.categorie}>

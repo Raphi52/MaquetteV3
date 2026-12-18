@@ -18,12 +18,17 @@ afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 
 const AFFAIRE = { numero: '004151', objet: 'TRANSNORD SA' }
 const lettre = (autres: Partial<Recto> = {}): Recto => ({ adresse: ['Me SERRANO Philippe', '12 rue de la Republique'], mode: 'simple', numerique: false, affaire: AFFAIRE, ...autres })
-/** Ce que le recto ecrit, et les couleurs qu'il pose. */
+/** Ce que le recto ecrit, et les couleurs qu'il pose ; `polices`, la police de chaque texte ecrit. */
 function recto(r: Recto, options?: Parameters<typeof dessinerRecto>[1]) {
   notes = []
   dessinerRecto(r, options)
-  return { textes: notes.filter((n) => n[0] === 'fillText').map((n) => n[1]), couleurs: notes.filter((n) => n[0] === 'fillStyle' || n[0] === 'strokeStyle').map((n) => n[1]) }
+  let police = ''
+  const polices = new Map<unknown, string>()
+  for (const n of notes) if (n[0] === 'font') police = String(n[1]); else if (n[0] === 'fillText') polices.set(n[1], police)
+  return { textes: notes.filter((n) => n[0] === 'fillText').map((n) => n[1]), couleurs: notes.filter((n) => n[0] === 'fillStyle' || n[0] === 'strokeStyle').map((n) => n[1]), polices }
 }
+/** La taille, en pixels, d'une police « 800 34px ... ». */
+const taille = (police: string | undefined) => Number(/(\d+)px/.exec(police ?? '')?.[1] ?? 0)
 
 describe('Le recto', () => {
   it("par defaut, il ecrit le nom et l'adresse, comme avant", () => {
@@ -56,12 +61,26 @@ describe('Le recto', () => {
     expect(textes).not.toContain('LA POSTE')
   })
 
-  it('la vignette de la recommandation, pour une LR et une LRAR seulement', () => {
-    expect(recto(lettre({ mode: 'lr' })).textes).toEqual(expect.arrayContaining(['LR', 'RECOMMANDÉ']))
-    expect(recto(lettre({ mode: 'lrar' })).textes).toEqual(expect.arrayContaining(['LRAR', 'RECOMMANDÉ AR']))
-    const simple = recto(lettre()).textes
-    expect(simple).not.toContain('LR')
-    expect(simple).not.toContain('LRAR')
+  it("l'empreinte de la maquette sur toute lettre, Simple, LR ou LRAR : « LA POSTE », « 1,39 € » en gros, « LETTRE VERTE », le cachet rond date du jour ; plus de « PORT PAYÉ »", () => {
+    // Choix de Raphael (18/12, plan-5f5dda2c lot 8) : la fonction affranchi de t8/habits.js, la meme sur toutes les enveloppes postales.
+    vi.useFakeTimers({ now: new Date(2026, 11, 18, 10) })
+    const empreintes = (['simple', 'lr', 'lrar'] as const).map((mode) => {
+      const { textes, polices } = recto(lettre({ mode }))
+      const empreinte = ['LA POSTE', '1,39 €', 'LETTRE VERTE', 'GREFFE', '18.12.26'].filter((t) => textes.includes(t))
+      const plusGros = Math.max(...['LA POSTE', 'LETTRE VERTE', 'GREFFE', '18.12.26'].map((t) => taille(polices.get(t))))
+      return { mode, empreinte, portPaye: textes.includes('PORT PAYÉ'), prix: taille(polices.get('1,39 €')), plusGrosQueLeReste: taille(polices.get('1,39 €')) > plusGros }
+    })
+    const attendue = (mode: string) => ({ mode, empreinte: ['LA POSTE', '1,39 €', 'LETTRE VERTE', 'GREFFE', '18.12.26'], portPaye: false, prix: 34, plusGrosQueLeReste: true })
+    expect(empreintes).toEqual(['simple', 'lr', 'lrar'].map(attendue))
+    // Le courriel garde son cachet « @ », sans empreinte.
+    const courriel = recto(lettre({ mode: null, numerique: true })).textes
+    expect(['LA POSTE', '1,39 €', 'LETTRE VERTE'].filter((t) => courriel.includes(t))).toEqual([])
+  })
+
+  it('la vignette collée dit la recommandation, pour une LR et une LRAR seulement ; l’empreinte ne la redit plus', () => {
+    // Comme la maquette (t8/p/4.png) : la vignette porte « LR » ou « LRAR » et son code-barres ; l'empreinte est la meme sur toute lettre.
+    const recommandees = (['lr', 'lrar', 'simple'] as const).map((mode) => recto(lettre({ mode })).textes.filter((t) => typeof t === 'string' && /^LR|RECOMMAND/.test(t)))
+    expect(recommandees).toEqual([['LR'], ['LRAR'], []])
   })
 })
 
