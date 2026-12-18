@@ -1,6 +1,8 @@
 // Les filtres en colonnes dans la barre (/draft du 17/12/2026, conv-2714, « Les colonnes »). Le rendu lui-meme (largeurs, rangees) se
 // controle dans la vraie application : outils/planche-listes.mjs --filtres. jsdom ne mesure rien : les mesures d'ici sont posees a la main.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -52,6 +54,13 @@ const valeur = (nom: string) => [...panneau().querySelectorAll<HTMLButtonElement
 const etat = (nom: string) => [...panneau().querySelectorAll<HTMLButtonElement>('.rig-bascule')].find((b) => b.textContent === nom)!
 const poses = () => ETATS.filter((e) => etat(e).classList.contains('rig-bascule--actif'))
 const jetons = () => [...document.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)
+
+// La feuille du panneau, lue sur le disque (wwwroot/ est hors de la racine de Vite), commentaires retires.
+const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-listes.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+/** Les declarations que rig-listes.css donne a un selecteur imbrique (« & <selecteur> { ... } »), toutes regles reunies dans l'ordre. */
+const declarationsImbriquees = (selecteur: string): Record<string, string> => Object.fromEntries([...feuille.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+  .filter(([, tete]) => tete!.split(',').some((s) => s.trim().replace(/^&\s*/, '').replace(/\s+/g, ' ') === selecteur))
+  .flatMap(([, , corps]) => corps!.split(';').flatMap((d) => (d.includes(':') ? [[d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]] : []))))
 
 describe('« Filtres » range le panneau dans la barre', () => {
   it('une liste courte montre ses valeurs ; un clic pose la vraie liste, un second revient a « Toutes »', () => {
@@ -328,5 +337,47 @@ describe('colonne multi-choix : bouton Tout / Aucun et filtre local', () => {
     fireEvent.pointerOver(etat('En attente'))
     fireEvent.pointerUp(window)
     expect(poses()).toEqual(['Arrivée', 'Validée'])
+  })
+
+  // Relecture finale du plan-d19f5870 : « re » tape dans les Etats de Demandes faisait passer la colonne voisine de 995 a 757 px. Les choix
+  // ecartes sortaient de la grille de la colonne : moins de choix, moins de cotes, une colonne plus etroite.
+  it('« Filtrer… » fige la largeur de sa colonne, mesuree avec tous ses choix ; la vider (effacement, Echap, Effacer) la rend', () => {
+    render(<Ecran />)
+    ouvrir()
+    const bloc = etat('Arrivée').closest<HTMLElement>('[data-valeurs]')!
+    // jsdom ne mesure rien : la colonne mesure ici 100 px par choix montre, comme une colonne qui perd ses cotes en se filtrant.
+    bloc.getBoundingClientRect = () => new DOMRect(0, 0, 100 * ETATS.filter((e) => !etat(e).hidden).length, 135)
+    const figee = () => [bloc.hasAttribute('data-largeur-figee'), bloc.style.getPropertyValue('--rig-filtre-largeur')]
+    const gabarit = () => [bloc.style.getPropertyValue('--rig-filtres-cote'), panneau().style.getPropertyValue('--rig-filtres-rangees')]
+    const avant = gabarit()
+    expect(avant).toEqual(['2', '5'])
+    expect(figee()).toEqual([false, ''])
+
+    const champ = () => screen.getByRole('textbox', { name: 'Filtrer Etats' }) as HTMLInputElement
+    fireEvent.change(champ(), { target: { value: 're' } })
+    expect(ETATS.map((e) => etat(e).hidden)).toEqual([true, false, true, true])
+    // La largeur des QUATRE choix, pas celle du seul qui reste ; cotes et rangees n'ont pas bouge.
+    expect(figee()).toEqual([true, '400px'])
+    expect(gabarit()).toEqual(avant)
+    // La feuille tient la colonne a cette largeur (jsdom ne dessine rien : la regle se lit).
+    expect(declarationsImbriquees('[data-valeurs][data-largeur-figee]')).toMatchObject({ 'box-sizing': 'border-box', width: 'var(--rig-filtre-largeur)', 'min-width': '0' })
+
+    // Effacement de la saisie : chaque choix revient, la largeur n'est plus figee.
+    fireEvent.change(champ(), { target: { value: '' } })
+    expect(ETATS.every((e) => !etat(e).hidden)).toBe(true)
+    expect(figee()).toEqual([false, ''])
+    expect(gabarit()).toEqual(avant)
+
+    // Echap dans le champ, puis « Effacer » : meme retour.
+    fireEvent.change(champ(), { target: { value: 'val' } })
+    expect(figee()).toEqual([true, '400px'])
+    fireEvent.keyDown(champ(), { key: 'Escape' })
+    expect(figee()).toEqual([false, ''])
+    fireEvent.click(etat('Validée'))
+    fireEvent.change(champ(), { target: { value: 'att' } })
+    expect(figee()).toEqual([true, '400px'])
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
+    expect(figee()).toEqual([false, ''])
+    expect(ETATS.every((e) => !etat(e).hidden)).toBe(true)
   })
 })

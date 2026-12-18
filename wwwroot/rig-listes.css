@@ -270,6 +270,10 @@
   & [data-valeurs] > .rig-filtre-tout { grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); justify-self: end; }
   & [data-valeurs] > .rig-filtre-colonne-cherche { grid-row: 2; grid-column: 1 / span var(--rig-filtres-cote, 1); }
   & [data-valeurs] > .rig-bascule[hidden] { display: none; }
+  /* Une colonne que « Filtrer… » resserre garde la largeur mesuree avec tous ses choix (ColonnesFiltres.tsx, figerEcartes) : ceux qui
+     restent se serrent a gauche, son titre, « Tout » et le champ gardent leur place, les colonnes de droite ne glissent plus (plan-d19f5870 :
+     995 -> 757 px sur Demandes). */
+  & [data-valeurs][data-largeur-figee] { box-sizing: border-box; width: var(--rig-filtre-largeur); min-width: 0; justify-content: stretch; }
   & [data-colonne] > select { display: none; }
   & [data-vacante] { display: none; }
   /* A l'etroit, sans liste a replier : les colonnes passent a la ligne au lieu de s'allonger (ColonnesFiltres.tsx, data-flux). */
