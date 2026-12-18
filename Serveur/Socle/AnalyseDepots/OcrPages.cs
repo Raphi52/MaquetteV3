@@ -227,13 +227,14 @@ public sealed class OcrPages(OptionsReconnaissance options) : IDisposable
         ? $"{t.TotalSeconds.ToString("0.#", CultureInfo.GetCultureInfo("fr-FR"))} s" : $"{t.TotalMilliseconds:0} ms";
 
     /// <summary>Une page rendue : un octet de gris par pixel, ligne apres ligne.</summary>
-    private sealed record Image(byte[] Gris, int Largeur, int Hauteur, int Dpi);
+    internal sealed record Image(byte[] Gris, int Largeur, int Hauteur, int Dpi);
 
     // --------------------------------------------------------------------------------------------------------------------------------
     // PDFIUM : le rendu d'une page en image. PDFium n'est pas sur entre fils d'execution : un verrou unique couvre chacun de ses appels.
+    // Il sert aussi la detection des signatures (DetecteurSignature.cs, lot 15), qui rend la page aux dimensions de son modele.
     // --------------------------------------------------------------------------------------------------------------------------------
 
-    private static class Pdfium
+    internal static class Pdfium
     {
         private const string Lib = "pdfium";
         private static readonly Lock Verrou = new();
@@ -273,6 +274,20 @@ public sealed class OcrPages(OptionsReconnaissance options) : IDisposable
             /// <summary>La page <paramref name="index"/> (0 = la premiere) en gris a <paramref name="dpi"/>, son plus grand cote ramene a
             /// <paramref name="pixelsMax"/> ; ou la raison de l'echec.</summary>
             public (Image? Image, string? Raison) Rendre(int index, int dpi, int pixelsMax)
+                => Rendre(index, (l, h) =>
+                {
+                    var echelle = Math.Min(dpi / 72d, pixelsMax / Math.Max(l, h));
+                    return (Math.Max(1, (int)Math.Round(l * echelle)), Math.Max(1, (int)Math.Round(h * echelle)), (int)Math.Round(echelle * 72));
+                });
+
+            /// <summary>La page <paramref name="index"/> en gris, ETIREE a <paramref name="largeur"/> x <paramref name="hauteur"/> pixels (la
+            /// page entiere, sans marge ni respect des proportions : l'entree d'un modele de detection) ; ou la raison de l'echec.</summary>
+            public (Image? Image, string? Raison) RendreEtiree(int index, int largeur, int hauteur)
+                => Rendre(index, (l, _) => (largeur, hauteur, (int)Math.Round(largeur * 72 / l)));
+
+            /// <summary>Le rendu commun : <paramref name="taille"/> donne, d'apres les dimensions de la page en points, celles de l'image et sa
+            /// resolution.</summary>
+            private (Image? Image, string? Raison) Rendre(int index, Func<double, double, (int Largeur, int Hauteur, int Dpi)> taille)
             {
                 lock (Verrou)
                 {
@@ -283,8 +298,7 @@ public sealed class OcrPages(OptionsReconnaissance options) : IDisposable
                         // Les dimensions tiennent compte de la rotation de la page (/Rotate) : l'image est la page telle qu'on la lit.
                         double l = FPDF_GetPageWidthF(page), h = FPDF_GetPageHeightF(page);
                         if (l <= 0 || h <= 0) return (null, $"page {index + 1} sans dimensions");
-                        var echelle = Math.Min(dpi / 72d, pixelsMax / Math.Max(l, h));
-                        int largeur = Math.Max(1, (int)Math.Round(l * echelle)), hauteur = Math.Max(1, (int)Math.Round(h * echelle));
+                        var (largeur, hauteur, dpiImage) = taille(l, h);
                         var bitmap = FPDFBitmap_Create(largeur, hauteur, 0);
                         if (bitmap == IntPtr.Zero) return (null, $"mémoire insuffisante pour rendre la page {index + 1} ({largeur} × {hauteur} pixels)");
                         try
@@ -302,7 +316,7 @@ public sealed class OcrPages(OptionsReconnaissance options) : IDisposable
                                 // BGRx : rendu en gris, les trois composantes sont egales ; le bleu suffit.
                                 for (var x = 0; x < largeur; x++) gris[y * largeur + x] = ligne[x * 4];
                             }
-                            return (new Image(gris, largeur, hauteur, (int)Math.Round(echelle * 72)), null);
+                            return (new Image(gris, largeur, hauteur, dpiImage), null);
                         }
                         finally { FPDFBitmap_Destroy(bitmap); }
                     }

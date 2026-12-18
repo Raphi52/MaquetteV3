@@ -42,18 +42,22 @@ public sealed class ModuleAnalyseDepots : IModuleServeur
         // Lus une fois. OptionsPieces leve sur une limite qui ne lirait rien : le serveur ne demarre pas ainsi (LecturePdf.cs).
         services.AddSingleton(OptionsPieces.Lire(configuration));
         services.AddSingleton(OptionsLecteurIa.Lire(configuration));
+        // La detection locale des signatures (lot 15) : section AnalyseDepots:Signature absente = eteinte. Un detecteur pour le serveur : son
+        // modele est ouvert une fois, au premier controle de signature.
+        var signature = OptionsSignature.Lire(configuration) is { } s ? new DetecteurSignature(s) : null;
         services.TryAddSingleton<AnalyseDuGreffe>(sp => Composer(sp.GetRequiredService<OptionsPieces>(), sp.GetRequiredService<OptionsLecteurIa>(),
-            sp.GetRequiredService<CatalogueGreffes>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LecteurIa).FullName!)));
+            sp.GetRequiredService<CatalogueGreffes>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LecteurIa).FullName!), signature));
         services.AddSingleton<ExecutionAnalyses>();
         services.AddHostedService(sp => sp.GetRequiredService<ExecutionAnalyses>());
     }
 
     /// <summary>Le moteur du serveur : LecturePdf du greffe (et les noms de fichiers declares, lus dans sa base), un LecteurIa par analyse,
-    /// les controles de QuestionsDca (decisions des lots 2 et 3).</summary>
-    public static AnalyseDuGreffe Composer(OptionsPieces pieces, OptionsLecteurIa ia, CatalogueGreffes catalogue, ILogger journal)
+    /// les controles de QuestionsDca (decisions des lots 2 et 3), et le detecteur de signatures s'il est regle (lot 15).</summary>
+    public static AnalyseDuGreffe Composer(OptionsPieces pieces, OptionsLecteurIa ia, CatalogueGreffes catalogue, ILogger journal,
+                                           DetecteurSignature? signature = null)
         => PoserJournal(journal, (baseGreffe, codeGreffe, idFlux, ct) =>
             new MoteurAnalyse(LecturePdf.PourGreffe(pieces, codeGreffe, c => catalogue.OuvrirBaseV3Async(codeGreffe, c)),
-                              new LecteurIa(ia, journal), QuestionsDca.Controles)
+                              new LecteurIa(ia, journal), QuestionsDca.Controles, signature: signature)
                 .AnalyserAsync(baseGreffe, idFlux, ct));
 
     /// <summary>Le journal technique du moteur (JournalAnalyse.cs) : celui du serveur, fixe a la composition.</summary>
