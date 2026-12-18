@@ -1,0 +1,35 @@
+/* L'APERCU DU VRAI DOCUMENT (Apercu.tsx). Dans la scene, il se pose sur la page entiere : la feuille A4 que scene.ts pose en
+   PLACE.page, centree en (38,7 ; 21,9) dans le cadre de 72 x 45 unites (`--u`, centre dans le panneau), large de 27,4 et haute de
+   27,4 x 29,7/21 = 38,75. Le document la couvre ; le motif se pose sur son corps (sous l'en-tete et le destinataire, au-dessus de
+   l'envoi : objets.ts, dessinerPage), en papier clair et encre sombre. A plat, il suit la lecture. */
+.rig-env__apercu {
+  position: absolute; z-index: 1000; left: calc(50% - 11*var(--u)); top: calc(50% - 19.975*var(--u));
+  width: calc(var(--u)*27.4); height: calc(var(--u)*38.75); animation: rig-env-apercu .3s ease-out .35s both;
+}
+@keyframes rig-env-apercu { from { opacity: 0 } }
+.rig-env__apercu[data-etat=document] { background: #fff; box-shadow: 0 6px 28px rgb(0 0 0/.5); overflow: hidden auto; overscroll-behavior: contain }
+/* La visionneuse PDF du navigateur (toolbar=0, view=FitH) : la page a la largeur du cadre ; la bande sombre a sa droite est sa barre
+   de defilement, qu'aucun parametre ne retire (deborder le cadre la decale sans la cacher : la page se recentre, mesure du 18/12/2026). */
+.rig-env__apercu iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff }
+.rig-env__apercu img { display: block; width: 100%; height: auto }
+.rig-env__apercu img + img { border-top: 2px solid #d6d0c4 }
+/* Le motif (et la lecture en cours) ne prend pas le clic : la page se repose toujours d'un clic. */
+.rig-env__apercu:not([data-etat=document]) { pointer-events: none }
+/* Un document de plusieurs pages le dit au-dessus de la sienne. */
+.rig-env__apercu-pages {
+  position: absolute; left: 0; bottom: calc(100% + var(--u)*.5); padding: .2em .9em; border-radius: 99px; background: var(--papier); color: var(--encre);
+  box-shadow: var(--ombre); font-weight: 600; white-space: nowrap;
+}
+.rig-env__apercu-mot {
+  position: absolute; left: 8%; right: 8%; top: 47%; display: flex; gap: .8em; align-items: flex-start; padding: 1.1em 1.2em; border-radius: 6px;
+  background: #fbf8f1; color: var(--encre); border: 1px solid rgb(60 40 10/.18); box-shadow: 0 2px 10px rgb(60 40 10/.12);
+  font: 600 calc(var(--u)*1.2)/1.4 var(--serif);
+}
+.rig-env__apercu-mot svg { flex: none; width: 2em; height: 2em; color: #a5701f }
+.rig-env__apercu[data-etat=lecture] .rig-env__apercu-mot { justify-content: center; font-weight: 400; color: var(--douce) }
+/* Le motif couvre tout le corps de la page (ses traits schematiques), jusqu'a la ligne de l'envoi. */
+.rig-env__apercu[data-etat=motif] .rig-env__apercu-mot { bottom: 15%; align-items: center; justify-content: center }
+
+.rig-env[data-plat] > .rig-env__apercu { position: relative; left: auto; top: auto; width: 100%; height: auto; aspect-ratio: 21 / 29.7; max-height: 80vh }
+.rig-env[data-plat] > .rig-env__apercu:not([data-etat=document]) { aspect-ratio: auto; max-height: none }
+.rig-env[data-plat] :is(.rig-env__apercu-mot, .rig-env__apercu-pages) { position: static }

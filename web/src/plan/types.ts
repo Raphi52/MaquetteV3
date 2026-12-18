@@ -496,6 +496,9 @@ export interface LigneEdition {
   nonSupprimable: string | null
   /** Le mode d'envoi du courrier imprime (DMNED_MODE_ENVOI de RIG v2) ; absent : simple. */
   modeEnvoi?: ModeEnvoi
+  /** La demande d'edition de la base (DMNED_ID_DMNED) : son document produit se montre par EcranGenere.ApercuEdition ; null ou
+   *  absent sur la demonstration et pour une ligne ajoutee. */
+  idEdition?: number | null
 }
 /** Lettre simple, recommandee (LR) ou recommandee avec accuse de reception (LRAR) : le choix de la case Impression qui part. */
 export type ModeEnvoi = 'simple' | 'lr' | 'lrar'

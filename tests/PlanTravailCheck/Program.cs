@@ -1430,6 +1430,11 @@ internal static class Programme
                && D().Editions[4] is { Nouvelle: true, Retiree: true, NomDocument: "Annonce BODACC" } && serveur.Envois.Count == 3,
             $"ajoutees en fin de tableau, marquees « nouvelle », rien d'envoye ; refuses : un destinataire qui a deja ce document, un inconnu, "
             + $"un document dont l'edition lue est retiree ({string.Join(" / ", D().Editions.Select(e => $"{e.Destinataire}:{e.NomDocument}"))})");
+        // Le lien de chaque ligne a sa demande d'edition de la base (plan-5f5dda2c lot 5) : l'identifiant lu (DMNED_ID_DMNED), par lequel
+        // la vue Enveloppes montre son document produit (EcranGenere.ApercuEdition). Une ligne ajoutee n'en a aucun, meme faite sur une
+        // edition lue : le document de son modele n'est pas le sien.
+        Exiger(D().Editions.Select(e => e.IdEdition).SequenceEqual(new int?[] { 101, 102, 103, null, null }),
+            $"chaque ligne lue porte sa demande d'edition, une ligne ajoutee aucune ({string.Join(", ", D().Editions.Select(e => e.IdEdition?.ToString() ?? "null"))})");
         Exiger(D().EditionsFigees.Where(f => f.Ligne >= 3).Select(f => $"{f.Ligne}{f.Canal}").SequenceEqual(["3imp", "3cof", "3mel", "3trib", "4imp", "4cof", "4mel", "4trib"])
                && D().EditionsFigees.Last().Motif == "Nouvelle édition : elle est créée à « Envoyer » ; ses cases se règlent une fois relue.",
             $"les cases d'une ligne ajoutee sont figees jusqu'a la relecture : l'envoi ne porte que son destinataire ({D().EditionsFigees.LastOrDefault()?.Motif})");
