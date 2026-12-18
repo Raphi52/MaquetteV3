@@ -189,7 +189,7 @@ describe('EcranCommandesWeb', () => {
     expect(regles.find((r) => r.selecteur === '.rig-tcw__tuile--hausse')?.declarations).toContain('animation: rig-tcw-luire')
   })
 
-  it('les colonnes suivent la tuile :« Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
+  it('les colonnes suivent la tuile : « Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
     const ligne = vueDeBase().lignes[0]!
     session({ ...vueDeBase(), tableau: 'Validee', statistiques: null, lignes: [
       { ...ligne, id: 1, raison: null, sorteRaison: null, valideePar: 'Automate', date: '03/12/2026' },
