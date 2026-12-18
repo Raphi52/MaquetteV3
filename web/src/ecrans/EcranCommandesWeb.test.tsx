@@ -189,6 +189,28 @@ describe('EcranCommandesWeb', () => {
     expect(regles.find((r) => r.selecteur === '.rig-tcw__tuile--hausse')?.declarations).toContain('animation: rig-tcw-luire')
   })
 
+  it('la provenance (demonstration, panne de la base) se pose sur le verre du bandeau, jamais a nu sur la peinture du theme', async () => {
+    // Maquette 6 : la peinture du theme est derriere l'ecran. La ligne de provenance (provenance.tsx) est hors de la liste : sans son
+    // propre verre, elle tombait sur la peinture et ne se lisait plus (capture de la demonstration, 18/12/2026). Les regles qui la
+    // visent sont lues dans rig-accueil.css et jouees sur le vrai DOM.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-eg-note[^{}\n]*)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+    for (const [mode, texte] of [['demo', 'Commandes de démonstration'], ['erreur', 'Base injoignable']] as const) {
+      session({ ...vueDeBase(), mode, provenance: 'la base du greffe ne répond pas' })
+      const { container, unmount } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const note = container.querySelector('.rig-tcw > .rig-eg-note')
+      expect(note?.textContent).toContain(texte)
+      const verre = regles.filter((r) => note!.matches(r.selecteur)).map((r) => r.declarations).join(';')
+      expect(verre, mode).toMatch(/(?:^|[;\s])background:\s*var\(--tcw-verre\);/)
+      expect(verre, mode).toMatch(/(?:^|[;\s])backdrop-filter:\s*blur\(/)
+      unmount()
+      cleanup()
+      retirerFauxPont()
+    }
+  })
+
   it('les colonnes suivent la tuile : « Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
     const ligne = vueDeBase().lignes[0]!
     session({ ...vueDeBase(), tableau: 'Validee', statistiques: null, lignes: [

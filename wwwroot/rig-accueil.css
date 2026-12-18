@@ -3656,6 +3656,13 @@
 /* Specificite : .rig-lm-tete en tete passe devant .rig-lm-touche (rig-listes.css, charge apres, en chasse fixe). */
 .rig-lm-tete .rig-tcw__touche { flex: none; margin: 0; padding: 4px 11px; border-radius: 999px; font: 12px var(--rig-font); color: var(--rig-texte-3);
   background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+/* La provenance (demonstration, panne de la base : provenance.tsx) est hors de la liste, sous la recherche : a nu, elle tombait sur
+   la peinture et ne se lisait plus. Elle prend le verre du bandeau. La marge haute de rig-listes.css (charge apres) s'efface : l'ecart
+   vient deja du gap de .rig-tcw. */
+.rig-tcw > .rig-lm-tete ~ .rig-eg-note {
+  align-self: flex-start; margin: 0; padding: 4px 12px; border-radius: 999px; color: var(--rig-texte-2);
+  background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
+}
 
 /* Le BANDEAU (maquette 6) : une pilule de verre, les quatre pastilles d'etat a gauche, l'automate au bout. Une pastille : le nombre
    sur le degrade de son tableau, puis son libelle. Aucune n'est entouree au repos, pas meme l'active : le titre de la liste nomme le
