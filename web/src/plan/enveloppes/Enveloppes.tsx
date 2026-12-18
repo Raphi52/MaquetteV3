@@ -403,11 +403,12 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
 }
 
 /** L'adresse d'une enveloppe des listes, ecrite comme sur une vraie ; la scene la pose sur l'enveloppe et dit comment l'ecrire : en
- *  entier (data-ecrit="plein"), par son bas, ou au dos d'une cachetee (data-dos). */
+ *  entier (data-ecrit="plein"), par son bas, ou au dos d'une cachetee (data-dos). En entier, elle passe sous la vignette d'une
+ *  recommandee, que le recto porte (data-vignette). */
 function Adresse({ enveloppe: e, cachetee }: { enveloppe: Enveloppe, cachetee: boolean }) {
   const n = e.documents.length
   return (
-    <div className="rig-env__nom" data-nom={e.cle} hidden>
+    <div className="rig-env__nom" data-nom={e.cle} data-vignette={e.mode === 'lr' || e.mode === 'lrar' || undefined} hidden>
       <div className="rig-env__nom-a">
         <b className={'rig-env__nom-n' + (e.nom.length > 34 ? ' rig-env__nom-n--long' : '')} data-vide={e.nom.trim() === '' || undefined}>{nommer(e)}</b>
         <span className="rig-env__nom-l">{lignes(e).map((l, i) => <span key={i}>{l}</span>)}</span>

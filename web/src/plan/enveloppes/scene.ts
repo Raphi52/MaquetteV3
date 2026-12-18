@@ -46,8 +46,9 @@ const C5 = HAUT / LARGE, PAGE = { large: 21, haut: 29.7 }, A4 = PAGE.haut / PAGE
 /** L'enveloppe ouverte (centre x, y, largeur) ; descendue hors du cadre pendant une lecture (68 : son rabat ouvert n'en depasse plus,
  *  la maquette disait 66) ; la page lue ; ou une cachetee prend sa cire. */
 const PLACE = { env: [38.7, 30.9, 26], lu: [38.7, 68, 26], page: [38.7, 21.9, 27.4], depart: [52, 24, 20] } as const
-/** L'ouverture (par seconde) ; la fermeture, pendant que la suivante arrive deja ; la cire qui coule, puis le temps de la voir. */
-const OUVRE = 2.1, FERME = 4.6, COULEE = .16, VUE = .34
+/** L'ouverture (par seconde) ; la fermeture, pendant que la suivante arrive deja ; la cire qui coule, puis le temps de la voir ; le
+ *  moment de l'ouverture ou l'etiquette parait (avancerEtiquette). */
+const OUVRE = 2.1, FERME = 4.6, COULEE = .16, VUE = .34, PARAIT = .72
 /** La distance des deux listes ; la colonne de gauche, son haut, son bas et son bord. */
 const LISTE = 74, COLONNE = { haut: 3.1, bas: 44.2, bord: 1.4 }
 /** L'etiquette collee sur l'enveloppe ouverte : 31,4 x 10,2 unites quand l'enveloppe en vaut 33,6 ; sa place sur la poche. */
@@ -57,7 +58,7 @@ const ACCENT = '#ffcf87', BRAISE = '#ff5a12', GOUTTE = '#c01a12'
 
 /** Une enveloppe dans sa liste : a droite (`d`) ou a gauche, son centre et sa largeur en unites, la hauteur qu'on en voit (`vu`, 0 :
  *  toute), son rang de profondeur, et comment son adresse s'ecrit. */
-interface Place { d: 0 | 1, x: number, y: number, w: number, vu: number, ordre: number, ecrit: 'plein' | 'bas', dos: boolean, serre: boolean, moyen: boolean }
+export interface Place { d: 0 | 1, x: number, y: number, w: number, vu: number, ordre: number, ecrit: 'plein' | 'bas', dos: boolean, serre: boolean, moyen: boolean }
 interface Bande { x: number, y: number, w: number, h: number }
 interface Pose { p: Vector3, q: Quaternion, s: number }
 interface Env extends ReturnType<typeof creerEnveloppe>, Pose {
@@ -71,6 +72,8 @@ interface Env extends ReturnType<typeof creerEnveloppe>, Pose {
   sceau: { t: number, pose: boolean } | null
   goutte: Mesh<SphereGeometry, MeshStandardMaterial> | null
   depart: Pose | null, trace: Vector3 | null
+  /** Son recto en image (`url(...)`), fait au premier glisser et refait quand le recto change : le papier de son adresse tiree. */
+  fond: string | null
 }
 interface Feuille extends ReturnType<typeof creerFeuille> {
   cle: string, env: string, dessin: string
@@ -85,7 +88,68 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), Q = (x = 0, y = 0, z = 
 const DEMI_TOUR = V(0, 1, 0), AXE = V(0, 0, 1)
 /** Au-dela, les documents de l'arc passent sur deux rangs. */
 const ARC = 9
-const TIREE: Place = { d: 0, x: 0, y: 0, w: 15, vu: 0, ordre: 300, ecrit: 'plein', dos: false, serre: false, moyen: false }
+/** La largeur des enveloppes de la colonne de gauche : 17,8 unites, plus large quand le panneau l'est (`marge`). */
+const colonne = (marge: number) => 17.8 + Math.min(4.4, marge * .5)
+/** L'enveloppe qu'on glisse, ecrite en entier (t8/moteur.js, branche `tire` de cible) : 15 unites de large quand la colonne en a 17,8. */
+export const TIREE: Place = { d: 0, x: 0, y: 0, w: 15, vu: 0, ordre: 300, ecrit: 'plein', dos: false, serre: false, moyen: false }
+/** Sa largeur : la proportion de la maquette, celle de la colonne quand le panneau l'elargit. Son adresse se compose a la largeur de la
+ *  colonne puis se pose sur elle, plus petite : elle tient, comme dans la colonne (composee a 15 unites, sa derniere ligne etait coupee). */
+const tiree = (marge: number) => TIREE.w / 17.8 * colonne(marge)
+/** Le rang (z-index) de la tiree : devant tout le panneau (bandeaux, etiquettes, zone ou la lacher : Enveloppes.css), sous le seul mot
+ *  de la scene (2000), qui dit ce que le geste a fait. */
+const DEVANT = 1900
+
+/** Le rang (z-index) de la zone d'une enveloppe des listes ; son adresse est deux crans au-dessus. La plus proche devant, la pile devant
+ *  la gauche, celle qu'on survole un peu plus ; la tiree devant tout (t8/moteur.js : ordre 300, devant tout ce que la maquette pose). */
+export const rang = (L: Place, survol: number) => L === TIREE ? DEVANT : Math.round(100 + L.ordre * 4 + (L.d ? 60 : 0) + 3 * survol)
+
+const fonds = new WeakMap<HTMLElement, string>()
+/** L'adresse d'une enveloppe des listes, sur son objet : en entier, par son bas, ou au dos ; et son rang. La toile (la Terre et les
+ *  enveloppes) est SOUS tous les textes du panneau : tiree, une enveloppe y passerait sous l'adresse des autres et sous la zone ou la
+ *  lacher, qui se liraient a travers elle (vu au lot 4 : « Non Affecte » sur « Document interne »). Son adresse porte alors son recto
+ *  (`fond`, une image du meme papier), opaque, au rang de la tiree : elle couvre tout, comme sur la maquette. */
+export function ecrireNom(nom: HTMLElement, L: Place, survol: number, dos: boolean, fond: () => string) {
+  // fix-ok: la toile est sous tous les textes du panneau ; la tiree passait sous l'adresse des autres et la zone de depot (rang 1302 < 1350, sans fond).
+  const tenue = L === TIREE
+  nom.dataset.ecrit = L.ecrit
+  marquer(nom, 'data-dos', dos)
+  marquer(nom, 'data-serre', L.serre)
+  marquer(nom, 'data-moyen', !L.serre && L.moyen)
+  marquer(nom, 'data-tire', tenue)
+  if (tenue) {
+    const f = fond()
+    if (fonds.get(nom) !== f) { fonds.set(nom, f); nom.style.setProperty('--recto', f) }
+  }
+  nom.style.zIndex = String(rang(L, survol) + 2)
+  nom.style.setProperty('--vu', L.vu.toFixed(2))
+}
+const marquer = (el: HTMLElement, nom: string, oui: boolean) => { if (el.hasAttribute(nom) !== oui) el.toggleAttribute(nom, oui) }
+
+/** Les deux listes, en unites du cadre : l'escalier de gauche par envoi (listes.js, escalier), ses bandeaux et l'astuce, et la pile de
+ *  droite (place) ; `marge`, ce qu'un panneau large laisse de chaque cote. */
+export function placer(gauche: VueScene['gauche'], pile: readonly string[], marge: number) {
+  const places = new Map<string, Place>(), bandes = new Map<string, Bande>()
+  const w = colonne(marge), x = COLONNE.bord + w / 2, h = w * C5, tete = 2.15, y0 = COLONNE.haut + 2.2
+  bandes.set('astuce', { x, y: COLONNE.haut, w, h: 1.7 })
+  const n = gauche.reduce((s, g) => s + g.cles.length, 0)
+  const pas = Math.max(.6, Math.min(4.5, (COLONNE.bas - y0 - tete * gauche.length - h) / Math.max(1, n - 1)))
+  let y = y0, f = 0
+  for (const g of gauche) {
+    bandes.set(g.categorie, { x, y, w, h: 1.95 })
+    y += tete
+    for (const cle of g.cles) {
+      y += f ? pas : h
+      places.set(cle, { d: 0, x, y: y - h / 2, w, vu: f ? pas : 0, ordre: -f, ecrit: f ? 'bas' : 'plein', dos: false, serre: f > 0 && pas < 2.9, moyen: f > 0 && pas < 4.2 })
+      f++
+    }
+  }
+  const nombre = pile.length, wp = 12.8 + Math.min(2.6, marge * .3), pp = Math.min(4.6, 30 / Math.max(1, nombre - 1))
+  pile.forEach((cle, s) => {
+    const rs = nombre - 1 - s
+    places.set(cle, { d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, serre: false, moyen: false })
+  })
+  return { places, bandes }
+}
 
 /** Les documents en arc au-dessus de l'enveloppe ; pendant la lecture, en colonne a droite de la page (listes.js, arc). `c` : la taille
  *  du titre, pour qu'il se lise a la meme taille sur une feuille etroite ; `bref` : sans sa suite. */
@@ -152,7 +216,8 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   scene.add(soleil, soleil.target, ciel, ...poussiere.objets)
   const accent = lin(ACCENT), braise = lin(BRAISE), rouge = lin('#ff6a4a')
 
-  const envs = new Map<string, Env>(), feuilles: Feuille[] = [], places = new Map<string, Place>(), bandes = new Map<string, Bande>(), bandesVues = new Map<string, Bande & { style: string }>()
+  const envs = new Map<string, Env>(), feuilles: Feuille[] = [], bandesVues = new Map<string, Bande & { style: string }>()
+  let places = new Map<string, Place>(), bandes = new Map<string, Bande>()
   let vue: VueScene = { enveloppes: [], feuilles: [], choisie: null, gauche: [], pile: [], lue: null, partie: false, part: 0 }
   let large = 0, haut = 0, u = 10, marge = 0, t = 0, envol = 0, premiere = true, ville = ''
   let tire: { cle: string, x: number, y: number } | null = null
@@ -165,30 +230,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   const ecran = (x: number, y: number, d: number, vers = V()) => camera.localToWorld(vers.set((x - CADRE.large / 2) * d / DISTANCE, (CADRE.haut / 2 - y) * d / DISTANCE, -d))
   const echelle = (largeur: number, d: number) => largeur / LARGE * d / DISTANCE
 
-  /** Les deux listes : l'escalier de gauche (listes.js, escalier) et la pile de droite (place), en unites du cadre. */
-  function disposer() {
-    places.clear()
-    bandes.clear()
-    const w = 17.8 + Math.min(4.4, marge * .5), x = COLONNE.bord + w / 2, h = w * C5, tete = 2.15, y0 = COLONNE.haut + 2.2
-    bandes.set('astuce', { x, y: COLONNE.haut, w, h: 1.7 })
-    const n = vue.gauche.reduce((s, g) => s + g.cles.length, 0)
-    const pas = Math.max(.6, Math.min(4.5, (COLONNE.bas - y0 - tete * vue.gauche.length - h) / Math.max(1, n - 1)))
-    let y = y0, f = 0
-    for (const g of vue.gauche) {
-      bandes.set(g.categorie, { x, y, w, h: 1.95 })
-      y += tete
-      for (const cle of g.cles) {
-        y += f ? pas : h
-        places.set(cle, { d: 0, x, y: y - h / 2, w, vu: f ? pas : 0, ordre: -f, ecrit: f ? 'bas' : 'plein', dos: false, serre: f > 0 && pas < 2.9, moyen: f > 0 && pas < 4.2 })
-        f++
-      }
-    }
-    const nombre = vue.pile.length, wp = 12.8 + Math.min(2.6, marge * .3), pp = Math.min(4.6, 30 / Math.max(1, nombre - 1))
-    vue.pile.forEach((cle, s) => {
-      const rs = nombre - 1 - s
-      places.set(cle, { d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, serre: false, moyen: false })
-    })
-  }
+  const disposer = () => { ({ places, bandes } = placer(vue.gauche, vue.pile, marge)) }
 
   let qualite = 1.25
   function mesurer() {
@@ -230,7 +272,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   function naitre(cle: string, recto: Recto, dessin: string): Env {
     const x: Env = {
       ...creerEnveloppe(moules, dessinerRecto(recto, { avecAdresse: false })), cle, dessin,
-      p: V(), q: new Quaternion(), s: 0, t: 0, tourne: 0, survol: 0, chaleur: 0, sceau: null, goutte: null, depart: null, trace: null,
+      p: V(), q: new Quaternion(), s: 0, t: 0, tourne: 0, survol: 0, chaleur: 0, sceau: null, goutte: null, depart: null, trace: null, fond: null,
     }
     scene.add(x.groupe)
     envs.set(cle, x)
@@ -273,6 +315,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
       x.face.map?.dispose()
       x.face.map = dessinerRecto(recto, { avecAdresse: false })
       x.dessin = dessin
+      x.fond = null
     }
     // Les cachetees de l'instant prennent leur cire, l'une apres l'autre ; une rouverte casse la sienne.
     if (!vue.partie && !premiere) {
@@ -332,7 +375,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
       c.vite = 20
       ecran(tire.x, tire.y, 60, c.p)
       c.q.copy(Q(0, 0, -.05))
-      c.s = echelle(TIREE.w, 60)
+      c.s = echelle(tiree(marge), 60)
       c.tourne = 0
       c.place = TIREE
     } else if (x.cle === vue.choisie) {
@@ -379,7 +422,8 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     s.transform = surCoins(l * v, h * v, p)
   }
   const trouver = (nom: string, cle: string) => racine.querySelector<HTMLElement>(`[data-${nom}="${CSS.escape(cle)}"]`)
-  const marquer = (el: HTMLElement, nom: string, oui: boolean) => { if (el.hasAttribute(nom) !== oui) el.toggleAttribute(nom, oui) }
+  /** Le recto d'une enveloppe en image, pour son adresse tiree : une seule fois par dessin. */
+  const fond = (x: Env) => x.fond ??= `url("${(x.face.map!.image as HTMLCanvasElement).toDataURL('image/jpeg', .9)}")`
 
   function avancerEnveloppe(x: Env, i: number, dt: number) {
     const ouvre = x.cle === vue.choisie && !x.sceau && !vue.partie, n = Math.max(1, feuilles.filter((f) => f.env === x.cle).length)
@@ -448,20 +492,16 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     if (zone) zone.hidden = !range
     if (nom) nom.hidden = !range || Math.abs(x.tourne - (b.tourne ?? x.tourne)) > .06
     if (!range || !L) return
-    const dos = x.tourne > .5, plein = coins(x.corps.matrixWorld, dos ? LARGE : -LARGE, HAUT), ordre = Math.round(100 + L.ordre * 4 + (L.d ? 60 : 0) + 3 * x.survol)
+    const dos = x.tourne > .5, plein = coins(x.corps.matrixWorld, dos ? LARGE : -LARGE, HAUT)
     const part = L.vu ? Math.min(1, L.vu / (L.w * C5)) : 1
     if (zone) {
-      zone.style.zIndex = String(ordre)
+      zone.style.zIndex = String(rang(L, x.survol))
       cadrer(zone, part < 1 ? coins(x.corps.matrixWorld, LARGE, HAUT * part, -HAUT * (1 - part) / 2) : plein)
     }
     if (!nom || nom.hidden) return
-    nom.dataset.ecrit = L.ecrit
-    marquer(nom, 'data-dos', dos)
-    marquer(nom, 'data-serre', L.serre)
-    marquer(nom, 'data-moyen', !L.serre && L.moyen)
-    nom.style.zIndex = String(ordre + 2)
-    nom.style.setProperty('--vu', L.vu.toFixed(2))
-    poser(nom, L.w, L.w * C5, plein)
+    ecrireNom(nom, L, x.survol, dos, () => fond(x))
+    const l = L === TIREE ? colonne(marge) : L.w
+    poser(nom, l, l * C5, plein)
   }
 
   function avancerFeuilles(dt: number) {
@@ -530,13 +570,16 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     }
   }
 
-  /** L'etiquette de l'ouverte, collee sur sa poche une fois l'enveloppe ouverte ; son texte se reduit pour tenir dans son cadre. */
+  /** L'etiquette de l'ouverte, collee sur sa poche ; son texte se reduit pour tenir dans son cadre. Elle se montre pendant l'ouverture,
+   *  comme sur la maquette (t8/moteur.js : son image parait de t = 0,5 a 1) : des que la poche est tournee vers nous et que le rabat qui
+   *  se leve ne la couvre plus (sa pointe descend a y = -0,22, le haut de l'etiquette est a -0,10), en fondu. */
   function avancerEtiquette() {
     const el = racine.querySelector<HTMLElement>('[data-etiquette]'), x = el && envs.get(el.dataset.etiquette ?? '')
     if (!el || !x) return
-    const vu = x.cle === vue.choisie && x.t > 1.2 && vue.lue === null && !vue.partie
+    const vu = x.cle === vue.choisie && x.t > PARAIT && vue.lue === null && !vue.partie
     el.hidden = !vu
     if (!vu) return
+    el.style.opacity = x.t < PARAIT + .4 ? lisse(PARAIT, PARAIT + .4, x.t).toFixed(3) : ''
     const texte = `${el.textContent}|${u}`
     if (etiquette.mesuree !== texte) {
       etiquette.mesuree = texte

@@ -8,7 +8,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { EditionsDossier, type ProprietesEditions } from '../Editions'
 import type { DetailEdition, GestePlan, LigneEdition } from '../types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
-import { arc } from './scene'
+import { arc, ecrireNom, placer, rang, TIREE, type VueScene } from './scene'
+
+// La scene ne se dessine pas dans jsdom (ni WebGL ni toile 2D) : quand un test pose WebGL, le panneau la charge, et recoit celle-ci, qui
+// retient ce qu'on lui montre et ce qu'on tire. Ses fonctions pures (arc, placer, ecrireNom) restent les vraies.
+const faux = vi.hoisted(() => ({ scenes: [] as { montrer: import('vitest').Mock, tirer: import('vitest').Mock }[] }))
+vi.mock('./scene', async (original) => ({
+  ...await original<typeof import('./scene')>(),
+  creerScene: () => { const s = { montrer: vi.fn(), tirer: vi.fn(), detruire: vi.fn() }; faux.scenes.push(s); return s },
+}))
 
 const detail = (autres: Partial<DetailEdition>): DetailEdition => ({
   designation: '', attentionDe: '', adressePostale: '', typePapier: '', telephone: '', siren: '', natureCoffreFort: '', coffreFort: '', natureTribunalDigital: '',
@@ -299,6 +307,75 @@ describe('Le mode « Enveloppes »', () => {
     expect(screen.getAllByText('2 éditions enregistrées.')).toHaveLength(2)
     fireEvent.click(bouton('Revoir les enveloppes'))
     expect([enveloppe(), comptes()]).toEqual(['Me SERRANO Philippe', 'À traiter 3 · Traitées 0'])
+  })
+})
+
+describe("L'enveloppe tirée, dans la scène", () => {
+  beforeEach(() => sessionStorage.setItem('rig-editions-enveloppes', 'oui'))
+  afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); faux.scenes.length = 0 })
+
+  it('passe devant tout le panneau, sur son recto opaque, de gauche vers la pile comme de la pile vers la gauche', async () => {
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    // La vraie feuille : les rangs des bandeaux, des etiquettes et de la zone ou lacher sont les siens.
+    const feuille = document.head.appendChild(document.createElement('style'))
+    feuille.textContent = readFileSync(join(import.meta.dirname, 'Enveloppes.css'), 'utf8')
+    try {
+      rendre({ editions: simples })
+      await waitFor(() => expect(faux.scenes[0]?.montrer).toHaveBeenCalled())
+      const scene = faux.scenes[0]!, vue = () => scene.montrer.mock.lastCall![0] as VueScene
+      const de = (cle: string, quoi: 'env' | 'nom') => [...panneau().querySelectorAll<HTMLElement>(`[data-${quoi}]`)].find((x) => x.dataset[quoi] === cle)!
+      /** Ce que la scene fait des adresses a l'image suivante : la tiree a sa place de tiree, les autres a la leur dans les listes. */
+      const ecrire = (tiree: string | null) => {
+        const { places } = placer(vue().gauche, vue().pile, 13)
+        for (const nom of panneau().querySelectorAll<HTMLElement>('[data-nom]')) {
+          const L = nom.dataset.nom === tiree ? TIREE : places.get(nom.dataset.nom!)
+          if (!L) continue
+          nom.hidden = false
+          ecrireNom(nom, L, 1, L.dos, () => 'url("data:image/jpeg;base64,UkVDVE8=")')
+        }
+      }
+      const rangDe = (el: Element) => Number(getComputedStyle(el).zIndex) || 0
+      /** La tiree : son rang, et celui de tout le reste du panneau (le mot de la scene a part) ; ses parents n'enferment pas son rang. */
+      const devant = (cle: string) => {
+        const nom = de(cle, 'nom'), mot = panneau().querySelector('.rig-env__mot')!
+        const autres = [...panneau().querySelectorAll('*')].filter((el) => el !== nom && el !== mot && !nom.contains(el)).map(rangDe)
+        const parents: string[] = []
+        for (let p = nom.parentElement; p && p !== panneau(); p = p.parentElement) parents.push(getComputedStyle(p).zIndex)
+        const fond = getComputedStyle(nom)
+        return {
+          devantTout: rangDe(nom) > Math.max(...autres), sousLeMot: rangDe(nom) < rangDe(mot), parents: parents.every((z) => z === '' || z === 'auto'),
+          opaque: !['', 'transparent', 'rgba(0, 0, 0, 0)'].includes(fond.backgroundColor), recto: nom.style.getPropertyValue('--recto').includes('UkVDVE8='),
+        }
+      }
+      const TOUT = { devantTout: true, sousLeMot: true, parents: true, opaque: true, recto: true }
+
+      // De gauche vers la pile : elle passe devant les adresses de la colonne, ses bandeaux et la zone « Lâchez ici pour cacheter ».
+      const office = vue().gauche.flatMap((g) => g.cles).find((c) => c.startsWith('OFFICE'))!
+      fireEvent.pointerDown(de(office, 'env'), { button: 0, clientX: 20, clientY: 20 })
+      fireEvent.pointerMove(document.body, { clientX: 220, clientY: 40 })
+      ecrire(office)
+      expect([scene.tirer.mock.lastCall?.[0], screen.getByText('Lâchez ici pour cacheter') !== null, devant(office)]).toEqual([office, true, TOUT])
+      fireEvent.pointerUp(screen.getByText('Lâchez ici pour cacheter'), { clientX: 220, clientY: 40 })
+      ecrire(null)
+      // Lachee, elle retourne dans sa liste (la pile) : son adresse n'a plus de fond, elle reprend son rang.
+      expect([scene.tirer.mock.lastCall, vue().pile, de(office, 'nom').hasAttribute('data-tire'), rangDe(de(office, 'nom')) < rang(TIREE, 0)])
+        .toEqual([[null], [office], false, true])
+
+      // De la pile vers la gauche : la meme, devant la zone « Lâchez ici pour rouvrir », qui couvre la colonne.
+      fireEvent.pointerDown(de(office, 'env'), { button: 0, clientX: 600, clientY: 20 })
+      fireEvent.pointerMove(document.body, { clientX: 60, clientY: 40 })
+      ecrire(office)
+      expect([scene.tirer.mock.lastCall?.[0], screen.getByText('Lâchez ici pour rouvrir') !== null, devant(office)]).toEqual([office, true, TOUT])
+      fireEvent.pointerUp(screen.getByText('Lâchez ici pour rouvrir'), { clientX: 60, clientY: 40 })
+      expect([vue().pile, comptes()]).toEqual([[], 'À traiter 5 · Traitées 0'])
+    } finally {
+      feuille.remove()
+    }
+  })
+
+  it('aucune enveloppe des listes ne passe devant la tirée, même sur une longue pile', () => {
+    const { places } = placer([{ categorie: 'simple', cles: Array.from({ length: 60 }, (_, i) => `g${i}`) }], Array.from({ length: 120 }, (_, i) => `p${i}`), 13)
+    expect(Math.max(...[...places.values()].map((L) => rang(L, 1) + 2))).toBeLessThan(rang(TIREE, 0))
   })
 })
 

@@ -95,7 +95,8 @@
 .rig-env__depot:hover { background: rgb(240 194 119/.32); border-style: solid }
 .rig-env__depot > span { padding: .3em .9em; border-radius: 99px; font-weight: 700; font-size: calc(var(--u)*1.1); pointer-events: none }
 .rig-env__depot[data-depot=cacheter] { left: calc(50% + 20.4*var(--u) + var(--bord)); width: calc(var(--u)*17) }
-.rig-env__depot[data-depot=rouvrir] { left: calc(50% - 34.8*var(--u) - var(--bord)); width: calc(var(--u)*20) }
+/* Celle de gauche couvre la colonne, qui s'elargit avec le panneau (scene.ts, colonne : 17,8 unites + la moitie du bord, 4,4 au plus). */
+.rig-env__depot[data-depot=rouvrir] { left: calc(50% - 34.8*var(--u) - var(--bord)); width: calc(var(--u)*20 + min(var(--u)*4.4, var(--bord)*.5)) }
 
 /* L'adresse d'une enveloppe des listes (t8/style.js, .nom) : en entier pour la prochaine, son bas pour les autres, au dos pour une cachetee. */
 .rig-env__nom { color: #2a2118; font: 400 calc(var(--u)*1.05)/1.18 var(--rig-font); text-align: left; overflow: hidden }
@@ -106,8 +107,17 @@
 .rig-env__nom-i { display: flex; align-items: center; gap: .55em; font-size: calc(var(--u)*.98); font-weight: 600; color: #6b5a40; margin-top: calc(var(--u)*.22); white-space: nowrap }
 .rig-env__nom-i em { display: inline-flex; align-items: center; gap: .3em; font-style: normal; font-weight: 800; color: var(--rouge) }
 .rig-env__nom-c { display: flex; align-items: center; gap: .25em }
-/* En entier : sous la vignette de la recommandation, que le recto porte (objets.ts, dessinerRecto). */
-.rig-env__nom[data-ecrit=plein] .rig-env__nom-a { left: 5%; right: calc(var(--u)*.6); top: 47%; bottom: calc(var(--u)*.6) }
+/* En entier, en retrait comme une adresse postale (t8/style.js, .nom.plein : 20 %, 41 %) ; sous la vignette de la recommandation quand
+   le recto en porte une (objets.ts, dessinerRecto : elle descend a 45 % de sa hauteur). */
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-a { left: 20%; right: calc(var(--u)*.6); top: 41%; bottom: calc(var(--u)*.6) }
+.rig-env__nom[data-ecrit=plein][data-vignette] .rig-env__nom-a { top: 46.5% }
+/* Tiree, elle passe devant tout (scene.ts, ecrireNom) : la toile est sous les textes du panneau, son adresse porte donc son recto
+   (--recto, une image du meme papier), opaque ; l'adresse des autres et la zone ou la lacher ne se lisent plus a travers elle.
+   fix-ok: sans fond, l'adresse tiree se superposait a celle de la colonne (lot 4, « Non Affecte » sur « Document interne »). */
+.rig-env__nom[data-tire] {
+  background-color: #fbfaf6; background-image: var(--recto, none); background-size: 100% 100%; background-repeat: no-repeat;
+  border-radius: calc(var(--u)*.2); box-shadow: 0 calc(var(--u)*.5) calc(var(--u)*1.4) rgb(0 0 0/.5);
+}
 .rig-env__nom[data-ecrit=plein] .rig-env__nom-n { font-size: calc(var(--u)*1.34) }
 .rig-env__nom[data-ecrit=plein] .rig-env__nom-i { margin-top: auto }
 .rig-env__nom[data-ecrit=plein] .rig-env__nom-c { display: none }
