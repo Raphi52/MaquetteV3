@@ -3267,6 +3267,18 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         $"texte « {texteTout.Replace("\r\n", "\\r\\n", StringComparison.Ordinal)} »");
 }
 
+// ============================================================ 10. LES MAINS DE JARVITEL SUR LES ECRANS GENERES (Jarvitel.cs, lot 5 du plan-a1f4ec4b)
+// Apres tous les jeux et la section 3d : son mode de paiement L5JV et son lot de comptes annuels au 31/12/2022 ne croisent aucun autre bloc.
+// Le client « sans ecrivain » : le meme serveur, au nom du meme agent, dont les gestes partent a la route de PROC_SANS_ECRIVAIN.
+Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Agent);
+ClientServeur clientSansEcrivain;
+try { clientSansEcrivain = new ClientServeur(new Uri("http://localhost/"), new GestesSansEcrivain(app.GetTestServer().CreateHandler())); }
+finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
+await new BancJarvitelEcrans(Exiger, greffe.Connexion, client, Greffe, Agent, racine,
+                             lecteurs.ParProcedure.ContainsKey,
+                             (code, type) => ecrivains.ParProcedure.TryGetValue(code, out var e) && e.Gestes.Contains(Enum.Parse<TypeGeste>(type)),
+                             clientSansEcrivain).JouerAsync();
+
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
