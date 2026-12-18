@@ -231,14 +231,16 @@ internal static class EscalierCommande
 
     /// <summary>
     /// Ce qui part par mail quand l'agent ne touche a rien (l'ecran : ModeleDeLaLigne et ParMailEnVigueur sans choix) : chaque document
-    /// DELIVRE d'office, au modele du greffe pour sa maquette, sinon a celui d'un autre document de la commande.
+    /// DELIVRE d'office, au modele du greffe pour sa maquette, sinon a celui d'un autre document de la commande. <paramref name="nonInscrit"/> :
+    /// la commande est rattachee a un non-inscrit, ses certificats ont leur maquette propre (comme l'ecran, SurNonInscrit) ; l'automate ne
+    /// rattache qu'a un dossier RCS, Jarvitel aussi a un non-inscrit choisi par l'agent.
     /// </summary>
-    public static IEnumerable<EnvoiDocument> EnvoisParDefaut(IReadOnlyList<string> documents, EnvoisCommandesWebLus envois)
+    public static IEnumerable<EnvoiDocument> EnvoisParDefaut(IReadOnlyList<string> documents, EnvoisCommandesWebLus envois, bool nonInscrit = false)
     {
         foreach (var d in documents)
         {
-            if (Maquette(d) is not { } maquette || !EstDelivre(d)) continue;
-            if ((ModeleDoffice(d, envois) ?? documents.Select(x => ModeleDoffice(x, envois)).FirstOrDefault(t => t is not null)) is { } modele)
+            if (Maquette(d, nonInscrit) is not { } maquette || !EstDelivre(d)) continue;
+            if ((ModeleDoffice(d, envois, nonInscrit) ?? documents.Select(x => ModeleDoffice(x, envois, nonInscrit)).FirstOrDefault(t => t is not null)) is { } modele)
                 yield return new EnvoiDocument(maquette, d, modele);
         }
     }

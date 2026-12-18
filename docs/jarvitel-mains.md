@@ -46,11 +46,67 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 | `contexte` | non | l'agent (compte, nom, service), le greffe, l'écran montré, les onglets ouverts, l'affaire ouverte, la date du jour |
 | `ecrans` | non | les écrans de RIG : code, titre, opérations du menu, métier (RCS, Judiciaire, Endettement, Tous), construit ou à venir. Paramètres : `metier`, `seulementConstruits` |
 | `ouvrir-ecran` | non | ouvre un écran dans l'application de l'agent, par le geste du menu. Paramètre : `code` (donné par `ecrans`). Rien n'est écrit en base |
+| `commandes-web-du-jour` | non | les commandes web à traiter reçues jusqu'au jour dit (combien du jour, combien plus anciennes) et les comptes des autres tuiles. Voir [Commandes web](#commandes-web) |
+| `commandes-web-examiner` | non | une commande : son détail, les dossiers qu'on peut lui rattacher (avec leur clé) et ce qui ferme Valider |
+| `commandes-web-traiter` | oui | traite des commandes comme l'automate : la carte dit « je valide » et « à voir » ; confirmé, Valider est joué au nom de l'agent |
+| `commandes-web-mettre-en-attente` | oui | met une commande à traiter en attente (motif facultatif) |
+| `commandes-web-rejeter` | oui | rejette une commande à traiter ou en attente (motif obligatoire) ; Infogreffe reçoit le même courriel qu'à l'écran |
 
 `ecrans` lit les mêmes sources que `docs/formation/ecrans-par-metier.md` (le menu, le métier de chaque écran, ce qui
 est construit) : le banc vérifie que chaque écran RCS du document est rendu par l'outil.
 
 <!-- Chaque lot du plan ajoute ici la ligne de ses outils, et sa section plus bas si elle a des règles propres. -->
+
+## Commandes web
+
+Code : `Pont/OutilsJarvitelCommandesWeb.cs` (lot 2 du plan). Les outils jouent les routes de l'écran « Commandes web »
+(`PROC_COMMANDES_WEB`), au nom de l'agent, et rien d'autre. Les noms ont des tirets (`commandes-web-du-jour`) : le
+catalogue n'accepte pas les points. Banc : `tests/CommandesWebCheck`, section 12 (`BaseJarvitel.cs`).
+
+**« Traite les commandes web du jour »**, pas à pas :
+
+```
+node Outils/Jarvitel/rig.mjs lire commandes-web-du-jour                        # le stock à traiter, combien du jour
+node Outils/Jarvitel/rig.mjs agir commandes-web-traiter '{"seulementDuJour":true}'   # la carte : je valide / à voir
+node Outils/Jarvitel/rig.mjs lire commandes-web-examiner '{"commande":3195403}'  # une « à voir » : ses propositions
+node Outils/Jarvitel/rig.mjs agir commandes-web-traiter '{"commandes":[3195403],"rattachements":[{"commande":3195403,"dossier":"D3195004"}]}'
+```
+
+- **`commandes-web-du-jour`** — paramètres `date` (AAAA-MM-JJ, défaut aujourd'hui) et `seulementDuJour`. Le stock =
+  les commandes à traiter (état A) du tableau « À traiter », reçues jusqu'à ce jour inclus, la plus ancienne d'abord
+  (au plus les 500 de l'écran ; le résumé le dit au-delà). Chaque commande : `id` (ce que les autres outils
+  attendent : une référence peut porter plusieurs commandes), référence, date, origine, famille, dénomination, SIREN,
+  et ce que le **dernier passage de l'automate** a trouvé (`rapprochement`, `raison` mot pour mot) — « pas encore
+  examinée » quand il n'est jamais passé. Les comptes « Mise en attente », « Validée », « Commandes manuelles ».
+- **`commandes-web-examiner`** — `commande` (l'id), `dossier` facultatif (une clé `D…`/`N…` : Valider s'ouvrirait-il
+  en l'y rattachant ?), `recherche` facultative (les mots du champ du dossier de l'écran). Rend la commande, ses
+  `propositions` (dossiers RCS `D…` et non-inscrits `N…`, le plus vraisemblable d'abord) et `valider` : `seValide`,
+  `manque` (mot pour mot, `Metier/EscalierCommande.cs`), les `marches`, le dossier retenu, les documents, l'envoi.
+- **`commandes-web-traiter`** (écriture) — `commandes` (des id ; absent = tout le stock à traiter jusqu'à aujourd'hui,
+  comme l'automate), `seulementDuJour`, `rattachements` (`[{"commande": id, "dossier": "D…"}]`, tirés d'`examiner` :
+  ils remplacent le rapprochement direct ; une commande nommée là est préparée même absente de `commandes`).
+  - **Préparer** = la préparation de l'automate, la même fonction (`AutomateCommandesWeb.PreparerAsync`, par la route
+    `RoutesTraitementCommandesWeb.Preparer`) : rapprochement direct à un seul dossier, choix par défaut de l'écran,
+    règle qui ferme Valider. Rien n'est écrit, ni au journal ; le réglage allumé/éteint de l'automate n'est pas lu.
+  - **La carte** : le résumé (« Valider 2 commande(s) web au nom de … ; 1 à voir, rien n'y est écrit. ») puis une ligne
+    par commande, d'abord `Je valide <référence> (<dénomination>, commande <id>) sur le dossier <gestion> <nom>[ (choisi)]
+    : <documents> ; envoi <courrier, et mail d'office>.`, ensuite `À voir <référence> (…) : <ce qui manque, mot pour mot>`.
+    Rien à valider : aucune carte, la porte répond `rien-a-ecrire` et le résumé porte les lignes « À voir ».
+  - **Exécuter** (après « Confirmer ») : le geste Valider de l'écran (`RoutesTraitementCommandesWeb.Valider`), une
+    commande après l'autre, au nom de l'agent (son nom en demande, son identifiant RIG v2 sur la commande, le journal
+    à son nom) ; jamais au nom de l'automate. Rend `validees` (message du serveur, `avertissement` quand les documents
+    n'ont pas été édités ou le mail pas demandé), `refusees` (motif du serveur, les suivantes continuent) et `resume`.
+- **`commandes-web-mettre-en-attente`** (écriture) — `commande`, `motif` facultatif (500 caractères au plus). Une
+  commande à traiter seulement ; ni une saisie au guichet ni une commande déjà en attente (refus avant toute carte).
+- **`commandes-web-rejeter`** (écriture) — `commande`, `motif` **obligatoire**. À traiter ou en attente. Le serveur
+  envoie le même courriel à Infogreffe qu'à l'écran (`RejetCommandesWeb.cs`) ; son message dit s'il est parti.
+
+Un refus du serveur sur une mise en attente ou un rejet sort en erreur de l'outil (code 6), avec son message ; rien
+n'est écrit.
+
+**Pour un banc** : `ClientServeur.Actif` se lit une seule fois par processus. Un banc qui l'a déjà lu nul (section 5
+de `CommandesWebCheck`, en démonstration) pose son client par `OutilsJarvitelCommandesWeb.Serveur` ; l'agent et le
+greffe s'ouvrent comme au lancement (`SessionAgent.PreparerAsync(() => client, ["/g<greffe>"], "<greffe>")`).
 
 ## Pour l'équipe : ajouter un outil
 
