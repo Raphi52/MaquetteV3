@@ -246,7 +246,8 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>Une edition en attente vue comme une ligne du tableau : le destinataire et le document que porte la
     /// demande d'edition, ses quatre canaux, l'imprimante qui servira, le lot (file differee) et le modele du courriel
-    /// (Courriel.Nature). Elle se retire si la lecture la dit Supprimable ; sinon NonSupprimable porte le motif du
+    /// (Courriel.Nature), et son identifiant, par lequel son document produit se montre (IdEdition, plan-5f5dda2c lot 5).
+    /// Elle se retire si la lecture la dit Supprimable ; sinon NonSupprimable porte le motif du
     /// serveur (RIG v2, IsEditionSupprimable), a defaut celui de sa phase, a defaut SuppressionNonLue (un serveur qui ne
     /// lit pas encore ce verdict).</summary>
     private static LigneEdition LigneDeLaFile(EditionAttenteLue e)
@@ -257,7 +258,7 @@ public sealed partial class SessionPlanTravail
                                  e.CoffreFort.Nature, e.CoffreFort.Cible, e.TribunalDigital.Nature, e.TribunalDigital.Cible, "",
                                  e.Courriel.Cible, false, "", e.Courriel.Nature),
                NonSupprimable: e.Supprimable ? null : e.MotifNonSupprimable ?? MotifPhase(e) ?? SuppressionNonLue,
-               ModeEnvoi: e.Impression.ModeEnvoi);
+               ModeEnvoi: e.Impression.ModeEnvoi, IdEdition: e.Id);
 
     /// <summary>Le motif d'une edition dont le serveur ne dit pas si elle se retire (EditionAttenteLue.Supprimable faux, sans motif :
     /// un serveur d'avant le lot 2 du plan-b3b4f134) : elle ne se retire pas d'ici, faute du verdict de RIG v2.</summary>
@@ -746,7 +747,8 @@ public sealed partial class SessionPlanTravail
         {
             Destinataire = dest.Nom, NomDocument = nomDocument, Detail = dest.Detail, Agrafage = false, EnvoiParMail = false,
             TribunalDigital = false, CoffreFort = document is null && modele.CoffreFort && dest.Detail.CoffreFort.Trim().Length > 0,
-            Nouvelle = true, Retiree = false, NonSupprimable = null,
+            // Une edition a creer : rien en base encore, donc aucun document (le modele garde le sien).
+            Nouvelle = true, Retiree = false, NonSupprimable = null, IdEdition = null,
         };
         PoserLignes([.. Editions, nouvelle]);
     }

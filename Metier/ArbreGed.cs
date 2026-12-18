@@ -81,6 +81,9 @@ public sealed record NoeudGed(string Libelle, string Icone, string Date, int Pag
 /// <paramref name="NonSupprimable"/> dit pourquoi RIG v2 refuse de la supprimer (null : elle se retire).
 /// <paramref name="ModeEnvoi"/> : le mode d'envoi postal de l'impression, « simple », « lr » ou « lrar » (plan-b3a40c25 ;
 /// RIG v2, le masque DMNED_MODE_ENVOI, DemandeEditionPourServices.cs:89-100), envoye a l'ecran sous le nom modeEnvoi.
+/// <paramref name="IdEdition"/> : la demande d'edition de la base que la ligne montre (DMNED_ID_DMNED, lue dans la file :
+/// EditionAttenteLue.Id), par laquelle son document produit se lit (EcranGenere.ApercuEdition) ; null sur la demonstration et
+/// pour une ligne ajoutee, qui n'existe pas encore en base (plan-5f5dda2c, lot 5).
 /// </summary>
 public sealed record LigneEdition(string Destinataire, string NomDocument,
                                   bool Agrafage, bool CoffreFort, bool TribunalDigital,
@@ -90,7 +93,7 @@ public sealed record LigneEdition(string Destinataire, string NomDocument,
                                   string FileDifferee, bool ImpressionSupplementaire,
                                   int Niveau, bool EstGroupe, DetailEdition? Detail,
                                   bool Nouvelle = false, bool Retiree = false, string? NonSupprimable = null,
-                                  string ModeEnvoi = "simple");
+                                  string ModeEnvoi = "simple", int? IdEdition = null);
 
 /// <summary>
 /// Un destinataire qu'« Ajouter un destinataire » propose (OPE_ChoixDestinataire de RIG v2 : les

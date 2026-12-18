@@ -2,7 +2,8 @@
 // jour ») : a gauche les enveloppes a traiter, en escalier par envoi (LRAR, LR, Simple, Courriel) ; au centre l'ouverte, ses documents
 // en arc au-dessus ; a droite la pile des cachetees. Un clic sur « Cacheter » (ou Entree) cachette l'ouverte et ouvre la suivante ;
 // Ctrl+Z rouvre la derniere. Une enveloppe glissee de gauche sur la pile se cachette sans s'ouvrir ; tiree de la pile vers la gauche,
-// elle se rouvre. Un clic sur un document l'ouvre en page entiere ; fleches et molette passent au voisin, Echap le repose.
+// elle se rouvre. Un clic sur un document l'ouvre en page entiere, avec le vrai document produit quand la base en a un (Apercu.tsx) ;
+// fleches et molette passent au voisin, Echap le repose.
 // React pose les textes, les boutons et l'etat ; scene.ts dessine, pose chaque texte sur son objet, et ne se charge qu'ici (import()).
 // Sans WebGL, les memes listes et boutons se montrent a plat (data-plat), et un clic cachette.
 //
@@ -21,6 +22,7 @@ import {
   type DocumentPlie, type Enveloppe, type Rangee, type Releve,
 } from './modele'
 import type { SceneEnveloppes, VueScene } from './scene'
+import { Apercu } from './Apercu'
 import styles from './Enveloppes.css?inline'
 
 const sansWebGL = () => typeof WebGL2RenderingContext === 'undefined'
@@ -60,8 +62,9 @@ const nommer = (e: Enveloppe) => e.nom.trim() || 'Sans destinataire'
 const pareil = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 /** Les lignes de l'adresse, sans celles qui redisent le nom (la designation, ou un « a l'attention de » identique). */
 const lignes = (e: Enveloppe) => e.adresse.filter((l) => !pareil(l, e.nom))
-/** Le document produit d'une ligne, quand le C# en donne l'identifiant (EcranGenere.OuvrirEdition) ; sinon null. */
-const produit = (e: LigneEdition) => 'idEdition' in e && typeof e.idEdition === 'number' ? e.idEdition : null
+/** La demande d'edition de la base qui porte le document produit de la ligne (EcranGenere.ApercuEdition, .OuvrirEdition) ; null sur la
+ *  demonstration et pour une ligne ajoutee. */
+const produit = (e: LigneEdition) => e.idEdition ?? null
 /** « Impression ×1 · LRAR · Coffre-fort » : ce que le pied d'une feuille dit de son envoi. */
 function envoi(e: LigneEdition): string {
   const canaux = CANAUX.filter((c) => etatCanal(e, c.code).coche)
@@ -367,6 +370,8 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
       {plat && choisie && lu && (
         <Lecture enveloppe={choisie} pli={lu} aussi={pleines.filter((e) => e !== choisie && e.documents.some((d) => d.edition.nomDocument === lu.edition.nomDocument))} choisir={choisir} />
       )}
+      {/* Le vrai document, sur la page entiere (ou sous la lecture, a plat) ; son motif quand il n'y en a pas. */}
+      {choisie && lu && <Apercu key={cleFeuille(choisie, lu)} edition={lu.edition} titre={lu.titre} />}
 
       <div className="rig-env__bas">
         {choisie && lu && (
@@ -520,7 +525,7 @@ function Lecture({ enveloppe, pli: d, aussi, choisir }: { enveloppe: Enveloppe, 
           {aussi.map((x) => <button key={x.cle} type="button" className="rig-env__lien" onClick={() => choisir(x.cle)}>{nommer(x)}</button>)}
         </div>
       )}
-      <p className="rig-env__note">Page schématique : son en-tête et son envoi sont ceux de l'édition, pas le texte du courrier.</p>
+      {produit(e) === null && <p className="rig-env__note">Page schématique : son en-tête et son envoi sont ceux de l'édition, pas le texte du courrier.</p>}
     </aside>
   )
 }

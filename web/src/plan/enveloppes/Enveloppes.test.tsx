@@ -290,13 +290,17 @@ describe('Le mode « Enveloppes »', () => {
     expect([ailleurs.mock.calls.length, enveloppe(), container.querySelector('.rig-env__lecture')]).toEqual([0, 'Me SERRANO Philippe', null])
   })
 
-  it('« Ouvrir » montre le document produit quand la ligne en a un', async () => {
-    const pont = installerFauxPont({ 'EcranGenere.OuvrirEdition': () => ({ mode: 'word', message: 'Word ouvre le document.', document: null }) })
-    rendre({ editions: [editions[0]!, Object.assign(ligne(SERRANO, RCS, { modeEnvoi: 'lrar' }), { idEdition: 77 })] })
+  it('« Ouvrir » montre le document produit quand la ligne en a un ; lu, il se montre aussi dans la page', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.ApercuEdition': () => ({ type: '', pages: [], motif: 'Le document n’est pas encore produit.' }),
+      'EcranGenere.OuvrirEdition': () => ({ mode: 'word', message: 'Word ouvre le document.', document: null }),
+    })
+    rendre({ editions: [editions[0]!, ligne(SERRANO, RCS, { modeEnvoi: 'lrar', idEdition: 77 })] })
     fireEvent.click(bouton('Publicite RCS (ouverture)'))
+    await waitFor(() => expect(screen.getByText('Le document n’est pas encore produit.')).toBeTruthy())
     fireEvent.click(bouton('Ouvrir'))
     await waitFor(() => expect(screen.getByText('Word ouvre le document.')).toBeTruthy())
-    expect(pont.appels.mock.calls).toEqual([['EcranGenere.OuvrirEdition', 77]])
+    expect(pont.appels.mock.calls).toEqual([['EcranGenere.ApercuEdition', 77], ['EcranGenere.OuvrirEdition', 77]])
   })
 
   it("elles ne partent que sur un envoi réussi : ni un refus, ni la démonstration", () => {
