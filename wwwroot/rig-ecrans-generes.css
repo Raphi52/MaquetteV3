@@ -311,6 +311,19 @@
 .rig-eg-saisir .rig-bascule:not(.rig-bascule--actif) .rig-bascule__temoin::after { background: var(--rig-rail-texte-3); }
 .rig-eg-saisir .rig-bouton { border-color: color-mix(in srgb, var(--rig-rail-melange) 30%, transparent); background: transparent; color: var(--rig-rail-texte-2); }
 .rig-eg-saisir .rig-bouton:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-rail-melange) 10%, transparent); color: var(--rig-rail-texte); }
+/* « Filtrer… » et « Tout / Aucun » d'une liste a choix multiples (rig-listes.css, couleurs de page claire) : sur la tuile sombre, le
+   texte tape etait bleu nuit sur bleu nuit (captures du lot 10 du plan-d19f5870 : inscriptions de Requisitions, types de classement
+   admis d'Audiences). */
+.rig-eg-saisir .rig-choix-multiples__filtre {
+  color: var(--rig-rail-texte); border-bottom-color: color-mix(in srgb, var(--rig-rail-melange) 38%, transparent);
+}
+.rig-eg-saisir .rig-choix-multiples__filtre::placeholder { color: var(--rig-rail-texte-3); }
+.rig-eg-saisir .rig-choix-multiples__filtre:hover { border-color: var(--rig-rail-texte-3); }
+.rig-eg-saisir .rig-choix-multiples__filtre:focus { border-color: var(--rig-or-clair); box-shadow: inset 0 -1px 0 var(--rig-or-clair); }
+.rig-eg-saisir .rig-choix-multiples__tout { color: var(--rig-rail-texte-2); }
+.rig-eg-saisir .rig-choix-multiples__tout:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rig-rail-melange) 10%, transparent); color: var(--rig-rail-texte);
+}
 .rig-eg-saisir .rig-saisie-champ--refuse .rig-saisie-champ__saisie { border-color: var(--rig-alerte); }
 .rig-eg-saisir .rig-saisie-champ__refus {
   grid-column: 1 / -1; padding-left: 7px;

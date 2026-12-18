@@ -228,4 +228,15 @@ describe('EcranGestionAudiences', () => {
     expect(screen.getByRole('alert').textContent).toContain('Le serveur ne répond pas.')
     expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimee')
   })
+
+  it('un type de classement vide laisse sa cellule vide : aucune puce sans texte (RIG_DEV, lot 10 du plan-d19f5870)', async () => {
+    const { container } = await ouvrir({ ...exemple, lignes: exemple.lignes.map((x, i) => (i === 1 ? { ...x, typeClassement: '' } : x)) })
+    const classementDe = (heure: string) => {
+      const tr = rangees(container).find((r) => r.textContent!.includes(heure))!
+      return tr.cells[tr.cells.length - 1]!
+    }
+    expect(classementDe('09h00').querySelector('.rig-lm-etat')!.textContent).toBe('Renvoi')
+    expect(classementDe('10h30').querySelector('.rig-lm-etat')).toBeNull()
+    expect(classementDe('10h30').textContent).toBe('')
+  })
 })

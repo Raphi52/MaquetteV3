@@ -290,7 +290,8 @@ export function EcranAudiences() {
           <table className="rig-table rig-lm-table">
             <colgroup>
               <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col style={{ width: '15%' }} /><col style={{ width: '13%' }} /><col />
-              <col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '11%' }} />
+              {/* Chambre : « Audience de mise en etat » de RIG_DEV tient entiere, panneau de saisie ouvert (11 % la coupait, lot 10). */}
+              <col style={{ width: '20%' }} /><col style={{ width: '9%' }} /><col style={{ width: '8%' }} />
             </colgroup>
             <thead>
               <tr>
