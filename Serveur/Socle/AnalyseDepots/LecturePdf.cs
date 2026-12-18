@@ -119,6 +119,14 @@ public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
 
     private static readonly HashSet<string> FichiersSysteme = new(StringComparer.OrdinalIgnoreCase) { "Thumbs.db", "desktop.ini", ".DS_Store" };
 
+    /// <summary>Les pieces du dossier d'un flux, sous-dossiers compris, sans les fichiers systeme, dans l'ordre de leur nom. La meme liste
+    /// sert l'empreinte des pieces d'une analyse (StockageAnalyses.EtatDesPieces) : un Thumbs.db pose par l'explorateur ne la perime pas.
+    /// Leve les erreurs d'entree-sortie du dossier.</summary>
+    internal static List<string> PiecesDuDossier(string dossier)
+        => [.. Directory.EnumerateFiles(dossier, "*", SearchOption.AllDirectories)
+                        .Where(f => !FichiersSysteme.Contains(Path.GetFileName(f)) && !Path.GetFileName(f).StartsWith("~$", StringComparison.Ordinal))
+                        .Order(StringComparer.OrdinalIgnoreCase)];
+
     public async Task<PiecesDuFlux> LireAsync(int idFlux, CancellationToken ct)
     {
         if (dossierGreffe is null) return PiecesDuFlux.Introuvable("", $"racine des pièces {options.OrigineRacine}");
@@ -131,9 +139,7 @@ public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
                 return PiecesDuFlux.Introuvable(dossier, Directory.Exists(dossierGreffe)
                     ? "dossier absent"
                     : $"dossier du greffe absent ou partage injoignable ({dossierGreffe}, racine : {options.OrigineRacine})");
-            fichiers = [.. Directory.EnumerateFiles(dossier, "*", SearchOption.AllDirectories)
-                                    .Where(f => !FichiersSysteme.Contains(Path.GetFileName(f)) && !Path.GetFileName(f).StartsWith("~$", StringComparison.Ordinal))
-                                    .Order(StringComparer.OrdinalIgnoreCase)];
+            fichiers = PiecesDuDossier(dossier);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
         {
