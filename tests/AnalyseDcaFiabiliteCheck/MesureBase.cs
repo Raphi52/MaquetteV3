@@ -14,15 +14,22 @@ namespace AnalyseDcaFiabiliteCheck;
 ///   - Les DECISIONS et l'IA de RIG v2 : la base source (RIG_DEV sur SQL-DEV\DEV par defaut ; une base V3, qui lit les memes tables par son
 ///     schema v2, convient aussi) -- les demandes DCADEMAT de la periode a l'etat V, N ou O, leur ligne DEMAT_DCA (DMTDCA_JSON_IA) et les
 ///     motifs de leurs evenements attendus (EVENEMENT_ATTENDU -> MOTIF_EVENEMENT, ecrits par ReclamationRefusV2.EcrireAsync).
-///   - Le MOTEUR V3 : il lit le dossier dans une base V3 (rec.* et v2.*, DossierDca.LireAsync) -- la copie de dev de RIG_DEV
-///     (%LOCALAPPDATA%\RigV3\donnees-dev.json) par defaut -- et les pieces sur le partage (LecturePdf). Sans lecture IA : la porte reste
-///     fermee, aucune piece ne part nulle part ; l'etage 2 est « non juge ». Les avis des greffiers sont dans la meme base V3 (soc.*).
+///   - Le MOTEUR V3 : il lit le dossier (DossierDca.LireAsync) dans la base V3 de la copie de dev de RIG_DEV
+///     (%LOCALAPPDATA%\RigV3\donnees-dev.json, rec.* et v2.*) quand elle a le flux, sinon -- la copie est REDUITE : 492 flux -- dans la base
+///     source elle-meme (RIG_DEV, tables dbo.* : reglage SchemaDca.RigV2, lot 8) ; « --dossiers v3 » ou « --dossiers source » impose l'une
+///     des deux. Il tourne sur les depots dont les pieces sont joignables, ceux qu'a juges RIG v2 et ceux de la copie V3 (etage 1 seul sans
+///     pieces). Les pieces sont lues sur le partage (LecturePdf, pages scannees comprises : OcrPages, lot 7) ; les noms declares sont ceux
+///     du dossier deja lu (FluxDca.Fichiers). Sans lecture IA : la porte reste fermee, aucune piece ne part nulle part ; l'etage 2 est
+///     « non juge ». Les avis des greffiers sont dans la base V3 (soc.*).
 ///   - AUCUNE BASE DE GREFFE EN PRODUCTION : seuls RIG_DEV / RIG_RECETTE sur SQL-DEV\DEV et le serveur SQL local des bancs sont acceptes.
 /// </summary>
 internal static class MesureBase
 {
+    /// <summary>Ou le moteur lit les dossiers : la copie V3 quand elle a le flux, sinon la base source (auto) ; ou l'une des deux seulement.</summary>
+    public enum SourceDossiers { Auto, V3, Source }
+
     public sealed record Options(string Serveur, string Base, string? BaseV3, string? Pieces, DateTime Du, DateTime Au, int? MaxV3, bool SansV3,
-                                 int Paralleles);
+                                 int Paralleles, SourceDossiers Dossiers = SourceDossiers.Auto);
 
     /// <summary>Les bases de dev ou la mesure a le droit de lire (memoire d'equipe, acces SQL des agents ; regles du plan-d1e0a60a).</summary>
     private static readonly (string Serveur, string? Base)[] Autorisees =
@@ -109,9 +116,11 @@ internal static class MesureBase
         // 3. La base V3 : le moteur, et les avis des greffiers.
         var remarques = new List<string>();
         var baseV3 = o.SansV3 ? null : o.BaseV3 ?? BaseV3DeDev()?.Base;
+        var copieV3 = baseV3 is null ? null : $"127.0.0.1,14330 / {baseV3}{(o.BaseV3 is null && BaseV3DeDev() is { } dev ? $" ({dev.Description})" : "")}";
         var descriptionV3 = o.SansV3 ? "non jouée (option --sans-v3)"
-                          : baseV3 is null ? "aucune base V3 (ni --base-v3, ni copie de dev préparée) : moteur V3 non mesuré"
-                          : $"127.0.0.1,14330 / {baseV3}{(o.BaseV3 is null && BaseV3DeDev() is { } dev ? $" ({dev.Description})" : "")}";
+                          : o.Dossiers == SourceDossiers.V3 ? copieV3 ?? "aucune base V3 (ni --base-v3, ni copie de dev préparée) : moteur V3 non mesuré"
+                          : o.Dossiers == SourceDossiers.Source || copieV3 is null ? $"{o.Serveur} / {o.Base} (tables {schema}.*, lecture seule)"
+                          : $"{copieV3} quand elle a le flux, sinon {o.Serveur} / {o.Base} (tables {schema}.*, lecture seule)";
         var avis = new Dictionary<int, List<AvisGreffier>>();
         var presentsV3 = new HashSet<int>();
         string? v3 = null;
@@ -125,7 +134,9 @@ internal static class MesureBase
                 while (await r.ReadAsync(ct)) presentsV3.Add(r.GetInt32(0));
             var communs = depots.Count(d => presentsV3.Contains(d.Flux));
             if (communs < depots.Count)
-                remarques.Add($"La base V3 lue ne connaît que {Nombre(communs)} des {Nombre(depots.Count)} dépôts tranchés de la période ({Nombre(presentsV3.Count)} flux DEMAT_DCA en tout) : le moteur V3 n'est mesuré que sur ceux-là.");
+                remarques.Add($"La copie V3 lue ne connaît que {Nombre(communs)} des {Nombre(depots.Count)} dépôts tranchés de la période ({Nombre(presentsV3.Count)} flux DEMAT_DCA en tout)"
+                              + (o.Dossiers == SourceDossiers.V3 ? " : le moteur V3 n'est mesuré que sur ceux-là (option --dossiers v3)."
+                                                                 : $" : le moteur lit les autres dossiers dans {o.Serveur} / {o.Base} (tables {schema}.*, lecture seule)."));
             if (await LectureV2.ValeurAsync(c3, "SELECT CASE WHEN OBJECT_ID(N'soc.AvisAnalyseDepot') IS NOT NULL THEN 1 ELSE 0 END", ct) is 1)
             {
                 await using var r = await LectureV2.LireAsync(c3, """
@@ -169,46 +180,58 @@ internal static class MesureBase
             }
         }
 
-        // 5. Le moteur V3, depot par depot : ceux qu'a juges RIG v2 d'abord, puis ceux dont les pieces sont joignables, puis les plus recents.
+        // 5. Le moteur V3, depot par depot, sur son perimetre : pieces joignables, juges par RIG v2, presents dans la copie V3. Ceux qu'a
+        //    juges RIG v2 d'abord (le tableau commun), puis ceux dont les pieces sont joignables, puis les plus recents.
         var analyses = new ConcurrentDictionary<int, (Analyse? Analyse, string? Absente)>();
-        if (v3 is not null)
+        var schemaSource = schema == "dbo" ? SchemaDca.RigV2 : SchemaDca.V3;
+        bool DansV3(int flux) => v3 is not null && o.Dossiers != SourceDossiers.Source && presentsV3.Contains(flux);
+        bool Lisible(int flux) => DansV3(flux) || o.Dossiers != SourceDossiers.V3;
+        var luesV3 = 0;
+        var luesSource = 0;
+        if (!o.SansV3)
         {
-            foreach (var d in depots.Where(d => !presentsV3.Contains(d.Flux))) analyses[d.Flux] = (null, "absent de la base V3");
-            var ordre = depots.Where(d => presentsV3.Contains(d.Flux))
-                              .OrderByDescending(d => d.JsonIa is not null).ThenByDescending(d => joignables.Contains(d.Flux)).ThenByDescending(d => d.Flux)
-                              .Select(d => d.Flux).Take(o.MaxV3 ?? int.MaxValue).ToList();
+            var perimetre = depots.Where(d => joignables.Contains(d.Flux) || d.JsonIa is not null || presentsV3.Contains(d.Flux)).ToList();
+            foreach (var d in perimetre.Where(d => !Lisible(d.Flux))) analyses[d.Flux] = (null, "absent de la base V3 (option --dossiers v3)");
+            var jouables = perimetre.Where(d => Lisible(d.Flux)).ToList();
+            var ordre = jouables.OrderByDescending(d => d.JsonIa is not null).ThenByDescending(d => joignables.Contains(d.Flux)).ThenByDescending(d => d.Flux)
+                                .Select(d => d.Flux).Take(o.MaxV3 ?? int.MaxValue).ToList();
             var options = new OptionsPieces { Racine = o.Pieces is null ? null : Path.GetDirectoryName(o.Pieces), OrigineRacine = "option --pieces du banc" };
             var faits = 0;
             var debut = DateTime.Now;
             await Parallel.ForEachAsync(ordre, new ParallelOptions { MaxDegreeOfParallelism = o.Paralleles, CancellationToken = ct }, async (flux, c) =>
             {
+                var dansV3 = DansV3(flux);
                 try
                 {
-                    await using var c3 = new SqlConnection(v3);
-                    await c3.OpenAsync(c);
-                    var dossier = await DossierDca.LireAsync(c3, flux, c);
-                    if (dossier is null) analyses[flux] = (null, "absent de la base V3");
+                    await using var cn3 = new SqlConnection(dansV3 ? v3 : source);
+                    await cn3.OpenAsync(c);
+                    var dossier = await DossierDca.LireAsync(cn3, flux, c, dansV3 ? SchemaDca.V3 : schemaSource);
+                    if (dossier is null) analyses[flux] = (null, dansV3 ? "absent de la base V3" : "absent de la base source");
                     else
                     {
+                        if (dansV3) Interlocked.Increment(ref luesV3); else Interlocked.Increment(ref luesSource);
                         // Les pieces : seulement si le dossier du flux existe (sinon « etage 1 seul », sans appel au partage).
                         ILecteurPieces? lecteur = o.Pieces is not null && joignables.Contains(flux)
-                            ? new LecturePdf(o.Pieces, options, (id, k) => LecturePdf.FichiersDeclaresAsync(c3, id, k))
+                            ? new LecturePdf(o.Pieces, options, (_, _) => Task.FromResult(dossier.Flux.Fichiers))
                             : new PiecesAbsentes(o.Pieces);
                         analyses[flux] = (await new MoteurAnalyse(lecteur, null, QuestionsDca.Controles).AnalyserAsync(dossier, c), null);
                     }
                 }
-                catch (SqlException ex) { analyses[flux] = (null, $"lecture de la base V3 en erreur : {Texte.Court(ex.Message, 120)}"); }
+                catch (SqlException ex) { analyses[flux] = (null, $"lecture de la base {(dansV3 ? "V3" : "source")} en erreur : {Texte.Court(ex.Message, 120)}"); }
                 var n = Interlocked.Increment(ref faits);
-                if (n % 250 == 0 || n == ordre.Count) Console.WriteLine($"  moteur V3 : {n}/{ordre.Count} dépôts ({(DateTime.Now - debut).TotalSeconds:0} s)");
+                if (n % 25 == 0 || n == ordre.Count) Console.WriteLine($"  moteur V3 : {n}/{ordre.Count} dépôts ({(DateTime.Now - debut).TotalSeconds:0} s)");
             });
-            if (o.MaxV3 is { } max && max < depots.Count(d => presentsV3.Contains(d.Flux)))
+            remarques.Add($"Périmètre du moteur V3 : les dépôts dont les pièces sont joignables, ceux qu'a jugés l'IA de RIG v2 et ceux de la copie V3 — {Nombre(perimetre.Count)} dépôts ; "
+                          + $"dossiers lus dans la copie V3 : {Nombre(luesV3)}, dans {o.Serveur} / {o.Base} (tables {schema}.*) : {Nombre(luesSource)}.");
+            if (o.MaxV3 is { } max && max < jouables.Count)
                 remarques.Add($"Moteur V3 joué sur {ordre.Count} dépôts seulement (option --max-v3) : ceux qu'a jugés RIG v2 d'abord, puis ceux dont les pièces sont joignables, puis les plus récents.");
         }
 
         var mesures = depots.Select(d =>
         {
             var decision = new DecisionGreffier(d.Flux, d.Etat, motifs.GetValueOrDefault(d.Demande) ?? [], avis.GetValueOrDefault(d.Flux) ?? []);
-            var (analyse, absente) = analyses.TryGetValue(d.Flux, out var a) ? a : (null, v3 is null ? "moteur V3 non joué" : "hors du plafond --max-v3");
+            var (analyse, absente) = analyses.TryGetValue(d.Flux, out var a) ? a
+                                   : (null, o.SansV3 ? "moteur V3 non joué (option --sans-v3)" : o.MaxV3 is null ? "hors du périmètre du moteur V3" : "hors du périmètre ou du plafond --max-v3");
             return new DossierMesure(decision, AnalyseV2.Lire(d.JsonIa, table), analyse, absente);
         }).ToList();
 

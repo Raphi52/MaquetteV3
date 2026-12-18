@@ -30,8 +30,12 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
 {
     /// <summary>La version des regles. A CHANGER a chaque changement d'une regle, d'un id ou d'un catalogue : chaque analyse la garde, et le
     /// banc de fiabilite (lot 6) ne compare que des analyses d'une meme version. dca-1.1.0 (lot 7) : les pages scannees sont lues par
-    /// reconnaissance de texte (OcrPages.cs) et « bilan_lisible » ne juge que les pieces des comptes.</summary>
-    public const string Version = "dca-1.1.0";
+    /// reconnaissance de texte (OcrPages.cs) et « bilan_lisible » ne juge que les pieces des comptes. dca-1.2.0 (lot 8) : les blocages a
+    /// tort mesures sur 167 depots de RIG_DEV sont corriges dans ReglesDca.cs -- niveau de confidentialite en mode expert de l'INPI,
+    /// « annule et remplace » d'un exercice deja depose, date statutaire changee apres la cloture, ancienne denomination, abreviations et
+    /// sigle, nom inconnu a SIREN identique (« Je ne sais pas »), debut d'exercice declare qui contredit le registre (« Je ne sais pas ») --,
+    /// et un depot fait apres l'arrivee du flux ne compte plus comme depot anterieur (DossierDca).</summary>
+    public const string Version = "dca-1.2.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";

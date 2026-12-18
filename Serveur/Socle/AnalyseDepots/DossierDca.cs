@@ -21,7 +21,9 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///   - les dirigeants : les jointures de LectureExtraitKbis.RequeteDirigeants (dirigeants non supprimes, dans l'ordre de RIG v2) ;
 ///   - les exercices : ceux du geste (EcrivainComptesAnnuels.cs « Les exercices du dossier ») et le dernier depot DCA / DCACO de chacun
 ///     (EcrivainComptesAnnuels.DernierDepotAsync), HORS le depot fait par ce flux lui-meme (DPTRC_ID_DMTDCA) : un flux deja valide ne se
-///     compte pas comme un depot anterieur de son propre exercice.
+///     compte pas comme un depot anterieur de son propre exercice ; et HORS les depots dates APRES l'arrivee du flux (DMTDCA_DATE_CREATION,
+///     lot 8) : un depot posterieur n'en fait pas un doublon -- c'est l'autre qui le serait. Mesure : flux 89201 de RIG_DEV, bloque a tort
+///     en dca-1.1.0 par un depot du 03/12/2026 que seule la copie V3 de dev porte, un mois apres l'arrivee du flux.
 /// Toutes passent par LectureV2 (ExigerLecture refuse tout ordre qui ecrit) ; <see cref="Requetes"/> les expose au banc, qui le verifie.
 ///
 /// Le meme enregistrement se lit d'un JSON (dossiers d'essai du banc tests/AnalyseDcaCheck/Dossiers) : proprietes init, sans constructeur.
@@ -74,7 +76,7 @@ public sealed record DossierDca
                {LecteurKbisInterne.Designation} AS NomEntreprise, e.CodeNaf AS NafEntreprise,
                COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.R_FORMEJURID_LIBELLE_ECRAN AS Forme,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
-               pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
+               pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
@@ -111,23 +113,55 @@ public sealed record DossierDca
                      JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
                      JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = a.Id AND ev.EVNRC_CODE_EVENEMENT_RCS IN ('DCA', 'DCACO')
                      WHERE p.DPTRC_ID_EXRCC = e.EXRCC_ID_EXRCC AND ISNULL(p.DPTRC_ID_DMTDCA, 0) <> @flux
+                       AND (@arrivee IS NULL OR p.DPTRC_DATE <= @arrivee)
                      ORDER BY p.DPTRC_DATE DESC, p.DPTRC_ID_DPTRC DESC) AS dp
         WHERE e.EXRCC_ID_DSRCS = @dossier
         ORDER BY e.EXRCC_DATE_CLOTURE, e.EXRCC_ID_EXRCC
         """;
 
-    /// <summary>Toutes les requetes de la lecture, telles qu'elles partent : le banc verifie que chacune est une lecture pure.</summary>
-    public static IReadOnlyList<string> Requetes { get; } =
-        [RequeteFlux, .. new[] { ParId, ParNumero, ParSiren }.Select(c => RequeteDossier.Replace("/*critere*/", c)), RequeteDirigeants, RequeteExercices];
+    /// <summary>Les trois tables V3 que lit la requete du dossier et des exercices, et ce qu'elles sont dans une base RIG v2 : leur table
+    /// d'origine sous les noms de colonnes que leur donne la recopie (Serveur/Recopie/FichesV3.cs : fiches DOSSIER_RCS et ENTREPRISE de
+    /// REC-012, ACTION_RCS de REC-015), seulement les colonnes lues ici.</summary>
+    private static readonly (string V3, string RigV2)[] TablesV3 =
+    [
+        ("rec.DossierRcs AS s", "(SELECT DSSRC_ID_DSRCS AS Id, DSSRC_ID_RPRTR AS IdEntreprise, DSSRC_TYPE_RCS AS TypeRcs, DSSRC_NUM_GESTION AS NumeroGestion, " +
+                                "DSSRC_SIREN AS Siren, DSSRC_DATE_IMMAT AS DateImmatriculation, DSSRC_DATE_RADIATION AS DateRadiation FROM dbo.DOSSIER_RCS) AS s"),
+        ("rec.Entreprise AS e", "(SELECT ENTRP_ID_RPRTR AS Id, ENTRP_DESIGNATION AS Denomination, ENTRP_PATRONYME AS Patronyme, ENTRP_PRENOM AS Prenom, " +
+                                "ENTRP_CODE_NAF AS CodeNaf, ENTRP_FORME_JURIDIQUE_UTI AS FormeJuridique FROM dbo.ENTREPRISE) AS e"),
+        ("rec.ActionRegistre AS a", "(SELECT ACTRC_ID_ACTRC AS Id, ACTRC_ID_DPTRC AS IdDepot FROM dbo.ACTION_RCS) AS a"),
+    ];
 
     /// <summary>
-    /// Le flux <paramref name="idFlux"/> de la base du greffe <paramref name="baseGreffe"/> (base V3 : rec.* et les tables v2.*). Null si
-    /// aucune ligne v2.DEMAT_DCA ne porte cet identifiant (cadrage : « flux introuvable »). Une erreur SQL remonte telle quelle : le moteur
-    /// la rend en « analyse impossible : raison ».
+    /// La requete <paramref name="requete"/> (ecrite pour une base V3) telle qu'elle part dans le schema <paramref name="schema"/> : pour
+    /// une base RIG v2, les tables v2.* sont les dbo.* de meme nom et les tables V3 leurs tables d'origine (<see cref="TablesV3"/>). Leve si
+    /// une table V3 reste sans equivalent : une requete ajoutee ici sans sa table d'origine ne part pas dans RIG v2 a moitie traduite.
     /// </summary>
-    public static async Task<DossierDca?> LireAsync(SqlConnection baseGreffe, int idFlux, CancellationToken ct)
+    internal static string Sql(string requete, SchemaDca schema)
     {
-        if ((await Rangee.ToutesAsync(baseGreffe, RequeteFlux, ct, new SqlParameter("@flux", idFlux))).FirstOrDefault() is not { } f) return null;
+        if (schema == SchemaDca.V3) return requete;
+        var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal)).Replace("v2.", "dbo.", StringComparison.Ordinal);
+        return s.Contains("rec.", StringComparison.Ordinal)
+            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3) :\n{s}")
+            : s;
+    }
+
+    private static IEnumerable<string> RequetesV3 =>
+        [RequeteFlux, .. new[] { ParId, ParNumero, ParSiren }.Select(c => RequeteDossier.Replace("/*critere*/", c)), RequeteDirigeants, RequeteExercices];
+
+    /// <summary>Toutes les requetes de la lecture, telles qu'elles partent dans les deux schemas : le banc verifie que chacune est une
+    /// lecture pure.</summary>
+    public static IReadOnlyList<string> Requetes { get; } = [.. RequetesV3, .. RequetesV3.Select(q => Sql(q, SchemaDca.RigV2))];
+
+    /// <summary>
+    /// Le flux <paramref name="idFlux"/> de la base du greffe <paramref name="baseGreffe"/> -- une base V3 (rec.* et les tables v2.*), ou,
+    /// avec <paramref name="schema"/> = <see cref="SchemaDca.RigV2"/>, une base RIG v2 (tables dbo.*). Null si aucune ligne DEMAT_DCA ne
+    /// porte cet identifiant (cadrage : « flux introuvable »). Une erreur SQL remonte telle quelle : le moteur la rend en « analyse
+    /// impossible : raison ».
+    /// </summary>
+    public static async Task<DossierDca?> LireAsync(SqlConnection baseGreffe, int idFlux, CancellationToken ct, SchemaDca schema = SchemaDca.V3)
+    {
+        Task<List<Rangee>> Lire(string requete, params SqlParameter[] p) => Rangee.ToutesAsync(baseGreffe, Sql(requete, schema), ct, p);
+        if ((await Lire(RequeteFlux, new SqlParameter("@flux", idFlux))).FirstOrDefault() is not { } f) return null;
         var flux = FluxDca.De(f);
         var demande = f.N("DMND_ID_DMND") is { } idDemande
             ? new DemandeDca { Id = idDemande, CodeProcessus = f.T("DMND_CODE_PROSS"), Etat = f.T("DMND_ETAT_DEMANDE"), IdDossier = f.N("DMND_ID_DSRCS"), Nom = f.T("DMND_NOM") }
@@ -138,7 +172,7 @@ public sealed record DossierDca
         foreach (var (critere, cle) in new (string, object?)[] { (ParId, demande?.IdDossier), (ParNumero, Vide(flux.NumeroGestion)), (ParSiren, Vide(flux.Siren)) })
         {
             if (cle is null) continue;
-            d = (await Rangee.ToutesAsync(baseGreffe, RequeteDossier.Replace("/*critere*/", critere), ct, new SqlParameter("@cle", cle))).FirstOrDefault();
+            d = (await Lire(RequeteDossier.Replace("/*critere*/", critere), new SqlParameter("@cle", cle))).FirstOrDefault();
             if (d is not null) break;
         }
         var dossier = d is null ? null : DossierRcsDca.De(d);
@@ -146,13 +180,14 @@ public sealed record DossierDca
         var exercices = new List<ExerciceDca>();
         if (dossier is not null)
         {
-            foreach (var r in await Rangee.ToutesAsync(baseGreffe, RequeteDirigeants, ct, new SqlParameter("@dossier", dossier.Id)))
+            foreach (var r in await Lire(RequeteDirigeants, new SqlParameter("@dossier", dossier.Id)))
                 dirigeants.Add(new DirigeantDca
                 {
                     Nom = r.T("Denomination") is { Length: > 0 } pm ? pm : $"{(r.T("NomUsage") is { Length: > 0 } u ? u : r.T("Patronyme"))} {r.T("Prenoms")}".Trim(),
                     Fonction = r.T("Fonction"),
                 });
-            foreach (var r in await Rangee.ToutesAsync(baseGreffe, RequeteExercices, ct, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@flux", idFlux)))
+            var arrivee = new SqlParameter("@arrivee", System.Data.SqlDbType.DateTime) { Value = (object?)flux.DateCreation ?? DBNull.Value };
+            foreach (var r in await Lire(RequeteExercices, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@flux", idFlux), arrivee))
                 exercices.Add(new ExerciceDca
                 {
                     Id = r.N("EXRCC_ID_EXRCC") ?? 0, DateCloture = r.D("EXRCC_DATE_CLOTURE")?.Date, Depose = r.B("Depose"), Type = r.T("EXRCC_TYPE_EXERCICE"),
@@ -167,6 +202,13 @@ public sealed record DossierDca
 
     private static string? Vide(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Replace(" ", "", StringComparison.Ordinal);
 }
+
+/// <summary>
+/// OU <see cref="DossierDca.LireAsync"/> LIT (le reglage de schema). <see cref="V3"/> : la base V3 d'un greffe -- rec.* et les tables de
+/// RIG v2 sous le schema v2 --, le cas du serveur. <see cref="RigV2"/> : une base RIG v2 elle-meme (RIG_DEV, tables dbo.*), pour le banc de
+/// fiabilite qui mesure le moteur sur des depots que la copie V3 de dev n'a pas (lot 8 du plan-d1e0a60a). Lecture seule dans les deux cas.
+/// </summary>
+public enum SchemaDca { V3, RigV2 }
 
 /// <summary>Ce que la ligne v2.DEMAT_DCA declare (colonnes DMTDCA_*).</summary>
 public sealed record FluxDca
@@ -245,6 +287,16 @@ public sealed record FluxInpi
     public bool? ComptesConsolides { get; init; }
     public bool? DispenseAnnexes { get; init; }
     public bool? DepotRectificatif { get; init; }
+    /// <summary>comptesAnnuels.nouveauDepot : le depot « annule et remplace » un depot de l'exercice. RIG v2 en fait son « redepose »
+    /// (FluxGeneriqueDca.cs:989-990) et selectionne alors l'exercice deja depose sans alerte (PROC_DCA.cs:1690-1707).</summary>
+    public bool? NouveauDepot { get; init; }
+    /// <summary>comptesAnnuels.depotModeExpert, et les cases du mode expert (modeExpert.confidentialityStatement : comptes confidentiels,
+    /// confidentialityIncomeStatement : compte de resultat confidentiel, depotSimplifie) : en mode expert, l'INPI n'envoie PAS compteBilan ni
+    /// compteResultat -- 22 588 des 22 724 depots DCADEMAT tranches de RIG_DEV depuis 2025 (lot 8) --, les cases sont ici.</summary>
+    public bool? ModeExpert { get; init; }
+    public bool? ExpertBilanConfidentiel { get; init; }
+    public bool? ExpertResultatConfidentiel { get; init; }
+    public bool? ExpertDepotSimplifie { get; init; }
 
     public static FluxInpi Absent(string raison) => new() { Lu = false, Raison = raison };
 
@@ -316,7 +368,9 @@ public sealed record FluxInpi
             NiveauConfidentialite = N(Ca + "niveauConfidentialite"), BilanConfidentiel = B(Ca + "compteBilan.confidentiel"),
             ResultatConfidentiel = B(Ca + "compteResultat.confidentiel"), DepotSimplifie = B(Ca + "depotSimplifie"), NbSalaries = N(Ca + "nbSalarie"),
             InterventionCac = B(Ca + "interventionCAC"), ComptesConsolides = B(Ca + "comptesConsolides"), DispenseAnnexes = B(Ca + "dispenseDepotAnnexes"),
-            DepotRectificatif = B(Ca + "modeExpert.depotRectificatif"),
+            DepotRectificatif = B(Ca + "modeExpert.depotRectificatif"), NouveauDepot = B(Ca + "nouveauDepot"), ModeExpert = B(Ca + "depotModeExpert"),
+            ExpertBilanConfidentiel = B(Ca + "modeExpert.confidentialityStatement"), ExpertResultatConfidentiel = B(Ca + "modeExpert.confidentialityIncomeStatement"),
+            ExpertDepotSimplifie = B(Ca + "modeExpert.depotSimplifie"),
         };
     }
 
@@ -364,6 +418,12 @@ public sealed record DossierRcsDca
     /// <summary>INSPM_ASSOCIE_UNIQUE : la societe n'a qu'un associe (EURL, SASU) ; ses comptes sont approuves par decision de l'associe
     /// unique (C. com. L.223-31, L.227-9), ce que lit le controle mention_associe_unique (QuestionsDca.cs).</summary>
     public bool AssocieUnique { get; init; }
+    /// <summary>INSPM_DENOMINATION_USAGE_ANC : l'ancienne denomination (avant un changement inscrit). L'INPI peut encore porter l'ancienne
+    /// (flux 66279, 68058, 70142 et 71466 de RIG_DEV, valides par le greffier) : verification_denomination l'accepte.</summary>
+    public string DenominationAncienne { get; init; } = "";
+    /// <summary>INSPM_SIGLE et INSPM_NOM_COMMERCIAL (comme LectureDossier.cs) : d'autres noms sous lesquels la societe se declare.</summary>
+    public string Sigle { get; init; } = "";
+    public string NomCommercial { get; init; } = "";
     public decimal? Capital { get; init; }
     public bool CapitalVariable { get; init; }
     public string Monnaie { get; init; } = "";
@@ -379,6 +439,7 @@ public sealed record DossierRcsDca
         DenominationUsage = d.T("INSPM_DENOMINATION_USAGE"), CodeForme = d.T("CodeForme"), Forme = d.T("Forme"),
         DateImmatriculation = d.D("DateImmatriculation")?.Date, DateRadiation = d.D("DateRadiation")?.Date, DateFinSociete = d.D("INSPM_EXPIRATION_PM")?.Date,
         SansDuree = d.B("INSPM_ABSENCE_DUREE"), ClotureStatutaire = d.T("INSPM_CLOTURE_STATUTAIRE"), AssocieUnique = d.B("INSPM_ASSOCIE_UNIQUE"),
+        DenominationAncienne = d.T("INSPM_DENOMINATION_USAGE_ANC"), Sigle = d.T("INSPM_SIGLE"), NomCommercial = d.T("INSPM_NOM_COMMERCIAL"),
         Capital = d.M("CPTL_MONTANT"),
         CapitalVariable = d.B("CPTL_VARIABLE"), Monnaie = d.T("Monnaie"), Activite = d.T("ACTVT_ACTIVITE_DECLAREE"),
         CodeNaf = d.T("ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf : d.T("NafEntreprise"),
@@ -392,7 +453,8 @@ public sealed record DirigeantDca
     public string Fonction { get; init; } = "";
 }
 
-/// <summary>Un exercice du dossier (v2.EXERCICE) et le dernier depot DCA / DCACO fait par un AUTRE flux ou au guichet.</summary>
+/// <summary>Un exercice du dossier (v2.EXERCICE) et le dernier depot DCA / DCACO fait par un AUTRE flux ou au guichet, au plus tard a
+/// l'arrivee du flux analyse.</summary>
 public sealed record ExerciceDca
 {
     public int Id { get; init; }

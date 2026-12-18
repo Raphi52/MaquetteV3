@@ -48,12 +48,16 @@ internal static class Programme
 
         var racine = Racine();
         var dossiers = Directory.GetDirectories(Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers")).Order(StringComparer.Ordinal).ToList();
-        foreach (var nom in new[] { "1-conforme", "2-a-reclamer", "3-sans-pieces", "4-piece-sans-texte" })
+        foreach (var nom in new[] { "1-conforme", "2-a-reclamer", "3-sans-pieces", "4-piece-sans-texte",
+                                    // Les defauts corriges en dca-1.2.0 (lot 8), un dossier chacun : ils ne doivent pas disparaitre en silence.
+                                    "5-niveau-mode-expert", "6-annule-et-remplace", "7-date-statutaire-changee", "8-denomination-ancienne",
+                                    "9-denomination-inconnue-meme-siren", "10-debut-inpi-contredit-registre" })
             Exiger(dossiers.Any(d => Path.GetFileName(d) == nom), $"le dossier d'essai « {nom} » existe");
         foreach (var d in dossiers) await JouerCasAsync(d);
         await PannesAsync(racine);
         LectureSeule(racine);
         JsonInpi();
+        await DenominationsAsync(racine);
         Montants();
 
         Console.WriteLine();
@@ -281,6 +285,11 @@ internal static class Programme
             try { LectureV2.ExigerLecture(q); } catch (Exception ex) { refus = ex.Message; }
             Exiger(refus is null, $"requête de DossierDca acceptée par LectureV2.ExigerLecture ({refus}) :\n{q}");
         }
+        // Le reglage de schema (SchemaDca.RigV2, lot 8) : les memes requetes, sur les tables dbo.* d'une base RIG v2, sans aucune table V3.
+        var rigV2 = DossierDca.Requetes.Where(q => q.Contains("dbo.", StringComparison.Ordinal)).ToList();
+        Exiger(rigV2.Count == DossierDca.Requetes.Count / 2, $"chaque requête de DossierDca a sa forme RIG v2 ({rigV2.Count} sur {DossierDca.Requetes.Count})");
+        foreach (var q in rigV2)
+            Exiger(!q.Contains("rec.", StringComparison.Ordinal) && !q.Contains("v2.", StringComparison.Ordinal), $"requête RIG v2 sans table V3 ni schéma v2 :\n{q}");
         // Jumeau refuse : un ordre qui ecrit est bien refuse par la meme garde.
         var refuse = false;
         try { LectureV2.ExigerLecture("UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ID_DMTDCA = 1"); } catch (Exception) { refuse = true; }
@@ -323,9 +332,52 @@ internal static class Programme
         i = FluxInpi.Lire(SansJsonComplet);
         Exiger(i is { Lu: true, Siren: "111222333", NiveauConfidentialite: 1, BilanConfidentiel: true, DepotSimplifie: false } && i.DateCloture == new DateTime(2023, 12, 31),
                $"XMLT sans JsonComplet : lu dans ses éléments ({JsonSerializer.Serialize(i, Json)})");
+        // Le mode expert (22 588 des 22 724 depots tranches de RIG_DEV, lot 8) : ni compteBilan ni compteResultat, les cases sont dans modeExpert ;
+        // nouveauDepot = l'« annule et remplace » (le « redepose » de RIG v2). Extrait du JSON du flux 88867 de RIG_DEV.
+        const string Expert = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <DcaInpi><JsonComplet>{"annualAccount":{"siren":"123456789","companyName":"X","content":{"comptesAnnuels":{"dateCloture":"2025-08-31","depotSimplifie":false,"nouveauDepot":true,"niveauConfidentialite":"1","depotModeExpert":true,"modeExpert":{"compteType":"1","depotRectificatif":true,"confidentialityStatement":true,"confidentialityIncomeStatement":false,"depotSimplifie":false},"compteBilan":null,"compteResultat":null}}}}</JsonComplet></DcaInpi>
+            """;
+        i = FluxInpi.Lire(Expert);
+        Exiger(i is { Lu: true, NiveauConfidentialite: 1, BilanConfidentiel: null, ResultatConfidentiel: null, ModeExpert: true, ExpertBilanConfidentiel: true,
+                      ExpertResultatConfidentiel: false, ExpertDepotSimplifie: false, NouveauDepot: true, DepotRectificatif: true },
+               $"XMLT en mode expert : cases de modeExpert et nouveau dépôt lus ({JsonSerializer.Serialize(i, Json)})");
+        Exiger(FluxInpi.Lire(AvecJsonComplet) is { ModeExpert: null, ExpertBilanConfidentiel: null, NouveauDepot: null },
+               "jumeau : hors mode expert, les cases du mode expert restent vides");
         Exiger(FluxInpi.Lire(null) is { Lu: false, Raison: { } r1 } && r1.Contains("DMTDCA_XMLT vide"), "XMLT vide : pas lu, et pourquoi");
         Exiger(FluxInpi.Lire("<DcaInpi><annualAccount>") is { Lu: false, Raison: { } r2 } && r2.Contains("illisible"), "XMLT tronqué : pas lu, « illisible »");
         Exiger(FluxInpi.Lire("<DcaInpi><id>1</id></DcaInpi>") is { Lu: false, Raison: { } r3 } && r3.Contains("annualAccount"), "XMLT sans annualAccount : pas lu, et pourquoi");
+    }
+
+    /// <summary>La comparaison des denominations (ReglesDca.MemeNom, lot 8), sur les cas de RIG_DEV valides par le greffier ; et le refus
+    /// jumeau du dossier 9 : le meme nom inconnu, mais un SIREN different du dossier, reste Non conforme, avec son motif.</summary>
+    private static async Task DenominationsAsync(string racine)
+    {
+        Console.WriteLine("=== dénominations");
+        foreach (var (declaree, registre) in new[]
+                 {
+                     ("SEMINAIRE  REUSSITE  RECEP RESTAUR", "2S3R Service, Séminaire, Réussite, Réception, Restauration."), // flux 89171
+                     ("GRENOBLE RODAGE INDUSTRIE", "GRENOBLE RODAGE INDUSTRIE - G.R.I."),                                    // flux 89172
+                     ("SOCIETE COOPERATIVE VERCORS LAIT", "\"Coopérative Vercors Lait\" société coopérative agricole"),      // flux 67473
+                     ("Boulangerie des Essais SAS", "BOULANGERIE DES ESSAIS"),
+                 })
+            Exiger(ReglesDca.MemeNom(declaree, registre), $"« {declaree} » et « {registre} » : même nom");
+        foreach (var (declaree, registre) in new[]
+                 {
+                     ("LIGHT PARTY EVENTS", "ESPACE MIDINETTE"),      // flux 89133 : un autre nom
+                     ("MARIE", "LES JARDINS DE MARIE"),               // un seul mot ne suffit pas a dire « meme nom »
+                     ("GARAGE DU NORD", "GARAGE DU SUD"),
+                     ("RE AUT", "REVERA AUTOMOBILES"),                // un debut de moins de trois lettres ne compte pas
+                 })
+            Exiger(!ReglesDca.MemeNom(declaree, registre), $"jumeau : « {declaree} » et « {registre} » ne sont pas le même nom");
+
+        var cas = Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers", "9-denomination-inconnue-meme-siren");
+        var dossier = JsonSerializer.Deserialize<DossierDca>(File.ReadAllText(Path.Combine(cas, "dossier.json")), Json)!;
+        var autre = dossier with { Flux = dossier.Flux with { Siren = "999888777" }, Inpi = dossier.Inpi with { Siren = "999888777" } };
+        var analyse = await new MoteurAnalyse(null, null).AnalyserAsync(autre, CancellationToken.None);
+        var r = analyse.Resultats.Single(x => x.Id == ReglesDca.Denomination);
+        Exiger(r is { Verdict: Verdict.NonConforme, MotifReclamation.Length: > 0 },
+               $"jumeau refusé du dossier 9 : même nom inconnu, SIREN différent du dossier → Non conforme avec motif (rendu : {r.Verdict}, {r.Raison})");
     }
 
     private static void Montants()
