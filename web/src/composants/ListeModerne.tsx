@@ -656,8 +656,12 @@ export function texteTsv(entetes: readonly string[], lignes: ReadonlyArray<reado
 }
 
 /** Copie la selection en texte tabule (TSV) dans le presse-papiers ; repli sur execCommand si l'API Clipboard manque. */
-export async function copierSelection(entetes: readonly string[], lignes: ReadonlyArray<readonly string[]>): Promise<boolean> {
-  const texte = texteTsv(entetes, lignes)
+export function copierSelection(entetes: readonly string[], lignes: ReadonlyArray<readonly string[]>): Promise<boolean> {
+  return copierTexte(texteTsv(entetes, lignes))
+}
+
+/** Copie un texte dans le presse-papiers ; repli sur execCommand si l'API Clipboard manque ou refuse. Vrai quand la copie est faite. */
+export async function copierTexte(texte: string): Promise<boolean> {
   const ecrire = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
   if (typeof ecrire === 'function') {
     try {

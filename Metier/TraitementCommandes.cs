@@ -121,8 +121,9 @@ public sealed record EntiteRapprochee(string Cle, string Gestion, string Designa
     public bool ASiege => Lignes.Any(l => l.Nature == TraitementCommandes.NatureSiege);
 }
 
-/// <summary>Resultat d'une recherche de rapprochement : les entites et le message qui l'accompagne.</summary>
-public sealed record ResultatRapprochement(IReadOnlyList<EntiteRapprochee> Entites, string? Message);
+/// <summary>Resultat d'une recherche de rapprochement : les entites et le message qui l'accompagne. EnPanne : la recherche n'a pas pu
+/// lire le greffe (son message dit pourquoi) -- aucune entite ne veut alors PAS dire « rien ne correspond ».</summary>
+public sealed record ResultatRapprochement(IReadOnlyList<EntiteRapprochee> Entites, string? Message, bool EnPanne = false);
 
 /// <summary>Issue du controle de delivrance (DelivranceNonOpposition.Evaluer).</summary>
 public sealed record ControleDelivrance(IssueDelivrance Issue, DateOnly? DerniereFormalite, int? Jours,

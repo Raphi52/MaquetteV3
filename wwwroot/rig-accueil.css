@@ -4012,6 +4012,13 @@
   margin: 0; padding: 7px 10px; border-radius: var(--rig-radius-sm); color: var(--rig-texte);
   background: color-mix(in srgb, var(--rig-alerte) 10%, transparent); box-shadow: inset 3px 0 0 0 var(--rig-alerte);
 }
+/* « Que faire ? » quand rien ne correspond (conv-2765) : les sorties en un clic, sous le pourquoi. */
+.rig-tcw__que-faire {
+  display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px 10px; border-radius: var(--rig-radius-sm); color: var(--rig-texte);
+  border: 1px solid color-mix(in srgb, var(--rig-alerte) 45%, var(--rig-bord)); font-size: var(--rig-fs-dense);
+}
+.rig-tcw__que-faire-titre { font-weight: 700; }
+.rig-tcw__que-faire-boutons { display: flex; flex-wrap: wrap; gap: 6px; }
 .rig-tcw__face-tete, .rig-tcw__face-ligne {
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(34px, 11%, 118px) minmax(0, 1fr);
 }
@@ -4033,6 +4040,8 @@
 .rig-tcw__face-ligne[data-lien="pareil"] { --tcw-fil: var(--rig-palier-vide); }
 .rig-tcw__face-ligne[data-lien="proche"] { --tcw-fil: var(--rig-alerte); }
 .rig-tcw__face-ligne[data-lien="different"] { --tcw-fil: var(--rig-erreur); }
+/* « À compléter » (conv-2765) : la commande donne une valeur que le greffe ne connait pas. Orange et en tirets, jamais le rouge du ≠. */
+.rig-tcw__face-ligne[data-lien="completer"] { --tcw-fil: var(--rig-alerte); }
 .rig-tcw__face-case {
   display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; min-width: 0; min-height: 32px; box-sizing: border-box; padding: 5px 10px;
   border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm); background: var(--rig-zebre); color: var(--rig-texte);
@@ -4051,6 +4060,7 @@
 .rig-tcw__fil--pareil .rig-tcw__fil-trait { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tcw-fil) 70%, transparent)); }
 .rig-tcw__fil--proche .rig-tcw__fil-trait { stroke-dasharray: 8 5; animation: rig-tcw-fil 1.4s linear infinite; }
 .rig-tcw__fil--absent .rig-tcw__fil-trait { stroke-width: 1.6; stroke-dasharray: 1 6; opacity: .7; }
+.rig-tcw__fil--completer .rig-tcw__fil-trait { stroke-dasharray: 3 5; }
 .rig-tcw__fil path.rig-tcw__fil-lueur { filter: brightness(1.9); stroke-dasharray: 10 400; animation: rig-tcw-lueur 2.6s linear infinite; }
 .rig-tcw__fil > b {
   position: absolute; width: 18px; height: 18px; border-radius: 50%; font: 700 12px/18px var(--rig-font); text-align: center;

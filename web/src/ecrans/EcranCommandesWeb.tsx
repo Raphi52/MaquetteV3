@@ -53,7 +53,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { BarreListe, Filtrer, type Jeton, type Offert } from '../composants/BarreListe'
-import { BarreChoixMultiples } from '../composants/ListeModerne'
+import { BarreChoixMultiples, copierTexte } from '../composants/ListeModerne'
 import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler } from '../pont'
@@ -158,6 +158,8 @@ export interface RapprochementCw {
   texteDossier: string
   /** Pourquoi l'automate n'a pas valide cette commande, en clair ; null quand rien ne bloque ici. */
   pourquoi: string | null
+  /** Aucun dossier ni non-inscrit du greffe pour cette commande en cours (la regle du pont) : l'encart « Que faire ? » ; absent d'un pont d'avant. */
+  rienNeCorrespond?: boolean
 }
 export interface ItemTypeCw { regroupement: boolean; code: string; libelle: string; enfant: boolean; coche: boolean }
 /** nonReconnus : les types recus sans case (« Types reçus sans case correspondante : … »), nul sinon. */
@@ -198,6 +200,8 @@ export interface PiedCw {
   avancement: string
   /** Les editions prevues, au format du panneau Editions du dossier ; absentes d'un pont d'avant : le tableau des documents. */
   edition?: EditionsCw | null
+  /** Ce que le pied dit a la place de blocage quand rien ne correspond : la sortie ; Valider garde blocage en bulle. */
+  sortie?: string | null
 }
 export interface EtapeCw { nom: string; faite: boolean; resume: string; manque: string | null }
 export interface PanneauCw {
@@ -301,8 +305,42 @@ function Documents({ documents, titreLigne, colonneOrigine = 'Origine de la règ
   )
 }
 
+/**
+ * « QUE FAIRE ? » quand rien ne correspond (demande du 18/12/2026, conv-2765 : « j'ai des cases rouges et je sais pas quoi faire »).
+ * La regle est celle du pont (rienNeCorrespond) ; ici, les sorties en un clic, chacune un geste qui existe deja : chercher autrement,
+ * creer le non-inscrit dans RIG V2 (le SIREN et le nom copies, un par ligne, puis chercher a nouveau), rejeter ou mettre en attente.
+ * La commande ne porte pas l'adresse du debiteur (seulement celle de livraison du demandeur) : elle n'est pas copiee.
+ */
+function QueFaire({ r, attenteRefusee, geste }: { r: RapprochementCw; attenteRefusee: boolean; geste: Geste }) {
+  const [copie, setCopie] = useState<boolean | null>(null)
+  const valeurs = [r.commandeSiren === '—' ? '' : r.commandeSiren.replace(/\s/g, ''), r.commandeRaison === '—' ? '' : r.commandeRaison].filter((v) => v !== '')
+  const qui = r.debiteur ? 'Ce débiteur' : 'Ce dossier'
+  return (
+    <div className="rig-tcw__que-faire" role="region" aria-label="Que faire ?">
+      <b className="rig-tcw__que-faire-titre">Que faire ?</b>
+      <span>{qui} n'est pas connu du greffe. Si la commande est juste, créez le non-inscrit dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.</span>
+      <div className="rig-tcw__que-faire-boutons">
+        {!r.rechercheOuverte && (
+          <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('Basculer', 'RechercheRapprochementOuverte')}>Chercher autrement</button>
+        )}
+        {valeurs.length > 0 && (
+          <button className="rig-bouton rig-tcw__bouton" onClick={() => { void copierTexte(valeurs.join('\r\n')).then(setCopie) }}>Copier pour RIG V2</button>
+        )}
+        <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('RelancerRapprochement')}>Je l'ai créé : chercher à nouveau</button>
+        <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter" onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
+        <button className="rig-bouton rig-tcw__bouton" disabled={attenteRefusee} onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
+      </div>
+      {copie !== null && (
+        <span role="status" className="rig-tcw__discret">{copie
+          ? `Copié : ${valeurs.join(' puis ')}, un par ligne. Collez-les dans la création du non-inscrit de RIG V2.`
+          : `La copie a échoué : recopiez ${valeurs.join(' et ')} dans RIG V2.`}</span>
+      )}
+    </div>
+  )
+}
+
 /** `dite` : la raison de l'automate est deja en tete du panneau, la zone ne la repete pas. */
-function ZoneRapprochement({ r, dite, geste }: { r: RapprochementCw; dite: boolean; geste: Geste }) {
+function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: RapprochementCw; dite: boolean; attenteRefusee: boolean; geste: Geste }) {
   const resume = r.aRetenue && !r.deplie
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
   // La recherche par criteres (SIREN, elements du nom, tous les debiteurs) se replie derriere ce lien : le champ du dossier cherche deja.
@@ -363,6 +401,9 @@ function ZoneRapprochement({ r, dite, geste }: { r: RapprochementCw; dite: boole
             )}
           </div>}
           {r.pourquoi !== null && !dite && <p className="rig-tcw__face-pourquoi">{r.pourquoi}</p>}
+          {r.rienNeCorrespond === true && !r.traitee && (
+            <QueFaire key={`${r.commandeSiren}|${r.commandeRaison}`} r={r} attenteRefusee={attenteRefusee} geste={geste} />
+          )}
           {r.message !== null && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
             <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info">{r.message}</div>
           )}
@@ -682,7 +723,7 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
             {pied && dossier && choix && edition && (
               <div className="rig-tcw__escalier">
                 <Marche e={dossier}>
-                  {p.rapprochement && <ZoneRapprochement r={p.rapprochement} dite={!!p.raison} geste={geste} />}
+                  {p.rapprochement && <ZoneRapprochement r={p.rapprochement} dite={!!p.raison} attenteRefusee={!!p.pied?.attenteRefusee} geste={geste} />}
                 </Marche>
                 <Marche e={choix}>
                   {choix.faite && !p.choixDeplie ? (
@@ -763,7 +804,7 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
             </div>
             <Suivant suivante={suivante} geste={geste} />
           </div>
-          {pied.blocage !== null && <div className="rig-tcw__blocage">{pied.blocage}</div>}
+          {pied.blocage !== null && <div className="rig-tcw__blocage">{pied.sortie ?? pied.blocage}</div>}
         </footer>
       )}
       {p.guichet?.choix && <ChoixClient c={p.guichet.choix} geste={geste} />}

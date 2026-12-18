@@ -895,6 +895,49 @@ describe('EcranCommandesWeb', () => {
     expect(avecCause.querySelector('.rig-tcw__face-pourquoi')).toBeNull()
   })
 
+  // QUE FAIRE QUAND RIEN NE CORRESPOND (demande du 18/12/2026, conv-2765 : « j'ai des cases rouges et je sais pas quoi faire »). La regle
+  // « rien ne correspond » et la phrase sous Valider viennent du pont (RapprochementCw.rienNeCorrespond, PiedCw.sortie), executees par
+  // tests/CommandesWebCheck ; ici, l'encart, ses gestes, la copie pour RIG V2, et la phrase du pied a la place de la consigne.
+  it('rien ne correspond : l\'encart « Que faire ? » donne les sorties, copie pour RIG V2, et le pied dit la sortie', async () => {
+    const { copier } = espionnerCopieExport()
+    const rapprochement: RapprochementCw = {
+      debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
+      rechSiren: '419999999', rechRaison: 'PERSONNE INCONNUE', tousDebiteurs: false, tousEtablissements: false,
+      message: null, resumeRapprochement: '', commandeSiren: '419 999 999', commandeRaison: 'PERSONNE INCONNUE',
+      commandeGestion: '—', rechercheOuverte: false, entites: [], face: null, propositions: [], texteDossier: '',
+      pourquoi: 'L\'automate n\'a pas validé : le SIREN 419 999 999 n\'est dans aucun dossier ni non-inscrit du greffe.', rienNeCorrespond: true,
+    }
+    const consigne = 'Retenez le débiteur dans le rapprochement pour rattacher la commande.'
+    const sortie = 'Ce débiteur n\'est pas connu du greffe : créez son non-inscrit dans RIG V2 puis cherchez à nouveau, ou rejetez la commande.'
+    const pied = { ...panneau().pied!, blocage: consigne, sortie }
+    const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, pied } })
+    const { container } = render(<EcranCommandesWeb />)
+    const encart = await screen.findByRole('region', { name: 'Que faire ?' })
+    expect(within(encart).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['Chercher autrement', 'Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau', 'Rejeter…', 'Mettre en attente…'])
+    fireEvent.click(within(encart).getByText('Chercher autrement'))
+    fireEvent.click(within(encart).getByText('Copier pour RIG V2'))
+    await waitFor(() => expect(copier).toHaveBeenCalledWith('419999999\r\nPERSONNE INCONNUE'))
+    expect(await within(encart).findByRole('status')).toBeTruthy()
+    expect(within(encart).getByRole('status').textContent).toContain('RIG V2')
+    fireEvent.click(within(encart).getByText('Je l\'ai créé : chercher à nouveau'))
+    fireEvent.click(within(encart).getByText('Rejeter…'))
+    fireEvent.click(within(encart).getByText('Mettre en attente…'))
+    expect(gestes).toEqual([['Basculer', 'RechercheRapprochementOuverte'], ['RelancerRapprochement', null],
+                            ['OuvrirBande', 'Rejeter'], ['OuvrirBande', 'MettreEnAttente']])
+    // Le pied dit la sortie ; Valider garde la regle de l'escalier en bulle (celle de l'automate).
+    expect(container.querySelector('.rig-tcw__blocage')!.textContent).toBe(sortie)
+    expect(container.querySelector('.rig-tcw__valider')!.getAttribute('title')).toBe(consigne)
+
+    // LE JUMEAU : un dossier est trouve (rienNeCorrespond faux) -- pas d'encart, le pied garde la consigne de l'escalier.
+    cleanup()
+    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: { ...rapprochement, rienNeCorrespond: false }, pied: { ...pied, sortie: null } } })
+    const trouve = render(<EcranCommandesWeb />).container
+    await screen.findByText('Débiteur — rapprochement')
+    expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull()
+    expect(trouve.querySelector('.rig-tcw__blocage')!.textContent).toBe(consigne)
+  })
+
   it('un message se ferme par sa croix ; sa severite donne sa classe', async () => {
     const { gestes } = session({ ...vueDeBase(), message: { texte: 'Commande validée.', severite: 'succes' } },
       (v, geste) => { if (geste === 'FermerMessage') v.message = null; return v })

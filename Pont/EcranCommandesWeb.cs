@@ -89,7 +89,9 @@ public sealed record RetenueCw(string Code, string Designation, bool Radie, stri
 /// « Chercher un autre dossier »). Face : le dossier compare a la commande ;
 /// Propositions : celles du champ du dossier, la plus vraisemblable d'abord, pour
 /// TexteDossier (ce que l'agent y tape) ; Pourquoi : ce qui a arrete l'automate
-/// (EcranCommandesWebPropositions.cs).
+/// (EcranCommandesWebPropositions.cs). RienNeCorrespond : aucun dossier ni non-inscrit
+/// du greffe pour cette commande en cours -- l'ecran montre l'encart « Que faire ? »
+/// (demande du 18/12/2026, conv-2765 ; EcranCommandesWebPropositions.cs, SansDossierConnu).
 /// </summary>
 public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue, bool Deplie, bool Traitee,
                                      RetenueCw? Retenue, string RechSiren, string RechRaison,
@@ -97,7 +99,7 @@ public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue
                                      EntiteCw[] Entites, string ResumeRapprochement,
                                      string CommandeSiren, string CommandeRaison, string CommandeGestion,
                                      bool RechercheOuverte, FaceCw? Face, PropositionCw[] Propositions,
-                                     string TexteDossier, string? Pourquoi);
+                                     string TexteDossier, string? Pourquoi, bool RienNeCorrespond = false);
 
 public sealed record ItemTypeCw(bool Regroupement, string Code, string Libelle, bool Enfant, bool Coche);
 /// <summary>Les types commandes ; <c>NonReconnus</c> : les types recus sans case (Inscriptions_NonReconnus de NeoRIG), nul sinon.</summary>
@@ -118,9 +120,11 @@ public sealed record CertificatsCw(string DateTravail, CertificatCw[] Lignes, bo
 
 public sealed record BandeCw(bool Rejet, string MotifSaisi, bool ConfirmerRefuse, int LongueurMax);
 /// <summary>Le pied ; <c>Avancement</c> (« 2 / 3 ») s'ecrit dans Valider tant qu'il est ferme, vide sinon ;
-/// <c>Edition</c> : les éditions prévues de la commande, montrées par le panneau Éditions de la vue du dossier (EcranCommandesWebEditions.cs).</summary>
+/// <c>Edition</c> : les éditions prévues de la commande, montrées par le panneau Éditions de la vue du dossier (EcranCommandesWebEditions.cs) ;
+/// <c>Sortie</c> : ce que le pied dit A LA PLACE de <c>Blocage</c> quand rien ne correspond (la sortie, pas la consigne) ; <c>Blocage</c>
+/// reste la regle qui ferme Valider, celle de l'automate (EcranCommandesWebPropositions.cs, SortieDe).</summary>
 public sealed record PiedCw(BandeCw? Bande, string Barre, DocumentCw[] Documents, bool AttenteRefusee, string? Blocage, string Avancement,
-                            EditionsCw? Edition = null);
+                            EditionsCw? Edition = null, string? Sortie = null);
 
 /// <summary>
 /// Une marche de l'escalier (direction « Escalier », /draft du 19/11/2026, conv-1993) :
@@ -655,7 +659,9 @@ public sealed partial class SessionCommandesWeb
     private void OuvrirBande(ActionCommande action)
     {
         BandeOuverte = action;
-        MotifSaisi = string.Empty;
+        // Rien ne correspond : « Rejeter… » s'ouvre avec un motif PROPOSE (conv-2765), que l'agent relit, change ou efface ; il confirme
+        // lui-meme le rejet. La mise en attente, elle, s'ouvre vide.
+        MotifSaisi = action == ActionCommande.Rejeter && Selection is { } c && SansDossierConnu(c) ? MotifIntrouvable(c) ?? string.Empty : string.Empty;
     }
 
     private void FermerBande()
@@ -1197,7 +1203,8 @@ public sealed partial class SessionCommandesWeb
                 : null;
             pied = new PiedCw(bande, TraitementCommandes.BarreEdition(docs), Documents(docs),
                               TraitementCommandes.Refus(c, ActionCommande.MettreEnAttente, "") is not null, blocage,
-                              blocage is null ? "" : $"{marches.Count(m => m.Faite)} / {marches.Length}", VueEditions(c, docs));
+                              blocage is null ? "" : $"{marches.Count(m => m.Faite)} / {marches.Length}", VueEditions(c, docs),
+                              SortieDe(c, blocage, marches[0], rapprochement?.Debiteur ?? false));
         }
 
         return new PanneauCw(c.Id, TraitementCommandes.Titre(c), Rang(c), TraitementCommandes.Libelle(c.Famille),
@@ -1259,7 +1266,7 @@ public sealed partial class SessionCommandesWeb
             PannePropositions ?? Resultat.Message, vueEntites,
             entites.Count > 0 ? TraitementCommandes.ResumeRapprochement(entites, affichees.Sum(a => a.Lignes.Count)) : "",
             Tiret(TraitementCommandes.FormaterSiren(c.Siren)), Tiret(c.Denomination), Tiret(c.NumeroGestion.Trim()),
-            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c));
+            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), SansDossierConnu(c));
     }
 
     /// <summary>Les champs d'identite d'un dossier, sous la forme qui sert a les comparer.</summary>

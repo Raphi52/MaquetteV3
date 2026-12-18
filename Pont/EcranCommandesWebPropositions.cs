@@ -178,13 +178,14 @@ public sealed partial class SessionCommandesWeb
         var dossier = Entite(c.CibleRetenue) ?? (nombre == 1 ? Resultat.Entites[0] : null);
         string? constat;
         // Un non-inscrit au SIREN recu, que la recherche de l'automate ne voit pas, meme quand elle a trouve un nom voisin.
-        if (Entite(c.CibleRetenue) is null && Proches.FirstOrDefault(e => e.NonInscrit && TraitementCommandes.SirenConcorde(c, e) == true) is { } nonInscrit)
+        if (Entite(c.CibleRetenue) is null && NonInscritAuSiren(c) is { } nonInscrit)
             constat = $"aucun dossier RCS n'a le SIREN {TraitementCommandes.FormaterSiren(c.Siren)}, mais un non-inscrit l'a : {nonInscrit.Designation} ({nonInscrit.Gestion}).";
         // « MIG » (commande 61001-XBMMR de la copie de dev) : trois noms qui commencent pareil, aucun au SIREN recu. Ne pas y faire choisir.
         else if (dossier is null && nombre > 1)
             constat = Resultat.Entites.All(e => TraitementCommandes.SirenConcorde(c, e) == false)
                 ? $"{nombre} dossiers ont un nom voisin, mais aucun n'a le SIREN {TraitementCommandes.FormaterSiren(c.Siren)} : le bon n'est sans doute pas dans ce greffe."
                 : $"{nombre} dossiers répondent, un seul est attendu : c'est à vous de choisir.";
+        // Ici, dossier nul = RienNeCorrespond(c) : les branches du dessus ont ote l'autre greffe, le non-inscrit au SIREN et les dossiers trouves.
         else if (dossier is null) constat = Introuvable(c);
         else if (c.Famille == FamilleCommande.Faillite && dossier.ProcedureCollective)
             constat = "le dossier est trouvé, mais une procédure collective y est ouverte : la non-faillite ne peut pas être certifiée.";
@@ -195,6 +196,59 @@ public sealed partial class SessionCommandesWeb
         else constat = null;
         if (constat is null) return null;
         return Passages.GetValueOrDefault(c.Id) is { Reussi: false } ? "L'automate n'a pas validé : " + constat : char.ToUpperInvariant(constat[0]) + constat[1..];
+    }
+
+    private EntiteRapprochee? NonInscritAuSiren(CommandeRecue c) =>
+        Proches.FirstOrDefault(e => e.NonInscrit && TraitementCommandes.SirenConcorde(c, e) == true);
+
+    /// <summary>
+    /// RIEN NE CORRESPOND a la commande : elle est de ce greffe, aucun dossier n'est retenu ni trouve par la recherche, aucun non-inscrit
+    /// n'a son SIREN -- le constat <see cref="Introuvable"/> de <see cref="Pourquoi"/>. Mesure du 17/12/2026 (VraisemblanceDossier.cs) :
+    /// 140 des 150 commandes que l'automate rate sont dans ce cas, la personne n'est pas au greffe. Pourquoi y arrive par ses branches (la
+    /// note devant Introuvable) ; ce sont les memes conditions. UNE regle pour l'encart « Que faire ? » (RapprochementCw.RienNeCorrespond),
+    /// la sortie du pied (<see cref="SortieDe"/>) et le motif propose a « Rejeter… ».
+    /// </summary>
+    private bool RienNeCorrespond(CommandeRecue c) =>
+        c.AutreGreffe.Length == 0 && Entite(c.CibleRetenue) is null && Resultat.Entites.Count == 0 && NonInscritAuSiren(c) is null;
+
+    /// <summary>
+    /// Rien ne correspond a une commande EN COURS qui se rejette (pas une saisie au guichet, qui se valide ou s'annule :
+    /// TraiterCommandeWebService.cs:422-425), et les deux recherches ont REPONDU : celle du dossier (un message accompagne toujours une
+    /// reponse vide ; la recherche en attente ou en panne n'en a pas, ou le dit) et celle des propositions, qui voit les non-inscrits. Une
+    /// recherche en panne ne dit pas que la personne n'est pas au greffe. Et aucune proposition PROBABLE : les propositions se cherchent
+    /// toujours pour la commande (ChercherProches), meme quand l'agent a tape d'autres criteres dans la recherche -- un dossier au SIREN recu
+    /// y reste, et la commande n'est alors pas « inconnue du greffe ». Demande du 18/12/2026 (conv-2765 : « des cases rouges »).
+    /// </summary>
+    private bool SansDossierConnu(CommandeRecue c) =>
+        EnCours(c) && c.Etat != EtatCommande.SaisieManuelle && Resultat is { EnPanne: false, Message: not null } && PannePropositions is null
+        && RienNeCorrespond(c) && !Proches.Any(e => TraitementCommandes.VraisemblanceDe(c, e).Probable);
+
+    /// <summary>
+    /// Ce que le pied dit A LA PLACE de la consigne quand Valider est ferme par la marche du dossier et que rien ne correspond : la SORTIE
+    /// (creer le non-inscrit dans RIG V2, ou rejeter), au lieu de « Retenez le débiteur… » qu'aucun dossier ne permet de suivre. Pour l'ecran
+    /// seul : Valider garde en bulle la regle de l'escalier, celle que l'automate note (tests/CommandesWebCheck, BaseAutomate.cs, E). Nulle sinon.
+    /// </summary>
+    private string? SortieDe(CommandeRecue c, string? blocage, Marche dossier, bool debiteur) =>
+        blocage is not null && blocage == dossier.Manque && SansDossierConnu(c)
+            ? $"{(debiteur ? "Ce débiteur" : "Ce dossier")} n'est pas connu du greffe : créez le non-inscrit dans RIG V2 puis « Je l'ai créé : "
+              + "chercher à nouveau », ou rejetez la commande."
+            : null;
+
+    /// <summary>
+    /// Le motif PROPOSE a l'ouverture de « Rejeter… » quand rien ne correspond, sur le modele de la commande rejetee du jeu d'exemple
+    /// (IG-90601 : « Aucune entreprise ne correspond au SIREN 999 888 777 de la commande. »). L'agent le relit, le change ou l'efface, et
+    /// confirme lui-meme. Nul quand la commande ne porte ni SIREN ni nom, ou quand il depasserait la longueur admise (jamais tronque).
+    /// </summary>
+    private static string? MotifIntrouvable(CommandeRecue c)
+    {
+        var siren = TraitementCommandes.Chiffres(c.Siren);
+        var nom = c.Denomination.Trim();
+        var motif = siren.Length == 9 && !VraisemblanceDossier.SirenValide(siren)
+            ? $"Le SIREN {TraitementCommandes.FormaterSiren(siren)} de la commande n'est pas valide (sa clé de contrôle ne correspond pas)."
+            : siren.Length > 0 ? $"Aucune entreprise ne correspond au SIREN {TraitementCommandes.FormaterSiren(siren)} de la commande."
+            : nom.Length > 0 ? $"Aucune entreprise ne correspond à « {nom} » dans ce greffe."
+            : null;
+        return motif is not null && motif.Length <= TraitementCommandes.LongueurMaxMotif ? motif : null;
     }
 
     /// <summary>Rien au SIREN ni au nom recus ; « ni non-inscrit » seulement quand la recherche qui les lit a repondu.</summary>

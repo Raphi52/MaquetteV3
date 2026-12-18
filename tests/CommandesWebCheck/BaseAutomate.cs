@@ -444,6 +444,42 @@ internal static class BancAutomate
             await MemeRaison(3190404, "D3190001");
             await MemeRaison(3190407, "D3190005");
             await MemeRaison(3190408, "D3190001");
+
+            // --- E1. RIEN NE CORRESPOND (demande du 18/12/2026, conv-2765 : « des cases rouges, je sais pas quoi faire ») : 3190402, SIREN
+            //     419 999 999 absent du greffe. L'ecran le dit (RienNeCorrespond), le pied dit la SORTIE a la place de la consigne, mais
+            //     Valider reste ferme par la regle de l'automate (E, ci-dessus) ; « Rejeter… » s'ouvre avec un motif PROPOSE, que l'agent
+            //     confirme lui-meme. LE JUMEAU : 3190403 (deux debiteurs repondent) n'a ni sortie, ni motif propose ; la mise en attente non plus.
+            var inconnue = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3190402));
+            Exiger(inconnue.Panneau is { Rapprochement.RienNeCorrespond: true, Pied: { Sortie: { } sortie, Blocage: { } regle } }
+                   && regle == passages.First(p => p.Commande == 3190402).Raison && sortie != regle
+                   && sortie.Contains("RIG V2", StringComparison.Ordinal) && sortie.Contains("rejetez", StringComparison.Ordinal),
+                $"rien ne correspond, 3190402 : le pied dit la sortie, Valider garde la regle (sortie « {inconnue.Panneau?.Pied?.Sortie} », "
+                + $"regle « {inconnue.Panneau?.Pied?.Blocage} », drapeau {inconnue.Panneau?.Rapprochement?.RienNeCorrespond})");
+            // 419 999 999 a une cle de controle fausse (le pourquoi le dit deja : « le SIREN … est faux ») : le motif propose le dit aussi.
+            var rejet = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "OuvrirBande", V("Rejeter"));
+            Exiger(rejet.Panneau?.Pied?.Bande is { Rejet: true, ConfirmerRefuse: false,
+                                                   MotifSaisi: "Le SIREN 419 999 999 de la commande n'est pas valide (sa clé de contrôle ne correspond pas)." } b
+                   && b.MotifSaisi.Length <= b.LongueurMax && rejet.Panneau.Etat?.Libelle != "Rejetée",
+                $"rien ne correspond, 3190402 : « Rejeter… » propose le motif, sans rejeter (« {rejet.Panneau?.Pied?.Bande?.MotifSaisi} »)");
+            var attente = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "OuvrirBande", V("MettreEnAttente"));
+            Exiger(attente.Panneau?.Pied?.Bande is { Rejet: false, MotifSaisi: "" },
+                $"rien ne correspond, 3190402 : la mise en attente s'ouvre sans motif propose (« {attente.Panneau?.Pied?.Bande?.MotifSaisi} »)");
+            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "FermerBande", V(""));
+            var deux = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Choisir", V(3190403));
+            var rejetDeux = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "OuvrirBande", V("Rejeter"));
+            Exiger(deux.Panneau is { Rapprochement.RienNeCorrespond: false, Pied.Sortie: null } && rejetDeux.Panneau?.Pied?.Bande is { Rejet: true, MotifSaisi: "" },
+                $"jumeau, 3190403 : deux debiteurs repondent, ni sortie ni motif propose (sortie « {deux.Panneau?.Pied?.Sortie} », "
+                + $"motif « {rejetDeux.Panneau?.Pied?.Bande?.MotifSaisi} »)");
+            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "FermerBande", V(""));
+            // L'AGENT CHERCHE AUTRE CHOSE que la commande (3190403) et sa recherche ne trouve rien : la commande n'est pas inconnue du greffe
+            // pour autant, ses propositions (cherchees pour elle) gardent son dossier probable. Ni encart, ni sortie.
+            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Texte", V(new { champ = "RechSiren", valeur = "" }));
+            await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "Texte", V(new { champ = "RechRaison", valeur = "ZZZ RIEN DE TEL" }));
+            var autreRecherche = await EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, "RelancerRapprochement", V(""));
+            Exiger(autreRecherche.Panneau is { Rapprochement: { Entites: [], RienNeCorrespond: false, Propositions: [{ Marque: "Le plus probable" }, ..] }, Pied.Sortie: null },
+                $"jumeau, 3190403 : une recherche de l'agent qui ne trouve rien ne rend pas la commande inconnue du greffe "
+                + $"(drapeau {autreRecherche.Panneau?.Rapprochement?.RienNeCorrespond}, {autreRecherche.Panneau?.Rapprochement?.Entites.Length} trouve(s), "
+                + $"{autreRecherche.Panneau?.Rapprochement?.Propositions.Length} proposition(s), sortie « {autreRecherche.Panneau?.Pied?.Sortie} »)");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 

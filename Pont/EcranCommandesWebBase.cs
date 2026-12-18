@@ -247,7 +247,7 @@ public static partial class EcranCommandesWeb
         else if (chiffres.Length > 0)
         {
             var (parSiren, panne) = await LireEntreprisesAsync(serveur, greffe, "", chiffres);
-            if (panne is not null) return new([], panne);
+            if (panne is not null) return new([], panne, EnPanne: true);
             if (parSiren.Length > 0) return new(parSiren, null);
             message = $"Aucun dossier pour le SIREN {TraitementCommandes.FormaterSiren(chiffres)} : recherche par raison sociale.";
         }
@@ -267,7 +267,7 @@ public static partial class EcranCommandesWeb
         if (cherche.Length > 0)
         {
             var (lu, panneNom) = await LireEntreprisesAsync(serveur, greffe, cherche, "", simple ? SessionCommandesWeb.LimiteRapprochement : LimiteElements);
-            if (panneNom is not null) return new([], panneNom);
+            if (panneNom is not null) return new([], panneNom, EnPanne: true);
             lus = lu;
         }
         EntiteRapprochee[] parNom = [.. lus.Where(e => termes.All(t => RechercheParElements.Repond(e.Designation, t))).Take(SessionCommandesWeb.LimiteRapprochement)];

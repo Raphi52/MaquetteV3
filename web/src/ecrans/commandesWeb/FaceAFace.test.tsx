@@ -76,13 +76,31 @@ describe('FaceAFace : la commande face a un dossier', () => {
 
   it('aucun dossier ne ressemble : la commande reste lue, le SIREN inconnu est dit, rien a retenir, le champ invite a chercher', () => {
     const { container } = render(<FaceAFace geste={vi.fn()} r={rapprochement({ face: null, propositions: [] })} />)
-    expect(liens(container)).toEqual([['N° de gestion', 'absent'], ['SIREN', 'different'], ['Raison sociale', 'different']])
+    // Rien a comparer n'est pas une difference (demande du 18/12/2026, conv-2765) : « à compléter » en orange, jamais le ≠ rouge.
+    expect(liens(container)).toEqual([['N° de gestion', 'absent'], ['SIREN', 'completer'], ['Raison sociale', 'completer']])
+    expect(container.querySelector('.rig-tcw__fil--different')).toBeNull()
+    expect(container.querySelector('.rig-tcw__face')!.textContent).not.toContain('≠')
+    expect(screen.getAllByRole('img').map((f) => f.getAttribute('aria-label'))).toEqual(['rien à comparer', 'à compléter', 'à compléter'])
     expect(container.textContent).toContain('inconnu du greffe')
     expect(screen.queryByText('Retenir')).toBeNull()
     const champ = screen.getByRole<HTMLInputElement>('combobox')
     expect(champ.placeholder).toBe('Chercher un nom, un SIREN, une ville…')
     fireEvent.click(champ)
     expect(screen.getByRole('listbox').textContent).toContain('Aucun dossier ni non-inscrit du greffe ne ressemble à cette commande.')
+  })
+
+  it('chaque fil a sa bulle : ce que veut dire identique, presque, different, rien a comparer, a completer', () => {
+    const bulles = (c: Element) => [...c.querySelectorAll('.rig-tcw__fil')].map((f) => f.getAttribute('title'))
+    const { container, rerender } = render(<FaceAFace geste={vi.fn()} r={rapprochement({ face: face({ lienSiren: 'proche', lienRaison: 'different' }) })} />)
+    const [absent, proche, different] = bulles(container)
+    expect(absent).toMatch(/^Rien à comparer/)
+    expect(proche).toMatch(/^Presque identique/)
+    expect(different).toMatch(/^Différent/)
+    rerender(<FaceAFace geste={vi.fn()} r={rapprochement({ face: face() })} />)
+    expect(bulles(container)[1]).toMatch(/^Identique/)
+    rerender(<FaceAFace geste={vi.fn()} r={rapprochement({ face: null, propositions: [] })} />)
+    expect(bulles(container)[1]).toMatch(/^À compléter : le greffe ne connaît pas cette valeur/)
+    expect(bulles(container).every((b) => b !== null && b.length > 0)).toBe(true)
   })
 
   it('certificat de non-faillite bloque : la procedure collective est une ligne coupee', () => {

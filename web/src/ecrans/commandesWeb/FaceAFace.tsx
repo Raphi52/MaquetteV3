@@ -47,7 +47,17 @@ const NomDistinction: Record<string, string> = {
 }
 
 const DireLien: Record<string, string> = {
-  pareil: 'identique', proche: 'presque identique', different: 'différent', absent: 'rien à comparer',
+  pareil: 'identique', proche: 'presque identique', different: 'différent', absent: 'rien à comparer', completer: 'à compléter',
+}
+
+/** La bulle de chaque fil (demande du 18/12/2026, conv-2765) : ce que veut dire le lien, et quoi en faire. « completer » : la commande
+ *  donne une valeur que le greffe ne connait pas -- rien a comparer, ce n'est pas une difference (jamais le ≠ rouge). */
+const ExpliquerLien: Record<string, string> = {
+  pareil: 'Identique : la commande et le dossier disent la même chose.',
+  proche: 'Presque identique : une faute de frappe ou un mot en plus. Vérifiez avant de retenir.',
+  different: 'Différent : la commande et ce dossier ne disent pas la même chose. C\'est sans doute une autre société.',
+  absent: 'Rien à comparer : la commande ou le dossier ne donne pas cette valeur.',
+  completer: 'À compléter : le greffe ne connaît pas cette valeur. Créez le non-inscrit dans RIG V2, ou rejetez la commande.',
 }
 
 const Coche = () => (
@@ -59,7 +69,7 @@ const TraitDuFil = 'M0 13C22 5 44 5 60 12S98 21 118 12'
 /** Le fil d'une ligne : sa forme ET son texte disent le lien, jamais la couleur seule. */
 function Fil({ lien }: { lien: string }) {
   return (
-    <span className={`rig-tcw__fil rig-tcw__fil--${lien}`} role="img" aria-label={DireLien[lien] ?? lien}>
+    <span className={`rig-tcw__fil rig-tcw__fil--${lien}`} role="img" aria-label={DireLien[lien] ?? lien} title={ExpliquerLien[lien]}>
       <svg viewBox="0 0 118 26" preserveAspectRatio="none" aria-hidden="true">
         <path className="rig-tcw__fil-trait" d={TraitDuFil} />
         {lien === 'pareil' && <path className="rig-tcw__fil-lueur" d={TraitDuFil} />}
@@ -82,7 +92,7 @@ function Ligne({ libelle, recu, mono = false, lien, champ = false, surligne = fa
       <Fil lien={lien} />
       {champ ? children : (
         <span className="rig-tcw__face-case">
-          {lien === 'pareil' ? <Coche /> : lien === 'absent' ? null
+          {lien === 'pareil' ? <Coche /> : lien === 'absent' || lien === 'completer' ? null
             : <span className="rig-tcw__difference" aria-hidden="true">{lien === 'proche' ? '≈' : '≠'}</span>}
           {children}
         </span>
@@ -137,11 +147,11 @@ export function FaceAFace({ r, geste }: { r: RapprochementCw, geste: Geste }) {
                        vide={r.texteDossier === '' ? 'Aucun dossier ni non-inscrit du greffe ne ressemble à cette commande. Tapez un nom, un SIREN, un n° de gestion ou une ville.'
                          : `Aucun dossier ni non-inscrit pour « ${r.texteDossier} » dans ce greffe.`} />
       </Ligne>
-      <Ligne libelle="SIREN" recu={r.commandeSiren} mono lien={f ? f.lienSiren : r.commandeSiren === '—' ? 'absent' : 'different'} surligne={distingue('siren')}>
+      <Ligne libelle="SIREN" recu={r.commandeSiren} mono lien={f ? f.lienSiren : r.commandeSiren === '—' ? 'absent' : 'completer'} surligne={distingue('siren')}>
         {e ? <span className="rig-tcw__face-mono">{f.lienSiren === 'proche' ? <ChiffresMarques lu={e.siren} recu={r.commandeSiren} /> : e.siren || '—'}</span>
           : <span className="rig-tcw__discret">{r.commandeSiren === '—' ? '—' : 'inconnu du greffe'}</span>}
       </Ligne>
-      <Ligne libelle="Raison sociale" recu={r.commandeRaison} lien={f ? f.lienRaison : r.commandeRaison === '—' ? 'absent' : 'different'} surligne={distingue('raison')}>
+      <Ligne libelle="Raison sociale" recu={r.commandeRaison} lien={f ? f.lienRaison : r.commandeRaison === '—' ? 'absent' : 'completer'} surligne={distingue('raison')}>
         {e ? <b>{f.lienRaison === 'proche' ? <MotsMarques lu={e.designation} recu={r.commandeRaison} /> : e.designation}</b>
           : <span className="rig-tcw__discret">{r.commandeRaison === '—' ? '—' : 'aucun dossier à ce nom'}</span>}
       </Ligne>
