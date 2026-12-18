@@ -512,7 +512,7 @@ public static partial class ReglesDca
         if (!p.Disponibles) return NeSaitPas(p.Raison);
         var reperages = p.Reperages(nature).ToList();
         if (reperages.FirstOrDefault(x => x.Reperage.Sur) is ({ } piece, { } rep))
-            return Ok(new Preuve("présente", Source.DePiece(piece.Fichier, rep.Page, rep.Phrase), "présente", attente.Source),
+            return Ok(new Preuve("présente", Source.DePiece(piece, rep.Page, rep.Phrase), "présente", attente.Source),
                       $"{libelle} : pièce « {piece.Fichier} », page {rep.Page}");
         if (reperages.FirstOrDefault() is ({ } pieceDouteuse, { } douteux))
             return NeSaitPas($"{libelle} : classement incertain, pièce « {pieceDouteuse.Fichier} » ({douteux.Doute})");
@@ -539,14 +539,29 @@ public static partial class ReglesDca
             : Non(preuve, $"absent(s) du dossier des pièces : {string.Join(", ", manquants.Select(m => $"{m.Nom} ({m.Colonne})"))}", null);
     }
 
+    /// <summary>Les natures qui font « le bilan » au sens du controle bilan_lisible : les comptes annuels eux-memes.</summary>
+    private static readonly HashSet<NaturePiece> NaturesBilan = [NaturePiece.BilanActif, NaturePiece.BilanPassif, NaturePiece.CompteResultat,
+                                                                 NaturePiece.Annexe, NaturePiece.BilanSimplifie, NaturePiece.CompteResultatSimplifie];
+
+    /// <summary>
+    /// Le BILAN est lisible (RIG v2 : « Bilan lisible », IADca.cs:84) : chaque page des pieces qui portent les comptes (un reperage, sur ou
+    /// douteux, de bilan, compte de resultat ou annexe) a un texte -- sa couche texte ou la reconnaissance de texte de son image (OcrPages.cs).
+    /// Une page illisible AILLEURS (la photo d'une piece d'identite, mesure du flux 89220) ne rend pas le bilan illisible. Aucune piece ne
+    /// porte les comptes : toutes les pages comptent (le bilan peut etre dans une page illisible).
+    /// </summary>
     private static Regle ReglePagesLisibles(Pieces p)
     {
         if (!p.Disponibles) return NeSaitPas(p.Raison);
-        var pages = p.Lues!.Pieces.Sum(x => x.Pages.Count);
-        var illisibles = p.Illisibles();
+        var comptes = p.Lues!.Pieces.Where(x => x.Reperages.Any(r => NaturesBilan.Contains(r.Nature))).ToList();
+        var jugees = comptes.Count > 0 ? comptes : [.. p.Lues.Pieces];
+        var illisibles = jugees.SelectMany(x => x.PagesIllisibles()).ToList();
         if (illisibles.Count > 0) return NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)})");
-        return Ok(new Preuve($"{p.Lues.Pieces.Count} pièce(s), {pages} page(s), toutes avec leur texte", p.Dossier, "chaque page lisible", p.Dossier),
-                  "toutes les pages ont un texte");
+        var pages = jugees.Sum(x => x.Pages.Count);
+        var reconnues = jugees.Sum(x => x.Pages.Count(pg => pg.Reconnaissance is not null));
+        var quoi = comptes.Count > 0 ? $"{comptes.Count} pièce(s) des comptes ({string.Join(", ", comptes.Select(x => $"« {x.Fichier} »"))})" : $"{jugees.Count} pièce(s)";
+        return Ok(new Preuve($"{quoi}, {pages} page(s), toutes avec leur texte{(reconnues > 0 ? $", dont {reconnues} lue(s) par reconnaissance de texte" : "")}",
+                             p.Dossier, "chaque page du bilan lisible", p.Dossier),
+                  comptes.Count > 0 ? "toutes les pages des comptes ont un texte" : "toutes les pages ont un texte");
     }
 
     // --------------------------------------------------------------------------------------------------------------------------------

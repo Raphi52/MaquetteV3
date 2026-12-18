@@ -14,7 +14,7 @@
     "coherence_niveau_confidentialite": { "verdict": "Conforme", "trouve": "bilan confidentiel non, résultat confidentiel oui, présentation simplifiée non", "source": "DMTDCA_RESULTAT_CONFI", "attendu": "niveau 2", "sourceAttendue": "niveauConfidentialite" },
     "coherence_holding": { "verdict": "Conforme", "trouve": "Boulangerie, pâtisserie", "source": "ACTVT_ACTIVITE_DECLAREE", "attendu": "société non holding", "sourceAttendue": "niveauConfidentialite" },
     "fichiers_declares": { "verdict": "Conforme", "trouve": "3-Compte de résultat.pdf", "source": "dossier des pièces du flux", "attendu": "2-Déclaration de confidentialité.pdf", "sourceAttendue": "DMTDCA_NOM_FICHIER" },
-    "bilan_lisible": { "verdict": "Conforme", "trouve": "4 pièce(s), 6 page(s)", "source": "dossier des pièces du flux", "attendu": "chaque page lisible", "sourceAttendue": "dossier des pièces du flux" },
+    "bilan_lisible": { "verdict": "Conforme", "trouve": "2 pièce(s) des comptes (« 1-Bilan Annuel.pdf », « 3-Compte de résultat.pdf »), 4 page(s)", "source": "dossier des pièces du flux", "attendu": "chaque page du bilan lisible", "sourceAttendue": "dossier des pièces du flux" },
     "presence_bilan_actif": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Annuel.pdf, page 1", "attendu": "présente", "sourceAttendue": "L.232-21" },
     "presence_bilan_passif": { "verdict": "Conforme", "trouve": "présente", "source": "1-Bilan Annuel.pdf, page 2", "attendu": "présente", "sourceAttendue": "L.232-21" },
     "presence_compte_de_resultat": { "verdict": "Conforme", "trouve": "présente", "source": "3-Compte de résultat.pdf, page 1", "attendu": "présente", "sourceAttendue": "L.232-21" },

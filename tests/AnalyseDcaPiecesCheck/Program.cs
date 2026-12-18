@@ -1,3 +1,10 @@
+using System.Diagnostics.Tracing;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using PdfSharp.Drawing;
@@ -17,13 +24,20 @@ using RigV3.Serveur.Socle.Greffes;
 //     dessine, une annexe seule nommee PJ_232 (« Frais d'etablissement » n'y prouve pas le bilan), un PDF CORROMPU, un PDF TRONQUE, un
 //     fichier NON PDF, une piece dans un sous-dossier et un Thumbs.db (qui n'est pas une piece) ;
 //   - flux 102 : un dossier qui ne contient qu'un Thumbs.db (vide) ; flux 106 : un dossier vide ; flux 103 : absent ; greffe 0000 : absent ;
-//   - flux 104 : un PDF de 5 pages, lu avec une limite de 3 pages puis de 5 (jumeau), et avec une limite de taille juste dessous puis egale.
+//   - flux 104 : un PDF de 5 pages, lu avec une limite de 3 pages puis de 5 (jumeau), et avec une limite de taille juste dessous puis egale ;
+//   - flux 107, 108, 109 : des PDF IMAGES, comme les scans de RIG_DEV (texte dessine dans une image, sans couche texte, le tampon DocuSign
+//     seul en texte) : lus par RECONNAISSANCE DE TEXTE (OcrPages.cs, lot 7), avec une page blanche, une page illisible (texte en miroir),
+//     une piece d'identite illisible a cote de comptes lisibles ; limites de temps et de pages, langue absente, reconnaissance coupee.
 // Puis : les reglages (appsettings, variable d'environnement du dev, defaut de RIG v2 par le registre), la lecture seule des noms declares,
 // la regle de presence de ReglesDca sur un reperage sur ou douteux (jumeaux), et que chaque phrase d'un reperage sur est sur sa page.
+// Enfin AUCUN APPEL RESEAU pendant la reconnaissance : les fonctions WS2_32 que Tesseract importe (son visualiseur de debogage ScrollView)
+// sont detournees vers un compteur, les sources reseau de .NET sont ecoutees, et les bibliotheques natives ne nomment aucune autre
+// bibliotheque reseau (jumeaux : un appel par la table detournee est compte, une connexion locale est vue, winhttp.dll nomme WS2_32).
 //
 // Mode outil : « AnalyseDcaPiecesCheck.exe --partage <dossier du greffe> <id du flux> » lit un VRAI flux sur le partage du poste (racine de
 // RIG v2 : registre, puis INTEGRATION_BILANS_DEMAT$), en lecture seule, sans base, et affiche ses pieces, pages et reperages.
 
+[SupportedOSPlatform("windows")]
 internal static class Programme
 {
     private static readonly List<string> Echecs = [];
@@ -46,6 +60,9 @@ internal static class Programme
         Console.OutputEncoding = Encoding.UTF8;
         GlobalFontSettings.UseWindowsFontsUnderWindows = true;
         if (args is ["--partage", var greffe, var id]) return await PartageAsync(greffe, int.Parse(id, System.Globalization.CultureInfo.InvariantCulture));
+        if (args is ["--mesure", var dossierGreffe, ..])
+            return await MesureAsync(dossierGreffe, args.Length > 2 && args[2] != "-" ? args[2] : null,
+                                     args.Length > 3 ? int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : null);
 
         var racine = Path.Combine(Path.GetTempPath(), "AnalyseDcaPiecesCheck-" + Guid.NewGuid().ToString("N")[..8]);
         try
@@ -62,6 +79,7 @@ internal static class Programme
             await LimitesAsync(racine);
             LectureSeule();
             Presence(flux101);
+            await ReconnaissanceAsync(racine);
         }
         finally
         {
@@ -96,6 +114,8 @@ internal static class Programme
     // ------------------------------------------------------------------------------------------------------------------------------
 
     private static readonly string[] Blanche = [];
+    /// <summary>La raison d'une page sans texte que la reconnaissance a lue sans rien y trouver.</summary>
+    private const string SansTexteBlanche = "sans texte (scan ?) ; la reconnaissance de texte n'y lit aucun texte (page blanche ?)";
     private static readonly string[] Tampon = ["Docusign Envelope ID: 05D36668-63DE-8A14-81B4-4ABE1A2BBAEA"];
 
     /// <summary>Un PDF ecrit par PDFsharp : une page par tableau de lignes ; un tableau vide = une page sans texte (un cadre dessine, comme un scan).</summary>
@@ -176,6 +196,61 @@ internal static class Programme
         File.WriteAllBytes(Path.Combine(Flux(racine, 102), "Thumbs.db"), [0, 1, 2]);
         Flux(racine, 106);
         File.WriteAllBytes(Path.Combine(Flux(racine, 104), "long.pdf"), Pdf(["ANNEXE page 1"], ["ANNEXE page 2"], ["ANNEXE page 3"], ["ANNEXE page 4"], ["ANNEXE page 5"]));
+
+        // Les SCANS (lot 7) : des images de texte, sans couche texte ; le tampon DocuSign, seul en texte sur la page 1, comme sur RIG_DEV.
+        var actif = Scan(ScanActif);
+        var passif = Scan(ScanPassif);
+        var resultat = Scan(ScanResultat);
+        var blanche = Scan([]);
+        var miroir = Scan(["BILAN - ACTIF", "Immobilisations incorporelles 1 200", "Capital social ou individuel 10 000", "TOTAL GÉNÉRAL 45 300",
+                           "Le présent bilan a été arrêté par le gérant le 30 juin 2026."], miroir: true);
+        File.WriteAllBytes(Path.Combine(Flux(racine, 107), "PJ_232-2001-bilan_compte_de_resultat_et_annexes.pdf"),
+                           PdfImages((actif, true), (passif, false), (resultat, false), (blanche, false), (miroir, false)));
+        File.WriteAllBytes(Path.Combine(Flux(racine, 108), "PJ_232-2002-bilan_compte_de_resultat_et_annexes.pdf"), PdfImages((actif, true), (passif, false), (resultat, false)));
+        File.WriteAllBytes(Path.Combine(Flux(racine, 108), "PJ_11-2003-copie_de_la_carte_nationale_didentite.pdf"), PdfImages((miroir, false)));
+        File.WriteAllBytes(Path.Combine(Flux(racine, 109), "PJ_232-2004-bilan_compte_de_resultat_et_annexes.pdf"), PdfImages((actif, true), (passif, false)));
+    }
+
+    private static readonly string[] ScanActif = ["BOULANGERIE DES ESSAIS", "BILAN - ACTIF", "Immobilisations incorporelles 1 200",
+                                                  "Disponibilités 3 400", "TOTAL GÉNÉRAL 45 300"];
+    private static readonly string[] ScanPassif = ["BILAN - PASSIF avant répartition", "Capital social ou individuel 10 000",
+                                                   "Capitaux propres 25 000", "TOTAL GÉNÉRAL 45 300"];
+    private static readonly string[] ScanResultat = ["COMPTE DE RÉSULTAT DE L'EXERCICE", "Chiffre d'affaires net 120 000", "RÉSULTAT DE L'EXERCICE 8 500"];
+
+    /// <summary>Une page « scannee » : une image A4 a 200 points par pouce ou les lignes sont DESSINEES (aucun texte) ; en miroir, illisible.</summary>
+    private static byte[] Scan(string[] lignes, bool miroir = false)
+    {
+        using var image = new Bitmap(1654, 2339);
+        image.SetResolution(200, 200);
+        using (var g = Graphics.FromImage(image))
+        {
+            g.Clear(Color.White);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using var police = new Font("Arial", 34, GraphicsUnit.Pixel);
+            var y = 160f;
+            foreach (var l in lignes) { g.DrawString(l, police, Brushes.Black, 150, y); y += 60; }
+        }
+        if (miroir) image.RotateFlip(RotateFlipType.RotateNoneFlipX);
+        using var flux = new MemoryStream();
+        image.Save(flux, ImageFormat.Png);
+        return flux.ToArray();
+    }
+
+    /// <summary>Un PDF de pages IMAGES (PDFsharp) : chaque image couvre sa page A4 ; <c>tampon</c> ajoute le tampon DocuSign en texte, en haut.</summary>
+    private static byte[] PdfImages(params (byte[] Image, bool Tampon)[] pages)
+    {
+        using var doc = new PdfDocument();
+        var fonte = new XFont("Arial", 8);
+        foreach (var (png, tampon) in pages)
+        {
+            var page = doc.AddPage();
+            using var gfx = XGraphics.FromPdfPage(page);
+            using (var image = XImage.FromStream(new MemoryStream(png))) gfx.DrawImage(image, 0, 0, page.Width.Point, page.Height.Point);
+            if (tampon) gfx.DrawString(Tampon[0], fonte, XBrushes.Black, new XPoint(20, 14));
+        }
+        using var flux = new MemoryStream();
+        doc.Save(flux);
+        return flux.ToArray();
     }
 
     private static PieceFlux? Piece(PiecesDuFlux f, string nom) => f.Pieces.FirstOrDefault(p => p.Fichier == nom);
@@ -206,11 +281,12 @@ internal static class Programme
 
         var pj232 = Piece(f, "PJ_232-1001-bilan_compte_de_resultat_et_annexes.pdf");
         Exiger(pj232 is { Illisible: null, Pages.Count: 6 }, $"PJ_232 : 6 pages ({pj232?.Pages.Count})");
-        Exiger(pj232?.Pages[3] is { SansTexte: true, Texte: "", Illisible: "sans texte (scan ?)" }, $"PJ_232 page 4 (blanche) : « sans texte (scan ?) » ({pj232?.Pages[3].Illisible})");
+        Exiger(pj232?.Pages[3] is { SansTexte: true, Texte: "", Reconnaissance: null, Illisible: SansTexteBlanche },
+               $"PJ_232 page 4 (blanche) : « sans texte (scan ?) », et la reconnaissance de texte n'y lit rien ({pj232?.Pages[3].Illisible})");
         Exiger(pj232?.Pages[5] is { SansTexte: true, Texte: "" } p6 && p6.Illisible!.StartsWith("sans texte (scan ?)", StringComparison.Ordinal) && p6.Illisible.Contains("Docusign", StringComparison.Ordinal),
                $"PJ_232 page 6 (seulement le tampon DocuSign, comme les scans signés de RIG_DEV) : sans texte, le tampon nommé ({pj232?.Pages[5].Illisible})");
         Exiger(pj232?.Pages.Where(p => !p.SansTexte).Select(p => p.Numero).SequenceEqual([1, 2, 3, 5]) == true, "PJ_232 : jumeau, les pages 1, 2, 3, 5 ont leur texte");
-        Exiger(pj232?.PagesIllisibles().ToList() is [var a, var b] && a.EndsWith("page 4 : sans texte (scan ?)", StringComparison.Ordinal) && b.Contains("page 6", StringComparison.Ordinal),
+        Exiger(pj232?.PagesIllisibles().ToList() is [var a, var b] && a.EndsWith("page 4 : " + SansTexteBlanche, StringComparison.Ordinal) && b.Contains("page 6", StringComparison.Ordinal),
                $"PJ_232 : PagesIllisibles nomme les pages 4 et 6 ({string.Join(" ; ", pj232?.PagesIllisibles() ?? [])})");
     }
 
@@ -444,6 +520,224 @@ internal static class Programme
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------
+    // LA RECONNAISSANCE DE TEXTE DES PAGES SCANNEES (lot 7 : OcrPages.cs)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private static async Task ReconnaissanceAsync(string racine)
+    {
+        Console.WriteLine("=== reconnaissance de texte (pages scannées)");
+        var dossierGreffe = Path.Combine(racine, Greffe);
+        var options = new OptionsPieces { Racine = racine };
+        Exiger(options.Reconnaissance is { Active: true, PagesMax: 100, ConfianceMin: 60 } && options.Reconnaissance.DelaiParPage == TimeSpan.FromSeconds(30)
+               && File.Exists(Path.Combine(options.Reconnaissance.Donnees, "fra.traineddata")),
+               $"défaut : reconnaissance active, 30 s par page, 100 pages par dépôt, confiance 60 %, modèle français à côté du serveur ({options.Reconnaissance})");
+
+        // Aucun appel reseau pendant la reconnaissance du flux 107 (5 pages scannees).
+        var appelsAvant = _appelsReseau;
+        var (detournees, restaurer) = DetournerReseau(Path.Combine(OptionsReconnaissance.DossierNatif, "tesseract50.dll"));
+        PiecesDuFlux lu;
+        using (var ecoute = new EcouteReseau())
+        {
+            var chrono = System.Diagnostics.Stopwatch.StartNew();
+            lu = await LireAsync(new LecturePdf(dossierGreffe, options), 107);
+            Console.WriteLine($"   flux 107 lu en {chrono.Elapsed.TotalSeconds:0.0} s");
+            Exiger(detournees == 10 && _appelsReseau == appelsAvant,
+                   $"aucune fonction réseau appelée par Tesseract pendant la reconnaissance ({_appelsReseau - appelsAvant} appel(s) sur les {detournees} entrées WS2_32 détournées)");
+            Exiger(ecoute.Vus.Count == 0, $"aucune connexion ni résolution de nom de .NET pendant la reconnaissance ({string.Join(", ", ecoute.Vus)})");
+            Exiger(AppelerPar(restaurer) && _appelsReseau == appelsAvant + 1, "jumeau : un appel par la table d'imports détournée de Tesseract est compté");
+            restaurer.Retablir();
+            Exiger(ConnexionLocale() && ecoute.Vus.Any(v => v.EndsWith("ConnectStart", StringComparison.Ordinal)), $"jumeau : une connexion locale est vue par l'écoute ({string.Join(", ", ecoute.Vus)})");
+        }
+        var natifs = new[] { Path.Combine(OptionsReconnaissance.DossierNatif, "leptonica-1.82.0.dll"), Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", "pdfium.dll") };
+        foreach (var n in natifs)
+            Exiger(File.Exists(n) && BibliothequesReseau(n).Count == 0, $"{Path.GetFileName(n)} ne nomme aucune bibliothèque réseau ({string.Join(", ", File.Exists(n) ? BibliothequesReseau(n) : ["absent"])})");
+        Exiger(BibliothequesReseau(Path.Combine(OptionsReconnaissance.DossierNatif, "tesseract50.dll")).SequenceEqual(["ws2_32"]),
+               $"tesseract50.dll ne nomme que WS2_32, détourné ci-dessus ({string.Join(", ", BibliothequesReseau(Path.Combine(OptionsReconnaissance.DossierNatif, "tesseract50.dll")))})");
+        Exiger(BibliothequesReseau(Path.Combine(Environment.SystemDirectory, "winhttp.dll")).Contains("ws2_32"), "jumeau : winhttp.dll de Windows nomme WS2_32 (la recherche n'est pas aveugle)");
+
+        // Le PDF image : chaque page lue par reconnaissance, marquee, classee.
+        var scan = Piece(lu, "PJ_232-2001-bilan_compte_de_resultat_et_annexes.pdf");
+        Exiger(scan is { Illisible: null, Pages.Count: 5 }, $"PDF image : 5 pages ({scan?.Pages.Count}, {scan?.Illisible})");
+        for (var i = 0; i < 3; i++)
+            Exiger(scan?.Pages[i] is { SansTexte: false, Illisible: null, Reconnaissance: { } r } && r.StartsWith("lue par reconnaissance de texte (confiance ", StringComparison.Ordinal),
+                   $"PDF image page {i + 1} : lue par reconnaissance de texte, marquée ({scan?.Pages[i].Reconnaissance ?? scan?.Pages[i].Illisible})");
+        var p1 = scan?.Pages[0].Texte ?? "";
+        Exiger(p1.Contains("BILAN - ACTIF", StringComparison.Ordinal) && p1.Contains("Immobilisations incorporelles 1 200", StringComparison.Ordinal)
+               && p1.Contains("TOTAL GÉNÉRAL 45 300", StringComparison.Ordinal), $"page 1 : le texte de l'image, accents et montants compris (« {p1.Replace('\n', '|')} »)");
+        Exiger(scan?.Pages[1].Texte.Contains("Capital social ou individuel 10 000", StringComparison.Ordinal) == true, $"page 2 : « Capital social ou individuel 10 000 » (« {scan?.Pages[1].Texte.Replace('\n', '|')} »)");
+        Exiger(scan?.Pages[3] is { SansTexte: true, Reconnaissance: null, Illisible: SansTexteBlanche }, $"page blanche : sans texte, la reconnaissance n'y lit rien ({scan?.Pages[3].Illisible})");
+        Exiger(scan?.Pages[4] is { SansTexte: true, Reconnaissance: null } p5 && p5.Illisible!.StartsWith("sans texte (scan ?) ; reconnaissance de texte de mauvaise qualité", StringComparison.Ordinal),
+               $"page illisible (texte en miroir) : sans texte, « mauvaise qualité » avec la raison ({scan?.Pages[4].Illisible})");
+        Exiger(scan?.PagesIllisibles().Count() == 2, $"PagesIllisibles nomme la page blanche et la page illisible ({string.Join(" ; ", scan?.PagesIllisibles() ?? [])})");
+        Surs(lu, "PJ_232-2001-bilan_compte_de_resultat_et_annexes.pdf", (NaturePiece.BilanActif, 1), (NaturePiece.BilanPassif, 2), (NaturePiece.CompteResultat, 3));
+        foreach (var r in scan?.Reperages.Where(r => r.Sur) ?? [])
+            Exiger(scan!.Pages.First(x => x.Numero == r.Page).Texte.Contains(r.Phrase, StringComparison.Ordinal), $"scan : la phrase « {r.Phrase} » ({r.Nature}) est sur la page {r.Page} reconnue");
+
+        // Les regles et la garde des citations lisent ce texte ; la preuve dit que la page a ete lue par reconnaissance.
+        var dossier = new DossierDca { Flux = new FluxDca { IdFlux = 107 } };
+        ResultatControle Controle(PiecesDuFlux p, string id) => ReglesDca.Etage1(dossier, p, null).Single(r => r.Id == id);
+        var actif = Controle(lu, ReglesDca.PresenceBilanActif);
+        Exiger(actif.Verdict == Verdict.Conforme && actif.Preuve?.DeTrouve is { Page: 1, Lecture: { } lecture } source && lecture.StartsWith("lue par reconnaissance de texte", StringComparison.Ordinal)
+               && source.ToString().Contains(", page 1, lue par reconnaissance de texte (confiance ", StringComparison.Ordinal),
+               $"présence du bilan actif sur le scan : Conforme, la preuve dit « page 1, lue par reconnaissance de texte » ({actif.Verdict} : {actif.Preuve?.DeTrouve})");
+        var cr = Controle(lu, ReglesDca.PresenceCompteResultat);
+        Exiger(cr.Verdict == Verdict.Conforme && cr.Preuve?.DeTrouve.Page == 3, $"présence du compte de résultat sur le scan : Conforme, page 3 ({cr.Verdict} : {cr.Raison})");
+        var lisibleScan = Controle(lu, ReglesDca.PagesLisibles);
+        Exiger(lisibleScan.Verdict == Verdict.JeNeSaisPas && lisibleScan.Raison.Contains("page 4", StringComparison.Ordinal) && lisibleScan.Raison.Contains("page 5", StringComparison.Ordinal)
+               && lisibleScan.Raison.Contains("mauvaise qualité", StringComparison.Ordinal),
+               $"bilan lisible : une page blanche et une page illisible DANS le bilan = Je ne sais pas, les pages nommées ({lisibleScan.Verdict} : {lisibleScan.Raison})");
+        var ligneCapital = scan?.Pages[1].Texte.Split('\n').FirstOrDefault(l => l.Contains("Capital social", StringComparison.Ordinal)) ?? "";
+        var question = new QuestionIa("capital", "Quel est le capital social ?", FormeReponse.OuiNon);
+        Exiger(GardeCitation.Verifier(question, scan!, ReponseIa.Trouvee("oui", 2, ligneCapital)).Sait,
+               $"garde des citations : une phrase de la page 2 reconnue est retrouvée (« {ligneCapital} »)");
+        Exiger(GardeCitation.Verifier(question, scan!, ReponseIa.Trouvee("oui", 2, "Capital social ou individuel 99 999")).Raison?.StartsWith("citation introuvable page 2", StringComparison.Ordinal) == true,
+               "jumeau : une phrase absente de la page reconnue est écartée (citation introuvable page 2)");
+
+        // Une piece d'identite illisible a cote de comptes lisibles ne rend pas le bilan illisible (RIG v2 : « Bilan lisible »).
+        var flux108 = await LireAsync(new LecturePdf(dossierGreffe, options), 108);
+        var lisible = Controle(flux108, ReglesDca.PagesLisibles);
+        Exiger(lisible.Verdict == Verdict.Conforme && lisible.Preuve?.Trouve.Contains("lue(s) par reconnaissance de texte", StringComparison.Ordinal) == true,
+               $"bilan lisible : les comptes scannés lus, la pièce d'identité illisible à côté = Conforme ({lisible.Verdict} : {lisible.Preuve?.Trouve ?? lisible.Raison})");
+        Exiger(Piece(flux108, "PJ_11-2003-copie_de_la_carte_nationale_didentite.pdf")?.Pages.Single().SansTexte == true, "flux 108 : la pièce d'identité reste sans texte");
+
+        // Les limites, la langue, la reconnaissance coupee : flux 109 (2 pages scannees), une piece par lecture.
+        async Task<PieceFlux?> Lire109(OptionsReconnaissance r) => (await LireAsync(new LecturePdf(dossierGreffe, options with { Reconnaissance = r }), 109)).Pieces.SingleOrDefault();
+        var defaut = new OptionsReconnaissance();
+        var trop = await Lire109(defaut with { DelaiParPage = TimeSpan.FromMilliseconds(1) });
+        Exiger(trop?.Pages.All(p => p.SansTexte && p.Illisible!.Contains("reconnaissance de texte abandonnée : plus de 1 ms sur la page (AnalyseDepots:Pieces:Reconnaissance:SecondesParPage)", StringComparison.Ordinal)) == true
+               && trop.PagesIllisibles().First().Contains("page 1 :", StringComparison.Ordinal),
+               $"page trop longue (limite 1 ms) : abandonnée et nommée ({string.Join(" ; ", trop?.PagesIllisibles() ?? [])})");
+        var limite = await Lire109(defaut with { PagesMax = 1 });
+        Exiger(limite?.Pages[0].Reconnaissance is not null && limite.Pages[1].Illisible?.EndsWith("non reconnue : au-delà de la limite de 1 pages reconnues par dépôt (AnalyseDepots:Pieces:Reconnaissance:PagesMax)", StringComparison.Ordinal) == true,
+               $"PagesMax = 1 : la page 1 lue, la page 2 non reconnue, la limite nommée ({limite?.Pages[1].Illisible})");
+        var deux = await Lire109(defaut with { PagesMax = 2 });
+        Exiger(deux?.Pages.All(p => p.Reconnaissance is not null) == true, "jumeau : PagesMax = 2, les deux pages lues");
+        var sansModele = Directory.CreateDirectory(Path.Combine(racine, "tessdata-vide")).FullName;
+        var sansLangue = await Lire109(defaut with { Donnees = sansModele });
+        Exiger(sansLangue is { Illisible: null } && sansLangue.Pages.All(p => p.SansTexte && p.Illisible!.Contains($"reconnaissance de texte indisponible : langue française absente (fra.traineddata introuvable dans {sansModele}", StringComparison.Ordinal)),
+               $"langue française absente : les pages restent sans texte, la raison le dit, pas d'exception ({sansLangue?.Pages.FirstOrDefault()?.Illisible})");
+        var exigeante = await Lire109(defaut with { ConfianceMin = 100 });
+        Exiger(exigeante?.Pages[1].Illisible?.Contains("reconnaissance de texte de mauvaise qualité : confiance ", StringComparison.Ordinal) == true
+               && exigeante.Pages[1].Illisible!.Contains("au-dessous de 100 %", StringComparison.Ordinal),
+               $"confiance minimale 100 % : la page reste sans texte, « confiance N % » ({exigeante?.Pages[1].Illisible})");
+        var coupee = await Lire109(defaut with { Active = false });
+        Exiger(coupee?.Pages[0] is { Reconnaissance: null } c0 && c0.Illisible == $"sans texte (scan ?) : seul le tampon « {Tampon[0]} »" && coupee.Pages[1].Illisible == "sans texte (scan ?)",
+               $"reconnaissance coupée : les pages gardent leur raison d'origine ({coupee?.Pages[0].Illisible} | {coupee?.Pages[1].Illisible})");
+
+        var reglee = OptionsPieces.Lire(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AnalyseDepots:Pieces:Reconnaissance:SecondesParPage"] = "12", ["AnalyseDepots:Pieces:Reconnaissance:PagesMax"] = "40",
+            ["AnalyseDepots:Pieces:Reconnaissance:ConfianceMin"] = "70", ["AnalyseDepots:Pieces:Reconnaissance:Active"] = "false",
+        }).Build(), () => null).Reconnaissance;
+        Exiger(reglee is { Active: false, PagesMax: 40, ConfianceMin: 70 } && reglee.DelaiParPage == TimeSpan.FromSeconds(12), $"appsettings : la sous-section Reconnaissance est lue ({reglee})");
+        var refus = false;
+        try { OptionsReconnaissance.Lire(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AnalyseDepots:Pieces:Reconnaissance:SecondesParPage"] = "0" }).Build()); }
+        catch (InvalidOperationException) { refus = true; }
+        Exiger(refus, "SecondesParPage = 0 est refusé au démarrage");
+    }
+
+    // --- aucun appel reseau ---------------------------------------------------------------------------------------------------------
+
+    private static int _appelsReseau;
+
+    /// <summary>Ce qu'execute une fonction WS2_32 detournee : compter l'appel et rendre une erreur (SOCKET_ERROR / INVALID_SOCKET).</summary>
+    [UnmanagedCallersOnly]
+    private static nint ReseauRefuse()
+    {
+        Interlocked.Increment(ref _appelsReseau);
+        return -1;
+    }
+
+    /// <summary>Les entrees WS2_32 de la table d'imports d'une bibliotheque chargee, et de quoi les retablir.</summary>
+    private sealed class Detournement(List<(nint Adresse, nint Origine)> entrees)
+    {
+        public IReadOnlyList<(nint Adresse, nint Origine)> Entrees => entrees;
+        public unsafe void Retablir()
+        {
+            foreach (var (adresse, origine) in entrees) Ecrire(adresse, origine);
+        }
+    }
+
+    /// <summary>
+    /// Detourne vers <see cref="ReseauRefuse"/> chaque fonction que <paramref name="dll"/> importe de WS2_32.dll (table d'imports du PE 64 bits :
+    /// ses appels passent par ces entrees). Rend le nombre d'entrees detournees.
+    /// </summary>
+    private static unsafe (int Nombre, Detournement Retour) DetournerReseau(string dll)
+    {
+        var module = (byte*)NativeLibrary.Load(dll);
+        var nt = *(int*)(module + 0x3C);
+        var optionnel = module + nt + 24;
+        if (*(ushort*)optionnel != 0x20B) throw new InvalidOperationException($"{dll} : PE 64 bits attendu");
+        var imports = module + *(int*)(optionnel + 112 + 8);
+        var entrees = new List<(nint, nint)>();
+        for (var d = imports; *(int*)(d + 12) != 0; d += 20)
+        {
+            if (!string.Equals(Marshal.PtrToStringAnsi((nint)(module + *(int*)(d + 12))), "WS2_32.dll", StringComparison.OrdinalIgnoreCase)) continue;
+            for (var iat = (nint*)(module + *(int*)(d + 16)); *iat != 0; iat++)
+            {
+                entrees.Add(((nint)iat, *iat));
+                Ecrire((nint)iat, (nint)(delegate* unmanaged<nint>)&ReseauRefuse);
+            }
+        }
+        return (entrees.Count, new Detournement(entrees));
+    }
+
+    private static unsafe void Ecrire(nint adresse, nint valeur)
+    {
+        if (!VirtualProtect(adresse, (nuint)sizeof(nint), 0x04, out var ancien)) throw new InvalidOperationException("VirtualProtect refusé");
+        *(nint*)adresse = valeur;
+        VirtualProtect(adresse, (nuint)sizeof(nint), ancien, out _);
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool VirtualProtect(nint adresse, nuint taille, uint protection, out uint ancienne);
+
+    /// <summary>Appelle la premiere entree detournee comme le ferait Tesseract (connect, socket... : on n'y passe que des zeros).</summary>
+    private static unsafe bool AppelerPar(Detournement d)
+    {
+        if (d.Entrees.Count == 0) return false;
+        var fonction = (delegate* unmanaged<nint, nint, int, nint>)(*(nint*)d.Entrees[0].Adresse);
+        return fonction(0, 0, 0) == -1;
+    }
+
+    /// <summary>Les sources d'evenements reseau de .NET : connexion, resolution de nom, requete HTTP.</summary>
+    private sealed class EcouteReseau : EventListener
+    {
+        public List<string> Vus { get; } = [];
+        protected override void OnEventSourceCreated(EventSource source)
+        {
+            if (source.Name is "System.Net.Sockets" or "System.Net.NameResolution" or "System.Net.Http") EnableEvents(source, EventLevel.Informational);
+        }
+        protected override void OnEventWritten(EventWrittenEventArgs e)
+        {
+            if (e.EventName is "ConnectStart" or "ResolutionStart" or "RequestStart") lock (Vus) Vus.Add($"{e.EventSource.Name}/{e.EventName}");
+        }
+    }
+
+    private static bool ConnexionLocale()
+    {
+        var ecoute = new TcpListener(IPAddress.Loopback, 0);
+        ecoute.Start();
+        try
+        {
+            using var client = new TcpClient();
+            client.Connect(IPAddress.Loopback, ((IPEndPoint)ecoute.LocalEndpoint).Port);
+            return client.Connected;
+        }
+        finally { ecoute.Stop(); }
+    }
+
+    /// <summary>Les bibliotheques reseau de Windows qu'un fichier nomme (table d'imports, chargement par nom : leur nom est dans le binaire).</summary>
+    private static List<string> BibliothequesReseau(string fichier)
+    {
+        var octets = File.ReadAllBytes(fichier);
+        var ascii = Encoding.Latin1.GetString(octets);
+        var large = Encoding.Unicode.GetString(octets);
+        return [.. new[] { "ws2_32", "wsock32", "winhttp", "wininet", "urlmon", "mswsock", "dnsapi", "libcurl" }
+                   .Where(n => ascii.Contains(n, StringComparison.OrdinalIgnoreCase) || large.Contains(n, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
     // MODE OUTIL : UN VRAI FLUX DU PARTAGE
     // ------------------------------------------------------------------------------------------------------------------------------
 
@@ -457,10 +751,85 @@ internal static class Programme
         foreach (var p in lu.Pieces)
         {
             var sansTexte = p.Pages.Count(x => x.SansTexte);
-            Console.WriteLine($"- {p.Fichier} : {(p.Illisible ?? $"{p.Pages.Count} page(s), {sansTexte} sans texte")}");
+            Console.WriteLine($"- {p.Fichier} : {(p.Illisible ?? $"{p.Pages.Count} page(s), {sansTexte} sans texte, {p.Pages.Count(x => x.Reconnaissance is not null)} lue(s) par reconnaissance")}");
+            foreach (var x in p.Pages.Where(x => x.Reconnaissance is not null || x.SansTexte))
+                Console.WriteLine($"    p{x.Numero} {x.Reconnaissance ?? x.Illisible} « {Extrait(x.Texte)} »");
             foreach (var r in p.Reperages)
                 Console.WriteLine($"    {r.Nature} p{r.Page}{(r.Sur ? "" : " (doute : " + r.Doute + ")")} « {(r.Phrase.Length > 70 ? r.Phrase[..70] + "…" : r.Phrase)} »");
         }
         return lu.Introuvables is null ? 0 : 2;
+    }
+
+    private static string Extrait(string texte)
+    {
+        var une = texte.Replace('\n', ' ');
+        return une.Length <= 90 ? une : une[..90] + "…";
+    }
+
+    /// <summary>
+    /// MODE MESURE : TOUS les flux du dossier d'un greffe sur le partage (« --mesure 9995 [fichier.csv|-] [echantillon] »), lus par la couche
+    /// texte des PDF SEULE (reconnaissance de texte coupee) : combien de pieces et de pages n'ont pas de texte, et combien de pieces que le nom
+    /// annonce comme comptes (bilan, compte de resultat, annexe) sont entierement sans texte. Une ligne par piece dans le CSV s'il est demande.
+    /// Avec un ECHANTILLON de n flux (un sur « nombre / n », dans l'ordre des numeros), la reconnaissance de texte est ACTIVE (reglages par
+    /// defaut) : ce qu'elle lit, ce qui reste sans texte et pourquoi, le temps par page.
+    /// </summary>
+    private static async Task<int> MesureAsync(string greffe, string? csv, int? echantillon)
+    {
+        var options = OptionsPieces.Lire(new ConfigurationBuilder().AddEnvironmentVariables().Build());
+        if (echantillon is null) options = options with { Reconnaissance = options.Reconnaissance with { Active = false } };
+        var dossierGreffe = options.DossierDuGreffe(greffe)!;
+        var flux = Directory.EnumerateDirectories(dossierGreffe).Select(Path.GetFileName)
+                            .Where(n => n!.Length == 10 && n.All(char.IsAsciiDigit)).Select(n => int.Parse(n!, System.Globalization.CultureInfo.InvariantCulture)).Order().ToList();
+        Console.WriteLine($"{dossierGreffe} : {flux.Count} dossiers de flux");
+        if (echantillon is { } n)
+        {
+            var pas = Math.Max(1, flux.Count / n);
+            flux = [.. flux.Where((_, i) => i % pas == 0).Take(n)];
+            Console.WriteLine($"Échantillon : {flux.Count} flux (un sur {pas}), reconnaissance de texte active ({options.Reconnaissance})");
+        }
+        var debut = DateTime.Now;
+        var lecteur = new LecturePdf(dossierGreffe, options);
+        var lus = new System.Collections.Concurrent.ConcurrentBag<(int Id, PiecesDuFlux Lu)>();
+        await Parallel.ForEachAsync(flux, new ParallelOptions { MaxDegreeOfParallelism = echantillon is null ? 6 : 3 }, async (id, ct) => lus.Add((id, await lecteur.LireAsync(id, ct))));
+
+        static bool Comptes(PieceFlux p) => ClassementPieces.AnnonceDuNom(Path.GetFileName(p.Fichier), []) is { } a
+                                            && a.Natures.Any(n => n is NaturePiece.BilanActif or NaturePiece.BilanPassif or NaturePiece.CompteResultat or NaturePiece.Annexe);
+        var pieces = lus.Where(x => x.Lu.Introuvables is null).SelectMany(x => x.Lu.Pieces.Select(p => (x.Id, Piece: p))).ToList();
+        var pdf = pieces.Where(x => x.Piece.Illisible is null).ToList();
+        var pages = pdf.SelectMany(x => x.Piece.Pages).ToList();
+        var sansTexte = pages.Where(p => p.SansTexte).ToList();
+        bool Toute(PieceFlux p) => p.Pages.Count > 0 && p.Pages.All(x => x.SansTexte);
+        var comptes = pdf.Where(x => Comptes(x.Piece)).ToList();
+        var fluxLus = lus.Count(x => x.Lu.Introuvables is null);
+        var fluxComptesScannes = pdf.Where(x => Comptes(x.Piece) && Toute(x.Piece)).Select(x => x.Id).Distinct().Count();
+        var fluxAvecComptes = comptes.Select(x => x.Id).Distinct().Count();
+
+        Console.WriteLine($"Durée : {(DateTime.Now - debut).TotalSeconds:0} s");
+        Console.WriteLine($"Flux lus : {fluxLus} / {flux.Count} ; introuvables : {string.Join(", ", lus.Where(x => x.Lu.Introuvables is not null).GroupBy(x => x.Lu.Introuvables).Select(g => $"{g.Key} ×{g.Count()}"))}");
+        Console.WriteLine($"Pièces : {pieces.Count} ; PDF lus : {pdf.Count} ; illisibles : {pieces.Count - pdf.Count}");
+        Console.WriteLine($"Pages lues : {pages.Count} ; sans texte : {sansTexte.Count} ({100.0 * sansTexte.Count / Math.Max(1, pages.Count):0.0} %)");
+        foreach (var g in sansTexte.GroupBy(p => p.Illisible is { } r && r.StartsWith("sans texte (scan ?) : seul le tampon", StringComparison.Ordinal) ? "sans texte (scan ?) : seul le tampon DocuSign" : p.Illisible ?? "texte vide")
+                                   .OrderByDescending(g => g.Count()))
+            Console.WriteLine($"   {g.Count(),6}  {g.Key}");
+        Console.WriteLine($"PDF entièrement sans texte : {pdf.Count(x => Toute(x.Piece))} / {pdf.Count} ; avec au moins une page sans texte : {pdf.Count(x => x.Piece.Pages.Any(p => p.SansTexte))}");
+        Console.WriteLine($"PDF que le nom annonce comme comptes (bilan, compte de résultat, annexe) : {comptes.Count} ; entièrement sans texte : {comptes.Count(x => Toute(x.Piece))}");
+        Console.WriteLine($"Flux dont une pièce de comptes est entièrement sans texte : {fluxComptesScannes} / {fluxAvecComptes} flux qui en ont une");
+        if (echantillon is not null)
+        {
+            var reconnues = pages.Count(p => p.Reconnaissance is not null);
+            var essayees = pages.Count(p => p.Reconnaissance is not null || p.Illisible?.Contains(" ; ", StringComparison.Ordinal) == true);
+            Console.WriteLine($"Reconnaissance : {reconnues} page(s) lues sur {essayees} essayée(s) ({100.0 * reconnues / Math.Max(1, essayees):0.0} %) ; "
+                              + $"{(DateTime.Now - debut).TotalSeconds / Math.Max(1, essayees):0.0} s par page essayée (3 flux en parallèle)");
+            foreach (var g in sansTexte.GroupBy(p => p.Illisible is { } r && r.Contains(" ; ", StringComparison.Ordinal)
+                                                     ? System.Text.RegularExpressions.Regex.Replace(r[(r.IndexOf(" ; ", StringComparison.Ordinal) + 3)..], @"\d+|« .*»", "N")
+                                                     : "non essayée : " + p.Illisible).OrderByDescending(g => g.Count()))
+                Console.WriteLine($"   {g.Count(),6}  {g.Key}");
+            var comptesLus = comptes.Where(x => x.Piece.Pages.Any(p => p.Reconnaissance is not null)).ToList();
+            Console.WriteLine($"Pièces de comptes lues (au moins une page) par reconnaissance : {comptesLus.Count} ; toutes leurs pages avec texte : {comptesLus.Count(x => x.Piece.Pages.All(p => !p.SansTexte))}");
+        }
+        if (csv is not null)
+            await File.WriteAllLinesAsync(csv, ["flux;piece;pages;sansTexte;illisible;comptes",
+                .. pieces.OrderBy(x => x.Id).Select(x => $"{x.Id};{x.Piece.Fichier.Replace(';', ',')};{x.Piece.Pages.Count};{x.Piece.Pages.Count(p => p.SansTexte)};{x.Piece.Illisible?.Replace(';', ',')};{Comptes(x.Piece)}")]);
+        return 0;
     }
 }

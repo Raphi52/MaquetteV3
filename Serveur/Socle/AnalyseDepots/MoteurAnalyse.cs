@@ -29,8 +29,9 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadOnlyList<ControleIa>? controlesIa = null, Func<DateTime>? horloge = null)
 {
     /// <summary>La version des regles. A CHANGER a chaque changement d'une regle, d'un id ou d'un catalogue : chaque analyse la garde, et le
-    /// banc de fiabilite (lot 6) ne compare que des analyses d'une meme version.</summary>
-    public const string Version = "dca-1.0.0";
+    /// banc de fiabilite (lot 6) ne compare que des analyses d'une meme version. dca-1.1.0 (lot 7) : les pages scannees sont lues par
+    /// reconnaissance de texte (OcrPages.cs) et « bilan_lisible » ne juge que les pieces des comptes.</summary>
+    public const string Version = "dca-1.1.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";
@@ -80,7 +81,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         {
             var (reponse, piece, raison) = await DemanderAsync(l.Question, l.Piece, piecesLues, raisonPieces, ct);
             if (reponse is { Sait: true } && piece is not null && (reponse.Valeur ?? reponse.Reponse) is { } v)
-                valeurs[l.Id] = new ValeurLue(l.Id, v, Source.DePiece(piece.Fichier, reponse.Page!.Value, reponse.Citation!));
+                valeurs[l.Id] = new ValeurLue(l.Id, v, Source.DePiece(piece, reponse.Page!.Value, reponse.Citation!));
             else manquantes[l.Id] = raison ?? "valeur non lue";
         }
         resultats.AddRange(ReglesDca.SurValeurs(dossier, valeurs, manquantes));
@@ -142,7 +143,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         {
             var j = c.Juger(reponse, dossier);
             var trouve = reponse.Valeur ?? reponse.Reponse!;
-            return R(j.Verdict, new Preuve(trouve, Source.DePiece(piece.Fichier, reponse.Page!.Value, reponse.Citation!), j.Attendu, j.DAttendu), j.Raison);
+            return R(j.Verdict, new Preuve(trouve, Source.DePiece(piece, reponse.Page!.Value, reponse.Citation!), j.Attendu, j.DAttendu), j.Raison);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
