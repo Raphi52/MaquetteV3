@@ -205,10 +205,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                                           Func<DateTime> maintenant, Action<int, Exception> signaler, CancellationToken ct)
     {
         if (!await AllumeAsync(baseGreffe, ct)) return new BilanAutomate(greffe, false, [], 0, Eteint);
-        // Toutes les commandes à traiter, sans le plafond de l'écran : il lit les plus anciennes, tous états confondus, et un greffe qui
-        // en a plus en historique n'y montrerait jamais les nouvelles.
-        var aTraiter = (await LectureCommandesWeb.LireAsync(baseGreffe, ct, int.MaxValue, etat: "A")).Lignes
-            .Where(c => c.Etat == "A" && c.Origine is ("IG" or "SL")).ToArray();
+        var aTraiter = await ATraiterAsync(baseGreffe, ct);
         if (aTraiter.Length == 0) return new BilanAutomate(greffe, true, [], 0, "Automate des commandes web : aucune commande à traiter.");
 
         var automate = await AgentAsync(baseGreffe, ct);
@@ -242,24 +239,45 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                + (erreurs > 0 ? $", {erreurs} en erreur (voir le journal du serveur)." : ".");
     }
 
-    /// <summary>Le passage sur une commande ; null quand elle n'est plus à traiter (traitée entre-temps, sur un autre poste).</summary>
-    private static async Task<PassageAutomate?> TraiterAsync(SqlConnection cn, CommandeWebLue c, Appelant automate, EnvoisCommandesWebLus envois,
-                                                            DistributeurNumeros numeros, DateTime maintenant, CancellationToken ct)
+    /// <summary>Toutes les commandes que l'automate examine : à traiter (A), reçues d'Infogreffe ou du site local -- jamais une saisie au
+    /// guichet (MAN) --, sans le plafond de l'écran : il lit les plus anciennes, tous états confondus, et un greffe qui en a plus en
+    /// historique n'y montrerait jamais les nouvelles. La passe et la préparation de Jarvitel (<c>PreparerAsync</c>, la route « Préparer ») les lisent ainsi.</summary>
+    private static async Task<CommandeWebLue[]> ATraiterAsync(SqlConnection cn, CancellationToken ct)
+        => [.. (await LectureCommandesWeb.LireAsync(cn, ct, int.MaxValue, etat: "A")).Lignes.Where(c => c.Etat == "A" && c.Origine is ("IG" or "SL"))];
+
+    /// <summary>
+    /// Ce que l'automate décide pour une commande, SANS RIEN ÉCRIRE : le rattachement, les choix par défaut, la règle qui ferme Valider et,
+    /// quand rien ne manque, les valeurs du geste Valider (<paramref name="Valeurs"/>). <paramref name="Trouves"/> : les dossiers du
+    /// rapprochement direct (ou le seul choisi par l'agent).
+    /// </summary>
+    private sealed record Preparation(CommandeWebLue Commande, string Famille, EntrepriseLue[] Trouves, EntrepriseLue? Cible, string[] Codes,
+                                      string[] Documents, EnvoiDocument[] Envois, (string Nom, string? Manque)[] Marches, string? Manque,
+                                      Dictionary<string, string>? Valeurs);
+
+    /// <summary>
+    /// LA PRÉPARATION D'UNE COMMANDE, la même pour la passe et pour Jarvitel (lot 2 du plan « Jarvitel agit dans RIG », 18/12/2026) : rien
+    /// n'est écrit. <paramref name="choisi"/> : le dossier (ou le non-inscrit) que l'agent a choisi à la place du rapprochement direct ;
+    /// l'automate n'en choisit jamais (null).
+    /// </summary>
+    private static async Task<Preparation> PreparerAsync(SqlConnection cn, CommandeWebLue c, EnvoisCommandesWebLus envois, EntrepriseLue? choisi,
+                                                         CancellationToken ct)
     {
         var groupe = EscalierCommande.GroupeFamille(c.Famille);
         var famille = EscalierCommande.LibelleFamille(c.Famille);
 
-        // 1. Le rapprochement direct : un seul dossier possible.
-        var trouves = await RapprocherAsync(cn, c.Siren, c.Denomination, ct);
+        // 1. Le rapprochement direct : un seul dossier possible -- ou celui que l'agent a choisi.
+        var trouves = choisi is not null ? [choisi] : await RapprocherAsync(cn, c.Siren, c.Denomination, ct);
         var cible = trouves.Length == 1 ? trouves[0] : null;
 
         // 2. Les choix par défaut de l'écran : les types reçus (ceux qui ont une case), tous cochés, une de chaque ; un certificat de
         //    non-faillite, à zéro s'il est bloqué sur le dossier retenu ; aucun sous-type de non-opposition (il n'est pas lu en base).
+        //    Le rapprochement direct ne trouve que des dossiers RCS (NonInscrit faux) : seul un choix de l'agent retient un non-inscrit.
         var codes = (c.Types ?? []).SelectMany(t => t.CodesRig).Where(code => EscalierCommande.CasePour(code) is not null)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var cases = codes.Select(code => EscalierCommande.CasePour(code)!).Distinct(StringComparer.Ordinal).Count();
+        var nonInscrit = cible?.NonInscrit ?? false;
         var nonFailliteBloque = cible is not null
-            && EscalierCommande.BlocageNonFaillite(cible.ProcedureCollective, cible.Radie, nonInscrit: false, aSiege: true) is not null;
+            && EscalierCommande.BlocageNonFaillite(cible.ProcedureCollective, cible.Radie, nonInscrit, aSiege: true) is not null;
         string[] documents = groupe switch
         {
             GroupeEscalier.EtatEndettement when cases > 0 => [EscalierCommande.DocumentEtat],
@@ -268,14 +286,17 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
         };
 
         // 3. La règle qui ferme Valider.
-        var manque = EscalierCommande.Manque(new EntreeEscalier(groupe, DossierRetenu: cible is not null, Produits: documents.Length,
+        var entree = new EntreeEscalier(groupe, DossierRetenu: cible is not null, Produits: documents.Length,
             TypesCoches: cases, CertificatChoisi: groupe == GroupeEscalier.Faillite, CertificatDOpposition: false, SousTypesCoches: 0,
-            EnBase: true, c.FluxIllisible, TypesRecus: cases));
-        if (manque is not null) return await NoterRateAsync(cn, automate, c, famille, manque, trouves.Length, ct);
+            EnBase: true, c.FluxIllisible, TypesRecus: cases);
+        var manque = EscalierCommande.Manque(entree);
+        var marches = EscalierCommande.Marches(entree);
+        if (manque is not null) return new Preparation(c, famille, trouves, cible, codes, documents, [], marches, manque, null);
 
         var valeurs = new Dictionary<string, string>
         {
-            [RoutesTraitementCommandesWeb.ChampDossier] = cible!.Id.ToString(CultureInfo.InvariantCulture),
+            [nonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier]
+                = cible!.Id.ToString(CultureInfo.InvariantCulture),
         };
         if (groupe == GroupeEscalier.EtatEndettement)
         {
@@ -287,15 +308,74 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
             valeurs[RoutesTraitementCommandesWeb.ChampCertificats] = "NonFaillite=1;NonRcs=0;NonRsac=0";
             valeurs[RoutesTraitementCommandesWeb.ChampCertificatDeFaillite] = "0";
         }
-        var mails = EscalierCommande.EnvoisParDefaut([.. documents, EscalierCommande.DocumentLettre], envois).ToArray();
+        var mails = EscalierCommande.EnvoisParDefaut([.. documents, EscalierCommande.DocumentLettre], envois, nonInscrit).ToArray();
         if (mails.Length > 0)
         {
             valeurs[RoutesEnvoisCommandesWeb.ChampAdresseMail] = c.Email.Trim();
             valeurs[RoutesEnvoisCommandesWeb.ChampEnvois] = JsonSerializer.Serialize(mails, Json);
         }
+        return new Preparation(c, famille, trouves, cible, codes, documents, mails, marches, null, valeurs);
+    }
+
+    /// <summary>
+    /// « Préparer » (RoutesTraitementCommandesWeb.Preparer) : ce que la passe ferait des commandes <c>Commandes</c> -- la MÊME préparation
+    /// (<c>PreparerAsync</c> d'une commande), sur les mêmes
+    /// commandes (<see cref="ATraiterAsync"/>) --, avec à la place du rapprochement direct les dossiers que l'agent a choisis
+    /// (<c>Rattachements</c>). RIEN n'est écrit ni noté au journal, et le réglage de l'automate n'y est pas lu : c'est l'agent qui validera,
+    /// par le geste Valider, avec les valeurs rendues. Une commande hors de la passe (plus à traiter, saisie au guichet, inconnue) le dit
+    /// (<see cref="HorsDeLaPasse"/>), comme un dossier choisi introuvable (<see cref="ChoixIntrouvable"/>).
+    /// </summary>
+    internal static async Task<CommandesPreparees> PreparerAsync(SqlConnection cn, PreparationCommandesWeb demande, bool production, CancellationToken ct)
+    {
+        var aTraiter = (await ATraiterAsync(cn, ct)).ToDictionary(c => c.Id);
+        var envois = await EnvoisCommandesWeb.LireAsync(cn, production, ct);
+        var rattachements = new Dictionary<int, RattachementCommandeWeb>();
+        foreach (var r in demande.Rattachements ?? []) rattachements[r.Commande] = r;
+        var choisis = rattachements.Count == 0 ? []
+            : await LectureEntreprisesRequi.LireParIdsAsync(cn, [.. rattachements.Values.Select(r => (r.NonInscrit, r.Dossier)).Distinct()], ct);
+        var preparees = new List<CommandePreparee>();
+        foreach (var id in (demande.Commandes ?? []).Distinct())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!aTraiter.TryGetValue(id, out var c))
+            {
+                preparees.Add(new CommandePreparee(id, "", "", 0, null, false, [], [], [], HorsDeLaPasse, [], null));
+                continue;
+            }
+            EntrepriseLue? choisi = null;
+            if (rattachements.TryGetValue(id, out var r)
+                && (choisi = choisis.FirstOrDefault(e => e.Id == r.Dossier && e.NonInscrit == r.NonInscrit)) is null)
+            {
+                preparees.Add(new CommandePreparee(id, c.Reference, EscalierCommande.LibelleFamille(c.Famille), 0, null, true, [], [], [],
+                                                   ChoixIntrouvable, [], null));
+                continue;
+            }
+            var p = await PreparerAsync(cn, c, envois, choisi, ct);
+            preparees.Add(new CommandePreparee(id, c.Reference, p.Famille, p.Trouves.Length, p.Cible, choisi is not null, p.Codes, p.Documents,
+                                               p.Envois, p.Manque, [.. p.Marches.Select(m => new MarcheValider(m.Nom, m.Manque))], p.Valeurs));
+        }
+        return new CommandesPreparees([.. preparees], envois.Imprimante);
+    }
+
+    /// <summary>Une commande que la passe n'examine pas : plus à traiter, saisie au guichet, ou inconnue.</summary>
+    public const string HorsDeLaPasse = "Cette commande n'est pas à traiter par l'automate : elle n'est plus « à traiter », c'est une saisie au "
+                                        + "guichet, ou elle n'existe plus.";
+
+    /// <summary>Le dossier (ou le non-inscrit) choisi pour la commande n'est pas dans la base du greffe.</summary>
+    public const string ChoixIntrouvable = "Le dossier choisi pour cette commande n'est pas dans la base du greffe : choisissez-en un parmi les "
+                                           + "propositions.";
+
+    /// <summary>Le passage sur une commande ; null quand elle n'est plus à traiter (traitée entre-temps, sur un autre poste).</summary>
+    private static async Task<PassageAutomate?> TraiterAsync(SqlConnection cn, CommandeWebLue c, Appelant automate, EnvoisCommandesWebLus envois,
+                                                            DistributeurNumeros numeros, DateTime maintenant, CancellationToken ct)
+    {
+        // 1 à 3 : le rapprochement direct, les choix par défaut, la règle qui ferme Valider (PreparerAsync, partagée avec Jarvitel).
+        var p = await PreparerAsync(cn, c, envois, choisi: null, ct);
+        var (famille, trouves) = (p.Famille, p.Trouves);
+        if (p.Manque is { } manque) return await NoterRateAsync(cn, automate, c, famille, manque, trouves.Length, ct);
 
         // La même écriture que le geste Valider ; le passage réussi s'écrit dans SA transaction.
-        var geste = new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], valeurs) { Nom = "Valider" };
+        var geste = new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], p.Valeurs!) { Nom = "Valider" };
         var resultat = await EcrivainsEcrans.JouerAsync(EcritureCommandesWeb.Ecran, nameof(AutomateCommandesWeb), async (g, jeton) =>
         {
             var issue = await EcritureCommandesWeb.ValiderAsync(g, jeton);

@@ -36,6 +36,12 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         routes.MapPost(RoutesCommandesWeb.Propositions, (string greffe, RecherchePropositions recherche, CatalogueGreffes c, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await PropositionsCommandesWeb.LireAsync(cn, recherche, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        // Ce que l'automate ferait de ces commandes, sans rien écrire (lot 2 du plan « Jarvitel agit dans RIG ») : Jarvitel le montre à l'agent,
+        // qui valide lui-même par la route Valider. Une lecture : le réglage de l'automate n'y est pas lu.
+        routes.MapPost(RoutesTraitementCommandesWeb.Preparer, (string greffe, PreparationCommandesWeb demande, CatalogueGreffes c, OptionsCourriels courriels,
+                                                                CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await AutomateCommandesWeb.PreparerAsync(cn, demande, courriels.Production, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
                               EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
