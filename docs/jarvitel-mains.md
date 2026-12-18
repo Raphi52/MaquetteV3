@@ -52,6 +52,8 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 | `commandes-web-mettre-en-attente` | oui | met une commande à traiter en attente (motif facultatif) |
 | `commandes-web-rejeter` | oui | rejette une commande à traiter ou en attente (motif obligatoire) ; Infogreffe reçoit le même courriel qu'à l'écran |
 | `ecrans-main` et les outils des écrans faits main | lecture et écriture | Réquisitions, Arrivée du courrier, Demandes, Clôture, Factures, Encaissements, Dépôts judiciaires, Audiences, Gestion des audiences, Rédaction : voir [Écrans faits main](#écrans-faits-main) |
+| `ecran-decrire`, `ecran-chercher`, `ecran-fiche` | non | un écran généré (descripteur de `Pont/EcransGeneres/`) : sa description et ses gestes, ses lignes, la fiche d'une ligne. Voir [Écrans générés](#écrans-générés) |
+| `ecran-geste`, `ecran-lot` | oui | un geste d'un écran généré sur des lignes (ou une création) ; le même geste par lot, une ligne par objet |
 
 `ecrans` lit les mêmes sources que `docs/formation/ecrans-par-metier.md` (le menu, le métier de chaque écran, ce qui
 est construit) : le banc vérifie que chaque écran RCS du document est rendu par l'outil.
@@ -188,6 +190,62 @@ serveur : ce sont les exemples de l'écran, et le résumé le dit), `sans-greffe
   `publique`, `nonDisponibleWeb`.
 - `redaction-valider` — `decision` (l'`id` de `redaction-lire`) et `champs` : `{"Ressort":"<code>", "Date":"AAAA-MM-JJ", …}` ; une
   liste de la fiche n'accepte que ses codes.
+
+## Écrans générés
+
+Code : `Pont/OutilsJarvitelEcrans.cs` (lot 5 du plan). Les écrans décrits en données (`Pont/EcransGeneres/`, un descripteur par
+procédure : files, fiches, saisies, référentiels, états, audiences, opérations), par leur pont `Pont/EcranGenere.cs` (lignes, recherche,
+fiche, « Vérifier », geste, lot), au nom de l'agent. Les codes viennent de `lire ecrans` (`PROC_…`). Banc : `tests/EcransGeneresBaseCheck`,
+section 10 (`Jarvitel.cs`), sur sa base jetable.
+
+```
+node Outils/Jarvitel/rig.mjs lire ecran-decrire '{"code":"PROC_GESTMODEPAIEMENT"}'          # forme, champs, gestes
+node Outils/Jarvitel/rig.mjs lire ecran-chercher '{"code":"PROC_GESTMODEPAIEMENT","criteres":{"Type":"REG"}}'
+node Outils/Jarvitel/rig.mjs agir ecran-geste '{"code":"PROC_GESTMODEPAIEMENT","geste":"Modifier","ids":["VI"],"valeurs":{"Libellé":"Virement bancaire"}}'
+```
+
+- **`ecran-decrire`** — `code`. La forme (`File`, `Consultation`, `Fiche`, `Saisie`, `Referentiel`, `Etat`, `Audience`, `Operation`),
+  les groupes, les états (code et libellé), les `criteres` de recherche, les `colonnes` et `parametres`, les `parties` (étapes d'une
+  saisie ou sections) et leurs champs : `cle` (ce que `valeurs` attend : `Section › Libellé` pour un champ de partie, le libellé pour
+  une colonne, un paramètre ou un critère), `type`, `format` (date `AAAA-MM-JJ`, période `du|au`, montant `180.00`, case `oui`…),
+  `options` d'une liste, `obligatoire`. Puis les **`gestes`** que l'écran offre, tels que sa forme les envoie : `geste` (le bouton),
+  `type` (`Enregistrer`, `Creer`, `Ajouter`, `Modifier`, `Supprimer`, `Agir`, `Confirmer`, `Decider`), `nom` (le geste RIG v2 nommé),
+  `vise` (aucune ligne, une, plusieurs cochées, ou la ligne à copier), `etats` (les états des lignes qu'il vise), `question` (celle que
+  RIG v2 pose avant), `parLot` (vrai : `ecran-lot` le joue aussi).
+- **`ecran-chercher`** — `code`, `texte`, `criteres` (par libellé de `criteres` ou de `parametres` ; un critère inconnu est refusé),
+  `groupe`, `debut`, `max` (**50 par appel au plus**). Rend `lignes` (`id`, nom, précisions, groupe, état, cellules par colonne,
+  `erreur` = la ligne rouge à corriger), `lues` (le total trouvé), `suite` (le `debut` de l'appel suivant ; vide : plus rien) et `mode` :
+  `base` (la base du greffe), **`demonstration`** (aucun serveur, aucun greffe, ou un écran **sans lecteur** : ce sont les EXEMPLES du
+  descripteur, noms fictifs, sans `id` — le résumé le dit, rien n'y est écrit) ou `erreur` (le motif du serveur). Comme l'écran : la
+  base cherche pour les groupes qu'elle sait chercher, les autres lignes sont filtrées sur leur texte.
+- **`ecran-fiche`** — `code`, `id`. Les champs de la fiche lue dans la base, clé `Section › Libellé`, `modifiable`, les sous-listes ;
+  `demonstration` quand rien n'est lu (sans serveur, écran sans lecteur de fiche).
+- **`ecran-geste`** (écriture) — `code`, `geste` (un `geste` d'`ecran-decrire`, sans casse), `ids` (les `id` d'`ecran-chercher` ;
+  aucun pour une création, un seul pour un geste sur une ligne), `valeurs` (par `cle` ; une clé inconnue est refusée : l'écrivain
+  l'ignorerait alors que la carte la montrerait).
+- **`ecran-lot`** (écriture) — une saisie ou une audience `parLot` : `code`, `geste`, `lignes` (`[{"ids":[…],"valeurs":{…}}]`, une
+  par objet, 100 au plus), `communes` (saisies une fois pour tout le lot). Ex. « Comptes annuels » : `{"code":"PROC_DCA","geste":"Créer",
+  "communes":{"Exercices › Date de clôture":"2025-12-31"},"lignes":[{"valeurs":{"Dossier RCS › Numéro de gestion":"2001B26001"}}]}`.
+
+**Écriture**, en deux temps (décision du lot 6, la même pour tout geste généré) :
+
+- **Préparer** = les règles de l'écran d'abord (le geste existe, le nombre de lignes qu'il vise, une ligne rouge ou dans un état que
+  le geste ne vise pas, les clés), puis le **même geste envoyé avec « Vérifier »** (`GesteEcran.Verifier`, `LotGestes.Verifier`) :
+  l'écrivain du serveur joue les contrôles de RIG v2 et s'arrête avant sa première écriture (transaction annulée, aucun numéro
+  consommé, rien au journal). Un refus sort en erreur de l'outil (code 6) avec le message de RIG v2 et ses champs en rouge ; aucune
+  carte. Un lot dont une ligne est refusée est refusé entier, chaque ligne refusée nommée. Sinon la carte : `<geste> sur <n> lignes —
+  <écran>, au nom de <agent>`, puis une ligne par objet (son nom et son `id`, tels que l'écran les montre), les valeurs saisies, la
+  question de RIG v2 s'il en pose une, ce que RIG v2 a calculé, et « Contrôles de RIG v2 vérifiés par le serveur, sans rien écrire ».
+- **Exécuter** (après « Confirmer ») = ce geste tel que vérifié, sans « Vérifier » : ce qui a été contrôlé est ce qui est écrit. Rend
+  `message` (celui de l'écran), `ids` (un objet créé porte son numéro), `avertissement`, `editions`, l'écran que le geste ouvrirait, le
+  fichier que l'écran enregistrerait (Jarvitel ne l'enregistre pas). Un lot rend chaque ligne (`fait`, `message`) : une ligne refusée
+  à l'exécution n'annule pas les autres, chacune dans sa transaction.
+- **Démonstration, jamais présentée comme écrite** : sans serveur ou sans greffe, l'outil d'écriture le dit (« démonstration — RIG
+  n'est branché sur la base d'aucun greffe ») ; un écran **sans écrivain** pour ce geste aussi (« démonstration — aucun écrivain ne
+  joue … sur cet écran ») ; aucune carte n'est montrée.
+
+**Pour un banc** : `OutilsJarvitelEcrans.Serveur` (comme `OutilsJarvitelCommandesWeb.Serveur`) pose le client du banc ; l'agent et
+le greffe s'ouvrent par `SessionAgent.PreparerAsync`.
 
 ## Pour l'équipe : ajouter un outil
 
