@@ -158,7 +158,9 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     {
         if (ia is null) return (null, null, IaNonBranchee);
         if (lues is null) return (null, null, raisonPieces);
-        var piece = lues.Pieces.FirstOrDefault(p => p.Reperages.Any(r => r.Nature == nature));
+        // Une piece ou la nature est reconnue SUREMENT (titre lu sur une page) d'abord ; sinon celle que seul son nom annonce.
+        var piece = lues.Pieces.FirstOrDefault(p => p.Reperages.Any(r => r.Nature == nature && r.Sur))
+                    ?? lues.Pieces.FirstOrDefault(p => p.Reperages.Any(r => r.Nature == nature));
         if (piece is null)
         {
             var illisibles = lues.Pieces.SelectMany(p => p.PagesIllisibles()).ToList();

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc du lot 2 du plan-d1e0a60a : la lecture des pieces d'un DCA dematerialise (Serveur/Socle/AnalyseDepots/LecturePdf.cs) et leur
+       classement (ClassementPieces.cs). Il FABRIQUE ses PDF d'essai avec PDFsharp (deja au serveur) dans un dossier temporaire range comme
+       le partage INTEGRATION_BILANS_DEMAT$ (<greffe>\<id sur 10 chiffres>), les lit avec PdfPig et verifie texte, pages sans texte, pieces
+       illisibles, dossiers absents ou vides, limites et classement. Aucune base, aucun partage, aucun service. 0 = vert.
+       Mode outil (premier argument : l'option « partage » precedee de deux tirets, puis le dossier du greffe et l'id du flux, ex. 9995 89220) :
+       lit un vrai flux sur le partage du poste (racine de RIG v2), en lecture seule, et affiche pieces, pages et classement. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AnalyseDcaPiecesCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+  </ItemGroup>
+</Project>

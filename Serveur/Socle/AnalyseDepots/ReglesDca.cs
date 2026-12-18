@@ -502,16 +502,20 @@ public static partial class ReglesDca
                       : new(false, "aucun commissaire aux comptes déclaré", Source.DeChamp(d.ChampFlux("DMTDCA_NOM_FICHIER_RAPPORT_CAC")));
     }
 
-    /// <summary>La presence d'une piece attendue, d'apres le classement (Reperage). Absente : Non conforme, sauf si une page illisible
-    /// pourrait la porter (« Je ne sais pas : pièce illisible »).</summary>
+    /// <summary>La presence d'une piece attendue, d'apres le classement (Reperage). Seul un reperage SUR la prouve (sa phrase est sur la
+    /// page) ; un reperage douteux (nom du fichier seul, ou texte contredit par le nom) rend « Je ne sais pas : classement incertain ».
+    /// Absente : Non conforme, sauf si une page illisible pourrait la porter (« Je ne sais pas : pièce illisible »).</summary>
     private static Regle Presence(DossierDca d, Pieces p, NaturePiece nature, string libelle, Attente attente)
     {
         if (!attente.Attendue)
             return SansObjet(new Preuve(attente.Pourquoi, attente.Source, $"{libelle} non exigé(e)", attente.Source), attente.Pourquoi);
         if (!p.Disponibles) return NeSaitPas(p.Raison);
-        if (p.Reperages(nature).FirstOrDefault() is ({ } piece, { } rep))
+        var reperages = p.Reperages(nature).ToList();
+        if (reperages.FirstOrDefault(x => x.Reperage.Sur) is ({ } piece, { } rep))
             return Ok(new Preuve("présente", Source.DePiece(piece.Fichier, rep.Page, rep.Phrase), "présente", attente.Source),
                       $"{libelle} : pièce « {piece.Fichier} », page {rep.Page}");
+        if (reperages.FirstOrDefault() is ({ } pieceDouteuse, { } douteux))
+            return NeSaitPas($"{libelle} : classement incertain, pièce « {pieceDouteuse.Fichier} » ({douteux.Doute})");
         var illisibles = p.Illisibles();
         if (illisibles.Count > 0) return NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)}) : {libelle} y est peut-être");
         var liste = p.Lues!.Pieces.Count == 0 ? "aucune pièce" : string.Join(", ", p.Lues.Pieces.Select(x => $"« {x.Fichier} »"));

@@ -35,6 +35,11 @@
          appose la formule executoire et le sceau sur le PDF de l'ordonnance numerisee avec iTextSharp et Aspose (AmiDLL\AmiAspose\
          AmiAsposePdf.Tag.cs:52-330, licence payante) ; la V3 le fait avec PDFsharp, licence MIT (nuget.org/packages/PDFsharp/6.2.4). -->
     <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <!-- LE TEXTE DES PIECES d'un depot de comptes annuels dematerialise (Socle/AnalyseDepots/LecturePdf.cs ; lot 2 du plan-d1e0a60a) :
+         PDFsharp ecrit et modifie des PDF mais n'en extrait pas le texte. PdfPig le lit page par page, en local, licence Apache-2.0 :
+         derniere version stable au 2026-12-18 (nuget.org/packages/PdfPig ; api.nuget.org/v3-flatcontainer/pdfpig/index.json : 0.1.16,
+         les suivantes sont des 0.1.17-alpha). Le paquet s'appelle « PdfPig », ses espaces de noms « UglyToad.PdfPig ». -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
   <ItemGroup>
