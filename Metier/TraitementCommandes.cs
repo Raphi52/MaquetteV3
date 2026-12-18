@@ -101,6 +101,10 @@ public sealed class CommandeRecue
     /// <summary>Le greffe a qui la commande est adressee quand ce n'est pas celui-ci, « Toulon (8305) » (CommandeWebLue.AutreGreffe) ; vide
     /// quand elle releve de ce greffe, ou quand rien ne permet de l'affirmer.</summary>
     public string AutreGreffe { get; init; } = string.Empty;
+    /// <summary>L'adresse de l'ENTREPRISE visee, lue dans le flux (CommandeWebLue.AdresseEntreprise), jamais la livraison : celle que
+    /// « Créer le non-inscrit… » ecrit et que sa confirmation montre (Pont/EcranCommandesWebPropositions.cs) ; nulle quand le flux n'en porte
+    /// pas, et dans le jeu d'exemple.</summary>
+    public RigV3.Contrats.EcransMain.AdresseEntreprise? AdresseEntreprise { get; init; }
 
     public bool EstTraitee => Etat is EtatCommande.Validee or EtatCommande.Rejetee;
     public string[] AdresseEnVigueur => AdresseCorrigee.Length > 0 ? AdresseCorrigee : AdresseLivraison;

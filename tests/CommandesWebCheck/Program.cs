@@ -861,6 +861,51 @@ try { EcranCommandesWeb.Agir(sessionCw, "Rechercher", JsonSerializer.SerializeTo
 catch (InvalidOperationException) { fermee = true; }
 Exiger(fermee, "une session fermee ne repond plus");
 
+// --- « CRÉER LE NON-INSCRIT… » SANS BASE (lot 3 du plan-0bad6f9f) : le non-inscrit est cree EN MEMOIRE, puis retenu. Le jeu d'exemple
+// trouve un dossier a chacune de ses commandes : la session joue ici deux commandes que rien ne rattache, l'une avec l'adresse de l'entreprise
+// lue dans son flux, l'autre sans. L'ENTREE QUI LE REND ROUGE : sans le geste, rien n'est retenu ; sans la confirmation, « Créer » partirait seul.
+{
+    CommandeRecue SansDossier(int id, string siren, string nom, RigV3.Contrats.EcransMain.AdresseEntreprise? adresse) => new()
+    {
+        Id = id, Reference = $"IG-NI-{id}", Date = new DateTime(2026, 9, 8, 9, 0, 0), Famille = FamilleCommande.EtatEndettement,
+        Origine = OrigineCommande.Infogreffe, Etat = EtatCommande.ATraiter, Denomination = nom, Siren = siren, TypesRecus = ["SS"],
+        AdresseEntreprise = adresse,
+    };
+    var session = EcranCommandesWeb.Sessions.Ouvrir(new SessionCommandesWeb(
+        [SansDossier(901, "527700001", "ZEPHYR ATELIER", new("8 rue de l'Atelier", "80000", "AMIENS")), SansDossier(902, "741200005", "OPALE BOUTIQUE", null)],
+        LectureEcransMain.Demo, null));
+    VueCommandesWeb Joue(string geste, object? valeur = null) => EcranCommandesWeb.Agir(session, geste, JsonSerializer.SerializeToElement(valeur));
+    var numero = $"{TraitementCommandes.DateTravail.Year}NI00001";
+    var offerte = Joue("Choisir", 901);
+    var sansConfirmation = Joue("CreerNonInscrit");
+    var confirmee = Joue("OuvrirCreationNonInscrit");
+    var annulee = Joue("AnnulerCreationNonInscrit");
+    Joue("OuvrirCreationNonInscrit");
+    var creeeDemo = Joue("CreerNonInscrit");
+    Exiger(offerte.Panneau?.Rapprochement?.Creation is { Denomination: "ZEPHYR ATELIER", Siren: "527 700 001", Adresse: "8 rue de l'Atelier 80000 AMIENS", Motif: null, Ouverte: false }
+           && sansConfirmation.Panneau?.Rapprochement is { ARetenue: false } && confirmee.Panneau?.Rapprochement?.Creation?.Ouverte == true
+           && annulee.Panneau?.Rapprochement is { ARetenue: false, Creation.Ouverte: false }
+           && creeeDemo.Message?.Texte == $"Non-inscrit {numero} créé : il est retenu comme débiteur."
+           && creeeDemo.Panneau?.Rapprochement is { ARetenue: true, RienNeCorrespond: false, Creation: null, Retenue: { Code: var code, Designation: "ZEPHYR ATELIER" } }
+           && code == numero,
+        $"joue sans base : « Créer le non-inscrit… » s'ouvre sur ce qu'il cree, Annuler ne retient rien, « Créer » cree {numero} en memoire et le retient "
+        + $"(message « {creeeDemo.Message?.Texte} », retenu « {creeeDemo.Panneau?.Rapprochement?.Retenue?.Code} »)");
+    var sansAdresseDemo = Joue("Choisir", 902);
+    var essaiDemo = Joue("OuvrirCreationNonInscrit");
+    var forceDemo = Joue("CreerNonInscrit");
+    Exiger(sansAdresseDemo.Panneau?.Rapprochement?.Creation is { Motif: RigV3.Contrats.EcransMain.NonInscritCree.AdresseRequise, Adresse: "—" }
+           && essaiDemo.Message?.Texte == RigV3.Contrats.EcransMain.NonInscritCree.AdresseRequise && forceDemo.Panneau?.Rapprochement?.ARetenue == false,
+        $"joue sans base : sans adresse de l'entreprise, le refus de NéoRIG en bulle, rien ne se cree (« {essaiDemo.Message?.Texte} »)");
+    // Le message de la reprise (la route ne l'ecrit pas : un non-inscrit portait deja ce SIREN), et celui d'un dossier concerne sans SIREN.
+    Exiger(SessionCommandesWeb.MessageCreation(new(1, "2020NI00002", Repris: true, PersonneMoraleSupposee: false), debiteur: true)
+               == "Non-inscrit 2020NI00002 repris : il existait déjà pour ce SIREN, rien n'a été créé ; il est retenu comme débiteur."
+           && SessionCommandesWeb.MessageCreation(new(2, "2025NI00264", Repris: false, PersonneMoraleSupposee: true), debiteur: false)
+               == "Non-inscrit 2025NI00264 créé : il est retenu comme dossier concerné. "
+                  + "Sans SIREN, le non-inscrit est enregistré comme personne morale : vérifiez ce point.",
+        "le message dit le numero, cree ou repris, et qu'il est retenu ; sans SIREN, la phrase de NéoRIG sur la personne morale");
+    EcranCommandesWeb.Fermer(session);
+}
+
 // ============================================================ 6. REJETER EN BASE (BaseRejet.cs, lot 1 du plan-d8defb72)
 await BancRejet.JouerAsync(Exiger, racine);
 

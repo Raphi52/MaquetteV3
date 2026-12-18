@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
+import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type CreationNonInscritCw, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 import type { LigneEdition } from '../plan/types'
@@ -898,9 +898,13 @@ describe('EcranCommandesWeb', () => {
   // QUE FAIRE QUAND RIEN NE CORRESPOND (demande du 18/12/2026, conv-2765 : « j'ai des cases rouges et je sais pas quoi faire »). La regle
   // « rien ne correspond » et la phrase sous Valider viennent du pont (RapprochementCw.rienNeCorrespond, PiedCw.sortie), executees par
   // tests/CommandesWebCheck ; ici, l'encart, ses gestes, la copie pour RIG V2, et la phrase du pied a la place de la consigne.
-  it('rien ne correspond : l\'encart « Que faire ? » donne les sorties, copie pour RIG V2, et le pied dit la sortie', async () => {
-    const { copier } = espionnerCopieExport()
-    const rapprochement: RapprochementCw = {
+  /** Une commande que rien ne rattache (le SIREN 419 999 999 absent du greffe), avec « Créer le non-inscrit… » tel que le pont le rend. */
+  const consigneDebiteur = 'Retenez le débiteur dans le rapprochement pour rattacher la commande.'
+  const creationOfferte: CreationNonInscritCw = {
+    denomination: 'PERSONNE INCONNUE', siren: '419 999 999', adresse: '12 RUE DES LILAS 38000 GRENOBLE', motif: null, ouverte: false, refus: null,
+  }
+  function sansDossier(creation: CreationNonInscritCw | null = creationOfferte): RapprochementCw {
+    return {
       debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
       rechSiren: '419999999', rechRaison: 'PERSONNE INCONNUE', tousDebiteurs: false, tousEtablissements: false,
       // Le message que la recherche rend vraiment quand rien ne repond (Pont/EcranCommandesWebBase.cs, RechercherAsync).
@@ -908,9 +912,16 @@ describe('EcranCommandesWeb', () => {
       commandeSiren: '419 999 999', commandeRaison: 'PERSONNE INCONNUE',
       commandeGestion: '—', rechercheOuverte: false, entites: [], face: null, propositions: [], texteDossier: '',
       pourquoi: 'L\'automate n\'a pas validé : le SIREN 419 999 999 n\'est dans aucun dossier ni non-inscrit du greffe.', rienNeCorrespond: true,
+      creation,
     }
-    const consigne = 'Retenez le débiteur dans le rapprochement pour rattacher la commande.'
-    const sortie = 'Ce débiteur n\'est pas connu du greffe : créez son non-inscrit dans RIG V2 puis cherchez à nouveau, ou rejetez la commande.'
+  }
+
+  it('rien ne correspond : l\'encart « Que faire ? » donne les sorties, copie pour RIG V2, et le pied dit la sortie', async () => {
+    const { copier } = espionnerCopieExport()
+    const rapprochement = sansDossier()
+    const consigne = consigneDebiteur
+    const sortie = 'Ce débiteur n\'est pas connu du greffe : « Créer le non-inscrit… » le crée et le retient (refusé, créez-le dans RIG V2 puis '
+      + '« Je l\'ai créé : chercher à nouveau »), ou rejetez la commande.'
     const pied = { ...panneau().pied!, blocage: consigne, sortie }
     const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, pied } })
     const { container } = render(<EcranCommandesWeb />)
@@ -920,8 +931,11 @@ describe('EcranCommandesWeb', () => {
     expect(container.querySelector('.rig-tcw__ligne-statut--info')).toBeNull()
     expect(container.textContent).not.toContain('Aucun dossier RCS ni non-inscrit ne correspond')
     expect(within(encart).getByText('Suivant passe à la commande d\'après sans rien décider.').className).toBe('rig-tcw__discret')
+    // « Créer le non-inscrit… » d'abord (lot 3 du plan-0bad6f9f), que le texte de l'encart nomme avant RIG V2.
     expect(within(encart).getAllByRole('button').map((b) => b.textContent))
-      .toEqual(['Chercher autrement', 'Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau', 'Rejeter…', 'Mettre en attente…'])
+      .toEqual(['Créer le non-inscrit…', 'Chercher autrement', 'Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau', 'Rejeter…', 'Mettre en attente…'])
+    expect(encart.textContent).toContain('Si la commande est juste, « Créer le non-inscrit… » le crée et le retient comme débiteur')
+    expect(encart.textContent!.indexOf('Créer le non-inscrit…')).toBeLessThan(encart.textContent!.indexOf('RIG V2'))
     fireEvent.click(within(encart).getByText('Chercher autrement'))
     fireEvent.click(within(encart).getByText('Copier pour RIG V2'))
     await waitFor(() => expect(copier).toHaveBeenCalledWith('419999999\r\nPERSONNE INCONNUE'))
@@ -946,6 +960,79 @@ describe('EcranCommandesWeb', () => {
     // Sans encart, la ligne bleue de la recherche reste (une recherche lancee a la main qui ne trouve rien, un dossier deja retenu).
     expect(trouve.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe(rapprochement.message)
     expect(screen.queryByText('Suivant passe à la commande d\'après sans rien décider.')).toBeNull()
+  })
+
+  // « CRÉER LE NON-INSCRIT… » (lot 3 du plan-0bad6f9f, comme « Créer NI » de NéoRIG, après confirmation). La regle (offert, desactive, cree,
+  // repris, refuse) et l'ecriture sont au pont et au serveur, executees par tests/CommandesWebCheck ; ici, ce que l'ecran montre et remonte.
+  it('« Créer le non-inscrit… » : la confirmation montre ce qui sera créé ; Annuler ne remonte aucune création ; Créer, il est retenu', async () => {
+    const pied = { ...panneau().pied!, blocage: consigneDebiteur, sortie: 'Ce débiteur n\'est pas connu du greffe : « Créer le non-inscrit… » …' }
+    const depart: VueCommandesWeb = { ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier(), pied } }
+    // Ce que le pont rend apres « Créer » : le non-inscrit retenu, plus d'encart, l'escalier passe a la marche suivante, et le message.
+    const retenu: VueCommandesWeb = {
+      ...depart, message: { texte: 'Non-inscrit 2026NI00001 créé : il est retenu comme débiteur.', severite: 'succes' },
+      panneau: {
+        ...depart.panneau!,
+        rapprochement: { ...sansDossier(null), aRetenue: true, rienNeCorrespond: false, pourquoi: null,
+                         retenue: { code: '2026NI00001', designation: 'PERSONNE INCONNUE', radie: false, detail: 'SIÈGE · 12 RUE DES LILAS 38000 GRENOBLE', ecarts: [] } },
+        pied: { ...pied, blocage: null, sortie: null, avancement: '' },
+      },
+    }
+    const { gestes } = session(depart, (vue, geste) => {
+      if (geste === 'CreerNonInscrit') return structuredClone(retenu)
+      if (geste === 'OuvrirCreationNonInscrit' || geste === 'AnnulerCreationNonInscrit')
+        vue.panneau!.rapprochement!.creation!.ouverte = geste === 'OuvrirCreationNonInscrit'
+      return vue
+    })
+    const { container } = render(<EcranCommandesWeb />)
+    const encart = await screen.findByRole('region', { name: 'Que faire ?' })
+    const confirmation = () => within(encart).queryByRole('group', { name: 'Créer le non-inscrit' })
+    expect(confirmation()).toBeNull()
+
+    // Ouvrir : la confirmation dit la denomination, le SIREN et l'adresse de l'entreprise lus dans le flux ; elle porte Créer et Annuler.
+    fireEvent.click(within(encart).getByRole('button', { name: 'Créer le non-inscrit…' }))
+    await waitFor(() => expect(confirmation()).not.toBeNull())
+    const lus = [...confirmation()!.querySelectorAll('dt')].map((dt) => `${dt.textContent} : ${dt.nextElementSibling?.textContent}`)
+    expect(lus).toEqual(['Dénomination : PERSONNE INCONNUE', 'SIREN : 419 999 999', 'Adresse de l\'entreprise : 12 RUE DES LILAS 38000 GRENOBLE'])
+    expect(within(confirmation()!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Créer', 'Annuler'])
+
+    // Annuler : la confirmation se ferme, et aucun « CreerNonInscrit » n'est parti.
+    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(confirmation()).toBeNull())
+    expect(gestes).toEqual([['OuvrirCreationNonInscrit', null], ['AnnulerCreationNonInscrit', null]])
+
+    // Créer : le geste part UNE fois ; le non-inscrit est retenu, l'encart s'efface, la phrase sous Valider aussi, le message le dit.
+    fireEvent.click(within(encart).getByRole('button', { name: 'Créer le non-inscrit…' }))
+    await waitFor(() => expect(confirmation()).not.toBeNull())
+    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull())
+    expect(gestes.filter(([g]) => g === 'CreerNonInscrit')).toEqual([['CreerNonInscrit', null]])
+    expect(screen.getByText('Non-inscrit 2026NI00001 créé : il est retenu comme débiteur.')).toBeTruthy()
+    expect(container.querySelector('.rig-tcw__retenue-code')!.textContent).toBe('2026NI00001')
+    expect(container.querySelector('.rig-tcw__blocage')).toBeNull()
+  })
+
+  it('« Créer le non-inscrit… » refusé : le message de NéoRIG dans l\'encart, RIG V2 reste la sortie ; sans adresse, bouton désactivé et motif en bulle', async () => {
+    const refus = 'Ce SIREN est déjà celui d\'un dossier RCS ou d\'une entreprise du greffe, sans non-inscrit : le non-inscrit n\'est pas créé.'
+    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier({ ...creationOfferte, refus }) } })
+    render(<EcranCommandesWeb />)
+    const encart = await screen.findByRole('region', { name: 'Que faire ?' })
+    expect(within(encart).getByRole('alert').textContent).toBe(refus)
+    expect(within(encart).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(expect.arrayContaining(['Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau']))
+
+    // Sans adresse de l'entreprise dans le flux : desactive, le refus de NéoRIG en bulle ; l'encart renvoie a RIG V2.
+    cleanup()
+    const motif = 'La commande ne porte pas d\'adresse d\'entreprise : le non-inscrit ne peut pas être créé.'
+    const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier({ ...creationOfferte, adresse: '—', motif }) } })
+    render(<EcranCommandesWeb />)
+    const sansAdresse = await screen.findByRole('region', { name: 'Que faire ?' })
+    const bouton = within(sansAdresse).getByRole('button', { name: 'Créer le non-inscrit…' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.title).toBe(motif)
+    fireEvent.click(bouton)
+    expect(gestes).toEqual([])
+    expect(sansAdresse.textContent).toContain('la commande ne porte pas d\'adresse d\'entreprise')
+    expect(within(sansAdresse).queryByRole('alert')).toBeNull()
   })
 
   it('un message se ferme par sa croix ; sa severite donne sa classe', async () => {
