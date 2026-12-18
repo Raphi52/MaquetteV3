@@ -131,7 +131,11 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                 <span className="rig-vged__puce-libelle">{c.libelle}</span>{' '}
                 <span className={'rig-vged__puce-valeur' + (c.mono ? ' rig-vged__puce-valeur--mono' : '')}>{c.valeur}</span>
               </>
-              return c.libelle === 'SIREN' && /\d/.test(c.valeur)
+              const ouvre = c.ouvre
+              return ouvre
+                ? <button key={i} type="button" className="rig-vged__puce rig-vged__puce--lien" title={`Ouvrir le dossier ${ouvre}`}
+                          onClick={() => plan('ouvrirNumero', ouvre)}>{contenu}</button>
+                : c.libelle === 'SIREN' && /\d/.test(c.valeur)
                 ? <button key={i} type="button" className="rig-vged__puce rig-vged__puce--copie" title="Copier le SIREN"
                           onClick={() => copier(c.valeur, 'SIREN')}>{contenu}</button>
                 : <span key={i} className="rig-vged__puce">{contenu}</span>

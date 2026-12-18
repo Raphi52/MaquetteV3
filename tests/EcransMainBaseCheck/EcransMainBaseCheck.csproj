@@ -42,6 +42,10 @@
     <Compile Include="ExtraitKbisV2.cs" />
     <!-- Les pieces d'un dossier RCS (LecturePiecesDossier.cs), plan-000b8029 lot 5. -->
     <Compile Include="PiecesDossier.cs" />
+    <!-- Une procédure collective, une instance, une inscription (LectureDossierJudiciaire.cs), plan-000b8029 lot 6 : « judiciaire-copie », avec le relevé
+         des textes de la démonstration de DossierReelCheck. -->
+    <Compile Include="DossierJudiciaire.cs" />
+    <Compile Include="../DossierReelCheck/TextesDemo.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

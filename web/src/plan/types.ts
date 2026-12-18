@@ -589,7 +589,8 @@ export interface MessageFilVue {
   apres: string
 }
 export interface SommaireVue { champs: ChampSommaireVue[], mention: string }
-export interface ChampSommaireVue { libelle: string, valeur: string, mono: boolean }
+/** ouvre : le numéro qu'un clic ouvre (le dossier RCS du débiteur d'une procédure collective) ; absent, la puce n'est pas un lien. */
+export interface ChampSommaireVue { libelle: string, valeur: string, mono: boolean, ouvre?: string | null }
 export interface BandeauDefautsVue { nombre: number, erreur: boolean, liens: LienDefautVue[] }
 export interface LienDefautVue {
   indexEtape: number

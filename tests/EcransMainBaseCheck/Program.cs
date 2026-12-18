@@ -51,6 +51,7 @@ if (args is ["informations-tables"]) return await BancInformations.EcrireTablesA
 if (args is ["kbis-v2", ..]) return await ComparaisonExtraitKbis.JouerAsync(racine, args[1..]);   // l'extrait Kbis face a celui que RIG v2 garde (ExtraitKbisV2.cs)
 if (args is ["pieces-copie", ..]) return await BancPieces.ComparerCopieAsync(args[1..]);     // ses pieces, de meme (PiecesDossier.cs)
 if (args is ["alertes-copie", ..]) return await BancAlertes.ComparerCopieAsync(racine, args.ElementAtOrDefault(1) ?? "arthur.lepley");
+if (args is ["judiciaire-copie", ..]) return await BancJudiciaire.ComparerCopieAsync(args[1..]);   // PC, instance, inscription, et les tâches des agents (DossierJudiciaire.cs)
 
 // ============================================================ 0. LES BASES, LE GREFFE, LES AGENTS
 

@@ -12,6 +12,10 @@
     <Compile Include="Program.cs" />
     <!-- Les vraies pieces du dossier : l'arbre, l'historique, l'apercu (plan-000b8029, lot 5). -->
     <Compile Include="Pieces.cs" />
+    <!-- Le relevé des textes de la démonstration, partagé avec tests/EcransMainBaseCheck (plan-000b8029, lot 6). -->
+    <Compile Include="TextesDemo.cs" />
+    <!-- Une procédure collective, une instance, une inscription : leur page (plan-000b8029, lot 6). -->
+    <Compile Include="Judiciaire.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
   </ItemGroup>
 </Project>

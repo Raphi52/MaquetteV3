@@ -205,7 +205,12 @@ public sealed record PieceHistoriqueVue(string Id, string Date, string Libelle, 
                                         int Groupe = 0);
 
 public sealed record SommaireVue(ChampSommaireVue[] Champs, string Mention);
-public sealed record ChampSommaireVue(string Libelle, string Valeur, bool Mono);
+/// <param name="Ouvre">Le numéro qu'un clic sur la puce ouvre (le dossier RCS du débiteur d'une procédure collective, Pont/DossierDuGreffeJudiciaire.cs) ;
+/// null : la puce n'est pas un lien.</param>
+public sealed record ChampSommaireVue(string Libelle, string Valeur, bool Mono)
+{
+    public string? Ouvre { get; init; }
+}
 
 public sealed record BandeauDefautsVue(int Nombre, bool Erreur, LienDefautVue[] Liens);
 /// <param name="Suffixe">« (Dirigeant 2) » quand l'etape a plusieurs fiches, vide sinon.</param>
@@ -468,10 +473,10 @@ public sealed partial class SessionPlanTravail
             ("Cessation", fs.Cessation, true),
             ("Date MAJ", fs.DateMaj, true)
         };
-        var sommaire = new SommaireVue(
+        var sommaire = AvecSesLiens(reel, new SommaireVue(
             champs.Where(c => c.Valeur is { Length: > 0 })
                   .Select(c => new ChampSommaireVue(c.Libelle, c.Valeur, c.Mono)).ToArray(),
-            fs.Mention);
+            fs.Mention));
 
         BandeauDefautsVue? bandeau = null;
         if (reel is null && !DossierValide && TousLesDefauts() is { Count: > 0 } defautsBandeau)

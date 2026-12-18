@@ -61,6 +61,21 @@ describe('Visionneuse : entete, fiche sommaire en puces, points a corriger', () 
     expect(container.querySelector('.rig-vged__puces > .rig-vged__mention')!.textContent).toBe('Radiee')
   })
 
+  it('la puce du dossier RCS du débiteur d\'une procédure collective est un lien : un clic ouvre ce dossier (plan-000b8029, lot 6)', () => {
+    const pc = dossier()
+    pc.sommaire = { ...pc.sommaire, champs: [{ libelle: 'Type', valeur: 'Procédure collective', mono: false },
+      { libelle: 'Dossier RCS', valeur: '1995B00907 GROUPE GO SPORT', mono: true, ouvre: '1995B00907' }] }
+    const { container, gestes } = rendre(pc)
+    const puces = container.querySelectorAll('.rig-vged__puces > .rig-vged__puce')
+    expect(puces[0]!.tagName).toBe('SPAN')
+    expect(puces[1]!.tagName).toBe('BUTTON')
+    expect(puces[1]!.className).toBe('rig-vged__puce rig-vged__puce--lien')
+    expect(puces[1]!.getAttribute('title')).toBe('Ouvrir le dossier 1995B00907')
+    expect(puces[1]!.textContent).toBe('Dossier RCS 1995B00907 GROUPE GO SPORT')
+    fireEvent.click(puces[1]!)
+    expect(gestes()).toEqual([['ouvrirNumero', '1995B00907']])
+  })
+
   it('les points a corriger : une pastille dans l\'entete, qui deroule le suivi -- reste a faire, puis bilan du controle', () => {
     const { container, gestes } = rendre()
     const defauts = container.querySelector('.rig-vged__entete > .rig-vged__defauts')!

@@ -15,6 +15,9 @@ namespace RigV3Desktop.Pont;
 // « CETTE AFFAIRE EST RÉELLE » se demande à Reel(numero) : non null = réelle, avec ce qui a été lu. Les lots suivants (informations du
 // dossier, pièces, dossiers judiciaires) ajoutent leur lecture ici, chacun dans son fichier (classe partielle).
 //
+// LE TYPE D'UN NUMÉRO SE LIT EN BASE (lot 6) : la base cherche d'abord un dossier RCS ; elle n'en a pas, elle cherche la procédure
+// collective, l'instance ou l'inscription qui le porte (Pont/DossierDuGreffeJudiciaire.cs). Rien ne se décide sur la forme du numéro.
+//
 // La démonstration reste ce qu'elle était : sans serveur, partout ; avec le serveur, pour ses seules affaires quand la recherche les
 // propose (OuvrirParNumero, exemple: true) ou quand leur numéro ne peut pas être celui d'un greffe (« 004151 »).
 // ============================================================
@@ -27,14 +30,17 @@ public sealed record AvisDossierVue(string Etat, string Titre, string Texte, boo
 
 public sealed partial class SessionPlanTravail
 {
-    private enum EtatDuGreffe { Lecture, Lu, Inconnu, NonLu, Panne }
+    /// <summary>Lu : un dossier RCS ; Judiciaire : une procédure collective, une instance ou une inscription (DossierDuGreffeJudiciaire.cs).</summary>
+    private enum EtatDuGreffe { Lecture, Lu, Judiciaire, Inconnu, NonLu, Panne }
 
     /// <summary>Un dossier du greffe ouvert pendant la session, et ce que la base en a rendu.</summary>
     /// <param name="Affaire">Son numéro, son nom et son SIREN tels qu'on les connaît : lus, sinon retenus d'une ouverture passée, sinon vides.</param>
     /// <param name="Greffe">Le code du greffe dont la base a été lue.</param>
     /// <param name="Lu">Ce que la base a rendu ; null tant qu'elle n'a pas répondu, et pour un numéro qu'elle n'a pas.</param>
     /// <param name="Message">Ce que la page dit hors de l'état « lu » ; dans cet état, une relecture qui a échoué.</param>
-    private sealed record DossierDuGreffe(string Greffe, Dossier Affaire, EtatDuGreffe Etat, DossierLu? Lu = null, string Message = "");
+    /// <param name="Judiciaire">Ce que la base a rendu d'une affaire qui n'est pas un dossier RCS (état Judiciaire).</param>
+    private sealed record DossierDuGreffe(string Greffe, Dossier Affaire, EtatDuGreffe Etat, DossierLu? Lu = null, string Message = "",
+                                          AffaireJudiciaireLue? Judiciaire = null);
 
     /// <summary>Les dossiers du greffe ouverts pendant la session (clé : greffe et numéro).</summary>
     private readonly Dictionary<string, DossierDuGreffe> DossiersDuGreffe = new(StringComparer.Ordinal);
@@ -67,10 +73,6 @@ public sealed partial class SessionPlanTravail
     [GeneratedRegex(@"^\d{4}[A-Z]{1,2}\d{4,6}$")]
     private static partial Regex FormeDuGreffe();
 
-    /// <summary>Les numéros de gestion d'un dossier RCS : registres A, B, C, D, I (cinq chiffres) et agents commerciaux, AC (quatre).</summary>
-    [GeneratedRegex(@"^\d{4}([ABCDI]\d{5}|AC\d{4})$")]
-    private static partial Regex FormeGestion();
-
     /// <summary>« 2022 b 00004 » : « 2022B00004 », comme la base l'écrit et le compare. Un texte qui n'est pas un numéro reste tel quel.</summary>
     private static string Colle(string numero)
         => numero.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant() is var n && FormeDuGreffe().IsMatch(n) ? n : numero.Trim();
@@ -95,17 +97,18 @@ public sealed partial class SessionPlanTravail
         Onglets.Masquer();
         DonneesVisible = true;
         var affaire = AffaireDuGreffe(numeroDossier);
-        // Ouvert depuis « Dans tous les greffes » : la base d'un autre greffe ne se lit pas d'ici, un n° de rôle n'est pas un dossier RCS.
+        // Ouvert depuis « Dans tous les greffes » : la base d'un autre greffe ne se lit pas d'ici. Une affaire judiciaire de l'index national n'y
+        // passe pas encore par la base, même de ce greffe : celle d'une tâche ou d'un délai, oui (DossierDuGreffeJudiciaire.cs).
         if (DossierNational(affaire.Numero) is { } ailleurs && DossiersRcsRetenus().All(d => d.Numero != affaire.Numero))
         {
             Retenir(new(greffe, ailleurs, EtatDuGreffe.NonLu, Message: ailleurs.SansDossierRcs
-                ? "RIG V3 ne lit pas encore les affaires judiciaires : aucune information n'est affichée."
+                ? "Affaire ouverte depuis « Dans tous les greffes » : RIG V3 n'en lit pas encore la page d'ici ; ouverte depuis une tâche ou un délai, elle se lit."
                 : "Ce dossier est tenu par un autre greffe : sa page ne se lit que depuis ce greffe."));
             OuvrirDossier(ailleurs);
             return;
         }
         // Déjà lu pendant la session : sa page tout de suite, la base la rafraîchit.
-        if (Reel(affaire.Numero) is not { Etat: EtatDuGreffe.Lu })
+        if (Reel(affaire.Numero) is not { Etat: EtatDuGreffe.Lu or EtatDuGreffe.Judiciaire })
             Retenir(new(greffe, affaire, EtatDuGreffe.Lecture, Message: "Lecture du dossier dans la base du greffe…"));
         OuvrirDossier(affaire);
         LectureDuDossier = Task.WhenAll(LireDossierAsync(serveur, greffe, affaire.Numero), LirePiecesAsync(serveur, greffe, affaire.Numero));
@@ -118,6 +121,8 @@ public sealed partial class SessionPlanTravail
         Planifier(() => PoserDossierLu(greffe, numero, lu));
         // Ses informations, une fois le dossier trouvé : la page est déjà là quand elles arrivent.
         if (lu is { DuServeur: true, Valeur.Dossier: not null }) await LireInformationsAsync(serveur, greffe, numero);
+        // Aucun dossier RCS à ce numéro : c'est peut-être celui d'une procédure collective, d'une instance ou d'une inscription.
+        else if (lu.DuServeur) await LireAffaireJudiciaireAsync(serveur, greffe, numero);
     }
 
     private void PoserDossierLu(string greffe, string numero, LectureEcranMain<DossierDemande> lu)
@@ -127,8 +132,9 @@ public sealed partial class SessionPlanTravail
         if (!lu.DuServeur)
         {
             var motif = lu.Message ?? "La base du greffe n'a pas répondu.";
-            Retenir(avant.Etat == EtatDuGreffe.Lu ? avant with { Message = $"Relecture impossible : {motif} Ce qui est affiché a été lu plus tôt." }
-                                                  : avant with { Etat = EtatDuGreffe.Panne, Message = motif });
+            Retenir(avant.Etat is EtatDuGreffe.Lu or EtatDuGreffe.Judiciaire
+                ? avant with { Message = $"Relecture impossible : {motif} Ce qui est affiché a été lu plus tôt." }
+                : avant with { Etat = EtatDuGreffe.Panne, Message = motif });
         }
         else if (lu.Valeur!.Dossier is { } d)
         {
@@ -137,14 +143,10 @@ public sealed partial class SessionPlanTravail
             // Retenu : l'onglet, les affaires récentes et la recherche le retrouvent avec son nom au démarrage suivant.
             AffairesOuvertes.OuvrirDeLaBase(greffe, numero, d.Siren, d.Designation);
         }
-        else
-            Retenir(avant with
-            {
-                Etat = FormeGestion().IsMatch(numero) || !FormeDuGreffe().IsMatch(numero) ? EtatDuGreffe.Inconnu : EtatDuGreffe.NonLu, Lu = null,
-                Message = FormeGestion().IsMatch(numero) || !FormeDuGreffe().IsMatch(numero)
-                    ? $"Aucun dossier RCS ne porte le numéro {numero} dans la base de ce greffe."
-                    : $"{numero} est le numéro d'une affaire judiciaire ou d'une inscription : RIG V3 ne lit pas encore ce type de dossier.",
-            });
+        // Pas un dossier RCS : la page attend la lecture de l'affaire judiciaire (LireAffaireJudiciaireAsync), qui dira ce qu'il est. Déjà
+        // ouverte, elle reste affichée jusqu'à sa relecture.
+        else if (avant.Etat != EtatDuGreffe.Judiciaire)
+            Retenir(avant with { Etat = EtatDuGreffe.Lecture, Lu = null, Message = RechercheJudiciaire });
         Remplir(avant, Reel(numero)!);
     }
 
@@ -154,7 +156,7 @@ public sealed partial class SessionPlanTravail
     {
         var d = apres.Affaire;
         if (Onglets.Onglets.FirstOrDefault(o => o.Code == CodeOngletAffaire(d.Numero)) is { } onglet) onglet.Libelle = LibelleOngletAffaire(d);
-        if (apres.Etat == EtatDuGreffe.Lu && avant.Etat != EtatDuGreffe.Lu) Etat.Consulter(d.Numero, d.Objet, d.Siren, d.Type, d.Statut);
+        if (apres.Etat is EtatDuGreffe.Lu or EtatDuGreffe.Judiciaire && avant.Etat != apres.Etat) Etat.Consulter(d.Numero, d.Objet, d.Siren, d.Type, d.Statut);
         if (AffaireChargee?.Numero != d.Numero) return;
         var ouverte = DossierOuvert is not null;
         AffaireChargee = d;
@@ -173,7 +175,8 @@ public sealed partial class SessionPlanTravail
         static NoeudGed Branche(string libelle, NoeudGed[] enfants, string domaine = "") => new(libelle, "dossier", "", 0, "", "", "", enfants, domaine);
         var d = reel.Affaire;
         var titre = $"{d.Numero} {d.Objet}".TrimEnd() + (d.Siren.Length > 0 ? $"   (Siren : {d.Siren})" : "");
-        if (reel.Etat is not (EtatDuGreffe.Lecture or EtatDuGreffe.Lu)) return Branche(titre, []);
+        if (reel is { Etat: EtatDuGreffe.Judiciaire, Judiciaire: { } affaire }) return ArbreJudiciaire(titre, affaire);
+        if (reel.Etat is not (EtatDuGreffe.Lecture or EtatDuGreffe.Lu) || reel.Message == RechercheJudiciaire) return Branche(titre, []);
         var texte = reel.Lu is { } lu ? TexteDuKbis(ApercuKbisDossier.Vue(lu, reel.Greffe)) : "";
         return Branche(titre,
         [
@@ -215,7 +218,8 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>La fiche sommaire d'un dossier du greffe : ce que la base a rendu, et elle seule.</summary>
     private static Sommaire SommaireDuGreffe(DossierDuGreffe reel)
-        => reel.Lu is not { Identite: var i } lu ? new Sommaire("", "", "", "", reel.Affaire.Objet, "", "", "", "", "", "")
+        => reel.Judiciaire is { } affaire ? new Sommaire("", "", "", "", affaire.Nom, "", "", "", "", "", affaire.Mention)
+         : reel.Lu is not { Identite: var i } lu ? new Sommaire("", "", "", "", reel.Affaire.Objet, "", "", "", "", "", "")
             : new Sommaire(i.FormeJuridique, i.Sigle, i.NomCommercial, i.Civilite, lu.Designation, i.Adresse, i.GestionAnterieure, Jour(i.Immatriculation), Jour(i.Cessation),
                            Jour(i.MiseAJour), i.Radiation is { } r ? $"Radié le {Jour(r)}" : "");
 
@@ -225,6 +229,7 @@ public sealed partial class SessionPlanTravail
     /// s'affichent que remplis, comme sur la démonstration.</summary>
     private static (string Libelle, string Valeur, bool Mono)[] ChampsDuGreffe(DossierDuGreffe reel, Sommaire s)
     {
+        if (reel.Judiciaire is { } affaire) return ChampsJudiciaires(affaire);
         if (reel.Lu is not { } lu) return [("SIREN", SirenEspace(reel.Affaire.Siren), true)];
         static string OuNon(string v) => v.Length > 0 ? v : NonRenseigne;
         return
@@ -253,6 +258,7 @@ public sealed partial class SessionPlanTravail
         null => null,
         EtatDuGreffe.Lecture => new("lecture", TitreInformations, reel.Message, false),
         EtatDuGreffe.Lu => AvisDesInformations(reel),
+        EtatDuGreffe.Judiciaire => reel.Message.Length > 0 ? new("lu", TitreJudiciaire(reel), reel.Message, true) : null,
         EtatDuGreffe.Inconnu => new("inconnu", "Dossier introuvable", reel.Message, true),
         EtatDuGreffe.NonLu => new("autre", "Dossier pas encore lu", reel.Message, false),
         _ => new("panne", "Dossier non lu", reel.Message, true),
@@ -287,7 +293,12 @@ public sealed partial class SessionPlanTravail
         if (EditionsDuGreffeLues) return EditionsDe(d);
         AvisEditions = null;
         EditionsDeLaBase = true;
-        VideEditions = Reel(d.Numero) is { Etat: EtatDuGreffe.Lecture } ? VideLecture : "Les éditions de ce dossier ne sont pas lues.";
+        VideEditions = Reel(d.Numero) switch
+        {
+            { Etat: EtatDuGreffe.Lecture } => VideLecture,
+            { Judiciaire: { } affaire } => $"Les éditions d'{NatureEnClair(affaire)} ne sont pas encore lues par RIG V3.",
+            _ => "Les éditions de ce dossier ne sont pas lues.",
+        };
         return [];
     }
 

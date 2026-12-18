@@ -65,10 +65,18 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// Rejoue un changement venu d'ailleurs (fermeture d'une fenetre WPF, autre
     /// fenetre) sur le fil de la page, puis redessine. La coquille le branche sur
     /// son InvokeAsync, comme le .razor le faisait lui-meme ; sans coquille (un
-    /// banc), le changement s'applique tout de suite.
+    /// banc), le changement s'applique tout de suite, un a la fois : les lectures
+    /// d'un dossier du greffe (dossier, pieces, affaire judiciaire) rendent la main
+    /// sur des fils differents, et la page n'est pas faite pour deux a la fois
+    /// (DossierReelCheck rouge une fois sur trois, mesure le 18/12/2026, conv-2726).
     /// </summary>
-    public Action<Action> Planifier { get; set; }
-        = action => action();
+    public Action<Action> Planifier { get; set; } = UnALaFois();
+
+    private static Action<Action> UnALaFois()
+    {
+        var verrou = new object();
+        return action => { lock (verrou) action(); };
+    }
 
     /// <summary>Compte les glisser d'onglet que le C# a termines lui-meme (onglet
     /// arrache en cours de geste) : la page remet alors l'onglet a sa place

@@ -14,8 +14,9 @@ using RigV3Desktop.Pont;
 // Le banc ouvre un dossier comme l'accueil le fait (« ouvrirNumero ») contre un faux serveur qui rend ce que la route
 // /ecrans-main/{greffe}/dossiers/{numero} rend pour les dossiers témoins de la copie de RIG_DEV, puis relit TOUTE la page rendue :
 // aucun de ses textes ne peut être un texte de la démonstration (arbre, pièces, éditions, sociétés, agents, fiches du jeu), hors la
-// liste nommée des mots du cadre (MotsDuCadre). Et les cas qui ramenaient la démonstration : numéro inconnu, affaire judiciaire, panne,
-// numéro qui est aussi celui d'une affaire de démonstration, onglet rouvert au démarrage, réponse tardive.
+// liste nommée des mots du cadre (MotsDuCadre, TextesDemo.cs). Et les cas qui ramenaient la démonstration : numéro inconnu, affaire judiciaire, panne,
+// numéro qui est aussi celui d'une affaire de démonstration, onglet rouvert au démarrage, réponse tardive. Une procédure collective et une
+// inscription ouvertes par leur numéro : Judiciaire.cs (lot 6).
 // La lecture elle-même (SQL) : tests/EcransMainBaseCheck/Dossier.cs. Ses pièces : Pieces.cs.
 
 internal static partial class Programme
@@ -175,9 +176,10 @@ internal static partial class Programme
             $"immatriculation secondaire : la ville du greffe du siège, en tête le greffe du dossier ; ce que la base n'a pas le dit ({Ligne(D(plan), "Immatriculation au RCS, numéro")})");
         RienDeLaDemonstration(D(plan), "1997B00271 secondaire");
 
-        // ---- 5. INCONNU, TYPE PAS ENCORE LU, PANNE : il se dit, sans page de démonstration.
-        foreach (var (numero, etat, mot) in new[] { ("2026B09999", "inconnu", "Aucun dossier RCS ne porte le numéro 2026B09999"), ("2023RJ0021", "autre", "affaire judiciaire ou d'une inscription"),
-                                                    ("2024G000001", "autre", "RIG V3 ne lit pas encore ce type de dossier"), ("2001B00251", "panne", "La base du greffe 3801 ne répond pas.") })
+        // ---- 5. INCONNU OU PANNE : il se dit, sans page de démonstration. Le type d'un numéro se lit en base (lot 6) : 2026B09999 n'est ni un
+        // dossier RCS, ni une procédure collective, une instance ou une inscription de la base.
+        foreach (var (numero, etat, mot) in new[] { ("2026B09999", "inconnu", "Aucun dossier RCS, aucune procédure collective, instance ou inscription ne porte le numéro 2026B09999"),
+                                                    ("2001B00251", "panne", "La base du greffe 3801 ne répond pas.") })
         {
             Ouvrir(plan, numero);
             var d = D(plan);
@@ -198,10 +200,13 @@ internal static partial class Programme
         Exiger(D(plan) is { Objet: "HOMONYME DU GREFFE", Siren: "999999999" }, $"ouvert depuis une liste du greffe : le dossier du greffe, pas la démonstration ({D(plan).Objet})");
         RienDeLaDemonstration(D(plan), "2026B01067 du greffe");
         Ouvrir(plan, "2026IP00214");
-        Exiger(D(plan).Avis?.Etat == "autre", "une injonction du greffe au numéro d'une affaire de démonstration : le type n'est pas encore lu, la démonstration ne s'ouvre pas");
+        Exiger(D(plan).Avis?.Etat == "inconnu", "un numéro du greffe qui est aussi celui d'une affaire de démonstration, que la base n'a pas : il le dit, la démonstration ne s'ouvre pas");
         RienDeLaDemonstration(D(plan), "2026IP00214 du greffe");
         Agir(plan, "ouvrirNumero", "004176");
         Exiger(D(plan) is { Avis: null, Objet: "Modification - SCI DU PARC", Pieces: > 20 }, "une affaire de démonstration, dont le numéro n'est pas celui d'un greffe, reste la démonstration");
+
+        // ---- 6 ter. UNE PROCÉDURE COLLECTIVE ET UNE INSCRIPTION (lot 6, Judiciaire.cs).
+        JouerLeJudiciaire(plan, Ouvrir, RienDeLaDemonstration);
 
         // ---- 6 bis. SES INFORMATIONS (lot 4) : la fiche de la démonstration, remplie par la base, et elle seule.
         static VueFiche F(DossierVue d) => FicheInformationsDossier.Vue(d.Fiche!.Session);
@@ -268,49 +273,6 @@ internal static partial class Programme
         foreach (var s in new[] { sans, plan, demain }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
         AffairesOuvertes.Oublier();
         JouerLesPieces(interdits);
-    }
-
-    // ================= Le relevé des textes =================
-
-    /// <summary>Les sociétés du jeu de démonstration : leur nom ne peut figurer nulle part, même au milieu d'une phrase.</summary>
-    private static readonly string[] Societes = ["AMIENS", "TRANSNORD", "SCI DU PARC", "MARTIN EURL", "BATIPRO", "MOREAU", "NORD MARINE", "barreau-exemple", "GREFFE-01"];
-
-    /// <summary>Les mots du CADRE de la page, les mêmes sur toute affaire : aucun n'est une donnée du jeu.</summary>
-    private static readonly HashSet<string> MotsDuCadre = new(StringComparer.Ordinal)
-    {
-        "", "RCS", "SIREN", "Type", "Adresse", "Sigle", "Cessation", "Forme juridique", "Nom commercial", "Dossier RCS", "Informations du dossier", "action", "dossier", "piece", "fiche-dossier",
-        "date", "Cabinet", "Date d'immatriculation", "Capital social", "Code NAF", "Mode d'exploitation",
-        "GESTION, DIRECTION, ADMINISTRATION, CONTROLE, ASSOCIES OU MEMBRES", "RENSEIGNEMENTS RELATIFS A L'ACTIVITE ET A L'ETABLISSEMENT PRINCIPAL", "IDENTIFICATION DE LA PERSONNE MORALE",
-        // Un libelle de la table des modes d'exploitation de RIG v2 (code D), que le jeu a repris : la base le rend aussi.
-        "Exploitation directe",
-    };
-
-    /// <summary>Les textes de la page qu'un agent lit : tout, sauf les identifiants, les largeurs, la barre d'actions et les réglages de saisie.</summary>
-    private static IEnumerable<string> Textes(DossierVue d)
-    {
-        var json = JsonSerializer.SerializeToNode(d, new JsonSerializerOptions(JsonSerializerDefaults.Web))!.AsObject();
-        foreach (var cadre in new[] { "styleCorps", "actions", "triClasseur", "editionsSuggestions" }) json.Remove(cadre);
-        return Feuilles(json, "").Where(x => x.Cle is not ("id" or "icone" or "horodatage" or "fraicheur" or "date" or "numero" or "derniere")).Select(x => x.Texte);
-    }
-
-    private static IEnumerable<(string Cle, string Texte)> Feuilles(JsonNode? n, string cle) => n switch
-    {
-        JsonObject o => o.SelectMany(p => Feuilles(p.Value, p.Key)),
-        JsonArray a => a.SelectMany(x => Feuilles(x, cle)),
-        JsonValue v when v.TryGetValue<string>(out var s) => [(cle, s.Trim())],
-        _ => [],
-    };
-
-    /// <summary>Ce que la démonstration écrit : ses deux pages, tout son arbre (et le texte de ses pièces), ses éditions, ses fiches.</summary>
-    private static HashSet<string> TextesDeLaDemonstration(params DossierVue[] pages)
-    {
-        var arbre = ArbreDemo.Racine("2026B01067", "AMIENS BILLARDS", "109 678 235").Descendants().ToArray();
-        var textes = pages.SelectMany(Textes)
-            .Concat(arbre.SelectMany(n => new[] { n.Libelle, n.Origine, n.Apercu }))
-            .Concat(ArbreDemo.Editions("2026B01067", "AMIENS BILLARDS").SelectMany(e => new[] { e.Destinataire, e.NomDocument, e.Imprimante }))
-            .Concat(ArbreDemo.Imprimantes).Concat(JeuDemo.Comptes.Select(c => c.Nom)).Concat(JeuDemo.Demandes.SelectMany(x => new[] { x.Nom, x.Client, x.Siren, x.Utilisateur }))
-            .Concat(JeuDemo.EntreprisesRequi.SelectMany(e => new[] { e.Designation, e.Adresse, e.Dirigeant, e.Activite }));
-        return textes.Select(t => t.Trim()).Where(t => t.Length > 2 && !MotsDuCadre.Contains(t)).ToHashSet(StringComparer.Ordinal);
     }
 
     // ================= Le faux serveur =================
@@ -383,6 +345,8 @@ internal static partial class Programme
             ["1997B00271"] = Simple("1997B00271", "392000111", "C & L COMMUNICATION", secondaire: true),
             ["2001B00251"] = Simple("2001B00251", "222222222", "SOCIETE REVENUE"),
             ["2026B01067"] = Simple("2026B01067", "999999999", "HOMONYME DU GREFFE"),
+            // Le débiteur de la procédure collective 2023RJ0021 (Judiciaire.cs) : son lien ouvre ce dossier.
+            ["1995B00907"] = Simple("1995B00907", "958808776", "GROUPE GO SPORT"),
         };
 
         public static DossierLu? Dossier(string numero) => Dossiers.GetValueOrDefault(numero);
@@ -414,6 +378,9 @@ internal static partial class Programme
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"La base du greffe 3801 ne répond pas.\"}") }
                     : Reponse(new DossierDemande(Dossiers.GetValueOrDefault(numero)));
             }
+            // L'affaire qui porte un numéro sans dossier RCS (Judiciaire.cs).
+            const string Affaires = "/ecrans-main/3801/affaires/";
+            if (chemin.StartsWith(Affaires, StringComparison.Ordinal)) return Reponse(new AffaireDemandee(Affaire(Uri.UnescapeDataString(chemin[Affaires.Length..]))));
             return chemin == "/socle/greffes/3801/editions-attente" ? Reponse(new EditionsAttenteLues("", true, [], 0, null)) : new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 

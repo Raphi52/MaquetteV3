@@ -561,3 +561,24 @@ Commandes, depuis `web/` :
 **Ajouter un tableau** : la peinture dans `wwwroot/fonds/`, ses zones dans `outils/relief-tableaux.py`, sa vie dans
 `themes.ts`, sa palette dans `habits.ts`, sa ligne dans `AccueilEtat.cs`, son code dans `rig-listes.css` (jour) ou
 `rig-palette.css` (nuit). Puis les quatre commandes. Les tests nomment ce qui manque.
+
+## La page d'un dossier du greffe : d'où viennent ses données (plan-000b8029, 17/12/2026)
+
+Avec un serveur, un numéro ouvert depuis l'accueil (« Mes tâches du jour », « Délais à tenir »), l'écran Demandes ou la recherche
+montre ce que la base du greffe a rendu, et rien de la démonstration. Ce qui n'est pas encore lu, absent de la base ou en panne se
+dit dans la page (« lecture… », « non renseigné », le motif). Sans serveur, la démonstration reste, marquée « exemple ».
+
+| Ce que la page montre | Lu par (serveur) | Posé dans la page par |
+|---|---|---|
+| ce qu'est le numéro, **lu en base** : dossier RCS, sinon procédure collective, instance ou inscription | `LectureDossier.cs`, puis `LectureDossierJudiciaire.cs` | `Pont/DossierDuGreffe.cs` (`Reel(numero)`), `Pont/DossierDuGreffeJudiciaire.cs` |
+| l'identité et l'extrait Kbis d'un dossier RCS | `LectureDossier.cs`, `LectureExtraitKbis.cs`, `ComposeurExtraitKbis.cs` | `Pont/DossierDuGreffe.cs`, `Pont/ApercuKbisDossier.cs` |
+| « Informations du dossier » | `LectureInformationsDossier.cs` | `Pont/DossierDuGreffeInformations.cs` |
+| les pièces, leur historique, le document qui s'ouvre | `LecturePiecesDossier.cs` (le fichier : la route des éditions) | `Pont/DossierDuGreffePieces.cs` |
+| les éditions en attente | `Contrats/Socle/EditionsAttente.cs` | `Pont/PlanTravailEditions.cs` |
+| une procédure collective, une instance, une inscription : le bandeau, la branche « Judiciaire » (décisions, événements, GED), le lien vers le dossier RCS du débiteur | `LectureDossierJudiciaire.cs` | `Pont/DossierDuGreffeJudiciaire.cs` ; le lien est une puce `ChampSommaireVue.ouvre` (`plan/Visionneuse.tsx`) |
+
+Les lectures sont dans `Serveur/Socle/EcransMain/`, chacune avec ses sources RIG v2 citées. Une tâche peut porter un numéro qui
+n'est pas celui d'un dossier RCS (une « Admission créance » porte celui de la procédure collective) : la page ne décide jamais sur
+la forme du numéro. Vérifier : `tests/DossierReelCheck` (la page, aucun texte de la démonstration) ; sur les données de
+développement, `EcransMainBaseCheck.exe dossier-copie`, `informations-copie`, `pieces-copie` et `judiciaire-copie` (face à un
+SELECT de RIG v2 sur la copie ; le dernier ouvre aussi chaque tâche et chaque délai de quatre agents par le vrai serveur).

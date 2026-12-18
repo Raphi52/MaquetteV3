@@ -4986,6 +4986,9 @@
 .rig-vged__titre > .rig-vged__numero:hover,
 .rig-vged__puce--copie:hover { box-shadow: inset 0 -1px 0 var(--rig-or-clair); }
 .rig-vged__puce--copie:hover { border-color: var(--rig-or-clair); }
+/* Le dossier RCS du débiteur d'une procédure collective, d'une instance ou d'une inscription : un clic l'ouvre (plan-000b8029, lot 6). */
+.rig-vged__puce--lien { font-family: inherit; cursor: pointer; }
+.rig-vged__puce--lien:hover { box-shadow: inset 0 -1px 0 var(--rig-or-clair); border-color: var(--rig-or-clair); }
 .rig-vged__copie {
   padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 1.5; font-weight: 600;
   color: var(--rig-rail-texte); border: 1px solid var(--rig-or-clair);
