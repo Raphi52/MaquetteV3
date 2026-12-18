@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { jetons } from './charte'
 import { contraste, couleurs, habitDe, lisible, meler, PALETTES } from './habits'
 
 const codes = Array.from(readFileSync(join(import.meta.dirname, '../../../../AccueilEtat.cs'), 'utf8')
@@ -13,6 +14,19 @@ describe('les habits du nouvel accueil', () => {
   it('chaque theme de ThemesRig a son habit, et aucun habit ne vise un theme disparu', () => {
     expect(codes.length).toBeGreaterThan(4)
     expect(Object.keys(PALETTES).sort()).toEqual([...codes].sort())
+  })
+
+  it('Nature morte : la recherche, les widgets et les menus reprennent l’or du liseré', () => {
+    const p = PALETTES.bouquet!, c = couleurs(p), j = jetons(p)
+    expect(new Set([c.accent, c['accent-texte'], c['accent-fond'], j.focus, j.accent, j.or, j['verbe-ouvrir']]))
+      .toEqual(new Set([c['metal-3']]))
+  })
+
+  it('Nature morte : quatre couleurs de navigation distinctes de l’or et des alertes', () => {
+    const c = couleurs(PALETTES.bouquet!)
+    const barre = ['rcs', 'jud', 'surv', 'compta'].map((d) => c[`domaine-${d}-texte`])
+    expect(new Set(barre).size).toBe(4)
+    for (const teinte of barre) expect([c['metal-3'], c.relancer, c.reprendre, c.traiter]).not.toContain(teinte)
   })
 
   it.each(Object.keys(PALETTES))('%s : chaque texte se lit sur ce qui le porte', (theme) => {
