@@ -75,6 +75,11 @@ internal static class Programme
         Exiger(tache.Contains("Lis d'abord `outils`") && tache.Contains("`lire <outil>") && tache.Contains("`agir <outil>") &&
                tache.Contains("l'agent la confirme ou la refuse") && tache.Contains(@"D:\RigV3Desktop\docs\jarvitel-mains.md"),
                "le catalogue d'abord, les lectures, puis chaque écriture par « agir », que l'agent confirme");
+        // Le sens de greffe est DANS le message : Autowin le fait relire par un petit modele avant tout outil (parcours du lot 4 :
+        // sans lui, « du jour » y devenait « reçues aujourd'hui » et Jarvitel laissait les 149 plus anciennes du stock).
+        Exiger(tache.Contains("Ses mots ont leur sens de greffe, pas le sens courant : « les commandes (web) du jour » = tout le stock à "
+                              + "traiter reçu jusqu'à aujourd'hui inclus, pas seulement celles reçues aujourd'hui"),
+               "une tâche porte le sens de greffe de « les commandes web du jour » (le stock), là où Autowin lit la demande");
         Exiger(tache.Contains("Pour une tâche, n'édite AUCUN fichier, ne lance ni orchestrate ni plan de lots, et aucune autre commande"),
                "une tâche n'édite aucun fichier et ne lance ni orchestrate ni plan");
         Exiger(tache.Contains("Pour une tâche, dis-y ce qui est fait et ce qui reste") && tache.Contains("trois phrases au plus"),

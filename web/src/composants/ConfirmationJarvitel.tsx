@@ -5,7 +5,10 @@
 // Aucune autre route ne decide. Apres la decision, la carte reste dans l'echange comme trace (« Confirmé à 10:42 »,
 // « Refusé »). Sans reponse avant l'echeance (10 min), la porte refuse d'elle-meme : rien n'est ecrit.
 // Les lignes « À voir … » (convention des outils, docs/jarvitel-mains.md) n'ecrivent rien : elles sont rangees a part,
-// sous « À voir : N ».
+// sous « À voir : N », APRES les boutons, et repliees au-dela de AVOIR_OUVERT lignes.
+// fix-ok: parcours du lot 4 (18/12/2026) : « traite les commandes web du jour » prepare tout le stock de la copie de dev,
+// 2 ou 3 a valider et 151 « À voir » ; avant, Confirmer venait sous les 151 lignes et l'agent ne le voyait pas sans faire
+// defiler toute la barre (ConfirmationJarvitel.test.tsx joue sur l'ancienne carte : 2 tests rouges).
 
 import { useState } from 'react'
 import { appeler } from '../pont'
@@ -41,6 +44,8 @@ export interface ProprietesConfirmation {
 }
 
 const AVOIR = /^À voir\s+/
+/** Au-dela, le groupe « À voir » est replie : la carte tient dans la barre, ce qui sera ecrit et les boutons d'abord. */
+const AVOIR_OUVERT = 5
 const heure = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 export function ConfirmationJarvitel({ confirmation: { demande, decision }, decidee }: ProprietesConfirmation) {
@@ -69,14 +74,6 @@ export function ConfirmationJarvitel({ confirmation: { demande, decision }, deci
           {aEcrire.map((l, i) => <li key={i}>{l}</li>)}
         </ul>
       )}
-      {aVoir.length > 0 && (
-        <>
-          <p className="rig-confirmation__groupe">À voir : {aVoir.length}</p>
-          <ul className="rig-confirmation__lignes rig-confirmation__lignes--avoir" aria-label="À voir, rien n’y est écrit">
-            {aVoir.map((l, i) => <li key={i}>{l}</li>)}
-          </ul>
-        </>
-      )}
       {decision.etat === 'attente' ? (
         <>
           <div className="rig-confirmation__boutons">
@@ -98,6 +95,14 @@ export function ConfirmationJarvitel({ confirmation: { demande, decision }, deci
             : decision.etat === 'refuse' ? 'Refusé : rien n’a été écrit.'
             : 'Sans réponse à temps : rien n’a été écrit.'}
         </p>
+      )}
+      {aVoir.length > 0 && (
+        <details className="rig-confirmation__avoir" open={aVoir.length <= AVOIR_OUVERT}>
+          <summary className="rig-confirmation__groupe">À voir : {aVoir.length}</summary>
+          <ul className="rig-confirmation__lignes rig-confirmation__lignes--avoir" aria-label="À voir, rien n’y est écrit">
+            {aVoir.map((l, i) => <li key={i}>{l}</li>)}
+          </ul>
+        </details>
       )}
     </section>
   )

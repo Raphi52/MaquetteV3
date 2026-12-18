@@ -46,7 +46,7 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 | `contexte` | non | l'agent (compte, nom, service), le greffe, l'écran montré, les onglets ouverts, l'affaire ouverte, la date du jour |
 | `ecrans` | non | les écrans de RIG : code, titre, opérations du menu, métier (RCS, Judiciaire, Endettement, Tous), construit ou à venir. Paramètres : `metier`, `seulementConstruits` |
 | `ouvrir-ecran` | non | ouvre un écran dans l'application de l'agent, par le geste du menu. Paramètre : `code` (donné par `ecrans`). Rien n'est écrit en base |
-| `commandes-web-du-jour` | non | les commandes web à traiter reçues jusqu'au jour dit (combien du jour, combien plus anciennes) et les comptes des autres tuiles. Voir [Commandes web](#commandes-web) |
+| `commandes-web-du-jour` | non | les commandes web du jour : tout le stock à traiter reçu jusqu'au jour dit (dont combien reçues ce jour-là, combien plus anciennes) et les comptes des autres tuiles. Voir [Commandes web](#commandes-web) |
 | `commandes-web-examiner` | non | une commande : son détail, les dossiers qu'on peut lui rattacher (avec leur clé) et ce qui ferme Valider |
 | `commandes-web-traiter` | oui | traite des commandes comme l'automate : la carte dit « je valide » et « à voir » ; confirmé, Valider est joué au nom de l'agent |
 | `commandes-web-mettre-en-attente` | oui | met une commande à traiter en attente (motif facultatif) |
@@ -64,16 +64,25 @@ Code : `Pont/OutilsJarvitelCommandesWeb.cs` (lot 2 du plan). Les outils jouent l
 (`PROC_COMMANDES_WEB`), au nom de l'agent, et rien d'autre. Les noms ont des tirets (`commandes-web-du-jour`) : le
 catalogue n'accepte pas les points. Banc : `tests/CommandesWebCheck`, section 12 (`BaseJarvitel.cs`).
 
-**« Traite les commandes web du jour »**, pas à pas :
+<!-- fix-ok: parcours du lot 4 (18/12/2026) : six essais sur six (conv-2822 à conv-2828) ne traitaient que les commandes reçues le
+     jour même ; les paramètres renommés (seulementRecuesCeJour, seulementRecuesAujourdhui, recuesCeJour) et la carte repliée sont
+     documentés ici tels que le code les porte. -->
+**« Traite les commandes web du jour »**, pas à pas. Pour un greffier, « les commandes du jour » sont **tout le stock à
+traiter reçu jusqu'à aujourd'hui inclus** (décision du plan, 18/12/2026) : `seulementRecuesAujourdhui` seulement si
+l'agent dit « reçues aujourd'hui ». Les sorties ne disent jamais « N du jour » pour les seules reçues aujourd'hui, mais
+« reçue(s) ce jour-là » (champ `recuesCeJour`) : au parcours du lot 4, Jarvitel prenait sinon ces seules commandes pour
+« les commandes du jour » de l'agent. Quand la demande ne couvre pas tout le stock, la carte le dit (« Hors de cette
+demande, N autre(s) commande(s) du jour restent à traiter : … reçue(s) aujourd'hui, … plus ancienne(s). »). La réponse
+à l'agent dit combien étaient reçues aujourd'hui et combien plus anciennes, ce qui est validé et ce qui reste à voir.
 
 ```
-node Outils/Jarvitel/rig.mjs lire commandes-web-du-jour                        # le stock à traiter, combien du jour
-node Outils/Jarvitel/rig.mjs agir commandes-web-traiter '{"seulementDuJour":true}'   # la carte : je valide / à voir
+node Outils/Jarvitel/rig.mjs lire commandes-web-du-jour                        # les commandes du jour (le stock) : reçues ce jour-là, plus anciennes
+node Outils/Jarvitel/rig.mjs agir commandes-web-traiter                        # tout le stock, comme l'automate : la carte je valide / à voir
 node Outils/Jarvitel/rig.mjs lire commandes-web-examiner '{"commande":3195403}'  # une « à voir » : ses propositions
 node Outils/Jarvitel/rig.mjs agir commandes-web-traiter '{"commandes":[3195403],"rattachements":[{"commande":3195403,"dossier":"D3195004"}]}'
 ```
 
-- **`commandes-web-du-jour`** — paramètres `date` (AAAA-MM-JJ, défaut aujourd'hui) et `seulementDuJour`. Le stock =
+- **`commandes-web-du-jour`** — paramètres `date` (AAAA-MM-JJ, défaut aujourd'hui) et `seulementRecuesCeJour`. Le stock =
   les commandes à traiter (état A) du tableau « À traiter », reçues jusqu'à ce jour inclus, la plus ancienne d'abord
   (au plus les 500 de l'écran ; le résumé le dit au-delà). Chaque commande : `id` (ce que les autres outils
   attendent : une référence peut porter plusieurs commandes), référence, date, origine, famille, dénomination, SIREN,
@@ -84,7 +93,7 @@ node Outils/Jarvitel/rig.mjs agir commandes-web-traiter '{"commandes":[3195403],
   `propositions` (dossiers RCS `D…` et non-inscrits `N…`, le plus vraisemblable d'abord) et `valider` : `seValide`,
   `manque` (mot pour mot, `Metier/EscalierCommande.cs`), les `marches`, le dossier retenu, les documents, l'envoi.
 - **`commandes-web-traiter`** (écriture) — `commandes` (des id ; absent = tout le stock à traiter jusqu'à aujourd'hui,
-  comme l'automate), `seulementDuJour`, `rattachements` (`[{"commande": id, "dossier": "D…"}]`, tirés d'`examiner` :
+  comme l'automate), `seulementRecuesAujourdhui`, `rattachements` (`[{"commande": id, "dossier": "D…"}]`, tirés d'`examiner` :
   ils remplacent le rapprochement direct ; une commande nommée là est préparée même absente de `commandes`).
   - **Préparer** = la préparation de l'automate, la même fonction (`AutomateCommandesWeb.PreparerAsync`, par la route
     `RoutesTraitementCommandesWeb.Preparer`) : rapprochement direct à un seul dossier, choix par défaut de l'écran,
@@ -249,7 +258,8 @@ private static async Task<object?> ValiderCommande(PlanEcriture plan) { /* écri
 
 La carte (lot 3) : `web/src/composants/ConfirmationJarvitel.tsx`, dans l'échange de la barre (`ChatJarvitel.tsx`),
 tenue par `BarreJarvitel.tsx`. Une demande neuve ouvre la barre si elle est repliée. La carte montre `resume`, puis les
-lignes ; les lignes qui commencent par `À voir ` sont rangées à part, sous « À voir : N » (rien n'y est écrit). Après
+lignes ; les lignes qui commencent par `À voir ` sont rangées à part, sous « À voir : N » (rien n'y est écrit), APRÈS
+les boutons, et repliées au-delà de 5 (le stock de la copie de dev en donne 151 : Confirmer passait sous la barre). Après
 la décision, la carte reste dans l'échange : « Confirmé à 10:42 », « Refusé : rien n'a été écrit. », ou « Sans
 réponse à temps » quand la porte la retire sans décision (délai, fermeture). Une demande encore en attente revient
 dans l'échange suivant. Vitest : `ConfirmationJarvitel.test.tsx`, `BarreJarvitel.test.tsx`.

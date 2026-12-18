@@ -314,25 +314,30 @@ internal static class BancJarvitel
                && outils.GetValueOrDefault("commandes-web-rejeter"),
             $"catalogue : du-jour et examiner lisent, traiter, mettre-en-attente et rejeter ecrivent ({string.Join(", ", outils.Keys.Where(k => k.StartsWith("commandes-web", StringComparison.Ordinal)))})");
 
-        // --- B. DU JOUR : le stock a traiter (5), dont 3 du jour et 2 plus anciennes ; les autres tuiles ; ni la saisie au guichet ni
-        //     l'attente dans la liste. Seulement du jour : les 3.
+        // --- B. DU JOUR : le stock a traiter (5), dont 3 recues aujourd'hui et 2 plus anciennes ; les autres tuiles ; ni la saisie au guichet
+        //     ni l'attente dans la liste. Seulement les recues aujourd'hui : les 3. Le resume appelle « commandes du jour » le STOCK, jamais les
+        //     3 seules. fix-ok: parcours du lot 4 (conv-2822 a conv-2828, six sur six) : la sortie disait « 3 du jour » et Jarvitel ne
+        //     preparait que ces 3 a « traite les commandes web du jour » ; les champs et parametres renommes « recues ce jour-la » le suivent.
         var etats0 = await Etats();
         var ecrit0 = await Ecrit();
         var duJour = await Lire("commandes-web-du-jour");
         var r = duJour.Corps.GetProperty("resultat");
         var ids = r.GetProperty("commandes").EnumerateArray().Select(c => c.GetProperty("id").GetInt32()).ToArray();
         var tuiles = string.Join(", ", r.GetProperty("autresTuiles").EnumerateArray().Select(t => $"{Texte(t, "tuile")} {t.GetProperty("nombre").GetInt32()}"));
-        Exiger(duJour.Code == 200 && r.GetProperty("aTraiter").GetInt32() == 5 && r.GetProperty("duJour").GetInt32() == 3
+        Exiger(duJour.Code == 200 && r.GetProperty("aTraiter").GetInt32() == 5 && r.GetProperty("recuesCeJour").GetInt32() == 3
                && r.GetProperty("plusAnciennes").GetInt32() == 2 && ids.SequenceEqual([3195404, 3195408, 3195401, 3195402, 3195403])
                && tuiles == "Mise en attente 1, Validée 0, Commandes manuelles 1",
             $"du-jour : 5 a traiter, 3 du jour, 2 plus anciennes, la plus ancienne d'abord ; autres tuiles ({duJour.Code}, {string.Join(",", ids)}, {tuiles}, « {Texte(r, "resume")} »)");
+        Exiger(Texte(r, "resume").StartsWith("Les commandes web du jour : 5 à traiter reçue(s) jusqu'au ", StringComparison.Ordinal)
+               && Texte(r, "resume").Contains(" inclus, dont 3 reçue(s) ce jour-là et 2 plus ancienne(s).", StringComparison.Ordinal),
+            $"du-jour : « commandes du jour » = le stock, les 3 de ce jour-là dites « reçues ce jour-là » (« {Texte(r, "resume")} »)");
         var j3 = r.GetProperty("commandes").EnumerateArray().First(c => c.GetProperty("id").GetInt32() == 3195403);
         Exiger(Texte(j3, "reference") == "SL-61218-J3" && Texte(j3, "origine") == "site local" && Texte(j3, "famille") == "État d'endettement"
                && Texte(j3, "denomination") == "GAMMA JARVITEL" && Texte(j3, "rapprochement") == "pas encore examinée par l'automate",
             $"du-jour : chaque commande dit sa reference, son origine, sa famille, sa denomination et son rapprochement ({j3})");
-        var seulement = await Lire("commandes-web-du-jour", """{"seulementDuJour":true}""");
+        var seulement = await Lire("commandes-web-du-jour", """{"seulementRecuesCeJour":true}""");
         var idsJour = seulement.Corps.GetProperty("resultat").GetProperty("commandes").EnumerateArray().Select(c => c.GetProperty("id").GetInt32()).ToArray();
-        Exiger(idsJour.SequenceEqual([3195401, 3195402, 3195403]), $"du-jour, seulement celles du jour : les 3 ({string.Join(",", idsJour)})");
+        Exiger(idsJour.SequenceEqual([3195401, 3195402, 3195403]), $"du-jour, seulement celles recues ce jour-la : les 3 ({string.Join(",", idsJour)})");
 
         // --- C. EXAMINER : l'ambigue a deux propositions et Valider ferme sur le debiteur, mot pour mot ; ALPHA se valide ; la sans-debiteur
         //     se valide sur le dossier que l'agent choisirait.
@@ -354,7 +359,7 @@ internal static class BancJarvitel
         Exiger(await Etats() == etats0 && await Ecrit() == ecrit0, "les lectures n'ecrivent rien");
 
         // --- D. TRAITER, REFUSE par l'agent : la carte montrait 2 « je valide » et 1 « à voir » ; rien n'est ecrit.
-        var refusee = await Agir("commandes-web-traiter", """{"seulementDuJour":true}""");
+        var refusee = await Agir("commandes-web-traiter", """{"seulementRecuesAujourdhui":true}""");
         var lignesCarte = Liste(refusee.Corps, "lignes");
         var idRefus = Texte(refusee.Corps, "id");
         Exiger(refusee.Code == 202 && lignesCarte.Length == 3
@@ -367,13 +372,18 @@ internal static class BancJarvitel
             + $"(« {Texte(refusee.Corps, "resume")} » [{string.Join(" | ", lignesCarte)}])");
         Exiger(lignesCarte[0].Contains("État d'endettement (types N, V), 1 exemplaire ; envoi au courrier", StringComparison.Ordinal),
             $"traiter : les documents et l'envoi de la commande ({lignesCarte[0]})");
+        // Parcours du lot 4 : Jarvitel ne prepare souvent que les commandes du jour ; la carte dit elle-meme ce qui reste du stock hors d'elle.
+        Exiger(Texte(refusee.Corps, "resume").EndsWith(
+                   "rien n'y est écrit. Hors de cette demande, 2 autre(s) commande(s) du jour restent à traiter : 0 reçue(s) aujourd'hui, 2 plus ancienne(s).",
+                   StringComparison.Ordinal),
+            $"traiter, seulement celles recues aujourd'hui : la carte dit les 2 plus anciennes qui restent à traiter (« {Texte(refusee.Corps, "resume")} »)");
         Exiger(PorteJarvitel.Decider(idRefus, false), "l'agent refuse la carte");
         var finRefus = await Fin(idRefus);
         Exiger(Texte(finRefus, "statut") == "refuse" && await Etats() == etats0 && await Ecrit() == ecrit0,
             $"refus de l'agent : aucune ligne ecrite (statut « {Texte(finRefus, "statut")} », {await Etats()}, {await Ecrit()})");
 
         // --- E. TRAITER, CONFIRME : les 2 validees au nom de l'agent, l'ambigue reste a traiter ; rien au nom de l'automate.
-        var confirmee = await Agir("commandes-web-traiter", """{"seulementDuJour":true}""");
+        var confirmee = await Agir("commandes-web-traiter", """{"seulementRecuesAujourdhui":true}""");
         var idConfirme = Texte(confirmee.Corps, "id");
         Exiger(confirmee.Code == 202 && PorteJarvitel.Decider(idConfirme, true), "l'agent confirme la carte");
         var finConfirme = await Fin(idConfirme);

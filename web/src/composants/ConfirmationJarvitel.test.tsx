@@ -91,6 +91,27 @@ describe('ConfirmationJarvitel (la carte Confirmer / Refuser d’une écriture d
     expect(pont.appels.mock.calls).toEqual([['PorteJarvitel.Decider', DEMANDE.id, true], ['PorteJarvitel.Decider', DEMANDE.id, true]])
   })
 
+  // Parcours du lot 4 (18/12/2026) : « traite les commandes web du jour » prépare tout le stock à traiter de la copie de dev,
+  // 3 à valider et 151 « À voir » ; les boutons venaient sous les 151 lignes, hors de la barre, et l'agent ne les voyait pas.
+  it('beaucoup de lignes « À voir » : les boutons viennent avant elles, et le groupe est replié', () => {
+    installerFauxPont({})
+    const aVoir = Array.from({ length: 151 }, (_, i) => `À voir 60924-X${i} (DEBITEUR ${i}, commande ${100 + i}) : Aucun débiteur trouvé`)
+    render(<Banc demande={{ ...DEMANDE, lignes: [...DEMANDE.lignes.slice(0, 3), ...aVoir] }} />)
+    const confirmer = screen.getByRole('button', { name: 'Confirmer' })
+    const liste = screen.getByRole('list', { name: 'À voir, rien n’y est écrit' })
+    expect(confirmer.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const groupe = screen.getByText('À voir : 151').closest('details')
+    expect(groupe).not.toBeNull()
+    expect(groupe!.open).toBe(false)
+    expect(within(liste).getAllByRole('listitem')).toHaveLength(151)
+  })
+
+  it('peu de lignes « À voir » : le groupe est ouvert', () => {
+    installerFauxPont({})
+    render(<Banc />)
+    expect(screen.getByText('À voir : 2').closest('details')!.open).toBe(true)
+  })
+
   it('sans ligne « À voir », pas de groupe « À voir »', () => {
     installerFauxPont({})
     render(<Banc demande={{ ...DEMANDE, resume: 'Mettre en attente la commande 3195403', lignes: ['Motif : pièce manquante'] }} />)

@@ -334,6 +334,17 @@ try
         }
         lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
     }
+    // LES MAINS DE JARVITEL, SANS AUTOWIN (lot 4 du plan « Jarvitel agit dans RIG », Sondes/Jarvitel.cs) : le vrai client rig.mjs, la porte de
+    // l'application, la carte refusee puis confirmee. Apres les ecrans : ses commandes du jour copient 3700001, que la sonde de PROC_COMMANDES_WEB
+    // a posee et validee ; et rien de ce qu'elle ecrit ne change une ligne mesuree avant elle.
+    if (!partieImmat)
+    {
+        PreuveSonde mains;
+        try { mains = await JarvitelMains.JouerAsync(contexte, cles!["agent"], lecteur, racine); }
+        catch (Exception e) { mains = new PreuveSonde(false, false, $"le banc a levé {e.GetType().Name} : {e.Message}"); }
+        lignes.Add(new LigneParcours(JarvitelMains.Chemin, JarvitelMains.Code, JarvitelMains.Fichiers, "porte de Jarvitel, sans Autowin",
+            mains.Fait, mains.Fait ? "base (les commandes du jour du jeu)" : mains.Detail, mains.Fait && mains.Relu, mains.Detail));
+    }
     // La partie « immat » joue les parcours de PROC_IMMAT dans l'ordre de son jeu, sur sa base (voir ParcoursImmatDansOrdre).
     if (partieImmat) lignes.AddRange(await ParcoursImmatDansOrdre(parcoursGeneres.Where(p => p.Code == ProcedureImmat).ToArray()));
     // Le taux du jour (PROC_ARTTVA) n'est mesuré qu'ici, après les parcours qui facturent (cause : voir plus haut).
