@@ -616,6 +616,53 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
 }
 :is([data-rig-theme="sombre"], [data-rig-theme="framboise"], [data-rig-theme="laque"], [data-rig-theme="bouquet"], [data-rig-theme="paon"], [data-rig-theme="amethyste"], [data-rig-theme="automne"], [data-rig-theme="foret"], [data-rig-theme="vague"], [data-rig-theme="abysses"], [data-rig-theme="aurore"], [data-rig-theme="etoiles"]) .rig-palette--ancree { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .40); }
 
+/* Nature morte : comme les volets du menu, une liste sur verre fumé et une fiche
+   teintée d'or. Les filets des dossiers et la jauge gardent la couleur de l'urgence. */
+[data-rig-theme="bouquet"] .rig-palette--ancree {
+  --pv-lumiere-2: var(--rig-or);
+  background: color-mix(in srgb, var(--pv-surface) 86%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 2px var(--pv-accent), 0 16px 38px rgba(var(--pv-ombre), .32);
+  font-size: 15px;
+
+  &::after { content: none; }
+  .rig-palette__lumiere { opacity: .09; filter: none; }
+  .rig-palette__corps { gap: 10px; padding: 4px 10px 0; }
+  .rig-palette__gauche { background: transparent; box-shadow: none; border-radius: 14px; }
+  .rig-palette__apercu {
+    background: linear-gradient(165deg, color-mix(in srgb, var(--pv-accent) 9%, var(--pv-surface)), color-mix(in srgb, var(--pv-accent) 20%, var(--pv-surface)));
+    border-radius: 16px;
+    box-shadow: none;
+  }
+  .rig-palette__titre { color: var(--pv-accent); font: 650 14px/1.35 var(--rig-font); letter-spacing: normal; text-transform: none; }
+  .rig-palette__apercu > .rig-palette__titre:first-child { padding-top: 0; }
+  .rig-palette__picto { color: var(--pv-accent); width: 18px; height: 18px; }
+  .rig-palette__an .rig-palette__picto {
+    box-sizing: content-box;
+    padding: 8px;
+    border-radius: 11px;
+    background: var(--pv-accent);
+    color: var(--pv-sur-accent);
+  }
+  .rig-palette__aq b { background: none; color: var(--rig-texte); }
+  .rig-palette__source { font-size: 14px; }
+  .rig-palette__source--active { color: var(--pv-accent); }
+  .rig-palette__pastille { background: var(--rig-survol-ligne); box-shadow: inset 0 0 0 1px var(--pv-accent); }
+  .rig-palette__plaque { background: none; box-shadow: inset 0 0 0 2px var(--pv-accent); border-radius: 14px; }
+  .rig-palette__ligne { padding: 6px 10px; }
+  .rig-palette__t2, .rig-palette__ad, .rig-palette__activite { font-size: 13px; }
+  .rig-palette__avatar:not(.rig-palette__avatar--vide, .rig-palette__avatar--moi) {
+    color: var(--pv-accent);
+    background: var(--pv-surface);
+    box-shadow: inset 0 0 0 1px var(--pv-accent);
+  }
+  .rig-palette__jauge--depasse { filter: none; }
+  .rig-palette__ag { flex-flow: row wrap; }
+  .rig-palette__geste { max-width: 100%; font-size: 14px; }
+  .rig-palette__filtre--actif, .rig-palette__geste--fort { background: var(--pv-accent); color: var(--pv-sur-accent); box-shadow: none; }
+  .rig-palette__geste--fort:hover { background: var(--rig-or-clair); }
+}
+
 /* « Ouvrir en page » : le lien dans la saisie de la palette. */
 .rig-palette__enpage {
   border: none;
