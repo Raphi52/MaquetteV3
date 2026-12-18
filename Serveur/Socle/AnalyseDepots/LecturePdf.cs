@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Serveur.Socle.EcransMain;
 using UglyToad.PdfPig;
@@ -41,6 +42,8 @@ public sealed record OptionsPieces
     public int PagesMax { get; init; } = PagesParDefaut;
     /// <summary>Au-dela, une piece n'est pas ouverte ; la limite est nommee dans sa raison.</summary>
     public long TailleMaxOctets { get; init; } = TailleParDefautMo * 1024L * 1024L;
+    /// <summary>La reconnaissance de texte des pages sans texte (sous-section « Reconnaissance », OcrPages.cs) : active par defaut, locale.</summary>
+    public OptionsReconnaissance Reconnaissance { get; init; } = new();
 
     /// <summary>
     /// Lit la section. Sans <see cref="CleRacine"/>, la racine de RIG v2 : la cle de registre du serveur de fichiers (lue par
@@ -56,7 +59,8 @@ public sealed record OptionsPieces
         var mo = s.GetValue("TailleMaxMo", TailleParDefautMo);
         if (pages <= 0) throw new InvalidOperationException($"{ClePages} vaut {pages} : un nombre de pages positif est attendu.");
         if (mo <= 0) throw new InvalidOperationException($"{CleTaille} vaut {mo} : une taille en Mo positive est attendue.");
-        var options = new OptionsPieces { DossiersGreffes = greffes, PagesMax = pages, TailleMaxOctets = mo * 1024L * 1024L };
+        var options = new OptionsPieces { DossiersGreffes = greffes, PagesMax = pages, TailleMaxOctets = mo * 1024L * 1024L,
+                                          Reconnaissance = OptionsReconnaissance.Lire(configuration) };
         if (s["Racine"] is { } racine && !string.IsNullOrWhiteSpace(racine))
             return options with { Racine = racine.Trim(), OrigineRacine = $"réglage {CleRacine}" };
         var serveur = (registre ?? ServeurDeFichiersRigV2)()?.Trim();
@@ -100,13 +104,17 @@ public sealed record OptionsPieces
 ///   - Le texte PAGE PAR PAGE (PdfPig, ContentOrderTextExtractor : l'ordre de lecture, une ligne par ligne du document). Une page sans texte
 ///     (scan, ou seulement le tampon « Docusign Envelope ID » des pieces scannees puis signees) est « sans texte (scan ?) » ; une page dont le
 ///     texte n'est que des signes sans lettres (police sans table de correspondance) est « sans texte exploitable ».
+///   - Les pages SANS TEXTE sont lues par RECONNAISSANCE DE TEXTE (OcrPages.cs, Tesseract en local, sous-section « Reconnaissance » des
+///     reglages) : une page reconnue porte son texte et la marque « lue par reconnaissance de texte (confiance N %) » ; une reconnaissance
+///     de mauvaise qualite, trop longue ou impossible laisse la page sans texte, la raison completee. Le classement, les regles et la garde
+///     des citations lisent ce texte comme celui d'une couche texte.
 ///   - Une piece qui ne s'ouvre pas est « illisible » avec la raison (PDF corrompu, protege par mot de passe, pas un PDF) ; au-dela de
 ///     <see cref="OptionsPieces.TailleMaxOctets"/>, elle n'est pas ouverte ; au-dela de <see cref="OptionsPieces.PagesMax"/> pages, la lecture
 ///     s'arrete et la page qui suit la derniere lue nomme la limite et les pages non lues. Jamais d'exception (sauf l'annulation demandee).
 ///   - Le classement de chaque piece (ClassementPieces.Classer).
 ///   - Rien ne quitte le serveur : les pieces sont lues sur le partage, en local.
 /// </summary>
-public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
+public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces options,
                                Func<int, CancellationToken, Task<IReadOnlyList<FichierDeclare>>>? declares = null) : ILecteurPieces
 {
     /// <summary>Le lecteur du greffe <paramref name="codeGreffe"/>, avec les noms declares lus dans sa base.</summary>
@@ -157,21 +165,25 @@ public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
             }
         }
 
+        // Une reconnaissance par depot : sa limite de pages vaut pour toutes les pieces du flux ; son moteur s'ouvre a la premiere page scannee.
+        using var ocr = options.Reconnaissance.Active ? new OcrPages(options.Reconnaissance) : null;
         var pieces = new List<PieceFlux>(fichiers.Count);
         foreach (var f in fichiers)
         {
             ct.ThrowIfCancellationRequested();
             var relatif = Path.GetRelativePath(dossier, f);
-            pieces.Add(await Task.Run(() => LirePiece(f, relatif, options, noms, ct), ct));
+            pieces.Add(await Task.Run(() => LirePiece(f, relatif, options, noms, ct, ocr), ct));
         }
         return new PiecesDuFlux(dossier, pieces);
     }
 
     /// <summary>
-    /// UNE piece : ouverte, lue page par page dans les limites, puis classee. Jamais d'exception hors annulation : tout echec est la raison
-    /// <see cref="PieceFlux.Illisible"/>. <paramref name="nom"/> : son nom dans le dossier du flux (chemin relatif s'il est dans un sous-dossier).
+    /// UNE piece : ouverte, lue page par page dans les limites, ses pages sans texte reconnues par <paramref name="ocr"/> s'il est fourni, puis
+    /// classee. Jamais d'exception hors annulation : tout echec est la raison <see cref="PieceFlux.Illisible"/>. <paramref name="nom"/> : son nom
+    /// dans le dossier du flux (chemin relatif s'il est dans un sous-dossier).
     /// </summary>
-    public static PieceFlux LirePiece(string chemin, string nom, OptionsPieces options, IReadOnlyList<FichierDeclare> declares, CancellationToken ct)
+    public static PieceFlux LirePiece(string chemin, string nom, OptionsPieces options, IReadOnlyList<FichierDeclare> declares, CancellationToken ct,
+                                      OcrPages? ocr = null)
     {
         byte[] octets;
         try
@@ -213,6 +225,7 @@ public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
         catch (PdfDocumentEncryptedException ex) { return Illisible(nom, $"illisible : PDF protégé par mot de passe ({ex.Message})"); }
         catch (Exception ex) { return Illisible(nom, $"illisible : PDF corrompu ({ex.GetType().Name} : {ex.Message})"); }
 
+        if (ocr is not null) pages = ocr.Completer(octets, pages, ct);
         return new PieceFlux(nom, pages, ClassementPieces.Classer(nom, pages, declares));
     }
 
@@ -222,6 +235,17 @@ public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
         string brut;
         try { brut = ContentOrderTextExtractor.GetText(doc.GetPage(numero)); }
         catch (Exception ex) { return new PagePiece(numero, "", $"page illisible ({ex.GetType().Name} : {ex.Message})"); }
+        var (texte, _, sansTexte) = Exploitable(brut);
+        return new PagePiece(numero, texte, sansTexte);
+    }
+
+    /// <summary>
+    /// Ce que l'analyse garde du texte d'une page (couche texte, ou texte reconnu par OcrPages) : ses lignes non vides, les lettres qui disent
+    /// quelque chose (tampons retires), et la raison si rien n'est exploitable -- « sans texte (scan ?) » (moins de <see cref="LettresMin"/>
+    /// lettres, avec le tampon s'il est seul), « sans texte exploitable » (des signes sans lettres). Texte vide quand la raison est posee.
+    /// </summary>
+    internal static (string Texte, int Lettres, string? SansTexte) Exploitable(string brut)
+    {
         var lignes = brut.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n').Select(l => l.TrimEnd()).Where(l => l.Trim().Length > 0).ToList();
         var texte = string.Join("\n", lignes);
 
@@ -231,19 +255,23 @@ public sealed class LecturePdf(string? dossierGreffe, OptionsPieces options,
         if (lettres < LettresMin)
         {
             var tampon = lignes.FirstOrDefault(Tampon);
-            return new PagePiece(numero, "", tampon is null ? "sans texte (scan ?)" : $"sans texte (scan ?) : seul le tampon « {tampon.Trim()} »");
+            return ("", lettres, tampon is null ? "sans texte (scan ?)" : $"sans texte (scan ?) : seul le tampon « {tampon.Trim()} »");
         }
         // Une police sans table de correspondance donne des signes sans lettres (« !"#$#%##& ») : le texte est la, il ne dit rien.
         var visibles = utiles.Sum(l => l.Count(c => !char.IsWhiteSpace(c) && c is not ('.' or '_' or '-')));
         if (visibles >= 20 && utiles.Sum(l => l.Count(char.IsLetterOrDigit)) < visibles / 2)
-            return new PagePiece(numero, "", "sans texte exploitable : des signes sans lettres (police sans table de correspondance, scan ?)");
-        return new PagePiece(numero, texte);
+            return ("", lettres, "sans texte exploitable : des signes sans lettres (police sans table de correspondance, scan ?)");
+        return (texte, lettres, null);
     }
 
     /// <summary>Moins de lettres que cela (tampons retires) : la page n'a pas de texte, c'est une image.</summary>
     private const int LettresMin = 10;
 
-    private static bool Tampon(string ligne) => ligne.TrimStart().StartsWith("Docusign Envelope ID", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Le tampon DocuSign, tel que la couche texte le porte ou que la reconnaissance le lit (« DocuSign Envelope 1D: ... »).</summary>
+    private static bool Tampon(string ligne) => TamponDocusign().IsMatch(ligne);
+
+    [GeneratedRegex(@"^\W*docu\s*sign\s+envelope\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TamponDocusign();
 
     /// <summary>« %PDF- » dans les 1 024 premiers octets (ISO 32000-1, 7.5.2 et la tolerance des lecteurs).</summary>
     private static bool EnTetePdf(byte[] octets)

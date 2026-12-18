@@ -27,7 +27,8 @@ const resultats: ResultatControle[] = [
               dAttendu: champBase('rec.DossierRcs.Siren (dossier 2024B01668)') } },
   { id: 'presence_bilan_actif', libelle: 'Présence du bilan actif', theme: 'Cohérence des pièces', verdict: 'Conforme', etage: 1,
     motifReclamation: null, raison: 'bilan actif repéré',
-    preuve: { trouve: 'bilan actif', deTrouve: piece('1-Bilan Complet.pdf', 2, 'BILAN - ACTIF'), attendu: 'le bilan actif',
+    preuve: { trouve: 'bilan actif', deTrouve: { ...piece('1-Bilan Complet.pdf', 2, 'BILAN - ACTIF'), lecture: 'lue par reconnaissance de texte (confiance 91 %)' },
+              attendu: 'le bilan actif',
               dAttendu: champBase('v2.DEMAT_DCA.DMTDCA_NOM_FICHIER (flux 89220)') } },
   { id: 'presence_annexes', libelle: 'Présence des annexes', theme: 'Cohérence des pièces', verdict: 'NonConforme', etage: 1,
     motifReclamation: 'les annexes des comptes annuels sont absentes', raison: 'aucune page d’annexe',
@@ -98,6 +99,10 @@ describe('le panneau sur une analyse finie', () => {
     const annexes = [...pieces.querySelectorAll<HTMLElement>('.rig-adca__controle')][0]!
     expect(annexes.textContent).toContain('Trouvéaucune annexe — pièce « 1-Bilan Complet.pdf », page 1 : Comptes annuels 2025')
     expect(annexes.querySelector('q')!.textContent).toBe('Comptes annuels 2025')
+    // Une page scannee lue par reconnaissance de texte (lot 7) : la preuve le dit, a cote de la page.
+    const actif = [...pieces.querySelectorAll<HTMLElement>('.rig-adca__controle')][2]!
+    expect(actif.textContent).toContain('pièce « 1-Bilan Complet.pdf », page 2, lue par reconnaissance de texte (confiance 91 %) : BILAN - ACTIF')
+    expect(annexes.textContent).not.toContain('reconnaissance')
     expect(annexes.textContent).toContain('Attendules annexes — champ de base : JSON INPI du flux 89220 : dispenseAnnexes')
     expect(annexes.textContent).toContain('Motif de réclamation proposé : les annexes des comptes annuels sont absentes')
     expect(within(annexes).getByText('D’accord')).toBeTruthy()

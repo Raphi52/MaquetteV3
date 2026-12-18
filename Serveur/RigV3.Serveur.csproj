@@ -40,6 +40,28 @@
          derniere version stable au 2026-12-18 (nuget.org/packages/PdfPig ; api.nuget.org/v3-flatcontainer/pdfpig/index.json : 0.1.16,
          les suivantes sont des 0.1.17-alpha). Le paquet s'appelle « PdfPig », ses espaces de noms « UglyToad.PdfPig ». -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
+    <!-- LA RECONNAISSANCE DE TEXTE des pages scannees d'un DCA (Socle/AnalyseDepots/OcrPages.cs ; lot 7 du plan-d1e0a60a), LOCALE :
+         1. le RENDU de la page en image par PDFium (moteur PDF de Chromium, BSD-3 / Apache-2.0), bibliotheque native du paquet
+            bblanchon.PDFium.Win32 (Apache-2.0 ; runtimes/win-x64|x86|arm64/native/pdfium.dll, chargee par son nom « pdfium ») :
+            derniere version au 2026-12-18 (api.nuget.org/v3-flatcontainer/bblanchon.pdfium.win32/index.json : 161.0.8206, publiee le 2026-12-09) ;
+         2. la LECTURE par Tesseract 5 (Apache-2.0) : les bibliotheques natives x64 du paquet Tesseract 5.2.0 (charlesw, Apache-2.0 ;
+            tesseract50.dll et leptonica-1.82.0.dll), copiees dans le dossier « tesseract » de la sortie. Son enveloppe .NET n'est PAS
+            utilisee (ExcludeAssets="all") : elle n'expose pas la limite de temps par page (TessMonitorSetDeadlineMSecs), OcrPages.cs appelle
+            l'API C. Pas TesseractOCR 5.5.9 (natifs plus recents) : il impose Microsoft.Extensions.Logging.Abstractions 11.0.1 a un serveur .NET 10.
+         Pourquoi pas les API Windows (Windows.Media.Ocr, Windows.Data.Pdf) : la cible net10.0-windows10.0.19041.0 qu'elles exigent rend le
+         serveur inutilisable par les 42 projets net10.0 qui le referencent (NU1201, mesure le 2026-12-18). -->
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" />
+    <PackageReference Include="Tesseract" Version="5.2.0" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Le dossier « tesseract » de la sortie (OptionsReconnaissance.DossierNatif), copie aussi dans celle des bancs qui referencent le serveur.
+         fra.traineddata : le modele francais tessdata_fast (moteur LSTM), Apache-2.0, recopie de
+         github.com/tesseract-ocr/tessdata_fast/raw/main/fra.traineddata (commit 923915d4, 1 130 365 octets,
+         sha256 ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca, le meme que le paquet TesseractOCR.Languages.French 1.0.0). -->
+    <None Include="$(PkgTesseract)\x64\tesseract50.dll" Link="tesseract\tesseract50.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(PkgTesseract)\x64\leptonica-1.82.0.dll" Link="tesseract\leptonica-1.82.0.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Update="Socle\AnalyseDepots\tessdata\fra.traineddata" Link="tesseract\fra.traineddata" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

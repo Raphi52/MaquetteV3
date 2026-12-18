@@ -48,19 +48,24 @@ public enum Synthese
 
 /// <summary>
 /// D'ou vient une valeur : un CHAMP de la base ou du flux (son nom complet, ex. « v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT (flux 89220) »),
-/// ou une PIECE, sa PAGE (1 = la premiere) et la PHRASE recopiee de cette page. L'un ou l'autre, jamais vide.
+/// ou une PIECE, sa PAGE (1 = la premiere) et la PHRASE recopiee de cette page. L'un ou l'autre, jamais vide. <see cref="Lecture"/> : comment
+/// la page a ete lue quand ce n'est pas sa couche texte -- « lue par reconnaissance de texte (confiance 91 %) » pour une page scannee
+/// (PagePiece.Reconnaissance, OcrPages.cs) : le greffier sait que la phrase vient d'une lecture d'image.
 /// </summary>
-public sealed record Source(string? Champ = null, string? Piece = null, int? Page = null, string? Phrase = null)
+public sealed record Source(string? Champ = null, string? Piece = null, int? Page = null, string? Phrase = null, string? Lecture = null)
 {
     public static Source DeChamp(string champ) => new(Champ: champ);
     public static Source DePiece(string piece, int page, string phrase) => new(Piece: piece, Page: page, Phrase: phrase);
+    /// <summary>La page <paramref name="page"/> de <paramref name="piece"/>, avec la facon dont elle a ete lue (reconnaissance de texte).</summary>
+    public static Source DePiece(PieceFlux piece, int page, string phrase)
+        => new(Piece: piece.Fichier, Page: page, Phrase: phrase, Lecture: piece.Pages.FirstOrDefault(p => p.Numero == page)?.Reconnaissance);
 
     /// <summary>Vrai si la source designe vraiment quelque chose (un champ, ou une piece avec sa page et sa phrase).</summary>
     [JsonIgnore]
     public bool Complete => !string.IsNullOrWhiteSpace(Champ)
                             || (!string.IsNullOrWhiteSpace(Piece) && Page is > 0 && !string.IsNullOrWhiteSpace(Phrase));
 
-    public override string ToString() => !string.IsNullOrWhiteSpace(Champ) ? Champ! : $"{Piece}, page {Page} : « {Phrase} »";
+    public override string ToString() => !string.IsNullOrWhiteSpace(Champ) ? Champ! : $"{Piece}, page {Page}{(Lecture is null ? "" : ", " + Lecture)} : « {Phrase} »";
 }
 
 /// <summary>La preuve d'un verdict : ce qui est trouve et d'ou, ce qui est attendu et d'ou.</summary>
@@ -119,8 +124,10 @@ public enum NaturePiece
 /// <summary>
 /// Une page d'une piece : son numero (1 = la premiere) et son texte. <see cref="Illisible"/> non nul = la page n'a pas pu etre lue, avec
 /// la raison (« page sans texte (scan ?) », « au-dela de la limite de 200 pages ») : son <see cref="Texte"/> est alors vide.
+/// <see cref="Reconnaissance"/> non nul = le texte vient de la RECONNAISSANCE DE TEXTE de l'image de la page (scan sans couche texte,
+/// OcrPages.cs), pas de sa couche texte : « lue par reconnaissance de texte (confiance 91 %) », recopie dans la preuve (Source.Lecture).
 /// </summary>
-public sealed record PagePiece(int Numero, string Texte, string? Illisible = null)
+public sealed record PagePiece(int Numero, string Texte, string? Illisible = null, string? Reconnaissance = null)
 {
     /// <summary>Vrai si la page n'apporte aucun texte : illisible, ou texte vide (un scan sans couche texte).</summary>
     [JsonIgnore]

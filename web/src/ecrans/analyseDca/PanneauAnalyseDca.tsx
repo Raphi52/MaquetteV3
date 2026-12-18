@@ -26,7 +26,8 @@ export interface VueAnalyseDca<T> { mode: string; message: string | null; valeur
 export interface FluxDcaDuDossier { idFlux: number; idDemande: number; etatDemande: string; origine: string; cloture: string | null; recuLe: string | null }
 export interface FluxDuDossier { numeroGestion: string; flux: FluxDcaDuDossier[] }
 
-export interface SourcePreuve { champ: string | null; piece: string | null; page: number | null; phrase: string | null }
+/** lecture : comment la page a ete lue quand ce n'est pas sa couche texte (« lue par reconnaissance de texte (confiance 91 %) », lot 7). */
+export interface SourcePreuve { champ: string | null; piece: string | null; page: number | null; phrase: string | null; lecture?: string | null }
 export interface PreuveControle { trouve: string; deTrouve: SourcePreuve; attendu: string; dAttendu: SourcePreuve }
 export type VerdictControle = 'Conforme' | 'NonConforme' | 'JeNeSaisPas' | 'SansObjet'
 export interface ResultatControle {
@@ -304,7 +305,7 @@ function EnteteAnalyse({ analyse, compte, total }: { analyse: AnalyseEnregistree
 
 /** D'ou vient une valeur : un champ de la base, ou une piece, sa page et la phrase citee. */
 function Source({ s }: { s: SourcePreuve }) {
-  if (s.piece) return <span className="rig-adca__source">pièce « {s.piece} », page {s.page ?? '?'}{s.phrase ? <> : <q>{s.phrase}</q></> : null}</span>
+  if (s.piece) return <span className="rig-adca__source">pièce « {s.piece} », page {s.page ?? '?'}{s.lecture ? `, ${s.lecture}` : null}{s.phrase ? <> : <q>{s.phrase}</q></> : null}</span>
   if (s.champ) return <span className="rig-adca__source">champ de base : {s.champ}</span>
   return <span className="rig-adca__source">source non citée</span>
 }
