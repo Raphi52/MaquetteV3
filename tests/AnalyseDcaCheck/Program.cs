@@ -1,0 +1,436 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
+using RigV3.Base;
+using RigV3.Serveur.Socle.AnalyseDepots;
+using RigV3.Serveur.Socle.Greffes;
+
+// LE BANC DU MOTEUR D'ANALYSE DES DCA DEMATERIALISES (lot 1 du plan-d1e0a60a ; cadrage : docs/analyse-dca/cadrage.md).
+//
+// Chaque dossier de Dossiers/ est un cas : dossier.json (ce que dit la base : DossierDca), pieces.json (les pieces simulees, texte page
+// par page et classement : PiecesDuFlux ; absent = lecture des pieces non branchee), ia.json (les reponses simulees de la lecture IA, par
+// id de question ; absent = lecture IA non branchee), attendu.json (l'etat, la synthese, le texte de reclamation, et POUR CHAQUE CONTROLE
+// le verdict ET la preuve attendus). Le banc exige :
+//   - chaque controle rendu est attendu, chaque controle attendu est rendu (rien d'ajoute ni de perdu en silence) ;
+//   - le verdict ; pour Conforme / Non conforme / Sans objet, la preuve : trouve, source du trouve, attendu, source de l'attendu, toutes
+//     les deux completes ; pour Je ne sais pas, la raison ; pour Non conforme, le motif de reclamation (ou son absence voulue) ;
+//   - toute phrase citee d'une piece (preuve) est VRAIMENT sur la page citee de pieces.json ;
+//   - aucune raison vide (jamais de silence).
+// Puis : les pannes (lecteur de pieces ou IA qui leve, reponse sans citation, page sans texte citee, jugement qui leve), la lecture seule
+// (chaque requete de DossierDca passe LectureV2.ExigerLecture ; aucun ordre d'ecriture vers v2.* dans Serveur/Socle/AnalyseDepots, et le
+// detecteur trouve bien celui d'EcrivainComptesAnnuels.cs), le JSON INPI de DMTDCA_XMLT, la lecture des montants.
+//
+// Mode outil : « AnalyseDcaCheck.exe --exemple <id du flux> <fichier.md> » joue l'etage 1 sur un flux de la copie de dev
+// (%LOCALAPPDATA%\RigV3\donnees-dev.json, base V3), en lecture seule, et ecrit le resultat lisible.
+
+internal static class Programme
+{
+    private static readonly List<string> Echecs = [];
+    private static int _ok;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static void Exiger(bool ok, string quoi)
+    {
+        if (ok) _ok++;
+        else
+        {
+            Console.WriteLine("ECHEC : " + quoi);
+            Echecs.Add(quoi);
+        }
+    }
+
+    private static async Task<int> Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        if (args is ["--exemple", var id, var sortie]) return await ExempleAsync(int.Parse(id, CultureInfo.InvariantCulture), sortie);
+
+        var racine = Racine();
+        var dossiers = Directory.GetDirectories(Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers")).Order(StringComparer.Ordinal).ToList();
+        foreach (var nom in new[] { "1-conforme", "2-a-reclamer", "3-sans-pieces", "4-piece-sans-texte" })
+            Exiger(dossiers.Any(d => Path.GetFileName(d) == nom), $"le dossier d'essai « {nom} » existe");
+        foreach (var d in dossiers) await JouerCasAsync(d);
+        await PannesAsync(racine);
+        LectureSeule(racine);
+        JsonInpi();
+        Montants();
+
+        Console.WriteLine();
+        Console.WriteLine(Echecs.Count == 0
+            ? $"AnalyseDcaCheck : tout est vert ({_ok} vérifications, {dossiers.Count} dossiers d'essai)."
+            : $"AnalyseDcaCheck : {Echecs.Count} echec(s) sur {_ok + Echecs.Count} vérifications.");
+        return Echecs.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>La racine du depot : le premier parent qui porte tests/AnalyseDcaCheck/Dossiers.</summary>
+    private static string Racine()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, "tests", "AnalyseDcaCheck", "Dossiers"))) return d.FullName;
+        throw new DirectoryNotFoundException("tests/AnalyseDcaCheck/Dossiers introuvable au-dessus de " + AppContext.BaseDirectory);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LES CAS
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed record ControleAttendu(string Verdict, string? Trouve, string? Source, string? Attendu, string? SourceAttendue, string? Raison, string? Motif);
+    private sealed record CasAttendu(string? Description, string Etat, string? Raison, string? Synthese, List<string>? Reclamation,
+                                     Dictionary<string, ControleAttendu> Controles);
+
+    private static async Task JouerCasAsync(string dossierCas)
+    {
+        var cas = Path.GetFileName(dossierCas);
+        Console.WriteLine($"=== {cas}");
+        var dossier = JsonSerializer.Deserialize<DossierDca>(File.ReadAllText(Path.Combine(dossierCas, "dossier.json")), Json)!;
+        var attendu = JsonSerializer.Deserialize<CasAttendu>(File.ReadAllText(Path.Combine(dossierCas, "attendu.json")), Json)!;
+        var fichierPieces = Path.Combine(dossierCas, "pieces.json");
+        var pieces = File.Exists(fichierPieces) ? JsonSerializer.Deserialize<PiecesDuFlux>(File.ReadAllText(fichierPieces), Json) : null;
+        var fichierIa = Path.Combine(dossierCas, "ia.json");
+        var ia = File.Exists(fichierIa) ? new LecteurIaEssai(JsonSerializer.Deserialize<Dictionary<string, ReponseEssai>>(File.ReadAllText(fichierIa), Json)!) : null;
+
+        var moteur = new MoteurAnalyse(pieces is null ? null : new LecteurPiecesEssai(pieces), ia, ControlesBanc, () => new DateTime(2026, 12, 18, 12, 0, 0));
+        var analyse = await moteur.AnalyserAsync(dossier, CancellationToken.None);
+
+        Exiger(analyse.IdFlux == dossier.Flux.IdFlux && analyse.VersionMoteur == MoteurAnalyse.Version, $"{cas} : flux {dossier.Flux.IdFlux} et version {MoteurAnalyse.Version} gardés");
+        Exiger(analyse.Etat.ToString() == attendu.Etat, $"{cas} : état {attendu.Etat} (rendu : {analyse.Etat})");
+        if (attendu.Raison is { } raison) Exiger(analyse.Raison?.Contains(raison, StringComparison.Ordinal) == true, $"{cas} : raison « {raison} » (rendue : {analyse.Raison})");
+        else Exiger(analyse.Raison is null, $"{cas} : pas de raison d'échec (rendue : {analyse.Raison})");
+        Exiger(analyse.Synthese?.ToString() == attendu.Synthese, $"{cas} : synthèse {attendu.Synthese ?? "aucune"} (rendue : {analyse.Synthese?.ToString() ?? "aucune"})");
+        if (attendu.Reclamation is null) Exiger(analyse.TexteReclamation is null, $"{cas} : aucun texte de réclamation (rendu : {analyse.TexteReclamation})");
+        else
+            foreach (var morceau in attendu.Reclamation)
+                Exiger(analyse.TexteReclamation?.Contains(morceau, StringComparison.Ordinal) == true,
+                       $"{cas} : le texte de réclamation contient « {morceau} »\n{analyse.TexteReclamation}");
+
+        var rendus = analyse.Resultats.Select(r => r.Id).ToList();
+        Exiger(rendus.Distinct().Count() == rendus.Count, $"{cas} : chaque contrôle n'est rendu qu'une fois");
+        foreach (var id in rendus.Except(attendu.Controles.Keys)) Exiger(false, $"{cas} : le contrôle « {id} » est rendu sans être attendu (attendu.json à compléter)");
+        foreach (var id in attendu.Controles.Keys.Except(rendus)) Exiger(false, $"{cas} : le contrôle « {id} » est attendu mais pas rendu");
+
+        foreach (var r in analyse.Resultats)
+        {
+            if (!attendu.Controles.TryGetValue(r.Id, out var a)) continue;
+            var ici = $"{cas} / {r.Id}";
+            Exiger(r.Verdict.ToString() == a.Verdict, $"{ici} : verdict {a.Verdict} (rendu : {r.Verdict} -- {r.Raison})");
+            Exiger(!string.IsNullOrWhiteSpace(r.Raison), $"{ici} : une raison, jamais un silence");
+            Exiger(!string.IsNullOrWhiteSpace(r.Libelle) && !string.IsNullOrWhiteSpace(r.Theme), $"{ici} : libellé et thème");
+            if (a.Raison is { } ra) Exiger(r.Raison.Contains(ra, StringComparison.Ordinal), $"{ici} : raison « {ra} » (rendue : {r.Raison})");
+            if (r.Verdict == Verdict.JeNeSaisPas)
+                Exiger(a.Raison is not null, $"{ici} : un « Je ne sais pas » doit avoir sa raison attendue dans attendu.json");
+            else
+            {
+                Exiger(a.Trouve is not null && a.Source is not null && a.Attendu is not null && a.SourceAttendue is not null,
+                       $"{ici} : la preuve attendue est complète dans attendu.json (trouve, source, attendu, sourceAttendue)");
+                if (r.Preuve is not { } p) { Exiger(false, $"{ici} : un verdict {r.Verdict} porte sa preuve"); continue; }
+                Exiger(p.DeTrouve.Complete && p.DAttendu.Complete, $"{ici} : les deux sources de la preuve sont complètes ({p.DeTrouve} / {p.DAttendu})");
+                Contient(ici, "trouvé", p.Trouve, a.Trouve);
+                Contient(ici, "source du trouvé", p.DeTrouve.ToString(), a.Source);
+                Contient(ici, "attendu", p.Attendu, a.Attendu);
+                Contient(ici, "source de l'attendu", p.DAttendu.ToString(), a.SourceAttendue);
+            }
+            if (r.Verdict == Verdict.NonConforme)
+            {
+                if (a.Motif == "aucun") Exiger(r.MotifReclamation is null, $"{ici} : alerte sans motif de réclamation (rendu : {r.MotifReclamation})");
+                else if (a.Motif is { } m) Exiger(r.MotifReclamation?.Contains(m, StringComparison.Ordinal) == true, $"{ici} : motif « {m} » (rendu : {r.MotifReclamation})");
+                else Exiger(false, $"{ici} : un Non conforme doit avoir son motif attendu (ou « aucun ») dans attendu.json");
+            }
+            else Exiger(r.MotifReclamation is null, $"{ici} : pas de motif hors Non conforme");
+            // Une phrase citee est VRAIMENT sur sa page.
+            foreach (var s in new[] { r.Preuve?.DeTrouve, r.Preuve?.DAttendu }.OfType<Source>().Where(s => s.Piece is not null))
+            {
+                var page = pieces?.Pieces.FirstOrDefault(x => x.Fichier == s.Piece)?.Pages.FirstOrDefault(x => x.Numero == s.Page);
+                Exiger(page is not null && Espaces(page.Texte).Contains(Espaces(s.Phrase ?? "\u0000"), StringComparison.Ordinal),
+                       $"{ici} : la phrase « {s.Phrase} » est sur la page {s.Page} de « {s.Piece} »");
+            }
+        }
+        Console.WriteLine($"    {analyse.Etat}, {analyse.Synthese?.ToString() ?? "pas de synthèse"} : "
+                          + string.Join(", ", analyse.Resultats.GroupBy(r => r.Verdict).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}")));
+    }
+
+    private static void Contient(string ici, string quoi, string rendu, string? attendu)
+    {
+        if (attendu is null) return;
+        Exiger(rendu.Contains(attendu, StringComparison.Ordinal), $"{ici} : {quoi} contient « {attendu} » (rendu : « {rendu} »)");
+    }
+
+    private static string Espaces(string s) => Regex.Replace(s, @"\s+", " ").Trim();
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LES LECTEURS SIMULES ET LES CONTROLES IA DU BANC
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed class LecteurPiecesEssai(PiecesDuFlux pieces) : ILecteurPieces
+    {
+        public Task<PiecesDuFlux> LireAsync(int idFlux, CancellationToken ct) => Task.FromResult(pieces);
+    }
+
+    private sealed record ReponseEssai(string Fichier, string? Reponse, int? Page, string? Citation, string? Valeur, string? Raison);
+
+    /// <summary>La lecture IA simulee : la reponse de ia.json pour l'id de la question, si la piece recue est celle que la reponse vise (le
+    /// moteur doit choisir la bonne piece) ; sinon « je ne sais pas » avec la raison.</summary>
+    private sealed class LecteurIaEssai(Dictionary<string, ReponseEssai> reponses) : ILecteurIa
+    {
+        public Task<ReponseIa> RepondreAsync(QuestionIa question, PieceFlux piece, CancellationToken ct)
+        {
+            if (!reponses.TryGetValue(question.Id, out var r)) return Task.FromResult(ReponseIa.JeNeSaisPas($"le simulateur n'a pas de réponse à « {question.Id} »"));
+            if (r.Fichier != piece.Fichier) return Task.FromResult(ReponseIa.JeNeSaisPas($"le simulateur attendait la pièce « {r.Fichier} », le moteur a donné « {piece.Fichier} »"));
+            return Task.FromResult(r.Raison is { } raison ? ReponseIa.JeNeSaisPas(raison) : new ReponseIa(r.Reponse, r.Page, r.Citation, r.Valeur, null));
+        }
+    }
+
+    /// <summary>Deux controles d'etage 2, pour le banc (le vrai catalogue est celui du lot 3, QuestionsDca.cs) : une question oui / non jugee
+    /// par le code, et une valeur lue comparee a la base.</summary>
+    private static readonly IReadOnlyList<ControleIa> ControlesBanc =
+    [
+        new("presence_signature", "Présence de la signature", "Signature", NaturePiece.AffectationResultat,
+            new QuestionIa("presence_signature", "La page porte-t-elle la signature d'un dirigeant ? Répondez oui ou non et recopiez la mention.", FormeReponse.OuiNon),
+            "Le procès-verbal d'approbation des comptes n'est pas signé.",
+            (r, d) => r.Reponse?.Trim().Equals("oui", StringComparison.OrdinalIgnoreCase) == true
+                ? new Jugement(Verdict.Conforme, "oui", Source.DeChamp("règle du banc : le procès-verbal porte une signature"), "le procès-verbal est signé")
+                : new Jugement(Verdict.NonConforme, "oui", Source.DeChamp("règle du banc : le procès-verbal porte une signature"), "aucune signature lue sur la page")),
+        new("verification_identifiant_entreprise", "SIREN imprimé sur le bilan", "Contrôle dossier", NaturePiece.BilanActif,
+            new QuestionIa("verification_identifiant_entreprise", "Quel SIREN est imprimé sur cette page ? Recopiez la mention.", FormeReponse.Texte),
+            "Le SIREN imprimé sur le bilan n'est pas celui de la société.",
+            (r, d) =>
+            {
+                var lu = new string((r.Valeur ?? r.Reponse ?? "").Where(char.IsAsciiDigit).ToArray());
+                var src = Source.DeChamp(d.ChampDossier("rec.DossierRcs.Siren"));
+                return lu == d.Dossier?.Siren ? new Jugement(Verdict.Conforme, d.Dossier.Siren, src, "le SIREN du bilan est celui du dossier")
+                                              : new Jugement(Verdict.NonConforme, d.Dossier?.Siren ?? "(vide)", src, "le SIREN du bilan n'est pas celui du dossier");
+            }),
+    ];
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LES PANNES
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed class LecteurQuiLeve : ILecteurPieces
+    {
+        public Task<PiecesDuFlux> LireAsync(int idFlux, CancellationToken ct) => throw new IOException("partage \\\\srv\\INTEGRATION_BILANS_DEMAT$ injoignable");
+    }
+
+    private sealed class IaFixe(Func<QuestionIa, PieceFlux, ReponseIa> repondre) : ILecteurIa
+    {
+        public Task<ReponseIa> RepondreAsync(QuestionIa question, PieceFlux piece, CancellationToken ct) => Task.FromResult(repondre(question, piece));
+    }
+
+    private static async Task PannesAsync(string racine)
+    {
+        Console.WriteLine("=== pannes");
+        DossierDca Dossier(string cas) => JsonSerializer.Deserialize<DossierDca>(File.ReadAllText(Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers", cas, "dossier.json")), Json)!;
+        PiecesDuFlux Pieces(string cas) => JsonSerializer.Deserialize<PiecesDuFlux>(File.ReadAllText(Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers", cas, "pieces.json")), Json)!;
+        ResultatControle De(Analyse a, string id) => a.Resultats.Single(r => r.Id == id);
+        var conforme = Dossier("1-conforme");
+        var piecesConformes = new LecteurPiecesEssai(Pieces("1-conforme"));
+
+        // Le lecteur de pieces qui leve : analyse impossible, avec la raison.
+        var a = await new MoteurAnalyse(new LecteurQuiLeve(), null).AnalyserAsync(conforme, CancellationToken.None);
+        Exiger(a.Etat == EtatAnalyse.Impossible && a.Raison?.Contains("lecture des pièces en échec : partage") == true && a.Synthese is null,
+               $"lecteur de pièces qui lève : « analyse impossible » et sa raison (rendu : {a.Etat}, {a.Raison})");
+
+        // Sans lecteur de pieces : les controles de pieces ne savent pas, et le disent.
+        a = await new MoteurAnalyse(null, null).AnalyserAsync(conforme, CancellationToken.None);
+        Exiger(a.Etat == EtatAnalyse.Finie && De(a, ReglesDca.PresenceBilanActif) is { Verdict: Verdict.JeNeSaisPas, Raison: MoteurAnalyse.PiecesNonBranchees }
+               && a.Synthese == Synthese.AReviser, $"sans lecteur de pièces : « {MoteurAnalyse.PiecesNonBranchees} », à revoir (rendu : {De(a, ReglesDca.PresenceBilanActif).Raison}, {a.Synthese})");
+
+        // La lecture IA qui leve : « je ne sais pas » avec la raison, l'analyse continue.
+        a = await new MoteurAnalyse(piecesConformes, new IaFixe((_, _) => throw new TimeoutException("délai de 30 s dépassé")), ControlesBanc).AnalyserAsync(conforme, CancellationToken.None);
+        Exiger(De(a, "presence_signature") is { Verdict: Verdict.JeNeSaisPas } s1 && s1.Raison.Contains("lecture IA en échec : délai de 30 s dépassé"),
+               $"IA qui lève : « Je ne sais pas : lecture IA en échec » (rendu : {De(a, "presence_signature").Raison})");
+        Exiger(De(a, ReglesDca.CapitalSocial) is { Verdict: Verdict.JeNeSaisPas } s2 && s2.Raison.Contains("lecture IA en échec"),
+               $"IA qui lève : le capital ne sait pas non plus (rendu : {De(a, ReglesDca.CapitalSocial).Raison})");
+        Exiger(a.Etat == EtatAnalyse.Finie && a.Synthese == Synthese.AReviser, "IA qui lève : l'analyse est finie, à revoir");
+
+        // Une reponse qui « sait » sans phrase citee n'est pas une reponse.
+        a = await new MoteurAnalyse(piecesConformes, new IaFixe((_, _) => ReponseIa.Trouvee("oui", 1, " ")), ControlesBanc).AnalyserAsync(conforme, CancellationToken.None);
+        Exiger(De(a, "presence_signature") is { Verdict: Verdict.JeNeSaisPas } s3 && s3.Raison.Contains("sans page ou sans phrase citée"),
+               $"réponse sans citation : « Je ne sais pas » (rendu : {De(a, "presence_signature").Verdict} -- {De(a, "presence_signature").Raison})");
+        // Son jumeau : la meme reponse AVEC sa phrase est acceptee.
+        a = await new MoteurAnalyse(piecesConformes, new IaFixe((_, _) => ReponseIa.Trouvee("oui", 1, "Le Président, Jean DUPONT (signé)")), ControlesBanc)
+            .AnalyserAsync(conforme, CancellationToken.None);
+        Exiger(De(a, "presence_signature").Verdict == Verdict.Conforme, $"jumeau : la réponse avec sa phrase citée est jugée (rendu : {De(a, "presence_signature").Verdict})");
+
+        // Une reponse qui cite une page sans texte (le scan de la page 2) : « je ne sais pas ».
+        a = await new MoteurAnalyse(new LecteurPiecesEssai(Pieces("4-piece-sans-texte")), new IaFixe((_, _) => ReponseIa.Trouvee("444555666", 2, "SIREN 444 555 666")), ControlesBanc)
+            .AnalyserAsync(Dossier("4-piece-sans-texte"), CancellationToken.None);
+        Exiger(De(a, "verification_identifiant_entreprise") is { Verdict: Verdict.JeNeSaisPas } s4 && s4.Raison.Contains("page 2 de « 1-Bilan Complet.pdf », qui n'a pas de texte"),
+               $"réponse qui cite une page sans texte : « Je ne sais pas » (rendu : {De(a, "verification_identifiant_entreprise").Raison})");
+
+        // Un jugement qui leve : « je ne sais pas : erreur du contrôle », les autres controles tournent.
+        ControleIa casse = ControlesBanc[0] with { Id = "jugement_qui_leve", Juger = (_, _) => throw new InvalidOperationException("règle cassée") };
+        a = await new MoteurAnalyse(piecesConformes, new IaFixe((_, _) => ReponseIa.Trouvee("oui", 1, "Le Président, Jean DUPONT (signé)")), [casse])
+            .AnalyserAsync(conforme, CancellationToken.None);
+        Exiger(De(a, "jugement_qui_leve") is { Verdict: Verdict.JeNeSaisPas } s5 && s5.Raison.Contains("erreur du contrôle : InvalidOperationException : règle cassée")
+               && De(a, ReglesDca.Siren).Verdict == Verdict.Conforme, "jugement qui lève : « Je ne sais pas : erreur du contrôle », les autres tournent");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LA LECTURE SEULE
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "SYSLIB1045", Justification = "banc")]
+    private static void LectureSeule(string racine)
+    {
+        Console.WriteLine("=== lecture seule");
+        Exiger(DossierDca.Requetes.Count >= 6, $"DossierDca expose ses requêtes ({DossierDca.Requetes.Count})");
+        foreach (var q in DossierDca.Requetes)
+        {
+            string? refus = null;
+            try { LectureV2.ExigerLecture(q); } catch (Exception ex) { refus = ex.Message; }
+            Exiger(refus is null, $"requête de DossierDca acceptée par LectureV2.ExigerLecture ({refus}) :\n{q}");
+        }
+        // Jumeau refuse : un ordre qui ecrit est bien refuse par la meme garde.
+        var refuse = false;
+        try { LectureV2.ExigerLecture("UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ID_DMTDCA = 1"); } catch (Exception) { refuse = true; }
+        Exiger(refuse, "jumeau : LectureV2.ExigerLecture refuse un UPDATE v2.DEMAT_DCA");
+
+        var ecrit = new Regex(@"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE(\s+INTO)?|TRUNCATE\s+TABLE|DROP\s+TABLE|ALTER\s+TABLE)\s+v2\.|(EcrireAsync|InsererAsync)\s*\(\s*""[^""]*v2\.",
+                              RegexOptions.IgnoreCase);
+        var fichiers = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "AnalyseDepots"), "*.cs");
+        Exiger(fichiers.Length >= 4, $"les fichiers du moteur sont lus ({fichiers.Length})");
+        foreach (var f in fichiers)
+            foreach (Match m in ecrit.Matches(File.ReadAllText(f)))
+                Exiger(false, $"{Path.GetFileName(f)} écrit dans v2.* : « {m.Value} »");
+        var temoin = File.ReadAllText(Path.Combine(racine, "Serveur", "Socle", "EcransGeneres", "EcrivainComptesAnnuels.cs"));
+        Exiger(ecrit.IsMatch(temoin), "jumeau : le détecteur trouve l'UPDATE v2.DEMAT_DCA d'EcrivainComptesAnnuels.cs (il n'est pas aveugle)");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LE JSON INPI (DMTDCA_XMLT) ET LES MONTANTS
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private static void JsonInpi()
+    {
+        Console.WriteLine("=== JSON INPI");
+        const string AvecJsonComplet = """
+            <?xml version="1.0" encoding="utf-16"?>
+            <DcaInpi xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+              <JsonComplet>{"id":12,"annualAccount":{"siren":"123456789","companyName":"Boulangerie des Essais","content":{"comptesAnnuels":{"dateCloture":"2024-12-31","dateDebutExerciceComptable":"2024-01-01","niveauConfidentialite":"2","compteBilan":{"confidentiel":false},"compteResultat":{"confidentiel":true},"nbSalarie":12,"interventionCAC":false}}}}</JsonComplet>
+              <id>12</id>
+            </DcaInpi>
+            """;
+        var i = FluxInpi.Lire(AvecJsonComplet);
+        Exiger(i is { Lu: true, Siren: "123456789", Denomination: "Boulangerie des Essais", NiveauConfidentialite: 2, BilanConfidentiel: false, ResultatConfidentiel: true,
+                      NbSalaries: 12, InterventionCac: false } && i.DateCloture == new DateTime(2024, 12, 31) && i.DateDebut == new DateTime(2024, 1, 1),
+               $"XMLT avec JsonComplet : lu ({JsonSerializer.Serialize(i, Json)})");
+        const string SansJsonComplet = """
+            <DcaInpi><id>13</id><annualAccount><siren>111222333</siren><companyName>Garage</companyName><content><comptesAnnuels>
+              <dateCloture>2023-12-31T00:00:00</dateCloture><niveauConfidentialite>1</niveauConfidentialite><depotSimplifie>false</depotSimplifie>
+              <compteBilan><confidentiel>true</confidentiel></compteBilan></comptesAnnuels></content></annualAccount></DcaInpi>
+            """;
+        i = FluxInpi.Lire(SansJsonComplet);
+        Exiger(i is { Lu: true, Siren: "111222333", NiveauConfidentialite: 1, BilanConfidentiel: true, DepotSimplifie: false } && i.DateCloture == new DateTime(2023, 12, 31),
+               $"XMLT sans JsonComplet : lu dans ses éléments ({JsonSerializer.Serialize(i, Json)})");
+        Exiger(FluxInpi.Lire(null) is { Lu: false, Raison: { } r1 } && r1.Contains("DMTDCA_XMLT vide"), "XMLT vide : pas lu, et pourquoi");
+        Exiger(FluxInpi.Lire("<DcaInpi><annualAccount>") is { Lu: false, Raison: { } r2 } && r2.Contains("illisible"), "XMLT tronqué : pas lu, « illisible »");
+        Exiger(FluxInpi.Lire("<DcaInpi><id>1</id></DcaInpi>") is { Lu: false, Raison: { } r3 } && r3.Contains("annualAccount"), "XMLT sans annualAccount : pas lu, et pourquoi");
+    }
+
+    private static void Montants()
+    {
+        Console.WriteLine("=== montants");
+        foreach (var (texte, attendu) in new (string, decimal?)[]
+                 {
+                     ("1 234 567,89", 1234567.89m), ("1.234.567,89", 1234567.89m), ("1234567.89", 1234567.89m), ("1,234,567", 1234567m),
+                     ("-12 345", -12345m), ("(12 345)", -12345m), ("12 345 €", 12345m), ("850000", 850000m), ("45 230,5", 45230.5m),
+                     ("abc", null), ("", null), ("12-34", null),
+                 })
+            Exiger(ReglesDca.LireMontant(texte) == attendu, $"montant « {texte} » = {attendu?.ToString(CultureInfo.InvariantCulture) ?? "illisible"} (lu : {ReglesDca.LireMontant(texte)})");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // L'EXEMPLE SUR UN VRAI FLUX (lecture seule de la copie de dev)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed record DonneesDev(string Serveur, string BaseV3, string? Source, string? PrepareesLe);
+
+    private static async Task<int> ExempleAsync(int idFlux, string sortie)
+    {
+        var fichier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        var dev = JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(fichier), Json)!;
+        var connexion = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs())
+        {
+            DataSource = dev.Serveur, InitialCatalog = dev.BaseV3, ApplicationIntent = ApplicationIntent.ReadOnly, ConnectTimeout = 15,
+        }.ConnectionString;
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        var dossier = await DossierDca.LireAsync(cn, idFlux, CancellationToken.None);
+        var moteur = new MoteurAnalyse(null, null);
+        var analyse = dossier is null ? await moteur.AnalyserAsync(cn, idFlux, CancellationToken.None) : await moteur.AnalyserAsync(dossier, CancellationToken.None);
+        var md = Rapport(idFlux, dev, dossier, analyse);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(sortie))!);
+        await File.WriteAllTextAsync(sortie, md, new UTF8Encoding(false));
+        Console.WriteLine(md);
+        return dossier is null ? 2 : 0;
+    }
+
+    private static string Cellule(string? s) => string.IsNullOrWhiteSpace(s) ? "—" : s.Replace("|", "\\|", StringComparison.Ordinal).Replace("\r", "").Replace("\n", " ");
+    private static string Jour(DateTime? d) => d?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "—";
+    private static string OuiNon(bool? b) => b is null ? "—" : b.Value ? "oui" : "non";
+
+    private static string Lisible(Verdict v) => v switch
+    {
+        Verdict.Conforme => "✅ Conforme", Verdict.NonConforme => "❌ Non conforme", Verdict.JeNeSaisPas => "❔ Je ne sais pas", _ => "➖ Sans objet",
+    };
+
+    private static string Rapport(int idFlux, DonneesDev dev, DossierDca? d, Analyse a)
+    {
+        var t = new StringBuilder();
+        t.AppendLine($"# Analyse du flux DEMAT_DCA {idFlux} — étage 1 (règles sans IA)");
+        t.AppendLine();
+        t.AppendLine($"Produit le {DateTime.Now:dd/MM/yyyy à HH:mm} par le banc du lot 1 (`tests\\AnalyseDcaCheck`, commande `AnalyseDcaCheck.exe --exemple {idFlux} <fichier>`),");
+        t.AppendLine($"moteur `{a.VersionMoteur}`, sur la copie de dev `{dev.Serveur}` / `{dev.BaseV3}` (copie de {dev.Source ?? "RIG_DEV"} du {dev.PrepareesLe?[..10] ?? "?"}), **en lecture seule**.");
+        t.AppendLine("Ni lecteur de pièces (lot 2) ni lecture IA (lot 3) ne sont branchés : les contrôles de pièces et d'étage 2 disent « Je ne sais pas » et pourquoi.");
+        t.AppendLine();
+        t.AppendLine($"**État : {a.Etat}** · **Synthèse : {a.Synthese?.ToString() ?? "aucune"}**{(a.Raison is { } r ? $" · Raison : {r}" : "")}");
+        t.AppendLine();
+        var compte = a.Resultats.GroupBy(x => x.Verdict).OrderBy(g => g.Key).Select(g => $"{g.Count()} {Lisible(g.Key)}");
+        t.AppendLine($"{a.Resultats.Count} contrôles : {string.Join(" · ", compte)}.");
+        t.AppendLine();
+        if (d is not null)
+        {
+            t.AppendLine("## Ce que dit la base");
+            t.AppendLine();
+            var f = d.Flux;
+            t.AppendLine("| | |");
+            t.AppendLine("|---|---|");
+            t.AppendLine($"| Flux (v2.DEMAT_DCA) | {f.IdFlux}, origine {Cellule(f.Origine)}, émetteur {Cellule(f.Emetteur)}, créé le {Jour(f.DateCreation)} |");
+            t.AppendLine($"| Déclaré par le flux | SIREN {Cellule(f.Siren)}, « {Cellule(f.RaisonSociale)} », clôture {Jour(f.DateCloture)}, durée {f.DureeMois?.ToString(CultureInfo.InvariantCulture) ?? "—"} mois, type de compte {Cellule(f.TypeCompte)} |");
+            t.AppendLine($"| Confidentialités du flux | bilan {OuiNon(f.Confidentialite)}, résultat {OuiNon(f.ResultatConfidentiel)}, présentation simplifiée {OuiNon(f.PresentationSimplifiee)}, dispense d'annexe {OuiNon(f.DispenseAnnexes)} |");
+            t.AppendLine($"| Fichiers déclarés | {Cellule(string.Join(", ", f.Fichiers.Select(x => $"{x.Nom} ({x.Colonne})")))} |");
+            var i = d.Inpi;
+            t.AppendLine(i.Lu
+                ? $"| JSON INPI (DMTDCA_XMLT) | SIREN {Cellule(i.Siren)}, « {Cellule(i.Denomination)} », exercice du {Jour(i.DateDebut)} au {Jour(i.DateCloture ?? i.DateFin)}, niveau de confidentialité {i.NiveauConfidentialite?.ToString(CultureInfo.InvariantCulture) ?? "—"}, {i.NbSalaries?.ToString(CultureInfo.InvariantCulture) ?? "—"} salarié(s), commissaire aux comptes {OuiNon(i.InterventionCac)}, dispense d'annexe {OuiNon(i.DispenseAnnexes)} |"
+                : $"| JSON INPI (DMTDCA_XMLT) | non lu : {Cellule(i.Raison)} |");
+            t.AppendLine(d.Demande is { } dm ? $"| Demande (v2.DEMANDE) | {dm.Id}, {Cellule(dm.CodeProcessus)}, état {Cellule(dm.Etat)}, « {Cellule(dm.Nom)} » |" : "| Demande | aucune |");
+            if (d.Dossier is { } s)
+            {
+                t.AppendLine($"| Dossier RCS | {Cellule(s.NumeroGestion)} (id {s.Id}), SIREN {Cellule(s.Siren)}, « {Cellule(s.Denomination)} », {Cellule(s.Forme)} ({Cellule(s.CodeForme)}), immatriculé le {Jour(s.DateImmatriculation)} |");
+                t.AppendLine($"| Clôture statutaire, fin, radiation | {Cellule(s.ClotureStatutaire)}, fin de la société {(s.SansDuree ? "sans durée" : Jour(s.DateFinSociete))}, radiation {Jour(s.DateRadiation)} |");
+                t.AppendLine($"| Capital, activité | {s.Capital?.ToString("#,0.##", CultureInfo.GetCultureInfo("fr-FR")) ?? "—"} {Cellule(s.Monnaie)}{(s.CapitalVariable ? " (variable)" : "")} ; « {Cellule(s.Activite)} », NAF {Cellule(s.CodeNaf)} |");
+            }
+            else t.AppendLine("| Dossier RCS | introuvable |");
+            t.AppendLine($"| Dirigeants | {Cellule(string.Join(" ; ", d.Dirigeants.Select(x => $"{x.Nom} ({x.Fonction})")))} |");
+            t.AppendLine($"| Exercices | {Cellule(string.Join(" ; ", d.Exercices.Select(x => $"clos le {Jour(x.DateCloture)}{(x.Depose ? ", déposé" : ", non déposé")}{(x.AutreDepot is { } p ? $" (dépôt {p.Numero} du {Jour(p.Date)})" : "")}")))} |");
+            t.AppendLine();
+        }
+        t.AppendLine("## Contrôle par contrôle");
+        t.AppendLine();
+        t.AppendLine("| Contrôle | Verdict | Trouvé | Source du trouvé | Attendu | Source de l'attendu | Raison | Motif de réclamation proposé |");
+        t.AppendLine("|---|---|---|---|---|---|---|---|");
+        foreach (var x in a.Resultats)
+            t.AppendLine($"| {Cellule(x.Libelle)} (`{x.Id}`, étage {x.Etage}) | {Lisible(x.Verdict)} | {Cellule(x.Preuve?.Trouve)} | {Cellule(x.Preuve?.DeTrouve.ToString())} | {Cellule(x.Preuve?.Attendu)} | {Cellule(x.Preuve?.DAttendu.ToString())} | {Cellule(x.Raison)} | {Cellule(x.MotifReclamation)} |");
+        if (a.TexteReclamation is { } texte)
+        {
+            t.AppendLine();
+            t.AppendLine("## Texte de réclamation proposé");
+            t.AppendLine();
+            t.AppendLine("```");
+            t.Append(texte);
+            t.AppendLine("```");
+        }
+        return t.ToString();
+    }
+}

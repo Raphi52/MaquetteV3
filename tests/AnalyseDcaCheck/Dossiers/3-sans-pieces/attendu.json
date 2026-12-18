@@ -1,0 +1,33 @@
+{
+  "description": "Ancien flux dématérialisé (XBRL : la ligne du flux porte sa date de clôture) sans JSON INPI, dossier des pièces vide, pas de lecture IA : analyse impossible (pièces introuvables, chemin cité) ; les contrôles de la base tournent quand même ; ceux des pièces et de l'IA disent pourquoi ils ne savent pas.",
+  "etat": "Impossible",
+  "raison": "pièces introuvables (\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900003) : dossier vide",
+  "synthese": null,
+  "reclamation": null,
+  "controles": {
+    "verification_siren": { "verdict": "Conforme", "trouve": "111222333", "source": "DMTDCA_CODE_IDENTIFIANT", "attendu": "111222333", "sourceAttendue": "rec.DossierRcs.Siren", "raison": "pas de JSON INPI" },
+    "verification_denomination": { "verdict": "Conforme", "trouve": "GARAGE DE LA GARE", "source": "DMTDCA_RAISON_SOCIALE", "attendu": "GARAGE DE LA GARE", "sourceAttendue": "INSPM_DENOMINATION_STATUT" },
+    "verification_date_cloture": { "verdict": "Conforme", "trouve": "31/12/2024", "source": "DMTDCA_DATE_CLOTURE", "attendu": "31/12/2024", "sourceAttendue": "v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice 21)", "raison": "seule déclarée : celle de la ligne du flux" },
+    "cloture_statutaire": { "verdict": "Conforme", "trouve": "31/12", "source": "DMTDCA_DATE_CLOTURE", "attendu": "31/12", "sourceAttendue": "INSPM_CLOTURE_STATUTAIRE" },
+    "verification_date_fin_societe": { "verdict": "Conforme", "trouve": "31/12/2024", "source": "DMTDCA_DATE_CLOTURE", "attendu": "aucune date de fin inscrite", "sourceAttendue": "rec.DossierRcs.DateRadiation", "raison": "radiée le 01/03/2025, après la clôture" },
+    "verification_continuite_exercices": { "verdict": "Conforme", "trouve": "01/01/2024", "source": "DMTDCA_EXERCICE_DUREE (flux 900003) (début calculé)", "attendu": "01/01/2024", "sourceAttendue": "exercice 20, clos le 31/12/2023" },
+    "verification_exercice_deja_depose": { "verdict": "Conforme", "trouve": "aucun dépôt DCA", "source": "v2.EXERCICE / v2.DEPOT_RCS", "attendu": "exercice non déposé", "sourceAttendue": "DMTDCA_DATE_CLOTURE" },
+    "coherence_niveau_confidentialite": { "verdict": "SansObjet", "trouve": "bilan confidentiel non, résultat confidentiel non, présentation simplifiée non", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "pas de JSON INPI à comparer", "sourceAttendue": "DMTDCA_XMLT" },
+    "coherence_holding": { "verdict": "SansObjet", "trouve": "niveau 0 « non confidentiel »", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "une confidentialité demandée", "sourceAttendue": "DMTDCA_CONFIDENTIALITE" },
+    "fichiers_declares": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables (\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900003) : dossier vide" },
+    "bilan_lisible": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
+    "presence_bilan_actif": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
+    "presence_bilan_passif": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
+    "presence_compte_de_resultat": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
+    "presence_annexes": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
+    "presence_declaration_confidentialite": { "verdict": "SansObjet", "trouve": "aucune confidentialité demandée", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "non exigé", "sourceAttendue": "DMTDCA_CONFIDENTIALITE" },
+    "presence_bilan_simplifie": { "verdict": "SansObjet", "trouve": "pas de présentation simplifiée", "source": "DMTDCA_PRESENTATION_SIMPLIFIEE", "attendu": "non exigé", "sourceAttendue": "DMTDCA_PRESENTATION_SIMPLIFIEE" },
+    "presence_rapport_cac": { "verdict": "SansObjet", "trouve": "aucun commissaire aux comptes déclaré", "source": "DMTDCA_NOM_FICHIER_RAPPORT_CAC", "attendu": "non exigé", "sourceAttendue": "DMTDCA_NOM_FICHIER_RAPPORT_CAC" },
+    "presence_affectation_resultat": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
+    "presence_signature": { "verdict": "JeNeSaisPas", "raison": "lecture IA non branchée" },
+    "verification_identifiant_entreprise": { "verdict": "JeNeSaisPas", "raison": "lecture IA non branchée" },
+    "taille_entreprise": { "verdict": "SansObjet", "trouve": "niveau 0", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "une confidentialité ou une présentation simplifiée demandée", "sourceAttendue": "DMTDCA_CONFIDENTIALITE" },
+    "capital_social_bilan_vs_kbis": { "verdict": "JeNeSaisPas", "raison": "capital au bilan : lecture IA non branchée" },
+    "valeur_bilan_vs_pvag": { "verdict": "JeNeSaisPas", "raison": "résultat au bilan : lecture IA non branchée" }
+  }
+}

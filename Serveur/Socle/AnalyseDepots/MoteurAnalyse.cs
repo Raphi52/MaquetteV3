@@ -1,0 +1,173 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.Data.SqlClient;
+
+namespace RigV3.Serveur.Socle.AnalyseDepots;
+
+/// <summary>
+/// LE MOTEUR D'ANALYSE D'UN DCA DEMATERIALISE (lot 1 du plan-d1e0a60a ; cadrage : docs/analyse-dca/cadrage.md). Il ne fait que LIRE :
+/// la base par DossierDca (LectureV2), les pieces par <see cref="ILecteurPieces"/>, la lecture IA par <see cref="ILecteurIa"/> ; il rend
+/// une <see cref="Analyse"/> que le lot 4 enregistre dans ses tables soc.*.
+///
+///   1. LES PIECES : lues une fois. Sans lecteur : les controles de pieces rendent « Je ne sais pas : lecture des pièces non branchée ».
+///      Dossier des pieces absent ou vide (PiecesDuFlux.Introuvables) : l'analyse est IMPOSSIBLE (« pièces introuvables (chemin) »,
+///      cadrage) ; les controles de la base tournent quand meme et sont gardes, pour le greffier, mais aucune synthese n'est donnee.
+///   2. ETAGE 1 : ReglesDca.Etage1, sans IA.
+///   3. ETAGE 2 : chaque ControleIa (catalogue du lot 3, QuestionsDca.cs) pose SA question fermee sur la premiere piece ou le classement a
+///      reconnu sa nature ; puis les valeurs de ReglesDca.LecturesValeurs sont lues et ReglesDca.SurValeurs compare les montants. Sans
+///      lecteur IA (porte desactivee, le cas par defaut), tous rendent « Je ne sais pas : lecture IA non branchée ». Une reponse qui ne
+///      porte pas page ET citation, ou dont la page n'existe pas dans la piece, est un « je ne sais pas » ; la verification que la phrase
+///      citee est bien sur la page est la garde du lot 3 (GardeCitation.cs), dans son lecteur.
+///   4. SYNTHESE : « A reclamer » des qu'un controle est Non conforme AVEC un motif de reclamation ; sinon « A revoir » s'il reste un Non
+///      conforme sans motif (une alerte que RIG v2 ne reclame pas : cloture hors date statutaire, societe radiee, ecart flux / INPI...) ou
+///      un « Je ne sais pas » ; sinon « Pret a valider ». Le cadrage dit « A reclamer = au moins un Non conforme » : la nuance « sans motif »
+///      evite de proposer une reclamation que RIG v2 ne fait pas, et elle est visible dans le resultat (MotifReclamation nul).
+///   5. LE TEXTE DE RECLAMATION : un motif par controle Non conforme, avec la piece et la page quand la preuve vient d'une piece.
+/// Jamais de silence : flux introuvable, erreur SQL, lecteur qui leve -> etat Impossible et sa raison ; une regle qui leve -> son controle
+/// rend « Je ne sais pas : erreur du contrôle ».
+/// </summary>
+public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadOnlyList<ControleIa>? controlesIa = null, Func<DateTime>? horloge = null)
+{
+    /// <summary>La version des regles. A CHANGER a chaque changement d'une regle, d'un id ou d'un catalogue : chaque analyse la garde, et le
+    /// banc de fiabilite (lot 6) ne compare que des analyses d'une meme version.</summary>
+    public const string Version = "dca-1.0.0";
+
+    public const string PiecesNonBranchees = "lecture des pièces non branchée";
+    public const string IaNonBranchee = "lecture IA non branchée";
+
+    private readonly IReadOnlyList<ControleIa> _controlesIa = controlesIa ?? [];
+    private DateTime Maintenant() => horloge?.Invoke() ?? DateTime.Now;
+
+    /// <summary>L'analyse du flux <paramref name="idFlux"/>, lu dans la base du greffe. Flux absent de v2.DEMAT_DCA ou base en erreur :
+    /// une analyse Impossible avec la raison, jamais une exception.</summary>
+    public async Task<Analyse> AnalyserAsync(SqlConnection baseGreffe, int idFlux, CancellationToken ct)
+    {
+        DossierDca? dossier;
+        try { dossier = await DossierDca.LireAsync(baseGreffe, idFlux, ct); }
+        catch (SqlException ex) { return Impossible(idFlux, $"lecture de la base en erreur : {ex.Message}"); }
+        return dossier is null ? Impossible(idFlux, $"flux introuvable : aucune ligne v2.DEMAT_DCA ne porte l'identifiant {idFlux}")
+                               : await AnalyserAsync(dossier, ct);
+    }
+
+    /// <summary>L'analyse d'un dossier deja assemble (base, ou dossier d'essai du banc).</summary>
+    public async Task<Analyse> AnalyserAsync(DossierDca dossier, CancellationToken ct)
+    {
+        var idFlux = dossier.Flux.IdFlux;
+
+        // 1. Les pieces.
+        PiecesDuFlux? lues = null;
+        var raisonPieces = PiecesNonBranchees;
+        if (pieces is not null)
+        {
+            try { lues = await pieces.LireAsync(idFlux, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Impossible(idFlux, $"lecture des pièces en échec : {ex.Message}");
+            }
+            if (lues.Introuvables is not null) raisonPieces = $"pièces introuvables ({lues.Emplacement}) : {lues.Introuvables}";
+            else if (lues.Pieces.Count == 0) { raisonPieces = $"pièces introuvables ({lues.Emplacement}) : dossier vide"; lues = lues with { Introuvables = "dossier vide" }; }
+        }
+        var piecesLues = lues is { Introuvables: null } ? lues : null;
+
+        // 2. Etage 1.
+        var resultats = new List<ResultatControle>(ReglesDca.Etage1(dossier, lues, raisonPieces));
+
+        // 3. Etage 2.
+        foreach (var c in _controlesIa) resultats.Add(await ControlerAsync(c, dossier, piecesLues, raisonPieces, ct));
+        var valeurs = new Dictionary<string, ValeurLue>(StringComparer.Ordinal);
+        var manquantes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var l in ReglesDca.LecturesValeurs)
+        {
+            var (reponse, piece, raison) = await DemanderAsync(l.Question, l.Piece, piecesLues, raisonPieces, ct);
+            if (reponse is { Sait: true } && piece is not null && (reponse.Valeur ?? reponse.Reponse) is { } v)
+                valeurs[l.Id] = new ValeurLue(l.Id, v, Source.DePiece(piece.Fichier, reponse.Page!.Value, reponse.Citation!));
+            else manquantes[l.Id] = raison ?? "valeur non lue";
+        }
+        resultats.AddRange(ReglesDca.SurValeurs(dossier, valeurs, manquantes));
+
+        // Pieces introuvables : impossible, mais les controles de la base restent visibles.
+        if (lues?.Introuvables is not null)
+            return new Analyse(idFlux, Version, EtatAnalyse.Impossible, raisonPieces, resultats, null, null, Maintenant());
+
+        var synthese = Synthetiser(resultats);
+        return new Analyse(idFlux, Version, EtatAnalyse.Finie, null, resultats, synthese,
+                           synthese == Synthese.AReclamer ? TexteReclamation(dossier, resultats) : null, Maintenant());
+    }
+
+    private Analyse Impossible(int idFlux, string raison) => new(idFlux, Version, EtatAnalyse.Impossible, raison, [], null, null, Maintenant());
+
+    /// <summary>La synthese : voir l'en-tete (point 4).</summary>
+    public static Synthese Synthetiser(IReadOnlyList<ResultatControle> resultats)
+    {
+        if (resultats.Any(r => r.Verdict == Verdict.NonConforme && !string.IsNullOrWhiteSpace(r.MotifReclamation))) return Synthese.AReclamer;
+        if (resultats.Any(r => r.Verdict is Verdict.NonConforme or Verdict.JeNeSaisPas)) return Synthese.AReviser;
+        return Synthese.PretAValider;
+    }
+
+    /// <summary>Le texte de reclamation propose : un motif par controle Non conforme qui en porte un, avec sa piece et sa page.</summary>
+    public static string TexteReclamation(DossierDca dossier, IReadOnlyList<ResultatControle> resultats)
+    {
+        var nom = dossier.Dossier?.Denomination is { Length: > 0 } n ? n : dossier.Inpi.Denomination is { Length: > 0 } i ? i : dossier.Flux.RaisonSociale;
+        var siren = dossier.Dossier?.Siren is { Length: > 0 } s ? s : dossier.Flux.Siren;
+        var cloture = dossier.Cloture().Date?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "(date de clôture inconnue)";
+        var t = new StringBuilder();
+        t.AppendLine($"Objet : dépôt des comptes annuels de {nom} (SIREN {siren}), exercice clos le {cloture}");
+        t.AppendLine();
+        t.AppendLine("Madame, Monsieur,");
+        t.AppendLine();
+        t.AppendLine("Votre dépôt ne peut pas être validé en l'état, pour le(s) motif(s) suivant(s) :");
+        foreach (var r in resultats.Where(r => r.Verdict == Verdict.NonConforme && !string.IsNullOrWhiteSpace(r.MotifReclamation)))
+        {
+            var ou = r.Preuve?.DeTrouve is { Piece: { Length: > 0 } piece, Page: { } page } ? $" (pièce « {piece} », page {page})" : "";
+            t.AppendLine($"- {r.MotifReclamation}{ou}");
+        }
+        t.AppendLine();
+        t.AppendLine("Nous vous remercions de bien vouloir nous adresser les éléments corrigés afin de régulariser ce dépôt.");
+        return t.ToString();
+    }
+
+    /// <summary>Un controle de l'etage 2 : la question, puis le jugement du code sur la reponse.</summary>
+    private async Task<ResultatControle> ControlerAsync(ControleIa c, DossierDca dossier, PiecesDuFlux? lues, string raisonPieces, CancellationToken ct)
+    {
+        ResultatControle R(Verdict v, Preuve? p, string raison) => new(c.Id, c.Libelle, c.Theme, v, p, raison, v == Verdict.NonConforme ? c.MotifReclamation : null, 2);
+        var (reponse, piece, pourquoi) = await DemanderAsync(c.Question, c.Piece, lues, raisonPieces, ct);
+        if (reponse is not { Sait: true } || piece is null) return R(Verdict.JeNeSaisPas, null, pourquoi ?? "réponse incomplète");
+        try
+        {
+            var j = c.Juger(reponse, dossier);
+            var trouve = reponse.Valeur ?? reponse.Reponse!;
+            return R(j.Verdict, new Preuve(trouve, Source.DePiece(piece.Fichier, reponse.Page!.Value, reponse.Citation!), j.Attendu, j.DAttendu), j.Raison);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return R(Verdict.JeNeSaisPas, null, $"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
+        }
+    }
+
+    /// <summary>Pose <paramref name="question"/> sur la premiere piece ou le classement a reconnu <paramref name="nature"/>. Rend la reponse
+    /// qui « sait », ou la raison du « je ne sais pas » : IA non branchee, pieces non lues, piece absente ou illisible, reponse incomplete,
+    /// page hors de la piece, lecteur en echec.</summary>
+    private async Task<(ReponseIa? Reponse, PieceFlux? Piece, string? Raison)> DemanderAsync(QuestionIa question, NaturePiece nature, PiecesDuFlux? lues,
+                                                                                         string raisonPieces, CancellationToken ct)
+    {
+        if (ia is null) return (null, null, IaNonBranchee);
+        if (lues is null) return (null, null, raisonPieces);
+        var piece = lues.Pieces.FirstOrDefault(p => p.Reperages.Any(r => r.Nature == nature));
+        if (piece is null)
+        {
+            var illisibles = lues.Pieces.SelectMany(p => p.PagesIllisibles()).ToList();
+            return (null, null, illisibles.Count > 0 ? $"pièce illisible ({string.Join(" ; ", illisibles)})" : $"aucune pièce du flux n'est reconnue comme {nature}");
+        }
+        ReponseIa reponse;
+        try { reponse = await ia.RepondreAsync(question, piece, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return (null, piece, $"lecture IA en échec : {ex.Message}");
+        }
+        if (!reponse.Sait) return (null, piece, reponse.Raison ?? "réponse sans page ou sans phrase citée");
+        if (piece.Pages.FirstOrDefault(p => p.Numero == reponse.Page) is not { } page)
+            return (null, piece, $"la réponse cite la page {reponse.Page}, absente de la pièce « {piece.Fichier} » ({piece.Pages.Count} page(s))");
+        if (page.SansTexte) return (null, piece, $"la réponse cite la page {reponse.Page} de « {piece.Fichier} », qui n'a pas de texte");
+        return (reponse, piece, null);
+    }
+}

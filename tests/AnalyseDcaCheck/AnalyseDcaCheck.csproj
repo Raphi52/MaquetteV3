@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc du lot 1 du plan-d1e0a60a : le moteur d'analyse des DCA dematerialises (Serveur/Socle/AnalyseDepots), joue sur les dossiers
+       d'essai de Dossiers/ (JSON du dossier + pages de pieces simulees + reponses IA simulees) : chaque controle verifie, verdict ET
+       preuve. Aucune base, aucun service : la lecture IA est simulee. 0 = vert.
+       Mode outil (premier argument : l'option « exemple » precedee de deux tirets, puis 89220 et le fichier .md) : joue l'etage 1 sur un flux de la copie de dev (donnees-dev.json),
+       en lecture seule, et ecrit le resultat lisible (docs/analyse-dca/exemple-89220.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AnalyseDcaCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,683 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace RigV3.Serveur.Socle.AnalyseDepots;
+
+/// <summary>
+/// LES CONTROLES D'UN DCA DEMATERIALISE QUI SE TRANCHENT SANS IA (etage 1), et les regles de CODE sur les valeurs que la lecture IA a citees
+/// (montants : <see cref="SurValeurs"/>). Chaque controle rend son verdict ET sa preuve (Modele.cs). Lot 1 du plan-d1e0a60a.
+///
+/// POINT DE DEPART : la liste des controles de l'IA de RIG v2 (D:\RigApplication\Source\Outils\DLL\RigServiceWeb\IADca.cs:36-134,
+/// eTypeControle) et les controles transverses de sa reponse (IADca.cs CorrespondanceGlobale : coherenceNiveauxConfi, coherenceHolding,
+/// verificationExerciceDejaDepose ; cadrage : capital_social_bilan_vs_kbis, verification_date_fin_societe,
+/// verification_continuite_exercices_kbis). Les id de RIG v2 sont gardes quand le controle existait.
+///
+/// FAITS ICI, SANS IA, parce que la base, le flux, le JSON INPI ou le CLASSEMENT des pieces (lot 2) suffisent a trancher :
+///   - verification_siren, verification_denomination, verification_date_cloture : concordance flux (v2.DEMAT_DCA) / JSON INPI / dossier RCS ;
+///     cloture_statutaire : la cloture contre INSPM_CLOTURE_STATUTAIRE (Exercice.ErreurDateCloture de RIG v2 : lettre d'avertissement) ;
+///   - verification_continuite_exercices (continuite_exercices_kbis), verification_exercice_deja_depose (depot_rectificatif, « Cohérence
+///     JSON / KBIS ») -- la regle du geste de depot, ETP_EXERCICES.cs:161-180 ; verification_date_fin_societe ;
+///   - coherence_niveau_confidentialite (coherenceNiveauxConfi : ce que le flux declare contre le JSON INPI) et coherence_holding
+///     (coherenceHolding : « Société non holding OU holding sans confidentialité micro/petite/moyenne demandée », OPE_CONFIDENTIALITE.cs:84) ;
+///   - presence_bilan_actif, presence_bilan_passif, presence_compte_de_resultat, presence_annexes / absence_annexes (dispense),
+///     presence_declaration_confidentialite, presence_bilan_simplifie (presence_bilan_actif_simplifie / _passif_simplifie),
+///     presence_rapport_cac, presence_affectation_resultat : la piece est reconnue par le classement (Reperage : piece, page, phrase) ;
+///     fichiers_declares (les DMTDCA_NOM_FICHIER* sont dans le dossier) ; bilan_lisible (chaque page a son texte) ;
+///   - REGLES DE CODE SUR VALEURS LUES (<see cref="SurValeurs"/>) : taille_entreprise (coherence_taille_entreprise : la confidentialite
+///     ou la presentation simplifiee demandee contre les seuils de taille), capital_social_bilan_vs_kbis, valeur_bilan_vs_pvag. Les
+///     montants sont CITES par la lecture IA (<see cref="LecturesValeurs"/>) ; la comparaison est faite ICI, jamais par l'IA (cadrage).
+///
+/// RELEVENT DE LA LECTURE IA (lot 3, QuestionsDca.cs), parce qu'il faut COMPRENDRE le contenu d'une page, ce que ni la base ni le
+/// classement ne disent : presence_signature, verification_date_lieu_signature, verification_signataire_kbis, verification_qualite_signataire,
+/// verification_identite_signataire, validite_juridique_signature (qui signe, ou, quand, en quelle qualite -- le code compare ensuite le nom
+/// lu aux dirigeants de DossierDca) ; verification_date_piece, verification_identifiant_entreprise (la date et le SIREN IMPRIMES sur la
+/// piece) ; presence_resolution_approuvee / absence_resolution_approuvee (la resolution est-elle VOTEE), mention_associe_unique ;
+/// coherence_type_entreprise, coherence_type_document, coherence_titre_intitule, presence_forme_juridique, presence_articles_legaux,
+/// presence_texte_legal ; presence_extrait_seul / absence_extrait_seul, presence_document_complet, presence_mot_inventaire,
+/// presence_liste_inventaire, presence_tableau_5_exercices ; verification_case_rapport_cac, presence_signature_cac,
+/// verification_rapport_complet, verification_type_rapport ; presence_compte_de_resultat_simplifie ; la confidentialite « encapsulee »
+/// (une declaration cachee dans le bilan ou le PV : il faut lire le contenu de la page).
+///
+/// SANS PIECES LUES (aucun lecteur, ou dossier introuvable) : les controles de pieces rendent « Je ne sais pas » avec la raison ; une page
+/// sans texte rend « Je ne sais pas : pièce illisible (fichier, page n) » pour ce qui pourrait s'y trouver (cadrage, cas limites).
+/// UN CONTROLE QUI LEVE rend « Je ne sais pas : erreur du contrôle » : jamais de silence, jamais d'analyse entiere perdue.
+/// </summary>
+public static partial class ReglesDca
+{
+    // Les themes (les regroupements de RIG v2, IADca.eTypeRegroupement, plus les exercices : OPE_CONTROLE_EXERCICES.cs).
+    public const string ThemeDossier = "Contrôle dossier", ThemeExercices = "Exercices", ThemeConfidentialite = "Confidentialité",
+                        ThemePieces = "Cohérence des pièces";
+
+    // Les id stables des controles de l'etage 1.
+    public const string Siren = "verification_siren", Denomination = "verification_denomination", DateCloture = "verification_date_cloture",
+                        ClotureStatutaire = "cloture_statutaire", ContinuiteExercices = "verification_continuite_exercices",
+                        ExerciceDejaDepose = "verification_exercice_deja_depose", FinSociete = "verification_date_fin_societe",
+                        NiveauConfidentialite = "coherence_niveau_confidentialite", Holding = "coherence_holding",
+                        FichiersDeclares = "fichiers_declares", PagesLisibles = "bilan_lisible",
+                        PresenceBilanActif = "presence_bilan_actif", PresenceBilanPassif = "presence_bilan_passif",
+                        PresenceCompteResultat = "presence_compte_de_resultat", PresenceAnnexes = "presence_annexes",
+                        PresenceDeclaration = "presence_declaration_confidentialite", PresenceBilanSimplifie = "presence_bilan_simplifie",
+                        PresenceRapportCac = "presence_rapport_cac", PresenceAffectation = "presence_affectation_resultat";
+
+    // Les id stables des regles de code sur valeurs lues (etage 2).
+    public const string Taille = "taille_entreprise", CapitalSocial = "capital_social_bilan_vs_kbis", ResultatBilanPv = "valeur_bilan_vs_pvag";
+
+    // Les valeurs que ces regles font lire (LectureValeur.Id) : le lot 3 n'a pas a les redefinir.
+    public const string ValeurTotalBilan = "total_bilan", ValeurChiffreAffaires = "chiffre_affaires", ValeurCapital = "capital_social",
+                        ValeurResultatBilan = "resultat_bilan", ValeurResultatAffectation = "resultat_affectation";
+
+    /// <summary>Les controles de l'etage 1, dans l'ordre ou ils s'affichent : (id, libelle, theme).</summary>
+    public static IReadOnlyList<(string Id, string Libelle, string Theme)> ControlesEtage1 { get; } =
+    [
+        (Siren, "SIREN", ThemeDossier), (Denomination, "Dénomination", ThemeDossier), (DateCloture, "Date de clôture", ThemeDossier),
+        (ClotureStatutaire, "Clôture à la date statutaire", ThemeDossier), (FinSociete, "Date de fin de la société", ThemeDossier),
+        (ContinuiteExercices, "Continuité des exercices", ThemeExercices), (ExerciceDejaDepose, "Exercice déjà déposé", ThemeExercices),
+        (NiveauConfidentialite, "Niveau de confidentialité (flux / INPI)", ThemeConfidentialite),
+        (Holding, "Holding et confidentialité", ThemeConfidentialite),
+        (FichiersDeclares, "Fichiers déclarés par le flux", ThemePieces), (PagesLisibles, "Pièces lisibles", ThemePieces),
+        (PresenceBilanActif, "Présence du bilan actif", ThemePieces), (PresenceBilanPassif, "Présence du bilan passif", ThemePieces),
+        (PresenceCompteResultat, "Présence du compte de résultat", ThemePieces), (PresenceAnnexes, "Présence des annexes", ThemePieces),
+        (PresenceDeclaration, "Présence de la déclaration de confidentialité", ThemePieces),
+        (PresenceBilanSimplifie, "Présence du bilan simplifié", ThemePieces), (PresenceRapportCac, "Présence du rapport du commissaire aux comptes", ThemePieces),
+        (PresenceAffectation, "Présence de l'affectation du résultat", ThemePieces),
+    ];
+
+    /// <summary>Les regles de code sur valeurs lues : (id, libelle, theme).</summary>
+    public static IReadOnlyList<(string Id, string Libelle, string Theme)> ControlesSurValeurs { get; } =
+    [
+        (Taille, "Taille de l'entreprise et confidentialité demandée", ThemeConfidentialite),
+        (CapitalSocial, "Capital social du bilan et du registre", ThemeDossier),
+        (ResultatBilanPv, "Résultat du bilan et de l'affectation", ThemePieces),
+    ];
+
+    /// <summary>Les valeurs que <see cref="SurValeurs"/> fait lire dans les pieces : la question fermee posee a la lecture IA.</summary>
+    public static IReadOnlyList<LectureValeur> LecturesValeurs { get; } =
+    [
+        new(ValeurTotalBilan, "Total du bilan", NaturePiece.BilanActif, new QuestionIa(ValeurTotalBilan,
+            "Quel est le montant du TOTAL GÉNÉRAL de l'actif du bilan, colonne « Net » de l'exercice clos (pas de l'exercice précédent) ? Recopiez la ligne.", FormeReponse.Montant)),
+        new(ValeurChiffreAffaires, "Chiffre d'affaires net", NaturePiece.CompteResultat, new QuestionIa(ValeurChiffreAffaires,
+            "Quel est le montant du chiffre d'affaires net (total France et export) de l'exercice clos ? Recopiez la ligne.", FormeReponse.Montant)),
+        new(ValeurCapital, "Capital social au bilan", NaturePiece.BilanPassif, new QuestionIa(ValeurCapital,
+            "Quel est le montant du « Capital social ou individuel » inscrit au passif du bilan de l'exercice clos ? Recopiez la ligne.", FormeReponse.Montant)),
+        new(ValeurResultatBilan, "Résultat de l'exercice au bilan", NaturePiece.BilanPassif, new QuestionIa(ValeurResultatBilan,
+            "Quel est le montant du « Résultat de l'exercice (bénéfice ou perte) » inscrit au passif du bilan de l'exercice clos ? Une perte est négative. Recopiez la ligne.", FormeReponse.Montant)),
+        new(ValeurResultatAffectation, "Résultat affecté par l'assemblée", NaturePiece.AffectationResultat, new QuestionIa(ValeurResultatAffectation,
+            "Quel est le montant du résultat de l'exercice (bénéfice ou perte) que la résolution d'affectation approuvée affecte ? Une perte est négative. Recopiez la phrase.", FormeReponse.Montant)),
+    ];
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // ETAGE 1
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Les controles de l'etage 1 du dossier <paramref name="d"/>. <paramref name="pieces"/> : les pieces lues, ou null si elles ne le sont
+    /// pas -- <paramref name="piecesNonLues"/> dit alors pourquoi (lecteur non branche, pieces introuvables). Un controle qui leve rend
+    /// « Je ne sais pas » avec l'erreur.
+    /// </summary>
+    public static IReadOnlyList<ResultatControle> Etage1(DossierDca d, PiecesDuFlux? pieces, string? piecesNonLues)
+    {
+        var p = new Pieces(pieces, piecesNonLues ?? "pièces non lues");
+        var regles = new Dictionary<string, Func<Regle>>
+        {
+            [Siren] = () => RegleSiren(d), [Denomination] = () => RegleDenomination(d), [DateCloture] = () => RegleDateCloture(d),
+            [ClotureStatutaire] = () => RegleClotureStatutaire(d), [FinSociete] = () => RegleFinSociete(d),
+            [ContinuiteExercices] = () => RegleContinuite(d), [ExerciceDejaDepose] = () => RegleDejaDepose(d),
+            [NiveauConfidentialite] = () => RegleNiveau(d), [Holding] = () => RegleHolding(d),
+            [FichiersDeclares] = () => RegleFichiers(d, p), [PagesLisibles] = () => ReglePagesLisibles(p),
+            [PresenceBilanActif] = () => Presence(d, p, NaturePiece.BilanActif, "le bilan actif", Toujours(d)),
+            [PresenceBilanPassif] = () => Presence(d, p, NaturePiece.BilanPassif, "le bilan passif", Toujours(d)),
+            [PresenceCompteResultat] = () => Presence(d, p, NaturePiece.CompteResultat, "le compte de résultat", Toujours(d)),
+            [PresenceAnnexes] = () => Presence(d, p, NaturePiece.Annexe, "l'annexe", AttenduAnnexes(d)),
+            [PresenceDeclaration] = () => Presence(d, p, NaturePiece.DeclarationConfidentialite, "la déclaration de confidentialité", AttenduDeclaration(d)),
+            [PresenceBilanSimplifie] = () => Presence(d, p, NaturePiece.BilanSimplifie, "le bilan simplifié", AttenduBilanSimplifie(d)),
+            [PresenceRapportCac] = () => Presence(d, p, NaturePiece.RapportCommissaireComptes, "le rapport du commissaire aux comptes", AttenduRapportCac(d)),
+            [PresenceAffectation] = () => Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", Toujours(d)),
+        };
+        return [.. ControlesEtage1.Select(c => Jouer(c, regles[c.Id], 1))];
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // REGLES DE CODE SUR VALEURS LUES (etage 2)
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Les regles de code sur les valeurs lues par l'IA (<paramref name="valeurs"/>, par LectureValeur.Id). <paramref name="manquantes"/> :
+    /// pour une valeur absente, la raison (« lecture IA non branchée », « page sans texte »...). Les comparaisons sont faites ici.
+    /// </summary>
+    public static IReadOnlyList<ResultatControle> SurValeurs(DossierDca d, IReadOnlyDictionary<string, ValeurLue> valeurs,
+                                                            IReadOnlyDictionary<string, string> manquantes)
+    {
+        var v = new Valeurs(valeurs, manquantes);
+        var regles = new Dictionary<string, Func<Regle>>
+        {
+            [Taille] = () => RegleTaille(d, v), [CapitalSocial] = () => RegleCapital(d, v), [ResultatBilanPv] = () => RegleResultat(v),
+        };
+        return [.. ControlesSurValeurs.Select(c => Jouer(c, regles[c.Id], 2))];
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // LE RESULTAT D'UNE REGLE
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Ce qu'une regle rend ; le motif n'est garde que pour un Non conforme.</summary>
+    private sealed record Regle(Verdict Verdict, Preuve? Preuve, string Raison, string? Motif = null);
+
+    private static Regle Ok(Preuve p, string raison) => new(Verdict.Conforme, p, raison);
+    private static Regle Non(Preuve p, string raison, string? motif) => new(Verdict.NonConforme, p, raison, motif);
+    private static Regle SansObjet(Preuve p, string raison) => new(Verdict.SansObjet, p, raison);
+    private static Regle NeSaitPas(string raison, Preuve? p = null) => new(Verdict.JeNeSaisPas, p, raison);
+
+    private static ResultatControle Jouer((string Id, string Libelle, string Theme) c, Func<Regle> regle, int etage)
+    {
+        Regle r;
+        try { r = regle(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            r = NeSaitPas($"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
+        }
+        return new ResultatControle(c.Id, c.Libelle, c.Theme, r.Verdict, r.Preuve, r.Raison, r.Verdict == Verdict.NonConforme ? r.Motif : null, etage);
+    }
+
+    private static string Jour(DateTime? d) => d is { } x ? x.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "(vide)";
+    private static string Texte(string? s) => string.IsNullOrWhiteSpace(s) ? "(vide)" : s.Trim();
+    private static string Euros(decimal m) => m.ToString("#,0.##", CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ').Replace('\u00a0', ' ') + " €";
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // CONTROLE DOSSIER
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    private static Regle RegleSiren(DossierDca d)
+    {
+        var flux = Chiffres(d.Flux.Siren);
+        var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_CODE_IDENTIFIANT"));
+        if (d.Dossier is not { } dossier)
+            return flux.Length == 0
+                ? NeSaitPas("le flux ne déclare pas de SIREN et aucun dossier RCS n'est rattaché à sa demande")
+                : Non(new Preuve(flux, srcFlux, "un dossier RCS de ce SIREN", Source.DeChamp("rec.DossierRcs.Siren (base du greffe)")),
+                      $"aucun dossier RCS de la base ne porte le SIREN {flux} ni n'est rattaché à la demande du flux",
+                      $"Le SIREN {flux} déclaré ne correspond à aucune société immatriculée au greffe.");
+        var attendu = Chiffres(dossier.Siren);
+        var preuve = new Preuve(Texte(flux), srcFlux, Texte(attendu), Source.DeChamp(d.ChampDossier("rec.DossierRcs.Siren")));
+        if (flux.Length == 0) return Non(preuve, "le flux ne déclare pas de SIREN", "Le dépôt ne porte pas le SIREN de la société.");
+        if (flux != attendu)
+            return Non(preuve, $"le SIREN du flux ({flux}) n'est pas celui du dossier {dossier.NumeroGestion} ({attendu})",
+                       $"Le SIREN déclaré ({flux}) n'est pas celui de la société {dossier.Denomination} ({attendu}).");
+        if (d.Inpi.Lu && Chiffres(d.Inpi.Siren) is { Length: > 0 } inpi && inpi != flux)
+            return Non(new Preuve(inpi, Source.DeChamp(d.ChampInpi("annualAccount.siren")), flux, srcFlux),
+                       $"le JSON INPI déclare le SIREN {inpi}, la ligne du flux {flux}", $"Le SIREN déclaré à l'INPI ({inpi}) n'est pas celui du dépôt ({flux}).");
+        return Ok(preuve, d.Inpi.Lu ? "le SIREN est le même dans le flux, le JSON INPI et le dossier RCS" : "le SIREN du flux est celui du dossier RCS (pas de JSON INPI)");
+    }
+
+    private static Regle RegleDenomination(DossierDca d)
+    {
+        if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : rien à comparer");
+        var (trouve, src, tronquee) = d.Inpi.Lu && d.Inpi.Denomination.Length > 0
+            ? (d.Inpi.Denomination, Source.DeChamp(d.ChampInpi("annualAccount.companyName")), false)
+            : (d.Flux.RaisonSociale, Source.DeChamp(d.ChampFlux("DMTDCA_RAISON_SOCIALE")), d.Flux.RaisonSociale.Length >= 50);
+        if (string.IsNullOrWhiteSpace(trouve)) return NeSaitPas("ni le JSON INPI ni le flux ne déclarent de dénomination");
+        var attendus = new[] { dossier.Denomination, dossier.DenominationUsage }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+        var preuve = new Preuve(trouve.Trim(), src, attendus.Count > 0 ? string.Join(" / ", attendus) : "(vide)",
+                                Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_DENOMINATION_STATUT / INSPM_DENOMINATION_USAGE")));
+        if (attendus.Count == 0) return NeSaitPas("le dossier RCS n'a pas de dénomination", preuve);
+        var n = NomCompare(trouve);
+        if (attendus.Any(a => NomCompare(a) == n || (tronquee && NomCompare(a).StartsWith(n, StringComparison.Ordinal))))
+            return Ok(preuve, "même dénomination, aux accents, à la casse, à la ponctuation et à la forme juridique près");
+        return Non(preuve, "la dénomination déclarée n'est pas celle du registre",
+                   $"La dénomination déclarée « {trouve.Trim()} » n'est pas celle inscrite au registre (« {attendus[0]} »).");
+    }
+
+    /// <summary>
+    /// La date de cloture declaree, confrontee aux autres sources. La ligne du flux (DMTDCA_DATE_CLOTURE) et le JSON INPI, s'ils la portent
+    /// tous deux, doivent dire la meme date (motif de reclamation sinon). Une seule source (le cas de tout flux INPI : RIG v2 ne pose la
+    /// colonne que pour les flux XBRL, DossierDca.Cloture) : elle est confrontee a l'exercice du dossier de cette date, sinon a la fin
+    /// d'exercice du JSON INPI. La date imprimee sur les pieces est l'affaire de la lecture IA (verification_date_piece, lot 3).
+    /// </summary>
+    private static Regle RegleDateCloture(DossierDca d)
+    {
+        var flux = d.Flux.DateCloture;
+        var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_DATE_CLOTURE"));
+        DateTime? inpi = d.Inpi.Lu ? d.Inpi.DateCloture ?? d.Inpi.DateFin : null;
+        var srcInpi = Source.DeChamp(d.ChampInpi($"annualAccount.content.comptesAnnuels.{(d.Inpi.DateCloture is not null ? "dateCloture" : "dateFinExerciceComptable")}"));
+        if (flux is { } f && inpi is { } i)
+            return f.Date == i.Date
+                ? Ok(new Preuve(Jour(f), srcFlux, Jour(i), srcInpi), $"même date de clôture dans le flux et le JSON INPI{ExerciceConnu(d, f)}")
+                : Non(new Preuve(Jour(f), srcFlux, Jour(i), srcInpi), "le flux et le JSON INPI ne déclarent pas la même date de clôture",
+                      $"La date de clôture déclarée ({Jour(f)}) n'est pas celle du dépôt INPI ({Jour(i)}).");
+        var (date, src) = d.Cloture();
+        if (date is not { } cloture) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
+        var seule = flux is null ? "seule déclarée : celle du JSON INPI (RIG v2 ne pose DMTDCA_DATE_CLOTURE que pour les flux XBRL)" : "seule déclarée : celle de la ligne du flux (pas de JSON INPI)";
+        if (d.Exercices.FirstOrDefault(e => e.DateCloture == cloture) is { } exercice)
+            return Ok(new Preuve(Jour(cloture), src, Jour(exercice.DateCloture), Source.DeChamp(d.ChampDossier($"v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice {exercice.Id})"))),
+                      $"date {seule} ; c'est celle d'un exercice du dossier");
+        if (d.Inpi.Lu && d.Inpi.DateCloture is { } c && d.Inpi.DateFin is { } fin)
+        {
+            var preuve = new Preuve(Jour(c), src, Jour(fin), Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.dateFinExerciceComptable")));
+            return c.Date == fin.Date
+                ? Ok(preuve, $"date {seule} ; exercice neuf pour le dossier : la clôture INPI est la fin d'exercice INPI")
+                : Non(preuve, "le JSON INPI déclare une clôture et une fin d'exercice différentes -- à revoir", null);
+        }
+        return NeSaitPas($"date {seule}, et aucun exercice du dossier n'est clos le {Jour(cloture)} : rien à lui comparer",
+                         new Preuve(Jour(cloture), src, "(aucune autre source)", Source.DeChamp(d.ChampDossier("v2.EXERCICE"))));
+    }
+
+    private static string ExerciceConnu(DossierDca d, DateTime cloture)
+        => d.Exercices.FirstOrDefault(e => e.DateCloture == cloture.Date) is { } e ? $" ; l'exercice {e.Id} du dossier a cette clôture" : "";
+
+    /// <summary>La cloture statutaire (Exercice.ErreurDateCloture, RigMetier Depot\Exercice.cs:481-509) : hors date, RIG v2 envoie une lettre
+    /// d'avertissement, il ne reclame pas -- Non conforme SANS motif de reclamation (synthese « A revoir »).</summary>
+    private static Regle RegleClotureStatutaire(DossierDca d)
+    {
+        if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de clôture statutaire à comparer");
+        if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
+        var statutaire = dossier.ClotureStatutaire;
+        var srcStat = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_CLOTURE_STATUTAIRE"));
+        var jjmm = cloture.ToString("ddMM", CultureInfo.InvariantCulture);
+        var preuve = new Preuve(cloture.ToString("dd/MM", CultureInfo.InvariantCulture), srcCloture,
+                                statutaire.Length == 4 ? $"{statutaire[..2]}/{statutaire[2..]}" : Texte(statutaire), srcStat);
+        if (statutaire.Length != 4) return SansObjet(preuve, "le dossier n'a pas de clôture statutaire inscrite (personne physique ou champ vide)");
+        if (!d.Exercices.Any(e => e.DateCloture < cloture.Date))
+            return SansObjet(preuve, "premier exercice connu du dossier : sa clôture peut différer de la date statutaire");
+        var finFevrier = (jjmm is "2802" or "2902") && (statutaire is "2802" or "2902");
+        return jjmm == statutaire || finFevrier
+            ? Ok(preuve, "l'exercice est clos à la date statutaire")
+            : Non(preuve, "exercice clos hors de la date statutaire : RIG v2 envoie une lettre d'avertissement (Exercice.ErreurDateCloture), il ne réclame pas", null);
+    }
+
+    /// <summary>La fin de la societe : son terme statutaire (INSPM_EXPIRATION_PM) ou sa radiation avant la cloture -- a revoir (prorogation,
+    /// liquidation), pas un motif de reclamation : RIG v2 en fait un avertissement (« dossier radié », EcrivainComptesAnnuels.cs controle 7).</summary>
+    private static Regle RegleFinSociete(DossierDca d)
+    {
+        if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de date de fin à comparer");
+        if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
+        if (dossier.DateRadiation is { } radiation && radiation < cloture)
+            return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(radiation)}", Source.DeChamp(d.ChampDossier("rec.DossierRcs.DateRadiation"))),
+                       $"le dossier est radié depuis le {Jour(radiation)}, avant la clôture de l'exercice", null);
+        if (!dossier.SansDuree && dossier.DateFinSociete is { } fin && fin < cloture)
+            return Non(new Preuve(Jour(cloture), srcCloture, $"clôture au plus tard le {Jour(fin)}", Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM"))),
+                       $"la société a pris fin à son terme statutaire le {Jour(fin)}, avant la clôture : vérifier une prorogation ou une liquidation", null);
+        var attendu = dossier.SansDuree || dossier.DateFinSociete is null ? "aucune date de fin inscrite" : $"fin de la société le {Jour(dossier.DateFinSociete)}";
+        return Ok(new Preuve(Jour(cloture), srcCloture, attendu, Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM / rec.DossierRcs.DateRadiation"))),
+                  dossier.DateRadiation is { } r ? $"radiée le {Jour(r)}, après la clôture : les derniers comptes restent à déposer" : "la société existe à la date de clôture");
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // EXERCICES
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>L'exercice commence le lendemain de la cloture de l'exercice precedent du dossier.</summary>
+    private static Regle RegleContinuite(DossierDca d)
+    {
+        if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
+        if (d.Dossier is null) return NeSaitPas("aucun dossier RCS rattaché : pas d'exercice précédent connu");
+        var precedent = d.Exercices.Where(e => e.DateCloture < cloture.Date).OrderBy(e => e.DateCloture).LastOrDefault();
+        DateTime? debut = null;
+        var src = Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.dateDebutExerciceComptable"));
+        if (d.Inpi.Lu && d.Inpi.DateDebut is { } dd) debut = dd;
+        else if (d.Flux.DureeMois is int mois and > 0)
+        {
+            debut = cloture.Date.AddDays(1).AddMonths(-mois);
+            src = Source.DeChamp($"{srcCloture.Champ} moins {d.ChampFlux("DMTDCA_EXERCICE_DUREE")} (début calculé)");
+        }
+        if (precedent is null)
+            return debut is null
+                ? NeSaitPas("premier exercice connu du dossier et aucune date de début déclarée")
+                : SansObjet(new Preuve(Jour(debut), src, "aucun exercice précédent", Source.DeChamp(d.ChampDossier("v2.EXERCICE"))),
+                            "premier exercice connu du dossier : pas de clôture précédente à prolonger");
+        var attendu = precedent.DateCloture!.Value.AddDays(1);
+        var srcAttendu = Source.DeChamp(d.ChampDossier($"v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice {precedent.Id}, clos le {Jour(precedent.DateCloture)}) + 1 jour"));
+        if (debut is null)
+            return NeSaitPas("ni le JSON INPI ni le flux ne donnent le début de l'exercice", new Preuve("(vide)", src, Jour(attendu), srcAttendu));
+        var preuve = new Preuve(Jour(debut), src, Jour(attendu), srcAttendu);
+        var sansDepot = precedent.Depose ? "" : $" (l'exercice précédent, clos le {Jour(precedent.DateCloture)}, n'est pas déposé)";
+        return debut.Value.Date == attendu
+            ? Ok(preuve, "l'exercice commence le lendemain de la clôture précédente" + sansDepot)
+            : Non(preuve, $"l'exercice commence le {Jour(debut)} au lieu du {Jour(attendu)}{sansDepot}",
+                  $"La date de début de l'exercice ({Jour(debut)}) ne suit pas la clôture de l'exercice précédent ({Jour(precedent.DateCloture)}).");
+    }
+
+    /// <summary>
+    /// Un exercice deja depose a la meme date de cloture, par un AUTRE depot (pas celui de ce flux) : refuse, sauf si le dernier depot etait
+    /// confidentiel et que le nouveau ne l'est pas, ou avait le resultat confidentiel et que le nouveau n'a ni bilan ni resultat confidentiel
+    /// (ETP_EXERCICES.cs:161-180, la regle du geste « Valider le dépôt », EcrivainComptesAnnuels.cs controle 4).
+    /// </summary>
+    private static Regle RegleDejaDepose(DossierDca d)
+    {
+        if (d.Cloture() is not ({ } cloture, var srcFlux)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
+        if (d.Dossier is null) return NeSaitPas("aucun dossier RCS rattaché : pas d'exercice à consulter");
+        var evenement = d.Flux.TypeCompte.Equals("DCACO", StringComparison.OrdinalIgnoreCase) ? "DCACO" : "DCA";
+        var depots = d.Exercices.Where(e => e.DateCloture == cloture.Date && e.AutreDepot is { } x && (x.Evenement.Length == 0 || x.Evenement == evenement))
+                                .Select(e => (Exercice: e, Depot: e.AutreDepot!)).OrderBy(x => x.Depot.Date).ToList();
+        if (depots.Count == 0)
+            return Ok(new Preuve($"aucun dépôt {evenement} de l'exercice clos le {Jour(cloture)}", Source.DeChamp(d.ChampDossier("v2.EXERCICE / v2.DEPOT_RCS")),
+                                 "exercice non déposé, ou déposé par ce flux", srcFlux), "aucun dépôt antérieur de cet exercice");
+        var (exercice, dernier) = depots[^1];
+        var (bilan, resultat) = Confidentialites(d);
+        var preuve = new Preuve($"dépôt {dernier.Numero} du {Jour(dernier.Date)}{(dernier.Confidentiel ? ", confidentiel" : dernier.ResultatConfidentiel ? ", résultat confidentiel" : "")}",
+                                Source.DeChamp(d.ChampDossier($"v2.DEPOT_RCS de l'exercice {exercice.Id}")), "aucun dépôt antérieur, ou levée de confidentialité", srcFlux);
+        if ((dernier.Confidentiel && !bilan) || (dernier.ResultatConfidentiel && !bilan && !resultat))
+            return Ok(preuve, $"le dépôt {dernier.Numero} était confidentiel, celui-ci ne l'est pas : il le remplace (ETP_EXERCICES.cs:161-180)");
+        return Non(preuve, $"les comptes de l'exercice clos le {Jour(cloture)} sont déjà déposés{(d.Inpi.DepotRectificatif == true ? " (l'INPI le déclare rectificatif)" : "")}",
+                   $"Les comptes de l'exercice clos le {Jour(cloture)} ont déjà été déposés (dépôt n° {dernier.Numero} du {Jour(dernier.Date)}).");
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // CONFIDENTIALITE
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Les confidentialites demandees : celles du JSON INPI s'il est lu, sinon celles de la ligne du flux (DematDCA, que RIG v2
+    /// recopie du JSON, FluxGeneriqueDca.cs:707-718).</summary>
+    private static (bool Bilan, bool Resultat) Confidentialites(DossierDca d)
+        => d.Inpi.Lu && d.Inpi.NiveauConfidentialite is { } n
+            ? (n == 1, n is 2 or 4)
+            : (d.Flux.Confidentialite, d.Flux.ResultatConfidentiel);
+
+    /// <summary>Le niveau demande (0 a 4, IADca.eNiveauConfidentialite) et d'ou il vient.</summary>
+    internal static (int Niveau, Source Source) NiveauDemande(DossierDca d)
+    {
+        if (d.Inpi.Lu && d.Inpi.NiveauConfidentialite is { } n)
+            return (n, Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.niveauConfidentialite")));
+        var niveau = d.Flux.Confidentialite ? 1 : d.Flux.PresentationSimplifiee ? 3 : d.Flux.ResultatConfidentiel ? 2 : 0;
+        return (niveau, Source.DeChamp(d.ChampFlux("DMTDCA_CONFIDENTIALITE / DMTDCA_RESULTAT_CONFI / DMTDCA_PRESENTATION_SIMPLIFIEE")));
+    }
+
+    internal static string LibelleNiveau(int n) => n switch
+    {
+        0 => "non confidentiel", 1 => "comptes confidentiels (micro-entreprise)", 2 => "compte de résultat confidentiel (petite entreprise)",
+        3 => "présentation simplifiée (moyenne entreprise)", 4 => "résultat et rapport du commissaire confidentiels", _ => $"niveau {n} inconnu",
+    };
+
+    /// <summary>Ce que la ligne du flux declare contre le JSON INPI : RIG v2 recopie compteBilan.confidentiel, compteResultat.confidentiel et
+    /// depotSimplifie (FluxGeneriqueDca.cs:707-718), et le niveau doit dire la meme chose (FluxGeneriqueDca.cs:1368-1460).</summary>
+    private static Regle RegleNiveau(DossierDca d)
+    {
+        var f = d.Flux;
+        string Flux(bool b, bool r, bool s) => $"bilan confidentiel {(b ? "oui" : "non")}, résultat confidentiel {(r ? "oui" : "non")}, présentation simplifiée {(s ? "oui" : "non")}";
+        var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_CONFIDENTIALITE / DMTDCA_RESULTAT_CONFI / DMTDCA_PRESENTATION_SIMPLIFIEE"));
+        var trouve = Flux(f.Confidentialite, f.ResultatConfidentiel, f.PresentationSimplifiee);
+        if (!d.Inpi.Lu || d.Inpi.NiveauConfidentialite is not { } n)
+            return SansObjet(new Preuve(trouve, srcFlux, "pas de JSON INPI à comparer", Source.DeChamp(d.ChampFlux("DMTDCA_XMLT"))),
+                             $"flux sans niveau INPI ({d.Inpi.Raison ?? "niveauConfidentialite absent"}) : les confidentialités sont celles de la ligne du flux");
+        var (b, r, s) = (d.Inpi.BilanConfidentiel ?? n == 1, d.Inpi.ResultatConfidentiel ?? n is 2 or 4, d.Inpi.DepotSimplifie ?? n == 3);
+        var preuve = new Preuve(trouve, srcFlux, $"niveau {n} « {LibelleNiveau(n)} » : {Flux(b, r, s)}",
+                                Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.niveauConfidentialite, compteBilan, compteResultat, depotSimplifie")));
+        var ecarts = new List<string>();
+        if (f.Confidentialite != b) ecarts.Add("bilan confidentiel");
+        if (f.ResultatConfidentiel != r) ecarts.Add("résultat confidentiel");
+        if (f.PresentationSimplifiee != s) ecarts.Add("présentation simplifiée");
+        if (n is < 0 or > 4) return NeSaitPas($"niveau de confidentialité INPI {n} inconnu (0 à 4)", preuve);
+        var incoherent = (n == 1 && !b) || (n is 2 or 4 && !r) || (n == 3 && !s) || (n == 0 && (b || r || s));
+        if (incoherent) ecarts.Add($"le niveau {n} ne correspond pas aux cases du JSON INPI");
+        return ecarts.Count == 0
+            ? Ok(preuve, "le flux déclare les confidentialités du JSON INPI")
+            : Non(preuve, $"écart entre la ligne du flux et le JSON INPI : {string.Join(", ", ecarts)} -- à revoir, RIG v2 coche d'office celles du flux (PROC_DCA.cs:1722-1730)", null);
+    }
+
+    /// <summary>
+    /// La confidentialite n'est pas ouverte a une societe dont l'activite consiste a gerer des titres de participations et de valeurs
+    /// mobilieres (C. com. L.232-25 ; question ecrite AN n° 14, XVe legislature ; regle de RIG v2 : « Société non holding OU holding sans
+    /// confidentialité micro/petite/moyenne demandée », OPE_CONFIDENTIALITE.cs:84). Holding : le code NAF 64.20Z (« Activités des sociétés
+    /// holding ») ou le mot « holding » dans l'activite. Une activite qui parle seulement de participations ou de valeurs mobilieres est
+    /// un SIGNAL, pas une preuve (clause type « prise de participation » d'une societe commerciale) : « Je ne sais pas ».
+    /// </summary>
+    private static Regle RegleHolding(DossierDca d)
+    {
+        var (niveau, srcNiveau) = NiveauDemande(d);
+        if (niveau == 0)
+            return SansObjet(new Preuve($"niveau 0 « {LibelleNiveau(0)} »", srcNiveau, "une confidentialité demandée", srcNiveau),
+                             "aucune confidentialité demandée : le contrôle holding ne s'applique pas");
+        if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : activité inconnue");
+        if (dossier.Activite.Length == 0 && dossier.CodeNaf.Length == 0)
+            return NeSaitPas("le dossier n'a ni activité déclarée ni code NAF : impossible de qualifier une holding");
+        var naf = Regex.Replace(dossier.CodeNaf, "[^0-9A-Za-z]", "").ToUpperInvariant();
+        var activite = SansAccents(dossier.Activite).ToLowerInvariant();
+        var trouve = $"activité « {Texte(dossier.Activite)} », NAF {Texte(dossier.CodeNaf)}";
+        var src = Source.DeChamp(d.ChampDossier("v2.ACTIVITE.ACTVT_ACTIVITE_DECLAREE / ACTVT_CODE_NAF"));
+        var preuve = new Preuve(trouve, src, $"société non holding ({LibelleNiveau(niveau)} demandé)", srcNiveau);
+        if (naf == "6420Z" || HoldingMot().IsMatch(activite))
+            return Non(preuve, "holding (NAF 64.20Z ou activité « holding ») et confidentialité demandée",
+                       "La confidentialité des comptes n'est pas ouverte à une société dont l'activité consiste à gérer des titres de participations (article L.232-25 du code de commerce).");
+        if (HoldingSignal().IsMatch(activite))
+            return NeSaitPas("l'activité mentionne des participations ou des valeurs mobilières : holding à vérifier (activité principale ?)", preuve);
+        return Ok(preuve, "l'activité n'est pas la gestion de titres de participations");
+    }
+
+    [GeneratedRegex(@"\bholdings?\b")]
+    private static partial Regex HoldingMot();
+
+    [GeneratedRegex(@"participations?\b.*\b(titres|societes|filiales)|(gestion|detention|acquisition|prises?) de (titres|participations?|valeurs mobilieres)|valeurs mobilieres")]
+    private static partial Regex HoldingSignal();
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // PIECES
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Les pieces lues, ou la raison de leur absence.</summary>
+    private sealed record Pieces(PiecesDuFlux? Lues, string RaisonNonLues)
+    {
+        public bool Disponibles => Lues is { Introuvables: null };
+        public string Raison => Lues?.Introuvables is { } r ? $"pièces introuvables ({Lues.Emplacement}) : {r}" : RaisonNonLues;
+        public IEnumerable<(PieceFlux Piece, Reperage Reperage)> Reperages(NaturePiece n)
+            => Lues?.Pieces.SelectMany(p => p.Reperages.Where(r => r.Nature == n).Select(r => (p, r))) ?? [];
+        public List<string> Illisibles() => Lues?.Pieces.SelectMany(p => p.PagesIllisibles()).ToList() ?? [];
+        public Source Dossier => Source.DeChamp($"dossier des pièces du flux : {Lues?.Emplacement}");
+    }
+
+    /// <summary>Pourquoi une piece est attendue : (attendue, ce qui le dit, sa source).</summary>
+    private sealed record Attente(bool Attendue, string Pourquoi, Source Source);
+
+    private static Attente Toujours(DossierDca d)
+        => new(true, "pièce exigée de tout dépôt des comptes annuels",
+               Source.DeChamp("code de commerce, articles L.232-21 à L.232-23 (pièces du dépôt des comptes)"));
+
+    private static Attente AttenduAnnexes(DossierDca d)
+    {
+        if (d.Flux.DispenseAnnexes) return new(false, "dispense d'annexe déclarée (micro-entreprise, C. com. L.123-16-1)", Source.DeChamp(d.ChampFlux("DMTDCA_DISPENSE_ANNEXE")));
+        if (d.Inpi.Lu && d.Inpi.DispenseAnnexes == true)
+            return new(false, "dispense d'annexe déclarée (micro-entreprise, C. com. L.123-16-1)", Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.dispenseDepotAnnexes")));
+        return new(true, "annexe exigée : aucune dispense déclarée", Source.DeChamp(d.ChampFlux("DMTDCA_DISPENSE_ANNEXE")));
+    }
+
+    private static Attente AttenduDeclaration(DossierDca d)
+    {
+        var (n, src) = NiveauDemande(d);
+        return new(n > 0, n > 0 ? $"confidentialité demandée : {LibelleNiveau(n)}" : "aucune confidentialité demandée", src);
+    }
+
+    private static Attente AttenduBilanSimplifie(DossierDca d)
+    {
+        var (n, src) = NiveauDemande(d);
+        return new(n == 3, n == 3 ? "présentation simplifiée demandée : le bilan simplifié est la pièce publiée" : $"pas de présentation simplifiée ({LibelleNiveau(n)})", src);
+    }
+
+    private static Attente AttenduRapportCac(DossierDca d)
+    {
+        if (d.Inpi.Lu && d.Inpi.InterventionCac is { } cac)
+            return new(cac, cac ? "commissaire aux comptes déclaré" : "aucun commissaire aux comptes déclaré",
+                       Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.interventionCAC")));
+        if (d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "DMTDCA_NOM_FICHIER_RAPPORT_CAC") is { } fichier)
+            return new(true, $"le flux déclare le rapport du commissaire « {fichier.Nom} »", Source.DeChamp(d.ChampFlux(fichier.Colonne)));
+        var (n, src) = NiveauDemande(d);
+        return n == 4 ? new(true, "rapport du commissaire confidentiel demandé (niveau 4)", src)
+                      : new(false, "aucun commissaire aux comptes déclaré", Source.DeChamp(d.ChampFlux("DMTDCA_NOM_FICHIER_RAPPORT_CAC")));
+    }
+
+    /// <summary>La presence d'une piece attendue, d'apres le classement (Reperage). Absente : Non conforme, sauf si une page illisible
+    /// pourrait la porter (« Je ne sais pas : pièce illisible »).</summary>
+    private static Regle Presence(DossierDca d, Pieces p, NaturePiece nature, string libelle, Attente attente)
+    {
+        if (!attente.Attendue)
+            return SansObjet(new Preuve(attente.Pourquoi, attente.Source, $"{libelle} non exigé(e)", attente.Source), attente.Pourquoi);
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        if (p.Reperages(nature).FirstOrDefault() is ({ } piece, { } rep))
+            return Ok(new Preuve("présente", Source.DePiece(piece.Fichier, rep.Page, rep.Phrase), "présente", attente.Source),
+                      $"{libelle} : pièce « {piece.Fichier} », page {rep.Page}");
+        var illisibles = p.Illisibles();
+        if (illisibles.Count > 0) return NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)}) : {libelle} y est peut-être");
+        var liste = p.Lues!.Pieces.Count == 0 ? "aucune pièce" : string.Join(", ", p.Lues.Pieces.Select(x => $"« {x.Fichier} »"));
+        return Non(new Preuve($"absente ({liste})", p.Dossier, "présente", attente.Source), $"{libelle} n'est reconnu(e) dans aucune pièce du flux",
+                   $"Pièce manquante : {libelle} ({attente.Pourquoi}).");
+    }
+
+    /// <summary>Chaque fichier que la ligne du flux declare (DMTDCA_NOM_FICHIER*) est dans le dossier des pieces. Absent : un defaut de
+    /// transmission a revoir, pas un motif de reclamation au deposant.</summary>
+    private static Regle RegleFichiers(DossierDca d, Pieces p)
+    {
+        var src = Source.DeChamp(d.ChampFlux("DMTDCA_NOM_FICHIER*"));
+        if (d.Flux.Fichiers.Count == 0) return SansObjet(new Preuve("aucun fichier déclaré", src, "les fichiers déclarés", src), "la ligne du flux ne déclare aucun fichier");
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        var presents = p.Lues!.Pieces.Select(x => Path.GetFileName(x.Fichier)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var manquants = d.Flux.Fichiers.Where(f => !presents.Contains(Path.GetFileName(f.Nom))).ToList();
+        var preuve = new Preuve(presents.Count == 0 ? "aucune pièce" : string.Join(", ", presents.Order(StringComparer.OrdinalIgnoreCase)), p.Dossier,
+                                string.Join(", ", d.Flux.Fichiers.Select(f => f.Nom)), src);
+        return manquants.Count == 0
+            ? Ok(preuve, $"les {d.Flux.Fichiers.Count} fichier(s) déclaré(s) sont dans le dossier des pièces")
+            : Non(preuve, $"absent(s) du dossier des pièces : {string.Join(", ", manquants.Select(m => $"{m.Nom} ({m.Colonne})"))}", null);
+    }
+
+    private static Regle ReglePagesLisibles(Pieces p)
+    {
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        var pages = p.Lues!.Pieces.Sum(x => x.Pages.Count);
+        var illisibles = p.Illisibles();
+        if (illisibles.Count > 0) return NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)})");
+        return Ok(new Preuve($"{p.Lues.Pieces.Count} pièce(s), {pages} page(s), toutes avec leur texte", p.Dossier, "chaque page lisible", p.Dossier),
+                  "toutes les pages ont un texte");
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // REGLES DE CODE SUR VALEURS LUES
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed record Valeurs(IReadOnlyDictionary<string, ValeurLue> Lues, IReadOnlyDictionary<string, string> Manquantes)
+    {
+        public (decimal Montant, ValeurLue Lue)? Montant(string id)
+            => Lues.TryGetValue(id, out var v) && LireMontant(v.Valeur) is { } m ? (m, v) : null;
+        public string Pourquoi(string id)
+            => Lues.TryGetValue(id, out var v) ? $"« {v.Valeur} » n'est pas un montant" : Manquantes.GetValueOrDefault(id, "valeur non lue");
+    }
+
+    /// <summary>Les seuils de taille (C. com. L.123-16 et D.123-200) : total du bilan, chiffre d'affaires net, salaries. Releves par le
+    /// decret n° 2024-152 du 28/02/2024 pour les exercices ouverts a compter du 01/01/2024 (micro 450 k€ / 900 k€ / 10 ; petite 7,5 M€ /
+    /// 15 M€ / 50 ; moyenne 25 M€ / 50 M€ / 250), avant : 350 k€ / 700 k€, 6 M€ / 12 M€, 20 M€ / 40 M€.</summary>
+    internal static (decimal Bilan, decimal Ca, int Salaries, string Categorie, string Texte) Seuils(int niveau, DateTime debutExercice)
+    {
+        var neufs = debutExercice >= new DateTime(2024, 1, 1);
+        var categorie = niveau == 1 ? "micro-entreprise" : niveau == 3 ? "moyenne entreprise" : "petite entreprise";
+        var (b, c, s) = (niveau, neufs) switch
+        {
+            (1, true) => (450_000m, 900_000m, 10), (1, false) => (350_000m, 700_000m, 10),
+            (3, true) => (25_000_000m, 50_000_000m, 250), (3, false) => (20_000_000m, 40_000_000m, 250),
+            (_, true) => (7_500_000m, 15_000_000m, 50), (_, false) => (6_000_000m, 12_000_000m, 50),
+        };
+        return (b, c, s, categorie, $"{categorie} : pas plus d'un seuil dépassé sur trois ({Euros(b)} de bilan, {Euros(c)} de chiffre d'affaires, {s} salariés ; "
+                         + (neufs ? "décret 2024-152, exercices ouverts depuis le 01/01/2024" : "seuils d'avant le décret 2024-152") + ")");
+    }
+
+    /// <summary>La confidentialite ou la presentation simplifiee demandee contre la taille : la categorie (C. com. L.232-25) exige de ne
+    /// pas depasser deux des trois seuils. Deux seuils connus depasses : Non conforme ; deux connus respectes : Conforme ; sinon on ne sait
+    /// pas. Un depassement ne compte que sur deux exercices consecutifs (L.123-16) : la raison le rappelle au greffier.</summary>
+    private static Regle RegleTaille(DossierDca d, Valeurs v)
+    {
+        var (niveau, srcNiveau) = NiveauDemande(d);
+        if (niveau == 0)
+            return SansObjet(new Preuve($"niveau 0 « {LibelleNiveau(0)} »", srcNiveau, "une confidentialité ou une présentation simplifiée demandée", srcNiveau),
+                             "ni confidentialité ni présentation simplifiée demandée : la taille n'a pas à être vérifiée");
+        var debut = d.Inpi.DateDebut ?? d.Cloture().Date?.AddDays(1).AddYears(-1) ?? DateTime.Today;
+        var seuils = Seuils(niveau, debut);
+        var criteres = new List<(string Nom, bool? Depasse, string Valeur, Source? Source)>();
+        if (v.Montant(ValeurTotalBilan) is { } bilan) criteres.Add(("bilan", bilan.Montant > seuils.Bilan, $"total du bilan {Euros(bilan.Montant)}", bilan.Lue.Source));
+        else criteres.Add(("bilan", null, $"total du bilan : {v.Pourquoi(ValeurTotalBilan)}", null));
+        if (v.Montant(ValeurChiffreAffaires) is { } ca) criteres.Add(("ca", ca.Montant > seuils.Ca, $"chiffre d'affaires {Euros(ca.Montant)}", ca.Lue.Source));
+        else criteres.Add(("ca", null, $"chiffre d'affaires : {v.Pourquoi(ValeurChiffreAffaires)}", null));
+        if (d.Inpi.Lu && d.Inpi.NbSalaries is { } sal)
+            criteres.Add(("salaries", sal > seuils.Salaries, $"{sal} salarié(s)", Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.nbSalarie"))));
+        else criteres.Add(("salaries", null, "salariés : non déclarés dans le JSON INPI", null));
+        var trouve = string.Join(" ; ", criteres.Select(c => c.Valeur));
+        var src = criteres.FirstOrDefault(c => c.Source is not null).Source;
+        var depasses = criteres.Count(c => c.Depasse == true);
+        var respectes = criteres.Count(c => c.Depasse == false);
+        if (src is null) return NeSaitPas($"aucun critère de taille connu : {trouve}");
+        var preuve = new Preuve(trouve, src, seuils.Texte, srcNiveau);
+        if (depasses >= 2)
+            return Non(preuve, $"{depasses} seuils sur 3 dépassés pour « {LibelleNiveau(niveau)} » -- le changement de catégorie ne vaut qu'après deux exercices consécutifs (C. com. L.123-16) : vérifier l'exercice précédent",
+                       $"La taille de l'entreprise ({trouve}) dépasse les seuils de la catégorie « {seuils.Categorie} » : la demande « {LibelleNiveau(niveau)} » ne lui est pas ouverte (article L.232-25 du code de commerce).");
+        if (respectes >= 2) return Ok(preuve, $"{respectes} seuils sur 3 respectés pour « {LibelleNiveau(niveau)} »");
+        return NeSaitPas($"trop peu de critères connus pour trancher ({trouve})", preuve);
+    }
+
+    /// <summary>Le capital social du passif du bilan contre celui du registre (v2.CAPITAL) ; un capital variable peut differer.</summary>
+    private static Regle RegleCapital(DossierDca d, Valeurs v)
+    {
+        if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de capital inscrit");
+        var srcBase = Source.DeChamp(d.ChampDossier("v2.CAPITAL.CPTL_MONTANT"));
+        if (dossier.Capital is not { } inscrit) return NeSaitPas("aucun capital inscrit au registre (personne physique ou capital absent)");
+        if (v.Montant(ValeurCapital) is not { } lu) return NeSaitPas($"capital au bilan : {v.Pourquoi(ValeurCapital)}");
+        var bilan = lu.Montant;
+        var preuve = new Preuve(Euros(bilan), lu.Lue.Source, Euros(inscrit), srcBase);
+        if (dossier.CapitalVariable) return SansObjet(preuve, "capital variable : le montant du bilan peut différer du capital inscrit");
+        return Math.Abs(bilan - inscrit) <= 1m
+            ? Ok(preuve, "le capital du bilan est celui du registre")
+            : Non(preuve, "le capital du bilan n'est pas celui du registre : une modification du capital n'a peut-être pas été inscrite -- à revoir", null);
+    }
+
+    /// <summary>Le resultat de l'exercice au bilan contre celui que la resolution d'affectation approuvee affecte (valeur_bilan_vs_pvag).</summary>
+    private static Regle RegleResultat(Valeurs v)
+    {
+        if (v.Montant(ValeurResultatBilan) is not { } lb) return NeSaitPas($"résultat au bilan : {v.Pourquoi(ValeurResultatBilan)}");
+        if (v.Montant(ValeurResultatAffectation) is not { } la) return NeSaitPas($"résultat affecté : {v.Pourquoi(ValeurResultatAffectation)}");
+        var (bilan, affecte) = (lb.Montant, la.Montant);
+        var preuve = new Preuve(Euros(affecte), la.Lue.Source, Euros(bilan), lb.Lue.Source);
+        return Math.Abs(bilan - affecte) <= 1m
+            ? Ok(preuve, "l'assemblée affecte le résultat inscrit au bilan")
+            : Non(preuve, "le résultat affecté n'est pas celui du bilan",
+                  $"Le résultat affecté par l'assemblée ({Euros(affecte)}) n'est pas le résultat de l'exercice inscrit au bilan ({Euros(bilan)}).");
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // OUTILS
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    private static string Chiffres(string? s) => new((s ?? "").Where(char.IsAsciiDigit).ToArray());
+
+    internal static string SansAccents(string s)
+    {
+        var d = s.Normalize(NormalizationForm.FormD);
+        return new string(d.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).Normalize(NormalizationForm.FormC);
+    }
+
+    private static readonly HashSet<string> Formes =
+        ["SA", "SAS", "SASU", "SARL", "EURL", "SNC", "SCS", "SCA", "SCI", "SCP", "SELARL", "SELAS", "SELAFA", "SELCA", "SCM", "SCEA", "GAEC", "EARL", "GIE", "SC"];
+
+    /// <summary>Une denomination comparable : sans accents, en majuscules, sans ponctuation, sans les formes juridiques (SAS, SARL...).</summary>
+    internal static string NomCompare(string s)
+    {
+        var mots = Regex.Replace(SansAccents(s).ToUpperInvariant().Replace("&", " ET "), "[^A-Z0-9]+", " ")
+                        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => !Formes.Contains(m));
+        return string.Join(' ', mots);
+    }
+
+    /// <summary>Un montant cite : « 1 234 567,89 », « 1.234.567,89 », « 1234567.89 », « -12 345 », « (12 345) », « 12 345 € ».</summary>
+    public static decimal? LireMontant(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        var t = s.Trim().Replace("€", "").Replace("EUR", "", StringComparison.OrdinalIgnoreCase).Replace('\u00a0', ' ').Replace('\u202f', ' ').Trim();
+        // Le signe n'est lu qu'en tete (ou entre parentheses) : « 12-34 » n'est pas un montant.
+        var negatif = false;
+        if (t.StartsWith('-')) { negatif = true; t = t[1..]; }
+        else if (t.StartsWith('(') && t.EndsWith(')')) { negatif = true; t = t[1..^1]; }
+        else if (t.StartsWith('+')) t = t[1..];
+        t = Regex.Replace(t, @"\s", "");
+        if (t.Length == 0 || !Regex.IsMatch(t, @"^[0-9.,]+$")) return null;
+        var virgule = t.LastIndexOf(',');
+        var point = t.LastIndexOf('.');
+        // Le separateur decimal est le dernier des deux s'il est suivi d'au plus deux chiffres ; l'autre groupe les milliers.
+        var dec = Math.Max(virgule, point);
+        string entier, fraction = "";
+        if (dec >= 0 && t.Length - dec - 1 is 1 or 2) { entier = t[..dec]; fraction = t[(dec + 1)..]; }
+        else entier = t;
+        entier = entier.Replace(",", "").Replace(".", "");
+        if (!decimal.TryParse(fraction.Length > 0 ? $"{entier}.{fraction}" : entier, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var m)) return null;
+        return negatif ? -m : m;
+    }
+}
