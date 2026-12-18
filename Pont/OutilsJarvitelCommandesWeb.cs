@@ -37,10 +37,10 @@ public sealed record TuileCommandesWebJarvitel(string Tuile, int Nombre);
 /// <summary>Ce que rend « commandes-web-du-jour ».</summary>
 /// <param name="Jour">Le jour vise, jj/mm/aaaa.</param>
 /// <param name="ATraiter">Les commandes a traiter recues jusqu'a ce jour inclus (le stock).</param>
-/// <param name="DuJour">Celles recues ce jour-la.</param>
+/// <param name="RecuesCeJour">Celles recues ce jour-la : une PARTIE des commandes du jour, pas « les commandes du jour » (voir <see cref="ParametresDuJour"/>).</param>
 /// <param name="PlusAnciennes">Celles recues avant.</param>
 /// <param name="Commandes">Les commandes listees, la plus ancienne d'abord (au plus les 500 de l'ecran).</param>
-public sealed record CommandesWebDuJour(string Jour, int ATraiter, int DuJour, int PlusAnciennes, CommandeWebJarvitel[] Commandes,
+public sealed record CommandesWebDuJour(string Jour, int ATraiter, int RecuesCeJour, int PlusAnciennes, CommandeWebJarvitel[] Commandes,
                                        TuileCommandesWebJarvitel[] AutresTuiles, string Resume);
 
 /// <summary>Un dossier RCS ou un non-inscrit qu'on peut rattacher a une commande.</summary>
@@ -86,8 +86,9 @@ public sealed record RattachementJarvitel(
 
 public sealed record ParametresDuJour(
     [Description("le jour, AAAA-MM-JJ ; absent = aujourd'hui")] DateOnly? Date = null,
-    [Description("vrai = seulement les commandes reçues ce jour-là ; faux (défaut) = tout le stock à traiter reçu jusqu'à ce jour inclus")]
-    bool SeulementDuJour = false);
+    [Description("faux (défaut) = les commandes du jour, c'est-à-dire tout le stock à traiter reçu jusqu'à ce jour inclus ; vrai = seulement "
+                 + "celles reçues ce jour-là, quand l'agent le dit (« reçues aujourd'hui »)")]
+    bool SeulementRecuesCeJour = false);
 
 public sealed record ParametresExaminer(
     [Description("l'identifiant de la commande (« id » rendu par commandes-web-du-jour)")] int Commande,
@@ -99,7 +100,9 @@ public sealed record ParametresExaminer(
 public sealed record ParametresTraiter(
     [Description("les identifiants des commandes (« id » de commandes-web-du-jour) ; absent = toutes les commandes à traiter reçues jusqu'à aujourd'hui, comme l'automate")]
     int[]? Commandes = null,
-    [Description("sans « commandes » : vrai = seulement celles reçues aujourd'hui")] bool SeulementDuJour = false,
+    [Description("sans « commandes » : faux (défaut) = les commandes du jour, tout le stock à traiter reçu jusqu'à aujourd'hui (ce que « traite "
+                 + "les commandes web du jour » demande) ; vrai = seulement celles reçues aujourd'hui, quand l'agent le dit (« reçues aujourd'hui »)")]
+    bool SeulementRecuesAujourdhui = false,
     [Description("les dossiers choisis, à la place du rapprochement direct : [{\"commande\": 123, \"dossier\": \"D456\"}] ; une commande nommée ici est préparée même absente de « commandes »")]
     RattachementJarvitel[]? Rattachements = null);
 
@@ -132,8 +135,8 @@ public static class OutilsJarvitelCommandesWeb
 
     // ------------------------------------------------------------------------------------------------------------- les outils
 
-    [OutilJarvitel("commandes-web-du-jour", Description = "Les commandes web à traiter du greffe : celles reçues jusqu'à aujourd'hui (ou un autre jour), "
-        + "combien du jour et combien plus anciennes, avec référence, origine, famille, dénomination, SIREN et rapprochement ; et les comptes des autres tuiles.")]
+    [OutilJarvitel("commandes-web-du-jour", Description = "Les commandes web du jour du greffe : tout le stock à traiter reçu jusqu'à aujourd'hui inclus "
+        + "(ou un autre jour), dont combien reçues ce jour-là et combien plus anciennes, avec référence, origine, famille, dénomination, SIREN et rapprochement ; et les comptes des autres tuiles.")]
     public static Task<CommandesWebDuJour> DuJour(ParametresDuJour parametres)
     {
         var (serveur, greffe) = Branche();
@@ -182,7 +185,7 @@ public static class OutilsJarvitelCommandesWeb
         var duJour = await TableauAsync(serveur, greffe, new RechercheCommandesWeb(TableauxCommandesWeb.ATraiter, Du: jour, Au: jour));
         int AValider(CommandesWebLues lu) => (lu.Comptes ?? []).Where(c => c.Tableau == TableauxCommandesWeb.ATraiter && c.Etat == "A").Sum(c => c.Nombre);
         var (aTraiter, duJourCompte) = (AValider(stock), AValider(duJour));
-        var lues = p.SeulementDuJour ? duJour : stock;
+        var lues = p.SeulementRecuesCeJour ? duJour : stock;
         var commandes = lues.Lignes.Where(c => c.Etat == "A").Select(c => Decrire(c, lues.Passages)).ToArray();
         var tuiles = (stock.Comptes ?? []).Where(c => c.Tableau != TableauxCommandesWeb.ATraiter)
             .GroupBy(c => c.Tableau).Select(g => new TuileCommandesWebJarvitel(Tuile(g.Key), g.Sum(c => c.Nombre)))
@@ -193,8 +196,10 @@ public static class OutilsJarvitelCommandesWeb
         tuiles = [.. tuiles.OrderBy(t => ordre.IndexOf(t.Tuile))];
 
         var date = jour.ToString("dd/MM/yyyy", Francais);
-        var attendues = p.SeulementDuJour ? duJourCompte : aTraiter;
-        var resume = $"{aTraiter} commande(s) web à traiter reçue(s) jusqu'au {date} : {duJourCompte} du jour, {aTraiter - duJourCompte} plus ancienne(s)."
+        var attendues = p.SeulementRecuesCeJour ? duJourCompte : aTraiter;
+        // Jamais « N du jour » pour les seules reçues ce jour-là : Jarvitel y lisait « les commandes du jour » de l'agent (voir ResteDuStockAsync).
+        var resume = $"Les commandes web du jour : {aTraiter} à traiter reçue(s) jusqu'au {date} inclus, dont {duJourCompte} reçue(s) ce jour-là et "
+                     + $"{aTraiter - duJourCompte} plus ancienne(s)."
                      + (commandes.Length < attendues ? $" Listées : les {commandes.Length} plus anciennes sur {attendues}." : "")
                      + " Autres tuiles : " + string.Join(", ", tuiles.Select(t => $"{t.Tuile} {t.Nombre}")) + ".";
         return new CommandesWebDuJour(date, aTraiter, duJourCompte, aTraiter - duJourCompte, commandes, [.. tuiles], resume);
@@ -229,7 +234,7 @@ public static class OutilsJarvitelCommandesWeb
         var aujourdhui = DateTime.Today;
         var lu = await TableauAsync(serveur, greffe, p.Commandes is { Length: > 0 }
             ? new RechercheCommandesWeb(TableauxCommandesWeb.ATraiter)
-            : new RechercheCommandesWeb(TableauxCommandesWeb.ATraiter, Du: p.SeulementDuJour ? aujourdhui : null, Au: aujourdhui));
+            : new RechercheCommandesWeb(TableauxCommandesWeb.ATraiter, Du: p.SeulementRecuesAujourdhui ? aujourdhui : null, Au: aujourdhui));
         int[] ids = p.Commandes is { Length: > 0 } nommees ? nommees : [.. lu.Lignes.Where(c => c.Etat == "A").Select(c => c.Id)];
         ids = [.. ids.Concat(rattachements.Select(r => r.Commande)).Distinct()];
         if (ids.Length == 0) return new PlanEcriture("Aucune commande web à traiter : rien n'est écrit.", []);
@@ -246,15 +251,39 @@ public static class OutilsJarvitelCommandesWeb
             + $"{Envoi(c, lues.GetValueOrDefault(c.Commande)?.Email ?? "")}.").ToArray();
         var lignesAVoir = aVoir.Select(c => $"À voir {Qui(c)} : {c.Manque}").ToArray();
         var agent = SessionAgent.NomAgent ?? "l'agent connecté";
+        var reste = await ResteDuStockAsync(serveur, greffe, ids, lues);
         if (aValider.Length == 0)
-            return new PlanEcriture($"Rien à valider : {aVoir.Length} commande(s) à voir, rien n'est écrit.\n" + string.Join("\n", lignesAVoir), []);
+            return new PlanEcriture($"Rien à valider : {aVoir.Length} commande(s) à voir, rien n'est écrit.{reste}\n" + string.Join("\n", lignesAVoir), []);
 
         var resume = $"Valider {aValider.Length} commande(s) web au nom de {agent}"
-                     + (aVoir.Length > 0 ? $" ; {aVoir.Length} à voir, rien n'y est écrit." : ".");
+                     + (aVoir.Length > 0 ? $" ; {aVoir.Length} à voir, rien n'y est écrit." : ".") + reste;
         var donnees = new TraitementPrepare(serveur, greffe,
             [.. aValider.Select(c => new CommandeAValider(c.Commande, lues.GetValueOrDefault(c.Commande)?.Reference ?? c.Reference,
                                                           c.Dossier!.Gestion, c.Valeurs!))]);
         return new PlanEcriture(resume, [.. lignesValider, .. lignesAVoir], donnees);
+    }
+
+    /// <summary>
+    /// Ce qui reste du stock à traiter HORS de la demande (« Hors de cette demande, 149 autre(s) commande(s) du jour restent à traiter :
+    /// 0 reçue(s) aujourd'hui, 149 plus ancienne(s). ») ; vide quand la demande le couvre.
+    /// fix-ok: parcours du lot 4 (18/12/2026) : à « traite les commandes web du jour », Jarvitel n'a préparé, six fois sur six (conv-2822 à
+    /// conv-2828), que les commandes reçues le jour même (« seulementDuJour » ou leurs id), et sa réponse taisait les 149 plus anciennes du
+    /// stock (décision du plan : « du jour » = le stock, la réponse dit combien reçues aujourd'hui et combien plus anciennes). La sortie des
+    /// outils appelait « du jour » ces seules reçues ce jour-là (« 4 du jour, 149 plus ancienne(s) », champ « duJour », paramètre
+    /// « seulementDuJour ») : le même mot que l'agent pour le stock. Ce vocabulaire est donc « reçues ce jour-là » partout (avec le sens de
+    /// greffe de ChatJarvitel.SensDeGreffe, trois parcours sur trois lisent ensuite le stock : conv-2830 à conv-2832), et la carte dit
+    /// d'elle-même ce qui reste : le résultat, refusé ou exécuté, le porte à Autowin (retirée, CommandesWebCheck section 12 rougit).
+    /// </summary>
+    private static async Task<string> ResteDuStockAsync(ClientServeur serveur, string greffe, int[] ids, Dictionary<int, CommandeWebLue> lues)
+    {
+        var stock = await DuJourAsync(serveur, greffe, new ParametresDuJour());
+        var aujourdhui = DateTime.Today;
+        var prises = ids.Select(id => lues.GetValueOrDefault(id)).Where(c => c is { Etat: "A" } && c.DateCommande?.Date <= aujourdhui).ToArray();
+        var recues = Math.Max(0, stock.RecuesCeJour - prises.Count(c => c!.DateCommande!.Value.Date == aujourdhui));
+        var anciennes = Math.Max(0, stock.PlusAnciennes - prises.Count(c => c!.DateCommande!.Value.Date < aujourdhui));
+        return recues + anciennes == 0 ? ""
+            : $" Hors de cette demande, {recues + anciennes} autre(s) commande(s) du jour restent à traiter : {recues} reçue(s) aujourd'hui, "
+              + $"{anciennes} plus ancienne(s).";
     }
 
     /// <summary>Valider, au nom de l'agent, chaque commande que la carte montrait « je valide », une apres l'autre : la meme ecriture que

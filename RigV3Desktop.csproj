@@ -26,6 +26,9 @@
   <ItemGroup>
     <!-- Le banc joue la regle interne des propositions (Metier/VraisemblanceDossier.cs), liee aussi au serveur qu'il reference. -->
     <InternalsVisibleTo Include="CommandesWebCheck" />
+    <!-- Le parcours complet branche les outils de Jarvitel sur son serveur en memoire (OutilsJarvitelCommandesWeb.Serveur, lot 4 du plan
+         « Jarvitel agit dans RIG ») : ClientServeur.Actif ne lit qu'une adresse, pas un serveur de banc. -->
+    <InternalsVisibleTo Include="ParcoursCompletCheck" />
   </ItemGroup>
 
   <ItemGroup>
