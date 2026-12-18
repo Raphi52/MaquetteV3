@@ -14,7 +14,7 @@ import { appeler } from '../../pont'
 import { Pastille, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue, MarcheEcranVue } from '../../plan/types'
-import { cleChamp, type Saisies } from '../formes/commun'
+import { cleChamp, partiesDe, type Saisies } from '../formes/commun'
 
 // ------------------------------------------------------------------------------------------------------------------------------
 // Ce que le pont rend (Contrats/Socle/AnalyseDepots.cs, Pont/AnalyseDca.cs ; JSON camelCase)
@@ -48,7 +48,6 @@ export interface AnalyseDuFlux { idFlux: number; analyse: AnalyseEnregistree | n
 
 /** Les noms du descripteur PROC_DCA (Pont/EcransGeneres/FonctionsRetrouvees.cs ; EcrivainComptesAnnuels.cs), au mot pres. */
 export const Dca = {
-  procedure: 'PROC_DCA',
   etapePieces: 'Pièces jointes',
   origine: cleChamp('Dossier RCS', 'Origine'),
   demat: 'Dématérialisé (INPI, CREFO)',
@@ -63,7 +62,8 @@ export const Dca = {
 
 /** Le panneau a montrer sous l'etape courante : l'etape « Pièces jointes » d'un depot DCA dematerialise ; null sinon. */
 export function panneauAnalyseDca(d: DescripteurEcranVue, etape: MarcheEcranVue | undefined, saisies: Saisies): { dossier: string; cloture: string } | null {
-  if (d.code !== Dca.procedure || etape?.titre !== Dca.etapePieces || saisies[Dca.origine] !== Dca.demat) return null
+  // Reconnu par ce que le descripteur porte (l'etape de reclamation, ou le panneau n'aurait nulle part ou mener), non par un code.
+  if (!partiesDe(d).some((e) => e.titre === Dca.etapeReclamation) || etape?.titre !== Dca.etapePieces || saisies[Dca.origine] !== Dca.demat) return null
   const numero = (saisies[Dca.numero] ?? '').trim()
   return { dossier: numero !== '' ? numero : (saisies[Dca.siren] ?? '').trim(), cloture: (saisies[Dca.cloture] ?? '').trim() }
 }

@@ -161,6 +161,7 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
             try { noms = await declares(idFlux, ct); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                JournalAnalyse.Journal?.LogError(ex, "Analyse DCA, flux {Flux} : noms des fichiers déclarés illisibles", idFlux);
                 return PiecesDuFlux.Introuvable(dossier, $"noms des fichiers déclarés illisibles (v2.DEMAT_DCA.DMTDCA_NOM_FICHIER*) : {ex.Message}");
             }
         }
@@ -223,7 +224,11 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
         }
         catch (OperationCanceledException) { throw; }
         catch (PdfDocumentEncryptedException ex) { return Illisible(nom, $"illisible : PDF protégé par mot de passe ({ex.Message})"); }
-        catch (Exception ex) { return Illisible(nom, $"illisible : PDF corrompu ({ex.GetType().Name} : {ex.Message})"); }
+        catch (Exception ex)
+        {
+            JournalAnalyse.Journal?.LogWarning(ex, "Analyse DCA : PDF « {Fichier} » illisible (corrompu)", nom);
+            return Illisible(nom, $"illisible : PDF corrompu ({ex.GetType().Name} : {ex.Message})");
+        }
 
         if (ocr is not null) pages = ocr.Completer(octets, pages, ct);
         return new PieceFlux(nom, pages, ClassementPieces.Classer(nom, pages, declares));
@@ -234,7 +239,11 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
     {
         string brut;
         try { brut = ContentOrderTextExtractor.GetText(doc.GetPage(numero)); }
-        catch (Exception ex) { return new PagePiece(numero, "", $"page illisible ({ex.GetType().Name} : {ex.Message})"); }
+        catch (Exception ex)
+        {
+            JournalAnalyse.Journal?.LogWarning(ex, "Analyse DCA : page {Page} illisible", numero);
+            return new PagePiece(numero, "", $"page illisible ({ex.GetType().Name} : {ex.Message})");
+        }
         var (texte, _, sansTexte) = Exploitable(brut);
         return new PagePiece(numero, texte, sansTexte);
     }
