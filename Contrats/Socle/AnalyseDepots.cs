@@ -27,6 +27,16 @@ public static class RoutesAnalyseDepots
     /// (<see cref="AnalyseDuFlux"/>). 400 : controle inconnu de l'analyse, analyse perimee ou remplacee par une plus recente.</summary>
     public const string Avis = "/socle/{greffe}/analyses-depots/avis";
 
+    /// <summary>GET : les flux v2.DEMAT_DCA d'un DOSSIER RCS (<see cref="FluxDuDossier"/>), pour que l'ecran DCA retrouve le flux a analyser
+    /// a partir de ce que l'agent saisit -- le numero de gestion, ou le SIREN (le dernier dossier de ce SIREN, comme « Siren=LAST » de RIG v2,
+    /// PROC_DCA.cs:601) ; l'ecran ne connait pas l'identifiant DMTDCA_ID_DMTDCA. Ajoutee par le lot 5 (ecran) du plan-d1e0a60a.
+    /// 400 : dossier vide ou de plus de 30 caracteres ; 404 : aucun dossier RCS de ce numero ni de ce SIREN.</summary>
+    public const string Dossier = "/socle/{greffe}/analyses-depots/dossier/{dossier}";
+
+    /// <summary>L'adresse <see cref="Dossier"/> du dossier <paramref name="dossier"/> (numero de gestion ou SIREN).</summary>
+    public static string PourDossier(string greffe, string dossier)
+        => Dossier.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{dossier}", Uri.EscapeDataString(dossier));
+
     /// <summary>L'adresse <see cref="Flux"/> du flux <paramref name="flux"/> dans le greffe <paramref name="greffe"/>.</summary>
     public static string PourFlux(string greffe, int flux)
         => Flux.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{flux?}", flux.ToString(CultureInfo.InvariantCulture));
@@ -34,6 +44,18 @@ public static class RoutesAnalyseDepots
     /// <summary>L'adresse <see cref="Avis"/> du greffe <paramref name="greffe"/>.</summary>
     public static string PourAvis(string greffe) => Avis.Replace("{greffe}", Uri.EscapeDataString(greffe));
 }
+
+/// <summary>Le dossier RCS trouve (<paramref name="NumeroGestion"/>, tel que la base l'ecrit) et ses flux DCA dematerialises, le plus recent
+/// en tete (<see cref="RoutesAnalyseDepots.Dossier"/>) ; vide si le dossier n'en a aucun.</summary>
+public sealed record FluxDuDossier(string NumeroGestion, IReadOnlyList<FluxDcaDuDossier> Flux);
+
+/// <summary>
+/// Un flux v2.DEMAT_DCA d'un dossier : son identifiant (celui des routes <see cref="RoutesAnalyseDepots.Flux"/>), sa demande DCADEMAT et son
+/// etat RIG v2 (DMND_ETAT_DEMANDE : Q qualifiee, I interrompue, N reclamee, V validee, O refusee...), l'origine (DMTDCA_ORIGINE : INPI_DCA,
+/// CREFO...), la date de cloture « aaaa-mm-jj » (DMTDCA_DATE_CLOTURE, sinon celle du JSON INPI : RIG v2 ne remplit la colonne que pour un
+/// flux XBRL, PROC_DCA.cs:1687-1688) -- nulle si aucune des deux --, et la date de reception du flux (DMTDCA_DATE_CREATION).
+/// </summary>
+public sealed record FluxDcaDuDossier(int IdFlux, int IdDemande, string EtatDemande, string Origine, string? Cloture, DateTime? RecuLe);
 
 /// <summary>Le flux <paramref name="IdFlux"/> et sa derniere analyse (nulle : jamais analyse).</summary>
 public sealed record AnalyseDuFlux(int IdFlux, AnalyseEnregistree? Analyse);

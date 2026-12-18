@@ -38,6 +38,7 @@ import {
   type ResultatGesteVue, type Saisies,
 } from './commun'
 import { ChoixMode, SaisieParLot } from './SaisieParLot'
+import { Dca, PanneauAnalyseDca, panneauAnalyseDca, saisiesReclamation } from '../analyseDca/PanneauAnalyseDca'
 
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
@@ -153,6 +154,17 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     rouges.retirer(cle, cle.split(' › ')[0]!)
   }
 
+  // L'ANALYSE DU DEPOT (plan-d1e0a60a, lot 5) : sous l'etape « Pièces jointes » d'un DCA dematerialise, le panneau de l'analyse prouvee.
+  // « Réclamer avec ces motifs » pose la decision et le motif dans l'etape « Réclamation ou refus » et y mene l'agent : rien n'est envoye,
+  // il choisit le code du motif et enregistre par « Créer » ; sans decision, « Créer » valide le depot comme avant.
+  const analyseDca = panneauAnalyseDca(d, etape, saisies)
+  const reclamerAvec = (texte: string) => {
+    for (const [cle, v] of Object.entries(saisiesReclamation(texte))) changer(cle, v)
+    const k = etapes.findIndex((e) => e.titre === Dca.etapeReclamation)
+    if (k >= 0) poserCourante(k)
+    annoncer('Décision « Réclamer » et motif préremplis depuis l’analyse : choisissez le code du motif, relisez, puis « Créer ». Rien n’est encore enregistré.')
+  }
+
   const lotOffert = d.parLot !== false
   if (lotOffert && parLot) return <SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
   return (
@@ -180,6 +192,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
           <div className="rig-eg-etape">
             {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
             {recap === null && etape && <Sections sections={[etape]} saisies={saisies} erreurs={rouges.erreurs} changer={changer} />}
+            {recap === null && analyseDca && <PanneauAnalyseDca dossier={analyseDca.dossier} cloture={analyseDca.cloture} reclamer={reclamerAvec} />}
             <Annonce texte={annonce} />
             <PiedListe>
               <button type="button" className="rig-lm-outil" disabled={recap !== null || courante === 0} onClick={() => poserCourante(courante - 1)}>Précédent</button>

@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 public delegate Task<Analyse> AnalyseDuGreffe(SqlConnection baseGreffe, string codeGreffe, int idFlux, CancellationToken ct);
 
 /// <summary>
-/// L'ANALYSE DES DEPOTS DE COMPTES ANNUELS DEMATERIALISES, publiee (lot 4 du plan-d1e0a60a ; cadrage : docs/analyse-dca/cadrage.md). Trois
+/// L'ANALYSE DES DEPOTS DE COMPTES ANNUELS DEMATERIALISES, publiee (lot 4 du plan-d1e0a60a ; cadrage : docs/analyse-dca/cadrage.md). Quatre
 /// routes, toutes sur la base V3 du greffe de l'adresse et pour un agent admis (<see cref="PolitiquesSocle.AgentAdmis"/>) -- adresses et
 /// formes : Contrats/Socle/AnalyseDepots.cs.
 ///
@@ -27,6 +27,8 @@ public delegate Task<Analyse> AnalyseDuGreffe(SqlConnection baseGreffe, string c
 ///  - GET <see cref="RoutesAnalyseDepots.Flux"/> : la derniere analyse du flux, perimee ou non (StockageAnalyses.Peremption).
 ///  - POST <see cref="RoutesAnalyseDepots.Avis"/> : l'avis de l'agent sur un controle ; 400 pour un controle inconnu de l'analyse ou une
 ///    analyse perimee, 404 pour une analyse inconnue.
+///  - GET <see cref="RoutesAnalyseDepots.Dossier"/> (lot 5, l'ecran) : les flux DCADEMAT d'un dossier, par son numero de gestion ou son SIREN
+///    (FluxDesDossiers.cs) ; 400 dossier vide ou trop long, 404 dossier introuvable.
 ///
 /// LE MOTEUR, compose par les reglages du serveur (<see cref="Composer"/>) : les pieces par LecturePdf (lot 2, section AnalyseDepots:Pieces),
 /// la lecture IA par LecteurIa (lot 3, section AnalyseDepots:LectureIa ; absente = porte fermee, aucun envoi), le catalogue des questions
@@ -84,6 +86,17 @@ public sealed class ModuleAnalyseDepots : IModuleServeur
                 var derniere = await StockageAnalyses.DerniereAsync(cn, id, ct);
                 return Results.Ok(new AnalyseDuFlux(id, derniere is null ? null : await StockageAnalyses.EnregistreeAsync(cn, derniere, etat, ct)));
             });
+        });
+
+        // Les flux d'un dossier, pour que l'ecran DCA trouve le flux a analyser (lot 5 : FluxDesDossiers.cs). Lecture seule.
+        groupe.MapGet(RoutesAnalyseDepots.Dossier, (string greffe, string? dossier, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                    BaseRig commune, CancellationToken ct) =>
+        {
+            if (FluxDesDossiers.Refus(dossier) is { } refus) return Task.FromResult(Refus(refus));
+            return PourLAgent(http, c, droits, commune, greffe, ct, async (cn, _) =>
+                await FluxDesDossiers.LireAsync(cn, dossier!.Trim(), ct) is { } lu
+                    ? Results.Ok(lu)
+                    : Results.NotFound(new RefusGreffe($"dossier introuvable : aucun dossier RCS ne porte le numéro de gestion ou le SIREN « {Court(dossier!.Trim())} »")));
         });
 
         groupe.MapPost(RoutesAnalyseDepots.Avis, (string greffe, AvisEnvoye? avis, HttpContext http, CatalogueGreffes c, ServiceDroits droits,

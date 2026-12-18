@@ -1,0 +1,304 @@
+// LE PANNEAU « ANALYSE DU DÉPÔT » (plan-d1e0a60a, lot 5) : ce que le greffier lit et fait sous l'etape « Pièces jointes » d'un DCA
+// dematerialise. Le faux pont joue le C# (Pont/AnalyseDca.cs) ; les formes sont celles du serveur (Contrats/Socle/AnalyseDepots.cs).
+// Exige : la synthese et « analysé le … par la version … » ou « périmée » ; les controles groupes par theme, « Non conforme » et « Je ne
+// sais pas » d'abord ; verdict, valeur trouvee et attendue, source (champ de base, ou piece + page + phrase) ; l'avis par controle ;
+// « Analyse impossible : raison » ; « Lancer l'analyse » / « Relancer » ; « Réclamer avec ces motifs » qui PREREMPLIT l'etape
+// « Réclamation ou refus » sans rien enregistrer ; et, jumeau, aucun panneau hors du DCA dematerialise.
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { EcranGenere } from '../EcranGenere'
+import type { ChampEcranVue, DescripteurEcranVue, TypeChampVue } from '../../plan/types'
+import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import {
+  PanneauAnalyseDca, groupes, isoDe, quand, type AnalyseDuFlux, type AnalyseEnregistree, type FluxDuDossier, type ResultatControle,
+  type VueAnalyseDca,
+} from './PanneauAnalyseDca'
+
+afterEach(() => { cleanup(); retirerFauxPont() })
+
+const champBase = (champ: string) => ({ champ, piece: null, page: null, phrase: null })
+const piece = (p: string, page: number, phrase: string) => ({ champ: null, piece: p, page, phrase })
+
+const resultats: ResultatControle[] = [
+  { id: 'verification_siren', libelle: 'SIREN', theme: 'Contrôle dossier', verdict: 'Conforme', etage: 1, motifReclamation: null,
+    raison: 'le SIREN est le même dans le flux, le JSON INPI et le dossier RCS',
+    preuve: { trouve: '930538426', deTrouve: champBase('v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT (flux 89220)'), attendu: '930538426',
+              dAttendu: champBase('rec.DossierRcs.Siren (dossier 2024B01668)') } },
+  { id: 'presence_bilan_actif', libelle: 'Présence du bilan actif', theme: 'Cohérence des pièces', verdict: 'Conforme', etage: 1,
+    motifReclamation: null, raison: 'bilan actif repéré',
+    preuve: { trouve: 'bilan actif', deTrouve: piece('1-Bilan Complet.pdf', 2, 'BILAN - ACTIF'), attendu: 'le bilan actif',
+              dAttendu: champBase('v2.DEMAT_DCA.DMTDCA_NOM_FICHIER (flux 89220)') } },
+  { id: 'presence_annexes', libelle: 'Présence des annexes', theme: 'Cohérence des pièces', verdict: 'NonConforme', etage: 1,
+    motifReclamation: 'les annexes des comptes annuels sont absentes', raison: 'aucune page d’annexe',
+    preuve: { trouve: 'aucune annexe', deTrouve: piece('1-Bilan Complet.pdf', 1, 'Comptes annuels 2025'), attendu: 'les annexes',
+              dAttendu: champBase('JSON INPI du flux 89220 : dispenseAnnexes') } },
+  { id: 'signature_dirigeant', libelle: 'Signature du dirigeant', theme: 'Signature', verdict: 'JeNeSaisPas', etage: 2,
+    motifReclamation: null, raison: 'lecture IA non branchée', preuve: null },
+  { id: 'presence_declaration_confidentialite', libelle: 'Présence de la déclaration de confidentialité', theme: 'Confidentialité',
+    verdict: 'SansObjet', etage: 1, motifReclamation: null, raison: 'aucune confidentialité demandée',
+    preuve: { trouve: 'aucune confidentialité demandée', deTrouve: champBase('JSON INPI du flux 89220 : niveauConfidentialite'),
+              attendu: 'non exigée', dAttendu: champBase('JSON INPI du flux 89220 : niveauConfidentialite') } },
+  { id: 'bilan_lisible', libelle: 'Pièces lisibles', theme: 'Cohérence des pièces', verdict: 'JeNeSaisPas', etage: 1, motifReclamation: null,
+    raison: 'page 3 illisible', preuve: null },
+]
+
+const analyse = (champs: Partial<AnalyseEnregistree> = {}): AnalyseEnregistree => ({
+  id: 45, idFlux: 89220, versionMoteur: 'dca-1.0.0', etat: 'Finie', raison: null, synthese: 'AReclamer',
+  texteReclamation: 'Madame, Monsieur,\n- les annexes des comptes annuels sont absentes', resultats, lanceePar: 'arthur.lepley',
+  debutLe: '2026-12-18T01:26:58', finLe: '2026-12-18T01:27:05', perimee: false, raisonPerimee: null, avis: [], ...champs,
+})
+const serveur = <T,>(valeur: T): VueAnalyseDca<T> => ({ mode: 'serveur', message: null, valeur })
+const fluxDuDossier: FluxDuDossier = {
+  numeroGestion: '2024B01668',
+  flux: [
+    { idFlux: 91000, idDemande: 7100000, etatDemande: 'Q', origine: 'INPI_DCA', cloture: '2026-12-31', recuLe: '2027-03-02T10:00:00' },
+    { idFlux: 89220, idDemande: 7080016, etatDemande: 'V', origine: 'INPI_DCA', cloture: '2025-12-31', recuLe: '2026-12-02T09:12:00' },
+  ],
+}
+const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
+
+function panneau(pont: Record<string, (...a: unknown[]) => unknown>, cloture = '31/12/2025') {
+  const p = installerFauxPont({ 'AnalyseDca.Flux': () => serveur(fluxDuDossier), ...pont })
+  const reclamer = vi.fn()
+  const r = render(<PanneauAnalyseDca dossier="2024B01668" cloture={cloture} reclamer={reclamer} />)
+  return { ...r, pont: p, reclamer }
+}
+
+describe('les règles de lecture du panneau', () => {
+  it('groupe par thème (pièces, signature, confidentialité, cohérence), « Non conforme » et « Je ne sais pas » d’abord', () => {
+    const g = groupes(resultats)
+    expect(g.map((x) => x.theme)).toEqual(['Cohérence des pièces', 'Signature', 'Confidentialité', 'Contrôle dossier'])
+    expect(g[0]!.controles.map((r) => r.verdict)).toEqual(['NonConforme', 'JeNeSaisPas', 'Conforme'])
+  })
+  it('lit les dates du serveur sans changer de fuseau, et la clôture saisie dans les deux formats', () => {
+    expect(quand('2026-12-18T01:27:05.123')).toBe('18/12/2026 à 01:27')
+    expect(isoDe('31/12/2025')).toBe('2025-12-31')
+    expect(isoDe('2025-12-31')).toBe('2025-12-31')
+    expect(isoDe('clôture')).toBe('')
+  })
+})
+
+describe('le panneau sur une analyse finie', () => {
+  it('choisit le flux de la clôture saisie et montre la synthèse, la date, la version, les verdicts et les preuves avec la page', async () => {
+    const { container, pont } = panneau({ 'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }) })
+    await waitFor(() => expect(container.textContent).toContain('À réclamer'))
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'AnalyseDca.Flux')).toEqual(['AnalyseDca.Flux', '2024B01668'])
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'AnalyseDca.Lire')).toEqual(['AnalyseDca.Lire', 89220])
+    expect(container.querySelector<HTMLSelectElement>('[aria-label="Flux analysé"]')!.value).toBe('89220')
+    expect(container.textContent).toContain('analysé le 18/12/2026 à 01:27 par la version dca-1.0.0')
+    expect(container.textContent).toContain('6 contrôles : 1 non conforme(s) · 2 je ne sais pas · 2 conforme(s) · 1 sans objet')
+
+    const themes = [...container.querySelectorAll('.rig-adca__titre-theme')].map((h) => h.textContent)
+    expect(themes).toEqual(['Cohérence des pièces', 'Signature', 'Confidentialité', 'Contrôle dossier'])
+    const pieces = container.querySelector<HTMLElement>('[aria-label="Contrôles : Cohérence des pièces"]')!
+    const verdicts = [...pieces.querySelectorAll('.rig-adca__controle')].map((li) => li.querySelector('.rig-lm-etat')!.textContent)
+    expect(verdicts).toEqual(['Non conforme', 'Je ne sais pas', 'Conforme'])
+
+    const annexes = [...pieces.querySelectorAll<HTMLElement>('.rig-adca__controle')][0]!
+    expect(annexes.textContent).toContain('Trouvéaucune annexe — pièce « 1-Bilan Complet.pdf », page 1 : Comptes annuels 2025')
+    expect(annexes.querySelector('q')!.textContent).toBe('Comptes annuels 2025')
+    expect(annexes.textContent).toContain('Attendules annexes — champ de base : JSON INPI du flux 89220 : dispenseAnnexes')
+    expect(annexes.textContent).toContain('Motif de réclamation proposé : les annexes des comptes annuels sont absentes')
+    expect(within(annexes).getByText('D’accord')).toBeTruthy()
+    expect(within(annexes).getByText('Pas d’accord')).toBeTruthy()
+    expect(container.textContent).toContain('lecture IA non branchée')
+  })
+
+  it('« D’accord » envoie l’avis et son commentaire, puis montre l’avis que le serveur rend', async () => {
+    const avis = { controle: 'presence_annexes', dAccord: true, commentaire: 'vu sur la pièce', agent: 'arthur.lepley', nomAgent: 'A. LEPLEY',
+                   donneLe: '2026-12-18T09:30:00', remplaces: 0 }
+    const { container, pont } = panneau({
+      'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }),
+      'AnalyseDca.DonnerAvis': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ avis: [avis] }) }),
+    })
+    await waitFor(() => expect(container.querySelector('.rig-adca__controle')).not.toBeNull())
+    const ligne = container.querySelector<HTMLElement>('.rig-adca__controle[data-verdict="NonConforme"]')!
+    fireEvent.change(within(ligne).getByLabelText('Commentaire sur « Présence des annexes »'), { target: { value: 'vu sur la pièce' } })
+    fireEvent.click(within(ligne).getByText('D’accord'))
+    await waitFor(() => expect(container.textContent).toContain('D’accord — A. LEPLEY, le 18/12/2026 à 09:30'))
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'AnalyseDca.DonnerAvis')).toEqual(['AnalyseDca.DonnerAvis', 45, 'presence_annexes', true, 'vu sur la pièce'])
+    expect(within(container.querySelector<HTMLElement>('.rig-adca__controle[data-verdict="NonConforme"]')!).getByText('D’accord').getAttribute('aria-pressed')).toBe('true')
+    expect(container.textContent).toContain('Avis enregistré sur « Présence des annexes » : d’accord.')
+  })
+
+  it('une raison très longue (pièce scannée, chaque page citée) est coupée ; « Lire tout » la déplie', async () => {
+    const longue = Array.from({ length: 40 }, (_, k) => `1-Bilan Complet.pdf, page ${k + 1} : sans texte (scan ?)`).join(' ; ')
+    const { container } = panneau({
+      'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ resultats: [{ ...resultats[5]!, raison: longue }] }) }),
+    })
+    await waitFor(() => expect(container.querySelector('.rig-adca__raison')).not.toBeNull())
+    const raison = container.querySelector<HTMLElement>('.rig-adca__raison')!
+    expect(raison.textContent!.length).toBeLessThan(300)
+    expect(raison.textContent).toContain('…')
+    fireEvent.click(within(raison).getByText('Lire tout'))
+    expect(container.querySelector('.rig-adca__raison')!.textContent).toContain('page 40 : sans texte (scan ?)')
+  })
+
+  it('un avis refusé par le serveur garde l’analyse affichée et dit le motif', async () => {
+    const { container } = panneau({
+      'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }),
+      'AnalyseDca.DonnerAvis': () => ({ mode: 'refus', message: 'commentaire trop long : 1200 caractères, 1000 au plus', valeur: null }),
+    })
+    await waitFor(() => expect(container.querySelector('.rig-adca__controle')).not.toBeNull())
+    fireEvent.click(within(container.querySelector<HTMLElement>('.rig-adca__controle')!).getByText('Pas d’accord'))
+    await waitFor(() => expect(container.textContent).toContain('commentaire trop long : 1200 caractères, 1000 au plus'))
+    expect(container.textContent).toContain('À réclamer')
+  })
+
+  it('« Réclamer avec ces motifs » remet le texte proposé, sans appeler le serveur', async () => {
+    const { container, pont, reclamer } = panneau({ 'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }) })
+    await waitFor(() => expect(bouton(container, 'Réclamer avec ces motifs').disabled).toBe(false))
+    expect(container.querySelector('[aria-label="Texte de réclamation proposé"]')!.textContent).toContain('les annexes des comptes annuels sont absentes')
+    const appelsAvant = pont.appels.mock.calls.length
+    fireEvent.click(bouton(container, 'Réclamer avec ces motifs'))
+    expect(reclamer).toHaveBeenCalledWith('Madame, Monsieur,\n- les annexes des comptes annuels sont absentes')
+    expect(pont.appels.mock.calls.length).toBe(appelsAvant)
+  })
+
+  it('jumeau : « À revoir » sans motif proposé laisse « Réclamer avec ces motifs » visible mais fermé, et dit pourquoi', async () => {
+    const { container } = panneau({
+      'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ synthese: 'AReviser', texteReclamation: null }) }),
+    })
+    await waitFor(() => expect(container.textContent).toContain('À revoir'))
+    const b = bouton(container, 'Réclamer avec ces motifs')
+    expect(b.disabled).toBe(true)
+    expect(b.title).toContain('Aucun motif de réclamation proposé')
+  })
+
+  it('une analyse périmée le dit, ferme les avis et la réclamation ; « Relancer » force une nouvelle analyse', async () => {
+    const { container, pont } = panneau({
+      'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ perimee: true, raisonPerimee: 'les pièces du flux ont changé' }) }),
+      'AnalyseDca.Lancer': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ id: 46, etat: 'EnCours', synthese: null, resultats: null, finLe: null }) }),
+    })
+    await waitFor(() => expect(container.textContent).toContain('périmée : les pièces du flux ont changé'))
+    expect(within(container.querySelector<HTMLElement>('.rig-adca__controle')!).getByText('D’accord').hasAttribute('disabled')).toBe(true)
+    expect(bouton(container, 'Réclamer avec ces motifs').disabled).toBe(true)
+    fireEvent.click(bouton(container, 'Relancer'))
+    await waitFor(() => expect(container.textContent).toContain('Analyse en cours depuis le 18/12/2026 à 01:26'))
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'AnalyseDca.Lancer')).toEqual(['AnalyseDca.Lancer', 89220, true])
+    expect(bouton(container, 'Analyse en cours…').disabled).toBe(true)
+  })
+})
+
+describe('le panneau avant et après une analyse', () => {
+  it('jamais analysé : « Lancer l’analyse », puis relit le flux jusqu’à la fin de l’analyse', async () => {
+    let lectures = 0
+    const { container, pont } = panneau({
+      'AnalyseDca.Lire': () => (++lectures === 1 ? serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: null })
+                                                 : serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() })),
+      'AnalyseDca.Lancer': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ etat: 'EnCours', synthese: null, resultats: null, finLe: null }) }),
+    })
+    await waitFor(() => expect(container.textContent).toContain('Ce flux n’a jamais été analysé.'))
+    fireEvent.click(bouton(container, 'Lancer l’analyse'))
+    await waitFor(() => expect(container.textContent).toContain('Analyse en cours'))
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'AnalyseDca.Lancer')).toEqual(['AnalyseDca.Lancer', 89220, false])
+    await waitFor(() => expect(container.textContent).toContain('À réclamer'), { timeout: 4000 })
+    expect(lectures).toBe(2)
+  })
+
+  it('« Analyse impossible : raison » visible, et « Relancer »', async () => {
+    const { container } = panneau({
+      'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse({ etat: 'Impossible', synthese: null, resultats: null,
+        raison: 'pièces introuvables (\\\\ged2\\INTEGRATION_BILANS_DEMAT$\\3801\\0000089220) : dossier absent' }) }),
+    })
+    await waitFor(() => expect(container.querySelector('.rig-adca__impossible')).not.toBeNull())
+    expect(container.querySelector('.rig-adca__impossible')!.textContent)
+      .toBe('Analyse impossible : pièces introuvables (\\\\ged2\\INTEGRATION_BILANS_DEMAT$\\3801\\0000089220) : dossier absent')
+    expect(bouton(container, 'Relancer')).toBeTruthy()
+  })
+
+  it('sans serveur : le motif du pont, aucune analyse inventée', async () => {
+    installerFauxPont({
+      'AnalyseDca.Flux': () => ({ mode: 'demo', message: 'RIG n’est pas branché sur la base d’un greffe : les flux du dossier se lisent sur le serveur de RIG, rien n’est analysé ici.', valeur: null }),
+    })
+    const r = render(<PanneauAnalyseDca dossier="2024B01668" cloture="" reclamer={() => {}} />)
+    await waitFor(() => expect(r.container.textContent).toContain('rien n’est analysé ici'))
+    expect(r.container.querySelector('.rig-adca__controle')).toBeNull()
+    expect(bouton(r.container, 'Lancer l’analyse')).toBeUndefined()
+  })
+
+  it('un dossier sans flux dématérialisé le dit ; sans dossier saisi, aucun appel', async () => {
+    const { container } = panneau({ 'AnalyseDca.Flux': () => serveur<FluxDuDossier>({ numeroGestion: '2024B01668', flux: [] }) })
+    await waitFor(() => expect(container.textContent).toContain('Le dossier 2024B01668 n’a aucun dépôt dématérialisé'))
+    cleanup()
+    const p = installerFauxPont({})
+    const r = render(<PanneauAnalyseDca dossier="  " cloture="" reclamer={() => {}} />)
+    expect(r.container.textContent).toContain('Saisissez le numéro de gestion ou le SIREN du dossier')
+    expect(p.appels).not.toHaveBeenCalled()
+  })
+})
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// Dans l'ecran genere : le point d'accroche et le preremplissage de la reclamation
+// ------------------------------------------------------------------------------------------------------------------------------
+
+const champ = (libelle: string, type: TypeChampVue = 'Texte', obligatoire = false, options: string[] = []): ChampEcranVue =>
+  ({ libelle, type, options, obligatoire })
+const dca: DescripteurEcranVue = {
+  code: 'PROC_DCA', titre: 'Comptes annuels', forme: 'Saisie', sujet: 'dépôts de comptes annuels', recherche: 'Rechercher…', criteres: [],
+  valider: 'Valider le dépôt', rang: 1, etats: [{ code: 'AFaire', libelle: 'À enregistrer', icone: 'a-traiter' }],
+  groupes: ['Guichet', 'Dématérialisé (INPI, CREFO)'], sections: [], colonnes: [], parametres: [], gestes: [], lignes: [],
+  marches: [
+    { titre: 'Dossier RCS', consigne: '', obligatoire: true,
+      champs: [champ('Numéro de gestion'), champ('SIREN'), champ('Origine', 'Liste', false, ['Guichet', 'Dématérialisé (INPI, CREFO)'])] },
+    { titre: 'Exercices', consigne: '', obligatoire: true, champs: [champ('Date de clôture', 'Texte', true), champ('Date d\'arrivée', 'Texte', true)] },
+    { titre: 'Pièces jointes', consigne: 'Rien ne s’y saisit.', obligatoire: false, champs: [champ('Bilan')] },
+    { titre: 'Réclamation ou refus', consigne: '', obligatoire: false,
+      champs: [champ('Décision', 'Liste', false, ['Réclamer', 'Refuser']), champ('Code du motif'), champ('Motif', 'Zone'), champ('Date de réception')] },
+  ],
+}
+const base = { mode: 'base', message: null, greffe: '3801', lignes: [], exemples: [] }
+const etapeFrise = (c: HTMLElement, titre: string) => [...c.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')].find((b) => b.textContent?.includes(titre))!
+const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[aria-label="${libelle}"]`)
+
+async function ecranDca(descripteur = dca) {
+  const pont = installerFauxPont({
+    'EcranGenere.Lignes': () => base,
+    'AnalyseDca.Flux': () => serveur(fluxDuDossier),
+    'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }),
+  })
+  const r = render(<EcranGenere descripteur={descripteur} />)
+  await waitFor(() => expect(r.container.querySelector('.rig-eg-note')).not.toBeNull())
+  return { ...r, pont }
+}
+
+describe('dans l’écran des comptes annuels', () => {
+  it('le panneau s’ouvre sous « Pièces jointes » d’un dépôt dématérialisé ; « Réclamer avec ces motifs » préremplit la réclamation sans rien créer', async () => {
+    const { container, pont } = await ecranDca()
+    fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2024B01668' } })
+    fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Dématérialisé (INPI, CREFO)' } })
+    fireEvent.click(etapeFrise(container, 'Exercices'))
+    fireEvent.change(saisieDe(container, 'Date de clôture')!, { target: { value: '31/12/2025' } })
+    fireEvent.click(etapeFrise(container, 'Pièces jointes'))
+    await waitFor(() => expect(container.querySelector('[aria-label="Analyse du dépôt"]')?.textContent).toContain('À réclamer'))
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Analyse du dépôt"] [aria-expanded]')!.getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.click(bouton(container, 'Réclamer avec ces motifs'))
+    await waitFor(() => expect(saisieDe(container, 'Décision')).not.toBeNull())
+    expect(container.querySelector('.rig-frise__pas--courant')!.textContent).toContain('Réclamation ou refus')
+    expect(saisieDe(container, 'Décision')!.value).toBe('Réclamer')
+    expect(saisieDe(container, 'Motif')!.value).toBe('Madame, Monsieur,\n- les annexes des comptes annuels sont absentes')
+    expect(saisieDe(container, 'Code du motif')!.value).toBe('')
+    expect(container.textContent).toContain('Rien n’est encore enregistré.')
+    expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Geste')).toBe(false)
+    // Le panneau n'est que sous « Pièces jointes ».
+    expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()
+  })
+
+  it('jumeau : au guichet, aucun panneau sous « Pièces jointes », aucun appel à l’analyse', async () => {
+    const { container, pont } = await ecranDca()
+    fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2024B01668' } })
+    fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Guichet' } })
+    fireEvent.click(etapeFrise(container, 'Pièces jointes'))
+    expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()
+    expect(pont.appels.mock.calls.some((x) => String(x[0]).startsWith('AnalyseDca.'))).toBe(false)
+  })
+
+  it('jumeau : une autre saisie générée avec une étape « Pièces jointes » n’a pas le panneau', async () => {
+    const { container } = await ecranDca({ ...dca, code: 'PROC_AUTRE' })
+    fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Dématérialisé (INPI, CREFO)' } })
+    fireEvent.click(etapeFrise(container, 'Pièces jointes'))
+    expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()
+  })
+})

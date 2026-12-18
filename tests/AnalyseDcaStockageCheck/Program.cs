@@ -35,6 +35,7 @@ using RigV3.Serveur.Socle.Greffes;
 //      pieces changees = analyse perimee, avis refuse, relance = nouvelle analyse ;
 //   4. un lancement REEL sur le flux 89220 (reglage de dev Serveur/appsettings.Development.json, partage des pieces de RIG_DEV), lisible
 //      par la route GET : il est garde dans la copie de dev, les analyses d'essai du banc en sont retirees ;
+//   4 bis. (lot 5, l'ecran) les flux DCA d'un dossier : par numero de gestion et par SIREN (flux 89220, cloture du JSON INPI), 404, 400 ;
 //   5. v2.* inchange : nombre de lignes et somme de controle de chaque table v2 de la copie de dev, avant / apres.
 
 internal static class Programme
@@ -421,6 +422,7 @@ internal static class Programme
                && app.Services.GetRequiredService<OptionsLecteurIa>().Fermee() is not null,
                $"réglages du serveur : pièces du greffe {dev.Greffe} dans {options.DossierDuGreffe(dev.Greffe)} ({options.OrigineRacine}) ; lecture IA : {app.Services.GetRequiredService<OptionsLecteurIa>().Fermee()}");
         var h = Client(app, agent);
+        await FluxDuDossierAsync(h, dev.Greffe);
         var route = RoutesAnalyseDepots.PourFlux(dev.Greffe, FluxReel);
         var (code, lancee) = await Lancer(h, route + "?forcer=true");
         var fin = await AttendreFin(h, route, lancee?.Analyse?.Id, TimeSpan.FromMinutes(5));
@@ -456,6 +458,37 @@ internal static class Programme
             if (await cmd.ExecuteNonQueryAsync() is var n and > 0) Console.WriteLine($"({n} analyse(s) réelle(s) d'un passage précédent du banc retirée(s))");
         }
         return a.Id;
+    }
+
+    // ==============================================================================================================================
+    // 4 bis. LES FLUX D'UN DOSSIER (route ajoutee par le lot 5, l'ecran DCA : il ne connait que le numero de gestion ou le SIREN saisi)
+    // ==============================================================================================================================
+
+    private const string DossierReel = "2024B01668", SirenReel = "930538426";
+
+    private static async Task FluxDuDossierAsync(HttpClient h, string greffe)
+    {
+        Titre($"les flux DCA d'un dossier (GET {RoutesAnalyseDepots.Dossier}), lecture seule");
+        FluxDuDossier? Lu((HttpStatusCode Code, string Corps) r) => r.Code == HttpStatusCode.OK ? JsonSerializer.Deserialize<FluxDuDossier>(r.Corps, Web) : null;
+        var parNumero = await Appeler(h, HttpMethod.Get, RoutesAnalyseDepots.PourDossier(greffe, DossierReel));
+        var lu = Lu(parNumero);
+        var f = lu?.Flux.FirstOrDefault(x => x.IdFlux == FluxReel);
+        Exiger(parNumero.Code == HttpStatusCode.OK && lu?.NumeroGestion == DossierReel && f is { IdDemande: 7080016, EtatDemande: "V", Cloture: "2025-12-31" }
+               && f.Origine.StartsWith("INPI", StringComparison.Ordinal),
+               $"dossier {DossierReel} : {(int)parNumero.Code}, {lu?.Flux.Count} flux, dont {FluxReel} (demande {f?.IdDemande}, état {f?.EtatDemande}, {f?.Origine}, "
+               + $"clôture {f?.Cloture} lue dans le JSON INPI : la colonne DMTDCA_DATE_CLOTURE d'un flux INPI est vide)");
+        var parSiren = await Appeler(h, HttpMethod.Get, RoutesAnalyseDepots.PourDossier(greffe, SirenReel));
+        Exiger(parSiren.Code == HttpStatusCode.OK && Lu(parSiren)?.NumeroGestion == DossierReel && Lu(parSiren)!.Flux.Any(x => x.IdFlux == FluxReel),
+               $"SIREN {SirenReel} : {(int)parSiren.Code}, le dernier dossier de ce SIREN ({Lu(parSiren)?.NumeroGestion}) et le même flux {FluxReel}");
+        var inconnu = await Appeler(h, HttpMethod.Get, RoutesAnalyseDepots.PourDossier(greffe, new string('9', 30)));
+        Exiger(inconnu.Code == HttpStatusCode.NotFound && Motif(inconnu.Corps).StartsWith("dossier introuvable", StringComparison.Ordinal),
+               $"30 caractères (la borne admise) inconnus : {(int)inconnu.Code} « {Motif(inconnu.Corps)} »");
+        var long31 = await Appeler(h, HttpMethod.Get, RoutesAnalyseDepots.PourDossier(greffe, new string('9', 31)));
+        Exiger(long31.Code == HttpStatusCode.BadRequest && Motif(long31.Corps).Contains("trop long", StringComparison.Ordinal),
+               $"31 caractères : {(int)long31.Code} « {Motif(long31.Corps)} »");
+        var blanc = await Appeler(h, HttpMethod.Get, RoutesAnalyseDepots.PourDossier(greffe, "   "));
+        Exiger(blanc.Code == HttpStatusCode.BadRequest && Motif(blanc.Corps).StartsWith("dossier absent", StringComparison.Ordinal),
+               $"dossier blanc : {(int)blanc.Code} « {Motif(blanc.Corps)} »");
     }
 
     // ==============================================================================================================================
