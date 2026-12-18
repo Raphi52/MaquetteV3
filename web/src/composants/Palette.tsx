@@ -974,11 +974,11 @@ function couler(e: HTMLElement, de: Place, a: Place, axe: 'x' | 'y') {
   ], { duration: 560, easing: 'cubic-bezier(.3,.9,.3,1)' })
 }
 
-/** Les nappes de lumiere sous le verre (maquette, verres.js NAPPES) : jeton du theme, centre (en part de la palette),
- *  rayon (en part de son grand cote), phase de sa derive, intensite au centre. */
+/** Les nappes de lumiere sous le verre (maquette, verres.js NAPPES) : leur couleur (un jeton de rig-palette.css, qui la
+ *  prend au theme), centre (en part de la palette), rayon (en part de son grand cote), phase de sa derive, intensite. */
 const NAPPES: ReadonlyArray<readonly [string, number, number, number, number, number]> = [
-  ['--rig-or', .16, .18, .62, 0, .5], ['--rig-verbe-trouver', .86, .78, .66, 2, .42],
-  ['--rig-focus', .58, .06, .5, 4, .36], ['--rig-verbe-trouver', .3, .95, .45, 5, .3],
+  ['--pv-lumiere-1', .16, .18, .62, 0, .5], ['--pv-lumiere-2', .86, .78, .66, 2, .42],
+  ['--pv-lumiere-3', .58, .06, .5, 4, .36], ['--pv-lumiere-2', .3, .95, .45, 5, .3],
 ]
 /** La toile est dessinee petite puis etiree : la lumiere est un flou, l'agrandir ne se voit pas et coute 50 fois moins. */
 const LARGEUR_LUMIERE = 160
@@ -1001,7 +1001,7 @@ function Lumiere() {
       const h = String(g.fillStyle)
       return h.startsWith('#') ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',') : '0,0,0'
     }
-    const fond = `rgb(${rgb('--rig-fond')})`
+    const fond = `rgb(${rgb('--pv-surface')})`
     const nappes = NAPPES.map(([jeton, cx, cy, r, ph, a]) => ({ c: rgb(jeton), cx, cy, r, ph, a }))
     let image = 0, avant = -PAS_LUMIERE
     const dessiner = (maintenant: number) => {
