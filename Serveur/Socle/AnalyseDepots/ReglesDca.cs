@@ -464,7 +464,7 @@ public static partial class ReglesDca
     }
 
     /// <summary>Pourquoi une piece est attendue : (attendue, ce qui le dit, sa source).</summary>
-    private sealed record Attente(bool Attendue, string Pourquoi, Source Source);
+    internal sealed record Attente(bool Attendue, string Pourquoi, Source Source);
 
     private static Attente Toujours(DossierDca d)
         => new(true, "pièce exigée de tout dépôt des comptes annuels",
@@ -478,7 +478,7 @@ public static partial class ReglesDca
         return new(true, "annexe exigée : aucune dispense déclarée", Source.DeChamp(d.ChampFlux("DMTDCA_DISPENSE_ANNEXE")));
     }
 
-    private static Attente AttenduDeclaration(DossierDca d)
+    internal static Attente AttenduDeclaration(DossierDca d)
     {
         var (n, src) = NiveauDemande(d);
         return new(n > 0, n > 0 ? $"confidentialité demandée : {LibelleNiveau(n)}" : "aucune confidentialité demandée", src);
@@ -490,7 +490,7 @@ public static partial class ReglesDca
         return new(n == 3, n == 3 ? "présentation simplifiée demandée : le bilan simplifié est la pièce publiée" : $"pas de présentation simplifiée ({LibelleNiveau(n)})", src);
     }
 
-    private static Attente AttenduRapportCac(DossierDca d)
+    internal static Attente AttenduRapportCac(DossierDca d)
     {
         if (d.Inpi.Lu && d.Inpi.InterventionCac is { } cac)
             return new(cac, cac ? "commissaire aux comptes déclaré" : "aucun commissaire aux comptes déclaré",

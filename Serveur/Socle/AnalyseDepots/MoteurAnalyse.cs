@@ -130,6 +130,12 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     private async Task<ResultatControle> ControlerAsync(ControleIa c, DossierDca dossier, PiecesDuFlux? lues, string raisonPieces, CancellationToken ct)
     {
         ResultatControle R(Verdict v, Preuve? p, string raison) => new(c.Id, c.Libelle, c.Theme, v, p, raison, v == Verdict.NonConforme ? c.MotifReclamation : null, 2);
+        // Le controle s'applique-t-il a ce depot ? La base le dit avant toute lecture (ControleIa.AvantLecture).
+        try { if (c.AvantLecture?.Invoke(dossier) is { } s) return R(s.Verdict, s.Preuve, s.Raison); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return R(Verdict.JeNeSaisPas, null, $"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
+        }
         var (reponse, piece, pourquoi) = await DemanderAsync(c.Question, c.Piece, lues, raisonPieces, ct);
         if (reponse is not { Sait: true } || piece is null) return R(Verdict.JeNeSaisPas, null, pourquoi ?? "réponse incomplète");
         try

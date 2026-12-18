@@ -74,7 +74,7 @@ public sealed record DossierDca
                {LecteurKbisInterne.Designation} AS NomEntreprise, e.CodeNaf AS NafEntreprise,
                COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.R_FORMEJURID_LIBELLE_ECRAN AS Forme,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
-               pm.INSPM_CLOTURE_STATUTAIRE, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
+               pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
@@ -361,6 +361,9 @@ public sealed record DossierRcsDca
     public bool SansDuree { get; init; }
     /// <summary>INSPM_CLOTURE_STATUTAIRE, « jjmm ».</summary>
     public string ClotureStatutaire { get; init; } = "";
+    /// <summary>INSPM_ASSOCIE_UNIQUE : la societe n'a qu'un associe (EURL, SASU) ; ses comptes sont approuves par decision de l'associe
+    /// unique (C. com. L.223-31, L.227-9), ce que lit le controle mention_associe_unique (QuestionsDca.cs).</summary>
+    public bool AssocieUnique { get; init; }
     public decimal? Capital { get; init; }
     public bool CapitalVariable { get; init; }
     public string Monnaie { get; init; } = "";
@@ -375,7 +378,8 @@ public sealed record DossierRcsDca
         Denomination = d.T("INSPM_DENOMINATION_STATUT") is { Length: > 0 } statut ? statut : d.T("NomEntreprise"),
         DenominationUsage = d.T("INSPM_DENOMINATION_USAGE"), CodeForme = d.T("CodeForme"), Forme = d.T("Forme"),
         DateImmatriculation = d.D("DateImmatriculation")?.Date, DateRadiation = d.D("DateRadiation")?.Date, DateFinSociete = d.D("INSPM_EXPIRATION_PM")?.Date,
-        SansDuree = d.B("INSPM_ABSENCE_DUREE"), ClotureStatutaire = d.T("INSPM_CLOTURE_STATUTAIRE"), Capital = d.M("CPTL_MONTANT"),
+        SansDuree = d.B("INSPM_ABSENCE_DUREE"), ClotureStatutaire = d.T("INSPM_CLOTURE_STATUTAIRE"), AssocieUnique = d.B("INSPM_ASSOCIE_UNIQUE"),
+        Capital = d.M("CPTL_MONTANT"),
         CapitalVariable = d.B("CPTL_VARIABLE"), Monnaie = d.T("Monnaie"), Activite = d.T("ACTVT_ACTIVITE_DECLAREE"),
         CodeNaf = d.T("ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf : d.T("NafEntreprise"),
     };

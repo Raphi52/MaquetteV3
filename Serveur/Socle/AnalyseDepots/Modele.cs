@@ -210,12 +210,20 @@ public interface ILecteurIa
 public sealed record Jugement(Verdict Verdict, string Attendu, Source DAttendu, string Raison);
 
 /// <summary>
+/// Ce qu'un controle de l'etage 2 rend SANS poser sa question, d'apres la seule base : Sans objet (pas de commissaire aux comptes, aucune
+/// confidentialite demandee, societe a plusieurs associes), preuve a l'appui ; ou Je ne sais pas quand la base ne dit pas s'il s'applique.
+/// </summary>
+public sealed record SansLecture(Verdict Verdict, Preuve? Preuve, string Raison);
+
+/// <summary>
 /// Un controle de l'etage 2 : une question fermee posee a la lecture IA sur la piece de nature <see cref="Piece"/>, et la regle de CODE qui
-/// juge la reponse (<see cref="Juger"/>, appelee seulement si la reponse « sait »). Le catalogue est celui du lot 3 (QuestionsDca.cs) ;
-/// MoteurAnalyse le recoit en parametre.
+/// juge la reponse (<see cref="Juger"/>, appelee seulement si la reponse « sait »). <see cref="AvantLecture"/> (facultatif) dit, d'apres la
+/// base, si le controle s'applique : un resultat non nul est rendu tel quel, sans question ni piece (un depot sans commissaire aux comptes
+/// n'a pas a attendre la lecture d'un rapport qui n'existe pas). Le catalogue est celui du lot 3 (QuestionsDca.cs) ; MoteurAnalyse le recoit
+/// en parametre.
 /// </summary>
 public sealed record ControleIa(string Id, string Libelle, string Theme, NaturePiece Piece, QuestionIa Question, string? MotifReclamation,
-                               Func<ReponseIa, DossierDca, Jugement> Juger);
+                               Func<ReponseIa, DossierDca, Jugement> Juger, Func<DossierDca, SansLecture?>? AvantLecture = null);
 
 /// <summary>
 /// Une VALEUR que des regles de code ont besoin de lire dans une piece (total du bilan, chiffre d'affaires, capital, resultat...) : la
