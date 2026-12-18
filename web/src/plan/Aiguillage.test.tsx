@@ -44,6 +44,15 @@ describe('Aiguillage des ecrans de procedure', () => {
     expect(aiguiller('ECRAN_TEST').el!.type).toBe(EcranNonMaquette)
   })
 
+  // L'analyse du depot (plan-d1e0a60a, lot 5) : seul l'aiguillage choisit par le code l'ecran qui la porte (tests/NomMetierCheck).
+  it('les comptes annuels (PROC_DCA) portent l’analyse du dépôt ; jumeau : une autre saisie générée ne la porte pas', () => {
+    const descripteur = { code: 'PROC_DCA', titre: 'Comptes annuels', forme: 'Saisie' as const, sujet: 'dépôts', recherche: '', criteres: [],
+      valider: 'Valider le dépôt', rang: 1, etats: [], groupes: [], marches: [], sections: [], colonnes: [], parametres: [], gestes: [],
+      lignes: [], }
+    expect(aiguiller('PROC_DCA', { ...proc().ecran, descripteur }).el!.props.avecAnalyseDca).toBe(true)
+    expect(aiguiller('PROC_IMMAT', { ...proc().ecran, descripteur: { ...descripteur, code: 'PROC_IMMAT' } }).el!.props.avecAnalyseDca).toBe(false)
+  })
+
   it('un ecran qui ouvre un dossier remonte son NUMERO au plan de travail', () => {
     for (const code of ['PROC_ACTES_NUM', 'PROC_ARRIVEE', 'PROC_VERROUS', 'BODACC']) {
       const { el, plan } = aiguiller(code)

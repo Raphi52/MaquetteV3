@@ -40,25 +40,27 @@ export interface ProprietesEcranGenere {
   ouvrir?: ((o: OuvrirEcranVue) => void) | undefined
   /** La fiche sur laquelle un geste a ouvert cet ecran ; absente : ouvert d'ailleurs. La page remonte l'ecran a chaque ouverture. */
   ouverture?: FicheAOuvrirVue | null | undefined
+  /** Le panneau de l'analyse du depot sous « Pièces jointes » d'une saisie (web/src/ecrans/analyseDca/) : l'aiguillage le pose. */
+  avecAnalyseDca?: boolean | undefined
 }
 
-export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: ProprietesEcranGenere) {
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, avecAnalyseDca = false }: ProprietesEcranGenere) {
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
       <OuvertureEcran.Provider value={ouverture}>
-        <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+        <RepliLireEcran><Forme d={d} avecAnalyseDca={avecAnalyseDca} /></RepliLireEcran>
       </OuvertureEcran.Provider>
     </OuvrirEcran.Provider>
   )
 }
 
 /** Le composant de la forme du descripteur. key : une autre procedure (un autre onglet) est un ecran neuf. */
-function Forme({ d }: { d: DescripteurEcranVue }) {
+function Forme({ d, avecAnalyseDca }: { d: DescripteurEcranVue; avecAnalyseDca: boolean }) {
   switch (d.forme) {
     case 'File': return <FormeFile key={d.code} d={d} />
     case 'Consultation': return <FormeConsultation key={d.code} d={d} />
     case 'Fiche': return <FormeFiche key={d.code} d={d} />
-    case 'Saisie': return <FormeSaisie key={d.code} d={d} />
+    case 'Saisie': return <FormeSaisie key={d.code} d={d} avecAnalyseDca={avecAnalyseDca} />
     case 'Referentiel': return <FormeReferentiel key={d.code} d={d} />
     case 'Etat': return <FormeEtat key={d.code} d={d} />
     case 'Audience': return <FormeAudience key={d.code} d={d} />

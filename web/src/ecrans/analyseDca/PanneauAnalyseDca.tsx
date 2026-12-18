@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../../pont'
 import { Pastille, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
-import type { DescripteurEcranVue, MarcheEcranVue } from '../../plan/types'
+import type { MarcheEcranVue } from '../../plan/types'
 import { cleChamp, type Saisies } from '../formes/commun'
 
 // ------------------------------------------------------------------------------------------------------------------------------
@@ -46,9 +46,9 @@ export interface AnalyseDuFlux { idFlux: number; analyse: AnalyseEnregistree | n
 // Le point d'accroche dans la saisie generee
 // ------------------------------------------------------------------------------------------------------------------------------
 
-/** Les noms du descripteur PROC_DCA (Pont/EcransGeneres/FonctionsRetrouvees.cs ; EcrivainComptesAnnuels.cs), au mot pres. */
+/** Les noms du descripteur PROC_DCA (Pont/EcransGeneres/FonctionsRetrouvees.cs ; EcrivainComptesAnnuels.cs), au mot pres. L'ecran qui porte
+ *  le panneau, lui, est choisi par l'aiguillage (web/src/plan/Aiguillage.tsx, avecAnalyseDca), seul a decider par le code. */
 export const Dca = {
-  procedure: 'PROC_DCA',
   etapePieces: 'Pièces jointes',
   origine: cleChamp('Dossier RCS', 'Origine'),
   demat: 'Dématérialisé (INPI, CREFO)',
@@ -61,9 +61,9 @@ export const Dca = {
   reclamer: 'Réclamer',
 } as const
 
-/** Le panneau a montrer sous l'etape courante : l'etape « Pièces jointes » d'un depot DCA dematerialise ; null sinon. */
-export function panneauAnalyseDca(d: DescripteurEcranVue, etape: MarcheEcranVue | undefined, saisies: Saisies): { dossier: string; cloture: string } | null {
-  if (d.code !== Dca.procedure || etape?.titre !== Dca.etapePieces || saisies[Dca.origine] !== Dca.demat) return null
+/** Le panneau a montrer sous l'etape courante de l'ecran des comptes annuels : l'etape « Pièces jointes » d'un depot dematerialise ; null sinon. */
+export function panneauAnalyseDca(etape: MarcheEcranVue | undefined, saisies: Saisies): { dossier: string; cloture: string } | null {
+  if (etape?.titre !== Dca.etapePieces || saisies[Dca.origine] !== Dca.demat) return null
   const numero = (saisies[Dca.numero] ?? '').trim()
   return { dossier: numero !== '' ? numero : (saisies[Dca.siren] ?? '').trim(), cloture: (saisies[Dca.cloture] ?? '').trim() }
 }
