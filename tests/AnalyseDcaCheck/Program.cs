@@ -54,7 +54,10 @@ internal static class Programme
                                     "9-denomination-inconnue-meme-siren", "10-debut-inpi-contredit-registre",
                                     // Les controles du lot 10 (dca-1.3.0) : frais, greffe competent, date imprimee -- avec 1-conforme, chacun a son
                                     // Conforme, son Non conforme et son « Je ne sais pas ».
-                                    "11-frais-dus-siege-ailleurs-date-fausse", "12-societe-absente-du-registre" })
+                                    "11-frais-dus-siege-ailleurs-date-fausse", "12-societe-absente-du-registre",
+                                    // Les controles du lot 11 (dca-1.4.0) : forme juridique, categorie de la declaration, article L.232-25,
+                                    // compte de resultat publie -- Conforme dans 1-conforme, Non conforme ici, « Je ne sais pas » ci-dessous.
+                                    "13-forme-categorie-article-resultat-publie" })
             Exiger(dossiers.Any(d => Path.GetFileName(d) == nom), $"le dossier d'essai « {nom} » existe");
         foreach (var d in dossiers) await JouerCasAsync(d);
         await PannesAsync(racine);
@@ -65,6 +68,7 @@ internal static class Programme
         await FraisAsync(racine);
         await GreffeAsync(racine);
         await DatesImprimeesAsync(racine);
+        await FormeEtDeclarationAsync(racine);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0
@@ -547,6 +551,99 @@ internal static class Programme
         // Les pages illisibles seules : je ne sais pas.
         r = await ControleAsync(d, ReglesDca.DatePiece, Pages(p => p with { Texte = "", Illisible = "page sans texte (scan ?)" }));
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune date de clôture lue"), $"pages sans texte : je ne sais pas, jamais conforme (rendu : {r.Verdict}, {r.Raison})");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LOT 11 : FORME JURIDIQUE, DECLARATION DE CONFIDENTIALITE, COMPTE DE RESULTAT PUBLIE (dca-1.4.0)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Les bords des quatre regles du lot 11, sur les dossiers 1 (tout conforme) et 13 (tout non conforme) : chaque refus a son
+    /// jumeau accepte, et ce qui n'est pas sur (reconnaissance de texte, texte partiel, mention d'une autre societe) rend « Je ne sais pas »
+    /// ou rien, jamais un Non conforme.</summary>
+    private static async Task FormeEtDeclarationAsync(string racine)
+    {
+        Console.WriteLine("=== forme juridique, déclaration de confidentialité, compte de résultat publié (lot 11)");
+        foreach (var (ecrite, famille) in new (string, string?)[]
+                 {
+                     ("SAS", "SAS"), ("S.A.S.U.", "SAS"), ("Société par actions simplifiée unipersonnelle", "SAS"), ("SARL", "SARL"), ("EURL", "SARL"),
+                     ("Entreprise unipersonnelle à responsabilité limitée", "SARL"), ("SELARL", "SELARL"), ("Société anonyme", "SA"), ("S.A.", "SA"),
+                     ("Société civile immobilière", "SCI"), ("Société en nom collectif", "SNC"), ("Association", null),
+                 })
+            Exiger(ReglesDca.FamilleDe(ecrite) == famille, $"forme « {ecrite} » : {famille ?? "non reconnue"} (lu : {ReglesDca.FamilleDe(ecrite) ?? "non reconnue"})");
+        Exiger(ReglesDca.Compatibles("SELARL", "SARL") && ReglesDca.Compatibles("SAS", "SAS") && !ReglesDca.Compatibles("SA", "SAS") && !ReglesDca.Compatibles("SARL", "SAS"),
+               "familles voisines : SELARL et SARL oui, SA et SAS non, SARL et SAS non");
+
+        var d1 = DossierEssai(racine, "1-conforme");
+        var p1 = PiecesEssai(racine, "1-conforme");
+        var d13 = DossierEssai(racine, "13-forme-categorie-article-resultat-publie");
+        var p13 = PiecesEssai(racine, "13-forme-categorie-article-resultat-publie");
+        static PiecesDuFlux Texte(PiecesDuFlux p, string fichier, Func<string, string> f)
+            => p with { Pieces = [.. p.Pieces.Select(x => x.Fichier != fichier ? x : x with { Pages = [.. x.Pages.Select(pg => pg with { Texte = f(pg.Texte) })] })] };
+        static PiecesDuFlux Ocr(PiecesDuFlux p) => p with { Pieces = [.. p.Pieces.Select(x => x with { Pages = [.. x.Pages.Select(pg => pg with { Reconnaissance = "lue par reconnaissance de texte (confiance 74 %)" })] })] };
+        var bilan13 = p13.Pieces[0].Fichier;
+        var decl1 = p1.Pieces[1].Fichier;
+        var decl13 = p13.Pieces[1].Fichier;
+
+        // coherence_forme_juridique
+        var r = await ControleAsync(d13, ReglesDca.FormeJuridique, Texte(p13, bilan13, t => t.Replace("BOULANGERIE DES ESSAIS\nSARL au capital", "Cabinet EXPERTISE DU TEST\nSARL au capital")));
+        Exiger(r.Verdict == Verdict.SansObjet, $"forme : « SARL au capital » sous le nom d'un AUTRE (le cabinet comptable) : ne compte pas, sans objet (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.FormeJuridique, Texte(p13, bilan13, t => t.Replace("BOULANGERIE DES ESSAIS\nSARL au capital", "BOULANGERIE DES ESSAIS\nreprésentée par HOLDING DU TEST, SARL au capital")));
+        Exiger(r.Verdict == Verdict.SansObjet, $"forme : un associé « HOLDING DU TEST, SARL au capital » sous le nom : ne compte pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.FormeJuridique, Texte(p13, bilan13, t => t.Replace("SARL au capital", "SAS au capital")));
+        Exiger(r is { Verdict: Verdict.Conforme, Preuve.DeTrouve.Page: 1 }, $"forme : jumeau, « SAS au capital » sous le nom d'une SAS : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.FormeJuridique, Texte(p13, bilan13, t => t.Replace("BOULANGERIE DES ESSAIS\nSARL au capital de 10 000 euros", "Notre société et sa filiale, la BOULANGERIE DES ESSAIS")));
+        Exiger(r.Verdict == Verdict.SansObjet, $"forme : « sa » minuscule n'est pas une forme, et sans « au capital » rien n'est lu (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.FormeJuridique, Ocr(p13));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"forme : SARL lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Forme du registre inconnue (dossier de la copie de dev sans v2.INSCRIT_PM) : rien imprime, sans objet ; une forme imprimee, je ne sais pas.
+        var sansForme = d13 with { Dossier = d13.Dossier! with { Forme = "", CodeForme = "" } };
+        r = await ControleAsync(sansForme, ReglesDca.FormeJuridique, Texte(p13, bilan13, t => t.Replace("SARL au capital de 10 000 euros\n", "")));
+        Exiger(r.Verdict == Verdict.SansObjet, $"forme du registre inconnue et aucune forme imprimée : sans objet (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(sansForme, ReglesDca.FormeJuridique, p13);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("registre n'est pas reconnue"), $"forme du registre inconnue, SARL imprimée : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+
+        // coherence_type_entreprise
+        r = await ControleAsync(d1, ReglesDca.TypeEntreprise, Texte(p1, decl1, t => t.Replace("des petites entreprises", "des petites entreprises, et non des micro-entreprises,")));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("plusieurs catégories"), $"catégorie : deux catégories nommées : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d1, ReglesDca.TypeEntreprise, Texte(p1, decl1, t => t.Replace(", répond à la définition des petites entreprises au sens de l'article L.123-16 du code de commerce", "")));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("ne nomme pas"), $"catégorie : aucune nommée : je ne sais pas, jamais conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.TypeEntreprise, Ocr(p13));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"catégorie : autre catégorie lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.TypeEntreprise, Texte(p13, decl13, t => t.Replace("micro-entreprises", "petites entreprises")));
+        Exiger(r.Verdict == Verdict.Conforme, $"catégorie : jumeau, « petites entreprises » au niveau 2 : conforme (rendu : {r.Verdict}, {r.Raison})");
+
+        // presence_articles_legaux
+        foreach (var article in new[] { "L 232-25", "L232-25", "L. 232 - 25" })
+        {
+            r = await ControleAsync(d13, ReglesDca.ArticlesLegaux, Texte(p13, decl13, t => t.Replace("ne sera pas rendu public.", $"ne sera pas rendu public (article {article} du code de commerce).")));
+            Exiger(r.Verdict == Verdict.Conforme, $"article : « {article} » lu : conforme (rendu : {r.Verdict}, {r.Raison})");
+        }
+        // L'article coupe en fin de ligne (declaration du flux 88977 de RIG_DEV, validee : bloquee a tort par la mesure dca-1.4.0 lue ligne a ligne).
+        r = await ControleAsync(d13, ReglesDca.ArticlesLegaux, Texte(p13, decl13, t => t.Replace("ne sera pas rendu public.",
+            "ne sera pas rendu public en application de l'article L. 232-\n25 du code de commerce et du premier alinéa de l'article L. 524-6-6 du code rural.")));
+        Exiger(r is { Verdict: Verdict.Conforme, Preuve.DeTrouve.Phrase: { } citee } && citee.Contains("232- 25", StringComparison.Ordinal),
+               $"article coupé en fin de ligne (« L. 232- » / « 25 du code ») : lu sur les deux lignes jointes, conforme (rendu : {r.Verdict}, {r.Raison} -- {r.Preuve?.DeTrouve.Phrase})");
+        r = await ControleAsync(d13, ReglesDca.ArticlesLegaux, Texte(p13, decl13, t => t.Replace("ne sera pas rendu public.", "ne sera pas rendu public (article L. 232-\n26 du code).")));
+        Exiger(r.Verdict == Verdict.NonConforme, $"jumeau : « L. 232- » / « 26 » n'est pas l'article L.232-25 : non conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.ArticlesLegaux, Ocr(p13));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"article : déclaration lue par reconnaissance de texte, article non lu : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.ArticlesLegaux, Texte(p13, decl13, _ => "DÉCLARATION DE CONFIDENTIALITÉ DU COMPTE DE RÉSULTAT"));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("texte partiel"), $"article : seul le titre est lu (corps en image) : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+
+        // presence_donnees_chiffrees_compte_resultat
+        r = await ControleAsync(d13, ReglesDca.ResultatPublie, Texte(p13, bilan13, t => t.Replace("COMPTE DE RÉSULTAT DE L'EXERCICE clos le 31/12/2024\n", "INFORMATIONS SUR LE COMPTE DE RÉSULTAT\n")));
+        Exiger(r.Verdict == Verdict.Conforme, $"compte de résultat publié : une annexe chiffrée sans titre de compte de résultat ne compte pas : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.ResultatPublie, Texte(p13, bilan13, t => t.Replace("Résultat d'exploitation 70 000\nImpôts sur les bénéfices 12 000\nBénéfice ou perte 45 230", "")));
+        Exiger(r.Verdict == Verdict.Conforme, $"compte de résultat publié : trois postes chiffrés seulement (moins de quatre) : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13, ReglesDca.ResultatPublie, Ocr(p13));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"compte de résultat publié lu par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        var p232 = p13 with { Pieces = [p13.Pieces[0] with { Fichier = "PJ_232-500000001-bilan_compte_de_resultat_et_annexes.pdf" }, .. p13.Pieces.Skip(2)] };
+        r = await ControleAsync(d13, ReglesDca.ResultatPublie, p232);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune pièce publiée"), $"compte de résultat dans un PJ_232 (bilan, compte de résultat et annexes), sans déclaration : pas jugé publié, je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13 with { Inpi = d13.Inpi with { NiveauConfidentialite = 1, BilanConfidentiel = true, ResultatConfidentiel = false } }, ReglesDca.ResultatPublie, p13);
+        Exiger(r.Verdict == Verdict.Conforme, $"niveau 1 (comptes confidentiels) : le bilan n'est pas publié, seule la déclaration compte : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d13 with { Inpi = d13.Inpi with { NiveauConfidentialite = 0, ResultatConfidentiel = false } }, ReglesDca.ResultatPublie, p13);
+        Exiger(r.Verdict == Verdict.SansObjet, $"niveau 0 : le compte de résultat est public, sans objet (rendu : {r.Verdict}, {r.Raison})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------

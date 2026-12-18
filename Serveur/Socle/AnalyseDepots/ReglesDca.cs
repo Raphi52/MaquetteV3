@@ -28,6 +28,13 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     au guichet unique ne porte pas -- motif 9PAYINPI de RIG v2), verification_greffe (le dossier RCS est rattache au greffe qui recoit le
 ///     flux : son siege, sinon son etablissement principal, dans le ressort -- motif INITG) et verification_date_piece (la date de cloture
 ///     IMPRIMEE sur le bilan et le compte de resultat, lue par expressions regulieres dans le texte des pieces, reconnaissance de texte comprise) ;
+///   - lot 11 (dca-1.4.0), definitions relues dans les reponses de l'IA de RIG v2 (DMTDCA_JSON_IA : libelle, explication, valeurAttendue,
+///     valeurTrouvee ; le code de son service n'est pas dans RigApplication) : coherence_forme_juridique (la forme imprimee avec la
+///     denomination et le capital, « X, SAS au capital de … », contre celle du registre -- « si présente », comme RIG v2),
+///     coherence_type_entreprise (la categorie que nomme la declaration de confidentialite -- micro, petite, moyenne entreprise -- contre le
+///     niveau demande), presence_articles_legaux (la declaration cite l'article L.232-25 ; presence_texte_legal de RIG v2 est le meme
+///     controle sur la declaration du compte de resultat) et presence_donnees_chiffrees_compte_resultat (le compte de resultat confidentiel
+///     n'est pas chiffre dans une piece publiee -- motif « retirer le compte de résultat de la pièce du bilan ») ;
 ///   - REGLES DE CODE SUR VALEURS LUES (<see cref="SurValeurs"/>) : taille_entreprise (coherence_taille_entreprise : la confidentialite
 ///     ou la presentation simplifiee demandee contre les seuils de taille), capital_social_bilan_vs_kbis, valeur_bilan_vs_pvag. Les
 ///     montants sont CITES par la lecture IA (<see cref="LecturesValeurs"/>) ; la comparaison est faite ICI, jamais par l'IA (cadrage).
@@ -36,8 +43,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// classement ne disent : presence_signature, verification_date_lieu_signature, verification_signataire_kbis, verification_qualite_signataire,
 /// verification_identite_signataire, validite_juridique_signature (qui signe, ou, quand, en quelle qualite -- le code compare ensuite le nom
 /// lu aux dirigeants de DossierDca) ; verification_identifiant_entreprise (le SIREN IMPRIME sur la piece) ; presence_resolution_approuvee / absence_resolution_approuvee (la resolution est-elle VOTEE), mention_associe_unique ;
-/// coherence_type_entreprise, coherence_type_document, coherence_titre_intitule, presence_forme_juridique, presence_articles_legaux,
-/// presence_texte_legal ; presence_extrait_seul / absence_extrait_seul, presence_document_complet, presence_mot_inventaire,
+/// coherence_type_document, coherence_titre_intitule, presence_forme_juridique ; presence_extrait_seul / absence_extrait_seul, presence_document_complet, presence_mot_inventaire,
 /// presence_liste_inventaire, presence_tableau_5_exercices ; verification_case_rapport_cac, presence_signature_cac,
 /// verification_rapport_complet, verification_type_rapport ; presence_compte_de_resultat_simplifie ; la confidentialite « encapsulee »
 /// (une declaration cachee dans le bilan ou le PV : il faut lire le contenu de la page).
@@ -62,7 +68,9 @@ public static partial class ReglesDca
                         PresenceCompteResultat = "presence_compte_de_resultat", PresenceAnnexes = "presence_annexes",
                         PresenceDeclaration = "presence_declaration_confidentialite", PresenceBilanSimplifie = "presence_bilan_simplifie",
                         PresenceRapportCac = "presence_rapport_cac", PresenceAffectation = "presence_affectation_resultat",
-                        Frais = "verification_frais_dca", GreffeCompetent = "verification_greffe", DatePiece = "verification_date_piece";
+                        Frais = "verification_frais_dca", GreffeCompetent = "verification_greffe", DatePiece = "verification_date_piece",
+                        FormeJuridique = "coherence_forme_juridique", TypeEntreprise = "coherence_type_entreprise",
+                        ArticlesLegaux = "presence_articles_legaux", ResultatPublie = "presence_donnees_chiffrees_compte_resultat";
 
     // Les id stables des regles de code sur valeurs lues (etage 2).
     public const string Taille = "taille_entreprise", CapitalSocial = "capital_social_bilan_vs_kbis", ResultatBilanPv = "valeur_bilan_vs_pvag";
@@ -74,12 +82,16 @@ public static partial class ReglesDca
     /// <summary>Les controles de l'etage 1, dans l'ordre ou ils s'affichent : (id, libelle, theme).</summary>
     public static IReadOnlyList<(string Id, string Libelle, string Theme)> ControlesEtage1 { get; } =
     [
-        (Siren, "SIREN", ThemeDossier), (Denomination, "Dénomination", ThemeDossier), (DateCloture, "Date de clôture", ThemeDossier),
+        (Siren, "SIREN", ThemeDossier), (Denomination, "Dénomination", ThemeDossier), (FormeJuridique, "Forme juridique imprimée et registre", ThemeDossier),
+        (DateCloture, "Date de clôture", ThemeDossier),
         (ClotureStatutaire, "Clôture à la date statutaire", ThemeDossier), (FinSociete, "Date de fin de la société", ThemeDossier),
         (GreffeCompetent, "Greffe compétent", ThemeDossier), (Frais, "Frais de relance et d'injonction à régler", ThemeDossier),
         (ContinuiteExercices, "Continuité des exercices", ThemeExercices), (ExerciceDejaDepose, "Exercice déjà déposé", ThemeExercices),
         (NiveauConfidentialite, "Niveau de confidentialité (flux / INPI)", ThemeConfidentialite),
         (Holding, "Holding et confidentialité", ThemeConfidentialite),
+        (TypeEntreprise, "Catégorie d'entreprise nommée par la déclaration", ThemeConfidentialite),
+        (ArticlesLegaux, "Article L.232-25 cité par la déclaration", ThemeConfidentialite),
+        (ResultatPublie, "Compte de résultat hors des pièces publiées", ThemeConfidentialite),
         (FichiersDeclares, "Fichiers déclarés par le flux", ThemePieces), (PagesLisibles, "Pièces lisibles", ThemePieces),
         (PresenceBilanActif, "Présence du bilan actif", ThemePieces), (PresenceBilanPassif, "Présence du bilan passif", ThemePieces),
         (PresenceCompteResultat, "Présence du compte de résultat", ThemePieces), (PresenceAnnexes, "Présence des annexes", ThemePieces),
@@ -140,6 +152,8 @@ public static partial class ReglesDca
             [PresenceRapportCac] = () => Presence(d, p, NaturePiece.RapportCommissaireComptes, "le rapport du commissaire aux comptes", AttenduRapportCac(d)),
             [PresenceAffectation] = () => Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", Toujours(d)),
             [GreffeCompetent] = () => RegleGreffe(d), [Frais] = () => RegleFrais(d), [DatePiece] = () => RegleDatePiece(d, p),
+            [FormeJuridique] = () => RegleFormeJuridique(d, p), [TypeEntreprise] = () => RegleTypeEntreprise(d, p),
+            [ArticlesLegaux] = () => RegleArticlesLegaux(d, p), [ResultatPublie] = () => RegleResultatPublie(d, p),
         };
         return [.. ControlesEtage1.Select(c => Jouer(c, regles[c.Id], 1))];
     }
@@ -871,6 +885,360 @@ public static partial class ReglesDca
         var a = Math.Max(0, debut - 60);
         return ligne[a..Math.Min(ligne.Length, Math.Max(fin, a) + 40)].Trim();
     }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // FORME JURIDIQUE ET DECLARATION DE CONFIDENTIALITE (lot 11, dca-1.4.0)
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// La forme juridique IMPRIMEE avec la denomination et le capital (« GOLDEN TRANSACTION, SAS au capital de 1 000 euros », « Société par
+    /// actions simplifiée au capital de 10 000 euros » sous le nom) contre celle du registre (INSPM_FORME_JURIDIQUE_UTI). C'est « Coherence de
+    /// la forme juridique de l'entreprise si présente » de RIG v2 (58 depots de RIG_DEV, tous CORRESPOND). Seule compte une mention « forme +
+    /// au capital » LIEE A LA SOCIETE : sur la ligne qui porte son nom (denomination, nom d'usage, sigle), ou en tete de la ligne qui la suit
+    /// -- le cabinet du commissaire ou de l'expert-comptable, un associe personne morale (« HOLDING X, SAS au capital… ») ne portent pas son nom.
+    ///   - La forme du registre (ou sa voisine : SASU, EURL, societe d'exercice liberal) est lue : Conforme.
+    ///   - Aucune mention liee a la societe : Sans objet, comme RIG v2 (« si présente ») -- sauf une page illisible d'une piece qui pourrait
+    ///     la porter : « Je ne sais pas ».
+    ///   - Une autre forme, lue par reconnaissance de texte (une lettre mal lue : « SA » pour « SAS ») : « Je ne sais pas ».
+    ///   - Une autre forme dans la couche texte : Non conforme SANS motif de reclamation (transformation non inscrite ? piece d'une autre
+    ///     societe ?) -- a revoir par le greffier, comme un capital different.
+    /// </summary>
+    private static Regle RegleFormeJuridique(DossierDca d, Pieces p)
+    {
+        if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : forme juridique inconnue");
+        var srcRegistre = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_FORME_JURIDIQUE_UTI (v2.FORME_JURIDIQUE_UTI)"));
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        // La forme du registre n'est cherchee qu'une fois une forme lue : sans mention imprimee, il n'y a rien a comparer (mesure dca-1.4.0 :
+        // 13 « registre non reconnu » sur 167 depots, des dossiers de la copie de dev sans v2.INSCRIT_PM ni forme de l'entreprise).
+        var registre = FamilleDuRegistre(dossier.Forme, dossier.CodeForme);
+        var attendu = registre is null ? $"{Texte(dossier.Forme)} (code {Texte(dossier.CodeForme)})" : $"{Texte(dossier.Forme)} ({registre})";
+        var lues = FormesImprimees(p.Lues!, dossier).ToList();
+        Preuve De(TexteLu f) => new($"{f.Valeur} ({FamilleDe(f.Valeur)})", Source.DePiece(f.Piece, f.Page.Numero, f.Phrase), attendu, srcRegistre);
+        if (registre is not null && lues.FirstOrDefault(f => Compatibles(FamilleDe(f.Valeur), registre)) is { } bonne)
+            return Ok(De(bonne), $"la forme imprimée avec la dénomination sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle du registre");
+        if (lues.Count > 0 && registre is null)
+            return NeSaitPas($"forme imprimée « {lues[0].Valeur} », mais la forme juridique du registre n'est pas reconnue (« {Texte(dossier.Forme)} », code {Texte(dossier.CodeForme)}) : rien à quoi la comparer", De(lues[0]));
+        if (lues.Count == 0)
+        {
+            var illisibles = p.Lues!.Pieces.Where(x => x.Reperages.Any(r => NaturesAvecForme.Contains(r.Nature))).SelectMany(x => x.PagesIllisibles()).ToList();
+            return illisibles.Count > 0
+                ? NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)}) : la forme juridique y est peut-être imprimée")
+                : SansObjet(new Preuve("aucune forme imprimée avec la dénomination et le capital", p.Dossier, attendu, srcRegistre),
+                            "aucune pièce n'imprime la forme juridique avec la dénomination et le capital (« X, SAS au capital de … ») : rien à comparer, comme RIG v2 (« si présente »)");
+        }
+        if (lues.FirstOrDefault(f => f.Page.Reconnaissance is null) is not { } fausse)
+            return NeSaitPas($"forme lue « {lues[0].Valeur} » au lieu de {registre}, par reconnaissance de texte d'une page scannée : une lettre mal lue se vérifie sur la pièce", De(lues[0]));
+        return Non(De(fausse), $"la forme imprimée avec la dénomination sur « {fausse.Piece.Fichier} » ({FamilleDe(fausse.Valeur)}) n'est pas celle du registre ({registre}) : transformation non inscrite, ou pièce d'une autre société -- à revoir", null);
+    }
+
+    /// <summary>Les natures des pieces ou la forme juridique est d'usage imprimee (en-tete de la societe).</summary>
+    private static readonly HashSet<NaturePiece> NaturesAvecForme = [NaturePiece.DeclarationConfidentialite, NaturePiece.AffectationResultat, NaturePiece.BilanActif,
+                                                                     NaturePiece.BilanPassif, NaturePiece.CompteResultat, NaturePiece.Annexe, NaturePiece.BilanSimplifie];
+
+    /// <summary>Un texte lu par le code sur une page : la valeur reconnue, la phrase citee (la ligne, telle quelle), la piece et la page.</summary>
+    private sealed record TexteLu(string Valeur, string Phrase, PieceFlux Piece, PagePiece Page);
+
+    /// <summary>Les mentions « forme + au capital » liees a la societe <paramref name="dossier"/>, page par page (<see cref="RegleFormeJuridique"/>).</summary>
+    private static IEnumerable<TexteLu> FormesImprimees(PiecesDuFlux lues, DossierRcsDca dossier)
+    {
+        foreach (var piece in lues.Pieces)
+            foreach (var page in piece.Pages.Where(pg => !pg.SansTexte))
+            {
+                var lignes = page.Texte.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+                for (var i = 0; i < lignes.Count; i++)
+                {
+                    var norme = SansAccents(lignes[i]).Replace('\u2019', '\'');
+                    if (FormeAuCapital().Match(norme) is not { Success: true } m) continue;
+                    if (PorteLeNom(lignes[i], dossier) || (m.Index == 0 && i > 0 && PorteLeNom(lignes[i - 1], dossier)))
+                        yield return new TexteLu(m.Groups["forme"].Value.Trim(), Citer(lignes[i], norme, m.Index, m.Index + m.Length), piece, page);
+                }
+            }
+    }
+
+    /// <summary>La ligne porte-t-elle un nom de la societe (denomination, nom d'usage, sigle) ? Les mots du nom (sans articles ni formes),
+    /// dans l'ordre (<see cref="Inclus"/>) ; un nom d'un seul mot : ce mot, de trois lettres au moins.</summary>
+    private static bool PorteLeNom(string ligne, DossierRcsDca dossier)
+    {
+        var mots = MotsDuNom(ligne);
+        foreach (var nom in new[] { dossier.Denomination, dossier.DenominationUsage, dossier.Sigle }.Where(n => !string.IsNullOrWhiteSpace(n)))
+        {
+            var n = MotsDuNom(nom);
+            if (n.Count == 1 ? n[0].Length >= 3 && mots.Contains(n[0]) : n.Count > 1 && Inclus(n, mots)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Une forme juridique suivie de « au capital » (ou « à capital variable ») : en toutes lettres (casse libre) ou en sigle (en
+    /// majuscules : « sa » minuscule est un possessif). Texte deja sans accents. Les sigles longs d'abord (SELARL avant SARL, SARL et SAS
+    /// avant SA).</summary>
+    [GeneratedRegex(@"(?<forme>(?i:societe\s+d'exercice\s+liberal\s+(?:a\s+responsabilite\s+limitee|par\s+actions\s+simplifiee)(?:\s+unipersonnelle)?|"
+                    + @"(?:entreprise\s+unipersonnelle|societe)\s+a\s+responsabilite\s+limitee(?:\s+unipersonnelle)?|societe\s+par\s+actions\s+simplifiee(?:\s+unipersonnelle)?|"
+                    + @"societe\s+en\s+commandite\s+(?:par\s+actions|simple)|societe\s+en\s+nom\s+collectif|societe\s+civile(?:\s+immobiliere)?|societe\s+anonyme)|"
+                    + @"\bS\.?E\.?L\.?A\.?R\.?L\.?(?![A-Za-z])|\bSELURL\b|\bSELASU?\b|\bS\.?A\.?R\.?L\.?(?:U\b)?(?![A-Za-z])|\bE\.?U\.?R\.?L\.?(?![A-Za-z])|"
+                    + @"\bS\.?A\.?S\.?(?:U\b\.?)?(?![A-Za-z])|\bS\.?N\.?C\.?(?![A-Za-z])|\bS\.?C\.?I\.?(?![A-Za-z])|\bS\.?C\.?[AS]\.?(?![A-Za-z])|\bS\.?A\.?(?![A-Za-z]))"
+                    + @"\s*[,\-–]?\s*(?:(?i:unipersonnelle|a\s+associe\s+unique)\s*[,\-–]?\s*)?(?i:(?:au|a)\s+capital\b)")]
+    private static partial Regex FormeAuCapital();
+
+    /// <summary>La famille d'une forme ecrite (en toutes lettres ou en sigle) : SAS, SARL, SA, SNC, SCI, SC, SCA, SCS, SELARL, SELAS ; null si
+    /// elle n'est pas reconnue.</summary>
+    public static string? FamilleDe(string ecrite)
+    {
+        var t = Regex.Replace(SansAccents(ecrite).ToLowerInvariant().Replace('\u2019', '\''), @"\s+", " ").Trim();
+        if (t.Contains("exercice liberal", StringComparison.Ordinal))
+            return t.Contains("responsabilite limitee", StringComparison.Ordinal) ? "SELARL" : t.Contains("actions simplifiee", StringComparison.Ordinal) ? "SELAS" : null;
+        if (t.Contains("responsabilite limitee", StringComparison.Ordinal)) return "SARL";
+        if (t.Contains("actions simplifiee", StringComparison.Ordinal)) return "SAS";
+        if (t.Contains("commandite par actions", StringComparison.Ordinal)) return "SCA";
+        if (t.Contains("commandite simple", StringComparison.Ordinal)) return "SCS";
+        if (t.Contains("nom collectif", StringComparison.Ordinal)) return "SNC";
+        if (t.Contains("civile immobiliere", StringComparison.Ordinal)) return "SCI";
+        if (t.Contains("societe anonyme", StringComparison.Ordinal)) return "SA";
+        if (t.Contains("societe civile", StringComparison.Ordinal)) return "SC";
+        return Regex.Replace(t, "[^a-z]", "") switch
+        {
+            "selarl" or "selurl" => "SELARL", "selas" or "selasu" => "SELAS", "sarl" or "sarlu" or "eurl" => "SARL", "sas" or "sasu" => "SAS",
+            "snc" => "SNC", "sci" => "SCI", "sca" => "SCA", "scs" => "SCS", "sa" => "SA", _ => null,
+        };
+    }
+
+    /// <summary>La famille de la forme du registre : son libelle (v2.FORME_JURIDIQUE_UTI.R_FORMEJURID_LIBELLE_ECRAN), sinon son code
+    /// (INSPM_FORME_JURIDIQUE_UTI : « AS » = SAS, « RL » = SARL, les codes des dossiers de la copie de dev). Null : non reconnue.</summary>
+    internal static string? FamilleDuRegistre(string forme, string code)
+        => FamilleDe(forme) ?? code.Trim().ToUpperInvariant() switch { "AS" => "SAS", "RL" => "SARL", _ => null };
+
+    /// <summary>Deux familles nomment-elles la meme forme ? La meme famille ; une societe d'exercice liberal et sa forme de base (SELARL et
+    /// SARL, SELAS et SAS) ; une societe civile et une societe civile immobiliere.</summary>
+    public static bool Compatibles(string? lue, string registre)
+        => lue is not null && (lue == registre || (lue, registre) is ("SELARL", "SARL") or ("SARL", "SELARL") or ("SELAS", "SAS") or ("SAS", "SELAS")
+                                                                   or ("SC", "SCI") or ("SCI", "SC"));
+
+    /// <summary>Les declarations de confidentialite du flux : les pieces qu'un reperage SUR classe comme telles (titre lu, ou code PJ_146 a
+    /// PJ_149 confirme par le texte).</summary>
+    private static List<PieceFlux> Declarations(Pieces p)
+        => [.. p.Lues!.Pieces.Where(x => x.Reperages.Any(r => r.Nature == NaturePiece.DeclarationConfidentialite && r.Sur))];
+
+    /// <summary>Pas de declaration sure : pourquoi (classement incertain, ou aucune), pour un « Je ne sais pas ».</summary>
+    private static string SansDeclaration(Pieces p)
+        => p.Reperages(NaturePiece.DeclarationConfidentialite).FirstOrDefault() is ({ } piece, { } douteux)
+            ? $"déclaration de confidentialité : classement incertain, pièce « {piece.Fichier} » ({douteux.Doute})"
+            : "aucune pièce n'est reconnue comme la déclaration de confidentialité (sa présence : contrôle presence_declaration_confidentialite)";
+
+    /// <summary>
+    /// La categorie d'entreprise que NOMME la declaration de confidentialite (micro-entreprise, petite ou moyenne entreprise) contre le niveau
+    /// demande (1 : micro ; 2 et 4 : petite ; 3 : moyenne). C'est « Cohérence taille / niveau de confidentialité » de RIG v2
+    /// (coherence_type_entreprise, 73 depots de RIG_DEV, tous CORRESPOND : « Le corps du document mentionne explicitement « microentreprises »
+    /// et le niveau de confidentialité de référence est NC 1 »). LA TAILLE CALCULEE sur les chiffres n'est pas ici : c'est taille_entreprise
+    /// (<see cref="RegleTaille"/>, seuils <see cref="Seuils"/>) -- et le JSON INPI ne porte que le nombre de salaries (RigServiceWeb
+    /// InpiDca.Json.cs:40, nbSalarie), ni total du bilan ni chiffre d'affaires.
+    ///   - La seule categorie nommee est celle du niveau : Conforme. Plusieurs categories nommees : « Je ne sais pas ».
+    ///   - Aucune categorie nommee, ou une autre lue par reconnaissance de texte : « Je ne sais pas ».
+    ///   - Une autre categorie seule, dans la couche texte : Non conforme sans motif (la declaration ou le niveau est faux) -- a revoir.
+    /// </summary>
+    private static Regle RegleTypeEntreprise(DossierDca d, Pieces p)
+    {
+        var (niveau, srcNiveau) = NiveauDemande(d);
+        if (niveau == 0)
+            return SansObjet(new Preuve($"niveau 0 « {LibelleNiveau(0)} »", srcNiveau, "une confidentialité ou une présentation simplifiée demandée", srcNiveau),
+                             "aucune confidentialité demandée : pas de déclaration dont lire la catégorie");
+        if (niveau is < 0 or > 4) return NeSaitPas($"niveau de confidentialité {niveau} inconnu (0 à 4)");
+        var attendue = niveau == 1 ? "micro-entreprise" : niveau == 3 ? "moyenne entreprise" : "petite entreprise";
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        var declarations = Declarations(p);
+        if (declarations.Count == 0) return NeSaitPas(SansDeclaration(p));
+        var lues = declarations.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte)
+                                                .SelectMany(pg => Categories(pg.Texte).Select(c => new TexteLu(c.Categorie, c.Phrase, x, pg)))).ToList();
+        var attendu = $"{attendue} (niveau {niveau} « {LibelleNiveau(niveau)} »)";
+        Preuve De(TexteLu l) => new(l.Valeur, Source.DePiece(l.Piece, l.Page.Numero, l.Phrase), attendu, srcNiveau);
+        if (lues.Count == 0)
+        {
+            var illisibles = declarations.SelectMany(x => x.PagesIllisibles()).ToList();
+            return NeSaitPas("la déclaration de confidentialité ne nomme pas la catégorie d'entreprise (micro-entreprise, petite ou moyenne entreprise)"
+                             + (illisibles.Count > 0 ? $" ; pièce illisible ({string.Join(" ; ", illisibles)})" : ""));
+        }
+        var nommees = lues.Select(l => l.Valeur).Distinct().ToList();
+        if (nommees.Count > 1)
+            return NeSaitPas($"la déclaration nomme plusieurs catégories ({string.Join(", ", nommees)}) : celle de la société se lit sur la pièce",
+                             De(lues.FirstOrDefault(l => l.Valeur == attendue) ?? lues[0]));
+        if (nommees[0] == attendue)
+            return Ok(De(lues[0]), $"la déclaration « {lues[0].Piece.Fichier} » (page {lues[0].Page.Numero}) nomme la catégorie du niveau demandé ({attendue})");
+        if (lues.FirstOrDefault(l => l.Page.Reconnaissance is null) is not { } fausse)
+            return NeSaitPas($"catégorie lue « {lues[0].Valeur} » au lieu de « {attendue} », par reconnaissance de texte d'une page scannée : à vérifier sur la pièce", De(lues[0]));
+        return Non(De(fausse), $"la déclaration nomme la catégorie « {fausse.Valeur} », le niveau demandé est celui d'une {attendue} : la déclaration ou le niveau de confidentialité est faux -- à revoir", null);
+    }
+
+    /// <summary>Les categories d'entreprise nommees sur une page : (categorie, phrase citee -- la ligne, ou deux lignes jointes pour une
+    /// mention coupee en fin de ligne, <see cref="Mentions"/>).</summary>
+    private static IEnumerable<(string Categorie, string Phrase)> Categories(string texte)
+        => from c in new[] { ("micro-entreprise", MicroEntreprise()), ("petite entreprise", PetiteEntreprise()), ("moyenne entreprise", MoyenneEntreprise()) }
+           from phrase in Mentions(texte, c.Item2)
+           select (c.Item1, phrase);
+
+    /// <summary>
+    /// Les phrases d'une page ou <paramref name="regex"/> trouve sa mention (texte sans accents, en minuscules) : chaque ligne, puis chaque
+    /// ligne jointe a la suivante quand la mention est COUPEE par le retour a la ligne -- « en application de l'article L. 232- » puis « 25 du
+    /// code de commerce » (declaration du flux 88977 de RIG_DEV, validee, lue ligne a ligne en dca-1.4.0 avant ce correctif : bloquee a
+    /// tort). La phrase citee est la ligne, ou les deux lignes jointes par un espace : elle est sur la page aux espaces pres.
+    /// </summary>
+    private static IEnumerable<string> Mentions(string texte, Regex regex)
+    {
+        var lignes = texte.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        for (var i = 0; i < lignes.Count; i++)
+        {
+            var norme = SansAccents(lignes[i]).ToLowerInvariant();
+            if (regex.Match(norme) is { Success: true } m) { yield return Citer(lignes[i], norme, m.Index, m.Index + m.Length); continue; }
+            if (i + 1 >= lignes.Count) continue;
+            // fix-ok: mention coupee en fin de ligne (« L. 232- » / « 25 du code de commerce », flux 88977 de RIG_DEV, pdftotext) -- lue jointe.
+            var jointe = lignes[i] + " " + lignes[i + 1];
+            var normeJointe = SansAccents(jointe).ToLowerInvariant();
+            if (regex.Match(normeJointe) is { Success: true } j && j.Index < lignes[i].Length && j.Index + j.Length > lignes[i].Length + 1)
+                yield return Citer(jointe, normeJointe, j.Index, j.Index + j.Length);
+        }
+    }
+
+    [GeneratedRegex(@"\bmicro[\s\-]?entreprises?\b")]
+    private static partial Regex MicroEntreprise();
+
+    [GeneratedRegex(@"\bpetites?\s+entreprises?\b")]
+    private static partial Regex PetiteEntreprise();
+
+    [GeneratedRegex(@"\bmoyennes?\s+entreprises?\b")]
+    private static partial Regex MoyenneEntreprise();
+
+    /// <summary>
+    /// La declaration de confidentialite cite-t-elle l'article L.232-25 du code de commerce, qui ouvre la confidentialite ? C'est « Présence du
+    /// texte légal » de RIG v2 : presence_articles_legaux sur la declaration des comptes (PJ_146, 67 depots de RIG_DEV) et presence_texte_legal
+    /// sur celle du compte de resultat (PJ_149, 6 depots), tous CORRESPOND ; ses explications citent « en application de l'article L.232-25 »,
+    /// « ne seront pas rendus publics », « déposés en annexe au Registre du commerce ».
+    ///   - « 232-25 » lu dans la declaration (L.232-25, L 232-25, L232-25) : Conforme.
+    ///   - Non lu, le corps de la declaration etant lisible dans la couche texte : Non conforme sans motif -- la declaration s'ecarte des modeles
+    ///     du code de commerce, le greffier juge s'il la reclame.
+    ///   - Non lu sur une page lue par reconnaissance de texte, corps non lu (texte partiel), ou page illisible : « Je ne sais pas ».
+    /// </summary>
+    private static Regle RegleArticlesLegaux(DossierDca d, Pieces p)
+    {
+        var attente = AttenduDeclaration(d);
+        const string attendu = "l'article L.232-25 du code de commerce cité";
+        if (!attente.Attendue)
+            return SansObjet(new Preuve(attente.Pourquoi, attente.Source, "une déclaration de confidentialité exigée", attente.Source), attente.Pourquoi);
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        var declarations = Declarations(p);
+        if (declarations.Count == 0) return NeSaitPas(SansDeclaration(p));
+        var srcLoi = Source.DeChamp("code de commerce, L.232-25 (déclaration de confidentialité) et ses modèles de déclaration");
+        var pages = declarations.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte).Select(pg => (Piece: x, Page: pg))).ToList();
+        foreach (var (x, pg) in pages)
+            if (Mentions(pg.Texte, Article23225()).FirstOrDefault() is { } phrase)
+                return Ok(new Preuve("article L.232-25 cité", Source.DePiece(x, pg.Numero, phrase), attendu, srcLoi),
+                          $"la déclaration « {x.Fichier} » (page {pg.Numero}) cite l'article L.232-25");
+        var illisibles = declarations.SelectMany(x => x.PagesIllisibles()).ToList();
+        if (illisibles.Count > 0) return NeSaitPas($"l'article L.232-25 n'est pas lu ; pièce illisible ({string.Join(" ; ", illisibles)})");
+        if (!pages.Any(t => t.Page.Texte.Split('\n').Select(l => SansAccents(l.Trim()).ToLowerInvariant())
+                                .Any(l => !l.StartsWith("declaration de", StringComparison.Ordinal) && CorpsDeDeclaration().IsMatch(l))))
+            return NeSaitPas("l'article L.232-25 n'est pas lu, ni le corps de la déclaration (« ne seront pas rendus publics »…) : texte partiel, le reste est peut-être en image");
+        if (pages.Any(t => t.Page.Reconnaissance is not null))
+            return NeSaitPas("l'article L.232-25 n'est pas lu sur la déclaration, lue par reconnaissance de texte : un chiffre mal lu se vérifie sur la pièce");
+        var (premiere, page) = pages[0];
+        var titre = page.Texte.Split('\n').Select(l => l.Trim()).First(l => l.Length > 0);
+        return Non(new Preuve("aucune référence à l'article L.232-25", Source.DePiece(premiere, page.Numero, titre.Length <= 200 ? titre : titre[..200].Trim()), attendu, srcLoi),
+                   $"la déclaration « {premiere.Fichier} » ne cite pas l'article L.232-25 du code de commerce (son texte est lu en entier) : elle s'écarte des modèles -- à revoir", null);
+    }
+
+    /// <summary>« 232-25 », colle ou non a son « L » (« L232-25 » : pas de limite de mot entre « l » et « 2 »), pas dans un nombre plus long.</summary>
+    [GeneratedRegex(@"(?<!\d)232\s*[-\u2010-\u2015.]\s*25(?!\d)")]
+    private static partial Regex Article23225();
+
+    /// <summary>Le corps d'une declaration est-il lu (« ne seront pas rendus publics », « confidentialité ») sur une ligne qui n'est pas son
+    /// titre (« Déclaration de confidentialité… ») ? Sinon son texte est partiel (titre seul, corps en image) et l'absence d'une mention ne
+    /// prouve rien.</summary>
+    [GeneratedRegex(@"ne (?:seront|sera) pas rendus? publics?|\bconfidentialite\b|publicite simplifiee|presentation simplifiee")]
+    private static partial Regex CorpsDeDeclaration();
+
+    /// <summary>
+    /// Le compte de resultat CONFIDENTIEL n'est pas chiffre dans une piece PUBLIEE. C'est « Présence de données chiffrées du compte de
+    /// résultat » de RIG v2 (presence_donnees_chiffrees_compte_resultat, sur la declaration de confidentialite du compte de resultat PJ_149 :
+    /// attendu « NON ») et le motif des greffiers « Merci de retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la
+    /// confidentialité » (31 motifs de RIG_DEV depuis 2025, rattaches en motifs-2).
+    ///   - Le compte de resultat est confidentiel aux niveaux 1 (comptes), 2 (compte de resultat) et 4 ; ailleurs : Sans objet.
+    ///   - Les pieces publiees : la declaration de confidentialite (reperage sur, ou code PJ_146 a PJ_149) a tout niveau ; aux niveaux 2 et 4,
+    ///     les pieces que leur CODE INPI annonce comme le bilan ou l'annexe sans compte de resultat (PJ_102, PJ_104, PJ_154, PJ_233, PJ_234).
+    ///     Une piece « bilan, compte de résultat et annexes » (PJ_231, PJ_232) n'est pas jugee ici : rien ne dit qu'elle est la piece publiee.
+    ///   - Une page chiffree d'un compte de resultat : un titre de compte de resultat (« COMPTE DE RÉSULTAT », formulaires 2052 / 2053 / 2033-B,
+    ///     ClassementPieces.Detecter) et au moins quatre postes differents (chiffre d'affaires, produits et charges d'exploitation, resultats,
+    ///     impots sur les benefices…) sur des lignes qui portent un montant.
+    ///   - Une telle page dans une piece publiee, couche texte : Non conforme, avec motif ; lue par reconnaissance de texte : « Je ne sais pas ».
+    ///     Aucune : Conforme. Aucune piece publiee reconnue : « Je ne sais pas ».
+    /// </summary>
+    private static Regle RegleResultatPublie(DossierDca d, Pieces p)
+    {
+        var (niveau, srcNiveau) = NiveauDemande(d);
+        if (niveau is not (1 or 2 or 4))
+            return SansObjet(new Preuve($"niveau {niveau} « {LibelleNiveau(niveau)} »", srcNiveau, "un compte de résultat confidentiel (niveaux 1, 2 ou 4)", srcNiveau),
+                             "le compte de résultat n'est pas confidentiel : il peut figurer dans les pièces publiées");
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        var publiees = p.Lues!.Pieces.Select(x => (Piece: x, Pourquoi: PiecePubliee(x, niveau, d.Flux.Fichiers))).Where(t => t.Pourquoi is not null).ToList();
+        var attendu = $"aucun compte de résultat chiffré dans les pièces publiées (niveau {niveau} « {LibelleNiveau(niveau)} »)";
+        if (publiees.Count == 0)
+            return NeSaitPas("aucune pièce publiée reconnue (déclaration de confidentialité"
+                             + (niveau is 2 or 4 ? ", bilan ou annexe que leur code INPI annonce sans compte de résultat" : "") + ") : rien à lire");
+        var chiffrees = (from t in publiees
+                         from pg in t.Piece.Pages
+                         where !pg.SansTexte
+                         let titre = ResultatChiffre(pg.Texte)
+                         where titre is not null
+                         select new TexteLu(t.Pourquoi!, titre, t.Piece, pg)).ToList();
+        if (chiffrees.Count == 0)
+        {
+            var illisibles = publiees.SelectMany(t => t.Piece.PagesIllisibles()).ToList();
+            if (illisibles.Count > 0) return NeSaitPas($"pièce publiée illisible ({string.Join(" ; ", illisibles)}) : le compte de résultat y est peut-être");
+            return Ok(new Preuve($"aucune page de compte de résultat chiffrée dans {string.Join(", ", publiees.Select(t => $"« {t.Piece.Fichier} » ({t.Pourquoi})"))}", p.Dossier, attendu, srcNiveau),
+                      $"le compte de résultat confidentiel n'est chiffré dans aucune pièce publiée ({publiees.Count} lue(s))");
+        }
+        Preuve De(TexteLu c) => new($"compte de résultat chiffré dans « {c.Piece.Fichier} » ({c.Valeur})", Source.DePiece(c.Piece, c.Page.Numero, c.Phrase), attendu, srcNiveau);
+        if (chiffrees.FirstOrDefault(c => c.Page.Reconnaissance is null) is not { } sure)
+            return NeSaitPas($"une page de compte de résultat chiffrée est lue, par reconnaissance de texte, dans une pièce publiée (« {chiffrees[0].Piece.Fichier} ») : à vérifier sur la pièce", De(chiffrees[0]));
+        return Non(De(sure), $"le compte de résultat est chiffré dans « {sure.Piece.Fichier} » (page {sure.Page.Numero}), pièce publiée, alors que sa confidentialité est demandée",
+                   $"Le compte de résultat figure dans la pièce « {Path.GetFileName(sure.Piece.Fichier)} », qui est publiée : sa confidentialité étant demandée, veuillez l'en retirer.");
+    }
+
+    /// <summary>Les annonces (ClassementPieces.AnnonceDuNom) des pieces publiees aux niveaux 2 et 4 : le bilan et l'annexe sans le compte de resultat.</summary>
+    private static readonly HashSet<string> CodesBilanSansResultat = ["code PJ_102", "code PJ_104", "code PJ_154", "code PJ_233", "code PJ_234"];
+
+    /// <summary>Pourquoi la piece est publiee ; null : elle ne l'est pas, ou rien ne le dit.</summary>
+    private static string? PiecePubliee(PieceFlux x, int niveau, IReadOnlyList<FichierDeclare> declares)
+    {
+        var annonce = ClassementPieces.AnnonceDuNom(x.Fichier, declares);
+        if (annonce?.Retiree == true) return null;
+        if (x.Reperages.Any(r => r.Nature == NaturePiece.DeclarationConfidentialite && r.Sur)
+            || (annonce is { } a && a.Origine.StartsWith("code PJ_", StringComparison.Ordinal) && a.Natures.Contains(NaturePiece.DeclarationConfidentialite)))
+            return "déclaration de confidentialité, publiée";
+        if (niveau is 2 or 4 && annonce is { } b && CodesBilanSansResultat.Contains(b.Origine))
+            return $"{b.Libelle}, publié sans le compte de résultat ({b.Origine})";
+        return null;
+    }
+
+    /// <summary>Une page chiffree d'un compte de resultat : la ligne de son titre si la page a un titre de compte de resultat et au moins quatre
+    /// postes differents sur des lignes qui portent un montant ; sinon null.</summary>
+    private static string? ResultatChiffre(string texte)
+    {
+        if (ClassementPieces.Detecter(texte).FirstOrDefault(x => x.Nature == NaturePiece.CompteResultat && x.Titre) is not { } titre) return null;
+        var postes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var brute in texte.Split('\n'))
+        {
+            var norme = SansAccents(brute.Trim()).ToLowerInvariant();
+            if (PosteDeResultat().Match(norme) is { Success: true } m && MontantDansLigne().IsMatch(norme[(m.Index + m.Length)..]))
+                postes.Add(m.Groups["poste"].Value);
+        }
+        return postes.Count >= 4 ? titre.Phrase : null;
+    }
+
+    [GeneratedRegex(@"^(?:total\s+(?:des\s+)?)?(?<poste>produits d'exploitation|charges d'exploitation|chiffres? d'affaires nets?|ventes de marchandises|production vendue|"
+                    + @"achats de marchandises|salaires et traitements|charges sociales|dotations aux amortissements|resultat d'exploitation|resultat financier|"
+                    + @"resultat courant avant impots|resultat exceptionnel|impots sur les benefices|benefice ou perte|produits financiers|charges financieres|"
+                    + @"produits exceptionnels|charges exceptionnelles)")]
+    private static partial Regex PosteDeResultat();
+
+    /// <summary>Un montant sur la ligne : un nombre d'au moins trois chiffres, groupes de milliers compris (« 1 234 567 », « 12 345,67 »).</summary>
+    [GeneratedRegex(@"(?<![\d/])\d{1,3}(?:[ \u00a0\u202f.]\d{3})+(?:,\d{1,2})?(?![\d/])|(?<![\d/])\d{3,}(?:,\d{1,2})?(?![\d/])")]
+    private static partial Regex MontantDansLigne();
 
     // --------------------------------------------------------------------------------------------------------------------------------
     // REGLES DE CODE SUR VALEURS LUES

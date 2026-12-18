@@ -8,8 +8,8 @@
   ],
   "marge": 0.05,
   "jeu": {
-    "versionMoteur": "dca-1.2.0",
-    "versionCorrespondances": "motifs-1",
+    "versionMoteur": "dca-1.4.0",
+    "versionCorrespondances": "motifs-2",
     "le": null,
     "source": "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu",
     "periode": null,
@@ -39,6 +39,14 @@
         "bloquesATort": 0,
         "neSaitPas": 0
       },
+      "coherence_forme_juridique": {
+        "verites": 4,
+        "nonJuges": 1,
+        "accords": 2,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 1
+      },
       "coherence_holding": {
         "verites": 5,
         "nonJuges": 0,
@@ -54,6 +62,14 @@
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
+      },
+      "coherence_type_entreprise": {
+        "verites": 4,
+        "nonJuges": 0,
+        "accords": 2,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 2
       },
       "fichiers_declares": {
         "verites": 4,
@@ -83,6 +99,14 @@
         "verites": 4,
         "nonJuges": 1,
         "accords": 3,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 0
+      },
+      "presence_articles_legaux": {
+        "verites": 4,
+        "nonJuges": 0,
+        "accords": 4,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -120,6 +144,14 @@
         "neSaitPas": 1
       },
       "presence_declaration_confidentialite": {
+        "verites": 4,
+        "nonJuges": 0,
+        "accords": 4,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 0
+      },
+      "presence_donnees_chiffrees_compte_resultat": {
         "verites": 4,
         "nonJuges": 0,
         "accords": 4,
@@ -215,6 +247,14 @@
         "bloquesATort": 0,
         "neSaitPas": 2
       },
+      "verification_date_piece": {
+        "verites": 4,
+        "nonJuges": 1,
+        "accords": 3,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 0
+      },
       "verification_denomination": {
         "verites": 4,
         "nonJuges": 0,
@@ -233,11 +273,27 @@
       },
       "verification_frais_dca": {
         "verites": 6,
-        "nonJuges": 6,
-        "accords": 0,
+        "nonJuges": 0,
+        "accords": 6,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
+      },
+      "verification_greffe": {
+        "verites": 4,
+        "nonJuges": 0,
+        "accords": 4,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 0
+      },
+      "verification_identite_signataire": {
+        "verites": 4,
+        "nonJuges": 0,
+        "accords": 2,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 2
       },
       "verification_qualite_signataire": {
         "verites": 4,
@@ -273,18 +329,18 @@
       }
     },
     "total": {
-      "verites": 134,
-      "nonJuges": 27,
-      "accords": 91,
+      "verites": 162,
+      "nonJuges": 23,
+      "accords": 118,
       "passesATort": 1,
       "bloquesATort": 1,
-      "neSaitPas": 14
+      "neSaitPas": 19
     }
   },
   "rigDev": {
-    "versionMoteur": "dca-1.3.0",
-    "versionCorrespondances": "motifs-1",
-    "le": "2026-12-18 11:07",
+    "versionMoteur": "dca-1.4.0",
+    "versionCorrespondances": "motifs-2",
+    "le": "2026-12-18 12:56",
     "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
     "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
     "depots": 167,
@@ -315,11 +371,11 @@
       },
       "coherence_forme_juridique": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 27,
+        "accords": 110,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0
+        "neSaitPas": 13
       },
       "coherence_holding": {
         "verites": 150,
@@ -355,8 +411,8 @@
       },
       "coherence_type_entreprise": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 18,
+        "accords": 132,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -403,8 +459,8 @@
       },
       "presence_articles_legaux": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 18,
+        "accords": 132,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -451,8 +507,8 @@
       },
       "presence_donnees_chiffrees_compte_resultat": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 18,
+        "accords": 132,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -485,14 +541,6 @@
         "verites": 150,
         "nonJuges": 0,
         "accords": 150,
-        "passesATort": 0,
-        "bloquesATort": 0,
-        "neSaitPas": 0
-      },
-      "presence_texte_legal": {
-        "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -595,8 +643,8 @@
       },
       "verification_identite_signataire": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 90,
+        "accords": 60,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -643,12 +691,12 @@
       }
     },
     "total": {
-      "verites": 6613,
-      "nonJuges": 3029,
-      "accords": 3511,
+      "verites": 6463,
+      "nonJuges": 2300,
+      "accords": 4077,
       "passesATort": 2,
       "bloquesATort": 4,
-      "neSaitPas": 67
+      "neSaitPas": 80
     }
   }
 }

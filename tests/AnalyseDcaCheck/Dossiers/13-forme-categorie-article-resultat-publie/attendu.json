@@ -1,0 +1,224 @@
+{
+  "description": "Petite entreprise, compte de résultat confidentiel (niveau 2), pièces nommées par leur code INPI, sans lecture IA : la pièce publiée « bilan et annexes » (PJ_233) porte le compte de résultat chiffré (à réclamer, motif « retirer le compte de résultat ») ; le bilan imprime « SARL au capital » sous le nom d'une SAS ; la déclaration vise les micro-entreprises et ne cite pas l'article L.232-25 (trois alertes sans motif, à revoir).",
+  "etat": "Finie",
+  "synthese": "AReclamer",
+  "reclamation": [
+    "Le compte de résultat figure dans la pièce « PJ_233-500000001-bilan_et_annexes.pdf », qui est publiée",
+    "veuillez l'en retirer"
+  ],
+  "controles": {
+    "verification_siren": {
+      "verdict": "Conforme",
+      "trouve": "123456789",
+      "source": "DMTDCA_CODE_IDENTIFIANT (flux 900013)",
+      "attendu": "123456789",
+      "sourceAttendue": "rec.DossierRcs.Siren (dossier 2015B00042)"
+    },
+    "verification_denomination": {
+      "verdict": "Conforme",
+      "trouve": "Boulangerie des Essais SAS",
+      "source": "annualAccount.companyName",
+      "attendu": "BOULANGERIE DES ESSAIS",
+      "sourceAttendue": "INSPM_DENOMINATION_STATUT"
+    },
+    "verification_date_cloture": {
+      "verdict": "Conforme",
+      "trouve": "31/12/2024",
+      "source": "comptesAnnuels.dateCloture",
+      "attendu": "31/12/2024",
+      "sourceAttendue": "v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice 2)",
+      "raison": "seule déclarée : celle du JSON INPI"
+    },
+    "cloture_statutaire": {
+      "verdict": "Conforme",
+      "trouve": "31/12",
+      "source": "comptesAnnuels.dateCloture",
+      "attendu": "31/12",
+      "sourceAttendue": "INSPM_CLOTURE_STATUTAIRE"
+    },
+    "verification_date_fin_societe": {
+      "verdict": "Conforme",
+      "trouve": "31/12/2024",
+      "source": "comptesAnnuels.dateCloture",
+      "attendu": "fin de la société le 01/03/2114",
+      "sourceAttendue": "INSPM_EXPIRATION_PM"
+    },
+    "verification_continuite_exercices": {
+      "verdict": "Conforme",
+      "trouve": "01/01/2024",
+      "source": "dateDebutExerciceComptable",
+      "attendu": "01/01/2024",
+      "sourceAttendue": "exercice 1, clos le 31/12/2023"
+    },
+    "verification_exercice_deja_depose": {
+      "verdict": "Conforme",
+      "trouve": "aucun dépôt DCA de l'exercice clos le 31/12/2024",
+      "source": "v2.EXERCICE / v2.DEPOT_RCS",
+      "attendu": "exercice non déposé",
+      "sourceAttendue": "comptesAnnuels.dateCloture"
+    },
+    "coherence_niveau_confidentialite": {
+      "verdict": "Conforme",
+      "trouve": "bilan confidentiel non, résultat confidentiel oui, présentation simplifiée non",
+      "source": "DMTDCA_RESULTAT_CONFI",
+      "attendu": "niveau 2",
+      "sourceAttendue": "niveauConfidentialite"
+    },
+    "coherence_holding": {
+      "verdict": "Conforme",
+      "trouve": "Boulangerie, pâtisserie",
+      "source": "ACTVT_ACTIVITE_DECLAREE",
+      "attendu": "société non holding",
+      "sourceAttendue": "niveauConfidentialite"
+    },
+    "fichiers_declares": {
+      "verdict": "Conforme",
+      "trouve": "PJ_103-500000003-compte_de_resultat.pdf",
+      "source": "dossier des pièces du flux",
+      "attendu": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf",
+      "sourceAttendue": "DMTDCA_NOM_FICHIER"
+    },
+    "bilan_lisible": {
+      "verdict": "Conforme",
+      "trouve": "2 pièce(s) des comptes (« PJ_233-500000001-bilan_et_annexes.pdf », « PJ_103-500000003-compte_de_resultat.pdf »), 5 page(s)",
+      "source": "dossier des pièces du flux",
+      "attendu": "chaque page du bilan lisible",
+      "sourceAttendue": "dossier des pièces du flux"
+    },
+    "presence_bilan_actif": {
+      "verdict": "Conforme",
+      "trouve": "présente",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 1",
+      "attendu": "présente",
+      "sourceAttendue": "L.232-21"
+    },
+    "presence_bilan_passif": {
+      "verdict": "Conforme",
+      "trouve": "présente",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 2",
+      "attendu": "présente",
+      "sourceAttendue": "L.232-21"
+    },
+    "presence_compte_de_resultat": {
+      "verdict": "Conforme",
+      "trouve": "présente",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 3",
+      "attendu": "présente",
+      "sourceAttendue": "L.232-21"
+    },
+    "presence_annexes": {
+      "verdict": "Conforme",
+      "trouve": "présente",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 4",
+      "attendu": "présente",
+      "sourceAttendue": "DMTDCA_DISPENSE_ANNEXE"
+    },
+    "presence_declaration_confidentialite": {
+      "verdict": "Conforme",
+      "trouve": "présente",
+      "source": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf, page 1",
+      "attendu": "présente",
+      "sourceAttendue": "niveauConfidentialite"
+    },
+    "presence_bilan_simplifie": {
+      "verdict": "SansObjet",
+      "trouve": "pas de présentation simplifiée",
+      "source": "niveauConfidentialite",
+      "attendu": "non exigé",
+      "sourceAttendue": "niveauConfidentialite"
+    },
+    "presence_rapport_cac": {
+      "verdict": "SansObjet",
+      "trouve": "aucun commissaire aux comptes déclaré",
+      "source": "interventionCAC",
+      "attendu": "non exigé",
+      "sourceAttendue": "interventionCAC"
+    },
+    "presence_affectation_resultat": {
+      "verdict": "Conforme",
+      "trouve": "présente",
+      "source": "PJ_236-500000004-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf, page 1",
+      "attendu": "présente",
+      "sourceAttendue": "L.232-21"
+    },
+    "presence_signature": {
+      "verdict": "JeNeSaisPas",
+      "raison": "lecture IA non branchée"
+    },
+    "verification_identifiant_entreprise": {
+      "verdict": "JeNeSaisPas",
+      "raison": "lecture IA non branchée"
+    },
+    "taille_entreprise": {
+      "verdict": "JeNeSaisPas",
+      "raison": "trop peu de critères connus pour trancher (total du bilan : lecture IA non branchée"
+    },
+    "capital_social_bilan_vs_kbis": {
+      "verdict": "JeNeSaisPas",
+      "raison": "lecture IA non branchée"
+    },
+    "valeur_bilan_vs_pvag": {
+      "verdict": "JeNeSaisPas",
+      "raison": "lecture IA non branchée"
+    },
+    "verification_greffe": {
+      "verdict": "Conforme",
+      "trouve": "siège SPM au greffe 3801 (GRENOBLE), dossier 2015B00042 de type B1",
+      "source": "v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège SPM), rec.DossierRcs.TypeRcs (dossier 2015B00042)",
+      "attendu": "siège dans le ressort du greffe 3801 (GRENOBLE)",
+      "sourceAttendue": "v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE (le greffe de la base qui reçoit le flux)",
+      "raison": "le siège de la société est dans le ressort du greffe qui reçoit le dépôt"
+    },
+    "verification_frais_dca": {
+      "verdict": "Conforme",
+      "trouve": "44,77 € payés au guichet unique le 10/04/2025 : AC102 12,76 €, BO025 25 €, FP001 1,56 €, IN545 5,45 €",
+      "source": "JSON INPI du flux 900013 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.carts (paniers payés au guichet unique)",
+      "attendu": "aucun frais de relance ni d'injonction en plus du dépôt",
+      "sourceAttendue": "v2.EXERCICE.EXRCC_ID_DLGRC (dossier 2015B00042)",
+      "raison": "l'exercice 2 n'a jamais été relancé pour non-dépôt (aucune diligence)"
+    },
+    "verification_date_piece": {
+      "verdict": "Conforme",
+      "trouve": "31/12/2024",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 1 : « BILAN - ACTIF au 31/12/2024 »",
+      "attendu": "31/12/2024",
+      "sourceAttendue": "JSON INPI du flux 900013 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.content.comptesAnnuels.dateCloture",
+      "raison": "la date de clôture imprimée sur « PJ_233-500000001-bilan_et_annexes.pdf » (page 1) est celle de l'exercice déposé"
+    },
+    "coherence_forme_juridique": {
+      "verdict": "NonConforme",
+      "trouve": "SARL (SARL)",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 1 : « SARL au capital de 10 000 euros »",
+      "attendu": "Société par actions simplifiée (SAS)",
+      "sourceAttendue": "INSPM_FORME_JURIDIQUE_UTI",
+      "motif": "aucun",
+      "raison": "transformation non inscrite, ou pièce d'une autre société"
+    },
+    "coherence_type_entreprise": {
+      "verdict": "NonConforme",
+      "trouve": "micro-entreprise",
+      "source": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf, page 1",
+      "attendu": "petite entreprise (niveau 2",
+      "sourceAttendue": "niveauConfidentialite",
+      "motif": "aucun",
+      "raison": "la déclaration ou le niveau de confidentialité est faux"
+    },
+    "presence_articles_legaux": {
+      "verdict": "NonConforme",
+      "trouve": "aucune référence à l'article L.232-25",
+      "source": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf, page 1",
+      "attendu": "l'article L.232-25 du code de commerce cité",
+      "sourceAttendue": "code de commerce, L.232-25",
+      "motif": "aucun",
+      "raison": "ne cite pas l'article L.232-25"
+    },
+    "presence_donnees_chiffrees_compte_resultat": {
+      "verdict": "NonConforme",
+      "trouve": "compte de résultat chiffré dans « PJ_233-500000001-bilan_et_annexes.pdf » (bilan et annexes, publié sans le compte de résultat (code PJ_233))",
+      "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 3",
+      "attendu": "aucun compte de résultat chiffré dans les pièces publiées (niveau 2",
+      "sourceAttendue": "niveauConfidentialite",
+      "motif": "veuillez l'en retirer"
+    }
+  }
+}

@@ -1,15 +1,15 @@
 # Fiabilité de l'analyse des DCA dématérialisés — contrôle par contrôle
 
-Produit le 18/12/2026 à 11:07 par le banc `tests\AnalyseDcaFiabiliteCheck` (mesure sur base). Fichier régénéré à chaque mesure : ne pas l'éditer à la main.
+Produit le 18/12/2026 à 12:56 par le banc `tests\AnalyseDcaFiabiliteCheck` (mesure sur base). Fichier régénéré à chaque mesure : ne pas l'éditer à la main.
 
 | | |
 |---|---|
 | Décisions des greffiers lues dans | SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*) |
 | Période | demandes DCADEMAT créées du 01/01/2025 au 18/12/2026 |
-| Moteur V3 | version `dca-1.3.0`, lu sur 127.0.0.1,14330 / rigv3_rep_RIGDEV_v3_20261201_195429 (copie de dev de SQL-DEV\DEV / RIG_DEV préparée le 01/12/2026) quand elle a le flux, sinon SQL-DEV\DEV / RIG_DEV (tables dbo.*, lecture seule) |
+| Moteur V3 | version `dca-1.4.0`, lu sur 127.0.0.1,14330 / rigv3_rep_RIGDEV_v3_20261201_195429 (copie de dev de SQL-DEV\DEV / RIG_DEV préparée le 01/12/2026) quand elle a le flux, sinon SQL-DEV\DEV / RIG_DEV (tables dbo.*, lecture seule) |
 | Pièces des flux | `\\ged2.intranet.com\INTEGRATION_BILANS_DEMAT$\9995` (554 dossiers de flux) |
 | Lecture IA du moteur V3 (étage 2) | non branchée (porte fermée par défaut : aucune pièce n'est envoyée) — les contrôles de lecture sont « non jugés » |
-| Table motifs → contrôles | `motifs-1` (`tests\AnalyseDcaFiabiliteCheck\correspondances.json`) |
+| Table motifs → contrôles | `motifs-2` (`tests\AnalyseDcaFiabiliteCheck\correspondances.json`) |
 
 ## Les dépôts mesurés
 
@@ -26,11 +26,11 @@ Produit le 18/12/2026 à 11:07 par le banc `tests\AnalyseDcaFiabiliteCheck` (mes
 
 ## La décision du greffier se lit-elle par motif ? (hypothèse du cadrage, tranchée ici)
 
-**Tranchée : oui pour l'état, en partie pour le motif.** L'état de la demande (`DMND_ETAT_DEMANDE` V / N / O) dit toujours si le dépôt est passé. Le motif de l'événement attendu se lit, mais c'est un texte libre (code `9LIB`) dans 51,5 % des cas : la table de mots-clés en rattache **38,7 % à un contrôle de contenu**, 48 % à des frais à régler (contrôle `verification_frais_dca`, dans le moteur V3 depuis `dca-1.3.0`), 8,1 % sont une demande du déposant ou un motif général (aucun contrôle), et **5,2 % restent non rattachés**. La référence prend donc l'état pour tout dépôt et le motif seulement quand il vise un contrôle ; les avis contrôle par contrôle de l'écran la remplacent dès qu'ils existent.
+**Tranchée : oui pour l'état, en partie pour le motif.** L'état de la demande (`DMND_ETAT_DEMANDE` V / N / O) dit toujours si le dépôt est passé. Le motif de l'événement attendu se lit, mais c'est un texte libre (code `9LIB`) dans 51,5 % des cas : la table de mots-clés en rattache **39,3 % à un contrôle de contenu**, 48 % à des frais à régler (contrôle `verification_frais_dca`, dans le moteur V3 depuis `dca-1.3.0`), 8,1 % sont une demande du déposant ou un motif général (aucun contrôle), et **4,6 % restent non rattachés**. La référence prend donc l'état pour tout dépôt et le motif seulement quand il vise un contrôle ; les avis contrôle par contrôle de l'écran la remplacent dès qu'ils existent.
 
 - Motifs lus : 11 015 (sur 6 826 dépôts) ; texte libre `9LIB` : 5 678.
-- Rattachés à un contrôle de contenu : 4 262 ; frais seulement : 5 282 ; demande du déposant ou motif général : 896 ; non rattachés : 575.
-- Dépôts réclamés ou refusés : 1 440 — pour un défaut de contenu rattaché : 1 010 ; pour des frais seulement : 304 ; sans motif rattaché : 126.
+- Rattachés à un contrôle de contenu : 4 333 ; frais seulement : 5 282 ; demande du déposant ou motif général : 896 ; non rattachés : 504.
+- Dépôts réclamés ou refusés : 1 440 — pour un défaut de contenu rattaché : 1 022 ; pour des frais seulement : 304 ; sans motif rattaché : 114.
 - Dépôts validés après une réclamation (motifs présents, état V) : 5 386.
 
 | Règle de la table | Motifs pris |
@@ -51,6 +51,7 @@ Produit le 18/12/2026 à 11:07 par le banc `tests\AnalyseDcaFiabiliteCheck` (mes
 | Clôture et date statutaire | 139 |
 | Pièces fusionnées à séparer | 117 |
 | Annexes absentes | 113 |
+| Compte de résultat dans une pièce publiée | 84 |
 | Holding et confidentialité | 81 |
 | Affectation du résultat absente | 71 |
 | Pièce illisible | 52 |
@@ -65,17 +66,17 @@ Motifs non rattachés les plus fréquents (3 fois au moins) — candidats pour l
 | Texte du motif | Fois |
 |---|---:|
 | Demande directement refusée depuis l'onglet des demandes. | 24 |
-| MErci de retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la conf… | 19 |
 | Veuillez | 15 |
 | Nous avons bien reçu la régularisation, mais celle-ci étant partielle le dossier est rejet… | 9 |
 | Nous sommes contraint de refuser votre dossier pour incohérence, en effet votre bilan se c… | 8 |
 | Etant donné que la régularisation est partielle nous sommes contraint de rejeter le dossie… | 8 |
 | La régularisation étant partielle, le dossier est rejeté. | 8 |
-| Merci de retirer le compte de résultat de la pièce du bilan. | 7 |
 | Veuillez joindre le rapport sur la gestion du groupe. | 6 |
 | Rectifier la confidentialité qui est erronnée. | 5 |
-| Retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la confidentiali… | 5 |
-| Nous sommes contraint de refuser votre dossier pour incohérence. En effet, nous voyons tou… | 3 |
+| Merci de supprimer le doublon de la liasse comptable. | 3 |
+| Vous avez indiqué dans la synthèse qu'il s'agit d'un dépôt de comptes consolidés, or c'est… | 3 |
+| Veuillez régulariser avant que le dépôt ne soit refusé. | 3 |
+| Veuillez d'abord déposer les comptes sociaux avant les comptes consolidés. | 3 |
 
 ## En tout — sur les mêmes jugements
 
@@ -85,16 +86,16 @@ Les deux analyses ne jugent pas les mêmes contrôles : leurs taux ne se compare
 
 | Analyse | Dépôts | Contrôles | Jugements | Accord | Ne bloque pas à tort | Défauts bloqués | Laissés passer à tort | Bloqués à tort | Je ne sais pas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| IA de RIG v2 | 123 | 20 | 2 081 | 96,6 % | 97,9 % (2 038/2 081) | — | 0 | 43 | 28 |
-| Moteur V3 | 123 | 20 | 2 081 | 97,4 % | 99,9 % (2 079/2 081) | — | 0 | 2 | 52 |
+| IA de RIG v2 | 123 | 24 | 2 283 | 96,9 % | 98,1 % (2 240/2 283) | — | 0 | 43 | 28 |
+| Moteur V3 | 123 | 24 | 2 283 | 97,4 % | 99,9 % (2 281/2 283) | — | 0 | 2 | 58 |
 
-Sur ces 2 081 mêmes jugements, 2 081 (100 %) n'ont pour vérité que « dépôt validé, donc tout conforme » et 0 seulement sont un défaut relevé par le greffier : l'accord mesure ici surtout « ne bloque pas à tort ». Ce que chaque analyse trouve des défauts se lit dans « Défauts trouvés », plus bas.
+Sur ces 2 283 mêmes jugements, 2 283 (100 %) n'ont pour vérité que « dépôt validé, donc tout conforme » et 0 seulement sont un défaut relevé par le greffier : l'accord mesure ici surtout « ne bloque pas à tort ». Ce que chaque analyse trouve des défauts se lit dans « Défauts trouvés », plus bas.
 
 ### À part : ce que l'une juge et l'autre non (mêmes dépôts)
 
-**Le moteur V3 ne fait pas 1 023 jugements de RIG v2, sur 17 contrôles** : contrôles de lecture, **lecture IA fermée** — 613 jugements, 7 contrôle(s) (`capital_social_bilan_vs_kbis`, `presence_resolution_approuvee`, `presence_signature`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_qualite_signataire`, `verification_signataire_kbis`) ; contrôle absent du moteur V3 — 410 jugements, 10 contrôle(s) (`coherence_forme_juridique`, `coherence_titre_intitule`, `coherence_type_document`, `coherence_type_entreprise`, `piece_multiple_fusionnee`, `presence_articles_legaux`, `presence_donnees_chiffrees_compte_resultat`, `presence_texte_legal`, `verification_identite_signataire`, `verification_rapport_complet`). Ces jugements ne sont pas dans le tableau ci-dessus : le moteur V3 n'y est ni bon ni mauvais, il ne les fait pas.
+**Le moteur V3 ne fait pas 821 jugements de RIG v2, sur 12 contrôles** : contrôles de lecture, **lecture IA fermée** — 616 jugements, 8 contrôle(s) (`capital_social_bilan_vs_kbis`, `presence_resolution_approuvee`, `presence_signature`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_identite_signataire`, `verification_qualite_signataire`, `verification_signataire_kbis`) ; contrôle absent du moteur V3 — 205 jugements, 4 contrôle(s) (`coherence_titre_intitule`, `coherence_type_document`, `piece_multiple_fusionnee`, `verification_rapport_complet`). Ces jugements ne sont pas dans le tableau ci-dessus : le moteur V3 n'y est ni bon ni mauvais, il ne les fait pas.
 
-**L'IA de RIG v2 ne fait pas 1 028 jugements du moteur V3**, sur 28 contrôles — dont 6 qu'elle ne rend sur aucun de ces dépôts (`cloture_statutaire`, `fichiers_declares`, `mention_associe_unique`, `presence_bilan_simplifie`, `signature_declaration_confidentialite`, `verification_denomination`) ; les autres, elle ne les rend que sur une partie des dépôts. Ils ne sont pas non plus dans le tableau ci-dessus (colonne de droite).
+**L'IA de RIG v2 ne fait pas 1 369 jugements du moteur V3**, sur 33 contrôles — dont 6 qu'elle ne rend sur aucun de ces dépôts (`cloture_statutaire`, `fichiers_declares`, `mention_associe_unique`, `presence_bilan_simplifie`, `signature_declaration_confidentialite`, `verification_denomination`) ; les autres, elle ne les rend que sur une partie des dépôts. Ils ne sont pas non plus dans le tableau ci-dessus (colonne de droite).
 
 | Contrôle | id | Jugés par RIG v2 seule | Pourquoi le moteur V3 ne les juge pas | Jugés par le moteur V3 seul |
 |---|---|---:|---|---:|
@@ -105,17 +106,12 @@ Sur ces 2 081 mêmes jugements, 2 081 (100 %) n'ont pour vérité que « dépôt
 | Signataire inscrit au registre | `verification_signataire_kbis` | 122 | lecture IA fermée ×122 | 0 |
 | Qualité du signataire | `verification_qualite_signataire` | 21 | lecture IA fermée ×21 | 0 |
 | Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 122 | lecture IA fermée ×122 | 0 |
-| Coherence de la forme juridique de l'entreprise (RIG v2) | `coherence_forme_juridique` | 57 | contrôle absent du moteur V3 ×57 | 0 |
+| Signataire de la déclaration de confidentialité | `verification_identite_signataire` | 3 | lecture IA fermée ×3 | 51 |
 | Cohérence titre / intitulé (RIG v2) | `coherence_titre_intitule` | 77 | contrôle absent du moteur V3 ×77 | 0 |
 | Cohérence du contenu de la pièce (RIG v2) | `coherence_type_document` | 121 | contrôle absent du moteur V3 ×121 | 0 |
-| Cohérence taille / niveau de confidentialité (RIG v2) | `coherence_type_entreprise` | 72 | contrôle absent du moteur V3 ×72 | 0 |
 | Pièces jointes fusionnées (RIG v2) | `piece_multiple_fusionnee` | 2 | contrôle absent du moteur V3 ×2 | 0 |
-| Présence du texte légal (RIG v2) | `presence_articles_legaux` | 66 | contrôle absent du moteur V3 ×66 | 0 |
-| Présence de données chiffrées du compte de résultat (RIG v2) | `presence_donnees_chiffrees_compte_resultat` | 1 | contrôle absent du moteur V3 ×1 | 0 |
-| Présence du texte légal (RIG v2) | `presence_texte_legal` | 6 | contrôle absent du moteur V3 ×6 | 0 |
-| Vérification de l'identité du signataire (RIG v2) | `verification_identite_signataire` | 3 | contrôle absent du moteur V3 ×3 | 0 |
 | Vérification du rapport complet (RIG v2) | `verification_rapport_complet` | 5 | contrôle absent du moteur V3 ×5 | 0 |
-| **Total** (tous contrôles) | | **1 023** | | **1 028** |
+| **Total** (tous contrôles) | | **821** | | **1 369** |
 
 ### Chacune sur tous ses jugements — ne se comparent pas
 
@@ -123,10 +119,10 @@ Chaque ligne compte les contrôles que CETTE analyse juge : un taux plus haut d'
 
 | Analyse | Dépôts | Jugements | Accord | Laissés passer à tort | Bloqués à tort | Je ne sais pas | Non jugés |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| IA de RIG v2 — dépôts communs | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 310 |
-| Moteur V3 — dépôts communs | 127 | 3 109 | 98 % | 0 | 2 | 59 | 2 305 |
-| IA de RIG v2 — tous ses dépôts | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 310 |
-| Moteur V3 — tous ses dépôts | 167 | 3 584 | 98 % | 2 | 4 | 67 | 3 029 |
+| IA de RIG v2 — dépôts communs | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 187 |
+| Moteur V3 — dépôts communs | 127 | 3 652 | 98 % | 0 | 2 | 72 | 1 639 |
+| IA de RIG v2 — tous ses dépôts | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 187 |
+| Moteur V3 — tous ses dépôts | 167 | 4 163 | 97,9 % | 2 | 4 | 80 | 2 300 |
 
 ### Défauts trouvés
 
@@ -135,26 +131,38 @@ Le pendant de « ne bloque pas à tort » : sur les dépôts que le greffier a *
 | Analyse | Dépôts | Réclamés ou refusés | dont pour un défaut rattaché | En bloque au moins un | Le signale (je ne sais pas) | Le laisse passer | Ne le juge pas | Défauts bloqués (contrôle × dépôt) | Ne bloque pas à tort |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | IA de RIG v2 — ses dépôts | 127 | 4 | 2 | 0 | 0 | 0 | 2 | 0 % (0/2) | 98,6 % (3 061/3 104) |
-| Moteur V3 — les mêmes dépôts | 127 | 4 | 2 | 2 | 0 | 0 | 0 | 100 % (2/2) | 99,9 % (3 105/3 107) |
-| Moteur V3 — tous ses dépôts | 167 | 17 | 11 | 8 | 0 | 0 | 3 | 61,5 % (8/13) | 99,9 % (3 566/3 570) |
+| Moteur V3 — les mêmes dépôts | 127 | 4 | 2 | 2 | 0 | 0 | 0 | 100 % (2/2) | 99,9 % (3 648/3 650) |
+| Moteur V3 — tous ses dépôts | 167 | 17 | 11 | 8 | 0 | 0 | 3 | 61,5 % (8/13) | 99,9 % (4 145/4 149) |
 
 Les dépôts validés après une réclamation (7 parmi les dépôts mesurés, 12 défauts) n'entrent pas ici : le greffier a fini par les valider. Leurs défauts entrent dans « Défauts bloqués » du tableau de tête quand les deux analyses les jugent (0 ici). Un défaut que le moteur V3 « ne juge pas » est un contrôle qu'il n'a pas ou qu'il ne lit pas porte IA fermée, ou un dépôt aux pièces introuvables ; le détail par motif est sous la synthèse par dépôt.
 
-## Les contrôles ajoutés en `dca-1.3.0` : frais à régler, greffe compétent, date de clôture imprimée
+## Les contrôles de RIG v2 ajoutés au moteur V3 depuis `dca-1.2.0` : frais à régler (dca-1.3.0), greffe compétent (dca-1.3.0), date de clôture imprimée (dca-1.3.0), forme juridique imprimée (dca-1.4.0), catégorie nommée par la déclaration (dca-1.4.0), article l.232-25 cité (dca-1.4.0), compte de résultat hors des pièces publiées (dca-1.4.0), signataire de la déclaration (lecture ia) (dca-1.4.0)
 
-Trois contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas, décidés par le code, sans IA. **Rendus** : ce que le moteur V3 dit sur tous les dépôts qu'il a analysés. **Jugements** : ceux dont le greffier a tranché le contrôle (référence en bas de page). **Mêmes dépôts** : les jugements que les DEUX analyses rendent (conforme, non conforme ou je ne sais pas) — seul endroit où l'accord de RIG v2 et celui du moteur V3 se comparent.
+8 des 13 contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas en `dca-1.2.0` : décidés par le code, sans IA, sauf la question fermée de lecture marquée « lecture IA » (non jugée tant que la porte est fermée). **Rendus** : ce que le moteur V3 dit sur tous les dépôts qu'il a analysés. **Jugements** : ceux dont le greffier a tranché le contrôle (référence en bas de page). **Mêmes dépôts** : les jugements que les DEUX analyses rendent (conforme, non conforme ou je ne sais pas) — seul endroit où l'accord de RIG v2 et celui du moteur V3 se comparent. Ceux qui restent absents, et pourquoi : « Les contrôles de RIG v2 que le moteur V3 ne fait pas », plus bas.
 
-| Contrôle | Rendus par le moteur V3 | Jugements V3 | Accord avec le greffier | Bloqués à tort | Laissés passer à tort | Je ne sais pas | Mêmes dépôts | Accord V3 | Accord RIG v2 | RIG v2 : bloqués à tort |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Frais à régler `verification_frais_dca` | conforme 150 · non conforme 12 · je ne sais pas 5 | 158 | 94,3 % (149/158) | 4 | 0 | 5 | 123 | 97,6 % (120/123) | 77,2 % (95/123) | 28 |
-| Greffe compétent `verification_greffe` | conforme 167 | 150 | 100 % (150/150) | 0 | 0 | 0 | 118 | 100 % (118/118) | 100 % (118/118) | 0 |
-| Date de clôture imprimée `verification_date_piece` | conforme 120 · je ne sais pas 6 · non joué 41 (pièces introuvables) | 123 | 95,1 % (117/123) | 0 | 0 | 6 | 122 | 95,9 % (117/122) | 100 % (122/122) | 0 |
+| Contrôle | Ajouté en | Rendus par le moteur V3 | Jugements V3 | Accord avec le greffier | Bloqués à tort | Laissés passer à tort | Je ne sais pas | Mêmes dépôts | Accord V3 | Accord RIG v2 | RIG v2 : bloqués à tort |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Frais à régler `verification_frais_dca` | `dca-1.3.0` | conforme 150 · non conforme 12 · je ne sais pas 5 | 158 | 94,3 % (149/158) | 4 | 0 | 5 | 123 | 97,6 % (120/123) | 77,2 % (95/123) | 28 |
+| Greffe compétent `verification_greffe` | `dca-1.3.0` | conforme 167 | 150 | 100 % (150/150) | 0 | 0 | 0 | 118 | 100 % (118/118) | 100 % (118/118) | 0 |
+| Date de clôture imprimée `verification_date_piece` | `dca-1.3.0` | conforme 120 · je ne sais pas 6 · non joué 41 (pièces introuvables) | 123 | 95,1 % (117/123) | 0 | 0 | 6 | 122 | 95,9 % (117/122) | 100 % (122/122) | 0 |
+| Forme juridique imprimée `coherence_forme_juridique` | `dca-1.4.0` | conforme 53 · je ne sais pas 14 · sans objet 59 · non joué 41 (pièces introuvables) | 123 | 89,4 % (110/123) | 0 | 0 | 13 | 57 | 89,5 % (51/57) | 100 % (57/57) | 0 |
+| Catégorie nommée par la déclaration `coherence_type_entreprise` | `dca-1.4.0` | conforme 73 · je ne sais pas 1 · sans objet 62 · non joué 31 (pièces introuvables) | 132 | 100 % (132/132) | 0 | 0 | 0 | 72 | 100 % (72/72) | 100 % (72/72) | 0 |
+| Article L.232-25 cité `presence_articles_legaux` | `dca-1.4.0` | conforme 74 · sans objet 62 · non joué 31 (pièces introuvables) | 132 | 100 % (132/132) | 0 | 0 | 0 | 72 | 100 % (72/72) | 100 % (72/72) | 0 |
+| Compte de résultat hors des pièces publiées `presence_donnees_chiffrees_compte_resultat` | `dca-1.4.0` | conforme 74 · sans objet 62 · non joué 31 (pièces introuvables) | 132 | 100 % (132/132) | 0 | 0 | 0 | 1 | 100 % (1/1) | 100 % (1/1) | 0 |
+| Signataire de la déclaration (lecture IA) `verification_identite_signataire` | `dca-1.4.0` | sans objet 62 · non joué 105 (lecture IA fermée) | 60 | 100 % (60/60) | 0 | 0 | 0 | 0 | — | — | 0 |
 
 - **Frais à régler** (`verification_frais_dca`) — source : relances et injonction de déposer de l'exercice (`v2.EXERCICE` → `DILIGENCE_RCS` → `RELANCE_RCS`, `INSTANCE`), non facturées à l'arrivée du flux, contre le panier payé au guichet unique (JSON INPI, `annualAccount.carts`). **Le montant n'est pas dans la base** : RIG v2 le calcule au tarif du jour par sa facturation (l'article `RCSDCA1` est facturé 0 € et ses composants à part, `ARTICLE_UTILISE` de RIG_DEV) — le motif nomme les frais et leur date, le greffier en porte le montant.
   « Je ne sais pas » : la diligence # dit une relance faite (…) mais la base n'en garde aucune (…) ×4 ; frais de la relance n° # du #/#/# pour non-dépôt des comptes : facturés, mais pas par la demande de ce flux, et la diligence est close le #/#/#, après son arriv… ×1.
 - **Greffe compétent** (`verification_greffe`) — source : le dossier RCS du dépôt et le ressort du greffe de la base (`v2.INFO_GREFFE`) : son siège (`ETABLISSEMENT` SPM / HRM), sinon son établissement principal. Non conforme seulement sans aucun dossier ; un siège dans un autre ressort (inscription secondaire) reste « je ne sais pas » : RIG_DEV en a refusé 12 pour incompétence et validé 15 depuis 2025.
 - **Date de clôture imprimée** (`verification_date_piece`) — source : le texte des pages classées bilan ou compte de résultat (couche texte ou reconnaissance de texte), lu par expressions régulières (« exercice clos le … », « du … au … », « bilan au … », « Exercice N … ») contre la clôture déposée ; une date lue par reconnaissance de texte, ou celle d'un autre exercice seule, rend « je ne sais pas ».
   « Je ne sais pas » : aucune date de clôture lue sur le bilan ni le compte de résultat (…) ×3 ; aucune date de clôture lue sur le bilan ni le compte de résultat (…) ; pièce illisible (…) ×3.
+- **Forme juridique imprimée** (`coherence_forme_juridique`) — source : la mention « forme + au capital » liée à la société (sur la ligne de sa dénomination, ou en tête de la suivante : « X, SAS au capital de … ») contre `INSPM_FORME_JURIDIQUE_UTI` ; aucune mention : sans objet, comme RIG v2 (« si présente ») ; une autre forme : non conforme sans motif (à revoir), « je ne sais pas » si elle est lue par reconnaissance de texte.
+  « Je ne sais pas » : pièce illisible (…) : la forme juridique y est peut-être imprimée ×13 ; forme imprimée « … », mais la forme juridique du registre n'est pas reconnue (…) : rien à quoi la comparer ×1.
+- **Catégorie nommée par la déclaration** (`coherence_type_entreprise`) — source : la catégorie que nomme la déclaration de confidentialité (micro-entreprise, petite ou moyenne entreprise) contre le niveau demandé — la définition de RIG v2 relue dans ses réponses (« Le corps du document mentionne explicitement « microentreprises » et le niveau de confidentialité de référence est NC 1 »). La taille calculée sur les chiffres est `taille_entreprise` : le JSON INPI ne porte que le nombre de salariés (`InpiDca.Json.cs:40`).
+  « Je ne sais pas » : la déclaration nomme plusieurs catégories (…) : celle de la société se lit sur la pièce ×1.
+- **Article L.232-25 cité** (`presence_articles_legaux`) — source : « 232-25 » dans le texte de la déclaration de confidentialité ; non lu avec le corps de la déclaration lisible en couche texte : non conforme sans motif ; texte partiel ou reconnaissance de texte : « je ne sais pas ». `presence_texte_legal` de RIG v2 (déclaration du compte de résultat) y mène.
+- **Compte de résultat hors des pièces publiées** (`presence_donnees_chiffrees_compte_resultat`) — source : aux niveaux 1, 2 et 4, une page titrée « compte de résultat » avec au moins quatre postes chiffrés dans une pièce publiée (la déclaration ; aux niveaux 2 et 4, le bilan ou l'annexe que leur code INPI annonce sans compte de résultat : PJ_102, 104, 154, 233, 234) : non conforme, motif « retirer le compte de résultat » (règle de motif ajoutée en `motifs-2`).
+- **Signataire de la déclaration (lecture IA)** (`verification_identite_signataire`) — source : question fermée de lecture (`QuestionsDca.cs`) : le nom du signataire de la déclaration de confidentialité, cité, que le code compare aux dirigeants inscrits. **Porte de lecture IA fermée** : non jugé tant que le service n'est pas choisi.
 
 **Dépôts réclamés ou refusés pour des frais** (parmi ceux qu'a analysés le moteur V3) : 8 — **repérés par le moteur V3 : 8** (non conforme (frais réclamés) ×8) ; flux : 87127, 87295, 87449, 87735, 87887, 88002, 88054, 88251.
 
@@ -178,24 +186,59 @@ Trois contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas, décidés par l
 | 83882 | validé | Un règlement de : 2,71 € pour la relance du 25/11/2025 | je ne sais pas (signalé) | la diligence 172931 dit une relance faite (état de relance 2) mais la base n'en garde aucune (v2.RELANCE_RCS) |
 | 86362 | validé | Un règlement de : 2,86 € pour la relance du 16/10/2025 | je ne sais pas (signalé) | la diligence 170108 dit une relance faite (état de relance 2) mais la base n'en garde aucune (v2.RELANCE_RCS) |
 
-## Avant / après : `dca-1.2.0`, `dca-1.3.0` et l'IA de RIG v2
+## Les contrôles de RIG v2 que le moteur V3 ne fait pas
 
-`dca-1.2.0` : mesure du 2026-12-18 09:13 sur 167 dépôts (SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*)). `dca-1.3.0` : cette mesure, sur tous ses dépôts (167) et sur les 127 dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**. La ligne « Tous les contrôles » additionne, dans chaque colonne, les contrôles que CETTE analyse juge : d'une version du moteur à l'autre elle se compare, mais pas entre le moteur V3 et RIG v2, qui ne jugent pas les mêmes contrôles — leur comparaison est dans « En tout — sur les mêmes jugements ».
+En `dca-1.2.0`, **13 contrôles** de l'IA de RIG v2 n'avaient pas d'équivalent dans le moteur V3. Depuis, **décidés par le code** : 3 en `dca-1.3.0` (`verification_frais_dca`, `verification_greffe`, `verification_date_piece`), 4 en `dca-1.4.0` (`coherence_forme_juridique`, `coherence_type_entreprise`, `presence_articles_legaux`, `presence_donnees_chiffrees_compte_resultat`) ; **question fermée de lecture IA** (non jugée tant que la porte est fermée) : `verification_identite_signataire` (dca-1.4.0) ; **même contrôle qu'un ajouté** : `presence_texte_legal` → `presence_articles_legaux`. **4 restent absents** en `dca-1.4.0` : **lecture IA requise** — 3 (`coherence_titre_intitule`, `coherence_type_document`, `verification_rapport_complet`) ; **décision par le code non sûre** — 1 (`piece_multiple_fusionnee`). « Lecture IA requise » : il faut comprendre le contenu d'une page, ce que la porte de lecture IA (fermée, aucune pièce envoyée) fera par une question fermée. « Décision par le code non sûre » : le code pourrait le tenter, mais il bloquerait à tort ou ne trancherait presque jamais (la colonne dit pourquoi).
 
-| Contrôle | `dca-1.2.0` | `dca-1.3.0` — tous | `dca-1.3.0` — communs | IA de RIG v2 — communs | Pourquoi le moteur V3 reste sous RIG v2 |
+Ce que RIG v2 vérifie est lu dans ses propres réponses (`DMTDCA_JSON_IA` : `libelle`, `explication`, `valeurAttendue`, `valeurTrouvee`) : le code de son service IA n'est pas dans RigApplication (`IADca.cs` n'en garde que les noms). **Rendus** : chaque pièce où RIG v2 rend ce contrôle (un dépôt peut en compter plusieurs).
+
+| Contrôle (libellé RIG v2) | id | Rendus par RIG v2 | Ce que RIG v2 vérifie (explication la plus fréquente) | Pourquoi le moteur V3 ne le fait pas |
+|---|---|---|---|---|
+| Cohérence titre / intitulé | `coherence_titre_intitule` | 77 sur 77 dépôts : CORRESPOND ×77 | Le document est explicitement intitulé "DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS MICRO ENTREPRISE". Cet intitulé correspond bien à une déclaration de confidentialité des comptes annuels attendue pour la PJ_146. (×2) | **lecture IA** : RIG v2 le rend sur CHAQUE pièce (son titre est-il celui de la pièce attendue pour son code PJ : déclaration PJ_146, rapport PJ_235…) ; une question fermée du moteur V3 porte sur UNE pièce d'une nature, pas sur toutes. La part sûre est déjà faite par le code : le classement compare le titre lu au nom annoncé (doute « nom contraire » → « je ne sais pas » des contrôles de présence). |
+| Cohérence du contenu de la pièce | `coherence_type_document` | 123 sur 123 dépôts : CORRESPOND ×123 | Document principal identifié: PV / décisions de l'associée unique contenant une décision d'affectation du résultat. Aucun document joint bloquant n'est détecté. Le contenu correspond bien à un PV ou une décision d'organe… (×2) | **lecture IA** : RIG v2 juge le CONTENU de la pièce (« PV d'AG ou décision d'organe compétent contenant l'affectation du résultat », « aucun document joint bloquant ») : il faut comprendre la page. Sur le procès-verbal, il redoublerait presence_affectation_resultat (classement) et presence_resolution_approuvee (question fermée), qui le font déjà. |
+| Présence de plusieurs Pièces jointes fusionnées | `piece_multiple_fusionnee` | 2 sur 2 dépôts : PROCHE ×2 | Plusieurs fichiers PJ_236 ont été fusionnés avant analyse: PJ_236-360578941-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf, PJ_236-360578976-pv_dassemblee_proposition_et_resolution_daffectatio… (×1) | **code non sûr** : RIG v2 signale (PROCHE, attendu NON / trouvé OUI) qu'il a FUSIONNÉ avant analyse plusieurs fichiers d'un même code PJ (un PJ_236 en trois fichiers) : un artefact de son traitement ; le moteur V3 lit chaque fichier à part. Le sens du motif « séparer » (117 motifs : un PDF qui porte plusieurs pièces) n'est pas sûr par le code : un PJ_232 porte normalement bilan, compte de résultat et annexes, et une annexe cite l'affectation du résultat ou la confidentialité ; des natures différentes dans un fichier bloqueraient à tort. |
+| Vérification du rapport complet | `verification_rapport_complet` | 5 sur 5 dépôts : CORRESPOND ×5 | Les éléments obligatoires du rapport CAC sont présents : opinion, fondement de l'opinion, observations, vérifications spécifiques, identification du CAC, date et lieu du rapport. (×3) | **lecture IA** : RIG v2 vérifie que le rapport du commissaire a toutes ses parties (opinion, fondement de l'opinion, vérifications spécifiques, identification, date et lieu). Une question fermée « toutes les parties sont-elles là ? » ferait juger l'IA : une citation ne prouve pas cinq parties, contraire au modèle (le code juge, l'IA cite). Piste : le code sur les titres normalisés du rapport (NEP 700), à mesurer d'abord (5 jugements RIG v2 seulement, rapports souvent scannés). |
+
+- `coherence_titre_intitule` — ce que RIG v2 a écrit (les formes les plus fréquentes, chiffres masqués pour les regrouper ; un exemple chacune) :
+  - CORRESPOND ×2 (flux 88837, PJ_146) : « Le document est explicitement intitulé "DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS MICRO ENTREPRISE". Cet intitulé correspond bien à une déclaration de confidentialité des comptes annuels attendue pour la PJ_146. » — attendu « Déclaration de confidentialité des comptes annuels », trouvé « DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS MICRO ENTREPRISE »
+  - CORRESPOND ×2 (flux 88964, PJ_235) : « Titre trouvé en page 1 et page 2 : "Rapport du Commissaire aux comptes sur les comptes annuels". Ce titre correspond clairement à un rapport du CAC. » — attendu « Rapport du commissaire aux comptes », trouvé « Rapport du Commissaire aux comptes sur les comptes annuels »
+  - CORRESPOND ×2 (flux 88970, PJ_146) : « Intitulé lu: "DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS". Le document correspond explicitement à la déclaration attendue pour la PJ_146. » — attendu « Déclaration de confidentialité des comptes annuels », trouvé « DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS »
+  - CORRESPOND ×1 (flux 88821, PJ_146) : « Le titre exact « DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS - MICRO-ENTREPRISE » (page 1) identifie explicitement la déclaration de confidentialité des comptes annuels attendue en PJ_146. » — attendu « Déclaration de confidentialité des comptes annuels », trouvé « DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS - MICRO-ENTREPRISE »
+- `coherence_type_document` — ce que RIG v2 a écrit (les formes les plus fréquentes, chiffres masqués pour les regrouper ; un exemple chacune) :
+  - CORRESPOND ×1 (flux 88816, PJ_236) : « Le document principal est un PV / résolution d'affectation du résultat : "RESOLUTION D'AFFECTATION DU RESULTAT..." avec une décision adoptée par les associés. Aucun document joint bloquant n'est détecté. Il s'agit bien d'un PV d'AG ou décision d'organe compétent contenant l'affectation du résultat. » — attendu « PV d'AG ou décision d'organe compétent contenant l'affectation du résultat », trouvé « PV d'AG : résolution d'affectation du résultat adoptée par les associés »
+  - CORRESPOND ×1 (flux 88819, PJ_236) : « Le document est un procès-verbal d'Assemblée Générale Ordinaire Annuelle, mentionné en titre 'ASSEMBLÉE GÉNÉRALE ORDINAIRE ANNUELLE DU 26 JUIN 2026'. Il contient une résolution d'affectation du résultat votée et adoptée. Aucun document joint n'est mentionné dans le contenu. Le document principal est… » — attendu « PV d'AG ou décision d'organe compétent contenant l'affectation du résultat », trouvé « PV d'Assemblée Générale Ordinaire Annuelle contenant la résolution d'affectation du résultat »
+  - CORRESPOND ×1 (flux 88820, PJ_236) : « Le document principal est un procès-verbal d'Assemblée Générale Ordinaire Annuelle contenant une proposition et une résolution d'affectation du résultat. Il contient également une résolution adoptée. Aucun document joint autre que le PV n'est mentionné. Le type de document correspond donc à un PV d'… » — attendu « PV d'AG ou décision d'organe compétent contenant l'affectation du résultat », trouvé « PV d'Assemblée Générale Ordinaire Annuelle contenant la résolution d'affectation du résultat »
+  - CORRESPOND ×1 (flux 88821, PJ_236) : « Le document est un procès-verbal d'assemblée générale ordinaire annuelle et contient une résolution d'affectation du résultat. Aucun document joint indépendant n'est détecté. » — attendu « PV d'AG ou décision d'organe compétent contenant l'affectation du résultat », trouvé « PV d'assemblée générale ordinaire annuelle avec résolution d'affectation du résultat »
+- `piece_multiple_fusionnee` — ce que RIG v2 a écrit (les formes les plus fréquentes, chiffres masqués pour les regrouper ; un exemple chacune) :
+  - PROCHE ×1 (flux 89210, PJ_236) : « Plusieurs fichiers PJ_236 ont été fusionnés avant analyse: PJ_236-360578941-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf, PJ_236-360578976-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf, PJ_236-360578997-pv_dassemblee_proposition_et_resolutio… » — attendu « NON », trouvé « OUI »
+  - PROCHE ×1 (flux 89216, PJ_233) : « Plusieurs fichiers PJ_233 ont été fusionnés avant analyse: PJ_233-419620294-bilan_et_annexes.pdf, PJ_233-419620295-bilan_et_annexes.pdf, PJ_233-419620297-bilan_et_annexes.pdf. Mapping pages du PDF fusionné: PJ_233-419620294-bilan_et_annexes.pdf: pages 1-3; PJ_233-419620295-bilan_et_annexes.pdf: page… » — attendu « NON », trouvé « OUI »
+- `verification_rapport_complet` — ce que RIG v2 a écrit (les formes les plus fréquentes, chiffres masqués pour les regrouper ; un exemple chacune) :
+  - CORRESPOND ×3 (flux 88940, PJ_235) : « Les éléments obligatoires du rapport CAC sont présents : opinion, fondement de l'opinion, observations, vérifications spécifiques, identification du CAC, date et lieu du rapport. » — attendu « Rapport complet », trouvé « OUI »
+  - CORRESPOND ×1 (flux 88925, PJ_235) : « Les éléments obligatoires du rapport CAC sont présents : opinion, fondement de l'opinion, observation, vérifications spécifiques, identification du CAC, date et lieu du rapport. » — attendu « Rapport complet », trouvé « OUI »
+  - CORRESPOND ×1 (flux 89057, PJ_235) : « Les éléments obligatoires du rapport CAC sont présents : opinion et fondement de l'opinion, observation, vérifications spécifiques, identification du commissaire aux comptes et date/lieu du rapport. Les comptes joints comprennent un bilan actif et passif, un compte de résultat substantiel avec résul… » — attendu « Rapport complet », trouvé « OUI »
+
+## Avant / après : `dca-1.3.0`, `dca-1.4.0` et l'IA de RIG v2
+
+`dca-1.3.0` : mesure du 2026-12-18 11:07 sur 167 dépôts (SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*)). `dca-1.4.0` : cette mesure, sur tous ses dépôts (167) et sur les 127 dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**. La ligne « Tous les contrôles » additionne, dans chaque colonne, les contrôles que CETTE analyse juge : d'une version du moteur à l'autre elle se compare, mais pas entre le moteur V3 et RIG v2, qui ne jugent pas les mêmes contrôles — leur comparaison est dans « En tout — sur les mêmes jugements ».
+
+| Contrôle | `dca-1.3.0` | `dca-1.4.0` — tous | `dca-1.4.0` — communs | IA de RIG v2 — communs | Pourquoi le moteur V3 reste sous RIG v2 |
 |---|---:|---:|---:|---:|---|
-| **Tous les contrôles** (chacune les siens) | 98,2 % (3 153) · B 0 · P 2 | 98 % (3 584) · B 4 · P 2 | 98 % (3 109) · B 2 · P 0 | 97,5 % (3 104) · B 43 · P 0 | |
+| **Tous les contrôles** (chacune les siens) | 98 % (3 584) · B 4 · P 2 | 97,9 % (4 163) · B 4 · P 2 | 98 % (3 652) · B 2 · P 0 | 97,5 % (3 104) · B 43 · P 0 | |
 | SIREN `verification_siren` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 |  |
 | Dénomination `verification_denomination` | 99,3 % (150) · B 0 · P 0 | 99,3 % (150) · B 0 · P 0 | 99,2 % (123) · B 0 · P 0 | — |  |
+| Forme juridique imprimée et registre `coherence_forme_juridique` | — | 89,4 % (123) · B 0 · P 0 | 89,4 % (123) · B 0 · P 0 | 100 % (57) · B 0 · P 0 | **pièce** — 12 sur 13 écart(s) : pièce illisible (…) : la forme juridique y est peut-être imprimée (autres causes : 1) |
 | Date de clôture `verification_date_cloture` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 98,4 % (122) · B 2 · P 0 |  |
 | Clôture à la date statutaire `cloture_statutaire` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | — |  |
 | Date de fin de la société `verification_date_fin_societe` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 |  |
-| Greffe compétent `verification_greffe` | — | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (118) · B 0 · P 0 |  |
-| Frais de relance et d'injonction à régler `verification_frais_dca` | — | 94,3 % (158) · B 4 · P 0 | 97,6 % (125) · B 2 · P 0 | 77,2 % (123) · B 28 · P 0 |  |
+| Greffe compétent `verification_greffe` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (118) · B 0 · P 0 |  |
+| Frais de relance et d'injonction à régler `verification_frais_dca` | 94,3 % (158) · B 4 · P 0 | 94,3 % (158) · B 4 · P 0 | 97,6 % (125) · B 2 · P 0 | 77,2 % (123) · B 28 · P 0 |  |
 | Continuité des exercices `verification_continuite_exercices` | 98,7 % (150) · B 0 · P 0 | 98,7 % (150) · B 0 · P 0 | 98,4 % (123) · B 0 · P 0 | 81,1 % (122) · B 4 · P 0 |  |
 | Exercice déjà déposé `verification_exercice_deja_depose` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 |  |
 | Niveau de confidentialité (flux / INPI) `coherence_niveau_confidentialite` | 99,3 % (150) · B 0 · P 1 | 99,3 % (150) · B 0 · P 1 | 100 % (123) · B 0 · P 0 | 100 % (34) · B 0 · P 0 |  |
 | Holding et confidentialité `coherence_holding` | 96,7 % (150) · B 0 · P 0 | 96,7 % (150) · B 0 · P 0 | 96,7 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 | **règle** — 4 sur 4 écart(s) : l'activité mentionne des participations ou des valeurs mobilières : holding à vérifier (…) |
+| Catégorie d'entreprise nommée par la déclaration `coherence_type_entreprise` | — | 100 % (132) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
+| Article L.232-25 cité par la déclaration `presence_articles_legaux` | — | 100 % (132) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
+| Compte de résultat hors des pièces publiées `presence_donnees_chiffrees_compte_resultat` | — | 100 % (132) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (1) · B 0 · P 0 |  |
 | Fichiers déclarés par le flux `fichiers_declares` | 100 % (123) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | — |  |
 | Pièces lisibles `bilan_lisible` | 83,7 % (123) · B 0 · P 0 | 83,7 % (123) · B 0 · P 0 | 83,7 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 | **pièce** — 20 sur 20 écart(s) : pièce illisible (…) |
 | Présence du bilan actif `presence_bilan_actif` | 91,1 % (123) · B 0 · P 0 | 91,1 % (123) · B 0 · P 0 | 91,1 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 11 sur 11 écart(s) : le bilan actif : classement incertain, pièce « … » (…) |
@@ -206,7 +249,7 @@ Trois contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas, décidés par l
 | Présence du bilan simplifié `presence_bilan_simplifie` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | — |  |
 | Présence du rapport du commissaire aux comptes `presence_rapport_cac` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (88) · B 0 · P 0 |  |
 | Présence de l'affectation du résultat `presence_affectation_resultat` | 93,5 % (123) · B 0 · P 0 | 93,5 % (123) · B 0 · P 0 | 93,5 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 8 sur 8 écart(s) : la proposition et la résolution d'affectation du résultat : classement incertain, pièce « … » (…) |
-| Date de clôture imprimée sur les comptes `verification_date_piece` | — | 95,1 % (123) · B 0 · P 0 | 95,1 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **règle** — 3 sur 6 écart(s) : aucune date de clôture lue sur le bilan ni le compte de résultat (…) (autres causes : 3) |
+| Date de clôture imprimée sur les comptes `verification_date_piece` | 95,1 % (123) · B 0 · P 0 | 95,1 % (123) · B 0 · P 0 | 95,1 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **règle** — 3 sur 6 écart(s) : aucune date de clôture lue sur le bilan ni le compte de résultat (…) (autres causes : 3) |
 | Taille de l'entreprise et confidentialité demandée `taille_entreprise` | 100 % (60) · B 0 · P 0 | 100 % (60) · B 0 · P 0 | 100 % (51) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
 | Capital social du bilan et du registre `capital_social_bilan_vs_kbis` | 0 % (4) · B 0 · P 0 | 0 % (4) · B 0 · P 0 | 0 % (1) · B 0 · P 0 | 100 % (34) · B 0 · P 0 | **lecture IA fermée** — 122 sur 123 écart(s) : capital au bilan : lecture IA non branchée (autres causes : 1) |
 | Résultat du bilan et de l'affectation `valeur_bilan_vs_pvag` | — | — | — | 98,3 % (120) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : résultat au bilan : lecture IA non branchée |
@@ -216,17 +259,12 @@ Trois contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas, décidés par l
 | Résolution d'affectation du résultat votée `presence_resolution_approuvee` | — | — | — | 100 % (122) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : lecture IA non branchée |
 | Décision de l'associé unique `mention_associe_unique` | 100 % (72) · B 0 · P 0 | 100 % (72) · B 0 · P 0 | 100 % (52) · B 0 · P 0 | — |  |
 | Signature de la déclaration de confidentialité `signature_declaration_confidentialite` | 100 % (60) · B 0 · P 0 | 100 % (60) · B 0 · P 0 | 100 % (51) · B 0 · P 0 | — |  |
+| Signataire de la déclaration de confidentialité `verification_identite_signataire` | — | 100 % (60) · B 0 · P 0 | 100 % (51) · B 0 · P 0 | 100 % (3) · B 0 · P 0 |  |
 | Rapport du commissaire aux comptes sur les comptes annuels `verification_type_rapport` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (5) · B 0 · P 0 |  |
 | Signature du commissaire aux comptes `presence_signature_cac` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (5) · B 0 · P 0 |  |
-| Coherence de la forme juridique de l'entreprise (RIG v2) `coherence_forme_juridique` | — | — | — | 100 % (57) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
 | Cohérence titre / intitulé (RIG v2) `coherence_titre_intitule` | — | — | — | 100 % (77) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
 | Cohérence du contenu de la pièce (RIG v2) `coherence_type_document` | — | — | — | 100 % (121) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
-| Cohérence taille / niveau de confidentialité (RIG v2) `coherence_type_entreprise` | — | — | — | 100 % (72) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
 | Pièces jointes fusionnées (RIG v2) `piece_multiple_fusionnee` | — | — | — | 0 % (2) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
-| Présence du texte légal (RIG v2) `presence_articles_legaux` | — | — | — | 100 % (66) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
-| Présence de données chiffrées du compte de résultat (RIG v2) `presence_donnees_chiffrees_compte_resultat` | — | — | — | 100 % (1) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
-| Présence du texte légal (RIG v2) `presence_texte_legal` | — | — | — | 100 % (6) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
-| Vérification de l'identité du signataire (RIG v2) `verification_identite_signataire` | — | — | — | 100 % (3) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
 | Vérification du rapport complet (RIG v2) `verification_rapport_complet` | — | — | — | 100 % (5) · B 0 · P 0 | **règle** — contrôle de RIG v2 sans équivalent dans le moteur V3 |
 
 ## Par contrôle — IA de RIG v2 contre moteur V3, sur les dépôts communs
@@ -237,6 +275,7 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | SIREN | `verification_siren` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Dénomination | `verification_denomination` | 123 / 123 | — | — | — | — | 123 | 122/123 = 99,2 % | 0 | 0 | 1 | 0 |
+| Forme juridique imprimée et registre | `coherence_forme_juridique` | 123 / 123 | 57/57 = 100 % | 0 | 0 | 0 | 66 | 110/123 = 89,4 % | 0 | 0 | 13 | 0 |
 | Date de clôture | `verification_date_cloture` | 123 / 123 | 120/122 = 98,4 % | 0 | 2 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Clôture à la date statutaire | `cloture_statutaire` | 123 / 123 | — | — | — | — | 123 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Date de fin de la société | `verification_date_fin_societe` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
@@ -246,6 +285,9 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 | Exercice déjà déposé | `verification_exercice_deja_depose` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Niveau de confidentialité (flux / INPI) | `coherence_niveau_confidentialite` | 123 / 123 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Holding et confidentialité | `coherence_holding` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 119/123 = 96,7 % | 0 | 0 | 4 | 0 |
+| Catégorie d'entreprise nommée par la déclaration | `coherence_type_entreprise` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
+| Article L.232-25 cité par la déclaration | `presence_articles_legaux` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
+| Compte de résultat hors des pièces publiées | `presence_donnees_chiffrees_compte_resultat` | 123 / 123 | 1/1 = 100 % | 0 | 0 | 0 | 122 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Fichiers déclarés par le flux | `fichiers_declares` | 123 / 123 | — | — | — | — | 123 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Pièces lisibles | `bilan_lisible` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 103/123 = 83,7 % | 0 | 0 | 20 | 0 |
 | Présence du bilan actif | `presence_bilan_actif` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 112/123 = 91,1 % | 0 | 0 | 11 | 0 |
@@ -267,17 +309,12 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 | Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 123 |
 | Décision de l'associé unique | `mention_associe_unique` | 123 / 123 | — | — | — | — | 123 | 52/52 = 100 % | 0 | 0 | 0 | 71 |
 | Signature de la déclaration de confidentialité | `signature_declaration_confidentialite` | 123 / 123 | — | — | — | — | 123 | 51/51 = 100 % | 0 | 0 | 0 | 72 |
+| Signataire de la déclaration de confidentialité | `verification_identite_signataire` | 123 / 123 | 3/3 = 100 % | 0 | 0 | 0 | 120 | 51/51 = 100 % | 0 | 0 | 0 | 72 |
 | Rapport du commissaire aux comptes sur les comptes annuels | `verification_type_rapport` | 123 / 123 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Signature du commissaire aux comptes | `presence_signature_cac` | 123 / 123 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
-| Coherence de la forme juridique de l'entreprise (RIG v2) | `coherence_forme_juridique` | 123 / 123 | 57/57 = 100 % | 0 | 0 | 0 | 66 | — | — | — | — | 123 |
 | Cohérence titre / intitulé (RIG v2) | `coherence_titre_intitule` | 123 / 123 | 77/77 = 100 % | 0 | 0 | 0 | 46 | — | — | — | — | 123 |
 | Cohérence du contenu de la pièce (RIG v2) | `coherence_type_document` | 123 / 123 | 121/121 = 100 % | 0 | 0 | 0 | 2 | — | — | — | — | 123 |
-| Cohérence taille / niveau de confidentialité (RIG v2) | `coherence_type_entreprise` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | — | — | — | — | 123 |
 | Pièces jointes fusionnées (RIG v2) | `piece_multiple_fusionnee` | 123 / 123 | 0/2 = 0 % | 0 | 0 | 2 | 121 | — | — | — | — | 123 |
-| Présence du texte légal (RIG v2) | `presence_articles_legaux` | 123 / 123 | 66/66 = 100 % | 0 | 0 | 0 | 57 | — | — | — | — | 123 |
-| Présence de données chiffrées du compte de résultat (RIG v2) | `presence_donnees_chiffrees_compte_resultat` | 123 / 123 | 1/1 = 100 % | 0 | 0 | 0 | 122 | — | — | — | — | 123 |
-| Présence du texte légal (RIG v2) | `presence_texte_legal` | 123 / 123 | 6/6 = 100 % | 0 | 0 | 0 | 117 | — | — | — | — | 123 |
-| Vérification de l'identité du signataire (RIG v2) | `verification_identite_signataire` | 123 / 123 | 3/3 = 100 % | 0 | 0 | 0 | 120 | — | — | — | — | 123 |
 | Vérification du rapport complet (RIG v2) | `verification_rapport_complet` | 123 / 123 | 5/5 = 100 % | 0 | 0 | 0 | 118 | — | — | — | — | 123 |
 
 ## Par contrôle — tous les dépôts de chaque analyse
@@ -288,6 +325,7 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | SIREN | `verification_siren` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Dénomination | `verification_denomination` | 123 / 150 | — | — | — | — | 123 | 149/150 = 99,3 % | 0 | 0 | 1 | 0 |
+| Forme juridique imprimée et registre | `coherence_forme_juridique` | 123 / 150 | 57/57 = 100 % | 0 | 0 | 0 | 66 | 110/123 = 89,4 % | 0 | 0 | 13 | 27 |
 | Date de clôture | `verification_date_cloture` | 123 / 150 | 120/122 = 98,4 % | 0 | 2 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Clôture à la date statutaire | `cloture_statutaire` | 123 / 150 | — | — | — | — | 123 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Date de fin de la société | `verification_date_fin_societe` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
@@ -297,6 +335,9 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 | Exercice déjà déposé | `verification_exercice_deja_depose` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Niveau de confidentialité (flux / INPI) | `coherence_niveau_confidentialite` | 123 / 150 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 149/150 = 99,3 % | 1 | 0 | 0 | 0 |
 | Holding et confidentialité | `coherence_holding` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 145/150 = 96,7 % | 0 | 0 | 5 | 0 |
+| Catégorie d'entreprise nommée par la déclaration | `coherence_type_entreprise` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 132/132 = 100 % | 0 | 0 | 0 | 18 |
+| Article L.232-25 cité par la déclaration | `presence_articles_legaux` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 132/132 = 100 % | 0 | 0 | 0 | 18 |
+| Compte de résultat hors des pièces publiées | `presence_donnees_chiffrees_compte_resultat` | 123 / 150 | 1/1 = 100 % | 0 | 0 | 0 | 122 | 132/132 = 100 % | 0 | 0 | 0 | 18 |
 | Fichiers déclarés par le flux | `fichiers_declares` | 123 / 150 | — | — | — | — | 123 | 123/123 = 100 % | 0 | 0 | 0 | 27 |
 | Pièces lisibles | `bilan_lisible` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 103/123 = 83,7 % | 0 | 0 | 20 | 27 |
 | Présence du bilan actif | `presence_bilan_actif` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 112/123 = 91,1 % | 0 | 0 | 11 | 27 |
@@ -318,24 +359,19 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 | Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 150 |
 | Décision de l'associé unique | `mention_associe_unique` | 123 / 150 | — | — | — | — | 123 | 72/72 = 100 % | 0 | 0 | 0 | 78 |
 | Signature de la déclaration de confidentialité | `signature_declaration_confidentialite` | 123 / 150 | — | — | — | — | 123 | 60/60 = 100 % | 0 | 0 | 0 | 90 |
+| Signataire de la déclaration de confidentialité | `verification_identite_signataire` | 123 / 150 | 3/3 = 100 % | 0 | 0 | 0 | 120 | 60/60 = 100 % | 0 | 0 | 0 | 90 |
 | Rapport du commissaire aux comptes sur les comptes annuels | `verification_type_rapport` | 123 / 150 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Signature du commissaire aux comptes | `presence_signature_cac` | 123 / 150 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
-| Coherence de la forme juridique de l'entreprise (RIG v2) | `coherence_forme_juridique` | 123 / 150 | 57/57 = 100 % | 0 | 0 | 0 | 66 | — | — | — | — | 150 |
 | Cohérence titre / intitulé (RIG v2) | `coherence_titre_intitule` | 123 / 150 | 77/77 = 100 % | 0 | 0 | 0 | 46 | — | — | — | — | 150 |
 | Cohérence du contenu de la pièce (RIG v2) | `coherence_type_document` | 123 / 150 | 121/121 = 100 % | 0 | 0 | 0 | 2 | — | — | — | — | 150 |
-| Cohérence taille / niveau de confidentialité (RIG v2) | `coherence_type_entreprise` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | — | — | — | — | 150 |
 | Pièces jointes fusionnées (RIG v2) | `piece_multiple_fusionnee` | 123 / 150 | 0/2 = 0 % | 0 | 0 | 2 | 121 | — | — | — | — | 150 |
-| Présence du texte légal (RIG v2) | `presence_articles_legaux` | 123 / 150 | 66/66 = 100 % | 0 | 0 | 0 | 57 | — | — | — | — | 150 |
-| Présence de données chiffrées du compte de résultat (RIG v2) | `presence_donnees_chiffrees_compte_resultat` | 123 / 150 | 1/1 = 100 % | 0 | 0 | 0 | 122 | — | — | — | — | 150 |
-| Présence du texte légal (RIG v2) | `presence_texte_legal` | 123 / 150 | 6/6 = 100 % | 0 | 0 | 0 | 117 | — | — | — | — | 150 |
-| Vérification de l'identité du signataire (RIG v2) | `verification_identite_signataire` | 123 / 150 | 3/3 = 100 % | 0 | 0 | 0 | 120 | — | — | — | — | 150 |
 | Vérification du rapport complet (RIG v2) | `verification_rapport_complet` | 123 / 150 | 5/5 = 100 % | 0 | 0 | 0 | 118 | — | — | — | — | 150 |
 
 ## Les blocages à tort du moteur V3, un par un
 
-Chaque contrôle que le moteur V3 d'aujourd'hui (`dca-1.3.0`) dit **non conforme** alors que le greffier l'a laissé passer, et chaque blocage à tort examiné dans une version précédente (`tests\AnalyseDcaFiabiliteCheck\blocages-a-tort.json`). **Cause** : « règle » = la règle avait tort, elle est corrigée ; « greffier » = la règle a raison, le greffier a laissé passer un défaut (la règle n'est pas touchée) ; « donnée » = la base lue est fausse ou incomplète ; « pièce » = le défaut est dans une pièce que ce contrôle ne lit pas. La colonne « aujourd'hui » est mesurée, pas déclarée.
+Chaque contrôle que le moteur V3 d'aujourd'hui (`dca-1.4.0`) dit **non conforme** alors que le greffier l'a laissé passer, et chaque blocage à tort examiné dans une version précédente (`tests\AnalyseDcaFiabiliteCheck\blocages-a-tort.json`). **Cause** : « règle » = la règle avait tort, elle est corrigée ; « greffier » = la règle a raison, le greffier a laissé passer un défaut (la règle n'est pas touchée) ; « donnée » = la base lue est fausse ou incomplète ; « pièce » = le défaut est dans une pièce que ce contrôle ne lit pas. La colonne « aujourd'hui » est mesurée, pas déclarée.
 
-| Contrôle | Dépôts (flux) | Constaté en | Aujourd'hui (`dca-1.3.0`) | Cause | Explication | Preuve |
+| Contrôle | Dépôts (flux) | Constaté en | Aujourd'hui (`dca-1.4.0`) | Cause | Explication | Preuve |
 |---|---|---|---|---|---|---|
 | `cloture_statutaire` | 72849 | `dca-1.0.0, dca-1.1.0` | conforme ×1 : date statutaire changée après cette clôture : le registre clôt les exercices le #/# jusqu'à celui-ci, puis le #/# à partir du #/#/# | règle | La date statutaire inscrite aujourd'hui (31/10) vient d'une modification du 30/10/2025, postérieure au dépôt du 16/06/2025 de cet exercice clos le 31/12/2024 : la clôture était à la date statutaire alors en vigueur. La règle comparait à la date d'aujourd'hui. Corrigée : exercice précédent clos au même jour et mois, exercice suivant à la date statutaire = changement postérieur, conforme. | RIG_DEV, dossier 158331 : exercices clos le 31/12 jusqu'au 31/12/2024, puis le 31/10/2025 ; action MB1, événement EXER, du 30/10/2025. Exercice.ErreurDateCloture de RIG v2 (Outils/DLL/RigMetier/Depot/Exercice.cs) lit la date statutaire du jour du contrôle. Dossier d'essai 7-date-statutaire-changee : rouge en dca-1.1.0, vert en dca-1.2.0. |
 | `coherence_niveau_confidentialite` | 87 dépôts : 66279, 68808, 68940, 70142, 72849… (liste complète dans blocages-a-tort.json) | `dca-1.0.0, dca-1.1.0` | conforme ×87 | règle | Dépôt INPI en mode expert : le niveau (1 : comptes confidentiels, 78 dépôts ; 2 : compte de résultat confidentiel, 9 dépôts) est déclaré par modeExpert.confidentialityStatement / confidentialityIncomeStatement, et l'INPI n'envoie ni compteBilan ni compteResultat. RIG v2 ne recopie que ces deux-là dans la ligne du flux, donc « non ». La règle comparait ces « non » au niveau. Corrigée : le niveau est comparé aux cases du JSON INPI, mode expert compris, et la ligne du flux à ce que RIG v2 y recopie. | FluxGeneriqueDca.cs:700-710 (DMTDCA_CONFIDENTIALITE = compteBilan.confidentiel, « non » s'il est absent). RIG_DEV, 22 724 dépôts DCADEMAT tranchés depuis 2025 : 22 588 sans compteBilan ni compteResultat ; la règle de dca-1.1.0 en aurait bloqué 17 217 (niveaux 1, 2 et 4). Dossier d'essai tests/AnalyseDcaCheck/Dossiers/5-niveau-mode-expert : rouge en dca-1.1.0, vert en dca-1.2.0. |
@@ -345,16 +381,14 @@ Chaque contrôle que le moteur V3 d'aujourd'hui (`dca-1.3.0`) dit **non conforme
 | `verification_denomination` | 89133 | `dca-1.0.0, dca-1.1.0` | je ne sais pas ×1 : la dénomination déclarée n'est ni la dénomination, ni l'ancienne, ni le sigle, ni le nom commercial du registre, mais même SIREN que le doss… | règle | Nom inconnu du registre (ni la dénomination, ni l'ancienne, ni le sigle, ni le nom commercial), mais même SIREN que le dossier : la société est identifiée, c'est son nom qui est à vérifier. La règle proposait une réclamation que RIG v2 ne fait pas (il ne contrôle pas la dénomination) et qu'aucun greffier n'a faite. Corrigée : « Je ne sais pas » (à revoir) ; un SIREN différent reste non conforme. | RIG_DEV : SIREN identique dans le flux et le dossier 141234 ; aucun des 11 015 motifs lus ne vise la dénomination (section « La décision du greffier se lit-elle par motif ? »). Dossier d'essai 9-denomination-inconnue-meme-siren ; jumeau refusé (SIREN différent, non conforme avec motif) dans tests/AnalyseDcaCheck/Program.cs. |
 | `verification_exercice_deja_depose` | 88867 | `dca-1.0.0, dca-1.1.0` | conforme ×1 : l'INPI déclare un dépôt « … » : il remplace le dépôt B#/# (…) | règle | Second dépôt de l'exercice clos le 31/08/2025, déclaré « annule et remplace » à l'INPI (comptesAnnuels.nouveauDepot et modeExpert.depotRectificatif) : RIG v2 sélectionne alors l'exercice déjà déposé sans alerte, et le greffier l'a validé. La règle ne lisait pas nouveauDepot. Corrigée : un « annule et remplace » déclaré rend conforme. | RIG_DEV, exercice 626690 du dossier 96138 : dépôt B2025/024270 du 18/11/2025 (flux 82806), puis B2026/004566 du 26/11/2026 (ce flux, arrivé le 12/10/2026). FluxGeneriqueDca.cs:989-990 (redepose = nouveauDepot), PROC_DCA.cs:1690-1707. Dossier d'essai 6-annule-et-remplace : rouge en dca-1.1.0, vert en dca-1.2.0 ; jumeau refusé : 2-a-reclamer. |
 | `verification_exercice_deja_depose` | 89201 | `dca-1.0.0, dca-1.1.0` | conforme ×1 : aucun dépôt antérieur de cet exercice | donnée | La copie V3 de dev porte, sur cet exercice, un dépôt B2026/004593 du 03/12/2026 absent de RIG_DEV : écrit dans la copie après sa préparation (01/12/2026), un mois après l'arrivée du flux (04/11/2026). Le propre dépôt du flux était déjà écarté. Corrigé à la lecture : un dépôt daté après l'arrivée du flux n'en fait plus un doublon (DossierDca, requête des exercices). | RIG_DEV : dernier dépôt B2026/004592 du 02/12/2026, aucun B2026/004593 ; B2026/004517 du 04/11/2026 porte DPTRC_ID_DMTDCA = 89201 (le dépôt du flux). Le rejeu dca-1.0.0, qui lit ce dossier dans la copie V3 sans ce filtre, le bloque ; dca-1.2.0, même lecture, non. |
-| `verification_frais_dca` | 88784 | `dca-1.3.0` | **bloque encore à tort** ×1 : # frais de la procédure de non-dépôt dus à l'arrivée du flux, absents du paiement du guichet unique ; leur montant est au tarif du greffe (…… | non examiné | — | — |
-| `verification_frais_dca` | 88806 | `dca-1.3.0` | **bloque encore à tort** ×1 : # frais de la procédure de non-dépôt dus à l'arrivée du flux, absents du paiement du guichet unique ; leur montant est au tarif du greffe (…… | non examiné | — | — |
-| `verification_frais_dca` | 89050 | `dca-1.3.0` | **bloque encore à tort** ×1 : # frais de la procédure de non-dépôt dus à l'arrivée du flux, absents du paiement du guichet unique ; leur montant est au tarif du greffe (…… | non examiné | — | — |
-| `verification_frais_dca` | 89066 | `dca-1.3.0` | **bloque encore à tort** ×1 : # frais de la procédure de non-dépôt dus à l'arrivée du flux, absents du paiement du guichet unique ; leur montant est au tarif du greffe (…… | non examiné | — | — |
+| `verification_frais_dca` | 88784, 88806 | `dca-1.3.0` | **bloque encore à tort** ×2 (flux 88784, 88806) | greffier | Une relance pour non-dépôt de l'exercice déposé (et, pour 88806, l'injonction de déposer n° 2025OP08158) n'était pas facturée à l'arrivée du flux, et RIG v2 l'a facturée ensuite SUR LA FACTURE DE CE DÉPÔT (article RCSDCA1 de sa demande, Exercice.GetArticlesFacturationSDCA, Exercice.cs:334-347) : le frais était dû et ne figurait pas dans le paiement du guichet unique. Le greffier a validé sans la réclamation 9PAYINPI qu'il fait dans 99 % de ces cas. La règle a raison ; elle n'est pas touchée. | RIG_DEV, lu par le moteur (DossierDca, lecture seule) : ARTICLE_UTILISE de la demande du flux porte l'article RCSDCA1 (relance du 16/01/2026 pour 88784, du 04/10/2024 pour 88806) ; injonction 2025OP08158 du 12/12/2025 facturée à la clôture de la diligence le 28/04/2026, après l'arrivée du flux (88806) ; aucun motif 9PAYINPI. RIG_DEV, demandes DCADEMAT validées depuis 2025 dont la demande a facturé une relance, diligence close après l'arrivée du flux : 3 431 réclamées pour frais (9PAYINPI), 31 non (mesure du 18/12/2026, lot 10). |
+| `verification_frais_dca` | 89050, 89066 | `dca-1.3.0` | **bloque encore à tort** ×2 (flux 89050, 89066) | greffier | Relances pour non-dépôt de l'exercice déposé faites avant l'arrivée du flux et toujours non facturées dans RIG_DEV (89050 : relance du 10/06/2024 et injonction de déposer n° 2025OP08085 du 09/12/2025 ; 89066 : relance du 16/01/2026) : les frais étaient dus et absents du paiement du guichet unique ; le dépôt a été validé sans réclamation 9PAYINPI. La règle lit juste et n'est pas touchée. Non élucidé : pourquoi la validation n'a pas clos la diligence de cet exercice (DiligenceRcs.CloreDiligence facture alors ces relances) — la lecture SQL directe de RIG_DEV était refusée au terminal au moment de l'examen. | RIG_DEV, lu par le moteur (DossierDca, schéma RigV2 ; ces flux ne sont pas dans la copie V3 de dev : « AnalyseDcaCheck.exe --exemple 89050 » y rend « flux introuvable ») : RELANCE_RCS.RLCRC_FACTURE = 0 sur ces relances, diligence de l'exercice de même clôture ; dépôts validés (DMND_ETAT_DEMANDE V) sans motif 9PAYINPI. |
 
 ### Et les laissés passer à tort
 
 Chaque contrôle que le moteur V3 d'aujourd'hui laisse passer (conforme ou sans objet) alors que le greffier l'a réclamé, avec la même lecture.
 
-| Contrôle | Dépôts (flux) | Constaté en | Aujourd'hui (`dca-1.3.0`) | Cause | Explication | Preuve |
+| Contrôle | Dépôts (flux) | Constaté en | Aujourd'hui (`dca-1.4.0`) | Cause | Explication | Preuve |
 |---|---|---|---|---|---|---|
 | `coherence_niveau_confidentialite` | 71466 | `dca-1.2.0` | **passe encore à tort** ×1 : le niveau concorde avec les cases du mode expert ; la ligne du flux porte ce que RIG v# recopie de compteBilan et compteResultat (…) | pièce | Le JSON INPI est cohérent (niveau 2, compte de résultat confidentiel, déclaré en mode expert), mais la déclaration jointe est une déclaration de confidentialité TOTALE : le défaut est dans la pièce, que ce contrôle de la base ne lit pas (RIG v2 le voit par la lecture des pièces de son IA, coherenceNiveauxConfi). dca-1.0.0 et dca-1.1.0 « bloquaient » ce dépôt par l'erreur du mode expert : un accord de hasard, perdu avec la correction. À trancher par la lecture des pièces (étage 2, porte IA fermée) ou par une règle sur le classement de la déclaration. | RIG_DEV, motif 9LIB de l'événement 249855 : « Vous avez indiqué opter pour une confidentialité du compte de résultat, or vous avez joint une déclaration de confidentialité totale… » ; JSON INPI : niveauConfidentialite 2, modeExpert.confidentialityIncomeStatement true ; dépôt validé après régularisation. |
 | `presence_declaration_confidentialite` | 67473 | `dca-1.0.0, dca-1.1.0, dca-1.2.0` | **passe encore à tort** ×1 : aucune confidentialité demandée | règle | Dépôt public (niveau 0) qui joint quand même une déclaration de confidentialité : le greffier demande de la retirer. Le contrôle ne cherche la déclaration que si une confidentialité est demandée et rend « sans objet » sinon ; il ne signale pas une déclaration en trop. Non corrigé dans ce lot (il porte sur les blocages à tort) : règle à ajouter — déclaration reconnue alors qu'aucune confidentialité n'est demandée — et à mesurer avant de l'activer. | RIG_DEV, motif 9LIB de l'événement 243813 : « Merci de supprimer le document "déclaration de confidentialité", vous avez opté pour un dépôt entièrement public. » ; JSON INPI : niveauConfidentialite 0 ; dépôt validé après régularisation. |
@@ -376,6 +410,7 @@ Les raisons de ses « je ne sais pas » les plus fréquentes (contrôles qui ont
 | Contrôle | Raison | Fois |
 |---|---|---:|
 | `bilan_lisible` | pièce illisible (…) | 21 |
+| `coherence_forme_juridique` | pièce illisible (…) : la forme juridique y est peut-être imprimée | 13 |
 | `presence_bilan_actif` | le bilan actif : classement incertain, pièce « … » (…) | 12 |
 | `coherence_holding` | l'activité mentionne des participations ou des valeurs mobilières : holding à vérifier (…) | 7 |
 | `presence_affectation_resultat` | la proposition et la résolution d'affectation du résultat : classement incertain, pièce « … » (…) | 7 |
@@ -386,10 +421,9 @@ Les raisons de ses « je ne sais pas » les plus fréquentes (contrôles qui ont
 | `presence_annexes` | l'annexe : classement incertain, pièce « … » (…) | 2 |
 | `presence_compte_de_resultat` | le compte de résultat : classement incertain, pièce « … » (…) | 2 |
 | `verification_continuite_exercices` | l'exercice commence le #/#/# au lieu du #/#/# : le début déclaré contredit la clôture précédente du registre, la période imprimée sur le bilan tranche (…) | 2 |
+| `coherence_forme_juridique` | forme imprimée « … », mais la forme juridique du registre n'est pas reconnue (…) : rien à quoi la comparer | 1 |
+| `coherence_type_entreprise` | la déclaration nomme plusieurs catégories (…) : celle de la société se lit sur la pièce | 1 |
 | `presence_affectation_resultat` | pièce illisible (…) : la proposition et la résolution d'affectation du résultat y est peut-être | 1 |
-| `presence_bilan_passif` | le bilan passif : classement incertain, pièce « … » (…) | 1 |
-| `verification_denomination` | la dénomination déclarée n'est ni la dénomination, ni l'ancienne, ni le sigle, ni le nom commercial du registre, mais même SIREN que le dossier (…) : la société… | 1 |
-| `verification_frais_dca` | frais de la relance n° # du #/#/# pour non-dépôt des comptes : facturés, mais pas par la demande de ce flux, et la diligence est close le #/#/#, après son arriv… | 1 |
 
 **« Aucun capital inscrit au registre » (5 dépôts), par cause lue dans le dossier qu'a lu le moteur :** capital variable inscrit sans montant (CAPITAL.CPTL_VARIABLE = 1, CPTL_MONTANT nul) ×4 (flux 67473, 71466, 74838, 87295) ; aucun montant de capital inscrit (pas de ligne CAPITAL, ou montant nul) ×1 (flux 89213). Un capital variable inscrit sans montant n'a rien à comparer : la règle du capital (`ReglesDca.RegleCapital`) rend « je ne sais pas » sur le montant absent avant de regarder la variabilité, qui rend « sans objet » quand un montant existe — à trancher dans la règle, pas par la mesure.
 
@@ -417,10 +451,10 @@ Les raisons de ses « je ne sais pas » les plus fréquentes (contrôles qui ont
 
 La synthèse du moteur (`MoteurAnalyse.Synthetiser`) rend **« à revoir » dès qu'un seul contrôle rend « je ne sais pas »** (ou un non conforme sans motif de réclamation), **« à réclamer » seulement pour un non conforme qui porte un motif**, et rien pour une analyse impossible.
 
-**« À revoir » : 123 dépôts.** La porte de lecture IA est fermée (aucune pièce n'est envoyée) : les contrôles de lecture rendent « je ne sais pas, lecture IA non branchée » — de 6 à 10 par dépôt (médiane 9), parmi 10 contrôles (`capital_social_bilan_vs_kbis`, `mention_associe_unique`, `presence_resolution_approuvee`, `presence_signature`, `signature_declaration_confidentialite`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_date_lieu_signature`, `verification_qualite_signataire`, `verification_signataire_kbis`).
+**« À revoir » : 123 dépôts.** La porte de lecture IA est fermée (aucune pièce n'est envoyée) : les contrôles de lecture rendent « je ne sais pas, lecture IA non branchée » — de 6 à 11 par dépôt (médiane 10), parmi 11 contrôles (`capital_social_bilan_vs_kbis`, `mention_associe_unique`, `presence_resolution_approuvee`, `presence_signature`, `signature_declaration_confidentialite`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_date_lieu_signature`, `verification_identite_signataire`, `verification_qualite_signataire`, `verification_signataire_kbis`).
 
-- **77** n'ont pour « je ne sais pas » que ces contrôles de lecture : ils seraient « prêts à valider » si la lecture des pièces confirmait chacun d'eux (76 ont été validés par le greffier).
-- **46** ont aussi un autre « je ne sais pas » (règle sur la base, pièce illisible ou mal classée, lecture sans réponse) ; contrôles en cause (dépôts) : `bilan_lisible` 21, `presence_bilan_actif` 12, `presence_affectation_resultat` 8, `verification_date_piece` 6, `coherence_holding` 4, `presence_annexes` 2, `presence_compte_de_resultat` 2, `capital_social_bilan_vs_kbis` 1, `presence_bilan_passif` 1, `verification_continuite_exercices` 1, `verification_denomination` 1, `verification_frais_dca` 1.
+- **76** n'ont pour « je ne sais pas » que ces contrôles de lecture : ils seraient « prêts à valider » si la lecture des pièces confirmait chacun d'eux (75 ont été validés par le greffier).
+- **47** ont aussi un autre « je ne sais pas » (règle sur la base, pièce illisible ou mal classée, lecture sans réponse) ; contrôles en cause (dépôts) : `bilan_lisible` 21, `coherence_forme_juridique` 14, `presence_bilan_actif` 12, `presence_affectation_resultat` 8, `verification_date_piece` 6, `coherence_holding` 4, `presence_annexes` 2, `presence_compte_de_resultat` 2, `capital_social_bilan_vs_kbis` 1, `presence_bilan_passif` 1, `verification_continuite_exercices` 1, `verification_denomination` 1, `verification_frais_dca` 1.
 - **0** n'ont, hors lecture, qu'un non conforme sans motif de réclamation (à revoir par le greffier).
 
 **« Impossible » : 41 dépôts**, sans synthèse : pièces introuvables (…) : dossier vide : aucune pièce ×21 ; pièces introuvables (…) : dossier absent ×20. Leurs contrôles sur la base restent rendus (« étage 1 seul ») ; ceux qui lisent une pièce ne sont pas jugés. Dont réclamés ou refusés par le greffier : 14.

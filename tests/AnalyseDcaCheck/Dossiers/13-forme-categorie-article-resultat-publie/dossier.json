@@ -1,0 +1,34 @@
+{
+  "flux": {
+    "idFlux": 900013, "idDemande": 700013, "origine": "INPI_DCA", "emetteur": "INPI", "siren": "123456789", "numeroGestion": "2015B00042",
+    "raisonSociale": "BOULANGERIE DES ESSAIS", "formeJuridique": "", "typeCompte": "", "millesime": "2024", "dureeMois": null,
+    "dateCloture": null, "dateCreation": "2025-04-10T09:00:00", "confidentialite": false, "resultatConfidentiel": true,
+    "presentationSimplifiee": false, "dispenseAnnexes": false,
+    "fichiers": [
+      { "colonne": "DMTDCA_NOM_FICHIER", "nom": "PJ_233-500000001-bilan_et_annexes.pdf" },
+      { "colonne": "DMTDCA_NOM_FICHIER_DECLA_CONFI", "nom": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf" },
+      { "colonne": "DMTDCA_NOM_FICHIER_RESULTAT_CONFI", "nom": "PJ_103-500000003-compte_de_resultat.pdf" }
+    ]
+  },
+  "inpi": {
+    "lu": true, "siren": "123456789", "denomination": "Boulangerie des Essais SAS", "dateCloture": "2024-12-31", "dateDebut": "2024-01-01",
+    "dateFin": "2024-12-31", "niveauConfidentialite": 2, "bilanConfidentiel": false, "resultatConfidentiel": true, "depotSimplifie": false,
+    "nbSalaries": 12, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": false, "depotRectificatif": false,
+    "paiements": [ { "statut": "PAID", "total": 44.77, "le": "2025-04-10", "lignes": [ { "code": "AC102", "libelle": "Dépôt des comptes annuels", "montant": 12.76, "destinataire": "G3801" }, { "code": "BO025", "libelle": "BODACC(25)", "montant": 25.00, "destinataire": "G3801" }, { "code": "FP001", "libelle": "Frais postaux", "montant": 1.56, "destinataire": "G3801" }, { "code": "IN545", "libelle": "INPI (5,45)", "montant": 5.45, "destinataire": "J0001" } ] } ]
+  },
+  "demande": { "id": 700013, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": 5001, "nom": "BOULANGERIE DES ESSAIS (31/12/2024)" },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
+  "dossier": {
+    "siegeType": "SPM", "siegeGreffe": "3801", "siegeVille": "GRENOBLE",
+    "id": 5001, "numeroGestion": "2015B00042", "siren": "123456789", "typeRcs": "B1", "denomination": "BOULANGERIE DES ESSAIS",
+    "denominationUsage": "BOULANGERIE DES ESSAIS", "codeForme": "AS", "forme": "Société par actions simplifiée", "dateImmatriculation": "2015-03-02",
+    "dateRadiation": null, "dateFinSociete": "2114-03-01", "sansDuree": false, "clotureStatutaire": "3112", "capital": 10000,
+    "capitalVariable": false, "monnaie": "Euros", "activite": "Boulangerie, pâtisserie, vente de produits alimentaires", "codeNaf": "1071C"
+  },
+  "dirigeants": [ { "nom": "DUPONT Jean", "fonction": "Président" } ],
+  "exercices": [
+    { "id": 1, "dateCloture": "2023-12-31", "depose": true, "type": "2", "dureeMois": 12,
+      "autreDepot": { "numero": "2024/1234", "date": "2024-05-20", "confidentiel": false, "resultatConfidentiel": true, "evenement": "DCA" } },
+    { "id": 2, "dateCloture": "2024-12-31", "depose": false, "type": "2", "dureeMois": 12, "autreDepot": null }
+  ]
+}

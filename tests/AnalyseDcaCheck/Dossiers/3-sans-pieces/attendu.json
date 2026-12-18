@@ -31,6 +31,10 @@
     "valeur_bilan_vs_pvag": { "verdict": "JeNeSaisPas", "raison": "résultat au bilan : lecture IA non branchée" },
     "verification_greffe": { "verdict": "Conforme", "trouve": "siège SPM au greffe 3801 (GRENOBLE), dossier 2001B00103 de type B1", "source": "v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège SPM), rec.DossierRcs.TypeRcs (dossier 2001B00103)", "attendu": "siège dans le ressort du greffe 3801 (GRENOBLE)", "sourceAttendue": "v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE (le greffe de la base qui reçoit le flux)", "raison": "le siège de la société est dans le ressort du greffe qui reçoit le dépôt" },
     "verification_frais_dca": { "verdict": "SansObjet", "trouve": "flux DEMAT_DCA, émetteur NetDécla", "source": "v2.DEMAT_DCA.DMTDCA_DEPOT_EMETTEUR (flux 900003)", "attendu": "un dépôt du guichet unique (INPI)", "sourceAttendue": "v2.DEMAT_DCA.DMTDCA_DEPOT_EMETTEUR (flux 900003)", "raison": "dépôt hors guichet unique : les frais de relance sont facturés par le greffe à la validation (ULT_7MNTREFUDC.cs), rien n'est à réclamer en plus d'un paiement INPI" },
-    "verification_date_piece": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables (\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900003) : dossier vide" }
+    "verification_date_piece": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables (\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900003) : dossier vide" },
+    "coherence_forme_juridique": {"verdict": "JeNeSaisPas", "raison": "pièces introuvables"},
+    "coherence_type_entreprise": {"verdict": "SansObjet", "trouve": "niveau 0 « non confidentiel »", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "une confidentialité ou une présentation simplifiée demandée", "sourceAttendue": "DMTDCA_CONFIDENTIALITE"},
+    "presence_articles_legaux": {"verdict": "SansObjet", "trouve": "aucune confidentialité demandée", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "une déclaration de confidentialité exigée", "sourceAttendue": "DMTDCA_CONFIDENTIALITE"},
+    "presence_donnees_chiffrees_compte_resultat": {"verdict": "SansObjet", "trouve": "niveau 0 « non confidentiel »", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "un compte de résultat confidentiel (niveaux 1, 2 ou 4)", "sourceAttendue": "DMTDCA_CONFIDENTIALITE"}
   }
 }

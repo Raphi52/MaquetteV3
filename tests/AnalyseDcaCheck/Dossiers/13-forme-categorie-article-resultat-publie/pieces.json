@@ -1,0 +1,96 @@
+{
+  "emplacement": "\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900013",
+  "pieces": [
+    {
+      "fichier": "PJ_233-500000001-bilan_et_annexes.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "BOULANGERIE DES ESSAIS\nSARL au capital de 10 000 euros\nBILAN - ACTIF au 31/12/2024\nImmobilisations corporelles 120 000\nStocks 30 000\nTOTAL GENERAL 850 000"
+        },
+        {
+          "numero": 2,
+          "texte": "BILAN - PASSIF au 31/12/2024\nCapital social ou individuel 10 000\nRésultat de l'exercice (bénéfice ou perte) 45 230\nTOTAL GENERAL 850 000"
+        },
+        {
+          "numero": 3,
+          "texte": "COMPTE DE RÉSULTAT DE L'EXERCICE clos le 31/12/2024\nChiffre d'affaires net 1 200 000\nProduits d'exploitation 1 250 000\nCharges d'exploitation 1 180 000\nRésultat d'exploitation 70 000\nImpôts sur les bénéfices 12 000\nBénéfice ou perte 45 230"
+        },
+        {
+          "numero": 4,
+          "texte": "ANNEXE AUX COMPTES ANNUELS\nRègles et méthodes comptables : les comptes sont établis selon le plan comptable général."
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "BilanActif",
+          "page": 1,
+          "phrase": "BILAN - ACTIF au 31/12/2024"
+        },
+        {
+          "nature": "BilanPassif",
+          "page": 2,
+          "phrase": "BILAN - PASSIF au 31/12/2024"
+        },
+        {
+          "nature": "CompteResultat",
+          "page": 3,
+          "phrase": "COMPTE DE RÉSULTAT DE L'EXERCICE clos le 31/12/2024"
+        },
+        {
+          "nature": "Annexe",
+          "page": 4,
+          "phrase": "ANNEXE AUX COMPTES ANNUELS"
+        }
+      ]
+    },
+    {
+      "fichier": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "DÉCLARATION DE CONFIDENTIALITÉ DU COMPTE DE RÉSULTAT\nLa société BOULANGERIE DES ESSAIS déclare répondre à la définition des micro-entreprises.\nElle déclare que son compte de résultat ne sera pas rendu public.\nPour la société, Jean DUPONT, Président"
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "DeclarationConfidentialite",
+          "page": 1,
+          "phrase": "DÉCLARATION DE CONFIDENTIALITÉ DU COMPTE DE RÉSULTAT"
+        }
+      ]
+    },
+    {
+      "fichier": "PJ_103-500000003-compte_de_resultat.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "COMPTE DE RÉSULTAT DE L'EXERCICE clos le 31/12/2024\nChiffre d'affaires net 1 200 000\nProduits d'exploitation 1 250 000\nCharges d'exploitation 1 180 000\nRésultat d'exploitation 70 000\nImpôts sur les bénéfices 12 000\nBénéfice ou perte 45 230"
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "CompteResultat",
+          "page": 1,
+          "phrase": "COMPTE DE RÉSULTAT DE L'EXERCICE clos le 31/12/2024"
+        }
+      ]
+    },
+    {
+      "fichier": "PJ_236-500000004-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 15/06/2025\nTroisième résolution : l'assemblée décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, au compte report à nouveau. Cette résolution est adoptée.\nLe Président, Jean DUPONT (signé)"
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "AffectationResultat",
+          "page": 1,
+          "phrase": "l'assemblée décide d'affecter le bénéfice de l'exercice"
+        }
+      ]
+    }
+  ]
+}

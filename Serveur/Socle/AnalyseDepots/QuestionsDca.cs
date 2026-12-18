@@ -16,6 +16,8 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///   - presence_resolution_approuvee : la resolution d'affectation du resultat est VOTEE, pas seulement proposee (C. com. L.232-22, L.232-23) ;
 ///   - mention_associe_unique : une societe a associe unique (v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE) approuve par decision de l'associe unique ;
 ///   - signature_declaration_confidentialite (id nouveau : RIG v2 n'en avait pas) : la declaration de confidentialite est signee ;
+///     verification_identite_signataire (lot 11 ; RIG v2 : « Identité trouvée : … L'identité nominative du signataire est présente », sur
+///     PJ_149) : son signataire est nomme, et le code le compare aux dirigeants inscrits (comme verification_signataire_kbis) ;
 ///   - verification_type_rapport, presence_signature_cac : le rapport du commissaire aux comptes est celui sur les comptes annuels, et signe.
 /// LE MONTANT DU RESULTAT dans le proces-verbal n'est pas ici : c'est la lecture resultat_affectation de ReglesDca.LecturesValeurs, que le
 /// code compare au resultat du bilan (ReglesDca.RegleResultat, valeur_bilan_vs_pvag) -- decision du lot 1, une seule comparaison.
@@ -37,7 +39,7 @@ public static class QuestionsDca
                         Signataire = "verification_signataire_kbis", QualiteSignataire = "verification_qualite_signataire",
                         ResolutionApprouvee = "presence_resolution_approuvee", AssocieUnique = "mention_associe_unique",
                         SignatureDeclaration = "signature_declaration_confidentialite", TypeRapportCac = "verification_type_rapport",
-                        SignatureCac = "presence_signature_cac";
+                        SignatureCac = "presence_signature_cac", IdentiteSignataireDeclaration = "verification_identite_signataire";
 
     private static readonly Source LoiProcesVerbal =
         Source.DeChamp("code de commerce, R.223-24 (SARL) et R.225-106 (SA) : le procès-verbal indique la date et le lieu de la réunion et il est signé");
@@ -115,6 +117,13 @@ public static class QuestionsDca
                 FormeReponse.OuiNon),
             null, (r, d) => Signature(r, "la déclaration de confidentialité", ReglesDca.AttenduDeclaration(d).Source),
             d => SiAttendue(ReglesDca.AttenduDeclaration(d), "la déclaration de confidentialité")),
+
+        new(IdentiteSignataireDeclaration, "Signataire de la déclaration de confidentialité", ReglesDca.ThemeConfidentialite, NaturePiece.DeclarationConfidentialite,
+            new QuestionIa(IdentiteSignataireDeclaration,
+                "Qui signe la déclaration de confidentialité au nom de la société (son représentant légal) ? « valeur » et « reponse » : son nom et " +
+                "son prénom recopiés tels qu'ils sont écrits, sans la qualité. Citez la phrase qui le nomme (« Représentée par… », « Signé par… », " +
+                "le nom sous la formule finale).", FormeReponse.Texte),
+            null, SignataireInscrit, d => SiAttendue(ReglesDca.AttenduDeclaration(d), "la déclaration de confidentialité")),
 
         new(TypeRapportCac, "Rapport du commissaire aux comptes sur les comptes annuels", ReglesDca.ThemePieces, NaturePiece.RapportCommissaireComptes,
             new QuestionIa(TypeRapportCac,

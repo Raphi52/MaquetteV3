@@ -59,15 +59,25 @@ public sealed record Rattachement(Motif Motif, IReadOnlyList<RegleMotif> Regles)
 /// reference. Il se reconnait a son analyse, son controle et son agent (soc.AvisAnalyseDepot.IdAnalyse, Controle, Agent).</summary>
 public sealed record AvisEcarte(int IdAnalyse, string Controle, string Agent, string Pourquoi);
 
+/// <summary>Un controle de l'IA de RIG v2 que le moteur V3 ne fait pas, et pourquoi (correspondances.json, « absentsV3 ») : <see cref="Cause"/>
+/// « lecture IA » (il faut comprendre le contenu d'une page : la porte de lecture IA le fera) ou « code non sûr » (le code pourrait le
+/// tenter, mais pas de facon sure : <see cref="Pourquoi"/> dit ce qui manque).</summary>
+public sealed record AbsentV3(string Id, string Cause, string Pourquoi);
+
 public sealed class Correspondances
 {
     public required string Version { get; init; }
     public required IReadOnlyDictionary<string, string> AliasV2 { get; init; }
     public required IReadOnlyList<RegleMotif> Regles { get; init; }
     public IReadOnlyList<AvisEcarte> AvisEcartes { get; init; } = [];
+    public IReadOnlyList<AbsentV3> AbsentsV3 { get; init; } = [];
     public string Chemin { get; init; } = "";
 
-    private sealed record Fichier(string Version, Dictionary<string, string>? AliasV2, List<RegleFichier> Regles, List<AvisEcarte>? AvisEcartes);
+    /// <summary>Les causes admises d'un controle de RIG v2 absent du moteur V3.</summary>
+    public static readonly string[] CausesAbsence = ["lecture IA", "code non sûr"];
+
+    private sealed record Fichier(string Version, Dictionary<string, string>? AliasV2, List<RegleFichier> Regles, List<AvisEcarte>? AvisEcartes,
+                                  List<AbsentV3>? AbsentsV3);
     private sealed record RegleFichier(string Nom, List<string>? Codes, List<List<string>>? Si, List<string>? Sauf, List<string> Controles, bool Exclusif);
 
     public static Correspondances Lire(string chemin)
@@ -82,6 +92,7 @@ public sealed class Correspondances
             Regles = [.. f.Regles.Select(r => new RegleMotif(r.Nom, r.Codes ?? [], [.. (r.Si ?? []).Select(cas => (IReadOnlyList<string>)[.. cas.Select(Texte.Morceau)])],
                                                               [.. (r.Sauf ?? []).Select(Texte.Morceau)], r.Controles, r.Exclusif))],
             AvisEcartes = f.AvisEcartes ?? [],
+            AbsentsV3 = f.AbsentsV3 ?? [],
         };
     }
 
@@ -194,7 +205,8 @@ public static class Reference
 
 /// <summary>L'analyse de l'IA de RIG v2 d'un depot, relue depuis DMTDCA_JSON_IA. <see cref="Impossible"/> : le service n'a rendu qu'un
 /// message (« Aucun fichier PJ_XXX valide trouvé... ») -- aucun controle juge.</summary>
-public sealed record AnalyseV2(IReadOnlyDictionary<string, Rendu> Rendus, IReadOnlyDictionary<string, string> Libelles, string? Impossible)
+public sealed record AnalyseV2(IReadOnlyDictionary<string, Rendu> Rendus, IReadOnlyDictionary<string, string> Libelles, string? Impossible,
+                               IReadOnlyDictionary<string, IReadOnlyList<ConstatV2>>? Constats = null)
 {
     /// <summary>
     /// Lit le JSON de l'IA de RIG v2 : chaque tableau « validations » (filesProcessed, additionalValidatorsProcessed...), chaque validation
@@ -213,6 +225,7 @@ public sealed record AnalyseV2(IReadOnlyDictionary<string, Rendu> Rendus, IReadO
 
         var rendus = new Dictionary<string, Rendu>(StringComparer.Ordinal);
         var libelles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var constats = new Dictionary<string, List<ConstatV2>>(StringComparer.Ordinal);
         void Parcourir(JsonNode? n)
         {
             switch (n)
@@ -228,6 +241,9 @@ public sealed record AnalyseV2(IReadOnlyDictionary<string, Rendu> Rendus, IReadO
                                 var r = Rendre(v["resultat"]?.GetValue<string>());
                                 rendus[c] = rendus.TryGetValue(c, out var avant) ? PlusSevere(avant, r) : r;
                                 if (v["libelleCourt"]?.GetValue<string>() is { Length: > 0 } l) libelles.TryAdd(c, l);
+                                (constats.TryGetValue(c, out var liste) ? liste : constats[c] = []).Add(new ConstatV2(
+                                    Chaine(v["resultat"]) ?? "", Chaine(v["libelle"]), Chaine(v["explication"]), Chaine(v["valeurAttendue"]),
+                                    Chaine(v["valeurTrouvee"]), Chaine(o["codePj"]) ?? Chaine(o["codePJ"])));
                             }
                         else Parcourir(valeur);
                     }
@@ -238,8 +254,11 @@ public sealed record AnalyseV2(IReadOnlyDictionary<string, Rendu> Rendus, IReadO
             }
         }
         Parcourir(racine);
-        return new AnalyseV2(rendus, libelles, null);
+        return new AnalyseV2(rendus, libelles, null, constats.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<ConstatV2>)kv.Value, StringComparer.Ordinal));
     }
+
+    /// <summary>Une chaine JSON, sinon null (un nombre ou un objet n'est pas un texte d'explication).</summary>
+    private static string? Chaine(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
 
     public static Rendu Rendre(string? resultat) => resultat?.Trim().ToUpperInvariant() switch
     {
@@ -255,6 +274,12 @@ public sealed record AnalyseV2(IReadOnlyDictionary<string, Rendu> Rendus, IReadO
     public string Synthese => Impossible is not null ? "impossible" : Rendus.Values.Contains(Rendu.Bloque) ? "à réclamer"
                             : Rendus.Values.Contains(Rendu.NeSaitPas) ? "à revoir" : "prêt à valider";
 }
+
+/// <summary>Ce que l'IA de RIG v2 dit d'UN controle sur UNE piece (IADca.Validation, DMTDCA_JSON_IA) : son resultat brut (CORRESPOND, PROCHE,
+/// PAS DE CORRESPONDANCE...), son libelle long, son explication, ses valeurs attendue et trouvee, la piece (codePj). Le code du service IA
+/// de RIG v2 n'est pas dans RigApplication : ces textes sont la seule definition lisible de ses controles (rapport : « Les contrôles de
+/// RIG v2 que le moteur V3 ne fait pas »).</summary>
+public sealed record ConstatV2(string Resultat, string? Libelle, string? Explication, string? Attendue, string? Trouvee, string? Piece);
 
 public static class AnalyseV3
 {
@@ -531,6 +556,7 @@ public static class Rapport
         EnTout(t, e, jugements);
         DefautsTrouves(t, e, jugements);
         ControlesAjoutes(t, e, jugements);
+        AbsentsDuMoteur(t, e, table);
 
         if (avant is not null) AvantApres(t, e, avant, table, avantNote);
 
@@ -982,47 +1008,64 @@ public static class Rapport
         t.AppendLine();
     }
 
-    /// <summary>Les controles de RIG v2 ajoutes au moteur V3 en dca-1.3.0 (lot 10 du plan-d1e0a60a), decides par le code : leur id et ce que
-    /// leur rapport dit de la source.</summary>
-    internal static readonly (string Id, string Nom, string Source)[] AjoutsDca130 =
+    /// <summary>Les controles de l'IA de RIG v2 ajoutes au moteur V3 depuis dca-1.2.0, ou ils etaient 13 sans equivalent, decides par le
+    /// code : leur id, leur nom, la version qui les ajoute (dca-1.3.0 : lot 10 du plan-d1e0a60a ; dca-1.4.0 : lot 11) et ce que leur rapport
+    /// dit de la source. Ceux qui restent absents sont dans correspondances.json (« absentsV3 »), avec leur raison.</summary>
+    internal static readonly (string Id, string Nom, string Version, string Source)[] Ajouts =
     [
-        ("verification_frais_dca", "Frais à régler",
+        ("verification_frais_dca", "Frais à régler", "dca-1.3.0",
          "relances et injonction de déposer de l'exercice (`v2.EXERCICE` → `DILIGENCE_RCS` → `RELANCE_RCS`, `INSTANCE`), non facturées à l'arrivée du flux, contre le panier payé au guichet unique (JSON INPI, `annualAccount.carts`). **Le montant n'est pas dans la base** : RIG v2 le calcule au tarif du jour par sa facturation (l'article `RCSDCA1` est facturé 0 € et ses composants à part, `ARTICLE_UTILISE` de RIG_DEV) — le motif nomme les frais et leur date, le greffier en porte le montant."),
-        ("verification_greffe", "Greffe compétent",
+        ("verification_greffe", "Greffe compétent", "dca-1.3.0",
          "le dossier RCS du dépôt et le ressort du greffe de la base (`v2.INFO_GREFFE`) : son siège (`ETABLISSEMENT` SPM / HRM), sinon son établissement principal. Non conforme seulement sans aucun dossier ; un siège dans un autre ressort (inscription secondaire) reste « je ne sais pas » : RIG_DEV en a refusé 12 pour incompétence et validé 15 depuis 2025."),
-        ("verification_date_piece", "Date de clôture imprimée",
+        ("verification_date_piece", "Date de clôture imprimée", "dca-1.3.0",
          "le texte des pages classées bilan ou compte de résultat (couche texte ou reconnaissance de texte), lu par expressions régulières (« exercice clos le … », « du … au … », « bilan au … », « Exercice N … ») contre la clôture déposée ; une date lue par reconnaissance de texte, ou celle d'un autre exercice seule, rend « je ne sais pas »."),
+        ("coherence_forme_juridique", "Forme juridique imprimée", "dca-1.4.0",
+         "la mention « forme + au capital » liée à la société (sur la ligne de sa dénomination, ou en tête de la suivante : « X, SAS au capital de … ») contre `INSPM_FORME_JURIDIQUE_UTI` ; aucune mention : sans objet, comme RIG v2 (« si présente ») ; une autre forme : non conforme sans motif (à revoir), « je ne sais pas » si elle est lue par reconnaissance de texte."),
+        ("coherence_type_entreprise", "Catégorie nommée par la déclaration", "dca-1.4.0",
+         "la catégorie que nomme la déclaration de confidentialité (micro-entreprise, petite ou moyenne entreprise) contre le niveau demandé — la définition de RIG v2 relue dans ses réponses (« Le corps du document mentionne explicitement « microentreprises » et le niveau de confidentialité de référence est NC 1 »). La taille calculée sur les chiffres est `taille_entreprise` : le JSON INPI ne porte que le nombre de salariés (`InpiDca.Json.cs:40`)."),
+        ("presence_articles_legaux", "Article L.232-25 cité", "dca-1.4.0",
+         "« 232-25 » dans le texte de la déclaration de confidentialité ; non lu avec le corps de la déclaration lisible en couche texte : non conforme sans motif ; texte partiel ou reconnaissance de texte : « je ne sais pas ». `presence_texte_legal` de RIG v2 (déclaration du compte de résultat) y mène."),
+        ("presence_donnees_chiffrees_compte_resultat", "Compte de résultat hors des pièces publiées", "dca-1.4.0",
+         "aux niveaux 1, 2 et 4, une page titrée « compte de résultat » avec au moins quatre postes chiffrés dans une pièce publiée (la déclaration ; aux niveaux 2 et 4, le bilan ou l'annexe que leur code INPI annonce sans compte de résultat : PJ_102, 104, 154, 233, 234) : non conforme, motif « retirer le compte de résultat » (règle de motif ajoutée en `motifs-2`)."),
+        ("verification_identite_signataire", "Signataire de la déclaration (lecture IA)", "dca-1.4.0",
+         "question fermée de lecture (`QuestionsDca.cs`) : le nom du signataire de la déclaration de confidentialité, cité, que le code compare aux dirigeants inscrits. **Porte de lecture IA fermée** : non jugé tant que le service n'est pas choisi."),
     ];
 
+    /// <summary>Le nombre de controles de l'IA de RIG v2 sans equivalent dans le moteur V3 en dca-1.2.0 (mesure du lot 9, fiabilite.md) : le
+    /// point de depart que comptent « Les contrôles ajoutés » et « Les contrôles de RIG v2 que le moteur V3 ne fait pas ».</summary>
+    internal const int AbsentsDca120 = 13;
+
     /// <summary>
-    /// LES CONTROLES AJOUTES EN dca-1.3.0, un par un : ce que rend le moteur V3, ses jugements (verite connue), son accord avec le greffier,
+    /// LES CONTROLES AJOUTES DEPUIS dca-1.2.0, un par un : ce que rend le moteur V3, ses jugements (verite connue), son accord avec le greffier,
     /// ses blocages a tort ; sur les MEMES depots (ceux que les deux analyses jugent pour ce controle), l'accord de RIG v2 ; et, pour les frais,
     /// combien des depots reclames ou refuses pour des frais le moteur V3 repere (non conforme ou je ne sais pas).
     /// </summary>
     private static void ControlesAjoutes(StringBuilder t, Evaluation e, IReadOnlyList<Jugement> js)
     {
-        var ajouts = AjoutsDca130.Where(a => AnalyseV3.Catalogue.Any(c => c.Id == a.Id)).ToList();
+        var ajouts = Ajouts.Where(a => AnalyseV3.Catalogue.Any(c => c.Id == a.Id)).ToList();
         if (ajouts.Count == 0) return;
         bool Accord(Jugement j, Rendu? r) => (r == Rendu.Passe && j.Verite == Verite.Conforme) || (r == Rendu.Bloque && j.Verite == Verite.NonConforme);
-        t.AppendLine($"## Les contrôles ajoutés en `dca-1.3.0` : {string.Join(", ", ajouts.Select(a => a.Nom.ToLowerInvariant()))}");
+        t.AppendLine($"## Les contrôles de RIG v2 ajoutés au moteur V3 depuis `dca-1.2.0` : {string.Join(", ", ajouts.Select(a => $"{a.Nom.ToLowerInvariant()} ({a.Version})"))}");
         t.AppendLine();
-        t.AppendLine("Trois contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas, décidés par le code, sans IA. **Rendus** : ce que le moteur V3 dit sur tous les dépôts qu'il a analysés. **Jugements** : ceux dont le greffier a tranché le contrôle (référence en bas de page). **Mêmes dépôts** : les jugements que les DEUX analyses rendent (conforme, non conforme ou je ne sais pas) — seul endroit où l'accord de RIG v2 et celui du moteur V3 se comparent.");
+        t.AppendLine($"{N(ajouts.Count)} des {N(AbsentsDca120)} contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas en `dca-1.2.0` : décidés par le code, sans IA, sauf la question fermée de lecture marquée « lecture IA » (non jugée tant que la porte est fermée). **Rendus** : ce que le moteur V3 dit sur tous les dépôts qu'il a analysés. **Jugements** : ceux dont le greffier a tranché le contrôle (référence en bas de page). **Mêmes dépôts** : les jugements que les DEUX analyses rendent (conforme, non conforme ou je ne sais pas) — seul endroit où l'accord de RIG v2 et celui du moteur V3 se comparent. Ceux qui restent absents, et pourquoi : « Les contrôles de RIG v2 que le moteur V3 ne fait pas », plus bas.");
         t.AppendLine();
-        t.AppendLine("| Contrôle | Rendus par le moteur V3 | Jugements V3 | Accord avec le greffier | Bloqués à tort | Laissés passer à tort | Je ne sais pas | Mêmes dépôts | Accord V3 | Accord RIG v2 | RIG v2 : bloqués à tort |");
-        t.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
-        foreach (var (id, nom, _) in ajouts)
+        t.AppendLine("| Contrôle | Ajouté en | Rendus par le moteur V3 | Jugements V3 | Accord avec le greffier | Bloqués à tort | Laissés passer à tort | Je ne sais pas | Mêmes dépôts | Accord V3 | Accord RIG v2 | RIG v2 : bloqués à tort |");
+        t.AppendLine("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var (id, nom, version, _) in ajouts)
         {
             var rendus = e.Depots.Where(d => d.V3 is not null).Select(d => d.V3!.Resultats.FirstOrDefault(r => r.Id == id)).OfType<ResultatControle>().ToList();
             var parVerdict = string.Join(" · ", new[] { (Verdict.Conforme, "conforme"), (Verdict.NonConforme, "non conforme"), (Verdict.JeNeSaisPas, "je ne sais pas"), (Verdict.SansObjet, "sans objet") }
                 .Select(v => (Nom: v.Item2, n: rendus.Count(r => r.Verdict == v.Item1 && AnalyseV3.Rendre(r) != Rendu.NonJuge))).Where(x => x.n > 0).Select(x => $"{x.Nom} {N(x.n)}"));
-            var nonJoues = rendus.Count(r => AnalyseV3.Rendre(r) == Rendu.NonJuge);
+            var nonJoues = string.Join(" · ", rendus.Where(r => AnalyseV3.Rendre(r) == Rendu.NonJuge)
+                .GroupBy(r => (r.Raison ?? "").Contains(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal) ? "lecture IA fermée" : "pièces introuvables")
+                .Select(g => $"non joué {N(g.Count())} ({g.Key})"));
             var c = e.V3Tous.ParControle.GetValueOrDefault(id, Compte.Vide);
             var memes = js.Where(j => j.Controle == id && j.V3 is { } a && a != Rendu.NonJuge && j.V2 is { } b && b != Rendu.NonJuge).ToList();
             string Taux(int n, int sur) => sur == 0 ? "—" : $"{Garde.Pourcent((double)n / sur)} ({N(n)}/{N(sur)})";
-            t.AppendLine($"| {nom} `{id}` | {(parVerdict.Length == 0 ? "—" : parVerdict)}{(nonJoues > 0 ? $" · non joué {N(nonJoues)} (pièces introuvables)" : "")} | {N(c.Juges)} | {Taux(c.Accords, c.Juges)} | {N(c.BloquesATort)} | {N(c.PassesATort)} | {N(c.NeSaitPas)} | {N(memes.Count)} | {Taux(memes.Count(j => Accord(j, j.V3)), memes.Count)} | {Taux(memes.Count(j => Accord(j, j.V2)), memes.Count)} | {N(memes.Count(j => j.V2 == Rendu.Bloque && j.Verite == Verite.Conforme))} |");
+            t.AppendLine($"| {nom} `{id}` | `{version}` | {(parVerdict.Length == 0 ? "—" : parVerdict)}{(nonJoues.Length > 0 ? $" · {nonJoues}" : "")} | {N(c.Juges)} | {Taux(c.Accords, c.Juges)} | {N(c.BloquesATort)} | {N(c.PassesATort)} | {N(c.NeSaitPas)} | {N(memes.Count)} | {Taux(memes.Count(j => Accord(j, j.V3)), memes.Count)} | {Taux(memes.Count(j => Accord(j, j.V2)), memes.Count)} | {N(memes.Count(j => j.V2 == Rendu.Bloque && j.Verite == Verite.Conforme))} |");
         }
         t.AppendLine();
-        foreach (var (id, nom, source) in ajouts)
+        foreach (var (id, nom, _, source) in ajouts)
         {
             t.AppendLine($"- **{nom}** (`{id}`) — source : {source}");
             var doutes = e.Depots.Where(d => d.V3 is not null).Select(d => d.V3!.Resultats.FirstOrDefault(r => r.Id == id))
@@ -1060,6 +1103,73 @@ public static class Rapport
             }
             t.AppendLine();
         }
+    }
+
+    /// <summary>
+    /// LES CONTROLES DE RIG v2 QUE LE MOTEUR V3 NE FAIT PAS : chaque id rendu par l'IA de RIG v2 (alias compris) qui n'est pas dans le
+    /// catalogue du moteur V3, ce que RIG v2 en rend (resultats bruts, sur toutes ses pieces), CE QU'IL VERIFIE -- ses explications et ses
+    /// valeurs attendue / trouvee les plus frequentes, seule definition lisible : le code du service IA n'est pas dans RigApplication -- et la
+    /// raison de l'absence (correspondances.json, « absentsV3 » : lecture IA, ou decision par le code non sure). Un absent sans raison est
+    /// nomme « raison non donnée ».
+    /// </summary>
+    private static void AbsentsDuMoteur(StringBuilder t, Evaluation e, Correspondances table)
+    {
+        var catalogue = AnalyseV3.Catalogue.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var constats = e.Depots.Where(d => d.V2?.Constats is not null)
+            .SelectMany(d => d.V2!.Constats!.Where(kv => !catalogue.Contains(kv.Key)).SelectMany(kv => kv.Value.Select(c => (d.Decision.IdFlux, Id: kv.Key, Constat: c))))
+            .ToList();
+        var absents = constats.Select(c => c.Id).Distinct().Union(table.AbsentsV3.Select(a => a.Id).Where(id => !catalogue.Contains(id)))
+            .Order(StringComparer.Ordinal).ToList();
+        var ajoutes = Ajouts.Where(a => catalogue.Contains(a.Id)).ToList();
+        var lecture = QuestionsDca.Controles.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var parCode = ajoutes.Where(a => !lecture.Contains(a.Id)).ToList();
+        var parLecture = ajoutes.Where(a => lecture.Contains(a.Id)).ToList();
+        var memes = table.AliasV2.Where(kv => kv.Key != kv.Value && ajoutes.Any(a => a.Id == kv.Value) && !catalogue.Contains(kv.Key)).ToList();
+        t.AppendLine("## Les contrôles de RIG v2 que le moteur V3 ne fait pas");
+        t.AppendLine();
+        var parVersion = string.Join(", ", parCode.GroupBy(a => a.Version).Select(g => $"{N(g.Count())} en `{g.Key}` ({string.Join(", ", g.Select(a => $"`{a.Id}`"))})"));
+        var compte = ajoutes.Count + memes.Count + absents.Count;
+        t.AppendLine($"En `dca-1.2.0`, **{N(AbsentsDca120)} contrôles** de l'IA de RIG v2 n'avaient pas d'équivalent dans le moteur V3. Depuis, **décidés par le code** : {(parCode.Count == 0 ? "aucun" : parVersion)}"
+                     + (parLecture.Count == 0 ? "" : $" ; **question fermée de lecture IA** (non jugée tant que la porte est fermée) : {string.Join(", ", parLecture.Select(a => $"`{a.Id}` ({a.Version})"))}")
+                     + (memes.Count == 0 ? "" : $" ; **même contrôle qu'un ajouté** : {string.Join(", ", memes.Select(kv => $"`{kv.Key}` → `{kv.Value}`"))}")
+                     + $". **{N(absents.Count)} restent absents** en `{MoteurAnalyse.Version}`"
+                     + (compte == AbsentsDca120 ? "" : $" (**le compte ne tombe pas juste** : {N(compte)} au lieu de {N(AbsentsDca120)})") + " : "
+                     + string.Join(" ; ", absents.GroupBy(id => table.AbsentsV3.FirstOrDefault(a => a.Id == id)?.Cause ?? "raison non donnée")
+                                                 .Select(g => $"{(g.Key == "lecture IA" ? "**lecture IA requise**" : g.Key == "code non sûr" ? "**décision par le code non sûre**" : $"**{g.Key}**")} — {N(g.Count())} ({string.Join(", ", g.Select(id => $"`{id}`"))})"))
+                     + ". « Lecture IA requise » : il faut comprendre le contenu d'une page, ce que la porte de lecture IA (fermée, aucune pièce envoyée) fera par une question fermée. « Décision par le code non sûre » : le code pourrait le tenter, mais il bloquerait à tort ou ne trancherait presque jamais (la colonne dit pourquoi).");
+        t.AppendLine();
+        t.AppendLine("Ce que RIG v2 vérifie est lu dans ses propres réponses (`DMTDCA_JSON_IA` : `libelle`, `explication`, `valeurAttendue`, `valeurTrouvee`) : le code de son service IA n'est pas dans RigApplication (`IADca.cs` n'en garde que les noms). **Rendus** : chaque pièce où RIG v2 rend ce contrôle (un dépôt peut en compter plusieurs).");
+        t.AppendLine();
+        t.AppendLine("| Contrôle (libellé RIG v2) | id | Rendus par RIG v2 | Ce que RIG v2 vérifie (explication la plus fréquente) | Pourquoi le moteur V3 ne le fait pas |");
+        t.AppendLine("|---|---|---|---|---|");
+        foreach (var id in absents)
+        {
+            var liste = constats.Where(c => c.Id == id).ToList();
+            var libelle = liste.Select(c => c.Constat.Libelle).OfType<string>().GroupBy(l => l).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault()
+                          ?? e.Libelles.GetValueOrDefault(id, id);
+            var rendus = liste.Count == 0 ? "aucun dans cette mesure"
+                : $"{N(liste.Count)} sur {N(liste.Select(c => c.IdFlux).Distinct().Count())} dépôts : "
+                  + string.Join(", ", liste.GroupBy(c => c.Constat.Resultat.Length == 0 ? "(vide)" : c.Constat.Resultat).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} ×{N(g.Count())}"));
+            var explication = liste.Select(c => c.Constat.Explication).OfType<string>().GroupBy(Generique).OrderByDescending(g => g.Count()).FirstOrDefault();
+            var absent = table.AbsentsV3.FirstOrDefault(a => a.Id == id);
+            t.AppendLine($"| {Cellule(libelle)} | `{id}` | {rendus} | {(explication is null ? "—" : Cellule(Texte.Court(explication.First(), 220)) + $" (×{N(explication.Count())})")} | "
+                         + $"{(absent is null ? "**raison non donnée**" : $"**{absent.Cause}** : {Cellule(absent.Pourquoi)}")} |");
+        }
+        t.AppendLine();
+        foreach (var id in absents)
+        {
+            var liste = constats.Where(c => c.Id == id).ToList();
+            if (liste.Count == 0) continue;
+            t.AppendLine($"- `{id}` — ce que RIG v2 a écrit (les formes les plus fréquentes, chiffres masqués pour les regrouper ; un exemple chacune) :");
+            foreach (var g in liste.GroupBy(c => (c.Constat.Resultat, Generique(c.Constat.Explication ?? "") , Generique(c.Constat.Attendue ?? ""), Generique(c.Constat.Trouvee ?? "")))
+                                   .OrderByDescending(g => g.Count()).Take(4))
+            {
+                var x = g.First();
+                t.AppendLine($"  - {x.Constat.Resultat} ×{N(g.Count())} (flux {x.IdFlux}{(x.Constat.Piece is { } pj ? $", {pj}" : "")}) : « {Cellule(Texte.Court(x.Constat.Explication ?? "(sans explication)", 300))} »"
+                             + $" — attendu « {Cellule(Texte.Court(x.Constat.Attendue ?? "", 120))} », trouvé « {Cellule(Texte.Court(x.Constat.Trouvee ?? "", 120))} »");
+            }
+        }
+        t.AppendLine();
     }
 
     /// <summary>

@@ -37,8 +37,11 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// et un depot fait apres l'arrivee du flux ne compte plus comme depot anterieur (DossierDca). dca-1.3.0 (lot 10) : trois controles de
     /// RIG v2 decides sans IA -- verification_frais_dca (relances et injonction de l'exercice dues a l'arrivee du flux, hors du paiement du
     /// guichet unique), verification_greffe (le dossier rattache au greffe qui recoit le flux) et verification_date_piece (la date de
-    /// cloture imprimee sur le bilan et le compte de resultat, lue par le code).</summary>
-    public const string Version = "dca-1.3.0";
+    /// cloture imprimee sur le bilan et le compte de resultat, lue par le code). dca-1.4.0 (lot 11) : quatre controles de RIG v2 decides
+    /// sans IA -- coherence_forme_juridique, coherence_type_entreprise, presence_articles_legaux (presence_texte_legal de RIG v2 compris),
+    /// presence_donnees_chiffrees_compte_resultat (ReglesDca.cs) -- et une question fermee de lecture, verification_identite_signataire
+    /// (QuestionsDca.cs : le signataire de la declaration de confidentialite).</summary>
+    public const string Version = "dca-1.4.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";

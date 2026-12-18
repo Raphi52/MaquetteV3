@@ -177,7 +177,7 @@ internal static class Programme
         {
             var res = Controle(a, c.Id);
             // Niveau de confidentialite 0 : la declaration n'est pas exigee, le controle est sans objet sans rien lire.
-            if (c.Id == QuestionsDca.SignatureDeclaration)
+            if (c.Id is QuestionsDca.SignatureDeclaration or QuestionsDca.IdentiteSignataireDeclaration)
                 Exiger(res.Verdict == Verdict.SansObjet, $"porte fermée / {c.Id} : Sans objet, d'après la base seule (rendu : {res.Verdict} -- {res.Raison})");
             else
                 Exiger(res.Verdict == Verdict.JeNeSaisPas && res.Raison.Contains(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal),
@@ -243,12 +243,13 @@ internal static class Programme
         Exiger(Controle(a, QuestionsDca.Signataire).Raison.Contains("DUPONT Jean (Président)", StringComparison.Ordinal), "signataire : comparé par le code au dirigeant inscrit");
         Exiger(Controle(a, QuestionsDca.DateLieuSignature).Raison.Contains("assemblée du 15/03/2025 à Grenoble", StringComparison.Ordinal), "date et lieu : lus et comparés à la clôture");
         // Non applicables a ce depot : Sans objet, preuve de la base, sans question.
-        foreach (var id in new[] { QuestionsDca.AssocieUnique, QuestionsDca.SignatureDeclaration, QuestionsDca.TypeRapportCac, QuestionsDca.SignatureCac })
+        foreach (var id in new[] { QuestionsDca.AssocieUnique, QuestionsDca.SignatureDeclaration, QuestionsDca.IdentiteSignataireDeclaration, QuestionsDca.TypeRapportCac, QuestionsDca.SignatureCac })
         {
             var r = Controle(a, id);
             Exiger(r.Verdict == Verdict.SansObjet && r.Preuve is { } p && p.DeTrouve.Complete && p.DAttendu.Complete, $"{id} : Sans objet, preuve complète (rendu : {r.Verdict} -- {r.Raison})");
         }
-        var sansObjet = QuestionsDca.Controles.Where(c => c.Id is QuestionsDca.AssocieUnique or QuestionsDca.SignatureDeclaration or QuestionsDca.TypeRapportCac or QuestionsDca.SignatureCac)
+        var sansObjet = QuestionsDca.Controles.Where(c => c.Id is QuestionsDca.AssocieUnique or QuestionsDca.SignatureDeclaration or QuestionsDca.IdentiteSignataireDeclaration
+                                                               or QuestionsDca.TypeRapportCac or QuestionsDca.SignatureCac)
                                       .Select(c => "Question : " + c.Question.Texte).ToList();
         Exiger(service.Recues.All(x => !sansObjet.Any(FauxService.Utilisateur(x.Corps).StartsWith)), "aucune question posée pour un contrôle sans objet");
 
@@ -389,7 +390,7 @@ internal static class Programme
         Console.WriteLine("=== catalogue");
         var ids = QuestionsDca.Controles.Select(c => c.Id).ToList();
         var autres = ReglesDca.ControlesEtage1.Select(c => c.Id).Concat(ReglesDca.ControlesSurValeurs.Select(c => c.Id)).ToHashSet();
-        Exiger(ids.Count == 9 && ids.Distinct().Count() == ids.Count && !ids.Any(autres.Contains), $"9 contrôles, ids uniques et distincts de l'étage 1 ({string.Join(", ", ids)})");
+        Exiger(ids.Count == 10 && ids.Distinct().Count() == ids.Count && !ids.Any(autres.Contains), $"10 contrôles, ids uniques et distincts de l'étage 1 ({string.Join(", ", ids)})");
         foreach (var c in QuestionsDca.Controles)
             Exiger(c.Libelle.Length > 0 && c.Theme.Length > 0 && c.Question.Id == c.Id && c.Question.Texte.Length > 40, $"{c.Id} : libellé, thème, question fermée");
         foreach (var forme in Enum.GetValues<FormeReponse>())
@@ -427,6 +428,24 @@ internal static class Programme
         // Une signature manuscrite est une image : « non » ne vaut pas absence.
         Exiger(Controle(a, QuestionsDca.SignatureCac) is { Verdict: Verdict.JeNeSaisPas } s && s.Raison.Contains("signature manuscrite (image)", StringComparison.Ordinal),
                $"aucune mention de signature : Je ne sais pas, jamais Non conforme (rendu : {Controle(a, QuestionsDca.SignatureCac).Verdict})");
+
+        // Le signataire de la declaration de confidentialite (lot 11) : la question n'est posee que si la declaration est exigee (niveau 1),
+        // et le code compare le nom lu aux dirigeants inscrits.
+        static PieceFlux Declaration(string signataire) => new("Déclaration de confidentialité.pdf",
+            [new PagePiece(1, $"DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS\nLa société BOULANGERIE DES ESSAIS, représentée par {signataire}, " +
+                              $"déclare que ses comptes annuels ne seront pas rendus publics.\nSigné par : {signataire}")],
+            [new Reperage(NaturePiece.DeclarationConfidentialite, 1, "DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS")]);
+        var niveau1 = Dossier() with { Inpi = new FluxInpi { Lu = true, NiveauConfidentialite = 1, BilanConfidentiel = true } };
+        foreach (var (nom, verdict) in new[] { ("Jean DUPONT", Verdict.Conforme), ("Paul MARTIN", Verdict.NonConforme) })
+        {
+            service.ParQuestion(new(ReponsesJustes())
+            {
+                [QuestionsDca.IdentiteSignataireDeclaration] = $$"""{"reponse": "{{nom}}", "page": 1, "citation": "Signé par : {{nom}}", "valeur": "{{nom}}"}""",
+            });
+            a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), niveau1, ProcesVerbal(), Bilan(), Declaration(nom));
+            var r = Controle(a, QuestionsDca.IdentiteSignataireDeclaration);
+            Exiger(r.Verdict == verdict && r.MotifReclamation is null, $"signataire de la déclaration « {nom} » : {verdict}, sans motif de réclamation (rendu : {r.Verdict} -- {r.Raison})");
+        }
 
         // Les noms : compares par le code.
         Exiger(QuestionsDca.MemeNom("M. Jean DUPONT", "DUPONT Jean") && QuestionsDca.MemeNom("J. Dupont", "DUPONT Jean") && QuestionsDca.MemeNom("Jean Dupont", "DUPONT Jean Pierre"),

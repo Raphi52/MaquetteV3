@@ -30,6 +30,10 @@
     "verification_identifiant_entreprise": { "verdict": "JeNeSaisPas", "raison": "lecture IA non branchée" },
     "taille_entreprise": { "verdict": "SansObjet", "trouve": "niveau 0 « non confidentiel »", "source": "JSON INPI du flux 900011 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.content.comptesAnnuels.niveauConfidentialite", "attendu": "une confidentialité ou une présentation simplifiée demandée", "sourceAttendue": "JSON INPI du flux 900011 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.content.comptesAnnuels.niveauConfidentialite" },
     "capital_social_bilan_vs_kbis": { "verdict": "JeNeSaisPas", "raison": "capital au bilan : lecture IA non branchée" },
-    "valeur_bilan_vs_pvag": { "verdict": "JeNeSaisPas", "raison": "résultat au bilan : lecture IA non branchée" }
+    "valeur_bilan_vs_pvag": { "verdict": "JeNeSaisPas", "raison": "résultat au bilan : lecture IA non branchée" },
+    "coherence_forme_juridique": {"verdict": "SansObjet", "trouve": "aucune forme imprimée avec la dénomination et le capital", "source": "dossier des pièces du flux", "attendu": "Société par actions simplifiée (SAS)", "sourceAttendue": "INSPM_FORME_JURIDIQUE_UTI", "raison": "si présente"},
+    "coherence_type_entreprise": {"verdict": "SansObjet", "trouve": "niveau 0 « non confidentiel »", "source": "niveauConfidentialite", "attendu": "une confidentialité ou une présentation simplifiée demandée", "sourceAttendue": "niveauConfidentialite"},
+    "presence_articles_legaux": {"verdict": "SansObjet", "trouve": "aucune confidentialité demandée", "source": "niveauConfidentialite", "attendu": "une déclaration de confidentialité exigée", "sourceAttendue": "niveauConfidentialite"},
+    "presence_donnees_chiffrees_compte_resultat": {"verdict": "SansObjet", "trouve": "niveau 0 « non confidentiel »", "source": "niveauConfidentialite", "attendu": "un compte de résultat confidentiel (niveaux 1, 2 ou 4)", "sourceAttendue": "niveauConfidentialite"}
   }
 }

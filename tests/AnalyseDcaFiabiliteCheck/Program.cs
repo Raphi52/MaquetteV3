@@ -417,7 +417,7 @@ internal static class Programme
         var mda = Rapport.Ecrire(x, ea, table, [], 0.05, false);
         Exiger(mda.Contains("**Dépôts réclamés ou refusés pour des frais** (parmi ceux qu'a analysés le moteur V3) : 2 — **repérés par le moteur V3 : 1** (", StringComparison.Ordinal),
                "contrôles ajoutés : deux dépôts réclamés pour frais, un repéré (non conforme), l'autre laissé passer");
-        Exiger(mda.Contains("| Frais à régler `verification_frais_dca` | conforme 2 · non conforme 1 | 3 | 66,7 % (2/3) | 0 | 1 | 0 | 2 | 100 % (2/2) | 50 % (1/2) | 1 |", StringComparison.Ordinal),
+        Exiger(mda.Contains("| Frais à régler `verification_frais_dca` | `dca-1.3.0` | conforme 2 · non conforme 1 | 3 | 66,7 % (2/3) | 0 | 1 | 0 | 2 | 100 % (2/2) | 50 % (1/2) | 1 |", StringComparison.Ordinal),
                $"contrôles ajoutés : jugements, accord, laissé passer, et RIG v2 sur les mêmes dépôts (bloque le validé) :\n{mda.Split('\n').FirstOrDefault(l => l.StartsWith("| Frais à régler `", StringComparison.Ordinal))}");
     }
 
@@ -451,6 +451,23 @@ internal static class Programme
         Vise("9LIB", "Veuillez corriger la date indiquée dans la déclaration de confidentialité (il est indiqué 31/12/223).", "verification_date_piece");
         Vise("CONFIR", "Votre demande doit être établie conformément au modèle défini à l'annexe 1-5 de l'article A. 123-61-1", "presence_declaration_confidentialite");
         Vise("9LIB", "Veuillez fournir l'attestation d'affectation du résultat de l'exercice clos le 31/12/2025.", "presence_affectation_resultat");
+        // motifs-2 (lot 11) : les trois formes relevees sur RIG_DEV, non rattachees en motifs-1 ; et le jumeau « joindre le compte de resultat ».
+        Vise("9LIB", "MErci de retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la confidentialité.", "presence_donnees_chiffrees_compte_resultat");
+        Vise("9LIB", "Merci de retirer le compte de résultat de la pièce du bilan.", "presence_donnees_chiffrees_compte_resultat");
+        Vise("9LIB", "Retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la confidentialité de vos comptes.", "presence_donnees_chiffrees_compte_resultat");
+
+        // Les controles de RIG v2 encore absents du moteur V3 : chacun l'est vraiment, avec une cause admise et sa raison.
+        foreach (var a in table.AbsentsV3)
+            Exiger(!v3.Contains(a.Id) && !table.AliasV2.ContainsKey(a.Id) && Correspondances.CausesAbsence.Contains(a.Cause) && a.Pourquoi.Length > 40,
+                   $"absentsV3 « {a.Id} » : absent du moteur V3, cause « {a.Cause} » admise ({string.Join(", ", Correspondances.CausesAbsence)}), raison écrite");
+        Exiger(table.AbsentsV3.Select(a => a.Id).Distinct().Count() == table.AbsentsV3.Count, "absentsV3 : un contrôle n'y est qu'une fois");
+        // Les 13 controles de RIG v2 absents en dca-1.2.0 : chacun est ajoute (moteur V3, alias compris) ou dit absent avec sa raison.
+        foreach (var id in new[] { "coherence_forme_juridique", "coherence_titre_intitule", "coherence_type_document", "coherence_type_entreprise", "piece_multiple_fusionnee",
+                                   "presence_articles_legaux", "presence_donnees_chiffrees_compte_resultat", "presence_texte_legal", "verification_date_piece",
+                                   "verification_frais_dca", "verification_greffe", "verification_identite_signataire", "verification_rapport_complet" })
+            Exiger(v3.Contains(table.Canonique(id)) ^ table.AbsentsV3.Any(a => a.Id == id),
+                   $"« {id} » (absent en dca-1.2.0) : soit fait par le moteur V3 ({table.Canonique(id)}), soit dans absentsV3 — pas les deux, pas aucun");
+        Exiger(Rapport.AbsentsDca120 == 13, "le point de départ du rapport : 13 contrôles de RIG v2 absents en dca-1.2.0");
         // Mot entier : « caché » n'est pas le CAC ; refus jumeau du cas « rapport du CAC » ci-dessus.
         Vise("9LIB", "Merci de retirer le passage caché du document.");
         // Une regle exclusive l'emporte : « illisibles » ne vise pas bilan_lisible dans le motif general INPMANQ.

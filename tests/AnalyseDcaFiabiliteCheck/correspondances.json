@@ -1,8 +1,8 @@
 {
-  "version": "motifs-1",
+  "version": "motifs-2",
   "lisezMoi": [
     "LA TABLE DE CORRESPONDANCE du banc de fiabilité de l'analyse des DCA (lot 6 du plan-d1e0a60a). Elle est versionnée : changer une règle = changer « version » (le rapport et le score de référence la gardent).",
-    "1. aliasV2 : un contrôle de l'IA de RIG v2 (id lu dans DMTDCA_JSON_IA) -> le contrôle V3 qui vérifie la même chose (ids de Serveur/Socle/AnalyseDepots/ReglesDca.cs et QuestionsDca.cs). Un id V2 absent de cette liste garde son nom : il n'a pas d'équivalent V3. Un id V2 qui mène à lui-même nomme un contrôle de RIG v2 que le moteur V3 fait sous le même id (verification_frais_dca, verification_greffe, verification_date_piece : dca-1.3.0, lot 10).",
+    "1. aliasV2 : un contrôle de l'IA de RIG v2 (id lu dans DMTDCA_JSON_IA) -> le contrôle V3 qui vérifie la même chose (ids de Serveur/Socle/AnalyseDepots/ReglesDca.cs et QuestionsDca.cs). Un id V2 absent de cette liste garde son nom : il n'a pas d'équivalent V3. Un id V2 qui mène à lui-même nomme un contrôle de RIG v2 que le moteur V3 fait sous le même id (verification_frais_dca, verification_greffe, verification_date_piece : dca-1.3.0, lot 10 ; coherence_forme_juridique, coherence_type_entreprise, presence_articles_legaux, presence_donnees_chiffrees_compte_resultat, verification_identite_signataire : dca-1.4.0, lot 11). presence_texte_legal (RIG v2, sur la déclaration du compte de résultat PJ_149) mène à presence_articles_legaux : le même contrôle (la déclaration cite l'article L.232-25).",
     "2. regles : rattachent le MOTIF d'une réclamation ou d'un refus (v2.MOTIF_EVENEMENT : code MTFEV_CODE_MOTIF, texte MTFEV_TEXTE_MOTIF, écrits par le greffier) aux contrôles qu'il vise. Le texte est comparé en minuscules, sans accents, la ponctuation changée en espaces.",
     "   - si : une liste de CAS ; un cas est une liste de morceaux qui doivent TOUS être dans le texte. Un morceau entouré d'espaces est un mot entier (« cac » ne prend pas « cache »).",
     "   - codes : la règle prend aussi tout motif de ce code, quel que soit son texte.",
@@ -11,6 +11,8 @@
     "   - exclusif : si la règle prend le motif, les autres règles ne comptent pas pour lui.",
     "   Toutes les règles qui prennent un motif s'appliquent. Un motif qu'aucune règle ne prend est « non rattaché » : il est compté dans le rapport, avec les textes les plus fréquents.",
     "3. avisEcartes : les avis de soc.AvisAnalyseDepot qui ne sont PAS ceux d'un greffier (essai d'un banc ou d'un développeur dans la copie de dev). Un avis s'y reconnaît à son analyse (idAnalyse), son contrôle et son agent ; il est écarté de la référence et nommé dans le rapport. Ce n'est pas une règle de motif : la version ne change pas.",
+    "4. absentsV3 : les contrôles de l'IA de RIG v2 que le moteur V3 ne fait pas, et pourquoi : cause « lecture IA » (il faut comprendre le contenu d'une page ; la porte de lecture IA le fera) ou « code non sûr » (le code pourrait le tenter, mais il bloquerait à tort ou ne trancherait pas). Le rapport (« Les contrôles de RIG v2 que le moteur V3 ne fait pas ») les liste avec ce que RIG v2 en dit ; un absent qui n'est pas ici y est nommé « raison non donnée ». Ce n'est pas une règle de motif : la version ne change pas.",
+    "motifs-2 (lot 11, 18/12/2026) : la règle « Compte de résultat dans une pièce publiée » rattache « Merci de retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la confidentialité » (31 motifs non rattachés en motifs-1) à presence_donnees_chiffrees_compte_resultat.",
     "Faits d'origine : les motifs des DCADEMAT de RIG_DEV (SQL-DEV\\DEV) depuis 2025, lus le 18/12/2026 : 9LIB (texte libre) 5 682, 9PAYINPI (frais) 4 500, IN15J (demande du déposant) 801, CONFIR, INPMANQ, INITG, INANOGU, INNONGREF, INCONCO."
   ],
   "aliasV2": {
@@ -28,8 +30,24 @@
     "coherence_cac_kbis_pj235": "presence_rapport_cac",
     "verification_frais_dca": "verification_frais_dca",
     "verification_greffe": "verification_greffe",
-    "verification_date_piece": "verification_date_piece"
+    "verification_date_piece": "verification_date_piece",
+    "coherence_forme_juridique": "coherence_forme_juridique",
+    "coherence_type_entreprise": "coherence_type_entreprise",
+    "presence_articles_legaux": "presence_articles_legaux",
+    "presence_texte_legal": "presence_articles_legaux",
+    "presence_donnees_chiffrees_compte_resultat": "presence_donnees_chiffrees_compte_resultat",
+    "verification_identite_signataire": "verification_identite_signataire"
   },
+  "absentsV3": [
+    { "id": "coherence_titre_intitule", "cause": "lecture IA",
+      "pourquoi": "RIG v2 le rend sur CHAQUE pièce (son titre est-il celui de la pièce attendue pour son code PJ : déclaration PJ_146, rapport PJ_235…) ; une question fermée du moteur V3 porte sur UNE pièce d'une nature, pas sur toutes. La part sûre est déjà faite par le code : le classement compare le titre lu au nom annoncé (doute « nom contraire » → « je ne sais pas » des contrôles de présence)." },
+    { "id": "coherence_type_document", "cause": "lecture IA",
+      "pourquoi": "RIG v2 juge le CONTENU de la pièce (« PV d'AG ou décision d'organe compétent contenant l'affectation du résultat », « aucun document joint bloquant ») : il faut comprendre la page. Sur le procès-verbal, il redoublerait presence_affectation_resultat (classement) et presence_resolution_approuvee (question fermée), qui le font déjà." },
+    { "id": "verification_rapport_complet", "cause": "lecture IA",
+      "pourquoi": "RIG v2 vérifie que le rapport du commissaire a toutes ses parties (opinion, fondement de l'opinion, vérifications spécifiques, identification, date et lieu). Une question fermée « toutes les parties sont-elles là ? » ferait juger l'IA : une citation ne prouve pas cinq parties, contraire au modèle (le code juge, l'IA cite). Piste : le code sur les titres normalisés du rapport (NEP 700), à mesurer d'abord (5 jugements RIG v2 seulement, rapports souvent scannés)." },
+    { "id": "piece_multiple_fusionnee", "cause": "code non sûr",
+      "pourquoi": "RIG v2 signale (PROCHE, attendu NON / trouvé OUI) qu'il a FUSIONNÉ avant analyse plusieurs fichiers d'un même code PJ (un PJ_236 en trois fichiers) : un artefact de son traitement ; le moteur V3 lit chaque fichier à part. Le sens du motif « séparer » (117 motifs : un PDF qui porte plusieurs pièces) n'est pas sûr par le code : un PJ_232 porte normalement bilan, compte de résultat et annexes, et une annexe cite l'affectation du résultat ou la confidentialité ; des natures différentes dans un fichier bloqueraient à tort." }
+  ],
   "avisEcartes": [
     { "idAnalyse": 70, "controle": "presence_affectation_resultat", "agent": "arthur.lepley",
       "pourquoi": "avis d'essai du lot 5 (écran DCA) pour prouver qu'un avis cliqué est relu, donné le 18/12/2026 à 04:25 dans la copie de dev (message de conv-2748) : pas un avis de greffier" }
@@ -71,6 +89,8 @@
     { "nom": "Capital social", "si": [["capital"]], "controles": ["capital_social_bilan_vs_kbis"] },
     { "nom": "Pièce illisible", "si": [["illisible"], ["lisible"]], "controles": ["bilan_lisible"] },
     { "nom": "Date portée sur une pièce", "si": [["date indiquee"], ["corriger la date"]], "controles": ["verification_date_piece"] },
-    { "nom": "Greffe incompétent", "codes": ["INITG"], "si": [["incompetence territoriale"]], "controles": ["verification_greffe"] }
+    { "nom": "Greffe incompétent", "codes": ["INITG"], "si": [["incompetence territoriale"]], "controles": ["verification_greffe"] },
+    { "nom": "Compte de résultat dans une pièce publiée", "si": [["retirer le compte de resultat"], ["compte de resultat", "piece du bilan"], ["nuire a la confidentialite"]],
+      "controles": ["presence_donnees_chiffrees_compte_resultat"] }
   ]
 }
