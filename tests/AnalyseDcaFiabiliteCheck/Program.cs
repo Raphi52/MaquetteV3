@@ -253,7 +253,7 @@ internal static class Programme
         Console.WriteLine();
         Console.WriteLine("Moteur V3 sur le jeu figé, par contrôle jugé :");
         foreach (var (id, c) in e.V3Tous.ParControle.Where(kv => kv.Value.Juges > 0))
-            Console.WriteLine($"  {id,-42} accord {c.Accords}/{c.Juges} ({Garde.Pourcent(c.TauxAccord)}), P {c.PassesATort}, B {c.BloquesATort}, ? {c.NeSaitPas}, NJ {c.NonJuges}");
+            Console.WriteLine($"  {id,-42} accord {c.AccordsRetenus}/{c.Retenus} ({Garde.Pourcent(c.TauxAccord)}){Garde.HorsTaux(c)}, P {c.PassesATort}, B {c.BloquesATort}, ? {c.NeSaitPas}, NJ {c.NonJuges}");
         Resume(e);
 
         if (a.EcrireReference)
@@ -436,6 +436,20 @@ internal static class Programme
         var unReel = Compte.Vide.Plus(Verite.Conforme, Rendu.Passe, sansObjet: true).Plus(Verite.Conforme, Rendu.Passe, sansObjet: true).Plus(Verite.Conforme, Rendu.Passe);
         Exiger(unReel.TauxAccord is { } tr && Math.Abs(tr - 1.0) < 1e-9, "jumeau : 2 sans objet et 1 conforme réel = un jugement réel, le taux s'affiche");
         Exiger(Compte.Vide.Plus(Verite.Conforme, Rendu.NeSaitPas).TauxAccord is null, "un contrôle qui ne rend que « je ne sais pas » n'a pas de taux non plus");
+
+        // « Sans objet » est HORS taux : 2 conformes + 1 je ne sais pas + 5 sans objet = 2/3, jamais 7/8.
+        var mixte = Enumerable.Range(31, 8).Select(f => new DossierMesure(new DecisionGreffier(f, "V", [], []), null,
+            A(f, EtatAnalyse.Finie, null, f < 33 ? R(Identite, Verdict.Conforme, "déclaration lue")
+                                        : f == 33 ? R(Identite, Verdict.JeNeSaisPas, "page illisible")
+                                        : R(Identite, Verdict.SansObjet, "aucune déclaration de confidentialité"), R(ReglesDca.Frais, Verdict.Conforme, "aucune relance")))).ToList();
+        var em = Evaluation.Evaluer(mixte, table);
+        var cm = em.V3Tous.ParControle[Identite];
+        Exiger(cm.SansObjet == 5 && cm.Retenus == 3 && cm.AccordsRetenus == 2 && cm.TauxAccord is { } t23 && Math.Abs(t23 - 2.0 / 3) < 1e-9,
+               $"2 conformes + 1 je ne sais pas + 5 sans objet : taux 2/3 (66,7 %), pas 7/8 ({cm}, {Garde.Pourcent(cm.TauxAccord)})");
+        var mdm = Rapport.Ecrire(x, em, table, [], 0.05, false);
+        var lignesMixte = mdm.Split('\n').Where(l => l.Contains($"`{Identite}`", StringComparison.Ordinal) && l.StartsWith("|", StringComparison.Ordinal)).ToList();
+        Exiger(lignesMixte.Count > 0 && lignesMixte.All(l => !l.Contains("7/8", StringComparison.Ordinal) && !l.Contains("87,5", StringComparison.Ordinal)) && lignesMixte.Any(l => l.Contains("2/3", StringComparison.Ordinal) && l.Contains("dont 5 sans objet, hors taux", StringComparison.Ordinal)),
+               $"rapport : le taux mixte est 2/3, avec « dont 5 sans objet, hors taux » à côté ({lignesMixte.Count} lignes)");
         var baisse = Garde.Regressions(es.V3Tous, ScoreSection.De(new Mesure("V3") { }, "t", null, null, null), 0.05);
         Exiger(baisse.Count == 0, "garde : une référence vide ne refuse rien");
         var refTaux = new Mesure("V3"); refTaux.ParControle[Identite] = new Compte(3, 0, 3, 0, 0, 0);

@@ -1,6 +1,6 @@
 # Fiabilité de l'analyse des DCA dématérialisés — contrôle par contrôle
 
-Produit le 18/12/2026 à 14:21 par le banc `tests\AnalyseDcaFiabiliteCheck` (mesure sur base). Fichier régénéré à chaque mesure : ne pas l'éditer à la main.
+Produit le 18/12/2026 à 16:03 par le banc `tests\AnalyseDcaFiabiliteCheck` (mesure sur base). Fichier régénéré à chaque mesure : ne pas l'éditer à la main.
 
 | | |
 |---|---|
@@ -80,14 +80,14 @@ Motifs non rattachés les plus fréquents (3 fois au moins) — candidats pour l
 
 ## En tout — sur les mêmes jugements
 
-Un **jugement** = un contrôle sur un dépôt dont le greffier a tranché ce contrôle. **Accord** : l'analyse rend ce que le greffier a décidé. **Ne bloque pas à tort** : parmi les contrôles que le greffier a laissé passer, la part que l'analyse ne dit pas non conformes. **Défauts bloqués** : parmi les défauts que le greffier a relevés, la part que l'analyse dit non conformes. **Laissé passer à tort** : le greffier l'a réclamé, l'analyse le dit conforme. **Bloqué à tort** : le greffier l'a laissé passer, l'analyse le dit non conforme. **Non jugé** : l'analyse n'a pas ce contrôle, ou il n'a pas tourné (lecture IA fermée, pièces introuvables) ; il n'entre pas dans les taux.
+Un **jugement** = un contrôle sur un dépôt dont le greffier a tranché ce contrôle. **Accord** : l'analyse rend ce que le greffier a décidé. **Ne bloque pas à tort** : parmi les contrôles que le greffier a laissé passer, la part que l'analyse ne dit pas non conformes. **Défauts bloqués** : parmi les défauts que le greffier a relevés, la part que l'analyse dit non conformes. **Laissé passer à tort** : le greffier l'a réclamé, l'analyse le dit conforme. **Bloqué à tort** : le greffier l'a laissé passer, l'analyse le dit non conforme. **Non jugé** : l'analyse n'a pas ce contrôle, ou il n'a pas tourné (lecture IA fermée, pièces introuvables) ; il n'entre pas dans les taux. **Sans objet** (le moteur V3 n'a rien lu, le contrôle ne s'applique pas) : hors taux lui aussi, ni accord ni jugement — il s'affiche à côté (« dont N sans objet, hors taux »).
 
 Les deux analyses ne jugent pas les mêmes contrôles : leurs taux ne se comparent que sur les **mêmes jugements** — les 127 dépôts que toutes deux ont analysés, et seulement les contrôles que toutes deux y ont jugés (conforme, non conforme ou je ne sais pas). « Dépôts » : ceux qui ont au moins un de ces jugements (un dépôt réclamé ne tranche que les contrôles visés par ses motifs).
 
 | Analyse | Dépôts | Contrôles | Jugements | Accord | Ne bloque pas à tort | Défauts bloqués | Laissés passer à tort | Bloqués à tort | Je ne sais pas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | IA de RIG v2 | 123 | 24 | 2 283 | 96,9 % | 98,1 % (2 240/2 283) | — | 0 | 43 | 28 |
-| Moteur V3 | 123 | 24 | 2 283 | 97,4 % | 99,9 % (2 281/2 283) | — | 0 | 2 | 58 |
+| Moteur V3 | 123 | 24 | 1 974 | 97 % (dont 309 sans objet, hors taux) | 99,9 % (1 972/1 974) | — | 0 | 2 | 58 |
 
 Sur ces 2 283 mêmes jugements, 2 283 (100 %) n'ont pour vérité que « dépôt validé, donc tout conforme » et 0 seulement sont un défaut relevé par le greffier : l'accord mesure ici surtout « ne bloque pas à tort ». Ce que chaque analyse trouve des défauts se lit dans « Défauts trouvés », plus bas.
 
@@ -95,23 +95,23 @@ Sur ces 2 283 mêmes jugements, 2 283 (100 %) n'ont pour vérité que « dépôt
 
 **Le moteur V3 ne fait pas 821 jugements de RIG v2, sur 12 contrôles** : contrôles de lecture, **lecture IA fermée** — 616 jugements, 8 contrôle(s) (`capital_social_bilan_vs_kbis`, `presence_resolution_approuvee`, `presence_signature`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_identite_signataire`, `verification_qualite_signataire`, `verification_signataire_kbis`) ; contrôle absent du moteur V3 — 205 jugements, 4 contrôle(s) (`coherence_titre_intitule`, `coherence_type_document`, `piece_multiple_fusionnee`, `verification_rapport_complet`). Ces jugements ne sont pas dans le tableau ci-dessus : le moteur V3 n'y est ni bon ni mauvais, il ne les fait pas.
 
-**L'IA de RIG v2 ne fait pas 1 369 jugements du moteur V3**, sur 33 contrôles — dont 6 qu'elle ne rend sur aucun de ces dépôts (`cloture_statutaire`, `fichiers_declares`, `mention_associe_unique`, `presence_bilan_simplifie`, `signature_declaration_confidentialite`, `verification_denomination`) ; les autres, elle ne les rend que sur une partie des dépôts. Ils ne sont pas non plus dans le tableau ci-dessus (colonne de droite).
+**L'IA de RIG v2 ne rend pas 1 369 résultats du moteur V3 (574 jugements réels, dont 795 « sans objet » hors jugements)**, sur 33 contrôles — dont 6 qu'elle ne rend sur aucun de ces dépôts (`cloture_statutaire`, `fichiers_declares`, `mention_associe_unique`, `presence_bilan_simplifie`, `signature_declaration_confidentialite`, `verification_denomination`) ; les autres, elle ne les rend que sur une partie des dépôts. Ils ne sont pas non plus dans le tableau ci-dessus (colonne de droite).
 
-| Contrôle | id | Jugés par RIG v2 seule | Pourquoi le moteur V3 ne les juge pas | Jugés par le moteur V3 seul |
+| Contrôle | id | Jugés par RIG v2 seule | Pourquoi le moteur V3 ne les juge pas | Rendus par le moteur V3 seul |
 |---|---|---:|---|---:|
-| Taille de l'entreprise et confidentialité demandée | `taille_entreprise` | 72 | lecture IA fermée ×72 | 51 |
+| Taille de l'entreprise et confidentialité demandée | `taille_entreprise` | 72 | lecture IA fermée ×72 | 51, dont 51 sans objet |
 | Capital social du bilan et du registre | `capital_social_bilan_vs_kbis` | 34 | lecture IA fermée ×34 | 1 |
 | Résultat du bilan et de l'affectation | `valeur_bilan_vs_pvag` | 120 | lecture IA fermée ×120 | 0 |
 | Signature du procès-verbal d'approbation | `presence_signature` | 122 | lecture IA fermée ×122 | 0 |
 | Signataire inscrit au registre | `verification_signataire_kbis` | 122 | lecture IA fermée ×122 | 0 |
 | Qualité du signataire | `verification_qualite_signataire` | 21 | lecture IA fermée ×21 | 0 |
 | Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 122 | lecture IA fermée ×122 | 0 |
-| Signataire de la déclaration de confidentialité | `verification_identite_signataire` | 3 | lecture IA fermée ×3 | 51 |
+| Signataire de la déclaration de confidentialité | `verification_identite_signataire` | 3 | lecture IA fermée ×3 | 51, dont 51 sans objet |
 | Cohérence titre / intitulé (RIG v2) | `coherence_titre_intitule` | 77 | contrôle absent du moteur V3 ×77 | 0 |
 | Cohérence du contenu de la pièce (RIG v2) | `coherence_type_document` | 121 | contrôle absent du moteur V3 ×121 | 0 |
 | Pièces jointes fusionnées (RIG v2) | `piece_multiple_fusionnee` | 2 | contrôle absent du moteur V3 ×2 | 0 |
 | Vérification du rapport complet (RIG v2) | `verification_rapport_complet` | 5 | contrôle absent du moteur V3 ×5 | 0 |
-| **Total** (tous contrôles) | | **821** | | **1 369** |
+| **Total** (tous contrôles) | | **821** | | **1 369, dont 795 sans objet** |
 
 ### Chacune sur tous ses jugements — ne se comparent pas
 
@@ -120,9 +120,9 @@ Chaque ligne compte les contrôles que CETTE analyse juge : un taux plus haut d'
 | Analyse | Dépôts | Jugements | Accord | Laissés passer à tort | Bloqués à tort | Je ne sais pas | Non jugés |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | IA de RIG v2 — dépôts communs | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 187 |
-| Moteur V3 — dépôts communs | 127 | 3 652 | 98 % | 0 | 2 | 72 | 1 639 |
+| Moteur V3 — dépôts communs | 127 | 2 548 | 97,1 % (dont 1104 sans objet, hors taux) | 0 | 2 | 72 | 1 639 |
 | IA de RIG v2 — tous ses dépôts | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 187 |
-| Moteur V3 — tous ses dépôts | 167 | 4 163 | 97,9 % | 2 | 4 | 80 | 2 300 |
+| Moteur V3 — tous ses dépôts | 167 | 2 840 | 97 % (dont 1323 sans objet, hors taux) | 2 | 4 | 80 | 2 300 |
 
 ### Défauts trouvés
 
@@ -145,11 +145,11 @@ Les dépôts validés après une réclamation (7 parmi les dépôts mesurés, 12
 | Frais à régler `verification_frais_dca` | `dca-1.3.0` | conforme 150 · non conforme 12 · je ne sais pas 5 | 158 | 94,3 % (149/158) | 4 | 0 | 5 | 123 | 97,6 % (120/123) | 77,2 % (95/123) | 28 |
 | Greffe compétent `verification_greffe` | `dca-1.3.0` | conforme 167 | 150 | 100 % (150/150) | 0 | 0 | 0 | 118 | 100 % (118/118) | 100 % (118/118) | 0 |
 | Date de clôture imprimée `verification_date_piece` | `dca-1.3.0` | conforme 120 · je ne sais pas 6 · non joué 41 (pièces introuvables) | 123 | 95,1 % (117/123) | 0 | 0 | 6 | 122 | 95,9 % (117/122) | 100 % (122/122) | 0 |
-| Forme juridique imprimée `coherence_forme_juridique` | `dca-1.4.0` | conforme 53 · je ne sais pas 14 · sans objet 59 · non joué 41 (pièces introuvables) | 123 | 89,4 % (110/123) | 0 | 0 | 13 | 57 | 89,5 % (51/57) | 100 % (57/57) | 0 |
-| Catégorie nommée par la déclaration `coherence_type_entreprise` | `dca-1.4.0` | conforme 73 · je ne sais pas 1 · sans objet 62 · non joué 31 (pièces introuvables) | 132 | 100 % (132/132) | 0 | 0 | 0 | 72 | 100 % (72/72) | 100 % (72/72) | 0 |
-| Article L.232-25 cité `presence_articles_legaux` | `dca-1.4.0` | conforme 74 · sans objet 62 · non joué 31 (pièces introuvables) | 132 | 100 % (132/132) | 0 | 0 | 0 | 72 | 100 % (72/72) | 100 % (72/72) | 0 |
-| Compte de résultat hors des pièces publiées `presence_donnees_chiffrees_compte_resultat` | `dca-1.4.0` | conforme 74 · sans objet 62 · non joué 31 (pièces introuvables) | 132 | 100 % (132/132) | 0 | 0 | 0 | 1 | 100 % (1/1) | 100 % (1/1) | 0 |
-| Signataire de la déclaration (lecture IA) `verification_identite_signataire` | `dca-1.4.0` | sans objet 62 · non joué 105 (lecture IA fermée) | 60 | — (60 sans objet, rien lu) | 0 | 0 | 0 | 0 | — | — | 0 |
+| Forme juridique imprimée `coherence_forme_juridique` | `dca-1.4.0` | conforme 53 · je ne sais pas 14 · sans objet 59 · non joué 41 (pièces introuvables) | 65 | 80 % (52/65) (dont 58 sans objet, hors taux) | 0 | 0 | 13 | 26 (dont 31 sans objet, hors taux) | 76,9 % (20/26) | 100 % (26/26) | 0 |
+| Catégorie nommée par la déclaration `coherence_type_entreprise` | `dca-1.4.0` | conforme 73 · je ne sais pas 1 · sans objet 62 · non joué 31 (pièces introuvables) | 72 | 100 % (72/72) (dont 60 sans objet, hors taux) | 0 | 0 | 0 | 72 | 100 % (72/72) | 100 % (72/72) | 0 |
+| Article L.232-25 cité `presence_articles_legaux` | `dca-1.4.0` | conforme 74 · sans objet 62 · non joué 31 (pièces introuvables) | 72 | 100 % (72/72) (dont 60 sans objet, hors taux) | 0 | 0 | 0 | 72 | 100 % (72/72) | 100 % (72/72) | 0 |
+| Compte de résultat hors des pièces publiées `presence_donnees_chiffrees_compte_resultat` | `dca-1.4.0` | conforme 74 · sans objet 62 · non joué 31 (pièces introuvables) | 72 | 100 % (72/72) (dont 60 sans objet, hors taux) | 0 | 0 | 0 | 1 | 100 % (1/1) | 100 % (1/1) | 0 |
+| Signataire de la déclaration (lecture IA) `verification_identite_signataire` | `dca-1.4.0` | sans objet 62 · non joué 105 (lecture IA fermée) | 0 | — (60 sans objet, rien lu) | 0 | 0 | 0 | 0 | — | — | 0 |
 
 - **Frais à régler** (`verification_frais_dca`) — source : relances et injonction de déposer de l'exercice (`v2.EXERCICE` → `DILIGENCE_RCS` → `RELANCE_RCS`, `INSTANCE`), non facturées à l'arrivée du flux, contre le panier payé au guichet unique (JSON INPI, `annualAccount.carts`). **Le montant n'est pas dans la base** : RIG v2 le calcule au tarif du jour par sa facturation (l'article `RCSDCA1` est facturé 0 € et ses composants à part, `ARTICLE_UTILISE` de RIG_DEV) — le motif nomme les frais et leur date, le greffier en porte le montant.
   « Je ne sais pas » : la diligence # dit une relance faite (…) mais la base n'en garde aucune (…) ×4 ; frais de la relance n° # du #/#/# pour non-dépôt des comptes : facturés, mais pas par la demande de ce flux, et la diligence est close le #/#/#, après son arriv… ×1.
@@ -227,33 +227,33 @@ Ce que RIG v2 vérifie est lu dans ses propres réponses (`DMTDCA_JSON_IA` : `li
 
 ## Avant / après : `dca-1.4.0`, `dca-1.4.0` et l'IA de RIG v2
 
-`dca-1.4.0` : mesure du 2026-12-18 13:51 sur 167 dépôts (SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*)). `dca-1.4.0` : cette mesure, sur tous ses dépôts (167) et sur les 127 dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**. La ligne « Tous les contrôles » additionne, dans chaque colonne, les contrôles que CETTE analyse juge : d'une version du moteur à l'autre elle se compare, mais pas entre le moteur V3 et RIG v2, qui ne jugent pas les mêmes contrôles — leur comparaison est dans « En tout — sur les mêmes jugements ».
+`dca-1.4.0` : mesure du 2026-12-18 15:38 sur 167 dépôts (SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*)). `dca-1.4.0` : cette mesure, sur tous ses dépôts (167) et sur les 127 dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**. La ligne « Tous les contrôles » additionne, dans chaque colonne, les contrôles que CETTE analyse juge : d'une version du moteur à l'autre elle se compare, mais pas entre le moteur V3 et RIG v2, qui ne jugent pas les mêmes contrôles — leur comparaison est dans « En tout — sur les mêmes jugements ».
 
 | Contrôle | `dca-1.4.0` | `dca-1.4.0` — tous | `dca-1.4.0` — communs | IA de RIG v2 — communs | Pourquoi le moteur V3 reste sous RIG v2 |
 |---|---:|---:|---:|---:|---|
-| **Tous les contrôles** (chacune les siens) | 97,9 % (4 163) · B 4 · P 2 | 97,9 % (4 163) · B 4 · P 2 | 98 % (3 652) · B 2 · P 0 | 97,5 % (3 104) · B 43 · P 0 | |
+| **Tous les contrôles** (chacune les siens) | 97 % (2 840, dont 1 323 sans objet hors taux) · B 4 · P 2 | 97 % (2 840, dont 1 323 sans objet hors taux) · B 4 · P 2 | 97,1 % (2 548, dont 1 104 sans objet hors taux) · B 2 · P 0 | 97,5 % (3 104) · B 43 · P 0 | |
 | SIREN `verification_siren` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 |  |
 | Dénomination `verification_denomination` | 99,3 % (150) · B 0 · P 0 | 99,3 % (150) · B 0 · P 0 | 99,2 % (123) · B 0 · P 0 | — |  |
-| Forme juridique imprimée et registre `coherence_forme_juridique` | 89,4 % (123) · B 0 · P 0 | 89,4 % (123) · B 0 · P 0 | 89,4 % (123) · B 0 · P 0 | 100 % (57) · B 0 · P 0 | **pièce** — 12 sur 13 écart(s) : pièce illisible (…) : la forme juridique y est peut-être imprimée (autres causes : 1) |
+| Forme juridique imprimée et registre `coherence_forme_juridique` | 80 % (65, dont 58 sans objet hors taux) · B 0 · P 0 | 80 % (65, dont 58 sans objet hors taux) · B 0 · P 0 | 80 % (65, dont 58 sans objet hors taux) · B 0 · P 0 | 100 % (57) · B 0 · P 0 | **pièce** — 12 sur 13 écart(s) : pièce illisible (…) : la forme juridique y est peut-être imprimée (autres causes : 1) |
 | Date de clôture `verification_date_cloture` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 98,4 % (122) · B 2 · P 0 |  |
-| Clôture à la date statutaire `cloture_statutaire` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | — |  |
+| Clôture à la date statutaire `cloture_statutaire` | 100 % (133, dont 17 sans objet hors taux) · B 0 · P 0 | 100 % (133, dont 17 sans objet hors taux) · B 0 · P 0 | 100 % (109, dont 14 sans objet hors taux) · B 0 · P 0 | — |  |
 | Date de fin de la société `verification_date_fin_societe` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 |  |
 | Greffe compétent `verification_greffe` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (118) · B 0 · P 0 |  |
 | Frais de relance et d'injonction à régler `verification_frais_dca` | 94,3 % (158) · B 4 · P 0 | 94,3 % (158) · B 4 · P 0 | 97,6 % (125) · B 2 · P 0 | 77,2 % (123) · B 28 · P 0 |  |
-| Continuité des exercices `verification_continuite_exercices` | 98,7 % (150) · B 0 · P 0 | 98,7 % (150) · B 0 · P 0 | 98,4 % (123) · B 0 · P 0 | 81,1 % (122) · B 4 · P 0 |  |
+| Continuité des exercices `verification_continuite_exercices` | 98,5 % (134, dont 16 sans objet hors taux) · B 0 · P 0 | 98,5 % (134, dont 16 sans objet hors taux) · B 0 · P 0 | 98,2 % (109, dont 14 sans objet hors taux) · B 0 · P 0 | 81,1 % (122) · B 4 · P 0 |  |
 | Exercice déjà déposé `verification_exercice_deja_depose` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 |  |
 | Niveau de confidentialité (flux / INPI) `coherence_niveau_confidentialite` | 99,3 % (150) · B 0 · P 1 | 99,3 % (150) · B 0 · P 1 | 100 % (123) · B 0 · P 0 | 100 % (34) · B 0 · P 0 |  |
-| Holding et confidentialité `coherence_holding` | 96,7 % (150) · B 0 · P 0 | 96,7 % (150) · B 0 · P 0 | 96,7 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 | **règle** — 4 sur 4 écart(s) : l'activité mentionne des participations ou des valeurs mobilières : holding à vérifier (…) |
-| Catégorie d'entreprise nommée par la déclaration `coherence_type_entreprise` | 100 % (132) · B 0 · P 0 | 100 % (132) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
-| Article L.232-25 cité par la déclaration `presence_articles_legaux` | 100 % (132) · B 0 · P 0 | 100 % (132) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
-| Compte de résultat hors des pièces publiées `presence_donnees_chiffrees_compte_resultat` | 100 % (132) · B 0 · P 0 | 100 % (132) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (1) · B 0 · P 0 |  |
+| Holding et confidentialité `coherence_holding` | 94,4 % (90, dont 60 sans objet hors taux) · B 0 · P 0 | 94,4 % (90, dont 60 sans objet hors taux) · B 0 · P 0 | 94,4 % (72, dont 51 sans objet hors taux) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 | **règle** — 4 sur 4 écart(s) : l'activité mentionne des participations ou des valeurs mobilières : holding à vérifier (…) |
+| Catégorie d'entreprise nommée par la déclaration `coherence_type_entreprise` | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 0 | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 0 | 100 % (72, dont 51 sans objet hors taux) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
+| Article L.232-25 cité par la déclaration `presence_articles_legaux` | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 0 | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 0 | 100 % (72, dont 51 sans objet hors taux) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
+| Compte de résultat hors des pièces publiées `presence_donnees_chiffrees_compte_resultat` | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 0 | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 0 | 100 % (72, dont 51 sans objet hors taux) · B 0 · P 0 | 100 % (1) · B 0 · P 0 |  |
 | Fichiers déclarés par le flux `fichiers_declares` | 100 % (123) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | — |  |
 | Pièces lisibles `bilan_lisible` | 83,7 % (123) · B 0 · P 0 | 83,7 % (123) · B 0 · P 0 | 83,7 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 | **pièce** — 20 sur 20 écart(s) : pièce illisible (…) |
 | Présence du bilan actif `presence_bilan_actif` | 91,1 % (123) · B 0 · P 0 | 91,1 % (123) · B 0 · P 0 | 91,1 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 11 sur 11 écart(s) : le bilan actif : classement incertain, pièce « … » (…) |
 | Présence du bilan passif `presence_bilan_passif` | 99,2 % (123) · B 0 · P 0 | 99,2 % (123) · B 0 · P 0 | 99,2 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 1 sur 1 écart(s) : le bilan passif : classement incertain, pièce « … » (…) |
 | Présence du compte de résultat `presence_compte_de_resultat` | 98,4 % (123) · B 0 · P 0 | 98,4 % (123) · B 0 · P 0 | 98,4 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 2 sur 2 écart(s) : le compte de résultat : classement incertain, pièce « … » (…) |
-| Présence des annexes `presence_annexes` | 98,5 % (137) · B 0 · P 0 | 98,5 % (137) · B 0 · P 0 | 98,4 % (123) · B 0 · P 0 | 87,7 % (122) · B 6 · P 0 |  |
-| Présence de la déclaration de confidentialité `presence_declaration_confidentialite` | 99,2 % (132) · B 0 · P 1 | 99,2 % (132) · B 0 · P 1 | 100 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 |  |
+| Présence des annexes `presence_annexes` | 96,5 % (57, dont 80 sans objet hors taux) · B 0 · P 0 | 96,5 % (57, dont 80 sans objet hors taux) · B 0 · P 0 | 96,5 % (57, dont 66 sans objet hors taux) · B 0 · P 0 | 87,7 % (122) · B 6 · P 0 |  |
+| Présence de la déclaration de confidentialité `presence_declaration_confidentialite` | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 1 | 100 % (72, dont 60 sans objet hors taux) · B 0 · P 1 | 100 % (72, dont 51 sans objet hors taux) · B 0 · P 0 | 100 % (122) · B 0 · P 0 |  |
 | Présence du bilan simplifié `presence_bilan_simplifie` | — (150 sans objet, rien lu) · B 0 · P 0 | — (150 sans objet, rien lu) · B 0 · P 0 | — (123 sans objet, rien lu) · B 0 · P 0 | — |  |
 | Présence du rapport du commissaire aux comptes `presence_rapport_cac` | — (150 sans objet, rien lu) · B 0 · P 0 | — (150 sans objet, rien lu) · B 0 · P 0 | — (123 sans objet, rien lu) · B 0 · P 0 | 100 % (88) · B 0 · P 0 |  |
 | Présence de l'affectation du résultat `presence_affectation_resultat` | 93,5 % (123) · B 0 · P 0 | 93,5 % (123) · B 0 · P 0 | 93,5 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 8 sur 8 écart(s) : la proposition et la résolution d'affectation du résultat : classement incertain, pièce « … » (…) |
@@ -277,32 +277,32 @@ Ce que RIG v2 vérifie est lu dans ses propres réponses (`DMTDCA_JSON_IA` : `li
 
 ## Par contrôle — IA de RIG v2 contre moteur V3, sur les dépôts communs
 
-Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; **B** = bloqués à tort ; **?** = je ne sais pas ; **NJ** = non jugés.
+Chaque case : accord = accords / jugements réels (conforme, non conforme, je ne sais pas — « sans objet » est hors taux et s'affiche à côté) ; **P** = laissés passer à tort ; **B** = bloqués à tort ; **?** = je ne sais pas ; **NJ** = non jugés.
 
 | Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord | P | B | ? | NJ | V3 : accord | P | B | ? | NJ |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | SIREN | `verification_siren` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Dénomination | `verification_denomination` | 123 / 123 | — | — | — | — | 123 | 122/123 = 99,2 % | 0 | 0 | 1 | 0 |
-| Forme juridique imprimée et registre | `coherence_forme_juridique` | 123 / 123 | 57/57 = 100 % | 0 | 0 | 0 | 66 | 110/123 = 89,4 % | 0 | 0 | 13 | 0 |
+| Forme juridique imprimée et registre | `coherence_forme_juridique` | 123 / 123 | 57/57 = 100 % | 0 | 0 | 0 | 66 | 52/65 = 80 % (dont 58 sans objet, hors taux) | 0 | 0 | 13 | 0 |
 | Date de clôture | `verification_date_cloture` | 123 / 123 | 120/122 = 98,4 % | 0 | 2 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
-| Clôture à la date statutaire | `cloture_statutaire` | 123 / 123 | — | — | — | — | 123 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
+| Clôture à la date statutaire | `cloture_statutaire` | 123 / 123 | — | — | — | — | 123 | 109/109 = 100 % (dont 14 sans objet, hors taux) | 0 | 0 | 0 | 0 |
 | Date de fin de la société | `verification_date_fin_societe` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Greffe compétent | `verification_greffe` | 123 / 123 | 118/118 = 100 % | 0 | 0 | 0 | 5 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Frais de relance et d'injonction à régler | `verification_frais_dca` | 125 / 125 | 95/123 = 77,2 % | 0 | 28 | 0 | 2 | 122/125 = 97,6 % | 0 | 2 | 1 | 0 |
-| Continuité des exercices | `verification_continuite_exercices` | 123 / 123 | 99/122 = 81,1 % | 0 | 4 | 19 | 1 | 121/123 = 98,4 % | 0 | 0 | 2 | 0 |
+| Continuité des exercices | `verification_continuite_exercices` | 123 / 123 | 99/122 = 81,1 % | 0 | 4 | 19 | 1 | 107/109 = 98,2 % (dont 14 sans objet, hors taux) | 0 | 0 | 2 | 0 |
 | Exercice déjà déposé | `verification_exercice_deja_depose` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Niveau de confidentialité (flux / INPI) | `coherence_niveau_confidentialite` | 123 / 123 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
-| Holding et confidentialité | `coherence_holding` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 119/123 = 96,7 % | 0 | 0 | 4 | 0 |
-| Catégorie d'entreprise nommée par la déclaration | `coherence_type_entreprise` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
-| Article L.232-25 cité par la déclaration | `presence_articles_legaux` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
-| Compte de résultat hors des pièces publiées | `presence_donnees_chiffrees_compte_resultat` | 123 / 123 | 1/1 = 100 % | 0 | 0 | 0 | 122 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
+| Holding et confidentialité | `coherence_holding` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 68/72 = 94,4 % (dont 51 sans objet, hors taux) | 0 | 0 | 4 | 0 |
+| Catégorie d'entreprise nommée par la déclaration | `coherence_type_entreprise` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 72/72 = 100 % (dont 51 sans objet, hors taux) | 0 | 0 | 0 | 0 |
+| Article L.232-25 cité par la déclaration | `presence_articles_legaux` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 72/72 = 100 % (dont 51 sans objet, hors taux) | 0 | 0 | 0 | 0 |
+| Compte de résultat hors des pièces publiées | `presence_donnees_chiffrees_compte_resultat` | 123 / 123 | 1/1 = 100 % | 0 | 0 | 0 | 122 | 72/72 = 100 % (dont 51 sans objet, hors taux) | 0 | 0 | 0 | 0 |
 | Fichiers déclarés par le flux | `fichiers_declares` | 123 / 123 | — | — | — | — | 123 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Pièces lisibles | `bilan_lisible` | 123 / 123 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 103/123 = 83,7 % | 0 | 0 | 20 | 0 |
 | Présence du bilan actif | `presence_bilan_actif` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 112/123 = 91,1 % | 0 | 0 | 11 | 0 |
 | Présence du bilan passif | `presence_bilan_passif` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 122/123 = 99,2 % | 0 | 0 | 1 | 0 |
 | Présence du compte de résultat | `presence_compte_de_resultat` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 121/123 = 98,4 % | 0 | 0 | 2 | 0 |
-| Présence des annexes | `presence_annexes` | 123 / 123 | 107/122 = 87,7 % | 0 | 6 | 9 | 1 | 121/123 = 98,4 % | 0 | 0 | 2 | 0 |
-| Présence de la déclaration de confidentialité | `presence_declaration_confidentialite` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
+| Présence des annexes | `presence_annexes` | 123 / 123 | 107/122 = 87,7 % | 0 | 6 | 9 | 1 | 55/57 = 96,5 % (dont 66 sans objet, hors taux) | 0 | 0 | 2 | 0 |
+| Présence de la déclaration de confidentialité | `presence_declaration_confidentialite` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 72/72 = 100 % (dont 51 sans objet, hors taux) | 0 | 0 | 0 | 0 |
 | Présence du bilan simplifié | `presence_bilan_simplifie` | 123 / 123 | — | — | — | — | 123 | — (123 sans objet, rien lu) | 0 | 0 | 0 | 0 |
 | Présence du rapport du commissaire aux comptes | `presence_rapport_cac` | 123 / 123 | 88/88 = 100 % | 0 | 0 | 0 | 35 | — (123 sans objet, rien lu) | 0 | 0 | 0 | 0 |
 | Présence de l'affectation du résultat | `presence_affectation_resultat` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 115/123 = 93,5 % | 0 | 0 | 8 | 0 |
@@ -327,32 +327,32 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 
 ## Par contrôle — tous les dépôts de chaque analyse
 
-Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; **B** = bloqués à tort ; **?** = je ne sais pas ; **NJ** = non jugés.
+Chaque case : accord = accords / jugements réels (conforme, non conforme, je ne sais pas — « sans objet » est hors taux et s'affiche à côté) ; **P** = laissés passer à tort ; **B** = bloqués à tort ; **?** = je ne sais pas ; **NJ** = non jugés.
 
 | Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord | P | B | ? | NJ | V3 : accord | P | B | ? | NJ |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | SIREN | `verification_siren` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Dénomination | `verification_denomination` | 123 / 150 | — | — | — | — | 123 | 149/150 = 99,3 % | 0 | 0 | 1 | 0 |
-| Forme juridique imprimée et registre | `coherence_forme_juridique` | 123 / 150 | 57/57 = 100 % | 0 | 0 | 0 | 66 | 110/123 = 89,4 % | 0 | 0 | 13 | 27 |
+| Forme juridique imprimée et registre | `coherence_forme_juridique` | 123 / 150 | 57/57 = 100 % | 0 | 0 | 0 | 66 | 52/65 = 80 % (dont 58 sans objet, hors taux) | 0 | 0 | 13 | 27 |
 | Date de clôture | `verification_date_cloture` | 123 / 150 | 120/122 = 98,4 % | 0 | 2 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
-| Clôture à la date statutaire | `cloture_statutaire` | 123 / 150 | — | — | — | — | 123 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
+| Clôture à la date statutaire | `cloture_statutaire` | 123 / 150 | — | — | — | — | 123 | 133/133 = 100 % (dont 17 sans objet, hors taux) | 0 | 0 | 0 | 0 |
 | Date de fin de la société | `verification_date_fin_societe` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Greffe compétent | `verification_greffe` | 123 / 150 | 118/118 = 100 % | 0 | 0 | 0 | 5 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Frais de relance et d'injonction à régler | `verification_frais_dca` | 125 / 158 | 95/123 = 77,2 % | 0 | 28 | 0 | 2 | 149/158 = 94,3 % | 0 | 4 | 5 | 0 |
-| Continuité des exercices | `verification_continuite_exercices` | 123 / 150 | 99/122 = 81,1 % | 0 | 4 | 19 | 1 | 148/150 = 98,7 % | 0 | 0 | 2 | 0 |
+| Continuité des exercices | `verification_continuite_exercices` | 123 / 150 | 99/122 = 81,1 % | 0 | 4 | 19 | 1 | 132/134 = 98,5 % (dont 16 sans objet, hors taux) | 0 | 0 | 2 | 0 |
 | Exercice déjà déposé | `verification_exercice_deja_depose` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Niveau de confidentialité (flux / INPI) | `coherence_niveau_confidentialite` | 123 / 150 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 149/150 = 99,3 % | 1 | 0 | 0 | 0 |
-| Holding et confidentialité | `coherence_holding` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 145/150 = 96,7 % | 0 | 0 | 5 | 0 |
-| Catégorie d'entreprise nommée par la déclaration | `coherence_type_entreprise` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 132/132 = 100 % | 0 | 0 | 0 | 18 |
-| Article L.232-25 cité par la déclaration | `presence_articles_legaux` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 132/132 = 100 % | 0 | 0 | 0 | 18 |
-| Compte de résultat hors des pièces publiées | `presence_donnees_chiffrees_compte_resultat` | 123 / 150 | 1/1 = 100 % | 0 | 0 | 0 | 122 | 132/132 = 100 % | 0 | 0 | 0 | 18 |
+| Holding et confidentialité | `coherence_holding` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 85/90 = 94,4 % (dont 60 sans objet, hors taux) | 0 | 0 | 5 | 0 |
+| Catégorie d'entreprise nommée par la déclaration | `coherence_type_entreprise` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 72/72 = 100 % (dont 60 sans objet, hors taux) | 0 | 0 | 0 | 18 |
+| Article L.232-25 cité par la déclaration | `presence_articles_legaux` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 72/72 = 100 % (dont 60 sans objet, hors taux) | 0 | 0 | 0 | 18 |
+| Compte de résultat hors des pièces publiées | `presence_donnees_chiffrees_compte_resultat` | 123 / 150 | 1/1 = 100 % | 0 | 0 | 0 | 122 | 72/72 = 100 % (dont 60 sans objet, hors taux) | 0 | 0 | 0 | 18 |
 | Fichiers déclarés par le flux | `fichiers_declares` | 123 / 150 | — | — | — | — | 123 | 123/123 = 100 % | 0 | 0 | 0 | 27 |
 | Pièces lisibles | `bilan_lisible` | 123 / 150 | 121/122 = 99,2 % | 0 | 1 | 0 | 1 | 103/123 = 83,7 % | 0 | 0 | 20 | 27 |
 | Présence du bilan actif | `presence_bilan_actif` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 112/123 = 91,1 % | 0 | 0 | 11 | 27 |
 | Présence du bilan passif | `presence_bilan_passif` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 122/123 = 99,2 % | 0 | 0 | 1 | 27 |
 | Présence du compte de résultat | `presence_compte_de_resultat` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 121/123 = 98,4 % | 0 | 0 | 2 | 27 |
-| Présence des annexes | `presence_annexes` | 123 / 150 | 107/122 = 87,7 % | 0 | 6 | 9 | 1 | 135/137 = 98,5 % | 0 | 0 | 2 | 13 |
-| Présence de la déclaration de confidentialité | `presence_declaration_confidentialite` | 123 / 151 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 131/132 = 99,2 % | 1 | 0 | 0 | 19 |
+| Présence des annexes | `presence_annexes` | 123 / 150 | 107/122 = 87,7 % | 0 | 6 | 9 | 1 | 55/57 = 96,5 % (dont 80 sans objet, hors taux) | 0 | 0 | 2 | 13 |
+| Présence de la déclaration de confidentialité | `presence_declaration_confidentialite` | 123 / 151 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 72/72 = 100 % (dont 60 sans objet, hors taux) | 1 | 0 | 0 | 19 |
 | Présence du bilan simplifié | `presence_bilan_simplifie` | 123 / 150 | — | — | — | — | 123 | — (150 sans objet, rien lu) | 0 | 0 | 0 | 0 |
 | Présence du rapport du commissaire aux comptes | `presence_rapport_cac` | 123 / 150 | 88/88 = 100 % | 0 | 0 | 0 | 35 | — (150 sans objet, rien lu) | 0 | 0 | 0 | 0 |
 | Présence de l'affectation du résultat | `presence_affectation_resultat` | 123 / 151 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 115/123 = 93,5 % | 0 | 0 | 8 | 28 |
