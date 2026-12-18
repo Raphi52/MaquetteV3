@@ -37,6 +37,9 @@
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
+// « Rattacher à une affaire… » (TRA-006, plan « Reconstruction de RIG — phase 3 », lot 7) : la recherche d'affaire de RIG v2 (RECHAFF) sur
+// la demande cochee ; faite, la liste relit la base.
+import { RechercheAffaire } from './affaires/RechercheAffaire'
 import { dateSaisie, useNombreSaisi } from '../saisie'
 import type { ContexteDossierVue } from '../plan/types'
 import {
@@ -294,6 +297,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const selection = useSelectionListe(rangees.map((d) => d.numero))
   const cochees = rangees.filter((d) => selection.estCochee(d.numero))
   const cocheesEnCours = cochees.filter((d) => d.enCours)
+  // La demande dont on cherche l'affaire (« Rattacher à une affaire… »), ou null.
+  const [aRattacher, setARattacher] = useState<string | null>(null)
 
   const entetesExport = ['N Demande', 'Nom de la demande', 'N Dossier', 'Siren', 'Client', 'Traitement', 'Etat', 'En cours',
                          'Date de creation', 'Date de validation', 'Utilisateur']
@@ -501,6 +506,11 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
           </table>
         </div>
 
+        {aRattacher && (
+          <RechercheAffaire demande={aRattacher} fermer={() => setARattacher(null)}
+                            rattachee={(message) => { setAnnonce(message); setRelecture((n) => n + 1) }} />
+        )}
+
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
           { libelle: 'Supprimer l’état en cours', desactive: cocheesEnCours.length === 0,
             icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 7v4.5M9.5 7v4.5M4.5 4.5l.7 9h5.6l.7-9M6.2 4.5V2.8h3.6v1.7" /></svg>,
@@ -509,6 +519,9 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
           { libelle: 'Exporter la selection',
             icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" /></svg>,
             agir: () => exporter(cochees, 'demandes-selection.csv') },
+          { libelle: 'Rattacher à une affaire…', desactive: cochees.length !== 1,
+            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h4l1.5 1.5H14V13H2z" /><path d="M8 8.5v3M6.5 10h3" /></svg>,
+            agir: () => { if (cochees.length === 1) setARattacher(cochees[0]!.numero) } },
         ]} />
 
         <PiedListe aide="Clic sur une demande pour ouvrir son dossier.">
