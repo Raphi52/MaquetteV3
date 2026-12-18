@@ -1,0 +1,111 @@
+{
+  "flux": {
+    "idFlux": 910002,
+    "idDemande": 700002,
+    "origine": "INPI_DCA",
+    "emetteur": "INPI",
+    "siren": "987654321",
+    "numeroGestion": "2010B00777",
+    "raisonSociale": "FINANCIERE DU TEST",
+    "formeJuridique": "",
+    "typeCompte": "",
+    "millesime": "2024",
+    "dureeMois": null,
+    "dateCloture": null,
+    "dateCreation": "2024-11-15T10:00:00",
+    "confidentialite": true,
+    "resultatConfidentiel": false,
+    "presentationSimplifiee": false,
+    "dispenseAnnexes": false,
+    "fichiers": [
+      {
+        "colonne": "DMTDCA_NOM_FICHIER",
+        "nom": "1-Bilan Complet.pdf"
+      },
+      {
+        "colonne": "DMTDCA_NOM_FICHIER_DECLA_CONFI",
+        "nom": "2-Déclaration de confidentialité.pdf"
+      }
+    ]
+  },
+  "inpi": {
+    "lu": true,
+    "siren": "987654321",
+    "denomination": "FINANCIERE DU TEST",
+    "dateCloture": "2024-06-30",
+    "dateDebut": "2023-08-01",
+    "dateFin": "2024-06-30",
+    "niveauConfidentialite": 1,
+    "bilanConfidentiel": true,
+    "resultatConfidentiel": false,
+    "depotSimplifie": false,
+    "nbSalaries": 0,
+    "interventionCac": false,
+    "comptesConsolides": false,
+    "dispenseAnnexes": true,
+    "depotRectificatif": false
+  },
+  "demande": {
+    "id": 700002,
+    "codeProcessus": "DCADEMAT",
+    "etat": "Q",
+    "idDossier": 5002,
+    "nom": "FINANCIERE DU TEST (30/06/2024)"
+  },
+  "dossier": {
+    "id": 5002,
+    "numeroGestion": "2010B00777",
+    "siren": "987654321",
+    "typeRcs": "B1",
+    "denomination": "FINANCIERE DU TEST",
+    "denominationUsage": "FINANCIERE DU TEST",
+    "codeForme": "AS",
+    "forme": "Société par actions simplifiée",
+    "dateImmatriculation": "2010-09-01",
+    "dateRadiation": null,
+    "dateFinSociete": null,
+    "sansDuree": false,
+    "clotureStatutaire": "3112",
+    "capital": 50000,
+    "capitalVariable": false,
+    "monnaie": "Euros",
+    "activite": "Prise de participations, gestion de titres, holding animatrice",
+    "codeNaf": "6420Z"
+  },
+  "dirigeants": [
+    {
+      "nom": "MARTIN Claire",
+      "fonction": "Présidente"
+    }
+  ],
+  "exercices": [
+    {
+      "id": 10,
+      "dateCloture": "2023-06-30",
+      "depose": true,
+      "type": "2",
+      "dureeMois": 12,
+      "autreDepot": {
+        "numero": "2023/5555",
+        "date": "2023-11-02",
+        "confidentiel": true,
+        "resultatConfidentiel": false,
+        "evenement": "DCA"
+      }
+    },
+    {
+      "id": 11,
+      "dateCloture": "2024-06-30",
+      "depose": true,
+      "type": "2",
+      "dureeMois": 12,
+      "autreDepot": {
+        "numero": "2024/9999",
+        "date": "2024-10-01",
+        "confidentiel": false,
+        "resultatConfidentiel": false,
+        "evenement": "DCA"
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "description": "Validé ; une page du bilan est un scan sans texte (le moteur V3 ne sait pas) ; le service de RIG v2 n'a rendu qu'un message d'échec.",
+  "etat": "V",
+  "motifs": [],
+  "attendu": {
+    "vises": []
+  }
+}

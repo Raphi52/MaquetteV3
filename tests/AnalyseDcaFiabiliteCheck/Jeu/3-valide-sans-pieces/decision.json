@@ -1,0 +1,8 @@
+{
+  "description": "Ancien flux XBRL validé, dossier des pièces vide : le moteur V3 ne joue que ses règles sur la base (étage 1 seul) ; pas d'analyse RIG v2.",
+  "etat": "V",
+  "motifs": [],
+  "attendu": {
+    "vises": []
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "emplacement": "\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000910004",
+  "pieces": [
+    {
+      "fichier": "1-Bilan Complet.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "SCIERIE DU PLATEAU - SIREN 444 555 666\nBILAN - ACTIF au 31/12/2024\nTOTAL GENERAL 1 900 000"
+        },
+        {
+          "numero": 2,
+          "texte": ""
+        },
+        {
+          "numero": 3,
+          "texte": "ANNEXE AUX COMPTES ANNUELS\nFaits marquants de l'exercice : néant."
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "BilanActif",
+          "page": 1,
+          "phrase": "BILAN - ACTIF au 31/12/2024"
+        },
+        {
+          "nature": "Annexe",
+          "page": 3,
+          "phrase": "ANNEXE AUX COMPTES ANNUELS"
+        }
+      ]
+    },
+    {
+      "fichier": "2-Procès-verbal.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "PROCÈS-VERBAL DES DÉCISIONS DE L'ASSEMBLÉE\nL'assemblée décide d'affecter le bénéfice de l'exercice, soit 81 000 euros, en réserves.\nLe Gérant, Luc BERNARD"
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "AffectationResultat",
+          "page": 1,
+          "phrase": "L'assemblée décide d'affecter le bénéfice de l'exercice"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "description": "Holding qui demande la confidentialité, exercice déjà déposé, résolution non signée : réclamé. RIG v2 laisse passer la holding et la signature.",
+  "etat": "N",
+  "motifs": [
+    {
+      "code": "9LIB",
+      "texte": "Les holdings ne pourraient pas bénéficier de la confidentialité, veuillez prendre connaissance du courrier ci-joint."
+    },
+    {
+      "code": "9LIB",
+      "texte": "Voulez-vous faire un second dépôt, sachant qu'il y a déjà eu un premier dépôt enregistré au greffe ?"
+    },
+    {
+      "code": "9LIB",
+      "texte": "Merci de signer la résolution d'affectation du résultat."
+    }
+  ],
+  "attendu": {
+    "vises": [
+      "coherence_holding",
+      "verification_exercice_deja_depose",
+      "presence_signature"
+    ],
+    "verites": {
+      "coherence_holding": "NonConforme",
+      "presence_signature": "NonConforme"
+    }
+  }
+}

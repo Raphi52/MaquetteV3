@@ -1,0 +1,12 @@
+{
+  "description": "Dépôt validé sans motif : chaque contrôle est conforme pour le greffier. RIG v2 hésite (PROCHE) sur la continuité des exercices.",
+  "etat": "V",
+  "motifs": [],
+  "attendu": {
+    "vises": [],
+    "verites": {
+      "presence_annexes": "Conforme",
+      "verification_siren": "Conforme"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "filesProcessed": [
+    {
+      "codePj": "FRAIS",
+      "validations": [
+        {
+          "id": "verification_frais_dca",
+          "resultat": "PAS DE CORRESPONDANCE",
+          "libelleCourt": "verification frais dca"
+        },
+        {
+          "id": "verification_date_cloture",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "verification date cloture"
+        }
+      ]
+    }
+  ],
+  "additionalValidatorsProcessed": [],
+  "analyseGlobale": {
+    "casIdentifie": "jeu"
+  },
+  "correspondanceGlobale": {}
+}

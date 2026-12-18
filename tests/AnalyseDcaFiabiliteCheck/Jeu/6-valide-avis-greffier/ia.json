@@ -1,0 +1,50 @@
+{
+  "presence_signature": {
+    "fichier": "4-Procès-verbal AGO.pdf",
+    "reponse": "oui",
+    "page": 1,
+    "citation": "Le Président, Jean DUPONT (signé)"
+  },
+  "verification_identifiant_entreprise": {
+    "fichier": "1-Bilan Annuel.pdf",
+    "reponse": "123 456 789",
+    "page": 1,
+    "citation": "SIREN 123 456 789",
+    "valeur": "123456789"
+  },
+  "total_bilan": {
+    "fichier": "1-Bilan Annuel.pdf",
+    "reponse": "850 000",
+    "page": 1,
+    "citation": "TOTAL GENERAL 850 000",
+    "valeur": "850000"
+  },
+  "chiffre_affaires": {
+    "fichier": "3-Compte de résultat.pdf",
+    "reponse": "1 200 000",
+    "page": 1,
+    "citation": "Chiffre d'affaires net 1 200 000",
+    "valeur": "1200000"
+  },
+  "capital_social": {
+    "fichier": "1-Bilan Annuel.pdf",
+    "reponse": "10 000",
+    "page": 2,
+    "citation": "Capital social ou individuel 10 000",
+    "valeur": "10000"
+  },
+  "resultat_bilan": {
+    "fichier": "1-Bilan Annuel.pdf",
+    "reponse": "45 230",
+    "page": 2,
+    "citation": "Résultat de l'exercice (bénéfice ou perte) 45 230",
+    "valeur": "45230"
+  },
+  "resultat_affectation": {
+    "fichier": "4-Procès-verbal AGO.pdf",
+    "reponse": "45 230",
+    "page": 1,
+    "citation": "affecter le bénéfice de l'exercice, soit 45 230 euros",
+    "valeur": "45230"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "description": "Validé, mais le greffier a donné son avis dans l'écran : pas d'accord avec « Conforme » sur la taille (il aurait fallu réclamer), d'accord avec « Conforme » sur les annexes. L'avis prime sur la décision.",
+  "etat": "V",
+  "motifs": [],
+  "avis": [
+    {
+      "controle": "taille_entreprise",
+      "dAccord": false,
+      "verdictJuge": "Conforme"
+    },
+    {
+      "controle": "presence_annexes",
+      "dAccord": true,
+      "verdictJuge": "Conforme"
+    }
+  ],
+  "attendu": {
+    "vises": [],
+    "verites": {
+      "taille_entreprise": "NonConforme",
+      "presence_annexes": "Conforme"
+    }
+  }
+}

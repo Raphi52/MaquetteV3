@@ -1,0 +1,44 @@
+{
+  "filesProcessed": [
+    {
+      "codePj": "PJ_232",
+      "validations": [
+        {
+          "id": "presence_bilan_actif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan actif"
+        },
+        {
+          "id": "presence_bilan_passif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan passif"
+        },
+        {
+          "id": "presence_compte_de_resultat",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence compte de resultat"
+        },
+        {
+          "id": "presence_annexes",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence annexes"
+        }
+      ]
+    },
+    {
+      "codePj": "FRAIS",
+      "validations": [
+        {
+          "id": "verification_frais_dca",
+          "resultat": "PAS DE CORRESPONDANCE",
+          "libelleCourt": "verification frais dca"
+        }
+      ]
+    }
+  ],
+  "additionalValidatorsProcessed": [],
+  "analyseGlobale": {
+    "casIdentifie": "jeu"
+  },
+  "correspondanceGlobale": {}
+}

@@ -1,0 +1,29 @@
+{
+  "filesProcessed": [
+    {
+      "codePj": "PJ_232",
+      "validations": [
+        {
+          "id": "presence_annexes",
+          "resultat": "PAS DE CORRESPONDANCE",
+          "libelleCourt": "presence annexes"
+        },
+        {
+          "id": "coherence_taille_entreprise",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "coherence taille entreprise"
+        },
+        {
+          "id": "presence_bilan_actif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan actif"
+        }
+      ]
+    }
+  ],
+  "additionalValidatorsProcessed": [],
+  "analyseGlobale": {
+    "casIdentifie": "jeu"
+  },
+  "correspondanceGlobale": {}
+}

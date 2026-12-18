@@ -1,0 +1,109 @@
+{
+  "filesProcessed": [
+    {
+      "codePj": "PJ_232",
+      "validations": [
+        {
+          "id": "presence_bilan_actif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan actif"
+        },
+        {
+          "id": "presence_bilan_passif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan passif"
+        },
+        {
+          "id": "presence_compte_de_resultat",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence compte de resultat"
+        },
+        {
+          "id": "presence_annexes",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence annexes"
+        },
+        {
+          "id": "verification_identifiant_entreprise",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "verification identifiant entreprise"
+        },
+        {
+          "id": "verification_date_cloture",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "verification date cloture"
+        },
+        {
+          "id": "presence_declaration_confidentialite",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence declaration confidentialite"
+        },
+        {
+          "id": "valeur_bilan_vs_pvag",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "valeur bilan vs pvag"
+        }
+      ]
+    },
+    {
+      "codePj": "PJ_236",
+      "validations": [
+        {
+          "id": "presence_signature",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence signature"
+        },
+        {
+          "id": "presence_affectation_resultat",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence affectation resultat"
+        },
+        {
+          "id": "presence_resolution_approuvee",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence resolution approuvee"
+        }
+      ]
+    },
+    {
+      "codePj": "PJ_KBIS",
+      "validations": [
+        {
+          "id": "verification_continuite_exercices_kbis",
+          "resultat": "PROCHE",
+          "libelleCourt": "verification continuite exercices kbis"
+        },
+        {
+          "id": "verification_exercice_deja_depose_kbis",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "verification exercice deja depose kbis"
+        },
+        {
+          "id": "coherence_holding_confidentialite_kbis",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "coherence holding confidentialite kbis"
+        }
+      ]
+    },
+    {
+      "codePj": "FRAIS",
+      "validations": [
+        {
+          "id": "verification_frais_dca",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "verification frais dca"
+        },
+        {
+          "id": "coherence_niveaux",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "coherence niveaux"
+        }
+      ]
+    }
+  ],
+  "additionalValidatorsProcessed": [],
+  "analyseGlobale": {
+    "casIdentifie": "jeu"
+  },
+  "correspondanceGlobale": {}
+}

@@ -1,0 +1,71 @@
+{
+  "emplacement": "\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000910005",
+  "pieces": [
+    {
+      "fichier": "1-Bilan Annuel.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "BOULANGERIE DES ESSAIS - SIREN 123 456 789\nBILAN - ACTIF au 31/12/2024\nImmobilisations corporelles 120 000\nStocks 30 000\nTOTAL GENERAL 850 000"
+        },
+        {
+          "numero": 2,
+          "texte": "BILAN - PASSIF au 31/12/2024\nCapital social ou individuel 10 000\nRésultat de l'exercice (bénéfice ou perte) 45 230\nTOTAL GENERAL 850 000"
+        },
+        {
+          "numero": 3,
+          "texte": "ANNEXE AUX COMPTES ANNUELS\nRègles et méthodes comptables : les comptes sont établis selon le plan comptable général."
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "BilanActif",
+          "page": 1,
+          "phrase": "BILAN - ACTIF au 31/12/2024"
+        },
+        {
+          "nature": "BilanPassif",
+          "page": 2,
+          "phrase": "BILAN - PASSIF au 31/12/2024"
+        },
+        {
+          "nature": "Annexe",
+          "page": 3,
+          "phrase": "ANNEXE AUX COMPTES ANNUELS"
+        }
+      ]
+    },
+    {
+      "fichier": "2-Déclaration de confidentialité.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "DÉCLARATION DE CONFIDENTIALITÉ DU COMPTE DE RÉSULTAT\nLa société déclare que son compte de résultat ne sera pas rendu public (article L.232-25 du code de commerce)."
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "DeclarationConfidentialite",
+          "page": 1,
+          "phrase": "DÉCLARATION DE CONFIDENTIALITÉ DU COMPTE DE RÉSULTAT"
+        }
+      ]
+    },
+    {
+      "fichier": "4-Procès-verbal AGO.pdf",
+      "pages": [
+        {
+          "numero": 1,
+          "texte": "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 15/06/2025\nTroisième résolution : l'assemblée décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, au compte report à nouveau. Cette résolution est adoptée.\nLe Président, Jean DUPONT (signé)"
+        }
+      ],
+      "reperages": [
+        {
+          "nature": "AffectationResultat",
+          "page": 1,
+          "phrase": "l'assemblée décide d'affecter le bénéfice de l'exercice"
+        }
+      ]
+    }
+  ]
+}

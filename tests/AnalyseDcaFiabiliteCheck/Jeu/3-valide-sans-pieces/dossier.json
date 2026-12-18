@@ -1,0 +1,84 @@
+{
+  "flux": {
+    "idFlux": 910003,
+    "idDemande": 700003,
+    "origine": "DEMAT_DCA",
+    "emetteur": "NetDécla",
+    "siren": "111222333",
+    "numeroGestion": "2001B00103",
+    "raisonSociale": "GARAGE DE LA GARE",
+    "formeJuridique": "RL",
+    "typeCompte": "DCA",
+    "millesime": "2024",
+    "dureeMois": 12,
+    "dateCloture": "2024-12-31",
+    "dateCreation": "2025-05-02T08:30:00",
+    "confidentialite": false,
+    "resultatConfidentiel": false,
+    "presentationSimplifiee": false,
+    "dispenseAnnexes": false,
+    "fichiers": [
+      {
+        "colonne": "DMTDCA_NOM_FICHIER",
+        "nom": "BILAN.pdf"
+      }
+    ]
+  },
+  "demande": {
+    "id": 700003,
+    "codeProcessus": "DCADEMAT",
+    "etat": "Q",
+    "idDossier": 5003,
+    "nom": "GARAGE DE LA GARE (31/12/2024)"
+  },
+  "dossier": {
+    "id": 5003,
+    "numeroGestion": "2001B00103",
+    "siren": "111222333",
+    "typeRcs": "B1",
+    "denomination": "GARAGE DE LA GARE",
+    "denominationUsage": "",
+    "codeForme": "RL",
+    "forme": "Société à responsabilité limitée",
+    "dateImmatriculation": "2001-02-12",
+    "dateRadiation": "2025-03-01",
+    "dateFinSociete": null,
+    "sansDuree": true,
+    "clotureStatutaire": "3112",
+    "capital": 7622.45,
+    "capitalVariable": false,
+    "monnaie": "Euros",
+    "activite": "Réparation automobile",
+    "codeNaf": "4520A"
+  },
+  "dirigeants": [
+    {
+      "nom": "LEROY Paul",
+      "fonction": "Gérant"
+    }
+  ],
+  "exercices": [
+    {
+      "id": 20,
+      "dateCloture": "2023-12-31",
+      "depose": true,
+      "type": "2",
+      "dureeMois": 12,
+      "autreDepot": {
+        "numero": "2024/0420",
+        "date": "2024-06-28",
+        "confidentiel": false,
+        "resultatConfidentiel": false,
+        "evenement": "DCA"
+      }
+    },
+    {
+      "id": 21,
+      "dateCloture": "2024-12-31",
+      "depose": false,
+      "type": "2",
+      "dureeMois": 12,
+      "autreDepot": null
+    }
+  ]
+}

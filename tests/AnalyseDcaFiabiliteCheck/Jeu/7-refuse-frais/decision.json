@@ -1,0 +1,22 @@
+{
+  "description": "Refusé : frais non réglés, et un motif vide (« Veuillez ») qu'aucune règle ne rattache. Aucun contrôle du moteur V3 n'est visé.",
+  "etat": "O",
+  "motifs": [
+    {
+      "code": "9PAYINPI",
+      "texte": "Un règlement de : 9,19 euros pour les frais de retrait du rôle"
+    },
+    {
+      "code": "9LIB",
+      "texte": "Veuillez"
+    }
+  ],
+  "attendu": {
+    "vises": [
+      "verification_frais_dca"
+    ],
+    "verites": {
+      "verification_frais_dca": "NonConforme"
+    }
+  }
+}

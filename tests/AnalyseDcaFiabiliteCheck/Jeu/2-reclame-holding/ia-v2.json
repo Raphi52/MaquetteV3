@@ -1,0 +1,69 @@
+{
+  "filesProcessed": [
+    {
+      "codePj": "PJ_232",
+      "validations": [
+        {
+          "id": "presence_bilan_actif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan actif"
+        },
+        {
+          "id": "presence_bilan_passif",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence bilan passif"
+        },
+        {
+          "id": "presence_compte_de_resultat",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence compte de resultat"
+        },
+        {
+          "id": "presence_declaration_confidentialite",
+          "resultat": "PAS DE CORRESPONDANCE",
+          "libelleCourt": "presence declaration confidentialite"
+        }
+      ]
+    },
+    {
+      "codePj": "PJ_236",
+      "validations": [
+        {
+          "id": "presence_signature",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence signature"
+        },
+        {
+          "id": "presence_affectation_resultat",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "presence affectation resultat"
+        }
+      ]
+    },
+    {
+      "codePj": "PJ_KBIS",
+      "validations": [
+        {
+          "id": "verification_exercice_deja_depose_kbis",
+          "resultat": "PAS DE CORRESPONDANCE",
+          "libelleCourt": "verification exercice deja depose kbis"
+        },
+        {
+          "id": "coherence_holding_confidentialite_kbis",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "coherence holding confidentialite kbis"
+        },
+        {
+          "id": "verification_continuite_exercices_kbis",
+          "resultat": "CORRESPOND",
+          "libelleCourt": "verification continuite exercices kbis"
+        }
+      ]
+    }
+  ],
+  "additionalValidatorsProcessed": [],
+  "analyseGlobale": {
+    "casIdentifie": "jeu"
+  },
+  "correspondanceGlobale": {}
+}

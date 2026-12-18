@@ -1,0 +1,426 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using RigV3.Serveur.Socle.AnalyseDepots;
+
+namespace AnalyseDcaFiabiliteCheck;
+
+// LE BANC DE FIABILITE DE L'ANALYSE DES DCA (lot 6 du plan-d1e0a60a ; cadrage : docs/analyse-dca/cadrage.md, « Ce que le greffier doit
+// obtenir », point 6). Il compare, CONTROLE PAR CONTROLE, l'IA de RIG v2 (DMTDCA_JSON_IA) et le moteur V3 (Serveur/Socle/AnalyseDepots) a ce
+// que le greffier a tranche : accord, laisses passer a tort, bloques a tort, « je ne sais pas ». La reference : Fiabilite.cs (Reference) ; la
+// table qui rattache un motif de reclamation aux controles : correspondances.json.
+//
+// SANS ARGUMENT (.\tests.ps1 AnalyseDcaFiabiliteCheck) : aucune base, aucun partage. Les auto-controles (table des motifs, lecture du JSON de
+// RIG v2, reference, garde, refus des bases de production), puis le JEU FIGE (Jeu/<cas>/ : dossier.json et pieces.json comme le banc du
+// lot 1, decision.json = la decision du greffier, ia-v2.json = l'analyse de RIG v2, ia.json = la lecture IA simulee) : le moteur V3 y est
+// joue, mesure, et REFUSE s'il fait moins bien que la section « jeu » de docs/analyse-dca/score-reference.json (marge reglable). 0 = vert.
+//
+// MESURE SUR RIG_DEV (lecture seule) :
+//   AnalyseDcaFiabiliteCheck.exe --mesure [--serveur SQL-DEV\DEV] [--base RIG_DEV] [--base-v3 <base V3 du serveur local>] [--sans-v3]
+//       [--pieces <dossier des flux du greffe>] [--du 2025-01-01] [--au <date incluse>] [--max-v3 <n>] [--paralleles 6]
+//       [--rapport docs/analyse-dca/fiabilite.md] [--marge 0.05] [--ecrire-reference]
+// ecrit le rapport lisible et compare a la section « rigDev » du score de reference (1 si un controle fait moins bien).
+// --ecrire-reference (les deux modes) remplace la section mesuree du score de reference : c'est le geste qui ACCEPTE un nouveau niveau.
+
+internal static class Programme
+{
+    private static readonly List<string> Echecs = [];
+    private static int _ok;
+
+    private static void Exiger(bool ok, string quoi)
+    {
+        if (ok) _ok++;
+        else
+        {
+            Console.WriteLine("ECHEC : " + quoi);
+            Echecs.Add(quoi);
+        }
+    }
+
+    /// <summary>Les controles de RIG v2 sans equivalent dans le moteur V3 que la table peut viser (ids lus dans DMTDCA_JSON_IA sur RIG_DEV le
+    /// 18/12/2026) : une faute de frappe dans correspondances.json ne passe pas.</summary>
+    private static readonly HashSet<string> ControlesRigV2SansEquivalent = new(StringComparer.Ordinal)
+    {
+        "verification_frais_dca", "coherence_titre_intitule", "piece_multiple_fusionnee", "verification_date_piece", "verification_greffe",
+    };
+
+    private sealed record Arguments(bool Mesure, string Serveur, string Base, string? BaseV3, bool SansV3, string? Pieces, DateTime Du, DateTime Au,
+                                    int? MaxV3, int Paralleles, string? Rapport, double? Marge, bool EcrireReference, string? Jeu)
+    {
+        public static Arguments Lire(string[] args)
+        {
+            var a = new Arguments(false, @"SQL-DEV\DEV", "RIG_DEV", null, false, null, new DateTime(2025, 1, 1), DateTime.Today.AddDays(1), null, 6,
+                                  null, null, false, null);
+            string Valeur(ref int i) => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} attend une valeur");
+            static DateTime Jour(string s) => DateTime.ParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            for (var i = 0; i < args.Length; i++)
+                a = args[i] switch
+                {
+                    "--mesure" => a with { Mesure = true },
+                    "--serveur" => a with { Serveur = Valeur(ref i) },
+                    "--base" => a with { Base = Valeur(ref i) },
+                    "--base-v3" => a with { BaseV3 = Valeur(ref i) },
+                    "--sans-v3" => a with { SansV3 = true },
+                    "--pieces" => a with { Pieces = Valeur(ref i) },
+                    "--du" => a with { Du = Jour(Valeur(ref i)) },
+                    "--au" => a with { Au = Jour(Valeur(ref i)).AddDays(1) },
+                    "--max-v3" => a with { MaxV3 = int.Parse(Valeur(ref i), CultureInfo.InvariantCulture) },
+                    "--paralleles" => a with { Paralleles = Math.Max(1, int.Parse(Valeur(ref i), CultureInfo.InvariantCulture)) },
+                    "--rapport" => a with { Rapport = Valeur(ref i) },
+                    "--marge" => a with { Marge = double.Parse(Valeur(ref i), CultureInfo.InvariantCulture) },
+                    "--ecrire-reference" => a with { EcrireReference = true },
+                    "--jeu" => a with { Jeu = Valeur(ref i) },
+                    _ => throw new ArgumentException($"option inconnue : {args[i]}"),
+                };
+            if (a.Marge is < 0 or > 1) throw new ArgumentException("--marge : une fraction entre 0 et 1 (0.05 = 5 points)");
+            if (a.Au <= a.Du) throw new ArgumentException("--au doit suivre --du");
+            return a;
+        }
+    }
+
+    private static async Task<int> Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        Arguments a;
+        try { a = Arguments.Lire(args); }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            Console.WriteLine($"Arguments refusés : {ex.Message}. Voir l'en-tête de tests\\AnalyseDcaFiabiliteCheck\\Program.cs.");
+            return 2;
+        }
+        var racine = Racine();
+        var table = Correspondances.Lire(Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "correspondances.json"));
+        var cheminScore = Path.Combine(racine, "docs", "analyse-dca", "score-reference.json");
+        return a.Mesure ? await MesureAsync(a, table, racine, cheminScore) : await JeuAsync(a, table, racine, cheminScore);
+    }
+
+    /// <summary>La racine du depot : le premier parent qui porte tests/AnalyseDcaFiabiliteCheck/correspondances.json.</summary>
+    private static string Racine()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "tests", "AnalyseDcaFiabiliteCheck", "correspondances.json"))) return d.FullName;
+        throw new DirectoryNotFoundException("tests/AnalyseDcaFiabiliteCheck/correspondances.json introuvable au-dessus de " + AppContext.BaseDirectory);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // MODE MESURE (RIG_DEV)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private static async Task<int> MesureAsync(Arguments a, Correspondances table, string racine, string cheminScore)
+    {
+        if (MesureBase.Refus(a.Serveur, a.Base) is { } refus) { Console.WriteLine(refus); return 2; }
+        var pieces = a.Pieces;
+        if (pieces is null && a.Base.Equals("RIG_DEV", StringComparison.OrdinalIgnoreCase) && OptionsPieces.ServeurDeFichiersRigV2() is { } serveur)
+            pieces = Path.Combine(serveur, OptionsPieces.Partage, "9995"); // RIG_DEV = greffe 9995 sur le partage (lot 2, appsettings.Development.json)
+        Console.WriteLine($"Mesure de fiabilité : {a.Serveur} / {a.Base}, du {a.Du:dd/MM/yyyy} au {a.Au.AddDays(-1):dd/MM/yyyy}, pièces : {pieces ?? "aucune"}.");
+
+        var r = await MesureBase.MesurerAsync(new MesureBase.Options(a.Serveur, a.Base, a.BaseV3, pieces, a.Du, a.Au, a.MaxV3, a.SansV3, a.Paralleles),
+                                              table, CancellationToken.None);
+        var e = Evaluation.Evaluer(r.Depots, table);
+        var score = ScoreReference.Lire(cheminScore);
+        var marge = a.Marge ?? score.Marge;
+        var regressions = score.RigDev is { } reference ? Garde.Regressions(e.V3Tous, reference, marge) : [];
+        var rapport = Path.GetFullPath(a.Rapport ?? Path.Combine(racine, "docs", "analyse-dca", "fiabilite.md"));
+        Directory.CreateDirectory(Path.GetDirectoryName(rapport)!);
+        await File.WriteAllTextAsync(rapport, Rapport.Ecrire(r.Contexte, e, table, regressions, marge, score.RigDev is not null), new UTF8Encoding(false));
+        Console.WriteLine($"Rapport écrit : {rapport}");
+        Resume(e);
+        if (a.EcrireReference)
+        {
+            score = score with { RigDev = ScoreSection.De(e.V3Tous, table.Version, r.Contexte.Le.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                                                          r.Contexte.Source, r.Contexte.Periode) };
+            score.Ecrire(cheminScore);
+            Console.WriteLine($"Score de référence « rigDev » écrit : {cheminScore}");
+            return 0;
+        }
+        foreach (var g in regressions) Console.WriteLine("REGRESSION : " + g);
+        Console.WriteLine(regressions.Count == 0 ? "AnalyseDcaFiabiliteCheck --mesure : aucun contrôle ne fait moins bien que la référence."
+                                                 : $"AnalyseDcaFiabiliteCheck --mesure : {regressions.Count} régression(s).");
+        return regressions.Count == 0 ? 0 : 1;
+    }
+
+    private static void Resume(Evaluation e)
+    {
+        foreach (var (nom, m) in new[] { ("RIG v2, dépôts communs", e.V2Communs), ("V3, dépôts communs", e.V3Communs), ("V3, tous", e.V3Tous) })
+        {
+            var t = m.Total;
+            Console.WriteLine($"  {nom} : {m.Depots} dépôts, {t.Juges} jugements, accord {Garde.Pourcent(t.TauxAccord)}, laissés passer à tort {t.PassesATort}, bloqués à tort {t.BloquesATort}, je ne sais pas {t.NeSaitPas}, non jugés {t.NonJuges}");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // MODE JEU FIGE (par defaut)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed record AttenduJeu(List<string>? Vises, Dictionary<string, Verite>? Verites);
+    private sealed record DecisionJeu(string? Description, string Etat, List<Motif>? Motifs, List<AvisGreffier>? Avis, AttenduJeu? Attendu);
+    private sealed record ReponseJeu(string Fichier, string? Reponse, int? Page, string? Citation, string? Valeur, string? Raison);
+
+    private static async Task<int> JeuAsync(Arguments a, Correspondances table, string racine, string cheminScore)
+    {
+        TestsTable(table);
+        TestsLectureV2(table);
+        TestsReference(table);
+        TestsGarde();
+        await TestsProductionAsync(table, racine, cheminScore);
+
+        var dossierJeu = a.Jeu ?? Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "Jeu");
+        var depots = await JouerJeuAsync(dossierJeu, table);
+        Exiger(depots.Count >= 6, $"le jeu figé a au moins 6 dépôts ({depots.Count})");
+        foreach (var etat in new[] { "V", "N", "O" }) Exiger(depots.Any(d => d.Decision.Etat == etat), $"le jeu figé a un dépôt à l'état {etat}");
+        Exiger(depots.Any(d => d.V2?.Impossible is not null) && depots.Any(d => d.V2 is { Impossible: null }), "le jeu a une analyse RIG v2 réussie et une impossible");
+        Exiger(depots.Any(d => d.Decision.Avis.Count > 0), "le jeu a des avis du greffier contrôle par contrôle");
+        Exiger(depots.Any(d => d.V3 is { } x && !AnalyseV3.PiecesLues(x)) && depots.Any(d => d.V3 is { } y && AnalyseV3.PiecesLues(y)),
+               "le jeu a un dépôt aux pièces lues et un dépôt en « étage 1 seul »");
+
+        var e = Evaluation.Evaluer(depots, table);
+        var score = ScoreReference.Lire(cheminScore);
+        var marge = a.Marge ?? score.Marge;
+        Exiger(e.V3Tous.Total.Juges > 0 && e.V2Tous.Total.Juges > 0, "le jeu donne des jugements aux deux analyses");
+
+        // La garde : le moteur V3 d'aujourd'hui contre la section « jeu » du score de reference.
+        var regressions = score.Jeu is { } reference ? Garde.Regressions(e.V3Tous, reference, marge) : [];
+        var contexte = new Contexte(DateTime.Now, "jeu figé", $"jeu figé `tests\\AnalyseDcaFiabiliteCheck\\Jeu` ({depots.Count} dépôts)",
+            "sans objet (jeu figé)", "dossiers JSON du jeu (aucune base)", "pièces simulées du jeu (pieces.json)", "simulée par ia.json quand le dépôt en a une",
+            depots.Count(d => d.Decision.Etat == "V"), depots.Count(d => d.Decision.Etat == "N"), depots.Count(d => d.Decision.Etat == "O"),
+            depots.Count(d => d.V2 is not null), depots.Count(d => d.V3 is not null), depots.Count(d => d.V3 is { } x && AnalyseV3.PiecesLues(x)),
+            depots.Count(d => d.V3 is null), depots.Count(d => d.V3 is { } x && AnalyseV3.PiecesLues(x)), depots.Sum(d => d.Decision.Avis.Count), []);
+        var md = Rapport.Ecrire(contexte, e, table, regressions, marge, score.Jeu is not null);
+        foreach (var morceau in new[] { "| Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord", "## Pourquoi le moteur V3 ne sait pas", "## La décision du greffier se lit-elle par motif ?", "## En tout",
+                                        $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`" })
+            Exiger(md.Contains(morceau, StringComparison.Ordinal), $"le rapport contient « {morceau} »");
+        if (a.Rapport is { } chemin)
+        {
+            await File.WriteAllTextAsync(chemin, md, new UTF8Encoding(false));
+            Console.WriteLine($"Rapport du jeu écrit : {Path.GetFullPath(chemin)}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Moteur V3 sur le jeu figé, par contrôle jugé :");
+        foreach (var (id, c) in e.V3Tous.ParControle.Where(kv => kv.Value.Juges > 0))
+            Console.WriteLine($"  {id,-42} accord {c.Accords}/{c.Juges} ({Garde.Pourcent(c.TauxAccord)}), P {c.PassesATort}, B {c.BloquesATort}, ? {c.NeSaitPas}, NJ {c.NonJuges}");
+        Resume(e);
+
+        if (a.EcrireReference)
+        {
+            score = score with { Marge = marge, Jeu = ScoreSection.De(e.V3Tous, table.Version, null, "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu", null) };
+            score.Ecrire(cheminScore);
+            Console.WriteLine($"Score de référence « jeu » écrit : {cheminScore}");
+        }
+        else
+        {
+            Exiger(score.Jeu is not null, $"le score de référence a sa section « jeu » ({cheminScore}) — sinon : --ecrire-reference");
+            if (score.Jeu is { } r)
+            {
+                Exiger(r.VersionCorrespondances == table.Version,
+                       $"la référence du jeu est mesurée avec la table {table.Version} (elle l'a été avec {r.VersionCorrespondances}) — après un changement de la table : --ecrire-reference");
+                foreach (var g in regressions) Exiger(false, $"REGRESSION du moteur V3 sur le jeu figé (marge {Garde.Pourcent(marge)}) : {g}");
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine(Echecs.Count == 0
+            ? $"AnalyseDcaFiabiliteCheck : tout est vert ({_ok} vérifications, {depots.Count} dépôts du jeu figé, aucune régression du moteur V3, marge {Garde.Pourcent(marge)})."
+            : $"AnalyseDcaFiabiliteCheck : {Echecs.Count} echec(s) sur {_ok + Echecs.Count} vérifications.");
+        return Echecs.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Joue chaque depot du jeu : le moteur V3 sur dossier.json (+ pieces.json, + ia.json simulee), l'IA de RIG v2 relue de ia-v2.json
+    /// (ou ia-v2.txt : un message d'echec du service), la decision de decision.json, dont les attendus sont verifies.</summary>
+    private static async Task<List<DossierMesure>> JouerJeuAsync(string dossierJeu, Correspondances table)
+    {
+        var depots = new List<DossierMesure>();
+        foreach (var cas in Directory.GetDirectories(dossierJeu).Order(StringComparer.Ordinal))
+        {
+            var nom = Path.GetFileName(cas);
+            string? Lire(string f) => File.Exists(Path.Combine(cas, f)) ? File.ReadAllText(Path.Combine(cas, f)) : null;
+            var dossier = JsonSerializer.Deserialize<DossierDca>(Lire("dossier.json")!, Json.Options)!;
+            var decision = JsonSerializer.Deserialize<DecisionJeu>(Lire("decision.json")!, Json.Options)!;
+            var pieces = Lire("pieces.json") is { } p ? JsonSerializer.Deserialize<PiecesDuFlux>(p, Json.Options) : null;
+            var ia = Lire("ia.json") is { } i ? new LecteurIaJeu(JsonSerializer.Deserialize<Dictionary<string, ReponseJeu>>(i, Json.Options)!) : null;
+            var moteur = new MoteurAnalyse(pieces is null ? null : new LecteurPiecesJeu(pieces), ia, QuestionsDca.Controles, () => new DateTime(2026, 12, 18, 12, 0, 0));
+            var analyse = await moteur.AnalyserAsync(dossier, CancellationToken.None);
+            var d = new DossierMesure(new DecisionGreffier(dossier.Flux.IdFlux, decision.Etat, decision.Motifs ?? [], decision.Avis ?? []),
+                                      AnalyseV2.Lire(Lire("ia-v2.json") ?? Lire("ia-v2.txt"), table), analyse);
+            depots.Add(d);
+
+            Exiger(analyse.Resultats.Count > 0, $"{nom} : le moteur V3 rend ses contrôles ({analyse.Etat}{(analyse.Raison is { } r ? $" : {r}" : "")})");
+            if (decision.Attendu?.Vises is { } vises)
+            {
+                var rendus = d.Decision.Motifs.SelectMany(m => table.Rattacher(m).Controles).ToHashSet(StringComparer.Ordinal);
+                Exiger(rendus.SetEquals(vises), $"{nom} : les motifs visent [{string.Join(", ", vises)}] (rendu : [{string.Join(", ", rendus.Order())}])");
+            }
+            if (decision.Attendu?.Verites is { } attendues)
+            {
+                var verites = Reference.Verites(d.Decision, table, attendues.Keys);
+                foreach (var (c, v) in attendues)
+                    Exiger(verites.TryGetValue(c, out var x) && x.Verite == v, $"{nom} : vérité de {c} = {v} (rendue : {(verites.TryGetValue(c, out var y) ? $"{y.Verite}, {y.Origine}" : "non tranchée")})");
+            }
+        }
+        return depots;
+    }
+
+    private sealed class LecteurPiecesJeu(PiecesDuFlux pieces) : ILecteurPieces
+    {
+        public Task<PiecesDuFlux> LireAsync(int idFlux, CancellationToken ct) => Task.FromResult(pieces);
+    }
+
+    /// <summary>La lecture IA simulee du jeu : la reponse de ia.json pour l'id de la question, si la piece recue est celle qu'elle vise.</summary>
+    private sealed class LecteurIaJeu(Dictionary<string, ReponseJeu> reponses) : ILecteurIa
+    {
+        public Task<ReponseIa> RepondreAsync(QuestionIa question, PieceFlux piece, CancellationToken ct)
+        {
+            if (!reponses.TryGetValue(question.Id, out var r)) return Task.FromResult(ReponseIa.JeNeSaisPas($"le simulateur n'a pas de réponse à « {question.Id} »"));
+            if (r.Fichier != piece.Fichier) return Task.FromResult(ReponseIa.JeNeSaisPas($"le simulateur attendait la pièce « {r.Fichier} », le moteur a donné « {piece.Fichier} »"));
+            return Task.FromResult(r.Raison is { } raison ? ReponseIa.JeNeSaisPas(raison) : new ReponseIa(r.Reponse, r.Page, r.Citation, r.Valeur, null));
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // AUTO-CONTROLES
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>La table : chaque controle nomme existe ; des motifs reels de RIG_DEV (18/12/2026) visent ce qu'il faut, et pas plus.</summary>
+    private static void TestsTable(Correspondances table)
+    {
+        Console.WriteLine("=== table des motifs");
+        var v3 = AnalyseV3.Catalogue.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var c in table.Regles.SelectMany(r => r.Controles).Distinct())
+            Exiger(v3.Contains(c) || ControlesRigV2SansEquivalent.Contains(c), $"la table vise « {c} », contrôle du moteur V3 ou de RIG v2 connu");
+        foreach (var (v2, c) in table.AliasV2) Exiger(v3.Contains(c), $"aliasV2 : « {v2} » mène à « {c} », contrôle du moteur V3");
+        Exiger(Texte.Normaliser("Résultat d’affectation — CAC.") == " resultat d affectation cac ", $"normalisation : « {Texte.Normaliser("Résultat d’affectation — CAC.")} »");
+
+        void Vise(string code, string texte, params string[] attendus)
+        {
+            var r = table.Rattacher(new Motif(code, texte));
+            Exiger(r.Controles.SetEquals(attendus), $"« {Texte.Court(texte, 70)} » vise [{string.Join(", ", attendus)}] (rendu : [{string.Join(", ", r.Controles.Order())}])");
+        }
+        Vise("9LIB", "Merci de signer et certifier le bilan \"conforme à l'original\".", "presence_signature");
+        Vise("9LIB", "Merci de joindre le compte de résultat, celui-ci est absent de votre dépôt.", "presence_compte_de_resultat");
+        Vise("9LIB", "Vous avez nommé le compte de résultat \"bilan et compte de résultat\", merci de rectifier avec le bon libellé", "coherence_titre_intitule");
+        Vise("9LIB", "Merci de joindre les annexes car vous dépassez les seuils de la micro-entreprise.", "presence_annexes");
+        Vise("9LIB", "Merci de joindre le bilan et le compte de résultat, ceux-ci sont absent de votre dépôt.",
+             "presence_bilan_actif", "presence_bilan_passif", "presence_compte_de_resultat");
+        Vise("9PAYINPI", "Un règlement de : 9,19 euros pour les frais de retrait du rôle", "verification_frais_dca");
+        Vise("9LIB", "Les holdings ne pourraient pas bénéficier de la confidentialité, veuillez prendre connaissance du courrier ci-joint.", "coherence_holding");
+        Vise("9LIB", "Vous ne pouvez pas bénéficier de la confidentialité totale étant donné que les seuils de votre société", "taille_entreprise");
+        Vise("9LIB", "Voulez-vous faire un second dépôt, sachant qu'il y a déjà eu un premier dépôt enregistré au greffe ?", "verification_exercice_deja_depose");
+        Vise("9LIB", "Signer et joindre le rapport du CAC.", "presence_signature", "presence_rapport_cac");
+        Vise("9LIB", "Rectifier la date de clôture comptable dans la synthèse qui est erronnée.", "verification_date_cloture");
+        Vise("9LIB", "Veuillez corriger la date indiquée dans la déclaration de confidentialité (il est indiqué 31/12/223).", "verification_date_piece");
+        Vise("CONFIR", "Votre demande doit être établie conformément au modèle défini à l'annexe 1-5 de l'article A. 123-61-1", "presence_declaration_confidentialite");
+        Vise("9LIB", "Veuillez fournir l'attestation d'affectation du résultat de l'exercice clos le 31/12/2025.", "presence_affectation_resultat");
+        // Mot entier : « caché » n'est pas le CAC ; refus jumeau du cas « rapport du CAC » ci-dessus.
+        Vise("9LIB", "Merci de retirer le passage caché du document.");
+        // Une regle exclusive l'emporte : « illisibles » ne vise pas bilan_lisible dans le motif general INPMANQ.
+        var general = table.Rattacher(new Motif("INPMANQ", "Pièces manquantes, non valides ou illisibles"));
+        Exiger(general.HorsControle && !general.NonRattache, "INPMANQ : motif général, hors contrôle (règle exclusive)");
+        var depot = table.Rattacher(new Motif("IN15J", "Suite à votre demande par mail, le dossier est rejeté."));
+        Exiger(depot.HorsControle, "IN15J : demande du déposant, hors contrôle");
+        var vide = table.Rattacher(new Motif("9LIB", "Veuillez"));
+        Exiger(vide.NonRattache, "« Veuillez » seul : non rattaché");
+
+        // L'avis d'essai du lot 5 (analyse 70 de la copie de dev) est ecarte ; ses jumeaux (autre controle, autre agent) restent des avis.
+        Exiger(table.Ecarte(70, "presence_affectation_resultat", "Arthur.Lepley ") is not null, "l'avis d'essai du lot 5 (analyse 70) est écarté de la référence");
+        Exiger(table.Ecarte(70, "presence_annexes", "arthur.lepley") is null, "un autre contrôle de la même analyse reste un avis de greffier");
+        Exiger(table.Ecarte(70, "presence_affectation_resultat", "greffier.x") is null, "le même contrôle donné par un autre agent reste un avis de greffier");
+    }
+
+    /// <summary>La lecture de DMTDCA_JSON_IA : le plus severe gagne, PROCHE = je ne sais pas, les alias, un message d'echec = impossible.</summary>
+    private static void TestsLectureV2(Correspondances table)
+    {
+        Console.WriteLine("=== lecture de l'IA de RIG v2");
+        const string json = """
+            {"filesProcessed":[{"codePj":"PJ_232","validations":[{"id":"presence_annexes","resultat":"CORRESPOND","libelleCourt":"Présence annexes"},
+               {"id":"verification_continuite_exercices_kbis","resultat":"PROCHE"}]},
+              {"codePj":"PJ_236","validations":[{"id":"presence_annexes","resultat":"PAS DE CORRESPONDANCE"},{"id":"verification_greffe","resultat":"NON DISPONIBLE"}]}],
+             "additionalValidatorsProcessed":[{"validations":[{"id":"capital_social_bilan_vs_kbis","resultat":"CORRESPOND"}]}],
+             "correspondanceGlobale":{"commentaire":"sans validations"}}
+            """;
+        var a = AnalyseV2.Lire(json, table)!;
+        Exiger(a.Impossible is null, "JSON lu");
+        Exiger(a.Rendus.GetValueOrDefault("presence_annexes") == Rendu.Bloque, "un contrôle jugé deux fois garde le plus sévère (PAS DE CORRESPONDANCE)");
+        Exiger(a.Rendus.GetValueOrDefault("verification_continuite_exercices") == Rendu.NeSaitPas, "PROCHE = je ne sais pas, id ramené par aliasV2");
+        Exiger(!a.Rendus.ContainsKey("verification_continuite_exercices_kbis"), "l'id RIG v2 aliasé ne reste pas sous son nom");
+        Exiger(a.Rendus.GetValueOrDefault("capital_social_bilan_vs_kbis") == Rendu.Passe, "CORRESPOND = passe (validateurs additionnels lus)");
+        Exiger(a.Rendus.GetValueOrDefault("verification_greffe") == Rendu.NeSaitPas, "un résultat inconnu = je ne sais pas, jamais passe");
+        Exiger(a.Libelles.GetValueOrDefault("presence_annexes") == "Présence annexes", "libellé court gardé");
+        Exiger(a.Synthese == "à réclamer", $"synthèse V2 d'un dépôt bloqué : à réclamer ({a.Synthese})");
+        var echec = AnalyseV2.Lire("Aucun fichier PJ_XXX valide trouvé parmi les fichiers fournis.", table)!;
+        Exiger(echec.Impossible is not null && echec.Rendus.Count == 0 && echec.Synthese == "impossible", "un message d'échec du service = analyse impossible, aucun contrôle");
+        Exiger(AnalyseV2.Lire(null, table) is null && AnalyseV2.Lire("  ", table) is null, "pas de JSON = pas d'analyse RIG v2");
+    }
+
+    /// <summary>La reference : etat, motif, avis qui prime ; le comptage ; le rendu du moteur V3.</summary>
+    private static void TestsReference(Correspondances table)
+    {
+        Console.WriteLine("=== référence et comptage");
+        string[] controles = ["presence_compte_de_resultat", "presence_bilan_actif", "taille_entreprise", "presence_annexes", "bilan_lisible"];
+        var cr = new Motif("9LIB", "Merci de joindre le compte de résultat, celui-ci est absent de votre dépôt.");
+
+        var valide = Reference.Verites(new DecisionGreffier(1, "V", [], []), table, controles);
+        Exiger(controles.All(c => valide.TryGetValue(c, out var v) && v.Verite == Verite.Conforme && v.Origine == "dépôt validé"), "dépôt validé sans motif : tout conforme");
+
+        var reclame = Reference.Verites(new DecisionGreffier(2, "N", [cr], []), table, controles);
+        Exiger(reclame.TryGetValue("presence_compte_de_resultat", out var r1) && r1.Verite == Verite.NonConforme, "réclamé : le contrôle visé est non conforme");
+        Exiger(!reclame.ContainsKey("presence_bilan_actif"), "réclamé : un contrôle non visé n'est pas tranché");
+
+        var valideApres = Reference.Verites(new DecisionGreffier(3, "V", [cr], []), table, controles);
+        Exiger(valideApres["presence_compte_de_resultat"].Verite == Verite.NonConforme && valideApres["presence_bilan_actif"].Verite == Verite.Conforme,
+               "réclamé puis validé : le visé non conforme, les autres conformes");
+
+        var avis = Reference.Verites(new DecisionGreffier(4, "N", [cr],
+            [new AvisGreffier("presence_compte_de_resultat", false, Verdict.NonConforme), new AvisGreffier("taille_entreprise", false, Verdict.Conforme),
+             new AvisGreffier("presence_annexes", true, Verdict.NonConforme), new AvisGreffier("bilan_lisible", true, Verdict.JeNeSaisPas)]), table, controles);
+        Exiger(avis["presence_compte_de_resultat"] == (Verite.Conforme, "avis du greffier"), "l'avis prime sur le motif (pas d'accord avec « Non conforme » = conforme)");
+        Exiger(avis["taille_entreprise"].Verite == Verite.NonConforme, "pas d'accord avec « Conforme » = non conforme");
+        Exiger(avis["presence_annexes"].Verite == Verite.NonConforme, "d'accord avec « Non conforme » = non conforme");
+        Exiger(!avis.ContainsKey("bilan_lisible"), "un avis sur « Je ne sais pas » ne tranche rien");
+
+        var c = Compte.Vide.Plus(Verite.Conforme, Rendu.Passe).Plus(Verite.NonConforme, Rendu.Bloque).Plus(Verite.NonConforme, Rendu.Passe)
+                      .Plus(Verite.Conforme, Rendu.Bloque).Plus(Verite.Conforme, Rendu.NeSaitPas).Plus(Verite.NonConforme, Rendu.NonJuge);
+        Exiger(c == new Compte(6, 1, 2, 1, 1, 1) && c.Juges == 5 && Math.Abs(c.TauxAccord!.Value - 0.4) < 1e-9, $"comptage : {c}, accord {Garde.Pourcent(c.TauxAccord)}");
+
+        ResultatControle R(Verdict v, string raison) => new("x", "x", "x", v, null, raison, null, 1);
+        Exiger(AnalyseV3.Rendre(R(Verdict.SansObjet, "")) == Rendu.Passe && AnalyseV3.Rendre(R(Verdict.NonConforme, "")) == Rendu.Bloque, "V3 : sans objet passe, non conforme bloque");
+        Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, MoteurAnalyse.IaNonBranchee)) == Rendu.NonJuge, "V3 : « lecture IA non branchée » = non jugé");
+        Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, "pièces introuvables (\\\\x\\0000000001) : dossier absent")) == Rendu.NonJuge, "V3 : pièces introuvables = non jugé (étage 1 seul)");
+        Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, "pièce illisible (a.pdf, page 2 : page sans texte)")) == Rendu.NeSaitPas, "V3 : une pièce illisible = je ne sais pas (jumeau : le moteur a tourné)");
+        var g = Rapport.Generique("pièce illisible (1-Bilan SARL X.pdf, page 2 : sans texte (scan ?) ; 2-PV.pdf, page 3 : sans texte (scan ?)) dans « 0000089220 »");
+        Exiger(g == "pièce illisible (…) dans « … »", $"rapport : le détail propre à un dépôt est masqué (« {g} »)");
+    }
+
+    /// <summary>La garde : refus au-dela de la marge, acceptation a la borne (jumeau), controle disparu, laisses passer et bloques a tort.</summary>
+    private static void TestsGarde()
+    {
+        Console.WriteLine("=== garde de non-régression");
+        static Mesure M(Compte c) { var m = new Mesure("V3"); m.ParControle["x"] = c; return m; }
+        var reference = ScoreSection.De(M(new Compte(20, 0, 18, 0, 2, 0)), "t", null, null, null); // accord 90 %, bloques 10 %
+        Exiger(Garde.Regressions(M(new Compte(20, 0, 18, 0, 2, 0)), reference, 0.05).Count == 0, "même score : vert");
+        Exiger(Garde.Regressions(M(new Compte(20, 0, 17, 0, 3, 0)), reference, 0.05).Count == 0, "accord 85 % contre 90 %, marge 5 points : vert (à la borne)");
+        var pire = Garde.Regressions(M(new Compte(20, 0, 16, 0, 4, 0)), reference, 0.05);
+        Exiger(pire.Any(g => g.StartsWith("x : accord 80 %", StringComparison.Ordinal)) && pire.Any(g => g.StartsWith("x : bloqués à tort", StringComparison.Ordinal)),
+               $"accord 80 % contre 90 % : rouge sur l'accord et les bloqués à tort ({string.Join(" ; ", pire)})");
+        Exiger(Garde.Regressions(M(new Compte(20, 0, 16, 0, 4, 0)), reference, 0.10).Count == 0, "même écart, marge 10 points : vert (la marge est réglable)");
+        Exiger(Garde.Regressions(M(new Compte(20, 0, 18, 2, 0, 0)), reference, 0.05).Any(g => g.Contains("laissés passer à tort", StringComparison.Ordinal)),
+               "même accord, mais des laissés passer à tort en plus : rouge");
+        Exiger(Garde.Regressions(M(new Compte(20, 20, 0, 0, 0, 0)), reference, 0.05).Any(g => g.Contains("n'est plus jugé", StringComparison.Ordinal)),
+               "un contrôle qui n'est plus jugé : rouge");
+        Exiger(Garde.Regressions(M(new Compte(20, 0, 19, 0, 1, 0)), reference, 0).Count == 0, "mieux que la référence, marge nulle : vert");
+    }
+
+    /// <summary>Aucune base de greffe en production : le refus est fait AVANT toute connexion, au site d'appel du mode mesure.</summary>
+    private static async Task TestsProductionAsync(Correspondances table, string racine, string cheminScore)
+    {
+        Console.WriteLine("=== bases autorisées");
+        Exiger(MesureBase.Refus(@"SQL-PROD\PROD", "RIG_GRENOBLE") is not null, "SQL-PROD\\PROD / RIG_GRENOBLE refusée");
+        Exiger(MesureBase.Refus(@"SQL-DEV\DEV", "RIG_GRENOBLE") is not null, "SQL-DEV\\DEV / une autre base que RIG_DEV ou RIG_RECETTE : refusée");
+        Exiger(MesureBase.Refus(@"sql-dev\dev", "rig_dev") is null, "SQL-DEV\\DEV / RIG_DEV acceptée (jumeau du refus)");
+        Exiger(MesureBase.Refus("127.0.0.1,14330", "rigv3_rep_RIGDEV_v3_20261201_195429") is null, "le serveur SQL local des bancs est accepté");
+        var debut = DateTime.Now;
+        var code = await MesureAsync(Arguments.Lire(["--mesure", "--serveur", @"SQL-PROD\PROD", "--base", "RIG_GRENOBLE", "--rapport", Path.Combine(Path.GetTempPath(), "jamais.md")]),
+                                     table, racine, cheminScore);
+        Exiger(code == 2 && (DateTime.Now - debut).TotalSeconds < 2 && !File.Exists(Path.Combine(Path.GetTempPath(), "jamais.md")),
+               $"--mesure sur une base de production : refusé (code {code}) sans connexion ni rapport");
+    }
+}

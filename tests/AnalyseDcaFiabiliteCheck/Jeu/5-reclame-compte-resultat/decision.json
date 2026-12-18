@@ -1,0 +1,23 @@
+{
+  "description": "Compte de résultat absent du dépôt : réclamé. Le moteur V3 le voit, RIG v2 le laisse passer.",
+  "etat": "N",
+  "motifs": [
+    {
+      "code": "9LIB",
+      "texte": "Merci de joindre le compte de résultat, celui-ci est absent de votre dépôt."
+    },
+    {
+      "code": "9PAYINPI",
+      "texte": "Un règlement de : 2,80 € au titre des frais de relance."
+    }
+  ],
+  "attendu": {
+    "vises": [
+      "presence_compte_de_resultat",
+      "verification_frais_dca"
+    ],
+    "verites": {
+      "presence_compte_de_resultat": "NonConforme"
+    }
+  }
+}
