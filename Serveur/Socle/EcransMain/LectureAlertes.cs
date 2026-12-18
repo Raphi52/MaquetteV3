@@ -32,12 +32,18 @@ public sealed record RequeteAlerte(int Code, string Depuis)
 ///
 /// PANNES : chaque requête a <see cref="Delai"/>, toutes ensemble <see cref="DelaiTotal"/>. Celle qui échoue ou traîne rend un compte
 /// null, et les suivantes sont lues quand même.
+///
+/// INDEX : chaque colonne que ces requêtes cherchent ou joignent hors clé primaire a son index dans la base V3, posé à la fin du transfert
+/// (Serveur/Recopie/IndexDesLectures.cs, qui nomme pour chacun ses alertes). Une requête qui lit une colonne neuve l'y ajoute : sans lui, elle
+/// parcourt la table entière sur la base d'un greffe, ce que la copie de dev (200 lignes par table) ne montre pas.
 /// </summary>
 public static class LectureAlertes
 {
-    /// <summary>L'accueil attend une réponse trente secondes (ClientServeur). La plus longue, 212, en prend 5 sur RIG_DEV entier, et toutes
-    /// ensemble 13 (mesuré le 17/12/2026, avec les index de RIG v2 ; le transfert ne les recopie pas dans la base V3, recopie.md). 33, 251 et 252 y
-    /// ajoutent une seconde, et moins de 5 en parcourant leurs tables en entier, sans index.</summary>
+    /// <summary>L'accueil attend une réponse trente secondes (ClientServeur). Sur RIG_DEV entier, les requêtes de RIG v2 prennent 5,9 s avec ses
+    /// index et 34 s en parcours complet forcé (17/12/2026). La base V3 a, depuis le lot 8 du plan-000b8029, les index que ces requêtes demandent
+    /// (IndexDesLectures.cs) : à froid, au volume de RIG_DEV, toutes les alertes de 3801 en 2,7 s, la plus longue (212) en 0,6 s ; sans eux, 22,3 s,
+    /// et 25 s avec 9 alertes non comptées sur une base aux lignes moins bien réparties (« EcransMainBaseCheck.exe volume », 18/12/2026,
+    /// recopie.md « Les index des lectures »).</summary>
     public static readonly TimeSpan Delai = TimeSpan.FromSeconds(12), DelaiTotal = TimeSpan.FromSeconds(25);
 
     /// <summary>L'essai du guichet d'arrivée numérisé (235, 236, 243, 245).</summary>

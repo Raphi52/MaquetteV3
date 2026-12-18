@@ -168,7 +168,8 @@ public static class PreparationDonneesDev
 
     /// <summary>
     /// Un jeu deja pret recoit les migrations ecrites depuis sa preparation, comme la base d'un greffe a une mise a jour, puis ce que leurs
-    /// colonnes attendent de la copie : le domaine et la categorie des fonctions (SOC-024, SOC-025). Les lignes en place restent, preferences des agents comprises ; un
+    /// colonnes attendent de la copie : le domaine et la categorie des fonctions (SOC-024, SOC-025) ; et les index des lectures de l'accueil et
+    /// de la page du dossier (IndexDesLectures.cs), qu'un jeu transfere avant eux n'a pas. Les lignes en place restent, preferences des agents comprises ; un
     /// second passage n'ecrit rien. Un echec est dit et n'empeche pas d'ouvrir le jeu en place : une migration jouee est entiere ou absente.
     /// fix-ok: cause mesuree le 17/12/2026 -- rien ne jouait une migration neuve sur un jeu en place : la base V3 de dev du 01/12 en avait 29
     /// sur 34 (REC-013 a REC-016 et SOC-023 manquaient), et -Refaire, le seul chemin, perd les preferences.
@@ -185,6 +186,9 @@ public static class PreparationDonneesDev
             }
             var fonctions = await RepriseDroits.CompleterFonctionsAsync(copie, baseV3, ct);
             if (fonctions > 0) noter($"domaine et categorie de RIG v2 ecrits sur {fonctions} fonctions de la base V3 (soc.Fonction)");
+            // Les index des lectures (lot 8 du plan-000b8029) : un jeu transfere avant eux les recoit ici, comme a la fin d'un transfert neuf.
+            var index = await IndexDesLectures.PoserAsync(baseV3, ct);
+            if (index.Crees.Count > 0) noter($"{new SqlConnectionStringBuilder(baseV3).InitialCatalog} : index des lectures, {index.Detail}");
         }
         catch (Exception e) when (e is ErreurMigration or SqlException)
         {
@@ -427,6 +431,25 @@ public static class PreparationDonneesDev
         UNION SELECT p.PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_NUM_PC = {ProcedureTemoin}
         """;
 
+    /// <summary>Le dossier RCS de l'entreprise debitrice de <see cref="InscriptionTemoin"/> (DEBITEUR_END.DBEND_ID_RPRTR = DOSSIER_RCS.DSSRC_ID_RPRTR :
+    /// 2021B01590 dans RIG_DEV, lu le 18/12/2026). Sans lui, la page de l'inscription n'a pas de dossier RCS (LectureDossierJudiciaire), aucun lien
+    /// ne l'amenant dans la copie. Pas une racine de la grappe : celle-ci ne complete que les dossiers deja copies, et ses racines se relisent
+    /// dans les tables telles quelles de la base V3 (CompleterCopie), ou DOSSIER_RCS est une fiche (rec.DossierRcs) ; des cas, lus dans RIG_DEV.</summary>
+    private const string DossierDuDebiteur = $"""
+        SELECT s.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS s
+        WHERE s.DSSRC_ID_RPRTR IN (SELECT b.DBEND_ID_RPRTR FROM dbo.DEBITEUR_END AS b JOIN dbo.INSCRIPTION AS i ON i.INEDT_ID_INSCR = b.DBEND_ID_INSCR
+                                   WHERE i.INEDT_NUM_INSCRIPTION = {InscriptionTemoin})
+        """;
+
+    /// <summary>Le dossier de <see cref="DossierDuDebiteur"/> en entier : sa ligne, puis les cas de <see cref="DossierEntier"/> sur lui.</summary>
+    private static CasCopie[] DossierDuDebiteurEntier()
+        => [new("dossier du debiteur de l'inscription temoin", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({DossierDuDebiteur})", 5),
+            .. DossierEntier().Select(c => c with
+            {
+                Nom = c.Nom.Replace("dossier des taches", "dossier du debiteur de l'inscription temoin", StringComparison.Ordinal),
+                Filtre = c.Filtre.Replace(GrappeCopie.Marque, DossierDuDebiteur, StringComparison.Ordinal),
+            })];
+
     /// <summary>La procedure collective des demandes INTCREA et DEPPC de la base de dev, et l'inscription de sa demande MMA.</summary>
     private const string ProcedureTemoin = "'2023RJ0021'", InscriptionTemoin = "'2024G000001'";
 
@@ -665,6 +688,7 @@ public static class PreparationDonneesDev
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             .. ProcedureEtInscription(),
+            .. DossierDuDebiteurEntier(),
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],
     };

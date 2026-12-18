@@ -52,6 +52,7 @@ if (args is ["kbis-v2", ..]) return await ComparaisonExtraitKbis.JouerAsync(raci
 if (args is ["pieces-copie", ..]) return await BancPieces.ComparerCopieAsync(args[1..]);     // ses pieces, de meme (PiecesDossier.cs)
 if (args is ["alertes-copie", ..]) return await BancAlertes.ComparerCopieAsync(racine, args.ElementAtOrDefault(1) ?? "arthur.lepley");
 if (args is ["judiciaire-copie", ..]) return await BancJudiciaire.ComparerCopieAsync(args[1..]);   // PC, instance, inscription, et les tâches des agents (DossierJudiciaire.cs)
+if (args is ["volume", ..]) return await BancVolume.JouerAsync(racine, args[1..]);   // l'accueil et la page du dossier au volume de RIG_DEV, sans puis avec leurs index (VolumeLectures.cs)
 
 // ============================================================ 0. LES BASES, LE GREFFE, LES AGENTS
 

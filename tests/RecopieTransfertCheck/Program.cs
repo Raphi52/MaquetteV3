@@ -85,9 +85,10 @@ var tellesQuelles = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.TelleQ
 var tablesPrevues = new[] { "AFFAIRE", "DEMANDE", "ACTION_RCS", "ADRESSE_BASE", "ARRIVEE", "CATEGORIE", "CLIENT", "DOSSIER_RCS", "INSCRIPTION", "UTILISATEUR" };
 Exiger(tablesPrevues.All(t => reglesServeur.Regles.Any(r => r.Table == t)) &&
        reglesServeur.Reprises.Select(r => r.Nom).SequenceEqual(["reglages du greffe", "comptes et droits", "types de demande par reference", "anciens numeros",
-                                                                "adresse inconnue unique", "compteurs de numeros"]),
+                                                                "adresse inconnue unique", "compteurs de numeros", "index des lectures"]),
     $"REC-001 T03 : chaque table de tables_v2 de REC-001 a sa regle ({tellesQuelles.Count} telles quelles, UTILISATEUR par la reprise des comptes), " +
-    $"et les 3 reprises de la phase 1, les 2 du lot 10 et celle du lot 11 (REC-009) sont branchees dans l'ordre : {string.Join(", ", reglesServeur.Reprises.Select(r => $"{r.Nom} ({r.Story})"))}");
+    $"et les 3 reprises de la phase 1, les 2 du lot 10, celle du lot 11 (REC-009) et la pose des index des lectures (plan-000b8029 lot 8) sont branchees " +
+    $"dans l'ordre : {string.Join(", ", reglesServeur.Reprises.Select(r => $"{r.Nom} ({r.Story})"))}");
 
 // Le catalogue REEL de RIG_DEV, lu par le moteur (CA01) : ses tables telles quelles se recreent sur ce poste avec les memes
 // types. RIG_DEV garde un classement sur des colonnes bit et datetime, que la base jetable ne peut pas reproduire : c'est
@@ -302,6 +303,34 @@ Exiger(Appel("reglages du greffe") >= 0 && Appel("reglages du greffe") < Appel("
        && Appel("comptes et droits") < ordreReprises.FindIndex(m => m.Contains(": copie telle quelle"))
        && ordreReprises.FindLastIndex(m => m.Contains(": copie telle quelle")) < Appel("compteurs de numeros"),
     "REC-001 : reglages et comptes repris avant les tables ; les compteurs en dernier, dans la V2 vivante (NUM-005 : leur derniere valeur)");
+
+// Les index des lectures de l'accueil et de la page du dossier (IndexDesLectures.cs, plan-000b8029 lot 8) : poses a la fin d'un transfert
+// neuf, apres le chargement des lignes ; un second passage n'ecrit rien ; une base transferee sans eux les recoit, lignes inchangees.
+// L'extrait n'a, de leurs tables, que v2.DEMANDE : les autres sont dites absentes, sans erreur.
+var tablesV2A = (await Lire(v3A.Connexion, "SELECT t.name + '.' + c.name FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id WHERE t.schema_id = SCHEMA_ID('v2')"))
+    .Rows.Cast<DataRow>().Select(r => (string)r[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+var attendusA = IndexDesLectures.Tous.Where(i => i.Cles.Concat(i.Inclus).All(c => tablesV2A.Contains($"{i.Table}.{c}"))).Select(i => i.Nom).ToList();
+async Task<List<string>> IndexLecturesDe(string connexion) => (await Lire(connexion, "SELECT i.name FROM sys.indexes i WHERE OBJECT_SCHEMA_NAME(i.object_id) = 'v2' AND i.name LIKE 'IX[_]%'"))
+    .Rows.Cast<DataRow>().Select(r => (string)r[0]).Where(n => IndexDesLectures.Tous.Any(i => i.Nom == n)).Order(StringComparer.Ordinal).ToList();
+var poseA = lignesJournalA.FirstOrDefault(l => l.Item1 == "reprise" && l.Item2.StartsWith("Reprise « index des lectures » : ", StringComparison.Ordinal)).Item2 ?? "";
+var presentsA = await IndexLecturesDe(v3A.Connexion);
+Exiger(attendusA.Count > 0 && presentsA.SequenceEqual(attendusA.Order(StringComparer.Ordinal)) && poseA.Contains($"{attendusA.Count} index pose(s)")
+       && Appel("index des lectures") > Appel("compteurs de numeros"),
+    $"lot 8 : les index des lectures sont poses a la fin du transfert neuf, apres les tables et les reprises ({presentsA.Count} sur les tables de l'extrait : " +
+    $"{string.Join(", ", presentsA)}) ; journal : « {poseA} »");
+var empreinteTables = "SELECT STRING_AGG(CONVERT(nvarchar(max), t.name + ':' + CONVERT(varchar(30), t.modify_date, 126)), ',') WITHIN GROUP (ORDER BY t.name) FROM sys.tables t WHERE t.schema_id = SCHEMA_ID('v2')";
+var avantSecond = await Valeur(v3A.Connexion, empreinteTables);
+var second = await IndexDesLectures.PoserAsync(v3A.Connexion, default);
+Exiger(second.Crees.Count == 0 && second.DejaLa.Count == attendusA.Count && Equals(await Valeur(v3A.Connexion, empreinteTables), avantSecond),
+    $"lot 8 : un second passage n'ecrit rien ({second.Detail} ; aucune table v2 modifiee, sys.tables.modify_date)");
+var demandesAvant = await Nombre(v3A.Connexion, "SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM v2.DEMANDE");
+foreach (var nom in presentsA)
+    await Executer(v3A.Connexion, $"DROP INDEX [{nom}] ON v2.[{IndexDesLectures.Tous.First(i => i.Nom == nom).Table}];");
+var sansIndex = await IndexLecturesDe(v3A.Connexion);
+var rattrapage = await IndexDesLectures.PoserAsync(v3A.Connexion, default);
+Exiger(sansIndex.Count == 0 && rattrapage.Crees.Count == attendusA.Count && (await IndexLecturesDe(v3A.Connexion)).SequenceEqual(presentsA)
+       && await Nombre(v3A.Connexion, "SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM v2.DEMANDE") == demandesAvant,
+    $"lot 8 : une base deja transferee, sans ces index, les recoit ({rattrapage.Detail}) et ses lignes ne changent pas");
 
 // L'ordre d'ecriture deduit des cles etrangeres.
 // Toutes les tables copiees par lots, telles quelles ou colonne par colonne (lot 10) : un seul ordre d'ecriture.

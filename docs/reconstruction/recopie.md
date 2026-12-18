@@ -33,7 +33,8 @@ sections après « Fichiers », sans réécrire les autres.
    transaction par lot** (lignes, correspondance, point de reprise, REC-005), puis la transaction de fin de table
    (liens cassés, rejets, contrôle de fin, ligne du rapport).
 6. Les reprises placées **après** les tables : les compteurs (NUM-005, `num.Reprendre`), lus dans la **V2 vivante**
-   au dernier moment, puis `num.ReleverHeritage`.
+   au dernier moment, puis `num.ReleverHeritage` ; en tout dernier, les **index des lectures** de l'accueil et de la
+   page du dossier, sur les lignes chargées (`IndexDesLectures.cs`, voir « Les index des lectures »).
 7. **Fini** : totaux, durée, un événement 210 « reprise de données » dans `soc.EvenementTechnique` ; l'instantané
    est supprimé.
 
@@ -91,6 +92,7 @@ gardé) ; pour une table portée par une reprise, c'est celui de la table V3 (`U
 | Les **compteurs** lus dans la **V2 vivante**, en dernier | La V2 donne des numéros toute la nuit : `num.Reprendre` (NUM-005) les prend sous blocage à leur dernière valeur (833 ms de blocage mesurés sur les 26 553 lignes de RIG_DEV). Le basculement des trois procédures de la V2 dans la même transaction est le geste du passage (lot 13, SOC-024). |
 | **Une règle par table**, déclarée par sa story et **trouvée seule** | Comme les routes (`IModuleServeur`) : un lot ajoute sa classe, aucun fichier commun. Une table déclarée deux fois arrête le transfert en nommant les deux classes. Une table lue sans règle : refus (T03). |
 | **« Telle quelle »** = règle d'attente | Tant que la story du domaine n'a pas écrit sa règle colonne par colonne, la table est recopiée dans le schéma `v2` : mêmes colonnes, types, classements, identités, mêmes valeurs, même clé primaire. La V3 a ainsi **toutes** ses données dès le matin, et les domaines les reprennent de là. |
+| Les **index** de la V2 ne suivent pas, sauf **ceux que les lectures demandent** | Une table `v2.X` n'a que sa clé primaire : chaque index coûte à chaque écriture de la recopie, et la plupart ne servent qu'à des écrans de la V2. Ceux dont une lecture de la V3 a besoin sont posés à la fin du transfert, un par colonne cherchée ou jointe, l'index équivalent de RIG v2 cité (`IndexDesLectures.cs`, plan-000b8029 lot 8). |
 | Ni **clés étrangères** ni **déclencheurs** sur `v2.*` | Un lien cassé hérité (C5) doit être gardé tel quel : une clé posée le refuserait. Les clés de la V2 sont **vérifiées ligne à ligne** par le transfert (désactivées comprises) ; les déclencheurs sont relevés au journal, leur comportement se refait dans les stories de domaine. |
 | **Lien cassé : marquer** par défaut, **rejeter** si la règle le dit | « Il ne s'arrête pas et n'invente aucune valeur » (CA04). Marquer garde la ligne et sa valeur et note le lien dans `rec.LienCasse` ; rejeter la range dans `rec.Rejet`. Une ligne qui vise une ligne **rejetée** est écrite et son lien marqué « rejetée par le transfert », jamais rejetée en cascade. Défaut « marquer » et absence de cascade : **à valider** par le référent de chaque domaine. |
 | **Contrôle de fin de table** dans sa transaction | lues = écrites + rejetées ; une correspondance par ligne écrite ; même empreinte des valeurs des deux côtés (`CHECKSUM_AGG(BINARY_CHECKSUM(…))` sur l'instantané et sur `v2.X`). Un écart annule la table. Limite mesurée : `BINARY_CHECKSUM` voit les **valeurs**, pas les types (`'ABC123'` donne 72745491 en varchar comme en nvarchar) ; les types viennent du catalogue, et le banc recrée les tables de RIG_DEV pour vérifier qu'ils sont les mêmes. |
@@ -410,7 +412,7 @@ tenaient pas ensemble), pas d'une reprise : aucun défaut de reprise n'est appar
 recopie (toujours « non mesuré »).
 
 **Extrapolation au volume réel** (estimation d'un poste de développement, **pas CA02**). RIG_DEV, catalogue lu le
-2026-11-22 : 64,0 Go, dont **47,9 Go de données** (tables sans leurs index non groupés, que le transfert ne recopie pas),
+2026-11-22 : 64,0 Go, dont **47,9 Go de données** (tables sans leurs index non groupés : le transfert ne pose que ceux des lectures, « Les index des lectures »),
 dont **20,0 Go de grandes valeurs** (documents, textes longs) ; 129,7 millions de lignes. Méthode : le coût fixe par table
 mesuré ici, plus le volume divisé par le débit mesuré de son genre ; on garde le plus long du volume et des lignes.
 
@@ -419,7 +421,8 @@ mesuré ici, plus le volume divisé par le débit mesuré de son genre ; on gard
 | Transfert : coût fixe | 0,09 s par table (858 tables, 73,6 s) | ≈ 1 min 30 |
 | Transfert : grandes valeurs | 10 à 12,5 Mo/s (`GED_RIG`, `DOCUMENT_OCERISE`, `INPI_REVERSEMENTS`, ci-dessus) | 20,0 Go → 27 à 33 min |
 | Transfert : lignes | 3,8 à 4,2 Mo/s ou 29 000 à 32 000 lignes/s (banc du lot 7, « Mesures ») | 27,8 Go → **1 h 50 à 2 h 02** (aux lignes : 1 h 08 à 1 h 15) |
-| **Transfert, total** | | **≈ 2 h 20 à 2 h 40** — dans la fenêtre de nuit de 10 h (le lot 7 estimait 4 h 16 à 4 h 44 en comptant les index) |
+| Transfert : index des lectures | **mesuré** au volume de RIG_DEV : 64 index en 42,5 s (« Les index des lectures », 18/12/2026) | < 1 min |
+| **Transfert, total** | | **≈ 2 h 20 à 2 h 40** — dans la fenêtre de nuit de 10 h (le lot 7 estimait 4 h 16 à 4 h 44 en comptant tous les index de la V2) |
 | Contrôle des deux bases | 10 700 lignes/s (67 362 en 6,3 s, coût fixe compris) | 16,5 millions de lignes dans les 11 fiches partagées → ≈ 26 min au plus |
 | Copie complète | 6,7 à 7,1 Mo/s (fermeture : 1,2 Go en 180 s ; copie : 2,0 Go en 283 s, mesurées avec le remplacement des données, retiré depuis) | 47,9 Go → ≈ 2 h au plus, **sans** la reconstruction des index, non mesurée à ce volume |
 
@@ -1116,4 +1119,74 @@ tables de droits n'est pas comparée sur ce point.
 | `Serveur\Recopie\Comparaison.cs` | l'étape « 4 bis » : appelle le contrôle des droits quand la recopie des comptes est en service |
 | `Serveur\Recopie\ComparaisonNocturne.cs` | le journal du contrôle de nuit dit combien d'écarts sont des écarts de droits |
 | `tests\RecopieDroitsCheck\` | section 4 du banc : contrôle propre, rôle à la main, alerte, recopie ratée, jumeaux |
+
+## Les index des lectures de l'accueil et de la page du dossier — plan-000b8029, lot 8 (18/12/2026)
+
+**Pourquoi.** Le transfert copie chaque table `v2.X` avec sa seule clé primaire : les index de RIG v2 ne suivent pas. Les
+lectures de l'accueil (alertes, « Mes tâches du jour ») et de la page du dossier (bandeau et Kbis, « Informations du
+dossier », pièces, dossier judiciaire) cherchent et joignent par des colonnes de lien (`DMND_ID_DSRCS`, `ACTDP_ID_DPTRC`…) :
+sans index, chacune parcourt sa table entière. La copie de dev (200 lignes par table) ne le montre pas. Sur RIG_DEV entier,
+les requêtes d'origine des alertes prennent 5,9 s avec les index de RIG v2 et 34 s en parcours forcé (17/12/2026), au-delà
+du délai de 25 s de `LectureAlertes.DelaiTotal` : les dernières alertes sortaient « non comptées ».
+
+**Ce qui est posé.** `Serveur\Recopie\IndexDesLectures.cs` : **64 index sur 48 tables `v2.*`**, un par colonne cherchée ou
+jointe hors clé primaire, chacun avec les lectures qui s'en servent et l'index de RIG v2 de même clé (sys.indexes de
+RIG_DEV, lu le 18/12/2026). Une table de moins de 10 000 lignes dans RIG_DEV n'en reçoit pas (REPRESENTANT_PM,
+BRANCHE_ACTIVITE, LOI_1956, TNS…) : la parcourir coûte moins que l'index à chaque écriture de la recopie. Deux écarts à RIG v2,
+voulus : les tâches cherchent l'agent **et** la date de création ensemble, une clé composée (`DMND_ID_UTLST`,
+`DMND_DATE_CREATION`) au lieu des deux index de RIG v2 — par l'agent seul, les 208 009 demandes sans agent de RIG_DEV seraient
+relues une à une ; l'alerte 190 a le filtre de `IDX_CMDWEB_EN_COURS` sur sa seule colonne. Deux index sont filtrés
+(`ACTE_DEPOSE`, `KBIS_XML`) : comme dans RIG v2, une écriture dans ces tables demande `QUOTED_IDENTIFIER` et `ANSI_NULLS` à ON,
+ce que SqlClient pose par défaut. Les fiches reprises ont les leurs par migration : `Base\migrations\REC-012_index-lectures.sql`
+(`rec.DossierRcs.IdEntreprise`, `IDX_DSSRC_ID_RPRTR` de RIG v2) ; numéro de gestion, SIREN, numéro d'inscription et actions
+étaient déjà indexés (REC-012, REC-015).
+
+**Quand.**
+- **À la fin d'un transfert neuf**, après les tables et toutes les reprises : `IndexDesLecturesTransfert` (rang 100), au journal
+  « Reprise « index des lectures » : 64 index posé(s) en … s ». Un transfert repris (REC-005) la rejoue.
+- **Sur une base déjà transférée** : `IndexDesLectures.PoserAsync(connexionV3)`. Les bases de dev le reçoivent par
+  `donnees-dev.ps1` (`PreparationDonneesDev.MettreAJourAsync`), sans `-Refaire`, préférences gardées. Sur une base en service,
+  `CREATE INDEX` (sans `ONLINE`) verrouille sa table le temps de sa construction — 8 à 10 s au plus, sur `DEMANDE`, au volume
+  de RIG_DEV — : à poser hors des heures d'ouverture.
+- **Rejouable** : un index déjà là (même nom, ou mêmes premières colonnes avec le même filtre) n'est pas refait ; un second
+  passage n'écrit rien. Le nom `IX_<table>_<première colonne>` est celui de `GardeAffaires.Index` : la garde des affaires
+  trouve `IX_DEMANDE_DMND_ID_DSRCS` déjà là et ne le double pas. Une table ou une colonne absente est sautée et dite.
+
+**Mesure** (`EcransMainBaseCheck.exe volume`, `tests\EcransMainBaseCheck\VolumeLectures.cs`, 18/12/2026). Base jetable : la
+base V3 de dev restaurée, puis les 79 tables que lisent ces écrans portées à leur nombre de lignes dans RIG_DEV
+(`tests\EcransMainBaseCheck\Jeux\volumes-rig-dev.json`, sys.partitions) par copies de leurs lignes, liens tenus et enfants
+répartis sur toutes les lignes visées (24 demandes par dossier, comme RIG_DEV). Greffe 3801, à froid
+(`DBCC DROPCLEANBUFFERS` avant chaque lecture), SQL Server 2022 du poste (Docker). Construction 14 min 45 s ; pose et mesures,
+3 min 15 s.
+
+| Lecture | Sans les index | Avec |
+|---|---:|---:|
+| Alertes de l'accueil, `LectureAlertes.LireAsync` (ses délais) | **22,3 s** | **2,7 s**, les 26 comptées |
+| la plus longue sans index : 59, 181, 217 (dernière relance) | 6,7 s · 6,3 s · 5,9 s | 0,13 s · 0,18 s · 0,19 s |
+| la plus longue avec : 212 (comptes annuels en anomalie) | 0,6 s | 0,6 s |
+| Pièces du dossier (6 dossiers témoins) | **6,1 à 23,6 s** | **0,14 à 0,38 s** |
+| Bandeau et Kbis | 0,72 à 1,07 s | 0,24 à 0,43 s |
+| Informations du dossier | 0,74 à 0,97 s | 0,22 à 0,28 s |
+| Dossier judiciaire (PC, inscription, instance) | 0,47 à 0,71 s | 0,18 à 0,34 s |
+| Mes tâches du jour (3 agents) | 0,42 à 0,46 s | 0,06 à 0,10 s |
+| Pose des 64 index (et la migration) | — | 42,5 s (0,15 s) ; second passage : 0 index |
+
+Les comptes sont les mêmes avant et après : les index ne changent que la durée. Un premier passage, sur une base où les enfants
+s'entassaient sur les lignes qui en avaient dans la copie de dev, donnait 25,0 s et **9 alertes non comptées** sans les index,
+4,2 s avec ; les pièces, 6,8 à plus de 180 s. Le rapport complet (table par table, lecture par lecture) s'écrit dans `%TEMP%`.
+
+**Ce que la mesure ne prouve pas.** Les lignes sont des copies de la copie de dev : leurs états, codes et dates en gardent les
+proportions, pas celles de RIG_DEV (l'alerte 33 y compte 0, 926 dans RIG_DEV) ; une alerte plus nombreuse dans un greffe lira
+plus de lignes par son index. `GED_RIG` (6,8 millions de lignes, jointe par sa seule clé primaire) n'est pas portée à son
+volume, ni les grandes valeurs que les lectures ne citent pas. Les alertes des greffes d'essai du guichet numérisé (235, 236,
+243, 245) et de 9999 (210) ne sont pas lues pour 3801 : leurs index (`DEMAT_CREFO_PJ`) sont posés, non mesurés. La durée sur le
+serveur de production n'est pas mesurée.
+
+| Fichier | Rôle |
+|---|---|
+| `Serveur\Recopie\IndexDesLectures.cs` | la liste des index, leur pose rejouable, l'étape de fin du transfert |
+| `Base\migrations\REC-012_index-lectures.sql` | l'index de `rec.DossierRcs` par entreprise |
+| `Outils\Repetition\DonneesDev.cs` | les bases de dev en place reçoivent les index (`MettreAJourAsync`) ; le dossier du débiteur de l'inscription témoin (2021B01590) entre dans la copie |
+| `tests\RecopieTransfertCheck\` | index posés à la fin du transfert, second passage sans écriture, base transférée sans eux rattrapée |
+| `tests\EcransMainBaseCheck\VolumeLectures.cs` | la mesure au volume de RIG_DEV : `volume [--garder] [--sans-avant] [--base <nom>]` |
 
