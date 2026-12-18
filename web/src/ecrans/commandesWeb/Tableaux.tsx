@@ -6,8 +6,9 @@
 //   Mise en attente      Reçue le · Référence · Débiteur · Famille · Motif
 //   Validée              Traitée le · Référence · Débiteur · Famille · Validée par (l'automate ou l'agent)
 //   Commandes manuelles  Saisie le · Référence · Client · État
-// Une commande ouverte resserre le tableau en colonne (le détail en escalier s'ouvre à côté) : une seule colonne, le nom, ses
-// précisions et sa raison. Les chiffres, les raisons et l'ordre viennent du pont (Pont/EcranCommandesWeb.cs) : ce composant affiche et
+// Une commande ouverte resserre le tableau en colonne (le détail s'ouvre à côté) : une seule colonne, le nom, sa raison et le jour
+// de réception, comme la liste de la maquette 6 « Commande ouverte » (/draft du 18/12/2026, conv-2786). Les familles se rangent en
+// bas de l'écran, en pastilles rondes ; l'interrupteur et « Lancer » de l'automate, dans le bandeau des tuiles (composant Automate). Les chiffres, les raisons et l'ordre viennent du pont (Pont/EcranCommandesWeb.cs) : ce composant affiche et
 // remonte les gestes « ChoisirFamille », « LancerAutomate » et « Choisir » (« SuivreAutomate », la relecture de la passe en cours, part
 // de l'ecran : EcranCommandesWeb.tsx). Briques et couleurs de la charte des listes
 // (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
@@ -81,16 +82,24 @@ const Raison = (titre: string): Colonne => ({
   texte: (l) => l.raison ?? '',
 })
 
+/** « 24/09/2026 » -> « 24/09 » : le jour et le mois, comme la liste de la maquette ; une autre forme passe telle quelle. */
+const jourMois = (date: string) => /^\d\d\/\d\d\/\d{4}$/.test(date) ? date.slice(0, 5) : date
+
+/** La colonne resserree (maquette 6) : le nom, la raison dessous, le jour a droite dans la teinte de la raison (le trait de la ligne la
+ *  lit dans son point d'etat, rig-listes.css). Les precisions (reference, SIREN) et les marches faites restent dans l'infobulle. */
 const Compacte: Colonne = {
   titre: 'Commande',
   texte: (l) => l.nom,
   cellule: (l) => (
-    <CelluleIdentite nom={l.nom} titre={`${l.nom} · ${l.precisions}`}
-                     objet={<><span className="rig-tcw__cmd-precisions">{l.precisions}</span>{raison(l)}</>}
-                     apres={l.avancement !== null && (
-                       <span className={`rig-tcw__avancement ${l.prete ? 'rig-tcw__avancement--prete' : ''}`}
-                             title="Marches faites : dossier, choix, édition">{l.avancement}</span>
-                     )} />
+    <td title={[l.nom, l.precisions, l.avancement === null ? '' : `marches faites ${l.avancement}`].filter((t) => t !== '').join(' · ')}>
+      <div className="rig-tcw__cmd">
+        <span className="rig-tcw__cmd-textes">
+          <b className="rig-tcw__cmd-nom">{l.nom}</b>
+          {raison(l)}
+        </span>
+        <em className="rig-tcw__cmd-date">{jourMois(l.date)}</em>
+      </div>
+    </td>
   ),
 }
 
@@ -112,32 +121,43 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
 }
 
-/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et a droite l'interrupteur
- *  « Automate » puis « Lancer l'automate » ; <c>enCours</c> : la passe lancee tourne sur le serveur, le bouton le dit et n'en
- *  relance pas une ; <c>allume</c> : le reglage du greffe qui allume l'automate, que l'interrupteur ecrit (geste
- *  « BasculerAutomate », la valeur voulue) -- null sans base : pas d'interrupteur. */
-export function Etiquettes({ etiquettes, enCours, allume = null, geste }:
-  { etiquettes: EtiquetteCw[]; enCours: boolean; allume?: boolean | null; geste: Geste }) {
+/** Les etiquettes de famille, en bas de l'ecran (maquette 6) : une pastille ronde par famille, son nombre au-dessus de son nom ; un clic
+ *  filtre le tableau (« Toutes » : la famille vide). */
+export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
     <div className="rig-tcw__etiquettes">
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
-                 vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))}>
-        {allume !== null && (
-          <button type="button" role="switch" aria-checked={allume}
-                  className={'rig-bascule' + (allume ? ' rig-bascule--actif' : '')}
-                  title={allume ? "Allumé : l'automate valide seul les commandes qui passent. Cliquez pour l'éteindre."
-                    : "Éteint : l'automate ne traite aucune commande. Cliquez pour l'allumer."}
-                  onClick={() => geste('BasculerAutomate', !allume)}>
-            <span className="rig-bascule__temoin"></span>
-            <span>Automate : {allume ? 'allumé' : 'éteint'}</span>
-          </button>
-        )}
-        <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={enCours} aria-busy={enCours}
-                title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
-                  : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
-                onClick={() => geste('LancerAutomate')}>{enCours ? 'Passe en cours…' : "Lancer l'automate"}</button>
-      </VuesListe>
+                 vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))} />
+    </div>
+  )
+}
+
+/** L'automate, au bout du bandeau des tuiles : l'interrupteur « Automate » puis « Lancer » (maquette 6). <c>enCours</c> : la passe
+ *  lancee tourne sur le serveur, le bouton le dit et n'en relance pas une ; <c>allume</c> : le reglage du greffe qui allume
+ *  l'automate, que l'interrupteur ecrit (geste « BasculerAutomate », la valeur voulue) -- null sans base : pas d'interrupteur. Leur nom
+ *  accessible garde l'etat et l'objet (« Automate : allumé », « Lancer l'automate ») que le libelle court ne dit pas. */
+export function Automate({ enCours, allume = null, geste }: { enCours: boolean; allume?: boolean | null; geste: Geste }) {
+  return (
+    <div className="rig-tcw__automate">
+      {allume !== null && (
+        <button type="button" role="switch" aria-checked={allume} aria-label={`Automate : ${allume ? 'allumé' : 'éteint'}`}
+                className={'rig-bascule rig-tcw__interrupteur' + (allume ? ' rig-bascule--actif' : '')}
+                title={allume ? "Allumé : l'automate valide seul les commandes qui passent. Cliquez pour l'éteindre."
+                  : "Éteint : l'automate ne traite aucune commande. Cliquez pour l'allumer."}
+                onClick={() => geste('BasculerAutomate', !allume)}>
+          <span className="rig-bascule__temoin"></span>
+          <span>Automate</span>
+        </button>
+      )}
+      <button type="button" className="rig-tcw__lancer" disabled={enCours} aria-busy={enCours}
+              aria-label={enCours ? 'Passe en cours…' : "Lancer l'automate"}
+              title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
+                : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
+              onClick={() => geste('LancerAutomate')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z" /></svg>
+        {enCours ? 'Passe en cours…' : 'Lancer'}
+      </button>
     </div>
   )
 }
@@ -172,7 +192,8 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
   )
 }
 
-/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison.
+/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, raison et jour, sans titre
+ *  de colonne visible (il reste aux lecteurs d'ecran).
  *  Hors compact, une case ronde par ligne et « Tout cocher » : la barre noire copie ou exporte les commandes cochees (les colonnes
  *  du tableau, sans geste du pont) ; cocher n'ouvre pas la commande (le clic de la case ne remonte pas a la ligne). */
 export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; lignes: LigneCw[]; compact: boolean; geste: Geste }) {
@@ -187,7 +208,7 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
   return (
     <ListeModerne>
       <div className="rig-table-cadre rig-tcw__tableau">
-        <table className="rig-table rig-lm-table" aria-label="Commandes">
+        <table className={`rig-table rig-lm-table${compact ? ' rig-lm-table--sans-titres' : ''}`} aria-label="Commandes">
           {/* La case a sa largeur, comme dans les autres listes (34 px) : la table est en disposition fixe (rig-listes.css), une colonne
               sans largeur se partage la place libre avec « Raison ». fix-ok: mesure sur le bureau cache (lot 7 du plan-d19f5870,
               18/12/2026) -- la case occupait ~300 px avant « Reçue le ». */}

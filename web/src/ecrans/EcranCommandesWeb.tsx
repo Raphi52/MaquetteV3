@@ -23,9 +23,15 @@
 // calculees par le pont, sur la regle meme qui ferme Valider.
 //
 // OUVERTURE EN « FONDU SUR PLACE » : direction choisie au /draft du 19/11/2026
-// (conv-2021). Ouvrir une commande resserre la liste en colonne pendant que sa
-// couleur passe en fondu a celle du panneau gauche de l'accueil, et le detail
-// glisse en meme temps ; la fermeture rejoue le chemin a l'envers (useBascule).
+// (conv-2021). Ouvrir une commande resserre la liste en colonne pendant que le
+// detail glisse a cote ; la fermeture rejoue le chemin a l'envers (useBascule).
+//
+// HABIT « COMMANDE OUVERTE » : variante 6 choisie au /draft du 18/12/2026 (conv-2786, « un truc futuriste dans l'esprit de
+// l'accueil »). La peinture du theme derriere l'ecran (--rig-peinture), des panneaux de VERRE ; en haut, la recherche en pilule ; un
+// BANDEAU de pastilles d'etat (le nombre sur son degrade, qui ROULE quand il change) et l'automate au bout ; la liste a gauche (nom,
+// raison, jour) ; la commande ouverte a droite en grand panneau de verre au bord irise, ses trois marches EN LIGNE sous le titre, les
+// decisions en bas a droite ; les familles en pastilles rondes tout en bas. Rien n'est retire : documents, enveloppe, donnees recues,
+// face-a-face et consignes restent dans le panneau.
 //
 // TUILES QUI CHOISISSENT LE TABLEAU, ETIQUETTES, STATISTIQUES : maquette validee par l'utilisateur le 03/12/2026 (plan « Commandes
 // web : automate de traitement + écrans réussies / ratées / manuelles », lot 2). Les tuiles chiffrees gardent leur forme et
@@ -64,7 +70,7 @@ import { toucheDeRecherche } from '../plan/clavier'
 import { EditionsDossier } from '../plan/Editions'
 import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
 import { FaceAFace, FaceType, type FaceCw, type PropositionCw } from './commandesWeb/FaceAFace'
-import { Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
+import { Automate, Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
 
 export interface OptionCw { valeur: string; libelle: string }
 export interface MessageCw { texte: string; severite: string }
@@ -564,17 +570,30 @@ function ZoneCertificats({ c, geste }: { c: CertificatsCw; geste: Geste }) {
   )
 }
 
-/** Une marche de l'escalier : son voyant (coche quand elle est faite, anneau sinon)
- *  dans la gouttiere ou passe le trait, et son contenu a droite. */
+/** Une marche de l'escalier : son contenu, sous les marches en ligne du haut du panneau, qui portent son voyant. */
 function Marche({ e, children }: { e: EtapeCw; children: ReactNode }) {
   return (
     <div className={`rig-tcw__marche ${e.faite ? 'rig-tcw__marche--faite' : 'rig-tcw__marche--a-faire'}`}>
-      <span className="rig-tcw__voyant" role="img" aria-label={e.faite ? `${e.nom} : fait` : `${e.nom} : à faire`}
-            title={e.manque ?? e.nom}>
-        {e.faite && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-      </span>
       <div className="rig-tcw__marche-corps">{children}</div>
     </div>
+  )
+}
+
+/** Les trois marches EN LIGNE sous le titre de la commande (maquette 6) : un voyant numerote et le nom, relies par un trait. La
+ *  premiere qui reste a faire est EN COURS (anneau qui luit) ; une marche faite prend le vert. Le voyant dit son etat aux lecteurs
+ *  d'ecran et, au survol, ce qui manque. */
+function Marches({ etapes }: { etapes: EtapeCw[] }) {
+  const enCours = etapes.findIndex((e) => !e.faite)
+  return (
+    <ol className="rig-tcw__marches" aria-label="Marches de la commande">
+      {etapes.map((e, i) => (
+        <li key={e.nom} className={['rig-tcw__pas', e.faite && 'rig-tcw__pas--fait', i === enCours && 'rig-tcw__pas--en-cours'].filter(Boolean).join(' ')}>
+          <span className="rig-tcw__voyant" role="img" aria-label={e.faite ? `${e.nom} : fait` : `${e.nom} : à faire`}
+                title={e.manque ?? e.nom}>{i + 1}</span>
+          <b className="rig-tcw__pas-nom">{e.nom}</b>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -592,7 +611,7 @@ function Suivant({ suivante, geste }: { suivante: LigneCw | null; geste: Geste }
             title={suivante === null ? 'Dernière commande de la liste' : `Commande suivante : ${suivante.nom}`}
             onClick={() => { if (suivante) geste('Choisir', suivante.id) }}>
       Suivant
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     </button>
   )
 }
@@ -615,11 +634,13 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
           {p.etat && (
             <span className="rig-tcw__etat"><span className={`rig-tcw__icone rig-tcw__icone--${p.etat.icone}`}></span>{p.etat.libelle}</span>
           )}
+          <span className="rig-tcw__reference">{p.reference}</span>
           <span className="rig-tcw__espace"></span>
           <button className="rig-tcw__fermer rig-tcw__fermer--rond" title="Fermer" aria-label="Fermer" onClick={() => geste('FermerPanneau')}>×</button>
         </div>
         <div className="rig-tcw__titre">{p.nom}</div>
-        <div className="rig-tcw__reference">{p.reference}</div>
+        {/* Les memes conditions que l'escalier du detail : une commande a decider. */}
+        {pied && dossier && choix && edition && !p.traitee && !p.saisie && <Marches etapes={p.etapes} />}
         <div className="rig-tcw__documents">
           <button className="rig-tcw__doc" title="Consulter ou corriger l'adresse d'envoi de cette commande"
                   onClick={() => geste('OuvrirCoordonnees')}>Coordonnées du destinataire</button>
@@ -653,7 +674,8 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
         {/* La raison en tete : ce que l'automate a dit de cette commande a traiter (lot 2 du plan de l'automate). */}
         {p.raison && (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">
-            <b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5" /></svg>
+            <span><b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}</span>
           </div>
         )}
         {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
@@ -789,9 +811,6 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
             </div>
           )}
           <div className="rig-tcw__pied-ligne">
-            {/* Le bout du trait de l'escalier : anneau tant que Valider est ferme. */}
-            <span className={`rig-tcw__voyant rig-tcw__voyant--fin ${pied.blocage === null ? 'rig-tcw__voyant--pret' : ''}`}
-                  aria-hidden="true"></span>
             <div className="rig-tcw__decisions">
               {/* Une saisie au guichet ne se rejette ni ne se met en attente : elle se valide ou s'annule (TraiterCommandeWebService.cs:422-425). */}
               {!p.guichet && (
@@ -863,13 +882,10 @@ function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
 
 // ------------------------------------------------------------ tuiles de statut
 
-/** La teinte de chaque tuile (jetons --rig-chiffre-N de la charte, comme les tuiles de l'accueil). */
-const TeinteTuile: Record<string, number> = { ATraiter: 3, EnAttente: 4, Validee: 2, Manuelles: 1 }
-
 const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-/** Le sujet de chaque tuile, dans son grand rond (dessins de l'accueil pour la corbeille, la coche et l'horloge ; le crayon de la
- *  saisie au guichet pour les commandes manuelles). */
+/** Le sujet de chaque tableau, devant son titre en tete de la liste (dessins de l'accueil pour la corbeille, la coche et l'horloge ; le
+ *  crayon de la saisie au guichet pour les commandes manuelles). */
 const IconeTuile: Record<string, ReactNode> = {
   ATraiter: <svg viewBox="0 0 16 16"><path d="M2.5 9.5h3l1 2h3l1-2h3M3.5 4h9l1 5.5V13h-11V9.5z" {...trait} /></svg>,
   EnAttente: <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" {...trait} /><path d="M8 4.8V8l2.2 1.6" {...trait} /></svg>,
@@ -877,21 +893,49 @@ const IconeTuile: Record<string, ReactNode> = {
   Manuelles: <svg viewBox="0 0 16 16"><path d="M10.5 2.8l2.7 2.7-7.4 7.4H3.1v-2.7z" {...trait} /></svg>,
 }
 
-/** Une tuile chiffree de l'accueil, couchee : un clic montre son tableau. */
-function Tuile({ t, geste }: { t: TuileCw; geste: Geste }) {
+/** Le libelle court d'une pastille, celui de la maquette 6 ; le libelle du pont reste dans l'infobulle. */
+const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
+
+/** Combien de temps un nombre de pastille ROULE quand il change, en ms (rig-accueil.css, --tcw-roulement). */
+export const DureeRoulement = 900
+
+/** Le nombre d'avant quand celui d'une pastille vient de changer, le temps qu'il roule ; null sinon. Il change PENDANT le rendu, comme
+ *  la bascule (useBascule) : l'ancien et le nouveau nombre arrivent dans la meme image. Null (rien encore de lu) : le premier nombre
+ *  arrive sans rouler. */
+function useRoulement(nombre: number | null): number | null {
+  const [vu, poserVu] = useState(nombre)
+  const [avant, poserAvant] = useState<number | null>(null)
+  if (nombre !== vu) {
+    poserVu(nombre)
+    poserAvant(nombre === null ? null : vu)
+  }
+  useEffect(() => {
+    if (avant === null) return
+    const fin = window.setTimeout(() => poserAvant(null), DureeRoulement)
+    return () => window.clearTimeout(fin)
+  }, [avant, nombre])
+  return avant
+}
+
+/** Une pastille du bandeau (maquette 6) : le nombre sur le degrade de son tableau, puis son libelle ; un clic montre son tableau. Quand
+ *  le nombre change, l'ancien monte et sort, le nouveau entre par le bas ; quand une commande PASSE d'un tableau a l'autre (une
+ *  decision, une passe de l'automate : le total des pastilles ne bouge pas), celle qui la gagne luit -- un filtre fait rouler les
+ *  nombres sans rien allumer (<c>deplacement</c> faux). Le detail du pont (« dont 28 par l'automate ») est dans l'infobulle ; le nom accessible dit le libelle
+ *  entier, puis le nombre et le detail. */
+function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; geste: Geste }) {
+  const avant = useRoulement(t.nombre)
   return (
-    <button type="button" aria-pressed={t.actif ? 'true' : 'false'}
-            className={`rig-chiffre rig-chiffre--${TeinteTuile[t.etat] ?? 4} rig-tcw__tuile ${t.actif ? 'rig-chiffre--deplie' : ''}`}
+    <button type="button" aria-pressed={t.actif ? 'true' : 'false'} title={t.detail === '' ? t.libelle : `${t.libelle} : ${t.detail}`}
+            aria-label={`${t.libelle} : ${t.nombre}${t.detail === '' ? '' : ` (${t.detail})`}`}
+            className={['rig-tcw__tuile', `rig-tcw__tuile--${t.etat}`, t.actif && 'rig-tcw__tuile--active',
+                        avant !== null && 'rig-tcw__tuile--roule', deplacement && avant !== null && t.nombre > avant && 'rig-tcw__tuile--hausse']
+                         .filter(Boolean).join(' ')}
             onClick={() => geste('ChoisirOnglet', t.etat)}>
-      <span className="rig-chiffre__anneau" aria-hidden="true">
-        <span className="rig-chiffre__cercle rig-chiffre__cercle--jauge" style={{ '--rig-anneau-cible': t.part } as CSSProperties}></span>
-        <span className="rig-chiffre__rond">{IconeTuile[t.etat]}</span>
-      </span>
-      <span className="rig-chiffre__texte">
-        <span className="rig-chiffre__libelle">{t.libelle}</span>
-        <b className="rig-chiffre__valeur">{t.nombre}</b>
-        <span className="rig-chiffre__detail">{t.detail}</span>
-      </span>
+      <b className="rig-tcw__tuile-nombre">
+        {avant !== null && <span key={`avant-${avant}`} className="rig-tcw__tuile-avant" aria-hidden="true">{avant}</span>}
+        <span key={`nombre-${t.nombre}`} className="rig-tcw__tuile-valeur">{t.nombre}</span>
+      </b>
+      <span className="rig-tcw__tuile-libelle">{LibelleBandeau[t.etat] ?? t.libelle}</span>
     </button>
   )
 }
@@ -939,6 +983,8 @@ export interface ProprietesEcranCommandesWeb {
 export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWeb) {
   const [vue, geste] = useSession(pont)
   const { bascule, sortant } = useBascule(vue?.panneau ?? null)
+  // Le total des pastilles, le temps d'un roulement apres qu'il a change : un filtre ; inchange, les commandes ont change de tableau.
+  const totalAvant = useRoulement(vue ? vue.tuiles.reduce((total, t) => total + t.nombre, 0) : null)
   // Largeur de la liste choisie a la poignee (px), null = celle d'origine (26 %).
   // Reglage d'affichage : il tient tant que l'ecran est ouvert, d'une commande a
   // l'autre, sans passer par la session.
@@ -1004,6 +1050,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     .map((e) => ({ cle: `famille-${e.famille}`, libelle: e.libelle, poser: () => geste('ChoisirFamille', e.famille) }))
 
   const suivante = commandeSuivante(vue.lignes)
+  const tuileActive = vue.tuiles.find((t) => t.actif) ?? null
   // Le rail n'existe qu'a cote d'une commande ouverte : sans elle, la liste EST l'ecran.
   const enRail = listeRepliee && vue.panneau !== null
 
@@ -1067,6 +1114,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
                     infobulle: 'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
                       + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre.",
                   }}>
+        {/* Le raccourci de la barre, dit comme sur la maquette 6 (BarreListe pose deja le curseur dans le champ a Ctrl K). */}
+        <kbd className="rig-lm-touche rig-tcw__touche" aria-hidden="true">Ctrl K</kbd>
         <button type="button" title={vue.resumeCriteres} aria-expanded={vue.rechercheOuverte} onClick={() => geste('Basculer', 'RechercheOuverte')}
                 className={`rig-lm-outil rig-lm-criteres${vue.rechercheOuverte || vue.rechercheAffinee ? ' rig-lm-criteres--ouvert' : ''}`}>
           {Filtrer}
@@ -1077,13 +1126,14 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       {/* D'ou viennent les commandes (lot 20) : sous la barre, qui reste en haut. */}
       <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" />
 
-      {/* Une tuile chiffree par tableau : elle CHOISIT le tableau montre ; la tuile active porte l'anneau d'or. */}
-      <div className="rig-tcw__tuiles" aria-label="Commandes par tableau">
-        {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} geste={geste} />)}
+      {/* Le BANDEAU (maquette 6) : une pastille par tableau, qui CHOISIT le tableau montre ; l'automate au bout. */}
+      <div className="rig-tcw__bandeau">
+        <div className="rig-tcw__tuiles" role="group" aria-label="Commandes par tableau">
+          {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} deplacement={totalAvant === null} geste={geste} />)}
+        </div>
+        <span className="rig-tcw__espace"></span>
+        <Automate enCours={automateEnCours} allume={vue.automateAllume ?? null} geste={geste} />
       </div>
-
-      {/* Les etiquettes de famille filtrent le tableau ; l'interrupteur « Automate » et « Lancer l'automate » a droite. */}
-      <Etiquettes etiquettes={vue.etiquettes} enCours={automateEnCours} allume={vue.automateAllume ?? null} geste={geste} />
 
       {vue.message && (
         <div className={`rig-tcw__message rig-tcw__message--${vue.message.severite}`} role="status">
@@ -1113,9 +1163,18 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
           ) : <>
           {vue.statistiques && vue.panneau === null && <Statistiques s={vue.statistiques} />}
           <div className="rig-tcw__liste-entete">
+            {/* Le titre de la liste (maquette 6) : le tableau montre et son nombre, ceux de sa pastille. */}
+            {tuileActive && (
+              <span className="rig-tcw__liste-titre">{IconeTuile[tuileActive.etat]}{tuileActive.libelle}
+                <b className="rig-tcw__liste-nombre">{tuileActive.nombre}</b></span>
+            )}
             {/* Au-dela du plafond de la lecture, l'ecran le dit : combien sont montrees, sur combien, et que la recherche atteint les autres. */}
             <span className="rig-tcw__espace rig-tcw__discret" role={vue.plafond ? 'note' : undefined}>{vue.plafond}</span>
-            <button className="rig-bouton rig-tcw__bouton rig-tcw__nouvelle" onClick={() => geste('NouvelleCommande')}>+&nbsp;&nbsp;Nouvelle commande saisie au guichet</button>
+            {/* A cote d'une commande ouverte, la colonne est etroite : le « + » seul, son libelle dans l'infobulle. */}
+            <button className="rig-bouton rig-tcw__bouton rig-tcw__nouvelle" title="Nouvelle commande saisie au guichet"
+                    aria-label="Nouvelle commande saisie au guichet" onClick={() => geste('NouvelleCommande')}>
+              +<span className="rig-tcw__nouvelle-libelle">&nbsp;&nbsp;Nouvelle commande saisie au guichet</span>
+            </button>
             {vue.panneau && (
               <button type="button" className="rig-arbre__replier" title="Replier la liste des commandes"
                       aria-label="Replier la liste des commandes" onClick={() => poserListeRepliee(true)}>
@@ -1147,6 +1206,9 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
         {vue.panneau ? <Panneau key={vue.panneau.id} p={vue.panneau} suivante={suivante} geste={geste} />
           : sortant && <Panneau key={sortant.id} p={sortant} suivante={suivante} geste={geste} sortant />}
       </div>
+
+      {/* Les familles, en pastilles rondes tout en bas (maquette 6) : elles filtrent le tableau. */}
+      <Etiquettes etiquettes={vue.etiquettes} geste={geste} />
 
       {vue.coordonnees && <Coordonnees d={vue.coordonnees} geste={geste} />}
     </div>

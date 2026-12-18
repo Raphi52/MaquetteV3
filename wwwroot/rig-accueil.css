@@ -3573,10 +3573,49 @@
    ============================================================ */
 .rig-tcw {
   flex: 1 1 auto; min-height: 0;
-  display: flex; flex-direction: column; gap: var(--rig-esp-2);
-  padding: var(--rig-esp-2);
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px;
   font-size: var(--rig-fs-dense);
   color: var(--rig-texte);
+  /* HABIT « COMMANDE OUVERTE » (maquette 6, /draft du 18/12/2026) : ses teintes, toutes tirees des jetons du theme -- violet (accent),
+     rose (surveiller), orange et rouge (paliers), vert (trouver), lilas (accent pali) ; le halo, la lueur des pastilles et du verre. */
+  --tcw-vi: color-mix(in srgb, var(--rig-accent) 80%, var(--rig-verbe-configurer));
+  --tcw-ro: var(--rig-verbe-surveiller);
+  --tcw-o: var(--rig-palier-moyen);
+  --tcw-r: var(--rig-palier-haut);
+  --tcw-v: var(--rig-verbe-trouver);
+  --tcw-li: color-mix(in srgb, var(--rig-accent) 60%, var(--rig-surface));
+  --tcw-halo: color-mix(in srgb, var(--tcw-li) 60%, transparent);
+  /* Le VERRE : la surface du theme a 70 %, floutee ; son filet clair, son ombre et son halo. */
+  --tcw-verre: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  --tcw-verre-filet: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent);
+  --tcw-verre-ombre: var(--tcw-verre-filet), 0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--tcw-halo);
+  /* Les textes ecrits dans une teinte (dates, alerte) : melees au texte du theme, elles se lisent sur le verre clair comme sombre. */
+  /* L'encre posee SUR un degrade (nombre des pastilles, « Lancer », famille choisie) : la surface du theme -- blanche le jour, sombre la
+     nuit, quand l'accent et les paliers palissent pour se lire sur le verre sombre (capture du theme Abysses : blanc sur pastel). */
+  --tcw-sur-degrade: var(--rig-surface);
+  --tcw-encre-r: color-mix(in srgb, var(--tcw-r) 75%, var(--rig-texte));
+  --tcw-encre-o: color-mix(in srgb, var(--tcw-o) 40%, var(--rig-texte));
+  position: relative; isolation: isolate; overflow: hidden;
+  container: tcw / inline-size;
+  background: var(--rig-fond);
+}
+/* La PEINTURE du theme derriere l'ecran, comme derriere l'accueil (wwwroot/fonds/, --rig-peinture des tableaux vivants ; aucune pour
+   un fond calcule). Elle reste FIXE, contrairement a la maquette ou elle derivait : sous le verre, chaque image de la derive refaisait
+   le flou de tous les panneaux (captures du bureau cache incompletes, une sur deux), et le mouvement de l'ecran est deja le bord irise
+   du panneau -- une idee de mouvement a la fois (decision « listes futuristes » du 17/12/2026). */
+.rig-tcw::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: var(--rig-peinture) 50% 50% / cover no-repeat;
+}
+/* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
+.rig-tcw::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(118deg, color-mix(in srgb, var(--rig-surface) 22%, transparent), transparent 38%),
+    repeating-linear-gradient(0deg, transparent 0 27px, color-mix(in srgb, var(--rig-surface) 7%, transparent) 27px 28px),
+    repeating-linear-gradient(90deg, transparent 0 27px, color-mix(in srgb, var(--rig-surface) 5%, transparent) 27px 28px),
+    radial-gradient(120% 70% at 50% 115%, color-mix(in srgb, var(--rig-texte) 28%, transparent), transparent 60%);
 }
 .rig-tcw .rig-saisie-champ__saisie { padding: 5px var(--rig-esp-2); font-size: var(--rig-fs-dense); }
 /* La bascule commune prend toute la largeur (pensee pour les panneaux) ; ici
@@ -3605,18 +3644,73 @@
    ete retire le 19/11/2026 (conv-2010) : les tuiles donnent deja ces chiffres. --- */
 .rig-tcw > .rig-lm-tete { margin: 0; }
 
-/* Les tuiles : la tuile chiffree de l'accueil (teintes par theme, anneau qui
-   se remplit de la part de l'etat), COUCHEE — anneau a gauche, libelle,
-   nombre et groupes a droite — pour laisser la hauteur a la liste. La tuile
-   active porte l'anneau d'or (.rig-chiffre--deplie) ; 2 px d'air pour qu'il
-   ne soit pas rogne. */
-.rig-tcw__tuiles {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--rig-esp-3); padding: 2px;
+/* La recherche, en pilule de verre (maquette 6), « Ctrl K » au bout. */
+.rig-tcw > .rig-lm-tete {
+  border-radius: 999px; background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre);
+  backdrop-filter: blur(12px) saturate(1.35);
 }
-.rig-tcw__tuile { flex-direction: row; align-items: center; gap: 14px; padding: 12px 16px; }
-.rig-tcw__tuile .rig-chiffre__libelle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rig-tcw__tuile .rig-chiffre__valeur { font-size: 32px; }
+/* Specificite : .rig-lm-tete en tete passe devant .rig-lm-touche (rig-listes.css, charge apres, en chasse fixe). */
+.rig-lm-tete .rig-tcw__touche { flex: none; margin: 0; padding: 4px 11px; border-radius: 999px; font: 12px var(--rig-font); color: var(--rig-texte-3);
+  background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+
+/* Le BANDEAU (maquette 6) : une pilule de verre, les quatre pastilles d'etat a gauche, l'automate au bout. Une pastille : le nombre
+   sur le degrade de son tableau, puis son libelle ; l'active porte le filet de l'accent. Le nombre qui change ROULE (l'ancien monte et
+   sort, le nouveau entre par le bas) et la pastille qui gagne une commande luit (EcranCommandesWeb.tsx, DureeRoulement). */
+.rig-tcw__bandeau {
+  flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  min-height: 44px; padding: 6px 8px; border-radius: 999px;
+  background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
+}
+.rig-tcw__tuiles { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rig-tcw__tuile {
+  --tcw-pastille: linear-gradient(120deg, var(--tcw-vi), var(--tcw-li));
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 12px var(--rig-font); color: var(--rig-texte); white-space: nowrap;
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 90%, transparent);
+  transition: box-shadow .3s;
+}
+.rig-tcw__tuile:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 45%, transparent); }
+.rig-tcw__tuile:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
+.rig-tcw__tuile--ATraiter { --tcw-pastille: linear-gradient(120deg, var(--tcw-r), var(--tcw-o)); }
+.rig-tcw__tuile--EnAttente { --tcw-pastille: linear-gradient(120deg, color-mix(in srgb, var(--rig-texte-3) 85%, var(--tcw-vi)), color-mix(in srgb, var(--rig-texte-3) 55%, var(--tcw-li))); }
+.rig-tcw__tuile--Validee { --tcw-pastille: linear-gradient(120deg, var(--tcw-v), color-mix(in srgb, var(--tcw-v) 70%, var(--rig-palier-vide))); }
+.rig-tcw__tuile--Manuelles { --tcw-pastille: linear-gradient(120deg, var(--tcw-vi), var(--tcw-li)); }
+.rig-tcw__tuile--active { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-tcw__tuile-nombre {
+  display: inline-grid; place-items: center; overflow: hidden; min-width: 28px; height: 22px; padding: 0 7px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; color: var(--tcw-sur-degrade); background: var(--tcw-pastille);
+}
+.rig-tcw__tuile-nombre > span { grid-area: 1 / 1; }
+.rig-tcw__tuile-libelle { line-height: 1; }
+.rig-tcw__tuile--roule .rig-tcw__tuile-avant { animation: rig-tcw-sortir-haut .45s cubic-bezier(.5, 0, .3, 1) forwards; }
+.rig-tcw__tuile--roule .rig-tcw__tuile-valeur { animation: rig-tcw-entrer-bas .45s cubic-bezier(.5, 0, .3, 1) backwards; }
+@keyframes rig-tcw-sortir-haut { to { transform: translateY(-130%); } }
+@keyframes rig-tcw-entrer-bas { from { transform: translateY(130%); } }
+.rig-tcw__tuile--hausse { animation: rig-tcw-luire .9s ease-in-out; }
+@keyframes rig-tcw-luire { 30%, 70% { box-shadow: inset 0 0 0 1.5px var(--rig-accent), 0 0 20px -2px var(--tcw-halo); } }
+
+/* L'automate au bout du bandeau : l'interrupteur dans une pilule, puis « Lancer » sur le degrade violet, rose, orange. */
+.rig-tcw__automate { display: flex; align-items: center; gap: 8px; }
+.rig-tcw .rig-tcw__interrupteur {
+  padding: 5px 12px; border: 0; border-radius: 999px; font-size: 12px; white-space: nowrap;
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 90%, transparent);
+}
+/* Son temoin, celui de la maquette : plus petit, allume dans le vert du theme. */
+.rig-tcw__interrupteur .rig-bascule__temoin { --piste-l: 30px; --piste-h: 17px; --palet: 13px; }
+.rig-tcw__interrupteur .rig-bascule__temoin::before { background: linear-gradient(90deg, var(--tcw-v), color-mix(in srgb, var(--tcw-v) 60%, var(--rig-surface))); }
+.rig-tcw__lancer {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 600 12px var(--rig-font); color: var(--tcw-sur-degrade); white-space: nowrap;
+  background: linear-gradient(120deg, var(--tcw-vi), var(--tcw-ro) 55%, var(--tcw-o));
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--tcw-ro) 70%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--rig-surface) 45%, transparent);
+}
+.rig-tcw__lancer:hover:not(:disabled) { filter: brightness(1.06); }
+.rig-tcw__lancer:disabled { cursor: default; opacity: .7; }
+.rig-tcw__lancer:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
+.rig-tcw__lancer svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* --- Carte de recherche : criteres a gauche, date de travail a droite --- */
 .rig-tcw__recherche {
@@ -3681,16 +3775,16 @@
 /* LISTE REPLIEE (demande du 17/12/2026) : la colonne se resserre en un rail de 40 px, menee par --tcw-rail (0 = la liste, 1 = le rail). */
 @property --tcw-rail { syntax: "<number>"; inherits: false; initial-value: 0; }
 .rig-tcw__scene {
-  --tcw-encre-entete: var(--rig-texte);
   --tcw-panneau-min: 420px;
-  --tcw-colonne: calc((1 - var(--tcw-rail)) * clamp(210px, var(--tcw-liste, 26%), calc(100% - var(--tcw-panneau-min) - var(--rig-esp-2)))
+  /* 35 % : la liste de la maquette 6 a cote de la commande ouverte. */
+  --tcw-colonne: calc((1 - var(--tcw-rail)) * clamp(210px, var(--tcw-liste, 35%), calc(100% - var(--tcw-panneau-min) - 10px))
     + var(--tcw-rail) * 40px);
   transition: --tcw-rail .22s cubic-bezier(.4, 0, .2, 1);
   flex: 1 1 auto; min-height: 0; display: grid;
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns:
     calc(100% - var(--tcw-ouverture) * (100% - var(--tcw-colonne)))
-    calc(var(--tcw-ouverture) * var(--rig-esp-2))
+    calc(var(--tcw-ouverture) * 10px)
     minmax(0, 1fr);
 }
 .rig-tcw__scene--ouverte { --tcw-ouverture: 1; }
@@ -3719,84 +3813,37 @@
 .rig-tcw__poignee:hover::after,
 .rig-tcw__poignee:focus-visible::after,
 .rig-tcw__poignee:active::after { opacity: 1; }
-.rig-tcw__scene--ouverte .rig-tcw__nouvelle { white-space: normal; text-align: left; }
+.rig-tcw__scene--ouverte .rig-tcw__nouvelle-libelle { display: none; }
 
-/* La bascule, transition par transition. Le texte et les aplats de la liste
-   changent de couleur d'un coup, a 45 % : la ou le fond franchit le gris moyen.
-   Fondus avec lui, ils passaient par un gris sur gris illisible (planche du
-   /draft en theme clair). Ce qui se replie le fait sur les premiers 45 % de
-   l'ouverture et se deplie sur les derniers 45 % de la fermeture, puis devient
-   invisible ou visible d'un coup (visibility). */
-.rig-tcw__scene--bascule {
-  --tcw-mi: calc(var(--tcw-duree) * .45);
-  --tcw-net: calc(var(--tcw-duree) * .05);
-  --tcw-couleurs: color var(--tcw-net) linear var(--tcw-mi), background-color var(--tcw-net) linear var(--tcw-mi),
-    border-color var(--tcw-net) linear var(--tcw-mi), box-shadow var(--tcw-net) linear var(--tcw-mi),
-    fill var(--tcw-net) linear var(--tcw-mi), stroke var(--tcw-net) linear var(--tcw-mi);
-  --tcw-courbe: cubic-bezier(.4, 0, .2, 1);
-  --tcw-repli: var(--tcw-mi) var(--tcw-courbe) calc(var(--tcw-duree) * .55);
-  --tcw-fin-repli: 0s linear 0s;
-}
-.rig-tcw__scene--bascule.rig-tcw__scene--ouverte {
-  --tcw-courbe: cubic-bezier(.2, .8, .3, 1);
-  --tcw-repli: var(--tcw-mi) var(--tcw-courbe) 0s;
-  --tcw-fin-repli: 0s linear var(--tcw-mi);
-}
-.rig-tcw__scene--bascule .rig-tcw__liste {
-  transition: --tcw-voile var(--tcw-duree) ease-in-out, border-color var(--tcw-duree) ease-in-out,
-    border-radius var(--tcw-duree) ease-in-out, box-shadow var(--tcw-duree) ease-in-out;
-}
-.rig-tcw__scene--bascule .rig-tcw__liste * { transition: var(--tcw-couleurs); }
 
-/* Le degrade du panneau gauche est TOUJOURS sous la liste, couvert d'un voile de
-   la couleur de la carte : plein ici (la carte de toujours), transparent une
-   commande ouverte. C'est ce voile qui fond pendant la bascule : un degrade ne
-   se fond pas en une couleur unie. */
-@property --tcw-voile { syntax: "<color>"; inherits: false; initial-value: transparent; }
+/* La liste, un panneau de VERRE (maquette 6), fermee comme ouverte : elle ne prend plus l'habit sombre du menu de gauche (le fondu de
+   couleur du 19/11/2026 part avec lui), elle se resserre seulement en colonne. */
 .rig-tcw__liste {
   grid-column: 1; grid-row: 1;
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  --tcw-voile: var(--rig-surface);
-  background: linear-gradient(var(--tcw-voile), var(--tcw-voile)), var(--rig-rail);
-  border: 1px solid var(--rig-bord); border-radius: var(--rig-radius);
+  background: var(--tcw-verre); border-radius: 18px; box-shadow: var(--tcw-verre-ombre);
+  backdrop-filter: blur(12px) saturate(1.35);
 }
-/* Commande ouverte : la liste devient la colonne de GAUCHE et prend l'habit du
-   menu de gauche de l'accueil, theme par theme (19/11/2026, Raphael Vilain :
-   « le panel de gauche de la meme couleur que le menu de gauche de l'accueil
-   en fonction des themes »). Memes jetons --rig-rail-* que .rig-menu, et ses
-   jetons de texte, de voile et de bord REDEFINIS de la meme facon : tout ce qui
-   est dessous lit les memes noms sans changer. Les teintes ecrites en texte se
-   melangent a --rig-rail-melange, comme les groupes du menu : sans cela,
-   l'orange brule du Noir et orange ne fait que 3:1 sur son panneau noir et
-   l'alerte du Clair 1,8:1 sur son gris fonce (tests/CharteCheck). Le fond :
-   le voile s'efface et laisse voir --rig-rail, deja peint dessous. */
-.rig-tcw__scene--ouverte .rig-tcw__liste {
-  --tcw-voile: transparent;
-  border-color: var(--rig-rail-bord);
-  border-radius: var(--rig-rail-rayon);
-  box-shadow: var(--rig-rail-ombre);
-  --rig-texte: var(--rig-rail-texte);
-  --rig-texte-2: var(--rig-rail-texte-2);
-  --rig-texte-3: var(--rig-rail-texte-3);
-  --rig-fond-2: var(--rig-rail-voile);
-  --rig-bord: var(--rig-rail-trait);
-  --rig-bord-faible: var(--rig-rail-trait-faible);
-  --rig-survol-ligne: var(--rig-rail-voile);
-  --rig-focus: color-mix(in srgb, var(--rig-or) 70%, var(--rig-rail-melange));
-  color: var(--rig-texte);
-}
-/* « 3/3 » (prete) en 11 px : 45 % de teinte, le seuil ou le vert tient 4,5:1 sur
-   le gris fonce du Clair. */
-.rig-tcw__scene--ouverte .rig-tcw__liste .rig-tcw__avancement--prete { color: color-mix(in srgb, var(--rig-palier-vide) 45%, var(--rig-rail-melange)); }
-/* En-tete du tableau : « Nouvelle commande » en lien, a droite ; a gauche, une
-   commande ouverte (le tableau resserre en colonne). */
+/* En-tete de la liste : son titre (l'icone et le nombre du tableau montre), « Nouvelle commande » en lien a droite ; une commande
+   ouverte, le « + » seul et le repli de la liste dans le coin. */
 .rig-tcw__liste-entete {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--rig-esp-2) var(--rig-esp-3);
-  padding: var(--rig-esp-3) var(--rig-esp-4) 10px; border-bottom: 1px solid var(--rig-bord-faible);
+  padding: 12px 14px 8px;
 }
-/* Commande ouverte : « Nouvelle commande » a gauche, qui passe a la ligne au besoin, et le repli de la liste dans le coin. */
-.rig-tcw__scene--ouverte .rig-tcw__liste-entete { flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; }
+/* Commande ouverte, la colonne est etroite : le plafond de la lecture se tait (il reste dit la liste fermee), le titre pousse le reste
+   a droite. */
+.rig-tcw__scene--ouverte .rig-tcw__liste-entete { flex-wrap: nowrap; }
 .rig-tcw__scene--ouverte .rig-tcw__liste-entete > .rig-tcw__espace { display: none; }
+.rig-tcw__liste-titre { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; color: var(--rig-accent); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.rig-tcw__liste-titre svg { width: 17px; height: 17px; flex: none; }
+.rig-tcw__liste-nombre {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 9%, transparent);
+}
+.rig-tcw__scene--ouverte .rig-tcw__nouvelle {
+  width: 24px; height: 24px; padding: 0; border-radius: 50%; justify-content: center; font-size: 15px; line-height: 1;
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+}
 .rig-tcw__enveloppe svg {
   width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
@@ -3813,25 +3860,48 @@
 .rig-tcw__nouvelle:hover { background: transparent; text-decoration: underline; }
 .rig-tcw__vide { color: var(--rig-texte-3); padding: var(--rig-esp-2) var(--rig-esp-4); }
 
-/* Les precisions d'une commande (reference, date, SIREN) sous son nom, dans le tableau resserre. */
-.rig-tcw__cmd-precisions {
-  display: block;
-  font: 11px var(--rig-font-mono); color: var(--rig-texte-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-/* Les marches faites de l'escalier (« 2/3 ») apres le nom : texte secondaire
-   tant qu'il en manque, vert quand la commande est prete a valider. */
-.rig-tcw__avancement {
-  flex: 0 0 auto; margin-left: auto; white-space: nowrap;
-  font: 600 11px var(--rig-font-mono); color: var(--rig-texte-2);
-}
-.rig-tcw__avancement--prete { color: var(--rig-palier-vide); }
+/* Une ligne de la liste resserree (maquette 6) : le nom en gras, la raison dessous en petit, le jour a droite dans la teinte de la
+   raison -- orange laissee par l'automate, rouge rejetee, neutre en attente ou adressee ailleurs (le trait de la ligne la lit dans le
+   meme point d'etat, rig-listes.css). */
+.rig-tcw__cmd { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rig-tcw__cmd-textes { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.rig-tcw__cmd-nom { font-size: 14px; font-weight: 600; color: var(--rig-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig-tcw__cmd .rig-lm-etat { font-size: 12px; color: var(--rig-texte-3); white-space: nowrap; }
+.rig-tcw__cmd .rig-lm-etat > i { display: none; }
+.rig-tcw__cmd-date { flex: none; font-style: normal; font-weight: 700; font-size: 12.5px; white-space: nowrap; color: var(--tcw-encre-o); }
+.rig-tcw__cmd:has(.rig-lm-t-rouge) > .rig-tcw__cmd-date { color: var(--tcw-encre-r); }
+.rig-tcw__cmd:has(.rig-lm-t-gris, .rig-lm-t-ardoise, .rig-lm-t-violet) > .rig-tcw__cmd-date { color: var(--rig-texte-3); }
 
 /* --- Tableaux, etiquettes et statistiques (maquette validee le 03/12/2026, plan « Commandes web : automate de
    traitement + écrans réussies / ratées / manuelles », lot 2 ; web/src/ecrans/commandesWeb/Tableaux.tsx). Les
    briques sont celles des listes modernes (rig-listes.css : puces, cartes chiffrees, pastilles, points d'etat,
    mini-barres, .rig-table) ; ici, leur place dans l'ecran. Couleurs par jetons seulement. --- */
-.rig-tcw__etiquettes { flex: none; }
+/* Les familles, tout en bas (maquette 6) : un dock de verre, une pastille ronde par famille, son nombre au-dessus de son nom ; la
+   famille choisie sur le degrade violet, rose. */
+.rig-tcw__etiquettes {
+  flex: none; padding: 8px 12px 7px; border-radius: 26px;
+  background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
+}
 .rig-tcw__etiquettes .rig-lm-barre { padding: 0; border-bottom: 0; }
+.rig-tcw__etiquettes .rig-lm-vues { display: flex; justify-content: space-around; align-items: flex-start; gap: 6px; flex-wrap: nowrap; width: 100%; }
+/* Specificite : .rig-tcw en tete passe devant les puces de rig-listes.css (chargees apres), dont l'active et le survol posent un aplat
+   sombre et un texte clair, illisible ici. Le survol cerne la pastille ronde de l'accent. */
+.rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue, .rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:not(:disabled):hover {
+  flex: 1 1 0; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0;
+  border: 0; background: transparent; box-shadow: none; text-align: center; font-size: 11px; line-height: 1.2; color: var(--rig-texte);
+}
+.rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:not(.rig-lm-vue--active):hover .rig-lm-vue__compte { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue .rig-lm-vue__nom { white-space: normal; overflow-wrap: anywhere; }
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue .rig-lm-vue__compte {
+  order: -1; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 0;
+  border-radius: 50%; font-size: 11.5px; font-weight: 700; color: var(--rig-accent);
+  background: color-mix(in srgb, var(--rig-surface) 85%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tcw-vi) 35%, transparent);
+}
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__compte {
+  color: var(--tcw-sur-degrade); background: linear-gradient(130deg, var(--tcw-vi), var(--tcw-ro)); box-shadow: 0 0 16px -2px var(--tcw-halo);
+}
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; border-radius: 10px; }
 .rig-tcw__statistiques { flex: none; padding-top: var(--rig-esp-3); border-bottom: 1px solid var(--rig-bord-faible); }
 .rig-tcw__raisons { display: grid; gap: 4px; padding: 0 14px 12px; }
 /* rig-listes.css (charge apres) aligne la mini-barre a droite : la raison se lit a gauche, barre d'abord. */
@@ -3841,7 +3911,7 @@
 .rig-tcw__raison-texte { min-width: 0; color: var(--rig-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Le cadre exterieur contient deja les statistiques et l'action de saisie. Seule la grille defile. */
 .rig-tcw__liste > .rig-lm { margin: 0; background: transparent; box-shadow: none; }
-.rig-tcw__liste .rig-tcw__tableau { min-height: 0; }
+.rig-tcw__liste .rig-tcw__tableau { min-height: 0; --rig-lm-fond: color-mix(in srgb, var(--rig-surface) 80%, transparent); }
 .rig-tcw__tableau .rig-lm-etat { max-width: 100%; }
 .rig-tcw__tableau .rig-lm-etat > span { overflow: hidden; text-overflow: ellipsis; }
 /* La ligne de la commande ouverte, amenee dans la vue (Tableaux.tsx), s'arrete sous l'en-tete colle. */
@@ -3851,15 +3921,16 @@
 .rig-tcw__tableau th.rig-tcw__col-ref { width: 140px; }
 .rig-tcw__tableau th.rig-tcw__col-nom { width: 26%; }
 .rig-tcw__tableau th.rig-tcw__col-famille { width: 230px; }
-/* La colonne resserree garde les textes et le fond du menu. Les cartes utilisent son voile
-   et l'en-tete conserve l'encre du theme, y compris quand le menu est sombre sur une page claire. */
-.rig-tcw__scene--ouverte .rig-tcw__tableau { --rig-fond: transparent; }
-.rig-tcw__scene--ouverte .rig-tcw__tableau thead { --rig-texte: var(--tcw-encre-entete); }
-/* Sur ce fond transparent, l'ombre du socle ne masque pas les lignes au-dessus de l'en-tete. */
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table thead th { top: 0; }
-.rig-tcw__scene--ouverte .rig-tcw__tableau tbody { --rig-surface: var(--rig-rail-voile); }
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-lm-identite { padding: 6px 0; }
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-lm-etat { font-size: 11.5px; white-space: normal; overflow-wrap: anywhere; }
+/* La liste resserree sur le verre (maquette 6) : sans fond ni filet entre les lignes, la ligne ouverte en carte claire arrondie. */
+.rig-tcw__scene--ouverte .rig-tcw__tableau { --rig-fond: transparent; --rig-lm-fond: transparent; }
+/* Specificite : .rig-tcw en tete passe devant rig-listes.css, charge apres (trait court, grandi au survol). */
+.rig-tcw .rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody td:first-child { height: 44px; padding: 3px 10px 3px 16px; border-bottom: 0; }
+.rig-tcw .rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr td:first-child::before {
+  top: 6px; bottom: 6px; height: auto; width: 3.5px; margin-top: 0; transform: none; box-shadow: none;
+}
+.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr[aria-current="true"] { background: color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent)); }
+.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr[aria-current="true"] > td { border-radius: 10px; }
+.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr:hover:not([aria-current="true"]) { background: color-mix(in srgb, var(--rig-surface) 45%, transparent); }
 /* La raison de l'automate en tete du detail d'une commande a traiter. */
 .rig-tcw__raison-tete { font-weight: 600; }
 /* Apres la cause en tete du detail, la consigne de l'escalier, en graisse normale. */
@@ -3885,10 +3956,17 @@
   grid-column: 3; grid-row: 1;
   min-width: 0; min-height: 0;
   display: flex; flex-direction: column; overflow: hidden;
-  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: var(--rig-radius);
-  box-shadow: var(--rig-ombre-saisie);
-  animation: rig-tcw-glisser .2s cubic-bezier(.2, .8, .3, 1);
+  /* Le grand panneau de VERRE de la maquette 6, son bord IRISE qui tourne lentement (violet, rose, orange, vert), vu aussi a travers
+     le verre. Degrade a l'horizontale et non incline (110 deg dans la maquette) : repete pour tourner, un degrade incline se raccorde
+     mal d'une copie a l'autre, et la couture passait en trait vertical net dans le panneau (capture en fenetre etroite). */
+  border: 1.5px solid transparent; border-radius: 18px;
+  background: linear-gradient(var(--tcw-verre), var(--tcw-verre)) padding-box,
+    linear-gradient(90deg, var(--tcw-vi), var(--tcw-ro), var(--tcw-o), var(--tcw-v), var(--tcw-vi)) 0 0 / 300% 100% border-box;
+  box-shadow: var(--tcw-verre-ombre);
+  backdrop-filter: blur(12px) saturate(1.35);
+  animation: rig-tcw-glisser .2s cubic-bezier(.2, .8, .3, 1), rig-tcw-irise 7s linear infinite;
 }
+@keyframes rig-tcw-irise { to { background-position: 0 0, 300% 0; } }
 @keyframes rig-tcw-glisser { from { opacity: 0; transform: translateX(32px); } }
 /* Bascule (fondu sur place) : a l'ouverture, le detail part un peu apres la
    liste (15 % de la bascule) et finit avec elle ; d'une commande a l'autre, il
@@ -3897,9 +3975,9 @@
    au lieu de le faire passer a la ligne a chaque image. A la fermeture, l'ecran
    le garde, INERTE, le temps qu'il ressorte par ou il est entre. */
 .rig-tcw__scene--bascule .rig-tcw__panneau {
-  animation-duration: calc(var(--tcw-duree) * .85);
-  animation-delay: calc(var(--tcw-duree) * .15);
-  animation-fill-mode: backwards;
+  animation-duration: calc(var(--tcw-duree) * .85), 7s;
+  animation-delay: calc(var(--tcw-duree) * .15), 0s;
+  animation-fill-mode: backwards, none;
 }
 .rig-tcw__scene--bascule .rig-tcw__panneau > * { min-width: var(--tcw-panneau-min); }
 .rig-tcw__scene--bascule .rig-tcw__panneau[inert] {
@@ -3907,23 +3985,23 @@
 }
 @keyframes rig-tcw-sortir { to { opacity: 0; transform: translateX(32px); } }
 .rig-tcw__panneau-haut {
-  display: flex; flex-direction: column; gap: 6px;
-  padding: var(--rig-esp-3) var(--rig-esp-4) var(--rig-esp-3);
-  border-bottom: 1px solid var(--rig-bord-faible);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 16px 4px;
 }
-.rig-tcw__panneau-tete { display: flex; align-items: center; gap: var(--rig-esp-2); }
+.rig-tcw__panneau-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* La famille en pastille pointee (maquette 6), dans la teinte de son rang. */
 .rig-tcw__type {
-  padding: 0 10px; border-radius: 999px; font: 600 11px/20px var(--rig-font);
-  border: 1px solid var(--tcw-teinte); color: color-mix(in srgb, var(--tcw-teinte) 72%, var(--rig-texte));
-  background: color-mix(in srgb, var(--tcw-teinte) 10%, transparent);
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font: 11.5px var(--rig-font); white-space: nowrap;
+  color: color-mix(in srgb, var(--tcw-teinte) 60%, var(--rig-texte)); background: color-mix(in srgb, var(--tcw-teinte) 12%, transparent);
 }
+.rig-tcw__type::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .rig-tcw__etat { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--rig-texte-2); }
 .rig-tcw__fermer--rond {
   width: 26px; height: 26px; padding: 0; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; background: var(--rig-fond-2);
 }
-.rig-tcw__titre { font: 600 24px/1.15 var(--rig-font); letter-spacing: -.01em; color: var(--rig-texte); }
-.rig-tcw__reference { font: 11px var(--rig-font-mono); color: var(--rig-texte-3); }
+.rig-tcw__titre { font: 700 22px/1.1 var(--rig-font); letter-spacing: -.01em; color: var(--rig-texte); }
+.rig-tcw__reference { font: 11.5px var(--rig-font-mono); color: var(--rig-texte-3); }
 .rig-tcw__documents { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .rig-tcw__doc {
   border: 1px solid var(--rig-bord); border-radius: 999px; background: transparent; cursor: pointer;
@@ -3950,8 +4028,8 @@
 
 .rig-tcw__detail {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
-  display: flex; flex-direction: column; gap: var(--rig-esp-2);
-  padding: var(--rig-esp-3) var(--rig-esp-4);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 4px 16px 12px;
 }
 /* Les zones sont des CARTES posees sur le panneau : filet, sans aplat. */
 .rig-tcw__zone {
@@ -4134,66 +4212,62 @@
 .rig-tcw__actions-saisie { display: flex; justify-content: flex-end; gap: var(--rig-esp-2); }
 .rig-tcw__table { margin-top: var(--rig-esp-1); }
 
-/* --- Escalier (conv-1993) : les marches du detail. Gouttiere a gauche (voyant,
-   puis le trait qui descend jusqu'a la marche suivante), contenu a droite. Voyant
-   d'une marche faite : rond vert coche, trait vert ; a faire : anneau d'alerte,
-   et sa zone bordee d'alerte. Le trait de la derniere marche rejoint le voyant
-   du pied, au bout duquel est Valider. --- */
-.rig-tcw__escalier { display: flex; flex-direction: column; }
-.rig-tcw__marche { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: var(--rig-esp-3); }
-.rig-tcw__marche::before {
-  content: ""; grid-area: 1 / 1; justify-self: center; width: 2px;
-  margin-top: 32px; border-radius: 2px; background: var(--rig-bord);
+/* --- Escalier (conv-1993), EN LIGNE depuis la maquette 6 : sous le titre, les trois marches -- voyant numerote, nom, trait qui
+   s'etire jusqu'a la suivante. La premiere qui reste a faire est EN COURS (anneau orange qui luit) ; une marche faite
+   prend le vert. Leur contenu descend ensuite dans le detail, une zone par marche ; celle a faire garde un filet orange, une faite un filet vert (plus
+   bas, avec le verre du detail). --- */
+.rig-tcw__marches { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.rig-tcw__pas { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.rig-tcw__pas + .rig-tcw__pas { flex: 1 1 auto; }
+.rig-tcw__pas + .rig-tcw__pas::before {
+  content: ""; flex: 1 1 auto; min-width: 12px; height: 2px; margin-right: 0; background: color-mix(in srgb, var(--rig-texte) 15%, transparent);
 }
-.rig-tcw__marche--faite::before { background: color-mix(in srgb, var(--rig-palier-vide) 65%, transparent); }
+.rig-tcw__pas-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .rig-tcw__voyant {
-  grid-area: 1 / 1; align-self: start; margin-top: 7px;
-  width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto;
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
-  box-shadow: inset 0 0 0 4px var(--rig-alerte);
+  font: 700 11px var(--rig-font); color: var(--rig-texte-3);
+  background: color-mix(in srgb, var(--rig-surface) 80%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rig-texte) 20%, transparent);
 }
-.rig-tcw__marche--faite > .rig-tcw__voyant { background: var(--rig-palier-vide); box-shadow: none; }
-.rig-tcw__voyant svg {
-  width: 14px; height: 14px; fill: none; stroke: var(--rig-surface);
-  stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
-}
-.rig-tcw__marche-corps {
-  grid-area: 1 / 2; min-width: 0;
-  display: flex; flex-direction: column; gap: var(--rig-esp-2);
-  padding-bottom: var(--rig-esp-3);
-}
-.rig-tcw__marche--a-faire > .rig-tcw__marche-corps > .rig-tcw__zone {
-  border-color: color-mix(in srgb, var(--rig-alerte) 60%, var(--rig-bord));
-}
+.rig-tcw__pas--fait > .rig-tcw__voyant { color: color-mix(in srgb, var(--rig-palier-vide) 50%, var(--rig-texte)); box-shadow: inset 0 0 0 1.5px var(--rig-palier-vide); }
+.rig-tcw__pas--en-cours > .rig-tcw__voyant { color: var(--tcw-encre-o); box-shadow: inset 0 0 0 2.5px var(--tcw-o), 0 0 10px -1px var(--tcw-o); }
+.rig-tcw__escalier { display: flex; flex-direction: column; gap: 8px; }
+.rig-tcw__marche-corps { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 /* Une marche faite, repliee : son nom, son resume, « modifier ». */
-.rig-tcw__marche-ligne { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--rig-esp-3); padding: 9px 0 4px; }
+.rig-tcw__marche-ligne { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--rig-esp-3); padding: 4px 0; }
 .rig-tcw__marche-resume { font: 11px var(--rig-font-mono); color: var(--rig-texte-2); }
 .rig-tcw__marche-replier { align-self: flex-end; }
-.rig-tcw__marche > .rig-tcw__marche-corps > .rig-tcw__edition > summary { padding: 9px 0 4px; }
-/* Le bout du trait, dans le pied : anneau neutre tant que Valider est ferme. */
-.rig-tcw__voyant--fin { align-self: center; margin-top: 0; box-shadow: inset 0 0 0 3px var(--rig-texte-3); }
-.rig-tcw__voyant--pret { background: var(--rig-palier-vide); box-shadow: none; }
+.rig-tcw__marche > .rig-tcw__marche-corps > .rig-tcw__edition > summary { padding: 4px 0; }
 
-/* --- Pied du panneau : la bande du motif au-dessus, puis le bout du trait de
-   l'escalier, l'envoi par mail a gauche et les decisions a droite :
-   Rejeter… (neutre), Mettre en attente… (filet), Valider (aplat or) qui compte
-   les marches faites tant qu'il est ferme (« 2 / 3 »). --- */
+/* --- Pied du panneau : la bande du motif au-dessus, puis les decisions en bas a droite, en pilules (maquette 6) : Rejeter…,
+   Mettre en attente… (filet de l'accent), Valider (aplat or) qui compte les marches faites tant qu'il est ferme (« 2 / 3 »),
+   Suivant. --- */
 .rig-tcw__pied {
   display: flex; flex-direction: column; gap: var(--rig-esp-2);
-  border-top: 1px solid var(--rig-bord-faible);
-  padding: var(--rig-esp-3) var(--rig-esp-4);
+  padding: 8px 16px 12px;
 }
 .rig-tcw__pied-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rig-esp-3); }
 .rig-tcw__edition { min-width: 0; }
 .rig-tcw__edition > summary { cursor: pointer; color: var(--rig-texte-2); font-weight: 600; }
-.rig-tcw__decisions { display: flex; gap: var(--rig-esp-2); margin-left: auto; }
+.rig-tcw__decisions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.rig-tcw__pied-ligne .rig-tcw__bouton, .rig-tcw__pied-ligne .rig-tcw__valider {
+  padding: 6px 12px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, var(--rig-surface) 85%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-texte) 12%, transparent);
+}
+.rig-tcw__decisions > .rig-tcw__bouton:not(.rig-tcw__rejeter):not(:disabled) { color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-tcw__decisions > .rig-tcw__bouton:not(.rig-tcw__rejeter):not(:disabled):hover {
+  color: var(--tcw-sur-degrade); background: linear-gradient(120deg, var(--tcw-vi), var(--tcw-ro)); box-shadow: 0 0 20px -2px var(--tcw-halo);
+}
+.rig-tcw__pied-ligne .rig-tcw__valider:disabled { opacity: .5; }
 /* « Suivant » : le bout droit du pied, seul (commande traitee) ou apres les decisions ; panneau etroit, il passe dessous, a droite. */
 .rig-tcw__pied-ligne { justify-content: flex-end; }
-.rig-tcw__suivant { align-self: stretch; display: inline-flex; align-items: center; gap: 5px; border-color: var(--rig-bord); color: var(--rig-texte); }
+.rig-tcw__suivant { display: inline-flex; align-items: center; gap: 6px; color: var(--rig-texte); }
 .rig-tcw__suivant svg {
-  width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
 }
-.rig-tcw__rejeter { border-color: var(--rig-bord); color: var(--rig-texte-2); }
+.rig-tcw__rejeter { border-color: var(--rig-bord); color: var(--rig-texte); }
 .rig-tcw__rejeter:hover { border-color: var(--rig-erreur); color: var(--rig-erreur); }
 .rig-tcw__valider { min-width: 110px; padding: 5px 16px; font-size: var(--rig-fs-dense); }
 /* Plein or : Valider, et « Retenir » de la Correspondance (/draft du 19/11/2026). */
@@ -4206,13 +4280,49 @@
 .rig-tcw__valider:not(:disabled):hover, .rig-tcw__retenir:not(:disabled):hover { filter: brightness(1.06); }
 /* Un dossier douteux (SIREN different, nom lointain) se retient encore, mais son bouton n'y invite pas. */
 .rig-tcw__retenir.rig-tcw__retenir--prudent { border-color: var(--rig-bord); background: transparent; color: var(--rig-texte-2); box-shadow: none; }
-.rig-tcw__valider-compte {
-  margin-left: 8px; padding: 0 6px; border-radius: 999px;
-  font: 600 10px/16px var(--rig-font-mono);
-  background: color-mix(in srgb, var(--rig-texte) 10%, transparent);
-}
+.rig-tcw__valider-compte { margin-left: 4px; font: inherit; }
 .rig-tcw__valider-compte:empty { display: none; }
 .rig-tcw__blocage { color: var(--rig-texte-3); font-size: 11px; text-align: right; }
+
+/* --- Le detail sur le verre (maquette 6) : l'alerte en tete, triangle et filet rouges ; les boutons des documents et l'enveloppe en
+   pilules ; les zones en cartes claires ; « Que faire ? » cerne d'orange, ses sorties en pilules de l'accent. --- */
+.rig-tcw__raison-tete {
+  display: flex; align-items: flex-start; gap: 8px; padding: 7px 11px; border-radius: 11px; font-weight: 400; color: var(--tcw-encre-r);
+  background: color-mix(in srgb, var(--tcw-r) 12%, transparent); box-shadow: inset 3px 0 0 var(--tcw-r);
+}
+.rig-tcw__raison-tete > svg {
+  flex: none; width: 15px; height: 15px; margin-top: 1px; fill: none; stroke: var(--tcw-r); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.rig-tcw__panneau .rig-tcw__zone { border: 0; border-radius: 12px; background: color-mix(in srgb, var(--rig-surface) 60%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-texte) 10%, transparent); }
+.rig-tcw__panneau .rig-tcw__marche--a-faire > .rig-tcw__marche-corps > .rig-tcw__zone { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tcw-o) 45%, transparent); }
+.rig-tcw__panneau .rig-tcw__marche--faite > .rig-tcw__marche-corps > .rig-tcw__zone { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-palier-vide) 35%, transparent); }
+.rig-tcw__panneau .rig-tcw__doc { border-color: color-mix(in srgb, var(--rig-texte) 12%, transparent); background: color-mix(in srgb, var(--rig-surface) 70%, transparent); }
+.rig-tcw__panneau .rig-tcw__que-faire { border: 0; border-radius: 12px; background: color-mix(in srgb, var(--rig-surface) 60%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tcw-o) 45%, transparent); }
+.rig-tcw__panneau .rig-tcw__que-faire-boutons > .rig-tcw__bouton {
+  padding: 3px 9px; border: 0; border-radius: 999px; font-size: 12px; color: var(--rig-accent);
+  background: color-mix(in srgb, var(--rig-surface) 80%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 45%, transparent);
+}
+.rig-tcw__panneau .rig-tcw__face-case { border-radius: 9px; background: color-mix(in srgb, var(--rig-surface) 70%, transparent); }
+.rig-tcw__panneau .rig-tcw__bande { border-radius: 12px; }
+.rig-tcw__bande .rig-tcw__bouton { border-radius: 999px; }
+
+/* --- Fenetre etroite (maquette 6, sous 640 px de large) : tout s'empile -- la liste au-dessus de la commande, et c'est l'ecran qui
+   defile (jamais deux defilements l'un dans l'autre, rig-listes.css : aucune hauteur bornee). Une commande ouverte, la liste ne garde
+   que sa ligne et ses deux voisines (la maquette en montre trois) : sinon la commande descend sous toutes les lignes. Seule la marche
+   en cours garde son nom. L'automate passe sous les pastilles au lieu de disparaitre. --- */
+@container tcw (max-width: 640px) {
+  .rig-tcw { overflow-y: auto; }
+  .rig-tcw__bandeau { border-radius: 22px; }
+  .rig-tcw__scene { display: flex; flex-direction: column; gap: 10px; flex: none; }
+  .rig-tcw__scene > .rig-tcw__poignee { display: none; }
+  .rig-tcw__liste, .rig-tcw__panneau { flex: none; }
+  .rig-tcw__detail { overflow: visible; }
+  .rig-tcw__pas:not(.rig-tcw__pas--en-cours) > .rig-tcw__pas-nom { display: none; }
+  .rig-tcw__scene--ouverte .rig-tcw__tableau tbody tr:not([aria-current="true"]):not(:has(+ tr[aria-current="true"])):not([aria-current="true"] + tr) { display: none; }
+  .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue { font-size: 10px; }
+}
 .rig-tcw__bande {
   display: flex; align-items: center; gap: var(--rig-esp-2); padding: var(--rig-esp-2);
   border: 1px solid var(--tcw-bande); border-radius: var(--rig-radius-sm);

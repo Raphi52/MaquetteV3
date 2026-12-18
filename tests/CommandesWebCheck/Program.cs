@@ -388,14 +388,16 @@ Exiger(tsx.Contains("'EcranCommandesWeb.Ouvrir'") && tsx.Contains("'EcranCommand
 // le composant <Panneau>, pose dans la scene APRES la liste ; c'est lui qui porte
 // rig-tcw__panneau. L'en-tete date + compte « à traiter » (.rig-proue) qui
 // surmontait la recherche a ete retire (conv-2010) : il prenait de la place.
+// Habit « Commande ouverte » (maquette 6 du /draft du 18/12/2026, conv-2786) : les tuiles deviennent les PASTILLES d'un bandeau
+// (.rig-tcw__bandeau, jamais .rig-tcw__barre) avec l'automate au bout, et les familles (<Etiquettes>) descendent sous la scene.
 Exiger(!codeTsx.Contains("rig-proue") && !codeTsx.Contains("rig-tcw__barre") && !pont.Contains("Proue(")
         && pont.Contains("TraitementCommandes.Onglets(") && pont.Contains("TraitementCommandes.Ordonner(") && tsx.Contains("geste('Basculer', 'RechercheOuverte')")
         // ({} : ce qui reste d'un commentaire JSX une fois les commentaires otes)
         && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<BarreListe\b")
-        && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__tuiles[\s\S]*<Etiquettes\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b")
-        && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?rig-chiffre rig-chiffre--[\s\S]*?rig-chiffre__anneau")
+        && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__bandeau[\s\S]*rig-tcw__tuiles[\s\S]*<Automate\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b[\s\S]*<Etiquettes\b")
+        && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?'rig-tcw__tuile', `rig-tcw__tuile--\$\{t\.etat\}`[\s\S]*?rig-tcw__tuile-nombre[\s\S]*?\{t\.nombre\}")
         && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau"""),
-    "mise en page « Proue » : la barre en haut (sans en-tete au-dessus), une tuile par tableau, les etiquettes, le tableau et le panneau a cote");
+    "mise en page « Proue », habit « Commande ouverte » : la barre en haut (sans en-tete au-dessus), le bandeau d'une pastille par tableau et de l'automate, le tableau et le panneau a cote, les familles en bas");
 // Une tuile est un FILTRE : son clic remonte « ChoisirOnglet » avec son etat ; la
 // barre remonte chaque frappe (« FiltrerRapide »). Le filtre est dans le pont.
 Exiger(codeTsx.Contains("geste('ChoisirOnglet', t.etat)") && codeTsx.Contains("geste('FiltrerRapide', texte)")

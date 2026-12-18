@@ -68,7 +68,9 @@ export function jetons(p: Palette): Record<string, string> {
   }
 }
 
-const bloc = (theme: string) => `[data-rig-theme="${theme}"] {\n${Object.entries(jetons(PALETTES[theme]!)).map(([nom, valeur]) => `  --rig-${nom}: ${valeur};\n`).join('')}}`
+/** Les jetons d'un tableau vivant, et sa peinture : celle que l'accueil anime, posee fixe derriere un ecran (Commandes web). */
+const jetonsDuTableau = (theme: string) => ({ ...jetons(PALETTES[theme]!), peinture: `url("fonds/${theme}.webp")` })
+const bloc = (theme: string) => `[data-rig-theme="${theme}"] {\n${Object.entries(jetonsDuTableau(theme)).map(([nom, valeur]) => `  --rig-${nom}: ${valeur};\n`).join('')}}`
 
 /** La section de rig-charte.css, repères compris. */
 export function section(): string {

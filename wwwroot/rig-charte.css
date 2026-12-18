@@ -146,6 +146,9 @@
   /* Liseré et halo de la recherche de l'accueil (et de la frise des etapes) :
      l'or dans le clair et le sombre, l'accent du theme ailleurs. */
   --rig-or-halo: #B08D3F;
+  /* La peinture du theme, posee derriere un ecran (Commandes web, maquette 6 du 18/12/2026) : celle de l'accueil pour un tableau
+     vivant (bloc calcule plus bas, npm run charte) ; aucune pour un fond calcule, qui garde sa couleur unie. */
+  --rig-peinture: none;
 }
 
 /* Schema des controles natifs (barres de defilement, champs) : sombre par
@@ -1083,6 +1086,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #F3BFCF, #D98BA3);
   --rig-profil-texte: #5C1F38;
+  --rig-peinture: url("fonds/sakura.webp");
 }
 
 [data-rig-theme="glycine"] {
@@ -1154,6 +1158,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #D3C2F4, #A98BE0);
   --rig-profil-texte: #33206A;
+  --rig-peinture: url("fonds/glycine.webp");
 }
 
 [data-rig-theme="nuages"] {
@@ -1225,6 +1230,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #F6C3A0, #D98C66);
   --rig-profil-texte: #1D3550;
+  --rig-peinture: url("fonds/nuages.webp");
 }
 
 [data-rig-theme="dunes"] {
@@ -1296,6 +1302,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #F5B172, #D2762F);
   --rig-profil-texte: #27162E;
+  --rig-peinture: url("fonds/dunes.webp");
 }
 
 [data-rig-theme="glacier"] {
@@ -1367,6 +1374,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #B7E3F0, #6FB7D2);
   --rig-profil-texte: #063457;
+  --rig-peinture: url("fonds/glacier.webp");
 }
 
 [data-rig-theme="nympheas"] {
@@ -1438,6 +1446,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #C6BFEA, #8C86C8);
   --rig-profil-texte: #1a253f;
+  --rig-peinture: url("fonds/nympheas.webp");
 }
 
 [data-rig-theme="fresque"] {
@@ -1509,6 +1518,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #E6C277, #B98A3A);
   --rig-profil-texte: #122b2d;
+  --rig-peinture: url("fonds/fresque.webp");
 }
 
 [data-rig-theme="porcelaine"] {
@@ -1580,6 +1590,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #C9D6F5, #8FA8E0);
   --rig-profil-texte: #0B1B52;
+  --rig-peinture: url("fonds/porcelaine.webp");
 }
 
 [data-rig-theme="kintsugi"] {
@@ -1651,6 +1662,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #E4B95C, #B5842C);
   --rig-profil-texte: #0f261f;
+  --rig-peinture: url("fonds/kintsugi.webp");
 }
 
 [data-rig-theme="paravent"] {
@@ -1722,6 +1734,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #EBC157, #C08A26);
   --rig-profil-texte: #0C231B;
+  --rig-peinture: url("fonds/paravent.webp");
 }
 
 [data-rig-theme="laque"] {
@@ -1793,6 +1806,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #E8C472, #B98A34);
   --rig-profil-texte: #080605;
+  --rig-peinture: url("fonds/laque.webp");
 }
 
 [data-rig-theme="bouquet"] {
@@ -1864,6 +1878,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #F0C3A0, #C98A62);
   --rig-profil-texte: #240C10;
+  --rig-peinture: url("fonds/bouquet.webp");
 }
 
 [data-rig-theme="paon"] {
@@ -1935,6 +1950,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #D6BE62, #9C8A34);
   --rig-profil-texte: #04191F;
+  --rig-peinture: url("fonds/paon.webp");
 }
 
 [data-rig-theme="amethyste"] {
@@ -2006,6 +2022,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #D6BCFA, #9E74DC);
   --rig-profil-texte: #1E0B3A;
+  --rig-peinture: url("fonds/amethyste.webp");
 }
 
 [data-rig-theme="automne"] {
@@ -2077,6 +2094,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #F9A55E, #D2632A);
   --rig-profil-texte: #210705;
+  --rig-peinture: url("fonds/automne.webp");
 }
 
 [data-rig-theme="foret"] {
@@ -2148,6 +2166,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #E0CB7E, #A98F3C);
   --rig-profil-texte: #0A1D10;
+  --rig-peinture: url("fonds/foret.webp");
 }
 
 [data-rig-theme="vague"] {
@@ -2219,6 +2238,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #FBC272, #D88A34);
   --rig-profil-texte: #031C1E;
+  --rig-peinture: url("fonds/vague.webp");
 }
 
 [data-rig-theme="abysses"] {
@@ -2290,6 +2310,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #B4DDF2, #6FB2D8);
   --rig-profil-texte: #041428;
+  --rig-peinture: url("fonds/abysses.webp");
 }
 
 [data-rig-theme="aurore"] {
@@ -2361,6 +2382,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #86EDB6, #3FBF7E);
   --rig-profil-texte: #04141A;
+  --rig-peinture: url("fonds/aurore.webp");
 }
 
 [data-rig-theme="etoiles"] {
@@ -2432,6 +2454,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-chiffre-4: linear-gradient(135deg, #4A4A52, #6A6A74);
   --rig-profil: linear-gradient(135deg, #D5D9F0, #A9AFD6);
   --rig-profil-texte: #0A0D26;
+  --rig-peinture: url("fonds/etoiles.webp");
 }
 /* ---- tableaux vivants : fin ---- */
 
