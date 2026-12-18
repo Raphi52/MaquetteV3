@@ -15,6 +15,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
+using RigV3Desktop.Pont;
 
 // ============================================================ 11. CRÉER LE NON-INSCRIT D'UNE COMMANDE (lot 2 du plan « Commandes web : encart « Que
 // faire ? » épuré et création du non-inscrit », plan-0bad6f9f, 18/12/2026). Sur des bases JETABLES et le vrai serveur en memoire : la route
@@ -285,5 +286,128 @@ internal static class BancCreationNonInscrit
                && sansCp.Statut == HttpStatusCode.UnprocessableEntity
                && sansCp.R.Message == "L'adresse de l'entreprise est incomplète (ville ou code postal manquant) : le non-inscrit n'est pas créé." && apres == avant,
             $"sans SIREN, personne morale supposee : {Dit(sansSiren)} ({sirenPm}) ; sans code postal : {Dit(sansCp)} (avant {avant}, apres {apres})");
+
+        await EcranAsync(exiger, app, s => Sql(s), Commande, Ecrit, Valeur);
+    }
+
+    /// <summary>
+    /// 7. L'ÉCRAN (lot 3 du plan-0bad6f9f) : « Créer le non-inscrit… » de l'encart « Que faire ? », joue par le pont comme React l'appelle
+    /// (EcranCommandesWeb.AgirAsync), sur ce serveur et cette base. Trois commandes que rien ne rattache, aux noms et SIREN loin de tout le
+    /// jeu (les propositions ne leur trouvent rien de probable) : l'une a l'adresse de l'entreprise dans son flux, l'autre un SIREN de huit
+    /// chiffres et une lettre (le serveur refuse), la derniere n'a que la livraison. L'ENTREE QUI REND CHAQUE PARTIE ROUGE : sans le geste,
+    /// rien n'est cree ni retenu ; sans la confirmation, « Créer » partirait seul ; sans l'adresse du flux, le bouton s'offrirait.
+    /// </summary>
+    private static async Task EcranAsync(Action<bool, string> exiger, WebApplication app, Func<string, Task> sql,
+                                         Func<int, string?, string, (string?, string?, string?)?, Task> commande, Func<Task<string>> ecrit, Func<string, Task<string>> valeur)
+    {
+        void Exiger(bool ok, string quoi) => exiger(ok, "creer le non-inscrit, a l'ecran : " + quoi);
+        // Les tables V2 que la recherche du debiteur lit en plus (LectureEntreprisesRequi.cs), aux types de BaseAutomate.cs : sans elles, elle
+        // tombe en panne (500), et une recherche en panne ne dit pas que la personne est inconnue du greffe -- l'encart ne s'offrirait pas.
+        // Et le type d'inscription du flux (typePrivilege 01) : sans lui, Valider resterait ferme sur « Aucun type d'inscription » (7d).
+        await sql("""
+            CREATE TABLE v2.TYPE_INSCRIPTION (R_TYPEINSCRI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEINSCRI_LIBELLE_ECRAN varchar(35) NOT NULL,
+                R_TYPEINSCRI_PARIS varchar(16) NULL);
+            INSERT INTO v2.TYPE_INSCRIPTION VALUES ('N', 'Nantissement fonds de commerce', '01');
+            CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL,
+                DBEND_DESIGNATION varchar(128) NULL, DBEND_NUM_SIREN varchar(10) NULL, DBEND_DENOMINATION varchar(max) NULL);
+            CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
+            CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
+                PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL);
+            CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
+            """);
+        await commande(3188611, "527700009", "ZEPHYR ATELIER", ("8 RUE DE L'ATELIER", "38000", "GRENOBLE"));
+        await commande(3188612, "63310000X", "QUARTZ MOTIF", ("9 RUE DU QUARTZ", "38000", "GRENOBLE"));
+        await commande(3188613, "741200000", "OPALE BOUTIQUE", null);
+        Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Agent);
+        ClientServeur client;
+        try { client = new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
+        finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
+        var vue = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            Task<VueCommandesWeb> Geste(string geste, object? v = null)
+                => EcranCommandesWeb.AgirAsync(client, Greffe, vue.Session, geste, JsonSerializer.SerializeToElement(v));
+            static string Lu(VueCommandesWeb v) => $"encart {v.Panneau?.Rapprochement?.RienNeCorrespond}, creation {v.Panneau?.Rapprochement?.Creation}, "
+                + $"retenu « {v.Panneau?.Rapprochement?.Retenue?.Code} », sortie « {v.Panneau?.Pied?.Sortie} », message « {v.Message?.Texte} », "
+                + $"recherche « {v.Panneau?.Rapprochement?.Message} », {v.Panneau?.Rapprochement?.Propositions.Length} proposition(s), "
+                + $"pourquoi « {v.Panneau?.Rapprochement?.Pourquoi} »";
+
+            // --- 7a. L'ENCART : ce que la confirmation montrera (la denomination, le SIREN, l'adresse de l'ENTREPRISE, pas la livraison a PARIS),
+            //     « Créer le non-inscrit… » offert, et la phrase sous Valider qui le nomme avant RIG V2.
+            var ouverte = await Geste("Choisir", 3188611);
+            Exiger(ouverte.Panneau is { Rapprochement: { RienNeCorrespond: true, ARetenue: false,
+                       Creation: { Denomination: "ZEPHYR ATELIER", Siren: "527 700 009", Adresse: "8 RUE DE L'ATELIER 38000 GRENOBLE", Motif: null, Ouverte: false, Refus: null } },
+                       Pied.Sortie: { } sortie }
+                   && sortie.IndexOf("« Créer le non-inscrit… »", StringComparison.Ordinal) is >= 0 and var i && i < sortie.IndexOf("RIG V2", StringComparison.Ordinal),
+                $"rien ne correspond, la creation s'offre avec ce qu'elle ecrira ({Lu(ouverte)})");
+
+            // --- 7b. RIEN SANS « Créer » : « Créer » sans confirmation ouverte ne part pas ; la confirmation s'ouvre, puis « Annuler » la ferme.
+            var avant = await ecrit();
+            var sansConfirmation = await Geste("CreerNonInscrit");
+            var confirmation = await Geste("OuvrirCreationNonInscrit");
+            var annulee = await Geste("AnnulerCreationNonInscrit");
+            var apres = await ecrit();
+            Exiger(sansConfirmation.Panneau?.Rapprochement is { ARetenue: false, Creation.Ouverte: false }
+                   && confirmation.Panneau?.Rapprochement?.Creation is { Ouverte: true }
+                   && annulee.Panneau?.Rapprochement is { ARetenue: false, RienNeCorrespond: true, Creation.Ouverte: false } && apres == avant,
+                $"« Créer » sans confirmation, puis Annuler : rien d'ecrit, rien de retenu (avant {avant}, apres {apres} ; {Lu(annulee)})");
+
+            // --- 7c. CRÉER : le non-inscrit est ecrit (le numero suivant de l'annee WINS), RETENU comme debiteur -- la cle de la base, le dossier
+            //     de l'escalier fait --, l'encart et la phrase sous Valider s'effacent, le message le dit.
+            await Geste("OuvrirCreationNonInscrit");
+            var creee = await Geste("CreerNonInscrit");
+            apres = await ecrit();
+            var ligne = await valeur("""
+                SELECT CONCAT(NINSC_ID_NINSC, '|', NINSC_NUM_NON_INSCRIT, '|', NINSC_NUM_SIREN, '|', NINSC_DENOMINATION, '|', a.NomVoie, ' ', a.CodePostal, ' ', a.Localite)
+                FROM v2.NON_INSCRIT AS n JOIN rec.Entreprise AS e ON e.Id = n.NINSC_ID_RPRTR JOIN rec.Adresse AS a ON a.Id = e.IdAdresse
+                WHERE n.NINSC_NUM_SIREN = '527700009'
+                """);
+            var id = ligne.Split('|')[0];
+            Exiger(creee.Message is { Severite: "succes", Texte: "Non-inscrit 2025NI00265 créé : il est retenu comme débiteur." }
+                   && creee.Panneau is { Rapprochement: { ARetenue: true, RienNeCorrespond: false, Creation: null, Retenue.Code: "2025NI00265" } r, Pied.Sortie: null }
+                   && r.Face?.Dossier.Cle == $"N{id}" && creee.Panneau.Etapes.FirstOrDefault() is { Faite: true }
+                   && ligne == $"{id}|2025NI00265|527700009|ZEPHYR ATELIER|8 RUE DE L'ATELIER 38000 GRENOBLE" && apres != avant,
+                $"« Créer » : cree en base et retenu ({ligne} ; cle comparee « {creee.Panneau?.Rapprochement?.Face?.Dossier.Cle} », "
+                + $"marche du dossier {creee.Panneau?.Etapes.FirstOrDefault()} ; {Lu(creee)})");
+
+            // --- 7d. LA CIBLE DE LA COMMANDE : la liste relue de la base (le filtre rapide sur sa reference, puis efface : elle reste au tableau)
+            //     et la commande rouverte apres une autre, le non-inscrit cree reste retenu -- comme un dossier par « Retenir », jusqu'a Valider
+            //     (Recharger) -- et Valider l'enverrait comme non-inscrit de la commande (RoutesTraitementCommandesWeb.ChampNonInscrit, son id).
+            await Geste("FiltrerRapide", "CNI-3188611");
+            await Geste("FiltrerRapide", "");
+            await Geste("Choisir", 3188613);
+            var relue = await Geste("Choisir", 3188611);
+            var valider = EcranCommandesWeb.Sessions.Lire(vue.Session).ValidationEnBase("Decider", JsonSerializer.SerializeToElement("Valider"));
+            Exiger(relue.Lignes.Any(l => l.Id == 3188611)
+                   && relue.Panneau?.Rapprochement is { ARetenue: true, RienNeCorrespond: false, Retenue.Code: "2025NI00265", Face.Dossier.Cle: var cle } && cle == $"N{id}"
+                   && valider is { Ids: ["3188611"] } && valider.Valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampNonInscrit) == id
+                   && !valider.Valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampDossier),
+                $"la commande relue a pour cible le non-inscrit cree N{id}, celui que Valider envoie (Valider : "
+                + $"{(valider is null ? "ferme" : string.Join(", ", valider.Valeurs.Select(kv => $"{kv.Key}={kv.Value}")))}, "
+                + $"blocage « {relue.Panneau?.Pied?.Blocage} » ; {Lu(relue)})");
+
+            // --- 7e. REFUSÉ : le SIREN de huit chiffres et une lettre -- le message de NéoRIG reste dans l'encart, rien n'est ecrit ni retenu.
+            await Geste("Choisir", 3188612);
+            await Geste("OuvrirCreationNonInscrit");
+            avant = await ecrit();
+            var refusee = await Geste("CreerNonInscrit");
+            apres = await ecrit();
+            Exiger(refusee.Panneau?.Rapprochement is { ARetenue: false, RienNeCorrespond: true,
+                       Creation: { Ouverte: false, Refus: "Le SIREN de la commande doit comporter 9 chiffres." } } && apres == avant,
+                $"refuse : le message de NéoRIG dans l'encart, rien d'ecrit (avant {avant}, apres {apres} ; {Lu(refusee)})");
+
+            // --- 7f. SANS ADRESSE DE L'ENTREPRISE (la livraison seule) : le bouton porte le refus de NéoRIG, la confirmation ne s'ouvre pas, rien ne part.
+            var sansAdresse = await Geste("Choisir", 3188613);
+            avant = await ecrit();
+            var essai = await Geste("OuvrirCreationNonInscrit");
+            var force = await Geste("CreerNonInscrit");
+            apres = await ecrit();
+            Exiger(sansAdresse.Panneau is { Rapprochement.Creation: { Motif: NonInscritCree.AdresseRequise, Adresse: "—" }, Pied.Sortie: { } sortieSans }
+                   && sortieSans.Contains("ne porte pas d'adresse d'entreprise", StringComparison.Ordinal)
+                   && essai.Message?.Texte == NonInscritCree.AdresseRequise && essai.Panneau?.Rapprochement?.Creation?.Ouverte == false
+                   && force.Panneau?.Rapprochement?.ARetenue == false && apres == avant,
+                $"sans adresse de l'entreprise : desactive, motif en bulle, rien d'ecrit (avant {avant}, apres {apres} ; {Lu(sansAdresse)})");
+        }
+        finally { EcranCommandesWeb.Fermer(vue.Session); }
     }
 }

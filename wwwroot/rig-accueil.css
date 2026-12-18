@@ -4019,6 +4019,14 @@
 }
 .rig-tcw__que-faire-titre { font-weight: 700; }
 .rig-tcw__que-faire-boutons { display: flex; flex-wrap: wrap; gap: 6px; }
+/* « Créer le non-inscrit… » (lot 3 du plan-0bad6f9f) : la confirmation, dans l'encart, montre ce qui sera cree avant « Créer ». */
+.rig-tcw__creation {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--rig-radius-sm);
+  border: 1px solid var(--rig-accent); background: color-mix(in srgb, var(--rig-accent) 6%, transparent);
+}
+.rig-tcw__creation-champs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 0; }
+.rig-tcw__creation-champs dt { color: var(--rig-texte-3); }
+.rig-tcw__creation-champs dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .rig-tcw__face-tete, .rig-tcw__face-ligne {
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(34px, 11%, 118px) minmax(0, 1fr);
 }

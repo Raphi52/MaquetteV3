@@ -160,7 +160,15 @@ export interface RapprochementCw {
   pourquoi: string | null
   /** Aucun dossier ni non-inscrit du greffe pour cette commande en cours (la regle du pont) : l'encart « Que faire ? » ; absent d'un pont d'avant. */
   rienNeCorrespond?: boolean
+  /** « Créer le non-inscrit… » de l'encart (Pont/EcranCommandesWebPropositions.cs) ; nul sans encart, absent d'un pont d'avant. */
+  creation?: CreationNonInscritCw | null
 }
+/**
+ * Ce que montre la confirmation de « Créer le non-inscrit… » : la denomination, le SIREN et l'adresse de l'entreprise lus dans le flux
+ * (« — » pour ce qui manque). motif : pourquoi le bouton est desactive (le refus de NéoRIG sans adresse), en bulle ; nul quand il s'offre.
+ * ouverte : la confirmation est ouverte ; refus : le message de NéoRIG qui a refuse la derniere creation.
+ */
+export interface CreationNonInscritCw { denomination: string; siren: string; adresse: string; motif: string | null; ouverte: boolean; refus: string | null }
 export interface ItemTypeCw { regroupement: boolean; code: string; libelle: string; enfant: boolean; coche: boolean }
 /** nonReconnus : les types recus sans case (« Types reçus sans case correspondante : … »), nul sinon. */
 export interface TypesCw { dateTravail: string; toutCoche: boolean; items: ItemTypeCw[]; quantite: number; nonReconnus?: string | null }
@@ -307,29 +315,66 @@ function Documents({ documents, titreLigne, colonneOrigine = 'Origine de la règ
 
 /**
  * « QUE FAIRE ? » quand rien ne correspond (demande du 18/12/2026, conv-2765 : « j'ai des cases rouges et je sais pas quoi faire »).
- * La regle est celle du pont (rienNeCorrespond) ; ici, les sorties en un clic, chacune un geste qui existe deja : chercher autrement,
- * creer le non-inscrit dans RIG V2 (le SIREN et le nom copies, un par ligne, puis chercher a nouveau), rejeter ou mettre en attente.
- * La commande ne porte pas l'adresse du debiteur (seulement celle de livraison du demandeur) : elle n'est pas copiee.
+ * La regle est celle du pont (rienNeCorrespond) ; ici, les sorties en un clic : d'abord « Créer le non-inscrit… » (lot 3 du plan-0bad6f9f,
+ * comme « Créer NI » de NéoRIG), qui ouvre une CONFIRMATION de ce qui sera cree -- rien n'est ecrit avant son « Créer » ; cree ou repris,
+ * le pont le retient et l'encart s'efface. Puis chercher autrement, creer le non-inscrit dans RIG V2 (le SIREN et le nom copies, un par ligne,
+ * puis chercher a nouveau) -- la sortie quand la creation est refusee, ou sans adresse de l'entreprise dans le flux --, rejeter ou mettre en attente.
  */
 function QueFaire({ r, attenteRefusee, geste }: { r: RapprochementCw; attenteRefusee: boolean; geste: Geste }) {
   const [copie, setCopie] = useState<boolean | null>(null)
   const valeurs = [r.commandeSiren === '—' ? '' : r.commandeSiren.replace(/\s/g, ''), r.commandeRaison === '—' ? '' : r.commandeRaison].filter((v) => v !== '')
   const qui = r.debiteur ? 'Ce débiteur' : 'Ce dossier'
+  const creation = r.creation ?? null
   return (
     <div className="rig-tcw__que-faire" role="region" aria-label="Que faire ?">
       <b className="rig-tcw__que-faire-titre">Que faire ?</b>
-      <span>{qui} n'est pas connu du greffe. Si la commande est juste, créez le non-inscrit dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.</span>
-      <div className="rig-tcw__que-faire-boutons">
-        {!r.rechercheOuverte && (
-          <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('Basculer', 'RechercheRapprochementOuverte')}>Chercher autrement</button>
-        )}
-        {valeurs.length > 0 && (
-          <button className="rig-bouton rig-tcw__bouton" onClick={() => { void copierTexte(valeurs.join('\r\n')).then(setCopie) }}>Copier pour RIG V2</button>
-        )}
-        <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('RelancerRapprochement')}>Je l'ai créé : chercher à nouveau</button>
-        <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter" onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
-        <button className="rig-bouton rig-tcw__bouton" disabled={attenteRefusee} onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
-      </div>
+      <span>{creation === null
+        ? `${qui} n'est pas connu du greffe. Si la commande est juste, créez le non-inscrit dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.`
+        : creation.motif === null
+          ? `${qui} n'est pas connu du greffe. Si la commande est juste, « Créer le non-inscrit… » le crée et le retient comme `
+            + `${r.debiteur ? 'débiteur' : 'dossier concerné'} ; sinon, rejetez-la.`
+          : `${qui} n'est pas connu du greffe, et la commande ne porte pas d'adresse d'entreprise : si elle est juste, créez le non-inscrit `
+            + 'dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.'}</span>
+      {creation?.ouverte ? (
+        <div className="rig-tcw__creation" role="group" aria-label="Créer le non-inscrit">
+          <b>Créer le non-inscrit</b>
+          <dl className="rig-tcw__creation-champs">
+            <dt>Dénomination</dt><dd>{creation.denomination}</dd>
+            <dt>SIREN</dt><dd>{creation.siren}</dd>
+            <dt>Adresse de l'entreprise</dt><dd>{creation.adresse}</dd>
+          </dl>
+          <span className="rig-tcw__discret">
+            Lus dans la commande ; l'adresse est celle de l'entreprise, pas celle de livraison. Rien n'est écrit avant « Créer ».
+          </span>
+          <div className="rig-tcw__que-faire-boutons">
+            <button className="rig-bouton rig-bouton--fort rig-tcw__bouton" onClick={() => geste('CreerNonInscrit')}>Créer</button>
+            <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('AnnulerCreationNonInscrit')}>Annuler</button>
+          </div>
+        </div>
+      ) : (
+        <div className="rig-tcw__que-faire-boutons">
+          {creation && (
+            <button className="rig-bouton rig-bouton--fort rig-tcw__bouton" disabled={creation.motif !== null}
+                    title={creation.motif ?? 'Montre ce qui sera créé ; rien n\'est écrit avant « Créer ».'}
+                    onClick={() => geste('OuvrirCreationNonInscrit')}>Créer le non-inscrit…</button>
+          )}
+          {!r.rechercheOuverte && (
+            <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('Basculer', 'RechercheRapprochementOuverte')}>Chercher autrement</button>
+          )}
+          {valeurs.length > 0 && (
+            <button className="rig-bouton rig-tcw__bouton" onClick={() => { void copierTexte(valeurs.join('\r\n')).then(setCopie) }}>Copier pour RIG V2</button>
+          )}
+          <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('RelancerRapprochement')}>Je l'ai créé : chercher à nouveau</button>
+          <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter" onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
+          <button className="rig-bouton rig-tcw__bouton" disabled={attenteRefusee} onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
+        </div>
+      )}
+      {creation?.refus && (
+        <>
+          <div role="alert" className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet">{creation.refus}</div>
+          <span className="rig-tcw__discret">Créez-le dans RIG V2 (« Copier pour RIG V2 »), puis « Je l'ai créé : chercher à nouveau ».</span>
+        </>
+      )}
       <span className="rig-tcw__discret">Suivant passe à la commande d'après sans rien décider.</span>
       {copie !== null && (
         <span role="status" className="rig-tcw__discret">{copie
