@@ -536,7 +536,7 @@ public sealed partial class SessionPlanTravail
             ColonneDonnees && GuideVisible,
             GuideVisible ? new ApercuColonneVue(FenetresDetachees.Count, VueApercu(d)) : null,
             Redimensionne, historique,
-            ArbreReplie, CheminSelection(d.Numero), NbPiecesVisibles(), VueFil(d.Numero),
+            ArbreReplie, CheminSelection(d.Numero), NbPiecesVisibles(), VueFil(d.Numero, reel is not null),
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,

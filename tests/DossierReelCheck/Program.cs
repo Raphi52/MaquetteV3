@@ -98,9 +98,9 @@ internal static partial class Programme
         serveur.Retenue = retenue;
         Agir(plan, "ouvrirNumero", "2022B00004");
         var enLecture = D(plan);
-        Exiger(enLecture is { Numero: "2022B00004", Objet: "", Avis: { Etat: "lecture", Relire: false }, Bandeau: null, Scellement: null, Editions.Length: 0, Pieces: 1 }
-               && enLecture.Apercu?.Apercu is { Kbis: null, Message: "Lecture de l'extrait Kbis…" } && !plan.LectureDuDossier.IsCompleted,
-            $"avant la réponse, la page est déjà là et dit qu'elle lit (« {enLecture.Avis?.Texte} »)");
+        Exiger(enLecture is { Numero: "2022B00004", Objet: "", Avis: { Etat: "lecture", Relire: false }, Bandeau: null, Scellement: null, Editions.Length: 0, Pieces: 0, Apercu: null }
+               && !Textes(enLecture).Any(t => t.Contains("Kbis", StringComparison.OrdinalIgnoreCase)) && !plan.LectureDuDossier.IsCompleted,
+            $"avant la réponse, la page est déjà là et dit qu'elle lit (« {enLecture.Avis?.Texte} ») ; tant que la base n'a pas dit ce qu'est ce numéro (une procédure, une inscription...), aucun Kbis n'est annoncé");
         RienDeLaDemonstration(enLecture, "page en lecture");
         // L'agent passe à l'accueil pendant la lecture : la réponse ne l'en sort pas.
         Agir(plan, "accueil");
@@ -223,12 +223,12 @@ internal static partial class Programme
         var revenue = Session(client);
         Ouvrir(revenue, "2022B00004");
         Exiger(TextesDeLaFiche(F(D(revenue))).Contains("908 738 420") && !TextesDeLaFiche(F(D(revenue))).Contains("111 111 111"), "ce que le poste a retenu du même numéro en démonstration ne revient pas dans la fiche");
+        Exiger(D(revenue).Fil.All(m => m.Apres != "111 111 111"), $"ni dans le fil : une modification de la démonstration n'est pas l'histoire du dossier ({string.Join(" · ", D(revenue).Fil.Select(m => m.Champ + " → " + m.Apres))})");
         revenue.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        // Une demande commencée sur un dossier ne passe pas sur un autre, et n'est pas perdue par un geste de la page.
-        FicheInformationsDossier.Agir(D(plan).Fiche!.Session, "demanderModification", Valeur(null));
-        Exiger(F(D(plan)) is { LectureSeule: false, Verrou.EnEdition: true }, "« Demander une modification » ouvre les champs d'un dossier du greffe");
+        // Lecture seule : RIG V3 ne modifie pas un dossier du greffe, et ne propose pas d'envoyer une demande que personne ne recevrait (juge du plan, 18/12/2026).
+        Exiger(F(D(plan)) is { LectureSeule: true, Verrou: { DuGreffe: true, EnEdition: false, EnAttente: false } }, "un dossier du greffe : lecture seule, sans « Demander une modification »");
         Ouvrir(plan, "2026A00932");
-        Exiger(F(D(plan)) is { LectureSeule: true, Numero: "2026A00932", Verrou.EnEdition: false } && TextesDeLaFiche(F(D(plan))).Contains("ZEGHOUBI"), "le dossier suivant s'ouvre en lecture seule, avec ses valeurs");
+        Exiger(F(D(plan)) is { LectureSeule: true, Numero: "2026A00932", Verrou.DuGreffe: true } && TextesDeLaFiche(F(D(plan))).Contains("ZEGHOUBI"), "le dossier suivant s'ouvre en lecture seule, avec ses valeurs");
 
         // Les deux autres fiches de l'arbre : pas encore lues, elles le disent, sans un champ.
         static LigneArbreVue? Noeud(LigneArbreVue? n, string libelle) => n is null ? null : n.Texte == libelle ? n : n.Enfants.Select(e => Noeud(e, libelle)).FirstOrDefault(e => e is not null);

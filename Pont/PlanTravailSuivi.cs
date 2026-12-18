@@ -289,10 +289,12 @@ public sealed partial class SessionPlanTravail
     /// Le FIL de l'affaire, du plus ancien au plus recent : les notes ecrites dans
     /// l'onglet « Fil » et les valeurs changees dans le formulaire (la trace des
     /// modifications, que la fiche ne montre plus elle-meme depuis le 04/12/2026).
+    /// Un dossier du greffe n'a que ses notes : sa fiche est en lecture seule, toute valeur changee sous son numero l'a ete
+    /// sur la demonstration (formulaire, flux EDI simule, traitement en lot), du temps ou sa page la montrait (juge du plan-000b8029, 18/12/2026).
     /// </summary>
-    private MessageFilVue[] VueFil(string numero)
+    private MessageFilVue[] VueFil(string numero, bool duGreffe)
         => FilDeLAffaire(Etat.Fil.TryGetValue(numero, out var n) ? n : [],
-                         Etat.Modifications.TryGetValue(numero, out var m) ? m : [],
+                         !duGreffe && Etat.Modifications.TryGetValue(numero, out var m) ? m : [],
                          DateTime.Now);
 
     /// <summary>Les notes et les modifications d'une affaire, fondues en un seul fil date

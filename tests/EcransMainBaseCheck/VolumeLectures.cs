@@ -67,6 +67,12 @@ internal static class BancVolume
     private static readonly (string Table, string Colonne, string? CopieDe)[] Sirens =
         [("rec.DossierRcs", "Siren", null), ("rec.Entreprise", "Siren", null), ("v2.AVISIR", "AVSIR_SIREN", "DSRCS")];
 
+    /// <summary>Les numéros par lesquels la page trouve un dossier ou une affaire. Une copie qui gardait le sien passait devant le témoin (« le
+    /// plus récent, si deux portent le numéro ») : le 18/12/2026, 2014B01417 lisait « SCI SIMO » et ses 6 pièces, pas GRENOBLE FOOT 38 et ses 213
+    /// (objection du juge du plan-000b8029). Dans la copie k, ses quatre premiers caractères deviennent « Z » et k sur trois chiffres.</summary>
+    private static readonly (string Table, string Colonne)[] Numeros =
+        [("rec.DossierRcs", "NumeroGestion"), ("rec.Inscription", "NumeroInscription"), ("v2.PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC"), ("v2.INSTANCE", "INSTN_NUM_ROLE")];
+
     private static readonly string[] Dossiers = ["2022B00004", "2022B00003", "2014B01417", "2026A00932", "1990B00687", "2021B01590"];
     private static readonly string[] Judiciaires = ["2023RJ0021", "2024G000001"];
     private static readonly string[] Agents = ["arthur.lepley", "BENIER", "pierre.dufour"];
@@ -125,6 +131,16 @@ internal static class BancVolume
         try
         {
             if (banc is not null) await RestaurerAsync(d.BaseV3, banc.Nom, Noter);
+            // Ce que les témoins sont dans la base de dev : la mesure doit lire CES dossiers, pas une de leurs copies.
+            var temoins = new Dictionary<string, string>();
+            await using (var dev = new SqlConnection(new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = d.BaseV3 }.ConnectionString))
+            {
+                await dev.OpenAsync();
+                foreach (var numero in Dossiers)
+                    temoins[numero] = (await LectureDossier.LireAsync(dev, d.Greffe, numero, CancellationToken.None))?.Designation ?? "absent";
+                foreach (var numero in Judiciaires)
+                    temoins[numero] = (await LectureDossierJudiciaire.LireAsync(dev, numero, CancellationToken.None))?.Nom ?? "absent";
+            }
             await using var cn = new SqlConnection(connexion);
             await cn.OpenAsync();
             if (banc is not null) await PorterAuVolumeAsync(cn, volumes, racine, Noter);
@@ -168,6 +184,9 @@ internal static class BancVolume
             Exiger(totalAlertes.Seuil, $"APRES : alertes de l'accueil {totalAlertes.Ms} ms ({totalAlertes.Resultat}), moins de {SeuilAlertes.TotalSeconds} s, toutes comptees");
             foreach (var m in apres.Where(m => m.Lecture != "alertes"))
                 Exiger(m.Seuil, $"APRES : {m.Lecture} {m.Quoi} en {m.Ms} ms, moins de {SeuilPage.TotalSeconds} s ({m.Resultat})");
+            foreach (var (numero, nom) in temoins)
+                Exiger(apres.Any(m => (m.Quoi == $"{numero} : bandeau et Kbis" || m.Lecture == "judiciaire" && m.Quoi == numero) && m.Resultat.StartsWith(nom + ",", StringComparison.Ordinal)),
+                    $"APRES : {numero} est bien le témoin « {nom} », pas une de ses copies ({apres.FirstOrDefault(m => m.Quoi.StartsWith(numero, StringComparison.Ordinal))?.Resultat})");
             Exiger(LectureAlertes.Delai == TimeSpan.FromSeconds(12) && LectureAlertes.DelaiTotal == TimeSpan.FromSeconds(25),
                 $"delais inchanges : {LectureAlertes.Delai.TotalSeconds} s par alerte, {LectureAlertes.DelaiTotal.TotalSeconds} s en tout");
 
@@ -357,6 +376,12 @@ internal static class BancVolume
                 var siren = Sirens.FirstOrDefault(s => s.Table.Equals(t.Nom, StringComparison.OrdinalIgnoreCase) && s.Colonne.Equals(c.Nom, StringComparison.OrdinalIgnoreCase));
                 if (c.Nom.Equals(t.Cle, StringComparison.OrdinalIgnoreCase))
                     expressions.Add($"{t.Decalage} + CONVERT(bigint, k.n - 1) * {t.Lignes} + r.Rang");
+                else if (Numeros.Any(n => n.Table.Equals(t.Nom, StringComparison.OrdinalIgnoreCase) && n.Colonne.Equals(c.Nom, StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (t.Copies > 1000) throw new InvalidOperationException($"{t.Nom} : {t.Copies} copies, trois chiffres ne les distinguent plus dans {c.Nom}");
+                    expressions.Add($"CASE WHEN s.[{c.Nom}] IS NULL OR LEN(s.[{c.Nom}]) < 5 THEN s.[{c.Nom}] " +
+                                    $"ELSE 'Z' + RIGHT('00' + CONVERT(varchar(4), k.n), 3) + SUBSTRING(s.[{c.Nom}], 5, 100) END");
+                }
                 else if (siren.Table is not null)
                 {
                     var copie = siren.CopieDe is { } code && parCode.TryGetValue(code, out var de) ? $"k.n % {de.Copies}" : "k.n";
@@ -467,7 +492,7 @@ internal static class BancVolume
             WHERE p.PRCLL_NUM_PC = '2023RJ0021' AND i.INSTN_NUM_ROLE IS NOT NULL ORDER BY i.INSTN_ID_INSTN;
             """, cn) { CommandTimeout = 0 }.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
         foreach (var numero in Judiciaires.Append(instance).OfType<string>().Where(n => n.Length > 0))
-            await Chrono("judiciaire", numero, async ct => (await LectureDossierJudiciaire.LireAsync(cn, numero, ct)) is not null ? "lu" : "absent", SeuilPage);
+            await Chrono("judiciaire", numero, async ct => (await LectureDossierJudiciaire.LireAsync(cn, numero, ct)) is { } a ? $"{a.Nom}, lu" : "absent", SeuilPage);
 
         // Les taches de l'agent.
         foreach (var agent in Agents)

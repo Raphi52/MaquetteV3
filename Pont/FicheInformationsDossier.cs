@@ -11,7 +11,9 @@ public sealed record TacheFicheVue(string Code, string Titre, bool TousChamps, i
 /// <summary>Le bandeau du VERROU KBIS.</summary>
 /// <param name="Attente">Champs soumis a validation pour ce dossier (quand EnAttente).</param>
 /// <param name="Brouillon">Champs modifies dans la demande en cours (quand EnEdition).</param>
-public sealed record VerrouFicheVue(bool EnAttente, int Attente, bool EnEdition, int Brouillon);
+/// <param name="DuGreffe">Un dossier du greffe : RIG V3 le lit sans le modifier, aucune demande n'est proposee -- personne ne la recevrait
+/// (la demande et son « attente » sont ceux de la demonstration ; juge du plan-000b8029, 18/12/2026).</param>
+public sealed record VerrouFicheVue(bool EnAttente, int Attente, bool EnEdition, int Brouillon, bool DuGreffe = false);
 
 /// <summary>Une etape de la frise a jauges.</summary>
 /// <param name="Etat">complet, encours, partiel ou vide (suffixe de la classe rig-frise__pas--).</param>
@@ -496,7 +498,7 @@ public sealed class SessionFicheInformationsDossier
 
         // VERROU KBIS (maquette du 18/09/2026, agent SANS droits).
         var verrou = !Verrou ? null
-            : new VerrouFicheVue(EnAttente, EnAttente ? Attentes[CleAttente] : 0, EnEdition, Brouillon.Count);
+            : new VerrouFicheVue(EnAttente, EnAttente ? Attentes[CleAttente] : 0, EnEdition, Brouillon.Count, DuGreffe: Lues is not null);
 
         // FRISE A JAUGES, la meme que l'ecran de saisie d'une formalite.
         FriseFicheVue? frise = null;
@@ -605,6 +607,8 @@ public sealed class SessionFicheInformationsDossier
         switch (geste)
         {
             case "tousChamps": BasculerTousChamps(); break;
+            case "demanderModification" or "envoyerDemande" when Lues is not null:
+                throw new InvalidOperationException($"« {geste} » : RIG V3 ne modifie pas un dossier du greffe, et personne ne recevrait la demande.");
             case "demanderModification": EnEdition = true; break;
             case "annulerEdition": AnnulerEdition(); break;
             case "envoyerDemande": EnvoyerDemande(); break;

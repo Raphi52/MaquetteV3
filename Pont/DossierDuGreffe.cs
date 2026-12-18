@@ -176,7 +176,9 @@ public sealed partial class SessionPlanTravail
         var d = reel.Affaire;
         var titre = $"{d.Numero} {d.Objet}".TrimEnd() + (d.Siren.Length > 0 ? $"   (Siren : {d.Siren})" : "");
         if (reel is { Etat: EtatDuGreffe.Judiciaire, Judiciaire: { } affaire }) return ArbreJudiciaire(titre, affaire);
-        if (reel.Etat is not (EtatDuGreffe.Lecture or EtatDuGreffe.Lu) || reel.Message == RechercheJudiciaire) return Branche(titre, []);
+        // En lecture, la base n'a pas encore dit ce qu'est ce numéro : une tâche peut porter celui d'une procédure ou d'une inscription. Rien n'est
+        // annoncé, pas même un Kbis (juge du plan-000b8029, 18/12/2026 : « Kbis à jour » s'affichait sur une procédure le temps de la reconnaître).
+        if (reel.Etat is not EtatDuGreffe.Lu) return Branche(titre, []);
         var texte = reel.Lu is { } lu ? TexteDuKbis(ApercuKbisDossier.Vue(lu, reel.Greffe)) : "";
         return Branche(titre,
         [
@@ -200,7 +202,7 @@ public sealed partial class SessionPlanTravail
     /// <summary>Le Kbis à jour, sur la démonstration comme sur un dossier du greffe.</summary>
     private static bool EstKbisAJour(NoeudGed n) => n.Libelle is ArbreDemo.LibelleKbisAJour or LibelleKbisDuGreffe;
 
-    /// <summary>L'extrait d'un dossier du greffe dans la colonne du document : celui de la base, ou la lecture en cours.</summary>
+    /// <summary>L'extrait d'un dossier du greffe dans la colonne du document : celui de la base (l'arbre n'a de Kbis qu'une fois le dossier lu).</summary>
     private ApercuVue ApercuDuGreffe(DossierDuGreffe reel, NoeudGed n)
     {
         var kbis = EstKbisAJour(n) && reel.Lu is { } lu ? ApercuKbisDossier.Vue(lu, reel.Greffe) : null;
@@ -209,7 +211,7 @@ public sealed partial class SessionPlanTravail
         // Un texte : celui d'un courrier écrit depuis la page (PlanTravailActions.cs), le seul élément sans fichier qui en porte un.
         FeuilleApercuVue[] feuilles = document is not null || EstKbisAJour(n) || n.APdf ? []
             : [.. Enumerable.Range(1, Math.Max(1, n.Pages)).Select(f => new FeuilleApercuVue(f, Math.Max(1, n.Pages), TextePage(n, f), null))];
-        return new ApercuVue(n.Extension, n.Pages, n.Date, n.Libelle, reel.Lu is null && EstKbisAJour(n) ? "Lecture de l'extrait Kbis…" : ApercuMessage,
+        return new ApercuVue(n.Extension, n.Pages, n.Date, n.Libelle, ApercuMessage,
                              adresse.Length > 0, adresse, ApercuPage, kbis, feuilles, Editable: false)
         {
             Origine = n.Cle.Length > 0 ? n.Origine : "", Document = adresse.Length > 0 ? null : document, Refus = RefusDuGreffe(n),

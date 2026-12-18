@@ -25,7 +25,8 @@ import { Saisie } from '../session'
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
 
-export interface VerrouFicheVue { enAttente: boolean, attente: number, enEdition: boolean, brouillon: number }
+/** duGreffe : un dossier du greffe, que RIG V3 lit sans le modifier -- ni demande ni envoi (Pont/FicheInformationsDossier.cs). */
+export interface VerrouFicheVue { enAttente: boolean, attente: number, enEdition: boolean, brouillon: number, duGreffe?: boolean }
 
 export interface PasFriseVue {
   index: number
@@ -241,7 +242,12 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             reste celui en vigueur, marque « Modification en attente ». */}
         {vue.verrou !== null && (
           <div className={`rig-verrou ${vue.verrou.enAttente ? 'rig-verrou--attente' : vue.verrou.enEdition ? 'rig-verrou--edition' : ''}`}>
-            {vue.verrou.enAttente ? (
+            {vue.verrou.duGreffe ? (
+              <>
+                <span className="rig-verrou__cadenas" aria-hidden="true">&#128274;</span>
+                <span className="rig-verrou__texte">Lecture seule &mdash; RIG V3 lit ce dossier dans la base du greffe sans le modifier : une modification se fait dans RIG v2.</span>
+              </>
+            ) : vue.verrou.enAttente ? (
               <>
                 <span className="rig-verrou__badge">Modification en attente</span>
                 <span className="rig-verrou__texte">{vue.verrou.attente} champ(s) soumis à la validation d'un responsable &mdash; le KBIS affiché reste celui en vigueur.</span>

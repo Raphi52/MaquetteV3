@@ -211,17 +211,14 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         object Entree(string valeur) => new { s = rang, l = 101, c = Array.FindIndex(sections[rang].Champs, x => x.Colonne == "DATE_ENTREE"), valeur };
         static string DateEntree(VueFiche v, int ligne) => Section(v, "DIRIGEANT").Lignes.Single(l => l.L == ligne).Champs.Single(c => c.Cle.EndsWith(".DATE_ENTREE", StringComparison.Ordinal)).Valeur;
         exiger(DateEntree(Agir("saisir", Entree("01/01/2000")), 101) == "21/12/2015" && Agir("guide") is { Guide: null, Remplissage.Guide: false }, "lecture seule : une saisie est sans effet, la saisie guidée ne s'ouvre pas");
-        var demande = Agir("demanderModification");
-        exiger(demande is { LectureSeule: false, Verrou: { EnEdition: true, Brouillon: 0 }, Remplissage.GuidePossible: true } && DateEntree(demande, 101) == "21/12/2015", "« Demander une modification » : la valeur de la base est la valeur de départ");
-        var modifiee = Agir("saisir", Entree("22/12/2015"));
-        exiger(modifiee.Verrou!.Brouillon == 1 && DateEntree(modifiee, 101) == "22/12/2015" && DateEntree(modifiee, 100) == "21/12/2015" && modifiee.Remplissage!.Remplis == remplies,
-            "la demande porte sur CETTE ligne : l'autre dirigeant garde sa date, les compteurs restent ceux de la base");
-        exiger(Agir("saisir", Entree("21/12/2015")).Verrou!.Brouillon == 0, "revenir à la valeur de la base retire le champ de la demande");
-        Agir("saisir", Entree("23/12/2015"));
-        exiger(Agir("guide").Guide is { Libelle.Length: > 0 } && Agir("validerGuide", "valeur guidée").Verrou!.Brouillon == 2, "en demande, la saisie guidée écrit dans la demande, pas dans l'historique du poste");
-        Agir("guide");
-        var envoyee = Agir("envoyerDemande");
-        exiger(envoyee is { LectureSeule: true, Verrou: { EnAttente: true, Attente: 2 } } && DateEntree(envoyee, 101) == "21/12/2015", "demande envoyée : la fiche montre toujours ce que la base a");
+        // Ni demande ni envoi : RIG V3 ne modifie pas un dossier du greffe, et personne ne recevrait la demande (juge du plan, 18/12/2026).
+        exiger(Agir("filtre", "") is { LectureSeule: true, Verrou: { DuGreffe: true, EnEdition: false, EnAttente: false } }, "un dossier du greffe ne propose pas « Demander une modification »");
+        foreach (var geste in new[] { "demanderModification", "envoyerDemande" })
+        {
+            var refuse = false;
+            try { Agir(geste); } catch (InvalidOperationException) { refuse = true; }
+            exiger(refuse && DateEntree(Agir("filtre", ""), 101) == "21/12/2015", $"« {geste} » est refusé sur un dossier du greffe, la fiche garde ce que la base a");
+        }
         // Une affaire de démonstration au même numéro n'attend rien, et n'a aucune de ces valeurs.
         var exemple = FicheInformationsDossier.Ouvrir(Parametres(null, lues.Numero));
         exiger(FicheInformationsDossier.Vue(exemple) is { DuGreffe: false, Lignes: 0, Verrou.EnAttente: false, Remplissage: { Remplis: 0, Total: 523, GuidePossible: true } }, "la démonstration au même numéro : 523 champs vides, aucune demande en attente, comme avant");

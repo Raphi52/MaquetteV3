@@ -307,16 +307,12 @@ describe('FicheInformationsDossier', () => {
     } finally { largeurs.forEach((l) => l.mockRestore()) }
   })
 
-  it('dossier du greffe : une demande de modification part de la valeur de la base et nomme sa ligne', async () => {
-    const edition = duGreffe(dirigeants(2), { lectureSeule: false, verrou: { enAttente: false, attente: 0, enEdition: true, brouillon: 0 } })
-    const agir = vi.fn(() => edition)
-    const { container } = monter({ 'FicheInformationsDossier.Vue': () => edition, 'FicheInformationsDossier.Agir': agir })
+  it('dossier du greffe : lecture seule, sans demande de modification que personne ne recevrait', async () => {
+    const lecture = duGreffe(dirigeants(2), { verrou: { enAttente: false, attente: 0, enEdition: false, brouillon: 0, duGreffe: true } })
+    const { container } = monter({ 'FicheInformationsDossier.Vue': () => lecture })
     await screen.findByText('Président — ROSNOBLET Stéphane')
-    const entree = container.querySelectorAll('details.rig-infos__ligne')[1]!.querySelectorAll('input')[1]!
-    expect([entree.value, entree.readOnly]).toEqual(['21/12/2015', false])
-    entree.value = '22/12/2015'
-    fireEvent.change(entree)
-    expect(agir).toHaveBeenCalledWith('s1', 'saisir', { s: 24, l: 901, c: 7, valeur: '22/12/2015' })
+    expect(container.querySelector('.rig-verrou__texte')!.textContent).toBe('Lecture seule — RIG V3 lit ce dossier dans la base du greffe sans le modifier : une modification se fait dans RIG v2.')
+    expect(screen.queryByRole('button', { name: 'Demander une modification' })).toBeNull()
   })
 
   it('dossier du greffe : une valeur longue se lit en entier, et ce que la base n\'a pas se dit', async () => {
