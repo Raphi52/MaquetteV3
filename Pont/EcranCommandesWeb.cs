@@ -92,6 +92,7 @@ public sealed record RetenueCw(string Code, string Designation, bool Radie, stri
 /// (EcranCommandesWebPropositions.cs). RienNeCorrespond : aucun dossier ni non-inscrit
 /// du greffe pour cette commande en cours -- l'ecran montre l'encart « Que faire ? »
 /// (demande du 18/12/2026, conv-2765 ; EcranCommandesWebPropositions.cs, SansDossierConnu).
+/// Creation : « Créer le non-inscrit… » de cet encart, sa confirmation et son refus (EcranCommandesWebPropositions.cs) ; nulle sans encart.
 /// </summary>
 public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue, bool Deplie, bool Traitee,
                                      RetenueCw? Retenue, string RechSiren, string RechRaison,
@@ -99,7 +100,8 @@ public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue
                                      EntiteCw[] Entites, string ResumeRapprochement,
                                      string CommandeSiren, string CommandeRaison, string CommandeGestion,
                                      bool RechercheOuverte, FaceCw? Face, PropositionCw[] Propositions,
-                                     string TexteDossier, string? Pourquoi, bool RienNeCorrespond = false);
+                                     string TexteDossier, string? Pourquoi, bool RienNeCorrespond = false,
+                                     CreationNonInscritCw? Creation = null);
 
 public sealed record ItemTypeCw(bool Regroupement, string Code, string Libelle, bool Enfant, bool Coche);
 /// <summary>Les types commandes ; <c>NonReconnus</c> : les types recus sans case (Inscriptions_NonReconnus de NeoRIG), nul sinon.</summary>
@@ -464,6 +466,7 @@ public sealed partial class SessionCommandesWeb
         BandeOuverte = null;
         MotifSaisi = string.Empty;
         CoordonneesOuvertes = false;
+        (CreationOuverte, RefusCreation) = (false, null);
 
         RechSiren = c.Siren;
         RechRaison = c.Denomination;
@@ -894,6 +897,11 @@ public sealed partial class SessionCommandesWeb
             case "Comparer": Comparer(Entite(Texte(valeur)) ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
             case "Retenir": Retenir(Entite(Texte(valeur))
                                     ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
+            // « Créer le non-inscrit… » de l'encart « Que faire ? » : la confirmation, puis « Créer » (EcranCommandesWebPropositions.cs) ;
+            // en base, « Créer » part au serveur avant la session (EcranCommandesWebBase.cs, AgirAsync).
+            case "OuvrirCreationNonInscrit": OuvrirCreationNonInscrit(); break;
+            case "AnnulerCreationNonInscrit": CreationOuverte = false; break;
+            case "CreerNonInscrit": CreerNonInscrit(); break;
             case "CocherTous":
                 if (Selection is { } s) CocherTous(TraitementCommandes.CasesCommandees(s), valeur.GetBoolean());
                 break;
@@ -1268,7 +1276,7 @@ public sealed partial class SessionCommandesWeb
             PannePropositions ?? Resultat.Message, vueEntites,
             entites.Count > 0 ? TraitementCommandes.ResumeRapprochement(entites, affichees.Sum(a => a.Lignes.Count)) : "",
             Tiret(TraitementCommandes.FormaterSiren(c.Siren)), Tiret(c.Denomination), Tiret(c.NumeroGestion.Trim()),
-            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), SansDossierConnu(c));
+            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), SansDossierConnu(c), VueCreation(c));
     }
 
     /// <summary>Les champs d'identite d'un dossier, sous la forme qui sert a les comparer.</summary>

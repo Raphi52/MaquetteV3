@@ -412,7 +412,7 @@ export function EcranGestionAudiences() {
                     <td title={x.type}><Pastille teinte={TeinteType[x.type] ?? 'gris'}>{x.type}</Pastille></td>
                     {modeCabinet ? <CelluleIdentite nom={x.juge} titre={x.juge} /> : <td>{x.section}</td>}
                     <td title={x.typeClassement}>
-                      <PointEtat teinte={TeinteClassement[x.typeClassement] ?? 'gris'}>{x.typeClassement}</PointEtat>
+                      {x.typeClassement ? <PointEtat teinte={TeinteClassement[x.typeClassement] ?? 'gris'}>{x.typeClassement}</PointEtat> : null}
                     </td>
                   </tr>
                   {estOuverte && (

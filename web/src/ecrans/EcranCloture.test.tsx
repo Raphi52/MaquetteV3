@@ -253,6 +253,8 @@ describe('EcranCloture branche sur la base', () => {
     const ligne = container.querySelector('tbody tr')!
     expect(ligne.textContent).toContain('GAMMA BASE')
     expect(ligne.textContent).toContain('au forfait')
+    // Sans type de classement (les 45 procedures de RIG_DEV au 18/12), la cellule reste vide : plus de puce sans texte (lot 10).
+    expect(ligne.querySelector('.rig-lm-pastille')).toBeNull()
     // La limite du 20/11 est depassee au 27/11.
     expect(ligne.className).toContain('rig-table__ligne--alerte')
     expect(container.querySelector('.rig-tcw__exemple')).toBeNull()

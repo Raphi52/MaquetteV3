@@ -238,6 +238,14 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
   const [rapideWeb, setRapideWeb] = useState('')
   const [rapidePanier, setRapidePanier] = useState('')
   const [filtreInscriptions, setFiltreInscriptions] = useState('')
+  // La hauteur de la grille des inscriptions avec toutes ses cases, prise a la premiere lettre tapee : tant que le filtre resserre les
+  // cases, la grille la garde et la page ne remonte plus sous le champ (captures du lot 10 du plan-d19f5870 : 120 px de saut en bas de page).
+  const grilleInscriptions = useRef<HTMLDivElement>(null)
+  const [hauteurInscriptions, setHauteurInscriptions] = useState<number | null>(null)
+  const filtrerInscriptions = (texte: string) => {
+    if (filtreInscriptions.trim() === '' && texte.trim() !== '') setHauteurInscriptions(grilleInscriptions.current?.offsetHeight ?? null)
+    setFiltreInscriptions(texte)
+  }
 
   // Les lignes affichees de chaque liste, et leurs cases cochees (avant le premier rendu de la session aussi : les hooks ne
   // dependent pas de la reponse du pont). Une ligne sortie par un filtre quitte la selection.
@@ -770,12 +778,14 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                 {/* Le filtre ne resserre que les cases montrees : « Tout cocher » et chaque case gardent leur geste. */}
                 <div className="rig-choix-multiples">
                   <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label="Filtrer les inscriptions"
-                         spellCheck={false} autoComplete="off" value={filtreInscriptions} onChange={(e) => setFiltreInscriptions(e.target.value)}
+                         spellCheck={false} autoComplete="off" value={filtreInscriptions} onChange={(e) => filtrerInscriptions(e.target.value)}
                          onKeyDown={(e) => {
                            if (e.key === 'Escape' && filtreInscriptions !== '') { e.preventDefault(); e.stopPropagation(); setFiltreInscriptions('') }
                          }} />
                 </div>
-                <div className="rig-inscriptions">
+                <div className="rig-inscriptions" ref={grilleInscriptions}
+                     style={filtreInscriptions.trim() !== '' && hauteurInscriptions
+                       ? { minHeight: hauteurInscriptions, alignContent: 'start' } : undefined}>
                   <button className={bascule(a.toutCoche)} onClick={() => geste('ToutCocher')}>
                     <span className="rig-bascule__temoin"></span><span>Tout cocher</span>
                   </button>

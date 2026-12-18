@@ -300,8 +300,8 @@ describe('dans l’écran des comptes annuels', () => {
     expect(pont.appels.mock.calls.some((x) => String(x[0]).startsWith('AnalyseDca.'))).toBe(false)
   })
 
-  it('jumeau : une autre saisie générée avec une étape « Pièces jointes » n’a pas le panneau', async () => {
-    const { container } = await ecranDca({ ...dca, code: 'PROC_AUTRE' })
+  it('jumeau : une saisie générée sans l’étape « Réclamation ou refus » n’a pas le panneau', async () => {
+    const { container } = await ecranDca({ ...dca, marches: dca.marches.filter((m) => m.titre !== 'Réclamation ou refus') })
     fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Dématérialisé (INPI, CREFO)' } })
     fireEvent.click(etapeFrise(container, 'Pièces jointes'))
     expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()

@@ -55,7 +55,11 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     {
         DossierDca? dossier;
         try { dossier = await DossierDca.LireAsync(baseGreffe, idFlux, ct); }
-        catch (SqlException ex) { return Impossible(idFlux, $"lecture de la base en erreur : {ex.Message}"); }
+        catch (SqlException ex)
+        {
+            JournalAnalyse.Journal?.LogError(ex, "Analyse DCA, flux {Flux} : lecture de la base en erreur", idFlux);
+            return Impossible(idFlux, $"lecture de la base en erreur : {ex.Message}");
+        }
         return dossier is null ? Impossible(idFlux, $"flux introuvable : aucune ligne v2.DEMAT_DCA ne porte l'identifiant {idFlux}")
                                : await AnalyserAsync(dossier, ct);
     }
@@ -73,6 +77,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
             try { lues = await pieces.LireAsync(idFlux, ct); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                JournalAnalyse.Journal?.LogError(ex, "Analyse DCA, flux {Flux} : lecture des pièces en échec", idFlux);
                 return Impossible(idFlux, $"lecture des pièces en échec : {ex.Message}");
             }
             if (lues.Introuvables is not null) raisonPieces = $"pièces introuvables ({lues.Emplacement}) : {lues.Introuvables}";
@@ -145,6 +150,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         try { if (c.AvantLecture?.Invoke(dossier) is { } s) return R(s.Verdict, s.Preuve, s.Raison); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : erreur du contrôle {Controle}", c.Id);
             return R(Verdict.JeNeSaisPas, null, $"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
         }
         var (reponse, piece, pourquoi) = await DemanderAsync(c.Question, c.Piece, lues, raisonPieces, ct);
@@ -157,6 +163,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : erreur du contrôle {Controle}", c.Id);
             return R(Verdict.JeNeSaisPas, null, $"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
         }
     }
@@ -181,6 +188,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         try { reponse = await ia.RepondreAsync(question, piece, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : lecture IA en échec");
             return (null, piece, $"lecture IA en échec : {ex.Message}");
         }
         if (!reponse.Sait) return (null, piece, reponse.Raison ?? "réponse sans page ou sans phrase citée");

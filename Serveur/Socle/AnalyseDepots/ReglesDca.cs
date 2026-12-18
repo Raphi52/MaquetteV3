@@ -195,6 +195,7 @@ public static partial class ReglesDca
         try { r = regle(); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : erreur du contrôle {Controle}", c.Id);
             r = NeSaitPas($"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
         }
         return new ResultatControle(c.Id, c.Libelle, c.Theme, r.Verdict, r.Preuve, r.Raison, r.Verdict == Verdict.NonConforme ? r.Motif : null, etage);

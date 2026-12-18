@@ -109,6 +109,13 @@ public sealed record NonInscritCree(int Id, string Numero, bool Repris, bool Per
 {
     private const string MotRepris = "repris", MotCree = "cree", MotPersonneMorale = "personne-morale-supposee";
 
+    /// <summary>Le refus de NéoRIG sans adresse de l'entreprise (RegleCreationNonInscrit.cs:32-34) : le serveur le rend, l'écran le met en
+    /// bulle sur « Créer le non-inscrit… », qu'il désactive (lot 3 du plan-0bad6f9f, Pont/EcranCommandesWebPropositions.cs).</summary>
+    public const string AdresseRequise = "La commande ne porte pas d'adresse d'entreprise : le non-inscrit ne peut pas être créé.";
+
+    /// <summary>Ce que NéoRIG ajoute quand le non-inscrit est créé sans SIREN (Libelles.resx:585) : le serveur et l'écran le disent.</summary>
+    public const string PersonneMoraleSupposeeAVerifier = "Sans SIREN, le non-inscrit est enregistré comme personne morale : vérifiez ce point.";
+
     /// <summary>Les Ids du résultat : [identifiant, numéro, « repris » ou « cree », « personne-morale-supposee » ou vide].</summary>
     public string[] EnIds() => [Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Numero, Repris ? MotRepris : MotCree,
                                 PersonneMoraleSupposee ? MotPersonneMorale : ""];

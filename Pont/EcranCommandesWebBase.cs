@@ -97,6 +97,16 @@ public static partial class EcranCommandesWeb
             s.SuivreAutomate(etat, panne, relue?.Valeur, relue?.Message);
             return s.Vue(session);
         }
+        // « Créer » de la confirmation de « Créer le non-inscrit… » (lot 3 du plan-0bad6f9f) : la route du lot 2 cree ou reprend le non-inscrit
+        // (CreationNonInscritCommandesWeb.cs), il est relu par son numero, puis retenu (EcranCommandesWebPropositions.cs).
+        if (branche && s.CreationEnBase(geste) is { } creation)
+        {
+            var r = await EcranGenere.EnvoyerGesteAsync(serveur!, greffe!, RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.CreerNonInscrit, greffe!), creation);
+            var cree = r.Fait ? NonInscritCree.Lire(r.Ids) : null;
+            var relu = cree is not null && s.RelectureNonInscrit(cree.Numero) is { } relecture ? await ProposerAsync(serveur!, greffe!, relecture) : default;
+            s.ApresCreation(r, cree, relu.Entites ?? []);
+            return s.Vue(session);
+        }
         // La saisie au guichet (lot 3 du plan-d8defb72) : ses gestes passent par le serveur (EcranCommandesWebGuichet.cs).
         var guichet = branche && await s.GuichetAsync(serveur!, greffe!, geste, valeur);
         var (route, demande) = !branche || guichet ? (null, null)
@@ -432,10 +442,11 @@ public sealed partial class SessionCommandesWeb
                                     e.ProcedureCollective, [new LigneEntite(TraitementCommandes.NatureSiege, adresse, e.NbInscriptions)]);
     }
 
-    /// <summary>L'entite de cle <paramref name="cle"/> : en base, celle de la recherche ou deja retenue ; sinon la demonstration.</summary>
+    /// <summary>L'entite de cle <paramref name="cle"/> : en base, celle de la recherche ou deja retenue ; sinon la demonstration, et les
+    /// non-inscrits qu'elle a crees en memoire (« Créer le non-inscrit… », EcranCommandesWebPropositions.cs).</summary>
     private EntiteRapprochee? Entite(string? cle)
     {
-        if (!EnBase) return TraitementCommandes.Entite(cle);
+        if (!EnBase) return TraitementCommandes.Entite(cle) ?? CreesEnMemoire.FirstOrDefault(e => e.Cle == cle);
         if (string.IsNullOrEmpty(cle)) return null;
         return Resultat.Entites.FirstOrDefault(e => e.Cle == cle) ?? Proposes.GetValueOrDefault(cle) ?? Retenues.GetValueOrDefault(cle);
     }
@@ -584,6 +595,40 @@ public sealed partial class SessionCommandesWeb
             ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)],
                              new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampMotif] = MotifSaisi }) { Nom = "Rejeter" }
             : null;
+
+    /// <summary>Le geste du serveur quand <paramref name="geste"/> est « Créer » de la confirmation ouverte sur une commande lue en base qui se
+    /// cree (EcranCommandesWebPropositions.cs, ACreer) ; null sinon -- rien ne part.</summary>
+    internal GesteEcran? CreationEnBase(string geste)
+        => EnBase && geste == "CreerNonInscrit" && ACreer() is { } c
+            ? new GesteEcran(TypeGeste.Creer, [c.Id.ToString(CultureInfo.InvariantCulture)], new Dictionary<string, string>()) { Nom = "Créer le non-inscrit" }
+            : null;
+
+    /// <summary>La recherche qui relit le non-inscrit cree ou repris par son numero : celle du champ du dossier (RoutesCommandesWeb.Propositions),
+    /// comme « Sélectionner le NI » de NéoRIG le cherche par son numero (ActionsNonInscritRapprochement.cs) ; null sans commande choisie.</summary>
+    internal RecherchePropositions? RelectureNonInscrit(string numero)
+        => Selection is { } c ? new RecherchePropositions(c.Siren, c.Denomination, c.NumeroGestion, numero) : null;
+
+    /// <summary>
+    /// Apres « Créer » en base : refuse, le message de NéoRIG reste dans l'encart, rien n'est retenu ; cree ou repris, le non-inscrit relu par
+    /// sa cle dans <paramref name="relus"/> est retenu -- absent de la relecture, celui que la commande decrit (sa denomination, son SIREN,
+    /// l'adresse de l'entreprise de son flux : ce que la route a ecrit).
+    /// </summary>
+    internal void ApresCreation(ResultatGeste r, NonInscritCree? cree, EntiteRapprochee[] relus)
+    {
+        CreationOuverte = false;
+        if (Selection is not { } c) return;
+        if (cree is null)
+        {
+            // Fait sans dire quel non-inscrit (une reponse hors contrat) : rien n'est retenu au hasard.
+            RefusCreation = r.Fait ? $"{r.Message} Le serveur n'a pas dit quel non-inscrit : cherchez-le à nouveau." : r.Message;
+            return;
+        }
+        var cle = CleNonInscrit(cree.Id);
+        var nonInscrit = relus.FirstOrDefault(e => e.Cle == cle)
+            ?? new EntiteRapprochee(cle, cree.Numero, c.Denomination.Trim(), TraitementCommandes.Chiffres(c.Siren), "PM", NonInscrit: true, Radie: false,
+                                    ProcedureCollective: false, [new LigneEntite(TraitementCommandes.NatureSiege, c.AdresseEntreprise?.EnUneLigne ?? "", 0)]);
+        RetenirCree(c, nonInscrit, cree);
+    }
 
     /// <summary>
     /// Le geste du serveur quand <paramref name="geste"/> valide la commande ouverte d'une session lue en base ET que son escalier
@@ -795,5 +840,6 @@ public sealed partial class SessionCommandesWeb
         DateTraitement = c.DateTraitement,
         ValideePar = c.ValideePar,
         AutreGreffe = c.AutreGreffe,
+        AdresseEntreprise = c.AdresseEntreprise,
     };
 }

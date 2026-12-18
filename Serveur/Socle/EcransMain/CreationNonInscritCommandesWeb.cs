@@ -71,8 +71,9 @@ public static class CreationNonInscritCommandesWeb
     /// <summary>NINSC_NUM_NON_INSCRIT, varchar(11) (CreationNonInscritRepository.LongueurMaxNumero).</summary>
     public const int LongueurMaxNumero = 11;
 
-    // Les refus de NéoRIG, au mot près (RegleCreationNonInscrit.cs:32-46, CreationNonInscritErrors.cs:9-20).
-    public const string AdresseRequise = "La commande ne porte pas d'adresse d'entreprise : le non-inscrit ne peut pas être créé.";
+    // Les refus de NéoRIG, au mot près (RegleCreationNonInscrit.cs:32-46, CreationNonInscritErrors.cs:9-20). AdresseRequise et
+    // PersonneMoraleSupposee, l'écran les dit aussi (Pont/EcranCommandesWebPropositions.cs) : ils vivent dans le contrat commun (NonInscritCree).
+    public const string AdresseRequise = NonInscritCree.AdresseRequise;
     public const string DenominationRequise = "La commande ne porte pas de dénomination : le non-inscrit ne peut pas être créé.";
     public static readonly string DenominationTropLongue = $"La dénomination dépasse {LongueurMaxDenomination} caractères.";
     public const string SirenInvalide = "Le SIREN de la commande doit comporter 9 chiffres.";
@@ -83,7 +84,7 @@ public static class CreationNonInscritCommandesWeb
 
     // Ce que l'écran dit après le geste : la première phrase des messages de NéoRIG, au mot près (Libelles.resx:581-589).
     public const string Cree = "Non-inscrit créé.";
-    public const string PersonneMoraleSupposee = "Sans SIREN, le non-inscrit est enregistré comme personne morale : vérifiez ce point.";
+    public const string PersonneMoraleSupposee = NonInscritCree.PersonneMoraleSupposeeAVerifier;
     public const string Repris = "Non-inscrit déjà connu pour ce SIREN : il est repris, rien n'a été créé.";
 
     /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
