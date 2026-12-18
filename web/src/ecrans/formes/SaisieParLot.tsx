@@ -17,10 +17,12 @@ import { appeler } from '../../pont'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, Provenance, Sections, TableLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion, estSiren,
-  manquantes, obligatoire, partiesDe, refus, saisissable, useAnnonce, useErreurs, versLaBase,
+  Annonce, ChampSaisie, Provenance, Sections, TableLignes, actionsCopieLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion,
+  estSiren, manquantes, obligatoire, partiesDe, refus, saisissable, useAnnonce, useCocheesVisibles, useErreurs, versLaBase,
   type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
 } from './commun'
+import { useRechercheEtFacettes } from './facettes'
+import { SANS_CRITERE } from './FicheParLot'
 
 /** Le resultat d'une ligne du lot (Contrats ResultatLigneLot) : celui de son geste unitaire. */
 export interface ResultatLigneLotVue { cle: string; resultat: ResultatGesteVue }
@@ -118,6 +120,11 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
   const [rangs, poserRangs] = useState<Rang[]>([])
   const [collage, poserCollage] = useState('')
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
+  // La liste du greffe se filtre comme celle de la fiche par lot (plan-d19f5870, lot 7) : les lignes cochees sont resserrees sur les
+  // lignes affichees, un filtre ne laisse jamais une ligne masquee partir dans le lot.
+  const [texte, poserTexte] = useState('')
+  const { visibles, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE)
+  const choisies = useCocheesVisibles(visibles, cochees, poserCochees)
   const [occupe, poserOccupe] = useState(false)
   const [facultativesOuvertes, poserFacultativesOuvertes] = useState(false)
   const [annonce, annoncer] = useAnnonce()
@@ -158,7 +165,6 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
     annoncer(`${pluriel(lus.length - doublons, 'ligne ajoutée', 'lignes ajoutées')} au lot${doublons > 0 ? ` ; ${pluriel(doublons, 'doublon ignoré', 'doublons ignorés')}` : ''}.`)
   }
   const ajouterCochees = () => {
-    const choisies = lignes.filter((l) => cochees.has(l.i))
     const doublons = ajouter(choisies.map((l) =>
       neuf(Object.fromEntries(parLigne.map((x) => [x.cle, valeurMontree(x, l)]).filter(([, v]) => v !== '')),
         l.precisions ? `${l.nom} · ${l.precisions}` : l.nom)))
@@ -426,22 +432,26 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
       </ListeModerne>
 
       <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
-        <EnteteListe titre="Saisies du greffe" synthese={<><b>{lignes.length}</b> {d.sujet}{cochees.size > 0 && <> · {cochees.size} cochée{cochees.size > 1 ? 's' : ''}</>}</>} />
+        <EnteteListe titre="Saisies du greffe"
+                     synthese={<><b>{filtre ? `${visibles.length} sur ${lignes.length}` : lignes.length}</b> {d.sujet}
+                       {choisies.length > 0 && <> · {choisies.length} cochée{choisies.length > 1 ? 's' : ''}</>}</>}
+                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} facettes={facettes} />
         {vue && <Provenance vue={vue} />}
         {/* Ici une ligne cochee n'est pas la cible d'un geste : elle APPORTE son dossier au lot (valeurMontree). Toute ligne se coche donc, deposee,
             en reclamation ou refusee comprise -- un autre exercice du meme dossier, la reponse a une reclamation : l'ecrivain controle chaque
             ligne. fix-ok: mesure sur le bureau cache le 04/12/2026 (PROC_DCA, copie de dev 3801) -- les 829 demandes DCA etaient toutes figees
             (reclamation, depose, refuse) : aucune ne se cochait, le pre-remplissage ne servait jamais. */}
-        <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
+        <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length}
                      cases={{
                        cochees, cochable: () => true,
                        basculer: (i) => poserCochees((avant) => { const s = new Set(avant); if (!s.delete(i)) s.add(i); return s }),
-                       toutes: (cocher) => poserCochees(cocher ? new Set(lignes.map((l) => l.i)) : new Set()),
+                       toutes: (cocher) => poserCochees(cocher ? new Set(visibles.map((l) => l.i)) : new Set()),
                      }} />
         {/* La barre noire de selection sous la liste, a la place du bouton du pied (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427). */}
-        <BarreSelection nombre={cochees.size} vider={() => poserCochees(new Set())}
-                        actions={[{ libelle: 'Ajouter les lignes cochées au lot', fort: true, agir: ajouterCochees }]} />
+        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+                        actions={[{ libelle: 'Ajouter les lignes cochées au lot', fort: true, agir: ajouterCochees },
+                                  ...actionsCopieLignes(d, () => choisies)]} />
       </ListeModerne>
     </div>
   )

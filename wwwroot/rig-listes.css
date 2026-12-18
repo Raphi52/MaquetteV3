@@ -298,7 +298,9 @@
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif) {
     background: linear-gradient(120deg, var(--rig-accent), color-mix(in srgb, var(--rig-accent) 62%, var(--rig-liste-violet))); color: var(--rig-surface);
   }
-  & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)::after { color: inherit; opacity: .8; }
+  /* [data-compte] comme la regle du compte au-dessus, sinon elle l'emporte (plus precise) et le compte reste en --rig-texte-3 sur l'accent,
+     illisible. fix-ok: mesure sur le bureau cache (lot 7 du plan-d19f5870, 18/12/2026) -- « Refus 38 » coche dans les Etats de Demandes. */
+  & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)[data-compte]::after { color: inherit; opacity: .8; }
   & :is(.rig-filtre-valeur[aria-pressed="true"], [data-valeurs] > .rig-bascule--actif)::before { box-shadow: 0 0 0 2px var(--rig-surface); }
 
   /* Un filtre qui s'ecrit : son nom et sa saisie sur la meme ligne, soulignes ; rempli, le trait prend l'accent. */

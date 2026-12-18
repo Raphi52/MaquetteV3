@@ -224,6 +224,28 @@ describe('Saisie par lot : une grille, une ligne par dossier, l’écrivain de l
     expect(numeroDe(c, 1).closest('td')!.querySelector('.rig-saisie-champ__erreur')!.textContent).toBe('« Numéro de gestion » est obligatoire.')
   })
 
+  // La liste du greffe se filtre et se coche en entier (plan-d19f5870, lot 7 : le garde-fou de regles.test.ts l'a trouvee sans filtre).
+  it('la liste du greffe se filtre : une ligne cochée puis masquée quitte la sélection et n’entre pas au lot ; Copier et Exporter suivent', async () => {
+    const lignes: LigneEcranVue[] = [
+      { nom: 'ALPHA SARL · 2001B26001', precisions: 'Exercice 2025', groupe: 'Guichet', etat: 'AFaire', faites: [], id: '11' },
+      { nom: 'BETA SAS · 2001B26002', precisions: 'Exercice 2025', groupe: 'Guichet', etat: 'AFaire', faites: [], id: '12' },
+    ]
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base(lignes), 'EcranGenere.Lot': ecrivain() })
+    const c = await ouvrirParLot(pont)
+    await waitFor(() => expect(c.querySelector('input[aria-label="Cocher BETA SAS · 2001B26002"]')).not.toBeNull())
+    fireEvent.click(c.querySelector('input[aria-label="Tout cocher"]')!)
+    const barre = () => c.querySelector('[role=toolbar][aria-label="Actions sur la sélection"]')!
+    expect(barre().querySelector('.rig-lm-selection__nombre')!.textContent).toBe('2')
+    expect([...barre().querySelectorAll('.rig-lm-selection__action')].map((b) => b.textContent))
+      .toEqual(['Ajouter les lignes cochées au lot', 'Copier', 'Exporter'])
+    fireEvent.change(c.querySelector('input[aria-label="Rechercher…"]')!, { target: { value: 'alpha' } })
+    await waitFor(() => expect(c.querySelector('input[aria-label="Cocher BETA SAS · 2001B26002"]')).toBeNull())
+    await waitFor(() => expect(barre().querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1'))
+    fireEvent.click(bouton(c, 'Ajouter les lignes cochées au lot'))
+    expect(rangees(c)).toHaveLength(1)
+    expect(numeroDe(c, 0).value).toBe('2001B26001')
+  })
+
   it('sans base (démonstration) : rien n’est envoyé, le lot reste ; un descripteur qui refuse le lot n’offre pas « Par lot »', async () => {
     const pont = installerFauxPont({ 'EcranGenere.Lignes': () => ({ ...base(), mode: 'exemple', exemples: ['Guichet'] }), 'EcranGenere.Lot': ecrivain() })
     const c = await ouvrirParLot(pont)

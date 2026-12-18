@@ -188,6 +188,10 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
     <ListeModerne>
       <div className="rig-table-cadre rig-tcw__tableau">
         <table className="rig-table rig-lm-table" aria-label="Commandes">
+          {/* La case a sa largeur, comme dans les autres listes (34 px) : la table est en disposition fixe (rig-listes.css), une colonne
+              sans largeur se partage la place libre avec « Raison ». fix-ok: mesure sur le bureau cache (lot 7 du plan-d19f5870,
+              18/12/2026) -- la case occupait ~300 px avant « Reçue le ». */}
+          {!compact && <colgroup><col style={{ width: 34 }} />{colonnes.map((c) => <col key={c.titre} />)}</colgroup>}
           <thead>
             <tr>
               {!compact && <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={lignes.length === 0} />}

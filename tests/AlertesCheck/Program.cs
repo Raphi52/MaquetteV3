@@ -535,8 +535,11 @@ Exiger(sansDca.Length == a.Count(x => x.Categorie != CatalogueAlertes.Dca),
 // --- 6. Le nom de la tuile
 Exiger(pont.Contains("\"alertes\",     \"A traiter\""),
     "la tuile des alertes s'appelle « A traiter »");
+// Depuis le lot 6 du plan-d19f5870 (commit 2ab39d6e), les bascules des reglages passent par la fonction Bascules de Tuiles.tsx
+// (« Tout / Aucun » et filtre au-dessus) : chaque bouton remonte geste(nom, c.id), et la liste des categories lui donne nom="categorie".
 Exiger(pont.Contains("AlertesParCategorie") && pont.Contains("BasculerCategorie")
-       && tuiles.Contains("onClick={() => geste('categorie', c.id)}"),
+       && Regex.IsMatch(tuiles, @"<Bascules [^>]*choix=\{vue\.categories\} nom=""categorie"" geste=\{geste\}")
+       && tuiles.Contains("onClick={() => geste(nom, c.id)}"),
     "la tuile groupe par categorie et sait en eteindre une");
 
 // --- 7. LES WIDGETS METIER : un par categorie de la feuille (17/09/2026)
