@@ -4335,15 +4335,17 @@
 .rig-tcw__panneau .rig-tcw__bande { border-radius: 12px; }
 .rig-tcw__bande .rig-tcw__bouton { border-radius: 999px; }
 
-/* --- Fenetre etroite (maquette 6, sous 640 px de large) : tout s'empile -- la liste au-dessus de la commande, et c'est l'ecran qui
-   defile (jamais deux defilements l'un dans l'autre, rig-listes.css : aucune hauteur bornee). Une commande ouverte, la liste ne garde
+/* --- Fenetre etroite (maquette 6, sous 640 px de large) : tout s'empile -- la liste au-dessus de la commande, et c'est la scene qui
+   defile, entre le bandeau et les familles qui restent en bas comme le dock de l'accueil (jamais deux defilements l'un dans l'autre,
+   rig-listes.css : aucune hauteur bornee). Pas .rig-tcw : une regle @container ne s'applique jamais a l'element qui porte ce container
+   (overflow-y y restait hidden, mesure Chrome 159, et l'ecran etait coupe en bas). Une commande ouverte, la liste ne garde
    que sa ligne et ses deux voisines (la maquette en montre trois) : sinon la commande descend sous toutes les lignes. Si la recherche a
    retire sa ligne de la liste, rien n'est cache (tbody:has) : sans elle, la regle cachait toutes les lignes. Seule la marche
    en cours garde son nom. L'automate passe sous les pastilles au lieu de disparaitre. --- */
 @container tcw (max-width: 640px) {
-  .rig-tcw { overflow-y: auto; }
   .rig-tcw__bandeau { border-radius: 22px; }
-  .rig-tcw__scene { display: flex; flex-direction: column; gap: 10px; flex: none; }
+  /* hidden en largeur : le panneau qui glisse (rig-tcw-glisser, 32 px) n'ouvre pas de barre de defilement horizontale. */
+  .rig-tcw__scene { display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; }
   .rig-tcw__scene > .rig-tcw__poignee { display: none; }
   .rig-tcw__liste, .rig-tcw__panneau { flex: none; }
   .rig-tcw__detail { overflow: visible; }

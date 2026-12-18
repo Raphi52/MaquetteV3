@@ -647,6 +647,30 @@ describe('EcranCommandesWeb', () => {
     expect(cachees(filtree.container)).toEqual([])
   })
 
+  it('fenetre etroite : la scene defile entre le bandeau et les familles, aucune regle ne vise l\'ecran qui porte le container', async () => {
+    // Une regle @container ne s'applique jamais a l'element qui porte ce container (Chrome 159, mesure du 18/12/2026 : overflow-y
+    // reste hidden). « .rig-tcw { overflow-y: auto } » y etait sans effet : a moins de 640 px, l'ecran restait coupe en bas et le menu
+    // des familles hors d'atteinte. Chaque regle du bloc est jouee sur le vrai DOM de l'ecran, commande ouverte.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const debut = feuille.indexOf('@container tcw (max-width: 640px) {')
+    const regles = [...feuille.slice(debut, feuille.indexOf('\n}\n', debut)).matchAll(/\n\s*([^{}\n]+)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+    expect(regles.length, 'regles du bloc de la fenetre etroite').toBeGreaterThan(5)
+
+    session({ ...vueDeBase(), panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByRole('button', { name: 'Fermer' })
+    const ecran = container.querySelector('.rig-tcw')!
+    expect(regles.filter((r) => ecran.matches(r.selecteur)).map((r) => r.selecteur)).toEqual([])
+
+    const scene = ecran.querySelector('.rig-tcw__scene')!
+    const defile = regles.filter((r) => scene.matches(r.selecteur) && /overflow(-y)?:\s*(hidden\s+)?auto\b/.test(r.declarations))
+    expect(defile.map((r) => r.selecteur), 'la scene est ce qui defile').toHaveLength(1)
+    expect(defile[0]!.declarations).not.toMatch(/flex:\s*none/)
+    // Les familles, soeur de la scene sous elle : hors de ce qui defile, elles restent en bas comme le dock de l'accueil.
+    expect(scene.nextElementSibling?.className).toBe('rig-tcw__etiquettes')
+  })
+
   it('la ligne de la commande ouverte reste visible dans la liste quand « Suivant » avance', async () => {
     const original = Element.prototype.scrollIntoView
     const montrees: string[] = []
