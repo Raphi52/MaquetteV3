@@ -1,6 +1,6 @@
 # Fiabilité de l'analyse des DCA dématérialisés — contrôle par contrôle
 
-Produit le 18/12/2026 à 07:22 par le banc `tests\AnalyseDcaFiabiliteCheck` (mesure sur base). Fichier régénéré à chaque mesure : ne pas l'éditer à la main.
+Produit le 18/12/2026 à 09:13 par le banc `tests\AnalyseDcaFiabiliteCheck` (mesure sur base). Fichier régénéré à chaque mesure : ne pas l'éditer à la main.
 
 | | |
 |---|---|
@@ -21,7 +21,8 @@ Produit le 18/12/2026 à 07:22 par le banc `tests\AnalyseDcaFiabiliteCheck` (mes
 - **Avis du greffier contrôle par contrôle** (`soc.AvisAnalyseDepot`, ils priment sur le motif) : 0.
 - La copie V3 lue ne connaît que 29 des 22 724 dépôts tranchés de la période (492 flux DEMAT_DCA en tout) : le moteur lit les autres dossiers dans SQL-DEV\DEV / RIG_DEV (tables dbo.*, lecture seule).
 - Avis écarté de la référence : analyse n° 70, contrôle `presence_affectation_resultat`, agent arthur.lepley — avis d'essai du lot 5 (écran DCA) pour prouver qu'un avis cliqué est relu, donné le 18/12/2026 à 04:25 dans la copie de dev (message de conv-2748) : pas un avis de greffier.
-- Périmètre du moteur V3 : les dépôts dont les pièces sont joignables, ceux qu'a jugés l'IA de RIG v2 et ceux de la copie V3 — 167 dépôts ; dossiers lus dans la copie V3 : 29, dans SQL-DEV\DEV / RIG_DEV (tables dbo.*) : 138.
+- Périmètre du moteur V3 : les dépôts dont les pièces sont joignables, ceux qu'a jugés l'IA de RIG v2 et ceux de la copie V3 — 167 dépôts ; dossiers lus dans la copie V3 : 19, dans SQL-DEV\DEV / RIG_DEV (tables dbo.*) : 148.
+- **Copie V3 de dev incomplète** : relue contre SQL-DEV\DEV / RIG_DEV sur ses 29 dépôts, il lui manque pour 10 d'entre eux ce que la source a — détail, et ce que la mesure en fait, dans « Pourquoi le moteur V3 ne sait pas ».
 
 ## La décision du greffier se lit-elle par motif ? (hypothèse du cadrage, tranchée ici)
 
@@ -76,26 +77,79 @@ Motifs non rattachés les plus fréquents (3 fois au moins) — candidats pour l
 | Retirer le compte de résultat de la pièce du bilan, cela pourrait nuire à la confidentiali… | 5 |
 | Nous sommes contraint de refuser votre dossier pour incohérence. En effet, nous voyons tou… | 3 |
 
-## En tout
+## En tout — sur les mêmes jugements
 
-Un **jugement** = un contrôle sur un dépôt dont le greffier a tranché ce contrôle. **Accord** : l'analyse rend ce que le greffier a décidé. **Laissé passer à tort** : le greffier l'a réclamé, l'analyse le dit conforme. **Bloqué à tort** : le greffier l'a laissé passer, l'analyse le dit non conforme. **Non jugé** : l'analyse n'a pas ce contrôle, ou il n'a pas tourné (lecture IA non branchée, pièces introuvables) ; il n'entre pas dans les taux.
+Un **jugement** = un contrôle sur un dépôt dont le greffier a tranché ce contrôle. **Accord** : l'analyse rend ce que le greffier a décidé. **Ne bloque pas à tort** : parmi les contrôles que le greffier a laissé passer, la part que l'analyse ne dit pas non conformes. **Défauts bloqués** : parmi les défauts que le greffier a relevés, la part que l'analyse dit non conformes. **Laissé passer à tort** : le greffier l'a réclamé, l'analyse le dit conforme. **Bloqué à tort** : le greffier l'a laissé passer, l'analyse le dit non conforme. **Non jugé** : l'analyse n'a pas ce contrôle, ou il n'a pas tourné (lecture IA fermée, pièces introuvables) ; il n'entre pas dans les taux.
+
+Les deux analyses ne jugent pas les mêmes contrôles : leurs taux ne se comparent que sur les **mêmes jugements** — les 127 dépôts que toutes deux ont analysés, et seulement les contrôles que toutes deux y ont jugés (conforme, non conforme ou je ne sais pas). « Dépôts » : ceux qui ont au moins un de ces jugements (un dépôt réclamé ne tranche que les contrôles visés par ses motifs).
+
+| Analyse | Dépôts | Contrôles | Jugements | Accord | Ne bloque pas à tort | Défauts bloqués | Laissés passer à tort | Bloqués à tort | Je ne sais pas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| IA de RIG v2 | 122 | 17 | 1 718 | 97,5 % | 99,1 % (1 703/1 718) | — | 0 | 15 | 28 |
+| Moteur V3 | 122 | 17 | 1 718 | 97,3 % | 100 % (1 718/1 718) | — | 0 | 0 | 46 |
+
+Sur ces 1 718 mêmes jugements, 1 718 (100 %) n'ont pour vérité que « dépôt validé, donc tout conforme » et 0 seulement sont un défaut relevé par le greffier : l'accord mesure ici surtout « ne bloque pas à tort ». Ce que chaque analyse trouve des défauts se lit dans « Défauts trouvés », plus bas.
+
+### À part : ce que l'une juge et l'autre non (mêmes dépôts)
+
+**Le moteur V3 ne fait pas 1 386 jugements de RIG v2, sur 20 contrôles** : contrôle absent du moteur V3 — 773 jugements, 13 contrôle(s) (`coherence_forme_juridique`, `coherence_titre_intitule`, `coherence_type_document`, `coherence_type_entreprise`, `piece_multiple_fusionnee`, `presence_articles_legaux`, `presence_donnees_chiffrees_compte_resultat`, `presence_texte_legal`, `verification_date_piece`, `verification_frais_dca`, `verification_greffe`, `verification_identite_signataire`, `verification_rapport_complet`) ; contrôles de lecture, **lecture IA fermée** — 613 jugements, 7 contrôle(s) (`capital_social_bilan_vs_kbis`, `presence_resolution_approuvee`, `presence_signature`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_qualite_signataire`, `verification_signataire_kbis`). Ces jugements ne sont pas dans le tableau ci-dessus : le moteur V3 n'y est ni bon ni mauvais, il ne les fait pas.
+
+**L'IA de RIG v2 ne fait pas 1 020 jugements du moteur V3**, sur 25 contrôles — dont 6 qu'elle ne rend sur aucun de ces dépôts (`cloture_statutaire`, `fichiers_declares`, `mention_associe_unique`, `presence_bilan_simplifie`, `signature_declaration_confidentialite`, `verification_denomination`) ; les autres, elle ne les rend que sur une partie des dépôts. Ils ne sont pas non plus dans le tableau ci-dessus (colonne de droite).
+
+| Contrôle | id | Jugés par RIG v2 seule | Pourquoi le moteur V3 ne les juge pas | Jugés par le moteur V3 seul |
+|---|---|---:|---|---:|
+| Taille de l'entreprise et confidentialité demandée | `taille_entreprise` | 72 | lecture IA fermée ×72 | 51 |
+| Capital social du bilan et du registre | `capital_social_bilan_vs_kbis` | 34 | lecture IA fermée ×34 | 1 |
+| Résultat du bilan et de l'affectation | `valeur_bilan_vs_pvag` | 120 | lecture IA fermée ×120 | 0 |
+| Signature du procès-verbal d'approbation | `presence_signature` | 122 | lecture IA fermée ×122 | 0 |
+| Signataire inscrit au registre | `verification_signataire_kbis` | 122 | lecture IA fermée ×122 | 0 |
+| Qualité du signataire | `verification_qualite_signataire` | 21 | lecture IA fermée ×21 | 0 |
+| Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 122 | lecture IA fermée ×122 | 0 |
+| Coherence de la forme juridique de l'entreprise (RIG v2) | `coherence_forme_juridique` | 57 | contrôle absent du moteur V3 ×57 | 0 |
+| Cohérence titre / intitulé (RIG v2) | `coherence_titre_intitule` | 77 | contrôle absent du moteur V3 ×77 | 0 |
+| Cohérence du contenu de la pièce (RIG v2) | `coherence_type_document` | 121 | contrôle absent du moteur V3 ×121 | 0 |
+| Cohérence taille / niveau de confidentialité (RIG v2) | `coherence_type_entreprise` | 72 | contrôle absent du moteur V3 ×72 | 0 |
+| Pièces jointes fusionnées (RIG v2) | `piece_multiple_fusionnee` | 2 | contrôle absent du moteur V3 ×2 | 0 |
+| Présence du texte légal (RIG v2) | `presence_articles_legaux` | 66 | contrôle absent du moteur V3 ×66 | 0 |
+| Présence de données chiffrées du compte de résultat (RIG v2) | `presence_donnees_chiffrees_compte_resultat` | 1 | contrôle absent du moteur V3 ×1 | 0 |
+| Présence du texte légal (RIG v2) | `presence_texte_legal` | 6 | contrôle absent du moteur V3 ×6 | 0 |
+| Vérification de la date de la pièce (RIG v2) | `verification_date_piece` | 122 | contrôle absent du moteur V3 ×122 | 0 |
+| Vérification frais DCA (RIG v2) | `verification_frais_dca` | 123 | contrôle absent du moteur V3 ×123 | 0 |
+| Vérification du greffe relevé (RIG v2) | `verification_greffe` | 118 | contrôle absent du moteur V3 ×118 | 0 |
+| Vérification de l'identité du signataire (RIG v2) | `verification_identite_signataire` | 3 | contrôle absent du moteur V3 ×3 | 0 |
+| Vérification du rapport complet (RIG v2) | `verification_rapport_complet` | 5 | contrôle absent du moteur V3 ×5 | 0 |
+| **Total** (tous contrôles) | | **1 386** | | **1 020** |
+
+### Chacune sur tous ses jugements — ne se comparent pas
+
+Chaque ligne compte les contrôles que CETTE analyse juge : un taux plus haut d'une ligne à l'autre ne dit pas qu'une analyse est meilleure, seulement qu'elle juge d'autres contrôles. Ces totaux servent à suivre une même analyse d'une version à l'autre (garde de non-régression).
 
 | Analyse | Dépôts | Jugements | Accord | Laissés passer à tort | Bloqués à tort | Je ne sais pas | Non jugés |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | IA de RIG v2 — dépôts communs | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 310 |
-| Moteur V3 — dépôts communs | 127 | 2 753 | 97,8 % | 0 | 0 | 60 | 2 661 |
+| Moteur V3 — dépôts communs | 127 | 2 738 | 98,1 % | 0 | 0 | 52 | 2 676 |
 | IA de RIG v2 — tous ses dépôts | 127 | 3 104 | 97,5 % | 0 | 43 | 34 | 2 310 |
-| Moteur V3 — tous ses dépôts | 167 | 3 169 | 97,9 % | 2 | 0 | 65 | 3 444 |
+| Moteur V3 — tous ses dépôts | 167 | 3 153 | 98,2 % | 2 | 0 | 56 | 3 460 |
 
-Un **laissé passer à tort** ne se mesure que sur un dépôt où le greffier a relevé un défaut rattaché à un contrôle (réclamé, refusé, ou validé après une réclamation) : 2 parmi les 127 de RIG v2, 18 parmi les 167 du moteur V3. Peu de tels dépôts = un taux de laissés passer peu sûr.
+### Défauts trouvés
+
+Le pendant de « ne bloque pas à tort » : sur les dépôts que le greffier a **réclamés ou refusés pour un défaut rattaché à un contrôle** (motif pris par la table des motifs), combien chaque analyse en bloque. Un dépôt compte une fois : **en bloque** si l'analyse dit non conforme au moins un contrôle visé par le greffier ; sinon **le signale** si elle rend « je ne sais pas » sur l'un d'eux ; sinon **le laisse passer** si elle en dit un conforme ; sinon **ne le juge pas**. « Ne bloque pas à tort » est pris sur les mêmes dépôts que la ligne, tous contrôles jugés.
+
+| Analyse | Dépôts | Réclamés ou refusés | dont pour un défaut rattaché | En bloque au moins un | Le signale (je ne sais pas) | Le laisse passer | Ne le juge pas | Défauts bloqués (contrôle × dépôt) | Ne bloque pas à tort |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| IA de RIG v2 — ses dépôts | 127 | 4 | 2 | 0 | 0 | 0 | 2 | 0 % (0/2) | 98,6 % (3 061/3 104) |
+| Moteur V3 — les mêmes dépôts | 127 | 4 | 2 | 0 | 0 | 0 | 2 | 0 % (0/2) | 100 % (2 738/2 738) |
+| Moteur V3 — tous ses dépôts | 167 | 17 | 11 | 0 | 0 | 0 | 11 | 0 % (0/13) | 100 % (3 151/3 151) |
+
+Les dépôts validés après une réclamation (7 parmi les dépôts mesurés, 12 défauts) n'entrent pas ici : le greffier a fini par les valider. Leurs défauts entrent dans « Défauts bloqués » du tableau de tête quand les deux analyses les jugent (0 ici). Un défaut que le moteur V3 « ne juge pas » est un contrôle qu'il n'a pas (frais à régler) ou qu'il ne lit pas porte IA fermée, ou un dépôt aux pièces introuvables ; le détail par motif est sous la synthèse par dépôt.
 
 ## Avant / après : `dca-1.0.0`, `dca-1.2.0` et l'IA de RIG v2
 
-`dca-1.0.0` : mesure du 2026-12-18 06:34 sur 167 dépôts (SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*)) — les règles de dca-1.0.0 rejouées par ce même banc sur les mêmes dépôts, dans une copie du dépôt au commit f4210c6f (avant les lots 7 et 8). `dca-1.2.0` : cette mesure, sur tous ses dépôts (167) et sur les 127 dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**.
+`dca-1.0.0` : mesure du 2026-12-18 06:34 sur 167 dépôts (SQL-DEV\DEV / RIG_DEV (lecture seule, tables dbo.*)) — les règles de dca-1.0.0 rejouées par ce même banc sur les mêmes dépôts (lot 8), dans une copie du dépôt au commit f4210c6f (avant les lots 7 et 8) ; dossiers lus comme l'option --dossiers auto d'alors (copie V3 de dev quand elle a le flux, même incomplète). `dca-1.2.0` : cette mesure, sur tous ses dépôts (167) et sur les 127 dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**. La ligne « Tous les contrôles » additionne, dans chaque colonne, les contrôles que CETTE analyse juge : d'une version du moteur à l'autre elle se compare, mais pas entre le moteur V3 et RIG v2, qui ne jugent pas les mêmes contrôles — leur comparaison est dans « En tout — sur les mêmes jugements ».
 
 | Contrôle | `dca-1.0.0` | `dca-1.2.0` — tous | `dca-1.2.0` — communs | IA de RIG v2 — communs | Pourquoi le moteur V3 reste sous RIG v2 |
 |---|---:|---:|---:|---:|---|
-| **Tous les contrôles** | 84,3 % (3 169) · B 100 · P 1 | 97,9 % (3 169) · B 0 · P 2 | 97,8 % (2 753) · B 0 · P 0 | 97,5 % (3 104) · B 43 · P 0 | |
+| **Tous les contrôles** (chacune les siens) | 84,3 % (3 169) · B 100 · P 1 | 98,2 % (3 153) · B 0 · P 2 | 98,1 % (2 738) · B 0 · P 0 | 97,5 % (3 104) · B 43 · P 0 | |
 | SIREN `verification_siren` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 99,2 % (122) · B 1 · P 0 |  |
 | Dénomination `verification_denomination` | 94,7 % (150) · B 8 · P 0 | 99,3 % (150) · B 0 · P 0 | 99,2 % (123) · B 0 · P 0 | — |  |
 | Date de clôture `verification_date_cloture` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 98,4 % (122) · B 2 · P 0 |  |
@@ -116,13 +170,13 @@ Un **laissé passer à tort** ne se mesure que sur un dépôt où le greffier a 
 | Présence du rapport du commissaire aux comptes `presence_rapport_cac` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (88) · B 0 · P 0 |  |
 | Présence de l'affectation du résultat `presence_affectation_resultat` | 62,6 % (123) · B 0 · P 0 | 93,5 % (123) · B 0 · P 0 | 93,5 % (123) · B 0 · P 0 | 100 % (122) · B 0 · P 0 | **pièce** — 8 sur 8 écart(s) : la proposition et la résolution d'affectation du résultat : classement incertain, pièce « … » (…) |
 | Taille de l'entreprise et confidentialité demandée `taille_entreprise` | 100 % (60) · B 0 · P 0 | 100 % (60) · B 0 · P 0 | 100 % (51) · B 0 · P 0 | 100 % (72) · B 0 · P 0 |  |
-| Capital social du bilan et du registre `capital_social_bilan_vs_kbis` | 0 % (13) · B 0 · P 0 | 0 % (13) · B 0 · P 0 | 0 % (9) · B 0 · P 0 | 100 % (34) · B 0 · P 0 | **lecture IA fermée** — 114 sur 123 écart(s) : capital au bilan : lecture IA non branchée (autres causes : 9) |
+| Capital social du bilan et du registre `capital_social_bilan_vs_kbis` | 0 % (13) · B 0 · P 0 | 0 % (4) · B 0 · P 0 | 0 % (1) · B 0 · P 0 | 100 % (34) · B 0 · P 0 | **lecture IA fermée** — 122 sur 123 écart(s) : capital au bilan : lecture IA non branchée (autres causes : 1) |
 | Résultat du bilan et de l'affectation `valeur_bilan_vs_pvag` | — | — | — | 98,3 % (120) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : résultat au bilan : lecture IA non branchée |
 | Signature du procès-verbal d'approbation `presence_signature` | — | — | — | 100 % (122) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : lecture IA non branchée |
 | Signataire inscrit au registre `verification_signataire_kbis` | — | — | — | 100 % (122) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : lecture IA non branchée |
 | Qualité du signataire `verification_qualite_signataire` | — | — | — | 90,5 % (21) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : lecture IA non branchée |
 | Résolution d'affectation du résultat votée `presence_resolution_approuvee` | — | — | — | 100 % (122) · B 0 · P 0 | **lecture IA fermée** — 123 sur 123 écart(s) : lecture IA non branchée |
-| Décision de l'associé unique `mention_associe_unique` | 100 % (79) · B 0 · P 0 | 100 % (79) · B 0 · P 0 | 100 % (59) · B 0 · P 0 | — |  |
+| Décision de l'associé unique `mention_associe_unique` | 100 % (79) · B 0 · P 0 | 100 % (72) · B 0 · P 0 | 100 % (52) · B 0 · P 0 | — |  |
 | Signature de la déclaration de confidentialité `signature_declaration_confidentialite` | 100 % (60) · B 0 · P 0 | 100 % (60) · B 0 · P 0 | 100 % (51) · B 0 · P 0 | — |  |
 | Rapport du commissaire aux comptes sur les comptes annuels `verification_type_rapport` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (5) · B 0 · P 0 |  |
 | Signature du commissaire aux comptes `presence_signature_cac` | 100 % (150) · B 0 · P 0 | 100 % (150) · B 0 · P 0 | 100 % (123) · B 0 · P 0 | 100 % (5) · B 0 · P 0 |  |
@@ -166,14 +220,14 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 | Présence du rapport du commissaire aux comptes | `presence_rapport_cac` | 123 / 123 | 88/88 = 100 % | 0 | 0 | 0 | 35 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Présence de l'affectation du résultat | `presence_affectation_resultat` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 115/123 = 93,5 % | 0 | 0 | 8 | 0 |
 | Taille de l'entreprise et confidentialité demandée | `taille_entreprise` | 123 / 123 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 51/51 = 100 % | 0 | 0 | 0 | 72 |
-| Capital social du bilan et du registre | `capital_social_bilan_vs_kbis` | 123 / 123 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 0/9 = 0 % | 0 | 0 | 9 | 114 |
+| Capital social du bilan et du registre | `capital_social_bilan_vs_kbis` | 123 / 123 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 0/1 = 0 % | 0 | 0 | 1 | 122 |
 | Résultat du bilan et de l'affectation | `valeur_bilan_vs_pvag` | 123 / 123 | 118/120 = 98,3 % | 0 | 0 | 2 | 3 | — | — | — | — | 123 |
 | Signature du procès-verbal d'approbation | `presence_signature` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 123 |
 | Date et lieu du procès-verbal | `verification_date_lieu_signature` | 123 / 123 | — | — | — | — | 123 | — | — | — | — | 123 |
 | Signataire inscrit au registre | `verification_signataire_kbis` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 123 |
 | Qualité du signataire | `verification_qualite_signataire` | 123 / 123 | 19/21 = 90,5 % | 0 | 0 | 2 | 102 | — | — | — | — | 123 |
 | Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 123 / 123 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 123 |
-| Décision de l'associé unique | `mention_associe_unique` | 123 / 123 | — | — | — | — | 123 | 59/59 = 100 % | 0 | 0 | 0 | 64 |
+| Décision de l'associé unique | `mention_associe_unique` | 123 / 123 | — | — | — | — | 123 | 52/52 = 100 % | 0 | 0 | 0 | 71 |
 | Signature de la déclaration de confidentialité | `signature_declaration_confidentialite` | 123 / 123 | — | — | — | — | 123 | 51/51 = 100 % | 0 | 0 | 0 | 72 |
 | Rapport du commissaire aux comptes sur les comptes annuels | `verification_type_rapport` | 123 / 123 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
 | Signature du commissaire aux comptes | `presence_signature_cac` | 123 / 123 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 123/123 = 100 % | 0 | 0 | 0 | 0 |
@@ -217,14 +271,14 @@ Chaque case : accord = accords / jugements ; **P** = laissés passer à tort ; *
 | Présence du rapport du commissaire aux comptes | `presence_rapport_cac` | 123 / 150 | 88/88 = 100 % | 0 | 0 | 0 | 35 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Présence de l'affectation du résultat | `presence_affectation_resultat` | 123 / 151 | 122/122 = 100 % | 0 | 0 | 0 | 1 | 115/123 = 93,5 % | 0 | 0 | 8 | 28 |
 | Taille de l'entreprise et confidentialité demandée | `taille_entreprise` | 123 / 150 | 72/72 = 100 % | 0 | 0 | 0 | 51 | 60/60 = 100 % | 0 | 0 | 0 | 90 |
-| Capital social du bilan et du registre | `capital_social_bilan_vs_kbis` | 123 / 150 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 0/13 = 0 % | 0 | 0 | 13 | 137 |
+| Capital social du bilan et du registre | `capital_social_bilan_vs_kbis` | 123 / 150 | 34/34 = 100 % | 0 | 0 | 0 | 89 | 0/4 = 0 % | 0 | 0 | 4 | 146 |
 | Résultat du bilan et de l'affectation | `valeur_bilan_vs_pvag` | 123 / 150 | 118/120 = 98,3 % | 0 | 0 | 2 | 3 | — | — | — | — | 150 |
 | Signature du procès-verbal d'approbation | `presence_signature` | 123 / 152 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 152 |
 | Date et lieu du procès-verbal | `verification_date_lieu_signature` | 123 / 150 | — | — | — | — | 123 | — | — | — | — | 150 |
 | Signataire inscrit au registre | `verification_signataire_kbis` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 150 |
 | Qualité du signataire | `verification_qualite_signataire` | 123 / 150 | 19/21 = 90,5 % | 0 | 0 | 2 | 102 | — | — | — | — | 150 |
 | Résolution d'affectation du résultat votée | `presence_resolution_approuvee` | 123 / 150 | 122/122 = 100 % | 0 | 0 | 0 | 1 | — | — | — | — | 150 |
-| Décision de l'associé unique | `mention_associe_unique` | 123 / 150 | — | — | — | — | 123 | 79/79 = 100 % | 0 | 0 | 0 | 71 |
+| Décision de l'associé unique | `mention_associe_unique` | 123 / 150 | — | — | — | — | 123 | 72/72 = 100 % | 0 | 0 | 0 | 78 |
 | Signature de la déclaration de confidentialité | `signature_declaration_confidentialite` | 123 / 150 | — | — | — | — | 123 | 60/60 = 100 % | 0 | 0 | 0 | 90 |
 | Rapport du commissaire aux comptes sur les comptes annuels | `verification_type_rapport` | 123 / 150 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
 | Signature du commissaire aux comptes | `presence_signature_cac` | 123 / 150 | 5/5 = 100 % | 0 | 0 | 0 | 118 | 150/150 = 100 % | 0 | 0 | 0 | 0 |
@@ -268,21 +322,33 @@ Chaque contrôle que le moteur V3 d'aujourd'hui laisse passer (conforme ou sans 
 
 ## Pourquoi le moteur V3 ne sait pas
 
+**Cause « copie de dev incomplète »** — mesurée : le dossier de chacun des 29 dépôts que la copie V3 de dev connaît est relu dans la copie ET dans la base source. Il manque à la copie, pour 10 d'entre eux, ce que la source a :
+
+- aucune fiche société : 10 dossier(s) — 21246, 101731, 136442, 142455, 152790, 163602, 181425, 187723, 201218, 207956.
+- dirigeants en moins : 10 dossier(s) — 21246, 101731, 136442, 142455, 152790, 163602, 181425, 187723, 201218, 207956.
+- exercices en moins : 9 dossier(s) — 21246, 101731, 136442, 142455, 152790, 163602, 181425, 187723, 201218.
+
+Ici (mode auto), ces 10 dossiers sont lus dans SQL-DEV\DEV / RIG_DEV, base d'origine de la copie (lecture seule, comme les 22 695 dépôts que la copie n'a pas) ; les 19 autres, complets, dans la copie. Flux relus dans la source : 84969, 89197, 89199, 89200, 89201, 89207, 89210, 89213, 89216, 89220.
+
+Absent des DEUX bases (une vraie absence du registre de dev, pas un défaut de la copie) : capital variable inscrit sans montant (CAPITAL.CPTL_VARIABLE = 1, CPTL_MONTANT nul), dossier(s) 13105, 80050, 178876 ; aucun montant de capital inscrit (pas de ligne CAPITAL, ou montant nul), dossier(s) 142455.
+
 Les raisons de ses « je ne sais pas » les plus fréquentes (contrôles qui ont tourné ; le détail propre à un dépôt est masqué par « … ») :
 
 | Contrôle | Raison | Fois |
 |---|---|---:|
 | `bilan_lisible` | pièce illisible (…) | 21 |
-| `capital_social_bilan_vs_kbis` | aucun capital inscrit au registre (…) | 14 |
 | `presence_bilan_actif` | le bilan actif : classement incertain, pièce « … » (…) | 12 |
 | `coherence_holding` | l'activité mentionne des participations ou des valeurs mobilières : holding à vérifier (…) | 7 |
 | `presence_affectation_resultat` | la proposition et la résolution d'affectation du résultat : classement incertain, pièce « … » (…) | 7 |
+| `capital_social_bilan_vs_kbis` | aucun capital inscrit au registre (…) | 5 |
 | `presence_annexes` | l'annexe : classement incertain, pièce « … » (…) | 2 |
 | `presence_compte_de_resultat` | le compte de résultat : classement incertain, pièce « … » (…) | 2 |
 | `verification_continuite_exercices` | l'exercice commence le #/#/# au lieu du #/#/# : le début déclaré contredit la clôture précédente du registre, la période imprimée sur le bilan tranche (…) | 2 |
 | `presence_affectation_resultat` | pièce illisible (…) : la proposition et la résolution d'affectation du résultat y est peut-être | 1 |
 | `presence_bilan_passif` | le bilan passif : classement incertain, pièce « … » (…) | 1 |
 | `verification_denomination` | la dénomination déclarée n'est ni la dénomination, ni l'ancienne, ni le sigle, ni le nom commercial du registre, mais même SIREN que le dossier (…) : la société… | 1 |
+
+**« Aucun capital inscrit au registre » (5 dépôts), par cause lue dans le dossier qu'a lu le moteur :** capital variable inscrit sans montant (CAPITAL.CPTL_VARIABLE = 1, CPTL_MONTANT nul) ×4 (flux 67473, 71466, 74838, 87295) ; aucun montant de capital inscrit (pas de ligne CAPITAL, ou montant nul) ×1 (flux 89213). Un capital variable inscrit sans montant n'a rien à comparer : la règle du capital (`ReglesDca.RegleCapital`) rend « je ne sais pas » sur le montant absent avant de regarder la variabilité, qui rend « sans objet » quand un montant existe — à trancher dans la règle, pas par la mesure.
 
 ## Synthèse par dépôt contre la décision du greffier
 
@@ -303,6 +369,32 @@ Les raisons de ses « je ne sais pas » les plus fréquentes (contrôles qui ont
 | à revoir | 123 | 3 | 0 |
 | à réclamer | 0 | 0 | 0 |
 | impossible | 27 | 14 | 0 |
+
+### Pourquoi le moteur V3 rend 0 « prêt à valider » et 0 « à réclamer » (calculé par le banc)
+
+La synthèse du moteur (`MoteurAnalyse.Synthetiser`) rend **« à revoir » dès qu'un seul contrôle rend « je ne sais pas »** (ou un non conforme sans motif de réclamation), **« à réclamer » seulement pour un non conforme qui porte un motif**, et rien pour une analyse impossible.
+
+**« À revoir » : 126 dépôts.** La porte de lecture IA est fermée (aucune pièce n'est envoyée) : les contrôles de lecture rendent « je ne sais pas, lecture IA non branchée » — de 6 à 10 par dépôt (médiane 9), parmi 10 contrôles (`capital_social_bilan_vs_kbis`, `mention_associe_unique`, `presence_resolution_approuvee`, `presence_signature`, `signature_declaration_confidentialite`, `taille_entreprise`, `valeur_bilan_vs_pvag`, `verification_date_lieu_signature`, `verification_qualite_signataire`, `verification_signataire_kbis`).
+
+- **81** n'ont pour « je ne sais pas » que ces contrôles de lecture : ils seraient « prêts à valider » si la lecture des pièces confirmait chacun d'eux (79 ont été validés par le greffier).
+- **45** ont aussi un autre « je ne sais pas » (règle sur la base, pièce illisible ou mal classée, lecture sans réponse) ; contrôles en cause (dépôts) : `bilan_lisible` 21, `presence_bilan_actif` 12, `presence_affectation_resultat` 8, `coherence_holding` 4, `presence_annexes` 2, `presence_compte_de_resultat` 2, `verification_continuite_exercices` 2, `capital_social_bilan_vs_kbis` 1, `presence_bilan_passif` 1, `verification_denomination` 1.
+- **0** n'ont, hors lecture, qu'un non conforme sans motif de réclamation (à revoir par le greffier).
+
+**« Impossible » : 41 dépôts**, sans synthèse : pièces introuvables (…) : dossier vide : aucune pièce ×21 ; pièces introuvables (…) : dossier absent ×20. Leurs contrôles sur la base restent rendus (« étage 1 seul ») ; ceux qui lisent une pièce ne sont pas jugés. Dont réclamés ou refusés par le greffier : 14.
+
+**« À réclamer » : il faudrait un non conforme avec motif.** Sur les 17 dépôts réclamés ou refusés par le greffier (14 « impossible », 3 « à revoir », 0 « à réclamer »), voici chaque motif du greffier et ce que le moteur V3 rend sur les contrôles qu'il vise :
+
+| Motif du greffier (règle de la table) | Dépôts | Contrôles visés | Ce que rend le moteur V3 |
+|---|---:|---|---|
+| Frais à régler | 8 | `verification_frais_dca` | contrôle absent du moteur V3 ×8 |
+| (motif non rattaché par la table) | 5 | aucun | rien à juger |
+| Demande du déposant ou motif général | 2 | aucun | rien à juger |
+| Signature ou certification « conforme à l'original » | 2 | `presence_signature` | lecture IA fermée ×2 |
+| Affectation du résultat absente | 1 | `presence_affectation_resultat` | pièces non lues (introuvables) ×1 |
+| Date portée sur une pièce | 1 | `verification_date_piece` | contrôle absent du moteur V3 ×1 |
+| Déclaration de confidentialité | 1 | `presence_declaration_confidentialite` | pièces non lues (introuvables) ×1 |
+
+Le moteur V3 dit non conforme, avec un motif, au moins un contrôle de 0 de ces 17 dépôts ; un tel dépôt n'est « à réclamer » que si l'analyse est finie (pièces lues).
 
 ## Garde de non-régression
 

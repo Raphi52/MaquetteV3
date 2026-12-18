@@ -102,6 +102,7 @@ internal static partial class Programme
                && !Textes(enLecture).Any(t => t.Contains("Kbis", StringComparison.OrdinalIgnoreCase)) && !plan.LectureDuDossier.IsCompleted,
             $"avant la réponse, la page est déjà là et dit qu'elle lit (« {enLecture.Avis?.Texte} ») ; tant que la base n'a pas dit ce qu'est ce numéro (une procédure, une inscription...), aucun Kbis n'est annoncé");
         RienDeLaDemonstration(enLecture, "page en lecture");
+        Exiger(exemple is { Exemple: true } && enLecture is { Exemple: false }, "la démonstration se dit « Exemple », un dossier du greffe non (règle commune du plan)");
         // L'agent passe à l'accueil pendant la lecture : la réponse ne l'en sort pas.
         Agir(plan, "accueil");
         retenue.SetResult();

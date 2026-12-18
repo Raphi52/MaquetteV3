@@ -284,7 +284,7 @@
   "rigDev": {
     "versionMoteur": "dca-1.2.0",
     "versionCorrespondances": "motifs-1",
-    "le": "2026-12-18 07:22",
+    "le": "2026-12-18 09:13",
     "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
     "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
     "depots": 167,
@@ -299,11 +299,11 @@
       },
       "capital_social_bilan_vs_kbis": {
         "verites": 150,
-        "nonJuges": 137,
+        "nonJuges": 146,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 13
+        "neSaitPas": 4
       },
       "cloture_statutaire": {
         "verites": 150,
@@ -371,8 +371,8 @@
       },
       "mention_associe_unique": {
         "verites": 150,
-        "nonJuges": 71,
-        "accords": 79,
+        "nonJuges": 78,
+        "accords": 72,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -644,11 +644,11 @@
     },
     "total": {
       "verites": 6613,
-      "nonJuges": 3444,
-      "accords": 3102,
+      "nonJuges": 3460,
+      "accords": 3095,
       "passesATort": 2,
       "bloquesATort": 0,
-      "neSaitPas": 65
+      "neSaitPas": 56
     }
   }
 }

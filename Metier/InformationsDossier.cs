@@ -41,7 +41,7 @@ public static class InformationsDossier
     [
         new("DOSSIER_RCS", "Dossier RCS",
         [
-            new("Etat Dossier", "ETAT_DOSSIER", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
+            new("État Dossier", "ETAT_DOSSIER", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Date 1ère immat", "DATE_PREMIERE_IMMATRICULATION", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Provisoirement sans activité", "PROVISOIREMENT_SANS", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),
             new("Date maj", "DATE_MAJ", "REPRIAC REPRIPP REPRIPP2 REPRIPM2 XACORRI XBCORRI"),

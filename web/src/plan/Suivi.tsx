@@ -24,6 +24,8 @@ export interface ProprietesSuivi {
   fil: MessageFilVue[]
   /** Repliee a droite (geste « suiviReplier ») : il n'en reste qu'un rail pour la rouvrir. */
   replie?: boolean
+  /** Une affaire de démonstration, dont le formulaire écrit dans le fil ; un dossier du greffe est en lecture seule (Pont/PlanTravailVue.cs, Exemple). */
+  exemple?: boolean
   plan: GestePlan
 }
 
@@ -35,7 +37,7 @@ export function titreEnCours(e: EnCoursDossierVue): string {
 
 const titreMessages = (n: number) => n + (n === 1 ? ' message' : ' messages')
 
-export function SuiviDossier({ historique, avisPieces = null, fil, replie = false, plan }: ProprietesSuivi) {
+export function SuiviDossier({ historique, avisPieces = null, fil, replie = false, exemple = true, plan }: ProprietesSuivi) {
   // REPLIEE A DROITE (demande du 19/11/2026) : un rail, tout entier bouton pour la
   // rouvrir, qui garde le nombre de messages du fil. Les points a corriger ne sont
   // plus ici : la pastille de l'entete les montre, colonne repliee ou non.
@@ -53,7 +55,7 @@ export function SuiviDossier({ historique, avisPieces = null, fil, replie = fals
   }
   return (
     <aside className="rig-vged__suivi" aria-label="Fil et historique du dossier">
-      <FilDossier messages={fil} plan={plan} />
+      <FilDossier messages={fil} exemple={exemple} plan={plan} />
       <HistoriqueDossier pieces={historique} avis={avisPieces} plan={plan} />
     </aside>
   )
@@ -175,7 +177,7 @@ export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: Ges
  * Le fil : son entete (replier la colonne, puis le titre), les messages, puis le
  * champ pour ecrire (Entree envoie, Maj+Entree passe a la ligne).
  */
-export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan: GestePlan }) {
+export function FilDossier({ messages, exemple = true, plan }: { messages: MessageFilVue[], exemple?: boolean, plan: GestePlan }) {
   const [texte, setTexte] = useState('')
   const liste = useRef<HTMLOListElement>(null)
   // Le dernier message en vue, a l'ouverture de l'affaire et a chaque nouveau message.
@@ -206,7 +208,9 @@ export function FilDossier({ messages, plan }: { messages: MessageFilVue[], plan
         </div>
       </div>
       {messages.length === 0
-        ? <div className="rig-suivi__vide rig-fil__vide">Aucun message sur ce dossier. Une note écrite ici reste attachée au dossier ; les valeurs changées dans le formulaire s'y ajoutent seules.</div>
+        ? <div className="rig-suivi__vide rig-fil__vide">{exemple
+            ? "Aucun message sur ce dossier. Une note écrite ici reste attachée au dossier ; les valeurs changées dans le formulaire s'y ajoutent seules."
+            : 'Aucun message sur ce dossier. Une note écrite ici reste attachée au dossier.'}</div>
         : (
           <ol className="rig-fil__liste" ref={liste}>
             {messages.map((m, i) => (

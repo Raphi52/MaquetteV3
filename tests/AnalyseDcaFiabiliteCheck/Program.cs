@@ -225,9 +225,10 @@ internal static class Programme
         // ceux d'aujourd'hui que rien n'explique (« non examiné ») -- les deux sections du lot 8, jouees ici sans base.
         var explique = new BlocageExplique([depots[0].Decision.IdFlux], ReglesDca.Siren, "dca-0.0.0", "règle", "essai du banc", "jeu figé");
         var md = Rapport.Ecrire(contexte, e, table, regressions, marge, score.Jeu is not null, score.Jeu, [explique]);
-        foreach (var morceau in new[] { "| Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord", "## Pourquoi le moteur V3 ne sait pas", "## La décision du greffier se lit-elle par motif ?", "## En tout",
-                                        $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`",
-                                        "## Avant / après", "| **Tous les contrôles** |", "## Les blocages à tort du moteur V3, un par un", "| essai du banc | jeu figé |" })
+        foreach (var morceau in new[] { "| Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord", "## Pourquoi le moteur V3 ne sait pas", "## La décision du greffier se lit-elle par motif ?",
+                                        "## En tout — sur les mêmes jugements", "### Chacune sur tous ses jugements — ne se comparent pas", "### Défauts trouvés",
+                                        "### Pourquoi le moteur V3 rend", $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`",
+                                        "## Avant / après", "| **Tous les contrôles** (chacune les siens) |", "## Les blocages à tort du moteur V3, un par un", "| essai du banc | jeu figé |" })
             Exiger(md.Contains(morceau, StringComparison.Ordinal), $"le rapport contient « {morceau} »");
         Exiger(md.Contains("| `verification_siren` | " + depots[0].Decision.IdFlux + " | `dca-0.0.0` | conforme ×1", StringComparison.Ordinal),
                "un blocage expliqué est mis en face du verdict d'aujourd'hui (mesuré : conforme)");
@@ -235,6 +236,11 @@ internal static class Programme
             Exiger(md.Contains("| non examiné |", StringComparison.Ordinal), "un blocage à tort d'aujourd'hui que rien n'explique est nommé « non examiné »");
         if (e.V3Tous.Total.PassesATort > 0)
             Exiger(md.Contains("### Et les laissés passer à tort", StringComparison.Ordinal), "les laissés passer à tort d'aujourd'hui ont leur tableau");
+        var tete = md[md.IndexOf("## En tout — sur les mêmes jugements", StringComparison.Ordinal)..].Split('\n')
+                     .Where(l => l.StartsWith("| IA de RIG v2 |", StringComparison.Ordinal) || l.StartsWith("| Moteur V3 |", StringComparison.Ordinal)).Take(2)
+                     .Select(l => l.Split('|')[4].Trim()).ToList();
+        Exiger(tete.Count == 2 && tete[0] == tete[1], $"tableau de tête : les deux analyses sur le même nombre de jugements ({string.Join(" / ", tete)})");
+        TestsLecture(table);
         Exiger(md.Contains("**lecture IA fermée**", StringComparison.Ordinal) || md.Contains("**règle**", StringComparison.Ordinal) || md.Contains("**pièce**", StringComparison.Ordinal),
                "le tableau avant / après dit pourquoi le moteur V3 reste sous RIG v2 là où il l'est");
         if (a.Rapport is { } chemin)
@@ -327,6 +333,74 @@ internal static class Programme
     // ------------------------------------------------------------------------------------------------------------------------------
     // AUTO-CONTROLES
     // ------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// La LECTURE du rapport (lot 9), sur trois depots construits a la main : un reclame pour un compte de resultat absent (RIG v2 le bloque,
+    /// le moteur V3 rend « je ne sais pas »), un valide ou le moteur ne juge pas la signature (lecture IA fermee) et que RIG v2 juge, un
+    /// valide aux pieces introuvables. Les mêmes jugements excluent la signature ; les defauts trouves classent le reclame ; la synthese du
+    /// moteur V3 est expliquee ; la copie de dev incomplete est nommee comme cause.
+    /// </summary>
+    private static void TestsLecture(Correspondances table)
+    {
+        Console.WriteLine("=== lecture du rapport (mêmes jugements, défauts trouvés, synthèse, copie de dev)");
+        ResultatControle R(string id, Verdict v, string raison, string? motif = null) => new(id, id, "t", v, null, raison, motif, 1);
+        Analyse A(int flux, EtatAnalyse etat, string? raison, params ResultatControle[] r)
+            => new(flux, MoteurAnalyse.Version, etat, raison, r, etat == EtatAnalyse.Finie ? MoteurAnalyse.Synthetiser(r) : null, null, DateTime.Today);
+        var cr = new Motif("9LIB", "Merci de joindre le compte de résultat, celui-ci est absent de votre dépôt.");
+        var signature = new Motif("9LIB", "Merci de signer et certifier le bilan \"conforme à l'original\".");
+        var lecture = MoteurAnalyse.IaNonBranchee;
+        var depots = new List<DossierMesure>
+        {
+            // Reclame pour deux defauts : RIG v2 bloque l'un et doute de l'autre -- le depot compte « en bloque », pas « le signale ».
+            new(new DecisionGreffier(1, "N", [cr, signature], []),
+                new AnalyseV2(new Dictionary<string, Rendu> { ["presence_compte_de_resultat"] = Rendu.Bloque, ["presence_signature"] = Rendu.NeSaitPas }, new Dictionary<string, string>(), null),
+                A(1, EtatAnalyse.Finie, null, R("presence_compte_de_resultat", Verdict.JeNeSaisPas, "le compte de résultat : classement incertain"), R("presence_signature", Verdict.JeNeSaisPas, lecture)),
+                CopieIncomplete: "aucune fiche société"),
+            new(new DecisionGreffier(2, "V", [], []),
+                new AnalyseV2(new Dictionary<string, Rendu> { ["presence_compte_de_resultat"] = Rendu.Passe, ["presence_signature"] = Rendu.Passe }, new Dictionary<string, string>(), null),
+                A(2, EtatAnalyse.Finie, null, R("presence_compte_de_resultat", Verdict.Conforme, "présent"), R("presence_signature", Verdict.JeNeSaisPas, lecture))),
+            new(new DecisionGreffier(3, "V", [], []), null,
+                A(3, EtatAnalyse.Impossible, "pièces introuvables (\\\\x\\0000000003) : dossier absent", R("presence_compte_de_resultat", Verdict.JeNeSaisPas, "pièces introuvables (x) : dossier absent"),
+                  R(ReglesDca.CapitalSocial, Verdict.JeNeSaisPas, "aucun capital inscrit au registre (personne physique ou capital absent)")),
+                CapitalAbsent: "capital variable inscrit sans montant"),
+        };
+        var e = Evaluation.Evaluer(depots, table);
+        var js = Rapport.Jugements(e, table);
+        var memes = js.Where(j => j.V2 is { } a && a != Rendu.NonJuge && j.V3 is { } b && b != Rendu.NonJuge).ToList();
+        Exiger(memes.Count == 2 && memes.All(j => j.Controle == "presence_compte_de_resultat"),
+               $"mêmes jugements : le compte de résultat des deux dépôts communs, pas la signature que le moteur V3 ne juge pas ({memes.Count})");
+        Exiger(Rapport.CauseNonJugeV3(depots[0].V3!, "presence_signature") == "lecture IA fermée"
+               && Rapport.CauseNonJugeV3(depots[0].V3!, "verification_frais_dca") == "contrôle absent du moteur V3"
+               && Rapport.CauseNonJugeV3(depots[2].V3!, "presence_compte_de_resultat") == "pièces non lues (introuvables)",
+               "cause d'un jugement que le moteur V3 ne fait pas : lecture IA fermée, contrôle absent, pièces introuvables");
+        var copie = new CopieComparee(3, [new ManqueCopie(2, 13105, ["aucune fiche société (INSCRIT_PM : x)"], []), new ManqueCopie(1, 142455, [], ["aucun capital inscrit"])],
+                                      "Ici, ces 1 dossiers sont lus quand même dans la copie.");
+        var x = new Contexte(DateTime.Now, "essai", "s", "p", "b", "pi", "l", 2, 1, 0, 2, 3, 2, 0, 2, 0, [], copie);
+        var md = Rapport.Ecrire(x, e, table, [], 0.05, false);
+        var defauts = md[md.IndexOf("### Défauts trouvés", StringComparison.Ordinal)..];
+        string Ligne(string debut) => defauts.Split('\n').FirstOrDefault(l => l.StartsWith(debut, StringComparison.Ordinal))?.TrimEnd() ?? "(absente)";
+        Exiger(Ligne("| IA de RIG v2 — ses dépôts |") == "| IA de RIG v2 — ses dépôts | 2 | 1 | 1 | 1 | 0 | 0 | 0 | 50 % (1/2) | 100 % (2/2) |",
+               $"défauts trouvés : RIG v2 bloque un des deux défauts du dépôt réclamé et doute de l'autre : « en bloque » ({Ligne("| IA de RIG v2 — ses dépôts |")})");
+        Exiger(Ligne("| Moteur V3 — tous ses dépôts |") == "| Moteur V3 — tous ses dépôts | 3 | 1 | 1 | 0 | 1 | 0 | 0 | 0 % (0/2) | 100 % (2/2) |",
+               $"défauts trouvés : le moteur V3 le signale sans trancher ({Ligne("| Moteur V3 — tous ses dépôts |")})");
+        Exiger(md.Contains("| `presence_signature` | 2 | lecture IA fermée ×2 | 0 |", StringComparison.Ordinal),
+               "à part : la signature des deux dépôts, jugée par RIG v2 seule (lecture IA fermée)");
+        Exiger(md.Contains("| Signature ou certification « conforme à l'original » | 1 | `presence_signature` | lecture IA fermée ×1 |", StringComparison.Ordinal),
+               "synthèse expliquée : le motif de signature, que le moteur V3 ne lit pas porte IA fermée");
+        Exiger(md.Contains("- **1** n'ont pour « je ne sais pas » que ces contrôles de lecture", StringComparison.Ordinal)
+               && md.Contains("- **1** ont aussi un autre « je ne sais pas » (règle sur la base, pièce illisible ou mal classée, lecture sans réponse) ; contrôles en cause (dépôts) : `presence_compte_de_resultat` 1.", StringComparison.Ordinal),
+               "synthèse expliquée : un « à revoir » par la seule lecture, un par un doute d'une pièce");
+        Exiger(md.Contains("**« Impossible » : 1 dépôts**, sans synthèse : pièces introuvables (…) : dossier absent ×1", StringComparison.Ordinal),
+               "synthèse expliquée : l'impossible par sa raison");
+        Exiger(md.Contains("| Compte de résultat absent | 1 | `presence_compte_de_resultat` | je ne sais pas ×1 |", StringComparison.Ordinal),
+               "synthèse expliquée : le motif du réclamé et ce qu'en rend le moteur V3");
+        Exiger(md.Contains("**Cause « copie de dev incomplète »**", StringComparison.Ordinal) && md.Contains("- aucune fiche société : 1 dossier(s) — 13105.", StringComparison.Ordinal)
+               && md.Contains("aucun capital inscrit, dossier(s) 142455", StringComparison.Ordinal),
+               "copie de dev incomplète : nommée, le dossier en cause, et l'absence vraie (des deux bases) à part");
+        Exiger(md.Contains("| dont cause « copie de dev incomplète » |", StringComparison.Ordinal), "« je ne sais pas » lus dans une copie incomplète : colonne de cause");
+        Exiger(md.Contains("**« Aucun capital inscrit au registre » (1 dépôts), par cause lue dans le dossier qu'a lu le moteur :** capital variable inscrit sans montant ×1 (flux 3)", StringComparison.Ordinal),
+               "« aucun capital inscrit » : la cause lue dans le dossier (capital variable sans montant) est nommée");
+    }
 
     /// <summary>La table : chaque controle nomme existe ; des motifs reels de RIG_DEV (18/12/2026) visent ce qu'il faut, et pas plus.</summary>
     private static void TestsTable(Correspondances table)

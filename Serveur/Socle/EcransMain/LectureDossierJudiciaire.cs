@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
@@ -217,7 +218,8 @@ public static class LectureDossierJudiciaire
     /// <summary>L'affaire judiciaire ou l'inscription <paramref name="numero"/> (blancs retirés) de la base du greffe ; null si aucune ne le porte.</summary>
     public static async Task<AffaireJudiciaireLue?> LireAsync(SqlConnection baseGreffe, string numero, CancellationToken ct)
     {
-        var n = new SqlParameter("@numero", CriteresConsultation.Numero(numero));
+        // Les quatre numéros cherchés sont en varchar : un nvarchar ferait parcourir leurs index (décision du lot 10).
+        var n = new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) };
         if ((await Rangee.ToutesAsync(baseGreffe, RequeteNature, ct, n)).FirstOrDefault() is not { } trouve) return null;
         var id = trouve.N("Id")!.Value;
         return trouve.T("Nature") switch

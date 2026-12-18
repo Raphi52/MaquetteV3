@@ -1204,6 +1204,31 @@ la table : 2 592 pages lues contre 80). De même pour `v2.MUTATION_FONDS`. Et `L
 | 2022B00004 ZEIT · 2022B00003 PRE RUFFIER · 2026A00932 | 1 407 · 1 276 · 715 ms | 345 · 208 · 132 ms |
 | 2004B00503 APPIMMO (mutation et entourage ; outil de mesure du lot) | 4 259 ms | 411 ms |
 
+Le détail, requête par requête, pour les trois dossiers qui dépassaient 2 s : chaque requête rejouée seule, à froid, avant → après
+(en ms ; mesures du lot 10 sur la même base au volume de RIG_DEV, outil `%TEMP%\lot10-outil`, tableaux complets avec lignes et pages lues
+dans `%TEMP%\lot10r-tableau-avant.md` et `lot10r-tableau-apres.md`). La ligne du dossier gagne par le `varchar` ; celle des entourages,
+par l'`UNION` ; les autres ne bougent qu'à la marge d'une mesure à froid.
+
+| Requête de `LectureDossier` et `LectureExtraitKbis` | 1990B00687 ALPINS PRIMEURS | 2021B01590 Revera | 2014B01417 GRENOBLE FOOT 38 |
+|---|---:|---:|---:|
+| Le dossier, par son numéro de gestion | 43 → 16 | 40 → 18 | 45 → 14 |
+| Établissements | 46 → 59 | 46 → 44 | 45 → 39 |
+| Dirigeants | 41 → 44 | 67 → 66 | 115 → 111 |
+| Branches d'activité | 6 → 7 | 6 → 5 | 7 → 7 |
+| **Entourages** | **1590 → 5** | **2244 → 5** | **1590 → 6** |
+| Conditions d'exercice | 2 → 3 | 3 → 2 | 3 → 2 |
+| Immatriculations hors ressort | 3 → 2 | 6 → 5 | 5 → 2 |
+| Adresses | 22 → 18 | 44 → 37 | 51 → 41 |
+| Le greffe | 5 → 6 | 7 → 4 | 5 → 5 |
+| Transferts (événements RCS) | 75 → 87 | 60 → 55 | 63 → 55 |
+| Mentions et observations | 25 → 53 | 21 → 25 | 60 → 46 |
+| Noms de domaine | 3 → 4 | 2 → 2 | 3 → 3 |
+| Première clôture (exercices) | 121 → 103 | 36 → 35 | 78 → 57 |
+| Communes | 33 → 32 | 26 → 27 | 35 → 23 |
+| Adresse de l'établissement référent | 6 → 6 | 5 → 5 | 5 → 4 |
+| Représentants permanents | — | 36 → 33 | 71 → 58 |
+| Toutes, l'une après l'autre dans la lecture (« in situ ») | 2 149 → 569 | 2 491 → 398 | 2 220 → 461 |
+
 Ce que l'extrait montre n'a pas changé : `LectureDossier.LireAsync` rend, octet pour octet, le même résultat qu'avant pour les
 10 520 dossiers de la base de dev et 253 de la base au volume ; `kbis-v2` : 469 extraits sur 469, 5 dossiers sans écart ;
 `dossier-copie` : aucun écart. Aucune base n'a d'entourage ni de mutation rattachés à une branche : ancienne et nouvelle requête

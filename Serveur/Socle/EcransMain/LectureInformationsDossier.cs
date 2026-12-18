@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
@@ -179,7 +180,7 @@ public static partial class LectureInformationsDossier
         var colonnes = string.Join(", ", fiche.Correspondance!.Select(c => $"s.{c.V3} AS {c.V2}"));
         await using var r = await LectureV2.LireAsync(baseGreffe,
             $"SELECT TOP (1) s.Id AS DSSRC_ID_DSRCS, {colonnes} FROM {fiche.TableV3} AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC", ct,
-            new SqlParameter("@numero", CriteresConsultation.Numero(numero)));
+            new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) });
         return await r.ReadAsync(ct) ? LigneDe(r, "DSSRC_ID_DSRCS") : null;
     }
 

@@ -26,7 +26,7 @@ function vue(plus: Partial<VueFiche> = {}): VueFiche {
     guide: null, lectureSeule: false,
     sections: [{
       s: 0, titre: 'Dossier RCS', table: 'DOSSIER_RCS', champs: [
-        { c: 0, libelle: 'Etat Dossier', processus: 'REPRIAC', cle: 'DOSSIER_RCS.ETAT', valeur: 'Actif', titreColonne: 'En base : DSSRC_ETAT' },
+        { c: 0, libelle: 'État Dossier', processus: 'REPRIAC', cle: 'DOSSIER_RCS.ETAT', valeur: 'Actif', titreColonne: 'En base : DSSRC_ETAT' },
         { c: 3, libelle: 'N° SIREN', processus: 'REPRIAC', cle: 'DOSSIER_RCS.SIREN', valeur: '', titreColonne: 'DOSSIER_RCS.SIREN' },
       ], lignes: [], nbLignes: 0,
     }],
@@ -75,7 +75,7 @@ describe('FicheInformationsDossier', () => {
 
   it('les vues de remplissage et la liste des champs (cle de trace, colonne reelle en infobulle)', async () => {
     const { container } = monter({ 'FicheInformationsDossier.Vue': () => vue() })
-    await screen.findByText('Etat Dossier')
+    await screen.findByText('État Dossier')
     const choix = [...container.querySelectorAll('.rig-infos__vue-choix')]
     expect(choix.map((b) => morceaux(b))).toEqual([['Renseignés ', '1'], ['À saisir ', '522'], ['Tous ', '523']])
     expect(choix[2]!.className).toBe('rig-infos__vue-choix rig-infos__vue-choix--actif')
@@ -142,7 +142,7 @@ describe('FicheInformationsDossier', () => {
 
   it('des champs a l\'ecran : pas de vue vide', async () => {
     const { container } = monter({ 'FicheInformationsDossier.Vue': () => vue() })
-    await screen.findByText('Etat Dossier')
+    await screen.findByText('État Dossier')
     expect(container.querySelector('.rig-infos__vide')).toBeNull()
   })
 

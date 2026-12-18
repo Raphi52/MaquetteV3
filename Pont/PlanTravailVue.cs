@@ -101,7 +101,7 @@ public sealed record SessionEcranVue(string Session, int Version);
 /// <param name="TriClasseur">Le classement de la carte ouverte du classeur : « date » ou « dossier »
 /// (AccueilEtat.TriClasseur, retenu d'une affaire a l'autre et au redemarrage).</param>
 /// <param name="Sortie">L'affaire est montree dans la fenetre de son onglet SORTI (FenetreVue) :
-/// il n'y a pas d'accueil derriere elle, la fleche « Retour a l'accueil » disparait.</param>
+/// il n'y a pas d'accueil derriere elle, la fleche « Retour à l'accueil » disparait.</param>
 /// <param name="Actions">La barre d'actions de l'entete, un groupe par verbe (Metier/ActionsDossier.cs,
 /// Pont/PlanTravailActions.cs) ; dans la fenetre d'un onglet sorti, sans les ecrans.</param>
 /// <param name="Editions">Le tableau des editions de l'affaire, montre par le panneau des editions
@@ -147,6 +147,10 @@ public sealed record DossierVue(string Numero, string Objet, string Siren, strin
     /// <summary>Ou en est la lecture des pieces d'un dossier du greffe : en cours ou en panne (Pont/DossierDuGreffePieces.cs) ; null quand elles
     /// sont la, et sur la demonstration.</summary>
     public AvisDossierVue? AvisPieces { get; init; }
+
+    /// <summary>Une affaire de demonstration, pas un dossier du greffe : la page le dit (« Exemple »), et son fil garde les valeurs changees
+    /// dans le formulaire. Regle commune du plan-000b8029 : sans serveur, la demonstration reste telle quelle, marquee « exemple ».</summary>
+    public bool Exemple { get; init; }
 }
 // fix-ok: champ neuf (EditionsDocuments), pas un correctif -- mesure (plan-b3b4f134 lot 4) : la vue ne portait pas les DocumentsProposables lus.
 
@@ -548,6 +552,7 @@ public sealed partial class SessionPlanTravail
             Avis = DonneesVisible ? AvisDuGreffe(reel) : null,
             AvisPieces = AvisDesPieces(reel),
             EditionsEnvois = EnvoisReussis,
+            Exemple = reel is null,
         };
     }
 

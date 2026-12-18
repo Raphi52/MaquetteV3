@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
@@ -200,7 +201,7 @@ public static class LecturePiecesDossier
     public static async Task<ElementLu[]?> LireAsync(SqlConnection baseGreffe, string numero, CancellationToken ct)
     {
         (int Id, int? Entreprise)? dossier = null;
-        await using (var r = await LectureV2.LireAsync(baseGreffe, RequeteDossier, ct, new SqlParameter("@numero", CriteresConsultation.Numero(numero))))
+        await using (var r = await LectureV2.LireAsync(baseGreffe, RequeteDossier, ct, new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) }))
             if (await r.ReadAsync(ct)) dossier = (Entier(r, "Id"), CriteresConsultation.EntierDe(r, "IdEntreprise"));
         if (dossier is not var (id, entreprise)) return null;
 

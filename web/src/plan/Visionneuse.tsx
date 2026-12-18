@@ -111,7 +111,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             Dans la fenetre d'un onglet SORTI, il n'y a pas d'accueil : pas de fleche
             (fermer la fenetre ramene l'affaire dans son onglet). */}
         {!d.sortie && (
-          <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Retour a l'accueil" aria-label="Retour a l'accueil" onClick={() => plan('accueil')}>
+          <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Retour à l'accueil" aria-label="Retour à l'accueil" onClick={() => plan('accueil')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
           </button>
         )}{' '}
@@ -124,6 +124,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           <div className="rig-vged__titre">
             <button type="button" className="rig-vged__numero" title="Copier le n°"
                     onClick={() => copier(d.numero, 'n°')}>{d.numero}</button>{' '}<span>{d.objet}</span>
+            {d.exemple && <span className="rig-vged__exemple" title="Une affaire de démonstration : ses valeurs ne viennent d'aucun greffe.">Exemple</span>}
           </div>
           <div className="rig-vged__puces" aria-label="Fiche sommaire">
             {s.champs.map((c, i) => {
@@ -335,7 +336,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         )}
 
         {/* ---- ZONE 4 : LE FIL puis L'HISTORIQUE ---- toujours a droite. */}
-        <SuiviDossier historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} plan={plan} />
+        <SuiviDossier historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} exemple={d.exemple !== false} plan={plan} />
 
         {d.voile && (
           <div className="rig-vged__voile"

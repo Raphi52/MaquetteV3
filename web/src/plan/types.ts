@@ -406,6 +406,8 @@ export interface DossierVue {
   avis?: AvisDossierVue | null
   /** Un dossier du greffe dont les pieces se lisent encore, ou n'ont pas pu l'etre. */
   avisPieces?: AvisDossierVue | null
+  /** Une affaire de démonstration (pas un dossier du greffe) : l'en-tête le dit, « Exemple ». */
+  exemple?: boolean
 }
 /** Prochain dossier non valide pret a monter de la pile apres scellement. */
 export interface DossierSuivantVue {

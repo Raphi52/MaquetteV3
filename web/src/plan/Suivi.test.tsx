@@ -51,6 +51,24 @@ describe('Vue du dossier : l\'arbre se replie en rail', () => {
   })
 })
 
+describe('Vue du dossier : ce que la page dit d\'elle-même', () => {
+  it('une page de démonstration porte « Exemple » ; un dossier du greffe, non', () => {
+    const exemple = rendre(dossier({ exemple: true }))
+    expect(exemple.container.querySelector('.rig-vged__exemple')?.textContent).toBe('Exemple')
+    cleanup()
+    const greffe = rendre(dossier({ exemple: false }))
+    expect(greffe.container.querySelector('.rig-vged__exemple')).toBeNull()
+  })
+
+  it('le fil vide d\'un dossier du greffe ne promet pas d\'y ajouter des valeurs du formulaire : la fiche est en lecture seule', () => {
+    const greffe = rendre(dossier({ exemple: false, fil: [] }))
+    expect(greffe.container.querySelector('.rig-fil__vide')!.textContent).toBe('Aucun message sur ce dossier. Une note écrite ici reste attachée au dossier.')
+    cleanup()
+    const exemple = rendre(dossier({ exemple: true, fil: [] }))
+    expect(exemple.container.querySelector('.rig-fil__vide')!.textContent).toContain('les valeurs changées dans le formulaire s\'y ajoutent seules')
+  })
+})
+
 describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () => {
   it('sans onglets : le fil, puis l\'historique ; ni en cours ni reste a faire', () => {
     const { container } = rendre(dossier({ fil: [note, modif] }))
