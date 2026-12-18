@@ -1,0 +1,4 @@
+# Le modele de detection est un fichier BINAIRE. Sans cette ligne, git le prend pour du texte dans ses diffs (mesure du 2026-12-18 :
+# 693 982 « lignes ») ; « binary » coupe aussi toute conversion de fin de ligne (core.autocrlf) qui changerait son empreinte SHA-256,
+# verifiee par DetecteurSignature.cs.
+*.onnx binary

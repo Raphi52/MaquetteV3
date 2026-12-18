@@ -41,7 +41,7 @@ public static class QuestionsDca
                         SignatureDeclaration = "signature_declaration_confidentialite", TypeRapportCac = "verification_type_rapport",
                         SignatureCac = "presence_signature_cac", IdentiteSignataireDeclaration = "verification_identite_signataire";
 
-    private static readonly Source LoiProcesVerbal =
+    internal static readonly Source LoiProcesVerbal =
         Source.DeChamp("code de commerce, R.223-24 (SARL) et R.225-106 (SA) : le procès-verbal indique la date et le lieu de la réunion et il est signé");
     private static readonly Source LoiDepot =
         Source.DeChamp("code de commerce, L.232-22 (SARL) et L.232-23 (SA) : sont déposés la résolution d'affectation votée et le rapport des commissaires aux comptes sur les comptes annuels");

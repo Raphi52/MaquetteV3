@@ -26,7 +26,12 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// Jamais de silence : flux introuvable, erreur SQL, lecteur qui leve -> etat Impossible et sa raison ; une regle qui leve -> son controle
 /// rend « Je ne sais pas : erreur du contrôle ».
 /// </summary>
-public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadOnlyList<ControleIa>? controlesIa = null, Func<DateTime>? horloge = null)
+/// <remarks>LA SIGNATURE (lot 15) : avec un <see cref="DetecteurSignature"/> (reglage AnalyseDepots:Signature, eteint par defaut),
+/// presence_signature et signature_declaration_confidentialite sont tranchees SUR LE SERVEUR par lui seul (SignatureDca.Trancher) : Conforme
+/// SEULEMENT pour une signature detectee au-dessus du seuil sur la page de cloture ; tout le reste rend « Je ne sais pas » avec la raison du
+/// detecteur, jamais Non conforme, et la lecture IA n'est pas interrogee pour eux. Detecteur eteint : rien ne change (lecture IA).</remarks>
+public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadOnlyList<ControleIa>? controlesIa = null, Func<DateTime>? horloge = null,
+                                  DetecteurSignature? signature = null)
 {
     /// <summary>La version des regles. A CHANGER a chaque changement d'une regle, d'un id ou d'un catalogue : chaque analyse la garde, et le
     /// banc de fiabilite (lot 6) ne compare que des analyses d'une meme version. dca-1.1.0 (lot 7) : les pages scannees sont lues par
@@ -40,8 +45,9 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// cloture imprimee sur le bilan et le compte de resultat, lue par le code). dca-1.4.0 (lot 11) : quatre controles de RIG v2 decides
     /// sans IA -- coherence_forme_juridique, coherence_type_entreprise, presence_articles_legaux (presence_texte_legal de RIG v2 compris),
     /// presence_donnees_chiffrees_compte_resultat (ReglesDca.cs) -- et une question fermee de lecture, verification_identite_signataire
-    /// (QuestionsDca.cs : le signataire de la declaration de confidentialite).</summary>
-    public const string Version = "dca-1.4.0";
+    /// (QuestionsDca.cs : le signataire de la declaration de confidentialite). dca-1.5.0 (lot 15) : presence_signature et
+    /// signature_declaration_confidentialite tranchees par le detecteur local de signatures quand il est regle (DetecteurSignature.cs).</summary>
+    public const string Version = "dca-1.5.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";
@@ -153,6 +159,22 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
             JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : erreur du contrôle {Controle}", c.Id);
             return R(Verdict.JeNeSaisPas, null, $"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
         }
+        // La signature vue sur l'image de la page, sur le serveur (lot 15) : detecteur regle, c'est LUI seul qui tranche -- Conforme, ou
+        // « Je ne sais pas » avec sa raison ; la lecture IA n'est pas interrogee (une mention de signature dans le texte ne prouve pas la signature).
+        if (signature is not null && SignatureDca.Tranche(c.Id))
+        {
+            try
+            {
+                var d = await Task.Run(() => SignatureDca.Trancher(signature, c, dossier, lues, raisonPieces, ct), ct);
+                return R(d.Conforme ? Verdict.Conforme : Verdict.JeNeSaisPas, d.Preuve, d.Raison);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : erreur de la détection de signature, contrôle {Controle}", c.Id);
+                return R(Verdict.JeNeSaisPas, null, $"détection de signature en erreur : {ex.GetType().Name} : {ex.Message}");
+            }
+        }
+
         var (reponse, piece, pourquoi) = await DemanderAsync(c.Question, c.Piece, lues, raisonPieces, ct);
         if (reponse is not { Sait: true } || piece is null) return R(Verdict.JeNeSaisPas, null, pourquoi ?? "réponse incomplète");
         try
