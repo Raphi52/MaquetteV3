@@ -1463,7 +1463,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                 morceaux.Add(LargeurArbreReplie);
                 morceaux.Add(Gouttiere);
             }
-            if (!DonneesVisible && !GuideVisible)
+            if (!ColonneDonnees && !GuideVisible)
             {
                 morceaux.Add("minmax(0, 1fr)");
             }
@@ -1478,7 +1478,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                 // Les donnees a DROITE du document, a leur largeur glissee ; sans
                 // document, elles prennent toute la largeur restante : une largeur
                 // fixe laissait un grand vide (demande du 2026-09-15).
-                if (DonneesVisible)
+                if (ColonneDonnees)
                 {
                     if (!ArbreReplie || GuideVisible) morceaux.Add(Gouttiere);
                     morceaux.Add(GuideVisible ? Px(LargeurDonnees) : "minmax(0, 1fr)");

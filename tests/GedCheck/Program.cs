@@ -195,7 +195,8 @@ Exiger(Regex.IsMatch(vue, @"DebutRedim2"),
 // Depuis le 19/11/2026 (conv-2009), le bloc pose aussi la gouttiere seulement si une
 // zone la precede (arbre deplie ou document, au centre depuis le 03/12/2026) ; le
 // calcul colonne par colonne est joue par PlanTravailCheck.
-Exiger(Regex.IsMatch(vue, @"if \(DonneesVisible\)\s*\{\s*(if \([^)]*\) )?morceaux\.Add"),
+// Depuis le 18/12/2026, la colonne suit ColonneDonnees : fermee, ou sans rien a montrer (une affaire judiciaire, Pont/DossierDuGreffeJudiciaire.cs).
+Exiger(Regex.IsMatch(vue, @"if \(ColonneDonnees\)\s*\{\s*(if \([^)]*\) )?morceaux\.Add"),
     "les colonnes se recalculent quand une zone se ferme");
 // Borne courte : sans elle, le motif traversait tout le fichier et trouvait
 // la METHODE DetacherDocument, bouton supprime ou non (mesure du 14/09).

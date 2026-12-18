@@ -258,7 +258,8 @@ public sealed partial class SessionPlanTravail
         null => null,
         EtatDuGreffe.Lecture => new("lecture", TitreInformations, reel.Message, false),
         EtatDuGreffe.Lu => AvisDesInformations(reel),
-        EtatDuGreffe.Judiciaire => reel.Message.Length > 0 ? new("lu", TitreJudiciaire(reel), reel.Message, true) : null,
+        EtatDuGreffe.Judiciaire => reel.Message.Length > 0 ? new("lu", TitreJudiciaire(reel), reel.Message, true)
+                                 : GuideVisible ? null : new("lu", TitreJudiciaire(reel), PiecesDansLArbre, false),
         EtatDuGreffe.Inconnu => new("inconnu", "Dossier introuvable", reel.Message, true),
         EtatDuGreffe.NonLu => new("autre", "Dossier pas encore lu", reel.Message, false),
         _ => new("panne", "Dossier non lu", reel.Message, true),

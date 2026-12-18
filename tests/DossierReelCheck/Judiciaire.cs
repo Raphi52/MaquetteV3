@@ -55,10 +55,13 @@ internal static partial class Programme
         // ---- La procédure collective : son débiteur, ses dates, son juge-commissaire ; la branche « Judiciaire » ; ni Kbis, ni dossier RCS.
         ouvrir(plan, "2023RJ0021");
         var pc = D(plan);
-        Exiger(pc is { Numero: "2023RJ0021", Objet: "La SAS GROUPE GO SPORT", Type: "PC", Avis: null, Fiche: null, Etapes: null, Bandeau: null, Actions.Length: 0 }
+        Exiger(pc is { Numero: "2023RJ0021", Objet: "La SAS GROUPE GO SPORT", Type: "PC", Avis: { Etat: "lu", Relire: false }, Fiche: null, Etapes: null, Bandeau: null, Actions.Length: 0 }
                && (Champ(pc, "Type"), Champ(pc, "Ouverture"), Champ(pc, "Juge commissaire titulaire"), Champ(pc, "SIREN"))
                   == ("Procédure collective", "19/01/2023", "M. GONON Bernard ; M. JEANNEL Philippe", "958 808 776"),
             $"2023RJ0021 : la procédure collective, son débiteur, ses dates, ses juges-commissaires ({string.Join(" · ", pc.Sommaire.Champs.Select(c => c.Libelle + " " + c.Valeur))})");
+        // Ni Kbis ni fiche : tant qu'aucune pièce n'est ouverte, la page dit où elles sont, au lieu d'un écran vide.
+        Exiger(pc.Avis is { Titre: "Procédure collective 2023RJ0021" } avis && avis.Texte.Contains("dans l'arbre", StringComparison.Ordinal),
+            $"2023RJ0021 : sans pièce ouverte, la colonne dit où sont les pièces ({pc.Avis?.Titre} : {pc.Avis?.Texte})");
         var lien = pc.Sommaire.Champs.SingleOrDefault(c => c.Ouvre is not null);
         Exiger(lien is { Libelle: "Dossier RCS", Valeur: "1995B00907 GROUPE GO SPORT", Ouvre: "1995B00907" }, $"le dossier RCS du débiteur est un lien ({lien?.Valeur})");
         var textes = Tout(pc.Arbre).Select(n => n.Texte).ToArray();
@@ -83,6 +86,8 @@ internal static partial class Programme
         Exiger(apercu is { Kbis: null, Document: null } && apercu.Feuilles.Length > 0 && apercu.Feuilles[0].Texte.Contains("Rendue le 18/02/2026", StringComparison.Ordinal)
                && apercu.Feuilles[0].Texte.Contains("Instance n°2026JC00727", StringComparison.Ordinal) && apercu.Feuilles[0].Texte.Contains("Juge : M. GONON Bernard", StringComparison.Ordinal),
             $"une décision s'ouvre en texte : sa date, son instance, son juge (« {apercu?.Feuilles.FirstOrDefault()?.Texte.Replace("\n", " / ")} »)");
+        Exiger(D(plan) is { Poignee2: false } ouverte && ouverte.StyleCorps.StartsWith("grid-template-columns: 400px 10px minmax(0, 1fr) 10px minmax(240px, 20%);", StringComparison.Ordinal),
+            $"une pièce ouverte va jusqu'au fil, sans colonne vide à sa droite ({D(plan).StyleCorps})");
         plan.Agir("arbreRubrique", Valeur(Noeud(D(plan), "Documents de la GED judiciaire")!.Id));
         plan.Agir("arbreActiver", Valeur(Noeud(D(plan), "Divers — juge GONON")!.Id));
         Exiger(D(plan).Apercu?.Apercu?.Document is { Etat: "absent", Titre: "Document conservé dans VidiGED" }, $"un document de la GED judiciaire : conservé dans VidiGED, et dit ({D(plan).Apercu?.Apercu?.Document?.Titre})");
@@ -96,7 +101,7 @@ internal static partial class Programme
         // ---- L'inscription : son débiteur, son type, ses dates, sa créance ; sa branche « Inscriptions privilèges ».
         ouvrir(plan, "2024G000001");
         var ins = D(plan);
-        Exiger(ins is { Objet: "ALPES CONSIGNE", Type: "Inscription", Avis: null, Pieces: 1 } && (Champ(ins, "Type"), Champ(ins, "Type d'inscription"), Champ(ins, "Débiteur"), Champ(ins, "Péremption"), Champ(ins, "Créance"))
+        Exiger(ins is { Objet: "ALPES CONSIGNE", Type: "Inscription", Avis: { Etat: "lu", Relire: false }, Pieces: 1 } && (Champ(ins, "Type"), Champ(ins, "Type d'inscription"), Champ(ins, "Débiteur"), Champ(ins, "Péremption"), Champ(ins, "Créance"))
                   == ("Inscription", "Gage sans dépossession", "ALPES CONSIGNE", "08/01/2029", "200 000,00 EUR") && Noeud(ins, "Inscriptions privilèges") is not null && Noeud(ins, "Dossier RCS") is null
                && ins.Sommaire.Champs.All(c => c.Ouvre is null),
             $"2024G000001 : l'inscription, son débiteur, sa créance ; sans dossier RCS dans cette base, aucun lien ({string.Join(" · ", ins.Sommaire.Champs.Select(c => c.Libelle + " " + c.Valeur))})");

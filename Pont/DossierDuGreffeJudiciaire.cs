@@ -82,6 +82,13 @@ public sealed partial class SessionPlanTravail
     /// <summary>« une procédure collective » : ce qu'est l'affaire, dans une phrase.</summary>
     private static string NatureEnClair(AffaireJudiciaireLue a) => "une " + NomDeLaNature(a).ToLower(CultureInfo.GetCultureInfo("fr-FR"));
 
+    /// <summary>La colonne des informations a quelque chose à montrer. Une affaire judiciaire n'a pas de fiche d'informations : tant qu'aucune pièce
+    /// n'est ouverte, sa colonne dit où les trouver (PiecesDansLArbre) ; une pièce ouverte prend ensuite toute la largeur jusqu'au fil. Vu le 18/12/2026 :
+    /// la page s'ouvrait vide (arbre replié, ni Kbis ni fiche), puis un grand vide restait à droite de la pièce.</summary>
+    private bool ColonneDonnees => DonneesVisible && !(GuideVisible && DossierOuvert is { } d && Reel(d.Numero) is { Etat: EtatDuGreffe.Judiciaire, Message.Length: 0 });
+
+    private const string PiecesDansLArbre = "Ses pièces sont dans l'arbre, à gauche : choisissez-en une pour l'ouvrir ici.";
+
     private static string TitreJudiciaire(DossierDuGreffe reel) => reel.Judiciaire is { } a ? $"{NomDeLaNature(a)} {a.Numero}" : TitreInformations;
 
     // ================= Le bandeau =================

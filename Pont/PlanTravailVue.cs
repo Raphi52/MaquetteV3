@@ -532,8 +532,8 @@ public sealed partial class SessionPlanTravail
 
         return new DossierVue(d.Numero, d.Objet, d.Siren, d.Type, d.Statut,
             !GuideVisible && DocumentAReafficher is not null, sommaire, bandeau, StyleCorps, VueTache(),
-            FiltreDeLArbre, arbre, !ArbreReplie && (DonneesVisible || GuideVisible), fiche, etapes,
-            DonneesVisible && GuideVisible,
+            FiltreDeLArbre, arbre, !ArbreReplie && (ColonneDonnees || GuideVisible), fiche, etapes,
+            ColonneDonnees && GuideVisible,
             GuideVisible ? new ApercuColonneVue(FenetresDetachees.Count, VueApercu(d)) : null,
             Redimensionne, historique,
             ArbreReplie, CheminSelection(d.Numero), NbPiecesVisibles(), VueFil(d.Numero),
