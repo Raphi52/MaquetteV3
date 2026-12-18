@@ -30,8 +30,15 @@
 // Lot 5 : une ligne par societe (le serveur regroupe les fiches d'un greffe qui portent le meme SIREN),
 // ce qu'elle regroupe en chiffres, et son detail a deplier sous la ligne et dans l'apercu.
 // Toutes les lignes (10/12/2026) : le titre dit le total, la suite se charge quand le bas de la liste approche.
+//
+// « VERRE LIQUIDE » (/draft du 17/12/2026, conv-2723 : proposition 6, sur la mise en page de la 5 « Les sources en
+// onglets ») : les SOURCES en onglets au-dessus de la liste, chacune avec son compte qui suit la frappe, et Tab passe a la
+// suivante (les filtres de « Mon travail » restent dessous, au clic) ; la liste a gauche ; a droite, l'APERCU de la ligne
+// choisie, meme avant de taper, avec en bas ses gestes qui ont une touche (les autres restent a →). Des panneaux de verre
+// bombes sur une lumiere qui derive lentement (Lumiere) ; la plaque de la ligne choisie et la pastille de l'onglet actif
+// COULENT d'une place a l'autre (couler). Echap efface la saisie, puis ferme la palette quand elle est vide.
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
 import {
   ChoixGreffes, clicFiche, compteNationale, correspondanceExpliquee, correspondanceLisible, DeplierGroupe, detailFiche, DetailGroupe,
@@ -114,7 +121,6 @@ const TRACES: Record<string, ReactNode> = {
   siren: <><path d="M3 3h10v10H3z" /><path d="M8 5.5v5M5.5 8h5" /></>,
   loupe: <><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></>,
   ecran: <><path d="M2 3h12v8H2z" /><path d="M6 14h4M8 11v3" /></>,
-  horloge: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>,
   agir: <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />,
 }
 
@@ -145,10 +151,19 @@ type Element =
   | { sorte: 'siren', siren: string }
   | { sorte: 'fiche', f: FicheNationale }
 
-/** droite : ce qui se pose au bout du titre (le choix des greffes) ; etat : la ligne dite quand le
- *  groupe n'a pas d'element a montrer (recherche en cours, indisponible) ; bas : ce qui suit ses
- *  elements (la suite a charger). */
-interface Groupe { titre: string, compte?: number | string, elements: Element[], droite?: ReactNode, etat?: ReactNode, bas?: ReactNode }
+/** Les sources, en onglets au-dessus de la liste (Verre liquide) : chaque groupe en a une. */
+type Source = 'tout' | 'tr' | 'ec' | 'ho' | 'pi' | 'bo'
+const SOURCES: ReadonlyArray<readonly [Source, string]> = [
+  ['tout', 'Partout'], ['tr', 'Mon travail'], ['ec', 'Ecrans'], ['ho', 'Hors du greffe'], ['pi', 'Texte des pieces'], ['bo', 'BODACC'],
+]
+
+/** source : son onglet, null = « Partout » seul (« Sur ce dossier ») ; droite : ce qui se pose au bout du titre (le choix
+ *  des greffes) ; etat : la ligne dite quand le groupe n'a pas d'element a montrer (recherche en cours, indisponible) ;
+ *  bas : ce qui suit ses elements (la suite a charger). */
+interface Groupe {
+  titre: string, source: Exclude<Source, 'tout'> | null, compte?: number | string, elements: Element[]
+  droite?: ReactNode, etat?: ReactNode, bas?: ReactNode
+}
 
 interface Geste { groupe: string, libelle: string, detail?: string, touche?: string, faire: () => void }
 
@@ -174,21 +189,37 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   const [filtreGestes, poserFiltreGestes] = useState('')
   const [gesteChoisi, choisirGeste] = useState(0)
   const [copie, poserCopie] = useState<string | null>(null)
+  const [source, poserSource] = useState<Source>('tout')
   // Les societes depliees (cle : l'id de leur ligne) : leur detail s'affiche sous la ligne.
   const [deplies, poserDeplies] = useState<ReadonlySet<string>>(new Set())
   const basculer = (id: string) => poserDeplies((d) => { const n = new Set(d); if (!n.delete(id)) n.add(id); return n })
   const champ = useRef<HTMLInputElement>(null)
   const liste = useRef<HTMLDivElement>(null)
   const barre = useRef<HTMLDivElement>(null)
+  const boite = useRef<HTMLDivElement>(null)
+  const onglets = useRef<HTMLDivElement>(null)
+  const plaque = useRef<HTMLElement>(null)
+  const pastille = useRef<HTMLElement>(null)
+  const placePlaque = useRef<Place | null>(null)
+  const placePastille = useRef<Place | null>(null)
 
   useEffect(() => { champ.current?.focus() }, [enGestes])
   // Ctrl K peut derouler la palette sous une barre que la page a fait defiler
   // hors de vue, ou tout en bas : on ramene la barre en haut pour que sa liste
   // se voie.
-  useEffect(() => {
+  // Accrochee, la palette descend jusqu'au bas de la fenetre, comme la maquette Verre liquide : sa hauteur est la place
+  // sous la barre (marge comprise), refaite quand la fenetre change de taille ou que la barre remonte.
+  useLayoutEffect(() => {
     if (!ancree) return
+    const ajuster = () => {
+      const b = barre.current, p = boite.current
+      if (b && p) p.style.height = Math.max(320, Math.round(window.innerHeight - b.getBoundingClientRect().bottom - 22)) + 'px'
+    }
     const r = barre.current?.getBoundingClientRect()
     if (r && (r.top < 0 || r.top > window.innerHeight * 0.4)) barre.current?.scrollIntoView?.({ block: 'start' })
+    ajuster()
+    window.addEventListener('resize', ajuster)
+    return () => window.removeEventListener('resize', ajuster)
   }, [ancree])
   // Accrochee a la barre, elle n'a pas de voile : un clic hors de la barre et
   // de sa liste la ferme, comme une liste deroulante.
@@ -213,47 +244,57 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   useRechercheNationale(saisie, plan)
   const nationale = vue.nationale
 
-  const groupes: Groupe[] = []
+  const tous: Groupe[] = []
   // Sur l'affaire ouverte, ce qu'on peut y faire passe devant ce qu'on peut y chercher.
   if (vue.actions.length > 0) {
-    groupes.push({ titre: 'Sur ce dossier', compte: vue.actions.length, elements: vue.actions.map((a) => ({ sorte: 'action', a })) })
+    tous.push({ titre: 'Sur ce dossier', source: null, compte: vue.actions.length, elements: vue.actions.map((a) => ({ sorte: 'action', a })) })
   }
   if (texte.length === 0) {
-    groupes.push({ titre: 'A traiter maintenant', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
+    tous.push({ titre: 'A traiter maintenant', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
   } else {
     if (vue.travail.length > 0) {
-      groupes.push({ titre: 'Le plus urgent d abord', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
+      tous.push({ titre: 'Le plus urgent d abord', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
     }
-    if (vue.ecrans.length > 0) groupes.push({ titre: 'Ecrans', compte: vue.ecrans.length, elements: vue.ecrans.map((e) => ({ sorte: 'ecran', e })) })
+    if (vue.ecrans.length > 0) tous.push({ titre: 'Ecrans', source: 'ec', compte: vue.ecrans.length, elements: vue.ecrans.map((e) => ({ sorte: 'ecran', e })) })
     if (vue.elements.length > 0) {
-      groupes.push({ titre: 'Dans l arbre du dossier', compte: vue.elements.length, elements: vue.elements.map((el) => ({ sorte: 'element', el })) })
+      tous.push({ titre: 'Dans l arbre du dossier', source: 'pi', compte: vue.elements.length, elements: vue.elements.map((el) => ({ sorte: 'element', el })) })
     }
     const pieces = vue.pieces.filter((p) => !p.annonce)
-    if (pieces.length > 0) groupes.push({ titre: 'Dans le texte des pieces', compte: pieces.length, elements: pieces.map((p) => ({ sorte: 'piece', p })) })
+    if (pieces.length > 0) tous.push({ titre: 'Dans le texte des pieces', source: 'pi', compte: pieces.length, elements: pieces.map((p) => ({ sorte: 'piece', p })) })
     const avis = vue.pieces.filter((p) => p.annonce)
     if (avis.length + annonces.length > 0) {
-      groupes.push({
-        titre: 'Annonces BODACC', compte: avis.length + annonces.length,
+      tous.push({
+        titre: 'Annonces BODACC', source: 'bo', compte: avis.length + annonces.length,
         elements: [...avis.map((p): Element => ({ sorte: 'piece', p })), ...annonces.map((a): Element => ({ sorte: 'annonce', a, exemple: cherchees.exemple }))],
       })
     }
     if (nationale) {
       // Le compte est le TOTAL des lignes, pas celles deja chargees : la suite vient en defilant.
       const compte = compteNationale(nationale)
-      groupes.push({
-        titre: nationale.titre, ...(compte !== undefined ? { compte } : {}),
+      tous.push({
+        titre: nationale.titre, source: 'ho', ...(compte !== undefined ? { compte } : {}),
         elements: nationale.fiches.map((f) => ({ sorte: 'fiche', f })),
         droite: <ChoixGreffes nationale={nationale} plan={plan} apres={() => { choisir(0); champ.current?.focus() }} />,
         etat: <EtatNationale nationale={nationale} />,
         bas: <SuiteNationale nationale={nationale} plan={plan} defilant={liste} />,
       })
     }
-    if (vue.sirenInconnu) groupes.push({ titre: 'Que faire de ce SIREN', elements: [{ sorte: 'siren', siren: vue.sirenInconnu }] })
-    if (vue.horsGreffe.length > 0) groupes.push({ titre: 'Hors du greffe', compte: vue.horsGreffe.length, elements: vue.horsGreffe.map((h) => ({ sorte: 'hors', h })) })
+    if (vue.sirenInconnu) tous.push({ titre: 'Que faire de ce SIREN', source: 'tr', elements: [{ sorte: 'siren', siren: vue.sirenInconnu }] })
+    if (vue.horsGreffe.length > 0) tous.push({ titre: 'Hors du greffe', source: 'ho', compte: vue.horsGreffe.length, elements: vue.horsGreffe.map((h) => ({ sorte: 'hors', h })) })
+  }
+  const dansSource = (s: Source) => s === 'tout' ? tous : tous.filter((g) => g.source === s)
+  const groupes = dansSource(source)
+  // Le compte d'un onglet suit la frappe. Le texte des pieces et les annonces ne se cherchent qu'a partir de trois
+  // caracteres (RecherchePalette.Passages, annonceRepond) : avant, leur onglet dit « – » (pas cherche), pas « 0 ».
+  const troisCaracteres = texte.replace(/\s+/g, ' ').length >= 3
+  function compteDe(s: Source): number | null {
+    const n = dansSource(s).reduce((t, g) => t + (typeof g.compte === 'number' ? g.compte : g.elements.length), 0)
+    return n === 0 && (s === 'pi' || s === 'bo') && !troisCaracteres ? null : n
   }
   const elements = groupes.flatMap((g) => g.elements)
+  // Un SIREN inconnu n'est pas « aucun resultat » : la liste dit quoi en faire (maquette Verre liquide).
   const rien = texte.length > 0 && vue.travail.length === 0 && vue.pieces.length === 0 && annonces.length === 0
-    && vue.ecrans.length === 0 && vue.elements.length === 0 && vue.actions.length === 0
+    && vue.ecrans.length === 0 && vue.elements.length === 0 && vue.actions.length === 0 && !vue.sirenInconnu
     // Les greffes n'ont pas encore repondu, ne repondent pas, ou ont trouve : ce n'est pas « aucun resultat ».
     && (nationale === null || (nationale.etat === 'pret' && nationale.fiches.length === 0))
   const index = Math.min(choisi, Math.max(elements.length - 1, 0))
@@ -262,7 +303,18 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   // La ligne choisie reste a l'ecran quand les fleches la deplacent.
   useEffect(() => {
     liste.current?.querySelector('[data-choisi="oui"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [index, enGestes, gesteChoisi])
+  }, [index, enGestes, gesteChoisi, source])
+  // Apres chaque rendu, avant l'image : la plaque passe sous la ligne choisie, la pastille sous l'onglet actif ; chacune
+  // coule de son ancienne place si elle en change. Le bas de la liste s'estompe tant qu'il reste des lignes dessous.
+  useLayoutEffect(() => {
+    if (plaque.current) placePlaque.current = poser(plaque.current, liste.current?.querySelector<HTMLElement>('[data-choisi="oui"]') ?? null, placePlaque.current, 'y')
+    if (pastille.current) placePastille.current = poser(pastille.current, onglets.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? null, placePastille.current, 'x')
+    marquerDebord()
+  })
+  function marquerDebord() {
+    const l = liste.current
+    if (l) l.dataset.deborde = l.scrollTop + l.clientHeight < l.scrollHeight - 2 ? 'oui' : 'non'
+  }
 
   const aller = (nature: string, cle: string) => plan('paletteAller', { nature, cle })
   const copierAvecAvis = (valeur: string, quoi: string) => { copier(valeur); poserCopie(quoi) }
@@ -378,22 +430,25 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0)
   }
   function revenir() { passerEnGestes(false); poserFiltreGestes('') }
-  function filtreSuivant(sens: number) {
-    const i = vue.filtres.findIndex((f) => f.code === vue.filtre)
-    const n = vue.filtres.length
-    const suivant = vue.filtres[(i + sens + n) % n]
-    if (suivant) plan('paletteFiltre', suivant.code)
-    choisir(0)
+  // Une autre source ou un autre filtre change la liste : la ligne choisie redevient la premiere, et les gestes ouverts
+  // se referment avec l'ancienne ligne.
+  // fix-ok: cause mesuree -- sans revenir() ici, les gestes restaient ouverts et passaient a la premiere ligne de la
+  //   nouvelle liste : Entree jouait un geste sur une ligne jamais choisie (test « un onglet ou un filtre… », rouge puis vert).
+  function nouvelleListe() { revenir(); choisir(0) }
+  function changerSource(s: Source) { poserSource(s); nouvelleListe() }
+  function sourceSuivante(sens: number) {
+    const i = SOURCES.findIndex(([k]) => k === source)
+    changerSource(SOURCES[(i + sens + SOURCES.length) % SOURCES.length]![0])
   }
 
   function surTouche(e: ToucheReact<HTMLDivElement>) {
     const ctrl = e.ctrlKey || e.metaKey
     const fin = champ.current ? champ.current.selectionStart === champ.current.value.length : true
     if (e.key === 'Escape') {
-      // Echap remonte d'un cran : des gestes aux resultats, puis ferme. La
+      // Echap remonte d'un cran : des gestes aux resultats, puis la saisie s'efface, puis la palette se ferme. La
       // touche s'arrete ici : le plan de travail fermerait l'ecran dessous.
       e.preventDefault(); e.stopPropagation()
-      if (enGestes) revenir(); else plan('paletteFermer')
+      if (enGestes) revenir(); else if (saisie.length > 0) changerSaisie(''); else plan('paletteFermer')
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const pas = e.key === 'ArrowDown' ? 1 : -1
@@ -409,7 +464,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
       g?.faire()
       if (enGestes && g && g.groupe === 'Mon travail') revenir()
     } else if (e.key === 'Tab' && !enGestes) {
-      e.preventDefault(); filtreSuivant(e.shiftKey ? -1 : 1)
+      e.preventDefault(); sourceSuivante(e.shiftKey ? -1 : 1)
     } else if (ctrl && e.key.toLowerCase() === 'k') {
       // Deja ouverte : Ctrl K reselectionne la saisie, pour taper autre chose.
       e.preventDefault(); e.stopPropagation()
@@ -452,7 +507,8 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         {' '}
         {enPage}
         <Touche>Echap</Touche>
-        <div className="rig-palette rig-palette--ancree" role="dialog" aria-label="Rechercher partout">
+        <div ref={boite} className="rig-palette rig-palette--ancree" role="dialog" aria-label="Rechercher partout">
+          <Lumiere />
           {panneau()}
         </div>
       </div>
@@ -463,6 +519,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     <div className="rig-palette__voile" onMouseDown={() => plan('paletteFermer')}>
       <div className="rig-palette" role="dialog" aria-label="Rechercher partout" onKeyDown={surTouche}
            onMouseDown={(e) => e.stopPropagation()}>
+        <Lumiere />
         {/* ---- La saisie ---- */}
         <div className="rig-palette__saisie">
           <Picto nom="loupe" />
@@ -477,74 +534,108 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     </div>
   )
 
-  /** Ce qui est sous la saisie : les filtres, la liste et l'apercu, le pied. */
+  /** Ce qui est sous la saisie : les sources en onglets, la liste et l'apercu, le pied. */
   function panneau() {
+    const nomSource = SOURCES.find(([k]) => k === source)![1]
+    // La plaque prend le ton de la ligne de travail choisie (son filet), l'accent du theme pour le reste.
+    const ton = enGestes ? 'focus' : courant?.sorte === 'travail' ? courant.t.filet : 'focus'
+    const copiable = gestes.some((g) => g.touche === 'Ctrl C')
     return <>
-        {/* ---- Les filtres de « Mon travail » ---- */}
-        <div className="rig-palette__filtres">
-          {vue.filtres.map((f) => (
-            <button key={f.code} type="button" tabIndex={-1}
-                    className={'rig-palette__filtre' + (f.code === vue.filtre ? ' rig-palette__filtre--actif' : '')
-                               + (f.nombre === 0 ? ' rig-palette__filtre--vide' : '')}
-                    onClick={() => { plan('paletteFiltre', f.code); choisir(0); champ.current?.focus() }}>
-              {f.libelle}<b>{f.nombre}</b>
-            </button>
-          ))}
-          <span className="rig-palette__moi"><Avatar initiales={vue.moi.initiales} moi />{vue.moi.nom}</span>
+        {/* ---- Les sources, en onglets : leur compte suit la frappe, Tab passe a la suivante ---- */}
+        <div className="rig-palette__onglets" ref={onglets} role="tablist" aria-label="Chercher dans">
+          <i className="rig-palette__pastille" ref={pastille} aria-hidden="true"></i>
+          {SOURCES.map(([k, nom]) => {
+            const n = compteDe(k)
+            return (
+              <button key={k} type="button" tabIndex={-1} role="tab" aria-selected={k === source}
+                      className={'rig-palette__source' + (k === source ? ' rig-palette__source--active' : '') + (n ? '' : ' rig-palette__source--vide')}
+                      onMouseDown={(e) => e.preventDefault()} onClick={() => changerSource(k)}>
+                {nom}<b>{n === null ? '–' : n}</b>
+              </button>
+            )
+          })}
+          <span className="rig-palette__mini">
+            <span><b className={vue.bilan.horsDelai > 0 ? 'rig-palette__al' : ''}>{vue.bilan.horsDelai}</b>hors delai</span>
+            <span><b>{vue.bilan.mAttendent}</b>m attendent</span>
+          </span>
         </div>
 
         <div className="rig-palette__corps">
-          {/* ---- La liste : resultats, ou gestes du resultat choisi ---- */}
-          <div className="rig-palette__liste" ref={liste} role="listbox" aria-label={enGestes ? 'Gestes du resultat' : 'Resultats'}>
-            {!enGestes && rien && (
-              <div className="rig-palette__rien"><Picto nom="loupe" /><span>Aucun resultat pour <b>« {texte} »</b></span></div>
-            )}
-            {!enGestes && groupes.map((g) => (
-              <div key={g.titre} className="rig-palette__groupe">
-                <div className="rig-palette__titre">{g.titre}{g.compte !== undefined && <b>{g.compte}</b>}{g.droite}</div>
-                {g.etat}
-                {g.elements.map((el) => {
-                  const i = elements.indexOf(el)
-                  const deplie = el.sorte === 'fiche' && deplies.has(el.f.id)
-                  return (
-                    <Fragment key={i}>
-                      <Ligne element={el} saisie={texte} choisie={i === index}
-                             survoler={() => choisir(i)} ouvrir={() => gestesDe(el)[0]?.faire()}
-                             gestes={() => { choisir(i); passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0) }}
-                             deplie={deplie} basculer={el.sorte === 'fiche' ? () => basculer(el.f.id) : undefined} />
-                      {deplie && el.sorte === 'fiche' && <DetailGroupe fiche={el.f} saisie={texte} Surligne={Surligne} plan={plan} chercher={chercher} />}
-                    </Fragment>
-                  )
-                })}
-                {g.bas}
+          <div className="rig-palette__gauche">
+            {/* ---- Les filtres de « Mon travail », sous ses onglets ---- */}
+            {(source === 'tout' || source === 'tr') && (
+              <div className="rig-palette__filtres">
+                {vue.filtres.map((f) => (
+                  <button key={f.code} type="button" tabIndex={-1}
+                          className={'rig-palette__filtre' + (f.code === vue.filtre ? ' rig-palette__filtre--actif' : '')
+                                     + (f.nombre === 0 ? ' rig-palette__filtre--vide' : '')}
+                          onClick={() => { plan('paletteFiltre', f.code); nouvelleListe(); champ.current?.focus() }}>
+                    {f.libelle}<b>{f.nombre}</b>
+                  </button>
+                ))}
               </div>
-            ))}
-            {!enGestes && texte.length === 0 && elements.length === 0 && (
-              <div className="rig-palette__rien"><span>Rien a traiter avec ce filtre.</span></div>
             )}
-            {enGestes && gestesFiltres.map((g, i) => (
-              <div key={g.libelle + i}>
-                {gestesFiltres[i - 1]?.groupe !== g.groupe && <div className="rig-palette__titre">{g.groupe}</div>}
-                <button type="button" tabIndex={-1} data-choisi={i === indexGeste ? 'oui' : undefined}
-                        className={'rig-palette__ligne' + (i === indexGeste ? ' rig-palette__ligne--choisie' : '')}
-                        onMouseEnter={() => choisirGeste(i)}
-                        onClick={() => { g.faire(); if (g.groupe === 'Mon travail') revenir() }}>
-                  <span className="rig-palette__texte"><span className="rig-palette__t1">{g.libelle}</span>
-                    {g.detail && <span className="rig-palette__t2">{g.detail}</span>}</span>
-                  {g.touche && <Touche>{g.touche}</Touche>}
-                </button>
-              </div>
-            ))}
-            {enGestes && gestesFiltres.length === 0 && <div className="rig-palette__rien"><span>Aucun geste ne correspond.</span></div>}
+
+            {/* ---- La liste : resultats, ou gestes du resultat choisi ---- */}
+            <div className="rig-palette__liste" ref={liste} role="listbox" aria-label={enGestes ? 'Gestes du resultat' : 'Resultats'}
+                 onScroll={marquerDebord}>
+              <i className="rig-palette__plaque" ref={plaque} data-ton={ton} aria-hidden="true"></i>
+              {!enGestes && rien && source === 'tout' && (
+                <div className="rig-palette__rien"><Picto nom="loupe" /><span>Aucun resultat pour <b>« {texte} »</b></span></div>
+              )}
+              {!enGestes && groupes.map((g) => (
+                <div key={g.titre} className="rig-palette__groupe">
+                  <div className="rig-palette__titre">{g.titre}{g.compte !== undefined && <b>{g.compte}</b>}{g.droite}</div>
+                  {g.etat}
+                  {g.elements.map((el) => {
+                    const i = elements.indexOf(el)
+                    const deplie = el.sorte === 'fiche' && deplies.has(el.f.id)
+                    return (
+                      <Fragment key={i}>
+                        <Ligne element={el} saisie={texte} choisie={i === index}
+                               survoler={() => choisir(i)} ouvrir={() => gestesDe(el)[0]?.faire()}
+                               gestes={() => { choisir(i); passerEnGestes(true); poserFiltreGestes(''); choisirGeste(0) }}
+                               deplie={deplie} basculer={el.sorte === 'fiche' ? () => basculer(el.f.id) : undefined} />
+                        {deplie && el.sorte === 'fiche' && <DetailGroupe fiche={el.f} saisie={texte} Surligne={Surligne} plan={plan} chercher={chercher} />}
+                      </Fragment>
+                    )
+                  })}
+                  {g.bas}
+                </div>
+              ))}
+              {!enGestes && elements.length === 0 && !groupes.some((g) => g.etat) && !(rien && source === 'tout') && (
+                <div className="rig-palette__rien"><span>{
+                  (source === 'pi' || source === 'bo') && !troisCaracteres
+                    ? (source === 'pi' ? 'Le texte des pieces se cherche' : 'Les annonces BODACC se cherchent') + ' a partir de trois caracteres.'
+                    : texte.length === 0 && (source === 'tout' || source === 'tr') ? 'Rien a traiter avec ce filtre.'
+                    : texte.length === 0 ? `Tape ce que tu cherches dans « ${nomSource} ».`
+                    : <>Rien dans « {nomSource} » pour <b>« {texte} »</b></>
+                }</span></div>
+              )}
+              {enGestes && gestesFiltres.map((g, i) => (
+                <div key={g.libelle + i}>
+                  {gestesFiltres[i - 1]?.groupe !== g.groupe && <div className="rig-palette__titre">{g.groupe}</div>}
+                  <button type="button" tabIndex={-1} data-choisi={i === indexGeste ? 'oui' : undefined}
+                          className={'rig-palette__ligne' + (i === indexGeste ? ' rig-palette__ligne--choisie' : '')}
+                          onMouseEnter={() => choisirGeste(i)}
+                          onClick={() => { g.faire(); if (g.groupe === 'Mon travail') revenir() }}>
+                    <span className="rig-palette__texte"><span className="rig-palette__t1">{g.libelle}</span>
+                      {g.detail && <span className="rig-palette__t2">{g.detail}</span>}</span>
+                    {g.touche && <Touche>{g.touche}</Touche>}
+                  </button>
+                </div>
+              ))}
+              {enGestes && gestesFiltres.length === 0 && <div className="rig-palette__rien"><span>Aucun geste ne correspond.</span></div>}
+            </div>
           </div>
 
-          {/* ---- L'apercu ---- */}
+          {/* ---- L'apercu de la ligne choisie, ses gestes a touche en bas ---- */}
           <div className="rig-palette__apercu">
-            {texte.length === 0 && courant?.sorte !== 'action'
-              ? <ApercuBilan vue={vue} />
-              : courant
-                ? <Apercu element={courant} vue={vue} saisie={texte} plan={plan} chercher={chercher} />
-                : nationale && nationale.etat !== 'pret' ? <ApercuNationale nationale={nationale} /> : <ApercuRien />}
+            {courant
+              ? <Apercu element={courant} vue={vue} plan={plan} chercher={chercher} gestes={gestes.filter((g) => g.touche)} />
+              : nationale && nationale.etat !== 'pret' && (source === 'tout' || source === 'ho') ? <ApercuNationale nationale={nationale} />
+              : texte.length > 0 && source === 'tout' ? <ApercuRien />
+              : <div className="rig-palette__titre">Apercu</div>}
           </div>
         </div>
 
@@ -552,12 +643,19 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         <div className="rig-palette__pied">
           {enGestes
             ? <><Touche>↑ ↓</Touche>choisir <Touche>Entree</Touche>lancer <Touche>←</Touche>ou <Touche>Echap</Touche>revenir aux resultats</>
-            : <><Touche>↑ ↓</Touche>choisir <Touche>Entree</Touche>ouvrir <Touche>→</Touche>gestes <Touche>Tab</Touche>filtre suivant
-                {choisiTravail?.attribuable && <><Touche>Ctrl M</Touche>m'attribuer</>} <Touche>Echap</Touche>fermer</>}
+            : <><Touche>↑ ↓</Touche>choisir <Touche>Entree</Touche>ouvrir <Touche>Tab</Touche>source suivante{' '}
+                <span className={'rig-palette__raccourci' + (choisiTravail?.attribuable ? '' : ' rig-palette__raccourci--off')}><Touche>Ctrl M</Touche>m'attribuer</span>{' '}
+                <span className={'rig-palette__raccourci' + (copiable ? '' : ' rig-palette__raccourci--off')}><Touche>Ctrl C</Touche>copier</span>{' '}
+                <Touche>Echap</Touche>{saisie.length > 0 ? 'effacer' : 'fermer'}</>}
         </div>
     </>
   }
 }
+
+/** Une ligne « Hors du greffe » : le fichier et la societe (le SIREN tape quand elle n'a pas de nom)... */
+function titreHors(h: HorsGreffePaletteVue): string { return `${h.source} · ${h.nom || h.sujet}` }
+/** ... puis ce que le fichier dit, et le SIREN quand le titre porte le nom. */
+function detailHors(h: HorsGreffePaletteVue): string { return h.nom && h.siren ? `${h.objet} · SIREN ${h.siren}` : h.objet }
 
 function libelleCourt(e: Element): string {
   switch (e.sorte) {
@@ -608,7 +706,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
         <span className="rig-palette__texte">
           <span className="rig-palette__t1"><span className="rig-palette__num"><Surligne texte={e.t.numero} saisie={saisie} /></span>
             <Surligne texte={e.t.titre} saisie={saisie} /></span>
-          <span className="rig-palette__t2">{e.t.detail}</span>
+          <span className="rig-palette__t2"><Surligne texte={e.t.detail} saisie={saisie} /></span>
         </span>
         <span className={'rig-palette__etat' + (e.t.ton ? ' rig-palette__etat--' + e.t.ton : '')}>{e.t.etat}</span>
         {e.t.qui ? <span title={e.t.qui.signature}><Avatar initiales={e.t.qui.initiales} moi={e.t.aMoi} /></span>
@@ -620,7 +718,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
         <Picto nom="ecran" />
         <span className="rig-palette__texte">
           <span className="rig-palette__t1"><Surligne texte={e.e.libelle} saisie={saisie} /></span>
-          <span className="rig-palette__t2">Ouvrir l ecran</span>
+          <span className="rig-palette__t2">Ecran de RIG</span>
         </span>
       </>
       break
@@ -657,8 +755,8 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
       corps = <>
         <Picto nom="hors" />
         <span className="rig-palette__texte">
-          <span className="rig-palette__t1">{e.h.source} · {e.h.sujet}</span>
-          <span className="rig-palette__t2">{e.h.objet}</span>
+          <span className="rig-palette__t1"><Surligne texte={titreHors(e.h)} saisie={saisie} /></span>
+          <span className="rig-palette__t2"><Surligne texte={detailHors(e.h)} saisie={saisie} /></span>
         </span>
         <span className="rig-palette__etat">a brancher</span>
       </>
@@ -667,10 +765,9 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
       corps = <>
         <Picto nom="siren" />
         <span className="rig-palette__texte">
-          <span className="rig-palette__t1">Ouvrir un dossier pour ce SIREN</span>
+          <span className="rig-palette__t1"><span className="rig-palette__num">{e.siren}</span>Ouvrir un dossier pour ce SIREN</span>
           <span className="rig-palette__t2">le SIREN {e.siren} est deja rempli</span>
         </span>
-        <span className="rig-palette__touche">Entree</span>
       </>
       break
     case 'fiche':
@@ -691,6 +788,8 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
     <div className={'rig-palette__ligne' + (choisie ? ' rig-palette__ligne--choisie' : '')}
          data-choisi={choisie ? 'oui' : undefined} role="option" aria-selected={choisie}
          onMouseEnter={survoler} onClick={ouvrir}>
+      {/* Chaque ligne a son filet (maquette Verre liquide) : le travail selon son urgence, le reste a l'accent du theme. */}
+      {e.sorte !== 'travail' && <span className="rig-palette__filet rig-palette__filet--source"></span>}
       {corps}
       <button type="button" tabIndex={-1} className="rig-palette__vers" title="Gestes du resultat"
               onClick={(ev) => { ev.stopPropagation(); gestes() }}>›</button>
@@ -699,32 +798,6 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
 }
 
 // ---------------------------------------------------------------- l'apercu
-
-function ApercuBilan({ vue }: { vue: PaletteVue }) {
-  const b = vue.bilan
-  return <>
-    <div className="rig-palette__titre">Mon travail · {b.jour}</div>
-    <div className="rig-palette__chiffres">
-      <span><b className={b.horsDelai > 0 ? 'rig-palette__al' : ''}>{b.horsDelai}</b>hors delai</span>
-      <span><b>{b.arriveesDuJour}</b>arrivees du jour</span>
-      <span><b>{b.mAttendent}</b>m attendent</span>
-    </div>
-    <div className="rig-palette__qui">
-      <Avatar initiales={vue.moi.initiales} moi />
-      <span>{b.mAttendent === 0
-        ? <>Aucune demande en cours ne t attend.</>
-        : <><b>{b.mAttendent}</b> {b.mAttendent > 1 ? 'demandes t attendent' : 'demande t attend'}<br />
-            <span className="rig-palette__pale">la plus ancienne depuis {b.plusAncienne} {b.plusAncienne > 1 ? 'jours' : 'jour'}</span></>}</span>
-    </div>
-    <div className="rig-palette__titre rig-palette__sep">Chercher dans</div>
-    <div className="rig-palette__sources">
-      <span><Picto nom="dem" />Les demandes, affaires, le courrier et les actes</span>
-      <span><Picto nom="piece" />Le texte des pieces · {vue.dossierDesPieces}</span>
-      <span><Picto nom="annonce" />Les annonces BODACC</span>
-      <span><Picto nom="hors" />Hors du greffe : FIBEN, interdits de gerer, beneficiaires</span>
-    </div>
-  </>
-}
 
 /** Rien a montrer pendant que les greffes cherchent, ou quand ils ne repondent pas : l'apercu le dit,
  *  plutot que « rien trouve, verifie l orthographe ». */
@@ -749,65 +822,70 @@ function ApercuRien() {
   </>
 }
 
-function Apercu({ element: e, vue, saisie, plan, chercher }: {
-  element: Element, vue: PaletteVue, saisie: string, plan: GestePlan, chercher: (texte: string) => void,
+/** Le delai legal en cases, une par jour : les jours passes remplies, rouges une fois le delai depasse. */
+function Jauge({ jours, sur, depasse }: { jours: number, sur: number, depasse: boolean }) {
+  return (
+    <span className={'rig-palette__jauge' + (depasse ? ' rig-palette__jauge--depasse' : '')} aria-hidden="true">
+      {Array.from({ length: sur }, (_, j) => <i key={j} className={j < jours ? 'rig-palette__plein' : undefined}></i>)}
+    </span>
+  )
+}
+
+/** L'apercu de la ligne choisie (maquette « Verre liquide ») : son picto et son numero, ce que c'est en grand (le nom en
+ *  gras), son detail, ce qui est propre a sa sorte, puis en bas les gestes qui ont une touche, le premier en avant. */
+function Apercu({ element: e, vue, plan, chercher, gestes }: {
+  element: Element, vue: PaletteVue, plan: GestePlan, chercher: (texte: string) => void, gestes: Geste[],
 }) {
+  let tete: { picto: string, num?: string, quoi: string, pour?: string, detail?: ReactNode }
+  let corps: ReactNode = null
   switch (e.sorte) {
     case 'action':
-      return <>
-        <div className="rig-palette__titre">Apercu · action sur le dossier</div>
-        <div className="rig-palette__nom"><Surligne texte={e.a.libelle} saisie={saisie} /></div>
-        <div className="rig-palette__para">{e.a.detail}</div>
+      tete = { picto: e.a.ecran ? 'ecran' : 'agir', quoi: e.a.libelle, detail: e.a.detail }
+      corps = <>
         <div className="rig-palette__para">{e.a.verbe} · dossier {vue.dossierDesPieces}</div>
-        <div className="rig-palette__para">Entree la lance.{e.a.touche !== null && <> Sur la page du dossier, la touche <Touche>{e.a.touche}</Touche> aussi.</>}</div>
+        {e.a.touche !== null && <div className="rig-palette__para rig-palette__pale">Sur la page du dossier, la touche <Touche>{e.a.touche}</Touche> la lance aussi.</div>}
       </>
+      break
     case 'travail': {
       const t = e.t
-      return <>
-        <div className="rig-palette__titre">Apercu · {({ dem: 'demande', aff: 'affaire', cou: 'courrier', doc: 'acte numerise' } as Record<string, string>)[t.nature]}</div>
-        <div className="rig-palette__nom"><span className="rig-palette__num">{t.numero}</span><Surligne texte={t.titre} saisie={saisie} /></div>
-        <div className="rig-palette__para">{t.detail}</div>
-        <div className="rig-palette__qui">
-          {t.qui
-            ? <><Avatar initiales={t.qui.initiales} moi={t.aMoi} /><span><b>{t.aMoi ? 'Toi' : t.qui.nom}</b>{t.qui.nom !== t.qui.signature && !t.aMoi ? ` (${t.qui.signature})` : ''}<br /><span className="rig-palette__pale">s en occupe</span></span></>
-            : <><span className="rig-palette__avatar rig-palette__avatar--vide"></span><span className="rig-palette__pale">Personne ne s en occupe</span></>}
+      const [quoi = t.titre, ...nom] = t.titre.split(' - ')
+      tete = { picto: t.nature, num: t.numero, quoi, ...(nom.length > 0 ? { pour: nom.join(' - ') } : {}), detail: t.detail }
+      corps = <>
+        <div className="rig-palette__aj">
+          {t.delai && t.delaiLegal > 0 && <Jauge jours={t.jours} sur={t.delaiLegal} depasse={t.ton === 'al'} />}
+          <span className={t.delai && t.ton === 'al' ? 'rig-palette__al' : ''}>{t.delai ?? t.etat}</span>
         </div>
-        {t.delai && (
-          <div className={'rig-palette__delai' + (t.ton === 'al' ? ' rig-palette__al' : '')}><Picto nom="horloge" /><span>{t.delai}</span></div>
-        )}
-        {t.cle && <>
+        <div className="rig-palette__aw">
+          {t.qui
+            ? <><span title={t.qui.signature}><Avatar initiales={t.qui.initiales} moi={t.aMoi} /></span>{t.qui.nom}</>
+            : <><span className="rig-palette__avatar rig-palette__avatar--vide"></span>Personne ne s en occupe</>}
+        </div>
+        {t.activite.length > 0 && <>
           <div className="rig-palette__titre rig-palette__sep">Activite</div>
-          {t.activite.length === 0
-            ? <div className="rig-palette__pale">Aucune activite visible sur ce dossier.</div>
-            : t.activite.map((a, i) => (
-                <div key={i} className="rig-palette__activite">
-                  <span className="rig-palette__point"></span>
-                  <span><b>{a.agent}</b> {a.verbe} {a.objet}</span>
-                  <span className="rig-palette__quand">{a.depuis}</span>
-                </div>
-              ))}
+          {t.activite.map((a, i) => (
+            <div key={i} className="rig-palette__activite">
+              <span className="rig-palette__point"></span>
+              <span><b>{a.agent}</b> {a.verbe} {a.objet}</span>
+              <span className="rig-palette__quand">{a.depuis}</span>
+            </div>
+          ))}
         </>}
       </>
+      break
     }
     case 'ecran':
-      return <>
-        <div className="rig-palette__titre">Apercu · ecran</div>
-        <div className="rig-palette__nom">{e.e.libelle}</div>
-        <div className="rig-palette__para">Entree ouvre cet ecran dans un onglet.</div>
-      </>
+      tete = { picto: 'ecran', quoi: e.e.libelle, detail: 'Ecran de RIG' }
+      break
     case 'element':
-      return <>
-        <div className="rig-palette__titre">Apercu · {e.el.piece ? 'piece' : 'dossier de l arbre'}</div>
-        <div className="rig-palette__nom"><Surligne texte={e.el.libelle} saisie={saisie} /></div>
-        <div className="rig-palette__para">{e.el.lieu ? `${e.el.lieu} · ` : ''}{vue.dossierDesPieces}</div>
-        <div className="rig-palette__para">Entree ouvre l affaire, l arbre deplie jusqu ici.</div>
-      </>
+      tete = { picto: e.el.piece ? 'doc' : 'aff', quoi: e.el.libelle, detail: `${e.el.lieu ? `${e.el.lieu} · ` : ''}${vue.dossierDesPieces}` }
+      break
     case 'piece': {
       const p = e.p
-      return <>
-        <div className="rig-palette__titre">Apercu · {p.annonce ? 'annonce' : 'piece'}</div>
-        <div className="rig-palette__nom">{p.libelle}</div>
-        <div className="rig-palette__para">{p.lieu} · {vue.dossierDesPieces}<br />{p.pages > 0 && `${p.pages} ${p.pages > 1 ? 'pages' : 'page'} · `}{p.date} · {p.origine}</div>
+      tete = {
+        picto: p.annonce ? 'annonce' : 'piece', quoi: p.libelle,
+        detail: <>{p.lieu} · {vue.dossierDesPieces}<br />{p.pages > 0 && `${p.pages} ${p.pages > 1 ? 'pages' : 'page'} · `}{p.date} · {p.origine}</>,
+      }
+      corps = <>
         <div className="rig-palette__page" aria-label="Passage trouve dans la piece">
           <i></i><i className="rig-palette__l2"></i>
           <span>{p.avant}<mark>{p.trouve}</mark>{p.apres}</span>
@@ -815,44 +893,138 @@ function Apercu({ element: e, vue, saisie, plan, chercher }: {
         </div>
         <div className="rig-palette__para rig-palette__centre">{p.passages > 1 ? `${p.passages} passages trouves` : '1 passage trouve'}</div>
       </>
+      break
     }
     case 'annonce': {
       const a = e.a
-      return <>
-        <div className="rig-palette__titre">Apercu · annonce BODACC</div>
-        <div className="rig-palette__nom"><span className="rig-palette__num">{a.numAnnonce}</span>{a.typeAnnonce}</div>
-        <div className="rig-palette__para">{a.texte}<br />Dossier {a.dossier}{a.numPc ? ` · ${a.numPc}` : ''}</div>
-        <div className="rig-palette__para">{a.envoi ? `Envoyee le ${a.envoi.split('-').reverse().join('/')}` : `Envoi prevu le ${a.prevueEnvoi.split('-').reverse().join('/')}`}</div>
-        <div className="rig-palette__para">{a.dossier ? `Entree ouvre le dossier ${a.dossier}.` : 'Entree ouvre l ecran BODACC.'}</div>
-      </>
+      tete = { picto: 'annonce', num: a.numAnnonce, quoi: a.typeAnnonce, detail: <>{a.texte}<br />Dossier {a.dossier}{a.numPc ? ` · ${a.numPc}` : ''}</> }
+      corps = <div className="rig-palette__para">{a.envoi ? `Envoyee le ${a.envoi.split('-').reverse().join('/')}` : `Envoi prevu le ${a.prevueEnvoi.split('-').reverse().join('/')}`}</div>
+      break
     }
     case 'hors':
-      return <>
-        <div className="rig-palette__titre">Hors du greffe</div>
-        <div className="rig-palette__nom">{e.h.source}</div>
-        <div className="rig-palette__para">{e.h.objet}<br />Pour <b>{e.h.sujet}</b></div>
-        <div className="rig-palette__para rig-palette__pale">Pas encore branche : RIG V3 n interroge aucun fichier exterieur pour l instant.</div>
-        <div className="rig-palette__para">Entree ouvre la page « Hors du greffe » de cette societe.</div>
-      </>
+      tete = { picto: 'hors', quoi: titreHors(e.h), detail: detailHors(e.h) }
+      corps = <div className="rig-palette__para rig-palette__pale">Pas encore branche : RIG V3 n interroge aucun fichier exterieur pour l instant.</div>
+      break
     case 'siren':
-      return <>
-        <div className="rig-palette__titre">Apercu · Ouvrir un dossier</div>
-        <div className="rig-palette__form"><span>SIREN</span><b>{e.siren}</b><span>Denomination</span><i></i><span>Forme</span><i></i></div>
-        <div className="rig-palette__para">Entree ouvre l ecran avec le SIREN deja saisi.</div>
-      </>
+      tete = { picto: 'siren', num: e.siren, quoi: 'Ouvrir un dossier pour ce SIREN', detail: `le SIREN ${e.siren} est deja rempli` }
+      break
     case 'fiche': {
       const f = e.f
-      return <>
-        <div className="rig-palette__titre">Apercu · {f.regroupe.length > 0 ? 'societe' : 'fiche'} du greffe {f.greffe}</div>
-        <div className="rig-palette__nom"><Surligne texte={f.libelle} saisie={saisie} /></div>
-        <div className="rig-palette__para">{detailFiche(f)}</div>
-        <div className="rig-palette__para">Correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
+      tete = { picto: 'hors', quoi: f.libelle, detail: detailFiche(f) }
+      corps = <>
+        <div className="rig-palette__para">{f.regroupe.length > 0 ? 'Societe' : 'Fiche'} du greffe <b>{f.greffe}</b> · correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
         {f.regroupe.length > 0 && <>
           <div className="rig-palette__titre rig-palette__sep">Regroupe · {regroupeLisible(f)}</div>
-          <DetailGroupe fiche={f} saisie={saisie} Surligne={Surligne} plan={plan} chercher={chercher} />
+          <DetailGroupe fiche={f} saisie="" Surligne={Surligne} plan={plan} chercher={chercher} />
         </>}
         <div className="rig-palette__para rig-palette__pale">Trouvee dans l index des greffes que ton greffe peut voir.</div>
       </>
+      break
     }
   }
+  return <>
+    <div className="rig-palette__titre">Apercu</div>
+    <div className="rig-palette__an"><Picto nom={tete.picto} />{tete.num && <span className="rig-palette__num">{tete.num}</span>}</div>
+    <div className="rig-palette__aq">{tete.quoi}{tete.pour && <b>{tete.pour}</b>}</div>
+    {tete.detail && <div className="rig-palette__ad">{tete.detail}</div>}
+    {corps}
+    {gestes.length > 0 && (
+      <div className="rig-palette__ag">
+        {gestes.map((g, i) => (
+          <button key={g.libelle} type="button" tabIndex={-1} className={'rig-palette__geste' + (i === 0 ? ' rig-palette__geste--fort' : '')}
+                  onMouseDown={(ev) => ev.preventDefault()} onClick={g.faire}>
+            <span>{g.libelle}</span><Touche>{g.touche}</Touche>
+          </button>
+        ))}
+      </div>
+    )}
+  </>
+}
+
+// ---------------------------------------------------------------- le verre liquide
+
+interface Place { p: number, l: number }
+
+const deplacement = (axe: 'x' | 'y', p: number) => axe === 'y' ? `translateY(${p}px)` : `translateX(${p}px)`
+
+/** Pose la plaque (axe y, sous la ligne choisie) ou la pastille (axe x, sous l'onglet actif) sur sa cible ; si elle
+ *  change de place, elle y COULE. Rend sa nouvelle place, null sans cible (elle s'efface). */
+function poser(e: HTMLElement, cible: HTMLElement | null, avant: Place | null, axe: 'x' | 'y'): Place | null {
+  if (!cible) { e.style.opacity = '0'; return null }
+  const n = axe === 'y' ? { p: cible.offsetTop, l: cible.offsetHeight } : { p: cible.offsetLeft, l: cible.offsetWidth }
+  e.style.opacity = '1'
+  e.style.transform = deplacement(axe, n.p)
+  e.style[axe === 'y' ? 'height' : 'width'] = n.l + 'px'
+  if (avant && avant.p !== n.p) couler(e, avant, n, axe)
+  return n
+}
+
+/** L'ecoulement de la maquette (verres.js, « Liquide ») : en 560 ms, la goutte s'etire d'abord jusqu'a couvrir
+ *  l'ancienne place ET la nouvelle (a 38 %, un peu ecrasee), puis se retire sur la nouvelle. Sans Web Animations
+ *  (jsdom), elle saute. */
+function couler(e: HTMLElement, de: Place, a: Place, axe: 'x' | 'y') {
+  if (typeof e.animate !== 'function') return
+  for (const x of e.getAnimations?.() ?? []) x.cancel()
+  const bas = Math.min(de.p, a.p), haut = Math.max(de.p + de.l, a.p + a.l)
+  const taille = axe === 'y' ? 'height' : 'width'
+  e.animate([
+    { transform: deplacement(axe, de.p), [taille]: de.l + 'px', scale: '1 1' },
+    { transform: deplacement(axe, bas), [taille]: haut - bas + 'px', scale: axe === 'y' ? '.965 1' : '1 .9', offset: .38 },
+    { transform: deplacement(axe, a.p), [taille]: a.l + 'px', scale: '1 1' },
+  ], { duration: 560, easing: 'cubic-bezier(.3,.9,.3,1)' })
+}
+
+/** Les nappes de lumiere sous le verre (maquette, verres.js NAPPES) : jeton du theme, centre (en part de la palette),
+ *  rayon (en part de son grand cote), phase de sa derive, intensite au centre. */
+const NAPPES: ReadonlyArray<readonly [string, number, number, number, number, number]> = [
+  ['--rig-or', .16, .18, .62, 0, .5], ['--rig-verbe-trouver', .86, .78, .66, 2, .42],
+  ['--rig-focus', .58, .06, .5, 4, .36], ['--rig-verbe-trouver', .3, .95, .45, 5, .3],
+]
+/** La toile est dessinee petite puis etiree : la lumiere est un flou, l'agrandir ne se voit pas et coute 50 fois moins. */
+const LARGEUR_LUMIERE = 160
+/** 15 images par seconde : la derive est lente (une boucle en 40 s) et RIG se sert aussi en bureau a distance. */
+const PAS_LUMIERE = 1000 / 15
+
+/** La lumiere qui bouge lentement sous le verre de la palette. Rien sans toile 2D (jsdom). */
+function Lumiere() {
+  const toile = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = toile.current
+    // jsdom n'a pas de toile 2D (CanvasRenderingContext2D absent) : getContext y crierait « not implemented » a chaque test.
+    const g = c && typeof CanvasRenderingContext2D !== 'undefined' ? c.getContext('2d') : null
+    if (!c || !g) return
+    const style = getComputedStyle(c)
+    /** Un jeton du theme en r, g, b : la toile normalise toute couleur CSS en #rrggbb. */
+    const rgb = (jeton: string) => {
+      g.fillStyle = '#000000'
+      g.fillStyle = style.getPropertyValue(jeton).trim() || '#000000'
+      const h = String(g.fillStyle)
+      return h.startsWith('#') ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',') : '0,0,0'
+    }
+    const fond = `rgb(${rgb('--rig-fond')})`
+    const nappes = NAPPES.map(([jeton, cx, cy, r, ph, a]) => ({ c: rgb(jeton), cx, cy, r, ph, a }))
+    let image = 0, avant = -PAS_LUMIERE
+    const dessiner = (maintenant: number) => {
+      image = requestAnimationFrame(dessiner)
+      if (maintenant - avant < PAS_LUMIERE) return
+      avant = maintenant
+      const W = LARGEUR_LUMIERE, H = Math.max(1, Math.round(W * c.clientHeight / Math.max(1, c.clientWidth)))
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
+      const t = maintenant / 1000
+      g.globalCompositeOperation = 'source-over'
+      g.fillStyle = fond
+      g.fillRect(0, 0, W, H)
+      for (const n of nappes) {
+        const x = W * (n.cx + .1 * Math.sin(t * .17 + n.ph)), y = H * (n.cy + .12 * Math.cos(t * .13 + n.ph)), R = Math.max(W, H) * n.r
+        const d = g.createRadialGradient(x, y, 0, x, y, R)
+        d.addColorStop(0, `rgba(${n.c},${n.a})`)
+        d.addColorStop(1, `rgba(${n.c},0)`)
+        g.fillStyle = d
+        g.fillRect(0, 0, W, H)
+      }
+    }
+    image = requestAnimationFrame(dessiner)
+    return () => cancelAnimationFrame(image)
+  }, [])
+  return <canvas ref={toile} className="rig-palette__lumiere" aria-hidden="true" />
 }

@@ -152,6 +152,10 @@ export interface TravailPaletteVue {
   enCours: boolean
   attribuable: boolean
   delai: string | null
+  /** Les jours passes depuis la date de la ligne. */
+  jours: number
+  /** Le delai legal en jours quand `delai` est dit, 0 sinon : la jauge de l'apercu, une case par jour. */
+  delaiLegal: number
   siren: string
   activite: ActivitePaletteVue[]
 }

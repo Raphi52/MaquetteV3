@@ -84,7 +84,7 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
       travail: [{
         nature: 'dem', numero: '004151', cle: '004151', ecran: 'CODE_DEMANDES', ecranLibelle: 'Demandes', titre: 'Depot de bilan - TRANSNORD SA',
         detail: 'Demande du 29/08/2026', etat: 'J+11', ton: 'al', filet: 'alerte', qui: null, aMoi: false, enCours: true, attribuable: true,
-        delai: null, siren: '318 552 004', activite: [],
+        delai: null, jours: 11, delaiLegal: 0, siren: '318 552 004', activite: [],
       }],
       travailTrouve: 1,
       ecrans: [{ code: 'CODE_TELETRANS', libelle: 'Teletransmissions (EDI)' }],

@@ -14,7 +14,7 @@ function ligne(partiel: Partial<TravailPaletteVue>): TravailPaletteVue {
   return {
     nature: 'dem', numero: '004151', cle: '004151', ecran: 'PROC_DEMANDE', ecranLibelle: 'Demandes', titre: 'Depot de bilan - TRANSNORD SA',
     detail: 'Demande du 29/08/2026 · TRANSNORD', etat: 'J+11', ton: 'al', filet: 'alerte', qui: benier,
-    aMoi: false, enCours: true, attribuable: true, delai: 'Delai legal de 7 jours depasse de 4 jours', siren: '318 552 004',
+    aMoi: false, enCours: true, attribuable: true, delai: 'Delai legal de 7 jours depasse de 4 jours', jours: 11, delaiLegal: 7, siren: '318 552 004',
     activite: [{ agent: 'Raphael', verbe: 'a valide', objet: 'depot du dossier 004151', depuis: 'il y a 7 min' }],
     ...partiel,
   }
@@ -66,20 +66,28 @@ function rendre(v: PaletteVue = vue()) {
   const titres = () => [...r.container.querySelectorAll('.rig-palette__liste > .rig-palette__groupe > .rig-palette__titre')].map((t) => t.textContent)
   const choisie = () => r.container.querySelector('.rig-palette__ligne--choisie')?.textContent ?? ''
   const apercu = () => r.container.querySelector('.rig-palette__apercu')!.textContent ?? ''
-  return { ...r, plan, champ, touche, appels, titres, choisie, apercu }
+  const onglets = () => [...r.container.querySelectorAll('.rig-palette__source')].map((o) => o.textContent)
+  const actif = () => r.container.querySelector('.rig-palette__source[aria-selected="true"]')?.textContent ?? ''
+  const gestesApercu = () => [...r.container.querySelectorAll('.rig-palette__apercu .rig-palette__geste')].map((g) => g.textContent)
+  const pied = () => r.container.querySelector('.rig-palette__pied')!.textContent ?? ''
+  return { ...r, plan, champ, touche, appels, titres, choisie, apercu, onglets, actif, gestesApercu, pied }
 }
 
 describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', () => {
-  it('avant de taper : le travail a traiter, les filtres comptes et le bilan du jour', () => {
+  it('avant de taper : les sources en onglets, le travail a traiter, les filtres comptes, et deja l apercu de la ligne choisie', () => {
     const p = rendre(vue({ texte: '', pieces: [], horsGreffe: [] }))
+    // Verre liquide (conv-2723) : le texte des pieces et les annonces ne sont pas encore cherches, « – » plutot que 0.
+    expect(p.onglets()).toEqual(['Partout2', 'Mon travail2', 'Ecrans0', 'Hors du greffe0', 'Texte des pieces–', 'BODACC–'])
+    expect(p.actif()).toBe('Partout2')
+    expect(p.container.querySelector('.rig-palette__mini')!.textContent).toBe('2hors delai4m attendent')
     expect(p.titres()).toEqual(['A traiter maintenant2'])
     expect([...p.container.querySelectorAll('.rig-palette__filtre')].map((f) => f.textContent))
       .toEqual(['Tout2', 'A moi0', 'Hors delai1', 'Cette semaine0'])
     expect(p.container.querySelector('.rig-palette__filtre--actif')!.textContent).toBe('Tout2')
-    expect(p.container.querySelector('.rig-palette__moi')!.textContent).toBe('RVRaphael')
-    expect(p.apercu()).toContain('Mon travail · mercredi 9 septembre')
-    expect(p.apercu()).toContain('4 demandes t attendentla plus ancienne depuis 4 jours')
-    expect(p.apercu()).toContain('Le texte des pieces · 2026B01067 AMIENS BILLARDS')
+    // L'apercu montre la ligne choisie, plus le bilan du jour ni « Chercher dans » (les onglets les remplacent).
+    expect(p.apercu()).toContain('Apercu004151Depot de bilanTRANSNORD SADemande du 29/08/2026 · TRANSNORD')
+    expect(p.apercu()).not.toContain('Chercher dans')
+    expect(p.container.querySelector('.rig-palette__moi')).toBeNull()
     expect(document.activeElement).toBe(p.champ())
   })
 
@@ -110,9 +118,13 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(p.choisie()).not.toContain('A2026-1190')
     expect(p.container.querySelector('.rig-tcw__exemple')).toBeNull()
     // Le clic ouvre son DOSSIER, comme dans l'ecran BODACC (qui ne montre que la periode de RIG v2 : 2001 n'y est pas).
-    expect(p.apercu()).toContain('Entree ouvre le dossier 2001B00012.')
+    // Entree : son dossier, le premier geste de l'apercu.
+    expect(p.gestesApercu()).toEqual(['Ouvrir le dossierEntree', 'Copier le n° d annonceCtrl C'])
+    // Ce que fait le clic, et lui seul : la recherche dans tous les greffes part d'un minuteur de 250 ms pose au rendu
+    // (useRechercheNationale), qu'une suite chargee laisse passer avant ce point.
+    const avant = p.appels().length
     fireEvent.click(p.container.querySelector('.rig-palette__ligne--choisie')!)
-    expect(p.appels()).toEqual([['paletteAller', { nature: 'aff', cle: '2001B00012' }]])
+    expect(p.appels().slice(avant)).toEqual([['paletteAller', { nature: 'aff', cle: '2001B00012' }]])
     // L'ecran reste a un geste : → puis le second.
     p.touche('ArrowRight')
     expect([...p.container.querySelectorAll('.rig-palette__liste .rig-palette__t1')].map((t) => t.textContent))
@@ -132,9 +144,14 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(l.querySelector('.rig-palette__etat')!.className).toBe('rig-palette__etat rig-palette__etat--al')
     expect(l.querySelector('.rig-palette__etat')!.textContent).toBe('J+11')
     expect(l.querySelector('.rig-palette__avatar')!.textContent).toBe('CB')
-    expect([...l.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['TRANSNORD'])
-    expect(p.apercu()).toContain('C. BENIERs en occupe')
-    expect(p.apercu()).toContain('Delai legal de 7 jours depasse de 4 jours')
+    // Le titre et le detail, comme la maquette.
+    expect([...l.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['TRANSNORD', 'TRANSNORD'])
+    expect(p.container.querySelector('.rig-palette__aw')!.textContent).toBe('CBC. BENIER')
+    expect(p.container.querySelector('.rig-palette__aj .rig-palette__al')!.textContent).toBe('Delai legal de 7 jours depasse de 4 jours')
+    // La jauge : une case par jour du delai legal (7), toutes passees (11 jours), rouges.
+    const jauge = p.container.querySelector('.rig-palette__jauge')!
+    expect(jauge.className).toBe('rig-palette__jauge rig-palette__jauge--depasse')
+    expect([jauge.children.length, jauge.querySelectorAll('.rig-palette__plein').length]).toEqual([7, 7])
     expect(p.apercu()).toContain('Raphael a valide depot du dossier 004151il y a 7 min')
   })
 
@@ -171,6 +188,10 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(p.container.querySelector('.rig-palette__fil')).toBeNull()
     expect(doc).not.toHaveBeenCalled()
     expect(p.appels().filter(([n]) => n === 'paletteFermer')).toEqual([])
+    // Puis Echap efface la saisie (Verre liquide), et seulement ensuite ferme.
+    p.touche('Escape')
+    expect(p.appels().at(-1)).toEqual(['paletteTexte', ''])
+    expect(p.champ().value).toBe('')
     p.touche('Escape')
     expect(p.appels().at(-1)).toEqual(['paletteFermer', undefined])
   })
@@ -184,17 +205,19 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(p.appels()).toEqual([['paletteAttribuer', { numero: '004151', signature: 'C. MARTIN' }]])
   })
 
-  it('Ctrl M attribue sans ouvrir les gestes ; Tab passe au filtre suivant', () => {
+  it('Ctrl M attribue sans ouvrir les gestes ; Tab passe a la source suivante, plus au filtre suivant', () => {
     const p = rendre()
     p.touche('m', { ctrlKey: true })
+    expect(p.appels()).toEqual([['paletteAttribuer', { numero: '004151', signature: null }]])
+    expect(p.pied()).toBe("↑ ↓choisir Entreeouvrir Tabsource suivante Ctrl Mm'attribuer Ctrl Ccopier Echapeffacer")
     p.touche('Tab')
+    expect(p.actif()).toBe('Mon travail2')
+    expect(p.titres()).toEqual(['Le plus urgent d abord2'])
     p.touche('Tab', { shiftKey: true })
-    expect(p.appels()).toEqual([
-      ['paletteAttribuer', { numero: '004151', signature: null }],
-      ['paletteFiltre', 'moi'],
-      ['paletteFiltre', 'semaine'],
-    ])
-    expect(p.container.querySelector('.rig-palette__pied')!.textContent).toContain("Ctrl Mm'attribuer")
+    p.touche('Tab', { shiftKey: true })
+    expect(p.actif()).toBe('BODACC0')
+    // Les filtres ne viennent plus au clavier : aucun « paletteFiltre ».
+    expect(p.appels().filter(([n]) => n === 'paletteFiltre')).toEqual([])
   })
 
   it('une piece montre son passage et s ouvre depliee dans son affaire', () => {
@@ -210,10 +233,11 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
   it('hors du greffe le dit : rien n est encore branche ; le clic ouvre sa page sur la societe, son dossier reste a un geste', () => {
     const p = rendre()
     p.touche('ArrowDown'); p.touche('ArrowDown'); p.touche('ArrowDown')
-    expect(p.choisie()).toContain('FIBEN · TRANSNORD SA · 318 552 004')
+    // Le fichier et la societe, puis ce qu'il dit et le SIREN (maquette Verre liquide).
+    expect(p.choisie()).toContain('FIBEN · TRANSNORD SAcotation et incidents de paiement, Banque de France · SIREN 318 552 004')
     expect(p.choisie()).toContain('a brancher')
     expect(p.apercu()).toContain('Pas encore branche')
-    expect(p.apercu()).toContain('Entree ouvre la page « Hors du greffe » de cette societe.')
+    expect(p.gestesApercu()).toEqual(['Ouvrir la consultation FIBENEntree', 'Copier le SIRENCtrl C'])
     // Avant (10/12/2026) : Entree et le clic ne faisaient que copier le SIREN.
     p.touche('Enter')
     fireEvent.click(p.container.querySelector('.rig-palette__ligne--choisie')!)
@@ -224,14 +248,15 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
       .toEqual(['Ouvrir la consultation FIBEN', 'Ouvrir le dossier', 'Copier le SIREN'])
   })
 
-  it('un SIREN inconnu : aucun resultat, et Entree ouvre un dossier pour lui', () => {
+  it('un SIREN inconnu : la liste dit quoi en faire, sans « aucun resultat », et Entree ouvre un dossier pour lui', () => {
     const p = rendre(vue({
       texte: '552 100 554', travail: [], travailTrouve: 0, pieces: [], sirenInconnu: '552 100 554',
       horsGreffe: [{ code: 'FIBEN', source: 'FIBEN', objet: 'cotation', sujet: '552 100 554', nom: '', siren: '552 100 554', numero: '' }],
     }))
-    expect(p.container.querySelector('.rig-palette__rien')!.textContent).toBe('Aucun resultat pour « 552 100 554 »')
+    expect(p.container.querySelector('.rig-palette__rien')).toBeNull()
     expect(p.titres()).toEqual(['Que faire de ce SIREN', 'Hors du greffe1'])
-    expect(p.apercu()).toContain('SIREN552 100 554')
+    expect(p.apercu()).toContain('Apercu552 100 554Ouvrir un dossier pour ce SIRENle SIREN 552 100 554 est deja rempli')
+    expect(p.gestesApercu()).toEqual(['Ouvrir un dossier pour ce SIRENEntree', 'Copier le SIRENCtrl C'])
     p.touche('Enter')
     expect(p.appels()).toEqual([['paletteAller', { nature: 'siren', cle: '552 100 554' }]])
   })
@@ -276,10 +301,11 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     expect(plan).not.toHaveBeenCalled()
     fireEvent.mouseDown(dehors)
     expect(plan.mock.calls).toEqual([['paletteFermer']])
-    // Le clavier est le meme : Echap ferme, la frappe cherche.
+    // Le clavier est le meme : la frappe cherche, Echap efface la saisie puis ferme.
     fireEvent.change(champ, { target: { value: 'transnord sa' } })
     fireEvent.keyDown(champ, { key: 'Escape' })
-    expect(plan.mock.calls.slice(1)).toEqual([['paletteTexte', 'transnord sa'], ['paletteFermer']])
+    fireEvent.keyDown(champ, { key: 'Escape' })
+    expect(plan.mock.calls.slice(1)).toEqual([['paletteTexte', 'transnord sa'], ['paletteTexte', ''], ['paletteFermer']])
     dehors.remove()
   })
 
@@ -347,10 +373,13 @@ describe('Palette : « Sur ce dossier »', () => {
   it('avant de taper : toutes les actions de l affaire, puis le travail ; l apercu suit l action choisie', () => {
     const p = rendre(vue({ texte: '', pieces: [], horsGreffe: [], actions: [factures, encaissements], ...surDossier }))
     expect(p.titres()).toEqual(['Sur ce dossier2', 'A traiter maintenant2'])
-    expect(p.apercu()).toContain('Apercu · action sur le dossier')
+    expect(p.apercu()).toContain('ApercuFacturesFactures (infobulle)Facturer · dossier 004176 SCI DU PARC')
+    expect(p.gestesApercu()).toEqual(['FacturesEntree'])
+    // « Sur ce dossier » n'est que sous « Partout » : son compte s'y ajoute.
+    expect(p.onglets().slice(0, 2)).toEqual(['Partout4', 'Mon travail2'])
     p.touche('ArrowDown')
     p.touche('ArrowDown')
-    expect(p.apercu()).toContain('Mon travail · mercredi 9 septembre')
+    expect(p.apercu()).toContain('Apercu004151Depot de bilanTRANSNORD SA')
   })
 
   it('une action de copie copie dans la page, sans remonter au C#', () => {
@@ -374,5 +403,147 @@ describe('Palette : « Sur ce dossier »', () => {
     const p = rendre(vue({ texte: 'fac', actions: [] }))
     expect(p.titres()).toEqual(['Le plus urgent d abord2', 'Dans le texte des pieces1', 'Hors du greffe1'])
     expect(p.container.textContent).not.toContain('Sur ce dossier')
+  })
+})
+
+// « VERRE LIQUIDE » (/draft du 17/12/2026, conv-2723, proposition 6 sur la mise en page de la 5) : les sources en onglets,
+// l'apercu de la ligne choisie avec ses gestes a touche, Echap qui efface avant de fermer, la plaque et la pastille qui
+// coulent. La lumiere (une toile 2D) ne tourne pas sous jsdom : elle se prouve par la capture de l'application.
+describe('Palette : Verre liquide', () => {
+  it('les sources en onglets : leur compte suit la recherche ; Tab ou un clic passe a une source, la liste ne garde que la sienne', () => {
+    const p = rendre()
+    expect(p.onglets()).toEqual(['Partout4', 'Mon travail2', 'Ecrans0', 'Hors du greffe1', 'Texte des pieces1', 'BODACC0'])
+    expect(p.titres()).toEqual(['Le plus urgent d abord2', 'Dans le texte des pieces1', 'Hors du greffe1'])
+    p.touche('Tab')
+    expect(p.titres()).toEqual(['Le plus urgent d abord2'])
+    expect(p.container.querySelector('.rig-palette__filtres')).not.toBeNull()
+    p.touche('Tab')
+    // Une source vide le dit ; les filtres de « Mon travail » ne sont que sous Partout et Mon travail.
+    expect(p.actif()).toBe('Ecrans0')
+    expect(p.titres()).toEqual([])
+    expect(p.container.querySelector('.rig-palette__liste .rig-palette__rien')!.textContent).toBe('Rien dans « Ecrans » pour « transnord »')
+    expect(p.container.querySelector('.rig-palette__filtres')).toBeNull()
+    p.touche('Tab')
+    expect(p.titres()).toEqual(['Hors du greffe1'])
+    expect(p.choisie()).toContain('FIBEN · TRANSNORD SA')
+    p.touche('Enter')
+    expect(p.appels().at(-1)?.[0]).toBe('paletteHorsGreffe')
+    fireEvent.click(p.getByRole('tab', { name: 'Texte des pieces1' }))
+    expect(p.titres()).toEqual(['Dans le texte des pieces1'])
+    expect(p.choisie()).toContain('Liste des souscripteurs')
+    expect(document.activeElement).toBe(p.champ())
+  })
+
+  it('le texte des pieces et les annonces disent « – » tant qu ils ne sont pas cherches (moins de trois caracteres)', () => {
+    const p = rendre(vue({ texte: 'tr', pieces: [] }))
+    expect(p.onglets().slice(4)).toEqual(['Texte des pieces–', 'BODACC–'])
+    fireEvent.click(p.getByRole('tab', { name: 'BODACC–' }))
+    expect(p.container.querySelector('.rig-palette__liste .rig-palette__rien')!.textContent).toBe('Les annonces BODACC se cherchent a partir de trois caracteres.')
+  })
+
+  it('Echap efface la saisie, puis ferme la palette ; le pied dit lequel', () => {
+    const p = rendre()
+    expect(p.pied()).toContain('Echapeffacer')
+    p.touche('Escape')
+    expect(p.appels()).toEqual([['paletteTexte', '']])
+    expect(p.champ().value).toBe('')
+    expect(p.pied()).toContain('Echapfermer')
+    p.touche('Escape')
+    expect(p.appels()).toEqual([['paletteTexte', ''], ['paletteFermer', undefined]])
+  })
+
+  it('l apercu montre les gestes qui ont une touche, le premier en avant ; un clic en joue un ; les autres restent a →', () => {
+    const p = rendre()
+    expect(p.gestesApercu()).toEqual(['Ouvrir la demandeEntree', "M'attribuerCtrl M", 'Copier le n°Ctrl C'])
+    expect(p.container.querySelector('.rig-palette__apercu .rig-palette__geste--fort')!.textContent).toBe('Ouvrir la demandeEntree')
+    fireEvent.click(p.container.querySelectorAll('.rig-palette__apercu .rig-palette__geste')[1]!)
+    expect(p.appels()).toEqual([['paletteAttribuer', { numero: '004151', signature: null }]])
+    expect(document.activeElement).toBe(p.champ())
+    p.touche('ArrowRight')
+    expect([...p.container.querySelectorAll('.rig-palette__liste .rig-palette__t1')].map((t) => t.textContent)).toContain('Attribuer a Claire')
+  })
+
+  it('le pied grise Ctrl M sur une ligne qu on ne peut pas s attribuer, Ctrl C sur une ligne sans copie', () => {
+    const p = rendre(vue({ ecrans: [{ code: 'CODE_TELETRANS', libelle: 'Teletransmissions (EDI)' }], pieces: [], horsGreffe: [] }))
+    const eteints = () => [...p.container.querySelectorAll('.rig-palette__raccourci--off')].map((r) => r.textContent)
+    expect(eteints()).toEqual([])
+    p.touche('ArrowDown')
+    expect(eteints()).toEqual(["Ctrl Mm'attribuer"])
+    p.touche('ArrowDown')
+    expect(p.choisie()).toContain('Teletransmissions (EDI)')
+    expect(eteints()).toEqual(["Ctrl Mm'attribuer", 'Ctrl Ccopier'])
+  })
+
+  // fix-ok: cause mesuree -- un clic d'onglet ou de filtre pendant les gestes ramenait la ligne choisie a la premiere de
+  //   la nouvelle liste sans quitter les gestes : ils passaient en silence a une autre ligne (ce test, rouge sans le correctif).
+  it('un onglet ou un filtre clique pendant les gestes en sort : les gestes ne passent pas a la ligne d une autre liste', () => {
+    const p = rendre()
+    const fil = () => p.container.querySelector('.rig-palette__fil')?.textContent ?? null
+    p.touche('ArrowDown'); p.touche('ArrowRight')
+    expect(fil()).toBe('J-00931 · Depot de bilan›')
+    fireEvent.click(p.getByRole('tab', { name: 'Mon travail2' }))
+    // La premiere ligne de « Mon travail » est 004151 : on revient a la liste, ses gestes ne s'ouvrent pas a sa place.
+    expect(fil()).toBeNull()
+    expect(p.titres()).toEqual(['Le plus urgent d abord2'])
+    expect(p.choisie()).toContain('004151')
+    p.touche('ArrowDown'); p.touche('ArrowRight')
+    expect(fil()).toBe('J-00931 · Depot de bilan›')
+    fireEvent.click(p.getByRole('button', { name: 'Hors delai1' }))
+    expect(p.appels().at(-1)).toEqual(['paletteFiltre', 'horsDelai'])
+    expect(fil()).toBeNull()
+  })
+
+  it('la jauge du delai : une case par jour du delai legal, les jours passes remplis, sans rouge avant le depassement', () => {
+    const p = rendre(vue({ travail: [ligne({ jours: 4, ton: '', filet: 'action', etat: 'En controle', delai: 'Reste 3 jours sur le delai legal' })], travailTrouve: 1 }))
+    const jauge = p.container.querySelector('.rig-palette__jauge')!
+    expect(jauge.className).toBe('rig-palette__jauge')
+    expect([jauge.children.length, jauge.querySelectorAll('.rig-palette__plein').length]).toEqual([7, 4])
+    expect(p.container.querySelector('.rig-palette__aj')!.textContent).toBe('Reste 3 jours sur le delai legal')
+    expect(p.container.querySelector('.rig-palette__aj .rig-palette__al')).toBeNull()
+    // Sans delai (une affaire) : pas de jauge, son etat.
+    p.touche('ArrowDown')
+    expect(p.container.querySelector('.rig-palette__jauge')).toBeNull()
+  })
+
+  it('la plaque et la pastille COULENT : a mi-course elles couvrent l ancienne place et la nouvelle, un peu ecrasees', () => {
+    // jsdom ne place rien et n'a pas Web Animations : les lignes sont posees a 50 px l'une de l'autre, les onglets a 100 px.
+    const rang = (e: Element, choix: string) => [...document.querySelectorAll(choix)].indexOf(e)
+    const avant = ['offsetTop', 'offsetHeight', 'offsetLeft', 'offsetWidth', 'animate', 'getAnimations'].map((k) => [k, Object.getOwnPropertyDescriptor(HTMLElement.prototype, k)] as const)
+    const mesure = (f: (e: HTMLElement) => number) => ({ configurable: true, get(this: HTMLElement) { return f(this) } })
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', mesure((e) => Math.max(0, rang(e, '.rig-palette__ligne')) * 50))
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', mesure(() => 46))
+    Object.defineProperty(HTMLElement.prototype, 'offsetLeft', mesure((e) => Math.max(0, rang(e, '.rig-palette__source')) * 100))
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', mesure(() => 90))
+    const animer = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, writable: true, value: animer })
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', { configurable: true, writable: true, value: () => [] })
+    try {
+      const p = rendre()
+      const plaque = p.container.querySelector<HTMLElement>('.rig-palette__plaque')!
+      expect([plaque.style.transform, plaque.style.height, plaque.dataset.ton]).toEqual(['translateY(0px)', '46px', 'alerte'])
+      expect(animer).not.toHaveBeenCalled()
+      p.touche('ArrowDown')
+      expect(plaque.style.transform).toBe('translateY(50px)')
+      expect(animer).toHaveBeenCalledTimes(1)
+      expect(animer.mock.contexts[0]).toBe(plaque)
+      expect(animer.mock.calls[0]).toEqual([[
+        { transform: 'translateY(0px)', height: '46px', scale: '1 1' },
+        { transform: 'translateY(0px)', height: '96px', scale: '.965 1', offset: .38 },
+        { transform: 'translateY(50px)', height: '46px', scale: '1 1' },
+      ], { duration: 560, easing: 'cubic-bezier(.3,.9,.3,1)' }])
+      // Hors du travail, la plaque prend l'accent du theme.
+      p.touche('ArrowDown')
+      expect(plaque.dataset.ton).toBe('focus')
+      const pastille = p.container.querySelector<HTMLElement>('.rig-palette__pastille')!
+      p.touche('Tab')
+      expect(pastille.style.transform).toBe('translateX(100px)')
+      expect(animer.mock.contexts.at(-1)).toBe(pastille)
+      expect(animer.mock.calls.at(-1)![0][1]).toEqual({ transform: 'translateX(0px)', width: '190px', scale: '1 .9', offset: .38 })
+    } finally {
+      for (const [k, d] of avant) {
+        if (d) Object.defineProperty(HTMLElement.prototype, k, d)
+        else Reflect.deleteProperty(HTMLElement.prototype, k)
+      }
+    }
   })
 })
