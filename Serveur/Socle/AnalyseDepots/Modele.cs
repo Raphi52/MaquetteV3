@@ -107,6 +107,13 @@ public enum NaturePiece
     AffectationResultat,
     RapportGestion,
     Autre,
+    /// <summary>Le compte de resultat publie sous forme simplifiee (moyenne entreprise, C. com. L.232-25 ; piece INPI PJ_151) -- RIG v2 :
+    /// presence_compte_de_resultat_simplifie. Le compte de resultat simplifie du regime fiscal simplifie (2033-B) est un CompteResultat.</summary>
+    CompteResultatSimplifie,
+    /// <summary>Le tableau des resultats des cinq derniers exercices (piece INPI PJ_128) -- RIG v2 : presence_tableau_5_exercices.</summary>
+    TableauCinqExercices,
+    /// <summary>La liste d'inventaire (piece INPI PJ_105) -- RIG v2 : presence_liste_inventaire.</summary>
+    Inventaire,
 }
 
 /// <summary>
@@ -120,8 +127,18 @@ public sealed record PagePiece(int Numero, string Texte, string? Illisible = nul
     public bool SansTexte => Illisible is not null || string.IsNullOrWhiteSpace(Texte);
 }
 
-/// <summary>Ce que le classement a reconnu sur une page : la nature, la page, et la phrase qui l'a fait reconnaitre (la preuve).</summary>
-public sealed record Reperage(NaturePiece Nature, int Page, string Phrase);
+/// <summary>
+/// Ce que le classement a reconnu sur une page : la nature, la page, et la phrase qui l'a fait reconnaitre (la preuve). <see cref="Doute"/>
+/// non nul = classement INCERTAIN, avec la raison : la nature n'est annoncee que par le nom du fichier (aucune page ne porte son titre,
+/// <see cref="Phrase"/> est alors le nom du fichier et non une phrase de la page), ou le texte la montre dans une piece dont le nom annonce
+/// autre chose. Un controle ne conclut pas sur un reperage douteux (ReglesDca.Presence : « Je ne sais pas »).
+/// </summary>
+public sealed record Reperage(NaturePiece Nature, int Page, string Phrase, string? Doute = null)
+{
+    /// <summary>Vrai si le reperage est sur : la phrase est sur la page et rien ne le contredit.</summary>
+    [JsonIgnore]
+    public bool Sur => Doute is null;
+}
 
 /// <summary>
 /// UNE piece du flux : son nom de fichier (tel que dans le dossier du flux), ses pages, ce que le classement y a reconnu. <see cref="Illisible"/>
