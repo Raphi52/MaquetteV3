@@ -51,10 +51,13 @@ public sealed class ModuleAnalyseDepots : IModuleServeur
     /// <summary>Le moteur du serveur : LecturePdf du greffe (et les noms de fichiers declares, lus dans sa base), un LecteurIa par analyse,
     /// les controles de QuestionsDca (decisions des lots 2 et 3).</summary>
     public static AnalyseDuGreffe Composer(OptionsPieces pieces, OptionsLecteurIa ia, CatalogueGreffes catalogue, ILogger journal)
-        => (baseGreffe, codeGreffe, idFlux, ct) =>
+        => PoserJournal(journal, (baseGreffe, codeGreffe, idFlux, ct) =>
             new MoteurAnalyse(LecturePdf.PourGreffe(pieces, codeGreffe, c => catalogue.OuvrirBaseV3Async(codeGreffe, c)),
                               new LecteurIa(ia, journal), QuestionsDca.Controles)
-                .AnalyserAsync(baseGreffe, idFlux, ct);
+                .AnalyserAsync(baseGreffe, idFlux, ct));
+
+    /// <summary>Le journal technique du moteur (JournalAnalyse.cs) : celui du serveur, fixe a la composition.</summary>
+    private static AnalyseDuGreffe PoserJournal(ILogger journal, AnalyseDuGreffe analyser) { JournalAnalyse.Journal = journal; return analyser; }
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
