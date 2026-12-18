@@ -9,8 +9,8 @@
    est une plaque de verre sur une lumiere qui derive (la toile .rig-palette__lumiere,
    dessinee par Palette.tsx), la liste et l'apercu deux panneaux de verre BOMBES
    dessus ; la plaque de la ligne choisie et la pastille de l'onglet actif coulent
-   d'une place a l'autre (Palette.tsx, couler). Le blanc des reflets est le meme dans
-   tous les themes, comme sur la maquette : c'est la lumiere, pas une teinte.
+   d'une place a l'autre (Palette.tsx, couler). Le verre, ses reflets, sa lumiere et
+   ses teintes d'urgence suivent le theme : les --pv-* ci-dessous.
    Pas de garde « prefers-reduced-motion » : l'ecoulement et la lumiere SONT le
    choix, et le poste de l'utilisateur a ce reglage actif (meme choix que les
    anneaux de l'accueil, rig-accueil.css). */
@@ -28,6 +28,30 @@
 /* Les themes a fond SOMBRE (sombre, framboise, les dix tableaux de nuit) : voile plus dense, vert eclairci, ombre plus forte. */
 :is([data-rig-theme="sombre"], [data-rig-theme="framboise"], [data-rig-theme="laque"], [data-rig-theme="bouquet"], [data-rig-theme="paon"], [data-rig-theme="amethyste"], [data-rig-theme="automne"], [data-rig-theme="foret"], [data-rig-theme="vague"], [data-rig-theme="abysses"], [data-rig-theme="aurore"], [data-rig-theme="etoiles"]) .rig-palette__voile { background: rgba(0, 0, 0, .58); }
 
+/* Les couleurs du verre. Accrochee a la barre de l'accueil, la palette porte l'HABIT du theme, celui des cartes qui
+   l'entourent (.rig-na pose --na-surface, --na-accent... : web/src/accueil/nouveau/habits.ts) ; ailleurs, la charte de
+   l'ecran dessous. Sans cela, le verre du theme sombre etait gris-brun sous une barre bleu nuit (la charte, pas l'habit). */
+.rig-palette,
+.rig-recherche--palette {
+  --pv-surface: var(--na-surface, var(--rig-surface));
+  --pv-accent: var(--na-accent, var(--rig-focus));
+  --pv-sur-accent: var(--na-sur-accent, var(--rig-surface));
+  /* Le reflet : l'eclat du metal du theme fondu dans sa surface. Creme sur un verre clair, a peine eclaire sur un verre
+     de nuit : un blanc fixe y faisait une barre d'argent sur laquelle le texte clair ne se lisait plus. */
+  --pv-reflet: color-mix(in srgb, var(--na-metal-2, var(--rig-or-clair)) 55%, var(--pv-surface));
+  /* L'ombre : noire la nuit, la teinte du texte le jour (habits.ts) ; le texte du theme en ombre faisait un halo clair. */
+  --pv-ombre: var(--na-ombre, 0, 0, 0);
+  /* L'urgence dans les teintes que le theme regle pour se lire (habits.ts) ; le filet de la ligne garde la charte. */
+  --pv-relancer: var(--na-relancer, var(--rig-erreur));
+  --pv-reprendre: var(--na-reprendre, var(--rig-alerte));
+  --pv-relancer-texte: var(--na-relancer-texte, var(--rig-erreur));
+  /* La lumiere sous le verre (Palette.tsx, Lumiere) : l'accent, la teinte « a traiter » et le metal du theme, posees
+     sur sa surface. */
+  --pv-lumiere-1: var(--na-accent, var(--rig-or));
+  --pv-lumiere-2: var(--na-traiter, var(--rig-verbe-trouver));
+  --pv-lumiere-3: var(--na-metal-3, var(--rig-focus));
+}
+
 .rig-palette {
   --rig-palette-choisi: color-mix(in srgb, var(--rig-or) 16%, transparent);
   position: relative;
@@ -39,10 +63,10 @@
   flex-direction: column;
   overflow: hidden;
   container-type: inline-size;
-  background: var(--rig-fond);
+  background: var(--pv-surface);
   color: var(--rig-texte);
   border-radius: 22px;
-  box-shadow: 0 24px 62px color-mix(in srgb, var(--rig-texte) 18%, transparent), 0 2px 8px rgba(0, 0, 0, .16);
+  box-shadow: 0 24px 62px rgba(var(--pv-ombre), .18), 0 2px 8px rgba(0, 0, 0, .16);
   font: 13px/1.45 var(--rig-font);
 }
 /* La lumiere : une petite toile etiree sous tout le reste (Palette.tsx, Lumiere) ; saturee comme derriere le verre de
@@ -64,8 +88,8 @@
   z-index: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: color-mix(in srgb, var(--rig-surface) 42%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), inset 0 2px 0 color-mix(in srgb, #FFFFFF 65%, transparent);
+  background: color-mix(in srgb, var(--pv-surface) 42%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pv-surface) 75%, transparent), inset 0 2px 0 color-mix(in srgb, var(--pv-reflet) 65%, transparent);
 }
 .rig-palette > :not(.rig-palette__lumiere) { position: relative; z-index: 1; }
 .rig-palette mark {
@@ -188,9 +212,9 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity .2s;
-  background: linear-gradient(180deg, color-mix(in srgb, #FFFFFF 70%, var(--rig-surface)), color-mix(in srgb, var(--rig-surface) 75%, transparent));
-  box-shadow: inset 0 2px 2.5px color-mix(in srgb, #FFFFFF 90%, transparent), inset 0 -2px 4px color-mix(in srgb, var(--rig-focus) 25%, transparent),
-              0 6px 17px color-mix(in srgb, var(--rig-focus) 30%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pv-reflet) 35%, var(--pv-surface)), color-mix(in srgb, var(--pv-surface) 75%, transparent));
+  box-shadow: inset 0 2px 2.5px color-mix(in srgb, var(--pv-reflet) 90%, transparent), inset 0 -2px 4px color-mix(in srgb, var(--pv-accent) 25%, transparent),
+              0 6px 17px color-mix(in srgb, var(--pv-accent) 30%, transparent);
 }
 /* Le bilan du jour, en deux chiffres au bout des onglets. */
 .rig-palette__mini {
@@ -247,14 +271,14 @@
 .rig-palette__apercu {
   min-width: 0;
   border-radius: 24px;
-  box-shadow: inset 0 3.5px 4.5px color-mix(in srgb, #FFFFFF 60%, transparent), inset 0 -4.5px 9px color-mix(in srgb, var(--rig-texte) 10%, transparent),
-              inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 80%, transparent), 0 17px 37px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+  box-shadow: inset 0 3.5px 4.5px color-mix(in srgb, var(--pv-reflet) 60%, transparent), inset 0 -4.5px 9px rgba(var(--pv-ombre), .10),
+              inset 0 0 0 1px color-mix(in srgb, var(--pv-surface) 80%, transparent), 0 17px 37px rgba(var(--pv-ombre), .14);
 }
 .rig-palette__gauche {
   flex: 1.3;
   display: flex;
   flex-direction: column;
-  background: color-mix(in srgb, var(--rig-surface) 38%, transparent);
+  background: color-mix(in srgb, var(--pv-surface) 38%, transparent);
   overflow: hidden;
 }
 .rig-palette__liste {
@@ -281,7 +305,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: color-mix(in srgb, var(--rig-surface) 50%, transparent);
+  background: color-mix(in srgb, var(--pv-surface) 50%, transparent);
 }
 @container (max-width: 640px) { .rig-palette__apercu { display: none; } }
 
@@ -321,10 +345,10 @@
 }
 .rig-palette .rig-palette__ligne { position: relative; z-index: 1; min-height: 42px; border-radius: 17px; }
 .rig-palette .rig-palette__ligne--choisie { background: none; box-shadow: none; }
-/* La plaque de verre sous la ligne choisie : une seule, qui coule d'une ligne a l'autre. Son reflet prend le ton de la
-   ligne (les couleurs des filets, rig-charte.css), l'accent du theme hors du travail. */
+/* La plaque de verre sous la ligne choisie : une seule, qui coule d'une ligne a l'autre. Son reflet prend l'urgence de la
+   ligne dans les teintes du theme ; l'accent du theme pour ce qui attend et hors du travail. */
 .rig-palette__plaque {
-  --g: var(--rig-focus);
+  --g: var(--pv-accent);
   position: absolute;
   top: 0;
   left: 6px;
@@ -335,13 +359,12 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity .2s;
-  background: linear-gradient(180deg, color-mix(in srgb, #FFFFFF 65%, var(--rig-surface)), color-mix(in srgb, var(--rig-surface) 80%, transparent));
-  box-shadow: inset 0 2.5px 3px color-mix(in srgb, #FFFFFF 90%, transparent), inset 0 -2.5px 5px color-mix(in srgb, var(--g) 22%, transparent),
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pv-reflet) 35%, var(--pv-surface)), color-mix(in srgb, var(--pv-surface) 80%, transparent));
+  box-shadow: inset 0 2.5px 3px color-mix(in srgb, var(--pv-reflet) 90%, transparent), inset 0 -2.5px 5px color-mix(in srgb, var(--g) 22%, transparent),
               inset 0 0 0 1px color-mix(in srgb, var(--g) 40%, transparent), 0 9px 22px color-mix(in srgb, var(--g) 30%, transparent);
 }
-.rig-palette__plaque[data-ton="alerte"] { --g: #D93B3B; }
-.rig-palette__plaque[data-ton="action"] { --g: #E08A3C; }
-.rig-palette__plaque[data-ton="attente"] { --g: #D4A94F; }
+.rig-palette__plaque[data-ton="alerte"] { --g: var(--pv-relancer); }
+.rig-palette__plaque[data-ton="action"] { --g: var(--pv-reprendre); }
 .rig-palette__plaque[data-ton="ok"],
 .rig-palette__plaque[data-ton="neutre"] { --g: var(--rig-texte-3); }
 .rig-palette__filet {
@@ -471,9 +494,9 @@
 .rig-palette__aj .rig-palette__al { font-weight: 650; }
 .rig-palette__jauge { display: inline-flex; gap: 3px; }
 .rig-palette__jauge i { width: 12px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--rig-texte) 13%, transparent); }
-.rig-palette__jauge .rig-palette__plein { background: #E08A3C; }
-.rig-palette__jauge--depasse .rig-palette__plein { background: #D93B3B; }
-.rig-palette__jauge--depasse { filter: drop-shadow(0 0 4px color-mix(in srgb, #D93B3B 55%, transparent)); }
+.rig-palette__jauge .rig-palette__plein { background: var(--pv-reprendre); }
+.rig-palette__jauge--depasse .rig-palette__plein { background: var(--pv-relancer); }
+.rig-palette__jauge--depasse { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--pv-relancer) 55%, transparent)); }
 .rig-palette__aw { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--rig-texte-2); }
 .rig-palette__aw .rig-palette__avatar { width: 30px; height: 30px; font-size: 10.5px; line-height: 30px; }
 .rig-palette__ag { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 10px; }
@@ -486,7 +509,7 @@
   padding: 0 7px 0 14px;
   border: none;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--rig-surface) 60%, transparent);
+  background: color-mix(in srgb, var(--pv-surface) 60%, transparent);
   box-shadow: inset 0 0 0 1px var(--rig-bord);
   color: var(--rig-texte-2);
   font: 13px var(--rig-font);
@@ -494,20 +517,21 @@
   cursor: pointer;
 }
 .rig-palette__geste span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rig-palette__geste:hover { color: var(--rig-texte); box-shadow: inset 0 0 0 1px var(--rig-focus); }
+.rig-palette__geste:hover { color: var(--rig-texte); box-shadow: inset 0 0 0 1px var(--pv-accent); }
 .rig-palette__geste--fort,
 .rig-palette__geste--fort:hover {
-  background: linear-gradient(100deg, var(--rig-focus), color-mix(in srgb, var(--rig-focus) 60%, var(--rig-verbe-trouver)));
-  color: var(--rig-surface);
+  background: linear-gradient(100deg, var(--pv-accent), color-mix(in srgb, var(--pv-accent) 60%, var(--rig-verbe-trouver)));
+  color: var(--pv-sur-accent);
   font-weight: 600;
-  box-shadow: inset 0 2.5px 3px color-mix(in srgb, #FFFFFF 45%, transparent), inset 0 -2.5px 4.5px color-mix(in srgb, var(--rig-texte) 25%, transparent),
-              0 6px 17px color-mix(in srgb, var(--rig-focus) 35%, transparent);
+  box-shadow: inset 0 2.5px 3px color-mix(in srgb, var(--pv-reflet) 45%, transparent), inset 0 -2.5px 4.5px rgba(var(--pv-ombre), .25),
+              0 6px 17px color-mix(in srgb, var(--pv-accent) 35%, transparent);
 }
-.rig-palette__geste--fort .rig-palette__touche { background: color-mix(in srgb, var(--rig-surface) 22%, transparent); box-shadow: none; color: var(--rig-surface); }
+.rig-palette__geste--fort .rig-palette__touche { background: color-mix(in srgb, var(--pv-sur-accent) 22%, transparent); box-shadow: none; color: var(--pv-sur-accent); }
 .rig-palette__para { margin: 2px 0; font-size: 12.5px; color: var(--rig-texte-2); line-height: 1.5; }
 .rig-palette__pale { color: var(--rig-texte-3); font-size: 12px; }
 .rig-palette__centre { text-align: center; }
-.rig-palette__al { color: var(--rig-alerte) !important; }
+/* Hors delai : la teinte « a relancer » du theme, celle de la jauge et des cartes de l'accueil. */
+.rig-palette__al { color: var(--pv-relancer-texte) !important; }
 .rig-palette__activite { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; padding: 2px 0; color: var(--rig-texte-2); }
 .rig-palette__activite b { color: var(--rig-texte); }
 .rig-palette__point { width: 6px; height: 6px; border-radius: 50%; background: #3FA776; flex: none; align-self: center; }
@@ -572,8 +596,8 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
 .rig-recherche--fixe.rig-recherche--palette,
 .rig-recherche--fixe.rig-recherche--palette:focus-within,
 .na-tete .rig-recherche--fixe.rig-recherche--palette:focus-within {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 80%, transparent), inset 0 2px 0 color-mix(in srgb, #FFFFFF 60%, transparent),
-              0 12px 36px color-mix(in srgb, var(--rig-texte) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pv-surface) 80%, transparent), inset 0 2px 0 color-mix(in srgb, var(--pv-reflet) 60%, transparent),
+              0 12px 36px rgba(var(--pv-ombre), .12);
 }
 .rig-recherche--palette > .rig-palette__enpage { font-size: max(12px, .7em); }
 .rig-palette--ancree {
@@ -586,7 +610,7 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   height: min(620px, 72vh);
   border-radius: 22px;
   cursor: default;
-  box-shadow: 0 18px 44px color-mix(in srgb, var(--rig-texte) 18%, transparent), 0 2px 6px rgba(0, 0, 0, .12);
+  box-shadow: 0 18px 44px rgba(var(--pv-ombre), .18), 0 2px 6px rgba(0, 0, 0, .12);
 }
 :is([data-rig-theme="sombre"], [data-rig-theme="framboise"], [data-rig-theme="laque"], [data-rig-theme="bouquet"], [data-rig-theme="paon"], [data-rig-theme="amethyste"], [data-rig-theme="automne"], [data-rig-theme="foret"], [data-rig-theme="vague"], [data-rig-theme="abysses"], [data-rig-theme="aurore"], [data-rig-theme="etoiles"]) .rig-palette--ancree { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .40); }
 
