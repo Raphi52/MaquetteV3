@@ -906,9 +906,10 @@ export const DureeRoulement = 900
  *  une passe de l'automate), a total egal et sous les memes criteres APPLIQUES que la vue d'avant ; faux apres un filtre, et avant tout
  *  changement. Les criteres appliques sont ceux que le pont a joues, pas ceux en cours de saisie dans « Filtres » : le texte de la
  *  pilule, le resume (famille, tableau, periode, SIREN, n° de commande) et « affinee » (« Validées en attente d'envoi », absent du
- *  resume). Tenu jusqu'au changement suivant des nombres, sans delai : une decision prise pendant que les nombres d'un filtre roulent
- *  encore est bien un deplacement. Pose PENDANT le rendu, comme la bascule (useBascule) : les pastilles le lisent dans le rendu meme ou
- *  leur nombre change. */
+ *  resume). Limite : le resume ecrit la periode en jour/mois (TraitementCommandes.Resumer) ; decaler ses DEUX bornes d'un an a total
+ *  egal passe pour un deplacement. Tenu jusqu'au changement suivant des nombres, sans delai : une decision prise pendant que les
+ *  nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu, comme la bascule (useBascule) : les pastilles
+ *  le lisent dans le rendu meme ou leur nombre change. */
 function useDeplacement(vue: VueCommandesWeb | null): boolean {
   const nombres = vue?.tuiles.map((t) => t.nombre).join(' ') ?? null
   const total = vue?.tuiles.reduce((somme, t) => somme + t.nombre, 0) ?? null

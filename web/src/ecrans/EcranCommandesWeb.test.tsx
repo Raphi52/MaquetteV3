@@ -282,7 +282,7 @@ describe('EcranCommandesWeb', () => {
       }
       session(vueDeBase(), (v, geste, valeur) => {
         if (geste === 'ChoisirFamille') {
-          comptes[valeur as string]!.forEach((n, i) => { v.tuiles[i]!.nombre = n })
+          comptes[String(valeur)]!.forEach((n, i) => { v.tuiles[i]!.nombre = n })
           v.etiquettes = v.etiquettes.map((e) => ({ ...e, active: e.famille === valeur }))
           v.rechercheAffinee = true
           resumer(v)
