@@ -933,6 +933,9 @@ await BancVolume.JouerAsync(Exiger, racine); // 10. plus de commandes que le pla
 // ============================================================ 11. CRÉER LE NON-INSCRIT D'UNE COMMANDE EN BASE (BaseCreationNonInscrit.cs, lot 2 du plan-0bad6f9f)
 await BancCreationNonInscrit.JouerAsync(Exiger, racine);
 
+// ============================================================ 12. LES OUTILS DES COMMANDES WEB DE JARVITEL EN BASE (BaseJarvitel.cs, lot 2 du plan-a1f4ec4b)
+await BancJarvitel.JouerAsync(Exiger, racine);
+
 Console.WriteLine();
 if (echecs.Count == 0)
 {

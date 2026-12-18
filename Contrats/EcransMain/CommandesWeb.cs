@@ -97,7 +97,43 @@ public static class RoutesTraitementCommandesWeb
     /// le refus, rien n'est écrit. Lot 2 du plan « Commandes web : encart « Que faire ? » épuré et création du non-inscrit » (18/12/2026).
     /// </summary>
     public const string CreerNonInscrit = "/ecrans-main/{greffe}/commandes-web/creer-non-inscrit";
+
+    /// <summary>
+    /// POST <see cref="PreparationCommandesWeb"/> : ce que l'AUTOMATE FERAIT de ces commandes, SANS RIEN ÉCRIRE -- la même préparation que sa
+    /// passe (Serveur/Socle/EcransMain/AutomateCommandesWeb.cs, PreparerAsync : rapprochement direct unique, choix par défaut de l'écran, règle
+    /// qui ferme Valider de Metier/EscalierCommande.cs), avec à la place du rapprochement direct les dossiers que l'agent a choisis. Ne lit pas
+    /// le réglage de l'automate et ne note rien au journal. Rend <see cref="CommandesPreparees"/> : quand rien ne manque, les Valeurs du geste
+    /// <see cref="Valider"/> que l'agent enverra lui-même. Jarvitel (Pont/OutilsJarvitelCommandesWeb.cs) s'en sert ; lot 2 du plan « Jarvitel
+    /// agit dans RIG » (18/12/2026).
+    /// </summary>
+    public const string Preparer = "/ecrans-main/{greffe}/commandes-web/preparer";
 }
+
+/// <summary>Les commandes à préparer (leurs identifiants) et les dossiers choisis par l'agent pour certaines d'entre elles.</summary>
+public sealed record PreparationCommandesWeb(int[] Commandes, RattachementCommandeWeb[]? Rattachements = null);
+
+/// <summary>Le dossier choisi pour une commande : un dossier RCS (son identifiant, <c>EntrepriseLue.Id</c>) ou un non-inscrit.</summary>
+public sealed record RattachementCommandeWeb(int Commande, int Dossier, bool NonInscrit = false);
+
+/// <summary>Une marche de l'escalier qui ferme Valider (Débiteur ou Dossier concerné, le choix, Édition) et ce qui lui manque, mot pour mot ;
+/// <paramref name="Manque"/> nul quand elle est faite.</summary>
+public sealed record MarcheValider(string Nom, string? Manque);
+
+/// <summary>
+/// Une commande préparée comme l'automate la traiterait : sa famille (libellé de l'écran), le nombre de dossiers du rapprochement
+/// (<paramref name="Candidats"/> : 0, 1, ou plusieurs ; 1 pour un dossier choisi), le dossier retenu (<paramref name="Dossier"/>, nul sans
+/// rattachement unique), <paramref name="Choisi"/> : retenu par l'agent et non par le rapprochement direct ; les codes RIG des types cochés
+/// (<paramref name="Types"/>, état d'endettement), les documents délivrés (hors lettre d'accompagnement), ceux qui partent AUSSI par mail
+/// (<paramref name="Envois"/>) ; <paramref name="Manque"/> : ce qui ferme Valider, mot pour mot (nul : elle se valide), et ses
+/// <paramref name="Marches"/> ; <paramref name="Valeurs"/> : quand rien ne manque, les valeurs du geste Valider.
+/// </summary>
+public sealed record CommandePreparee(int Commande, string Reference, string Famille, int Candidats, EntrepriseLue? Dossier, bool Choisi,
+                                      string[] Types, string[] Documents, EnvoiDocument[] Envois, string? Manque, MarcheValider[] Marches,
+                                      Dictionary<string, string>? Valeurs);
+
+/// <summary>Les commandes préparées, dans l'ordre demandé, et l'imprimante où leurs documents partent au courrier (nulle : la file du greffe
+/// ou l'émission immédiate décide).</summary>
+public sealed record CommandesPreparees(CommandePreparee[] Commandes, string? Imprimante);
 
 /// <summary>
 /// Ce que « Créer le non-inscrit » rend (NonInscritCree de NéoRIG, src\RIG.Application\Rcs\CommandesWeb\Contracts) : l'identifiant du
