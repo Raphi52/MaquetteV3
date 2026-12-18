@@ -900,40 +900,52 @@ const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
  *  commande (rig-accueil.css, rig-tcw-luire, .9s) ; le roulement lui-meme (rig-tcw-sortir-haut, rig-tcw-entrer-bas) dure .45s. */
 export const DureeRoulement = 900
 
-/** Le nombre d'avant quand celui d'une pastille vient de changer, le temps qu'il roule ; null sinon. Il change PENDANT le rendu, comme
- *  la bascule (useBascule) : l'ancien et le nouveau nombre arrivent dans la meme image. Null (rien encore de lu) : le premier nombre
- *  arrive sans rouler. */
-function useRoulement(nombre: number | null): number | null {
+/** Vrai quand le dernier changement des nombres des pastilles a garde leur total : des commandes ont change de tableau (une decision,
+ *  une passe de l'automate) ; faux apres un filtre, qui change le total, et avant tout changement. Tenu jusqu'au changement suivant,
+ *  sans delai : une decision prise pendant que les nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu,
+ *  comme la bascule (useBascule) : les pastilles le lisent dans le rendu meme ou leur nombre change. */
+function useDeplacement(tuiles: TuileCw[] | null): boolean {
+  const nombres = tuiles?.map((t) => t.nombre).join(' ') ?? null
+  const total = tuiles?.reduce((somme, t) => somme + t.nombre, 0) ?? null
+  const [vu, poserVu] = useState({ nombres, total, deplacement: false })
+  if (nombres !== vu.nombres) poserVu({ nombres, total, deplacement: vu.total !== null && total === vu.total })
+  return vu.deplacement
+}
+
+/** Le nombre d'avant quand celui d'une pastille vient de changer, le temps qu'il roule, et si elle luit ; null sinon. Elle luit quand
+ *  elle a GAGNE une commande dans un deplacement, lu au moment du changement : un filtre qui suit n'allume pas un nombre monte avant
+ *  lui. Il change PENDANT le rendu, comme la bascule (useBascule) : l'ancien et le nouveau nombre arrivent dans la meme image. */
+function useRoulement(nombre: number, deplacement: boolean): { avant: number; luit: boolean } | null {
   const [vu, poserVu] = useState(nombre)
-  const [avant, poserAvant] = useState<number | null>(null)
+  const [roule, poserRoule] = useState<{ avant: number; luit: boolean } | null>(null)
   if (nombre !== vu) {
     poserVu(nombre)
-    poserAvant(nombre === null ? null : vu)
+    poserRoule({ avant: vu, luit: deplacement && nombre > vu })
   }
   useEffect(() => {
-    if (avant === null) return
-    const fin = window.setTimeout(() => poserAvant(null), DureeRoulement)
+    if (roule === null) return
+    const fin = window.setTimeout(() => poserRoule(null), DureeRoulement)
     return () => window.clearTimeout(fin)
-  }, [avant, nombre])
-  return avant
+  }, [roule])
+  return roule
 }
 
 /** Une pastille du bandeau (maquette 6) : le nombre sur le degrade de son tableau, puis son libelle ; un clic montre son tableau. Quand
  *  le nombre change, l'ancien monte et sort, le nouveau entre par le bas ; quand une commande PASSE d'un tableau a l'autre (une
- *  decision, une passe de l'automate : le total des pastilles ne bouge pas), celle qui la gagne luit -- un filtre fait rouler les
- *  nombres sans rien allumer (<c>deplacement</c> faux). Le detail du pont (« dont 28 par l'automate ») est dans l'infobulle ; le nom accessible dit le libelle
- *  entier, puis le nombre et le detail. */
+ *  decision, une passe de l'automate : le total des pastilles ne bouge pas, <c>deplacement</c>), celle qui la gagne luit -- un filtre
+ *  fait rouler les nombres sans rien allumer. Le detail du pont (« dont 28 par l'automate ») est dans l'infobulle ; le nom accessible
+ *  dit le libelle entier, puis le nombre et le detail. */
 function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; geste: Geste }) {
-  const avant = useRoulement(t.nombre)
+  const roule = useRoulement(t.nombre, deplacement)
   return (
     <button type="button" aria-pressed={t.actif ? 'true' : 'false'} title={t.detail === '' ? t.libelle : `${t.libelle} : ${t.detail}`}
             aria-label={`${t.libelle} : ${t.nombre}${t.detail === '' ? '' : ` (${t.detail})`}`}
             className={['rig-tcw__tuile', `rig-tcw__tuile--${t.etat}`, t.actif && 'rig-tcw__tuile--active',
-                        avant !== null && 'rig-tcw__tuile--roule', deplacement && avant !== null && t.nombre > avant && 'rig-tcw__tuile--hausse']
+                        roule !== null && 'rig-tcw__tuile--roule', roule?.luit && 'rig-tcw__tuile--hausse']
                          .filter(Boolean).join(' ')}
             onClick={() => geste('ChoisirOnglet', t.etat)}>
       <b className="rig-tcw__tuile-nombre">
-        {avant !== null && <span key={`avant-${avant}`} className="rig-tcw__tuile-avant" aria-hidden="true">{avant}</span>}
+        {roule !== null && <span key={`avant-${roule.avant}`} className="rig-tcw__tuile-avant" aria-hidden="true">{roule.avant}</span>}
         <span key={`nombre-${t.nombre}`} className="rig-tcw__tuile-valeur">{t.nombre}</span>
       </b>
       <span className="rig-tcw__tuile-libelle">{LibelleBandeau[t.etat] ?? t.libelle}</span>
@@ -984,8 +996,7 @@ export interface ProprietesEcranCommandesWeb {
 export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWeb) {
   const [vue, geste] = useSession(pont)
   const { bascule, sortant } = useBascule(vue?.panneau ?? null)
-  // Le total des pastilles, le temps d'un roulement apres qu'il a change : un filtre ; inchange, les commandes ont change de tableau.
-  const totalAvant = useRoulement(vue ? vue.tuiles.reduce((total, t) => total + t.nombre, 0) : null)
+  const deplacement = useDeplacement(vue?.tuiles ?? null)
   // Largeur de la liste choisie a la poignee (px), null = celle d'origine (26 %).
   // Reglage d'affichage : il tient tant que l'ecran est ouvert, d'une commande a
   // l'autre, sans passer par la session.
@@ -1130,7 +1141,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       {/* Le BANDEAU (maquette 6) : une pastille par tableau, qui CHOISIT le tableau montre ; l'automate au bout. */}
       <div className="rig-tcw__bandeau">
         <div className="rig-tcw__tuiles" role="group" aria-label="Commandes par tableau">
-          {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} deplacement={totalAvant === null} geste={geste} />)}
+          {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} deplacement={deplacement} geste={geste} />)}
         </div>
         <span className="rig-tcw__espace"></span>
         <Automate enCours={automateEnCours} allume={vue.automateAllume ?? null} geste={geste} />

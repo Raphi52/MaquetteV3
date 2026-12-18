@@ -4310,7 +4310,8 @@
 
 /* --- Fenetre etroite (maquette 6, sous 640 px de large) : tout s'empile -- la liste au-dessus de la commande, et c'est l'ecran qui
    defile (jamais deux defilements l'un dans l'autre, rig-listes.css : aucune hauteur bornee). Une commande ouverte, la liste ne garde
-   que sa ligne et ses deux voisines (la maquette en montre trois) : sinon la commande descend sous toutes les lignes. Seule la marche
+   que sa ligne et ses deux voisines (la maquette en montre trois) : sinon la commande descend sous toutes les lignes. Si la recherche a
+   retire sa ligne de la liste, rien n'est cache (tbody:has) : sans elle, la regle cachait toutes les lignes. Seule la marche
    en cours garde son nom. L'automate passe sous les pastilles au lieu de disparaitre. --- */
 @container tcw (max-width: 640px) {
   .rig-tcw { overflow-y: auto; }
@@ -4320,7 +4321,7 @@
   .rig-tcw__liste, .rig-tcw__panneau { flex: none; }
   .rig-tcw__detail { overflow: visible; }
   .rig-tcw__pas:not(.rig-tcw__pas--en-cours) > .rig-tcw__pas-nom { display: none; }
-  .rig-tcw__scene--ouverte .rig-tcw__tableau tbody tr:not([aria-current="true"]):not(:has(+ tr[aria-current="true"])):not([aria-current="true"] + tr) { display: none; }
+  .rig-tcw__scene--ouverte .rig-tcw__tableau tbody:has(> tr[aria-current="true"]) > tr:not([aria-current="true"]):not(:has(+ tr[aria-current="true"])):not([aria-current="true"] + tr) { display: none; }
   .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue { font-size: 10px; }
 }
 .rig-tcw__bande {

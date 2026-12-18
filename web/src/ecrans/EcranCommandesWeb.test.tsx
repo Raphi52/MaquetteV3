@@ -224,9 +224,12 @@ describe('EcranCommandesWeb', () => {
   it('un nombre de pastille qui change ROULE (6 -> 5, 0 -> 1) ; celle qui gagne une commande luit, le temps du roulement', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      // Une passe de l'automate qui valide une commande a traiter : le pont relit les pastilles. Puis un filtre de famille.
+      // Une passe de l'automate qui valide une commande a traiter : le pont relit les pastilles. Puis un filtre de famille, puis une
+      // seconde passe qui met une commande a traiter en attente.
+      let passes = 0
       session(vueDeBase(), (v, geste) => {
-        if (geste === 'LancerAutomate') { v.tuiles[0]!.nombre = 5; v.tuiles[2]!.nombre = 1 }
+        if (geste === 'LancerAutomate' && ++passes === 1) { v.tuiles[0]!.nombre = 5; v.tuiles[2]!.nombre = 1 }
+        if (geste === 'LancerAutomate' && passes === 2) { v.tuiles[0]!.nombre = 2; v.tuiles[1]!.nombre = 2 }
         if (geste === 'ChoisirFamille') { v.tuiles[0]!.nombre = 3; v.tuiles[1]!.nombre = 1; v.tuiles[2]!.nombre = 2; v.tuiles[3]!.nombre = 0 }
         return v
       })
@@ -253,6 +256,13 @@ describe('EcranCommandesWeb', () => {
       await waitFor(() => expect(pastille('Validee').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('2'))
       expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
       expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
+      // Une commande change de tableau pendant que les nombres du filtre roulent encore : celle qui la gagne luit (1 -> 2), et pas
+      // « Validee », montee par le filtre et dont le nombre roule toujours.
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(pastille('EnAttente').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('2'))
+      expect(pastille('EnAttente').className).toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--active rig-tcw__tuile--roule')
     } finally {
       vi.useRealTimers()
     }
@@ -506,6 +516,33 @@ describe('EcranCommandesWeb', () => {
       expect(getComputedStyle(espace).flexGrow).toBe('1')
       expect(getComputedStyle(container.querySelector('.rig-tcw__liste-entete > .rig-tcw__espace')!).display).toBe('none')
     } finally { style.remove() }
+  })
+
+  it('fenetre etroite : la liste ne garde que la ligne ouverte et ses voisines, et se montre entiere quand la recherche l\'a filtree', async () => {
+    // jsdom n'evalue pas @container : la regle qui cache les lignes est lue dans rig-accueil.css et son selecteur joue sur le vrai
+    // DOM de l'ecran. Sans la ligne ouverte (une recherche l'a retiree, commandeSuivante le prevoit), elle cachait TOUTES les lignes.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const etroite = feuille.slice(feuille.indexOf('@container tcw (max-width: 640px) {'))
+    const regle = /\n\s*([^{}\n]*aria-current[^{}\n]*)\{\s*display:\s*none;\s*\}/.exec(etroite.slice(0, etroite.indexOf('\n}\n')))
+    expect(regle, 'regle des lignes cachees en fenetre etroite').not.toBeNull()
+    const cachees = (racine: Element) => [...racine.querySelectorAll(regle![1]!)].map((tr) => tr.querySelector('.rig-tcw__cmd-nom')!.textContent)
+
+    const cinq = vueDeBase()
+    cinq.lignes = ['A', 'B', 'C', 'D', 'E'].map((nom, i) => ({ ...cinq.lignes[0]!, id: 20 + i, rang: i + 1, nom }))
+    cinq.lignes[2]!.active = true
+    session({ ...cinq, panneau: { ...panneau(), id: 22 } })
+    const ouverte = render(<EcranCommandesWeb />)
+    await screen.findByText('C')
+    expect(cachees(ouverte.container)).toEqual(['A', 'E'])
+    ouverte.unmount()
+
+    // Commande ouverte absente de la liste filtree : aucune ligne cachee.
+    cinq.lignes[2]!.active = false
+    session({ ...cinq, panneau: { ...panneau(), id: 99 } })
+    const filtree = render(<EcranCommandesWeb />)
+    await screen.findByText('C')
+    expect(filtree.container.querySelector('.rig-tcw__scene--ouverte')).not.toBeNull()
+    expect(cachees(filtree.container)).toEqual([])
   })
 
   it('la ligne de la commande ouverte reste visible dans la liste quand « Suivant » avance', async () => {
