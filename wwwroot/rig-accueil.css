@@ -3658,8 +3658,9 @@
   background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
 
 /* Le BANDEAU (maquette 6) : une pilule de verre, les quatre pastilles d'etat a gauche, l'automate au bout. Une pastille : le nombre
-   sur le degrade de son tableau, puis son libelle ; l'active porte le filet de l'accent. Le nombre qui change ROULE (l'ancien monte et
-   sort, le nouveau entre par le bas) et la pastille qui gagne une commande luit (EcranCommandesWeb.tsx, DureeRoulement). */
+   sur le degrade de son tableau, puis son libelle. Aucune n'est entouree au repos, pas meme l'active : le titre de la liste nomme le
+   tableau montre, et l'anneau reste a la lueur. Le nombre qui change ROULE (l'ancien monte et sort, le nouveau entre par le bas) et
+   la pastille qui gagne une commande luit (EcranCommandesWeb.tsx, DureeRoulement). */
 .rig-tcw__bandeau {
   flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   min-height: 44px; padding: 6px 8px; border-radius: 999px;
@@ -3677,10 +3678,11 @@
 .rig-tcw__tuile:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 45%, transparent); }
 .rig-tcw__tuile:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
 .rig-tcw__tuile--ATraiter { --tcw-pastille: linear-gradient(120deg, var(--tcw-r), var(--tcw-o)); }
+/* « Mise en attente » : le gris du texte teinte de violet, plus sombre que la lavande claire de la maquette, ou le
+   chiffre blanc ne tenait que 3,1:1 au milieu de la bulle ; ici 5,3:1 en Nympheas (4,5 exige pour du texte de 12 px). */
 .rig-tcw__tuile--EnAttente { --tcw-pastille: linear-gradient(120deg, color-mix(in srgb, var(--rig-texte-3) 85%, var(--tcw-vi)), color-mix(in srgb, var(--rig-texte-3) 55%, var(--tcw-li))); }
 .rig-tcw__tuile--Validee { --tcw-pastille: linear-gradient(120deg, var(--tcw-v), color-mix(in srgb, var(--tcw-v) 70%, var(--rig-palier-vide))); }
 .rig-tcw__tuile--Manuelles { --tcw-pastille: linear-gradient(120deg, var(--tcw-vi), var(--tcw-li)); }
-.rig-tcw__tuile--active { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
 .rig-tcw__tuile-nombre {
   display: inline-grid; place-items: center; overflow: hidden; min-width: 28px; height: 22px; padding: 0 7px; border-radius: 999px;
   font-size: 12px; font-weight: 700; color: var(--tcw-sur-degrade); background: var(--tcw-pastille);

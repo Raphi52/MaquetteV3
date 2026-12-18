@@ -132,7 +132,7 @@ describe('EcranCommandesWeb', () => {
     await screen.findByText('TRANSNORD SA')
     const tuiles = [...container.querySelectorAll('.rig-tcw__bandeau > .rig-tcw__tuiles > .rig-tcw__tuile')]
     expect(tuiles.map((t) => t.className)).toEqual([
-      'rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--active', 'rig-tcw__tuile rig-tcw__tuile--EnAttente',
+      'rig-tcw__tuile rig-tcw__tuile--ATraiter', 'rig-tcw__tuile rig-tcw__tuile--EnAttente',
       'rig-tcw__tuile rig-tcw__tuile--Validee', 'rig-tcw__tuile rig-tcw__tuile--Manuelles',
     ])
     expect(tuiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
@@ -168,7 +168,28 @@ describe('EcranCommandesWeb', () => {
     expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene')
   })
 
-  it('les colonnes suivent la tuile : « Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
+  it('au repos, aucune pastille n\'est entouree, pas meme l\'active : seule celle qui gagne une commande prend l\'anneau, le temps de sa lueur', async () => {
+    // Maquette 6 : le titre de la liste nomme le tableau montre. Un anneau permanent sur la pastille active doublait celui de la lueur
+    // (deux pastilles entourees apres « Mettre en attente… », une seule sur la maquette). Les regles des pastilles sont lues dans
+    // rig-accueil.css et jouees sur le vrai DOM ; le survol et le focus clavier ne sont pas le repos.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-tcw__tuile[^{}\n]*)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+      .filter((r) => !/:hover|:focus/.test(r.selecteur))
+    const anneau = (e: Element) => regles.filter((r) => e.matches(r.selecteur))
+      .map((r) => /(?:^|[;\s])box-shadow:\s*([^;]+);/.exec(r.declarations)?.[1]?.trim()).filter(Boolean).at(-1)
+    session(vueDeBase())
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const tuiles = [...container.querySelectorAll('.rig-tcw__tuile')]
+    expect(tuiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(tuiles.map(anneau)).toEqual(Array(4).fill('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 90%, transparent)'))
+    // L'anneau de l'accent n'est que dans la lueur, que porte la pastille qui gagne une commande.
+    expect(feuille).toMatch(/@keyframes rig-tcw-luire \{[^}]*box-shadow: inset 0 0 0 1\.5px var\(--rig-accent\)/)
+    expect(regles.find((r) => r.selecteur === '.rig-tcw__tuile--hausse')?.declarations).toContain('animation: rig-tcw-luire')
+  })
+
+  it('les colonnes suivent la tuile :« Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
     const ligne = vueDeBase().lignes[0]!
     session({ ...vueDeBase(), tableau: 'Validee', statistiques: null, lignes: [
       { ...ligne, id: 1, raison: null, sorteRaison: null, valideePar: 'Automate', date: '03/12/2026' },
@@ -296,7 +317,7 @@ describe('EcranCommandesWeb', () => {
       await waitFor(() => expect(pastille('ATraiter').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('5'))
       expect(pastille('ATraiter').querySelector('.rig-tcw__tuile-avant')!.textContent).toBe('6')
       expect(pastille('ATraiter').getAttribute('aria-label')).toBe('À traiter : 5 (dont 1 rejetée(s))')
-      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--active rig-tcw__tuile--roule')
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--roule')
       expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule rig-tcw__tuile--hausse')
       expect(pastille('Validee').querySelector('.rig-tcw__tuile-avant')!.getAttribute('aria-hidden')).toBe('true')
       // Une pastille dont le nombre ne change pas ne roule pas.
@@ -315,7 +336,7 @@ describe('EcranCommandesWeb', () => {
       await waitFor(() => expect(pastille('EnAttente').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('2'))
       expect(pastille('EnAttente').className).toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
       expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
-      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--active rig-tcw__tuile--roule')
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--roule')
     } finally {
       vi.useRealTimers()
     }
@@ -358,7 +379,7 @@ describe('EcranCommandesWeb', () => {
       // Une autre famille, de meme total (5) : les nombres roulent, rien ne luit, ni « À traiter » (2 -> 3) ni « Manuelles » (0 -> 1).
       famille(2)
       await waitFor(() => expect(nombre('ATraiter')).toBe('3'))
-      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--active rig-tcw__tuile--roule')
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--roule')
       expect(pastille('Manuelles').className).toBe('rig-tcw__tuile rig-tcw__tuile--Manuelles rig-tcw__tuile--roule')
       expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
       // Une autre tuile choisie change le resume sans changer les nombres ; puis, sous ces criteres, une commande change de tableau :
@@ -368,7 +389,7 @@ describe('EcranCommandesWeb', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
       await waitFor(() => expect(nombre('EnAttente')).toBe('1'))
       expect(pastille('EnAttente').className)
-        .toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--active rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+        .toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
     } finally {
       vi.useRealTimers()
     }

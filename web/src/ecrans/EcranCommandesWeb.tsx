@@ -998,7 +998,7 @@ function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; ge
   return (
     <button type="button" aria-pressed={t.actif ? 'true' : 'false'} title={t.detail === '' ? t.libelle : `${t.libelle} : ${t.detail}`}
             aria-label={`${t.libelle} : ${t.nombre}${t.detail === '' ? '' : ` (${t.detail})`}`}
-            className={['rig-tcw__tuile', `rig-tcw__tuile--${t.etat}`, t.actif && 'rig-tcw__tuile--active',
+            className={['rig-tcw__tuile', `rig-tcw__tuile--${t.etat}`,
                         roule !== null && 'rig-tcw__tuile--roule', roule?.luit && 'rig-tcw__tuile--hausse']
                          .filter(Boolean).join(' ')}
             onClick={() => geste('ChoisirOnglet', t.etat)}>
