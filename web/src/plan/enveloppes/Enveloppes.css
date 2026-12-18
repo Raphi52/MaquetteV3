@@ -33,7 +33,7 @@
 .rig-env :is(.rig-env__pans, .rig-env__caps) > *, .rig-env__etiquette:not([data-libre]) { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
 
 /* Les etiquettes de papier sur la Terre. */
-.rig-env :is(.rig-env__choix, .rig-env__tete, .rig-env__mot:not(:empty), .rig-env__pastille, .rig-env__bandeau, .rig-env__astuce, .rig-env__fini, .rig-env__depot > span, .rig-env__parties > b) {
+.rig-env :is(.rig-env__choix, .rig-env__tete, .rig-env__mot:not(:empty), .rig-env__pastille, .rig-env__bandeau, .rig-env__astuce, .rig-env__plus, .rig-env__fini, .rig-env__depot > span, .rig-env__parties > b) {
   background: var(--papier); color: var(--encre); box-shadow: var(--ombre);
 }
 .rig-env__choix { position: absolute; z-index: 1200; left: 50%; top: calc(var(--u)*.6); translate: -50% 0; display: flex; padding: calc(var(--u)*.2); border-radius: 99px }
@@ -64,6 +64,12 @@
 }
 .rig-env:not([data-plat]) [data-bandeau]:not([style]) { visibility: hidden }
 .rig-env .rig-env__astuce { display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: calc(var(--u)*.86); font-weight: 600; color: var(--douce) }
+/* Ce que la fenetre de la colonne cache de l'escalier, en haut et en bas (scene.ts, placer : ils ne defilent pas) ; devant les bandeaux
+   qui passent dessous, et la molette comme les clics les traversent. */
+.rig-env .rig-env__plus {
+  z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: calc(var(--u)*.94);
+  font-weight: 700; pointer-events: none;
+}
 .rig-env__bandeau {
   --cat: #999; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*.5); padding: 0 calc(var(--u)*.25) 0 calc(var(--u)*.7);
   border-radius: calc(var(--u)*.35); font-size: calc(var(--u)*1.1); font-weight: 700; pointer-events: auto;
@@ -130,12 +136,9 @@
 .rig-env__nom[data-ecrit=bas] .rig-env__nom-i { margin: 0; flex: none }
 .rig-env__nom[data-ecrit=bas] .rig-env__nom-i em { font-size: calc(var(--u)*.94) }
 .rig-env__nom[data-ecrit=bas] .rig-env__nom-i em ~ .rig-env__nom-c { display: none }
-.rig-env__nom[data-ecrit=bas]:not([data-dos]):not([data-serre]) .rig-env__nom-n--long { -webkit-line-clamp: 3; font-size: calc(var(--u)*1.04); line-height: 1.09 }
-.rig-env__nom[data-moyen] .rig-env__nom-n--long { font-size: calc(var(--u)*.87); line-height: 1.14 }
-.rig-env__nom[data-serre] .rig-env__nom-a { bottom: calc(var(--u)*.35) }
-/* Serree (beaucoup d'enveloppes), le nom prend la hauteur que sa bande laisse voir (--vu, de la scene) : il ne mord pas sur la suivante. */
-.rig-env__nom[data-serre] .rig-env__nom-n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: min(calc(var(--u)*1.16), calc(var(--u)*var(--vu, 2)*.82)) }
-.rig-env__nom[data-serre] .rig-env__nom-i { font-size: min(calc(var(--u)*.98), calc(var(--u)*var(--vu, 2)*.7)) }
+/* Dans l'escalier, le nom s'ecrit toujours sur deux lignes entieres, jamais coupe sur une seule (choix de Raphael Vilain, 18/12) : sa
+   bande en a la place (scene.ts, BANDE), et un nom long y tient en ecrivant plus petit (--k, que la scene mesure : tenir). */
+.rig-env__nom[data-ecrit=bas]:not([data-dos]) .rig-env__nom-n { font-size: calc(var(--u)*1.26*var(--k, 1)) }
 .rig-env__nom[data-ecrit=plein] .rig-env__nom-n--long { -webkit-line-clamp: 3; font-size: calc(var(--u)*1.1); line-height: 1.1 }
 .rig-env__nom[data-dos] .rig-env__nom-a { left: calc(var(--u)*.5); right: calc(var(--u)*.5); bottom: calc(var(--u)*.5); text-align: center }
 .rig-env__nom[data-dos] .rig-env__nom-n { padding-bottom: .14em; text-wrap: balance; font-size: calc(var(--u)*1.06); line-height: 1.08 }
@@ -263,6 +266,8 @@
   width: 100%; display: flex; flex-direction: column; gap: .1em; padding: .45em .7em; border-radius: 8px; background: var(--papier); box-shadow: 0 1px 3px rgb(0 0 0/.18); touch-action: none;
 }
 .rig-env :is(.rig-env__liste, .rig-env__pile) button:hover { background: #fff }
+/* A plat aussi, un nom tient sur deux lignes, entieres. */
+.rig-env__liste b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere }
 .rig-env__liste small { color: var(--douce) }
 .rig-env__liste em { font-style: normal; font-weight: 700; color: var(--rouge) }
 .rig-env__pile button { border-left: 4px solid var(--rouge) }

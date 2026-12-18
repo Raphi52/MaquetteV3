@@ -4,18 +4,19 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EditionsDossier, type ProprietesEditions } from '../Editions'
 import type { DetailEdition, GestePlan, LigneEdition } from '../types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
-import { arc, ecrireNom, placer, rang, TIREE, type VueScene } from './scene'
+import { arc, BANDE, ecrireNom, enVue, FENETRE, placer, prochaine, rang, tient, TIREE, type Place, type Suites, type VueScene } from './scene'
 
 // La scene ne se dessine pas dans jsdom (ni WebGL ni toile 2D) : quand un test pose WebGL, le panneau la charge, et recoit celle-ci, qui
-// retient ce qu'on lui montre et ce qu'on tire. Ses fonctions pures (arc, placer, ecrireNom) restent les vraies.
-const faux = vi.hoisted(() => ({ scenes: [] as { montrer: import('vitest').Mock, tirer: import('vitest').Mock }[] }))
+// retient ce qu'on lui montre et ce qu'on tire, et ce qu'elle peut lui dire (suites). Ses fonctions pures (arc, placer, ecrireNom) restent
+// les vraies.
+const faux = vi.hoisted(() => ({ scenes: [] as { montrer: import('vitest').Mock, tirer: import('vitest').Mock, suites: Suites }[] }))
 vi.mock('./scene', async (original) => ({
   ...await original<typeof import('./scene')>(),
-  creerScene: () => { const s = { montrer: vi.fn(), tirer: vi.fn(), detruire: vi.fn() }; faux.scenes.push(s); return s },
+  creerScene: (_racine: HTMLElement, suites: Suites) => { const s = { montrer: vi.fn(), tirer: vi.fn(), detruire: vi.fn(), suites }; faux.scenes.push(s); return s },
 }))
 
 const detail = (autres: Partial<DetailEdition>): DetailEdition => ({
@@ -430,9 +431,116 @@ describe("L'enveloppe tirée, dans la scène", () => {
     } finally { feuille.remove() }
   })
 
-  it('aucune enveloppe des listes ne passe devant la tirée, même sur une longue pile', () => {
+  it('aucune enveloppe des listes ne passe devant la tirée, même sur une longue pile ; aucune ne passe sous la toile, même au bas d’un long escalier', () => {
     const { places } = placer([{ categorie: 'simple', cles: Array.from({ length: 60 }, (_, i) => `g${i}`) }], Array.from({ length: 120 }, (_, i) => `p${i}`), 13)
     expect(Math.max(...[...places.values()].map((L) => rang(L, 1) + 2))).toBeLessThan(rang(TIREE, 0))
+    // La toile est au rang 0 (Enveloppes.css) : une zone de rang negatif passe dessous, et l'enveloppe atteinte en faisant defiler ne se
+    // clique plus (la 26e d'un escalier tombait a 100 - 4 x 25).
+    expect(Math.min(...[...places.values()].map((L) => rang(L, 0)))).toBeGreaterThan(0)
+  })
+})
+
+describe("L'escalier de gauche, quand il ne tient plus : il défile", () => {
+  beforeEach(() => sessionStorage.setItem('rig-editions-enveloppes', 'oui'))
+  afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); faux.scenes.length = 0 })
+
+  const cles = (n: number, nom = 's') => Array.from({ length: n }, (_, i) => `${nom}${i}`)
+  const beaucoup = [{ categorie: 'lrar', cles: cles(3, 'r') }, { categorie: 'simple', cles: cles(14) }, { categorie: 'courriel', cles: cles(4, 'c') }]
+  const gauche = (places: Map<string, Place>) => [...places.values()].filter((L) => L.d === 0)
+  /** Le haut et le bas d'une enveloppe de l'escalier, en unites du cadre. */
+  const bords = (L: Place) => [L.y - L.w * 1.62 / 2.29 / 2, L.y + L.w * 1.62 / 2.29 / 2] as const
+  const DDFIP = 'Monsieur le Directeur Departemental des Finances Publiques (Tresor public general)'
+
+  it("chaque bande garde la place de deux lignes de nom et du nombre de documents ; ce qui ne tient plus se compte, plus bas", () => {
+    const { places, colonne } = placer(beaucoup, [], 13)
+    const bandes = gauche(places).filter((L) => L.ecrit === 'bas').map((L) => L.vu)
+    expect([bandes.length, Math.min(...bandes) >= BANDE, gauche(places).some((L) => 'serre' in L)]).toEqual([20, true, false])
+    expect([colonne.defile, colonne.max > 0, colonne.haut, colonne.bas > 0]).toEqual([0, true, 0, true])
+    // Peu d'enveloppes : rien ne defile, rien n'est cache.
+    expect(placer([{ categorie: 'lr', cles: ['a'] }, { categorie: 'simple', cles: cles(2) }], [], 13).colonne).toEqual({ defile: 0, max: 0, haut: 0, bas: 0 })
+  })
+
+  it("la molette fait monter l'escalier et ses bandeaux ; au bout, les dernières sont dans la fenêtre et le repère dit ce qui est plus haut", () => {
+    const repos = placer(beaucoup, [], 13), un = placer(beaucoup, [], 13, 6), bout = placer(beaucoup, [], 13, 999)
+    expect([...new Set([...repos.places].map(([c, L]) => +(L.y - un.places.get(c)!.y).toFixed(6)))]).toEqual([6])
+    expect(['astuce', 'lrar', 'simple', 'courriel'].map((b) => +(repos.bandes.get(b)!.y - un.bandes.get(b)!.y).toFixed(6))).toEqual([6, 6, 6, 6])
+    expect([bout.colonne.defile, bout.colonne.bas, bout.colonne.haut > 0]).toEqual([bout.colonne.max, 0, true])
+    const derniere = bout.places.get('c3')!
+    expect(bords(derniere)[1]).toBeLessThanOrEqual(FENETRE.bas)
+    // Les repères sont dans la fenetre, sous « À traiter » et au-dessus du bas du cadre ; ils ne bougent pas avec l'escalier.
+    for (const r of ['plus-haut', 'plus-bas']) {
+      const b = bout.bandes.get(r)!
+      expect([b.y >= FENETRE.haut, b.y + b.h <= FENETRE.bas, b.y === repos.bandes.get(r)!.y]).toEqual([true, true, true])
+    }
+  })
+
+  it("après un cachet, la prochaine reste en vue : la première de la colonne après « Cacheter », la voisine après un glisser", () => {
+    const vue = (g: VueScene['gauche'], pile: string[], choisie: string | null): VueScene => ({ enveloppes: [], feuilles: [], choisie, gauche: g, pile, lue: null, partie: false, part: 0 })
+    const simples = (exclues: string[]) => [{ categorie: 'simple', cles: cles(20).filter((c) => !exclues.includes(c)) }]
+    // « Cacheter » (ou Entree), defile au bout : l'ouverte part sur la pile, s0 s'ouvre, s1 est la prochaine ; l'escalier remonte la montrer.
+    const apres = vue(simples(['s0']), ['o'], 's0')
+    expect(prochaine(vue(simples([]), [], 'o'), apres)).toBe('s1')
+    const d = enVue(apres.gauche, apres.pile, 13, 999, 's1'), s1 = placer(apres.gauche, apres.pile, 13, d).places.get('s1')!
+    expect([bords(s1)[0] >= FENETRE.haut, bords(s1)[1] <= FENETRE.bas]).toEqual([true, true])
+    // s15 glissee sur la pile : s16 prend sa place, l'escalier ne saute pas en haut.
+    const glisse = vue(simples(['s15']), ['s15'], 'o')
+    expect(prochaine(vue(simples([]), [], 'o'), glisse)).toBe('s16')
+    const bas = placer(simples([]), [], 13, 999).colonne.defile, garde = enVue(glisse.gauche, glisse.pile, 13, bas, 's16')
+    const s16 = placer(glisse.gauche, glisse.pile, 13, garde).places.get('s16')!
+    expect([garde > 0, s16.y + s16.w * 1.62 / 2.29 / 2 <= FENETRE.bas, s16.y + s16.w * 1.62 / 2.29 / 2 - s16.vu >= FENETRE.haut]).toEqual([true, true, true])
+    // Sans cachet (un clic qui ouvre, Ctrl+Z), rien a garder.
+    expect(prochaine(glisse, vue(simples(['s15', 's3']), ['s15'], 's3'))).toBeNull()
+  })
+
+  it("dans l'escalier, chaque nom s'écrit sur deux lignes, jamais coupé sur une seule avec « … », même avec beaucoup d'enveloppes", async () => {
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    const feuille = document.head.appendChild(document.createElement('style'))
+    feuille.textContent = readFileSync(join(import.meta.dirname, 'Enveloppes.css'), 'utf8')
+    try {
+      rendre({ editions: [...simples, ligne(DDFIP, 'Publicite Tresorerie')] })
+      await waitFor(() => expect(faux.scenes[0]?.montrer).toHaveBeenCalled())
+      const L = gauche(placer(beaucoup, [], 13).places).find((x) => x.ecrit === 'bas')!
+      const lignesDe = (debut: string) => {
+        const nom = [...panneau().querySelectorAll<HTMLElement>('[data-nom]')].find((n) => n.dataset.nom!.startsWith(debut))!
+        nom.hidden = false
+        ecrireNom(nom, L, 0, false, () => 'none')
+        const n = getComputedStyle(nom.querySelector('.rig-env__nom-n')!)
+        return { serre: nom.hasAttribute('data-serre'), uneLigne: n.whiteSpace === 'nowrap' || n.textOverflow === 'ellipsis', lignes: n.getPropertyValue('-webkit-line-clamp') }
+      }
+      expect([lignesDe('OFFICE'), lignesDe('Monsieur le Directeur')]).toEqual([{ serre: false, uneLigne: false, lignes: '2' }, { serre: false, uneLigne: false, lignes: '2' }])
+    } finally { feuille.remove() }
+  })
+
+  it("un nom qui tient en deux lignes garde sa taille ; seul celui qui en demande une troisième s'écrit plus petit", () => {
+    // Mesure dans Chromium (Segoe UI gras, interligne 1,13, coupe a deux lignes, 340 px) : les lettres debordent un peu de leurs lignes,
+    // le texte entier depasse ses deux lignes de 1 px par ligne meme quand il y tient. Ces noms passaient a 60 % (vu sur 004151).
+    const ligne = 25.63
+    expect([tient(27, 26, ligne), tient(53, 51, ligne), tient(104, 51, ligne), tient(65, 42, 21.02)]).toEqual([true, true, false, false])
+  })
+
+  it('à plat aussi, le nom de chaque enveloppe de gauche tient sur deux lignes', () => {
+    const feuille = document.head.appendChild(document.createElement('style'))
+    feuille.textContent = readFileSync(join(import.meta.dirname, 'Enveloppes.css'), 'utf8')
+    try {
+      rendre({ editions: [...simples, ligne(DDFIP, 'Publicite Tresorerie')] })
+      const b = within(screen.getByRole('group', { name: 'À traiter' })).getByRole('button', { name: /^Monsieur le Directeur/ }).querySelector('b')!
+      const n = getComputedStyle(b)
+      expect([n.getPropertyValue('-webkit-line-clamp'), n.whiteSpace === 'nowrap']).toEqual(['2', false])
+    } finally { feuille.remove() }
+  })
+
+  it('le repère, écrit sur papier, dit combien sont cachées plus haut et plus bas', async () => {
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    rendre({ editions: simples })
+    await waitFor(() => expect(faux.scenes[0]?.montrer).toHaveBeenCalled())
+    const reperes = () => [...panneau().querySelectorAll<HTMLElement>('.rig-env__plus')].map((p) => [p.dataset.bandeau, p.textContent])
+    expect(reperes()).toEqual([])
+    act(() => faux.scenes[0]!.suites.cache({ haut: 0, bas: 3 }))
+    expect(reperes()).toEqual([['plus-bas', '3 de plus plus bas']])
+    act(() => faux.scenes[0]!.suites.cache({ haut: 2, bas: 1 }))
+    expect(reperes()).toEqual([['plus-haut', '2 de plus plus haut'], ['plus-bas', '1 de plus plus bas']])
+    // Le repere est une etiquette de la colonne : la molette et les clics passent au travers, vers les enveloppes.
+    expect(within(screen.getByRole('group', { name: 'À traiter' })).getByText('2 de plus plus haut')).toBeTruthy()
   })
 })
 
