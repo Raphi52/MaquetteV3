@@ -901,7 +901,8 @@ const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
 export const DureeRoulement = 900
 
 /** Vrai quand le dernier changement des nombres des pastilles a garde leur total : des commandes ont change de tableau (une decision,
- *  une passe de l'automate) ; faux apres un filtre, qui change le total, et avant tout changement. Tenu jusqu'au changement suivant,
+ *  une passe de l'automate) ; faux apres un filtre qui change le total, et avant tout changement. Un filtre qui GARDE le total (deux
+ *  familles de meme compte) passe pour un deplacement : la pastille qui monte luit a tort. Tenu jusqu'au changement suivant,
  *  sans delai : une decision prise pendant que les nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu,
  *  comme la bascule (useBascule) : les pastilles le lisent dans le rendu meme ou leur nombre change. */
 function useDeplacement(tuiles: TuileCw[] | null): boolean {
