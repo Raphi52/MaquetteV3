@@ -4005,17 +4005,14 @@
   grid-column: 3; grid-row: 1;
   min-width: 0; min-height: 0;
   display: flex; flex-direction: column; overflow: hidden;
-  /* Le grand panneau de VERRE de la maquette 6, son bord IRISE qui tourne lentement (violet, rose, orange, vert), vu aussi a travers
-     le verre. Degrade a l'horizontale et non incline (110 deg dans la maquette) : repete pour tourner, un degrade incline se raccorde
-     mal d'une copie a l'autre, et la couture passait en trait vertical net dans le panneau (capture en fenetre etroite). */
-  border: 1.5px solid transparent; border-radius: 18px;
-  background: linear-gradient(var(--tcw-verre), var(--tcw-verre)) padding-box,
-    linear-gradient(90deg, var(--tcw-vi), var(--tcw-ro), var(--tcw-o), var(--tcw-v), var(--tcw-vi)) 0 0 / 300% 100% border-box;
+  /* Le meme verre que la liste, sans bord irise : un degrade pose sous un verre translucide se voit a travers lui et teintait
+     tout le panneau de rose. */
+  border-radius: 18px;
+  background: var(--tcw-verre);
   box-shadow: var(--tcw-verre-ombre);
   backdrop-filter: blur(12px) saturate(1.35);
-  animation: rig-tcw-glisser .2s cubic-bezier(.2, .8, .3, 1), rig-tcw-irise 7s linear infinite;
+  animation: rig-tcw-glisser .2s cubic-bezier(.2, .8, .3, 1);
 }
-@keyframes rig-tcw-irise { to { background-position: 0 0, 300% 0; } }
 @keyframes rig-tcw-glisser { from { opacity: 0; transform: translateX(32px); } }
 /* Bascule (fondu sur place) : a l'ouverture, le detail part un peu apres la
    liste (15 % de la bascule) et finit avec elle ; d'une commande a l'autre, il
@@ -4024,9 +4021,9 @@
    au lieu de le faire passer a la ligne a chaque image. A la fermeture, l'ecran
    le garde, INERTE, le temps qu'il ressorte par ou il est entre. */
 .rig-tcw__scene--bascule .rig-tcw__panneau {
-  animation-duration: calc(var(--tcw-duree) * .85), 7s;
-  animation-delay: calc(var(--tcw-duree) * .15), 0s;
-  animation-fill-mode: backwards, none;
+  animation-duration: calc(var(--tcw-duree) * .85);
+  animation-delay: calc(var(--tcw-duree) * .15);
+  animation-fill-mode: backwards;
 }
 .rig-tcw__scene--bascule .rig-tcw__panneau > * { min-width: var(--tcw-panneau-min); }
 .rig-tcw__scene--bascule .rig-tcw__panneau[inert] {
