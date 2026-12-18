@@ -69,6 +69,7 @@ internal static class Programme
         await GreffeAsync(racine);
         await DatesImprimeesAsync(racine);
         await FormeEtDeclarationAsync(racine);
+        await ProcesVerbalAsync(racine);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0
@@ -644,6 +645,184 @@ internal static class Programme
         Exiger(r.Verdict == Verdict.Conforme, $"niveau 1 (comptes confidentiels) : le bilan n'est pas publié, seule la déclaration compte : conforme (rendu : {r.Verdict}, {r.Raison})");
         r = await ControleAsync(d13 with { Inpi = d13.Inpi with { NiveauConfidentialite = 0, ResultatConfidentiel = false } }, ReglesDca.ResultatPublie, p13);
         Exiger(r.Verdict == Verdict.SansObjet, $"niveau 0 : le compte de résultat est public, sans objet (rendu : {r.Verdict}, {r.Raison})");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LOT 16 : LE PROCES-VERBAL LU PAR LE CODE (dca-1.6.0)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Les quatre controles du proces-verbal que le CODE tranche avant la question fermee (LecturesParLeCode.cs), sur les variantes du dossier 1
+    /// (cloture 31/12/2024, flux recu le 10/04/2025 ; PV « 4-Procès-verbal AGO.pdf », bilan « 1-Bilan Annuel.pdf » page 2) avec le vrai
+    /// catalogue (QuestionsDca) et SANS lecture IA : pour chacun, Conforme (phrase citee retrouvee sur sa page, montants au centime), Non conforme
+    /// sur une contradiction claire de la couche texte (resolution rejetee, montant different, PV avant la cloture), et « Je ne sais pas » pour
+    /// le reste (formulation inconnue, page scannee, plusieurs montants, ecart d'arrondi, PV d'un autre exercice). Les formes de montant sont
+    /// celles relevees sur les PV des depots du banc (RIG_DEV).
+    /// </summary>
+    private static async Task ProcesVerbalAsync(string racine)
+    {
+        Console.WriteLine("=== procès-verbal lu par le code (lot 16)");
+        const string Pv = "4-Procès-verbal AGO.pdf", Bilan = "1-Bilan Annuel.pdf";
+        const string ScanPv = "lue par reconnaissance de texte (confiance 88 %)";
+        var d = DossierEssai(racine, "1-conforme");
+        var p1 = PiecesEssai(racine, "1-conforme");
+        PiecesDuFlux Avec(string? pv = null, string? bilanPassif = null, string? reconnaissance = null)
+            => p1 with
+            {
+                Pieces = [.. p1.Pieces.Select(x => x.Fichier == Pv && pv is not null
+                                                   ? x with { Pages = [new PagePiece(1, pv, null, reconnaissance)] }
+                                                   : x.Fichier == Bilan && bilanPassif is not null
+                                                       ? x with { Pages = [.. x.Pages.Select(pg => pg.Numero == 2 ? pg with { Texte = bilanPassif } : pg)] }
+                                                       : x)],
+            };
+        async Task<ResultatControle> Lu(string id, PiecesDuFlux p)
+            => (await new MoteurAnalyse(new LecteurPiecesEssai(p), null, QuestionsDca.Controles).AnalyserAsync(d, CancellationToken.None)).Resultats.Single(x => x.Id == id);
+        // Chaque phrase citee d'un verdict tranche est sur sa page (aux blancs pres) : 0 « Conforme » sans citation retrouvee.
+        bool Cite(ResultatControle r, PiecesDuFlux p)
+            => r.Preuve is { } preuve && new[] { preuve.DeTrouve, preuve.DAttendu }.Where(s => s.Piece is not null)
+                   .All(s => p.Pieces.FirstOrDefault(x => x.Fichier == s.Piece)?.Pages.FirstOrDefault(x => x.Numero == s.Page) is { } page
+                             && Espaces(page.Texte).Contains(Espaces(s.Phrase!), StringComparison.Ordinal))
+               && r.Preuve.DeTrouve.Piece is not null;
+        const string Base = "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nTroisième résolution : l'assemblée décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, au compte report à nouveau.";
+
+        // --- presence_resolution_approuvee
+        var r = await Lu(QuestionsDca.ResolutionApprouvee, p1);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Cite(r, p1) && r.Preuve!.DeTrouve.Phrase!.Contains("Cette résolution est adoptée", StringComparison.Ordinal),
+               $"résolution : le vote « Cette résolution est adoptée » suit la phrase d'affectation : conforme par le code, la phrase citée (rendu : {r.Verdict} e{r.Etage}, {r.Raison}, {r.Preuve?.DeTrouve})");
+        var pRejet = Avec(Base + " Mise aux voix, cette résolution est rejetée à la majorité.");
+        r = await Lu(QuestionsDca.ResolutionApprouvee, pRejet);
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1 } && Cite(r, pRejet) && r.Preuve!.DeTrouve.Phrase!.Contains("rejetée", StringComparison.Ordinal)
+               && r.MotifReclamation?.Contains("résolution d'affectation du résultat votée", StringComparison.Ordinal) == true,
+               $"résolution rejetée (couche texte) : non conforme, la phrase du rejet citée, le motif du catalogue (rendu : {r.Verdict}, {r.Raison}, {r.MotifReclamation})");
+        r = await Lu(QuestionsDca.ResolutionApprouvee, Avec(Base + " Mise aux voix, cette résolution est rejetée à la majorité.", reconnaissance: ScanPv));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte") && r.Raison.Contains(MoteurAnalyse.IaNonBranchee),
+               $"le même rejet lu par reconnaissance de texte : je ne sais pas, puis la porte IA fermée (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.ResolutionApprouvee, Avec(Base + " Cette résolution est adoptée - rejetée / par … voix contre."));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("modèle non rempli"), $"modèle « adoptée - rejetée » non rempli : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.ResolutionApprouvee, Avec(Base));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas, Etage: 2 } && r.Raison.StartsWith(LecturesParLeCode.Prefixe, StringComparison.Ordinal) && r.Raison.Contains("formulation inconnue")
+               && r.Raison.EndsWith(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal),
+               $"phrase d'affectation sans vote (formulation inconnue) : je ne sais pas, la raison du code puis la porte IA fermée (rendu : {r.Verdict} e{r.Etage}, {r.Raison})");
+        const string Au = "PROCÈS-VERBAL DES DÉCISIONS DE L'ASSOCIÉ UNIQUE DU 28/03/2025\nDEUXIÈME DÉCISION L'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves.";
+        var pAu = Avec(Au);
+        r = await Lu(QuestionsDca.ResolutionApprouvee, pAu);
+        Exiger(r is { Verdict: Verdict.Conforme } && Cite(r, pAu) && r.Preuve!.DeTrouve.Phrase!.Contains("L'associé unique décide d'affecter", StringComparison.Ordinal),
+               $"décisions de l'associé unique : « L'associé unique décide d'affecter » est la décision prise : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.ResolutionApprouvee, Avec("PROPOSITION D'AFFECTATION DU RÉSULTAT SOUMISE À L'ASSEMBLÉE GÉNÉRALE DU 28/03/2025\nL'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves."));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("proposition ou de projet"), $"jumeau : la même phrase dans une proposition soumise à l'assemblée : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        var pAutre = Avec("PROCÈS-VERBAL DES DÉCISIONS DE L'ASSOCIÉ UNIQUE\nExercice clos le 31 décembre 2023\nDEUXIÈME DÉCISION L'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves.");
+        r = await Lu(QuestionsDca.ResolutionApprouvee, pAutre);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("autre exercice"), $"PV qui ne nomme que l'exercice clos le 31/12/2023 (dépôt : 31/12/2024) : jamais conforme (rendu : {r.Verdict}, {r.Raison})");
+
+        // --- presence_affectation_resultat (etage 1)
+        r = await Lu(ReglesDca.PresenceAffectation, p1);
+        Exiger(r is { Verdict: Verdict.Conforme } && Cite(r, p1) && r.Preuve!.DeTrouve.Phrase!.Contains("décide d'affecter le bénéfice", StringComparison.Ordinal),
+               $"affectation : la phrase « décide d'affecter … au compte report à nouveau » citée : conforme (rendu : {r.Verdict}, {r.Preuve?.DeTrouve})");
+        r = await Lu(ReglesDca.PresenceAffectation, Avec("PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nPremière résolution : l'assemblée approuve les comptes de l'exercice. Cette résolution est adoptée."));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune phrase n'y affecte le résultat"),
+               $"PV reconnu sans phrase d'affectation (le seul titre suffisait avant dca-1.6.0) : je ne sais pas, jamais non conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(ReglesDca.PresenceAffectation, pAutre);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("autre exercice"), $"affectation d'un PV d'un autre exercice : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+
+        // --- valeur_bilan_vs_pvag : les deux montants lus par le code
+        r = await Lu(ReglesDca.ResultatBilanPv, p1);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve: { Trouve: "45 230 €", Attendu: "45 230 €" } } && Cite(r, p1)
+               && r.Preuve.DeTrouve.Piece == Pv && r.Preuve.DAttendu is { Piece: Bilan, Page: 2 },
+               $"résultat : 45 230 € au PV et sur le bilan (page 2), au centime : conforme par le code, les deux phrases citées (rendu : {r.Verdict} e{r.Etage}, {r.Raison}, {r.Preuve?.DeTrouve} / {r.Preuve?.DAttendu})");
+        const string DeuxColonnes = "BILAN - PASSIF au 31/12/2024\nCapital social ou individuel 10 000\nRésultat de l'exercice (bénéfice ou perte) 45 230 38 100\nTOTAL GENERAL 850 000";
+        var pDiff = Avec(Base.Replace("45 230", "52 000"), DeuxColonnes);
+        r = await Lu(ReglesDca.ResultatBilanPv, pDiff);
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1, Preuve.Trouve: "52 000 €" } && Cite(r, pDiff)
+               && r.MotifReclamation == "Le résultat affecté par l'assemblée (52 000 €) n'est pas le résultat de l'exercice inscrit au bilan (45 230 €).",
+               $"montant différent (PV 52 000 €, bilan 45 230 € puis 38 100 € de l'exercice précédent) : non conforme, les deux phrases citées et le motif (rendu : {r.Verdict}, {r.Raison}, {r.MotifReclamation})");
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base.Replace("45 230", "52 000"), DeuxColonnes, ScanPv));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"le même écart lu par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base.Replace("45 230", "52 000")));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("deux colonnes"), $"écart sur une ligne du bilan à une seule colonne : la colonne de l'exercice n'est pas sûre, je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base.Replace("45 230", "38 100"), DeuxColonnes));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("exercice précédent"), $"montant du PV = colonne de l'exercice précédent : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base.Replace("45 230 euros", "45 230,40 euros")));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("au centime, ils ne concordent pas"), $"PV 45 230,40 €, bilan 45 230 € (arrondi) : je ne sais pas, jamais conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base + " Le bénéfice de l'exercice 2023 s'élevant à 30 000 euros a été affecté en réserves."));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("plusieurs montants candidats"), $"deux résultats dans le PV : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec("PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nL'assemblée décide d'affecter le résultat de l'exercice au compte report à nouveau. Cette résolution est adoptée."));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucun montant du résultat lu") && r.Raison.Contains(MoteurAnalyse.IaNonBranchee),
+               $"PV sans montant (formulation inconnue) : je ne sais pas, la raison du code puis la porte IA fermée (rendu : {r.Verdict}, {r.Raison})");
+
+        // Les formes de montant relevees sur les PV du banc, lues par le code (valeur signee) ; ce qui n'est pas le resultat n'est pas lu.
+        foreach (var (texte, attendu) in new (string, decimal?)[]
+                 {
+                     ("les comptes font apparaître un bénéfice de VINGT-TROIS MILLE TROIS CENT QUARANTE-SEPT EUROS ET VINGT CENTIMES (23.347,20 €), décident de l'affecter en totalité au compte autres réserves", 23347.20m),
+                     ("L'Associée Unique décide d'affecter la perte de l'exercice clos le 31 mars 2026 s'élevant à -11 808 euros de la manière suivante", -11808m),
+                     ("Perte de l'exercice : 11 808 euros", -11808m),
+                     ("décide d'affecter le résultat déficitaire du deuxième exercice social clos le 30 septembre 2025, d'une somme de MOINS DEUX CENT SOIXANTE-DIX MILLE DIX-SEPT EUROS (- 270 017,00 EUR) au compte report à nouveau", -270017m),
+                     ("les résultats de l'exercice, soit un bénéfice s'élevant à la somme de SOIXANTE QUATORZE MILLE VINGT HUIT ¬UROS ET QUATRE VINGT DIX CENTIMES (74 028,90 ¬), comme suit", 74028.90m),
+                     ("pour le solde de résultat net, soit 14 089,25 euros, il est décidé de l'affecter en totalité au compte autres réserves", null),
+                     ("le résultat de l'exercice en totalité au compte autres réserves (soit 35 118,90 €)", null),
+                     ("Le bénéfice distribuable de 55 230 € est affecté aux réserves", null),
+                     ("la perte de l'exercice de 1 200 k€ est reportée", null),
+                 })
+        {
+            var lus = LecturesParLeCode.ResultatsDuPv(Avec(texte)).Select(x => x.Valeur).Distinct().ToList();
+            Exiger(attendu is null ? lus.Count == 0 : lus is [var v] && v == attendu, $"montant du PV « {texte} » : {attendu?.ToString(CultureInfo.InvariantCulture) ?? "aucun"} (lu : {string.Join(", ", lus)})");
+        }
+        // Les lectures du premier nombre d'une ligne du bilan (colonne de l'exercice).
+        foreach (var (ligne, oui, non) in new (string, decimal, decimal)[]
+                 {
+                     ("Résultat de l'exercice -11 808 332", -11808m, -11m),
+                     ("DI RESULTAT DE L'EXERCICE (bénéfice ou perte) 531 423 491 785", 531423m, 531m),
+                     ("7 | Résultat de l'exercice 136 -270 017", -270017m, 136m),
+                     ("Résultat de l'exercice (bénéfice ou perte) 10 312 3 536", 10312m, 3536m),
+                     ("Résultat de l'exercice (bénéfice ou perte) (19 641) (24 623)", -19641m, 19641m),
+                 })
+        {
+            var p = Avec(bilanPassif: "BILAN - PASSIF au 31/12/2024\n" + ligne);
+            var lues = LecturesParLeCode.LignesDuBilan(p).Where(l => l.Texte.Piece.Fichier == Bilan).Select(LecturesParLeCode.PremiersNombres).ToList();
+            Exiger(lues is [var l] && l.Contains(oui) && !l.Contains(non), $"ligne « {ligne} » : la colonne de l'exercice peut être {oui}, jamais {non} (lu : {string.Join(" | ", lues.Select(x => string.Join(", ", x)))})");
+        }
+        r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base.Replace("45 230", "531"), "BILAN - PASSIF au 31/12/2024\nDI RESULTAT DE L'EXERCICE (bénéfice ou perte) 531 423 491 785"));
+        Exiger(r.Verdict != Verdict.Conforme, $"PV 531 € contre « 531 423 491 785 » au bilan : jamais conforme (rendu : {r.Verdict}, {r.Raison})");
+
+        // RegleResultat (valeurs citees par la lecture IA, quand le code ne tranche pas) : au centime ; un ecart d'arrondi ou lu sur un scan ne
+        // conclut pas. Le PV sans montant laisse la main a la lecture IA simulee.
+        var pSansMontant = Avec("PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nL'assemblée décide d'affecter le résultat de l'exercice au compte report à nouveau. Cette résolution est adoptée.");
+        async Task<ResultatControle> ParIa(string affecte, PiecesDuFlux p)
+        {
+            var ia = new IaFixe((q, piece) => q.Id switch
+            {
+                ReglesDca.ValeurResultatBilan => ReponseIa.Trouvee("45 230", 2, "Résultat de l'exercice (bénéfice ou perte) 45 230", "45230"),
+                ReglesDca.ValeurResultatAffectation => ReponseIa.Trouvee(affecte, 1, "l'assemblée décide d'affecter le résultat de l'exercice", affecte),
+                _ => ReponseIa.JeNeSaisPas("question hors de ce cas"),
+            });
+            return (await new MoteurAnalyse(new LecteurPiecesEssai(p), ia, QuestionsDca.Controles).AnalyserAsync(d, CancellationToken.None)).Resultats.Single(x => x.Id == ReglesDca.ResultatBilanPv);
+        }
+        r = await ParIa("45230", pSansMontant);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 2 }, $"valeurs citées par la lecture IA, égales au centime : conforme (rendu : {r.Verdict} e{r.Etage}, {r.Raison})");
+        r = await ParIa("45230.4", pSansMontant);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("arrondi"), $"valeurs citées à 0,40 € près : je ne sais pas (un euro d'écart passait conforme avant dca-1.6.0) (rendu : {r.Verdict}, {r.Raison})");
+        r = await ParIa("52000", pSansMontant);
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 2 } && r.MotifReclamation is not null, $"valeurs citées différentes, couche texte : non conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ParIa("52000", pSansMontant with { Pieces = [.. pSansMontant.Pieces.Select(x => x with { Pages = [.. x.Pages.Select(pg => pg with { Reconnaissance = ScanPv })] })] });
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"les mêmes, lues sur des pages scannées : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+
+        // --- verification_date_lieu_signature
+        var pFait = Avec(Base + "\nFait à Grenoble, le 28 mars 2025\nLe Président, Jean DUPONT");
+        r = await Lu(QuestionsDca.DateLieuSignature, pFait);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve.Trouve: "fait à Grenoble, le 28/03/2025" } && Cite(r, pFait),
+               $"« Fait à Grenoble, le 28 mars 2025 » entre la clôture (31/12/2024) et le flux (10/04/2025) : conforme par le code (rendu : {r.Verdict} e{r.Etage}, {r.Preuve?.Trouve}, {r.Raison})");
+        var pAvant = Avec(Base + "\nFait à Grenoble, le 15 décembre 2024");
+        r = await Lu(QuestionsDca.DateLieuSignature, pAvant);
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1 } && Cite(r, pAvant) && r.Raison.Contains("AVANT la clôture") && r.MotifReclamation is not null,
+               $"PV fait le 15/12/2024, avant la clôture : non conforme, la formule citée (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 15 décembre 2024", reconnaissance: ScanPv));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"la même date lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 20 avril 2025"));
+        Exiger(r is { Verdict: Verdict.NonConforme } && r.Raison.Contains("APRÈS la réception du flux"), $"PV fait après la réception du flux : non conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 28 mars 2025\nFait à Lyon, le 15 décembre 2024"));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("plusieurs dates"), $"deux formules qui se contredisent : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.DateLieuSignature, p1);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune formule « Fait à") && r.Raison.Contains(MoteurAnalyse.IaNonBranchee),
+               $"date seulement dans l'en-tête, sans « Fait à … » (formulation inconnue) : je ne sais pas, puis la porte IA fermée (rendu : {r.Verdict}, {r.Raison})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------

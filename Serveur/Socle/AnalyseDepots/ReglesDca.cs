@@ -35,6 +35,9 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     niveau demande), presence_articles_legaux (la declaration cite l'article L.232-25 ; presence_texte_legal de RIG v2 est le meme
 ///     controle sur la declaration du compte de resultat) et presence_donnees_chiffrees_compte_resultat (le compte de resultat confidentiel
 ///     n'est pas chiffre dans une piece publiee -- motif « retirer le compte de résultat de la pièce du bilan ») ;
+///   - lot 16 (dca-1.6.0) : presence_affectation_resultat n'est Conforme que si le CODE lit, dans le proces-verbal reconnu, la phrase qui
+///     affecte le resultat a une destination (LecturesParLeCode.PresenceAffectation) ; valeur_bilan_vs_pvag est d'abord tranche par le code
+///     sur les deux montants qu'il lit (LecturesParLeCode.ResultatBilanPv), et <see cref="RegleResultat"/> passe au centime ;
 ///   - REGLES DE CODE SUR VALEURS LUES (<see cref="SurValeurs"/>) : taille_entreprise (coherence_taille_entreprise : la confidentialite
 ///     ou la presentation simplifiee demandee contre les seuils de taille), capital_social_bilan_vs_kbis, valeur_bilan_vs_pvag. Les
 ///     montants sont CITES par la lecture IA (<see cref="LecturesValeurs"/>) ; la comparaison est faite ICI, jamais par l'IA (cadrage).
@@ -150,7 +153,7 @@ public static partial class ReglesDca
             [PresenceDeclaration] = () => Presence(d, p, NaturePiece.DeclarationConfidentialite, "la déclaration de confidentialité", AttenduDeclaration(d)),
             [PresenceBilanSimplifie] = () => Presence(d, p, NaturePiece.BilanSimplifie, "le bilan simplifié", AttenduBilanSimplifie(d)),
             [PresenceRapportCac] = () => Presence(d, p, NaturePiece.RapportCommissaireComptes, "le rapport du commissaire aux comptes", AttenduRapportCac(d)),
-            [PresenceAffectation] = () => Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", Toujours(d)),
+            [PresenceAffectation] = () => RegleAffectation(d, p),
             [GreffeCompetent] = () => RegleGreffe(d), [Frais] = () => RegleFrais(d), [DatePiece] = () => RegleDatePiece(d, p),
             [FormeJuridique] = () => RegleFormeJuridique(d, p), [TypeEntreprise] = () => RegleTypeEntreprise(d, p),
             [ArticlesLegaux] = () => RegleArticlesLegaux(d, p), [ResultatPublie] = () => RegleResultatPublie(d, p),
@@ -203,7 +206,7 @@ public static partial class ReglesDca
 
     private static string Jour(DateTime? d) => d is { } x ? x.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "(vide)";
     private static string Texte(string? s) => string.IsNullOrWhiteSpace(s) ? "(vide)" : s.Trim();
-    private static string Euros(decimal m) => m.ToString("#,0.##", CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ').Replace('\u00a0', ' ') + " €";
+    internal static string Euros(decimal m) => m.ToString("#,0.##", CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ').Replace('\u00a0', ' ') + " €";
 
     // --------------------------------------------------------------------------------------------------------------------------------
     // CONTROLE DOSSIER
@@ -731,6 +734,22 @@ public static partial class ReglesDca
         var liste = p.Lues!.Pieces.Count == 0 ? "aucune pièce" : string.Join(", ", p.Lues.Pieces.Select(x => $"« {x.Fichier} »"));
         return Non(new Preuve($"absente ({liste})", p.Dossier, "présente", attente.Source), $"{libelle} n'est reconnu(e) dans aucune pièce du flux",
                    $"Pièce manquante : {libelle} ({attente.Pourquoi}).");
+    }
+
+    /// <summary>
+    /// L'affectation du resultat (presence_affectation_resultat ; RIG v2 : « l'affectation du résultat est explicitement précisée »). Le
+    /// proces-verbal est d'abord cherche par le classement (<see cref="Presence"/> : absent, Non conforme avec motif ; classement incertain ou
+    /// page illisible, « Je ne sais pas »). Reconnu, il n'est Conforme (lot 16, dca-1.6.0) que si le CODE y lit la phrase qui affecte le
+    /// resultat a une destination (LecturesParLeCode.PresenceAffectation : piece, page, citation) ; sinon « Je ne sais pas » -- avant, le seul
+    /// titre « Procès-verbal » suffisait.
+    /// </summary>
+    private static Regle RegleAffectation(DossierDca d, Pieces p)
+    {
+        var attente = Toujours(d);
+        var presence = Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", attente);
+        if (presence.Verdict != Verdict.Conforme) return presence;
+        var l = LecturesParLeCode.PresenceAffectation(d, p.Lues!, attente.Source);
+        return new Regle(l.Verdict, l.Preuve, l.Raison);
     }
 
     /// <summary>Chaque fichier que la ligne du flux declare (DMTDCA_NOM_FICHIER*) est dans le dossier des pieces. Absent : un defaut de
@@ -1317,17 +1336,25 @@ public static partial class ReglesDca
             : Non(preuve, "le capital du bilan n'est pas celui du registre : une modification du capital n'a peut-être pas été inscrite -- à revoir", null);
     }
 
-    /// <summary>Le resultat de l'exercice au bilan contre celui que la resolution d'affectation approuvee affecte (valeur_bilan_vs_pvag).</summary>
+    /// <summary>
+    /// Le resultat de l'exercice au bilan contre celui que la resolution d'affectation approuvee affecte (valeur_bilan_vs_pvag), sur les
+    /// valeurs CITEES par la lecture IA. Regle du cote sur (lot 16, dca-1.6.0) : Conforme seulement AU CENTIME ; un ecart d'un euro au plus
+    /// (arrondi a l'euro), ou un ecart lu sur une page scannee (Source.Lecture : un chiffre mal lu), rend « Je ne sais pas ». Avant : un euro
+    /// d'ecart passait Conforme. Le moteur fait d'abord trancher ce controle par le code (LecturesParLeCode.ResultatBilanPv).
+    /// </summary>
     private static Regle RegleResultat(Valeurs v)
     {
         if (v.Montant(ValeurResultatBilan) is not { } lb) return NeSaitPas($"résultat au bilan : {v.Pourquoi(ValeurResultatBilan)}");
         if (v.Montant(ValeurResultatAffectation) is not { } la) return NeSaitPas($"résultat affecté : {v.Pourquoi(ValeurResultatAffectation)}");
         var (bilan, affecte) = (lb.Montant, la.Montant);
         var preuve = new Preuve(Euros(affecte), la.Lue.Source, Euros(bilan), lb.Lue.Source);
-        return Math.Abs(bilan - affecte) <= 1m
-            ? Ok(preuve, "l'assemblée affecte le résultat inscrit au bilan")
-            : Non(preuve, "le résultat affecté n'est pas celui du bilan",
-                  $"Le résultat affecté par l'assemblée ({Euros(affecte)}) n'est pas le résultat de l'exercice inscrit au bilan ({Euros(bilan)}).");
+        var ecart = Math.Abs(Math.Round(bilan, 2) - Math.Round(affecte, 2));
+        if (ecart == 0m) return Ok(preuve, "l'assemblée affecte le résultat inscrit au bilan, au centime");
+        if (ecart <= 1m) return NeSaitPas($"écart de {Euros(ecart)} entre le résultat affecté et celui du bilan (arrondi à l'euro ?) : au centime, ils ne concordent pas", preuve);
+        if (la.Lue.Source.Lecture is not null || lb.Lue.Source.Lecture is not null)
+            return NeSaitPas("le résultat affecté n'est pas celui du bilan, mais l'un des deux est lu par reconnaissance de texte d'une page scannée : un chiffre mal lu se vérifie sur la pièce", preuve);
+        return Non(preuve, "le résultat affecté n'est pas celui du bilan",
+                   $"Le résultat affecté par l'assemblée ({Euros(affecte)}) n'est pas le résultat de l'exercice inscrit au bilan ({Euros(bilan)}).");
     }
 
     // --------------------------------------------------------------------------------------------------------------------------------
