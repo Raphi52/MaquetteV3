@@ -66,12 +66,16 @@
 // resserre (nom de la ligne, document, destinataire, valeurs des canaux) et chaque ligne a sa case ronde (useSelectionListe), « Tout
 // cocher » dans l'en-tete de la premiere colonne. Les cases vivent DANS les cellules existantes : la grille, ses separateurs et ses
 // colonnes ne changent pas. Sous le tableau, la barre de selection retire (« editionSupprimer ») ou retablit (« editionRetablir ») les
-// lignes cochees qui s'y pretent, une par une comme la corbeille. Une seule ligne, ou les enveloppes : rien de tout cela.
+// lignes cochees qui s'y pretent, une par une comme la corbeille, puis les copie (« Copier », texte tabule collable dans Excel) ou les
+// exporte (« Exporter », CSV) : les lignes cochees ET montrees, les colonnes ouvertes du tableau en en-tetes (lot 8). Une seule ligne,
+// ou les enveloppes : rien de tout cela.
 
 import { Fragment, useId, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
-import { BarreSelection, normaliser, useSelectionListe, type ActionLigne, type EtatSelection } from '../composants/ListeModerne'
+import {
+  actionsExportCopie, BarreSelection, normaliser, useSelectionListe, type ActionLigne, type EtatSelection,
+} from '../composants/ListeModerne'
 import { MenuRecherche, type EntreeMenu } from '../composants/MenuRecherche'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { Saisie } from '../session'
@@ -437,8 +441,16 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                   <>
                     <div className="rig-editions__rang rig-editions__rang--tete" role="row">
                       <div ref={cellules[mots.colonne]} className="rig-editions__titre" role="columnheader">
-                        {plusieurs && <CaseLignes etat={selection.etat} desactive={montrees.length === 0} basculer={selection.basculerToutes} />}
-                        {nomColonne(mots.colonne)}
+                        {/* La case et le nom cote a cote, a l'ecart des lignes (rig-editions__nom) : posee seule devant le nom, la case
+                            le touchait (capture du lot 8, 18/12/2026 : 0 px dans l'en-tete, 6 px dans les lignes). */}
+                        {plusieurs
+                          ? (
+                            <span className="rig-editions__nom">
+                              <CaseLignes etat={selection.etat} desactive={montrees.length === 0} basculer={selection.basculerToutes} />
+                              {nomColonne(mots.colonne)}
+                            </span>
+                          )
+                          : nomColonne(mots.colonne)}
                       </div>
                       {colonnes.map((c) => {
                         if (repliees.includes(c)) {
@@ -508,7 +520,17 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                   </>
                 )}
             </div>
-            {plusieurs && <BarreSelection nombre={cochees.length} actions={actionsLot(cochees, mots, plan, selection.vider)} vider={selection.vider} />}
+            {plusieurs && (
+              <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
+                ...actionsLot(cochees, mots, plan, selection.vider),
+                // Les colonnes que le tableau montre : la premiere, puis les canaux ouverts (ni les « + » replies ni la corbeille).
+                ...actionsExportCopie({
+                  fichier: 'editions-selection.csv',
+                  entetes: [nomColonne(mots.colonne), ...deplies.map((c) => c.nom)],
+                  lignes: () => cochees.map(({ e }) => [mots.ligne(e), ...deplies.map((c) => texteCanal(e, c.code))]),
+                }),
+              ]} />
+            )}
           </div>
         </div>
       </div>
@@ -520,6 +542,14 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
 /** Ce que le filtre des lignes lit : le destinataire, le document et la valeur de chaque canal. */
 function texteLigne(e: LigneEdition): string {
   return [e.destinataire, e.nomDocument, ...CANAUX.map((c) => etatCanal(e, c.code).valeur)].join(' ')
+}
+
+/** Ce que Copier et Exporter ecrivent d'un canal, selon les trois etats de sa case (ChampCanal) : sa cible quand il part (« oui » s'il
+ *  part sans cible), la cible suivie de « (éteint) » quand le canal est coupe, rien quand il n'a ni l'une ni l'autre. */
+function texteCanal(e: LigneEdition, code: CodeCanal): string {
+  const { coche, valeur } = etatCanal(e, code)
+  const cible = valeur.trim()
+  return coche ? cible || 'oui' : cible === '' ? '' : `${cible} (éteint)`
 }
 
 const COCHE = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>

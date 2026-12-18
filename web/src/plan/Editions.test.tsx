@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
 import type { ProprietesEditions } from './Editions'
 import type { DestinataireEdition, DetailEdition, DocumentAjoutable, GestePlan, LigneEdition, SuggestionsEditions } from './types'
@@ -1293,6 +1293,10 @@ describe('Panneau des editions : filtre et sélection de plusieurs lignes', () =
   it('les cases vivent dans les cellules : en-tête « Destinataire », cases et grille inchangées', () => {
     const { container } = rendre()
     expect(container.querySelector('.rig-editions__titre')!.textContent).toBe('Destinataire')
+    // « Tout cocher » et le nom de la colonne dans le meme cadre que la case et le nom d'une ligne (rig-editions__nom, son ecart) :
+    // posee seule devant le nom, la case le touchait (capture du lot 8).
+    expect(toutCocher(container)!.parentElement!.className).toBe('rig-editions__nom')
+    expect(cases(container)[0]!.parentElement!.className).toBe('rig-editions__nom')
     expect(rangs(container).map((r) => [...r.children].map((c) => c.className))[0]).toEqual([
       'rig-editions__qui', 'rig-editions__case', 'rig-editions__case', 'rig-editions__case', 'rig-editions__case', 'rig-editions__geste',
     ])
@@ -1322,7 +1326,9 @@ describe('Panneau des editions : filtre et sélection de plusieurs lignes', () =
     const lignes = editions.map((e, i) => i === 3 ? { ...e, retiree: true } : i === 5 ? { ...e, nonSupprimable: 'Édition déjà émise' } : e)
     const { container, gestes } = rendre(lignes)
     fireEvent.click(toutCocher(container)!)
-    expect(actions(container).map((a) => [a.textContent, a.disabled])).toEqual([['Retirer (1)', false], ['Rétablir (1)', false]])
+    expect(actions(container).map((a) => [a.textContent, a.disabled])).toEqual([
+      ['Retirer (1)', false], ['Rétablir (1)', false], ['Copier', false], ['Exporter', false],
+    ])
     fireEvent.click(actions(container)[0]!)
     expect(gestes()).toEqual([['editionSupprimer', { ligne: 2 }]])
     // Le geste fait, la selection se vide.
@@ -1330,10 +1336,54 @@ describe('Panneau des editions : filtre et sélection de plusieurs lignes', () =
     fireEvent.click(cases(container)[2]!)
     expect(actions(container).map((a) => [a.textContent, a.disabled, a.title])).toEqual([
       ['Retirer', true, 'Aucun destinataire coché ne se retire'], ['Rétablir', true, "Aucun destinataire coché n'est retiré"],
+      ['Copier', false, 'Copier la sélection (collable dans Excel)'], ['Exporter', false, 'Exporter la sélection en CSV'],
     ])
     fireEvent.click(cases(container)[1]!)
     fireEvent.click(actions(container)[1]!)
     expect(gestes()).toEqual([['editionSupprimer', { ligne: 2 }], ['editionRetablir', { ligne: 3 }]])
+  })
+
+  // Lot 8 : les actions standard de toute liste a selection multiple, apres celles du panneau.
+  it('Copier et Exporter après Retirer / Rétablir : le texte tabulé des lignes cochées et montrées, en-têtes = colonnes ouvertes', async () => {
+    const ecrire = vi.fn().mockResolvedValue(undefined)
+    const avant = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
+    try {
+      const { container, gestes } = rendre()
+      fireEvent.click(cases(container)[0]!)
+      fireEvent.click(cases(container)[2]!)
+      expect(toutCocher(container)!.getAttribute('aria-checked')).toBe('mixed')
+      expect(actions(container).map((a) => a.textContent)).toEqual(['Retirer (2)', 'Rétablir', 'Copier', 'Exporter'])
+      fireEvent.click(actions(container)[2]!)
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+      // Le Procureur : trois canaux qui partent, pas de tribunal. La SCI : l'impression part, le courriel et le tribunal sont connus
+      // mais coupes. SIVERA, non cochee, n'y est pas.
+      expect(ecrire.mock.calls[0]![0]).toBe([
+        'Destinataire\tImpression\tCoffre-fort\tCourriel\tTribunal digital',
+        'Monsieur le Procureur\t\\\\srv-print\\GREFFE-01\t3801_PARQUET\tparquet@justice.fr\t',
+        'SCI DU PARC\t\\\\srv-print\\GREFFE-01\t\tcompta@amitel.fr (éteint)\tTC GRENOBLE (éteint)',
+      ].join('\r\n'))
+      // Copier ne touche pas aux editions et garde la selection.
+      expect(gestes()).toEqual([])
+      expect(barre(container)!.querySelector('.rig-lm-selection__nombre')!.textContent).toBe('2')
+
+      // Le filtre ecarte la SCI : seule la ligne montree part ; une colonne repliee (sans adresse) n'est pas un en-tete.
+      fireEvent.change(filtre(container)!, { target: { value: 'procureur' } })
+      fireEvent.click(actions(container)[2]!)
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+      expect(ecrire.mock.calls[1]![0]).toBe('Destinataire\tImpression\tCoffre-fort\tCourriel\tTribunal digital\r\n'
+        + 'Monsieur le Procureur\t\\\\srv-print\\GREFFE-01\t3801_PARQUET\tparquet@justice.fr\t')
+      cleanup()
+      const sansTribunal = editions.map((e, i) => i === 5 ? { ...e, detail: { ...vide, designation: 'SCI DU PARC' } } : e)
+      const autre = rendre(sansTribunal)
+      fireEvent.click(toutCocher(autre.container)!)
+      fireEvent.click(actions(autre.container)[2]!)
+      await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(3))
+      expect(ecrire.mock.calls[2]![0]!.split('\r\n')[0]).toBe('Destinataire\tImpression\tCoffre-fort\tCourriel')
+    } finally {
+      if (avant) Object.defineProperty(navigator, 'clipboard', avant)
+      else delete (navigator as { clipboard?: unknown }).clipboard
+    }
   })
 
   it("une seule ligne : ni filtre, ni case, ni barre", () => {
