@@ -48,6 +48,8 @@
     <Compile Include="../DossierReelCheck/TextesDemo.cs" />
     <!-- Les lectures de l'accueil et de la page du dossier au volume de RIG_DEV, sans puis avec leurs index (« volume »), plan-000b8029 lot 8. -->
     <Compile Include="VolumeLectures.cs" />
+    <!-- Les outils de Jarvitel des ecrans faits main (Pont/OutilsJarvitelEcransMain.cs), par la vraie porte : lot 6 du plan-a1f4ec4b. -->
+    <Compile Include="Jarvitel.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />

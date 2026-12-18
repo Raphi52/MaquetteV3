@@ -51,6 +51,7 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 | `commandes-web-traiter` | oui | traite des commandes comme l'automate : la carte dit « je valide » et « à voir » ; confirmé, Valider est joué au nom de l'agent |
 | `commandes-web-mettre-en-attente` | oui | met une commande à traiter en attente (motif facultatif) |
 | `commandes-web-rejeter` | oui | rejette une commande à traiter ou en attente (motif obligatoire) ; Infogreffe reçoit le même courriel qu'à l'écran |
+| `ecrans-main` et les outils des écrans faits main | lecture et écriture | Réquisitions, Arrivée du courrier, Demandes, Clôture, Factures, Encaissements, Dépôts judiciaires, Audiences, Gestion des audiences, Rédaction : voir [Écrans faits main](#écrans-faits-main) |
 
 `ecrans` lit les mêmes sources que `docs/formation/ecrans-par-metier.md` (le menu, le métier de chaque écran, ce qui
 est construit) : le banc vérifie que chaque écran RCS du document est rendu par l'outil.
@@ -107,6 +108,86 @@ n'est écrit.
 **Pour un banc** : `ClientServeur.Actif` se lit une seule fois par processus. Un banc qui l'a déjà lu nul (section 5
 de `CommandesWebCheck`, en démonstration) pose son client par `OutilsJarvitelCommandesWeb.Serveur` ; l'agent et le
 greffe s'ouvrent comme au lancement (`SessionAgent.PreparerAsync(() => client, ["/g<greffe>"], "<greffe>")`).
+
+## Écrans faits main
+
+Code : `Pont/OutilsJarvitelEcransMain.cs` (lot 6 du plan). Les écrans du pont qui ne sont pas générés (`Pont/Ecran*.cs`), hors
+Commandes web (section précédente) et écrans générés. Banc : `tests/EcransMainBaseCheck`, section 33 (`Jarvitel.cs`), sur sa base
+jetable. `lire ecrans-main` rend ce tableau à Autowin ; le banc vérifie que chaque écran et chaque outil de l'inventaire du code est
+nommé ici.
+
+**Lecture** : la vue de l'écran, résumée — les lignes utiles (au plus `max`, 50 par défaut, 500 au plus), les listes de choix, le
+message, un `resume` en une phrase ; jamais le JSON brut de la vue. `mode` : `serveur` (base du greffe), `demonstration` (aucun
+serveur : ce sont les exemples de l'écran, et le résumé le dit), `sans-greffe`, `refuse`, `erreur` (le motif, aucune ligne).
+
+**Écriture**, en deux temps :
+
+- **Préparer** = la vue après sélection et les contrôles de l'écran (ce que ses listes proposent, ce qu'il grise : un mode d'arrivée
+  hors de la liste, un certificat de non-faillite sur un dossier radié, une demande qui n'est pas en cours…), puis le **même geste
+  envoyé avec « Vérifier »** : le serveur joue les contrôles de RIG v2 et s'arrête avant sa première écriture (transaction annulée,
+  aucun numéro consommé). Un refus sort en erreur de l'outil (code 6), avec le motif du serveur et ses champs : aucune carte. Sinon la
+  carte dit ligne à ligne ce qui sera écrit ; sa dernière ligne dit que les contrôles de RIG v2 sont passés.
+- **Exécuter** (après « Confirmer ») = ce geste tel que vérifié, sans « Vérifier » : ce qui a été contrôlé est ce qui est écrit. Rend
+  `message` (celui de l'écran), `ids` (le numéro créé), `avertissement`, `editions` et `relu` (Réquisitions relit la commande comme
+  l'écran).
+- **Sans serveur** (démonstration) : l'outil d'écriture le dit (« démonstration — RIG n'est branché sur la base d'aucun greffe ») et
+  ne prépare rien.
+
+| Écran | Code | Gestes de lecture | Gestes d'écriture | Outils de Jarvitel | Ce qui manque |
+|---|---|---|---|---|---|
+| Réquisitions | `PROC_REQUI` | Rechercher, ajouter au panier, sélectionner, articles, Guichet | Terminer (la commande de documents) | `requisitions-chercher`, `requisitions-commander` | cases d'inscription par type, DJ, navire, BE, opposition, nom de la demande ; choix d'un client (RIG v3 : guichet seul) |
+| Arrivée du courrier | `PROC_ARRIVEE` | Trouver (filtres), Exporter | Enregistrer une arrivée | `arrivee-lire`, `arrivee-enregistrer` | l'export (un fichier sur le poste) |
+| Demandes | `PROC_DEMANDE` | Trouver (filtres) | Supprimer l'état en cours | `demandes-lire`, `demandes-supprimer-etat-en-cours` | — |
+| Clôture | `PROC_CLOT` | Affaires (dates), Enrôlements, Convocations à imprimer | Enrôlement sur saisine d'office, Enrôlement sur requête, Courrier aux débiteurs, Convocations à imprimer, Liste préparatoire | `cloture-lire`, `cloture-enrolements`, `cloture-enroler`, `cloture-courrier-debiteurs`, `cloture-convoquer`, `cloture-liste-preparatoire` | l'enrôlement sur requête (une saisie d'instance par PC, puis le récapitulatif) |
+| Factures | `PROC_FACTURE` | Demande du dossier | Valider la facture | `facture-lire`, `facture-valider` | — |
+| Encaissements | `PROC_ENCAISS` | Départ du dossier | Valider l'encaissement | `encaissement-lire`, `encaissement-enregistrer` | — |
+| Dépôts judiciaires | `PROC_DEPOTJUD` | Instances, codes d'une instance | Nouvel événement survenu (dépôt) | `depots-jud-lire`, `depots-jud-deposer` | — |
+| Audiences | `PROC_AUDIENCE` | Listes, audiences à venir | Créer l'audience | `audiences-lire`, `audiences-creer` | — |
+| Gestion des audiences | `PROC_GESTAUDS` | Audiences supprimées, Rechercher | aucun (l'écran n'écrit rien) | `gestion-audiences-lire` | — |
+| Rédaction d'une décision | `PROC_REDA` | Décisions, listes de la fiche | Valider une décision | `redaction-lire`, `redaction-valider` | la rédaction du document et ses états (pas repris par l'écran) |
+| Ancienne touche, nouvelle touche | `PROC_TOUCHES` | Ouvrir, lignes d'un écran | aucun : fiche calculée dans l'application, sans base | aucun | rien d'utile au travail du greffe |
+| Actes numérisés | `PROC_ACTES_NUM` | Trouver | Modifier « sans document » | aucun | tout |
+| Acteurs | `PROC_ACTEUR_JUD` | Acteurs | Enregistrer les coordonnées | aucun | tout |
+| Actualités | `PROC_ACTUALITES` | Ouvrir | gestes des actualités | aucun | tout |
+| Archivage / radiation | `PROC_ARCHIRAD` | Dossiers | Bordereau | aucun | tout |
+| BODACC | `BODACC` | Annonces, Chercher | aucun | aucun | la lecture |
+| Coffre-fort | `PROC_COFFRE_FORT` | Dépôts | Relancer la transmission | aucun | tout |
+| Consultation judiciaire | `PROC_CJUD` | Vue, XML d'un flux | Traiter | aucun | tout |
+| Contrôle VidiGED | `PROC_CONTROLE_VIDIGED` | Contrôles | Reprendre de zéro | aucun | tout |
+| Documents dématérialisés | `PROC_DOC_DEMAT` | Pièces | Modifier l'état | aucun | tout |
+| Fiches clients | `PROC_FCLIENT` | Clients, fiche | Enregistrer la fiche | aucun | tout |
+| GED judiciaire | `PROC_GEDJUD` | Documents, états | Modifier un document | aucun | tout |
+| Messagerie | `PROC_GESTEMAIL` | Ouvrir, modèle | Enregistrer / activer un modèle, une liste | aucun | tout |
+| Paramètres | `PROC_PARAMETRES` | Scanners, recherche sur le réseau | Choisir / activer un scanner, déclarer une imprimante ou un scanner (poste de l'agent) | aucun | tout (réglages du poste) |
+| Ouverture d'un dossier RCS | `OUVERTURE_DOSSIER` | Derniers dossiers | Ouvrir — refusé en base, rien n'est écrit | aucun | rien à écrire : un dossier naît d'une formalité d'immatriculation (écran généré) |
+| Télétransmissions (EDI) | `PROC_TELETRANS` | Flux | aucun | aucun | la lecture |
+| Dossiers verrouillés | `PROC_VERROUS` | Verrouillés | aucun | aucun | la lecture |
+| Fiches en conflit | `PROC_FICHES_CONFLIT` | Écarts, alerte | Marquer traité | aucun | tout |
+| Qui voit quoi | `PROC_VISIBILITE_RECHERCHE` | Règles | Modifier les règles | aucun | tout |
+| Tâches en lot | `PROC_TACHES_LOT` | Vue | gestes du lot, dans l'état local de l'accueil (démonstration), pas en base | aucun | tout : l'écran n'écrit pas en base |
+
+**Les paramètres des outils d'écriture** (les objets imbriqués, que `outils` ne détaille pas) :
+
+- `requisitions-commander` — `guichet` (obligatoire : RIG v3 ne reprend pas encore le choix d'un client, sans la case le serveur
+  refuse au « Vérifier ») et `commandes` : `[{"siren":"516430001","kbis":2,"certifNonFaillite":1,"dateCertifNonFaillite":"2026-11-02"}]`.
+  Champs d'une commande : `siren` (obligatoire), `dossier` (l'id de `requisitions-chercher`, seulement si le SIREN a plusieurs
+  dossiers), `kbis`, `historique`, `das`, `certifNonFaillite`, `dateCertifNonFaillite`, `certifNonRcs`, `certifNonRsac`,
+  `dateCertifNonRsac` (dates absentes = aujourd'hui, pas la date de démonstration que l'écran pré-remplit). Un dossier par commande.
+- `arrivee-enregistrer` — `mode` (code de la liste de l'écran, `PTT` par défaut), `date` (absente = maintenant).
+- `demandes-supprimer-etat-en-cours` — `numero`.
+- `cloture-courrier-debiteurs`, `cloture-liste-preparatoire` — `pcs` (les `id` de `cloture-lire`), `facturer`, et `du` / `au` s'ils ont
+  servi à la lecture (une PC hors de la grille de ces dates est refusée). `cloture-enroler` — en plus, `audiences` : une ligne par
+  liquidateur des PC choisies, `[{"liquidateur":"…","dateAudience":"AAAA-MM-JJ","heureAudience":"HH:MM","classement":…,"heureAppel":…,"huissier":…}]`.
+  `cloture-convoquer` — `instances` (les `id` de `cloture-enrolements` avec `convocationsAImprimer`).
+- `facture-valider` — `dossier` : la facture de sa demande, avec les articles de la base.
+- `encaissement-enregistrer` — `payeur`, `mode` (CH, VI…), `montant` (euros), `ventilations` `[{"affaire":…,"client":…,"montant":…}]`,
+  et `dossier` (nomme les ventilations sur la carte ; l'affaire de sa première ventilation est l'affaire de départ, comme à l'écran),
+  `date`, `banque`, `titre`, `commentaire`.
+- `depots-jud-deposer` — `role`, `code` (un code que `depots-jud-lire` avec ce `role` propose), `date`, `certificat`.
+- `audiences-creer` — `date`, `heure`, `type`, `chambre`, `section`, `classements` (des codes des `options` d'`audiences-lire`),
+  `publique`, `nonDisponibleWeb`.
+- `redaction-valider` — `decision` (l'`id` de `redaction-lire`) et `champs` : `{"Ressort":"<code>", "Date":"AAAA-MM-JJ", …}` ; une
+  liste de la fiche n'accepte que ses codes.
 
 ## Pour l'équipe : ajouter un outil
 
