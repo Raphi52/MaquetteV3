@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -8,6 +8,24 @@ import { contexteDossier } from '../test/dossier'
 import type { LigneEdition } from '../plan/types'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 // Les regles (tuiles, filtre, groupes, rapprochement, delivrance, transitions)
 // sont dans Metier/TraitementCommandes.cs, jouees par Pont/EcranCommandesWeb.cs
@@ -125,9 +143,10 @@ describe('EcranCommandesWeb', () => {
     const tableau = container.querySelector('.rig-tcw__scene > .rig-tcw__liste table.rig-table')!
     // Sans le cadre .rig-lm, le tableau perd les cartes et l'en-tête communs aux listes.
     expect(tableau.matches('.rig-lm .rig-table-cadre > .rig-lm-table')).toBe(true)
-    expect([...tableau.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Reçue le', 'Référence', 'Débiteur', 'Famille', 'Raison'])
+    // Hors la case « Tout cocher » de la premiere colonne (la selection, test plus bas).
+    expect([...tableau.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((t) => t.textContent)).toEqual(['Reçue le', 'Référence', 'Débiteur', 'Famille', 'Raison'])
     const lignes = [...tableau.querySelectorAll('tbody tr')]
-    expect(lignes.map((l) => [...l.querySelectorAll('td')].map(texteCellule))).toEqual([
+    expect(lignes.map((l) => [...l.querySelectorAll('td:not(.rig-lm-cellule-case)')].map(texteCellule))).toEqual([
       ['12/11/2026', 'IG-12345', 'TRANSNORD SARapprochement direct', 'État d\'endettement',
        'Aucun débiteur trouvé'],
       ['13/11/2026', 'IG-12399', 'SCI DU PARC', 'Non-opposition', 'Rejetée : doublon'],
@@ -135,9 +154,9 @@ describe('EcranCommandesWeb', () => {
     expect(lignes.map((l) => l.querySelector('.rig-lm-identite__nom')?.textContent)).toEqual(['TRANSNORD SA', 'SCI DU PARC'])
     expect(lignes[0]!.querySelector('.rig-lm-identite__objet .rig-lm-pastille')?.textContent).toBe('Rapprochement direct')
     expect(container.querySelector('.rig-lm-pied')?.textContent).toBe('2 commandes affichées')
-    expect(lignes[0]!.querySelector('td:nth-child(4) .rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
-    expect(lignes[0]!.querySelector('td:nth-child(5) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
-    expect(lignes[1]!.querySelector('td:nth-child(5) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
+    expect(lignes[0]!.querySelector('td:nth-child(5) .rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
+    expect(lignes[0]!.querySelector('td:nth-child(6) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
+    expect(lignes[1]!.querySelector('td:nth-child(6) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
     expect(lignes[0]!.hasAttribute('aria-current')).toBe(false)
     expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene')
   })
@@ -150,8 +169,8 @@ describe('EcranCommandesWeb', () => {
     ] })
     const { container, unmount } = render(<EcranCommandesWeb />)
     await screen.findByText('arthur.lepley')
-    expect([...container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Traitée le', 'Référence', 'Débiteur', 'Famille', 'Validée par'])
-    expect(container.querySelector('tbody tr td:nth-child(5) .rig-lm-pastille')!.textContent).toBe('Automate')
+    expect([...container.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((t) => t.textContent)).toEqual(['Traitée le', 'Référence', 'Débiteur', 'Famille', 'Validée par'])
+    expect(container.querySelector('tbody tr td:nth-child(6) .rig-lm-pastille')!.textContent).toBe('Automate')
     // Pas de statistiques hors « À traiter ».
     expect(container.querySelector('.rig-tcw__statistiques')).toBeNull()
     unmount()
@@ -163,8 +182,8 @@ describe('EcranCommandesWeb', () => {
     ] })
     const deux = render(<EcranCommandesWeb />)
     await screen.findByText('DECOR LOISIRS')
-    expect([...deux.container.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Saisie le', 'Référence', 'Client', 'État'])
-    expect([...deux.container.querySelectorAll('tbody td')].map(texteCellule)).toEqual(['01/10/2026', 'MAN-3801-0001', 'DECOR LOISIRS', 'Validée'])
+    expect([...deux.container.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((t) => t.textContent)).toEqual(['Saisie le', 'Référence', 'Client', 'État'])
+    expect([...deux.container.querySelectorAll('tbody td:not(.rig-lm-cellule-case)')].map(texteCellule)).toEqual(['01/10/2026', 'MAN-3801-0001', 'DECOR LOISIRS', 'Validée'])
     expect(deux.container.querySelector('.rig-lm-identite__nom')?.textContent).toBe('DECOR LOISIRS')
     expect(deux.container.querySelector('.rig-lm-pied')?.textContent).toBe('1 commande affichée')
     expect(deux.container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
@@ -322,7 +341,7 @@ describe('EcranCommandesWeb', () => {
     expect(ouvert.hasAttribute('inert')).toBe(true)
     // Le tableau, lui, est deja celui d'une commande fermee : plus de poignee, toutes ses colonnes.
     expect(container.querySelector('.rig-tcw__poignee')).toBeNull()
-    expect(container.querySelectorAll('.rig-tcw__liste thead th')).toHaveLength(5)
+    expect(container.querySelectorAll('.rig-tcw__liste thead th')).toHaveLength(6)
 
     await waitFor(() => expect(container.querySelector('.rig-tcw__panneau')).toBeNull())
     expect(scene().className).toBe('rig-tcw__scene')
@@ -420,7 +439,7 @@ describe('EcranCommandesWeb', () => {
     // Repliee puis commande fermee : la liste est tout l'ecran, elle se montre entiere, sans bouton de repli.
     fireEvent.click(screen.getByRole('button', { name: 'Replier la liste des commandes' }))
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
-    await waitFor(() => expect(container.querySelectorAll('.rig-tcw__liste thead th')).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll('.rig-tcw__liste thead th')).toHaveLength(6))
     expect(screen.queryByRole('button', { name: /la liste des commandes$/ })).toBeNull()
   })
 
@@ -572,6 +591,59 @@ describe('EcranCommandesWeb', () => {
     render(<EcranCommandesWeb />)
     expect((await screen.findByText(long)).getAttribute('title')).toBe(long)
     expect(screen.getByText(court).getAttribute('title')).toBe(court)
+  })
+
+  it('le tableau : « Tout cocher », cocher n\'ouvre pas la commande, la barre copie et exporte les cochées ; compact, aucune case', async () => {
+    const { gestes } = session(vueDeBase())
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la commande IG-12399' }))
+    expect(gestes.filter(([g]) => g === 'Choisir')).toEqual([])
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledWith(
+      'Reçue le\tRéférence\tDébiteur\tFamille\tRaison\r\n12/11/2026\tIG-12345\tTRANSNORD SA\tÉtat d\'endettement\tAucun débiteur trouvé\r\n'
+      + '13/11/2026\tIG-12399\tSCI DU PARC\tNon-opposition\tRejetée : doublon'))
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    expect(container.querySelectorAll('.rig-tcw__liste .rig-lm-case--cochee')).toHaveLength(0)
+  })
+
+  it('types et sous-types : le filtre local ne resserre que les cases montrées ; « Tout » coche les sous-types visibles par leur geste', async () => {
+    const items = ['Déclaration de créance', 'Nantissement du fonds', 'Privilège du Trésor', 'Crédit-bail']
+      .map((libelle, i) => ({ regroupement: false, code: String.fromCharCode(65 + i), libelle, enfant: false, coche: false }))
+    const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), certificats: null, choixDeplie: true,
+      types: { dateTravail: '28/11/2026', toutCoche: false, quantite: 1, nonReconnus: null,
+               items: [{ regroupement: true, code: 'G', libelle: 'Groupe', enfant: false, coche: false }, ...items] } } })
+    const { unmount } = render(<EcranCommandesWeb />)
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Filtrer types d\'inscription' }), { target: { value: 'nanti' } })
+    expect(screen.getByText('Nantissement du fonds')).toBeTruthy()
+    expect(screen.queryByText('Déclaration de créance')).toBeNull()
+    expect(screen.queryByText('G — Groupe')).toBeNull()
+    // Le « Tout cocher » du pont reste, et le filtre n'a remonté aucun geste.
+    expect(screen.getByText('Tout cocher')).toBeTruthy()
+    expect(gestes).toEqual([])
+    unmount()
+    retirerFauxPont()
+
+    const sousTypes = ['CNO-RC — Réduction de capital', 'CNO-TUP — Transmission universelle', 'CNO-FS — Fusion', 'CNO-IP — Injonction de payer']
+      .map((libelle, i) => ({ valeur: `V${i}`, libelle, inerte: i === 3, coche: i === 0 }))
+    const deux = session({ ...vueDeBase(), panneau: { ...panneau(), type: 'Non-opposition', certificats: null, choixDeplie: true,
+      nonOpposition: { sousTypes, quantite: 1, quantiteActive: true, certificatDOpposition: false, controle: null, sansControle: 'Aucun type coché.',
+                       produit: '', typeProbable: null } } })
+    render(<EcranCommandesWeb />)
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Filtrer sous-types' }), { target: { value: 'cno-' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tout cocher (sous-types)' }))
+    // Les deux visibles non cochés et sélectionnables ; CNO-RC l'était déjà, CNO-IP est inerte.
+    await waitFor(() => expect(deux.gestes).toEqual([['SousType', { valeur: 'V1', coche: true }], ['SousType', { valeur: 'V2', coche: true }]]))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer sous-types' }), { target: { value: 'fusion' } })
+    expect(screen.queryByText('CNO-TUP — Transmission universelle')).toBeNull()
+    expect(screen.getByText('CNO-FS — Fusion')).toBeTruthy()
   })
 
   it('types d\'inscription : les types recus sans case sont dits sous les cases (lot 19)', async () => {

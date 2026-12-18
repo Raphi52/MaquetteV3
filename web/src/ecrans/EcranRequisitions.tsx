@@ -43,7 +43,8 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { EnteteTriable } from '../composants/EnteteTriable'
 import {
-  CelluleChevron, CelluleIdentite, ChoixTri, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, normaliser,
+  BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, ChoixTri, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille,
+  PiedListe, PointEtat, VuesListe, actionsExportCopie, normaliser, useSelectionListe,
   type Teinte,
 } from '../composants/ListeModerne'
 import { appeler } from '../pont'
@@ -205,10 +206,12 @@ const bascule = (actif: boolean) => `rig-bascule ${actif ? 'rig-bascule--actif' 
  *  (et toutes dans « Trier »). */
 const entetesCommandesWeb = ['Societe', 'Numero', 'Recue', 'Famille', 'Etat']
   .map((cle) => colonnesCommandesWeb.find(([, c]) => c === cle)!)
-/** Chevron, Societe visee, N commande, Recue le, Famille, Etat. */
-const NbColonnesWeb = 6
-/** Chevron, Societe, Adresse, Type, Etat, Nb inscriptions. */
-const NbColonnesResultats = 6
+/** Case, chevron, Societe visee, N commande, Recue le, Famille, Etat. */
+const NbColonnesWeb = 7
+/** Case, chevron, Societe, Adresse, Type, Etat, Nb inscriptions. */
+const NbColonnesResultats = 7
+/** Case, N, Designation, Adresse, Articles commandes. */
+const NbColonnesPanier = 5
 
 const TeinteFamille: Record<string, Teinte> = { Endettement: 'orange', Faillite: 'rouge', 'Non opposition': 'bleu' }
 const TeinteTypeSociete: Record<string, Teinte> = { PM: 'bleu', PP: 'violet' }
@@ -231,6 +234,28 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
   const [societeOuverte, setSocieteOuverte] = useState<number | null>(null)
   // « Aller a une societe… » (Ctrl K) : filtre les resultats AFFICHES, sans geste vers la session.
   const [rapide, setRapide] = useState('')
+  // Les filtres rapides des commandes web et du panier, et celui des cases d'inscriptions : affichage seul, aucun geste.
+  const [rapideWeb, setRapideWeb] = useState('')
+  const [rapidePanier, setRapidePanier] = useState('')
+  const [filtreInscriptions, setFiltreInscriptions] = useState('')
+
+  // Les lignes affichees de chaque liste, et leurs cases cochees (avant le premier rendu de la session aussi : les hooks ne
+  // dependent pas de la reponse du pont). Une ligne sortie par un filtre quitte la selection.
+  const cherche = normaliser(rapide.trim())
+  const trouvees = (vue?.trouvees ?? []).filter((soc) => cherche === '' || normaliser(
+    `${soc.designation} ${soc.siren} ${soc.siren.replace(/\s/g, '')} ${soc.gestion} ${soc.id} ${soc.adresse}`).includes(cherche))
+  const chercheWeb = normaliser(rapideWeb.trim())
+  const commandesWeb = (vue?.commandesWeb ?? []).filter((w) => chercheWeb === '' || normaliser(
+    `${w.societe} ${w.siren} ${w.numero} ${w.demandeur} ${w.famille} ${w.origine} ${w.codeEdi} ${w.etat}`).includes(chercheWeb))
+  const cherchePanier = normaliser(rapidePanier.trim())
+  const panier = (vue?.panier ?? []).filter((cmd) => cherchePanier === '' || normaliser(
+    `${cmd.numCommande} ${cmd.designation} ${cmd.siren} ${cmd.gestion} ${cmd.adresse} ${cmd.resume}`).includes(cherchePanier))
+  const selWeb = useSelectionListe(commandesWeb.map((w) => String(w.rang)))
+  const selSoc = useSelectionListe(trouvees.map((soc) => String(soc.rang)))
+  const selPanier = useSelectionListe(panier.map((cmd) => String(cmd.rang)))
+  const webCochees = commandesWeb.filter((w) => selWeb.estCochee(String(w.rang)))
+  const socCochees = trouvees.filter((soc) => selSoc.estCochee(String(soc.rang)))
+  const panierCoche = panier.filter((cmd) => selPanier.estCochee(String(cmd.rang)))
 
   // Ouvert depuis une affaire : des que la session repond, son entreprise est
   // cherchee par son SIREN -- les gestes de l'agent qui le saisit puis clique
@@ -268,9 +293,6 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
   const date = (champ: string, valeur: string) => (
     <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={valeur} changer={article(champ)} />
   )
-  const cherche = normaliser(rapide.trim())
-  const trouvees = cherche === '' ? vue.trouvees : vue.trouvees.filter((soc) => normaliser(
-    `${soc.designation} ${soc.siren} ${soc.siren.replace(/\s/g, '')} ${soc.gestion} ${soc.id} ${soc.adresse}`).includes(cherche))
   const radiees = trouvees.filter((soc) => soc.radie).length
 
   // La zone haute n'est montree que sur la demonstration : le REQUI de RIG v2 n'en a pas (Pont/EcranRequisitionsBase.cs).
@@ -283,7 +305,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
           remplit les criteres et lance la recherche pour rapprocher un dossier. */}
       {zoneWeb && <section className="rig-cmdweb">
         <EnteteListe titre="Commandes web a traiter"
-                     synthese={<><b>{vue.nbATraiter}</b>{' a traiter · '}{vue.commandesWeb.length}{' affichee(s)'}</>} />
+                     synthese={<><b>{vue.nbATraiter}</b>{' a traiter · '}{commandesWeb.length}{' affichee(s)'}</>}
+                     filtre={{ valeur: rapideWeb, changer: setRapideWeb, indication: 'Filtrer les commandes web…', ctrlK: false }} />
         {/* Lot 6 du plan « RIG v3 100 % fonctionnel » : les commandes web restent la demonstration (elles se lisent avec
             l'ecran « Commandes web », hors de ce lot) ; seule la recherche des entreprises lit la base du greffe. */}
         <p className="rig-eg-note" role="note"><Exemple /> Commandes web de démonstration : elles ne sont pas encore lues dans la base du greffe.</p>
@@ -301,11 +324,12 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: '30px' }} /><col /><col style={{ width: '14%' }} /><col style={{ width: '16%' }} />
-              <col style={{ width: '15%' }} /><col style={{ width: '13%' }} />
+              <col style={{ width: '34px' }} /><col style={{ width: '30px' }} /><col /><col style={{ width: '14%' }} />
+              <col style={{ width: '16%' }} /><col style={{ width: '15%' }} /><col style={{ width: '13%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selWeb.etat} basculer={selWeb.basculerToutes} desactive={commandesWeb.length === 0} />
                 <th aria-label="Deplier"></th>
                 {entetesCommandesWeb.map(([libelle, cle]) => (
                   <EnteteTriable key={cle} libelle={libelle} cle={cle} cleActive={vue.cleTri}
@@ -314,7 +338,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </tr>
             </thead>
             <tbody>
-              {vue.commandesWeb.map((web) => {
+              {commandesWeb.map((web) => {
                 const ouverte = webOuverte === web.rang
                 const classes = [web.classe, ouverte ? 'rig-lm-ouverte' : ''].filter(Boolean).join(' ')
                 return (
@@ -323,6 +347,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                         title="Double-cliquez pour rapprocher cette commande d un dossier."
                         onClick={() => geste('ChoisirCommandeWeb', web.rang)}
                         onDoubleClick={() => geste('RapprocherCommandeWeb', web.rang)}>
+                      <CelluleCase cochee={selWeb.estCochee(String(web.rang))} basculer={(plage) => selWeb.basculer(String(web.rang), plage)}
+                                   libelle={`Cocher la commande web ${web.numero}`} />
                       <CelluleChevron ouverte={ouverte} basculer={() => setWebOuverte(ouverte ? null : web.rang)} />
                       <CelluleIdentite nom={web.societe} objet={web.siren} titre={`${web.societe} · ${web.siren}`} />
                       <td className="rig-table__mono">{web.numero}</td>
@@ -346,12 +372,27 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   </Fragment>
                 )
               })}
-              {vue.commandesWeb.length === 0 && (
-                <tr><td colSpan={NbColonnesWeb} className="rig-table__vide">Aucune commande web en attente.</td></tr>
+              {commandesWeb.length === 0 && (
+                <tr><td colSpan={NbColonnesWeb} className="rig-table__vide">
+                  {vue.commandesWeb.length > 0 ? `Aucune des ${vue.commandesWeb.length} commandes ne contient « ${rapideWeb.trim()} ».`
+                                               : 'Aucune commande web en attente.'}
+                </td></tr>
               )}
             </tbody>
           </table>
         </div>
+        <BarreSelection nombre={webCochees.length} vider={selWeb.vider} actions={[
+          { libelle: 'Marquer traitées', fort: true, titre: 'Marque traitée chaque commande web cochée',
+            agir: () => {
+              for (const w of webCochees) { geste('ChoisirCommandeWeb', w.rang); geste('MarquerTraitee') }
+              selWeb.vider()
+            } },
+          ...actionsExportCopie({
+            fichier: 'commandes-web-requi.csv',
+            entetes: colonnesCommandesWeb.map(([libelle]) => libelle),
+            lignes: () => webCochees.map((w) => [w.origine, w.numero, w.recue, w.demandeur, w.famille, w.codeEdi, w.societe, w.siren, w.etat]),
+          }),
+        ]} />
       </section>}
 
 
@@ -450,7 +491,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
       <ListeModerne etiquette={TitreVolet[vue.volet] ?? 'Resultats'}>
         <EnteteListe titreMontre titre={TitreVolet[vue.volet] ?? 'Resultats'} synthese={vue.compteur}
                      filtre={vue.volet === 'resultats'
-                       ? { valeur: rapide, changer: setRapide, indication: 'Aller a une societe…' } : undefined} />
+                       ? { valeur: rapide, changer: setRapide, indication: 'Aller a une societe…' }
+                       : vue.volet === 'panier' ? { valeur: rapidePanier, changer: setRapidePanier, indication: 'Filtrer le panier…' } : undefined} />
         {vue.volet === 'resultats' && vue.aRecherche && (
           <>
             <ProvenanceEcran mode={vue.modeResultats} message={vue.messageResultats} quoi="Entreprises" />
@@ -473,11 +515,12 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
             <div className="rig-table-cadre">
               <table className="rig-table rig-lm-table">
                 <colgroup>
-                  <col style={{ width: '30px' }} /><col style={{ width: '34%' }} /><col /><col style={{ width: '9%' }} />
+                  <col style={{ width: '34px' }} /><col style={{ width: '30px' }} /><col style={{ width: '34%' }} /><col /><col style={{ width: '9%' }} />
                   <col style={{ width: '15%' }} /><col style={{ width: '12%' }} />
                 </colgroup>
                 <thead>
                   <tr>
+                    <EnteteCase etat={selSoc.etat} basculer={selSoc.basculerToutes} desactive={trouvees.length === 0} />
                     <th aria-label="Deplier"></th><th>Designation</th><th>Adresse</th>
                     <th>Type</th><th>Etat</th>
                     <th className="rig-lm-droite">Nb Inscriptions</th>
@@ -492,6 +535,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                         <tr className={classes || undefined}
                             title={soc.infobulle}
                             onDoubleClick={() => geste('AjouterAuPanier', soc.rang)}>
+                          <CelluleCase cochee={selSoc.estCochee(String(soc.rang))} basculer={(plage) => selSoc.basculer(String(soc.rang), plage)}
+                                       libelle={`Cocher la societe ${soc.designation}`} />
                           <CelluleChevron ouverte={ouverte} basculer={() => setSocieteOuverte(ouverte ? null : soc.rang)} />
                           <CelluleIdentite nom={soc.designation}
                                            objet={<GestionSiren gestion={soc.gestion} siren={soc.siren} />} />
@@ -541,24 +586,37 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               <span><b>{trouvees.length}</b>{' societe(s) affichee(s)'}</span>
               <span>Radiees <b>{radiees}</b></span>
             </PiedListe>
+            <BarreSelection nombre={socCochees.length} vider={selSoc.vider} actions={[
+              { libelle: 'Ajouter au panier', fort: true, titre: 'Ajoute chaque société cochée au panier, comme son double-clic',
+                agir: () => { for (const soc of socCochees) geste('AjouterAuPanier', soc.rang); selSoc.vider() } },
+              ...actionsExportCopie({
+                fichier: 'requisitions-resultats.csv',
+                entetes: ['Designation', 'Id', 'Siren', 'Gestion', 'Type Adresse', 'Adresse', 'Type', 'Etat', 'Nb Inscriptions'],
+                lignes: () => socCochees.map((soc) => [soc.designation, soc.id, soc.siren, soc.gestion, soc.typeAdresse, soc.adresse, soc.type,
+                                                       soc.radie ? 'Radiee' : soc.nonInscrit ? 'Non inscrite' : 'Inscrite', String(soc.nbInscriptions)]),
+              }),
+            ]} />
           </>
         ) : vue.volet === 'panier' ? (
           <>
             <div className="rig-table-cadre">
               <table className="rig-table rig-lm-table">
                 <colgroup>
-                  <col style={{ width: '44px' }} /><col style={{ width: '32%' }} /><col style={{ width: '26%' }} /><col />
+                  <col style={{ width: '34px' }} /><col style={{ width: '44px' }} /><col style={{ width: '32%' }} /><col style={{ width: '26%' }} /><col />
                 </colgroup>
                 <thead>
                   <tr>
+                    <EnteteCase etat={selPanier.etat} basculer={selPanier.basculerToutes} desactive={panier.length === 0} />
                     <th>N</th><th>Designation</th><th>Adresse</th><th>Articles commandes</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {vue.panier.map((cmd) => (
+                  {panier.map((cmd) => (
                     <tr key={cmd.rang} className={cmd.enCours ? 'rig-table__ligne--alerte' : ''}
                         onClick={() => geste('Selectionner', cmd.rang)}
                         onDoubleClick={() => geste('Supprimer', cmd.rang)}>
+                      <CelluleCase cochee={selPanier.estCochee(String(cmd.rang))} basculer={(plage) => selPanier.basculer(String(cmd.rang), plage)}
+                                   libelle={`Cocher la commande ${cmd.numCommande}`} />
                       <td className="rig-table__mono">{cmd.numCommande}</td>
                       <CelluleIdentite nom={cmd.designation} objet={<GestionSiren gestion={cmd.gestion} siren={cmd.siren} />} />
                       <td title={cmd.adresse}>{cmd.adresse}</td>
@@ -566,8 +624,13 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                     </tr>
                   ))}
                   {vue.panier.length === 0 && (
-                    <tr><td colSpan={4} className="rig-table__vide">
+                    <tr><td colSpan={NbColonnesPanier} className="rig-table__vide">
                       Le panier est vide : double-cliquez une ligne des resultats pour l y ajouter.
+                    </td></tr>
+                  )}
+                  {vue.panier.length > 0 && panier.length === 0 && (
+                    <tr><td colSpan={NbColonnesPanier} className="rig-table__vide">
+                      {`Aucune des ${vue.panier.length} commandes du panier ne contient « ${rapidePanier.trim()} ».`}
                     </td></tr>
                   )}
                 </tbody>
@@ -580,6 +643,16 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
             <PiedListe aide="Clic : ses articles ; double-clic : la retirer du panier.">
               <span><b>{vue.panier.length}</b>{' commande(s) au panier'}</span>
             </PiedListe>
+            <BarreSelection nombre={panierCoche.length} vider={selPanier.vider} actions={[
+              { libelle: 'Retirer du panier', fort: true, titre: 'Retire chaque commande cochée du panier, comme son double-clic',
+                // Le pont renumerote le panier a chaque retrait : du dernier au premier, les rangs suivants restent justes.
+                agir: () => { for (const cmd of [...panierCoche].reverse()) geste('Supprimer', cmd.rang); selPanier.vider() } },
+              ...actionsExportCopie({
+                fichier: 'requisitions-panier.csv',
+                entetes: ['N', 'Designation', 'Siren', 'Gestion', 'Adresse', 'Articles commandes'],
+                lignes: () => panierCoche.map((cmd) => [String(cmd.numCommande), cmd.designation, cmd.siren, cmd.gestion, cmd.adresse, cmd.resume]),
+              }),
+            ]} />
           </>
         ) : a === null ? (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
@@ -694,11 +767,20 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </div>
               <div className="rig-eg-groupe">
                 <div className="rig-kicker">Inscriptions</div>
+                {/* Le filtre ne resserre que les cases montrees : « Tout cocher » et chaque case gardent leur geste. */}
+                <div className="rig-choix-multiples">
+                  <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label="Filtrer les inscriptions"
+                         spellCheck={false} autoComplete="off" value={filtreInscriptions} onChange={(e) => setFiltreInscriptions(e.target.value)}
+                         onKeyDown={(e) => {
+                           if (e.key === 'Escape' && filtreInscriptions !== '') { e.preventDefault(); e.stopPropagation(); setFiltreInscriptions('') }
+                         }} />
+                </div>
                 <div className="rig-inscriptions">
                   <button className={bascule(a.toutCoche)} onClick={() => geste('ToutCocher')}>
                     <span className="rig-bascule__temoin"></span><span>Tout cocher</span>
                   </button>
-                  {a.cases.map((cas) => (
+                  {a.cases.filter((cas) => filtreInscriptions.trim() === ''
+                    || normaliser(`${cas.libelle} ${cas.titre}`).includes(normaliser(filtreInscriptions.trim()))).map((cas) => (
                     <button key={cas.libelle} className={bascule(cas.cochee)} title={cas.titre}
                             onClick={() => geste('BasculerInscription', cas.libelle)}>
                       <span className="rig-bascule__temoin"></span><span>{cas.libelle}</span>

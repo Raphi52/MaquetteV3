@@ -38,7 +38,10 @@
 // check: branchement neuf (lot 14), pas un correctif -- plusieurs remplacements cibles, prouves par EcranActeurs.test.tsx (vitest).
 
 import { useEffect, useRef, useState } from 'react'
-import { CelluleIdentite, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat, type Facette, type Teinte } from '../composants/ListeModerne'
+import {
+  BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat,
+  actionsExportCopie, useSelectionListe, type Facette, type Teinte,
+} from '../composants/ListeModerne'
 import { appeler } from '../pont'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -154,6 +157,10 @@ function Acteurs() {
   })
 
   // La fiche d'un acteur sorti de la liste se ferme, sauf pendant qu'on y saisit.
+  // Les cases de selection : sur la liste AFFICHEE (la recherche et les facettes resserrent la selection).
+  const selection = useSelectionListe(trouves.map(cleDe))
+  const cochees = trouves.filter((x) => selection.estCochee(cleDe(x)))
+
   const rang = trouves.findIndex((x) => cleDe(x) === cleChoisie)
   const a = trouves[rang] ?? null
   const corps = useRef<HTMLDivElement>(null)
@@ -232,13 +239,15 @@ function Acteurs() {
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Acteurs" />
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table" aria-label="Acteurs">
-            <colgroup><col style={{ width: '46%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /></colgroup>
-            <thead><tr><th>Acteur</th><th>Type</th><th>Chambre</th><th>Statut</th></tr></thead>
+            <colgroup><col style={{ width: 34 }} /><col style={{ width: '46%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /></colgroup>
+            <thead><tr><EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouves.length === 0} /><th>Acteur</th><th>Type</th><th>Chambre</th><th>Statut</th></tr></thead>
             <tbody>
               {trouves.map((x) => (
                 <tr key={cleDe(x)} tabIndex={0} aria-current={x === a ? 'true' : undefined} className={x === a ? 'rig-table__ligne--choisie' : undefined}
                     onClick={() => (x === a ? setCleChoisie(null) : montrer(x))}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); montrer(x) } }}>
+                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); montrer(x) } }}>
+                  <CelluleCase cochee={selection.estCochee(cleDe(x))} basculer={(plage) => selection.basculer(cleDe(x), plage)}
+                               libelle={`Cocher l'acteur ${qui(x)} (${x.abrege})`} />
                   <CelluleIdentite nom={qui(x)} objet={[x.abrege, x.qualif].filter((t) => t !== '').join(' · ')} titre={`${qui(x)} (${x.abrege})`} />
                   <td><Pastille teinte={TeinteType[x.type] ?? 'gris'}>{x.type}</Pastille></td>
                   <td>{[x.chambre, x.section].filter((t) => t !== '').join(' · ') || '—'}</td>
@@ -246,7 +255,7 @@ function Acteurs() {
                 </tr>
               ))}
               {vue !== null && trouves.length === 0 && (
-                <tr><td colSpan={4} className="rig-table__vide">{Acteurs.length === 0 ? 'Aucun acteur.' : 'Aucun acteur ne correspond à cette recherche.'}</td></tr>
+                <tr><td colSpan={5} className="rig-table__vide">{Acteurs.length === 0 ? 'Aucun acteur.' : 'Aucun acteur ne correspond à cette recherche.'}</td></tr>
               )}
             </tbody>
           </table>
@@ -305,6 +314,12 @@ function Acteurs() {
           </FicheLaterale>
         )}
         <PiedListe aide="Choisissez un acteur pour voir sa fiche." />
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
+          fichier: 'acteurs-selection.csv',
+          entetes: ['Abrege', 'Nom', 'Prenom', 'Type', 'Qualite', 'Chambre', 'Section', 'Statut', 'Telephone', 'E-mail'],
+          lignes: () => cochees.map((x) => [x.abrege, x.nom, x.prenom, x.type, x.qualif, x.chambre, x.section,
+                                            x.statut || (x.actif ? 'Actif' : 'Inactif'), x.tel, x.mail]),
+        })} />
       </ListeModerne>
     </div>
   )

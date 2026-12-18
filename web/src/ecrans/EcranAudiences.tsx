@@ -33,7 +33,8 @@ import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateCourte } from '../criteres'
 import {
-  CelluleChevron, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat, normaliser, type Teinte,
+  BarreChoixMultiples, BarreSelection, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe,
+  PointEtat, actionsExportCopie, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 
 export interface AudienceLigne {
@@ -86,8 +87,8 @@ const TeinteType: Record<string, Teinte> = {
   'Audience de conciliation': 'vert', 'Audience du juge-commissaire': 'violet',
 }
 
-/** Les colonnes du tableau a une ligne : chevron, Date, Heure, Type, Chambre, Publique, Affaires. */
-const NbColonnes = 7
+/** Les colonnes du tableau a une ligne : case, chevron, Date, Heure, Type, Chambre, Publique, Affaires. */
+const NbColonnes = 8
 
 export function EcranAudiences() {
   // null tant que le pont n'a pas repondu : aucune ligne ni liste, jamais la demonstration a la place de la base.
@@ -110,6 +111,8 @@ export function EcranAudiences() {
   const [nonWeb, setNonWeb] = useState(false)
   const mailActif = true
   const [admis, setAdmis] = useState<ReadonlySet<string>>(new Set())
+  // Le filtre des « Types de classement admis » : il ne resserre que les choix montres ; « Tout » / « Aucun » porte sur eux.
+  const [filtreClassements, setFiltreClassements] = useState('')
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 
@@ -143,6 +146,16 @@ export function EcranAudiences() {
     setHeureTexte(texte)
     const h = heureLisible(texte)
     if (h !== null) setHeure(h)
+  }
+
+  const classementsMontres = Classements.filter((c) => filtreClassements.trim() === ''
+    || normaliser(c.libelle).includes(normaliser(filtreClassements.trim())))
+  function basculerAdmisMontres(cocher: boolean) {
+    setAdmis((avant) => {
+      const s = new Set(avant)
+      for (const c of classementsMontres) { if (cocher) s.add(c.valeur); else s.delete(c.valeur) }
+      return s
+    })
   }
 
   function basculerAdmis(c: string) {
@@ -182,6 +195,11 @@ export function EcranAudiences() {
   const cherche = filtreRapide.trim()
   const affichees = cherche === '' ? programmees
     : programmees.filter((a) => normaliser([dateCourte(a.date), a.heure, a.type, a.chambre, a.section].join(' ')).includes(normaliser(cherche)))
+
+  // Les audiences cochees parmi les affichees (cle : leur place dans la liste lue, et ce qui les nomme).
+  const cleDe = (a: AudienceLigne) => `${programmees.indexOf(a)}|${a.date}|${a.heure}|${a.chambre}`
+  const selection = useSelectionListe(affichees.map(cleDe))
+  const cochees = affichees.filter((a) => selection.estCochee(cleDe(a)))
 
   // Les chiffres de la tete et du pied : sur la liste AFFICHEE.
   const publiques = affichees.filter((a) => a.publique).length
@@ -238,7 +256,10 @@ export function EcranAudiences() {
           </div>
           <div className="rig-eg-groupe">
             <div className="rig-kicker">Types de classement admis</div>
-            {Classements.map((c) => (
+            <BarreChoixMultiples etiquette="types de classement admis" total={Classements.length} visibles={classementsMontres.length}
+                                 actifs={classementsMontres.filter((c) => admis.has(c.valeur)).length} basculerTout={basculerAdmisMontres}
+                                 filtre={filtreClassements} changerFiltre={setFiltreClassements} />
+            {classementsMontres.map((c) => (
               <button key={c.valeur} className={`rig-bascule${admis.has(c.valeur) ? ' rig-bascule--actif' : ''}`}
                       onClick={() => basculerAdmis(c.valeur)}>
                 <span className="rig-bascule__temoin"></span>
@@ -268,11 +289,12 @@ export function EcranAudiences() {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col style={{ width: '15%' }} /><col style={{ width: '13%' }} /><col />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col style={{ width: '15%' }} /><col style={{ width: '13%' }} /><col />
               <col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '11%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Date d'audience</th>
                 <th>Heure de debut</th>
@@ -288,6 +310,8 @@ export function EcranAudiences() {
                 return (
                   <Fragment key={i}>
                   <tr className={estOuverte ? 'rig-lm-ouverte' : undefined}>
+                    <CelluleCase cochee={selection.estCochee(cleDe(a))} basculer={(plage) => selection.basculer(cleDe(a), plage)}
+                                 libelle={`Cocher l'audience du ${dateCourte(a.date)} ${a.heure}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : a)} />
                     <td className="rig-table__mono">{dateCourte(a.date)}</td>
                     <td className="rig-table__mono">{a.heure}</td>
@@ -320,6 +344,12 @@ export function EcranAudiences() {
           <span>Publiques <b>{publiques}</b></span>
           <span>Affaires <b>{affaires}</b></span>
         </PiedListe>
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
+          fichier: 'audiences-selection.csv',
+          entetes: ["Date d'audience", 'Heure de debut', "Type d'audience", 'Chambre', 'Section', 'Publique', 'Publiee sur le web', 'Affaires'],
+          lignes: () => cochees.map((a) => [dateCourte(a.date), a.heure, a.type, a.chambre, a.section, a.publique ? 'oui' : 'non',
+                                            a.web ? 'oui' : '', String(a.nbAffaires)]),
+        })} />
       </ListeModerne>
     </div>
   )

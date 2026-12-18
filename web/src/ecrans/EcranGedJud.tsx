@@ -43,8 +43,8 @@ import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../crit
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import {
-  CartesChiffrees, CelluleChevron, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe,
-  PointEtat, VuesListe, teinteStatut, type ActionLigne, type Teinte,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille,
+  PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe, type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 
@@ -172,8 +172,11 @@ const TeinteEtat: Record<string, Teinte> = {
 }
 const TeinteNature: Record<string, Teinte> = { Jugement: 'bleu', Ordonnance: 'violet', Copie: 'gris' }
 
-/** Les colonnes du tableau a une ligne : chevron, Decision, Instance, Nature, Date Decision, Docs lies, Etat, menu. */
-const NbColonnes = 8
+/** Les colonnes du tableau a une ligne : case, chevron, Decision, Instance, Nature, Date Decision, Docs lies, Etat, menu. */
+const NbColonnes = 9
+
+/** La cle d'un document : son identifiant en base (plusieurs documents d'une meme entite se distinguent), sinon son instance. */
+const cleDoc = (doc: DocGed) => doc.id ?? doc.instance
 
 export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGedJud) {
   // Les documents du pont ; sans reponse (pas de pont) ou sans serveur, la demonstration reste.
@@ -244,6 +247,9 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   const criteres: CriteresGed = { recherche, critNature, critEtat, sansDecision }
   const criteresBase: CriteresBase = { receptionDebut, receptionFin, commentaire: critCommentaire, afficherTout }
   const trouves = filtrer(docs, criteres, criteresBase)
+  // Les documents coches parmi les affiches : la barre les copie ou les exporte.
+  const selectionLot = useSelectionListe(trouves.map(cleDoc))
+  const coches = trouves.filter((doc) => selectionLot.estCochee(cleDoc(doc)))
 
   const vueActive = vues.find((v) => v.criteres.critEtat === critEtat && v.criteres.sansDecision === sansDecision)?.cle ?? null
 
@@ -381,11 +387,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} />
               <col style={{ width: '13%' }} /><col style={{ width: '10%' }} /><col style={{ width: '13%' }} /><col style={{ width: 34 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selectionLot.etat} basculer={selectionLot.basculerToutes} desactive={trouves.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Decision judiciaire</th>
                 <th>Instance</th>
@@ -398,8 +405,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             </thead>
             <tbody>
               {trouves.map((doc) => {
-                // Un document de la base a son identifiant : plusieurs documents d'une meme entite se distinguent.
-                const cle = doc.id ?? doc.instance
+                const cle = cleDoc(doc)
                 const estOuverte = ouverte === cle
                 const actions: ActionLigne[] = [
                   { libelle: 'Afficher le document', fort: true, agir: () => ouvrirDossier(doc.dossier) },
@@ -411,6 +417,8 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                 return (
                   <Fragment key={cle}>
                   <tr className={estOuverte ? 'rig-lm-ouverte' : undefined} onClick={() => setSelection(doc)}>
+                    <CelluleCase cochee={selectionLot.estCochee(cle)} basculer={(plage) => selectionLot.basculer(cle, plage)}
+                                 libelle={`Cocher le document ${doc.decision} · ${doc.instance}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                     <td title={doc.decision}>{doc.decision}</td>
                     <td className="rig-table__mono">{doc.instance}</td>
@@ -510,6 +518,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
           <span>Docs lies <b>{lies}</b></span>
           <span>Non lies a une decision <b>{nonLies}</b></span>
         </PiedListe>
+        <BarreSelection nombre={coches.length} vider={selectionLot.vider} actions={actionsExportCopie({
+          fichier: 'documents-ged-selection.csv',
+          entetes: ['Decision judiciaire', 'Numero minute', 'Instance', 'Nature du document', 'Date Decision', 'Date prevue', 'Docs lies', 'Etat', 'Dossier'],
+          lignes: () => coches.map((doc) => [doc.decision, doc.minute, doc.instance, doc.nature, doc.dateDecision ? dateCourte(doc.dateDecision) : '',
+                                             doc.datePrevue ? dateCourte(doc.datePrevue) : '', String(doc.nbLies), doc.etat, doc.dossier]),
+        })} />
       </ListeModerne>
     </div>
   )

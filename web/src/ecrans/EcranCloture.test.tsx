@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 // Milliers : montant() (ListeModerne.tsx) les separe par l'espace insecable U+00A0, ecrite \u00a0 ici.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { EcranCloture } from './EcranCloture'
@@ -7,6 +7,24 @@ import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont(); oublierVuesDeSession() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 // fix-ok: pas un correctif -- lot 22 du plan-f4fb097f (28/11/2026) : écart mesuré, une seule audience pour toutes les PC (en-tête « NON
 // REPRIS » d'EcritureCloture.EnrolerAsync) ; la grille par liquidateur change l'appel au pont : test existant adapté, test des deux lignes ajouté.
 
@@ -23,9 +41,9 @@ async function ouvrir(ouvrirDossier = vi.fn()) {
   return { pont, ouvrirDossier, ...r }
 }
 const lignes = (c: HTMLElement) =>
-  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
+  [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')].map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
 const alertes = (c: HTMLElement) => c.querySelectorAll('tbody tr.rig-table__ligne--alerte')
-const entetes = (c: HTMLElement) => [...c.querySelectorAll('thead th')].map((th) => th.textContent)
+const entetes = (c: HTMLElement) => [...c.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((th) => th.textContent)
 // La synthese de la tete de liste : le compte, les affaires a facturer, le total des forfaits.
 const resultat = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent!.trim()
 // Le N PC de chaque affaire affichee (« Selection PC ») : le debut de l'objet de sa cellule.
@@ -84,7 +102,31 @@ describe('EcranCloture', () => {
     // Une pastille trop longue est coupee sans « … » (decision du plan, lot 3) : l'acte entier est au survol de sa cellule.
     expect(container.querySelector('tbody .rig-lm-pastille')!.closest('td')!.getAttribute('title')).toBe('Assignation')
     fireEvent.change(screen.getByLabelText('Aller a une affaire…'), { target: { value: 'zzz' } })
-    expect(container.querySelector('.rig-table__vide')!.getAttribute('colspan')).toBe('6')
+    expect(container.querySelector('.rig-table__vide')!.getAttribute('colspan')).toBe('7')
+  })
+
+  it('« Tout cocher » coche les affaires affichées ; la barre copie et exporte les cochées ; un filtre resserre la sélection', async () => {
+    const { container, ouvrirDossier } = await ouvrir()
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('5sélectionnées')
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('true')
+    // Cocher une case n'ouvre pas le dossier.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'affaire PC-2024-0118' }))
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    // Filtrée, la liste ne garde cochées que ses lignes affichées.
+    fireEvent.change(screen.getByLabelText('Chambre'), { target: { value: '1re' } })
+    await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    // Un autre onglet ne garde aucune case.
+    fireEvent.click(screen.getByRole('button', { name: 'Enrolement / requete' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(0)
   })
 
   it('les cartes chiffrent les forfaits et POSENT les criteres existants (classement, a facturer, limite depassee)', async () => {
@@ -306,8 +348,12 @@ describe('EcranCloture : le courrier aux debiteurs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'À imprimer en convocation' }))
     const bouton = await screen.findByRole('button', { name: 'Imprimer les convocations (0)' })
     expect((bouton as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Imprimer la convocation — 2026J35001 · P3500101' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Imprimer les convocations (1)' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tout cocher' }))
+    // « Tout cocher » et la barre de sélection : le bouton du panneau et celui de la barre impriment les mêmes cochées.
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('Imprimer les convocations')
+    expect(screen.getByRole('button', { name: 'Copier' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Imprimer la convocation — 2026J35001 · P3500101' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(await screen.findByRole('button', { name: 'Imprimer les convocations' }))
     expect((await screen.findByRole('status')).textContent).toContain('Convocations à imprimer : 1 instance(s) sur requête')
     expect(pont.appels).toHaveBeenCalledWith('EcranCloture.ConvoquerRequetes', [3500201])
     await vi.waitFor(() => expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranCloture.ConvocationsAImprimer').length).toBe(2))

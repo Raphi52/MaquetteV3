@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranRequisitions, type ArticlesRequi, type LigneCommandeWebRequi, type VueRequisitions } from './EcranRequisitions'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -6,6 +6,24 @@ import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 // fix-ok: tests suivis sur la liste moderne (lot 6 des listes) : tete, vues, chevron, pastilles, filtre Ctrl K, pied -- pas un correctif.
 
 // Les regles (filtre, tri, panier, quantites d'inscription) sont dans
@@ -61,7 +79,8 @@ describe('EcranRequisitions', () => {
     expect(container.querySelector('.rig-resultats-proc .rig-lm-synthese')!.textContent).toBe('recherche non lancee')
     // Neuf colonnes d'avant : origine, demandeur, EDI et SIREN sont dans la ligne depliee (et dans « Trier »).
     const entetes = [...container.querySelectorAll('.rig-cmdweb thead th')].map((th) => th.textContent?.trim())
-    expect(entetes).toEqual(['', 'Societe visee', 'N commande', 'Recue le', 'Famille', 'Etat'])
+    // La case « Tout cocher », puis le chevron.
+    expect(entetes).toEqual(['', '', 'Societe visee', 'N commande', 'Recue le', 'Famille', 'Etat'])
     const tri = within(container.querySelector('.rig-cmdweb') as HTMLElement).getByLabelText('Trier') as HTMLSelectElement
     expect([...tri.options].map((o) => o.textContent))
       .toEqual(['Ordre d\'arrivee', 'Origine', 'N commande', 'Recue le', 'Demandeur', 'Famille', 'EDI', 'Societe visee', 'Siren', 'Etat'])
@@ -93,7 +112,7 @@ describe('EcranRequisitions', () => {
 
     // L'en-tete de colonne (« Recue le » est aussi une option de « Trier »).
     fireEvent.click(within(container.querySelector('.rig-cmdweb thead') as HTMLElement).getByText('Recue le'))
-    await waitFor(() => expect(container.querySelector('.rig-cmdweb tbody tr td:nth-child(3)')!.textContent).toBe('IG-1'))
+    await waitFor(() => expect(container.querySelector('.rig-cmdweb tbody tr td:nth-child(4)')!.textContent).toBe('IG-1'))
     expect(gestes).toEqual([['BasculerTri', 'Recue']])
   })
 
@@ -316,6 +335,102 @@ describe('EcranRequisitions', () => {
 // Ouvert depuis la page d'une affaire : des que la session repond, son
 // entreprise est cherchee par son SIREN -- les gestes de l'agent, une seule fois
 // (plan « Vue du dossier », lot 2).
+describe('EcranRequisitions : filtres et sélection multiple', () => {
+  const societe = (rang: number, designation: string) => ({
+    rang, radie: false, infobulle: designation, id: String(rang + 1), siren: `41${rang} 000 000`, gestion: `2001B0004${rang}`, designation,
+    typeAdresse: 'Siege', adresse: '1 rue du Port', type: 'PM', nonInscrit: false, nbInscriptions: rang,
+  })
+  const commande = (rang: number, designation: string) => ({
+    rang, enCours: false, numCommande: rang + 1, siren: '412 345 678', gestion: '', designation, adresse: '1 rue du Port', resume: 'KBIS x1',
+  })
+
+  it('commandes web : le filtre rapide resserre la liste et la sélection ; « Marquer traitées » choisit puis marque chaque cochée', async () => {
+    const { gestes } = session()
+    const { container } = render(<EcranRequisitions />)
+    await screen.findByText('IG-1')
+    const zone = within(container.querySelector('.rig-cmdweb') as HTMLElement)
+    fireEvent.click(zone.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(zone.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
+    // Cocher ne choisit pas la commande.
+    expect(gestes).toEqual([])
+    fireEvent.change(zone.getByLabelText('Filtrer les commandes web…'), { target: { value: 'IG-1' } })
+    expect(container.querySelectorAll('.rig-cmdweb tbody tr')).toHaveLength(1)
+    await waitFor(() => expect(zone.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    const { copier } = espionnerCopieExport()
+    fireEvent.click(zone.getByRole('button', { name: 'Copier' }))
+    await waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe('Infogreffe\tIG-1\t10/11/2026 09:00\tETUDE MARTIN\tEndettement\tET-CREQ\tTRANSNORD SA\t412 345 678\tA traiter')
+    fireEvent.click(zone.getByRole('button', { name: 'Marquer traitées' }))
+    await waitFor(() => expect(gestes).toEqual([['ChoisirCommandeWeb', 1], ['MarquerTraitee', null]]))
+    expect(zone.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+  })
+
+  it('résultats : « Tout cocher » puis « Ajouter au panier » en lot, par rang ; Exporter télécharge', async () => {
+    const vue = { ...vueDeBase(), aRecherche: true, compteur: '2 ligne(s)', trouvees: [societe(0, 'ALPHA SA'), societe(1, 'BETA SARL')] }
+    const notes: Array<[string, unknown]> = []
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => vue,
+      'EcranRequisitions.Agir': (_s, geste, valeur) => { notes.push([geste as string, valeur]); return vue },
+      'EcranRequisitions.Fermer': () => undefined,
+    })
+    const { container } = render(<EcranRequisitions />)
+    await screen.findByText('BETA SARL')
+    const resultats = within(container.querySelector('.rig-resultats-proc') as HTMLElement)
+    fireEvent.click(resultats.getByRole('checkbox', { name: 'Tout cocher' }))
+    const { telecharger } = espionnerCopieExport()
+    fireEvent.click(resultats.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    fireEvent.click(resultats.getByRole('button', { name: 'Ajouter au panier' }))
+    await waitFor(() => expect(notes).toEqual([['AjouterAuPanier', 0], ['AjouterAuPanier', 1]]))
+  })
+
+  it('panier : filtre rapide, sélection resserrée, « Retirer du panier » du dernier au premier (le pont renumérote)', async () => {
+    const vue = { ...vueDeBase(), volet: 'panier', nbPanier: 3, compteur: '3 commande(s)',
+                  panier: [commande(0, 'ALPHA SA'), commande(1, 'BETA SARL'), commande(2, 'ALPINE SAS')] }
+    const notes: Array<[string, unknown]> = []
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => vue,
+      'EcranRequisitions.Agir': (_s, geste, valeur) => { notes.push([geste as string, valeur]); return vue },
+      'EcranRequisitions.Fermer': () => undefined,
+    })
+    const { container } = render(<EcranRequisitions />)
+    await screen.findByText('BETA SARL')
+    fireEvent.change(screen.getByLabelText('Filtrer le panier…'), { target: { value: 'alp' } })
+    expect([...container.querySelectorAll('.rig-resultats-proc tbody .rig-lm-identite__nom')].map((n) => n.textContent)).toEqual(['ALPHA SA', 'ALPINE SAS'])
+    const volet = within(container.querySelector('.rig-resultats-proc') as HTMLElement)
+    fireEvent.click(volet.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(volet.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
+    // Cocher ne choisit pas la commande (son clic l'ouvrirait dans les articles).
+    expect(notes).toEqual([])
+    fireEvent.click(volet.getByRole('button', { name: 'Retirer du panier' }))
+    await waitFor(() => expect(notes).toEqual([['Supprimer', 2], ['Supprimer', 0]]))
+  })
+
+  it('articles : le filtre des inscriptions ne resserre que les cases montrées, sans geste', async () => {
+    const articles = {
+      numCommande: 1, designation: 'TRANSNORD SA', kBisPossible: true, nbKBis: 0, nbHistorique: 0, nbDAS: 0,
+      cnfPossible: true, nbCertifNonFaillite: 0, dateCnf: '', nbCertifNonRcs: 0, dateCnRcs: '', nbCertifNonRsac: 0, dateCnRsac: '',
+      nbCertifNonOppo: 0, dateCnOppo: '', nbDjCopie: 0, nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '',
+      nomRequi: '', dateTravail: '2026-11-18', travailFrais: true, ageTravailJours: 0, joursFraicheur: 30, toutCoche: false, nbInscr: 0,
+      cases: ['NJ', 'Privilege', 'Nantissement', 'Credit-bail'].map((libelle) => ({ libelle, titre: libelle, cochee: false, qte: 0 })),
+    }
+    const notes: Array<[string, unknown]> = []
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), volet: 'articles', compteur: 'commande 1', articles }),
+      'EcranRequisitions.Agir': (_s, geste, valeur) => { notes.push([geste as string, valeur]); return { ...vueDeBase(), volet: 'articles', articles } },
+      'EcranRequisitions.Fermer': () => undefined,
+    })
+    const { container } = render(<EcranRequisitions />)
+    await screen.findByText('Commande 1 - TRANSNORD SA')
+    fireEvent.change(screen.getByLabelText('Filtrer les inscriptions'), { target: { value: 'nant' } })
+    const cases = () => [...container.querySelectorAll('.rig-inscriptions button')].map((b) => b.textContent)
+    expect(cases()).toEqual(['Tout cocher', 'Nantissement'])
+    fireEvent.keyDown(screen.getByLabelText('Filtrer les inscriptions'), { key: 'Escape' })
+    expect(cases()).toEqual(['Tout cocher', 'NJ', 'Privilege', 'Nantissement', 'Credit-bail'])
+    expect(notes).toEqual([])
+  })
+})
+
 describe('EcranRequisitions ouvert depuis une affaire', () => {
   it('pose son SIREN et lance la recherche, une fois', async () => {
     const { gestes } = session()

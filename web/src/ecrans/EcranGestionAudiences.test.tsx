@@ -1,9 +1,27 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranGestionAudiences } from './EcranGestionAudiences'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 // La demonstration du pont (Pont/EcranGestionAudiences.cs, Exemple), telle que le pont la serialise : sans mode (cabinet: null).
 const l = (jour: string, date: string, heure: string, type: string, codeCabinet: string, typeCabinet: string, juge: string, section: string,
@@ -51,9 +69,9 @@ describe('EcranGestionAudiences', () => {
   it('affiche les cinq audiences en mode cabinets ; les treize colonnes v2, Greffier compris, entre la ligne et sa ligne depliee', async () => {
     const { container } = await ouvrir()
     expect(synthese(container)).toBe('5 sur 100 maximum · 4 publiques · 1 supprimee')
-    expect(entetes(container)).toEqual(['', 'Jour', 'Date', 'Heure', 'Type', 'Juge', 'Type de classement'])
+    expect(entetes(container)).toEqual(['', '', 'Jour', 'Date', 'Heure', 'Type', 'Juge', 'Type de classement'])
     const premiere = rangees(container)[0]!
-    expect([...premiere.querySelectorAll('td')].slice(1, 4).map((td) => td.textContent)).toEqual(['Lundi', '14/09/2026', '09h00'])
+    expect([...premiere.querySelectorAll('td:not(.rig-lm-cellule-case)')].slice(1, 4).map((td) => td.textContent)).toEqual(['Lundi', '14/09/2026', '09h00'])
     expect(premiere.querySelector('.rig-lm-pastille')!.textContent).toBe('Audience de procedure')
     // Le juge est une personne : avatar et nom.
     expect(premiere.querySelector('.rig-lm-identite__nom')!.textContent).toBe('Mme LEROY')
@@ -62,7 +80,7 @@ describe('EcranGestionAudiences', () => {
     expect(deplier(premiere)).toEqual([
       ['Code de cabinet', 'CAB-01'], ['Greffier', 'M. PETIT'], ['Public', 'Oui'], ['Auteur suppression', '—'],
       ['Date suppression', '—'], ['Envoi suppression Infogreffe', '—'], ['Web (non dispo.)', 'non dispo.']])
-    expect(premiere.nextElementSibling!.querySelector('td')!.getAttribute('colspan')).toBe('7')
+    expect(premiere.nextElementSibling!.querySelector('td')!.getAttribute('colspan')).toBe('8')
     // L'audience supprimee : sans cabinet ni greffier, sa suppression dite.
     expect(deplier(rangees(container)[3]!)).toEqual([
       ['Code de cabinet', '—'], ['Greffier', '—'], ['Public', 'Oui'], ['Auteur suppression', 'rvilain'],
@@ -72,10 +90,10 @@ describe('EcranGestionAudiences', () => {
   it('hors mode cabinets, la colonne unique devient Section et Greffier disparait', async () => {
     const { container } = await ouvrir()
     fireEvent.click(screen.getByRole('button', { name: 'Recherche par cabinets' }))
-    expect(entetes(container)[5]).toBe('Section')
+    expect(entetes(container)[6]).toBe('Section')
     expect(entetes(container)).not.toContain('Juge')
     const premiere = rangees(container)[0]!
-    expect(premiere.querySelectorAll('td')[5]!.textContent).toBe('1re section')
+    expect(premiere.querySelectorAll('td:not(.rig-lm-cellule-case)')[5]!.textContent).toBe('1re section')
     const champs = deplier(premiere).map(([libelle]) => libelle)
     expect(champs).toHaveLength(6)
     expect(champs).not.toContain('Greffier')
@@ -115,6 +133,23 @@ describe('EcranGestionAudiences', () => {
     expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimee')
   })
 
+  it('« Tout cocher », un filtre resserre la sélection, Copier et Exporter portent les cochées', async () => {
+    const { container } = await ouvrir()
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('5sélectionnées')
+    fireEvent.change(screen.getByLabelText('Aller a une audience…'), { target: { value: 'faure' } })
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée')
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe('Mardi\t15/09/2026\t14h00\tCabinet du juge\tM. DUVAL\tRenvoi\tnon\t')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'audience du 15/09/2026 14h00' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(0)
+  })
+
   it('les vues preregent le type d\'audience ; « Aller a une audience… » (Ctrl K) filtre la liste affichee', async () => {
     const { container } = await ouvrir()
     const groupe = screen.getByRole('group', { name: 'Vues' })
@@ -132,12 +167,12 @@ describe('EcranGestionAudiences', () => {
     expect(touche.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: 'faure' } })
-    expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Mardi'])
+    expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Mardi'])
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['1 audience affichee', 'Publiques 0', 'Supprimees 0'])
     // Sans casse ni accents, comme la Recherche d'affaires : « procédure » trouve les deux « Audience de procedure ».
     fireEvent.change(champ, { target: { value: 'procédure' } })
-    expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Lundi', 'Vendredi'])
+    expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Lundi', 'Vendredi'])
   })
 
   it('branche a la base : aucune mention d\'exemple ; la bascule choisit le mode de RIG v2 (cabinets ou audiences supprimes)', async () => {
@@ -149,9 +184,9 @@ describe('EcranGestionAudiences', () => {
       ],
     })
     expect(screen.queryByRole('note')).toBeNull()
-    expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Mardi'])
+    expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Mardi'])
     fireEvent.click(screen.getByRole('button', { name: 'Recherche par cabinets' }))
-    expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Jeudi'])
+    expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Jeudi'])
   })
 
   // En base, la recherche de RIG v2 est faite par le serveur (lot 9 du parcours complet) : « Rechercher » envoie les CODES (chambre,
@@ -183,7 +218,7 @@ describe('EcranGestionAudiences', () => {
     fireEvent.change(screen.getByLabelText('Chambre'), { target: { value: 'K' } })
     fireEvent.change(screen.getByLabelText('Type de classement'), { target: { value: 'R1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
-    await vi.waitFor(() => expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Mardi']))
+    await vi.waitFor(() => expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Mardi']))
     expect(rechercher).toHaveBeenLastCalledWith({ cabinets: false, audienceDu: '2026-03-01', audienceAu: '2026-03-31', suppressionDu: null,
       suppressionAu: null, type: null, chambre: 'K', section: null, juge: null, codeCabinet: null, typeClassement: 'R1', max: 100 })
   })

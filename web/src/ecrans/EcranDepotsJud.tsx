@@ -42,8 +42,8 @@ import { appeler } from '../pont'
 import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
 import {
-  CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe, PointEtat,
-  teinteStatut, type ActionLigne, type Teinte,
+  BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille,
+  PiedListe, PointEtat, actionsExportCopie, teinteStatut, useSelectionListe, type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -88,8 +88,8 @@ interface VueDepotsJud {
 /** Le point d'etat suit le statut de l'instance (teinteStatut du socle) ; la pastille, la nature de la procedure. */
 const TeinteNature: Record<string, Teinte> = { 'Redressement judiciaire': 'orange', 'Liquidation judiciaire': 'rouge', Sauvegarde: 'vert' }
 
-/** Les colonnes du tableau a une ligne : chevron, Instance, Nature, Date d'ouverture, Dernier evenement, Etat, menu. */
-const NbColonnes = 7
+/** Les colonnes du tableau a une ligne : case, chevron, Instance, Nature, Date d'ouverture, Dernier evenement, Etat, menu. */
+const NbColonnes = 8
 
 export interface ProprietesEcranDepotsJud {
   /** Remonte le NUMERO de dossier de l'instance cliquee : l'ecran ne connait pas la visionneuse. */
@@ -173,6 +173,9 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
   if (!estBlanc(denomination)) q = q.filter((l) => contientSansCasse(l.denomination, denomination.trim()))
   if (etapeCourante === 'ETP_FACTU_GESTCOM') q = q.filter((l) => l.aFacturer)
   const trouvees = q
+  // Les instances cochees parmi les affichees : la barre les copie ou les exporte.
+  const selection = useSelectionListe(trouvees.map((l) => l.numero))
+  const cochees = trouvees.filter((l) => selection.estCochee(l.numero))
 
   // Les chiffres de la tete et du pied : sur la liste affichee.
   const enCours = trouvees.filter((l) => l.etat === 'En cours').length
@@ -245,11 +248,12 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '13%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '19%' }} /><col style={{ width: '13%' }} />
               <col style={{ width: '18%' }} /><col style={{ width: '12%' }} /><col style={{ width: 34 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouvees.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Instance</th>
                 <th>Nature</th>
@@ -266,6 +270,8 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                 return (
                   <Fragment key={inst.numero}>
                   <tr className={estOuverte ? 'rig-lm-ouverte' : undefined} onClick={() => ouvrirDossier(inst.dossier)}>
+                    <CelluleCase cochee={selection.estCochee(inst.numero)} basculer={(plage) => selection.basculer(inst.numero, plage)}
+                                 libelle={`Cocher l'instance ${inst.numero}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : inst.numero)} />
                     <CelluleIdentite nom={inst.denomination} objet={inst.numero} titre={`${inst.denomination} · ${inst.numero}`} />
                     <td title={inst.nature}><Pastille teinte={TeinteNature[inst.nature] ?? 'gris'}>{inst.nature}</Pastille></td>
@@ -302,6 +308,12 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
           <span>En cours <b>{enCours}</b></span>
           <span>A facturer <b>{aFacturer}</b></span>
         </PiedListe>
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
+          fichier: 'instances-selection.csv',
+          entetes: ['Instance', 'Denomination', 'Nature', 'Chambre', 'Enrolement', 'Dernier evenement', 'Etat', 'A facturer', 'Dossier'],
+          lignes: () => cochees.map((l) => [l.numero, l.denomination, l.nature, l.chambre, dateCourte(l.ouverture), l.dernierEvenement, l.etat,
+                                            l.aFacturer ? 'oui' : '', l.dossier]),
+        })} />
       </ListeModerne>
     </div>
   )

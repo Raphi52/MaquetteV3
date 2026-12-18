@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranDepotsJud } from './EcranDepotsJud'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -6,6 +6,24 @@ import { libellesZone } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 // La demonstration du pont (Pont/EcranDepotsJud.cs, Exemple), telle que le pont la serialise.
 const exemple = {
@@ -44,7 +62,7 @@ describe('EcranDepotsJud', () => {
     expect(premiere.querySelector('.rig-lm-identite__objet')!.textContent).toBe('2026J00121')
     const nature = premiere.querySelector('.rig-lm-pastille')!
     expect([nature.textContent, nature.className]).toEqual(['Redressement judiciaire', 'rig-lm-pastille rig-lm-t-orange'])
-    expect([...premiere.querySelectorAll('td')].slice(3, 5).map((td) => td.textContent)).toEqual(['04/03/2026', 'Jugement d\'ouverture'])
+    expect([...premiere.querySelectorAll('td')].slice(4, 6).map((td) => td.textContent)).toEqual(['04/03/2026', 'Jugement d\'ouverture'])
     const etat = premiere.querySelector('.rig-lm-etat')!
     expect([etat.textContent, etat.className]).toEqual(['En cours', 'rig-lm-etat rig-lm-t-bleu'])
     expect(rangees(container)[2]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
@@ -52,7 +70,7 @@ describe('EcranDepotsJud', () => {
     // Chambre et « A facturer » passent dans la ligne depliee ; le chevron n'ouvre pas le dossier.
     fireEvent.click(within(premiere).getByRole('button', { name: 'Deplier la ligne' }))
     const detail = premiere.nextElementSibling!
-    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('7')
+    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('8')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
       c.querySelector('.rig-lm-champ__libelle')!.textContent, c.querySelector('.rig-lm-champ__valeur')!.textContent]))
       .toEqual([['Chambre', '1re'], ['A facturer', 'oui'], ['Dossier', '2024B00318']])
@@ -174,6 +192,29 @@ describe('EcranDepotsJud', () => {
 
 // Ouvert depuis la page d'une affaire judiciaire : son instance, cherchee par son numero
 // dans « Aller a une instance… », l'ancien critere « N d'instance » (plan « Vue du dossier », lot 2).
+describe('EcranDepotsJud : sélection multiple', () => {
+  it('« Tout cocher » coche les instances affichées sans ouvrir de dossier ; la recherche resserre la sélection ; Copier et Exporter', async () => {
+    const { container, ouvrirDossier } = await ouvrir()
+    await screen.findByText('SARL BOULANGERIE DUVAL')
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'instance 2026J00134' }))
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('4sélectionnées')
+    fireEvent.change(screen.getByLabelText('Denomination'), { target: { value: 'marne' } })
+    await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledWith(
+      'Instance\tDenomination\tNature\tChambre\tEnrolement\tDernier evenement\tEtat\tA facturer\tDossier\r\n'
+      + '2026J00134\tSAS TRANSPORTS MARNE\tLiquidation judiciaire\t2e\t19/05/2026\tDesignation d\'expert\tEn cours\t\t2024B00407'))
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
+    expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(0)
+  })
+})
+
 describe('EcranDepotsJud ouvert depuis une affaire', () => {
   const rendre = async (dossier: ReturnType<typeof contexteDossier> | null) => {
     installerFauxPont({ 'EcranDepotsJud.DateDuJour': () => '2026-09-09', 'EcranDepotsJud.Vue': () => exemple })

@@ -45,8 +45,8 @@ import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { distinctsTries, entierLisible } from '../criteres'
 import {
-  CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, normaliser,
-  type Teinte,
+  BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne, Pastille, PiedListe,
+  PointEtat, VuesListe, actionsExportCopie, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 
 interface Audience {
@@ -156,7 +156,7 @@ const TeinteType: Record<string, Teinte> = { 'Audience de procedure': 'orange', 
 const TeinteClassement: Record<string, Teinte> = { Renvoi: 'orange', 'Mise en delibere': 'bleu', Radiation: 'rouge', Clos: 'gris' }
 
 /** Les colonnes du tableau a une ligne : chevron, Jour, Date, Heure, Type, Juge ou Section, Type de classement. */
-const NbColonnes = 7
+const NbColonnes = 8
 
 export function EcranGestionAudiences() {
   const [modeCabinet, setModeCabinet] = useState(true)
@@ -240,6 +240,12 @@ export function EcranGestionAudiences() {
   // Les chiffres de la tete et du pied : sur la liste AFFICHEE.
   const publiques = affichees.filter((x) => x.public).length
   const supprimees = affichees.filter((x) => x.auteurSuppression !== '').length
+
+  // Les cases de selection : sur la liste AFFICHEE (un filtre resserre la selection). Pas d'identifiant en base :
+  // le rang dans la recherche, la date et l'heure suffisent a distinguer deux lignes.
+  const cleDe = (x: Audience) => `${trouvees.indexOf(x)}|${x.date}|${x.heure}`
+  const selection = useSelectionListe(affichees.map(cleDe))
+  const cochees = affichees.filter((x) => selection.estCochee(cleDe(x)))
 
   return (
     <div className="rig-proc__corps">
@@ -375,11 +381,12 @@ export function EcranGestionAudiences() {
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col style={{ width: '10%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col style={{ width: '10%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} />
               <col /><col style={{ width: '20%' }} /><col style={{ width: '18%' }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Jour</th>
                 <th>Date</th>
@@ -396,6 +403,8 @@ export function EcranGestionAudiences() {
                 return (
                   <Fragment key={i}>
                   <tr className={estOuverte ? 'rig-lm-ouverte' : undefined}>
+                    <CelluleCase cochee={selection.estCochee(cleDe(x))} basculer={(plage) => selection.basculer(cleDe(x), plage)}
+                                 libelle={`Cocher l'audience du ${x.date} ${x.heure}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : x)} />
                     <td>{x.jour}</td>
                     <td className="rig-table__mono">{x.date}</td>
@@ -441,6 +450,12 @@ export function EcranGestionAudiences() {
           <span>Publiques <b>{publiques}</b></span>
           <span>Supprimees <b>{supprimees}</b></span>
         </PiedListe>
+        <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
+          fichier: 'gestion-audiences-selection.csv',
+          entetes: ['Jour', 'Date', 'Heure', 'Type', modeCabinet ? 'Juge' : 'Section', 'Type de classement', 'Public', 'Auteur suppression'],
+          lignes: () => cochees.map((x) => [x.jour, x.date, x.heure, x.type, modeCabinet ? x.juge : x.section, x.typeClassement,
+                                            x.public ? 'oui' : 'non', x.auteurSuppression]),
+        })} />
       </ListeModerne>
     </div>
   )

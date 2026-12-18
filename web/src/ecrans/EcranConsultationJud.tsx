@@ -37,8 +37,9 @@ import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import {
-  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille, PiedListe,
-  PointEtat, VuesListe, type ActionLigne, type Teinte,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
+  MenuLigne, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, useSelectionListe, type ActionLigne, type QuestionSelection,
+  type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -129,8 +130,15 @@ const TeinteTraitement: Record<string, Teinte> = { Accepté: 'vert', 'En attente
 /** Ce que RIG v3 ne lit pas : les pieces (flux entrant de la base EDI du greffe, OPE_CJUDINFOG.cs:106-113). */
 const NonLu = 'Non lu par RIG v3 : la V2 le compte dans le flux entrant de la base EDI du greffe'
 
-/** Les colonnes du tableau a une ligne : chevron, Affaire, Etat demat., Etat traitement, Date creation, Pieces, menu. */
-const NbColonnes = 7
+/** Les colonnes du tableau a une ligne : case, chevron, Affaire, Etat demat., Etat traitement, Date creation, Pieces, menu. */
+const NbColonnes = 8
+
+/** Le libelle d'un traitement saisi (« Saisie de la demande ») : ce que « Traiter » en lot ecrira sur chaque affaire cochee. */
+function libelleTraitement(t: { etat: string; type: string; motif: string }): string {
+  if (t.etat === 'A') return 'Accepté'
+  const type = t.type === 'PAIEMENT' ? 'Paiement incorrect' : 'Manque pièce'
+  return `Refusé (${type}${t.motif.trim() !== '' ? ` : ${t.motif.trim()}` : ''})`
+}
 
 export function EcranConsultationJud({ ouvrirDossier, dossier = null }: ProprietesEcranConsultationJud) {
   // « Aller a une affaire… » de la tete (l'ancien critere « Affaire / dossier ») : ouvert depuis une affaire,
@@ -155,6 +163,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
+  // « Traiter » en lot attend sa confirmation : la question prend la place des actions de la barre.
+  const [question, setQuestion] = useState<QuestionSelection | null>(null)
 
   useEffect(() => {
     let perime = false
@@ -180,9 +190,37 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
     }
   }
 
+  /** « Traiter » en lot : le traitement saisi, ecrit affaire par affaire (un refus n'arrete pas les suivantes), puis une relecture. */
+  async function traiterLot(lot: DossierJud[]) {
+    setEnvoi(true)
+    let faits = 0
+    const refus: string[] = []
+    let sansEcrivain: string | null = null
+    try {
+      for (const dos of lot) {
+        const r = await appeler<ResultatGesteVue>('EcranConsultationJud.Traiter', dos.id ?? '', traitement.etat, traitement.type, traitement.motif)
+        if (r.fait) faits++
+        else if (r.sansEcrivain) sansEcrivain = r.message
+        else refus.push(`${dos.affaire} : ${r.message}`)
+      }
+      const bilan = sansEcrivain ?? `Traitement en lot : ${faits} affaire(s) traitée(s) sur ${lot.length}.`
+      setAnnonce(refus.length > 0 ? { refus: `${bilan} ${refus.join(' ; ')}` } : bilan)
+      if (faits > 0) { selectionLot.vider(); setRelecture((n) => n + 1) }
+    } catch {
+      setAnnonce({ refus: `Le pont n'a pas répondu : ${faits} affaire(s) traitée(s) avant la coupure.` })
+      if (faits > 0) setRelecture((n) => n + 1)
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
   const source = vue?.lignes ?? []
   const criteres: CriteresConsultation = { critTexte, critDemat, critTraitement, critCreationDu, critTraitementAu, rejetsSeuls }
   const trouves = filtrer(source, criteres)
+  // Les affaires cochees parmi les affichees ; seules celles en attente se traitent (la « Saisie de la demande » de RIG v2).
+  const selectionLot = useSelectionListe(trouves.map((d) => d.affaire))
+  const cochees = trouves.filter((d) => selectionLot.estCochee(d.affaire))
+  const traitables = cochees.filter((d) => d.etatTraitement === 'En attente')
 
   function poserEtat(c: CriteresEtat) {
     setCritDemat(c.critDemat)
@@ -311,11 +349,12 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
             <colgroup>
-              <col style={{ width: 30 }} /><col /><col style={{ width: '17%' }} /><col style={{ width: '17%' }} />
+              <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '17%' }} /><col style={{ width: '17%' }} />
               <col style={{ width: '14%' }} /><col style={{ width: '10%' }} /><col style={{ width: 34 }} />
             </colgroup>
             <thead>
               <tr>
+                <EnteteCase etat={selectionLot.etat} basculer={selectionLot.basculerToutes} desactive={trouves.length === 0} />
                 <th aria-label="Deplier"></th>
                 <th>Affaire</th>
                 <th>Etat demat.</th>
@@ -337,6 +376,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
                 return (
                   <Fragment key={dos.affaire}>
                   <tr className={classes || undefined} onClick={() => setSelection(dos)}>
+                    <CelluleCase cochee={selectionLot.estCochee(dos.affaire)} basculer={(plage) => selectionLot.basculer(dos.affaire, plage)}
+                                 libelle={`Cocher l'affaire ${dos.affaire}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : dos.affaire)} />
                     <CelluleIdentite nom={dos.denomination} objet={dos.affaire} titre={`${dos.denomination} · ${dos.affaire}`} />
                     <td title={dos.etatDemat}><Pastille teinte={TeinteDemat[dos.etatDemat] ?? 'gris'}>{dos.etatDemat}</Pastille></td>
@@ -426,6 +467,24 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
           <span>Pieces <b>{piecesLues ? pieces : '—'}</b></span>
           <span>En attente <b>{enAttente}</b></span>
         </PiedListe>
+        {/* Sans ligne choisie, le compte rendu d'un « Traiter » en lot se lit sous la liste (sinon, dans le detail). */}
+        {!s && <Annonce texte={annonce} />}
+        <BarreSelection nombre={cochees.length} vider={selectionLot.vider} question={question} actions={[
+          { libelle: `Traiter (${traitables.length})`, fort: true, desactive: envoi || traitables.length === 0,
+            titre: traitables.length === 0 ? 'Aucune affaire cochée n\'est en attente de traitement'
+                                           : `Écrit « ${libelleTraitement(traitement)} » (Saisie de la demande) sur chaque affaire cochée en attente`,
+            agir: () => {
+              const lot = traitables
+              setQuestion({ geste: 'Traiter', texte: `Traiter ${lot.length} affaire(s) en attente : ${libelleTraitement(traitement)} ?`,
+                            oui: () => { setQuestion(null); void traiterLot(lot) }, non: () => setQuestion(null) })
+            } },
+          ...actionsExportCopie({
+            fichier: 'enrolements-selection.csv',
+            entetes: ['Affaire', 'Denomination', 'Etat demat.', 'Etat traitement', 'Type de rejet', 'Date creation', 'Date traitement', 'Pieces', 'Dossier'],
+            lignes: () => cochees.map((d) => [d.affaire, d.denomination, d.etatDemat, d.etatTraitement, d.typeRejet, dateCourte(d.creation),
+                                              d.traitement ? dateCourte(d.traitement) : '', d.nbPieces === null ? '' : String(d.nbPieces), d.dossier]),
+          }),
+        ]} />
       </ListeModerne>
     </div>
   )

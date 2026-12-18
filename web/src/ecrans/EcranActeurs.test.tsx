@@ -1,10 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { EcranActeurs, type VueActeurs } from './EcranActeurs'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 // Valeurs attendues : celles de l'ecran Blazor (EcranActeurs.razor) : 5 acteurs dont 4 actifs.
 const valeur = valeurAffichee
@@ -74,6 +92,26 @@ describe('EcranActeurs', () => {
     fireEvent.keyDown(champ, { key: 'Tab' })
     expect([...container.querySelectorAll('.rig-lm-jeton')].map((j) => j.textContent)).toEqual(['Mandataire', 'Chambre : 2e'])
     expect(lignes(container)).toHaveLength(1)
+  })
+
+  it('« Tout cocher » sans ouvrir de fiche ; la recherche resserre la sélection ; Copier et Exporter portent les cochées', async () => {
+    const { container } = await ouvrir()
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('4sélectionnées')
+    expect(fiche(container)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Rechercher un nom, un abrégé…'), { target: { value: 'bla' } })
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée')
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1])
+      .toBe('BLANC\tBLANC\tSophie\tMandataire\tAdministrateur judiciaire\t2e\tB\tEn fonction\t03 26 40 55 01\ts.blanc@exemple.fr')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    // Decocher la case de la ligne ne choisit pas l'acteur.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'acteur Maitre BLANC Sophie (BLANC)' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    expect(fiche(container)).toBeNull()
   })
 
   it('le type commande les champs : juge, greffier, expert inactif', async () => {

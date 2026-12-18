@@ -61,8 +61,9 @@ import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import {
-  CartesChiffrees, CelluleChevron, CelluleIdentite, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre, Pastille,
-  PiedListe, PointEtat, VuesListe, montant, useVuesDeSession, type ActionLigne, type Teinte, type VueEnregistree,
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
+  MenuLigne, MontantBarre, Pastille, PiedListe, PointEtat, VuesListe, actionsExportCopie, montant, useSelectionListe, useVuesDeSession,
+  type ActionLigne, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -294,10 +295,11 @@ export const VuesPrereglees: VueEnregistree<CriteresCloture>[] = [
   { cle: 'insuffisance', libelle: 'Insuffisance d\'actif', criteres: { ...SansCritere, critTypes: new Set(['Insuffisance d\'actif']) } },
 ]
 
-/** Colonnes de « Selection PC » : chevron, Affaire, Audience, Classement, Limite, A facturer, Forfait, menu. */
-const NbColonnesSelection = 8
-/** Colonnes de « Enrolement / requete » : Defendeur, Demandeur, Acte de saisine, Audience, Depot, Facturation. */
-const NbColonnesEnrolement = 6
+/** Colonnes de « Selection PC » : case, chevron, Affaire, Audience, Classement, Limite, A facturer, Forfait, menu. */
+const NbColonnesSelection = 9
+/** Colonnes de « Enrolement / requete » : case, Defendeur, Demandeur, Acte de saisine, Audience, Depot (ou Convocation),
+ *  Facturation (ou Examen survenu). */
+const NbColonnesEnrolement = 7
 
 export interface ProprietesEcranCloture {
   /** Remonte le dossier a ouvrir dans la visionneuse. */
@@ -340,7 +342,6 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   // « A imprimer en convocation » (mode 3 de RIG v2, OPE_RESULTATS.cs:546-600) : les instances sur requête à convoquer, cochées pour l'impression.
   const [convocations, setConvocations] = useState(false)
   const [aConvoquer, setAConvoquer] = useState<VueEnrolements | null>(null)
-  const [coches, setCoches] = useState<ReadonlySet<number>>(new Set())
   // fix-ok: ajout, pas un correctif -- lot 36 (plan-0b5d53ce, 08/12/2026) : le mode 2 « Enrôlement sur requête » n'existait pas à l'écran.
   // « Enrôlement sur requête » (mode 2 de RIG v2) : une requête par PC affichée, PAR LOT ; chaque ligne garde son résultat (écrite, ou refusée
   // avec ses champs en rouge). La grille garde les PC affichées à son ouverture : une PC enrôlée quitte la sélection relue, sa ligne reste
@@ -463,23 +464,14 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
     }
   }
 
-  /** Coche ou décoche une instance à imprimer en convocation. */
-  function basculerCoche(id: number) {
-    setCoches((avant) => {
-      const s = new Set(avant)
-      if (!s.delete(id)) s.add(id)
-      return s
-    })
-  }
-
   /** « Convocations à imprimer » (mode 3 de RIG v2) des instances cochées : écrit par le serveur ; fait, la liste est relue et les
    *  cases se vident. */
   async function imprimerConvocations() {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranCloture.ConvoquerRequetes', [...coches])
+      const r = await appeler<ResultatGesteVue>('EcranCloture.ConvoquerRequetes', idsConvocation)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) { setCoches(new Set()); setRelecture((n) => n + 1) }
+      if (r.fait) { selection.vider(); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -539,6 +531,38 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const depassees = trouvees.filter(enRetard).length
   const parClassement = (c: string) => trouvees.filter((l) => l.classement === c)
   const nbColonnes = etapeSelection ? NbColonnesSelection : NbColonnesEnrolement
+
+  // Les lignes cochées de la liste affichée ; la clé porte la liste (PC, enrôlement, instances, convocations) : changer d'onglet
+  // ne garde aucune case d'une autre liste. Les convocations cochées sont celles qu'imprime « Imprimer les convocations ».
+  const liste = etapeSelection ? 'pc' : !ongletEnrolementsEnBase ? 'enr' : convocations ? 'conv' : 'inst'
+  const cleInstance = (e: LigneEnrol) => `${liste}:${e.idInstance}`
+  const clePc = (l: LigneClot) => `${liste}:${l.role}`
+  const selection = useSelectionListe(ongletEnrolementsEnBase ? instancesAffichees.map(cleInstance) : trouvees.map(clePc))
+  const instancesCochees = ongletEnrolementsEnBase ? instancesAffichees.filter((e) => selection.estCochee(cleInstance(e))) : []
+  const pcCochees = ongletEnrolementsEnBase ? [] : trouvees.filter((l) => selection.estCochee(clePc(l)))
+  const idsConvocation = convocations ? instancesCochees.map((e) => e.idInstance) : []
+  const exportCoches = ongletEnrolementsEnBase
+    ? actionsExportCopie({
+        fichier: convocations ? 'convocations-a-imprimer.csv' : 'instances-enrolees.csv',
+        entetes: ['Defendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Convocation', 'Examen survenu'],
+        lignes: () => instancesCochees.map((e) => [e.defendeur, e.role, e.numPc, e.demandeur, e.acteSaisine,
+                                                   `${dateCourte(e.audience)} ${e.heureAudience}`.trim(),
+                                                   `${e.convocation} ${dateCourte(e.dateConvocation)}`.trim(), dateCourte(e.examenSurvenu)]),
+      })
+    : etapeSelection
+      ? actionsExportCopie({
+          fichier: 'selection-pc.csv',
+          entetes: ["Nom de l'Affaire", 'PC', 'Chambre', "Date d'audience", 'Type de classement', 'Limite Examen', 'A facturer', 'Forfait'],
+          lignes: () => pcCochees.map((l) => [l.affaire, l.numPc, l.chambre, `${dateCourte(l.audience)} ${l.heureAppel}`.trim(), l.classement,
+                                              dateCourte(l.limiteExamen), l.aFacturer ? 'oui' : '',
+                                              l.auForfait === undefined || l.auForfait === null ? montant(forfaitDe(l)) : l.auForfait ? 'au forfait' : '']),
+        })
+      : actionsExportCopie({
+          fichier: 'enrolement-requete.csv',
+          entetes: ['Defendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Depot', 'Facturation'],
+          lignes: () => pcCochees.map((l) => [l.defendeur, l.role, l.numPc, l.demandeur, l.acteSaisine, dateCourte(l.audience),
+                                              dateCourte(l.depot), l.facturation]),
+        })
 
   return (
     <div className="rig-proc__corps">
@@ -618,9 +642,9 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                     onClick={() => void listePreparatoire()}>Liste préparatoire</button>
           )}
           {enBase && ongletEnrolementsEnBase && convocations && (
-            <button className="rig-bouton rig-bouton--fort" disabled={envoi || coches.size === 0}
+            <button className="rig-bouton rig-bouton--fort" disabled={envoi || idsConvocation.length === 0}
                     title="Mode de clôture « Convocations à imprimer » de RIG v2 : pour chaque instance cochée, sa convocation (évènement survenu à la date d'enrôlement, demande d'impression, éditions dans la file)"
-                    onClick={() => void imprimerConvocations()}>Imprimer les convocations ({coches.size})</button>
+                    onClick={() => void imprimerConvocations()}>Imprimer les convocations ({idsConvocation.length})</button>
           )}
         </div>
         <Annonce texte={annonce} />
@@ -679,7 +703,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           // Le sous-choix de l'onglet : les instances enrôlées (relecture), ou celles qui restent à imprimer en convocation (mode 3).
           <div className="rig-onglets" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4) 0' }}>
             <button className={`rig-onglet${convocations ? '' : ' rig-onglet--actif'}`}
-                    onClick={() => { setConvocations(false); setCoches(new Set()) }}>Instances enrôlées</button>
+                    onClick={() => setConvocations(false)}>Instances enrôlées</button>
             <button className={`rig-onglet${convocations ? ' rig-onglet--actif' : ''}`}
                     onClick={() => setConvocations(true)}>À imprimer en convocation</button>
           </div>
@@ -689,12 +713,12 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           <table className="rig-table rig-lm-table">
             {etapeSelection ? (
               <colgroup>
-                <col style={{ width: 30 }} /><col /><col style={{ width: '15%' }} /><col style={{ width: '19%' }} />
+                <col style={{ width: 34 }} /><col style={{ width: 30 }} /><col /><col style={{ width: '15%' }} /><col style={{ width: '19%' }} />
                 <col style={{ width: '13%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: 34 }} />
               </colgroup>
             ) : (
               <colgroup>
-                {convocations && <col style={{ width: 34 }} />}
+                <col style={{ width: 34 }} />
                 <col /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} />
                 <col style={{ width: '12%' }} /><col style={{ width: '14%' }} />
               </colgroup>
@@ -703,6 +727,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               {etapeSelection ? (
                 // Colonnes de « 1-4-5 Selection PC » (RIG v2) : les secondaires sont dans la ligne depliee.
                 <tr>
+                  <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouvees.length === 0} />
                   <th aria-label="Deplier"></th>
                   <th>Nom de l'Affaire</th>
                   <th>Date d'audience</th>
@@ -716,7 +741,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 // En base, les instances de clôture enrôlées (étape « Résultats » de RIG v2, OPE_RESULTATS.cs:267-299) : N Role et N PC
                 // sous le défendeur, puis ce que l'enrôlement a posé (appel, convocation, 4CLO de la PC survenu).
                 <tr>
-                  {convocations && <th aria-label="Imprimer"></th>}
+                  <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={instancesAffichees.length === 0} />
                   <th>Defendeur</th>
                   <th>Demandeur</th>
                   <th>Acte de saisine</th>
@@ -727,6 +752,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               ) : (
                 // Colonnes de « 2-3 Enrolement Requete » (RIG v2) : N Role et N PC sous le defendeur.
                 <tr>
+                  <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouvees.length === 0} />
                   <th>Defendeur</th>
                   <th>Demandeur</th>
                   <th>Acte de saisine</th>
@@ -739,12 +765,8 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
             <tbody>
               {ongletEnrolementsEnBase && instancesAffichees.map((e) => (
                 <tr key={e.idInstance}>
-                  {convocations && (
-                    <td>
-                      <input type="checkbox" aria-label={`Imprimer la convocation — ${e.role} · ${e.numPc}`} checked={coches.has(e.idInstance)}
-                             onChange={() => basculerCoche(e.idInstance)} />
-                    </td>
-                  )}
+                  <CelluleCase cochee={selection.estCochee(cleInstance(e))} basculer={(plage) => selection.basculer(cleInstance(e), plage)}
+                               libelle={convocations ? `Imprimer la convocation — ${e.role} · ${e.numPc}` : `Cocher l'instance ${e.role} · ${e.numPc}`} />
                   <CelluleIdentite nom={e.defendeur} objet={`${e.role} · ${e.numPc}`}
                                    titre={`${e.defendeur} — role ${e.role} (repertoire ${e.repertoire}) · ${e.numPc}`} />
                   <td title={e.demandeur}>{e.demandeur}</td>
@@ -761,7 +783,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 </tr>
               ))}
               {ongletEnrolementsEnBase && instancesAffichees.length === 0 && (
-                <tr><td colSpan={NbColonnesEnrolement + (convocations ? 1 : 0)} className="rig-table__vide">
+                <tr><td colSpan={NbColonnesEnrolement} className="rig-table__vide">
                   {lignesEnrol.length > 0 ? 'Aucune instance ne repond a ce filtre.'
                                           : enrolements?.message ?? 'Aucune instance de clôture enrôlée.'}
                 </td></tr>
@@ -774,6 +796,8 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 return (
                   <Fragment key={ligne.role}>
                   <tr className={classes} onClick={() => ouvrirDossier(ligne.dossier)}>
+                    <CelluleCase cochee={selection.estCochee(clePc(ligne))} basculer={(plage) => selection.basculer(clePc(ligne), plage)}
+                                 libelle={`Cocher l'affaire ${ligne.numPc}`} />
                     {etapeSelection ? (
                       <>
                         <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : ligne.role)} />
@@ -848,6 +872,13 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
             <span>Limite depassee <b>{depassees}</b></span>
           </PiedListe>
         )}
+
+        <BarreSelection nombre={ongletEnrolementsEnBase ? instancesCochees.length : pcCochees.length} vider={selection.vider}
+                        actions={convocations && ongletEnrolementsEnBase
+                          ? [{ libelle: 'Imprimer les convocations', fort: true, desactive: envoi,
+                               titre: 'Mode de clôture « Convocations à imprimer » de RIG v2, pour les instances cochées',
+                               agir: () => void imprimerConvocations() }, ...exportCoches]
+                          : exportCoches} />
 
         {etapeSelection && lignesEnrolement.length > 0 && (
           // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.

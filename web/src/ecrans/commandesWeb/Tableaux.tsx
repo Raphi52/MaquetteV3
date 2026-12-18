@@ -13,7 +13,10 @@
 // (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
 
 import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { CartesChiffrees, CelluleIdentite, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe, type Teinte } from '../../composants/ListeModerne'
+import {
+  BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
+  actionsExportCopie, useSelectionListe, type Teinte,
+} from '../../composants/ListeModerne'
 import type { Geste } from '../../session'
 
 export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
@@ -50,20 +53,21 @@ const TeinteEtat: Record<string, Teinte> = {
 }
 
 /** Chaque colonne rend sa cellule entière, y compris les cellules d'identité du socle. */
-interface Colonne { titre: string; cellule: (l: LigneCw) => ReactNode; largeur?: string }
+interface Colonne { titre: string; cellule: (l: LigneCw) => ReactNode; texte: (l: LigneCw) => string; largeur?: string }
 
-const Recue: Colonne = { titre: 'Reçue le', cellule: (l) => <td className="rig-table__mono">{l.date}</td>, largeur: 'rig-tcw__col-date' }
-const Reference: Colonne = { titre: 'Référence', cellule: (l) => <td className="rig-table__mono" title={l.reference}>{l.reference}</td>, largeur: 'rig-tcw__col-ref' }
+const Recue: Colonne = { titre: 'Reçue le', cellule: (l) => <td className="rig-table__mono">{l.date}</td>, texte: (l) => l.date, largeur: 'rig-tcw__col-date' }
+const Reference: Colonne = { titre: 'Référence', cellule: (l) => <td className="rig-table__mono" title={l.reference}>{l.reference}</td>, texte: (l) => l.reference, largeur: 'rig-tcw__col-ref' }
 const Debiteur: Colonne = {
   titre: 'Débiteur',
   largeur: 'rig-tcw__col-nom',
+  texte: (l) => l.nom,
   cellule: (l) => (
     <CelluleIdentite nom={l.nom} titre={l.nom}
                      objet={l.direct ? <Pastille teinte="vert" titre="Un seul dossier correspond à la commande.">Rapprochement direct</Pastille> : undefined} />
   ),
 }
 const Famille: Colonne = {
-  titre: 'Famille', largeur: 'rig-tcw__col-famille',
+  titre: 'Famille', largeur: 'rig-tcw__col-famille', texte: (l) => l.type,
   cellule: (l) => <td><Pastille teinte={TeinteRang[l.rang] ?? 'gris'} titre={l.type}>{l.type}</Pastille></td>,
 }
 function raison(l: LigneCw) {
@@ -74,10 +78,12 @@ function raison(l: LigneCw) {
 const Raison = (titre: string): Colonne => ({
   titre,
   cellule: (l) => <td>{raison(l) ?? '—'}</td>,
+  texte: (l) => l.raison ?? '',
 })
 
 const Compacte: Colonne = {
   titre: 'Commande',
+  texte: (l) => l.nom,
   cellule: (l) => (
     <CelluleIdentite nom={l.nom} titre={`${l.nom} · ${l.precisions}`}
                      objet={<><span className="rig-tcw__cmd-precisions">{l.precisions}</span>{raison(l)}</>}
@@ -97,11 +103,12 @@ const Colonnes: Record<string, Colonne[]> = {
     {
       titre: 'Validée par',
       cellule: (l) => <td>{l.valideePar === 'Automate' ? <Pastille teinte="vert">Automate</Pastille> : l.valideePar}</td>,
+      texte: (l) => l.valideePar ?? '',
     },
   ],
   Manuelles: [
     { ...Recue, titre: 'Saisie le' }, Reference, { ...Debiteur, titre: 'Client' },
-    { titre: 'État', cellule: (l) => <td><PointEtat teinte={TeinteEtat[l.etat] ?? 'gris'}>{l.etat}</PointEtat></td> },
+    { titre: 'État', cellule: (l) => <td><PointEtat teinte={TeinteEtat[l.etat] ?? 'gris'}>{l.etat}</PointEtat></td>, texte: (l) => l.etat },
   ],
 }
 
@@ -165,25 +172,37 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
   )
 }
 
-/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison. */
+/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison.
+ *  Hors compact, une case ronde par ligne et « Tout cocher » : la barre noire copie ou exporte les commandes cochees (les colonnes
+ *  du tableau, sans geste du pont) ; cocher n'ouvre pas la commande (le clic de la case ne remonte pas a la ligne). */
 export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; lignes: LigneCw[]; compact: boolean; geste: Geste }) {
   const colonnes = compact ? [Compacte] : Colonnes[tableau] ?? Colonnes.ATraiter!
   // La commande ouverte reste visible dans la liste : « Suivant », ou l'enchainement apres une decision, avance sans clic sur sa ligne.
   const ouverte = lignes.find((l) => l.active)?.id
   const ligneOuverte = useRef<HTMLTableRowElement>(null)
   useEffect(() => { ligneOuverte.current?.scrollIntoView?.({ block: 'nearest' }) }, [ouverte])
+  const selection = useSelectionListe(compact ? [] : lignes.map((l) => String(l.id)))
+  const cochees = lignes.filter((l) => selection.estCochee(String(l.id)))
+  const colonnesExport = Colonnes[tableau] ?? Colonnes.ATraiter!
   return (
     <ListeModerne>
       <div className="rig-table-cadre rig-tcw__tableau">
         <table className="rig-table rig-lm-table" aria-label="Commandes">
           <thead>
-            <tr>{colonnes.map((c) => <th key={c.titre} className={c.largeur}>{c.titre}</th>)}</tr>
+            <tr>
+              {!compact && <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={lignes.length === 0} />}
+              {colonnes.map((c) => <th key={c.titre} className={c.largeur}>{c.titre}</th>)}
+            </tr>
           </thead>
           <tbody>
             {lignes.map((l) => (
               <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
                   ref={l.active ? ligneOuverte : undefined}
                   onClick={() => geste('Choisir', l.id)}>
+                {!compact && (
+                  <CelluleCase cochee={selection.estCochee(String(l.id))} basculer={(plage) => selection.basculer(String(l.id), plage)}
+                               libelle={`Cocher la commande ${l.reference}`} />
+                )}
                 {colonnes.map((c) => <Fragment key={c.titre}>{c.cellule(l)}</Fragment>)}
               </tr>
             ))}
@@ -191,6 +210,11 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
         </table>
       </div>
       <PiedListe><span><b>{lignes.length}</b>{lignes.length === 1 ? ' commande affichée' : ' commandes affichées'}</span></PiedListe>
+      {!compact && (
+        <BarreSelection nombre={cochees.length} vider={selection.vider}
+                        actions={actionsExportCopie({ fichier: 'commandes-web-selection.csv', entetes: colonnesExport.map((c) => c.titre),
+                                                      lignes: () => cochees.map((l) => colonnesExport.map((c) => c.texte(l))) })} />
+      )}
     </ListeModerne>
   )
 }

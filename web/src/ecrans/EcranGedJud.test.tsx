@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranGedJud, type VueGedJud } from './EcranGedJud'
 import { contexteDossier } from '../test/dossier'
@@ -6,6 +6,24 @@ import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 const espaces = (t: string | null | undefined) => (t ?? '').replace(/\s/g, ' ')
 /** La phrase de synthese sous le titre : le compte, les brouillons, les docs lies, puis l'action demandee. */
@@ -19,10 +37,10 @@ describe('EcranGedJud', () => {
     expect(synthese(container)).toBe('4 documents · 1 brouillon · 7 docs lies')
     const brouillon = rangees(container)[2]!
     // Une decision est un document : cellule simple, sans avatar d'initiales ; l'instance a sa colonne.
-    expect([...brouillon.querySelectorAll('td')].slice(1, 3).map((td) => td.textContent)).toEqual(['Jugement de cloture', '2025J00088'])
+    expect([...brouillon.querySelectorAll('td')].slice(2, 4).map((td) => td.textContent)).toEqual(['Jugement de cloture', '2025J00088'])
     expect(brouillon.querySelector('.rig-lm-avatar, .rig-lm-identite')).toBeNull()
     expect(brouillon.querySelector('.rig-lm-pastille')!.textContent).toBe('Jugement')
-    expect([...brouillon.querySelectorAll('td')].slice(4, 6).map((td) => td.textContent)).toEqual(['', '0'])
+    expect([...brouillon.querySelectorAll('td')].slice(5, 7).map((td) => td.textContent)).toEqual(['', '0'])
     const etat = brouillon.querySelector('.rig-lm-etat')!
     expect([etat.textContent, etat.className]).toEqual(['Brouillon', 'rig-lm-etat rig-lm-t-orange'])
     expect(rangees(container)[0]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
@@ -30,7 +48,7 @@ describe('EcranGedJud', () => {
     // Numero de minute, date prevue et dossier passent dans la ligne depliee.
     fireEvent.click(within(brouillon).getByRole('button', { name: 'Deplier la ligne' }))
     const detail = brouillon.nextElementSibling!
-    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('8')
+    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('9')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
       c.querySelector('.rig-lm-champ__libelle')!.textContent, c.querySelector('.rig-lm-champ__valeur')!.textContent]))
       .toEqual([['Numero minute', '—'], ['Date prevue de la decision', '20/09/2026'], ['Dossier', '2023B01120']])
@@ -114,12 +132,12 @@ describe('EcranGedJud', () => {
     expect(touche.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: ' copie ' } })
-    expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Copie conforme'])
+    expect(rangees(container).map((r) => r.querySelectorAll('td')[2]!.textContent)).toEqual(['Copie conforme'])
     expect(espaces(screen.getByRole('button', { name: /^Tous/ }).textContent)).toBe('Tous 1')
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(screen.getByText('Copie conforme — minute 2024/1188')).toBeTruthy()
     fireEvent.change(champ, { target: { value: '2024j00507' } })
-    expect(rangees(container).map((r) => r.querySelectorAll('td')[1]!.textContent)).toEqual(['Copie conforme'])
+    expect(rangees(container).map((r) => r.querySelectorAll('td')[2]!.textContent)).toEqual(['Copie conforme'])
     fireEvent.change(champ, { target: { value: '2024/1188' } })
     expect(screen.getByText('Aucun document ne repond a ces filtres.')).toBeTruthy()
     fireEvent.change(champ, { target: { value: '' } })
@@ -144,6 +162,27 @@ describe('EcranGedJud', () => {
 
 // Ouvert depuis la page d'une affaire judiciaire : ses documents, par son numero
 // dans « Aller a une decision… », l'ancien critere « Instance / decision » (plan « Vue du dossier », lot 2).
+describe('EcranGedJud : sélection multiple', () => {
+  it('« Tout cocher » coche les documents affichés sans choisir de ligne ; un filtre resserre la sélection ; Copier et Exporter', async () => {
+    const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('4sélectionnées')
+    // Cocher ne choisit pas le document : ses boutons d'actions ne s'ouvrent pas.
+    expect(screen.queryByRole('button', { name: 'Afficher le document' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Nature du document'), { target: { value: 'Ordonnance' } })
+    await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe(
+      'Ordonnance de designation\t2026/0518\t2026J00134\tOrdonnance\t02/06/2026\t01/06/2026\t2\tSigne\t2024B00407')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByLabelText('Nature du document'), { target: { value: '' } })
+    expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(1)
+  })
+})
+
 describe('EcranGedJud ouvert depuis une affaire', () => {
   it('ne montre que ses documents, le critere deja rempli ; sans affaire, les quatre', () => {
     const avec = render(<EcranGedJud ouvrirDossier={vi.fn()} dossier={contexteDossier({ numero: '2026J00134', type: 'JUD' })} />)
@@ -174,7 +213,7 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
   it('branche : les documents de la base, un rejete cache sauf « Afficher tout » (OPE_RECHERCHE_DOC.cs:376)', async () => {
     const pont = installerFauxPont({ 'EcranGedJud.Documents': () => base })
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
-    await waitFor(() => expect(rangees(container).map((r) => r.cells[1]!.textContent)).toEqual(['Assignation du 01/06', 'Conclusions']))
+    await waitFor(() => expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Assignation du 01/06', 'Conclusions']))
     expect(pont.appels).toHaveBeenCalledWith('EcranGedJud.Documents')
     expect(screen.queryByText(/de démonstration/)).toBeNull()
     // RIG v2 n'a pas de brouillon : la synthese de la base ne le compte pas.
@@ -183,10 +222,10 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
     expect([...(screen.getByLabelText('Etat') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['', 'Validé', 'En attente', 'Rejeté'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Afficher tout' }))
-    expect(rangees(container).map((r) => r.cells[1]!.textContent)).toEqual(['Assignation du 01/06', 'Conclusions', 'Scan illisible'])
+    expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Assignation du 01/06', 'Conclusions', 'Scan illisible'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Non lies a une decision' }))
-    expect(rangees(container).map((r) => r.cells[1]!.textContent)).toEqual(['Conclusions', 'Scan illisible'])
+    expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Conclusions', 'Scan illisible'])
   })
 
   it('« Modifier le document » s\'ouvre dans la tuile « À saisir » (conv-2576) ; un rejet y ajoute son motif', async () => {
@@ -205,12 +244,12 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(rangees(container)).toHaveLength(2))
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2004-06-03' } })
-    expect(rangees(container).map((r) => r.cells[1]!.textContent)).toEqual(['Conclusions'])
+    expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Conclusions'])
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2004-06-01' } })
     fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2004-06-03' } })
     expect(rangees(container)).toHaveLength(2)
     fireEvent.change(screen.getByLabelText('Commentaire'), { target: { value: 'ORIGINALE' } })
-    expect(rangees(container).map((r) => r.cells[1]!.textContent)).toEqual(['Assignation du 01/06'])
+    expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Assignation du 01/06'])
   })
 
   it('sans serveur : la demonstration, marquee « exemple » ; en panne : le motif et aucun document', async () => {

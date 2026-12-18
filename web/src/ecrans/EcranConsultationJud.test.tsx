@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranConsultationJud } from './EcranConsultationJud'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -7,6 +7,24 @@ import { contexteDossier } from '../test/dossier'
 import type { ContexteDossierVue } from '../plan/types'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 // La demonstration du pont (Pont/EcranConsultationJud.cs, Exemple), telle que le pont la serialise : les etats de RIG v2.
 const exemple = {
@@ -49,7 +67,7 @@ describe('EcranConsultationJud', () => {
     expect([pastille.textContent, pastille.className]).toEqual(['Envoyé', 'rig-lm-pastille rig-lm-t-bleu'])
     const etat = rejetee.querySelector('.rig-lm-etat')!
     expect([etat.textContent, etat.className]).toEqual(['Refusé', 'rig-lm-etat rig-lm-t-rouge'])
-    expect([...rejetee.querySelectorAll('td')].slice(4, 6).map((td) => td.textContent)).toEqual(['02/06/2026', '3'])
+    expect([...rejetee.querySelectorAll('td')].slice(5, 7).map((td) => td.textContent)).toEqual(['02/06/2026', '3'])
     expect(rejetee.className).toBe('rig-table__ligne--alerte')
     expect(lignes[0]!.className).toBe('')
 
@@ -57,7 +75,7 @@ describe('EcranConsultationJud', () => {
     fireEvent.click(within(rejetee).getByRole('button', { name: 'Deplier la ligne' }))
     const detail = rejetee.nextElementSibling!
     expect(detail.className).toBe('rig-lm-detail')
-    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('7')
+    expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('8')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
       c.querySelector('.rig-lm-champ__libelle')!.textContent, c.querySelector('.rig-lm-champ__valeur')!.textContent]))
       .toEqual([['Type de rejet', 'Piece manquante'], ['Date traitement', '03/06/2026'], ['Dossier', '2023B01120'],
@@ -227,7 +245,7 @@ describe('EcranConsultationJud', () => {
     const { container, pont } = await ouvrir(vi.fn(), base, null, { 'EcranConsultationJud.Xml': xml })
     expect(synthese(container)).toBe('2 affaires · 1 en attente · 0 rejet')
     expect(container.textContent).not.toMatch(/exemple/i)
-    expect(rangees(container)[0]!.querySelectorAll('td')[5]!.textContent).toBe('—')
+    expect(rangees(container)[0]!.querySelectorAll('td')[6]!.textContent).toBe('—')
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['2 affaires affichees', 'Pieces —', 'En attente 1'])
     fireEvent.click(screen.getByText('2025J00412'))
@@ -258,6 +276,42 @@ describe('EcranConsultationJud', () => {
 
 // Ouvert depuis la page d'une affaire judiciaire : cherchee par son numero dans
 // « Aller a une affaire… », l'ancien critere « Affaire / dossier » (plan « Vue du dossier », lot 2).
+describe('EcranConsultationJud : sélection multiple', () => {
+  it('« Tout cocher » coche les affichées ; un filtre resserre la sélection ; Copier et Exporter portent les cochées', async () => {
+    const { container } = await ouvrir()
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('4sélectionnées')
+    // Cocher ne choisit pas la ligne : pas de detail ouvert.
+    expect(container.textContent).not.toContain('Detail de')
+    fireEvent.click(screen.getByRole('button', { name: 'Rejets uniquement' }))
+    await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe(
+      '2026J00140\tEURL COIFFURE MARIE\tEnvoyé\tRefusé\tPiece manquante\t02/06/2026\t03/06/2026\t3\t2023B01120')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    // Aucune cochée en attente : « Traiter » est grisé.
+    expect((screen.getByRole('button', { name: 'Traiter (0)' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('« Traiter » en lot : confirmé, il écrit la saisie de la demande sur chaque cochée en attente, puis relit', async () => {
+    const traiter = vi.fn(() => ({ fait: true, sansEcrivain: false, ids: [], message: 'Traité.' }))
+    const { pont } = await ouvrir(vi.fn(), exemple, null, { 'EcranConsultationJud.Traiter': traiter })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Traiter (2)' }))
+    const question = screen.getByRole('alertdialog', { name: 'Confirmer « Traiter »' })
+    expect(question.textContent).toContain('Traiter 2 affaire(s) en attente : Refusé (Manque pièce) ?')
+    expect(traiter).not.toHaveBeenCalled()
+    fireEvent.click(within(question).getByRole('button', { name: 'Oui' }))
+    await vi.waitFor(() => expect(traiter).toHaveBeenCalledTimes(2))
+    expect(traiter.mock.calls.map((c) => [...(c as unknown[])])).toEqual([['', 'R', 'MQPIECE', ''], ['', 'R', 'MQPIECE', '']])
+    expect((await screen.findByRole('status')).textContent).toContain('Traitement en lot : 2 affaire(s) traitée(s) sur 2.')
+    await vi.waitFor(() => expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranConsultationJud.Vue').length).toBe(2))
+  })
+})
+
 describe('EcranConsultationJud ouvert depuis une affaire', () => {
   it('ne montre qu\'elle, le critere deja rempli ; sans affaire, les quatre', async () => {
     const avec = await ouvrir(vi.fn(), exemple, contexteDossier({ numero: '2026J00134', type: 'JUD' }))

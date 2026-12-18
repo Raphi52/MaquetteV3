@@ -1,10 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { EcranAudiences } from './EcranAudiences'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone } from '../test/zones'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
+
+/** Le presse-papiers et le téléchargement espionnés : ce que « Copier » et « Exporter » de la barre de sélection reçoivent. */
+function espionnerCopieExport() {
+  const copier = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copier } })
+  const telecharger = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const url = URL.createObjectURL
+  const revoquer = URL.revokeObjectURL
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  onTestFinished(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard
+    telecharger.mockRestore()
+    URL.createObjectURL = url
+    URL.revokeObjectURL = revoquer
+  })
+  return { copier, telecharger }
+}
 
 // La demonstration du pont (Pont/EcranAudiences.cs, Exemple) telle qu'il la serialise : les trois audiences et les listes que
 // l'ecran declarait (capture de l'ecran Blazor, 18/11/2026) ; date proposee 16/09/2026 (JeuDemo.Aujourdhui + 7).
@@ -34,7 +52,8 @@ const espaces = (t: string | null | undefined) => (t ?? '').replace(/\s/g, ' ')
 /** La phrase de synthese : le compte, les publiques, les affaires. */
 const synthese = (c: HTMLElement) => espaces(c.querySelector('.rig-lm-synthese')!.textContent)
 const rangees = (c: HTMLElement) => [...c.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.rig-lm-detail)')]
-const lignes = (c: HTMLElement) => rangees(c).map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
+// Hors la case de selection de la premiere colonne (test « selection multiple »).
+const lignes = (c: HTMLElement) => rangees(c).map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
 /** Section et « Publiee sur le web » d'une rangee : dans sa ligne depliee. */
 function deplier(rangee: HTMLTableRowElement): string[][] {
   fireEvent.click(within(rangee).getByRole('button', { name: 'Deplier la ligne' }))
@@ -56,7 +75,7 @@ describe('EcranAudiences', () => {
     expect(premiere.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
     expect(rangees(container)[1]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-gris')
     expect(deplier(premiere)).toEqual([['Section', 'A'], ['Publiee sur le web', 'oui']])
-    expect(premiere.nextElementSibling!.querySelector('td')!.getAttribute('colspan')).toBe('7')
+    expect(premiere.nextElementSibling!.querySelector('td')!.getAttribute('colspan')).toBe('8')
     expect(deplier(rangees(container)[1]!)).toEqual([['Section', 'A'], ['Publiee sur le web', '—']])
     // Une ligne depliee a la fois.
     expect(container.querySelectorAll('.rig-lm-detail')).toHaveLength(1)
@@ -183,6 +202,38 @@ describe('EcranAudiences', () => {
     fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Creer l\'audience' }))
     expect(synthese(container)).toBe('3 audiences · 2 publiques · 29 affaires')
+  })
+
+  it('« Types de classement admis » : le filtre resserre les choix, « Tout » / « Aucun » ne porte que sur les montrés', async () => {
+    await ouvrir()
+    const actif = (nom: string) => screen.getByRole('button', { name: nom }).className.includes('rig-bascule--actif')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer types de classement admis' }), { target: { value: 'ion' } })
+    expect(screen.queryByRole('button', { name: 'Report' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Insuffisance d\'actif' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tout cocher (types de classement admis)' }))
+    expect([actif('Extinction du passif'), actif('Conversion en liquidation')]).toEqual([true, true])
+    fireEvent.click(screen.getByRole('button', { name: 'Tout décocher (types de classement admis)' }))
+    expect([actif('Extinction du passif'), actif('Conversion en liquidation')]).toEqual([false, false])
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filtrer types de classement admis' }), { target: { value: '' } })
+    // Hors filtre, le choix par défaut reste coché, « Report » reste décoché.
+    expect([actif('Insuffisance d\'actif'), actif('Report')]).toEqual([true, false])
+  })
+
+  it('le tableau : « Tout cocher », un filtre resserre la sélection, Copier et Exporter portent les cochées', async () => {
+    const { container } = await ouvrir()
+    const { copier, telecharger } = espionnerCopieExport()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('3sélectionnées')
+    fireEvent.change(screen.getByLabelText('Aller a une audience…'), { target: { value: 'plaidoirie' } })
+    await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
+    await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
+    expect(String(copier.mock.calls[0]![0]).split('\r\n')[1]).toBe('29/09/2026\t14:00\tAudience de plaidoirie\t2e\tB\toui\toui\t9')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(telecharger).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'audience du 29/09/2026 14:00' }))
+    expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
+    expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(0)
   })
 
   it('« Aller a une audience… » (Ctrl K) filtre la liste affichee', async () => {

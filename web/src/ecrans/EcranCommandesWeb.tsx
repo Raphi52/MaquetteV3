@@ -53,6 +53,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { BarreListe, Filtrer, type Jeton, type Offert } from '../composants/BarreListe'
+import { BarreChoixMultiples } from '../composants/ListeModerne'
+import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler } from '../pont'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
@@ -372,7 +374,27 @@ function ZoneRapprochement({ r, dite, geste }: { r: RapprochementCw; dite: boole
   )
 }
 
+/** Le filtre local d'une liste de cases ou de certificats, des 4 choix : il ne resserre que l'affichage, aucun geste du pont ne change
+ *  (Échap le vide). */
+function FiltreCases({ etiquette, total, valeur, changer }: { etiquette: string; total: number; valeur: string; changer: (v: string) => void }) {
+  if (total < 4) return null
+  return (
+    <div className="rig-choix-multiples">
+      <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label={`Filtrer ${etiquette}`}
+             spellCheck={false} autoComplete="off" value={valeur} onChange={(e) => changer(e.target.value)}
+             onKeyDown={(e) => { if (e.key === 'Escape' && valeur !== '') { e.preventDefault(); e.stopPropagation(); changer('') } }} />
+    </div>
+  )
+}
+
+/** Un choix garde par le filtre local (vide : tous) : son code ou son libelle le contient, sans tenir compte de la casse. */
+const garde = (filtre: string, ...textes: string[]) => filtre.trim() === '' || textes.some((t) => contientSansCasse(t, filtre.trim()))
+
 function ZoneTypes({ t, geste }: { t: TypesCw; geste: Geste }) {
+  const [filtre, setFiltre] = useState('')
+  const cases = t.items.filter((k) => !k.regroupement)
+  // Filtre pose : les cases qui le gardent, sans les titres de regroupement.
+  const montres = filtre.trim() === '' ? t.items : cases.filter((k) => garde(filtre, k.code, k.libelle))
   return (
     <section className="rig-tcw__zone"
              title={InfobulleTypes}>
@@ -384,11 +406,13 @@ function ZoneTypes({ t, geste }: { t: TypesCw; geste: Geste }) {
         <div className="rig-tcw__discret">Aucun type d'inscription n'a été reçu avec cette commande.</div>
       ) : (
         <>
+          <FiltreCases etiquette="types d'inscription" total={cases.length} valeur={filtre} changer={setFiltre} />
           <label className="rig-tcw__case rig-tcw__case--tout">
             <input type="checkbox" checked={t.toutCoche} onChange={(e) => geste('CocherTous', e.currentTarget.checked)} />
             <span>Tout cocher</span>
           </label>
-          {t.items.map((k) => k.regroupement ? (
+          {montres.length === 0 && <div className="rig-tcw__discret">Aucun type ne répond à ce filtre.</div>}
+          {montres.map((k) => k.regroupement ? (
             <div key={`g:${k.code}`} className="rig-tcw__regroupement">{k.code} — {k.libelle}</div>
           ) : (
             <label key={k.code} className={`rig-tcw__case ${k.enfant ? 'rig-tcw__case--enfant' : ''}`}>
@@ -410,13 +434,24 @@ function ZoneTypes({ t, geste }: { t: TypesCw; geste: Geste }) {
 
 function ZoneNonOpposition({ n, geste }: { n: NonOppositionCw; geste: Geste }) {
   const controle = n.controle
+  const [filtre, setFiltre] = useState('')
+  const montres = n.sousTypes.filter((st) => garde(filtre, st.libelle))
+  const cochables = montres.filter((st) => !st.inerte)
   return (
     <>
       <section className="rig-tcw__zone">
         <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Type de certificat de non-opposition</span></div>
         <FaceType n={n} geste={geste} />
         <div className="rig-tcw__discret">Coché d'après le sous-type reçu dans le flux ; les autres s'ajoutent à la main. CNO-IP reste affiché mais non sélectionnable : il relève du processus IP suivi.</div>
-        {n.sousTypes.map((st) => (
+        {n.sousTypes.length >= 4 && (
+          // « Tout » / « Aucun » coche les sous-types montrés par le même geste qu'une case (un inerte, CNO-IP, reste tel quel).
+          <BarreChoixMultiples etiquette="sous-types" total={n.sousTypes.length} visibles={cochables.length}
+                               actifs={cochables.filter((st) => st.coche).length} filtre={filtre} changerFiltre={setFiltre}
+                               basculerTout={(cocher) => {
+                                 for (const st of cochables) if (st.coche !== cocher) geste('SousType', { valeur: st.valeur, coche: cocher })
+                               }} />
+        )}
+        {montres.map((st) => (
           <label key={st.valeur} className={`rig-tcw__case ${st.inerte ? 'rig-tcw__case--inerte' : ''}`}>
             <input type="checkbox" disabled={st.inerte} checked={st.coche}
                    onChange={(e) => geste('SousType', { valeur: st.valeur, coche: e.currentTarget.checked })} />
@@ -459,13 +494,15 @@ function ZoneNonOpposition({ n, geste }: { n: NonOppositionCw; geste: Geste }) {
 }
 
 function ZoneCertificats({ c, geste }: { c: CertificatsCw; geste: Geste }) {
+  const [filtre, setFiltre] = useState('')
   return (
     <section className="rig-tcw__zone">
       <div className="rig-tcw__zone-tete">
         <span className="rig-tcw__section">Certificats</span>
         <span className="rig-tcw__discret">Travail {c.dateTravail}</span>
       </div>
-      {c.lignes.map((cert) => (
+      <FiltreCases etiquette="certificats" total={c.lignes.length} valeur={filtre} changer={setFiltre} />
+      {c.lignes.filter((cert) => garde(filtre, cert.libelle)).map((cert) => (
         <div key={cert.valeur} className={`rig-tcw__certificat ${cert.bloque ? 'rig-tcw__certificat--bloque' : ''}`}>
           <span className="rig-tcw__certificat-nom">{cert.libelle}</span>
           <Compteur cible={cert.valeur} valeur={cert.quantite} actif={cert.actif} geste={geste} />
