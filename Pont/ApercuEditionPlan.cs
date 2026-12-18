@@ -1,8 +1,11 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;   // HttpRequestException : un projet WPF n'importe pas System.Net.Http d'office.
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.CSharp.RuntimeBinder;
 using RigV3.Contrats.EcransGeneres;
 
@@ -14,8 +17,11 @@ namespace RigV3Desktop.Pont;
 // Le serveur le lit comme RIG v2 l'affiche (RoutesEcransGeneres.DocumentEdition, EditionsV2.DocumentAsync : DMNED_NUM_DOCUMENT_EDITION
 // -> GED_RIG). Un PDF ou une image part tel quel ; un document Word (.doc, .docx, .rtf : la plupart des courriers que RIG v2 produit,
 // et que RigAffichageDoc ouvre dans Word) est converti en PDF par le Word du poste, sans fenetre ; sinon un MOTIF dit pourquoi rien ne
-// se montre (pas encore produit, pas dans la GED, Word absent). Le bouton « Ouvrir » reste EcranGenere.OuvrirEdition
-// (EcranGenereEditions.cs) : le document dans son logiciel.
+// se montre (pas encore produit, pas dans la GED, Word absent).
+// Le bouton « Ouvrir » de la page entiere (plan-5f5dda2c lot 7, decision du chef conv-2693 : la page montre deja le document, « Ouvrir »
+// l'ouvre dans son logiciel Windows quel que soit son type, comme RIG v2) : EcranGenere.OuvrirDansSonLogiciel ecrit le document sur le
+// poste et le confie au logiciel que Windows associe a son extension -- un PDF au lecteur PDF du poste, un .doc a Word -- et dit lequel.
+// EcranGenere.OuvrirEdition (EcranGenereEditions.cs, celui du DCA) montre un PDF a l'ecran au lieu de l'ouvrir : la vue ne s'en sert plus.
 // Mesure sur la copie de RIG_DEV (18/12/2026, affaire 2022B00004) : ses editions en phase P ont leur document -- des .doc OLE (lettre
 // d'envoi, certificat de depot, courrier de cloture) et la facture en PDF ; celles en phase C n'en ont pas (« pas encore produit »).
 public static partial class EcranGenere
@@ -34,13 +40,7 @@ public static partial class EcranGenere
                                                                CancellationToken ct = default)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return SansApercu(ApercuSansBase);
-        DocumentEdition document;
-        try { document = await serveur.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition), ct); }
-        catch (ErreurServeur e) { return SansApercu(MotifDuRefus(e) ?? $"Le serveur de RIG n'a pas rendu le document ({e.CodeHttp})."); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        {
-            return SansApercu($"Le serveur de RIG ne répond pas ({serveur.Adresse}) : le document ne se montre pas.");
-        }
+        var document = await LireDocumentAsync(serveur, greffe, idEdition, "le document ne se montre pas", ct);
         if (document.Contenu is not { Length: > 0 } contenu) return SansApercu(document.Motif ?? "Le document est vide.");
         if (document.Type is { } type) return new DocumentFiche(type, [contenu]);
         if (ConversionWord.Extension(document.Nom, contenu) is not { } extension)
@@ -50,13 +50,132 @@ public static partial class EcranGenere
     }
 
     private static DocumentFiche SansApercu(string motif) => new("", [], motif);
+
+    /// <summary>Le motif de « Ouvrir » sans serveur ou sans greffe (la demonstration).</summary>
+    internal const string OuvrirSansBase = "RIG n'est pas branché sur la base d'un greffe : aucun document à ouvrir.";
+
+    /// <summary>Ou « Ouvrir » ecrit le document : le dossier temporaire de l'agent, celui d'EcranGenere.OuvrirEdition.</summary>
+    private static string DossierOuverts => Path.Combine(Path.GetTempPath(), "RigV3", "Editions");
+
+    /// <summary>« Ouvrir » : le document produit de l'edition <paramref name="idEdition"/> ouvert dans le logiciel que Windows associe a
+    /// son type (<see cref="OuvertureEdition"/>).</summary>
+    [JSInvokable("EcranGenere.OuvrirDansSonLogiciel")]
+    public static Task<OuvertureEdition> OuvrirDansSonLogiciel(int idEdition)
+        => OuvrirDansSonLogicielAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, idEdition, LogicielWindows.Ouvrir, DossierOuverts);
+
+    /// <summary>Le document lu sur <paramref name="serveur"/>, ecrit dans <paramref name="dossier"/> sous l'extension de son contenu, puis
+    /// confie a <paramref name="ouvrir"/>.</summary>
+    public static async Task<OuvertureEdition> OuvrirDansSonLogicielAsync(ClientServeur? serveur, string? greffe, int idEdition, OuvrirFichier ouvrir,
+                                                                           string dossier, CancellationToken ct = default)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new OuvertureEdition(null, OuvrirSansBase);
+        var document = await LireDocumentAsync(serveur, greffe, idEdition, "le document ne s'ouvre pas", ct);
+        if (document.Contenu is not { Length: > 0 } contenu) return new OuvertureEdition(null, document.Motif ?? "Le document est vide.");
+        if (NomSurLePoste(document, idEdition, contenu) is not { } nom)
+            return new OuvertureEdition(null, $"« {document.Nom} » n'a pas de type connu : Windows ne sait pas quel logiciel l'ouvre.");
+        var chemin = Path.Combine(dossier, nom);
+        try
+        {
+            Directory.CreateDirectory(dossier);
+            // Deja ecrit tel quel (un second clic) : il n'est pas reecrit -- le logiciel qui l'a ouvert le verrouille souvent.
+            if (!File.Exists(chemin) || !(await File.ReadAllBytesAsync(chemin, ct)).AsSpan().SequenceEqual(contenu))
+                await File.WriteAllBytesAsync(chemin, contenu, ct);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new OuvertureEdition(null, $"« {nom} » ne s'écrit pas sur le poste ({e.Message.Trim()}) : s'il est déjà ouvert, fermez-le puis réessayez.");
+        }
+        try
+        {
+            var logiciel = ouvrir(chemin);
+            return new OuvertureEdition(logiciel, $"« {document.Nom} » est ouvert dans {logiciel}.");
+        }
+        catch (ErreurApercu e) { return new OuvertureEdition(null, e.Message); }
+    }
+
+    private static readonly Dictionary<string, string[]> ExtensionsDuType = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["application/pdf"] = [".pdf"], ["image/png"] = [".png"], ["image/jpeg"] = [".jpg", ".jpeg"], ["image/gif"] = [".gif"],
+        ["image/bmp"] = [".bmp"], ["image/tiff"] = [".tif", ".tiff"],
+    };
+
+    /// <summary>Le nom du fichier ecrit sur le poste : « &lt;id&gt;-&lt;nom dans la GED&gt; », sous l'extension de son CONTENU -- c'est
+    /// elle qui choisit le logiciel : celle du type lu par le serveur, sinon celle du nom, sinon celle d'un Word reconnu a ses octets ;
+    /// null quand aucune ne se deduit.</summary>
+    internal static string? NomSurLePoste(DocumentEdition document, int idEdition, byte[] contenu)
+    {
+        var interdits = Path.GetInvalidFileNameChars();
+        var nom = string.Concat(Path.GetFileName(document.Nom ?? "").Select(c => interdits.Contains(c) ? '_' : c));
+        var extension = Path.GetExtension(nom).ToLowerInvariant();
+        if (document.Type is { } type && ExtensionsDuType.TryGetValue(type, out var siennes))
+        {
+            if (!siennes.Contains(extension, StringComparer.Ordinal)) extension = siennes[0];
+        }
+        else if (extension.Length == 0) extension = ConversionWord.Extension(nom, contenu) ?? "";
+        if (extension.Length == 0) return null;
+        var radical = Path.GetFileNameWithoutExtension(nom);
+        return $"{idEdition}-{(radical.Length > 0 ? radical : "edition")}{extension}";
+    }
+
+    /// <summary>Le document produit de l'edition, lu sur le serveur (EditionsV2.DocumentAsync) ; un refus ou un silence du serveur rend un
+    /// document sans contenu, avec son motif (<paramref name="effet"/> dit ce que le silence empeche).</summary>
+    private static async Task<DocumentEdition> LireDocumentAsync(ClientServeur serveur, string greffe, int idEdition, string effet, CancellationToken ct)
+    {
+        try { return await serveur.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition), ct); }
+        catch (ErreurServeur e) { return new DocumentEdition("", null, null, MotifDuRefus(e) ?? $"Le serveur de RIG n'a pas rendu le document ({e.CodeHttp})."); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return new DocumentEdition("", null, null, $"Le serveur de RIG ne répond pas ({serveur.Adresse}) : {effet}.");
+        }
+    }
+}
+
+/// <summary>Ce que « Ouvrir » a fait du document produit d'une edition : <paramref name="Logiciel"/>, le logiciel de Windows qui l'a recu
+/// (« Word », le lecteur PDF du poste) ; null quand rien ne s'est ouvert. <paramref name="Message"/> le dit a l'agent, ou dit pourquoi.</summary>
+public sealed record OuvertureEdition(string? Logiciel, string Message);
+
+/// <summary>Ouvre le fichier <paramref name="chemin"/> du poste dans un logiciel et rend le nom de celui-ci ; un refus leve
+/// <see cref="ErreurApercu"/>, dont le message dit pourquoi rien ne s'est ouvert.</summary>
+public delegate string OuvrirFichier(string chemin);
+
+/// <summary>Le logiciel que Windows associe a un fichier, comme un double-clic dans l'Explorateur : son nom, et l'ouverture.</summary>
+public static class LogicielWindows
+{
+    private const int AssocfNoTruncate = 0x20, AssocfInitIgnoreUnknown = 0x400, AssocstrFriendlyAppName = 4;
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int AssocQueryString(int flags, int quoi, string association, string? verbe, StringBuilder? sortie, ref uint taille);
+
+    /// <summary>Le nom du logiciel qui ouvre les fichiers <paramref name="extension"/> (« .pdf ») sur ce poste -- « Word », « Adobe
+    /// Acrobat », un navigateur ; null quand Windows ne leur en associe aucun.</summary>
+    public static string? Nom(string extension)
+    {
+        uint taille = 0;
+        if (AssocQueryString(AssocfInitIgnoreUnknown | AssocfNoTruncate, AssocstrFriendlyAppName, extension, null, null, ref taille) is not (0 or 1)
+            || taille == 0)
+            return null;
+        var sortie = new StringBuilder((int)taille);
+        if (AssocQueryString(AssocfInitIgnoreUnknown | AssocfNoTruncate, AssocstrFriendlyAppName, extension, null, sortie, ref taille) != 0) return null;
+        return sortie.ToString().Trim() is { Length: > 0 } nom ? nom : null;
+    }
+
+    /// <summary>Ouvre <paramref name="chemin"/> dans son logiciel (le verbe par defaut de Windows) et rend le nom de celui-ci.</summary>
+    public static string Ouvrir(string chemin)
+    {
+        var extension = Path.GetExtension(chemin);
+        var logiciel = Nom(extension)
+            ?? throw new ErreurApercu($"Aucun logiciel de ce poste n'ouvre les fichiers {extension} : le document n'est pas ouvert.");
+        try { using var _ = Process.Start(new ProcessStartInfo(chemin) { UseShellExecute = true }); }
+        catch (Win32Exception e) { throw new ErreurApercu($"Windows n'a pas ouvert le document dans {logiciel} ({e.Message.Trim()})."); }
+        return logiciel;
+    }
 }
 
 /// <summary>Convertit un document Word (<paramref name="contenu"/>, de format <paramref name="extension"/> : « .doc », « .rtf »...) en
 /// PDF ; un refus leve <see cref="ErreurApercu"/>, dont le message se montre a la place du document.</summary>
 public delegate Task<byte[]> ConvertirEnPdf(byte[] contenu, string extension, CancellationToken ct);
 
-/// <summary>Ce qui empeche un apercu : son message est le motif montre a la place du document.</summary>
+/// <summary>Ce qui empeche un apercu ou une ouverture : son message est le motif montre a l'agent.</summary>
 public sealed class ErreurApercu(string message) : Exception(message);
 
 /// <summary>

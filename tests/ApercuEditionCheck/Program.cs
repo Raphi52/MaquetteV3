@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -11,6 +12,9 @@ using RigV3Desktop.Pont;
 // un PDF ou une image tels quels, un document Word converti en PDF par Word ; sinon le MOTIF du serveur (pas encore produit, pas dans la
 // GED), ou le sien. Le serveur est simule (ses reponses sont celles d'EditionsV2.DocumentAsync, au mot pres) ; la conversion aussi, puis
 // le VRAI Word du poste convertit un petit RTF, s'il est installe.
+// « OUVRIR » (lot 7) : le document ecrit sur le poste sous l'extension de son contenu, puis confie au logiciel que Windows lui associe --
+// un PDF au lecteur PDF, un .doc a Word -- et le message dit lequel, ou pourquoi rien ne s'ouvre. L'ouverture est simulee (aucune fenetre
+// ne s'ouvre sur l'ecran de l'agent) ; le nom du logiciel est lu pour de vrai dans les associations de Windows.
 
 internal static class Programme
 {
@@ -117,6 +121,81 @@ internal static class Programme
             Exiger(restes.Length == 0, $"aucun Word laisse ouvert par la conversion ({string.Join(", ", restes)})");
         }
 
+        // 6. « OUVRIR » : le document dans son logiciel Windows, quel que soit son type.
+        var dossier = Path.Combine(Path.GetTempPath(), $"ApercuEditionCheck-{Guid.NewGuid():N}");
+        var ouverts = new List<string>();
+        string Ouvrir(string chemin)
+        {
+            ouverts.Add(chemin);
+            return Path.GetExtension(chemin) switch
+            {
+                ".pdf" => "Lecteur PDF du banc",
+                ".doc" => "Word",
+                var autre => throw new ErreurApercu($"Aucun logiciel de ce poste n'ouvre les fichiers {autre} : le document n'est pas ouvert."),
+            };
+        }
+        Task<OuvertureEdition> Ouverture(int id) => EcranGenere.OuvrirDansSonLogicielAsync(client, Greffe, id, Ouvrir, dossier);
+        try
+        {
+            // Un PDF (la facture) n'est plus seulement montre : il part au lecteur PDF du poste, sous son nom, et le message le nomme.
+            var conversions = convertis.Count;
+            var pdf = await Ouverture(4435498);
+            var cheminPdf = Path.Combine(dossier, "4435498-4435498_FACT_3_IMP.pdf");
+            Exiger(pdf is { Logiciel: "Lecteur PDF du banc", Message: "« 4435498_FACT_3_IMP.pdf » est ouvert dans Lecteur PDF du banc." }
+                   && ouverts is [var premierOuvert] && premierOuvert == cheminPdf && File.ReadAllBytes(cheminPdf).SequenceEqual(Pdf),
+                $"un PDF s'ouvre dans son logiciel : « {pdf.Message} » ({string.Join(", ", ouverts)})");
+            Exiger(convertis.Count == conversions, "Word ne le convertit pas : il n'y a rien a montrer de plus");
+            // Un second clic, le PDF encore ouvert (le lecteur le verrouille en ecriture) : il n'est pas reecrit, il se rouvre.
+            using (new FileStream(cheminPdf, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var encore = await Ouverture(4435498);
+                Exiger(encore.Logiciel == "Lecteur PDF du banc" && ouverts.Count == 2, $"rouvert pendant que son lecteur le tient : « {encore.Message} »");
+            }
+            // Un .doc va a Word, comme RIG v2.
+            var courrier = await Ouverture(4435497);
+            Exiger(courrier is { Logiciel: "Word", Message: "« 8687741_AMCLOT2_1_IMP.doc » est ouvert dans Word." }
+                   && ouverts[^1] == Path.Combine(dossier, "4435497-8687741_AMCLOT2_1_IMP.doc"),
+                $"un .doc s'ouvre dans Word : « {courrier.Message} »");
+            // L'extension est celle du CONTENU : un PDF nomme sans extension, ou nomme « .doc », part quand meme au lecteur PDF.
+            var sansExtension = await Ouverture(18);
+            var malNomme = await Ouverture(19);
+            Exiger(sansExtension.Logiciel == "Lecteur PDF du banc" && ouverts[^2] == Path.Combine(dossier, "18-facture.pdf")
+                   && malNomme.Logiciel == "Lecteur PDF du banc" && ouverts[^1] == Path.Combine(dossier, "19-releve.pdf"),
+                $"l'extension suit le contenu ({Path.GetFileName(ouverts[^2])}, {Path.GetFileName(ouverts[^1])})");
+
+            // Les motifs : rien ne s'ouvre, et le message dit pourquoi, au mot pres.
+            var avant = ouverts.Count;
+            var aProduire = await Ouverture(4451274);
+            Exiger(aProduire is { Logiciel: null, Message: PasProduit }, $"sans document produit : « {aProduire.Message} »");
+            var inconnu = await Ouverture(20);
+            Exiger(inconnu is { Logiciel: null, Message: "« donnees » n'a pas de type connu : Windows ne sait pas quel logiciel l'ouvre." },
+                $"un contenu sans type connu n'est pas confie a Windows : « {inconnu.Message} »");
+            var sansLogiciel = await Ouverture(15);
+            Exiger(sansLogiciel is { Logiciel: null, Message: "Aucun logiciel de ce poste n'ouvre les fichiers .xlsx : le document n'est pas ouvert." }
+                   && ouverts.Count == avant + 1, $"un refus de l'ouverture se dit : « {sansLogiciel.Message} »");
+            var horsBase = await EcranGenere.OuvrirDansSonLogicielAsync(null, Greffe, 4435498, Ouvrir, dossier);
+            Exiger(horsBase is { Logiciel: null, Message: "RIG n'est pas branché sur la base d'un greffe : aucun document à ouvrir." },
+                $"sans serveur : « {horsBase.Message} »");
+            serveur.Muet = true;
+            var silence = await Ouverture(4435498);
+            serveur.Muet = false;
+            Exiger(silence is { Logiciel: null, Message: "Le serveur de RIG ne répond pas (http://faux-serveur/) : le document ne s'ouvre pas." }
+                   && ouverts.Count == avant + 1, $"un serveur qui ne repond pas : « {silence.Message} »");
+        }
+        finally { Directory.Delete(dossier, recursive: true); }
+
+        // Le nom du logiciel, lu dans les associations de Windows du poste (sans rien ouvrir) ; une extension sans logiciel est refusee
+        // avant tout lancement.
+        var pourPdf = LogicielWindows.Nom(".pdf");
+        Console.WriteLine($"NOTE  : sur ce poste, un PDF s'ouvre dans « {pourPdf ?? "aucun logiciel"} », un .doc dans « {LogicielWindows.Nom(".doc") ?? "aucun logiciel"} ».");
+        Exiger(LogicielWindows.Nom(".txt") is { Length: > 0 } && LogicielWindows.Nom(".zzz-banc-inconnu") is null,
+            $"Windows nomme le logiciel d'un .txt ({LogicielWindows.Nom(".txt")}), aucun pour une extension inconnue");
+        string? refusReel = null;
+        try { LogicielWindows.Ouvrir(Path.Combine(Path.GetTempPath(), "banc.zzz-banc-inconnu")); }
+        catch (ErreurApercu e) { refusReel = e.Message; }
+        Exiger(refusReel == "Aucun logiciel de ce poste n'ouvre les fichiers .zzz-banc-inconnu : le document n'est pas ouvert.",
+            $"sans logiciel associe, rien n'est lance : « {refusReel} »");
+
         Console.WriteLine(echecs.Count == 0 ? "ApercuEditionCheck : tout est vert." : $"ApercuEditionCheck : {echecs.Count} echec(s).");
         return echecs.Count == 0 ? 0 : 1;
     }
@@ -144,6 +223,9 @@ internal static class Programme
                 "15" => new("tableau.xlsx", null, [0x50, 0x4B, 3, 4]),
                 "16" => new("lettre.rtf", null, Encoding.ASCII.GetBytes("{\\rtf1 abime")),
                 "17" => new("banc.rtf", null, Rtf),
+                "18" => new("facture", "application/pdf", Pdf),
+                "19" => new("releve.doc", "application/pdf", Pdf),
+                "20" => new("donnees", null, [1, 2, 3]),
                 _ => null,
             };
             return Task.FromResult(document is null

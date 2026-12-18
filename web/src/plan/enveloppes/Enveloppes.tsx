@@ -13,7 +13,6 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as Appui, type ReactNode } from 'react'
 import { appeler } from '../../pont'
-import type { VueDocumentEditionVue } from '../../ecrans/formes/commun'
 import { CANAUX, etatCanal, MODES, trait } from '../canauxEdition'
 import type { EditionErreur, EditionFigee, GestePlan, LigneEdition } from '../types'
 import type { EntreeCatalogue } from '../../composants/ChampSuggere'
@@ -62,9 +61,13 @@ const nommer = (e: Enveloppe) => e.nom.trim() || 'Sans destinataire'
 const pareil = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 /** Les lignes de l'adresse, sans celles qui redisent le nom (la designation, ou un « a l'attention de » identique). */
 const lignes = (e: Enveloppe) => e.adresse.filter((l) => !pareil(l, e.nom))
-/** La demande d'edition de la base qui porte le document produit de la ligne (EcranGenere.ApercuEdition, .OuvrirEdition) ; null sur la
- *  demonstration et pour une ligne ajoutee. */
+/** La demande d'edition de la base qui porte le document produit de la ligne (EcranGenere.ApercuEdition, .OuvrirDansSonLogiciel) ; null
+ *  sur la demonstration et pour une ligne ajoutee. */
 const produit = (e: LigneEdition) => e.idEdition ?? null
+/** Ce que « Ouvrir » a fait (Pont/ApercuEditionPlan.cs, OuvertureEdition) : le logiciel de Windows qui a recu le document, ou null ; le
+ *  message le dit, ou dit pourquoi rien ne s'est ouvert. */
+interface OuvertureEditionVue { logiciel: string | null, message: string }
+const OUVRIR_LOGICIEL = 'EcranGenere.OuvrirDansSonLogiciel'
 /** « Impression ×1 · LRAR · Coffre-fort » : ce que le pied d'une feuille dit de son envoi. */
 function envoi(e: LigneEdition): string {
   const canaux = CANAUX.filter((c) => etatCanal(e, c.code).coche)
@@ -194,9 +197,12 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
   const ouvrirDocument = (d: DocumentPlie) => {
     const id = produit(d.edition)
     if (id === null || !choisie) { if (choisie) versTableau(choisie.cle); return }
-    void appeler<VueDocumentEditionVue>('EcranGenere.OuvrirEdition', id)
-      .then((v) => dire(v.message ?? (v.mode === 'word' ? 'Le document s’ouvre dans Word' : 'Document ouvert')))
-      .catch(() => dire('Le document ne s’ouvre pas'))
+    // La page entiere le montre deja : « Ouvrir » le confie au logiciel que Windows associe a son type (un PDF au lecteur PDF du poste,
+    // un .doc a Word, comme RIG v2), et dit ce qui s'est passe.
+    void appeler<OuvertureEditionVue>(OUVRIR_LOGICIEL, id)
+      .then((v) => dire(v.message))
+      // Le pont prefixe le message du C# par le nom de l'appel : il ne dit rien a l'agent.
+      .catch((erreur: unknown) => dire(`Le document ne s’ouvre pas : ${(erreur instanceof Error ? erreur.message : String(erreur)).replace(`${OUVRIR_LOGICIEL} : `, '')}`))
   }
 
   // Le glisser : un appui sur une enveloppe des listes, puis le pointeur qui s'eloigne ; lachee sur la zone qui se montre, elle change

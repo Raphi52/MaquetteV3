@@ -115,7 +115,12 @@
   border-radius: calc(var(--u)*.2); box-shadow: 0 calc(var(--u)*.5) calc(var(--u)*1.4) rgb(0 0 0/.5);
 }
 .rig-env__nom[data-ecrit=plein] .rig-env__nom-n { font-size: calc(var(--u)*1.34) }
-.rig-env__nom[data-ecrit=plein] .rig-env__nom-i { margin-top: auto }
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-i { margin-top: auto; flex-shrink: 0 }
+/* Une adresse trop longue pour l'enveloppe (nom sur trois lignes, recommandee, cinq lignes d'adresse : le Directeur des Finances
+   publiques de la demonstration, lot 7) cede ses dernieres lignes, entieres : celles qui ne tiennent plus passent dans une seconde
+   colonne, hors de l'enveloppe. « N documents » reste lisible au bas, au lieu de passer sous l'enveloppe suivante. */
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-l { display: flex; flex-flow: column wrap; min-height: 0; overflow: hidden }
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-l > span { flex: none; width: 100% }
 .rig-env__nom[data-ecrit=plein] .rig-env__nom-c { display: none }
 .rig-env__nom[data-ecrit=bas]:not([data-dos]) .rig-env__nom-a {
   left: calc(var(--u)*.9); right: calc(var(--u)*.8); bottom: calc(var(--u)*.5); flex-direction: row; align-items: flex-end; justify-content: space-between; gap: calc(var(--u)*.8);
@@ -135,6 +140,9 @@
 .rig-env__nom[data-dos] .rig-env__nom-a { left: calc(var(--u)*.5); right: calc(var(--u)*.5); bottom: calc(var(--u)*.5); text-align: center }
 .rig-env__nom[data-dos] .rig-env__nom-n { padding-bottom: .14em; text-wrap: balance; font-size: calc(var(--u)*1.06); line-height: 1.08 }
 .rig-env__nom[data-dos] .rig-env__nom-n--long { -webkit-line-clamp: 3; font-size: calc(var(--u)*.93); line-height: 1.05 }
+/* Recouverte sur la pile (scene.ts, placer : moyen), la bande visible sous la cire tient deux lignes : une troisieme montait sur la cire
+   (lot 7, le Directeur des Finances publiques sous Me SERRANO). */
+.rig-env__nom[data-dos][data-moyen] .rig-env__nom-n--long { -webkit-line-clamp: 2 }
 
 /* Le titre ecrit en haut de chaque document de l'arc ; la corbeille quand on le vise. */
 .rig-env__cap { color: #231d16; font: 400 var(--u)/1.15 var(--rig-font); opacity: 0; transition: opacity .16s; display: flex; align-items: flex-start; padding: calc(var(--u)*.7) 0 0 calc(var(--u)*.8); overflow: hidden }

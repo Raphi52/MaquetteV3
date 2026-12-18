@@ -290,17 +290,32 @@ describe('Le mode « Enveloppes »', () => {
     expect([ailleurs.mock.calls.length, enveloppe(), container.querySelector('.rig-env__lecture')]).toEqual([0, 'Me SERRANO Philippe', null])
   })
 
-  it('« Ouvrir » montre le document produit quand la ligne en a un ; lu, il se montre aussi dans la page', async () => {
+  it('« Ouvrir » confie un PDF déjà montré dans la page au logiciel de Windows, et dit lequel', async () => {
+    // La page entiere montre deja le document (Apercu) : « Ouvrir » l'ouvre dans son logiciel, un PDF comme un .doc (lot 7, chef
+    // conv-2693). Avant, il demandait EcranGenere.OuvrirEdition, qui rend un PDF a l'ecran sans rien ouvrir : « Document ouvert ».
     const pont = installerFauxPont({
+      'EcranGenere.ApercuEdition': () => ({ type: 'application/pdf', pages: [btoa('%PDF-1.7\n')], motif: null }),
+      'EcranGenere.OuvrirDansSonLogiciel': () => ({ logiciel: 'Adobe Acrobat', message: '« 4435498_FACT_3_IMP.pdf » est ouvert dans Adobe Acrobat.' }),
+      'EcranGenere.OuvrirEdition': () => ({ mode: 'pdf', message: null, document: { type: 'application/pdf', pages: [btoa('%PDF-1.7\n')], motif: null } }),
+    })
+    rendre({ editions: [editions[0]!, ligne(SERRANO, 'Facture du greffe', { modeEnvoi: 'lrar', idEdition: 4435498 })] })
+    fireEvent.click(bouton('Facture du greffe'))
+    fireEvent.click(bouton('Ouvrir'))
+    await waitFor(() => expect(screen.getByText('« 4435498_FACT_3_IMP.pdf » est ouvert dans Adobe Acrobat.')).toBeTruthy())
+    expect(pont.appels.mock.calls).toEqual([['EcranGenere.ApercuEdition', 4435498], ['EcranGenere.OuvrirDansSonLogiciel', 4435498]])
+    expect(screen.queryByText('Document ouvert')).toBeNull()
+  })
+
+  it('« Ouvrir » qui n’ouvre rien dit pourquoi, au mot près', async () => {
+    installerFauxPont({
       'EcranGenere.ApercuEdition': () => ({ type: '', pages: [], motif: 'Le document n’est pas encore produit.' }),
-      'EcranGenere.OuvrirEdition': () => ({ mode: 'word', message: 'Word ouvre le document.', document: null }),
+      'EcranGenere.OuvrirDansSonLogiciel': () => ({ logiciel: null, message: 'Le document n’est pas encore produit.' }),
     })
     rendre({ editions: [editions[0]!, ligne(SERRANO, RCS, { modeEnvoi: 'lrar', idEdition: 77 })] })
     fireEvent.click(bouton('Publicite RCS (ouverture)'))
-    await waitFor(() => expect(screen.getByText('Le document n’est pas encore produit.')).toBeTruthy())
     fireEvent.click(bouton('Ouvrir'))
-    await waitFor(() => expect(screen.getByText('Word ouvre le document.')).toBeTruthy())
-    expect(pont.appels.mock.calls).toEqual([['EcranGenere.ApercuEdition', 77], ['EcranGenere.OuvrirEdition', 77]])
+    // Le motif se lit deux fois : sur la page (l'apercu) et dans l'annonce du geste.
+    await waitFor(() => expect(screen.getAllByText('Le document n’est pas encore produit.')).toHaveLength(2))
   })
 
   it("elles ne partent que sur un envoi réussi : ni un refus, ni la démonstration", () => {
@@ -375,6 +390,44 @@ describe("L'enveloppe tirée, dans la scène", () => {
     } finally {
       feuille.remove()
     }
+  })
+
+  it('en entier, une adresse trop longue perd ses dernières lignes entières, jamais son compte de documents', async () => {
+    // Vu dans l'app (lot 7, demonstration 004151) : le Directeur des Finances publiques, nom sur trois lignes et recommande, poussait
+    // « 1 document » sous l'enveloppe suivante. Les lignes d'adresse cedent la place ; celles qui ne tiennent pas passent dans une
+    // colonne cachee, entieres (jsdom ne mesure rien : c'est la regle qu'on verifie, sa vue est dans les captures du lot 7).
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    const feuille = document.head.appendChild(document.createElement('style'))
+    feuille.textContent = readFileSync(join(import.meta.dirname, 'Enveloppes.css'), 'utf8')
+    try {
+      rendre({ editions: simples })
+      await waitFor(() => expect(faux.scenes[0]?.montrer).toHaveBeenCalled())
+      const nom = panneau().querySelector<HTMLElement>('[data-nom]')!
+      ecrireNom(nom, { ...TIREE, ordre: 0 }, 0, false, () => 'none')
+      const l = getComputedStyle(nom.querySelector('.rig-env__nom-l')!), i = getComputedStyle(nom.querySelector('.rig-env__nom-i')!)
+      expect([nom.dataset.ecrit, l.flexWrap, l.flexDirection, l.overflow, l.minHeight, i.flexShrink])
+        .toEqual(['plein', 'wrap', 'column', 'hidden', '0px', '0'])
+    } finally { feuille.remove() }
+  })
+
+  it('sur la pile, un nom long recouvert tient en deux lignes, sous sa cire ; en haut de la pile, il en a trois', async () => {
+    // Vu dans l'app (lot 7, demonstration 004151, deux LRAR cachetees) : sous Me SERRANO, « Monsieur le Directeur Departemental des
+    // Finances Publiques » s'ecrivait sur trois lignes et montait sur la cire de son enveloppe, que la precedente laisse depasser.
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    const feuille = document.head.appendChild(document.createElement('style'))
+    feuille.textContent = readFileSync(join(import.meta.dirname, 'Enveloppes.css'), 'utf8')
+    try {
+      rendre({ editions: [...simples, ligne('Monsieur le Directeur Departemental des Finances Publiques (Tresor public general)', 'Publicite Tresorerie')] })
+      await waitFor(() => expect(faux.scenes[0]?.montrer).toHaveBeenCalled())
+      const cles = [...panneau().querySelectorAll<HTMLElement>('[data-nom]')].map((n) => n.dataset.nom!)
+      const ddfip = cles.find((c) => c.startsWith('Monsieur le Directeur'))!, autre = cles.find((c) => c.startsWith('OFFICE'))!
+      const nom = panneau().querySelector<HTMLElement>(`[data-nom="${CSS.escape(ddfip)}"]`)!
+      const lignesDuNom = (pile: string[]) => {
+        ecrireNom(nom, placer([], pile, 13).places.get(ddfip)!, 0, true, () => 'none')
+        return getComputedStyle(nom.querySelector('.rig-env__nom-n--long')!).getPropertyValue('-webkit-line-clamp')
+      }
+      expect([lignesDuNom([ddfip, autre]), lignesDuNom([autre, ddfip])]).toEqual(['2', '3'])
+    } finally { feuille.remove() }
   })
 
   it('aucune enveloppe des listes ne passe devant la tirée, même sur une longue pile', () => {

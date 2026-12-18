@@ -145,7 +145,8 @@ export function placer(gauche: VueScene['gauche'], pile: readonly string[], marg
   const nombre = pile.length, wp = 12.8 + Math.min(2.6, marge * .3), pp = Math.min(4.6, 30 / Math.max(1, nombre - 1))
   pile.forEach((cle, s) => {
     const rs = nombre - 1 - s
-    places.set(cle, { d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, serre: false, moyen: false })
+    // Recouverte (rs > 0), son nom n'a que la bande sous la cire que la precedente laisse voir : `moyen`, deux lignes au plus (Enveloppes.css).
+    places.set(cle, { d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, serre: false, moyen: rs > 0 })
   })
   return { places, bandes }
 }
