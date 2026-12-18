@@ -896,7 +896,8 @@ const IconeTuile: Record<string, ReactNode> = {
 /** Le libelle court d'une pastille, celui de la maquette 6 ; le libelle du pont reste dans l'infobulle. */
 const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
 
-/** Combien de temps un nombre de pastille ROULE quand il change, en ms (rig-accueil.css, --tcw-roulement). */
+/** Combien de temps l'ancien nombre d'une pastille reste monte apres un changement, en ms : la lueur de la pastille qui gagne une
+ *  commande (rig-accueil.css, rig-tcw-luire, .9s) ; le roulement lui-meme (rig-tcw-sortir-haut, rig-tcw-entrer-bas) dure .45s. */
 export const DureeRoulement = 900
 
 /** Le nombre d'avant quand celui d'une pastille vient de changer, le temps qu'il roule ; null sinon. Il change PENDANT le rendu, comme
