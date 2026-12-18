@@ -84,7 +84,6 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
   const [partie, partir] = useState(false)
   const [arrivee, arriver] = useState(false)
   const [mot, dire] = useState<string | null>(null)
-  const [ville, poserVille] = useState('')
   const [tirage, poserTirage] = useState<Cote | null>(null)
   const tire = useRef<Tire | null>(null), glissee = useRef(false), molette = useRef(0)
 
@@ -114,7 +113,7 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
     let parti = false
     void import('./scene').then(({ creerScene }) => {
       if (parti || !racine.current) return
-      scene.current = creerScene(racine.current, { ville: poserVille })
+      scene.current = creerScene(racine.current)
       annoncer(true)
     }).catch((erreur: unknown) => {
       console.error('[éditions] scène des enveloppes non dessinée', erreur)
@@ -125,7 +124,6 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
       scene.current?.detruire()
       scene.current = null
       annoncer(false)
-      poserVille('')
     }
   }, [plat])
   useEffect(() => { if (prete) scene.current?.montrer(JSON.parse(cleVue) as VueScene) }, [prete, cleVue])
@@ -389,7 +387,6 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
           </button>
         )}
       </div>
-      {ville && !lu && !partie && <p className="rig-env__ville">L’aube atteint <b>{ville}</b></p>}
       {!choisie && !partie && (
         <aside className="rig-env__fini" aria-label="Toutes les enveloppes sont cachetées">
           <h3>Tout est cacheté</h3>

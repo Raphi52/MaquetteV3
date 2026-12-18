@@ -33,7 +33,7 @@
 .rig-env :is(.rig-env__pans, .rig-env__caps) > *, .rig-env__etiquette:not([data-libre]) { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
 
 /* Les etiquettes de papier sur la Terre. */
-.rig-env :is(.rig-env__choix, .rig-env__tete, .rig-env__ville, .rig-env__mot:not(:empty), .rig-env__pastille, .rig-env__bandeau, .rig-env__astuce, .rig-env__fini, .rig-env__depot > span, .rig-env__parties > b) {
+.rig-env :is(.rig-env__choix, .rig-env__tete, .rig-env__mot:not(:empty), .rig-env__pastille, .rig-env__bandeau, .rig-env__astuce, .rig-env__fini, .rig-env__depot > span, .rig-env__parties > b) {
   background: var(--papier); color: var(--encre); box-shadow: var(--ombre);
 }
 .rig-env__choix { position: absolute; z-index: 1200; left: 50%; top: calc(var(--u)*.6); translate: -50% 0; display: flex; padding: calc(var(--u)*.2); border-radius: 99px }
@@ -47,13 +47,9 @@
   position: absolute; z-index: 1100; top: calc(var(--u)*.6); translate: -50% 0; display: flex; gap: .6em; align-items: baseline; white-space: nowrap;
   padding: .2em 1.1em; border-radius: 99px; font-size: calc(var(--u)*1.2); font-weight: 700;
 }
-.rig-env__tete b, .rig-env__ville b { color: var(--accent) }
+.rig-env__tete b { color: var(--accent) }
 .rig-env__tete[data-cote=gauche] { left: calc(50% - 25.7*var(--u) - var(--bord)) }
 .rig-env__tete[data-cote=droite] { left: calc(50% + 28.6*var(--u) + var(--bord)) }
-.rig-env .rig-env__ville {
-  position: absolute; z-index: 1100; left: calc(50% + 12.4*var(--u)); bottom: calc(var(--u)*1.35); padding: .2em .95em; border-radius: 99px;
-  white-space: nowrap; font-size: calc(var(--u)*1.02); font-weight: 600;
-}
 .rig-env .rig-env__mot {
   position: absolute; z-index: 2000; left: calc(50% + 2.7*var(--u)); top: calc(var(--u)*2.9); translate: -50% 0; padding: .25em 1em; border-radius: 99px;
   white-space: nowrap; font-size: calc(var(--u)*1.1); font-weight: 700; pointer-events: none;

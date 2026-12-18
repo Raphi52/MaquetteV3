@@ -5,7 +5,7 @@
 //
 // React (Enveloppes.tsx) pose les textes, les boutons, les bandeaux et l'etat ; ce module dessine derriere, et pose chaque bouton et
 // chaque texte sur son objet : le cadre d'un bouton decoupe a sa forme (cadrer), un texte en perspective sur ses quatre coins (poser,
-// surCoins.ts) -- il reste du vrai texte, net. Il ne dit qu'une chose a React : la ville que l'aube atteint. Ce fichier, three.js et la
+// surCoins.ts) -- il reste du vrai texte, net. Ce fichier, three.js et la
 // Terre ne se chargent qu'a l'ouverture du mode.
 
 import {
@@ -39,7 +39,6 @@ export interface SceneEnveloppes {
   tirer(cle: string | null, x?: number, y?: number): void
   detruire(): void
 }
-export interface Suites { ville(nom: string): void }
 
 /** Le cadre de la maquette (listes.js) : une enveloppe C5 (hauteur sur largeur), une page A4 de 21 x 29,7 unites. */
 const C5 = HAUT / LARGE, PAGE = { large: 21, haut: 29.7 }, A4 = PAGE.haut / PAGE.large
@@ -201,7 +200,7 @@ function titree(pleine: CanvasTexture): CanvasTexture {
 }
 
 /** Leve si la fenetre n'a pas de WebGL : Enveloppes.tsx montre alors les memes listes et boutons a plat. */
-export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes {
+export function creerScene(racine: HTMLElement): SceneEnveloppes {
   const toile = racine.querySelector('canvas')!, rendu = new WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' })
   rendu.shadowMap.enabled = true
   rendu.shadowMap.type = PCFShadowMap
@@ -219,7 +218,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   const envs = new Map<string, Env>(), feuilles: Feuille[] = [], bandesVues = new Map<string, Bande & { style: string }>()
   let places = new Map<string, Place>(), bandes = new Map<string, Bande>()
   let vue: VueScene = { enveloppes: [], feuilles: [], choisie: null, gauche: [], pile: [], lue: null, partie: false, part: 0 }
-  let large = 0, haut = 0, u = 10, marge = 0, t = 0, envol = 0, premiere = true, ville = ''
+  let large = 0, haut = 0, u = 10, marge = 0, t = 0, envol = 0, premiere = true
   let tire: { cle: string, x: number, y: number } | null = null
   const souris = { x: 0, y: 0, vx: 0, vy: 0 }
   let dessus: Element | null = null
@@ -351,7 +350,6 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
       feuilles.splice(0, feuilles.length, ...autres, ...siennes)
     }
     terre.part(vue.part, premiere)
-    if (terre.ville() !== ville) { ville = terre.ville(); suites.ville(ville) }
     etiquette.mesuree = ''
     premiere = false
     reveiller(3500)
