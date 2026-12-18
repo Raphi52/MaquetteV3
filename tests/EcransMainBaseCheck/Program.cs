@@ -1779,6 +1779,10 @@ await new BancParcoursLot7((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, cl
 // Apres la section 4 (INSTANCE, CODE_AFFAIRE, CODE_EVE_PRO) et la section 25 (DEMANDE) : une instance JROP a elle, gardee pour la capture.
 await new BancParcoursLot16((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, Greffe, jour).JouerAsync();
 
+// ============================================================ 33. LES MAINS DE JARVITEL SUR LES ECRANS FAITS MAIN (Jarvitel.cs, lot 6 du plan-a1f4ec4b)
+// Apres la section 25 (ParcoursLot7.cs : COMMANDE, LIGNE_EDITION, compteurs ARRD et DMD, mode L7N hors saisie) et la section 9 (dossiers REQUI).
+await new BancJarvitelMains(Exiger, greffe.Connexion, client, Greffe, Agent, racine, jour).JouerAsync();
+
 // ============================================================ 27. PARAMETRES : le scanner de l'agent (Scanners.cs, demande du 09/12/2026)
 // Identifiants : a partir de 2 600 000 ; la table SCANNER est creee ici si la base ne l'a pas.
 // Section E (10/12/2026) : le choix ecrit dans la fiche RIG v2 de l'agent, sur une base V2 jetable que le catalogue designe.
