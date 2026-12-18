@@ -1,148 +1,267 @@
-/* LE MODE « ENVELOPPES » DU PANNEAU DES EDITIONS (conv-2687) : la scene couvre la vue du dossier, sous son entete ; la barre reste en bas.
-   La palette est celle du carnet (« Or et encre »), la meme dans tous les themes.
-   LES MESURES sont celles de scene.ts (mesurer) : `--u`, une unite du cadre de 72 x 45 ; `--bord`, ce qu'un panneau large laisse de chaque
-   cote. Calculees ici, elles valent des la premiere image : posees par la scene, la fiche sautait quand elle arrivait. Les textes suivent
-   `--t`, bornee pour rester lisibles. */
+/* LE MODE « ENVELOPPES » DU PANNEAU DES EDITIONS, « 4 · Glisser pour cacheter » (conv-2693, t8/style.js et style-papier.js) : la scene
+   couvre la vue du dossier, sous son entete ; la barre reste en bas. Tout ce qui se lit sur la Terre est une etiquette de papier, fond
+   clair et encre sombre (decision de Raphael Vilain : du vrai papier, le futuriste est dans le fonctionnement et la lisibilite).
+   LES MESURES sont celles de scene.ts : `--u`, une unite du cadre de 72 x 45 ; `--bord`, ce qu'un panneau large laisse de chaque cote.
+   Un texte pose sur un objet (adresse, titre d'un document, etiquette) recoit son `--u` de la scene, a la taille de l'objet. */
 .rig-vged__editions--scene { grid-row: 2 / -1; grid-column: 1; z-index: 6; max-height: none; padding-top: 10px }
 /* L'arbre, le document et le suivi gardent leur place (et leur etat) dessous, sans se dessiner ni prendre le clavier. */
 .rig-vged:has(> .rig-vged__editions--scene) > .rig-vged__corps { grid-row: 2; grid-column: 1; visibility: hidden }
 .rig-env {
-  --or: #d8963c; --encre: #08090e; --creme: #f7efdf; --doux: #dccfb4;
+  --or: #d8963c; --papier: #fdfcf9; --encre: #1f2128; --douce: #5b606c; --accent: #b8401a; --rouge: #b01f24;
+  --ombre: 0 3px 10px rgb(0 0 0/.45), inset 0 1px 0 rgb(255 255 255/.6); --serif: Cambria, Georgia, serif;
   container-type: size; flex: 1 1 auto; min-height: 0; margin-bottom: 8px; position: relative; isolation: isolate; overflow: hidden; border-radius: 14px;
-  background: var(--encre); color: var(--creme); user-select: none;
+  background: #0b0d12; color: var(--encre); user-select: none; outline: none;
 }
-.rig-env > * {
-  --u: min(100cqw/72, 100cqh/45); --bord: min(13*var(--u), (100cqw - 72*var(--u))/2); --t: clamp(11.5px, var(--u), 13.5px);
-  font: 400 calc(var(--t)*1.13)/1.36 var(--rig-font);
-}
+.rig-env > * { --u: min(100cqw/72, 100cqh/45); --bord: min(13*var(--u), (100cqw - 72*var(--u))/2); font: 400 calc(var(--u)*1.1)/1.3 var(--rig-font) }
 .rig-env * { box-sizing: border-box }
 .rig-env :is(h3, p, ul, ol, dl, dd) { margin: 0; padding: 0 }
 .rig-env :is(ul, ol) { list-style: none }
 .rig-env [hidden] { display: none !important }
 .rig-env svg { width: 1.25em; height: 1.25em; flex: none; display: block }
-.rig-env button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: left }
-.rig-env button:disabled { cursor: default }
-.rig-env :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px }
+.rig-env button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: left; padding: 0 }
+.rig-env :is(button, select):focus-visible { outline: 2px solid var(--or); outline-offset: 2px }
 .rig-env > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
-.rig-env__zones { position: absolute; inset: 0; pointer-events: none }
-.rig-env__zones > button { position: absolute; left: 0; top: 0; padding: 0; pointer-events: auto }
+
+/* Les zones qu'on touche, posees sur leurs objets par la scene ; les textes poses en perspective. */
+.rig-env :is(.rig-env__zones, .rig-env__pans, .rig-env__caps) { position: absolute; inset: 0; pointer-events: none }
+.rig-env__zones > button { position: absolute; left: 0; top: 0; pointer-events: auto; touch-action: none }
+.rig-env__zones > [data-env] { cursor: grab }
 .rig-env__zones > [data-feuille] { cursor: zoom-in }
-.rig-env__zones > [data-sceau] {
-  width: calc(var(--u)*6.8); height: calc(var(--u)*15.5); margin: calc(var(--u)*-12.5) 0 0 calc(var(--u)*-3.4);
-  border-radius: calc(var(--u)*3); z-index: 950; touch-action: none;
-}
-.rig-env[data-appui] .rig-env__zones > :not([data-sceau]) { pointer-events: none }
+.rig-env[data-lit] .rig-env__zones > [data-feuille] { cursor: pointer }
+.rig-env[data-tire], .rig-env[data-tire] * { cursor: grabbing !important }
+.rig-env[data-tire] .rig-env__zones > button { pointer-events: none }
+.rig-env :is(.rig-env__pans, .rig-env__caps) > *, .rig-env__etiquette:not([data-libre]) { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
 
-/* Le choix Documents · Destinataires · Enveloppes : celui du tableau, sur fond d'encre. */
-.rig-env__choix { position: absolute; left: 14px; top: 12px; z-index: 1200 }
-.rig-env__choix .rig-editions__par {
-  position: static; padding: 3px; gap: 0; border-radius: 99px; background: rgb(255 246 228/.1); box-shadow: inset 0 0 0 1px rgb(255 236 200/.2);
+/* Les etiquettes de papier sur la Terre. */
+.rig-env :is(.rig-env__choix, .rig-env__tete, .rig-env__ville, .rig-env__mot:not(:empty), .rig-env__pastille, .rig-env__bandeau, .rig-env__astuce, .rig-env__fini, .rig-env__depot > span, .rig-env__parties > b) {
+  background: var(--papier); color: var(--encre); box-shadow: var(--ombre);
 }
-.rig-env__choix .rig-editions__par-choix { padding: 0 12px; box-shadow: none; color: var(--doux); font-size: 12.5px }
-.rig-env__choix .rig-editions__par-choix:hover { color: #fff; background: rgb(255 246 228/.12) }
+.rig-env__choix { position: absolute; z-index: 1200; left: 50%; top: calc(var(--u)*.6); translate: -50% 0; display: flex; padding: calc(var(--u)*.2); border-radius: 99px }
+.rig-env[data-lit] .rig-env__choix { display: none }
+.rig-env__choix .rig-editions__par { position: static; padding: 0; gap: 0; border-radius: 99px; background: none; box-shadow: none }
+.rig-env__choix .rig-editions__par-choix { height: auto; padding: .12em .8em; border-radius: 99px; box-shadow: none; color: var(--douce); font-size: calc(var(--u)*.86); line-height: 1.4 }
+.rig-env__choix .rig-editions__par-choix:hover { color: var(--encre); background: rgb(0 0 0/.05) }
 .rig-env__choix .rig-editions__par-choix--actif, .rig-env__choix .rig-editions__par-choix--actif:hover { background: var(--or); color: #1d1204; box-shadow: none }
-.rig-env__choix .rig-editions__par-nombre { color: inherit; opacity: .8 }
-
-/* La fiche de l'enveloppe ouverte, a gauche de la lumiere. */
-.rig-env__fiche, .rig-env__lecture { position: absolute; z-index: 1100; display: flex; flex-direction: column; gap: calc(var(--t)*.7) }
-.rig-env__fiche {
-  left: calc(50% - 34*var(--u) - var(--bord)); top: max(58px, calc(50% - 17.4*var(--u))); bottom: 14px; width: calc(var(--u)*18.4);
-  overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 236 200/.3) transparent; padding: 4px; margin: -4px;
+.rig-env__choix .rig-editions__par-nombre { color: inherit; opacity: .85; font-size: .8em; margin-left: .2em }
+.rig-env .rig-env__tete {
+  position: absolute; z-index: 1100; top: calc(var(--u)*.6); translate: -50% 0; display: flex; gap: .6em; align-items: baseline; white-space: nowrap;
+  padding: .2em 1.1em; border-radius: 99px; font-size: calc(var(--u)*1.2); font-weight: 700;
 }
-.rig-env__fiche > * { flex: none }
-.rig-env__fiche > *, .rig-env__lecture > *, .rig-env__parties > * { animation: rig-env-vient .42s both cubic-bezier(.2, .8, .2, 1) }
-.rig-env__fiche > :nth-child(n+4), .rig-env__lecture > :nth-child(n+3) { animation-delay: .07s }
-@keyframes rig-env-vient { from { opacity: 0; transform: translateY(8px) } }
-.rig-env h3 { font-size: calc(var(--t)*1.95); line-height: 1.12; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere }
-.rig-env p { color: var(--doux) }
-.rig-env p b { color: var(--creme) }
-.rig-env__jetons { display: flex; flex-wrap: wrap; gap: calc(var(--t)*.42) }
-.rig-env__jetons button {
-  width: calc(var(--t)*1.4); height: calc(var(--t)*1.4); padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px #a58c60;
-  transition: transform .2s, background-color .4s;
+.rig-env__tete b, .rig-env__ville b { color: var(--accent) }
+.rig-env__tete[data-cote=gauche] { left: calc(50% - 25.7*var(--u) - var(--bord)) }
+.rig-env__tete[data-cote=droite] { left: calc(50% + 28.6*var(--u) + var(--bord)) }
+.rig-env .rig-env__ville {
+  position: absolute; z-index: 1100; left: calc(50% + 12.4*var(--u)); bottom: calc(var(--u)*1.35); padding: .2em .95em; border-radius: 99px;
+  white-space: nowrap; font-size: calc(var(--u)*1.02); font-weight: 600;
 }
-.rig-env__jetons button:hover { transform: scale(1.2) }
-.rig-env__jetons [data-etat=cachetee] { background: #b3202a; box-shadow: inset 0 0 0 2px #ff8d84 }
-.rig-env__jetons [data-etat=erreur] { box-shadow: inset 0 0 0 2.5px #ff5a36 }
-.rig-env__jetons [aria-current] { outline: 2px solid #fff; outline-offset: 2px }
-.rig-env .rig-env__compte { margin-top: calc(var(--t)*-.3); font-size: .95em }
-.rig-env__canaux { display: flex; flex-wrap: wrap; gap: calc(var(--t)*.42) }
-.rig-env__canaux > li {
-  display: inline-flex; align-items: center; gap: .45em; max-width: 100%; min-height: calc(var(--t)*2.1); padding: .15em .85em .15em .6em;
-  border-radius: 99px; background: rgb(216 150 60/.2); box-shadow: inset 0 0 0 1px var(--or);
-}
-.rig-env__canaux > [data-erreur] { background: rgb(255 90 54/.18); box-shadow: inset 0 0 0 1px #ff7a5c }
-.rig-env__canaux > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.rig-env__modes { display: inline-flex; padding: 2px; border-radius: 99px; background: rgb(8 9 14/.5) }
-.rig-env__modes button { padding: .1em .65em; border-radius: 99px; font-weight: 600; color: var(--doux) }
-.rig-env__modes button:hover:not(:disabled) { color: #fff }
-.rig-env__modes [aria-checked=true], .rig-env__modes [aria-checked=true]:hover:not(:disabled) { background: var(--or); color: #1d1204; font-weight: 700 }
-.rig-env__alerte, .rig-env__erreurs p { display: flex; gap: .5em; color: #ffd9cf }
-.rig-env :is(.rig-env__alerte, .rig-env__erreurs) svg { color: #ff8a6d; margin-top: .1em }
-.rig-env__erreurs { display: flex; flex-direction: column; align-items: flex-start; gap: .5em; padding: .65em .8em; border-radius: 10px; background: rgb(255 90 54/.16) }
-.rig-env__erreurs select {
-  max-width: 100%; height: calc(var(--t)*2.4); padding: 0 .6em; border: 0; border-radius: 99px; background: var(--or); color: #1d1204;
-  font: 650 1em var(--rig-font); cursor: pointer;
-}
-.rig-env__erreurs option { background: #fff; color: #1d1204 }
-.rig-env__documents { display: flex; flex-direction: column; margin: 0 -7px }
-.rig-env__documents li { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 7px; border-radius: 8px }
-.rig-env__documents li:hover { background: rgb(255 246 228/.1) }
-.rig-env .rig-env__document { flex: 1; min-width: 0; padding: .42em 0; font-weight: 600; line-height: 1.22; overflow-wrap: anywhere }
-.rig-env__document em { margin-left: .6em; font-style: normal; font-weight: 600; font-size: .86em; color: #ffc56e }
-.rig-env [data-retire] .rig-env__document { font-weight: 400; color: #a99c83; text-decoration: line-through }
-.rig-env :is(.rig-env__retirer, .rig-env__verrou) { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; color: #cdbfa3 }
-.rig-env .rig-env__retirer:hover { background: rgb(255 90 54/.28); color: #fff }
-.rig-env .rig-env__lien {
-  align-self: flex-start; padding: .2em 0; color: #ffc56e; font-weight: 600;
-  text-decoration: underline; text-underline-offset: .2em; text-decoration-color: rgb(255 197 110/.45);
-}
-.rig-env .rig-env__lien:hover { color: #ffe0ae; text-decoration-color: currentColor }
-
-.rig-env .rig-env__bouton {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: calc(var(--t)*2.5); padding: 0 1.2em;
-  border-radius: 99px; overflow: hidden; background: rgb(255 246 228/.16); font-weight: 650; white-space: nowrap; transition: filter .16s, background-color .16s;
-}
-.rig-env .rig-env__bouton:hover { background: rgb(255 246 228/.26) }
-.rig-env .rig-env__bouton--or, .rig-env .rig-env__bouton--or:hover { background: var(--or); color: #1d1204 }
-.rig-env .rig-env__bouton--or:hover { filter: brightness(1.12) }
-.rig-env__bas {
-  position: absolute; z-index: 1100; left: calc(50% + 5.5*var(--u)); translate: -50% 0; bottom: max(8px, calc(50% - 22*var(--u)));
-  display: flex; align-items: center; gap: 8px; pointer-events: none;
-}
-.rig-env__bas > button { pointer-events: auto; box-shadow: 0 4px 14px rgb(0 0 0/.4) }
-.rig-env .rig-env__rond { display: grid; place-items: center; width: calc(var(--t)*2.6); height: calc(var(--t)*2.6); padding: 0; border-radius: 50%; background: rgb(30 24 18/.88) }
-.rig-env .rig-env__rond:hover:not(:disabled) { background: rgb(70 54 36/.95) }
-.rig-env .rig-env__rond:disabled { opacity: .45 }
-.rig-env .rig-env__tenir { min-height: calc(var(--t)*2.9); padding: 0 1.7em; touch-action: none }
-.rig-env .rig-env__tenir[aria-disabled=true] { opacity: .45; cursor: default }
-.rig-env__tenir i { position: absolute; inset: 0; background: #c21d1a; transform-origin: 0 50%; transform: scaleX(var(--appui, 0)) }
-.rig-env__tenir span { position: relative }
-.rig-env[data-appui] .rig-env__tenir { color: #fff }
-
-/* Un document lu en grand, et l'arrivee. */
-.rig-env__lecture {
-  right: calc(50% - 33.5*var(--u) - var(--bord)/2); top: max(58px, calc(50% - 15*var(--u))); bottom: 14px; width: calc(var(--u)*24);
-  overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 236 200/.3) transparent;
-}
-.rig-env__lecture > * { flex: none }
-.rig-env__lecture dl { display: flex; flex-direction: column; gap: .55em }
-.rig-env__lecture dt { display: flex; align-items: center; gap: .5em; color: var(--doux) }
-.rig-env__lecture dd { font-weight: 600; overflow-wrap: anywhere }
-.rig-env__aussi { display: flex; flex-direction: column; color: var(--doux) }
-.rig-env .rig-env__note { font-size: .95em; color: #c0b296 }
-.rig-env__gestes { display: flex; align-items: center; gap: 8px }
-.rig-env__parties { position: absolute; z-index: 1100; inset: 0 12%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center }
-.rig-env__parties b { font-size: calc(var(--t)*2.4); line-height: 1.15; font-weight: 650; letter-spacing: -.02em; text-wrap: balance }
 .rig-env .rig-env__mot {
-  position: absolute; z-index: 1150; right: 18px; top: 16px; max-width: 40%; text-align: right; font-weight: 600; color: var(--creme);
-  text-shadow: 0 0 8px var(--encre), 0 0 2px var(--encre);
+  position: absolute; z-index: 2000; left: calc(50% + 2.7*var(--u)); top: calc(var(--u)*2.9); translate: -50% 0; padding: .25em 1em; border-radius: 99px;
+  white-space: nowrap; font-size: calc(var(--u)*1.1); font-weight: 700; pointer-events: none;
 }
+.rig-env[data-lit] .rig-env__mot { top: calc(var(--u)*.6) }
 
-/* Sans WebGL : les memes textes et boutons, a plat, l'un sous l'autre. */
-.rig-env[data-plat] { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding: 12px 14px }
-.rig-env[data-plat] > canvas { display: none }
-.rig-env[data-plat] > :is(.rig-env__choix, .rig-env__fiche, .rig-env__lecture, .rig-env__bas, .rig-env__parties, .rig-env__mot) {
-  position: static; translate: none; width: auto; max-width: 640px; margin: 0; text-align: left; overflow: visible;
+/* La colonne de gauche : l'astuce et un bandeau par envoi, places par la scene au-dessus de leurs enveloppes. */
+.rig-env__gauche { position: absolute; inset: 0; z-index: 700; pointer-events: none }
+.rig-env [data-bandeau] {
+  position: absolute; left: calc(50% + (var(--x) - 36)*var(--u) - var(--bord)); top: calc(50% + (var(--y) - 22.5)*var(--u));
+  width: calc(var(--w)*var(--u)); height: calc(var(--h)*var(--u)); translate: -50% 0; animation: rig-env-vient .35s ease-out;
 }
-.rig-env[data-plat] > .rig-env__choix { align-self: flex-start }
+.rig-env:not([data-plat]) [data-bandeau]:not([style]) { visibility: hidden }
+.rig-env .rig-env__astuce { display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: calc(var(--u)*.86); font-weight: 600; color: var(--douce) }
+.rig-env__bandeau {
+  --cat: #999; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*.5); padding: 0 calc(var(--u)*.25) 0 calc(var(--u)*.7);
+  border-radius: calc(var(--u)*.35); font-size: calc(var(--u)*1.1); font-weight: 700; pointer-events: auto;
+}
+.rig-env__bandeau[data-categorie=lrar] { --cat: #d8324a }
+.rig-env__bandeau[data-categorie=lr] { --cat: #e07a16 }
+.rig-env__bandeau[data-categorie=simple] { --cat: #c9951f }
+.rig-env__bandeau[data-categorie=mixte] { --cat: #8a6d3b }
+.rig-env__bandeau[data-categorie=courriel] { --cat: #2f78d6 }
+.rig-env__bandeau > span { display: flex; align-items: center; gap: .5em; white-space: nowrap }
+.rig-env__bandeau > span::before { content: ""; width: calc(var(--u)*.6); height: calc(var(--u)*.6); border-radius: 50%; background: var(--cat) }
+.rig-env__bandeau i { font-style: normal; font-size: .9em; color: var(--accent) }
+.rig-env .rig-env__bandeau button {
+  height: calc(var(--u)*1.5); padding: 0 .85em; border-radius: calc(var(--u)*.3); background: var(--or); color: #1d1204; font-weight: 700;
+  font-size: calc(var(--u)*.98); white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0/.3);
+}
+.rig-env .rig-env__bandeau button:hover { filter: brightness(1.1) }
+@keyframes rig-env-vient { from { opacity: 0 } }
+
+/* Pendant un glisser, la zone ou lacher : la pile pour cacheter, la colonne de gauche pour rouvrir. */
+.rig-env__depot {
+  position: absolute; z-index: 1350; top: calc(var(--u)*2.6); height: calc(var(--u)*34); display: grid; place-items: center; padding: 0 calc(var(--u)*.8);
+  border-radius: calc(var(--u)*.8); border: calc(var(--u)*.18) dashed #f0c277; background: rgb(240 194 119/.12); text-align: center;
+}
+.rig-env__depot:hover { background: rgb(240 194 119/.32); border-style: solid }
+.rig-env__depot > span { padding: .3em .9em; border-radius: 99px; font-weight: 700; font-size: calc(var(--u)*1.1); pointer-events: none }
+.rig-env__depot[data-depot=cacheter] { left: calc(50% + 20.4*var(--u) + var(--bord)); width: calc(var(--u)*17) }
+.rig-env__depot[data-depot=rouvrir] { left: calc(50% - 34.8*var(--u) - var(--bord)); width: calc(var(--u)*20) }
+
+/* L'adresse d'une enveloppe des listes (t8/style.js, .nom) : en entier pour la prochaine, son bas pour les autres, au dos pour une cachetee. */
+.rig-env__nom { color: #2a2118; font: 400 calc(var(--u)*1.05)/1.18 var(--rig-font); text-align: left; overflow: hidden }
+.rig-env__nom-a { position: absolute; display: flex; flex-direction: column }
+.rig-env__nom-n { flex: none; font-weight: 700; font-size: calc(var(--u)*1.26); line-height: 1.13; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.rig-env__nom-l { font-size: calc(var(--u)*1.02); line-height: 1.24; margin-top: calc(var(--u)*.15) }
+.rig-env__nom-l > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.rig-env__nom-i { display: flex; align-items: center; gap: .55em; font-size: calc(var(--u)*.98); font-weight: 600; color: #6b5a40; margin-top: calc(var(--u)*.22); white-space: nowrap }
+.rig-env__nom-i em { display: inline-flex; align-items: center; gap: .3em; font-style: normal; font-weight: 800; color: var(--rouge) }
+.rig-env__nom-c { display: flex; align-items: center; gap: .25em }
+/* En entier : sous la vignette de la recommandation, que le recto porte (objets.ts, dessinerRecto). */
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-a { left: 5%; right: calc(var(--u)*.6); top: 47%; bottom: calc(var(--u)*.6) }
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-n { font-size: calc(var(--u)*1.34) }
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-i { margin-top: auto }
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-c { display: none }
+.rig-env__nom[data-ecrit=bas]:not([data-dos]) .rig-env__nom-a {
+  left: calc(var(--u)*.9); right: calc(var(--u)*.8); bottom: calc(var(--u)*.5); flex-direction: row; align-items: flex-end; justify-content: space-between; gap: calc(var(--u)*.8);
+}
+.rig-env__nom[data-ecrit=bas] :is(.rig-env__nom-l, .rig-env__nom-d) { display: none }
+.rig-env__nom[data-ecrit=bas] .rig-env__nom-n { flex: 1; min-width: 0 }
+.rig-env__nom[data-ecrit=bas] .rig-env__nom-i { margin: 0; flex: none }
+.rig-env__nom[data-ecrit=bas] .rig-env__nom-i em { font-size: calc(var(--u)*.94) }
+.rig-env__nom[data-ecrit=bas] .rig-env__nom-i em ~ .rig-env__nom-c { display: none }
+.rig-env__nom[data-ecrit=bas]:not([data-dos]):not([data-serre]) .rig-env__nom-n--long { -webkit-line-clamp: 3; font-size: calc(var(--u)*1.04); line-height: 1.09 }
+.rig-env__nom[data-moyen] .rig-env__nom-n--long { font-size: calc(var(--u)*.87); line-height: 1.14 }
+.rig-env__nom[data-serre] .rig-env__nom-a { bottom: calc(var(--u)*.35) }
+/* Serree (beaucoup d'enveloppes), le nom prend la hauteur que sa bande laisse voir (--vu, de la scene) : il ne mord pas sur la suivante. */
+.rig-env__nom[data-serre] .rig-env__nom-n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: min(calc(var(--u)*1.16), calc(var(--u)*var(--vu, 2)*.82)) }
+.rig-env__nom[data-serre] .rig-env__nom-i { font-size: min(calc(var(--u)*.98), calc(var(--u)*var(--vu, 2)*.7)) }
+.rig-env__nom[data-ecrit=plein] .rig-env__nom-n--long { -webkit-line-clamp: 3; font-size: calc(var(--u)*1.1); line-height: 1.1 }
+.rig-env__nom[data-dos] .rig-env__nom-a { left: calc(var(--u)*.5); right: calc(var(--u)*.5); bottom: calc(var(--u)*.5); text-align: center }
+.rig-env__nom[data-dos] .rig-env__nom-n { padding-bottom: .14em; text-wrap: balance; font-size: calc(var(--u)*1.06); line-height: 1.08 }
+.rig-env__nom[data-dos] .rig-env__nom-n--long { -webkit-line-clamp: 3; font-size: calc(var(--u)*.93); line-height: 1.05 }
+
+/* Le titre ecrit en haut de chaque document de l'arc ; la corbeille quand on le vise. */
+.rig-env__cap { color: #231d16; font: 400 var(--u)/1.15 var(--rig-font); opacity: 0; transition: opacity .16s; display: flex; align-items: flex-start; padding: calc(var(--u)*.7) 0 0 calc(var(--u)*.8); overflow: hidden }
+.rig-env__cap[data-ecrit] { opacity: 1 }
+/* Pendant un glisser, les titres s'effacent (t8/style.js, .mq[data-tire] .cap) : l'oeil suit l'enveloppe tiree. */
+.rig-env[data-tire] .rig-env__cap { opacity: 0 }
+.rig-env__cap:not([data-ecrit]) { transition: none }
+/* Un titre long sur une feuille etroite se coupe a la place qu'elle lui laisse (--lignes, de la scene) : jamais hors de la feuille. */
+.rig-env__cap > div {
+  width: calc(var(--u)*19); font-size: calc(var(--u)*var(--c, 1.4)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lignes, 8); overflow: hidden;
+}
+.rig-env__cap em { display: inline-block; font: 700 1.25em/1 var(--serif); color: #8c5a12; margin-right: .35em }
+.rig-env__cap b { font-weight: 700 }
+.rig-env__cap small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .58em; line-height: 1.2; color: #5d4e37; margin-top: .22em }
+.rig-env__cap[data-etroit] small { display: none }
+.rig-env__cap > :is(.rig-env__retirer, .rig-env__verrou) {
+  display: none; position: absolute; left: calc(var(--u)*.8); bottom: calc(var(--u)*.1); width: calc(var(--u)*var(--c)*1.9); height: calc(var(--u)*var(--c)*1.9);
+  border-radius: 50%; place-items: center; background: #f3c9bd; color: #8d1708; pointer-events: auto;
+}
+.rig-env__cap > .rig-env__verrou { background: #ece6da; color: #6b5a40 }
+.rig-env__cap > * svg { width: calc(var(--u)*var(--c)); height: calc(var(--u)*var(--c)) }
+.rig-env__cap[data-ecrit][data-vise] > :is(.rig-env__retirer, .rig-env__verrou) { display: grid }
+
+/* L'etiquette collee sur l'enveloppe ouverte, et ses timbres (t8/style.js, .f). */
+.rig-env__etiquette { z-index: 300; display: flex; align-items: stretch; gap: calc(var(--u)*.9); color: #231d16; font: 400 calc(var(--u)*1.12)/1.3 var(--rig-font); text-align: left; animation: rig-env-vient .25s ease-out }
+.rig-env__etiq {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: safe center; padding: calc(var(--u)*.6) calc(var(--u)*1.1); overflow: hidden;
+  border-radius: calc(var(--u)*.3); background: #fffdf6; box-shadow: 0 calc(var(--u)*.1) calc(var(--u)*.35) rgb(60 35 5/.4);
+}
+.rig-env__etiq > * { flex: none }
+.rig-env__etiquette h3 { --h: 1; font: 700 calc(var(--u)*1.6*var(--h))/1.08 var(--serif); text-wrap: balance; overflow-wrap: anywhere }
+.rig-env__etiquette h3.rig-env__long { --h: .9 }
+.rig-env__etiquette h3.rig-env__tres-long { --h: .78 }
+.rig-env :is(.rig-env__etiquette h3, .rig-env__nom-n)[data-vide] { font-style: italic; color: var(--douce) }
+.rig-env .rig-env__qualite { font-size: calc(var(--u)*1.18); color: #5d4e37; font-weight: 600 }
+.rig-env .rig-env__adresse { font-size: calc(var(--u)*1.12); margin-top: calc(var(--u)*.15); line-height: 1.22 }
+.rig-env__adresse > span { display: block }
+.rig-env__canaux { display: flex; flex-wrap: wrap; gap: .1em 1.2em; margin-top: calc(var(--u)*.35) }
+.rig-env__canaux > li { display: flex; align-items: center; gap: .5em; min-width: 0; font-size: calc(var(--u)*1.04); font-weight: 600 }
+.rig-env__canaux > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rig-env__canaux svg { color: #8c5a12 }
+.rig-env__canaux > [data-erreur], .rig-env__canaux > [data-erreur] svg { color: var(--rouge) }
+.rig-env .rig-env__alerte { display: flex; gap: .4em; align-items: center; margin-top: calc(var(--u)*.35); color: var(--rouge); font-weight: 700 }
+.rig-env__erreurs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u)*.3) calc(var(--u)*.9); margin-top: calc(var(--u)*.35); padding: calc(var(--u)*.3) calc(var(--u)*.6);
+  border-radius: calc(var(--u)*.5); background: #ffe1d8; color: #8d1708; font-weight: 700;
+}
+.rig-env__erreurs p { display: flex; gap: .4em; align-items: center }
+.rig-env__erreurs :is(select, button) { max-width: 100%; padding: .25em .9em; border: 0; border-radius: 99px; background: var(--rouge); color: #fff; font: 700 1em var(--rig-font); cursor: pointer }
+.rig-env__erreurs option { background: #fff; color: #1d1204 }
+.rig-env__etiq-cote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u)*.6) }
+.rig-env__timbres { display: flex; gap: calc(var(--u)*.45) }
+.rig-env .rig-env__timbres button {
+  width: calc(var(--u)*4); height: calc(var(--u)*4.9); padding: calc(var(--u)*.38); filter: grayscale(1) opacity(.62);
+  background: radial-gradient(circle at 50% 50%, transparent calc(var(--u)*.2), #fffaf0 calc(var(--u)*.22)) calc(var(--u)*-.35) calc(var(--u)*-.35)/calc(var(--u)*.7) calc(var(--u)*.7);
+}
+.rig-env__timbres span { display: grid; place-items: center; width: 100%; height: 100%; background: #c8892f; color: #fff6e0 }
+.rig-env__timbres b { letter-spacing: -.02em; font-size: calc(var(--u)*.92); font-weight: 800 }
+.rig-env__timbres button:nth-child(3) span { background: #b93f1c }
+.rig-env .rig-env__timbres button:hover:not(:disabled) { filter: opacity(.85) }
+.rig-env .rig-env__timbres [aria-checked=true] { filter: drop-shadow(0 calc(var(--u)*.12) calc(var(--u)*.2) rgb(50 30 5/.55)) }
+.rig-env .rig-env__timbres button:disabled { cursor: not-allowed }
+.rig-env .rig-env__lien { color: #8c5a12; font-weight: 700; text-decoration: underline; text-underline-offset: .18em; white-space: nowrap }
+.rig-env .rig-env__lien:hover { color: #5d3a08 }
+/* Une enveloppe sans document n'a plus d'enveloppe a l'ecran : son etiquette se tient au centre. */
+.rig-env__etiquette[data-libre] { position: absolute; left: calc(50% + 2.7*var(--u)); top: 50%; translate: -50% -50%; width: calc(var(--u)*31.4); min-height: calc(var(--u)*10.2) }
+
+/* En bas : Cacheter (Entree) ; pendant une lecture, Reposer, Ouvrir et Retirer avant lui. */
+.rig-env__bas { position: absolute; z-index: 1100; left: calc(50% + 2.7*var(--u)); bottom: calc(var(--u)*.8); translate: -50% 0; display: flex; align-items: center; gap: calc(var(--u)*.5); white-space: nowrap }
+.rig-env .rig-env__cacheter {
+  display: inline-flex; align-items: center; gap: .6em; height: calc(var(--u)*3); padding: 0 1.7em; border-radius: 99px; background: var(--or); color: #1d1204;
+  font-weight: 700; font-size: calc(var(--u)*1.3); box-shadow: 0 4px 14px rgb(0 0 0/.45);
+}
+.rig-env .rig-env__cacheter:hover { filter: brightness(1.1) }
+.rig-env .rig-env__cacheter:active { transform: scale(.97) }
+.rig-env .rig-env__cacheter[aria-disabled=true] { background: #6d5a44; color: #efe3cd; filter: none }
+.rig-env__cacheter kbd { font: 600 .72em/1 var(--rig-font); padding: .3em .55em; border-radius: .4em; background: rgb(60 34 4/.2) }
+.rig-env .rig-env__pastille {
+  display: inline-flex; align-items: center; gap: .5em; height: calc(var(--u)*2.6); padding: 0 .95em 0 .7em; border-radius: 99px; font-weight: 700; font-size: calc(var(--u)*1.08);
+}
+.rig-env .rig-env__pastille:hover { background: #fff }
+.rig-env .rig-env__pastille[data-ko]:hover { background: var(--rouge); color: #fff }
+.rig-env .rig-env__pastille[aria-disabled=true] { color: var(--douce); cursor: not-allowed }
+
+/* Tout est cachete, l'envoi qui arrive, et ce que la scene dit. */
+.rig-env__fini {
+  position: absolute; z-index: 1100; left: calc(50% + 2.7*var(--u)); bottom: calc(var(--u)*.8); translate: -50% 0; display: flex; flex-direction: column; align-items: center;
+  gap: .2em; padding: .6em 1.6em; border-radius: calc(var(--u)*1.2); text-align: center;
+}
+.rig-env__fini h3 { font-size: calc(var(--u)*1.7); font-weight: 700 }
+.rig-env .rig-env__fini p { color: var(--douce) }
+.rig-env__parties { position: absolute; z-index: 1100; inset: 0 12%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center }
+.rig-env__parties > b { padding: .3em 1em; border-radius: 99px; font-size: calc(var(--u)*2); line-height: 1.15; font-weight: 700; text-wrap: balance }
+
+/* Sans WebGL : les memes listes et boutons, a plat, en trois colonnes ; un clic cachette. */
+.rig-env[data-plat] {
+  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr) minmax(160px, 1fr); align-content: start; align-items: start; gap: 10px 16px;
+  padding: 12px 14px; overflow-y: auto; background: #ece8df;
+}
+.rig-env[data-plat] > * { --u: 12px; --bord: 0px; grid-column: 2; position: static; translate: none }
+.rig-env[data-plat] > canvas { display: none }
+.rig-env[data-plat] > .rig-env__choix { grid-column: 1 / -1; justify-self: start }
+.rig-env[data-plat] > .rig-env__tete { grid-row: 2; justify-self: start }
+.rig-env[data-plat] > .rig-env__tete[data-cote=gauche] { grid-column: 1 }
+.rig-env[data-plat] > .rig-env__tete[data-cote=droite] { grid-column: 3 }
+.rig-env[data-plat] > .rig-env__gauche { grid-column: 1; grid-row: 3 / span 6; display: flex; flex-direction: column; gap: 8px; pointer-events: auto }
+.rig-env[data-plat] > .rig-env__pile { grid-column: 3; grid-row: 3 / span 6 }
+.rig-env[data-plat] > .rig-env__depot { position: absolute; inset: 0; height: auto; width: auto; grid-row: 2 / span 7 }
+.rig-env[data-plat] > .rig-env__depot[data-depot=cacheter] { grid-column: 3 }
+.rig-env[data-plat] > .rig-env__depot[data-depot=rouvrir] { grid-column: 1 }
+.rig-env[data-plat] [data-bandeau] { position: static; width: auto; height: auto; min-height: 2.2em; translate: none; animation: none }
+.rig-env[data-plat] .rig-env__astuce { padding: .3em .8em }
+.rig-env[data-plat] .rig-env__etiquette { flex-wrap: wrap; animation: none }
+.rig-env[data-plat] .rig-env__bas { flex-wrap: wrap }
+.rig-env[data-plat] .rig-env__mot:empty { display: none }
+.rig-env :is(.rig-env__liste, .rig-env__pile, .rig-env__documents) { display: flex; flex-direction: column; gap: 4px }
+.rig-env :is(.rig-env__liste, .rig-env__pile) button {
+  width: 100%; display: flex; flex-direction: column; gap: .1em; padding: .45em .7em; border-radius: 8px; background: var(--papier); box-shadow: 0 1px 3px rgb(0 0 0/.18); touch-action: none;
+}
+.rig-env :is(.rig-env__liste, .rig-env__pile) button:hover { background: #fff }
+.rig-env__liste small { color: var(--douce) }
+.rig-env__liste em { font-style: normal; font-weight: 700; color: var(--rouge) }
+.rig-env__pile button { border-left: 4px solid var(--rouge) }
+.rig-env__documents li { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 7px; border-radius: 8px; background: var(--papier) }
+.rig-env .rig-env__document { flex: 1; min-width: 0; padding: .42em 0; font-weight: 600; line-height: 1.22; overflow-wrap: anywhere }
+.rig-env__document em { margin-left: .6em; font-style: normal; font-weight: 600; font-size: .86em; color: var(--accent) }
+.rig-env [data-retire] .rig-env__document { font-weight: 400; color: var(--douce); text-decoration: line-through }
+.rig-env__documents :is(.rig-env__retirer, .rig-env__verrou) { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #6b5a40 }
+.rig-env__documents .rig-env__retirer:hover { background: #f3c9bd; color: #8d1708 }
+.rig-env__lecture { display: flex; flex-direction: column; gap: .6em; padding: .8em 1em; border-radius: 10px; background: var(--papier) }
+.rig-env__lecture h3 { font: 700 1.5em/1.15 var(--serif) }
+.rig-env__lecture dl { display: flex; flex-direction: column; gap: .4em }
+.rig-env__lecture dt { display: flex; align-items: center; gap: .5em; color: var(--douce) }
+.rig-env__lecture dd { font-weight: 600; overflow-wrap: anywhere }
+.rig-env__aussi { display: flex; flex-direction: column; align-items: flex-start; color: var(--douce) }
+.rig-env .rig-env__note { font-size: .92em; color: var(--douce) }

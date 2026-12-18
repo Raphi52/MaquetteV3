@@ -3,7 +3,7 @@
 //   node outils/planche-enveloppes.mjs [--taille 1500x860] [--theme clair] [--sortie <dossier>] [--seul <nom,nom>] [--fluide]
 //
 // Joue chaque scène de SCENES sur une page neuve (souris et clavier de Chrome, comme un agent), vérifie ce que le panneau a demandé,
-// et garde une image. --fluide mesure aussi les images par seconde pendant un coup de sceau.
+// et garde une image. --fluide mesure aussi les images par seconde pendant un cachet.
 // Code de sortie : 0 tout passe, 1 une scène échoue ou une erreur est dans la console, 2 usage.
 
 import { spawn } from 'node:child_process'
@@ -18,29 +18,44 @@ const [large, haut] = opt('taille', '1500x860').split('x').map(Number), theme = 
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
 if (!chrome || !large || !haut) { console.error("Usage : voir l'en-tête de outils/planche-enveloppes.mjs (Chrome est nécessaire)"); process.exit(2) }
 
-const TENIR = '.rig-env__tenir', DIT = (texte) => `document.querySelector('.rig-env__mot').textContent.includes(${JSON.stringify(texte)})`
-const FICHE = (nom) => `document.querySelector('.rig-env__fiche h3')?.textContent===${JSON.stringify(nom)}`, COMPTE = (n) => `document.querySelector('.rig-env__compte')?.textContent.startsWith('${n} sur')`
+const CACHETER = '.rig-env__cacheter', DIT = (texte) => `document.querySelector('.rig-env__mot').textContent.includes(${JSON.stringify(texte)})`
+const FICHE = (nom) => `document.querySelector('.rig-env__etiquette h3')?.textContent===${JSON.stringify(nom)}`, COMPTE = (n) => `document.querySelector('.rig-env__tete[data-cote=droite] b')?.textContent==='${n}'`
 const VU = (cle) => `!!document.querySelector('[data-feuille*=${JSON.stringify(cle)}]:not([hidden])')`, DEMANDE = (geste) => `JSON.stringify(gestes).includes(${JSON.stringify(JSON.stringify(geste))})`
-/** Cachette tout en un clic de lecteur d'écran, sauf la facture, dont on choisit d'abord le modèle. */
-const TOUT = `(async()=>{for(let i=0;i<12&&!document.querySelector('[aria-label="Toutes les enveloppes sont cachetées"]');i++){const s=document.querySelector('.rig-env__erreurs select');if(s){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'Facture');s.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('.rig-env__tenir').click();await new Promise(r=>setTimeout(r,60))}})()`
+const BOUTON = (texte) => `[...document.querySelectorAll('.rig-env button')].some((b)=>b.textContent===${JSON.stringify(texte)})`
+/** Cachette tout d'un clic sur Cacheter, sauf la facture, dont on choisit d'abord le modèle. */
+const TOUT = `(async()=>{for(let i=0;i<12&&!document.querySelector('[aria-label="Toutes les enveloppes sont cachetées"]');i++){const s=document.querySelector('.rig-env__erreurs select');if(s){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'Facture');s.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('${CACHETER}').click();await new Promise(r=>setTimeout(r,60))}})()`
 const SCENES = {
   ouverture: async (p) => { await p.voir(FICHE('Me SERRANO Philippe')); await p.voir(VU('BODACC')) },
-  relacher: async (p) => { await p.voir(VU('BODACC')); await p.appuyer(TENIR); await p.pause(500); await p.lacher(); await p.voir(DIT('Restez appuyé')); await p.voir(COMPTE(0)) },
-  frappe: async (p) => { await p.voir(VU('BODACC')); await p.appuyer(TENIR); await p.voir(`getComputedStyle(document.querySelector('.rig-env')).getPropertyValue('--appui')==1`); await p.pause(180) },
-  cachetee: async (p) => { await p.voir(VU('BODACC')); await p.appuyer(TENIR); await p.voir(COMPTE(1)); await p.lacher(); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')); await p.voir(VU('Procureur')) },
-  sceau: async (p) => { await p.voir(VU('BODACC')); await p.appuyer('[data-sceau]'); await p.voir(COMPTE(1)); await p.lacher() },
-  clavier: async (p) => { await p.voir(VU('BODACC')); await p.dire(`document.querySelector('${TENIR}').focus()`); await p.touche('keyDown', ' '); await p.voir(COMPTE(1)); await p.touche('keyUp', ' '); await p.touche('keyDown', 'ArrowRight'); await p.voir(FICHE('Mme SIVERA Brigitte')); await p.pause(2600) },
-  lecture: async (p) => { await p.voir(VU('RCS')); await p.cliquer('[data-feuille*="RCS"]'); await p.voir(`document.querySelector('.rig-env__lecture h3')?.textContent.includes('RCS')`); await p.pause(900) },
-  file: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('[data-env^="Monsieur le Procureur"]'); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')) },
+  cacheter: async (p) => { await p.voir(VU('BODACC')); await p.cliquer(CACHETER); await p.voir(COMPTE(1)); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')); await p.voir(VU('Procureur')) },
+  clavier: async (p) => {
+    await p.voir(VU('BODACC')); await p.touche('Enter'); await p.voir(COMPTE(1)); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES'))
+    await p.touche('z', 2); await p.voir(COMPTE(0)); await p.voir(FICHE('Me SERRANO Philippe')); await p.touche('ArrowRight'); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES'))
+  },
+  glisser: async (p) => {
+    await p.voir(VU('BODACC')); await p.appuyer('[data-env^="OFFICE"]'); await p.mener(large * .9, haut * .45); await p.voir(`!!document.querySelector('[data-depot=cacheter]')`); await p.photo('glisser-tenu')
+    await p.lacher(); await p.voir(COMPTE(1)); await p.voir(DIT('OFFICE SPECIAL DE PUBLICITE : cachetée')); await p.voir(FICHE('Me SERRANO Philippe'))
+  },
+  retour: async (p) => {
+    await p.voir(VU('BODACC')); await p.cliquer(CACHETER); await p.voir(COMPTE(1)); await p.pause(1500); await p.appuyer('[data-env^="Me SERRANO"]'); await p.mener(large * .12, haut * .45)
+    await p.voir(`!!document.querySelector('[data-depot=rouvrir]')`); await p.photo('retour-tenu'); await p.lacher(); await p.voir(COMPTE(0)); await p.voir(FICHE('Me SERRANO Philippe'))
+  },
+  lecture: async (p) => {
+    await p.voir(VU('RCS')); await p.cliquer('[data-feuille*="RCS"]'); await p.voir(BOUTON('Reposer')); await p.pause(900); await p.photo('lecture-page')
+    await p.touche('ArrowRight'); await p.pause(600); await p.touche('Escape'); await p.voir(FICHE('Me SERRANO Philippe'))
+  },
+  tous: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__bandeau[data-categorie=simple] button'); await p.voir(COMPTE(2)); await p.voir(FICHE('Me SERRANO Philippe')) },
   erreur: async (p) => {
-    await p.cliquer('[data-env-liste="TRANSNORD SA"]'); await p.voir(VU('Facture')); await p.appuyer(TENIR); await p.lacher(); await p.voir(DIT('À régler avant')); await p.photo('erreur-montree')
+    await p.cliquer('[data-env="TRANSNORD SA"]'); await p.voir(VU('Facture')); await p.cliquer(CACHETER); await p.voir(DIT('À régler avant')); await p.photo('erreur-montree')
     await p.choisir('.rig-env__erreurs select', 'Facture'); await p.voir(DEMANDE(['editionModifier', { ligne: 13, canal: 'mel', modele: 'Facture' }])); await p.voir(`!document.querySelector('.rig-env__erreurs')`)
   },
-  mode: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__modes button:first-child'); await p.voir(DEMANDE(['editionModifier', { ligne: 5, canal: 'imp', mode: 'simple' }])); await p.voir(`document.querySelector('.rig-env__modes [aria-checked=true]').textContent==='Simple'`) },
-  retirer: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('[aria-label="Retirer Duplicata BODACC"]'); await p.voir(DEMANDE(['editionSupprimer', { ligne: 5 }])); await p.voir(`!!document.querySelector('[data-retire]')`); await p.pause(700) },
-  tout: async (p) => { await p.dire(TOUT); await p.voir(`document.querySelector('.rig-env__fiche h3').textContent==='Tout est cacheté'`); await p.pause(1800) },
+  mode: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__timbres button:first-child'); await p.voir(DEMANDE(['editionModifier', { ligne: 5, canal: 'imp', mode: 'simple' }])); await p.voir(`document.querySelector('.rig-env__timbres [aria-checked=true]').textContent==='Simple'`) },
+  retirer: async (p) => {
+    await p.voir(VU('BODACC')); await p.viser('[data-feuille*="BODACC"]'); await p.cliquer('[aria-label="Retirer Duplicata BODACC"]'); await p.voir(DEMANDE(['editionSupprimer', { ligne: 5 }]))
+    await p.voir(BOUTON('Remettre le document retiré')); await p.pause(700)
+  },
+  tout: async (p) => { await p.dire(TOUT); await p.voir(`document.querySelector('.rig-env__fini h3')?.textContent==='Tout est cacheté'`); await p.pause(1800) },
   envoi: async (p) => { await p.dire(TOUT); await p.pause(1500); await p.cliquer('.rig-editions__valider'); await p.pause(1900); await p.photo('envoi-vol'); await p.voir(`!!document.querySelector('.rig-env__parties')`); await p.pause(500); await p.photo('envoi-arrive'); await p.cliquer('.rig-env__parties button'); await p.voir(COMPTE(0)); await p.voir(VU('BODACC')) },
-  tableau: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__fiche > .rig-env__lien'); await p.voir(`!document.querySelector('.rig-env')&&document.querySelector('.rig-editions__doc').textContent==='Me SERRANO Philippe'`); await p.photo('tableau-vu'); await p.cliquer('.rig-editions__par-choix:last-child'); await p.voir(VU('BODACC')) },
+  tableau: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__etiquette .rig-env__lien'); await p.voir(`!document.querySelector('.rig-env')&&document.querySelector('.rig-editions__doc').textContent==='Me SERRANO Philippe'`); await p.photo('tableau-vu'); await p.cliquer('.rig-editions__par-choix:last-child'); await p.voir(VU('BODACC')) },
   foule: async (p) => { await p.voir(FICHE('Creancier numero 1')); await p.voir(VU('numero 9')) },
 }
 const voulues = opt('seul', '') ? opt('seul', '').split(',') : Object.keys(SCENES)
@@ -91,7 +106,17 @@ try {
     lacher: () => pointer('mouseReleased'),
     async cliquer(q) { await page.appuyer(q); await page.lacher() },
     choisir: (q, v) => dire(`(e=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,${JSON.stringify(v)});e.dispatchEvent(new Event('change',{bubbles:true}))})(document.querySelector(${JSON.stringify(q)}))`),
-    touche: (type, key) => cdp('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: key === ' ' ? 32 : 39 }),
+    /** Une touche enfoncee puis relachee ; `modifiers` : 2 = Ctrl. */
+    async touche(key, modifiers = 0) {
+      const code = { ' ': 32, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39, z: 90 }[key]
+      for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, modifiers, code: key === ' ' ? 'Space' : key.length === 1 ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: code })
+    },
+    /** La souris, appuyee, menee jusqu'a (x, y) en douze pas, comme une main. */
+    async mener(x, y) {
+      const [x0, y0] = souris
+      for (let i = 1; i <= 12; i++) { souris = [x0 + (x - x0) * i / 12, y0 + (y - y0) * i / 12]; await pointer('mouseMoved', { button: 'left', buttons: 1 }); await pause(25) }
+      await pause(400)
+    },
     async photo(nom) { writeFileSync(join(sortie, `${nom}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')) },
   }
   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true })
@@ -113,10 +138,9 @@ try {
     console.log(`${plaintes.length ? 'ECHEC' : 'ok   '} ${nom} ${Date.now() - debut} ms ${plaintes.join(' | ').slice(0, 700)}`)
   }
   if (args.includes('--fluide')) {
-    await page.voir(`!!document.querySelector('${TENIR}')`)
-    await page.appuyer(TENIR)
+    await page.voir(`!!document.querySelector('${CACHETER}')`)
+    await page.cliquer(CACHETER)
     const d = await dire(`new Promise(ok=>{const f=[];let a=performance.now();const t=m=>{f.push(m-a);a=m;f.length<150?requestAnimationFrame(t):ok(f.slice(5).sort((x,y)=>x-y))};requestAnimationFrame(t)})`)
-    await page.lacher()
     console.log(`fluidité : ${Math.round(1000 / (d.reduce((s, x) => s + x, 0) / d.length))} images/s, la plus lente ${Math.round(d.at(-1))} ms`)
   }
   console.log(sortie)

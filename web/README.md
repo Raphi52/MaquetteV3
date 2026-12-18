@@ -467,16 +467,19 @@ par demande, l'anneau de la demande la plus pressée. C'est le seul écran qui e
   à distance, 1500 × 900, carte Intel UHD 730 : 63 à 66 images/s pendant un geste.
 - **Placement** (`placement.ts`) : calcul pur, testé ; aucun nom ne doit en toucher un autre.
 
-## Les enveloppes des éditions (conv-2687, 17/12/2026)
+## Les enveloppes des éditions (conv-2687, 17/12/2026 ; « 4 · Glisser pour cacheter », conv-2693, 18/12/2026)
 
-Le panneau des éditions a trois choix : **Documents**, **Destinataires** (le tableau) et **Enveloppes**, une scène 3D où chaque
-destinataire est une enveloppe qu'on relit puis qu'on cachette en restant appuyé. Le tableau n'a pas changé.
+Le panneau des éditions a trois choix : **Documents**, **Destinataires** (le tableau) et **Enveloppes**, une scène 3D sur la Terre de
+« la ligne du jour » : à gauche les enveloppes à traiter, en escalier par envoi (LRAR, LR, Simple, Courriel), au centre l'ouverte et ses
+documents en arc, à droite la pile des cachetées. « Cacheter » (ou Entrée) cachette l'ouverte et ouvre la suivante ; Ctrl+Z rouvre la
+dernière ; glisser une enveloppe de gauche sur la pile la cachette sans l'ouvrir, la tirer de la pile vers la gauche la rouvre. Un clic
+sur un document l'ouvre en page entière (← → et la molette passent au voisin, Échap le repose). Le tableau n'a pas changé.
 
 | Quoi | Où |
 |---|---|
 | ranger les lignes en enveloppes, dire laquelle passe ensuite | `src/plan/enveloppes/modele.ts` (calcul pur, testé) |
 | les textes, les boutons, l'état | `Enveloppes.tsx` et `Enveloppes.css` |
-| le dessin : mouvements, sceau, éclats | `scene.ts`, chargé à l'ouverture du mode ; `objets.ts` pour les formes et les textures |
+| le dessin : mouvements, cire, glisser, textes posés en perspective | `scene.ts`, chargé à l'ouverture du mode ; `objets.ts` (formes, papier), `terre.ts` (le fond), `surCoins.ts` |
 | les canaux, partagés avec le tableau | `src/plan/canauxEdition.tsx` |
 
 - **Cacheter est un repère de relecture**, gardé par la page tant que l'affaire reste ouverte : rien ne part au C#. Une ligne changée depuis rouvre son enveloppe.
@@ -488,7 +491,7 @@ destinataire est une enveloppe qu'on relit puis qu'on cachette en restant appuy�
 - **Sans WebGL** (et dans les tests), les mêmes boutons à plat, et un clic cachette.
 
 Voir et essayer, depuis `web/` : `node outils/planche-enveloppes.mjs` joue chaque geste à la souris dans un Chrome invisible et garde
-une image par scène (`--seul frappe,envoi`, `--taille 1100x640`, `--fluide`).
+une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`).
 
 ## Le nouvel accueil (conv-2630, 16/12/2026)
 

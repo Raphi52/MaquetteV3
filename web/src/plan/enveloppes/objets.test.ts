@@ -76,8 +76,8 @@ describe("L'enveloppe", () => {
   })
 
   it('un courriel est du meme papier et porte la meme cire rouge', () => {
-    const moules = creerMoules(), papier = creerEnveloppe(moules, dessinerRecto(lettre()), false)
-    const courriel = creerEnveloppe(moules, dessinerRecto(lettre({ mode: null, numerique: true })), true)
+    const moules = creerMoules(), papier = creerEnveloppe(moules, dessinerRecto(lettre()))
+    const courriel = creerEnveloppe(moules, dessinerRecto(lettre({ mode: null, numerique: true })))
     const matieres: unknown[] = []
     courriel.groupe.traverse((o) => { if (o instanceof Mesh) matieres.push(o.material) })
     expect(matieres.every((m) => m instanceof MeshStandardMaterial)).toBe(true)
